@@ -417,7 +417,10 @@ export const SearchChipInput = ({
 					className="min-w-24 flex-1 bg-transparent text-fg outline-none placeholder:text-fg-muted"
 				/>
 			</div>
-			{(value || hasChips) && showClearButton && (
+			{/* Only typed text: the X clears the query and nothing else, so with
+			    chips alone it would show and do nothing. Chips leave by their own
+			    remove buttons. */}
+			{value && showClearButton && (
 				<button
 					type="button"
 					onClick={handleClear}
