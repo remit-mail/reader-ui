@@ -120,9 +120,6 @@ export function useTriageKeyboard({
 
 			if (result.action === null) return;
 
-			// A key the focused element already took is not ours: Backspace on a
-			// search chip removes the chip, and must not also delete the message
-			// behind the field.
 			if (event.defaultPrevented) return;
 
 			// The same rule, per action: a contained key is left undefaulted, because
