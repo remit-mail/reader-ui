@@ -48,6 +48,10 @@ interface UseTriageKeyboardOptions {
  * conversation views. They bind disjoint keys; only the list's competing
  * listener was removed.
  *
+ * A key the focused element has already consumed (`preventDefault`) is left to
+ * it. The editable check cannot see a control inside a field — a search chip
+ * is a button — so the consumed flag is what keeps its keys its own.
+ *
  * An open overlay pre-empts the whole layer. Every mounted modal, drawer and
  * menu declares itself through `overlay-scope`, and each action is resolved
  * against that stack before a handler runs, so no layer acts through a surface
@@ -115,6 +119,8 @@ export function useTriageKeyboard({
 			}
 
 			if (result.action === null) return;
+
+			if (event.defaultPrevented) return;
 
 			// The same rule, per action: a contained key is left undefaulted, because
 			// it was never ours to consume.

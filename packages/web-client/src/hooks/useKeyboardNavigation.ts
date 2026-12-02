@@ -65,6 +65,8 @@ export const useKeyboardNavigation = ({
 }: UseKeyboardNavigationOptions) => {
 	const handleKeyDown = useCallback(
 		(event: KeyboardEvent) => {
+			if (event.defaultPrevented) return;
+
 			// Skip if focus is in an input/textarea
 			const target = event.target as HTMLElement;
 			if (

@@ -417,7 +417,8 @@ export const SearchChipInput = ({
 					className="min-w-24 flex-1 bg-transparent text-fg outline-none placeholder:text-fg-muted"
 				/>
 			</div>
-			{(value || hasChips) && showClearButton && (
+			{/* The X clears typed text; chips leave by their own remove buttons. */}
+			{value && showClearButton && (
 				<button
 					type="button"
 					onClick={handleClear}

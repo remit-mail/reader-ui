@@ -28,11 +28,11 @@ describe("SearchChipInput", () => {
 		assert.doesNotMatch(html, /placeholder="Search mail"/);
 	});
 
-	it("offers the clear control for a chip-only expression", () => {
-		// A scope with no typed text is still a narrowed search — clearing must be
-		// reachable without typing first.
+	it("omits the clear control for a chip-only expression", () => {
+		// The X clears the typed query; with only a chip there is nothing for it
+		// to clear, and a visible X that does nothing reads as a broken clear.
 		const html = render({ chips: [SPAM] });
-		assert.match(html, /aria-label="Clear search"/);
+		assert.doesNotMatch(html, /aria-label="Clear search"/);
 	});
 
 	it("omits the clear control while the expression is empty", () => {

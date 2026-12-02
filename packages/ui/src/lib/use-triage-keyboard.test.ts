@@ -18,6 +18,7 @@ let fired: TriageAction[];
 
 const handlers = (): TriageHandlers => ({
 	focusNext: () => fired.push("focusNext"),
+	delete: () => fired.push("delete"),
 	toggleSelect: () => fired.push("toggleSelect"),
 	selectAll: () => fired.push("selectAll"),
 	goInbox: () => fired.push("goInbox"),
@@ -103,6 +104,17 @@ describe("useTriageKeyboard", () => {
 		const field = document.getElementById("field");
 		assert.ok(field);
 		press("j", {}, field);
+		assert.deepEqual(fired, []);
+	});
+
+	it("leaves a key the focused element consumed to that element", () => {
+		// A search chip is a button, not an editable surface; its Backspace removes
+		// the chip and must not also delete the message behind the field.
+		mount();
+		const chip = document.createElement("button");
+		chip.addEventListener("keydown", (event) => event.preventDefault());
+		container.append(chip);
+		press("Backspace", {}, chip);
 		assert.deepEqual(fired, []);
 	});
 
