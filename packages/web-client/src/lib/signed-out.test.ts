@@ -5,7 +5,7 @@ import {
 	isSignedOut,
 	reportSignedOut,
 	resetSignedOut,
-	setSessionRenewal,
+	setSessionRecovery,
 	subscribeSignedOut,
 } from "./signed-out";
 
@@ -42,7 +42,7 @@ describe("reportSignedOut", () => {
 	});
 	afterEach(() => {
 		unsubscribe();
-		setSessionRenewal(undefined);
+		setSessionRecovery({});
 		resetSignedOut();
 		mock.timers.reset();
 	});
@@ -55,7 +55,7 @@ describe("reportSignedOut", () => {
 
 	test("renews first and stays quiet when the renewal succeeds", async () => {
 		const host = pendingRenewal();
-		setSessionRenewal(host.renew);
+		setSessionRecovery({ renew: host.renew });
 		reportSignedOut();
 		assert.equal(host.calls.length, 1);
 		assert.equal(isSignedOut(), false);
@@ -67,7 +67,7 @@ describe("reportSignedOut", () => {
 
 	test("shows the notice only once the renewal fails", async () => {
 		const host = pendingRenewal();
-		setSessionRenewal(host.renew);
+		setSessionRecovery({ renew: host.renew });
 		reportSignedOut();
 		await settle();
 		assert.deepEqual(shown, []);
@@ -79,7 +79,7 @@ describe("reportSignedOut", () => {
 
 	test("a renewal that throws counts as failed, never as pending", async () => {
 		const host = pendingRenewal();
-		setSessionRenewal(host.renew);
+		setSessionRecovery({ renew: host.renew });
 		reportSignedOut();
 		host.reject[0](new Error("renewal frame refused"));
 		await settle();
@@ -88,7 +88,7 @@ describe("reportSignedOut", () => {
 
 	test("refusals during one renewal share it", async () => {
 		const host = pendingRenewal();
-		setSessionRenewal(host.renew);
+		setSessionRecovery({ renew: host.renew });
 		reportSignedOut();
 		reportSignedOut();
 		escalate({ status: 401 });
@@ -100,13 +100,14 @@ describe("reportSignedOut", () => {
 
 	test("renews at most once a minute, then shows the notice", async () => {
 		const host = pendingRenewal();
-		setSessionRenewal(host.renew);
+		setSessionRecovery({ renew: host.renew });
 		reportSignedOut();
 		host.calls[0](true);
 		await settle();
 
 		mock.timers.tick(MINUTE - 1);
 		reportSignedOut();
+		await settle();
 		assert.equal(host.calls.length, 1);
 		assert.equal(isSignedOut(), true);
 
@@ -124,7 +125,7 @@ describe("reportSignedOut", () => {
 
 	test("a 401 reaching escalate renews before any notice", async () => {
 		const host = pendingRenewal();
-		setSessionRenewal(host.renew);
+		setSessionRecovery({ renew: host.renew });
 		escalate({ status: 403 });
 		assert.equal(host.calls.length, 0);
 		escalate({ status: 401 });
@@ -133,5 +134,24 @@ describe("reportSignedOut", () => {
 		host.calls[0](false);
 		await settle();
 		assert.equal(isSignedOut(), true);
+	});
+
+	test("offline, a refusal neither renews nor shows the notice", async () => {
+		const host = pendingRenewal();
+		setSessionRecovery({ renew: host.renew });
+		const onLine = Object.getOwnPropertyDescriptor(navigator, "onLine");
+		Object.defineProperty(navigator, "onLine", {
+			value: false,
+			configurable: true,
+		});
+		try {
+			reportSignedOut();
+			await settle();
+		} finally {
+			if (onLine) Object.defineProperty(navigator, "onLine", onLine);
+			else delete (navigator as { onLine?: boolean }).onLine;
+		}
+		assert.equal(host.calls.length, 0);
+		assert.equal(isSignedOut(), false);
 	});
 });

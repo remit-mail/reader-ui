@@ -25,7 +25,7 @@ import {
 	writeOfflineRecord,
 } from "./offline-store";
 import { isUpdatePrepared, registerUpdateBlocker } from "./pwa-update";
-import { reportSignedOut, resetSignedOut } from "./signed-out";
+import { recoverSession, reportSignedOut, resetSignedOut } from "./signed-out";
 
 export interface OfflineOptions {
 	sessionUrl: string;
@@ -199,6 +199,9 @@ export class OfflineRuntime {
 		);
 		return true;
 	}
+	/** Reads the session again; false only when the server refused it. */
+	recheck = async (): Promise<boolean> =>
+		(await this.verify()) || this.state.session?.status !== "signedOut";
 	sessionUnverified(): void {
 		this.update({ verified: false });
 	}
@@ -229,6 +232,10 @@ export class OfflineRuntime {
 	}
 	/** Capture the generation at request start, never at completion. */
 	async authorizeNetwork(method: string): Promise<Partition> {
+		// A request in an unverified window, such as after continuing to read,
+		// checks the session and renews it before it is refused.
+		if (!this.state.verified && navigator.onLine && !this.revoked)
+			await recoverSession();
 		const partition = this.state.partition;
 		if (!partition || !this.state.verified || !navigator.onLine)
 			throw new OfflineUnavailableError(
