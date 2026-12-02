@@ -23,6 +23,7 @@ import {
 } from "../lib/offline-runtime";
 import { installPwaUpdateCoordinator } from "../lib/pwa-update";
 import { initRum } from "../lib/rum-adapter";
+import { setSessionRenewal } from "../lib/signed-out";
 import { installStaleBuildReload } from "../lib/stale-build";
 import { TelemetryContext } from "../lib/telemetry-context";
 import { installThemeSync } from "../lib/theme";
@@ -104,6 +105,13 @@ export const mountApp = ({
 	}
 
 	const offlineRuntime = offline ? installOfflineRuntime(offline) : undefined;
+	const { renewSession } = authProvider;
+	// A renewed session is verified again before the offline runtime lets requests out.
+	setSessionRenewal(
+		renewSession &&
+			(async () =>
+				(await renewSession()) && (offlineRuntime?.verify() ?? true)),
+	);
 	const router = createAppRouter(queryClient, telemetry);
 	for (const slot of settingsSlots) {
 		if (Object.hasOwn(router.routesByPath, `/settings/${slot.id}`)) {

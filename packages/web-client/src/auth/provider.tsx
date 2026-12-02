@@ -34,6 +34,14 @@ export const navigateToSignIn = (): void => {
 export interface AuthProvider {
 	/** Host renewal navigation; must never revoke the login session. */
 	reauthenticate: () => void | Promise<void>;
+	/**
+	 * Renew a lapsed session while the login session lives, resolving whether it
+	 * did. The client calls it, at most once a minute, before it tells the
+	 * reader they are signed out, and shows the notice only when it resolves
+	 * false. A renewal that leaves the document never resolves, and guards its
+	 * own reloads. Absent, a refused session shows the notice at once.
+	 */
+	renewSession?: () => Promise<boolean>;
 	/** Called once at boot, before render, to initialize the identity SDK. */
 	configure(): void;
 	/**

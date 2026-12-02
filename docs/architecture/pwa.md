@@ -128,7 +128,12 @@ The host contract for C2 is:
   nonredirected, nonopaque responses with expected MIME/provenance are saved.
 - `reauthenticate` performs explicit foreground navigation through Access
   (including `?reauth=1` so U1 does not intercept it). Returning from login
-  re-verifies identity before refreshing. The shared account-provider boundary wipes downloads before sign-out, including
+  re-verifies identity before refreshing. A host whose short session renews from
+  a longer login session implements `AuthProvider.renewSession`: a refused
+  session check or a 401 then renews first, at most once a minute, and the
+  signed-out notice shows only when the renewal resolves false. A renewal that
+  navigates never resolves and guards its own reloads; a successful one is
+  verified again before requests resume. The shared account-provider boundary wipes downloads before sign-out, including
   offline logout. The host sign-out callback only clears credentials/navigates;
   it must not wipe a second time. Host-only logout outside that boundary must
   still await `getOfflineRuntime()?.removeDownloads()` before navigating.
