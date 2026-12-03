@@ -45,9 +45,10 @@ export async function readSession(
 	return { partitionKey };
 }
 
+export const OFFLINE_DATABASE = "remit-offline";
 const database = (): Promise<IDBDatabase> =>
 	new Promise((resolve, reject) => {
-		const request = indexedDB.open("remit-offline", 1);
+		const request = indexedDB.open(OFFLINE_DATABASE, 1);
 		request.onupgradeneeded = () => {
 			request.result.createObjectStore("data");
 		};

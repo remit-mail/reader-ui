@@ -202,11 +202,8 @@ export class OfflineRuntime {
 	sessionUnverified(): void {
 		this.update({ verified: false });
 	}
+	/** Runs even while an update is prepared: the pending wipe vetoes its commit. */
 	async removeDownloads(): Promise<void> {
-		if (isUpdatePrepared())
-			throw new OfflineUnavailableError(
-				"App update in progress; downloads were not removed. Try again after updating.",
-			);
 		this.pending++;
 		try {
 			this.revoked = true;

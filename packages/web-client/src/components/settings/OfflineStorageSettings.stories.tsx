@@ -6,7 +6,12 @@ import { OfflineStorageRow } from "./OfflineStorageSettings";
 const meta = {
 	title: "Playground/Shipped/Settings/Advanced/Downloads",
 	component: OfflineStorageRow,
-	args: { usage: 12582912, onRemove: fn() },
+	args: {
+		offline: true,
+		onToggleOffline: fn(),
+		usage: 12582912,
+		onRemove: fn(),
+	},
 } satisfies Meta<typeof OfflineStorageRow>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -41,4 +46,29 @@ export const BackgroundRefresh: Story = {
 
 export const BackgroundRefreshOff: Story = {
 	args: { refreshOff: true },
+};
+
+export const TurnOffOffline: Story = {
+	play: async ({ canvasElement, args }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			canvas.getByRole("checkbox", { name: /Make email available offline/ }),
+		);
+		await expect(args.onToggleOffline).toHaveBeenCalledOnce();
+	},
+};
+
+export const OfflineOff: Story = {
+	args: { offline: false },
+	play: async ({ canvasElement, args }) => {
+		const canvas = within(canvasElement);
+		await expect(canvas.queryByText(/Downloaded mail/)).toBeNull();
+		await expect(
+			canvas.queryByRole("button", { name: "Remove downloads" }),
+		).toBeNull();
+		await userEvent.click(
+			canvas.getByRole("checkbox", { name: /Make email available offline/ }),
+		);
+		await expect(args.onToggleOffline).toHaveBeenCalledOnce();
+	},
 };
