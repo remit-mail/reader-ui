@@ -13,10 +13,10 @@ import {
 } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { isClassificationSignedOut } from "../lib/classification";
-import { reportSignedOut } from "../lib/signed-out";
+import { sessionRefused } from "../lib/escalate";
 
 const reportIfSignedOut = (error: unknown): void => {
-	if (isClassificationSignedOut(error)) reportSignedOut();
+	if (isClassificationSignedOut(error)) sessionRefused();
 };
 
 const storeSettings =
@@ -33,7 +33,7 @@ export const useClassificationSettings = () => {
 	});
 	const signedOut = query.isError && isClassificationSignedOut(query.error);
 	useEffect(() => {
-		if (signedOut) reportSignedOut();
+		if (signedOut) sessionRefused();
 	}, [signedOut]);
 	return { ...query, signedOut };
 };

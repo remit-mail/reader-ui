@@ -18,6 +18,8 @@ interface Controls {
 	queueReply(): void;
 	contentRequests: string[];
 	imageProxyRequests: string[];
+	renewals: string[];
+	writes(): number;
 	slowImageRequested: Promise<void>;
 	releaseSlowImage(): void;
 	slowRequested: Promise<void>;
@@ -703,6 +705,68 @@ export async function testOfflineReading(
 		await page.waitForFunction(
 			() => !!window.pwaTest.offline()?.state.verified,
 		);
+		// The edge session lapses: a 401 leaves the session unverified and the
+		// next check meets the edge's redirect. Both writes in that window fail
+		// before the page leaves once to renew from the login session; the next
+		// document verifies and a write goes out.
+		await page.evaluate(() => localStorage.setItem("pwa-renew", "yes"));
+		await page.reload();
+		await page.waitForFunction(
+			() => !!window.pwaTest.offline()?.state.verified,
+		);
+		controls.setSession("tenant-a", 302);
+		const write = () =>
+			page.evaluate(() => {
+				const client = (
+					window.pwaTest.offline() as unknown as { queryClient: QueryClient }
+				).queryClient;
+				return client
+					.getMutationCache()
+					.build(client, {
+						mutationFn: fetch.bind(window, "/api/probe-write", {
+							method: "POST",
+						}),
+					})
+					.execute(undefined)
+					.then(
+						(response) => (response as Response).status,
+						(error: Error) => error.message,
+					);
+			});
+		await page.evaluate(() => {
+			window.pwaTest.offline()!.sessionUnverified();
+		});
+		assert.deepEqual(
+			(
+				await Promise.all([
+					page.waitForRequest(/\/auth\/renew/),
+					write(),
+					write(),
+				])
+			).slice(1),
+			[
+				"Session unverified: write unavailable. Downloaded mail is read-only.",
+				"Session unverified: write unavailable. Downloaded mail is read-only.",
+			],
+		);
+		await page.waitForFunction(
+			() => !!window.pwaTest.offline()?.state.verified,
+		);
+		assert.deepEqual(controls.renewals, ["/auth/renew"]);
+		assert.equal(controls.writes(), 0);
+		assert.equal(await page.getByRole("alertdialog").count(), 0);
+		assert.equal(await write(), 200);
+		assert.equal(controls.writes(), 1);
+		// A refusal the host's reload guard will not renew shows the notice.
+		controls.setSession("tenant-a", 302);
+		await page.evaluate(() => window.pwaTest.offline()!.verify());
+		await page.getByRole("alertdialog").waitFor();
+		assert.deepEqual(controls.renewals, ["/auth/renew"]);
+		await page.evaluate(() => localStorage.removeItem("pwa-renew"));
+		controls.setSession("tenant-a");
+		await page.evaluate(() => window.pwaTest.offline()?.verify());
+		await page.getByRole("alertdialog").waitFor({ state: "detached" });
+		await imagesReady(page);
 		await recordOfflineReports(page);
 		const readFailures = await page.evaluate(async () => {
 			const runtime = window.pwaTest.offline();

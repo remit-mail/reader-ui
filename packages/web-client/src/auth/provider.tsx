@@ -35,13 +35,13 @@ export interface AuthProvider {
 	/** Host renewal navigation; must never revoke the login session. */
 	reauthenticate: () => void | Promise<void>;
 	/**
-	 * Renew a lapsed session while the login session lives, resolving whether it
-	 * did. When a refused session is confirmed by checking it again, the client
-	 * calls this, at most once a minute, and shows the signed-out notice only
-	 * when it resolves false. A renewal that leaves the document never resolves, and guards its
-	 * own reloads. Absent, a refused session shows the notice at once.
+	 * Renew a lapsed session from the login session by leaving the document,
+	 * returning whether it left. The host guards its own reload loops; false
+	 * shows the signed-out notice. Called once per refusal the session check
+	 * confirmed; the request that met the refusal has already failed. Absent, a
+	 * refusal shows the notice.
 	 */
-	renewSession?: () => Promise<boolean>;
+	renewSession?: () => boolean;
 	/** Called once at boot, before render, to initialize the identity SDK. */
 	configure(): void;
 	/**

@@ -20,14 +20,14 @@ import {
 import { SignedOutOverlay } from "../components/ui/SignedOutOverlay";
 import { SelfUpdateProvider } from "../hooks/use-system-update";
 import { isUnauthenticated } from "../lib/error-classifier";
+import { sessionRefused } from "../lib/escalate";
 import { reportFatalError } from "../lib/fatal-error";
-import { reportSignedOut } from "../lib/signed-out";
 import type { RouterContext } from "../router";
 import { getRuntimeConfig } from "../runtime-config";
 
 const RootErrorComponent = ({ error, reset, info }: ErrorComponentProps) => {
 	if (isUnauthenticated(error)) {
-		reportSignedOut();
+		sessionRefused();
 		return <SignedOutOverlay />;
 	}
 	// Loader failures stay on the route; only a render crash takes over the screen.

@@ -33,8 +33,7 @@ import {
 	refusedBatch,
 	rescanBatches,
 } from "../../lib/check-again";
-import { escalate } from "../../lib/escalate";
-import { reportSignedOut } from "../../lib/signed-out";
+import { escalate, sessionRefused } from "../../lib/escalate";
 import { spamReportHref, spamRowMark } from "../../lib/spam";
 import {
 	invalidateThreadListQueries,
@@ -152,7 +151,7 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 				setPendingIds(new Set(batch.targets.map((t) => t.messageId)));
 				const result = await sendBatch(batch);
 				if (result === "SignedOut") {
-					reportSignedOut();
+					sessionRefused();
 					setPendingIds(new Set());
 					return;
 				}

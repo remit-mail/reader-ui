@@ -4,73 +4,29 @@
  * data or the fatal page. A 403 is a refusal of one resource and stays with
  * the call site that asked for it.
  *
- * Every refusal takes one path: check the session again, renew it if the
- * server refused it, and show the notice only when that renewal fails. A host
- * renews at most once a minute, so one that cannot renew never loops. Offline,
- * nothing renews and the notice stays down.
+ * A host whose short session renews from a longer login session renews it
+ * instead, by leaving the document; the notice shows only when the host
+ * refuses that renewal. Refusals after the renewal began join it.
  */
 
 type SignedOutListener = (signedOut: boolean) => void;
 
-export interface SessionRecovery {
-	/** Reads the session again; false only when the server refused it. */
-	verify?: () => Promise<boolean>;
-	/** The host's renewal from its login session; true when it renewed. */
-	renew?: () => Promise<boolean>;
-}
-
-const RENEWAL_INTERVAL_MS = 60_000;
-
 const listeners = new Set<SignedOutListener>();
 let signedOut = false;
-let recovery: SessionRecovery = {};
-let recovering: Promise<void> | undefined;
-let renewedAt = Number.NEGATIVE_INFINITY;
+let renew: (() => boolean) | undefined;
+let leaving = false;
 
-/** `mountApp` installs these; with neither, a refusal shows the notice at once. */
-export const setSessionRecovery = (next: SessionRecovery): void => {
-	recovery = next;
-};
-
-const showSignedOut = (): void => {
-	if (signedOut) return;
-	signedOut = true;
-	for (const listener of listeners) listener(true);
-};
-
-const recover = async ({
-	verify,
-	renew,
-}: SessionRecovery): Promise<boolean> => {
-	if (navigator.onLine === false) return true;
-	if (verify && (await verify())) return true;
-	if (!renew || Date.now() - renewedAt < RENEWAL_INTERVAL_MS) return false;
-	renewedAt = Date.now();
-	return (await renew()) && (verify ? verify() : true);
-};
-
-/**
- * Settles once the session was checked again and, if refused, renewed. Calls
- * during a recovery share it. The verify a recovery starts joins one already
- * running, so a refusal found by `verify` itself reads the session only once.
- */
-export const recoverSession = (): Promise<void> => {
-	if (signedOut) return Promise.resolve();
-	if (!recovery.verify && !recovery.renew) {
-		showSignedOut();
-		return Promise.resolve();
-	}
-	recovering ??= recover(recovery)
-		.catch(() => false)
-		.then((recovered) => {
-			recovering = undefined;
-			if (!recovered) showSignedOut();
-		});
-	return recovering;
+/** `mountApp` installs the host renewal; without one a refusal shows the notice. */
+export const setSessionRenewal = (next: (() => boolean) | undefined): void => {
+	renew = next;
 };
 
 export const reportSignedOut = (): void => {
-	void recoverSession();
+	if (signedOut || leaving) return;
+	leaving = renew?.() ?? false;
+	if (leaving) return;
+	signedOut = true;
+	for (const listener of listeners) listener(true);
 };
 
 export const isSignedOut = (): boolean => signedOut;

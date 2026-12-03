@@ -177,6 +177,8 @@ try {
 			"const IdentityProvider = baseAuth.Provider ?? Fragment;",
 			"const OnlineGate = baseAuth.SessionGate ?? Fragment;",
 			'const authProvider = offline ? { ...baseAuth, reauthenticate: () => { window.pwaTest.reauthentications++; }, getToken: async () => null, Provider: ({ children }) => <IdentityProvider><span data-identity-context="mounted" /><baseAuth.Account fallback={<span data-account-probe="signed-out" />}>{() => <span data-account-probe="signed-in" />}</baseAuth.Account>{children}</IdentityProvider>, SessionGate: ({ children }) => <div data-online-gate="mounted"><OnlineGate>{children}</OnlineGate></div> } : baseAuth;',
+			"// The Access host's renewal: leave once through the login session; its guard stops reload loops.",
+			'if (offline && localStorage.getItem("pwa-renew") === "yes") authProvider.renewSession = () => { if (sessionStorage.getItem("pwa-renewed")) return false; sessionStorage.setItem("pwa-renewed", "yes"); location.assign(`/auth/renew?to=${encodeURIComponent(location.pathname)}`); return true; };',
 			"window.pwaTest.offline = getOfflineRuntime;",
 			"window.pwaTest.reauthentications = 0;",
 			'mountApp({ authProvider, ...(offline ? { offline: { sessionUrl: "/api/session", reauthenticate: () => { window.pwaTest.reauthentications++; } } } : {}) });',

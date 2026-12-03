@@ -128,15 +128,13 @@ The host contract for C2 is:
   nonredirected, nonopaque responses with expected MIME/provenance are saved.
 - `reauthenticate` performs explicit foreground navigation through Access
   (including `?reauth=1` so U1 does not intercept it). Returning from login
-  re-verifies identity before refreshing. Every 401 and every refused session check
-  takes one path: verify the session again, and only if the server refused it,
-  call `AuthProvider.renewSession` (at most once a minute) and verify again. The
-  signed-out notice shows only when that fails. A request made while the
-  session is unverified, such as a write after "Continue reading downloaded
-  mail", runs the same path before it is refused. Offline nothing renews. A
-  host whose short session renews from a longer login session implements
-  `renewSession`; a renewal that navigates never resolves and guards its own
-  reloads. The shared account-provider boundary wipes downloads before sign-out, including
+  re-verifies identity before refreshing. A 401 checks the session again; only
+  the check's own refusal calls `AuthProvider.renewSession`, which leaves the
+  document to renew from the login session and returns whether it left. The
+  host's reload guard decides; the signed-out notice shows only when it
+  refuses. A request made while the session is unverified, such as a write
+  after "Continue reading downloaded mail", runs the check first and fails if
+  it does not pass, before any renewal leaves. Offline nothing renews. The shared account-provider boundary wipes downloads before sign-out, including
   offline logout. The host sign-out callback only clears credentials/navigates;
   it must not wipe a second time. Host-only logout outside that boundary must
   still await `getOfflineRuntime()?.removeDownloads()` before navigating.

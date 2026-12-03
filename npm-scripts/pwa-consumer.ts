@@ -114,6 +114,8 @@ let tenant = "tenant-a";
 let sessionStatus = 200;
 let refreshMessages = ["old-mail"];
 const contentRequests: string[] = [];
+const renewals: string[] = [];
+let writes = 0;
 const imageProxyRequests: string[] = [];
 let imageSlowReady!: () => void;
 const slowImageRequested = new Promise<void>((resolve) => {
@@ -159,6 +161,16 @@ const server = createServer(async (request, response) => {
 	if (["/consent", "/device", "/apps", "/apps/connections"].includes(path)) {
 		response.setHeader("Content-Type", "text/html");
 		response.end(`<!doctype html><title>Host page</title><h1>${path}</h1>`);
+	} else if (path === "/auth/renew") {
+		// The login session renews the lapsed edge session and returns.
+		renewals.push(path);
+		sessionStatus = 200;
+		response.writeHead(302, {
+			Location: new URL(request.url!, "http://localhost").searchParams.get(
+				"to",
+			)!,
+		});
+		response.end();
 	} else if (path === "/auth/bfcache-away") {
 		response.setHeader("Content-Type", "text/html");
 		response.setHeader("Cache-Control", "max-age=600");
@@ -274,6 +286,9 @@ const server = createServer(async (request, response) => {
 					requestedAt: syncStamp,
 				}),
 			);
+		} else if (path === "/api/probe-write" && request.method === "POST") {
+			writes++;
+			response.end("{}");
 		} else if (path === "/api/mailboxes/inbox/threads") {
 			response.end(
 				JSON.stringify({
@@ -918,6 +933,8 @@ try {
 		},
 		contentRequests,
 		imageProxyRequests,
+		renewals,
+		writes: () => writes,
 		slowImageRequested,
 		releaseSlowImage,
 		slowRequested,
