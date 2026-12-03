@@ -2,7 +2,7 @@ import type { Query } from "@tanstack/react-query";
 import type { PersistedClient } from "@tanstack/react-query-persist-client";
 import { taggedFetch } from "./network-error";
 import { OfflineUnavailableError } from "./offline-error";
-/** Independent of shell/build versions. Changing this requires an explicit wipe. */
+/** Independent of shell/build versions. A stored partition of another format is wiped at startup. */
 export const OFFLINE_FORMAT = 2;
 export const PERSIST_BUSTER = String(OFFLINE_FORMAT);
 export const PARTITION_HEADER = "x-remit-partition";

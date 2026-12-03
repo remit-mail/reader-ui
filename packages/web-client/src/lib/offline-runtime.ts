@@ -99,12 +99,13 @@ export class OfflineRuntime {
 			if (this.revoked && event.type === "added")
 				queryClient.getQueryCache().remove(event.query);
 		});
-		const partition = await offlineRecord<Partition>("partition");
+		let partition = await offlineRecord<Partition>("partition");
 		if (this.revoked) return;
-		if (partition && partition.format !== OFFLINE_FORMAT)
-			throw new Error(
-				"Offline storage format changed. Remove downloads before continuing.",
-			);
+		// Downloads are a cache of the server: drop an older format and start fresh.
+		if (partition && partition.format !== OFFLINE_FORMAT) {
+			await wipeOffline();
+			partition = undefined;
+		}
 		if (partition) await requirePartition(partition);
 		if (this.revoked) return;
 		this.update({ partition });
