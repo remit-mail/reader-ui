@@ -322,7 +322,7 @@ export async function testOfflineReading(
 		context.on("request", (request) => {
 			if (request.url().includes("tracking.invalid")) tracking++;
 		});
-		// An incompatible real stored partition must leave explicit recovery reachable.
+		// A stored partition of an older format is wiped at startup and the app opens.
 		const recovery = await context.newPage();
 		await recovery.goto(`${origin}/settings/advanced`);
 		await recovery.evaluate(async () => {
@@ -344,40 +344,6 @@ export async function testOfflineReading(
 			}
 			localStorage.setItem("pwa-offline-test", "yes");
 		});
-		await recovery.reload();
-		await recovery
-			.getByRole("alert")
-			.filter({ hasText: "Downloaded mail could not be opened" })
-			.waitFor();
-		assert.equal(
-			await recovery.evaluate(() => window.pwaTest.offline()?.state.partition),
-			undefined,
-		);
-		const recoveryCdp = await context.newCDPSession(recovery);
-		await recoveryCdp.send("Browser.setPermission", {
-			permission: { name: "periodic-background-sync" },
-			setting: "prompt",
-			origin,
-		});
-		assert.equal(
-			await recovery.evaluate(async () => {
-				const { periodicSync } = await navigator.serviceWorker.ready;
-				const prototype = Object.getPrototypeOf(periodicSync) as NonNullable<
-					ServiceWorkerRegistration["periodicSync"]
-				>;
-				const unregister = prototype.unregister;
-				prototype.unregister = function (tag) {
-					sessionStorage.setItem("periodic-unregister", tag);
-					return unregister.call(this, tag);
-				};
-				return (
-					await navigator.permissions.query({
-						name: "periodic-background-sync" as PermissionName,
-					})
-				).state;
-			}),
-			"prompt",
-		);
 		const sessionUrl = `${origin}/api/session`;
 		const releaseBoot = Promise.withResolvers<void>();
 		let sessionRequests = 0;
@@ -386,22 +352,11 @@ export async function testOfflineReading(
 			await route.continue();
 		});
 		const bootRequest = recovery.waitForRequest(sessionUrl);
-		await Promise.all([
-			recovery.waitForEvent("load"),
-			recovery
-				.getByRole("button", {
-					name: "Remove downloads and reload",
-					exact: true,
-				})
-				.click(),
-		]);
+		await recovery.reload();
 		const boot = await bootRequest;
 		assert.equal(
-			await recovery.evaluate(() =>
-				sessionStorage.getItem("periodic-unregister"),
-			),
-			null,
-			"removal at prompt permission never calls periodicSync.unregister",
+			await recovery.evaluate(() => window.pwaTest.offline()?.state.partition),
+			undefined,
 		);
 		await context.setOffline(true);
 		await recovery.waitForFunction(
