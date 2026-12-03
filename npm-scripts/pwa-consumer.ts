@@ -15,6 +15,7 @@ import {
 } from "../packages/web-client/src/test-support/fixtures.ts";
 import {
 	testBackgroundRefresh,
+	testOfflineChoice,
 	testOfflineReading,
 } from "./offline-consumer.ts";
 
@@ -112,6 +113,8 @@ const draft = {
 };
 let tenant = "tenant-a";
 let sessionStatus = 200;
+let signedIn = false;
+let signOuts = 0;
 let refreshMessages = ["old-mail"];
 const contentRequests: string[] = [];
 const imageProxyRequests: string[] = [];
@@ -301,6 +304,33 @@ const server = createServer(async (request, response) => {
 					hasMore: false,
 				}),
 			);
+		} else if (path === "/api/auth/get-session" && signedIn) {
+			const at = new Date().toISOString();
+			const expiresAt = new Date(Date.now() + 3_600_000).toISOString();
+			response.end(
+				JSON.stringify({
+					session: {
+						id: "s1",
+						userId: "u1",
+						token: "t",
+						expiresAt,
+						createdAt: at,
+						updatedAt: at,
+					},
+					user: {
+						id: "u1",
+						email: "reader@example.test",
+						name: "Reader",
+						emailVerified: true,
+						createdAt: at,
+						updatedAt: at,
+					},
+				}),
+			);
+		} else if (path === "/api/auth/sign-out") {
+			signedIn = false;
+			signOuts++;
+			response.end(JSON.stringify({ success: true }));
 		} else if (path.startsWith("/api/auth/")) response.end("null");
 		else if (path.startsWith("/api/messages/")) {
 			const messageId = path.split("/").at(-1)!;
@@ -908,6 +938,12 @@ try {
 		"2",
 	);
 	await restoredContext.close();
+	await testOfflineChoice(browser, origin, {
+		signIn: () => {
+			signedIn = true;
+		},
+		signOuts: () => signOuts,
+	});
 	await testOfflineReading(origin, {
 		queueReply: () => {
 			replyPending = true;

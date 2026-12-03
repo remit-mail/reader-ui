@@ -20,6 +20,11 @@ export const chooseOffline = (choice: OfflineChoice): void => {
 	window.location.reload();
 };
 
-/** A browser that already holds downloads chose offline before the question existed. */
+/**
+ * A browser that already holds downloads chose offline before the question
+ * existed. Opening the database would create it, so only a listing counts;
+ * without one the browser is asked.
+ */
 export const holdsDownloads = async (): Promise<boolean> =>
+	"databases" in indexedDB &&
 	(await indexedDB.databases()).some(({ name }) => name === OFFLINE_DATABASE);

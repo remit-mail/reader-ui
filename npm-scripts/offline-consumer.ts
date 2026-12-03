@@ -4,7 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { threadOperationsListThreadsQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { dehydrate, QueryClient } from "@tanstack/react-query";
-import { chromium, type Locator, type Page, type Route } from "playwright";
+import {
+	type Browser,
+	chromium,
+	type Locator,
+	type Page,
+	type Route,
+} from "playwright";
 
 const shellStatus =
 	/Session verified|session unverified|Opening downloads|Restoring downloads|MiB used|may be removed|Keep downloads on this device|Remove downloads|Verify your session to download mail|First-time offline sign-in|Persistent storage granted|Verify session \/ sign in|Could not save downloads/;
@@ -1124,5 +1130,136 @@ export async function testOfflineReading(
 		controls.releaseSlow();
 		await context.close();
 		rmSync(profile, { recursive: true, force: true });
+	}
+}
+
+/** What a browser keeps for offline reading: database names, mail caches and persist() calls. */
+const stored = (page: Page) =>
+	page.evaluate(async () => {
+		const list: () => Promise<IDBDatabaseInfo[]> =
+			Reflect.get(window, "listDatabases") ?? (() => indexedDB.databases());
+		return {
+			databases: (await list()).map(({ name }) => name),
+			caches: (await caches.keys()).filter(
+				(name) => !name.startsWith("remit-shell-"),
+			),
+			persist: localStorage.getItem("persist-calls"),
+		};
+	});
+const nothingStored = { databases: [], caches: [], persist: null };
+
+export async function testOfflineChoice(
+	browser: Browser,
+	origin: string,
+	server: { signIn(): void; signOuts(): number },
+): Promise<void> {
+	const context = await browser.newContext({ serviceWorkers: "allow" });
+	try {
+		await context.addInitScript(() => {
+			localStorage.setItem("pwa-offline-test", "yes");
+			localStorage.setItem("pwa-auth", "better");
+			localStorage.setItem("pwa-offline-ask", "yes");
+			Object.defineProperty(navigator.storage, "persist", {
+				async value() {
+					localStorage.setItem(
+						"persist-calls",
+						String(Number(localStorage.getItem("persist-calls") ?? 0) + 1),
+					);
+					return true;
+				},
+			});
+		});
+		server.signIn();
+		const message = `${origin}/mail/brief/old-category-thread/old-category-mail`;
+		const question = "Do you want Remit to make your email available offline?";
+		const heading = (page: Page) =>
+			page
+				.getByRole("heading", { name: "Old category mail", exact: true })
+				.waitFor();
+
+		// Without a database listing the browser is asked; unanswered, it stores nothing.
+		const unlisted = await context.newPage();
+		await unlisted.addInitScript(() => {
+			const list = IDBFactory.prototype.databases;
+			Object.assign(window, { listDatabases: () => list.call(indexedDB) });
+			Reflect.deleteProperty(IDBFactory.prototype, "databases");
+		});
+		await unlisted.goto(message);
+		await unlisted.getByText(question).waitFor();
+		await unlisted.waitForLoadState("networkidle");
+		assert.deepEqual(await stored(unlisted), nothingStored);
+		await unlisted.close();
+
+		// No: reading a message stores nothing.
+		const page = await context.newPage();
+		await page.goto(message);
+		await page.getByRole("button", { name: "No", exact: true }).click();
+		await heading(page);
+		await page.locator('iframe[title="Email content"]').waitFor();
+		await page.waitForLoadState("networkidle");
+		assert.equal(await page.evaluate(() => !!window.pwaTest.offline()), false);
+		assert.deepEqual(await stored(page), nothingStored);
+
+		// The setting turns it on, and reading the message downloads it.
+		await page.goto(`${origin}/settings/advanced`);
+		await page
+			.getByRole("checkbox", { name: /Make email available offline/ })
+			.click();
+		await page.waitForFunction(
+			() => !!window.pwaTest?.offline()?.state.verified,
+		);
+		await page.goto(message);
+		await heading(page);
+		const offlineKeys = () =>
+			new Promise<string[]>((resolve, reject) => {
+				const open = indexedDB.open("remit-offline");
+				open.onerror = () => reject(open.error);
+				open.onsuccess = () => {
+					const keys = open.result
+						.transaction("data")
+						.objectStore("data")
+						.getAllKeys();
+					keys.onerror = () => reject(keys.error);
+					keys.onsuccess = () => {
+						open.result.close();
+						resolve(keys.result.map(String));
+					};
+				};
+			});
+		await page.waitForFunction(
+			`(${offlineKeys})().then((keys) => keys.includes("partition") && keys.some((key) => key.startsWith("queries:")))`,
+		);
+
+		// Sign-out while an update is prepared still wipes, then signs out.
+		await page.getByRole("button", { name: "Account", exact: true }).click();
+		await page.waitForFunction(() => {
+			const channel = new MessageChannel();
+			navigator.serviceWorker.dispatchEvent(
+				new MessageEvent("message", {
+					data: "remit:prepare-update",
+					ports: [channel.port1],
+				}),
+			);
+			return document.documentElement.inert;
+		});
+		// The prepared update makes the document inert, so the click is the app's own.
+		await page.evaluate(() =>
+			document
+				.querySelector<HTMLElement>('[role="menuitem"]:last-child')!
+				.click(),
+		);
+		await page.waitForFunction(
+			() => !!document.querySelector('[data-account-probe="signed-out"]'),
+		);
+		assert.equal(server.signOuts(), 1);
+		assert.deepEqual((await page.evaluate(`(${offlineKeys})()`)) as string[], [
+			"epoch",
+		]);
+		assert.deepEqual((await stored(page)).caches, []);
+		console.log(
+			"Offline choice OK: unlisted browsers are asked, No stores nothing, the setting downloads, sign-out during an update wipes.",
+		);
+	} finally {
+		await context.close();
 	}
 }
