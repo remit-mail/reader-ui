@@ -5,6 +5,10 @@ import { join } from "node:path";
 import { threadOperationsListThreadsQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { dehydrate, QueryClient } from "@tanstack/react-query";
 import { chromium, type Locator, type Page, type Route } from "playwright";
+import {
+	OFFLINE_FORMAT,
+	type Partition,
+} from "../packages/web-client/src/lib/offline-store.ts";
 
 const shellStatus =
 	/Session verified|session unverified|Opening downloads|Restoring downloads|MiB used|may be removed|Keep downloads on this device|Remove downloads|Verify your session to download mail|First-time offline sign-in|Persistent storage granted|Verify session \/ sign in|Could not save downloads/;
@@ -325,7 +329,13 @@ export async function testOfflineReading(
 		// A stored partition of an older format is wiped at startup and the app opens.
 		const recovery = await context.newPage();
 		await recovery.goto(`${origin}/settings/advanced`);
-		await recovery.evaluate(async () => {
+		const prior: Partition = {
+			key: "tenant-a",
+			generation: "prior-generation",
+			format: OFFLINE_FORMAT - 1,
+			epoch: "prior-epoch",
+		};
+		await recovery.evaluate(async (prior) => {
 			const request = indexedDB.open("remit-offline", 1);
 			request.onupgradeneeded = () => request.result.createObjectStore("data");
 			const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -335,15 +345,24 @@ export async function testOfflineReading(
 			try {
 				await new Promise<void>((resolve, reject) => {
 					const tx = db.transaction("data", "readwrite");
-					tx.objectStore("data").put({ format: -1 }, "partition");
+					const data = tx.objectStore("data");
+					data.put(prior, "partition");
+					data.put(prior.epoch, "epoch");
+					data.put({ clientState: {} }, `queries:${prior.generation}`);
+					data.put(new Blob(["image"]), `external-image:${prior.generation}:x`);
 					tx.oncomplete = () => resolve();
 					tx.onerror = () => reject(tx.error);
 				});
 			} finally {
 				db.close();
 			}
+			await (
+				await caches.open(
+					`remit-content-v${prior.format}-${prior.key}-${prior.generation}`,
+				)
+			).put("/content/prior", new Response("Prior mail"));
 			localStorage.setItem("pwa-offline-test", "yes");
-		});
+		}, prior);
 		const sessionUrl = `${origin}/api/session`;
 		const releaseBoot = Promise.withResolvers<void>();
 		let sessionRequests = 0;
@@ -385,6 +404,36 @@ export async function testOfflineReading(
 		await recovery.waitForFunction(
 			() => !!window.pwaTest?.offline()?.state.verified,
 		);
+		const replaced = await recovery.evaluate(async (prior) => {
+			const request = indexedDB.open("remit-offline", 1);
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				request.onsuccess = () => resolve(request.result);
+				request.onerror = () => reject(request.error);
+			});
+			try {
+				const keys = await new Promise<IDBValidKey[]>((resolve, reject) => {
+					const read = db.transaction("data").objectStore("data").getAllKeys();
+					read.onsuccess = () => resolve(read.result);
+					read.onerror = () => reject(read.error);
+				});
+				return {
+					records: keys
+						.map(String)
+						.filter((key) => key.includes(prior.generation)),
+					caches: (await caches.keys()).filter((name) =>
+						name.includes(prior.generation),
+					),
+					partition: window.pwaTest.offline()?.state.partition,
+				};
+			} finally {
+				db.close();
+			}
+		}, prior);
+		assert.deepEqual(replaced.records, []);
+		assert.deepEqual(replaced.caches, []);
+		assert.equal(replaced.partition?.format, OFFLINE_FORMAT);
+		assert.notEqual(replaced.partition?.generation, prior.generation);
+		assert.notEqual(replaced.partition?.epoch, prior.epoch);
 		await recovery
 			.getByRole("button", { name: "Remove downloads", exact: true })
 			.waitFor();

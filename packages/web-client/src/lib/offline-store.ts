@@ -115,31 +115,39 @@ export const commitOffline = async <T>(
 		await requirePartition(partition);
 		return work();
 	});
-export const wipeOffline = async (): Promise<void> =>
+export const wipeOffline = async (): Promise<void> => storageLock(wipe);
+/** Wipe a stored partition of another format; true when it did. */
+export const wipeOtherFormat = async (): Promise<boolean> =>
 	storageLock(async () => {
-		const refreshOff = await offlineRecord<boolean>("refresh-off");
-		// Revoke first, durably, including identity checks already in flight.
-		const epoch = crypto.randomUUID();
-		await writeOfflineRecord("epoch", epoch);
-		await writeOfflineRecord("partition", undefined);
-		for (const name of await caches.keys()) {
-			if (name.startsWith("remit-content-")) await caches.delete(name);
-		}
-		const db = await database();
-		try {
-			await new Promise<void>((resolve, reject) => {
-				const tx = db.transaction("data", "readwrite");
-				tx.objectStore("data").clear();
-				tx.objectStore("data").put(epoch, "epoch");
-				if (refreshOff) tx.objectStore("data").put(true, "refresh-off");
-				tx.oncomplete = () => resolve();
-				tx.onabort = () => reject(tx.error);
-				tx.onerror = () => reject(tx.error);
-			});
-		} finally {
-			db.close();
-		}
+		const partition = await offlineRecord<Partition>("partition");
+		if (!partition || partition.format === OFFLINE_FORMAT) return false;
+		await wipe();
+		return true;
 	});
+async function wipe(): Promise<void> {
+	const refreshOff = await offlineRecord<boolean>("refresh-off");
+	// Revoke first, durably, including identity checks already in flight.
+	const epoch = crypto.randomUUID();
+	await writeOfflineRecord("epoch", epoch);
+	await writeOfflineRecord("partition", undefined);
+	for (const name of await caches.keys()) {
+		if (name.startsWith("remit-content-")) await caches.delete(name);
+	}
+	const db = await database();
+	try {
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction("data", "readwrite");
+			tx.objectStore("data").clear();
+			tx.objectStore("data").put(epoch, "epoch");
+			if (refreshOff) tx.objectStore("data").put(true, "refresh-off");
+			tx.oncomplete = () => resolve();
+			tx.onabort = () => reject(tx.error);
+			tx.onerror = () => reject(tx.error);
+		});
+	} finally {
+		db.close();
+	}
+}
 
 export const admitContent = async (
 	response: Response,

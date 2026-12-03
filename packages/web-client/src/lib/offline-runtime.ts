@@ -22,6 +22,7 @@ import {
 	samePartition,
 	storageLock,
 	wipeOffline,
+	wipeOtherFormat,
 	writeOfflineRecord,
 } from "./offline-store";
 import { isUpdatePrepared, registerUpdateBlocker } from "./pwa-update";
@@ -60,7 +61,10 @@ export class OfflineRuntime {
 			this.revoked = true;
 			void this.revokeMemory();
 		};
-		this.channel.onmessage = revoked;
+		// A format wipe posts its format: it revokes the tabs of other formats.
+		this.channel.onmessage = (event) => {
+			if (event.data !== OFFLINE_FORMAT) revoked();
+		};
 		navigator.serviceWorker?.addEventListener("message", (event) => {
 			if (event.data?.type === "remit:offline-revoked") revoked();
 		});
@@ -99,13 +103,14 @@ export class OfflineRuntime {
 			if (this.revoked && event.type === "added")
 				queryClient.getQueryCache().remove(event.query);
 		});
-		let partition = await offlineRecord<Partition>("partition");
-		if (this.revoked) return;
-		// Downloads are a cache of the server: drop an older format and start fresh.
-		if (partition && partition.format !== OFFLINE_FORMAT) {
-			await wipeOffline();
-			partition = undefined;
+		this.pending++;
+		try {
+			if (await wipeOtherFormat()) this.channel.postMessage(OFFLINE_FORMAT);
+		} finally {
+			this.pending--;
 		}
+		const partition = await offlineRecord<Partition>("partition");
+		if (this.revoked) return;
 		if (partition) await requirePartition(partition);
 		if (this.revoked) return;
 		this.update({ partition });
