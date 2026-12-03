@@ -103,6 +103,7 @@
 		"dictionary-en-gb": "3.0.0",
 		"dictionary-nl": "2.0.0",
 		"esbuild": "0.28.1",
+		"fake-indexeddb": "6.2.8",
 		"jsdom": "29.1.1",
 		"msw": "2.15.0",
 		"react": "19.2.7",

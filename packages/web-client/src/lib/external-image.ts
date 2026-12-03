@@ -14,7 +14,7 @@ export const externalImageBytes = async (
 		!mime ||
 		!/^image\/[a-z0-9.+-]+$/.test(mime) ||
 		mime === "image/svg+xml" ||
-		!(await admitContent(response, mime, partition))
+		!admitContent(response, mime, partition)
 	)
 		throw new Error(
 			"External image refused: unexpected status, MIME, redirect or tenant",

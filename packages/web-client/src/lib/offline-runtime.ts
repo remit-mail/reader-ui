@@ -286,19 +286,13 @@ export class OfflineRuntime {
 		const partition = this.state.partition;
 		if (!partition)
 			throw new OfflineUnavailableError("No remembered offline identity");
-		const { response, saved } = await downloadPart(
+		return downloadPart(
 			partition,
 			url,
 			mime,
 			() => this.authorizeNetwork("GET").then(network),
 			this,
 		);
-		if (response.status === 200 && !saved) {
-			throw new OfflineUnavailableError(
-				"Mail part was not saved: unexpected MIME, tenant, redirect, HTML shell or no-store response",
-			);
-		}
-		return response;
 	}
 	/** Binary records use the complete destination URL, including authorization queries. */
 	async externalImage(

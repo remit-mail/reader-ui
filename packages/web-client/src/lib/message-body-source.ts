@@ -66,9 +66,6 @@ export const pickRenderablePart = (
  * - `content-type-mismatch` — server returned text/html for a plain-text part
  *             (defensive guard against a misconfigured edge or bucket-policy
  *             bypass smuggling HTML into the renderer).
- * - `spa-shell-leak` — CloudFront 403/404 fallback rewrote the response into
- *             the SPA shell HTML. The infra fix (#310) prevents this; this
- *             guard catches a regression.
  * - `not-ready` — the body is not synced yet. The content route answers 202 +
  *             `Retry-After` while the worker (re)fetches it from IMAP; the query
  *             retries on this reason and only surfaces a banner if it never
@@ -80,7 +77,6 @@ export type BodyFetchReason =
 	| "link-expired"
 	| "body-missing"
 	| "content-type-mismatch"
-	| "spa-shell-leak"
 	| "not-ready"
 	| "generic";
 
