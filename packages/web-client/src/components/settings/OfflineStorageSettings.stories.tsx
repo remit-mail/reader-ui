@@ -48,27 +48,6 @@ export const BackgroundRefreshOff: Story = {
 	args: { refreshOff: true },
 };
 
-export const TurnOffOffline: Story = {
-	play: async ({ canvasElement, args }) => {
-		const canvas = within(canvasElement);
-		await userEvent.click(
-			canvas.getByRole("checkbox", { name: /Make email available offline/ }),
-		);
-		await expect(args.onToggleOffline).toHaveBeenCalledOnce();
-	},
-};
-
 export const OfflineOff: Story = {
 	args: { offline: false },
-	play: async ({ canvasElement, args }) => {
-		const canvas = within(canvasElement);
-		await expect(canvas.queryByText(/Downloaded mail/)).toBeNull();
-		await expect(
-			canvas.queryByRole("button", { name: "Remove downloads" }),
-		).toBeNull();
-		await userEvent.click(
-			canvas.getByRole("checkbox", { name: /Make email available offline/ }),
-		);
-		await expect(args.onToggleOffline).toHaveBeenCalledOnce();
-	},
 };

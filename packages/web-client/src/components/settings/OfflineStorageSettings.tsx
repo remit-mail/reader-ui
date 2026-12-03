@@ -72,7 +72,7 @@ export function OfflineStorageSettings() {
 	return readOfflineChoice() === "no" ? (
 		<OfflineStorageRow
 			offline={false}
-			onToggleOffline={() => chooseOffline("yes")}
+			onToggleOffline={() => void chooseOffline("yes")}
 		/>
 	) : null;
 }
@@ -93,10 +93,7 @@ function Storage({ runtime }: { runtime: OfflineRuntime }) {
 		<OfflineStorageRow
 			offline
 			onToggleOffline={() => {
-				void runtime
-					.removeDownloads()
-					.then(() => chooseOffline("no"))
-					.catch(runtime.report);
+				void chooseOffline("no").catch(runtime.report);
 			}}
 			usage={usage}
 			refreshOff={refreshOff}

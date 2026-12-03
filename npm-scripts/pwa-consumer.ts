@@ -113,6 +113,8 @@ const draft = {
 };
 let tenant = "tenant-a";
 let sessionStatus = 200;
+let signOutGate: Promise<void> | undefined;
+let signOutArrived: (() => void) | undefined;
 let signedIn = false;
 let signOuts = 0;
 let refreshMessages = ["old-mail"];
@@ -328,6 +330,8 @@ const server = createServer(async (request, response) => {
 				}),
 			);
 		} else if (path === "/api/auth/sign-out") {
+			signOutArrived?.();
+			await signOutGate;
 			signedIn = false;
 			signOuts++;
 			response.end(JSON.stringify({ success: true }));
@@ -502,7 +506,10 @@ try {
 		16,
 		"selecting old mail needs no second listing",
 	);
-	await page.evaluate(() => localStorage.setItem("pwa-offline-test", "yes"));
+	await page.evaluate(() => {
+		localStorage.setItem("pwa-offline-test", "yes");
+		localStorage.setItem("remit:offline", "yes");
+	});
 	await page.goto(`${origin}/settings/advanced`);
 	await page
 		.getByRole("button", { name: "Remove downloads", exact: true })
@@ -526,6 +533,7 @@ try {
 	const failed = await failedContext.newPage();
 	await failed.addInitScript(() => {
 		localStorage.setItem("pwa-offline-test", "yes");
+		localStorage.setItem("remit:offline", "yes");
 	});
 	const warnings: string[] = [];
 	const errors: string[] = [];
@@ -939,10 +947,20 @@ try {
 	);
 	await restoredContext.close();
 	await testOfflineChoice(browser, origin, {
-		signIn: () => {
-			signedIn = true;
+		signIn: (value) => {
+			signedIn = value;
 		},
 		signOuts: () => signOuts,
+		holdSignOut: () => {
+			const arrived = Promise.withResolvers<void>();
+			const gate = Promise.withResolvers<void>();
+			signOutArrived = arrived.resolve;
+			signOutGate = gate.promise;
+			return { arrived: arrived.promise, release: gate.resolve };
+		},
+		serveNext: (next) => {
+			serving = next ? join(dirname(dist), "dist-next") : dist;
+		},
 	});
 	await testOfflineReading(origin, {
 		queueReply: () => {

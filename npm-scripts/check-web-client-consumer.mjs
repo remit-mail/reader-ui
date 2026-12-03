@@ -171,8 +171,6 @@ try {
 			'sessionStorage.setItem("pwa-loads", String(Number(sessionStorage.getItem("pwa-loads") ?? 0) + 1));',
 			"",
 			'const offline = localStorage.getItem("pwa-offline-test") === "yes";',
-			"// These browsers already chose offline mail unless a test asks the question.",
-			'if (offline && localStorage.getItem("pwa-offline-ask") !== "yes" && !localStorage.getItem("remit:offline")) localStorage.setItem("remit:offline", "yes");',
 			'const cognito = localStorage.getItem("pwa-auth") === "cognito";',
 			'if (offline && cognito) globalThis.__REMIT_CONFIG__.cognito = { userPoolId: "us-east-1_test", clientId: "testclient", region: "us-east-1" };',
 			"const baseAuth = offline ? (cognito ? cognitoAuthProvider : betterAuthProvider) : noneAuthProvider;",

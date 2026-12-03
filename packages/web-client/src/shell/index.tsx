@@ -15,12 +15,13 @@ import { install as installConsoleErrorCatcher } from "../lib/console-errors";
 import { escalate } from "../lib/escalate";
 import { setFatalErrorTelemetry } from "../lib/fatal-error";
 import { NetworkError } from "../lib/network-error";
-import { OfflineChoiceGate, OfflineProvider } from "../lib/OfflineProvider";
-import { readOfflineChoice } from "../lib/offline-choice";
+import { OfflineChoicePrompt, OfflineProvider } from "../lib/OfflineProvider";
+import { chooseOffline, readOfflineChoice } from "../lib/offline-choice";
 import {
 	getOfflineRuntime,
 	installOfflineRuntime,
 	type OfflineOptions,
+	offerOffline,
 } from "../lib/offline-runtime";
 import { installPwaUpdateCoordinator } from "../lib/pwa-update";
 import { initRum } from "../lib/rum-adapter";
@@ -73,6 +74,7 @@ export const mountApp = ({
 	setFatalErrorTelemetry(telemetry);
 
 	// The host offers offline mail; this browser opts in once.
+	if (offline) offerOffline();
 	const offlineChoice = offline && readOfflineChoice();
 	const offlineRuntime =
 		offline && offlineChoice === "yes"
@@ -153,7 +155,13 @@ export const mountApp = ({
 											{app}
 										</OfflineProvider>
 									) : offline && !offlineChoice ? (
-										<OfflineChoiceGate gate={Gate} />
+										<Gate>
+											<OfflineChoicePrompt
+												onChoose={(choice) =>
+													void chooseOffline(choice, { first: true })
+												}
+											/>
+										</Gate>
 									) : (
 										<Gate>{app}</Gate>
 									)}

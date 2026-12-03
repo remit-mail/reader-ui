@@ -10,11 +10,7 @@ import {
 	useSyncExternalStore,
 } from "react";
 import { useTranslation } from "react-i18next";
-import {
-	chooseOffline,
-	holdsDownloads,
-	type OfflineChoice,
-} from "./offline-choice";
+import type { OfflineChoice } from "./offline-choice";
 import type { OfflineRuntime } from "./offline-runtime";
 import { PERSIST_BUSTER, retainedReadingQuery } from "./offline-store";
 import { isAppNavigation } from "./pwa-protocol";
@@ -129,25 +125,6 @@ export function OfflineStartupFailure({
 		</div>
 	);
 }
-
-/** Asks once per browser, after sign-in; a browser that already holds downloads keeps them. */
-export const OfflineChoiceGate = ({
-	gate: Gate,
-}: {
-	gate: FC<{ children: ReactNode }>;
-}) => {
-	const [asking, setAsking] = useState(false);
-	useEffect(() => {
-		void holdsDownloads().then((holds) =>
-			holds ? chooseOffline("yes") : setAsking(true),
-		);
-	}, []);
-	return asking ? (
-		<Gate>
-			<OfflineChoicePrompt onChoose={chooseOffline} />
-		</Gate>
-	) : null;
-};
 
 export function OfflineChoicePrompt({
 	onChoose,

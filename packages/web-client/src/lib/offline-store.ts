@@ -45,18 +45,24 @@ export async function readSession(
 	return { partitionKey };
 }
 
-export const OFFLINE_DATABASE = "remit-offline";
-const database = (): Promise<IDBDatabase> =>
+const OFFLINE_DATABASE = "remit-offline";
+/** Only a write creates the database; a read of a browser without one finds nothing. */
+const database = (create: boolean): Promise<IDBDatabase | undefined> =>
 	new Promise((resolve, reject) => {
 		const request = indexedDB.open(OFFLINE_DATABASE, 1);
 		request.onupgradeneeded = () => {
-			request.result.createObjectStore("data");
+			if (create) request.result.createObjectStore("data");
+			else request.transaction?.abort();
 		};
 		request.onsuccess = () => resolve(request.result);
-		request.onerror = () => reject(request.error);
+		request.onerror = () => {
+			if (request.error?.name === "AbortError") resolve(undefined);
+			else reject(request.error);
+		};
 	});
 export const offlineRecord = async <T>(key: string): Promise<T | undefined> => {
-	const db = await database();
+	const db = await database(false);
+	if (!db) return undefined;
 	try {
 		return await new Promise<T | undefined>((resolve, reject) => {
 			const request = db.transaction("data").objectStore("data").get(key);
@@ -71,7 +77,7 @@ export const writeOfflineRecord = async (
 	key: string,
 	value: unknown,
 ): Promise<void> => {
-	const db = await database();
+	const db = (await database(true))!;
 	try {
 		await new Promise<void>((resolve, reject) => {
 			const tx = db.transaction("data", "readwrite");
@@ -116,31 +122,20 @@ export const commitOffline = async <T>(
 		await requirePartition(partition);
 		return work();
 	});
-export const wipeOffline = async (): Promise<void> =>
-	storageLock(async () => {
-		const refreshOff = await offlineRecord<boolean>("refresh-off");
-		// Revoke first, durably, including identity checks already in flight.
-		const epoch = crypto.randomUUID();
-		await writeOfflineRecord("epoch", epoch);
-		await writeOfflineRecord("partition", undefined);
-		for (const name of await caches.keys()) {
-			if (name.startsWith("remit-content-")) await caches.delete(name);
-		}
-		const db = await database();
-		try {
-			await new Promise<void>((resolve, reject) => {
-				const tx = db.transaction("data", "readwrite");
-				tx.objectStore("data").clear();
-				tx.objectStore("data").put(epoch, "epoch");
-				if (refreshOff) tx.objectStore("data").put(true, "refresh-off");
-				tx.oncomplete = () => resolve();
-				tx.onabort = () => reject(tx.error);
-				tx.onerror = () => reject(tx.error);
-			});
-		} finally {
-			db.close();
-		}
+/**
+ * Removes every download and the database itself; the caller holds the storage
+ * lock. An identity check in flight finds its epoch gone and gives up.
+ */
+export const clearOffline = async (): Promise<void> => {
+	for (const name of await caches.keys()) {
+		if (name.startsWith("remit-content-")) await caches.delete(name);
+	}
+	await new Promise<void>((resolve, reject) => {
+		const request = indexedDB.deleteDatabase(OFFLINE_DATABASE);
+		request.onsuccess = () => resolve();
+		request.onerror = () => reject(request.error);
 	});
+};
 
 export const admitContent = async (
 	response: Response,

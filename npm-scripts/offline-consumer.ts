@@ -40,9 +40,10 @@ export async function testBackgroundRefresh(
 		args: ["--no-sandbox"],
 	});
 	try {
-		await context.addInitScript(() =>
-			localStorage.setItem("pwa-offline-test", "yes"),
-		);
+		await context.addInitScript(() => {
+			localStorage.setItem("pwa-offline-test", "yes");
+			localStorage.setItem("remit:offline", "yes");
+		});
 		const page = await context.newPage();
 		const cdp = await context.newCDPSession(page);
 		await cdp.send("Browser.setPermission", {
@@ -322,6 +323,7 @@ export async function testOfflineReading(
 				},
 			});
 			localStorage.setItem("pwa-offline-test", "yes");
+			localStorage.setItem("remit:offline", "yes");
 			localStorage.setItem("pwa-auth", "better");
 		});
 		let tracking = 0;
@@ -349,6 +351,7 @@ export async function testOfflineReading(
 				db.close();
 			}
 			localStorage.setItem("pwa-offline-test", "yes");
+			localStorage.setItem("remit:offline", "yes");
 		});
 		await recovery.reload();
 		await recovery
@@ -461,6 +464,7 @@ export async function testOfflineReading(
 		const installed = await context.newPage();
 		await installed.addInitScript(() => {
 			localStorage.setItem("pwa-offline-test", "yes");
+			localStorage.setItem("remit:offline", "yes");
 			const matchMedia = window.matchMedia.bind(window);
 			window.matchMedia = (query) =>
 				query === "(display-mode: standalone)"
@@ -1135,30 +1139,40 @@ export async function testOfflineReading(
 
 /** What a browser keeps for offline reading: database names, mail caches and persist() calls. */
 const stored = (page: Page) =>
-	page.evaluate(async () => {
-		const list: () => Promise<IDBDatabaseInfo[]> =
-			Reflect.get(window, "listDatabases") ?? (() => indexedDB.databases());
-		return {
-			databases: (await list()).map(({ name }) => name),
-			caches: (await caches.keys()).filter(
-				(name) => !name.startsWith("remit-shell-"),
-			),
-			persist: localStorage.getItem("persist-calls"),
-		};
-	});
+	page.evaluate(async () => ({
+		databases: (await indexedDB.databases()).map(({ name }) => name),
+		caches: (await caches.keys()).filter(
+			(name) => !name.startsWith("remit-shell-"),
+		),
+		persist: localStorage.getItem("persist-calls"),
+	}));
 const nothingStored = { databases: [], caches: [], persist: null };
+
+export interface ChoiceServer {
+	signIn(signedIn: boolean): void;
+	signOuts(): number;
+	/** Holds the next sign-out response; resolves once it arrives. */
+	holdSignOut(): { arrived: Promise<void>; release(): void };
+	serveNext(next: boolean): void;
+}
 
 export async function testOfflineChoice(
 	browser: Browser,
 	origin: string,
-	server: { signIn(): void; signOuts(): number },
+	server: ChoiceServer,
 ): Promise<void> {
-	const context = await browser.newContext({ serviceWorkers: "allow" });
-	try {
+	const question = "Do you want Remit to make your email available offline?";
+	const message = `${origin}/mail/brief/old-category-thread/old-category-mail`;
+	const open = async (context: BrowserContext, url: string) => {
+		const page = await context.newPage();
+		await page.goto(url);
+		return page;
+	};
+	const launch = async () => {
+		const context = await browser.newContext({ serviceWorkers: "allow" });
 		await context.addInitScript(() => {
 			localStorage.setItem("pwa-offline-test", "yes");
 			localStorage.setItem("pwa-auth", "better");
-			localStorage.setItem("pwa-offline-ask", "yes");
 			Object.defineProperty(navigator.storage, "persist", {
 				async value() {
 					localStorage.setItem(
@@ -1169,97 +1183,138 @@ export async function testOfflineChoice(
 				},
 			});
 		});
-		server.signIn();
-		const message = `${origin}/mail/brief/old-category-thread/old-category-mail`;
-		const question = "Do you want Remit to make your email available offline?";
-		const heading = (page: Page) =>
+		return context;
+	};
+	const choice = (page: Page) =>
+		page.evaluate(() => localStorage.getItem("remit:offline"));
+	const verified = (page: Page) =>
+		page.waitForFunction(() => !!window.pwaTest?.offline()?.state.verified);
+	const toggle = async (page: Page) => {
+		await page.goto(`${origin}/settings/advanced`);
+		await Promise.all([
+			page.waitForEvent("load"),
 			page
-				.getByRole("heading", { name: "Old category mail", exact: true })
-				.waitFor();
-
-		// Without a database listing the browser is asked; unanswered, it stores nothing.
-		const unlisted = await context.newPage();
-		await unlisted.addInitScript(() => {
-			const list = IDBFactory.prototype.databases;
-			Object.assign(window, { listDatabases: () => list.call(indexedDB) });
-			Reflect.deleteProperty(IDBFactory.prototype, "databases");
+				.getByRole("checkbox", { name: /Make email available offline/ })
+				.click(),
+		]);
+	};
+	const download = async (page: Page) => {
+		await page.goto(`${origin}/downloads/old-mail`);
+		await page
+			.frameLocator('iframe[title="Email content"]')
+			.getByText("Old downloaded body", { exact: true })
+			.waitFor();
+		await page.waitForFunction(async () => {
+			for (const name of await caches.keys())
+				if (
+					name.startsWith("remit-content-") &&
+					(await (await caches.open(name)).keys()).length > 0
+				)
+					return true;
+			return false;
 		});
-		await unlisted.goto(message);
-		await unlisted.getByText(question).waitFor();
-		await unlisted.waitForLoadState("networkidle");
-		assert.deepEqual(await stored(unlisted), nothingStored);
-		await unlisted.close();
+		await page.waitForFunction(async () =>
+			(await indexedDB.databases()).some(
+				({ name }) => name === "remit-offline",
+			),
+		);
+	};
+	server.serveNext(false);
+	server.signIn(true);
+	try {
+		// Two tabs ask at once; the first answer is the browser's.
+		const race = await launch();
+		const first = await open(race, message);
+		const second = await open(race, message);
+		await first.getByText(question).waitFor();
+		await second.getByText(question).waitFor();
+		await Promise.all([
+			first.waitForEvent("load"),
+			first.getByRole("button", { name: "Yes", exact: true }).click(),
+		]);
+		await Promise.all([
+			second.waitForEvent("load"),
+			second.getByRole("button", { name: "No", exact: true }).click(),
+		]);
+		assert.equal(await choice(second), "yes");
+		await verified(second);
+		await race.close();
 
 		// No: reading a message stores nothing.
-		const page = await context.newPage();
-		await page.goto(message);
-		await page.getByRole("button", { name: "No", exact: true }).click();
-		await heading(page);
+		const context = await launch();
+		const page = await open(context, message);
+		await Promise.all([
+			page.waitForEvent("load"),
+			page.getByRole("button", { name: "No", exact: true }).click(),
+		]);
+		await page
+			.getByRole("heading", { name: "Old category mail", exact: true })
+			.waitFor();
 		await page.locator('iframe[title="Email content"]').waitFor();
 		await page.waitForLoadState("networkidle");
 		assert.equal(await page.evaluate(() => !!window.pwaTest.offline()), false);
 		assert.deepEqual(await stored(page), nothingStored);
 
-		// The setting turns it on, and reading the message downloads it.
-		await page.goto(`${origin}/settings/advanced`);
-		await page
-			.getByRole("checkbox", { name: /Make email available offline/ })
-			.click();
-		await page.waitForFunction(
-			() => !!window.pwaTest?.offline()?.state.verified,
-		);
-		await page.goto(message);
-		await heading(page);
-		const offlineKeys = () =>
-			new Promise<string[]>((resolve, reject) => {
-				const open = indexedDB.open("remit-offline");
-				open.onerror = () => reject(open.error);
-				open.onsuccess = () => {
-					const keys = open.result
-						.transaction("data")
-						.objectStore("data")
-						.getAllKeys();
-					keys.onerror = () => reject(keys.error);
-					keys.onsuccess = () => {
-						open.result.close();
-						resolve(keys.result.map(String));
-					};
-				};
-			});
-		await page.waitForFunction(
-			`(${offlineKeys})().then((keys) => keys.includes("partition") && keys.some((key) => key.startsWith("queries:")))`,
-		);
-
-		// Sign-out while an update is prepared still wipes, then signs out.
-		await page.getByRole("button", { name: "Account", exact: true }).click();
-		await page.waitForFunction(() => {
-			const channel = new MessageChannel();
-			navigator.serviceWorker.dispatchEvent(
-				new MessageEvent("message", {
-					data: "remit:prepare-update",
-					ports: [channel.port1],
-				}),
-			);
-			return document.documentElement.inert;
-		});
-		// The prepared update makes the document inert, so the click is the app's own.
-		await page.evaluate(() =>
-			document
-				.querySelector<HTMLElement>('[role="menuitem"]:last-child')!
-				.click(),
-		);
-		await page.waitForFunction(
-			() => !!document.querySelector('[data-account-probe="signed-out"]'),
-		);
-		assert.equal(server.signOuts(), 1);
-		assert.deepEqual((await page.evaluate(`(${offlineKeys})()`)) as string[], [
-			"epoch",
-		]);
+		// The setting turns it on and off; off removes both stores.
+		await toggle(page);
+		await verified(page);
+		await download(page);
+		await toggle(page);
+		assert.equal(await choice(page), "no");
+		assert.deepEqual((await stored(page)).databases, []);
 		assert.deepEqual((await stored(page)).caches, []);
+		await toggle(page);
+		await verified(page);
+		await download(page);
+
+		// Sign-out during a real update: the update waits, the logout completes.
+		await page.goto(message);
+		let loads = 0;
+		page.on("load", () => {
+			loads++;
+		});
+		const held = server.holdSignOut();
+		await page.getByRole("button", { name: "Account", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Sign out" }).click();
+		await held.arrived;
+		server.serveNext(true);
+		await page.evaluate(async () => {
+			await (await navigator.serviceWorker.getRegistration())?.update();
+		});
+		await page.waitForFunction(
+			async () => !!(await navigator.serviceWorker.getRegistration())?.waiting,
+		);
+		await page.evaluate(async () =>
+			(await navigator.serviceWorker.getRegistration())?.waiting?.postMessage(
+				"remit:check-update",
+			),
+		);
+		await page.waitForTimeout(2000);
+		assert.equal(loads, 0, "the update must not interrupt the logout");
+		held.release();
+		await page
+			.locator('[data-account-probe="signed-out"]')
+			.waitFor({ state: "attached" });
+		assert.equal(server.signOuts(), 1);
+		assert.deepEqual((await stored(page)).databases, []);
+		assert.deepEqual((await stored(page)).caches, []);
+		assert.equal(loads, 0);
+
+		// The next document runs the new build, and signing back in keeps the choice.
+		server.signIn(true);
+		await page.reload();
+		await page.waitForFunction(
+			() => window.pwaTest?.version === "consumer-pwa-v2",
+		);
+		assert.equal(await choice(page), "yes");
+		await verified(page);
+		assert.equal(await page.getByText(question).count(), 0);
+		await context.close();
 		console.log(
-			"Offline choice OK: unlisted browsers are asked, No stores nothing, the setting downloads, sign-out during an update wipes.",
+			"Offline choice OK: first answer wins, No stores nothing, the setting downloads and wipes, sign-out survives an update and keeps the choice.",
 		);
 	} finally {
-		await context.close();
+		server.signIn(false);
+		server.serveNext(false);
 	}
 }
