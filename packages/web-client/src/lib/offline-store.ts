@@ -95,11 +95,13 @@ export const samePartition = (
 	a.generation === b.generation &&
 	a.epoch === b.epoch &&
 	a.format === OFFLINE_FORMAT;
+export const currentPartition = async (
+	partition: Partition,
+): Promise<boolean> =>
+	samePartition(await offlineRecord<Partition>("partition"), partition) &&
+	(await offlineRecord<string>("epoch")) === partition.epoch;
 export const requirePartition = async (partition: Partition): Promise<void> => {
-	if (
-		!samePartition(await offlineRecord<Partition>("partition"), partition) ||
-		(await offlineRecord<string>("epoch")) !== partition.epoch
-	)
+	if (!(await currentPartition(partition)))
 		throw new OfflineUnavailableError(
 			"Downloads were removed in another tab. Reopen the app.",
 		);

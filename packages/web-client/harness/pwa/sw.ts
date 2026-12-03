@@ -14,6 +14,7 @@ import {
 } from "../../src/lib/pwa-protocol.ts";
 
 import { refreshInBackground } from "./background-refresh.ts";
+import { readingBinding, respondBound } from "./reading-store.ts";
 
 declare const self: ServiceWorkerGlobalScope & {
 	__WB_MANIFEST: { url: string; revision: string | null }[];
@@ -103,6 +104,13 @@ self.addEventListener("message", (event) => {
 });
 self.addEventListener("fetch", (event) => {
 	const { request } = event;
+	const binding = readingBinding(request, self.location.origin);
+	if (binding) {
+		event.respondWith(
+			respondBound(request, binding, (work) => event.waitUntil(work)),
+		);
+		return;
+	}
 	const url = new URL(request.url);
 	if (
 		request.method !== "GET" ||
