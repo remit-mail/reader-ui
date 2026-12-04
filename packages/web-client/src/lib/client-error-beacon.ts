@@ -15,25 +15,25 @@ export interface ClientErrorReport {
 	clientTime: string;
 }
 
-let route = "";
+let leafRoute = (): string => "__root__";
 
-/** The leaf route id of the resolved match, set by the router. */
-export const recordRouteId = (routeId: string): void => {
-	route = routeId;
+/** The app router names the leaf route of the current location, read when a report is made. */
+export const setRouteSource = (source: () => string): void => {
+	leafRoute = source;
 };
 
-const describe = (
+export const describeClientError = (
 	kind: ClientErrorReport["kind"],
 	status?: number,
 ): ClientErrorReport => ({
 	kind,
-	route,
+	route: leafRoute(),
 	status,
 	buildCommit: APP_SHA,
 	clientTime: new Date().toISOString(),
 });
 
-const send = (report: ClientErrorReport): void => {
+export const sendClientError = (report: ClientErrorReport): void => {
 	// Best effort: a host without the endpoint answers 404, and an offline
 	// device rejects. Neither is retried or becomes an error of its own.
 	void fetch(`${getRuntimeConfig().apiUrl}/client-errors`, {
@@ -49,33 +49,25 @@ const send = (report: ClientErrorReport): void => {
 export const reportClientError = (
 	kind: ClientErrorReport["kind"],
 	status?: number,
-): void => send(describe(kind, status));
+): void => sendClientError(describeClientError(kind, status));
 
-const PENDING_SIGNED_OUT = "remit:pending-signed-out-report";
-
-/**
- * An expired session cannot reach the endpoint behind it, so the one report
- * waits on the device beside the partition it happened in. The first expiry
- * stays, with its own time.
- */
-export const keepSignedOutReport = (partitionKey: string): void => {
-	if (localStorage.getItem(PENDING_SIGNED_OUT) !== null) return;
-	localStorage.setItem(
-		PENDING_SIGNED_OUT,
-		JSON.stringify({ partitionKey, report: describe("signedOut") }),
-	);
-};
-
-/** Sends the kept report once the session is the original partition again; drops it otherwise. */
-export const settleSignedOutReport = (partitionKey: string): void => {
-	const kept = localStorage.getItem(PENDING_SIGNED_OUT);
-	if (kept === null) return;
-	localStorage.removeItem(PENDING_SIGNED_OUT);
-	const pending: { partitionKey: string; report: ClientErrorReport } =
-		JSON.parse(kept);
-	if (pending.partitionKey === partitionKey) send(pending.report);
-};
-
-export const dropSignedOutReport = (): void => {
-	localStorage.removeItem(PENDING_SIGNED_OUT);
+/** Sends a stored expiry report field by field; a malformed record is dropped. */
+export const sendKeptReport = (
+	kept: Partial<Record<keyof ClientErrorReport, unknown>> | undefined,
+): void => {
+	const { route, status, buildCommit, clientTime } = kept ?? {};
+	if (
+		typeof route !== "string" ||
+		typeof buildCommit !== "string" ||
+		typeof clientTime !== "string" ||
+		typeof status !== "number"
+	)
+		return;
+	sendClientError({
+		kind: "signedOut",
+		route,
+		status,
+		buildCommit,
+		clientTime,
+	});
 };

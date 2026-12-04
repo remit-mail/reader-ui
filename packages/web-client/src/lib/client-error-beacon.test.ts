@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { ApiError } from "./api";
-import {
-	keepSignedOutReport,
-	recordRouteId,
-	settleSignedOutReport,
-} from "./client-error-beacon";
+import { sendKeptReport, setRouteSource } from "./client-error-beacon";
 import { __resetFatalError, reportFatalError } from "./fatal-error";
-import { signOutAndWipe } from "./offline-runtime";
 
 const originalFetch = globalThis.fetch;
 let sent: { url: string; init: RequestInit }[] = [];
@@ -18,8 +13,7 @@ beforeEach(() => {
 		sent.push({ url, init });
 		return new Response(null, { status: 404 });
 	}) as typeof fetch;
-	localStorage.clear();
-	recordRouteId("/mail/$mailboxId/$threadId/");
+	setRouteSource(() => "/mail/$mailboxId/$threadId/");
 });
 
 afterEach(() => {
@@ -39,48 +33,40 @@ describe("client error beacon", () => {
 		assert.equal(init.method, "POST");
 		assert.equal(init.keepalive, true);
 		assert.equal(init.referrerPolicy, "origin");
-		const [body] = bodies();
-		assert.deepEqual(Object.keys(body).sort(), [
-			"buildCommit",
-			"clientTime",
-			"kind",
-			"route",
-			"status",
+		const [{ clientTime, ...body }] = bodies();
+		assert.deepEqual(body, {
+			kind: "escalated",
+			route: "/mail/$mailboxId/$threadId/",
+			status: 500,
+			buildCommit: "dev",
+		});
+		assert.ok(!Number.isNaN(Date.parse(clientTime)));
+	});
+
+	test("a kept expiry report sends only its allowlisted fields", () => {
+		sendKeptReport({
+			kind: "escalated",
+			route: "/downloads/$messageId",
+			status: 0,
+			buildCommit: "dev",
+			clientTime: "2026-12-01T08:00:00.000Z",
+			url: "https://mail.example/downloads/secret-id",
+		} as Parameters<typeof sendKeptReport>[0]);
+
+		assert.deepEqual(bodies(), [
+			{
+				kind: "signedOut",
+				route: "/downloads/$messageId",
+				status: 0,
+				buildCommit: "dev",
+				clientTime: "2026-12-01T08:00:00.000Z",
+			},
 		]);
-		assert.equal(body.kind, "escalated");
-		assert.equal(body.route, "/mail/$mailboxId/$threadId/");
-		assert.equal(body.status, 500);
 	});
 
-	test("a kept expiry sends once, with its first time, when the original partition returns", async () => {
-		keepSignedOutReport("tenant-a");
-		const first = JSON.parse(
-			String(localStorage.getItem(String(localStorage.key(0)))),
-		);
-		await new Promise((resolve) => setTimeout(resolve, 2));
-		keepSignedOutReport("tenant-a");
-
-		settleSignedOutReport("tenant-a");
-		settleSignedOutReport("tenant-a");
-
-		assert.deepEqual(bodies(), [first.report]);
-		assert.equal(first.report.kind, "signedOut");
-		assert.equal(first.report.status, undefined);
-		assert.equal(JSON.stringify(bodies()).includes("tenant-a"), false);
-	});
-
-	test("a different partition drops the kept expiry", () => {
-		keepSignedOutReport("tenant-a");
-		settleSignedOutReport("tenant-b");
-		settleSignedOutReport("tenant-a");
-
-		assert.equal(sent.length, 0);
-	});
-
-	test("an explicit sign-out drops the kept expiry", async () => {
-		keepSignedOutReport("tenant-a");
-		await signOutAndWipe(() => {});
-		settleSignedOutReport("tenant-a");
+	test("a malformed kept record is dropped", () => {
+		sendKeptReport({ route: 7, status: 401, buildCommit: "dev" });
+		sendKeptReport(undefined);
 
 		assert.equal(sent.length, 0);
 	});

@@ -19,8 +19,10 @@ export interface Refresh {
 	sessionUrl: string;
 }
 
+/** A refusal is `null`; `refused` first hears its status, 0 for an Access redirect. */
 export async function readSession(
 	url: string,
+	refused: (status: number) => unknown = () => undefined,
 ): Promise<{ partitionKey: string } | null> {
 	const response = await fetch(url, {
 		cache: "no-store",
@@ -32,8 +34,10 @@ export async function readSession(
 		response.status === 401 ||
 		response.status === 403 ||
 		response.type === "opaqueredirect"
-	)
+	) {
+		await refused(response.status);
 		return null;
+	}
 	if (
 		response.status !== 200 ||
 		response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
@@ -186,8 +190,12 @@ async function readContent(partition: Partition, key: string, mime: string) {
 	const saved = await offlineRecord<{ mime: string }>(
 		`part:${partition.generation}:${key}`,
 	);
-	if (saved?.mime === mime)
-		return caches.match(key, { cacheName: contentCacheName(partition) });
+	if (saved?.mime !== mime) return undefined;
+	const cached = await caches.match(key, {
+		cacheName: contentCacheName(partition),
+	});
+	// The bytes are read here, so a failed read fails the cached read itself.
+	return cached && new Response(await cached.blob(), cached);
 }
 
 async function storeContent(
@@ -202,7 +210,11 @@ async function storeContent(
 }
 
 type ContentCommits = {
-	commit<T>(partition: Partition, work: () => Promise<T>): Promise<T>;
+	commit<T>(
+		partition: Partition,
+		work: () => Promise<T>,
+		cachedContent?: boolean,
+	): Promise<T>;
 	write<T>(partition: Partition, work: () => Promise<T>): Promise<T>;
 };
 
@@ -214,8 +226,10 @@ export async function downloadPart(
 	commits: ContentCommits,
 ): Promise<Response> {
 	const key = contentCacheKey(url);
-	const cached = await commits.commit(partition, () =>
-		readContent(partition, key, mime),
+	const cached = await commits.commit(
+		partition,
+		() => readContent(partition, key, mime),
+		true,
 	);
 	if (cached) return cached;
 	const response = await network();
