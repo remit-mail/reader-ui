@@ -581,6 +581,11 @@ try {
 			warnings.push(message.text());
 	});
 	failed.on("pageerror", (error) => errors.push(error.message));
+	// No worker checks a binding here, so the page keeps its own checks.
+	const bound: string[] = [];
+	failed.on("request", (request) => {
+		if (request.headers()["x-remit-binding"]) bound.push(request.url());
+	});
 	const warned = failed.waitForEvent("console", {
 		predicate: (message) =>
 			message.text().startsWith("Service worker unavailable"),
@@ -627,6 +632,7 @@ try {
 	);
 	assert.equal(warnings.length, 1);
 	assert.deepEqual(errors, []);
+	assert.deepEqual(bound, [], "an uncontrolled page sends no binding");
 	assert.equal(await failed.getByTestId("fatal-error-overlay").count(), 0);
 	assert.equal(
 		await failed.evaluate(() => document.documentElement.inert),

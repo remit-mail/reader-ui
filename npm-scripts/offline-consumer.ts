@@ -14,6 +14,7 @@ import {
 	type Route,
 } from "playwright";
 import {
+	isReadingRequest,
 	OFFLINE_FORMAT,
 	type Partition,
 } from "../packages/web-client/src/lib/offline-store.ts";
@@ -148,6 +149,7 @@ export async function testBackgroundRefresh(
 		await savedReading(page, inboxRecord, "foreground-mail");
 		assert.deepEqual(await inboxRecords(), [inboxRecord]);
 		await page.goto(`${origin}/downloads`);
+		await page.waitForFunction(() => window.pwaTest.offline()?.state.verified);
 
 		const inboxKey = threadOperationsListThreadsQueryKey({
 			baseUrl: "/api",
@@ -714,8 +716,12 @@ export async function testOfflineReading(
 			generation,
 			epoch,
 		});
-		assert.ok(bindings.has("/api/config"));
-		assert.equal(bindings.get("/api/config"), undefined);
+		for (const [path, header] of bindings)
+			assert.equal(
+				header !== undefined,
+				isReadingRequest("GET", new URL(path, origin), origin),
+				path,
+			);
 		await savedReading(
 			page,
 			`api:${current.generation}:/api/messages/old-mail`,
