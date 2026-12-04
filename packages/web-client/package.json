@@ -14,7 +14,8 @@
 		"./styles/cognito.css": "./src/auth/cognito/cognito.css",
 		"./vite-preset": "./harness/vite-preset.ts",
 		"./pwa": "./src/lib/pwa-update.ts",
-		"./offline": "./src/lib/offline.ts"
+		"./offline": "./src/lib/offline.ts",
+		"./route-ids": "./src/route-ids.gen.ts"
 	},
 	"scripts": {
 		"dev": "vite",
@@ -159,6 +160,10 @@
 			"./offline": {
 				"types": "./dist/src/lib/offline.d.ts",
 				"default": "./dist/src/lib/offline.js"
+			},
+			"./route-ids": {
+				"types": "./dist/src/route-ids.gen.d.ts",
+				"default": "./dist/src/route-ids.gen.js"
 			}
 		},
 		"files": [

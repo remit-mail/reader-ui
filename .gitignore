@@ -9,5 +9,6 @@ coverage/
 .DS_Store
 .tmp/
 packages/web-client/src/routeTree.gen.ts
+packages/web-client/src/route-ids.gen.ts
 test-results/
 playwright-report/
