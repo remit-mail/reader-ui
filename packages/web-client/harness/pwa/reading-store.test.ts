@@ -10,6 +10,11 @@ import {
 	wipeOffline,
 	writeOfflineRecord,
 } from "../../src/lib/offline-store";
+import { PREPARE_UPDATE } from "../../src/lib/pwa-protocol";
+import {
+	installPwaUpdateCoordinator,
+	isUpdatePrepared,
+} from "../../src/lib/pwa-update";
 import { readReading, respondReading } from "./reading-store";
 
 Object.defineProperty(navigator, "locks", { value: locks });
@@ -127,7 +132,7 @@ test("a tab bound to A neither reads B's records nor gets B's 200 after a takeov
 	mock.restoreAll();
 });
 
-test("a save and a session check held until after the wipe leave storage empty", async () => {
+const wipeWins = async (beforeSignOut: () => void) => {
 	const session = held<Response>();
 	const checking = held<void>();
 	const body = held<string>();
@@ -160,6 +165,7 @@ test("a save and a session check held until after the wipe leave storage empty",
 		failures++;
 	});
 
+	beforeSignOut();
 	await tab.removeDownloads();
 	body.release('{"tenant":"a"}');
 	session.release(json("a", '{"partitionKey":"a"}'));
@@ -169,4 +175,19 @@ test("a save and a session check held until after the wipe leave storage empty",
 	assert.equal(failures, 1);
 	assert.deepEqual(await storedKeys(), ["epoch"]);
 	mock.restoreAll();
-});
+};
+
+test("a save and a session check held until after the wipe leave storage empty", () =>
+	wipeWins(() => {}));
+
+test.skip("the sign-out wipe wins with an update prepared (needs reader-ui#93 and #94 on main)", () =>
+	wipeWins(() => {
+		const worker = Object.assign(new EventTarget(), {
+			controller: null,
+			register: () => new Promise(() => {}),
+		});
+		Object.defineProperty(navigator, "serviceWorker", { value: worker });
+		installPwaUpdateCoordinator(() => false);
+		worker.dispatchEvent(new MessageEvent("message", { data: PREPARE_UPDATE }));
+		assert.equal(isUpdatePrepared(), true);
+	}));
