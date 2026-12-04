@@ -30,6 +30,12 @@ import { reportSignedOut, resetSignedOut } from "./signed-out";
 export interface OfflineOptions {
 	sessionUrl: string;
 	reauthenticate(): void;
+	/**
+	 * Renew a lapsed session from the login session by leaving the document,
+	 * returning whether it left; the host guards its own reload loops. Called
+	 * once per refused session check; false shows the signed-out notice.
+	 */
+	renewSession?: () => boolean;
 }
 export interface OfflineState {
 	partition?: Partition;
@@ -159,7 +165,7 @@ export class OfflineRuntime {
 		if (this.revoked) return false;
 		if (!session) {
 			this.update({ session: { status: "signedOut" } });
-			if (navigator.onLine) reportSignedOut();
+			if (navigator.onLine && !this.options.renewSession?.()) reportSignedOut();
 			return false;
 		}
 		const unchanged = await offlineRecord<Partition>("partition");
@@ -194,13 +200,10 @@ export class OfflineRuntime {
 		this.update({ partition, verified: true, session: { status: "ready" } });
 		resetSignedOut();
 		if (!wasVerified) window.dispatchEvent(new Event("remit:session-verified"));
-		await syncBackgroundRefresh(partition, this.options.sessionUrl).catch(
+		void syncBackgroundRefresh(partition, this.options.sessionUrl).catch(
 			this.report,
 		);
 		return true;
-	}
-	sessionUnverified(): void {
-		this.update({ verified: false });
 	}
 	async removeDownloads(): Promise<void> {
 		if (isUpdatePrepared())

@@ -3,20 +3,13 @@ import { getOfflineRuntime } from "./offline-runtime";
 import { reportSignedOut } from "./signed-out";
 
 /**
- * A refused session: the session check confirms it before anything renews or
- * shows the notice. Without the offline runtime there is no check to run.
+ * Confirmed authentication refusals go to the session check; other errors stay
+ * with their owner. A 401 during a check, or after one refused, adds nothing:
+ * the check's own verdict decides renewal and the notice.
  */
-export const sessionRefused = (): void => {
-	const runtime = getOfflineRuntime();
-	if (!runtime) {
-		reportSignedOut();
-		return;
-	}
-	runtime.sessionUnverified();
-	if (navigator.onLine) void runtime.verify();
-};
-
-/** Confirmed authentication refusals invalidate the session; other errors stay with their owner. */
 export const escalate = (error: unknown): void => {
-	if (isUnauthenticated(error)) sessionRefused();
+	if (!isUnauthenticated(error)) return;
+	const runtime = getOfflineRuntime();
+	if (!runtime) reportSignedOut();
+	else if (runtime.state.verified) void runtime.verify();
 };

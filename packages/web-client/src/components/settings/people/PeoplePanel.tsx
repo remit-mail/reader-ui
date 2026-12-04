@@ -20,13 +20,13 @@ import { Ellipsis } from "@remit/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { usePeople } from "../../../hooks/usePeople";
-import { sessionRefused } from "../../../lib/escalate";
 import {
 	formatPersonDate,
 	isPeopleSignedOut,
 	peopleFailureReason,
 	peopleReportHref,
 } from "../../../lib/people";
+import { reportSignedOut } from "../../../lib/signed-out";
 import { ReportLink } from "../ReportLink";
 import { ResetLinkDialog } from "./ResetLinkDialog";
 
@@ -295,7 +295,7 @@ export function PeoplePanel() {
 				},
 				onError: (error) => {
 					if (isPeopleSignedOut(error)) {
-						sessionRefused();
+						reportSignedOut();
 						return;
 					}
 					setFailure({

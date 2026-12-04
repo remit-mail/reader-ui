@@ -19,7 +19,9 @@ interface Controls {
 	contentRequests: string[];
 	imageProxyRequests: string[];
 	renewals: string[];
-	writes(): number;
+	setLapsed(on: boolean): void;
+	lapsedSessionChecks(): number;
+	draftSubject(): string;
 	slowImageRequested: Promise<void>;
 	releaseSlowImage(): void;
 	slowRequested: Promise<void>;
@@ -705,67 +707,44 @@ export async function testOfflineReading(
 		await page.waitForFunction(
 			() => !!window.pwaTest.offline()?.state.verified,
 		);
-		// The edge session lapses: a 401 leaves the session unverified and the
-		// next check meets the edge's redirect. Both writes in that window fail
-		// before the page leaves once to renew from the login session; the next
-		// document verifies and a write goes out.
-		await page.evaluate(() => localStorage.setItem("pwa-renew", "yes"));
-		await page.reload();
-		await page.waitForFunction(
-			() => !!window.pwaTest.offline()?.state.verified,
-		);
-		controls.setSession("tenant-a", 302);
-		const write = () =>
-			page.evaluate(() => {
-				const client = (
-					window.pwaTest.offline() as unknown as { queryClient: QueryClient }
-				).queryClient;
-				return client
-					.getMutationCache()
-					.build(client, {
-						mutationFn: fetch.bind(window, "/api/probe-write", {
-							method: "POST",
-						}),
-					})
-					.execute(undefined)
-					.then(
-						(response) => (response as Response).status,
-						(error: Error) => error.message,
-					);
-			});
+		// Renewal refused: the host guard already renewed this tab. A save the
+		// lapsed edge refuses brings the notice and nothing renews; a write after
+		// "Continue reading" fails visibly and reaches no server.
 		await page.evaluate(() => {
-			window.pwaTest.offline()!.sessionUnverified();
+			localStorage.setItem("pwa-renew", "yes");
+			sessionStorage.setItem("pwa-renewed", "yes");
 		});
-		assert.deepEqual(
-			(
-				await Promise.all([
-					page.waitForRequest(/\/auth\/renew/),
-					write(),
-					write(),
-				])
-			).slice(1),
-			[
-				"Session unverified: write unavailable. Downloaded mail is read-only.",
-				"Session unverified: write unavailable. Downloaded mail is read-only.",
-			],
+		await page.goto(`${origin}/mail/outbox/compose/draft-one`);
+		const subject = page.locator("[data-subject-field]");
+		// Edit the draft once it has loaded, or the load writes over the edit.
+		await page.waitForFunction(
+			() =>
+				!!document.querySelector<HTMLInputElement>("[data-subject-field]")
+					?.value,
 		);
+		const storedSubject = controls.draftSubject();
+		controls.setLapsed(true);
+		await subject.fill("Refused while the session lapsed");
+		await page.getByRole("alertdialog").waitFor();
+		await page
+			.getByRole("button", { name: "Continue reading downloaded mail" })
+			.click();
+		await subject.fill("Written after continuing to read");
+		await page
+			.getByText(/Session unverified/)
+			.first()
+			.waitFor();
+		await page.getByRole("alertdialog").waitFor();
+		assert.equal(controls.draftSubject(), storedSubject);
+		assert.deepEqual(controls.renewals, []);
+		controls.setLapsed(false);
+		await page.getByRole("button", { name: "Sign in", exact: true }).click();
+		await page.getByRole("alertdialog").waitFor({ state: "detached" });
+		await page.evaluate(() => localStorage.removeItem("pwa-renew"));
+		await page.goto(`${origin}/downloads/old-mail`);
 		await page.waitForFunction(
 			() => !!window.pwaTest.offline()?.state.verified,
 		);
-		assert.deepEqual(controls.renewals, ["/auth/renew"]);
-		assert.equal(controls.writes(), 0);
-		assert.equal(await page.getByRole("alertdialog").count(), 0);
-		assert.equal(await write(), 200);
-		assert.equal(controls.writes(), 1);
-		// A refusal the host's reload guard will not renew shows the notice.
-		controls.setSession("tenant-a", 302);
-		await page.evaluate(() => window.pwaTest.offline()!.verify());
-		await page.getByRole("alertdialog").waitFor();
-		assert.deepEqual(controls.renewals, ["/auth/renew"]);
-		await page.evaluate(() => localStorage.removeItem("pwa-renew"));
-		controls.setSession("tenant-a");
-		await page.evaluate(() => window.pwaTest.offline()?.verify());
-		await page.getByRole("alertdialog").waitFor({ state: "detached" });
 		await imagesReady(page);
 		await recordOfflineReports(page);
 		const readFailures = await page.evaluate(async () => {

@@ -15,7 +15,6 @@ const SIGNED_OUT_CODES = new Set<string>([
  * switch is on, or the caller's own account was disabled.
  */
 export const isPeopleSignedOut = (error: unknown): boolean => {
-	if (getErrorStatus(error) === 401) return true;
 	if (getErrorStatus(error) !== 403) return false;
 	const code = codedApiErrorBody(error)?.code;
 	return code !== undefined && SIGNED_OUT_CODES.has(code);

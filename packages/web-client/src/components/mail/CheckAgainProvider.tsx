@@ -33,7 +33,7 @@ import {
 	refusedBatch,
 	rescanBatches,
 } from "../../lib/check-again";
-import { escalate, sessionRefused } from "../../lib/escalate";
+import { escalate } from "../../lib/escalate";
 import { spamReportHref, spamRowMark } from "../../lib/spam";
 import {
 	invalidateThreadListQueries,
@@ -79,7 +79,7 @@ type PanelRun =
 
 const sendBatch = async (
 	batch: RescanBatch,
-): Promise<RemitImapRescanResult | "SignedOut"> => {
+): Promise<RemitImapRescanResult> => {
 	const response = await accountMessageOperationsRescanMessages({
 		path: { accountId: batch.accountId },
 		body: {
@@ -90,7 +90,6 @@ const sendBatch = async (
 	if (response.data) return response.data;
 	if (!response.response) throw response.error;
 	const status = response.response.status;
-	if (status === 401) return "SignedOut";
 	if (status === 403) return refusedBatch(batch, "NotPermitted");
 	if (status === 404) return refusedBatch(batch, "NotFound");
 	throw new ApiError(
@@ -150,11 +149,6 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 				if (stopRef.current) break;
 				setPendingIds(new Set(batch.targets.map((t) => t.messageId)));
 				const result = await sendBatch(batch);
-				if (result === "SignedOut") {
-					sessionRefused();
-					setPendingIds(new Set());
-					return;
-				}
 				outcome = applyRescanResult(outcome, batch, result);
 				checked += batch.targets.length;
 				setFailures((current) => {

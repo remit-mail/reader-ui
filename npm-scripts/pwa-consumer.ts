@@ -115,7 +115,8 @@ let sessionStatus = 200;
 let refreshMessages = ["old-mail"];
 const contentRequests: string[] = [];
 const renewals: string[] = [];
-let writes = 0;
+let lapsed = false;
+let lapsedSessionChecks = 0;
 const imageProxyRequests: string[] = [];
 let imageSlowReady!: () => void;
 const slowImageRequested = new Promise<void>((resolve) => {
@@ -158,13 +159,20 @@ const server = createServer(async (request, response) => {
 	const path = new URL(request.url ?? "/", "http://localhost").pathname;
 	const file = join(serving, path === "/" ? "index.html" : path);
 	response.setHeader("Cache-Control", "no-cache");
-	if (["/consent", "/device", "/apps", "/apps/connections"].includes(path)) {
+	if (lapsed && /^\/(?:api|content)\//.test(path)) {
+		// Access answers for the app while its edge session has lapsed.
+		if (path === "/api/session") lapsedSessionChecks++;
+		response.writeHead(302, { Location: "https://login.invalid/sign-in" });
+		response.end();
+	} else if (
+		["/consent", "/device", "/apps", "/apps/connections"].includes(path)
+	) {
 		response.setHeader("Content-Type", "text/html");
 		response.end(`<!doctype html><title>Host page</title><h1>${path}</h1>`);
 	} else if (path === "/auth/renew") {
 		// The login session renews the lapsed edge session and returns.
 		renewals.push(path);
-		sessionStatus = 200;
+		lapsed = false;
 		response.writeHead(302, {
 			Location: new URL(request.url!, "http://localhost").searchParams.get(
 				"to",
@@ -286,9 +294,6 @@ const server = createServer(async (request, response) => {
 					requestedAt: syncStamp,
 				}),
 			);
-		} else if (path === "/api/probe-write" && request.method === "POST") {
-			writes++;
-			response.end("{}");
 		} else if (path === "/api/mailboxes/inbox/threads") {
 			response.end(
 				JSON.stringify({
@@ -934,7 +939,11 @@ try {
 		contentRequests,
 		imageProxyRequests,
 		renewals,
-		writes: () => writes,
+		setLapsed: (on) => {
+			lapsed = on;
+		},
+		lapsedSessionChecks: () => lapsedSessionChecks,
+		draftSubject: () => draft.subject,
 		slowImageRequested,
 		releaseSlowImage,
 		slowRequested,

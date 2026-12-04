@@ -1,9 +1,4 @@
-import { ErrorState } from "@remit/ui";
-import {
-	createRootRouteWithContext,
-	type ErrorComponentProps,
-	Outlet,
-} from "@tanstack/react-router";
+import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
 import { type ReactNode, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { ComposeProvider } from "../components/compose/ComposeProvider";
@@ -13,37 +8,12 @@ import { CheckAgainProvider } from "../components/mail/CheckAgainProvider";
 import { RoleAppointmentPromptProvider } from "../components/mail/RoleAppointmentPromptProvider";
 import { SelfUpdateOverlay } from "../components/self-update/SelfUpdateOverlay";
 import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
-import {
-	FatalErrorOverlay,
-	FatalErrorScreen,
-} from "../components/ui/FatalErrorOverlay";
+import { FatalErrorOverlay } from "../components/ui/FatalErrorOverlay";
+import { RootErrorComponent } from "../components/ui/RootError";
 import { SignedOutOverlay } from "../components/ui/SignedOutOverlay";
 import { SelfUpdateProvider } from "../hooks/use-system-update";
-import { isUnauthenticated } from "../lib/error-classifier";
-import { sessionRefused } from "../lib/escalate";
-import { reportFatalError } from "../lib/fatal-error";
 import type { RouterContext } from "../router";
 import { getRuntimeConfig } from "../runtime-config";
-
-const RootErrorComponent = ({ error, reset, info }: ErrorComponentProps) => {
-	if (isUnauthenticated(error)) {
-		sessionRefused();
-		return <SignedOutOverlay />;
-	}
-	// Loader failures stay on the route; only a render crash takes over the screen.
-	if (!info?.componentStack)
-		return (
-			<ErrorState
-				title="Couldn't load this page"
-				error={error}
-				onRetry={reset}
-			/>
-		);
-	const fatal = reportFatalError(error, {
-		componentStack: info?.componentStack,
-	});
-	return <FatalErrorScreen fatal={fatal} />;
-};
 
 export const Route = createRootRouteWithContext<RouterContext>()({
 	component: RootLayout,
