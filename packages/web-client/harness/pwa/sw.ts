@@ -14,6 +14,7 @@ import {
 } from "../../src/lib/pwa-protocol.ts";
 
 import { refreshInBackground } from "./background-refresh.ts";
+import { respondReading, SAVE_FAILED } from "./reading-store.ts";
 
 declare const self: ServiceWorkerGlobalScope & {
 	__WB_MANIFEST: { url: string; revision: string | null }[];
@@ -103,6 +104,19 @@ self.addEventListener("message", (event) => {
 });
 self.addEventListener("fetch", (event) => {
 	const { request } = event;
+	const reading = respondReading(
+		request,
+		self.location.origin,
+		(work) => event.waitUntil(work),
+		async () =>
+			(await self.clients.get(event.clientId))?.postMessage({
+				type: SAVE_FAILED,
+			}),
+	);
+	if (reading) {
+		event.respondWith(reading);
+		return;
+	}
 	const url = new URL(request.url);
 	if (
 		request.method !== "GET" ||
