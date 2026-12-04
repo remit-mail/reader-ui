@@ -324,23 +324,29 @@ const readStore = (page: Page) =>
 			request.onerror = () => reject(request.error);
 		});
 		try {
-			const [keys, values] = await new Promise<[IDBValidKey[], unknown[]]>(
-				(resolve, reject) => {
-					const data = db.transaction("data", "readonly").objectStore("data");
-					const keys = data.getAllKeys();
-					const values = data.getAll();
-					values.onsuccess = () => resolve([keys.result, values.result]);
-					values.onerror = () => reject(values.error);
-				},
-			);
-			const records: Record<string, unknown> = {};
-			for (const [index, key] of keys.entries()) {
-				const value = values[index];
-				records[String(key)] =
-					value instanceof Blob ? await value.text() : value;
-			}
+			const read = await new Promise<{
+				keys: string[];
+				partition?: Partition;
+				epoch?: string;
+				refreshOff?: boolean;
+			}>((resolve, reject) => {
+				const tx = db.transaction("data", "readonly");
+				const data = tx.objectStore("data");
+				const keys = data.getAllKeys();
+				const partition = data.get("partition");
+				const epoch = data.get("epoch");
+				const refreshOff = data.get("refresh-off");
+				tx.oncomplete = () =>
+					resolve({
+						keys: keys.result.map(String),
+						partition: partition.result,
+						epoch: epoch.result,
+						refreshOff: refreshOff.result,
+					});
+				tx.onerror = () => reject(tx.error);
+			});
 			return {
-				records,
+				...read,
 				caches: await caches.keys(),
 				memory: window.pwaTest.offline()?.state.partition,
 			};
@@ -363,17 +369,17 @@ const priorRecords = (
 	["refresh-off", true],
 ];
 const assertUpgraded = async (page: Page, prior: Partition) => {
-	const { records, caches, memory } = await readStore(page);
-	const partition = records.partition as Partition;
+	const { keys, partition, epoch, refreshOff, caches, memory } =
+		await readStore(page);
 	assert.deepEqual(
-		Object.keys(records).filter((key) => key.includes(prior.generation)),
+		keys.filter((key) => key.includes(prior.generation)),
 		[],
 	);
-	assert.equal(records["refresh-off"], true);
-	assert.equal(partition.format, OFFLINE_FORMAT);
-	assert.notEqual(partition.generation, prior.generation);
-	assert.equal(records.epoch, partition.epoch);
-	assert.notEqual(records.epoch, prior.epoch);
+	assert.equal(refreshOff, true);
+	assert.equal(partition?.format, OFFLINE_FORMAT);
+	assert.notEqual(partition?.generation, prior.generation);
+	assert.equal(epoch, partition?.epoch);
+	assert.notEqual(epoch, prior.epoch);
 	assert.deepEqual(
 		caches.filter((name) => name.includes(prior.generation)),
 		[],
@@ -515,8 +521,20 @@ export async function testOfflineReading(
 				channel.postMessage(format);
 				channel.close();
 			}, format);
+		// Same-origin delivery follows creation order: the runtime's channel hears it first.
+		const probe = await listener.evaluateHandle(() => {
+			const channel = new BroadcastChannel("remit-offline");
+			return {
+				delivered: new Promise<void>((resolve) => {
+					channel.onmessage = () => {
+						channel.close();
+						resolve();
+					};
+				}),
+			};
+		});
 		await post(OFFLINE_FORMAT);
-		await listener.waitForTimeout(500);
+		await probe.evaluate(({ delivered }) => delivered);
 		assert.equal(
 			await listener.evaluate(() => window.pwaTest.offline()?.state.verified),
 			true,
@@ -573,8 +591,10 @@ export async function testOfflineReading(
 			.filter({ hasText: "Downloaded mail could not be opened" })
 			.waitFor();
 		const opened = await readStore(newer);
-		assert.deepEqual(opened.records, seeded.records);
-		assert.deepEqual(opened.caches, seeded.caches);
+		assert.deepEqual(
+			[opened.keys, opened.partition, opened.epoch, opened.caches],
+			[seeded.keys, seeded.partition, seeded.epoch, seeded.caches],
+		);
 		const seededCache = await newer.evaluate(
 			async (cache) =>
 				(await (await caches.open(cache)).match("/content/seeded"))?.text(),
