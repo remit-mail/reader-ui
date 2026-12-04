@@ -12,6 +12,8 @@ import {
 	useState,
 	useSyncExternalStore,
 } from "react";
+import { useErrorBanners } from "../components/ui/error-banner-context";
+import { formatErrorDetail } from "../components/ui/error-banners.js";
 import { getOfflineRuntime } from "../lib/offline-runtime";
 import { registerUpdateBlocker } from "../lib/pwa-update";
 import { sessionStore } from "../lib/session-storage";
@@ -46,71 +48,39 @@ export type UnsavedEdits = Pick<
 const UNSAVED = "remit:unsaved-draft:";
 const composerPath = () => `${location.pathname}${location.search}`;
 
+interface Kept {
+	partitionKey: string;
+	edits: UnsavedEdits;
+}
+
 /**
- * Kept in this tab from the moment a save is issued until the server
- * acknowledges it. A refused save can renew the session by leaving the
- * document; the renewal returns to this composer path, and the edits come back
- * only under the same verified partition.
+ * Kept in this tab, under this composer path, from the moment a save is issued
+ * until the server acknowledges it. A refused save can renew the session by
+ * leaving the document; the renewal returns to this path, and the edits come
+ * back only under the same verified partition.
  */
-const keepUnsavedEdits = async (
-	data: DraftData,
-): Promise<string | undefined> => {
-	const runtime = getOfflineRuntime();
-	const partition = runtime?.state.partition;
-	if (!runtime || !partition) return undefined;
-	const key = `${UNSAVED}${partition.key}:${composerPath()}`;
-	const {
-		toAddresses,
-		ccAddresses,
-		bccAddresses,
-		subject,
-		textBody,
-		htmlBody,
-	} = data;
-	const edits: UnsavedEdits = {
-		toAddresses,
-		ccAddresses,
-		bccAddresses,
-		subject,
-		textBody,
-		htmlBody,
-	};
+const keepUnsavedEdits = (
+	key: string,
+	partitionKey: string,
+	edits: UnsavedEdits,
+): void => {
 	const store = sessionStore();
-	if (!store) {
-		runtime.report(
-			new Error(
-				"Session storage is unavailable, so unsaved edits cannot be kept across a session renewal",
-			),
-		);
-		return undefined;
-	}
-	return Promise.resolve()
-		.then(() => {
-			store.setItem(key, JSON.stringify(edits));
-			return key;
-		})
-		.catch((error: unknown) => {
-			runtime.report(
-				new Error("Unsaved edits cannot be kept across a session renewal", {
-					cause: error,
-				}),
-			);
-			return undefined;
-		});
+	if (!store) throw new Error("Session storage is unavailable");
+	store.setItem(key, JSON.stringify({ partitionKey, edits } satisfies Kept));
 };
 
-/** This composer path's kept edits under the verified partition; any other identity's are discarded. */
+/** This composer path's kept edits under the verified partition; another identity's are discarded. */
 export const takeUnsavedEdits = (
 	partitionKey: string,
 ): UnsavedEdits | undefined => {
 	const store = sessionStore();
-	if (!store) return undefined;
-	const path = composerPath();
-	const stored = store.getItem(`${UNSAVED}${partitionKey}:${path}`);
-	for (const key of Object.keys(store))
-		if (key.startsWith(UNSAVED) && key.endsWith(`:${path}`))
-			store.removeItem(key);
-	return stored ? JSON.parse(stored) : undefined;
+	const key = `${UNSAVED}${composerPath()}`;
+	const raw = store?.getItem(key);
+	if (!raw) return undefined;
+	const kept: Kept = JSON.parse(raw);
+	if (kept.partitionKey === partitionKey) return kept.edits;
+	store?.removeItem(key);
+	return undefined;
 };
 
 /** The partition key once the offline runtime has verified it. */
@@ -182,10 +152,9 @@ export const useSaveDraft = ({
 		mounted.current = true;
 		return () => {
 			mounted.current = false;
-			if (unsavedRef.current) sessionStore()?.removeItem(unsavedRef.current);
 		};
 	}, []);
-	const unsavedRef = useRef<string | undefined>(undefined);
+	const { pushError } = useErrorBanners();
 	const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	const scheduledBlocker = useRef<(() => void) | undefined>(undefined);
 	const cancelScheduledSave = useCallback(() => {
@@ -232,8 +201,39 @@ export const useSaveDraft = ({
 			setSaveError(null);
 
 			const targetId = targetIdRef.current;
-			const unsaved = await keepUnsavedEdits(data);
-			unsavedRef.current = unsaved;
+			const partitionKey = getOfflineRuntime()?.state.partition?.key;
+			const unsaved = partitionKey && `${UNSAVED}${composerPath()}`;
+			if (unsaved) {
+				const {
+					toAddresses,
+					ccAddresses,
+					bccAddresses,
+					subject,
+					textBody,
+					htmlBody,
+				} = data;
+				// A full or unavailable store never stops a save the server would accept.
+				await Promise.resolve()
+					.then(() =>
+						keepUnsavedEdits(unsaved, partitionKey, {
+							toAddresses,
+							ccAddresses,
+							bccAddresses,
+							subject,
+							textBody,
+							htmlBody,
+						}),
+					)
+					.catch((error: unknown) => {
+						pushError({
+							title: "Edits won't survive a sign-in",
+							detail:
+								formatErrorDetail(error) ??
+								"The edits could not be kept in this tab.",
+							error,
+						});
+					});
+			}
 			if (targetId) {
 				const result = await updateMutation.mutateAsync({
 					path: { outboxMessageId: targetId },
@@ -273,6 +273,7 @@ export const useSaveDraft = ({
 			createMutation.mutateAsync,
 			updateMutation.mutateAsync,
 			onDraftCreated,
+			pushError,
 			queryClient,
 		],
 	);
