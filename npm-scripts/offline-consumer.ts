@@ -860,16 +860,10 @@ export async function testOfflineReading(
 			.getByRole("button", { name: "Remove downloads", exact: true })
 			.waitFor();
 		await page.evaluate(() => {
-			const put = IDBObjectStore.prototype.put;
-			IDBObjectStore.prototype.put = function (value, key) {
-				if (key === "epoch") {
-					IDBObjectStore.prototype.put = put;
-					throw new DOMException(
-						"Download removal failed",
-						"QuotaExceededError",
-					);
-				}
-				return put.call(this, value, key);
+			const deleteDatabase = IDBFactory.prototype.deleteDatabase;
+			IDBFactory.prototype.deleteDatabase = () => {
+				IDBFactory.prototype.deleteDatabase = deleteDatabase;
+				throw new DOMException("Download removal failed", "UnknownError");
 			};
 		});
 		await page
