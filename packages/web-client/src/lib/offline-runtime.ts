@@ -21,6 +21,7 @@ import {
 	retainedReadingQuery,
 	samePartition,
 	storageLock,
+	wipe,
 	wipeOffline,
 	writeOfflineRecord,
 } from "./offline-store";
@@ -41,6 +42,10 @@ export interface OfflineState {
 	quota?: number;
 	persistent?: boolean;
 }
+const formatChanged = () =>
+	new Error(
+		"Offline storage format changed. Remove downloads before continuing.",
+	);
 export class OfflineRuntime {
 	state: OfflineState = { verified: false };
 	private listeners = new Set<() => void>();
@@ -60,7 +65,10 @@ export class OfflineRuntime {
 			this.revoked = true;
 			void this.revokeMemory();
 		};
-		this.channel.onmessage = revoked;
+		// A number N means formats below N were wiped.
+		this.channel.onmessage = ({ data }) => {
+			if (typeof data !== "number" || data > OFFLINE_FORMAT) revoked();
+		};
 		navigator.serviceWorker?.addEventListener("message", (event) => {
 			if (event.data?.type === "remit:offline-revoked") revoked();
 		});
@@ -99,12 +107,10 @@ export class OfflineRuntime {
 			if (this.revoked && event.type === "added")
 				queryClient.getQueryCache().remove(event.query);
 		});
-		const partition = await offlineRecord<Partition>("partition");
+		const stored = await offlineRecord<Partition>("partition");
 		if (this.revoked) return;
-		if (partition && partition.format !== OFFLINE_FORMAT)
-			throw new Error(
-				"Offline storage format changed. Remove downloads before continuing.",
-			);
+		if (stored && stored.format > OFFLINE_FORMAT) throw formatChanged();
+		const partition = stored?.format === OFFLINE_FORMAT ? stored : undefined;
 		if (partition) await requirePartition(partition);
 		if (this.revoked) return;
 		this.update({ partition });
@@ -139,13 +145,20 @@ export class OfflineRuntime {
 		if (this.revoked || isUpdatePrepared()) return false;
 		const wasVerified = this.state.verified;
 		this.update({ verified: false });
+		let wiped = false;
 		const epoch = await storageLock(async () => {
+			const stored = await offlineRecord<Partition>("partition");
+			if (stored && stored.format < OFFLINE_FORMAT) {
+				await wipe();
+				wiped = true;
+			}
 			const existing = await offlineRecord<string>("epoch");
 			if (existing) return existing;
 			const epoch = crypto.randomUUID();
 			await writeOfflineRecord("epoch", epoch);
 			return epoch;
 		});
+		if (wiped) this.channel.postMessage(OFFLINE_FORMAT);
 		const observed = await offlineRecord<Partition>("partition");
 		if (
 			this.state.partition &&
@@ -165,6 +178,7 @@ export class OfflineRuntime {
 		const unchanged = await offlineRecord<Partition>("partition");
 		if (observed && !samePartition(unchanged, observed)) return false;
 		const previous = await offlineRecord<Partition>("partition");
+		if (previous && previous.format !== OFFLINE_FORMAT) throw formatChanged();
 		if (previous && previous.key !== session.partitionKey) {
 			// A fresh document also isolates late mutation rollback callbacks that
 			// still hold the old QueryClient. Never bind that client to a new tenant.
@@ -176,6 +190,7 @@ export class OfflineRuntime {
 			if ((await offlineRecord<string>("epoch")) !== epoch)
 				throw new Error("Downloads were removed while verifying identity");
 			const current = await offlineRecord<Partition>("partition");
+			if (current && current.format !== OFFLINE_FORMAT) throw formatChanged();
 			if (
 				current &&
 				(current.key !== session.partitionKey || current.epoch !== epoch)
