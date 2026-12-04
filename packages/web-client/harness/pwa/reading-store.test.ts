@@ -10,7 +10,7 @@ import {
 	wipeOffline,
 	writeOfflineRecord,
 } from "../../src/lib/offline-store";
-import { readReading, respondReading } from "./reading-store";
+import { respondReading } from "./reading-store";
 
 Object.defineProperty(navigator, "locks", { value: locks });
 Object.assign(globalThis, {
@@ -90,10 +90,11 @@ test("a tab bound to A neither reads B's records nor gets B's 200 after a takeov
 		),
 		undefined,
 	);
-	assert.equal(
-		(await respondReading(bound("{}"), origin, ignore, ignore))?.status,
-		409,
-	);
+	for (const header of ["{}", "null", "{"])
+		assert.equal(
+			(await respondReading(bound(header), origin, ignore, ignore))?.status,
+			409,
+		);
 
 	await bind(tenantA);
 	mock.method(globalThis, "fetch", async () => json("a"));
@@ -120,8 +121,35 @@ test("a tab bound to A neither reads B's records nor gets B's 200 after a takeov
 	});
 	assert.equal((await respond(tenantA)).response.status, 409);
 	assert.equal(
-		await (await readReading(tenantB, url))?.text(),
+		await (await respond(tenantB)).response.text(),
 		'{"tenant":"b"}',
+	);
+	await wipeOffline();
+	mock.restoreAll();
+});
+
+test("an aborted request keeps its rejection over a saved reading", async () => {
+	await bind(tenantA);
+	mock.method(globalThis, "fetch", async () => json("a"));
+	await (await respond(tenantA)).saved;
+	const controller = new AbortController();
+	const aborted = new DOMException("The request was aborted", "AbortError");
+	mock.method(globalThis, "fetch", async () => {
+		controller.abort();
+		throw aborted;
+	});
+	const ignore = async () => {};
+	await assert.rejects(
+		respondReading(
+			new Request(url, {
+				headers: { "x-remit-binding": JSON.stringify(tenantA) },
+				signal: controller.signal,
+			}),
+			origin,
+			ignore,
+			ignore,
+		) ?? assert.fail("not a bound reading"),
+		(error) => error === aborted,
 	);
 	await wipeOffline();
 	mock.restoreAll();

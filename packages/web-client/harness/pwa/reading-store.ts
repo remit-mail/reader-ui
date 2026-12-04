@@ -1,3 +1,4 @@
+import { safeJsonParse } from "../../src/lib/json";
 import {
 	type Binding,
 	commitOffline,
@@ -12,8 +13,10 @@ export const BINDING_HEADER = "x-remit-binding";
 export const SAVE_FAILED = "remit:offline-save-failed";
 
 /** The generated client's six reading operations under the default `/api` base. */
-const READING_PATH =
-	/^\/api\/(?:accounts\/[^/]+\/mailboxes|messages\/[^/]+|threads\/[^/]+\/messages|mailboxes\/[^/]+\/threads(?:\/search)?|threads)$/;
+export const isReadingPath = (pathname: string): boolean =>
+	/^\/api\/(?:accounts\/[^/]+\/mailboxes|messages\/[^/]+|threads\/[^/]+\/messages|mailboxes\/[^/]+\/threads(?:\/search)?|threads)$/.test(
+		pathname,
+	);
 
 const readingKey = (binding: Binding, url: string): string => {
 	const { pathname, search } = new URL(url);
@@ -22,13 +25,11 @@ const readingKey = (binding: Binding, url: string): string => {
 const stale = (): Response =>
 	new Response(null, { status: 409, headers: { [BINDING_HEADER]: "stale" } });
 
-const parseBinding = (header: string): Binding | undefined => {
-	try {
-		const { key, generation, epoch } = JSON.parse(header);
-		if ([key, generation, epoch].every((field) => typeof field === "string"))
-			return { key, generation, epoch };
-	} catch {}
-	return undefined;
+const toBinding = (value: unknown): Binding | undefined => {
+	const { key, generation, epoch } = Object(value);
+	return [key, generation, epoch].every((field) => typeof field === "string")
+		? { key, generation, epoch }
+		: undefined;
 };
 
 type Reading = { body: string; type: string };
@@ -49,7 +50,7 @@ export async function saveReading(
 }
 
 /** A stored reading, `409 stale` once the binding was revoked, or undefined on a miss. */
-export const readReading = (
+const readReading = (
 	binding: Binding,
 	url: string,
 ): Promise<Response | undefined> =>
@@ -77,9 +78,8 @@ async function respondBound(
 	try {
 		response = await fetch(request);
 	} catch (error) {
-		if (request.signal.aborted) throw error;
 		const stored = await readReading(binding, request.url);
-		if (!stored) throw error;
+		if (!stored || request.signal.aborted) throw error;
 		return stored;
 	}
 	if (
@@ -116,11 +116,13 @@ export const respondReading = (
 		header === null ||
 		request.method !== "GET" ||
 		url.origin !== origin ||
-		!READING_PATH.test(url.pathname)
+		!isReadingPath(url.pathname)
 	)
 		return undefined;
-	const binding = parseBinding(header);
-	return binding
-		? respondBound(request, binding, waitUntil, saveFailed)
-		: Promise.resolve(stale());
+	return safeJsonParse<unknown>(header).then((value) => {
+		const binding = toBinding(value);
+		return binding
+			? respondBound(request, binding, waitUntil, saveFailed)
+			: stale();
+	}, stale);
 };
