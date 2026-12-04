@@ -125,7 +125,7 @@ export const ErrorBanner = ({
 									href={action.href}
 									target="_blank"
 									rel="noopener noreferrer"
-									className="inline-block text-xs font-medium text-accent-2 underline underline-offset-2"
+									className="inline-flex min-h-11 items-center text-xs font-medium text-accent-2 underline underline-offset-2"
 								>
 									{action.label}
 								</a>
@@ -137,7 +137,7 @@ export const ErrorBanner = ({
 			<button
 				type="button"
 				onClick={() => onDismiss(id)}
-				className="shrink-0 rounded-md p-1 text-fg-muted hover:bg-surface-raised hover:text-fg transition-colors"
+				className="-m-2.5 shrink-0 rounded-md p-3.5 text-fg-muted hover:bg-surface-raised hover:text-fg transition-colors"
 				aria-label={`Dismiss ${SEVERITY_LABEL[severity].toLowerCase()}`}
 			>
 				<X className="size-4" aria-hidden="true" />

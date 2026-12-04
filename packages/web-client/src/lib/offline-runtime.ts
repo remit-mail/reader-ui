@@ -32,6 +32,12 @@ import { reportSignedOut, resetSignedOut } from "./signed-out";
 export interface OfflineOptions {
 	sessionUrl: string;
 	reauthenticate(): void;
+	/**
+	 * Renew a lapsed session from the login session by leaving the document,
+	 * returning whether it left; the host guards its own reload loops. Called
+	 * once per refused session check; false shows the signed-out notice.
+	 */
+	renewSession?: () => boolean;
 }
 export interface OfflineState {
 	partition?: Partition;
@@ -176,7 +182,7 @@ export class OfflineRuntime {
 		if (this.revoked) return false;
 		if (!session) {
 			this.update({ session: { status: "signedOut" } });
-			if (navigator.onLine) reportSignedOut();
+			if (navigator.onLine && !this.options.renewSession?.()) reportSignedOut();
 			return false;
 		}
 		const unchanged = await offlineRecord<Partition>("partition");
@@ -213,13 +219,10 @@ export class OfflineRuntime {
 		this.update({ partition, verified: true, session: { status: "ready" } });
 		resetSignedOut();
 		if (!wasVerified) window.dispatchEvent(new Event("remit:session-verified"));
-		await syncBackgroundRefresh(partition, this.options.sessionUrl).catch(
+		void syncBackgroundRefresh(partition, this.options.sessionUrl).catch(
 			this.report,
 		);
 		return true;
-	}
-	sessionUnverified(): void {
-		this.update({ verified: false });
 	}
 	/** Runs even while an update is prepared: the wipe holds the update. */
 	async removeDownloads(): Promise<void> {
@@ -235,6 +238,11 @@ export class OfflineRuntime {
 	}
 	/** Capture the generation at request start, never at completion. */
 	async authorizeNetwork(method: string): Promise<Partition> {
+		// A request in an unverified window, such as after continuing to read,
+		// checks the session first. A refused check renews or shows the notice,
+		// and this request fails either way.
+		if (!this.state.verified && navigator.onLine && !this.revoked)
+			await this.verify();
 		const partition = this.state.partition;
 		if (!partition || !this.state.verified || !navigator.onLine)
 			throw new OfflineUnavailableError(
