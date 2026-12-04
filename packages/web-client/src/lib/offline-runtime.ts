@@ -3,6 +3,7 @@ import type {
 	PersistedClient,
 	Persister,
 } from "@tanstack/react-query-persist-client";
+import { SAVE_FAILED } from "../../harness/pwa/reading-store";
 import { syncBackgroundRefresh } from "./background-refresh";
 import { externalImageBytes, requestExternalImage } from "./external-image";
 import { readOfflineChoice, wipeDownloads } from "./offline-choice";
@@ -78,6 +79,12 @@ export class OfflineRuntime {
 		};
 		navigator.serviceWorker?.addEventListener("message", (event) => {
 			if (event.data?.type === "remit:offline-revoked") revoked();
+			if (event.data?.type === SAVE_FAILED)
+				this.report(
+					new OfflineUnavailableError(
+						"Mail could not be saved for offline reading.",
+					),
+				);
 		});
 	}
 	subscribe = (listener: () => void): (() => void) => {
@@ -236,8 +243,11 @@ export class OfflineRuntime {
 		await this.removeDownloads();
 		window.location.reload();
 	}
-	/** Capture the generation at request start, never at completion. */
-	async authorizeNetwork(method: string): Promise<Partition> {
+	/**
+	 * Capture the generation at request start, never at completion. A bound
+	 * reading skips the storage check: the worker makes it against the binding.
+	 */
+	async authorizeNetwork(method: string, check = true): Promise<Partition> {
 		// A request in an unverified window, such as after continuing to read,
 		// checks the session first. A refused check renews or shows the notice,
 		// and this request fails either way.
@@ -248,7 +258,7 @@ export class OfflineRuntime {
 			throw new OfflineUnavailableError(
 				`Session unverified: ${method} unavailable. Downloaded mail is read-only.`,
 			);
-		await requirePartition(partition);
+		if (check) await requirePartition(partition);
 		return partition;
 	}
 	async commit<T>(partition: Partition, work: () => Promise<T>): Promise<T> {

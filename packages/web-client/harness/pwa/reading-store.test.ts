@@ -2,11 +2,17 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { locks } from "node:worker_threads";
 import { indexedDB } from "fake-indexeddb";
+import { apiFetch } from "../../src/lib/api-fetch";
 import { wipeDownloads } from "../../src/lib/offline-choice";
-import { OfflineRuntime } from "../../src/lib/offline-runtime";
+import { OfflineUnavailableError } from "../../src/lib/offline-error";
+import {
+	installOfflineRuntime,
+	OfflineRuntime,
+} from "../../src/lib/offline-runtime";
 import {
 	type Binding,
 	OFFLINE_FORMAT,
+	offlineRecord,
 	type Partition,
 	writeOfflineRecord,
 } from "../../src/lib/offline-store";
@@ -192,5 +198,67 @@ test("a save and a session check held until after the wipe leave storage empty",
 		(await indexedDB.databases()).map(({ name }) => name),
 		[],
 	);
+	mock.restoreAll();
+});
+
+test("the page binds its reading GETs, and the worker saves them by URL", async () => {
+	const saves: Promise<unknown>[] = [];
+	const bindings: (string | null)[] = [];
+	const dispatched = new WeakSet<Request>();
+	const network = (path: string) =>
+		path === "/api/session" ? json("a", '{"partitionKey":"a"}') : json("a");
+	// The page's fetch goes through the worker; the worker's own fetch is the network.
+	mock.method(
+		globalThis,
+		"fetch",
+		async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (input instanceof Request && dispatched.has(input))
+				return network(new URL(input.url).pathname);
+			const request = new Request(
+				input instanceof Request ? input : new URL(String(input), origin),
+				init,
+			);
+			dispatched.add(request);
+			bindings.push(request.headers.get("x-remit-binding"));
+			return (
+				(await respondReading(
+					request,
+					origin,
+					(work) => saves.push(work),
+					async () => assert.fail("save failed"),
+				)) ?? network(new URL(request.url).pathname)
+			);
+		},
+	);
+	const runtime = installOfflineRuntime({
+		sessionUrl: `${origin}/api/session`,
+		reauthenticate() {},
+	});
+	assert.equal(await runtime.verify(), true);
+	const { partition } = runtime.state;
+	assert.ok(partition);
+	bindings.length = 0;
+
+	assert.equal(await (await apiFetch(url)).text(), '{"tenant":"a"}');
+	await apiFetch(`${origin}/api/config`);
+	assert.deepEqual(bindings, [
+		JSON.stringify({
+			key: partition.key,
+			generation: partition.generation,
+			epoch: partition.epoch,
+		}),
+		null,
+	]);
+	await Promise.all(saves);
+	assert.deepEqual(
+		await offlineRecord(
+			`api:${partition.generation}:/api/mailboxes/inbox/threads?order=desc`,
+		),
+		{ body: '{"tenant":"a"}', type: "application/json" },
+	);
+
+	// Another tab wiped: this tab's binding is stale without a storage check here.
+	await wipeDownloads();
+	await assert.rejects(apiFetch(url), OfflineUnavailableError);
 	mock.restoreAll();
 });

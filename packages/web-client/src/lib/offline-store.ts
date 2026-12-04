@@ -3,7 +3,7 @@ import type { PersistedClient } from "@tanstack/react-query-persist-client";
 import { taggedFetch } from "./network-error";
 import { OfflineUnavailableError } from "./offline-error";
 /** Independent of shell/build versions. A stored partition of another format is wiped at startup. */
-export const OFFLINE_FORMAT = 2;
+export const OFFLINE_FORMAT = 3;
 export const PERSIST_BUSTER = String(OFFLINE_FORMAT);
 export const PARTITION_HEADER = "x-remit-partition";
 export interface Partition {
@@ -272,11 +272,11 @@ export async function persistQueries(
 	await writeOfflineRecord(key, mergePersistedQueries(previous, client));
 }
 
-const validateNetworkPartition = async (
+/** A successful answer must name the tenant the request was bound to. */
+export const checkProvenance = (
 	response: Response,
-	partition: Partition,
-): Promise<void> => {
-	await requirePartition(partition);
+	partition: Binding,
+): void => {
 	if (response.ok && response.headers.get(PARTITION_HEADER) !== partition.key)
 		throw new Error(
 			"Response tenant provenance is missing or changed; nothing was saved",
@@ -289,6 +289,7 @@ export async function fetchInPartition(
 	init?: RequestInit,
 ): Promise<Response> {
 	const response = await taggedFetch(input, init);
-	await validateNetworkPartition(response, partition);
+	await requirePartition(partition);
+	checkProvenance(response, partition);
 	return response;
 }

@@ -34,6 +34,13 @@ const toBinding = (value: unknown): Binding | undefined => {
 
 type Reading = { body: string; type: string };
 
+/** A reading answer worth keeping: a 200 JSON body that was not redirected. */
+export const admitReading = (response: Response): boolean =>
+	response.status === 200 &&
+	!response.redirected &&
+	response.headers.get("content-type")?.split(";")[0].trim() ===
+		"application/json";
+
 /** Reads the body outside the lock, then commits only if the binding survived. */
 export async function saveReading(
 	binding: Binding,
@@ -88,12 +95,7 @@ async function respondBound(
 			response.headers.get(PARTITION_HEADER) !== binding.key)
 	)
 		return stale();
-	if (
-		response.status === 200 &&
-		!response.redirected &&
-		response.headers.get("content-type")?.split(";")[0].trim() ===
-			"application/json"
-	)
+	if (admitReading(response))
 		waitUntil(
 			saveReading(binding, request.url, response.clone()).catch(saveFailed),
 		);

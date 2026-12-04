@@ -40,6 +40,28 @@ interface Controls {
 	releaseSlow(): void;
 }
 
+/** Waits until the worker's saved reading under `key` contains `text`. */
+const savedReading = (page: Page, key: string, text: string) =>
+	page.waitForFunction(
+		async ({ key, text }) => {
+			const request = indexedDB.open("remit-offline", 1);
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				request.onsuccess = () => resolve(request.result);
+				request.onerror = () => reject(request.error);
+			});
+			try {
+				return await new Promise<boolean>((resolve, reject) => {
+					const read = db.transaction("data").objectStore("data").get(key);
+					read.onsuccess = () => resolve(!!read.result?.body.includes(text));
+					read.onerror = () => reject(read.error);
+				});
+			} finally {
+				db.close();
+			}
+		},
+		{ key, text },
+	);
+
 export async function testBackgroundRefresh(
 	origin: string,
 	setMessages: (...messageIds: string[]) => void,
@@ -202,6 +224,29 @@ export async function testBackgroundRefresh(
 		await context.setOffline(false);
 		await page.goto(`${origin}/downloads`);
 		await waitForTag(page, true);
+
+		// The foreground inbox and the background refresh save one record.
+		await page.goto(`${origin}/mail/inbox`);
+		await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+		const inboxRecords = async () =>
+			(await readStore(page)).keys.filter((key) =>
+				key.endsWith(":/api/mailboxes/inbox/threads?order=desc"),
+			);
+		const generation = await page.evaluate(
+			() => window.pwaTest.offline()!.state.partition!.generation,
+		);
+		const inboxRecord = `api:${generation}:/api/mailboxes/inbox/threads?order=desc`;
+		await savedReading(page, inboxRecord, "next-mail");
+		assert.deepEqual(await inboxRecords(), [inboxRecord]);
+
+		setMessages("refresh-mail");
+		await run();
+		assert.deepEqual(
+			await inboxRecords(),
+			[inboxRecord],
+			"the background inbox request has the foreground key",
+		);
+		await savedReading(page, inboxRecord, "refresh-mail");
 
 		const peer = await context.newPage();
 		await peer.goto(`${origin}/settings/advanced`);
@@ -662,6 +707,13 @@ export async function testOfflineReading(
 		);
 		await page.reload();
 		await page.getByRole("heading", { name: "Old retained mail" }).waitFor();
+		const current = (await readStore(page)).partition;
+		assert.ok(current);
+		await savedReading(
+			page,
+			`api:${current.generation}:/api/messages/old-mail`,
+			"Old retained mail",
+		);
 		await imagesReady(page);
 		await attachment(page);
 		assert.doesNotMatch(await page.locator("body").innerText(), shellStatus);
