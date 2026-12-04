@@ -6,7 +6,7 @@ import {
 	useMemo,
 } from "react";
 
-import { getOfflineRuntime } from "../lib/offline-runtime";
+import { signOutAndWipe } from "../lib/offline-runtime";
 
 /**
  * The auth-integration seam. A deployment composes the web client against
@@ -90,12 +90,7 @@ export const AuthProviderProvider = ({
 					{(account) =>
 						children({
 							...account,
-							signOut: () => {
-								const runtime = getOfflineRuntime();
-								return runtime
-									? runtime.removeDownloads().then(() => account.signOut())
-									: account.signOut();
-							},
+							signOut: () => signOutAndWipe(account.signOut),
 						})
 					}
 				</value.Account>

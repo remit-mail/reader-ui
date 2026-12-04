@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { locks } from "node:worker_threads";
 import { indexedDB } from "fake-indexeddb";
+import { wipeDownloads } from "../../src/lib/offline-choice";
 import { OfflineRuntime } from "../../src/lib/offline-runtime";
 import {
 	type Binding,
 	OFFLINE_FORMAT,
 	type Partition,
-	wipeOffline,
 	writeOfflineRecord,
 } from "../../src/lib/offline-store";
 import { respondReading } from "./reading-store";
@@ -16,10 +16,19 @@ Object.defineProperty(navigator, "locks", { value: locks });
 Object.assign(globalThis, {
 	indexedDB,
 	caches: { keys: async () => [], delete: async () => true },
+	// This browser answered Yes; a session check creates storage only then.
+	localStorage: (() => {
+		const items = new Map([["remit:offline", "yes"]]);
+		return {
+			getItem: (key: string) => items.get(key) ?? null,
+			setItem: (key: string, value: string) => items.set(key, value),
+		};
+	})(),
 	// Suspended tabs miss broadcasts; only durable state may revoke them.
 	BroadcastChannel: class {
 		onmessage = null;
 		postMessage() {}
+		close() {}
 	},
 });
 
@@ -62,23 +71,6 @@ const respond = async (
 	assert.ok(response);
 	return { response, saved: Promise.all(saves) };
 };
-const storedKeys = () =>
-	new Promise<IDBValidKey[]>((resolve, reject) => {
-		const open = indexedDB.open("remit-offline", 1);
-		open.onsuccess = () => {
-			const request = open.result
-				.transaction("data")
-				.objectStore("data")
-				.getAllKeys();
-			request.onsuccess = () => {
-				open.result.close();
-				resolve(request.result);
-			};
-			request.onerror = () => reject(request.error);
-		};
-		open.onerror = () => reject(open.error);
-	});
-
 test("a tab bound to A neither reads B's records nor gets B's 200 after a takeover", async () => {
 	const ignore = async () => {};
 	assert.equal(
@@ -107,7 +99,7 @@ test("a tab bound to A neither reads B's records nor gets B's 200 after a takeov
 	const network = held<Response>();
 	mock.method(globalThis, "fetch", () => network.promise);
 	const beforeSwitch = respond(tenantA);
-	await wipeOffline();
+	await wipeDownloads();
 	await bind(tenantB);
 	mock.method(globalThis, "fetch", async () => json("b"));
 	await (await respond(tenantB)).saved;
@@ -124,7 +116,7 @@ test("a tab bound to A neither reads B's records nor gets B's 200 after a takeov
 		await (await respond(tenantB)).response.text(),
 		'{"tenant":"b"}',
 	);
-	await wipeOffline();
+	await wipeDownloads();
 	mock.restoreAll();
 });
 
@@ -151,7 +143,7 @@ test("an aborted request keeps its rejection over a saved reading", async () => 
 		) ?? assert.fail("not a bound reading"),
 		(error) => error === aborted,
 	);
-	await wipeOffline();
+	await wipeDownloads();
 	mock.restoreAll();
 });
 
@@ -195,6 +187,10 @@ test("a save and a session check held until after the wipe leave storage empty",
 	assert.equal(await staleTab, false);
 	await saved;
 	assert.equal(failures, 1);
-	assert.deepEqual(await storedKeys(), ["epoch"]);
+	// The wipe deletes the database, and nothing held across it recreates one.
+	assert.deepEqual(
+		(await indexedDB.databases()).map(({ name }) => name),
+		[],
+	);
 	mock.restoreAll();
 });

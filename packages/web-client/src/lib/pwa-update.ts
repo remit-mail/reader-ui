@@ -40,6 +40,17 @@ export const registerUpdateBlocker = (blocked: () => boolean): (() => void) => {
 	};
 };
 export const isUpdatePrepared = (): boolean => prepared;
+// The existing blocker set, scoped to one operation.
+let holds = 0;
+registerUpdateBlocker(() => holds > 0);
+export const holdUpdates = async <T>(work: () => Promise<T>): Promise<T> => {
+	holds++;
+	try {
+		return await work();
+	} finally {
+		holds--;
+	}
+};
 export const canUpdate = (): boolean =>
 	![...blockers].some((blocked) => blocked());
 

@@ -15,11 +15,13 @@ import { install as installConsoleErrorCatcher } from "../lib/console-errors";
 import { escalate } from "../lib/escalate";
 import { setFatalErrorTelemetry } from "../lib/fatal-error";
 import { NetworkError } from "../lib/network-error";
-import { OfflineProvider } from "../lib/OfflineProvider";
+import { OfflineChoicePrompt, OfflineProvider } from "../lib/OfflineProvider";
+import { chooseOffline, readOfflineChoice } from "../lib/offline-choice";
 import {
 	getOfflineRuntime,
 	installOfflineRuntime,
 	type OfflineOptions,
+	offerOffline,
 } from "../lib/offline-runtime";
 import { installPwaUpdateCoordinator } from "../lib/pwa-update";
 import { initRum } from "../lib/rum-adapter";
@@ -36,7 +38,10 @@ import { installPwaBuildObservation } from "../lib/client";
 export interface MountOptions {
 	/** The identity system this build composes. */
 	authProvider: AuthProvider;
-	/** Opt-in durable tenant downloads; host owns fresh session verification. */
+	/**
+	 * Durable tenant downloads the host offers; each browser opts in once.
+	 * The host owns fresh session verification.
+	 */
 	offline?: OfflineOptions;
 	/** Settings sections the host adds, each at `/settings/<id>`. */
 	settingsSlots?: SettingsSlot[];
@@ -68,6 +73,14 @@ export const mountApp = ({
 	// Plug the live telemetry adapter into the single fatal-error seam.
 	setFatalErrorTelemetry(telemetry);
 
+	// The host offers offline mail; this browser opts in once.
+	if (offline) offerOffline();
+	const offlineChoice = offline && readOfflineChoice();
+	const offlineRuntime =
+		offline && offlineChoice === "yes"
+			? installOfflineRuntime(offline)
+			: undefined;
+
 	// Authentication refusals go to the session notice; request owners show other errors inline.
 	const queryClient = new QueryClient({
 		queryCache: new QueryCache({ onError: escalate }),
@@ -82,10 +95,13 @@ export const mountApp = ({
 			},
 		}),
 		defaultOptions: {
-			mutations: { networkMode: offline ? "always" : "online", retry: false },
+			mutations: {
+				networkMode: offlineRuntime ? "always" : "online",
+				retry: false,
+			},
 			queries: {
 				staleTime: 30_000,
-				gcTime: offline ? Infinity : 5 * 60_000,
+				gcTime: offlineRuntime ? Infinity : 5 * 60_000,
 				retry: 1,
 			},
 		},
@@ -103,7 +119,6 @@ export const mountApp = ({
 		installStaleBuildReload(() => queryClient.isMutating() > 0);
 	}
 
-	const offlineRuntime = offline ? installOfflineRuntime(offline) : undefined;
 	const router = createAppRouter(queryClient, telemetry);
 	for (const slot of settingsSlots) {
 		if (Object.hasOwn(router.routesByPath, `/settings/${slot.id}`)) {
@@ -139,6 +154,14 @@ export const mountApp = ({
 										>
 											{app}
 										</OfflineProvider>
+									) : offline && !offlineChoice ? (
+										<Gate>
+											<OfflineChoicePrompt
+												onChoose={(choice) =>
+													void chooseOffline(choice, { first: true })
+												}
+											/>
+										</Gate>
 									) : (
 										<Gate>{app}</Gate>
 									)}

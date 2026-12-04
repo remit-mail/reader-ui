@@ -15,6 +15,7 @@ import {
 } from "../packages/web-client/src/test-support/fixtures.ts";
 import {
 	testBackgroundRefresh,
+	testOfflineChoice,
 	testOfflineReading,
 } from "./offline-consumer.ts";
 
@@ -112,6 +113,10 @@ const draft = {
 };
 let tenant = "tenant-a";
 let sessionStatus = 200;
+let signOutGate: Promise<void> | undefined;
+let signOutArrived: (() => void) | undefined;
+let signedIn = false;
+let signOuts = 0;
 let refreshMessages = ["old-mail"];
 const contentRequests: string[] = [];
 const renewals: string[] = [];
@@ -321,6 +326,35 @@ const server = createServer(async (request, response) => {
 					hasMore: false,
 				}),
 			);
+		} else if (path === "/api/auth/get-session" && signedIn) {
+			const at = new Date().toISOString();
+			const expiresAt = new Date(Date.now() + 3_600_000).toISOString();
+			response.end(
+				JSON.stringify({
+					session: {
+						id: "s1",
+						userId: "u1",
+						token: "t",
+						expiresAt,
+						createdAt: at,
+						updatedAt: at,
+					},
+					user: {
+						id: "u1",
+						email: "reader@example.test",
+						name: "Reader",
+						emailVerified: true,
+						createdAt: at,
+						updatedAt: at,
+					},
+				}),
+			);
+		} else if (path === "/api/auth/sign-out") {
+			signOutArrived?.();
+			await signOutGate;
+			signedIn = false;
+			signOuts++;
+			response.end(JSON.stringify({ success: true }));
 		} else if (path.startsWith("/api/auth/")) response.end("null");
 		else if (path.startsWith("/api/messages/")) {
 			const messageId = path.split("/").at(-1)!;
@@ -492,7 +526,10 @@ try {
 		16,
 		"selecting old mail needs no second listing",
 	);
-	await page.evaluate(() => localStorage.setItem("pwa-offline-test", "yes"));
+	await page.evaluate(() => {
+		localStorage.setItem("pwa-offline-test", "yes");
+		localStorage.setItem("remit:offline", "yes");
+	});
 	await page.goto(`${origin}/settings/advanced`);
 	await page
 		.getByRole("button", { name: "Remove downloads", exact: true })
@@ -516,6 +553,7 @@ try {
 	const failed = await failedContext.newPage();
 	await failed.addInitScript(() => {
 		localStorage.setItem("pwa-offline-test", "yes");
+		localStorage.setItem("remit:offline", "yes");
 	});
 	const warnings: string[] = [];
 	const errors: string[] = [];
@@ -928,6 +966,22 @@ try {
 		"2",
 	);
 	await restoredContext.close();
+	await testOfflineChoice(browser, origin, {
+		signIn: (value) => {
+			signedIn = value;
+		},
+		signOuts: () => signOuts,
+		holdSignOut: () => {
+			const arrived = Promise.withResolvers<void>();
+			const gate = Promise.withResolvers<void>();
+			signOutArrived = arrived.resolve;
+			signOutGate = gate.promise;
+			return { arrived: arrived.promise, release: gate.resolve };
+		},
+		serveNext: (next) => {
+			serving = next ? join(dirname(dist), "dist-next") : dist;
+		},
+	});
 	await testOfflineReading(origin, {
 		queueReply: () => {
 			replyPending = true;

@@ -4,7 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { threadOperationsListThreadsQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { dehydrate, QueryClient } from "@tanstack/react-query";
-import { chromium, type Locator, type Page, type Route } from "playwright";
+import {
+	type Browser,
+	type BrowserContext,
+	chromium,
+	type Locator,
+	type Page,
+	type Route,
+} from "playwright";
 import {
 	OFFLINE_FORMAT,
 	type Partition,
@@ -43,9 +50,10 @@ export async function testBackgroundRefresh(
 		args: ["--no-sandbox"],
 	});
 	try {
-		await context.addInitScript(() =>
-			localStorage.setItem("pwa-offline-test", "yes"),
-		);
+		await context.addInitScript(() => {
+			localStorage.setItem("pwa-offline-test", "yes");
+			localStorage.setItem("remit:offline", "yes");
+		});
 		const page = await context.newPage();
 		const cdp = await context.newCDPSession(page);
 		await cdp.send("Browser.setPermission", {
@@ -201,33 +209,18 @@ export async function testBackgroundRefresh(
 		const verify = () =>
 			peer.evaluate(() => window.pwaTest.offline()!.verify());
 		setMessages("late-mail");
-		// Other tabs can dehydrate restored queries again without changing their data.
-		const savedQueries = async () =>
-			(await snapshot())?.clientState.queries.map(({ queryHash, state }) => ({
-				queryHash,
-				state,
-			}));
-		const beforeOptOut = await savedQueries();
-		await assert.rejects(
-			run({
-				path: "/api/messages/late-mail",
-				async respond(route) {
-					await peer
-						.getByRole("button", { name: "Turn off background refresh" })
-						.click();
-					await peer.getByText("Background refresh is off").waitFor();
-					await route.continue();
-				},
-			}),
-			/Background refresh is off/,
-		);
-		assert.deepEqual(await savedQueries(), beforeOptOut);
-		assert.equal(
-			await page.evaluate(
-				async () => !!(await caches.match("/content/late-mail/html")),
-			),
-			false,
-		);
+		// The opt-out lives beside the choice; a refresh already running
+		// finishes its one batch, and the unregistered sync stops the next.
+		await run({
+			path: "/api/messages/late-mail",
+			async respond(route) {
+				await peer
+					.getByRole("button", { name: "Turn off background refresh" })
+					.click();
+				await peer.getByText("Background refresh is off").waitFor();
+				await route.continue();
+			},
+		});
 		assert.equal(await verify(), true);
 		await waitForTag(peer, false);
 		console.log(
@@ -380,7 +373,12 @@ const assertUpgraded = async (page: Page, prior: Partition) => {
 		keys.filter((key) => key.includes(prior.generation)),
 		[],
 	);
-	assert.equal(refreshOff, true);
+	assert.equal(
+		await page.evaluate(() =>
+			localStorage.getItem("remit:background-refresh-off"),
+		),
+		"true",
+	);
 	assert.equal(partition?.format, OFFLINE_FORMAT);
 	assert.notEqual(partition?.generation, prior.generation);
 	assert.equal(epoch, partition?.epoch);
@@ -429,6 +427,7 @@ export async function testOfflineReading(
 				},
 			});
 			localStorage.setItem("pwa-offline-test", "yes");
+			localStorage.setItem("remit:offline", "yes");
 			localStorage.setItem("pwa-auth", "better");
 		});
 		let tracking = 0;
@@ -444,10 +443,12 @@ export async function testOfflineReading(
 			format: OFFLINE_FORMAT - 1,
 			epoch: "prior-epoch",
 		};
+		// The browser answered Yes before its downloads were seeded.
+		await recovery.evaluate(() => {
+			localStorage.setItem("pwa-offline-test", "yes");
+			localStorage.setItem("remit:offline", "yes");
+		});
 		await seedStore(recovery, priorRecords(prior), contentCache(prior));
-		await recovery.evaluate(() =>
-			localStorage.setItem("pwa-offline-test", "yes"),
-		);
 		const sessionUrl = `${origin}/api/session`;
 		const releaseBoot = Promise.withResolvers<void>();
 		let sessionRequests = 0;
@@ -493,6 +494,15 @@ export async function testOfflineReading(
 		await recovery
 			.getByRole("button", { name: "Remove downloads", exact: true })
 			.waitFor();
+		assert.equal(
+			await recovery.evaluate(() => localStorage.getItem("remit:offline")),
+			"yes",
+			"the choice survives the wipe and the reload",
+		);
+		assert.equal(
+			await recovery.getByText("make your email available offline").count(),
+			0,
+		);
 		assert.equal(sessionRequests, 2, "reconnect makes one fresh session check");
 		assert.equal(
 			await recovery.evaluate(
@@ -622,6 +632,7 @@ export async function testOfflineReading(
 		const installed = await context.newPage();
 		await installed.addInitScript(() => {
 			localStorage.setItem("pwa-offline-test", "yes");
+			localStorage.setItem("remit:offline", "yes");
 			const matchMedia = window.matchMedia.bind(window);
 			window.matchMedia = (query) =>
 				query === "(display-mode: standalone)"
@@ -1097,27 +1108,6 @@ export async function testOfflineReading(
 		await page
 			.getByRole("button", { name: "Remove downloads", exact: true })
 			.waitFor();
-		await page.evaluate(() => {
-			const put = IDBObjectStore.prototype.put;
-			IDBObjectStore.prototype.put = function (value, key) {
-				if (key === "epoch") {
-					IDBObjectStore.prototype.put = put;
-					throw new DOMException(
-						"Download removal failed",
-						"QuotaExceededError",
-					);
-				}
-				return put.call(this, value, key);
-			};
-		});
-		await page
-			.getByRole("button", { name: "Remove downloads", exact: true })
-			.click();
-		await page
-			.getByRole("alert")
-			.filter({ hasText: "Download removal failed" })
-			.getByRole("button", { name: "Dismiss error" })
-			.click();
 		await page
 			.getByRole("button", { name: "Remove downloads", exact: true })
 			.click();
@@ -1234,35 +1224,6 @@ export async function testOfflineReading(
 			await page.evaluate(() => window.pwaTest.slowImageSave!),
 			/removed/,
 		);
-		const remainingImages = await page.evaluate(async () => {
-			const request = indexedDB.open("remit-offline");
-			const db = await new Promise<IDBDatabase>((resolve, reject) => {
-				request.onsuccess = () => resolve(request.result);
-				request.onerror = () => reject(request.error);
-			});
-			try {
-				return await new Promise<IDBValidKey[]>((resolve, reject) => {
-					const request = db
-						.transaction("data")
-						.objectStore("data")
-						.getAllKeys();
-					request.onsuccess = () =>
-						resolve(
-							request.result.filter((key) =>
-								String(key).startsWith("external-image:"),
-							),
-						);
-					request.onerror = () => reject(request.error);
-				});
-			} finally {
-				db.close();
-			}
-		});
-		assert.deepEqual(
-			remainingImages,
-			[],
-			"removeDownloads deletes images and a late POST cannot recreate them",
-		);
 		assert.match(
 			await page.evaluate(() => window.pwaTest.slowSave!),
 			/removed/,
@@ -1270,6 +1231,13 @@ export async function testOfflineReading(
 		assert.match(
 			await page.evaluate(() => window.pwaTest.latePersist!()),
 			/removed/,
+		);
+		assert.deepEqual(
+			await page.evaluate(async () =>
+				(await indexedDB.databases()).map(({ name }) => name),
+			),
+			[],
+			"removeDownloads deletes the database and late writes cannot recreate it",
 		);
 		assert.deepEqual(
 			await page.evaluate(async () =>
@@ -1372,5 +1340,253 @@ export async function testOfflineReading(
 		controls.releaseSlow();
 		await context.close();
 		rmSync(profile, { recursive: true, force: true });
+	}
+}
+
+/** What a browser keeps for offline reading: database names, mail caches and persist() calls. */
+const stored = (page: Page) =>
+	page.evaluate(async () => ({
+		databases: (await indexedDB.databases()).map(({ name }) => name),
+		caches: (await caches.keys()).filter(
+			(name) => !name.startsWith("remit-shell-"),
+		),
+		persist: localStorage.getItem("persist-calls"),
+	}));
+const nothingStored = { databases: [], caches: [], persist: null };
+const wiped = async (page: Page) => {
+	const { databases, caches } = await stored(page);
+	assert.deepEqual({ databases, caches }, { databases: [], caches: [] });
+};
+/** Reads a downloaded message until both stores hold it. */
+const download = async (page: Page, origin: string) => {
+	await page.goto(`${origin}/downloads/old-mail`);
+	await page
+		.frameLocator('iframe[title="Email content"]')
+		.getByText("Old downloaded body", { exact: true })
+		.waitFor();
+	await page.waitForFunction(async () => {
+		for (const name of await caches.keys())
+			if (
+				name.startsWith("remit-content-") &&
+				(await (await caches.open(name)).keys()).length > 0
+			)
+				return true;
+		return false;
+	});
+	await page.waitForFunction(async () =>
+		(await indexedDB.databases()).some(({ name }) => name === "remit-offline"),
+	);
+};
+
+export interface ChoiceServer {
+	signIn(signedIn: boolean): void;
+	signOuts(): number;
+	/** Holds the next sign-out response; resolves once it arrives. */
+	holdSignOut(): { arrived: Promise<void>; release(): void };
+	serveNext(next: boolean): void;
+}
+
+export async function testOfflineChoice(
+	browser: Browser,
+	origin: string,
+	server: ChoiceServer,
+): Promise<void> {
+	const question = "Do you want Remit to make your email available offline?";
+	const message = `${origin}/mail/brief/old-category-thread/old-category-mail`;
+	const open = async (context: BrowserContext, url: string) => {
+		const page = await context.newPage();
+		await page.goto(url);
+		return page;
+	};
+	const launch = async () => {
+		const context = await browser.newContext({ serviceWorkers: "allow" });
+		await context.addInitScript(() => {
+			localStorage.setItem("pwa-offline-test", "yes");
+			localStorage.setItem("pwa-auth", "better");
+			Object.defineProperty(navigator.storage, "persist", {
+				async value() {
+					localStorage.setItem(
+						"persist-calls",
+						String(Number(localStorage.getItem("persist-calls") ?? 0) + 1),
+					);
+					return true;
+				},
+			});
+		});
+		return context;
+	};
+	const choice = (page: Page) =>
+		page.evaluate(() => localStorage.getItem("remit:offline"));
+	const verified = (page: Page) =>
+		page.waitForFunction(() => !!window.pwaTest?.offline()?.state.verified);
+	const answer = (page: Page, name: "Yes" | "No") =>
+		Promise.all([
+			page.waitForEvent("load"),
+			page.getByRole("button", { name, exact: true }).click(),
+		]);
+	const toggle = async (page: Page) => {
+		await page.goto(`${origin}/settings/advanced`);
+		await Promise.all([
+			page.waitForEvent("load"),
+			page
+				.getByRole("checkbox", { name: /Make email available offline/ })
+				.click(),
+		]);
+	};
+	const clickSignOut = async (page: Page) => {
+		await page.getByRole("button", { name: "Account", exact: true }).click();
+		await page.getByRole("menuitem", { name: "Sign out" }).click();
+	};
+	const signedOut = (page: Page) =>
+		page
+			.locator('[data-account-probe="signed-out"]')
+			.waitFor({ state: "attached" });
+	const signBackIn = async (page: Page) => {
+		server.signIn(true);
+		await page.reload();
+	};
+	server.serveNext(false);
+	server.signIn(true);
+	try {
+		// 1. Two tabs ask at once; the first answer is the browser's.
+		const race = await launch();
+		const first = await open(race, message);
+		const second = await open(race, message);
+		await first.getByText(question).waitFor();
+		await second.getByText(question).waitFor();
+		await answer(first, "Yes");
+		await verified(first);
+		await download(first, origin);
+		let firstLoads = 0;
+		first.on("load", () => {
+			firstLoads++;
+		});
+		await answer(second, "No");
+		assert.equal(await choice(second), "yes");
+		await verified(second);
+		await verified(first);
+		await first
+			.frameLocator('iframe[title="Email content"]')
+			.getByText("Old downloaded body", { exact: true })
+			.waitFor();
+		assert.equal(firstLoads, 0, "a losing No leaves the Yes tab alone");
+		await race.close();
+
+		// 2. No: reading a message stores nothing.
+		const context = await launch();
+		const page = await open(context, message);
+		await answer(page, "No");
+		await page
+			.getByRole("heading", { name: "Old category mail", exact: true })
+			.waitFor();
+		await page.locator('iframe[title="Email content"]').waitFor();
+		await page.waitForLoadState("networkidle");
+		assert.equal(await page.evaluate(() => !!window.pwaTest.offline()), false);
+		assert.deepEqual(await stored(page), nothingStored);
+
+		// 3. A browser from the previous release has downloads and no answer.
+		await toggle(page);
+		await verified(page);
+		await download(page, origin);
+		await page.evaluate(() => localStorage.removeItem("remit:offline"));
+		await page.reload();
+		await page.getByText(question).waitFor();
+		await answer(page, "No");
+		await wiped(page);
+		assert.equal(await choice(page), "no");
+
+		// 4. A No tab signs out after another tab opted in.
+		await page.goto(message);
+		await page.getByRole("button", { name: "Account", exact: true }).waitFor();
+		const optIn = await context.newPage();
+		await toggle(optIn);
+		await verified(optIn);
+		await download(optIn, origin);
+		let signOuts = server.signOuts();
+		await clickSignOut(page);
+		await signedOut(page);
+		assert.equal(server.signOuts(), ++signOuts);
+		await wiped(page);
+		assert.equal(await page.evaluate(() => !!window.pwaTest.offline()), false);
+		await page.close();
+
+		// 5. The setting off and on, with both stores populated.
+		await signBackIn(optIn);
+		await verified(optIn);
+		await download(optIn, origin);
+		await toggle(optIn);
+		await wiped(optIn);
+		assert.equal(await choice(optIn), "no");
+		await toggle(optIn);
+		await verified(optIn);
+		await download(optIn, origin);
+
+		// 6. A failed wipe still signs out, and the failure surfaces.
+		await optIn.goto(message);
+		const failure = optIn.waitForEvent("pageerror", (error) =>
+			/Download removal failed/.test(error.message),
+		);
+		await optIn.evaluate(() => {
+			const deleteDatabase = IDBFactory.prototype.deleteDatabase;
+			IDBFactory.prototype.deleteDatabase = () => {
+				IDBFactory.prototype.deleteDatabase = deleteDatabase;
+				throw new DOMException("Download removal failed", "UnknownError");
+			};
+		});
+		await clickSignOut(optIn);
+		await failure;
+		await signedOut(optIn);
+		assert.equal(server.signOuts(), ++signOuts);
+		const afterFailure = await stored(optIn);
+		assert.deepEqual(afterFailure.caches, []);
+		assert.deepEqual(afterFailure.databases, ["remit-offline"]);
+
+		// 7. Sign-out during a real update: the update waits for the logout.
+		await signBackIn(optIn);
+		await verified(optIn);
+		await download(optIn, origin);
+		await optIn.goto(message);
+		const updateReleased = optIn.evaluate(
+			() =>
+				new Promise<void>((resolve) =>
+					navigator.serviceWorker.addEventListener("message", (event) => {
+						if (event.data === "remit:release-update") resolve();
+					}),
+				),
+		);
+		const held = server.holdSignOut();
+		await clickSignOut(optIn);
+		await held.arrived;
+		server.serveNext(true);
+		await optIn.evaluate(async () => {
+			await (await navigator.serviceWorker.getRegistration())?.update();
+		});
+		await optIn.waitForFunction(
+			async () => !!(await navigator.serviceWorker.getRegistration())?.waiting,
+		);
+		await optIn.evaluate(async () =>
+			(await navigator.serviceWorker.getRegistration())?.waiting?.postMessage(
+				"remit:check-update",
+			),
+		);
+		await updateReleased;
+		assert.equal(server.signOuts(), signOuts, "the logout is still held");
+		held.release();
+		await signedOut(optIn);
+		await wiped(optIn);
+		server.signIn(true);
+		await optIn.waitForFunction(
+			() => window.pwaTest?.version === "consumer-pwa-v2",
+		);
+		assert.equal(await choice(optIn), "yes");
+		await verified(optIn);
+		assert.equal(await optIn.getByText(question).count(), 0);
+		await context.close();
+		console.log(
+			"Offline choice OK: first answer wins, No stores nothing, a previous release is asked, a No tab and a failed wipe still sign out, the setting wipes, sign-out survives an update.",
+		);
+	} finally {
+		server.signIn(false);
+		server.serveNext(false);
 	}
 }
