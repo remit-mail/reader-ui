@@ -5,9 +5,9 @@ import { wrapHttpFailure } from "./api";
 import { NetworkError } from "./network-error";
 import { isPeopleSignedOut, peopleFailureReason } from "./people";
 
-test("only authentication refusals mark the People session signed out", () => {
+test("only the coded 403 refusals mark the People session signed out; a 401 belongs to the cache", () => {
 	for (const [status, code, expected] of [
-		[401, "unauthorized", true],
+		[401, "unauthorized", false],
 		[403, PeopleErrorCode.CallerDisabled, true],
 		[403, PeopleErrorCode.SignInDisabled, true],
 		[403, "forbidden", false],

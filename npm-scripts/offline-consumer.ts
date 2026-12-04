@@ -22,6 +22,11 @@ interface Controls {
 	queueReply(): void;
 	contentRequests: string[];
 	imageProxyRequests: string[];
+	renewals: string[];
+	setLapsed(on: boolean): void;
+	lapsedSessionChecks(): number;
+	draftSubject(): string;
+	draftText(): string;
 	slowImageRequested: Promise<void>;
 	releaseSlowImage(): void;
 	slowRequested: Promise<void>;
@@ -865,6 +870,87 @@ export async function testOfflineReading(
 		await page.waitForFunction(
 			() => !!window.pwaTest.offline()?.state.verified,
 		);
+		// Access lapses while composing: one session check and one renewal, no
+		// notice, and the typed text is back in the composer and on the server.
+		await page.evaluate(() => localStorage.setItem("pwa-renew", "yes"));
+		await page.goto(`${origin}/mail/outbox/compose/draft-one`);
+		const subject = page.locator("[data-subject-field]");
+		// Edit the draft once it has loaded, or the load writes over the edit.
+		await page.waitForFunction(
+			() =>
+				!!document.querySelector<HTMLInputElement>("[data-subject-field]")
+					?.value,
+		);
+		const body = '[data-testid="compose-body-plain"], [contenteditable="true"]';
+		const bodyText = () =>
+			page.evaluate((selector) => {
+				const editor = document.querySelector(selector);
+				return editor instanceof HTMLTextAreaElement
+					? editor.value
+					: (editor?.textContent ?? "");
+			}, body);
+		controls.setLapsed(true);
+		await page.locator(body).first().click();
+		await page.keyboard.type(" Typed while the session lapsed.");
+		const renewal = page.waitForRequest(/\/auth\/renew/);
+		// One more request from the page while the autosave is in flight.
+		await page.waitForTimeout(1900);
+		await page
+			.locator('[data-address-field="To"] input')
+			.pressSequentially("re");
+		await renewal;
+		const saved = page.waitForResponse(
+			(response) =>
+				response.url().endsWith("/api/outbox/draft-one") &&
+				response.request().method() === "PATCH",
+		);
+		await Promise.all([
+			saved,
+			page.waitForFunction(() => !!window.pwaTest.offline()?.state.verified),
+		]);
+		assert.equal(controls.lapsedSessionChecks(), 1);
+		assert.deepEqual(controls.renewals, ["/auth/renew"]);
+		assert.equal(await page.getByRole("alertdialog").count(), 0);
+		assert.match(await bodyText(), /Typed while the session lapsed\./);
+		assert.match(controls.draftText(), /Typed while the session lapsed\./);
+		// Renewal refused: the host guard already renewed this tab. A save the
+		// lapsed edge refuses brings the notice and nothing renews; a write after
+		// "Continue reading" fails visibly and reaches no server.
+		await page.evaluate(() => {
+			localStorage.setItem("pwa-renew", "yes");
+			sessionStorage.setItem("pwa-renewed", "yes");
+		});
+		await page.goto(`${origin}/mail/outbox/compose/draft-one`);
+		// Edit the draft once it has loaded, or the load writes over the edit.
+		await page.waitForFunction(
+			() =>
+				!!document.querySelector<HTMLInputElement>("[data-subject-field]")
+					?.value,
+		);
+		const storedSubject = controls.draftSubject();
+		controls.setLapsed(true);
+		await subject.fill("Refused while the session lapsed");
+		await page.getByRole("alertdialog").waitFor();
+		await page
+			.getByRole("button", { name: "Continue reading downloaded mail" })
+			.click();
+		await subject.fill("Written after continuing to read");
+		await page
+			.getByText(/Session unverified/)
+			.first()
+			.waitFor();
+		await page.getByRole("alertdialog").waitFor();
+		assert.equal(controls.draftSubject(), storedSubject);
+		assert.deepEqual(controls.renewals, ["/auth/renew"]);
+		controls.setLapsed(false);
+		await page.getByRole("button", { name: "Sign in", exact: true }).click();
+		await page.getByRole("alertdialog").waitFor({ state: "detached" });
+		await page.evaluate(() => localStorage.removeItem("pwa-renew"));
+		await page.goto(`${origin}/downloads/old-mail`);
+		await page.waitForFunction(
+			() => !!window.pwaTest.offline()?.state.verified,
+		);
+		await imagesReady(page);
 		await recordOfflineReports(page);
 		const readFailures = await page.evaluate(async () => {
 			const runtime = window.pwaTest.offline();
