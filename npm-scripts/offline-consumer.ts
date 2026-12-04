@@ -990,35 +990,6 @@ export async function testOfflineReading(
 			await page.evaluate(() => window.pwaTest.slowImageSave!),
 			/removed/,
 		);
-		const remainingImages = await page.evaluate(async () => {
-			const request = indexedDB.open("remit-offline");
-			const db = await new Promise<IDBDatabase>((resolve, reject) => {
-				request.onsuccess = () => resolve(request.result);
-				request.onerror = () => reject(request.error);
-			});
-			try {
-				return await new Promise<IDBValidKey[]>((resolve, reject) => {
-					const request = db
-						.transaction("data")
-						.objectStore("data")
-						.getAllKeys();
-					request.onsuccess = () =>
-						resolve(
-							request.result.filter((key) =>
-								String(key).startsWith("external-image:"),
-							),
-						);
-					request.onerror = () => reject(request.error);
-				});
-			} finally {
-				db.close();
-			}
-		});
-		assert.deepEqual(
-			remainingImages,
-			[],
-			"removeDownloads deletes images and a late POST cannot recreate them",
-		);
 		assert.match(
 			await page.evaluate(() => window.pwaTest.slowSave!),
 			/removed/,
@@ -1026,6 +997,13 @@ export async function testOfflineReading(
 		assert.match(
 			await page.evaluate(() => window.pwaTest.latePersist!()),
 			/removed/,
+		);
+		assert.deepEqual(
+			await page.evaluate(async () =>
+				(await indexedDB.databases()).map(({ name }) => name),
+			),
+			[],
+			"removeDownloads deletes the database and late writes cannot recreate it",
 		);
 		assert.deepEqual(
 			await page.evaluate(async () =>

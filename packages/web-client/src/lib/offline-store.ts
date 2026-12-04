@@ -54,7 +54,11 @@ const database = (create: boolean): Promise<IDBDatabase | undefined> =>
 			if (create) request.result.createObjectStore("data");
 			else request.transaction?.abort();
 		};
-		request.onsuccess = () => resolve(request.result);
+		request.onsuccess = () => {
+			// A wipe deletes the database; a connection still open must not block it.
+			request.result.onversionchange = () => request.result.close();
+			resolve(request.result);
+		};
 		request.onerror = () => {
 			if (request.error?.name === "AbortError") resolve(undefined);
 			else reject(request.error);
