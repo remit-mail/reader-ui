@@ -2,16 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dehydrate, QueryClient } from "@tanstack/react-query";
 import type { PersistedClient } from "@tanstack/react-query-persist-client";
-import { indexedDB } from "fake-indexeddb";
-import { installOfflineRuntime } from "./offline-runtime";
 import {
 	admitContent,
 	mergePersistedQueries,
 	OFFLINE_FORMAT,
-	offlineRecord,
 	type Partition,
 	retainedReadingQuery,
-	writeOfflineRecord,
 } from "./offline-store";
 
 const partition: Partition = {
@@ -64,35 +60,6 @@ test("content admission saves any mail HTML and refuses errors, wrong MIME, tena
 	const redirected = response();
 	Object.defineProperty(redirected, "redirected", { value: true });
 	assert.equal(admitContent(redirected, "text/plain", partition), false);
-});
-
-test("a part refused on provenance is returned for display and not saved", async (t) => {
-	globalThis.indexedDB = indexedDB;
-	Object.defineProperty(navigator, "locks", {
-		configurable: true,
-		value: { request: (_name: string, work: () => unknown) => work() },
-	});
-	await writeOfflineRecord("epoch", partition.epoch);
-	await writeOfflineRecord("partition", partition);
-	const runtime = installOfflineRuntime({
-		sessionUrl: "/api/session",
-		reauthenticate: () => {},
-	});
-	t.after(() => (Reflect.get(runtime, "channel") as BroadcastChannel).close());
-	runtime.state = { partition, verified: true };
-	const url = "/content/accounts/a/INBOX/messages/m/parts/1";
-
-	const shown = await runtime.content(url, "text/html", async () =>
-		response("<p>mail</p>", "text/html", { "x-remit-partition": "other" }),
-	);
-
-	assert.equal(await shown.text(), "<p>mail</p>");
-	assert.equal(
-		await offlineRecord(
-			`part:${partition.generation}:${location.origin}${url}`,
-		),
-		undefined,
-	);
 });
 
 test("retention admits reading data and excludes configuration, credentials, exports and drafts", () => {

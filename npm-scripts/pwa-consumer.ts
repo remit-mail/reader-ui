@@ -170,6 +170,17 @@ const server = createServer(async (request, response) => {
 		response.setHeader("Content-Security-Policy", "sandbox");
 		if (path === "/content/missing-mail/html") {
 			response.writeHead(404).end();
+		} else if (path.startsWith("/content/unsaved-mail/")) {
+			// Provenance refuses to save these parts; they must still open online.
+			response.setHeader("Cache-Control", "no-store");
+			const html = path.endsWith("/html");
+			response.setHeader(
+				"Content-Type",
+				html ? "text/html" : "application/pdf",
+			);
+			response.end(
+				html ? "<p>Body that is never saved</p>" : "Unsaved attachment bytes\n",
+			);
 		} else if (path === "/content/reply-mail/html") {
 			response.setHeader("Content-Type", "text/html");
 			response.end("<p>Body of the reply delivered while reading</p>");
@@ -347,7 +358,15 @@ const server = createServer(async (request, response) => {
 								]
 							: messageId === "new-mail"
 								? []
-								: [part(messageId, "html", "TEXT", "HTML")],
+								: messageId === "unsaved-mail"
+									? [
+											part(messageId, "html", "TEXT", "HTML"),
+											part(messageId, "file", "APPLICATION", "PDF", {
+												disposition: "attachment",
+												dispositionFilename: "unsaved.pdf",
+											}),
+										]
+									: [part(messageId, "html", "TEXT", "HTML")],
 				}),
 			);
 		} else if (path === "/api/config")

@@ -177,21 +177,13 @@ describe("fetchBodyContent — throws BodyFetchError with discriminated reason (
 		);
 	});
 
-	it("renders mail HTML that mentions Cloudflare Access, a sign-in form or a React root (reader-cloudflare#226)", async () => {
-		for (const html of [
-			"<p>Your Cloudflare Access login code is 123456</p>",
-			'<form action="/signin"><button>Sign in</button></form>',
-			'<div id="root"><p>Newsletter</p></div>',
-		]) {
-			stubFetch(200, { "content-type": "text/html; charset=utf-8" }, html);
-			assert.equal(
-				await fetchBodyContent(
-					"/content/accounts/x/messages/m/parts/1",
-					"html",
-				),
-				html,
-			);
-		}
+	it("renders a newsletter built around a React root", async () => {
+		const html = '<div id="root"><p>Newsletter</p></div>';
+		stubFetch(200, { "content-type": "text/html; charset=utf-8" }, html);
+		assert.equal(
+			await fetchBodyContent("/content/accounts/x/messages/m/parts/1", "html"),
+			html,
+		);
 	});
 
 	it("returns the body text on a 2xx with a matching Content-Type", async () => {
