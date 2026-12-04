@@ -2,7 +2,7 @@ import type { Query } from "@tanstack/react-query";
 import type { PersistedClient } from "@tanstack/react-query-persist-client";
 import { taggedFetch } from "./network-error";
 import { OfflineUnavailableError } from "./offline-error";
-/** Independent of shell/build versions. Changing this requires an explicit wipe. */
+/** Independent of shell/build versions. A stored partition of another format is wiped at startup. */
 export const OFFLINE_FORMAT = 2;
 export const PERSIST_BUSTER = String(OFFLINE_FORMAT);
 export const PARTITION_HEADER = "x-remit-partition";
@@ -12,6 +12,8 @@ export interface Partition {
 	format: number;
 	epoch: string;
 }
+/** What a tab verified; the stored record's format is checked separately. */
+export type Binding = Omit<Partition, "format">;
 export interface Refresh {
 	apiUrl: string;
 	sessionUrl: string;
@@ -87,19 +89,16 @@ export const writeOfflineRecord = async (
 };
 const contentCacheName = (partition: Partition): string =>
 	`remit-content-v${OFFLINE_FORMAT}-${encodeURIComponent(partition.key)}-${partition.generation}`;
-export const samePartition = (
-	a: Partition | undefined,
-	b: Partition,
-): boolean =>
+export const samePartition = (a: Partition | undefined, b: Binding): boolean =>
 	a?.key === b.key &&
 	a.generation === b.generation &&
 	a.epoch === b.epoch &&
 	a.format === OFFLINE_FORMAT;
-export const requirePartition = async (partition: Partition): Promise<void> => {
-	if (
-		!samePartition(await offlineRecord<Partition>("partition"), partition) ||
-		(await offlineRecord<string>("epoch")) !== partition.epoch
-	)
+export const currentPartition = async (partition: Binding): Promise<boolean> =>
+	samePartition(await offlineRecord<Partition>("partition"), partition) &&
+	(await offlineRecord<string>("epoch")) === partition.epoch;
+export const requirePartition = async (partition: Binding): Promise<void> => {
+	if (!(await currentPartition(partition)))
 		throw new OfflineUnavailableError(
 			"Downloads were removed in another tab. Reopen the app.",
 		);
@@ -108,38 +107,38 @@ export const storageLock = async <T>(work: () => Promise<T>): Promise<T> =>
 	await navigator.locks.request("remit-offline-storage", work);
 
 export const commitOffline = async <T>(
-	partition: Partition,
+	partition: Binding,
 	work: () => Promise<T>,
 ): Promise<T> =>
 	storageLock(async () => {
 		await requirePartition(partition);
 		return work();
 	});
-export const wipeOffline = async (): Promise<void> =>
-	storageLock(async () => {
-		const refreshOff = await offlineRecord<boolean>("refresh-off");
-		// Revoke first, durably, including identity checks already in flight.
-		const epoch = crypto.randomUUID();
-		await writeOfflineRecord("epoch", epoch);
-		await writeOfflineRecord("partition", undefined);
-		for (const name of await caches.keys()) {
-			if (name.startsWith("remit-content-")) await caches.delete(name);
-		}
-		const db = await database();
-		try {
-			await new Promise<void>((resolve, reject) => {
-				const tx = db.transaction("data", "readwrite");
-				tx.objectStore("data").clear();
-				tx.objectStore("data").put(epoch, "epoch");
-				if (refreshOff) tx.objectStore("data").put(true, "refresh-off");
-				tx.oncomplete = () => resolve();
-				tx.onabort = () => reject(tx.error);
-				tx.onerror = () => reject(tx.error);
-			});
-		} finally {
-			db.close();
-		}
-	});
+export const wipeOffline = async (): Promise<void> => storageLock(wipe);
+/** Unlocked: callers hold the storage lock. */
+export async function wipe(): Promise<void> {
+	const refreshOff = await offlineRecord<boolean>("refresh-off");
+	// Revoke first, durably, including identity checks already in flight.
+	const epoch = crypto.randomUUID();
+	await writeOfflineRecord("epoch", epoch);
+	for (const name of await caches.keys()) {
+		if (name.startsWith("remit-content-")) await caches.delete(name);
+	}
+	const db = await database();
+	try {
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction("data", "readwrite");
+			tx.objectStore("data").clear();
+			tx.objectStore("data").put(epoch, "epoch");
+			if (refreshOff) tx.objectStore("data").put(true, "refresh-off");
+			tx.oncomplete = () => resolve();
+			tx.onabort = () => reject(tx.error);
+			tx.onerror = () => reject(tx.error);
+		});
+	} finally {
+		db.close();
+	}
+}
 
 export const admitContent = async (
 	response: Response,
