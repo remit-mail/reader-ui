@@ -12,6 +12,8 @@ export interface Partition {
 	format: number;
 	epoch: string;
 }
+/** What a tab verified; the stored record's format is checked separately. */
+export type Binding = Omit<Partition, "format">;
 export interface Refresh {
 	apiUrl: string;
 	sessionUrl: string;
@@ -87,19 +89,16 @@ export const writeOfflineRecord = async (
 };
 const contentCacheName = (partition: Partition): string =>
 	`remit-content-v${OFFLINE_FORMAT}-${encodeURIComponent(partition.key)}-${partition.generation}`;
-export const samePartition = (
-	a: Partition | undefined,
-	b: Partition,
-): boolean =>
+export const samePartition = (a: Partition | undefined, b: Binding): boolean =>
 	a?.key === b.key &&
 	a.generation === b.generation &&
 	a.epoch === b.epoch &&
 	a.format === OFFLINE_FORMAT;
-export const requirePartition = async (partition: Partition): Promise<void> => {
-	if (
-		!samePartition(await offlineRecord<Partition>("partition"), partition) ||
-		(await offlineRecord<string>("epoch")) !== partition.epoch
-	)
+export const currentPartition = async (partition: Binding): Promise<boolean> =>
+	samePartition(await offlineRecord<Partition>("partition"), partition) &&
+	(await offlineRecord<string>("epoch")) === partition.epoch;
+export const requirePartition = async (partition: Binding): Promise<void> => {
+	if (!(await currentPartition(partition)))
 		throw new OfflineUnavailableError(
 			"Downloads were removed in another tab. Reopen the app.",
 		);
@@ -108,7 +107,7 @@ export const storageLock = async <T>(work: () => Promise<T>): Promise<T> =>
 	await navigator.locks.request("remit-offline-storage", work);
 
 export const commitOffline = async <T>(
-	partition: Partition,
+	partition: Binding,
 	work: () => Promise<T>,
 ): Promise<T> =>
 	storageLock(async () => {
