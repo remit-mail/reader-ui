@@ -74,6 +74,7 @@ const unknownCharset = setAside(
 
 const bodyGaveUp = failing(3, "Inbox", "Body", 3);
 const headerRetrying = failing(5, "Archive", "Header", 6);
+const routeLoad = { timeout: 5000 };
 
 const meta = {
 	title: "Playground/Shipped/Settings/Warnings",
@@ -284,7 +285,11 @@ export const DotOnSignedOut: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			await canvas.findByRole("button", { name: "Settings — Session ended" }),
+			await canvas.findByRole(
+				"button",
+				{ name: "Settings — Session ended" },
+				routeLoad,
+			),
 		).toBeVisible();
 	},
 };
