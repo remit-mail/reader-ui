@@ -1,49 +1,35 @@
 import {
+	type Binding,
 	commitOffline,
 	currentPartition,
-	OFFLINE_FORMAT,
 	offlineRecord,
 	PARTITION_HEADER,
-	type Partition,
 	storageLock,
 	writeOfflineRecord,
 } from "../../src/lib/offline-store";
 
-/** The verified partition a tab sends with each reading GET it wants kept. */
-export type Binding = Omit<Partition, "format">;
 export const BINDING_HEADER = "x-remit-binding";
+export const SAVE_FAILED = "remit:offline-save-failed";
 
+/** The generated client's six reading operations under the default `/api` base. */
 const READING_PATH =
-	/\/(?:accounts\/[^/]+\/mailboxes|messages\/[^/]+|threads\/[^/]+\/messages|mailboxes\/[^/]+\/threads(?:\/search)?|threads)$/;
+	/^\/api\/(?:accounts\/[^/]+\/mailboxes|messages\/[^/]+|threads\/[^/]+\/messages|mailboxes\/[^/]+\/threads(?:\/search)?|threads)$/;
 
-/** A same-origin reading GET that carries a binding; every other request passes through. */
-export const readingBinding = (
-	request: Request,
-	origin: string,
-): Binding | undefined => {
-	const url = new URL(request.url);
-	const header = request.headers.get(BINDING_HEADER);
-	if (
-		!header ||
-		request.method !== "GET" ||
-		url.origin !== origin ||
-		!READING_PATH.test(url.pathname)
-	)
-		return undefined;
-	const { key, generation, epoch }: Binding = JSON.parse(header);
-	return { key, generation, epoch };
-};
-
-const partitionOf = (binding: Binding): Partition => ({
-	...binding,
-	format: OFFLINE_FORMAT,
-});
 const readingKey = (binding: Binding, url: string): string => {
 	const { pathname, search } = new URL(url);
 	return `api:${binding.generation}:${pathname}${search}`;
 };
 const stale = (): Response =>
 	new Response(null, { status: 409, headers: { [BINDING_HEADER]: "stale" } });
+
+const parseBinding = (header: string): Binding | undefined => {
+	try {
+		const { key, generation, epoch } = JSON.parse(header);
+		if ([key, generation, epoch].every((field) => typeof field === "string"))
+			return { key, generation, epoch };
+	} catch {}
+	return undefined;
+};
 
 type Reading = { body: string; type: string };
 
@@ -57,7 +43,7 @@ export async function saveReading(
 		body: await response.text(),
 		type: response.headers.get("content-type") ?? "",
 	};
-	await commitOffline(partitionOf(binding), () =>
+	await commitOffline(binding, () =>
 		writeOfflineRecord(readingKey(binding, url), reading),
 	);
 }
@@ -68,7 +54,7 @@ export const readReading = (
 	url: string,
 ): Promise<Response | undefined> =>
 	storageLock(async () => {
-		if (!(await currentPartition(partitionOf(binding)))) return stale();
+		if (!(await currentPartition(binding))) return stale();
 		const reading = await offlineRecord<Reading>(readingKey(binding, url));
 		return (
 			reading &&
@@ -81,22 +67,23 @@ export const readReading = (
 		);
 	});
 
-/** Network first; storage answers only a transport failure. */
-export async function respondBound(
+async function respondBound(
 	request: Request,
 	binding: Binding,
 	waitUntil: (work: Promise<unknown>) => void,
+	saveFailed: () => Promise<void>,
 ): Promise<Response> {
 	let response: Response;
 	try {
 		response = await fetch(request);
 	} catch (error) {
+		if (request.signal.aborted) throw error;
 		const stored = await readReading(binding, request.url);
 		if (!stored) throw error;
 		return stored;
 	}
 	if (
-		!(await currentPartition(partitionOf(binding))) ||
+		!(await currentPartition(binding)) ||
 		(response.status === 200 &&
 			response.headers.get(PARTITION_HEADER) !== binding.key)
 	)
@@ -107,6 +94,33 @@ export async function respondBound(
 		response.headers.get("content-type")?.split(";")[0].trim() ===
 			"application/json"
 	)
-		waitUntil(saveReading(binding, request.url, response.clone()));
+		waitUntil(
+			saveReading(binding, request.url, response.clone()).catch(saveFailed),
+		);
 	return response;
 }
+
+/**
+ * The worker's answer to a same-origin reading GET that carries a binding,
+ * or undefined so every other request passes through untouched.
+ */
+export const respondReading = (
+	request: Request,
+	origin: string,
+	waitUntil: (work: Promise<unknown>) => void,
+	saveFailed: () => Promise<void>,
+): Promise<Response> | undefined => {
+	const header = request.headers.get(BINDING_HEADER);
+	const url = new URL(request.url);
+	if (
+		header === null ||
+		request.method !== "GET" ||
+		url.origin !== origin ||
+		!READING_PATH.test(url.pathname)
+	)
+		return undefined;
+	const binding = parseBinding(header);
+	return binding
+		? respondBound(request, binding, waitUntil, saveFailed)
+		: Promise.resolve(stale());
+};

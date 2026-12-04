@@ -1,30 +1,30 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
-import { BroadcastChannel, locks } from "node:worker_threads";
+import { locks } from "node:worker_threads";
 import { indexedDB } from "fake-indexeddb";
 import { OfflineRuntime } from "../../src/lib/offline-runtime";
 import {
+	type Binding,
 	OFFLINE_FORMAT,
 	type Partition,
 	wipeOffline,
 	writeOfflineRecord,
 } from "../../src/lib/offline-store";
-import { type Binding, readReading, respondBound } from "./reading-store";
+import { readReading, respondReading } from "./reading-store";
 
 Object.defineProperty(navigator, "locks", { value: locks });
 Object.assign(globalThis, {
 	indexedDB,
 	caches: { keys: async () => [], delete: async () => true },
-	// The runtime's tab channel would otherwise keep the test process alive.
-	BroadcastChannel: class extends BroadcastChannel {
-		constructor(name: string) {
-			super(name);
-			this.unref();
-		}
+	// Suspended tabs miss broadcasts; only durable state may revoke them.
+	BroadcastChannel: class {
+		onmessage = null;
+		postMessage() {}
 	},
 });
 
-const url = "http://localhost/api/mailboxes/inbox/threads?order=desc";
+const origin = "http://localhost";
+const url = `${origin}/api/mailboxes/inbox/threads?order=desc`;
 const tenantA: Binding = { key: "a", generation: "gen-a", epoch: "epoch-a" };
 const tenantB: Binding = { key: "b", generation: "gen-b", epoch: "epoch-b" };
 
@@ -35,12 +35,9 @@ const bind = async (binding: Binding) => {
 		format: OFFLINE_FORMAT,
 	} satisfies Partition);
 };
-const json = (binding: Binding, body = `{"tenant":"${binding.key}"}`) =>
+const json = (key: string, body = `{"tenant":"${key}"}`) =>
 	new Response(body, {
-		headers: {
-			"content-type": "application/json",
-			"x-remit-partition": binding.key,
-		},
+		headers: { "content-type": "application/json", "x-remit-partition": key },
 	});
 const held = <T>() => {
 	let release!: (value: T) => void;
@@ -49,17 +46,21 @@ const held = <T>() => {
 	});
 	return { promise, release };
 };
-const respond = async (binding: Binding) => {
+const bound = (header: string, at = url) =>
+	new Request(at, { headers: { "x-remit-binding": header } });
+const respond = async (
+	binding: Binding,
+	saveFailed: () => Promise<void> = async () => assert.fail("save failed"),
+) => {
 	const saves: Promise<unknown>[] = [];
-	const response = await respondBound(
-		new Request(url, {
-			headers: { "x-remit-binding": JSON.stringify(binding) },
-		}),
-		binding,
+	const response = await respondReading(
+		bound(JSON.stringify(binding)),
+		origin,
 		(work) => saves.push(work),
+		saveFailed,
 	);
-	await Promise.all(saves);
-	return response;
+	assert.ok(response);
+	return { response, saved: Promise.all(saves) };
 };
 const storedKeys = () =>
 	new Promise<IDBValidKey[]>((resolve, reject) => {
@@ -79,26 +80,45 @@ const storedKeys = () =>
 	});
 
 test("a tab bound to A neither reads B's records nor gets B's 200 after a takeover", async () => {
+	const ignore = async () => {};
+	assert.equal(
+		respondReading(
+			bound(JSON.stringify(tenantA), `${origin}/api/settings/threads`),
+			origin,
+			ignore,
+			ignore,
+		),
+		undefined,
+	);
+	assert.equal(
+		(await respondReading(bound("{}"), origin, ignore, ignore))?.status,
+		409,
+	);
+
 	await bind(tenantA);
-	mock.method(globalThis, "fetch", async () => json(tenantA));
-	assert.equal(await (await respond(tenantA)).text(), '{"tenant":"a"}');
+	mock.method(globalThis, "fetch", async () => json("a"));
+	const own = await respond(tenantA);
+	await own.saved;
+	assert.equal(await own.response.text(), '{"tenant":"a"}');
+	mock.method(globalThis, "fetch", async () => json("b"));
+	assert.equal((await respond(tenantA)).response.status, 409);
+
 	const network = held<Response>();
 	mock.method(globalThis, "fetch", () => network.promise);
 	const beforeSwitch = respond(tenantA);
-
 	await wipeOffline();
 	await bind(tenantB);
-	mock.method(globalThis, "fetch", async () => json(tenantB));
-	await respond(tenantB);
+	mock.method(globalThis, "fetch", async () => json("b"));
+	await (await respond(tenantB)).saved;
+	network.release(json("a"));
+	const late = (await beforeSwitch).response;
+	assert.equal(late.status, 409);
+	assert.equal(late.headers.get("x-remit-binding"), "stale");
 
-	network.release(json(tenantB));
-	assert.equal((await beforeSwitch).status, 409);
-	assert.equal((await beforeSwitch).headers.get("x-remit-binding"), "stale");
 	mock.method(globalThis, "fetch", async () => {
 		throw new TypeError("Failed to fetch");
 	});
-	assert.equal((await respond(tenantA)).status, 409);
-	assert.equal((await readReading(tenantA, url))?.status, 409);
+	assert.equal((await respond(tenantA)).response.status, 409);
 	assert.equal(
 		await (await readReading(tenantB, url))?.text(),
 		'{"tenant":"b"}',
@@ -108,12 +128,13 @@ test("a tab bound to A neither reads B's records nor gets B's 200 after a takeov
 });
 
 test("a save and a session check held until after the wipe leave storage empty", async () => {
-	await bind(tenantA);
-	const body = held<string>();
 	const session = held<Response>();
 	const checking = held<void>();
+	const body = held<string>();
+	let sessions = 0;
 	mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
 		if (String(input).endsWith("/api/session")) {
+			if (sessions++ > 0) return json("a", '{"partitionKey":"a"}');
 			checking.release();
 			return session.promise;
 		}
@@ -124,25 +145,28 @@ test("a save and a session check held until after the wipe leave storage empty",
 					controller.close();
 				},
 			}),
-			json(tenantA),
+			{ headers: json("a").headers },
 		);
 	});
-	const verified = new OfflineRuntime({
-		sessionUrl: "http://localhost/api/session",
-		reauthenticate() {},
-	}).verify();
+	const options = { sessionUrl: `${origin}/api/session`, reauthenticate() {} };
+	const staleTab = new OfflineRuntime(options).verify();
 	await checking.promise;
-	const saved: Promise<unknown>[] = [];
-	const response = await respondBound(new Request(url), tenantA, (work) =>
-		saved.push(work),
-	);
+	const tab = new OfflineRuntime(options);
+	assert.equal(await tab.verify(), true);
+	const { partition } = tab.state;
+	assert.ok(partition);
+	let failures = 0;
+	const { response, saved } = await respond(partition, async () => {
+		failures++;
+	});
 
-	await wipeOffline();
+	await tab.removeDownloads();
 	body.release('{"tenant":"a"}');
-	session.release(json(tenantA, '{"partitionKey":"a"}'));
+	session.release(json("a", '{"partitionKey":"a"}'));
 	assert.equal(response.status, 200);
-	assert.equal(await verified, false);
-	await assert.rejects(Promise.all(saved));
+	assert.equal(await staleTab, false);
+	await saved;
+	assert.equal(failures, 1);
 	assert.deepEqual(await storedKeys(), ["epoch"]);
 	mock.restoreAll();
 });
