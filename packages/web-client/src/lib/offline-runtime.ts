@@ -69,16 +69,12 @@ export class OfflineRuntime {
 		registerUpdateBlocker(
 			() => this.pending > 0 || this.verifying !== undefined,
 		);
-		const revoked = () => {
-			this.revoked = true;
-			void this.revokeMemory();
-		};
 		// A number N means formats below N were wiped.
 		this.channel.onmessage = ({ data }) => {
-			if (typeof data !== "number" || data > OFFLINE_FORMAT) revoked();
+			if (typeof data !== "number" || data > OFFLINE_FORMAT) this.revoke();
 		};
 		navigator.serviceWorker?.addEventListener("message", (event) => {
-			if (event.data?.type === "remit:offline-revoked") revoked();
+			if (event.data?.type === "remit:offline-revoked") this.revoke();
 			if (event.data?.type === SAVE_FAILED)
 				this.report(
 					new OfflineUnavailableError(
@@ -103,6 +99,11 @@ export class OfflineRuntime {
 		window.dispatchEvent(
 			new CustomEvent(OFFLINE_ERROR_EVENT, { detail: error }),
 		);
+	};
+	/** Downloads were removed elsewhere: forget the partition and the cache. */
+	revoke = (): void => {
+		this.revoked = true;
+		void this.revokeMemory();
 	};
 	private async revokeMemory() {
 		this.update({ verified: false, partition: undefined });

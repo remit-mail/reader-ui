@@ -4,7 +4,7 @@ import {
 	type Binding,
 	commitOffline,
 	currentPartition,
-	isReadingPath,
+	isReadingRequest,
 	offlineRecord,
 	PARTITION_HEADER,
 	storageLock,
@@ -106,12 +106,9 @@ export const respondReading = (
 	saveFailed: () => Promise<void>,
 ): Promise<Response> | undefined => {
 	const header = request.headers.get(BINDING_HEADER);
-	const url = new URL(request.url);
 	if (
 		header === null ||
-		request.method !== "GET" ||
-		url.origin !== origin ||
-		!isReadingPath(url.pathname)
+		!isReadingRequest(request.method, new URL(request.url), origin)
 	)
 		return undefined;
 	return safeJsonParse<unknown>(header).then((value) => {

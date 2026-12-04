@@ -10,6 +10,7 @@ import {
 	chromium,
 	type Locator,
 	type Page,
+	type Request,
 	type Route,
 } from "playwright";
 import {
@@ -39,28 +40,6 @@ interface Controls {
 	slowRequested: Promise<void>;
 	releaseSlow(): void;
 }
-
-/** Waits until the worker's saved reading under `key` contains `text`. */
-const savedReading = (page: Page, key: string, text: string) =>
-	page.waitForFunction(
-		async ({ key, text }) => {
-			const request = indexedDB.open("remit-offline", 1);
-			const db = await new Promise<IDBDatabase>((resolve, reject) => {
-				request.onsuccess = () => resolve(request.result);
-				request.onerror = () => reject(request.error);
-			});
-			try {
-				return await new Promise<boolean>((resolve, reject) => {
-					const read = db.transaction("data").objectStore("data").get(key);
-					read.onsuccess = () => resolve(!!read.result?.body.includes(text));
-					read.onerror = () => reject(read.error);
-				});
-			} finally {
-				db.close();
-			}
-		},
-		{ key, text },
-	);
 
 export async function testBackgroundRefresh(
 	origin: string,
@@ -155,6 +134,21 @@ export async function testBackgroundRefresh(
 				const runtime = window.pwaTest.offline()!;
 				return runtime.persister(runtime.state.partition!).restoreClient();
 			});
+		// The foreground inbox writes the record the first sync replaces.
+		const inboxRecord = `api:${await page.evaluate(
+			() => window.pwaTest.offline()!.state.partition!.generation,
+		)}:/api/mailboxes/inbox/threads?order=desc`;
+		const inboxRecords = async () =>
+			(await readStore(page)).keys.filter((key) =>
+				key.endsWith(":/api/mailboxes/inbox/threads?order=desc"),
+			);
+		await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+		setMessages("foreground-mail");
+		await page.goto(`${origin}/mail/inbox`);
+		await savedReading(page, inboxRecord, "foreground-mail");
+		assert.deepEqual(await inboxRecords(), [inboxRecord]);
+		await page.goto(`${origin}/downloads`);
+
 		const inboxKey = threadOperationsListThreadsQueryKey({
 			baseUrl: "/api",
 			path: { mailboxId: "inbox" },
@@ -174,6 +168,14 @@ export async function testBackgroundRefresh(
 
 		setMessages("refresh-mail");
 		await run();
+		assert.deepEqual(
+			await inboxRecords(),
+			[inboxRecord],
+			"the background inbox request has the foreground key",
+		);
+		const synced = (await readStore(page, inboxRecord)).reading?.body;
+		assert.match(synced ?? "", /refresh-mail/);
+		assert.doesNotMatch(synced ?? "", /foreground-mail/);
 		const afterRefresh = await snapshot();
 		assert.deepEqual(
 			afterRefresh?.clientState.queries
@@ -224,29 +226,6 @@ export async function testBackgroundRefresh(
 		await context.setOffline(false);
 		await page.goto(`${origin}/downloads`);
 		await waitForTag(page, true);
-
-		// The foreground inbox and the background refresh save one record.
-		await page.goto(`${origin}/mail/inbox`);
-		await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-		const inboxRecords = async () =>
-			(await readStore(page)).keys.filter((key) =>
-				key.endsWith(":/api/mailboxes/inbox/threads?order=desc"),
-			);
-		const generation = await page.evaluate(
-			() => window.pwaTest.offline()!.state.partition!.generation,
-		);
-		const inboxRecord = `api:${generation}:/api/mailboxes/inbox/threads?order=desc`;
-		await savedReading(page, inboxRecord, "next-mail");
-		assert.deepEqual(await inboxRecords(), [inboxRecord]);
-
-		setMessages("refresh-mail");
-		await run();
-		assert.deepEqual(
-			await inboxRecords(),
-			[inboxRecord],
-			"the background inbox request has the foreground key",
-		);
-		await savedReading(page, inboxRecord, "refresh-mail");
 
 		const peer = await context.newPage();
 		await peer.goto(`${origin}/settings/advanced`);
@@ -362,9 +341,12 @@ const seedStore = (
 		},
 		{ records, cache },
 	);
-/** Every persisted record, read in one transaction, beside the cache names. */
-const readStore = (page: Page) =>
-	page.evaluate(async () => {
+/**
+ * Every persisted record, read in one transaction, beside the cache names,
+ * with the worker's saved reading under `readingKey` when one is named.
+ */
+const readStore = (page: Page, readingKey?: string) =>
+	page.evaluate(async (readingKey) => {
 		const request = indexedDB.open("remit-offline", 1);
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			request.onsuccess = () => resolve(request.result);
@@ -376,6 +358,7 @@ const readStore = (page: Page) =>
 				partition?: Partition;
 				epoch?: string;
 				refreshOff?: boolean;
+				reading?: { body: string; type: string };
 			}>((resolve, reject) => {
 				const tx = db.transaction("data", "readonly");
 				const data = tx.objectStore("data");
@@ -383,12 +366,14 @@ const readStore = (page: Page) =>
 				const partition = data.get("partition");
 				const epoch = data.get("epoch");
 				const refreshOff = data.get("refresh-off");
+				const reading = readingKey ? data.get(readingKey) : undefined;
 				tx.oncomplete = () =>
 					resolve({
 						keys: keys.result.map(String),
 						partition: partition.result,
 						epoch: epoch.result,
 						refreshOff: refreshOff.result,
+						reading: reading?.result,
 					});
 				tx.onerror = () => reject(tx.error);
 			});
@@ -400,7 +385,12 @@ const readStore = (page: Page) =>
 		} finally {
 			db.close();
 		}
-	});
+	}, readingKey);
+/** Reads the store until the worker's save under `key` contains `text`. */
+const savedReading = async (page: Page, key: string, text: string) => {
+	for (;;)
+		if ((await readStore(page, key)).reading?.body.includes(text)) return;
+};
 const priorRecords = (
 	prior: Partition,
 	epoch = prior.epoch,
@@ -705,10 +695,27 @@ export async function testOfflineReading(
 				!!navigator.serviceWorker.controller &&
 				!!window.pwaTest.offline()?.state.verified,
 		);
+		const bindings = new Map<string, string | undefined>();
+		const observeBinding = (request: Request) => {
+			const { pathname } = new URL(request.url());
+			if (pathname.startsWith("/api/") && !request.serviceWorker())
+				bindings.set(pathname, request.headers()["x-remit-binding"]);
+		};
+		page.on("request", observeBinding);
 		await page.reload();
 		await page.getByRole("heading", { name: "Old retained mail" }).waitFor();
+		page.off("request", observeBinding);
 		const current = (await readStore(page)).partition;
 		assert.ok(current);
+		// The page binds its reading GETs, and only those, to what it verified.
+		const { key, generation, epoch } = current;
+		assert.deepEqual(JSON.parse(bindings.get("/api/messages/old-mail") ?? ""), {
+			key,
+			generation,
+			epoch,
+		});
+		assert.ok(bindings.has("/api/config"));
+		assert.equal(bindings.get("/api/config"), undefined);
 		await savedReading(
 			page,
 			`api:${current.generation}:/api/messages/old-mail`,
@@ -1324,6 +1331,46 @@ export async function testOfflineReading(
 		);
 		await peer.close();
 		// A new document can bind again; a different tenant must purge before rendering.
+		await page.reload();
+		await page.waitForFunction(
+			() => !!window.pwaTest.offline()?.state.verified,
+		);
+		// A tab that missed the wipe's broadcast learns of it from the worker:
+		// the stale answer revokes its partition and empties its query cache.
+		const suspended = await context.newPage();
+		await suspended.goto(`${origin}/downloads/old-mail`);
+		await suspended
+			.getByRole("heading", { name: "Old retained mail" })
+			.waitFor();
+		await page.evaluate(() =>
+			navigator.locks.request(
+				"remit-offline-storage",
+				() =>
+					new Promise((resolve, reject) => {
+						const request = indexedDB.deleteDatabase("remit-offline");
+						request.onsuccess = resolve;
+						request.onerror = () => reject(request.error);
+					}),
+			),
+		);
+		const staleAnswer = suspended.waitForResponse(
+			(response) =>
+				response.url().endsWith("/api/messages/old-mail") &&
+				response.status() === 409 &&
+				response.headers()["x-remit-binding"] === "stale",
+		);
+		await suspended.evaluate(() => window.pwaTest.offline()!.refreshReading());
+		await staleAnswer;
+		await suspended.waitForFunction(() => {
+			const runtime = window.pwaTest.offline()!;
+			const client: QueryClient = Reflect.get(runtime, "queryClient");
+			return (
+				!runtime.state.partition &&
+				!runtime.state.verified &&
+				client.getQueryCache().getAll().length === 0
+			);
+		});
+		await suspended.close();
 		await page.reload();
 		await page.waitForFunction(
 			() => !!window.pwaTest.offline()?.state.verified,

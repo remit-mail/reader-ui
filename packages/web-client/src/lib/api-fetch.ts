@@ -5,8 +5,9 @@ import {
 	BINDING_HEADER,
 	checkProvenance,
 	fetchInPartition,
-	isReadingPath,
+	isReadingRequest,
 } from "./offline-store";
+import { controlledByThisBuild } from "./pwa-update";
 
 /** The mail API boundary, independent of API origin and authentication transport. */
 export const apiFetch: typeof fetch = async (input, init) => {
@@ -18,10 +19,11 @@ export const apiFetch: typeof fetch = async (input, init) => {
 		input instanceof Request ? input.url : String(input),
 		location.href,
 	);
+	// Only this build's worker checks a binding; any other page keeps the
+	// partition-checked fetch.
 	if (
-		method !== "GET" ||
-		url.origin !== location.origin ||
-		!isReadingPath(url.pathname)
+		!isReadingRequest(method, url, location.origin) ||
+		!(await controlledByThisBuild())
 	)
 		return fetchInPartition(
 			await runtime.authorizeNetwork(method),
@@ -42,10 +44,12 @@ export const apiFetch: typeof fetch = async (input, init) => {
 	if (
 		response.status === 409 &&
 		response.headers.get(BINDING_HEADER) === "stale"
-	)
+	) {
+		runtime.revoke();
 		throw new OfflineUnavailableError(
 			"Downloads were removed in another tab. Reopen the app.",
 		);
+	}
 	checkProvenance(response, { key, generation, epoch });
 	return response;
 };

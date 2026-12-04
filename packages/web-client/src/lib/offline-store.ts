@@ -9,10 +9,19 @@ export const PARTITION_HEADER = "x-remit-partition";
 export const BINDING_HEADER = "x-remit-binding";
 export const SAVE_FAILED = "remit:offline-save-failed";
 
-/** The generated client's six reading operations under the default `/api` base. */
-export const isReadingPath = (pathname: string): boolean =>
+/**
+ * The only requests the worker binds and stores: a GET to one of the generated
+ * client's six reading operations under the default `/api` base, same-origin.
+ */
+export const isReadingRequest = (
+	method: string,
+	url: URL,
+	origin: string,
+): boolean =>
+	method === "GET" &&
+	url.origin === origin &&
 	/^\/api\/(?:accounts\/[^/]+\/mailboxes|messages\/[^/]+|threads\/[^/]+\/messages|mailboxes\/[^/]+\/threads(?:\/search)?|threads)$/.test(
-		pathname,
+		url.pathname,
 	);
 
 export interface Partition {

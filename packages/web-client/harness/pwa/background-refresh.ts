@@ -18,7 +18,7 @@ import {
 	commitOffline,
 	downloadPart,
 	fetchInPartition,
-	isReadingPath,
+	isReadingRequest,
 	offlineRecord,
 	type Partition,
 	PERSIST_BUSTER,
@@ -58,7 +58,11 @@ export async function refreshInBackground() {
 			}
 			// The foreground's key: the same SDK request under the same binding.
 			if (
-				isReadingPath(new URL(request.url).pathname) &&
+				isReadingRequest(
+					request.method,
+					new URL(request.url),
+					scope.location.origin,
+				) &&
 				admitReading(response)
 			)
 				await saveReading(partition, request.url, response.clone());
