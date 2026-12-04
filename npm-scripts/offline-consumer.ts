@@ -269,16 +269,20 @@ const recordOfflineReports = (page: Page) =>
 			reports.push((event as CustomEvent<Error>).detail.message);
 		});
 	});
-const attachment = async (page: Page) => {
+const attachment = async (
+	page: Page,
+	name = "report.pdf",
+	bytes = "Offline attachment bytes\n",
+) => {
 	const downloaded = page.waitForEvent("download");
 	await page
-		.getByRole("button", { name: "Download report.pdf", exact: true })
+		.getByRole("button", { name: `Download ${name}`, exact: true })
 		.click();
 	const download = await downloaded;
-	assert.equal(download.suggestedFilename(), "report.pdf");
+	assert.equal(download.suggestedFilename(), name);
 	const path = await download.path();
 	assert.ok(path);
-	assert.equal(readFileSync(path, "utf8"), "Offline attachment bytes\n");
+	assert.equal(readFileSync(path, "utf8"), bytes);
 };
 const contentCache = (partition: Partition) =>
 	`remit-content-v${partition.format}-${encodeURIComponent(partition.key)}-${partition.generation}`;
@@ -716,6 +720,13 @@ export async function testOfflineReading(
 			0,
 		);
 		assert.equal(tracking, 0, "permitted images use only the POST proxy");
+		// A no-store part is not saved, but it still opens and downloads online.
+		await page.goto(`${origin}/downloads/unsaved-mail`);
+		await page
+			.frameLocator('iframe[title="Email content"]')
+			.getByText("Body that is never saved")
+			.waitFor();
+		await attachment(page, "unsaved.pdf", "Unsaved attachment bytes\n");
 		await page.goto(`${origin}/downloads/new-mail`);
 		await page.getByRole("heading", { name: "New list page" }).waitFor();
 		await page
@@ -743,7 +754,7 @@ export async function testOfflineReading(
 									JSON.stringify(query.queryKey).includes(
 										"messageOperationsDescribeMessage",
 									),
-							).length === 2
+							).length === 3
 						)
 							found = true;
 						entry.continue();
@@ -833,6 +844,13 @@ export async function testOfflineReading(
 		});
 		assert.deepEqual(cached, { csp: "sandbox", mime: "text/html" });
 		assert.doesNotMatch(await page.locator("body").innerText(), shellStatus);
+		// The no-store part was never saved, so neither it nor its file opens offline.
+		await page.goto(`${origin}/downloads/unsaved-mail`);
+		await page.getByTestId("message-body-error-banner").waitFor();
+		await page
+			.getByRole("button", { name: "Download unsaved.pdf", exact: true })
+			.click();
+		await page.getByText("Couldn't download this attachment").waitFor();
 		// Better Auth's online-only gate must also stay out of an offline restart.
 		await page.evaluate(() => localStorage.setItem("pwa-auth", "better"));
 		await context.close();

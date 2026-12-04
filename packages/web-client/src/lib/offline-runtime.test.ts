@@ -29,15 +29,21 @@ const response = (
 		},
 	});
 
-test("content admission preserves legitimate HTML but refuses errors, wrong MIME, tenant, auth, shell, redirects and no-store", async () => {
-	assert.equal(
-		await admitContent(
-			response("<p>mail</p>", "text/html; charset=utf-8"),
-			"text/html",
-			partition,
-		),
-		true,
-	);
+test("content admission saves any mail HTML and refuses errors, wrong MIME, tenant, redirects and no-store", () => {
+	for (const html of [
+		"<p>mail</p>",
+		"<p>Your Cloudflare Access login code is 123456</p>",
+		'<form action="/signin"><button>Sign in</button></form>',
+		'<div id="root"><p>Newsletter</p></div>',
+	])
+		assert.equal(
+			admitContent(
+				response(html, "text/html; charset=utf-8"),
+				"text/html",
+				partition,
+			),
+			true,
+		);
 	for (const candidate of [
 		new Response("pending", { status: 202 }),
 		new Response("error", { status: 500 }),
@@ -45,23 +51,15 @@ test("content admission preserves legitimate HTML but refuses errors, wrong MIME
 		response("mail", "text/plain", { "cache-control": "private, no-store" }),
 		response("mail", "text/plain", { "x-remit-partition": "other" }),
 	])
-		assert.equal(await admitContent(candidate, "text/plain", partition), false);
-	assert.equal(
-		await admitContent(
-			response('<div id="root"></div>', "text/html"),
-			"text/html",
-			partition,
-		),
-		false,
-	);
+		assert.equal(admitContent(candidate, "text/plain", partition), false);
 	for (const type of ["opaque", "opaqueredirect", "error"]) {
 		const candidate = response();
 		Object.defineProperty(candidate, "type", { value: type });
-		assert.equal(await admitContent(candidate, "text/plain", partition), false);
+		assert.equal(admitContent(candidate, "text/plain", partition), false);
 	}
 	const redirected = response();
 	Object.defineProperty(redirected, "redirected", { value: true });
-	assert.equal(await admitContent(redirected, "text/plain", partition), false);
+	assert.equal(admitContent(redirected, "text/plain", partition), false);
 });
 
 test("retention admits reading data and excludes configuration, credentials, exports and drafts", () => {

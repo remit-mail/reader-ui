@@ -158,35 +158,18 @@ export const clearOffline = async (): Promise<void> => {
 	}
 };
 
-export const admitContent = async (
+export const admitContent = (
 	response: Response,
 	mime: string,
 	partition?: Partition,
-): Promise<boolean> => {
-	if (
-		response.status !== 200 ||
-		response.redirected ||
-		!["basic", "cors", "default"].includes(response.type) ||
-		(partition && response.headers.get(PARTITION_HEADER) !== partition.key) ||
-		/(?:^|,)\s*no-store\b/i.test(response.headers.get("cache-control") ?? "") ||
-		response.headers
-			.get("content-type")
-			?.split(";")[0]
-			?.trim()
-			.toLowerCase() !== mime.toLowerCase()
-	)
-		return false;
-	if (mime === "text/html") {
-		const html = await response.clone().text();
-		if (
-			/<div\s+id=["']root["']|<form[^>]*(?:login|sign.?in)|cloudflare access/i.test(
-				html,
-			)
-		)
-			return false;
-	}
-	return true;
-};
+): boolean =>
+	response.status === 200 &&
+	!response.redirected &&
+	["basic", "cors", "default"].includes(response.type) &&
+	(!partition || response.headers.get(PARTITION_HEADER) === partition.key) &&
+	!/(?:^|,)\s*no-store\b/i.test(response.headers.get("cache-control") ?? "") &&
+	response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ===
+		mime.toLowerCase();
 
 const contentCacheKey = (url: string): string => {
 	const target = new URL(url, location.origin);
@@ -229,20 +212,19 @@ export async function downloadPart(
 	mime: string,
 	network: () => Promise<Response>,
 	commits: ContentCommits,
-): Promise<{ response: Response; saved: boolean }> {
+): Promise<Response> {
 	const key = contentCacheKey(url);
 	const cached = await commits.commit(partition, () =>
 		readContent(partition, key, mime),
 	);
-	if (cached) return { response: cached, saved: true };
+	if (cached) return cached;
 	const response = await network();
-	const saved = await admitContent(response, mime, partition);
-	if (saved)
+	if (admitContent(response, mime, partition))
 		await commits.write(partition, () =>
 			storeContent(partition, key, mime, response),
 		);
 	await requirePartition(partition);
-	return { response, saved };
+	return response;
 }
 
 /** Explicit reading allowlist; settings, auth, drafts and mutations never persist. */

@@ -102,7 +102,7 @@ export async function refreshInBackground() {
 		}),
 	);
 	for (const { contentUrl, kind } of bodies) {
-		const { response } = await downloadPart(
+		const response = await downloadPart(
 			partition,
 			contentUrl,
 			kind === "html" ? "text/html" : "text/plain",

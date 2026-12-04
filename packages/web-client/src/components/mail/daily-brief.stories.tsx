@@ -62,7 +62,9 @@ export const Default: Story = {
 		await expect(
 			await canvas.findByText("Q3 planning", {}, routeLoad),
 		).toBeVisible();
-		await expect(canvas.getByText("Autumn sale starts now")).toBeVisible();
+		await expect(
+			await canvas.findByText("Autumn sale starts now", {}, routeLoad),
+		).toBeVisible();
 	},
 };
 

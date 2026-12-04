@@ -12,6 +12,7 @@ import {
 const openMessage = `/mail/${mailboxIdFor(WORK, "Inbox")}/thread-q3-planning/msg-q3-planning`;
 
 const world = mailWorld();
+const routeLoad = { timeout: 5000 };
 
 const meta = {
 	title: "Playground/Shipped/Mail/Mail pickers",
@@ -30,7 +31,11 @@ const page = () => within(document.body);
 
 export const MovePicker: Story = {
 	play: async () => {
-		await page().findByRole("heading", { level: 1, name: "Q3 planning" });
+		await page().findByRole(
+			"heading",
+			{ level: 1, name: "Q3 planning" },
+			routeLoad,
+		);
 		const trigger = await waitFor(() => {
 			const button = page().getByRole("button", { name: "Move to mailbox" });
 			expect(button).toHaveAttribute("aria-haspopup", "tree");
