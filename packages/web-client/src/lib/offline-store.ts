@@ -116,20 +116,12 @@ export const commitOffline = async <T>(
 		return work();
 	});
 export const wipeOffline = async (): Promise<void> => storageLock(wipe);
-/** Wipe a stored partition of another format; true when it did. */
-export const wipeOtherFormat = async (): Promise<boolean> =>
-	storageLock(async () => {
-		const partition = await offlineRecord<Partition>("partition");
-		if (!partition || partition.format === OFFLINE_FORMAT) return false;
-		await wipe();
-		return true;
-	});
-async function wipe(): Promise<void> {
+/** Unlocked: callers hold the storage lock. */
+export async function wipe(): Promise<void> {
 	const refreshOff = await offlineRecord<boolean>("refresh-off");
 	// Revoke first, durably, including identity checks already in flight.
 	const epoch = crypto.randomUUID();
 	await writeOfflineRecord("epoch", epoch);
-	await writeOfflineRecord("partition", undefined);
 	for (const name of await caches.keys()) {
 		if (name.startsWith("remit-content-")) await caches.delete(name);
 	}

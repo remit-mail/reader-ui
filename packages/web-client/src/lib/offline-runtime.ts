@@ -21,8 +21,8 @@ import {
 	retainedReadingQuery,
 	samePartition,
 	storageLock,
+	wipe,
 	wipeOffline,
-	wipeOtherFormat,
 	writeOfflineRecord,
 } from "./offline-store";
 import { isUpdatePrepared, registerUpdateBlocker } from "./pwa-update";
@@ -61,9 +61,9 @@ export class OfflineRuntime {
 			this.revoked = true;
 			void this.revokeMemory();
 		};
-		// A format wipe posts its format: it revokes the tabs of other formats.
-		this.channel.onmessage = (event) => {
-			if (event.data !== OFFLINE_FORMAT) revoked();
+		// A number N means formats below N were wiped.
+		this.channel.onmessage = ({ data }) => {
+			if (typeof data !== "number" || data > OFFLINE_FORMAT) revoked();
 		};
 		navigator.serviceWorker?.addEventListener("message", (event) => {
 			if (event.data?.type === "remit:offline-revoked") revoked();
@@ -103,17 +103,13 @@ export class OfflineRuntime {
 			if (this.revoked && event.type === "added")
 				queryClient.getQueryCache().remove(event.query);
 		});
-		let partition = await offlineRecord<Partition>("partition");
+		const stored = await offlineRecord<Partition>("partition");
 		if (this.revoked) return;
-		if (partition && partition.format !== OFFLINE_FORMAT) {
-			this.pending++;
-			try {
-				if (await wipeOtherFormat()) this.channel.postMessage(OFFLINE_FORMAT);
-			} finally {
-				this.pending--;
-			}
-			partition = await offlineRecord<Partition>("partition");
-		}
+		if (stored && stored.format > OFFLINE_FORMAT)
+			throw new Error(
+				"Offline storage format changed. Remove downloads before continuing.",
+			);
+		const partition = stored?.format === OFFLINE_FORMAT ? stored : undefined;
 		if (partition) await requirePartition(partition);
 		if (this.revoked) return;
 		this.update({ partition });
@@ -148,13 +144,20 @@ export class OfflineRuntime {
 		if (this.revoked || isUpdatePrepared()) return false;
 		const wasVerified = this.state.verified;
 		this.update({ verified: false });
+		let wiped = false;
 		const epoch = await storageLock(async () => {
+			const stored = await offlineRecord<Partition>("partition");
+			if (stored && stored.format < OFFLINE_FORMAT) {
+				await wipe();
+				wiped = true;
+			}
 			const existing = await offlineRecord<string>("epoch");
 			if (existing) return existing;
 			const epoch = crypto.randomUUID();
 			await writeOfflineRecord("epoch", epoch);
 			return epoch;
 		});
+		if (wiped) this.channel.postMessage(OFFLINE_FORMAT);
 		const observed = await offlineRecord<Partition>("partition");
 		if (
 			this.state.partition &&

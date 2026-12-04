@@ -282,6 +282,104 @@ const attachment = async (page: Page) => {
 	assert.ok(path);
 	assert.equal(readFileSync(path, "utf8"), "Offline attachment bytes\n");
 };
+const contentCache = (partition: Partition) =>
+	`remit-content-v${partition.format}-${encodeURIComponent(partition.key)}-${partition.generation}`;
+const seedStore = (
+	page: Page,
+	records: [string, unknown][],
+	cache: string,
+): Promise<void> =>
+	page.evaluate(
+		async ({ records, cache }) => {
+			const request = indexedDB.open("remit-offline", 1);
+			request.onupgradeneeded = () => request.result.createObjectStore("data");
+			const db = await new Promise<IDBDatabase>((resolve, reject) => {
+				request.onsuccess = () => resolve(request.result);
+				request.onerror = () => reject(request.error);
+			});
+			try {
+				await new Promise<void>((resolve, reject) => {
+					const tx = db.transaction("data", "readwrite");
+					for (const [key, value] of records)
+						tx.objectStore("data").put(value, key);
+					tx.oncomplete = () => resolve();
+					tx.onerror = () => reject(tx.error);
+				});
+			} finally {
+				db.close();
+			}
+			await (await caches.open(cache)).put(
+				"/content/seeded",
+				new Response("Seeded mail"),
+			);
+		},
+		{ records, cache },
+	);
+/** Every persisted record, read in one transaction, beside the cache names. */
+const readStore = (page: Page) =>
+	page.evaluate(async () => {
+		const request = indexedDB.open("remit-offline", 1);
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		try {
+			const [keys, values] = await new Promise<[IDBValidKey[], unknown[]]>(
+				(resolve, reject) => {
+					const data = db.transaction("data", "readonly").objectStore("data");
+					const keys = data.getAllKeys();
+					const values = data.getAll();
+					values.onsuccess = () => resolve([keys.result, values.result]);
+					values.onerror = () => reject(values.error);
+				},
+			);
+			const records: Record<string, unknown> = {};
+			for (const [index, key] of keys.entries()) {
+				const value = values[index];
+				records[String(key)] =
+					value instanceof Blob ? await value.text() : value;
+			}
+			return {
+				records,
+				caches: await caches.keys(),
+				memory: window.pwaTest.offline()?.state.partition,
+			};
+		} finally {
+			db.close();
+		}
+	});
+const priorRecords = (
+	prior: Partition,
+	epoch = prior.epoch,
+): [string, unknown][] => [
+	["partition", prior],
+	["epoch", epoch],
+	[
+		`queries:${prior.generation}`,
+		{ clientState: { queries: [], mutations: [] } },
+	],
+	[`part:${prior.generation}:/content/prior`, { mime: "text/plain" }],
+	[`external-image:${prior.generation}:x`, "image bytes"],
+	["refresh-off", true],
+];
+const assertUpgraded = async (page: Page, prior: Partition) => {
+	const { records, caches, memory } = await readStore(page);
+	const partition = records.partition as Partition;
+	assert.deepEqual(
+		Object.keys(records).filter((key) => key.includes(prior.generation)),
+		[],
+	);
+	assert.equal(records["refresh-off"], true);
+	assert.equal(partition.format, OFFLINE_FORMAT);
+	assert.notEqual(partition.generation, prior.generation);
+	assert.equal(records.epoch, partition.epoch);
+	assert.notEqual(records.epoch, prior.epoch);
+	assert.deepEqual(
+		caches.filter((name) => name.includes(prior.generation)),
+		[],
+	);
+	assert.deepEqual(memory, partition);
+};
 export async function testOfflineReading(
 	origin: string,
 	controls: Controls,
@@ -335,34 +433,10 @@ export async function testOfflineReading(
 			format: OFFLINE_FORMAT - 1,
 			epoch: "prior-epoch",
 		};
-		await recovery.evaluate(async (prior) => {
-			const request = indexedDB.open("remit-offline", 1);
-			request.onupgradeneeded = () => request.result.createObjectStore("data");
-			const db = await new Promise<IDBDatabase>((resolve, reject) => {
-				request.onsuccess = () => resolve(request.result);
-				request.onerror = () => reject(request.error);
-			});
-			try {
-				await new Promise<void>((resolve, reject) => {
-					const tx = db.transaction("data", "readwrite");
-					const data = tx.objectStore("data");
-					data.put(prior, "partition");
-					data.put(prior.epoch, "epoch");
-					data.put({ clientState: {} }, `queries:${prior.generation}`);
-					data.put(new Blob(["image"]), `external-image:${prior.generation}:x`);
-					tx.oncomplete = () => resolve();
-					tx.onerror = () => reject(tx.error);
-				});
-			} finally {
-				db.close();
-			}
-			await (
-				await caches.open(
-					`remit-content-v${prior.format}-${prior.key}-${prior.generation}`,
-				)
-			).put("/content/prior", new Response("Prior mail"));
-			localStorage.setItem("pwa-offline-test", "yes");
-		}, prior);
+		await seedStore(recovery, priorRecords(prior), contentCache(prior));
+		await recovery.evaluate(() =>
+			localStorage.setItem("pwa-offline-test", "yes"),
+		);
 		const sessionUrl = `${origin}/api/session`;
 		const releaseBoot = Promise.withResolvers<void>();
 		let sessionRequests = 0;
@@ -404,36 +478,7 @@ export async function testOfflineReading(
 		await recovery.waitForFunction(
 			() => !!window.pwaTest?.offline()?.state.verified,
 		);
-		const replaced = await recovery.evaluate(async (prior) => {
-			const request = indexedDB.open("remit-offline", 1);
-			const db = await new Promise<IDBDatabase>((resolve, reject) => {
-				request.onsuccess = () => resolve(request.result);
-				request.onerror = () => reject(request.error);
-			});
-			try {
-				const keys = await new Promise<IDBValidKey[]>((resolve, reject) => {
-					const read = db.transaction("data").objectStore("data").getAllKeys();
-					read.onsuccess = () => resolve(read.result);
-					read.onerror = () => reject(read.error);
-				});
-				return {
-					records: keys
-						.map(String)
-						.filter((key) => key.includes(prior.generation)),
-					caches: (await caches.keys()).filter((name) =>
-						name.includes(prior.generation),
-					),
-					partition: window.pwaTest.offline()?.state.partition,
-				};
-			} finally {
-				db.close();
-			}
-		}, prior);
-		assert.deepEqual(replaced.records, []);
-		assert.deepEqual(replaced.caches, []);
-		assert.equal(replaced.partition?.format, OFFLINE_FORMAT);
-		assert.notEqual(replaced.partition?.generation, prior.generation);
-		assert.notEqual(replaced.partition?.epoch, prior.epoch);
+		await assertUpgraded(recovery, prior);
 		await recovery
 			.getByRole("button", { name: "Remove downloads", exact: true })
 			.waitFor();
@@ -456,6 +501,99 @@ export async function testOfflineReading(
 		);
 		await recovery.close();
 		await context.setOffline(false);
+		// A lower format number leaves this format's tabs verified; a higher one revokes them.
+		const listener = await context.newPage();
+		await listener.goto(`${origin}/settings/advanced`);
+		await listener.waitForFunction(
+			() => !!window.pwaTest?.offline()?.state.verified,
+		);
+		const poster = await context.newPage();
+		await poster.goto(`${origin}/settings/advanced`);
+		const post = (format: number) =>
+			poster.evaluate((format) => {
+				const channel = new BroadcastChannel("remit-offline");
+				channel.postMessage(format);
+				channel.close();
+			}, format);
+		await post(OFFLINE_FORMAT);
+		await listener.waitForTimeout(500);
+		assert.equal(
+			await listener.evaluate(() => window.pwaTest.offline()?.state.verified),
+			true,
+		);
+		await post(OFFLINE_FORMAT + 1);
+		await listener.waitForFunction(
+			() => !window.pwaTest.offline()?.state.partition,
+		);
+		await poster.close();
+		await listener.close();
+		// A wipe stopped after its epoch write finishes on the next boot.
+		const crashed = await context.newPage();
+		await crashed.goto(`${origin}/settings/advanced`);
+		const interrupted: Partition = {
+			...prior,
+			generation: "interrupted-generation",
+		};
+		await seedStore(
+			crashed,
+			priorRecords(interrupted, "rotated-epoch"),
+			contentCache(interrupted),
+		);
+		await crashed.reload();
+		await crashed.waitForFunction(
+			() => !!window.pwaTest?.offline()?.state.verified,
+		);
+		await assertUpgraded(crashed, interrupted);
+		await crashed.close();
+		// A newer format is left untouched behind the existing startup error.
+		const newer = await context.newPage();
+		await newer.goto(`${origin}/settings/advanced`);
+		await newer.waitForFunction(
+			() => !!window.pwaTest?.offline()?.state.verified,
+		);
+		const future: Partition = {
+			key: "tenant-a",
+			generation: "newer-generation",
+			format: OFFLINE_FORMAT + 1,
+			epoch: "newer-epoch",
+		};
+		await seedStore(
+			newer,
+			[
+				["partition", future],
+				["epoch", future.epoch],
+				[`queries:${future.generation}`, { newer: true }],
+			],
+			contentCache(future),
+		);
+		const seeded = await readStore(newer);
+		await newer.reload();
+		await newer
+			.getByRole("alert")
+			.filter({ hasText: "Downloaded mail could not be opened" })
+			.waitFor();
+		const opened = await readStore(newer);
+		assert.deepEqual(opened.records, seeded.records);
+		assert.deepEqual(opened.caches, seeded.caches);
+		const seededCache = await newer.evaluate(
+			async (cache) =>
+				(await (await caches.open(cache)).match("/content/seeded"))?.text(),
+			contentCache(future),
+		);
+		assert.equal(seededCache, "Seeded mail");
+		await Promise.all([
+			newer.waitForEvent("load"),
+			newer
+				.getByRole("button", {
+					name: "Remove downloads and reload",
+					exact: true,
+				})
+				.click(),
+		]);
+		await newer.waitForFunction(
+			() => !!window.pwaTest?.offline()?.state.verified,
+		);
+		await newer.close();
 		const installed = await context.newPage();
 		await installed.addInitScript(() => {
 			localStorage.setItem("pwa-offline-test", "yes");
