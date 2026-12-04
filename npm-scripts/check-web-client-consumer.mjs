@@ -24,7 +24,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const UI_ONLY_UTILITY = ".border-fg-subtle\\/40";
@@ -95,12 +95,21 @@ try {
 	const pkgDir = join(tmp, "package");
 	const manifest = readJson(join(pkgDir, "package.json"));
 
-	// The route ids are data: they load from the bare tarball, with no dependency installed.
-	const { ROUTE_IDS } = await import(
-		pathToFileURL(join(pkgDir, "dist", "src", "route-ids.gen.js")).href
+	// The route ids are data: the published entry loads by self-reference from
+	// the bare package, before any dependency is installed.
+	const routeIds = spawnSync(
+		process.execPath,
+		[
+			"--input-type=module",
+			"--eval",
+			'const { ROUTE_IDS } = await import("@remit/web-client/route-ids"); if (!ROUTE_IDS.includes("/")) throw new Error("no root route id");',
+		],
+		{ cwd: pkgDir, encoding: "utf8" },
 	);
-	if (!ROUTE_IDS.includes("/")) {
-		refuse("@remit/web-client/route-ids ships no root route id.");
+	if (routeIds.status !== 0) {
+		refuse(
+			`@remit/web-client/route-ids does not load from the bare package:\n${routeIds.stderr}`,
+		);
 	}
 
 	const declared = new Set([
