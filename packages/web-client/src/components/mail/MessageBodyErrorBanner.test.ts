@@ -18,12 +18,6 @@ describe("contentForReason — diagnostic banner copy per failure mode (#401)", 
 		assert.match(content.title, /couldn.?t load/i);
 		assert.match(content.detail, /content type|unexpected/i);
 	});
-
-	it("renders a generic title for the spa-shell-leak regression guard (#310) and flags it as an infrastructure bug", () => {
-		const content = contentForReason("spa-shell-leak", "ignored");
-		assert.match(content.title, /couldn.?t load/i);
-		assert.match(content.detail, /shell|infrastructure|report/i);
-	});
 });
 
 describe("extractReason — pulls the discriminated reason off a BodyFetchError, falls back to generic", () => {

@@ -25,7 +25,7 @@ export interface BannerContent {
  *            header. The OAC bucket policy only grants `s3:GetObject` so a
  *            missing object surfaces as 403. Either an in-flight sync failure
  *            left the message stuck, or the body part was never written.
- * - `content-type-mismatch` / `spa-shell-leak` — defensive guards; the user
+ * - `content-type-mismatch` — defensive guard; the user
  *            sees a safer "couldn't load" message and is asked to report it.
  * - `generic` — anything else; surfaces the underlying error message so the
  *            user has something to attach to a support ticket.
@@ -57,12 +57,6 @@ export const contentForReason = (
 				title: "Couldn't load message body",
 				detail:
 					"The server returned an unexpected content type for this part. The message body has not been rendered to keep you safe.",
-			};
-		case "spa-shell-leak":
-			return {
-				title: "Couldn't load message body",
-				detail:
-					"The server returned the app shell instead of the message body. This is an infrastructure bug — please report it.",
 			};
 		case "not-ready":
 			return {

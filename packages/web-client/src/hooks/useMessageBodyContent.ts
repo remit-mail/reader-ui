@@ -66,30 +66,6 @@ export const MAX_NOT_READY_RETRIES = 8;
 const REASON_HEADER = "x-remit-403-reason";
 
 /**
- * Defensive guard against the CloudFront-rewrites-403/404-to-/index.html
- * edge case. The infra fix (#310 review) already scopes the SPA-fallback
- * rewrite to the default behaviour only, so `/content/*` 403/404 responses
- * propagate as their real status. This guard is belt-and-suspenders: if a
- * future infra change re-introduces a distribution-wide errorResponse the
- * hook still refuses to hand the SPA shell to the email renderer.
- *
- * Pure (no React, no fetch) so the assertion can be unit-tested without
- * mocking the network.
- */
-export const isSpaShellResponse = (
-	body: string,
-	contentType: string | null,
-): boolean => {
-	const ct = (contentType ?? "").toLowerCase();
-	if (!ct.startsWith("text/html")) return false;
-	// `<div id="root"></div>` is the SPA's React mount node and uniquely
-	// identifies the index.html shell. The marker is stable across builds
-	// (it's the documented React 19 mount target) and absent from any
-	// well-formed inbound email.
-	return /<div\s+id=["']root["']/i.test(body);
-};
-
-/**
  * Validate that the Content-Type matches what the picker expected. text/plain
  * parts must never come back as text/html — the dev-server emits
  * application/octet-stream and CloudFront serves whatever Content-Type S3
@@ -161,14 +137,7 @@ export const fetchBodyContent = async (
 			`Refusing to render message body — expected ${expected}, got Content-Type ${contentType}`,
 		);
 	}
-	const body = await response.text();
-	if (isSpaShellResponse(body, contentType)) {
-		throw new BodyFetchError(
-			"spa-shell-leak",
-			"Refusing to render message body — response looks like the SPA shell (CloudFront 403/404 fallback leaked through to /content/*)",
-		);
-	}
-	return body;
+	return response.text();
 };
 
 interface UseMessageBodyContentOptions {
