@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createRouter, type RouterHistory } from "@tanstack/react-router";
 import { AppShellSkeleton } from "./components/layout/AppShellSkeleton";
+import { recordRouteId } from "./lib/client-error-beacon";
 import { recordRoute } from "./lib/route-breadcrumbs";
 import { stringifySearch } from "./lib/search-params";
 import type { Telemetry } from "./lib/telemetry";
@@ -47,6 +48,8 @@ export const createAppRouter = (
 		// A metadata-only navigation trail for bug reports; pathname only, never
 		// the query string (route-breadcrumbs.ts enforces the redaction).
 		recordRoute(event.toLocation.pathname);
+		// The error beacon names the route by its id, never by the concrete path.
+		recordRouteId(router.state.matches.at(-1)?.routeId ?? "");
 	});
 
 	return router;

@@ -186,6 +186,12 @@ Object.defineProperty(globalThis, "navigator", {
 	value: window.navigator,
 	configurable: true,
 });
+// A browser always has storage; Node has none, or an empty one without `--localstorage-file`.
+Object.defineProperty(globalThis, "localStorage", {
+	value: window.localStorage,
+	configurable: true,
+	writable: true,
+});
 
 setViewport(DEFAULT_VIEWPORT);
 

@@ -4,6 +4,12 @@ import type {
 	Persister,
 } from "@tanstack/react-query-persist-client";
 import { syncBackgroundRefresh } from "./background-refresh";
+import {
+	dropSignedOutReport,
+	keepSignedOutReport,
+	reportClientError,
+	settleSignedOutReport,
+} from "./client-error-beacon";
 import { externalImageBytes, requestExternalImage } from "./external-image";
 import { readOfflineChoice, wipeDownloads } from "./offline-choice";
 import { OFFLINE_ERROR_EVENT, OfflineUnavailableError } from "./offline-error";
@@ -182,9 +188,11 @@ export class OfflineRuntime {
 		if (this.revoked) return false;
 		if (!session) {
 			this.update({ session: { status: "signedOut" } });
+			if (observed) keepSignedOutReport(observed.key);
 			if (navigator.onLine && !this.options.renewSession?.()) reportSignedOut();
 			return false;
 		}
+		settleSignedOutReport(session.partitionKey);
 		const unchanged = await offlineRecord<Partition>("partition");
 		if (observed && !samePartition(unchanged, observed)) return false;
 		const previous = await offlineRecord<Partition>("partition");
@@ -300,13 +308,15 @@ export class OfflineRuntime {
 		const partition = this.state.partition;
 		if (!partition)
 			throw new OfflineUnavailableError("No remembered offline identity");
-		return downloadPart(
+		const read = downloadPart(
 			partition,
 			url,
 			mime,
 			() => this.authorizeNetwork("GET").then(network),
 			this,
 		);
+		read.catch(() => reportClientError("offlineContent"));
+		return read;
 	}
 	/** Binary records use the complete destination URL, including authorization queries. */
 	async externalImage(
@@ -365,6 +375,7 @@ export const signOutAndWipe = (
 	signOut: () => void | Promise<void>,
 ): Promise<void> =>
 	holdUpdates(async () => {
+		dropSignedOutReport();
 		try {
 			if (runtime) await runtime.removeDownloads();
 			else if (offered) await wipeDownloads();
