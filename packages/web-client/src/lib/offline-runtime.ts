@@ -103,14 +103,17 @@ export class OfflineRuntime {
 			if (this.revoked && event.type === "added")
 				queryClient.getQueryCache().remove(event.query);
 		});
-		this.pending++;
-		try {
-			if (await wipeOtherFormat()) this.channel.postMessage(OFFLINE_FORMAT);
-		} finally {
-			this.pending--;
-		}
-		const partition = await offlineRecord<Partition>("partition");
+		let partition = await offlineRecord<Partition>("partition");
 		if (this.revoked) return;
+		if (partition && partition.format !== OFFLINE_FORMAT) {
+			this.pending++;
+			try {
+				if (await wipeOtherFormat()) this.channel.postMessage(OFFLINE_FORMAT);
+			} finally {
+				this.pending--;
+			}
+			partition = await offlineRecord<Partition>("partition");
+		}
 		if (partition) await requirePartition(partition);
 		if (this.revoked) return;
 		this.update({ partition });
