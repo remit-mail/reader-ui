@@ -1,10 +1,10 @@
 import { getRuntimeConfig } from "../runtime-config";
 import {
 	commitOffline,
-	offlineRecord,
 	type Partition,
+	REFRESH_OFF,
 	type Refresh,
-	storageLock,
+	refreshOff,
 	writeOfflineRecord,
 } from "./offline-store";
 
@@ -38,7 +38,7 @@ export async function syncBackgroundRefresh(
 	if (!(await refreshGranted())) return;
 	const periodicSync = (await navigator.serviceWorker.ready).periodicSync!;
 	await commitOffline(partition, async () => {
-		if (await offlineRecord<boolean>("refresh-off")) return;
+		if (await refreshOff()) return;
 		await writeOfflineRecord("refresh", {
 			apiUrl: getRuntimeConfig().apiUrl,
 			sessionUrl,
@@ -54,6 +54,6 @@ export async function unregisterBackgroundRefresh() {
 }
 
 export async function disableBackgroundRefresh() {
-	await storageLock(() => writeOfflineRecord("refresh-off", true));
+	localStorage.setItem(REFRESH_OFF, "true");
 	await unregisterBackgroundRefresh();
 }

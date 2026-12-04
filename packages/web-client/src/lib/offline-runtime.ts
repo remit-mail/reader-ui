@@ -3,13 +3,12 @@ import type {
 	PersistedClient,
 	Persister,
 } from "@tanstack/react-query-persist-client";
-import {
-	syncBackgroundRefresh,
-	unregisterBackgroundRefresh,
-} from "./background-refresh";
+import { syncBackgroundRefresh } from "./background-refresh";
 import { externalImageBytes, requestExternalImage } from "./external-image";
+import { readOfflineChoice, wipeDownloads } from "./offline-choice";
 import { OFFLINE_ERROR_EVENT, OfflineUnavailableError } from "./offline-error";
 import {
+	clearOffline,
 	commitOffline,
 	downloadPart,
 	OFFLINE_FORMAT,
@@ -21,16 +20,24 @@ import {
 	retainedReadingQuery,
 	samePartition,
 	storageLock,
-	wipe,
-	wipeOffline,
 	writeOfflineRecord,
 } from "./offline-store";
-import { isUpdatePrepared, registerUpdateBlocker } from "./pwa-update";
+import {
+	holdUpdates,
+	isUpdatePrepared,
+	registerUpdateBlocker,
+} from "./pwa-update";
 import { reportSignedOut, resetSignedOut } from "./signed-out";
 
 export interface OfflineOptions {
 	sessionUrl: string;
 	reauthenticate(): void;
+	/**
+	 * Renew a lapsed session from the login session by leaving the document,
+	 * returning whether it left; the host guards its own reload loops. Called
+	 * once per refused session check; false shows the signed-out notice.
+	 */
+	renewSession?: () => boolean;
 }
 export interface OfflineState {
 	partition?: Partition;
@@ -147,9 +154,11 @@ export class OfflineRuntime {
 		this.update({ verified: false });
 		let wiped = false;
 		const epoch = await storageLock(async () => {
+			// Only this lock creates storage from nothing; a wipe or a No fences it.
+			if (this.revoked || readOfflineChoice() !== "yes") return undefined;
 			const stored = await offlineRecord<Partition>("partition");
 			if (stored && stored.format < OFFLINE_FORMAT) {
-				await wipe();
+				await clearOffline();
 				wiped = true;
 			}
 			const existing = await offlineRecord<string>("epoch");
@@ -158,6 +167,7 @@ export class OfflineRuntime {
 			await writeOfflineRecord("epoch", epoch);
 			return epoch;
 		});
+		if (!epoch) return false;
 		if (wiped) this.channel.postMessage(OFFLINE_FORMAT);
 		const observed = await offlineRecord<Partition>("partition");
 		if (
@@ -172,7 +182,7 @@ export class OfflineRuntime {
 		if (this.revoked) return false;
 		if (!session) {
 			this.update({ session: { status: "signedOut" } });
-			if (navigator.onLine) reportSignedOut();
+			if (navigator.onLine && !this.options.renewSession?.()) reportSignedOut();
 			return false;
 		}
 		const unchanged = await offlineRecord<Partition>("partition");
@@ -209,34 +219,18 @@ export class OfflineRuntime {
 		this.update({ partition, verified: true, session: { status: "ready" } });
 		resetSignedOut();
 		if (!wasVerified) window.dispatchEvent(new Event("remit:session-verified"));
-		await syncBackgroundRefresh(partition, this.options.sessionUrl).catch(
+		void syncBackgroundRefresh(partition, this.options.sessionUrl).catch(
 			this.report,
 		);
 		return true;
 	}
-	sessionUnverified(): void {
-		this.update({ verified: false });
-	}
+	/** Runs even while an update is prepared: the wipe holds the update. */
 	async removeDownloads(): Promise<void> {
-		if (isUpdatePrepared())
-			throw new OfflineUnavailableError(
-				"App update in progress; downloads were not removed. Try again after updating.",
-			);
-		this.pending++;
-		try {
-			this.revoked = true;
-			// Keep the error-banner owner mounted until the wipe commits.
-			this.update({ verified: false });
-			await wipeOffline();
-			this.channel.postMessage("wipe");
-			await this.revokeMemory();
-			navigator.serviceWorker?.controller?.postMessage({
-				type: "remit:offline-wipe",
-			});
-			await unregisterBackgroundRefresh();
-		} finally {
-			this.pending--;
-		}
+		this.revoked = true;
+		// Keep the error-banner owner mounted until the wipe commits.
+		this.update({ verified: false });
+		await wipeDownloads();
+		await this.revokeMemory();
 	}
 	async removeDownloadsAndReload(): Promise<void> {
 		await this.removeDownloads();
@@ -244,6 +238,11 @@ export class OfflineRuntime {
 	}
 	/** Capture the generation at request start, never at completion. */
 	async authorizeNetwork(method: string): Promise<Partition> {
+		// A request in an unverified window, such as after continuing to read,
+		// checks the session first. A refused check renews or shows the notice,
+		// and this request fails either way.
+		if (!this.state.verified && navigator.onLine && !this.revoked)
+			await this.verify();
 		const partition = this.state.partition;
 		if (!partition || !this.state.verified || !navigator.onLine)
 			throw new OfflineUnavailableError(
@@ -355,6 +354,25 @@ export class OfflineRuntime {
 		}
 	}
 }
+let offered = false;
+/** The host offers offline mail, so a sign-out wipes even where this browser declined. */
+export const offerOffline = (): void => {
+	offered = true;
+};
+
+/** Always reaches the host logout; a failed wipe rejects after it. */
+export const signOutAndWipe = (
+	signOut: () => void | Promise<void>,
+): Promise<void> =>
+	holdUpdates(async () => {
+		try {
+			if (runtime) await runtime.removeDownloads();
+			else if (offered) await wipeDownloads();
+		} finally {
+			await signOut();
+		}
+	});
+
 let runtime: OfflineRuntime | undefined;
 export const getOfflineRuntime = (): OfflineRuntime | undefined => runtime;
 export const installOfflineRuntime = (

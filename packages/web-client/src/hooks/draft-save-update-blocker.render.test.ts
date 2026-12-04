@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act, createElement } from "react";
+import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
 import { canUpdate } from "../lib/pwa-update";
 import { createDomHarness } from "../test-support/dom";
 import { mockFetch } from "../test-support/http";
@@ -28,7 +29,9 @@ test("a new draft finishes after unmount without reopening the composer", async 
 		return null;
 	}
 	try {
-		harness.renderApp(createElement(Probe));
+		harness.renderApp(
+			createElement(ErrorBannerProvider, null, createElement(Probe)),
+		);
 		await harness.flush();
 		act(() =>
 			save({

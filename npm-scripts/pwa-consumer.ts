@@ -15,6 +15,7 @@ import {
 } from "../packages/web-client/src/test-support/fixtures.ts";
 import {
 	testBackgroundRefresh,
+	testOfflineChoice,
 	testOfflineReading,
 } from "./offline-consumer.ts";
 
@@ -112,8 +113,15 @@ const draft = {
 };
 let tenant = "tenant-a";
 let sessionStatus = 200;
+let signOutGate: Promise<void> | undefined;
+let signOutArrived: (() => void) | undefined;
+let signedIn = false;
+let signOuts = 0;
 let refreshMessages = ["old-mail"];
 const contentRequests: string[] = [];
+const renewals: string[] = [];
+let lapsed = false;
+let lapsedSessionChecks = 0;
 const imageProxyRequests: string[] = [];
 let imageSlowReady!: () => void;
 const slowImageRequested = new Promise<void>((resolve) => {
@@ -156,9 +164,26 @@ const server = createServer(async (request, response) => {
 	const path = new URL(request.url ?? "/", "http://localhost").pathname;
 	const file = join(serving, path === "/" ? "index.html" : path);
 	response.setHeader("Cache-Control", "no-cache");
-	if (["/consent", "/device", "/apps", "/apps/connections"].includes(path)) {
+	if (lapsed && /^\/(?:api|content)\//.test(path)) {
+		// Access answers for the app while its edge session has lapsed.
+		if (path === "/api/session") lapsedSessionChecks++;
+		response.writeHead(302, { Location: "https://login.invalid/sign-in" });
+		response.end();
+	} else if (
+		["/consent", "/device", "/apps", "/apps/connections"].includes(path)
+	) {
 		response.setHeader("Content-Type", "text/html");
 		response.end(`<!doctype html><title>Host page</title><h1>${path}</h1>`);
+	} else if (path === "/auth/renew") {
+		// The login session renews the lapsed edge session and returns.
+		renewals.push(path);
+		lapsed = false;
+		response.writeHead(302, {
+			Location: new URL(request.url!, "http://localhost").searchParams.get(
+				"to",
+			)!,
+		});
+		response.end();
 	} else if (path === "/auth/bfcache-away") {
 		response.setHeader("Content-Type", "text/html");
 		response.setHeader("Cache-Control", "max-age=600");
@@ -312,6 +337,35 @@ const server = createServer(async (request, response) => {
 					hasMore: false,
 				}),
 			);
+		} else if (path === "/api/auth/get-session" && signedIn) {
+			const at = new Date().toISOString();
+			const expiresAt = new Date(Date.now() + 3_600_000).toISOString();
+			response.end(
+				JSON.stringify({
+					session: {
+						id: "s1",
+						userId: "u1",
+						token: "t",
+						expiresAt,
+						createdAt: at,
+						updatedAt: at,
+					},
+					user: {
+						id: "u1",
+						email: "reader@example.test",
+						name: "Reader",
+						emailVerified: true,
+						createdAt: at,
+						updatedAt: at,
+					},
+				}),
+			);
+		} else if (path === "/api/auth/sign-out") {
+			signOutArrived?.();
+			await signOutGate;
+			signedIn = false;
+			signOuts++;
+			response.end(JSON.stringify({ success: true }));
 		} else if (path.startsWith("/api/auth/")) response.end("null");
 		else if (path.startsWith("/api/messages/")) {
 			const messageId = path.split("/").at(-1)!;
@@ -491,7 +545,10 @@ try {
 		16,
 		"selecting old mail needs no second listing",
 	);
-	await page.evaluate(() => localStorage.setItem("pwa-offline-test", "yes"));
+	await page.evaluate(() => {
+		localStorage.setItem("pwa-offline-test", "yes");
+		localStorage.setItem("remit:offline", "yes");
+	});
 	await page.goto(`${origin}/settings/advanced`);
 	await page
 		.getByRole("button", { name: "Remove downloads", exact: true })
@@ -515,6 +572,7 @@ try {
 	const failed = await failedContext.newPage();
 	await failed.addInitScript(() => {
 		localStorage.setItem("pwa-offline-test", "yes");
+		localStorage.setItem("remit:offline", "yes");
 	});
 	const warnings: string[] = [];
 	const errors: string[] = [];
@@ -927,6 +985,22 @@ try {
 		"2",
 	);
 	await restoredContext.close();
+	await testOfflineChoice(browser, origin, {
+		signIn: (value) => {
+			signedIn = value;
+		},
+		signOuts: () => signOuts,
+		holdSignOut: () => {
+			const arrived = Promise.withResolvers<void>();
+			const gate = Promise.withResolvers<void>();
+			signOutArrived = arrived.resolve;
+			signOutGate = gate.promise;
+			return { arrived: arrived.promise, release: gate.resolve };
+		},
+		serveNext: (next) => {
+			serving = next ? join(dirname(dist), "dist-next") : dist;
+		},
+	});
 	await testOfflineReading(origin, {
 		queueReply: () => {
 			replyPending = true;
@@ -937,6 +1011,13 @@ try {
 		},
 		contentRequests,
 		imageProxyRequests,
+		renewals,
+		setLapsed: (on) => {
+			lapsed = on;
+		},
+		lapsedSessionChecks: () => lapsedSessionChecks,
+		draftSubject: () => draft.subject,
+		draftText: () => draft.textBody,
 		slowImageRequested,
 		releaseSlowImage,
 		slowRequested,

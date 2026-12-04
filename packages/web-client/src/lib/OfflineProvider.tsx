@@ -1,4 +1,4 @@
-import { Banner, Button } from "@remit/ui";
+import { Banner, Button, ConfirmDialog } from "@remit/ui";
 import { type QueryClient, useIsRestoring } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import {
@@ -10,6 +10,7 @@ import {
 	useSyncExternalStore,
 } from "react";
 import { useTranslation } from "react-i18next";
+import type { OfflineChoice } from "./offline-choice";
 import type { OfflineRuntime } from "./offline-runtime";
 import { PERSIST_BUSTER, retainedReadingQuery } from "./offline-store";
 import { isAppNavigation } from "./pwa-protocol";
@@ -122,5 +123,30 @@ export function OfflineStartupFailure({
 				{t("offlineStorage.removeAndReload", "Remove downloads and reload")}
 			</Button>
 		</div>
+	);
+}
+
+export function OfflineChoicePrompt({
+	onChoose,
+}: {
+	onChoose(choice: OfflineChoice): void;
+}) {
+	const { t } = useTranslation("common", { useSuspense: false });
+	return (
+		<ConfirmDialog
+			isOpen
+			title={t(
+				"offlineStorage.ask",
+				"Do you want Remit to make your email available offline?",
+			)}
+			description={t(
+				"offlineStorage.askHint",
+				"Remit keeps the mail you read in this browser. You can change this in Settings.",
+			)}
+			confirmLabel={t("offlineStorage.askYes", "Yes")}
+			cancelLabel={t("offlineStorage.askNo", "No")}
+			onConfirm={() => onChoose("yes")}
+			onCancel={() => onChoose("no")}
+		/>
 	);
 }

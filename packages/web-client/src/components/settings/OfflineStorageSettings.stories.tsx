@@ -6,7 +6,12 @@ import { OfflineStorageRow } from "./OfflineStorageSettings";
 const meta = {
 	title: "Playground/Shipped/Settings/Advanced/Downloads",
 	component: OfflineStorageRow,
-	args: { usage: 12582912, onRemove: fn() },
+	args: {
+		offline: true,
+		onToggleOffline: fn(),
+		usage: 12582912,
+		onRemove: fn(),
+	},
 } satisfies Meta<typeof OfflineStorageRow>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -41,4 +46,8 @@ export const BackgroundRefresh: Story = {
 
 export const BackgroundRefreshOff: Story = {
 	args: { refreshOff: true },
+};
+
+export const OfflineOff: Story = {
+	args: { offline: false },
 };
