@@ -4,8 +4,9 @@
 // peer on, must build a servable app from an entry and a three-line vite config.
 //
 // Off the packed tarballs, so it works before either package is published:
-//   1. Static — every third-party module the shipped build code imports is a
-//      dependency or a peer, never a devDependency a tarball consumer lacks.
+//   1. Static — the route ids load with no dependency installed, and every
+//      third-party module the shipped build code imports is a dependency or
+//      a peer, never a devDependency a tarball consumer lacks.
 //   2. Spellcheck — the staging plugin names the file it wanted and both ways
 //      past it when the engine is absent, and stages from a named engine.
 //   3. Build — the host builds, ships the runtime config, splits the routes
@@ -93,6 +94,23 @@ try {
 	run("tar", ["-xzf", webTarball, "-C", tmp]);
 	const pkgDir = join(tmp, "package");
 	const manifest = readJson(join(pkgDir, "package.json"));
+
+	// The route ids are data: the published entry loads by self-reference from
+	// the bare package, before any dependency is installed.
+	const routeIds = spawnSync(
+		process.execPath,
+		[
+			"--input-type=module",
+			"--eval",
+			'const { ROUTE_IDS } = await import("@remit/web-client/route-ids"); if (!ROUTE_IDS.includes("/")) throw new Error("no root route id");',
+		],
+		{ cwd: pkgDir, encoding: "utf8" },
+	);
+	if (routeIds.status !== 0) {
+		refuse(
+			`@remit/web-client/route-ids does not load from the bare package:\n${routeIds.stderr}`,
+		);
+	}
 
 	const declared = new Set([
 		...Object.keys(manifest.dependencies ?? {}),
