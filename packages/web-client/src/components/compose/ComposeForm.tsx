@@ -48,10 +48,16 @@ import {
 } from "../../hooks/useComposeAttachments";
 import { useInlineImages } from "../../hooks/useInlineImages";
 import { useMessageBodyContent } from "../../hooks/useMessageBodyContent";
-import { useSaveDraft } from "../../hooks/useSaveDraft";
+import {
+	takeUnsavedEdits,
+	type UnsavedEdits,
+	useSaveDraft,
+	useVerifiedPartitionKey,
+} from "../../hooks/useSaveDraft";
 import { useSignature } from "../../hooks/useSignature.js";
 import { isNotFound } from "../../lib/error-classifier";
 import type { ComposeSeed } from "../../lib/mail-search";
+import { getOfflineRuntime } from "../../lib/offline-runtime";
 import { registerUpdateBlocker } from "../../lib/pwa-update";
 import { accountIsMissingSmtp } from "../settings/account-form-helpers.js";
 import { useErrorBanners } from "../ui/error-banner-context";
@@ -645,31 +651,53 @@ export const ComposeForm = ({
 		onClose();
 	}, [draftError, onClose]);
 
+	// Edits a refused save carried across a session renewal, taken once this
+	// document has verified the partition they were kept under. Without the
+	// offline runtime nothing renews, so there is nothing to wait for.
+	const verifiedPartitionKey = useVerifiedPartitionKey();
+	const [unsaved, setUnsaved] = useState<UnsavedEdits | null>();
 	useEffect(() => {
-		if (!draftData || draftLoaded) return;
+		if (unsaved !== undefined || !verifiedPartitionKey) return;
+		setUnsaved(takeUnsavedEdits(verifiedPartitionKey) ?? null);
+	}, [unsaved, verifiedPartitionKey]);
+	const awaitingUnsaved =
+		getOfflineRuntime() !== undefined && unsaved === undefined;
+
+	useEffect(() => {
+		if (draftLoaded || awaitingUnsaved) return;
+		if (outboxMessageId !== undefined ? !draftData : !unsaved) return;
+		// Kept edits were never acknowledged, so they win over the stored draft,
+		// and the next autosave writes them.
+		const draft = { toAddresses: [], ...draftData, ...unsaved };
+		if (unsaved) {
+			setUnsaved(null);
+			resumedDraftRef.current = true;
+			setDocumentHoldsQuote(true);
+			seededModeRef.current = modeRef.current;
+		}
 
 		setToAddresses(
-			draftData.toAddresses.map((email) => ({ email, displayName: undefined })),
+			draft.toAddresses.map((email) => ({ email, displayName: undefined })),
 		);
-		if (draftData.ccAddresses && draftData.ccAddresses.length > 0) {
+		if (draft.ccAddresses && draft.ccAddresses.length > 0) {
 			setCcAddresses(
-				draftData.ccAddresses.map((email) => ({
+				draft.ccAddresses.map((email) => ({
 					email,
 					displayName: undefined,
 				})),
 			);
 			setShowCc(true);
 		}
-		if (draftData.bccAddresses && draftData.bccAddresses.length > 0) {
+		if (draft.bccAddresses && draft.bccAddresses.length > 0) {
 			setBccAddresses(
-				draftData.bccAddresses.map((email) => ({
+				draft.bccAddresses.map((email) => ({
 					email,
 					displayName: undefined,
 				})),
 			);
 			setShowBcc(true);
 		}
-		if (draftData.subject) setSubject(draftData.subject);
+		if (draft.subject) setSubject(draft.subject);
 		// A draft stores what would have been sent, so which surface it reopens in
 		// is read off that rather than a field of its own. A rich draft comes back
 		// from its HTML — reading its text into one paragraph, as this did, brought
@@ -678,19 +706,19 @@ export const ComposeForm = ({
 		// under; the editor reopens on what is inside that, so a reopened draft
 		// does not gain a second wrapper on its next autosave. A plain draft has
 		// no HTML to have carried one, and comes back on the account default.
-		const stored = unwrapLanguage(draftData.htmlBody ?? "");
+		const stored = unwrapLanguage(draft.htmlBody ?? "");
 		const loadedHtml = stored.html;
-		const loadedText = draftData.textBody ?? "";
-		setBodyMode(modeOfDraft(draftData.htmlBody));
+		const loadedText = draft.textBody ?? "";
+		setBodyMode(modeOfDraft(draft.htmlBody));
 		setDraftLanguage(stored.language ?? undefined);
 		setInitialHtml(loadedHtml);
 		setInitialText(loadedText);
 		setBody({ html: loadedHtml, text: loadedText, formatting: [] });
 		setDocumentGeneration((generation) => generation + 1);
-		setSelectedAccountId(draftData.accountId);
+		if (draftData) setSelectedAccountId(draftData.accountId);
 		setDraftLoaded(true);
-		captureLoadedPayloadRef.current = true;
-	}, [draftData, draftLoaded]);
+		captureLoadedPayloadRef.current = !unsaved;
+	}, [draftData, draftLoaded, awaitingUnsaved, outboxMessageId, unsaved]);
 
 	useEffect(() => {
 		if (!sourceMessage) return;

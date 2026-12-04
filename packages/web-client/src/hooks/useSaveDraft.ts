@@ -5,14 +5,22 @@ import {
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { ComposeSaveState } from "@remit/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
+import { getOfflineRuntime } from "../lib/offline-runtime";
 import { registerUpdateBlocker } from "../lib/pwa-update";
+import { sessionStore } from "../lib/session-storage";
 
 export type ImmediateSave =
 	| { outcome: "saved"; outboxMessageId: string }
 	| { outcome: "failed"; error: unknown };
 
-interface DraftData {
+export interface DraftData {
 	accountId: string;
 	toAddresses: string[];
 	ccAddresses?: string[];
@@ -23,6 +31,96 @@ interface DraftData {
 	inReplyTo?: string;
 	references?: string[];
 }
+
+/** What the reader typed: kept across a session renewal, nothing else. */
+export type UnsavedEdits = Pick<
+	DraftData,
+	| "toAddresses"
+	| "ccAddresses"
+	| "bccAddresses"
+	| "subject"
+	| "textBody"
+	| "htmlBody"
+>;
+
+const UNSAVED = "remit:unsaved-draft:";
+const composerPath = () => `${location.pathname}${location.search}`;
+
+/**
+ * Kept in this tab from the moment a save is issued until the server
+ * acknowledges it. A refused save can renew the session by leaving the
+ * document; the renewal returns to this composer path, and the edits come back
+ * only under the same verified partition.
+ */
+const keepUnsavedEdits = async (
+	data: DraftData,
+): Promise<string | undefined> => {
+	const runtime = getOfflineRuntime();
+	const partition = runtime?.state.partition;
+	if (!runtime || !partition) return undefined;
+	const key = `${UNSAVED}${partition.key}:${composerPath()}`;
+	const {
+		toAddresses,
+		ccAddresses,
+		bccAddresses,
+		subject,
+		textBody,
+		htmlBody,
+	} = data;
+	const edits: UnsavedEdits = {
+		toAddresses,
+		ccAddresses,
+		bccAddresses,
+		subject,
+		textBody,
+		htmlBody,
+	};
+	const store = sessionStore();
+	if (!store) {
+		runtime.report(
+			new Error(
+				"Session storage is unavailable, so unsaved edits cannot be kept across a session renewal",
+			),
+		);
+		return undefined;
+	}
+	return Promise.resolve()
+		.then(() => {
+			store.setItem(key, JSON.stringify(edits));
+			return key;
+		})
+		.catch((error: unknown) => {
+			runtime.report(
+				new Error("Unsaved edits cannot be kept across a session renewal", {
+					cause: error,
+				}),
+			);
+			return undefined;
+		});
+};
+
+/** This composer path's kept edits under the verified partition; any other identity's are discarded. */
+export const takeUnsavedEdits = (
+	partitionKey: string,
+): UnsavedEdits | undefined => {
+	const store = sessionStore();
+	if (!store) return undefined;
+	const path = composerPath();
+	const stored = store.getItem(`${UNSAVED}${partitionKey}:${path}`);
+	for (const key of Object.keys(store))
+		if (key.startsWith(UNSAVED) && key.endsWith(`:${path}`))
+			store.removeItem(key);
+	return stored ? JSON.parse(stored) : undefined;
+};
+
+/** The partition key once the offline runtime has verified it. */
+export const useVerifiedPartitionKey = (): string | undefined => {
+	const runtime = getOfflineRuntime();
+	return useSyncExternalStore(runtime?.subscribe ?? noSubscription, () =>
+		runtime?.state.verified ? runtime.state.partition?.key : undefined,
+	);
+};
+const noSubscription = () => () => {};
 
 interface UseSaveDraftOptions {
 	outboxMessageId?: string;
@@ -84,8 +182,10 @@ export const useSaveDraft = ({
 		mounted.current = true;
 		return () => {
 			mounted.current = false;
+			if (unsavedRef.current) sessionStore()?.removeItem(unsavedRef.current);
 		};
 	}, []);
+	const unsavedRef = useRef<string | undefined>(undefined);
 	const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	const scheduledBlocker = useRef<(() => void) | undefined>(undefined);
 	const cancelScheduledSave = useCallback(() => {
@@ -132,6 +232,8 @@ export const useSaveDraft = ({
 			setSaveError(null);
 
 			const targetId = targetIdRef.current;
+			const unsaved = await keepUnsavedEdits(data);
+			unsavedRef.current = unsaved;
 			if (targetId) {
 				const result = await updateMutation.mutateAsync({
 					path: { outboxMessageId: targetId },
@@ -146,6 +248,7 @@ export const useSaveDraft = ({
 						references: data.references,
 					},
 				});
+				if (unsaved) sessionStore()?.removeItem(unsaved);
 				setSaveState(SAVED);
 				return result;
 			}
@@ -156,6 +259,7 @@ export const useSaveDraft = ({
 					sendImmediately: false,
 				},
 			});
+			if (unsaved) sessionStore()?.removeItem(unsaved);
 			targetIdRef.current = result.outboxMessageId;
 			// Persist after close, but do not navigate back into the closed form.
 			if (mounted.current) onDraftCreated(result.outboxMessageId);

@@ -944,6 +944,7 @@ try {
 		},
 		lapsedSessionChecks: () => lapsedSessionChecks,
 		draftSubject: () => draft.subject,
+		draftText: () => draft.textBody,
 		slowImageRequested,
 		releaseSlowImage,
 		slowRequested,
