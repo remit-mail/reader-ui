@@ -10,7 +10,7 @@ import {
 	getOfflineRuntime,
 	type OfflineRuntime,
 } from "../../lib/offline-runtime";
-import { offlineRecord } from "../../lib/offline-store";
+import { refreshOff } from "../../lib/offline-store";
 
 export function OfflineStorageRow({
 	offline,
@@ -79,12 +79,10 @@ export function OfflineStorageSettings() {
 
 function Storage({ runtime }: { runtime: OfflineRuntime }) {
 	const { usage } = useSyncExternalStore(runtime.subscribe, runtime.snapshot);
-	const [refreshOff, setRefreshOff] = useState<boolean>();
+	const [refreshIsOff, setRefreshIsOff] = useState<boolean>();
 	useEffect(() => {
 		if (supportsBackgroundRefresh())
-			void offlineRecord<boolean>("refresh-off")
-				.then((off) => setRefreshOff(off === true))
-				.catch(runtime.report);
+			void refreshOff().then(setRefreshIsOff).catch(runtime.report);
 	}, [runtime]);
 	useEffect(() => {
 		void runtime.storage().catch(runtime.report);
@@ -96,10 +94,10 @@ function Storage({ runtime }: { runtime: OfflineRuntime }) {
 				void chooseOffline("no").catch(runtime.report);
 			}}
 			usage={usage}
-			refreshOff={refreshOff}
+			refreshOff={refreshIsOff}
 			onDisableRefresh={() => {
 				void disableBackgroundRefresh()
-					.then(() => setRefreshOff(true))
+					.then(() => setRefreshIsOff(true))
 					.catch(runtime.report);
 			}}
 			onRemove={() => {

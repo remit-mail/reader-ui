@@ -3,11 +3,9 @@ import type {
 	PersistedClient,
 	Persister,
 } from "@tanstack/react-query-persist-client";
-import {
-	syncBackgroundRefresh,
-	unregisterBackgroundRefresh,
-} from "./background-refresh";
+import { syncBackgroundRefresh } from "./background-refresh";
 import { externalImageBytes, requestExternalImage } from "./external-image";
+import { readOfflineChoice, wipeDownloads } from "./offline-choice";
 import { OFFLINE_ERROR_EVENT, OfflineUnavailableError } from "./offline-error";
 import {
 	clearOffline,
@@ -24,7 +22,11 @@ import {
 	storageLock,
 	writeOfflineRecord,
 } from "./offline-store";
-import { isUpdatePrepared, registerUpdateBlocker } from "./pwa-update";
+import {
+	holdUpdates,
+	isUpdatePrepared,
+	registerUpdateBlocker,
+} from "./pwa-update";
 import { reportSignedOut, resetSignedOut } from "./signed-out";
 
 export interface OfflineOptions {
@@ -146,6 +148,8 @@ export class OfflineRuntime {
 		this.update({ verified: false });
 		let wiped = false;
 		const epoch = await storageLock(async () => {
+			// Only this lock creates storage from nothing; a wipe or a No fences it.
+			if (this.revoked || readOfflineChoice() !== "yes") return undefined;
 			const stored = await offlineRecord<Partition>("partition");
 			if (stored && stored.format < OFFLINE_FORMAT) {
 				await clearOffline();
@@ -157,6 +161,7 @@ export class OfflineRuntime {
 			await writeOfflineRecord("epoch", epoch);
 			return epoch;
 		});
+		if (!epoch) return false;
 		if (wiped) this.channel.postMessage(OFFLINE_FORMAT);
 		const observed = await offlineRecord<Partition>("partition");
 		if (
@@ -216,18 +221,13 @@ export class OfflineRuntime {
 	sessionUnverified(): void {
 		this.update({ verified: false });
 	}
-	/** Runs even while an update is prepared: the pending wipe vetoes its commit. */
+	/** Runs even while an update is prepared: the wipe holds the update. */
 	async removeDownloads(): Promise<void> {
-		this.pending++;
-		try {
-			this.revoked = true;
-			// Keep the error-banner owner mounted until the wipe commits.
-			this.update({ verified: false });
-			await wipeDownloads();
-			await this.revokeMemory();
-		} finally {
-			this.pending--;
-		}
+		this.revoked = true;
+		// Keep the error-banner owner mounted until the wipe commits.
+		this.update({ verified: false });
+		await wipeDownloads();
+		await this.revokeMemory();
 	}
 	async removeDownloadsAndReload(): Promise<void> {
 		await this.removeDownloads();
@@ -352,53 +352,24 @@ export class OfflineRuntime {
 		}
 	}
 }
-/**
- * The one wipe: decline, the setting and sign-out all end here, with or
- * without a runtime in this tab. `clear` runs under the storage lock, so a
- * writer in another tab finds its partition gone; the broadcast revokes them.
- */
-export async function wipeDownloads(
-	clear: () => Promise<void> = clearOffline,
-): Promise<void> {
-	await storageLock(clear);
-	const channel = new BroadcastChannel("remit-offline");
-	channel.postMessage("wipe");
-	channel.close();
-	navigator.serviceWorker?.controller?.postMessage({
-		type: "remit:offline-wipe",
-	});
-	await unregisterBackgroundRefresh();
-}
-
 let offered = false;
 /** The host offers offline mail, so a sign-out wipes even where this browser declined. */
 export const offerOffline = (): void => {
 	offered = true;
 };
 
-let signingOut = false;
-// An explicit logout ends this document's session: an update waits for the next one.
-registerUpdateBlocker(() => signingOut);
-/** Wipe, then always sign out; a failed wipe still surfaces after the logout. */
-export async function signOutAndWipe(
+/** Always reaches the host logout; a failed wipe rejects after it. */
+export const signOutAndWipe = (
 	signOut: () => void | Promise<void>,
-): Promise<void> {
-	signingOut = true;
-	const failure = await (runtime
-		? runtime.removeDownloads()
-		: offered
-			? wipeDownloads()
-			: undefined
-	)?.then(
-		() => undefined,
-		(error: unknown) => ({ error }),
-	);
-	await Promise.resolve(signOut()).catch((error: unknown) => {
-		signingOut = false;
-		throw error;
+): Promise<void> =>
+	holdUpdates(async () => {
+		try {
+			if (runtime) await runtime.removeDownloads();
+			else if (offered) await wipeDownloads();
+		} finally {
+			await signOut();
+		}
 	});
-	if (failure) throw failure.error;
-}
 
 let runtime: OfflineRuntime | undefined;
 export const getOfflineRuntime = (): OfflineRuntime | undefined => runtime;

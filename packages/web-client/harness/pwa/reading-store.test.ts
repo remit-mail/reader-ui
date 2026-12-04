@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { locks } from "node:worker_threads";
 import { indexedDB } from "fake-indexeddb";
-import { OfflineRuntime, wipeDownloads } from "../../src/lib/offline-runtime";
+import { wipeDownloads } from "../../src/lib/offline-choice";
+import { OfflineRuntime } from "../../src/lib/offline-runtime";
 import {
 	type Binding,
 	OFFLINE_FORMAT,
@@ -15,6 +16,14 @@ Object.defineProperty(navigator, "locks", { value: locks });
 Object.assign(globalThis, {
 	indexedDB,
 	caches: { keys: async () => [], delete: async () => true },
+	// This browser answered Yes; a session check creates storage only then.
+	localStorage: (() => {
+		const items = new Map([["remit:offline", "yes"]]);
+		return {
+			getItem: (key: string) => items.get(key) ?? null,
+			setItem: (key: string, value: string) => items.set(key, value),
+		};
+	})(),
 	// Suspended tabs miss broadcasts; only durable state may revoke them.
 	BroadcastChannel: class {
 		onmessage = null;

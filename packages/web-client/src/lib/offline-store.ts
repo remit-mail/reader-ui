@@ -49,23 +49,29 @@ export async function readSession(
 
 const OFFLINE_DATABASE = "remit-offline";
 /** Only a write creates the database; a read of a browser without one finds nothing. */
-const database = (create: boolean): Promise<IDBDatabase | undefined> =>
-	new Promise((resolve, reject) => {
+function database(create: true): Promise<IDBDatabase>;
+function database(create: false): Promise<IDBDatabase | undefined>;
+function database(create: boolean): Promise<IDBDatabase | undefined> {
+	return new Promise((resolve, reject) => {
+		let absent = false;
 		const request = indexedDB.open(OFFLINE_DATABASE, 1);
 		request.onupgradeneeded = () => {
-			if (create) request.result.createObjectStore("data");
-			else request.transaction?.abort();
+			if (create) {
+				request.result.createObjectStore("data");
+				return;
+			}
+			absent = true;
+			request.transaction?.abort();
 		};
 		request.onsuccess = () => {
 			// A wipe deletes the database; a connection still open must not block it.
 			request.result.onversionchange = () => request.result.close();
 			resolve(request.result);
 		};
-		request.onerror = () => {
-			if (request.error?.name === "AbortError") resolve(undefined);
-			else reject(request.error);
-		};
+		request.onerror = () =>
+			absent ? resolve(undefined) : reject(request.error);
 	});
+}
 export const offlineRecord = async <T>(key: string): Promise<T | undefined> => {
 	const db = await database(false);
 	if (!db) return undefined;
@@ -83,7 +89,7 @@ export const writeOfflineRecord = async (
 	key: string,
 	value: unknown,
 ): Promise<void> => {
-	const db = (await database(true))!;
+	const db = await database(true);
 	try {
 		await new Promise<void>((resolve, reject) => {
 			const tx = db.transaction("data", "readwrite");
@@ -125,19 +131,31 @@ export const commitOffline = async <T>(
 		await requirePartition(partition);
 		return work();
 	});
+/** Outside the mail database, so a wipe keeps it. */
+export const REFRESH_OFF = "remit:background-refresh-off";
+export const refreshOff = async (): Promise<boolean> => {
+	if (await offlineRecord<boolean>("refresh-off"))
+		localStorage.setItem(REFRESH_OFF, "true");
+	return localStorage.getItem(REFRESH_OFF) !== null;
+};
+
 /**
- * Removes every download and the database itself; the caller holds the storage
- * lock. An identity check in flight finds its epoch gone and gives up.
+ * Deletes the database first, the durable revocation: `partition` and `epoch`
+ * go in one step and an empty browser gets none. The caller holds the storage
+ * lock. Content caches go in `finally`, so a failed delete still clears them.
  */
 export const clearOffline = async (): Promise<void> => {
-	for (const name of await caches.keys()) {
-		if (name.startsWith("remit-content-")) await caches.delete(name);
+	await refreshOff(); // carries a format-2 opt-out out before the delete
+	try {
+		await new Promise<void>((resolve, reject) => {
+			const request = indexedDB.deleteDatabase(OFFLINE_DATABASE);
+			request.onsuccess = () => resolve();
+			request.onerror = () => reject(request.error);
+		});
+	} finally {
+		for (const name of await caches.keys())
+			if (name.startsWith("remit-content-")) await caches.delete(name);
 	}
-	await new Promise<void>((resolve, reject) => {
-		const request = indexedDB.deleteDatabase(OFFLINE_DATABASE);
-		request.onsuccess = () => resolve();
-		request.onerror = () => reject(request.error);
-	});
 };
 
 export const admitContent = async (
