@@ -18,6 +18,7 @@ import {
 	commitOffline,
 	downloadPart,
 	fetchInPartition,
+	isReadingPath,
 	offlineRecord,
 	type Partition,
 	PERSIST_BUSTER,
@@ -27,7 +28,7 @@ import {
 	retainedReadingQuery,
 	storageLock,
 } from "../../src/lib/offline-store";
-import { admitReading, isReadingPath, saveReading } from "./reading-store";
+import { admitReading, saveReading } from "./reading-store";
 
 export async function refreshInBackground() {
 	const { partition, refresh, off } = await storageLock(async () => ({

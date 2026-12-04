@@ -3,7 +3,6 @@ import type {
 	PersistedClient,
 	Persister,
 } from "@tanstack/react-query-persist-client";
-import { SAVE_FAILED } from "../../harness/pwa/reading-store";
 import { syncBackgroundRefresh } from "./background-refresh";
 import { externalImageBytes, requestExternalImage } from "./external-image";
 import { readOfflineChoice, wipeDownloads } from "./offline-choice";
@@ -19,6 +18,7 @@ import {
 	readSession,
 	requirePartition,
 	retainedReadingQuery,
+	SAVE_FAILED,
 	samePartition,
 	storageLock,
 	writeOfflineRecord,

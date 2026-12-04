@@ -1,22 +1,15 @@
 import { safeJsonParse } from "../../src/lib/json";
 import {
+	BINDING_HEADER,
 	type Binding,
 	commitOffline,
 	currentPartition,
+	isReadingPath,
 	offlineRecord,
 	PARTITION_HEADER,
 	storageLock,
 	writeOfflineRecord,
 } from "../../src/lib/offline-store";
-
-export const BINDING_HEADER = "x-remit-binding";
-export const SAVE_FAILED = "remit:offline-save-failed";
-
-/** The generated client's six reading operations under the default `/api` base. */
-export const isReadingPath = (pathname: string): boolean =>
-	/^\/api\/(?:accounts\/[^/]+\/mailboxes|messages\/[^/]+|threads\/[^/]+\/messages|mailboxes\/[^/]+\/threads(?:\/search)?|threads)$/.test(
-		pathname,
-	);
 
 const readingKey = (binding: Binding, url: string): string => {
 	const { pathname, search } = new URL(url);

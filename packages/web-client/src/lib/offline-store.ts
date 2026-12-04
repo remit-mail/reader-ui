@@ -6,6 +6,15 @@ import { OfflineUnavailableError } from "./offline-error";
 export const OFFLINE_FORMAT = 3;
 export const PERSIST_BUSTER = String(OFFLINE_FORMAT);
 export const PARTITION_HEADER = "x-remit-partition";
+export const BINDING_HEADER = "x-remit-binding";
+export const SAVE_FAILED = "remit:offline-save-failed";
+
+/** The generated client's six reading operations under the default `/api` base. */
+export const isReadingPath = (pathname: string): boolean =>
+	/^\/api\/(?:accounts\/[^/]+\/mailboxes|messages\/[^/]+|threads\/[^/]+\/messages|mailboxes\/[^/]+\/threads(?:\/search)?|threads)$/.test(
+		pathname,
+	);
+
 export interface Partition {
 	key: string;
 	generation: string;

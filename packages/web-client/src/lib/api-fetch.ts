@@ -1,8 +1,12 @@
-import { BINDING_HEADER, isReadingPath } from "../../harness/pwa/reading-store";
 import { taggedFetch } from "./network-error";
 import { OfflineUnavailableError } from "./offline-error";
 import { getOfflineRuntime } from "./offline-runtime";
-import { checkProvenance, fetchInPartition } from "./offline-store";
+import {
+	BINDING_HEADER,
+	checkProvenance,
+	fetchInPartition,
+	isReadingPath,
+} from "./offline-store";
 
 /** The mail API boundary, independent of API origin and authentication transport. */
 export const apiFetch: typeof fetch = async (input, init) => {
