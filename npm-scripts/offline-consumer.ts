@@ -1631,39 +1631,20 @@ export async function testOfflineChoice(
 		// that started before the sign-out saves nothing after it.
 		await optIn.goto(message);
 		await verified(optIn);
-		await optIn.evaluate(() => {
+		const key = await optIn.evaluate(() => {
 			const runtime = window.pwaTest.offline()!;
-			const key = runtime.state.partition!.key;
 			window.pwaTest.slowSave = runtime
-				.content(
-					"/content/held/text",
-					"text/plain",
-					() =>
-						new Promise<Response>((resolve) => {
-							document.documentElement.dataset.heldSave = "requested";
-							window.addEventListener(
-								"release-held-save",
-								() =>
-									resolve(
-										new Response("Held private bytes", {
-											headers: {
-												"content-type": "text/plain",
-												"x-remit-partition": key,
-											},
-										}),
-									),
-								{ once: true },
-							);
-						}),
-				)
+				.content("/content/held/text", "text/plain", () => {
+					window.pwaTest.heldSave = Promise.withResolvers<Response>();
+					return window.pwaTest.heldSave.promise;
+				})
 				.then(
 					() => "saved",
 					(error: Error) => error.message,
 				);
+			return runtime.state.partition!.key;
 		});
-		await optIn.waitForFunction(
-			() => document.documentElement.dataset.heldSave === "requested",
-		);
+		await optIn.waitForFunction(() => !!window.pwaTest.heldSave);
 		const failure = optIn.waitForEvent("pageerror", (error) =>
 			/Download removal failed/.test(error.message),
 		);
@@ -1678,11 +1659,15 @@ export async function testOfflineChoice(
 		await failure;
 		await signedOut(optIn);
 		assert.equal(server.signOuts(), ++signOuts);
-		await optIn.evaluate(() =>
-			window.dispatchEvent(new Event("release-held-save")),
-		);
 		assert.match(
-			await optIn.evaluate(() => window.pwaTest.slowSave!),
+			await optIn.evaluate((key) => {
+				window.pwaTest.heldSave!.resolve(
+					new Response("Held private bytes", {
+						headers: { "content-type": "text/plain", "x-remit-partition": key },
+					}),
+				);
+				return window.pwaTest.slowSave!;
+			}, key),
 			/Downloads were removed/,
 		);
 		const afterFailure = await stored(optIn);

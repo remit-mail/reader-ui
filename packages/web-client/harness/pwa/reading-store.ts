@@ -8,7 +8,7 @@ import {
 	offlineRecord,
 	PARTITION_HEADER,
 	storageLock,
-	writeOfflineRecord,
+	writeOfflineRecords,
 } from "../../src/lib/offline-store";
 
 const readingKey = (binding: Binding, url: string): string => {
@@ -45,7 +45,7 @@ export async function saveReading(
 		type: response.headers.get("content-type") ?? "",
 	};
 	await commitOffline(binding, () =>
-		writeOfflineRecord(readingKey(binding, url), reading),
+		writeOfflineRecords({ [readingKey(binding, url)]: reading }),
 	);
 }
 

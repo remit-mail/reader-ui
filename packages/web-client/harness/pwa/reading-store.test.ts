@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { locks } from "node:worker_threads";
-import { indexedDB } from "fake-indexeddb";
+import { IDBObjectStore, indexedDB } from "fake-indexeddb";
 import { wipeDownloads } from "../../src/lib/offline-choice";
 import { OfflineUnavailableError } from "../../src/lib/offline-error";
 import { OfflineRuntime } from "../../src/lib/offline-runtime";
@@ -11,7 +11,7 @@ import {
 	commitOffline,
 	OFFLINE_FORMAT,
 	type Partition,
-	writeOfflineRecord,
+	writeOfflineRecords,
 } from "../../src/lib/offline-store";
 import { respondReading } from "./reading-store";
 
@@ -41,11 +41,10 @@ const tenantA: Binding = { key: "a", generation: "gen-a", epoch: "epoch-a" };
 const tenantB: Binding = { key: "b", generation: "gen-b", epoch: "epoch-b" };
 
 const bind = async (binding: Binding) => {
-	await writeOfflineRecord("epoch", binding.epoch);
-	await writeOfflineRecord("partition", {
-		...binding,
-		format: OFFLINE_FORMAT,
-	} satisfies Partition);
+	await writeOfflineRecords({
+		epoch: binding.epoch,
+		partition: { ...binding, format: OFFLINE_FORMAT } satisfies Partition,
+	});
 };
 const json = (key: string, body = `{"tenant":"${key}"}`) =>
 	new Response(body, {
@@ -219,14 +218,11 @@ test("the page skips its storage check only on a response the worker marked", as
 	await acceptBound(marked, tenantA);
 });
 
-const failDatabaseDelete = () =>
+test("a worker save through the fence after a wipe whose database delete fails stores nothing", async () => {
+	await bind(tenantA);
 	mock.method(indexedDB, "deleteDatabase", () => {
 		throw new DOMException("Download removal failed", "UnknownError");
 	});
-
-test("a worker save through the fence after a wipe whose database delete fails stores nothing", async () => {
-	await bind(tenantA);
-	failDatabaseDelete();
 	await assert.rejects(wipeDownloads(), /Download removal failed/);
 	mock.restoreAll();
 	let saves = 0;
@@ -241,23 +237,23 @@ test("a worker save through the fence after a wipe whose database delete fails s
 	await wipeDownloads();
 });
 
-test("a revoked write after a wipe whose database delete fails stores nothing", async () => {
+test("a wipe on a full disk still deletes the database and the content caches", async () => {
 	await bind(tenantA);
-	const runtime = new OfflineRuntime({
-		sessionUrl: `${origin}/api/session`,
-		reauthenticate() {},
+	mock.method(IDBObjectStore.prototype, "put", () => {
+		throw new DOMException("Disk full", "QuotaExceededError");
 	});
-	failDatabaseDelete();
-	await assert.rejects(runtime.removeDownloads(), /Download removal failed/);
-	mock.restoreAll();
-	let saves = 0;
+	mock.method(caches, "keys", async () => ["remit-content-v3-a-gen-a"]);
+	const deleted: string[] = [];
+	mock.method(caches, "delete", async (name: string) => {
+		deleted.push(name);
+		return true;
+	});
 
-	await assert.rejects(
-		runtime.write({ ...tenantA, format: OFFLINE_FORMAT }, async () => {
-			saves++;
-		}),
-		OfflineUnavailableError,
+	await assert.rejects(wipeDownloads(), /Disk full/);
+	mock.restoreAll();
+	assert.deepEqual(
+		(await indexedDB.databases()).map(({ name }) => name),
+		[],
 	);
-	assert.equal(saves, 0);
-	await wipeDownloads();
+	assert.deepEqual(deleted, ["remit-content-v3-a-gen-a"]);
 });

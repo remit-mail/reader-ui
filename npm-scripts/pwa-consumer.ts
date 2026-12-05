@@ -29,6 +29,7 @@ declare global {
 			reauthentications: number;
 			offlineReports?: string[];
 			slowSave?: Promise<string>;
+			heldSave?: PromiseWithResolvers<Response>;
 			slowImageSave?: Promise<string>;
 			version: string;
 			restored?: boolean;

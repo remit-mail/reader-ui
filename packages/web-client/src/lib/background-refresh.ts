@@ -5,7 +5,7 @@ import {
 	REFRESH_OFF,
 	type Refresh,
 	refreshOff,
-	writeOfflineRecord,
+	writeOfflineRecords,
 } from "./offline-store";
 
 declare global {
@@ -39,10 +39,12 @@ export async function syncBackgroundRefresh(
 	const periodicSync = (await navigator.serviceWorker.ready).periodicSync!;
 	await commitOffline(partition, async () => {
 		if (await refreshOff()) return;
-		await writeOfflineRecord("refresh", {
-			apiUrl: getRuntimeConfig().apiUrl,
-			sessionUrl,
-		} satisfies Refresh);
+		await writeOfflineRecords({
+			refresh: {
+				apiUrl: getRuntimeConfig().apiUrl,
+				sessionUrl,
+			} satisfies Refresh,
+		});
 		await periodicSync.register(REFRESH_TAG, { minInterval: 86_400_000 });
 	});
 }

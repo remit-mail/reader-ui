@@ -102,17 +102,18 @@ export const offlineRecord = async <T>(key: string): Promise<T | undefined> => {
 		db.close();
 	}
 };
-export const writeOfflineRecord = async (
-	key: string,
-	value: unknown,
+/** One transaction; an `undefined` value deletes its key. */
+export const writeOfflineRecords = async (
+	entries: Record<string, unknown>,
 ): Promise<void> => {
 	const db = await database(true);
 	try {
 		await new Promise<void>((resolve, reject) => {
 			const tx = db.transaction("data", "readwrite");
 			const store = tx.objectStore("data");
-			if (value === undefined) store.delete(key);
-			else store.put(value, key);
+			for (const [key, value] of Object.entries(entries))
+				if (value === undefined) store.delete(key);
+				else store.put(value, key);
 			tx.oncomplete = () => resolve();
 			tx.onabort = () => reject(tx.error);
 			tx.onerror = () => reject(tx.error);
@@ -156,39 +157,27 @@ export const refreshOff = async (): Promise<boolean> => {
 	return localStorage.getItem(REFRESH_OFF) !== null;
 };
 
-/** A new `epoch` and no `partition` fail every fence, even if the delete then fails. */
-const revokePartition = async (): Promise<void> => {
-	const db = await database(false);
-	if (!db) return;
-	try {
-		await new Promise<void>((resolve, reject) => {
-			const tx = db.transaction("data", "readwrite");
-			const store = tx.objectStore("data");
-			store.put(crypto.randomUUID(), "epoch");
-			store.delete("partition");
-			tx.oncomplete = () => resolve();
-			tx.onabort = () => reject(tx.error);
-			tx.onerror = () => reject(tx.error);
-		});
-	} finally {
-		db.close();
-	}
-};
-
 /**
- * Revokes the partition, then deletes the database. An empty browser gets no
- * database. The caller holds the storage lock. Content caches go in
- * `finally`, so a failed delete still clears them.
+ * A new `epoch` and no `partition` fail every fence even when the delete then
+ * fails; the delete runs even when that write fails, as on a full disk. An
+ * empty browser ends with no database. The caller holds the storage lock.
+ * Content caches go in `finally`, so any failure still clears them.
  */
 export const clearOffline = async (): Promise<void> => {
 	await refreshOff(); // carries a format-2 opt-out out before the delete
 	try {
-		await revokePartition();
-		await new Promise<void>((resolve, reject) => {
-			const request = indexedDB.deleteDatabase(OFFLINE_DATABASE);
-			request.onsuccess = () => resolve();
-			request.onerror = () => reject(request.error);
-		});
+		try {
+			await writeOfflineRecords({
+				epoch: crypto.randomUUID(),
+				partition: undefined,
+			});
+		} finally {
+			await new Promise<void>((resolve, reject) => {
+				const request = indexedDB.deleteDatabase(OFFLINE_DATABASE);
+				request.onsuccess = () => resolve();
+				request.onerror = () => reject(request.error);
+			});
+		}
 	} finally {
 		for (const name of await caches.keys())
 			if (name.startsWith("remit-content-")) await caches.delete(name);
@@ -235,7 +224,9 @@ async function storeContent(
 ) {
 	const cache = await caches.open(contentCacheName(partition));
 	await cache.put(key, response.clone());
-	await writeOfflineRecord(`part:${partition.generation}:${key}`, { mime });
+	await writeOfflineRecords({
+		[`part:${partition.generation}:${key}`]: { mime },
+	});
 }
 
 type ContentCommits = {
