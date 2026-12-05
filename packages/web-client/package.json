@@ -16,7 +16,7 @@
 		"./pwa": "./src/lib/pwa-update.ts",
 		"./offline": "./src/lib/offline.ts",
 		"./route-ids": "./src/route-ids.gen.ts",
-		"./client-errors": "./src/lib/client-error-beacon.ts"
+		"./client-errors": "./src/lib/client-errors.ts"
 	},
 	"scripts": {
 		"dev": "vite",
@@ -166,8 +166,8 @@
 				"default": "./dist/src/route-ids.gen.js"
 			},
 			"./client-errors": {
-				"types": "./dist/src/lib/client-error-beacon.d.ts",
-				"default": "./dist/src/lib/client-error-beacon.js"
+				"types": "./dist/src/lib/client-errors.d.ts",
+				"default": "./dist/src/lib/client-errors.js"
 			}
 		},
 		"files": [

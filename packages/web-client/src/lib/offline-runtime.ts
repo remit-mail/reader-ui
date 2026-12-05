@@ -23,7 +23,7 @@ import {
 	isUpdatePrepared,
 	registerUpdateBlocker,
 } from "./pwa-update";
-import { reportSignedOut, resetSignedOut } from "./signed-out";
+import { renewOrReportSignedOut, resetSignedOut } from "./signed-out";
 
 export interface OfflineOptions {
 	sessionUrl: string;
@@ -154,9 +154,10 @@ export class OfflineRuntime {
 		}
 		if (this.revoked) return false;
 		// The update reloads this document, so the check only renews a refused
-		// session and leaves storage and the verdict alone.
+		// session and leaves storage alone.
 		if (isUpdatePrepared()) {
-			if (!(await readSession(this.options.sessionUrl))) this.refuse();
+			const session = await readSession(this.options.sessionUrl);
+			if (!session && !this.revoked) this.refuse();
 			return false;
 		}
 		const wasVerified = this.state.verified;
@@ -234,8 +235,8 @@ export class OfflineRuntime {
 		return true;
 	}
 	private refuse() {
-		this.update({ session: { status: "signedOut" } });
-		if (navigator.onLine && !this.options.renewSession?.()) reportSignedOut();
+		this.update({ verified: false, session: { status: "signedOut" } });
+		renewOrReportSignedOut(this.options.renewSession);
 	}
 	/** Runs even while an update is prepared: the wipe holds the update. */
 	async removeDownloads(): Promise<void> {

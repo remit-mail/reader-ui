@@ -5,7 +5,7 @@ import {
 	offeredOffline,
 } from "./offline-runtime";
 import { readSession } from "./offline-store";
-import { reportSignedOut } from "./signed-out";
+import { renewOrReportSignedOut, reportSignedOut } from "./signed-out";
 
 let checking: Promise<void> | undefined;
 
@@ -13,8 +13,7 @@ const checkSession = (offered: OfflineOptions): void => {
 	checking ??= readSession(offered.sessionUrl)
 		.then(
 			(session) => {
-				if (session) return;
-				if (!(navigator.onLine && offered.renewSession?.())) reportSignedOut();
+				if (!session) renewOrReportSignedOut(offered.renewSession);
 			},
 			() => undefined,
 		)
@@ -36,6 +35,7 @@ export const escalate = (error: unknown): void => {
 		if (runtime.state.verified) void runtime.verify();
 		return;
 	}
+	if (!navigator.onLine) return;
 	const offered = offeredOffline();
 	if (!offered) {
 		reportSignedOut();

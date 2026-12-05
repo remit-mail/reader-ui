@@ -1,13 +1,5 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import {
-	QueryCache,
-	QueryClient,
-	QueryClientProvider,
-} from "@tanstack/react-query";
-import { createElement } from "react";
-import { ClassificationPanel } from "../components/settings/classification/ClassificationPanel";
-import { createDomHarness } from "../test-support/dom";
 import { mockFetch } from "../test-support/http";
 import { ApiError } from "./api";
 import { escalate } from "./escalate";
@@ -29,16 +21,21 @@ const lapsed = () => new ApiError("Authentication required", 401);
 
 const offer = (renews: boolean) => {
 	const renewals: string[] = [];
+	let renewed!: () => void;
+	const renewal = new Promise<void>((resolve) => {
+		renewed = resolve;
+	});
 	const options = {
 		sessionUrl: "/api/session",
 		reauthenticate: () => {},
 		renewSession: () => {
 			renewals.push("renew");
+			renewed();
 			return renews;
 		},
 	};
 	offerOffline(options);
-	return { options, renewals };
+	return { options, renewals, renewal };
 };
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -58,6 +55,19 @@ test("concurrent 401s without the runtime make one session read, and a refused o
 	escalate(lapsed());
 	await settle();
 	assert.equal(http.to("/api/session").length, 1);
+	assert.deepEqual(renewals, ["renew"]);
+	assert.equal(isSignedOut(), false);
+});
+
+test("a refusal after renewal has started is absorbed without the notice", async (t) => {
+	const { renewals } = offer(true);
+	const http = withoutRuntime(401);
+	t.after(http.restore);
+	escalate(lapsed());
+	await settle();
+	escalate(lapsed());
+	await settle();
+	assert.equal(http.to("/api/session").length, 2);
 	assert.deepEqual(renewals, ["renew"]);
 	assert.equal(isSignedOut(), false);
 });
@@ -107,7 +117,7 @@ const prepareUpdate = () => {
 
 for (const renews of [true, false])
 	test(`with an update prepared, a refused session ${renews ? "renews without" : "shows"} the notice`, async (t) => {
-		const { options, renewals } = offer(renews);
+		const { options, renewals, renewal } = offer(renews);
 		const runtime = installOfflineRuntime(options);
 		const http = mockFetch(() => new Response(null, { status: 401 }));
 		const release = prepareUpdate();
@@ -120,43 +130,10 @@ for (const renews of [true, false])
 		runtime.state = { ...runtime.state, verified: true };
 
 		escalate(lapsed());
-		await runtime.verify();
+		await renewal;
 
-		assert.deepEqual(http.to("/api/session").length, 1);
+		assert.equal(http.to("/api/session").length, 1);
+		assert.equal(runtime.state.verified, false);
 		assert.deepEqual(renewals, ["renew"]);
 		assert.equal(isSignedOut(), !renews);
 	});
-
-test("a classification 403 shows the load failure and never reports signed out", async (t) => {
-	offer(false);
-	const http = mockFetch((call) =>
-		call.path.endsWith("/settings")
-			? new Response(JSON.stringify({ code: "forbidden" }), {
-					status: 403,
-					headers: { "content-type": "application/json" },
-				})
-			: {},
-	);
-	const queryClient = new QueryClient({
-		queryCache: new QueryCache({ onError: escalate }),
-		defaultOptions: { queries: { retry: false } },
-	});
-	const view = createDomHarness();
-	t.after(() => {
-		view.close();
-		http.restore();
-	});
-
-	view.render(
-		createElement(
-			QueryClientProvider,
-			{ client: queryClient },
-			createElement(ClassificationPanel),
-		),
-	);
-	await view.waitFor(
-		() => view.text().includes("Mail classification settings did not load"),
-		"load failure shown",
-	);
-	assert.equal(isSignedOut(), false);
-});

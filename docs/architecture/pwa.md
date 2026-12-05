@@ -136,12 +136,12 @@ The host contract for C2 is:
   false. With downloads on, a 401 starts a check only while the session is
   verified; one in flight or just refused absorbs it. The check's refused
   branch calls `offline.renewSession` once. While an update is prepared, the
-  check reads only the session and renews a refused one. A browser that
+  check reads only the session, clears the verdict and renews a refused one. Once a renewal starts, the document absorbs every later refusal. A browser that
   answered No, or has not chosen, has no runtime: concurrent 401s share one read of `sessionUrl`. A refused read calls
   `offline.renewSession`; a read that still returns a partition, or throws,
   leaves the error with its owner. `renewSession` leaves the document to renew
   from the login session and returns whether it left; the host's reload guard
-  decides. A 403 refuses one resource and never shows the notice. A write while
+  decides. A classification 403 refuses one resource and never shows the notice. A write while
   unverified awaits the shared check and fails visibly ("Session unverified")
   before any renewal leaves. Offline nothing renews. The shared account-provider boundary wipes downloads before sign-out, including
   offline logout. The host sign-out callback only clears credentials/navigates;

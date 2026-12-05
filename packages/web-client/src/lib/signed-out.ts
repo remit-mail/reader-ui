@@ -9,11 +9,24 @@ type SignedOutListener = (signedOut: boolean) => void;
 
 const listeners = new Set<SignedOutListener>();
 let signedOut = false;
+let renewing = false;
 
 export const reportSignedOut = (): void => {
 	if (signedOut) return;
 	signedOut = true;
 	for (const listener of listeners) listener(true);
+};
+
+/**
+ * A renewal leaves the document, so every refusal after it starts belongs to
+ * the document being left and is absorbed. Offline nothing renews.
+ */
+export const renewOrReportSignedOut = (
+	renewSession: (() => boolean) | undefined,
+): void => {
+	if (renewing || !navigator.onLine) return;
+	renewing = renewSession?.() ?? false;
+	if (!renewing) reportSignedOut();
 };
 
 export const isSignedOut = (): boolean => signedOut;
@@ -30,5 +43,6 @@ export const subscribeSignedOut = (
 /** Forgets a reported sign-out, once the reader is signing back in. */
 export const resetSignedOut = (): void => {
 	signedOut = false;
+	renewing = false;
 	for (const listener of listeners) listener(false);
 };
