@@ -158,19 +158,31 @@ export const refreshOff = async (): Promise<boolean> => {
 };
 
 /**
- * A new `epoch` and no `partition` fail every fence even when the delete then
- * fails; the delete runs even when that write fails, as on a full disk. An
- * empty browser ends with no database. The caller holds the storage lock.
+ * Clearing every record but a new `epoch` fails every fence and leaves no
+ * mail even when the delete then fails; the delete runs even when that write
+ * fails, as on a full disk. An absent database already fails every fence, so
+ * a browser without one gets none. The caller holds the storage lock.
  * Content caches go in `finally`, so any failure still clears them.
  */
 export const clearOffline = async (): Promise<void> => {
 	await refreshOff(); // carries a format-2 opt-out out before the delete
 	try {
 		try {
-			await writeOfflineRecords({
-				epoch: crypto.randomUUID(),
-				partition: undefined,
-			});
+			const db = await database(false);
+			if (db)
+				try {
+					await new Promise<void>((resolve, reject) => {
+						const tx = db.transaction("data", "readwrite");
+						const store = tx.objectStore("data");
+						store.clear();
+						store.put(crypto.randomUUID(), "epoch");
+						tx.oncomplete = () => resolve();
+						tx.onabort = () => reject(tx.error);
+						tx.onerror = () => reject(tx.error);
+					});
+				} finally {
+					db.close();
+				}
 		} finally {
 			await new Promise<void>((resolve, reject) => {
 				const request = indexedDB.deleteDatabase(OFFLINE_DATABASE);

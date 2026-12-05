@@ -220,11 +220,31 @@ test("the page skips its storage check only on a response the worker marked", as
 
 test("a worker save through the fence after a wipe whose database delete fails stores nothing", async () => {
 	await bind(tenantA);
+	await writeOfflineRecords({
+		"api:gen-a:/api/messages/m": { body: "mail" },
+		"part:gen-a:/content/m/html": { mime: "text/html" },
+	});
 	mock.method(indexedDB, "deleteDatabase", () => {
 		throw new DOMException("Download removal failed", "UnknownError");
 	});
 	await assert.rejects(wipeDownloads(), /Download removal failed/);
 	mock.restoreAll();
+	const keys = await new Promise<IDBValidKey[]>((resolve, reject) => {
+		const open = indexedDB.open("remit-offline");
+		open.onsuccess = () => {
+			const request = open.result
+				.transaction("data")
+				.objectStore("data")
+				.getAllKeys();
+			request.onsuccess = () => {
+				open.result.close();
+				resolve(request.result);
+			};
+			request.onerror = () => reject(request.error);
+		};
+		open.onerror = () => reject(open.error);
+	});
+	assert.deepEqual(keys, ["epoch"]);
 	let saves = 0;
 
 	await assert.rejects(
@@ -235,6 +255,16 @@ test("a worker save through the fence after a wipe whose database delete fails s
 	);
 	assert.equal(saves, 0);
 	await wipeDownloads();
+
+	mock.method(indexedDB, "deleteDatabase", () => {
+		throw new DOMException("Download removal failed", "UnknownError");
+	});
+	await assert.rejects(wipeDownloads(), /Download removal failed/);
+	mock.restoreAll();
+	assert.deepEqual(
+		(await indexedDB.databases()).map(({ name }) => name),
+		[],
+	);
 });
 
 test("a wipe on a full disk still deletes the database and the content caches", async () => {
