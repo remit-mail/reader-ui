@@ -47,8 +47,7 @@ export const createAppRouter = (
 	// and matches the current location even before the provider mounts.
 	setRouteSource(
 		() =>
-			router.getMatchedRoutes(router.latestLocation.pathname).foundRoute?.id ??
-			"__root__",
+			router.getMatchedRoutes(router.latestLocation.pathname).foundRoute?.id,
 	);
 
 	router.subscribe("onResolved", (event) => {

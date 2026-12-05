@@ -989,9 +989,6 @@ try {
 		signIn: (value) => {
 			signedIn = value;
 		},
-		setSessionStatus: (status) => {
-			sessionStatus = status;
-		},
 		signOuts: () => signOuts,
 		holdSignOut: () => {
 			const arrived = Promise.withResolvers<void>();

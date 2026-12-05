@@ -287,42 +287,17 @@ const attachment = async (
 };
 const contentCache = (partition: Partition) =>
 	`remit-content-v${partition.format}-${encodeURIComponent(partition.key)}-${partition.generation}`;
-/** The error beacon as the network sees it: each report body, with its referrer. */
+/** The error beacon as the network sees it: each report body. */
 type ClientError = Record<string, unknown>;
 const isClientError = (request: Request) =>
 	new URL(request.url()).pathname === "/api/client-errors" &&
 	!request.serviceWorker();
 const watchClientErrors = (context: BrowserContext, sent: ClientError[]) =>
 	context.on("request", (request) => {
-		if (isClientError(request))
-			sent.push({
-				...request.postDataJSON(),
-				referer: request.headers().referer,
-			});
+		if (isClientError(request)) sent.push(request.postDataJSON());
 	});
 const nextClientError = (context: BrowserContext) =>
 	context.waitForEvent("request", isClientError);
-/** The pending expiry report in the mail database; a `seed` is written first. */
-const keptReport = (page: Page, seed?: ClientError) =>
-	page.evaluate(async (seed) => {
-		const request = indexedDB.open("remit-offline", 1);
-		const db = await new Promise<IDBDatabase>((resolve, reject) => {
-			request.onsuccess = () => resolve(request.result);
-			request.onerror = () => reject(request.error);
-		});
-		try {
-			return await new Promise((resolve, reject) => {
-				const store = db.transaction("data", "readwrite").objectStore("data");
-				const done = seed
-					? store.put(seed, "signed-out-report")
-					: store.get("signed-out-report");
-				done.onsuccess = () => resolve(seed ?? done.result ?? null);
-				done.onerror = () => reject(done.error);
-			});
-		} finally {
-			db.close();
-		}
-	}, seed);
 const seedStore = (
 	page: Page,
 	records: [string, unknown][],
@@ -436,6 +411,8 @@ export async function testOfflineReading(
 ): Promise<void> {
 	const profile = mkdtempSync(join(tmpdir(), "remit-offline-profile-"));
 	const clientErrors: ClientError[] = [];
+	const contentFailures = () =>
+		clientErrors.filter(({ kind }) => kind === "offlineContent");
 	const launch = async (offline = false) => {
 		const context = await chromium.launchPersistentContext(profile, {
 			headless: true,
@@ -915,9 +892,6 @@ export async function testOfflineReading(
 		controls.setSession("tenant-a", 401);
 		await page.evaluate(() => window.pwaTest.offline()!.verify());
 		assert.equal(await sessionStatus(), "signedOut");
-		// The refusal waits on the device; the endpoint sits behind the session.
-		const refused = await keptReport(page);
-		assert.equal(clientErrors.length, 0);
 		await page.getByRole("alertdialog").waitFor();
 		await page
 			.getByRole("button", { name: "Continue reading downloaded mail" })
@@ -933,47 +907,16 @@ export async function testOfflineReading(
 			window.pwaTest.reauthentications = 0;
 		});
 		controls.setSession("tenant-a");
-		const returned = nextClientError(context);
 		await page.evaluate(() => window.pwaTest.offline()!.verify());
 		assert.equal(await sessionStatus(), "ready");
-		await returned;
-		// One report, the first refusal's, with the leaf route id and no path.
-		const version = await page.evaluate(() => window.pwaTest.version);
-		assert.deepEqual(clientErrors, [
-			{
-				kind: "signedOut",
-				route: "/downloads/$messageId",
-				status: 401,
-				buildCommit: version,
-				clientTime: (refused as ClientError).clientTime,
-				referer: `${origin}/`,
-			},
-		]);
-		assert.equal(await keptReport(page), null);
-		// A kept report stays over a later refusal: an Access redirect, status 0.
-		const earlier = {
-			kind: "signedOut",
-			route: "/downloads",
-			status: 403,
-			buildCommit: version,
-			clientTime: "2026-01-01T00:00:00.000Z",
-		};
-		await keptReport(page, earlier);
 		controls.setSession("tenant-a", 302);
 		await page.evaluate(() => window.pwaTest.offline()?.verify());
 		assert.equal(await sessionStatus(), "signedOut");
-		assert.deepEqual(await keptReport(page), earlier);
 		controls.setSession("tenant-a");
-		const again = nextClientError(context);
 		await page.evaluate(() => window.pwaTest.offline()?.verify());
 		await page.waitForFunction(
 			() => !!window.pwaTest.offline()?.state.verified,
 		);
-		await again;
-		assert.deepEqual(clientErrors.at(-1), {
-			...earlier,
-			referer: `${origin}/`,
-		});
 		// Access lapses while composing: one session check and one renewal, no
 		// notice, and the typed text is back in the composer and on the server.
 		await page.evaluate(() => localStorage.setItem("pwa-renew", "yes"));
@@ -993,7 +936,6 @@ export async function testOfflineReading(
 					? editor.value
 					: (editor?.textContent ?? "");
 			}, body);
-		const renewedReport = nextClientError(context);
 		controls.setLapsed(true);
 		await page.locator(body).first().click();
 		await page.keyboard.type(" Typed while the session lapsed.");
@@ -1016,20 +958,6 @@ export async function testOfflineReading(
 		assert.equal(controls.lapsedSessionChecks(), 1);
 		assert.deepEqual(controls.renewals, ["/auth/renew"]);
 		assert.equal(await page.getByRole("alertdialog").count(), 0);
-		// The Access redirect is kept across the renewal and sent on return.
-		await renewedReport;
-		assert.deepEqual(
-			clientErrors
-				.slice(2)
-				.map(({ kind, status, route }) => ({ kind, status, route })),
-			[
-				{
-					kind: "signedOut",
-					status: 0,
-					route: "/mail/outbox/compose/{-$outboxMessageId}",
-				},
-			],
-		);
 		assert.match(await bodyText(), /Typed while the session lapsed\./);
 		assert.match(controls.draftText(), /Typed while the session lapsed\./);
 		// Renewal refused: the host guard already renewed this tab. A save the
@@ -1071,7 +999,7 @@ export async function testOfflineReading(
 		);
 		await imagesReady(page);
 		await recordOfflineReports(page);
-		const contentReport = nextClientError(context);
+		const lookupReport = nextClientError(context);
 		const readFailures = await page.evaluate(async () => {
 			const runtime = window.pwaTest.offline();
 			if (!runtime) throw new Error("Offline runtime did not start");
@@ -1104,14 +1032,33 @@ export async function testOfflineReading(
 			}
 		});
 		assert.deepEqual(readFailures, ["Cache read failed", "Image read failed"]);
-		// A failed cached read reports; the failed image read beside it does not.
-		await contentReport;
-		const contentFailures = () =>
-			clientErrors.filter(({ kind }) => kind === "offlineContent");
+		// The failed lookup of a downloaded part reports; the failed image read does not.
+		await lookupReport;
 		assert.deepEqual(
 			contentFailures().map(({ route, status }) => ({ route, status })),
 			[{ route: "/downloads/$messageId", status: undefined }],
 		);
+		// A cache hit whose body fails while the mail-part reader consumes it.
+		const bodyReport = nextClientError(context);
+		await page.evaluate(async () => {
+			const match = CacheStorage.prototype.match;
+			CacheStorage.prototype.match = async function (request, options) {
+				const hit = await match.call(this, request, options);
+				if (!hit || !String(request).includes("/content/old-mail/")) return hit;
+				CacheStorage.prototype.match = match;
+				const failing = new ReadableStream({
+					pull(controller) {
+						controller.error(
+							new DOMException("Body read failed", "NotReadableError"),
+						);
+					},
+				});
+				return new Response(failing, { headers: hit.headers });
+			};
+			await window.pwaTest.offline()?.refreshReading();
+		});
+		await bodyReport;
+		assert.equal(contentFailures().length, 2);
 		const imageQuotaFailure = await page.evaluate(async () => {
 			const runtime = window.pwaTest.offline()!;
 			const put = IDBObjectStore.prototype.put;
@@ -1381,10 +1328,6 @@ export async function testOfflineReading(
 		await page
 			.getByRole("link", { name: "Old retained mail", exact: true })
 			.waitFor();
-		controls.setSession("tenant-a", 401);
-		await page.evaluate(() => window.pwaTest.offline()?.verify());
-		assert.ok(await keptReport(page), "the refusal is kept for tenant-a");
-		const beforeTenantChange = clientErrors.length;
 		controls.setSession("tenant-b");
 		await page.evaluate(() => window.pwaTest.offline()!.verify());
 		await page.waitForFunction(
@@ -1404,16 +1347,14 @@ export async function testOfflineReading(
 		await page.waitForFunction(
 			() => window.pwaTest.offline()?.state.partition?.key === "tenant-b",
 		);
-		assert.equal(await keptReport(page), null);
+		// The failed Cache write and image reads since then said nothing.
+		assert.equal(contentFailures().length, 2);
 		assert.equal(
 			await page
 				.getByRole("link", { name: "Old retained mail", exact: true })
 				.count(),
 			0,
 		);
-		// The tenant change dropped the refusal, and no failed write said offlineContent.
-		assert.equal(clientErrors.length, beforeTenantChange);
-		assert.equal(contentFailures().length, 1);
 
 		// Delivery advances the round stamp without reporting mailbox UID growth.
 		await page.goto(
@@ -1505,7 +1446,6 @@ const download = async (page: Page, origin: string) => {
 
 export interface ChoiceServer {
 	signIn(signedIn: boolean): void;
-	setSessionStatus(status: number): void;
 	signOuts(): number;
 	/** Holds the next sign-out response; resolves once it arrives. */
 	holdSignOut(): { arrived: Promise<void>; release(): void };
@@ -1524,10 +1464,8 @@ export async function testOfflineChoice(
 		await page.goto(url);
 		return page;
 	};
-	const clientErrors: ClientError[] = [];
 	const launch = async () => {
 		const context = await browser.newContext({ serviceWorkers: "allow" });
-		watchClientErrors(context, clientErrors);
 		await context.addInitScript(() => {
 			localStorage.setItem("pwa-offline-test", "yes");
 			localStorage.setItem("pwa-auth", "better");
@@ -1630,11 +1568,6 @@ export async function testOfflineChoice(
 		await toggle(optIn);
 		await verified(optIn);
 		await download(optIn, origin);
-		// The opted-in tab met an expired session and keeps its one report.
-		server.setSessionStatus(401);
-		await optIn.evaluate(() => window.pwaTest.offline()?.verify());
-		server.setSessionStatus(200);
-		assert.ok(await keptReport(optIn), "the refusal is kept");
 		let signOuts = server.signOuts();
 		await clickSignOut(page);
 		await signedOut(page);
@@ -1643,12 +1576,10 @@ export async function testOfflineChoice(
 		assert.equal(await page.evaluate(() => !!window.pwaTest.offline()), false);
 		await page.close();
 
-		// 5. The setting off and on, with both stores populated. The sign-out's
-		// wipe took the kept report, so signing back in sends nothing.
+		// 5. The setting off and on, with both stores populated.
 		await signBackIn(optIn);
 		await verified(optIn);
 		await download(optIn, origin);
-		assert.deepEqual(clientErrors, []);
 		await toggle(optIn);
 		await wiped(optIn);
 		assert.equal(await choice(optIn), "no");

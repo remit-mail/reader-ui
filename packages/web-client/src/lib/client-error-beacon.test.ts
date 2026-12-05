@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { ApiError } from "./api";
-import { sendKeptReport, setRouteSource } from "./client-error-beacon";
+import { setRouteSource } from "./client-error-beacon";
 import { __resetFatalError, reportFatalError } from "./fatal-error";
 
 const originalFetch = globalThis.fetch;
@@ -43,30 +43,9 @@ describe("client error beacon", () => {
 		assert.ok(!Number.isNaN(Date.parse(clientTime)));
 	});
 
-	test("a kept expiry report sends only its allowlisted fields", () => {
-		sendKeptReport({
-			kind: "escalated",
-			route: "/downloads/$messageId",
-			status: 0,
-			buildCommit: "dev",
-			clientTime: "2026-12-01T08:00:00.000Z",
-			url: "https://mail.example/downloads/secret-id",
-		} as Parameters<typeof sendKeptReport>[0]);
-
-		assert.deepEqual(bodies(), [
-			{
-				kind: "signedOut",
-				route: "/downloads/$messageId",
-				status: 0,
-				buildCommit: "dev",
-				clientTime: "2026-12-01T08:00:00.000Z",
-			},
-		]);
-	});
-
-	test("a malformed kept record is dropped", () => {
-		sendKeptReport({ route: 7, status: 401, buildCommit: "dev" });
-		sendKeptReport(undefined);
+	test("no route id, no report", () => {
+		setRouteSource(() => undefined);
+		reportFatalError(new ApiError("Not found", 404));
 
 		assert.equal(sent.length, 0);
 	});

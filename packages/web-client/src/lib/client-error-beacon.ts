@@ -8,32 +8,34 @@ import { APP_SHA } from "./app-info";
  * a query or a message.
  */
 export interface ClientErrorReport {
-	kind: "escalated" | "signedOut" | "offlineContent";
+	kind: "escalated" | "offlineContent";
 	route: string;
 	status?: number;
 	buildCommit: string;
 	clientTime: string;
 }
 
-let leafRoute = (): string => "__root__";
+let leafRoute = (): string | undefined => undefined;
 
 /** The app router names the leaf route of the current location, read when a report is made. */
-export const setRouteSource = (source: () => string): void => {
+export const setRouteSource = (source: () => string | undefined): void => {
 	leafRoute = source;
 };
 
-export const describeClientError = (
+/** Sends nothing where no route matches: the Worker accepts only route ids. */
+export const reportClientError = (
 	kind: ClientErrorReport["kind"],
 	status?: number,
-): ClientErrorReport => ({
-	kind,
-	route: leafRoute(),
-	status,
-	buildCommit: APP_SHA,
-	clientTime: new Date().toISOString(),
-});
-
-export const sendClientError = (report: ClientErrorReport): void => {
+): void => {
+	const route = leafRoute();
+	if (route === undefined) return;
+	const report: ClientErrorReport = {
+		kind,
+		route,
+		status,
+		buildCommit: APP_SHA,
+		clientTime: new Date().toISOString(),
+	};
 	// Best effort: a host without the endpoint answers 404, and an offline
 	// device rejects. Neither is retried or becomes an error of its own.
 	void fetch(`${getRuntimeConfig().apiUrl}/client-errors`, {
@@ -46,28 +48,12 @@ export const sendClientError = (report: ClientErrorReport): void => {
 	}).catch(() => undefined);
 };
 
-export const reportClientError = (
-	kind: ClientErrorReport["kind"],
-	status?: number,
-): void => sendClientError(describeClientError(kind, status));
-
-/** Sends a stored expiry report field by field; a malformed record is dropped. */
-export const sendKeptReport = (
-	kept: Partial<Record<keyof ClientErrorReport, unknown>> | undefined,
-): void => {
-	const { route, status, buildCommit, clientTime } = kept ?? {};
-	if (
-		typeof route !== "string" ||
-		typeof buildCommit !== "string" ||
-		typeof clientTime !== "string" ||
-		typeof status !== "number"
-	)
-		return;
-	sendClientError({
-		kind: "signedOut",
-		route,
-		status,
-		buildCommit,
-		clientTime,
-	});
+/** A read of downloaded mail: a failure reports `offlineContent` and stays the caller's. */
+export const readDownloadedMail = async <T>(read: Promise<T>): Promise<T> => {
+	try {
+		return await read;
+	} catch (error) {
+		reportClientError("offlineContent");
+		throw error;
+	}
 };

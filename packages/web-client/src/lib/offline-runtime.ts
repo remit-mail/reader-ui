@@ -4,18 +4,12 @@ import type {
 	Persister,
 } from "@tanstack/react-query-persist-client";
 import { syncBackgroundRefresh } from "./background-refresh";
-import {
-	describeClientError,
-	reportClientError,
-	sendKeptReport,
-} from "./client-error-beacon";
 import { externalImageBytes, requestExternalImage } from "./external-image";
 import { readOfflineChoice, wipeDownloads } from "./offline-choice";
 import { OFFLINE_ERROR_EVENT, OfflineUnavailableError } from "./offline-error";
 import {
 	clearOffline,
 	commitOffline,
-	currentPartition,
 	downloadPart,
 	OFFLINE_FORMAT,
 	offlineRecord,
@@ -55,8 +49,6 @@ export interface OfflineState {
 	quota?: number;
 	persistent?: boolean;
 }
-/** Lives in the mail database, so every wipe removes it. */
-const SIGNED_OUT_REPORT = "signed-out-report";
 const formatChanged = () =>
 	new Error(
 		"Offline storage format changed. Remove downloads before continuing.",
@@ -186,10 +178,7 @@ export class OfflineRuntime {
 			await this.revokeMemory();
 			return false;
 		}
-		const session = await readSession(
-			this.options.sessionUrl,
-			(status) => observed && this.keepSignedOutReport(observed, status),
-		);
+		const session = await readSession(this.options.sessionUrl);
 		if (this.revoked) return false;
 		if (!session) {
 			this.update({ session: { status: "signedOut" } });
@@ -207,7 +196,7 @@ export class OfflineRuntime {
 			this.options.reauthenticate();
 			return false;
 		}
-		const { partition, kept } = await storageLock(async () => {
+		const partition = await storageLock(async () => {
 			if ((await offlineRecord<string>("epoch")) !== epoch)
 				throw new Error("Downloads were removed while verifying identity");
 			const current = await offlineRecord<Partition>("partition");
@@ -224,33 +213,16 @@ export class OfflineRuntime {
 				epoch,
 			};
 			await writeOfflineRecord("partition", next);
-			// The original partition is back: this tab claims the expiry report.
-			const kept = await offlineRecord<object>(SIGNED_OUT_REPORT);
-			if (kept) await writeOfflineRecord(SIGNED_OUT_REPORT, undefined);
-			return { partition: next, kept };
+			return next;
 		});
 		if (this.revoked) return false;
 		this.update({ partition, verified: true, session: { status: "ready" } });
 		resetSignedOut();
-		sendKeptReport(kept);
 		if (!wasVerified) window.dispatchEvent(new Event("remit:session-verified"));
 		void syncBackgroundRefresh(partition, this.options.sessionUrl).catch(
 			this.report,
 		);
 		return true;
-	}
-	/**
-	 * Keeps the first expiry report in the partition it happened in, fenced like
-	 * verification, so the wipe of sign-out or a tenant change removes it. A
-	 * failed save never stops the refusal from renewing or showing the notice.
-	 */
-	private keepSignedOutReport(partition: Partition, status: number) {
-		const report = describeClientError("signedOut", status);
-		return storageLock(async () => {
-			if (!(await currentPartition(partition))) return;
-			if (await offlineRecord(SIGNED_OUT_REPORT)) return;
-			await writeOfflineRecord(SIGNED_OUT_REPORT, report);
-		}).catch(this.report);
 	}
 	/** Runs even while an update is prepared: the wipe holds the update. */
 	async removeDownloads(): Promise<void> {
@@ -279,17 +251,11 @@ export class OfflineRuntime {
 		await requirePartition(partition);
 		return partition;
 	}
-	/** `cachedContent` marks a read of a downloaded mail part, which also reaches the error beacon. */
-	async commit<T>(
-		partition: Partition,
-		work: () => Promise<T>,
-		cachedContent = false,
-	): Promise<T> {
+	async commit<T>(partition: Partition, work: () => Promise<T>): Promise<T> {
 		try {
 			return await commitOffline(partition, work);
 		} catch (error) {
 			this.report(error);
-			if (cachedContent) reportClientError("offlineContent");
 			if (error instanceof DOMException)
 				throw new OfflineUnavailableError(error.message, error);
 			throw error;

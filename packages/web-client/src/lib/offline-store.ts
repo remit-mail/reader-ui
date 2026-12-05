@@ -1,5 +1,6 @@
 import type { Query } from "@tanstack/react-query";
 import type { PersistedClient } from "@tanstack/react-query-persist-client";
+import { readDownloadedMail } from "./client-error-beacon";
 import { taggedFetch } from "./network-error";
 import { OfflineUnavailableError } from "./offline-error";
 /** Independent of shell/build versions. A stored partition of another format is wiped at startup. */
@@ -19,10 +20,8 @@ export interface Refresh {
 	sessionUrl: string;
 }
 
-/** A refusal is `null`; `refused` first hears its status, 0 for an Access redirect. */
 export async function readSession(
 	url: string,
-	refused: (status: number) => unknown = () => undefined,
 ): Promise<{ partitionKey: string } | null> {
 	const response = await fetch(url, {
 		cache: "no-store",
@@ -34,10 +33,8 @@ export async function readSession(
 		response.status === 401 ||
 		response.status === 403 ||
 		response.type === "opaqueredirect"
-	) {
-		await refused(response.status);
+	)
 		return null;
-	}
 	if (
 		response.status !== 200 ||
 		response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
@@ -190,12 +187,8 @@ async function readContent(partition: Partition, key: string, mime: string) {
 	const saved = await offlineRecord<{ mime: string }>(
 		`part:${partition.generation}:${key}`,
 	);
-	if (saved?.mime !== mime) return undefined;
-	const cached = await caches.match(key, {
-		cacheName: contentCacheName(partition),
-	});
-	// The bytes are read here, so a failed read fails the cached read itself.
-	return cached && new Response(await cached.blob(), cached);
+	if (saved?.mime === mime)
+		return caches.match(key, { cacheName: contentCacheName(partition) });
 }
 
 async function storeContent(
@@ -210,11 +203,7 @@ async function storeContent(
 }
 
 type ContentCommits = {
-	commit<T>(
-		partition: Partition,
-		work: () => Promise<T>,
-		cachedContent?: boolean,
-	): Promise<T>;
+	commit<T>(partition: Partition, work: () => Promise<T>): Promise<T>;
 	write<T>(partition: Partition, work: () => Promise<T>): Promise<T>;
 };
 
@@ -226,12 +215,13 @@ export async function downloadPart(
 	commits: ContentCommits,
 ): Promise<Response> {
 	const key = contentCacheKey(url);
-	const cached = await commits.commit(
-		partition,
-		() => readContent(partition, key, mime),
-		true,
+	// The lookup runs after the partition fence, and the body is read after the
+	// lock is released, so a fence rejection never reports and no read holds it.
+	const cached = await commits.commit(partition, () =>
+		readDownloadedMail(readContent(partition, key, mime)),
 	);
-	if (cached) return cached;
+	if (cached)
+		return new Response(await readDownloadedMail(cached.blob()), cached);
 	const response = await network();
 	if (admitContent(response, mime, partition))
 		await commits.write(partition, () =>
