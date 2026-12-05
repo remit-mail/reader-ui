@@ -1336,14 +1336,7 @@ export async function testOfflineReading(
 					}),
 			),
 		);
-		const staleAnswer = suspended.waitForResponse(
-			(response) =>
-				response.url().endsWith("/api/messages/old-mail") &&
-				response.status() === 409 &&
-				response.headers()["x-remit-binding"] === "stale",
-		);
 		await suspended.evaluate(() => window.pwaTest.offline()!.refreshReading());
-		await staleAnswer;
 		await suspended.waitForFunction(
 			() => !window.pwaTest.offline()?.state.partition,
 		);

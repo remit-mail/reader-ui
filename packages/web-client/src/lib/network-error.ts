@@ -63,14 +63,17 @@ const isDeliberateAbort = (error: unknown): boolean =>
  * `redirect` in `init` overrides the one on a `Request` input, which is what
  * the generated client passes.
  */
+export const sessionRedirectAs401 = (response: Response): Response =>
+	response.type === "opaqueredirect"
+		? new Response(null, { status: 401 })
+		: response;
+
 export const taggedFetch: typeof fetch = async (input, init) => {
 	const startedAt = performance.now();
 	try {
-		const received = await fetch(input, { ...init, redirect: "manual" });
-		const response =
-			received.type === "opaqueredirect"
-				? new Response(null, { status: 401 })
-				: received;
+		const response = sessionRedirectAs401(
+			await fetch(input, { ...init, redirect: "manual" }),
+		);
 		recordRequest({
 			input,
 			init,

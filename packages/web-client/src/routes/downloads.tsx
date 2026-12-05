@@ -23,6 +23,7 @@ function Downloads() {
 		queryFn: listDownloads,
 		enabled: offline && controlled,
 		networkMode: "always",
+		staleTime: 0,
 	});
 	return (
 		<div className="flex h-full flex-col gap-4 overflow-auto p-4">

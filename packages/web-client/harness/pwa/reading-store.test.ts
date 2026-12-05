@@ -291,7 +291,39 @@ test("a 200 from another tenant is refused without reading storage", async () =>
 	const { response } = await respond(tenantA);
 	assert.equal(response.status, 409);
 	assert.equal(response.headers.get("x-remit-binding"), "stale");
+	mock.method(
+		globalThis,
+		"fetch",
+		async () =>
+			new Response("gone", { status: 404, headers: json("b").headers }),
+	);
+	assert.equal((await respond(tenantA)).response.status, 409);
+	mock.method(
+		globalThis,
+		"fetch",
+		async () => new Response(null, { status: 401 }),
+	);
+	const refused = (await respond(tenantA)).response;
+	assert.equal(refused.status, 401);
+	assert.equal(refused.headers.get("x-remit-binding"), "checked");
 	assert.equal(opens.mock.callCount(), 0);
 	mock.restoreAll();
 	await wipeDownloads();
+});
+
+test("an expired session's redirect reaches the page as a 401, not a stored reading", async () => {
+	await bind(tenantA);
+	mock.method(globalThis, "fetch", async () => json("a"));
+	await (await respond(tenantA)).saved;
+	mock.method(globalThis, "fetch", async () =>
+		Object.defineProperty(new Response(null), "type", {
+			value: "opaqueredirect",
+		}),
+	);
+	const { response } = await respond(tenantA);
+	assert.equal(response.status, 401);
+	assert.equal(response.headers.get("x-remit-binding"), "checked");
+	assert.equal(await response.text(), "");
+	await wipeDownloads();
+	mock.restoreAll();
 });

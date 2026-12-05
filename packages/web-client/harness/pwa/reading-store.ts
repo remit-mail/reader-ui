@@ -1,15 +1,16 @@
 import { safeJsonParse } from "../../src/lib/json";
+import { sessionRedirectAs401 } from "../../src/lib/network-error";
+import { OfflineUnavailableError } from "../../src/lib/offline-error";
 import {
 	BINDING_HEADER,
 	type Binding,
-	currentPartition,
+	commitOffline,
 	database,
 	isReadingRequest,
 	PARTITION_HEADER,
 	type Partition,
 	SAVE_FAILED,
 	samePartition,
-	storageLock,
 	writeOfflineRecord,
 } from "../../src/lib/offline-store";
 
@@ -47,21 +48,19 @@ export const admitReading = (response: Response): boolean =>
 	response.headers.get("content-type")?.split(";")[0].trim() ===
 		"application/json";
 
-/** Reads the body outside the lock; false when the binding was revoked and nothing was written. */
+/** Reads the body outside the lock, then commits only if the binding survived. */
 export async function saveReading(
 	binding: Binding,
 	url: string,
 	response: Response,
-): Promise<boolean> {
+): Promise<void> {
 	const reading: Reading = {
 		body: await response.text(),
 		type: response.headers.get("content-type") ?? "",
 	};
-	return storageLock(async () => {
-		if (!(await currentPartition(binding))) return false;
-		await writeOfflineRecord(readingKey(binding, url), reading);
-		return true;
-	});
+	await commitOffline(binding, () =>
+		writeOfflineRecord(readingKey(binding, url), reading),
+	);
 }
 
 /**
@@ -146,23 +145,26 @@ async function respondBound(
 		return listDownloads(binding);
 	let response: Response;
 	try {
-		response = await fetch(request);
+		response = sessionRedirectAs401(await fetch(request));
 	} catch (error) {
 		const stored = await readReading(binding, request.url);
 		if (!stored || request.signal.aborted) throw error;
 		return stored;
 	}
-	// Provenance only; the binding is checked when the save commits.
-	if (
-		response.status === 200 &&
-		response.headers.get(PARTITION_HEADER) !== binding.key
-	)
+	// Provenance only; the binding is checked when the save commits. An auth
+	// refusal carries no partition header and passes to the page.
+	const partition = response.headers.get(PARTITION_HEADER);
+	if (partition === null ? response.status === 200 : partition !== binding.key)
 		return stale();
 	if (admitReading(response))
 		waitUntil(
-			saveReading(binding, request.url, response.clone()).then(
-				(saved) => (saved ? undefined : tell(OFFLINE_REVOKED)),
-				() => tell(SAVE_FAILED),
+			saveReading(binding, request.url, response.clone()).catch(
+				(error: unknown) =>
+					tell(
+						error instanceof OfflineUnavailableError
+							? OFFLINE_REVOKED
+							: SAVE_FAILED,
+					),
 			),
 		);
 	// The page skips its own storage check only on a response marked here.
