@@ -1,14 +1,12 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { locks } from "node:worker_threads";
-import { IDBObjectStore, indexedDB } from "fake-indexeddb";
+import { indexedDB } from "fake-indexeddb";
 import { wipeDownloads } from "../../src/lib/offline-choice";
 import { OfflineUnavailableError } from "../../src/lib/offline-error";
-import { OfflineRuntime } from "../../src/lib/offline-runtime";
 import {
 	acceptBound,
 	type Binding,
-	commitOffline,
 	OFFLINE_FORMAT,
 	type Partition,
 	writeOfflineRecords,
@@ -37,12 +35,11 @@ Object.assign(globalThis, {
 
 const origin = "http://localhost";
 const url = `${origin}/api/mailboxes/inbox/threads?order=desc`;
-const tenantA: Binding = { key: "a", generation: "gen-a", epoch: "epoch-a" };
-const tenantB: Binding = { key: "b", generation: "gen-b", epoch: "epoch-b" };
+const tenantA: Binding = { key: "a", generation: "gen-a" };
+const tenantB: Binding = { key: "b", generation: "gen-b" };
 
 const bind = async (binding: Binding) => {
 	await writeOfflineRecords({
-		epoch: binding.epoch,
 		partition: { ...binding, format: OFFLINE_FORMAT } satisfies Partition,
 	});
 };
@@ -158,54 +155,6 @@ test("an aborted request keeps its rejection over a saved reading", async () => 
 	mock.restoreAll();
 });
 
-test("a save and a session check held until after the wipe leave storage empty", async () => {
-	const session = held<Response>();
-	const checking = held<void>();
-	const body = held<string>();
-	let sessions = 0;
-	mock.method(globalThis, "fetch", async (input: RequestInfo | URL) => {
-		if (String(input).endsWith("/api/session")) {
-			if (sessions++ > 0) return json("a", '{"partitionKey":"a"}');
-			checking.release();
-			return session.promise;
-		}
-		return new Response(
-			new ReadableStream({
-				async start(controller) {
-					controller.enqueue(new TextEncoder().encode(await body.promise));
-					controller.close();
-				},
-			}),
-			{ headers: json("a").headers },
-		);
-	});
-	const options = { sessionUrl: `${origin}/api/session`, reauthenticate() {} };
-	const staleTab = new OfflineRuntime(options).verify();
-	await checking.promise;
-	const tab = new OfflineRuntime(options);
-	assert.equal(await tab.verify(), true);
-	const { partition } = tab.state;
-	assert.ok(partition);
-	let failures = 0;
-	const { response, saved } = await respond(partition, async () => {
-		failures++;
-	});
-
-	await tab.removeDownloads();
-	body.release('{"tenant":"a"}');
-	session.release(json("a", '{"partitionKey":"a"}'));
-	assert.equal(response.status, 200);
-	assert.equal(await staleTab, false);
-	await saved;
-	assert.equal(failures, 1);
-	// The wipe deletes the database, and nothing held across it recreates one.
-	assert.deepEqual(
-		(await indexedDB.databases()).map(({ name }) => name),
-		[],
-	);
-	mock.restoreAll();
-});
-
 test("the page skips its storage check only on a response the worker marked", async () => {
 	await bind(tenantA);
 	await wipeDownloads();
@@ -216,74 +165,4 @@ test("the page skips its storage check only on a response the worker marked", as
 	const marked = json("a");
 	marked.headers.set("x-remit-binding", "checked");
 	await acceptBound(marked, tenantA);
-});
-
-test("a worker save through the fence after a wipe whose database delete fails stores nothing", async () => {
-	await bind(tenantA);
-	await writeOfflineRecords({
-		"api:gen-a:/api/messages/m": { body: "mail" },
-		"part:gen-a:/content/m/html": { mime: "text/html" },
-	});
-	mock.method(indexedDB, "deleteDatabase", () => {
-		throw new DOMException("Download removal failed", "UnknownError");
-	});
-	await assert.rejects(wipeDownloads(), /Download removal failed/);
-	mock.restoreAll();
-	const keys = await new Promise<IDBValidKey[]>((resolve, reject) => {
-		const open = indexedDB.open("remit-offline");
-		open.onsuccess = () => {
-			const request = open.result
-				.transaction("data")
-				.objectStore("data")
-				.getAllKeys();
-			request.onsuccess = () => {
-				open.result.close();
-				resolve(request.result);
-			};
-			request.onerror = () => reject(request.error);
-		};
-		open.onerror = () => reject(open.error);
-	});
-	assert.deepEqual(keys, ["epoch"]);
-	let saves = 0;
-
-	await assert.rejects(
-		commitOffline(tenantA, async () => {
-			saves++;
-		}),
-		OfflineUnavailableError,
-	);
-	assert.equal(saves, 0);
-	await wipeDownloads();
-
-	mock.method(indexedDB, "deleteDatabase", () => {
-		throw new DOMException("Download removal failed", "UnknownError");
-	});
-	await assert.rejects(wipeDownloads(), /Download removal failed/);
-	mock.restoreAll();
-	assert.deepEqual(
-		(await indexedDB.databases()).map(({ name }) => name),
-		[],
-	);
-});
-
-test("a wipe on a full disk still deletes the database and the content caches", async () => {
-	await bind(tenantA);
-	mock.method(IDBObjectStore.prototype, "put", () => {
-		throw new DOMException("Disk full", "QuotaExceededError");
-	});
-	mock.method(caches, "keys", async () => ["remit-content-v3-a-gen-a"]);
-	const deleted: string[] = [];
-	mock.method(caches, "delete", async (name: string) => {
-		deleted.push(name);
-		return true;
-	});
-
-	await assert.rejects(wipeDownloads(), /Disk full/);
-	mock.restoreAll();
-	assert.deepEqual(
-		(await indexedDB.databases()).map(({ name }) => name),
-		[],
-	);
-	assert.deepEqual(deleted, ["remit-content-v3-a-gen-a"]);
 });

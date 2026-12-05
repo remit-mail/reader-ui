@@ -14,17 +14,11 @@
 
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import {
-	MutationCache,
-	QueryCache,
-	QueryClient,
-	QueryClientProvider,
-} from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement } from "react";
 import { BulkRunProvider } from "../components/mail/BulkRunProvider";
 import { RoleAppointmentPromptProvider } from "../components/mail/RoleAppointmentPromptProvider";
 import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
-import { escalate } from "../lib/escalate";
 import { __resetFatalError, getCurrentFatalError } from "../lib/fatal-error";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { type HttpMock, mockFetch } from "../test-support/http";
@@ -119,8 +113,6 @@ const Probe = () => {
 /** The client `shell/index.tsx` builds: the real global escalation sink. */
 const appQueryClient = (): QueryClient =>
 	new QueryClient({
-		queryCache: new QueryCache({ onError: escalate }),
-		mutationCache: new MutationCache({ onError: escalate }),
 		defaultOptions: {
 			queries: { retry: false },
 			mutations: { retry: false },

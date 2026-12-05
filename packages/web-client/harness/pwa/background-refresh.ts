@@ -7,22 +7,21 @@ import {
 } from "@remit/api-http-client/sdk.gen.ts";
 import { REFRESH_TAG } from "../../src/lib/background-refresh";
 import {
-	classifyBodyFetchFailure,
 	type PickedBodyPart,
 	pickRenderablePart,
 } from "../../src/lib/message-body-source";
-import { taggedFetch } from "../../src/lib/network-error";
 import {
+	checkProvenance,
 	commitOffline,
 	downloadPart,
-	fetchInPartition,
 	isReadingRequest,
 	offlineRecord,
 	type Partition,
 	type Refresh,
-	readSession,
+	requirePartition,
 	storageLock,
 } from "../../src/lib/offline-store";
+import { checkSession, sessionFetch } from "../../src/lib/session";
 import { admitReading, saveReading } from "./reading-store";
 
 export async function refreshInBackground() {
@@ -35,7 +34,7 @@ export async function refreshInBackground() {
 	const scope = globalThis as typeof globalThis & ServiceWorkerGlobalScope;
 	const unregister = () =>
 		scope.registration.periodicSync?.unregister(REFRESH_TAG);
-	const session = await readSession(refresh.sessionUrl);
+	const session = await checkSession(refresh.sessionUrl);
 	if (session?.partitionKey !== partition.key) {
 		await unregister();
 		return;
@@ -46,11 +45,13 @@ export async function refreshInBackground() {
 		throwOnError: true,
 		fetch: async (input, init) => {
 			const request = new Request(input, init);
-			const response = await fetchInPartition(partition, request);
-			if (response.status === 401 || response.status === 403) {
+			const response = await sessionFetch(request);
+			if (response.status === 401) {
 				await unregister();
 				throw new Error(`Background refresh was refused (${response.status})`);
 			}
+			await requirePartition(partition);
+			checkProvenance(response, partition);
 			// The foreground's key: the same SDK request under the same binding.
 			if (
 				isReadingRequest(
@@ -97,18 +98,12 @@ export async function refreshInBackground() {
 			partition,
 			contentUrl,
 			kind === "html" ? "text/html" : "text/plain",
-			() => taggedFetch(contentUrl),
+			() => sessionFetch(contentUrl),
 			{ commit: commitOffline, write },
 		);
-		if (
-			!response.ok &&
-			classifyBodyFetchFailure(
-				response.status,
-				response.headers.get("x-remit-403-reason"),
-			) === "auth"
-		) {
+		if (response.status === 401) {
 			await unregister();
-			throw new Error(`Background body was refused (${response.status})`);
+			return;
 		}
 	}
 }

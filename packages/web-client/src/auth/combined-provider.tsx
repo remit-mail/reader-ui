@@ -25,6 +25,10 @@ export const combinedAuthProvider: AuthProvider = {
 		isBetterAuthEnabled()
 			? betterAuthProvider.reauthenticate()
 			: cognitoAuthProvider.reauthenticate(),
+	signOut: () =>
+		isBetterAuthEnabled()
+			? betterAuthProvider.signOut?.()
+			: cognitoAuthProvider.signOut?.(),
 	configure: configureAmplify,
 	getToken: () =>
 		isBetterAuthEnabled()

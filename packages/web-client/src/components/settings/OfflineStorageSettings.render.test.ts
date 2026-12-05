@@ -21,7 +21,6 @@ it("refreshes the storage estimate when Advanced settings opens", async () => {
 	const dom = createDomHarness();
 	const runtime = installOfflineRuntime({
 		sessionUrl: "/api/session",
-		reauthenticate() {},
 	});
 	try {
 		const estimate = mock.fn(async () => ({

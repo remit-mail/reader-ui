@@ -33,7 +33,6 @@ import {
 	refusedBatch,
 	rescanBatches,
 } from "../../lib/check-again";
-import { escalate } from "../../lib/escalate";
 import { spamReportHref, spamRowMark } from "../../lib/spam";
 import {
 	invalidateThreadListQueries,
@@ -215,10 +214,9 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 			runningRef.current = true;
 			stopRef.current = false;
 			void run(targets, showPanel)
-				.catch((error: unknown) => {
+				.catch(() => {
 					setPendingIds(new Set());
 					setPanel(undefined);
-					escalate(error);
 				})
 				.finally(() => {
 					runningRef.current = false;

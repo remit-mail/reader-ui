@@ -348,9 +348,8 @@ test("completion calls refreshReading once when downloads are enabled", async (t
 	});
 	const runtime = installOfflineRuntime({
 		sessionUrl: "/api/session",
-		reauthenticate: () => {},
 	});
-	runtime.state = { verified: true };
+
 	const refreshReading = t.mock.method(runtime, "refreshReading");
 	const { dom } = await mountStale(t);
 

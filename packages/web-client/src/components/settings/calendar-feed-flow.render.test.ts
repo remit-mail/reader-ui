@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
 import { createElement, Fragment } from "react";
-import { escalate } from "../../lib/escalate";
 import { __resetFatalError } from "../../lib/fatal-error";
-import { isSignedOut, resetSignedOut } from "../../lib/signed-out";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
 	type HttpCall,
@@ -30,15 +28,12 @@ afterEach(() => {
 	http?.restore();
 	http = undefined;
 	__resetFatalError();
-	resetSignedOut();
 });
 
 type Responder = (call: HttpCall) => unknown;
 
 const escalatingClient = (): QueryClient =>
 	new QueryClient({
-		queryCache: new QueryCache({ onError: escalate }),
-		mutationCache: new MutationCache({ onError: escalate }),
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	});
 
@@ -423,13 +418,4 @@ describe("a read the server refuses", () => {
 	 * The one status this card may not keep to itself. No banner here signs
 	 * anyone back in, so a 401 belongs on the page that does.
 	 */
-	it("takes a lapsed session to the signed-out notice instead of the card", async () => {
-		await mount((call) => {
-			if (call.method === "GET") return httpError(401, "signed out");
-			return {};
-		});
-
-		assert.ok(isSignedOut(), "a 401 on the read stayed inside the card");
-		assert.equal(escalated(), false);
-	});
 });

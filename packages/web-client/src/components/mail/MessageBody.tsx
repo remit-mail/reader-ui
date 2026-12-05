@@ -6,7 +6,6 @@ import {
 	MessageBodyView,
 } from "@remit/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useAuthProvider } from "../../auth/provider";
 import { useIsDark } from "../../hooks/useIsDark";
 import { useMessageBodyContent } from "../../hooks/useMessageBodyContent";
 import { useToggleTrusted } from "../../hooks/useToggleTrusted";
@@ -170,7 +169,6 @@ export const MessageBody = ({
 	const renderedText =
 		hasParts && fetched?.kind === "text" ? fetched.body : text;
 
-	const { getToken } = useAuthProvider();
 	const [inline, setInline] = useState<{
 		html: string;
 		parts: readonly MessageBodyPart[];
@@ -198,7 +196,6 @@ export const MessageBody = ({
 			parts.map(async (part) => {
 				const blob = await fetchAttachment(
 					part.contentUrl,
-					getToken,
 					`${part.mediaType}/${part.mediaSubtype}`.toLowerCase(),
 				).catch(() => undefined);
 				if (blob && !stopped)
@@ -214,7 +211,7 @@ export const MessageBody = ({
 			stopped = true;
 			for (const url of urls.values()) URL.revokeObjectURL(url);
 		};
-	}, [renderedHtml, bodyParts, getToken]);
+	}, [renderedHtml, bodyParts]);
 	const resolveCid: CidResolver = useMemo(() => {
 		if (!getOfflineRuntime()) return buildCidResolver(bodyParts ?? []);
 		return (cid) =>

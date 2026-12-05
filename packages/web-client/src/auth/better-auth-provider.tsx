@@ -3,6 +3,7 @@ import { BetterAuthAccount } from "./better-auth/BetterAuthAccount";
 import {
 	fetchBetterAuthToken,
 	resetBetterAuthTokenCache,
+	signOutBetterAuth,
 } from "./better-auth-config";
 import { type AuthProvider, navigateToSignIn } from "./provider";
 
@@ -18,6 +19,7 @@ export const betterAuthProvider: AuthProvider & {
 		resetBetterAuthTokenCache();
 		navigateToSignIn();
 	},
+	signOut: signOutBetterAuth,
 	configure: () => {},
 	getToken: fetchBetterAuthToken,
 	resetToken: resetBetterAuthTokenCache,

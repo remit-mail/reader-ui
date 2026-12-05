@@ -1,7 +1,6 @@
 import { meOperationsListQuarantineOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapQuarantineListResponse } from "@remit/api-http-client/types.gen.ts";
 import { useQuery } from "@tanstack/react-query";
-import { isUnauthenticated } from "../lib/error-classifier";
 
 export function useWarningsList() {
 	return useQuery({
@@ -12,14 +11,12 @@ export function useWarningsList() {
 export const WARNINGS_ATTENTION = {
 	listed: "Sync warnings",
 	unread: "Warnings could not be read",
-	signedOut: "Session ended",
 } as const;
 
 export function warningsAttentionOf(
 	data: RemitImapQuarantineListResponse | undefined,
 	error: unknown,
 ): string | undefined {
-	if (isUnauthenticated(error)) return WARNINGS_ATTENTION.signedOut;
 	if (error) return WARNINGS_ATTENTION.unread;
 	if (!data) return undefined;
 	if ((data.entries?.length ?? 0) > 0 || (data.warnings?.length ?? 0) > 0) {

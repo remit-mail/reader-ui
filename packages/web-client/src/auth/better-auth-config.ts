@@ -1,5 +1,6 @@
 import { createAuthClient } from "better-auth/react";
-import { NetworkError, taggedFetch } from "../lib/network-error";
+import { NetworkError } from "../lib/network-error";
+import { sessionFetch, sessionSignal } from "../lib/session";
 import { sessionStore } from "../lib/session-storage";
 import { getRuntimeConfig } from "../runtime-config";
 
@@ -26,7 +27,9 @@ export const isSignUpDisabledError = (error: unknown): boolean =>
 
 // Same-origin: the client calls `/api/auth/*`, which the dev proxy forwards to
 // the backend's mounted better-auth handler.
-export const authClient = createAuthClient();
+export const authClient = createAuthClient({
+	fetchOptions: { customFetchImpl: sessionFetch, retry: 0 },
+});
 
 const EXPIRY_SKEW_SECONDS = 60;
 
@@ -71,7 +74,7 @@ const readStore = (): CachedToken | null => {
 
 const writeStore = (token: CachedToken | null): void => {
 	const store = sessionStore();
-	if (!store) return;
+	if (sessionSignal.aborted || !store) return;
 	try {
 		if (!token) {
 			store.removeItem(STORAGE_KEY);
@@ -127,7 +130,7 @@ export class AuthTokenError extends Error {
 }
 
 const requestToken = async (): Promise<string> => {
-	const res = await taggedFetch("/api/auth/token", {
+	const res = await sessionFetch("/api/auth/token", {
 		credentials: "include",
 	});
 	if (!res.ok) {
@@ -161,6 +164,7 @@ const mint = (): Promise<string> => {
 	if (inFlight) return inFlight;
 	inFlight = requestToken()
 		.then((token) => {
+			sessionSignal.throwIfAborted();
 			cached = { value: token, expiresAt: decodeExp(token) };
 			writeStore(cached);
 			backoffUntil = 0;
@@ -253,4 +257,12 @@ export const resetBetterAuthTokenCache = (): void => {
 	backoffUntil = 0;
 	writeStore(null);
 	cached = null;
+};
+
+export const signOutBetterAuth = async (): Promise<void> => {
+	try {
+		await authClient.signOut();
+	} finally {
+		location.replace("/");
+	}
 };

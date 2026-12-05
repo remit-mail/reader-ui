@@ -1,11 +1,12 @@
 import type { Query } from "@tanstack/react-query";
 import { readDownloadedMail } from "./client-error-beacon";
-import { taggedFetch } from "./network-error";
 import { OfflineUnavailableError } from "./offline-error";
+import { sessionSignal } from "./session";
 /** Independent of shell/build versions. A stored partition of another format is wiped at startup. */
 export const OFFLINE_FORMAT = 3;
 export const PARTITION_HEADER = "x-remit-partition";
 export const BINDING_HEADER = "x-remit-binding";
+export const DOWNLOADS_PATH = "/api/offline/downloads";
 export const SAVE_FAILED = "remit:offline-save-failed";
 
 /**
@@ -19,15 +20,15 @@ export const isReadingRequest = (
 ): boolean =>
 	method === "GET" &&
 	url.origin === origin &&
-	/^\/api\/(?:accounts\/[^/]+\/mailboxes|messages\/[^/]+|threads\/[^/]+\/messages|mailboxes\/[^/]+\/threads(?:\/search)?|threads)$/.test(
-		url.pathname,
-	);
+	(url.pathname === DOWNLOADS_PATH ||
+		/^\/api\/(?:accounts\/[^/]+\/mailboxes|messages\/[^/]+|threads\/[^/]+\/messages|mailboxes\/[^/]+\/threads(?:\/search)?|threads)$/.test(
+			url.pathname,
+		));
 
 export interface Partition {
 	key: string;
 	generation: string;
 	format: number;
-	epoch: string;
 }
 /** What a tab verified; the stored record's format is checked separately. */
 export type Binding = Omit<Partition, "format">;
@@ -36,44 +37,26 @@ export interface Refresh {
 	sessionUrl: string;
 }
 
-export async function readSession(
-	url: string,
-): Promise<{ partitionKey: string } | null> {
-	const response = await fetch(url, {
-		cache: "no-store",
-		credentials: "same-origin",
-		redirect: "manual",
-		headers: { "X-Requested-With": "XMLHttpRequest" },
-	});
-	if (
-		response.status === 401 ||
-		response.status === 403 ||
-		response.type === "opaqueredirect"
-	)
-		return null;
-	if (
-		response.status !== 200 ||
-		response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
-			"application/json"
-	)
-		throw new Error(`Session verification failed: ${response.status}`);
-	const session: { partitionKey?: unknown } | null = await response.json();
-	const partitionKey = session?.partitionKey;
-	if (typeof partitionKey !== "string" || !partitionKey)
-		throw new Error("Session partition key is empty");
-	return { partitionKey };
-}
-
 const OFFLINE_DATABASE = "remit-offline";
+const connections = new Set<IDBDatabase>();
+
+export const closeDatabase = (db: IDBDatabase): void => {
+	connections.delete(db);
+	db.close();
+};
+export const closeOfflineConnections = (): void => {
+	for (const db of connections) closeDatabase(db);
+};
 /** Only a write creates the database; a read of a browser without one finds nothing. */
-function database(create: true): Promise<IDBDatabase>;
-function database(create: false): Promise<IDBDatabase | undefined>;
-function database(create: boolean): Promise<IDBDatabase | undefined> {
+export function database(create: true): Promise<IDBDatabase>;
+export function database(create: false): Promise<IDBDatabase | undefined>;
+export function database(create: boolean): Promise<IDBDatabase | undefined> {
 	return new Promise((resolve, reject) => {
+		sessionSignal.throwIfAborted();
 		let absent = false;
 		const request = indexedDB.open(OFFLINE_DATABASE, 1);
 		request.onupgradeneeded = () => {
-			if (create) {
+			if (create && !sessionSignal.aborted) {
 				request.result.createObjectStore("data");
 				return;
 			}
@@ -82,8 +65,15 @@ function database(create: boolean): Promise<IDBDatabase | undefined> {
 		};
 		request.onsuccess = () => {
 			// A wipe deletes the database; a connection still open must not block it.
-			request.result.onversionchange = () => request.result.close();
-			resolve(request.result);
+			const db = request.result;
+			if (sessionSignal.aborted) {
+				db.close();
+				reject(sessionSignal.reason);
+				return;
+			}
+			connections.add(db);
+			db.onversionchange = () => closeDatabase(db);
+			resolve(db);
 		};
 		request.onerror = () =>
 			absent ? resolve(undefined) : reject(request.error);
@@ -99,16 +89,18 @@ export const offlineRecord = async <T>(key: string): Promise<T | undefined> => {
 			request.onerror = () => reject(request.error);
 		});
 	} finally {
-		db.close();
+		closeDatabase(db);
 	}
 };
 /** One transaction; an `undefined` value deletes its key. */
 export const writeOfflineRecords = async (
 	entries: Record<string, unknown>,
 ): Promise<void> => {
+	sessionSignal.throwIfAborted();
 	const db = await database(true);
 	try {
 		await new Promise<void>((resolve, reject) => {
+			sessionSignal.throwIfAborted();
 			const tx = db.transaction("data", "readwrite");
 			const store = tx.objectStore("data");
 			for (const [key, value] of Object.entries(entries))
@@ -119,7 +111,7 @@ export const writeOfflineRecords = async (
 			tx.onerror = () => reject(tx.error);
 		});
 	} finally {
-		db.close();
+		closeDatabase(db);
 	}
 };
 const contentCacheName = (partition: Partition): string =>
@@ -127,11 +119,9 @@ const contentCacheName = (partition: Partition): string =>
 export const samePartition = (a: Partition | undefined, b: Binding): boolean =>
 	a?.key === b.key &&
 	a.generation === b.generation &&
-	a.epoch === b.epoch &&
 	a.format === OFFLINE_FORMAT;
 export const currentPartition = async (partition: Binding): Promise<boolean> =>
-	samePartition(await offlineRecord<Partition>("partition"), partition) &&
-	(await offlineRecord<string>("epoch")) === partition.epoch;
+	samePartition(await offlineRecord<Partition>("partition"), partition);
 export const requirePartition = async (partition: Binding): Promise<void> => {
 	if (!(await currentPartition(partition)))
 		throw new OfflineUnavailableError(
@@ -146,54 +136,33 @@ export const commitOffline = async <T>(
 	work: () => Promise<T>,
 ): Promise<T> =>
 	storageLock(async () => {
+		sessionSignal.throwIfAborted();
 		await requirePartition(partition);
+		sessionSignal.throwIfAborted();
 		return work();
 	});
 /** Outside the mail database, so a wipe keeps it. */
 export const REFRESH_OFF = "remit:background-refresh-off";
 export const refreshOff = async (): Promise<boolean> => {
-	if (await offlineRecord<boolean>("refresh-off"))
-		localStorage.setItem(REFRESH_OFF, "true");
+	const wasOff = await offlineRecord<boolean>("refresh-off");
+	sessionSignal.throwIfAborted();
+	if (wasOff) localStorage.setItem(REFRESH_OFF, "true");
 	return localStorage.getItem(REFRESH_OFF) !== null;
 };
 
-/**
- * Clearing every record but a new `epoch` fails every fence and leaves no
- * mail even when the delete then fails; the delete runs even when that write
- * fails, as on a full disk. An absent database already fails every fence, so
- * a browser without one gets none. The caller holds the storage lock.
- * Content caches go in `finally`, so any failure still clears them.
- */
+export const deleteDatabase = (name: string): Promise<void> =>
+	new Promise((resolve, reject) => {
+		const request = indexedDB.deleteDatabase(name);
+		request.onsuccess = () => resolve();
+		request.onerror = () => reject(request.error);
+	});
+
+/** The caller holds the storage lock. */
 export const clearOffline = async (): Promise<void> => {
-	await refreshOff(); // carries a format-2 opt-out out before the delete
-	try {
-		try {
-			const db = await database(false);
-			if (db)
-				try {
-					await new Promise<void>((resolve, reject) => {
-						const tx = db.transaction("data", "readwrite");
-						const store = tx.objectStore("data");
-						store.clear();
-						store.put(crypto.randomUUID(), "epoch");
-						tx.oncomplete = () => resolve();
-						tx.onabort = () => reject(tx.error);
-						tx.onerror = () => reject(tx.error);
-					});
-				} finally {
-					db.close();
-				}
-		} finally {
-			await new Promise<void>((resolve, reject) => {
-				const request = indexedDB.deleteDatabase(OFFLINE_DATABASE);
-				request.onsuccess = () => resolve();
-				request.onerror = () => reject(request.error);
-			});
-		}
-	} finally {
-		for (const name of await caches.keys())
-			if (name.startsWith("remit-content-")) await caches.delete(name);
-	}
+	await refreshOff();
+	await deleteDatabase(OFFLINE_DATABASE);
+	for (const name of await caches.keys())
+		if (name.startsWith("remit-content-")) await caches.delete(name);
 };
 
 export const admitContent = (
@@ -305,18 +274,10 @@ export const acceptBound = async (
 	response: Response,
 	binding: Binding,
 ): Promise<void> => {
-	if (response.headers.get(BINDING_HEADER) !== "checked")
+	if (
+		response.status !== 401 &&
+		response.headers.get(BINDING_HEADER) !== "checked"
+	)
 		await requirePartition(binding);
 	checkProvenance(response, binding);
 };
-
-export async function fetchInPartition(
-	partition: Partition,
-	input: Parameters<typeof fetch>[0],
-	init?: RequestInit,
-): Promise<Response> {
-	const response = await taggedFetch(input, init);
-	await requirePartition(partition);
-	checkProvenance(response, partition);
-	return response;
-}

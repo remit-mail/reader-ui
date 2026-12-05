@@ -4,7 +4,7 @@ import type {
 	RemitImapAccountResponse,
 	RemitImapDescribeMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
 import {
 	type AnyRouter,
 	createMemoryHistory,
@@ -14,7 +14,6 @@ import {
 	RouterContextProvider,
 } from "@tanstack/react-router";
 import { createElement } from "react";
-import { escalate } from "../../lib/escalate";
 import { __resetFatalError } from "../../lib/fatal-error";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
@@ -93,8 +92,6 @@ it("banners a refused draft discard instead of closing as if it worked", async (
 	});
 
 	const queryClient = new QueryClient({
-		queryCache: new QueryCache({ onError: escalate }),
-		mutationCache: new MutationCache({ onError: escalate }),
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	});
 

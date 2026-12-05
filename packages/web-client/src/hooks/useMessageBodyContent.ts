@@ -2,7 +2,6 @@ import { messageOperationsDescribeMessageQueryKey } from "@remit/api-http-client
 import type { RemitImapDescribeMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { useAuthProvider } from "../auth/provider";
 import {
 	type BodyContentKind,
 	type BodyFetchReason,
@@ -10,8 +9,8 @@ import {
 	pickRenderablePart,
 	type RenderableBodyPart,
 } from "../lib/message-body-source";
-import { taggedFetch } from "../lib/network-error";
 import { fetchOfflineContent, getOfflineRuntime } from "../lib/offline-runtime";
+import { sessionFetch } from "../lib/session";
 import { useTelemetry } from "../lib/telemetry-context";
 import { messageKeys } from "./queries/keys";
 
@@ -98,17 +97,12 @@ export const isContentTypeMismatch = (
 export const fetchBodyContent = async (
 	url: string,
 	expected: BodyContentKind,
-	getToken: () => Promise<string | null> = async () => null,
+	signal?: AbortSignal,
 ): Promise<string> => {
-	const headers: Record<string, string> = {};
 	const response = await fetchOfflineContent(
 		url,
 		expected === "html" ? "text/html" : "text/plain",
-		async () => {
-			const token = await getToken();
-			if (token) headers.Authorization = `Bearer ${token}`;
-			return taggedFetch(url, { headers });
-		},
+		() => sessionFetch(url, { signal }),
 	);
 	// 202 = the body is not synced yet. The content route has re-armed the sync
 	// cue; retry after `Retry-After` seconds rather than rendering the placeholder
@@ -159,7 +153,6 @@ export const useMessageBodyContent = ({
 }: UseMessageBodyContentOptions) => {
 	const picked = bodyParts ? pickRenderablePart(bodyParts) : null;
 	const telemetry = useTelemetry();
-	const { getToken } = useAuthProvider();
 	const loadStartRef = useRef<number | null>(null);
 	const queryClient = useQueryClient();
 	// Set by `retryDelay` when a `not-ready` (202) failure is being retried, and
@@ -183,7 +176,7 @@ export const useMessageBodyContent = ({
 		queryKey: messageId
 			? [...messageKeys.body(messageId), picked?.contentUrl ?? null]
 			: ["messages", "body", "noop"],
-		queryFn: async () => {
+		queryFn: async ({ signal }) => {
 			if (!picked) throw new Error("No renderable body part");
 			if (!messageId) throw new Error("No messageId");
 			const describeKey = messageOperationsDescribeMessageQueryKey({
@@ -198,7 +191,7 @@ export const useMessageBodyContent = ({
 			pendingDescribeRefetchRef.current = false;
 			if (retryAfterNotReady) await refetchDescribe();
 			try {
-				return await fetchBodyContent(picked.contentUrl, picked.kind, getToken);
+				return await fetchBodyContent(picked.contentUrl, picked.kind, signal);
 			} catch (error) {
 				if (
 					!(error instanceof BodyFetchError) ||
@@ -217,7 +210,7 @@ export const useMessageBodyContent = ({
 					(part) => part.partPath === original?.partPath,
 				);
 				if (!renewed) throw error;
-				return fetchBodyContent(renewed.contentUrl, picked.kind, getToken);
+				return fetchBodyContent(renewed.contentUrl, picked.kind, signal);
 			}
 		},
 		enabled: enabled && !!messageId && !!picked,

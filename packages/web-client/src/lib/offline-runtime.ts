@@ -1,5 +1,4 @@
-import { onlineManager, type QueryClient } from "@tanstack/react-query";
-import { scheduledSaveCount } from "../hooks/useSaveDraft";
+import type { QueryClient } from "@tanstack/react-query";
 import { syncBackgroundRefresh } from "./background-refresh";
 import { externalImageBytes, requestExternalImage } from "./external-image";
 import { readOfflineChoice, wipeDownloads } from "./offline-choice";
@@ -11,74 +10,51 @@ import {
 	OFFLINE_FORMAT,
 	offlineRecord,
 	type Partition,
-	readSession,
 	requirePartition,
 	retainedReadingQuery,
 	SAVE_FAILED,
-	samePartition,
 	storageLock,
 	writeOfflineRecords,
 } from "./offline-store";
-import {
-	holdUpdates,
-	isUpdatePrepared,
-	registerUpdateBlocker,
-} from "./pwa-update";
-import { reportSignedOut, resetSignedOut } from "./signed-out";
+import { isUpdatePrepared, registerUpdateBlocker } from "./pwa-update";
+import { checkSession, sessionSignal, signOut } from "./session";
 
 export interface OfflineOptions {
 	sessionUrl: string;
-	reauthenticate(): void;
-	/**
-	 * Renew a lapsed session from the login session by leaving the document,
-	 * returning whether it left; the host guards its own reload loops. Called
-	 * once per refused session check; false shows the signed-out notice.
-	 */
-	renewSession?: () => boolean;
 }
+
 export interface OfflineState {
 	partition?: Partition;
-	verified: boolean;
-	session?:
-		| { status: "ready" | "signedOut" | "offline" }
-		| { status: "failed"; error: unknown };
 	usage?: number;
 	quota?: number;
 	persistent?: boolean;
 }
-const formatChanged = () =>
-	new Error(
-		"Offline storage format changed. Remove downloads before continuing.",
-	);
+
 export class OfflineRuntime {
-	state: OfflineState = { verified: false };
+	state: OfflineState = {};
 	private listeners = new Set<() => void>();
-	private channel = new BroadcastChannel("remit-offline");
 	private pending = 0;
-	private verifying?: Promise<boolean>;
-	private starting?: Promise<void>;
-	private revoked = false;
+	private partitionRead?: Promise<Partition | undefined>;
 	private queryClient?: QueryClient;
 	private refreshing = 0;
 	private persistenceRequested = false;
+
 	constructor(readonly options: OfflineOptions) {
-		registerUpdateBlocker(
-			() => this.pending > 0 || this.verifying !== undefined,
+		registerUpdateBlocker(() => this.pending > 0);
+		navigator.serviceWorker?.addEventListener(
+			"message",
+			(event) => {
+				if (event.data?.type === SAVE_FAILED)
+					this.report(
+						new OfflineUnavailableError(
+							"Mail could not be saved for offline reading.",
+						),
+					);
+			},
+			{ signal: sessionSignal },
 		);
-		// A number N means formats below N were wiped.
-		this.channel.onmessage = ({ data }) => {
-			if (typeof data !== "number" || data > OFFLINE_FORMAT) this.revoke();
-		};
-		navigator.serviceWorker?.addEventListener("message", (event) => {
-			if (event.data?.type === "remit:offline-revoked") this.revoke();
-			if (event.data?.type === SAVE_FAILED)
-				this.report(
-					new OfflineUnavailableError(
-						"Mail could not be saved for offline reading.",
-					),
-				);
-		});
 	}
+
 	subscribe = (listener: () => void): (() => void) => {
 		this.listeners.add(listener);
 		return () => {
@@ -88,7 +64,6 @@ export class OfflineRuntime {
 	snapshot = (): OfflineState => this.state;
 	private update(patch: Partial<OfflineState>) {
 		this.state = { ...this.state, ...patch };
-		onlineManager.setOnline(this.state.verified && navigator.onLine);
 		for (const listener of this.listeners) listener();
 	}
 	report = (error: unknown): void => {
@@ -96,181 +71,71 @@ export class OfflineRuntime {
 			new CustomEvent(OFFLINE_ERROR_EVENT, { detail: error }),
 		);
 	};
-	/** Downloads were removed elsewhere: forget the partition and the cache. */
-	revoke = (): void => {
-		this.revoked = true;
-		void this.revokeMemory();
-	};
-	private async revokeMemory() {
-		this.update({ verified: false, partition: undefined });
-		await this.queryClient?.cancelQueries();
-		this.queryClient?.clear();
-	}
-	start(queryClient: QueryClient): Promise<void> {
-		this.starting ??= this.startNow(queryClient);
-		return this.starting;
-	}
-	private async startNow(queryClient: QueryClient): Promise<void> {
-		this.queryClient = queryClient;
-		// Late mutation rollbacks still hold this client after a wipe. Keep its
-		// cache empty until the required fresh-document navigation.
-		queryClient.getQueryCache().subscribe((event) => {
-			if (this.revoked && event.type === "added")
-				queryClient.getQueryCache().remove(event.query);
-		});
-		const stored = await offlineRecord<Partition>("partition");
-		if (this.revoked) return;
-		if (stored && stored.format > OFFLINE_FORMAT) throw formatChanged();
-		const partition = stored?.format === OFFLINE_FORMAT ? stored : undefined;
-		if (partition) await requirePartition(partition);
-		if (this.revoked) return;
-		this.update({ partition });
-		window.addEventListener("offline", () =>
-			this.update({ verified: false, session: { status: "offline" } }),
+	localPartition(): Promise<Partition | undefined> {
+		this.partitionRead ??= offlineRecord<Partition>("partition").then(
+			(stored) => {
+				if (stored && stored.format > OFFLINE_FORMAT)
+					throw new Error(
+						"Offline storage format changed. Remove downloads before continuing.",
+					);
+				const partition =
+					stored?.format === OFFLINE_FORMAT ? stored : undefined;
+				this.update({ partition });
+				return partition;
+			},
 		);
-		window.addEventListener("online", () => {
-			void (this.verifying ?? Promise.resolve()).then(this.verify);
-		});
-		await this.verify();
-		void this.storage(
-			window.matchMedia("(display-mode: standalone)").matches,
-		).catch(this.report);
+		return this.partitionRead;
 	}
-	verify = (): Promise<boolean> => {
-		this.verifying ??= this.verifyNow()
-			.catch((error: unknown) => {
-				this.update({ session: { status: "failed", error } });
-				this.report(error);
-				return false;
-			})
-			.finally(() => {
-				this.verifying = undefined;
-			});
-		return this.verifying;
-	};
-	private async verifyNow(): Promise<boolean> {
-		if (!navigator.onLine) {
-			this.update({ session: { status: "offline" } });
-			return false;
-		}
-		if (this.revoked) return false;
-		// The update reloads this document, so the check only renews a refused
-		// session and leaves storage alone.
-		if (isUpdatePrepared()) {
-			const session = await readSession(this.options.sessionUrl);
-			if (!session && !this.revoked) this.refuse();
-			return false;
-		}
-		const wasVerified = this.state.verified;
-		this.update({ verified: false });
-		let wiped = false;
-		const epoch = await storageLock(async () => {
-			// Only this lock creates storage from nothing; a wipe or a No fences it.
-			if (this.revoked || readOfflineChoice() !== "yes") return undefined;
-			const stored = await offlineRecord<Partition>("partition");
-			if (stored && stored.format < OFFLINE_FORMAT) {
-				await clearOffline();
-				wiped = true;
-			}
-			const existing = await offlineRecord<string>("epoch");
-			if (existing) return existing;
-			const epoch = crypto.randomUUID();
-			await writeOfflineRecords({ epoch });
-			return epoch;
+
+	async start(client: QueryClient): Promise<void> {
+		this.queryClient = client;
+		await this.localPartition();
+		window.addEventListener("online", this.refreshSession, {
+			signal: sessionSignal,
 		});
-		if (!epoch) return false;
-		if (wiped) this.channel.postMessage(OFFLINE_FORMAT);
-		const observed = await offlineRecord<Partition>("partition");
-		if (
-			this.state.partition &&
-			!samePartition(observed, this.state.partition)
-		) {
-			this.revoked = true;
-			await this.revokeMemory();
-			return false;
-		}
-		const session = await readSession(this.options.sessionUrl);
-		if (this.revoked) return false;
-		if (!session) {
-			this.refuse();
-			return false;
-		}
-		const unchanged = await offlineRecord<Partition>("partition");
-		if (observed && !samePartition(unchanged, observed)) return false;
-		const previous = await offlineRecord<Partition>("partition");
-		if (previous && previous.format !== OFFLINE_FORMAT) throw formatChanged();
-		if (previous && previous.key !== session.partitionKey) {
-			// A fresh document also isolates late mutation rollback callbacks that
-			// still hold the old QueryClient. Never bind that client to a new tenant.
-			await this.removeDownloads();
-			this.options.reauthenticate();
-			return false;
-		}
+		document.addEventListener("visibilitychange", this.refreshSession, {
+			signal: sessionSignal,
+		});
+		void this.bindSession();
+		await this.storage(window.matchMedia("(display-mode: standalone)").matches);
+	}
+
+	private refreshSession = (): void => {
+		if (document.visibilityState !== "visible") return;
+		void this.bindSession();
+	};
+
+	private async bindSession(): Promise<void> {
+		const session = await checkSession();
+		if (!session || sessionSignal.aborted || isUpdatePrepared()) return;
 		const partition = await storageLock(async () => {
-			if ((await offlineRecord<string>("epoch")) !== epoch)
-				throw new Error("Downloads were removed while verifying identity");
+			if (sessionSignal.aborted || readOfflineChoice() !== "yes") return;
 			const current = await offlineRecord<Partition>("partition");
-			if (current && current.format !== OFFLINE_FORMAT) throw formatChanged();
-			if (
-				current &&
-				(current.key !== session.partitionKey || current.epoch !== epoch)
-			)
-				throw new Error("Session changed in another tab");
-			const next = current ?? {
+			if (current?.format === OFFLINE_FORMAT) return current;
+			if (current) await clearOffline();
+			const next = {
 				key: session.partitionKey,
 				generation: crypto.randomUUID(),
 				format: OFFLINE_FORMAT,
-				epoch,
 			};
 			await writeOfflineRecords({ partition: next });
 			return next;
 		});
-		if (this.revoked) return false;
-		this.update({ partition, verified: true, session: { status: "ready" } });
-		resetSignedOut();
-		sessionConfirmed();
-		if (!wasVerified) window.dispatchEvent(new Event("remit:session-settled"));
-		void syncBackgroundRefresh(partition, this.options.sessionUrl).catch(
-			this.report,
-		);
-		return true;
+		if (!partition || sessionSignal.aborted) return;
+		if (partition.key !== session.partitionKey) {
+			await signOut();
+			return;
+		}
+		this.update({ partition });
+		this.partitionRead = Promise.resolve(partition);
+		await syncBackgroundRefresh(partition, this.options.sessionUrl);
 	}
-	private refuse() {
-		this.update({ verified: false, session: { status: "signedOut" } });
-		if (navigator.onLine && !requestRenewal()) reportSignedOut();
-	}
-	/** Runs even while an update is prepared: the wipe holds the update. */
-	async removeDownloads(): Promise<void> {
-		this.revoked = true;
-		// Keep the error-banner owner mounted until the wipe commits.
-		this.update({ verified: false });
-		await wipeDownloads();
-		await this.revokeMemory();
-	}
+
 	async removeDownloadsAndReload(): Promise<void> {
-		await this.removeDownloads();
+		await wipeDownloads();
 		window.location.reload();
 	}
-	/**
-	 * Capture the generation at request start, never at completion. A bound
-	 * reading skips the storage check: the worker makes it against the binding.
-	 */
-	async authorizeNetwork(method: string, check = true): Promise<Partition> {
-		// A request in an unverified window, such as after continuing to read,
-		// checks the session first. A refused check renews or shows the notice,
-		// and this request fails either way.
-		if (!this.state.verified && navigator.onLine && !this.revoked)
-			await this.verify();
-		const partition = this.state.partition;
-		// The worker answers a bound reading from storage when the network fails.
-		if (partition && !check) return partition;
-		if (!partition || !this.state.verified || !navigator.onLine)
-			throw new OfflineUnavailableError(
-				`Session unverified: ${method} unavailable. Downloaded mail is read-only.`,
-			);
-		if (check) await requirePartition(partition);
-		return partition;
-	}
+
 	async commit<T>(partition: Partition, work: () => Promise<T>): Promise<T> {
 		try {
 			return await commitOffline(partition, work);
@@ -300,16 +165,9 @@ export class OfflineRuntime {
 		mime: string,
 		network: () => Promise<Response>,
 	): Promise<Response> {
-		const partition = this.state.partition;
-		if (!partition)
-			throw new OfflineUnavailableError("No remembered offline identity");
-		return downloadPart(
-			partition,
-			url,
-			mime,
-			() => this.authorizeNetwork("GET").then(network),
-			this,
-		);
+		const partition = await this.localPartition();
+		if (!partition) return network();
+		return downloadPart(partition, url, mime, network, this);
 	}
 	/** Binary records use the complete destination URL, including authorization queries. */
 	async externalImage(
@@ -318,11 +176,12 @@ export class OfflineRuntime {
 	): Promise<Blob> {
 		const partition = this.state.partition;
 		if (!partition)
-			throw new OfflineUnavailableError("No remembered offline identity");
+			return externalImageBytes(
+				await requestExternalImage(proxyUrl, resolvedRemoteUrl),
+			);
 		const key = `external-image:${partition.generation}:${JSON.stringify(["external-image", resolvedRemoteUrl])}`;
 		const saved = await this.commit(partition, () => offlineRecord<Blob>(key));
 		if (saved && !this.refreshing) return saved;
-		await this.authorizeNetwork("POST");
 		const bytes = await externalImageBytes(
 			await requestExternalImage(proxyUrl, resolvedRemoteUrl),
 			partition,
@@ -340,7 +199,7 @@ export class OfflineRuntime {
 		this.update({ persistent, usage, quota });
 	}
 	async refreshReading(): Promise<void> {
-		if (!this.queryClient || !this.state.verified) return;
+		if (!this.queryClient || !this.state.partition) return;
 		await this.queryClient.refetchQueries({
 			type: "active",
 			predicate: (query) =>
@@ -357,173 +216,6 @@ export class OfflineRuntime {
 		}
 	}
 }
-let offered: OfflineOptions | undefined;
-/**
- * The host offers offline mail, so a sign-out wipes even where this browser
- * declined, and a refused session renews without the runtime.
- */
-export const offerOffline = (options: OfflineOptions): void => {
-	offered = options;
-};
-export const offeredOffline = (): OfflineOptions | undefined => offered;
-
-let left = false;
-let signingOut = false;
-
-/** A renewal or a sign-out is leaving this document; its refusals change nothing. */
-export const isLeaving = (): boolean => left || signingOut;
-
-const sessionConfirmed = (): void => {
-	left = false;
-	signingOut = false;
-};
-
-/**
- * The one renewal gate. True means a renewal is under way or not needed yet:
- * one already left this document, a sign-out is in progress, or a scheduled
- * draft save will fire within its debounce and bring its own refusal back
- * here once its edits are kept. False means renewal refused and the caller
- * shows the notice.
- */
-export const requestRenewal = (): boolean => {
-	if (isLeaving() || scheduledSaveCount() > 0) return true;
-	left = offered?.renewSession?.() ?? false;
-	return left;
-};
-
-let pinned: string | undefined;
-let pinSettled = false;
-const pinListeners = new Set<() => void>();
-const pin = (key: string | undefined): void => {
-	pinned = key;
-	for (const listener of pinListeners) listener();
-};
-
-/** Without the runtime, the partition this document's first session check returned. */
-export const pinnedPartition = (): string | undefined => pinned;
-
-/** Whether this document's first session check has settled, pinned or not. */
-export const pinCheckSettled = (): boolean => pinSettled;
-
-export const subscribePinnedPartition = (
-	listener: () => void,
-): (() => void) => {
-	pinListeners.add(listener);
-	return () => {
-		pinListeners.delete(listener);
-	};
-};
-
-/** The partition draft edits are kept under: the runtime's verified one, or the pinned one. */
-export const verifiedPartitionKey = (): string | undefined =>
-	runtime
-		? runtime.state.verified
-			? runtime.state.partition?.key
-			: undefined
-		: pinned;
-
-/**
- * Writes nobody asked for wait while a host offering offline mail has an
- * unverified runtime, or without one until its first session check settles,
- * pinned, refused or failed. A host without offline mail never holds them.
- */
-export const sessionUnverified = (): boolean =>
-	offered !== undefined &&
-	(runtime ? !runtime.state.verified : !pinCheckSettled());
-
-/**
- * Runs `run` now, or once the session settles; the returned cancel drops a
- * waiting run. With the runtime it always runs now: a runtime write already
- * waits for the session check in its request gate, and a second hold here
- * would keep the renewal gate closed.
- */
-export const afterSessionSettled = (run: () => void): (() => void) => {
-	if (runtime || !sessionUnverified()) {
-		run();
-		return () => {};
-	}
-	window.addEventListener("remit:session-settled", run, { once: true });
-	return () => window.removeEventListener("remit:session-settled", run);
-};
-
-let checking: Promise<string | null> | undefined;
-
-/**
- * One read of the session at a time, shared by every caller. The first
- * partition is pinned; a different one later drops the kept edits and
- * reauthenticates, as the runtime does on a partition change.
- */
-export const checkSession = (): Promise<string | null> => {
-	const options = offered;
-	if (!options) return Promise.resolve(null);
-	checking ??= readSession(options.sessionUrl)
-		.then((session) => {
-			if (!session) return null;
-			sessionConfirmed();
-			if (pinned && pinned !== session.partitionKey) {
-				dropUnsavedDrafts();
-				pin(undefined);
-				options.reauthenticate();
-				return session.partitionKey;
-			}
-			pin(session.partitionKey);
-			return session.partitionKey;
-		})
-		.finally(() => {
-			checking = undefined;
-			if (pinSettled) return;
-			pinSettled = true;
-			for (const listener of pinListeners) listener();
-			window.dispatchEvent(new Event("remit:session-settled"));
-		});
-	return checking;
-};
-
-export const UNSAVED_DRAFT = "remit:unsaved-draft:";
-const SIGNED_OUT_AT = "remit-signed-out-at";
-
-/** When this browser last signed out explicitly, 0 if never or unreadable. */
-export const signedOutAt = (): number => {
-	try {
-		return Number(window.localStorage.getItem(SIGNED_OUT_AT)) || 0;
-	} catch {
-		return 0;
-	}
-};
-
-const dropUnsavedDrafts = (): void => {
-	try {
-		for (const key of Object.keys(window.sessionStorage))
-			if (key.startsWith(UNSAVED_DRAFT)) window.sessionStorage.removeItem(key);
-	} catch {
-		return;
-	}
-};
-
-const recordSignOut = (): void => {
-	try {
-		window.localStorage.setItem(SIGNED_OUT_AT, String(Date.now()));
-	} catch {
-		return;
-	}
-};
-
-/** Always reaches the host logout; a failed wipe rejects after it. */
-export const signOutAndWipe = (
-	signOut: () => void | Promise<void>,
-): Promise<void> =>
-	holdUpdates(async () => {
-		signingOut = true;
-		try {
-			recordSignOut();
-			dropUnsavedDrafts();
-			if (runtime) await runtime.removeDownloads();
-			else if (offered) await wipeDownloads();
-		} finally {
-			await signOut();
-		}
-	});
-
 let runtime: OfflineRuntime | undefined;
 export const getOfflineRuntime = (): OfflineRuntime | undefined => runtime;
 export const installOfflineRuntime = (

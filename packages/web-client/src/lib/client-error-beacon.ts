@@ -1,5 +1,6 @@
 import { getRuntimeConfig } from "../runtime-config";
 import { APP_SHA } from "./app-info";
+import { sessionFetch } from "./session";
 
 /**
  * A metadata-only error report for the Worker's `POST /api/client-errors`
@@ -8,7 +9,7 @@ import { APP_SHA } from "./app-info";
  * a query or a message.
  */
 export interface ClientErrorReport {
-	kind: "escalated" | "signedOut" | "offlineContent";
+	kind: "escalated" | "offlineContent";
 	route: string;
 	status?: number;
 	buildCommit: string;
@@ -42,7 +43,7 @@ export const reportClientError = (
 	};
 	// Best effort: a host without the endpoint answers 404, and an offline
 	// device rejects. Neither is retried or becomes an error of its own.
-	void fetch(`${getRuntimeConfig().apiUrl}/client-errors`, {
+	void sessionFetch(`${getRuntimeConfig().apiUrl}/client-errors`, {
 		method: "POST",
 		keepalive: true,
 		credentials: "same-origin",

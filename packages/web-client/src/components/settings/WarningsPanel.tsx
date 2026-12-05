@@ -19,15 +19,13 @@ import {
 } from "@remit/ui";
 import { Bug } from "@remit/ui/icons";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useMemo, useState } from "react";
-import { SignInAgain } from "../../auth/SignInAgain";
+import { useMemo, useState } from "react";
 import { useResultFolderIndex } from "../../hooks/useResultFolderIndex";
 import { useWarningsList } from "../../hooks/useWarningsAttention";
 import {
 	buildBugReportContext,
 	buildGitHubIssueUrl,
 } from "../../lib/bug-report";
-import { isUnauthenticated } from "../../lib/error-classifier";
 import { toQuarantineEntry } from "../../lib/quarantine-entries";
 import type { ResultFolderIndex } from "../../lib/result-folder";
 import { toSyncWarningEntry } from "../../lib/sync-warning-entries";
@@ -69,23 +67,6 @@ function syncWarningReporting(entry: SyncWarningEntry): Reporting {
 	};
 }
 
-function WarningsSignedOut({ signIn }: { signIn: ReactNode }) {
-	return (
-		<section role="alert" className="space-y-3">
-			<div className="space-y-2 rounded-sm border border-danger/40 bg-danger-soft px-row-inset py-3">
-				<p className="text-sm font-medium text-danger">
-					Your session has ended.
-				</p>
-				<p className="text-sm text-fg-muted">
-					Sign in again to see the messages that failed to sync or were set
-					aside.
-				</p>
-				{signIn}
-			</div>
-		</section>
-	);
-}
-
 function WarningsReadFailure({ error }: { error: unknown }) {
 	return (
 		<section role="alert" className="space-y-3">
@@ -118,7 +99,6 @@ function WarningsReadFailure({ error }: { error: unknown }) {
 
 export type WarningsRead =
 	| { kind: "Pending" }
-	| { kind: "SignedOut" }
 	| { kind: "Failed"; error: unknown }
 	| {
 			kind: "Ready";
@@ -129,10 +109,9 @@ export type WarningsRead =
 
 export interface WarningsPanelViewProps {
 	read: WarningsRead;
-	signIn: ReactNode;
 }
 
-export function WarningsPanelView({ read, signIn }: WarningsPanelViewProps) {
+export function WarningsPanelView({ read }: WarningsPanelViewProps) {
 	const [reporting, setReporting] = useState<Reporting | null>(null);
 	const [copyFailed, setCopyFailed] = useState(false);
 
@@ -143,8 +122,6 @@ export function WarningsPanelView({ read, signIn }: WarningsPanelViewProps) {
 			</p>
 		);
 	}
-
-	if (read.kind === "SignedOut") return <WarningsSignedOut signIn={signIn} />;
 
 	if (read.kind === "Failed") return <WarningsReadFailure error={read.error} />;
 
@@ -232,7 +209,7 @@ export function WarningsPanel() {
 		},
 	);
 
-	return <WarningsPanelView read={read} signIn={<SignInAgain />} />;
+	return <WarningsPanelView read={read} />;
 }
 
 function readOf(
@@ -240,7 +217,6 @@ function readOf(
 	isPending: boolean,
 	ready: WarningsRead,
 ): WarningsRead {
-	if (isUnauthenticated(error)) return { kind: "SignedOut" };
 	if (error) return { kind: "Failed", error };
 	if (isPending) return { kind: "Pending" };
 	return ready;

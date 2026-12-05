@@ -1,24 +1,8 @@
-import { PeopleErrorCode } from "@remit/domain-enums";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { codedApiErrorBody } from "./api";
 import { buildBugReportContext, buildGitHubIssueUrl } from "./bug-report";
 import { getErrorStatus } from "./error-classifier";
 import { formatDatePreset } from "./format";
-
-const SIGNED_OUT_CODES = new Set<string>([
-	PeopleErrorCode.SignInDisabled,
-	PeopleErrorCode.CallerDisabled,
-]);
-
-/**
- * A People refusal that means the caller's session no longer counts: the kill
- * switch is on, or the caller's own account was disabled.
- */
-export const isPeopleSignedOut = (error: unknown): boolean => {
-	if (getErrorStatus(error) !== 403) return false;
-	const code = codedApiErrorBody(error)?.code;
-	return code !== undefined && SIGNED_OUT_CODES.has(code);
-};
 
 export const peopleFailureReason = (error: unknown): string =>
 	formatErrorDetail(error) ??

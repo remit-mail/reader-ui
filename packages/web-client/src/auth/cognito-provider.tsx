@@ -1,5 +1,5 @@
 import { configureAmplify } from "./amplify-config";
-import { CognitoAccount } from "./cognito/CognitoAccount";
+import { CognitoAccount, signOutCognito } from "./cognito/CognitoAccount";
 import { CognitoProvider, CognitoSessionGate } from "./cognito/CognitoShell";
 import {
 	getCognitoToken,
@@ -15,6 +15,7 @@ import { type AuthProvider, navigateToSignIn } from "./provider";
  */
 export const cognitoAuthProvider: AuthProvider = {
 	reauthenticate: navigateToSignIn,
+	signOut: signOutCognito,
 	configure: configureAmplify,
 	getToken: getCognitoToken,
 	resetToken: resetCognitoTokenCache,

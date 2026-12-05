@@ -3,7 +3,6 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { RouterProvider } from "@tanstack/react-router";
 import { Fragment, StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { installAuthInterceptor } from "../auth/auth-interceptor";
 import { type AuthProvider, AuthProviderProvider } from "../auth/provider";
 import { InstallProvider } from "../components/install/InstallProvider";
 import { install as installConsoleErrorCatcher } from "../lib/console-errors";
@@ -11,13 +10,12 @@ import { setFatalErrorTelemetry } from "../lib/fatal-error";
 import { OfflineChoicePrompt, OfflineProvider } from "../lib/OfflineProvider";
 import { chooseOffline, readOfflineChoice } from "../lib/offline-choice";
 import {
-	checkSession,
 	installOfflineRuntime,
 	type OfflineOptions,
-	offerOffline,
 } from "../lib/offline-runtime";
 import { installPwaUpdateCoordinator } from "../lib/pwa-update";
 import { initRum } from "../lib/rum-adapter";
+import { checkSession, installSession, sessionSignal } from "../lib/session";
 import { installStaleBuildReload } from "../lib/stale-build";
 import { TelemetryContext } from "../lib/telemetry-context";
 import { installThemeSync } from "../lib/theme";
@@ -34,7 +32,7 @@ export interface MountOptions {
 	authProvider: AuthProvider;
 	/**
 	 * Durable tenant downloads the host offers; each browser opts in once.
-	 * The host owns fresh session verification.
+	 * The host supplies the session endpoint.
 	 */
 	offline?: OfflineOptions;
 	/** Settings sections the host adds, each at `/settings/<id>`. */
@@ -51,13 +49,6 @@ export interface MountOptions {
  * primitive a deployment shares, with the identity system supplied by the
  * distributor rather than baked in.
  */
-/** Without the runtime, pins this document's partition once it has rendered. */
-const PinSessionPartition = (): null => {
-	useEffect(() => {
-		void checkSession().catch(() => undefined);
-	}, []);
-	return null;
-};
 
 export const mountApp = ({
 	authProvider,
@@ -69,14 +60,12 @@ export const mountApp = ({
 	installConsoleErrorCatcher();
 	installThemeSync();
 	authProvider.configure();
-	installAuthInterceptor(authProvider);
 
 	const telemetry = initRum();
 	// Plug the live telemetry adapter into the single fatal-error seam.
 	setFatalErrorTelemetry(telemetry);
 
 	// The host offers offline mail; this browser opts in once.
-	if (offline) offerOffline(offline);
 	const offlineChoice = offline && readOfflineChoice();
 	const offlineRuntime =
 		offline && offlineChoice === "yes"
@@ -84,18 +73,6 @@ export const mountApp = ({
 			: undefined;
 
 	const queryClient = createShellQueryClient(!!offlineRuntime);
-
-	if (
-		import.meta.env.PROD &&
-		typeof __REMIT_PWA_ENABLED__ !== "undefined" &&
-		__REMIT_PWA_ENABLED__ &&
-		"serviceWorker" in navigator
-	) {
-		installPwaBuildObservation();
-		installPwaUpdateCoordinator(() => queryClient.isMutating() > 0, telemetry);
-	} else {
-		installStaleBuildReload(() => queryClient.isMutating() > 0);
-	}
 
 	const router = createAppRouter(queryClient, telemetry);
 	for (const slot of settingsSlots) {
@@ -116,7 +93,39 @@ export const mountApp = ({
 	const Gate = authProvider.SessionGate ?? Fragment;
 	const app = <RouterProvider router={router} />;
 
-	createRoot(rootElement).render(
+	const root = createRoot(rootElement);
+	let registration: Promise<void> | undefined;
+	installSession({
+		getToken: authProvider.getToken,
+		renewOnce: authProvider.renewOnce,
+		signOut:
+			authProvider.signOut ??
+			(() => location.replace(authProvider.signInUrl ?? "/")),
+		signInUrl: authProvider.signInUrl ?? "/",
+		sessionUrl: offline?.sessionUrl,
+		stop: async () => {
+			await queryClient.cancelQueries();
+			queryClient.clear();
+			root.unmount();
+			await registration;
+		},
+	});
+	if (
+		import.meta.env.PROD &&
+		typeof __REMIT_PWA_ENABLED__ !== "undefined" &&
+		__REMIT_PWA_ENABLED__ &&
+		"serviceWorker" in navigator
+	) {
+		installPwaBuildObservation();
+		registration = installPwaUpdateCoordinator(
+			() => queryClient.isMutating() > 0,
+			telemetry,
+			sessionSignal,
+		);
+	} else {
+		installStaleBuildReload(() => queryClient.isMutating() > 0, sessionSignal);
+	}
+	root.render(
 		<StrictMode>
 			<TelemetryContext.Provider value={telemetry}>
 				<QueryClientProvider client={queryClient}>
@@ -134,6 +143,7 @@ export const mountApp = ({
 										</OfflineProvider>
 									) : offline && !offlineChoice ? (
 										<Gate>
+											<SessionCheck />
 											<OfflineChoicePrompt
 												onChoose={(choice) =>
 													void chooseOffline(choice, { first: true })
@@ -142,7 +152,7 @@ export const mountApp = ({
 										</Gate>
 									) : (
 										<Gate>
-											{offline && !offlineRuntime && <PinSessionPartition />}
+											{offline && !offlineRuntime && <SessionCheck />}
 											{app}
 										</Gate>
 									)}
@@ -161,3 +171,21 @@ export const mountApp = ({
 };
 
 export type { SettingsSlot } from "../settings-slots";
+
+const SessionCheck = () => {
+	useEffect(() => {
+		const check = () => {
+			if (document.visibilityState === "visible") void checkSession();
+		};
+		check();
+		window.addEventListener("online", check, { signal: sessionSignal });
+		document.addEventListener("visibilitychange", check, {
+			signal: sessionSignal,
+		});
+		return () => {
+			window.removeEventListener("online", check);
+			document.removeEventListener("visibilitychange", check);
+		};
+	}, []);
+	return null;
+};

@@ -6,7 +6,6 @@ import { OFFLINE_FORMAT, type Partition } from "./offline-store";
 const partition: Partition = {
 	key: "tenant",
 	generation: "generation",
-	epoch: "epoch",
 	format: OFFLINE_FORMAT,
 };
 const response = (headers: Record<string, string> = {}, status = 200) =>

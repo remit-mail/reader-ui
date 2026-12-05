@@ -139,18 +139,6 @@ describe("WarningsPanel reads", () => {
 		assert.match(view.text(), /Messages set aside/);
 		assert.match(view.text(), /uid 40251/);
 	});
-
-	it("shows a 401 on the list as signed out, never as an empty list", async () => {
-		const view = await mount(
-			() => MAILBOXES,
-			(pane) => /Your session has ended/.test(pane.text()),
-			"the signed-out notice",
-			() => httpError(401),
-		);
-
-		assert.match(view.html(), /role="alert"/);
-		assert.doesNotMatch(view.text(), /Nothing has failed|Nothing is set aside/);
-	});
 });
 
 describe("WarningsPanel folder names", () => {

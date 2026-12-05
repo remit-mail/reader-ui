@@ -74,7 +74,6 @@ const unknownCharset = setAside(
 
 const bodyGaveUp = failing(3, "Inbox", "Body", 3);
 const headerRetrying = failing(5, "Archive", "Header", 6);
-const routeLoad = { timeout: 5000 };
 
 const meta = {
 	title: "Playground/Shipped/Settings/Warnings",
@@ -198,29 +197,6 @@ export const ReadFailure: Story = {
 	},
 };
 
-export const SignedOut: Story = {
-	parameters: {
-		msw: {
-			handlers: [
-				http.get("/api/me/quarantine", () =>
-					HttpResponse.json(
-						{ status: 401, message: "Unauthorized" },
-						{ status: 401 },
-					),
-				),
-				...mailHandlers(mailWorld()),
-			],
-		},
-	},
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(
-			await canvas.findByText("Your session has ended."),
-		).toBeVisible();
-		await expect(canvas.queryByText(/Every message is syncing/)).toBeNull();
-	},
-};
-
 const failingWorld = () =>
 	mailHandlers(mailWorld({ syncWarnings: [bodyGaveUp], syncWarningsTotal: 1 }));
 
@@ -264,32 +240,5 @@ export const DotOnPhone: Story = {
 		await userEvent.click(menu);
 		const page = within(canvasElement.ownerDocument.body);
 		await expect(await page.findByText("Sync warnings")).toBeInTheDocument();
-	},
-};
-
-export const DotOnSignedOut: Story = {
-	args: { url: "/mail/flagged" },
-	parameters: {
-		msw: {
-			handlers: [
-				http.get("/api/me/quarantine", () =>
-					HttpResponse.json(
-						{ status: 401, message: "Unauthorized" },
-						{ status: 401 },
-					),
-				),
-				...mailHandlers(mailWorld()),
-			],
-		},
-	},
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(
-			await canvas.findByRole(
-				"button",
-				{ name: "Settings — Session ended" },
-				routeLoad,
-			),
-		).toBeVisible();
 	},
 };

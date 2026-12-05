@@ -25,14 +25,21 @@ export const reloadOnceForChunkFailure = ({
 	return true;
 };
 
-export const installStaleBuildReload = (pendingWrites: () => boolean): void => {
+export const installStaleBuildReload = (
+	pendingWrites: () => boolean,
+	signal?: AbortSignal,
+): void => {
 	registerUpdateBlocker(pendingWrites);
-	window.addEventListener("vite:preloadError", (event) => {
-		const reloaded = reloadOnceForChunkFailure({
-			reload: () => window.location.reload(),
-			guard: sessionStore(),
-			commit: APP_SHA,
-		});
-		if (reloaded) event.preventDefault();
-	});
+	window.addEventListener(
+		"vite:preloadError",
+		(event) => {
+			const reloaded = reloadOnceForChunkFailure({
+				reload: () => window.location.reload(),
+				guard: sessionStore(),
+				commit: APP_SHA,
+			});
+			if (reloaded) event.preventDefault();
+		},
+		{ signal },
+	);
 };

@@ -23,6 +23,7 @@ import {
 declare global {
 	interface Window {
 		pwaTest: {
+			checkSession(): Promise<unknown>;
 			dirty: boolean;
 			offline: () => OfflineRuntime | undefined;
 			queryClient?: QueryClient;
@@ -115,15 +116,12 @@ const draft = {
 };
 let tenant = "tenant-a";
 let sessionStatus = 200;
-let signOutGate: Promise<void> | undefined;
-let signOutArrived: (() => void) | undefined;
 let signedIn = false;
 let signOuts = 0;
 let refreshMessages = ["old-mail"];
 const contentRequests: string[] = [];
 const renewals: string[] = [];
 let lapsed = false;
-let lapsedSessionChecks = 0;
 const imageProxyRequests: string[] = [];
 let imageSlowReady!: () => void;
 const slowImageRequested = new Promise<void>((resolve) => {
@@ -168,7 +166,6 @@ const server = createServer(async (request, response) => {
 	response.setHeader("Cache-Control", "no-cache");
 	if (lapsed && /^\/(?:api|content)\//.test(path)) {
 		// Access answers for the app while its edge session has lapsed.
-		if (path === "/api/session") lapsedSessionChecks++;
 		response.writeHead(302, { Location: "https://login.invalid/sign-in" });
 		response.end();
 	} else if (
@@ -372,8 +369,6 @@ const server = createServer(async (request, response) => {
 				}),
 			);
 		} else if (path === "/api/auth/sign-out") {
-			signOutArrived?.();
-			await signOutGate;
 			signedIn = false;
 			signOuts++;
 			response.end(JSON.stringify({ success: true }));
@@ -1007,13 +1002,6 @@ try {
 			signedIn = value;
 		},
 		signOuts: () => signOuts,
-		holdSignOut: () => {
-			const arrived = Promise.withResolvers<void>();
-			const gate = Promise.withResolvers<void>();
-			signOutArrived = arrived.resolve;
-			signOutGate = gate.promise;
-			return { arrived: arrived.promise, release: gate.resolve };
-		},
 		serveNext: (next) => {
 			serving = next ? join(dirname(dist), "dist-next") : dist;
 		},
@@ -1035,8 +1023,6 @@ try {
 		setLapsed: (on) => {
 			lapsed = on;
 		},
-		lapsedSessionChecks: () => lapsedSessionChecks,
-		draftSubject: () => draft.subject,
 		draftText: () => draft.textBody,
 		slowImageRequested,
 		releaseSlowImage,

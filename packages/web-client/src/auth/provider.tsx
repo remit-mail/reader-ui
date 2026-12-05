@@ -6,7 +6,7 @@ import {
 	useMemo,
 } from "react";
 
-import { signOutAndWipe } from "../lib/offline-runtime";
+import { signOut } from "../lib/session";
 
 /**
  * The auth-integration seam. A deployment composes the web client against
@@ -34,11 +34,15 @@ export const navigateToSignIn = (): void => {
 export interface AuthProvider {
 	/** Host renewal navigation; must never revoke the login session. */
 	reauthenticate: () => void | Promise<void>;
+	/** Access renewal leaves once through the login session. */
+	renewOnce?: () => boolean;
+	/** Provider logout action used on an automatic session refusal. */
+	signOut?: () => void | Promise<void>;
+	signInUrl?: string;
 	/** Called once at boot, before render, to initialize the identity SDK. */
 	configure(): void;
 	/**
-	 * The current session's bearer token. The API interceptor and the raw content
-	 * fetch read it through here, so the identity SDK stays inside the provider.
+	 * The current session's bearer token. The session facade reads it here, so the identity SDK stays inside the provider.
 	 *
 	 * `null` means this deployment has no identity to present — no identity system
 	 * is composed, or none is configured — and the request is expected to travel
@@ -90,7 +94,7 @@ export const AuthProviderProvider = ({
 					{(account) =>
 						children({
 							...account,
-							signOut: () => signOutAndWipe(account.signOut),
+							signOut: () => signOut(value.signOut ?? account.signOut),
 						})
 					}
 				</value.Account>

@@ -13,6 +13,8 @@ import {
 	type DraftForAttachment,
 } from "../lib/compose-attachment-controller";
 
+import { sessionFetch } from "../lib/session";
+
 export type { DraftForAttachment };
 
 const putFile = (
@@ -20,7 +22,7 @@ const putFile = (
 	file: File,
 	signal: AbortSignal,
 ): Promise<void> =>
-	fetch(uploadUrl, { method: "PUT", body: file, signal }).then(
+	sessionFetch(uploadUrl, { method: "PUT", body: file, signal }).then(
 		async (response) => {
 			if (!response.ok) {
 				const text = await response.text();

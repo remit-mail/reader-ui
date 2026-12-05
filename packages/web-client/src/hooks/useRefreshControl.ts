@@ -1,7 +1,6 @@
 import { syncOperationsTriggerSync } from "@remit/api-http-client/sdk.gen.ts";
 import type { RefreshControlState } from "@remit/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { escalate } from "../lib/escalate";
 import { startHotSyncWindow } from "../lib/hot-sync-window";
 import { useMailFreshness } from "../lib/mail-freshness";
 import {
@@ -42,7 +41,6 @@ const refreshOneAccount = async (
 		.catch((error: unknown) => ({ ok: false as const, error }));
 	if (!triggered.ok) {
 		press.cancel();
-		if (!signal.aborted) escalate(triggered.error);
 		return {
 			accountId,
 			enqueued: false,

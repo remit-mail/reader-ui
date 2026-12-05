@@ -1,23 +1,8 @@
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
-import { escalate } from "../lib/escalate";
-import { NetworkError } from "../lib/network-error";
-import { getOfflineRuntime } from "../lib/offline-runtime";
+import { QueryClient } from "@tanstack/react-query";
 import { READING_OPERATIONS } from "../lib/offline-store";
 
-// Authentication refusals go to the session notice; request owners show other errors inline.
 export const createShellQueryClient = (offline: boolean): QueryClient => {
 	const queryClient = new QueryClient({
-		queryCache: new QueryCache({ onError: escalate }),
-		mutationCache: new MutationCache({
-			onError: escalate,
-			onMutate: async () => {
-				const runtime = getOfflineRuntime();
-				if (runtime)
-					await runtime.authorizeNetwork("write").catch((error: unknown) => {
-						throw new NetworkError(error);
-					});
-			},
-		}),
 		defaultOptions: {
 			mutations: {
 				networkMode: offline ? "always" : "online",

@@ -63,24 +63,14 @@ describe("classifyAttachmentFailure", () => {
 describe("fetchAttachment", () => {
 	it("returns the bytes on a 200", async () => {
 		respondWith({ status: 200 }, "payload");
-		const blob = await fetchAttachment("https://cdn.test/x", async () => null);
+		const blob = await fetchAttachment("https://cdn.test/x");
 		assert.equal(await blob.text(), "payload");
-	});
-
-	it("sends the session token when there is one", async () => {
-		let seen: string | null = null;
-		globalThis.fetch = (async (_url: string, init?: RequestInit) => {
-			seen = new Headers(init?.headers).get("Authorization") ?? null;
-			return new Response("payload", { status: 200 });
-		}) as unknown as typeof fetch;
-		await fetchAttachment("https://cdn.test/x", async () => "tok");
-		assert.equal(seen, "Bearer tok");
 	});
 
 	it("treats a 202 as not-ready rather than as an empty file", async () => {
 		respondWith({ status: 202 });
 		await assert.rejects(
-			fetchAttachment("https://cdn.test/x", async () => null),
+			fetchAttachment("https://cdn.test/x"),
 			(error: unknown) =>
 				error instanceof AttachmentFetchError && error.reason === "not-ready",
 		);
@@ -89,7 +79,7 @@ describe("fetchAttachment", () => {
 	it("throws with the classified reason on a failure status", async () => {
 		respondWith({ status: 404, statusText: "Not Found" });
 		await assert.rejects(
-			fetchAttachment("https://cdn.test/x", async () => null),
+			fetchAttachment("https://cdn.test/x"),
 			(error: unknown) =>
 				error instanceof AttachmentFetchError &&
 				error.reason === "missing" &&
