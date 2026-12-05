@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { runChunkedMutation } from "../lib/bulk-actions";
-import { getOfflineRuntime } from "../lib/offline-runtime";
+import { sessionUnverified } from "../lib/offline-runtime";
 import {
 	cancelThreadListQueries,
 	invalidateThreadListQueries,
@@ -259,8 +259,7 @@ export const useMarkAsRead = ({
 	useEffect(
 		() =>
 			scheduleMarkRead(eligibleIds, MARK_READ_DELAY_MS, (ids) => {
-				const runtime = getOfflineRuntime();
-				if (!runtime || runtime.state.verified) markMessagesRead(ids);
+				if (!sessionUnverified()) markMessagesRead(ids);
 			}),
 		[eligibleIds, markMessagesRead],
 	);

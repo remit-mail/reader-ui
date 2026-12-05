@@ -422,6 +422,13 @@ export const verifiedPartitionKey = (): string | undefined =>
 			: undefined
 		: pinned;
 
+/**
+ * Writes nobody asked for wait while a host offering offline mail has no
+ * verified or pinned partition. A host without offline mail never holds them.
+ */
+export const sessionUnverified = (): boolean =>
+	offered !== undefined && verifiedPartitionKey() === undefined;
+
 let checking: Promise<string | null> | undefined;
 
 /**
@@ -442,7 +449,9 @@ export const checkSession = (): Promise<string | null> => {
 				options.reauthenticate();
 				return session.partitionKey;
 			}
+			const first = pinned === undefined;
 			pin(session.partitionKey);
+			if (first) window.dispatchEvent(new Event("remit:session-verified"));
 			return session.partitionKey;
 		})
 		.finally(() => {

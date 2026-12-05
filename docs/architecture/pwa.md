@@ -161,6 +161,10 @@ The host contract for C2 is:
   removes every kept entry, unpins and reauthenticates.
   `@remit/web-client/offline` exports `checkSession()`, so a host's own
   check makes the same single request.
+- Writes nobody asked for, the background sync poll and marking a message read
+  after a dwell, wait until the session is verified or pinned. The first pin
+  dispatches `remit:session-verified`, which resumes the poll.
+  `@remit/web-client/offline` exports `requestRenewal` and `signOutAndWipe`.
 - `@remit/web-client/client-errors` exports `reportClientError`. A host
   reports a lapsed session as `signedOut` after renewal returns it to the
   same partition, passing the time the session lapsed as `clientTime`.
