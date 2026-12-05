@@ -431,9 +431,14 @@ export const sessionUnverified = (): boolean =>
 	offered !== undefined &&
 	(runtime ? !runtime.state.verified : !pinCheckSettled());
 
-/** Runs `run` now, or once the session settles; the returned cancel drops a waiting run. */
+/**
+ * Runs `run` now, or once the session settles; the returned cancel drops a
+ * waiting run. With the runtime it always runs now: a runtime write already
+ * waits for the session check in its request gate, and a second hold here
+ * would keep the renewal gate closed.
+ */
 export const afterSessionSettled = (run: () => void): (() => void) => {
-	if (!sessionUnverified()) {
+	if (runtime || !sessionUnverified()) {
 		run();
 		return () => {};
 	}

@@ -358,11 +358,7 @@ export const useSaveDraft = ({
 			// The count and the blocker stay held until the write starts, so a
 			// renewal keeps waiting for it.
 			const timer = setTimeout(() => {
-				// Runtime writes already wait for the session check in their request
-				// gate; holding them here too would keep the renewal gate closed.
-				cancelPending.current = getOfflineRuntime()
-					? (write(), undefined)
-					: afterSessionSettled(write);
+				cancelPending.current = afterSessionSettled(write);
 			}, 2000);
 			cancelPending.current = () => clearTimeout(timer);
 		},

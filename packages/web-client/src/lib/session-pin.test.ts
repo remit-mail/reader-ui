@@ -3,7 +3,9 @@ import { test } from "node:test";
 import { takeUnsavedEdits } from "../hooks/useSaveDraft";
 import { mockFetch } from "../test-support/http";
 import {
+	afterSessionSettled,
 	checkSession,
+	installOfflineRuntime,
 	offerOffline,
 	verifiedPartitionKey,
 } from "./offline-runtime";
@@ -61,4 +63,21 @@ test("a document without the runtime pins its partition and reauthenticates when
 	assert.equal(verifiedPartitionKey(), "Q");
 	assert.equal(takeUnsavedEdits("Q", "draft-a"), undefined);
 	assert.equal(window.sessionStorage.length, 0);
+});
+
+test("with an unverified runtime, a held write runs at once and its request gate waits instead", (t) => {
+	Object.defineProperty(globalThis, "self", {
+		configurable: true,
+		value: window,
+	});
+	const options = { sessionUrl: "/api/session", reauthenticate: () => {} };
+	offerOffline(options);
+	const runtime = installOfflineRuntime(options);
+	t.after(() => (Reflect.get(runtime, "channel") as BroadcastChannel).close());
+	assert.equal(runtime.state.verified, false);
+	let runs = 0;
+	afterSessionSettled(() => {
+		runs++;
+	});
+	assert.equal(runs, 1);
 });
