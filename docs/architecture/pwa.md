@@ -155,12 +155,16 @@ The host contract for C2 is:
   gate again. A successful session check reopens the gate.
 - Without the runtime, the shell runs `checkSession()` once after the first
   render and pins the first partition it returns. Draft saves keep their
-  edits under the runtime's verified partition or the pinned one, keyed by
-  draft id, or by composer path before the draft exists. With neither
-  partition nothing is kept. A later check that returns another partition
+  edits under the runtime's remembered partition, verified or not, or the
+  pinned one, keyed by draft id, or by composer path before the draft exists.
+  With neither partition nothing is kept. Restore still requires the verified
+  or pinned partition to match. While that check is pending or refused, the
+  composer shows its fields read-only, so no edit is made that a renewal
+  would lose; a pinned or failed check makes them editable. A later check that returns another partition
   removes every kept entry, unpins and reauthenticates.
   `@remit/web-client/offline` exports `checkSession()`, so a host's own
-  check makes the same single request.
+  check makes the same single request, and `requestRenewal()`, the one
+  renewal gate.
 - Without the runtime, writes nobody asked for (the background sync poll,
   marking a message read after a dwell, scheduled draft saves) wait until the
   first session check settles, pinned, refused or failed. That settle

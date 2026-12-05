@@ -391,8 +391,10 @@ export const requestRenewal = (): boolean => {
 	return left;
 };
 
+export type SessionCheckOutcome = "pending" | "pinned" | "refused" | "failed";
+
 let pinned: string | undefined;
-let pinSettled = false;
+let outcome: SessionCheckOutcome = "pending";
 const pinListeners = new Set<() => void>();
 const pin = (key: string | undefined): void => {
 	pinned = key;
@@ -402,8 +404,18 @@ const pin = (key: string | undefined): void => {
 /** Without the runtime, the partition this document's first session check returned. */
 export const pinnedPartition = (): string | undefined => pinned;
 
+/** How this document's latest session check ended, or pending before the first. */
+export const sessionCheckOutcome = (): SessionCheckOutcome => outcome;
+
 /** Whether this document's first session check has settled, pinned or not. */
-export const pinCheckSettled = (): boolean => pinSettled;
+export const pinCheckSettled = (): boolean => outcome !== "pending";
+
+const settle = (next: SessionCheckOutcome): void => {
+	const first = outcome === "pending";
+	outcome = next;
+	for (const listener of pinListeners) listener();
+	if (first) window.dispatchEvent(new Event("remit:session-settled"));
+};
 
 export const subscribePinnedPartition = (
 	listener: () => void,
@@ -457,24 +469,31 @@ export const checkSession = (): Promise<string | null> => {
 	const options = offered;
 	if (!options) return Promise.resolve(null);
 	checking ??= readSession(options.sessionUrl)
-		.then((session) => {
-			if (!session) return null;
-			sessionConfirmed();
-			if (pinned && pinned !== session.partitionKey) {
-				dropUnsavedDrafts();
-				pin(undefined);
-				options.reauthenticate();
+		.then(
+			(session) => {
+				if (!session) {
+					settle("refused");
+					return null;
+				}
+				sessionConfirmed();
+				if (pinned && pinned !== session.partitionKey) {
+					dropUnsavedDrafts();
+					pin(undefined);
+					options.reauthenticate();
+					settle("pinned");
+					return session.partitionKey;
+				}
+				pin(session.partitionKey);
+				settle("pinned");
 				return session.partitionKey;
-			}
-			pin(session.partitionKey);
-			return session.partitionKey;
-		})
+			},
+			(error: unknown) => {
+				settle("failed");
+				throw error;
+			},
+		)
 		.finally(() => {
 			checking = undefined;
-			if (pinSettled) return;
-			pinSettled = true;
-			for (const listener of pinListeners) listener();
-			window.dispatchEvent(new Event("remit:session-settled"));
 		});
 	return checking;
 };

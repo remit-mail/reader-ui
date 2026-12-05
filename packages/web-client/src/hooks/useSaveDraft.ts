@@ -18,6 +18,8 @@ import {
 	afterSessionSettled,
 	getOfflineRuntime,
 	pinCheckSettled,
+	pinnedPartition,
+	sessionCheckOutcome,
 	subscribePinnedPartition,
 	verifiedPartitionKey,
 } from "../lib/offline-runtime";
@@ -103,6 +105,10 @@ export const hasUnsavedEdits = (draft: string | undefined): boolean =>
 /** Without the runtime, whether the first session check has settled. */
 export const usePinCheckSettled = (): boolean =>
 	useSyncExternalStore(subscribePinnedPartition, pinCheckSettled);
+
+/** Without the runtime, how the latest session check ended. */
+export const useSessionCheckOutcome = () =>
+	useSyncExternalStore(subscribePinnedPartition, sessionCheckOutcome);
 
 /** The partition key once the offline runtime has verified it, or without it the pinned one. */
 export const useVerifiedPartitionKey = (): string | undefined => {
@@ -224,7 +230,10 @@ export const useSaveDraft = ({
 			setSaveError(null);
 
 			const targetId = targetIdRef.current;
-			const partitionKey = verifiedPartitionKey();
+			// The remembered runtime partition, so a save during the boot check of
+			// a lapsed session still keeps its edits; restore requires it verified.
+			const partitionKey =
+				getOfflineRuntime()?.state.partition?.key ?? pinnedPartition();
 			const unsaved = partitionKey && unsavedKey(targetId);
 			if (unsaved) {
 				const {

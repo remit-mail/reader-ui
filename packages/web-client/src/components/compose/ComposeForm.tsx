@@ -54,12 +54,13 @@ import {
 	type UnsavedEdits,
 	usePinCheckSettled,
 	useSaveDraft,
+	useSessionCheckOutcome,
 	useVerifiedPartitionKey,
 } from "../../hooks/useSaveDraft";
 import { useSignature } from "../../hooks/useSignature.js";
 import { isNotFound } from "../../lib/error-classifier";
 import type { ComposeSeed } from "../../lib/mail-search";
-import { getOfflineRuntime } from "../../lib/offline-runtime";
+import { getOfflineRuntime, offeredOffline } from "../../lib/offline-runtime";
 import { registerUpdateBlocker } from "../../lib/pwa-update";
 import { accountIsMissingSmtp } from "../settings/account-form-helpers.js";
 import { useErrorBanners } from "../ui/error-banner-context";
@@ -310,6 +311,7 @@ const isFormEmpty = (
 
 interface WiredComposeHeaderProps {
 	documentGeneration: number;
+	readOnly: boolean;
 	selectedAccountId?: string;
 	onAccountChange: (account: RemitImapAccountResponse) => void;
 	toAddresses: AddressEntry[];
@@ -346,6 +348,7 @@ const WiredComposeHeader = ({
 	setSubject,
 	fieldHandles,
 	onToPendingChange,
+	readOnly,
 }: WiredComposeHeaderProps) => {
 	const isDesktop = useIsDesktop();
 	const { isKeyboardOpen } = useVisualViewport();
@@ -360,6 +363,7 @@ const WiredComposeHeader = ({
 	return (
 		<div
 			className="contents"
+			inert={readOnly}
 			onFocusCapture={() => setFocusWithin(true)}
 			onBlurCapture={(event) => {
 				if (event.currentTarget.contains(event.relatedTarget)) return;
@@ -660,6 +664,14 @@ export const ComposeForm = ({
 	// edits belong to the draft they were taken for; another draft takes its own.
 	const verifiedPartitionKey = useVerifiedPartitionKey();
 	const pinSettled = usePinCheckSettled();
+	// Without the runtime, an edit made before the session check pins has no
+	// partition to be kept under and a renewal would lose it, so the fields stay
+	// visible and read-only until the check pins or fails.
+	const checkOutcome = useSessionCheckOutcome();
+	const readOnly =
+		offeredOffline() !== undefined &&
+		!getOfflineRuntime() &&
+		(checkOutcome === "pending" || checkOutcome === "refused");
 	const [unsaved, setUnsaved] = useState<{
 		draft: string | undefined;
 		edits: UnsavedEdits | null;
@@ -1401,6 +1413,7 @@ export const ComposeForm = ({
 			header={
 				<WiredComposeHeader
 					documentGeneration={documentGeneration}
+					readOnly={readOnly}
 					selectedAccountId={selectedAccountId}
 					onAccountChange={handleAccountChange}
 					toAddresses={toAddresses}
@@ -1452,26 +1465,28 @@ export const ComposeForm = ({
 				/>
 			}
 		>
-			<Suspense fallback={<ComposeBodySkeleton />}>
-				<LazyComposeBody
-					key={documentGeneration}
-					mode={bodyMode}
-					onModeChange={setBodyMode}
-					initialHtml={initialHtml}
-					initialText={initialText}
-					onChange={setBody}
-					onSubmit={attemptSend}
-					initialCaret={mode === "new" ? "start" : undefined}
-					onConversionError={pushError}
-					languages={accountLanguages}
-					initialLanguage={draftLanguage}
-					onLanguageChange={setComposeLanguage}
-					spellcheck={spellcheck}
-					insertion={pendingInsertion}
-					onInserted={setInsertedVersion}
-					inlineImages={inlineImages}
-				/>
-			</Suspense>
+			<div className="contents" inert={readOnly}>
+				<Suspense fallback={<ComposeBodySkeleton />}>
+					<LazyComposeBody
+						key={documentGeneration}
+						mode={bodyMode}
+						onModeChange={setBodyMode}
+						initialHtml={initialHtml}
+						initialText={initialText}
+						onChange={setBody}
+						onSubmit={attemptSend}
+						initialCaret={mode === "new" ? "start" : undefined}
+						onConversionError={pushError}
+						languages={accountLanguages}
+						initialLanguage={draftLanguage}
+						onLanguageChange={setComposeLanguage}
+						spellcheck={spellcheck}
+						insertion={pendingInsertion}
+						onInserted={setInsertedVersion}
+						inlineImages={inlineImages}
+					/>
+				</Suspense>
+			</div>
 		</ComposeFormShell>
 	);
 };

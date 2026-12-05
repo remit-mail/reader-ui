@@ -3,6 +3,7 @@ export {
 	getOfflineRuntime,
 	type OfflineOptions,
 	type OfflineState,
+	requestRenewal,
 	signedOutAt,
 } from "./offline-runtime";
 export {
