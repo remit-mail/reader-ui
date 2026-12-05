@@ -49,7 +49,7 @@ takeover. The chunk error
 handler requests a worker update through this same coordinator. A successful
 fresh network config response compares `buildCommit` to the bundle SHA and
 requests `registration.update()` on mismatch. Config requests bypass HTTP cache;
-query-cache restoration never participates in that comparison. The controlling
+a stored reading never participates in that comparison. The controlling
 worker reports its shell version so a stale document can recover safely even
 when updating the already-current worker creates no waiting worker. Persisted
 `pageshow` restarts waiting-worker checks immediately and resumes polling.
@@ -98,12 +98,14 @@ explicit sign-in/reset-password navigations. Hosts with SDK context in their
 existing shell must split that context into `Provider` and its gate into
 `SessionGate`. A plain Access gate needs only `SessionGate`. Existing hosts
 must replace `AuthProvider.Shell` with these fields.
-The gate restores the remembered partition without claiming a current session.
-It restores successful reading queries through `PersistQueryClientProvider`
-before mounting routes. Unverified sessions keep local reading available and
-pause network queries. Mutations fail before optimistic updates and are never
-queued for replay. Freshness remains independent of retention: retained queries
-have `gcTime: Infinity`, and persistence has `maxAge: Infinity`.
+The gate restores the remembered partition without claiming a current session
+and mounts routes at once. The service worker
+owns reading storage: it saves each bound reading GET and answers it from
+storage when the network fails. Reading queries keep `networkMode: "always"`,
+so an unverified or offline session still sends them to the worker under the
+remembered binding. Other queries pause while unverified. Mutations fail before
+optimistic updates and are never queued for replay. Retained queries have
+`gcTime: Infinity`.
 
 The host contract for C2 is:
 
@@ -118,7 +120,7 @@ The host contract for C2 is:
 - On successful protected API and `/content/*` responses, set
   `X-Remit-Partition` to the **server-derived** partition that produced the data.
   Never echo a client-supplied tenant. The mail API client boundary checks API
-  provenance before query data reaches persistence; content admission checks
+  provenance before the worker stores a reading; content admission checks
   it independently. Access/login/SPA responses must never carry this provenance.
 - Serve immutable mail parts at stable same-origin `/content/*` paths, with the
   exact part MIME, private caching policy, and existing CSP/security headers.
@@ -146,11 +148,9 @@ The host contract for C2 is:
   remote images are never prefetched.
 
 The retained describe-message queries are the downloaded-message index.
-Decoded bodies are rebuilt from Cache Storage on reopen rather than duplicated
-in persisted queries.
-`/downloads` derives its list from the restored QueryClient; no second descriptor
-store exists, and replacing a list page cannot orphan a retained message. Successful snapshots merge by query hash, retaining the last
-successful result through transient errors. Only reading operations are admitted;
+Decoded bodies are rebuilt from Cache Storage on reopen.
+`/downloads` lists the describe-message queries in the in-memory QueryClient,
+so it shows messages opened since the app started. Only reading operations are admitted;
 configuration/settings, mutations, drafts, exports, credentials and query keys containing request headers
 or bodies are excluded. Storage format `OFFLINE_FORMAT` is independent of shell
 commits; incompatibility requires an explicit remove-downloads action.

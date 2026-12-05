@@ -1,8 +1,4 @@
 import { onlineManager, type QueryClient } from "@tanstack/react-query";
-import type {
-	PersistedClient,
-	Persister,
-} from "@tanstack/react-query-persist-client";
 import { syncBackgroundRefresh } from "./background-refresh";
 import { externalImageBytes, requestExternalImage } from "./external-image";
 import { readOfflineChoice, wipeDownloads } from "./offline-choice";
@@ -14,7 +10,6 @@ import {
 	OFFLINE_FORMAT,
 	offlineRecord,
 	type Partition,
-	persistQueries,
 	readSession,
 	requirePartition,
 	retainedReadingQuery,
@@ -255,6 +250,8 @@ export class OfflineRuntime {
 		if (!this.state.verified && navigator.onLine && !this.revoked)
 			await this.verify();
 		const partition = this.state.partition;
+		// The worker answers a bound reading from storage when the network fails.
+		if (partition && !check) return partition;
 		if (!partition || !this.state.verified || !navigator.onLine)
 			throw new OfflineUnavailableError(
 				`Session unverified: ${method} unavailable. Downloaded mail is read-only.`,
@@ -285,23 +282,6 @@ export class OfflineRuntime {
 		} finally {
 			this.pending--;
 		}
-	}
-	persister(partition: Partition): Persister {
-		return {
-			persistClient: (client) =>
-				this.write(partition, () => persistQueries(partition, client)),
-			restoreClient: () =>
-				commitOffline(partition, () =>
-					offlineRecord<PersistedClient>(`queries:${partition.generation}`),
-				),
-			removeClient: () => {
-				this.report(
-					new Error(
-						"Offline storage is incompatible or unavailable. Remove downloads explicitly to reset it.",
-					),
-				);
-			},
-		};
 	}
 	async content(
 		url: string,

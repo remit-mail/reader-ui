@@ -38,8 +38,8 @@ function Downloads() {
 		<div className="flex h-full flex-col gap-4 overflow-auto p-4">
 			<h1>Downloaded mail</h1>
 			<p>
-				Previously opened messages remain here when their list pages change.
-				Only parts already saved on this device are available offline.
+				Messages opened since the app started. Mail you opened before stays
+				readable offline from its mailbox.
 			</p>
 			<Link to="/mail/brief">Back to mail</Link>
 			<ul>

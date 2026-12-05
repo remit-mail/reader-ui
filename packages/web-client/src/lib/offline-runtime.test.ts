@@ -1,12 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dehydrate, QueryClient } from "@tanstack/react-query";
-import type { PersistedClient } from "@tanstack/react-query-persist-client";
+import {
+	configOperationsGetConfigQueryKey,
+	messageOperationsDescribeMessageQueryKey,
+	threadOperationsListThreadsQueryKey,
+	unifiedThreadOperationsListAllThreadsQueryKey,
+	userSettingsOperationsGetUserSettingsQueryKey,
+} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { QueryClient } from "@tanstack/react-query";
+import { OfflineUnavailableError } from "./offline-error";
+import { OfflineRuntime } from "./offline-runtime";
 import {
 	admitContent,
-	mergePersistedQueries,
 	OFFLINE_FORMAT,
 	type Partition,
+	READING_OPERATIONS,
 	retainedReadingQuery,
 } from "./offline-store";
 
@@ -91,67 +99,61 @@ test("retention admits reading data and excludes configuration, credentials, exp
 	assert.equal(retainedReadingQuery({ queryKey: ["auth"] }), false);
 });
 
-test("retained snapshots merge page replacements and errors without overwriting newer descriptors", () => {
-	const client = new QueryClient({
-		defaultOptions: { queries: { gcTime: Infinity } },
-	});
-	const descriptor = [
-		{ _id: "messageOperationsDescribeMessage", path: { messageId: "old" } },
-	];
-	const list = [{ _id: "unifiedThreadOperationsListAllThreads" }];
-	const snapshot = (): PersistedClient => ({
-		buster: String(OFFLINE_FORMAT),
-		timestamp: Date.now(),
-		clientState: dehydrate(client, {
-			shouldDehydrateMutation: () => false,
-			shouldDehydrateQuery: (query) =>
-				query.state.status === "success" && retainedReadingQuery(query),
+test("reading queries run offline while configuration and settings keep the online default", () => {
+	const client = new QueryClient();
+	for (const _id of READING_OPERATIONS)
+		client.setQueryDefaults([{ _id }], { networkMode: "always" });
+	for (const key of [
+		messageOperationsDescribeMessageQueryKey({ path: { messageId: "m" } }),
+		threadOperationsListThreadsQueryKey({
+			path: { mailboxId: "inbox" },
+			query: { order: "desc" },
 		}),
+		unifiedThreadOperationsListAllThreadsQueryKey(),
+	])
+		assert.equal(client.getQueryDefaults(key).networkMode, "always");
+	for (const key of [
+		configOperationsGetConfigQueryKey(),
+		userSettingsOperationsGetUserSettingsQueryKey(),
+	])
+		assert.equal(client.getQueryDefaults(key).networkMode, undefined);
+});
+
+test("a bound read gets the remembered partition while unverified; a write still fails", async (t) => {
+	const online = Object.getOwnPropertyDescriptor(Navigator.prototype, "onLine");
+	let onLine = false;
+	Object.defineProperty(navigator, "onLine", {
+		configurable: true,
+		get: () => onLine,
 	});
-	client.setQueryData(descriptor, "old mail", { updatedAt: 100 });
-	client.setQueryData(list, ["old"], { updatedAt: 100 });
-	const first = mergePersistedQueries(undefined, snapshot());
-	client.clear();
-	client.setQueryData(list, ["new page"], { updatedAt: 200 });
-	let merged = mergePersistedQueries(first, snapshot());
-	assert.equal(
-		merged.clientState.queries.find(
-			(query) => JSON.stringify(query.queryKey) === JSON.stringify(descriptor),
-		)?.state.data,
-		"old mail",
+	const runtime = new OfflineRuntime({
+		sessionUrl: "/api/session",
+		reauthenticate: () => {},
+	});
+	t.after(() => {
+		delete (navigator as { onLine?: boolean }).onLine;
+		if (online) Object.defineProperty(Navigator.prototype, "onLine", online);
+		(runtime as unknown as { channel: BroadcastChannel }).channel.close();
+	});
+	let checks = 0;
+	runtime.verify = async () => {
+		checks++;
+		return false;
+	};
+	runtime.state = { partition, verified: false };
+
+	assert.equal(await runtime.authorizeNetwork("GET", false), partition);
+	await assert.rejects(
+		runtime.authorizeNetwork("write"),
+		OfflineUnavailableError,
 	);
-	assert.deepEqual(
-		merged.clientState.queries.find(
-			(query) => JSON.stringify(query.queryKey) === JSON.stringify(list),
-		)?.state.data,
-		["new page"],
+	assert.equal(checks, 0);
+
+	onLine = true;
+	assert.equal(await runtime.authorizeNetwork("GET", false), partition);
+	assert.equal(checks, 1);
+	await assert.rejects(
+		runtime.authorizeNetwork("write"),
+		OfflineUnavailableError,
 	);
-	client.setQueryData(descriptor, "stale tab", { updatedAt: 50 });
-	merged = mergePersistedQueries(merged, snapshot());
-	assert.equal(
-		merged.clientState.queries.find(
-			(query) => query.queryHash === JSON.stringify(descriptor),
-		)?.state.data,
-		"old mail",
-	);
-	client
-		.getQueryCache()
-		.find({ queryKey: descriptor })!
-		.setState({ status: "error", error: new Error("Offline") });
-	merged = mergePersistedQueries(merged, snapshot());
-	assert.equal(
-		merged.clientState.queries.find(
-			(query) => query.queryHash === JSON.stringify(descriptor),
-		)?.state.data,
-		"old mail",
-	);
-	client.setQueryData(descriptor, "newly refreshed", { updatedAt: 300 });
-	merged = mergePersistedQueries(merged, snapshot());
-	assert.equal(
-		merged.clientState.queries.find(
-			(query) => query.queryHash === JSON.stringify(descriptor),
-		)?.state.data,
-		"newly refreshed",
-	);
-	client.clear();
 });

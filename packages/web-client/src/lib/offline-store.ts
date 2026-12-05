@@ -1,11 +1,9 @@
 import type { Query } from "@tanstack/react-query";
-import type { PersistedClient } from "@tanstack/react-query-persist-client";
 import { readDownloadedMail } from "./client-error-beacon";
 import { taggedFetch } from "./network-error";
 import { OfflineUnavailableError } from "./offline-error";
 /** Independent of shell/build versions. A stored partition of another format is wiped at startup. */
 export const OFFLINE_FORMAT = 3;
-export const PERSIST_BUSTER = String(OFFLINE_FORMAT);
 export const PARTITION_HEADER = "x-remit-partition";
 export const BINDING_HEADER = "x-remit-binding";
 export const SAVE_FAILED = "remit:offline-save-failed";
@@ -249,6 +247,15 @@ export async function downloadPart(
 	return response;
 }
 
+export const READING_OPERATIONS: readonly string[] = [
+	"mailboxOperationsListMailboxes",
+	"messageOperationsDescribeMessage",
+	"threadDetailOperationsListThreadMessages",
+	"threadOperationsListThreads",
+	"threadOperationsSearchThreads",
+	"unifiedThreadOperationsListAllThreads",
+];
+
 /** Explicit reading allowlist; settings, auth, drafts and mutations never persist. */
 export const retainedReadingQuery = (
 	query: Pick<Query, "queryKey">,
@@ -256,43 +263,8 @@ export const retainedReadingQuery = (
 	const first = query.queryKey[0];
 	if (!first || typeof first !== "object" || !("_id" in first)) return false;
 	if ("headers" in first || "body" in first) return false;
-	return new Set([
-		"mailboxOperationsListMailboxes",
-		"messageOperationsDescribeMessage",
-		"threadDetailOperationsListThreadMessages",
-		"threadOperationsListThreads",
-		"threadOperationsSearchThreads",
-		"unifiedThreadOperationsListAllThreads",
-	]).has(String(first._id));
+	return READING_OPERATIONS.includes(String(first._id));
 };
-
-/** Preserve the last successful descriptor even when a list page or error replaces it. */
-export const mergePersistedQueries = (
-	previous: PersistedClient | undefined,
-	client: PersistedClient,
-): PersistedClient => {
-	const queries = new Map(
-		previous?.clientState.queries.map((query) => [query.queryHash, query]),
-	);
-	for (const query of client.clientState.queries) {
-		const existing = queries.get(query.queryHash);
-		if (!existing || query.state.dataUpdatedAt >= existing.state.dataUpdatedAt)
-			queries.set(query.queryHash, query);
-	}
-	return {
-		...client,
-		clientState: { mutations: [], queries: [...queries.values()] },
-	};
-};
-
-export async function persistQueries(
-	partition: Partition,
-	client: PersistedClient,
-) {
-	const key = `queries:${partition.generation}`;
-	const previous = await offlineRecord<PersistedClient>(key);
-	await writeOfflineRecord(key, mergePersistedQueries(previous, client));
-}
 
 /** A successful answer must name the tenant the request was bound to. */
 export const checkProvenance = (

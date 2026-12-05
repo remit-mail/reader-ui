@@ -23,6 +23,7 @@ import {
 	type OfflineOptions,
 	offerOffline,
 } from "../lib/offline-runtime";
+import { READING_OPERATIONS } from "../lib/offline-store";
 import { installPwaUpdateCoordinator } from "../lib/pwa-update";
 import { initRum } from "../lib/rum-adapter";
 import { installStaleBuildReload } from "../lib/stale-build";
@@ -106,6 +107,9 @@ export const mountApp = ({
 			},
 		},
 	});
+	if (offlineRuntime)
+		for (const _id of READING_OPERATIONS)
+			queryClient.setQueryDefaults([{ _id }], { networkMode: "always" });
 
 	if (
 		import.meta.env.PROD &&

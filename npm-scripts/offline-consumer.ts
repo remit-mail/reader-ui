@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { threadOperationsListThreadsQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { dehydrate, QueryClient } from "@tanstack/react-query";
 import {
 	type Browser,
 	type BrowserContext,
@@ -150,11 +148,6 @@ export async function testBackgroundRefresh(
 			);
 			if (error !== undefined) throw new Error(error);
 		};
-		const snapshot = () =>
-			page.evaluate(() => {
-				const runtime = window.pwaTest.offline()!;
-				return runtime.persister(runtime.state.partition!).restoreClient();
-			});
 		// The foreground inbox writes the record the first sync replaces.
 		const inboxRecord = `api:${await page.evaluate(
 			() => window.pwaTest.offline()!.state.partition!.generation,
@@ -181,23 +174,6 @@ export async function testBackgroundRefresh(
 		await page.goto(`${origin}/downloads`);
 		await page.waitForFunction(() => window.pwaTest.offline()?.state.verified);
 
-		const inboxKey = threadOperationsListThreadsQueryKey({
-			baseUrl: "/api",
-			path: { mailboxId: "inbox" },
-			query: { order: "desc" },
-		});
-		const client = new QueryClient();
-		client.setQueryData(inboxKey, { items: [{ messageId: "old-mail" }] });
-		const clientState = dehydrate(client);
-		await page.evaluate(async (clientState) => {
-			const runtime = window.pwaTest.offline()!;
-			await runtime.persister(runtime.state.partition!).persistClient({
-				clientState,
-				buster: "2",
-				timestamp: Date.now(),
-			});
-		}, clientState);
-
 		setMessages("refresh-mail");
 		await run();
 		assert.deepEqual(
@@ -208,18 +184,6 @@ export async function testBackgroundRefresh(
 		const synced = (await readStore(page, inboxRecord)).reading?.body;
 		assert.match(synced ?? "", /refresh-mail/);
 		assert.doesNotMatch(synced ?? "", /foreground-mail/);
-		const afterRefresh = await snapshot();
-		assert.deepEqual(
-			afterRefresh?.clientState.queries
-				.filter(
-					(query) =>
-						(query.queryKey[0] as { _id: string })._id ===
-						"threadOperationsListThreads",
-				)
-				.map(({ queryHash, state }) => ({ queryHash, state })),
-			clientState.queries.map(({ queryHash, state }) => ({ queryHash, state })),
-		);
-
 		setMessages("missing-mail", "next-mail");
 		await run();
 		assert.deepEqual(
@@ -234,7 +198,7 @@ export async function testBackgroundRefresh(
 			[false, true],
 			"a 404 leaves the next body downloadable",
 		);
-		const before401 = await snapshot();
+		const before401 = (await readStore(page, inboxRecord)).reading?.body;
 		await run({
 			path: "/api/session",
 			async respond(route) {
@@ -246,15 +210,44 @@ export async function testBackgroundRefresh(
 			},
 		});
 		await waitForTag(page, false);
-		assert.deepEqual(await snapshot(), before401);
+		assert.equal((await readStore(page, inboxRecord)).reading?.body, before401);
 
+		// The page never writes or reads a query snapshot; after opening the
+		// inbox and a thread online, an offline reload reads both from the worker.
+		await page.addInitScript(() => {
+			const touched: string[] = [];
+			(window as Window & { queryRecords?: string[] }).queryRecords = touched;
+			const { put, get } = IDBObjectStore.prototype;
+			IDBObjectStore.prototype.put = function (value, key) {
+				if (String(key).startsWith("queries:")) touched.push(`put ${key}`);
+				return put.call(this, value, key);
+			};
+			IDBObjectStore.prototype.get = function (key) {
+				if (String(key).startsWith("queries:")) touched.push(`get ${key}`);
+				return get.call(this, key);
+			};
+		});
+		const queryRecords = () =>
+			page.evaluate(
+				() => (window as Window & { queryRecords?: string[] }).queryRecords,
+			);
+		setMessages("refresh-mail");
+		const inboxRow = page.getByText("Quarterly report").first();
+		const body = page
+			.frameLocator('iframe[title="Email content"]')
+			.getByText("Background downloaded body");
+		await page.goto(`${origin}/mail/inbox`);
+		await inboxRow.waitFor();
+		assert.deepEqual(await queryRecords(), []);
+		await page.goto(`${origin}/mail/inbox/thread-1/refresh-mail`);
+		await body.waitFor();
+		assert.deepEqual(await queryRecords(), []);
 		await context.setOffline(true);
 		await page.reload();
-		await page.getByRole("link", { name: "refresh-mail" }).click();
-		await page
-			.frameLocator('iframe[title="Email content"]')
-			.getByText("Background downloaded body")
-			.waitFor();
+		await body.waitFor();
+		assert.deepEqual(await queryRecords(), []);
+		await page.goto(`${origin}/mail/inbox`);
+		await inboxRow.waitFor();
 		await context.setOffline(false);
 		await page.goto(`${origin}/downloads`);
 		await waitForTag(page, true);
@@ -280,7 +273,7 @@ export async function testBackgroundRefresh(
 		assert.equal(await verify(), true);
 		await waitForTag(peer, false);
 		console.log(
-			"Chromium background refresh OK: offline body, unchanged Inbox, 404 then 200, 401 and opt-out.",
+			"Chromium background refresh OK: offline reload of inbox, thread and body, no query snapshot, 404 then 200, 401 and opt-out.",
 		);
 	} finally {
 		await context.close();
@@ -446,10 +439,7 @@ const priorRecords = (
 ): [string, unknown][] => [
 	["partition", prior],
 	["epoch", epoch],
-	[
-		`queries:${prior.generation}`,
-		{ clientState: { queries: [], mutations: [] } },
-	],
+	[`api:${prior.generation}:/api/mailboxes`, { body: "[]" }],
 	[`part:${prior.generation}:/content/prior`, { mime: "text/plain" }],
 	[`external-image:${prior.generation}:x`, "image bytes"],
 	["refresh-off", true],
@@ -689,7 +679,7 @@ export async function testOfflineReading(
 			[
 				["partition", future],
 				["epoch", future.epoch],
-				[`queries:${future.generation}`, { newer: true }],
+				[`api:${future.generation}:/api/mailboxes`, { newer: true }],
 			],
 			contentCache(future),
 		);
@@ -841,78 +831,12 @@ export async function testOfflineReading(
 		await attachment(page, "unsaved.pdf", "Unsaved attachment bytes\n");
 		await page.goto(`${origin}/downloads/new-mail`);
 		await page.getByRole("heading", { name: "New list page" }).waitFor();
-		await page
-			.getByRole("link", { name: "Old retained mail", exact: true })
-			.waitFor();
-		// Age the actual stored snapshot past the plugin's default 24-hour lifetime.
-		await page.waitForFunction(async () => {
-			const request = indexedDB.open("remit-offline");
-			const db = await new Promise<IDBDatabase>((resolve, reject) => {
-				request.onsuccess = () => resolve(request.result);
-				request.onerror = () => reject(request.error);
-			});
-			try {
-				return await new Promise<boolean>((resolve, reject) => {
-					const tx = db.transaction("data");
-					const cursor = tx.objectStore("data").openCursor();
-					let found = false;
-					cursor.onsuccess = () => {
-						const entry = cursor.result;
-						if (!entry) return;
-						if (
-							String(entry.key).startsWith("queries:") &&
-							entry.value.clientState.queries.filter(
-								(query: { queryKey: unknown[] }) =>
-									JSON.stringify(query.queryKey).includes(
-										"messageOperationsDescribeMessage",
-									),
-							).length === 3
-						)
-							found = true;
-						entry.continue();
-					};
-					tx.oncomplete = () => resolve(found);
-					tx.onerror = () => reject(tx.error);
-				});
-			} finally {
-				db.close();
-			}
-		});
-		await page.evaluate(async () => {
-			const request = indexedDB.open("remit-offline");
-			const db = await new Promise<IDBDatabase>((resolve) => {
-				request.onsuccess = () => resolve(request.result);
-			});
-			try {
-				await new Promise<void>((resolve, reject) => {
-					const tx = db.transaction("data", "readwrite");
-					const cursor = tx.objectStore("data").openCursor();
-					cursor.onsuccess = () => {
-						const entry = cursor.result;
-						if (!entry) return;
-						if (String(entry.key).startsWith("queries:")) {
-							const value = entry.value;
-							value.timestamp = Date.now() - 90 * 86400000;
-							entry.update(value);
-						}
-						entry.continue();
-					};
-					tx.oncomplete = () => resolve();
-					tx.onerror = () => reject(tx.error);
-				});
-			} finally {
-				db.close();
-			}
-			localStorage.setItem("pwa-auth", "cognito");
-		});
+		await page.evaluate(() => localStorage.setItem("pwa-auth", "cognito"));
 		await context.close();
 		// A real Chromium process restart, with only its durable profile retained.
 		context = await launch(true);
 		page = await context.newPage();
-		await page.goto(`${origin}/downloads`);
-		await page
-			.getByRole("link", { name: "Old retained mail", exact: true })
-			.waitFor();
+		await page.goto(`${origin}/downloads/old-mail`);
 		await page
 			.locator('[data-identity-context="mounted"]')
 			.waitFor({ state: "attached" });
@@ -924,9 +848,6 @@ export async function testOfflineReading(
 			0,
 			"Cognito context stays mounted without its sign-in gate",
 		);
-		await page
-			.getByRole("link", { name: "Old retained mail", exact: true })
-			.click();
 		await page.getByRole("heading", { name: "Old retained mail" }).waitFor();
 		await imagesReady(page);
 		await page.getByRole("button", { name: "Load once", exact: true }).click();
@@ -1235,33 +1156,6 @@ export async function testOfflineReading(
 			],
 			"each storage read or write failure reports exactly once",
 		);
-		const persistenceFailure = await page.evaluate(async () => {
-			const runtime = window.pwaTest.offline()!;
-			const persister = runtime.persister(runtime.state.partition!);
-			const original = IDBObjectStore.prototype.put;
-			IDBObjectStore.prototype.put = function (value, key) {
-				if (value?.buster === "quota-probe")
-					throw new DOMException("Query quota exceeded", "QuotaExceededError");
-				return original.call(this, value, key);
-			};
-			try {
-				await persister.persistClient({
-					buster: "quota-probe",
-					timestamp: Date.now(),
-					clientState: { queries: [], mutations: [] },
-				});
-				return "unexpected success";
-			} catch (error) {
-				return (error as Error).message;
-			} finally {
-				IDBObjectStore.prototype.put = original;
-			}
-		});
-		assert.match(persistenceFailure, /Query quota exceeded/);
-		await page
-			.getByRole("alert")
-			.filter({ hasText: "Query quota exceeded" })
-			.waitFor();
 		await page.goto(`${origin}/settings/advanced`);
 		await page
 			.getByRole("button", { name: "Remove downloads", exact: true })
@@ -1334,16 +1228,9 @@ export async function testOfflineReading(
 		await starting.close();
 		await page.reload();
 		await imagesReady(page);
-		// Capture a late persister and hold a real network read across a cross-tab wipe.
+		// Hold a real network read across a cross-tab wipe.
 		await page.evaluate(async () => {
 			const runtime = window.pwaTest.offline()!;
-			const persister = runtime.persister(runtime.state.partition!);
-			const snapshot = (await persister.restoreClient())!;
-			window.pwaTest.latePersist = () =>
-				Promise.resolve(persister.persistClient(snapshot)).then(
-					() => "saved",
-					(error: Error) => error.message,
-				);
 			window.pwaTest.slowSave = runtime
 				.content("/content/probe/slow", "text/plain", () =>
 					fetch("/content/probe/slow"),
@@ -1368,10 +1255,8 @@ export async function testOfflineReading(
 		await controls.slowImageRequested;
 		await controls.slowRequested;
 		const peer = await context.newPage();
-		await peer.goto(`${origin}/downloads`);
-		await peer
-			.getByRole("link", { name: "Old retained mail", exact: true })
-			.waitFor();
+		await peer.goto(`${origin}/downloads/old-mail`);
+		await peer.getByRole("heading", { name: "Old retained mail" }).waitFor();
 		await page.evaluate(() => window.pwaTest.offline()!.removeDownloads());
 		await peer.waitForFunction(
 			() => !window.pwaTest.offline()?.state.partition,
@@ -1384,10 +1269,6 @@ export async function testOfflineReading(
 		);
 		assert.match(
 			await page.evaluate(() => window.pwaTest.slowSave!),
-			/removed/,
-		);
-		assert.match(
-			await page.evaluate(() => window.pwaTest.latePersist!()),
 			/removed/,
 		);
 		assert.deepEqual(
@@ -1460,9 +1341,6 @@ export async function testOfflineReading(
 		await page.goto(`${origin}/downloads/old-mail`);
 		await imagesReady(page);
 		await page.goto(`${origin}/downloads`);
-		await page
-			.getByRole("link", { name: "Old retained mail", exact: true })
-			.waitFor();
 		controls.setSession("tenant-b");
 		await page.evaluate(() => window.pwaTest.offline()!.verify());
 		await page.waitForFunction(
@@ -1513,28 +1391,22 @@ export async function testOfflineReading(
 					exact: true,
 				});
 		await replyBody(replyCard).waitFor();
-		await page.waitForFunction(async () => {
-			const runtime = window.pwaTest.offline();
-			const partition = runtime?.state.partition;
-			if (!runtime || !partition) return false;
-			const saved = await runtime.persister(partition).restoreClient();
-			return saved?.clientState.queries.some(
-				(query) =>
-					query.queryHash.includes("messageOperationsDescribeMessage") &&
-					query.queryHash.includes("reply-mail"),
-			);
-		});
+		const replyGeneration = await page.evaluate(
+			() => window.pwaTest.offline()!.state.partition!.generation,
+		);
+		await savedReading(
+			page,
+			`api:${replyGeneration}:/api/messages/reply-mail`,
+			"Reply delivered while reading",
+		);
 
 		await context.close();
 		context = await launch(true);
 		page = await context.newPage();
-		await page.goto(`${origin}/downloads`);
-		await page
-			.getByRole("link", { name: "Reply delivered while reading", exact: true })
-			.click();
+		await page.goto(`${origin}/downloads/reply-mail`);
 		await replyBody(page.getByRole("article")).waitFor();
 		console.log(
-			"Offline consumer OK: process restarts, a reply delivered to an open thread, 90-day retention, both auth contexts, CID and attachment bytes, quota failures, tenant changes and cross-tab wipe races.",
+			"Offline consumer OK: process restarts, a reply delivered to an open thread, both auth contexts, CID and attachment bytes, quota failures, tenant changes and cross-tab wipe races.",
 		);
 	} finally {
 		controls.releaseSlowImage();
