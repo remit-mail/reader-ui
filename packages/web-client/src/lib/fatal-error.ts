@@ -1,3 +1,5 @@
+import { ApiError } from "./api";
+import { reportClientError } from "./client-error-beacon";
 import { recordError } from "./console-errors";
 import type { Telemetry } from "./telemetry";
 
@@ -108,6 +110,11 @@ export const reportFatalError = (
 		fatal: "true",
 		correlationId: fatal.correlationId,
 	});
+
+	reportClientError(
+		"escalated",
+		error instanceof ApiError ? error.status : undefined,
+	);
 
 	for (const listener of listeners) {
 		listener(fatal);

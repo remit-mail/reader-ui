@@ -10,6 +10,7 @@ import {
 	chromium,
 	type Locator,
 	type Page,
+	type Request,
 	type Route,
 } from "playwright";
 import {
@@ -286,6 +287,17 @@ const attachment = async (
 };
 const contentCache = (partition: Partition) =>
 	`remit-content-v${partition.format}-${encodeURIComponent(partition.key)}-${partition.generation}`;
+/** The error beacon as the network sees it: each report body. */
+type ClientError = Record<string, unknown>;
+const isClientError = (request: Request) =>
+	new URL(request.url()).pathname === "/api/client-errors" &&
+	!request.serviceWorker();
+const watchClientErrors = (context: BrowserContext, sent: ClientError[]) =>
+	context.on("request", (request) => {
+		if (isClientError(request)) sent.push(request.postDataJSON());
+	});
+const nextClientError = (context: BrowserContext) =>
+	context.waitForEvent("request", isClientError);
 const seedStore = (
 	page: Page,
 	records: [string, unknown][],
@@ -398,8 +410,11 @@ export async function testOfflineReading(
 	controls: Controls,
 ): Promise<void> {
 	const profile = mkdtempSync(join(tmpdir(), "remit-offline-profile-"));
-	const launch = (offline = false) =>
-		chromium.launchPersistentContext(profile, {
+	const clientErrors: ClientError[] = [];
+	const contentFailures = () =>
+		clientErrors.filter(({ kind }) => kind === "offlineContent");
+	const launch = async (offline = false) => {
+		const context = await chromium.launchPersistentContext(profile, {
 			headless: true,
 			channel: "chromium",
 			args: ["--no-sandbox"],
@@ -407,6 +422,9 @@ export async function testOfflineReading(
 			serviceWorkers: "allow",
 			acceptDownloads: true,
 		});
+		watchClientErrors(context, clientErrors);
+		return context;
+	};
 	let context = await launch();
 	try {
 		let page = await context.newPage();
@@ -981,6 +999,7 @@ export async function testOfflineReading(
 		);
 		await imagesReady(page);
 		await recordOfflineReports(page);
+		const lookupReport = nextClientError(context);
 		const readFailures = await page.evaluate(async () => {
 			const runtime = window.pwaTest.offline();
 			if (!runtime) throw new Error("Offline runtime did not start");
@@ -1013,6 +1032,33 @@ export async function testOfflineReading(
 			}
 		});
 		assert.deepEqual(readFailures, ["Cache read failed", "Image read failed"]);
+		// The failed lookup of a downloaded part reports; the failed image read does not.
+		await lookupReport;
+		assert.deepEqual(
+			contentFailures().map(({ route, status }) => ({ route, status })),
+			[{ route: "/downloads/$messageId", status: undefined }],
+		);
+		// A cache hit whose body fails while the mail-part reader consumes it.
+		const bodyReport = nextClientError(context);
+		await page.evaluate(async () => {
+			const match = CacheStorage.prototype.match;
+			CacheStorage.prototype.match = async function (request, options) {
+				const hit = await match.call(this, request, options);
+				if (!hit || !String(request).includes("/content/old-mail/")) return hit;
+				CacheStorage.prototype.match = match;
+				const failing = new ReadableStream({
+					pull(controller) {
+						controller.error(
+							new DOMException("Body read failed", "NotReadableError"),
+						);
+					},
+				});
+				return new Response(failing, { headers: hit.headers });
+			};
+			await window.pwaTest.offline()?.refreshReading();
+		});
+		await bodyReport;
+		assert.equal(contentFailures().length, 2);
 		const imageQuotaFailure = await page.evaluate(async () => {
 			const runtime = window.pwaTest.offline()!;
 			const put = IDBObjectStore.prototype.put;
@@ -1301,6 +1347,8 @@ export async function testOfflineReading(
 		await page.waitForFunction(
 			() => window.pwaTest.offline()?.state.partition?.key === "tenant-b",
 		);
+		// The failed Cache write and image reads since then said nothing.
+		assert.equal(contentFailures().length, 2);
 		assert.equal(
 			await page
 				.getByRole("link", { name: "Old retained mail", exact: true })
