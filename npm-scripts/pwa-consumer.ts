@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join } from "node:path";
 import { promisify } from "node:util";
+import type { QueryClient } from "@tanstack/react-query";
 import { chromium, firefox } from "playwright";
 import type { OfflineRuntime } from "../packages/web-client/src/lib/offline-runtime.ts";
 import {
@@ -24,6 +25,7 @@ declare global {
 		pwaTest: {
 			dirty: boolean;
 			offline: () => OfflineRuntime | undefined;
+			queryClient?: QueryClient;
 			reauthentications: number;
 			offlineReports?: string[];
 			latePersist?: () => Promise<string>;

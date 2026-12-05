@@ -51,20 +51,6 @@ export const holdUpdates = async <T>(work: () => Promise<T>): Promise<T> => {
 		holds--;
 	}
 };
-let asked: { controller: ServiceWorker; same: Promise<boolean> } | undefined;
-/** Whether this document's own build controls it; asked once per controller. */
-export const controlledByThisBuild = (): Promise<boolean> => {
-	const controller = navigator.serviceWorker?.controller;
-	if (!controller) return Promise.resolve(false);
-	if (asked?.controller !== controller)
-		asked = {
-			controller,
-			same: askClient(controller, WORKER_VERSION).then(
-				(version) => version === shellCacheName(APP_SHA, APP_BUILD_TIME),
-			),
-		};
-	return asked.same;
-};
 export const canUpdate = (): boolean =>
 	![...blockers].some((blocked) => blocked());
 

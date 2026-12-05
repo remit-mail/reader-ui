@@ -3,8 +3,10 @@ import { mock, test } from "node:test";
 import { locks } from "node:worker_threads";
 import { indexedDB } from "fake-indexeddb";
 import { wipeDownloads } from "../../src/lib/offline-choice";
+import { OfflineUnavailableError } from "../../src/lib/offline-error";
 import { OfflineRuntime } from "../../src/lib/offline-runtime";
 import {
+	acceptBound,
 	type Binding,
 	OFFLINE_FORMAT,
 	type Partition,
@@ -93,6 +95,16 @@ test("a tab bound to A neither reads B's records nor gets B's 200 after a takeov
 	const own = await respond(tenantA);
 	await own.saved;
 	assert.equal(await own.response.text(), '{"tenant":"a"}');
+	assert.equal(own.response.headers.get("x-remit-binding"), "checked");
+	mock.method(
+		globalThis,
+		"fetch",
+		async () =>
+			new Response("pending", { status: 202, headers: json("a").headers }),
+	);
+	const pending = (await respond(tenantA)).response;
+	assert.equal(pending.status, 202);
+	assert.equal(pending.headers.get("x-remit-binding"), null);
 	mock.method(globalThis, "fetch", async () => json("b"));
 	assert.equal((await respond(tenantA)).response.status, 409);
 
@@ -112,10 +124,9 @@ test("a tab bound to A neither reads B's records nor gets B's 200 after a takeov
 		throw new TypeError("Failed to fetch");
 	});
 	assert.equal((await respond(tenantA)).response.status, 409);
-	assert.equal(
-		await (await respond(tenantB)).response.text(),
-		'{"tenant":"b"}',
-	);
+	const stored = (await respond(tenantB)).response;
+	assert.equal(await stored.text(), '{"tenant":"b"}');
+	assert.equal(stored.headers.get("x-remit-binding"), "checked");
 	await wipeDownloads();
 	mock.restoreAll();
 });
@@ -193,4 +204,16 @@ test("a save and a session check held until after the wipe leave storage empty",
 		[],
 	);
 	mock.restoreAll();
+});
+
+test("the page skips its storage check only on a response the worker marked", async () => {
+	await bind(tenantA);
+	await wipeDownloads();
+	await assert.rejects(
+		acceptBound(json("a"), tenantA),
+		OfflineUnavailableError,
+	);
+	const marked = json("a");
+	marked.headers.set("x-remit-binding", "checked");
+	await acceptBound(marked, tenantA);
 });

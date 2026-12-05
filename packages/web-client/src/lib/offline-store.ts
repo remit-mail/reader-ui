@@ -301,6 +301,16 @@ export const checkProvenance = (
 		);
 };
 
+/** Trusts the worker's storage check only on a response it marked as checked. */
+export const acceptBound = async (
+	response: Response,
+	binding: Binding,
+): Promise<void> => {
+	if (response.headers.get(BINDING_HEADER) !== "checked")
+		await requirePartition(binding);
+	checkProvenance(response, binding);
+};
+
 export async function fetchInPartition(
 	partition: Partition,
 	input: Parameters<typeof fetch>[0],

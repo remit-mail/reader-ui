@@ -14,7 +14,6 @@ import {
 	type Route,
 } from "playwright";
 import {
-	isReadingRequest,
 	OFFLINE_FORMAT,
 	type Partition,
 } from "../packages/web-client/src/lib/offline-store.ts";
@@ -41,6 +40,27 @@ interface Controls {
 	slowRequested: Promise<void>;
 	releaseSlow(): void;
 }
+
+/** Page-level `/api` requests from now on, with the binding each carried. */
+const observeApi = (page: Page) => {
+	const observed: {
+		method: string;
+		pathname: string;
+		binding?: string;
+		request: Request;
+	}[] = [];
+	page.on("request", (request) => {
+		const { pathname } = new URL(request.url());
+		if (pathname.startsWith("/api/") && !request.serviceWorker())
+			observed.push({
+				method: request.method(),
+				pathname,
+				binding: request.headers()["x-remit-binding"],
+				request,
+			});
+	});
+	return observed;
+};
 
 export async function testBackgroundRefresh(
 	origin: string,
@@ -145,8 +165,18 @@ export async function testBackgroundRefresh(
 			);
 		await page.waitForFunction(() => !!navigator.serviceWorker.controller);
 		setMessages("foreground-mail");
+		const opened = observeApi(page);
 		await page.goto(`${origin}/mail/inbox`);
 		await savedReading(page, inboxRecord, "foreground-mail");
+		// A non-reading SDK GET carries no binding.
+		const config = opened.filter(
+			({ method, pathname }) => method === "GET" && pathname === "/api/config",
+		);
+		assert.ok(config.length > 0);
+		assert.deepEqual(
+			config.map(({ binding }) => binding),
+			config.map(() => undefined),
+		);
 		assert.deepEqual(await inboxRecords(), [inboxRecord]);
 		await page.goto(`${origin}/downloads`);
 		await page.waitForFunction(() => window.pwaTest.offline()?.state.verified);
@@ -388,10 +418,16 @@ const readStore = (page: Page, readingKey?: string) =>
 			db.close();
 		}
 	}, readingKey);
-/** Reads the store until the worker's save under `key` contains `text`. */
+/** Reads the store every 100 ms, for up to 10 s, until the save under `key` contains `text`. */
 const savedReading = async (page: Page, key: string, text: string) => {
-	for (;;)
-		if ((await readStore(page, key)).reading?.body.includes(text)) return;
+	const deadline = Date.now() + 10_000;
+	let body: string | undefined;
+	while (Date.now() < deadline) {
+		body = (await readStore(page, key)).reading?.body;
+		if (body?.includes(text)) return;
+		await page.waitForTimeout(100);
+	}
+	assert.fail(`${key} never contained ${text}; last body read: ${body}`);
 };
 const priorRecords = (
 	prior: Partition,
@@ -697,31 +733,28 @@ export async function testOfflineReading(
 				!!navigator.serviceWorker.controller &&
 				!!window.pwaTest.offline()?.state.verified,
 		);
-		const bindings = new Map<string, string | undefined>();
-		const observeBinding = (request: Request) => {
-			const { pathname } = new URL(request.url());
-			if (pathname.startsWith("/api/") && !request.serviceWorker())
-				bindings.set(pathname, request.headers()["x-remit-binding"]);
-		};
-		page.on("request", observeBinding);
+		const observed = observeApi(page);
 		await page.reload();
 		await page.getByRole("heading", { name: "Old retained mail" }).waitFor();
-		page.off("request", observeBinding);
 		const current = (await readStore(page)).partition;
 		assert.ok(current);
-		// The page binds its reading GETs, and only those, to what it verified.
+		// The page binds its describe GET to what it verified, and the real
+		// worker claims it and marks it checked.
+		const describe = observed.find(
+			({ method, pathname }) =>
+				method === "GET" && pathname === "/api/messages/old-mail",
+		);
+		assert.ok(describe);
 		const { key, generation, epoch } = current;
-		assert.deepEqual(JSON.parse(bindings.get("/api/messages/old-mail") ?? ""), {
+		assert.deepEqual(JSON.parse(describe.binding ?? ""), {
 			key,
 			generation,
 			epoch,
 		});
-		for (const [path, header] of bindings)
-			assert.equal(
-				header !== undefined,
-				isReadingRequest("GET", new URL(path, origin), origin),
-				path,
-			);
+		assert.equal(
+			(await describe.request.response())?.headers()["x-remit-binding"],
+			"checked",
+		);
 		await savedReading(
 			page,
 			`api:${current.generation}:/api/messages/old-mail`,
@@ -1367,15 +1400,16 @@ export async function testOfflineReading(
 		);
 		await suspended.evaluate(() => window.pwaTest.offline()!.refreshReading());
 		await staleAnswer;
-		await suspended.waitForFunction(() => {
-			const runtime = window.pwaTest.offline()!;
-			const client: QueryClient = Reflect.get(runtime, "queryClient");
-			return (
-				!runtime.state.partition &&
-				!runtime.state.verified &&
-				client.getQueryCache().getAll().length === 0
-			);
-		});
+		await suspended.waitForFunction(
+			() => !window.pwaTest.offline()?.state.partition,
+		);
+		assert.deepEqual(
+			await suspended.evaluate(() => ({
+				verified: window.pwaTest.offline()?.state.verified,
+				queries: window.pwaTest.queryClient?.getQueryCache().getAll().length,
+			})),
+			{ verified: false, queries: 0 },
+		);
 		await suspended.close();
 		await page.reload();
 		await page.waitForFunction(

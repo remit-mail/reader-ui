@@ -63,6 +63,7 @@ const readReading = (
 				headers: {
 					"content-type": reading.type,
 					[PARTITION_HEADER]: binding.key,
+					[BINDING_HEADER]: "checked",
 				},
 			})
 		);
@@ -88,11 +89,14 @@ async function respondBound(
 			response.headers.get(PARTITION_HEADER) !== binding.key)
 	)
 		return stale();
-	if (admitReading(response))
-		waitUntil(
-			saveReading(binding, request.url, response.clone()).catch(saveFailed),
-		);
-	return response;
+	if (!admitReading(response)) return response;
+	waitUntil(
+		saveReading(binding, request.url, response.clone()).catch(saveFailed),
+	);
+	// The page skips its own storage check only on a response marked here.
+	const checked = new Response(response.body, response);
+	checked.headers.set(BINDING_HEADER, "checked");
+	return checked;
 }
 
 /**

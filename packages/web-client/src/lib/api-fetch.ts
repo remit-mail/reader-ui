@@ -2,12 +2,11 @@ import { taggedFetch } from "./network-error";
 import { OfflineUnavailableError } from "./offline-error";
 import { getOfflineRuntime } from "./offline-runtime";
 import {
+	acceptBound,
 	BINDING_HEADER,
-	checkProvenance,
 	fetchInPartition,
 	isReadingRequest,
 } from "./offline-store";
-import { controlledByThisBuild } from "./pwa-update";
 
 /** The mail API boundary, independent of API origin and authentication transport. */
 export const apiFetch: typeof fetch = async (input, init) => {
@@ -19,27 +18,23 @@ export const apiFetch: typeof fetch = async (input, init) => {
 		input instanceof Request ? input.url : String(input),
 		location.href,
 	);
-	// Only this build's worker checks a binding; any other page keeps the
-	// partition-checked fetch.
+	// Without a controller no worker can check a binding, so none is sent.
 	if (
 		!isReadingRequest(method, url, location.origin) ||
-		!(await controlledByThisBuild())
+		!navigator.serviceWorker?.controller
 	)
 		return fetchInPartition(
 			await runtime.authorizeNetwork(method),
 			input,
 			init,
 		);
-	// The worker checks the binding against storage, so the page opens none.
 	const { key, generation, epoch } = await runtime.authorizeNetwork(
 		"GET",
 		false,
 	);
+	const binding = { key, generation, epoch };
 	const request = new Request(input, init);
-	request.headers.set(
-		BINDING_HEADER,
-		JSON.stringify({ key, generation, epoch }),
-	);
+	request.headers.set(BINDING_HEADER, JSON.stringify(binding));
 	const response = await taggedFetch(request);
 	if (
 		response.status === 409 &&
@@ -50,6 +45,6 @@ export const apiFetch: typeof fetch = async (input, init) => {
 			"Downloads were removed in another tab. Reopen the app.",
 		);
 	}
-	checkProvenance(response, { key, generation, epoch });
+	await acceptBound(response, binding);
 	return response;
 };
