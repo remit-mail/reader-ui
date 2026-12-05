@@ -11,7 +11,7 @@ import {
 	isHotSyncWindowActive,
 	subscribeHotSyncWindow,
 } from "../lib/hot-sync-window";
-import { getOfflineRuntime } from "../lib/offline-runtime";
+import { getOfflineRuntime, sessionUnverified } from "../lib/offline-runtime";
 import type { SyncRoundTracker } from "../lib/sync-round-tracker";
 import { getRuntimeConfig } from "../runtime-config";
 
@@ -216,13 +216,7 @@ export const useStaleAccountSync = (
 		const controller = new AbortController();
 		const { signal } = controller;
 		const runPoll = (accountIds: string[]) => {
-			const runtime = getOfflineRuntime();
-			if (
-				signal.aborted ||
-				!navigator.onLine ||
-				(runtime && !runtime.state.verified)
-			)
-				return;
+			if (signal.aborted || !navigator.onLine || sessionUnverified()) return;
 			lastPollAt = Date.now();
 			const ids = selectPollableAccountIds(accountIds, inFlight);
 			if (ids.length === 0) return;
@@ -326,7 +320,7 @@ export const useStaleAccountSync = (
 			poll();
 		};
 		window.addEventListener("online", handleReconnect);
-		window.addEventListener("remit:session-verified", handleVerified);
+		window.addEventListener("remit:session-settled", handleVerified);
 		const unsubscribeHotWindow = subscribeHotSyncWindow(handleHotWindow);
 
 		return () => {
@@ -334,7 +328,7 @@ export const useStaleAccountSync = (
 			if (timeoutId !== undefined) clearTimeout(timeoutId);
 			document.removeEventListener("visibilitychange", handleVisibilityChange);
 			window.removeEventListener("online", handleReconnect);
-			window.removeEventListener("remit:session-verified", handleVerified);
+			window.removeEventListener("remit:session-settled", handleVerified);
 			unsubscribeHotWindow();
 		};
 	}, [stableKey, tracker, onFailure]);

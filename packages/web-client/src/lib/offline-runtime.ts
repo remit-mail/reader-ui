@@ -229,7 +229,7 @@ export class OfflineRuntime {
 		this.update({ partition, verified: true, session: { status: "ready" } });
 		resetSignedOut();
 		sessionConfirmed();
-		if (!wasVerified) window.dispatchEvent(new Event("remit:session-verified"));
+		if (!wasVerified) window.dispatchEvent(new Event("remit:session-settled"));
 		void syncBackgroundRefresh(partition, this.options.sessionUrl).catch(
 			this.report,
 		);
@@ -422,6 +422,30 @@ export const verifiedPartitionKey = (): string | undefined =>
 			: undefined
 		: pinned;
 
+/**
+ * Writes nobody asked for wait while a host offering offline mail has an
+ * unverified runtime, or without one until its first session check settles,
+ * pinned, refused or failed. A host without offline mail never holds them.
+ */
+export const sessionUnverified = (): boolean =>
+	offered !== undefined &&
+	(runtime ? !runtime.state.verified : !pinCheckSettled());
+
+/**
+ * Runs `run` now, or once the session settles; the returned cancel drops a
+ * waiting run. With the runtime it always runs now: a runtime write already
+ * waits for the session check in its request gate, and a second hold here
+ * would keep the renewal gate closed.
+ */
+export const afterSessionSettled = (run: () => void): (() => void) => {
+	if (runtime || !sessionUnverified()) {
+		run();
+		return () => {};
+	}
+	window.addEventListener("remit:session-settled", run, { once: true });
+	return () => window.removeEventListener("remit:session-settled", run);
+};
+
 let checking: Promise<string | null> | undefined;
 
 /**
@@ -450,6 +474,7 @@ export const checkSession = (): Promise<string | null> => {
 			if (pinSettled) return;
 			pinSettled = true;
 			for (const listener of pinListeners) listener();
+			window.dispatchEvent(new Event("remit:session-settled"));
 		});
 	return checking;
 };

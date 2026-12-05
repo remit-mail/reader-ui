@@ -15,6 +15,7 @@ import {
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners.js";
 import {
+	afterSessionSettled,
 	getOfflineRuntime,
 	pinCheckSettled,
 	subscribePinnedPartition,
@@ -175,11 +176,13 @@ export const useSaveDraft = ({
 		};
 	}, []);
 	const { pushError } = useErrorBanners();
-	const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	// The one pending step of a scheduled save: its debounce, then its wait for
+	// the first session check. Both outlive the form.
+	const cancelPending = useRef<(() => void) | undefined>(undefined);
 	const scheduledBlocker = useRef<(() => void) | undefined>(undefined);
 	const cancelScheduledSave = useCallback(() => {
-		clearTimeout(timerRef.current);
-		timerRef.current = undefined;
+		cancelPending.current?.();
+		cancelPending.current = undefined;
 		scheduledBlocker.current?.();
 		scheduledBlocker.current = undefined;
 	}, []);
@@ -337,8 +340,7 @@ export const useSaveDraft = ({
 				scheduledSaves--;
 				releaseBlocker();
 			};
-			timerRef.current = setTimeout(() => {
-				timerRef.current = undefined;
+			const write = () => {
 				const release = scheduledBlocker.current;
 				scheduledBlocker.current = undefined;
 				const targetId = targetIdRef.current;
@@ -346,13 +348,19 @@ export const useSaveDraft = ({
 					release?.();
 					return;
 				}
-				const write = enqueueSave(data);
+				const saving = enqueueSave(data);
 				release?.();
-				write.catch((error: unknown) => {
+				saving.catch((error: unknown) => {
 					setSaveError(error);
 					setSaveState(SAVE_FAILED);
 				});
+			};
+			// The count and the blocker stay held until the write starts, so a
+			// renewal keeps waiting for it.
+			const timer = setTimeout(() => {
+				cancelPending.current = afterSessionSettled(write);
 			}, 2000);
+			cancelPending.current = () => clearTimeout(timer);
 		},
 		[enqueueSave, cancelScheduledSave],
 	);
