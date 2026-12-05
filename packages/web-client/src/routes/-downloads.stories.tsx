@@ -14,6 +14,16 @@ export const Empty: Story = {};
 export const EmptyOnPhone: Story = {
 	globals: { viewport: { value: "mobile", isRotated: false } },
 };
+export const EmptyOnNarrowPhone: Story = {
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	decorators: [
+		(Story) => (
+			<div style={{ width: 360, height: "100dvh" }}>
+				<Story />
+			</div>
+		),
+	],
+};
 export const MissingMessage: Story = {
 	args: { url: "/downloads/not-downloaded" },
 };

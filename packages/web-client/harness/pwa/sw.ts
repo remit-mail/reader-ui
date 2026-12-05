@@ -1,7 +1,6 @@
 /// <reference lib="webworker" />
 import { PrecacheController } from "workbox-precaching";
 import { REFRESH_TAG } from "../../src/lib/background-refresh.ts";
-import { SAVE_FAILED } from "../../src/lib/offline-store.ts";
 import {
 	activateWhenSafe,
 	askClient,
@@ -14,7 +13,7 @@ import {
 	WORKER_VERSION,
 } from "../../src/lib/pwa-protocol.ts";
 import { refreshInBackground } from "./background-refresh.ts";
-import { respondReading } from "./reading-store.ts";
+import { OFFLINE_REVOKED, respondReading } from "./reading-store.ts";
 
 declare const self: ServiceWorkerGlobalScope & {
 	__WB_MANIFEST: { url: string; revision: string | null }[];
@@ -58,7 +57,7 @@ self.addEventListener("message", (event) => {
 				.then((tabs) => {
 					for (const tab of tabs)
 						tab.postMessage({
-							type: "remit:offline-revoked",
+							type: OFFLINE_REVOKED,
 						});
 				}),
 		);
@@ -108,10 +107,8 @@ self.addEventListener("fetch", (event) => {
 		request,
 		self.location.origin,
 		(work) => event.waitUntil(work),
-		async () =>
-			(await self.clients.get(event.clientId))?.postMessage({
-				type: SAVE_FAILED,
-			}),
+		async (type) =>
+			(await self.clients.get(event.clientId))?.postMessage({ type }),
 	);
 	if (reading) {
 		event.respondWith(reading);

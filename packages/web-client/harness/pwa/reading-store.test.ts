@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { locks } from "node:worker_threads";
-import { indexedDB } from "fake-indexeddb";
+import { IDBKeyRange, indexedDB } from "fake-indexeddb";
 import { wipeDownloads } from "../../src/lib/offline-choice";
 import { OfflineUnavailableError } from "../../src/lib/offline-error";
 import { OfflineRuntime } from "../../src/lib/offline-runtime";
@@ -17,6 +17,7 @@ import { respondReading } from "./reading-store";
 Object.defineProperty(navigator, "locks", { value: locks });
 Object.assign(globalThis, {
 	indexedDB,
+	IDBKeyRange,
 	caches: { keys: async () => [], delete: async () => true },
 	// This browser answered Yes; a session check creates storage only then.
 	localStorage: (() => {
@@ -61,14 +62,14 @@ const bound = (header: string, at = url) =>
 	new Request(at, { headers: { "x-remit-binding": header } });
 const respond = async (
 	binding: Binding,
-	saveFailed: () => Promise<void> = async () => assert.fail("save failed"),
+	tell: (type: string) => Promise<void> = async (type) => assert.fail(type),
 ) => {
 	const saves: Promise<unknown>[] = [];
 	const response = await respondReading(
 		bound(JSON.stringify(binding)),
 		origin,
 		(work) => saves.push(work),
-		saveFailed,
+		tell,
 	);
 	assert.ok(response);
 	return { response, saved: Promise.all(saves) };
@@ -104,21 +105,25 @@ test("a tab bound to A neither reads B's records nor gets B's 200 after a takeov
 	);
 	const pending = (await respond(tenantA)).response;
 	assert.equal(pending.status, 202);
-	assert.equal(pending.headers.get("x-remit-binding"), null);
+	assert.equal(pending.headers.get("x-remit-binding"), "checked");
 	mock.method(globalThis, "fetch", async () => json("b"));
 	assert.equal((await respond(tenantA)).response.status, 409);
 
 	const network = held<Response>();
 	mock.method(globalThis, "fetch", () => network.promise);
-	const beforeSwitch = respond(tenantA);
+	const told: string[] = [];
+	const beforeSwitch = respond(tenantA, async (type) => {
+		told.push(type);
+	});
 	await wipeDownloads();
 	await bind(tenantB);
 	mock.method(globalThis, "fetch", async () => json("b"));
 	await (await respond(tenantB)).saved;
 	network.release(json("a"));
-	const late = (await beforeSwitch).response;
-	assert.equal(late.status, 409);
-	assert.equal(late.headers.get("x-remit-binding"), "stale");
+	const late = await beforeSwitch;
+	assert.equal(await late.response.text(), '{"tenant":"a"}');
+	await late.saved;
+	assert.deepEqual(told, ["remit:offline-revoked"]);
 
 	mock.method(globalThis, "fetch", async () => {
 		throw new TypeError("Failed to fetch");
@@ -186,9 +191,9 @@ test("a save and a session check held until after the wipe leave storage empty",
 	assert.equal(await tab.verify(), true);
 	const { partition } = tab.state;
 	assert.ok(partition);
-	let failures = 0;
-	const { response, saved } = await respond(partition, async () => {
-		failures++;
+	const told: string[] = [];
+	const { response, saved } = await respond(partition, async (type) => {
+		told.push(type);
 	});
 
 	await tab.removeDownloads();
@@ -197,7 +202,7 @@ test("a save and a session check held until after the wipe leave storage empty",
 	assert.equal(response.status, 200);
 	assert.equal(await staleTab, false);
 	await saved;
-	assert.equal(failures, 1);
+	assert.deepEqual(told, ["remit:offline-revoked"]);
 	// The wipe deletes the database, and nothing held across it recreates one.
 	assert.deepEqual(
 		(await indexedDB.databases()).map(({ name }) => name),
@@ -216,4 +221,77 @@ test("the page skips its storage check only on a response the worker marked", as
 	const marked = json("a");
 	marked.headers.set("x-remit-binding", "checked");
 	await acceptBound(marked, tenantA);
+});
+
+test("the downloads list holds this generation's describe records only", async () => {
+	await bind(tenantA);
+	await writeOfflineRecord("api:gen-a:/api/messages/m1", {
+		body: '{"id":1}',
+		type: "application/json",
+	});
+	await writeOfflineRecord("api:gen-a:/api/messages/m2", {
+		body: '{"id":2}',
+		type: "application/json",
+	});
+	await writeOfflineRecord("api:gen-a:/api/messages/m1/parts", {
+		body: '{"part":1}',
+		type: "application/json",
+	});
+	await writeOfflineRecord("api:gen-a:/api/threads/t1/messages", {
+		body: '{"thread":1}',
+		type: "application/json",
+	});
+	await writeOfflineRecord("api:gen-old:/api/messages/m3", {
+		body: '{"id":3}',
+		type: "application/json",
+	});
+	mock.method(globalThis, "fetch", async () => assert.fail("network"));
+	const ignore = async () => {};
+	const list = (binding: Binding) =>
+		respondReading(
+			bound(JSON.stringify(binding), `${origin}/api/offline/downloads`),
+			origin,
+			ignore,
+			ignore,
+		);
+	const response = await list(tenantA);
+	assert.ok(response);
+	assert.equal(await response.text(), '[{"id":1},{"id":2}]');
+	assert.equal(response.headers.get("x-remit-partition"), "a");
+	assert.equal(response.headers.get("x-remit-binding"), "checked");
+	assert.equal((await list({ ...tenantA, epoch: "old" }))?.status, 409);
+	await wipeDownloads();
+	mock.restoreAll();
+});
+
+test("a held storage lock does not delay a stored read", async () => {
+	await bind(tenantA);
+	mock.method(globalThis, "fetch", async () => json("a"));
+	await (await respond(tenantA)).saved;
+	mock.method(globalThis, "fetch", async () => {
+		throw new TypeError("Failed to fetch");
+	});
+	const lock = held<void>();
+	const holding = navigator.locks.request(
+		"remit-offline-storage",
+		() => lock.promise,
+	);
+	const stored = (await respond(tenantA)).response;
+	assert.equal(await stored.text(), '{"tenant":"a"}');
+	lock.release();
+	await holding;
+	await wipeDownloads();
+	mock.restoreAll();
+});
+
+test("a 200 from another tenant is refused without reading storage", async () => {
+	await bind(tenantA);
+	mock.method(globalThis, "fetch", async () => json("b"));
+	const opens = mock.method(indexedDB, "open");
+	const { response } = await respond(tenantA);
+	assert.equal(response.status, 409);
+	assert.equal(response.headers.get("x-remit-binding"), "stale");
+	assert.equal(opens.mock.callCount(), 0);
+	mock.restoreAll();
+	await wipeDownloads();
 });

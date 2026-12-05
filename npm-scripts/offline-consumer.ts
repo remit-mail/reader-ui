@@ -248,6 +248,27 @@ export async function testBackgroundRefresh(
 		assert.deepEqual(await queryRecords(), []);
 		await page.goto(`${origin}/mail/inbox`);
 		await inboxRow.waitFor();
+		// A cold offline /downloads lists opened mail from the worker, and the
+		// page opens no IndexedDB before the list renders.
+		const cold = await context.newPage();
+		await cold.addInitScript(() => {
+			const opens: string[] = [];
+			(window as Window & { listOpens?: string[] }).listOpens = opens;
+			const open = indexedDB.open.bind(indexedDB);
+			indexedDB.open = (name, version) => {
+				if (!document.querySelector('a[href^="/downloads/"]')) opens.push(name);
+				return open(name, version);
+			};
+		});
+		await cold.goto(`${origin}/downloads`);
+		await cold.getByRole("link", { name: "refresh-mail" }).waitFor();
+		assert.deepEqual(
+			await cold.evaluate(
+				() => (window as Window & { listOpens?: string[] }).listOpens,
+			),
+			[],
+		);
+		await cold.close();
 		await context.setOffline(false);
 		await page.goto(`${origin}/downloads`);
 		await waitForTag(page, true);

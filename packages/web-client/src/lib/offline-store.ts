@@ -10,7 +10,7 @@ export const SAVE_FAILED = "remit:offline-save-failed";
 
 /**
  * The only requests the worker binds and stores: a GET to one of the generated
- * client's six reading operations under the default `/api` base, same-origin.
+ * client's six reading operations, or the worker's downloads list, same-origin.
  */
 export const isReadingRequest = (
 	method: string,
@@ -19,7 +19,7 @@ export const isReadingRequest = (
 ): boolean =>
 	method === "GET" &&
 	url.origin === origin &&
-	/^\/api\/(?:accounts\/[^/]+\/mailboxes|messages\/[^/]+|threads\/[^/]+\/messages|mailboxes\/[^/]+\/threads(?:\/search)?|threads)$/.test(
+	/^\/api\/(?:offline\/downloads|accounts\/[^/]+\/mailboxes|messages\/[^/]+|threads\/[^/]+\/messages|mailboxes\/[^/]+\/threads(?:\/search)?|threads)$/.test(
 		url.pathname,
 	);
 
@@ -66,9 +66,9 @@ export async function readSession(
 
 const OFFLINE_DATABASE = "remit-offline";
 /** Only a write creates the database; a read of a browser without one finds nothing. */
-function database(create: true): Promise<IDBDatabase>;
-function database(create: false): Promise<IDBDatabase | undefined>;
-function database(create: boolean): Promise<IDBDatabase | undefined> {
+export function database(create: true): Promise<IDBDatabase>;
+export function database(create: false): Promise<IDBDatabase | undefined>;
+export function database(create: boolean): Promise<IDBDatabase | undefined> {
 	return new Promise((resolve, reject) => {
 		let absent = false;
 		const request = indexedDB.open(OFFLINE_DATABASE, 1);

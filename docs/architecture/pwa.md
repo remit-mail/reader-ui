@@ -104,8 +104,11 @@ owns reading storage: it saves each bound reading GET and answers it from
 storage when the network fails. Reading queries keep `networkMode: "always"`,
 so an unverified or offline session still sends them to the worker under the
 remembered binding, and they refetch on reconnect. Other queries pause while unverified. Mutations fail before
-optimistic updates and are never queued for replay. Retained queries have
-`gcTime: Infinity`.
+optimistic updates and are never queued for replay. A network answer reaches
+the page once its `X-Remit-Partition` matches the binding; the save checks the
+binding and epoch, and a save under a revoked binding writes nothing and posts
+`remit:offline-revoked` to the tab. A stored read takes no lock: one readonly
+transaction reads the partition, the epoch and the record.
 
 The host contract for C2 is:
 
@@ -147,10 +150,11 @@ The host contract for C2 is:
   described below. CID images and attachments retain their existing handling;
   remote images are never prefetched.
 
-The retained describe-message queries are the downloaded-message index.
-Decoded bodies are rebuilt from Cache Storage on reopen.
-`/downloads` lists the describe-message queries in the in-memory QueryClient,
-so it shows messages opened since the app started. Only reading operations are admitted;
+The worker stores describe-message readings; they are the downloaded-message
+index. Decoded bodies are rebuilt from Cache Storage on reopen. `/downloads`
+reads bound `GET /api/offline/downloads`, which only the worker answers: it
+scans the generation's `api:<generation>:/api/messages/<id>` records. An
+uncontrolled page shows the list after a reload. Only reading operations are admitted;
 configuration/settings, mutations, drafts, exports, credentials and query keys containing request headers
 or bodies are excluded. Storage format `OFFLINE_FORMAT` is independent of shell
 commits; incompatibility requires an explicit remove-downloads action.
