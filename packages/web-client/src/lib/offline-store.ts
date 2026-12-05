@@ -4,9 +4,27 @@ import { readDownloadedMail } from "./client-error-beacon";
 import { taggedFetch } from "./network-error";
 import { OfflineUnavailableError } from "./offline-error";
 /** Independent of shell/build versions. A stored partition of another format is wiped at startup. */
-export const OFFLINE_FORMAT = 2;
+export const OFFLINE_FORMAT = 3;
 export const PERSIST_BUSTER = String(OFFLINE_FORMAT);
 export const PARTITION_HEADER = "x-remit-partition";
+export const BINDING_HEADER = "x-remit-binding";
+export const SAVE_FAILED = "remit:offline-save-failed";
+
+/**
+ * The only requests the worker binds and stores: a GET to one of the generated
+ * client's six reading operations under the default `/api` base, same-origin.
+ */
+export const isReadingRequest = (
+	method: string,
+	url: URL,
+	origin: string,
+): boolean =>
+	method === "GET" &&
+	url.origin === origin &&
+	/^\/api\/(?:accounts\/[^/]+\/mailboxes|messages\/[^/]+|threads\/[^/]+\/messages|mailboxes\/[^/]+\/threads(?:\/search)?|threads)$/.test(
+		url.pathname,
+	);
+
 export interface Partition {
 	key: string;
 	generation: string;
@@ -276,15 +294,25 @@ export async function persistQueries(
 	await writeOfflineRecord(key, mergePersistedQueries(previous, client));
 }
 
-const validateNetworkPartition = async (
+/** A successful answer must name the tenant the request was bound to. */
+export const checkProvenance = (
 	response: Response,
-	partition: Partition,
-): Promise<void> => {
-	await requirePartition(partition);
+	partition: Binding,
+): void => {
 	if (response.ok && response.headers.get(PARTITION_HEADER) !== partition.key)
 		throw new Error(
 			"Response tenant provenance is missing or changed; nothing was saved",
 		);
+};
+
+/** Trusts the worker's storage check only on a response it marked as checked. */
+export const acceptBound = async (
+	response: Response,
+	binding: Binding,
+): Promise<void> => {
+	if (response.headers.get(BINDING_HEADER) !== "checked")
+		await requirePartition(binding);
+	checkProvenance(response, binding);
 };
 
 export async function fetchInPartition(
@@ -293,6 +321,7 @@ export async function fetchInPartition(
 	init?: RequestInit,
 ): Promise<Response> {
 	const response = await taggedFetch(input, init);
-	await validateNetworkPartition(response, partition);
+	await requirePartition(partition);
+	checkProvenance(response, partition);
 	return response;
 }

@@ -177,6 +177,7 @@ try {
 		join(consumer, "src", "main.tsx"),
 		[
 			'import { Fragment } from "react";',
+			'import { useQueryClient } from "@tanstack/react-query";',
 			'import { noneAuthProvider } from "@remit/web-client/auth/provider";',
 			'import { mountApp } from "@remit/web-client/shell";',
 			'import { registerUpdateBlocker } from "@remit/web-client/pwa";',
@@ -194,7 +195,7 @@ try {
 			"const baseAuth = offline ? (cognito ? cognitoAuthProvider : betterAuthProvider) : noneAuthProvider;",
 			"const IdentityProvider = baseAuth.Provider ?? Fragment;",
 			"const OnlineGate = baseAuth.SessionGate ?? Fragment;",
-			'const authProvider = offline ? { ...baseAuth, reauthenticate: () => { window.pwaTest.reauthentications++; }, getToken: async () => null, Provider: ({ children }) => <IdentityProvider><span data-identity-context="mounted" /><baseAuth.Account fallback={<span data-account-probe="signed-out" />}>{() => <span data-account-probe="signed-in" />}</baseAuth.Account>{children}</IdentityProvider>, SessionGate: ({ children }) => <div data-online-gate="mounted"><OnlineGate>{children}</OnlineGate></div> } : baseAuth;',
+			'const authProvider = offline ? { ...baseAuth, reauthenticate: () => { window.pwaTest.reauthentications++; }, getToken: async () => null, Provider: ({ children }) => { window.pwaTest.queryClient = useQueryClient(); return <IdentityProvider><span data-identity-context="mounted" /><baseAuth.Account fallback={<span data-account-probe="signed-out" />}>{() => <span data-account-probe="signed-in" />}</baseAuth.Account>{children}</IdentityProvider>; }, SessionGate: ({ children }) => <div data-online-gate="mounted"><OnlineGate>{children}</OnlineGate></div> } : baseAuth;',
 			"// The Access host's renewal: leave once through the login session; its guard stops reload loops.",
 			'const renewSession = offline && localStorage.getItem("pwa-renew") === "yes" ? () => { if (sessionStorage.getItem("pwa-renewed")) return false; sessionStorage.setItem("pwa-renewed", "yes"); location.assign(`/auth/renew?to=${encodeURIComponent(location.pathname + location.search)}`); return true; } : undefined;',
 			"window.pwaTest.offline = getOfflineRuntime;",

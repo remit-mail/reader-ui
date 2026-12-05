@@ -18,6 +18,7 @@ import {
 	commitOffline,
 	downloadPart,
 	fetchInPartition,
+	isReadingRequest,
 	offlineRecord,
 	type Partition,
 	PERSIST_BUSTER,
@@ -27,6 +28,7 @@ import {
 	retainedReadingQuery,
 	storageLock,
 } from "../../src/lib/offline-store";
+import { admitReading, saveReading } from "./reading-store";
 
 export async function refreshInBackground() {
 	const { partition, refresh, off } = await storageLock(async () => ({
@@ -48,11 +50,22 @@ export async function refreshInBackground() {
 		baseUrl: refresh.apiUrl,
 		throwOnError: true,
 		fetch: async (input, init) => {
-			const response = await fetchInPartition(partition, input, init);
+			const request = new Request(input, init);
+			const response = await fetchInPartition(partition, request);
 			if (response.status === 401 || response.status === 403) {
 				await unregister();
 				throw new Error(`Background refresh was refused (${response.status})`);
 			}
+			// The foreground's key: the same SDK request under the same binding.
+			if (
+				isReadingRequest(
+					request.method,
+					new URL(request.url),
+					scope.location.origin,
+				) &&
+				admitReading(response)
+			)
+				await saveReading(partition, request.url, response.clone());
 			return response;
 		},
 	});

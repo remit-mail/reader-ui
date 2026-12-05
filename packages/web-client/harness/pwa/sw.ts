@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { PrecacheController } from "workbox-precaching";
 import { REFRESH_TAG } from "../../src/lib/background-refresh.ts";
+import { SAVE_FAILED } from "../../src/lib/offline-store.ts";
 import {
 	activateWhenSafe,
 	askClient,
@@ -12,9 +13,8 @@ import {
 	shellCacheName,
 	WORKER_VERSION,
 } from "../../src/lib/pwa-protocol.ts";
-
 import { refreshInBackground } from "./background-refresh.ts";
-import { respondReading, SAVE_FAILED } from "./reading-store.ts";
+import { respondReading } from "./reading-store.ts";
 
 declare const self: ServiceWorkerGlobalScope & {
 	__WB_MANIFEST: { url: string; revision: string | null }[];

@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join } from "node:path";
 import { promisify } from "node:util";
+import type { QueryClient } from "@tanstack/react-query";
 import { chromium, firefox } from "playwright";
 import type { OfflineRuntime } from "../packages/web-client/src/lib/offline-runtime.ts";
 import {
@@ -24,6 +25,7 @@ declare global {
 		pwaTest: {
 			dirty: boolean;
 			offline: () => OfflineRuntime | undefined;
+			queryClient?: QueryClient;
 			reauthentications: number;
 			offlineReports?: string[];
 			latePersist?: () => Promise<string>;
@@ -581,6 +583,11 @@ try {
 			warnings.push(message.text());
 	});
 	failed.on("pageerror", (error) => errors.push(error.message));
+	// No worker checks a binding here, so the page keeps its own checks.
+	const bound: string[] = [];
+	failed.on("request", (request) => {
+		if (request.headers()["x-remit-binding"]) bound.push(request.url());
+	});
 	const warned = failed.waitForEvent("console", {
 		predicate: (message) =>
 			message.text().startsWith("Service worker unavailable"),
@@ -627,6 +634,7 @@ try {
 	);
 	assert.equal(warnings.length, 1);
 	assert.deepEqual(errors, []);
+	assert.deepEqual(bound, [], "an uncontrolled page sends no binding");
 	assert.equal(await failed.getByTestId("fatal-error-overlay").count(), 0);
 	assert.equal(
 		await failed.evaluate(() => document.documentElement.inert),

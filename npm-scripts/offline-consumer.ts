@@ -41,6 +41,27 @@ interface Controls {
 	releaseSlow(): void;
 }
 
+/** Page-level `/api` requests from now on, with the binding each carried. */
+const observeApi = (page: Page) => {
+	const observed: {
+		method: string;
+		pathname: string;
+		binding?: string;
+		request: Request;
+	}[] = [];
+	page.on("request", (request) => {
+		const { pathname } = new URL(request.url());
+		if (pathname.startsWith("/api/") && !request.serviceWorker())
+			observed.push({
+				method: request.method(),
+				pathname,
+				binding: request.headers()["x-remit-binding"],
+				request,
+			});
+	});
+	return observed;
+};
+
 export async function testBackgroundRefresh(
 	origin: string,
 	setMessages: (...messageIds: string[]) => void,
@@ -134,6 +155,32 @@ export async function testBackgroundRefresh(
 				const runtime = window.pwaTest.offline()!;
 				return runtime.persister(runtime.state.partition!).restoreClient();
 			});
+		// The foreground inbox writes the record the first sync replaces.
+		const inboxRecord = `api:${await page.evaluate(
+			() => window.pwaTest.offline()!.state.partition!.generation,
+		)}:/api/mailboxes/inbox/threads?order=desc`;
+		const inboxRecords = async () =>
+			(await readStore(page)).keys.filter((key) =>
+				key.endsWith(":/api/mailboxes/inbox/threads?order=desc"),
+			);
+		await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+		setMessages("foreground-mail");
+		const opened = observeApi(page);
+		await page.goto(`${origin}/mail/inbox`);
+		await savedReading(page, inboxRecord, "foreground-mail");
+		// A non-reading SDK GET carries no binding.
+		const config = opened.filter(
+			({ method, pathname }) => method === "GET" && pathname === "/api/config",
+		);
+		assert.ok(config.length > 0);
+		assert.deepEqual(
+			config.map(({ binding }) => binding),
+			config.map(() => undefined),
+		);
+		assert.deepEqual(await inboxRecords(), [inboxRecord]);
+		await page.goto(`${origin}/downloads`);
+		await page.waitForFunction(() => window.pwaTest.offline()?.state.verified);
+
 		const inboxKey = threadOperationsListThreadsQueryKey({
 			baseUrl: "/api",
 			path: { mailboxId: "inbox" },
@@ -153,6 +200,14 @@ export async function testBackgroundRefresh(
 
 		setMessages("refresh-mail");
 		await run();
+		assert.deepEqual(
+			await inboxRecords(),
+			[inboxRecord],
+			"the background inbox request has the foreground key",
+		);
+		const synced = (await readStore(page, inboxRecord)).reading?.body;
+		assert.match(synced ?? "", /refresh-mail/);
+		assert.doesNotMatch(synced ?? "", /foreground-mail/);
 		const afterRefresh = await snapshot();
 		assert.deepEqual(
 			afterRefresh?.clientState.queries
@@ -329,9 +384,12 @@ const seedStore = (
 		},
 		{ records, cache },
 	);
-/** Every persisted record, read in one transaction, beside the cache names. */
-const readStore = (page: Page) =>
-	page.evaluate(async () => {
+/**
+ * Every persisted record, read in one transaction, beside the cache names,
+ * with the worker's saved reading under `readingKey` when one is named.
+ */
+const readStore = (page: Page, readingKey?: string) =>
+	page.evaluate(async (readingKey) => {
 		const request = indexedDB.open("remit-offline", 1);
 		const db = await new Promise<IDBDatabase>((resolve, reject) => {
 			request.onsuccess = () => resolve(request.result);
@@ -343,6 +401,7 @@ const readStore = (page: Page) =>
 				partition?: Partition;
 				epoch?: string;
 				refreshOff?: boolean;
+				reading?: { body: string; type: string };
 			}>((resolve, reject) => {
 				const tx = db.transaction("data", "readonly");
 				const data = tx.objectStore("data");
@@ -350,12 +409,14 @@ const readStore = (page: Page) =>
 				const partition = data.get("partition");
 				const epoch = data.get("epoch");
 				const refreshOff = data.get("refresh-off");
+				const reading = readingKey ? data.get(readingKey) : undefined;
 				tx.oncomplete = () =>
 					resolve({
 						keys: keys.result.map(String),
 						partition: partition.result,
 						epoch: epoch.result,
 						refreshOff: refreshOff.result,
+						reading: reading?.result,
 					});
 				tx.onerror = () => reject(tx.error);
 			});
@@ -367,7 +428,18 @@ const readStore = (page: Page) =>
 		} finally {
 			db.close();
 		}
-	});
+	}, readingKey);
+/** Reads the store every 100 ms, for up to 10 s, until the save under `key` contains `text`. */
+const savedReading = async (page: Page, key: string, text: string) => {
+	const deadline = Date.now() + 10_000;
+	let body: string | undefined;
+	while (Date.now() < deadline) {
+		body = (await readStore(page, key)).reading?.body;
+		if (body?.includes(text)) return;
+		await page.waitForTimeout(100);
+	}
+	assert.fail(`${key} never contained ${text}; last body read: ${body}`);
+};
 const priorRecords = (
 	prior: Partition,
 	epoch = prior.epoch,
@@ -678,8 +750,30 @@ export async function testOfflineReading(
 				!!navigator.serviceWorker.controller &&
 				!!window.pwaTest.offline()?.state.verified,
 		);
+		const describeAnswer = page.waitForResponse(
+			(response) =>
+				response.request().method() === "GET" &&
+				new URL(response.url()).pathname === "/api/messages/old-mail" &&
+				response.status() === 200,
+		);
 		await page.reload();
 		await page.getByRole("heading", { name: "Old retained mail" }).waitFor();
+		const current = (await readStore(page)).partition;
+		assert.ok(current);
+		// The page binds its describe GET to what it verified, and the real
+		// worker claims it and marks it checked.
+		const describe = await describeAnswer;
+		const { key, generation, epoch } = current;
+		assert.deepEqual(
+			JSON.parse((await describe.request().allHeaders())["x-remit-binding"]),
+			{ key, generation, epoch },
+		);
+		assert.equal((await describe.allHeaders())["x-remit-binding"], "checked");
+		await savedReading(
+			page,
+			`api:${current.generation}:/api/messages/old-mail`,
+			"Old retained mail",
+		);
 		await imagesReady(page);
 		await attachment(page);
 		assert.doesNotMatch(await page.locator("body").innerText(), shellStatus);
@@ -1318,6 +1412,47 @@ export async function testOfflineReading(
 		);
 		await peer.close();
 		// A new document can bind again; a different tenant must purge before rendering.
+		await page.reload();
+		await page.waitForFunction(
+			() => !!window.pwaTest.offline()?.state.verified,
+		);
+		// A tab that missed the wipe's broadcast learns of it from the worker:
+		// the stale answer revokes its partition and empties its query cache.
+		const suspended = await context.newPage();
+		await suspended.goto(`${origin}/downloads/old-mail`);
+		await suspended
+			.getByRole("heading", { name: "Old retained mail" })
+			.waitFor();
+		await page.evaluate(() =>
+			navigator.locks.request(
+				"remit-offline-storage",
+				() =>
+					new Promise((resolve, reject) => {
+						const request = indexedDB.deleteDatabase("remit-offline");
+						request.onsuccess = resolve;
+						request.onerror = () => reject(request.error);
+					}),
+			),
+		);
+		const staleAnswer = suspended.waitForResponse(
+			(response) =>
+				response.url().endsWith("/api/messages/old-mail") &&
+				response.status() === 409 &&
+				response.headers()["x-remit-binding"] === "stale",
+		);
+		await suspended.evaluate(() => window.pwaTest.offline()!.refreshReading());
+		await staleAnswer;
+		await suspended.waitForFunction(
+			() => !window.pwaTest.offline()?.state.partition,
+		);
+		assert.deepEqual(
+			await suspended.evaluate(() => ({
+				verified: window.pwaTest.offline()?.state.verified,
+				queries: window.pwaTest.queryClient?.getQueryCache().getAll().length,
+			})),
+			{ verified: false, queries: 0 },
+		);
+		await suspended.close();
 		await page.reload();
 		await page.waitForFunction(
 			() => !!window.pwaTest.offline()?.state.verified,

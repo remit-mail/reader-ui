@@ -1,22 +1,15 @@
 import { safeJsonParse } from "../../src/lib/json";
 import {
+	BINDING_HEADER,
 	type Binding,
 	commitOffline,
 	currentPartition,
+	isReadingRequest,
 	offlineRecord,
 	PARTITION_HEADER,
 	storageLock,
 	writeOfflineRecord,
 } from "../../src/lib/offline-store";
-
-export const BINDING_HEADER = "x-remit-binding";
-export const SAVE_FAILED = "remit:offline-save-failed";
-
-/** The generated client's six reading operations under the default `/api` base. */
-export const isReadingPath = (pathname: string): boolean =>
-	/^\/api\/(?:accounts\/[^/]+\/mailboxes|messages\/[^/]+|threads\/[^/]+\/messages|mailboxes\/[^/]+\/threads(?:\/search)?|threads)$/.test(
-		pathname,
-	);
 
 const readingKey = (binding: Binding, url: string): string => {
 	const { pathname, search } = new URL(url);
@@ -33,6 +26,13 @@ const toBinding = (value: unknown): Binding | undefined => {
 };
 
 type Reading = { body: string; type: string };
+
+/** A reading answer worth keeping: a 200 JSON body that was not redirected. */
+export const admitReading = (response: Response): boolean =>
+	response.status === 200 &&
+	!response.redirected &&
+	response.headers.get("content-type")?.split(";")[0].trim() ===
+		"application/json";
 
 /** Reads the body outside the lock, then commits only if the binding survived. */
 export async function saveReading(
@@ -63,6 +63,7 @@ const readReading = (
 				headers: {
 					"content-type": reading.type,
 					[PARTITION_HEADER]: binding.key,
+					[BINDING_HEADER]: "checked",
 				},
 			})
 		);
@@ -88,16 +89,14 @@ async function respondBound(
 			response.headers.get(PARTITION_HEADER) !== binding.key)
 	)
 		return stale();
-	if (
-		response.status === 200 &&
-		!response.redirected &&
-		response.headers.get("content-type")?.split(";")[0].trim() ===
-			"application/json"
-	)
-		waitUntil(
-			saveReading(binding, request.url, response.clone()).catch(saveFailed),
-		);
-	return response;
+	if (!admitReading(response)) return response;
+	waitUntil(
+		saveReading(binding, request.url, response.clone()).catch(saveFailed),
+	);
+	// The page skips its own storage check only on a response marked here.
+	const checked = new Response(response.body, response);
+	checked.headers.set(BINDING_HEADER, "checked");
+	return checked;
 }
 
 /**
@@ -111,12 +110,9 @@ export const respondReading = (
 	saveFailed: () => Promise<void>,
 ): Promise<Response> | undefined => {
 	const header = request.headers.get(BINDING_HEADER);
-	const url = new URL(request.url);
 	if (
 		header === null ||
-		request.method !== "GET" ||
-		url.origin !== origin ||
-		!isReadingPath(url.pathname)
+		!isReadingRequest(request.method, new URL(request.url), origin)
 	)
 		return undefined;
 	return safeJsonParse<unknown>(header).then((value) => {
