@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { act, createElement } from "react";
-import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
+import { act, createElement, Fragment } from "react";
 import { MailFreshnessProvider } from "../lib/mail-freshness";
 import { checkSession, offerOffline } from "../lib/offline-runtime";
-import { createDomHarness, type DomHarness } from "../test-support/dom";
+import { createDomHarness } from "../test-support/dom";
 import { makeAccount, makeThreadMessage } from "../test-support/fixtures";
 import { mockFetch } from "../test-support/http";
 import { useMarkAsRead } from "./useMarkAsRead";
@@ -25,12 +24,6 @@ let save!: ReturnType<typeof useSaveDraft>["saveDraft"];
 const Writer = () => {
 	save = useSaveDraft({ onDraftCreated: () => undefined }).saveDraft;
 	return null;
-};
-
-const mount = (element: ReturnType<typeof createElement>): DomHarness => {
-	const dom = createDomHarness();
-	dom.renderApp(createElement(ErrorBannerProvider, null, element));
-	return dom;
 };
 
 test("unattended writes in a document without the runtime wait for the first session check, and a failed check releases them", async () => {
@@ -61,20 +54,25 @@ test("unattended writes in a document without the runtime wait for the first ses
 			return Array.isArray(ids) ? ids : [];
 		});
 	const checked = checkSession().catch(() => undefined);
-	const doms = [
-		mount(
-			createElement(MailFreshnessProvider, {
-				accounts: [makeAccount({ accountId: "acc-1", lastSyncAt: 0 })],
-				// biome-ignore lint/correctness/noChildrenProp: the provider requires children in its props
-				children: null,
-			}),
+	const open = createDomHarness();
+	open.renderApp(
+		createElement(MailFreshnessProvider, {
+			accounts: [makeAccount({ accountId: "acc-1", lastSyncAt: 0 })],
+			// biome-ignore lint/correctness/noChildrenProp: the provider types children as a required prop
+			children: createElement(Reader, { messageId: "kept-open" }),
+		}),
+	);
+	const closing = createDomHarness();
+	closing.renderApp(
+		createElement(
+			Fragment,
+			null,
+			createElement(Reader, { messageId: "closed-first" }),
+			createElement(Writer),
 		),
-		mount(createElement(Writer)),
-		mount(createElement(Reader, { messageId: "kept-open" })),
-	];
-	const closed = mount(createElement(Reader, { messageId: "closed-first" }));
+	);
 	try {
-		await doms[1].flush();
+		await closing.flush();
 		act(() =>
 			save({
 				accountId: "acc-1",
@@ -82,21 +80,21 @@ test("unattended writes in a document without the runtime wait for the first ses
 				subject: "Scheduled before the check",
 			}),
 		);
-		await doms[0].wait(3300);
-		closed.close();
+		await open.wait(3300);
+		closing.close();
 		assert.equal(syncs(), 0);
 		assert.equal(creates(), 0);
 		assert.deepEqual(marked(), []);
 
 		answerSession();
 		await checked;
-		await doms[0].waitFor(
+		await open.waitFor(
 			() => syncs() === 1 && creates() === 1 && marked().length === 1,
 			"the held writes ran once the check failed",
 		);
 		assert.deepEqual(marked(), ["kept-open"]);
 	} finally {
-		for (const dom of doms) dom.close();
+		open.close();
 		http.restore();
 	}
 });

@@ -169,27 +169,20 @@ export const useSaveDraft = ({
 	const [saveState, setSaveState] = useState<ComposeSaveState>(IDLE);
 	const [saveError, setSaveError] = useState<unknown>(null);
 	const mounted = useRef(true);
-	// A fired save waiting for the first session check; unmount drops it.
-	const awaitingSession = useRef<(() => void) | undefined>(undefined);
-	const scheduledBlocker = useRef<(() => void) | undefined>(undefined);
 	useEffect(() => {
 		mounted.current = true;
 		return () => {
 			mounted.current = false;
-			if (!awaitingSession.current) return;
-			awaitingSession.current();
-			awaitingSession.current = undefined;
-			scheduledBlocker.current?.();
-			scheduledBlocker.current = undefined;
 		};
 	}, []);
 	const { pushError } = useErrorBanners();
-	const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	// The one pending step of a scheduled save: its debounce, then its wait for
+	// the first session check. Both outlive the form.
+	const cancelPending = useRef<(() => void) | undefined>(undefined);
+	const scheduledBlocker = useRef<(() => void) | undefined>(undefined);
 	const cancelScheduledSave = useCallback(() => {
-		clearTimeout(timerRef.current);
-		timerRef.current = undefined;
-		awaitingSession.current?.();
-		awaitingSession.current = undefined;
+		cancelPending.current?.();
+		cancelPending.current = undefined;
 		scheduledBlocker.current?.();
 		scheduledBlocker.current = undefined;
 	}, []);
@@ -348,7 +341,6 @@ export const useSaveDraft = ({
 				releaseBlocker();
 			};
 			const write = () => {
-				awaitingSession.current = undefined;
 				const release = scheduledBlocker.current;
 				scheduledBlocker.current = undefined;
 				const targetId = targetIdRef.current;
@@ -365,15 +357,14 @@ export const useSaveDraft = ({
 			};
 			// The count and the blocker stay held until the write starts, so a
 			// renewal keeps waiting for it.
-			timerRef.current = setTimeout(() => {
-				timerRef.current = undefined;
+			const timer = setTimeout(() => {
 				// Runtime writes already wait for the session check in their request
 				// gate; holding them here too would keep the renewal gate closed.
-				const cancel = getOfflineRuntime()
-					? (write(), () => {})
+				cancelPending.current = getOfflineRuntime()
+					? (write(), undefined)
 					: afterSessionSettled(write);
-				if (scheduledBlocker.current) awaitingSession.current = cancel;
 			}, 2000);
+			cancelPending.current = () => clearTimeout(timer);
 		},
 		[enqueueSave, cancelScheduledSave],
 	);

@@ -320,7 +320,7 @@ export const useStaleAccountSync = (
 			poll();
 		};
 		window.addEventListener("online", handleReconnect);
-		window.addEventListener("remit:session-verified", handleVerified);
+		window.addEventListener("remit:session-settled", handleVerified);
 		const unsubscribeHotWindow = subscribeHotSyncWindow(handleHotWindow);
 
 		return () => {
@@ -328,7 +328,7 @@ export const useStaleAccountSync = (
 			if (timeoutId !== undefined) clearTimeout(timeoutId);
 			document.removeEventListener("visibilitychange", handleVisibilityChange);
 			window.removeEventListener("online", handleReconnect);
-			window.removeEventListener("remit:session-verified", handleVerified);
+			window.removeEventListener("remit:session-settled", handleVerified);
 			unsubscribeHotWindow();
 		};
 	}, [stableKey, tracker, onFailure]);

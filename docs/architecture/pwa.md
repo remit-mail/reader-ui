@@ -164,7 +164,7 @@ The host contract for C2 is:
 - Writes nobody asked for, the background sync poll and marking a message read
   after a dwell, and scheduled draft saves wait until the session is verified,
   or without the runtime until the first session check settles, pinned,
-  refused or failed. That settle dispatches `remit:session-verified`. A refused
+  refused or failed. That settle dispatches `remit:session-settled`. A refused
   check leaves the next 401 to `escalate`; nothing retries on a cadence.
 - `@remit/web-client/client-errors` exports `reportClientError`. A host
   reports a lapsed session as `signedOut` after renewal returns it to the

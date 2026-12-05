@@ -229,7 +229,7 @@ export class OfflineRuntime {
 		this.update({ partition, verified: true, session: { status: "ready" } });
 		resetSignedOut();
 		sessionConfirmed();
-		if (!wasVerified) window.dispatchEvent(new Event("remit:session-verified"));
+		if (!wasVerified) window.dispatchEvent(new Event("remit:session-settled"));
 		void syncBackgroundRefresh(partition, this.options.sessionUrl).catch(
 			this.report,
 		);
@@ -437,12 +437,8 @@ export const afterSessionSettled = (run: () => void): (() => void) => {
 		run();
 		return () => {};
 	}
-	const settled = () => {
-		window.removeEventListener("remit:session-verified", settled);
-		run();
-	};
-	window.addEventListener("remit:session-verified", settled);
-	return () => window.removeEventListener("remit:session-verified", settled);
+	window.addEventListener("remit:session-settled", run, { once: true });
+	return () => window.removeEventListener("remit:session-settled", run);
 };
 
 let checking: Promise<string | null> | undefined;
@@ -473,7 +469,7 @@ export const checkSession = (): Promise<string | null> => {
 			if (pinSettled) return;
 			pinSettled = true;
 			for (const listener of pinListeners) listener();
-			window.dispatchEvent(new Event("remit:session-verified"));
+			window.dispatchEvent(new Event("remit:session-settled"));
 		});
 	return checking;
 };
