@@ -30,6 +30,13 @@ export interface OfflineState {
 	persistent?: boolean;
 }
 
+function checkOfflineFormat(partition: Partition | undefined): void {
+	if (partition && partition.format > OFFLINE_FORMAT)
+		throw new Error(
+			"Offline storage format changed. Remove downloads before continuing.",
+		);
+}
+
 export class OfflineRuntime {
 	state: OfflineState = {};
 	private listeners = new Set<() => void>();
@@ -74,10 +81,7 @@ export class OfflineRuntime {
 	localPartition(): Promise<Partition | undefined> {
 		this.partitionRead ??= offlineRecord<Partition>("partition").then(
 			(stored) => {
-				if (stored && stored.format > OFFLINE_FORMAT)
-					throw new Error(
-						"Offline storage format changed. Remove downloads before continuing.",
-					);
+				checkOfflineFormat(stored);
 				const partition =
 					stored?.format === OFFLINE_FORMAT ? stored : undefined;
 				this.update({ partition });
@@ -111,7 +115,13 @@ export class OfflineRuntime {
 		const partition = await storageLock(async () => {
 			if (sessionSignal.aborted || readOfflineChoice() !== "yes") return;
 			const current = await offlineRecord<Partition>("partition");
-			if (current?.format === OFFLINE_FORMAT) return current;
+			if (
+				current &&
+				(current.key !== session.partitionKey ||
+					current.format === OFFLINE_FORMAT)
+			)
+				return current;
+			checkOfflineFormat(current);
 			if (current) await clearOffline();
 			const next = {
 				key: session.partitionKey,

@@ -539,7 +539,7 @@ export async function testOfflineReading(
 		releaseBoot.resolve();
 		assert.equal((await bootResponse).status(), 200);
 		await recovery.waitForFunction(
-			() => !!window.pwaTest.offline()?.state.partition,
+			() => !!window.pwaTest?.offline()?.state.partition,
 		);
 		await assertUpgraded(recovery, prior);
 		await recovery.close();
@@ -629,13 +629,13 @@ export async function testOfflineReading(
 		await page.getByRole("heading", { name: "Old retained mail" }).waitFor();
 		const current = (await readStore(page)).partition;
 		assert.ok(current);
-		// The page binds its describe GET to what it verified, and the real
+		// The page binds its describe GET to the local partition, and the real
 		// worker claims it and marks it checked.
 		const describe = await describeAnswer;
 		const { key, generation } = current;
 		assert.deepEqual(
 			JSON.parse((await describe.request().allHeaders())["x-remit-binding"]),
-			{ key, generation, epoch },
+			{ key, generation },
 		);
 		assert.equal((await describe.allHeaders())["x-remit-binding"], "checked");
 		await savedReading(
@@ -646,10 +646,10 @@ export async function testOfflineReading(
 		await imagesReady(page);
 		await attachment(page);
 		assert.doesNotMatch(await page.locator("body").innerText(), shellStatus);
-		assert.equal(
+		assert.deepEqual(
 			await page.evaluate(() => window.pwaTest.offline()?.state.partition),
-			true,
-			"signed URL repair must not invalidate the session",
+			current,
+			"signed URL repair preserves the local partition",
 		);
 		assert.equal(
 			controls.contentRequests.filter((path) => path.endsWith("/attachment"))
@@ -803,7 +803,7 @@ export async function testOfflineReading(
 		);
 		await Promise.all([
 			saved,
-			page.waitForFunction(() => !!window.pwaTest.offline()?.state.partition),
+			page.waitForFunction(() => !!window.pwaTest?.offline()?.state.partition),
 		]);
 		assert.deepEqual(controls.renewals, ["/auth/renew"]);
 		assert.equal(await page.getByRole("alertdialog").count(), 0);
