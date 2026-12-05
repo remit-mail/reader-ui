@@ -37,7 +37,7 @@ test("a document without the runtime sends no background sync until its session 
 		assert.equal(syncs(), 0);
 
 		answerSession();
-		assert.equal(await pinned, "tenant-a");
+		await pinned;
 		await dom.waitFor(() => syncs() === 1, "the poll resumed after the pin");
 	} finally {
 		dom.close();

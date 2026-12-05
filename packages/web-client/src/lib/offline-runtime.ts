@@ -423,11 +423,27 @@ export const verifiedPartitionKey = (): string | undefined =>
 		: pinned;
 
 /**
- * Writes nobody asked for wait while a host offering offline mail has no
- * verified or pinned partition. A host without offline mail never holds them.
+ * Writes nobody asked for wait while a host offering offline mail has an
+ * unverified runtime, or without one until its first session check settles,
+ * pinned, refused or failed. A host without offline mail never holds them.
  */
 export const sessionUnverified = (): boolean =>
-	offered !== undefined && verifiedPartitionKey() === undefined;
+	offered !== undefined &&
+	(runtime ? !runtime.state.verified : !pinCheckSettled());
+
+/** Runs `run` now, or once the session settles; the returned cancel drops a waiting run. */
+export const afterSessionSettled = (run: () => void): (() => void) => {
+	if (!sessionUnverified()) {
+		run();
+		return () => {};
+	}
+	const settled = () => {
+		window.removeEventListener("remit:session-verified", settled);
+		run();
+	};
+	window.addEventListener("remit:session-verified", settled);
+	return () => window.removeEventListener("remit:session-verified", settled);
+};
 
 let checking: Promise<string | null> | undefined;
 
@@ -449,9 +465,7 @@ export const checkSession = (): Promise<string | null> => {
 				options.reauthenticate();
 				return session.partitionKey;
 			}
-			const first = pinned === undefined;
 			pin(session.partitionKey);
-			if (first) window.dispatchEvent(new Event("remit:session-verified"));
 			return session.partitionKey;
 		})
 		.finally(() => {
@@ -459,6 +473,7 @@ export const checkSession = (): Promise<string | null> => {
 			if (pinSettled) return;
 			pinSettled = true;
 			for (const listener of pinListeners) listener();
+			window.dispatchEvent(new Event("remit:session-verified"));
 		});
 	return checking;
 };

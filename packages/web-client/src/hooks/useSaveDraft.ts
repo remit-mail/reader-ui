@@ -15,6 +15,7 @@ import {
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners.js";
 import {
+	afterSessionSettled,
 	getOfflineRuntime,
 	pinCheckSettled,
 	subscribePinnedPartition,
@@ -168,18 +169,27 @@ export const useSaveDraft = ({
 	const [saveState, setSaveState] = useState<ComposeSaveState>(IDLE);
 	const [saveError, setSaveError] = useState<unknown>(null);
 	const mounted = useRef(true);
+	// A fired save waiting for the first session check; unmount drops it.
+	const awaitingSession = useRef<(() => void) | undefined>(undefined);
+	const scheduledBlocker = useRef<(() => void) | undefined>(undefined);
 	useEffect(() => {
 		mounted.current = true;
 		return () => {
 			mounted.current = false;
+			if (!awaitingSession.current) return;
+			awaitingSession.current();
+			awaitingSession.current = undefined;
+			scheduledBlocker.current?.();
+			scheduledBlocker.current = undefined;
 		};
 	}, []);
 	const { pushError } = useErrorBanners();
 	const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-	const scheduledBlocker = useRef<(() => void) | undefined>(undefined);
 	const cancelScheduledSave = useCallback(() => {
 		clearTimeout(timerRef.current);
 		timerRef.current = undefined;
+		awaitingSession.current?.();
+		awaitingSession.current = undefined;
 		scheduledBlocker.current?.();
 		scheduledBlocker.current = undefined;
 	}, []);
@@ -337,8 +347,8 @@ export const useSaveDraft = ({
 				scheduledSaves--;
 				releaseBlocker();
 			};
-			timerRef.current = setTimeout(() => {
-				timerRef.current = undefined;
+			const write = () => {
+				awaitingSession.current = undefined;
 				const release = scheduledBlocker.current;
 				scheduledBlocker.current = undefined;
 				const targetId = targetIdRef.current;
@@ -346,12 +356,19 @@ export const useSaveDraft = ({
 					release?.();
 					return;
 				}
-				const write = enqueueSave(data);
+				const saving = enqueueSave(data);
 				release?.();
-				write.catch((error: unknown) => {
+				saving.catch((error: unknown) => {
 					setSaveError(error);
 					setSaveState(SAVE_FAILED);
 				});
+			};
+			// The count and the blocker stay held until the write starts, so a
+			// renewal keeps waiting for it.
+			timerRef.current = setTimeout(() => {
+				timerRef.current = undefined;
+				const cancel = afterSessionSettled(write);
+				if (scheduledBlocker.current) awaitingSession.current = cancel;
 			}, 2000);
 		},
 		[enqueueSave, cancelScheduledSave],

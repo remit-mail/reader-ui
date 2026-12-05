@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { runChunkedMutation } from "../lib/bulk-actions";
-import { sessionUnverified } from "../lib/offline-runtime";
+import { afterSessionSettled } from "../lib/offline-runtime";
 import {
 	cancelThreadListQueries,
 	invalidateThreadListQueries,
@@ -256,13 +256,22 @@ export const useMarkAsRead = ({
 	// Mark as read after a short dwell on the open message. Changing the
 	// selection or leaving the view before the dwell elapses cancels the pending
 	// mark, so a glance stays unread (#140).
-	useEffect(
-		() =>
-			scheduleMarkRead(eligibleIds, MARK_READ_DELAY_MS, (ids) => {
-				if (!sessionUnverified()) markMessagesRead(ids);
-			}),
-		[eligibleIds, markMessagesRead],
-	);
+	// A dwell completed before the first session check settles marks read once
+	// it settles; closing the thread first marks nothing.
+	useEffect(() => {
+		let cancelWait = () => {};
+		const cancelDwell = scheduleMarkRead(
+			eligibleIds,
+			MARK_READ_DELAY_MS,
+			(ids) => {
+				cancelWait = afterSessionSettled(() => markMessagesRead(ids));
+			},
+		);
+		return () => {
+			cancelDwell();
+			cancelWait();
+		};
+	}, [eligibleIds, markMessagesRead]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: intentionally clears state on threadId change; adding threadId to deps causes stale closure issues
 	useEffect(() => {
