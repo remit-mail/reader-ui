@@ -392,6 +392,7 @@ export const requestRenewal = (): boolean => {
 };
 
 let pinned: string | undefined;
+let pinSettled = false;
 const pinListeners = new Set<() => void>();
 const pin = (key: string | undefined): void => {
 	pinned = key;
@@ -400,6 +401,9 @@ const pin = (key: string | undefined): void => {
 
 /** Without the runtime, the partition this document's first session check returned. */
 export const pinnedPartition = (): string | undefined => pinned;
+
+/** Whether this document's first session check has settled, pinned or not. */
+export const pinCheckSettled = (): boolean => pinSettled;
 
 export const subscribePinnedPartition = (
 	listener: () => void,
@@ -443,6 +447,9 @@ export const checkSession = (): Promise<string | null> => {
 		})
 		.finally(() => {
 			checking = undefined;
+			if (pinSettled) return;
+			pinSettled = true;
+			for (const listener of pinListeners) listener();
 		});
 	return checking;
 };

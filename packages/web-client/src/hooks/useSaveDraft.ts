@@ -16,6 +16,7 @@ import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners.js";
 import {
 	getOfflineRuntime,
+	pinCheckSettled,
 	subscribePinnedPartition,
 	verifiedPartitionKey,
 } from "../lib/offline-runtime";
@@ -97,6 +98,10 @@ export const takeUnsavedEdits = (
 
 export const hasUnsavedEdits = (draft: string | undefined): boolean =>
 	Boolean(sessionStore()?.getItem(unsavedKey(draft)));
+
+/** Without the runtime, whether the first session check has settled. */
+export const usePinCheckSettled = (): boolean =>
+	useSyncExternalStore(subscribePinnedPartition, pinCheckSettled);
 
 /** The partition key once the offline runtime has verified it, or without it the pinned one. */
 export const useVerifiedPartitionKey = (): string | undefined => {

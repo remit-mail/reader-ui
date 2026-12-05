@@ -142,7 +142,7 @@ export const mountApp = ({
 										</Gate>
 									) : (
 										<Gate>
-											{offline && <PinSessionPartition />}
+											{offline && !offlineRuntime && <PinSessionPartition />}
 											{app}
 										</Gate>
 									)}
