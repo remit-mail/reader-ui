@@ -1,5 +1,6 @@
 import type { Query } from "@tanstack/react-query";
 import type { PersistedClient } from "@tanstack/react-query-persist-client";
+import { readDownloadedMail } from "./client-error-beacon";
 import { taggedFetch } from "./network-error";
 import { OfflineUnavailableError } from "./offline-error";
 /** Independent of shell/build versions. A stored partition of another format is wiped at startup. */
@@ -232,10 +233,13 @@ export async function downloadPart(
 	commits: ContentCommits,
 ): Promise<Response> {
 	const key = contentCacheKey(url);
+	// The lookup runs after the partition fence, and the body is read after the
+	// lock is released, so a fence rejection never reports and no read holds it.
 	const cached = await commits.commit(partition, () =>
-		readContent(partition, key, mime),
+		readDownloadedMail(readContent(partition, key, mime)),
 	);
-	if (cached) return cached;
+	if (cached)
+		return new Response(await readDownloadedMail(cached.blob()), cached);
 	const response = await network();
 	if (admitContent(response, mime, partition))
 		await commits.write(partition, () =>

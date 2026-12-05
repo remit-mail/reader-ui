@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createRouter, type RouterHistory } from "@tanstack/react-router";
 import { AppShellSkeleton } from "./components/layout/AppShellSkeleton";
+import { setRouteSource } from "./lib/client-error-beacon";
 import { recordRoute } from "./lib/route-breadcrumbs";
 import { stringifySearch } from "./lib/search-params";
 import type { Telemetry } from "./lib/telemetry";
@@ -41,6 +42,13 @@ export const createAppRouter = (
 		defaultPendingMs: 200,
 		defaultPendingMinMs: 300,
 	});
+
+	// The error beacon names the route by its id, never by the concrete path,
+	// and matches the current location even before the provider mounts.
+	setRouteSource(
+		() =>
+			router.getMatchedRoutes(router.latestLocation.pathname).foundRoute?.id,
+	);
 
 	router.subscribe("onResolved", (event) => {
 		telemetry.recordPageView(event.toLocation.pathname);
