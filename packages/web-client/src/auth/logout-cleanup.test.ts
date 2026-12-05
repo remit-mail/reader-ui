@@ -15,6 +15,7 @@ import {
 	signedOutAt,
 	signOutAndWipe,
 } from "../lib/offline-runtime";
+import { resetSignedOut } from "../lib/signed-out";
 import { createDomHarness } from "../test-support/dom";
 import { AccountMenu } from "./AccountMenu";
 import {
@@ -208,10 +209,11 @@ test("sign-out records its time and drops this tab's kept drafts", async (t) => 
 	t.after(() => {
 		(Reflect.get(runtime, "channel") as BroadcastChannel).close();
 		window.sessionStorage.clear();
+		resetSignedOut();
 	});
 	t.mock.method(runtime, "removeDownloads", async () => {});
-	window.sessionStorage.setItem("remit-unsaved-draft:new", "{}");
-	window.sessionStorage.setItem("remit-unsaved-draft:ob-1", "{}");
+	window.sessionStorage.setItem("remit:unsaved-draft:/mail/new", "{}");
+	window.sessionStorage.setItem("remit:unsaved-draft:/mail/ob-1", "{}");
 	window.sessionStorage.setItem("remit-other", "kept");
 	const before = Date.now();
 

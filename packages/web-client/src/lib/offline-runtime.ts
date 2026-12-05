@@ -23,7 +23,11 @@ import {
 	isUpdatePrepared,
 	registerUpdateBlocker,
 } from "./pwa-update";
-import { renewOrReportSignedOut, resetSignedOut } from "./signed-out";
+import {
+	beginSignOut,
+	renewOrReportSignedOut,
+	resetSignedOut,
+} from "./signed-out";
 
 export interface OfflineOptions {
 	sessionUrl: string;
@@ -199,7 +203,6 @@ export class OfflineRuntime {
 		const previous = await offlineRecord<Partition>("partition");
 		if (previous && previous.format !== OFFLINE_FORMAT) throw formatChanged();
 		if (previous && previous.key !== session.partitionKey) {
-			dropUnsavedDrafts();
 			// A fresh document also isolates late mutation rollback callbacks that
 			// still hold the old QueryClient. Never bind that client to a new tenant.
 			await this.removeDownloads();
@@ -366,7 +369,7 @@ export const offerOffline = (options: OfflineOptions): void => {
 };
 export const offeredOffline = (): OfflineOptions | undefined => offered;
 
-export const UNSAVED_DRAFT = "remit-unsaved-draft:";
+export const UNSAVED_DRAFT = "remit:unsaved-draft:";
 const SIGNED_OUT_AT = "remit-signed-out-at";
 
 /** When this browser last signed out explicitly, 0 if never or unreadable. */
@@ -378,8 +381,7 @@ export const signedOutAt = (): number => {
 	}
 };
 
-/** Forgets every draft this tab kept for a renewal. */
-export const dropUnsavedDrafts = (): void => {
+const dropUnsavedDrafts = (): void => {
 	try {
 		for (const key of Object.keys(window.sessionStorage))
 			if (key.startsWith(UNSAVED_DRAFT)) window.sessionStorage.removeItem(key);
@@ -401,6 +403,7 @@ export const signOutAndWipe = (
 	signOut: () => void | Promise<void>,
 ): Promise<void> =>
 	holdUpdates(async () => {
+		beginSignOut();
 		try {
 			recordSignOut();
 			dropUnsavedDrafts();

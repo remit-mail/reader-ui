@@ -136,7 +136,7 @@ The host contract for C2 is:
   false. With downloads on, a 401 starts a check only while the session is
   verified; one in flight or just refused absorbs it. The check's refused
   branch calls `offline.renewSession` once. While an update is prepared, the
-  check reads only the session, clears the verdict and renews a refused one. Once a renewal starts, the document absorbs every later refusal. A browser that
+  check reads only the session, clears the verdict and renews a refused one. A browser that
   answered No, or has not chosen, has no runtime: concurrent 401s share one read of `sessionUrl`. A refused read calls
   `offline.renewSession`; a read that still returns a partition, or throws,
   leaves the error with its owner. `renewSession` leaves the document to renew
@@ -150,14 +150,21 @@ The host contract for C2 is:
 - `@remit/web-client/client-errors` exports `reportClientError`. A host
   reports a lapsed session as `signedOut` after renewal returns it to the
   same partition, passing the time the session lapsed as `clientTime`.
-- A draft save keeps the body in `sessionStorage` under
-  `remit-unsaved-draft:<outboxMessageId or "new">` until the write succeeds or
-  the draft is discarded. A composer that mounts on a kept body newer than the
-  last sign-out opens on it and writes nothing until the next edit or Send.
-  `signOutAndWipe` writes `remit-signed-out-at` in `localStorage` before the
-  wipe and drops this tab's kept drafts; a partition change drops them too.
-  `@remit/web-client/offline` exports `signedOutAt()`, 0 when unset, and
-  `dropUnsavedDrafts()`.
+- A draft save keeps the edits in `sessionStorage` under
+  `remit:unsaved-draft:` plus the composer path, with the partition they belong
+  to: the runtime's, or without it the `X-Remit-Partition` of the latest
+  successful API response or session read. With no known partition nothing is
+  kept. The save keeps them when it starts, and `pagehide` keeps edits still
+  waiting out the debounce or the server, except during a sign-out. A composer
+  restores them only under the same partition, deletes them on a mismatch, and
+  the normal autosave saves them. A switch to another draft takes only that
+  draft's entry. Server acknowledgement and discard remove the entry.
+- Once a renewal starts, or an explicit sign-out begins, later refusals in the
+  document read no session, renew nothing and show no notice.
+  `signOutAndWipe` marks the sign-out, writes `remit-signed-out-at` in
+  `localStorage`, then removes this tab's kept edits before the wipe.
+  `@remit/web-client/offline` exports `signedOutAt()`, 0 when unset, for the
+  host's expiry report.
 - C2 owns the authenticated, destination-validated external-image proxy. U2b
   connects permitted remote images to it through the opt-in runtime setting
   described below. CID images and attachments retain their existing handling;

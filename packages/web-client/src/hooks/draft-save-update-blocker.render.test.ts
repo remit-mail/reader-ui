@@ -25,7 +25,6 @@ test("a new draft finishes after unmount without reopening the composer", async 
 			onDraftCreated: () => {
 				navigations++;
 			},
-			reopenedUnsaved: false,
 		}).saveDraft;
 		return null;
 	}

@@ -59,7 +59,7 @@ test("concurrent 401s without the runtime make one session read, and a refused o
 	assert.equal(isSignedOut(), false);
 });
 
-test("a refusal after renewal has started is absorbed without the notice", async (t) => {
+test("a refusal after renewal has started reads nothing and shows no notice", async (t) => {
 	const { renewals } = offer(true);
 	const http = withoutRuntime(401);
 	t.after(http.restore);
@@ -67,7 +67,7 @@ test("a refusal after renewal has started is absorbed without the notice", async
 	await settle();
 	escalate(lapsed());
 	await settle();
-	assert.equal(http.to("/api/session").length, 2);
+	assert.equal(http.to("/api/session").length, 1);
 	assert.deepEqual(renewals, ["renew"]);
 	assert.equal(isSignedOut(), false);
 });
