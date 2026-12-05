@@ -750,30 +750,25 @@ export async function testOfflineReading(
 				!!navigator.serviceWorker.controller &&
 				!!window.pwaTest.offline()?.state.verified,
 		);
-		const observed = observeApi(page);
+		const describeAnswer = page.waitForResponse(
+			(response) =>
+				response.request().method() === "GET" &&
+				new URL(response.url()).pathname === "/api/messages/old-mail" &&
+				response.status() === 200,
+		);
 		await page.reload();
 		await page.getByRole("heading", { name: "Old retained mail" }).waitFor();
 		const current = (await readStore(page)).partition;
 		assert.ok(current);
 		// The page binds its describe GET to what it verified, and the real
 		// worker claims it and marks it checked.
-		const describe = observed.find(
-			({ method, pathname }) =>
-				method === "GET" && pathname === "/api/messages/old-mail",
-		);
-		assert.ok(describe);
+		const describe = await describeAnswer;
 		const { key, generation, epoch } = current;
-		assert.deepEqual(JSON.parse(describe.binding ?? ""), {
-			key,
-			generation,
-			epoch,
-		});
-		assert.equal(
-			(await (await describe.request.response())?.allHeaders())?.[
-				"x-remit-binding"
-			],
-			"checked",
+		assert.deepEqual(
+			JSON.parse((await describe.request().allHeaders())["x-remit-binding"]),
+			{ key, generation, epoch },
 		);
+		assert.equal((await describe.allHeaders())["x-remit-binding"], "checked");
 		await savedReading(
 			page,
 			`api:${current.generation}:/api/messages/old-mail`,
