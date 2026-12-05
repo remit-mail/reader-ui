@@ -1,4 +1,4 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { RouterProvider } from "@tanstack/react-router";
 import { Fragment, StrictMode, useEffect } from "react";
@@ -72,6 +72,7 @@ export const mountApp = ({
 			? installOfflineRuntime(offline)
 			: undefined;
 
+	onlineManager.setOnline(navigator.onLine);
 	const queryClient = createShellQueryClient(!!offlineRuntime);
 
 	const router = createAppRouter(queryClient, telemetry);
