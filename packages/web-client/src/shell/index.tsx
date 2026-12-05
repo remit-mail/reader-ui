@@ -1,7 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { RouterProvider } from "@tanstack/react-router";
-import { Fragment, StrictMode } from "react";
+import { Fragment, StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { installAuthInterceptor } from "../auth/auth-interceptor";
 import { type AuthProvider, AuthProviderProvider } from "../auth/provider";
@@ -11,6 +11,7 @@ import { setFatalErrorTelemetry } from "../lib/fatal-error";
 import { OfflineChoicePrompt, OfflineProvider } from "../lib/OfflineProvider";
 import { chooseOffline, readOfflineChoice } from "../lib/offline-choice";
 import {
+	checkSession,
 	installOfflineRuntime,
 	type OfflineOptions,
 	offerOffline,
@@ -50,6 +51,14 @@ export interface MountOptions {
  * primitive a deployment shares, with the identity system supplied by the
  * distributor rather than baked in.
  */
+/** Without the runtime, pins this document's partition once it has rendered. */
+const PinSessionPartition = (): null => {
+	useEffect(() => {
+		void checkSession().catch(() => undefined);
+	}, []);
+	return null;
+};
+
 export const mountApp = ({
 	authProvider,
 	offline,
@@ -67,7 +76,7 @@ export const mountApp = ({
 	setFatalErrorTelemetry(telemetry);
 
 	// The host offers offline mail; this browser opts in once.
-	if (offline) offerOffline();
+	if (offline) offerOffline(offline);
 	const offlineChoice = offline && readOfflineChoice();
 	const offlineRuntime =
 		offline && offlineChoice === "yes"
@@ -132,7 +141,10 @@ export const mountApp = ({
 											/>
 										</Gate>
 									) : (
-										<Gate>{app}</Gate>
+										<Gate>
+											{offline && !offlineRuntime && <PinSessionPartition />}
+											{app}
+										</Gate>
 									)}
 									{!import.meta.env.PROD &&
 										!getRuntimeConfig().disableDevtools && (

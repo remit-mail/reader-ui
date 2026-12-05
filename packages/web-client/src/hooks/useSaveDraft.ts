@@ -14,7 +14,12 @@ import {
 } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners.js";
-import { getOfflineRuntime } from "../lib/offline-runtime";
+import {
+	getOfflineRuntime,
+	pinCheckSettled,
+	subscribePinnedPartition,
+	verifiedPartitionKey,
+} from "../lib/offline-runtime";
 import { registerUpdateBlocker } from "../lib/pwa-update";
 import { sessionStore } from "../lib/session-storage";
 
@@ -47,6 +52,13 @@ export type UnsavedEdits = Pick<
 
 const UNSAVED = "remit:unsaved-draft:";
 const composerPath = () => `${location.pathname}${location.search}`;
+/** Kept per draft, so one draft's edits never land under another's address. */
+const unsavedKey = (draft: string | undefined): string =>
+	`${UNSAVED}${draft ?? composerPath()}`;
+
+let scheduledSaves = 0;
+/** Saves waiting out their debounce; the renewal gate waits for them to fire. */
+export const scheduledSaveCount = (): number => scheduledSaves;
 
 interface Kept {
 	partitionKey: string;
@@ -69,12 +81,13 @@ const keepUnsavedEdits = (
 	store.setItem(key, JSON.stringify({ partitionKey, edits } satisfies Kept));
 };
 
-/** This composer path's kept edits under the verified partition; another identity's are discarded. */
+/** This draft's kept edits under the verified partition; another identity's are discarded. */
 export const takeUnsavedEdits = (
 	partitionKey: string,
+	draft: string | undefined,
 ): UnsavedEdits | undefined => {
 	const store = sessionStore();
-	const key = `${UNSAVED}${composerPath()}`;
+	const key = unsavedKey(draft);
 	const raw = store?.getItem(key);
 	if (!raw) return undefined;
 	const kept: Kept = JSON.parse(raw);
@@ -83,14 +96,21 @@ export const takeUnsavedEdits = (
 	return undefined;
 };
 
-/** The partition key once the offline runtime has verified it. */
+export const hasUnsavedEdits = (draft: string | undefined): boolean =>
+	Boolean(sessionStore()?.getItem(unsavedKey(draft)));
+
+/** Without the runtime, whether the first session check has settled. */
+export const usePinCheckSettled = (): boolean =>
+	useSyncExternalStore(subscribePinnedPartition, pinCheckSettled);
+
+/** The partition key once the offline runtime has verified it, or without it the pinned one. */
 export const useVerifiedPartitionKey = (): string | undefined => {
 	const runtime = getOfflineRuntime();
-	return useSyncExternalStore(runtime?.subscribe ?? noSubscription, () =>
-		runtime?.state.verified ? runtime.state.partition?.key : undefined,
+	return useSyncExternalStore(
+		runtime?.subscribe ?? subscribePinnedPartition,
+		verifiedPartitionKey,
 	);
 };
-const noSubscription = () => () => {};
 
 interface UseSaveDraftOptions {
 	outboxMessageId?: string;
@@ -201,8 +221,8 @@ export const useSaveDraft = ({
 			setSaveError(null);
 
 			const targetId = targetIdRef.current;
-			const partitionKey = getOfflineRuntime()?.state.partition?.key;
-			const unsaved = partitionKey && `${UNSAVED}${composerPath()}`;
+			const partitionKey = verifiedPartitionKey();
+			const unsaved = partitionKey && unsavedKey(targetId);
 			if (unsaved) {
 				const {
 					toAddresses,
@@ -311,7 +331,12 @@ export const useSaveDraft = ({
 			setSaveState((current) =>
 				current.status === "unsaved" ? IDLE : current,
 			);
-			scheduledBlocker.current = registerUpdateBlocker(() => true);
+			scheduledSaves++;
+			const releaseBlocker = registerUpdateBlocker(() => true);
+			scheduledBlocker.current = () => {
+				scheduledSaves--;
+				releaseBlocker();
+			};
 			timerRef.current = setTimeout(() => {
 				timerRef.current = undefined;
 				const release = scheduledBlocker.current;

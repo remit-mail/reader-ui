@@ -15,7 +15,8 @@
 		"./vite-preset": "./harness/vite-preset.ts",
 		"./pwa": "./src/lib/pwa-update.ts",
 		"./offline": "./src/lib/offline.ts",
-		"./route-ids": "./src/route-ids.gen.ts"
+		"./route-ids": "./src/route-ids.gen.ts",
+		"./client-errors": "./src/lib/client-errors.ts"
 	},
 	"scripts": {
 		"dev": "vite",
@@ -163,6 +164,10 @@
 			"./route-ids": {
 				"types": "./dist/src/route-ids.gen.d.ts",
 				"default": "./dist/src/route-ids.gen.js"
+			},
+			"./client-errors": {
+				"types": "./dist/src/lib/client-errors.d.ts",
+				"default": "./dist/src/lib/client-errors.js"
 			}
 		},
 		"files": [

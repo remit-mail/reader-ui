@@ -1,4 +1,5 @@
 import { onlineManager, type QueryClient } from "@tanstack/react-query";
+import { scheduledSaveCount } from "../hooks/useSaveDraft";
 import { syncBackgroundRefresh } from "./background-refresh";
 import { externalImageBytes, requestExternalImage } from "./external-image";
 import { readOfflineChoice, wipeDownloads } from "./offline-choice";
@@ -152,7 +153,14 @@ export class OfflineRuntime {
 			this.update({ session: { status: "offline" } });
 			return false;
 		}
-		if (this.revoked || isUpdatePrepared()) return false;
+		if (this.revoked) return false;
+		// The update reloads this document, so the check only renews a refused
+		// session and leaves storage alone.
+		if (isUpdatePrepared()) {
+			const session = await readSession(this.options.sessionUrl);
+			if (!session && !this.revoked) this.refuse();
+			return false;
+		}
 		const wasVerified = this.state.verified;
 		this.update({ verified: false });
 		let wiped = false;
@@ -184,8 +192,7 @@ export class OfflineRuntime {
 		const session = await readSession(this.options.sessionUrl);
 		if (this.revoked) return false;
 		if (!session) {
-			this.update({ session: { status: "signedOut" } });
-			if (navigator.onLine && !this.options.renewSession?.()) reportSignedOut();
+			this.refuse();
 			return false;
 		}
 		const unchanged = await offlineRecord<Partition>("partition");
@@ -221,11 +228,16 @@ export class OfflineRuntime {
 		if (this.revoked) return false;
 		this.update({ partition, verified: true, session: { status: "ready" } });
 		resetSignedOut();
+		sessionConfirmed();
 		if (!wasVerified) window.dispatchEvent(new Event("remit:session-verified"));
 		void syncBackgroundRefresh(partition, this.options.sessionUrl).catch(
 			this.report,
 		);
 		return true;
+	}
+	private refuse() {
+		this.update({ verified: false, session: { status: "signedOut" } });
+		if (navigator.onLine && !requestRenewal()) reportSignedOut();
 	}
 	/** Runs even while an update is prepared: the wipe holds the update. */
 	async removeDownloads(): Promise<void> {
@@ -345,10 +357,130 @@ export class OfflineRuntime {
 		}
 	}
 }
-let offered = false;
-/** The host offers offline mail, so a sign-out wipes even where this browser declined. */
-export const offerOffline = (): void => {
-	offered = true;
+let offered: OfflineOptions | undefined;
+/**
+ * The host offers offline mail, so a sign-out wipes even where this browser
+ * declined, and a refused session renews without the runtime.
+ */
+export const offerOffline = (options: OfflineOptions): void => {
+	offered = options;
+};
+export const offeredOffline = (): OfflineOptions | undefined => offered;
+
+let left = false;
+let signingOut = false;
+
+/** A renewal or a sign-out is leaving this document; its refusals change nothing. */
+export const isLeaving = (): boolean => left || signingOut;
+
+const sessionConfirmed = (): void => {
+	left = false;
+	signingOut = false;
+};
+
+/**
+ * The one renewal gate. True means a renewal is under way or not needed yet:
+ * one already left this document, a sign-out is in progress, or a scheduled
+ * draft save will fire within its debounce and bring its own refusal back
+ * here once its edits are kept. False means renewal refused and the caller
+ * shows the notice.
+ */
+export const requestRenewal = (): boolean => {
+	if (isLeaving() || scheduledSaveCount() > 0) return true;
+	left = offered?.renewSession?.() ?? false;
+	return left;
+};
+
+let pinned: string | undefined;
+let pinSettled = false;
+const pinListeners = new Set<() => void>();
+const pin = (key: string | undefined): void => {
+	pinned = key;
+	for (const listener of pinListeners) listener();
+};
+
+/** Without the runtime, the partition this document's first session check returned. */
+export const pinnedPartition = (): string | undefined => pinned;
+
+/** Whether this document's first session check has settled, pinned or not. */
+export const pinCheckSettled = (): boolean => pinSettled;
+
+export const subscribePinnedPartition = (
+	listener: () => void,
+): (() => void) => {
+	pinListeners.add(listener);
+	return () => {
+		pinListeners.delete(listener);
+	};
+};
+
+/** The partition draft edits are kept under: the runtime's verified one, or the pinned one. */
+export const verifiedPartitionKey = (): string | undefined =>
+	runtime
+		? runtime.state.verified
+			? runtime.state.partition?.key
+			: undefined
+		: pinned;
+
+let checking: Promise<string | null> | undefined;
+
+/**
+ * One read of the session at a time, shared by every caller. The first
+ * partition is pinned; a different one later drops the kept edits and
+ * reauthenticates, as the runtime does on a partition change.
+ */
+export const checkSession = (): Promise<string | null> => {
+	const options = offered;
+	if (!options) return Promise.resolve(null);
+	checking ??= readSession(options.sessionUrl)
+		.then((session) => {
+			if (!session) return null;
+			sessionConfirmed();
+			if (pinned && pinned !== session.partitionKey) {
+				dropUnsavedDrafts();
+				pin(undefined);
+				options.reauthenticate();
+				return session.partitionKey;
+			}
+			pin(session.partitionKey);
+			return session.partitionKey;
+		})
+		.finally(() => {
+			checking = undefined;
+			if (pinSettled) return;
+			pinSettled = true;
+			for (const listener of pinListeners) listener();
+		});
+	return checking;
+};
+
+export const UNSAVED_DRAFT = "remit:unsaved-draft:";
+const SIGNED_OUT_AT = "remit-signed-out-at";
+
+/** When this browser last signed out explicitly, 0 if never or unreadable. */
+export const signedOutAt = (): number => {
+	try {
+		return Number(window.localStorage.getItem(SIGNED_OUT_AT)) || 0;
+	} catch {
+		return 0;
+	}
+};
+
+const dropUnsavedDrafts = (): void => {
+	try {
+		for (const key of Object.keys(window.sessionStorage))
+			if (key.startsWith(UNSAVED_DRAFT)) window.sessionStorage.removeItem(key);
+	} catch {
+		return;
+	}
+};
+
+const recordSignOut = (): void => {
+	try {
+		window.localStorage.setItem(SIGNED_OUT_AT, String(Date.now()));
+	} catch {
+		return;
+	}
 };
 
 /** Always reaches the host logout; a failed wipe rejects after it. */
@@ -356,7 +488,10 @@ export const signOutAndWipe = (
 	signOut: () => void | Promise<void>,
 ): Promise<void> =>
 	holdUpdates(async () => {
+		signingOut = true;
 		try {
+			recordSignOut();
+			dropUnsavedDrafts();
 			if (runtime) await runtime.removeDownloads();
 			else if (offered) await wipeDownloads();
 		} finally {

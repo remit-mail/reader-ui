@@ -13,11 +13,7 @@ import type {
 import { ClassificationValueSource } from "@remit/domain-enums";
 import { codedApiErrorBody } from "./api";
 import { buildBugReportContext, buildGitHubIssueUrl } from "./bug-report";
-import { getErrorStatus } from "./error-classifier";
 import { formatDate } from "./format";
-
-export const isClassificationSignedOut = (error: unknown): boolean =>
-	getErrorStatus(error) === 403;
 
 export interface ProviderDraft {
 	presetId: RemitImapClassificationPresetId | undefined;

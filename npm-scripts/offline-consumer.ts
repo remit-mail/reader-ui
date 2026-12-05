@@ -25,6 +25,8 @@ const initialImageRequests = [
 
 interface Controls {
 	setSession(key: string, status?: number): void;
+	/** The Better Auth session the online gate of a browser without downloads reads. */
+	signIn(signedIn: boolean): void;
 	queueReply(): void;
 	contentRequests: string[];
 	imageProxyRequests: string[];
@@ -955,11 +957,11 @@ export async function testOfflineReading(
 		await page.locator(body).first().click();
 		await page.keyboard.type(" Typed while the session lapsed.");
 		const renewal = page.waitForRequest(/\/auth\/renew/);
-		// One more request from the page while the autosave is in flight.
-		await page.waitForTimeout(1900);
-		await page
-			.locator('[data-address-field="To"] input')
-			.pressSequentially("re");
+		await page.waitForRequest(
+			(request) =>
+				request.url().endsWith("/api/outbox/draft-one") &&
+				request.method() === "PATCH",
+		);
 		await renewal;
 		const saved = page.waitForResponse(
 			(response) =>
@@ -975,6 +977,44 @@ export async function testOfflineReading(
 		assert.equal(await page.getByRole("alertdialog").count(), 0);
 		assert.match(await bodyText(), /Typed while the session lapsed\./);
 		assert.match(controls.draftText(), /Typed while the session lapsed\./);
+		// The same lapse in a browser that answered No: no runtime, one session
+		// read, one renewal, no notice, and the text is back and saved. Without
+		// downloads the app sits behind the online gate, which needs a session.
+		controls.signIn(true);
+		await page.evaluate(() => {
+			localStorage.setItem("remit:offline", "no");
+			sessionStorage.removeItem("pwa-renewed");
+		});
+		const checksBefore = controls.lapsedSessionChecks();
+		await page.goto(`${origin}/mail/outbox/compose/draft-one`);
+		await page.waitForFunction(
+			() =>
+				!!document.querySelector<HTMLInputElement>("[data-subject-field]")
+					?.value,
+		);
+		assert.equal(await page.evaluate(() => !!window.pwaTest.offline()), false);
+		controls.setLapsed(true);
+		await page.locator(body).first().click();
+		await page.keyboard.type(" Typed in a No browser.");
+		const renewedNo = page.waitForRequest(/\/auth\/renew/);
+		await page.waitForRequest(
+			(request) =>
+				request.url().endsWith("/api/outbox/draft-one") &&
+				request.method() === "PATCH",
+		);
+		await renewedNo;
+		await page.waitForResponse(
+			(response) =>
+				response.url().endsWith("/api/outbox/draft-one") &&
+				response.request().method() === "PATCH",
+		);
+		assert.equal(controls.lapsedSessionChecks(), checksBefore + 1);
+		assert.deepEqual(controls.renewals, ["/auth/renew", "/auth/renew"]);
+		assert.equal(await page.getByRole("alertdialog").count(), 0);
+		assert.match(await bodyText(), /Typed in a No browser\./);
+		assert.match(controls.draftText(), /Typed in a No browser\./);
+		await page.evaluate(() => localStorage.setItem("remit:offline", "yes"));
+		controls.signIn(false);
 		// Renewal refused: the host guard already renewed this tab. A save the
 		// lapsed edge refuses brings the notice and nothing renews; a write after
 		// "Continue reading" fails visibly and reaches no server.
@@ -1003,7 +1043,7 @@ export async function testOfflineReading(
 			.waitFor();
 		await page.getByRole("alertdialog").waitFor();
 		assert.equal(controls.draftSubject(), storedSubject);
-		assert.deepEqual(controls.renewals, ["/auth/renew"]);
+		assert.deepEqual(controls.renewals, ["/auth/renew", "/auth/renew"]);
 		controls.setLapsed(false);
 		await page.getByRole("button", { name: "Sign in", exact: true }).click();
 		await page.getByRole("alertdialog").waitFor({ state: "detached" });

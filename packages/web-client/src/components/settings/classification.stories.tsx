@@ -531,7 +531,7 @@ export const CapReached: Story = {
 	},
 };
 
-export const SignedOut: Story = {
+export const Forbidden: Story = {
 	parameters: {
 		msw: {
 			handlers: [
@@ -548,8 +548,10 @@ export const SignedOut: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			await canvas.findByRole("alertdialog", { name: "You're signed out" }),
+			await canvas.findByText("Mail classification settings did not load"),
 		).toBeVisible();
-		await expect(canvas.queryByLabelText("Provider")).toBeNull();
+		await expect(
+			canvas.queryByRole("alertdialog", { name: "You're signed out" }),
+		).toBeNull();
 	},
 };
