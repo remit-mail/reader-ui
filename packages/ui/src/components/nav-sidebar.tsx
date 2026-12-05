@@ -415,7 +415,7 @@ function AccountNav({
 				onClick={toggleAccount}
 				aria-expanded={accountOpen}
 				className={cn(
-					"flex w-full items-center gap-1.5 px-2 pb-1 text-left transition-colors hover:text-fg",
+					"flex w-full items-center gap-1.5 px-2 pb-1 text-left text-2xs transition-colors hover:text-fg",
 					FOCUS_RING,
 					account.muted && "opacity-55",
 				)}
@@ -425,7 +425,7 @@ function AccountNav({
 				) : (
 					<ChevronRight className="size-3 shrink-0 text-fg-subtle" />
 				)}
-				<span className="truncate text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+				<span className="truncate font-semibold uppercase tracking-wider text-fg-subtle">
 					{account.label}
 				</span>
 				{account.muted && (
@@ -658,7 +658,11 @@ export function NavSidebar({
 	const navBody = (
 		<nav
 			ref={isDrawer ? containerRef : undefined}
-			className={isDrawer ? "px-2 py-2" : "flex-1 overflow-y-auto px-2 py-2"}
+			className={
+				isDrawer
+					? "px-2 py-2 [&_a]:min-h-11 [&_a]:text-base [&_button]:min-h-11 [&_button]:text-base"
+					: "flex-1 overflow-y-auto px-2 py-2"
+			}
 			aria-label="Mailboxes"
 		>
 			<NavItem

@@ -11,7 +11,7 @@ export function BugReportButton() {
 		<button
 			type="button"
 			onClick={openBugReport}
-			className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-sm text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+			className="flex w-full items-center gap-2 rounded-md px-2 py-1 min-h-11 text-base text-fg-muted transition-colors hover:bg-surface hover:text-fg"
 		>
 			<Bug className="size-4 shrink-0" />
 			<span className="flex-1 truncate text-left">Report a bug</span>

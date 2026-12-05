@@ -1,13 +1,9 @@
 import type { StorybookConfig } from "@storybook/react-vite";
-import {
-	uiFramework,
-	uiStories,
-	withUiVite,
-} from "../../ui/.storybook/shared.ts";
+import { uiFramework, withUiVite } from "../../ui/.storybook/shared.ts";
 
 const config: StorybookConfig = {
 	stories: [
-		uiStories,
+		"../../ui/src/**/*.stories.@(ts|tsx)",
 		"../../web-client/src/**/*.stories.@(ts|tsx)",
 		"../src/**/*.stories.@(ts|tsx)",
 	],
