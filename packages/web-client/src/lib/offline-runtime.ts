@@ -288,7 +288,11 @@ export class OfflineRuntime {
 			);
 		this.pending++;
 		try {
-			const result = await this.commit(partition, work);
+			const result = await this.commit(partition, () => {
+				if (this.revoked)
+					throw new OfflineUnavailableError("Downloads were removed");
+				return work();
+			});
 			void this.storage(!this.persistenceRequested).catch(this.report);
 			return result;
 		} finally {

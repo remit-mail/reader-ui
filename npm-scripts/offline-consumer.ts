@@ -1489,6 +1489,8 @@ export interface ChoiceServer {
 	signOuts(): number;
 	/** Holds the next sign-out response; resolves once it arrives. */
 	holdSignOut(): { arrived: Promise<void>; release(): void };
+	/** Holds the next old-category-mail body response; resolves once it arrives. */
+	holdContent(): { arrived: Promise<void>; release(): void };
 	serveNext(next: boolean): void;
 }
 
@@ -1627,8 +1629,14 @@ export async function testOfflineChoice(
 		await verified(optIn);
 		await download(optIn, origin);
 
-		// 6. A failed wipe still signs out, and the failure surfaces.
+		// 6. A failed wipe still signs out, the failure surfaces, and a body
+		// fetched before the sign-out is not saved after it.
+		await (await context.newCDPSession(optIn)).send(
+			"Network.clearBrowserCache",
+		);
+		const body = server.holdContent();
 		await optIn.goto(message);
+		await body.arrived;
 		const failure = optIn.waitForEvent("pageerror", (error) =>
 			/Download removal failed/.test(error.message),
 		);
@@ -1643,6 +1651,14 @@ export async function testOfflineChoice(
 		await failure;
 		await signedOut(optIn);
 		assert.equal(server.signOuts(), ++signOuts);
+		const bodyFinished = optIn.waitForEvent("requestfinished", (request) =>
+			request.url().includes("/content/old-category-mail/html"),
+		);
+		body.release();
+		await bodyFinished;
+		await optIn.evaluate(() =>
+			navigator.locks.request("remit-offline-storage", () => {}),
+		);
 		const afterFailure = await stored(optIn);
 		assert.deepEqual(afterFailure.caches, []);
 		assert.deepEqual(afterFailure.databases, ["remit-offline"]);
