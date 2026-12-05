@@ -367,7 +367,11 @@ export const useSaveDraft = ({
 			// renewal keeps waiting for it.
 			timerRef.current = setTimeout(() => {
 				timerRef.current = undefined;
-				const cancel = afterSessionSettled(write);
+				// Runtime writes already wait for the session check in their request
+				// gate; holding them here too would keep the renewal gate closed.
+				const cancel = getOfflineRuntime()
+					? (write(), () => {})
+					: afterSessionSettled(write);
 				if (scheduledBlocker.current) awaitingSession.current = cancel;
 			}, 2000);
 		},
