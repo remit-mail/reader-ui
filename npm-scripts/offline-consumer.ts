@@ -752,7 +752,9 @@ export async function testOfflineReading(
 			epoch,
 		});
 		assert.equal(
-			(await describe.request.response())?.headers()["x-remit-binding"],
+			(await (await describe.request.response())?.allHeaders())?.[
+				"x-remit-binding"
+			],
 			"checked",
 		);
 		await savedReading(
