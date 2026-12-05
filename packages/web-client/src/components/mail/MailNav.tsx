@@ -50,7 +50,11 @@ export function MailNav({ accounts, onMailboxSelect }: MailNavProps) {
 				/>
 			</div>
 			<div className="border-t border-line px-2 py-2">
-				<NavLink to="/settings/accounts" onClick={onMailboxSelect}>
+				<NavLink
+					to="/settings/accounts"
+					onClick={onMailboxSelect}
+					className="min-h-11 text-base"
+				>
 					<AttentionDot label={settingsAttention}>
 						<Settings className="size-4 shrink-0" />
 					</AttentionDot>
@@ -66,7 +70,7 @@ export function MailNav({ accounts, onMailboxSelect }: MailNavProps) {
 								onMailboxSelect?.();
 								signOut();
 							}}
-							className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-sm text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+							className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-base text-fg-muted transition-colors hover:bg-surface hover:text-fg"
 							data-testid="sign-out-button"
 						>
 							<LogOut className="size-4 shrink-0" />

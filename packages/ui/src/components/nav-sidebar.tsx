@@ -60,7 +60,7 @@ function navItemClassName({
 	indent?: boolean;
 }): string {
 	return cn(
-		"flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm transition-colors",
+		"nav-row flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm transition-colors",
 		FOCUS_RING,
 		indent && "pl-7",
 		active
@@ -658,7 +658,11 @@ export function NavSidebar({
 	const navBody = (
 		<nav
 			ref={isDrawer ? containerRef : undefined}
-			className={isDrawer ? "px-2 py-2" : "flex-1 overflow-y-auto px-2 py-2"}
+			className={
+				isDrawer
+					? "px-2 py-2 [&_.nav-row]:min-h-11 [&_.nav-row]:text-base"
+					: "flex-1 overflow-y-auto px-2 py-2"
+			}
 			aria-label="Mailboxes"
 		>
 			<NavItem

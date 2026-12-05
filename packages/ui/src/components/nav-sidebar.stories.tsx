@@ -77,6 +77,16 @@ type Story = StoryObj<typeof NavSidebar>;
 
 export const Default: Story = { args: { selectedNavId: "personal-inbox" } };
 
+export const Drawer: Story = {
+	args: { selectedNavId: "personal-inbox", variant: "drawer" },
+	play: async ({ canvasElement }) => {
+		const inbox = within(canvasElement).getByRole("button", { name: /inbox/i });
+		await expect(inbox.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+			44,
+		);
+	},
+};
+
 export const Brief: Story = { args: { selectedNavId: "brief" } };
 
 export const Flagged: Story = { args: { selectedNavId: "flagged" } };
