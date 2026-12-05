@@ -1,7 +1,9 @@
 export {
+	dropUnsavedDrafts,
 	getOfflineRuntime,
 	type OfflineOptions,
 	type OfflineState,
+	signedOutAt,
 } from "./offline-runtime";
 export {
 	OFFLINE_FORMAT,

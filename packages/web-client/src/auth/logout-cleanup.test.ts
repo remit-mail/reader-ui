@@ -10,7 +10,11 @@ import {
 import { createElement } from "react";
 import { MailNav } from "../components/mail/MailNav";
 import { DeleteAccountDialog } from "../components/settings/DeleteAccountDialog";
-import { installOfflineRuntime } from "../lib/offline-runtime";
+import {
+	installOfflineRuntime,
+	signedOutAt,
+	signOutAndWipe,
+} from "../lib/offline-runtime";
 import { createDomHarness } from "../test-support/dom";
 import { AccountMenu } from "./AccountMenu";
 import {
@@ -194,4 +198,25 @@ test("delete account awaits exactly one wipe before provider logout", async (t) 
 	await view.waitFor(() => order.includes("logout"), "provider signed out");
 	assert.deepEqual(order, ["wipe", "logout"]);
 	assert.equal(wipe.mock.callCount(), 1);
+});
+
+test("sign-out records its time and drops this tab's kept drafts", async (t) => {
+	const runtime = installOfflineRuntime({
+		sessionUrl: "/api/session",
+		reauthenticate: () => {},
+	});
+	t.after(() => {
+		(Reflect.get(runtime, "channel") as BroadcastChannel).close();
+		window.sessionStorage.clear();
+	});
+	t.mock.method(runtime, "removeDownloads", async () => {});
+	window.sessionStorage.setItem("remit-unsaved-draft:new", "{}");
+	window.sessionStorage.setItem("remit-unsaved-draft:ob-1", "{}");
+	window.sessionStorage.setItem("remit-other", "kept");
+	const before = Date.now();
+
+	await signOutAndWipe(() => {});
+
+	assert.ok(signedOutAt() >= before);
+	assert.deepEqual(Object.keys(window.sessionStorage), ["remit-other"]);
 });

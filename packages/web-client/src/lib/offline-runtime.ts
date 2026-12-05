@@ -198,6 +198,7 @@ export class OfflineRuntime {
 		const previous = await offlineRecord<Partition>("partition");
 		if (previous && previous.format !== OFFLINE_FORMAT) throw formatChanged();
 		if (previous && previous.key !== session.partitionKey) {
+			dropUnsavedDrafts();
 			// A fresh document also isolates late mutation rollback callbacks that
 			// still hold the old QueryClient. Never bind that client to a new tenant.
 			await this.removeDownloads();
@@ -364,12 +365,44 @@ export const offerOffline = (options: OfflineOptions): void => {
 };
 export const offeredOffline = (): OfflineOptions | undefined => offered;
 
+export const UNSAVED_DRAFT = "remit-unsaved-draft:";
+const SIGNED_OUT_AT = "remit-signed-out-at";
+
+/** When this browser last signed out explicitly, 0 if never or unreadable. */
+export const signedOutAt = (): number => {
+	try {
+		return Number(window.localStorage.getItem(SIGNED_OUT_AT)) || 0;
+	} catch {
+		return 0;
+	}
+};
+
+/** Forgets every draft this tab kept for a renewal. */
+export const dropUnsavedDrafts = (): void => {
+	try {
+		for (const key of Object.keys(window.sessionStorage))
+			if (key.startsWith(UNSAVED_DRAFT)) window.sessionStorage.removeItem(key);
+	} catch {
+		return;
+	}
+};
+
+const recordSignOut = (): void => {
+	try {
+		window.localStorage.setItem(SIGNED_OUT_AT, String(Date.now()));
+	} catch {
+		return;
+	}
+};
+
 /** Always reaches the host logout; a failed wipe rejects after it. */
 export const signOutAndWipe = (
 	signOut: () => void | Promise<void>,
 ): Promise<void> =>
 	holdUpdates(async () => {
 		try {
+			recordSignOut();
+			dropUnsavedDrafts();
 			if (runtime) await runtime.removeDownloads();
 			else if (offered) await wipeDownloads();
 		} finally {

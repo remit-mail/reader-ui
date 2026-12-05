@@ -49,15 +49,13 @@ import {
 import { useInlineImages } from "../../hooks/useInlineImages";
 import { useMessageBodyContent } from "../../hooks/useMessageBodyContent";
 import {
-	takeUnsavedEdits,
-	type UnsavedEdits,
+	dropUnsavedDraft,
+	takeUnsavedDraft,
 	useSaveDraft,
-	useVerifiedPartitionKey,
 } from "../../hooks/useSaveDraft";
 import { useSignature } from "../../hooks/useSignature.js";
 import { isNotFound } from "../../lib/error-classifier";
 import type { ComposeSeed } from "../../lib/mail-search";
-import { getOfflineRuntime } from "../../lib/offline-runtime";
 import { registerUpdateBlocker } from "../../lib/pwa-update";
 import { accountIsMissingSmtp } from "../settings/account-form-helpers.js";
 import { useErrorBanners } from "../ui/error-banner-context";
@@ -651,26 +649,16 @@ export const ComposeForm = ({
 		onClose();
 	}, [draftError, onClose]);
 
-	// Edits a refused save carried across a session renewal, taken once this
-	// document has verified the partition they were kept under. Without the
-	// offline runtime nothing renews, so there is nothing to wait for.
-	const verifiedPartitionKey = useVerifiedPartitionKey();
-	const [unsaved, setUnsaved] = useState<UnsavedEdits | null>();
-	useEffect(() => {
-		if (unsaved !== undefined || !verifiedPartitionKey) return;
-		setUnsaved(takeUnsavedEdits(verifiedPartitionKey) ?? null);
-	}, [unsaved, verifiedPartitionKey]);
-	const awaitingUnsaved =
-		getOfflineRuntime() !== undefined && unsaved === undefined;
+	// A draft a refused save kept across a session renewal. It was never
+	// acknowledged, so it wins over the stored draft, and nothing writes it
+	// until the next edit or Send.
+	const [unsaved] = useState(() => takeUnsavedDraft(outboxMessageId));
 
 	useEffect(() => {
-		if (draftLoaded || awaitingUnsaved) return;
+		if (draftLoaded) return;
 		if (outboxMessageId !== undefined ? !draftData : !unsaved) return;
-		// Kept edits were never acknowledged, so they win over the stored draft,
-		// and the next autosave writes them.
 		const draft = { toAddresses: [], ...draftData, ...unsaved };
 		if (unsaved) {
-			setUnsaved(null);
 			resumedDraftRef.current = true;
 			setDocumentHoldsQuote(true);
 			seededModeRef.current = modeRef.current;
@@ -715,10 +703,11 @@ export const ComposeForm = ({
 		setInitialText(loadedText);
 		setBody({ html: loadedHtml, text: loadedText, formatting: [] });
 		setDocumentGeneration((generation) => generation + 1);
-		if (draftData) setSelectedAccountId(draftData.accountId);
+		const accountId = unsaved?.accountId ?? draftData?.accountId;
+		if (accountId) setSelectedAccountId(accountId);
 		setDraftLoaded(true);
-		captureLoadedPayloadRef.current = !unsaved;
-	}, [draftData, draftLoaded, awaitingUnsaved, outboxMessageId, unsaved]);
+		captureLoadedPayloadRef.current = true;
+	}, [draftData, draftLoaded, outboxMessageId, unsaved]);
 
 	useEffect(() => {
 		if (!sourceMessage) return;
@@ -847,6 +836,7 @@ export const ComposeForm = ({
 		useSaveDraft({
 			outboxMessageId,
 			onDraftCreated: adoptCreatedDraft,
+			reopenedUnsaved: unsaved !== undefined,
 		});
 
 	const draftPayload = useCallback(
@@ -1273,6 +1263,7 @@ export const ComposeForm = ({
 
 	const handleDiscard = useCallback(() => {
 		stopAutoSave(outboxMessageId);
+		dropUnsavedDraft(outboxMessageId);
 		if (outboxMessageId) {
 			deleteMutation.mutate({
 				path: { outboxMessageId },

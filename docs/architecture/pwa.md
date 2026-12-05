@@ -137,18 +137,27 @@ The host contract for C2 is:
   verified; one in flight or just refused absorbs it. The check's refused
   branch calls `offline.renewSession` once. While an update is prepared, the
   check reads only the session and renews a refused one. A browser that
-  answered No, or has not chosen, has no check: a 401 calls
-  `offline.renewSession` directly. `renewSession` leaves the document to renew
+  answered No, or has not chosen, has no runtime: concurrent 401s share one read of `sessionUrl`. A refused read calls
+  `offline.renewSession`; a read that still returns a partition, or throws,
+  leaves the error with its owner. `renewSession` leaves the document to renew
   from the login session and returns whether it left; the host's reload guard
   decides. A 403 refuses one resource and never shows the notice. A write while
   unverified awaits the shared check and fails visibly ("Session unverified")
-  before any renewal leaves. Offline nothing renews.
-- `@remit/web-client/client-errors` exports `reportClientError`. A host
-  reports a lapsed session as `signedOut` after renewal returns it to the
-  same partition, passing the time the session lapsed as `clientTime`. The shared account-provider boundary wipes downloads before sign-out, including
+  before any renewal leaves. Offline nothing renews. The shared account-provider boundary wipes downloads before sign-out, including
   offline logout. The host sign-out callback only clears credentials/navigates;
   it must not wipe a second time. Host-only logout outside that boundary must
   still await `getOfflineRuntime()?.removeDownloads()` before navigating.
+- `@remit/web-client/client-errors` exports `reportClientError`. A host
+  reports a lapsed session as `signedOut` after renewal returns it to the
+  same partition, passing the time the session lapsed as `clientTime`.
+- A draft save keeps the body in `sessionStorage` under
+  `remit-unsaved-draft:<outboxMessageId or "new">` until the write succeeds or
+  the draft is discarded. A composer that mounts on a kept body newer than the
+  last sign-out opens on it and writes nothing until the next edit or Send.
+  `signOutAndWipe` writes `remit-signed-out-at` in `localStorage` before the
+  wipe and drops this tab's kept drafts; a partition change drops them too.
+  `@remit/web-client/offline` exports `signedOutAt()`, 0 when unset, and
+  `dropUnsavedDrafts()`.
 - C2 owns the authenticated, destination-validated external-image proxy. U2b
   connects permitted remote images to it through the opt-in runtime setting
   described below. CID images and attachments retain their existing handling;

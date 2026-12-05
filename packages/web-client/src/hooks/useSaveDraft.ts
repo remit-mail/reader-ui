@@ -5,18 +5,9 @@ import {
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { ComposeSaveState } from "@remit/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-	useCallback,
-	useEffect,
-	useRef,
-	useState,
-	useSyncExternalStore,
-} from "react";
-import { useErrorBanners } from "../components/ui/error-banner-context";
-import { formatErrorDetail } from "../components/ui/error-banners.js";
-import { getOfflineRuntime } from "../lib/offline-runtime";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { signedOutAt, UNSAVED_DRAFT } from "../lib/offline-runtime";
 import { registerUpdateBlocker } from "../lib/pwa-update";
-import { sessionStore } from "../lib/session-storage";
 
 export type ImmediateSave =
 	| { outcome: "saved"; outboxMessageId: string }
@@ -34,67 +25,59 @@ export interface DraftData {
 	references?: string[];
 }
 
-/** What the reader typed: kept across a session renewal, nothing else. */
-export type UnsavedEdits = Pick<
-	DraftData,
-	| "toAddresses"
-	| "ccAddresses"
-	| "bccAddresses"
-	| "subject"
-	| "textBody"
-	| "htmlBody"
->;
-
-const UNSAVED = "remit:unsaved-draft:";
-const composerPath = () => `${location.pathname}${location.search}`;
-
-interface Kept {
-	partitionKey: string;
-	edits: UnsavedEdits;
+interface UnsavedDraft {
+	data: DraftData;
+	at: number;
 }
 
-/**
- * Kept in this tab, under this composer path, from the moment a save is issued
- * until the server acknowledges it. A refused save can renew the session by
- * leaving the document; the renewal returns to this path, and the edits come
- * back only under the same verified partition.
- */
-const keepUnsavedEdits = (
-	key: string,
-	partitionKey: string,
-	edits: UnsavedEdits,
-): void => {
-	const store = sessionStore();
-	if (!store) throw new Error("Session storage is unavailable");
-	store.setItem(key, JSON.stringify({ partitionKey, edits } satisfies Kept));
+const unsavedKey = (outboxMessageId: string | undefined): string =>
+	`${UNSAVED_DRAFT}${outboxMessageId ?? "new"}`;
+
+/** A full or unavailable store keeps today's behaviour: the save goes ahead. */
+const keepUnsaved = (key: string, data: DraftData): void => {
+	try {
+		window.sessionStorage.setItem(
+			key,
+			JSON.stringify({ data, at: Date.now() } satisfies UnsavedDraft),
+		);
+	} catch {
+		return;
+	}
 };
 
-/** This composer path's kept edits under the verified partition; another identity's are discarded. */
-export const takeUnsavedEdits = (
-	partitionKey: string,
-): UnsavedEdits | undefined => {
-	const store = sessionStore();
-	const key = `${UNSAVED}${composerPath()}`;
-	const raw = store?.getItem(key);
+export const dropUnsavedDraft = (outboxMessageId: string | undefined): void => {
+	try {
+		window.sessionStorage.removeItem(unsavedKey(outboxMessageId));
+	} catch {
+		return;
+	}
+};
+
+/**
+ * The draft a refused save kept in this tab before a renewal left the
+ * document. One kept before the last explicit sign-out belongs to that session
+ * and is never reopened.
+ */
+export const takeUnsavedDraft = (
+	outboxMessageId: string | undefined,
+): DraftData | undefined => {
+	let raw: string | null;
+	try {
+		raw = window.sessionStorage.getItem(unsavedKey(outboxMessageId));
+	} catch {
+		return undefined;
+	}
 	if (!raw) return undefined;
-	const kept: Kept = JSON.parse(raw);
-	if (kept.partitionKey === partitionKey) return kept.edits;
-	store?.removeItem(key);
+	const kept: UnsavedDraft = JSON.parse(raw);
+	if (kept.at > signedOutAt()) return kept.data;
+	dropUnsavedDraft(outboxMessageId);
 	return undefined;
 };
-
-/** The partition key once the offline runtime has verified it. */
-export const useVerifiedPartitionKey = (): string | undefined => {
-	const runtime = getOfflineRuntime();
-	return useSyncExternalStore(runtime?.subscribe ?? noSubscription, () =>
-		runtime?.state.verified ? runtime.state.partition?.key : undefined,
-	);
-};
-const noSubscription = () => () => {};
 
 interface UseSaveDraftOptions {
 	outboxMessageId?: string;
 	onDraftCreated: (id: string) => void;
+	reopenedUnsaved: boolean;
 }
 
 /**
@@ -130,6 +113,11 @@ const NOT_SAVED_WITHOUT_A_TO_ADDRESS: ComposeSaveState = {
 	reason: "Not saved — add a To address to keep this draft.",
 };
 
+const REOPENED_UNSAVED: ComposeSaveState = {
+	status: "unsaved",
+	reason: "Not saved yet. Edit or send to keep this draft.",
+};
+
 const IDLE: ComposeSaveState = { status: "idle" };
 const SAVING: ComposeSaveState = { status: "saving" };
 const SAVED: ComposeSaveState = { status: "saved" };
@@ -144,8 +132,11 @@ const settled = (promise: Promise<unknown>): Promise<void> =>
 export const useSaveDraft = ({
 	outboxMessageId,
 	onDraftCreated,
+	reopenedUnsaved,
 }: UseSaveDraftOptions) => {
-	const [saveState, setSaveState] = useState<ComposeSaveState>(IDLE);
+	const [saveState, setSaveState] = useState<ComposeSaveState>(
+		reopenedUnsaved ? REOPENED_UNSAVED : IDLE,
+	);
 	const [saveError, setSaveError] = useState<unknown>(null);
 	const mounted = useRef(true);
 	useEffect(() => {
@@ -154,7 +145,6 @@ export const useSaveDraft = ({
 			mounted.current = false;
 		};
 	}, []);
-	const { pushError } = useErrorBanners();
 	const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	const scheduledBlocker = useRef<(() => void) | undefined>(undefined);
 	const cancelScheduledSave = useCallback(() => {
@@ -201,39 +191,7 @@ export const useSaveDraft = ({
 			setSaveError(null);
 
 			const targetId = targetIdRef.current;
-			const partitionKey = getOfflineRuntime()?.state.partition?.key;
-			const unsaved = partitionKey && `${UNSAVED}${composerPath()}`;
-			if (unsaved) {
-				const {
-					toAddresses,
-					ccAddresses,
-					bccAddresses,
-					subject,
-					textBody,
-					htmlBody,
-				} = data;
-				// A full or unavailable store never stops a save the server would accept.
-				await Promise.resolve()
-					.then(() =>
-						keepUnsavedEdits(unsaved, partitionKey, {
-							toAddresses,
-							ccAddresses,
-							bccAddresses,
-							subject,
-							textBody,
-							htmlBody,
-						}),
-					)
-					.catch((error: unknown) => {
-						pushError({
-							title: "Edits won't survive a sign-in",
-							detail:
-								formatErrorDetail(error) ??
-								"The edits could not be kept in this tab.",
-							error,
-						});
-					});
-			}
+			keepUnsaved(unsavedKey(targetId), data);
 			if (targetId) {
 				const result = await updateMutation.mutateAsync({
 					path: { outboxMessageId: targetId },
@@ -248,7 +206,7 @@ export const useSaveDraft = ({
 						references: data.references,
 					},
 				});
-				if (unsaved) sessionStore()?.removeItem(unsaved);
+				dropUnsavedDraft(targetId);
 				setSaveState(SAVED);
 				return result;
 			}
@@ -259,7 +217,7 @@ export const useSaveDraft = ({
 					sendImmediately: false,
 				},
 			});
-			if (unsaved) sessionStore()?.removeItem(unsaved);
+			dropUnsavedDraft(undefined);
 			targetIdRef.current = result.outboxMessageId;
 			// Persist after close, but do not navigate back into the closed form.
 			if (mounted.current) onDraftCreated(result.outboxMessageId);
@@ -273,7 +231,6 @@ export const useSaveDraft = ({
 			createMutation.mutateAsync,
 			updateMutation.mutateAsync,
 			onDraftCreated,
-			pushError,
 			queryClient,
 		],
 	);
