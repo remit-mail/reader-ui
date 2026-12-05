@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { runChunkedMutation } from "../lib/bulk-actions";
-import { afterSessionSettled } from "../lib/offline-runtime";
+import { afterSessionSettled, sessionUnverified } from "../lib/offline-runtime";
 import {
 	cancelThreadListQueries,
 	invalidateThreadListQueries,
@@ -264,7 +264,11 @@ export const useMarkAsRead = ({
 			eligibleIds,
 			MARK_READ_DELAY_MS,
 			(ids) => {
-				cancelWait = afterSessionSettled(() => markMessagesRead(ids));
+				// An unverified runtime, such as reading downloads offline, skips the
+				// mark as main did; its write would only fail into a banner.
+				cancelWait = afterSessionSettled(() => {
+					if (!sessionUnverified()) markMessagesRead(ids);
+				});
 			},
 		);
 		return () => {
