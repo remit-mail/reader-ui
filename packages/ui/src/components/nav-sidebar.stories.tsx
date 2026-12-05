@@ -80,10 +80,17 @@ export const Default: Story = { args: { selectedNavId: "personal-inbox" } };
 export const Drawer: Story = {
 	args: { selectedNavId: "personal-inbox", variant: "drawer" },
 	play: async ({ canvasElement }) => {
-		const inbox = within(canvasElement).getByRole("button", { name: /inbox/i });
-		await expect(inbox.getBoundingClientRect().height).toBeGreaterThanOrEqual(
-			44,
-		);
+		const canvas = within(canvasElement);
+		const rows = [
+			canvas.getByRole("button", { name: /daily brief/i }),
+			canvas.getAllByRole("button", { name: /personal/i })[0],
+			canvas.getAllByRole("button", { name: /folders/i })[0],
+		];
+		for (const row of rows) {
+			await expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+				44,
+			);
+		}
 	},
 };
 
@@ -263,7 +270,7 @@ export const NestedFolders: Story = {
 				],
 			},
 		],
-		selectedNavId: "hn-news-tech",
+		selectedNavId: "hn-receipts",
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
