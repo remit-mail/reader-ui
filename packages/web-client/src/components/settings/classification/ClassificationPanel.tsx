@@ -280,8 +280,6 @@ export function ClassificationPanel() {
 
 	if (query.isPending) return <LoadingSkeleton />;
 
-	if (query.signedOut) return null;
-
 	if (query.isError) {
 		return (
 			<FailureBanner

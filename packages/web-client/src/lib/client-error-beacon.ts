@@ -8,7 +8,7 @@ import { APP_SHA } from "./app-info";
  * a query or a message.
  */
 export interface ClientErrorReport {
-	kind: "escalated" | "offlineContent";
+	kind: "escalated" | "signedOut" | "offlineContent";
 	route: string;
 	status?: number;
 	buildCommit: string;
@@ -22,10 +22,14 @@ export const setRouteSource = (source: () => string | undefined): void => {
 	leafRoute = source;
 };
 
-/** Sends nothing where no route matches: the Worker accepts only route ids. */
+/**
+ * Sends nothing where no route matches: the Worker accepts only route ids. A
+ * host reporting an expiry after renewal passes the time the session lapsed.
+ */
 export const reportClientError = (
 	kind: ClientErrorReport["kind"],
 	status?: number,
+	clientTime: string = new Date().toISOString(),
 ): void => {
 	const route = leafRoute();
 	if (route === undefined) return;
@@ -34,7 +38,7 @@ export const reportClientError = (
 		route,
 		status,
 		buildCommit: APP_SHA,
-		clientTime: new Date().toISOString(),
+		clientTime,
 	};
 	// Best effort: a host without the endpoint answers 404, and an offline
 	// device rejects. Neither is retried or becomes an error of its own.

@@ -152,7 +152,13 @@ export class OfflineRuntime {
 			this.update({ session: { status: "offline" } });
 			return false;
 		}
-		if (this.revoked || isUpdatePrepared()) return false;
+		if (this.revoked) return false;
+		// The update reloads this document, so the check only renews a refused
+		// session and leaves storage and the verdict alone.
+		if (isUpdatePrepared()) {
+			if (!(await readSession(this.options.sessionUrl))) this.refuse();
+			return false;
+		}
 		const wasVerified = this.state.verified;
 		this.update({ verified: false });
 		let wiped = false;
@@ -184,8 +190,7 @@ export class OfflineRuntime {
 		const session = await readSession(this.options.sessionUrl);
 		if (this.revoked) return false;
 		if (!session) {
-			this.update({ session: { status: "signedOut" } });
-			if (navigator.onLine && !this.options.renewSession?.()) reportSignedOut();
+			this.refuse();
 			return false;
 		}
 		const unchanged = await offlineRecord<Partition>("partition");
@@ -226,6 +231,10 @@ export class OfflineRuntime {
 			this.report,
 		);
 		return true;
+	}
+	private refuse() {
+		this.update({ session: { status: "signedOut" } });
+		if (navigator.onLine && !this.options.renewSession?.()) reportSignedOut();
 	}
 	/** Runs even while an update is prepared: the wipe holds the update. */
 	async removeDownloads(): Promise<void> {
@@ -345,11 +354,15 @@ export class OfflineRuntime {
 		}
 	}
 }
-let offered = false;
-/** The host offers offline mail, so a sign-out wipes even where this browser declined. */
-export const offerOffline = (): void => {
-	offered = true;
+let offered: OfflineOptions | undefined;
+/**
+ * The host offers offline mail, so a sign-out wipes even where this browser
+ * declined, and a refused session renews without the runtime.
+ */
+export const offerOffline = (options: OfflineOptions): void => {
+	offered = options;
 };
+export const offeredOffline = (): OfflineOptions | undefined => offered;
 
 /** Always reaches the host logout; a failed wipe rejects after it. */
 export const signOutAndWipe = (

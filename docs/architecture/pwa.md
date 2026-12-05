@@ -131,14 +131,21 @@ The host contract for C2 is:
 - `reauthenticate` performs explicit foreground navigation through Access
   (including `?reauth=1` so U1 does not intercept it). Returning from login
   re-verifies identity before refreshing. `verify()` alone owns the session
-  check and its invalidation. A 401 starts a check only while the session is
+  check and its invalidation. A 401 renews the session in every browser mode,
+  and the signed-out notice shows only when `offline.renewSession` returns
+  false. With downloads on, a 401 starts a check only while the session is
   verified; one in flight or just refused absorbs it. The check's refused
-  branch calls the host's `offline.renewSession` once, which leaves the
-  document to renew from the login session and returns whether it left; the
-  host's reload guard decides, and the signed-out notice shows only when it
-  returns false. A write while unverified awaits the shared check and fails
-  visibly ("Session unverified") before any renewal leaves. Offline nothing
-  renews. The shared account-provider boundary wipes downloads before sign-out, including
+  branch calls `offline.renewSession` once. While an update is prepared, the
+  check reads only the session and renews a refused one. A browser that
+  answered No, or has not chosen, has no check: a 401 calls
+  `offline.renewSession` directly. `renewSession` leaves the document to renew
+  from the login session and returns whether it left; the host's reload guard
+  decides. A 403 refuses one resource and never shows the notice. A write while
+  unverified awaits the shared check and fails visibly ("Session unverified")
+  before any renewal leaves. Offline nothing renews.
+- `@remit/web-client/client-errors` exports `reportClientError`. A host
+  reports a lapsed session as `signedOut` after renewal returns it to the
+  same partition, passing the time the session lapsed as `clientTime`. The shared account-provider boundary wipes downloads before sign-out, including
   offline logout. The host sign-out callback only clears credentials/navigates;
   it must not wipe a second time. Host-only logout outside that boundary must
   still await `getOfflineRuntime()?.removeDownloads()` before navigating.

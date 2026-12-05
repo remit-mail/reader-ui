@@ -67,7 +67,7 @@ export const mountApp = ({
 	setFatalErrorTelemetry(telemetry);
 
 	// The host offers offline mail; this browser opts in once.
-	if (offline) offerOffline();
+	if (offline) offerOffline(offline);
 	const offlineChoice = offline && readOfflineChoice();
 	const offlineRuntime =
 		offline && offlineChoice === "yes"
