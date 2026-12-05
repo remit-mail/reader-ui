@@ -157,24 +157,3 @@ test("a bound read gets the remembered partition while unverified; a write still
 		OfflineUnavailableError,
 	);
 });
-
-test("a save that reaches the storage lock after the downloads were removed stores nothing, even with the database intact", async (t) => {
-	const runtime = new OfflineRuntime({
-		sessionUrl: "/api/session",
-		reauthenticate: () => {},
-	});
-	t.after(() =>
-		(runtime as unknown as { channel: BroadcastChannel }).channel.close(),
-	);
-	runtime.commit = async (_partition, work) => work();
-	(runtime as unknown as { revoked: boolean }).revoked = true;
-	let stored = 0;
-
-	await assert.rejects(
-		runtime.write(partition, async () => {
-			stored++;
-		}),
-		OfflineUnavailableError,
-	);
-	assert.equal(stored, 0);
-});

@@ -156,14 +156,34 @@ export const refreshOff = async (): Promise<boolean> => {
 	return localStorage.getItem(REFRESH_OFF) !== null;
 };
 
+/** A new `epoch` and no `partition` fail every fence, even if the delete then fails. */
+const revokePartition = async (): Promise<void> => {
+	const db = await database(false);
+	if (!db) return;
+	try {
+		await new Promise<void>((resolve, reject) => {
+			const tx = db.transaction("data", "readwrite");
+			const store = tx.objectStore("data");
+			store.put(crypto.randomUUID(), "epoch");
+			store.delete("partition");
+			tx.oncomplete = () => resolve();
+			tx.onabort = () => reject(tx.error);
+			tx.onerror = () => reject(tx.error);
+		});
+	} finally {
+		db.close();
+	}
+};
+
 /**
- * Deletes the database first, the durable revocation: `partition` and `epoch`
- * go in one step and an empty browser gets none. The caller holds the storage
- * lock. Content caches go in `finally`, so a failed delete still clears them.
+ * Revokes the partition, then deletes the database. An empty browser gets no
+ * database. The caller holds the storage lock. Content caches go in
+ * `finally`, so a failed delete still clears them.
  */
 export const clearOffline = async (): Promise<void> => {
 	await refreshOff(); // carries a format-2 opt-out out before the delete
 	try {
+		await revokePartition();
 		await new Promise<void>((resolve, reject) => {
 			const request = indexedDB.deleteDatabase(OFFLINE_DATABASE);
 			request.onsuccess = () => resolve();

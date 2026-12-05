@@ -8,6 +8,7 @@ import { OfflineRuntime } from "../../src/lib/offline-runtime";
 import {
 	acceptBound,
 	type Binding,
+	commitOffline,
 	OFFLINE_FORMAT,
 	type Partition,
 	writeOfflineRecord,
@@ -216,4 +217,47 @@ test("the page skips its storage check only on a response the worker marked", as
 	const marked = json("a");
 	marked.headers.set("x-remit-binding", "checked");
 	await acceptBound(marked, tenantA);
+});
+
+const failDatabaseDelete = () =>
+	mock.method(indexedDB, "deleteDatabase", () => {
+		throw new DOMException("Download removal failed", "UnknownError");
+	});
+
+test("a worker save through the fence after a wipe whose database delete fails stores nothing", async () => {
+	await bind(tenantA);
+	failDatabaseDelete();
+	await assert.rejects(wipeDownloads(), /Download removal failed/);
+	mock.restoreAll();
+	let saves = 0;
+
+	await assert.rejects(
+		commitOffline(tenantA, async () => {
+			saves++;
+		}),
+		OfflineUnavailableError,
+	);
+	assert.equal(saves, 0);
+	await wipeDownloads();
+});
+
+test("a revoked write after a wipe whose database delete fails stores nothing", async () => {
+	await bind(tenantA);
+	const runtime = new OfflineRuntime({
+		sessionUrl: `${origin}/api/session`,
+		reauthenticate() {},
+	});
+	failDatabaseDelete();
+	await assert.rejects(runtime.removeDownloads(), /Download removal failed/);
+	mock.restoreAll();
+	let saves = 0;
+
+	await assert.rejects(
+		runtime.write({ ...tenantA, format: OFFLINE_FORMAT }, async () => {
+			saves++;
+		}),
+		OfflineUnavailableError,
+	);
+	assert.equal(saves, 0);
+	await wipeDownloads();
 });

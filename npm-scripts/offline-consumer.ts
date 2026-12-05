@@ -1489,8 +1489,6 @@ export interface ChoiceServer {
 	signOuts(): number;
 	/** Holds the next sign-out response; resolves once it arrives. */
 	holdSignOut(): { arrived: Promise<void>; release(): void };
-	/** Holds the next old-category-mail body response; resolves once it arrives. */
-	holdContent(): { arrived: Promise<void>; release(): void };
 	serveNext(next: boolean): void;
 }
 
@@ -1629,14 +1627,43 @@ export async function testOfflineChoice(
 		await verified(optIn);
 		await download(optIn, origin);
 
-		// 6. A failed wipe still signs out, the failure surfaces, and a body
-		// fetched before the sign-out is not saved after it.
-		await (await context.newCDPSession(optIn)).send(
-			"Network.clearBrowserCache",
-		);
-		const body = server.holdContent();
+		// 6. A failed wipe still signs out, the failure surfaces, and a read
+		// that started before the sign-out saves nothing after it.
 		await optIn.goto(message);
-		await body.arrived;
+		await verified(optIn);
+		await optIn.evaluate(() => {
+			const runtime = window.pwaTest.offline()!;
+			const key = runtime.state.partition!.key;
+			window.pwaTest.slowSave = runtime
+				.content(
+					"/content/held/text",
+					"text/plain",
+					() =>
+						new Promise<Response>((resolve) => {
+							document.documentElement.dataset.heldSave = "requested";
+							window.addEventListener(
+								"release-held-save",
+								() =>
+									resolve(
+										new Response("Held private bytes", {
+											headers: {
+												"content-type": "text/plain",
+												"x-remit-partition": key,
+											},
+										}),
+									),
+								{ once: true },
+							);
+						}),
+				)
+				.then(
+					() => "saved",
+					(error: Error) => error.message,
+				);
+		});
+		await optIn.waitForFunction(
+			() => document.documentElement.dataset.heldSave === "requested",
+		);
 		const failure = optIn.waitForEvent("pageerror", (error) =>
 			/Download removal failed/.test(error.message),
 		);
@@ -1651,13 +1678,12 @@ export async function testOfflineChoice(
 		await failure;
 		await signedOut(optIn);
 		assert.equal(server.signOuts(), ++signOuts);
-		const bodyFinished = optIn.waitForEvent("requestfinished", (request) =>
-			request.url().includes("/content/old-category-mail/html"),
-		);
-		body.release();
-		await bodyFinished;
 		await optIn.evaluate(() =>
-			navigator.locks.request("remit-offline-storage", () => {}),
+			window.dispatchEvent(new Event("release-held-save")),
+		);
+		assert.match(
+			await optIn.evaluate(() => window.pwaTest.slowSave!),
+			/Downloads were removed/,
 		);
 		const afterFailure = await stored(optIn);
 		assert.deepEqual(afterFailure.caches, []);

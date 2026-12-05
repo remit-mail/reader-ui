@@ -116,8 +116,6 @@ let tenant = "tenant-a";
 let sessionStatus = 200;
 let signOutGate: Promise<void> | undefined;
 let signOutArrived: (() => void) | undefined;
-let contentGate: Promise<void> | undefined;
-let contentArrived: (() => void) | undefined;
 let signedIn = false;
 let signOuts = 0;
 let refreshMessages = ["old-mail"];
@@ -213,10 +211,6 @@ const server = createServer(async (request, response) => {
 			response.setHeader("Content-Type", "text/html");
 			response.end("<p>Body of the reply delivered while reading</p>");
 		} else if (path.endsWith("/html")) {
-			if (path === "/content/old-category-mail/html") {
-				contentArrived?.();
-				await contentGate;
-			}
 			response.setHeader("Content-Type", "text/html");
 			response.end(
 				path === "/content/refresh-mail/html"
@@ -1017,13 +1011,6 @@ try {
 			const gate = Promise.withResolvers<void>();
 			signOutArrived = arrived.resolve;
 			signOutGate = gate.promise;
-			return { arrived: arrived.promise, release: gate.resolve };
-		},
-		holdContent: () => {
-			const arrived = Promise.withResolvers<void>();
-			const gate = Promise.withResolvers<void>();
-			contentArrived = arrived.resolve;
-			contentGate = gate.promise;
 			return { arrived: arrived.promise, release: gate.resolve };
 		},
 		serveNext: (next) => {
