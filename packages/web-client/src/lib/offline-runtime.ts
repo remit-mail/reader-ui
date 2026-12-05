@@ -17,7 +17,7 @@ import {
 	SAVE_FAILED,
 	samePartition,
 	storageLock,
-	writeOfflineRecord,
+	writeOfflineRecords,
 } from "./offline-store";
 import {
 	holdUpdates,
@@ -175,7 +175,7 @@ export class OfflineRuntime {
 			const existing = await offlineRecord<string>("epoch");
 			if (existing) return existing;
 			const epoch = crypto.randomUUID();
-			await writeOfflineRecord("epoch", epoch);
+			await writeOfflineRecords({ epoch });
 			return epoch;
 		});
 		if (!epoch) return false;
@@ -222,7 +222,7 @@ export class OfflineRuntime {
 				format: OFFLINE_FORMAT,
 				epoch,
 			};
-			await writeOfflineRecord("partition", next);
+			await writeOfflineRecords({ partition: next });
 			return next;
 		});
 		if (this.revoked) return false;
@@ -327,7 +327,7 @@ export class OfflineRuntime {
 			await requestExternalImage(proxyUrl, resolvedRemoteUrl),
 			partition,
 		);
-		await this.write(partition, () => writeOfflineRecord(key, bytes));
+		await this.write(partition, () => writeOfflineRecords({ [key]: bytes }));
 		await requirePartition(partition);
 		return bytes;
 	}

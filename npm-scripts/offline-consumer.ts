@@ -1627,8 +1627,24 @@ export async function testOfflineChoice(
 		await verified(optIn);
 		await download(optIn, origin);
 
-		// 6. A failed wipe still signs out, and the failure surfaces.
+		// 6. A failed wipe still signs out, the failure surfaces, and a read
+		// that started before the sign-out saves nothing after it.
 		await optIn.goto(message);
+		await verified(optIn);
+		const key = await optIn.evaluate(() => {
+			const runtime = window.pwaTest.offline()!;
+			window.pwaTest.slowSave = runtime
+				.content("/content/held/text", "text/plain", () => {
+					window.pwaTest.heldSave = Promise.withResolvers<Response>();
+					return window.pwaTest.heldSave.promise;
+				})
+				.then(
+					() => "saved",
+					(error: Error) => error.message,
+				);
+			return runtime.state.partition!.key;
+		});
+		await optIn.waitForFunction(() => !!window.pwaTest.heldSave);
 		const failure = optIn.waitForEvent("pageerror", (error) =>
 			/Download removal failed/.test(error.message),
 		);
@@ -1643,6 +1659,17 @@ export async function testOfflineChoice(
 		await failure;
 		await signedOut(optIn);
 		assert.equal(server.signOuts(), ++signOuts);
+		assert.match(
+			await optIn.evaluate((key) => {
+				window.pwaTest.heldSave!.resolve(
+					new Response("Held private bytes", {
+						headers: { "content-type": "text/plain", "x-remit-partition": key },
+					}),
+				);
+				return window.pwaTest.slowSave!;
+			}, key),
+			/Downloads were removed/,
+		);
 		const afterFailure = await stored(optIn);
 		assert.deepEqual(afterFailure.caches, []);
 		assert.deepEqual(afterFailure.databases, ["remit-offline"]);
