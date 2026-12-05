@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { externalImageBytes, requestExternalImage } from "./external-image";
 import { OFFLINE_FORMAT, type Partition } from "./offline-store";
+import { sessionSignal } from "./session";
 
 const partition: Partition = {
 	key: "tenant",
@@ -29,8 +30,9 @@ test("proxy uses a POST body and never places the destination in its request URL
 				method: "POST",
 				credentials: "same-origin",
 				redirect: "manual",
-				headers: { "Content-Type": "text/plain;charset=UTF-8" },
+				headers: new Headers({ "Content-Type": "text/plain;charset=UTF-8" }),
 				body: destination,
+				signal: sessionSignal,
 			});
 			return response();
 		},

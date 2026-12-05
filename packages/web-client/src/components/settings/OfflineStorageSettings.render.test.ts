@@ -19,7 +19,7 @@ afterEach(() => mock.restoreAll());
 
 it("refreshes the storage estimate when Advanced settings opens", async () => {
 	const dom = createDomHarness();
-	const runtime = installOfflineRuntime({
+	installOfflineRuntime({
 		sessionUrl: "/api/session",
 	});
 	try {
@@ -36,6 +36,5 @@ it("refreshes the storage estimate when Advanced settings opens", async () => {
 		assert.equal(estimate.mock.callCount(), 1);
 	} finally {
 		dom.close();
-		(Reflect.get(runtime, "channel") as BroadcastChannel).close();
 	}
 });

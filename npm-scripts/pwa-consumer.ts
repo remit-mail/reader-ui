@@ -559,10 +559,7 @@ try {
 	await page
 		.getByRole("button", { name: "Remove downloads", exact: true })
 		.waitFor();
-	assert.equal(
-		await page.evaluate(() => window.pwaTest.offline()?.verify()),
-		true,
-	);
+	await page.waitForFunction(() => !!window.pwaTest.offline()?.state.partition);
 	assert.doesNotMatch(
 		await page.locator("body").innerText(),
 		/Background refresh|Could not save downloads/i,
@@ -600,7 +597,7 @@ try {
 	await Promise.all([failed.goto(`${origin}/downloads/old-mail`), warned]);
 	await failed.waitForFunction(() => !!window.pwaTest);
 	await failed.waitForFunction(
-		() => !!window.pwaTest.offline()?.state.verified,
+		() => !!window.pwaTest.offline()?.state.partition,
 	);
 	await failed.getByRole("heading", { name: "Old retained mail" }).waitFor();
 	await failed

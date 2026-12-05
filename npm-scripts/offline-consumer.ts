@@ -785,6 +785,7 @@ export async function testOfflineReading(
 					? editor.value
 					: (editor?.textContent ?? "");
 			}, body);
+		await page.evaluate(() => window.pwaTest.checkSession());
 		controls.setLapsed(true);
 		await page.locator(body).first().click();
 		await page.keyboard.type(" Typed while the session lapsed.");
@@ -824,6 +825,7 @@ export async function testOfflineReading(
 					?.value,
 		);
 		assert.equal(await page.evaluate(() => !!window.pwaTest.offline()), false);
+		await page.evaluate(() => window.pwaTest.checkSession());
 		controls.setLapsed(true);
 		await page.locator(body).first().click();
 		await page.keyboard.type(" Typed in a No browser.");
@@ -995,9 +997,12 @@ export async function testOfflineReading(
 		await page
 			.getByRole("button", { name: "Remove downloads", exact: true })
 			.waitFor();
-		await page
-			.getByRole("button", { name: "Remove downloads", exact: true })
-			.click();
+		await Promise.all([
+			page.waitForEvent("load"),
+			page
+				.getByRole("button", { name: "Remove downloads", exact: true })
+				.click(),
+		]);
 		await page.waitForFunction(
 			() => !!window.pwaTest?.offline()?.state.partition,
 		);
@@ -1010,7 +1015,11 @@ export async function testOfflineReading(
 		await signedOut;
 		await wiped(page);
 		controls.signIn(true);
-		await page.evaluate(() => localStorage.setItem("remit:offline", "yes"));
+		await page.evaluate(() => {
+			localStorage.setItem("pwa-offline-test", "yes");
+			localStorage.setItem("pwa-auth", "better");
+			localStorage.setItem("remit:offline", "yes");
+		});
 		// The failed Cache write and image reads since then said nothing.
 		assert.equal(contentFailures().length, 2);
 
