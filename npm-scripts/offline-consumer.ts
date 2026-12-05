@@ -955,11 +955,11 @@ export async function testOfflineReading(
 		await page.locator(body).first().click();
 		await page.keyboard.type(" Typed while the session lapsed.");
 		const renewal = page.waitForRequest(/\/auth\/renew/);
-		// One more request from the page while the autosave is in flight.
-		await page.waitForTimeout(1900);
-		await page
-			.locator('[data-address-field="To"] input')
-			.pressSequentially("re");
+		await page.waitForRequest(
+			(request) =>
+				request.url().endsWith("/api/outbox/draft-one") &&
+				request.method() === "PATCH",
+		);
 		await renewal;
 		const saved = page.waitForResponse(
 			(response) =>
@@ -993,10 +993,11 @@ export async function testOfflineReading(
 		await page.locator(body).first().click();
 		await page.keyboard.type(" Typed in a No browser.");
 		const renewedNo = page.waitForRequest(/\/auth\/renew/);
-		await page.waitForTimeout(1900);
-		await page
-			.locator('[data-address-field="To"] input')
-			.pressSequentially("re");
+		await page.waitForRequest(
+			(request) =>
+				request.url().endsWith("/api/outbox/draft-one") &&
+				request.method() === "PATCH",
+		);
 		await renewedNo;
 		await page.waitForResponse(
 			(response) =>

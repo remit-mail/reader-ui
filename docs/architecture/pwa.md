@@ -132,39 +132,41 @@ The host contract for C2 is:
   (including `?reauth=1` so U1 does not intercept it). Returning from login
   re-verifies identity before refreshing. `verify()` alone owns the session
   check and its invalidation. A 401 renews the session in every browser mode,
-  and the signed-out notice shows only when `offline.renewSession` returns
-  false. With downloads on, a 401 starts a check only while the session is
-  verified; one in flight or just refused absorbs it. The check's refused
-  branch calls `offline.renewSession` once. While an update is prepared, the
-  check reads only the session, clears the verdict and renews a refused one. A browser that
-  answered No, or has not chosen, has no runtime: concurrent 401s share one read of `sessionUrl`. A refused read calls
-  `offline.renewSession`; a read that still returns a partition, or throws,
-  leaves the error with its owner. `renewSession` leaves the document to renew
-  from the login session and returns whether it left; the host's reload guard
-  decides. A classification 403 refuses one resource and never shows the notice. A write while
-  unverified awaits the shared check and fails visibly ("Session unverified")
-  before any renewal leaves. Offline nothing renews. The shared account-provider boundary wipes downloads before sign-out, including
-  offline logout. The host sign-out callback only clears credentials/navigates;
-  it must not wipe a second time. Host-only logout outside that boundary must
-  still await `getOfflineRuntime()?.removeDownloads()` before navigating.
+  and the signed-out notice shows only when renewal refuses. With downloads on,
+  a 401 starts a check only while the session is verified; one in flight or
+  just refused absorbs it. While an update is prepared, the check reads only
+  the session, clears the verdict and renews a refused one. A browser that
+  answered No, or has not chosen, has no runtime: concurrent 401s share one
+  `checkSession()`, and only a refused read renews. A read that returns a
+  partition, or throws, leaves the error with its owner. A classification 403
+  refuses one resource and never shows the notice. A write while unverified
+  awaits the shared check and fails visibly ("Session unverified") before any
+  renewal leaves. Offline nothing renews. The shared account-provider boundary
+  wipes downloads before sign-out, including offline logout. The host sign-out
+  callback only clears credentials/navigates; it must not wipe a second time.
+  Host-only logout outside that boundary must still await
+  `getOfflineRuntime()?.removeDownloads()` before navigating.
+- Every refused check goes through one renewal gate. The gate calls
+  `offline.renewSession`, which leaves the document to renew from the login
+  session and returns whether it left; the host's reload guard decides. The
+  gate does not call it after a renewal has left the document, during an
+  explicit sign-out, or while a draft save waits out its debounce. That save
+  fires within two seconds, keeps its edits, and its own refusal reaches the
+  gate again. A successful session check reopens the gate.
+- Without the runtime, the shell runs `checkSession()` once after the first
+  render and pins the first partition it returns. Draft saves keep their
+  edits under the runtime's verified partition or the pinned one, keyed by
+  draft id, or by composer path before the draft exists. With neither
+  partition nothing is kept. A later check that returns another partition
+  removes every kept entry, unpins and reauthenticates.
+  `@remit/web-client/offline` exports `checkSession()`, so a host's own
+  check makes the same single request.
 - `@remit/web-client/client-errors` exports `reportClientError`. A host
   reports a lapsed session as `signedOut` after renewal returns it to the
   same partition, passing the time the session lapsed as `clientTime`.
-- A draft save keeps the edits in `sessionStorage` under
-  `remit:unsaved-draft:` plus the composer path, with the partition they belong
-  to: the runtime's, or without it the `X-Remit-Partition` of the latest
-  successful API response or session read. With no known partition nothing is
-  kept. The save keeps them when it starts, and `pagehide` keeps edits still
-  waiting out the debounce or the server, except during a sign-out. A composer
-  restores them only under the same partition, deletes them on a mismatch, and
-  the normal autosave saves them. A switch to another draft takes only that
-  draft's entry. Server acknowledgement and discard remove the entry.
-- Once a renewal starts, or an explicit sign-out begins, later refusals in the
-  document read no session, renew nothing and show no notice.
-  `signOutAndWipe` marks the sign-out, writes `remit-signed-out-at` in
-  `localStorage`, then removes this tab's kept edits before the wipe.
-  `@remit/web-client/offline` exports `signedOutAt()`, 0 when unset, for the
-  host's expiry report.
+  `signOutAndWipe` writes `remit-signed-out-at` in `localStorage` and removes
+  this tab's kept edits before the wipe. `@remit/web-client/offline` exports
+  `signedOutAt()`, 0 when unset, for that report.
 - C2 owns the authenticated, destination-validated external-image proxy. U2b
   connects permitted remote images to it through the opt-in runtime setting
   described below. CID images and attachments retain their existing handling;

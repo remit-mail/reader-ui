@@ -11,12 +11,16 @@ import { createElement } from "react";
 import { MailNav } from "../components/mail/MailNav";
 import { DeleteAccountDialog } from "../components/settings/DeleteAccountDialog";
 import {
+	checkSession,
 	installOfflineRuntime,
+	offerOffline,
+	requestRenewal,
 	signedOutAt,
 	signOutAndWipe,
 } from "../lib/offline-runtime";
 import { resetSignedOut } from "../lib/signed-out";
 import { createDomHarness } from "../test-support/dom";
+import { mockFetch } from "../test-support/http";
 import { AccountMenu } from "./AccountMenu";
 import {
 	type AuthAccountProps,
@@ -201,19 +205,27 @@ test("delete account awaits exactly one wipe before provider logout", async (t) 
 	assert.equal(wipe.mock.callCount(), 1);
 });
 
-test("sign-out records its time and drops this tab's kept drafts", async (t) => {
-	const runtime = installOfflineRuntime({
+test("a sign-out holds renewal until a session check succeeds, and drops this tab's kept edits", async (t) => {
+	let renewals = 0;
+	const options = {
 		sessionUrl: "/api/session",
 		reauthenticate: () => {},
-	});
+		renewSession: () => {
+			renewals++;
+			return true;
+		},
+	};
+	offerOffline(options);
+	const runtime = installOfflineRuntime(options);
+	const http = mockFetch(() => ({ partitionKey: "tenant-a" }));
 	t.after(() => {
+		http.restore();
 		(Reflect.get(runtime, "channel") as BroadcastChannel).close();
 		window.sessionStorage.clear();
 		resetSignedOut();
 	});
 	t.mock.method(runtime, "removeDownloads", async () => {});
-	window.sessionStorage.setItem("remit:unsaved-draft:/mail/new", "{}");
-	window.sessionStorage.setItem("remit:unsaved-draft:/mail/ob-1", "{}");
+	window.sessionStorage.setItem("remit:unsaved-draft:draft-one", "{}");
 	window.sessionStorage.setItem("remit-other", "kept");
 	const before = Date.now();
 
@@ -221,4 +233,9 @@ test("sign-out records its time and drops this tab's kept drafts", async (t) => 
 
 	assert.ok(signedOutAt() >= before);
 	assert.deepEqual(Object.keys(window.sessionStorage), ["remit-other"]);
+	assert.equal(requestRenewal(), true);
+	assert.equal(renewals, 0);
+	await checkSession();
+	assert.equal(requestRenewal(), true);
+	assert.equal(renewals, 1);
 });

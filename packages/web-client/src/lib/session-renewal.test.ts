@@ -3,7 +3,11 @@ import { afterEach, test } from "node:test";
 import { mockFetch } from "../test-support/http";
 import { ApiError } from "./api";
 import { escalate } from "./escalate";
-import { installOfflineRuntime, offerOffline } from "./offline-runtime";
+import {
+	checkSession,
+	installOfflineRuntime,
+	offerOffline,
+} from "./offline-runtime";
 import { PREPARE_UPDATE, RELEASE_UPDATE } from "./pwa-protocol";
 import { installPwaUpdateCoordinator, isUpdatePrepared } from "./pwa-update";
 import { isSignedOut, resetSignedOut } from "./signed-out";
@@ -13,8 +17,11 @@ Object.defineProperty(globalThis, "self", {
 	value: window,
 });
 
-afterEach(() => {
+afterEach(async () => {
 	resetSignedOut();
+	const http = mockFetch(() => ({ partitionKey: "tenant-a" }));
+	await checkSession();
+	http.restore();
 });
 
 const lapsed = () => new ApiError("Authentication required", 401);

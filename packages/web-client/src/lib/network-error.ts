@@ -15,7 +15,6 @@
  * boundary makes the question decidable and the browser's wording irrelevant.
  */
 
-import { observePartition, PARTITION_HEADER } from "./observed-partition";
 import { recordRequest } from "./request-breadcrumbs";
 
 /** A request that never reached a server. Always soft — never escalated. */
@@ -78,7 +77,6 @@ export const taggedFetch: typeof fetch = async (input, init) => {
 			response,
 			durationMs: performance.now() - startedAt,
 		});
-		if (response.ok) observePartition(response.headers.get(PARTITION_HEADER));
 		return response;
 	} catch (error) {
 		if (isDeliberateAbort(error)) throw error;

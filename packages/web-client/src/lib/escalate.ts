@@ -1,36 +1,18 @@
 import { isUnauthenticated } from "./error-classifier";
 import {
+	checkSession,
 	getOfflineRuntime,
-	type OfflineOptions,
-	offeredOffline,
-} from "./offline-runtime";
-import { readSession } from "./offline-store";
-import {
 	isLeaving,
-	renewOrReportSignedOut,
-	reportSignedOut,
-} from "./signed-out";
-
-let checking: Promise<void> | undefined;
-
-const checkSession = (offered: OfflineOptions): void => {
-	checking ??= readSession(offered.sessionUrl)
-		.then(
-			(session) => {
-				if (!session) renewOrReportSignedOut(offered.renewSession);
-			},
-			() => undefined,
-		)
-		.finally(() => {
-			checking = undefined;
-		});
-};
+	offeredOffline,
+	requestRenewal,
+} from "./offline-runtime";
+import { reportSignedOut } from "./signed-out";
 
 /**
  * Confirmed authentication refusals go to one session check; other errors stay
- * with their owner. Only a refused check renews, and the notice shows only when
- * renewal refuses. With the runtime, a 401 during a check, or after one refused,
- * adds nothing: the check's own verdict decides.
+ * with their owner. Only a refused check asks the renewal gate, and the notice
+ * shows only when renewal refuses. With the runtime, a 401 during a check, or
+ * after one refused, adds nothing: the check's own verdict decides.
  */
 export const escalate = (error: unknown): void => {
 	if (!isUnauthenticated(error) || isLeaving()) return;
@@ -40,10 +22,14 @@ export const escalate = (error: unknown): void => {
 		return;
 	}
 	if (!navigator.onLine) return;
-	const offered = offeredOffline();
-	if (!offered) {
+	if (!offeredOffline()) {
 		reportSignedOut();
 		return;
 	}
-	checkSession(offered);
+	checkSession().then(
+		(partition) => {
+			if (partition === null && !requestRenewal()) reportSignedOut();
+		},
+		() => undefined,
+	);
 };

@@ -1,11 +1,10 @@
 import type { Query } from "@tanstack/react-query";
 import { readDownloadedMail } from "./client-error-beacon";
 import { taggedFetch } from "./network-error";
-import { observePartition, PARTITION_HEADER } from "./observed-partition";
 import { OfflineUnavailableError } from "./offline-error";
 /** Independent of shell/build versions. A stored partition of another format is wiped at startup. */
 export const OFFLINE_FORMAT = 3;
-export { PARTITION_HEADER };
+export const PARTITION_HEADER = "x-remit-partition";
 export const BINDING_HEADER = "x-remit-binding";
 export const SAVE_FAILED = "remit:offline-save-failed";
 
@@ -62,7 +61,6 @@ export async function readSession(
 	const partitionKey = session?.partitionKey;
 	if (typeof partitionKey !== "string" || !partitionKey)
 		throw new Error("Session partition key is empty");
-	observePartition(partitionKey);
 	return { partitionKey };
 }
 

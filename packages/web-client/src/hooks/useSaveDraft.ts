@@ -15,13 +15,12 @@ import {
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners.js";
 import {
-	observedPartition,
-	subscribeObservedPartition,
-} from "../lib/observed-partition";
-import { getOfflineRuntime, UNSAVED_DRAFT } from "../lib/offline-runtime";
+	getOfflineRuntime,
+	subscribePinnedPartition,
+	verifiedPartitionKey,
+} from "../lib/offline-runtime";
 import { registerUpdateBlocker } from "../lib/pwa-update";
 import { sessionStore } from "../lib/session-storage";
-import { isSigningOut } from "../lib/signed-out";
 
 export type ImmediateSave =
 	| { outcome: "saved"; outboxMessageId: string }
@@ -50,8 +49,15 @@ export type UnsavedEdits = Pick<
 	| "htmlBody"
 >;
 
-const unsavedKey = () =>
-	`${UNSAVED_DRAFT}${location.pathname}${location.search}`;
+const UNSAVED = "remit:unsaved-draft:";
+const composerPath = () => `${location.pathname}${location.search}`;
+/** Kept per draft, so one draft's edits never land under another's address. */
+const unsavedKey = (draft: string | undefined): string =>
+	`${UNSAVED}${draft ?? composerPath()}`;
+
+let scheduledSaves = 0;
+/** Saves waiting out their debounce; the renewal gate waits for them to fire. */
+export const scheduledSaveCount = (): number => scheduledSaves;
 
 interface Kept {
 	partitionKey: string;
@@ -60,9 +66,9 @@ interface Kept {
 
 /**
  * Kept in this tab, under this composer path, from the moment a save is issued
- * until the server acknowledges it, and on pagehide for edits still waiting. A
- * refused save can renew the session by leaving the document; the renewal
- * returns to this path, and the edits come back only under the same partition.
+ * until the server acknowledges it. A refused save can renew the session by
+ * leaving the document; the renewal returns to this path, and the edits come
+ * back only under the same verified partition.
  */
 const keepUnsavedEdits = (
 	key: string,
@@ -74,12 +80,13 @@ const keepUnsavedEdits = (
 	store.setItem(key, JSON.stringify({ partitionKey, edits } satisfies Kept));
 };
 
-/** This composer path's kept edits under the verified partition; another identity's are discarded. */
+/** This draft's kept edits under the verified partition; another identity's are discarded. */
 export const takeUnsavedEdits = (
 	partitionKey: string,
+	draft: string | undefined,
 ): UnsavedEdits | undefined => {
 	const store = sessionStore();
-	const key = unsavedKey();
+	const key = unsavedKey(draft);
 	const raw = store?.getItem(key);
 	if (!raw) return undefined;
 	const kept: Kept = JSON.parse(raw);
@@ -88,42 +95,15 @@ export const takeUnsavedEdits = (
 	return undefined;
 };
 
-export const hasUnsavedEdits = (): boolean =>
-	Boolean(sessionStore()?.getItem(unsavedKey()));
+export const hasUnsavedEdits = (draft: string | undefined): boolean =>
+	Boolean(sessionStore()?.getItem(unsavedKey(draft)));
 
-/** The partition edits are kept under: the runtime's, or the one the server last named. */
-const keptPartitionKey = (): string | undefined => {
-	const runtime = getOfflineRuntime();
-	return runtime ? runtime.state.partition?.key : observedPartition();
-};
-
-const editsOf = ({
-	toAddresses,
-	ccAddresses,
-	bccAddresses,
-	subject,
-	textBody,
-	htmlBody,
-}: DraftData): UnsavedEdits => ({
-	toAddresses,
-	ccAddresses,
-	bccAddresses,
-	subject,
-	textBody,
-	htmlBody,
-});
-
-/** The runtime's verified partition, or without it the one the server last named. */
+/** The partition key once the offline runtime has verified it, or without it the pinned one. */
 export const useVerifiedPartitionKey = (): string | undefined => {
 	const runtime = getOfflineRuntime();
 	return useSyncExternalStore(
-		runtime?.subscribe ?? subscribeObservedPartition,
-		() =>
-			runtime
-				? runtime.state.verified
-					? runtime.state.partition?.key
-					: undefined
-				: observedPartition(),
+		runtime?.subscribe ?? subscribePinnedPartition,
+		verifiedPartitionKey,
 	);
 };
 
@@ -192,24 +172,7 @@ export const useSaveDraft = ({
 	const { pushError } = useErrorBanners();
 	const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	const scheduledBlocker = useRef<(() => void) | undefined>(undefined);
-	// Edits scheduled or sent and not yet acknowledged, kept on pagehide.
-	const pendingRef = useRef<DraftData | undefined>(undefined);
-	useEffect(() => {
-		const keep = () => {
-			const data = pendingRef.current;
-			const partitionKey = keptPartitionKey();
-			if (!data || !partitionKey || isSigningOut()) return;
-			try {
-				keepUnsavedEdits(unsavedKey(), partitionKey, editsOf(data));
-			} catch {
-				return;
-			}
-		};
-		window.addEventListener("pagehide", keep);
-		return () => window.removeEventListener("pagehide", keep);
-	}, []);
 	const cancelScheduledSave = useCallback(() => {
-		pendingRef.current = undefined;
 		clearTimeout(timerRef.current);
 		timerRef.current = undefined;
 		scheduledBlocker.current?.();
@@ -253,13 +216,29 @@ export const useSaveDraft = ({
 			setSaveError(null);
 
 			const targetId = targetIdRef.current;
-			pendingRef.current = data;
-			const partitionKey = keptPartitionKey();
-			const unsaved = partitionKey && unsavedKey();
+			const partitionKey = verifiedPartitionKey();
+			const unsaved = partitionKey && unsavedKey(targetId);
 			if (unsaved) {
+				const {
+					toAddresses,
+					ccAddresses,
+					bccAddresses,
+					subject,
+					textBody,
+					htmlBody,
+				} = data;
 				// A full or unavailable store never stops a save the server would accept.
 				await Promise.resolve()
-					.then(() => keepUnsavedEdits(unsaved, partitionKey, editsOf(data)))
+					.then(() =>
+						keepUnsavedEdits(unsaved, partitionKey, {
+							toAddresses,
+							ccAddresses,
+							bccAddresses,
+							subject,
+							textBody,
+							htmlBody,
+						}),
+					)
 					.catch((error: unknown) => {
 						pushError({
 							title: "Edits won't survive a sign-in",
@@ -285,7 +264,6 @@ export const useSaveDraft = ({
 					},
 				});
 				if (unsaved) sessionStore()?.removeItem(unsaved);
-				if (pendingRef.current === data) pendingRef.current = undefined;
 				setSaveState(SAVED);
 				return result;
 			}
@@ -297,7 +275,6 @@ export const useSaveDraft = ({
 				},
 			});
 			if (unsaved) sessionStore()?.removeItem(unsaved);
-			if (pendingRef.current === data) pendingRef.current = undefined;
 			targetIdRef.current = result.outboxMessageId;
 			// Persist after close, but do not navigate back into the closed form.
 			if (mounted.current) onDraftCreated(result.outboxMessageId);
@@ -349,8 +326,12 @@ export const useSaveDraft = ({
 			setSaveState((current) =>
 				current.status === "unsaved" ? IDLE : current,
 			);
-			pendingRef.current = data;
-			scheduledBlocker.current = registerUpdateBlocker(() => true);
+			scheduledSaves++;
+			const releaseBlocker = registerUpdateBlocker(() => true);
+			scheduledBlocker.current = () => {
+				scheduledSaves--;
+				releaseBlocker();
+			};
 			timerRef.current = setTimeout(() => {
 				timerRef.current = undefined;
 				const release = scheduledBlocker.current;

@@ -1,4 +1,5 @@
 export {
+	checkSession,
 	getOfflineRuntime,
 	type OfflineOptions,
 	type OfflineState,

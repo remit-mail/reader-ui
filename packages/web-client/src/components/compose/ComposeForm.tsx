@@ -58,6 +58,7 @@ import {
 import { useSignature } from "../../hooks/useSignature.js";
 import { isNotFound } from "../../lib/error-classifier";
 import type { ComposeSeed } from "../../lib/mail-search";
+import { getOfflineRuntime } from "../../lib/offline-runtime";
 import { registerUpdateBlocker } from "../../lib/pwa-update";
 import { accountIsMissingSmtp } from "../settings/account-form-helpers.js";
 import { useErrorBanners } from "../ui/error-banner-context";
@@ -566,7 +567,6 @@ export const ComposeForm = ({
 		if (previous === outboxMessageId) return;
 		prevOutboxMessageIdRef.current = outboxMessageId;
 		if (previous === undefined) return;
-		setUnsaved(undefined);
 		resumedDraftRef.current = outboxMessageId !== undefined;
 		setDocumentHoldsQuote(outboxMessageId !== undefined);
 		seededModeRef.current =
@@ -653,16 +653,18 @@ export const ComposeForm = ({
 	}, [draftError, onClose]);
 
 	// Edits a refused save carried across a session renewal, taken once this
-	// document knows the partition they were kept under: the runtime's verified
-	// one, or without it the one the first API response names. Loading waits
-	// only while this path holds an entry.
+	// document has verified the partition they were kept under, or without the
+	// runtime pinned it. Without the runtime a composer waits only while this
+	// draft holds an entry.
 	const verifiedPartitionKey = useVerifiedPartitionKey();
 	const [unsaved, setUnsaved] = useState<UnsavedEdits | null>();
 	useEffect(() => {
 		if (unsaved !== undefined || !verifiedPartitionKey) return;
-		setUnsaved(takeUnsavedEdits(verifiedPartitionKey) ?? null);
-	}, [unsaved, verifiedPartitionKey]);
-	const awaitingUnsaved = unsaved === undefined && hasUnsavedEdits();
+		setUnsaved(takeUnsavedEdits(verifiedPartitionKey, outboxMessageId) ?? null);
+	}, [unsaved, verifiedPartitionKey, outboxMessageId]);
+	const awaitingUnsaved =
+		unsaved === undefined &&
+		(getOfflineRuntime() !== undefined || hasUnsavedEdits(outboxMessageId));
 
 	useEffect(() => {
 		if (draftLoaded || awaitingUnsaved) return;
