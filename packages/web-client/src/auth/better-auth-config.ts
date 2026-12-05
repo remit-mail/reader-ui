@@ -1,6 +1,6 @@
 import { createAuthClient } from "better-auth/react";
 import { NetworkError } from "../lib/network-error";
-import { sessionFetch, sessionSignal } from "../lib/session";
+import { sessionFetch } from "../lib/session";
 import { sessionStore } from "../lib/session-storage";
 import { getRuntimeConfig } from "../runtime-config";
 
@@ -74,7 +74,7 @@ const readStore = (): CachedToken | null => {
 
 const writeStore = (token: CachedToken | null): void => {
 	const store = sessionStore();
-	if (sessionSignal.aborted || !store) return;
+	if (!store) return;
 	try {
 		if (!token) {
 			store.removeItem(STORAGE_KEY);
@@ -164,7 +164,6 @@ const mint = (): Promise<string> => {
 	if (inFlight) return inFlight;
 	inFlight = requestToken()
 		.then((token) => {
-			sessionSignal.throwIfAborted();
 			cached = { value: token, expiresAt: decodeExp(token) };
 			writeStore(cached);
 			backoffUntil = 0;

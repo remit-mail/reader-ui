@@ -7,7 +7,6 @@ import type { ComposeSaveState } from "@remit/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { registerUpdateBlocker } from "../lib/pwa-update";
-import { sessionSignal, storedPartitionKey } from "../lib/session";
 import { sessionStore } from "../lib/session-storage";
 
 export type ImmediateSave =
@@ -64,14 +63,16 @@ const keepUnsavedEdits = (
 	const value = JSON.stringify({ partitionKey, edits } satisfies Kept);
 	store.setItem(key, value);
 	return () => {
-		sessionSignal.throwIfAborted();
 		if (store.getItem(key) === value) store.removeItem(key);
 	};
 };
 
+export const hasUnsavedEdits = (draft: string | undefined): boolean =>
+	!!sessionStore()?.getItem(unsavedKey(draft));
+
 /** This draft's kept edits under the verified partition; another identity's are discarded. */
 export const takeUnsavedEdits = (
-	partitionKey: string | undefined,
+	partitionKey: string | null | undefined,
 	draft: string | undefined,
 ): UnsavedEdits | undefined => {
 	if (!partitionKey) return;
@@ -86,6 +87,7 @@ export const takeUnsavedEdits = (
 };
 
 interface UseSaveDraftOptions {
+	partitionKey?: string | null;
 	outboxMessageId?: string;
 	onDraftCreated: (id: string) => void;
 }
@@ -135,6 +137,7 @@ const settled = (promise: Promise<unknown>): Promise<void> =>
 	);
 
 export const useSaveDraft = ({
+	partitionKey,
 	outboxMessageId,
 	onDraftCreated,
 }: UseSaveDraftOptions) => {
@@ -147,11 +150,10 @@ export const useSaveDraft = ({
 			mounted.current = false;
 		};
 	}, []);
-	// Debounced saves can outlive a closed composer, but end with the session.
+	// Debounced saves can outlive a closed composer.
 	const cancelPending = useRef<(() => void) | undefined>(undefined);
 	const scheduledBlocker = useRef<(() => void) | undefined>(undefined);
 	const cancelScheduledSave = useCallback(() => {
-		sessionSignal.removeEventListener("abort", cancelScheduledSave);
 		cancelPending.current?.();
 		cancelPending.current = undefined;
 		scheduledBlocker.current?.();
@@ -189,32 +191,32 @@ export const useSaveDraft = ({
 		...outboxDetailOperationsUpdateOutboxMessageMutation(),
 	});
 
-	const stash = useCallback((data: DraftData) => {
-		sessionSignal.throwIfAborted();
-		const partitionKey = storedPartitionKey();
-		if (!partitionKey) return;
-		const key = unsavedKey(targetIdRef.current);
-		const {
-			toAddresses,
-			ccAddresses,
-			bccAddresses,
-			subject,
-			textBody,
-			htmlBody,
-		} = data;
-		return keepUnsavedEdits(key, partitionKey, {
-			toAddresses,
-			ccAddresses,
-			bccAddresses,
-			subject,
-			textBody,
-			htmlBody,
-		});
-	}, []);
+	const stash = useCallback(
+		(data: DraftData) => {
+			if (!partitionKey) return;
+			const key = unsavedKey(targetIdRef.current);
+			const {
+				toAddresses,
+				ccAddresses,
+				bccAddresses,
+				subject,
+				textBody,
+				htmlBody,
+			} = data;
+			return keepUnsavedEdits(key, partitionKey, {
+				toAddresses,
+				ccAddresses,
+				bccAddresses,
+				subject,
+				textBody,
+				htmlBody,
+			});
+		},
+		[partitionKey],
+	);
 
 	const executeSave = useCallback(
 		async (data: DraftData, acknowledge?: () => void) => {
-			sessionSignal.throwIfAborted();
 			setSaveState(SAVING);
 			setSaveError(null);
 			const targetId = targetIdRef.current;
@@ -297,7 +299,6 @@ export const useSaveDraft = ({
 			const acknowledge = stash(data);
 			scheduledBlocker.current = registerUpdateBlocker(() => true);
 			const write = () => {
-				sessionSignal.removeEventListener("abort", cancelScheduledSave);
 				cancelPending.current = undefined;
 				const release = scheduledBlocker.current;
 				scheduledBlocker.current = undefined;
@@ -315,9 +316,6 @@ export const useSaveDraft = ({
 			};
 			const timer = setTimeout(write, 2000);
 			cancelPending.current = () => clearTimeout(timer);
-			sessionSignal.addEventListener("abort", cancelScheduledSave, {
-				once: true,
-			});
 		},
 		[enqueueSave, cancelScheduledSave, stash],
 	);

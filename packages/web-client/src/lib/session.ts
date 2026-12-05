@@ -22,21 +22,15 @@ interface SessionOptions {
 }
 
 const SIGN_OUT = "remit:sign-out";
-const RENEWED = "remit:session-renewed";
-const PARTITION = "remit:session-partition";
 const THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
 const controller = new AbortController();
 export const sessionSignal = controller.signal;
 let options: SessionOptions | undefined;
 let channel: BroadcastChannel | undefined;
 let leaving = false;
-let renewing = false;
 let firstCheck = true;
 let checking: Promise<Session | null> | undefined;
 let providerSignOut = false;
-
-export const storedPartitionKey = (): string | undefined =>
-	globalThis.localStorage?.getItem(PARTITION) ?? undefined;
 
 export const installSession = (configuration: SessionOptions): void => {
 	options = configuration;
@@ -90,23 +84,15 @@ export const sessionFetch: typeof fetch = async (input, init) => {
 	return response;
 };
 
-const renewOnce = (): boolean => {
-	if (!options?.renewOnce || leaving || renewing) return false;
-	renewing = options.renewOnce();
-	if (renewing) sessionStorage.setItem(RENEWED, "1");
-	return renewing;
-};
-
 export const renew = (): void => {
-	if (!options || leaving || renewing || !navigator.onLine) return;
-	if (sessionStorage.getItem(RENEWED) || !renewOnce()) void signOut();
+	if (!options || leaving || !navigator.onLine) return;
+	if (!options.renewOnce?.()) void signOut();
 };
 
 export const checkSession = (
-	url = options?.sessionUrl ?? "/api/session",
+	url = options?.sessionUrl,
 ): Promise<Session | null> => {
-	if (!url || sessionSignal.aborted || !navigator.onLine)
-		return Promise.resolve(null);
+	if (!url || !navigator.onLine) return Promise.resolve(null);
 	checking ??= (async () => {
 		const response = await sessionFetch(url, {
 			cache: "no-store",
@@ -129,27 +115,18 @@ export const checkSession = (
 			throw new Error("Session partition key is empty");
 		const session = { partitionKey, expiresAt: expiresAt ?? null };
 		if (!options) return session;
-		const stored = storedPartitionKey();
 		const offline = await offlineRecord<Partition>("partition");
-		sessionSignal.throwIfAborted();
-		if (
-			(stored && stored !== session.partitionKey) ||
-			(offline && offline.key !== session.partitionKey)
-		) {
+		if (offline && offline.key !== session.partitionKey) {
 			await signOut();
 			return null;
 		}
-		localStorage.setItem(PARTITION, session.partitionKey);
-		const renewed = sessionStorage.getItem(RENEWED);
-		if (!renewing) sessionStorage.removeItem(RENEWED);
 		if (firstCheck) {
 			firstCheck = false;
 			if (
-				!renewed &&
 				session.expiresAt != null &&
 				session.expiresAt - Date.now() < THREE_DAYS
 			)
-				renewOnce();
+				options.renewOnce?.();
 		}
 		return session;
 	})().finally(() => {
@@ -172,35 +149,47 @@ async function leave(
 	channel?.close();
 	controller.abort();
 	try {
-		await options?.stop();
-		const registrations =
-			(await navigator.serviceWorker?.getRegistrations()) ?? [];
-		for (const registration of registrations) {
-			for (const worker of [
-				registration.active,
-				registration.waiting,
-				registration.installing,
-			])
-				worker?.postMessage(SIGN_OUT);
-		}
-		await Promise.all(
-			registrations.map((registration) => registration.unregister()),
-		);
-		closeOfflineConnections();
-		if (!initiator) {
-			sessionStorage.clear();
-			return;
-		}
-		await storageLock(async () => {
-			await Promise.all(
-				(await indexedDB.databases()).flatMap(({ name }) =>
-					name ? [deleteDatabase(name)] : [],
+		await Promise.allSettled([Promise.resolve().then(() => options?.stop())]);
+		const cleanup = async () => {
+			const [registrations, databases, cacheNames] = await Promise.allSettled([
+				Promise.resolve().then(() =>
+					navigator.serviceWorker?.getRegistrations(),
 				),
-			);
-			await Promise.all((await caches.keys()).map((key) => caches.delete(key)));
-			localStorage.clear();
-			sessionStorage.clear();
-		});
+				Promise.resolve().then(() => (initiator ? indexedDB.databases() : [])),
+				Promise.resolve().then(() => (initiator ? caches.keys() : [])),
+			]);
+			await Promise.allSettled([
+				...(registrations.status === "fulfilled"
+					? (registrations.value ?? [])
+					: []
+				).map(async (registration) => {
+					try {
+						for (const worker of [
+							registration.active,
+							registration.waiting,
+							registration.installing,
+						])
+							worker?.postMessage(SIGN_OUT);
+					} finally {
+						await registration.unregister();
+					}
+				}),
+				Promise.resolve().then(closeOfflineConnections),
+				...(databases.status === "fulfilled" ? databases.value : []).flatMap(
+					({ name }) =>
+						name ? [Promise.resolve().then(() => deleteDatabase(name))] : [],
+				),
+				...(cacheNames.status === "fulfilled" ? cacheNames.value : []).map(
+					(name) => Promise.resolve().then(() => caches.delete(name)),
+				),
+				Promise.resolve().then(() => {
+					if (initiator) localStorage.clear();
+				}),
+				Promise.resolve().then(() => sessionStorage.clear()),
+			]);
+		};
+		if (initiator) await storageLock(cleanup);
+		else await cleanup();
 	} finally {
 		if (initiator && providerAction) {
 			providerSignOut = true;

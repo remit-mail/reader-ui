@@ -49,15 +49,15 @@ import {
 import { useInlineImages } from "../../hooks/useInlineImages";
 import { useMessageBodyContent } from "../../hooks/useMessageBodyContent";
 import {
+	hasUnsavedEdits,
 	takeUnsavedEdits,
-	type UnsavedEdits,
 	useSaveDraft,
 } from "../../hooks/useSaveDraft";
 import { useSignature } from "../../hooks/useSignature.js";
 import { isNotFound } from "../../lib/error-classifier";
 import type { ComposeSeed } from "../../lib/mail-search";
 import { registerUpdateBlocker } from "../../lib/pwa-update";
-import { storedPartitionKey } from "../../lib/session";
+import { checkSession } from "../../lib/session";
 import { accountIsMissingSmtp } from "../settings/account-form-helpers.js";
 import { useErrorBanners } from "../ui/error-banner-context";
 import {
@@ -651,31 +651,23 @@ export const ComposeForm = ({
 	}, [draftError, onClose]);
 
 	// Unacknowledged edits are kept under the same draft and tenant across renewal.
-	const [unsaved, setUnsaved] = useState<{
-		draft?: string;
-		edits?: UnsavedEdits;
-	}>(() => ({
-		draft: outboxMessageId,
-		edits: takeUnsavedEdits(storedPartitionKey(), outboxMessageId),
-	}));
+	const [draftPartitionKey, setDraftPartitionKey] = useState<string | null>();
 	useEffect(() => {
-		if (unsaved.draft !== outboxMessageId)
-			setUnsaved({
-				draft: outboxMessageId,
-				edits: takeUnsavedEdits(storedPartitionKey(), outboxMessageId),
-			});
-	}, [outboxMessageId, unsaved.draft]);
-	const keptEdits =
-		unsaved.draft === outboxMessageId ? unsaved.edits : undefined;
+		void checkSession().then((session) =>
+			setDraftPartitionKey(session?.partitionKey ?? null),
+		);
+	}, []);
 
 	useEffect(() => {
-		if (draftLoaded || unsaved.draft !== outboxMessageId) return;
+		if (draftLoaded) return;
+		if (draftPartitionKey === undefined && hasUnsavedEdits(outboxMessageId))
+			return;
+		const keptEdits = takeUnsavedEdits(draftPartitionKey, outboxMessageId);
 		if (outboxMessageId !== undefined ? !draftData : !keptEdits) return;
 		// Kept edits were never acknowledged, so they win over the stored draft,
 		// and the next autosave writes them.
 		const draft = { toAddresses: [], ...draftData, ...keptEdits };
 		if (keptEdits) {
-			setUnsaved({ draft: outboxMessageId, edits: undefined });
 			resumedDraftRef.current = true;
 			setDocumentHoldsQuote(true);
 			seededModeRef.current = modeRef.current;
@@ -723,7 +715,7 @@ export const ComposeForm = ({
 		if (draftData) setSelectedAccountId(draftData.accountId);
 		setDraftLoaded(true);
 		captureLoadedPayloadRef.current = !keptEdits;
-	}, [draftData, draftLoaded, unsaved.draft, outboxMessageId, keptEdits]);
+	}, [draftData, draftLoaded, draftPartitionKey, outboxMessageId]);
 
 	useEffect(() => {
 		if (!sourceMessage) return;
@@ -850,6 +842,7 @@ export const ComposeForm = ({
 
 	const { saveState, saveError, saveDraft, saveImmediately, stopAutoSave } =
 		useSaveDraft({
+			partitionKey: draftPartitionKey,
 			outboxMessageId,
 			onDraftCreated: adoptCreatedDraft,
 		});

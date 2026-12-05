@@ -7,7 +7,6 @@ import {
 	refreshOff,
 	writeOfflineRecords,
 } from "./offline-store";
-import { sessionSignal } from "./session";
 
 declare global {
 	interface ServiceWorkerRegistration {
@@ -36,9 +35,8 @@ export async function syncBackgroundRefresh(
 	partition: Partition,
 	sessionUrl: string,
 ) {
-	if (!(await refreshGranted()) || sessionSignal.aborted) return;
+	if (!(await refreshGranted())) return;
 	const periodicSync = (await navigator.serviceWorker.ready).periodicSync!;
-	if (sessionSignal.aborted) return;
 	await commitOffline(partition, async () => {
 		if (await refreshOff()) return;
 		await writeOfflineRecords({
@@ -47,7 +45,6 @@ export async function syncBackgroundRefresh(
 				sessionUrl,
 			} satisfies Refresh,
 		});
-		sessionSignal.throwIfAborted();
 		await periodicSync.register(REFRESH_TAG, { minInterval: 86_400_000 });
 	});
 }

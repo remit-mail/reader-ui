@@ -93,14 +93,4 @@ describe("getCognitoToken", () => {
 		await mod.getCognitoToken();
 		assert.equal(globalThis.__AMPLIFY_AUTH_MOCKS__?.fetchCalls, 2);
 	});
-
-	test("resetCognitoTokenCache forces the next call to re-fetch the session", async () => {
-		const mod = await loadCognitoToken(true, {
-			session: { tokens: { idToken: idToken("CACHED") } },
-		});
-		await mod.getCognitoToken();
-		mod.resetCognitoTokenCache();
-		await mod.getCognitoToken();
-		assert.equal(globalThis.__AMPLIFY_AUTH_MOCKS__?.fetchCalls, 2);
-	});
 });

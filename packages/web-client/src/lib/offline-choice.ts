@@ -1,7 +1,6 @@
 import { unregisterBackgroundRefresh } from "./background-refresh";
 import { clearOffline, storageLock } from "./offline-store";
 import { holdUpdates } from "./pwa-update";
-import { sessionSignal } from "./session";
 
 /**
  * Whether this browser keeps mail for offline reading. The choice belongs to the
@@ -26,10 +25,8 @@ export const wipeDownloads = (
 ): Promise<void> =>
 	holdUpdates(async () => {
 		const cleared = await storageLock(async () => {
-			sessionSignal.throwIfAborted();
 			if (first && readOfflineChoice()) return false;
 			if (choice !== "yes") await clearOffline();
-			sessionSignal.throwIfAborted();
 			if (choice) localStorage.setItem(OFFLINE_CHOICE_KEY, choice);
 			return choice !== "yes";
 		});
@@ -42,6 +39,5 @@ export const chooseOffline = async (
 	options?: { first?: boolean },
 ): Promise<void> => {
 	await wipeDownloads(choice, options);
-	sessionSignal.throwIfAborted();
 	window.location.reload();
 };

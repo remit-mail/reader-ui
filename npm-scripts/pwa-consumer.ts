@@ -27,7 +27,6 @@ declare global {
 			dirty: boolean;
 			offline: () => OfflineRuntime | undefined;
 			queryClient?: QueryClient;
-			reauthentications: number;
 			offlineReports?: string[];
 			slowSave?: Promise<string>;
 			heldSave?: PromiseWithResolvers<Response>;

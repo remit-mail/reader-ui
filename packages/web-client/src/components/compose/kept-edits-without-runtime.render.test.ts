@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { afterEach, it } from "node:test";
+import { after, afterEach, it } from "node:test";
+import { BroadcastChannel } from "node:worker_threads";
 import { outboxDetailOperationsGetOutboxMessageOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
@@ -9,7 +10,9 @@ import {
 	createRouter,
 	RouterContextProvider,
 } from "@tanstack/react-router";
+import { indexedDB } from "fake-indexeddb";
 import { createElement, useState } from "react";
+import { installSession } from "../../lib/session";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { ComposeForm } from "./ComposeForm";
@@ -51,7 +54,24 @@ const keep = (id: string, subject: string) =>
 		}),
 	);
 
-window.localStorage.setItem("remit:session-partition", "P");
+Object.assign(globalThis, { indexedDB });
+let channel: BroadcastChannel;
+const originalChannel = globalThis.BroadcastChannel;
+globalThis.BroadcastChannel = class extends BroadcastChannel {
+	constructor(name: string) {
+		super(name);
+		channel = this;
+	}
+} as unknown as typeof globalThis.BroadcastChannel;
+installSession({
+	getToken: async () => null,
+	signOut: () => {},
+	signInUrl: "/",
+	stop: () => {},
+	sessionUrl: "/api/session",
+});
+globalThis.BroadcastChannel = originalChannel;
+after(() => channel.close());
 
 let harness: DomHarness | undefined;
 let http: HttpMock | undefined;
@@ -80,7 +100,13 @@ function Composer() {
 
 const mount = (answer: (path: string) => unknown) => {
 	http = mockFetch((call) =>
-		call.path.endsWith("/config") ? { accounts: [account] } : answer(call.path),
+		call.path === "/api/session"
+			? new Response(JSON.stringify({ partitionKey: "P" }), {
+					headers: { "content-type": "application/json" },
+				})
+			: call.path.endsWith("/config")
+				? { accounts: [account] }
+				: answer(call.path),
 	);
 	harness = createDomHarness();
 	harness.renderApp(
@@ -99,8 +125,6 @@ const subject = (): string =>
 	harness?.query<HTMLInputElement>("input[data-subject-field]")?.value ?? "";
 
 it("gives another draft its own text when the first one's edits were taken", async () => {
-	const pinned = mockFetch(() => ({ partitionKey: "P" }));
-	pinned.restore();
 	keep("draft-a", "Kept for a");
 	mount((path) =>
 		path.endsWith("/draft-a")

@@ -21,10 +21,6 @@ const CombinedAccount = (props: AuthAccountProps) =>
  * directly and omits the other.
  */
 export const combinedAuthProvider: AuthProvider = {
-	reauthenticate: () =>
-		isBetterAuthEnabled()
-			? betterAuthProvider.reauthenticate()
-			: cognitoAuthProvider.reauthenticate(),
 	signOut: () =>
 		isBetterAuthEnabled()
 			? betterAuthProvider.signOut?.()
@@ -34,10 +30,6 @@ export const combinedAuthProvider: AuthProvider = {
 		isBetterAuthEnabled()
 			? betterAuthProvider.getToken()
 			: cognitoAuthProvider.getToken(),
-	resetToken: () => {
-		betterAuthProvider.resetToken();
-		cognitoAuthProvider.resetToken();
-	},
 	Provider: ({ children }) =>
 		isBetterAuthEnabled() ? (
 			<>{children}</>

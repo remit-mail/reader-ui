@@ -76,7 +76,7 @@ export const installPwaUpdateCoordinator = (
 	let registered: ServiceWorkerRegistration | undefined;
 	const documentVersion = shellCacheName(APP_SHA, APP_BUILD_TIME);
 	const reload = () => {
-		if (signal?.aborted || reloaded) return;
+		if (reloaded) return;
 		reloaded = true;
 		window.location.reload();
 	};
@@ -99,12 +99,7 @@ export const installPwaUpdateCoordinator = (
 		)
 			return;
 		const version = await askClient(active, WORKER_VERSION);
-		if (
-			signal?.aborted ||
-			active !== sw.controller ||
-			reloaded ||
-			typeof version !== "string"
-		)
+		if (active !== sw.controller || reloaded || typeof version !== "string")
 			return;
 		if (version === documentVersion || !canUpdate()) {
 			release();
@@ -172,7 +167,7 @@ export const installPwaUpdateCoordinator = (
 		{ signal },
 	);
 	const check = () => {
-		if (signal?.aborted) return;
+		if (reloaded) return;
 		// First installation activates itself; there is no old worker to replace.
 		if (registered?.active?.state === "activated")
 			registered.waiting?.postMessage(CHECK_UPDATE);
@@ -189,10 +184,36 @@ export const installPwaUpdateCoordinator = (
 		},
 		{ signal },
 	);
+	let timer: ReturnType<typeof setInterval> | undefined;
+	const resume = () => {
+		clearInterval(timer);
+		check();
+		timer = setInterval(check, 5000);
+	};
+	const pause = () => {
+		clearInterval(timer);
+		release();
+	};
+	signal?.addEventListener(
+		"abort",
+		() => {
+			reloaded = true;
+			pause();
+		},
+		{ once: true },
+	);
+	window.addEventListener("pagehide", pause, { signal });
+	window.addEventListener(
+		"pageshow",
+		(event) => {
+			if (event.persisted) resume();
+		},
+		{ signal },
+	);
 	return sw
 		.register("/sw.js", { scope: "/", updateViaCache: "none" })
 		.then((registration) => {
-			if (signal?.aborted) return;
+			if (reloaded) return;
 			registered = registration;
 			const watchInstall = () => {
 				const installing = registration.installing;
@@ -214,29 +235,8 @@ export const installPwaUpdateCoordinator = (
 			if (chunkFailed)
 				void registration.update().then(check).catch(reportPwaWarning);
 			sw.controller?.postMessage(CLEAN_SHELL_CACHES);
-			check();
-			registration.addEventListener("updatefound", watchInstall, { signal });
-			let timer: ReturnType<typeof setInterval> | undefined;
-			const resume = () => {
-				if (signal?.aborted) return;
-				clearInterval(timer);
-				check();
-				timer = setInterval(check, 5000);
-			};
 			resume();
-			const pause = () => {
-				clearInterval(timer);
-				release();
-			};
-			signal?.addEventListener("abort", pause, { once: true });
-			window.addEventListener("pagehide", pause, { signal });
-			window.addEventListener(
-				"pageshow",
-				(event) => {
-					if (event.persisted) resume();
-				},
-				{ signal },
-			);
+			registration.addEventListener("updatefound", watchInstall, { signal });
 		})
 		.catch(reportPwaWarning);
 };

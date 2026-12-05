@@ -1,6 +1,5 @@
 import { ErrorState } from "@remit/ui";
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import { isUnauthenticated } from "../../lib/error-classifier";
 import { reportFatalError } from "../../lib/fatal-error";
 import { FatalErrorScreen } from "./FatalErrorOverlay";
 
@@ -10,7 +9,7 @@ export const RootErrorComponent = ({
 	reset,
 	info,
 }: ErrorComponentProps) => {
-	if (isUnauthenticated(error) || !info?.componentStack)
+	if (!info?.componentStack)
 		return (
 			<ErrorState
 				title="Couldn't load this page"

@@ -41,7 +41,3 @@ export const getCognitoToken = async (): Promise<string | null> => {
 	if (isUsable(cached)) return cached.value;
 	return refreshCognitoToken();
 };
-
-export const resetCognitoTokenCache = (): void => {
-	cached = null;
-};

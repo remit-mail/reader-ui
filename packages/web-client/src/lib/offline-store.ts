@@ -96,11 +96,9 @@ export const offlineRecord = async <T>(key: string): Promise<T | undefined> => {
 export const writeOfflineRecords = async (
 	entries: Record<string, unknown>,
 ): Promise<void> => {
-	sessionSignal.throwIfAborted();
 	const db = await database(true);
 	try {
 		await new Promise<void>((resolve, reject) => {
-			sessionSignal.throwIfAborted();
 			const tx = db.transaction("data", "readwrite");
 			const store = tx.objectStore("data");
 			for (const [key, value] of Object.entries(entries))
@@ -136,16 +134,13 @@ export const commitOffline = async <T>(
 	work: () => Promise<T>,
 ): Promise<T> =>
 	storageLock(async () => {
-		sessionSignal.throwIfAborted();
 		await requirePartition(partition);
-		sessionSignal.throwIfAborted();
 		return work();
 	});
 /** Outside the mail database, so a wipe keeps it. */
 export const REFRESH_OFF = "remit:background-refresh-off";
 export const refreshOff = async (): Promise<boolean> => {
 	const wasOff = await offlineRecord<boolean>("refresh-off");
-	sessionSignal.throwIfAborted();
 	if (wasOff) localStorage.setItem(REFRESH_OFF, "true");
 	return localStorage.getItem(REFRESH_OFF) !== null;
 };
@@ -203,6 +198,7 @@ async function storeContent(
 	mime: string,
 	response: Response,
 ) {
+	sessionSignal.throwIfAborted();
 	const cache = await caches.open(contentCacheName(partition));
 	await cache.put(key, response.clone());
 	await writeOfflineRecords({

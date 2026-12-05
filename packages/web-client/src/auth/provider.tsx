@@ -32,8 +32,6 @@ export const navigateToSignIn = (): void => {
 };
 
 export interface AuthProvider {
-	/** Host renewal navigation; must never revoke the login session. */
-	reauthenticate: () => void | Promise<void>;
 	/** Access renewal leaves once through the login session. */
 	renewOnce?: () => boolean;
 	/** Provider logout action used on an automatic session refusal. */
@@ -51,8 +49,6 @@ export interface AuthProvider {
 	 * that cannot be authenticated must not be sent.
 	 */
 	getToken(): Promise<string | null>;
-	/** Drop any cached token so the next `getToken` re-mints. */
-	resetToken(): void;
 	/** Identity context that must also exist during remembered offline reading. */
 	Provider?: FC<{ children: ReactNode }>;
 	/** Online-only gate that renders children once a session is established. */
@@ -70,10 +66,8 @@ export interface AuthProvider {
  * render, a harness) degrades to "signed out" instead of crashing.
  */
 export const noneAuthProvider: AuthProvider = {
-	reauthenticate: navigateToSignIn,
 	configure: () => {},
 	getToken: async () => null,
-	resetToken: () => {},
 	Account: ({ fallback = null }) => <>{fallback}</>,
 };
 

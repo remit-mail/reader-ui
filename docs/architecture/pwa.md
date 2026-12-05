@@ -108,13 +108,15 @@ existing top-level login round trip. Its `?reauth=1` URL bypasses the worker's
 navigation cache. The first check of a page renews a session with less than
 three days remaining. A refusal immediately after renewal signs out. A login
 page reached by the round trip is the sign-in screen. Draft edits survive
-renewal in tab storage under the draft id and the session partition.
+renewal in tab storage under the draft id and the partition returned by
+`checkSession()`.
 
 Sign-out stops the facade, broadcasts `remit:sign-out`, aborts the document
 and cancels and clears the query cache before unmounting React. Tabs unregister
 their service workers and close offline database connections. The initiating
-tab deletes every IndexedDB database and Cache Storage entry under the
-`remit-offline-storage` lock and clears local and session storage. Other tabs
+tab attempts every IndexedDB and Cache Storage deletion under the
+`remit-offline-storage` lock and clears local and session storage. Each cleanup
+operation settles independently before the provider signs out. Other tabs
 clear their own session storage and hard-navigate to `AuthProvider.signInUrl`.
 The initiating tab invokes `AuthProvider.signOut` in the cleanup's final step.
 On Access this is the form POST to `/signout`. Host code can import the facade
@@ -122,8 +124,8 @@ from `@remit/web-client/session`.
 
 # Durable reading (U2)
 
-The offline boundary renders the app immediately and starts the runtime after
-paint. Interactive sign-in and reset routes still use the provider's
+The offline boundary renders the app immediately and starts the runtime in an
+effect after the render commits. Interactive sign-in and reset routes use the provider's
 `SessionGate`. A bound reading GET waits for the local partition only. Saves
 and synchronization continue in the background.
 

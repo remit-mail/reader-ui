@@ -17,7 +17,7 @@ import {
 	writeOfflineRecords,
 } from "./offline-store";
 import { isUpdatePrepared, registerUpdateBlocker } from "./pwa-update";
-import { checkSession, sessionSignal, signOut } from "./session";
+import { checkSession, sessionSignal } from "./session";
 
 export interface OfflineOptions {
 	sessionUrl: string;
@@ -111,16 +111,11 @@ export class OfflineRuntime {
 
 	private async bindSession(): Promise<void> {
 		const session = await checkSession();
-		if (!session || sessionSignal.aborted || isUpdatePrepared()) return;
+		if (!session || isUpdatePrepared()) return;
 		const partition = await storageLock(async () => {
-			if (sessionSignal.aborted || readOfflineChoice() !== "yes") return;
+			if (readOfflineChoice() !== "yes") return;
 			const current = await offlineRecord<Partition>("partition");
-			if (
-				current &&
-				(current.key !== session.partitionKey ||
-					current.format === OFFLINE_FORMAT)
-			)
-				return current;
+			if (current?.format === OFFLINE_FORMAT) return current;
 			checkOfflineFormat(current);
 			if (current) await clearOffline();
 			const next = {
@@ -131,11 +126,7 @@ export class OfflineRuntime {
 			await writeOfflineRecords({ partition: next });
 			return next;
 		});
-		if (!partition || sessionSignal.aborted) return;
-		if (partition.key !== session.partitionKey) {
-			await signOut();
-			return;
-		}
+		if (!partition) return;
 		this.update({ partition });
 		this.partitionRead = Promise.resolve(partition);
 		await syncBackgroundRefresh(partition, this.options.sessionUrl);

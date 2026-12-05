@@ -4,7 +4,7 @@ import pMap from "p-map";
 import { useCallback, useEffect, useRef } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { buildMutationErrorBanner } from "../components/ui/error-banners";
-import { isAbortError, isUnauthenticated } from "../lib/error-classifier";
+import { isAbortError } from "../lib/error-classifier";
 import {
 	HOT_POLL_INTERVAL_MS,
 	isHotSyncWindowActive,
@@ -151,13 +151,12 @@ export const __resetStaleAccountSyncGuard = (): void => {
 export const __peekStaleAccountSyncGuard = (): ReadonlySet<string> =>
 	polledAccountIds;
 
-/** Release the per-account guard and preserve confirmed authentication refusals. */
+/** Release the per-account guard when a request fails. */
 export const handleBackgroundSyncFailure = (
 	accountId: string,
 	error: unknown,
 ): void => {
 	polledAccountIds.delete(accountId);
-	if (isUnauthenticated(error)) return;
 	console.warn("[remit] background mailbox sync failed", {
 		accountId,
 		error,
@@ -188,7 +187,6 @@ export const useStaleAccountSync = (
 		(accountId: string, error: unknown) => {
 			if (isAbortError(error)) return;
 			handleBackgroundSyncFailure(accountId, error);
-			if (isUnauthenticated(error)) return;
 			const email = accountsRef.current.find(
 				(account) => account.accountId === accountId,
 			)?.email;

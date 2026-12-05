@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { REFRESH_TAG } from "../../src/lib/background-refresh.ts";
-import { SAVE_FAILED, storageLock } from "../../src/lib/offline-store.ts";
+import { SAVE_FAILED } from "../../src/lib/offline-store.ts";
 import {
 	activateWhenSafe,
 	askClient,
@@ -12,11 +12,7 @@ import {
 	shellCacheName,
 	WORKER_VERSION,
 } from "../../src/lib/pwa-protocol.ts";
-import {
-	sessionFetch,
-	sessionSignal,
-	stopWorkerSession,
-} from "../../src/lib/session.ts";
+import { sessionFetch, stopWorkerSession } from "../../src/lib/session.ts";
 import { refreshInBackground } from "./background-refresh.ts";
 import { respondReading } from "./reading-store.ts";
 
@@ -37,16 +33,12 @@ const assets = new Set(
 self.addEventListener("install", (event) => {
 	event.waitUntil(
 		(async () => {
-			const cache = await storageLock(async () => {
-				sessionSignal.throwIfAborted();
-				return caches.open(cacheName);
-			});
+			const cache = await caches.open(cacheName);
 			await Promise.all(
 				[...assets].map(async (url) => {
 					const response = await sessionFetch(url, { cache: "reload" });
 					if (response.status !== 200 || response.redirected)
 						throw new Error(`Precache refused ${url} (${response.status})`);
-					sessionSignal.throwIfAborted();
 					await cache.put(url, response);
 				}),
 			);
@@ -54,18 +46,17 @@ self.addEventListener("install", (event) => {
 	);
 });
 self.addEventListener("activate", (event) => {
-	if (!sessionSignal.aborted) event.waitUntil(self.clients.claim());
+	event.waitUntil(self.clients.claim());
 });
 self.addEventListener("periodicsync", ((
 	event: ExtendableEvent & { tag: string },
 ) => {
-	if (sessionSignal.aborted || event.tag !== REFRESH_TAG) return;
+	if (event.tag !== REFRESH_TAG) return;
 	event.waitUntil(refreshInBackground());
 }) as EventListener);
 let checking: Promise<boolean> | undefined;
 self.addEventListener("message", (event) => {
-	if (event.data === "remit:sign-out") stopWorkerSession();
-	if (sessionSignal.aborted) return;
+	if (event.data === "remit:sign-out") return stopWorkerSession();
 	if (event.data === WORKER_VERSION) {
 		event.ports[0]?.postMessage(cacheName);
 		return;
@@ -80,10 +71,7 @@ self.addEventListener("message", (event) => {
 				const versions = await Promise.all(
 					tabs.map((tab) => askClient(tab, SHELL_VERSION)),
 				);
-				if (
-					!sessionSignal.aborted &&
-					versions.every((version) => version === cacheName)
-				) {
+				if (versions.every((version) => version === cacheName)) {
 					for (const name of await caches.keys()) {
 						if (self.registration.installing || self.registration.waiting)
 							return;
@@ -111,7 +99,6 @@ const shellResponse = async (request: Request): Promise<Response> =>
 	(await caches.match(request, { cacheName })) ?? sessionFetch(request);
 
 self.addEventListener("fetch", (event) => {
-	if (sessionSignal.aborted) return;
 	const { request } = event;
 	const reading = respondReading(
 		request,

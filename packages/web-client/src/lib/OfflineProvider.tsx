@@ -19,16 +19,7 @@ export const OfflineProvider = ({
 }) => {
 	const [startupFailed, setStartupFailed] = useState(false);
 	useEffect(() => {
-		const frame = requestAnimationFrame(() => {
-			afterPaint = requestAnimationFrame(() => {
-				void runtime.start(client).catch(() => setStartupFailed(true));
-			});
-		});
-		let afterPaint = 0;
-		return () => {
-			cancelAnimationFrame(frame);
-			cancelAnimationFrame(afterPaint);
-		};
+		void runtime.start(client).catch(() => setStartupFailed(true));
 	}, [runtime, client]);
 	if (startupFailed)
 		return (

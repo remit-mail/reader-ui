@@ -14,7 +14,7 @@ import {
 	writeOfflineRecords,
 } from "../../src/lib/offline-store";
 
-import { sessionFetch, sessionSignal } from "../../src/lib/session";
+import { sessionFetch } from "../../src/lib/session";
 
 const readingKey = (binding: Binding, url: string): string => {
 	const { pathname, search } = new URL(url);
@@ -58,7 +58,7 @@ export async function saveReading(
 		type: response.headers.get("content-type") ?? "",
 	};
 	await storageLock(async () => {
-		if (!sessionSignal.aborted && (await currentPartition(binding)))
+		if (await currentPartition(binding))
 			await writeOfflineRecords({ [readingKey(binding, url)]: reading });
 	});
 }
@@ -143,7 +143,7 @@ async function respondBound(
 		response = await sessionFetch(request);
 	} catch (error) {
 		const stored = await readReading(binding, request.url);
-		if (!stored || request.signal.aborted || sessionSignal.aborted) throw error;
+		if (!stored || request.signal.aborted) throw error;
 		return stored;
 	}
 	// Provenance only; the binding is checked when the save commits. An auth
