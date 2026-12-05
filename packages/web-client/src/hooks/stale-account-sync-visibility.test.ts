@@ -42,6 +42,8 @@ import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { makeAccount } from "../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../test-support/http";
 
+globalThis.localStorage = window.localStorage;
+
 const ACCOUNT_ID = "acc-1";
 const AMBIENT_SECONDS = 600;
 const AMBIENT_MS = AMBIENT_SECONDS * 1000;

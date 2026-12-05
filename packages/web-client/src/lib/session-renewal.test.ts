@@ -12,6 +12,8 @@ import { PREPARE_UPDATE, RELEASE_UPDATE } from "./pwa-protocol";
 import { installPwaUpdateCoordinator, isUpdatePrepared } from "./pwa-update";
 import { isSignedOut, resetSignedOut } from "./signed-out";
 
+globalThis.localStorage = window.localStorage;
+
 Object.defineProperty(globalThis, "self", {
 	configurable: true,
 	value: window,

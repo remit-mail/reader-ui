@@ -8,6 +8,8 @@ import { installOfflineRuntime } from "../../lib/offline-runtime";
 import { createDomHarness } from "../../test-support/dom";
 import { OfflineStorageSettings } from "./OfflineStorageSettings";
 
+globalThis.localStorage = window.localStorage;
+
 await i18n.use(initReactI18next).init({
 	lng: "en",
 	resources: { en: { common: {} } },

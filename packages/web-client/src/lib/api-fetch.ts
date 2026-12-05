@@ -2,8 +2,8 @@ import { taggedFetch } from "./network-error";
 import { OfflineUnavailableError } from "./offline-error";
 import { getOfflineRuntime } from "./offline-runtime";
 import {
-	acceptBound,
 	BINDING_HEADER,
+	checkProvenance,
 	fetchInPartition,
 	isReadingRequest,
 } from "./offline-store";
@@ -18,20 +18,22 @@ export const apiFetch: typeof fetch = async (input, init) => {
 		input instanceof Request ? input.url : String(input),
 		location.href,
 	);
+	const partition = await runtime.authorizeNetwork(method);
+	if (!partition) {
+		const response = await taggedFetch(input, init);
+		runtime.requireLive();
+		return response;
+	}
 	// Without a controller no worker can check a binding, so none is sent.
 	if (
 		!isReadingRequest(method, url, location.origin) ||
 		!navigator.serviceWorker?.controller
-	)
-		return fetchInPartition(
-			await runtime.authorizeNetwork(method),
-			input,
-			init,
-		);
-	const { key, generation, epoch } = await runtime.authorizeNetwork(
-		"GET",
-		false,
-	);
+	) {
+		const response = await fetchInPartition(partition, input, init);
+		runtime.requireLive();
+		return response;
+	}
+	const { key, generation, epoch } = partition;
 	const binding = { key, generation, epoch };
 	const request = new Request(input, init);
 	request.headers.set(BINDING_HEADER, JSON.stringify(binding));
@@ -45,6 +47,7 @@ export const apiFetch: typeof fetch = async (input, init) => {
 			"Downloads were removed in another tab. Reopen the app.",
 		);
 	}
-	await acceptBound(response, binding);
+	runtime.requireLive();
+	checkProvenance(response, binding);
 	return response;
 };

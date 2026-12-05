@@ -25,8 +25,10 @@ export const externalImageBytes = async (
 export const requestExternalImage = (
 	proxyUrl: string,
 	resolvedRemoteUrl: string,
+	signal: AbortSignal,
 ): Promise<Response> =>
 	fetch(proxyUrl, {
+		signal,
 		method: "POST",
 		credentials: "same-origin",
 		redirect: "manual",

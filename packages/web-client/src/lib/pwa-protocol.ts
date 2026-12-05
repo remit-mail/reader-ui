@@ -30,6 +30,7 @@ export const isAppNavigation = (
 
 export interface UpdateClient {
 	id: string;
+	frameType: "auxiliary" | "nested" | "none" | "top-level";
 	postMessage: (message: unknown, transfer: Transferable[]) => void;
 }
 
@@ -51,9 +52,13 @@ export const askClient = (
 	});
 
 export const activateWhenSafe = async (
-	clients: () => Promise<readonly UpdateClient[]>,
+	windows: () => Promise<readonly UpdateClient[]>,
 	activate: () => Promise<void>,
 ): Promise<boolean> => {
+	// A nested frame, such as a same-origin mail body, runs no app to vote;
+	// the update reloads it with the document around it.
+	const clients = async () =>
+		(await windows()).filter(({ frameType }) => frameType !== "nested");
 	let activated = false;
 	try {
 		const tabs = await clients();

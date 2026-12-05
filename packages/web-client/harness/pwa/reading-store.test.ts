@@ -3,10 +3,8 @@ import { mock, test } from "node:test";
 import { locks } from "node:worker_threads";
 import { indexedDB } from "fake-indexeddb";
 import { wipeDownloads } from "../../src/lib/offline-choice";
-import { OfflineUnavailableError } from "../../src/lib/offline-error";
 import { OfflineRuntime } from "../../src/lib/offline-runtime";
 import {
-	acceptBound,
 	type Binding,
 	OFFLINE_FORMAT,
 	type Partition,
@@ -24,6 +22,7 @@ Object.assign(globalThis, {
 		return {
 			getItem: (key: string) => items.get(key) ?? null,
 			setItem: (key: string, value: string) => items.set(key, value),
+			removeItem: (key: string) => items.delete(key),
 		};
 	})(),
 	// Suspended tabs miss broadcasts; only durable state may revoke them.
@@ -204,16 +203,4 @@ test("a save and a session check held until after the wipe leave storage empty",
 		[],
 	);
 	mock.restoreAll();
-});
-
-test("the page skips its storage check only on a response the worker marked", async () => {
-	await bind(tenantA);
-	await wipeDownloads();
-	await assert.rejects(
-		acceptBound(json("a"), tenantA),
-		OfflineUnavailableError,
-	);
-	const marked = json("a");
-	marked.headers.set("x-remit-binding", "checked");
-	await acceptBound(marked, tenantA);
 });

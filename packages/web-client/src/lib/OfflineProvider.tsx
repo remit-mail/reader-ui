@@ -24,19 +24,17 @@ export const OfflineProvider = ({
 	children: ReactNode;
 }) => {
 	const state = useSyncExternalStore(runtime.subscribe, runtime.snapshot);
-	const [startup, setStartup] = useState<"pending" | "ready" | "failed">(
-		"pending",
-	);
+	// A remembered binding or the first verified session admits the app past
+	// the online gate for this whole document. A later check never remounts it.
+	const [bound, setBound] = useState(() => !!runtime.state.partition);
+	if (!bound && state.verified && state.partition) setBound(true);
+	const [failed, setFailed] = useState(false);
 	useEffect(() => {
-		void runtime
-			.start(client)
-			.then(() => setStartup("ready"))
-			.catch(() => {
-				setStartup("failed");
-			});
+		runtime.start(client).catch(() => {
+			setFailed(true);
+		});
 	}, [runtime, client]);
-	if (startup === "pending") return null;
-	if (startup === "failed")
+	if (failed)
 		return (
 			<OfflineStartupFailure
 				onRemove={() => {
@@ -44,26 +42,29 @@ export const OfflineProvider = ({
 				}}
 			/>
 		);
-	if (!isAppNavigation(new URL(window.location.href)))
-		return <Gate>{children}</Gate>;
-	if (!state.partition)
+	if (!bound || !isAppNavigation(new URL(window.location.href)))
 		return (
 			<Gate>
-				<VerifyAuthenticatedSession runtime={runtime} />
+				<AdmittedByGate runtime={runtime}>{children}</AdmittedByGate>
 			</Gate>
 		);
 	return children;
 };
 
-const VerifyAuthenticatedSession = ({
+/** A gate that signs in without a reload admits the app after a refused check; check again. */
+const AdmittedByGate = ({
 	runtime,
+	children,
 }: {
 	runtime: OfflineRuntime;
+	children: ReactNode;
 }) => {
 	useEffect(() => {
-		void runtime.verify();
+		void (runtime.checking ?? Promise.resolve(true)).then(() => {
+			if (runtime.state.session?.status === "signedOut") void runtime.verify();
+		});
 	}, [runtime]);
-	return null;
+	return children;
 };
 
 export function OfflineStartupFailure({

@@ -7,6 +7,8 @@ export const OFFLINE_FORMAT = 3;
 export const PARTITION_HEADER = "x-remit-partition";
 export const BINDING_HEADER = "x-remit-binding";
 export const SAVE_FAILED = "remit:offline-save-failed";
+/** The verified partition as JSON in localStorage, read before first render. */
+export const BINDING_MIRROR = "remit-offline-binding";
 
 /**
  * The only requests the worker binds and stores: a GET to one of the generated
@@ -163,6 +165,7 @@ export const refreshOff = async (): Promise<boolean> => {
  */
 export const clearOffline = async (): Promise<void> => {
 	await refreshOff(); // carries a format-2 opt-out out before the delete
+	localStorage.removeItem(BINDING_MIRROR);
 	try {
 		await new Promise<void>((resolve, reject) => {
 			const request = indexedDB.deleteDatabase(OFFLINE_DATABASE);
@@ -277,23 +280,15 @@ export const checkProvenance = (
 		);
 };
 
-/** Trusts the worker's storage check only on a response it marked as checked. */
-export const acceptBound = async (
-	response: Response,
-	binding: Binding,
-): Promise<void> => {
-	if (response.headers.get(BINDING_HEADER) !== "checked")
-		await requirePartition(binding);
-	checkProvenance(response, binding);
-};
-
 export async function fetchInPartition(
 	partition: Partition,
 	input: Parameters<typeof fetch>[0],
 	init?: RequestInit,
 ): Promise<Response> {
 	const response = await taggedFetch(input, init);
-	await requirePartition(partition);
+	const method =
+		init?.method ?? (input instanceof Request ? input.method : "GET");
+	if (method !== "GET") await requirePartition(partition);
 	checkProvenance(response, partition);
 	return response;
 }

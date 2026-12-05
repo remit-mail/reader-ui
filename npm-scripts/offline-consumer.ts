@@ -355,6 +355,8 @@ const seedStore = (
 ): Promise<void> =>
 	page.evaluate(
 		async ({ records, cache }) => {
+			// Storage an older build wrote, without the binding mirror.
+			localStorage.removeItem("remit-offline-binding");
 			const request = indexedDB.open("remit-offline", 1);
 			request.onupgradeneeded = () => request.result.createObjectStore("data");
 			const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -934,6 +936,66 @@ export async function testOfflineReading(
 		await page.waitForFunction(
 			() => !!window.pwaTest.offline()?.state.verified,
 		);
+		// Render first: with the session check held and every page IndexedDB
+		// request stalled, the first inbox row paints. Released, the check runs
+		// and its refusal brings the notice over the rendered inbox.
+		const renderFirst = await context.newPage();
+		// A string, so the compiler adds no helpers the page lacks.
+		await renderFirst.addInitScript({
+			content: `
+				const storage = Promise.withResolvers();
+				window.releaseStorage = storage.resolve;
+				window.storageOpens = 0;
+				const open = IDBFactory.prototype.open;
+				IDBFactory.prototype.open = function (name, version) {
+					window.storageOpens++;
+					const request = open.call(this, name, version);
+					for (const type of ["success", "error"]) {
+						let handler = null;
+						Object.defineProperty(request, "on" + type, {
+							get() { return handler; },
+							set(next) { handler = next; },
+						});
+						request.addEventListener(type, (event) => {
+							storage.promise.then(() => handler?.call(request, event));
+						});
+					}
+					return request;
+				};
+			`,
+		});
+		const heldSession = Promise.withResolvers<Route>();
+		await renderFirst.route(`${origin}/api/session`, (route) =>
+			heldSession.resolve(route),
+		);
+		const firstRow = renderFirst.getByText("Quarterly report").first();
+		await renderFirst.goto(`${origin}/mail/inbox`);
+		await firstRow.waitFor();
+		assert.ok(
+			await renderFirst.evaluate(
+				() => (window as Window & { storageOpens?: number }).storageOpens,
+			),
+			"startup opened IndexedDB alongside the inbox fetch",
+		);
+		await renderFirst.evaluate(() =>
+			(window as Window & { releaseStorage?: () => void }).releaseStorage?.(),
+		);
+		await (await heldSession.promise).fulfill({ status: 401 });
+		await renderFirst.getByRole("alertdialog").waitFor();
+		assert.ok(await firstRow.isVisible(), "the notice opens over the inbox");
+		await renderFirst
+			.getByRole("button", { name: "Continue reading downloaded mail" })
+			.click();
+		await renderFirst.unroute(`${origin}/api/session`);
+		await renderFirst.goto(`${origin}/mail/inbox/thread-1/late-mail`);
+		await renderFirst.evaluate(() =>
+			(window as Window & { releaseStorage?: () => void }).releaseStorage?.(),
+		);
+		await renderFirst
+			.frameLocator('iframe[title="Email content"]')
+			.getByText("Old downloaded body")
+			.waitFor();
+		await renderFirst.close();
 		// Access lapses while composing: one session check and one renewal, no
 		// notice, and the typed text is back in the composer and on the server.
 		await page.evaluate(() => localStorage.setItem("pwa-renew", "yes"));
@@ -1048,6 +1110,32 @@ export async function testOfflineReading(
 		await page.getByRole("button", { name: "Sign in", exact: true }).click();
 		await page.getByRole("alertdialog").waitFor({ state: "detached" });
 		await page.evaluate(() => localStorage.removeItem("pwa-renew"));
+		// A fresh document under a lapsed session renews once, and the opened
+		// mail renders with its body from storage.
+		const lapsedChecks = controls.lapsedSessionChecks();
+		const renewalCount = controls.renewals.length;
+		const bodyFetches = () =>
+			controls.contentRequests.filter((path) =>
+				path.startsWith("/content/old-mail/html"),
+			).length;
+		const bodiesBefore = bodyFetches();
+		const lapsedTab = await context.newPage();
+		await lapsedTab.addInitScript(() =>
+			localStorage.setItem("pwa-renew", "yes"),
+		);
+		controls.setLapsed(true);
+		const lapsedRenewal = lapsedTab.waitForRequest(/\/auth\/renew/);
+		await lapsedTab.goto(`${origin}/downloads/old-mail`);
+		await lapsedRenewal;
+		await lapsedTab
+			.getByRole("heading", { name: "Old retained mail" })
+			.waitFor();
+		await imagesReady(lapsedTab);
+		assert.equal(controls.lapsedSessionChecks(), lapsedChecks + 1);
+		assert.equal(controls.renewals.length, renewalCount + 1);
+		assert.equal(bodyFetches(), bodiesBefore, "the body opens from storage");
+		await lapsedTab.evaluate(() => localStorage.removeItem("pwa-renew"));
+		await lapsedTab.close();
 		await page.goto(`${origin}/downloads/old-mail`);
 		await page.waitForFunction(
 			() => !!window.pwaTest.offline()?.state.verified,
@@ -1078,6 +1166,7 @@ export async function testOfflineReading(
 					.externalImage(
 						"/api/image-proxy",
 						"https://tracking.invalid/pixel?token=one",
+						new AbortController().signal,
 					)
 					.catch((error: Error) => error.message);
 				return [content, image];
@@ -1127,6 +1216,7 @@ export async function testOfflineReading(
 					.externalImage(
 						"/api/image-proxy",
 						"https://tracking.invalid/pixel?token=quota",
+						new AbortController().signal,
 					)
 					.then(
 						() => "unexpected success",
@@ -1146,6 +1236,7 @@ export async function testOfflineReading(
 			const bytes = await runtime.externalImage(
 				"/api/image-proxy",
 				"https://tracking.invalid/pixel?token=one",
+				new AbortController().signal,
 			);
 			return { type: bytes.type, size: bytes.size };
 		});
@@ -1241,11 +1332,6 @@ export async function testOfflineReading(
 		await starting.waitForFunction(
 			() => document.documentElement.dataset.offlineStart === "waiting",
 		);
-		assert.equal(await starting.locator("body").innerText(), "");
-		assert.equal(
-			await starting.evaluate(() => window.pwaTest.offline()?.state.partition),
-			undefined,
-		);
 		await starting.evaluate(() => window.pwaTest.offline()!.removeDownloads());
 		await page.waitForFunction(
 			() => !window.pwaTest.offline()?.state.partition,
@@ -1257,9 +1343,6 @@ export async function testOfflineReading(
 			.waitFor({ state: "detached" });
 		await starting.evaluate(() =>
 			window.dispatchEvent(new Event("release-offline-start")),
-		);
-		await starting.waitForFunction(() =>
-			document.querySelector("[data-online-gate]"),
 		);
 		assert.equal(
 			await starting.evaluate(() => window.pwaTest.offline()?.state.partition),
@@ -1286,6 +1369,7 @@ export async function testOfflineReading(
 				.externalImage(
 					"/api/image-proxy",
 					"https://tracking.invalid/pixel?token=slow",
+					new AbortController().signal,
 				)
 				.then(
 					() => "saved",

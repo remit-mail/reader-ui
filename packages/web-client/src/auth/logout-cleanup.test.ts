@@ -28,6 +28,8 @@ import {
 	noneAuthProvider,
 } from "./provider";
 
+globalThis.localStorage = window.localStorage;
+
 Object.defineProperty(globalThis, "self", {
 	configurable: true,
 	value: window,

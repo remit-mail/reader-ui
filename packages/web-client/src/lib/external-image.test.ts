@@ -21,12 +21,14 @@ const response = (headers: Record<string, string> = {}, status = 200) =>
 
 test("proxy uses a POST body and never places the destination in its request URL", async (t) => {
 	const destination = "https://images.example/pixel?secret=one";
+	const { signal } = new AbortController();
 	const mock = t.mock.method(
 		globalThis,
 		"fetch",
 		async (url: string, init: RequestInit) => {
 			assert.equal(url, "/api/image-proxy");
 			assert.deepEqual(init, {
+				signal,
 				method: "POST",
 				credentials: "same-origin",
 				redirect: "manual",
@@ -39,7 +41,7 @@ test("proxy uses a POST body and never places the destination in its request URL
 	assert.equal(
 		await (
 			await externalImageBytes(
-				await requestExternalImage("/api/image-proxy", destination),
+				await requestExternalImage("/api/image-proxy", destination, signal),
 				partition,
 			)
 		).text(),

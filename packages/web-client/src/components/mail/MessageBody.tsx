@@ -135,13 +135,13 @@ export const MessageBody = ({
 	const allowImages = !isBlocked && (isTrusted || allowImagesOnce);
 	const proxyUrl = getRuntimeConfig().externalImageProxyUrl;
 	const loadExternalImage = useCallback(
-		async (remoteUrl: string) => {
+		async (remoteUrl: string, signal: AbortSignal) => {
 			const resolvedRemoteUrl = new URL(remoteUrl, document.baseURI).href;
 			const runtime = getOfflineRuntime();
 			return runtime
-				? runtime.externalImage(proxyUrl!, resolvedRemoteUrl)
+				? runtime.externalImage(proxyUrl!, resolvedRemoteUrl, signal)
 				: externalImageBytes(
-						await requestExternalImage(proxyUrl!, resolvedRemoteUrl),
+						await requestExternalImage(proxyUrl!, resolvedRemoteUrl, signal),
 					);
 		},
 		[proxyUrl],

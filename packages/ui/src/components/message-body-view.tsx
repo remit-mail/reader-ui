@@ -38,8 +38,11 @@ export interface MessageBodyViewProps {
 	allowImages?: boolean;
 	/** Resolve `cid:` inline-image references to fetchable URLs. */
 	resolveCid?: CidResolver;
-	/** Optional host image loader. Called only after explicit image permission. */
-	loadExternalImage?: (url: string) => Promise<Blob>;
+	/**
+	 * Optional host image loader. Called only after explicit image permission;
+	 * the signal aborts when that permission or this body ends.
+	 */
+	loadExternalImage?: (url: string, signal: AbortSignal) => Promise<Blob>;
 	/** Extra classes for the body wrapper. */
 	className?: string;
 	/**
@@ -137,18 +140,21 @@ export const MessageBodyView = ({
 	}, [html, allowImages, resolveCid, loadExternalImage, loaded, plan]);
 	useEffect(() => {
 		if (!allowImages || !loadExternalImage) return;
-		let stopped = false;
+		const grant = new AbortController();
 		const urls = new Map<string, string>();
 		void Promise.all(
 			[...plan.urls].map(async (url) => {
-				const bytes = await loadExternalImage(url).catch(() => undefined);
-				if (bytes && !stopped) urls.set(url, URL.createObjectURL(bytes));
+				const bytes = await loadExternalImage(url, grant.signal).catch(
+					() => undefined,
+				);
+				if (bytes && !grant.signal.aborted)
+					urls.set(url, URL.createObjectURL(bytes));
 			}),
 		).then(() => {
-			if (!stopped) setLoaded({ plan, urls });
+			if (!grant.signal.aborted) setLoaded({ plan, urls });
 		});
 		return () => {
-			stopped = true;
+			grant.abort();
 			for (const url of urls.values()) URL.revokeObjectURL(url);
 		};
 	}, [plan, allowImages, loadExternalImage]);

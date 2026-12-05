@@ -90,9 +90,13 @@ or change a host.
 Enable `mountApp({ authProvider, offline: { sessionUrl: "/api/session", reauthenticate } })`
 only with the PWA preset enabled. Auth providers may expose `Provider` for
 identity context and `SessionGate` for online sign-in. The identity provider
-always mounts. The offline boundary restores remembered reading without
-mounting the online gate. With no remembered
-partition, it renders the gate and verifies identity after authentication. Both
+always mounts. The offline boundary renders on the first commit and checks the session
+after. A localStorage mirror of the verified partition, `remit-offline-binding`,
+is the remembered binding, read before render without opening IndexedDB. With
+it, the app renders without the online gate; without it, the app renders inside
+the gate until a verified session admits it. Startup runs after the first commit: it reads the stored partition,
+revokes the tab when it differs from the mirror, and checks the session. No
+read waits for startup, the check or IndexedDB. Both
 shipped Cognito and Better Auth compositions support this separation, including
 explicit sign-in/reset-password navigations. Hosts with SDK context in their
 existing shell must split that context into `Provider` and its gate into
@@ -103,7 +107,9 @@ The service worker
 owns reading storage: it saves each bound reading GET and answers it from
 storage when the network fails. Reading queries keep `networkMode: "always"`,
 so an unverified or offline session still sends them to the worker under the
-remembered binding, and they refetch on reconnect. Other queries pause while unverified. Mutations fail before
+remembered binding, and they refetch on reconnect. Unverified sessions send
+reads before the check settles; writes wait for it. Query pausing follows
+`navigator.onLine` alone. Mutations fail before
 optimistic updates and are never queued for replay. Retained queries have
 `gcTime: Infinity`.
 

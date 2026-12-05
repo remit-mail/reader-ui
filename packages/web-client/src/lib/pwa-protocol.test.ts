@@ -15,6 +15,7 @@ const tab = (
 	safe: boolean | undefined,
 ): UpdateClient & { released: boolean } => ({
 	id,
+	frameType: "top-level",
 	released: false,
 	postMessage(message, ports) {
 		if (
@@ -205,4 +206,22 @@ test("a dirty tab opened during a delayed commit prevents activation", async () 
 	assert.equal(await activation, false);
 	assert.equal(activations, 0);
 	assert.equal(old.released, true);
+});
+test("a nested frame that never answers leaves the vote to the documents", async () => {
+	const frame = {
+		...tab("mail-body", undefined),
+		frameType: "nested" as const,
+	};
+	const tabs = [tab("app", true), frame];
+	let activated = false;
+	assert.equal(
+		await activateWhenSafe(
+			async () => tabs,
+			async () => {
+				activated = true;
+			},
+		),
+		true,
+	);
+	assert.equal(activated, true);
 });

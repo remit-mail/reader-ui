@@ -1,10 +1,12 @@
 import { onlineManager, type QueryClient } from "@tanstack/react-query";
+import { z } from "zod";
 import { scheduledSaveCount } from "../hooks/useSaveDraft";
 import { syncBackgroundRefresh } from "./background-refresh";
 import { externalImageBytes, requestExternalImage } from "./external-image";
 import { readOfflineChoice, wipeDownloads } from "./offline-choice";
 import { OFFLINE_ERROR_EVENT, OfflineUnavailableError } from "./offline-error";
 import {
+	BINDING_MIRROR,
 	clearOffline,
 	commitOffline,
 	downloadPart,
@@ -46,12 +48,31 @@ export interface OfflineState {
 	quota?: number;
 	persistent?: boolean;
 }
+const mirroredPartition = z.object({
+	key: z.string().min(1),
+	generation: z.string().min(1),
+	format: z.literal(OFFLINE_FORMAT),
+	epoch: z.string().min(1),
+});
+/** Missing, malformed or another format means no remembered binding. */
+const readMirror = (): Partition | undefined => {
+	const raw = localStorage.getItem(BINDING_MIRROR);
+	if (!raw) return undefined;
+	let value: unknown;
+	try {
+		value = JSON.parse(raw);
+	} catch {
+		return undefined;
+	}
+	const parsed = mirroredPartition.safeParse(value);
+	return parsed.success ? parsed.data : undefined;
+};
 const formatChanged = () =>
 	new Error(
 		"Offline storage format changed. Remove downloads before continuing.",
 	);
 export class OfflineRuntime {
-	state: OfflineState = { verified: false };
+	state: OfflineState = { verified: false, partition: readMirror() };
 	private listeners = new Set<() => void>();
 	private channel = new BroadcastChannel("remit-offline");
 	private pending = 0;
@@ -61,7 +82,9 @@ export class OfflineRuntime {
 	private queryClient?: QueryClient;
 	private refreshing = 0;
 	private persistenceRequested = false;
+	private mirrored = this.state.partition;
 	constructor(readonly options: OfflineOptions) {
+		onlineManager.setOnline(navigator.onLine);
 		registerUpdateBlocker(
 			() => this.pending > 0 || this.verifying !== undefined,
 		);
@@ -88,14 +111,39 @@ export class OfflineRuntime {
 	snapshot = (): OfflineState => this.state;
 	private update(patch: Partial<OfflineState>) {
 		this.state = { ...this.state, ...patch };
-		onlineManager.setOnline(this.state.verified && navigator.onLine);
+		this.mirror();
 		for (const listener of this.listeners) listener();
+	}
+	private mirror() {
+		const { partition, verified } = this.state;
+		// Another tab may have verified a new binding since this one was stored.
+		if (
+			!partition &&
+			this.mirrored &&
+			samePartition(readMirror(), this.mirrored)
+		)
+			localStorage.removeItem(BINDING_MIRROR);
+		if (partition && (!verified || partition === this.mirrored)) return;
+		if (partition)
+			localStorage.setItem(BINDING_MIRROR, JSON.stringify(partition));
+		this.mirrored = partition;
 	}
 	report = (error: unknown): void => {
 		window.dispatchEvent(
 			new CustomEvent(OFFLINE_ERROR_EVENT, { detail: error }),
 		);
 	};
+	/** A revoked tab sends nothing and accepts no late answer. */
+	requireLive(): void {
+		if (this.revoked)
+			throw new OfflineUnavailableError(
+				"Downloads were removed. Reopen the app.",
+			);
+	}
+	/** Has a check in flight, so a caller can act on its verdict. */
+	get checking(): Promise<boolean> | undefined {
+		return this.verifying;
+	}
 	/** Downloads were removed elsewhere: forget the partition and the cache. */
 	revoke = (): void => {
 		this.revoked = true;
@@ -104,6 +152,8 @@ export class OfflineRuntime {
 	private async revokeMemory() {
 		this.update({ verified: false, partition: undefined });
 		await this.queryClient?.cancelQueries();
+		// Mounted views drop what they show; a revoked tab sends no refetch.
+		await this.queryClient?.resetQueries();
 		this.queryClient?.clear();
 	}
 	start(queryClient: QueryClient): Promise<void> {
@@ -119,12 +169,14 @@ export class OfflineRuntime {
 				queryClient.getQueryCache().remove(event.query);
 		});
 		const stored = await offlineRecord<Partition>("partition");
-		if (this.revoked) return;
 		if (stored && stored.format > OFFLINE_FORMAT) throw formatChanged();
-		const partition = stored?.format === OFFLINE_FORMAT ? stored : undefined;
-		if (partition) await requirePartition(partition);
 		if (this.revoked) return;
-		this.update({ partition });
+		const remembered = this.state.partition;
+		if (remembered && !samePartition(stored, remembered)) {
+			this.revoked = true;
+			await this.revokeMemory();
+			return;
+		}
 		window.addEventListener("offline", () =>
 			this.update({ verified: false, session: { status: "offline" } }),
 		);
@@ -252,23 +304,23 @@ export class OfflineRuntime {
 		window.location.reload();
 	}
 	/**
-	 * Capture the generation at request start, never at completion. A bound
-	 * reading skips the storage check: the worker makes it against the binding.
+	 * Capture the generation at request start, never at completion. A GET goes
+	 * out at once under the remembered binding; the worker checks a bound
+	 * reading against storage. A write waits for the shared check and the
+	 * storage check.
 	 */
-	async authorizeNetwork(method: string, check = true): Promise<Partition> {
-		// A request in an unverified window, such as after continuing to read,
-		// checks the session first. A refused check renews or shows the notice,
-		// and this request fails either way.
+	async authorizeNetwork(method: string): Promise<Partition | undefined> {
+		this.requireLive();
+		if (method === "GET") return this.state.partition;
+		// A refused check renews or shows the notice, and the write fails either way.
 		if (!this.state.verified && navigator.onLine && !this.revoked)
 			await this.verify();
 		const partition = this.state.partition;
-		// The worker answers a bound reading from storage when the network fails.
-		if (partition && !check) return partition;
 		if (!partition || !this.state.verified || !navigator.onLine)
 			throw new OfflineUnavailableError(
 				`Session unverified: ${method} unavailable. Downloaded mail is read-only.`,
 			);
-		if (check) await requirePartition(partition);
+		await requirePartition(partition);
 		return partition;
 	}
 	async commit<T>(partition: Partition, work: () => Promise<T>): Promise<T> {
@@ -311,10 +363,14 @@ export class OfflineRuntime {
 			this,
 		);
 	}
-	/** Binary records use the complete destination URL, including authorization queries. */
+	/**
+	 * Binary records use the complete destination URL, including authorization
+	 * queries. Nothing reaches the proxy once the image grant's signal aborts.
+	 */
 	async externalImage(
 		proxyUrl: string,
 		resolvedRemoteUrl: string,
+		signal: AbortSignal,
 	): Promise<Blob> {
 		const partition = this.state.partition;
 		if (!partition)
@@ -323,8 +379,9 @@ export class OfflineRuntime {
 		const saved = await this.commit(partition, () => offlineRecord<Blob>(key));
 		if (saved && !this.refreshing) return saved;
 		await this.authorizeNetwork("POST");
+		signal.throwIfAborted();
 		const bytes = await externalImageBytes(
-			await requestExternalImage(proxyUrl, resolvedRemoteUrl),
+			await requestExternalImage(proxyUrl, resolvedRemoteUrl, signal),
 			partition,
 		);
 		await this.write(partition, () => writeOfflineRecord(key, bytes));
