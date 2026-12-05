@@ -7,14 +7,13 @@ import {
 	unifiedThreadOperationsListAllThreadsQueryKey,
 	userSettingsOperationsGetUserSettingsQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { QueryClient } from "@tanstack/react-query";
+import { createShellQueryClient } from "../shell/query-client";
 import { OfflineUnavailableError } from "./offline-error";
 import { OfflineRuntime } from "./offline-runtime";
 import {
 	admitContent,
 	OFFLINE_FORMAT,
 	type Partition,
-	READING_OPERATIONS,
 	retainedReadingQuery,
 } from "./offline-store";
 
@@ -99,10 +98,8 @@ test("retention admits reading data and excludes configuration, credentials, exp
 	assert.equal(retainedReadingQuery({ queryKey: ["auth"] }), false);
 });
 
-test("reading queries run offline while configuration and settings keep the online default", () => {
-	const client = new QueryClient();
-	for (const _id of READING_OPERATIONS)
-		client.setQueryDefaults([{ _id }], { networkMode: "always" });
+test("the offline shell runs reading queries offline and refetches them on reconnect; configuration and settings keep the defaults", () => {
+	const client = createShellQueryClient(true);
 	for (const key of [
 		messageOperationsDescribeMessageQueryKey({ path: { messageId: "m" } }),
 		threadOperationsListThreadsQueryKey({
@@ -111,12 +108,15 @@ test("reading queries run offline while configuration and settings keep the onli
 		}),
 		unifiedThreadOperationsListAllThreadsQueryKey(),
 	])
-		assert.equal(client.getQueryDefaults(key).networkMode, "always");
+		assert.deepEqual(
+			{ ...client.getQueryDefaults(key) },
+			{ networkMode: "always", refetchOnReconnect: true },
+		);
 	for (const key of [
 		configOperationsGetConfigQueryKey(),
 		userSettingsOperationsGetUserSettingsQueryKey(),
 	])
-		assert.equal(client.getQueryDefaults(key).networkMode, undefined);
+		assert.deepEqual({ ...client.getQueryDefaults(key) }, {});
 });
 
 test("a bound read gets the remembered partition while unverified; a write still fails", async (t) => {

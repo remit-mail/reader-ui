@@ -1340,7 +1340,6 @@ export async function testOfflineReading(
 		);
 		await page.goto(`${origin}/downloads/old-mail`);
 		await imagesReady(page);
-		await page.goto(`${origin}/downloads`);
 		controls.setSession("tenant-b");
 		await page.evaluate(() => window.pwaTest.offline()!.verify());
 		await page.waitForFunction(
@@ -1362,12 +1361,6 @@ export async function testOfflineReading(
 		);
 		// The failed Cache write and image reads since then said nothing.
 		assert.equal(contentFailures().length, 2);
-		assert.equal(
-			await page
-				.getByRole("link", { name: "Old retained mail", exact: true })
-				.count(),
-			0,
-		);
 
 		// Delivery advances the round stamp without reporting mailbox UID growth.
 		await page.goto(

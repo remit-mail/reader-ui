@@ -98,12 +98,12 @@ explicit sign-in/reset-password navigations. Hosts with SDK context in their
 existing shell must split that context into `Provider` and its gate into
 `SessionGate`. A plain Access gate needs only `SessionGate`. Existing hosts
 must replace `AuthProvider.Shell` with these fields.
-The gate restores the remembered partition without claiming a current session
-and mounts routes at once. The service worker
+The gate restores the remembered partition without claiming a current session.
+The service worker
 owns reading storage: it saves each bound reading GET and answers it from
 storage when the network fails. Reading queries keep `networkMode: "always"`,
 so an unverified or offline session still sends them to the worker under the
-remembered binding. Other queries pause while unverified. Mutations fail before
+remembered binding, and they refetch on reconnect. Other queries pause while unverified. Mutations fail before
 optimistic updates and are never queued for replay. Retained queries have
 `gcTime: Infinity`.
 

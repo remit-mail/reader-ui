@@ -38,8 +38,8 @@ function Downloads() {
 		<div className="flex h-full flex-col gap-4 overflow-auto p-4">
 			<h1>Downloaded mail</h1>
 			<p>
-				Messages opened since the app started. Mail you opened before stays
-				readable offline from its mailbox.
+				Messages opened since the app started. Mail saved for offline stays
+				readable from its mailbox.
 			</p>
 			<Link to="/mail/brief">Back to mail</Link>
 			<ul>
