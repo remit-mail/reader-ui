@@ -28,7 +28,6 @@ declare global {
 			queryClient?: QueryClient;
 			reauthentications: number;
 			offlineReports?: string[];
-			latePersist?: () => Promise<string>;
 			slowSave?: Promise<string>;
 			slowImageSave?: Promise<string>;
 			version: string;
@@ -313,6 +312,15 @@ const server = createServer(async (request, response) => {
 				}),
 			);
 		} else if (path === "/api/mailboxes/inbox/threads") {
+			response.end(
+				JSON.stringify({
+					items: refreshMessages.map((messageId) =>
+						makeThreadMessage({ messageId, mailboxId: "inbox" }),
+					),
+					hasMore: false,
+				}),
+			);
+		} else if (path === "/api/threads/thread-1/messages") {
 			response.end(
 				JSON.stringify({
 					items: refreshMessages.map((messageId) =>

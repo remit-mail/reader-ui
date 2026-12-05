@@ -1,12 +1,10 @@
 /// <reference lib="webworker" />
-import { messageOperationsDescribeMessageQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { createClient } from "@remit/api-http-client/client/index.ts";
 import {
 	configOperationsGetConfig,
 	messageOperationsDescribeMessage,
 	threadOperationsListThreads,
 } from "@remit/api-http-client/sdk.gen.ts";
-import { dehydrate, QueryClient } from "@tanstack/react-query";
 import { REFRESH_TAG } from "../../src/lib/background-refresh";
 import {
 	classifyBodyFetchFailure,
@@ -21,11 +19,8 @@ import {
 	isReadingRequest,
 	offlineRecord,
 	type Partition,
-	PERSIST_BUSTER,
-	persistQueries,
 	type Refresh,
 	readSession,
-	retainedReadingQuery,
 	storageLock,
 } from "../../src/lib/offline-store";
 import { admitReading, saveReading } from "./reading-store";
@@ -71,9 +66,6 @@ export async function refreshInBackground() {
 	});
 	const options = { client, throwOnError: true } as const;
 	const { data: config } = await configOperationsGetConfig(options);
-	const queryClient = new QueryClient({
-		defaultOptions: { queries: { gcTime: Infinity } },
-	});
 	const bodies: PickedBodyPart[] = [];
 	for (const account of config.accounts) {
 		const mailboxId = account.folderAppointments.find(
@@ -86,15 +78,10 @@ export async function refreshInBackground() {
 			query: { order: "desc" },
 		});
 		for (const { messageId } of page.items) {
-			const path = { messageId };
 			const { data } = await messageOperationsDescribeMessage({
 				...options,
-				path,
+				path: { messageId },
 			});
-			queryClient.setQueryData(
-				messageOperationsDescribeMessageQueryKey({ client, path }),
-				data,
-			);
 			const body = pickRenderablePart(data.bodyParts);
 			if (body) bodies.push(body);
 		}
@@ -105,15 +92,6 @@ export async function refreshInBackground() {
 				throw new Error("Background refresh is off");
 			return work();
 		});
-	await write(partition, () =>
-		persistQueries(partition, {
-			buster: PERSIST_BUSTER,
-			timestamp: Date.now(),
-			clientState: dehydrate(queryClient, {
-				shouldDehydrateQuery: retainedReadingQuery,
-			}),
-		}),
-	);
 	for (const { contentUrl, kind } of bodies) {
 		const response = await downloadPart(
 			partition,

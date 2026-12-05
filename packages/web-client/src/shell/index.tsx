@@ -1,9 +1,4 @@
-import {
-	MutationCache,
-	QueryCache,
-	QueryClient,
-	QueryClientProvider,
-} from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { RouterProvider } from "@tanstack/react-router";
 import { Fragment, StrictMode } from "react";
@@ -12,13 +7,10 @@ import { installAuthInterceptor } from "../auth/auth-interceptor";
 import { type AuthProvider, AuthProviderProvider } from "../auth/provider";
 import { InstallProvider } from "../components/install/InstallProvider";
 import { install as installConsoleErrorCatcher } from "../lib/console-errors";
-import { escalate } from "../lib/escalate";
 import { setFatalErrorTelemetry } from "../lib/fatal-error";
-import { NetworkError } from "../lib/network-error";
 import { OfflineChoicePrompt, OfflineProvider } from "../lib/OfflineProvider";
 import { chooseOffline, readOfflineChoice } from "../lib/offline-choice";
 import {
-	getOfflineRuntime,
 	installOfflineRuntime,
 	type OfflineOptions,
 	offerOffline,
@@ -32,6 +24,7 @@ import { createAppRouter } from "../router";
 import { getRuntimeConfig } from "../runtime-config";
 import { SettingsProvider, type SettingsSlot } from "../settings-slots";
 import "../lib/i18n";
+import { createShellQueryClient } from "./query-client";
 import "../index.css";
 import { installPwaBuildObservation } from "../lib/client";
 
@@ -81,31 +74,7 @@ export const mountApp = ({
 			? installOfflineRuntime(offline)
 			: undefined;
 
-	// Authentication refusals go to the session notice; request owners show other errors inline.
-	const queryClient = new QueryClient({
-		queryCache: new QueryCache({ onError: escalate }),
-		mutationCache: new MutationCache({
-			onError: escalate,
-			onMutate: async () => {
-				const runtime = getOfflineRuntime();
-				if (runtime)
-					await runtime.authorizeNetwork("write").catch((error: unknown) => {
-						throw new NetworkError(error);
-					});
-			},
-		}),
-		defaultOptions: {
-			mutations: {
-				networkMode: offlineRuntime ? "always" : "online",
-				retry: false,
-			},
-			queries: {
-				staleTime: 30_000,
-				gcTime: offlineRuntime ? Infinity : 5 * 60_000,
-				retry: 1,
-			},
-		},
-	});
+	const queryClient = createShellQueryClient(!!offlineRuntime);
 
 	if (
 		import.meta.env.PROD &&

@@ -11,6 +11,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Empty: Story = {};
+export const EmptyOnPhone: Story = {
+	globals: { viewport: { value: "mobile", isRotated: false } },
+};
 export const MissingMessage: Story = {
 	args: { url: "/downloads/not-downloaded" },
 };
