@@ -25,6 +25,8 @@ const initialImageRequests = [
 
 interface Controls {
 	setSession(key: string, status?: number): void;
+	/** The Better Auth session the online gate of a browser without downloads reads. */
+	signIn(signedIn: boolean): void;
 	queueReply(): void;
 	contentRequests: string[];
 	imageProxyRequests: string[];
@@ -976,7 +978,9 @@ export async function testOfflineReading(
 		assert.match(await bodyText(), /Typed while the session lapsed\./);
 		assert.match(controls.draftText(), /Typed while the session lapsed\./);
 		// The same lapse in a browser that answered No: no runtime, one session
-		// read, one renewal, no notice, and the text is back and saved.
+		// read, one renewal, no notice, and the text is back and saved. Without
+		// downloads the app sits behind the online gate, which needs a session.
+		controls.signIn(true);
 		await page.evaluate(() => {
 			localStorage.setItem("remit:offline", "no");
 			sessionStorage.removeItem("pwa-renewed");
@@ -1010,6 +1014,7 @@ export async function testOfflineReading(
 		assert.match(await bodyText(), /Typed in a No browser\./);
 		assert.match(controls.draftText(), /Typed in a No browser\./);
 		await page.evaluate(() => localStorage.setItem("remit:offline", "yes"));
+		controls.signIn(false);
 		// Renewal refused: the host guard already renewed this tab. A save the
 		// lapsed edge refuses brings the notice and nothing renews; a write after
 		// "Continue reading" fails visibly and reaches no server.

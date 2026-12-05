@@ -1018,6 +1018,9 @@ try {
 		},
 	});
 	await testOfflineReading(origin, {
+		signIn: (value) => {
+			signedIn = value;
+		},
 		queueReply: () => {
 			replyPending = true;
 		},

@@ -112,6 +112,19 @@ it("loads the stored draft and keeps the entry when the first session check fail
 	assert.ok(window.sessionStorage.getItem("remit:unsaved-draft:draft-a"));
 });
 
+it("loads the stored draft and keeps the entry when the session check refuses", async () => {
+	keep("draft-a", "Kept subject");
+	mount((path) =>
+		path === "/api/session"
+			? new Response(null, { status: 401 })
+			: draft("draft-a", "Saved subject"),
+	);
+	assert.equal(await checkSession(), null);
+	await harness?.waitFor(() => subject() !== "", "the draft opened");
+	assert.equal(subject(), "Saved subject");
+	assert.ok(window.sessionStorage.getItem("remit:unsaved-draft:draft-a"));
+});
+
 it("gives another draft its own text when the first one's edits were taken", async () => {
 	const pinned = mockFetch(() => ({ partitionKey: "P" }));
 	await checkSession();
@@ -140,4 +153,15 @@ it("gives another draft its own text when the first one's edits were taken", asy
 		[],
 	);
 	assert.ok(window.sessionStorage.getItem("remit:unsaved-draft:draft-a"));
+});
+
+it("loads a draft with nothing kept while the session check never answers", async () => {
+	mount((path) =>
+		path === "/api/session"
+			? new Promise<never>(() => {})
+			: draft("draft-a", "Saved subject"),
+	);
+	void checkSession();
+	await harness?.waitFor(() => subject() !== "", "the draft opened");
+	assert.equal(subject(), "Saved subject");
 });
