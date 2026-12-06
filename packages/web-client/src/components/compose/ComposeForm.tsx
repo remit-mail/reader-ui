@@ -653,8 +653,9 @@ export const ComposeForm = ({
 	// Unacknowledged edits are kept under the same draft and tenant across renewal.
 	const [draftPartitionKey, setDraftPartitionKey] = useState<string | null>();
 	useEffect(() => {
-		void checkSession().then((session) =>
-			setDraftPartitionKey(session?.partitionKey ?? null),
+		void checkSession().then(
+			(session) => setDraftPartitionKey(session?.partitionKey ?? null),
+			() => setDraftPartitionKey(null),
 		);
 	}, []);
 

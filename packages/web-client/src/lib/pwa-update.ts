@@ -167,7 +167,6 @@ export const installPwaUpdateCoordinator = (
 		{ signal },
 	);
 	const check = () => {
-		if (reloaded) return;
 		// First installation activates itself; there is no old worker to replace.
 		if (registered?.active?.state === "activated")
 			registered.waiting?.postMessage(CHECK_UPDATE);
@@ -184,36 +183,9 @@ export const installPwaUpdateCoordinator = (
 		},
 		{ signal },
 	);
-	let timer: ReturnType<typeof setInterval> | undefined;
-	const resume = () => {
-		clearInterval(timer);
-		check();
-		timer = setInterval(check, 5000);
-	};
-	const pause = () => {
-		clearInterval(timer);
-		release();
-	};
-	signal?.addEventListener(
-		"abort",
-		() => {
-			reloaded = true;
-			pause();
-		},
-		{ once: true },
-	);
-	window.addEventListener("pagehide", pause, { signal });
-	window.addEventListener(
-		"pageshow",
-		(event) => {
-			if (event.persisted) resume();
-		},
-		{ signal },
-	);
 	return sw
 		.register("/sw.js", { scope: "/", updateViaCache: "none" })
 		.then((registration) => {
-			if (reloaded) return;
 			registered = registration;
 			const watchInstall = () => {
 				const installing = registration.installing;
@@ -235,8 +207,32 @@ export const installPwaUpdateCoordinator = (
 			if (chunkFailed)
 				void registration.update().then(check).catch(reportPwaWarning);
 			sw.controller?.postMessage(CLEAN_SHELL_CACHES);
-			resume();
 			registration.addEventListener("updatefound", watchInstall, { signal });
+			let timer: ReturnType<typeof setInterval> | undefined;
+			const resume = () => {
+				clearInterval(timer);
+				check();
+				timer = setInterval(check, 5000);
+			};
+			const pause = () => {
+				clearInterval(timer);
+				release();
+			};
+			const abort = () => {
+				reloaded = true;
+				pause();
+			};
+			signal?.addEventListener("abort", abort, { once: true });
+			if (signal?.aborted) abort();
+			else resume();
+			window.addEventListener("pagehide", pause, { signal });
+			window.addEventListener(
+				"pageshow",
+				(event) => {
+					if (event.persisted) resume();
+				},
+				{ signal },
+			);
 		})
 		.catch(reportPwaWarning);
 };

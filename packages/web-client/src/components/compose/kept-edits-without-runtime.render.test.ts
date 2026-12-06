@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { after, afterEach, it } from "node:test";
+import { afterEach, it } from "node:test";
 import { BroadcastChannel } from "node:worker_threads";
 import { outboxDetailOperationsGetOutboxMessageOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
@@ -55,12 +55,11 @@ const keep = (id: string, subject: string) =>
 	);
 
 Object.assign(globalThis, { indexedDB });
-let channel: BroadcastChannel;
 const originalChannel = globalThis.BroadcastChannel;
 globalThis.BroadcastChannel = class extends BroadcastChannel {
 	constructor(name: string) {
 		super(name);
-		channel = this;
+		this.unref();
 	}
 } as unknown as typeof globalThis.BroadcastChannel;
 installSession({
@@ -71,7 +70,6 @@ installSession({
 	sessionUrl: "/api/session",
 });
 globalThis.BroadcastChannel = originalChannel;
-after(() => channel.close());
 
 let harness: DomHarness | undefined;
 let http: HttpMock | undefined;

@@ -84,9 +84,10 @@ export const sessionFetch: typeof fetch = async (input, init) => {
 	return response;
 };
 
-export const renew = (): void => {
+export const renew = (signOutOnFailure = true): void => {
 	if (!options || leaving || !navigator.onLine) return;
-	if (!options.renewOnce?.()) void signOut();
+	if (options.renewOnce?.()) leaving = true;
+	else if (signOutOnFailure) void signOut();
 };
 
 export const checkSession = (
@@ -126,7 +127,7 @@ export const checkSession = (
 				session.expiresAt != null &&
 				session.expiresAt - Date.now() < THREE_DAYS
 			)
-				options.renewOnce?.();
+				renew(false);
 		}
 		return session;
 	})().finally(() => {
