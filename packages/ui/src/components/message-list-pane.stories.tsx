@@ -8,7 +8,6 @@ import {
 import { useListKeyboard } from "../lib/use-list-keyboard.js";
 import type { MessageListKeyboard, ThreadSection } from "./app-shell-types.js";
 import { FilterSheet } from "./filter-sheet.js";
-import { MailHeader } from "./mail-header.js";
 import { MessageListPane } from "./message-list-pane.js";
 import { SelectionTopBar } from "./selection-top-bar.js";
 
@@ -163,8 +162,7 @@ export const Brief: Story = {
 };
 
 /**
- * Inbox behind its filter: the MailHeader top row, then the FilterSheet bar
- * whose caret opens the inbox preset — categories + Unread/Flagged/Has
+ * The FilterSheet bar opens the inbox preset — categories + Unread/Flagged/Has
  * attachment. No accounts group: an inbox is already scoped to one account.
  */
 function InboxScreen({
@@ -173,8 +171,6 @@ function InboxScreen({
 	initialExpanded?: boolean;
 }) {
 	const preset = inboxFilterConfig();
-	const [searchValue, setSearchValue] = useState("");
-	const [searchOpen, setSearchOpen] = useState(false);
 	const [expanded, setExpanded] = useState(initialExpanded);
 	const [category, setCategory] = useState("all");
 	const [activeFilters, setActiveFilters] = useState<Set<string>>(new Set());
@@ -182,16 +178,6 @@ function InboxScreen({
 
 	return (
 		<div className="flex h-full flex-col">
-			<MailHeader
-				title="Inbox"
-				unreadCount={3}
-				isDesktop={false}
-				onMenuClick={() => undefined}
-				searchValue={searchValue}
-				onSearchChange={setSearchValue}
-				searchOpen={searchOpen}
-				onSearchOpenChange={setSearchOpen}
-			/>
 			<div className="min-h-0 flex-1">
 				<FilterSheet
 					categories={preset.categories}
@@ -233,7 +219,7 @@ function InboxScreen({
 	);
 }
 
-/** Inbox filter collapsed: header + the FilterSheet bar over the inbox list. */
+/** Inbox filter collapsed: the FilterSheet bar over the inbox list. */
 export const InboxWithFilter: Story = {
 	render: () => <InboxScreen />,
 	decorators: [narrowFrame],
