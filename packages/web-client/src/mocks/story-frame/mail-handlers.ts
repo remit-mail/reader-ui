@@ -4,6 +4,7 @@ import type {
 	AddressOperationsSearchAddressesResponse,
 	CalendarEventDetailOperationsGetCalendarEventResponse,
 	CalendarEventOperationsListCalendarEventsResponse,
+	CalendarFreeBusyOperationsListCalendarFreeBusyResponse,
 	CalendarOperationsListCalendarsResponse,
 	CalendarSuggestionOperationsListCalendarSuggestionsResponse,
 	CalendarTaskOperationsListCalendarTasksResponse,
@@ -570,6 +571,16 @@ export const mailHandlers = (
 				: HttpResponse.json<CalendarEventOperationsListCalendarEventsResponse>({
 						items: instancesWithin(new URL(request.url), world.calendarEvents),
 					}),
+		),
+		http.get(`${API}/calendar-free-busy`, ({ request }) =>
+			HttpResponse.json<CalendarFreeBusyOperationsListCalendarFreeBusyResponse>(
+				{
+					items: instancesWithin(
+						new URL(request.url),
+						world.calendarEvents,
+					).map(({ start, end }) => ({ start, end })),
+				},
+			),
 		),
 		http.get(`${API}/calendar-events/:calendarObjectId`, ({ params }) => {
 			const resource = world.calendarResources.find(
