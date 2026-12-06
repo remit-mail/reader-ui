@@ -7,6 +7,7 @@ import type {
 	CalendarFreeBusyOperationsListCalendarFreeBusyResponse,
 	CalendarOperationsListCalendarsResponse,
 	CalendarSuggestionOperationsListCalendarSuggestionsResponse,
+	CalendarTaskDetailOperationsGetCalendarTaskResponse,
 	CalendarTaskOperationsListCalendarTasksResponse,
 	FilterOperationsListFiltersResponse,
 	LabelOperationsListLabelsResponse,
@@ -596,16 +597,42 @@ export const mailHandlers = (
 				resource,
 			);
 		}),
-		http.get(`${API}/calendar-tasks`, () =>
-			HttpResponse.json<CalendarTaskOperationsListCalendarTasksResponse>({
-				items: [],
-			}),
-		),
-		http.get(`${API}/calendar-suggestions`, () =>
-			HttpResponse.json<CalendarSuggestionOperationsListCalendarSuggestionsResponse>(
-				{ items: [] },
-			),
-		),
+		http.get(`${API}/calendar-tasks`, ({ request }) => {
+			const { searchParams } = new URL(request.url);
+			const from = Date.parse(searchParams.get("from") ?? "");
+			const to = Date.parse(searchParams.get("to") ?? "");
+			return HttpResponse.json<CalendarTaskOperationsListCalendarTasksResponse>(
+				{
+					items: world.calendarTasks.filter(({ dueAt }) => {
+						const due = Date.parse(dueAt);
+						return due >= from && due < to;
+					}),
+				},
+			);
+		}),
+		http.get(`${API}/calendar-tasks/:calendarTaskId`, ({ params }) => {
+			const task = world.calendarTasks.find(
+				(candidate) => candidate.calendarTaskId === params.calendarTaskId,
+			);
+			if (!task)
+				return HttpResponse.json(
+					{ code: "not_found", message: "Calendar task not found" },
+					{ status: 404 },
+				);
+			return HttpResponse.json<CalendarTaskDetailOperationsGetCalendarTaskResponse>(
+				task,
+			);
+		}),
+		http.get(`${API}/calendar-suggestions`, ({ request }) => {
+			const state = new URL(request.url).searchParams.get("state");
+			return HttpResponse.json<CalendarSuggestionOperationsListCalendarSuggestionsResponse>(
+				{
+					items: world.calendarSuggestions.filter(
+						(suggestion) => suggestion.state === state,
+					),
+				},
+			);
+		}),
 		http.get(`${API}/me/quarantine`, () =>
 			HttpResponse.json<MeOperationsListQuarantineResponse>({
 				entries: world.quarantine,

@@ -3,44 +3,17 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { useCalendarNavigation, useChangingSuggestionId } from "../../routing";
 import { ChangeCalendarSuggestion } from "./ChangeCalendarSuggestion";
-import { calendars, STORY_WEEK } from "./calendar-story-fixtures";
+import {
+	billingSuggestion,
+	calendars,
+	STORY_WEEK,
+} from "./calendar-story-fixtures";
 import {
 	type CalendarServer,
 	CalendarStory,
 	json,
 } from "./calendar-story-server";
 import { PendingSuggestions } from "./PendingSuggestions";
-
-const SUGGESTION = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-
-const suggestion = (
-	overrides: Partial<RemitImapCalendarSuggestionResponse> = {},
-): RemitImapCalendarSuggestionResponse => ({
-	suggestionId: SUGGESTION,
-	accountConfigId: "cfg-1",
-	messageId: "msg-1",
-	bodyPartId: "part-1",
-	icalUid: "uid-kickoff",
-	sequence: 0,
-	method: "Request",
-	source: "IcalendarPart",
-	state: "Pending",
-	summary: "Billing migration kickoff",
-	dtStart: "2026-06-11T14:00:00+02:00",
-	dtEnd: "2026-06-11T15:00:00+02:00",
-	endsAtUtc: "2026-06-11T13:00:00Z",
-	allDay: false,
-	location: "Room Noord",
-	organizer: "priya@example.invalid",
-	zoneCertainty: "Explicit",
-	acceptedCalendarObjectId: "",
-	supersededByMessageId: "",
-	supersededByThreadId: "",
-	createdAt: 0,
-	updatedAt: 0,
-	answerOvertakenBy: "None",
-	...overrides,
-});
 
 const serverWith =
 	(pending: RemitImapCalendarSuggestionResponse[]): CalendarServer =>
@@ -90,11 +63,11 @@ function Editor({
 	return (
 		<div className="h-dvh max-w-2xl border-l border-line bg-canvas">
 			<CalendarStory
-				entry={`${STORY_WEEK}/suggestion/${SUGGESTION}`}
+				entry={`${STORY_WEEK}/suggestion/${billingSuggestion.suggestionId}`}
 				server={serverWith(pending)}
 				pane={
 					<ChangeCalendarSuggestion
-						suggestionId={SUGGESTION}
+						suggestionId={billingSuggestion.suggestionId}
 						onClose={() => undefined}
 					/>
 				}
@@ -113,7 +86,7 @@ export default meta;
 type Story = StoryObj<typeof Editor>;
 
 export const SeededFromTheMail: Story = {
-	args: { pending: [suggestion()] },
+	args: { pending: [billingSuggestion] },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(await canvas.findByLabelText("Title")).toHaveValue(
@@ -128,12 +101,13 @@ export const SeededFromTheMail: Story = {
 export const ZoneNobodyCouldPlace: Story = {
 	args: {
 		pending: [
-			suggestion({
+			{
+				...billingSuggestion,
 				dtStart: "2026-06-11T09:00:00+00:00",
 				dtEnd: "2026-06-11T10:00:00+00:00",
 				endsAtUtc: "2026-06-11T10:00:00Z",
 				zoneCertainty: "Ambiguous",
-			}),
+			},
 		],
 	},
 	play: async ({ canvasElement }) => {
@@ -158,7 +132,7 @@ export const NoLongerWaiting: Story = {
 };
 
 export const SaysWhatIsMissing: Story = {
-	args: { pending: [suggestion()] },
+	args: { pending: [billingSuggestion] },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const title = await canvas.findByLabelText("Title");
@@ -171,7 +145,7 @@ export const SaysWhatIsMissing: Story = {
 };
 
 export const OpenedFromTheWaitingCard: Story = {
-	args: { pending: [suggestion()], openedFrom: "card" },
+	args: { pending: [billingSuggestion], openedFrom: "card" },
 	globals: { viewport: { value: "desktop" } },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);

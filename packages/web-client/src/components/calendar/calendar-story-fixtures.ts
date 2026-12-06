@@ -2,15 +2,11 @@ import type {
 	RemitImapCalendarEventInstance,
 	RemitImapCalendarEventResponse,
 	RemitImapCalendarResponse,
+	RemitImapCalendarSuggestionResponse,
+	RemitImapCalendarTaskResponse,
 } from "@remit/api-http-client/types.gen.ts";
 
-/**
- * The synthetic account the calendar stories read.
- *
- * One collection, on a real zone, with occurrences spelled the way the listing
- * spells them. Nothing here is anybody's data: the ids are fixed strings and the
- * week is one the calendar will never be looking at by accident.
- */
+/** The synthetic calendar account, with fixed identifiers and dates. */
 
 export const WORK_CALENDAR = "11111111-1111-4111-8111-111111111111";
 export const ROADMAP_OBJECT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -20,10 +16,12 @@ export const STANDUP_RECURRENCE = "2026-06-10T07:15:00Z";
 export const STORY_DATE = "2026-06-10";
 export const STORY_WEEK = `/calendar/week/${STORY_DATE}`;
 
+const calendarAccount = "cfg-story";
+
 export const calendars: RemitImapCalendarResponse[] = [
 	{
 		calendarId: WORK_CALENDAR,
-		accountConfigId: "cfg-story",
+		accountConfigId: calendarAccount,
 		urlSegment: "work",
 		displayName: "Northwind",
 		color: "Cal1",
@@ -35,6 +33,66 @@ export const calendars: RemitImapCalendarResponse[] = [
 		updatedAt: 0,
 	} as RemitImapCalendarResponse,
 ];
+
+export const taskList: RemitImapCalendarResponse = {
+	...calendars[0],
+	calendarId: "22222222-2222-4222-8222-222222222222",
+	urlSegment: "work-tasks",
+	displayName: "Northwind tasks",
+	componentSet: "VtodoOnly",
+};
+
+export const staffingTask: RemitImapCalendarTaskResponse = {
+	calendarTaskId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+	calendarId: taskList.calendarId,
+	resourceName: "staffing.ics",
+	icalUid: "uid-staffing",
+	icalData: [
+		"BEGIN:VCALENDAR",
+		"BEGIN:VTODO",
+		"UID:uid-staffing",
+		"SUMMARY:Send staffing numbers",
+		"DESCRIPTION:Share the updated headcount with the roadmap team.",
+		"DUE:20260610T123000Z",
+		"END:VTODO",
+		"END:VCALENDAR",
+	].join("\r\n"),
+	etag: "etag-1",
+	summary: "Send staffing numbers",
+	description: "Share the updated headcount with the roadmap team.",
+	due: `${STORY_DATE}T14:30:00+02:00`,
+	dueAt: `${STORY_DATE}T12:30:00Z`,
+	allDay: false,
+	completed: false,
+	createdAt: 0,
+	updatedAt: 0,
+};
+
+export const billingSuggestion: RemitImapCalendarSuggestionResponse = {
+	suggestionId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+	accountConfigId: calendarAccount,
+	messageId: "msg-1",
+	bodyPartId: "part-1",
+	icalUid: "uid-kickoff",
+	sequence: 0,
+	method: "Request",
+	source: "IcalendarPart",
+	state: "Pending",
+	summary: "Billing migration kickoff",
+	dtStart: "2026-06-11T14:00:00+02:00",
+	dtEnd: "2026-06-11T15:00:00+02:00",
+	endsAtUtc: "2026-06-11T13:00:00Z",
+	allDay: false,
+	location: "Room Noord",
+	organizer: "priya@example.invalid",
+	zoneCertainty: "Explicit",
+	acceptedCalendarObjectId: "",
+	supersededByMessageId: "",
+	supersededByThreadId: "",
+	createdAt: 0,
+	updatedAt: 0,
+	answerOvertakenBy: "None",
+};
 
 const template = {
 	calendarId: WORK_CALENDAR,
