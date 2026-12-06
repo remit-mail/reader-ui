@@ -1,6 +1,5 @@
+import { ExpandedMessage, MessageBodyView } from "@remit/ui";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
-import { MessageBodyView } from "./message-body-view.js";
-import { ExpandedMessage } from "./reading-pane.js";
 
 /**
  * `MessageBodyView` is the single source of truth for rendering an email body:
@@ -179,7 +178,7 @@ const PANE: Decorator = (Story) => (
 );
 
 const meta: Meta<typeof MessageBodyView> = {
-	title: "Design System/Mail/MessageBodyView",
+	title: "Mail/Reading",
 	component: MessageBodyView,
 	parameters: { layout: "padded" },
 	argTypes: {
@@ -193,7 +192,8 @@ type Story = StoryObj<typeof MessageBodyView>;
 
 /** A fixed-width newsletter rendered through the real pipeline: sanitized,
  *  classified framed, rendered in the sandboxed frame. */
-export const Newsletter: Story = {
+export const NewsletterBody: Story = {
+	tags: ["!dev"],
 	args: { html: NODE_WEEKLY, category: "newsletter", allowImages: true },
 	decorators: [COLUMN],
 };
@@ -201,12 +201,14 @@ export const Newsletter: Story = {
 /** The same newsletter on a phone width — it reflows to the frame, and what
  *  cannot reflow scrolls inside the frame's own document. */
 export const NewsletterMobile: Story = {
+	tags: ["!dev"],
 	args: { html: NODE_WEEKLY, category: "newsletter", allowImages: true },
 	decorators: [PHONE],
 };
 
 /** Newsletter on the dark reading pane: smart-inverted to charcoal. */
-export const NewsletterDark: Story = {
+export const NewsletterBodyDark: Story = {
+	tags: ["!dev"],
 	args: {
 		html: NODE_WEEKLY,
 		category: "newsletter",
@@ -219,12 +221,14 @@ export const NewsletterDark: Story = {
 
 /** Plain personal mail: UI font-stack + theme-aware colors injected. */
 export const Plain: Story = {
+	tags: ["!dev"],
 	args: { html: PLAIN, category: "personal", allowImages: true },
 	decorators: [COLUMN],
 };
 
 /** Plain mail in dark mode: light text on the dark surface, never black-on-dark. */
 export const PlainDark: Story = {
+	tags: ["!dev"],
 	args: { html: PLAIN, category: "personal", allowImages: true, isDark: true },
 	parameters: { theme: "dark" },
 	decorators: [COLUMN],
@@ -248,6 +252,7 @@ export const ImagesBlocked: Story = {
 
 /** Same mail with images loaded — the remote images render and no notice shows. */
 export const ImagesLoaded: Story = {
+	tags: ["!dev"],
 	args: { html: WITH_REMOTE_IMAGES, category: "marketing", allowImages: true },
 	decorators: [COLUMN],
 };
@@ -255,6 +260,7 @@ export const ImagesLoaded: Story = {
 /** A two-line note in a column whose width is not a whole pixel: the body must
  *  show no horizontal scrollbar, because nothing overflows. */
 export const NarrowBodyNoScrollbar: Story = {
+	tags: ["!dev"],
 	args: { html: SHORT_NOTE, category: "personal", allowImages: true },
 	decorators: [FRACTIONAL_COLUMN],
 };
@@ -262,6 +268,7 @@ export const NarrowBodyNoScrollbar: Story = {
 /** The same for a fixed-width newsletter that fills the column exactly — it
  *  fits, so the pane stays put. */
 export const NewsletterFillsColumnNoScrollbar: Story = {
+	tags: ["!dev"],
 	args: { html: NODE_WEEKLY, category: "newsletter", allowImages: true },
 	decorators: [FRACTIONAL_COLUMN],
 };
@@ -269,13 +276,15 @@ export const NewsletterFillsColumnNoScrollbar: Story = {
 /** A 1200px table that genuinely cannot fit: it scrolls horizontally inside the
  *  frame's own document, and neither the pane nor the page moves sideways. */
 export const WideTableScrollsInPlace: Story = {
+	tags: ["!dev"],
 	args: { html: WIDE_TABLE, category: "newsletter", allowImages: true },
 	decorators: [COLUMN],
 };
 
 /** The same wide table on a phone: the same in-document scroll, one behaviour
  *  at every width. */
-export const WideTableMobile: Story = {
+export const WideTableBodyMobile: Story = {
+	tags: ["!dev"],
 	args: { html: WIDE_TABLE, category: "newsletter", allowImages: true },
 	decorators: [PHONE],
 };
@@ -285,6 +294,7 @@ export const WideTableMobile: Story = {
  *  no inner rectangle, and the breathing room sits inside that ground, so the
  *  text is inset while the surface still reaches both pane edges. */
 export const UnstyledHtmlIsOneSurface: Story = {
+	tags: ["!dev"],
 	args: { html: UNSTYLED_HTML, category: "personal", allowImages: true },
 	decorators: [PANE],
 };
@@ -293,6 +303,7 @@ export const UnstyledHtmlIsOneSurface: Story = {
  *  lighter slab, and the inset still reads as margin rather than a colour
  *  change. */
 export const UnstyledHtmlIsOneSurfaceDark: Story = {
+	tags: ["!dev"],
 	args: {
 		html: UNSTYLED_HTML,
 		category: "personal",
@@ -306,6 +317,7 @@ export const UnstyledHtmlIsOneSurfaceDark: Story = {
 /** A newsletter that lays out its own container: it keeps its own background
  *  and its own 24px padding, and is given no second helping. */
 export const SelfStyledNewsletterKeepsItsOwnPadding: Story = {
+	tags: ["!dev"],
 	args: { html: NODE_WEEKLY, category: "newsletter", allowImages: true },
 	decorators: [PANE],
 };
@@ -313,6 +325,7 @@ export const SelfStyledNewsletterKeepsItsOwnPadding: Story = {
 /** The same newsletter on the dark pane: its design is its own and is darkened
  *  as authored, not repainted. */
 export const SelfStyledNewsletterKeepsItsOwnPaddingDark: Story = {
+	tags: ["!dev"],
 	args: {
 		html: NODE_WEEKLY,
 		category: "newsletter",
@@ -326,19 +339,22 @@ export const SelfStyledNewsletterKeepsItsOwnPaddingDark: Story = {
 /** A plain-text message. There is no email document to run flush, so it keeps
  *  the message gutter and stays readable against the pane edge. */
 export const PlainTextKeepsTheGutter: Story = {
+	tags: ["!dev"],
 	args: { text: PLAIN_TEXT },
 	decorators: [PANE],
 };
 
 /** Author `nowrap` on flowing text: the clamp wraps it to the frame instead of
  *  pinning a line the frame can only cut. */
-export const NowrapTextStillWraps: Story = {
+export const NowrapBodyStillWraps: Story = {
+	tags: ["!dev"],
 	args: { html: UNSTYLED_HTML_NOWRAP, category: "personal", allowImages: true },
 	decorators: [PANE],
 };
 
 /** No body content: the empty-state fallback. */
-export const Empty: Story = {
+export const EmptyBody: Story = {
+	tags: ["!dev"],
 	args: { html: undefined, text: undefined },
 	decorators: [COLUMN],
 };
