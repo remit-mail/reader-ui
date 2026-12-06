@@ -9,8 +9,8 @@ The remit reader user interface: `@remit/ui` (components), `@remit/web-client` (
 - Biome formats and lints. Run `npm run fix` before every commit.
 - Branch from `origin/main`, run `npm run ci` before pushing, and open a pull request with a conventional title under 72 characters and a four-line body. Squash merge it once `ci` is green. The repository is private on the free plan, which offers no branch protection and no auto-merge, so nothing but this rule keeps a red pull request out of `main`.
 - CI runs the parts of `npm run ci` as parallel jobs, with the web-client suite in four shards. The `ci` job passes only when every one of them passed.
-- A design-system change ships its `packages/ui` story in the same PR. See [Storybook structure](docs/architecture/storybook.md) for the story roots.
-- Build product UI changes (a new screen or flow, or a visible change to one) against a design Matthijs approved before implementation begins. Until the permanent home for product designs is settled, the builder's PR links the approved design (a durable story URL on main's published Storybook or a recall artifact) and Matthijs's approval comment on the issue the PR closes. The approval comment identifies the design URL it approves.
+- A design-system change ships its `packages/ui` story in the same PR.
+- A product UI change builds against a design Matthijs approved. See [Design first](docs/architecture/storybook.md#design-first).
 - `docs/architecture/url-state.md` states where a fact may live in a URL.
 - Never import a reader package by a relative path or a `file:` dependency. Reader code arrives from npm.
 

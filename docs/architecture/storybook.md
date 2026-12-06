@@ -1,10 +1,12 @@
 # Storybook structure
 
-One Storybook, `packages/workbench/.storybook`, with two roots. `npm-scripts/check-storybook-titles.mjs` enforces them from `test:scripts`.
+One Storybook, `packages/workbench/.storybook`, holds the Design System and Playground roots. It also holds the Designs roots during the migration. `npm-scripts/check-storybook-titles.mjs` enforces the roots from `test:scripts`.
 
 ## Design first
 
-A design-system change ships its `packages/ui` story in the same PR. Build product UI changes (a new screen or flow, or a visible change to one) against a design Matthijs approved before implementation begins. Until the permanent home for product designs is settled, the builder's PR links the approved design (a durable story URL on main's published Storybook or a recall artifact) and Matthijs's approval comment on the issue the PR closes. The approval comment identifies the design URL it approves.
+A design-system change ships its `packages/ui` story in the same PR. Build product UI changes (a new screen or flow, or a visible change to one) against a design Matthijs approved before implementation begins.
+
+Until main publishes the Designs Storybook, the builder's PR links the approved design and Matthijs's approval comment on the issue the PR closes. For a design in main's published Storybook, the approval comment gives the story URL and the main commit SHA it approves. For a recall artifact, the comment gives the versioned artifact URL.
 
 Use one page per component or screen with 3–6 visible variants. Tag test-only states `!dev`.
 
@@ -31,7 +33,7 @@ The PR that ships a route moves its story to `Playground/Shipped/<route>` in web
 
 ## The check
 
-A story fails when its title sits outside its package's roots, when its meta has no literal `title`, or when a `Playground/Proposed` story lacks the `proposed` tag. The allowed roots are `Playground/Shipped` for web-client, `Playground/Proposed` for workbench, all roots for ui, and, until B12, the Designs roots `App`, `Sign in`, `Onboarding`, `Mail`, `Calendar`, `Settings` and `MCP` in every package.
+A story fails when its title sits outside its package's roots, when its meta has no literal `title`, or when a `Playground/Proposed` story lacks the `proposed` tag. The allowed roots are `Playground/Shipped` for web-client, `Playground/Proposed` for workbench, all roots for ui, and, during the Designs migration, the Designs roots `App`, `Sign in`, `Onboarding`, `Mail`, `Calendar`, `Settings` and `MCP` in every package.
 
 A `packages/ui` story also fails when its `proposed` tag disagrees with web-client. The check follows every value import of `@remit/ui` in web-client source, less stories, tests, fixtures and `test-support`, through the package exports to a ui module, then through that module's own imports. A story whose component is reached must not carry the tag; one whose component is not reached must. The component is the story's sibling module, or every ui module the story imports when it has none. Comments, strings and type-only imports do not count.
 
