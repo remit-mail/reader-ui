@@ -24,7 +24,7 @@ function PhoneFrame({ children }: { children: React.ReactNode }) {
 }
 
 const meta: Meta<typeof PullToRefresh> = {
-	title: "Design System/Primitives/PullToRefresh",
+	title: "Layout/PullToRefresh",
 	component: PullToRefresh,
 	parameters: { layout: "padded" },
 	render: (args) => (

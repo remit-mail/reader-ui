@@ -104,6 +104,21 @@ describe("checkStory", () => {
 		}
 	});
 
+	it("accepts the new design-system roots only in ui", () => {
+		for (const root of [
+			"Primitives",
+			"Overlays",
+			"Feedback",
+			"Layout",
+			"Text editing",
+		]) {
+			const source = story(`\ttitle: "${root}/Example",`);
+			assert.deepEqual(checkStory({ path: ui, source }), []);
+			assert.equal(checkStory({ path: webClient, source }).length, 1);
+			assert.equal(checkStory({ path: workbench, source }).length, 1);
+		}
+	});
+
 	it("fails a story outside the allowed roots", () => {
 		const problems = checkStory({
 			path: ui,

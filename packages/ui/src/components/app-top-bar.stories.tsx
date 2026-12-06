@@ -9,7 +9,7 @@ import { SearchChipInput } from "./search-chip-input.js";
  * both mount; these stories show only the row the slots sit in.
  */
 const meta: Meta<typeof AppTopBar> = {
-	title: "Design System/Mail/AppTopBar",
+	title: "Layout/AppTopBar",
 	component: AppTopBar,
 	parameters: { layout: "fullscreen" },
 };

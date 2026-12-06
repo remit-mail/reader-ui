@@ -5,7 +5,7 @@ import { BottomSheet } from "./bottom-sheet.js";
 import { Button } from "./button.js";
 
 const meta: Meta<typeof BottomSheet> = {
-	title: "Design System/Components/BottomSheet",
+	title: "Overlays/BottomSheet",
 	component: BottomSheet,
 	parameters: { layout: "fullscreen" },
 	decorators: [

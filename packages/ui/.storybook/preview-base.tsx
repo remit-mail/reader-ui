@@ -57,7 +57,16 @@ export const uiPreview: Preview = {
 		viewport: { options: appViewports },
 		options: {
 			storySort: {
-				order: ["Design System", "Playground", ["Shipped", "Proposed"]],
+				order: [
+					"Primitives",
+					"Overlays",
+					"Feedback",
+					"Layout",
+					"Text editing",
+					"Design System",
+					"Playground",
+					["Shipped", "Proposed"],
+				],
 			},
 		},
 	},
