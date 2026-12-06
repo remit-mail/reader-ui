@@ -92,7 +92,7 @@ const servePrefixed = (): Promise<Server> => {
 };
 
 type StoryIndex = {
-	entries: Record<string, { id: string; title: string; type: string }>;
+	entries: Record<string, { id: string; importPath: string; type: string }>;
 };
 
 const storiesToLoad = async (): Promise<readonly string[]> => {
@@ -103,12 +103,14 @@ const storiesToLoad = async (): Promise<readonly string[]> => {
 		(entry) => entry.type === "story",
 	);
 	const first = stories[0];
-	const flow = stories.find((entry) =>
-		entry.title.startsWith("Playground/Shipped/MCP/"),
+	const calendar = stories.find(
+		(entry) =>
+			entry.importPath ===
+			"../web-client/src/components/calendar/calendar-screen.stories.tsx",
 	);
 	assert.ok(first, "the built index holds no stories");
-	assert.ok(flow, "the built index holds no flow stories");
-	return [first.id, flow.id];
+	assert.ok(calendar, "the built index holds no calendar route stories");
+	return [first.id, calendar.id];
 };
 
 describe("the Storybook build published under a path prefix", () => {

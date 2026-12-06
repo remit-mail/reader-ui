@@ -201,10 +201,12 @@ describe("checkStory", () => {
 
 const kit = "packages/ui/src";
 const app = "packages/web-client/src";
+const mcpPages = `${kit}/mcp-pages.ts`;
 const entryPoints = uiEntryPoints({
 	exports: {
 		".": "./src/index.ts",
 		"./rich-text": "./src/rich-text.ts",
+		"./mcp-pages": "./src/mcp-pages.ts",
 		"./tokens.css": "./src/tokens.css",
 	},
 });
@@ -221,6 +223,7 @@ function sources(web) {
 			].join("\n"),
 		],
 		[`${kit}/rich-text.ts`, 'export { Editor } from "./components/editor.js";'],
+		[mcpPages, "export {};"],
 		[
 			`${kit}/components/button.tsx`,
 			'import { Icon } from "./icon.js";\nexport function Button() {}',
@@ -240,6 +243,7 @@ describe("mountedUiModules", () => {
 			[
 				["@remit/ui", `${kit}/index.ts`],
 				["@remit/ui/rich-text", `${kit}/rich-text.ts`],
+				["@remit/ui/mcp-pages", mcpPages],
 			],
 		);
 	});
@@ -255,6 +259,7 @@ describe("mountedUiModules", () => {
 		assert.deepEqual([...mounted].sort(), [
 			`${kit}/components/button.tsx`,
 			`${kit}/components/icon.tsx`,
+			mcpPages,
 		]);
 	});
 
@@ -263,7 +268,7 @@ describe("mountedUiModules", () => {
 			sources({ "list.tsx": 'import { Row } from "@remit/ui";' }),
 			entryPoints,
 		);
-		assert.deepEqual([...mounted], [`${kit}/components/row.tsx`]);
+		assert.deepEqual([...mounted], [`${kit}/components/row.tsx`, mcpPages]);
 	});
 
 	it("counts a dynamic import of a subpath as the whole module", () => {
@@ -296,7 +301,7 @@ describe("mountedUiModules", () => {
 			}),
 			entryPoints,
 		);
-		assert.deepEqual([...mounted], []);
+		assert.deepEqual([...mounted], [mcpPages]);
 	});
 
 	it("reports a name it cannot trace to a ui module", () => {
