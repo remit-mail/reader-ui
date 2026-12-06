@@ -4,8 +4,7 @@ import { McpConnectedAppsPage } from "./mcp-connected-apps-page.js";
 import { mcpErrorFixture, mcpPermissionsFixture } from "./mcp-fixtures.js";
 
 const meta: Meta<typeof McpConnectedAppsPage> = {
-	title: "Playground/Proposed/MCP/McpConnectedAppsPage",
-	tags: ["proposed"],
+	title: "Playground/Shipped/MCP/McpConnectedAppsPage",
 	component: McpConnectedAppsPage,
 	parameters: { layout: "fullscreen" },
 };

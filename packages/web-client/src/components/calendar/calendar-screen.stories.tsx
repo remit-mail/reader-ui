@@ -4,19 +4,12 @@ import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld } from "../../mocks/story-frame/mail-world";
 import {
-	calendars,
-	fortnight,
-	roadmapResource,
+	calendarStoryData,
 	STORY_DATE,
 	STORY_WEEK,
-	standupResource,
 } from "./calendar-story-fixtures";
 
-const world = mailWorld({
-	calendars,
-	calendarEvents: fortnight,
-	calendarResources: [roadmapResource, standupResource],
-});
+const world = mailWorld(calendarStoryData);
 
 const meta = {
 	title: "Playground/Shipped/Calendar/Screen",
