@@ -320,10 +320,6 @@ export {
 	CardTitle,
 } from "./components/card.js";
 export {
-	CategoryBadge,
-	type CategoryBadgeProps,
-} from "./components/category-badge.js";
-export {
 	type CheckAgainFailure,
 	type CheckAgainOutcome,
 	CheckAgainPanel,
@@ -520,11 +516,6 @@ export {
 	type ManagedFolder,
 } from "./components/folder-manager.js";
 export {
-	FolderMutationDialog,
-	type FolderMutationDialogProps,
-	type FolderMutationPhase,
-} from "./components/folder-mutation-dialog.js";
-export {
 	FolderRenameDialog,
 	type FolderRenameDialogProps,
 } from "./components/folder-rename-dialog.js";
@@ -540,15 +531,6 @@ export {
 	FolderRow,
 	type FolderRowProps,
 } from "./components/folder-row.js";
-export {
-	FolderSyncBadge,
-	type FolderSyncBadgeProps,
-	type FolderSyncMailbox,
-	type FolderSyncState,
-	folderSyncAriaLabel,
-	folderSyncState,
-	isFolderSyncNavigable,
-} from "./components/folder-sync-state.js";
 export {
 	type FolderTreeNode,
 	FolderTreePicker,
@@ -615,10 +597,6 @@ export {
 	MailActionToolbar,
 	type MailActionToolbarProps,
 } from "./components/mail-action-toolbar.js";
-export {
-	MailHeader,
-	type MailHeaderProps,
-} from "./components/mail-header.js";
 export {
 	type EmailRenderCategory,
 	MessageBodyRegion,
