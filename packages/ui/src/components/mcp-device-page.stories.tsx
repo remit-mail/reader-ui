@@ -4,8 +4,7 @@ import { McpDevicePage } from "./mcp-device-page.js";
 import { mcpErrorFixture } from "./mcp-fixtures.js";
 
 const meta: Meta<typeof McpDevicePage> = {
-	title: "Playground/Proposed/MCP/McpDevicePage",
-	tags: ["proposed"],
+	title: "Playground/Shipped/MCP/McpDevicePage",
 	component: McpDevicePage,
 	parameters: { layout: "fullscreen" },
 };
