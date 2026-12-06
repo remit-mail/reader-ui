@@ -104,7 +104,7 @@ const storiesToLoad = async (): Promise<readonly string[]> => {
 	);
 	const first = stories[0];
 	const flow = stories.find((entry) =>
-		entry.title.startsWith("Playground/Proposed/"),
+		entry.title.startsWith("Playground/Shipped/MCP/"),
 	);
 	assert.ok(first, "the built index holds no stories");
 	assert.ok(flow, "the built index holds no flow stories");
