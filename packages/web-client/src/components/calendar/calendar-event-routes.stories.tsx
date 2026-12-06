@@ -1,0 +1,122 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent, within } from "storybook/test";
+import { AppStory } from "../../mocks/story-frame/AppStory";
+import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
+import { mailWorld } from "../../mocks/story-frame/mail-world";
+import { calendarStoryData, STORY_DATE } from "./calendar-story-fixtures";
+
+const meta = {
+	title: "Playground/Shipped/Calendar/Event routes",
+	component: AppStory,
+	args: { url: `/calendar/day/${STORY_DATE}` },
+	parameters: {
+		layout: "fullscreen",
+		msw: { handlers: mailHandlers(mailWorld(calendarStoryData)) },
+	},
+	globals: { viewport: { value: "desktop", isRotated: false } },
+} satisfies Meta<typeof AppStory>;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const Open: Story = {
+	args: { url: `/calendar/agenda/${STORY_DATE}` },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const agenda = within(await canvas.findByTestId("agenda-strip"));
+		await userEvent.click(
+			await agenda.findByRole("button", { name: /Roadmap review/ }),
+		);
+		const popup = await canvas.findByRole("dialog", { name: "Roadmap review" });
+		await expect(await within(popup).findByText("Room Zuid")).toBeVisible();
+	},
+};
+
+export const New: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const grid = await canvas.findByRole("grid", { name: "Time grid" });
+		grid.focus();
+		await userEvent.keyboard("{Enter}");
+
+		const dialog = await canvas.findByRole("dialog", { name: "New event" });
+		await expect(dialog).toBeVisible();
+		const quickCreate = within(dialog);
+		await expect(
+			quickCreate.getByLabelText("Date", { exact: true }),
+		).toHaveValue(STORY_DATE);
+		const start =
+			quickCreate.getByLabelText<HTMLInputElement>("Start time").value;
+		await userEvent.type(
+			quickCreate.getByRole("textbox", { name: "Title" }),
+			"Planning session",
+		);
+		await userEvent.click(
+			quickCreate.getByRole("button", { name: "More options" }),
+		);
+
+		const form = await canvas.findByRole("form", { name: "New event" });
+		await expect(form).toBeVisible();
+		const editor = within(form);
+		await expect(editor.getByRole("textbox", { name: "Title" })).toHaveValue(
+			"Planning session",
+		);
+		await expect(editor.getByLabelText("Start time")).toHaveValue(start);
+	},
+};
+
+export const Edit: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: /^Roadmap review,/ }),
+		);
+		const popup = within(
+			await canvas.findByRole("dialog", { name: "Roadmap review" }),
+		);
+		await userEvent.click(await popup.findByRole("button", { name: "Edit" }));
+
+		const form = await canvas.findByRole("form", { name: "Edit event" });
+		await expect(form).toBeVisible();
+		const editor = within(form);
+		await expect(editor.getByRole("textbox", { name: "Title" })).toHaveValue(
+			"Roadmap review",
+		);
+		await expect(
+			editor.getByRole("textbox", { name: "Description" }),
+		).toHaveValue("Bring the staffing numbers.");
+	},
+};
+
+export const RecurrenceEdit: Story = {
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: /^Standup,/ }),
+		);
+		const popup = within(
+			await canvas.findByRole("dialog", { name: "Standup" }),
+		);
+		const reply = within(await popup.findByRole("group", { name: "Going?" }));
+		await userEvent.click(reply.getByRole("button", { name: "Maybe" }));
+		await expect(
+			await popup.findByRole("button", { name: /^This event/ }),
+		).toBeVisible();
+		await expect(
+			popup.getByRole("button", { name: /^The whole series/ }),
+		).toBeVisible();
+		await expect(
+			popup.queryByRole("button", { name: /^This and everything after/ }),
+		).toBeNull();
+		await userEvent.click(popup.getByRole("button", { name: "Cancel" }));
+		await userEvent.click(popup.getByRole("button", { name: "Edit" }));
+
+		const form = await canvas.findByRole("form", { name: "Edit event" });
+		await expect(form).toBeVisible();
+		const editor = within(form);
+		await expect(editor.getByRole("textbox", { name: "Title" })).toHaveValue(
+			"Standup",
+		);
+		await expect(editor.getByText(/^Every weekday/)).toBeVisible();
+	},
+};
