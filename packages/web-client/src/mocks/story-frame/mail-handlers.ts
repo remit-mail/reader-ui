@@ -570,7 +570,11 @@ export const mailHandlers = (
 			options.calendarEvents === "fails"
 				? HttpResponse.error()
 				: HttpResponse.json<CalendarEventOperationsListCalendarEventsResponse>({
-						items: instancesWithin(new URL(request.url), world.calendarEvents),
+						items: instancesWithin(
+							new URL(request.url),
+							world.calendarEvents,
+							({ start }) => start,
+						),
 					}),
 		),
 		http.get(`${API}/calendar-free-busy`, ({ request }) =>
@@ -579,6 +583,7 @@ export const mailHandlers = (
 					items: instancesWithin(
 						new URL(request.url),
 						world.calendarEvents,
+						({ start }) => start,
 					).map(({ start, end }) => ({ start, end })),
 				},
 			),
@@ -597,28 +602,19 @@ export const mailHandlers = (
 				resource,
 			);
 		}),
-		http.get(`${API}/calendar-tasks`, ({ request }) => {
-			const { searchParams } = new URL(request.url);
-			const from = Date.parse(searchParams.get("from") ?? "");
-			const to = Date.parse(searchParams.get("to") ?? "");
-			return HttpResponse.json<CalendarTaskOperationsListCalendarTasksResponse>(
-				{
-					items: world.calendarTasks.filter(({ dueAt }) => {
-						const due = Date.parse(dueAt);
-						return due >= from && due < to;
-					}),
-				},
-			);
-		}),
+		http.get(`${API}/calendar-tasks`, ({ request }) =>
+			HttpResponse.json<CalendarTaskOperationsListCalendarTasksResponse>({
+				items: instancesWithin(
+					new URL(request.url),
+					world.calendarTasks,
+					({ dueAt }) => dueAt,
+				),
+			}),
+		),
 		http.get(`${API}/calendar-tasks/:calendarTaskId`, ({ params }) => {
 			const task = world.calendarTasks.find(
 				(candidate) => candidate.calendarTaskId === params.calendarTaskId,
 			);
-			if (!task)
-				return HttpResponse.json(
-					{ code: "not_found", message: "Calendar task not found" },
-					{ status: 404 },
-				);
 			return HttpResponse.json<CalendarTaskDetailOperationsGetCalendarTaskResponse>(
 				task,
 			);

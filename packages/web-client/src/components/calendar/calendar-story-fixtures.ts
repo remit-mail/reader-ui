@@ -6,8 +6,6 @@ import type {
 	RemitImapCalendarTaskResponse,
 } from "@remit/api-http-client/types.gen.ts";
 
-/** The synthetic calendar account, with fixed identifiers and dates. */
-
 export const WORK_CALENDAR = "11111111-1111-4111-8111-111111111111";
 export const ROADMAP_OBJECT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 export const STANDUP_OBJECT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -47,16 +45,7 @@ export const staffingTask: RemitImapCalendarTaskResponse = {
 	calendarId: taskList.calendarId,
 	resourceName: "staffing.ics",
 	icalUid: "uid-staffing",
-	icalData: [
-		"BEGIN:VCALENDAR",
-		"BEGIN:VTODO",
-		"UID:uid-staffing",
-		"SUMMARY:Send staffing numbers",
-		"DESCRIPTION:Share the updated headcount with the roadmap team.",
-		"DUE:20260610T123000Z",
-		"END:VTODO",
-		"END:VCALENDAR",
-	].join("\r\n"),
+	icalData: "",
 	etag: "etag-1",
 	summary: "Send staffing numbers",
 	description: "Share the updated headcount with the roadmap team.",
