@@ -75,7 +75,36 @@ describe("checkStory", () => {
 		);
 	});
 
-	it("fails a story outside the three roots", () => {
+	it("accepts every Designs root in each storybook package", () => {
+		for (const root of [
+			"App",
+			"Sign in",
+			"Onboarding",
+			"Mail",
+			"Calendar",
+			"Settings",
+			"MCP",
+		]) {
+			const title = `\ttitle: "${root}/Example",`;
+			assert.deepEqual(
+				checkStory({ path: ui, source: story(title), mounted: true }),
+				[],
+			);
+			assert.deepEqual(
+				checkStory({ path: webClient, source: story(title) }),
+				[],
+			);
+			assert.deepEqual(
+				checkStory({
+					path: workbench,
+					source: story(`${title}\n\ttags: ["proposed"],`),
+				}),
+				[],
+			);
+		}
+	});
+
+	it("fails a story outside the allowed roots", () => {
 		const problems = checkStory({
 			path: ui,
 			source: story('\ttitle: "Screens/Kit/Button",'),

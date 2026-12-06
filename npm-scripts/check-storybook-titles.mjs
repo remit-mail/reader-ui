@@ -8,10 +8,20 @@ export const SHIPPED = "Playground/Shipped/";
 export const PROPOSED = "Playground/Proposed/";
 export const PROPOSED_TAG = "proposed";
 
+const DESIGNS_ROOTS = [
+	"App/",
+	"Sign in/",
+	"Onboarding/",
+	"Mail/",
+	"Calendar/",
+	"Settings/",
+	"MCP/",
+];
+
 export const PACKAGE_ROOTS = {
-	"packages/ui/src": [DESIGN_SYSTEM, SHIPPED, PROPOSED],
-	"packages/web-client/src": [SHIPPED],
-	"packages/workbench/src": [PROPOSED],
+	"packages/ui/src": [DESIGN_SYSTEM, SHIPPED, PROPOSED, ...DESIGNS_ROOTS],
+	"packages/web-client/src": [SHIPPED, ...DESIGNS_ROOTS],
+	"packages/workbench/src": [PROPOSED, ...DESIGNS_ROOTS],
 };
 
 const ESCAPES = new Map([
