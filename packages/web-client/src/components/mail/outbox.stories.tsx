@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld } from "../../mocks/story-frame/mail-world";
@@ -37,6 +37,22 @@ export const AllStatuses: Story = {
 			await expect(canvas.getByText(error, { exact: false })).toBeVisible();
 		}
 		await expect(canvas.queryByText("Invoice #1042")).toBeNull();
+
+		const row = canvas.getByRole("button", {
+			name: /Signed lease/,
+		}).parentElement;
+		if (!row) throw new Error("Missing unfiled Outbox row");
+		await userEvent.click(
+			within(row).getByRole("button", { name: "Edit as draft" }),
+		);
+
+		const page = within(document.body);
+		const subject = await page.findByPlaceholderText("Subject");
+		await expect(subject).toBeVisible();
+		await waitFor(() => expect(subject).toHaveValue("Signed lease"));
+		const body = await page.findByRole("textbox", { name: "Message body" });
+		await expect(body).toBeVisible();
+		await expect(body).toHaveValue("Signed and attached.");
 	},
 };
 
