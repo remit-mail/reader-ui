@@ -1,9 +1,4 @@
-import {
-	MutationCache,
-	QueryCache,
-	QueryClient,
-	QueryClientProvider,
-} from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { Fragment, useState } from "react";
 import {
@@ -11,7 +6,6 @@ import {
 	AuthProviderProvider,
 	noneAuthProvider,
 } from "../../auth/provider";
-import { escalate } from "../../lib/escalate";
 import { noopTelemetry } from "../../lib/telemetry";
 import { createAppRouter } from "../../router";
 import { SettingsProvider, type SettingsSlot } from "../../settings-slots";
@@ -31,8 +25,6 @@ export interface AppStoryProps {
 
 const createStoryQueryClient = (): QueryClient =>
 	new QueryClient({
-		queryCache: new QueryCache({ onError: escalate }),
-		mutationCache: new MutationCache({ onError: escalate }),
 		defaultOptions: {
 			queries: { staleTime: Number.POSITIVE_INFINITY, retry: false },
 			mutations: { retry: false },

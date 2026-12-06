@@ -22,11 +22,9 @@ import { useEffect, useRef, useState } from "react";
 import { usePeople } from "../../../hooks/usePeople";
 import {
 	formatPersonDate,
-	isPeopleSignedOut,
 	peopleFailureReason,
 	peopleReportHref,
 } from "../../../lib/people";
-import { reportSignedOut } from "../../../lib/signed-out";
 import { ReportLink } from "../ReportLink";
 import { ResetLinkDialog } from "./ResetLinkDialog";
 
@@ -262,7 +260,6 @@ export function PeoplePanel() {
 	}
 
 	if (people.isError) {
-		if (isPeopleSignedOut(people.error)) return null;
 		return (
 			<Banner tone="danger">
 				<p className="font-medium">{LIST_FAILED}.</p>
@@ -294,10 +291,6 @@ export function PeoplePanel() {
 						setResetLink({ email: person.email, resetUrl: result.resetUrl });
 				},
 				onError: (error) => {
-					if (isPeopleSignedOut(error)) {
-						reportSignedOut();
-						return;
-					}
 					setFailure({
 						title: {
 							Disable: `Couldn't disable ${person.email}`,

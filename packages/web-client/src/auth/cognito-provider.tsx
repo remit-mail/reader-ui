@@ -1,11 +1,8 @@
 import { configureAmplify } from "./amplify-config";
-import { CognitoAccount } from "./cognito/CognitoAccount";
+import { CognitoAccount, signOutCognito } from "./cognito/CognitoAccount";
 import { CognitoProvider, CognitoSessionGate } from "./cognito/CognitoShell";
-import {
-	getCognitoToken,
-	resetCognitoTokenCache,
-} from "./cognito/cognito-token";
-import { type AuthProvider, navigateToSignIn } from "./provider";
+import { getCognitoToken } from "./cognito/cognito-token";
+import type { AuthProvider } from "./provider";
 
 /**
  * Cognito (AWS Amplify) identity. Importing this module is what pulls Amplify
@@ -14,10 +11,9 @@ import { type AuthProvider, navigateToSignIn } from "./provider";
  * bundle.
  */
 export const cognitoAuthProvider: AuthProvider = {
-	reauthenticate: navigateToSignIn,
+	signOut: signOutCognito,
 	configure: configureAmplify,
 	getToken: getCognitoToken,
-	resetToken: resetCognitoTokenCache,
 	Provider: CognitoProvider,
 	SessionGate: CognitoSessionGate,
 	Account: CognitoAccount,

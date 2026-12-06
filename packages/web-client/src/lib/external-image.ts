@@ -1,4 +1,5 @@
 import { admitContent, type Partition } from "./offline-store";
+import { sessionFetch } from "./session";
 
 /** Read the complete stream before any bytes can be displayed or saved. */
 export const externalImageBytes = async (
@@ -26,10 +27,9 @@ export const requestExternalImage = (
 	proxyUrl: string,
 	resolvedRemoteUrl: string,
 ): Promise<Response> =>
-	fetch(proxyUrl, {
+	sessionFetch(proxyUrl, {
 		method: "POST",
 		credentials: "same-origin",
-		redirect: "manual",
 		headers: { "Content-Type": "text/plain;charset=UTF-8" },
 		body: resolvedRemoteUrl,
 	});

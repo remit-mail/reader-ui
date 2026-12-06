@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
 import { createElement } from "react";
 import "../../lib/client";
-import { escalate } from "../../lib/escalate";
-import { __resetFatalError, getCurrentFatalError } from "../../lib/fatal-error";
-import { isSignedOut, resetSignedOut } from "../../lib/signed-out";
+import { __resetFatalError } from "../../lib/fatal-error";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
 	type HttpCall,
@@ -24,15 +22,12 @@ afterEach(() => {
 	http?.restore();
 	http = undefined;
 	__resetFatalError();
-	resetSignedOut();
 });
 
 const ACCOUNT_ID = "acct-imported";
 
 const escalatingClient = (): QueryClient =>
 	new QueryClient({
-		queryCache: new QueryCache({ onError: escalate }),
-		mutationCache: new MutationCache({ onError: escalate }),
 		defaultOptions: {
 			queries: { retry: false },
 			mutations: { retry: false },
@@ -40,11 +35,6 @@ const escalatingClient = (): QueryClient =>
 	});
 
 /** The flat body the API emits, at the status it emits it with. */
-const refusal = (status: number, body: unknown): Response =>
-	new Response(JSON.stringify(body), {
-		status,
-		headers: { "content-type": "application/json" },
-	});
 
 const report = (overrides: Record<string, unknown> = {}) => ({
 	valid: true,
@@ -165,20 +155,6 @@ describe("ConfigImportWizard — an instance that is not empty", () => {
 		assert.match(dom.text(), /Existing accounts keep their server settings/);
 		assert.doesNotMatch(dom.text(), /Stop, keep this instance/);
 		assert.deepEqual(done, []);
-	});
-});
-
-describe("ConfigImportWizard — a session that has lapsed", () => {
-	it("takes a 401 to the signed-out notice rather than keeping it in the wizard", async () => {
-		const dom = start({
-			onImport: () => refusal(401, { message: "signed out" }),
-		});
-		await pickFile(dom, "config.json", CONFIG);
-		dom.click(checkButton(dom));
-		await dom.flush();
-
-		assert.ok(isSignedOut(), "expected the 401 to reach the notice");
-		assert.equal(getCurrentFatalError(), null);
 	});
 });
 

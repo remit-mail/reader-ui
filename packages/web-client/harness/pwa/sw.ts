@@ -1,5 +1,4 @@
 /// <reference lib="webworker" />
-import { PrecacheController } from "workbox-precaching";
 import { REFRESH_TAG } from "../../src/lib/background-refresh.ts";
 import { SAVE_FAILED } from "../../src/lib/offline-store.ts";
 import {
@@ -13,6 +12,7 @@ import {
 	shellCacheName,
 	WORKER_VERSION,
 } from "../../src/lib/pwa-protocol.ts";
+import { sessionFetch, stopWorkerSession } from "../../src/lib/session.ts";
 import { refreshInBackground } from "./background-refresh.ts";
 import { respondReading } from "./reading-store.ts";
 
@@ -26,21 +26,27 @@ declare const __REMIT_PWA_NAVIGATION_DENYLIST__: readonly string[];
 // Each build owns its cache. Activating a new worker must not remove chunks
 // still used by clients of the previous worker. Tenant stores are independent.
 const cacheName = shellCacheName(__APP_SHA__, __APP_BUILD_TIME__);
-const precache = new PrecacheController({
-	cacheName,
-	plugins: [
-		{
-			cacheWillUpdate: async ({ response }) =>
-				response.status === 200 && !response.redirected ? response : null,
-		},
-	],
-});
-precache.addToCacheList(self.__WB_MANIFEST);
-self.addEventListener("install", (event) =>
-	event.waitUntil(precache.install(event)),
+const assets = new Set(
+	self.__WB_MANIFEST.map(({ url }) => new URL(url, self.location.origin).href),
 );
+
+self.addEventListener("install", (event) => {
+	event.waitUntil(
+		(async () => {
+			const cache = await caches.open(cacheName);
+			await Promise.all(
+				[...assets].map(async (url) => {
+					const response = await sessionFetch(url, { cache: "reload" });
+					if (response.status !== 200 || response.redirected)
+						throw new Error(`Precache refused ${url} (${response.status})`);
+					await cache.put(url, response);
+				}),
+			);
+		})(),
+	);
+});
 self.addEventListener("activate", (event) => {
-	event.waitUntil(precache.activate(event).then(() => self.clients.claim()));
+	event.waitUntil(self.clients.claim());
 });
 self.addEventListener("periodicsync", ((
 	event: ExtendableEvent & { tag: string },
@@ -50,20 +56,7 @@ self.addEventListener("periodicsync", ((
 }) as EventListener);
 let checking: Promise<boolean> | undefined;
 self.addEventListener("message", (event) => {
-	// Forward durable revocation to controlled and uncontrolled windows.
-	if (event.data?.type === "remit:offline-wipe") {
-		event.waitUntil(
-			self.clients
-				.matchAll({ type: "window", includeUncontrolled: true })
-				.then((tabs) => {
-					for (const tab of tabs)
-						tab.postMessage({
-							type: "remit:offline-revoked",
-						});
-				}),
-		);
-		return;
-	}
+	if (event.data === "remit:sign-out") return stopWorkerSession();
 	if (event.data === WORKER_VERSION) {
 		event.ports[0]?.postMessage(cacheName);
 		return;
@@ -102,6 +95,9 @@ self.addEventListener("message", (event) => {
 	});
 	event.waitUntil(checking);
 });
+const shellResponse = async (request: Request): Promise<Response> =>
+	(await caches.match(request, { cacheName })) ?? sessionFetch(request);
+
 self.addEventListener("fetch", (event) => {
 	const { request } = event;
 	const reading = respondReading(
@@ -127,27 +123,25 @@ self.addEventListener("fetch", (event) => {
 	if (request.mode === "navigate") {
 		if (!isAppNavigation(url, __REMIT_PWA_NAVIGATION_DENYLIST__)) return;
 		event.respondWith(
-			precache.strategy.handle({
-				event,
-				request: new Request(new URL("/", self.location.origin)),
-			}),
+			shellResponse(new Request(new URL("/", self.location.origin))),
 		);
 		return;
 	}
 	// Never runtime-cache API, authentication or mail content responses.
-	if (precache.getCacheKeyForURL(request.url)) {
-		event.respondWith(precache.strategy.handle({ event, request }));
+	if (assets.has(request.url)) {
+		event.respondWith(shellResponse(request));
 	} else if (/^\/(?:assets|spellcheck|locales|fonts)\//.test(url.pathname)) {
 		event.respondWith(
 			(async () => {
 				for (const name of await caches.keys()) {
 					if (!name.startsWith("remit-shell-")) continue;
-					const response = await (await caches.open(name)).match(request, {
+					const response = await caches.match(request, {
+						cacheName: name,
 						ignoreSearch: true,
 					});
 					if (response) return response;
 				}
-				return fetch(request);
+				return sessionFetch(request);
 			})(),
 		);
 	}

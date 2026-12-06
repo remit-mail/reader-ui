@@ -10,7 +10,6 @@ import { SelfUpdateOverlay } from "../components/self-update/SelfUpdateOverlay";
 import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
 import { FatalErrorOverlay } from "../components/ui/FatalErrorOverlay";
 import { RootErrorComponent } from "../components/ui/RootError";
-import { SignedOutOverlay } from "../components/ui/SignedOutOverlay";
 import { SelfUpdateProvider } from "../hooks/use-system-update";
 import type { RouterContext } from "../router";
 import { getRuntimeConfig } from "../runtime-config";
@@ -67,7 +66,6 @@ function RootLayout() {
 				</BulkRunProvider>
 			</RoleAppointmentPromptProvider>
 			<FatalErrorOverlay />
-			<SignedOutOverlay />
 		</ErrorBannerProvider>
 	);
 }

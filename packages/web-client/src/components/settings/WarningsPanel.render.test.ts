@@ -12,7 +12,6 @@ const render = (read: WarningsRead): string =>
 	renderToString(
 		createElement(WarningsPanelView, {
 			read,
-			signIn: createElement("button", { type: "button" }, "Sign in again"),
 		}) as never,
 	);
 

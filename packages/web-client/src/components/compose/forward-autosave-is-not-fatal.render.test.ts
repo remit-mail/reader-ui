@@ -19,7 +19,7 @@ import type {
 	RemitImapAccountResponse,
 	RemitImapDescribeMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
 import {
 	type AnyRouter,
 	createMemoryHistory,
@@ -29,9 +29,7 @@ import {
 	RouterContextProvider,
 } from "@tanstack/react-router";
 import { createElement, Fragment, useState } from "react";
-import { escalate } from "../../lib/escalate";
 import { __resetFatalError } from "../../lib/fatal-error";
-import { isSignedOut, resetSignedOut } from "../../lib/signed-out";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 import { FatalErrorOverlay } from "../ui/FatalErrorOverlay";
@@ -85,7 +83,6 @@ afterEach(() => {
 	http?.restore();
 	http = undefined;
 	__resetFatalError();
-	resetSignedOut();
 });
 
 const creates = () =>
@@ -171,8 +168,6 @@ const mount = async (options: MountOptions = {}): Promise<void> => {
 	});
 
 	const queryClient = new QueryClient({
-		queryCache: new QueryCache({ onError: escalate }),
-		mutationCache: new MutationCache({ onError: escalate }),
 		defaultOptions: {
 			queries: { retry: false },
 			mutations: { retry: false },
@@ -332,16 +327,6 @@ describe("a failed autosave and the message it is holding", () => {
 			"Fwd: Lunch on Thursday",
 			"what was written is still on screen",
 		);
-	});
-
-	it("takes a 401 to the signed-out notice, not the fatal page", async () => {
-		await mount({ outboxMessageId: OUTBOX_MESSAGE_ID, patchStatus: 401 });
-
-		harness?.type(subjectField(), "Fwd: Lunch on Thursday");
-		await harness?.wait(AUTOSAVE_DEBOUNCE_MS + 300);
-
-		assert.ok(isSignedOut(), "a signed-out session must reach the notice");
-		assert.equal(fatalOverlay(), null);
 	});
 
 	it("shows a 5xx beside the draft and keeps the editor mounted", async () => {

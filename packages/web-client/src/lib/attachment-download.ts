@@ -1,7 +1,7 @@
 import { buildBugReportContext, buildGitHubIssueUrl } from "./bug-report";
 import { classifyBodyFetchFailure } from "./message-body-source";
-import { taggedFetch } from "./network-error";
 import { fetchOfflineContent } from "./offline-runtime";
+import { sessionFetch } from "./session";
 
 /**
  * Why an attachment download failed. Same edge/origin discrimination the body
@@ -55,35 +55,13 @@ export const classifyAttachmentFailure = (
 	return "generic";
 };
 
-/**
- * Fetch one attachment's bytes from its `contentUrl`.
- *
- * The self-host stack authorizes `/content/*` with the signature already in the
- * URL; AWS authorizes it with the session bearer token at the edge. Sending the
- * token when there is one covers both, and matches `fetchBodyContent`.
- *
- * Throws on anything that is not a 200 so the caller renders the failure. A
- * download that silently produces no file is the bug this whole change exists
- * to remove — including the silence of a transfer that stalls, which the
- * timeout converts into a stated failure.
- */
-export const ATTACHMENT_FETCH_TIMEOUT_MS = 5 * 60 * 1000;
-
 export const fetchAttachment = async (
 	url: string,
-	getToken: () => Promise<string | null>,
 	expectedMime = "application/octet-stream",
 ): Promise<Blob> => {
-	const headers: Record<string, string> = {};
-	const response = await fetchOfflineContent(url, expectedMime, async () => {
-		const token = await getToken();
-		if (token) headers.Authorization = `Bearer ${token}`;
-
-		return taggedFetch(url, {
-			headers,
-			signal: AbortSignal.timeout(ATTACHMENT_FETCH_TIMEOUT_MS),
-		});
-	});
+	const response = await fetchOfflineContent(url, expectedMime, () =>
+		sessionFetch(url),
+	);
 	if (response.status === 202) {
 		throw new AttachmentFetchError(
 			"not-ready",

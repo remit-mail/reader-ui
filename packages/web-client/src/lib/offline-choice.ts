@@ -4,8 +4,7 @@ import { holdUpdates } from "./pwa-update";
 
 /**
  * Whether this browser keeps mail for offline reading. The choice belongs to the
- * browser, not the account, so it lives in localStorage: the offline wipe clears
- * only IndexedDB and Cache Storage, and a sign-out keeps the answer.
+ * browser, so it lives in localStorage until the device signs out.
  */
 const OFFLINE_CHOICE_KEY = "remit:offline";
 
@@ -18,8 +17,7 @@ export const readOfflineChoice = (): OfflineChoice | undefined => {
 
 /**
  * The one choice-and-wipe. Under the storage lock it reads the saved answer,
- * revokes live tabs, clears, then saves the answer. A Yes, or a first answer
- * that lost the race, clears nothing and tells no one.
+ * clears downloaded mail, then saves the answer.
  */
 export const wipeDownloads = (
 	choice?: OfflineChoice,
@@ -28,15 +26,7 @@ export const wipeDownloads = (
 	holdUpdates(async () => {
 		const cleared = await storageLock(async () => {
 			if (first && readOfflineChoice()) return false;
-			if (choice !== "yes") {
-				const channel = new BroadcastChannel("remit-offline");
-				channel.postMessage("wipe");
-				channel.close();
-				navigator.serviceWorker?.controller?.postMessage({
-					type: "remit:offline-wipe",
-				});
-				await clearOffline();
-			}
+			if (choice !== "yes") await clearOffline();
 			if (choice) localStorage.setItem(OFFLINE_CHOICE_KEY, choice);
 			return choice !== "yes";
 		});

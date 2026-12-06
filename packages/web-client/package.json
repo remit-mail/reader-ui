@@ -15,6 +15,7 @@
 		"./vite-preset": "./harness/vite-preset.ts",
 		"./pwa": "./src/lib/pwa-update.ts",
 		"./offline": "./src/lib/offline.ts",
+		"./session": "./src/lib/session.ts",
 		"./route-ids": "./src/route-ids.gen.ts",
 		"./client-errors": "./src/lib/client-errors.ts"
 	},
@@ -78,6 +79,7 @@
 		"@tanstack/react-query-devtools": "5.101.2",
 		"@tanstack/react-router": "1.170.18",
 		"@tanstack/react-virtual": "3.14.6",
+		"@tanstack/router-plugin": "1.168.22",
 		"aws-amplify": "6.18.0",
 		"aws-rum-web": "3.1.0",
 		"better-auth": "1.7.12",
@@ -88,9 +90,7 @@
 		"react-hook-form": "7.82.0",
 		"react-i18next": "15.7.4",
 		"vaul": "1.1.2",
-		"@tanstack/router-plugin": "1.168.22",
 		"vite-plugin-pwa": "1.3.0",
-		"workbox-precaching": "7.4.1",
 		"zod": "4.6.7"
 	},
 	"devDependencies": {
@@ -160,6 +160,10 @@
 			"./offline": {
 				"types": "./dist/src/lib/offline.d.ts",
 				"default": "./dist/src/lib/offline.js"
+			},
+			"./session": {
+				"types": "./dist/src/lib/session.d.ts",
+				"default": "./dist/src/lib/session.js"
 			},
 			"./route-ids": {
 				"types": "./dist/src/route-ids.gen.d.ts",

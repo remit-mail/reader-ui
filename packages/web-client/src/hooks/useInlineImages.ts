@@ -1,7 +1,6 @@
 import type { RemitImapOutboxAttachmentResponse } from "@remit/api-http-client/types.gen.ts";
 import type { InlineImagePlacement, InlineImages } from "@remit/ui/rich-text";
 import { useMemo, useRef } from "react";
-import { useAuthProvider } from "../auth/provider";
 import type { PushErrorInput } from "../components/ui/error-banners";
 import {
 	attachmentFailureContent,
@@ -25,9 +24,8 @@ interface UseInlineImagesOptions {
 export const useInlineImages = (
 	options: UseInlineImagesOptions,
 ): InlineImages => {
-	const { getToken } = useAuthProvider();
-	const latest = useRef({ ...options, getToken });
-	latest.current = { ...options, getToken };
+	const latest = useRef(options);
+	latest.current = options;
 
 	return useMemo<InlineImages>(() => {
 		const beforeLoad = (contentId: string): StoredContent | null => {
@@ -44,11 +42,7 @@ export const useInlineImages = (
 			latest.current.storedContent(contentId) ?? beforeLoad(contentId);
 
 		const fetchStored = (content: StoredContent): Promise<string> =>
-			fetchAttachment(
-				content.contentUrl,
-				latest.current.getToken,
-				content.contentType,
-			).then((blob) =>
+			fetchAttachment(content.contentUrl, content.contentType).then((blob) =>
 				URL.createObjectURL(new Blob([blob], { type: content.contentType })),
 			);
 

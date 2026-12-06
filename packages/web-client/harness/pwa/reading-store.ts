@@ -2,14 +2,19 @@ import { safeJsonParse } from "../../src/lib/json";
 import {
 	BINDING_HEADER,
 	type Binding,
-	commitOffline,
+	closeDatabase,
 	currentPartition,
+	DOWNLOADS_PATH,
+	database,
 	isReadingRequest,
-	offlineRecord,
 	PARTITION_HEADER,
+	type Partition,
+	samePartition,
 	storageLock,
 	writeOfflineRecords,
 } from "../../src/lib/offline-store";
+
+import { sessionFetch } from "../../src/lib/session";
 
 const readingKey = (binding: Binding, url: string): string => {
 	const { pathname, search } = new URL(url);
@@ -17,11 +22,19 @@ const readingKey = (binding: Binding, url: string): string => {
 };
 const stale = (): Response =>
 	new Response(null, { status: 409, headers: { [BINDING_HEADER]: "stale" } });
+const checked = (binding: Binding, body: BodyInit, type: string): Response =>
+	new Response(body, {
+		headers: {
+			"content-type": type,
+			[PARTITION_HEADER]: binding.key,
+			[BINDING_HEADER]: "checked",
+		},
+	});
 
 const toBinding = (value: unknown): Binding | undefined => {
-	const { key, generation, epoch } = Object(value);
-	return [key, generation, epoch].every((field) => typeof field === "string")
-		? { key, generation, epoch }
+	const { key, generation } = Object(value);
+	return [key, generation].every((field) => typeof field === "string")
+		? { key, generation }
 		: undefined;
 };
 
@@ -44,30 +57,78 @@ export async function saveReading(
 		body: await response.text(),
 		type: response.headers.get("content-type") ?? "",
 	};
-	await commitOffline(binding, () =>
-		writeOfflineRecords({ [readingKey(binding, url)]: reading }),
-	);
+	await storageLock(async () => {
+		if (await currentPartition(binding))
+			await writeOfflineRecords({ [readingKey(binding, url)]: reading });
+	});
 }
 
-/** A stored reading, `409 stale` once the binding was revoked, or undefined on a miss. */
+/**
+ * Reads partition and the requested records in one readonly
+ * transaction without the storage lock, so a wipe in progress never delays it.
+ * `409 stale` once the binding was revoked.
+ */
+const readStored = async <T>(
+	binding: Binding,
+	read: (store: IDBObjectStore) => () => T,
+	answer: (value: T) => Response | undefined,
+): Promise<Response | undefined> => {
+	const db = await database(false);
+	if (!db) return stale();
+	try {
+		const store = db.transaction("data").objectStore("data");
+		const partition: IDBRequest<Partition | undefined> = store.get("partition");
+		const value = read(store);
+		await new Promise<void>((resolve, reject) => {
+			store.transaction.oncomplete = () => resolve();
+			store.transaction.onabort = () => reject(store.transaction.error);
+		});
+		if (!samePartition(partition.result, binding)) return stale();
+		return answer(value());
+	} finally {
+		closeDatabase(db);
+	}
+};
+
 const readReading = (
 	binding: Binding,
 	url: string,
 ): Promise<Response | undefined> =>
-	storageLock(async () => {
-		if (!(await currentPartition(binding))) return stale();
-		const reading = await offlineRecord<Reading>(readingKey(binding, url));
-		return (
-			reading &&
-			new Response(reading.body, {
-				headers: {
-					"content-type": reading.type,
-					[PARTITION_HEADER]: binding.key,
-					[BINDING_HEADER]: "checked",
-				},
-			})
-		);
-	});
+	readStored(
+		binding,
+		(store) => {
+			const request: IDBRequest<Reading | undefined> = store.get(
+				readingKey(binding, url),
+			);
+			return () => request.result;
+		},
+		(reading) => reading && checked(binding, reading.body, reading.type),
+	);
+
+/** This generation's describe-message records, `/api/messages/<id>`, as one JSON array. */
+const listDownloads = async (binding: Binding): Promise<Response> => {
+	const prefix = `api:${binding.generation}:/api/messages/`;
+	const range = IDBKeyRange.bound(prefix, `${prefix}\uffff`);
+	const response = await readStored(
+		binding,
+		(store) => {
+			const keys = store.getAllKeys(range);
+			const readings: IDBRequest<Reading[]> = store.getAll(range);
+			return () =>
+				readings.result.filter(
+					(_, index) =>
+						!String(keys.result[index]).slice(prefix.length).includes("/"),
+				);
+		},
+		(readings) =>
+			checked(
+				binding,
+				`[${readings.map(({ body }) => body).join(",")}]`,
+				"application/json",
+			),
+	);
+	return response ?? stale();
+};
 
 async function respondBound(
 	request: Request,
@@ -75,28 +136,31 @@ async function respondBound(
 	waitUntil: (work: Promise<unknown>) => void,
 	saveFailed: () => Promise<void>,
 ): Promise<Response> {
+	if (new URL(request.url).pathname === DOWNLOADS_PATH)
+		return listDownloads(binding);
 	let response: Response;
 	try {
-		response = await fetch(request);
+		response = await sessionFetch(request);
 	} catch (error) {
 		const stored = await readReading(binding, request.url);
 		if (!stored || request.signal.aborted) throw error;
 		return stored;
 	}
-	if (
-		!(await currentPartition(binding)) ||
-		(response.status === 200 &&
-			response.headers.get(PARTITION_HEADER) !== binding.key)
-	)
+	// Provenance only; the binding is checked when the save commits. An auth
+	// refusal carries no partition header and passes to the page.
+	if (response.status === 401) return response;
+	if (!(await currentPartition(binding))) return stale();
+	const partition = response.headers.get(PARTITION_HEADER);
+	if (partition === null ? response.status === 200 : partition !== binding.key)
 		return stale();
 	if (!admitReading(response)) return response;
 	waitUntil(
 		saveReading(binding, request.url, response.clone()).catch(saveFailed),
 	);
 	// The page skips its own storage check only on a response marked here.
-	const checked = new Response(response.body, response);
-	checked.headers.set(BINDING_HEADER, "checked");
-	return checked;
+	const marked = new Response(response.body, response);
+	marked.headers.set(BINDING_HEADER, "checked");
+	return marked;
 }
 
 /**

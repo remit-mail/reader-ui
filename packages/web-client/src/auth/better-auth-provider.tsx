@@ -1,10 +1,7 @@
 import { BetterAuthShell } from "./BetterAuthShell";
 import { BetterAuthAccount } from "./better-auth/BetterAuthAccount";
-import {
-	fetchBetterAuthToken,
-	resetBetterAuthTokenCache,
-} from "./better-auth-config";
-import { type AuthProvider, navigateToSignIn } from "./provider";
+import { fetchBetterAuthToken, signOutBetterAuth } from "./better-auth-config";
+import type { AuthProvider } from "./provider";
 
 /**
  * better-auth identity (the self-host default). Amplify is never referenced
@@ -14,13 +11,9 @@ import { type AuthProvider, navigateToSignIn } from "./provider";
 export const betterAuthProvider: AuthProvider & {
 	SessionGate: typeof BetterAuthShell;
 } = {
-	reauthenticate: () => {
-		resetBetterAuthTokenCache();
-		navigateToSignIn();
-	},
+	signOut: signOutBetterAuth,
 	configure: () => {},
 	getToken: fetchBetterAuthToken,
-	resetToken: resetBetterAuthTokenCache,
 	SessionGate: BetterAuthShell,
 	Account: BetterAuthAccount,
 };

@@ -51,16 +51,13 @@ import { useMessageBodyContent } from "../../hooks/useMessageBodyContent";
 import {
 	hasUnsavedEdits,
 	takeUnsavedEdits,
-	type UnsavedEdits,
-	usePinCheckSettled,
 	useSaveDraft,
-	useVerifiedPartitionKey,
 } from "../../hooks/useSaveDraft";
 import { useSignature } from "../../hooks/useSignature.js";
 import { isNotFound } from "../../lib/error-classifier";
 import type { ComposeSeed } from "../../lib/mail-search";
-import { getOfflineRuntime } from "../../lib/offline-runtime";
 import { registerUpdateBlocker } from "../../lib/pwa-update";
+import { checkSession } from "../../lib/session";
 import { accountIsMissingSmtp } from "../settings/account-form-helpers.js";
 import { useErrorBanners } from "../ui/error-banner-context";
 import {
@@ -653,44 +650,25 @@ export const ComposeForm = ({
 		onClose();
 	}, [draftError, onClose]);
 
-	// Edits a refused save carried across a session renewal, taken once this
-	// document has verified the partition they were kept under, or without the
-	// runtime pinned it. Without the runtime a composer waits only while this
-	// draft holds an entry and the first session check has not settled. Taken
-	// edits belong to the draft they were taken for; another draft takes its own.
-	const verifiedPartitionKey = useVerifiedPartitionKey();
-	const pinSettled = usePinCheckSettled();
-	const [unsaved, setUnsaved] = useState<{
-		draft: string | undefined;
-		edits: UnsavedEdits | null;
-	}>();
-	const takenHere = unsaved?.draft === outboxMessageId ? unsaved : undefined;
+	// Unacknowledged edits are kept under the same draft and tenant across renewal.
+	const [draftPartitionKey, setDraftPartitionKey] = useState<string | null>();
 	useEffect(() => {
-		if (unsaved && unsaved.draft !== outboxMessageId) {
-			setUnsaved(undefined);
-			return;
-		}
-		if (unsaved !== undefined || !verifiedPartitionKey) return;
-		setUnsaved({
-			draft: outboxMessageId,
-			edits: takeUnsavedEdits(verifiedPartitionKey, outboxMessageId) ?? null,
-		});
-	}, [unsaved, verifiedPartitionKey, outboxMessageId]);
-	const awaitingUnsaved =
-		takenHere === undefined &&
-		(getOfflineRuntime() !== undefined ||
-			(hasUnsavedEdits(outboxMessageId) &&
-				!(pinSettled && !verifiedPartitionKey)));
-	const keptEdits = takenHere?.edits;
+		void checkSession().then(
+			(session) => setDraftPartitionKey(session?.partitionKey ?? null),
+			() => setDraftPartitionKey(null),
+		);
+	}, []);
 
 	useEffect(() => {
-		if (draftLoaded || awaitingUnsaved) return;
+		if (draftLoaded) return;
+		if (draftPartitionKey === undefined && hasUnsavedEdits(outboxMessageId))
+			return;
+		const keptEdits = takeUnsavedEdits(draftPartitionKey, outboxMessageId);
 		if (outboxMessageId !== undefined ? !draftData : !keptEdits) return;
 		// Kept edits were never acknowledged, so they win over the stored draft,
 		// and the next autosave writes them.
 		const draft = { toAddresses: [], ...draftData, ...keptEdits };
 		if (keptEdits) {
-			setUnsaved({ draft: outboxMessageId, edits: null });
 			resumedDraftRef.current = true;
 			setDocumentHoldsQuote(true);
 			seededModeRef.current = modeRef.current;
@@ -738,7 +716,7 @@ export const ComposeForm = ({
 		if (draftData) setSelectedAccountId(draftData.accountId);
 		setDraftLoaded(true);
 		captureLoadedPayloadRef.current = !keptEdits;
-	}, [draftData, draftLoaded, awaitingUnsaved, outboxMessageId, keptEdits]);
+	}, [draftData, draftLoaded, draftPartitionKey, outboxMessageId]);
 
 	useEffect(() => {
 		if (!sourceMessage) return;
@@ -865,6 +843,7 @@ export const ComposeForm = ({
 
 	const { saveState, saveError, saveDraft, saveImmediately, stopAutoSave } =
 		useSaveDraft({
+			partitionKey: draftPartitionKey,
 			outboxMessageId,
 			onDraftCreated: adoptCreatedDraft,
 		});

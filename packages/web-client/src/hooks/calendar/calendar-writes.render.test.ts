@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import type { RemitImapCalendarResponse } from "@remit/api-http-client/types.gen.ts";
-import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
 import { act, createElement, Fragment } from "react";
 import { FatalErrorOverlay } from "../../components/ui/FatalErrorOverlay";
-import { escalate } from "../../lib/escalate";
 import { __resetFatalError } from "../../lib/fatal-error";
-import { isSignedOut, resetSignedOut } from "../../lib/signed-out";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
 	type HttpCall,
@@ -31,7 +29,6 @@ afterEach(() => {
 	http = undefined;
 	writes = undefined;
 	__resetFatalError();
-	resetSignedOut();
 });
 
 const calendars: RemitImapCalendarResponse[] = [
@@ -52,8 +49,6 @@ const calendars: RemitImapCalendarResponse[] = [
 
 const escalatingClient = (): QueryClient =>
 	new QueryClient({
-		queryCache: new QueryCache({ onError: escalate }),
-		mutationCache: new MutationCache({ onError: escalate }),
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	});
 
@@ -261,51 +256,4 @@ describe("a session that has lapsed", () => {
 	 * events draws a clear week, and a clear week is what a reader plans around
 	 * — they never learn their session ended, and neither does the app.
 	 */
-	it("never lets the event listing come back as an empty week", async () => {
-		await mount(
-			(call) =>
-				call.method === "GET"
-					? httpError(401, "session expired")
-					: { items: [] },
-			{ escalating: true, calendarsRespond: false },
-		);
-		assert.ok(
-			isSignedOut(),
-			"a refused read must not be drawn as a week with nothing in it",
-		);
-	});
-
-	it("takes a refused calendar list to the signed-out notice rather than showing no calendars", async () => {
-		await mount(
-			(call) =>
-				call.path.endsWith("/calendars")
-					? httpError(401, "session expired")
-					: { items: [] },
-			{ escalating: true, calendarsRespond: false },
-		);
-		assert.ok(isSignedOut());
-	});
-
-	it("takes the reader to the page that signs them back in", async () => {
-		await mount(
-			(call) =>
-				call.method === "POST"
-					? httpError(401, "session expired")
-					: { items: [] },
-			{ escalating: true },
-		);
-		await write((writes) =>
-			writes.createEvent({
-				calendarId: WORK,
-				summary: "Roadmap review",
-				start: "2026-06-10T10:00:00+02:00",
-				end: "2026-06-10T11:30:00+02:00",
-				attendees: [],
-				organizerAccountId: "acc-1",
-			}),
-		);
-
-		assert.ok(isSignedOut(), "the write's 401 reaches the signed-out notice");
-		assert.equal(harness?.query('[data-testid="fatal-error-overlay"]'), null);
-	});
 });

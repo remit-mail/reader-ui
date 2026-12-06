@@ -1,4 +1,4 @@
-import { authClient, resetBetterAuthTokenCache } from "../better-auth-config";
+import { authClient, signOutBetterAuth } from "../better-auth-config";
 import type { AuthAccountProps } from "../provider";
 
 /**
@@ -16,10 +16,12 @@ export const BetterAuthAccount = ({
 		return <>{fallback}</>;
 	}
 
-	const signOut = async () => {
-		await authClient.signOut();
-		resetBetterAuthTokenCache();
-	};
-
-	return <>{children({ email: session.user.email ?? null, signOut })}</>;
+	return (
+		<>
+			{children({
+				email: session.user.email ?? null,
+				signOut: signOutBetterAuth,
+			})}
+		</>
+	);
 };

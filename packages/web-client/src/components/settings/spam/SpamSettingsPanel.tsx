@@ -25,7 +25,6 @@ import { type ReactNode, useId, useState } from "react";
 import { useSaveClassification } from "../../../hooks/useClassificationSettings";
 import { useJunkMailboxIds } from "../../../hooks/useJunkMailboxIds";
 import { useLabelList } from "../../../hooks/useLabels";
-import { isUnauthenticated } from "../../../lib/error-classifier";
 import { formatEmailDate } from "../../../lib/format";
 import {
 	flaggedVerdict,
@@ -76,23 +75,16 @@ function Skeleton({ className }: { className: string }) {
 	);
 }
 
-/**
- * A section's load failure. An expired session raises the signed-out notice
- * over the page, so the section stays a skeleton behind it rather than reading
- * as empty.
- */
+/** A section’s load failure. */
 function SectionFailure({
 	title,
 	error,
 	onRetry,
-	skeleton,
 }: {
 	title: string;
 	error: unknown;
 	onRetry: () => void;
-	skeleton: ReactNode;
 }) {
-	if (isUnauthenticated(error)) return skeleton;
 	const message = formatErrorMessage(error);
 	return (
 		<FailureBanner
@@ -130,7 +122,6 @@ function OverviewSection() {
 					title="Couldn't count the last 30 days"
 					error={stats.error}
 					onRetry={() => void stats.refetch()}
-					skeleton={skeleton}
 				/>
 			</Section>
 		);
@@ -239,7 +230,6 @@ function LatestSection() {
 					title="Couldn't load the latest flagged mail"
 					error={failure.error}
 					onRetry={failure.retry}
-					skeleton={skeleton}
 				/>
 			</Section>
 		);
@@ -465,7 +455,6 @@ function SettingsSections() {
 					title="Couldn't load the spam settings"
 					error={settings.error}
 					onRetry={() => void settings.refetch()}
-					skeleton={skeleton}
 				/>
 			</Section>
 		);

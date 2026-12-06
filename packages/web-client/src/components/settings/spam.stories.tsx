@@ -79,29 +79,3 @@ export const LoadError: Story = {
 		await expect(await canvas.findByText("0.85")).toBeVisible();
 	},
 };
-
-/** An expired session raises the signed-out notice over skeletons. */
-export const SignedOut: Story = {
-	parameters: {
-		msw: {
-			handlers: [
-				http.get("/api/classification-stats", () =>
-					HttpResponse.json(
-						{ code: "unauthorized", message: "Unauthorized" },
-						{ status: 401 },
-					),
-				),
-				...mailHandlers(spamWorld()),
-			],
-		},
-	},
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(
-			await canvas.findByRole("alertdialog", { name: "You're signed out" }),
-		).toBeVisible();
-		await expect(
-			canvas.queryByText("Remit has not checked any mail yet"),
-		).toBeNull();
-	},
-};

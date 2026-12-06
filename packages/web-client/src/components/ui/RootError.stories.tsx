@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, within } from "storybook/test";
 import { ApiError } from "../../lib/api";
-import { reportSignedOut, resetSignedOut } from "../../lib/signed-out";
 import { RootErrorComponent } from "./RootError";
 
 const meta = {
@@ -13,7 +12,6 @@ const meta = {
 		reset: fn(),
 		info: undefined,
 	},
-	beforeEach: () => resetSignedOut,
 } satisfies Meta<typeof RootErrorComponent>;
 export default meta;
 
@@ -25,20 +23,5 @@ export const SessionRefused: Story = {
 		const canvas = within(canvasElement);
 		await expect(canvas.getByRole("button", { name: "Retry" })).toBeVisible();
 		await expect(canvas.queryByRole("alertdialog")).toBeNull();
-	},
-};
-
-/** The check refused and renewal failed: the notice opens over the retry. */
-export const RenewalFailed: Story = {
-	beforeEach: () => {
-		reportSignedOut();
-		return resetSignedOut;
-	},
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement.ownerDocument.body);
-		await expect(await canvas.findByRole("alertdialog")).toBeVisible();
-		await expect(
-			canvas.getByRole("button", { name: "Retry" }),
-		).toBeInTheDocument();
 	},
 };

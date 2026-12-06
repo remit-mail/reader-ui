@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
+import { BroadcastChannel } from "node:worker_threads";
 import { outboxDetailOperationsGetOutboxMessageOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
@@ -9,8 +10,9 @@ import {
 	createRouter,
 	RouterContextProvider,
 } from "@tanstack/react-router";
+import { indexedDB } from "fake-indexeddb";
 import { createElement, useState } from "react";
-import { checkSession, offerOffline } from "../../lib/offline-runtime";
+import { installSession } from "../../lib/session";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { ComposeForm } from "./ComposeForm";
@@ -52,7 +54,22 @@ const keep = (id: string, subject: string) =>
 		}),
 	);
 
-offerOffline({ sessionUrl: "/api/session", reauthenticate: () => {} });
+Object.assign(globalThis, { indexedDB });
+const originalChannel = globalThis.BroadcastChannel;
+globalThis.BroadcastChannel = class extends BroadcastChannel {
+	constructor(name: string) {
+		super(name);
+		this.unref();
+	}
+} as unknown as typeof globalThis.BroadcastChannel;
+installSession({
+	getToken: async () => null,
+	signOut: () => {},
+	signInUrl: "/",
+	stop: () => {},
+	sessionUrl: "/api/session",
+});
+globalThis.BroadcastChannel = originalChannel;
 
 let harness: DomHarness | undefined;
 let http: HttpMock | undefined;
@@ -81,7 +98,13 @@ function Composer() {
 
 const mount = (answer: (path: string) => unknown) => {
 	http = mockFetch((call) =>
-		call.path.endsWith("/config") ? { accounts: [account] } : answer(call.path),
+		call.path === "/api/session"
+			? new Response(JSON.stringify({ partitionKey: "P" }), {
+					headers: { "content-type": "application/json" },
+				})
+			: call.path.endsWith("/config")
+				? { accounts: [account] }
+				: answer(call.path),
 	);
 	harness = createDomHarness();
 	harness.renderApp(
@@ -99,36 +122,7 @@ const mount = (answer: (path: string) => unknown) => {
 const subject = (): string =>
 	harness?.query<HTMLInputElement>("input[data-subject-field]")?.value ?? "";
 
-it("loads the stored draft and keeps the entry when the first session check fails", async () => {
-	keep("draft-a", "Kept subject");
-	mount((path) =>
-		path === "/api/session"
-			? new Response(null, { status: 500 })
-			: draft("draft-a", "Saved subject"),
-	);
-	await checkSession().catch(() => undefined);
-	await harness?.waitFor(() => subject() !== "", "the draft opened");
-	assert.equal(subject(), "Saved subject");
-	assert.ok(window.sessionStorage.getItem("remit:unsaved-draft:draft-a"));
-});
-
-it("loads the stored draft and keeps the entry when the session check refuses", async () => {
-	keep("draft-a", "Kept subject");
-	mount((path) =>
-		path === "/api/session"
-			? new Response(null, { status: 401 })
-			: draft("draft-a", "Saved subject"),
-	);
-	assert.equal(await checkSession(), null);
-	await harness?.waitFor(() => subject() !== "", "the draft opened");
-	assert.equal(subject(), "Saved subject");
-	assert.ok(window.sessionStorage.getItem("remit:unsaved-draft:draft-a"));
-});
-
 it("gives another draft its own text when the first one's edits were taken", async () => {
-	const pinned = mockFetch(() => ({ partitionKey: "P" }));
-	await checkSession();
-	pinned.restore();
 	keep("draft-a", "Kept for a");
 	mount((path) =>
 		path.endsWith("/draft-a")
@@ -153,15 +147,4 @@ it("gives another draft its own text when the first one's edits were taken", asy
 		[],
 	);
 	assert.ok(window.sessionStorage.getItem("remit:unsaved-draft:draft-a"));
-});
-
-it("loads a draft with nothing kept while the session check never answers", async () => {
-	mount((path) =>
-		path === "/api/session"
-			? new Promise<never>(() => {})
-			: draft("draft-a", "Saved subject"),
-	);
-	void checkSession();
-	await harness?.waitFor(() => subject() !== "", "the draft opened");
-	assert.equal(subject(), "Saved subject");
 });

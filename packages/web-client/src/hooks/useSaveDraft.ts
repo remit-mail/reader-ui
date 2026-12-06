@@ -5,22 +5,7 @@ import {
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { ComposeSaveState } from "@remit/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-	useCallback,
-	useEffect,
-	useRef,
-	useState,
-	useSyncExternalStore,
-} from "react";
-import { useErrorBanners } from "../components/ui/error-banner-context";
-import { formatErrorDetail } from "../components/ui/error-banners.js";
-import {
-	afterSessionSettled,
-	getOfflineRuntime,
-	pinCheckSettled,
-	subscribePinnedPartition,
-	verifiedPartitionKey,
-} from "../lib/offline-runtime";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { registerUpdateBlocker } from "../lib/pwa-update";
 import { sessionStore } from "../lib/session-storage";
 
@@ -57,10 +42,6 @@ const composerPath = () => `${location.pathname}${location.search}`;
 const unsavedKey = (draft: string | undefined): string =>
 	`${UNSAVED}${draft ?? composerPath()}`;
 
-let scheduledSaves = 0;
-/** Saves waiting out their debounce; the renewal gate waits for them to fire. */
-export const scheduledSaveCount = (): number => scheduledSaves;
-
 interface Kept {
 	partitionKey: string;
 	edits: UnsavedEdits;
@@ -76,17 +57,25 @@ const keepUnsavedEdits = (
 	key: string,
 	partitionKey: string,
 	edits: UnsavedEdits,
-): void => {
+): (() => void) | undefined => {
 	const store = sessionStore();
-	if (!store) throw new Error("Session storage is unavailable");
-	store.setItem(key, JSON.stringify({ partitionKey, edits } satisfies Kept));
+	if (!store) return;
+	const value = JSON.stringify({ partitionKey, edits } satisfies Kept);
+	store.setItem(key, value);
+	return () => {
+		if (store.getItem(key) === value) store.removeItem(key);
+	};
 };
+
+export const hasUnsavedEdits = (draft: string | undefined): boolean =>
+	!!sessionStore()?.getItem(unsavedKey(draft));
 
 /** This draft's kept edits under the verified partition; another identity's are discarded. */
 export const takeUnsavedEdits = (
-	partitionKey: string,
+	partitionKey: string | null | undefined,
 	draft: string | undefined,
 ): UnsavedEdits | undefined => {
+	if (!partitionKey) return;
 	const store = sessionStore();
 	const key = unsavedKey(draft);
 	const raw = store?.getItem(key);
@@ -97,23 +86,8 @@ export const takeUnsavedEdits = (
 	return undefined;
 };
 
-export const hasUnsavedEdits = (draft: string | undefined): boolean =>
-	Boolean(sessionStore()?.getItem(unsavedKey(draft)));
-
-/** Without the runtime, whether the first session check has settled. */
-export const usePinCheckSettled = (): boolean =>
-	useSyncExternalStore(subscribePinnedPartition, pinCheckSettled);
-
-/** The partition key once the offline runtime has verified it, or without it the pinned one. */
-export const useVerifiedPartitionKey = (): string | undefined => {
-	const runtime = getOfflineRuntime();
-	return useSyncExternalStore(
-		runtime?.subscribe ?? subscribePinnedPartition,
-		verifiedPartitionKey,
-	);
-};
-
 interface UseSaveDraftOptions {
+	partitionKey?: string | null;
 	outboxMessageId?: string;
 	onDraftCreated: (id: string) => void;
 }
@@ -163,6 +137,7 @@ const settled = (promise: Promise<unknown>): Promise<void> =>
 	);
 
 export const useSaveDraft = ({
+	partitionKey,
 	outboxMessageId,
 	onDraftCreated,
 }: UseSaveDraftOptions) => {
@@ -175,9 +150,7 @@ export const useSaveDraft = ({
 			mounted.current = false;
 		};
 	}, []);
-	const { pushError } = useErrorBanners();
-	// The one pending step of a scheduled save: its debounce, then its wait for
-	// the first session check. Both outlive the form.
+	// Debounced saves can outlive a closed composer.
 	const cancelPending = useRef<(() => void) | undefined>(undefined);
 	const scheduledBlocker = useRef<(() => void) | undefined>(undefined);
 	const cancelScheduledSave = useCallback(() => {
@@ -218,45 +191,35 @@ export const useSaveDraft = ({
 		...outboxDetailOperationsUpdateOutboxMessageMutation(),
 	});
 
+	const stash = useCallback(
+		(data: DraftData) => {
+			if (!partitionKey) return;
+			const key = unsavedKey(targetIdRef.current);
+			const {
+				toAddresses,
+				ccAddresses,
+				bccAddresses,
+				subject,
+				textBody,
+				htmlBody,
+			} = data;
+			return keepUnsavedEdits(key, partitionKey, {
+				toAddresses,
+				ccAddresses,
+				bccAddresses,
+				subject,
+				textBody,
+				htmlBody,
+			});
+		},
+		[partitionKey],
+	);
+
 	const executeSave = useCallback(
-		async (data: DraftData) => {
+		async (data: DraftData, acknowledge?: () => void) => {
 			setSaveState(SAVING);
 			setSaveError(null);
-
 			const targetId = targetIdRef.current;
-			const partitionKey = verifiedPartitionKey();
-			const unsaved = partitionKey && unsavedKey(targetId);
-			if (unsaved) {
-				const {
-					toAddresses,
-					ccAddresses,
-					bccAddresses,
-					subject,
-					textBody,
-					htmlBody,
-				} = data;
-				// A full or unavailable store never stops a save the server would accept.
-				await Promise.resolve()
-					.then(() =>
-						keepUnsavedEdits(unsaved, partitionKey, {
-							toAddresses,
-							ccAddresses,
-							bccAddresses,
-							subject,
-							textBody,
-							htmlBody,
-						}),
-					)
-					.catch((error: unknown) => {
-						pushError({
-							title: "Edits won't survive a sign-in",
-							detail:
-								formatErrorDetail(error) ??
-								"The edits could not be kept in this tab.",
-							error,
-						});
-					});
-			}
 			if (targetId) {
 				const result = await updateMutation.mutateAsync({
 					path: { outboxMessageId: targetId },
@@ -271,7 +234,7 @@ export const useSaveDraft = ({
 						references: data.references,
 					},
 				});
-				if (unsaved) sessionStore()?.removeItem(unsaved);
+				acknowledge?.();
 				setSaveState(SAVED);
 				return result;
 			}
@@ -282,7 +245,7 @@ export const useSaveDraft = ({
 					sendImmediately: false,
 				},
 			});
-			if (unsaved) sessionStore()?.removeItem(unsaved);
+			acknowledge?.();
 			targetIdRef.current = result.outboxMessageId;
 			// Persist after close, but do not navigate back into the closed form.
 			if (mounted.current) onDraftCreated(result.outboxMessageId);
@@ -296,7 +259,6 @@ export const useSaveDraft = ({
 			createMutation.mutateAsync,
 			updateMutation.mutateAsync,
 			onDraftCreated,
-			pushError,
 			queryClient,
 		],
 	);
@@ -306,10 +268,10 @@ export const useSaveDraft = ({
 	// them racing while the draft has no id yet each create one.
 	const writesRef = useRef<Promise<void>>(Promise.resolve());
 	const enqueueSave = useCallback(
-		(data: DraftData) => {
+		(data: DraftData, acknowledge?: () => void) => {
 			const release = registerUpdateBlocker(() => true);
 			const write = writesRef.current
-				.then(() => executeSave(data))
+				.then(() => executeSave(data, acknowledge))
 				.finally(release);
 			writesRef.current = settled(write);
 			return write;
@@ -334,13 +296,10 @@ export const useSaveDraft = ({
 			setSaveState((current) =>
 				current.status === "unsaved" ? IDLE : current,
 			);
-			scheduledSaves++;
-			const releaseBlocker = registerUpdateBlocker(() => true);
-			scheduledBlocker.current = () => {
-				scheduledSaves--;
-				releaseBlocker();
-			};
+			const acknowledge = stash(data);
+			scheduledBlocker.current = registerUpdateBlocker(() => true);
 			const write = () => {
+				cancelPending.current = undefined;
 				const release = scheduledBlocker.current;
 				scheduledBlocker.current = undefined;
 				const targetId = targetIdRef.current;
@@ -348,21 +307,17 @@ export const useSaveDraft = ({
 					release?.();
 					return;
 				}
-				const saving = enqueueSave(data);
+				const saving = enqueueSave(data, acknowledge);
 				release?.();
 				saving.catch((error: unknown) => {
 					setSaveError(error);
 					setSaveState(SAVE_FAILED);
 				});
 			};
-			// The count and the blocker stay held until the write starts, so a
-			// renewal keeps waiting for it.
-			const timer = setTimeout(() => {
-				cancelPending.current = afterSessionSettled(write);
-			}, 2000);
+			const timer = setTimeout(write, 2000);
 			cancelPending.current = () => clearTimeout(timer);
 		},
-		[enqueueSave, cancelScheduledSave],
+		[enqueueSave, cancelScheduledSave, stash],
 	);
 
 	// Whoever asks for this is acting on the draft right now and owns the
@@ -372,7 +327,7 @@ export const useSaveDraft = ({
 	const saveImmediately = useCallback(
 		(data: DraftData): Promise<ImmediateSave> => {
 			cancelScheduledSave();
-			return enqueueSave(data)
+			return enqueueSave(data, stash(data))
 				.then(
 					(result): ImmediateSave => ({
 						outcome: "saved",
@@ -384,7 +339,7 @@ export const useSaveDraft = ({
 					return { outcome: "failed", error };
 				});
 		},
-		[enqueueSave, cancelScheduledSave],
+		[enqueueSave, cancelScheduledSave, stash],
 	);
 
 	// Called with an id, the entry is closed to autosave for good. Sending and

@@ -44,9 +44,6 @@ export const Refused: Story = {
 			{ timeout: 5000 },
 		);
 		await expect(banner).toHaveTextContent("tenant-mismatch");
-		await expect(
-			within(banner).queryByRole("button", { name: "Sign in again" }),
-		).toBeNull();
 		reachable = true;
 		await userEvent.click(
 			within(banner).getByRole("button", { name: "Retry" }),

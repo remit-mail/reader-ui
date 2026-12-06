@@ -4,14 +4,12 @@ import pMap from "p-map";
 import { useCallback, useEffect, useRef } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { buildMutationErrorBanner } from "../components/ui/error-banners";
-import { isAbortError, isUnauthenticated } from "../lib/error-classifier";
-import { escalate } from "../lib/escalate";
+import { isAbortError } from "../lib/error-classifier";
 import {
 	HOT_POLL_INTERVAL_MS,
 	isHotSyncWindowActive,
 	subscribeHotSyncWindow,
 } from "../lib/hot-sync-window";
-import { getOfflineRuntime, sessionUnverified } from "../lib/offline-runtime";
 import type { SyncRoundTracker } from "../lib/sync-round-tracker";
 import { getRuntimeConfig } from "../runtime-config";
 
@@ -153,16 +151,12 @@ export const __resetStaleAccountSyncGuard = (): void => {
 export const __peekStaleAccountSyncGuard = (): ReadonlySet<string> =>
 	polledAccountIds;
 
-/** Release the per-account guard and preserve confirmed authentication refusals. */
+/** Release the per-account guard when a request fails. */
 export const handleBackgroundSyncFailure = (
 	accountId: string,
 	error: unknown,
 ): void => {
 	polledAccountIds.delete(accountId);
-	if (isUnauthenticated(error)) {
-		escalate(error);
-		return;
-	}
 	console.warn("[remit] background mailbox sync failed", {
 		accountId,
 		error,
@@ -193,7 +187,6 @@ export const useStaleAccountSync = (
 		(accountId: string, error: unknown) => {
 			if (isAbortError(error)) return;
 			handleBackgroundSyncFailure(accountId, error);
-			if (isUnauthenticated(error)) return;
 			const email = accountsRef.current.find(
 				(account) => account.accountId === accountId,
 			)?.email;
@@ -216,7 +209,7 @@ export const useStaleAccountSync = (
 		const controller = new AbortController();
 		const { signal } = controller;
 		const runPoll = (accountIds: string[]) => {
-			if (signal.aborted || !navigator.onLine || sessionUnverified()) return;
+			if (signal.aborted || !navigator.onLine) return;
 			lastPollAt = Date.now();
 			const ids = selectPollableAccountIds(accountIds, inFlight);
 			if (ids.length === 0) return;
@@ -258,7 +251,7 @@ export const useStaleAccountSync = (
 				timeoutId = setTimeout(tick, currentPollIntervalMs());
 				return;
 			}
-			// Hidden: don't reschedule. `handleVisibilityChange` resumes the loop
+			// Hidden: don't reschedule. `resumeVisible` resumes the loop
 			// (with an immediate catch-up poll if one is due) once the tab is
 			// visible again. A hot window running out while the tab is away costs
 			// nothing — there is nobody watching a list to keep current.
@@ -283,16 +276,6 @@ export const useStaleAccountSync = (
 			timeoutId = setTimeout(tick, lastPollAt + intervalMs - now);
 		};
 
-		const handleVisibilityChange = () => {
-			if (document.visibilityState !== "visible") return;
-			const runtime = getOfflineRuntime();
-			if (runtime) {
-				void runtime.verify().then((verified) => {
-					if (verified) resumeVisible();
-				});
-			} else resumeVisible();
-		};
-
 		// A press opens the hot window, but this loop may already be asleep on a
 		// long ambient interval — reschedule onto the hot one rather than sit
 		// out the rest of that wait. The press has just triggered its own sync,
@@ -307,28 +290,15 @@ export const useStaleAccountSync = (
 		};
 
 		timeoutId = setTimeout(tick, currentPollIntervalMs());
-		document.addEventListener("visibilitychange", handleVisibilityChange);
-		const handleReconnect = () => {
-			const runtime = getOfflineRuntime();
-			if (runtime) {
-				void runtime.verify().then((verified) => {
-					if (verified) poll();
-				});
-			} else poll();
-		};
-		const handleVerified = () => {
-			poll();
-		};
-		window.addEventListener("online", handleReconnect);
-		window.addEventListener("remit:session-settled", handleVerified);
+		document.addEventListener("visibilitychange", resumeVisible);
+		window.addEventListener("online", poll);
 		const unsubscribeHotWindow = subscribeHotSyncWindow(handleHotWindow);
 
 		return () => {
 			controller.abort();
 			if (timeoutId !== undefined) clearTimeout(timeoutId);
-			document.removeEventListener("visibilitychange", handleVisibilityChange);
-			window.removeEventListener("online", handleReconnect);
-			window.removeEventListener("remit:session-settled", handleVerified);
+			document.removeEventListener("visibilitychange", resumeVisible);
+			window.removeEventListener("online", poll);
 			unsubscribeHotWindow();
 		};
 	}, [stableKey, tracker, onFailure]);

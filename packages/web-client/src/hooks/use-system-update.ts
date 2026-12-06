@@ -37,7 +37,6 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { escalate } from "../lib/escalate";
 import {
 	appliesSchemaMigration,
 	type CheckPress,
@@ -215,7 +214,6 @@ export function useSystemUpdate(): SelfUpdateApi {
 			.catch((error: unknown) => {
 				// The request never reached the seam, so nothing is coming. Say so
 				// where the press was made instead of reverting to the old verdict.
-				escalate(error);
 				setCheckPress(null);
 				setCheckFailure(checkRequestFailureReason(error));
 			});

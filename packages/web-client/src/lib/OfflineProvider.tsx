@@ -1,12 +1,6 @@
 import { Banner, Button, ConfirmDialog } from "@remit/ui";
 import type { QueryClient } from "@tanstack/react-query";
-import {
-	type FC,
-	type ReactNode,
-	useEffect,
-	useState,
-	useSyncExternalStore,
-} from "react";
+import { type FC, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { OfflineChoice } from "./offline-choice";
 import type { OfflineRuntime } from "./offline-runtime";
@@ -23,47 +17,21 @@ export const OfflineProvider = ({
 	gate: FC<{ children: ReactNode }>;
 	children: ReactNode;
 }) => {
-	const state = useSyncExternalStore(runtime.subscribe, runtime.snapshot);
-	const [startup, setStartup] = useState<"pending" | "ready" | "failed">(
-		"pending",
-	);
+	const [startupFailed, setStartupFailed] = useState(false);
 	useEffect(() => {
-		void runtime
-			.start(client)
-			.then(() => setStartup("ready"))
-			.catch(() => {
-				setStartup("failed");
-			});
+		void runtime.start(client).catch(() => setStartupFailed(true));
 	}, [runtime, client]);
-	if (startup === "pending") return null;
-	if (startup === "failed")
+	if (startupFailed)
 		return (
 			<OfflineStartupFailure
-				onRemove={() => {
-					return runtime.removeDownloadsAndReload();
-				}}
+				onRemove={() => runtime.removeDownloadsAndReload()}
 			/>
 		);
-	if (!isAppNavigation(new URL(window.location.href)))
-		return <Gate>{children}</Gate>;
-	if (!state.partition)
-		return (
-			<Gate>
-				<VerifyAuthenticatedSession runtime={runtime} />
-			</Gate>
-		);
-	return children;
-};
-
-const VerifyAuthenticatedSession = ({
-	runtime,
-}: {
-	runtime: OfflineRuntime;
-}) => {
-	useEffect(() => {
-		void runtime.verify();
-	}, [runtime]);
-	return null;
+	return isAppNavigation(new URL(window.location.href)) ? (
+		children
+	) : (
+		<Gate>{children}</Gate>
+	);
 };
 
 export function OfflineStartupFailure({

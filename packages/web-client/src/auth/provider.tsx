@@ -6,7 +6,7 @@ import {
 	useMemo,
 } from "react";
 
-import { signOutAndWipe } from "../lib/offline-runtime";
+import { signOut } from "../lib/session";
 
 /**
  * The auth-integration seam. A deployment composes the web client against
@@ -32,13 +32,15 @@ export const navigateToSignIn = (): void => {
 };
 
 export interface AuthProvider {
-	/** Host renewal navigation; must never revoke the login session. */
-	reauthenticate: () => void | Promise<void>;
+	/** Access renewal leaves once through the login session. */
+	renewOnce?: () => boolean;
+	/** Provider logout action used on an automatic session refusal. */
+	signOut?: () => void | Promise<void>;
+	signInUrl?: string;
 	/** Called once at boot, before render, to initialize the identity SDK. */
 	configure(): void;
 	/**
-	 * The current session's bearer token. The API interceptor and the raw content
-	 * fetch read it through here, so the identity SDK stays inside the provider.
+	 * The current session's bearer token. The session facade reads it here, so the identity SDK stays inside the provider.
 	 *
 	 * `null` means this deployment has no identity to present — no identity system
 	 * is composed, or none is configured — and the request is expected to travel
@@ -47,8 +49,6 @@ export interface AuthProvider {
 	 * that cannot be authenticated must not be sent.
 	 */
 	getToken(): Promise<string | null>;
-	/** Drop any cached token so the next `getToken` re-mints. */
-	resetToken(): void;
 	/** Identity context that must also exist during remembered offline reading. */
 	Provider?: FC<{ children: ReactNode }>;
 	/** Online-only gate that renders children once a session is established. */
@@ -66,10 +66,8 @@ export interface AuthProvider {
  * render, a harness) degrades to "signed out" instead of crashing.
  */
 export const noneAuthProvider: AuthProvider = {
-	reauthenticate: navigateToSignIn,
 	configure: () => {},
 	getToken: async () => null,
-	resetToken: () => {},
 	Account: ({ fallback = null }) => <>{fallback}</>,
 };
 
@@ -90,7 +88,7 @@ export const AuthProviderProvider = ({
 					{(account) =>
 						children({
 							...account,
-							signOut: () => signOutAndWipe(account.signOut),
+							signOut: () => signOut(value.signOut ?? account.signOut),
 						})
 					}
 				</value.Account>

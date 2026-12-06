@@ -4,7 +4,6 @@ import { encapsulatedParts } from "@remit/data-ports/message-parts";
 import { type AttachmentDownloadState, AttachmentList } from "@remit/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { useAuthProvider } from "../../auth/provider";
 import {
 	attachmentFailureContent,
 	attachmentReportUrl,
@@ -47,7 +46,6 @@ export const MessageAttachments = ({
 	hasAttachment = false,
 	className,
 }: MessageAttachmentsProps) => {
-	const { getToken } = useAuthProvider();
 	const queryClient = useQueryClient();
 	const [downloads, setDownloads] = useState<
 		Record<string, AttachmentDownloadState>
@@ -73,31 +71,25 @@ export const MessageAttachments = ({
 	const fetchThroughRefreshedDescribe = (
 		attachment: MessageAttachment,
 	): Promise<Blob> =>
-		fetchAttachment(
-			attachment.contentUrl,
-			getToken,
-			attachment.contentType,
-		).catch((error: unknown): Promise<Blob> => {
-			if (!isRepairableByRefetch(extractAttachmentFailureReason(error))) {
-				throw error;
-			}
-			return queryClient
-				.fetchQuery({ ...describeOptions, staleTime: 0 })
-				.then((refreshed) => {
-					const renewed = selectMessageAttachments(refreshed.bodyParts).find(
-						(candidate) => candidate.bodyPartId === attachment.bodyPartId,
-					);
-					if (!renewed)
-						throw new Error(
-							"The attachment is no longer listed on this message.",
+		fetchAttachment(attachment.contentUrl, attachment.contentType).catch(
+			(error: unknown): Promise<Blob> => {
+				if (!isRepairableByRefetch(extractAttachmentFailureReason(error))) {
+					throw error;
+				}
+				return queryClient
+					.fetchQuery({ ...describeOptions, staleTime: 0 })
+					.then((refreshed) => {
+						const renewed = selectMessageAttachments(refreshed.bodyParts).find(
+							(candidate) => candidate.bodyPartId === attachment.bodyPartId,
 						);
-					return fetchAttachment(
-						renewed.contentUrl,
-						getToken,
-						renewed.contentType,
-					);
-				});
-		});
+						if (!renewed)
+							throw new Error(
+								"The attachment is no longer listed on this message.",
+							);
+						return fetchAttachment(renewed.contentUrl, renewed.contentType);
+					});
+			},
+		);
 
 	const setState = (id: string, state: AttachmentDownloadState) =>
 		setDownloads((current) => ({ ...current, [id]: state }));

@@ -66,7 +66,8 @@ export const observeServerBuild = (
 export const installPwaUpdateCoordinator = (
 	pendingWrites: () => boolean,
 	sink: Telemetry = noopTelemetry,
-): void => {
+	signal?: AbortSignal,
+): Promise<void> | undefined => {
 	telemetry = sink;
 	registerUpdateBlocker(pendingWrites);
 	if (!("serviceWorker" in navigator)) return;
@@ -121,38 +122,50 @@ export const installPwaUpdateCoordinator = (
 			reportPwaWarning(error);
 		});
 	};
-	sw.addEventListener("message", (event) => {
-		if (event.data === SHELL_VERSION)
-			event.ports[0]?.postMessage(shellCacheName(APP_SHA, APP_BUILD_TIME));
-		if (event.data === RELEASE_UPDATE) release();
-		if (event.data === COMMIT_UPDATE) {
-			const safe = prepared && canUpdate();
+	sw.addEventListener(
+		"message",
+		(event) => {
+			if (event.data === SHELL_VERSION)
+				event.ports[0]?.postMessage(shellCacheName(APP_SHA, APP_BUILD_TIME));
+			if (event.data === RELEASE_UPDATE) release();
+			if (event.data === COMMIT_UPDATE) {
+				const safe = prepared && canUpdate();
+				if (safe) {
+					clearTimeout(lease);
+				}
+				event.ports[0]?.postMessage(safe);
+				return;
+			}
+			if (event.data !== PREPARE_UPDATE) return;
+			const safe = canUpdate();
 			if (safe) {
+				prepared = true;
+				// Hold user edits while the worker collects the other tabs' votes.
+				document.documentElement.inert = true;
 				clearTimeout(lease);
+				lease = setTimeout(release, 5000);
 			}
 			event.ports[0]?.postMessage(safe);
-			return;
-		}
-		if (event.data !== PREPARE_UPDATE) return;
-		const safe = canUpdate();
-		if (safe) {
-			prepared = true;
-			// Hold user edits while the worker collects the other tabs' votes.
-			document.documentElement.inert = true;
-			clearTimeout(lease);
-			lease = setTimeout(release, 5000);
-		}
-		event.ports[0]?.postMessage(safe);
-	});
-	sw.addEventListener("controllerchange", () => {
-		sw.controller?.postMessage(CLEAN_SHELL_CACHES);
-		recoverSafely();
-	});
+		},
+		{ signal },
+	);
+	sw.addEventListener(
+		"controllerchange",
+		() => {
+			sw.controller?.postMessage(CLEAN_SHELL_CACHES);
+			recoverSafely();
+		},
+		{ signal },
+	);
 	let serverBuild: unknown;
-	window.addEventListener("remit:server-build", (event) => {
-		serverBuild = (event as CustomEvent).detail;
-		if (registered) observeServerBuild(serverBuild, registered);
-	});
+	window.addEventListener(
+		"remit:server-build",
+		(event) => {
+			serverBuild = (event as CustomEvent).detail;
+			if (registered) observeServerBuild(serverBuild, registered);
+		},
+		{ signal },
+	);
 	const check = () => {
 		// First installation activates itself; there is no old worker to replace.
 		if (registered?.active?.state === "activated")
@@ -160,13 +173,17 @@ export const installPwaUpdateCoordinator = (
 		recoverSafely();
 	};
 	let chunkFailed = false;
-	window.addEventListener("vite:preloadError", (event) => {
-		event.preventDefault();
-		chunkFailed = true;
-		if (registered)
-			void registered.update().then(check).catch(reportPwaWarning);
-	});
-	void sw
+	window.addEventListener(
+		"vite:preloadError",
+		(event) => {
+			event.preventDefault();
+			chunkFailed = true;
+			if (registered)
+				void registered.update().then(check).catch(reportPwaWarning);
+		},
+		{ signal },
+	);
+	return sw
 		.register("/sw.js", { scope: "/", updateViaCache: "none" })
 		.then((registration) => {
 			registered = registration;
@@ -174,34 +191,48 @@ export const installPwaUpdateCoordinator = (
 				const installing = registration.installing;
 				if (!installing) return;
 				let installed = false;
-				installing.addEventListener("statechange", () => {
-					if (installing.state === "installed") installed = true;
-					if (installing.state === "redundant" && !installed)
-						reportPwaWarning(new Error("Service worker installation failed"));
-					check();
-				});
+				installing.addEventListener(
+					"statechange",
+					() => {
+						if (installing.state === "installed") installed = true;
+						if (installing.state === "redundant" && !installed)
+							reportPwaWarning(new Error("Service worker installation failed"));
+						check();
+					},
+					{ signal },
+				);
 			};
 			watchInstall();
 			observeServerBuild(serverBuild, registration);
 			if (chunkFailed)
 				void registration.update().then(check).catch(reportPwaWarning);
 			sw.controller?.postMessage(CLEAN_SHELL_CACHES);
-			check();
-			registration.addEventListener("updatefound", watchInstall);
+			registration.addEventListener("updatefound", watchInstall, { signal });
 			let timer: ReturnType<typeof setInterval> | undefined;
 			const resume = () => {
 				clearInterval(timer);
 				check();
 				timer = setInterval(check, 5000);
 			};
-			resume();
-			window.addEventListener("pagehide", () => {
+			const pause = () => {
 				clearInterval(timer);
 				release();
-			});
-			window.addEventListener("pageshow", (event) => {
-				if (event.persisted) resume();
-			});
+			};
+			const abort = () => {
+				reloaded = true;
+				pause();
+			};
+			signal?.addEventListener("abort", abort, { once: true });
+			if (signal?.aborted) abort();
+			else resume();
+			window.addEventListener("pagehide", pause, { signal });
+			window.addEventListener(
+				"pageshow",
+				(event) => {
+					if (event.persisted) resume();
+				},
+				{ signal },
+			);
 		})
 		.catch(reportPwaWarning);
 };

@@ -1,6 +1,5 @@
 import { CircleAlert, X } from "@remit/ui/icons";
 import { useState } from "react";
-import { useAuthProvider } from "../../auth/provider";
 import {
 	contentForReason,
 	extractFallbackDetail,
@@ -12,7 +11,7 @@ interface MessageBodyErrorBannerProps {
 	onRetry?: () => void;
 }
 
-/** Inline content failures; only confirmed authentication refusals offer renewal. */
+/** Inline content failures. */
 export const MessageBodyErrorBanner = ({
 	error,
 	onRetry,
@@ -21,7 +20,6 @@ export const MessageBodyErrorBanner = ({
 	const fallback = extractFallbackDetail(error);
 	const { title, detail } = contentForReason(reason, fallback);
 	const [dismissed, setDismissed] = useState(false);
-	const { reauthenticate } = useAuthProvider();
 
 	if (dismissed) return null;
 
@@ -41,15 +39,6 @@ export const MessageBodyErrorBanner = ({
 				<p className="text-fg-muted mt-1 break-words">{detail}</p>
 			</div>
 			<div className="flex shrink-0 items-center gap-3">
-				{reason === "auth" && (
-					<button
-						type="button"
-						onClick={() => void reauthenticate()}
-						className="text-sm font-medium text-accent hover:underline"
-					>
-						Sign in again
-					</button>
-				)}
 				{onRetry && (
 					<button
 						type="button"

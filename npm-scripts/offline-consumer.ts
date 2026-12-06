@@ -32,8 +32,6 @@ interface Controls {
 	imageProxyRequests: string[];
 	renewals: string[];
 	setLapsed(on: boolean): void;
-	lapsedSessionChecks(): number;
-	draftSubject(): string;
 	draftText(): string;
 	slowImageRequested: Promise<void>;
 	releaseSlowImage(): void;
@@ -174,7 +172,7 @@ export async function testBackgroundRefresh(
 		);
 		assert.deepEqual(await inboxRecords(), [inboxRecord]);
 		await page.goto(`${origin}/downloads`);
-		await page.waitForFunction(() => window.pwaTest.offline()?.state.verified);
+		await page.waitForFunction(() => window.pwaTest.offline()?.state.partition);
 
 		setMessages("refresh-mail");
 		await run();
@@ -256,9 +254,7 @@ export async function testBackgroundRefresh(
 
 		const peer = await context.newPage();
 		await peer.goto(`${origin}/settings/advanced`);
-		await peer.waitForFunction(() => window.pwaTest.offline()?.state.verified);
-		const verify = () =>
-			peer.evaluate(() => window.pwaTest.offline()!.verify());
+		await peer.waitForFunction(() => window.pwaTest.offline()?.state.partition);
 		setMessages("late-mail");
 		// The opt-out lives beside the choice; a refresh already running
 		// finishes its one batch, and the unregistered sync stops the next.
@@ -272,7 +268,6 @@ export async function testBackgroundRefresh(
 				await route.continue();
 			},
 		});
-		assert.equal(await verify(), true);
 		await waitForTag(peer, false);
 		console.log(
 			"Chromium background refresh OK: offline reload of inbox, thread and body, no query snapshot, 404 then 200, 401 and opt-out.",
@@ -394,7 +389,6 @@ const readStore = (page: Page, readingKey?: string) =>
 			const read = await new Promise<{
 				keys: string[];
 				partition?: Partition;
-				epoch?: string;
 				refreshOff?: boolean;
 				reading?: { body: string; type: string };
 			}>((resolve, reject) => {
@@ -402,14 +396,12 @@ const readStore = (page: Page, readingKey?: string) =>
 				const data = tx.objectStore("data");
 				const keys = data.getAllKeys();
 				const partition = data.get("partition");
-				const epoch = data.get("epoch");
 				const refreshOff = data.get("refresh-off");
 				const reading = readingKey ? data.get(readingKey) : undefined;
 				tx.oncomplete = () =>
 					resolve({
 						keys: keys.result.map(String),
 						partition: partition.result,
-						epoch: epoch.result,
 						refreshOff: refreshOff.result,
 						reading: reading?.result,
 					});
@@ -435,20 +427,15 @@ const savedReading = async (page: Page, key: string, text: string) => {
 	}
 	assert.fail(`${key} never contained ${text}; last body read: ${body}`);
 };
-const priorRecords = (
-	prior: Partition,
-	epoch = prior.epoch,
-): [string, unknown][] => [
+const priorRecords = (prior: Partition): [string, unknown][] => [
 	["partition", prior],
-	["epoch", epoch],
 	[`api:${prior.generation}:/api/mailboxes`, { body: "[]" }],
 	[`part:${prior.generation}:/content/prior`, { mime: "text/plain" }],
 	[`external-image:${prior.generation}:x`, "image bytes"],
 	["refresh-off", true],
 ];
 const assertUpgraded = async (page: Page, prior: Partition) => {
-	const { keys, partition, epoch, refreshOff, caches, memory } =
-		await readStore(page);
+	const { keys, partition, caches, memory } = await readStore(page);
 	assert.deepEqual(
 		keys.filter((key) => key.includes(prior.generation)),
 		[],
@@ -461,8 +448,6 @@ const assertUpgraded = async (page: Page, prior: Partition) => {
 	);
 	assert.equal(partition?.format, OFFLINE_FORMAT);
 	assert.notEqual(partition?.generation, prior.generation);
-	assert.equal(epoch, partition?.epoch);
-	assert.notEqual(epoch, prior.epoch);
 	assert.deepEqual(
 		caches.filter((name) => name.includes(prior.generation)),
 		[],
@@ -492,8 +477,6 @@ export async function testOfflineReading(
 	let context = await launch();
 	try {
 		let page = await context.newPage();
-		const sessionStatus = () =>
-			page.evaluate(() => window.pwaTest.offline()?.snapshot().session?.status);
 		await page.addInitScript(() => {
 			Object.defineProperty(navigator.storage, "persist", {
 				async value() {
@@ -527,7 +510,6 @@ export async function testOfflineReading(
 			key: "tenant-a",
 			generation: "prior-generation",
 			format: OFFLINE_FORMAT - 1,
-			epoch: "prior-epoch",
 		};
 		// The browser answered Yes before its downloads were seeded.
 		await recovery.evaluate(() => {
@@ -544,143 +526,38 @@ export async function testOfflineReading(
 		});
 		const bootRequest = recovery.waitForRequest(sessionUrl);
 		await recovery.reload();
-		const boot = await bootRequest;
+		await bootRequest;
 		assert.equal(
 			await recovery.evaluate(() => window.pwaTest.offline()?.state.partition),
 			undefined,
 		);
-		await context.setOffline(true);
-		await recovery.waitForFunction(
-			() => window.pwaTest.offline()?.snapshot().session?.status === "offline",
-		);
-		await recovery.evaluate(() => {
-			window.addEventListener(
-				"online",
-				() => {
-					document.documentElement.dataset.reconnected = "yes";
-				},
-				{ once: true },
-			);
-		});
-		await context.setOffline(false);
-		await recovery.waitForFunction(
-			() => document.documentElement.dataset.reconnected === "yes",
-		);
-		assert.equal(sessionRequests, 1, "reconnect waits for the boot check");
-		const freshResponse = recovery.waitForResponse(
-			(response) =>
-				response.url() === sessionUrl && response.request() !== boot,
-		);
+		await recovery
+			.getByRole("checkbox", { name: /Make email available offline/ })
+			.waitFor();
+		assert.equal(sessionRequests, 1);
+		const bootResponse = recovery.waitForResponse(sessionUrl);
 		releaseBoot.resolve();
-		assert.equal((await freshResponse).status(), 200);
+		assert.equal((await bootResponse).status(), 200);
 		await recovery.waitForFunction(
-			() => !!window.pwaTest?.offline()?.state.verified,
+			() => !!window.pwaTest?.offline()?.state.partition,
 		);
 		await assertUpgraded(recovery, prior);
-		await recovery
-			.getByRole("button", { name: "Remove downloads", exact: true })
-			.waitFor();
-		assert.equal(
-			await recovery.evaluate(() => localStorage.getItem("remit:offline")),
-			"yes",
-			"the choice survives the wipe and the reload",
-		);
-		assert.equal(
-			await recovery.getByText("make your email available offline").count(),
-			0,
-		);
-		assert.equal(sessionRequests, 2, "reconnect makes one fresh session check");
-		assert.equal(
-			await recovery.evaluate(
-				() => window.pwaTest.offline()?.snapshot().session?.status,
-			),
-			"ready",
-		);
-		await context.setOffline(true);
-		await recovery.waitForFunction(
-			() => window.pwaTest.offline()?.snapshot().session?.status === "offline",
-		);
-		assert.equal(
-			await recovery.evaluate(
-				() => window.pwaTest.offline()?.snapshot().verified,
-			),
-			false,
-		);
 		await recovery.close();
-		await context.setOffline(false);
-		// A lower format number leaves this format's tabs verified; a higher one revokes them.
-		const listener = await context.newPage();
-		await listener.goto(`${origin}/settings/advanced`);
-		await listener.waitForFunction(
-			() => !!window.pwaTest?.offline()?.state.verified,
-		);
-		const poster = await context.newPage();
-		await poster.goto(`${origin}/settings/advanced`);
-		const post = (format: number) =>
-			poster.evaluate((format) => {
-				const channel = new BroadcastChannel("remit-offline");
-				channel.postMessage(format);
-				channel.close();
-			}, format);
-		// Same-origin delivery follows creation order: the runtime's channel hears it first.
-		const probe = await listener.evaluateHandle(() => {
-			const channel = new BroadcastChannel("remit-offline");
-			return {
-				delivered: new Promise<void>((resolve) => {
-					channel.onmessage = () => {
-						channel.close();
-						resolve();
-					};
-				}),
-			};
-		});
-		await post(OFFLINE_FORMAT);
-		await probe.evaluate(({ delivered }) => delivered);
-		assert.equal(
-			await listener.evaluate(() => window.pwaTest.offline()?.state.verified),
-			true,
-		);
-		await post(OFFLINE_FORMAT + 1);
-		await listener.waitForFunction(
-			() => !window.pwaTest.offline()?.state.partition,
-		);
-		await poster.close();
-		await listener.close();
-		// A wipe stopped after its epoch write finishes on the next boot.
-		const crashed = await context.newPage();
-		await crashed.goto(`${origin}/settings/advanced`);
-		const interrupted: Partition = {
-			...prior,
-			generation: "interrupted-generation",
-		};
-		await seedStore(
-			crashed,
-			priorRecords(interrupted, "rotated-epoch"),
-			contentCache(interrupted),
-		);
-		await crashed.reload();
-		await crashed.waitForFunction(
-			() => !!window.pwaTest?.offline()?.state.verified,
-		);
-		await assertUpgraded(crashed, interrupted);
-		await crashed.close();
 		// A newer format is left untouched behind the existing startup error.
 		const newer = await context.newPage();
 		await newer.goto(`${origin}/settings/advanced`);
 		await newer.waitForFunction(
-			() => !!window.pwaTest?.offline()?.state.verified,
+			() => !!window.pwaTest?.offline()?.state.partition,
 		);
 		const future: Partition = {
 			key: "tenant-a",
 			generation: "newer-generation",
 			format: OFFLINE_FORMAT + 1,
-			epoch: "newer-epoch",
 		};
 		await seedStore(
 			newer,
 			[
 				["partition", future],
-				["epoch", future.epoch],
 				[`api:${future.generation}:/api/mailboxes`, { newer: true }],
 			],
 			contentCache(future),
@@ -693,8 +570,8 @@ export async function testOfflineReading(
 			.waitFor();
 		const opened = await readStore(newer);
 		assert.deepEqual(
-			[opened.keys, opened.partition, opened.epoch, opened.caches],
-			[seeded.keys, seeded.partition, seeded.epoch, seeded.caches],
+			[opened.keys, opened.partition, opened.caches],
+			[seeded.keys, seeded.partition, seeded.caches],
 		);
 		const seededCache = await newer.evaluate(
 			async (cache) =>
@@ -712,7 +589,7 @@ export async function testOfflineReading(
 				.click(),
 		]);
 		await newer.waitForFunction(
-			() => !!window.pwaTest?.offline()?.state.verified,
+			() => !!window.pwaTest?.offline()?.state.partition,
 		);
 		await newer.close();
 		const installed = await context.newPage();
@@ -740,7 +617,7 @@ export async function testOfflineReading(
 		await page.waitForFunction(
 			() =>
 				!!navigator.serviceWorker.controller &&
-				!!window.pwaTest.offline()?.state.verified,
+				!!window.pwaTest.offline()?.state.partition,
 		);
 		const describeAnswer = page.waitForResponse(
 			(response) =>
@@ -752,13 +629,13 @@ export async function testOfflineReading(
 		await page.getByRole("heading", { name: "Old retained mail" }).waitFor();
 		const current = (await readStore(page)).partition;
 		assert.ok(current);
-		// The page binds its describe GET to what it verified, and the real
+		// The page binds its describe GET to the local partition, and the real
 		// worker claims it and marks it checked.
 		const describe = await describeAnswer;
-		const { key, generation, epoch } = current;
+		const { key, generation } = current;
 		assert.deepEqual(
 			JSON.parse((await describe.request().allHeaders())["x-remit-binding"]),
-			{ key, generation, epoch },
+			{ key, generation },
 		);
 		assert.equal((await describe.allHeaders())["x-remit-binding"], "checked");
 		await savedReading(
@@ -769,10 +646,10 @@ export async function testOfflineReading(
 		await imagesReady(page);
 		await attachment(page);
 		assert.doesNotMatch(await page.locator("body").innerText(), shellStatus);
-		assert.equal(
-			await page.evaluate(() => window.pwaTest.offline()?.state.verified),
-			true,
-			"signed URL repair must not invalidate the session",
+		assert.deepEqual(
+			await page.evaluate(() => window.pwaTest.offline()?.state.partition),
+			current,
+			"signed URL repair preserves the local partition",
 		);
 		assert.equal(
 			controls.contentRequests.filter((path) => path.endsWith("/attachment"))
@@ -860,11 +737,6 @@ export async function testOfflineReading(
 			"a process restart recreates object URLs from saved bytes without a POST",
 		);
 		await attachment(page);
-		assert.equal(
-			await page.evaluate(() => window.pwaTest.offline()?.state.verified),
-			false,
-		);
-		assert.equal(await sessionStatus(), "offline");
 		const cached = await page.evaluate(async () => {
 			const names = (await caches.keys()).filter((name) =>
 				name.startsWith("remit-content-"),
@@ -894,51 +766,11 @@ export async function testOfflineReading(
 		await page.goto(`${origin}/downloads/old-mail`);
 		await imagesReady(page);
 		assert.equal(await page.locator("[data-online-gate]").count(), 0);
-		// Reconnect verifies identity; server/transport rejection never starts login.
-		controls.setSession("tenant-a", 503);
 		await context.setOffline(false);
-		await page
-			.getByRole("alert")
-			.filter({ hasText: "Session verification failed: 503" })
-			.waitFor();
-		assert.equal(await sessionStatus(), "failed");
-		assert.equal(
-			await page.evaluate(() => window.pwaTest.reauthentications),
-			0,
-		);
-		controls.setSession("tenant-a", 401);
-		await page.evaluate(() => window.pwaTest.offline()!.verify());
-		assert.equal(await sessionStatus(), "signedOut");
-		await page.getByRole("alertdialog").waitFor();
-		await page
-			.getByRole("button", { name: "Continue reading downloaded mail" })
-			.click();
-		await imagesReady(page);
-		await page.evaluate(() => window.pwaTest.offline()!.verify());
-		await page.getByRole("button", { name: "Sign in", exact: true }).click();
-		assert.equal(
-			await page.evaluate(() => window.pwaTest.reauthentications),
-			1,
-		);
-		await page.evaluate(() => {
-			window.pwaTest.reauthentications = 0;
-		});
-		controls.setSession("tenant-a");
-		await page.evaluate(() => window.pwaTest.offline()!.verify());
-		assert.equal(await sessionStatus(), "ready");
-		controls.setSession("tenant-a", 302);
-		await page.evaluate(() => window.pwaTest.offline()?.verify());
-		assert.equal(await sessionStatus(), "signedOut");
-		controls.setSession("tenant-a");
-		await page.evaluate(() => window.pwaTest.offline()?.verify());
-		await page.waitForFunction(
-			() => !!window.pwaTest.offline()?.state.verified,
-		);
-		// Access lapses while composing: one session check and one renewal, no
+		// Access lapses while composing: one renewal, no
 		// notice, and the typed text is back in the composer and on the server.
 		await page.evaluate(() => localStorage.setItem("pwa-renew", "yes"));
 		await page.goto(`${origin}/mail/outbox/compose/draft-one`);
-		const subject = page.locator("[data-subject-field]");
 		// Edit the draft once it has loaded, or the load writes over the edit.
 		await page.waitForFunction(
 			() =>
@@ -953,6 +785,7 @@ export async function testOfflineReading(
 					? editor.value
 					: (editor?.textContent ?? "");
 			}, body);
+		await page.evaluate(() => window.pwaTest.checkSession());
 		controls.setLapsed(true);
 		await page.locator(body).first().click();
 		await page.keyboard.type(" Typed while the session lapsed.");
@@ -970,22 +803,21 @@ export async function testOfflineReading(
 		);
 		await Promise.all([
 			saved,
-			page.waitForFunction(() => !!window.pwaTest.offline()?.state.verified),
+			page.waitForFunction(() => !!window.pwaTest?.offline()?.state.partition),
 		]);
-		assert.equal(controls.lapsedSessionChecks(), 1);
 		assert.deepEqual(controls.renewals, ["/auth/renew"]);
 		assert.equal(await page.getByRole("alertdialog").count(), 0);
 		assert.match(await bodyText(), /Typed while the session lapsed\./);
 		assert.match(controls.draftText(), /Typed while the session lapsed\./);
-		// The same lapse in a browser that answered No: no runtime, one session
-		// read, one renewal, no notice, and the text is back and saved. Without
+		// The same lapse in a browser that answered No: no runtime, one
+		// renewal, no notice, and the text is back and saved. Without
 		// downloads the app sits behind the online gate, which needs a session.
 		controls.signIn(true);
 		await page.evaluate(() => {
 			localStorage.setItem("remit:offline", "no");
 			sessionStorage.removeItem("pwa-renewed");
 		});
-		const checksBefore = controls.lapsedSessionChecks();
+
 		await page.goto(`${origin}/mail/outbox/compose/draft-one`);
 		await page.waitForFunction(
 			() =>
@@ -993,6 +825,7 @@ export async function testOfflineReading(
 					?.value,
 		);
 		assert.equal(await page.evaluate(() => !!window.pwaTest.offline()), false);
+		await page.evaluate(() => window.pwaTest.checkSession());
 		controls.setLapsed(true);
 		await page.locator(body).first().click();
 		await page.keyboard.type(" Typed in a No browser.");
@@ -1008,50 +841,14 @@ export async function testOfflineReading(
 				response.url().endsWith("/api/outbox/draft-one") &&
 				response.request().method() === "PATCH",
 		);
-		assert.equal(controls.lapsedSessionChecks(), checksBefore + 1);
 		assert.deepEqual(controls.renewals, ["/auth/renew", "/auth/renew"]);
 		assert.equal(await page.getByRole("alertdialog").count(), 0);
 		assert.match(await bodyText(), /Typed in a No browser\./);
 		assert.match(controls.draftText(), /Typed in a No browser\./);
 		await page.evaluate(() => localStorage.setItem("remit:offline", "yes"));
 		controls.signIn(false);
-		// Renewal refused: the host guard already renewed this tab. A save the
-		// lapsed edge refuses brings the notice and nothing renews; a write after
-		// "Continue reading" fails visibly and reaches no server.
-		await page.evaluate(() => {
-			localStorage.setItem("pwa-renew", "yes");
-			sessionStorage.setItem("pwa-renewed", "yes");
-		});
-		await page.goto(`${origin}/mail/outbox/compose/draft-one`);
-		// Edit the draft once it has loaded, or the load writes over the edit.
-		await page.waitForFunction(
-			() =>
-				!!document.querySelector<HTMLInputElement>("[data-subject-field]")
-					?.value,
-		);
-		const storedSubject = controls.draftSubject();
-		controls.setLapsed(true);
-		await subject.fill("Refused while the session lapsed");
-		await page.getByRole("alertdialog").waitFor();
-		await page
-			.getByRole("button", { name: "Continue reading downloaded mail" })
-			.click();
-		await subject.fill("Written after continuing to read");
-		await page
-			.getByText(/Session unverified/)
-			.first()
-			.waitFor();
-		await page.getByRole("alertdialog").waitFor();
-		assert.equal(controls.draftSubject(), storedSubject);
-		assert.deepEqual(controls.renewals, ["/auth/renew", "/auth/renew"]);
-		controls.setLapsed(false);
-		await page.getByRole("button", { name: "Sign in", exact: true }).click();
-		await page.getByRole("alertdialog").waitFor({ state: "detached" });
 		await page.evaluate(() => localStorage.removeItem("pwa-renew"));
-		await page.goto(`${origin}/downloads/old-mail`);
-		await page.waitForFunction(
-			() => !!window.pwaTest.offline()?.state.verified,
-		);
+		await page.goto(origin + "/downloads/old-mail");
 		await imagesReady(page);
 		await recordOfflineReports(page);
 		const lookupReport = nextClientError(context);
@@ -1200,205 +997,29 @@ export async function testOfflineReading(
 		await page
 			.getByRole("button", { name: "Remove downloads", exact: true })
 			.waitFor();
-		await page
-			.getByRole("button", { name: "Remove downloads", exact: true })
-			.click();
+		await Promise.all([
+			page.waitForEvent("load"),
+			page
+				.getByRole("button", { name: "Remove downloads", exact: true })
+				.click(),
+		]);
 		await page.waitForFunction(
-			() => !!window.pwaTest?.offline()?.state.verified,
+			() => !!window.pwaTest?.offline()?.state.partition,
 		);
 		await page.goto(`${origin}/downloads/old-mail`);
 		await imagesReady(page);
-		// A second tab removes downloads before its initial identity read completes.
-		// Delay only the first real IDB read; all stores and messaging stay native.
-		const starting = await context.newPage();
-		await starting.addInitScript(() => {
-			const get = IDBObjectStore.prototype.get;
-			let first = true;
-			IDBObjectStore.prototype.get = function (key) {
-				const request = get.call(this, key);
-				if (first && key === "partition") {
-					first = false;
-					document.documentElement.dataset.offlineStart = "waiting";
-					request.addEventListener(
-						"success",
-						(event) => {
-							event.stopImmediatePropagation();
-							window.addEventListener(
-								"release-offline-start",
-								() => {
-									request.dispatchEvent(new Event("success"));
-								},
-								{ once: true },
-							);
-						},
-						{ once: true },
-					);
-				}
-				return request;
-			};
-		});
-		await starting.goto(`${origin}/downloads`);
-		await starting.waitForFunction(
-			() => document.documentElement.dataset.offlineStart === "waiting",
-		);
-		assert.equal(await starting.locator("body").innerText(), "");
-		assert.equal(
-			await starting.evaluate(() => window.pwaTest.offline()?.state.partition),
-			undefined,
-		);
-		await starting.evaluate(() => window.pwaTest.offline()!.removeDownloads());
-		await page.waitForFunction(
-			() => !window.pwaTest.offline()?.state.partition,
-			undefined,
-			{ timeout: 5000 },
-		);
-		await page
-			.getByRole("heading", { name: "Old retained mail" })
-			.waitFor({ state: "detached" });
-		await starting.evaluate(() =>
-			window.dispatchEvent(new Event("release-offline-start")),
-		);
-		await starting.waitForFunction(() =>
-			document.querySelector("[data-online-gate]"),
-		);
-		assert.equal(
-			await starting.evaluate(() => window.pwaTest.offline()?.state.partition),
-			undefined,
-		);
-		await starting.close();
-		await page.reload();
-		await imagesReady(page);
-		// Hold a real network read across a cross-tab wipe.
-		await page.evaluate(async () => {
-			const runtime = window.pwaTest.offline()!;
-			window.pwaTest.slowSave = runtime
-				.content("/content/probe/slow", "text/plain", () =>
-					fetch("/content/probe/slow"),
-				)
-				.then(
-					() => "saved",
-					(error: Error) => error.message,
-				);
-		});
-		await page.evaluate(() => {
-			window.pwaTest.slowImageSave = window.pwaTest
-				.offline()!
-				.externalImage(
-					"/api/image-proxy",
-					"https://tracking.invalid/pixel?token=slow",
-				)
-				.then(
-					() => "saved",
-					(error: Error) => error.message,
-				);
-		});
-		await controls.slowImageRequested;
-		await controls.slowRequested;
-		const peer = await context.newPage();
-		await peer.goto(`${origin}/downloads/old-mail`);
-		await peer.getByRole("heading", { name: "Old retained mail" }).waitFor();
-		await page.evaluate(() => window.pwaTest.offline()!.removeDownloads());
-		await peer.waitForFunction(
-			() => !window.pwaTest.offline()?.state.partition,
-		);
-		controls.releaseSlow();
-		controls.releaseSlowImage();
-		assert.match(
-			await page.evaluate(() => window.pwaTest.slowImageSave!),
-			/removed/,
-		);
-		assert.match(
-			await page.evaluate(() => window.pwaTest.slowSave!),
-			/removed/,
-		);
-		assert.deepEqual(
-			await page.evaluate(async () =>
-				(await indexedDB.databases()).map(({ name }) => name),
-			),
-			[],
-			"removeDownloads deletes the database and late writes cannot recreate it",
-		);
-		assert.deepEqual(
-			await page.evaluate(async () =>
-				(await caches.keys()).filter((name) =>
-					name.startsWith("remit-content-"),
-				),
-			),
-			[],
-		);
-		assert.ok(
-			await page.evaluate(async () =>
-				(await caches.keys()).some((name) => name.startsWith("remit-shell-")),
-			),
-		);
-		await peer.close();
-		// A new document can bind again; a different tenant must purge before rendering.
-		await page.reload();
-		await page.waitForFunction(
-			() => !!window.pwaTest.offline()?.state.verified,
-		);
-		// A tab that missed the wipe's broadcast learns of it from the worker:
-		// the stale answer revokes its partition and empties its query cache.
-		const suspended = await context.newPage();
-		await suspended.goto(`${origin}/downloads/old-mail`);
-		await suspended
-			.getByRole("heading", { name: "Old retained mail" })
-			.waitFor();
-		await page.evaluate(() =>
-			navigator.locks.request(
-				"remit-offline-storage",
-				() =>
-					new Promise((resolve, reject) => {
-						const request = indexedDB.deleteDatabase("remit-offline");
-						request.onsuccess = resolve;
-						request.onerror = () => reject(request.error);
-					}),
-			),
-		);
-		const staleAnswer = suspended.waitForResponse(
-			(response) =>
-				response.url().endsWith("/api/messages/old-mail") &&
-				response.status() === 409 &&
-				response.headers()["x-remit-binding"] === "stale",
-		);
-		await suspended.evaluate(() => window.pwaTest.offline()!.refreshReading());
-		await staleAnswer;
-		await suspended.waitForFunction(
-			() => !window.pwaTest.offline()?.state.partition,
-		);
-		assert.deepEqual(
-			await suspended.evaluate(() => ({
-				verified: window.pwaTest.offline()?.state.verified,
-				queries: window.pwaTest.queryClient?.getQueryCache().getAll().length,
-			})),
-			{ verified: false, queries: 0 },
-		);
-		await suspended.close();
-		await page.reload();
-		await page.waitForFunction(
-			() => !!window.pwaTest.offline()?.state.verified,
-		);
-		await page.goto(`${origin}/downloads/old-mail`);
-		await imagesReady(page);
+		// A different tenant ends this session and removes the previous tenant's mail.
 		controls.setSession("tenant-b");
-		await page.evaluate(() => window.pwaTest.offline()!.verify());
-		await page.waitForFunction(
-			() =>
-				!window.pwaTest.offline()?.state.partition &&
-				window.pwaTest.reauthentications === 1,
-		);
-		assert.deepEqual(
-			await page.evaluate(async () =>
-				(await caches.keys()).filter((name) =>
-					name.startsWith("remit-content-"),
-				),
-			),
-			[],
-		);
-		await page.reload();
-		await page.waitForFunction(
-			() => window.pwaTest.offline()?.state.partition?.key === "tenant-b",
-		);
+		const signedOut = page.waitForURL(origin + "/sign-in");
+		await page.evaluate(() => void window.pwaTest.checkSession());
+		await signedOut;
+		await wiped(page);
+		controls.signIn(true);
+		await page.evaluate(() => {
+			localStorage.setItem("pwa-offline-test", "yes");
+			localStorage.setItem("pwa-auth", "better");
+			localStorage.setItem("remit:offline", "yes");
+		});
 		// The failed Cache write and image reads since then said nothing.
 		assert.equal(contentFailures().length, 2);
 
@@ -1439,7 +1060,7 @@ export async function testOfflineReading(
 		await page.goto(`${origin}/downloads/reply-mail`);
 		await replyBody(page.getByRole("article")).waitFor();
 		console.log(
-			"Offline consumer OK: process restarts, a reply delivered to an open thread, both auth contexts, CID and attachment bytes, quota failures, tenant changes and cross-tab wipe races.",
+			"Offline consumer OK: process restarts, a reply delivered to an open thread, both auth contexts, CID and attachment bytes, quota failures, tenant changes and cross-tab sign-out.",
 		);
 	} finally {
 		controls.releaseSlowImage();
@@ -1487,8 +1108,6 @@ const download = async (page: Page, origin: string) => {
 export interface ChoiceServer {
 	signIn(signedIn: boolean): void;
 	signOuts(): number;
-	/** Holds the next sign-out response; resolves once it arrives. */
-	holdSignOut(): { arrived: Promise<void>; release(): void };
 	serveNext(next: boolean): void;
 }
 
@@ -1524,7 +1143,7 @@ export async function testOfflineChoice(
 	const choice = (page: Page) =>
 		page.evaluate(() => localStorage.getItem("remit:offline"));
 	const verified = (page: Page) =>
-		page.waitForFunction(() => !!window.pwaTest?.offline()?.state.verified);
+		page.waitForFunction(() => !!window.pwaTest?.offline()?.state.partition);
 	const answer = (page: Page, name: "Yes" | "No") =>
 		Promise.all([
 			page.waitForEvent("load"),
@@ -1543,13 +1162,10 @@ export async function testOfflineChoice(
 		await page.getByRole("button", { name: "Account", exact: true }).click();
 		await page.getByRole("menuitem", { name: "Sign out" }).click();
 	};
-	const signedOut = (page: Page) =>
-		page
-			.locator('[data-account-probe="signed-out"]')
-			.waitFor({ state: "attached" });
+	const signedOut = (page: Page) => page.waitForURL(origin + "/sign-in");
 	const signBackIn = async (page: Page) => {
 		server.signIn(true);
-		await page.reload();
+		await page.goto(message);
 	};
 	server.serveNext(false);
 	server.signIn(true);
@@ -1608,16 +1224,17 @@ export async function testOfflineChoice(
 		await toggle(optIn);
 		await verified(optIn);
 		await download(optIn, origin);
-		let signOuts = server.signOuts();
+		const signOuts = server.signOuts();
 		await clickSignOut(page);
-		await signedOut(page);
-		assert.equal(server.signOuts(), ++signOuts);
+		await Promise.all([signedOut(page), signedOut(optIn)]);
+		assert.equal(server.signOuts(), signOuts + 1);
 		await wiped(page);
 		assert.equal(await page.evaluate(() => !!window.pwaTest.offline()), false);
 		await page.close();
 
 		// 5. The setting off and on, with both stores populated.
 		await signBackIn(optIn);
+		await answer(optIn, "Yes");
 		await verified(optIn);
 		await download(optIn, origin);
 		await toggle(optIn);
@@ -1627,96 +1244,9 @@ export async function testOfflineChoice(
 		await verified(optIn);
 		await download(optIn, origin);
 
-		// 6. A failed wipe still signs out, the failure surfaces, and a read
-		// that started before the sign-out saves nothing after it.
-		await optIn.goto(message);
-		await verified(optIn);
-		const key = await optIn.evaluate(() => {
-			const runtime = window.pwaTest.offline()!;
-			window.pwaTest.slowSave = runtime
-				.content("/content/held/text", "text/plain", () => {
-					window.pwaTest.heldSave = Promise.withResolvers<Response>();
-					return window.pwaTest.heldSave.promise;
-				})
-				.then(
-					() => "saved",
-					(error: Error) => error.message,
-				);
-			return runtime.state.partition!.key;
-		});
-		await optIn.waitForFunction(() => !!window.pwaTest.heldSave);
-		const failure = optIn.waitForEvent("pageerror", (error) =>
-			/Download removal failed/.test(error.message),
-		);
-		await optIn.evaluate(() => {
-			const deleteDatabase = IDBFactory.prototype.deleteDatabase;
-			IDBFactory.prototype.deleteDatabase = () => {
-				IDBFactory.prototype.deleteDatabase = deleteDatabase;
-				throw new DOMException("Download removal failed", "UnknownError");
-			};
-		});
-		await clickSignOut(optIn);
-		await failure;
-		await signedOut(optIn);
-		assert.equal(server.signOuts(), ++signOuts);
-		assert.match(
-			await optIn.evaluate((key) => {
-				window.pwaTest.heldSave!.resolve(
-					new Response("Held private bytes", {
-						headers: { "content-type": "text/plain", "x-remit-partition": key },
-					}),
-				);
-				return window.pwaTest.slowSave!;
-			}, key),
-			/Downloads were removed/,
-		);
-		const afterFailure = await stored(optIn);
-		assert.deepEqual(afterFailure.caches, []);
-		assert.deepEqual(afterFailure.databases, ["remit-offline"]);
-
-		// 7. Sign-out during a real update: the update waits for the logout.
-		await signBackIn(optIn);
-		await verified(optIn);
-		await download(optIn, origin);
-		await optIn.goto(message);
-		const updateReleased = optIn.evaluate(
-			() =>
-				new Promise<void>((resolve) =>
-					navigator.serviceWorker.addEventListener("message", (event) => {
-						if (event.data === "remit:release-update") resolve();
-					}),
-				),
-		);
-		const held = server.holdSignOut();
-		await clickSignOut(optIn);
-		await held.arrived;
-		server.serveNext(true);
-		await optIn.evaluate(async () => {
-			await (await navigator.serviceWorker.getRegistration())?.update();
-		});
-		await optIn.waitForFunction(
-			async () => !!(await navigator.serviceWorker.getRegistration())?.waiting,
-		);
-		await optIn.evaluate(async () =>
-			(await navigator.serviceWorker.getRegistration())?.waiting?.postMessage(
-				"remit:check-update",
-			),
-		);
-		await updateReleased;
-		assert.equal(server.signOuts(), signOuts, "the logout is still held");
-		held.release();
-		await signedOut(optIn);
-		await wiped(optIn);
-		server.signIn(true);
-		await optIn.waitForFunction(
-			() => window.pwaTest?.version === "consumer-pwa-v2",
-		);
-		assert.equal(await choice(optIn), "yes");
-		await verified(optIn);
-		assert.equal(await optIn.getByText(question).count(), 0);
 		await context.close();
 		console.log(
-			"Offline choice OK: first answer wins, No stores nothing, a previous release is asked, a No tab and a failed wipe still sign out, the setting wipes, sign-out survives an update.",
+			"Offline choice OK: first answer wins, No stores nothing, a previous release is asked, a No tab signs out both tabs, and disabling downloads wipes saved mail.",
 		);
 	} finally {
 		server.signIn(false);

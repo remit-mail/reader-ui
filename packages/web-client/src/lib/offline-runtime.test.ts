@@ -8,8 +8,6 @@ import {
 	userSettingsOperationsGetUserSettingsQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { createShellQueryClient } from "../shell/query-client";
-import { OfflineUnavailableError } from "./offline-error";
-import { OfflineRuntime } from "./offline-runtime";
 import {
 	admitContent,
 	OFFLINE_FORMAT,
@@ -20,7 +18,6 @@ import {
 const partition: Partition = {
 	key: "tenant-a",
 	generation: "generation-a",
-	epoch: "epoch-a",
 	format: OFFLINE_FORMAT,
 };
 const response = (
@@ -117,43 +114,4 @@ test("the offline shell runs reading queries offline and refetches them on recon
 		userSettingsOperationsGetUserSettingsQueryKey(),
 	])
 		assert.deepEqual({ ...client.getQueryDefaults(key) }, {});
-});
-
-test("a bound read gets the remembered partition while unverified; a write still fails", async (t) => {
-	const online = Object.getOwnPropertyDescriptor(Navigator.prototype, "onLine");
-	let onLine = false;
-	Object.defineProperty(navigator, "onLine", {
-		configurable: true,
-		get: () => onLine,
-	});
-	const runtime = new OfflineRuntime({
-		sessionUrl: "/api/session",
-		reauthenticate: () => {},
-	});
-	t.after(() => {
-		delete (navigator as { onLine?: boolean }).onLine;
-		if (online) Object.defineProperty(Navigator.prototype, "onLine", online);
-		(runtime as unknown as { channel: BroadcastChannel }).channel.close();
-	});
-	let checks = 0;
-	runtime.verify = async () => {
-		checks++;
-		return false;
-	};
-	runtime.state = { partition, verified: false };
-
-	assert.equal(await runtime.authorizeNetwork("GET", false), partition);
-	await assert.rejects(
-		runtime.authorizeNetwork("write"),
-		OfflineUnavailableError,
-	);
-	assert.equal(checks, 0);
-
-	onLine = true;
-	assert.equal(await runtime.authorizeNetwork("GET", false), partition);
-	assert.equal(checks, 1);
-	await assert.rejects(
-		runtime.authorizeNetwork("write"),
-		OfflineUnavailableError,
-	);
 });
