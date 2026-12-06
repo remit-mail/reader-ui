@@ -95,10 +95,7 @@ describe("checkStory", () => {
 				[],
 			);
 			assert.deepEqual(
-				checkStory({
-					path: workbench,
-					source: story(`${title}\n\ttags: ["proposed"],`),
-				}),
+				checkStory({ path: workbench, source: story(title) }),
 				[],
 			);
 		}

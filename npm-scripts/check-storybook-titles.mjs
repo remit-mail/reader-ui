@@ -203,12 +203,12 @@ export function checkStory({ path, source, mounted }) {
 	const tagged = meta.tags.includes(PROPOSED_TAG);
 	if (mounted && tagged) {
 		problems.push(
-			`${path}: web-client mounts this component, so it cannot carry the "${PROPOSED_TAG}" tag`,
+			`${path}: shipped code mounts this component, so it cannot carry the "${PROPOSED_TAG}" tag`,
 		);
 	}
 	if (!mounted && !tagged) {
 		problems.push(
-			`${path}: no web-client source mounts this component, so it needs the "${PROPOSED_TAG}" tag`,
+			`${path}: no shipped code mounts this component, so it needs the "${PROPOSED_TAG}" tag`,
 		);
 	}
 	return problems;
@@ -434,6 +434,8 @@ function moduleGraph(files) {
 export function mountedUiModules(files, entryPoints) {
 	const graph = moduleGraph(files);
 	const seeds = [];
+	const mcpPages = entryPoints.get(`${UI_PACKAGE_NAME}/mcp-pages`);
+	if (mcpPages !== undefined) seeds.push(mcpPages);
 	const problems = [];
 	for (const path of files.keys()) {
 		if (!path.startsWith(`${WEB_CLIENT_SOURCE}/`)) continue;
