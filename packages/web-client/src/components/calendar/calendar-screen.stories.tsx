@@ -7,6 +7,7 @@ import {
 	calendars,
 	fortnight,
 	roadmapResource,
+	STORY_DATE,
 	STORY_WEEK,
 	standupResource,
 } from "./calendar-story-fixtures";
@@ -32,6 +33,19 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const page = () => within(document.body);
+const dayUrl = `/calendar/day/${STORY_DATE}`;
+
+const expectDayView = async () => {
+	const grid = within(await page().findByTestId("calendar-grid"));
+	await expect(grid.getByRole("grid", { name: "Time grid" })).toBeVisible();
+	await expect(
+		grid.getByRole("button", { name: /Wednesday.*June.*2026/ }),
+	).toBeVisible();
+	await expect(
+		grid.queryByRole("button", { name: /Thursday.*June.*2026/ }),
+	).toBeNull();
+	await expect(await grid.findByText("Roadmap review")).toBeVisible();
+};
 
 export const Idle: Story = {
 	name: "Idle",
@@ -49,8 +63,55 @@ export const Idle: Story = {
 	},
 };
 
+export const Day: Story = {
+	args: { url: dayUrl },
+	play: expectDayView,
+};
+
+export const Month: Story = {
+	args: { url: `/calendar/month/${STORY_DATE}` },
+	play: async () => {
+		const grid = within(await page().findByTestId("calendar-grid"));
+		await expect(
+			grid.getByRole("link", { name: "Open Wednesday, 10 June 2026" }),
+		).toBeVisible();
+		await expect(await grid.findByText("Retro")).toBeVisible();
+	},
+};
+
+export const Year: Story = {
+	args: { url: `/calendar/year/${STORY_DATE}` },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByRole("heading", { name: "January 2026" }),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole("heading", { name: "December 2026" }),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole("button", {
+				name: /Wednesday.*June.*2026, 2 events/,
+			}),
+		).toBeVisible();
+	},
+};
+
+export const Agenda: Story = {
+	args: { url: `/calendar/agenda/${STORY_DATE}` },
+	play: async () => {
+		const toolbar = await page().findByRole("toolbar", { name: "Calendar" });
+		await expect(
+			within(toolbar).getByRole("button", { name: "Next agenda" }),
+		).toBeVisible();
+		const agenda = within(await page().findByTestId("agenda-strip"));
+		await expect(await agenda.findByText("Roadmap review")).toBeVisible();
+	},
+};
+
 export const LoadFailed: Story = {
 	name: "Load failed",
+	tags: ["!dev"],
 	parameters: {
 		msw: { handlers: mailHandlers(world, { calendarEvents: "fails" }) },
 	},
@@ -71,6 +132,7 @@ export const LoadFailed: Story = {
 
 export const SidePaneClosed: Story = {
 	name: "Side pane closed",
+	tags: ["!dev"],
 	args: { url: `${STORY_WEEK}#sidebar` },
 	play: async () => {
 		const toolbar = await page().findByRole("toolbar", { name: "Calendar" });
@@ -95,6 +157,7 @@ export const SidePaneClosed: Story = {
 
 export const CalendarListFailed: Story = {
 	name: "Calendar list failed",
+	tags: ["!dev"],
 	args: { url: `${STORY_WEEK}#sidebar` },
 	parameters: {
 		msw: { handlers: mailHandlers(world, { calendars: "fails" }) },
@@ -118,11 +181,10 @@ export const CalendarListFailed: Story = {
 
 export const PhoneDay: Story = {
 	name: "Phone day",
+	args: { url: dayUrl },
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	play: async () => {
-		await expect(
-			(await page().findAllByText("Roadmap review"))[0],
-		).toBeVisible();
+		await expectDayView();
 		await expect(
 			page().getByRole("navigation", { name: "Apps" }),
 		).toBeVisible();
