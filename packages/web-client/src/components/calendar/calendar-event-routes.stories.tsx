@@ -124,7 +124,13 @@ export const RecurrenceEdit: Story = {
 		await expect(editor.getByRole("textbox", { name: "Title" })).toHaveValue(
 			"Standup",
 		);
-		await expect(editor.getByText(/^Every weekday/)).toBeVisible();
+		await userEvent.click(editor.getByRole("button", { name: "Save" }));
+		await expect(
+			await editor.findByRole("button", { name: /^This event/ }),
+		).toBeVisible();
+		await expect(
+			editor.getByRole("button", { name: /^The whole series/ }),
+		).toBeVisible();
 	},
 };
 
