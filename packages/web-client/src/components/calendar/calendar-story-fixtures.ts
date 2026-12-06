@@ -50,6 +50,7 @@ const template = {
 	zoneCertainty: "Explicit",
 	etag: "etag-1",
 	hasRecurrence: false,
+	participation: "Unscheduled",
 } as RemitImapCalendarEventInstance;
 
 const at = (
@@ -74,6 +75,7 @@ export const standup = at("Standup", "10", "09:15", "09:30", {
 	icalUid: "uid-standup",
 	recurrenceId: STANDUP_RECURRENCE,
 	hasRecurrence: true,
+	participation: "NeedsAction",
 });
 
 /** A fortnight that is mostly empty, which is what a real fortnight looks like. */
@@ -90,7 +92,7 @@ export const fortnight: RemitImapCalendarEventInstance[] = [
 	}),
 ];
 
-export const roadmapResource = {
+export const roadmapResource: RemitImapCalendarEventResponse = {
 	calendarObjectId: ROADMAP_OBJECT,
 	calendarId: WORK_CALENDAR,
 	resourceName: "roadmap.ics",
@@ -105,20 +107,66 @@ export const roadmapResource = {
 		"END:VCALENDAR",
 	].join("\r\n"),
 	etag: "etag-1",
-} as RemitImapCalendarEventResponse;
+	sequence: 0,
+	syncSequence: 1,
+	summary: roadmap.summary,
+	dtStart: roadmap.start,
+	dtEnd: roadmap.end,
+	allDay: roadmap.allDay,
+	zoneCertainty: roadmap.zoneCertainty,
+	status: roadmap.status,
+	transparency: roadmap.transparency,
+	hasRecurrence: roadmap.hasRecurrence,
+	expandedThrough: "",
+	createdAt: 0,
+	updatedAt: 0,
+	participation: roadmap.participation,
+	organizer: "",
+	attendees: [],
+	attendeeCounts: { accepted: 0, declined: 0, tentative: 0, needsAction: 0 },
+	sends: [],
+};
 
-export const standupResource = {
+export const standupResource: RemitImapCalendarEventResponse = {
 	...roadmapResource,
 	calendarObjectId: STANDUP_OBJECT,
 	resourceName: "standup.ics",
 	icalUid: "uid-standup",
-	dtStart: "2026-06-10T09:15:00+02:00",
+	summary: standup.summary,
+	dtStart: standup.start,
+	dtEnd: standup.end,
+	hasRecurrence: standup.hasRecurrence,
+	participation: standup.participation,
+	organizer: "sam@example.com",
+	attendees: [
+		{
+			email: "sam@example.com",
+			displayName: "Sam",
+			role: "Organizer",
+			status: "Accepted",
+		},
+		{
+			email: "alice.tan@acme.example",
+			displayName: "Alice",
+			role: "Guest",
+			status: "NeedsAction",
+		},
+	],
+	attendeeCounts: { accepted: 1, declined: 0, tentative: 0, needsAction: 1 },
 	icalData: [
 		"BEGIN:VCALENDAR",
 		"BEGIN:VEVENT",
 		"SUMMARY:Standup",
+		"ORGANIZER;CN=Sam:mailto:sam@example.com",
+		"ATTENDEE;CN=Alice;PARTSTAT=NEEDS-ACTION:mailto:alice.tan@acme.example",
 		"RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
 		"END:VEVENT",
 		"END:VCALENDAR",
 	].join("\r\n"),
-} as RemitImapCalendarEventResponse;
+};
+
+export const calendarStoryData = {
+	calendars,
+	calendarEvents: fortnight,
+	calendarResources: [roadmapResource, standupResource],
+};
