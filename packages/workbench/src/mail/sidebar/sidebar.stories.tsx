@@ -1,63 +1,10 @@
+import { type NavAccount, NavSidebar } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, userEvent, within } from "storybook/test";
-import type { NavAccount } from "./app-shell-types.js";
-import { NavSidebar } from "./nav-sidebar.js";
-
-const accounts: NavAccount[] = [
-	{
-		id: "acct-personal",
-		label: "Personal",
-		email: "reader@example.com",
-		hierarchyDelimiter: "/",
-		outboxPending: 2,
-		mailboxes: [
-			{ id: "personal-inbox", name: "Inbox", role: "inbox", unseen: 12 },
-			{ id: "personal-sent", name: "Sent", role: "sent" },
-			{ id: "personal-archive", name: "Archive", role: "archive" },
-			{ id: "personal-trash", name: "Trash", role: "trash" },
-			{ id: "personal-receipts", name: "Receipts", unseen: 3 },
-			{ id: "personal-travel", name: "Travel" },
-		],
-	},
-	{
-		id: "acct-work",
-		label: "Work",
-		email: "reader@work.example",
-		hierarchyDelimiter: "/",
-		outboxPending: 0,
-		mailboxes: [
-			{ id: "work-inbox", name: "Inbox", role: "inbox", unseen: 4 },
-			{ id: "work-sent", name: "Sent", role: "sent" },
-			{ id: "work-trash", name: "Trash", role: "trash" },
-		],
-	},
-];
-
-const manyFoldersAccount: NavAccount = {
-	id: "acct-archivist",
-	label: "Archivist",
-	email: "archivist@example.com",
-	hierarchyDelimiter: "/",
-	mailboxes: [
-		{ id: "arch-inbox", name: "Inbox", role: "inbox", unseen: 1 },
-		{ id: "arch-sent", name: "Sent", role: "sent" },
-		{ id: "arch-trash", name: "Trash", role: "trash" },
-		{ id: "arch-clients", name: "Clients" },
-		{ id: "arch-invoices", name: "Invoices" },
-		{ id: "arch-projects", name: "Projects" },
-		{ id: "arch-newsletters", name: "Newsletters" },
-		{ id: "arch-receipts", name: "Receipts" },
-		{ id: "arch-travel", name: "Travel" },
-		{ id: "arch-legal", name: "Legal" },
-		{ id: "arch-taxes", name: "Taxes" },
-		{ id: "arch-misc", name: "Misc" },
-		{ id: "arch-2019", name: "2019" },
-		{ id: "arch-2020", name: "2020" },
-	],
-};
+import { accounts } from "./fixtures";
 
 const meta: Meta<typeof NavSidebar> = {
-	title: "Playground/Shipped/Mail/NavSidebar",
+	title: "Mail/Sidebar",
 	component: NavSidebar,
 	parameters: { layout: "fullscreen" },
 	args: {
@@ -94,12 +41,6 @@ export const Drawer: Story = {
 	},
 };
 
-export const Brief: Story = { args: { selectedNavId: "brief" } };
-
-export const Flagged: Story = { args: { selectedNavId: "flagged" } };
-
-export const Settings: Story = { args: { selectedNavId: "settings" } };
-
 export const WithLabels: Story = {
 	args: {
 		selectedNavId: "label:priority",
@@ -120,24 +61,6 @@ export const WithLabels: Story = {
 			"Promoties",
 			"Notifications",
 		]);
-	},
-};
-
-export const LabelUnreadCounts: Story = {
-	args: {
-		selectedNavId: "personal-inbox",
-		labels: [
-			{ id: "label:priority", name: "Priority", color: "Red", unseen: 4 },
-			{ id: "label:promoties", name: "Promoties", color: "Orange", unseen: 27 },
-			{ id: "label:notifications", name: "Notifications", color: "Default" },
-		],
-	},
-};
-
-export const ManyFolders: Story = {
-	args: {
-		accounts: [manyFoldersAccount],
-		selectedNavId: "arch-inbox",
 	},
 };
 
@@ -195,29 +118,6 @@ const hostnetAccount: NavAccount = {
 	],
 };
 
-export const RefusedFolderChange: Story = {
-	args: {
-		accounts: [
-			{
-				...hostnetAccount,
-				mailboxes: [
-					...hostnetAccount.mailboxes,
-					{
-						id: "hn-locked",
-						name: "Locked",
-						fullPath: "INBOX/Locked",
-						note: {
-							kind: "failure",
-							text: "The mail server refused the last change: Permission denied",
-						},
-					},
-				],
-			},
-		],
-		selectedNavId: "hn-inbox",
-	},
-};
-
 export const UnavailableSharedFolder: Story = {
 	args: {
 		accounts: [
@@ -237,13 +137,6 @@ export const UnavailableSharedFolder: Story = {
 				],
 			},
 		],
-		selectedNavId: "hn-inbox",
-	},
-};
-
-export const Hostnet: Story = {
-	args: {
-		accounts: [hostnetAccount],
 		selectedNavId: "hn-inbox",
 	},
 };
@@ -287,30 +180,6 @@ export const NestedFolders: Story = {
 	},
 };
 
-export const WithOutbox: Story = {
-	args: { selectedNavId: "outbox" },
-};
-
-export const NoAccounts: Story = {
-	args: { accounts: [], selectedNavId: "brief" },
-};
-
-export const Loading: Story = {
-	args: {
-		accounts: [
-			{
-				id: "acct-personal",
-				label: "Personal",
-				email: "reader@example.com",
-				hierarchyDelimiter: "/",
-				status: "loading",
-				mailboxes: [],
-			},
-		],
-		selectedNavId: "brief",
-	},
-};
-
 export const LoadError: Story = {
 	args: {
 		accounts: [
@@ -325,22 +194,5 @@ export const LoadError: Story = {
 			},
 		],
 		selectedNavId: "brief",
-	},
-};
-
-/** Each nav row is a real anchor: the linkComponent renders <a href>. */
-export const AsLinks: Story = {
-	args: {
-		selectedNavId: "personal-inbox",
-		linkComponent: ({ navId, className, ariaLabel, title, children }) => (
-			<a
-				href={`#/${navId}`}
-				className={className}
-				aria-label={ariaLabel}
-				title={title}
-			>
-				{children}
-			</a>
-		),
 	},
 };
