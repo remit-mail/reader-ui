@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { Checkbox } from "./checkbox.js";
+import { Switch } from "./switch.js";
 
 const meta: Meta<typeof Checkbox> = {
-	title: "Primitives/Checkbox",
+	title: "Primitives/Checkbox & Switch",
 	component: Checkbox,
 	parameters: { layout: "padded" },
 	decorators: [
@@ -33,6 +34,7 @@ export const Labelled: Story = {
 };
 
 export const Unchecked: Story = {
+	tags: ["!dev"],
 	render: () => {
 		const [checked, setChecked] = useState(false);
 		return (
@@ -75,3 +77,19 @@ export const BareControl: Story = {
 		);
 	},
 };
+
+type SwitchStory = StoryObj<typeof Switch>;
+
+const switchStory = (args: SwitchStory["args"]): SwitchStory => ({
+	render: (props) => <Switch {...props} />,
+	args: { "aria-label": "Use the model", onToggle: () => {}, ...args },
+});
+
+export const SwitchOn: SwitchStory = switchStory({ checked: true });
+
+export const SwitchOff: SwitchStory = switchStory({ checked: false });
+
+export const SwitchAriaDisabled: SwitchStory = switchStory({
+	checked: false,
+	"aria-disabled": true,
+});

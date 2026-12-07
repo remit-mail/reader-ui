@@ -8,15 +8,6 @@ export const SHIPPED = "Playground/Shipped/";
 export const PROPOSED = "Playground/Proposed/";
 export const PROPOSED_TAG = "proposed";
 
-const DESIGN_SYSTEM_ROOTS = [
-	DESIGN_SYSTEM,
-	"Primitives/",
-	"Overlays/",
-	"Feedback/",
-	"Layout/",
-	"Text editing/",
-];
-
 const DESIGNS_ROOTS = [
 	"App/",
 	"Sign in/",
@@ -29,7 +20,12 @@ const DESIGNS_ROOTS = [
 
 export const PACKAGE_ROOTS = {
 	"packages/ui/src": [
-		...DESIGN_SYSTEM_ROOTS,
+		DESIGN_SYSTEM,
+		"Primitives/",
+		"Overlays/",
+		"Feedback/",
+		"Layout/",
+		"Text editing/",
 		SHIPPED,
 		PROPOSED,
 		...DESIGNS_ROOTS,

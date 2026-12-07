@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
+import { RotateCcw, Send, Trash } from "../icons.js";
 import type { ThreadRowData } from "./app-shell-types.js";
+import { RowActions } from "./row-actions.js";
 import { SwipeableRow, type SwipePeek } from "./swipeable-row.js";
 
 const sampleThread: ThreadRowData = {
@@ -51,7 +53,10 @@ type Story = StoryObj<typeof SwipeableRow>;
 
 export const Rest: Story = { args: { peek: "none" } };
 
-export const PeekedLeading: Story = { args: { peek: "leading" } };
+export const PeekedLeading: Story = {
+	tags: ["!dev"],
+	args: { peek: "leading" },
+};
 
 export const PeekedTrailing: Story = { args: { peek: "trailing" } };
 
@@ -61,6 +66,7 @@ export const PeekedTrailing: Story = { args: { peek: "trailing" } };
  * `selectionMode`/`checked`, so this row-level toggle had zero coverage.
  */
 export const SelectionUnchecked: Story = {
+	tags: ["!dev"],
 	args: { peek: "none", selectionMode: true, checked: false },
 };
 
@@ -138,6 +144,7 @@ const rowElement = (canvasElement: HTMLElement) =>
  * instead of opening it.
  */
 export const LongPressToSelect: Story = {
+	tags: ["!dev"],
 	name: "Long press to select (interactive)",
 	render: () => {
 		const [selected, setSelected] = useState(false);
@@ -167,6 +174,7 @@ export const LongPressToSelect: Story = {
  * in selection mode. The play step drives the press, the drift and the hold.
  */
 export const LongPressWithDrift: Story = {
+	tags: ["!dev"],
 	name: "Long press with finger drift (interactive)",
 	render: () => {
 		const [selected, setSelected] = useState(false);
@@ -221,6 +229,7 @@ export const LongPressWithDrift: Story = {
  * then a contextmenu and writes the outcome below.
  */
 export const TouchContextMenuSuppressed: Story = {
+	tags: ["!dev"],
 	name: "Touch context menu suppressed",
 	render: () => (
 		<div className="space-y-2">
@@ -251,5 +260,92 @@ export const TouchContextMenuSuppressed: Story = {
 		outcome.textContent = menu.defaultPrevented
 			? "Native context menu suppressed on touch."
 			: "Native context menu allowed.";
+	},
+};
+
+type RowActionsStory = StoryObj<typeof RowActions>;
+
+const rowActions: RowActionsStory = {
+	render: (args) => <RowActions {...args} />,
+};
+
+export const RowActionsSecondaryWithDestructiveConfirm: RowActionsStory = {
+	...rowActions,
+	name: "Row actions — secondary + destructive confirm",
+	args: {
+		actions: [{ label: "Manage", onClick: () => undefined }],
+		destructive: {
+			label: "Delete",
+			icon: <Trash className="size-3.5" />,
+			iconOnly: true,
+			onClick: () => undefined,
+			confirm: {
+				prompt: "Delete this account?",
+				confirmLabel: "Delete account",
+			},
+		},
+	},
+};
+
+export const RowActionsReconnect: RowActionsStory = {
+	...rowActions,
+	tags: ["!dev"],
+	args: {
+		actions: [
+			{ label: "Reconnect", variant: "secondary", onClick: () => undefined },
+		],
+		destructive: {
+			label: "Delete",
+			icon: <Trash className="size-3.5" />,
+			iconOnly: true,
+			onClick: () => undefined,
+			confirm: {
+				prompt: "Delete this account?",
+				confirmLabel: "Delete account",
+			},
+		},
+	},
+};
+
+export const RowActionsReconnecting: RowActionsStory = {
+	...rowActions,
+	tags: ["!dev"],
+	args: {
+		actions: [
+			{
+				label: "Reconnect",
+				variant: "secondary",
+				busy: true,
+				busyLabel: "Redirecting…",
+				onClick: () => undefined,
+			},
+		],
+	},
+};
+
+export const RowActionsOutboxFailedRow: RowActionsStory = {
+	...rowActions,
+	name: "Row actions — outbox failed row",
+	args: {
+		actions: [
+			{
+				label: "Retry sending",
+				icon: <RotateCcw className="size-3.5" />,
+				iconOnly: true,
+				onClick: () => undefined,
+			},
+			{
+				label: "Edit as draft",
+				icon: <Send className="size-3.5" />,
+				iconOnly: true,
+				onClick: () => undefined,
+			},
+		],
+		destructive: {
+			label: "Delete message",
+			icon: <Trash className="size-3.5" />,
+			iconOnly: true,
+			onClick: () => undefined,
+		},
 	},
 };
