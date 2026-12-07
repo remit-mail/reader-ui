@@ -4,8 +4,7 @@ import { McpConsentPage } from "./mcp-consent-page.js";
 import { mcpPermissionsFixture } from "./mcp-fixtures.js";
 
 const meta: Meta<typeof McpConsentPage> = {
-	title: "Playground/Proposed/MCP/McpConsentPage",
-	tags: ["proposed"],
+	title: "Playground/Shipped/MCP/McpConsentPage",
 	component: McpConsentPage,
 	parameters: { layout: "fullscreen" },
 	args: {
