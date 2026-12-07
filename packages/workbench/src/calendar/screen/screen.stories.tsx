@@ -1,18 +1,18 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { AppStory } from "../../mocks/story-frame/AppStory";
+import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	calendarStoryData,
 	STORY_DATE,
 	STORY_WEEK,
-} from "../../mocks/story-frame/calendar-story-fixtures";
-import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
-import { mailWorld } from "../../mocks/story-frame/mail-world";
+} from "@/mocks/story-frame/calendar-story-fixtures";
+import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
+import { mailWorld } from "@/mocks/story-frame/mail-world";
 
 const world = mailWorld(calendarStoryData);
 
 const meta = {
-	title: "Playground/Shipped/Calendar/Screen",
+	title: "Calendar/Screen",
 	component: AppStory,
 	args: { url: STORY_WEEK },
 	parameters: {
