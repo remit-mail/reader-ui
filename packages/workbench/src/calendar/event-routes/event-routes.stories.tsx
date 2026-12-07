@@ -1,8 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
-import { AppStory } from "../../mocks/story-frame/AppStory";
-import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
-import { mailWorld } from "../../mocks/story-frame/mail-world";
+import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	billingSuggestion,
 	calendarStoryData,
@@ -10,10 +8,12 @@ import {
 	STORY_WEEK,
 	staffingTask,
 	taskList,
-} from "./calendar-story-fixtures";
+} from "@/mocks/story-frame/calendar-story-fixtures";
+import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
+import { mailWorld } from "@/mocks/story-frame/mail-world";
 
 const meta = {
-	title: "Playground/Shipped/Calendar/Event routes",
+	title: "Calendar/Event routes",
 	component: AppStory,
 	args: { url: `/calendar/day/${STORY_DATE}` },
 	parameters: {
@@ -92,6 +92,9 @@ export const Edit: Story = {
 		await expect(
 			editor.getByRole("textbox", { name: "Description" }),
 		).toHaveValue("Bring the staffing numbers.");
+		await expect(
+			editor.getByRole("combobox", { name: "Calendar" }),
+		).toBeDisabled();
 	},
 };
 
@@ -104,6 +107,9 @@ export const RecurrenceEdit: Story = {
 		const popup = within(
 			await canvas.findByRole("dialog", { name: "Standup" }),
 		);
+		const guests = within(await popup.findByRole("region", { name: "Guests" }));
+		await expect(guests.getByText("Sam")).toBeVisible();
+		await expect(guests.getByText("Alice")).toBeVisible();
 		const reply = within(await popup.findByRole("group", { name: "Going?" }));
 		await userEvent.click(reply.getByRole("button", { name: "Maybe" }));
 		await expect(
@@ -127,6 +133,9 @@ export const RecurrenceEdit: Story = {
 		await userEvent.click(editor.getByRole("button", { name: "Save" }));
 		await expect(
 			await editor.findByRole("button", { name: /^This event/ }),
+		).toBeVisible();
+		await expect(
+			editor.getByRole("button", { name: /^This and everything after/ }),
 		).toBeVisible();
 		await expect(
 			editor.getByRole("button", { name: /^The whole series/ }),
