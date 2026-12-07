@@ -1,14 +1,15 @@
-import { AttendeeList, type CalendarAttendee } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
+import { AttendeeList, RsvpBadge } from "./attendee-row.js";
+import type { CalendarAttendee } from "./calendar-types.js";
 
 /**
  * Who is coming, and whether they said so. The reply is words and a mark, never
  * a colour on its own.
  */
 const meta: Meta = {
-	title: "Calendar/Event routes",
+	title: "Design System/Calendar/Attendees",
 	parameters: { layout: "padded" },
 };
 export default meta;
@@ -48,6 +49,15 @@ const attendees: CalendarAttendee[] = [
 	},
 ];
 
+/** A full guest list, with the tally read off it rather than stated twice. */
+export const List: Story = {
+	render: () => (
+		<div className="max-w-sm rounded-lg border border-line bg-surface p-3">
+			<AttendeeList attendees={attendees} />
+		</div>
+	),
+};
+
 /**
  * The same list where the surface has something to say about the person behind
  * a row. A row is then a disclosure: it opens under the guest, the same
@@ -55,7 +65,6 @@ const attendees: CalendarAttendee[] = [
  * knows nothing else about it.
  */
 export const WithContext: Story = {
-	tags: ["!dev"],
 	render: () => {
 		const [active, setActive] = useState("");
 		return (
@@ -93,4 +102,15 @@ export const WithContext: Story = {
 		await waitFor(() => expect(opened).toBeInTheDocument());
 		await expect(guest).toHaveAttribute("aria-expanded", "true");
 	},
+};
+
+export const EveryReply: Story = {
+	render: () => (
+		<div className="flex gap-4">
+			<RsvpBadge rsvp="accepted" />
+			<RsvpBadge rsvp="tentative" />
+			<RsvpBadge rsvp="declined" />
+			<RsvpBadge rsvp="noReply" />
+		</div>
+	),
 };
