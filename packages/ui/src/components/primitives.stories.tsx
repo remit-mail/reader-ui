@@ -11,7 +11,7 @@ import { SecuritySelect } from "./security-select.js";
 import { Select } from "./select.js";
 
 const meta: Meta = {
-	title: "Design System/Primitives/Overview",
+	title: "Primitives/Overview",
 };
 export default meta;
 
