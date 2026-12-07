@@ -1,20 +1,16 @@
 import { matchDoorLabel } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { AppStory } from "../../mocks/story-frame/AppStory";
-import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
-import {
-	mailboxIdFor,
-	mailWorld,
-	WORK,
-} from "../../mocks/story-frame/mail-world";
-import { longPress } from "../../mocks/story-frame/touch";
+import { AppStory } from "@/mocks/story-frame/AppStory";
+import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
+import { mailboxIdFor, mailWorld, WORK } from "@/mocks/story-frame/mail-world";
+import { longPress } from "@/mocks/story-frame/touch";
 
 const inbox = `/mail/${mailboxIdFor(WORK, "Inbox")}`;
 const desktop = { viewport: { value: "desktop", isRotated: false } };
 
 const meta = {
-	title: "Playground/Shipped/Mail/Selection wizard",
+	title: "Mail/Selection & bulk",
 	component: AppStory,
 	args: { url: inbox },
 	parameters: {
@@ -65,6 +61,7 @@ export const OrganizeTickedRows: Story = {
 };
 
 export const OrganizePropertiesDoor: Story = {
+	tags: ["!dev"],
 	play: async () => {
 		await openWizard(3, "Organize selected messages");
 		await userEvent.click(
@@ -90,6 +87,7 @@ export const DeleteWithUndo: Story = {
 };
 
 export const MoveFolder: Story = {
+	tags: ["!dev"],
 	play: async () => {
 		await openWizard(2, "Move selected messages");
 		await page().findByText("What should this apply to?");
@@ -117,6 +115,7 @@ export const MakeThisAFilter: Story = {
 };
 
 export const SearchThenSelect: Story = {
+	tags: ["!dev"],
 	args: { url: `${inbox}?q=the` },
 	play: async () => {
 		await page().findByText("Linus mentioned you in #design");
@@ -138,6 +137,7 @@ export const SearchThenSelect: Story = {
 };
 
 export const MakeThisAFilterFromStarred: Story = {
+	tags: ["!dev"],
 	args: { url: "/mail/flagged?q=invoice" },
 	play: async () => {
 		await userEvent.click(
