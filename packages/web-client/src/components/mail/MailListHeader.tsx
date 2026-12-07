@@ -1,8 +1,8 @@
 /**
  * MailListHeader — the header-only list-pane shell shared by every list view.
  *
- * Composes the kit `MailHeader` (hamburger + title + unread + search) and the
- * `<section>` column shell with an optional pinned footer. It owns no filter
+ * Renders the hamburger, title, unread count and search, and the `<section>`
+ * column shell with an optional pinned footer. It owns no filter
  * surface: the daily brief lets the kit `BriefSections` own the filter row,
  * while `MailViewChrome` slots a `FilterSheet` into the body for the inbox /
  * flagged views.

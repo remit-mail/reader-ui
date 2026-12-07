@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Checkbox } from "./checkbox.js";
 
 const meta: Meta<typeof Checkbox> = {
-	title: "Design System/Primitives/Checkbox",
+	title: "Primitives/Checkbox",
 	component: Checkbox,
 	parameters: { layout: "padded" },
 	decorators: [

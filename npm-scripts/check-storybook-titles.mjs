@@ -8,6 +8,15 @@ export const SHIPPED = "Playground/Shipped/";
 export const PROPOSED = "Playground/Proposed/";
 export const PROPOSED_TAG = "proposed";
 
+const DESIGN_SYSTEM_ROOTS = [
+	DESIGN_SYSTEM,
+	"Primitives/",
+	"Overlays/",
+	"Feedback/",
+	"Layout/",
+	"Text editing/",
+];
+
 const DESIGNS_ROOTS = [
 	"App/",
 	"Sign in/",
@@ -19,7 +28,12 @@ const DESIGNS_ROOTS = [
 ];
 
 export const PACKAGE_ROOTS = {
-	"packages/ui/src": [DESIGN_SYSTEM, SHIPPED, PROPOSED, ...DESIGNS_ROOTS],
+	"packages/ui/src": [
+		...DESIGN_SYSTEM_ROOTS,
+		SHIPPED,
+		PROPOSED,
+		...DESIGNS_ROOTS,
+	],
 	"packages/web-client/src": [SHIPPED, ...DESIGNS_ROOTS],
 	"packages/workbench/src": [PROPOSED, ...DESIGNS_ROOTS],
 };
@@ -433,9 +447,7 @@ function moduleGraph(files) {
 
 export function mountedUiModules(files, entryPoints) {
 	const graph = moduleGraph(files);
-	const seeds = [];
-	const mcpPages = entryPoints.get(`${UI_PACKAGE_NAME}/mcp-pages`);
-	if (mcpPages !== undefined) seeds.push(mcpPages);
+	const seeds = [entryPoints.get(`${UI_PACKAGE_NAME}/mcp-pages`)];
 	const problems = [];
 	for (const path of files.keys()) {
 		if (!path.startsWith(`${WEB_CLIENT_SOURCE}/`)) continue;

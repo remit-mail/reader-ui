@@ -184,7 +184,7 @@ interface MessageListProps {
 	 */
 	commandsRef?: RefObject<MessageListCommands | null>;
 	/**
-	 * Suppress the pane's built-in title header — the shared `MailHeader` above
+	 * Suppress the pane's built-in title header — the shared `MailListHeader` above
 	 * the list owns it (the inbox renders inside `MailViewChrome`).
 	 */
 	hideHeader?: boolean;

@@ -8,10 +8,10 @@ import {
 	MessageBodyView,
 	ReadingPane,
 } from "@remit/ui";
-import { Paperclip, Star } from "@remit/ui/icons";
+import { Star } from "@remit/ui/icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 
 const thread: ThreadData = {
 	subject: "Q3 planning notes",
@@ -71,40 +71,6 @@ const newsletterThread: ThreadData = {
 	],
 };
 
-// Formatted HTML mail that declares no background, no padding and no width —
-// the ordinary case. The app supplies the ground and the breathing room, so the
-// email must read as one surface with the pane rather than a card inside it: no
-// border, no accent line down the side, no gutter of app canvas beside it.
-const bareThread: ThreadData = {
-	subject: "Repetitie donderdag",
-	messages: [
-		{
-			id: "bare-1",
-			fromName: "Ingrid Bakker",
-			fromEmail: "ingrid@koor.example",
-			toLabel: "you",
-			dateLabel: "Today, 11:24",
-			snippet: "De repetitie van donderdag gaat door…",
-			expanded: true,
-			bodyHtml: `<div>
-	<p>Hoi allemaal,</p>
-	<p>De repetitie van donderdag gaat door. We beginnen met het nieuwe stuk en
-	repeteren om 20.00 uur verder aan het programma voor het najaarsconcert.</p>
-	<p><b>Neem je eigen partituur mee</b> — er zijn geen reservekopie&euml;n.</p>
-	<p>Groeten,<br>Ingrid</p>
-</div>`,
-		},
-	],
-};
-
-const PLAIN_TEXT_BODY = `Hoi allemaal,
-
-De repetitie van donderdag gaat door. We beginnen met het nieuwe stuk en
-repeteren om 20.00 uur verder aan het programma voor het najaarsconcert.
-
-Groeten,
-Ingrid`;
-
 const meta: Meta<typeof ReadingPane> = {
 	title: "Mail/Reading",
 	component: ReadingPane,
@@ -124,49 +90,7 @@ export const WithThread: Story = { args: { thread } };
 /** A designed newsletter rendered through the real sanitize → sandboxed-iframe
  *  pipeline — the same rendering the live app shows (#940). It brings its own
  *  background and its own 24px padding and keeps both, undoubled. */
-export const Newsletter: Story = {
-	tags: ["!dev"],
-	args: { thread: newsletterThread },
-};
-
-/** The same newsletter on the dark pane: darkened as authored, not repainted. */
-export const NewsletterDark: Story = {
-	tags: ["!dev"],
-	args: { thread: newsletterThread },
-	parameters: { theme: "dark" },
-};
-
-/** Ordinary formatted mail that declares nothing of its own. The sender header
- *  keeps its inset; below it the email is one surface with the pane — no card
- *  edge, no accent line, no app gutter beside it — with the breathing room
- *  inside the email's own ground. */
-export const BareHtmlMail: Story = {
-	tags: ["!dev"],
-	args: { thread: bareThread },
-};
-
-/** The same on the dark pane, where a lighter app-supplied ground used to show
- *  as a rectangle seamed into the pane. */
-export const BareHtmlMailDark: Story = {
-	tags: ["!dev"],
-	args: { thread: bareThread },
-	parameters: { theme: "dark" },
-};
-
-export const Empty: Story = {
-	tags: ["!dev"],
-	args: { thread: undefined },
-};
-
-export const WithIntelligenceToggle: Story = {
-	tags: ["!dev"],
-	args: { thread, canToggleIntelligence: true, intelligenceOpen: false },
-};
-
-/* ------------------------------------------------------------------ */
-/* Row primitives — exercise the app-injection slots directly so the   */
-/* kit stays the verified source of truth for the thread-row rhythm.   */
-/* ------------------------------------------------------------------ */
+export const Newsletter: Story = { args: { thread: newsletterThread } };
 
 const row: ThreadMessageData = {
 	id: "row-1",
@@ -177,97 +101,6 @@ const row: ThreadMessageData = {
 	snippet: "Thanks — I'll circulate the deck this afternoon.",
 	bodyHtml:
 		"<p>Thanks for the summary. I'll circulate the deck this afternoon.</p>",
-};
-
-/** The collapsed row with the app's real trailing cluster (star + paperclip +
- *  date), an unread dot and a keyboard-focus ring — the slots the live
- *  MessageCard injects. The row is a `role="button"` div, so the interactive
- *  star in the trailing slot is a valid sibling control and not a `<button>`
- *  nested inside a `<button>` (#1232). Click the row to expand; the star stops
- *  propagation so it toggles without expanding. */
-export const CollapsedRowComposed: StoryObj<typeof CollapsedMessage> = {
-	tags: ["!dev"],
-	render: () => (
-		<div className="max-w-3xl border border-line">
-			<CollapsedMessage
-				message={row}
-				isUnread
-				onClick={() => alert("expand row-1")}
-				trailing={
-					<div className="flex shrink-0 items-center gap-1">
-						<button
-							type="button"
-							onClick={(e) => {
-								e.stopPropagation();
-								alert("toggle star");
-							}}
-							aria-label="Add star"
-							className="rounded p-0.5 text-fg-subtle hover:text-warning"
-						>
-							<Star className="size-3" />
-						</button>
-						<span className="text-2xs text-fg-subtle tabular-nums">
-							Today, 09:11
-						</span>
-					</div>
-				}
-			/>
-			<CollapsedMessage
-				message={{ ...row, id: "row-2", fromName: "Alex Rivera" }}
-				isFocused
-				onClick={() => alert("expand row-2")}
-				trailing={
-					<div className="flex shrink-0 items-center gap-1">
-						<button
-							type="button"
-							onClick={(e) => {
-								e.stopPropagation();
-								alert("toggle star");
-							}}
-							aria-label="Remove star"
-							className="rounded p-0.5 text-warning"
-						>
-							<Star className="size-3 fill-current" />
-						</button>
-						<Paperclip
-							className="size-3 text-fg-subtle"
-							role="img"
-							aria-label="Has an attachment"
-						/>
-						<span className="text-2xs text-fg-subtle tabular-nums">
-							Today, 08:42
-						</span>
-					</div>
-				}
-			/>
-		</div>
-	),
-};
-
-/** The expanded row with the app's injected slots: a sender badge, an
- *  indicators row, an action-menu placeholder and a custom recipient line —
- *  proving the kit composes app interactivity without importing app code. */
-export const ExpandedRowComposed: StoryObj<typeof ExpandedMessage> = {
-	tags: ["!dev"],
-	render: () => (
-		<div className="max-w-3xl border border-line">
-			<ExpandedMessage
-				message={row}
-				senderBadge={<span className="ml-1 text-positive text-xs">✓</span>}
-				to={<>to Alex Rivera and 2 others</>}
-				indicators={
-					<div className="mt-0.5 flex items-center gap-1">
-						<Star className="size-3.5 fill-current text-warning" />
-					</div>
-				}
-				actionMenu={
-					<button type="button" className="rounded p-1 text-fg-subtle">
-						⋯
-					</button>
-				}
-			/>
-		</div>
-	),
 };
 
 /** The chevron beside the sender is the disclosure control, not a picture of
@@ -289,6 +122,16 @@ export const RowDisclosure: StoryObj<typeof ExpandedMessage> = {
 				)}
 			</div>
 		);
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const collapse = () =>
+			canvas.getByRole("button", { name: "Collapse message" });
+		await userEvent.click(collapse());
+		await expect(canvas.queryByTitle("Email content")).not.toBeInTheDocument();
+		await userEvent.click(canvas.getByRole("button", { name: /Jamie Chen/ }));
+		await expect(collapse()).toBeVisible();
+		await expect(canvas.getByTitle("Email content")).toBeVisible();
 	},
 };
 
@@ -424,26 +267,4 @@ export const FramedBodySitsSquareOnAPhone: StoryObj<typeof ExpandedMessage> = {
 	play: async ({ canvasElement }) => {
 		await assertSymmetric(canvasElement);
 	},
-};
-
-/**
- * A message with no HTML part. The two body paths side by side: an email
- * document runs flush on its own ground, while plain text — which has neither —
- * keeps the message gutter and stays off the pane edge.
- */
-export const PlainTextMessage: StoryObj<typeof ExpandedMessage> = {
-	tags: ["!dev"],
-	render: () => (
-		<div className="max-w-3xl bg-canvas">
-			<ExpandedMessage
-				message={{ ...row, fromName: "Ingrid Bakker" }}
-				to={<>to the choir list</>}
-				body={
-					<div className="mt-3">
-						<MessageBodyView text={PLAIN_TEXT_BODY} />
-					</div>
-				}
-			/>
-		</div>
-	),
 };

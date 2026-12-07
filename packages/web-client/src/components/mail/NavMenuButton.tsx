@@ -1,7 +1,7 @@
 /**
  * NavMenuButton — the hamburger that opens the nav slide-over.
  *
- * The brief and inboxes get this from the shared `MailHeader`; the outbox and
+ * The brief and inboxes get this from the shared `MailListHeader`; the outbox and
  * drafts render their own pane headers, so they mount this to keep the mobile
  * nav reachable. It only appears when the nav is a slide-over (narrow widths);
  * where the nav is a persistent pane, there is nothing to open.

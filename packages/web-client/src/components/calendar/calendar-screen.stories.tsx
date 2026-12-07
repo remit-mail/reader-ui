@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
-import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
-import { mailWorld } from "../../mocks/story-frame/mail-world";
 import {
 	calendarStoryData,
 	STORY_DATE,
 	STORY_WEEK,
-} from "./calendar-story-fixtures";
+} from "../../mocks/story-frame/calendar-story-fixtures";
+import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
+import { mailWorld } from "../../mocks/story-frame/mail-world";
 
 const world = mailWorld(calendarStoryData);
 

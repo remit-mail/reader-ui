@@ -4,7 +4,7 @@ import { Mail, MailOpen, Tag } from "../icons.js";
 import { PopoverMenu, PopoverMenuRow } from "./popover-menu.js";
 
 const meta: Meta<typeof PopoverMenu> = {
-	title: "Design System/Primitives/PopoverMenu",
+	title: "Overlays/PopoverMenu",
 	component: PopoverMenu,
 	parameters: { layout: "centered" },
 	render: (args) => (

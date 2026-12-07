@@ -205,7 +205,7 @@ const DESIGNED = { background: true, spacing: true };
 const BARE = { background: false, spacing: false };
 
 const meta: Meta<typeof IsolatedEmailFrame> = {
-	title: "Mail/Reading",
+	title: "Design System/Mail/IsolatedEmailFrame",
 	component: IsolatedEmailFrame,
 	parameters: { layout: "fullscreen" },
 	argTypes: {
@@ -233,7 +233,6 @@ export const NodeWeeklyMobile: Story = {
 
 /** The same Node Weekly newsletter on a desktop reading column. */
 export const NodeWeeklyDesktop: Story = {
-	tags: ["!dev"],
 	args: {
 		html: NODE_WEEKLY,
 		variant: "framed",
@@ -246,7 +245,6 @@ export const NodeWeeklyDesktop: Story = {
 /** Gaslicht.com-style 600px fixed-width marketing mail at phone width: the hero
  *  image reflows to the frame and the fixed body is scaled down to fit. */
 export const GaslichtMobile: Story = {
-	tags: ["!dev"],
 	args: {
 		html: GASLICHT,
 		variant: "framed",
@@ -259,7 +257,6 @@ export const GaslichtMobile: Story = {
 /** Substack-style fluid newsletter on a desktop column: fills the reading
  *  width via the framed `max(100%, content)` path. */
 export const SubstackDesktop: Story = {
-	tags: ["!dev"],
 	args: {
 		html: SUBSTACK,
 		variant: "framed",
@@ -271,7 +268,6 @@ export const SubstackDesktop: Story = {
 
 /** Substack fluid newsletter reflowed to a phone width. */
 export const SubstackMobile: Story = {
-	tags: ["!dev"],
 	args: {
 		html: SUBSTACK,
 		variant: "framed",
@@ -284,7 +280,6 @@ export const SubstackMobile: Story = {
 /** Framed newsletter on the DARK reading pane: smart-inverted to charcoal with
  *  the hero re-inverted back to natural color. */
 export const NewsletterDarkPane: Story = {
-	tags: ["!dev"],
 	args: { html: GASLICHT, variant: "framed", isDark: true, declares: DESIGNED },
 	parameters: { theme: "dark" },
 	decorators: [COLUMN],
@@ -293,7 +288,6 @@ export const NewsletterDarkPane: Story = {
 /** Plain personal email: UI font-stack + theme-aware colors injected so the
  *  black-on-white author text stays readable in either theme. */
 export const PlainEmail: Story = {
-	tags: ["!dev"],
 	args: { html: PLAIN, variant: "plain", isDark: false, declares: BARE },
 	decorators: [COLUMN],
 };
@@ -301,7 +295,6 @@ export const PlainEmail: Story = {
 /** Plain email in dark mode: must be light text on the dark surface, never
  *  black-on-dark. */
 export const PlainEmailDark: Story = {
-	tags: ["!dev"],
 	args: { html: PLAIN, variant: "plain", isDark: true, declares: BARE },
 	parameters: { theme: "dark" },
 	decorators: [COLUMN],
@@ -310,14 +303,12 @@ export const PlainEmailDark: Story = {
 /** A short plain email in a fractional-width column: nothing overflows, so no
  *  horizontal scrollbar may appear under it. */
 export const FitsFractionalColumn: Story = {
-	tags: ["!dev"],
 	args: { html: PLAIN, variant: "plain", isDark: false, declares: BARE },
 	decorators: [FRACTIONAL_COLUMN],
 };
 
 /** A fluid newsletter filling the same fractional column: still no scrollbar. */
 export const SubstackFractionalColumn: Story = {
-	tags: ["!dev"],
 	args: {
 		html: SUBSTACK,
 		variant: "framed",
@@ -330,7 +321,6 @@ export const SubstackFractionalColumn: Story = {
 /** A 1200px table that genuinely does not fit: it is scaled down to the frame,
  *  and the column holding the frame never grows a scrollbar of its own. */
 export const WideTableScalesToTheColumn: Story = {
-	tags: ["!dev"],
 	args: {
 		html: WIDE_TABLE,
 		variant: "framed",
@@ -343,7 +333,6 @@ export const WideTableScalesToTheColumn: Story = {
 /** The same table on a phone, where fitting it would take it below the readable
  *  floor: it is shown at the floor scale and scrolls sideways for the rest. */
 export const WideTableMobile: Story = {
-	tags: ["!dev"],
 	args: {
 		html: WIDE_TABLE,
 		variant: "framed",
@@ -357,7 +346,6 @@ export const WideTableMobile: Story = {
  *  is no seam and no inner rectangle, and the injected inset reads as margin
  *  rather than a colour change. */
 export const BareMailIsOneSurfaceWithThePane: Story = {
-	tags: ["!dev"],
 	args: { html: BARE_MAIL, variant: "framed", isDark: false, declares: BARE },
 	decorators: [PANE],
 };
@@ -365,7 +353,6 @@ export const BareMailIsOneSurfaceWithThePane: Story = {
 /** The same on the dark pane, where an app-supplied white canvas used to be
  *  inverted into a charcoal slab sitting inside the pane. */
 export const BareMailIsOneSurfaceWithThePaneDark: Story = {
-	tags: ["!dev"],
 	args: { html: BARE_MAIL, variant: "framed", isDark: true, declares: BARE },
 	parameters: { theme: "dark" },
 	decorators: [PANE],
@@ -373,7 +360,6 @@ export const BareMailIsOneSurfaceWithThePaneDark: Story = {
 
 /** Author `nowrap` on flowing text: wrapped to the frame, never cut. */
 export const NowrapTextStillWraps: Story = {
-	tags: ["!dev"],
 	args: { html: NOWRAP_MAIL, variant: "framed", isDark: false, declares: BARE },
 	decorators: [PANE],
 };
@@ -397,7 +383,6 @@ const computedWhiteSpace = (element: Element): string =>
  *  case-sensitive by default, so this line stayed pinned while its lowercase
  *  twin wrapped. */
 export const ShoutedNowrapStillWraps: Story = {
-	tags: ["!dev"],
 	args: {
 		html: SHOUTED_NOWRAP_MAIL,
 		variant: "framed",
@@ -415,7 +400,6 @@ export const ShoutedNowrapStillWraps: Story = {
  *  collapses the runs of spaces the block exists to preserve, so the clamp
  *  wraps it to `pre-wrap` rather than flattening it. */
 export const PreformattedTextKeepsItsSpacing: Story = {
-	tags: ["!dev"],
 	args: {
 		html: PREFORMATTED_MAIL,
 		variant: "framed",
@@ -561,7 +545,6 @@ const assertScrollsAtTheFloor = async (canvasElement: HTMLElement) => {
 
 /** A 1200px table on a desktop reading column. */
 export const WideTableScalesToFitTheFrame: Story = {
-	tags: ["!dev"],
 	args: {
 		html: WIDE_TABLE,
 		variant: "framed",
@@ -576,7 +559,6 @@ export const WideTableScalesToFitTheFrame: Story = {
 
 /** The same table on a phone, a third of it wide: past the floor. */
 export const WideTableScrollsAtTheFloorOnAPhone: Story = {
-	tags: ["!dev"],
 	args: {
 		html: WIDE_TABLE,
 		variant: "framed",
@@ -591,7 +573,6 @@ export const WideTableScrollsAtTheFloorOnAPhone: Story = {
 
 /** A 1400px image on a desktop reading column. */
 export const OversizedImageScalesToFitTheFrame: Story = {
-	tags: ["!dev"],
 	args: {
 		html: OVERSIZED_IMAGE,
 		variant: "framed",
@@ -606,7 +587,6 @@ export const OversizedImageScalesToFitTheFrame: Story = {
 
 /** The same image on a phone: past the floor. */
 export const OversizedImageScrollsAtTheFloorOnAPhone: Story = {
-	tags: ["!dev"],
 	args: {
 		html: OVERSIZED_IMAGE,
 		variant: "framed",
@@ -621,7 +601,6 @@ export const OversizedImageScrollsAtTheFloorOnAPhone: Story = {
 
 /** A pinned code listing on a desktop reading column. */
 export const PinnedPreScalesToFitTheFrame: Story = {
-	tags: ["!dev"],
 	args: {
 		html: PINNED_PRE,
 		variant: "framed",
@@ -636,7 +615,6 @@ export const PinnedPreScalesToFitTheFrame: Story = {
 
 /** The same listing on a phone: past the floor. */
 export const PinnedPreScrollsAtTheFloorOnAPhone: Story = {
-	tags: ["!dev"],
 	args: {
 		html: PINNED_PRE,
 		variant: "framed",
@@ -701,7 +679,6 @@ const twoColumns = (width: number) => (
 
 /** A desktop reading column. */
 export const FrameIsTheColumnWhateverTheMail: Story = {
-	tags: ["!dev"],
 	render: () => twoColumns(720),
 	play: async ({ canvasElement }) => {
 		await assertBothFramesAreTheirColumn(canvasElement);
@@ -710,7 +687,6 @@ export const FrameIsTheColumnWhateverTheMail: Story = {
 
 /** The same pair on a phone, where the table is three times the column. */
 export const FrameIsTheColumnWhateverTheMailOnAPhone: Story = {
-	tags: ["!dev"],
 	render: () => twoColumns(390),
 	play: async ({ canvasElement }) => {
 		await assertBothFramesAreTheirColumn(canvasElement);
@@ -732,7 +708,6 @@ const PAGE_WIDE_PANE: Decorator = (Story) => (
  * was.
  */
 export const OversizedImageLeavesThePageStill: Story = {
-	tags: ["!dev"],
 	args: {
 		html: OVERSIZED_IMAGE,
 		variant: "framed",
@@ -785,7 +760,6 @@ const FIXED_WIDTH_NEWSLETTER = `${LAYOUT_CLAMP_CSS}
 /** A 600px newsletter on a phone: laid out at its own width and scaled down to
  *  the screen, links and all. */
 export const FixedWidthNewsletterFitsThePhone: Story = {
-	tags: ["!dev"],
 	args: {
 		html: FIXED_WIDTH_NEWSLETTER,
 		variant: "framed",
@@ -811,7 +785,6 @@ export const FixedWidthNewsletterFitsThePhone: Story = {
 
 /** Mail that fits the phone is shown at its own size: never scaled, up or down. */
 export const NarrowMailIsShownAtItsOwnSize: Story = {
-	tags: ["!dev"],
 	args: { html: BARE_MAIL, variant: "framed", isDark: false, declares: BARE },
 	globals: { viewport: { value: "mobile" } },
 	decorators: [BARE_PHONE],
@@ -836,7 +809,6 @@ export const NarrowMailIsShownAtItsOwnSize: Story = {
 /** The phone turns to landscape and the frame widens past the newsletter's
  *  600px: the mail is refitted, which here means shown at its own size. */
 export const FixedWidthNewsletterRefitsWhenTheFrameWidens: Story = {
-	tags: ["!dev"],
 	args: {
 		html: FIXED_WIDTH_NEWSLETTER,
 		variant: "framed",
@@ -865,7 +837,6 @@ const FRACTIONAL_PHONE: Decorator = (Story) => (
  *  the widths it reports, so the mail can measure a pixel wider than the frame;
  *  that pixel is not a reason to shrink it and blur the text. */
 export const FractionalPhoneColumnIsNotScaled: Story = {
-	tags: ["!dev"],
 	args: {
 		html: SUBSTACK,
 		variant: "framed",
@@ -896,7 +867,6 @@ const VERY_WIDE_MAIL = `${LAYOUT_CLAMP_CSS}
 /** A mail a hundred thousand pixels wide: fitting it would shrink it to nothing,
  *  so it stops at the readable floor and scrolls sideways for the rest. */
 export const VeryWideMailScrollsAtTheFloor: Story = {
-	tags: ["!dev"],
 	args: {
 		html: VERY_WIDE_MAIL,
 		variant: "framed",
@@ -922,7 +892,6 @@ const PADDED_FULL_WIDTH_MAIL = `${LAYOUT_CLAMP_CSS}
  *  width the mail is laid out at, and the scale covers that overflow too, so no
  *  sliver is left to scroll. */
 export const PaddedFullWidthBlockFitsWithTheRest: Story = {
-	tags: ["!dev"],
 	args: {
 		html: PADDED_FULL_WIDTH_MAIL,
 		variant: "framed",

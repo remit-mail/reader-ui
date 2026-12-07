@@ -15,7 +15,7 @@ const phoneFrame: Decorator = (Story) => (
 );
 
 const meta: Meta = {
-	title: "Design System/Primitives/NavLinkSurface",
+	title: "Layout/NavLinkSurface",
 	parameters: { layout: "centered" },
 };
 export default meta;
