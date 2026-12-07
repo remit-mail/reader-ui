@@ -1,0 +1,1 @@
+const i=(e,r,n)=>{const t=Date.parse(e.searchParams.get("from")??""),a=Date.parse(e.searchParams.get("to")??"");return Number.isNaN(t)||Number.isNaN(a)?[...r]:r.filter(o=>{const s=Date.parse(n(o));return s>=t&&s<a})};export{i};

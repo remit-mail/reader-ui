@@ -1,0 +1,3 @@
+import{j as e}from"./iframe-DcQUd8TX.js";import{B as t}from"./bug-bdpyx45H.js";import{o}from"./bug-report-C4qup25A.js";function r(){return e.jsxs("button",{type:"button",onClick:o,className:"flex w-full items-center gap-2 rounded-md px-2 py-1 min-h-11 text-base text-fg-muted transition-colors hover:bg-surface hover:text-fg",children:[e.jsx(t,{className:"size-4 shrink-0"}),e.jsx("span",{className:"flex-1 truncate text-left",children:"Report a bug"})]})}r.__docgenInfo={description:`The mobile drawer's bug-report row — a full-width labeled control beside
+Settings, where an icon-only button would be unreachable and ambiguous
+(#685). Above the drawer, the shell's top bar carries this action.`,methods:[],displayName:"BugReportButton"};export{r as B};
