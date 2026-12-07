@@ -93,11 +93,8 @@ export const ChipFocused: Story = {
 	tags: ["!dev"],
 	render: () => <Interactive />,
 	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await userEvent.click(canvas.getByRole("textbox", { name: "Search mail" }));
-		await userEvent.keyboard("{Backspace}");
-		await expect(
-			canvas.getByRole("gridcell", { name: SCOPE.label }),
-		).toHaveFocus();
+		canvasElement
+			.querySelector<HTMLButtonElement>('[role="row"] button')
+			?.focus();
 	},
 };

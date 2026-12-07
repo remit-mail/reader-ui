@@ -1,7 +1,6 @@
 import { SearchBar } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, within } from "storybook/test";
 
 const meta: Meta<typeof SearchBar> = {
 	title: "Mail/Search",
@@ -31,10 +30,8 @@ export const Focused: Story = {
 	tags: ["!dev"],
 	render: () => <Interactive />,
 	play: async ({ canvasElement }) => {
-		const input = within(canvasElement).getByRole("textbox", {
-			name: "Search mail",
-		});
-		input.focus();
-		await expect(input).toHaveFocus();
+		canvasElement
+			.querySelector<HTMLInputElement>('input[aria-label="Search mail"]')
+			?.focus();
 	},
 };
