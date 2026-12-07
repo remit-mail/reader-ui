@@ -1,19 +1,17 @@
-import type { Meta, StoryObj } from "@storybook/react";
-import { useState } from "react";
-import { expect } from "storybook/test";
-import { Paperclip, Star } from "../icons.js";
-import type { ThreadData, ThreadMessageData } from "./app-shell-types.js";
+import type { ThreadData, ThreadMessageData } from "@remit/ui";
 import {
 	type AttachmentDownloadState,
 	type AttachmentItem,
 	AttachmentList,
-} from "./attachment-list.js";
-import { MessageBodyView } from "./message-body-view.js";
-import {
 	CollapsedMessage,
 	ExpandedMessage,
+	MessageBodyView,
 	ReadingPane,
-} from "./reading-pane.js";
+} from "@remit/ui";
+import { Paperclip, Star } from "@remit/ui/icons";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
+import { expect } from "storybook/test";
 
 const thread: ThreadData = {
 	subject: "Q3 planning notes",
@@ -108,7 +106,7 @@ Groeten,
 Ingrid`;
 
 const meta: Meta<typeof ReadingPane> = {
-	title: "Playground/Shipped/Mail/ReadingPane",
+	title: "Mail/Reading",
 	component: ReadingPane,
 	parameters: { layout: "fullscreen" },
 	render: (args) => (
@@ -126,10 +124,14 @@ export const WithThread: Story = { args: { thread } };
 /** A designed newsletter rendered through the real sanitize → sandboxed-iframe
  *  pipeline — the same rendering the live app shows (#940). It brings its own
  *  background and its own 24px padding and keeps both, undoubled. */
-export const Newsletter: Story = { args: { thread: newsletterThread } };
+export const Newsletter: Story = {
+	tags: ["!dev"],
+	args: { thread: newsletterThread },
+};
 
 /** The same newsletter on the dark pane: darkened as authored, not repainted. */
 export const NewsletterDark: Story = {
+	tags: ["!dev"],
 	args: { thread: newsletterThread },
 	parameters: { theme: "dark" },
 };
@@ -138,18 +140,26 @@ export const NewsletterDark: Story = {
  *  keeps its inset; below it the email is one surface with the pane — no card
  *  edge, no accent line, no app gutter beside it — with the breathing room
  *  inside the email's own ground. */
-export const BareHtmlMail: Story = { args: { thread: bareThread } };
+export const BareHtmlMail: Story = {
+	tags: ["!dev"],
+	args: { thread: bareThread },
+};
 
 /** The same on the dark pane, where a lighter app-supplied ground used to show
  *  as a rectangle seamed into the pane. */
 export const BareHtmlMailDark: Story = {
+	tags: ["!dev"],
 	args: { thread: bareThread },
 	parameters: { theme: "dark" },
 };
 
-export const Empty: Story = { args: { thread: undefined } };
+export const Empty: Story = {
+	tags: ["!dev"],
+	args: { thread: undefined },
+};
 
 export const WithIntelligenceToggle: Story = {
+	tags: ["!dev"],
 	args: { thread, canToggleIntelligence: true, intelligenceOpen: false },
 };
 
@@ -176,6 +186,7 @@ const row: ThreadMessageData = {
  *  nested inside a `<button>` (#1232). Click the row to expand; the star stops
  *  propagation so it toggles without expanding. */
 export const CollapsedRowComposed: StoryObj<typeof CollapsedMessage> = {
+	tags: ["!dev"],
 	render: () => (
 		<div className="max-w-3xl border border-line">
 			<CollapsedMessage
@@ -237,6 +248,7 @@ export const CollapsedRowComposed: StoryObj<typeof CollapsedMessage> = {
  *  indicators row, an action-menu placeholder and a custom recipient line —
  *  proving the kit composes app interactivity without importing app code. */
 export const ExpandedRowComposed: StoryObj<typeof ExpandedMessage> = {
+	tags: ["!dev"],
 	render: () => (
 		<div className="max-w-3xl border border-line">
 			<ExpandedMessage
@@ -262,6 +274,7 @@ export const ExpandedRowComposed: StoryObj<typeof ExpandedMessage> = {
  *  one: press it to put the message away and press the row to bring it back.
  *  Reclaiming the space a long message takes is what a reader aims at it for. */
 export const RowDisclosure: StoryObj<typeof ExpandedMessage> = {
+	tags: ["!dev"],
 	render: function RowDisclosureRender() {
 		const [expanded, setExpanded] = useState(true);
 		return (
@@ -388,6 +401,7 @@ const assertSymmetric = async (canvasElement: HTMLElement) => {
 
 /** A designed newsletter on a desktop reading column. */
 export const FramedBodySitsSquareInThePane: StoryObj<typeof ExpandedMessage> = {
+	tags: ["!dev"],
 	render: () => (
 		<div data-pane className="w-[900px] bg-canvas">
 			<ExpandedMessage message={framedRow} />
@@ -401,6 +415,7 @@ export const FramedBodySitsSquareInThePane: StoryObj<typeof ExpandedMessage> = {
 /** The same at a phone width, where the gutter is half as wide and a lost
  *  right margin is half the pane's breathing room. */
 export const FramedBodySitsSquareOnAPhone: StoryObj<typeof ExpandedMessage> = {
+	tags: ["!dev"],
 	render: () => (
 		<div data-pane className="w-[390px] bg-canvas">
 			<ExpandedMessage message={framedRow} />
@@ -417,6 +432,7 @@ export const FramedBodySitsSquareOnAPhone: StoryObj<typeof ExpandedMessage> = {
  * keeps the message gutter and stays off the pane edge.
  */
 export const PlainTextMessage: StoryObj<typeof ExpandedMessage> = {
+	tags: ["!dev"],
 	render: () => (
 		<div className="max-w-3xl bg-canvas">
 			<ExpandedMessage

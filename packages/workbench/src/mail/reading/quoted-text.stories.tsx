@@ -1,8 +1,8 @@
-import type { Meta, StoryObj } from "@storybook/react";
-import { QuotedText } from "./quoted-text.js";
+import { QuotedText } from "@remit/ui";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 
 const meta: Meta<typeof QuotedText> = {
-	title: "Design System/Mail/QuotedText",
+	title: "Mail/Reading",
 	component: QuotedText,
 	parameters: { layout: "padded" },
 };
@@ -30,6 +30,7 @@ const quotedPlainText = [
 ].join("\n");
 
 export const Collapsed: Story = {
+	tags: ["!dev"],
 	args: {
 		text: quotedPlainText,
 		html: quotedHtml,
@@ -51,6 +52,7 @@ export const ExpandedHtml: Story = {
 };
 
 export const PlainTextOnly: Story = {
+	tags: ["!dev"],
 	args: {
 		text: quotedPlainText,
 		senderName: "Dana Whitfield",
@@ -61,6 +63,7 @@ export const PlainTextOnly: Story = {
 };
 
 export const NoAttribution: Story = {
+	tags: ["!dev"],
 	args: {
 		text: quotedPlainText,
 	},
