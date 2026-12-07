@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { FailureBanner } from "./failure-banner.js";
 
 const meta = {
-	title: "Design System/Settings/FailureBanner",
+	title: "Feedback/FailureBanner",
 	component: FailureBanner,
 	parameters: { layout: "padded" },
 	decorators: [

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { Switch } from "./switch.js";
 
 const meta: Meta<typeof Switch> = {
-	title: "Design System/Primitives/Switch",
+	title: "Primitives/Switch",
 	component: Switch,
 	parameters: { layout: "padded" },
 	args: { "aria-label": "Use the model", onToggle: () => {} },

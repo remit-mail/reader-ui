@@ -24,7 +24,7 @@ import { openSpellcheckWorker } from "./rich-text-spellcheck-worker-provider.js"
  * gives it rather than only the space its own text needs.
  */
 const meta: Meta<typeof RichTextEditor> = {
-	title: "Design System/Compose/RichTextEditor",
+	title: "Text editing/RichTextEditor",
 	component: RichTextEditor,
 	parameters: { layout: "centered" },
 	decorators: [
