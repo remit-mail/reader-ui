@@ -3,7 +3,7 @@ import { Settings, TriangleAlert, Wrench } from "../icons.js";
 import { AttentionDot } from "./attention-dot.js";
 
 const meta: Meta<typeof AttentionDot> = {
-	title: "Design System/Settings/AttentionDot",
+	title: "Feedback/AttentionDot",
 	component: AttentionDot,
 	parameters: { layout: "centered" },
 };

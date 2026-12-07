@@ -64,7 +64,7 @@ const Surface = ({
 };
 
 const meta: Meta<typeof Surface> = {
-	title: "Design System/Compose/PlainTextEditor",
+	title: "Text editing/PlainTextEditor",
 	component: Surface,
 	parameters: { layout: "centered" },
 	decorators: [

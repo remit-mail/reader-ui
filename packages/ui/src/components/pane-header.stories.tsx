@@ -14,7 +14,7 @@ const listPaneFrame: Decorator = (Story) => (
 );
 
 const meta: Meta<typeof PaneHeader> = {
-	title: "Design System/Mail/PaneHeader",
+	title: "Layout/PaneHeader",
 	component: PaneHeader,
 	parameters: { layout: "centered" },
 	decorators: [listPaneFrame],

@@ -6,7 +6,7 @@ import { Input } from "./input.js";
 import { SlidePanel } from "./slide-panel.js";
 
 const meta: Meta<typeof SlidePanel> = {
-	title: "Design System/Primitives/SlidePanel",
+	title: "Overlays/SlidePanel",
 	component: SlidePanel,
 	parameters: { layout: "fullscreen" },
 };

@@ -6,7 +6,7 @@ import type { ServerSecurity } from "./security-select.js";
 import { ConnectorTile, ServerFields, WizardShell } from "./wizard.js";
 
 const meta: Meta = {
-	title: "Design System/Primitives/Wizard",
+	title: "Layout/Wizard",
 };
 export default meta;
 

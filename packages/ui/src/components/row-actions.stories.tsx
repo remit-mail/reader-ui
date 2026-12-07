@@ -3,7 +3,7 @@ import { RotateCcw, Send, Trash } from "../icons.js";
 import { RowActions } from "./row-actions.js";
 
 const meta: Meta<typeof RowActions> = {
-	title: "Design System/Primitives/RowActions",
+	title: "Layout/RowActions",
 	component: RowActions,
 	parameters: { layout: "padded" },
 };

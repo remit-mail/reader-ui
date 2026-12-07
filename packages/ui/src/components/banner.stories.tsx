@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { Banner } from "./banner.js";
 
 const meta: Meta<typeof Banner> = {
-	title: "Design System/Auth/Banner",
+	title: "Feedback/Banner",
 	component: Banner,
 	parameters: { layout: "padded" },
 };
