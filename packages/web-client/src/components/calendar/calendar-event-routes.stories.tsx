@@ -3,7 +3,14 @@ import { expect, userEvent, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld } from "../../mocks/story-frame/mail-world";
-import { calendarStoryData, STORY_DATE } from "./calendar-story-fixtures";
+import {
+	billingSuggestion,
+	calendarStoryData,
+	STORY_DATE,
+	STORY_WEEK,
+	staffingTask,
+	taskList,
+} from "./calendar-story-fixtures";
 
 const meta = {
 	title: "Playground/Shipped/Calendar/Event routes",
@@ -117,6 +124,75 @@ export const RecurrenceEdit: Story = {
 		await expect(editor.getByRole("textbox", { name: "Title" })).toHaveValue(
 			"Standup",
 		);
-		await expect(editor.getByText(/^Every weekday/)).toBeVisible();
+		await userEvent.click(editor.getByRole("button", { name: "Save" }));
+		await expect(
+			await editor.findByRole("button", { name: /^This event/ }),
+		).toBeVisible();
+		await expect(
+			editor.getByRole("button", { name: /^The whole series/ }),
+		).toBeVisible();
+	},
+};
+
+export const Task: Story = {
+	args: { url: `${STORY_WEEK}/task/${staffingTask.calendarTaskId}` },
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				mailWorld({
+					...calendarStoryData,
+					calendars: [...calendarStoryData.calendars, taskList],
+					calendarTasks: [staffingTask],
+				}),
+			),
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const popup = await canvas.findByRole("dialog", {
+			name: "Send staffing numbers",
+		});
+		await expect(popup).toBeVisible();
+		await expect(within(popup).getByText("Northwind tasks")).toBeVisible();
+		await expect(
+			within(popup).getByText(
+				"Share the updated headcount with the roadmap team.",
+			),
+		).toBeVisible();
+		await expect(
+			await canvas.findByRole("button", {
+				name: /^Task: Send staffing numbers/,
+			}),
+		).toBeVisible();
+	},
+};
+
+export const Suggestion: Story = {
+	args: { url: `${STORY_WEEK}/suggestion/${billingSuggestion.suggestionId}` },
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				mailWorld({
+					...calendarStoryData,
+					calendarSuggestions: [billingSuggestion],
+				}),
+			),
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const form = await within(canvasElement).findByRole("form", {
+			name: "Add from mail",
+		});
+		await expect(form).toBeVisible();
+		const editor = within(form);
+		await expect(editor.getByRole("textbox", { name: "Title" })).toHaveValue(
+			"Billing migration kickoff",
+		);
+		await expect(editor.getByRole("textbox", { name: "Location" })).toHaveValue(
+			"Room Noord",
+		);
+		await expect(editor.getByLabelText("Date", { exact: true })).toHaveValue(
+			"2026-06-11",
+		);
 	},
 };

@@ -7,6 +7,7 @@ import type {
 	CalendarFreeBusyOperationsListCalendarFreeBusyResponse,
 	CalendarOperationsListCalendarsResponse,
 	CalendarSuggestionOperationsListCalendarSuggestionsResponse,
+	CalendarTaskDetailOperationsGetCalendarTaskResponse,
 	CalendarTaskOperationsListCalendarTasksResponse,
 	FilterOperationsListFiltersResponse,
 	LabelOperationsListLabelsResponse,
@@ -569,7 +570,11 @@ export const mailHandlers = (
 			options.calendarEvents === "fails"
 				? HttpResponse.error()
 				: HttpResponse.json<CalendarEventOperationsListCalendarEventsResponse>({
-						items: instancesWithin(new URL(request.url), world.calendarEvents),
+						items: instancesWithin(
+							new URL(request.url),
+							world.calendarEvents,
+							({ start }) => start,
+						),
 					}),
 		),
 		http.get(`${API}/calendar-free-busy`, ({ request }) =>
@@ -578,6 +583,7 @@ export const mailHandlers = (
 					items: instancesWithin(
 						new URL(request.url),
 						world.calendarEvents,
+						({ start }) => start,
 					).map(({ start, end }) => ({ start, end })),
 				},
 			),
@@ -596,16 +602,33 @@ export const mailHandlers = (
 				resource,
 			);
 		}),
-		http.get(`${API}/calendar-tasks`, () =>
+		http.get(`${API}/calendar-tasks`, ({ request }) =>
 			HttpResponse.json<CalendarTaskOperationsListCalendarTasksResponse>({
-				items: [],
+				items: instancesWithin(
+					new URL(request.url),
+					world.calendarTasks,
+					({ dueAt }) => dueAt,
+				),
 			}),
 		),
-		http.get(`${API}/calendar-suggestions`, () =>
-			HttpResponse.json<CalendarSuggestionOperationsListCalendarSuggestionsResponse>(
-				{ items: [] },
-			),
-		),
+		http.get(`${API}/calendar-tasks/:calendarTaskId`, ({ params }) => {
+			const task = world.calendarTasks.find(
+				(candidate) => candidate.calendarTaskId === params.calendarTaskId,
+			);
+			return HttpResponse.json<CalendarTaskDetailOperationsGetCalendarTaskResponse>(
+				task,
+			);
+		}),
+		http.get(`${API}/calendar-suggestions`, ({ request }) => {
+			const state = new URL(request.url).searchParams.get("state");
+			return HttpResponse.json<CalendarSuggestionOperationsListCalendarSuggestionsResponse>(
+				{
+					items: world.calendarSuggestions.filter(
+						(suggestion) => suggestion.state === state,
+					),
+				},
+			);
+		}),
 		http.get(`${API}/me/quarantine`, () =>
 			HttpResponse.json<MeOperationsListQuarantineResponse>({
 				entries: world.quarantine,
