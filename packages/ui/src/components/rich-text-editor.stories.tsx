@@ -115,6 +115,7 @@ export const PasteResult: Story = {
  * recipient is a separate question, and #679 is where it is answered.
  */
 export const PastedImages: Story = {
+	tags: ["!dev"],
 	name: "After pasting images",
 	args: { initialHtml: sanitizeAdoptedHtml(CLIPBOARD_WITH_IMAGES) },
 	play: async ({ canvasElement }) => {
@@ -148,6 +149,7 @@ export const PastedImages: Story = {
  * there lands in it.
  */
 export const ClickBelowTheText: Story = {
+	tags: ["!dev"],
 	name: "Clicking below the last line",
 	args: { initialHtml: "<p>Sounds good. See you at 12:30.</p>" },
 	play: async ({ canvasElement }) => {
@@ -212,6 +214,7 @@ export const ToolbarInRich: Story = {
  * `min-w-0` does. Two letters is what makes room for a second pinned item here.
  */
 export const NarrowToolbar: Story = {
+	tags: ["!dev"],
 	name: "Toolbar at 390",
 	args: { initialHtml: RICH_DOCUMENT, lang: "nl", trailing: pinnedControls },
 	decorators: [
@@ -400,6 +403,7 @@ const writingSurface = (canvasElement: HTMLElement): HTMLElement => {
  * off while ours is on, and the document holds nothing that was not typed.
  */
 export const SpellcheckMarks: Story = {
+	tags: ["!dev"],
 	name: "Spellcheck marks (worker provider)",
 	args: {
 		initialHtml: `<p>${MISSPELT}</p>`,
@@ -446,6 +450,7 @@ export const SpellcheckMarks: Story = {
  * Chrome gets a squiggle under every word.
  */
 export const SpellcheckDutch: Story = {
+	tags: ["!dev"],
 	name: "Spellcheck in Dutch (real dictionary)",
 	args: {
 		initialHtml: `<p>${DUTCH}</p>`,
@@ -473,6 +478,7 @@ export const SpellcheckDutch: Story = {
  * worth mentioning, and cancelling leaves the writer with a way back.
  */
 export const SpellcheckSlowDownload: Story = {
+	tags: ["!dev"],
 	name: "Spellcheck while the dictionary downloads",
 	args: {
 		initialHtml: `<p>${DUTCH}</p>`,
@@ -519,6 +525,7 @@ export const SpellcheckSlowDownload: Story = {
  * to the browser rather than leaving nobody checking.
  */
 export const SpellcheckDownloadFailed: Story = {
+	tags: ["!dev"],
 	name: "Spellcheck when the dictionary fails to load",
 	args: {
 		initialHtml: `<p>${DUTCH}</p>`,
@@ -550,6 +557,7 @@ export const SpellcheckDownloadFailed: Story = {
 
 /** A language the build carries no dictionary for: the browser keeps checking. */
 export const SpellcheckWithoutDictionary: Story = {
+	tags: ["!dev"],
 	name: "Spellcheck with no dictionary for the language",
 	args: {
 		initialHtml: `<p>Vielen Dank für den Bericht.</p>`,
@@ -565,6 +573,7 @@ export const SpellcheckWithoutDictionary: Story = {
 
 /** An answer against a revision the document has moved past paints nothing. */
 export const SpellcheckStaleAnswer: Story = {
+	tags: ["!dev"],
 	name: "Spellcheck drops a stale answer",
 	args: {
 		initialHtml: `<p>${MISSPELT}</p>`,
@@ -721,6 +730,7 @@ const spellNode = (
  * from the word that was there before.
  */
 export const SpellcheckSuggestions: Story = {
+	tags: ["!dev"],
 	name: "Spellcheck suggestions",
 	args: {
 		initialHtml: `<p>${MISSPELT}</p>`,
@@ -782,6 +792,7 @@ export const SpellcheckSuggestions: Story = {
  * own scrollbar with it.
  */
 export const SpellcheckNearRightEdge: Story = {
+	tags: ["!dev"],
 	name: "Spellcheck menu at the right edge of a narrow editor",
 	args: {
 		initialHtml: `<p>${MISSPELT_MESSAGE}</p>`,
@@ -838,6 +849,7 @@ export const SpellcheckNearRightEdge: Story = {
  * next composer marks it again.
  */
 export const SpellcheckSessionIgnore: Story = {
+	tags: ["!dev"],
 	name: "Spellcheck ignores a word for the session",
 	args: {
 		initialHtml: `<p>${MISSPELT}</p>`,
@@ -890,6 +902,7 @@ export const SpellcheckSessionIgnore: Story = {
  * back at the text, and the word under the caret goes quiet again.
  */
 export const SpellcheckClickOpensCorrections: Story = {
+	tags: ["!dev"],
 	name: "Spellcheck opens on a click",
 	args: {
 		initialHtml: `<p>${MISSPELT}</p>`,
@@ -948,6 +961,7 @@ export const SpellcheckClickOpensCorrections: Story = {
  * rather than a popover under the thumb that opened it.
  */
 export const SpellcheckOnTouch: Story = {
+	tags: ["!dev"],
 	name: "Spellcheck corrections on a phone",
 	globals: { viewport: { value: "mobile" } },
 	args: {
@@ -989,6 +1003,7 @@ export const SpellcheckOnTouch: Story = {
  */
 export const SpellcheckLeavesAPointerAlone: Story = {
 	...SpellcheckOnTouch,
+	tags: ["!dev"],
 	name: "Spellcheck leaves a drag and the right button alone",
 	play: async ({ canvasElement }) => {
 		const editable = writingSurface(canvasElement);
@@ -1089,6 +1104,7 @@ export const SpellcheckPlaygroundOnTouch: Story = {
  * while the text moves under it.
  */
 export const StickyToolbar: Story = {
+	tags: ["!dev"],
 	name: "Toolbar over a scrolled body",
 	args: {
 		initialHtml: `${RICH_DOCUMENT}${"<p>Another line of the message.</p>".repeat(30)}`,
@@ -1165,6 +1181,7 @@ const InlineImageComposer = () => {
 };
 
 export const PastedInlineImage: Story = {
+	tags: ["!dev"],
 	name: "Pasting a screenshot inline",
 	render: () => <InlineImageComposer />,
 	play: async ({ canvasElement }) => {
