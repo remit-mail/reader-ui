@@ -58,7 +58,7 @@ const meta: Meta<typeof Agenda> = {
 	args: {
 		density: "comfortable",
 		server: answering((url) =>
-			json({ items: instancesWithin(url, fortnight) }),
+			json({ items: instancesWithin(url, fortnight, ({ start }) => start) }),
 		),
 	},
 };
