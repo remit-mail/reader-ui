@@ -1,11 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { AppStory } from "../../mocks/story-frame/AppStory";
-import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
-import { mailWorld } from "../../mocks/story-frame/mail-world";
+import { AppStory } from "@/mocks/story-frame/AppStory";
+import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
+import { mailWorld } from "@/mocks/story-frame/mail-world";
 
 const meta = {
-	title: "Playground/Shipped/Mail/Outbox",
+	title: "Mail/Outbox",
 	component: AppStory,
 	args: { url: "/mail/outbox" },
 	parameters: {
@@ -18,6 +18,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const AllStatuses: Story = {
+	globals: { viewport: { value: "desktop", isRotated: false } },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(await canvas.findByText("Design review notes")).toBeVisible();
@@ -42,17 +43,26 @@ export const AllStatuses: Story = {
 			name: /Signed lease/,
 		}).parentElement;
 		if (!row) throw new Error("Missing unfiled Outbox row");
+		// Wait for the composer chunk so draft assertions wait only for the UI.
+		await import("@remit/ui/rich-text");
 		await userEvent.click(
 			within(row).getByRole("button", { name: "Edit as draft" }),
 		);
 
 		const page = within(document.body);
-		const subject = await page.findByPlaceholderText("Subject");
+		const draftLoaded = { timeout: 5000 };
+		const subject = await page.findByDisplayValue(
+			"Signed lease",
+			{},
+			draftLoaded,
+		);
+		await expect(subject).toBe(page.getByPlaceholderText("Subject"));
 		await expect(subject).toBeVisible();
-		await waitFor(() => expect(subject).toHaveValue("Signed lease"));
-		const body = await page.findByRole("textbox", { name: "Message body" });
-		await expect(body).toBeVisible();
-		await expect(body).toHaveValue("Signed and attached.");
+		await waitFor(async () => {
+			const body = page.getByRole("textbox", { name: "Message body" });
+			await expect(body).toBeVisible();
+			await expect(body).toHaveValue("Signed and attached.");
+		}, draftLoaded);
 	},
 };
 

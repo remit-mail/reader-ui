@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { AppStory } from "../../mocks/story-frame/AppStory";
-import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
-import { mailWorld } from "../../mocks/story-frame/mail-world";
+import { AppStory } from "@/mocks/story-frame/AppStory";
+import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
+import { mailWorld } from "@/mocks/story-frame/mail-world";
 
 const world = mailWorld();
 
 const meta = {
-	title: "Playground/Shipped/Mail/Flagged",
+	title: "Mail/Flagged",
 	component: AppStory,
 	args: { url: "/mail/flagged" },
 	parameters: {
@@ -90,6 +90,7 @@ export const FilteredEmpty: Story = {
 };
 
 export const FilteredSearchEmpty: Story = {
+	tags: ["!dev"],
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await canvas.findByText("Q3 planning");
@@ -109,6 +110,7 @@ export const FilteredSearchEmpty: Story = {
 };
 
 export const FilteredWithMorePages: Story = {
+	tags: ["!dev"],
 	parameters: {
 		msw: { handlers: mailHandlers(world, { pageSize: 2 }) },
 	},
@@ -123,6 +125,7 @@ export const FilteredWithMorePages: Story = {
 };
 
 export const FilteredFetchingMore: Story = {
+	tags: ["!dev"],
 	parameters: {
 		msw: {
 			handlers: mailHandlers(world, { pageSize: 2, holdLaterPages: true }),

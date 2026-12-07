@@ -1,19 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { AppStory } from "../../mocks/story-frame/AppStory";
-import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
-import {
-	mailWorld,
-	newsletterBacklog,
-} from "../../mocks/story-frame/mail-world";
-import { longPress } from "../../mocks/story-frame/touch";
+import { AppStory } from "@/mocks/story-frame/AppStory";
+import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
+import { mailWorld, newsletterBacklog } from "@/mocks/story-frame/mail-world";
+import { longPress } from "@/mocks/story-frame/touch";
 
 const world = mailWorld();
 
 const routeLoad = { timeout: 5000 };
 
 const meta = {
-	title: "Playground/Shipped/Mail/Daily brief",
+	title: "Mail/Daily brief",
 	component: AppStory,
 	args: { url: "/mail/brief" },
 	parameters: {
@@ -69,6 +66,7 @@ export const Default: Story = {
 };
 
 export const OldCategoryRow: Story = {
+	tags: ["!dev"],
 	parameters: {
 		msw: {
 			handlers: mailHandlers(
@@ -136,6 +134,7 @@ export const Phone: Story = {
 };
 
 export const PhoneRowsStayCurrent: Story = {
+	tags: ["!dev"],
 	globals: phone,
 	args: { url: "/mail/brief?q=is%3Astarred" },
 	parameters: {
@@ -198,6 +197,7 @@ export const CaughtUp: Story = {
 };
 
 export const FilteredToCategory: Story = {
+	tags: ["!dev"],
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await canvas.findByText("Q3 planning", {}, routeLoad);
@@ -214,6 +214,7 @@ export const FilteredToCategory: Story = {
 };
 
 export const WorkOnly: Story = {
+	tags: ["!dev"],
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await canvas.findByText("Dinner on Saturday?", {}, routeLoad);
@@ -233,6 +234,7 @@ export const WorkOnly: Story = {
 };
 
 export const SelectAllThenNarrow: Story = {
+	tags: ["!dev"],
 	parameters: {
 		msw: {
 			handlers: mailHandlers(
@@ -283,6 +285,7 @@ export const SelectAllThenNarrow: Story = {
 };
 
 export const ShiftArrowRange: Story = {
+	tags: ["!dev"],
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await canvas.findByText("Q3 planning", {}, routeLoad);
@@ -297,6 +300,7 @@ export const ShiftArrowRange: Story = {
 };
 
 export const OpenWithJ: Story = {
+	tags: ["!dev"],
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await canvas.findByText("Q3 planning", {}, routeLoad);
@@ -315,6 +319,7 @@ export const OpenWithJ: Story = {
 };
 
 export const MultiSelect: Story = {
+	tags: ["!dev"],
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await canvas.findByText("Q3 planning", {}, routeLoad);
@@ -332,6 +337,7 @@ export const MultiSelect: Story = {
 };
 
 export const MultiSelectPhone: Story = {
+	tags: ["!dev"],
 	globals: phone,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -345,6 +351,7 @@ export const MultiSelectPhone: Story = {
 };
 
 export const Search: Story = {
+	tags: ["!dev"],
 	args: { url: "/mail/brief?q=lease" },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -356,6 +363,7 @@ export const Search: Story = {
 };
 
 export const SearchWithChips: Story = {
+	tags: ["!dev"],
 	args: { url: "/mail/brief?q=your" },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -373,6 +381,7 @@ export const SearchWithChips: Story = {
 };
 
 export const SearchOfChipsOnly: Story = {
+	tags: ["!dev"],
 	args: { url: "/mail/brief?q=is:unread" },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -393,6 +402,7 @@ export const SearchOfChipsOnly: Story = {
 };
 
 export const SearchHitOutsideTheBrief: Story = {
+	tags: ["!dev"],
 	args: { url: "/mail/brief?q=outline" },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);

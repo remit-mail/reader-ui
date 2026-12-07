@@ -78,7 +78,7 @@ const world = mailWorld({
 });
 
 const meta = {
-	title: "Playground/Shipped/Mail/Label",
+	title: "Mail/Labels",
 	component: AppStory,
 	args: { url: `/mail/label/${LABEL_ID}` },
 	parameters: {

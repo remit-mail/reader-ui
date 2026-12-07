@@ -28,7 +28,7 @@ import { MessageToolbar } from "./MessageToolbar";
  * mid-width panes both run on.
  */
 const meta: Meta = {
-	title: "Playground/Shipped/Mail/Reading/Intelligence drawer",
+	title: "Mail/Intelligence panel",
 	parameters: { layout: "centered" },
 };
 export default meta;
@@ -200,6 +200,7 @@ export const OpenOverThread: Story = {
  * thread it was opened for, so nothing carries it forward.
  */
 export const DismissedAndNotCarried: Story = {
+	tags: ["!dev"],
 	render: () => <PhoneReader />,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -300,6 +301,7 @@ const MidWidthReader = () => {
  * own job, and its X sits clear of the toggle to do it (#747).
  */
 export const CoveredToggle: Story = {
+	tags: ["!dev"],
 	render: () => <MidWidthReader />,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
