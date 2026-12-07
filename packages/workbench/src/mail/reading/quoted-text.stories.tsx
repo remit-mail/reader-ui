@@ -29,16 +29,6 @@ const quotedPlainText = [
 	"- See the earlier thread for the pricing notes.",
 ].join("\n");
 
-export const Collapsed: Story = {
-	tags: ["!dev"],
-	args: {
-		text: quotedPlainText,
-		html: quotedHtml,
-		senderName: "Dana Whitfield",
-		date: "Jun 24, 2026, 9:14 AM",
-	},
-};
-
 export const ExpandedHtml: Story = {
 	args: {
 		text: quotedPlainText,
@@ -59,12 +49,5 @@ export const PlainTextOnly: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		canvasElement.querySelector("button")?.click();
-	},
-};
-
-export const NoAttribution: Story = {
-	tags: ["!dev"],
-	args: {
-		text: quotedPlainText,
 	},
 };
