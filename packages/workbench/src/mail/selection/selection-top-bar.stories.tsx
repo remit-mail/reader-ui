@@ -1,0 +1,71 @@
+import { SelectionTopBar } from "@remit/ui";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+
+const meta: Meta<typeof SelectionTopBar> = {
+	title: "Mail/Selection & bulk",
+	component: SelectionTopBar,
+	parameters: { layout: "padded" },
+	args: {
+		title: "Inbox",
+		onCancel: () => undefined,
+		onMarkRead: () => undefined,
+		onCheckAgain: () => undefined,
+		onJunk: () => undefined,
+		onMove: () => undefined,
+		onOrganize: () => undefined,
+		onDelete: () => undefined,
+	},
+	// Full viewport width — a fixed w-[390px] wrapper inside a 390px Storybook
+	// viewport clipped the delete button off-screen in every story here.
+	render: (args) => (
+		<div className="w-full rounded-md border border-line">
+			<SelectionTopBar {...args} />
+		</div>
+	),
+};
+export default meta;
+
+type Story = StoryObj<typeof SelectionTopBar>;
+
+/**
+ * Selection has been escalated to the search query: the count names the
+ * query's total, not a materialized id count, and the notice offers a way
+ * back to the bounded selection.
+ *
+ * Every verb the bar carries stays available here (#114), and every one of
+ * them opens the wizard, which names the predicate and states its count before
+ * anything runs (#508). From the bar's side nothing changes, which is the
+ * point: an escalated selection is a selection.
+ */
+export const Escalated: Story = {
+	args: {
+		count: 3412,
+		statusLabel: 'All 3,412 matching "npm" selected',
+		notice: {
+			tone: "info",
+			text: "",
+			action: { label: "Clear selection", onClick: () => undefined },
+		},
+	},
+};
+
+/**
+ * A bulk delete in progress reports a running total via `statusLabel` and a
+ * determinate `ProgressBar`; the delete button shows its busy spinner (never
+ * disables) and the overflow verbs drop out — nothing here can act mid-delete.
+ * Stop rides on the notice, the way it does while counting: the run outlives
+ * the wizard's run screen, so the bar has to be able to end it too.
+ */
+export const DeletingWithProgress: Story = {
+	args: {
+		count: 3412,
+		statusLabel: "Deleting 1,200 of 3,412…",
+		isBusy: true,
+		progress: { value: 1200, max: 3412 },
+		notice: {
+			tone: "info",
+			text: "",
+			action: { label: "Stop", onClick: () => undefined },
+		},
+	},
+};
