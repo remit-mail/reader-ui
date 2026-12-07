@@ -1,9 +1,9 @@
+import { ComposeBodySkeleton } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { ComposeBodySkeleton } from "./compose-body-skeleton.js";
 
 const meta = {
-	title: "Design System/Compose/ComposeBodySkeleton",
+	title: "Mail/Compose/Parts",
 	component: ComposeBodySkeleton,
 	decorators: [
 		(Story) => (
@@ -18,6 +18,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Loading: Story = {
+	tags: ["!dev"],
 	play: async ({ canvasElement }) => {
 		await expect(
 			within(canvasElement).getByTestId("compose-body-skeleton"),

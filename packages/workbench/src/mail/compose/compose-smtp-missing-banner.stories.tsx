@@ -1,6 +1,6 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import { ComposeSmtpMissingBanner } from "@remit/ui";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
-import { ComposeSmtpMissingBanner } from "./compose-smtp-missing-banner.js";
 
 /**
  * The selected account has no SMTP host. Send stays pressable and explains
@@ -8,7 +8,7 @@ import { ComposeSmtpMissingBanner } from "./compose-smtp-missing-banner.js";
  * the way out rather than leaving them to find Settings.
  */
 const meta: Meta<typeof ComposeSmtpMissingBanner> = {
-	title: "Design System/Compose/ComposeSmtpMissingBanner",
+	title: "Mail/Compose/Parts",
 	component: ComposeSmtpMissingBanner,
 	parameters: { layout: "padded" },
 	args: { onConfigure: fn().mockName("onConfigure") },
@@ -17,9 +17,8 @@ export default meta;
 
 type Story = StoryObj<typeof ComposeSmtpMissingBanner>;
 
-export const Default: Story = {};
-
 export const TheWayOutIsReachable: Story = {
+	tags: ["!dev"],
 	args: { onConfigure: fn() },
 	play: async ({ args, canvasElement }) => {
 		await userEvent.click(

@@ -1,10 +1,7 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import { type ComposeBodyMode, ComposeModeToggle } from "@remit/ui/rich-text";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
-import {
-	type ComposeBodyMode,
-	ComposeModeToggle,
-} from "./compose-mode-toggle.js";
 
 /**
  * The control that swaps the writing surface. It reads "Plain text" in both
@@ -12,7 +9,7 @@ import {
  * which one is up, so the control never changes under the finger.
  */
 const meta: Meta<typeof ComposeModeToggle> = {
-	title: "Design System/Compose/ComposeModeToggle",
+	title: "Mail/Compose/Parts",
 	component: ComposeModeToggle,
 	parameters: { layout: "centered" },
 };
@@ -30,17 +27,8 @@ const Harness = ({ start }: { start: ComposeBodyMode }) => {
 	);
 };
 
-export const RichText: Story = {
-	name: "Rich text — plain text on offer",
-	render: () => <Harness start="rich" />,
-};
-
-export const PlainText: Story = {
-	name: "Plain text — the mode is on",
-	render: () => <Harness start="plain" />,
-};
-
 export const PressedStateFollowsTheMode: Story = {
+	tags: ["!dev"],
 	render: () => <Harness start="rich" />,
 	play: async ({ canvasElement }) => {
 		const toggle = within(canvasElement).getByTestId("compose-mode-toggle");

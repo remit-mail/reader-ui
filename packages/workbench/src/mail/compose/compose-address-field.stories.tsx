@@ -1,12 +1,12 @@
-import type { Meta, StoryObj } from "@storybook/react";
-import { useRef, useState } from "react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
 import {
 	type AddressEntry,
 	ComposeAddressField,
 	type ComposeAddressFieldHandle,
 	type ParsedAddressInput,
-} from "./compose-address-field.js";
+} from "@remit/ui";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useRef, useState } from "react";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 const KNOWN: AddressEntry[] = [
 	{ email: "ada@northwind.example", displayName: "Ada Lovelace" },
@@ -21,7 +21,7 @@ const KNOWN: AddressEntry[] = [
  * component the app renders.
  */
 const meta: Meta<typeof ComposeAddressField> = {
-	title: "Design System/Compose/ComposeAddressField",
+	title: "Mail/Compose/Parts",
 	component: ComposeAddressField,
 	parameters: { layout: "padded" },
 };
@@ -60,23 +60,8 @@ const Harness = ({
 	);
 };
 
-export const Empty: Story = {
-	name: "Empty — the placeholder is the only content",
-	render: () => <Harness />,
-};
-
-export const WithRecipients: Story = {
-	render: () => (
-		<Harness
-			initial={[
-				{ email: "ada@northwind.example", displayName: "Ada Lovelace" },
-				{ email: "ops@northwind.example" },
-			]}
-		/>
-	),
-};
-
 export const SuggestionsOffered: Story = {
+	tags: ["!dev"],
 	render: () => <Harness />,
 	play: async ({ canvasElement }) => {
 		const input = within(canvasElement).getByLabelText("To:");
@@ -96,6 +81,7 @@ export const SuggestionsOffered: Story = {
  * normal case, not a failure.
  */
 export const NoMatches: Story = {
+	tags: ["!dev"],
 	render: () => <Harness candidates={[]} />,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -108,6 +94,7 @@ export const NoMatches: Story = {
 
 /** What is not an address stays in the field rather than becoming a chip. */
 export const IncompleteAddressIsNotTaken: Story = {
+	tags: ["!dev"],
 	render: () => <Harness candidates={[]} />,
 	play: async ({ canvasElement }) => {
 		const input = within(canvasElement).getByLabelText<HTMLInputElement>("To:");
@@ -188,6 +175,7 @@ const SendHarness = ({ initial = [] }: { initial?: AddressEntry[] }) => {
 };
 
 export const SendTakesTheAddressStillInTheField: Story = {
+	tags: ["!dev"],
 	render: () => <SendHarness />,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -205,6 +193,7 @@ export const SendTakesTheAddressStillInTheField: Story = {
 
 /** With nothing typed and no chip there is nothing to send to, and it says so. */
 export const SendRefusesAnEmptyField: Story = {
+	tags: ["!dev"],
 	render: () => <SendHarness />,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -216,6 +205,7 @@ export const SendRefusesAnEmptyField: Story = {
 };
 
 export const SendTakesTheAddressAfterAChip: Story = {
+	tags: ["!dev"],
 	render: () => (
 		<SendHarness initial={[{ email: "chipped@northwind.example" }]} />
 	),
@@ -234,6 +224,7 @@ export const SendTakesTheAddressAfterAChip: Story = {
 
 /** A pasted list arrives in one onChange and never sees the comma keydown. */
 export const SendTakesAPastedList: Story = {
+	tags: ["!dev"],
 	render: () => <SendHarness />,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -252,6 +243,7 @@ export const SendTakesAPastedList: Story = {
  * the composer closing on it would take the text away unread.
  */
 export const SendRefusesTextThatIsNotAnAddress: Story = {
+	tags: ["!dev"],
 	render: () => (
 		<SendHarness initial={[{ email: "chipped@northwind.example" }]} />
 	),
@@ -285,6 +277,7 @@ const NEARBY: AddressEntry[] = [
  * by the typed text becoming a chip and the list going with it.
  */
 export const SuggestionSurvivesTheBlurItCauses: Story = {
+	tags: ["!dev"],
 	render: () => <Harness candidates={NEARBY} />,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -309,6 +302,7 @@ export const SuggestionSurvivesTheBlurItCauses: Story = {
 };
 
 export const BackspaceRemovesTheLastChip: Story = {
+	tags: ["!dev"],
 	render: () => (
 		<Harness
 			initial={[

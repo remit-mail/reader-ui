@@ -1,13 +1,13 @@
 import type { RemitImapCalendarSuggestionResponse } from "@remit/api-http-client/types.gen.ts";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
-import { useCalendarNavigation, useChangingSuggestionId } from "../../routing";
-import { ChangeCalendarSuggestion } from "./ChangeCalendarSuggestion";
 import {
 	billingSuggestion,
 	calendars,
 	STORY_WEEK,
-} from "./calendar-story-fixtures";
+} from "../../mocks/story-frame/calendar-story-fixtures";
+import { useCalendarNavigation, useChangingSuggestionId } from "../../routing";
+import { ChangeCalendarSuggestion } from "./ChangeCalendarSuggestion";
 import {
 	type CalendarServer,
 	CalendarStory,

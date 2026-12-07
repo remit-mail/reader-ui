@@ -1,10 +1,7 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import { type ComposeAttachmentItem, ComposeAttachments } from "@remit/ui";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, userEvent, within } from "storybook/test";
-import {
-	type ComposeAttachmentItem,
-	ComposeAttachments,
-} from "./compose-attachments.js";
 
 /**
  * The files on a draft while it is being written (#679). The app owns the
@@ -12,7 +9,7 @@ import {
  * sentence, which names the file, its size and the cap.
  */
 const meta: Meta<typeof ComposeAttachments> = {
-	title: "Design System/Compose/ComposeAttachments",
+	title: "Mail/Compose/Parts",
 	component: ComposeAttachments,
 	parameters: { layout: "padded" },
 	args: {
@@ -74,6 +71,7 @@ export const Uploading: Story = {
  * same file would be refused the same way.
  */
 export const OverLimit: Story = {
+	tags: ["!dev"],
 	name: "Refused — the file is over the message limit",
 	args: {
 		items: [
@@ -121,6 +119,7 @@ export const OverLimit: Story = {
 };
 
 export const UploadFailed: Story = {
+	tags: ["!dev"],
 	name: "Failed — the upload dropped, and can be tried again",
 	args: {
 		items: [
