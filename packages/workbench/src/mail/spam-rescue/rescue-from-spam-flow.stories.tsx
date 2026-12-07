@@ -1,12 +1,14 @@
+import {
+	Button,
+	type FolderTreeNode,
+	type RescueCandidate,
+	RescueFromSpamFlow,
+} from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { Button } from "./button.js";
-import type { FolderTreeNode } from "./folder-tree-picker.js";
-import type { RescueCandidate } from "./rescue-candidate-row.js";
-import { RescueFromSpamFlow } from "./rescue-from-spam-flow.js";
 
 const meta: Meta<typeof RescueFromSpamFlow> = {
-	title: "Playground/Shipped/Mail/Spam rescue/RescueFromSpamFlow",
+	title: "Mail/Spam & rescue",
 	component: RescueFromSpamFlow,
 	parameters: { layout: "fullscreen" },
 	decorators: [
@@ -89,6 +91,6 @@ function Demo() {
 	);
 }
 
-export const Default: Story = {
+export const RescueFromSpam: Story = {
 	render: () => <Demo />,
 };

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { AppStory } from "../../mocks/story-frame/AppStory";
-import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
+import { AppStory } from "@/mocks/story-frame/AppStory";
+import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
 import {
 	HOUR,
 	mailboxIdFor,
@@ -9,7 +9,7 @@ import {
 	PERSONAL,
 	threadRow,
 	WORK,
-} from "../../mocks/story-frame/mail-world";
+} from "@/mocks/story-frame/mail-world";
 
 const base = mailWorld();
 const world = {
@@ -46,7 +46,7 @@ const phone = { viewport: { value: "mobile", isRotated: false } };
 const widePhone = { viewport: { value: "mobileShort", isRotated: false } };
 
 const meta = {
-	title: "Playground/Shipped/Mail/Search",
+	title: "Mail/Search",
 	component: AppStory,
 	args: { url: "/mail/brief?q=invoice" },
 	parameters: {
@@ -101,6 +101,7 @@ export const Global: Story = {
 };
 
 export const GoToSpam: Story = {
+	tags: ["!dev"],
 	play: async () => {
 		await userEvent.click(
 			await page().findByRole("button", { name: "Go to Spam" }),
@@ -114,6 +115,7 @@ export const GoToSpam: Story = {
 };
 
 export const ScopedToSpam: Story = {
+	tags: ["!dev"],
 	args: { url: `/mail/${junk}?q=invoice` },
 	play: async () => {
 		await expect(
@@ -138,6 +140,7 @@ export const ScopedToFolder: Story = {
 };
 
 export const UnsearchedFolder: Story = {
+	tags: ["!dev"],
 	args: { url: `/mail/${inbox}` },
 	play: async () => {
 		await expect(await page().findByText("Q3 planning")).toBeVisible();
@@ -149,6 +152,7 @@ export const UnsearchedFolder: Story = {
 };
 
 export const NothingToConvert: Story = {
+	tags: ["!dev"],
 	args: { url: `/mail/${inbox}?q=has:attachment` },
 	play: async () => {
 		await userEvent.click(
@@ -161,6 +165,7 @@ export const NothingToConvert: Story = {
 };
 
 export const Loading: Story = {
+	tags: ["!dev"],
 	args: { url: "/mail/brief" },
 	parameters: {
 		msw: { handlers: mailHandlers(world, { search: "holds" }) },
@@ -183,6 +188,7 @@ export const NoMatches: Story = {
 };
 
 export const SuggestingTokens: Story = {
+	tags: ["!dev"],
 	args: { url: `/mail/${inbox}` },
 	globals: { viewport: { value: "tablet", isRotated: false } },
 	play: async () => {
@@ -228,6 +234,7 @@ export const PhoneWithFilterTokens: Story = {
 };
 
 export const PhoneBriefTakeover: Story = {
+	tags: ["!dev"],
 	args: { url: "/mail/brief" },
 	globals: widePhone,
 	play: async () => {
@@ -241,6 +248,7 @@ export const PhoneBriefTakeover: Story = {
 };
 
 export const PhoneFolderTakeover: Story = {
+	tags: ["!dev"],
 	args: { url: `/mail/${inbox}` },
 	globals: widePhone,
 	play: async () => {
@@ -254,6 +262,7 @@ export const PhoneFolderTakeover: Story = {
 };
 
 export const PhoneSuggestingFolders: Story = {
+	tags: ["!dev"],
 	args: { url: "/mail/brief" },
 	globals: widePhone,
 	play: async () => {
@@ -269,6 +278,7 @@ export const PhoneSuggestingFolders: Story = {
 };
 
 export const PhoneRecentSearches: Story = {
+	tags: ["!dev"],
 	...recentSearches,
 	args: { url: `/mail/${inbox}` },
 	globals: phone,
