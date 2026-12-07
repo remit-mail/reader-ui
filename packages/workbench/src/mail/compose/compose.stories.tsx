@@ -5,7 +5,7 @@ import {
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { HttpResponse, http } from "msw";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { AppStory } from "../../mocks/story-frame/AppStory";
+import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	composeWorld,
 	INBOX,
@@ -18,14 +18,14 @@ import {
 	TURNS_SUBJECT,
 	threadUrl,
 	withoutSmtp,
-} from "../../mocks/story-frame/compose-world";
-import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
+} from "@/mocks/story-frame/compose-world";
+import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
 
 const world = composeWorld();
 const phone = { viewport: { value: "mobile", isRotated: false } };
 
 const meta = {
-	title: "Playground/Shipped/Mail/Compose",
+	title: "Mail/Compose",
 	component: AppStory,
 	args: { url: `/mail/${INBOX}/compose` },
 	parameters: {
@@ -88,6 +88,7 @@ export const Blank: Story = {
 };
 
 export const Autosaves: Story = {
+	tags: ["!dev"],
 	play: async () => {
 		await sendFromWork();
 		const to = await page().findByLabelText("To:");
@@ -103,6 +104,7 @@ export const Autosaves: Story = {
 };
 
 export const Spellcheck: Story = {
+	tags: ["!dev"],
 	args: { url: `/mail/${INBOX}/compose/out-misspelt` },
 	play: async () => {
 		const editable = await writingSurface("Ths report");
@@ -133,6 +135,7 @@ export const Spellcheck: Story = {
 };
 
 export const OverAnOpenMessage: Story = {
+	tags: ["!dev"],
 	args: { url: messageUrl("q3-planning") },
 	play: async () => {
 		const conversation = () =>
@@ -178,6 +181,7 @@ export const Reply: Story = {
 const OFFERED_TIMES = "Thursday 11 June: 12:30 – 13:00, 15:00 – 15:30";
 
 export const ReplyWithOfferedTimes: Story = {
+	tags: ["!dev"],
 	args: {
 		url: `${messageUrl("lunch")}/reply?body=${encodeURIComponent(OFFERED_TIMES)}`,
 	},
@@ -204,6 +208,7 @@ export const Forward: Story = {
 };
 
 export const ReplyOverALongMessage: Story = {
+	tags: ["!dev"],
 	args: { url: `${messageUrl("billing")}/reply` },
 	play: async () => {
 		const subject = await page().findByPlaceholderText("Subject");
@@ -217,6 +222,7 @@ export const ReplyOverALongMessage: Story = {
 };
 
 export const ReplyOverAThread: Story = {
+	tags: ["!dev"],
 	args: { url: `${threadUrl("venue", "venue-3")}/reply` },
 	play: async () => {
 		const subject = await page().findByPlaceholderText("Subject");
@@ -230,6 +236,7 @@ export const ReplyOverAThread: Story = {
 };
 
 export const PhoneLongReplyKeepsSendInReach: Story = {
+	tags: ["!dev"],
 	globals: phone,
 	args: { url: `${messageUrl("lunch")}/reply/out-long-reply` },
 	play: async () => {
@@ -259,6 +266,7 @@ export const PhoneSheet: Story = {
 };
 
 export const PhoneKeyboardUp: Story = {
+	tags: ["!dev"],
 	globals: phone,
 	beforeEach: () => {
 		const viewport = window.visualViewport;
@@ -298,6 +306,7 @@ export const PlainText: Story = {
 };
 
 export const SaveFailed: Story = {
+	tags: ["!dev"],
 	parameters: {
 		msw: { handlers: mailHandlers(world, { draftSave: "refused" }) },
 	},
@@ -312,6 +321,7 @@ export const SaveFailed: Story = {
 };
 
 export const DiscardFailed: Story = {
+	tags: ["!dev"],
 	args: { url: `/mail/${INBOX}/compose/out-plain` },
 	parameters: {
 		msw: { handlers: mailHandlers(world, { draftDiscard: "refused" }) },
@@ -330,6 +340,7 @@ export const DiscardFailed: Story = {
 };
 
 export const Sending: Story = {
+	tags: ["!dev"],
 	args: { url: `/mail/${INBOX}/compose/out-misspelt` },
 	parameters: {
 		msw: { handlers: mailHandlers(world, { send: "holds" }) },
@@ -361,6 +372,7 @@ export const SendUnavailable: Story = {
 };
 
 export const ChooseAnAccount: Story = {
+	tags: ["!dev"],
 	play: async () => {
 		const from = await page().findByLabelText("From:");
 		await expect(from).toHaveValue("");
@@ -370,6 +382,7 @@ export const ChooseAnAccount: Story = {
 };
 
 export const SendWithNoRecipient: Story = {
+	tags: ["!dev"],
 	play: async () => {
 		await sendFromWork();
 		await userEvent.click(page().getByRole("button", { name: "Send" }));
@@ -379,6 +392,7 @@ export const SendWithNoRecipient: Story = {
 };
 
 export const NothingToForward: Story = {
+	tags: ["!dev"],
 	args: { url: `${messageUrl("scans")}/forward` },
 	play: async () => {
 		const subject = await page().findByPlaceholderText("Subject");
@@ -393,6 +407,7 @@ export const NothingToForward: Story = {
 };
 
 export const ReplyWithNothingToQuote: Story = {
+	tags: ["!dev"],
 	args: { url: `${messageUrl("scans")}/reply` },
 	play: async () => {
 		const subject = await page().findByPlaceholderText("Subject");
@@ -406,6 +421,7 @@ export const ReplyWithNothingToQuote: Story = {
 };
 
 export const PhoneSavedDraftClosesWithoutPrompt: Story = {
+	tags: ["!dev"],
 	globals: phone,
 	args: { url: `/mail/${INBOX}/compose/out-plain` },
 	play: async () => {
@@ -422,6 +438,7 @@ export const PhoneSavedDraftClosesWithoutPrompt: Story = {
 };
 
 export const UploadRefused: Story = {
+	tags: ["!dev"],
 	args: { url: `/mail/${INBOX}/compose/out-plain` },
 	parameters: {
 		msw: {
@@ -480,6 +497,7 @@ const renewedUpload = () => ({
 });
 
 export const ExpiredUploadRenews: Story = {
+	tags: ["!dev"],
 	args: { url: `/mail/${INBOX}/compose/out-plain` },
 	beforeEach: () => {
 		uploadMints = 0;

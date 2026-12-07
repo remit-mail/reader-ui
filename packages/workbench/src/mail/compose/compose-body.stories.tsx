@@ -1,9 +1,9 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import { defaultComposeLanguages } from "@remit/ui";
+import type { RichTextValue } from "@remit/ui/rich-text";
+import { ComposeBody, type ConversionFailure } from "@remit/ui/rich-text";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
-import { defaultComposeLanguages } from "../lib/compose-language.js";
-import { ComposeBody, type ConversionFailure } from "./compose-body.js";
-import type { RichTextValue } from "./rich-text-value.js";
 
 const RICH_DOCUMENT = [
 	"<h2>Quarterly numbers</h2>",
@@ -129,7 +129,7 @@ const chipOf = (canvasElement: HTMLElement): HTMLElement => {
  * `ComposeForm` adds the recipients, the autosave and the send around this.
  */
 const meta: Meta<typeof Harness> = {
-	title: "Design System/Compose/ComposeBody",
+	title: "Mail/Compose/Parts",
 	component: Harness,
 	parameters: { layout: "centered" },
 };
@@ -161,6 +161,7 @@ export const RichDocument: Story = {
  * the sign-off.
  */
 export const OpensAboveTheSignature: Story = {
+	tags: ["!dev"],
 	name: "A new message opens above the signature",
 	args: { initialHtml: SIGNED_DOCUMENT, initialCaret: "start" },
 	play: async ({ canvasElement }) => {
@@ -190,6 +191,7 @@ export const OpensAboveTheSignature: Story = {
  * a pipe table wider than the surface is the one that gives.
  */
 export const PlainProseWraps: Story = {
+	tags: ["!dev"],
 	name: "Plain, wrapping at a phone's width",
 	args: { startIn: "plain", initialText: LONG_PLAIN_PROSE, width: 390 },
 	play: async ({ canvasElement }) => {
@@ -213,6 +215,7 @@ export const PlainDraft: Story = {
  * optimistically.
  */
 export const WarningCancelled: Story = {
+	tags: ["!dev"],
 	name: "The warning, cancelled",
 	args: { initialHtml: RICH_DOCUMENT },
 	play: async ({ canvasElement }) => {
@@ -239,6 +242,7 @@ export const WarningCancelled: Story = {
 };
 
 export const WarningConfirmed: Story = {
+	tags: ["!dev"],
 	name: "The warning, confirmed",
 	args: { initialHtml: RICH_DOCUMENT },
 	play: async ({ canvasElement }) => {
@@ -270,6 +274,7 @@ export const WarningConfirmed: Story = {
 
 /** Nothing but paragraphs and a blank line: switching changes nothing, so nothing is asked. */
 export const PlainProseSwitchesSilently: Story = {
+	tags: ["!dev"],
 	name: "Plain paragraphs switch without asking",
 	args: { initialHtml: PLAIN_PARAGRAPHS },
 	play: async ({ canvasElement }) => {
@@ -289,6 +294,7 @@ export const PlainProseSwitchesSilently: Story = {
  * document instead.
  */
 export const UnderlineStillWarns: Story = {
+	tags: ["!dev"],
 	name: "An underline alone still warns",
 	args: { initialHtml: UNDERLINED },
 	play: async ({ canvasElement }) => {
@@ -301,6 +307,7 @@ export const UnderlineStillWarns: Story = {
 };
 
 export const PlainToRich: Story = {
+	tags: ["!dev"],
 	name: "Markdown back to rich, without asking",
 	args: { startIn: "plain", initialText: PLAIN_MARKDOWN },
 	play: async ({ canvasElement }) => {
@@ -316,6 +323,7 @@ export const PlainToRich: Story = {
 
 /** Switching an ordinary note to rich must not reflow it. */
 export const PlainProseToRich: Story = {
+	tags: ["!dev"],
 	name: "Prose with no Markdown in it",
 	args: {
 		startIn: "plain",
@@ -340,6 +348,7 @@ export const PlainProseToRich: Story = {
  * nothing said.
  */
 export const ConversionCameBackEmpty: Story = {
+	tags: ["!dev"],
 	name: "A conversion that came back empty",
 	args: {
 		startIn: "plain",
@@ -373,6 +382,7 @@ export const ConversionCameBackEmpty: Story = {
 
 /** One Shift+Tab out of the body reaches the toggle, and Enter acts. */
 export const ReachableFromTheBody: Story = {
+	tags: ["!dev"],
 	name: "Shift+Tab from the body reaches it",
 	args: { initialHtml: PLAIN_PARAGRAPHS },
 	play: async ({ canvasElement }) => {
@@ -397,6 +407,7 @@ export const ReachableFromTheBody: Story = {
  * here says otherwise.
  */
 export const DutchIsDetected: Story = {
+	tags: ["!dev"],
 	name: "Dutch prose sets the chip",
 	args: { initialHtml: DUTCH_DOCUMENT },
 	play: async ({ canvasElement }) => {
@@ -419,6 +430,7 @@ export const DutchIsDetected: Story = {
  * message would keep the English tag and the English underlines.
  */
 export const UnconfiguredAccountStillReadsDutch: Story = {
+	tags: ["!dev"],
 	name: "Dutch on an English browser, nothing configured",
 	args: {
 		initialHtml: DUTCH_DOCUMENT,
@@ -439,6 +451,7 @@ export const UnconfiguredAccountStillReadsDutch: Story = {
 
 /** Under twenty characters detection is a coin toss, so the account default stands. */
 export const TooShortHoldsTheDefault: Story = {
+	tags: ["!dev"],
 	name: "Nine characters hold the default",
 	args: { startIn: "plain" },
 	play: async ({ canvasElement }) => {
@@ -459,6 +472,7 @@ export const TooShortHoldsTheDefault: Story = {
  * under the caret would be a control that undoes itself.
  */
 export const ManualPickSticks: Story = {
+	tags: ["!dev"],
 	name: "A picked language survives more typing",
 	args: { startIn: "plain" },
 	play: async ({ canvasElement }) => {
@@ -494,6 +508,7 @@ export const ManualPickSticks: Story = {
  * to the chip on a pick, so the keyboard never lands somewhere it cannot leave.
  */
 export const ChipFromTheKeyboard: Story = {
+	tags: ["!dev"],
 	name: "Shift+Tab twice reaches the chip",
 	// Short enough that detection declines, so the chip is on the account
 	// default and the arrow key below has a known row to move off.
@@ -526,6 +541,7 @@ export const ChipFromTheKeyboard: Story = {
 
 /** The tag follows the message across the mode switch, onto whichever surface is up. */
 export const PlainSurfaceCarriesTheLanguage: Story = {
+	tags: ["!dev"],
 	name: "Plain text keeps the same language",
 	args: { initialHtml: DUTCH_DOCUMENT },
 	play: async ({ canvasElement }) => {
@@ -551,6 +567,7 @@ export const PlainSurfaceCarriesTheLanguage: Story = {
  * in Dutch is tagged Dutch.
  */
 export const QuotedTextIsNotRead: Story = {
+	tags: ["!dev"],
 	name: "A French quote under a Dutch reply",
 	args: {
 		initialHtml: DUTCH_DOCUMENT,

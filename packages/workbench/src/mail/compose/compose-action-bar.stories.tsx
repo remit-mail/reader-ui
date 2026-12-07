@@ -1,7 +1,7 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import { ComposeActionBar } from "@remit/ui";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, userEvent, within } from "storybook/test";
-import { ComposeActionBar } from "./compose-action-bar.js";
 
 /**
  * Send, Discard, and what the draft is doing. Send is never greyed out and
@@ -9,7 +9,7 @@ import { ComposeActionBar } from "./compose-action-bar.js";
  * and the press reports it.
  */
 const meta: Meta<typeof ComposeActionBar> = {
-	title: "Design System/Compose/ComposeActionBar",
+	title: "Mail/Compose/Parts",
 	component: ComposeActionBar,
 	parameters: { layout: "padded" },
 	args: {
@@ -23,14 +23,6 @@ const meta: Meta<typeof ComposeActionBar> = {
 export default meta;
 
 type Story = StoryObj<typeof ComposeActionBar>;
-
-export const Ready: Story = {};
-
-export const Saving: Story = { args: { save: { status: "saving" } } };
-
-export const Saved: Story = { args: { save: { status: "saved" } } };
-
-export const SaveFailed: Story = { args: { save: { status: "error" } } };
 
 /**
  * Nothing has been written to the server yet and nothing will be until the
@@ -56,17 +48,13 @@ export const NotSavedYet: Story = {
 	},
 };
 
-export const Sending: Story = {
-	name: "Sending — also while the pending draft is written",
-	args: { send: { status: "sending" } },
-};
-
 /**
  * Send is never greyed out. Pressing it with nobody to send to reports the
  * reason where the app would raise its banner — a control that swallowed the
  * press would be the dead button this bar exists to avoid.
  */
 export const NoRecipient: Story = {
+	tags: ["!dev"],
 	name: "Blocked — nobody to send to",
 	args: {
 		send: { status: "blocked", reason: "Add a To address before sending." },
@@ -109,6 +97,7 @@ export const NoRecipient: Story = {
  * one call — several files are one gesture, not one each.
  */
 export const AttachFiles: Story = {
+	tags: ["!dev"],
 	name: "Attach — pick one or more files",
 	args: { onAttach: fn() },
 	play: async ({ args, canvasElement }) => {
@@ -128,17 +117,8 @@ export const AttachFiles: Story = {
 	},
 };
 
-export const SmtpMissing: Story = {
-	name: "Blocked — the account cannot send",
-	args: {
-		send: {
-			status: "blocked",
-			reason: "This account can't send mail until SMTP is configured.",
-		},
-	},
-};
-
 export const MailOff: Story = {
+	tags: ["!dev"],
 	name: "Blocked — mail is off for this account",
 	args: {
 		send: {

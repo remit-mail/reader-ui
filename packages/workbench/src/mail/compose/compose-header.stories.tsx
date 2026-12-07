@@ -1,12 +1,13 @@
-import type { Meta, StoryObj } from "@storybook/react";
-import { useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
 import {
 	type AddressEntry,
 	ComposeAddressField,
-} from "./compose-address-field.js";
-import { ComposeHeader, composeHeaderSummary } from "./compose-header.js";
-import { ComposeSubjectField } from "./compose-subject-field.js";
+	ComposeHeader,
+	ComposeSubjectField,
+	composeHeaderSummary,
+} from "@remit/ui";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
+import { expect, userEvent, within } from "storybook/test";
 
 const FromRow = ({ email }: { email: string }) => (
 	<div className="flex items-start gap-2">
@@ -22,7 +23,7 @@ const FromRow = ({ email }: { email: string }) => (
  * three empty ones push the writing surface off a phone.
  */
 const meta: Meta<typeof ComposeHeader> = {
-	title: "Design System/Compose/ComposeHeader",
+	title: "Mail/Compose/Parts",
 	component: ComposeHeader,
 	parameters: { layout: "padded" },
 };
@@ -88,20 +89,6 @@ const Harness = ({
 	);
 };
 
-export const NewMessage: Story = {
-	name: "New message — nothing filled in",
-	render: () => <Harness />,
-};
-
-export const Reply: Story = {
-	render: () => (
-		<Harness
-			initialTo={[{ email: "ada@northwind.example", displayName: "Ada" }]}
-			initialSubject="Re: Q3 planning"
-		/>
-	),
-};
-
 export const CcAndBccRevealed: Story = {
 	render: () => (
 		<Harness
@@ -114,33 +101,12 @@ export const CcAndBccRevealed: Story = {
 };
 
 /**
- * The software keyboard is up on a phone. The header gives its space to the
- * writing surface and keeps one line of what is already filled in.
- */
-export const Collapsed: Story = {
-	render: () => (
-		<Harness
-			collapsed
-			initialTo={[
-				{ email: "ada@northwind.example", displayName: "Ada Lovelace" },
-			]}
-			initialCc={[{ email: "grace@northwind.example" }]}
-			initialSubject="Re: Q3 planning"
-		/>
-	),
-};
-
-/** Collapsed before anything is typed: an ellipsis, not an empty bar. */
-export const CollapsedAndEmpty: Story = {
-	render: () => <Harness collapsed />,
-};
-
-/**
  * The collapsed line is the way back. Pressing it puts the recipient rows
  * back — with the keyboard up it is the only route to Cc, Bcc and the subject,
  * and a bar that looks pressable and is not reads as a broken app.
  */
 export const CollapsedExpandsOnPress: Story = {
+	tags: ["!dev"],
 	render: () => (
 		<Harness
 			collapsed
@@ -160,6 +126,7 @@ export const CollapsedExpandsOnPress: Story = {
 };
 
 export const RevealingCcLeavesBccOnOffer: Story = {
+	tags: ["!dev"],
 	render: () => <Harness />,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);

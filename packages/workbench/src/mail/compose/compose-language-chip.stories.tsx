@@ -1,8 +1,8 @@
-import type { Meta, StoryObj } from "@storybook/react";
+import type { ComposeLanguageSource } from "@remit/ui/rich-text";
+import { ComposeLanguageChip } from "@remit/ui/rich-text";
+import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
-import { ComposeLanguageChip } from "./compose-language-chip.js";
-import type { ComposeLanguageSource } from "./use-compose-language.js";
 
 const LANGUAGES = ["nl", "en", "de"];
 
@@ -45,18 +45,13 @@ const Chip = ({
  * Chrome or Safari user, and it says whose setting it is.
  */
 const meta: Meta<typeof Chip> = {
-	title: "Design System/Compose/ComposeLanguageChip",
+	title: "Mail/Compose/Parts",
 	component: Chip,
 	parameters: { layout: "centered" },
 };
 export default meta;
 
 type Story = StoryObj<typeof Chip>;
-
-export const Closed: Story = {
-	name: "The chip — the account's own language",
-	args: {},
-};
 
 /**
  * The control changes under the user while they type, so the value alone does
@@ -65,6 +60,7 @@ export const Closed: Story = {
  * guessed, chosen or inherited.
  */
 export const NotTheAccountLanguage: Story = {
+	tags: ["!dev"],
 	name: "Detected — a message in another language",
 	args: { initial: "de", source: "detected" },
 	play: async ({ canvasElement }) => {
@@ -77,6 +73,7 @@ export const NotTheAccountLanguage: Story = {
 };
 
 export const ChosenByHand: Story = {
+	tags: ["!dev"],
 	name: "Chosen — detection stops for this message",
 	args: { initial: "de", source: "manual" },
 	play: async ({ canvasElement }) => {
@@ -97,6 +94,7 @@ const openMenu = async (canvasElement: HTMLElement): Promise<void> => {
 };
 
 export const MenuOnChrome: Story = {
+	tags: ["!dev"],
 	name: "Open, on Chrome",
 	args: { helpText: CHROME_HELP },
 	play: async ({ canvasElement }) => {
@@ -108,6 +106,7 @@ export const MenuOnChrome: Story = {
 };
 
 export const MenuOnSafari: Story = {
+	tags: ["!dev"],
 	name: "Open, on Safari",
 	args: { helpText: SAFARI_HELP },
 	play: async ({ canvasElement }) => {
@@ -119,6 +118,7 @@ export const MenuOnSafari: Story = {
 };
 
 export const MenuOnFirefox: Story = {
+	tags: ["!dev"],
 	name: "Open, on Firefox",
 	args: { helpText: FIREFOX_HELP },
 	play: async ({ canvasElement }) => {
@@ -135,6 +135,7 @@ export const MenuOnFirefox: Story = {
  * than sounding it out in the reader's own voice.
  */
 export const MenuMarksTheCurrentLanguage: Story = {
+	tags: ["!dev"],
 	name: "The current language is checked",
 	args: { initial: "de", helpText: CHROME_HELP },
 	play: async ({ canvasElement }) => {
@@ -152,6 +153,7 @@ export const MenuMarksTheCurrentLanguage: Story = {
 
 /** Escape leaves without changing anything, and hands focus back to the chip. */
 export const EscapeReturnsFocus: Story = {
+	tags: ["!dev"],
 	name: "Escape closes and returns focus",
 	args: { helpText: CHROME_HELP },
 	play: async ({ canvasElement }) => {
