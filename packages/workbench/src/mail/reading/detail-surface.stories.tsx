@@ -1,17 +1,17 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { AppStory } from "../../mocks/story-frame/AppStory";
+import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	composeWorld,
 	INBOX,
 	messageUrl,
-} from "../../mocks/story-frame/compose-world";
-import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
+} from "@/mocks/story-frame/compose-world";
+import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
 
 const world = composeWorld();
 
 const meta = {
-	title: "Playground/Shipped/Mail/Detail surface",
+	title: "Mail/Reading",
 	component: AppStory,
 	args: { url: "/mail/brief" },
 	parameters: {
@@ -40,6 +40,7 @@ const composeAndSearch = async () => {
 };
 
 export const SheetOpensOverTheRail: Story = {
+	tags: ["!dev"],
 	args: { url: `${messageUrl("q3-planning")}#intelligence` },
 	globals: { viewport: { value: "desktop", isRotated: false } },
 	play: async () => {
@@ -63,6 +64,7 @@ export const SheetOpensOverTheRail: Story = {
 };
 
 export const TrashMovesWithoutConfirming: Story = {
+	tags: ["!dev"],
 	args: { url: `/mail/${INBOX}` },
 	play: async () => {
 		await page().findByText("Q3 planning");
@@ -78,6 +80,7 @@ export const TrashMovesWithoutConfirming: Story = {
 };
 
 export const ComposeOverTheBrief: Story = {
+	tags: ["!dev"],
 	play: async () => {
 		await page().findByText("Q3 planning");
 		await composeAndSearch();
@@ -85,6 +88,7 @@ export const ComposeOverTheBrief: Story = {
 };
 
 export const ComposeOverStarred: Story = {
+	tags: ["!dev"],
 	args: { url: "/mail/flagged" },
 	play: async () => {
 		await page().findByText("Invoice #1042");
@@ -94,6 +98,7 @@ export const ComposeOverStarred: Story = {
 };
 
 export const ComposeOverAFolder: Story = {
+	tags: ["!dev"],
 	args: { url: `/mail/${INBOX}` },
 	play: async () => {
 		await page().findByText("Q3 planning");
@@ -104,6 +109,7 @@ export const ComposeOverAFolder: Story = {
 };
 
 export const ComposeOnThePhone: Story = {
+	tags: ["!dev"],
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	play: async () => {
 		await page().findByText("Q3 planning");
@@ -116,6 +122,7 @@ export const ComposeOnThePhone: Story = {
 };
 
 export const EditADraftFromTheOutbox: Story = {
+	tags: ["!dev"],
 	args: { url: "/mail/outbox" },
 	play: async () => {
 		await page().findByText("Design review notes");
