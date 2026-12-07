@@ -88,13 +88,3 @@ export const ClearTypedQuery: Story = {
 		).toBeVisible();
 	},
 };
-
-export const ChipFocused: Story = {
-	tags: ["!dev"],
-	render: () => <Interactive />,
-	play: async ({ canvasElement }) => {
-		canvasElement
-			.querySelector<HTMLButtonElement>('[role="row"] button')
-			?.focus();
-	},
-};

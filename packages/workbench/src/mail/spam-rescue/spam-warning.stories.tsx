@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
-import { AppStory } from "../../mocks/story-frame/AppStory";
-import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
-import { mailboxIdFor, PERSONAL } from "../../mocks/story-frame/mail-world";
-import { PARCEL_ROW, spamWorld } from "../../mocks/story-frame/spam-world";
+import { AppStory } from "@/mocks/story-frame/AppStory";
+import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
+import { mailboxIdFor, PERSONAL } from "@/mocks/story-frame/mail-world";
+import { PARCEL_ROW, spamWorld } from "@/mocks/story-frame/spam-world";
 
 const INBOX = mailboxIdFor(PERSONAL, "Inbox");
 const JUNK = mailboxIdFor(PERSONAL, "Junk");
@@ -13,7 +13,7 @@ const JUNK = mailboxIdFor(PERSONAL, "Junk");
  * pane, the Spam check section in the rail, and the row marker in the lists.
  */
 const meta = {
-	title: "Playground/Shipped/Mail/Reading/Spam warning",
+	title: "Mail/Spam & rescue",
 	component: AppStory,
 	args: {
 		url: `/mail/${INBOX}/${PARCEL_ROW.threadId}/${PARCEL_ROW.messageId}`,
@@ -44,6 +44,7 @@ export const WarnPhishing: Story = {
 
 /** The row says Phishing, suspected, in place of the old shield. */
 export const RowMarker: Story = {
+	tags: ["!dev"],
 	args: { url: `/mail/${INBOX}` },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -55,6 +56,7 @@ export const RowMarker: Story = {
 
 /** In Spam the message carries no banner: the folder and chip already say it. */
 export const MovedToSpam: Story = {
+	tags: ["!dev"],
 	args: { url: `/mail/${JUNK}` },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -65,6 +67,7 @@ export const MovedToSpam: Story = {
 
 /** After Not spam the message keeps no banner, whatever the verdict said. */
 export const ClearedByNotSpam: Story = {
+	tags: ["!dev"],
 	parameters: {
 		msw: {
 			handlers: mailHandlers(
