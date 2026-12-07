@@ -433,9 +433,7 @@ function moduleGraph(files) {
 
 export function mountedUiModules(files, entryPoints) {
 	const graph = moduleGraph(files);
-	const seeds = [];
-	const mcpPages = entryPoints.get(`${UI_PACKAGE_NAME}/mcp-pages`);
-	if (mcpPages !== undefined) seeds.push(mcpPages);
+	const seeds = [entryPoints.get(`${UI_PACKAGE_NAME}/mcp-pages`)];
 	const problems = [];
 	for (const path of files.keys()) {
 		if (!path.startsWith(`${WEB_CLIENT_SOURCE}/`)) continue;
