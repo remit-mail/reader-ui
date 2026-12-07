@@ -4,6 +4,8 @@ import type {
 	RemitImapCalendarEventInstance,
 	RemitImapCalendarEventResponse,
 	RemitImapCalendarResponse,
+	RemitImapCalendarSuggestionResponse,
+	RemitImapCalendarTaskResponse,
 	RemitImapCanonicalMailboxRole,
 	RemitImapClassifierStats,
 	RemitImapLabelResponse,
@@ -41,6 +43,8 @@ export interface MailWorld {
 	calendars: RemitImapCalendarResponse[];
 	calendarEvents: RemitImapCalendarEventInstance[];
 	calendarResources: RemitImapCalendarEventResponse[];
+	calendarTasks: RemitImapCalendarTaskResponse[];
+	calendarSuggestions: RemitImapCalendarSuggestionResponse[];
 	userSettings: RemitImapUserSettingsResponse;
 	classifierStats: RemitImapClassifierStats;
 }
@@ -451,6 +455,8 @@ export const mailWorld = (overrides: Partial<MailWorld> = {}): MailWorld => ({
 	calendars: [],
 	calendarEvents: [],
 	calendarResources: [],
+	calendarTasks: [],
+	calendarSuggestions: [],
 	userSettings: makeUserSettings(),
 	classifierStats: {
 		since: new Date(NOW - 29 * DAY).toISOString(),

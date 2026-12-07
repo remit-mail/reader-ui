@@ -4,8 +4,7 @@ import { mcpErrorFixture } from "./mcp-fixtures.js";
 import { McpLoginPage } from "./mcp-login-page.js";
 
 const meta: Meta<typeof McpLoginPage> = {
-	title: "Playground/Proposed/MCP/McpLoginPage",
-	tags: ["proposed"],
+	title: "Playground/Shipped/MCP/McpLoginPage",
 	component: McpLoginPage,
 	parameters: { layout: "fullscreen" },
 	args: { hiddenFields: { oauth_query: "client_id=abc&sig=xyz" } },
