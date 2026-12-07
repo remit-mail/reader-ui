@@ -15,7 +15,7 @@ import { mailWorld } from "@/mocks/story-frame/mail-world";
  * weeks are fetched one at a time as the reader scrolls, and every move it makes
  * leaves as a new address. So the states worth a story are the ones the reader
  * cannot tell apart by looking — a fortnight with two things in it, a fortnight
- * nobody has heard back about, and a fortnight the server refused. Drawn wrong,
+ * nobody has heard back about, and a fortnight whose read failed. Drawn wrong,
  * the last two are the first one, and the reader plans a clear week they do not
  * have.
  */
@@ -63,7 +63,7 @@ export const LoadingWeeks: Story = {
 };
 
 /**
- * The read was refused. This is the state an empty strip must never be confused
+ * The read failed. This is the state an empty strip must never be confused
  * with: a fortnight drawn blank because the request failed reads as a fortnight
  * with nothing in it, and the reader gives the time away.
  */
