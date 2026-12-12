@@ -1,10 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
-import { Mail, MailOpen, Tag } from "../icons.js";
+import { expect, userEvent, within } from "storybook/test";
+import { EllipsisVertical, Mail, MailOpen, Tag, Trash } from "../icons.js";
+import {
+	DropdownMenu,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+} from "./DropdownMenu.js";
 import { PopoverMenu, PopoverMenuRow } from "./popover-menu.js";
 
 const meta: Meta<typeof PopoverMenu> = {
-	title: "Overlays/PopoverMenu",
+	title: "Overlays/Menu",
 	component: PopoverMenu,
 	parameters: { layout: "centered" },
 	render: (args) => (
@@ -157,5 +163,51 @@ export const WithNestedPicker: Story = {
 				]}
 			/>
 		),
+	},
+};
+
+/**
+ * The reading pane's message menu: a kebab that opens a short list of actions
+ * under it, with a destructive one set apart below a separator.
+ */
+export const Dropdown: Story = {
+	render: () => (
+		<div className="flex h-64 w-72 items-start justify-end p-4">
+			<DropdownMenu
+				trigger={
+					<>
+						<EllipsisVertical className="size-4" />
+						<span className="sr-only">Message actions</span>
+					</>
+				}
+			>
+				<DropdownMenuItem onClick={() => undefined}>
+					<MailOpen className="size-4" />
+					Mark as unread
+				</DropdownMenuItem>
+				<DropdownMenuItem onClick={() => undefined} disabled>
+					<Tag className="size-4" />
+					Add label
+				</DropdownMenuItem>
+				<DropdownMenuSeparator />
+				<DropdownMenuItem onClick={() => undefined} destructive>
+					<Trash className="size-4" />
+					Delete
+				</DropdownMenuItem>
+			</DropdownMenu>
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Message actions" }),
+		);
+		await expect(
+			canvas.getByRole("button", { name: "Mark as unread" }),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole("button", { name: "Add label" }),
+		).toBeDisabled();
+		await expect(canvas.getByRole("button", { name: "Delete" })).toBeVisible();
 	},
 };
