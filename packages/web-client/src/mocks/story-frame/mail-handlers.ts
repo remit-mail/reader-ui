@@ -59,8 +59,8 @@ export interface MailHandlerOptions {
 	send?: "sends" | "holds";
 	search?: "answers" | "holds";
 	config?: "answers" | "holds";
-	/** The calendar reads: answered, or lost on the network. */
-	calendarEvents?: "answers" | "fails";
+	/** The calendar reads: answered, lost on the network, or never answered. */
+	calendarEvents?: "answers" | "fails" | "holds";
 	calendars?: "answers" | "fails";
 }
 
@@ -566,8 +566,9 @@ export const mailHandlers = (
 						items: world.calendars,
 					}),
 		),
-		http.get(`${API}/calendar-events`, ({ request }) =>
-			options.calendarEvents === "fails"
+		http.get(`${API}/calendar-events`, ({ request }) => {
+			if (options.calendarEvents === "holds") return pending();
+			return options.calendarEvents === "fails"
 				? HttpResponse.error()
 				: HttpResponse.json<CalendarEventOperationsListCalendarEventsResponse>({
 						items: instancesWithin(
@@ -575,8 +576,8 @@ export const mailHandlers = (
 							world.calendarEvents,
 							({ start }) => start,
 						),
-					}),
-		),
+					});
+		}),
 		http.get(`${API}/calendar-free-busy`, ({ request }) =>
 			HttpResponse.json<CalendarFreeBusyOperationsListCalendarFreeBusyResponse>(
 				{

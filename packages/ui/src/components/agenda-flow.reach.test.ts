@@ -364,6 +364,26 @@ describe("the end of what the strip grows to on its own", () => {
 		assert.equal(asked, 1);
 	});
 
+	it("says so at the start too, and offers the stretch before it", () => {
+		let asked = 0;
+		render({
+			atStartCap: true,
+			onLoadEarlier: () => {
+				asked += 1;
+			},
+		});
+		const earlier = container.querySelector<HTMLElement>(
+			'[data-testid="agenda-load-earlier"]',
+		);
+		assert.ok(earlier, "the strip offered the days before the cap");
+		assert.match(earlier.textContent ?? "", /Show earlier days/);
+
+		act(() => {
+			earlier.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+		});
+		assert.equal(asked, 1);
+	});
+
 	it("shows neither while the run still has room to grow", () => {
 		render();
 		assert.equal(
