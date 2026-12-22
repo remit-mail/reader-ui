@@ -1,4 +1,9 @@
-import { type ReactNode, type RefObject, useState } from "react";
+import {
+	type ReactNode,
+	type RefObject,
+	useLayoutEffect,
+	useState,
+} from "react";
 import {
 	Combobox,
 	ComboboxContent,
@@ -52,13 +57,21 @@ export function SuggestCombobox({
 	children,
 }: SuggestComboboxProps) {
 	const [offered, setOffered] = useState(false);
+	// A highlight left on the list that follows a pick would have the next Enter
+	// take a row nobody chose. An empty list, never painted, drops it.
+	const [justPicked, setJustPicked] = useState(false);
+	useLayoutEffect(() => {
+		if (justPicked) setJustPicked(false);
+	}, [justPicked]);
 	return (
 		<Combobox
-			items={suggestions}
+			items={justPicked ? [] : suggestions}
 			filter={null}
 			value={null}
 			onValueChange={(picked: Suggestion | null) => {
-				if (picked) onPick(picked);
+				if (!picked) return;
+				setJustPicked(true);
+				onPick(picked);
 			}}
 			inputValue={value}
 			onInputValueChange={(next, { reason }) => {
