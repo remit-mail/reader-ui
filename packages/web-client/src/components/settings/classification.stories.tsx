@@ -376,7 +376,9 @@ export const UnrunnableNoApiKey: Story = {
 			"aria-disabled",
 			"true",
 		);
-		await expect(canvas.getByLabelText("Provider")).toHaveValue("Mistral");
+		await expect(canvas.getByLabelText("Provider")).toHaveTextContent(
+			"Mistral",
+		);
 	},
 };
 

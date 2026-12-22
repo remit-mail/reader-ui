@@ -27,7 +27,7 @@ type Story = StoryObj<typeof StepServers>;
 export const GmailPreset: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(canvas.getByLabelText("Provider")).toHaveValue("gmail");
+		await expect(canvas.getByLabelText("Provider")).toHaveTextContent("Gmail");
 		await expect(canvas.getByDisplayValue("imap.gmail.com")).toHaveAttribute(
 			"readonly",
 		);
