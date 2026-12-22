@@ -310,7 +310,7 @@ function SelectionWizardSession({
 	accountId,
 	mailboxId,
 	mailboxLabel,
-	selection: tickedSelection,
+	selection,
 	selectionRestriction,
 	escalated: escalatedSelection,
 	escalatedProgress,
@@ -331,10 +331,6 @@ function SelectionWizardSession({
 	// lose the match its run screen is reporting on — and would offer a retry over
 	// the loaded rows instead of over the predicate.
 	const [escalated] = useState(() => escalatedSelection);
-	// The ticked rows, held for the walk. The rows a run filed leave the list, and
-	// the live selection with them. Reading it live adds the review step back to a
-	// delete that skipped it, so Done rewinds one entry past the list.
-	const [selection] = useState(() => tickedSelection);
 	const fromSearch = conversion !== undefined;
 	// The door the wizard is on. An escalated predicate is not one of them and is
 	// not held here: it is a property of the selection the list handed over, so
@@ -371,6 +367,13 @@ function SelectionWizardSession({
 		| undefined
 	>(undefined);
 	const commitSent = useRef(false);
+	// The steps this walk took to Run, held from the commit on. The rows a run
+	// filed leave the list, and the live selection with them, which adds the
+	// review step back to a delete that skipped it. Leaving Run rewinds one entry
+	// per step, so it would go one entry past the list.
+	const [committedSteps, setCommittedSteps] = useState<StepId[] | undefined>(
+		undefined,
+	);
 
 	const messageIds = useMemo(
 		() => selection.map((message) => message.id),
@@ -509,13 +512,15 @@ function SelectionWizardSession({
 	const { offerUndo } = useBulkRun();
 	const { trashByAccount } = useTrashByAccount();
 	const selectionDelete = useDeleteOutcome(selection);
-	const steps = stepsFor({
-		verb,
-		mode,
-		scope: draft.scope,
-		fromSearch,
-		requiresReview: verb === "delete" && selectionDelete.outcome !== "trash",
-	});
+	const steps =
+		committedSteps ??
+		stepsFor({
+			verb,
+			mode,
+			scope: draft.scope,
+			fromSearch,
+			requiresReview: verb === "delete" && selectionDelete.outcome !== "trash",
+		});
 	// The step the screens are on, which is the held one only while the answers
 	// still hold it. Reading the URL's step here and the resolved one on screen
 	// is how a footer comes to name a screen nobody is looking at.
@@ -772,9 +777,10 @@ function SelectionWizardSession({
 		}
 		if (commitSent.current) return;
 		commitSent.current = true;
+		setCommittedSteps(steps);
 		goToStep("run");
 		sendCommit();
-	}, [blockedReason, current, goToStep, sendCommit]);
+	}, [blockedReason, current, steps, goToStep, sendCommit]);
 
 	const advance = useCallback(() => {
 		if (blockedReason) {
