@@ -128,7 +128,7 @@ export const ResetLink: Story = {
 			await screen.findByDisplayValue(RESET_URL),
 		).toBeInTheDocument();
 		await expect(
-			screen.getByRole("dialog", {
+			screen.getByRole("region", {
 				name: "Reset link for person1@example.com",
 			}),
 		).toBeVisible();

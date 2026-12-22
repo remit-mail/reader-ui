@@ -27,9 +27,8 @@ export const Open: Story = {
 		const canvas = within(canvasElement);
 		await userEvent.click(canvas.getByRole("button", { name: "Account" }));
 		const page = within(canvasElement.ownerDocument.body);
-		await expect(
-			await page.findByRole("menuitem", { name: "Sign out" }),
-		).toBeVisible();
+		const row = await page.findByRole("menuitem", { name: "Sign out" });
+		await waitFor(() => expect(row).toBeVisible());
 		await expect(page.getByTestId("account-menu-email")).toHaveTextContent(
 			EMAIL,
 		);
@@ -51,9 +50,8 @@ export const WithSection: Story = {
 		const canvas = within(canvasElement);
 		await userEvent.click(canvas.getByRole("button", { name: "Account" }));
 		const page = within(canvasElement.ownerDocument.body);
-		await expect(
-			await page.findByRole("menuitem", { name: "Security" }),
-		).toBeVisible();
+		const row = await page.findByRole("menuitem", { name: "Security" });
+		await waitFor(() => expect(row).toBeVisible());
 	},
 };
 
@@ -63,9 +61,8 @@ export const NoEmail: Story = {
 		const canvas = within(canvasElement);
 		await userEvent.click(canvas.getByRole("button", { name: "Account" }));
 		const page = within(canvasElement.ownerDocument.body);
-		await expect(
-			await page.findByRole("menuitem", { name: "Sign out" }),
-		).toBeVisible();
+		const row = await page.findByRole("menuitem", { name: "Sign out" });
+		await waitFor(() => expect(row).toBeVisible());
 		await expect(page.queryByTestId("account-menu-email")).toBeNull();
 	},
 };

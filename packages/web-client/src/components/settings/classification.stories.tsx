@@ -443,9 +443,9 @@ export const ClearKeyConfirm: Story = {
 		await waitFor(() =>
 			expect(canvas.queryByRole("button", { name: "Clear" })).toBeNull(),
 		);
-		await expect(await useTheModel(canvasElement)).toHaveAttribute(
-			"aria-disabled",
-			"true",
+		const useModel = await useTheModel(canvasElement);
+		await waitFor(() =>
+			expect(useModel).toHaveAttribute("aria-disabled", "true"),
 		);
 		await expect(canvas.getByText(/Save a provider below first/)).toBeVisible();
 	},

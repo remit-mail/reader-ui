@@ -79,7 +79,7 @@ export const IosHint: Story = {
 		const canvas = within(canvasElement);
 		await userEvent.click(await canvas.findByRole("button", { name: "Menu" }));
 		await userEvent.click(
-			await canvas.findByRole("button", { name: "Install app" }),
+			await screen.findByRole("button", { name: "Install app" }),
 		);
 		const hint = await screen.findByRole("dialog", { name: "Install app" });
 		await expect(screen.queryByRole("dialog", { name: "Folders" })).toBeNull();
