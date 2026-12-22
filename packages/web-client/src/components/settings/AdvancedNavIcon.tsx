@@ -7,6 +7,7 @@
  */
 import { Wrench } from "@remit/ui/icons";
 import { useOptionalSelfUpdate } from "../../hooks/use-system-update";
+import { NavIconBadge } from "../NavIconBadge";
 
 export function AdvancedNavIcon() {
 	const selfUpdate = useOptionalSelfUpdate();
@@ -15,15 +16,8 @@ export function AdvancedNavIcon() {
 		selfUpdate.surface.section.status === "available";
 
 	return (
-		<span className="relative inline-flex">
+		<NavIconBadge label={updateAvailable ? "Update available" : undefined}>
 			<Wrench className="size-4" />
-			{updateAvailable && (
-				<span
-					role="img"
-					aria-label="Update available"
-					className="absolute -top-1 -right-1 size-2 rounded-full bg-link"
-				/>
-			)}
-		</span>
+		</NavIconBadge>
 	);
 }

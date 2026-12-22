@@ -138,6 +138,7 @@ export {
 	BottomSheet,
 	type BottomSheetProps,
 } from "./components/bottom-sheet.js";
+export { ButtonLink, type ButtonLinkProps } from "./components/button-link.js";
 export {
 	CalendarClashStrip,
 	type CalendarClashStripProps,
@@ -496,7 +497,6 @@ export {
 	type FolderTreePickerProps,
 	type FolderTreeRow,
 } from "./components/folder-tree-picker.js";
-export { ButtonLink, type ButtonLinkProps } from "./components/host-parts.js";
 export {
 	Input,
 	type InputProps,

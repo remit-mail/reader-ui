@@ -934,12 +934,8 @@ export function RunStepBody(props: RunStepProps) {
 				<p className="max-w-xs text-xs text-muted-foreground">{copy.detail}</p>
 			</div>
 
-			{copy.showProgress && (
-				<Progress
-					value={applied}
-					max={matched || 1}
-					aria-label="Messages done"
-				/>
+			{copy.showProgress && matched > 0 && (
+				<Progress value={applied} max={matched} aria-label="Messages done" />
 			)}
 
 			{failures.length > 0 && (

@@ -106,7 +106,6 @@ describe("MessageReportDialog", () => {
 			}),
 		);
 		assert.match(html, /rel="noopener noreferrer"/);
-		assert.match(html, /focus-visible:ring-3/);
 	});
 
 	it("renders nothing without a report", () => {

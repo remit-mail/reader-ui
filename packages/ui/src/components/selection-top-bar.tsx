@@ -330,11 +330,11 @@ export function SelectionTopBar({
 					/>
 				</div>
 			)}
-			{progress && (
+			{progress && progress.max > 0 && (
 				<div className="px-3 pb-2">
 					<Progress
 						value={progress.value}
-						max={progress.max || 1}
+						max={progress.max}
 						aria-label="Messages done"
 					/>
 				</div>

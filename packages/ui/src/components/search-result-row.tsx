@@ -1,13 +1,15 @@
 import { cn } from "../lib/cn.js";
-import type { ThreadRowData } from "./app-shell-types.js";
 import type { ResultFolder } from "./folder-role.js";
-import { ComfortableRowBody, comfortableRowClass } from "./message-row.js";
+import {
+	ComfortableRowBody,
+	comfortableRowClass,
+	type RowContent,
+} from "./message-row.js";
 import { Badge, type BadgeProps } from "./reui/badge.js";
 
 export interface SearchResult {
 	id: string;
 	sender: string;
-	senderEmail?: string;
 	subject: string;
 	snippet: string;
 	date: string;
@@ -51,11 +53,10 @@ export interface SearchResultRowProps {
 function searchResultRowData(
 	result: SearchResult,
 	showFolder: boolean,
-): ThreadRowData {
+): RowContent {
 	return {
 		id: result.id,
 		fromName: result.sender,
-		fromEmail: result.senderEmail ?? result.sender,
 		subject: result.subject,
 		snippet: result.snippet,
 		timeLabel: result.date,

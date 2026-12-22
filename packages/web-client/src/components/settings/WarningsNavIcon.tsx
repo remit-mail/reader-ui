@@ -1,18 +1,11 @@
 import { TriangleAlert } from "@remit/ui/icons";
 import { useWarningsAttention } from "../../hooks/useWarningsAttention";
+import { NavIconBadge } from "../NavIconBadge";
 
 export function WarningsNavIcon() {
-	const attention = useWarningsAttention();
 	return (
-		<span className="relative inline-flex">
+		<NavIconBadge label={useWarningsAttention()}>
 			<TriangleAlert className="size-4" />
-			{attention && (
-				<span
-					role="img"
-					aria-label={attention}
-					className="absolute -top-1 -right-1 size-2 rounded-full bg-link"
-				/>
-			)}
-		</span>
+		</NavIconBadge>
 	);
 }

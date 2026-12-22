@@ -177,6 +177,9 @@ function highlightMatches(text: string, query?: string): ReactNode {
 	return parts;
 }
 
+/** What a comfortable row shows of a thread. */
+export type RowContent = Omit<ThreadRowData, "fromEmail">;
+
 /**
  * Text/glyph content block of a comfortable row (everything after the leading
  * avatar/slot). Consumers provide their own leading element (Avatar, checkbox,
@@ -188,7 +191,7 @@ export function ComfortableRowTextContent({
 	badge,
 	highlightQuery,
 }: {
-	thread: ThreadRowData;
+	thread: RowContent;
 	/** Extra chip rendered after the category badge (e.g. an auto-moved indicator). */
 	badge?: ReactNode;
 	/** Bold this term where it occurs literally in the subject and snippet. */
@@ -293,14 +296,14 @@ export interface RowSelection {
 
 /**
  * Leading slot of a comfortable row: the avatar, with a checkbox layered over
- * it when the row is selectable. Fixed 28px so the row never reflows as the
+ * it when the row is selectable. Fixed at the avatar's 32px so the row never reflows as the
  * checkbox appears.
  */
 export function ComfortableRowLeading({
 	thread,
 	selection,
 }: {
-	thread: ThreadRowData;
+	thread: RowContent;
 	selection?: RowSelection;
 }) {
 	if (!selection) {
@@ -335,7 +338,7 @@ export function ComfortableRowLeading({
 					selection.onToggle(event);
 				}}
 				className={cn(
-					"absolute inset-0 size-7 items-center justify-center rounded-full border transition-opacity",
+					"absolute inset-0 size-8 items-center justify-center rounded-full border transition-opacity",
 					alwaysVisible ? "flex" : "hidden sm:flex",
 					checked
 						? "bg-primary border-primary text-primary-foreground opacity-100"
@@ -361,7 +364,7 @@ export function ComfortableRowBody({
 	badge,
 	highlightQuery,
 }: {
-	thread: ThreadRowData;
+	thread: RowContent;
 	selection?: RowSelection;
 	badge?: ReactNode;
 	/** Bold this term where it occurs literally in the subject and snippet. */
