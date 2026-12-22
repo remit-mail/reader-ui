@@ -12,8 +12,8 @@ import { useCurrentMailboxName } from "./useCurrentMailboxName";
 /**
  * The scope chip for the active route and the way off it.
  *
- * `clearScope` navigates to the daily brief carrying the current query, which
- * is what "search everything" means here — the brief is the unscoped
+ * `clearScope` navigates to the unified inbox carrying the current query, which
+ * is what "search everything" means here — the unified inbox is the unscoped
  * cross-account view. It is a navigation rather than a query edit because the
  * chip mirrors the route (see `lib/search-scope.ts`); editing the text would
  * leave the chip in place and the list still narrowed.

@@ -1,7 +1,7 @@
 /**
  * Map the row shapes the app carries onto the kit `SearchResult` the search
  * results render: the per-mailbox `RemitImapThreadMessageResponse` and the
- * brief/flagged `ThreadRowData`.
+ * `ThreadRowData` of the lists that span accounts.
  */
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import type { SearchResult, ThreadRowData } from "@remit/ui";

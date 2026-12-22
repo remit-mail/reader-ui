@@ -12,7 +12,7 @@ let reachable = false;
 const meta = {
 	title: "Playground/Shipped/Sign in/Session check failed",
 	component: AppStory,
-	args: { url: "/mail/brief", authProvider: betterAuthProvider },
+	args: { url: "/mail/inbox", authProvider: betterAuthProvider },
 	parameters: {
 		msw: {
 			handlers: [

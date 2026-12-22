@@ -1,8 +1,8 @@
 /**
  * The bulk endpoints cap a call at 100 message ids, so the hooks that send a
- * whole selection have to split it. Select-all over the brief's 200-result
- * unscoped search is the reachable case: one call of 200 is a 400, and a
- * mutation 4xx escalates to the fatal error overlay (#453).
+ * whole selection have to split it. Select-all over the unified inbox's
+ * 200-result unscoped search is the reachable case: one call of 200 is a 400,
+ * and a mutation 4xx escalates to the fatal error overlay (#453).
  *
  * These mount the real hooks against the real fetch seam and read the requests
  * that actually left, so the boundary is pinned where the call is made rather

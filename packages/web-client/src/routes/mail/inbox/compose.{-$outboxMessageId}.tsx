@@ -1,7 +1,7 @@
 // biome-ignore lint/style/useFilenamingConvention: TanStack Router convention
 /**
- * /mail/brief/compose — the compose surface, open over the daily brief, and
- * /mail/brief/compose/<outboxMessageId> once it has a draft to write to.
+ * /mail/inbox/compose — the compose surface, open over the unified inbox, and
+ * /mail/inbox/compose/<outboxMessageId> once it has a draft to write to.
  *
  * A sibling of the thread route, so navigating here unmatches whatever the list
  * had open in the same transition: nothing has to be closed first, and "opened"
@@ -15,7 +15,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FullCompose } from "../../../components/compose/FullCompose";
 
-export const Route = createFileRoute("/mail/brief/compose/{-$outboxMessageId}")(
+export const Route = createFileRoute("/mail/inbox/compose/{-$outboxMessageId}")(
 	{
 		component: FullCompose,
 	},

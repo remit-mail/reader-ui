@@ -46,7 +46,7 @@ export function MailTopBar({ accounts }: MailTopBarProps) {
 			: undefined;
 
 	// Every connected account — the global refresh's whole point, distinct from
-	// the account-scoped controls on the inbox and brief headers.
+	// the account-scoped controls on the list headers.
 	const allAccountIds = useMemo(
 		() => accounts.map((account) => account.accountId),
 		[accounts],

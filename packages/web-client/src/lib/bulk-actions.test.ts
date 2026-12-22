@@ -75,7 +75,8 @@ describe("chunkIds", () => {
 
 describe("chunkTargets", () => {
 	// Regression for #872: the bulk endpoints reject a batch spanning accounts
-	// before applying any of it, and the brief and Flagged both span accounts.
+	// before applying any of it, and the unified inbox and Flagged both span
+	// accounts.
 	test("never puts two accounts in one chunk", () => {
 		assert.deepEqual(
 			chunkTargets(

@@ -12,13 +12,13 @@
 import assert from "node:assert/strict";
 import { mailListSearchSchemas } from "../lib/mail-search";
 import { Route as MailboxRoute } from "../routes/mail/$mailboxId";
-import { Route as BriefRoute } from "../routes/mail/brief";
+import { Route as InboxRoute } from "../routes/mail/inbox";
 import { Route as FlaggedRoute } from "../routes/mail/flagged";
 import { Route as LabelRoute } from "../routes/mail/label/$labelId";
 import { Route as OutboxRoute } from "../routes/mail/outbox";
 
 const routes = {
-	"/mail/brief": BriefRoute,
+	"/mail/inbox": InboxRoute,
 	"/mail/flagged": FlaggedRoute,
 	"/mail/outbox": OutboxRoute,
 	"/mail/$mailboxId": MailboxRoute,

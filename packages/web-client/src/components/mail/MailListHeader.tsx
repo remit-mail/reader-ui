@@ -2,10 +2,8 @@
  * MailListHeader — the header-only list-pane shell shared by every list view.
  *
  * Renders the hamburger, title, unread count and search, and the `<section>`
- * column shell with an optional pinned footer. It owns no filter
- * surface: the daily brief lets the kit `BriefSections` own the filter row,
- * while `MailViewChrome` slots a `FilterSheet` into the body for the inbox /
- * flagged views.
+ * column shell with an optional pinned footer. It owns no filter surface:
+ * `MailViewChrome` slots a `FilterSheet` into the body.
  *
  * Search comes from `MailContext` (one source of truth, mirrored to the URL).
  * On phone the magnifier opens a full-screen `MobileSearchView` takeover instead
@@ -105,22 +103,6 @@ export interface MailListHeaderProps {
 	unreadCount: number | null;
 	/** The list body (filter sheet / sections / virtualized rows). */
 	children: ReactNode;
-	/**
-	 * The header itself, built from the chrome this component owns. Views whose
-	 * selection state sits above this one (the brief) render their bar here;
-	 * views whose selection sits below it (the mailbox list, starred) leave this
-	 * unset and render the bar in their own pane header slot, reading the same
-	 * chrome from `useListHeaderChrome`.
-	 */
-	selectionBar?: (chrome: ListHeaderChrome) => ReactNode;
-	/**
-	 * An overlay covering the pane, above the list (the selection wizard). Kept
-	 * out of the body and rendered on both the ordinary layout and the phone
-	 * search takeover, so a surface that covers the screen is not taken down by
-	 * whatever the body swapped to underneath it. Inside the chrome provider, so
-	 * an overlay a view mounts from above still reads the search state.
-	 */
-	paneOverlay?: ReactNode;
 	/** Pinned below the scrollable list (e.g. the keyboard hint bar). */
 	footer?: ReactNode;
 	/** Filter chrome for the phone search takeover. Omit to drop the filter row. */
@@ -133,26 +115,27 @@ export interface MailListHeaderProps {
 	searchResultsLabel?: string;
 	/**
 	 * The body renders the committed search itself as a selectable list — the
-	 * mailbox route's `MessageList` and the brief and Starred's own rows filter
-	 * to the search and host the multi-select toolbar and (on the mailbox route)
-	 * the "Select all N matching" escalation (#212). When set, a committed query
-	 * keeps the body on tablet/desktop instead of swapping in the read-only
-	 * `SearchResults` panel; the panel still shows while the query is
-	 * being typed (uncommitted). A view whose body is not a search-result list
-	 * leaves this unset and keeps the panel for every query.
+	 * mailbox route's `MessageList` and the unified inbox and Starred's own rows
+	 * filter to the search and host the multi-select toolbar and (on the mailbox
+	 * route) the "Select all N matching" escalation (#212). When set, a committed
+	 * query keeps the body on tablet/desktop instead of swapping in the read-only
+	 * `SearchResults` panel; the panel still shows while the query is being typed
+	 * (uncommitted). A view whose body is not a search-result list leaves this
+	 * unset and keeps the panel for every query.
 	 */
 	searchResultsInBody?: boolean;
 	/**
 	 * The Spam offer this view is making, if any: where "Go to Spam" lands and
 	 * how much of the search sits there, counted by the server over every junk
-	 * folder it reached. Only the global scope holds spam out, so only the brief
-	 * passes one; every other view leaves it unset and no offer is made.
+	 * folder it reached. Only the global scope holds spam out, so only the
+	 * unified inbox passes one; every other view leaves it unset and no offer is
+	 * made.
 	 */
 	spamOffer?: SpamOffer;
 	/**
-	 * The refresh control for this view — the mailbox route and the brief pass
-	 * one, scoped to the account(s) they show; a view with nothing account-scoped
-	 * to refresh (Starred) leaves it unset.
+	 * The refresh control for this view — the mailbox route and the unified inbox
+	 * pass one, scoped to the account(s) they show; a view with nothing
+	 * account-scoped to refresh (Starred) leaves it unset.
 	 */
 	refreshControl?: ReactNode;
 }
@@ -215,8 +198,6 @@ export function MailListHeader({
 	title,
 	unreadCount,
 	children,
-	selectionBar,
-	paneOverlay,
 	footer,
 	searchFilter,
 	searchResults,
@@ -449,10 +430,10 @@ export function MailListHeader({
 	// typed the list-pane body swaps to the same sectioned results the phone
 	// takeover shows, under the same FilterSheet. A view whose own body renders
 	// the committed search as a selectable list (`searchResultsInBody` — the
-	// mailbox route, the brief, Starred) keeps the panel only until the query
-	// commits to the URL, then hands back to its own rows so multi-select (and,
-	// on the mailbox route, the "Select all N matching" escalation) is reachable
-	// (#212). Clearing the query restores the normal list.
+	// mailbox route, the unified inbox, Starred) keeps the panel only until the
+	// query commits to the URL, then hands back to its own rows so multi-select
+	// (and, on the mailbox route, the "Select all N matching" escalation) is
+	// reachable (#212). Clearing the query restores the normal list.
 	const showInlineResults = showInlineSearchResults({
 		tier,
 		hasLiveInput: hasQuery,
@@ -486,13 +467,10 @@ export function MailListHeader({
 			resultsScope,
 		],
 	);
-	// The header lives inside `children` for every view whose selection sits
-	// below this one, so swapping the body out from here would take the header
-	// with it — the pane would lose its title, its search field mid-keystroke,
-	// and its selection bar. Those views get the panel through the chrome and
-	// put it where their own rows go; the brief, whose header this component
-	// renders, keeps the plain swap.
-	const bodyOwnsHeader = selectionBar === undefined;
+	// The header lives inside `children`, because the selection it shows does, so
+	// swapping the body out from here would take the header with it — the pane
+	// would lose its title, its search field mid-keystroke, and its selection bar.
+	// The view gets the panel through the chrome and puts it where its rows go.
 	const resultsPane = useMemo(
 		() =>
 			showInlineResults ? (
@@ -500,8 +478,6 @@ export function MailListHeader({
 			) : null,
 		[showInlineResults, results],
 	);
-	const body = resultsPane && !bodyOwnsHeader ? resultsPane : children;
-	const chromeResults = resultsPane && bodyOwnsHeader ? resultsPane : null;
 
 	// Desktop mounts the app top bar, which owns search for the whole shell — the
 	// list header shows no field there, so the page never has two search inputs
@@ -514,7 +490,7 @@ export function MailListHeader({
 	const chrome = useMemo<ListHeaderChrome>(
 		() => ({
 			title,
-			searchResults: chromeResults,
+			searchResults: resultsPane,
 			makeFilterSlot: makeFilterAction,
 			navSlot: layout && !layout.showNavPane && (
 				<Button
@@ -555,7 +531,7 @@ export function MailListHeader({
 			layout,
 			ownsSearch,
 			searchExpanded,
-			chromeResults,
+			resultsPane,
 			makeFilterAction,
 			refreshControl,
 		],
@@ -591,7 +567,6 @@ export function MailListHeader({
 							suggest={searchSuggest}
 							suggestList={suggestList}
 						/>
-						{paneOverlay}
 					</ListHeaderChromeContext.Provider>
 				</SearchConversionContext.Provider>
 			</HeaderSearchContext.Provider>
@@ -603,11 +578,9 @@ export function MailListHeader({
 			<SearchConversionContext.Provider value={searchConversion}>
 				<ListHeaderChromeContext.Provider value={chrome}>
 					<section className="relative flex h-full w-full flex-col bg-surface">
-						{selectionBar?.(chrome)}
 						{suggestList}
-						<div className="min-h-0 flex-1">{body}</div>
+						<div className="min-h-0 flex-1">{children}</div>
 						{footer}
-						{paneOverlay}
 					</section>
 				</ListHeaderChromeContext.Provider>
 			</SearchConversionContext.Provider>

@@ -1,6 +1,6 @@
 /**
- * What a collection view — Starred or a label — asks `listAllThreads` for, and
- * what is left over.
+ * What a collection view — the unified inbox, Starred or a label — asks
+ * `listAllThreads` for, and what is left over.
  *
  * Every criterion the view offers — the category chip, the Unread and Has
  * attachment chips, and the `from:` / `subject:` / `category:` / `is:unread` /
@@ -12,7 +12,7 @@
  *
  * On Starred, `starred` is the view rather than a criterion: the request always
  * carries it, which is what makes `is:starred` a carried token instead of
- * residue. On a label it is a criterion like any other.
+ * residue. Elsewhere it is a criterion like any other.
  *
  * A chip beats a token where both set the same parameter — a control on screen
  * beats text in a field — and the overruled token drops to the residue, where
@@ -28,12 +28,18 @@ import {
 } from "./thread-search-tokens.js";
 
 /**
- * A list that spans accounts and folders, as the listing parameter that names
- * it: the starred mail, or one label's folders.
+ * A list that spans accounts, as the listing parameter that names it: the
+ * starred mail, one label's folders, or the unified inbox. The listing's own
+ * scope is the inbox of every account that is not muted, so the unified inbox
+ * only has to leave the muted senders out.
  */
-export type ThreadCollection = { starred: true } | { labelId: string };
+export type ThreadCollection =
+	| { starred: true }
+	| { labelId: string }
+	| { muted: false };
 
 export const STARRED: ThreadCollection = { starred: true };
+export const UNIFIED_INBOX: ThreadCollection = { muted: false };
 
 /**
  * The token parameters `listAllThreads` carries, which is every parameter it

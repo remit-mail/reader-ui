@@ -26,6 +26,7 @@ export const useSidebar = ({ enabled = true }: SidebarOptions = {}) => {
 		labels: query.data?.labels ?? NO_LABELS,
 		folders: query.data?.folders ?? NO_FOLDERS,
 		isPending: query.isPending,
+		isLoaded: query.data !== undefined,
 		isError: query.isLoadingError,
 		error: query.error,
 		refetch: query.refetch,

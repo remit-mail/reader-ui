@@ -28,6 +28,7 @@ import {
 import { withoutLabelFolders } from "../../lib/label-folders";
 import { useMailContext } from "../../lib/mail-context";
 import { isOutboxListRow } from "../../lib/outbox-status";
+import { unifiedInboxUnread } from "../../lib/unified-inbox";
 import {
 	labelIdOfNavId,
 	labelNavId,
@@ -163,6 +164,10 @@ export function MailSidebarAdapter({
 	const { labels, foldersByAccount, isPending, isError, refetch } =
 		useFoldersByAccount(accounts);
 	const navLabels = useMemo(() => toNavLabels(labels), [labels]);
+	const inboxUnseen = useMemo(
+		() => unifiedInboxUnread(accounts, foldersByAccount.flat()),
+		[accounts, foldersByAccount],
+	);
 
 	const { data: outboxResponse } = useQuery(
 		outboxOperationsListOutboxMessagesOptions(),
@@ -239,10 +244,10 @@ export function MailSidebarAdapter({
 		children,
 		onClick,
 	}) => {
-		if (navId === "brief") {
+		if (navId === "inbox") {
 			return (
 				<NavLink
-					to="/mail/brief"
+					to="/mail/inbox"
 					search={{ q: undefined }}
 					activeOptions={{ includeSearch: false }}
 					onClick={() => onClick?.()}
@@ -366,6 +371,7 @@ export function MailSidebarAdapter({
 		<NavSidebar
 			accounts={navAccounts}
 			labels={navLabels}
+			inboxUnseen={inboxUnseen}
 			selectedNavId={selectedNavId}
 			onSelectNav={handleSelectNav}
 			linkComponent={linkComponent}

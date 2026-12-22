@@ -93,8 +93,8 @@ function MailLayout() {
 	// First-run guard: a zero-account user goes to the onboarding wizard. This
 	// lives here (not a blocking beforeLoad) so a cold load paints the skeleton
 	// shell immediately; the redirect fires once config arrives. It guards the
-	// /mail parent so it holds for every child route — index redirect, daily
-	// brief (#426/#484), etc.
+	// /mail parent so it holds for every child route — index redirect, unified
+	// inbox (#426/#484), etc.
 	const hasNoAccounts = Boolean(config && (config.accounts?.length ?? 0) === 0);
 	useEffect(() => {
 		if (!hasNoAccounts) return;
@@ -115,12 +115,12 @@ function MailLayout() {
 		],
 	});
 
-	// `c` / ⌘N off the mailbox routes — the brief, Flagged, the outbox. On a
-	// mailbox the pane's own triage layer owns the key, so this is disabled there
-	// rather than firing a second compose alongside it, and while the composer is
-	// up the key belongs to whatever is being typed. An open modal contains the
-	// key through the shared overlay stack, so this layer never opens compose out
-	// from under one (#959).
+	// `c` / ⌘N off the mailbox routes — the unified inbox, Flagged, the outbox.
+	// On a mailbox the pane's own triage layer owns the key, so this is disabled
+	// there rather than firing a second compose alongside it, and while the
+	// composer is up the key belongs to whatever is being typed. An open modal
+	// contains the key through the shared overlay stack, so this layer never
+	// opens compose out from under one (#959).
 	const openCompose = useOpenCompose();
 	const isComposing = useIsComposing();
 	const onMailbox = useRouterState({

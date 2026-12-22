@@ -33,12 +33,12 @@ export interface OpenThreadTarget {
  * that does not exist fails to compile.
  */
 export function useOpenThreadPath(): OpenThreadPath | undefined {
-	const briefThread = useParams({
-		from: "/mail/brief/$threadId",
+	const inboxThread = useParams({
+		from: "/mail/inbox/$threadId",
 		shouldThrow: false,
 	});
-	const briefMessage = useParams({
-		from: "/mail/brief/$threadId/$messageId",
+	const inboxMessage = useParams({
+		from: "/mail/inbox/$threadId/$messageId",
 		shouldThrow: false,
 	});
 	const flaggedThread = useParams({
@@ -67,12 +67,12 @@ export function useOpenThreadPath(): OpenThreadPath | undefined {
 	});
 
 	const threadId =
-		briefThread?.threadId ??
+		inboxThread?.threadId ??
 		flaggedThread?.threadId ??
 		labelThread?.threadId ??
 		mailboxThread?.threadId;
 	const messageId =
-		briefMessage?.messageId ??
+		inboxMessage?.messageId ??
 		flaggedMessage?.messageId ??
 		labelMessage?.messageId ??
 		mailboxMessage?.messageId;
@@ -107,11 +107,11 @@ export interface OpenThreadOptions {
  * Open a conversation on the list the reader is browsing.
  *
  * The thread is a child route of its list, so the list decides the address and
- * the caller only names the conversation. The brief is the fallback, and legal
- * for any thread: a list with no thread route under it — the outbox — and a
- * mailbox route in the frame before its id resolves both still open the
- * conversation rather than doing nothing, which is the dead row this route shape
- * exists to delete.
+ * the caller only names the conversation. The unified inbox is the fallback,
+ * and legal for any thread: a list with no thread route under it — the outbox —
+ * and a mailbox route in the frame before its id resolves both still open the
+ * conversation rather than doing nothing, which is the dead row this route
+ * shape exists to delete.
  */
 export function useOpenThread(): (
 	target: OpenThreadTarget,
@@ -157,7 +157,7 @@ export function useOpenThread(): (
 				return;
 			}
 			navigate({
-				to: "/mail/brief/$threadId/$messageId",
+				to: "/mail/inbox/$threadId/$messageId",
 				params: target,
 				...rest,
 			});

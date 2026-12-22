@@ -9,9 +9,9 @@
  * that decision made visible. Navigating elsewhere replaces the chip because the
  * route changed.
  *
- * Removing the chip means "search everything", which is the daily brief — the
+ * Removing the chip means "search everything", which is the unified inbox — the
  * cross-account view whose scope is nothing. So removal is a navigation to
- * `/mail/brief` carrying the query, not an edit of the query text.
+ * `/mail/inbox` carrying the query, not an edit of the query text.
  *
  * There is exactly one scope, and it is this one. A typed `in:` term is a
  * second, competing answer to "which mailbox", so it is recognized only where
@@ -61,11 +61,11 @@ export function scopeLabelForMailboxName(name: string): string {
 
 /**
  * True on the routes whose pane reads one mailbox or one virtual collection.
- * These carry a scope; the daily brief (and any route not recognized here) does
- * not.
+ * These carry a scope; the unified inbox (and any route not recognized here)
+ * does not.
  */
 export function isScopedRoute(browsed: BrowsedList): boolean {
-	return browsed.list !== undefined && browsed.list !== "brief";
+	return browsed.list !== undefined && browsed.list !== "inbox";
 }
 
 /**

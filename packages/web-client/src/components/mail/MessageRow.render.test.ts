@@ -2,10 +2,10 @@
  * Row semantics for the shared `MessageRow` (#149).
  *
  * `role="option"` belongs to the mailbox list, whose rows sit inside a
- * `role="listbox"` container. The brief and Flagged render rows in ordinary
- * containers: an orphan `option` there is invalid ARIA and, more concretely,
- * strips the row of its button role — which is how the black-box suite and any
- * screen reader address it.
+ * `role="listbox"` container. The unified inbox and Flagged render rows in
+ * ordinary containers: an orphan `option` there is invalid ARIA and, more
+ * concretely, strips the row of its button role — which is how the black-box
+ * suite and any screen reader address it.
  */
 
 import assert from "node:assert/strict";

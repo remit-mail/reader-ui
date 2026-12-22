@@ -1,8 +1,8 @@
 // biome-ignore lint/style/useFilenamingConvention: TanStack Router convention
 /**
- * /mail/brief/<thread>/<message>/reply — the answer to that message, written at
+ * /mail/inbox/<thread>/<message>/reply — the answer to that message, written at
  * the head of the conversation it answers, and
- * /mail/brief/<thread>/<message>/reply/<outboxMessageId> once it has a draft.
+ * /mail/inbox/<thread>/<message>/reply/<outboxMessageId> once it has a draft.
  *
  * A child of the message, so a reply cannot exist without a source and the
  * conversation stays matched behind it. `reply`, `reply-all` and `forward` are
@@ -23,5 +23,5 @@ import { createFileRoute } from "@tanstack/react-router";
 import { replySearchSchemas } from "../../../../../lib/mail-search";
 
 export const Route = createFileRoute(
-	"/mail/brief/$threadId/$messageId/$mode/{-$outboxMessageId}",
-)({ validateSearch: replySearchSchemas.brief });
+	"/mail/inbox/$threadId/$messageId/$mode/{-$outboxMessageId}",
+)({ validateSearch: replySearchSchemas.inbox });

@@ -19,7 +19,7 @@ import type { SearchSuggestionValue } from "./search-suggestions.js";
 /**
  * Account email (and its local-part before `@`) -> accountId, lower-cased.
  * `account:work` matches an account whose email starts with `work@`, mirroring
- * the label the nav sidebar and daily brief account chips already show
+ * the label the nav sidebar and unified inbox account chips already show
  * (`account.email.split("@")[0]`). The first account wins a collision.
  */
 export function buildAccountNameIndex(

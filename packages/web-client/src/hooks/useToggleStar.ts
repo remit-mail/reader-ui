@@ -81,9 +81,9 @@ export const useToggleStar = ({
 					path: { threadId },
 				});
 			// The list caches to patch: the message's own mailbox plus the unified
-			// cross-account listing that backs the daily brief and the Flagged view.
-			// Resolved from the shared source so this hook can never fall behind the
-			// others on which listings exist (#149).
+			// cross-account listing that backs the unified inbox and the Flagged
+			// view. Resolved from the shared source so this hook can never fall
+			// behind the others on which listings exist (#149).
 			const listPrefixes = threadListCacheKeys([
 				resolveMailboxForMessage(messageId, messages, mailboxId),
 			]);

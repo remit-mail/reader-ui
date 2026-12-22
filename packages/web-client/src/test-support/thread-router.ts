@@ -11,9 +11,9 @@ import { createElement, type FunctionComponent } from "react";
 (globalThis as { self?: typeof globalThis }).self ??= globalThis;
 
 /**
- * The brief's thread routes, with `surface` mounted above them so it stays on
- * screen while the address moves. A surface that opens a conversation is
- * asserted by where the router lands, not by the callback it was handed.
+ * The unified inbox's thread routes, with `surface` mounted above them so it
+ * stays on screen while the address moves. A surface that opens a conversation
+ * is asserted by where the router lands, not by the callback it was handed.
  */
 export const threadRouter = (
 	surface: FunctionComponent,
@@ -28,13 +28,13 @@ export const threadRouter = (
 		path: "/mail",
 		component: Outlet,
 	});
-	const briefRoute = createRoute({
+	const inboxRoute = createRoute({
 		getParentRoute: () => mailRoute,
 		path: "/brief",
 		component: Outlet,
 	});
 	const threadRoute = createRoute({
-		getParentRoute: () => briefRoute,
+		getParentRoute: () => inboxRoute,
 		path: "$threadId",
 		component: Outlet,
 	});
@@ -46,7 +46,7 @@ export const threadRouter = (
 	return createRouter({
 		routeTree: rootRoute.addChildren([
 			mailRoute.addChildren([
-				briefRoute.addChildren([threadRoute.addChildren([messageRoute])]),
+				inboxRoute.addChildren([threadRoute.addChildren([messageRoute])]),
 			]),
 		]),
 		history: createMemoryHistory({ initialEntries: [path] }),

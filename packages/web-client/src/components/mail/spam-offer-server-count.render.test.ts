@@ -157,7 +157,7 @@ const context = (): MailContextValue => ({
 	resultFolderIndex: FOLDERS,
 	searchQuery: QUERY,
 	searchInput: QUERY,
-	searchViewKey: "brief",
+	searchViewKey: "inbox",
 	onSearchChange: () => undefined,
 	onSearchClear: () => undefined,
 	onSearchClearQuery: () => undefined,
@@ -174,7 +174,7 @@ function Brief() {
 	});
 }
 
-const brief = (): ReactNode =>
+const inbox = (): ReactNode =>
 	createElement(MailFreshnessProvider, {
 		accounts,
 		// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test, and createElement's variadic children do not satisfy a required prop
@@ -201,13 +201,13 @@ const testRouter = (): AnyRouter => {
 		path: "/$mailboxId",
 		component: Outlet,
 	});
-	const briefRoute = createRoute({
+	const inboxRoute = createRoute({
 		getParentRoute: () => mailRoute,
 		path: "/brief",
 		component: brief,
 	});
 	const threadRoute = createRoute({
-		getParentRoute: () => briefRoute,
+		getParentRoute: () => inboxRoute,
 		path: "$threadId",
 		component: Outlet,
 	});
@@ -219,12 +219,12 @@ const testRouter = (): AnyRouter => {
 	const routeTree = rootRoute.addChildren([
 		mailRoute.addChildren([
 			mailboxRoute,
-			briefRoute.addChildren([threadRoute.addChildren([messageRoute])]),
+			inboxRoute.addChildren([threadRoute.addChildren([messageRoute])]),
 		]),
 	]);
 	return createRouter({
 		routeTree,
-		history: createMemoryHistory({ initialEntries: ["/mail/brief"] }),
+		history: createMemoryHistory({ initialEntries: ["/mail/inbox"] }),
 	}) as unknown as AnyRouter;
 };
 
@@ -267,7 +267,7 @@ const mount = async (junk: JunkCounts): Promise<DomHarness> => {
 	await dom.flush();
 	await dom.waitFor(
 		() => dom.text().includes("from Spam") || dom.text().includes("Invoice 0"),
-		"the brief to render its matches",
+		"the unified inbox to render its matches",
 	);
 	return dom;
 };
@@ -309,7 +309,7 @@ describe("the Spam offer's count comes from the server (#313)", () => {
 		// search's own criteria, so the number is the size of what the reader is
 		// looking at rather than of every message that folder holds.
 		const rows = searchRowsRequest();
-		assert.ok(rows, "the brief never asked for the search's rows");
+		assert.ok(rows, "the unified inbox never asked for the search's rows");
 		for (const call of spamCountRequests()) {
 			assert.equal(
 				criteriaOf(call),
@@ -328,7 +328,7 @@ describe("the Spam offer's count comes from the server (#313)", () => {
 		const mounted = await mount({ [JUNK_A]: 0, [JUNK_B]: 0 });
 		await mounted.waitFor(
 			() => mounted.text().includes("Invoice 0"),
-			"the brief to render its matches",
+			"the unified inbox to render its matches",
 		);
 
 		assert.ok(

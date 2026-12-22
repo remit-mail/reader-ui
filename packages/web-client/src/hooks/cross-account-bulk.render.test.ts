@@ -1,6 +1,6 @@
 /**
- * The brief and Flagged are the two cross-account lists, and both offer Delete
- * and Mark read over whatever is ticked (#872).
+ * The unified inbox and Flagged are the two cross-account lists, and both offer
+ * Delete and Mark read over whatever is ticked (#872).
  *
  * The bulk endpoints refuse a batch spanning accounts before applying any of
  * it, so a selection with one row from each account deleted nothing at all and
@@ -46,8 +46,8 @@ const mountRunner = (): (() => UseEscalatedActionsResult) => {
 	let value: UseEscalatedActionsResult | undefined;
 	const Probe = () => {
 		value = useEscalatedActions({
-			// The brief's selection belongs to no single mailbox, which is how the
-			// wizard mounts this hook over a cross-account list.
+			// The unified inbox's selection belongs to no single mailbox, which is
+			// how the wizard mounts this hook over a cross-account list.
 			mailboxId: "",
 			enabled: false,
 			predicateKey: "selection-wizard",

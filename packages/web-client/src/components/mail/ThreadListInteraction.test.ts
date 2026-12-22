@@ -2,10 +2,10 @@
  * ThreadListInteraction (#149) — the cursor walks the rows that are on screen,
  * and delete trashes immediately.
  *
- * The brief's sections cap themselves behind "Show N more" and collapse from
- * their headers, so what the consumer passed and what is rendered are different
- * lists. These cases mount rows directly and change them, which is the same
- * thing from the provider's point of view.
+ * The unified inbox's sections cap themselves behind "Show N more" and collapse
+ * from their headers, so what the consumer passed and what is rendered are
+ * different lists. These cases mount rows directly and change them, which is
+ * the same thing from the provider's point of view.
  *
  * The confirmation is worded from the folder the row is actually filed in
  * (#855): this list spans mailboxes and accounts, and deleting mail that is
@@ -336,10 +336,11 @@ describe("ThreadListInteraction — Trash moves immediately", () => {
 });
 
 /**
- * Issue #855. Flagged and the brief span mailboxes, so a row here can already
- * be in its account's Trash — where the same keypress is an IMAP expunge, not a
- * move. The confirmation used to promise "Move to Trash" over every one of
- * them, collecting an answer to a question the user was never asked.
+ * Issue #855. Flagged and the unified inbox span mailboxes, so a row here can
+ * already be in its account's Trash — where the same keypress is an IMAP
+ * expunge, not a move. The confirmation used to promise "Move to Trash" over
+ * every one of them, collecting an answer to a question the user was never
+ * asked.
  */
 describe("ThreadListInteraction — the confirmation states the outcome it will produce", () => {
 	const dialogText = (): string => dom.window.document.body.textContent ?? "";

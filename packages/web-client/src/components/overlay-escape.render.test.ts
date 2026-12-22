@@ -119,8 +119,9 @@ describe("Escape is scoped to the overlay it lands on (#958)", () => {
 
 /**
  * The route-level compose layer, mounted the way `/mail` mounts it: `c` off a
- * mailbox is served there and nowhere else, so on the brief and on Flagged it
- * was the only layer answering the key — and the only one with no guard.
+ * mailbox is served there and nowhere else, so on the unified inbox and on
+ * Flagged it was the only layer answering the key — and the only one with no
+ * guard.
  */
 function ComposeLayer({
 	modal,
@@ -139,7 +140,7 @@ function ComposeLayer({
 	});
 }
 
-describe("c under a confirmation on the brief (#959)", () => {
+describe("c under a confirmation on the unified inbox (#959)", () => {
 	it("stays inert while the dialog is up, and works once it is gone", () => {
 		const composed: string[] = [];
 		const onCompose = () => composed.push("c");

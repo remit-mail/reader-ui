@@ -152,7 +152,7 @@ const mount = async (
 ): Promise<AnyRouter> => {
 	http = mockFetch(respond);
 	harness = createDomHarness();
-	const router = threadRouter(Harness, "/mail/brief/thread-1/msg-1");
+	const router = threadRouter(Harness, "/mail/inbox/thread-1/msg-1");
 	await router.load();
 	harness.renderApp(createElement(RouterProvider, { router }));
 	await harness.waitFor(
@@ -472,7 +472,7 @@ describe("an invitation a newer revision replaced", () => {
 		press("Open the newer invitation");
 
 		await harness?.waitFor(
-			() => router.state.location.pathname === "/mail/brief/thread-2/msg-2",
+			() => router.state.location.pathname === "/mail/inbox/thread-2/msg-2",
 			"the reading pane to move to the newer revision",
 		);
 	});

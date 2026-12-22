@@ -6,9 +6,9 @@
  * unless it is already there, in which case the same keypress is an IMAP
  * expunge and nothing survives it; and it refuses the call outright when the
  * account appoints no Trash. That branch is per message and per account, not
- * per view, so the mailbox list, the brief and Flagged all have to ask it of
- * the rows they are actually about to delete — the brief and Flagged hold rows
- * from several mailboxes and several accounts at once.
+ * per view, so the mailbox list, the unified inbox and Flagged all have to ask
+ * it of the rows they are actually about to delete — the unified inbox and
+ * Flagged hold rows from several mailboxes and several accounts at once.
  *
  * The decision itself is `deleteOutcomeFor`, kept pure in `lib/format`; this is
  * only the read that feeds it. The two facts beside it are the folders the

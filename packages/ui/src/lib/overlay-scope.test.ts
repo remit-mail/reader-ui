@@ -284,11 +284,11 @@ describe("what the surfaces under an overlay may act on", () => {
 		render(createElement(Layer, { modal: true }));
 		press("g");
 		render(createElement(Layer, { modal: false }));
-		press("b");
+		press("i");
 		assert.deepEqual(went, [], "a sequence completed across the modal");
 
 		press("g");
-		press("b");
+		press("i");
 		assert.deepEqual(went, ["goInbox"], "g stayed dead after the modal closed");
 	});
 

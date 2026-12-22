@@ -23,7 +23,7 @@
  */
 
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import { matchesSearchTokens, toThreadRowData } from "./brief.js";
+import { matchesSearchTokens, toThreadRowData } from "./thread-rows.js";
 
 /** Search tokens read no spam mark, so the row needs no Spam folders. */
 const NO_SPAM_FOLDERS: ReadonlySet<string> = new Set();

@@ -1,5 +1,6 @@
 /**
- * /mail/brief — the daily brief, one of the four list layouts.
+ * /mail/inbox — the unified inbox, the list the app opens on: the inbox mail of
+ * every account that is not muted, newest first.
  *
  * The route mounts the list and the shell around it, and the reading pane is
  * the `Outlet`, so what the pane shows is whatever route is matched under this
@@ -14,39 +15,40 @@ import {
 	Outlet,
 } from "@tanstack/react-router";
 import { MailShell } from "../../components/layout/MailShell";
-import { BriefPane } from "../../components/mail/BriefPane";
-import { briefSearchSchema } from "../../lib/mail-search";
+import { CollectionPane } from "../../components/mail/CollectionPane";
+import { UNIFIED_INBOX } from "../../lib/collection-criteria";
+import { inboxSearchSchema } from "../../lib/mail-search";
 import { useOpenThreadPath, useSearchMirror } from "../../routing";
 
-const BriefError = ({ error, reset }: ErrorComponentProps) => (
+const InboxError = ({ error, reset }: ErrorComponentProps) => (
 	<div className="flex h-full items-center justify-center bg-canvas p-4">
 		<ErrorState
-			title="Couldn't load your mailboxes"
+			title="Couldn't load your unified inbox"
 			error={error}
 			onRetry={reset}
 		/>
 	</div>
 );
 
-function BriefLayout() {
+function InboxLayout() {
 	const thread = useOpenThreadPath();
-	useSearchMirror({ to: "/mail/brief" });
+	useSearchMirror({ to: "/mail/inbox" });
 
 	return (
-		<BriefPane thread={thread}>
+		<CollectionPane collection={UNIFIED_INBOX} title="Unified inbox" thread={thread}>
 			<MailShell
-				phone={<BriefPane.Phone />}
-				list={<BriefPane.List />}
+				phone={<CollectionPane.Phone />}
+				list={<CollectionPane.List />}
 				reading={<Outlet />}
-				intelligence={<BriefPane.Intelligence />}
+				intelligence={<CollectionPane.Intelligence />}
 				hasThread={Boolean(thread)}
 			/>
-		</BriefPane>
+		</CollectionPane>
 	);
 }
 
-export const Route = createFileRoute("/mail/brief")({
-	component: BriefLayout,
-	validateSearch: briefSearchSchema,
-	errorComponent: BriefError,
+export const Route = createFileRoute("/mail/inbox")({
+	component: InboxLayout,
+	validateSearch: inboxSearchSchema,
+	errorComponent: InboxError,
 });

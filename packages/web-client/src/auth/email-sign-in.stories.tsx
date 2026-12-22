@@ -14,7 +14,7 @@ const signedOut = http.get("/api/auth/get-session", () =>
 const meta = {
 	title: "Playground/Shipped/Sign in/Email and password",
 	component: AppStory,
-	args: { url: "/mail/brief", authProvider: betterAuthProvider },
+	args: { url: "/mail/inbox", authProvider: betterAuthProvider },
 	parameters: {
 		layout: "fullscreen",
 		msw: { handlers: [signedOut, ...mailHandlers(mailWorld())] },

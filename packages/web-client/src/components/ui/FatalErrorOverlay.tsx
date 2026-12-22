@@ -15,7 +15,7 @@ import {
 
 /**
  * Safe route to escape a deterministically-crashing page. It names no list, so
- * it redirects on to the brief.
+ * it redirects on to the unified inbox.
  */
 const SAFE_ROUTE = "/mail";
 

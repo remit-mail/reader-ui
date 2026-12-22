@@ -1,14 +1,12 @@
 /**
  * A collection listing — `GET /threads?starred=true`, served by the
- * `byStarred` index, or `GET /threads?labelId=…`, one label's folder in every
- * account — as one hook, so a collection pane's list and its selection resolve
- * from the same query.
+ * `byStarred` index, `GET /threads?labelId=…`, one label's folder in every
+ * account, or `GET /threads?muted=false`, the unified inbox — as one hook, so a
+ * collection pane's list and its selection resolve from the same query.
  *
- * The two are the same cache entry, not two requests: they share a query key,
- * so `threads` here is exactly the set of rows the list rendered. Resolving a
- * selection from any other listing reintroduces issue #70 — the INBOX-scoped
- * unified listing cannot see a starred thread filed elsewhere, so its row is
- * clickable but resolves to nothing and no reading pane opens.
+ * Resolving a selection from any other listing reintroduces issue #70 — the
+ * INBOX-scoped listing cannot see a starred thread filed elsewhere, so its row
+ * is clickable but resolves to nothing and no reading pane opens.
  *
  * The filters travel as query parameters rather than as a pass over the pages
  * loaded so far. A starred collection is paged, so a category whose mail sits
@@ -29,7 +27,9 @@ import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/type
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { ThreadCollection } from "../lib/collection-criteria";
+import { useMailContext } from "../lib/mail-context";
 import type { ThreadSearchTokenParams } from "../lib/thread-search-tokens";
+import { unifiedInboxUnread } from "../lib/unified-inbox";
 import { useSidebar } from "./useSidebar";
 
 /** The criteria a collection view narrows its listing by, all server-applied. */
@@ -130,8 +130,8 @@ export function useCollectionThreads(
  * (#308). `results: false` reads the count alone: no rows are fetched or
  * enriched to answer it.
  *
- * A label with nothing narrowing it reads the number off its sidebar row, which
- * is the same count, so the two never differ and nothing is asked twice.
+ * A label or the unified inbox with nothing narrowing it reads the number the
+ * sidebar shows, so the two never differ and nothing is asked twice.
  *
  * Undefined until the server answers, and undefined when it cannot. The header
  * shows no number rather than a made-up one.
@@ -140,12 +140,11 @@ export function useCollectionUnreadCount(
 	collection: ThreadCollection,
 	criteria: CollectionCriteria = {},
 ): number | undefined {
-	const labelId =
-		"labelId" in collection &&
-		Object.values(criteria).every((value) => value === undefined)
-			? collection.labelId
-			: undefined;
-	const { labels } = useSidebar({ enabled: labelId !== undefined });
+	const { accounts } = useMailContext();
+	const inSidebar =
+		!("starred" in collection) &&
+		Object.values(criteria).every((value) => value === undefined);
+	const { labels, folders, isLoaded } = useSidebar({ enabled: inSidebar });
 	const query = {
 		...collectionQuery(collection, criteria),
 		unread: true,
@@ -161,10 +160,12 @@ export function useCollectionUnreadCount(
 			});
 			return page;
 		},
-		enabled: labelId === undefined,
+		enabled: !inSidebar,
 		staleTime: 60_000,
 	});
-	return labelId === undefined
-		? data?.count
-		: labels.find((label) => label.labelId === labelId)?.unreadCount;
+	if (!inSidebar) return data?.count;
+	if (!isLoaded) return undefined;
+	return "labelId" in collection
+		? labels.find((label) => label.labelId === collection.labelId)?.unreadCount
+		: unifiedInboxUnread(accounts, folders);
 }

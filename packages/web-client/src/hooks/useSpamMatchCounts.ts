@@ -1,19 +1,23 @@
 import { unifiedThreadOperationsListAllThreadsQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { unifiedThreadOperationsListAllThreads } from "@remit/api-http-client/sdk.gen.ts";
+import type { UnifiedThreadOperationsListAllThreadsData } from "@remit/api-http-client/types.gen.ts";
 import { useQueries } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { toResultCount } from "../lib/result-count";
 import type { SpamMailboxCount } from "../lib/spam-offer";
-import type { BriefSearchCriteria } from "./useBriefSections";
 
-/** Half a minute, matching the searched brief's own rows. */
+/** Half a minute: how old a count may be before a search asks again. */
 const SPAM_COUNT_STALE_TIME_MS = 30_000;
 
 const UNCOUNTED: SpamMailboxCount["count"] = { kind: "unknown" };
 
+type SearchCriteria = NonNullable<
+	UnifiedThreadOperationsListAllThreadsData["query"]
+>;
+
 export interface UseSpamMatchCountsOptions {
 	/** The committed search, exactly as the rows beneath the offer were asked for. */
-	criteria: BriefSearchCriteria;
+	criteria: SearchCriteria;
 	/** Every junk folder in the search's scope, in a stable order. */
 	junkMailboxIds: readonly string[];
 	/**
@@ -26,7 +30,7 @@ export interface UseSpamMatchCountsOptions {
 
 // No `limit` and no cursor: the count is a property of the criteria, so no page
 // of mail is paid for and no expansion can ask for it again.
-const spamCountQuery = (criteria: BriefSearchCriteria, mailboxId: string) => ({
+const spamCountQuery = (criteria: SearchCriteria, mailboxId: string) => ({
 	...criteria,
 	mailboxId,
 	order: "desc" as const,

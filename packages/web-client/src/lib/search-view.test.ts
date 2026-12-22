@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { MAIL_BRIEF_ROUTE_ID, mailViewKey } from "./mail-route.js";
+import { MAIL_INBOX_ROUTE_ID, mailViewKey } from "./mail-route.js";
 import {
 	committedSearchQuery,
 	searchInputForView,
@@ -42,7 +42,7 @@ describe("searchInputForView", () => {
 		assert.equal(
 			searchInputForView(
 				"/mail/$mailboxId:inbox-1",
-				MAIL_BRIEF_ROUTE_ID,
+				MAIL_INBOX_ROUTE_ID,
 				"invoice",
 			),
 			"invoice",
@@ -62,13 +62,13 @@ describe("committedSearchQuery", () => {
 });
 
 describe("shouldMirrorQuery", () => {
-	/** A settled query on the brief, with the reader still on it. */
+	/** A settled query on the unified inbox, with the reader still on it. */
 	const onTheBrief = {
 		searchInput: "invoice",
 		committedQuery: "invoice",
 		urlQuery: "",
-		pathname: "/mail/brief",
-		listPath: "/mail/brief",
+		pathname: "/mail/inbox",
+		listPath: "/mail/inbox",
 	};
 
 	it("writes a settled query the URL does not have yet", () => {
@@ -108,10 +108,10 @@ describe("shouldMirrorQuery", () => {
 		);
 	});
 
-	// The list the reader is leaving is still mounted, and its debounce can settle
-	// under the address of the list they are going to. Writing then navigates back
-	// to this list and replaces the entry they just pushed: they click Inbox and
-	// land on the brief carrying the half-typed query.
+	// The list the reader is leaving is still mounted, and its debounce can
+	// settle under the address of the list they are going to. Writing then
+	// navigates back to this list and replaces the entry they just pushed: they
+	// click Inbox and land on the unified inbox carrying the half-typed query.
 	it("does not write from the list the reader has just left", () => {
 		assert.equal(
 			shouldMirrorQuery({ ...onTheBrief, pathname: "/mail/9f1c-abc" }),
@@ -148,7 +148,7 @@ describe("shouldMirrorQuery", () => {
 		assert.equal(
 			shouldMirrorQuery({
 				...onTheBrief,
-				pathname: "/mail/brief/thread-1/message-1",
+				pathname: "/mail/inbox/thread-1/message-1",
 			}),
 			true,
 		);
@@ -235,15 +235,16 @@ describe("search across a view change", () => {
 		assert.equal(next.url, "");
 	});
 
-	// The whole failure: the reader types on the brief and clicks Inbox inside the
-	// debounce. The brief is still mounted, its debounce settles, and its mirror
-	// would navigate to the brief — superseding the load and replacing the entry
-	// the reader had just pushed, so Inbox never arrives.
+	// The whole failure: the reader types on the unified inbox and clicks Inbox
+	// inside the debounce. The unified inbox is still mounted, its debounce
+	// settles, and its mirror would navigate to the unified inbox — superseding
+	// the load and replacing the entry the reader had just pushed, so Inbox never
+	// arrives.
 	it("does not navigate back to the list the reader is leaving", () => {
-		const brief: Shell = {
-			viewKey: mailViewKey(MAIL_BRIEF_ROUTE_ID),
-			typedInView: mailViewKey(MAIL_BRIEF_ROUTE_ID),
-			listPath: MAIL_BRIEF_ROUTE_ID,
+		const inbox: Shell = {
+			viewKey: mailViewKey(MAIL_INBOX_ROUTE_ID),
+			typedInView: mailViewKey(MAIL_INBOX_ROUTE_ID),
+			listPath: MAIL_INBOX_ROUTE_ID,
 			field: "inv",
 			debounced: "",
 			url: "",
@@ -251,7 +252,7 @@ describe("search across a view change", () => {
 		// The debounce catches up while the inbox is still loading.
 		const leaving = settle(brief);
 		assert.equal(mirror(leaving, "/mail/9f1c-abc").url, "");
-		// On the brief itself the same settled query is written as before.
+		// On the unified inbox itself the same settled query is written as before.
 		assert.equal(mirror(leaving).url, "inv");
 	});
 
@@ -269,14 +270,14 @@ describe("search across a view change", () => {
 	});
 
 	it("keeps a query the destination carries (scope chip removed)", () => {
-		// Dropping the scope chip navigates to the brief carrying the query, so
-		// the same words are searched with a wider scope.
+		// Dropping the scope chip navigates to the unified inbox carrying the
+		// query, so the same words are searched with a wider scope.
 		const next = mirror(
 			render(
 				searching,
-				mailViewKey(MAIL_BRIEF_ROUTE_ID),
+				mailViewKey(MAIL_INBOX_ROUTE_ID),
 				"invoice",
-				MAIL_BRIEF_ROUTE_ID,
+				MAIL_INBOX_ROUTE_ID,
 			),
 		);
 		assert.equal(next.field, "invoice");

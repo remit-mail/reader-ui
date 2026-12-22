@@ -20,7 +20,7 @@ export function labelIdOfNavId(navId: string): string | undefined {
  *
  *   - `/settings/*` → "settings"
  *   - `/calendar/*` → "calendar"
- *   - `/mail/outbox`, `/mail/flagged`, `/mail/brief` → that list
+ *   - `/mail/outbox`, `/mail/flagged`, `/mail/inbox` → that list
  *   - `/mail/label/$labelId` → the label's nav id
  *   - `/mail/$mailboxId` → the mailbox id, which is what the sidebar keys on
  *
@@ -37,7 +37,7 @@ export function useSelectedNavId(): string {
 	if (locationIsOnList(pathname, "/calendar")) return "calendar";
 	if (locationIsOnList(pathname, "/mail/outbox")) return "outbox";
 	if (locationIsOnList(pathname, "/mail/flagged")) return "flagged";
-	if (locationIsOnList(pathname, "/mail/brief")) return "brief";
+	if (locationIsOnList(pathname, "/mail/inbox")) return "inbox";
 	if (label?.labelId) return labelNavId(label.labelId);
 	return mailbox?.mailboxId ?? "";
 }

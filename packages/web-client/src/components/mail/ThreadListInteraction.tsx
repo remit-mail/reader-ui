@@ -3,18 +3,16 @@
  * that renders its own rows.
  *
  * `MessageList` (the mailbox) owns a virtualizer and threads this state through
- * row props. The brief and Flagged render rows through the kit's section
- * components, which pass only the thread and its click handler, so the state
- * reaches the row through context instead. Both drive the same `useListCursor`
+ * row props. The unified inbox, Flagged and the labels render plain rows from a
+ * thread and a click handler, so the state reaches the row through context
+ * instead. Both drive the same `useListCursor`
  * and publish the same `MessageListCommands`, so there is one definition of
  * what j/k, x, shift-arrow and ⌘A do (#149).
  *
- * The cursor walks the rows that are actually on screen, read from the DOM. The
- * brief's sections cap themselves at ten rows behind "Show N more", apply their
- * own attribute chips, and collapse from their headers — none of which the data
- * the consumer passed describes. A cursor walking that data steps onto rows that
- * are not rendered: focus stops moving, the highlight disappears, and the next
- * verb acts on a message the user cannot see.
+ * The cursor walks the rows that are actually on screen, read from the DOM. A
+ * cursor walking the data the consumer passed can step onto a row that is not
+ * rendered: focus stops moving, the highlight disappears, and the next verb acts
+ * on a message the user cannot see.
  */
 import {
 	SelectionTopBar,
@@ -381,8 +379,8 @@ export function ThreadListInteraction({
 			selectAll: cursor.selectAllLoaded,
 			clearSelection: clearSelectionCommand,
 			requestVerb,
-			// The brief and Flagged have no density switch; the key stays inert here
-			// rather than moving a control these views do not offer.
+			// The unified inbox and Flagged have no density switch; the key stays
+			// inert here rather than moving a control these views do not offer.
 			toggleDensity: () => undefined,
 		};
 		return () => {
@@ -513,12 +511,12 @@ interface ThreadListSelectionBarProps {
 }
 
 /**
- * The starred list's header, which is also its selection bar — the same
- * surface the mailbox list and the brief raise, with the same rule: every verb
- * on it opens the wizard, and the review screen there is what names the action
- * before it reaches the mail server (#477 1.4).
+ * The header of a list that spans accounts, which is also its selection bar —
+ * the same surface the mailbox list raises, with the same rule: every verb on it
+ * opens the wizard, and the review screen there is what names the action before
+ * it reaches the mail server (#477 1.4).
  *
- * Move is not offered here: starred mail spans accounts and mailboxes, and a
+ * Move is not offered here: such a list spans accounts and mailboxes, and a
  * move picker needs one account and one source folder to be honest about where
  * the messages go. Delete and mark-read carry no such scope.
  */

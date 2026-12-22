@@ -1,7 +1,7 @@
 /**
  * The mutation hooks behind delete, move, star and mark-read all make the same
  * promise: the list changes the moment the user acts, every listing that shows
- * the row changes with it — including the unified one the daily brief reads
+ * the row changes with it — including the unified one the unified inbox reads
  * (#140, #149) — and a server refusal puts the row back and says so.
  *
  * These mount the real hooks against a real QueryClient, so the optimistic
@@ -100,7 +100,7 @@ afterEach(() => {
 });
 
 describe("deleting from a listing", () => {
-	it("removes the row from its mailbox and from the brief at once", async () => {
+	it("removes the row from its mailbox and from the unified inbox at once", async () => {
 		const hook = mountHook(() => useDeleteMessages({ mailboxId: INBOX }));
 
 		hook.current().deleteMessages(

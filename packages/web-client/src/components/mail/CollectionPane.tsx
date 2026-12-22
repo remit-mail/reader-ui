@@ -1,11 +1,10 @@
 /**
- * CollectionPane — compound component for a list that spans accounts and
- * folders: the Flagged virtual mailbox (/mail/flagged) and a label
- * (/mail/label/$labelId).
+ * CollectionPane — compound component for a list that spans accounts: the
+ * unified inbox (/mail/inbox), the Flagged virtual mailbox (/mail/flagged) and
+ * a label (/mail/label/$labelId).
  *
- * Mirrors BriefPane in shape: it resolves the open thread and owns the list /
- * reading / phone slots. The list itself is a FLAT inbox of the collection's
- * mail (see `CollectionList`), not the sectioned brief.
+ * It resolves the open thread and owns the list / reading / phone slots. The
+ * list itself is a FLAT inbox of the collection's mail (see `CollectionList`).
  *
  * The row prefers the collection listing, the same query that produced the rows,
  * and falls back to resolving the thread on its own when the address names
@@ -34,7 +33,10 @@ import {
 	useContext,
 	useMemo,
 } from "react";
-import { useCollectionThreads } from "../../hooks/useCollectionThreads";
+import {
+	type CollectionListData,
+	useCollectionList,
+} from "../../hooks/useCollectionList";
 import { useDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useIntelligenceDrawer } from "../../hooks/useIntelligenceDrawer";
 import { useIntelligenceSurface } from "../../hooks/useIntelligenceSurface";
@@ -80,6 +82,7 @@ interface CollectionPaneContextValue {
 	collection: ThreadCollection;
 	/** What the list header and the empty state call the collection. */
 	title: string;
+	list: CollectionListData;
 	/** The row the reader pointed at, which is the one the list highlights. */
 	selectedMessageId: string | undefined;
 	selectedThread: RemitImapThreadMessageResponse | undefined;
@@ -151,7 +154,8 @@ function CollectionPaneProvider({
 	const threadId = thread?.threadId;
 	const pointedAtMessageId = thread?.messageId;
 
-	const { threads } = useCollectionThreads(collection);
+	const list = useCollectionList(collection);
+	const { threads, rows } = list;
 
 	// The row the collection listing itself holds, preferred because a mutation
 	// patches it in place. A thread reached from a cold address is in no listing
@@ -252,7 +256,7 @@ function CollectionPaneProvider({
 
 	const { nextMessageId, previousMessageId } = useTriageLayer({
 		context: triage,
-		orderedIds: triage.orderedIds,
+		orderedIds: rows.map((row) => row.id),
 		selectedMessageId,
 		// The list stays mounted under both writing surfaces, so the triage keys
 		// would otherwise fire at the message behind whatever is being typed — or
@@ -277,7 +281,8 @@ function CollectionPaneProvider({
 				if (!triageTarget) return;
 				toggleReadFor([triageTarget.messageId], !triageTarget.isRead);
 			},
-			goBrief: () => goToSection("brief"),
+			goInbox: () => goToSection("inbox"),
+			goFlagged: () => goToSection("flagged"),
 			goSettings: () => goToSection("settings"),
 		},
 	});
@@ -297,6 +302,7 @@ function CollectionPaneProvider({
 	const ctx: CollectionPaneContextValue = {
 		collection,
 		title,
+		list,
 		selectedMessageId,
 		selectedThread,
 		conversation,
@@ -339,6 +345,7 @@ function CollectionListSlot() {
 	const {
 		collection,
 		title,
+		list,
 		selectedMessageId,
 		onOpenThread,
 		triage,
@@ -348,6 +355,7 @@ function CollectionListSlot() {
 		<CollectionList
 			collection={collection}
 			title={title}
+			list={list}
 			selectedMessageId={selectedMessageId}
 			onOpenThread={onOpenThread}
 			commandsRef={triage.listCommandsRef}

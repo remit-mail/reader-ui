@@ -7,7 +7,7 @@ import { useCallback } from "react";
  * under it, so they carry no panels and no query.
  */
 export type AppSection =
-	| "brief"
+	| "inbox"
 	| "flagged"
 	| "outbox"
 	| "settings"
@@ -15,7 +15,7 @@ export type AppSection =
 	| "importConfig";
 
 const sectionRoute = {
-	brief: "/mail/brief",
+	inbox: "/mail/inbox",
 	flagged: "/mail/flagged",
 	outbox: "/mail/outbox",
 	settings: "/settings",

@@ -24,7 +24,8 @@ export interface SearchField {
  * writes it back. Across views the URL wins again — search is a mode of the
  * view it was typed in, so leaving that view re-seeds the field from wherever
  * the reader lands (#47), empty when the sidebar dropped `q` and the carried
- * query when the scope chip sent them to the brief to search everything.
+ * query when the scope chip sent them to the unified inbox to search
+ * everything.
  *
  * The re-seed is adjusted during render, not in an effect: React's documented
  * "adjusting state when a prop changes" pattern, so nothing is painted carrying

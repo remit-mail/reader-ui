@@ -1,9 +1,9 @@
 /**
  * The delete confirmation, worded from what the delete will actually do.
  *
- * One component for every list that deletes mail — the mailbox list, the brief
- * and Flagged — so the wording and the refusal cannot drift apart again the way
- * they did between #845 and #855.
+ * One component for every list that deletes mail — the mailbox list, the
+ * unified inbox and Flagged — so the wording and the refusal cannot drift apart
+ * again the way they did between #845 and #855.
  *
  * Four of the outcomes are not confirmations at all. When the account has no
  * Trash, the folder it appointed is gone, or the row would expunge inside a

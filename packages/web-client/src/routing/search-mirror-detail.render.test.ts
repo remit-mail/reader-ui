@@ -10,10 +10,10 @@
  *
  * Driven through a real router over each list's real route shape, because the
  * whole question is what the router resolves a destination to from a thread
- * route under it. Reasoning about `to: "."` is not evidence. The brief and the
- * flagged list share this exact shape — a flat/sectioned list with a
- * `$threadId/$messageId` pair below it — so the two are driven through the
- * same cases rather than one covering for the other.
+ * route under it. Reasoning about `to: "."` is not evidence. The unified inbox
+ * and the flagged list share this exact shape — a flat/sectioned list with a
+ * `$threadId/$messageId` pair below it — so the two are driven through the same
+ * cases rather than one covering for the other.
  */
 
 import assert from "node:assert/strict";
@@ -68,7 +68,7 @@ const mailContext = (
 	onRaiseIntelligence: () => {},
 });
 
-type ListPath = "/mail/brief" | "/mail/flagged";
+type ListPath = "/mail/inbox" | "/mail/flagged";
 
 /**
  * Both lists' shape: the list is a layout route and the thread and message
@@ -136,7 +136,7 @@ const mount = async (
 	return created;
 };
 
-const LIST_PATHS: ListPath[] = ["/mail/brief", "/mail/flagged"];
+const LIST_PATHS: ListPath[] = ["/mail/inbox", "/mail/flagged"];
 
 for (const listPath of LIST_PATHS) {
 	const threadHref = `${listPath}/${THREAD_ID}/${MESSAGE_ID}`;

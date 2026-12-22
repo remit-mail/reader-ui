@@ -40,7 +40,7 @@ function Downloads() {
 				Previously opened messages remain here when their list pages change.
 				Only parts already saved on this device are available offline.
 			</p>
-			<Link to="/mail/brief">Back to mail</Link>
+			<Link to="/mail/inbox">Back to mail</Link>
 			{!offline && <p>Offline mail is off on this device.</p>}
 			{offline && !controlled && (
 				<p>The list of downloaded mail appears after a reload.</p>

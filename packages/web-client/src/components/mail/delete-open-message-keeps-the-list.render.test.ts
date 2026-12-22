@@ -3,9 +3,10 @@
  * (#798, #946).
  *
  * The row vanishes optimistically, so the address that names it has to move
- * before the server answers. It moves up to the list underneath — the brief,
- * Flagged, the folder — and never to the deleted message's own home folder,
- * which ejected a reader out of the brief into a folder they had not opened.
+ * before the server answers. It moves up to the list underneath — the unified
+ * inbox, Flagged, the folder — and never to the deleted message's own home
+ * folder, which ejected a reader out of the unified inbox into a folder they
+ * had not opened.
  */
 
 import assert from "node:assert/strict";
@@ -50,8 +51,8 @@ afterEach(() => {
 /**
  * The three lists a conversation can be opened from, each with the thread and
  * the message under it. The menu is what the message route mounts, so the
- * mailbox it is handed is the message's own — which on the brief and on Flagged
- * is not the list being browsed.
+ * mailbox it is handed is the message's own — which on the unified inbox and on
+ * Flagged is not the list being browsed.
  */
 const testRouter = (href: string): AnyRouter => {
 	const rootRoute = createRootRoute({ component: Outlet });
@@ -135,14 +136,14 @@ const pressDelete = async (mounted: DomHarness): Promise<void> => {
 };
 
 describe("deleting the open message keeps the list it was opened from", () => {
-	it("stays on the brief", async () => {
+	it("stays on the unified inbox", async () => {
 		const [mounted, router] = await mountAt(
-			`/mail/brief/${THREAD_ID}/${MESSAGE_ID}`,
+			`/mail/inbox/${THREAD_ID}/${MESSAGE_ID}`,
 		);
 
 		await pressDelete(mounted);
 
-		assert.equal(router.state.location.pathname, "/mail/brief");
+		assert.equal(router.state.location.pathname, "/mail/inbox");
 	});
 
 	it("stays on the flagged list", async () => {

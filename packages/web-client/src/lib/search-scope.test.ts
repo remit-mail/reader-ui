@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	type BrowsedList,
-	MAIL_BRIEF_ROUTE_ID,
+	MAIL_INBOX_ROUTE_ID,
 	MAIL_FLAGGED_ROUTE_ID,
 	MAIL_MAILBOX_ROUTE_ID,
 	MAIL_OUTBOX_ROUTE_ID,
@@ -16,7 +16,7 @@ import {
 } from "./search-scope";
 
 const listFor: Record<string, BrowsedList["list"]> = {
-	[MAIL_BRIEF_ROUTE_ID]: "brief",
+	[MAIL_INBOX_ROUTE_ID]: "inbox",
 	[MAIL_FLAGGED_ROUTE_ID]: "flagged",
 	[MAIL_OUTBOX_ROUTE_ID]: "outbox",
 	[MAIL_MAILBOX_ROUTE_ID]: "mailbox",
@@ -29,8 +29,8 @@ const browsing = (routeId: string): BrowsedList => ({
 });
 
 describe("searchScopeForRoute", () => {
-	it("gives the daily brief no scope — it is the global view", () => {
-		assert.deepEqual(searchScopeForRoute(browsing(MAIL_BRIEF_ROUTE_ID)), {
+	it("gives the unified inbox no scope — it is the global view", () => {
+		assert.deepEqual(searchScopeForRoute(browsing(MAIL_INBOX_ROUTE_ID)), {
 			kind: "global",
 		});
 	});
@@ -85,13 +85,13 @@ describe("isScopedRoute", () => {
 		});
 	}
 
-	it("the daily brief carries none", () => {
-		assert.equal(isScopedRoute(browsing(MAIL_BRIEF_ROUTE_ID)), false);
+	it("the unified inbox carries none", () => {
+		assert.equal(isScopedRoute(browsing(MAIL_INBOX_ROUTE_ID)), false);
 	});
 
 	it("agrees with the chip on every route", () => {
 		for (const routeId of [
-			MAIL_BRIEF_ROUTE_ID,
+			MAIL_INBOX_ROUTE_ID,
 			MAIL_MAILBOX_ROUTE_ID,
 			MAIL_FLAGGED_ROUTE_ID,
 			MAIL_OUTBOX_ROUTE_ID,
@@ -121,7 +121,7 @@ describe("scopeLabelForMailboxName", () => {
 describe("resultsScopeForRoute", () => {
 	it("passes the global search through as global", () => {
 		assert.deepEqual(
-			resultsScopeForRoute(browsing(MAIL_BRIEF_ROUTE_ID), { kind: "global" }),
+			resultsScopeForRoute(browsing(MAIL_INBOX_ROUTE_ID), { kind: "global" }),
 			{
 				kind: "global",
 			},

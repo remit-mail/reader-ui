@@ -28,9 +28,10 @@ export const POLL_MS = 3000;
  * How long an account may stay silent before the answer is given without it.
  *
  * An account that errors counts as answered; one that never responds does not,
- * and without a bound a single hung account holds the brief on its skeleton for
- * as long as the tab is open — it would never say "You're caught up". Two poll
- * rounds is long enough that a slow-but-alive account still gets to speak.
+ * and without a bound a single hung account holds the unified inbox on its
+ * skeleton for as long as the tab is open — it would never say "You're caught
+ * up". Two poll rounds is long enough that a slow-but-alive account still gets
+ * to speak.
  */
 export const ANSWER_DEADLINE_MS = POLL_MS * 2;
 

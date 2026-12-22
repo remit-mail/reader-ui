@@ -92,7 +92,7 @@ function SearchField() {
  */
 const buildRouter = (
 	mailboxLoadMs: number,
-	href = "/mail/brief",
+	href = "/mail/inbox",
 ): AnyRouter => {
 	const passthrough = (search: Record<string, unknown>) => search;
 	const rootRoute = createRootRoute({ component: Outlet });
@@ -102,7 +102,7 @@ const buildRouter = (
 		validateSearch: passthrough,
 		component: () => createElement(SearchField, null),
 	});
-	const briefRoute = createRoute({
+	const inboxRoute = createRoute({
 		getParentRoute: () => mailRoute,
 		path: "/brief",
 		validateSearch: passthrough,
@@ -119,7 +119,7 @@ const buildRouter = (
 		component: () => null,
 	});
 	const routeTree = rootRoute.addChildren([
-		mailRoute.addChildren([briefRoute, mailboxRoute]),
+		mailRoute.addChildren([inboxRoute, mailboxRoute]),
 	]);
 	return createRouter({
 		routeTree,
@@ -155,7 +155,7 @@ describe("a query the reader left behind on the previous list (#47)", () => {
 	// write, which is what keeps the query out of the next mailbox's URL.
 	for (const mailboxLoadMs of [0, 300]) {
 		it(`does not follow them into the next list (list ready in ${mailboxLoadMs}ms)`, async () => {
-			const router = buildRouter(mailboxLoadMs, "/mail/brief?q=invoice");
+			const router = buildRouter(mailboxLoadMs, "/mail/inbox?q=invoice");
 			const { created, field } = await mount(router);
 			assert.equal(field.value, "invoice");
 
@@ -175,12 +175,13 @@ describe("a query the reader left behind on the previous list (#47)", () => {
 	}
 
 	it("arrives with a query the destination carries", async () => {
-		// The scope chip sends the reader to the brief to search everything, so
-		// the query travels in the address it navigates to and is kept.
+		// The scope chip sends the reader to the unified inbox to search
+		// everything, so the query travels in the address it navigates to and is
+		// kept.
 		const router = buildRouter(0, "/mail/9f1c-abc?q=invoice");
 		const { created, field } = await mount(router);
 
-		void router.navigate({ to: "/mail/brief", search: { q: "invoice" } });
+		void router.navigate({ to: "/mail/inbox", search: { q: "invoice" } });
 		await created.wait(10);
 		created.click(created.byLabel(RENDER_AGAIN));
 		await created.wait(DEBOUNCE_SETTLED);

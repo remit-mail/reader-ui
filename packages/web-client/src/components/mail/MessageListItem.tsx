@@ -3,7 +3,8 @@
  *
  * It maps an API thread to the row's `ThreadRowData` shape and supplies the one
  * thing only the mailbox list has: route-linking rows. Everything visual and
- * interactive lives in `MessageRow`, which the brief and Flagged render too.
+ * interactive lives in `MessageRow`, which the unified inbox and Flagged render
+ * too.
  */
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 

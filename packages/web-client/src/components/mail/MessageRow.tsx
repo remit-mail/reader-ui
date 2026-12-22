@@ -1,11 +1,11 @@
 /**
  * MessageRow — the one thread row every list in the app renders.
  *
- * The mailbox list, the daily brief and Flagged used to carry three
+ * The mailbox list, the unified inbox and Flagged used to carry three
  * near-identical rows (#149). They differ in two axes only, both props here:
  *
  * - `link` — set for the mailbox list, whose rows are real links so a plain
- *   click routes and a middle click opens a tab. Omitted for the brief and
+ *   click routes and a middle click opens a tab. Omitted for the unified inbox and
  *   Flagged, whose rows report the tap through `onClick`.
  * - `selection` — set where multi-select is available. Absent renders the
  *   avatar alone with no checkbox, which is what "non-selectable mode" means.
@@ -68,9 +68,9 @@ export interface MessageRowProps {
 	selection?: MessageRowSelection;
 	/**
 	 * The row sits inside a container with `role="listbox"` (the mailbox list),
-	 * so it carries `role="option"` and `aria-selected`. Off everywhere else:
-	 * the brief and Flagged render their rows in ordinary containers, where an
-	 * orphan `option` is invalid ARIA and costs the row its button semantics.
+	 * so it carries `role="option"` and `aria-selected`. Off everywhere else: the
+	 * unified inbox and Flagged render their rows in ordinary containers, where
+	 * an orphan `option` is invalid ARIA and costs the row its button semantics.
 	 */
 	inListbox?: boolean;
 	/**
@@ -100,8 +100,9 @@ const MessageRowComponent = ({
 }: MessageRowProps) => {
 	const queryClient = useQueryClient();
 	const messageId = thread.id;
-	// A list that renders its own rows (the brief, Flagged) supplies the cursor
-	// and selection through context; the mailbox list passes them as props.
+	// A list that renders its own rows (the unified inbox, Flagged) supplies the
+	// cursor and selection through context; the mailbox list passes them as
+	// props.
 	const fromContext = useThreadRowInteraction(messageId);
 	const focused = focusedProp ?? fromContext?.focused ?? false;
 	const isTabStop = isTabStopProp ?? fromContext?.isTabStop ?? false;

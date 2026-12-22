@@ -90,9 +90,10 @@ describe("convertSearchToRule — nothing left to make a filter from", () => {
 		assert.equal(isConvertible(convert("in:archive receipts")), true);
 	});
 
-	// The brief's chips write their terms into the query, so a query can be made
-	// entirely of them. What is in the way is then the facets themselves, and the
-	// reason names them rather than asking for something that was just supplied.
+	// The unified inbox's chips write their terms into the query, so a query can
+	// be made entirely of them. What is in the way is then the facets themselves,
+	// and the reason names them rather than asking for something that was just
+	// supplied.
 	it("names the facets a query composed only of chips is made of", () => {
 		const conversion = convert("is:unread category:newsletter");
 		assert.equal(isConvertible(conversion), false);

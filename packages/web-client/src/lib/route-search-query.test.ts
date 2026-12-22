@@ -17,7 +17,7 @@ import { mailIndexSearchSchema, mailListSearchSchemas } from "./mail-search.js";
 
 const schemas = {
 	...mailListSearchSchemas,
-	"/mail/ (the redirect to the brief)": mailIndexSearchSchema,
+	"/mail/ (the redirect to the unified inbox)": mailIndexSearchSchema,
 };
 
 describe("every /mail list carries `q` through its own validation", () => {

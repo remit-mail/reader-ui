@@ -1,10 +1,11 @@
 /**
  * Three contracts, each of which has already cost a regression.
  *
- * The list is read off a matched route id, never the parent /mail layout's
- * own pathname: that pathname is "/mail" on every child route, and keying off
- * it routed every mailbox through the brief pane, so the message-row anchors
- * vanished. The location's pathname is the whole address and says which list.
+ * The list is read off a matched route id, never the parent /mail layout's own
+ * pathname: that pathname is "/mail" on every child route, and keying off it
+ * routed every mailbox through the unified inbox pane, so the message-row
+ * anchors vanished. The location's pathname is the whole address and says which
+ * list.
  *
  * The view key of a list equals the view key of anything nested under it. A
  * thread is a child route of the list it was opened from, so a key that moved
@@ -23,7 +24,7 @@ import {
 	addressQuery,
 	locationIsOnList,
 	locationOpensDetail,
-	MAIL_BRIEF_ROUTE_ID,
+	MAIL_INBOX_ROUTE_ID,
 	MAIL_FLAGGED_ROUTE_ID,
 	MAIL_MAILBOX_ROUTE_ID,
 	MAIL_OUTBOX_ROUTE_ID,
@@ -43,14 +44,14 @@ const matches = (
 	...routeIds.map((routeId) => ({ routeId, ...(params ? { params } : {}) })),
 ];
 
-const brief = matches([MAIL_BRIEF_ROUTE_ID]);
+const inbox = matches([MAIL_INBOX_ROUTE_ID]);
 const flagged = matches([MAIL_FLAGGED_ROUTE_ID]);
 const outbox = matches([MAIL_OUTBOX_ROUTE_ID]);
 const mailbox = matches([MAIL_MAILBOX_ROUTE_ID], { mailboxId: "inbox-1" });
 
 describe("mailListRoute", () => {
 	it("names each of the four lists", () => {
-		assert.deepEqual(mailListRoute(brief), { list: "brief" });
+		assert.deepEqual(mailListRoute(brief), { list: "inbox" });
 		assert.deepEqual(mailListRoute(flagged), { list: "flagged" });
 		assert.deepEqual(mailListRoute(outbox), { list: "outbox" });
 		assert.deepEqual(mailListRoute(mailbox), {
@@ -71,9 +72,9 @@ describe("mailListRoute", () => {
 	it("names the list a thread was opened from, not the thread", () => {
 		assert.deepEqual(
 			mailListRoute(
-				matches([MAIL_BRIEF_ROUTE_ID, `${MAIL_BRIEF_ROUTE_ID}/$threadId`]),
+				matches([MAIL_INBOX_ROUTE_ID, `${MAIL_INBOX_ROUTE_ID}/$threadId`]),
 			),
-			{ list: "brief" },
+			{ list: "inbox" },
 		);
 		assert.deepEqual(
 			mailListRoute(
@@ -89,7 +90,7 @@ describe("mailListRoute", () => {
 describe("mailViewKey", () => {
 	it("gives the four lists four distinct keys", () => {
 		const keys = [
-			"/mail/brief",
+			"/mail/inbox",
 			"/mail/flagged",
 			"/mail/outbox",
 			"/mail/inbox-1",
@@ -117,7 +118,7 @@ describe("mailViewKey", () => {
 		// mount, and the search field follows the address: text typed once this
 		// says the next mailbox is that mailbox's query, not the previous view's.
 		assert.equal(mailViewKey("/mail/inbox-1"), mailboxViewKey("inbox-1"));
-		assert.equal(mailViewKey("/mail/brief"), MAIL_BRIEF_ROUTE_ID);
+		assert.equal(mailViewKey("/mail/inbox"), MAIL_INBOX_ROUTE_ID);
 		assert.equal(mailViewKey("/mail/flagged"), MAIL_FLAGGED_ROUTE_ID);
 		assert.equal(mailViewKey("/mail/outbox"), MAIL_OUTBOX_ROUTE_ID);
 	});
@@ -126,7 +127,7 @@ describe("mailViewKey", () => {
 	// search field re-seeds and the typed query is gone.
 	it("gives a list and its open thread the same key", () => {
 		for (const list of [
-			"/mail/brief",
+			"/mail/inbox",
 			"/mail/flagged",
 			"/mail/outbox",
 			"/mail/inbox-1",
@@ -148,8 +149,8 @@ describe("mailViewKey", () => {
 	// moved when it opened would wipe the query the reader was mid-search on.
 	it("gives a list and its compose surface the same key", () => {
 		assert.equal(
-			mailViewKey("/mail/brief/compose"),
-			mailViewKey("/mail/brief"),
+			mailViewKey("/mail/inbox/compose"),
+			mailViewKey("/mail/inbox"),
 		);
 		assert.equal(
 			mailViewKey("/mail/inbox-1/compose/draft-1"),
@@ -159,12 +160,12 @@ describe("mailViewKey", () => {
 
 	it("ignores a query string and a fragment", () => {
 		assert.equal(
-			mailViewKey("/mail/brief?q=invoice"),
-			mailViewKey("/mail/brief"),
+			mailViewKey("/mail/inbox?q=invoice"),
+			mailViewKey("/mail/inbox"),
 		);
 		assert.equal(
-			mailViewKey("/mail/brief#intelligence"),
-			mailViewKey("/mail/brief"),
+			mailViewKey("/mail/inbox#intelligence"),
+			mailViewKey("/mail/inbox"),
 		);
 	});
 });
@@ -176,16 +177,16 @@ describe("mailViewKey", () => {
  */
 describe("locationIsOnList", () => {
 	it("is true on the list itself", () => {
-		assert.equal(locationIsOnList("/mail/brief", "/mail/brief"), true);
+		assert.equal(locationIsOnList("/mail/inbox", "/mail/inbox"), true);
 		assert.equal(locationIsOnList("/mail/inbox-1", "/mail/inbox-1"), true);
 	});
 
 	it("is true for anything the list has open below it", () => {
 		assert.equal(
-			locationIsOnList("/mail/brief/thread-1/message-1", "/mail/brief"),
+			locationIsOnList("/mail/inbox/thread-1/message-1", "/mail/inbox"),
 			true,
 		);
-		assert.equal(locationIsOnList("/mail/brief/", "/mail/brief"), true);
+		assert.equal(locationIsOnList("/mail/inbox/", "/mail/inbox"), true);
 		assert.equal(
 			locationIsOnList("/mail/inbox-1/compose/ob-1", "/mail/inbox-1"),
 			true,
@@ -193,19 +194,19 @@ describe("locationIsOnList", () => {
 	});
 
 	it("is false once the address names another list", () => {
-		assert.equal(locationIsOnList("/mail/inbox-1", "/mail/brief"), false);
-		assert.equal(locationIsOnList("/mail/brief", "/mail/inbox-1"), false);
+		assert.equal(locationIsOnList("/mail/inbox-1", "/mail/inbox"), false);
+		assert.equal(locationIsOnList("/mail/inbox", "/mail/inbox-1"), false);
 		assert.equal(locationIsOnList("/mail/archive-1", "/mail/inbox-1"), false);
-		assert.equal(locationIsOnList("/mail/flagged", "/mail/brief"), false);
+		assert.equal(locationIsOnList("/mail/flagged", "/mail/inbox"), false);
 	});
 
 	it("is false outside the mail shell", () => {
-		assert.equal(locationIsOnList("/settings/accounts", "/mail/brief"), false);
-		assert.equal(locationIsOnList("/onboarding", "/mail/brief"), false);
+		assert.equal(locationIsOnList("/settings/accounts", "/mail/inbox"), false);
+		assert.equal(locationIsOnList("/onboarding", "/mail/inbox"), false);
 	});
 
 	it("compares whole segments, so a folder may be named after a list", () => {
-		assert.equal(locationIsOnList("/mail/briefing", "/mail/brief"), false);
+		assert.equal(locationIsOnList("/mail/inboxing", "/mail/inbox"), false);
 		assert.equal(locationIsOnList("/mail/outbox-2024", "/mail/outbox"), false);
 	});
 });
@@ -216,21 +217,21 @@ describe("locationIsOnList", () => {
  */
 describe("locationOpensDetail", () => {
 	it("is true for a thread and for the message inside it", () => {
-		assert.equal(locationOpensDetail("/mail/brief/thread-1"), true);
-		assert.equal(locationOpensDetail("/mail/brief/thread-1/message-1"), true);
+		assert.equal(locationOpensDetail("/mail/inbox/thread-1"), true);
+		assert.equal(locationOpensDetail("/mail/inbox/thread-1/message-1"), true);
 		assert.equal(locationOpensDetail("/mail/inbox-1/thread-1"), true);
 	});
 
 	it("is true for the compose surface, which the FAB must not sit over", () => {
-		assert.equal(locationOpensDetail("/mail/brief/compose"), true);
+		assert.equal(locationOpensDetail("/mail/inbox/compose"), true);
 		assert.equal(locationOpensDetail("/mail/inbox-1/compose"), true);
 		assert.equal(locationOpensDetail("/mail/inbox-1/compose/ob-1"), true);
 	});
 
 	it("is false on a bare list, trailing slash and query included", () => {
-		assert.equal(locationOpensDetail("/mail/brief"), false);
-		assert.equal(locationOpensDetail("/mail/brief/"), false);
-		assert.equal(locationOpensDetail("/mail/brief?q=invoice"), false);
+		assert.equal(locationOpensDetail("/mail/inbox"), false);
+		assert.equal(locationOpensDetail("/mail/inbox/"), false);
+		assert.equal(locationOpensDetail("/mail/inbox?q=invoice"), false);
 		assert.equal(locationOpensDetail("/mail/inbox-1"), false);
 		assert.equal(locationOpensDetail("/mail"), false);
 	});

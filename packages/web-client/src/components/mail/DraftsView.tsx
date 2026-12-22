@@ -12,9 +12,8 @@
  *      mailbox. Clicking a row opens the normal reading pane (read-only;
  *      editing IMAP drafts in compose is a known follow-up gap).
  *
- * Reuses the remit-ui ThreadSection / sectioned-list machinery that the Daily
- * Brief also uses — sticky section headers, ComfortableRow / CompactRow with
- * density. No new sectioned-list code is introduced here.
+ * Reuses the remit-ui ComfortableRow / CompactRow with density, under sticky
+ * section headers.
  *
  * Dedup note: Remit draft rows and IMAP \Drafts messages have no shared key
  * today (no IMAP APPEND-as-draft path exists). Both sections render without
@@ -45,7 +44,7 @@ import { useComposeDraftId, useEditDraft, useOpenThread } from "../../routing";
 import { NavMenuButton } from "./NavMenuButton";
 
 // ---------------------------------------------------------------------------
-// Section header (mirrors DailyBrief SectionHeader)
+// Section header
 // ---------------------------------------------------------------------------
 
 const SectionHeader = ({ label, count }: { label: string; count: number }) => (

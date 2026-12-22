@@ -104,9 +104,9 @@ describe("the drawer stays with its thread below desktop (#777)", () => {
 		assert.equal(retainOnDesktop("intelligence"), "intelligence");
 	});
 
-	// The brief and the flagged list open a thread from a cross-mailbox row,
-	// and the shortcuts sheet may be up over the drawer when they do.
-	it("drops the rail when the brief or the flagged list opens a thread", () => {
+	// The unified inbox and the flagged list open a thread from a cross-mailbox
+	// row, and the shortcuts sheet may be up over the drawer when they do.
+	it("drops the rail when the unified inbox or the flagged list opens a thread", () => {
 		assert.equal(retainOnPhone("intelligence,shortcuts"), "");
 		assert.equal(retainOnDesktop("intelligence,shortcuts"), "intelligence");
 	});
