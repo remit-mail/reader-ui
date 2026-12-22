@@ -34,7 +34,7 @@ const FOCUSABLE =
 
 const CORNER = {
 	getBoundingClientRect: () =>
-		DOMRect.fromRect({ x: window.innerWidth, y: 56 }),
+		DOMRect.fromRect({ x: window.innerWidth - 16, y: 56 }),
 };
 
 /**

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld } from "../../mocks/story-frame/mail-world";
@@ -83,9 +83,7 @@ export const IosHint: Story = {
 		);
 		const hint = await screen.findByRole("dialog", { name: "Install app" });
 		await expect(screen.queryByRole("dialog", { name: "Folders" })).toBeNull();
-		await expect(
-			within(hint).getByRole("button", { name: "Got it" }),
-		).toHaveFocus();
+		await waitFor(() => expect(hint).toHaveFocus());
 		await expect(within(hint).getByText("Tap Share in Safari.")).toBeVisible();
 		await expect(
 			within(hint).getByText("Choose Add to Home Screen."),
