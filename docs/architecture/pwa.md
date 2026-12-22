@@ -54,8 +54,12 @@ a stored reading never participates in that comparison. The controlling
 worker reports its shell version so a stale document can recover safely even
 when updating the already-current worker creates no waiting worker. Persisted
 `pageshow` restarts waiting-worker checks immediately and resumes polling.
-Recovery uses an in-memory reload guard and the worker/document versions;
-unavailable or full session storage cannot block a safe takeover.
+A tab reloads once for each pair of document and worker versions, and session
+storage holds that claim across loads. The network may serve the reload, as it
+does for `reauth=1`, so the same mismatch can return. The tab then keeps the
+document it has until the worker catches up. Unavailable or full session storage
+cannot block a safe takeover: the tab reloads unless its document is itself a
+reload.
 
 `@remit/web-client/pwa` exports `registerUpdateBlocker(() => boolean)` (returns
 an unregister function), `isUpdatePrepared()` and `observeServerBuild(commit,
@@ -128,7 +132,7 @@ from `@remit/web-client/session`.
 
 The offline boundary renders the app immediately and starts the runtime in an
 effect after the render commits. Interactive sign-in and reset routes use the provider's
-`SessionGate`. A bound reading GET waits for the local partition only. Saves
+`SessionGate`. The path alone selects those routes; `reauth=1` does not. A bound reading GET waits for the local partition only. Saves
 and synchronization continue in the background.
 
 Successful protected API and `/content/*` responses must carry the

@@ -24,7 +24,8 @@ export const OfflineProvider = ({
 				onRemove={() => runtime.removeDownloadsAndReload()}
 			/>
 		);
-	return isAppNavigation(new URL(window.location.href)) ? (
+	const { origin, pathname } = window.location;
+	return isAppNavigation(new URL(origin + pathname)) ? (
 		children
 	) : (
 		<Gate>{children}</Gate>

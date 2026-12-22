@@ -11,6 +11,7 @@ import {
 	shellCacheName,
 	WORKER_VERSION,
 } from "./pwa-protocol";
+import { claimReload, sessionStore } from "./session-storage";
 import { noopTelemetry, type Telemetry } from "./telemetry";
 
 const blockers = new Set<() => boolean>();
@@ -53,6 +54,18 @@ export const holdUpdates = async <T>(work: () => Promise<T>): Promise<T> => {
 };
 export const canUpdate = (): boolean =>
 	![...blockers].some((blocked) => blocked());
+
+/** A missing or full session store cannot hold the claim. Then a document that
+ * is itself a reload gives up, so the store neither strands a tab nor loops it.
+ */
+const claimRecovery = (mismatch: string): boolean => {
+	try {
+		const guard = sessionStore();
+		if (guard) return claimReload(guard, mismatch);
+	} catch {}
+	const [navigation] = performance.getEntriesByType("navigation");
+	return (navigation as PerformanceNavigationTiming).type !== "reload";
+};
 
 /** Only a successful fresh network config response may call this contract. */
 export const observeServerBuild = (
@@ -101,14 +114,17 @@ export const installPwaUpdateCoordinator = (
 		const version = await askClient(active, WORKER_VERSION);
 		if (active !== sw.controller || reloaded || typeof version !== "string")
 			return;
-		if (version === documentVersion || !canUpdate()) {
+		// The network may serve the reload, and with it the same mismatch again.
+		if (
+			version === documentVersion ||
+			!canUpdate() ||
+			!claimRecovery(`${documentVersion}:${version}`)
+		) {
 			release();
 			return;
 		}
 		prepared = true;
 		document.documentElement.inert = true;
-		// The worker/document versions prevent recovery loops across loads;
-		// the in-memory guard handles concurrent checks within this document.
 		try {
 			reload();
 		} catch (error) {
