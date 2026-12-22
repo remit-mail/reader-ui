@@ -131,7 +131,7 @@ const pressDelete = async (mounted: DomHarness): Promise<void> => {
 	mounted.click(overflow);
 	await mounted.flush();
 
-	mounted.click(mounted.byText("button", "Delete"));
+	mounted.click(mounted.byText("[role=menuitem]", "Delete"));
 	await settle(mounted);
 };
 

@@ -2,7 +2,7 @@ import {
 	messageBulkOperationsUpdateFlagsMutation,
 	threadDetailOperationsListThreadMessagesQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { MobileMessageActionBar, type PopoverMenuItem } from "@remit/ui";
+import { MobileMessageActionBar, type OverflowMenuItem } from "@remit/ui";
 import { BadgeCheck, Check, Code } from "@remit/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
@@ -99,7 +99,7 @@ export const MobileMessageBar = ({
 		updateFlags({ body: { messageIds: [messageId], isRead: !isRead } });
 	}, [updateFlags, messageId, isRead]);
 
-	const overflowItems: PopoverMenuItem[] = [];
+	const overflowItems: OverflowMenuItem[] = [];
 	if (fromAddressId) {
 		overflowItems.push({
 			key: "trusted",

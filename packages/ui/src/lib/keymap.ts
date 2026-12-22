@@ -2,7 +2,7 @@
  * Single source of truth for the global keyboard triage layer (#429).
  *
  * Every shortcut the app responds to is declared here once. The help overlay
- * (`KeyboardShortcutsModal`), the list footer hints and the toolbar tooltips
+ * (`KeyboardShortcutsPanel`), the list footer hints and the toolbar tooltips
  * all read from this module so the displayed bindings can never drift from the
  * keys the dispatcher actually routes. The spec lives in
  * `doc/design/flows/04-triage.md`.

@@ -11,7 +11,7 @@ import {
 	type CalendarFailure,
 	CalendarPopover,
 	CalendarReplyRow,
-	ConfirmDialog,
+	ConfirmPrompt,
 	type RecurrenceScope,
 	RecurrenceScopePrompt,
 } from "@remit/ui";
@@ -396,7 +396,7 @@ export function CalendarEventPopup({
 					)}
 				</CalendarEventPopupCard>
 			</CalendarPopover>
-			<ConfirmDialog
+			<ConfirmPrompt
 				isOpen={confirmingDelete}
 				title="Delete and tell the guests?"
 				description={`${guestNames.join(", ")} will get a cancellation.`}

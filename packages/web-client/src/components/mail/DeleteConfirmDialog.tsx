@@ -17,7 +17,7 @@
  * folder is not Trash".
  */
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { ConfirmDialog, formatErrorMessage } from "@remit/ui";
+import { ConfirmPrompt, formatErrorMessage } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { type DeleteOutcome, deleteConfirmationCopy } from "../../lib/format";
@@ -94,7 +94,7 @@ export const DeleteConfirmDialog = ({
 					? "stale"
 					: "unconfirmed";
 		return (
-			<ConfirmDialog
+			<ConfirmPrompt
 				isOpen={isOpen}
 				{...copy}
 				onConfirm={() => {
@@ -120,7 +120,7 @@ export const DeleteConfirmDialog = ({
 	}
 	if (outcome === "unavailable") {
 		return (
-			<ConfirmDialog
+			<ConfirmPrompt
 				isOpen={isOpen}
 				{...copy}
 				description={
@@ -139,7 +139,7 @@ export const DeleteConfirmDialog = ({
 	if (outcome === "trash") return null;
 
 	return (
-		<ConfirmDialog
+		<ConfirmPrompt
 			isOpen={isOpen}
 			{...copy}
 			destructive

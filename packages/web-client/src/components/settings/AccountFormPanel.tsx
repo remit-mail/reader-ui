@@ -20,7 +20,7 @@ import {
 	PasswordInput,
 	type ServerSecurity,
 	ServerSecuritySelect,
-	SlidePanel,
+	SidePanel,
 	securityToApi,
 	Textarea,
 } from "@remit/ui";
@@ -459,8 +459,8 @@ export const AccountFormPanel = ({
 	// the credential / server configuration form.
 	if (isOAuthAccount && isEditing) {
 		return (
-			<SlidePanel
-				isOpen={isOpen}
+			<SidePanel
+				open={isOpen}
 				onClose={onClose}
 				title="Edit Account"
 				footer={
@@ -498,13 +498,13 @@ export const AccountFormPanel = ({
 					{signatureSection}
 					{languagesSection}
 				</div>
-			</SlidePanel>
+			</SidePanel>
 		);
 	}
 
 	return (
-		<SlidePanel
-			isOpen={isOpen}
+		<SidePanel
+			open={isOpen}
 			onClose={onClose}
 			title={isEditing ? "Edit Account" : "Add Account"}
 			footer={
@@ -799,6 +799,6 @@ export const AccountFormPanel = ({
 				{isEditing && signatureSection}
 				{isEditing && languagesSection}
 			</form>
-		</SlidePanel>
+		</SidePanel>
 	);
 };

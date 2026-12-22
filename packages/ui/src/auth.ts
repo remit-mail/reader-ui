@@ -9,7 +9,11 @@ export {
 	type BannerVariant,
 } from "./components/banner.js";
 export { ButtonLink, type ButtonLinkProps } from "./components/button-link.js";
-export { Dialog, type DialogProps } from "./components/dialog.js";
+// The login app imports this name.
+export {
+	SidePanel as Dialog,
+	type SidePanelProps as DialogProps,
+} from "./components/side-panel.js";
 export { Button } from "./components/ui/button.js";
 export { Card } from "./components/ui/card.js";
 export { Checkbox } from "./components/ui/checkbox.js";

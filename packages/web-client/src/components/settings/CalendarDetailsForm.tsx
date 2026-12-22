@@ -10,7 +10,7 @@
 import {
 	Banner,
 	Button,
-	ConfirmDialog,
+	ConfirmAction,
 	Field,
 	FieldLabel,
 	Input,
@@ -46,7 +46,6 @@ export function CalendarDetailsForm({
 }: CalendarDetailsFormProps) {
 	const [displayName, setDisplayName] = useState(calendarName);
 	const [zone, setZone] = useState(timezone);
-	const [confirming, setConfirming] = useState(false);
 	const nameId = useId();
 	const zoneId = useId();
 
@@ -55,7 +54,7 @@ export function CalendarDetailsForm({
 	const copy = deleteCalendarConfirmCopy(calendarName);
 
 	return (
-		<>
+		<div className="grid gap-3">
 			<form
 				className="space-y-3"
 				onSubmit={(event) => {
@@ -103,31 +102,18 @@ export function CalendarDetailsForm({
 						<Save />
 						Save changes
 					</Button>
-					<Button
-						type="button"
-						variant="destructive"
-						size="sm"
-						disabled={isBusy}
-						onClick={() => setConfirming(true)}
-					>
-						<Trash />
-						Delete calendar
-					</Button>
 				</div>
 			</form>
 
-			<ConfirmDialog
-				isOpen={confirming}
-				title={copy.title}
-				description={copy.description}
+			<ConfirmAction
+				label="Delete calendar"
+				icon={<Trash />}
+				description={`${copy.title} ${copy.description}`}
 				confirmLabel="Delete calendar"
 				destructive
-				onConfirm={() => {
-					setConfirming(false);
-					onDelete();
-				}}
-				onCancel={() => setConfirming(false)}
+				pending={isBusy}
+				onConfirm={onDelete}
 			/>
-		</>
+		</div>
 	);
 }

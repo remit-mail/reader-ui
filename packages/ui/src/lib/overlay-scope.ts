@@ -217,3 +217,18 @@ export function useOverlayScope({
 		};
 	}, [id, open, depth]);
 }
+
+/**
+ * The open state of a Fabric menu, declared on the overlay stack so the app's
+ * shortcuts wait while it is open. It answers nothing: Fabric takes Escape,
+ * which closes a submenu before the menu that holds it.
+ * Spread it on the root: `<DropdownMenu {...useOverlayOpen("sort")}>`.
+ */
+export function useOverlayOpen(id: string): {
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+} {
+	const [open, setOpen] = useState(false);
+	useOverlayScope({ id, open });
+	return { open, onOpenChange: setOpen };
+}

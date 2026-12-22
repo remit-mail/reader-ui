@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent } from "storybook/test";
 import { CalendarDetailsForm } from "./CalendarDetailsForm";
 
 /**
@@ -47,9 +48,11 @@ export const DeleteRefused: Story = {
 
 /** Deleting asks first, because every event in the calendar goes with it. */
 export const DeleteConfirm: Story = {
-	play: async ({ canvasElement }) => {
-		const buttons = [...canvasElement.querySelectorAll("button")];
-		buttons.find((button) => button.textContent === "Delete calendar")?.click();
+	play: async ({ canvas }) => {
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Delete calendar" }),
+		);
+		await expect(canvas.getByRole("button", { name: "Cancel" })).toHaveFocus();
 	},
 };
 

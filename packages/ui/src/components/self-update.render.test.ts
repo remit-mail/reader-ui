@@ -1,7 +1,9 @@
+import "@remit/test-dom";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
+import { renderPortalled } from "../test-support/render-portalled.js";
 import {
 	demoLogsCommand,
 	demoRelease,
@@ -9,7 +11,7 @@ import {
 	type SelfUpdateState,
 	updateWaitNote,
 } from "./self-update.js";
-import { SelfUpdateConfirmDialog } from "./self-update-confirm-dialog.js";
+import { SelfUpdateConsent } from "./self-update-consent.js";
 import {
 	SelfUpdateProgressOverlay,
 	SelfUpdateUnreachableScreen,
@@ -190,9 +192,9 @@ describe("SelfUpdateSection", () => {
 	});
 });
 
-describe("SelfUpdateConfirmDialog", () => {
-	const html = render(
-		createElement(SelfUpdateConfirmDialog, {
+describe("SelfUpdateConsent", () => {
+	const html = renderPortalled(
+		createElement(SelfUpdateConsent, {
 			open: true,
 			currentVersion: CURRENT,
 			release: demoRelease,
@@ -208,8 +210,8 @@ describe("SelfUpdateConfirmDialog", () => {
 	});
 
 	it("warns about a migration only when the release carries one", () => {
-		const withMigration = render(
-			createElement(SelfUpdateConfirmDialog, {
+		const withMigration = renderPortalled(
+			createElement(SelfUpdateConsent, {
 				open: true,
 				currentVersion: CURRENT,
 				release: demoRelease,

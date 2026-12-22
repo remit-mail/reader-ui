@@ -11,13 +11,13 @@ import {
 	Badge,
 	Banner,
 	Button,
-	Dialog,
+	ConfirmPrompt,
 	ErrorState,
 	type RowAction,
 	RowActions,
 	SettingsShell,
 } from "@remit/ui";
-import { LoaderCircle, Plus, Trash, TriangleAlert, X } from "@remit/ui/icons";
+import { Plus, Trash } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -615,69 +615,28 @@ function AccountsSettings() {
 				onClose={handleClosePanel}
 			/>
 
-			{/* Delete Confirmation Dialog */}
-			<Dialog
-				open={!!deletingAccountId}
-				onClose={() => setDeletingAccountId(null)}
+			<ConfirmPrompt
+				isOpen={!!deletingAccountId}
 				title="Delete account"
+				description="Are you sure?"
+				confirmLabel={deleteMutation.isPending ? "Deleting…" : "Delete account"}
+				destructive
+				isBusy={deleteMutation.isPending}
+				onConfirm={() => {
+					if (!deletingAccountId) return;
+					deleteMutation.mutate({ path: { accountId: deletingAccountId } });
+				}}
+				onCancel={() => setDeletingAccountId(null)}
 			>
-				<header className="flex items-center gap-2 border-b border-border px-5 py-3">
-					<TriangleAlert className="size-4 shrink-0 text-destructive" />
-					<span className="flex-1 text-dense font-semibold text-foreground">
-						Delete account
-					</span>
-					<Button
-						variant="ghost"
-						size="icon-sm"
-						onClick={() => setDeletingAccountId(null)}
-						aria-label="Cancel"
-					>
-						<X />
-					</Button>
-				</header>
-
-				<div className="space-y-3 px-5 py-4 text-dense text-muted-foreground">
-					<p className="text-center text-lg font-medium text-foreground">
-						Are you sure?
-					</p>
-					{accountToDelete && (
-						<p className="text-center">{accountToDelete.email}</p>
-					)}
-					<ul className="list-inside list-disc space-y-1">
-						<li>Remove the account from your settings</li>
-						<li>Stop syncing mail for this account</li>
-						<li>Delete all associated data (within 24 hours)</li>
-					</ul>
-				</div>
-
-				<footer className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
-					<Button
-						variant="secondary"
-						size="sm"
-						onClick={() => setDeletingAccountId(null)}
-					>
-						Cancel
-					</Button>
-					<Button
-						variant="destructive"
-						size="sm"
-						aria-busy={deleteMutation.isPending}
-						onClick={() => {
-							if (deleteMutation.isPending) return;
-							if (deletingAccountId) {
-								deleteMutation.mutate({
-									path: { accountId: deletingAccountId },
-								});
-							}
-						}}
-					>
-						{deleteMutation.isPending && (
-							<LoaderCircle className="size-3.5 animate-spin" />
-						)}
-						{deleteMutation.isPending ? "Deleting…" : "Delete account"}
-					</Button>
-				</footer>
-			</Dialog>
+				{accountToDelete && (
+					<p className="text-sm font-medium">{accountToDelete.email}</p>
+				)}
+				<ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
+					<li>Remove the account from your settings</li>
+					<li>Stop syncing mail for this account</li>
+					<li>Delete all associated data (within 24 hours)</li>
+				</ul>
+			</ConfirmPrompt>
 
 			<DangerZone />
 		</SettingsShell>

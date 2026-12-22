@@ -144,18 +144,19 @@ export const createDomHarness = (options: DomOptions = {}): DomHarness => {
 			setViewport(DEFAULT_VIEWPORT);
 		},
 		html: () => container.innerHTML,
-		text: () => container.textContent ?? "",
+		// Panels and menus portal to the body, beside the container.
+		text: () => document.body.textContent ?? "",
 		query: <T extends Element = HTMLElement>(selector: string) =>
-			container.querySelector(selector) as T | null,
+			document.body.querySelector(selector) as T | null,
 		queryAll: <T extends Element = HTMLElement>(selector: string) =>
-			[...container.querySelectorAll(selector)] as T[],
+			[...document.body.querySelectorAll(selector)] as T[],
 		byLabel: (label) => {
-			const found = container.querySelector(`[aria-label="${label}"]`);
+			const found = document.body.querySelector(`[aria-label="${label}"]`);
 			if (!found) throw new Error(`no element labelled "${label}"`);
 			return found as HTMLElement;
 		},
 		byText: (selector, text) => {
-			const found = [...container.querySelectorAll(selector)].find((node) =>
+			const found = [...document.body.querySelectorAll(selector)].find((node) =>
 				(node.textContent ?? "").includes(text),
 			);
 			if (!found) throw new Error(`no ${selector} containing "${text}"`);

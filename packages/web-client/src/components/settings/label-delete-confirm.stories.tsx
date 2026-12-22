@@ -1,22 +1,22 @@
-import { ConfirmDialog } from "@remit/ui";
+import { ConfirmPrompt } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { deleteLabelConfirmCopy } from "../../lib/organize/label-delete-copy";
 
 /**
  * The cascade-aware label delete confirmation (issue #26, #335) — the generic
- * `ConfirmDialog` driven by `deleteLabelConfirmCopy`'s computed title and
+ * `ConfirmPrompt` driven by `deleteLabelConfirmCopy`'s computed title and
  * description, exactly as `AccountLabels` in the labels settings route wires
- * it. No dedicated component exists for this; reusing `ConfirmDialog` is the
+ * it. No dedicated component exists for this; reusing `ConfirmPrompt` is the
  * approved surface, not a placeholder for one.
  */
-const meta: Meta<typeof ConfirmDialog> = {
+const meta: Meta<typeof ConfirmPrompt> = {
 	title: "Playground/Shipped/Settings/Labels/Delete confirmation",
-	component: ConfirmDialog,
-	parameters: { layout: "centered" },
+	component: ConfirmPrompt,
+	parameters: { layout: "fullscreen" },
 };
 export default meta;
 
-type Story = StoryObj<typeof ConfirmDialog>;
+type Story = StoryObj<typeof ConfirmPrompt>;
 
 /** Nothing references the label — no blast-radius line under the title. */
 export const Unused: Story = {
