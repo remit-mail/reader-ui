@@ -19,6 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+          check-latest: true
           cache: npm
       - name: Install
         run: npm ci --no-audit --no-fund --loglevel=error
@@ -48,6 +49,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+          check-latest: true
       - uses: actions/download-artifact@v8
         with:
           name: storybook-main

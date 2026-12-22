@@ -15,7 +15,9 @@
 						".nvmrc",
 						"package.json",
 						"package-lock.json",
-						"packages/*/package.json"
+						"packages/*/package.json",
+						"packages/web-client/scripts/generate-routes.mjs",
+						"packages/web-client/src/routes/**"
 					]
 				}
 			}

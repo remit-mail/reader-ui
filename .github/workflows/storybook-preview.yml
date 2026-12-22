@@ -43,6 +43,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+          check-latest: true
 
       - name: Offer the preview checkbox
         env:
@@ -82,6 +83,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+          check-latest: true
 
       - name: Decide whether this preview may deploy
         id: guard
@@ -126,6 +128,7 @@ jobs:
         if: steps.guard.outputs.eligible == 'true'
         with:
           node-version-file: .nvmrc
+          check-latest: true
           cache: npm
           cache-dependency-path: pr-source/package-lock.json
 
@@ -186,6 +189,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+          check-latest: true
 
       # The build takes minutes, and this push then waits its turn behind
       # every other pending gh-pages push, which can take minutes more. A
