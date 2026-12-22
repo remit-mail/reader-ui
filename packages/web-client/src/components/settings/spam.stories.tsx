@@ -27,6 +27,17 @@ export const Default: Story = {
 			await canvas.findByText("Reached Spam 7 · Warned 5"),
 		).toBeVisible();
 		await expect(await canvas.findByText("0.85")).toBeVisible();
+		await expect(
+			await canvas.findByRole("link", {
+				name: "Your parcel could not be delivered",
+			}),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole("link", { name: "Only today: 80% off everything" }),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole("link", { name: "You have won a holiday" }),
+		).toBeVisible();
 	},
 };
 

@@ -1,4 +1,4 @@
-import type { SyntheticEvent } from "react";
+import type { MouseEvent, SyntheticEvent } from "react";
 import {
 	Combobox,
 	ComboboxContent,
@@ -32,9 +32,16 @@ export function TimeZoneCombobox({
 	className,
 }: TimeZoneComboboxProps) {
 	const label = nameOf?.(value) ?? value;
-	// A press puts the caret behind the zone, where a typed city finds nothing.
 	const selectZone = ({ currentTarget }: SyntheticEvent<HTMLInputElement>) => {
 		if (currentTarget.value === label) currentTarget.select();
+	};
+	// The browser would put the caret behind the zone, where a typed city finds
+	// nothing.
+	const pressZone = (event: MouseEvent<HTMLInputElement>) => {
+		if (event.currentTarget.value !== label) return;
+		event.preventDefault();
+		event.currentTarget.focus();
+		selectZone(event);
 	};
 	return (
 		<Combobox
@@ -53,7 +60,7 @@ export function TimeZoneCombobox({
 				disabled={disabled}
 				className={className}
 				onFocus={selectZone}
-				onClick={selectZone}
+				onMouseDown={pressZone}
 			/>
 			<ComboboxContent>
 				<ComboboxEmpty>
