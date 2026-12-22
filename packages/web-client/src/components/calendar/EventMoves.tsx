@@ -3,9 +3,9 @@ import {
 	type CalendarEventData,
 	CalendarFailureBlock,
 	type CalendarSlotPick,
-	Dialog,
 	type RecurrenceScope,
 	RecurrenceScopePrompt,
+	SidePanel,
 } from "@remit/ui";
 import { X } from "@remit/ui/icons";
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
@@ -180,10 +180,11 @@ export function useEventMoves(
 	);
 
 	const prompt = (
-		<Dialog
+		<SidePanel
 			open={asking !== undefined}
 			onClose={() => setAsking(undefined)}
 			title="Move a repeating event"
+			phone="sheet"
 		>
 			{asking && (
 				<RecurrenceScopePrompt
@@ -194,7 +195,7 @@ export function useEventMoves(
 					onCancel={() => setAsking(undefined)}
 				/>
 			)}
-		</Dialog>
+		</SidePanel>
 	);
 
 	return {

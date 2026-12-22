@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { MessageReportDialog } from "./message-report-dialog.js";
+import { MessageReportPanel } from "./message-report-panel.js";
 import { quarantineDemoEntries } from "./quarantine-fixtures.js";
 import {
 	formatQuarantineReport,
@@ -54,7 +54,7 @@ export const CutABugFlow: Story = {
 			<>
 				<QuarantineSection entries={quarantineDemoEntries} onCutBug={setOpen} />
 				{copied && <p className="mt-3 text-xs text-success">Report copied.</p>}
-				<MessageReportDialog
+				<MessageReportPanel
 					report={open ? formatQuarantineReport(open) : null}
 					issueUrl={demoIssueUrl}
 					onClose={() => setOpen(null)}
@@ -72,7 +72,7 @@ export const CutABugFlow: Story = {
  */
 export const BugReportWithoutMessageShape: Story = {
 	render: () => (
-		<MessageReportDialog
+		<MessageReportPanel
 			report={formatQuarantineReport(shapeUnread)}
 			issueUrl={demoIssueUrl}
 			onClose={() => {}}
@@ -83,7 +83,7 @@ export const BugReportWithoutMessageShape: Story = {
 
 export const BugReport: Story = {
 	render: () => (
-		<MessageReportDialog
+		<MessageReportPanel
 			report={formatQuarantineReport(unterminatedBoundary)}
 			issueUrl={demoIssueUrl}
 			onClose={() => {}}

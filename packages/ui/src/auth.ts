@@ -7,7 +7,6 @@ export {
 } from "./components/banner.js";
 export { ButtonLink, type ButtonLinkProps } from "./components/button-link.js";
 export { Checkbox, type CheckboxProps } from "./components/checkbox.js";
-export { Dialog, type DialogProps } from "./components/dialog.js";
 export {
 	FieldLabel,
 	type FieldLabelProps,
@@ -21,5 +20,10 @@ export {
 	PasswordInput,
 	type PasswordInputProps,
 } from "./components/password-input.js";
+// The login app imports this name.
+export {
+	SidePanel as Dialog,
+	type SidePanelProps as DialogProps,
+} from "./components/side-panel.js";
 export { Button } from "./components/ui/button.js";
 export { Card } from "./components/ui/card.js";

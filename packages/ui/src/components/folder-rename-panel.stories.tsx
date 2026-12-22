@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
-import { FolderRenameDialog } from "./folder-rename-dialog.js";
+import { FolderRenamePanel } from "./folder-rename-panel.js";
 
-const meta: Meta<typeof FolderRenameDialog> = {
-	title: "Design System/Folders/FolderRenameDialog",
-	component: FolderRenameDialog,
+const meta: Meta<typeof FolderRenamePanel> = {
+	title: "Design System/Folders/FolderRenamePanel",
+	component: FolderRenamePanel,
 	parameters: { layout: "fullscreen" },
 };
 export default meta;
 
-type Story = StoryObj<typeof FolderRenameDialog>;
+type Story = StoryObj<typeof FolderRenamePanel>;
 
 function Live({
 	initialName = "Trash",
@@ -23,7 +23,7 @@ function Live({
 	const [name, setName] = useState(initialName);
 	return (
 		<div className="h-screen bg-background font-sans">
-			<FolderRenameDialog
+			<FolderRenamePanel
 				open
 				folderLabel="Trash"
 				defaultLabel="Deleted Messages"

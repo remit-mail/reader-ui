@@ -1,11 +1,12 @@
 import {
+	DropdownMenuItem,
+	DropdownMenuSub,
+	DropdownMenuSubContent,
+	DropdownMenuSubTrigger,
 	isLabelColorValue,
 	labelDotClass,
-	PopoverMenu,
-	type PopoverMenuItem,
 } from "@remit/ui";
 import { Tag } from "@remit/ui/icons";
-import { useMemo } from "react";
 import { useApplyLabel } from "../../hooks/useApplyLabel";
 import { useSidebar } from "../../hooks/useSidebar";
 
@@ -29,37 +30,31 @@ export function LabelApplyTrigger({
 	const { labels } = useSidebar();
 	const { applyLabel } = useApplyLabel({ mailboxId });
 
-	const items = useMemo<PopoverMenuItem[]>(
-		() =>
-			labels.map((label) => ({
-				key: label.labelId,
-				label: label.name,
-				icon: (
-					<span
-						className={`size-2.5 rounded-full ${
-							isLabelColorValue(label.color)
-								? labelDotClass[label.color]
-								: labelDotClass.Default
-						}`}
-					/>
-				),
-				onSelect: () => applyLabel(messageIds, label.labelId, "Apply"),
-			})),
-		[labels, messageIds, applyLabel],
-	);
-
-	if (items.length === 0) return null;
+	if (labels.length === 0) return null;
 
 	return (
-		<PopoverMenu
-			triggerLabel="Apply label to selected messages"
-			triggerIcon={<Tag className="size-4 text-faint" />}
-			triggerText="Apply label"
-			items={items}
-			align="start"
-			nested
-			touch={false}
-			triggerClassName="min-h-11 w-full justify-start gap-3 px-4 py-2.5 text-dense font-normal text-foreground"
-		/>
+		<DropdownMenuSub>
+			<DropdownMenuSubTrigger aria-label="Apply label to selected messages">
+				<Tag />
+				Apply label
+			</DropdownMenuSubTrigger>
+			<DropdownMenuSubContent className="max-w-72 min-w-44 [&_[role=menuitem]]:min-h-11 desktop:[&_[role=menuitem]]:min-h-8">
+				{labels.map((label) => (
+					<DropdownMenuItem
+						key={label.labelId}
+						onClick={() => applyLabel(messageIds, label.labelId, "Apply")}
+					>
+						<span
+							className={`size-2.5 rounded-full ${
+								isLabelColorValue(label.color)
+									? labelDotClass[label.color]
+									: labelDotClass.Default
+							}`}
+						/>
+						{label.name}
+					</DropdownMenuItem>
+				))}
+			</DropdownMenuSubContent>
+		</DropdownMenuSub>
 	);
 }

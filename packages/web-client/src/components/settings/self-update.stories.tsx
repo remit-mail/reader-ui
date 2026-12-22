@@ -221,7 +221,7 @@ export const ConsentWithSchemaMigration: Story = {
 			await canvas.findByRole("button", { name: `Install ${NEXT}` }),
 		);
 		const dialog = within(
-			await page.findByRole("dialog", { name: `Install Remit ${NEXT}` }),
+			await page.findByRole("dialog", { name: `Install Remit ${NEXT}?` }),
 		);
 		await expect(
 			dialog.getByText(/updates the database while Remit is offline/),

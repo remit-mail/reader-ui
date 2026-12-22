@@ -38,12 +38,12 @@ export const MovePicker: Story = {
 		);
 		const trigger = await waitFor(() => {
 			const button = page().getByRole("button", { name: "Move to mailbox" });
-			expect(button).toHaveAttribute("aria-haspopup", "tree");
+			expect(button).toHaveAttribute("aria-haspopup", "dialog");
 			return button;
 		});
 		await userEvent.click(trigger);
 		const filter = await page().findByLabelText("Filter folders");
-		await expect(filter).toBeVisible();
+		await waitFor(() => expect(filter).toBeVisible());
 		for (const folder of ["Archive", "Trash"]) {
 			await expect(
 				await page().findByRole("treeitem", { name: new RegExp(folder) }),
@@ -72,11 +72,8 @@ export const ReclassifyDialog: Story = {
 		await waitFor(() => expect(reclassify).toBeEnabled());
 		await userEvent.click(reclassify);
 		const dialog = await page().findByRole("dialog", {
-			name: "Reclassify sender",
+			name: "Reclassify this sender",
 		});
-		await expect(
-			within(dialog).getByText("Reclassify this sender"),
-		).toBeVisible();
 		await expect(
 			within(dialog).getByRole("button", { name: /Newsletter/ }),
 		).toBeVisible();

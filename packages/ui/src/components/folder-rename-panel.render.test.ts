@@ -1,15 +1,16 @@
+import "@remit/test-dom";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createElement } from "react";
-import { renderToString } from "react-dom/server";
+import { renderPortalled } from "../test-support/render-portalled.js";
 import {
-	FolderRenameDialog,
-	type FolderRenameDialogProps,
-} from "./folder-rename-dialog.js";
+	FolderRenamePanel,
+	type FolderRenamePanelProps,
+} from "./folder-rename-panel.js";
 
-const render = (props: Partial<FolderRenameDialogProps>) =>
-	renderToString(
-		createElement(FolderRenameDialog, {
+const render = (props: Partial<FolderRenamePanelProps>) =>
+	renderPortalled(
+		createElement(FolderRenamePanel, {
 			open: true,
 			folderLabel: "Trash",
 			defaultLabel: "Deleted Messages",
@@ -21,7 +22,7 @@ const render = (props: Partial<FolderRenameDialogProps>) =>
 		}),
 	);
 
-describe("FolderRenameDialog", () => {
+describe("FolderRenamePanel", () => {
 	it("holds the wait while the name is saved", () => {
 		const html = render({ pending: true });
 		assert.match(html, /Saving…/);
@@ -31,7 +32,7 @@ describe("FolderRenameDialog", () => {
 	it("states a failure where it happened", () => {
 		assert.match(
 			render({ error: "Couldn't save that name." }),
-			/role="alert"[^>]*>Couldn&#x27;t save that name./,
+			/role="alert"[^>]*>Couldn't save that name./,
 		);
 	});
 });

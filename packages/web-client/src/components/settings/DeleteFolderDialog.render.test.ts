@@ -174,7 +174,7 @@ const render = (props: {
 };
 
 const buttonByText = (re: RegExp): HTMLButtonElement | undefined =>
-	Array.from(container.querySelectorAll("button")).find((b) =>
+	Array.from(document.body.querySelectorAll("button")).find((b) =>
 		re.test(b.textContent ?? ""),
 	);
 
@@ -187,7 +187,7 @@ const flush = async () => {
 };
 
 const pickRow = async (label: string) => {
-	const row = container.querySelector<HTMLButtonElement>(
+	const row = document.body.querySelector<HTMLButtonElement>(
 		`button[aria-label="Move to ${label}"]`,
 	);
 	assert.ok(row, `the picker offers ${label}`);
@@ -213,13 +213,13 @@ const clickMoveToArchive = async () => {
 describe("DeleteFolderDialog", () => {
 	it("renders nothing when closed", () => {
 		render({ open: false, folder: mailboxes[1] as RemitImapMailboxResponse });
-		assert.equal(container.textContent, "");
+		assert.equal(document.body.textContent, "");
 	});
 
 	it("checks an empty folder without a confirmation", () => {
 		render({ open: true, folder: mailboxes[2] as RemitImapMailboxResponse });
 		assert.doesNotMatch(
-			container.textContent ?? "",
+			document.body.textContent ?? "",
 			/empty and will be removed/,
 		);
 		assert.equal(buttonByText(/^Delete folder$/), undefined);
@@ -227,7 +227,7 @@ describe("DeleteFolderDialog", () => {
 
 	it("asks what happens to the mail for a non-empty folder", () => {
 		render({ open: true, folder: mailboxes[1] as RemitImapMailboxResponse });
-		assert.match(container.textContent ?? "", /holds 3 emails/);
+		assert.match(document.body.textContent ?? "", /holds 3 emails/);
 		assert.ok(buttonByText(/Delete them with the folder/));
 		assert.ok(buttonByText(/Move them to another folder/));
 	});
@@ -235,10 +235,10 @@ describe("DeleteFolderDialog", () => {
 	it("routes the delete-with-folder choice to a counted confirm and back", () => {
 		render({ open: true, folder: mailboxes[1] as RemitImapMailboxResponse });
 		act(() => buttonByText(/Delete them with the folder/)?.click());
-		assert.match(container.textContent ?? "", /and its 3 emails/);
+		assert.match(document.body.textContent ?? "", /and its 3 emails/);
 		assert.ok(buttonByText(/Delete folder and emails/));
 		act(() => buttonByText(/^Back$/)?.click());
-		assert.match(container.textContent ?? "", /What should happen to them/);
+		assert.match(document.body.textContent ?? "", /What should happen to them/);
 	});
 
 	it("names the folder by its role, never by the provider's leaf", () => {
@@ -255,18 +255,20 @@ describe("DeleteFolderDialog", () => {
 				{ role: "Trash", source: "Appointed", mailboxId: "trash" },
 			],
 		});
-		assert.match(container.textContent ?? "", /Delete Trash/);
-		assert.doesNotMatch(container.textContent ?? "", /Deleted Messages/);
+		assert.match(document.body.textContent ?? "", /Delete Trash/);
+		assert.doesNotMatch(document.body.textContent ?? "", /Deleted Messages/);
 	});
 
 	it("offers a destination picker that excludes the folder being deleted", () => {
 		render({ open: true, folder: mailboxes[1] as RemitImapMailboxResponse });
 		act(() => buttonByText(/Move them to another folder/)?.click());
-		const search = container.querySelector(
+		const search = document.body.querySelector(
 			'input[aria-label="Filter folders"]',
 		);
 		assert.ok(search, "the move picker is shown");
-		const options = Array.from(container.querySelectorAll('[role="treeitem"]'))
+		const options = Array.from(
+			document.body.querySelectorAll('[role="treeitem"]'),
+		)
 			.map((o) => o.textContent ?? "")
 			.join("|");
 		assert.doesNotMatch(options, /Receipts/);
@@ -313,7 +315,7 @@ describe("DeleteFolderDialog", () => {
 		assert.deepEqual(moveCalls, [], "opening a branch starts no move");
 		assert.equal(deleted, false, "opening a branch deletes nothing");
 		assert.ok(
-			container.querySelector('button[aria-label="Move to Clients"]'),
+			document.body.querySelector('button[aria-label="Move to Clients"]'),
 			"the tap opened the branch so the nested destination is reachable",
 		);
 
@@ -357,11 +359,11 @@ describe("DeleteFolderDialog", () => {
 		await flush();
 		act(() => buttonByText(/Move them to another folder/)?.click());
 		act(() =>
-			container
+			document.body
 				.querySelector<HTMLButtonElement>('button[aria-label="New folder"]')
 				?.click(),
 		);
-		const nameField = container.querySelector<HTMLInputElement>(
+		const nameField = document.body.querySelector<HTMLInputElement>(
 			'input:not([aria-label="Filter folders"])',
 		);
 		assert.ok(nameField, "the new-folder form is open");
@@ -469,13 +471,13 @@ describe("DeleteFolderDialog", () => {
 				closed = true;
 			},
 		});
-		assert.match(container.textContent ?? "", /Checking the folder/);
+		assert.match(document.body.textContent ?? "", /Checking the folder/);
 		await flush();
 		assert.equal(deleted, false, "a fresh count above zero blocks the delete");
 		assert.equal(closed, false, "the dialog stays open on the mail it found");
-		assert.match(container.textContent ?? "", /This folder is not empty/);
-		assert.match(container.textContent ?? "", /reports 2 emails/);
-		assert.match(container.textContent ?? "", /holds 2 emails/);
+		assert.match(document.body.textContent ?? "", /This folder is not empty/);
+		assert.match(document.body.textContent ?? "", /reports 2 emails/);
+		assert.match(document.body.textContent ?? "", /holds 2 emails/);
 		assert.ok(
 			buttonByText(/Move them to another folder/),
 			"the non-empty flow takes over",
@@ -542,8 +544,8 @@ describe("DeleteFolderDialog", () => {
 		await flush();
 		assert.ok(releaseStatus, "the check is waiting on the server");
 		await act(async () => {
-			container
-				.querySelector<HTMLButtonElement>('button[aria-label="Cancel"]')
+			document.body
+				.querySelector<HTMLButtonElement>('button[aria-label="Close"]')
 				?.click();
 		});
 		await act(async () => {
@@ -572,8 +574,8 @@ describe("DeleteFolderDialog", () => {
 		};
 		render({ open: true, folder: mailboxes[2] as RemitImapMailboxResponse });
 		await flush();
-		assert.match(container.textContent ?? "", /Checking the folder/);
-		assert.doesNotMatch(container.textContent ?? "", /Keep waiting/);
+		assert.match(document.body.textContent ?? "", /Checking the folder/);
+		assert.doesNotMatch(document.body.textContent ?? "", /Keep waiting/);
 		assert.equal(deleted, false);
 		reported = true;
 		await act(async () => {
@@ -672,7 +674,7 @@ describe("DeleteFolderDialog", () => {
 		});
 		await clickMoveToArchive();
 		await flush();
-		assert.match(container.textContent ?? "", /stay moved/);
+		assert.match(document.body.textContent ?? "", /stay moved/);
 		assert.equal(closed, false);
 	});
 
@@ -719,8 +721,8 @@ describe("DeleteFolderDialog", () => {
 			if (url.includes("/messages/move")) {
 				const body = JSON.parse(reqBody) as { messageIds: string[] };
 				moveCalls.push(body.messageIds);
-				container
-					.querySelector<HTMLButtonElement>('button[aria-label="Cancel"]')
+				document.body
+					.querySelector<HTMLButtonElement>('button[aria-label="Close"]')
 					?.click();
 				return json({ moved: body.messageIds.length });
 			}
@@ -740,7 +742,7 @@ describe("DeleteFolderDialog", () => {
 		assert.equal(moveCalls.length, 1, "the in-flight batch completes");
 		assert.equal(deleted, false, "abort never reaches the delete");
 		assert.doesNotMatch(
-			container.textContent ?? "",
+			document.body.textContent ?? "",
 			/went wrong|still syncing|stay moved/,
 			"aborting is a cancel, not an error",
 		);
@@ -775,7 +777,7 @@ describe("DeleteFolderDialog", () => {
 			false,
 			"a live message still listed blocks the delete",
 		);
-		assert.match(container.textContent ?? "", /still syncing/);
+		assert.match(document.body.textContent ?? "", /still syncing/);
 	});
 
 	it("resumes after re-open and skips already-moved mail", async () => {
@@ -795,8 +797,8 @@ describe("DeleteFolderDialog", () => {
 				for (const id of body.messageIds) movedOnServer.add(id);
 				if (interruptNextMove) {
 					interruptNextMove = false;
-					container
-						.querySelector<HTMLButtonElement>('button[aria-label="Cancel"]')
+					document.body
+						.querySelector<HTMLButtonElement>('button[aria-label="Close"]')
 						?.click();
 				}
 				return json({ moved: body.messageIds.length });

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld } from "../../mocks/story-frame/mail-world";
@@ -79,13 +79,11 @@ export const IosHint: Story = {
 		const canvas = within(canvasElement);
 		await userEvent.click(await canvas.findByRole("button", { name: "Menu" }));
 		await userEvent.click(
-			await canvas.findByRole("button", { name: "Install app" }),
+			await screen.findByRole("button", { name: "Install app" }),
 		);
-		const hint = await canvas.findByRole("dialog", { name: "Install app" });
-		await expect(canvas.queryByRole("dialog", { name: "Folders" })).toBeNull();
-		await expect(
-			within(hint).getByRole("button", { name: "Got it" }),
-		).toHaveFocus();
+		const hint = await screen.findByRole("dialog", { name: "Install app" });
+		await expect(screen.queryByRole("dialog", { name: "Folders" })).toBeNull();
+		await waitFor(() => expect(hint).toHaveFocus());
 		await expect(within(hint).getByText("Tap Share in Safari.")).toBeVisible();
 		await expect(
 			within(hint).getByText("Choose Add to Home Screen."),
@@ -100,7 +98,7 @@ export const MacosSafariHint: Story = {
 		await userEvent.click(
 			await canvas.findByRole("button", { name: "Install app" }),
 		);
-		const hint = await canvas.findByRole("dialog", { name: "Install app" });
+		const hint = await screen.findByRole("dialog", { name: "Install app" });
 		await expect(
 			within(hint).getByText("Open the File menu in Safari."),
 		).toBeVisible();
