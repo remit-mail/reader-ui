@@ -64,7 +64,7 @@ it("Undo returns each trashed message to its original folder", async () => {
 	);
 });
 
-it("retains Undo after a later folder fails and retries only unfinished folders", async () => {
+it("offers a retry after a later folder fails and retries only unfinished folders", async () => {
 	let archiveAttempts = 0;
 	http = mockFetch((call) => {
 		if (
@@ -96,8 +96,7 @@ it("retains Undo after a later folder fails and retries only unfinished folders"
 	await dom.waitFor(
 		() => dom?.text().includes("Archive temporarily unavailable") === true,
 	);
-	assert.ok(dom.byText("button", "Undo"));
-	dom.click(dom.byText("button", "Undo"));
+	dom.click(dom.byText("button", "Try again"));
 	await dom.waitFor(() => http?.to("/messages/move").length === 3);
 	await dom.waitFor(
 		() =>

@@ -131,6 +131,8 @@ export interface BulkRunRequest {
 	 * already going (#112). Released when that screen goes.
 	 */
 	claimEnding?: (release: () => void) => void;
+	/** Runs what is left again, from the banner that says the run failed. */
+	onRetry?: () => void;
 }
 
 /** A run in flight, as any screen reads it. */
@@ -318,13 +320,14 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 					},
 				});
 			} else if (outcome.error) {
-				pushError(
-					buildMutationErrorBanner(
+				pushError({
+					...buildMutationErrorBanner(
 						bulkActionFailureTitle(request.action.kind, outcome.done),
 						bulkActionFailureDetail(request.action.kind),
 						outcome.error,
 					),
-				);
+					onRetry: request.onRetry,
+				});
 			} else if (outcome.refused > 0) {
 				// One banner for the run, not one per chunk: a select-all is walked a
 				// hundred ids at a time, and a refusal in each would stack banners
@@ -337,6 +340,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 							: "Couldn't delete this message yet",
 					detail:
 						"Something else moved them while the delete was being prepared. They are back where they now sit — try again.",
+					onRetry: request.onRetry,
 				});
 			}
 			// Nobody is left showing this run, so the ending is said where the user
@@ -376,51 +380,50 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 			}));
 			if (pending.length === 0) return;
 			let running = false;
+			const undo = async () => {
+				if (running) return;
+				running = true;
+				try {
+					while (pending.length) {
+						const next = pending[0];
+						const result = await startRef.current({
+							action: next.action,
+							mailboxId,
+							matched: next.targets.length,
+							source: { kind: "targets", targets: next.targets },
+							onRetry: undo,
+						});
+						if (result.kind === "refused") {
+							pushError({
+								title: "Couldn't undo mail action",
+								detail: result.reason,
+								onRetry: undo,
+							});
+							return;
+						}
+						const { outcome } = result;
+						if (
+							outcome.refused ||
+							outcome.failedIds.length ||
+							outcome.cancelled
+						) {
+							if (!outcome.refused)
+								next.targets = next.targets.filter((target) =>
+									outcome.failedIds.includes(target.id),
+								);
+							return;
+						}
+						pending.shift();
+					}
+					dismissError(id);
+				} finally {
+					running = false;
+				}
+			};
 			const id = pushError({
 				severity: "info",
 				title,
-				action: {
-					kind: "button",
-					label: "Undo",
-					onClick: async () => {
-						if (running) return;
-						running = true;
-						try {
-							while (pending.length) {
-								const next = pending[0];
-								const result = await startRef.current({
-									action: next.action,
-									mailboxId,
-									matched: next.targets.length,
-									source: { kind: "targets", targets: next.targets },
-								});
-								if (result.kind === "refused") {
-									pushError({
-										title: "Couldn't undo mail action",
-										detail: result.reason,
-									});
-									return;
-								}
-								const { outcome } = result;
-								if (
-									outcome.refused ||
-									outcome.failedIds.length ||
-									outcome.cancelled
-								) {
-									if (!outcome.refused)
-										next.targets = next.targets.filter((target) =>
-											outcome.failedIds.includes(target.id),
-										);
-									return;
-								}
-								pending.shift();
-							}
-							dismissError(id);
-						} finally {
-							running = false;
-						}
-					},
-				},
+				action: { kind: "button", label: "Undo", onClick: undo },
 			});
 		},
 		[pushError, dismissError],
