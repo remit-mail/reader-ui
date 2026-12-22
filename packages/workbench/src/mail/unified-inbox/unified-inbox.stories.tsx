@@ -9,6 +9,7 @@ import {
 	Button,
 	ComfortableRowBody,
 	ComposeFab,
+	cn,
 	comfortableRowClass,
 	FilterPanelProvider,
 	FilterSheet,
@@ -135,15 +136,36 @@ const Sidebar = ({
 	);
 };
 
-const ListHeader = ({ unread }: { unread: number }) => {
+const ListHeader = ({
+	unread,
+	loaded,
+	ticked,
+	onTick,
+}: {
+	unread: number;
+	loaded: string[];
+	ticked: ReadonlySet<string>;
+	onTick: (ids: string[]) => void;
+}) => {
 	const layout = useAppShellLayout();
 	const narrow = layout !== null && !layout.showNavPane;
 	return (
 		<SelectionTopBar
 			title={TITLE}
-			count={0}
-			onCancel={noop}
+			count={ticked.size}
+			onCancel={() => onTick([])}
 			onDelete={noop}
+			onMarkRead={noop}
+			selectAll={
+				loaded.length > 0
+					? {
+							checked: ticked.size === loaded.length,
+							indeterminate: ticked.size > 0 && ticked.size < loaded.length,
+							onChange: () =>
+								onTick(ticked.size === loaded.length ? [] : loaded),
+						}
+					: undefined
+			}
 			navSlot={
 				narrow && (
 					<Button
@@ -202,6 +224,7 @@ const UnifiedList = ({
 	const [category, setCategory] = useState("all");
 	const [filters, setFilters] = useState<ReadonlySet<string>>(new Set());
 	const [shown, setShown] = useState(PAGE);
+	const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
 
 	const feeding = navAccounts.filter((account) => !account.muted);
 	const tags = accountTags(feeding);
@@ -261,7 +284,14 @@ const UnifiedList = ({
 									}
 								: undefined
 						}
-						selectionBar={<ListHeader unread={unreadOf(feeding)} />}
+						selectionBar={
+							<ListHeader
+								unread={unreadOf(feeding)}
+								loaded={rows.map((row) => row.id)}
+								ticked={ticked}
+								onTick={(ids) => setTicked(new Set(ids))}
+							/>
+						}
 						listBody={
 							sync ? (
 								<BriefEmpty sync={sync} />
@@ -276,12 +306,28 @@ const UnifiedList = ({
 													type="button"
 													data-list-row=""
 													onClick={() => onOpen(row)}
-													className={comfortableRowClass({
-														active: row.id === openId,
-													})}
+													className={cn(
+														"group",
+														comfortableRowClass({
+															active: row.id === openId,
+														}),
+													)}
 												>
 													<ComfortableRowBody
 														thread={row}
+														selection={{
+															checked: ticked.has(row.id),
+															alwaysVisible: ticked.size > 0,
+															onToggle: (event) => {
+																event.preventDefault();
+																event.stopPropagation();
+																setTicked((current) => {
+																	const next = new Set(current);
+																	if (!next.delete(row.id)) next.add(row.id);
+																	return next;
+																});
+															},
+														}}
 														badge={
 															tag && (
 																<Badge className="max-w-28 shrink-0">
@@ -346,7 +392,10 @@ const Screen = ({
 	const thread = open && threadOf(open);
 
 	return (
-		<div className="flex h-dvh flex-col">
+		<div
+			className="flex h-dvh flex-col"
+			style={narrow ? { ["--app-tab-bar" as string]: "3.5rem" } : undefined}
+		>
 			<div className="min-h-0 flex-1">
 				<AppShellSlotted
 					initialWidth={narrow ? 390 : 1440}
