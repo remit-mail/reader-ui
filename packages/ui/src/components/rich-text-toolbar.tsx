@@ -17,6 +17,7 @@ import {
 } from "lexical";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bold, Italic, Link, Quote, Redo2, Undo2 } from "../icons.js";
+import { Input } from "./ui/input.js";
 
 const ToolbarButton = ({
 	isActive,
