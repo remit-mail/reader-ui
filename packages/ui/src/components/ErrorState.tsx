@@ -72,7 +72,7 @@ export const ErrorState = ({
 				<button
 					type="button"
 					onClick={onRetry}
-					className="inline-flex min-h-11 items-center rounded-md border border-border bg-background px-4 py-2 text-dense font-medium hover:bg-popover transition-colors"
+					className="inline-flex min-h-11 items-center rounded-md border border-border bg-background px-4 py-2 text-dense font-medium hover:bg-muted transition-colors"
 				>
 					Retry
 				</button>

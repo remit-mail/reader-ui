@@ -76,7 +76,7 @@ export function SlidePanel({
 					<button
 						type="button"
 						onClick={onClose}
-						className="rounded-md p-1.5 transition-colors hover:bg-popover"
+						className="rounded-md p-1.5 transition-colors hover:bg-muted"
 						aria-label="Close"
 					>
 						<X className="size-5" />

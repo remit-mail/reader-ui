@@ -55,7 +55,7 @@ export function OutboxRow({
 	return (
 		<div
 			className={cn(
-				"flex items-start gap-3 border-b border-border px-4 py-3 transition-colors hover:bg-popover",
+				"flex items-start gap-3 border-b border-border px-4 py-3 transition-colors hover:bg-muted",
 				tintForStatus(status, selected),
 			)}
 		>

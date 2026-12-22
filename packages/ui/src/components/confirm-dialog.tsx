@@ -87,7 +87,7 @@ export const ConfirmDialog = ({
 						onClick={onCancel}
 						className={cn(
 							"min-h-11 inline-flex items-center justify-center px-4 rounded-md text-dense font-medium transition-colors",
-							"border border-border hover:bg-popover",
+							"border border-border hover:bg-muted",
 						)}
 					>
 						{cancelLabel}

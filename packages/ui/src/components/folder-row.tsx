@@ -163,7 +163,7 @@ export const FolderRow = ({
 				onFocus={onFocus}
 				className={cn(
 					FOLDER_ROW_BASE,
-					"hover:bg-popover active:bg-muted",
+					"hover:bg-muted active:bg-muted",
 					current && "text-muted-foreground",
 				)}
 			>

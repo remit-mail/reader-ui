@@ -46,7 +46,7 @@ export const NewFolderAction = ({
 				"w-full active:bg-muted",
 				prominence === "prominent"
 					? "rounded-lg border border-input border-dashed font-medium text-muted-foreground hover:border-link hover:text-link"
-					: "text-faint hover:bg-popover hover:text-muted-foreground",
+					: "text-faint hover:bg-muted hover:text-muted-foreground",
 			)}
 		>
 			<FolderRowIndent depth={depth} />

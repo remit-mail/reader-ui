@@ -114,7 +114,7 @@ export function CalendarScreenToolbar({
 				{title}
 			</h1>
 			{weekNumber !== undefined && (
-				<span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+				<span className="hidden shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground sm:block">
 					Week {weekNumber}
 				</span>
 			)}

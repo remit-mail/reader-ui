@@ -52,7 +52,7 @@ export function AccountMenu({
 				aria-haspopup="menu"
 				aria-expanded={open}
 				onClick={() => setOpen((value) => !value)}
-				className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-popover hover:text-foreground"
+				className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
 			>
 				<Avatar name={displayName} email={email ?? undefined} size="sm" />
 			</button>

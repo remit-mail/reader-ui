@@ -231,7 +231,7 @@ function CollapsibleResultSection({
 						<button
 							type="button"
 							onClick={() => setExpanded((v) => !v)}
-							className="flex w-full items-center justify-center border-b border-border px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-card"
+							className="flex w-full items-center justify-center border-b border-border px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-muted"
 						>
 							{expanded ? "Show less" : `Show ${hiddenCount} more`}
 							{!expanded && <ChevronDown className="ml-1 size-3" />}

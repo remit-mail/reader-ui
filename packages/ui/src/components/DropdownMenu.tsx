@@ -43,7 +43,7 @@ export const DropdownMenu = ({
 				}}
 				className={cn(
 					"p-1.5 min-h-11 min-w-11 inline-flex items-center justify-center rounded-md transition-colors",
-					"hover:bg-popover text-muted-foreground hover:text-foreground",
+					"hover:bg-muted text-muted-foreground hover:text-foreground",
 				)}
 			>
 				{trigger}
@@ -87,7 +87,7 @@ export const DropdownMenuItem = ({
 			"w-full px-3 py-2 text-left text-dense transition-colors",
 			"flex items-center gap-2",
 			disabled && "opacity-50 cursor-not-allowed",
-			!disabled && "hover:bg-popover",
+			!disabled && "hover:bg-muted",
 			destructive && "text-destructive hover:text-destructive",
 		)}
 	>

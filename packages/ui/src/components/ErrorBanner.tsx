@@ -88,7 +88,7 @@ export const ErrorBanner = ({
 				// Opaque, not translucent: a banner overlaps the toolbar and the
 				// message list, and see-through text on top of see-through text is
 				// unreadable (issue #55).
-				"pointer-events-auto flex items-start gap-3 rounded-md border bg-background px-3 py-2 shadow-lg",
+				"pointer-events-auto flex items-start gap-3 rounded-md border px-3 py-2 shadow-lg",
 				styles.container,
 			)}
 		>
