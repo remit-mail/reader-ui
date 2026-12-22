@@ -4,7 +4,7 @@
  */
 
 import assert from "node:assert/strict";
-import { mock, test } from "node:test";
+import { mock, type TestContext, test } from "node:test";
 import type { RemitImapSyncPhase } from "@remit/api-http-client/types.gen.ts";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, createElement } from "react";
@@ -44,7 +44,7 @@ globalThis.__REMIT_CONFIG__ = {
 };
 const { createAppRouter } = await import("../router");
 
-test("a page asks for the sidebar once, and once for each change to it", async (t) => {
+const openMail = async (t: TestContext, entry = "/mail/label/label-3") => {
 	mock.timers.enable({
 		apis: ["setTimeout", "setInterval", "Date"],
 		now: 1e12,
@@ -67,9 +67,9 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 		}),
 		unreadCount: index === 3 ? 7 : 0,
 	}));
-	let folders = [
+	const folders = [
 		makeMailbox({ mailboxId: "inbox-1", fullPath: "INBOX" }),
-		makeMailbox({ mailboxId: "work-1", fullPath: "Work" }),
+		makeMailbox({ mailboxId: "work-1", fullPath: "Work", unseenCount: 5 }),
 		makeMailbox({
 			mailboxId: "inbox-2",
 			accountId: "acc-2",
@@ -85,21 +85,31 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 		messageId: "message-1",
 		mailboxId: "inbox-1",
 	});
-	let failing = false;
-	let syncPhase: RemitImapSyncPhase = "complete";
+	const server = {
+		folders,
+		/** Whether the sidebar's second page fails. */
+		failing: false,
+		syncPhase: "complete" as RemitImapSyncPhase,
+		folderPhase: "complete",
+		/** Set to hold one round's stamp, as a retry does. */
+		requestedAt: undefined as number | undefined,
+	};
 	const status = (accountId: string) => {
-		const own = folders.filter((folder) => folder.accountId === accountId);
+		const own = server.folders.filter(
+			(folder) => folder.accountId === accountId,
+		);
 		return {
 			accountId,
-			syncPhase,
+			syncPhase: server.syncPhase,
 			// Every round carries its own stamp, a quiet one included.
-			syncRequestedAt: Date.now(),
+			syncRequestedAt: server.requestedAt ?? Date.now(),
 			mailboxCountTotal: own.filter((folder) => !folder.statusRefused).length,
 			mailboxes: own.map((folder) => ({
 				mailboxId: folder.mailboxId,
 				fullPath: folder.fullPath,
-				phase: "complete",
+				phase: server.folderPhase,
 				messagesTotal: folder.messageCount,
+				unseenCount: folder.unseenCount,
 				messagesSynced: folder.messageCount,
 				highWaterMarkUid: folder.highWaterMarkUid,
 				lastSyncedAt: folder.lastMessageSyncAt || undefined,
@@ -112,10 +122,11 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 		if (path === "/sidebar") {
 			// The second page holds the folders, without those of an account whose
 			// Mail is off. The status answer still lists them.
-			if (failing && url.includes("continuationToken")) return httpError(500);
+			if (server.failing && url.includes("continuationToken"))
+				return httpError(500);
 			return url.includes("continuationToken")
 				? makeSidebar(
-						folders.filter(({ accountId }) => accountId !== "mail-off"),
+						server.folders.filter(({ accountId }) => accountId !== "mail-off"),
 					)
 				: { ...makeSidebar([], labels), continuationToken: "folders" };
 		}
@@ -141,7 +152,7 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 		queryClient,
 		noopTelemetry,
 		createMemoryHistory({
-			initialEntries: ["/mail/label/label-3/thread-1/message-1"],
+			initialEntries: [entry],
 		}),
 	);
 	const dom = createDomHarness({ queryClient, viewportWidth: 1600 });
@@ -153,17 +164,25 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 	const loads = () =>
 		http.to("/sidebar").filter(({ url }) => !url.includes("continuationToken"))
 			.length;
-	const labelCounts = () =>
-		http.calls.filter(({ url }) => /labelId=.*unread=true/.test(url));
-	/** Until no request is open and what the last one brought is on screen. */
+	/** The folder's sidebar row: its name, then its unread count. */
+	const row = (mailboxId: string) =>
+		dom.query(`a[href$="/mail/${mailboxId}"]`)?.textContent;
+	/**
+	 * Until no request is open and what the last one brought is on screen. A query
+	 * waiting to retry has none open.
+	 */
 	const settle = async () => {
 		let idleTurns = 0;
 		while (idleTurns < 5) {
+			const sent = http.calls.length;
 			await act(async () => {
 				await new Promise((resolve) => setImmediate(resolve));
 				mock.timers.tick(1);
 			});
-			idleTurns = queryClient.isFetching() === 0 ? idleTurns + 1 : 0;
+			const open = queryClient.isFetching({
+				predicate: ({ state }) => state.fetchFailureCount === 0,
+			});
+			idleTurns = open === 0 && http.calls.length === sent ? idleTurns + 1 : 0;
 		}
 	};
 	const advance = async (ms: number) => {
@@ -172,7 +191,7 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 	};
 	/** Lets the status poll run once and read what the folders say by then. */
 	const round = async (phase: RemitImapSyncPhase = "complete") => {
-		syncPhase = phase;
+		server.syncPhase = phase;
 		const polls = http.to("/sync/status").length;
 		await advance(FRESHNESS_POLL_MS);
 		assert.equal(http.to("/sync/status").length, polls + accounts.length);
@@ -183,6 +202,17 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 	await settle();
 	// The router's pending screen holds the page for a moment.
 	await advance(500);
+	return { server, http, dom, loads, row, settle, advance, round };
+};
+
+test("a page asks for the sidebar once, and once for each change to it", async (t) => {
+	const { server, http, dom, loads, settle, advance, round } = await openMail(
+		t,
+		"/mail/label/label-3/thread-1/message-1",
+	);
+	const labelCounts = () =>
+		http.calls.filter(({ url }) => /labelId=.*unread=true/.test(url));
+
 	assert.equal(loads(), 1, "the page load");
 	assert.deepEqual(
 		http.calls.filter(({ path }) => /\/(?:labels|mailboxes)$/.test(path)),
@@ -215,7 +245,7 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 		"a round that changed no folder",
 	);
 
-	folders = folders.map((folder, index) =>
+	server.folders = server.folders.map((folder, index) =>
 		index === 0 ? { ...folder, highWaterMarkUid: 1, messageCount: 1 } : folder,
 	);
 	await round("syncing_others");
@@ -223,35 +253,33 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 	assert.equal(loads(), 3, "new mail");
 
 	// Mail read elsewhere moves no UID, and is only whole once the round is.
-	folders = folders.map((folder) => ({ ...folder, lastMessageSyncAt: 1 }));
+	server.folders = server.folders.map((folder) => ({
+		...folder,
+		unseenCount: 1,
+		lastMessageSyncAt: 1,
+	}));
 	await round("syncing_others");
 	assert.equal(loads(), 3, "a round still running");
 	await round();
 	assert.equal(loads(), 4, "a round that changed a folder of each account");
 
-	folders = folders.map((folder, index) =>
+	server.folders = server.folders.map((folder, index) =>
 		index === 0 ? { ...folder, statusRefused: true } : folder,
 	);
-	failing = true;
+	server.failing = true;
 	await round();
 	assert.equal(loads(), 5, "a folder the mail server refuses to open");
 	assert.match(dom.text(), /Label 12/, "a failed page keeps the rows shown");
 	assert.doesNotMatch(dom.html(), /refuses to open/);
-	await round("syncing_others");
-	assert.equal(
-		loads(),
-		5,
-		"a failed refresh waits for the next finished round",
-	);
-	failing = false;
-	await round();
-	assert.equal(loads(), 6, "the round after a refresh that failed");
+	server.failing = false;
+	await advance(1000);
+	assert.equal(loads(), 6, "the refresh that failed, tried again");
 	assert.match(dom.html(), /refuses to open/);
 	await round();
 	assert.equal(loads(), 6, "a quiet round after that");
 
 	// A folder that opens again is synced, so its stamp moves.
-	folders = folders.map((folder) => ({
+	server.folders = server.folders.map((folder) => ({
 		...folder,
 		statusRefused: folder.mailboxId === "work-1",
 		lastMessageSyncAt: folder.mailboxId === "inbox-1" ? 2 : 1,
@@ -259,7 +287,11 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 	await round();
 	assert.equal(loads(), 7, "one folder refused and another opened again");
 
-	folders = folders.map((folder) => ({ ...folder, lastMessageSyncAt: 3 }));
+	server.folders = server.folders.map((folder) => ({
+		...folder,
+		unseenCount: 2,
+		lastMessageSyncAt: 3,
+	}));
 	await round("error");
 	assert.equal(loads(), 8, "a failed round that changed a folder");
 	await round("error");
@@ -270,4 +302,110 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 	await settle();
 	assert.equal(labelCounts().length, 1, "a filtered label counts for itself");
 	assert.match(dom.text(), /1 unread/);
+});
+
+test("a quiet round that stamps every folder asks for no sidebar", async (t) => {
+	const { server, loads, round } = await openMail(t);
+	await round();
+	const before = loads();
+
+	for (let quiet = 0; quiet < 3; quiet += 1) {
+		server.folders = server.folders.map((folder) => ({
+			...folder,
+			lastMessageSyncAt: Date.now(),
+		}));
+		await round();
+	}
+
+	assert.equal(loads(), before);
+});
+
+test("a folder's unread number follows the next finished round", async (t) => {
+	const { server, loads, row, round } = await openMail(t);
+	await round();
+	const before = loads();
+	const saveUnread = (unseenCount: number) => {
+		server.folders = server.folders.map((folder) =>
+			folder.mailboxId === "work-1" ? { ...folder, unseenCount } : folder,
+		);
+	};
+	assert.equal(row("work-1"), "Work5");
+
+	await t.test("when mail is read on another device", async () => {
+		saveUnread(4);
+		await round();
+		assert.equal(row("work-1"), "Work4");
+		assert.equal(loads(), before + 1);
+	});
+
+	// The retry finds the count already saved, so it does not sync the folder.
+	await t.test(
+		"when no poll saw the failed attempt that saved it",
+		async () => {
+			saveUnread(3);
+			await round();
+			assert.equal(row("work-1"), "Work3");
+			assert.equal(loads(), before + 2);
+		},
+	);
+});
+
+test("a retry that succeeds under its round's stamp is compared again", async (t) => {
+	const { server, dom, loads, round } = await openMail(t);
+	await round();
+	const before = loads();
+
+	server.requestedAt = Date.now();
+	await round("error");
+	assert.equal(loads(), before, "a failed attempt that changed no folder");
+	server.folders = server.folders.map((folder) =>
+		folder.mailboxId === "work-1"
+			? { ...folder, fullPath: "Projects" }
+			: folder,
+	);
+	await round();
+	assert.equal(loads(), before + 1);
+	assert.match(dom.text(), /Projects/);
+});
+
+test("each failed attempt of one round shows the counts it saved", async (t) => {
+	const { server, loads, row, round } = await openMail(t);
+	await round();
+	const before = loads();
+	const saveUnread = (unseenCount: number) => {
+		server.folders = server.folders.map((folder) =>
+			folder.mailboxId === "work-1" ? { ...folder, unseenCount } : folder,
+		);
+	};
+
+	server.requestedAt = Date.now();
+	saveUnread(4);
+	await round("error");
+	assert.equal(row("work-1"), "Work4");
+	saveUnread(3);
+	await round("error");
+	assert.equal(row("work-1"), "Work3");
+	await round("error");
+	assert.equal(loads(), before + 2, "the same answer again");
+
+	// The labels on mail the failed attempts left behind only count now.
+	await round();
+	assert.equal(loads(), before + 3, "the round that then completed");
+});
+
+test("new mail that arrives in batches is counted again once the round completes", async (t) => {
+	const { server, loads, round } = await openMail(t);
+	await round();
+	const before = loads();
+
+	// As much mail left the folder as arrived, so only the UID moves.
+	server.folderPhase = "syncing";
+	server.folders = server.folders.map((folder) =>
+		folder.mailboxId === "work-1" ? { ...folder, highWaterMarkUid: 9 } : folder,
+	);
+	await round("syncing_others");
+	assert.equal(loads(), before + 1, "the first batch");
+	server.folderPhase = "complete";
+	await round();
+	assert.equal(loads(), before + 2, "the batches after it");
 });
