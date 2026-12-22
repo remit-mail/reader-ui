@@ -6,7 +6,7 @@ import {
 	demoRunId,
 	type SelfUpdateState,
 } from "./self-update.js";
-import { SelfUpdateConfirmDialog } from "./self-update-confirm-dialog.js";
+import { SelfUpdateConsent } from "./self-update-consent.js";
 import { SelfUpdateSection } from "./self-update-section.js";
 
 const NOW = Date.parse("2026-07-20T12:00:00.000Z");
@@ -191,7 +191,7 @@ export const RecoveredAfterUnreachable: Story = {
  */
 export const ConfirmBeforeInstalling: Story = {
 	render: () => (
-		<SelfUpdateConfirmDialog
+		<SelfUpdateConsent
 			open
 			currentVersion={CURRENT}
 			release={demoRelease}
@@ -208,7 +208,7 @@ export const ConfirmBeforeInstalling: Story = {
  */
 export const ConfirmWithSchemaMigration: Story = {
 	render: () => (
-		<SelfUpdateConfirmDialog
+		<SelfUpdateConsent
 			open
 			currentVersion={CURRENT}
 			release={demoRelease}
@@ -246,7 +246,7 @@ export const ConsentFlow: Story = {
 						here.
 					</p>
 				)}
-				<SelfUpdateConfirmDialog
+				<SelfUpdateConsent
 					open={open}
 					currentVersion={CURRENT}
 					release={demoRelease}

@@ -92,15 +92,10 @@ const button = (label: string): HTMLButtonElement => {
 const hasButton = (label: string): boolean =>
 	named(cardButtons(), label) !== undefined;
 
+/** The confirm takes its button's place, with Cancel beside it. */
 const confirmButton = (label: string): HTMLButtonElement => {
-	const dialog = harness?.query('[role="dialog"]');
-	if (!dialog) throw new Error("no confirmation is open");
-	const found = named(
-		[...dialog.querySelectorAll("button")] as HTMLButtonElement[],
-		label,
-	);
-	if (!found) throw new Error(`the confirmation has no "${label}"`);
-	return found;
+	if (!hasButton("Cancel")) throw new Error("no confirmation is open");
+	return button(label);
 };
 
 /** A calendar nobody has ever shared: the read is a 404 and owns it. */

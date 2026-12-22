@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@remit/ui";
+import { Button, SidePanel } from "@remit/ui";
 import {
 	createContext,
 	type ReactNode,
@@ -117,30 +117,32 @@ function InstallController({ children }: { children: ReactNode }) {
 			}}
 		>
 			{children}
-			<Dialog
+			<SidePanel
 				open={hintOpen && platform !== "none" && !dismissed}
 				onClose={() => setHintOpen(false)}
 				title={title}
+				phone="sheet"
 			>
-				<div className="space-y-4 p-5">
-					<h2 className="text-sm font-semibold text-foreground">{title}</h2>
-					<ol className="list-decimal space-y-2 pl-5 text-dense text-muted-foreground">
-						<li>
-							{platform === "ios-safari"
-								? t("install.share", "Tap Share in Safari.")
-								: t("install.file", "Open the File menu in Safari.")}
-						</li>
-						<li>
-							{platform === "ios-safari"
-								? t("install.homeScreen", "Choose Add to Home Screen.")
-								: t("install.dock", "Choose Add to Dock.")}
-						</li>
-					</ol>
-					<Button variant="secondary" onClick={() => setHintOpen(false)}>
-						{t("install.close", "Got it")}
-					</Button>
-				</div>
-			</Dialog>
+				<ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
+					<li>
+						{platform === "ios-safari"
+							? t("install.share", "Tap Share in Safari.")
+							: t("install.file", "Open the File menu in Safari.")}
+					</li>
+					<li>
+						{platform === "ios-safari"
+							? t("install.homeScreen", "Choose Add to Home Screen.")
+							: t("install.dock", "Choose Add to Dock.")}
+					</li>
+				</ol>
+				<Button
+					variant="secondary"
+					className="self-start"
+					onClick={() => setHintOpen(false)}
+				>
+					{t("install.close", "Got it")}
+				</Button>
+			</SidePanel>
 		</InstallContext.Provider>
 	);
 }

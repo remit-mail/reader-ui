@@ -186,6 +186,12 @@ Object.defineProperty(globalThis, "navigator", {
 	value: window.navigator,
 	configurable: true,
 });
+// Node has a `localStorage` of its own, which is undefined without a file.
+Object.defineProperty(globalThis, "localStorage", {
+	value: window.localStorage,
+	configurable: true,
+	writable: true,
+});
 
 setViewport(DEFAULT_VIEWPORT);
 
