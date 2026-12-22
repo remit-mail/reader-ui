@@ -22,6 +22,10 @@
 
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
+import {
+	threadOperationsListThreadsQueryKey,
+	unifiedThreadOperationsListAllThreadsQueryKey,
+} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapAccountResponse,
 	RemitImapThreadMessageResponse,
@@ -35,7 +39,7 @@ import {
 	Outlet,
 	RouterProvider,
 } from "@tanstack/react-router";
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { STARRED } from "../../lib/collection-criteria";
 import { MailContext, type MailContextValue } from "../../lib/mail-context";
 import { MailFreshnessProvider } from "../../lib/mail-freshness";
@@ -155,6 +159,8 @@ const mount = async (
 ): Promise<DomHarness> => {
 	http = mockFetch((call) => {
 		if (call.path.endsWith("/config")) return { accounts };
+		if (call.path.endsWith("/messages/delete"))
+			return { successCount: 0, failureCount: 1 };
 		if (call.path !== "/threads") return { items: [] };
 		return answer(call);
 	});
@@ -306,15 +312,12 @@ describe("a Starred search reaches the whole collection (#1128, #1135)", () => {
 });
 
 describe("deleting the Starred row under the cursor", () => {
-	it("erases a row that is in Trash once its own dialog is confirmed", async () => {
+	it("erases it only from the Trash it was in when the dialog asked", async () => {
+		let mailboxId = "mbx-trash";
 		const mounted = await mount(
 			() => ({
 				items: [
-					makeThreadMessage({
-						messageId: "m1",
-						mailboxId: "mbx-trash",
-						hasStars: true,
-					}),
+					makeThreadMessage({ messageId: "m1", mailboxId, hasStars: true }),
 				],
 			}),
 			"",
@@ -328,6 +331,10 @@ describe("deleting the Starred row under the cursor", () => {
 				}),
 			],
 		);
+		const inbox = threadOperationsListThreadsQueryKey({
+			path: { mailboxId: "mbx-inbox" },
+		});
+		mounted.queryClient.setQueryData(inbox, { items: [] });
 		const row = () => mounted.query('[data-message-id="m1"]');
 		await mounted.waitFor(() => row() !== null, "the starred row");
 
@@ -343,15 +350,30 @@ describe("deleting the Starred row under the cursor", () => {
 			() => mounted.text().includes("Delete permanently"),
 			"the permanent delete dialog",
 		);
-		mounted.click(mounted.byText("button", "Delete permanently"));
-		await mounted.waitFor(
-			() => http?.to("/messages/delete").length === 1,
-			"the delete call",
+		// Another client moves the message, and the list refreshes behind the dialog.
+		mailboxId = "mbx-inbox";
+		await act(() =>
+			mounted.queryClient.invalidateQueries({
+				queryKey: unifiedThreadOperationsListAllThreadsQueryKey(),
+			}),
 		);
+		mounted.click(mounted.byText("button", "Delete permanently"));
 
+		await mounted.waitFor(
+			() => mounted.text().includes("Couldn't delete this message"),
+			"the refusal",
+		);
 		assert.deepEqual(http?.to("/messages/delete")[0]?.body, {
 			messageIds: ["m1"],
 			permanent: true,
+			expectedMailboxId: "mbx-trash",
 		});
+		assert.match(mounted.text(), /Find it in its current folder/);
+		await mounted.waitFor(() => row() !== null, "the row to come back");
+		assert.equal(
+			mounted.queryClient.getQueryState(inbox)?.isInvalidated,
+			true,
+			"the folder it went to is read again",
+		);
 	});
 });

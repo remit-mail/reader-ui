@@ -779,8 +779,8 @@ export const MessageList = ({
 
 			// Mobile keeps the list up, so it needs its own signal the delete landed
 			// (#202). On desktop the rows leaving the list beside the reading pane is
-			// signal enough.
-			if (!isDesktop) {
+			// signal enough. An erase the server has yet to accept is not announced.
+			if (!isDesktop && !deleteExpunges(deleteOutcome)) {
 				setCompletionBanner(
 					bulkActionCompletionText("delete", ids.length, deleteOutcome),
 				);

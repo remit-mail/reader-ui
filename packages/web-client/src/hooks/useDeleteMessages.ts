@@ -13,6 +13,7 @@ import {
 	isPlacementRefusal,
 	placementRefusalBanner,
 } from "../components/ui/placement-refusal";
+import { refusedDeleteBanner } from "../lib/bulk-action-copy";
 import {
 	type BulkActionTarget,
 	deleteBody,
@@ -22,6 +23,7 @@ import { deleteExpunges, deleteOutcomeFor, markErased } from "../lib/format";
 import { invalidateSidebar } from "../lib/sidebar";
 import {
 	cancelThreadListQueries,
+	EVERY_THREAD_LISTING,
 	invalidateThreadListQueries,
 	patchThreadListQueries,
 	restoreThreadListQueries,
@@ -38,6 +40,12 @@ import { readTrashByAccount } from "./useArchiveMailbox";
  */
 export type OnDeleteMessages = (
 	messageIds: string[],
+	eraseConfirmed?: boolean,
+) => void;
+
+/** The same for a list over several folders, which says where each row was. */
+export type OnDeleteTargets = (
+	targets: BulkActionTarget[],
 	eraseConfirmed?: boolean,
 ) => void;
 
@@ -89,7 +97,7 @@ export const useDeleteMessages = ({
 				await messageBulkOperationsDeleteMessages({
 					body: deleteBody(
 						targets.map((target) => target.id),
-						targets.every((target) => target.permanent),
+						targets[0],
 					),
 					throwOnError: true,
 				})
@@ -166,16 +174,13 @@ export const useDeleteMessages = ({
 		onSuccess: (data, vars) => {
 			const refused = data?.failureCount ?? 0;
 			if (refused === 0) return;
-			const asked = vars.length;
-			pushError({
-				severity: "warning",
-				title:
-					refused > 1
-						? `Couldn't delete ${refused} of ${asked} messages yet`
-						: "Couldn't delete this message yet",
-				detail:
-					"Something else moved it while the delete was being prepared. It is back where it now sits — try again.",
-			});
+			pushError(
+				refusedDeleteBanner(
+					refused,
+					vars.length,
+					vars.some((target) => target.permanent),
+				),
+			);
 		},
 		onError: (err, vars, context) => {
 			if (context) {
@@ -214,8 +219,12 @@ export const useDeleteMessages = ({
 				error: err,
 			});
 		},
-		onSettled: (_data, _err, _vars, context) => {
+		onSettled: (data, _err, _vars, context) => {
 			if (!context) return;
+			if (data && data.failureCount > 0) {
+				invalidateThreadListQueries(queryClient, EVERY_THREAD_LISTING);
+				return;
+			}
 			if (threadId) {
 				queryClient.invalidateQueries({
 					queryKey: context.threadMessagesPrefix,
