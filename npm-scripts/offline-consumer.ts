@@ -427,18 +427,36 @@ const savedReading = async (page: Page, key: string, text: string) => {
 	}
 	assert.fail(`${key} never contained ${text}; last body read: ${body}`);
 };
-/** Reads the store every 100 ms, for up to 10 s, until the mail part at `path` is saved. */
-const savedPart = async (page: Page, path: string) => {
-	const deadline = Date.now() + 10_000;
-	const saved = async () =>
-		(await readStore(page)).keys.some(
-			(key) => key.startsWith("part:") && key.endsWith(path),
+/** Waits until the current partition holds these mail parts; the runtime signals after each save. */
+const savedParts = (page: Page, ...paths: string[]) =>
+	page.evaluate(async (paths) => {
+		const runtime = window.pwaTest.offline()!;
+		const { generation } = runtime.state.partition!;
+		const missing = new Set(
+			paths.map((path) => `part:${generation}:${location.origin}${path}`),
 		);
-	while (!(await saved())) {
-		assert.ok(Date.now() < deadline, `${path} was never saved`);
-		await page.waitForTimeout(100);
-	}
-};
+		const request = indexedDB.open("remit-offline", 1);
+		const db = await new Promise<IDBDatabase>((resolve, reject) => {
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const timeout = AbortSignal.timeout(10_000);
+		while (missing.size > 0) {
+			const signalled = new Promise<void>((resolve, reject) => {
+				runtime.subscribe(resolve);
+				timeout.onabort = () =>
+					reject(new Error(`Never saved: ${[...missing].join(", ")}`));
+			});
+			const read = db.transaction("data").objectStore("data").getAllKeys();
+			await new Promise((resolve, reject) => {
+				read.onsuccess = resolve;
+				read.onerror = () => reject(read.error);
+			});
+			for (const key of read.result) missing.delete(String(key));
+			if (missing.size > 0) await signalled;
+		}
+		db.close();
+	}, paths);
 const priorRecords = (prior: Partition): [string, unknown][] => [
 	["partition", prior],
 	[`api:${prior.generation}:/api/mailboxes`, { body: "[]" }],
@@ -657,8 +675,13 @@ export async function testOfflineReading(
 		);
 		await imagesReady(page);
 		await attachment(page);
-		for (const part of ["html", "inline-a", "inline-b", "attachment"])
-			await savedPart(page, `/content/old-mail/${part}`);
+		await savedParts(
+			page,
+			"/content/old-mail/html",
+			"/content/old-mail/inline-a",
+			"/content/old-mail/inline-b",
+			"/content/old-mail/attachment",
+		);
 		assert.doesNotMatch(await page.locator("body").innerText(), shellStatus);
 		assert.deepEqual(
 			await page.evaluate(() => window.pwaTest.offline()?.state.partition),
@@ -973,14 +996,15 @@ export async function testOfflineReading(
 			].sort(),
 			"destination queries identify distinct records",
 		);
-		// Inject a failure at the actual Cache API write, leaving all browser stores real.
-		const unsavedBody = await page.evaluate(async () => {
-			const reported = new Promise((resolve) =>
-				window.addEventListener("remit:offline-error", resolve, { once: true }),
-			);
+		// Hold the actual Cache API write, leaving all browser stores real: the
+		// part opens meanwhile, and the write's later failure reports.
+		const openedBody = await page.evaluate(async () => {
 			const original = Cache.prototype.put;
-			Cache.prototype.put = async () => {
-				throw new DOMException("Cache quota exceeded", "QuotaExceededError");
+			const held = Promise.withResolvers<void>();
+			const started = Promise.withResolvers<void>();
+			Cache.prototype.put = () => {
+				started.resolve();
+				return held.promise;
 			};
 			try {
 				const response = await window.pwaTest
@@ -988,13 +1012,17 @@ export async function testOfflineReading(
 					.content("/content/probe/quota", "text/plain", () =>
 						fetch("/content/probe/quota"),
 					);
-				await reported;
-				return await response.text();
+				const body = await response.text();
+				await started.promise;
+				held.reject(
+					new DOMException("Cache quota exceeded", "QuotaExceededError"),
+				);
+				return body;
 			} finally {
 				Cache.prototype.put = original;
 			}
 		});
-		assert.equal(unsavedBody, "Quota probe");
+		assert.equal(openedBody, "Quota probe");
 		await page
 			.getByRole("alert")
 			.filter({ hasText: "Cache quota exceeded" })
@@ -1069,7 +1097,7 @@ export async function testOfflineReading(
 			`api:${replyGeneration}:/api/messages/reply-mail`,
 			"Reply delivered while reading",
 		);
-		await savedPart(page, "/content/reply-mail/html");
+		await savedParts(page, "/content/reply-mail/html");
 
 		await context.close();
 		context = await launch(true);

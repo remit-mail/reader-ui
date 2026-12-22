@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { locks } from "node:worker_threads";
 import {
 	configOperationsGetConfigQueryKey,
 	messageOperationsDescribeMessageQueryKey,
@@ -8,16 +7,12 @@ import {
 	unifiedThreadOperationsListAllThreadsQueryKey,
 	userSettingsOperationsGetUserSettingsQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { indexedDB } from "fake-indexeddb";
 import { createShellQueryClient } from "../shell/query-client";
-import { OFFLINE_ERROR_EVENT } from "./offline-error";
-import { OfflineRuntime } from "./offline-runtime";
 import {
 	admitContent,
 	OFFLINE_FORMAT,
 	type Partition,
 	retainedReadingQuery,
-	writeOfflineRecords,
 } from "./offline-store";
 
 const partition: Partition = {
@@ -119,41 +114,4 @@ test("the offline shell runs reading queries offline and refetches them on recon
 		userSettingsOperationsGetUserSettingsQueryKey(),
 	])
 		assert.deepEqual({ ...client.getQueryDefaults(key) }, {});
-});
-
-test("a mail part opens while its save is still running, and a failed save reports", async () => {
-	Object.defineProperty(navigator, "locks", { value: locks });
-	let failPut!: (error: Error) => void;
-	const putStarted = new Promise<void>((started) => {
-		const put = () => {
-			started();
-			return new Promise<void>((_, reject) => {
-				failPut = reject;
-			});
-		};
-		Object.assign(globalThis, {
-			indexedDB,
-			caches: { open: async () => ({ put }) },
-		});
-	});
-	await writeOfflineRecords({ partition });
-	const runtime = new OfflineRuntime({ sessionUrl: "/api/session" });
-	const reported = new Promise((resolve) =>
-		window.addEventListener(OFFLINE_ERROR_EVENT, resolve, { once: true }),
-	);
-
-	const opened = await runtime.content(
-		"/content/mail/text",
-		"text/plain",
-		async () => response(),
-	);
-	assert.equal(await opened.text(), "mail");
-
-	await putStarted;
-	const failure = new DOMException(
-		"Cache quota exceeded",
-		"QuotaExceededError",
-	);
-	failPut(failure);
-	assert.equal(((await reported) as CustomEvent).detail, failure);
 });

@@ -109,7 +109,7 @@ const draft = {
 	attachments: [],
 	references: [],
 	subject: "Saved subject",
-	textBody: "Saved body with a mispelling",
+	textBody: "Saved body",
 	status: "draft",
 	createdAt: 0,
 	updatedAt: 0,
@@ -451,6 +451,15 @@ const server = createServer(async (request, response) => {
 			);
 		else if (path === "/api/settings")
 			response.end(JSON.stringify(makeUserSettings()));
+		else if (path === "/api/outbox/draft-misspelt")
+			response.end(
+				JSON.stringify({
+					...draft,
+					outboxMessageId: "draft-misspelt",
+					textBody: "Saved mispelling",
+					htmlBody: "<p>Saved mispelling</p>",
+				}),
+			);
 		else if (path === "/api/outbox/draft-one") {
 			if (request.method === "PATCH") {
 				const chunks: Buffer[] = [];
@@ -746,11 +755,15 @@ try {
 		false,
 	);
 	await context.setOffline(false);
-	await second.goto(`${origin}/mail/outbox/compose/draft-one`);
-	await second.locator("[data-subject-field]").waitFor();
-	await second.waitForFunction(
+	// The precache leaves the dictionaries out, so the composer fetches them.
+	const misspelt = await context.newPage();
+	await misspelt.goto(`${origin}/mail/outbox/compose/draft-misspelt`);
+	await misspelt.waitForFunction(
 		() => (CSS.highlights.get("spell-error")?.size ?? 0) > 0,
 	);
+	await misspelt.close();
+	await second.goto(`${origin}/mail/outbox/compose/draft-one`);
+	await second.locator("[data-subject-field]").waitFor();
 	let reloadsFirst = 0;
 	let reloadsSecond = 0;
 	first.on("load", () => {

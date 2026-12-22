@@ -137,27 +137,24 @@ export class OfflineRuntime {
 		window.location.reload();
 	}
 
-	async commit<T>(partition: Partition, work: () => Promise<T>): Promise<T> {
-		try {
-			return await commitOffline(partition, work);
-		} catch (error) {
-			this.report(error);
-			if (error instanceof DOMException)
-				throw new OfflineUnavailableError(error.message, error);
-			throw error;
-		}
+	private refuse = (error: unknown): never => {
+		this.report(error);
+		if (error instanceof DOMException)
+			throw new OfflineUnavailableError(error.message, error);
+		throw error;
+	};
+	commit<T>(partition: Partition, work: () => Promise<T>): Promise<T> {
+		return commitOffline(partition, work).catch(this.refuse);
 	}
+	/** The caller reports a failure. */
 	async write<T>(partition: Partition, work: () => Promise<T>): Promise<T> {
-		if (isUpdatePrepared()) {
-			const refused = new OfflineUnavailableError(
+		if (isUpdatePrepared())
+			throw new OfflineUnavailableError(
 				"App update in progress; download was not saved",
 			);
-			this.report(refused);
-			throw refused;
-		}
 		this.pending++;
 		try {
-			const result = await this.commit(partition, work);
+			const result = await commitOffline(partition, work);
 			void this.storage(!this.persistenceRequested).catch(this.report);
 			return result;
 		} finally {
@@ -178,8 +175,12 @@ export class OfflineRuntime {
 			network,
 			this,
 		);
-		// `write` has reported a failed save; the body still opens.
-		saved?.catch(() => undefined);
+		if (saved) {
+			this.pending++;
+			void saved.catch(this.report).finally(() => {
+				this.pending--;
+			});
+		}
 		return response;
 	}
 	/** Binary records use the complete destination URL, including authorization queries. */
@@ -199,7 +200,9 @@ export class OfflineRuntime {
 			await requestExternalImage(proxyUrl, resolvedRemoteUrl),
 			partition,
 		);
-		await this.write(partition, () => writeOfflineRecords({ [key]: bytes }));
+		await this.write(partition, () =>
+			writeOfflineRecords({ [key]: bytes }),
+		).catch(this.refuse);
 		await requirePartition(partition);
 		return bytes;
 	}

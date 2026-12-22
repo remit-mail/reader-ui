@@ -237,14 +237,24 @@ export async function downloadPart(
 	const response = await network();
 	await requirePartition(partition);
 	if (!admitContent(response, mime, partition)) return { response };
-	// The caller reads the body while the save runs, so the save gets its own copy.
-	const copy = response.clone();
 	return {
 		response,
-		saved: commits.write(partition, () =>
-			storeContent(partition, key, mime, copy),
-		),
+		saved: savePart(partition, key, mime, response.clone(), commits),
 	};
+}
+
+/** Reads the body outside the lock, so a slow part never holds up the next one. */
+async function savePart(
+	partition: Partition,
+	key: string,
+	mime: string,
+	response: Response,
+	commits: ContentCommits,
+): Promise<void> {
+	const body = await response.blob();
+	await commits.write(partition, () =>
+		storeContent(partition, key, mime, new Response(body, response)),
+	);
 }
 
 export const READING_OPERATIONS: readonly string[] = [
