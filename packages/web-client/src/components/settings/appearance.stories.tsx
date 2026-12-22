@@ -20,12 +20,12 @@ type Story = StoryObj<typeof meta>;
 export const Appearance: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const density = await canvas.findByRole("radiogroup", { name: "Density" });
+		const density = await canvas.findByRole("tablist", { name: "Density" });
 		await expect(
-			within(density).getByRole("radio", { name: "Comfortable" }),
-		).toBeChecked();
-		const theme = canvas.getByRole("radiogroup", { name: "Theme" });
-		await expect(within(theme).getAllByRole("radio")).toHaveLength(3);
+			within(density).getByRole("tab", { name: "Comfortable" }),
+		).toHaveAttribute("aria-selected", "true");
+		const theme = canvas.getByRole("tablist", { name: "Theme" });
+		await expect(within(theme).getAllByRole("tab")).toHaveLength(3);
 		await expect(
 			canvas.getByText(/System default follows your OS preference/),
 		).toBeVisible();

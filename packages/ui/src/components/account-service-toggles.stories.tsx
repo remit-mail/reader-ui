@@ -136,6 +136,6 @@ export const Saving: Story = {
 		const canvas = within(canvasElement);
 		await expect(
 			canvas.getByRole("switch", { name: "Sync mail" }),
-		).toBeDisabled();
+		).toHaveAttribute("aria-disabled", "true");
 	},
 };
