@@ -54,6 +54,7 @@ export {
 	acceptEditedInputFromDrafts,
 	draftFromSuggestion,
 } from "./suggestion-draft";
+export { type AgendaFreeTime, useAgendaFreeTime } from "./useAgendaFreeTime";
 export {
 	type CalendarCollectionOutcome,
 	type CalendarCollectionWrites,

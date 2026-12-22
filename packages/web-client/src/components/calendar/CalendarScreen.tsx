@@ -25,6 +25,7 @@ import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import {
 	calendarInstanceId,
 	deviceTimeZone,
+	useAgendaFreeTime,
 	useCalendarTaskWrites,
 	useSendsFollowUp,
 } from "../../hooks/calendar";
@@ -37,7 +38,6 @@ import {
 } from "../../lib/calendar-density";
 import { calendarEventReportHref } from "../../lib/calendar-report";
 import {
-	calendarViewMountsAgenda,
 	isoDate,
 	shownCalendarView,
 	stepCalendarDate,
@@ -51,7 +51,6 @@ import {
 	useOpenCalendarEvent,
 	useOpenCalendarTask,
 } from "../../routing";
-import { AgendaView } from "./AgendaView";
 import { CalendarLoadFailed } from "./CalendarLoadFailed";
 import { CALENDAR_SIDE_PANE_ID, CalendarNavPane } from "./CalendarNavPane";
 import { CalendarQuickCreate } from "./CalendarQuickCreate";
@@ -86,7 +85,6 @@ export interface CalendarScreenProps {
  */
 export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	const { view, date, calendarIds } = useCalendarAddress();
-	const drawsGrid = !calendarViewMountsAgenda(view);
 	const {
 		events: storedEvents,
 		calendars,
@@ -98,7 +96,9 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		instanceOf,
 		tasks,
 		storedTasks,
-	} = useCalendarData({ view, date, calendarIds, enabled: drawsGrid });
+	} = useCalendarData({ view, date, calendarIds });
+	const listed = view === "agenda";
+	const freeTime = useAgendaFreeTime(date, storedEvents, listed);
 	const { updateTask } = useCalendarTaskWrites();
 	const [taskFailure, setTaskFailure] = useState<CalendarFailure | undefined>();
 	const toggleTask = useCallback(
@@ -254,15 +254,17 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			? isoWeek(shown === "week" ? weekStart(date) : date)
 			: undefined;
 
-	const body = !drawsGrid ? (
-		<AgendaView onPickSlot={pickRange} />
-	) : error !== undefined && error !== null ? (
+	const readError = error ?? freeTime.error;
+	const body = readError ? (
 		<CalendarLoadFailed
 			title={FAILED_TITLE[view]}
-			error={error}
-			onRetry={retry}
+			error={readError}
+			onRetry={() => {
+				retry();
+				freeTime.refetch();
+			}}
 		/>
-	) : isLoading ? (
+	) : isLoading || freeTime.isLoading ? (
 		<div
 			role="status"
 			aria-label="Loading the calendar"
@@ -285,7 +287,8 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				density={density}
 				events={events}
 				tasks={tasks}
-				draft={draft}
+				free={freeTime.free}
+				draft={listed ? undefined : draft}
 				colorByCalendarId={colorByCalendarId}
 				selectedId={openedTask ?? selectedEventId}
 				canMove={moves.canMove}

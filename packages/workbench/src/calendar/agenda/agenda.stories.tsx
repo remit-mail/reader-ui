@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	calendarStoryData,
+	calendars,
 	STORY_DATE,
 } from "@/mocks/story-frame/calendar-story-fixtures";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
@@ -59,5 +60,44 @@ export const RefusedRead: Story = {
 		await expect(
 			await within(canvasElement).findByText("Couldn't load these days"),
 		).toBeVisible();
+	},
+};
+
+const HOME = "33333333-3333-4333-8333-333333333333";
+
+/** The view menu keeps the day and the ticked calendars the reader left with. */
+export const SwitchedToWeek: Story = {
+	name: "Switched to week",
+	tags: ["!dev"],
+	args: {
+		url: `/calendar/agenda/${STORY_DATE}?calendarId=${HOME}#sidebar`,
+	},
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				mailWorld({
+					...calendarStoryData,
+					calendars: [
+						...calendars,
+						{ ...calendars[0], calendarId: HOME, displayName: "Home" },
+					],
+				}),
+			),
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(await canvas.findByRole("button", { name: "View" }));
+		await userEvent.click(
+			await within(document.body).findByRole("menuitem", { name: /^Week/ }),
+		);
+		await expect(await canvas.findByText("Week 24")).toBeVisible();
+		await expect(
+			canvas.getByRole("group", { name: "Wednesday 10 June 2026" }),
+		).toBeVisible();
+		await expect(canvas.getByRole("checkbox", { name: "Home" })).toBeChecked();
+		await expect(
+			canvas.getByRole("checkbox", { name: "Northwind" }),
+		).not.toBeChecked();
 	},
 };

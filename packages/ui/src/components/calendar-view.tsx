@@ -5,17 +5,8 @@ import {
 	type ReactNode,
 	useEffect,
 	useMemo,
-	useRef,
 } from "react";
-import {
-	Globe,
-	Mail,
-	Menu,
-	Repeat,
-	Square,
-	SquareCheckBig,
-	TriangleAlert,
-} from "../icons.js";
+import { Globe, Mail, Menu, Repeat, TriangleAlert } from "../icons.js";
 import type { FreeStretch } from "../lib/agenda-time.js";
 import {
 	type CalendarDraft,
@@ -63,6 +54,7 @@ import {
 	EventCalendarViewSwitcher,
 } from "./reui/event-calendar/event-calendar-nav.js";
 import { Button } from "./ui/button.js";
+import { Checkbox } from "./ui/checkbox.js";
 import { TooltipProvider } from "./ui/tooltip.js";
 
 const VIEWS: CalendarViewId[] = ["day", "week", "month", "year", "agenda"];
@@ -107,6 +99,8 @@ const CLASS_NAMES = {
 	event: cn(
 		// A finger that starts on an event still scrolls; holding it lifts it.
 		"touch-pan-y",
+		// The task's checkbox is laid over the start of its chip.
+		"has-data-task-id:ps-6.5",
 		"has-data-declined:line-through has-data-declined:opacity-60",
 		"has-data-tentative:border has-data-tentative:border-dashed has-data-tentative:border-(--ec-event-color) has-data-tentative:inset-ring-0",
 		"has-data-draft-block:border has-data-draft-block:border-dashed has-data-draft-block:border-primary has-data-draft-block:shadow-md",
@@ -159,26 +153,17 @@ function EntryContent({
 	const data = entry.kind === "event" ? entry.event : undefined;
 	// On a phone a month's chip has room for the title alone.
 	const extra = view === "month" && "@max-[6rem]:hidden";
-	const Check = task?.completed ? SquareCheckBig : Square;
 
 	return (
 		<span className="contents" {...entryAttributes(entry, event.id)}>
-			{task ? (
-				<Check
-					data-task-check=""
-					aria-hidden="true"
-					className="size-3.5 shrink-0"
+			{!task && !timedBlock && (
+				<span
+					aria-hidden
+					className={cn(
+						"-me-0.5 size-1.5 shrink-0 rounded-full bg-(--ec-event-color)",
+						extra,
+					)}
 				/>
-			) : (
-				!timedBlock && (
-					<span
-						aria-hidden
-						className={cn(
-							"-me-0.5 size-1.5 shrink-0 rounded-full bg-(--ec-event-color)",
-							extra,
-						)}
-					/>
-				)
 			)}
 			<span
 				className={cn(
@@ -223,6 +208,24 @@ function EntryContent({
 				</span>
 			)}
 		</span>
+	);
+}
+
+/** Completes a task where it is drawn, without opening it. */
+function TaskCheck({
+	task,
+	onToggle,
+}: {
+	task: CalendarTaskData;
+	onToggle: () => void;
+}) {
+	return (
+		<Checkbox
+			aria-label={task.title || "(No title)"}
+			checked={task.completed}
+			onCheckedChange={onToggle}
+			className="absolute start-1.5 top-1/2 size-3.5 -translate-y-1/2 rounded-sm after:-inset-1"
+		/>
 	);
 }
 
@@ -463,17 +466,6 @@ export function CalendarView({
 		return () => document.removeEventListener("touchmove", hold);
 	}, []);
 
-	/* A day picked in the year view reports a new date and then a new view. The
-	   day view on that date is one move, so the second report is dropped. */
-	const openingDay = useRef(false);
-
-	/* The browser follows a drag with a click where it ended. Drawing the result
-	   can hold that click up longer than Fabric ignores one for, so a click made
-	   before the drag was settled is told by its own time. */
-	const settledAt = useRef(0);
-	const endsDrag = (click: { timeStamp: number }) =>
-		click.timeStamp <= settledAt.current;
-
 	return (
 		<EventCalendar<CalendarEntry>
 			className={className}
@@ -524,31 +516,31 @@ export function CalendarView({
 					</>
 				))
 			}
-			onEventClick={({ event }, click) => {
-				if (endsDrag(click)) return;
+			renderEventControl={({ occurrence: { event } }) =>
+				event.data?.kind === "task" && (
+					<TaskCheck
+						task={event.data.task}
+						onToggle={() => onToggleTask?.(event.id)}
+					/>
+				)
+			}
+			onEventClick={({ event }) => {
 				const entry = event.data;
 				if (entry?.kind === "event") onSelectEvent(event.id);
 				if (entry?.kind === "free") onPickRange?.(entry.range);
-				if (entry?.kind !== "task") return;
-				const ticked =
-					click.target instanceof Element &&
-					click.target.closest("[data-task-check]") !== null;
-				if (ticked) onToggleTask?.(event.id);
-				else onSelectTask?.(event.id);
+				if (entry?.kind === "task") onSelectTask?.(event.id);
 			}}
 			canDropEvent={(update) =>
 				update.allDay === (update.event.allDay ?? false)
 			}
 			onEventUpdate={({ event, start, end, allDay }) => {
-				settledAt.current = performance.now();
 				const range = slotPickOf(start, end, allDay, timeZone);
 				if (event.id === DRAFT_ID) onPickRange?.(range);
 				else onMoveEvent?.(event.id, range);
 				return true;
 			}}
 			interactions={onPickRange ? undefined : NO_SLOTS}
-			onSlotClick={({ date: start, end, allDay }, click) => {
-				if (endsDrag(click)) return;
+			onSlotClick={({ date: start, end, allDay }) =>
 				onClickSlot?.(
 					slotPickOf(
 						start,
@@ -556,20 +548,13 @@ export function CalendarView({
 						allDay,
 						timeZone,
 					),
-				);
-			}}
-			onSelectSlot={({ start, end, allDay }) => {
-				settledAt.current = performance.now();
-				onPickRange?.(slotPickOf(start, end, allDay, timeZone));
-			}}
-			onDateChange={(next) => {
-				openingDay.current = true;
-				onOpenDay?.(isoDay(toZoned(next, timeZone)));
-			}}
-			onViewChange={(next) => {
-				if (openingDay.current) openingDay.current = false;
-				else onChangeView?.(next as CalendarViewId);
-			}}
+				)
+			}
+			onSelectSlot={({ start, end, allDay }) =>
+				onPickRange?.(slotPickOf(start, end, allDay, timeZone))
+			}
+			onDayClick={(day) => onOpenDay?.(isoDay(toZoned(day, timeZone)))}
+			onViewChange={(next) => onChangeView?.(next as CalendarViewId)}
 		>
 			{children ?? <EventCalendarContent />}
 		</EventCalendar>

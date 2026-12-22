@@ -9,9 +9,9 @@ import {
   useEventCalendarViewSettings,
 } from "#components/reui/event-calendar/event-calendar"
 import {
+  endsDrag,
   useEventCalendarGestures,
   wasRecentChipPress,
-  wasRecentDrag,
 } from "#components/reui/event-calendar/event-calendar-dnd"
 import {
   EVENT_CALENDAR_GHOST,
@@ -411,7 +411,7 @@ function EventCalendarResourceAllDayCell({
       onClick={(e) => {
         if (
           e.target === e.currentTarget &&
-          !wasRecentDrag() &&
+          !endsDrag(e) &&
           !wasRecentChipPress()
         ) {
           settings.onSlotClick?.(
@@ -646,7 +646,7 @@ function EventCalendarResourceColumn({
       onClick={(e) => {
         if (
           e.target !== e.currentTarget ||
-          wasRecentDrag() ||
+          endsDrag(e) ||
           wasRecentChipPress()
         )
           return

@@ -22,9 +22,9 @@ import {
   useEventCalendarWeek,
 } from "#components/reui/event-calendar/event-calendar"
 import {
+  endsDrag,
   useEventCalendarGestures,
   wasRecentChipPress,
-  wasRecentDrag,
 } from "#components/reui/event-calendar/event-calendar-dnd"
 import {
   EVENT_CALENDAR_GHOST,
@@ -1051,7 +1051,7 @@ function EventCalendarMonthCell({
         gestures.beginCreate(e, day, true)
       }}
       onClick={(e) => {
-        if (wasRecentDrag() || wasRecentChipPress()) return
+        if (endsDrag(e) || wasRecentChipPress()) return
         settings.onSlotClick?.({ date: day, allDay: true, view: "month" }, e)
       }}
     >

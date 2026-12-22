@@ -31,25 +31,6 @@ const calendarViewSchema = z.enum(calendarViews);
 /** Where `/calendar` sends a reader who named no zoom of their own. */
 export const DEFAULT_CALENDAR_VIEW: CalendarViewId = "week";
 
-/**
- * The views the grid draws. The year is a named surface that arrives in a later
- * stage, and it says so on screen rather than matching a route that renders
- * nothing.
- */
-const GRID_VIEWS = new Set<CalendarViewId>(["month", "week", "day"]);
-
-export const calendarViewMountsGrid = (view: CalendarViewId): boolean =>
-	GRID_VIEWS.has(view);
-
-/**
- * The one view the strip draws. It is a zoom of the same ladder rather than a
- * different screen: the grid is what a reader drops into for a day that has
- * earned it, and the strip is what they come back out to, with the day and the
- * ticked calendars they left with.
- */
-export const calendarViewMountsAgenda = (view: CalendarViewId): boolean =>
-	view === "agenda";
-
 /** The view a segment names, or `undefined` where it names none. */
 export function parseCalendarView(segment: string): CalendarViewId | undefined {
 	const parsed = calendarViewSchema.safeParse(segment);

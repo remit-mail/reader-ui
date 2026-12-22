@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { expect, fn, userEvent, within } from "storybook/test";
 import { freeStretchesFromSpans } from "../lib/agenda-time.js";
 import { slotRange } from "../lib/calendar-slot-pick.js";
 import type {
@@ -149,4 +150,146 @@ export const MonthPicker: Story = {
 			className="m-4"
 		/>
 	),
+};
+
+const calls = {
+	onMoveEvent: fn(),
+	onPickRange: fn(),
+	onSelectEvent: fn(),
+	onSelectTask: fn(),
+	onToggleTask: fn(),
+	onOpenDay: fn(),
+	onChangeView: fn(),
+};
+
+/** One view whose every answer is recorded, in a zone whose clocks change. */
+const recorded = (
+	view: CalendarViewId,
+	date: string,
+	events: CalendarEventData[] = [],
+): Pick<Story, "tags" | "render"> => ({
+	tags: ["!dev"],
+	render: () => (
+		<CalendarView
+			className="h-dvh"
+			view={view}
+			date={date}
+			timeZone="Europe/Amsterdam"
+			events={events}
+			tasks={TASKS}
+			colorByCalendarId={COLORS}
+			canMove={() => true}
+			{...calls}
+		/>
+	),
+});
+
+const centre = (element: Element) => {
+	const { left, top, width, height } = element.getBoundingClientRect();
+	return { clientX: left + width / 2, clientY: top + height / 2 };
+};
+
+const drag = (chip: Element, by: { x: number; y: number }) => {
+	const from = centre(chip);
+	const to = { clientX: from.clientX + by.x, clientY: from.clientY + by.y };
+	return userEvent.pointer([
+		{ keys: "[MouseLeft>]", target: chip, coords: from },
+		{ target: chip, coords: to },
+		{ keys: "[/MouseLeft]", target: chip, coords: to },
+	]);
+};
+
+/** The arrows walk the empty slots and Enter picks one, as a drag does. */
+export const SlotPickedByKeyboard: Story = {
+	...recorded("week", DAY),
+	play: async ({ canvasElement }) => {
+		within(canvasElement)
+			.getByRole("application", { name: "Time grid" })
+			.focus();
+		await userEvent.keyboard("{ArrowRight}{ArrowRight}{ArrowDown}{Enter}");
+		await expect(calls.onPickRange.mock.calls).toEqual([
+			[
+				expect.objectContaining({
+					date: "2026-06-09",
+					startTime: expect.stringMatching(/:15$/),
+					allDay: false,
+				}),
+			],
+		]);
+	},
+};
+
+/** A task is completed from the keyboard without opening it. */
+export const TaskTickedByKeyboard: Story = {
+	...recorded("week", DAY),
+	play: async ({ canvasElement }) => {
+		within(canvasElement)
+			.getByRole("checkbox", { name: "Send the numbers" })
+			.focus();
+		await userEvent.keyboard(" ");
+		await expect(calls.onToggleTask.mock.calls).toEqual([["task"]]);
+		await expect(calls.onSelectTask).not.toHaveBeenCalled();
+	},
+};
+
+/** A timed event let go over the all-day lane stays what it was. */
+export const DropRefused: Story = {
+	...recorded("week", DAY, EVENTS),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const chip = canvas.getByRole("button", { name: /^Budget,/ });
+		const lane = canvasElement.querySelector(
+			"[data-slot=event-calendar-all-day-cell]",
+		);
+		if (!lane) throw new Error("the week has no all-day lane");
+		await drag(chip, {
+			x: 0,
+			y: centre(lane).clientY - centre(chip).clientY,
+		});
+		await expect(calls.onMoveEvent).not.toHaveBeenCalled();
+		await drag(chip, { x: 0, y: 64 });
+		await expect(calls.onMoveEvent.mock.calls).toEqual([
+			[
+				"Budget",
+				expect.objectContaining({ startTime: "16:00", endTime: "17:00" }),
+			],
+		]);
+		await expect(calls.onSelectEvent).not.toHaveBeenCalled();
+	},
+};
+
+/** Two days stay two days when they leave the weekend the clocks change on. */
+export const DaysMovedOffClockChange: Story = {
+	...recorded("month", "2026-03-28", [
+		event("Fair", "c2", "2026-03-28", "2026-03-30"),
+	]),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const cell = (name: string) =>
+			centre(canvas.getByRole("gridcell", { name: new RegExp(name) }));
+		await drag(canvas.getByRole("button", { name: /^Fair,/ }), {
+			x: 0,
+			y: cell("21 March").clientY - cell("28 March").clientY,
+		});
+		await expect(calls.onMoveEvent.mock.calls).toEqual([
+			[
+				"Fair",
+				expect.objectContaining({ date: "2026-03-21", endDate: "2026-03-22" }),
+			],
+		]);
+	},
+};
+
+/** A day in the year is one move: the day view on that date. */
+export const DayPickedInYear: Story = {
+	...recorded("year", DAY),
+	play: async ({ canvasElement }) => {
+		await userEvent.click(
+			within(canvasElement).getByRole("button", {
+				name: /Wednesday.*June 10.*2026|Wednesday 10 June 2026/,
+			}),
+		);
+		await expect(calls.onOpenDay.mock.calls).toEqual([[DAY]]);
+		await expect(calls.onChangeView).not.toHaveBeenCalled();
+	},
 };

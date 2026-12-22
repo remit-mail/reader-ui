@@ -81,9 +81,13 @@ export function useDraftSession({
 			return;
 		if (current.layers.eventPopup) current.closeToView();
 		if (idle)
-			origin.current = document.querySelector<HTMLElement>(
-				"[data-slot='event-calendar'] [data-slot='scroll-area-viewport']",
-			);
+			origin.current =
+				document.querySelector<HTMLElement>(
+					"[data-slot='event-calendar-slot-grid']",
+				) ??
+				document.querySelector<HTMLElement>(
+					"[data-slot='event-calendar'] [data-slot='scroll-area-viewport']",
+				);
 		dispatch({ type: "gesture", gesture, layers: current.layers });
 	}, []);
 

@@ -1,10 +1,11 @@
-/** The agenda and the address, on the real router. */
+/** What each view reads for the day its address names, on the real router. */
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import {
 	calendarEventOperationsListCalendarEventsQueryKey,
 	calendarFreeBusyOperationsListCalendarFreeBusyQueryKey,
 	calendarOperationsListCalendarsQueryKey,
+	calendarTaskOperationsListCalendarTasksQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import {
 	type AnyRouter,
@@ -15,23 +16,18 @@ import {
 	Outlet,
 	RouterProvider,
 } from "@tanstack/react-router";
-import { act, createElement, type ReactNode } from "react";
+import { createElement } from "react";
 import { agendaWindows, calendarWindow } from "../../hooks/calendar";
-import { useCalendarData } from "../../hooks/useCalendarData";
 import {
-	calendarSearchSchema,
-	calendarViewMountsAgenda,
-} from "../../lib/calendar-route";
+	type CalendarData,
+	useCalendarData,
+} from "../../hooks/useCalendarData";
+import { calendarSearchSchema } from "../../lib/calendar-route";
 import { stringifySearch } from "../../lib/search-params";
-import { useCalendarAddress, useCalendarNavigation } from "../../routing";
+import { useCalendarAddress } from "../../routing";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
-import { AgendaView } from "./AgendaView";
 
 const DATE = "2026-06-10";
-const WORK = "cal_work";
-const HOME = "cal_home";
-
-const TO_WEEK = "to week";
 
 // The router reads `self` at construction; the shared jsdom globals stop at
 // `window`.
@@ -44,39 +40,22 @@ afterEach(() => {
 	harness = undefined;
 });
 
-/** The zoom switch's own binding, beside the agenda the route mounts. */
-function CalendarLayout() {
-	const { goToView } = useCalendarNavigation();
-	return createElement(
-		"div",
-		null,
-		createElement(
-			"button",
-			{
-				type: "button",
-				"aria-label": TO_WEEK,
-				onClick: () => goToView("week"),
-			},
-			"Week",
-		),
-		createElement(AgendaView, {
-			onPickSlot: () => undefined,
-		}),
-	);
+let data: CalendarData | undefined;
+
+/** The screen's own read, bound to the address as the screen binds it. */
+function Reads() {
+	data = useCalendarData(useCalendarAddress());
+	return null;
 }
 
-const testRouter = (
-	path: string,
-	component: () => ReactNode = CalendarLayout,
-): AnyRouter => {
+const testRouter = (path: string): AnyRouter => {
 	const rootRoute = createRootRoute({ component: Outlet });
 	const viewRoute = createRoute({
 		getParentRoute: () => rootRoute,
 		path: "/calendar/$view/$date",
 		validateSearch: calendarSearchSchema,
-		component,
+		component: Reads,
 	});
-	// The agenda reads whether an event is open, which is a child of this route.
 	const eventRoute = createRoute({
 		getParentRoute: () => viewRoute,
 		path: "$calendarObjectId",
@@ -130,25 +109,37 @@ const seed = (dom: DomHarness) => {
 	}
 };
 
-const mount = async () => {
+const mount = async (
+	view: string,
+	prepare: (dom: DomHarness) => Promise<unknown> | void = () => undefined,
+): Promise<DomHarness> => {
 	const dom = createDomHarness();
 	harness = dom;
 	seed(dom);
-	const router = testRouter(`/calendar/agenda/${DATE}`);
+	await prepare(dom);
+	const router = testRouter(`/calendar/${view}/${DATE}`);
 	await router.load();
 	dom.renderApp(createElement(RouterProvider, { router }));
 	await dom.flush();
-	return { dom, router };
+	return dom;
 };
 
-describe("the day the address names", () => {
-	it("asks for the weeks its 30 days fall in, one request each", async () => {
-		const { dom } = await mount();
-		const asked = eventWindows(dom);
-		const expected = agendaWindows(DATE);
+describe("the weeks the address asks for", () => {
+	it("reads the one week the week view draws", async () => {
+		const dom = await mount("week");
+		assert.deepEqual(
+			eventWindows(dom).map((window) => window.from),
+			[calendarWindow("week", DATE).from],
+		);
+	});
+
+	it("asks the agenda's weeks one request each", async () => {
+		const asked = eventWindows(await mount("agenda"));
 		assert.deepEqual(
 			asked.map((window) => window.from).sort(),
-			expected.map((window) => window.from).sort(),
+			agendaWindows(DATE)
+				.map((window) => window.from)
+				.sort(),
 		);
 		for (const window of asked) {
 			const days =
@@ -158,64 +149,23 @@ describe("the day the address names", () => {
 	});
 });
 
-describe("dropping into the grid and back out", () => {
-	it("keeps the day and the calendars the reader was looking at", async () => {
-		const { dom, router } = await mount();
-		await act(async () => {
-			await router.navigate({
-				to: "/calendar/$view/$date",
-				params: { view: "agenda", date: DATE },
-				search: { calendarId: [HOME, WORK] },
-			});
+describe("a task read that failed in another view", () => {
+	it("says nothing in the agenda, which lists no tasks", async () => {
+		const queryKey = calendarTaskOperationsListCalendarTasksQueryKey({
+			query: calendarWindow("agenda", DATE),
 		});
-		await dom.flush();
-
-		dom.click(dom.byLabel(TO_WEEK));
-		await dom.flush();
-
-		assert.equal(router.state.location.pathname, `/calendar/week/${DATE}`);
-		assert.deepEqual(router.state.location.search.calendarId, [HOME, WORK]);
-	});
-});
-
-/**
- * The layout's own read, bound exactly as the route binds it. Mounted without
- * the agenda, so any window in the cache came from here.
- */
-function LayoutOnly() {
-	const { view, date, calendarIds } = useCalendarAddress();
-	useCalendarData({
-		view,
-		date,
-		calendarIds,
-		enabled: !calendarViewMountsAgenda(view),
-	});
-	return createElement("div", { "data-testid": "layout-only" });
-}
-
-describe("the layout's own week, at a zoom that does not draw it", () => {
-	const mountLayout = async (view: string): Promise<DomHarness> => {
-		const dom = createDomHarness();
-		harness = dom;
-		seed(dom);
-		const router = testRouter(`/calendar/${view}/${DATE}`, LayoutOnly);
-		await router.load();
-		dom.renderApp(createElement(RouterProvider, { router }));
-		await dom.flush();
-		return dom;
-	};
-
-	it("reads the week the grid draws", async () => {
-		const dom = await mountLayout("week");
-		assert.deepEqual(
-			eventWindows(dom).map((window) => window.from),
-			[calendarWindow("week", DATE).from],
+		const dom = await mount("agenda", ({ queryClient }) =>
+			queryClient.prefetchQuery({
+				queryKey,
+				queryFn: () => Promise.reject(new Error("refused")),
+				retry: false,
+			}),
 		);
-	});
-
-	it("asks for nothing at all at the agenda zoom", async () => {
-		const dom = await mountLayout("agenda");
-		assert.deepEqual(eventWindows(dom), []);
+		assert.equal(dom.queryClient.getQueryState(queryKey)?.status, "error");
+		assert.equal(data?.error, null);
+		data?.retry();
+		await dom.flush();
+		assert.equal(dom.queryClient.getQueryState(queryKey)?.errorUpdateCount, 1);
 	});
 });
 

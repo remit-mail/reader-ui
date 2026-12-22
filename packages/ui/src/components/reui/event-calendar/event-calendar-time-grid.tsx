@@ -17,9 +17,9 @@ import {
   useEventCalendarViewSettings,
 } from "#components/reui/event-calendar/event-calendar"
 import {
+  endsDrag,
   useEventCalendarGestures,
   wasRecentChipPress,
-  wasRecentDrag,
 } from "#components/reui/event-calendar/event-calendar-dnd"
 import {
   EVENT_CALENDAR_GHOST,
@@ -36,6 +36,7 @@ import {
   toZoned,
   zonedStartOfDay,
 } from "#components/reui/event-calendar/event-calendar-lib"
+import { useEventCalendarSlotKeys } from "#components/reui/event-calendar/event-calendar-slot-keys"
 import type {
   CalendarView,
   EventCalendarDateRange,
@@ -231,6 +232,7 @@ function EventCalendarTimeGrid({
   )
 
   const gridTemplateColumns = `repeat(${days.length}, minmax(var(--ec-day-col-min,0px), 1fr))`
+  const slotKeys = useEventCalendarSlotKeys(days)
 
   const track = (
     <div className="relative flex">
@@ -240,7 +242,12 @@ function EventCalendarTimeGrid({
         startHour={startHour}
         interval={interval}
       />
-      <div className="grid min-w-0 flex-1" style={{ gridTemplateColumns }}>
+      <div
+        {...slotKeys}
+        data-slot="event-calendar-slot-grid"
+        className="focus-visible:ring-ring/50 grid min-w-0 flex-1 outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        style={{ gridTemplateColumns }}
+      >
         {days.map((day) => (
           <EventCalendarDayColumn
             key={day.getTime()}
@@ -794,7 +801,7 @@ function EventCalendarAllDayCell({ day }: { day: Date }) {
       onClick={(e) => {
         if (
           e.target === e.currentTarget &&
-          !wasRecentDrag() &&
+          !endsDrag(e) &&
           !wasRecentChipPress()
         ) {
           settings.onSlotClick?.({ date: dayStart, allDay: true, view }, e)
@@ -1113,7 +1120,7 @@ function EventCalendarDayColumn({
       onClick={(e) => {
         if (
           e.target !== e.currentTarget ||
-          wasRecentDrag() ||
+          endsDrag(e) ||
           wasRecentChipPress()
         )
           return

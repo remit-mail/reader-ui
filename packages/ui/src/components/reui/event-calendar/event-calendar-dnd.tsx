@@ -69,10 +69,25 @@ interface Surface {
   scrollTop: number
 }
 
-/** Module flag so chip onClick can ignore the click that ends a drag. */
-let lastGestureEndedAt = 0
-function wasRecentDrag(): boolean {
-  return performance.now() - lastGestureEndedAt < 250
+/**
+ * A drag has ended and no press has begun since. The browser sends a click after
+ * the drag, however late, and always before the next press, so that click is
+ * told by the gesture it completes and not by a clock.
+ */
+let dragEnded = false
+function markDragEnd(): void {
+  dragEnded = true
+  window.addEventListener(
+    "pointerdown",
+    () => {
+      dragEnded = false
+    },
+    { once: true, capture: true }
+  )
+}
+/** Whether this click is the one that ends a drag. A key's click has no detail. */
+function endsDrag(click: React.MouseEvent): boolean {
+  return dragEnded && click.detail > 0
 }
 
 /**
@@ -306,7 +321,7 @@ function beginBlockedGesture<TData>(
       document.body.classList.remove("ec-drag-blocked")
       // the pointer travelled: suppress the trailing click so the event's own
       // dialog does not open on top of the rejection message
-      lastGestureEndedAt = performance.now()
+      markDragEnd()
     }
   }
   // only the pointer that started the press may end it: a second finger
@@ -550,7 +565,11 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
         const start = addDays(toZoned(occurrence.start, timeZone), delta)
         return {
           start,
-          end: new Date(start.getTime() + durationMs),
+          // whole days are counted on the calendar: a day the clocks change on
+          // is not 24 hours long
+          end: occurrence.allDay
+            ? addDays(toZoned(occurrence.end, timeZone), delta)
+            : new Date(start.getTime() + durationMs),
           allDay: occurrence.allDay,
           dayGranular: true,
         }
@@ -828,7 +847,7 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
   const cancel = () => {
     cleanup()
     if (active) {
-      lastGestureEndedAt = performance.now()
+      markDragEnd()
       internals.setDrag(null)
       internals.setSlotDraft(null)
     }
@@ -871,7 +890,7 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
     if (e.pointerId !== pointerId) return
     cleanup()
     if (!active) return
-    lastGestureEndedAt = performance.now()
+    markDragEnd()
 
     const state = instance.getState()
     if (kind === "create") {
@@ -887,7 +906,8 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
     }
     const drag = state.drag
     internals.setDrag(null)
-    if (!drag || !occurrence) return
+    // canDropEvent's veto holds on release too, not only in the preview
+    if (!drag?.valid || !occurrence) return
     const unchanged =
       drag.proposedStart.getTime() === occurrence.start.getTime() &&
       drag.proposedEnd.getTime() === occurrence.end.getTime() &&
@@ -1056,8 +1076,8 @@ function useEventCalendarGestures<TData = unknown>() {
 export {
   EVENT_CALENDAR_ACTIVATION,
   cancelActiveEventCalendarGestures,
+  endsDrag,
   markChipPress,
   useEventCalendarGestures,
   wasRecentChipPress,
-  wasRecentDrag,
 }

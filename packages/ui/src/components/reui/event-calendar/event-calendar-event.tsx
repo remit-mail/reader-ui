@@ -12,9 +12,9 @@ import {
   useEventCalendarViewContext,
 } from "#components/reui/event-calendar/event-calendar"
 import {
+  endsDrag,
   markChipPress,
   useEventCalendarGestures,
-  wasRecentDrag,
 } from "#components/reui/event-calendar/event-calendar-dnd"
 import {
   spansMultipleDays,
@@ -470,7 +470,7 @@ function EventCalendarEvent<TData = unknown>({
     },
     onClick: (e: React.MouseEvent) => {
       e.stopPropagation()
-      if (wasRecentDrag()) return
+      if (endsDrag(e)) return
       // consumer first: e.preventDefault() opts out of built-in selection
       settings.onEventClick?.(occurrence, e)
       // the agenda is a read-only list: a click never selects/focuses a row
@@ -520,25 +520,42 @@ function EventCalendarEvent<TData = unknown>({
     render,
     props: mergeProps<"button">(defaultProps, props),
   })
+  const control =
+    interactive &&
+    viewConfig.renderEventControl?.({
+      occurrence,
+      segment,
+      view,
+      isDragging,
+      isSelected,
+    })
+  const chipWithTooltip = tooltipOn ? (
+    <TooltipProvider delay={tooltipOpts?.delay ?? 600}>
+      <Tooltip>
+        <TooltipTrigger render={chip} />
+        <TooltipContent
+          side={tooltipOpts?.side ?? "top"}
+          className={viewConfig.classNames?.eventTooltip}
+        >
+          {tooltipContent}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  ) : (
+    chip
+  )
 
   return (
     <EventCalendarChipContext.Provider
       value={{ occurrence, segment, isDragging, isSelected }}
     >
-      {tooltipOn ? (
-        <TooltipProvider delay={tooltipOpts?.delay ?? 600}>
-          <Tooltip>
-            <TooltipTrigger render={chip} />
-            <TooltipContent
-              side={tooltipOpts?.side ?? "top"}
-              className={viewConfig.classNames?.eventTooltip}
-            >
-              {tooltipContent}
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+      {control ? (
+        <div className="relative min-w-0">
+          {chipWithTooltip}
+          {control}
+        </div>
       ) : (
-        chip
+        chipWithTooltip
       )}
     </EventCalendarChipContext.Provider>
   )
