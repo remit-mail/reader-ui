@@ -48,6 +48,7 @@ import {
 	WRITE_FAILURE_CODE,
 	writeFailure,
 } from "../../lib/config-import";
+import { invalidateSidebar } from "../../lib/sidebar";
 import {
 	ConnectionTestStep,
 	CredentialsStep,
@@ -296,6 +297,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 						queryClient.invalidateQueries({
 							queryKey: configOperationsGetConfigQueryKey(),
 						});
+						void invalidateSidebar(queryClient);
 						if (answer.accountsNeedingCredentials.length > 0) {
 							setNeedingCredentials([...answer.accountsNeedingCredentials]);
 							setStep("credentials");

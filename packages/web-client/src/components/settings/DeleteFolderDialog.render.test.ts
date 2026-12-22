@@ -126,6 +126,10 @@ beforeEach(() => {
 	});
 	globalThis.fetch = (async (input: RequestInfo | URL) => {
 		const request = input as Request;
+		const asked = mailboxes.find(({ mailboxId }) =>
+			request.url.endsWith(`/mailboxes/${mailboxId}`),
+		);
+		if (request.method === "GET" && asked) return json(asked);
 		const body = request.method === "GET" ? "" : await request.clone().text();
 		return await route({ url: request.url, method: request.method, body });
 	}) as typeof fetch;
@@ -344,6 +348,7 @@ describe("DeleteFolderDialog", () => {
 				createdOnServer = true;
 				return json(filed);
 			}
+			if (url.endsWith("/mailboxes/filed")) return json(filed);
 			return json({
 				items: createdOnServer ? [...mailboxes, filed] : mailboxes,
 			});

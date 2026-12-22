@@ -28,9 +28,9 @@ import {
 } from "../../hooks/useEscalatedActions";
 import { useFollowFocusOpen } from "../../hooks/useFollowFocusOpen";
 import { useJunkMailboxIds } from "../../hooks/useJunkMailboxIds";
-import { useLabelList } from "../../hooks/useLabels";
 import { useToggleReadFor } from "../../hooks/useMarkAsRead";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
+import { useSidebar } from "../../hooks/useSidebar";
 import {
 	buildBugReportContext,
 	buildGitHubIssueUrl,
@@ -257,7 +257,7 @@ export const MessageList = ({
 	const wizardStep = useWizardStepValue();
 	const isSearching = !!searchQuery?.trim();
 	const listHeaderChrome = useListHeaderChrome();
-	const { labels } = useLabelList(accountId);
+	const { labels } = useSidebar();
 	const { pushError } = useErrorBanners();
 
 	// Roving focus cursor (#429): the keyboard "where am I" pointer, distinct
@@ -380,7 +380,6 @@ export const MessageList = ({
 	const escalation = useEscalatedActions({
 		mailboxId,
 		mailboxLabel: listTitle,
-		accountId,
 		enabled: escalationEnabled,
 		predicateKey,
 		searchQuery: searchPredicate ?? {},
@@ -1238,7 +1237,6 @@ export const MessageList = ({
 			overflowSlot={
 				accountId && mailboxId && selectedCount > 0 && labels.length > 0 ? (
 					<LabelApplyTrigger
-						accountId={accountId}
 						mailboxId={mailboxId}
 						messageIds={Array.from(selectedIds)}
 					/>

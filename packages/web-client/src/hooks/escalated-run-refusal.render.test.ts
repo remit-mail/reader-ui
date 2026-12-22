@@ -94,7 +94,6 @@ const refusal = (): Response =>
 const Probe = () => {
 	hook = useEscalatedActions({
 		mailboxId: INBOX,
-		accountId: ACCOUNT,
 		enabled: true,
 		predicateKey: "npm",
 		searchQuery: { query: "npm" },
@@ -190,6 +189,7 @@ describe("a bulk delete refused for its folder role", () => {
 const MAILBOXES = {
 	items: [
 		{
+			kind: "Folder",
 			mailboxId: INBOX,
 			accountId: ACCOUNT,
 			fullPath: "INBOX",
@@ -197,6 +197,7 @@ const MAILBOXES = {
 			messageCount: 12,
 		},
 		{
+			kind: "Folder",
 			mailboxId: TRASH,
 			accountId: ACCOUNT,
 			fullPath: "Prullenbak",
@@ -222,7 +223,6 @@ const screenFor = (mailboxId: string): ReactNode => {
 		);
 		const live = useEscalatedActions({
 			mailboxId,
-			accountId: ACCOUNT,
 			enabled: true,
 			predicateKey: `${mailboxId}|npm`,
 			searchQuery: { query: "npm" },
@@ -297,7 +297,7 @@ describe("the run replayed once the folder is appointed", () => {
 		let stillRefusing = true;
 		await mountApp((call) => {
 			if (call.path.endsWith("/config")) return CONFIG;
-			if (call.path.endsWith("/mailboxes")) return MAILBOXES;
+			if (call.path.endsWith("/sidebar")) return MAILBOXES;
 			if (call.path.endsWith("/messages/delete")) {
 				if (!stillRefusing) return { successCount: 1, failureCount: 0 };
 				stillRefusing = false;
@@ -331,7 +331,7 @@ describe("the run replayed once the folder is appointed", () => {
 		await mountApp(
 			(call) => {
 				if (call.path.endsWith("/config")) return CONFIG;
-				if (call.path.endsWith("/mailboxes")) return MAILBOXES;
+				if (call.path.endsWith("/sidebar")) return MAILBOXES;
 				if (call.path.endsWith("/messages/delete")) {
 					const ids =
 						(call.body as { messageIds?: string[] } | undefined)?.messageIds ??

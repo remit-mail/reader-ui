@@ -1,11 +1,9 @@
-import { mailboxOperationsListMailboxesOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import {
 	type FolderTreeNode,
 	RescueBanner,
 	type RescueCandidate,
 	RescueFromSpamFlow,
 } from "@remit/ui";
-import { useQuery } from "@tanstack/react-query";
 import {
 	type ReactNode,
 	useCallback,
@@ -19,6 +17,7 @@ import {
 	useInboxMailbox,
 } from "../../hooks/useArchiveMailbox";
 import { useFolderLabelTranslator } from "../../hooks/useFolderLabelTranslator";
+import { useAccountFolders } from "../../hooks/useSidebar";
 import { buildMoveOptions, folderDelimiter } from "../../lib/move-options";
 import {
 	recordRescueCandidatesSurfaced,
@@ -55,25 +54,17 @@ export function SpamRescue({
 	const { inboxMailboxId } = useInboxMailbox(accountId);
 	const folderAppointments = useFolderAppointments(accountId);
 
-	const { data: mailboxesResponse } = useQuery({
-		...mailboxOperationsListMailboxesOptions({ path: { accountId } }),
-		staleTime: Infinity,
-	});
+	const { folders: mailboxes } = useAccountFolders(accountId);
 
 	const folders = useMemo<FolderTreeNode[]>(
 		() =>
 			buildMoveOptions({
-				mailboxes: mailboxesResponse?.items ?? [],
+				mailboxes,
 				folderAppointments,
 				currentMailboxId,
 				translator,
 			}),
-		[
-			mailboxesResponse?.items,
-			folderAppointments,
-			currentMailboxId,
-			translator,
-		],
+		[mailboxes, folderAppointments, currentMailboxId, translator],
 	);
 
 	const defaultDestinationId = useMemo(() => {
@@ -117,7 +108,7 @@ export function SpamRescue({
 				candidates={candidates}
 				defaultDestinationId={defaultDestinationId}
 				availableFolders={folders}
-				delimiter={folderDelimiter(mailboxesResponse?.items ?? [])}
+				delimiter={folderDelimiter(mailboxes)}
 				onConfirmMove={handleConfirmMove}
 				onCancel={() => setOpen(false)}
 			/>

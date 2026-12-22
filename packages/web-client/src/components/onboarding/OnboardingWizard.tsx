@@ -68,6 +68,7 @@ import {
 	PROVIDER_PRESETS,
 	presetIdForEmail,
 } from "../../lib/provider-presets.js";
+import { invalidateSidebar } from "../../lib/sidebar";
 import { computeSmtpAutoFill } from "../settings/account-form-helpers.js";
 import {
 	ConnectionTestStep,
@@ -1021,6 +1022,7 @@ function StepSync({
 			queryClient.invalidateQueries({
 				queryKey: configOperationsGetConfigQueryKey(),
 			});
+			void invalidateSidebar(queryClient);
 		},
 		onError: (err) => {
 			setCreateError(

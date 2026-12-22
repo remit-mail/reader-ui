@@ -24,10 +24,7 @@ import {
 	type TestContext,
 	test,
 } from "node:test";
-import {
-	mailboxOperationsListMailboxesQueryKey,
-	syncOperationsGetSyncStatusQueryKey,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { syncOperationsGetSyncStatusQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapSyncPhase } from "@remit/api-http-client/types.gen.ts";
 import { act, createElement } from "react";
 import { ErrorBannerContext } from "../components/ui/error-banner-context";
@@ -179,7 +176,6 @@ describe("the poll loop across hide and show, on a long ambient interval", () =>
 
 const syncPath = { path: { accountId: ACCOUNT_ID } };
 const statusKey = syncOperationsGetSyncStatusQueryKey(syncPath);
-const mailboxKey = mailboxOperationsListMailboxesQueryKey(syncPath);
 
 const reading = (syncPhase: RemitImapSyncPhase, syncRequestedAt: number) => ({
 	accountId: ACCOUNT_ID,
@@ -211,8 +207,6 @@ const mountStale = async (t: TestContext) => {
 		__resetStaleAccountSyncGuard();
 	});
 	seedStatus(dom, "error", T0 - 1);
-	dom.queryClient.setQueryDefaults(mailboxKey, { gcTime: Infinity });
-	dom.queryClient.setQueryData(mailboxKey, []);
 	dom.renderApp(
 		createElement(
 			ErrorBannerContext.Provider,
@@ -249,7 +243,6 @@ test("an old error and a round that never starts leave nothing to handle", async
 	assert.equal(fetch.to("/sync").length, 2);
 	assert.equal(fetch.to("/sync/status").length, 0);
 	assert.equal(pushError.mock.callCount(), 0);
-	assert.equal(dom.queryClient.getQueryState(mailboxKey)?.isInvalidated, false);
 });
 
 test("an unpressed errored round raises one banner", async (t) => {
@@ -270,7 +263,6 @@ test("an unpressed errored round raises one banner", async (t) => {
 			error: undefined,
 		},
 	]);
-	assert.equal(dom.queryClient.getQueryState(mailboxKey)?.isInvalidated, false);
 });
 
 test("the provider sends one status request per ambient or hot interval", async (t) => {
@@ -318,14 +310,4 @@ test("the provider sends one status request per ambient or hot interval", async 
 	assert.equal(requests(), 3);
 	await advance(dom, 2000);
 	assert.equal(requests(), 4);
-});
-
-test("completion invalidates the mailbox list", async (t) => {
-	const { dom } = await mountStale(t);
-
-	assert.equal(dom.queryClient.getQueryState(mailboxKey)?.isInvalidated, false);
-	seedStatus(dom, "complete", T0);
-	await dom.waitFor(
-		() => dom.queryClient.getQueryState(mailboxKey)?.isInvalidated === true,
-	);
 });

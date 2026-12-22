@@ -75,7 +75,6 @@ export const useThreadActions = ({
 	const { moveMessages } = useMoveMessages({
 		mailboxId: resolvedMailboxId ?? "",
 		threadId: thread?.threadId,
-		accountId: resolvedAccountId,
 		onAfterOptimisticRemove,
 	});
 

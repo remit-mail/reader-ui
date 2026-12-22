@@ -1,4 +1,3 @@
-import { mailboxOperationsListMailboxesOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import {
 	Button,
 	cn,
@@ -9,7 +8,6 @@ import {
 	useOverlayScope,
 } from "@remit/ui";
 import { FolderInput } from "@remit/ui/icons";
-import { useQuery } from "@tanstack/react-query";
 import {
 	useCallback,
 	useEffect,
@@ -23,6 +21,7 @@ import { useFolderAppointments } from "../../hooks/useArchiveMailbox";
 import { useCreateMailbox } from "../../hooks/useCreateMailbox";
 import { useFolderLabelTranslator } from "../../hooks/useFolderLabelTranslator";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
+import { useAccountFolders } from "../../hooks/useSidebar";
 import { buildMoveOptions, folderDelimiter } from "../../lib/move-options";
 
 interface MoveToTriggerProps {
@@ -88,38 +87,26 @@ export const MoveToTrigger = ({
 	const translator = useFolderLabelTranslator();
 
 	const {
-		data: mailboxesResponse,
-		isLoading,
+		folders: mailboxes,
+		isPending,
 		isError,
 		error,
 		refetch,
-	} = useQuery({
-		...mailboxOperationsListMailboxesOptions({ path: { accountId } }),
-		// Same staleTime as the sidebar query — mailboxes change rarely and
-		// invalidations are explicit, so we share the cache entry rather than
-		// triggering a fresh fetch every time the picker opens.
-		staleTime: Infinity,
-		enabled: isOpen,
-	});
+	} = useAccountFolders(accountId, { enabled: isOpen });
 	const folderAppointments = useFolderAppointments(accountId);
 	const { createFolderIn } = useCreateMailbox(accountId);
 
 	const options = useMemo<FolderTreeNode[]>(
 		() =>
 			buildMoveOptions({
-				mailboxes: mailboxesResponse?.items ?? [],
+				mailboxes,
 				folderAppointments,
 				currentMailboxId,
 				translator,
 			}),
-		[
-			mailboxesResponse?.items,
-			folderAppointments,
-			currentMailboxId,
-			translator,
-		],
+		[mailboxes, folderAppointments, currentMailboxId, translator],
 	);
-	const delimiter = folderDelimiter(mailboxesResponse?.items ?? []);
+	const delimiter = folderDelimiter(mailboxes);
 
 	const picked = options.find((option) => option.id === pickedId);
 
@@ -197,7 +184,7 @@ export const MoveToTrigger = ({
 		</button>
 	);
 
-	const pickerBody = isLoading ? (
+	const pickerBody = isPending ? (
 		<div className="px-3 py-5 text-sm text-fg-muted">Loading folders…</div>
 	) : isError ? (
 		<div className="p-3">

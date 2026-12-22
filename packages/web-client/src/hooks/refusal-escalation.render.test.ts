@@ -104,7 +104,6 @@ const Probe = () => {
 		);
 	moveMessages = useMoveMessages({
 		mailboxId: INBOX,
-		accountId: ACCOUNT,
 	}).moveMessages;
 	trash = useEmptyTrash({ accountId: ACCOUNT, mailboxId: TRASH });
 	return null;

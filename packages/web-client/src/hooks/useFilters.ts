@@ -18,8 +18,7 @@ import {
  * The query key the filter list reads and both mutations invalidate on success.
  * Extracted so create/delete invalidate exactly the key `useFilterList`
  * subscribes to — a drift here would leave the settings list stale after a
- * filter is created or deleted (the same contract `buildMailboxListKey` pins
- * for trigger-sync).
+ * filter is created or deleted.
  */
 export const buildFilterListKey = (accountId: string) =>
 	filterOperationsListFiltersQueryKey({ path: { accountId } });

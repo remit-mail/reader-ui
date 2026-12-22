@@ -26,10 +26,11 @@
 import { unifiedThreadOperationsListAllThreadsQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { unifiedThreadOperationsListAllThreads } from "@remit/api-http-client/sdk.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { ThreadCollection } from "../lib/collection-criteria";
 import type { ThreadSearchTokenParams } from "../lib/thread-search-tokens";
+import { useSidebar } from "./useSidebar";
 
 /** The criteria a collection view narrows its listing by, all server-applied. */
 export interface CollectionCriteria extends ThreadSearchTokenParams {
@@ -129,6 +130,9 @@ export function useCollectionThreads(
  * (#308). `results: false` reads the count alone: no rows are fetched or
  * enriched to answer it.
  *
+ * A label with nothing narrowing it reads the number off its sidebar row, which
+ * is the same count, so the two never differ and nothing is asked twice.
+ *
  * Undefined until the server answers, and undefined when it cannot. The header
  * shows no number rather than a made-up one.
  */
@@ -136,48 +140,19 @@ export function useCollectionUnreadCount(
 	collection: ThreadCollection,
 	criteria: CollectionCriteria = {},
 ): number | undefined {
-	const { data } = useQuery(unreadCountOptions(collection, criteria));
-	return data?.count;
-}
-
-/**
- * Each label's unread count, from the request the label list's header makes,
- * so a sidebar badge and the list it opens count the same conversations.
- */
-export function useLabelUnreadCounts(
-	labelIds: readonly string[],
-): ReadonlyMap<string, number> {
-	const counts = useQueries({
-		queries: labelIds.map((labelId) => unreadCountOptions({ labelId })),
-		combine: countsOf,
-	});
-	return useMemo(
-		() =>
-			new Map(
-				labelIds.flatMap((labelId, index) => {
-					const count = counts[index];
-					return count === undefined ? [] : [[labelId, count] as const];
-				}),
-			),
-		[labelIds, counts],
-	);
-}
-
-const countsOf = (
-	results: ReadonlyArray<{ data?: { count?: number } }>,
-): Array<number | undefined> => results.map((result) => result.data?.count);
-
-function unreadCountOptions(
-	collection: ThreadCollection,
-	criteria: CollectionCriteria = {},
-) {
+	const labelId =
+		"labelId" in collection &&
+		Object.values(criteria).every((value) => value === undefined)
+			? collection.labelId
+			: undefined;
+	const { labels } = useSidebar({ enabled: labelId !== undefined });
 	const query = {
 		...collectionQuery(collection, criteria),
 		unread: true,
 		count: true,
 		results: false,
 	};
-	return {
+	const { data } = useQuery({
 		queryKey: unifiedThreadOperationsListAllThreadsQueryKey({ query }),
 		queryFn: async () => {
 			const { data: page } = await unifiedThreadOperationsListAllThreads({
@@ -186,6 +161,10 @@ function unreadCountOptions(
 			});
 			return page;
 		},
+		enabled: labelId === undefined,
 		staleTime: 60_000,
-	};
+	});
+	return labelId === undefined
+		? data?.count
+		: labels.find((label) => label.labelId === labelId)?.unreadCount;
 }

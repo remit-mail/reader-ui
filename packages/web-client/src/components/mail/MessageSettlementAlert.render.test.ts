@@ -30,6 +30,7 @@ const CONFIG = {
 const MAILBOXES = {
 	items: [
 		{
+			kind: "Folder",
 			mailboxId: MAILBOX,
 			accountId: ACCOUNT,
 			fullPath: "INBOX",
@@ -41,7 +42,7 @@ const MAILBOXES = {
 
 const respond = (path: string): unknown => {
 	if (path.endsWith("/config")) return CONFIG;
-	if (path.endsWith("/mailboxes")) return MAILBOXES;
+	if (path.endsWith("/sidebar")) return MAILBOXES;
 	return {};
 };
 

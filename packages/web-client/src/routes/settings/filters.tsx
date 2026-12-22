@@ -1,7 +1,4 @@
-import {
-	configOperationsGetConfigOptions,
-	mailboxOperationsListMailboxesOptions,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import { ErrorState, type LabelOption, SettingsShell } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
@@ -17,8 +14,8 @@ import {
 	useToggleFilter,
 } from "../../hooks/useFilters";
 import { useFolderLabelTranslator } from "../../hooks/useFolderLabelTranslator";
-import { useLabelList } from "../../hooks/useLabels";
 import { useOrganizeJob } from "../../hooks/useOrganizeJob";
+import { useAccountFolders } from "../../hooks/useSidebar";
 import {
 	filterRunReportHref,
 	filterToggleReportHref,
@@ -84,10 +81,8 @@ export function AccountFilters({
 		openFilterId,
 	);
 
-	const { data: mailboxesData } = useQuery({
-		...mailboxOperationsListMailboxesOptions({ path: { accountId } }),
-		staleTime: Infinity,
-	});
+	const { folders: mailboxes, labels: labelItems } =
+		useAccountFolders(accountId);
 
 	const translator = useFolderLabelTranslator();
 	const roleMap = useMemo(
@@ -97,27 +92,24 @@ export function AccountFilters({
 
 	const mailboxName = useCallback(
 		(mailboxId: string): string | undefined => {
-			const mailbox = mailboxesData?.items.find(
-				(item) => item.mailboxId === mailboxId,
-			);
+			const mailbox = mailboxes.find((item) => item.mailboxId === mailboxId);
 			if (!mailbox) return undefined;
 			return labelForMailbox(mailbox, roleMap.get(mailboxId), translator);
 		},
-		[mailboxesData?.items, roleMap, translator],
+		[mailboxes, roleMap, translator],
 	);
 
 	const folders = useMemo(
 		() =>
 			buildMoveOptions({
-				mailboxes: mailboxesData?.items ?? [],
+				mailboxes,
 				folderAppointments: account.folderAppointments,
 				translator,
 			}),
-		[mailboxesData?.items, account.folderAppointments, translator],
+		[mailboxes, account.folderAppointments, translator],
 	);
-	const delimiter = folderDelimiter(mailboxesData?.items ?? []);
+	const delimiter = folderDelimiter(mailboxes);
 
-	const { labels: labelItems } = useLabelList(accountId);
 	const labels: LabelOption[] = useMemo(
 		() =>
 			labelItems.map((label) => ({

@@ -8,6 +8,7 @@ import { useCallback } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { runChunkedMutation } from "../lib/bulk-actions";
+import { invalidateSidebar } from "../lib/sidebar";
 import {
 	invalidateThreadListQueries,
 	threadListCacheKeys,
@@ -23,7 +24,6 @@ import { resolveMailboxesForMessages } from "./useMarkAsRead";
  */
 export const useApplyLabel = (options: {
 	mailboxId: string;
-	accountId?: string;
 	/** The threads the selection may span, for resolving which mailbox lists to invalidate. */
 	messages?: RemitImapThreadMessageResponse[];
 }) => {
@@ -62,9 +62,9 @@ export const useApplyLabel = (options: {
 			if (messageIds.length === 0) return;
 			void runChunkedMutation(messageIds, (chunk) =>
 				mutateAsync({ body: { messageIds: chunk, labelId, action } }),
-			);
+			).then(() => invalidateSidebar(queryClient));
 		},
-		[mutateAsync],
+		[mutateAsync, queryClient],
 	);
 
 	return { applyLabel, isPending };

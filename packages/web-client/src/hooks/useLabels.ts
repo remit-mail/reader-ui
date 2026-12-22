@@ -13,12 +13,13 @@ import type {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { listPages } from "../lib/list-pages";
+import { invalidateSidebar } from "../lib/sidebar";
 
 /**
- * The query key the label list reads and every mutation invalidates on
- * success — the same contract `buildFilterListKey` pins for filters, so the
- * settings list and the rule editor's label picker never go stale after a
- * label is created, renamed, recolored, or deleted (issue #26).
+ * The query key the settings label list reads. Every label mutation invalidates
+ * it and the sidebar on success, so neither the settings list nor a label picker
+ * goes stale after a label is created, renamed, recolored, or deleted
+ * (issue #26).
  */
 export const buildLabelListKey = (accountId: string) =>
 	labelOperationsListLabelsQueryKey({ path: { accountId } });
@@ -42,8 +43,10 @@ const listAllLabels = async (
 const NO_LABELS: RemitImapLabelResponse[] = [];
 
 /**
- * The user's labels, every page of them. Labels belong to the user rather than
- * to one account, so any of their accounts answers for all of them.
+ * The user's labels with how many filters apply each, for the label settings.
+ * Everything that only names a label reads it off `useSidebar`. Labels belong to
+ * the user rather than to one account, so any of their accounts answers for all
+ * of them.
  */
 export const useLabelList = (accountId: string | undefined) => {
 	const query = useQuery({
@@ -54,7 +57,6 @@ export const useLabelList = (accountId: string | undefined) => {
 
 	return {
 		labels: query.data ?? NO_LABELS,
-		isSuccess: query.isSuccess,
 		isPending: query.isPending,
 		isError: query.isError,
 		error: query.error,
@@ -69,6 +71,7 @@ export const useCreateLabel = (accountId: string | undefined) => {
 		onSuccess: () => {
 			if (!accountId) return;
 			queryClient.invalidateQueries({ queryKey: buildLabelListKey(accountId) });
+			void invalidateSidebar(queryClient);
 		},
 	});
 	const { mutateAsync } = mutation;
@@ -97,6 +100,7 @@ export const useUpdateLabel = (accountId: string | undefined) => {
 		onSuccess: () => {
 			if (!accountId) return;
 			queryClient.invalidateQueries({ queryKey: buildLabelListKey(accountId) });
+			void invalidateSidebar(queryClient);
 		},
 	});
 	const { mutate } = mutation;
@@ -125,6 +129,7 @@ export const useDeleteLabel = (accountId: string | undefined) => {
 		onSuccess: () => {
 			if (!accountId) return;
 			queryClient.invalidateQueries({ queryKey: buildLabelListKey(accountId) });
+			void invalidateSidebar(queryClient);
 		},
 	});
 	const { mutate } = mutation;

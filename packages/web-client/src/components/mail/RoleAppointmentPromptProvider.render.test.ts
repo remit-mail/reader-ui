@@ -37,6 +37,7 @@ const CONFIG = {
 const MAILBOXES = {
 	items: [
 		{
+			kind: "Folder",
 			mailboxId: "mbx-inbox",
 			accountId: ACCOUNT,
 			fullPath: "INBOX",
@@ -44,6 +45,7 @@ const MAILBOXES = {
 			messageCount: 12,
 		},
 		{
+			kind: "Folder",
 			mailboxId: "mbx-trash",
 			accountId: ACCOUNT,
 			fullPath: "Prullenbak",
@@ -56,7 +58,7 @@ const MAILBOXES = {
 /** Everything answers; a test that needs a failure re-mocks the seam. */
 const respond = (path: string): unknown => {
 	if (path.endsWith("/config")) return CONFIG;
-	if (path.endsWith("/mailboxes")) return MAILBOXES;
+	if (path.endsWith("/sidebar")) return MAILBOXES;
 	return {};
 };
 
@@ -165,7 +167,7 @@ describe("the appointment ceremony", () => {
 						},
 					],
 				};
-			if (call.path.endsWith("/mailboxes"))
+			if (call.path.endsWith("/sidebar"))
 				return {
 					items: MAILBOXES.items.map((mailbox) =>
 						mailbox.mailboxId === "mbx-trash"
@@ -205,7 +207,7 @@ describe("the appointment ceremony", () => {
 						},
 					],
 				};
-			if (call.path.endsWith("/mailboxes"))
+			if (call.path.endsWith("/sidebar"))
 				return {
 					items: ["Sent", "Drafts", "Outbox"].map((fullPath) => ({
 						...MAILBOXES.items[0],

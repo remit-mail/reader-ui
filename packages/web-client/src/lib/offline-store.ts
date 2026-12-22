@@ -20,7 +20,7 @@ export const isReadingRequest = (
 	method === "GET" &&
 	url.origin === origin &&
 	(url.pathname === DOWNLOADS_PATH ||
-		/^\/api\/(?:accounts\/[^/]+\/mailboxes|messages\/[^/]+|threads\/[^/]+\/messages|mailboxes\/[^/]+\/threads(?:\/search)?|threads)$/.test(
+		/^\/api\/(?:sidebar|messages\/[^/]+|threads\/[^/]+\/messages|mailboxes\/[^/]+\/threads(?:\/search)?|threads)$/.test(
 			url.pathname,
 		));
 
@@ -257,8 +257,8 @@ async function savePart(
 }
 
 export const READING_OPERATIONS: readonly string[] = [
-	"mailboxOperationsListMailboxes",
 	"messageOperationsDescribeMessage",
+	"sidebarOperationsListSidebar",
 	"threadDetailOperationsListThreadMessages",
 	"threadOperationsListThreads",
 	"threadOperationsSearchThreads",

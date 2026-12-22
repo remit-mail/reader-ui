@@ -11,6 +11,9 @@ import type { OfflineRuntime } from "../packages/web-client/src/lib/offline-runt
 import {
 	makeAccount,
 	makeConfig,
+	makeLabel,
+	makeMailbox,
+	makeSidebar,
 	makeThreadMessage,
 	makeUserSettings,
 } from "../packages/web-client/src/test-support/fixtures.ts";
@@ -289,6 +292,36 @@ const server = createServer(async (request, response) => {
 						: { error: "Session unavailable" },
 				),
 			);
+		} else if (path === "/api/sidebar") {
+			const { searchParams } = new URL(request.url!, "http://localhost");
+			if (!searchParams.has("continuationToken"))
+				response.end(
+					JSON.stringify({
+						...makeSidebar(
+							[],
+							[
+								makeLabel({
+									labelId: "saved-label",
+									name: "Saved label",
+								}),
+							],
+						),
+						continuationToken: "folders",
+					}),
+				);
+			else
+				response.end(
+					JSON.stringify(
+						makeSidebar([
+							makeMailbox({
+								mailboxId: "inbox",
+								fullPath: "INBOX",
+								messageCount: 1,
+								highWaterMarkUid: replyDelivered ? 2 : 1,
+							}),
+						]),
+					),
+				);
 		} else if (path === "/api/accounts/acc-1/sync/status") {
 			response.end(
 				JSON.stringify({
