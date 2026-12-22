@@ -234,7 +234,6 @@ describe("an overlay on the stack", () => {
 });
 
 describe("an open select over an overlay", () => {
-	const list = () => document.querySelector('[role="listbox"]');
 	const settle = () => act(() => new Promise((done) => setTimeout(done, 20)));
 
 	it("takes the first Escape for its list and leaves the next one", async () => {
@@ -263,12 +262,12 @@ describe("an open select over an overlay", () => {
 		trigger.focus();
 		act(() => trigger.click());
 		await settle();
-		assert.ok(list(), "the list did not open");
+		assert.equal(trigger.ariaExpanded, "true", "the list did not open");
 
 		press("Escape", document.activeElement ?? document.body);
 		await settle();
 
-		assert.equal(list(), null, "Escape left the list open");
+		assert.equal(trigger.ariaExpanded, "false", "Escape left the list open");
 		assert.deepEqual(dismissed, [], "the overlay closed with the list");
 
 		press("Escape", document.activeElement ?? document.body);

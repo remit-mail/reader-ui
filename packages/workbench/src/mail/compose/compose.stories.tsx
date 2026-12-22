@@ -286,6 +286,8 @@ export const PhonePickers: Story = {
 							inboundCount: 1,
 							outboundCount: 1,
 							replyCount: 0,
+							lastInboundAt: 0,
+							lastReplyAt: 0,
 							createdAt: 0,
 							updatedAt: 0,
 						},
@@ -297,6 +299,11 @@ export const PhonePickers: Story = {
 	play: async () => {
 		const sheet = await page().findByRole("dialog");
 		const from = await within(sheet).findByLabelText("From:");
+		await userEvent.click(from);
+		await within(sheet).findByRole("listbox");
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(from).toHaveAttribute("aria-expanded", "false"));
+		await expect(sheet).toBeVisible();
 		await userEvent.click(from);
 		await userEvent.click(
 			await within(sheet).findByRole("option", {

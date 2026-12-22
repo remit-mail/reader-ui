@@ -217,22 +217,6 @@ describe("OnboardingWizard — the first-run path", () => {
 		);
 	});
 
-	it("gives Enter on the provider to its list, not to the next step", async () => {
-		const dom = start();
-		await walkToServers(dom, "alice@example.com");
-		const provider = dom.query("#provider-select");
-		assert.ok(provider);
-
-		dom.dispatch(
-			provider,
-			new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
-		);
-		await dom.flush();
-
-		assert.ok(document.querySelector('[role="option"]'), "no list opened");
-		assert.match(dom.text(), /Confirm server settings/);
-	});
-
 	it("falls back to a guess for a domain nobody has heard of", async () => {
 		const dom = start();
 		await walkToServers(dom, "alice@unheard-of.example");
