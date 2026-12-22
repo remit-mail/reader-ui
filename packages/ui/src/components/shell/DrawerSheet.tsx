@@ -48,7 +48,18 @@ export function DrawerSheet({
     <Drawer.Root open={open} modal="trap-focus" onOpenChange={(next) => (next ? onOpen?.() : onClose())}>
       {/* Base UI hides the swipe area from screen readers; here it holds real controls. */}
       {pull && (
-        <Drawer.SwipeArea aria-hidden={undefined} role={undefined}>
+        <Drawer.SwipeArea
+          aria-hidden={undefined}
+          role={undefined}
+          // Base UI starts no swipe while the finger is over a button or a scrolling list,
+          // and `pull` is a bar of buttons under a list. While a finger is down, an empty
+          // layer covers both, so the swipe starts where the finger does. It is gone before
+          // the browser sends the tap, so a tap still reaches its button.
+          onTouchStartCapture={(event) => event.currentTarget.setAttribute("data-touched", "")}
+          onTouchEndCapture={(event) => event.currentTarget.removeAttribute("data-touched")}
+          onTouchCancelCapture={(event) => event.currentTarget.removeAttribute("data-touched")}
+          className="data-touched:after:fixed data-touched:after:inset-0 data-touched:after:z-20"
+        >
           {pull}
         </Drawer.SwipeArea>
       )}
