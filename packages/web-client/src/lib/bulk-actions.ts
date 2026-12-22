@@ -121,8 +121,8 @@ export const deleteBody = (messageIds: string[], permanent: boolean) =>
  * account (#872).
  *
  * The bulk endpoints reject a batch spanning accounts outright, before applying
- * any of it, and the daily brief and Flagged are both cross-account lists — so
- * a selection ticked across two accounts sent as one batch deleted nothing.
+ * any of it, and the unified inbox and Flagged are both cross-account lists —
+ * so a selection ticked across two accounts sent as one batch deleted nothing.
  * Account is a property of the batch, not of the verb: delete and mark-read
  * cover whatever was ticked, and this is where that becomes one call per
  * account.
@@ -261,7 +261,7 @@ export const runChunkedAction = async (
  * The same bounded run, adapted to the optimistic mutation hooks (#453).
  *
  * A selection is not always assembled by a surface that owns a progress bar —
- * the daily brief's toolbar and sheet hand a raw id list to `useDeleteMessages`,
+ * a reading pane or a menu hands a raw id list to `useDeleteMessages`,
  * `useMoveMessages`, `useToggleReadFor` and `useApplyLabel`, and select-all over
  * a 200-row search would send all 200 in one call, which the endpoint rejects
  * outright. Splitting the send inside those hooks puts the cap where the call is

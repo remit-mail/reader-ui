@@ -2,11 +2,9 @@
  * useListCursor — the roving keyboard cursor and multi-selection of a thread
  * list, independent of how the list renders.
  *
- * The mailbox list, the daily brief and Flagged all need it. It used to exist
- * only inside `MessageList`, so the brief and Flagged had no cursor and no
- * selection at all (#149). Everything here is list-shape agnostic: it works off
- * the ordered message ids, so a virtualized flat list and a sectioned brief
- * drive the same state.
+ * The mailbox list and the cross-account lists all need it. Everything here is
+ * list-shape agnostic: it works off the ordered message ids, so a virtualized
+ * list and a plain one drive the same state (#149).
  *
  * DOM concerns stay with the caller. `pendingDomFocusRef` names the row that
  * should take real browser focus once it is rendered, and

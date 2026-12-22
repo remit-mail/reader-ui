@@ -47,7 +47,7 @@ afterEach(() => {
 // `window`.
 (globalThis as { self?: typeof globalThis }).self ??= globalThis;
 
-const LIST_PATH = "/mail/brief";
+const LIST_PATH = "/mail/inbox";
 const RENDER_AGAIN = "render again";
 
 const mailContext = (input: string, committed: string): MailContextValue => ({
@@ -67,9 +67,9 @@ const mailContext = (input: string, committed: string): MailContextValue => ({
 });
 
 /**
- * The brief on its own. Where a correcting write lands, and what it may close
- * under it, is `search-mirror-detail.render.test.ts`'s question; this file asks
- * only whether the address ends up saying the settled query.
+ * The unified inbox on its own. Where a correcting write lands, and what it may
+ * close under it, is `search-mirror-detail.render.test.ts`'s question; this
+ * file asks only whether the address ends up saying the settled query.
  */
 const buildRouter = (href: string): AnyRouter => {
 	const passthrough = (search: Record<string, unknown>) => search;
@@ -80,11 +80,11 @@ const buildRouter = (href: string): AnyRouter => {
 		validateSearch: passthrough,
 		component: Outlet,
 	});
-	const briefRoute = createRoute({
+	const inboxRoute = createRoute({
 		getParentRoute: () => mailRoute,
-		path: "/brief",
+		path: "/inbox",
 		validateSearch: passthrough,
-		component: function BriefLayout() {
+		component: function InboxLayout() {
 			const [renders, setRenders] = useState(0);
 			useSearchMirror({ to: LIST_PATH });
 			return createElement(
@@ -104,7 +104,7 @@ const buildRouter = (href: string): AnyRouter => {
 		},
 	});
 	const routeTree = rootRoute.addChildren([
-		mailRoute.addChildren([briefRoute]),
+		mailRoute.addChildren([inboxRoute]),
 	]);
 	return createRouter({
 		routeTree,

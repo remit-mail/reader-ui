@@ -1,5 +1,5 @@
 /**
- * /mail/brief/$threadId/$messageId — the same conversation, with one of its
+ * /mail/inbox/$threadId/$messageId — the same conversation, with one of its
  * messages expanded and scrolled to.
  *
  * A message is not addressable on its own: `GET /messages/{messageId}` answers
@@ -12,12 +12,12 @@
  * would collapse and scroll to the top the moment someone pressed Reply.
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { BriefPane } from "../../../../components/mail/BriefPane";
+import { CollectionPane } from "../../../../components/mail/CollectionPane";
 
-function BriefMessagePane() {
-	return <BriefPane.Reading />;
+function InboxMessagePane() {
+	return <CollectionPane.Reading />;
 }
 
-export const Route = createFileRoute("/mail/brief/$threadId/$messageId")({
-	component: BriefMessagePane,
+export const Route = createFileRoute("/mail/inbox/$threadId/$messageId")({
+	component: InboxMessagePane,
 });

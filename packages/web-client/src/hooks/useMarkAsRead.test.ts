@@ -172,18 +172,18 @@ describe("selectMessagesToMarkRead", () => {
 });
 
 describe("marking read across the unified-threads cache shapes", () => {
-	// The daily brief reads from the unified cross-account listing, a different
+	// The unified inbox reads from the unified cross-account listing, a different
 	// cache than the per-mailbox lists the regular inboxes render. Marking a
-	// message read has to patch that cache too, or the brief keeps its unread
-	// dot until reload (#140). The unified prefix carries both cache shapes — the
-	// brief's single page and the Flagged view's infinite query — so the patch
-	// has to survive whichever it is handed.
+	// message read has to patch that cache too, or the unified inbox keeps its
+	// unread dot until reload (#140). The unified prefix carries both cache
+	// shapes — the brief's single page and the Flagged view's infinite query — so
+	// the patch has to survive whichever it is handed.
 	const patch = (old: unknown) =>
 		patchThreadListCache(old, (items) =>
 			setReadOnItems(items, new Set(["m1"]), true),
 		);
 
-	test("patches the brief's single-shot page", () => {
+	test("patches the unified inbox's single-shot page", () => {
 		const patched = patch({
 			items: [
 				make({ messageId: "m1", threadMessageId: "tm1", isRead: false }),

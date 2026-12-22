@@ -68,8 +68,8 @@ export const useMoveMessages = ({
 					})
 				: [];
 			// The source and destination mailboxes' lists plus the unified
-			// cross-account listing that backs the daily brief — moving from the
-			// brief has to remove the row there too, not only from the per-mailbox
+			// cross-account listing that backs the unified inbox — moving from it has
+			// to remove the row there too, not only from the per-mailbox
 			// lists (#140, part of #149).
 			const listPrefixes = threadListCacheKeys([
 				mailboxId,

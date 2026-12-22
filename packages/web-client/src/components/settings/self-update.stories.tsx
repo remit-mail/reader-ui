@@ -27,7 +27,7 @@ const released: RemitImapSystemUpdateCheck = {
 	lastCheckedAt: "2026-09-24T12:39:00Z",
 	latestVersion: NEXT,
 	publishedAt: "2026-09-22T09:00:00Z",
-	summary: "Faster search and a calmer daily brief.",
+	summary: "Faster search and a calmer unified inbox.",
 	releaseNotesUrl: `https://github.com/remit-mail/reader/releases/tag/${NEXT}`,
 	updateAvailable: true,
 	schemaVersion: 42,

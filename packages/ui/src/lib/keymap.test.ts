@@ -11,19 +11,19 @@ import {
 describe("keymap module", () => {
 	test("keysForAction returns the first hint's tokens", () => {
 		assert.deepStrictEqual(keysForAction("reply"), ["r"]);
-		assert.deepStrictEqual(keysForAction("goBrief"), ["g", "b"]);
+		assert.deepStrictEqual(keysForAction("goInbox"), ["g", "i"]);
 	});
 
 	test("tooltipForAction renders single keys, sequences and combos", () => {
 		assert.strictEqual(tooltipForAction("reply"), "(r)");
-		assert.strictEqual(tooltipForAction("goBrief"), "(g then b)");
+		assert.strictEqual(tooltipForAction("goInbox"), "(g then i)");
 		// compose's first hint is the single 'c' key.
 		assert.strictEqual(tooltipForAction("compose"), "(c)");
 	});
 
 	test("shortcutHintForAction renders the binding without the parens", () => {
 		assert.strictEqual(shortcutHintForAction("reply"), "r");
-		assert.strictEqual(shortcutHintForAction("goBrief"), "g then b");
+		assert.strictEqual(shortcutHintForAction("goInbox"), "g then i");
 		assert.strictEqual(shortcutHintForAction("compose"), "c");
 	});
 

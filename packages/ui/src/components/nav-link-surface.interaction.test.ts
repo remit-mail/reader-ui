@@ -28,7 +28,7 @@ afterEach(() => {
 
 function mount(props: Parameters<typeof NavLinkSurface>[0]) {
 	act(() => {
-		root.render(createElement(NavLinkSurface, props, "Daily brief"));
+		root.render(createElement(NavLinkSurface, props, "Unified inbox"));
 	});
 	const link = container.querySelector("a");
 	assert.ok(link, "no anchor rendered");
@@ -49,7 +49,7 @@ function click(target: Element, init: { metaKey?: boolean } = {}) {
 
 describe("NavLinkSurface interaction", () => {
 	it("puts a link with an href in the tab order", () => {
-		const link = mount({ href: "/mail/brief" });
+		const link = mount({ href: "/mail/inbox" });
 		link.focus();
 		assert.equal(document.activeElement, link);
 	});
@@ -63,7 +63,7 @@ describe("NavLinkSurface interaction", () => {
 	it("passes a modified click through with its modifier intact", () => {
 		const seen: boolean[] = [];
 		const link = mount({
-			href: "/mail/brief",
+			href: "/mail/inbox",
 			onClick: (event: MouseEvent<HTMLAnchorElement>) => {
 				event.preventDefault();
 				seen.push(event.metaKey);
@@ -77,7 +77,7 @@ describe("NavLinkSurface interaction", () => {
 	});
 
 	it("adds no click handling of its own when the caller passes none", () => {
-		const link = mount({ href: "/mail/brief" });
+		const link = mount({ href: "/mail/inbox" });
 		const event = new MouseEvent("click", {
 			bubbles: true,
 			cancelable: true,

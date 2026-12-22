@@ -40,7 +40,7 @@ const mac =
 const meta = {
 	title: "Playground/Shipped/Mail/Install",
 	component: AppStory,
-	args: { url: "/mail/brief", pwaEnabled: true },
+	args: { url: "/mail/inbox", pwaEnabled: true },
 	parameters: {
 		layout: "fullscreen",
 		msw: { handlers: mailHandlers(mailWorld()) },

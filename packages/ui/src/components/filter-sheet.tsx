@@ -29,25 +29,11 @@ export interface FilterSheetFilter {
 	label: string;
 }
 
-export interface FilterSheetSource {
-	id: string;
-	label: string;
-	count?: number;
-	active?: boolean;
-}
-
 export interface FilterSheetProps {
 	/** Available category options. The first one is treated as "all" (clears category). */
 	categories: FilterSheetCategory[];
 	/** Available attribute filters for multi-toggle. */
 	filters: FilterSheetFilter[];
-	/**
-	 * Source/account pills. Single-select scoping the brief to one account.
-	 * Omitted (or a single entry) hides the source row.
-	 */
-	sources?: FilterSheetSource[];
-	/** Note rendered alongside the source pills (e.g. "+2 muted"). */
-	sourcesNote?: string;
 	/** Currently selected category id. */
 	selectedCategory: string;
 	/** Currently active filter ids. */
@@ -59,8 +45,6 @@ export interface FilterSheetProps {
 	expanded?: boolean;
 	/** Called when the user selects a category. */
 	onSelectCategory: (id: string) => void;
-	/** Called when the user selects a source/account pill. */
-	onSelectSource?: (id: string) => void;
 	/** Called when the user toggles a filter on or off. */
 	onToggleFilter: (id: string) => void;
 	/** Called when the user clears all selections back to defaults. */
@@ -222,13 +206,10 @@ export function FilterToggle() {
 export function FilterSheet({
 	categories,
 	filters,
-	sources,
-	sourcesNote,
 	selectedCategory,
 	activeFilters,
 	expanded: expandedProp,
 	onSelectCategory,
-	onSelectSource,
 	onToggleFilter,
 	onClear,
 	onExpandedChange,
@@ -256,15 +237,7 @@ export function FilterSheet({
 	const isDefault =
 		defaultCategory !== undefined && selectedCategory === defaultCategory.id;
 
-	const defaultSource = sources?.[0];
-	const activeSource = sources?.find((s) => s.active);
-	const isDefaultSource =
-		defaultSource === undefined || activeSource?.id === defaultSource.id;
-
-	const hasActive =
-		!isDefault ||
-		activeFilters.size > 0 ||
-		(!isDefaultSource && !!activeSource);
+	const hasActive = !isDefault || activeFilters.size > 0;
 
 	const setPanelActive = panel?.setActive;
 	useEffect(() => {
@@ -273,24 +246,10 @@ export function FilterSheet({
 		return () => setPanelActive(false);
 	}, [hasActive, setPanelActive]);
 
-	const clearSource = useCallback(() => {
-		if (defaultSource) onSelectSource?.(defaultSource.id);
-	}, [defaultSource, onSelectSource]);
-
-	const clearAll = useCallback(() => {
-		onClear();
-		clearSource();
-	}, [onClear, clearSource]);
-
 	const activeCategory = categories.find((c) => c.id === selectedCategory);
 
 	const summaryChips = hasActive ? (
 		<>
-			{!isDefaultSource && activeSource && (
-				<span className="inline-flex items-center rounded-full border border-accent-2 bg-accent-2-soft px-2 py-0.5 text-2xs font-medium text-accent-2">
-					{activeSource.label}
-				</span>
-			)}
 			{!isDefault && activeCategory && (
 				<Badge tone={activeCategory.tone ?? "neutral"}>
 					{activeCategory.label}
@@ -309,38 +268,6 @@ export function FilterSheet({
 		</>
 	) : (
 		<span className="text-2xs text-fg-subtle">Filters</span>
-	);
-
-	const sourceRow = sources && sources.length > 1 && (
-		<fieldset
-			aria-label="Accounts"
-			className="min-w-0 flex flex-wrap items-center gap-1.5 border-b border-line px-row-inset pb-2 pt-2"
-		>
-			{sources.map((source) => (
-				<button
-					key={source.id}
-					type="button"
-					aria-pressed={Boolean(source.active)}
-					onClick={() => onSelectSource?.(source.id)}
-					className={cn(
-						"flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-2xs transition-colors",
-						source.active
-							? "border-accent-2 bg-accent-2-soft font-medium text-accent-2"
-							: "border-line text-fg-muted hover:border-line-strong",
-					)}
-				>
-					{source.label}
-					{source.count != null && source.count > 0 && (
-						<span className="tabular-nums opacity-70">{source.count}</span>
-					)}
-				</button>
-			))}
-			{sourcesNote && (
-				<span className="ml-auto shrink-0 text-2xs text-fg-subtle">
-					{sourcesNote}
-				</span>
-			)}
-		</fieldset>
 	);
 
 	const categoryRow = (
@@ -397,7 +324,7 @@ export function FilterSheet({
 			{hasActive && (
 				<button
 					type="button"
-					onClick={clearAll}
+					onClick={onClear}
 					className="ml-auto flex items-center gap-1 px-1 text-2xs text-fg-subtle hover:text-fg-muted"
 				>
 					<Close className="size-3" />
@@ -436,7 +363,7 @@ export function FilterSheet({
 							aria-label="Clear filters"
 							onClick={(e) => {
 								e.stopPropagation();
-								clearAll();
+								onClear();
 							}}
 							className="flex size-6 items-center justify-center text-fg-subtle hover:text-fg-muted"
 						>
@@ -453,7 +380,6 @@ export function FilterSheet({
 			)}
 			{open && !hideChrome && (
 				<div className="shrink-0">
-					{sourceRow}
 					{categoryRow}
 					{filterRow}
 				</div>

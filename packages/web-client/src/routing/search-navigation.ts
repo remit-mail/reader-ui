@@ -4,7 +4,7 @@ import { useCallback } from "react";
 /**
  * Search everything, carrying the query.
  *
- * "Everything" is the daily brief — the cross-account view whose scope is
+ * "Everything" is the unified inbox — the cross-account view whose scope is
  * nothing — so dropping the scope chip is a navigation rather than an edit of
  * the query text: the chip mirrors the route (see `lib/search-scope.ts`), so
  * editing the text would leave the chip up and the list still narrowed.
@@ -13,7 +13,7 @@ export function useSearchEverything(): (query: string) => void {
 	const navigate = useNavigate();
 	return useCallback(
 		(query: string) => {
-			navigate({ to: "/mail/brief", search: { q: query || undefined } });
+			navigate({ to: "/mail/inbox", search: { q: query || undefined } });
 		},
 		[navigate],
 	);

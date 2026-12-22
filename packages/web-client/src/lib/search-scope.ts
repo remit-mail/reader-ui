@@ -9,9 +9,9 @@
  * that decision made visible. Navigating elsewhere replaces the chip because the
  * route changed.
  *
- * Removing the chip means "search everything", which is the daily brief — the
+ * Removing the chip means "search everything", which is the unified inbox — the
  * cross-account view whose scope is nothing. So removal is a navigation to
- * `/mail/brief` carrying the query, not an edit of the query text.
+ * `/mail/inbox` carrying the query, not an edit of the query text.
  *
  * There is exactly one scope, and it is this one. A typed `in:` term is a
  * second, competing answer to "which mailbox", so it is recognized only where
@@ -61,11 +61,11 @@ export function scopeLabelForMailboxName(name: string): string {
 
 /**
  * True on the routes whose pane reads one mailbox or one virtual collection.
- * These carry a scope; the daily brief (and any route not recognized here) does
- * not.
+ * These carry a scope; the unified inbox (and any route not recognized here)
+ * does not.
  */
 export function isScopedRoute(browsed: BrowsedList): boolean {
-	return browsed.list !== undefined && browsed.list !== "brief";
+	return browsed.list !== undefined && browsed.list !== "inbox";
 }
 
 /**
@@ -128,13 +128,17 @@ export function searchScopeForRoute(
  * `role` is the appointed role of the mailbox the route is on, which is what
  * makes a search scoped to Spam show its rows instead of dropping them. A
  * folder nobody appointed carries no role.
+ *
+ * `namesFolder` is a search that has no route scope but names a folder with
+ * `in:`. It is confined to that folder just as one from the folder's own route.
  */
 export function resultsScopeForRoute(
 	browsed: BrowsedList,
 	state: SearchScopeState,
 	role?: FolderRole,
+	namesFolder = false,
 ): ResultsScope {
-	if (state.kind === "global") return { kind: "global" };
+	if (state.kind === "global" && !namesFolder) return { kind: "global" };
 	if (browsed.list === "flagged" || browsed.list === "label")
 		return { kind: "collection" };
 	return { kind: "folder", ...(role ? { role } : {}) };

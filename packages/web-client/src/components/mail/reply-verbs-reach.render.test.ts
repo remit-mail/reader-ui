@@ -7,10 +7,10 @@
  * pressable and silent for a full round trip, and for good when the request
  * failed.
  *
- * The toolbar is mounted the way the route mounts it: the brief's provider over
- * the address, with the reading pane below it. Each case is what one address
- * does with the thread request unresolved, so nothing here can pass on a row
- * that arrived.
+ * The toolbar is mounted the way the route mounts it: the unified inbox's
+ * provider over the address, with the reading pane below it. Each case is what
+ * one address does with the thread request unresolved, so nothing here can pass
+ * on a row that arrived.
  */
 
 import assert from "node:assert/strict";
@@ -25,18 +25,19 @@ import {
 	RouterProvider,
 } from "@tanstack/react-router";
 import { createElement } from "react";
+import { UNIFIED_INBOX } from "../../lib/collection-criteria";
 import { useOpenThreadPath } from "../../routing";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { makeAccount } from "../../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { ComposeProvider } from "../compose/ComposeProvider";
-import { BriefPane } from "./BriefPane";
+import { CollectionPane } from "./CollectionPane";
 import { MessageToolbar } from "./MessageToolbar";
 
 const ACCOUNT_ID = "acc-1";
 const THREAD_ID = "thread-1";
 const MESSAGE_ID = "msg-1";
-const MESSAGE_PATH = `/mail/brief/${THREAD_ID}/${MESSAGE_ID}`;
+const MESSAGE_PATH = `/mail/inbox/${THREAD_ID}/${MESSAGE_ID}`;
 
 const account = makeAccount({ accountId: ACCOUNT_ID });
 
@@ -55,8 +56,9 @@ afterEach(() => {
 (globalThis as { self?: typeof globalThis }).self ??= globalThis;
 
 /**
- * The brief's real shape: the list is a layout route, the thread and the
- * message are the segments under it, and the mode is the segment under those.
+ * The unified inbox's real shape: the list is a layout route, the thread and
+ * the message are the segments under it, and the mode is the segment under
+ * those.
  */
 const testRouter = (href: string): AnyRouter => {
 	const rootRoute = createRootRoute({
@@ -76,20 +78,20 @@ const testRouter = (href: string): AnyRouter => {
 		path: "/$mailboxId",
 		component: Outlet,
 	});
-	const briefRoute = createRoute({
+	const inboxRoute = createRoute({
 		getParentRoute: () => mailRoute,
-		path: "/brief",
-		component: BriefLayout,
+		path: "/inbox",
+		component: InboxLayout,
 	});
 	const threadRoute = createRoute({
-		getParentRoute: () => briefRoute,
+		getParentRoute: () => inboxRoute,
 		path: "$threadId",
 		component: Outlet,
 	});
 	const messageRoute = createRoute({
 		getParentRoute: () => threadRoute,
 		path: "$messageId",
-		component: () => createElement(BriefPane.Reading),
+		component: () => createElement(CollectionPane.Reading),
 	});
 	const replyRoute = createRoute({
 		getParentRoute: () => messageRoute,
@@ -98,7 +100,7 @@ const testRouter = (href: string): AnyRouter => {
 	const routeTree = rootRoute.addChildren([
 		mailRoute.addChildren([
 			mailboxRoute,
-			briefRoute.addChildren([
+			inboxRoute.addChildren([
 				threadRoute.addChildren([messageRoute.addChildren([replyRoute])]),
 			]),
 		]),
@@ -109,9 +111,11 @@ const testRouter = (href: string): AnyRouter => {
 	}) as unknown as AnyRouter;
 };
 
-/** How `routes/mail/brief.tsx` mounts it: the provider over the reading slot. */
-function BriefLayout() {
-	return createElement(BriefPane, {
+/** How `routes/mail/inbox.tsx` mounts it: the provider over the reading slot. */
+function InboxLayout() {
+	return createElement(CollectionPane, {
+		collection: UNIFIED_INBOX,
+		title: "Unified inbox",
 		thread: useOpenThreadPath(),
 		// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test, and createElement's variadic children do not satisfy a required prop
 		children: createElement(Outlet),

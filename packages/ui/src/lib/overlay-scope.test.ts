@@ -271,7 +271,7 @@ describe("what the surfaces under an overlay may act on", () => {
 	it("drops a g prefix rather than arming one behind the overlay", () => {
 		const went: string[] = [];
 		function Layer({ modal }: { modal: boolean }) {
-			useTriageKeyboard({ handlers: { goBrief: () => went.push("goBrief") } });
+			useTriageKeyboard({ handlers: { goInbox: () => went.push("goInbox") } });
 			return createElement(Scope, {
 				id: "sheet",
 				open: modal,
@@ -279,17 +279,17 @@ describe("what the surfaces under an overlay may act on", () => {
 			});
 		}
 
-		// `g` over the modal must not leave a prefix behind for the `b` that
+		// `g` over the modal must not leave a prefix behind for the `i` that
 		// follows it, which lands after the overlay has gone.
 		render(createElement(Layer, { modal: true }));
 		press("g");
 		render(createElement(Layer, { modal: false }));
-		press("b");
+		press("i");
 		assert.deepEqual(went, [], "a sequence completed across the modal");
 
 		press("g");
-		press("b");
-		assert.deepEqual(went, ["goBrief"], "g stayed dead after the modal closed");
+		press("i");
+		assert.deepEqual(went, ["goInbox"], "g stayed dead after the modal closed");
 	});
 
 	it("leaves a triage layer's compose inert under a modal (#959)", () => {

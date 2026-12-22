@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { ChevronDown, Clock, Funnel } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { BlockedReason } from "./blocked-reason.js";
@@ -22,7 +22,7 @@ export interface SearchResultSection {
 /**
  * What the search currently covers.
  *
- * - `global` — the unscoped search the daily brief runs: every account, every
+ * - `global` — the unscoped search the unified inbox runs: every account, every
  *   folder, no chip in the bar. It is the only scope that holds spam out, so it
  *   is the only one that carries a way back to it: without `onScopeToSpam` there
  *   is nowhere to send the user and no offer is made. `spamCount` is the number
@@ -99,6 +99,11 @@ export interface SearchResultsProps {
 	 * search of only non-clause facets has nothing to convert).
 	 */
 	makeFilter?: MakeFilterActionProps;
+	/**
+	 * Stands under the results, such as the control that fetches the next page. An
+	 * empty page keeps it, because a later page can still hold a match.
+	 */
+	footer?: ReactNode;
 }
 
 export interface MakeFilterActionProps {
@@ -165,8 +170,7 @@ export function MakeFilterAction({
 /**
  * One result section: a sticky header that collapses the section to just its
  * label + count, and a "Show N more" control that reveals rows past the cap.
- * Mirrors `BriefSection`'s header rhythm so search and the brief stay in lockstep
- * without sharing data shapes. Always tappable — it never disables.
+ * Always tappable — it never disables.
  */
 function CollapsibleResultSection({
 	section,
@@ -272,6 +276,7 @@ export function SearchResults({
 	tokens,
 	scope = GLOBAL_SCOPE,
 	makeFilter,
+	footer,
 }: SearchResultsProps) {
 	const hasQuery = value.trim().length > 0;
 
@@ -389,6 +394,7 @@ export function SearchResults({
 						Try a different word, or adjust the filters above.
 					</p>
 				</div>
+				{footer}
 			</div>
 		);
 	}
@@ -409,6 +415,7 @@ export function SearchResults({
 						onSelectResult={onSelectResult}
 					/>
 				))}
+			{footer}
 		</div>
 	);
 }

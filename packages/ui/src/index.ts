@@ -1,13 +1,10 @@
 export {
-	type BriefCategoryFilter,
 	CATEGORY_PRESENTATION,
-	CATEGORY_SECTION_ORDER,
 	type CategoryPresentation,
 	categoryChips,
 	categoryLabels,
 	categoryTone,
 	getCategoryLabel,
-	isBriefCategory,
 	isThreadCategory,
 	type ThreadCategory,
 } from "./category-presentation.js";
@@ -147,24 +144,6 @@ export {
 	BottomSheet,
 	type BottomSheetProps,
 } from "./components/bottom-sheet.js";
-export {
-	BriefEmpty,
-	type BriefEmptyProps,
-	type BriefSyncProgress,
-} from "./components/brief-empty.js";
-export {
-	BriefSection,
-	type BriefSectionProps,
-	SECTION_ROW_CAP,
-} from "./components/brief-section.js";
-export {
-	type BriefCategoryControl,
-	type BriefFilterControl,
-	type BriefFilterSurface,
-	BriefSections,
-	type BriefSectionsProps,
-	type BriefSourceControl,
-} from "./components/brief-sections.js";
 export {
 	Button,
 	ButtonLink,
@@ -496,7 +475,6 @@ export {
 	type FilterSheetCategory,
 	type FilterSheetFilter,
 	type FilterSheetProps,
-	type FilterSheetSource,
 	FilterToggle,
 } from "./components/filter-sheet.js";
 export {
@@ -593,6 +571,11 @@ export {
 	type ResultCount,
 } from "./components/list-result-header.js";
 export {
+	ListSyncing,
+	type ListSyncingProps,
+	type ListSyncProgress,
+} from "./components/list-syncing.js";
+export {
 	type MailAction,
 	MailActionToolbar,
 	type MailActionToolbarProps,
@@ -619,7 +602,6 @@ export {
 	type MessageReportDialogProps,
 } from "./components/message-report-dialog.js";
 export {
-	type BriefRowComponent,
 	ComfortableRow,
 	ComfortableRowBody,
 	ComfortableRowLeading,
@@ -1029,8 +1011,6 @@ export {
 	type WizardShellProps,
 } from "./components/wizard.js";
 export {
-	briefFilterConfig,
-	type FilterAccount,
 	type FilterPreset,
 	flaggedFilterConfig,
 	inboxFilterConfig,
@@ -1081,23 +1061,6 @@ export {
 	formatByteSize,
 	sanitizeAttachmentFilename,
 } from "./lib/attachment-file.js";
-export {
-	briefChipCategory,
-	briefChipFilters,
-	briefFilterHasTerm,
-	briefQueryCategory,
-	briefQueryFilters,
-	briefQueryIsActive,
-	clearBriefFiltersInQuery,
-	setBriefCategoryInQuery,
-	toggleBriefFilterInQuery,
-} from "./lib/brief-filter-query.js";
-export {
-	type BriefFilterId,
-	isBriefFilterId,
-	matchesBriefFilters,
-	narrowBriefSections,
-} from "./lib/brief-filters.js";
 export {
 	type CalendarColorClasses,
 	calendarColorClasses,

@@ -773,9 +773,8 @@ function MailboxPaneProvider({
 				? () => intelligenceRef.current?.toggle()
 				: undefined,
 			compose: openCompose,
-			goBrief: () => goToSection("brief"),
-			goInbox: () => goToSection("brief"),
-			goSent: () => goToSection("brief"),
+			goInbox: () => goToSection("inbox"),
+			goSent: () => goToSection("inbox"),
 			goFlagged: () => goToSection("flagged"),
 			goSettings: () => goToSection("settings"),
 		},

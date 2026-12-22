@@ -9,7 +9,7 @@ const meta: Meta<typeof NavSidebar> = {
 	parameters: { layout: "fullscreen" },
 	args: {
 		accounts,
-		briefUnseen: 7,
+		inboxUnseen: 7,
 		onSelectNav: () => undefined,
 	},
 	render: (args) => (
@@ -29,7 +29,7 @@ export const Drawer: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const rows = [
-			canvas.getByRole("button", { name: /daily brief/i }),
+			canvas.getByRole("button", { name: /unified inbox/i }),
 			canvas.getAllByRole("button", { name: /personal/i })[0],
 			canvas.getAllByRole("button", { name: /folders/i })[0],
 		];
@@ -56,7 +56,7 @@ export const WithLabels: Story = {
 			.getAllByRole("button")
 			.map((button) => button.textContent);
 		await expect(entries.slice(0, 4)).toEqual([
-			"Daily brief7",
+			"Unified inbox7",
 			"Priority",
 			"Promoties",
 			"Notifications",
@@ -193,6 +193,6 @@ export const LoadError: Story = {
 				mailboxes: [],
 			},
 		],
-		selectedNavId: "brief",
+		selectedNavId: "inbox",
 	},
 };

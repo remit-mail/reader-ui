@@ -1,69 +1,63 @@
 /**
- * CollectionList — a FLAT, cross-account inbox of starred mail, or of one
- * label's mail.
+ * CollectionList — a FLAT list that spans accounts: the unified inbox, the
+ * starred mail, or one label's mail, newest first and paged.
  *
- * Reads the collection listing through `useCollectionThreads` — GET /threads
- * with `starred=true`, served by the `byStarred` index, or with `labelId`,
- * which reads the label's folder in every non-muted account — paged. Every row names
- * its thread, which is the whole address a conversation opens by, so a starred
- * message filed outside the inbox opens like any other. Starredness is decided
- * server-side from `hasStars`; the client neither re-filters nor caps the set,
- * so a starred thread outside the newest inbox page still appears. Rendered as
- * one continuous list (no category sections). The shared `MailViewChrome` owns
- * the `MailListHeader` + filter expando; the kit `MessageListPane` (flat, no
- * `briefFilters`) owns the loading / empty / error chrome and keyboard hints,
- * with a consumer-supplied `listBody` so the real rows render at every width.
+ * What it lists, counts and narrows by comes from `useCollectionList`, where
+ * every criterion is a parameter of the one listing request (#308, #1128). Every
+ * row names its thread, which is the whole address a conversation opens by, so
+ * a message filed outside the inbox opens like any other.
  *
- * The category and attribute chips are query parameters, and the header's
- * unread count is the server's own (#308). Both used to be computed over the
- * pages the user happened to have loaded, so a category whose mail sat below
- * the newest page showed an empty list, and the count grew with every press of
- * "load more" while being presented as a total.
+ * The shared `MailViewChrome` owns the `MailListHeader` and the filter expando;
+ * the kit `MessageListPane` owns the loading / empty / error chrome and the
+ * keyboard hints, with a `listBody` so the real rows render at every width.
  *
- * The free text and the `from:` / `subject:` tokens are parameters too (#1128,
- * #1135), so a search is one listing request rather than a second query merged
- * into it. That is what keeps a search's failure loud, its pages continuable
- * and its loading state its own — a separate search query had none of the
- * three, so an expired session read as "no matches", "Load more" did nothing,
- * and a cached listing flashed the empty state.
+ * The unified inbox adds what only it has: the account each row belongs to, a
+ * refresh over the accounts that feed it, and the first sync.
  */
 import {
+	Badge,
 	flaggedFilterConfig,
 	formatErrorMessage,
-	type MessageListFilter,
+	inboxFilterConfig,
+	ListSyncing,
+	MessageListEmpty,
 	MessageListPane,
+	RefreshButton,
 	type SearchResult,
+	SpamResultsOffer,
 	type ThreadRowData,
 	type Verb,
 } from "@remit/ui";
-import { type RefObject, useCallback, useMemo, useState } from "react";
 import {
-	useCollectionThreads,
-	useCollectionUnreadCount,
-} from "../../hooks/useCollectionThreads";
+	type ComponentProps,
+	type RefObject,
+	useCallback,
+	useMemo,
+} from "react";
+import type { CollectionListData } from "../../hooks/useCollectionList";
 import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
-import { useJunkMailboxIds } from "../../hooks/useJunkMailboxIds";
+import {
+	isSyncingPhase,
+	useInitialSyncProgress,
+} from "../../hooks/useInitialSyncProgress";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
-import { useSearchTokenContext } from "../../hooks/useSearchTokenContext";
+import { useRefreshControl } from "../../hooks/useRefreshControl";
 import type { TriageContextUpdate } from "../../hooks/useTriageLayer";
-import { matchesSearchTokens, toThreadRowData } from "../../lib/brief";
 import {
 	buildBugReportContext,
 	buildGitHubIssueUrl,
 } from "../../lib/bug-report";
-import {
-	collectionCriteria,
-	type ThreadCollection,
-} from "../../lib/collection-criteria";
+import type { ThreadCollection } from "../../lib/collection-criteria";
 import { useListHeaderChrome } from "../../lib/list-header-chrome";
-import { listNarrowing } from "../../lib/list-narrowing";
 import { useMailContext } from "../../lib/mail-context";
-import { rowToSearchResult } from "../../lib/search-result";
-import { parseSearchTokens } from "../../lib/search-tokens";
-import { dedupeByThread } from "../../lib/starred-rows";
+import { useMailFreshness } from "../../lib/mail-freshness";
+import { accountTags, unmutedAccounts } from "../../lib/unified-inbox";
 import { wizardSelectionFrom } from "../../lib/wizard-selection";
-import type { OpenThreadTarget } from "../../routing";
-import { useSelectionWizard } from "../../routing";
+import {
+	type OpenThreadTarget,
+	useScopeSearchToMailbox,
+	useSelectionWizard,
+} from "../../routing";
 import { MailViewChrome } from "./MailViewChrome";
 import type { MessageListCommands } from "./MessageList";
 import { MessageRow } from "./MessageRow";
@@ -109,10 +103,29 @@ function CollectionWizardHost({
 	);
 }
 
+/**
+ * The pane, or the results panel in its place while a query is being typed. It
+ * reads the header's chrome, so it renders below `MailViewChrome`.
+ */
+function CollectionMessageListPane(
+	props: ComponentProps<typeof MessageListPane>,
+) {
+	const { searchResults } = useListHeaderChrome();
+	return (
+		<MessageListPane
+			{...props}
+			listState={searchResults ? "ready" : props.listState}
+			listBody={searchResults ?? props.listBody}
+		/>
+	);
+}
+
 interface CollectionListProps {
 	collection: ThreadCollection;
 	/** What the list header and the empty state call the collection. */
 	title: string;
+	/** The rows, the filters and the request behind them, held by the pane. */
+	list: CollectionListData;
 	selectedMessageId?: string;
 	/**
 	 * Opens a row. Every row names its thread, so a message filed outside
@@ -132,78 +145,25 @@ interface CollectionListProps {
 export function CollectionList({
 	collection,
 	title,
+	list,
 	selectedMessageId,
 	onOpenThread,
 	commandsRef,
 	onTriageContextChange,
 	onDeleteMessages,
 }: CollectionListProps) {
-	const { searchQuery, resultFolderIndex, onSearchClearQuery } =
-		useMailContext();
-	const tokenContext = useSearchTokenContext();
-	const isDesktop = useIsDesktop();
-	const wizard = useSelectionWizard();
-
-	const [selectedCategory, setSelectedCategory] = useState("all");
-	const [activeFilters, setActiveFilters] = useState<ReadonlySet<string>>(
-		new Set(),
-	);
-
-	const toggleFilter = useCallback((id: string) => {
-		setActiveFilters((prev) => {
-			const next = new Set(prev);
-			if (next.has(id)) next.delete(id);
-			else next.add(id);
-			return next;
-		});
-	}, []);
-
-	const clearFilters = useCallback(() => {
-		setSelectedCategory("all");
-		setActiveFilters(new Set());
-	}, []);
-
-	// The empty state's way out has to clear everything its headline names, or
-	// it is a button that leaves the list exactly as narrowed as it found it.
-	const clearNarrowing = useCallback(() => {
-		clearFilters();
-		onSearchClearQuery();
-	}, [clearFilters, onSearchClearQuery]);
-
-	const { freeText: sq, tokens: queryTokens } = parseSearchTokens(
-		searchQuery.trim().toLowerCase(),
-		tokenContext,
-	);
-	// The same free text in the reader's own casing. The request's copy is folded
-	// to lowercase so equivalent searches share a cache entry; a sentence quoting
-	// the query back to the reader must not be.
-	const typedFreeText = parseSearchTokens(
-		searchQuery.trim(),
-		tokenContext,
-	).freeText;
-
-	// The chips and the tokens together, as query parameters: a category typed as
-	// `category:personal` narrows the request exactly as the chip does.
-	const { criteria, residual: residualTokens } = useMemo(
-		() =>
-			collectionCriteria(
-				collection,
-				{ category: selectedCategory, attributes: activeFilters },
-				queryTokens,
-			),
-		[collection, selectedCategory, activeFilters, queryTokens],
-	);
-	const textCriteria = useMemo(
-		() => (sq ? { ...criteria, query: sq } : criteria),
-		[criteria, sq],
-	);
-
-	// One request, free text included. The text is a parameter like every other
-	// criterion, so a search is this listing narrowed rather than a second query
-	// beside it — which is what gives a search the same error state, the same
-	// pagination and the same loading state as the unsearched list.
 	const {
-		threads,
+		rows,
+		searchResults,
+		spamOffer,
+		unreadCount,
+		searchText,
+		listFilter,
+		selectedCategory,
+		activeFilters,
+		selectCategory,
+		toggleFilter,
+		clearFilters,
 		isLoading,
 		isError,
 		error,
@@ -211,18 +171,11 @@ export function CollectionList({
 		fetchNextPage,
 		hasNextPage,
 		isFetchingNextPage,
-	} = useCollectionThreads(collection, textCriteria);
-
-	const junkMailboxIds = useJunkMailboxIds();
-	const rows = useMemo<ThreadRowData[]>(
-		() =>
-			// What is left is what no parameter can carry: `before:`, `after:`,
-			// `in:`, `account:`, and a token the chips overruled.
-			dedupeByThread(threads)
-				.map((thread) => toThreadRowData(thread, junkMailboxIds))
-				.filter((t) => matchesSearchTokens(t, residualTokens)),
-		[threads, residualTokens, junkMailboxIds],
-	);
+	} = list;
+	const { accounts, searchQuery } = useMailContext();
+	const isDesktop = useIsDesktop();
+	const wizard = useSelectionWizard();
+	const scopeSearchToMailbox = useScopeSearchToMailbox();
 
 	const openRow = useCallback(
 		(id: string, options?: OpenMessageOptions) => {
@@ -244,45 +197,81 @@ export function CollectionList({
 		[rows, onOpenThread],
 	);
 
-	const preset = useMemo(() => flaggedFilterConfig(), []);
-
-	const searchResults = useMemo(
-		() => rows.map((row) => rowToSearchResult(row, resultFolderIndex)),
-		[rows, resultFolderIndex],
+	const isUnifiedInbox = "muted" in collection;
+	const preset = useMemo(
+		() => (isUnifiedInbox ? inboxFilterConfig() : flaggedFilterConfig()),
+		[isUnifiedInbox],
 	);
 
-	// The server's count over the whole collection under the active criteria.
-	// `null` while it is in flight and `null` when it cannot be had, and the
-	// header then shows no number — never a page length dressed as a total.
-	const unreadCount =
-		useCollectionUnreadCount(collection, textCriteria) ?? null;
-
-	// An empty list has to say how much was looked at, and the answer comes off
-	// the request. Every chip, the free text and every carried token is a field
-	// on the row, so the server answered each over the whole collection; only a
-	// residual token — a date, a mailbox, an account — saw the loaded pages.
-	//
-	// On Starred, `is:starred` is dropped: the token restates the collection
-	// rather than narrowing it.
-	const narrowingTokens = useMemo(
+	const feeding = useMemo(
+		() => (isUnifiedInbox ? unmutedAccounts(accounts) : []),
+		[isUnifiedInbox, accounts],
+	);
+	const feedingIds = useMemo(
+		() => feeding.map((account) => account.accountId),
+		[feeding],
+	);
+	const accountBadges = useMemo(
 		() =>
-			"starred" in collection
-				? queryTokens.filter((token) => token.type !== "isStarred")
-				: queryTokens,
-		[collection, queryTokens],
+			new Map(
+				[...accountTags(feeding)].map(([accountId, tag]) => [
+					accountId,
+					<Badge key={accountId} className="max-w-28 shrink-0">
+						<span className="truncate">{tag}</span>
+					</Badge>,
+				]),
+			),
+		[feeding],
 	);
-	const listFilter: MessageListFilter | undefined = listNarrowing({
-		chips: { category: selectedCategory, attributes: activeFilters },
-		tokens: narrowingTokens,
-		reach: residualTokens.length > 0 ? "loaded-pages" : "whole-folder",
-		onClear: clearNarrowing,
-	});
 
-	const listState = isLoading
-		? "loading"
-		: isError
-			? "error"
-			: rows.length === 0
+	const { hasNewMail } = useMailFreshness();
+	const {
+		state: refreshState,
+		errorMessage: refreshError,
+		refresh,
+	} = useRefreshControl(feedingIds, { reload: refetch });
+	// Memoized: a fresh element would re-render every consumer of the header's
+	// chrome, the rows among them.
+	const refreshControl = useMemo(
+		() =>
+			isUnifiedInbox ? (
+				<RefreshButton
+					state={refreshState}
+					onRefresh={refresh}
+					label="Refresh unified inbox"
+					errorMessage={refreshError}
+					hasUpdate={hasNewMail(feedingIds)}
+				/>
+			) : undefined,
+		[
+			isUnifiedInbox,
+			refreshState,
+			refresh,
+			refreshError,
+			hasNewMail,
+			feedingIds,
+		],
+	);
+
+	// "No messages" is a claim about the reader's mail, so an empty unified inbox
+	// waits until the server says no first sync is running (#452). The accounts'
+	// own phase is a snapshot, but it is enough to ask before the list answers.
+	const isEmpty = !isLoading && !isError && rows.length === 0;
+	const isBareEmpty = isUnifiedInbox && isEmpty && !listFilter && !searchText;
+	const sync = useInitialSyncProgress(
+		feedingIds,
+		isBareEmpty || feeding.some((account) => isSyncingPhase(account.syncPhase)),
+	);
+	const isFirstSync = isBareEmpty && sync.syncing;
+
+	// A token the request cannot carry, or spam held back, can leave a page empty
+	// while a later one matches, so an empty page keeps its way to the next.
+
+	const listState = isError
+		? "error"
+		: isLoading || (isBareEmpty && !sync.resolved)
+			? "loading"
+			: isEmpty && !isFirstSync && !spamOffer && !hasNextPage
 				? "empty"
 				: "ready";
 
@@ -291,30 +280,55 @@ export function CollectionList({
 		window.open(url, "_blank", "noopener,noreferrer");
 	}, []);
 
-	const chrome = useListHeaderChrome();
+	const loadMore = useMemo(
+		() =>
+			hasNextPage ? (
+				<button
+					type="button"
+					className="w-full py-3 text-sm text-muted hover:text-fg disabled:opacity-50"
+					onClick={() => fetchNextPage()}
+					disabled={isFetchingNextPage}
+				>
+					{isFetchingNextPage ? "Loading…" : "Load more"}
+				</button>
+			) : undefined,
+		[hasNextPage, fetchNextPage, isFetchingNextPage],
+	);
+
 	const listBody = (
 		<div className="flex h-full min-h-0 flex-col">
+			{spamOffer && (
+				<SpamResultsOffer
+					count={spamOffer.count}
+					onScopeToSpam={() =>
+						scopeSearchToMailbox(spamOffer.mailboxId, searchQuery)
+					}
+				/>
+			)}
 			<div className="flex-1 overflow-y-auto">
+				{isEmpty && (
+					<MessageListEmpty
+						filter={listFilter}
+						scopeLabel={title}
+						searchQuery={searchText || undefined}
+					/>
+				)}
 				<div className="divide-y divide-line">
 					{rows.map((thread) => (
 						<MessageRow
 							key={thread.id}
 							thread={thread}
 							active={thread.id === selectedMessageId}
+							badge={
+								thread.accountId
+									? accountBadges.get(thread.accountId)
+									: undefined
+							}
 							onClick={() => openRow(thread.id)}
 						/>
 					))}
 				</div>
-				{hasNextPage ? (
-					<button
-						type="button"
-						className="w-full py-3 text-sm text-muted hover:text-fg disabled:opacity-50"
-						onClick={() => fetchNextPage()}
-						disabled={isFetchingNextPage}
-					>
-						{isFetchingNextPage ? "Loading…" : "Load more"}
-					</button>
-				) : null}
+				{loadMore}
 			</div>
 		</div>
 	);
@@ -326,7 +340,7 @@ export function CollectionList({
 			preset={preset}
 			selectedCategory={selectedCategory}
 			activeFilters={activeFilters}
-			onSelectCategory={setSelectedCategory}
+			onSelectCategory={selectCategory}
 			onToggleFilter={toggleFilter}
 			onClearFilters={clearFilters}
 			searchResults={searchResults}
@@ -337,6 +351,9 @@ export function CollectionList({
 			// reachable exactly as it does on the mailbox route (#212). The
 			// results panel stays for the typing/uncommitted state only.
 			searchResultsInBody
+			loadMore={loadMore}
+			spamOffer={spamOffer}
+			refreshControl={refreshControl}
 		>
 			<ThreadListInteraction
 				selectedMessageId={selectedMessageId}
@@ -347,19 +364,19 @@ export function CollectionList({
 				commandsRef={commandsRef}
 				onTriageContextChange={onTriageContextChange}
 			>
-				<MessageListPane
+				<CollectionMessageListPane
 					listTitle={title}
 					sections={[{ id: "collection", threads: rows }]}
 					flatList
 					hideHeader
-					listState={chrome.searchResults ? "ready" : listState}
+					listState={listState}
 					listFilter={listFilter}
 					// A collection spans accounts and folders, so it is never "this
 					// mailbox". It names itself.
 					listScopeLabel={title}
 					// The typed tokens narrow the list too, but `listFilter` already
 					// names them, and a headline saying one narrowing twice reads as two.
-					searchQuery={typedFreeText || undefined}
+					searchQuery={searchText || undefined}
 					errorMessage={isError ? formatErrorMessage(error) : undefined}
 					onRetry={() => refetch()}
 					onReportError={handleReportError}
@@ -367,10 +384,7 @@ export function CollectionList({
 					onSelectThread={openRow}
 					isDesktop={isDesktop}
 					selectionBar={<ThreadListSelectionBar title={title} />}
-					listBody={
-						chrome.searchResults ??
-						(listState === "ready" ? listBody : undefined)
-					}
+					listBody={isFirstSync ? <ListSyncing sync={sync} /> : listBody}
 				/>
 				<CollectionWizardHost rows={rows} verb={wizard.verb} />
 			</ThreadListInteraction>

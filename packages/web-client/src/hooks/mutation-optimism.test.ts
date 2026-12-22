@@ -1,7 +1,7 @@
 /**
  * The mutation hooks behind delete, move, star and mark-read all make the same
  * promise: the list changes the moment the user acts, every listing that shows
- * the row changes with it — including the unified one the daily brief reads
+ * the row changes with it — including the unified one the unified inbox reads
  * (#140, #149) — and a server refusal puts the row back and says so.
  *
  * These mount the real hooks against a real QueryClient, so the optimistic
@@ -45,12 +45,12 @@ const inboxKey = threadOperationsListThreadsQueryKey({
 const sentKey = threadOperationsListThreadsQueryKey({
 	path: { mailboxId: SENT },
 });
-const briefKey = unifiedThreadOperationsListAllThreadsQueryKey();
+const unifiedKey = unifiedThreadOperationsListAllThreadsQueryKey();
 
 const seed = (dom: DomHarness): void => {
 	dom.queryClient.setQueryData(inboxKey, { items: [inboxRow] });
 	dom.queryClient.setQueryData(sentKey, { items: [sentRow] });
-	dom.queryClient.setQueryData(briefKey, { items: [inboxRow, sentRow] });
+	dom.queryClient.setQueryData(unifiedKey, { items: [inboxRow, sentRow] });
 };
 
 const rows = (
@@ -100,7 +100,7 @@ afterEach(() => {
 });
 
 describe("deleting from a listing", () => {
-	it("removes the row from its mailbox and from the brief at once", async () => {
+	it("removes the row from its mailbox and from the unified inbox at once", async () => {
 		const hook = mountHook(() => useDeleteMessages({ mailboxId: INBOX }));
 
 		hook.current().deleteMessages(
@@ -113,7 +113,7 @@ describe("deleting from a listing", () => {
 		await dom().flush();
 
 		assert.deepEqual(ids(dom(), inboxKey), []);
-		assert.deepEqual(ids(dom(), briefKey), ["msg-2"]);
+		assert.deepEqual(ids(dom(), unifiedKey), ["msg-2"]);
 	});
 
 	it("tells the caller the row is gone so it can leave the open thread", async () => {
@@ -184,7 +184,7 @@ describe("deleting from a listing", () => {
 		await dom().flush();
 
 		assert.deepEqual(ids(dom(), inboxKey), ["msg-1"]);
-		assert.deepEqual(ids(dom(), briefKey), ["msg-1", "msg-2"]);
+		assert.deepEqual(ids(dom(), unifiedKey), ["msg-1", "msg-2"]);
 		assert.match(dom().text(), /Couldn't delete this message/);
 	});
 

@@ -2,7 +2,7 @@
  * useThreadActions — the reading pane's verbs for one open thread.
  *
  * Delete, move and star, over the same mutation hooks the mailbox list uses.
- * The mailbox view keys them by its route; the brief and Flagged are
+ * The mailbox view keys them by its route; the unified inbox and Flagged are
  * cross-account, so they key by the open thread's own `mailboxId` /
  * `accountId` (#149).
  *

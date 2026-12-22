@@ -20,7 +20,7 @@
  * | `account:`             | —                  |
  *
  * A token an engine has no parameter for is applied client-side over the rows
- * that engine returned (`matchesSearchTokens` in `lib/brief.ts`), never dropped.
+ * that engine returned (`matchesSearchTokens` in `lib/thread-rows.ts`), never dropped.
  *
  * `in:<mailbox>` and `account:<name>` resolve against a name index the caller
  * supplies via `SearchTokenContext` (built from the loaded mailboxes/accounts —
@@ -30,12 +30,12 @@
  * vocabulary, so `category:nonsense` stays free text too.
  *
  * Token names are case-insensitive. Terms are cut from the query by
- * `search-query-words.ts` in the kit, which the brief's chips also write and
- * remove terms with, so a quoted value is one term to both.
+ * `search-query-words.ts` in the kit, which is also what removes a term, so a
+ * quoted value is one term to both.
  *
  * Pure functions only: no React, no fetch — the name index is injected, not
  * fetched here. `MailListHeader` renders the chips and the callers that issue
- * search requests (`MailboxPane`, `DailyBrief`, `CollectionList`) apply the
+ * search requests (`MailboxPane`, `useCollectionList`) apply the
  * parsed tokens to the params each engine's API actually supports.
  */
 

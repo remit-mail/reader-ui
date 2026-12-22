@@ -87,6 +87,7 @@ const openMail = async (t: TestContext, entry = "/mail/label/label-3") => {
 	});
 	const server = {
 		folders,
+		inboxUnread: 1,
 		/** Whether the sidebar's second page fails. */
 		failing: false,
 		syncPhase: "complete" as RemitImapSyncPhase,
@@ -134,7 +135,10 @@ const openMail = async (t: TestContext, entry = "/mail/label/label-3") => {
 		if (path.endsWith("/sync"))
 			return { triggered: true, requestedAt: Date.now() };
 		if (path === "/threads" || path === "/threads/thread-1/messages")
-			return { items: [message], count: 1 };
+			return {
+				items: [message],
+				count: url.includes("muted=false") ? server.inboxUnread : 1,
+			};
 		if (path === "/messages/message-1")
 			return {
 				message: { messageId: "message-1", mailboxId: "inbox-1" },
@@ -333,8 +337,10 @@ test("a folder's unread number follows the next finished round", async (t) => {
 
 	await t.test("when mail is read on another device", async () => {
 		saveUnread(4);
+		server.inboxUnread = 3;
 		await round();
 		assert.equal(row("work-1"), "Work4");
+		assert.equal(row("inbox"), "Unified inbox3");
 		assert.equal(loads(), before + 1);
 	});
 

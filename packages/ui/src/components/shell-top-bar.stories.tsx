@@ -72,7 +72,7 @@ const Bar = ({
 };
 
 /**
- * The daily brief's state: search unscoped, nothing narrowing it, and the only
+ * The unified inbox's state: search unscoped, nothing narrowing it, and the only
  * placeholder allowed to claim it searches all mail — which it genuinely does,
  * across every folder of every account.
  */
@@ -83,7 +83,7 @@ export const Unscoped: Story = {
 /**
  * A narrowing scope in the bar, tinted to mark it as the view the user is in
  * rather than a filter they typed. Removing it widens the search again — a
- * navigation back to the brief, not an edit of the text, because the chip
+ * navigation back to the unified inbox, not an edit of the text, because the chip
  * mirrors the route. The placeholder narrows with the chip.
  */
 export const Scoped: Story = {

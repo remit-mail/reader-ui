@@ -6,9 +6,9 @@ import { useIntelligenceDrawer } from "./useIntelligenceDrawer";
 /**
  * Which surface intelligence has for the open thread: the rail from 1280 up,
  * the drawer below that, where the reading pane is mounted and the rail has no
- * room. Every list pane asks this the same way — the brief and Flagged read the
- * rail's own gate as the answer for both tiers and offered a disabled control
- * with nothing behind it between 1024 and 1280 (#817).
+ * room. Every list pane asks this the same way — the unified inbox and Flagged
+ * read the rail's own gate as the answer for both tiers and offered a disabled
+ * control with nothing behind it between 1024 and 1280 (#817).
  */
 export interface IntelligenceSurface extends IntelligenceCommands {
 	/** There is a thread to say anything about, so the toolbar's control acts. */

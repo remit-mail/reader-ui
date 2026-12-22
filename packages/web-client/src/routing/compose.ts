@@ -13,7 +13,7 @@ import { useRetainOpenPanels } from "./fragment";
  * same route rather than a child of it, so adopting the id the first autosave
  * creates rewrites the address without unmounting the composer.
  */
-const BRIEF_COMPOSE = "/mail/brief/compose/{-$outboxMessageId}" as const;
+const INBOX_COMPOSE = "/mail/inbox/compose/{-$outboxMessageId}" as const;
 const FLAGGED_COMPOSE = "/mail/flagged/compose/{-$outboxMessageId}" as const;
 const OUTBOX_COMPOSE = "/mail/outbox/compose/{-$outboxMessageId}" as const;
 const MAILBOX_COMPOSE = "/mail/$mailboxId/compose/{-$outboxMessageId}" as const;
@@ -27,12 +27,12 @@ const LABEL_COMPOSE =
  * A path matches one list at a time, so at most one of these answers.
  */
 function useComposeParams(): { outboxMessageId?: string } | undefined {
-	const brief = useParams({ from: BRIEF_COMPOSE, shouldThrow: false });
+	const inbox = useParams({ from: INBOX_COMPOSE, shouldThrow: false });
 	const flagged = useParams({ from: FLAGGED_COMPOSE, shouldThrow: false });
 	const outbox = useParams({ from: OUTBOX_COMPOSE, shouldThrow: false });
 	const mailbox = useParams({ from: MAILBOX_COMPOSE, shouldThrow: false });
 	const label = useParams({ from: LABEL_COMPOSE, shouldThrow: false });
-	return brief ?? flagged ?? outbox ?? mailbox ?? label;
+	return inbox ?? flagged ?? outbox ?? mailbox ?? label;
 }
 
 /**
@@ -60,7 +60,7 @@ export function useComposeDraftId(): string | undefined {
 
 interface ComposeNavigation {
 	/** Which list's compose route, and the draft segment under it. */
-	to: typeof BRIEF_COMPOSE | typeof FLAGGED_COMPOSE | typeof OUTBOX_COMPOSE;
+	to: typeof INBOX_COMPOSE | typeof FLAGGED_COMPOSE | typeof OUTBOX_COMPOSE;
 	params: { outboxMessageId: string | undefined };
 }
 
@@ -75,15 +75,15 @@ interface LabelComposeNavigation {
 }
 
 /**
- * Where compose opens: the list being browsed, or the brief.
+ * Where compose opens: the list being browsed, or the unified inbox.
  *
- * Every case lands on a composer. The brief is the fallback rather than a
- * refusal because it always exists and always mounts the surface, so the two
- * addresses that name no folder — `/mail` on its way to the brief, and a folder
- * route in the frame before its id resolves — open a composer instead of
- * explaining why they cannot. A press that reports rather than writes is the
- * dead button this change deletes, and neither case has anything to report:
- * a message needs no folder to be written in.
+ * Every case lands on a composer. The unified inbox is the fallback rather than
+ * a refusal because it always exists and always mounts the surface, so the two
+ * addresses that name no folder — `/mail` on its way to the unified inbox, and
+ * a folder route in the frame before its id resolves — open a composer instead
+ * of explaining why they cannot. A press that reports rather than writes is the
+ * dead button this change deletes, and neither case has anything to report: a
+ * message needs no folder to be written in.
  */
 function composeTarget(
 	{ list, mailboxId, labelId }: BrowsedList,
@@ -97,7 +97,7 @@ function composeTarget(
 		return { to: MAILBOX_COMPOSE, params: { mailboxId, outboxMessageId } };
 	if (list === "label" && labelId)
 		return { to: LABEL_COMPOSE, params: { labelId, outboxMessageId } };
-	return { to: BRIEF_COMPOSE, params: { outboxMessageId } };
+	return { to: INBOX_COMPOSE, params: { outboxMessageId } };
 }
 
 /**
@@ -185,9 +185,9 @@ export function useAdoptComposeDraft(): (outboxMessageId: string) => void {
  * do nothing at all, because the entry behind it is the list they are already
  * looking at.
  *
- * Every branch leaves, the brief included. Leaving is what the reader asked
- * for, so a case this cannot name has to put them somewhere real rather than
- * return and strand them inside a surface they just dismissed.
+ * Every branch leaves, the unified inbox included. Leaving is what the reader
+ * asked for, so a case this cannot name has to put them somewhere real rather
+ * than return and strand them inside a surface they just dismissed.
  */
 export function useCloseCompose(): () => void {
 	return useNavigateToBrowsedList();

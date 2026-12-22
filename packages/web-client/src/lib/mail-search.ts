@@ -14,12 +14,12 @@ import { wizardEntryValue, wizardStepValue } from "../routing/wizard-history";
 const listSearch = z.object({ q: z.string().optional() });
 
 /**
- * The brief's open thread and the message inside it are path segments
- * (`/mail/brief/<thread>/<message>`), so the query carries nothing but the
+ * The unified inbox's open thread and the message inside it are path segments
+ * (`/mail/inbox/<thread>/<message>`), so the query carries nothing but the
  * search. An old link's selection params are dropped here, which is what
  * "tolerated and ignored" means.
  */
-export const briefSearchSchema = listSearch.extend({});
+export const inboxSearchSchema = listSearch.extend({});
 
 /** The same, for `/mail/flagged/<thread>/<message>`. */
 export const flaggedSearchSchema = listSearch.extend({});
@@ -42,10 +42,10 @@ export const outboxSearchSchema = listSearch.extend({});
 export const mailboxSearchSchema = listSearch.extend({});
 
 /**
- * `/mail` itself only redirects to the brief, so it accepts what the brief
- * accepts and hands it straight on.
+ * `/mail` itself only redirects to the unified inbox, so it accepts what the
+ * unified inbox accepts and hands it straight on.
  */
-export const mailIndexSearchSchema = briefSearchSchema;
+export const mailIndexSearchSchema = inboxSearchSchema;
 
 /**
  * The `/mail` layout's own search: the query, plus the selection wizard's step
@@ -60,7 +60,7 @@ export const mailSearchSchema = listSearch.extend({
 
 /** Every list's schema, by the path it validates. */
 export const mailListSearchSchemas = {
-	"/mail/brief": briefSearchSchema,
+	"/mail/inbox": inboxSearchSchema,
 	"/mail/flagged": flaggedSearchSchema,
 	"/mail/outbox": outboxSearchSchema,
 	"/mail/$mailboxId": mailboxSearchSchema,
@@ -79,7 +79,7 @@ export const withoutComposeSeed = (
 };
 
 export const replySearchSchemas = {
-	brief: briefSearchSchema.extend(composeSeedSearch.shape),
+	inbox: inboxSearchSchema.extend(composeSeedSearch.shape),
 	flagged: flaggedSearchSchema.extend(composeSeedSearch.shape),
 	mailbox: mailboxSearchSchema.extend(composeSeedSearch.shape),
 	label: labelSearchSchema.extend(composeSeedSearch.shape),

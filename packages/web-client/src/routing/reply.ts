@@ -25,8 +25,8 @@ const replyModeSchema = z.enum(replyModes);
  * the id it created while the reader is mid-sentence, and a child route would
  * unmount the composer to record it.
  */
-const BRIEF_REPLY =
-	"/mail/brief/$threadId/$messageId/$mode/{-$outboxMessageId}" as const;
+const INBOX_REPLY =
+	"/mail/inbox/$threadId/$messageId/$mode/{-$outboxMessageId}" as const;
 const FLAGGED_REPLY =
 	"/mail/flagged/$threadId/$messageId/$mode/{-$outboxMessageId}" as const;
 const MAILBOX_REPLY =
@@ -76,19 +76,19 @@ interface ReplyParams {
  * A path matches one list at a time, so at most one of these answers.
  */
 function useReplyParams(): ReplyParams | undefined {
-	const brief = useParams({ from: BRIEF_REPLY, shouldThrow: false });
+	const inbox = useParams({ from: INBOX_REPLY, shouldThrow: false });
 	const flagged = useParams({ from: FLAGGED_REPLY, shouldThrow: false });
 	const mailbox = useParams({ from: MAILBOX_REPLY, shouldThrow: false });
 	const label = useParams({ from: LABEL_REPLY, shouldThrow: false });
-	return brief ?? flagged ?? mailbox ?? label;
+	return inbox ?? flagged ?? mailbox ?? label;
 }
 
 function useReplySeed(): string | undefined {
-	const brief = useSearch({ from: BRIEF_REPLY, shouldThrow: false });
+	const inbox = useSearch({ from: INBOX_REPLY, shouldThrow: false });
 	const flagged = useSearch({ from: FLAGGED_REPLY, shouldThrow: false });
 	const mailbox = useSearch({ from: MAILBOX_REPLY, shouldThrow: false });
 	const label = useSearch({ from: LABEL_REPLY, shouldThrow: false });
-	return (brief ?? flagged ?? mailbox ?? label)?.body;
+	return (inbox ?? flagged ?? mailbox ?? label)?.body;
 }
 
 const seededSearch =
@@ -138,7 +138,7 @@ export function useIsReplying(): boolean {
 }
 
 interface ReplyNavigation {
-	to: typeof BRIEF_REPLY | typeof FLAGGED_REPLY;
+	to: typeof INBOX_REPLY | typeof FLAGGED_REPLY;
 	params: ReplyTarget & { outboxMessageId: string | undefined };
 }
 
@@ -161,9 +161,9 @@ interface LabelReplyNavigation {
 /**
  * Where a reply opens: under the message, in the list the reader is browsing.
  *
- * The brief is the fallback for the reason compose falls back to it — it always
- * exists and always mounts the conversation — so the frame before a folder id
- * resolves opens a composer rather than reporting that it cannot.
+ * The unified inbox is the fallback for the reason compose falls back to it —
+ * it always exists and always mounts the conversation — so the frame before a
+ * folder id resolves opens a composer rather than reporting that it cannot.
  */
 function replyTarget(
 	{ list, mailboxId, labelId }: BrowsedList,
@@ -182,7 +182,7 @@ function replyTarget(
 			to: LABEL_REPLY,
 			params: { ...target, labelId, outboxMessageId },
 		};
-	return { to: BRIEF_REPLY, params: { ...target, outboxMessageId } };
+	return { to: INBOX_REPLY, params: { ...target, outboxMessageId } };
 }
 
 /**
@@ -348,7 +348,7 @@ export function useCloseReply(): () => void {
 			return;
 		}
 		navigate({
-			to: "/mail/brief/$threadId/$messageId",
+			to: "/mail/inbox/$threadId/$messageId",
 			params: message,
 			search,
 			hash,

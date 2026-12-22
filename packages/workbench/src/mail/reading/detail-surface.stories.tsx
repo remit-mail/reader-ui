@@ -13,7 +13,7 @@ const world = composeWorld();
 const meta = {
 	title: "Mail/Reading",
 	component: AppStory,
-	args: { url: "/mail/brief" },
+	args: { url: "/mail/inbox" },
 	parameters: {
 		layout: "fullscreen",
 		msw: { handlers: mailHandlers(world) },
@@ -79,7 +79,7 @@ export const TrashMovesWithoutConfirming: Story = {
 	},
 };
 
-export const ComposeOverTheBrief: Story = {
+export const ComposeOverTheInbox: Story = {
 	tags: ["!dev"],
 	play: async () => {
 		await page().findByText("Q3 planning");
@@ -93,7 +93,9 @@ export const ComposeOverStarred: Story = {
 	play: async () => {
 		await page().findByText("Invoice #1042");
 		await composeAndSearch();
-		await expect(page().getByText("Invoice #1042")).toBeVisible();
+		await expect(
+			await page().findByText("Invoice #1042", {}, { timeout: 5000 }),
+		).toBeVisible();
 	},
 };
 

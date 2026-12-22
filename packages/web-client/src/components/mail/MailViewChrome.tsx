@@ -12,10 +12,6 @@
  * affordance want the same row above the list, so only one of them is up at a
  * time. The selection state is held here and survives, so clearing the query
  * restores the sheet exactly as it was.
- *
- * The daily brief composes the same three parts itself — provider, header,
- * sheet — around the kit `BriefSections`, whose sheet reports the selection and
- * flattens the sections when the brief is scoped to one category.
  */
 import {
 	FilterPanelProvider,
@@ -26,6 +22,7 @@ import {
 } from "@remit/ui";
 import type { ReactNode } from "react";
 import { useMailContext } from "../../lib/mail-context";
+import type { SpamOffer } from "../../lib/spam-offer";
 import { MailListHeader } from "./MailListHeader";
 
 interface MailViewChromeProps {
@@ -37,7 +34,6 @@ interface MailViewChromeProps {
 	activeFilters: ReadonlySet<string>;
 	onSelectCategory: (id: string) => void;
 	onToggleFilter: (id: string) => void;
-	onSelectSource?: (id: string) => void;
 	onClearFilters: () => void;
 	/** The list body (sections / virtualized rows) rendered inside the expando. */
 	children: ReactNode;
@@ -58,6 +54,10 @@ interface MailViewChromeProps {
 	searchResultsInBody?: boolean;
 	/** The view's own refresh control, scoped to the account it shows. */
 	refreshControl?: ReactNode;
+	/** The control for the next page of a search's matches; see `MailListHeader`. */
+	loadMore?: ReactNode;
+	/** The spam a search held out; see `MailListHeader`. */
+	spamOffer?: SpamOffer;
 }
 
 export function MailViewChrome({
@@ -68,7 +68,6 @@ export function MailViewChrome({
 	activeFilters,
 	onSelectCategory,
 	onToggleFilter,
-	onSelectSource,
 	onClearFilters,
 	children,
 	footer,
@@ -78,6 +77,8 @@ export function MailViewChrome({
 	searchResultsLabel,
 	searchResultsInBody,
 	refreshControl,
+	loadMore,
+	spamOffer,
 }: MailViewChromeProps) {
 	// A query owns the pane: the filter chrome and the search's own affordance
 	// narrow the same list from the same place, so the filter sheet stands down
@@ -89,11 +90,9 @@ export function MailViewChrome({
 	const filterConfig: Omit<FilterSheetProps, "children"> = {
 		categories: preset.categories,
 		filters: preset.filters,
-		sources: preset.sources,
 		selectedCategory,
 		activeFilters,
 		onSelectCategory,
-		onSelectSource,
 		onToggleFilter,
 		onClear: onClearFilters,
 	};
@@ -111,6 +110,8 @@ export function MailViewChrome({
 				searchResultsLabel={searchResultsLabel}
 				searchResultsInBody={searchResultsInBody}
 				refreshControl={refreshControl}
+				loadMore={loadMore}
+				spamOffer={spamOffer}
 			>
 				{/* One shell either way: the children's parent must not change when a
 				    query starts, or everything under it — including the header's own

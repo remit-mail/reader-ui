@@ -7,7 +7,7 @@ export type RefreshControlState = "idle" | "refreshing" | "success" | "error";
 export interface RefreshButtonProps {
 	state: RefreshControlState;
 	onRefresh: () => void;
-	/** What this refreshes, e.g. "Refresh inbox", "Refresh daily brief". Also the
+	/** What this refreshes, e.g. "Refresh inbox", "Refresh unified inbox". Also the
 	 * retry action's name while `state` is "error". */
 	label: string;
 	/** What failed and the likely fix, shown as the tooltip and appended to the
@@ -26,7 +26,7 @@ export interface RefreshButtonProps {
 }
 
 /**
- * The one refresh control, shared by the inbox header, the daily brief header
+ * The one refresh control, shared by the inbox header, the unified inbox header
  * and the shell's global refresh — three call sites, one affordance. States:
  *
  * - idle: a plain refresh glyph, optionally carrying the "new mail" dot.

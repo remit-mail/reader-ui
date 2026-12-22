@@ -65,8 +65,8 @@ function rovingItems(
  *
  * Items are discovered by querying the DOM rather than threading an index
  * through every component that renders one: the nav sidebar builds its entries
- * across collapsible per-account subsections, and the brief's rows come from a
- * consumer-supplied row component, so neither has a flat array to index into.
+ * across collapsible per-account subsections, so it has no flat array to index
+ * into.
  *
  * A handled key stops propagating, so a window-level keyboard layer above the
  * group does not act on the same press. Only the bare keys are handled — a

@@ -3,12 +3,12 @@
  * (#817).
  *
  * The shell mounts the reading pane from 1024px and the intelligence rail only
- * from 1280px. The brief and Flagged read the rail's gate as the answer for
- * both, so between the two the toolbar's control rendered greyed out with no
- * drawer behind it, and the authenticity banner's "Why?" was never wired at
- * all — the DKIM explanation was unreachable on the brief at every desktop
- * width. Only the mailbox was ever fixed (#744), which is what left three
- * copies of one rule to drift apart.
+ * from 1280px. The unified inbox and Flagged read the rail's gate as the answer
+ * for both, so between the two the toolbar's control rendered greyed out with
+ * no drawer behind it, and the authenticity banner's "Why?" was never wired at
+ * all — the DKIM explanation was unreachable on the unified inbox at every
+ * desktop width. Only the mailbox was ever fixed (#744), which is what left
+ * three copies of one rule to drift apart.
  *
  * Mounted in the real `AppShellSlotted`, seeded at 1100px: which panes this
  * width has is the shell's own answer here, not a stub's.
@@ -27,7 +27,11 @@ import {
 	RouterProvider,
 } from "@tanstack/react-router";
 import { type ComponentType, createElement, type ReactNode } from "react";
-import { STARRED } from "../../lib/collection-criteria";
+import {
+	STARRED,
+	type ThreadCollection,
+	UNIFIED_INBOX,
+} from "../../lib/collection-criteria";
 import { type OpenThreadPath, useOpenThreadPath } from "../../routing";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
@@ -43,7 +47,6 @@ import {
 	THREAD_ID,
 } from "../../test-support/intelligence-surface";
 import { ComposeProvider } from "../compose/ComposeProvider";
-import { BriefPane } from "./BriefPane";
 import { CollectionPane } from "./CollectionPane";
 
 /** Below the rail's 1280px gate, above the reading pane's 1024px one. */
@@ -105,24 +108,21 @@ interface PaneUnderTest {
 	Reading: ComponentType;
 }
 
+const pane = (
+	name: string,
+	segment: string,
+	collection: ThreadCollection,
+): PaneUnderTest => ({
+	name,
+	segment,
+	Provider: (props) =>
+		createElement(CollectionPane, { ...props, collection, title: name }),
+	Reading: CollectionPane.Reading,
+});
+
 const panes: PaneUnderTest[] = [
-	{
-		name: "the brief",
-		segment: "brief",
-		Provider: BriefPane,
-		Reading: BriefPane.Reading,
-	},
-	{
-		name: "Flagged",
-		segment: "flagged",
-		Provider: (props) =>
-			createElement(CollectionPane, {
-				...props,
-				collection: STARRED,
-				title: "Starred",
-			}),
-		Reading: CollectionPane.Reading,
-	},
+	pane("Unified inbox", "inbox", UNIFIED_INBOX),
+	pane("Starred", "flagged", STARRED),
 ];
 
 const testRouter = (pane: PaneUnderTest): AnyRouter => {

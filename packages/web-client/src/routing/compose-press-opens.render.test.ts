@@ -5,7 +5,7 @@
  * a folder list still loading, or an account with no folders at all, left the
  * button doing nothing but complaining. A message needs no folder to be written
  * in now, so there is nothing left to refuse — including from `/mail` itself,
- * which names no list because it is on its way to the brief.
+ * which names no list because it is on its way to the unified inbox.
  *
  * Closing has the same shape from the other side. Leaving is what the reader
  * asked for, so every branch leaves rather than stranding them inside a surface
@@ -65,7 +65,7 @@ const RootLayout = () =>
 /**
  * The real shape: the lists are siblings under `/mail`, and compose is a child
  * of each. `/mail` itself matches no list, which is the address the redirect to
- * the brief passes through.
+ * the unified inbox passes through.
  */
 const routerAt = (href: string): AnyRouter => {
 	const rootRoute = createRootRoute({ component: RootLayout });
@@ -75,9 +75,9 @@ const routerAt = (href: string): AnyRouter => {
 		validateSearch: (search: Record<string, unknown>) => search,
 		component: Outlet,
 	});
-	const briefRoute = createRoute({
+	const inboxRoute = createRoute({
 		getParentRoute: () => mailRoute,
-		path: "/brief",
+		path: "/inbox",
 		component: Outlet,
 	});
 	const mailboxRoute = createRoute({
@@ -87,9 +87,9 @@ const routerAt = (href: string): AnyRouter => {
 	});
 	const routeTree = rootRoute.addChildren([
 		mailRoute.addChildren([
-			briefRoute.addChildren([
+			inboxRoute.addChildren([
 				createRoute({
-					getParentRoute: () => briefRoute,
+					getParentRoute: () => inboxRoute,
 					path: "/compose/{-$outboxMessageId}",
 					component: () => null,
 				}),
@@ -129,12 +129,12 @@ const press = async (mounted: DomHarness, label: string): Promise<void> => {
 
 describe("a compose press always opens a composer", () => {
 	it("opens on the list being browsed", async () => {
-		const router = routerAt("/mail/brief");
+		const router = routerAt("/mail/inbox");
 		const mounted = await mount(router);
 
 		await press(mounted, "Compose");
 
-		assert.equal(router.state.location.pathname, "/mail/brief/compose");
+		assert.equal(router.state.location.pathname, "/mail/inbox/compose");
 	});
 
 	it("opens on the folder being browsed", async () => {
@@ -146,15 +146,16 @@ describe("a compose press always opens a composer", () => {
 		assert.equal(router.state.location.pathname, `/mail/${MAILBOX_ID}/compose`);
 	});
 
-	// The address the redirect to the brief passes through. It names no list, and
-	// the press still has to write a message rather than report that it cannot.
+	// The address the redirect to the unified inbox passes through. It names no
+	// list, and the press still has to write a message rather than report that it
+	// cannot.
 	it("opens from an address that names no list at all", async () => {
 		const router = routerAt("/mail");
 		const mounted = await mount(router);
 
 		await press(mounted, "Compose");
 
-		assert.equal(router.state.location.pathname, "/mail/brief/compose");
+		assert.equal(router.state.location.pathname, "/mail/inbox/compose");
 	});
 });
 
@@ -174,6 +175,6 @@ describe("closing compose always leaves", () => {
 
 		await press(mounted, "Close");
 
-		assert.equal(router.state.location.pathname, "/mail/brief");
+		assert.equal(router.state.location.pathname, "/mail/inbox");
 	});
 });

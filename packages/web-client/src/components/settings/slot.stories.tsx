@@ -54,7 +54,7 @@ export const UnknownSection: Story = {
 };
 
 export const AccountMenuListsHostSection: Story = {
-	args: { url: "/mail/brief", authProvider: signedInAs("alice@example.com") },
+	args: { url: "/mail/inbox", authProvider: signedInAs("alice@example.com") },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await userEvent.click(
@@ -72,7 +72,7 @@ export const AccountMenuListsHostSection: Story = {
 
 export const AccountMenuWithoutHostSections: Story = {
 	args: {
-		url: "/mail/brief",
+		url: "/mail/inbox",
 		authProvider: signedInAs("alice@example.com"),
 		settingsSlots: [],
 	},

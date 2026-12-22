@@ -2,10 +2,10 @@
 /**
  * The reply, reply-all or forward under a conversation opened from Starred.
  *
- * The same shape as the brief's: a child of the message so the source is the
- * address, the mode as one param rather than three literal routes, and the
- * draft as an optional segment so recording it does not unmount the composer.
- * The conversation reads it off the address and opens it at its head.
+ * The same shape as the unified inbox's: a child of the message so the source
+ * is the address, the mode as one param rather than three literal routes, and
+ * the draft as an optional segment so recording it does not unmount the
+ * composer. The conversation reads it off the address and opens it at its head.
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { replySearchSchemas } from "../../../../../lib/mail-search";

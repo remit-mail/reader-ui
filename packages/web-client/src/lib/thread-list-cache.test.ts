@@ -25,9 +25,9 @@ describe("threadListCacheKeys", () => {
 		]);
 	});
 
-	test("always includes the unified cross-account listing the daily brief reads", () => {
-		// #140: the brief kept its unread dot because the read mutation never
-		// reached this key. Every caller of the shared source now does.
+	test("always includes the unified cross-account listing the unified inbox reads", () => {
+		// #140: the unified inbox kept its unread dot because the read mutation
+		// never reached this key. Every caller of the shared source now does.
 		const keys = threadListCacheKeys(["mb1", "mb2"]);
 		assert.ok(
 			keys.some(
@@ -69,11 +69,11 @@ const thread = (
 		...overrides,
 	}) as RemitImapThreadMessageResponse;
 
-/** The single-shot page the daily brief and Flagged cache under the unified key. */
-const briefKey = unifiedThreadOperationsListAllThreadsQueryKey();
+/** The single-shot page the unified inbox and Flagged cache under the unified key. */
+const unifiedKey = unifiedThreadOperationsListAllThreadsQueryKey();
 
-/** The brief's search variant caches under the same key plus query options. */
-const briefSearchKey = unifiedThreadOperationsListAllThreadsQueryKey({
+/** The unified inbox's search variant caches under the same key plus query options. */
+const unifiedSearchKey = unifiedThreadOperationsListAllThreadsQueryKey({
 	query: { query: "invoice", limit: 50 },
 });
 
@@ -85,8 +85,10 @@ const mailboxKey = threadOperationsListThreadsQueryKey({
 
 const seed = () => {
 	const queryClient = new QueryClient();
-	queryClient.setQueryData(briefKey, { items: [thread({ messageId: "m1" })] });
-	queryClient.setQueryData(briefSearchKey, {
+	queryClient.setQueryData(unifiedKey, {
+		items: [thread({ messageId: "m1" })],
+	});
+	queryClient.setQueryData(unifiedSearchKey, {
 		items: [thread({ messageId: "m1" })],
 	});
 	queryClient.setQueryData(mailboxKey, {
@@ -96,47 +98,50 @@ const seed = () => {
 	return queryClient;
 };
 
-const briefItems = (queryClient: QueryClient, key: readonly unknown[]) =>
+const unifiedItems = (queryClient: QueryClient, key: readonly unknown[]) =>
 	queryClient.getQueryData<{ items: RemitImapThreadMessageResponse[] }>(key)
 		?.items ?? [];
 
-describe("mutating from the daily brief", () => {
-	test("patches the unified listing the brief reads, not only the mailbox list", () => {
+describe("mutating from the unified inbox", () => {
+	test("patches the unified listing the unified inbox reads, not only the mailbox list", () => {
 		const queryClient = seed();
 		patchThreadListQueries(queryClient, threadListCacheKeys(["mb1"]), (items) =>
 			items.map((item) => ({ ...item, isRead: true })),
 		);
-		assert.strictEqual(briefItems(queryClient, briefKey)[0].isRead, true);
-		assert.strictEqual(briefItems(queryClient, briefSearchKey)[0].isRead, true);
+		assert.strictEqual(unifiedItems(queryClient, unifiedKey)[0].isRead, true);
+		assert.strictEqual(
+			unifiedItems(queryClient, unifiedSearchKey)[0].isRead,
+			true,
+		);
 		const pages = queryClient.getQueryData<{
 			pages: Array<{ items: RemitImapThreadMessageResponse[] }>;
 		}>(mailboxKey);
 		assert.strictEqual(pages?.pages[0].items[0].isRead, true);
 	});
 
-	test("removes a deleted row from the brief's page", () => {
+	test("removes a deleted row from the unified inbox's page", () => {
 		const queryClient = seed();
 		patchThreadListQueries(queryClient, threadListCacheKeys(["mb1"]), (items) =>
 			items.filter((item) => item.messageId !== "m1"),
 		);
-		assert.deepStrictEqual(briefItems(queryClient, briefKey), []);
+		assert.deepStrictEqual(unifiedItems(queryClient, unifiedKey), []);
 	});
 
-	test("restores the brief's page when the mutation fails", () => {
+	test("restores the unified inbox's page when the mutation fails", () => {
 		const queryClient = seed();
 		const prefixes = threadListCacheKeys(["mb1"]);
 		const snapshot = snapshotThreadListQueries(queryClient, prefixes);
 		patchThreadListQueries(queryClient, prefixes, () => []);
 		restoreThreadListQueries(queryClient, snapshot);
-		assert.strictEqual(briefItems(queryClient, briefKey).length, 1);
-		assert.strictEqual(briefItems(queryClient, briefSearchKey).length, 1);
+		assert.strictEqual(unifiedItems(queryClient, unifiedKey).length, 1);
+		assert.strictEqual(unifiedItems(queryClient, unifiedSearchKey).length, 1);
 	});
 
-	test("invalidates the brief's listing so the next read refetches", () => {
+	test("invalidates the unified inbox's listing so the next read refetches", () => {
 		const queryClient = seed();
 		invalidateThreadListQueries(queryClient, threadListCacheKeys(["mb1"]));
 		assert.strictEqual(
-			queryClient.getQueryState(briefKey)?.isInvalidated,
+			queryClient.getQueryState(unifiedKey)?.isInvalidated,
 			true,
 		);
 		assert.strictEqual(

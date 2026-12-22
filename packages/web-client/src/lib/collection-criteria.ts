@@ -1,18 +1,18 @@
 /**
- * What a collection view — Starred or a label — asks `listAllThreads` for, and
- * what is left over.
+ * What a collection view — the unified inbox, Starred or a label — asks
+ * `listAllThreads` for, and what is left over.
  *
  * Every criterion the view offers — the category chip, the Unread and Has
  * attachment chips, and the `from:` / `subject:` / `category:` / `is:unread` /
- * `is:read` / `has:attachment` / `is:starred` tokens typed in the field — is a
- * field on the ThreadMessage row, so all of them travel as query parameters. A
- * criterion applied over the pages loaded so far is the defect this replaces: a
+ * `is:read` / `has:attachment` / `is:starred` / `account:` / `in:` / `before:` /
+ * `after:` tokens typed in the field — is a parameter of the listing, so all of
+ * them travel with it. A criterion applied over the pages loaded so far is the defect this replaces: a
  * starred collection is paged, so anything below the newest page was invisible
  * to it (#308, #1128).
  *
  * On Starred, `starred` is the view rather than a criterion: the request always
  * carries it, which is what makes `is:starred` a carried token instead of
- * residue. On a label it is a criterion like any other.
+ * residue. Elsewhere it is a criterion like any other.
  *
  * A chip beats a token where both set the same parameter — a control on screen
  * beats text in a field — and the overruled token drops to the residue, where
@@ -28,12 +28,18 @@ import {
 } from "./thread-search-tokens.js";
 
 /**
- * A list that spans accounts and folders, as the listing parameter that names
- * it: the starred mail, or one label's folders.
+ * A list that spans accounts, as the listing parameter that names it: the
+ * starred mail, one label's folders, or the unified inbox. The listing's own
+ * scope is the inbox of every account that is not muted, so the unified inbox
+ * only has to leave the muted senders out.
  */
-export type ThreadCollection = { starred: true } | { labelId: string };
+export type ThreadCollection =
+	| { starred: true }
+	| { labelId: string }
+	| { muted: false };
 
 export const STARRED: ThreadCollection = { starred: true };
+export const UNIFIED_INBOX: ThreadCollection = { muted: false };
 
 /**
  * The token parameters `listAllThreads` carries, which is every parameter it
@@ -49,6 +55,10 @@ export const COLLECTION_TOKEN_PARAMS: readonly ThreadSearchTokenParamName[] = [
 	"unread",
 	"starred",
 	"attachments",
+	"accountId",
+	"mailboxId",
+	"before",
+	"after",
 ];
 
 export interface CollectionRequest {
@@ -71,3 +81,34 @@ export const collectionCriteria = (
 	);
 	return { criteria: { ...params, ...chipParams }, residual };
 };
+
+/** The criteria a collection view narrows its listing by, all server-applied. */
+export interface CollectionCriteria extends ThreadSearchTokenParams {
+	/**
+	 * Free text, matched against subject, From and the body preview over the
+	 * whole collection.
+	 */
+	query?: string;
+}
+
+// The collection and `order` are the view itself, not a criterion, so they are
+// set last: no chip can widen the listing past the collection or reorder it.
+export const collectionQuery = (
+	collection: ThreadCollection,
+	criteria: CollectionCriteria,
+) => ({
+	...criteria,
+	...collection,
+	order: "desc" as const,
+});
+
+/** The count of a collection's unread mail, asked for without its rows. */
+export const collectionUnreadQuery = (
+	collection: ThreadCollection,
+	criteria: CollectionCriteria = {},
+) => ({
+	...collectionQuery(collection, criteria),
+	unread: true,
+	count: true,
+	results: false,
+});

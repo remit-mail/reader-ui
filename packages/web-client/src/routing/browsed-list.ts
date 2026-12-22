@@ -51,10 +51,10 @@ export function useOpensDetail(): boolean {
 /**
  * Back up to the list, leaving whatever it had open.
  *
- * A push, like the open was: leaving is a move the reader makes, and Back is how
- * they undo it. Every branch lands somewhere real — the brief is the fallback,
- * because a list this cannot name still has to put them on one rather than
- * strand them inside a surface they just dismissed.
+ * A push, like the open was: leaving is a move the reader makes, and Back is
+ * how they undo it. Every branch lands somewhere real — the unified inbox is
+ * the fallback, because a list this cannot name still has to put them on one
+ * rather than strand them inside a surface they just dismissed.
  */
 export function useNavigateToBrowsedList(): () => void {
 	const navigate = useNavigate();
@@ -85,6 +85,6 @@ export function useNavigateToBrowsedList(): () => void {
 			});
 			return;
 		}
-		navigate({ to: "/mail/brief", search, hash });
+		navigate({ to: "/mail/inbox", search, hash });
 	}, [navigate, retainPanels, list, mailboxId, labelId]);
 }

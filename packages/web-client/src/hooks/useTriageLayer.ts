@@ -7,8 +7,8 @@
  * registers the navigation and selection keys only while a list is serving
  * them, so with no list mounted Enter, Space and ⌘A stay with the browser.
  *
- * This lived inside `MailboxPane`, which is why the brief and Flagged had a
- * keyboard hint bar and no keyboard (#149). Every pane mounts it now.
+ * This lived inside `MailboxPane`, which is why the unified inbox and Flagged
+ * had a keyboard hint bar and no keyboard (#149). Every pane mounts it now.
  *
  * It is two hooks because a pane's verbs are aimed at the focused row: the
  * context comes first, the pane builds its handlers from it, and the keyboard

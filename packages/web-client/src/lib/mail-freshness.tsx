@@ -38,7 +38,7 @@ import {
  * `getSyncStatus` is a DDB read with no IMAP call and no queue write (see
  * typespec Sync Operations), so this is the cheap side of the refresh
  * feature — the once-a-minute check that decides whether anything is worth
- * surfacing, never a refetch of the mailbox or brief content itself.
+ * surfacing, never a refetch of a list's content itself.
  */
 export const FRESHNESS_POLL_MS = 60_000;
 const REFRESH_POLL_MS = 2000;

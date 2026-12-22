@@ -37,16 +37,16 @@ export interface ThreadMutationContext {
 /**
  * Every cached thread listing the given mailboxes feed, as query-key prefixes:
  * each mailbox's list and search caches, plus the unified cross-account listing
- * that backs the daily brief and the Flagged view.
+ * that backs the unified inbox and the Flagged view.
  *
  * A thread-list mutation (mark read, star, delete, move) has to reach all of
  * them. When a hook hand-copies a subset, a view reading from a listing it
- * forgot serves a stale page until reload: the daily brief kept its unread dot
- * after a message was read because the read mutation patched the per-mailbox
- * caches but not the unified one (#140). This is the single source every
- * mutation hook resolves its keys from, so the set can never drift between them
- * (part of #149). React Query matches by prefix, so each key also covers its
- * option variants (order, pagination) without enumerating them.
+ * forgot serves a stale page until reload: the unified inbox kept its unread
+ * dot after a message was read because the read mutation patched the
+ * per-mailbox caches but not the unified one (#140). This is the single source
+ * every mutation hook resolves its keys from, so the set can never drift
+ * between them (part of #149). React Query matches by prefix, so each key also
+ * covers its option variants (order, pagination) without enumerating them.
  */
 export const threadListCacheKeys = (
 	mailboxIds: Iterable<string>,
@@ -85,7 +85,7 @@ export const snapshotThreadListQueries = (
 /**
  * Run `patchItems` over every cached listing under `prefixes`, whichever shape
  * each holds — the shape-tolerant `patchThreadListCache` covers both the
- * single-shot page (brief) and the infinite query (Flagged, mailbox list).
+ * single-shot page and the infinite query every list reads.
  */
 export const patchThreadListQueries = (
 	queryClient: QueryClient,

@@ -18,7 +18,9 @@ import { NavSidebar } from "@remit/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { useCollectionUnreadCount } from "../../hooks/useCollectionThreads";
 import { useFoldersByAccount } from "../../hooks/useSidebar";
+import { UNIFIED_INBOX } from "../../lib/collection-criteria";
 import { folderFailure, folderUnavailable } from "../../lib/folder-failure";
 import {
 	buildMailboxRoleMap,
@@ -163,6 +165,7 @@ export function MailSidebarAdapter({
 	const { labels, foldersByAccount, isPending, isError, refetch } =
 		useFoldersByAccount(accounts);
 	const navLabels = useMemo(() => toNavLabels(labels), [labels]);
+	const inboxUnseen = useCollectionUnreadCount(UNIFIED_INBOX);
 
 	const { data: outboxResponse } = useQuery(
 		outboxOperationsListOutboxMessagesOptions(),
@@ -239,10 +242,10 @@ export function MailSidebarAdapter({
 		children,
 		onClick,
 	}) => {
-		if (navId === "brief") {
+		if (navId === "inbox") {
 			return (
 				<NavLink
-					to="/mail/brief"
+					to="/mail/inbox"
 					search={{ q: undefined }}
 					activeOptions={{ includeSearch: false }}
 					onClick={() => onClick?.()}
@@ -366,6 +369,7 @@ export function MailSidebarAdapter({
 		<NavSidebar
 			accounts={navAccounts}
 			labels={navLabels}
+			inboxUnseen={inboxUnseen}
 			selectedNavId={selectedNavId}
 			onSelectNav={handleSelectNav}
 			linkComponent={linkComponent}

@@ -27,10 +27,9 @@ export interface MobileSearchViewProps {
 	 */
 	onCancel: () => void;
 	/**
-	 * The shared FilterSheet config (categories + Unread/Flagged/attachment, plus
-	 * the brief-only account source row), shown over the recent searches while the
-	 * field is empty. Feed it `briefFilterConfig(accounts)` or `inboxFilterConfig()`
-	 * from `filter-presets`. Omit to drop the filter chrome. A query supersedes it —
+	 * The shared FilterSheet config (categories + Unread/Flagged/attachment),
+	 * shown over the recent searches while the field is empty. Feed it
+	 * `inboxFilterConfig()` from `filter-presets`. Omit to drop the filter chrome. A query supersedes it —
 	 * see the component doc.
 	 */
 	filter?: Omit<FilterSheetProps, "children">;
@@ -56,6 +55,8 @@ export interface MobileSearchViewProps {
 	scope?: SearchScope;
 	/** "Make this a filter" affordance; see `SearchResultsProps`. */
 	makeFilter?: MakeFilterActionProps;
+	/** Stands under the results; see `SearchResultsProps`. */
+	footer?: ReactNode;
 	/** Completions for what is being typed; see `SearchChipInput`. */
 	suggest?: SearchFieldSuggest;
 	/**
@@ -73,8 +74,8 @@ export interface MobileSearchViewProps {
  * query and dismisses the takeover (the bar's own inline clear is suppressed so
  * there is exactly one X). Below the bar the shared `SearchResults` body rides
  * inside the shared `FilterSheet` (the
- * same categories, Unread/Flagged/attachment toggles, and brief-only account row
- * the inboxes use); pass no `filter` to drop the chrome. Desktop reuses the same
+ * same categories, Unread/Flagged/attachment toggles the
+ * inboxes use); pass no `filter` to drop the chrome. Desktop reuses the same
  * `SearchResults` body in the list pane. Presentational and prop-driven.
  *
  * A query supersedes the filter row. The two narrow the same list by the same
@@ -105,6 +106,7 @@ export function MobileSearchView({
 	onRemoveChip,
 	scope,
 	makeFilter,
+	footer,
 	suggest,
 	suggestList,
 }: MobileSearchViewProps) {
@@ -119,6 +121,7 @@ export function MobileSearchView({
 			tokens={tokens}
 			scope={scope}
 			makeFilter={makeFilter}
+			footer={footer}
 		/>
 	);
 

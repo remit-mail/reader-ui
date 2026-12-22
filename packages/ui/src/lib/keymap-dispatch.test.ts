@@ -211,7 +211,6 @@ describe("dispatchKey — g … sequences", () => {
 	});
 
 	const seq: Array<[string, string]> = [
-		["b", "goBrief"],
 		["i", "goInbox"],
 		["s", "goSent"],
 		["f", "goFlagged"],

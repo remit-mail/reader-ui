@@ -3,13 +3,12 @@ import { Kbd } from "@remit/ui";
 export const sendersHelp = (
 	<div className="space-y-3">
 		<p>
-			<strong className="text-fg">VIP</strong> senders get priority surface in
-			the daily brief and notification escalation, even when an account is
-			quiet.
+			<strong className="text-fg">VIP</strong> senders get notification
+			escalation, even when an account is quiet.
 		</p>
 		<p>
 			<strong className="text-fg">Muted</strong> senders never notify and stay
-			out of the brief. Their mail still syncs and stays searchable.
+			out of the unified inbox. Their mail still syncs and stays searchable.
 		</p>
 		<p>
 			<strong className="text-fg">Blocked</strong> senders never load images and
@@ -36,7 +35,7 @@ export const accountsHelp = (
 		</p>
 		<p>
 			<strong className="text-fg">Muted</strong> accounts keep syncing but stay
-			out of the daily brief and unified counts.
+			out of the unified inbox and unified counts.
 		</p>
 	</div>
 );

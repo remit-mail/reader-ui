@@ -133,10 +133,10 @@ export const readTrashByAccount = (
  * and apart from an account that appoints no Trash at all, where the server
  * refuses the delete outright (#846).
  *
- * A map rather than a set of ids, because the brief and Flagged answer for
- * selections that span accounts (#855): "is this row in Trash" is a question
- * about the row's own account, and "does any Trash exist" has to be answerable
- * as "no" rather than as silence.
+ * A map rather than a set of ids, because the unified inbox and Flagged answer
+ * for selections that span accounts (#855): "is this row in Trash" is a
+ * question about the row's own account, and "does any Trash exist" has to be
+ * answerable as "no" rather than as silence.
  *
  * `hasAppointments` is data presence, never `!isLoading`. React Query v5
  * computes `isLoading` as `isPending && isFetching`, so an offline query is

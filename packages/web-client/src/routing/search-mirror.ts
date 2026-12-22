@@ -11,7 +11,7 @@ import { useIsReplying } from "./reply";
  * so the query lands on the list rather than on whatever is open below it.
  */
 export type SearchMirrorTarget =
-	| { to: "/mail/brief" | "/mail/flagged" | "/mail/outbox" }
+	| { to: "/mail/inbox" | "/mail/flagged" | "/mail/outbox" }
 	| { to: "/mail/$mailboxId"; params: { mailboxId: string } }
 	| { to: "/mail/label/$labelId"; params: { labelId: string } };
 
@@ -44,7 +44,7 @@ export type SearchMirrorTarget =
  * and by then the address is already the new one — so a debounce settling in
  * that window would fire a navigation to *this* list, superseding the load in
  * flight and replacing the entry the reader had just pushed. They would click
- * Inbox and land back on the brief.
+ * Inbox and land back on the unified inbox.
  *
  * When a query *goes* active it also closes the reading pane (#539): an open
  * message from the pre-search list is not meaningful in the search result set.

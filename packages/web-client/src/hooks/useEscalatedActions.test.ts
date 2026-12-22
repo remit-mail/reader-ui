@@ -21,7 +21,7 @@ describe("mailboxesTouchedBy", () => {
 		);
 	});
 
-	test("its cache keys reach the unified listing the daily brief reads", () => {
+	test("its cache keys reach the unified listing the unified inbox reads", () => {
 		const keys = threadListCacheKeys(
 			mailboxesTouchedBy({ kind: "delete" }, "mb1"),
 		);

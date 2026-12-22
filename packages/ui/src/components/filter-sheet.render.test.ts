@@ -16,12 +16,7 @@ const categories = [
 
 const filters = [
 	{ id: "unread", label: "Unread" },
-	{ id: "today", label: "Today" },
-];
-
-const sources = [
-	{ id: "all", label: "All", active: true },
-	{ id: "work", label: "work@acme.com", count: 12 },
+	{ id: "attachment", label: "Has attachment" },
 ];
 
 function render(overrides: Partial<FilterSheetProps> = {}): string {
@@ -29,11 +24,9 @@ function render(overrides: Partial<FilterSheetProps> = {}): string {
 		createElement(FilterSheet, {
 			categories,
 			filters,
-			sources,
 			selectedCategory: "all",
 			activeFilters: new Set<string>(),
 			onSelectCategory: () => undefined,
-			onSelectSource: () => undefined,
 			onToggleFilter: () => undefined,
 			onClear: () => undefined,
 			onExpandedChange: () => undefined,
@@ -52,16 +45,14 @@ describe("FilterSheet", () => {
 
 	it("collapsed does not render the filter rows", () => {
 		const html = render({ expanded: false });
-		assert.doesNotMatch(html, /work@acme\.com/);
-		assert.doesNotMatch(html, /Today/);
+		assert.doesNotMatch(html, /Has attachment/);
 	});
 
-	it("expanded renders category, filter, and source rows", () => {
+	it("expanded renders category and filter rows", () => {
 		const html = render({ expanded: true });
 		assert.match(html, /aria-label="Collapse filters"/);
 		assert.match(html, /Personal/);
-		assert.match(html, /Today/);
-		assert.match(html, /work@acme\.com/);
+		assert.match(html, /Has attachment/);
 	});
 
 	it("renders a clear control when a filter is active", () => {
@@ -83,11 +74,9 @@ describe("FilterSheet under a FilterPanelProvider", () => {
 				createElement(FilterSheet, {
 					categories,
 					filters,
-					sources,
 					selectedCategory: "all",
 					activeFilters: new Set<string>(),
 					onSelectCategory: () => undefined,
-					onSelectSource: () => undefined,
 					onToggleFilter: () => undefined,
 					onClear: () => undefined,
 					...overrides,
@@ -107,7 +96,7 @@ describe("FilterSheet under a FilterPanelProvider", () => {
 
 	it("starts collapsed even where a nearer component asks to be expanded", () => {
 		const html = underProvider({ expanded: true });
-		assert.doesNotMatch(html, /work@acme\.com/, "panel is closed");
+		assert.doesNotMatch(html, /Has attachment/, "panel is closed");
 	});
 
 	it("renders nothing for a toggle with no panel above it", () => {

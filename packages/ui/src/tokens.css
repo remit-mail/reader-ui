@@ -126,7 +126,7 @@
 	   establishing the 2:3 rhythm. 12 grid units. */
 	--spacing-section-row: 3rem;
 
-	/* shared horizontal inset for dense list rows (mail list, brief,
+	/* shared horizontal inset for dense list rows (mail list,
 	   senders table): content is inset (12px = 3 units), hover/active
 	   highlight bleeds to the full pane width. */
 	--spacing-row-inset: 0.75rem;

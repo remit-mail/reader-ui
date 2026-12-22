@@ -26,21 +26,22 @@ import type { TriageAction } from "./keymap.js";
 export type ShortcutLevel = "app" | "mail" | "list" | "detail";
 
 /**
- * What a mailbox is *for*. The go-to keys name the inbox and the sent folder
- * without knowing any id, so the role travels with the list and stays a value
- * the resolver can compare.
+ * What a mailbox is *for*. A go-to key names the sent folder without knowing any
+ * id, so the role travels with the list and stays a value the resolver can
+ * compare. One account's inbox is an ordinary mailbox here: the go-to key for the
+ * inbox opens the unified one.
  */
-export type MailboxRole = "inbox" | "sent" | "other";
+export type MailboxRole = "sent" | "other";
 
 /** The list being browsed — the first segment under `/mail`. */
 export type MailList =
-	| { kind: "brief" }
+	| { kind: "inbox" }
 	| { kind: "flagged" }
 	| { kind: "outbox" }
 	| { kind: "mailbox"; mailboxId: string; role: MailboxRole };
 
 /** Where a go-to key would take you. */
-export type GoToDestination = "brief" | "flagged" | "inbox" | "sent";
+export type GoToDestination = "inbox" | "flagged" | "sent";
 
 /** The detail surface open under the list. */
 export type DetailSurface =
@@ -217,7 +218,6 @@ const rule = (
 export const NODE_ACTIONS: Record<ShortcutLevel, readonly ActionRule[]> = {
 	app: [
 		rule("help"),
-		rule("goBrief", { listIsNot: "brief" }),
 		rule("goFlagged", { listIsNot: "flagged" }),
 		rule("goInbox", { listIsNot: "inbox" }),
 		rule("goSent", { listIsNot: "sent" }),

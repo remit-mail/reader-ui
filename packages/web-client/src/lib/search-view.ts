@@ -69,11 +69,12 @@ export interface MirrorDecision {
  * and taking the search with it. The mirror waits for the field and the
  * committed query to agree, then writes only if the URL says something else.
  *
- * And only the list the reader is actually on may: a list stays mounted, effects
- * and all, until the list they navigated to is ready to paint, by which time the
- * address is already the new one. A write from the outgoing list in that window
- * navigates back to itself, superseding the load in flight and replacing the
- * entry the reader just pushed — they click Inbox and land on the brief.
+ * And only the list the reader is actually on may: a list stays mounted,
+ * effects and all, until the list they navigated to is ready to paint, by which
+ * time the address is already the new one. A write from the outgoing list in
+ * that window navigates back to itself, superseding the load in flight and
+ * replacing the entry the reader just pushed — they click Inbox and land on the
+ * unified inbox.
  *
  * The mirror asks this again whenever the address moves, not only when the
  * field does (#808), so a settled query the URL has drifted away from is

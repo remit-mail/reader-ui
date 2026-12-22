@@ -1,7 +1,7 @@
 /**
  * Where the Junk verb can file mail, and why it cannot when it cannot (#522).
  * One reading, for every surface that offers the verb: the selection bar, the
- * keyboard, the brief's own bar and the wizard's commit. A second derivation is
+ * keyboard and the wizard's commit. A second derivation is
  * what let the keyboard open a wizard on a verb the bar was withholding.
  */
 

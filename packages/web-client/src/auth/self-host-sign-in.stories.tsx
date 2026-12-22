@@ -23,7 +23,7 @@ const rereadSession = async (): Promise<void> => {
 const meta = {
 	title: "Playground/Shipped/Sign in/Self-host",
 	component: AppStory,
-	args: { url: "/mail/brief", authProvider: betterAuthProvider },
+	args: { url: "/mail/inbox", authProvider: betterAuthProvider },
 	parameters: {
 		layout: "fullscreen",
 		msw: { handlers: [signedOut, ...mailHandlers(mailWorld())] },

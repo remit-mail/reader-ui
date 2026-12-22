@@ -1,13 +1,10 @@
 import {
-	type BriefFilterId,
 	type MessageListKeyboard,
 	MessageListPane,
-	matchesBriefFilters,
 	type ThreadSection,
 	useListKeyboard,
 } from "@remit/ui";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
 
 const sections: ThreadSection[] = [
 	{
@@ -101,41 +98,14 @@ const noKeyboard: MessageListKeyboard = {
  * one under the cursor, Shift+j/k build a range and ⌘A takes them all. The
  * footer offers what is wired.
  */
-function LiveList({ briefFilters = false }: { briefFilters?: boolean }) {
+function LiveList() {
 	const list = useListKeyboard({ isDesktop: true });
-	// The pane draws the brief's chips and applies none of them, so the story
-	// holds the set and narrows the rows itself — as the app's requests do (#314).
-	const [chips, setChips] = useState<ReadonlySet<BriefFilterId>>(new Set());
-	const briefRows = sections
-		.map((section) => ({
-			...section,
-			threads: section.threads.filter((thread) =>
-				matchesBriefFilters(thread, chips),
-			),
-		}))
-		.filter((section) => section.threads.length > 0);
 	return (
 		<MessageListPane
 			listTitle="Inbox"
 			listMeta="3 conversations"
-			sections={briefFilters ? briefRows : sections}
-			flatList={!briefFilters}
-			briefFilters={briefFilters}
-			briefFilter={
-				briefFilters
-					? {
-							activeFilters: chips,
-							onToggleFilter: (id) =>
-								setChips((prev) => {
-									const next = new Set(prev);
-									if (next.has(id)) next.delete(id);
-									else next.add(id);
-									return next;
-								}),
-							onClearFilters: () => setChips(new Set()),
-						}
-					: undefined
-			}
+			sections={sections}
+			flatList
 			isDesktop
 			onSelectThread={() => undefined}
 			selection={list.selection}
@@ -152,11 +122,6 @@ export const DesktopList: Story = {
 export const NarrowTouchList: Story = {
 	args: { isDesktop: false, flatList: true },
 	decorators: [narrowFrame],
-};
-
-export const Brief: Story = {
-	render: () => <LiveList briefFilters />,
-	decorators: [desktopFrame],
 };
 
 /** Fail-loud error state — the specific failure detail is surfaced under the

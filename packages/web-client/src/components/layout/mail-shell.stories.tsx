@@ -18,7 +18,7 @@ const phone = { viewport: { value: "mobile", isRotated: false } };
 const meta = {
 	title: "Playground/Shipped/Mail/Shell",
 	component: AppStory,
-	args: { url: "/mail/brief/thread-q3-planning/msg-q3-planning#intelligence" },
+	args: { url: "/mail/inbox/thread-q3-planning/msg-q3-planning#intelligence" },
 	parameters: {
 		layout: "fullscreen",
 		msw: { handlers: mailHandlers(world) },
@@ -193,12 +193,12 @@ export const PhoneNavSlideOver: Story = {
 		await page().findByText("Q3 planning");
 		await userEvent.click(page().getByRole("button", { name: "Menu" }));
 		await expect(await page().findByText("Starred")).toBeVisible();
-		await expect(page().getByText("Daily brief")).toBeVisible();
+		await expect(page().getByText("Unified inbox")).toBeVisible();
 	},
 };
 
 export const Loading: Story = {
-	args: { url: "/mail/brief" },
+	args: { url: "/mail/inbox" },
 	parameters: {
 		msw: { handlers: mailHandlers(world, { config: "holds" }) },
 	},

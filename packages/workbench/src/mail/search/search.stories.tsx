@@ -48,7 +48,7 @@ const widePhone = { viewport: { value: "mobileShort", isRotated: false } };
 const meta = {
 	title: "Mail/Search",
 	component: AppStory,
-	args: { url: "/mail/brief?q=invoice" },
+	args: { url: "/mail/inbox?q=invoice" },
 	parameters: {
 		layout: "fullscreen",
 		msw: { handlers: mailHandlers(world) },
@@ -166,7 +166,7 @@ export const NothingToConvert: Story = {
 
 export const Loading: Story = {
 	tags: ["!dev"],
-	args: { url: "/mail/brief" },
+	args: { url: "/mail/inbox" },
 	parameters: {
 		msw: { handlers: mailHandlers(world, { search: "holds" }) },
 	},
@@ -179,10 +179,10 @@ export const Loading: Story = {
 };
 
 export const NoMatches: Story = {
-	args: { url: "/mail/brief?q=hedgehog" },
+	args: { url: "/mail/inbox?q=hedgehog" },
 	play: async () => {
 		await expect(
-			await page().findByText("No threads match these filters."),
+			await page().findByText("No messages match your search"),
 		).toBeVisible();
 	},
 };
@@ -218,7 +218,7 @@ export const PhoneTakeover: Story = {
 };
 
 export const PhoneWithFilterTokens: Story = {
-	args: { url: "/mail/brief" },
+	args: { url: "/mail/inbox" },
 	globals: phone,
 	play: async () => {
 		await openPhoneSearch();
@@ -233,9 +233,9 @@ export const PhoneWithFilterTokens: Story = {
 	},
 };
 
-export const PhoneBriefTakeover: Story = {
+export const PhoneInboxTakeover: Story = {
 	tags: ["!dev"],
-	args: { url: "/mail/brief" },
+	args: { url: "/mail/inbox" },
 	globals: widePhone,
 	play: async () => {
 		await openPhoneSearch();
@@ -244,6 +244,18 @@ export const PhoneBriefTakeover: Story = {
 		await expect(
 			page().getByRole("button", { name: "Clear and close search" }),
 		).toBeVisible();
+	},
+};
+
+export const PhoneNamingSpam: Story = {
+	tags: ["!dev"],
+	args: { url: "/mail/inbox" },
+	globals: widePhone,
+	play: async () => {
+		await openPhoneSearch();
+		await userEvent.click(page().getByLabelText("Search mail"));
+		await userEvent.paste("invoice in:junk");
+		await expect(await shown("Overdue invoice, act now")).toBeVisible();
 	},
 };
 
@@ -263,7 +275,7 @@ export const PhoneFolderTakeover: Story = {
 
 export const PhoneSuggestingFolders: Story = {
 	tags: ["!dev"],
-	args: { url: "/mail/brief" },
+	args: { url: "/mail/inbox" },
 	globals: widePhone,
 	play: async () => {
 		await openPhoneSearch();

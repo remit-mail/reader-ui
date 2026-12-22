@@ -4,7 +4,6 @@ import {
 	FilterSheet,
 	type FilterSheetCategory,
 	type FilterSheetFilter,
-	type FilterSheetSource,
 } from "./filter-sheet.js";
 
 const CATEGORIES: FilterSheetCategory[] = [
@@ -20,14 +19,7 @@ const CATEGORIES: FilterSheetCategory[] = [
 const FILTERS: FilterSheetFilter[] = [
 	{ id: "unread", label: "Unread" },
 	{ id: "attachment", label: "Has attachment" },
-	{ id: "contacts", label: "From contacts" },
-	{ id: "today", label: "Today" },
-];
-
-const SOURCES: FilterSheetSource[] = [
-	{ id: "all", label: "All", active: true },
-	{ id: "work", label: "work@acme.com", count: 12 },
-	{ id: "personal", label: "me@home.net", count: 3 },
+	{ id: "flagged", label: "Starred" },
 ];
 
 const meta: Meta<typeof FilterSheet> = {
@@ -58,31 +50,17 @@ function ControlledShell({
 	initialCategory = "all",
 	initialFilters = new Set<string>(),
 	initialExpanded = true,
-	initialSource = "all",
-	withSources = true,
-	singleAccount = false,
-	sourcesNote,
 	hideChrome = false,
 }: {
 	initialCategory?: string;
 	initialFilters?: Set<string>;
 	initialExpanded?: boolean;
 	hideChrome?: boolean;
-	initialSource?: string;
-	withSources?: boolean;
-	singleAccount?: boolean;
-	sourcesNote?: string;
 }) {
 	const [category, setCategory] = useState(initialCategory);
 	const [activeFilters, setActiveFilters] =
 		useState<Set<string>>(initialFilters);
 	const [expanded, setExpanded] = useState(initialExpanded);
-	const [source, setSource] = useState(initialSource);
-
-	const sourcePool = singleAccount ? SOURCES.slice(0, 1) : SOURCES;
-	const sources = withSources
-		? sourcePool.map((s) => ({ ...s, active: s.id === source }))
-		: undefined;
 
 	return (
 		<div className="h-[600px] w-[390px]">
@@ -90,13 +68,10 @@ function ControlledShell({
 				hideChrome={hideChrome}
 				categories={CATEGORIES}
 				filters={FILTERS}
-				sources={sources}
-				sourcesNote={sourcesNote}
 				selectedCategory={category}
 				activeFilters={activeFilters}
 				expanded={expanded}
 				onSelectCategory={setCategory}
-				onSelectSource={setSource}
 				onToggleFilter={(id) =>
 					setActiveFilters((prev) => {
 						const next = new Set(prev);
@@ -126,7 +101,7 @@ export const CollapsedWithActiveFilters: Story = {
 		<ControlledShell
 			initialExpanded={false}
 			initialCategory="personal"
-			initialFilters={new Set(["unread", "today"])}
+			initialFilters={new Set(["unread", "attachment"])}
 		/>
 	),
 };
@@ -144,20 +119,6 @@ export const CollapsedWithUnclassified: Story = {
 
 export const CollapsedEmpty: Story = {
 	render: () => <ControlledShell initialExpanded={false} />,
-};
-
-export const ExpandedSourceSelected: Story = {
-	render: () => <ControlledShell initialSource="work" sourcesNote="+2 muted" />,
-};
-
-export const CollapsedWithSourceSelected: Story = {
-	render: () => (
-		<ControlledShell initialExpanded={false} initialSource="work" />
-	),
-};
-
-export const SingleAccount: Story = {
-	render: () => <ControlledShell singleAccount />,
 };
 
 /**

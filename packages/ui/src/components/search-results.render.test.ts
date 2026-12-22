@@ -30,6 +30,17 @@ describe("SearchResults", () => {
 		assert.match(html, /No matches for/);
 	});
 
+	it("keeps the next page in reach when this one matches nothing", () => {
+		const html = renderToString(
+			createElement(SearchResults, {
+				value: "invoice before:2026-01-01",
+				sections: [{ id: "results", label: "Results", results: [] }],
+				footer: "Load more",
+			}),
+		);
+		assert.match(html, /Load more/);
+	});
+
 	it("offers 'Make this a filter' above active results", () => {
 		const html = renderToString(
 			createElement(SearchResults, {

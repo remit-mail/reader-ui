@@ -74,8 +74,9 @@ waiting caches are preserved.
 `npm run check:web-client-consumer` packs and installs both packages, checks
 every generated asset against the worker manifest and runs Firefox and Chromium
 against the packed build. Firefox checks installation, a rejected installation
-with a usable app and one warning, and the brief's request count across
-controller changes. Chromium checks offline shell navigation and lazy chunk downloads,
+with a usable app and one warning, and the unified inbox's one list and one count
+request across controller changes. Chromium checks offline shell navigation and
+lazy chunk downloads,
 private endpoint exclusion, and a two-tab deployment with an unsaved draft,
 followed by one reload per tab. Unit tests cover vetoes, suspended/new tabs,
 navigation exclusions and version mismatch requests.

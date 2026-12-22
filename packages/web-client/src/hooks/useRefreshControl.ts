@@ -103,9 +103,9 @@ export const useRefreshControl = (
 		runRef.current?.abort();
 		const ids = accountIdsRef.current;
 		if (ids.length === 0) {
-			// Reachable before the owning account resolves (a fresh mailbox
-			// route) or when every account is muted (the brief) — a click here
-			// must say why it did nothing, never sit as a dead button.
+			// Reachable before the owning account resolves (a fresh mailbox route) or
+			// when every account is muted (the unified inbox) — a click here must say
+			// why it did nothing, never sit as a dead button.
 			setState("error");
 			setErrorMessage("Nothing to refresh yet");
 			return;

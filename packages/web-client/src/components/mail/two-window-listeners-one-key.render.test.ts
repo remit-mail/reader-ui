@@ -40,13 +40,14 @@ import {
 } from "@tanstack/react-router";
 import { createElement, useEffect } from "react";
 import { useTriageContext, useTriageLayer } from "../../hooks/useTriageLayer";
+import { UNIFIED_INBOX } from "../../lib/collection-criteria";
 import { MailFreshnessProvider } from "../../lib/mail-freshness";
 import { useOpenThreadPath } from "../../routing";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { makeAccount, makeThreadMessage } from "../../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { ComposeProvider } from "../compose/ComposeProvider";
-import { BriefPane } from "./BriefPane";
+import { CollectionPane } from "./CollectionPane";
 import { ConversationView } from "./ConversationView";
 import type { MessageListCommands } from "./MessageList";
 
@@ -456,28 +457,30 @@ describe("the verbs with no thread open (#723)", () => {
 });
 
 /**
- * The other half: what a pane passes for `hasOpenThread`. The brief is mounted
- * whole — its own list, its own reading pane, and the address as the only thing
- * that says whether a thread is open. `a` is what reads it, because the
- * conversation binds `R` for reply-all and never plain `a`: with the thread open
- * the key must reach nothing at all, and with it closed the same pane must
+ * The other half: what a pane passes for `hasOpenThread`. The unified inbox is
+ * mounted whole — its own list, its own reading pane, and the address as the
+ * only thing that says whether a thread is open. `a` is what reads it, because
+ * the conversation binds `R` for reply-all and never plain `a`: with the thread
+ * open the key must reach nothing at all, and with it closed the same pane must
  * answer the row its cursor is on.
  */
-const BRIEF_LIST_PATH = "/mail/brief";
-const BRIEF_MESSAGE_PATH = `${BRIEF_LIST_PATH}/${THREAD_ID}/${MESSAGE_ID}`;
+const INBOX_LIST_PATH = "/mail/inbox";
+const INBOX_MESSAGE_PATH = `${INBOX_LIST_PATH}/${THREAD_ID}/${MESSAGE_ID}`;
 
-function BriefLayout() {
-	return createElement(BriefPane, {
+function InboxLayout() {
+	return createElement(CollectionPane, {
+		collection: UNIFIED_INBOX,
+		title: "Unified inbox",
 		thread: useOpenThreadPath(),
 		// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test, and createElement's variadic children do not satisfy a required prop
 		children: [
-			createElement(BriefPane.List, { key: "list" }),
+			createElement(CollectionPane.List, { key: "list" }),
 			createElement(Outlet, { key: "reading" }),
 		],
 	});
 }
 
-const briefRouter = (href: string): AnyRouter => {
+const inboxRouter = (href: string): AnyRouter => {
 	const rootRoute = createRootRoute({
 		component: () =>
 			createElement(
@@ -503,20 +506,20 @@ const briefRouter = (href: string): AnyRouter => {
 		path: "/$mailboxId",
 		component: Outlet,
 	});
-	const briefRoute = createRoute({
+	const inboxRoute = createRoute({
 		getParentRoute: () => mailRoute,
-		path: "/brief",
-		component: BriefLayout,
+		path: "/inbox",
+		component: InboxLayout,
 	});
 	const threadRoute = createRoute({
-		getParentRoute: () => briefRoute,
+		getParentRoute: () => inboxRoute,
 		path: "$threadId",
 		component: Outlet,
 	});
 	const messageRoute = createRoute({
 		getParentRoute: () => threadRoute,
 		path: "$messageId",
-		component: () => createElement(BriefPane.Reading),
+		component: () => createElement(CollectionPane.Reading),
 	});
 	const replyRoute = createRoute({
 		getParentRoute: () => messageRoute,
@@ -525,7 +528,7 @@ const briefRouter = (href: string): AnyRouter => {
 	const routeTree = rootRoute.addChildren([
 		mailRoute.addChildren([
 			mailboxRoute,
-			briefRoute.addChildren([
+			inboxRoute.addChildren([
 				threadRoute.addChildren([messageRoute.addChildren([replyRoute])]),
 			]),
 		]),
@@ -541,7 +544,7 @@ const briefRouter = (href: string): AnyRouter => {
  * first `j` would open the row it lands on, which is the very state the closed
  * case is here to read.
  */
-const mountBrief = async (href: string): Promise<[DomHarness, AnyRouter]> => {
+const mountInbox = async (href: string): Promise<[DomHarness, AnyRouter]> => {
 	http = mockFetch((call) => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
 		if (call.path.endsWith(`/threads/${THREAD_ID}/messages`)) {
@@ -552,7 +555,7 @@ const mountBrief = async (href: string): Promise<[DomHarness, AnyRouter]> => {
 		return { items: [] };
 	});
 
-	const router = briefRouter(href);
+	const router = inboxRouter(href);
 	await router.load();
 	const mounted = createDomHarness({
 		viewportWidth: 420,
@@ -568,28 +571,28 @@ const mountBrief = async (href: string): Promise<[DomHarness, AnyRouter]> => {
 };
 
 describe("a real pane's own answer for hasOpenThread (#723)", () => {
-	it("leaves a with nothing to do while the brief has a thread open", async () => {
-		const [mounted, router] = await mountBrief(BRIEF_MESSAGE_PATH);
+	it("leaves a with nothing to do while the unified inbox has a thread open", async () => {
+		const [mounted, router] = await mountInbox(INBOX_MESSAGE_PATH);
 
 		await press(mounted, "a");
 
 		assert.equal(
 			router.state.location.pathname,
-			BRIEF_MESSAGE_PATH,
-			"the brief answered a message of its own choosing under the open conversation",
+			INBOX_MESSAGE_PATH,
+			"the unified inbox answered a message of its own choosing under the open conversation",
 		);
 	});
 
-	it("answers the cursor's row with a once the brief has no thread open", async () => {
-		const [mounted, router] = await mountBrief(BRIEF_LIST_PATH);
+	it("answers the cursor's row with a once the unified inbox has no thread open", async () => {
+		const [mounted, router] = await mountInbox(INBOX_LIST_PATH);
 
 		await press(mounted, "j");
 		await press(mounted, "a");
 
 		assert.equal(
 			router.state.location.pathname,
-			`${BRIEF_MESSAGE_PATH}/reply-all`,
-			"the brief kept a dropped with no conversation to hand it to",
+			`${INBOX_MESSAGE_PATH}/reply-all`,
+			"the unified inbox kept a dropped with no conversation to hand it to",
 		);
 	});
 });

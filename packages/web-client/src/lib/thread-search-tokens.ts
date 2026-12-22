@@ -22,8 +22,11 @@
  * nothing — which is the honest answer to a contradiction).
  */
 
-import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import { matchesSearchTokens, toThreadRowData } from "./brief.js";
+import type {
+	RemitImapThreadMessageResponse,
+	UnifiedThreadOperationsListAllThreadsData,
+} from "@remit/api-http-client/types.gen.ts";
+import { matchesSearchTokens, toThreadRowData } from "./thread-rows.js";
 
 /** Search tokens read no spam mark, so the row needs no Spam folders. */
 const NO_SPAM_FOLDERS: ReadonlySet<string> = new Set();
@@ -31,11 +34,16 @@ const NO_SPAM_FOLDERS: ReadonlySet<string> = new Set();
 import type { InboxFilterParams, ThreadSearchQuery } from "./inbox-filters.js";
 import type { SearchToken } from "./search-tokens.js";
 
+type AllThreadsQuery = NonNullable<
+	UnifiedThreadOperationsListAllThreadsData["query"]
+>;
+
 /** The search parameters the tokens themselves set. */
 export type ThreadSearchTokenParams = Pick<
 	ThreadSearchQuery,
 	"from" | "subject" | "category" | "unread" | "starred" | "attachments"
->;
+> &
+	Pick<AllThreadsQuery, "accountId" | "mailboxId" | "before" | "after">;
 
 /** A parameter name a listing endpoint accepts. */
 export type ThreadSearchTokenParamName = keyof ThreadSearchTokenParams;
@@ -43,9 +51,8 @@ export type ThreadSearchTokenParamName = keyof ThreadSearchTokenParams;
 /**
  * Every parameter `searchThreads` takes, the default set.
  *
- * `listAllThreads` takes all six as well (#1128), so both callers carry the
- * same tokens. A caller still names its own set rather than inheriting this
- * one: the set is what decides which tokens come back as residue, and an
+ * `listAllThreads` takes these and the dates, the account and the folder too. A caller names its own set rather
+ * than inheriting this one: the set is what decides which tokens come back as residue, and an
  * endpoint that grows or loses a parameter has to say so where it is called.
  */
 export const THREAD_SEARCH_TOKEN_PARAMS: readonly ThreadSearchTokenParamName[] =
@@ -60,6 +67,9 @@ export interface ThreadSearchTokens {
 
 /** The first value wins: the endpoint takes one value per parameter. */
 const firstValue = <T>(values: T[]): T | undefined => values[0];
+
+const isoInstant = ({ epochSeconds }: { epochSeconds: number }): string =>
+	new Date(epochSeconds * 1000).toISOString();
 
 const paramsFromTokens = (
 	tokens: readonly SearchToken[],
@@ -82,6 +92,18 @@ const paramsFromTokens = (
 	const attachments = tokens.some((t) => t.type === "hasAttachment")
 		? true
 		: undefined;
+	const accountId = firstValue(
+		tokens.filter((t) => t.type === "account").map((t) => t.accountId),
+	);
+	const mailboxId = firstValue(
+		tokens.filter((t) => t.type === "in").map((t) => t.mailboxId),
+	);
+	const before = firstValue(
+		tokens.filter((t) => t.type === "before").map(isoInstant),
+	);
+	const after = firstValue(
+		tokens.filter((t) => t.type === "after").map(isoInstant),
+	);
 	return {
 		...(from !== undefined ? { from } : {}),
 		...(subject !== undefined ? { subject } : {}),
@@ -89,6 +111,10 @@ const paramsFromTokens = (
 		...(unread !== undefined ? { unread } : {}),
 		...(starred !== undefined ? { starred } : {}),
 		...(attachments !== undefined ? { attachments } : {}),
+		...(accountId !== undefined ? { accountId } : {}),
+		...(mailboxId !== undefined ? { mailboxId } : {}),
+		...(before !== undefined ? { before } : {}),
+		...(after !== undefined ? { after } : {}),
 	};
 };
 
@@ -114,13 +140,14 @@ const isCarried = (
 			return request.starred === true;
 		case "hasAttachment":
 			return request.attachments === true;
-		// No parameter on this endpoint at all: dates, the account and the
-		// mailbox are the caller's to apply.
-		case "before":
-		case "after":
 		case "in":
+			return request.mailboxId === token.mailboxId;
 		case "account":
-			return false;
+			return request.accountId === token.accountId;
+		case "before":
+			return request.before === isoInstant(token);
+		case "after":
+			return request.after === isoInstant(token);
 	}
 };
 

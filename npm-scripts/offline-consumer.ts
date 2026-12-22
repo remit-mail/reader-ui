@@ -151,15 +151,15 @@ export async function testBackgroundRefresh(
 		// The foreground inbox writes the record the first sync replaces.
 		const inboxRecord = `api:${await page.evaluate(
 			() => window.pwaTest.offline()!.state.partition!.generation,
-		)}:/api/mailboxes/inbox/threads?order=desc`;
+		)}:/api/mailboxes/mbx-inbox/threads?order=desc`;
 		const inboxRecords = async () =>
 			(await readStore(page)).keys.filter((key) =>
-				key.endsWith(":/api/mailboxes/inbox/threads?order=desc"),
+				key.endsWith(":/api/mailboxes/mbx-inbox/threads?order=desc"),
 			);
 		await page.waitForFunction(() => !!navigator.serviceWorker.controller);
 		setMessages("foreground-mail");
 		const opened = observeApi(page);
-		await page.goto(`${origin}/mail/inbox`);
+		await page.goto(`${origin}/mail/mbx-inbox`);
 		await savedReading(page, inboxRecord, "foreground-mail");
 		// A non-reading SDK GET carries no binding.
 		const config = opened.filter(
@@ -236,16 +236,16 @@ export async function testBackgroundRefresh(
 		const body = page
 			.frameLocator('iframe[title="Email content"]')
 			.getByText("Background downloaded body");
-		await page.goto(`${origin}/mail/inbox`);
+		await page.goto(`${origin}/mail/mbx-inbox`);
 		await inboxRow.waitFor();
 		assert.deepEqual(await queryRecords(), []);
-		await page.goto(`${origin}/mail/inbox/thread-1/refresh-mail`);
+		await page.goto(`${origin}/mail/mbx-inbox/thread-1/refresh-mail`);
 		await body.waitFor();
 		assert.deepEqual(await queryRecords(), []);
 		await savedReading(
 			page,
 			inboxRecord.replace(
-				"/api/mailboxes/inbox/threads?order=desc",
+				"/api/mailboxes/mbx-inbox/threads?order=desc",
 				"/api/sidebar?continuationToken=folders",
 			),
 			"INBOX",
@@ -255,7 +255,7 @@ export async function testBackgroundRefresh(
 		await body.waitFor();
 		await page.getByRole("link", { name: /Saved label/ }).waitFor();
 		assert.deepEqual(await queryRecords(), []);
-		await page.goto(`${origin}/mail/inbox`);
+		await page.goto(`${origin}/mail/mbx-inbox`);
 		await inboxRow.waitFor();
 		await context.setOffline(false);
 		await page.goto(`${origin}/downloads`);
@@ -1093,7 +1093,7 @@ export async function testOfflineReading(
 
 		// Delivery raises the inbox's highest UID, which refreshes the open thread.
 		await page.goto(
-			`${origin}/mail/brief/old-category-thread/old-category-mail`,
+			`${origin}/mail/inbox/old-category-thread/old-category-mail`,
 		);
 		await page
 			.getByRole("heading", { name: "Old category mail", exact: true })
@@ -1193,7 +1193,7 @@ export async function testOfflineChoice(
 	server: ChoiceServer,
 ): Promise<void> {
 	const question = "Do you want Remit to make your email available offline?";
-	const message = `${origin}/mail/brief/old-category-thread/old-category-mail`;
+	const message = `${origin}/mail/inbox/old-category-thread/old-category-mail`;
 	const open = async (context: BrowserContext, url: string) => {
 		const page = await context.newPage();
 		await page.goto(url);

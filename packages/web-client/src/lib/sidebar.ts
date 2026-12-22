@@ -1,10 +1,14 @@
-import { sidebarOperationsListSidebarQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import {
+	sidebarOperationsListSidebarQueryKey,
+	unifiedThreadOperationsListAllThreadsQueryKey,
+} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { sidebarOperationsListSidebar } from "@remit/api-http-client/sdk.gen.ts";
 import type {
 	RemitImapSidebarFolderRow,
 	RemitImapSidebarLabelRow,
 } from "@remit/api-http-client/types.gen.ts";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
+import { collectionUnreadQuery, UNIFIED_INBOX } from "./collection-criteria";
 import { listPages } from "./list-pages";
 
 /** Every label and every folder of every account, each with its unread count. */
@@ -47,6 +51,19 @@ export const sidebarOptions = () =>
 		staleTime: Infinity,
 	});
 
-/** Ask for the sidebar again, once per change: a second call restarts the read. */
-export const invalidateSidebar = (queryClient: QueryClient): Promise<void> =>
-	queryClient.invalidateQueries({ queryKey: sidebarOptions().queryKey });
+/**
+ * Ask for the sidebar again, with the unified inbox's unread count, which is a
+ * request of its own. Once per change: a second call restarts the reads.
+ */
+export const invalidateSidebar = async (
+	queryClient: QueryClient,
+): Promise<void> => {
+	await Promise.all([
+		queryClient.invalidateQueries({ queryKey: sidebarOptions().queryKey }),
+		queryClient.invalidateQueries({
+			queryKey: unifiedThreadOperationsListAllThreadsQueryKey({
+				query: collectionUnreadQuery(UNIFIED_INBOX),
+			}),
+		}),
+	]);
+};

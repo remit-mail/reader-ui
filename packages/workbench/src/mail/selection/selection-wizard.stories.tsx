@@ -150,12 +150,9 @@ export const MakeThisAFilterFromStarred: Story = {
 };
 
 export const Phone: Story = {
-	args: { url: "/mail/brief" },
 	globals: { viewport: { value: "mobileShort", isRotated: false } },
 	play: async () => {
-		await page().findByText("Q3 planning");
-		const first = rows()[0];
-		if (first) await longPress(first);
+		await longPress(await page().findByText("Q3 planning"));
 		await page().findByText("1 message selected");
 		await userEvent.click(
 			page().getByRole("button", { name: "Organize selected messages" }),

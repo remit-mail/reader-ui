@@ -29,9 +29,11 @@ import {
 	RouterProvider,
 } from "@tanstack/react-router";
 import { createElement, type ReactNode } from "react";
+import { UNIFIED_INBOX } from "../../lib/collection-criteria";
 import { MailContext, type MailContextValue } from "../../lib/mail-context";
 import { MailFreshnessProvider } from "../../lib/mail-freshness";
 import type { ResultFolderIndex } from "../../lib/result-folder";
+import { useOpenThreadPath } from "../../routing";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { makeAccount, makeThreadMessage } from "../../test-support/fixtures";
 import {
@@ -40,7 +42,7 @@ import {
 	mockFetch,
 } from "../../test-support/http";
 import { ComposeProvider } from "../compose/ComposeProvider";
-import { DailyBrief, useDailyBrief } from "./DailyBrief";
+import { CollectionPane } from "./CollectionPane";
 
 const ACCOUNT_A = "acc-a";
 const ACCOUNT_B = "acc-b";
@@ -157,7 +159,7 @@ const context = (): MailContextValue => ({
 	resultFolderIndex: FOLDERS,
 	searchQuery: QUERY,
 	searchInput: QUERY,
-	searchViewKey: "brief",
+	searchViewKey: "inbox",
 	onSearchChange: () => undefined,
 	onSearchClear: () => undefined,
 	onSearchClearQuery: () => undefined,
@@ -166,22 +168,24 @@ const context = (): MailContextValue => ({
 	onRaiseIntelligence: () => undefined,
 });
 
-function Brief() {
-	return createElement(DailyBrief, {
-		data: useDailyBrief(accounts),
-		accounts,
-		onDeleteMessages: () => undefined,
+function InboxLayout() {
+	return createElement(CollectionPane, {
+		collection: UNIFIED_INBOX,
+		title: "Unified inbox",
+		thread: useOpenThreadPath(),
+		// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test, and createElement's variadic children do not satisfy a required prop
+		children: createElement(CollectionPane.List),
 	});
 }
 
-const brief = (): ReactNode =>
+const unifiedInbox = (): ReactNode =>
 	createElement(MailFreshnessProvider, {
 		accounts,
 		// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test, and createElement's variadic children do not satisfy a required prop
 		children: createElement(
 			MailContext.Provider,
 			{ value: context() },
-			createElement(Brief),
+			createElement(InboxLayout),
 		),
 	});
 
@@ -201,13 +205,13 @@ const testRouter = (): AnyRouter => {
 		path: "/$mailboxId",
 		component: Outlet,
 	});
-	const briefRoute = createRoute({
+	const inboxRoute = createRoute({
 		getParentRoute: () => mailRoute,
-		path: "/brief",
-		component: brief,
+		path: "/inbox",
+		component: unifiedInbox,
 	});
 	const threadRoute = createRoute({
-		getParentRoute: () => briefRoute,
+		getParentRoute: () => inboxRoute,
 		path: "$threadId",
 		component: Outlet,
 	});
@@ -219,12 +223,12 @@ const testRouter = (): AnyRouter => {
 	const routeTree = rootRoute.addChildren([
 		mailRoute.addChildren([
 			mailboxRoute,
-			briefRoute.addChildren([threadRoute.addChildren([messageRoute])]),
+			inboxRoute.addChildren([threadRoute.addChildren([messageRoute])]),
 		]),
 	]);
 	return createRouter({
 		routeTree,
-		history: createMemoryHistory({ initialEntries: ["/mail/brief"] }),
+		history: createMemoryHistory({ initialEntries: ["/mail/inbox"] }),
 	}) as unknown as AnyRouter;
 };
 
@@ -267,7 +271,7 @@ const mount = async (junk: JunkCounts): Promise<DomHarness> => {
 	await dom.flush();
 	await dom.waitFor(
 		() => dom.text().includes("from Spam") || dom.text().includes("Invoice 0"),
-		"the brief to render its matches",
+		"the unified inbox to render its matches",
 	);
 	return dom;
 };
@@ -309,7 +313,7 @@ describe("the Spam offer's count comes from the server (#313)", () => {
 		// search's own criteria, so the number is the size of what the reader is
 		// looking at rather than of every message that folder holds.
 		const rows = searchRowsRequest();
-		assert.ok(rows, "the brief never asked for the search's rows");
+		assert.ok(rows, "the unified inbox never asked for the search's rows");
 		for (const call of spamCountRequests()) {
 			assert.equal(
 				criteriaOf(call),
@@ -328,7 +332,7 @@ describe("the Spam offer's count comes from the server (#313)", () => {
 		const mounted = await mount({ [JUNK_A]: 0, [JUNK_B]: 0 });
 		await mounted.waitFor(
 			() => mounted.text().includes("Invoice 0"),
-			"the brief to render its matches",
+			"the unified inbox to render its matches",
 		);
 
 		assert.ok(

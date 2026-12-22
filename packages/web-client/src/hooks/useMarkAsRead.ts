@@ -30,7 +30,7 @@ interface UseMarkAsReadOptions {
 /**
  * Dwell before a message the user is viewing is marked read. A glance closed
  * within this window leaves it unread (#140). Applied by the single shared
- * trigger below, so the daily brief and the mailbox thread views agree.
+ * trigger below, so the unified inbox and the mailbox thread views agree.
  */
 export const MARK_READ_DELAY_MS = 3000;
 
@@ -269,8 +269,8 @@ export const useToggleReadFor = (options: {
 	mailboxId: string;
 	/**
 	 * The threads the ids may come from, when the caller has them. A selection in
-	 * the brief or Flagged spans mailboxes, so the listings to invalidate are the
-	 * ones each message actually lives in.
+	 * the unified inbox or Flagged spans mailboxes, so the listings to invalidate
+	 * are the ones each message actually lives in.
 	 */
 	messages?: RemitImapThreadMessageResponse[];
 }) => {

@@ -4,8 +4,8 @@
  * Every mail URL is a list plus, below it, whatever that list has open. The
  * list is a layout route, so it is named by a matched route id: the parent
  * `/mail` match carries the pathname "/mail" on every child, and the deepest
- * match is the thread. A thread opened from the brief and the brief itself
- * resolve to the same list.
+ * match is the thread. A thread opened from the unified inbox and the unified
+ * inbox itself resolve to the same list.
  */
 
 /** A matched route, minimal shape needed to identify the list. */
@@ -15,7 +15,7 @@ export interface MailRouteMatch {
 }
 
 /** The list layout route ids. */
-export const MAIL_BRIEF_ROUTE_ID = "/mail/brief" as const;
+export const MAIL_INBOX_ROUTE_ID = "/mail/inbox" as const;
 export const MAIL_MAILBOX_ROUTE_ID = "/mail/$mailboxId" as const;
 export const MAIL_OUTBOX_ROUTE_ID = "/mail/outbox" as const;
 export const MAIL_FLAGGED_ROUTE_ID = "/mail/flagged" as const;
@@ -26,7 +26,7 @@ export const MAIL_LABEL_ROUTE_ID = "/mail/label/$labelId" as const;
  * which is absent only in the frame before the router has resolved the param.
  */
 export type MailListRoute =
-	| { list: "brief" }
+	| { list: "inbox" }
 	| { list: "flagged" }
 	| { list: "outbox" }
 	| { list: "mailbox"; mailboxId: string | undefined }
@@ -54,7 +54,7 @@ export function mailListRoute(
 	matches: readonly MailRouteMatch[],
 ): MailListRoute | undefined {
 	for (const match of matches) {
-		if (match.routeId === MAIL_BRIEF_ROUTE_ID) return { list: "brief" };
+		if (match.routeId === MAIL_INBOX_ROUTE_ID) return { list: "inbox" };
 		if (match.routeId === MAIL_FLAGGED_ROUTE_ID) return { list: "flagged" };
 		if (match.routeId === MAIL_OUTBOX_ROUTE_ID) return { list: "outbox" };
 		if (match.routeId === MAIL_LABEL_ROUTE_ID)
@@ -66,11 +66,12 @@ export function mailListRoute(
 }
 
 /**
- * Identity of the list view the shell is showing — one mailbox, the brief, the
- * flagged list, or the outbox. Opening a thread is not a view change, so the
- * key of a list and of anything nested under it are equal; `lib/search-view.ts`
- * re-seeds the search field whenever this changes, and a key that moved when a
- * message opened would wipe the query the reader had just typed.
+ * Identity of the list view the shell is showing — one mailbox, the unified
+ * inbox, the flagged list, or the outbox. Opening a thread is not a view
+ * change, so the key of a list and of anything nested under it are equal;
+ * `lib/search-view.ts` re-seeds the search field whenever this changes, and a
+ * key that moved when a message opened would wipe the query the reader had just
+ * typed.
  *
  * Read off the location's pathname, for the reason `locationIsOnList` is: the
  * router commits the address before it swaps the matches, and a route the
@@ -87,7 +88,7 @@ export function mailViewKey(pathname: string): string {
 	if (segments[0] !== "mail") return "";
 	const list = segments[1];
 	if (!list) return "";
-	if (list === "brief") return MAIL_BRIEF_ROUTE_ID;
+	if (list === "inbox") return MAIL_INBOX_ROUTE_ID;
 	if (list === "flagged") return MAIL_FLAGGED_ROUTE_ID;
 	if (list === "outbox") return MAIL_OUTBOX_ROUTE_ID;
 	if (list === "label") return `${MAIL_LABEL_ROUTE_ID}:${segments[2] ?? ""}`;
@@ -124,7 +125,8 @@ export function mailboxViewKey(mailboxId: string): string {
  * the destination takes to mount. `pathname` is what says where the reader is
  * going; `matches` is what says where they still are.
  *
- * `listPath` is a whole segment: a folder named `briefing` is not the brief.
+ * `listPath` is a whole segment: a folder named `inbox-old` is not the unified
+ * inbox.
  */
 export function locationIsOnList(pathname: string, listPath: string): boolean {
 	if (pathname === listPath) return true;

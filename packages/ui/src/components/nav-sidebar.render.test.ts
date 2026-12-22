@@ -95,8 +95,8 @@ describe("NavSidebar", () => {
 				linkComponent: hrefLink,
 			}),
 		);
-		// Brief, system mailbox, and folder all become real <a href> links.
-		assert.match(html, /<a href="\/mail\/brief"/);
+		// Unified inbox, system mailbox, and folder all become real <a href> links.
+		assert.match(html, /<a href="\/mail\/inbox"/);
 		assert.match(html, /<a href="\/mail\/personal-inbox"/);
 		assert.match(html, /<a href="\/mail\/personal-travel"/);
 	});
@@ -119,7 +119,7 @@ describe("NavSidebar", () => {
 		const html = renderToString(
 			createElement(NavSidebar, {
 				accounts: [],
-				selectedNavId: "brief",
+				selectedNavId: "inbox",
 				onSelectNav: () => undefined,
 			}),
 		);
@@ -130,7 +130,7 @@ describe("NavSidebar", () => {
 		const html = renderToString(
 			createElement(NavSidebar, {
 				accounts: [{ ...accounts[0], status: "loading", mailboxes: [] }],
-				selectedNavId: "brief",
+				selectedNavId: "inbox",
 				onSelectNav: () => undefined,
 			}),
 		);
@@ -148,7 +148,7 @@ describe("NavSidebar", () => {
 						mailboxes: [],
 					},
 				],
-				selectedNavId: "brief",
+				selectedNavId: "inbox",
 				onSelectNav: () => undefined,
 			}),
 		);
@@ -161,7 +161,7 @@ describe("NavSidebar", () => {
 		const html = renderToString(
 			createElement(NavSidebar, {
 				accounts: [{ ...accounts[0], status: "ready", mailboxes: [] }],
-				selectedNavId: "brief",
+				selectedNavId: "inbox",
 				onSelectNav: () => undefined,
 			}),
 		);

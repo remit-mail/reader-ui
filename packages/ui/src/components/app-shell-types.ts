@@ -6,10 +6,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import type {
-	BriefCategoryFilter,
-	ThreadCategory,
-} from "../category-presentation.js";
+import type { ThreadCategory } from "../category-presentation.js";
 import type { TriageHandlers } from "../lib/keymap.js";
 import type { SelectionModifiers } from "../lib/use-selection.js";
 import type { AccountService } from "./account-service-choice.js";
@@ -18,7 +15,6 @@ import type {
 	IntelligenceData,
 	SenderTrustLevel,
 } from "./intelligence-panel.js";
-import type { ResultCount } from "./list-result-header.js";
 import type { ListState } from "./message-list-state.js";
 import type { RowSettlement } from "./message-settlement.js";
 
@@ -254,7 +250,7 @@ export interface NavAccount {
  * programmatic `onSelectNav` (used by static stories / the AppShell preview).
  */
 export interface NavLinkRenderProps {
-	/** The nav id this entry targets ("brief", "outbox", or a mailbox id). */
+	/** The nav id this entry targets ("inbox", "outbox", or a mailbox id). */
 	navId: string;
 	className: string;
 	ariaLabel?: string;
@@ -300,7 +296,7 @@ export interface ThreadRowData {
 	subject: string;
 	snippet: string;
 	timeLabel: string;
-	/** Unix epoch ms — used by the "Today" brief filter; absent in fixture rows. */
+	/** Unix epoch ms; absent in fixture rows. */
 	sentDate?: number;
 	isRead?: boolean;
 	hasAttachment?: boolean;
@@ -329,27 +325,6 @@ export interface ThreadSection {
 	/** Section label; omit for a flat list. */
 	label?: string;
 	threads: ThreadRowData[];
-	/**
-	 * How much mail the section's category holds, as the server counted it —
-	 * independent of how many rows were fetched. Absent, or `unknown`, renders no
-	 * number: a loaded-row length presented as a category total is the defect this
-	 * replaces (#312).
-	 */
-	total?: ResultCount;
-	/**
-	 * The section's request came back full, so the category holds more than these
-	 * rows whether or not anyone counted it. It is the only thing that keeps a way
-	 * out of a section whose total was withheld.
-	 */
-	atCap?: boolean;
-	/** The section's own request is still in flight, so it has no rows yet. */
-	loading?: boolean;
-	/**
-	 * The section's own request failed. Each section is its own query, so one
-	 * category's failure states itself where that category would have been and
-	 * leaves the rest of the brief standing.
-	 */
-	error?: boolean;
 }
 
 export interface ThreadMessageData {
@@ -387,17 +362,15 @@ export interface AppShellProps {
 	 * without a live layout pass; once mounted, the observed own-width takes over.
 	 */
 	initialWidth?: number;
-	/** "brief" or a mailbox id. */
+	/** "inbox" or a mailbox id. */
 	selectedNavId: string;
-	briefUnseen?: number;
+	inboxUnseen?: number;
 	listTitle: string;
 	listMeta?: string;
 	sections: ThreadSection[];
-	/** Brief mode: collapsible section headers + a composable filter chip bar. */
-	briefFilters?: boolean;
 	/**
 	 * Flat plain-mailbox list (no section labels, no chip bar) — the shape the
-	 * live `$mailboxId` MessageList renders. Defaults to the sectioned brief.
+	 * live `$mailboxId` MessageList renders. Defaults to labelled sections.
 	 */
 	flatList?: boolean;
 	/**
@@ -418,12 +391,6 @@ export interface AppShellProps {
 	onRetry?: () => void;
 	/** Report handler for the error state (the failure goes somewhere). */
 	onReportError?: () => void;
-	/**
-	 * Content-type category filter for the brief (a separate axis from the
-	 * in-list chips). Selecting one narrows the brief to that category.
-	 */
-	briefCategory?: BriefCategoryFilter;
-	onSelectBriefCategory?: (category: BriefCategoryFilter) => void;
 	selectedThreadId?: string;
 	thread?: ThreadData;
 	/**
