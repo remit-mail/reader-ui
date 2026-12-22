@@ -1003,42 +1003,6 @@ function MailboxList({
 			messageList
 		);
 
-	const spamBody =
-		isSpamFolder && rescueCandidates.length > 0 && mailboxAccountId ? (
-			<SpamRescue
-				accountId={mailboxAccountId}
-				currentMailboxId={mailboxId}
-				candidates={rescueCandidates}
-				onMove={onMoveMessages}
-			>
-				{listBody}
-			</SpamRescue>
-		) : (
-			listBody
-		);
-
-	const body = isTrashFolder ? (
-		<EmptyTrashBar
-			key={mailboxId}
-			messageCount={trashMessageCount}
-			isEmptying={emptyTrash.isEmptying}
-			deletedCount={emptyTrash.deletedCount}
-			refusalReason={emptyTrash.refusal?.reason}
-			trashFolderLabel={mailboxName ?? undefined}
-			staleFolderLabel={
-				mailboxAccountId
-					? trashByAccount.get(mailboxAccountId)?.staleFolderPath
-					: undefined
-			}
-			onEmpty={emptyTrash.emptyTrash}
-			onRepair={emptyTrash.repair}
-		>
-			{spamBody}
-		</EmptyTrashBar>
-	) : (
-		spamBody
-	);
-
 	return (
 		<MailViewChrome
 			title={listTitle}
@@ -1059,7 +1023,36 @@ function MailboxList({
 			searchResultsInBody
 			refreshControl={refreshControl}
 		>
-			{body}
+			{/* The banners sit beside the list, never around it: they arrive after it,
+			    and a list that changes parent is rebuilt under the reader's click. */}
+			<div className="relative flex h-full min-h-0 flex-col">
+				{isTrashFolder && (
+					<EmptyTrashBar
+						key={mailboxId}
+						messageCount={trashMessageCount}
+						isEmptying={emptyTrash.isEmptying}
+						deletedCount={emptyTrash.deletedCount}
+						refusalReason={emptyTrash.refusal?.reason}
+						trashFolderLabel={mailboxName ?? undefined}
+						staleFolderLabel={
+							mailboxAccountId
+								? trashByAccount.get(mailboxAccountId)?.staleFolderPath
+								: undefined
+						}
+						onEmpty={emptyTrash.emptyTrash}
+						onRepair={emptyTrash.repair}
+					/>
+				)}
+				{isSpamFolder && rescueCandidates.length > 0 && mailboxAccountId && (
+					<SpamRescue
+						accountId={mailboxAccountId}
+						currentMailboxId={mailboxId}
+						candidates={rescueCandidates}
+						onMove={onMoveMessages}
+					/>
+				)}
+				<div className="min-h-0 flex-1">{listBody}</div>
+			</div>
 		</MailViewChrome>
 	);
 }
