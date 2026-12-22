@@ -23,9 +23,9 @@ const badgeVariants = cva(
         "primary-light":
           "border-primary/10 bg-primary/10 text-primary dark:border-primary/25 dark:bg-primary/15 dark:text-primary",
         "warning-light":
-          "border-warning/15 bg-warning/10 text-warning dark:border-warning/25 dark:bg-warning/15 dark:text-warning",
+          "border-warning/15 bg-warning/10 text-foreground dark:border-warning/25 dark:bg-warning/15",
         "success-light":
-          "border-success/15 bg-success/10 text-success dark:border-success/25 dark:bg-success/15 dark:text-success",
+          "border-success/15 bg-success/10 text-foreground dark:border-success/25 dark:bg-success/15",
         "info-light":
           "border-link/15 bg-link/10 text-link dark:border-link/25 dark:bg-link/15 dark:text-link",
         "destructive-light":

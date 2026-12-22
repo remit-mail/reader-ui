@@ -247,7 +247,7 @@ export const ComposeAddressField = ({
 				</label>
 				{/* biome-ignore lint/a11y/noStaticElementInteractions: click-to-focus wrapper for the address input; keyboard is forwarded to the inner input */}
 				<div
-					className="flex-1 flex flex-wrap items-center gap-1 min-h-[36px] px-2 py-1 border rounded-md bg-background cursor-text"
+					className="flex-1 flex flex-wrap items-center gap-1 min-h-[36px] px-2 py-1 border border-input rounded-md bg-background cursor-text"
 					onClick={() => inputRef.current?.focus()}
 					onKeyDown={(e) => {
 						if (e.key === "Enter" || e.key === " ") inputRef.current?.focus();

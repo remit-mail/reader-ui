@@ -35,14 +35,18 @@ export function resizable(handle: HTMLElement, { name, edge, min, max, width, ap
 
   let release = () => {};
   const down = (event: PointerEvent) => {
-    if (event.button !== 0) return;
+    // One drag at a time: a second press leaves the first in charge.
+    if (event.button !== 0 || "resizing" in document.documentElement.dataset) return;
     event.preventDefault();
     const startX = event.clientX;
     const startWidth = width();
     handle.setPointerCapture(event.pointerId);
     document.documentElement.dataset.resizing = "";
-    const move = (e: PointerEvent) => set(clamp(startWidth + sign * (e.clientX - startX)));
-    const end = () => {
+    const move = (e: PointerEvent) => {
+      if (e.pointerId === event.pointerId) set(clamp(startWidth + sign * (e.clientX - startX)));
+    };
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== event.pointerId) return;
       release();
       save();
     };

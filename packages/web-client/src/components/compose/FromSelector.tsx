@@ -56,7 +56,7 @@ export const FromSelector = ({
 					const account = accounts.find((a) => a.accountId === e.target.value);
 					if (account) onSelect(account);
 				}}
-				className="flex-1 px-2 py-1.5 border rounded-md bg-background text-dense"
+				className="flex-1 px-2 py-1.5 border border-input rounded-md bg-background text-dense"
 			>
 				{!resolved && (
 					<option value="" disabled>
