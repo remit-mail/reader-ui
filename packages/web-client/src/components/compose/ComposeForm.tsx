@@ -56,7 +56,6 @@ import {
 import { useSignature } from "../../hooks/useSignature.js";
 import { isNotFound } from "../../lib/error-classifier";
 import type { ComposeSeed } from "../../lib/mail-search";
-import { registerUpdateBlocker } from "../../lib/pwa-update";
 import { checkSession } from "../../lib/session";
 import { accountIsMissingSmtp } from "../settings/account-form-helpers.js";
 import { useErrorBanners } from "../ui/error-banner-context";
@@ -85,6 +84,7 @@ const LazyComposeBody = lazy(() =>
 	import("@remit/ui/rich-text").then((m) => ({ default: m.ComposeBody })),
 );
 
+import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useIsDesktop } from "../../hooks/useMediaQuery.js";
 import { useVisualViewport } from "../../hooks/useVisualViewport.js";
 import type { ComposeMode } from "./ComposeProvider";
@@ -430,7 +430,7 @@ export const ComposeForm = ({
 	layout = "fill",
 }: ComposeFormProps) => {
 	// Keep the whole composition session stable, including debounced autosaves.
-	useEffect(() => registerUpdateBlocker(() => true), []);
+	useHoldUpdates();
 	const { startSendPolling } = useCompose();
 	const { pushError } = useErrorBanners();
 
