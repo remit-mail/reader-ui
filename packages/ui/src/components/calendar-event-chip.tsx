@@ -39,9 +39,10 @@ export interface CalendarEventChipProps {
 }
 
 /**
- * One event outside the calendar's own views, such as beside a mail. The calendar's hue is the only colour it
- * carries; the RSVP and the zone ride on shape and mark instead, so a declined
- * event in a green calendar still reads as green and as declined.
+ * One event outside the calendar's own views, such as beside a mail. The
+ * calendar's hue is the only colour it carries; the RSVP and the zone ride on
+ * shape and mark instead, so a declined event in a green calendar still reads as
+ * green and as declined.
  */
 export function CalendarEventChip({
 	title,

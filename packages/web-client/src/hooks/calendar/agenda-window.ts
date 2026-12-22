@@ -77,10 +77,9 @@ export function busySpansByDate(
 }
 
 /**
- * The free time on every day given, out of the busy spans the server
- * merged across every calendar. It is `freeStretchesFromSpans` and nothing
- * else: the rule lives in `@remit/ui` beside the list that draws it, so this
- * only decides which spans a day gets.
+ * The free time on every day given, out of the busy spans the server merged
+ * across every calendar. The rule is `freeStretchesFromSpans`, in `@remit/ui`;
+ * this only decides which spans a day gets.
  */
 export function freeStretchesByDate(
 	dates: readonly string[],

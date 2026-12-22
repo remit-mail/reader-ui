@@ -39,7 +39,12 @@ export function CalendarNavPane({
 	const week = datesFrom(weekStart(date), 7);
 	const picker = {
 		className: "w-full bg-transparent p-0",
-		classNames: { root: "w-full" },
+		classNames: {
+			root: "w-full",
+			// The days grow with the pane, so the week number centres on its row.
+			week_number:
+				"flex items-center text-[0.8rem] text-muted-foreground select-none",
+		},
 		locale: calendarLocale,
 		ISOWeek: true,
 		showWeekNumber: true,
