@@ -3,8 +3,6 @@ import {
 	configOperationsGetConfigQueryKey,
 	folderRoleOperationsAppointFolderRoleMutation,
 	mailboxDetailOperationsRenameMailboxMutation,
-	mailboxOperationsListMailboxesOptions,
-	mailboxOperationsListMailboxesQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapAccountResponse,
@@ -30,6 +28,7 @@ import { formatErrorDetail } from "../../components/ui/error-banners";
 import { isMailboxNotSettledRefusal } from "../../components/ui/folder-role-refusal";
 import { useCreateMailbox } from "../../hooks/useCreateMailbox";
 import { useFolderLabelTranslator } from "../../hooks/useFolderLabelTranslator";
+import { useAccountFolders } from "../../hooks/useSidebar";
 import { guardFolderDeletion } from "../../lib/delete-folder";
 import { folderFailure } from "../../lib/folder-failure";
 import {
@@ -38,6 +37,7 @@ import {
 	NAV_ROLE_TO_CANONICAL,
 	toRoleAppointments,
 } from "../../lib/folder-roles";
+import { invalidateSidebar } from "../../lib/sidebar";
 import { useOpenSettingsSection } from "../../routing/sections";
 import { useSettingsNavItems } from "../settings";
 
@@ -51,9 +51,13 @@ function AccountFolders({ account }: { account: RemitImapAccountResponse }) {
 	const accountId = account.accountId;
 	const translator = useFolderLabelTranslator();
 
-	const { data, isPending, isError, error, refetch } = useQuery(
-		mailboxOperationsListMailboxesOptions({ path: { accountId } }),
-	);
+	const {
+		folders: mailboxes,
+		isPending,
+		isError,
+		error,
+		refetch,
+	} = useAccountFolders(accountId);
 
 	const { createFolderIn } = useCreateMailbox(accountId);
 
@@ -69,11 +73,7 @@ function AccountFolders({ account }: { account: RemitImapAccountResponse }) {
 	const renameMutation = useMutation({
 		...mailboxDetailOperationsRenameMailboxMutation(),
 		onSuccess: () => {
-			queryClient.invalidateQueries({
-				queryKey: mailboxOperationsListMailboxesQueryKey({
-					path: { accountId },
-				}),
-			});
+			void invalidateSidebar(queryClient);
 		},
 	});
 
@@ -81,7 +81,6 @@ function AccountFolders({ account }: { account: RemitImapAccountResponse }) {
 	const [renamingMailboxId, setRenamingMailboxId] = useState<string>();
 	const [renameDraft, setRenameDraft] = useState("");
 
-	const mailboxes = useMemo(() => data?.items ?? [], [data]);
 	const roleMap = useMemo(
 		() => buildMailboxRoleMap(account.folderAppointments),
 		[account.folderAppointments],

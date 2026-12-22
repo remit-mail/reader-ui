@@ -1,7 +1,4 @@
-import {
-	mailboxOperationsListMailboxesQueryKey,
-	threadDetailOperationsListThreadMessagesQueryKey,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { threadDetailOperationsListThreadMessagesQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import {
 	messageBulkOperationsNotSpam,
 	messageBulkOperationsReportSpam,
@@ -13,6 +10,7 @@ import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { ApiError } from "../lib/api";
 import { runChunkedMutation } from "../lib/bulk-actions";
+import { invalidateSidebar } from "../lib/sidebar";
 import {
 	invalidateThreadListQueries,
 	threadListCacheKeys,
@@ -22,7 +20,6 @@ interface UseReportSpamOptions {
 	/** The mailbox the message currently sits in — scopes which list caches settle-time invalidation reaches. */
 	mailboxId: string;
 	threadId?: string;
-	accountId?: string;
 	/**
 	 * Called once a report or undo succeeds, with the message ids it acted on
 	 * — the same shape as `useMoveMessages`/`useDeleteMessages`'s option of the
@@ -115,7 +112,6 @@ export const throwOnBulkFailure = (
 export function useReportSpam({
 	mailboxId,
 	threadId,
-	accountId,
 	onAfterOptimisticRemove,
 }: UseReportSpamOptions) {
 	const queryClient = useQueryClient();
@@ -131,13 +127,6 @@ export function useReportSpam({
 			queryClient.invalidateQueries({ queryKey: threadMessagesPrefix });
 		}
 		invalidateThreadListQueries(queryClient, listPrefixes);
-		if (accountId) {
-			queryClient.invalidateQueries({
-				queryKey: mailboxOperationsListMailboxesQueryKey({
-					path: { accountId },
-				}),
-			});
-		}
 	};
 
 	const onSuccess = (
@@ -215,9 +204,9 @@ export function useReportSpam({
 			if (messageIds.length === 0) return;
 			void runChunkedMutation(messageIds, (chunk) =>
 				report.mutateAsync({ body: { messageIds: chunk } }),
-			);
+			).then(() => invalidateSidebar(queryClient));
 		},
-		[report.mutateAsync],
+		[report.mutateAsync, queryClient],
 	);
 
 	const notSpam = useCallback(
@@ -225,9 +214,9 @@ export function useReportSpam({
 			if (messageIds.length === 0) return;
 			void runChunkedMutation(messageIds, (chunk) =>
 				restore.mutateAsync({ body: { messageIds: chunk } }),
-			);
+			).then(() => invalidateSidebar(queryClient));
 		},
-		[restore.mutateAsync],
+		[restore.mutateAsync, queryClient],
 	);
 
 	const moveOutOfSpam = useCallback(
@@ -235,9 +224,9 @@ export function useReportSpam({
 			if (messageIds.length === 0) return;
 			void runChunkedMutation(messageIds, (chunk) =>
 				moveOut.mutateAsync({ body: { messageIds: chunk } }),
-			);
+			).then(() => invalidateSidebar(queryClient));
 		},
-		[moveOut.mutateAsync],
+		[moveOut.mutateAsync, queryClient],
 	);
 
 	return {

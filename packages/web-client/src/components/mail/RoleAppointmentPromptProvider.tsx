@@ -2,7 +2,6 @@ import {
 	configOperationsGetConfigOptions,
 	configOperationsGetConfigQueryKey,
 	folderRoleOperationsAppointFolderRoleMutation,
-	mailboxOperationsListMailboxesOptions,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapCanonicalMailboxRole } from "@remit/api-http-client/types.gen.ts";
 import {
@@ -23,6 +22,7 @@ import {
 } from "react";
 import { useCreateMailbox } from "../../hooks/useCreateMailbox";
 import { useFolderLabelTranslator } from "../../hooks/useFolderLabelTranslator";
+import { useAccountFolders } from "../../hooks/useSidebar";
 import { folderDelimiter } from "../../lib/move-options";
 import { formatErrorDetail } from "../ui/error-banners";
 import { isMailboxNotSettledRefusal } from "../ui/folder-role-refusal";
@@ -81,19 +81,13 @@ export const RoleAppointmentPromptProvider = ({
 		staleTime: Infinity,
 		enabled: !!accountId,
 	});
-	const { data: mailboxData } = useQuery({
-		...mailboxOperationsListMailboxesOptions({
-			path: { accountId: accountId ?? "" },
-		}),
-		enabled: !!accountId,
-	});
+	const { folders: mailboxes } = useAccountFolders(accountId);
 	const { createFolderIn } = useCreateMailbox(accountId);
 	const appointMutation = useMutation({
 		...folderRoleOperationsAppointFolderRoleMutation(),
 	});
 
 	const account = config?.accounts.find((one) => one.accountId === accountId);
-	const mailboxes = useMemo(() => mailboxData?.items ?? [], [mailboxData]);
 	const appointments = useMemo(
 		() => account?.folderAppointments ?? [],
 		[account],

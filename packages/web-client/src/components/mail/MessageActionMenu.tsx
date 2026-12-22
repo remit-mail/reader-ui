@@ -24,6 +24,7 @@ import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { setReadOnItems } from "../../hooks/useMarkAsRead";
 import { useMoveMessages } from "../../hooks/useMoveMessages";
 import { useToggleTrusted } from "../../hooks/useToggleTrusted";
+import { invalidateSidebar } from "../../lib/sidebar";
 import {
 	cancelThreadListQueries,
 	invalidateThreadListQueries,
@@ -165,6 +166,7 @@ export const MessageActionMenu = ({
 				queryKey: context.threadMessagesPrefix,
 			});
 			invalidateThreadListQueries(queryClient, context.listPrefixes);
+			void invalidateSidebar(queryClient);
 		},
 	});
 
@@ -193,7 +195,6 @@ export const MessageActionMenu = ({
 	const { moveMessages, isPending: isMoving } = useMoveMessages({
 		mailboxId,
 		threadId,
-		accountId,
 		onAfterOptimisticRemove: handleAfterOptimisticRemove,
 	});
 

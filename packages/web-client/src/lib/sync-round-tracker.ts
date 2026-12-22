@@ -19,7 +19,6 @@ export class SyncRoundTracker {
 
 	constructor(
 		private readonly queryClient: QueryClient,
-		private readonly onComplete: (accountId: string) => void,
 		private readonly onError: (accountId: string) => void,
 	) {}
 
@@ -126,7 +125,6 @@ export class SyncRoundTracker {
 			return;
 
 		this.handledAt.set(accountId, stamp);
-		if (syncPhase === "complete") this.onComplete(accountId);
-		else if (!claimed) this.onError(accountId);
+		if (syncPhase === "error" && !claimed) this.onError(accountId);
 	}
 }

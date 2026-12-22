@@ -1,6 +1,5 @@
 import {
 	configOperationsGetConfigQueryKey,
-	mailboxOperationsListMailboxesQueryKey,
 	threadDetailOperationsListThreadMessagesQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { messageBulkOperationsDeleteMessages } from "@remit/api-http-client/sdk.gen.ts";
@@ -20,6 +19,7 @@ import {
 	placementRefusalBanner,
 } from "../components/ui/placement-refusal";
 import { type BulkActionTarget, runChunkedMutation } from "../lib/bulk-actions";
+import { invalidateSidebar } from "../lib/sidebar";
 import {
 	cancelThreadListQueries,
 	invalidateThreadListQueries,
@@ -200,7 +200,7 @@ export const useDeleteMessages = ({
 				error: err,
 			});
 		},
-		onSettled: (_data, _err, vars, context) => {
+		onSettled: (_data, _err, _vars, context) => {
 			if (!context) return;
 			if (threadId) {
 				queryClient.invalidateQueries({
@@ -208,13 +208,6 @@ export const useDeleteMessages = ({
 				});
 			}
 			invalidateThreadListQueries(queryClient, context.listPrefixes);
-			for (const accountId of new Set(vars.map((target) => target.accountId))) {
-				queryClient.invalidateQueries({
-					queryKey: mailboxOperationsListMailboxesQueryKey({
-						path: { accountId },
-					}),
-				});
-			}
 		},
 	});
 
@@ -249,6 +242,7 @@ export const useDeleteMessages = ({
 					});
 				}
 			});
+			void invalidateSidebar(queryClient);
 			offerUndo(
 				"Moved to Trash",
 				{ kind: "move", targets: originals },

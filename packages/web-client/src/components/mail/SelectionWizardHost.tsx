@@ -1,4 +1,3 @@
-import { mailboxOperationsListMailboxesOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	type ClauseDraft,
@@ -28,7 +27,6 @@ import {
 	type WizardMessage,
 	wizardScopeFor,
 } from "@remit/ui";
-import { useQuery } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -53,6 +51,7 @@ import {
 import { useOrganizeJob } from "../../hooks/useOrganizeJob";
 import { useRulePreview } from "../../hooks/useRulePreview";
 import { useSelectedSubjects } from "../../hooks/useSelectedSubjects";
+import { useAccountFolders } from "../../hooks/useSidebar";
 import type {
 	BulkActionProgress,
 	BulkActionTarget,
@@ -425,24 +424,18 @@ function SelectionWizardSession({
 			? previewCount
 			: { status: "ready", count: selection.length };
 
-	const { data: mailboxesData } = useQuery({
-		...mailboxOperationsListMailboxesOptions({
-			path: { accountId: accountId ?? "" },
-		}),
-		enabled: !!accountId,
-		staleTime: Number.POSITIVE_INFINITY,
-	});
+	const { folders: accountFolders } = useAccountFolders(accountId);
 	const folderAppointments = useFolderAppointments(accountId);
 	const translator = useFolderLabelTranslator();
 	const mailboxes = useMemo<FolderTreeNode[]>(
 		() =>
 			buildMoveOptions({
-				mailboxes: mailboxesData?.items ?? [],
+				mailboxes: accountFolders,
 				folderAppointments,
 				currentMailboxId: mailboxId,
 				translator,
 			}),
-		[mailboxesData?.items, folderAppointments, mailboxId, translator],
+		[accountFolders, folderAppointments, mailboxId, translator],
 	);
 	const { createFolderIn } = useCreateMailbox(accountId);
 
@@ -502,7 +495,6 @@ function SelectionWizardSession({
 	const bulk = useEscalatedActions({
 		mailboxId: mailboxId ?? "",
 		mailboxLabel,
-		accountId,
 		enabled: false,
 		predicateKey: "selection-wizard",
 		searchQuery: {},
@@ -1035,7 +1027,7 @@ function SelectionWizardSession({
 			folder={{
 				folders: mailboxes,
 				mailboxId: named.moveMailboxId,
-				delimiter: folderDelimiter(mailboxesData?.items ?? []),
+				delimiter: folderDelimiter(accountFolders),
 				onSelect: (moveMailboxId) =>
 					setDraft((held) => ({ ...held, moveMailboxId })),
 				onCreateFolder: accountId ? createFolderIn : undefined,

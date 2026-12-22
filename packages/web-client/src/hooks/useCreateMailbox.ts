@@ -1,11 +1,7 @@
-import {
-	mailboxOperationsCreateMailboxMutation,
-	mailboxOperationsListMailboxesOptions,
-	mailboxOperationsListMailboxesQueryKey,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { mailboxOperationsCreateMailboxMutation } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { mailboxLeafName } from "@remit/data-ports/mailbox-name";
 import type { FolderTreeNode } from "@remit/ui";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef } from "react";
 import { waitForMailboxSynced } from "../lib/mailbox-sync-wait";
 import {
@@ -13,6 +9,8 @@ import {
 	type FolderTarget,
 	validateNewFolderName,
 } from "../lib/new-folder";
+import { invalidateSidebar, sidebarOptions } from "../lib/sidebar";
+import { useAccountFolders } from "./useSidebar";
 
 /**
  * Creates a mailbox for an account and refreshes the folder list on success.
@@ -54,22 +52,12 @@ export function useCreateMailbox(accountId: string | undefined) {
 	// Held by surfaces that are mounted before a selection has named an account —
 	// the selection wizard sits beside every list — so the folder list is only
 	// asked for once there is an account to ask about.
-	const { data } = useQuery({
-		...mailboxOperationsListMailboxesOptions({
-			path: { accountId: accountId ?? "" },
-		}),
-		enabled: !!accountId,
-	});
+	const { folders } = useAccountFolders(accountId);
 
 	const mutation = useMutation({
 		...mailboxOperationsCreateMailboxMutation(),
 		onSuccess: () => {
-			if (!accountId) return;
-			queryClient.invalidateQueries({
-				queryKey: mailboxOperationsListMailboxesQueryKey({
-					path: { accountId },
-				}),
-			});
+			void invalidateSidebar(queryClient);
 		},
 	});
 
@@ -88,9 +76,8 @@ export function useCreateMailbox(accountId: string | undefined) {
 					"No account to create the folder in. Pick messages from a single account first.",
 				);
 			}
-			const items = data?.items ?? [];
 			const parentMailbox = parentPath
-				? items.find((item) => item.fullPath === parentPath)
+				? folders.find((folder) => folder.fullPath === parentPath)
 				: undefined;
 			if (parentPath && !parentMailbox) {
 				throw new Error(
@@ -107,12 +94,12 @@ export function useCreateMailbox(accountId: string | undefined) {
 			let mailboxId = pendingByPath.current.get(fullPath);
 			if (!mailboxId) {
 				const delimiter =
-					parent?.hierarchyDelimiter ?? items[0]?.hierarchyDelimiter ?? "/";
+					parent?.hierarchyDelimiter ?? folders[0]?.hierarchyDelimiter ?? "/";
 				const problem = validateNewFolderName({
 					name,
 					delimiter,
 					parent,
-					existingPaths: items.map((item) => item.fullPath),
+					existingPaths: folders.map((folder) => folder.fullPath),
 				});
 				if (problem) throw new Error(problem);
 				const mailbox = await mutation.mutateAsync({
@@ -126,11 +113,11 @@ export function useCreateMailbox(accountId: string | undefined) {
 				mailboxId,
 				signal,
 				fetchMailboxes: async () => {
-					const response = await queryClient.fetchQuery({
-						...mailboxOperationsListMailboxesOptions({ path: { accountId } }),
+					const sidebar = await queryClient.fetchQuery({
+						...sidebarOptions(),
 						staleTime: 0,
 					});
-					return response.items ?? [];
+					return sidebar.folders;
 				},
 			});
 			pendingByPath.current.delete(fullPath);
@@ -140,7 +127,7 @@ export function useCreateMailbox(accountId: string | undefined) {
 				path: confirmed.fullPath,
 			};
 		},
-		[mutation, accountId, data, queryClient],
+		[mutation, accountId, folders, queryClient],
 	);
 
 	const createFolder = useCallback(

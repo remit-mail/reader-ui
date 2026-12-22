@@ -9,17 +9,15 @@ import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { MailShell } from "../../../components/layout/MailShell";
 import { CollectionPane } from "../../../components/mail/CollectionPane";
-import { useLabelList } from "../../../hooks/useLabels";
+import { useSidebar } from "../../../hooks/useSidebar";
 import type { ThreadCollection } from "../../../lib/collection-criteria";
-import { useMailContext } from "../../../lib/mail-context";
 import { labelSearchSchema } from "../../../lib/mail-search";
 import { useOpenThreadPath, useSearchMirror } from "../../../routing";
 
 function LabelLayout() {
 	const { labelId } = Route.useParams();
-	const { accounts } = useMailContext();
 	const thread = useOpenThreadPath();
-	const { labels } = useLabelList(accounts[0]?.accountId);
+	const { labels } = useSidebar();
 	const name = labels.find((label) => label.labelId === labelId)?.name ?? "";
 	useSearchMirror({ to: "/mail/label/$labelId", params: { labelId } });
 	const collection = useMemo<ThreadCollection>(() => ({ labelId }), [labelId]);

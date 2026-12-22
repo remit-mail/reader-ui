@@ -7,21 +7,16 @@
  * lookup runs, and the address search behind `from:` runs on a debounce rather
  * than per keystroke.
  *
- * Folders and accounts are already loaded: the mailbox lists come from the same
- * per-account query `useMailboxNameIndex` and `useResultFolderIndex` take, on
- * the same key with the same infinite stale time, so react-query serves them
- * from cache and nothing is fetched a second time.
+ * Folders and accounts are already loaded: the folders come from the cached
+ * sidebar read, so nothing is fetched a second time.
  *
  * `in:` is offered only where the route resolves it. On a scoped view the parser
  * leaves the token as free text (see `useSearchTokenContext`), so offering
  * folders there would advertise a filter that does nothing.
  */
-import {
-	addressOperationsSearchAddressesOptions,
-	mailboxOperationsListMailboxesOptions,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { addressOperationsSearchAddressesOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { Suggestion } from "@remit/ui";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useMailContext } from "../lib/mail-context";
 import {
@@ -36,6 +31,7 @@ import {
 } from "../lib/search-token-index";
 import { useDebouncedValue } from "./useDebouncedValue";
 import { useSearchTokenContext } from "./useSearchTokenContext";
+import { useFoldersByAccount } from "./useSidebar";
 
 /** How long typing settles before the address lookup fires. */
 export const SEARCH_CONTACT_DEBOUNCE_MS = 250;
@@ -75,26 +71,14 @@ export function useSearchSuggestions({
 		enabled: debouncedContactQuery.length >= MIN_CONTACT_QUERY_LENGTH,
 	});
 
-	const mailboxQueries = useQueries({
-		queries: accounts.map((account) => ({
-			...mailboxOperationsListMailboxesOptions({
-				path: { accountId: account.accountId },
-			}),
-			staleTime: Infinity,
-		})),
-	});
+	const { foldersByAccount } = useFoldersByAccount(accounts);
 
 	const mailboxes = useMemo(
 		() =>
 			offersFolders
-				? buildMailboxSuggestionValues(
-						mailboxQueries.map(
-							(mailboxQuery) => mailboxQuery.data?.items ?? [],
-						),
-						accounts,
-					)
+				? buildMailboxSuggestionValues(foldersByAccount, accounts)
 				: [],
-		[offersFolders, mailboxQueries, accounts],
+		[offersFolders, foldersByAccount, accounts],
 	);
 	const accountValues = useMemo(
 		() => buildAccountSuggestionValues(accounts),

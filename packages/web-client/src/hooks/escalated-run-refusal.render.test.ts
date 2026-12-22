@@ -94,7 +94,6 @@ const refusal = (): Response =>
 const Probe = () => {
 	hook = useEscalatedActions({
 		mailboxId: INBOX,
-		accountId: ACCOUNT,
 		enabled: true,
 		predicateKey: "npm",
 		searchQuery: { query: "npm" },
@@ -222,7 +221,6 @@ const screenFor = (mailboxId: string): ReactNode => {
 		);
 		const live = useEscalatedActions({
 			mailboxId,
-			accountId: ACCOUNT,
 			enabled: true,
 			predicateKey: `${mailboxId}|npm`,
 			searchQuery: { query: "npm" },

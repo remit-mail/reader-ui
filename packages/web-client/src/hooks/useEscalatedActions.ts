@@ -44,8 +44,6 @@ interface UseEscalatedActionsOptions {
 	mailboxId: string;
 	/** The mailbox in the user's words, for a commit refused while this runs. */
 	mailboxLabel?: string;
-	/** Owning account, forwarded to the unseen-count invalidation on completion. */
-	accountId?: string;
 	/** Disables escalation entirely (e.g. not searching). Resets any in-flight
 	 *  phase back to idle. */
 	enabled: boolean;
@@ -116,7 +114,6 @@ export interface UseEscalatedActionsResult {
 export const useEscalatedActions = ({
 	mailboxId,
 	mailboxLabel,
-	accountId,
 	enabled,
 	predicateKey,
 	searchQuery,
@@ -256,7 +253,6 @@ export const useEscalatedActions = ({
 				action,
 				mailboxId,
 				mailboxLabel,
-				accountId,
 				matched,
 				source,
 				reportEnding,
@@ -270,15 +266,7 @@ export const useEscalatedActions = ({
 			if (started.kind === "ran") setPhase({ kind: "idle" });
 			return started;
 		},
-		[
-			fetchPagesOf,
-			phase,
-			mailboxId,
-			mailboxLabel,
-			accountId,
-			reportEnding,
-			start,
-		],
+		[fetchPagesOf, phase, mailboxId, mailboxLabel, reportEnding, start],
 	);
 
 	return {

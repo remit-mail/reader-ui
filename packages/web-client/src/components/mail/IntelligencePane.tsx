@@ -332,7 +332,6 @@ function WiredPanel({
 		useReportSpam({
 			mailboxId: thread.mailboxId,
 			threadId: thread.threadId,
-			accountId,
 			onAfterOptimisticRemove,
 		});
 	const telemetry = useTelemetry();

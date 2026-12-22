@@ -1,5 +1,4 @@
 import {
-	mailboxOperationsListMailboxesQueryKey,
 	messageBulkOperationsMoveMessagesMutation,
 	threadDetailOperationsListThreadMessagesQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
@@ -13,6 +12,7 @@ import {
 	placementRefusalBanner,
 } from "../components/ui/placement-refusal";
 import { runChunkedMutation } from "../lib/bulk-actions";
+import { invalidateSidebar } from "../lib/sidebar";
 import {
 	cancelThreadListQueries,
 	invalidateThreadListQueries,
@@ -27,7 +27,6 @@ import {
 interface UseMoveMessagesOptions {
 	mailboxId: string;
 	threadId?: string;
-	accountId?: string;
 	/**
 	 * Called once the optimistic removal has been applied. Use this to
 	 * navigate away from a now-empty thread (e.g. clear `selectedMessageId`)
@@ -53,7 +52,6 @@ export const removeMovedMessagesFromItems = (
 export const useMoveMessages = ({
 	mailboxId,
 	threadId,
-	accountId,
 	onAfterOptimisticRemove,
 }: UseMoveMessagesOptions) => {
 	const queryClient = useQueryClient();
@@ -164,13 +162,6 @@ export const useMoveMessages = ({
 				});
 			}
 			invalidateThreadListQueries(queryClient, context.listPrefixes);
-			if (accountId) {
-				queryClient.invalidateQueries({
-					queryKey: mailboxOperationsListMailboxesQueryKey({
-						path: { accountId },
-					}),
-				});
-			}
 		},
 	});
 
@@ -179,9 +170,9 @@ export const useMoveMessages = ({
 			if (messageIds.length === 0) return;
 			void runChunkedMutation(messageIds, (chunk) =>
 				mutateAsync({ body: { messageIds: chunk, destinationMailboxId } }),
-			);
+			).then(() => invalidateSidebar(queryClient));
 		},
-		[mutateAsync],
+		[mutateAsync, queryClient],
 	);
 
 	return { moveMessages, isPending, isError };

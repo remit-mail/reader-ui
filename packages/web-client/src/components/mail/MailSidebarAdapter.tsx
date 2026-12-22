@@ -1,12 +1,11 @@
 import {
-	mailboxOperationsListMailboxesOptions,
 	outboxOperationsListOutboxMessagesOptions,
 	threadOperationsListThreadsQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapAccountResponse,
-	RemitImapLabelResponse,
 	RemitImapMailboxResponse,
+	RemitImapSidebarLabelRow,
 } from "@remit/api-http-client/types.gen.ts";
 import type {
 	NavAccount,
@@ -16,11 +15,10 @@ import type {
 	NavMailboxRole,
 } from "@remit/ui";
 import { NavSidebar } from "@remit/ui";
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { useLabelUnreadCounts } from "../../hooks/useCollectionThreads";
-import { useLabelList } from "../../hooks/useLabels";
+import { useFoldersByAccount } from "../../hooks/useSidebar";
 import { folderFailure, folderUnavailable } from "../../lib/folder-failure";
 import {
 	buildMailboxRoleMap,
@@ -133,24 +131,18 @@ function toNavMailbox(
 	};
 }
 
-function toNavLabels(
-	labels: RemitImapLabelResponse[],
-	unreadByLabel: ReadonlyMap<string, number>,
-): NavLabel[] {
-	return labels.map((label) => {
-		const unseen = unreadByLabel.get(label.labelId) ?? 0;
-		return {
-			id: labelNavId(label.labelId),
-			name: label.name,
-			color: label.color,
-			unseen: unseen > 0 ? unseen : undefined,
-		};
-	});
+function toNavLabels(labels: RemitImapSidebarLabelRow[]): NavLabel[] {
+	return labels.map((label) => ({
+		id: labelNavId(label.labelId),
+		name: label.name,
+		color: label.color,
+		unseen: label.unreadCount > 0 ? label.unreadCount : undefined,
+	}));
 }
 
 /**
- * Pane 1 of the 4-pane shell. Data bridge that fetches mailboxes per account,
- * maps them onto the kit's NavAccount shape, and renders each entry as a real
+ * Pane 1 of the 4-pane shell. Data bridge that reads the one sidebar query,
+ * maps its rows onto the kit's NavAccount shape, and renders each entry as a real
  * router anchor via the kit's `linkComponent` render-prop. Replaces the retired
  * local MailSidebar (#898).
  */
@@ -168,34 +160,9 @@ export function MailSidebarAdapter({
 		[t],
 	);
 
-	const mailboxQueries = useQueries({
-		queries: accounts.map((account) => ({
-			...mailboxOperationsListMailboxesOptions({
-				path: { accountId: account.accountId },
-			}),
-			// Mailboxes change rarely; cache forever, rely on explicit invalidation.
-			staleTime: Infinity,
-		})),
-	});
-
-	// The folder tree waits for the labels, so a label folder never shows in it
-	// before its label is known. A failed label list leaves the tree whole.
-	const {
-		labels,
-		isPending: labelsPending,
-		isError: labelsFailed,
-	} = useLabelList(accounts[0]?.accountId);
-	const labelsSettled = !labelsPending || labelsFailed;
-
-	const labelIds = useMemo(
-		() => labels.map((label) => label.labelId),
-		[labels],
-	);
-	const unreadByLabel = useLabelUnreadCounts(labelIds);
-	const navLabels: NavLabel[] = useMemo(
-		() => toNavLabels(labels, unreadByLabel),
-		[labels, unreadByLabel],
-	);
+	const { labels, foldersByAccount, isPending, isError, refetch } =
+		useFoldersByAccount(accounts);
+	const navLabels = useMemo(() => toNavLabels(labels), [labels]);
 
 	const { data: outboxResponse } = useQuery(
 		outboxOperationsListOutboxMessagesOptions(),
@@ -211,8 +178,7 @@ export function MailSidebarAdapter({
 
 	const navAccounts: NavAccount[] = useMemo(() => {
 		return accounts.map((account, i) => {
-			const query = mailboxQueries[i];
-			const allMailboxes = query?.data?.items ?? [];
+			const allMailboxes = foldersByAccount[i];
 			const mailboxes = withoutLabelFolders(allMailboxes, labels);
 			const roleMap = buildMailboxRoleMap(account.folderAppointments);
 			const { system, labels: folders } = sortMailboxes(
@@ -221,9 +187,9 @@ export function MailSidebarAdapter({
 				translator,
 			);
 
-			const status: NavAccount["status"] = query?.isError
+			const status: NavAccount["status"] = isError
 				? "error"
-				: query?.isLoading || !labelsSettled
+				: isPending
 					? "loading"
 					: "ready";
 
@@ -237,7 +203,7 @@ export function MailSidebarAdapter({
 				// matching existing sidebar behaviour.
 				outboxPending: outboxPendingCount,
 				status,
-				onRetry: () => query?.refetch(),
+				onRetry: () => void refetch(),
 				mailboxes: [...system, ...folders].map((mb) =>
 					toNavMailbox(mb, roleMap.get(mb.mailboxId), translator),
 				),
@@ -245,11 +211,13 @@ export function MailSidebarAdapter({
 		});
 	}, [
 		accounts,
-		mailboxQueries,
+		foldersByAccount,
 		outboxPendingCount,
 		translator,
 		labels,
-		labelsSettled,
+		isPending,
+		isError,
+		refetch,
 	]);
 
 	// Invalidate a mailbox's thread list on navigation so a re-visit always
