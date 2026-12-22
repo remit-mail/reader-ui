@@ -921,7 +921,7 @@ export {
 	AlertTitle,
 } from "./components/ui/alert.js";
 export { Button, buttonVariants } from "./components/ui/button.js";
-export { Calendar } from "./components/ui/calendar.js";
+export { Calendar, CalendarDayButton } from "./components/ui/calendar.js";
 export {
 	Card,
 	CardContent,

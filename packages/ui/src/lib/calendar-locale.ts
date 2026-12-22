@@ -11,6 +11,32 @@ const name = (instant: Date, options: Intl.DateTimeFormatOptions): string =>
 		instant,
 	);
 
+const TOKENS = {
+	weekday: { long: "EEEE", short: "EEE" },
+	month: { long: "MMMM", short: "MMM" },
+} as const;
+
+/** The order the browser's own language writes a date in, as a date-fns pattern. */
+export const datePattern = ({
+	weekday,
+	month,
+	year,
+}: {
+	weekday?: "long" | "short";
+	month: "long" | "short";
+	year?: "numeric";
+}): string =>
+	new Intl.DateTimeFormat(undefined, { weekday, day: "numeric", month, year })
+		.formatToParts()
+		.map(({ type, value }) => {
+			if (type === "weekday") return TOKENS.weekday[weekday ?? "long"];
+			if (type === "day") return "d";
+			if (type === "month") return TOKENS.month[month];
+			if (type === "year") return "yyyy";
+			return `'${value.replaceAll("'", "''")}'`;
+		})
+		.join("");
+
 /** Month and day names in the browser's own language. */
 export const calendarLocale: Locale = {
 	...enUS,

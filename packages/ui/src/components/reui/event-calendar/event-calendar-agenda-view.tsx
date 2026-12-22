@@ -64,16 +64,15 @@ function EventCalendarAgendaView({
     return result
   }, [visibleRange, settings.timeZone])
 
-  const groups = days
-    .map((day) => ({
-      day,
-      bucket: index.byDay.get(getDayKey(day, settings.timeZone)),
-    }))
-    .filter((group) => {
-      const total =
-        (group.bucket?.allDay.length ?? 0) + (group.bucket?.timed.length ?? 0)
-      return total > 0
-    })
+  // One row per day with events, and one per run of days without any.
+  const rows: { days: Date[]; items: EventCalendarSegment[] }[] = []
+  for (const day of days) {
+    const bucket = index.byDay.get(getDayKey(day, settings.timeZone))
+    const items = [...(bucket?.allDay ?? []), ...(bucket?.timed ?? [])]
+    const last = rows.at(-1)
+    if (items.length === 0 && last?.items.length === 0) last.days.push(day)
+    else rows.push({ days: [day], items })
+  }
 
   const isToday = (day: Date) =>
     getDayKey(day, settings.timeZone) ===
@@ -83,7 +82,7 @@ function EventCalendarAgendaView({
 
   const body = (
     <>
-      {groups.length === 0 ? (
+      {rows.every((row) => row.items.length === 0) ? (
         <div
           data-slot="event-calendar-no-events"
           className={cn(
@@ -108,13 +107,43 @@ function EventCalendarAgendaView({
         // group's last child (its last agenda item); per-item `border-b` is
         // kept everywhere else, including each day's internal rows.
         <div className="flex flex-col [&>*:last-child>*:last-child]:border-b-0">
-          {groups.map(({ day, bucket }) => {
-            const items = [...(bucket?.allDay ?? []), ...(bucket?.timed ?? [])]
+          {rows.map(({ days: run, items }) => {
+            const day = run[0]
+            if (items.length === 0) {
+              const row = viewConfig.renderAgendaEmptyDays?.({ days: run })
+              return (
+                row && (
+                  <div
+                    key={day.getTime()}
+                    data-slot="event-calendar-agenda-empty-days"
+                  >
+                    {row}
+                  </div>
+                )
+              )
+            }
             const zoned = toZoned(day, settings.timeZone)
             const weekday = format(zoned, "EEEE", { locale: settings.locale })
-            const dayDate = format(zoned, "MMMM d, yyyy", {
-              locale: settings.locale,
-            })
+            const dayDate = format(
+              zoned,
+              settings.i18n.formats.agendaDayHeader,
+              { locale: settings.locale }
+            )
+            const defaultContent = (
+              <>
+                <span
+                  className={cn(
+                    "text-foreground font-semibold",
+                    isToday(day) && "text-primary"
+                  )}
+                >
+                  {weekday}
+                </span>
+                <span className="text-muted-foreground font-medium tabular-nums">
+                  {dayDate}
+                </span>
+              </>
+            )
             return (
               <div
                 key={day.getTime()}
@@ -135,28 +164,15 @@ function EventCalendarAgendaView({
                   aria-level={3}
                   className={cn(
                     "bg-muted/60 sticky top-0 z-10 flex items-baseline justify-between gap-4 border-b px-4 py-2",
-                    // The custom ScrollArea's overlay scrollbar (w-2.5 = 10px)
-                    // is painted UNDER this sticky, z-10, opaque header, so the
-                    // thumb vanishes behind the day bar at the top of the view.
-                    // Inset the header by the scrollbar lane so its background
-                    // stops before the scrollbar instead of covering it. Native
-                    // scrollbars already sit outside the content box, so this
-                    // only applies to the custom-scrollbar path.
-                    !native && "me-2.5",
                     viewConfig.classNames?.agendaDayHeader
                   )}
                 >
-                  <span
-                    className={cn(
-                      "text-foreground font-semibold",
-                      isToday(day) && "text-primary"
-                    )}
-                  >
-                    {weekday}
-                  </span>
-                  <span className="text-muted-foreground font-medium tabular-nums">
-                    {dayDate}
-                  </span>
+                  {viewConfig.renderAgendaDayHeader?.({
+                    day,
+                    isToday: isToday(day),
+                    segments: items,
+                    defaultContent,
+                  }) ?? defaultContent}
                 </div>
                 {items.map((segment) => (
                   <EventCalendarAgendaItem
@@ -196,7 +212,10 @@ function EventCalendarAgendaView({
         {body}
       </div>
     ) : (
-      <ScrollArea className="h-full">{body}</ScrollArea>
+      // the scrollbar lies over the sticky day bars, which are z-10
+      <ScrollArea className="h-full [&>[data-slot=scroll-area-scrollbar]]:z-20">
+        {body}
+      </ScrollArea>
     ),
   }
 

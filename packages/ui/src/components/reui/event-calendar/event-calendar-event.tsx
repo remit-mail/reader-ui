@@ -14,6 +14,7 @@ import {
 import {
   endsDrag,
   markChipPress,
+  markDragEnd,
   useEventCalendarGestures,
 } from "#components/reui/event-calendar/event-calendar-dnd"
 import {
@@ -553,12 +554,13 @@ function EventCalendarEvent<TData = unknown>({
         <div className="relative min-w-0">
           {chipWithTooltip}
           {/* a press on the control is not one on the slot under it, which a
-              portaled chip's still reaches through the React tree */}
+              portaled chip's still reaches through the React tree. Let go
+              beside the control, its click lands on that slot and is ignored */}
           <span
             className="contents"
             onPointerDown={(e) => {
               e.stopPropagation()
-              markChipPress()
+              markDragEnd(e.nativeEvent)
             }}
             onClick={(e) => e.stopPropagation()}
           >

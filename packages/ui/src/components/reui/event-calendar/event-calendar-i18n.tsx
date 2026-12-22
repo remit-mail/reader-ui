@@ -71,6 +71,7 @@ interface EventCalendarI18nConfig {
     /** Narrow variant used by the month view below the compact breakpoint. */
     monthDayHeaderNarrow: string
     timeGridDayHeader: string
+    /** The date at the end of an agenda day's bar. */
     agendaDayHeader: string
     /** Agenda date-gutter day number. */
     agendaDayNumber: string
@@ -88,6 +89,8 @@ interface EventCalendarI18nConfig {
     /** Sub-hour gutter labels (interval below 60 minutes). */
     timeGutterMinute: string
     eventTime: string
+    /** A date beside a time or in a range, without its year. */
+    dayMonth: string
     monthCellDay: string
   }
   functions: {
@@ -177,7 +180,7 @@ const DEFAULT_FORMATS: EventCalendarI18nConfig["formats"] = {
   monthDayHeader: "EEE",
   monthDayHeaderNarrow: "EEEEE",
   timeGridDayHeader: "EEE d",
-  agendaDayHeader: "EEEE, MMMM d",
+  agendaDayHeader: "MMMM d, yyyy",
   agendaDayNumber: "d",
   agendaWeekday: "EEE",
   moreDayHeader: "EEEE, MMMM d",
@@ -187,6 +190,7 @@ const DEFAULT_FORMATS: EventCalendarI18nConfig["formats"] = {
   timeGutter: "h a",
   timeGutterMinute: "h:mm a",
   eventTime: "h:mm a",
+  dayMonth: "MMM d",
   monthCellDay: "d",
 }
 
@@ -239,6 +243,7 @@ function makeDefaultFunctions(
     formatEventTime: (start, end, allDay, opts) => {
       if (allDay) return cfg.labels.allDay
       const fmt = cfg.formats.eventTime
+      const dated = `${cfg.formats.dayMonth}, ${fmt}`
       // Multi-day timed events carry the date on both sides. Compare calendar
       // days off the last rendered instant (end is exclusive, so a 14:00 to
       // midnight event still ends on the start day). Elapsed ms would miss an
@@ -246,14 +251,15 @@ function makeDefaultFunctions(
       const lastInstant =
         end.getTime() - 1 >= start.getTime() ? subMilliseconds(end, 1) : start
       if (format(start, "yyyy-MM-dd") !== format(lastInstant, "yyyy-MM-dd")) {
-        return `${format(start, `MMM d, ${fmt}`, opts)} - ${format(end, `MMM d, ${fmt}`, opts)}`
+        return `${format(start, dated, opts)} - ${format(end, dated, opts)}`
       }
       return `${format(start, fmt, opts)} - ${format(end, fmt, opts)}`
     },
     formatDayRange: (range, opts) => {
       // subMilliseconds keeps the zoned date type, same reason as formatTitle
       const rangeEnd = subMilliseconds(range.end, 1)
-      return `${format(range.start, "MMM d", opts)} - ${format(rangeEnd, "MMM d", opts)}`
+      const fmt = cfg.formats.dayMonth
+      return `${format(range.start, fmt, opts)} - ${format(rangeEnd, fmt, opts)}`
     },
   }
 }

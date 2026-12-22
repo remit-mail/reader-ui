@@ -7,7 +7,14 @@ import {
 	useMemo,
 } from "react";
 import { Globe, Mail, Menu, Repeat, TriangleAlert } from "../icons.js";
-import type { FreeStretch } from "../lib/agenda-time.js";
+import {
+	bookedMinutes,
+	clashesWith,
+	type FreeStretch,
+	formatSpan,
+	nextStart,
+	takesTime,
+} from "../lib/agenda-time.js";
 import {
 	type CalendarDraft,
 	type CalendarEntry,
@@ -16,21 +23,25 @@ import {
 	instantOf,
 	slotPickOf,
 } from "../lib/calendar-entries.js";
-import { calendarLocale } from "../lib/calendar-locale.js";
+import { calendarLocale, datePattern } from "../lib/calendar-locale.js";
 import {
 	AGENDA_DAYS,
 	calendarRangeTitle,
+	daysLabel,
 	weekStart,
 } from "../lib/calendar-range.js";
+import { clickRange } from "../lib/calendar-slot-pick.js";
 import { cn } from "../lib/cn.js";
 import type { Density } from "./app-shell-types.js";
 import type {
 	CalendarColorId,
+	CalendarDescriptor,
 	CalendarEventData,
 	CalendarSlotPick,
 	CalendarTaskData,
 	CalendarViewId,
 } from "./calendar-types.js";
+import { Badge } from "./reui/badge.js";
 import {
 	EventCalendar,
 	type EventCalendarRenderEventProps,
@@ -53,6 +64,7 @@ import {
 	EventCalendarTitle,
 	EventCalendarViewSwitcher,
 } from "./reui/event-calendar/event-calendar-nav.js";
+import { useNow } from "./reui/event-calendar/event-calendar-time-grid.js";
 import { Button } from "./ui/button.js";
 import { Checkbox } from "./ui/checkbox.js";
 import { TooltipProvider } from "./ui/tooltip.js";
@@ -78,6 +90,9 @@ const i18nFor = (view: CalendarViewId): EventCalendarI18nOverrides => ({
 		eventTime: "HH:mm",
 		dayAria: "EEEE d MMMM yyyy",
 		monthCellAriaLabel: "EEEE d MMMM yyyy",
+		moreDayHeader: datePattern({ weekday: "long", month: "long" }),
+		agendaDayHeader: datePattern({ month: "short", year: "numeric" }),
+		dayMonth: datePattern({ month: "short" }),
 	},
 	functions: {
 		formatTitle: (shown, { date }) =>
@@ -178,7 +193,6 @@ function EntryContent({
 					className={cn(
 						"truncate font-medium",
 						stacked && "@max-[10rem]:shrink-0",
-						view === "month" && "@max-[6rem]:text-clip",
 						task?.completed && "line-through opacity-60",
 					)}
 				>
@@ -250,11 +264,32 @@ const entryAttributes = (entry: CalendarEntry, id: string) => {
 	}
 };
 
-/** One agenda row: when, the calendar's dot, what and where. */
+const AGENDA_TIME =
+	"w-28 shrink-0 truncate text-muted-foreground tabular-nums sm:w-40";
+const AGENDA_FREE_DOT =
+	"size-2 shrink-0 rounded-full border border-dashed border-muted-foreground";
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+
+interface AgendaContentProps
+	extends EventCalendarRenderEventProps<CalendarEntry> {
+	now: Date;
+	/** When the next event starts. */
+	next: number;
+	calendarName: string;
+	clashes: boolean;
+}
+
+/** One agenda row: when, the calendar's dot, what, whose and where. */
 function AgendaContent({
 	occurrence,
 	segment,
-}: EventCalendarRenderEventProps<CalendarEntry>) {
+	now,
+	next,
+	calendarName,
+	clashes,
+}: AgendaContentProps) {
 	const { timeZone, i18n } = useEventCalendarSettings();
 	const { event, start, end, allDay } = occurrence;
 	const entry = event.data;
@@ -262,8 +297,9 @@ function AgendaContent({
 	const from = toZoned(start, timeZone);
 	const to = toZoned(end, timeZone);
 	const dayStart = zonedStartOfDay(segment.day, timeZone);
+	const dayEnd = addDays(toZoned(dayStart, timeZone), 1);
 	const startsBefore = from < dayStart;
-	const endsAfter = to > addDays(dayStart, 1);
+	const endsAfter = to > dayEnd;
 	const clock = (instant: Date) => format(instant, i18n.formats.eventTime);
 	const time =
 		allDay || (startsBefore && endsAfter)
@@ -273,48 +309,119 @@ function AgendaContent({
 				: startsBefore
 					? i18n.labels.timeUntil(clock(to))
 					: i18n.functions.formatEventTime(from, to, false);
-	const free = entry.kind === "free";
+	const data = entry.kind === "event" ? entry.event : undefined;
+	const timed = data !== undefined && takesTime(data);
+	const isNow =
+		timed && start <= now && now < end && dayStart <= now && now < dayEnd;
+	const isNext = timed && start.getTime() === next && !startsBefore;
+	const wait = next - now.getTime();
+	const details = [calendarName, data?.location].filter(Boolean).join(" · ");
 
 	return (
 		<span className="contents" {...entryAttributes(entry, event.id)}>
-			<span className="w-28 shrink-0 truncate text-muted-foreground tabular-nums sm:w-40">
-				{time}
-			</span>
+			<span className={AGENDA_TIME}>{time}</span>
 			<span
 				aria-hidden
-				className={cn(
-					"size-2 shrink-0 rounded-full",
-					free
-						? "border border-dashed border-muted-foreground"
-						: "bg-(--ec-event-color)",
-				)}
+				className={
+					data
+						? "size-2 shrink-0 rounded-full bg-(--ec-event-color)"
+						: AGENDA_FREE_DOT
+				}
 			/>
-			<span className={cn("truncate text-sm", free && "text-muted-foreground")}>
-				{event.title}
-			</span>
-			{entry.kind === "event" && (
-				<>
-					{entry.event.recurrenceRule !== "" && (
+			<span className="flex min-w-0 flex-col gap-x-3 sm:flex-row sm:items-center">
+				<span className="flex min-w-0 items-center gap-2">
+					<span
+						className={cn("truncate text-sm", !data && "text-muted-foreground")}
+					>
+						{event.title}
+					</span>
+					{data && data.recurrenceRule !== "" && (
 						<Repeat aria-hidden="true" className={MARK} />
 					)}
-					{entry.event.threadId !== "" && (
+					{data && data.threadId !== "" && (
 						<Mail aria-hidden="true" className={MARK} />
 					)}
-					<span className="truncate text-muted-foreground">
-						{entry.event.location}
-					</span>
-				</>
-			)}
+					{data?.zoneCertainty === "ambiguous" && (
+						<Globe aria-hidden="true" className={cn(MARK, "text-warning")} />
+					)}
+					{isNow && <Badge variant="primary-light">Now</Badge>}
+					{isNext && (
+						<Badge variant="outline">
+							{wait < DAY
+								? `Next in ${formatSpan(Math.ceil(wait / MINUTE))}`
+								: "Next"}
+						</Badge>
+					)}
+					{clashes && <Badge variant="warning-light">Clash</Badge>}
+				</span>
+				{details && (
+					<span className="truncate text-muted-foreground">{details}</span>
+				)}
+			</span>
 		</span>
+	);
+}
+
+/** An agenda day's bar: the day, the hours booked on it and its date. */
+function AgendaDayHeader({
+	day,
+	isToday,
+	events,
+}: {
+	day: Date;
+	isToday: boolean;
+	events: CalendarEventData[];
+}) {
+	const { timeZone, i18n, locale } = useEventCalendarSettings();
+	const zoned = toZoned(day, timeZone);
+	const booked = bookedMinutes(events, day, addDays(zoned, 1));
+	return (
+		<>
+			<span className={cn("font-semibold", isToday && "text-primary")}>
+				{format(zoned, "EEEE", { locale })}
+			</span>
+			<span className="grow truncate text-muted-foreground">
+				{booked > 0 && `${formatSpan(booked)} booked`}
+			</span>
+			<span className="shrink-0 font-medium text-muted-foreground tabular-nums">
+				{format(zoned, i18n.formats.agendaDayHeader, { locale })}
+			</span>
+		</>
+	);
+}
+
+/** A run of days without events, as one row that starts an event on the first. */
+function AgendaEmptyDays({
+	days,
+	onPick,
+}: {
+	days: Date[];
+	onPick?: (range: CalendarSlotPick) => void;
+}) {
+	const { timeZone } = useEventCalendarSettings();
+	const dates = days.map((day) => isoDay(toZoned(day, timeZone)));
+	return (
+		<button
+			type="button"
+			className="flex w-full items-center gap-3 border-b px-4 py-2.5 text-start text-sm text-muted-foreground transition-colors outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+			onClick={() => onPick?.(clickRange(dates[0], 10 * 60))}
+		>
+			<span className={AGENDA_TIME}>
+				{daysLabel(dates[0], dates[dates.length - 1])}
+			</span>
+			<span aria-hidden className={AGENDA_FREE_DOT} />
+			<span className="truncate">
+				{dates.length === 1
+					? "Nothing booked"
+					: `${dates.length} days with nothing booked`}
+			</span>
+		</button>
 	);
 }
 
 const renderEntry = (props: EventCalendarRenderEventProps<CalendarEntry>) => (
 	<EntryContent {...props} />
 );
-const renderAgendaEntry = (
-	props: EventCalendarRenderEventProps<CalendarEntry>,
-) => <AgendaContent {...props} />;
 
 const isModifiedClick = (click: MouseEvent): boolean =>
 	click.metaKey || click.ctrlKey || click.shiftKey || click.altKey;
@@ -370,6 +477,8 @@ export interface CalendarViewProps {
 	free?: readonly FreeStretch[];
 	draft?: CalendarDraft;
 	colorByCalendarId: Readonly<Record<string, CalendarColorId>>;
+	/** Names each event's calendar in the agenda. */
+	calendars?: readonly CalendarDescriptor[];
 	/** The open event or task. */
 	selectedId?: string;
 	canMove?: (eventId: string) => boolean;
@@ -404,6 +513,7 @@ export function CalendarView({
 	free,
 	draft,
 	colorByCalendarId,
+	calendars = [],
 	selectedId = "",
 	canMove,
 	onMoveEvent,
@@ -451,9 +561,15 @@ export function CalendarView({
 		const inView =
 			view === "day" ? date === today : weekStart(date) === weekStart(today);
 		return inView
-			? Math.max(0, now.getHours() + now.getMinutes() / 60 - 1.5)
+			? // A whole hour, so that its label is not cut at the top.
+				Math.max(0, Math.floor(now.getHours() + now.getMinutes() / 60 - 1.5))
 			: FIRST_HOUR;
 	}, [view, date, timeZone]);
+
+	const now = useNow();
+	// Next is only known when the list runs from now or earlier.
+	const next =
+		anchor <= now ? nextStart(events, now) : Number.POSITIVE_INFINITY;
 
 	/* A finger that lifted an event or a range drags it: the browser would
 	   otherwise take the same movement for a scroll and cancel the drag. */
@@ -490,7 +606,37 @@ export function CalendarView({
 			selection={selection}
 			classNames={density === "compact" ? COMPACT_CLASS_NAMES : CLASS_NAMES}
 			renderEvent={renderEntry}
-			renderAgendaEvent={renderAgendaEntry}
+			renderAgendaEvent={(props) => {
+				const entry = props.occurrence.event.data;
+				const event = entry?.kind === "event" ? entry.event : undefined;
+				return (
+					<AgendaContent
+						{...props}
+						now={now}
+						next={next}
+						calendarName={
+							calendars.find(({ id }) => id === event?.calendarId)?.name ?? ""
+						}
+						clashes={
+							event !== undefined &&
+							takesTime(event) &&
+							clashesWith(event, events, { ignoreIds: [event.id] }).length > 0
+						}
+					/>
+				);
+			}}
+			renderAgendaDayHeader={({ day, isToday, segments }) => (
+				<AgendaDayHeader
+					day={day}
+					isToday={isToday}
+					events={segments.flatMap(({ occurrence: { event } }) =>
+						event.data?.kind === "event" ? [event.data.event] : [],
+					)}
+				/>
+			)}
+			renderAgendaEmptyDays={({ days }) => (
+				<AgendaEmptyDays days={days} onPick={onPickRange} />
+			)}
 			renderDayHeader={
 				onOpenDay &&
 				(({ day, view: shown }) =>

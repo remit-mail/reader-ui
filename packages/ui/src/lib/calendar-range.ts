@@ -36,6 +36,19 @@ const format = (
 /** How many days the agenda lists, from the day it opens on. */
 export const AGENDA_DAYS = 30;
 
+/** A run of days, "Fri 12 – Wed 17 Jun". */
+export const daysLabel = (
+	first: string,
+	last: string,
+	locale?: string,
+): string =>
+	new Intl.DateTimeFormat(locale, {
+		weekday: "short",
+		day: "numeric",
+		month: "short",
+		timeZone: "UTC",
+	}).formatRange(parse(first), parse(last));
+
 /**
  * The toolbar's title for a view on a date. A week that crosses a month names
  * both months, the way Google Calendar does.

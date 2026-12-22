@@ -292,6 +292,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				free={freeTime.free}
 				draft={listed ? undefined : draft}
 				colorByCalendarId={colorByCalendarId}
+				calendars={calendars}
 				selectedId={openedTask ?? selectedEventId}
 				canMove={moves.canMove}
 				onMoveEvent={moves.onMoveEvent}

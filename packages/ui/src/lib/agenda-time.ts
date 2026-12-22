@@ -93,6 +93,42 @@ export function mergeBusySpans(spans: readonly BusySpan[]): BusySpan[] {
 	return merged;
 }
 
+/** Declining an event frees its time, and an all-day one takes no hours. */
+export const takesTime = (event: CalendarEventData): boolean =>
+	!event.allDay && event.myRsvp !== "declined";
+
+/** The minutes booked between two instants, with time booked twice counted once. */
+export function bookedMinutes(
+	events: readonly CalendarEventData[],
+	from: Date,
+	to: Date,
+): number {
+	const spans = events
+		.filter(takesTime)
+		.map((event) => ({
+			from: Math.max(Date.parse(event.start), from.getTime()),
+			to: Math.min(Date.parse(event.end), to.getTime()),
+		}))
+		.filter((span) => span.to > span.from);
+	const booked = mergeBusySpans(spans).reduce(
+		(total, span) => total + span.to - span.from,
+		0,
+	);
+	return booked / 60_000;
+}
+
+/** When the first event after `now` starts, or Infinity when there is none. */
+export const nextStart = (
+	events: readonly CalendarEventData[],
+	now: Date,
+): number =>
+	Math.min(
+		...events
+			.filter(takesTime)
+			.map((event) => Date.parse(event.start))
+			.filter((start) => start > now.getTime()),
+	);
+
 function insideWindow(minute: number): number {
 	return Math.min(Math.max(minute, DAY_START_MINUTE), DAY_END_MINUTE);
 }
@@ -231,7 +267,7 @@ export function clashesWith(
 	const from = Date.parse(candidate.start);
 	const to = Date.parse(candidate.end);
 	return source.filter((item) => {
-		if (item.allDay || item.myRsvp === "declined") return false;
+		if (!takesTime(item)) return false;
 		if (ignoreIds.includes(item.id)) return false;
 		return Date.parse(item.start) < to && from < Date.parse(item.end);
 	});
