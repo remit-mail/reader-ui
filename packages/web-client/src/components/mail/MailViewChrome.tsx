@@ -90,7 +90,7 @@ export function MailViewChrome({
 		selectedCategory,
 		activeFilters,
 		onSelectCategory,
-			onToggleFilter,
+		onToggleFilter,
 		onClear: onClearFilters,
 	};
 

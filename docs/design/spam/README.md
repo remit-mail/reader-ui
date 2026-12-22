@@ -215,7 +215,7 @@ An expired session on any section raises the existing `SignedOutOverlay`, "You'r
 
 ## Label lists and Check again
 
-The Remit labels `Spam` and `Phishing` sit in the sidebar under Daily brief, like any label. Their lists live at `/mail/label/<labelId>`.
+The Remit labels `Spam` and `Phishing` sit in the sidebar under Unified inbox, like any label. Their lists live at `/mail/label/<labelId>`.
 
 ### 27. Selecting
 
@@ -280,7 +280,7 @@ A fourth group in Settings, Senders & Rules, beside VIPs, Muted and Blocked. Blo
 
 ## FAQ
 
-Why put the overview in Settings and leave the Daily brief alone? PRD N3.1 places it at `/settings/spam`. The Daily brief lists mail to act on, and the overview counts what Remit did.
+Why put the overview in Settings and leave the unified inbox alone? PRD N3.1 places it at `/settings/spam`. The unified inbox lists the mail, and the overview counts what Remit did.
 
 Why no banner on mail in Spam? The PRD gives the banner to `Warn` only. The Spam folder and the label chip already say what happened, and the rail says why.
 

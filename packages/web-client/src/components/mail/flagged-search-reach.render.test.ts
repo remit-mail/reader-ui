@@ -174,9 +174,6 @@ describe("a Starred search reaches the whole collection (#1128, #1135)", () => {
 	// an empty result is indistinguishable from a collection holding nothing, so
 	// the reader concludes their mail is gone rather than their session.
 	it("says a failed search failed, never that nothing matched", async () => {
-		// Only the search fails. The pane's own unnarrowed listing answers, which
-		// is what let the failure hide: the view read its error state off that
-		// healthy query while rendering rows from the failed one.
 		const mounted = await mount((call) =>
 			isRowRequest(call) && paramsOf(call).get("query")
 				? httpError(401, "Session expired")
@@ -239,9 +236,7 @@ describe("a Starred search reaches the whole collection (#1128, #1135)", () => {
 	});
 
 	// One request answers the rows under a query, so the free text travels with
-	// every other criterion rather than in a second query beside them. (The pane
-	// keeps its own unnarrowed listing for selection resolution; that one carries
-	// no text and is not this.)
+	// every other criterion rather than in a second query beside them.
 	it("asks for the matches once, on the listing request", async () => {
 		const mounted = await mount(() => ({ items: FIRST_PAGE.slice(0, 2) }));
 		await mounted.waitFor(
@@ -249,11 +244,10 @@ describe("a Starred search reaches the whole collection (#1128, #1135)", () => {
 			"the matches to render",
 		);
 
-		const searched = threadCalls().filter(
-			(call) => isRowRequest(call) && paramsOf(call).get("query") === QUERY,
-		);
-		assert.equal(searched.length, 1, "the search fanned out into two requests");
-		assert.equal(paramsOf(searched[0]).get("starred"), "true");
+		const listings = threadCalls().filter(isRowRequest);
+		assert.equal(listings.length, 1, "the search fanned out into two requests");
+		assert.equal(paramsOf(listings[0]).get("query"), QUERY);
+		assert.equal(paramsOf(listings[0]).get("starred"), "true");
 	});
 
 	// The reach sentence is read off the request. A narrowing token beside the

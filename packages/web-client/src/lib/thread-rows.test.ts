@@ -2,8 +2,8 @@ import assert from "node:assert";
 import { describe, test } from "node:test";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import type { ThreadRowData } from "@remit/ui";
-import { matchesSearchTokens, toThreadRowData } from "./thread-rows.js";
 import type { SearchToken } from "./search-tokens.js";
+import { matchesSearchTokens, toThreadRowData } from "./thread-rows.js";
 
 const NO_JUNK: ReadonlySet<string> = new Set();
 

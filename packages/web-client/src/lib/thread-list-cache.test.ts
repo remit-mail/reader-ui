@@ -85,7 +85,9 @@ const mailboxKey = threadOperationsListThreadsQueryKey({
 
 const seed = () => {
 	const queryClient = new QueryClient();
-	queryClient.setQueryData(unifiedKey, { items: [thread({ messageId: "m1" })] });
+	queryClient.setQueryData(unifiedKey, {
+		items: [thread({ messageId: "m1" })],
+	});
 	queryClient.setQueryData(unifiedSearchKey, {
 		items: [thread({ messageId: "m1" })],
 	});
@@ -107,7 +109,10 @@ describe("mutating from the unified inbox", () => {
 			items.map((item) => ({ ...item, isRead: true })),
 		);
 		assert.strictEqual(unifiedItems(queryClient, unifiedKey)[0].isRead, true);
-		assert.strictEqual(unifiedItems(queryClient, unifiedSearchKey)[0].isRead, true);
+		assert.strictEqual(
+			unifiedItems(queryClient, unifiedSearchKey)[0].isRead,
+			true,
+		);
 		const pages = queryClient.getQueryData<{
 			pages: Array<{ items: RemitImapThreadMessageResponse[] }>;
 		}>(mailboxKey);

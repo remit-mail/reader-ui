@@ -164,6 +164,7 @@ const narrow = (
 	const mailboxId = params.get("mailboxId");
 	return rows.filter((row) => {
 		if (params.get("starred") === "true" && !row.hasStars) return false;
+		if (params.get("muted") === "false" && row.muted) return false;
 		if (params.get("unread") === "true" && row.isRead) return false;
 		if (params.get("attachments") === "true" && !row.hasAttachment)
 			return false;
@@ -221,6 +222,12 @@ export const mailHandlers = (
 				.filter((appointment) => appointment.role === "Inbox")
 				.map((appointment) => appointment.mailboxId),
 		),
+	);
+
+	const mutedAccountIds = new Set(
+		world.accounts
+			.filter((account) => account.muted?.value)
+			.map((account) => account.accountId),
 	);
 
 	const outbox = new Map(
@@ -458,14 +465,16 @@ export const mailHandlers = (
 			const params = new URL(request.url).searchParams;
 			const searching = params.has("query");
 			const labelId = params.get("labelId");
-			const scope = labelId
-				? threadsOfLabel(labelId)
-				: world.threads.filter(
-						(row) =>
-							searching ||
-							params.get("starred") === "true" ||
-							inboxIds.has(row.mailboxId),
-					);
+			const scope = (
+				labelId
+					? threadsOfLabel(labelId)
+					: world.threads.filter(
+							(row) =>
+								searching ||
+								params.get("starred") === "true" ||
+								inboxIds.has(row.mailboxId),
+						)
+			).filter((row) => !mutedAccountIds.has(row.accountId));
 			if (options.holdLaterPages && params.has("continuationToken"))
 				return pending();
 			if (searching && options.search === "holds") return pending();

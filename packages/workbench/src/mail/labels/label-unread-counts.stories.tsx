@@ -8,7 +8,7 @@ const meta: Meta<typeof NavSidebar> = {
 	parameters: { layout: "fullscreen" },
 	args: {
 		accounts,
-		briefUnseen: 7,
+		inboxUnseen: 7,
 		onSelectNav: () => undefined,
 	},
 	render: (args) => (

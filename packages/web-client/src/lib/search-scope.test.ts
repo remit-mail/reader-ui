@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	type BrowsedList,
-	MAIL_INBOX_ROUTE_ID,
 	MAIL_FLAGGED_ROUTE_ID,
+	MAIL_INBOX_ROUTE_ID,
 	MAIL_MAILBOX_ROUTE_ID,
 	MAIL_OUTBOX_ROUTE_ID,
 } from "./mail-route";

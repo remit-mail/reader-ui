@@ -12,8 +12,8 @@
 import assert from "node:assert/strict";
 import { mailListSearchSchemas } from "../lib/mail-search";
 import { Route as MailboxRoute } from "../routes/mail/$mailboxId";
-import { Route as InboxRoute } from "../routes/mail/inbox";
 import { Route as FlaggedRoute } from "../routes/mail/flagged";
+import { Route as InboxRoute } from "../routes/mail/inbox";
 import { Route as LabelRoute } from "../routes/mail/label/$labelId";
 import { Route as OutboxRoute } from "../routes/mail/outbox";
 

@@ -40,15 +40,15 @@ Any JSON in the URL validates against the same zod schema its domain already use
 
 ## The route shape
 
-`/mail/<list>/<thread>/<message>`, where the first segment is the list you are browsing, not the thread's home folder. `/mail/brief/<thread>/<message>` is legal, because threads are opened from the brief and from search while living in another folder.
+`/mail/<list>/<thread>/<message>`, where the first segment is the list you are browsing, not the thread's home folder. `/mail/inbox/<thread>/<message>` is legal, because threads are opened from the unified inbox and from search while living in another folder.
 
-Lists are `brief`, `flagged`, `outbox`, `label/<labelId>` and `<mailboxId>`. Mailbox ids are UUIDs and TanStack matches literals first, so there is no collision. A label is one list across every account, so it is a path segment like a mailbox rather than a query param, and search inside it sends `labelId` with `query` to the same listing.
+Lists are `inbox`, `flagged`, `outbox`, `label/<labelId>` and `<mailboxId>`. Mailbox ids are UUIDs and TanStack matches literals first, so there is no collision. `inbox` is the unified inbox, and an old `/mail/brief` address redirects to the same place under `/mail/inbox`. A label is one list across every account, so it is a path segment like a mailbox rather than a query param, and search inside it sends `labelId` with `query` to the same listing.
 
 Each list is a layout route whose component renders the list plus `AppShellSlotted` with `reading={<Outlet/>}`. The detail surface is a child route of the list it was opened from, so co-location comes from the router.
 
 ```
-/mail                                     redirect to /mail/brief
-/mail/brief                               list layout, reading={<Outlet/>}
+/mail                                     redirect to /mail/inbox
+/mail/inbox                               list layout, reading={<Outlet/>}
   $threadId                               thread open
     $messageId                            that message expanded and scrolled to
       $mode/{-$outboxMessageId}           reply | reply-all | forward
@@ -86,6 +86,6 @@ What the rest of the app gets instead is a hook per intent — open a conversati
 
 **Why not `?action=compose&compose:replyTo=<messageId>`?** A query param combines with anything, so compose open and thread open become expressible at once and something has to choose between them. The `compose:` namespacing is itself the tell that the query is carrying hierarchy. With reply as a child route, `replyTo` disappears and the source is the path.
 
-**Why not an optional `{-$mailboxId}` segment?** The installed router supports it, but it collapses the brief and a mailbox into one route with one component, and the component branches on whether it received a mailboxId: the arbiter, one level down. An optional segment is fine where its presence changes nothing about what mounts — `compose/{-$outboxMessageId}` is one surface either way, and the id is what it is writing to rather than which view this is.
+**Why not an optional `{-$mailboxId}` segment?** The installed router supports it, but it collapses the unified inbox and a mailbox into one route with one component, and the component branches on whether it received a mailboxId: the arbiter, one level down. An optional segment is fine where its presence changes nothing about what mounts — `compose/{-$outboxMessageId}` is one surface either way, and the id is what it is writing to rather than which view this is.
 
 **Is `?data={...}` allowed anywhere?** For last-mile detail that legitimately combines, validated against the domain's own zod schema. Never to name what is on screen: a bag holds any combination, so illegal states become representable again and the app has to parse and branch to decide what mounts.

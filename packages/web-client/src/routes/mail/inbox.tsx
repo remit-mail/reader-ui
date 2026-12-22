@@ -35,7 +35,11 @@ function InboxLayout() {
 	useSearchMirror({ to: "/mail/inbox" });
 
 	return (
-		<CollectionPane collection={UNIFIED_INBOX} title="Unified inbox" thread={thread}>
+		<CollectionPane
+			collection={UNIFIED_INBOX}
+			title="Unified inbox"
+			thread={thread}
+		>
 			<MailShell
 				phone={<CollectionPane.Phone />}
 				list={<CollectionPane.List />}

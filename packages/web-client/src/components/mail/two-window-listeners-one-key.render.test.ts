@@ -40,8 +40,8 @@ import {
 } from "@tanstack/react-router";
 import { createElement, useEffect } from "react";
 import { useTriageContext, useTriageLayer } from "../../hooks/useTriageLayer";
-import { MailFreshnessProvider } from "../../lib/mail-freshness";
 import { UNIFIED_INBOX } from "../../lib/collection-criteria";
+import { MailFreshnessProvider } from "../../lib/mail-freshness";
 import { useOpenThreadPath } from "../../routing";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { makeAccount, makeThreadMessage } from "../../test-support/fixtures";

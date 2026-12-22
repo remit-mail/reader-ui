@@ -150,7 +150,6 @@ export const MakeThisAFilterFromStarred: Story = {
 };
 
 export const Phone: Story = {
-	args: { url: "/mail/brief" },
 	globals: { viewport: { value: "mobileShort", isRotated: false } },
 	play: async () => {
 		await page().findByText("Q3 planning");

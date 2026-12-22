@@ -77,11 +77,11 @@ const types: Record<string, string> = {
 };
 let serving = dist;
 let failInstall = false;
-let briefProbe = true;
+let inboxProbe = true;
 const oldCategoryRow = makeThreadMessage({
 	messageId: "old-category-mail",
 	threadId: "old-category-thread",
-	mailboxId: "inbox",
+	mailboxId: "mbx-inbox",
 	category: "marketing",
 	subject: "Old category mail",
 	sentDate: 0,
@@ -314,7 +314,7 @@ const server = createServer(async (request, response) => {
 					JSON.stringify(
 						makeSidebar([
 							makeMailbox({
-								mailboxId: "inbox",
+								mailboxId: "mbx-inbox",
 								fullPath: "INBOX",
 								messageCount: 1,
 								highWaterMarkUid: replyDelivered ? 2 : 1,
@@ -331,7 +331,7 @@ const server = createServer(async (request, response) => {
 					syncRequestedAt: syncStamp,
 					mailboxes: [
 						{
-							mailboxId: "inbox",
+							mailboxId: "mbx-inbox",
 							fullPath: "INBOX",
 							phase: "complete",
 							messagesTotal: 1,
@@ -354,11 +354,11 @@ const server = createServer(async (request, response) => {
 					requestedAt: syncStamp,
 				}),
 			);
-		} else if (path === "/api/mailboxes/inbox/threads") {
+		} else if (path === "/api/mailboxes/mbx-inbox/threads") {
 			response.end(
 				JSON.stringify({
 					items: refreshMessages.map((messageId) =>
-						makeThreadMessage({ messageId, mailboxId: "inbox" }),
+						makeThreadMessage({ messageId, mailboxId: "mbx-inbox" }),
 					),
 					hasMore: false,
 				}),
@@ -367,7 +367,7 @@ const server = createServer(async (request, response) => {
 			response.end(
 				JSON.stringify({
 					items: refreshMessages.map((messageId) =>
-						makeThreadMessage({ messageId, mailboxId: "inbox" }),
+						makeThreadMessage({ messageId, mailboxId: "mbx-inbox" }),
 					),
 					hasMore: false,
 				}),
@@ -379,17 +379,8 @@ const server = createServer(async (request, response) => {
 					hasMore: false,
 				}),
 			);
-		} else if (path === "/api/threads" && briefProbe) {
-			const query = new URL(request.url!, "http://localhost").searchParams;
-			const matches = query.getAll("category").includes("marketing");
-			response.end(
-				JSON.stringify({
-					items:
-						matches && query.get("results") !== "false" ? [oldCategoryRow] : [],
-					count: matches ? 1 : 0,
-					hasMore: false,
-				}),
-			);
+		} else if (path === "/api/threads" && inboxProbe) {
+			response.end(JSON.stringify({ items: [oldCategoryRow], hasMore: false }));
 		} else if (path === "/api/auth/get-session" && signedIn) {
 			const at = new Date().toISOString();
 			const expiresAt = new Date(Date.now() + 3_600_000).toISOString();
@@ -422,7 +413,7 @@ const server = createServer(async (request, response) => {
 			const messageId = path.split("/").at(-1)!;
 			response.end(
 				JSON.stringify({
-					message: { messageId, mailboxId: "inbox", status: "active" },
+					message: { messageId, mailboxId: "mbx-inbox", status: "active" },
 					envelope: {
 						messageId,
 						subject:
@@ -483,7 +474,11 @@ const server = createServer(async (request, response) => {
 								accountId: "acc-1",
 								lastSyncAt: syncStamp,
 								folderAppointments: [
-									{ role: "Inbox", mailboxId: "inbox", source: "Appointed" },
+									{
+										role: "Inbox",
+										mailboxId: "mbx-inbox",
+										source: "Appointed",
+									},
 								],
 							}),
 						],
@@ -569,40 +564,31 @@ try {
 	page.on("pageerror", (error) =>
 		console.log("Firefox page error:", error.message),
 	);
-	await page.goto(`${origin}/mail/brief`);
+	await page.goto(`${origin}/mail/inbox`);
 	await page.waitForFunction(
 		() => navigator.serviceWorker.controller !== null,
 		null,
 		{ timeout: 30_000 },
 	);
 	await page.waitForLoadState("networkidle");
-	assert.equal(
-		threadRequests.length,
-		16,
-		"eight section pages and eight counts",
-	);
-	assert.equal(
-		new Set(threadRequests).size,
-		16,
-		"no duplicate thread requests",
-	);
+	assert.equal(threadRequests.length, 1, "the inbox is one listing request");
 	await page.evaluate(() =>
 		navigator.serviceWorker.dispatchEvent(new Event("controllerchange")),
 	);
 	await page.waitForLoadState("networkidle");
 	assert.equal(
 		threadRequests.length,
-		16,
-		"controllerchange must not refetch the brief",
+		1,
+		"controllerchange must not refetch the inbox",
 	);
 	await page.getByText("Old category mail", { exact: true }).click();
-	await page.waitForURL("**/mail/brief/old-category-thread/old-category-mail");
+	await page.waitForURL("**/mail/inbox/old-category-thread/old-category-mail");
 	await page
 		.getByRole("heading", { name: "Old category mail", exact: true })
 		.waitFor();
 	assert.equal(
 		threadRequests.length,
-		16,
+		1,
 		"selecting old mail needs no second listing",
 	);
 	await page.evaluate(() => {
@@ -622,7 +608,7 @@ try {
 		"Firefox PWA installation, old category selection and background refresh silence OK",
 	);
 	await context.close();
-	briefProbe = false;
+	inboxProbe = false;
 
 	failInstall = true;
 	const failedContext = await firefoxBrowser.newContext();

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createMemoryHistory, createRouter } from "@tanstack/react-router";
-import { stringifySearch } from "../../lib/search-params";
-import { routeTree } from "../../routeTree.gen";
+import { stringifySearch } from "../lib/search-params";
+import { routeTree } from "../routeTree.gen";
 
 // The router reads `self` at construction; the shared globals stop at `window`.
 (globalThis as { self?: typeof globalThis }).self ??= globalThis;
