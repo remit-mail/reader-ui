@@ -196,21 +196,24 @@ export const PhoneSwipesBetweenMessages: Story = {
 	},
 	play: async () => {
 		const opened = (name: string) =>
-			page().findByRole("heading", { level: 1, name }, routeLoad);
+			page().findByRole("heading", { name }, routeLoad);
+		const star = () =>
+			page().findByRole("button", { name: "Unstar" }, routeLoad);
 
 		await userEvent.click(
 			await page().findByText("Q3 planning", {}, routeLoad),
 		);
-		swipe(await opened("Q3 planning"), -200);
-		swipe(await opened("Autumn sale starts now"), 200);
+		await opened("Q3 planning");
+		swipe(await star(), -200);
+		await opened("Autumn sale starts now");
+		swipe(await star(), 200);
+		await opened("Q3 planning");
 
-		const subject = await opened("Q3 planning");
-		await userEvent.click(
-			await page().findByRole("button", { name: "Unstar" }, routeLoad),
-		);
+		const starred = await star();
+		await userEvent.click(starred);
 		await page().findByRole("button", { name: "Star" }, routeLoad);
-		swipe(subject, -200);
-		await expect(subject).toBeVisible();
+		swipe(starred, -200);
+		await expect(await opened("Q3 planning")).toBeVisible();
 	},
 };
 
@@ -221,9 +224,13 @@ export const PhoneRowSwipe: Story = {
 	play: async () => {
 		const row = await rowOf("Q3 planning");
 		swipe(row, 120);
-		await expect(page().getByRole("button", { name: /^Mark/ })).toBeVisible();
+		await expect(
+			await page().findByRole("button", { name: "Mark read" }),
+		).toBeVisible();
 		swipe(row, -200);
-		await expect(page().getByRole("button", { name: "Delete" })).toBeVisible();
+		await expect(
+			await page().findByRole("button", { name: "Delete" }),
+		).toBeVisible();
 	},
 };
 

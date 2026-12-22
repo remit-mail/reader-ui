@@ -107,7 +107,7 @@ export function MobileMessageActionBar({
 
 	return (
 		<div className={cn("relative", className)}>
-			<div className="flex h-12 shrink-0 items-center gap-0.5 bg-background px-1">
+			<div className="flex h-12 shrink-0 items-center gap-0.5 px-1">
 				{onReply && (
 					<Button
 						variant="ghost"
