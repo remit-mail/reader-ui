@@ -5,9 +5,10 @@ The remit reader user interface: `@remit/ui` (components), `@remit/web-client` (
 ## Rules
 
 - TypeScript only. No Python.
-- npm workspaces with one lockfile at the root. Node 24 (`.nvmrc`). Every dependency is an exact version.
+- npm workspaces with one lockfile at the root. Node 26 (`.nvmrc`). Every dependency is an exact version.
 - Biome formats and lints. Run `npm run fix` before every commit.
 - Branch from `origin/main`, run `npm run ci` before pushing, and open a pull request with a conventional title under 72 characters and a four-line body. Squash merge it once `ci` is green. The repository is private on the free plan, which offers no branch protection and no auto-merge, so nothing but this rule keeps a red pull request out of `main`.
+- Workflows take Node from `.github/node-version`, which sets the oldest 26 without CVE-2026-143945. `.nvmrc` names only the major version, because a Tumpel prebuild refuses any version its guest image does not carry.
 - CI runs the parts of `npm run ci` as parallel jobs, with the web-client suite in four shards. The `ci` job passes only when every one of them passed.
 - A design-system change ships its `packages/ui` story in the same PR.
 - A product UI change builds against a design Matthijs approved. See [Design first](docs/architecture/storybook.md#design-first).
