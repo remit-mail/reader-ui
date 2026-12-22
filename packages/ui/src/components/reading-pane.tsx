@@ -15,7 +15,7 @@ import { ReadingPaneEmpty } from "./reading-pane-empty.js";
 
 /**
  * One collapsed thread row. Presentational and prop-driven: the kit owns the
- * row rhythm (shared `px-2`/`lg:px-4` gutter, leading chevron, `md` avatar,
+ * row rhythm (shared `px-2`/`desktop:px-4` gutter, leading chevron, `md` avatar,
  * fixed-width sender, snippet) and the app injects its interactivity via slots
  * — `onClick` to expand, `isFocused`/`isUnread` for the keyboard ring and
  * unread dot, and a `trailing` slot for the star/attachment/date cluster. With
@@ -81,7 +81,7 @@ export function CollapsedMessage({
 	);
 
 	const className = cn(
-		"group flex h-section-row w-full items-center gap-3 border-b border-border px-2 text-left transition-colors hover:bg-muted lg:px-4",
+		"group flex h-12 w-full items-center gap-3 border-b border-border px-2 text-left transition-colors hover:bg-muted desktop:px-4",
 		isFocused && "bg-muted ring-1 ring-inset ring-primary/30",
 	);
 
@@ -184,14 +184,14 @@ export function ExpandedMessage({
 	);
 
 	return (
-		<div className="px-2 py-3 lg:px-4">
+		<div className="px-2 py-3 desktop:px-4">
 			{/* The cursor rings the sender row, not the message. Around the message
 			    it drew an accent line down both sides of every open email, which
 			    reads as a card edge on mail that brings its own. The negative
 			    margins hold the row exactly where it sits unringed. */}
 			<div
 				className={cn(
-					"-mx-2 -my-1 flex items-start gap-3 rounded-sm px-2 py-1",
+					"-mx-2 -my-1 flex items-start gap-3 rounded-md px-2 py-1",
 					isFocused && "ring-1 ring-inset ring-primary/30",
 				)}
 			>
@@ -243,7 +243,7 @@ export function ExpandedMessage({
 				</div>
 			)}
 
-			{actionBar && <div className="mt-3 -mx-2 lg:-mx-4">{actionBar}</div>}
+			{actionBar && <div className="mt-3 -mx-2 desktop:-mx-4">{actionBar}</div>}
 
 			{/* The body is injected by the app (real sanitize → classify →
 			    sandboxed-iframe pipeline via its MessageBody). With no `body`
@@ -266,7 +266,7 @@ export function ExpandedMessage({
 }
 
 /**
- * Message action toolbar on the pane-header datum: the reading pane's verbs
+ * Message action toolbar on the shared 40px header height: the reading pane's verbs
  * (reply/reply-all/forward, delete/move/flag) and the intelligence toggle.
  * Everything here acts on the open message; search, compose and the account
  * menu belong to the app and live in the `AppTopBar` above every pane. Built on

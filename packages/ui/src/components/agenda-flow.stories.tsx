@@ -208,7 +208,7 @@ export const WithTodayLead: Story = {
 		...base,
 		density: "pills",
 		todayLead: (
-			<p className="border-b border-border bg-muted px-row-inset py-2 text-xs text-muted-foreground">
+			<p className="border-b border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
 				Next up · Q3 roadmap review in 30m
 			</p>
 		),

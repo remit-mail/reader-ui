@@ -452,7 +452,7 @@ export function EventEditor({
 					onClick={onToggleExpanded}
 					aria-expanded={expanded}
 					className={cn(
-						"flex items-center gap-1 self-start rounded-sm text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+						"flex items-center gap-1 self-start rounded-md text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
 						touch && "min-h-11",
 					)}
 				>

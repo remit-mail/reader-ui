@@ -164,7 +164,7 @@ export function ConnectorTile({
 				onClick={handleClick}
 				aria-disabled={comingSoon || undefined}
 				className={cn(
-					"flex flex-col items-start gap-2 rounded-sm border p-3 text-left transition-colors",
+					"flex flex-col items-start gap-2 rounded-md border p-3 text-left transition-colors",
 					selected
 						? "border-link tint [--c:var(--fabric-accent)]"
 						: "border-border bg-card hover:border-input",

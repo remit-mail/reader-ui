@@ -44,7 +44,7 @@ function SectionRow({
 	return (
 		<div
 			className={cn(
-				"rounded-sm border bg-card px-row-inset py-3",
+				"rounded-md border bg-card px-3 py-3",
 				tone === "danger" ? "border-destructive/50" : "border-border",
 			)}
 		>
@@ -364,7 +364,7 @@ export function SelfUpdateSection({
 								<p className="text-xs text-faint">
 									What Remit reported as the failure
 								</p>
-								<code className="block rounded-xs tint [--c:var(--fabric-bad)] px-2 py-1 text-xs">
+								<code className="block rounded-md tint [--c:var(--fabric-bad)] px-2 py-1 text-xs">
 									{state.reason}
 								</code>
 							</div>
@@ -372,7 +372,7 @@ export function SelfUpdateSection({
 								<p className="text-xs text-faint">
 									Read the full log before trying again:
 								</p>
-								<code className="block rounded-xs bg-muted px-2 py-1 text-xs text-muted-foreground">
+								<code className="block rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
 									{state.logsCommand}
 								</code>
 							</div>
@@ -413,7 +413,7 @@ export function SelfUpdateSection({
 									</p>
 								</div>
 							</div>
-							<code className="block rounded-xs bg-muted px-2 py-1 text-xs text-muted-foreground">
+							<code className="block rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
 								{state.logsCommand}
 							</code>
 							<div className="flex justify-end">
@@ -450,7 +450,7 @@ export function SelfUpdateSection({
 								<p className="text-xs text-faint">
 									What Remit reported as the failure
 								</p>
-								<code className="block rounded-xs tint [--c:var(--fabric-bad)] px-2 py-1 text-xs">
+								<code className="block rounded-md tint [--c:var(--fabric-bad)] px-2 py-1 text-xs">
 									{state.reason}
 								</code>
 							</div>
@@ -458,7 +458,7 @@ export function SelfUpdateSection({
 								<p className="text-xs text-faint">
 									Read the full log on the server:
 								</p>
-								<code className="block rounded-xs bg-muted px-2 py-1 text-xs text-muted-foreground">
+								<code className="block rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
 									{state.logsCommand}
 								</code>
 							</div>
@@ -493,7 +493,7 @@ export function SelfUpdateSection({
 							</div>
 							<div className="space-y-1">
 								<p className="text-xs text-faint">What Remit reported</p>
-								<code className="block rounded-xs bg-muted px-2 py-1 text-xs text-muted-foreground">
+								<code className="block rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
 									{state.reason}
 								</code>
 							</div>
@@ -501,7 +501,7 @@ export function SelfUpdateSection({
 								<p className="text-xs text-faint">
 									Read the full log before trying again:
 								</p>
-								<code className="block rounded-xs bg-muted px-2 py-1 text-xs text-muted-foreground">
+								<code className="block rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
 									{state.logsCommand}
 								</code>
 							</div>

@@ -165,7 +165,7 @@ export function IntelligenceCalendar({
 		return (
 			<div
 				className={cn(
-					"flex flex-1 flex-col items-center justify-center gap-2 px-row-inset py-10 text-center",
+					"flex flex-1 flex-col items-center justify-center gap-2 px-3 py-10 text-center",
 					className,
 				)}
 			>
@@ -186,7 +186,7 @@ export function IntelligenceCalendar({
 				<CalendarFailureNote
 					text={failure}
 					reportHref={reportHref}
-					className="mx-row-inset mt-3"
+					className="mx-3 mt-3"
 				/>
 			)}
 

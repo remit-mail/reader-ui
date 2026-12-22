@@ -29,12 +29,12 @@ function Demo() {
 					<div
 						// biome-ignore lint/suspicious/noArrayIndexKey: static skeleton rows
 						key={i}
-						className="flex items-start gap-3 px-row-inset py-2.5"
+						className="flex items-start gap-3 px-3 py-2.5"
 					>
 						<div className="mt-0.5 size-7 shrink-0 rounded-full bg-muted" />
 						<div className="min-w-0 flex-1 space-y-1">
-							<div className="h-2.5 w-1/3 rounded bg-muted" />
-							<div className="h-2 w-2/3 rounded bg-muted" />
+							<div className="h-2.5 w-1/3 rounded-md bg-muted" />
+							<div className="h-2 w-2/3 rounded-md bg-muted" />
 						</div>
 					</div>
 				))}
@@ -53,7 +53,7 @@ function Demo() {
 				onClose={() => setOpen(false)}
 				label="Action sheet"
 			>
-				<div className="px-row-inset py-6">
+				<div className="px-3 py-6">
 					<h2 className="text-dense font-semibold text-foreground">
 						Action sheet
 					</h2>
@@ -103,7 +103,7 @@ function TrapDemo() {
 	const [open, setOpen] = useState(true);
 	return (
 		<div className="relative h-full overflow-hidden bg-card">
-			<div className="px-row-inset py-3">
+			<div className="px-3 py-3">
 				<Button variant="secondary" onClick={() => setOpen(true)}>
 					Open sheet
 				</Button>
@@ -113,7 +113,7 @@ function TrapDemo() {
 				onClose={() => setOpen(false)}
 				label="Action sheet"
 			>
-				<div className="flex flex-col gap-3 px-row-inset py-6">
+				<div className="flex flex-col gap-3 px-3 py-6">
 					<Button variant="secondary" onClick={() => setOpen(false)}>
 						Rename
 					</Button>

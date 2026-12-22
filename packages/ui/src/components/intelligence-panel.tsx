@@ -283,8 +283,8 @@ export function IntelligencePanel({
 				className,
 			)}
 		>
-			{/* pane-header datum: aligns with list + reading pane headers */}
-			<header className="flex h-pane-header shrink-0 items-center justify-between border-b border-border px-row-inset">
+			{/* shared 40px header height: aligns with list + reading pane headers */}
+			<header className="flex h-10 shrink-0 items-center justify-between border-b border-border px-3">
 				<span className="text-xs font-semibold uppercase tracking-wider text-faint">
 					Intelligence
 				</span>
@@ -300,7 +300,7 @@ export function IntelligencePanel({
 			</header>
 
 			{calendar && (
-				<div className="flex shrink-0 justify-center border-b border-border px-row-inset py-2">
+				<div className="flex shrink-0 justify-center border-b border-border px-3 py-2">
 					<SegmentedControl
 						name={tabStripName}
 						aria-label="What this panel is showing"

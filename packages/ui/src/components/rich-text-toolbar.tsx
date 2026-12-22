@@ -38,7 +38,7 @@ const ToolbarButton = ({
 		title={title}
 		aria-label={title}
 		aria-pressed={isActive}
-		className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded transition-colors ${
+		className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md transition-colors ${
 			isActive
 				? "text-foreground tint [--c:var(--fabric-accent)]"
 				: "text-muted-foreground hover:text-foreground hover:bg-popover"

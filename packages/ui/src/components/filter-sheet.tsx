@@ -189,7 +189,7 @@ export function FilterToggle() {
 			aria-label={open ? "Collapse filters" : "Expand filters"}
 			title="Filters"
 			className={cn(
-				"flex size-6 shrink-0 items-center justify-center rounded transition-colors hover:bg-muted",
+				"flex size-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-muted",
 				active ? "text-link" : "text-faint hover:text-muted-foreground",
 			)}
 		>
@@ -273,7 +273,7 @@ export function FilterSheet({
 	const categoryRow = (
 		<fieldset
 			aria-label="Categories"
-			className="min-w-0 flex flex-wrap items-center gap-1.5 border-b border-border px-row-inset pb-1.5 pt-1.5"
+			className="min-w-0 flex flex-wrap items-center gap-1.5 border-b border-border px-3 pb-1.5 pt-1.5"
 		>
 			{categories.map((cat) => {
 				const selected = selectedCategory === cat.id;
@@ -300,7 +300,7 @@ export function FilterSheet({
 	const filterRow = (
 		<fieldset
 			aria-label="Attributes"
-			className="min-w-0 flex flex-wrap items-center gap-1.5 border-b border-border px-row-inset pb-2 pt-1.5"
+			className="min-w-0 flex flex-wrap items-center gap-1.5 border-b border-border px-3 pb-2 pt-1.5"
 		>
 			{filters.map((f) => {
 				const on = activeFilters.has(f.id);
@@ -354,7 +354,7 @@ export function FilterSheet({
 						e.preventDefault();
 						setOpen(!open);
 					}}
-					className="flex h-section-row w-full shrink-0 cursor-pointer items-center gap-1.5 overflow-x-hidden border-b border-border bg-muted px-row-inset text-left hover:bg-card"
+					className="flex h-12 w-full shrink-0 cursor-pointer items-center gap-1.5 overflow-x-hidden border-b border-border bg-muted px-3 text-left hover:bg-card"
 				>
 					{summaryChips}
 					{hasActive && (

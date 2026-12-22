@@ -18,10 +18,10 @@ import type {
 import type { ListState } from "./message-list-state.js";
 import type { RowSettlement } from "./message-settlement.js";
 
-/** Pane-count thresholds, aligned to Tailwind `lg`/`xl`. The whole shell reflows
+/** Pane-count thresholds, aligned to `desktop` and Tailwind `xl`. The whole shell reflows
  *  by its own width: a single responsive surface, not per-device variants.
- *    < 1024px (below `lg`)          → list pane only        (phone + tablet portrait)
- *    1024–1279px (`lg`)            → list + reading pane     (two-pane)
+ *    < 1024px (below `desktop`)     → list pane only        (phone + tablet portrait)
+ *    1024–1279px (`desktop`)       → list + reading pane     (two-pane)
  *    ≥ 1280px (`xl`)               → + intelligence rail     (three-pane, when present)
  */
 export const READING_PANE_MIN_WIDTH = 1024;

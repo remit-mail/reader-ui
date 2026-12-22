@@ -30,7 +30,7 @@ export const RICH_TEXT_NODES: ReadonlyArray<Klass<LexicalNode>> = [
 ];
 
 export const richTextTheme: EditorThemeClasses = {
-	code: "block my-2 rounded bg-muted p-2 font-mono text-xs whitespace-pre-wrap",
+	code: "block my-2 rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap",
 	heading: {
 		h1: "mt-3 mb-1 text-xl font-semibold",
 		h2: "mt-3 mb-1 text-lg font-semibold",
@@ -56,7 +56,7 @@ export const richTextTheme: EditorThemeClasses = {
 	tableCellHeader: "bg-muted font-semibold",
 	text: {
 		bold: "font-semibold",
-		code: "rounded bg-muted px-1 font-mono text-xs",
+		code: "rounded-md bg-muted px-1 font-mono text-xs",
 		italic: "italic",
 		strikethrough: "line-through",
 		underline: "underline",

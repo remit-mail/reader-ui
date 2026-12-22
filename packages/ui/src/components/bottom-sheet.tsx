@@ -134,7 +134,7 @@ export function BottomSheet({
 				aria-labelledby="bottom-sheet-title"
 				aria-hidden={!open}
 				inert={!open}
-				className="absolute inset-x-0 bottom-0 flex max-h-[92%] flex-col rounded-t-3xl border-t border-border bg-card pb-[env(safe-area-inset-bottom,0px)] shadow-2xl shadow-black/30"
+				className="absolute inset-x-0 bottom-0 flex max-h-[92%] flex-col rounded-t-2xl border-t border-border bg-card pb-[env(safe-area-inset-bottom,0px)] shadow-2xl shadow-black/30"
 				style={{ transform: `translateY(${offset}px)`, transition }}
 			>
 				<h2 id="bottom-sheet-title" className="sr-only">

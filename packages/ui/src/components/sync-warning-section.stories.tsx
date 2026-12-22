@@ -47,7 +47,7 @@ export const OverCap: Story = {
 
 export const GaveUpRow: Story = {
 	render: () => (
-		<ul className="rounded-sm border border-border bg-card">
+		<ul className="rounded-md border border-border bg-card">
 			<SyncWarningRow entry={gaveUp} onReport={() => {}} />
 		</ul>
 	),
@@ -55,7 +55,7 @@ export const GaveUpRow: Story = {
 
 export const RetryingRow: Story = {
 	render: () => (
-		<ul className="rounded-sm border border-border bg-card">
+		<ul className="rounded-md border border-border bg-card">
 			<SyncWarningRow entry={retrying} onReport={() => {}} />
 		</ul>
 	),

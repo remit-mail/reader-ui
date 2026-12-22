@@ -244,7 +244,7 @@ export function MessageListPane({
 		>
 			{selectionBar ??
 				(hideHeader ? null : (
-					<header className="flex h-pane-header shrink-0 items-center gap-2 border-b border-border px-row-inset">
+					<header className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
 						{onOpenNav && (
 							<Button
 								variant="ghost"
@@ -309,7 +309,7 @@ export function MessageListPane({
 							{/* The plain flat mailbox suppresses section labels — it is one
 							    continuous list, like the live $mailboxId MessageList. */}
 							{!flatList && section.label && (
-								<div className="sticky top-0 flex h-section-row items-center justify-between border-b border-border bg-muted px-row-inset">
+								<div className="sticky top-0 flex h-12 items-center justify-between border-b border-border bg-muted px-3">
 									<span className="text-xs font-semibold uppercase tracking-wider text-faint">
 										{section.label}
 									</span>

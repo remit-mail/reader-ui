@@ -552,7 +552,7 @@ function AccountNav({
 																aria-expanded={open}
 																aria-label={`${open ? "Collapse" : "Expand"} ${mb.name}`}
 																className={cn(
-																	"flex size-5 shrink-0 items-center justify-center rounded text-faint transition-colors hover:text-foreground",
+																	"flex size-5 shrink-0 items-center justify-center rounded-md text-faint transition-colors hover:text-foreground",
 																	FOCUS_RING,
 																)}
 															>

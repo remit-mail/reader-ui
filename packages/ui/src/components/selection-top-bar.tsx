@@ -223,7 +223,7 @@ export function SelectionTopBar({
 		>
 			<div
 				data-selection-bar-row="actions"
-				className="flex h-pane-header items-center gap-1 px-row-inset"
+				className="flex h-10 items-center gap-1 px-3"
 			>
 				{selecting ? (
 					<Button
@@ -319,7 +319,7 @@ export function SelectionTopBar({
 			{selecting && selectAll && (
 				<div
 					data-selection-bar-row="select-all"
-					className="px-row-inset pb-2 md:hidden"
+					className="px-3 pb-2 md:hidden"
 				>
 					<SelectAllToggle
 						selectAll={selectAll}
@@ -329,7 +329,7 @@ export function SelectionTopBar({
 				</div>
 			)}
 			{progress && (
-				<div className="px-row-inset pb-2">
+				<div className="px-3 pb-2">
 					<ProgressBar
 						value={progress.value}
 						max={progress.max}
@@ -344,7 +344,7 @@ export function SelectionTopBar({
 					variant="soft"
 					role="status"
 					aria-live="polite"
-					className="mx-row-inset mb-2"
+					className="mx-3 mb-2"
 				>
 					<div className="flex items-center justify-between gap-2">
 						{notice.text && <span>{notice.text}</span>}

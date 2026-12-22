@@ -71,7 +71,7 @@ export function SelfUpdateProgressOverlay({
 						<li
 							key={step}
 							className={cn(
-								"flex items-center gap-3 rounded-sm border px-row-inset py-2 text-dense",
+								"flex items-center gap-3 rounded-md border px-3 py-2 text-dense",
 								active
 									? "border-input bg-card text-foreground"
 									: "border-border bg-muted text-faint",
@@ -152,7 +152,7 @@ export function SelfUpdateUnreachableScreen({
 					fails to start, but this page cannot confirm that from here. Check the
 					server directly:
 				</p>
-				<code className="block rounded-xs bg-muted px-3 py-2 text-left text-xs text-muted-foreground">
+				<code className="block rounded-md bg-muted px-3 py-2 text-left text-xs text-muted-foreground">
 					{logsCommand}
 				</code>
 			</div>

@@ -123,7 +123,7 @@ function ScoreBar({
 
 function Finding({ text }: { text: string }) {
 	return (
-		<code className="mt-0.5 inline-block max-w-full break-all rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+		<code className="mt-0.5 inline-block max-w-full break-all rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
 			{text}
 		</code>
 	);

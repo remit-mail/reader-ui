@@ -72,7 +72,7 @@ export const ConfirmDialog = ({
 				tabIndex={-1}
 				className={cn(
 					"relative z-10 w-full max-w-sm",
-					"bg-card border border-border rounded-sm shadow-lg",
+					"bg-card border border-border rounded-md shadow-lg",
 					"p-6",
 				)}
 			>
@@ -86,7 +86,7 @@ export const ConfirmDialog = ({
 						type="button"
 						onClick={onCancel}
 						className={cn(
-							"min-h-11 inline-flex items-center justify-center px-4 rounded text-dense font-medium transition-colors",
+							"min-h-11 inline-flex items-center justify-center px-4 rounded-md text-dense font-medium transition-colors",
 							"border border-border hover:bg-popover",
 						)}
 					>
@@ -97,7 +97,7 @@ export const ConfirmDialog = ({
 						onClick={onConfirm}
 						disabled={isBusy}
 						className={cn(
-							"min-h-11 inline-flex items-center justify-center px-4 rounded text-dense font-medium transition-colors",
+							"min-h-11 inline-flex items-center justify-center px-4 rounded-md text-dense font-medium transition-colors",
 							destructive
 								? "bg-destructive text-background hover:bg-destructive/90"
 								: "bg-primary text-primary-foreground hover:bg-primary/90",

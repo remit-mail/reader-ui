@@ -17,7 +17,7 @@ export function PaneHeader({
 	return (
 		<header
 			className={cn(
-				"flex h-pane-header shrink-0 items-center gap-2 border-b border-border px-row-inset",
+				"flex h-10 shrink-0 items-center gap-2 border-b border-border px-3",
 				className,
 			)}
 		>

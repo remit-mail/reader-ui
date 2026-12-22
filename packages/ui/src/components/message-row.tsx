@@ -44,7 +44,7 @@ export const compactRowClass = ({
 	focused?: boolean;
 }) =>
 	cn(
-		"relative flex h-8 w-full items-center gap-2 px-row-inset text-left",
+		"relative flex h-8 w-full items-center gap-2 px-3 text-left",
 		ROW_FOCUS_RING,
 		active
 			? "tint [--c:var(--fabric-accent)]"
@@ -69,7 +69,7 @@ export const comfortableRowClass = ({
 }) =>
 	cn(
 		// full-bleed highlight; content inset with a clear unread-dot gutter
-		"relative flex w-full items-start gap-3 py-2 pl-5 pr-row-inset text-left transition-colors",
+		"relative flex w-full items-start gap-3 py-2 pl-5 pr-3 text-left transition-colors",
 		ROW_FOCUS_RING,
 		active
 			? "tint [--c:var(--fabric-accent)]"

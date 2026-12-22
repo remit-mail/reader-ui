@@ -160,7 +160,7 @@ function PanelDemo({
 				touch={touch}
 			/>
 			{lastAction !== "" && (
-				<p className="shrink-0 border-t border-border bg-muted px-row-inset py-2 text-xs text-faint">
+				<p className="shrink-0 border-t border-border bg-muted px-3 py-2 text-xs text-faint">
 					Prototype: {lastAction}
 				</p>
 			)}
@@ -185,12 +185,12 @@ function RailHost({
 			<div className="w-56 shrink-0 border-r border-border bg-muted" />
 			<div className="w-80 shrink-0 border-r border-border bg-card" />
 			<div className="flex min-w-0 flex-1 flex-col bg-card">
-				<header className="flex h-pane-header shrink-0 items-center border-b border-border px-row-inset">
+				<header className="flex h-10 shrink-0 items-center border-b border-border px-3">
 					<h1 className="min-w-0 flex-1 truncate text-dense font-semibold text-foreground">
 						{subject}
 					</h1>
 				</header>
-				<p className="px-row-inset py-4 text-dense text-muted-foreground">
+				<p className="px-3 py-4 text-dense text-muted-foreground">
 					The message. The panel beside it is the surface under review.
 				</p>
 			</div>
@@ -214,7 +214,7 @@ function DrawerHost({
 		<div className="relative flex h-[860px] w-[900px] overflow-hidden rounded-lg border border-border bg-background">
 			<div className="w-72 shrink-0 border-r border-border bg-card" />
 			<div className="flex min-w-0 flex-1 flex-col bg-card">
-				<header className="flex h-pane-header shrink-0 items-center border-b border-border px-row-inset">
+				<header className="flex h-10 shrink-0 items-center border-b border-border px-3">
 					<h1 className="min-w-0 flex-1 truncate text-dense font-semibold text-foreground">
 						{subject}
 					</h1>
@@ -222,7 +222,7 @@ function DrawerHost({
 			</div>
 			<div className="absolute inset-0 bg-black/40" />
 			<aside className="absolute inset-y-0 right-0 flex w-[420px] flex-col border-l border-border bg-card shadow-2xl">
-				<header className="flex h-pane-header shrink-0 items-center justify-between border-b border-border px-row-inset">
+				<header className="flex h-10 shrink-0 items-center justify-between border-b border-border px-3">
 					<span className="text-dense font-semibold text-foreground">
 						Message details
 					</span>

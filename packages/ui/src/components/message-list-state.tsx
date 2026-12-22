@@ -23,11 +23,11 @@ export function MessageListLoading() {
 				// biome-ignore lint/suspicious/noArrayIndexKey: list is static, no stable id
 				<div key={i} className="animate-pulse border-b border-border px-3 py-2">
 					<div className="mb-2 flex items-center justify-between">
-						<div className="h-4 w-32 rounded bg-muted" />
-						<div className="h-3 w-16 rounded bg-muted" />
+						<div className="h-4 w-32 rounded-md bg-muted" />
+						<div className="h-3 w-16 rounded-md bg-muted" />
 					</div>
-					<div className="mb-2 h-4 w-48 rounded bg-muted" />
-					<div className="h-3 w-full rounded bg-muted" />
+					<div className="mb-2 h-4 w-48 rounded-md bg-muted" />
+					<div className="h-3 w-full rounded-md bg-muted" />
 				</div>
 			))}
 		</div>

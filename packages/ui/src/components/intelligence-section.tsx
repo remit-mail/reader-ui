@@ -17,7 +17,7 @@ export function IntelligenceSection({
 	return (
 		<section
 			aria-labelledby={headingId}
-			className={cn("border-b border-border px-row-inset py-3", className)}
+			className={cn("border-b border-border px-3 py-3", className)}
 		>
 			<h3
 				id={headingId}

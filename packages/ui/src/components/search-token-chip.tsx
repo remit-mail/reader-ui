@@ -157,7 +157,7 @@ export const SearchTokenChips = ({
 	return (
 		<div
 			className={cn(
-				"flex flex-wrap items-center gap-1.5 border-b border-border bg-card px-row-inset py-1.5",
+				"flex flex-wrap items-center gap-1.5 border-b border-border bg-card px-3 py-1.5",
 				className,
 			)}
 		>

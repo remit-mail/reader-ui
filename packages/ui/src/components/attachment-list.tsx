@@ -161,7 +161,7 @@ export function AttachmentList({
 			</h3>
 
 			{attachments.length > 0 && (
-				<ul className="overflow-hidden rounded-sm border border-border bg-card">
+				<ul className="overflow-hidden rounded-md border border-border bg-card">
 					{attachments.map((attachment) => {
 						const isDownloading = attachment.download.status === "downloading";
 						const isOpenable = attachment.kind === "message";
@@ -247,7 +247,7 @@ export function AttachmentList({
 				<p
 					role="alert"
 					data-testid="attachment-unlisted"
-					className="rounded-sm border border-border bg-card px-2 py-2 text-xs text-muted-foreground"
+					className="rounded-md border border-border bg-card px-2 py-2 text-xs text-muted-foreground"
 				>
 					The mail server says this message carries an attachment, but none of
 					its parts describe one. Re-sync the account from Settings; if the

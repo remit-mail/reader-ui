@@ -60,7 +60,9 @@ const CorrectionRows = ({
 						data-testid="spell-suggestion-skeleton"
 						className="flex min-h-11 items-center px-4 py-2.5"
 					>
-						<span className={`h-3 animate-pulse rounded bg-muted ${width}`} />
+						<span
+							className={`h-3 animate-pulse rounded-md bg-muted ${width}`}
+						/>
 					</div>
 				))
 			: null}

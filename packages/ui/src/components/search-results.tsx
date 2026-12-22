@@ -134,7 +134,7 @@ export function MakeFilterAction({
 	const reasonId = useId();
 	const [nudged, setNudged] = useState(false);
 	return (
-		<div className="border-b border-border px-row-inset py-1.5">
+		<div className="border-b border-border px-3 py-1.5">
 			<button
 				type="button"
 				onClick={() => {
@@ -199,7 +199,7 @@ function CollapsibleResultSection({
 				type="button"
 				aria-expanded={!collapsed}
 				onClick={() => setCollapsed((v) => !v)}
-				className="sticky top-0 z-10 flex h-section-row w-full items-center gap-1.5 border-b border-border bg-muted px-row-inset text-left transition-colors hover:bg-card"
+				className="sticky top-0 z-10 flex h-12 w-full items-center gap-1.5 border-b border-border bg-muted px-3 text-left transition-colors hover:bg-card"
 			>
 				<span className="flex-1 text-xs font-semibold uppercase tracking-wider text-faint">
 					{section.label}
@@ -231,7 +231,7 @@ function CollapsibleResultSection({
 						<button
 							type="button"
 							onClick={() => setExpanded((v) => !v)}
-							className="flex w-full items-center justify-center border-b border-border px-row-inset py-1.5 text-xs font-medium text-primary transition-colors hover:bg-card"
+							className="flex w-full items-center justify-center border-b border-border px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-card"
 						>
 							{expanded ? "Show less" : `Show ${hiddenCount} more`}
 							{!expanded && <ChevronDown className="ml-1 size-3" />}
@@ -284,7 +284,7 @@ export function SearchResults({
 		if (recentSearches && recentSearches.length > 0) {
 			return (
 				<div className="flex flex-col">
-					<h3 className="px-row-inset pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-faint">
+					<h3 className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-faint">
 						Recent searches
 					</h3>
 					{recentSearches.map((recent) => (
@@ -292,7 +292,7 @@ export function SearchResults({
 							key={recent}
 							type="button"
 							onClick={() => onPickRecent?.(recent)}
-							className="flex w-full items-center gap-2.5 border-b border-border px-row-inset py-2.5 text-left transition-colors hover:bg-muted"
+							className="flex w-full items-center gap-2.5 border-b border-border px-3 py-2.5 text-left transition-colors hover:bg-muted"
 						>
 							<Clock className="size-4 shrink-0 text-faint" />
 							<span className="min-w-0 flex-1 truncate text-dense text-muted-foreground">
@@ -304,7 +304,7 @@ export function SearchResults({
 			);
 		}
 		return (
-			<p className="px-row-inset py-6 text-center text-dense text-faint">
+			<p className="px-3 py-6 text-center text-dense text-faint">
 				Search across your mail by sender, subject or words in the message.
 			</p>
 		);
@@ -320,12 +320,12 @@ export function SearchResults({
 			<div className="flex flex-col">
 				{filterAction}
 				{chips}
-				<div className="flex flex-col gap-3 px-row-inset py-4">
+				<div className="flex flex-col gap-3 px-3 py-4">
 					{[0, 1, 2, 3].map((row) => (
 						<div key={row} className="flex flex-col gap-1.5">
-							<div className="h-3 w-1/3 animate-pulse rounded bg-muted" />
-							<div className="h-3 w-2/3 animate-pulse rounded bg-muted" />
-							<div className="h-2.5 w-1/2 animate-pulse rounded bg-muted" />
+							<div className="h-3 w-1/3 animate-pulse rounded-md bg-muted" />
+							<div className="h-3 w-2/3 animate-pulse rounded-md bg-muted" />
+							<div className="h-2.5 w-1/2 animate-pulse rounded-md bg-muted" />
 						</div>
 					))}
 				</div>
@@ -386,7 +386,7 @@ export function SearchResults({
 				{filterAction}
 				{chips}
 				{spamOffer}
-				<div className="px-row-inset py-10 text-center">
+				<div className="px-3 py-10 text-center">
 					<p className="text-dense font-medium text-foreground">
 						No matches for &ldquo;{value}&rdquo;
 					</p>

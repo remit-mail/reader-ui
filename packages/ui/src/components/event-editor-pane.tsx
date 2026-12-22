@@ -28,7 +28,7 @@ export function EventEditorPane({
 }: EventEditorPaneProps) {
 	return (
 		<section className={cn("flex h-full w-full flex-col bg-card", className)}>
-			<header className="flex h-pane-header shrink-0 items-center gap-2 border-b border-border px-row-inset">
+			<header className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
 				<h2 className="shrink-0 text-xs font-medium text-foreground">
 					{title}
 				</h2>
@@ -46,7 +46,7 @@ export function EventEditorPane({
 					<X className="size-4" />
 				</button>
 			</header>
-			<div className="min-h-0 flex-1 overflow-y-auto px-row-inset py-5">
+			<div className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
 				<div className="mx-auto w-full max-w-2xl">{children}</div>
 			</div>
 		</section>

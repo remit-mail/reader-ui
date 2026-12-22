@@ -10,7 +10,7 @@ export function Card({ raised, className, ...props }: CardProps) {
 	return (
 		<div
 			className={cn(
-				"rounded-sm border border-border bg-card",
+				"rounded-md border border-border bg-card",
 				raised ? "bg-popover shadow-sm" : "",
 				className,
 			)}

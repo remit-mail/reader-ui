@@ -50,7 +50,7 @@ const variants: Record<
 	},
 	inline: {
 		base: cn(
-			"rounded-sm underline-offset-2 transition-colors hover:underline",
+			"rounded-md underline-offset-2 transition-colors hover:underline",
 			OFFSET_RING,
 		),
 		rest: "text-primary hover:text-primary/90",

@@ -60,7 +60,7 @@ export const DesktopNoop: Story = {
 		docs: {
 			description: {
 				story:
-					"At desktop widths (lg, 1024px and up) the gesture is inert and the list renders directly — there is no touch list to pull.",
+					"At desktop widths (1024px and up) the gesture is inert and the list renders directly — there is no touch list to pull.",
 			},
 		},
 	},

@@ -109,7 +109,7 @@ export function MailActionToolbar({
 		<div className="relative">
 			<header
 				className={cn(
-					"flex h-pane-header shrink-0 items-center gap-1 border-b border-border bg-card px-3",
+					"flex h-10 shrink-0 items-center gap-1 border-b border-border bg-card px-3",
 					className,
 				)}
 			>

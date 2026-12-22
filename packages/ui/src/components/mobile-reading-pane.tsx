@@ -109,7 +109,7 @@ export function MobileReadingPane({
 
 	return (
 		<article className="flex h-full w-full min-w-0 flex-col bg-background">
-			<header className="flex h-pane-header shrink-0 items-center gap-2 border-b border-border bg-card px-row-inset">
+			<header className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
 				<Button
 					variant="ghost"
 					size="sm"

@@ -146,7 +146,7 @@ export function CalendarQuickCreateCard({
 						<label
 							key={kind}
 							className={cn(
-								"cursor-pointer rounded px-3 py-1 font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+								"cursor-pointer rounded-md px-3 py-1 font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
 								mode === kind
 									? "bg-card text-foreground shadow-sm"
 									: "text-muted-foreground",

@@ -851,7 +851,7 @@ export function CalendarTimeGrid({
 		<div
 			data-lifted-event=""
 			className={cn(
-				"pointer-events-none absolute inset-0 z-30 flex flex-col overflow-hidden rounded-sm border-2 border-primary tint [--c:var(--fabric-primary)] px-1.5 py-0.5 text-xs text-foreground shadow-lg",
+				"pointer-events-none absolute inset-0 z-30 flex flex-col overflow-hidden rounded-md border-2 border-primary tint [--c:var(--fabric-primary)] px-1.5 py-0.5 text-xs text-foreground shadow-lg",
 				invalid && "border-dashed opacity-60",
 			)}
 		>
@@ -868,7 +868,7 @@ export function CalendarTimeGrid({
 			<div
 				data-draft-block=""
 				className={cn(
-					"pointer-events-auto absolute z-20 flex flex-col overflow-hidden rounded-sm px-1.5 py-0.5 text-xs shadow-md",
+					"pointer-events-auto absolute z-20 flex flex-col overflow-hidden rounded-md px-1.5 py-0.5 text-xs shadow-md",
 					draft.tone === "draft"
 						? cn("border-2 border-dashed bg-card/90", hue.border, hue.text)
 						: "bg-primary text-primary-foreground",
@@ -1196,7 +1196,7 @@ export function CalendarTimeGrid({
 												aria-label={describeRange(
 													clickRange(shownFocus.date, shownFocus.minute),
 												).replace(/ to .*/, "")}
-												className="h-full rounded-xs ring-2 ring-ring"
+												className="h-full rounded-md ring-2 ring-ring"
 											/>
 										</div>
 									)}

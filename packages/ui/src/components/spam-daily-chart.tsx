@@ -45,7 +45,7 @@ export function SpamDailyChart({ title, tone, days }: SpamDailyChartProps) {
 							className="flex h-full flex-col justify-end"
 						>
 							<span
-								className={cn("w-full rounded-t-sm", colours.warned)}
+								className={cn("w-full rounded-t-md", colours.warned)}
 								style={{ height: `${(day.warned / peak) * 100}%` }}
 							/>
 							<span

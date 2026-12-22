@@ -91,7 +91,7 @@ export function CalendarList({
 		return (
 			<div
 				className={cn(
-					"flex items-center gap-1.5 overflow-x-auto px-row-inset",
+					"flex items-center gap-1.5 overflow-x-auto px-3",
 					className,
 				)}
 			>
@@ -136,13 +136,13 @@ export function CalendarList({
 				const open = !closed.has(group.accountId);
 				return (
 					<section key={group.accountId} className="flex flex-col">
-						<div className="flex items-center gap-2 px-row-inset pb-1">
+						<div className="flex items-center gap-2 px-3 pb-1">
 							<button
 								type="button"
 								onClick={() => toggleOpen(group.accountId)}
 								aria-expanded={open}
 								className={cn(
-									"flex min-w-0 flex-1 items-center gap-1.5 rounded-sm text-left text-xs font-semibold uppercase tracking-wider text-faint outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+									"flex min-w-0 flex-1 items-center gap-1.5 rounded-md text-left text-xs font-semibold uppercase tracking-wider text-faint outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
 									touch && "min-h-11",
 								)}
 							>
@@ -157,7 +157,7 @@ export function CalendarList({
 								<button
 									type="button"
 									onClick={() => onToggleAccount(group.accountId, !allOn)}
-									className="rounded-sm text-xs text-faint outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+									className="rounded-md text-xs text-faint outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
 								>
 									{allOn ? "None" : "All"}
 								</button>
@@ -198,7 +198,7 @@ function CalendarListRow({
 		<div className="flex flex-col">
 			<label
 				className={cn(
-					"flex cursor-pointer items-center gap-2.5 rounded-sm px-row-inset hover:bg-muted",
+					"flex cursor-pointer items-center gap-2.5 rounded-md px-3 hover:bg-muted",
 					touch ? "min-h-11" : "min-h-9",
 				)}
 			>
@@ -211,7 +211,7 @@ function CalendarListRow({
 				<span
 					aria-hidden
 					className={cn(
-						"flex size-4 shrink-0 items-center justify-center rounded-xs border transition-colors",
+						"flex size-4 shrink-0 items-center justify-center rounded-md border transition-colors",
 						"peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-1 peer-focus-visible:ring-offset-card",
 						checked
 							? cn(hue.solid, hue.border)
@@ -244,7 +244,7 @@ function CalendarListRow({
 				<span className="sr-only">{`${calendar.name}: ${ACCOUNT_SERVICE_OFF_LABEL.Calendar}`}</span>
 			)}
 			{syncError !== "" && (
-				<p className="px-row-inset pb-1 text-xs text-destructive">
+				<p className="px-3 pb-1 text-xs text-destructive">
 					<span className="block pl-6.5">{`Not refreshed: ${syncError}`}</span>
 				</p>
 			)}

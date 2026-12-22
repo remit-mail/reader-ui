@@ -69,7 +69,7 @@ export function ComposeAttachments({
 					data-testid="compose-attachment"
 					data-state={item.state.status}
 					className={cn(
-						"rounded-sm border bg-card",
+						"rounded-md border bg-card",
 						item.state.status === "failed"
 							? "border-destructive/40"
 							: "border-border",

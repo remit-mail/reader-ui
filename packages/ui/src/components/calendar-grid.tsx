@@ -275,7 +275,7 @@ export function CalendarGrid({
 				tableClass="border-border"
 				tableHeaderClass="bg-card"
 				fillerClass="border-border"
-				dayHeaderRowClass="h-pane-header"
+				dayHeaderRowClass="h-10"
 				dayHeaderClass={(info) =>
 					cn(
 						"border-b border-border bg-card",
@@ -295,7 +295,7 @@ export function CalendarGrid({
 				}
 				dayRowClass="border-border"
 				highlightClass="tint [--c:var(--fabric-primary)]"
-				moreLinkClass="rounded-sm bg-muted text-xs font-semibold text-muted-foreground hover:bg-border hover:text-foreground"
+				moreLinkClass="rounded-md bg-muted text-xs font-semibold text-muted-foreground hover:bg-border hover:text-foreground"
 				moreLinkInnerClass="px-1 py-0.5"
 				popoverClass="rounded-lg border border-border bg-popover shadow-xl shadow-black/20"
 				popoverCloseClass="text-faint hover:text-foreground"

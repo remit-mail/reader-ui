@@ -128,7 +128,7 @@ export function CalendarEventPopupCard({
 			</div>
 			<div className="flex gap-3 px-2">
 				<span
-					className={cn("mt-1.5 size-3.5 shrink-0 rounded-sm", hue.solid)}
+					className={cn("mt-1.5 size-3.5 shrink-0 rounded-md", hue.solid)}
 					aria-hidden="true"
 				/>
 				<div className="min-w-0">

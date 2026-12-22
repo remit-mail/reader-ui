@@ -26,7 +26,7 @@ export function SyncWarningSection({
 			</header>
 
 			{entries.length === 0 && (
-				<div className="flex items-center gap-2 rounded-sm border border-border bg-card px-row-inset py-3">
+				<div className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-3">
 					<CircleCheck className="size-4 shrink-0 text-success" aria-hidden />
 					<p className="text-dense text-muted-foreground">
 						Every message is syncing. Nothing has failed.
@@ -41,7 +41,7 @@ export function SyncWarningSection({
 			)}
 
 			{entries.length > 0 && (
-				<ul className="rounded-sm border border-border bg-card">
+				<ul className="rounded-md border border-border bg-card">
 					{entries.map((entry) => (
 						<SyncWarningRow
 							key={entry.syncWarningId}

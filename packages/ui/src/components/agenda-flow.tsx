@@ -344,7 +344,7 @@ export function AgendaFlow({
 				className,
 			)}
 		>
-			<div className="sticky top-0 z-20 flex h-8 items-center gap-2 border-b border-border bg-card/95 px-row-inset backdrop-blur">
+			<div className="sticky top-0 z-20 flex h-8 items-center gap-2 border-b border-border bg-card/95 px-3 backdrop-blur">
 				<span className="text-xs font-semibold text-foreground">
 					{weekdayLongLabel(visibleDate)}
 				</span>
@@ -421,7 +421,7 @@ function CapEdge({
 			onClick={onLoad}
 			data-testid={testId}
 			className={cn(
-				"flex w-full items-center justify-center gap-2 border-y border-dashed border-border bg-muted px-row-inset text-xs font-medium text-muted-foreground outline-none transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring",
+				"flex w-full items-center justify-center gap-2 border-y border-dashed border-border bg-muted px-3 text-xs font-medium text-muted-foreground outline-none transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring",
 				touch ? "min-h-14 py-3" : "py-2",
 			)}
 		>
@@ -551,7 +551,7 @@ function EmptyRun({
 				})
 			}
 			className={cn(
-				"flex w-full items-center gap-3 border-y border-dashed border-border bg-muted px-row-inset text-left outline-none transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-ring",
+				"flex w-full items-center gap-3 border-y border-dashed border-border bg-muted px-3 text-left outline-none transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-ring",
 				touch ? "min-h-14 py-3" : "py-2",
 			)}
 		>
@@ -583,7 +583,7 @@ function PendingDay({ day, today }: { day: CalendarDay; today: string }) {
 				isToday && "border-l-2 border-l-primary bg-primary/5",
 			)}
 		>
-			<header className="flex h-section-row items-center gap-3 px-row-inset">
+			<header className="flex h-12 items-center gap-3 px-3">
 				<div className="flex w-16 shrink-0 items-baseline gap-1.5">
 					<span
 						className={cn(
@@ -601,7 +601,7 @@ function PendingDay({ day, today }: { day: CalendarDay; today: string }) {
 				<span className="h-3 min-w-0 flex-1 animate-pulse rounded-full bg-muted" />
 			</header>
 			<div className="flex flex-col gap-1 pb-2">
-				<span className="mx-row-inset h-7 animate-pulse rounded-md bg-muted" />
+				<span className="mx-3 h-7 animate-pulse rounded-md bg-muted" />
 			</div>
 		</section>
 	);
@@ -631,7 +631,7 @@ function DotsDay({
 	return (
 		<div
 			className={cn(
-				"flex h-8 items-center gap-2 border-b border-border px-row-inset",
+				"flex h-8 items-center gap-2 border-b border-border px-3",
 				isToday && "bg-primary/5",
 			)}
 		>
@@ -639,7 +639,7 @@ function DotsDay({
 				type="button"
 				onClick={() => onZoomDay(day.date)}
 				className={cn(
-					"w-16 shrink-0 rounded-sm text-left text-xs tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
+					"w-16 shrink-0 rounded-md text-left text-xs tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
 					isToday ? "font-semibold text-primary" : "text-muted-foreground",
 				)}
 			>
@@ -783,7 +783,7 @@ function DayBlock({
 				isToday && "border-l-2 border-l-primary bg-primary/5",
 			)}
 		>
-			<header className="flex h-section-row items-center gap-3 px-row-inset">
+			<header className="flex h-12 items-center gap-3 px-3">
 				<div className="flex w-16 shrink-0 items-baseline gap-1.5">
 					<span
 						className={cn(
@@ -904,7 +904,7 @@ function ClearDayLine({
 				})
 			}
 			className={cn(
-				"mx-row-inset flex items-center gap-2 rounded-md border border-dashed border-border px-2 text-left text-xs text-muted-foreground outline-none transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring",
+				"mx-3 flex items-center gap-2 rounded-md border border-dashed border-border px-2 text-left text-xs text-muted-foreground outline-none transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring",
 				touch ? "min-h-11" : "h-8",
 			)}
 		>
@@ -928,7 +928,7 @@ function FreeBand({
 			type="button"
 			onClick={onPick}
 			className={cn(
-				"ml-16 mr-row-inset flex items-center gap-2 rounded-md border border-dashed text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+				"ml-16 mr-3 flex items-center gap-2 rounded-md border border-dashed text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
 				touch ? "min-h-11 px-3" : "h-7 px-2",
 				long
 					? "border-link bg-link/5 text-link hover:tint [--c:var(--fabric-accent)]"
@@ -965,7 +965,7 @@ function AllDayLine({
 	touch?: boolean;
 }) {
 	return (
-		<div className={cn("mx-row-inset", touch && "min-h-11")}>
+		<div className={cn("mx-3", touch && "min-h-11")}>
 			<CalendarEventChip
 				title={event.title}
 				timeText=""
@@ -1010,7 +1010,7 @@ function ClashGroup({
 	const from = Math.min(...events.map((event) => minuteOfDay(event.start)));
 	const to = Math.max(...events.map((event) => minuteOfDay(event.end)));
 	return (
-		<div className="mx-row-inset rounded-md border border-warning/50 bg-warning/5">
+		<div className="mx-3 rounded-md border border-warning/50 bg-warning/5">
 			<div className="flex items-center gap-2 px-2 py-1">
 				<Layers className="size-3 shrink-0 text-warning" />
 				<span className="text-xs font-medium text-warning">
@@ -1020,7 +1020,7 @@ function ClashGroup({
 					type="button"
 					onClick={onZoomDay}
 					className={cn(
-						"ml-auto rounded-sm px-1.5 text-xs font-medium text-warning underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+						"ml-auto rounded-md px-1.5 text-xs font-medium text-warning underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
 						touch && "min-h-9",
 					)}
 				>
@@ -1069,7 +1069,7 @@ function EventLine({
 		.join(" · ");
 
 	return (
-		<div className={cn(inset ? "px-row-inset" : "px-2", touch && "min-h-12")}>
+		<div className={cn(inset ? "px-3" : "px-2", touch && "min-h-12")}>
 			<CalendarEventChip
 				title={event.title}
 				timeText=""

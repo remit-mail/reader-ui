@@ -218,7 +218,7 @@ export function CheckAgainResultTag({
 	score: number;
 }) {
 	return (
-		<span className="inline-flex shrink-0 items-center rounded border border-dashed border-input px-1.5 text-xs font-medium leading-4 text-muted-foreground tabular-nums">
+		<span className="inline-flex shrink-0 items-center rounded-md border border-dashed border-input px-1.5 text-xs font-medium leading-4 text-muted-foreground tabular-nums">
 			{`${OUTCOME_LABELS[outcome]} ${formatSpamScore(score)}`}
 		</span>
 	);

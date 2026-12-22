@@ -24,7 +24,7 @@ const Backdrop = () => (
 		{backdropRows.map((row) => (
 			<div
 				key={row}
-				className="rounded-sm border border-border bg-card px-4 py-3 text-dense text-muted-foreground"
+				className="rounded-md border border-border bg-card px-4 py-3 text-dense text-muted-foreground"
 			>
 				{row}
 			</div>

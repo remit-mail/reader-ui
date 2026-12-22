@@ -176,7 +176,7 @@ function RoleAppointmentRow({
 	} is gone from the mail server.${staleFallback}`;
 
 	return (
-		<div className="flex flex-col gap-1 border-b border-border px-row-inset py-2.5 last:border-b-0">
+		<div className="flex flex-col gap-1 border-b border-border px-3 py-2.5 last:border-b-0">
 			<div className="flex flex-wrap items-center gap-2">
 				<span className="flex w-28 shrink-0 items-center gap-2 text-dense font-medium text-foreground">
 					{roleIcon(role)}
@@ -339,7 +339,7 @@ export function RoleAppointmentList({
 					server's own flag, or a name reader matched.
 				</p>
 			</header>
-			<div className="rounded-sm border border-border bg-card">
+			<div className="rounded-md border border-border bg-card">
 				{roles.map((role) => {
 					const appointment = appointments[role] ?? UNRESOLVED;
 					return (
@@ -365,11 +365,11 @@ export function RoleAppointmentList({
 					<h3 className="text-xs font-medium text-muted-foreground">
 						Other folders
 					</h3>
-					<ul className="rounded-sm border border-border bg-card">
+					<ul className="rounded-md border border-border bg-card">
 						{leftovers.map((folder) => (
 							<li
 								key={folder.mailboxId}
-								className="flex items-center gap-2 border-b border-border px-row-inset py-2 text-dense text-foreground last:border-b-0"
+								className="flex items-center gap-2 border-b border-border px-3 py-2 text-dense text-foreground last:border-b-0"
 							>
 								<Folder className="size-4 shrink-0 text-faint" />
 								<span className="truncate">

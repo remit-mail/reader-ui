@@ -84,7 +84,7 @@ function ReviewStep({
 	);
 	return (
 		<div className="flex min-h-0 flex-col">
-			<div className="px-row-inset pb-2 pt-1">
+			<div className="px-3 pb-2 pt-1">
 				<div className="flex items-start justify-between gap-2">
 					<h2 className="flex items-center gap-2 text-dense font-semibold text-foreground">
 						<ShieldCheck className="size-4 text-success" aria-hidden />
@@ -111,7 +111,7 @@ function ReviewStep({
 				)}
 			</div>
 
-			<div className="flex items-center justify-between px-row-inset pb-1.5">
+			<div className="flex items-center justify-between px-3 pb-1.5">
 				<span className="text-xs font-medium text-muted-foreground">
 					{`${count} of ${candidates.length} selected · ${groups.length} ${groups.length === 1 ? "sender" : "senders"}`}
 				</span>
@@ -137,7 +137,7 @@ function ReviewStep({
 				))}
 			</div>
 
-			<div className="space-y-2 border-t border-border bg-card px-row-inset py-3">
+			<div className="space-y-2 border-t border-border bg-card px-3 py-3">
 				<Button
 					variant="primary"
 					onClick={onContinue}
@@ -174,7 +174,7 @@ function DestinationStep({
 
 	return (
 		<div className="flex min-h-0 flex-col">
-			<div className="px-row-inset pb-2 pt-1">
+			<div className="px-3 pb-2 pt-1">
 				<h2 className="text-dense font-semibold text-foreground">
 					Where should they go?
 				</h2>
@@ -183,7 +183,7 @@ function DestinationStep({
 				</p>
 			</div>
 
-			<div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-row-inset py-2">
+			<div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2">
 				{picking ? (
 					<div className="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-card">
 						{/* Picking a folder also opens it, so the tree stays up: closing
@@ -215,7 +215,7 @@ function DestinationStep({
 				)}
 			</div>
 
-			<div className="space-y-2 border-t border-border bg-card px-row-inset py-3">
+			<div className="space-y-2 border-t border-border bg-card px-3 py-3">
 				<p className="text-xs text-faint">
 					{rescueMoveConsequence(count, folderLabel(folders, destination))}
 				</p>
@@ -245,7 +245,7 @@ function DoneStep({
 }) {
 	return (
 		<div className="flex min-h-0 flex-col">
-			<div className="flex flex-1 flex-col items-center justify-center gap-3 px-row-inset py-10 text-center">
+			<div className="flex flex-1 flex-col items-center justify-center gap-3 px-3 py-10 text-center">
 				<CircleCheck className="size-10 text-success" aria-hidden />
 				<p className="text-sm font-semibold text-foreground">
 					{`Moved ${count} ${plural(count)} out of Spam.`}
@@ -254,7 +254,7 @@ function DoneStep({
 					{`You'll find them in ${destinationLabel}.`}
 				</p>
 			</div>
-			<div className="border-t border-border bg-card px-row-inset py-3">
+			<div className="border-t border-border bg-card px-3 py-3">
 				<Button
 					variant="primary"
 					onClick={onClose}
