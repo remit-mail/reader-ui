@@ -29,7 +29,7 @@ type NavLinkVariant = NonNullable<
 const variants: NavLinkVariant[] = ["nav", "row", "inline"];
 
 const destinations = [
-	{ id: "brief", href: "/mail/brief", label: "Daily brief" },
+	{ id: "inbox", href: "/mail/inbox", label: "Unified inbox" },
 	{ id: "flagged", href: "/mail/flagged", label: "Starred" },
 	{ id: "outbox", href: "/mail/outbox", label: "Outbox" },
 ];
@@ -117,7 +117,7 @@ export const MarksTheCurrentDestination: Story = {
 	render: () => <NavLinkMatrix />,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(canvas.getByTestId("link-nav-brief")).toHaveAttribute(
+		await expect(canvas.getByTestId("link-nav-inbox")).toHaveAttribute(
 			"aria-current",
 			"page",
 		);
@@ -127,7 +127,7 @@ export const MarksTheCurrentDestination: Story = {
 
 		await userEvent.click(canvas.getByTestId("link-nav-flagged"));
 
-		await expect(canvas.getByTestId("link-nav-brief")).toHaveAttribute(
+		await expect(canvas.getByTestId("link-nav-inbox")).toHaveAttribute(
 			"aria-current",
 			"page",
 		);
@@ -146,13 +146,13 @@ export const ActivatesOnTabThenEnter: Story = {
 		);
 
 		await userEvent.tab();
-		await expect(canvas.getByTestId("link-nav-brief")).toHaveFocus();
+		await expect(canvas.getByTestId("link-nav-inbox")).toHaveFocus();
 		await userEvent.keyboard("{Enter}");
 
 		await expect(canvas.getByTestId("last-activation")).toHaveTextContent(
-			"Daily brief",
+			"Unified inbox",
 		);
-		await expect(canvas.getByTestId("link-nav-brief")).toHaveFocus();
+		await expect(canvas.getByTestId("link-nav-inbox")).toHaveFocus();
 	},
 };
 

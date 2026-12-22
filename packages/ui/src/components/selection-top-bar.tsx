@@ -35,7 +35,7 @@ export interface SelectionTopBarSelectAll {
 }
 
 export interface SelectionTopBarProps {
-	/** Names the surface while nothing is ticked — the mailbox, the brief. */
+	/** Names the surface while nothing is ticked — the mailbox, the unified inbox. */
 	title: string;
 	count: number;
 	/** Leaves selection, from the back arrow at the head of the bar. */

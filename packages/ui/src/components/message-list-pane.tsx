@@ -11,7 +11,6 @@ import {
 	type MessageListSelection,
 	type TouchSeed,
 } from "./app-shell-types.js";
-import { type BriefFilterSurface, BriefSections } from "./brief-sections.js";
 import { Button } from "./button.js";
 import { KeyboardHintBar } from "./keyboard-hint-bar.js";
 import {
@@ -21,7 +20,6 @@ import {
 	MessageListLoading,
 } from "./message-list-state.js";
 import {
-	type BriefRowComponent,
 	ComfortableRow,
 	CompactRow,
 	type RowSelection,
@@ -40,7 +38,6 @@ export function MessageListPane({
 	listTitle,
 	listMeta,
 	sections,
-	briefFilters,
 	flatList,
 	listState = "ready",
 	searchQuery,
@@ -49,7 +46,6 @@ export function MessageListPane({
 	errorMessage,
 	onRetry,
 	onReportError,
-	briefFilter,
 	selectedThreadId,
 	density = "comfortable",
 	onSelectThread,
@@ -67,7 +63,6 @@ export function MessageListPane({
 	| "listTitle"
 	| "listMeta"
 	| "sections"
-	| "briefFilters"
 	| "flatList"
 	| "listState"
 	| "searchQuery"
@@ -85,16 +80,6 @@ export function MessageListPane({
 	 * unfiltered, so a surface that filters must pass this.
 	 */
 	listFilter?: MessageListFilter;
-	/**
-	 * The brief's category scope, account pills and attribute chips, held by the
-	 * caller. The cross-account brief is segmented from this panel, and a caller
-	 * narrowing the same rows on a second surface hands both the one set it
-	 * holds. It comes with `briefFilters`: the list draws these controls and
-	 * applies none of them, so chips with no host behind them would tick and
-	 * change nothing (#314). Without it the pane renders the plain list, chrome
-	 * and all controls left off.
-	 */
-	briefFilter?: BriefFilterSurface;
 	/** Name of the collection, e.g. "Inbox". Passed to the empty state. */
 	listScopeLabel?: string;
 	/** When set, the list header shows a folders/menu button that opens the nav
@@ -130,12 +115,11 @@ export function MessageListPane({
 	 */
 	paneOverlay?: ReactNode;
 	/**
-	 * Overrides the row-rendering section of the non-brief list — the whole
+	 * Overrides the row-rendering section of the list — the whole
 	 * scrollable body including virtualization, swipe-triage and any load-more
 	 * indicator. Wins on every width (desktop and touch): the consumer owns the
 	 * rows, so they stay real `<a href>` anchors and keep their own gestures
-	 * instead of the kit substituting the mock `TouchListBody`. Brief paths are
-	 * unaffected. When set, `sections` / `selectedThreadId` / `onSelectThread`
+	 * instead of the kit substituting the mock `TouchListBody`. When set, `sections` / `selectedThreadId` / `onSelectThread`
 	 * are still used by the pane chrome; the rows themselves come from this slot.
 	 */
 	listBody?: ReactNode;
@@ -198,7 +182,7 @@ export function MessageListPane({
 		pane.focus({ preventScroll: true });
 	}, [walksRows]);
 
-	const touchTriage = !isDesktop && !briefFilters && listState === "ready";
+	const touchTriage = !isDesktop && listState === "ready";
 	const [refreshing, setRefreshing] = useState(false);
 	const initialPeek: SwipePeek | undefined =
 		initialTouchState === "peek-trailing"
@@ -247,26 +231,6 @@ export function MessageListPane({
 			return true;
 		},
 		[onRowSelect],
-	);
-
-	// The brief drives rows through a `BriefRowComponent`, whose props carry no
-	// selection — a consumer's own row (the web client's) wires its checkbox
-	// itself. Binding it here keeps the kit's rows selectable there too.
-	const BriefRow: BriefRowComponent = useCallback(
-		({ thread, active, onClick }) => (
-			<Row
-				thread={thread}
-				active={active}
-				focused={thread.id === cursorId}
-				tabIndex={rowTabIndex(thread.id)}
-				selection={rowSelection(thread.id)}
-				onClick={(event) => {
-					if (takeRowSelect(thread.id, event)) return;
-					onClick?.();
-				}}
-			/>
-		),
-		[Row, rowSelection, takeRowSelect, cursorId, rowTabIndex],
 	);
 
 	return (
@@ -320,15 +284,6 @@ export function MessageListPane({
 					message={errorMessage}
 					onRetry={onRetry}
 					onReport={onReportError}
-				/>
-			) : briefFilters && briefFilter ? (
-				<BriefSections
-					{...briefFilter}
-					sections={sections}
-					selectedThreadId={selectedThreadId}
-					Row={BriefRow}
-					keyboard={keyboard}
-					onSelectThread={onSelectThread}
 				/>
 			) : listBody != null ? (
 				/* Consumer-provided body wins on every width — it owns the rows

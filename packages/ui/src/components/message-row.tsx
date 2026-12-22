@@ -1,9 +1,4 @@
-import type {
-	ComponentType,
-	MouseEvent,
-	ReactNode,
-	SyntheticEvent,
-} from "react";
+import type { MouseEvent, ReactNode, SyntheticEvent } from "react";
 import { categoryTone, getCategoryLabel } from "../category-presentation.js";
 import {
 	Check,
@@ -268,7 +263,7 @@ export function ComfortableRowTextContent({
 
 /**
  * Checkbox state for a selectable row. Absent on a row that cannot be
- * multi-selected (the brief and Flagged before they gained selection), which
+ * multi-selected (a read-only list), which
  * renders the avatar alone.
  */
 /** What the toggle handler needs off the click or keypress that triggered it. */
@@ -311,8 +306,8 @@ export function ComfortableRowLeading({
 					(checked || alwaysVisible) && "opacity-0",
 				)}
 			/>
-			{/* A span, not a <button>: the row itself is a button (the brief,
-			    Flagged) or a link (the mailbox list), and neither may nest an
+			{/* A span, not a <button>: the row itself is a button (the
+			    cross-account lists) or a link (the mailbox list), and neither may nest an
 			    interactive element. The button role and label are what the user and
 			    the test suite address, so both stay. */}
 			{/* biome-ignore lint/a11y/useSemanticElements: a nested <button> inside the row's own button/link is invalid HTML */}
@@ -444,11 +439,3 @@ export function ComfortableRow({
 		</button>
 	);
 }
-
-/** A row renderer the brief drives — Comfortable/Compact rows or a consumer's
- *  own (e.g. the web client's navigation-aware row) all satisfy this shape. */
-export type BriefRowComponent = ComponentType<{
-	thread: ThreadRowData;
-	active?: boolean;
-	onClick?: () => void;
-}>;

@@ -15,7 +15,6 @@ import {
 	Mails,
 	OctagonAlert,
 	Send,
-	Sparkles,
 	Star,
 	Trash,
 } from "../icons.js";
@@ -615,7 +614,7 @@ function AccountNav({
 export interface NavSidebarProps
 	extends Pick<
 		AppShellProps,
-		"accounts" | "selectedNavId" | "briefUnseen" | "onSelectNav"
+		"accounts" | "selectedNavId" | "inboxUnseen" | "onSelectNav"
 	> {
 	/**
 	 * "desktop" (default) wraps the nav in a full-height aside — the Pane 1
@@ -629,12 +628,12 @@ export interface NavSidebarProps
 	 */
 	linkComponent?: NavLinkComponent;
 	/**
-	 * The labels, listed under the daily brief. Each is one entry across every
+	 * The labels, listed under the unified inbox. Each is one entry across every
 	 * account.
 	 */
 	labels?: NavLabel[];
 	/**
-	 * Whether the calendar destination sits under the daily brief. Hidden by
+	 * Whether the calendar destination sits under the unified inbox. Hidden by
 	 * default so a host with no calendar route behind it does not offer an entry
 	 * that leads nowhere.
 	 */
@@ -644,7 +643,7 @@ export interface NavSidebarProps
 export function NavSidebar({
 	accounts,
 	selectedNavId,
-	briefUnseen,
+	inboxUnseen,
 	onSelectNav,
 	variant = "desktop",
 	linkComponent,
@@ -666,14 +665,14 @@ export function NavSidebar({
 			aria-label="Mailboxes"
 		>
 			<NavItem
-				navId="brief"
+				navId="inbox"
 				linkComponent={linkComponent}
-				icon={<Sparkles className="size-4" />}
-				label="Daily brief"
-				ariaLabel="Daily brief"
-				count={briefUnseen}
-				active={selectedNavId === "brief"}
-				onClick={() => onSelectNav?.("brief")}
+				icon={<Inbox className="size-4" />}
+				label="Unified inbox"
+				ariaLabel="Unified inbox"
+				count={inboxUnseen}
+				active={selectedNavId === "inbox"}
+				onClick={() => onSelectNav?.("inbox")}
 			/>
 
 			{labels.map((label) => (

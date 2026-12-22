@@ -27,7 +27,7 @@ export interface AppShellSlottedProps {
 	 */
 	nav: ReactNode;
 	/**
-	 * List pane content: the message list, daily brief, outbox list, etc.
+	 * List pane content: the message list, unified inbox, outbox list, etc.
 	 * Always visible at all widths (the single pane on narrow layouts).
 	 */
 	list: ReactNode;

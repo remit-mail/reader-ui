@@ -15,9 +15,7 @@ export interface ReadingPaneEmptyProps {
 
 /**
  * The reading pane's zero-state: a centered Inbox icon, a prompt, and the
- * j/k/Enter navigation hints. One source of truth for both the brief and the
- * mailbox routes (they used to drift between a bare text EmptyState and the
- * designed treatment).
+ * j/k/Enter navigation hints. One source of truth for every list.
  */
 export function ReadingPaneEmpty({
 	message = "Select a thread to read",

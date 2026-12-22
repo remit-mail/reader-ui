@@ -22,7 +22,7 @@ export interface SearchResultSection {
 /**
  * What the search currently covers.
  *
- * - `global` — the unscoped search the daily brief runs: every account, every
+ * - `global` — the unscoped search the unified inbox runs: every account, every
  *   folder, no chip in the bar. It is the only scope that holds spam out, so it
  *   is the only one that carries a way back to it: without `onScopeToSpam` there
  *   is nowhere to send the user and no offer is made. `spamCount` is the number
@@ -165,8 +165,7 @@ export function MakeFilterAction({
 /**
  * One result section: a sticky header that collapses the section to just its
  * label + count, and a "Show N more" control that reveals rows past the cap.
- * Mirrors `BriefSection`'s header rhythm so search and the brief stay in lockstep
- * without sharing data shapes. Always tappable — it never disables.
+ * Always tappable — it never disables.
  */
 function CollapsibleResultSection({
 	section,

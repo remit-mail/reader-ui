@@ -13,8 +13,8 @@
  * and the "/" shortcut has one target.
  *
  * The field carries one chip: the scope of the view the user navigated into
- * (`in:spam` in Spam, nothing on the brief). Removing it goes to the brief and
- * searches everything. Typed `in:`/`from:` terms are not chipped here — they
+ * (`in:spam` in Spam, nothing on the unified inbox). Removing it goes to the
+ * unified inbox and searches everything. Typed `in:`/`from:` terms are not chipped here — they
  * are already visible as the text the user typed, and chipping them would show
  * the same term twice in one field; they render as chips over the result
  * sections instead, where the text is not repeated.
@@ -33,7 +33,7 @@ import { SearchBar } from "./search-bar.js";
 import type { SearchChip } from "./search-chip-input.js";
 
 /**
- * How narrowed the search already is. Only the unscoped brief may claim to
+ * How narrowed the search already is. Only the unscoped inbox may claim to
  * search all mail; a mailbox route whose name has not loaded yet is already
  * narrowed but has no chip to show, so it gets neutral wording rather than a
  * placeholder that asserts the wrong scope.

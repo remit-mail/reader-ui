@@ -1,33 +1,25 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, within } from "storybook/test";
 import { categoryTone, type ThreadCategory } from "../category-presentation.js";
-import { briefFilterConfig } from "../filter-presets.js";
-import type { ThreadRowData, ThreadSection } from "./app-shell-types.js";
+import { inboxFilterConfig } from "../filter-presets.js";
 import { Badge } from "./badge.js";
-import { BriefSection } from "./brief-section.js";
 import {
 	type CategoryTone,
 	FilterSheet,
 	type FilterSheetCategory,
 } from "./filter-sheet.js";
-import { ComfortableRow } from "./message-row.js";
 
 interface CategoryPresentation {
 	category: ThreadCategory;
-	/** The one word every surface calls this category: chip, badge, section. */
+	/** The one word every surface calls this category: chip and badge. */
 	label: string;
 	tone: CategoryTone;
-	/** Place in the brief's section order, 1-based. */
-	section: number;
-	/** Mail of this category on the reference mailbox, for the section header. */
-	total: number;
 }
 
 /**
  * The canonical presentation of every message category, in chip-row order.
  *
- * The labels are the ones the filter chips, the search tokens and the brief
- * sections already share, so a category reads the same word wherever it is
+ * The labels are the ones the filter chips and the search tokens already share, so a category reads the same word wherever it is
  * named — including on the row badge, which drops the separate "receipt" and
  * "notification" wording: a reader who picks the Transactional chip has to be
  * able to see that it was that chip which produced the badge.
@@ -38,74 +30,50 @@ interface CategoryPresentation {
  *
  * The chip row leads with All and puts Unclassified straight after Personal —
  * pending classification is a named state, offered where the reader looks for
- * their own mail. The section order ends with it instead: a section for mail
- * the classifier has not reached belongs under the mail it has.
+ * their own mail.
  */
 const CANONICAL: readonly CategoryPresentation[] = [
 	{
 		category: "personal",
 		label: "Personal",
 		tone: "accent",
-		section: 1,
-		total: 4753,
 	},
 	{
 		category: "uncategorized",
 		label: "Unclassified",
 		tone: "neutral",
-		section: 8,
-		total: 12,
 	},
 	{
 		category: "transactional",
 		label: "Transactional",
 		tone: "positive",
-		section: 2,
-		total: 429,
 	},
 	{
 		category: "newsletter",
 		label: "Newsletter",
 		tone: "neutral",
-		section: 3,
-		total: 2295,
 	},
 	{
 		category: "marketing",
 		label: "Marketing",
 		tone: "neutral",
-		section: 4,
-		total: 3942,
 	},
 	{
 		category: "social",
 		label: "Social",
 		tone: "warning",
-		section: 5,
-		total: 88,
 	},
 	{
 		category: "automated",
 		label: "Automated",
 		tone: "neutral",
-		section: 6,
-		total: 2680,
 	},
 	{
 		category: "coldOutreach",
 		label: "Cold outreach",
 		tone: "neutral",
-		section: 7,
-		total: 31,
 	},
 ];
-
-const SECTION_ORDER: readonly CategoryPresentation[] = [...CANONICAL].sort(
-	(a, b) => a.section - b.section,
-);
-
-const emptySectionCopy = (label: string): string =>
-	`No ${label} mail in this brief.`;
 
 const chipCategories: FilterSheetCategory[] = [
 	{ id: "all", label: "All", tone: "neutral" },
@@ -115,31 +83,6 @@ const chipCategories: FilterSheetCategory[] = [
 		tone,
 	})),
 ];
-
-const sampleRow = (entry: CategoryPresentation): ThreadRowData => ({
-	id: `row-${entry.category}`,
-	accountId: "a1",
-	fromName: `${entry.label} sender`,
-	fromEmail: `${entry.category}@example.com`,
-	subject: `A ${entry.label.toLowerCase()} message`,
-	snippet: "A short preview of the message body.",
-	timeLabel: "9:42",
-	isRead: true,
-	category: entry.category,
-});
-
-const orderedSections: ThreadSection[] = SECTION_ORDER.map((entry) => ({
-	id: entry.category,
-	label: entry.label,
-	threads: [sampleRow(entry)],
-}));
-
-const emptiedSections: ThreadSection[] = SECTION_ORDER.map((entry) => ({
-	id: entry.category,
-	label: entry.label,
-	threads: [],
-	total: { kind: "exact", value: entry.total },
-}));
 
 const meta: Meta = {
 	title: "Design System/Mail/Category presentation",
@@ -151,9 +94,7 @@ type Story = StoryObj;
 
 /**
  * The decision itself, in one place: per category, the label every surface
- * shows, the tone it carries, where it sits in the chip row and where it sits
- * in the brief's section order, and what the section says once a chip has left
- * it with no rows.
+ * shows, the tone it carries and where it sits in the chip row.
  */
 export const CanonicalTable: Story = {
 	render: () => (
@@ -164,8 +105,6 @@ export const CanonicalTable: Story = {
 					<th className="py-1 pr-4 font-semibold">Label</th>
 					<th className="py-1 pr-4 font-semibold">Tone</th>
 					<th className="py-1 pr-4 font-semibold">Chip</th>
-					<th className="py-1 pr-4 font-semibold">Section</th>
-					<th className="py-1 font-semibold">Emptied by a chip</th>
 				</tr>
 			</thead>
 			<tbody className="divide-y divide-line">
@@ -183,8 +122,6 @@ export const CanonicalTable: Story = {
 						</td>
 						<td className="py-1.5 pr-4">{entry.tone}</td>
 						<td className="py-1.5 pr-4 tabular-nums">{index + 2}</td>
-						<td className="py-1.5 pr-4 tabular-nums">{entry.section}</td>
-						<td className="py-1.5">{emptySectionCopy(entry.label)}</td>
 					</tr>
 				))}
 			</tbody>
@@ -218,7 +155,7 @@ export const ChipRow: Story = {
 		<div className="h-96 w-96 border border-line">
 			<FilterSheet
 				categories={chipCategories}
-				filters={briefFilterConfig().filters}
+				filters={inboxFilterConfig().filters}
 				selectedCategory="all"
 				activeFilters={new Set<string>()}
 				expanded
@@ -236,66 +173,7 @@ export const ChipRow: Story = {
 			chips.getAllByRole("button").map((chip) => chip.textContent),
 		).toEqual(["All", ...CANONICAL.map((entry) => entry.label)]);
 		await expect(
-			briefFilterConfig().categories.map((category) => category.id),
+			inboxFilterConfig().categories.map((category) => category.id),
 		).toEqual(["all", ...CANONICAL.map((entry) => entry.category)]);
-	},
-};
-
-/**
- * The brief's section order, which is not the chip order: Unclassified goes
- * last, under the mail the classifier did reach.
- */
-export const SectionOrder: Story = {
-	parameters: { layout: "fullscreen" },
-	render: () => (
-		<div className="flex h-screen w-96 flex-col overflow-y-auto border-r border-line">
-			{orderedSections.map((section) => (
-				<BriefSection
-					key={section.id}
-					section={section}
-					Row={ComfortableRow}
-					onSelectThread={() => undefined}
-				/>
-			))}
-		</div>
-	),
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(
-			canvas
-				.getAllByRole("button", { expanded: true })
-				.map((header) => header.textContent),
-		).toEqual(SECTION_ORDER.map((entry) => entry.label));
-	},
-};
-
-/**
- * Every section the chips emptied. The category holds mail — the totals here
- * are a real mailbox's — so the section stays rather than vanishing, and says
- * in its own words that the filter, not the mailbox, is why it is bare. The
- * number goes: a count above no rows reads as a broken list.
- */
-export const EmptiedByAChip: Story = {
-	parameters: { layout: "fullscreen" },
-	render: () => (
-		<div className="flex h-screen w-96 flex-col overflow-y-auto border-r border-line">
-			{emptiedSections.map((section) => (
-				<BriefSection
-					key={section.id}
-					section={section}
-					Row={ComfortableRow}
-					onSelectThread={() => undefined}
-				/>
-			))}
-		</div>
-	),
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		for (const entry of SECTION_ORDER) {
-			await expect(
-				canvas.getByText(emptySectionCopy(entry.label)),
-			).toBeVisible();
-			await expect(canvas.queryByText(entry.total.toLocaleString())).toBeNull();
-		}
 	},
 };

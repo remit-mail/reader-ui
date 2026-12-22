@@ -15,8 +15,7 @@ import {
 	type ShortcutTree,
 } from "./shortcut-tree.js";
 
-const brief: MailList = { kind: "brief" };
-const inbox: MailList = { kind: "mailbox", mailboxId: "a", role: "inbox" };
+const inbox: MailList = { kind: "inbox" };
 const sent: MailList = { kind: "mailbox", mailboxId: "b", role: "sent" };
 const archive: MailList = { kind: "mailbox", mailboxId: "c", role: "other" };
 
@@ -30,7 +29,7 @@ const draft: DetailSurface = { kind: "compose", draftId: null };
 const aim = { threadId: "t1", messageId: null };
 
 const listOnly = (partial: Partial<ListNode> = {}): ListNode => ({
-	list: brief,
+	list: inbox,
 	pane: { layout: "list-only" },
 	aim: null,
 	selection: [],
@@ -318,7 +317,7 @@ describe("shortcut tree", () => {
 
 	test("go-to keys know where they already are", () => {
 		assert.strictEqual(
-			blockedFor(resolveShortcut("goBrief", on(listOnly()), everywhere)),
+			blockedFor(resolveShortcut("goInbox", on(listOnly()), everywhere)),
 			"already-there",
 		);
 		assert.strictEqual(
@@ -328,12 +327,6 @@ describe("shortcut tree", () => {
 					on(listOnly({ list: { kind: "flagged" } })),
 					everywhere,
 				),
-			),
-			"already-there",
-		);
-		assert.strictEqual(
-			blockedFor(
-				resolveShortcut("goInbox", on(listOnly({ list: inbox })), everywhere),
 			),
 			"already-there",
 		);
@@ -355,20 +348,16 @@ describe("shortcut tree", () => {
 			acted(resolveShortcut("goSent", other, everywhere)),
 			"app",
 		);
-		assert.strictEqual(
-			acted(resolveShortcut("goBrief", other, everywhere)),
-			"app",
-		);
 	});
 
 	test("a go-to key outside any list is not already-there", () => {
 		const noList = tree({ mail: { list: null } });
 		assert.strictEqual(
-			acted(resolveShortcut("goBrief", noList, everywhere)),
+			acted(resolveShortcut("goInbox", noList, everywhere)),
 			"app",
 		);
 		assert.strictEqual(
-			acted(resolveShortcut("goBrief", settings(), everywhere)),
+			acted(resolveShortcut("goInbox", settings(), everywhere)),
 			"app",
 		);
 	});
@@ -376,7 +365,6 @@ describe("shortcut tree", () => {
 	test("help and the go-to family answer on a screen with no mail node", () => {
 		const globals: TriageAction[] = [
 			"help",
-			"goBrief",
 			"goFlagged",
 			"goInbox",
 			"goSent",
@@ -429,7 +417,7 @@ describe("shortcut tree", () => {
 			"no-thread": () =>
 				resolveShortcut("reply", on(detailOnly(draft)), { detail: ["reply"] }),
 			"already-there": () =>
-				resolveShortcut("goBrief", on(listOnly()), { app: ["goBrief"] }),
+				resolveShortcut("goInbox", on(listOnly()), { app: ["goInbox"] }),
 		};
 		for (const [reason, scenario] of Object.entries(scenarios)) {
 			assert.strictEqual(blockedFor(scenario()), reason);

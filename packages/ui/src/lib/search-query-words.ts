@@ -2,9 +2,8 @@
  * How a search query is cut into terms.
  *
  * One implementation, because two would disagree: the token parser
- * (`web-client/src/lib/search-tokens.ts`) reads `in:"Sent Items"` as one term
- * and the brief's chips write and remove terms of the same query
- * (`brief-filter-query.ts`). A splitter that broke on whitespace alone would
+ * (`web-client/src/lib/search-tokens.ts`) and the suggestions both read
+ * `in:"Sent Items"` as one term. A splitter that broke on whitespace alone would
  * read `is:unread` inside a quoted value as a term of its own, and editing it
  * would reach inside what the user typed between quotes.
  *

@@ -53,7 +53,6 @@ const NONE: DispatchResult = {
  * stays as-is.
  */
 const GO_TO_SEQUENCE: Record<string, TriageAction> = {
-	b: "goBrief",
 	i: "goInbox",
 	s: "goSent",
 	f: "goFlagged",

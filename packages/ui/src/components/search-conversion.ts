@@ -46,9 +46,8 @@ export function droppedFacetsCopy(facets: string[]): string {
 const NEEDS_A_CLAUSE = "add a sender or words to filter on";
 
 /**
- * Why the current query has no filter in it. A query narrowed only by chips —
- * ticked in the brief's filter panel, which writes them into the query as terms
- * — is all attribute facets and no clause, so the reason names the facets that
+ * Why the current query has no filter in it. A query narrowed only by attribute
+ * terms, such as `is:unread`, has no clause, so the reason names the facets that
  * cannot be one instead of asking for something the user just supplied.
  */
 export function makeFilterBlockedCopy(droppedFacets: string[]): string {
