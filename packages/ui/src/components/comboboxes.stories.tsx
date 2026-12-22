@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, screen, userEvent, within } from "storybook/test";
+import type { GuestEntry } from "../lib/guest-list.js";
+import { CalendarGuestsField } from "./calendar-guests.js";
 import { SuggestCombobox, type Suggestion } from "./suggest-combobox.js";
 import { TimeZoneCombobox } from "./time-zone-combobox.js";
 import { ComboboxInput } from "./ui/combobox.js";
@@ -64,6 +66,52 @@ export const Suggestions: Story = {
 		await screen.findByRole("option", { name: /Grace Hopper/ });
 		await userEvent.keyboard("{ArrowDown}{Enter}");
 		await expect(input).toHaveValue("grace@northwind.example");
+	},
+};
+
+const Guests = () => {
+	const [guests, setGuests] = useState<GuestEntry[]>([]);
+	const [query, setQuery] = useState("");
+	return (
+		<div className="max-w-sm p-8">
+			<CalendarGuestsField
+				value={guests}
+				onChange={setGuests}
+				suggestions={PEOPLE.filter(
+					(person) => query.length > 1 && person.value.includes(query),
+				).map(({ value, label = "" }) => ({ email: value, name: label }))}
+				onQuery={setQuery}
+			/>
+		</div>
+	);
+};
+
+/** A pick and a typed address both become a guest; other text is named as wrong. */
+export const EventGuests: Story = {
+	render: () => <Guests />,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const input = canvas.getByRole("combobox", { name: "Guests" });
+		await userEvent.type(input, "grace");
+		await userEvent.click(
+			await screen.findByRole("option", { name: /Grace Hopper/ }),
+		);
+		await userEvent.type(input, "ada");
+		await screen.findByRole("option", { name: /Ada Lovelace/ });
+		await userEvent.keyboard("{ArrowDown}{Enter}");
+		await userEvent.type(input, "someone@elsewhere.example{Enter}");
+		await userEvent.type(input, "nobody,");
+		await expect(
+			canvas.getAllByRole("listitem").map((guest) => guest.textContent),
+		).toEqual([
+			"Grace Hopper",
+			"Ada Lovelace",
+			"someone@elsewhere.example",
+			"nobody",
+		]);
+		await expect(canvas.getByRole("status")).toHaveTextContent(
+			"nobody is not an email address.",
+		);
 	},
 };
 

@@ -9,6 +9,12 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+} from "../components/ui/select.js";
+import {
 	type OverlayAnswers,
 	overlayStack,
 	resolveAgainstOverlays,
@@ -228,27 +234,46 @@ describe("an overlay on the stack", () => {
 });
 
 describe("an open select over an overlay", () => {
-	it("takes Escape for its own list", () => {
+	const list = () => document.querySelector('[role="listbox"]');
+	const settle = () => act(() => new Promise((done) => setTimeout(done, 20)));
+
+	it("takes the first Escape for its list and leaves the next one", async () => {
 		const dismissed: string[] = [];
 		render(
-			createElement(Scope, {
-				id: "sheet",
-				open: true,
-				answers: { back: () => dismissed.push("sheet") },
-				// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test
-				children: createElement("button", {
-					type: "button",
-					role: "combobox",
-					"aria-expanded": true,
-					id: "open-select",
-				}),
-			}),
+			createElement(
+				Scope,
+				{
+					id: "sheet",
+					open: true,
+					answers: { back: () => dismissed.push("sheet") },
+				},
+				createElement(
+					Select,
+					null,
+					createElement(SelectTrigger, { id: "picker" }),
+					createElement(
+						SelectContent,
+						null,
+						createElement(SelectItem, { value: "one" }, "One"),
+					),
+				),
+			),
 		);
-		document.getElementById("open-select")?.focus();
+		const trigger = document.getElementById("picker") as HTMLElement;
+		trigger.focus();
+		act(() => trigger.click());
+		await settle();
+		assert.ok(list(), "the list did not open");
 
-		press("Escape");
+		press("Escape", document.activeElement ?? document.body);
+		await settle();
 
-		assert.deepEqual(dismissed, []);
+		assert.equal(list(), null, "Escape left the list open");
+		assert.deepEqual(dismissed, [], "the overlay closed with the list");
+
+		press("Escape", document.activeElement ?? document.body);
+
+		assert.deepEqual(dismissed, ["sheet"]);
 	});
 });
 

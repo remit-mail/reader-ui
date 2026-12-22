@@ -266,6 +266,66 @@ export const PhoneSheet: Story = {
 	},
 };
 
+/** The sheet blocks everything outside itself, so its lists open inside it. */
+export const PhonePickers: Story = {
+	tags: ["!dev"],
+	globals: phone,
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				composeWorld({
+					addresses: [
+						{
+							addressId: "adr-grace",
+							accountConfigId: "cfg-1",
+							displayName: "Grace Hopper",
+							localPart: "grace",
+							domain: "northwind.example",
+							normalizedEmail: "grace@northwind.example",
+							flags: {},
+							inboundCount: 1,
+							outboundCount: 1,
+							replyCount: 0,
+							createdAt: 0,
+							updatedAt: 0,
+						},
+					],
+				}),
+			),
+		},
+	},
+	play: async () => {
+		const sheet = await page().findByRole("dialog");
+		const from = await within(sheet).findByLabelText("From:");
+		await userEvent.click(from);
+		await userEvent.click(
+			await within(sheet).findByRole("option", {
+				name: "alice.tan@acme.example",
+			}),
+		);
+		await expect(from).toHaveTextContent("alice.tan@acme.example");
+
+		const to = within(sheet).getByLabelText("To:");
+		await userEvent.type(to, "gra");
+		await within(sheet).findByRole("option", { name: /Grace Hopper/ });
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(within(sheet).queryByRole("listbox")).toBeNull(),
+		);
+		await expect(sheet).toBeVisible();
+
+		await userEvent.type(to, "ce");
+		await userEvent.click(
+			await within(sheet).findByRole("option", { name: /Grace Hopper/ }),
+		);
+		await expect(
+			within(sheet).getByRole("button", {
+				name: /Remove grace@northwind.example/,
+			}),
+		).toBeVisible();
+	},
+};
+
 export const PhoneKeyboardUp: Story = {
 	tags: ["!dev"],
 	globals: phone,

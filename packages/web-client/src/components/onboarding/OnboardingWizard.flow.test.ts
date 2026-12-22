@@ -227,7 +227,9 @@ describe("OnboardingWizard — the first-run path", () => {
 			provider,
 			new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
 		);
+		await dom.flush();
 
+		assert.ok(document.querySelector('[role="option"]'), "no list opened");
 		assert.match(dom.text(), /Confirm server settings/);
 	});
 

@@ -13,6 +13,7 @@ export { default as AlertCircleIcon } from "lucide-react/icons/circle-alert";
 export { default as EyeIcon } from "lucide-react/icons/eye";
 export { default as EyeOffIcon } from "lucide-react/icons/eye-off";
 export { default as Loader2Icon } from "lucide-react/icons/loader-circle";
+export { default as MinusIcon } from "lucide-react/icons/minus";
 export { default as PanelLeftCloseIcon } from "lucide-react/icons/panel-left-close";
 export { default as PanelLeftOpenIcon } from "lucide-react/icons/panel-left-open";
 export { default as PanelRightCloseIcon } from "lucide-react/icons/panel-right-close";

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Check, CircleQuestionMark, Clock3, Crown, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { type GuestEntry, parseGuest, withGuest } from "../lib/guest-list.js";
@@ -7,7 +7,8 @@ import {
 	CalendarFailureBlock,
 } from "./calendar-event-popup.js";
 import type { CalendarAttendee, RsvpState } from "./calendar-types.js";
-import { Input } from "./ui/input.js";
+import { SuggestCombobox, type Suggestion } from "./suggest-combobox.js";
+import { ComboboxInput } from "./ui/combobox.js";
 import {
 	Select,
 	SelectContent,
@@ -47,9 +48,9 @@ export function CalendarGuestsField({
 	onQuery,
 	touch = false,
 }: CalendarGuestsFieldProps) {
-	const listId = useId();
 	const noteId = useId();
 	const [draft, setDraft] = useState("");
+	const highlighted = useRef<Suggestion | undefined>(undefined);
 	const guests = value;
 	const invalid = guests.find((guest) => !guest.valid);
 
@@ -102,15 +103,9 @@ export function CalendarGuestsField({
 					))}
 				</ul>
 			)}
-			<Input
-				aria-label="Guests"
-				aria-describedby={invalid ? noteId : undefined}
-				aria-invalid={invalid ? true : undefined}
-				placeholder="Add guests"
-				list={listId}
+			<SuggestCombobox
 				value={draft}
-				onChange={(event) => {
-					const text = event.target.value;
+				onValueChange={(text) => {
 					if (/[,;]$/.test(text)) {
 						commit(text.slice(0, -1));
 						return;
@@ -118,21 +113,33 @@ export function CalendarGuestsField({
 					setDraft(text);
 					onQuery(text);
 				}}
-				onKeyDown={(event) => {
-					if (event.key !== "Enter" || draft.trim() === "") return;
-					event.preventDefault();
-					commit(draft);
+				suggestions={suggestions.map(({ email, name }) => ({
+					value: email,
+					...(name === "" ? {} : { label: name, hint: email }),
+				}))}
+				onPick={(suggestion) => commit(suggestion.value)}
+				label="Guest suggestions"
+				onHighlight={(suggestion) => {
+					highlighted.current = suggestion;
 				}}
-				onBlur={() => commit(draft)}
-				className={touch ? "h-11" : ""}
-			/>
-			<datalist id={listId}>
-				{suggestions.map((suggestion) => (
-					<option key={suggestion.email} value={suggestion.email}>
-						{suggestion.name}
-					</option>
-				))}
-			</datalist>
+			>
+				<ComboboxInput
+					aria-label="Guests"
+					aria-describedby={invalid ? noteId : undefined}
+					aria-invalid={invalid ? true : undefined}
+					placeholder="Add guests"
+					autoComplete="off"
+					showTrigger={false}
+					onKeyDown={(event) => {
+						if (event.key !== "Enter" || highlighted.current) return;
+						if (draft.trim() === "") return;
+						event.preventDefault();
+						commit(draft);
+					}}
+					onBlur={() => commit(draft)}
+					className={touch ? "h-11" : ""}
+				/>
+			</SuggestCombobox>
 			{invalid && (
 				<p id={noteId} role="status" className="text-dense text-destructive">
 					{invalid.text} is not an email address. Fix or remove it to save.

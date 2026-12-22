@@ -112,10 +112,7 @@ const notAnAddress = (text: string) =>
  * A press elsewhere is what an address typed and left in the field has to
  * survive, and this is the shape the composer holds the field in for it.
  *
- * The press reads the field through `commitPending`, in the same tick, rather
- * than the list the field has got round to committing — the blur timer is still
- * 150 ms away from that. What the button says before it is pressed comes from
- * `onPendingChange`, so neither refusal ever stands while an address is on
+ * What the button says before it is pressed comes from `onPendingChange`, so neither refusal ever stands while an address is on
  * screen, and text that is not an address stops the send instead of leaving
  * with it.
  */
