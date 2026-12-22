@@ -367,6 +367,13 @@ function SelectionWizardSession({
 		| undefined
 	>(undefined);
 	const commitSent = useRef(false);
+	// The steps this walk took to Run, held from the commit on. The rows a run
+	// filed leave the list, and the live selection with them, which adds the
+	// review step back to a delete that skipped it. Leaving Run rewinds one entry
+	// per step, so it would go one entry past the list.
+	const [committedSteps, setCommittedSteps] = useState<StepId[] | undefined>(
+		undefined,
+	);
 
 	const messageIds = useMemo(
 		() => selection.map((message) => message.id),
@@ -505,13 +512,21 @@ function SelectionWizardSession({
 	const { offerUndo } = useBulkRun();
 	const { trashByAccount } = useTrashByAccount();
 	const selectionDelete = useDeleteOutcome(selection);
-	const steps = stepsFor({
-		verb,
-		mode,
-		scope: draft.scope,
-		fromSearch,
-		requiresReview: verb === "delete" && selectionDelete.outcome !== "trash",
-	});
+	// Review stays in the list while it is on screen. A refresh can drop the last
+	// row in Trash there, and a list without Review would show the opening step on
+	// Review's history entry and count one entry too few on the way out.
+	const requiresReview =
+		verb === "delete" &&
+		(step === "review" || selectionDelete.outcome !== "trash");
+	const steps =
+		committedSteps ??
+		stepsFor({
+			verb,
+			mode,
+			scope: draft.scope,
+			fromSearch,
+			requiresReview,
+		});
 	// The step the screens are on, which is the held one only while the answers
 	// still hold it. Reading the URL's step here and the resolved one on screen
 	// is how a footer comes to name a screen nobody is looking at.
@@ -768,9 +783,10 @@ function SelectionWizardSession({
 		}
 		if (commitSent.current) return;
 		commitSent.current = true;
+		setCommittedSteps(steps);
 		goToStep("run");
 		sendCommit();
-	}, [blockedReason, current, goToStep, sendCommit]);
+	}, [blockedReason, current, steps, goToStep, sendCommit]);
 
 	const advance = useCallback(() => {
 		if (blockedReason) {
