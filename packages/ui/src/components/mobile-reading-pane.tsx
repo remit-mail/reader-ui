@@ -34,6 +34,8 @@ export interface MobileReadingMessageActions {
 }
 
 export interface MobileReadingPaneProps {
+	/** Names the open conversation. The reading area starts afresh on another one. */
+	id: string;
 	thread: ThreadData;
 	/** Back to the message list. */
 	onBack: () => void;
@@ -54,8 +56,6 @@ export interface MobileReadingPaneProps {
 	 * still drives the top bar.
 	 */
 	children?: ReactNode;
-	/** Names the open mail, so the reading area starts afresh when it changes. */
-	id?: string;
 	/** The mail a swipe brings in from either side. Omit it where there is none. */
 	next?: NeighbourMail;
 	previous?: NeighbourMail;
@@ -123,7 +123,7 @@ export function MobileReadingPane({
 	onToggleIntelligence,
 	actions,
 	children,
-	id = "",
+	id,
 	next,
 	previous,
 	swipes = true,

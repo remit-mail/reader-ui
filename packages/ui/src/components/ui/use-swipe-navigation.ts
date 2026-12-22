@@ -101,7 +101,7 @@ export function useSwipeNavigation({
       // Only a finger swipes: a mouse drag on an open item selects its text.
       if (tap || (event as PointerEvent).pointerType !== "touch" || settling.current?.leaves) return
       // Two fingers pinch, and a finger on selected text moves the selection.
-      if (!last && (touches > 1 || getSelection()?.isCollapsed === false)) return cancel()
+      if (!last && (touches > 1 || document.getSelection()?.isCollapsed === false)) return cancel()
       // A move the browser takes over, such as a scroll or a pinch, ends in pointercancel.
       const released = last && event.type === "pointerup"
 
