@@ -74,10 +74,10 @@ export const Year: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			await canvas.findByRole("heading", { name: "January 2026" }),
+			await canvas.findByRole("region", { name: "January 2026" }),
 		).toBeVisible();
 		await expect(
-			canvas.getByRole("heading", { name: "December 2026" }),
+			canvas.getByRole("region", { name: "December 2026" }),
 		).toBeVisible();
 		await expect(
 			canvas.getByRole("button", {
