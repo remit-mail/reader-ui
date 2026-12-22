@@ -1,6 +1,3 @@
-export const COMMIT_UPDATE = "remit:commit-update";
-export const PREPARE_UPDATE = "remit:prepare-update";
-export const RELEASE_UPDATE = "remit:release-update";
 export const CHECK_UPDATE = "remit:check-update";
 export const WORKER_VERSION = "remit:worker-version";
 export const SHELL_VERSION = "remit:shell-version";
@@ -28,14 +25,9 @@ export const isAppNavigation = (
 			url.pathname.startsWith(path.endsWith("/") ? path : `${path}/`),
 	);
 
-export interface UpdateClient {
-	id: string;
-	postMessage: (message: unknown, transfer: Transferable[]) => void;
-}
-
-/** A missing reply is a veto, including a suspended tab running an old bundle. */
+/** The reply, or undefined when none comes: a suspended tab gives no answer. */
 export const askClient = (
-	client: Pick<UpdateClient, "postMessage">,
+	client: { postMessage(message: unknown, transfer: Transferable[]): void },
 	message: string,
 ): Promise<unknown> =>
 	new Promise((resolve) => {
@@ -49,39 +41,3 @@ export const askClient = (
 		channel.port1.onmessage = (event) => finish(event.data);
 		client.postMessage(message, [channel.port2]);
 	});
-
-export const activateWhenSafe = async (
-	clients: () => Promise<readonly UpdateClient[]>,
-	activate: () => Promise<void>,
-): Promise<boolean> => {
-	let activated = false;
-	try {
-		const tabs = await clients();
-		const prepared = await Promise.all(
-			tabs.map(
-				async (client) => (await askClient(client, PREPARE_UPDATE)) === true,
-			),
-		);
-		const current = await clients();
-		if (
-			!prepared.every(Boolean) ||
-			current.some((tab) => !tabs.some(({ id }) => id === tab.id))
-		)
-			return false;
-		const committed = await Promise.all(
-			current.map(
-				async (client) => (await askClient(client, COMMIT_UPDATE)) === true,
-			),
-		);
-		if (!committed.every(Boolean)) return false;
-		const final = await clients();
-		if (final.some((tab) => !current.some(({ id }) => id === tab.id)))
-			return false;
-		await activate();
-		activated = true;
-		return true;
-	} finally {
-		if (!activated)
-			for (const tab of await clients()) tab.postMessage(RELEASE_UPDATE, []);
-	}
-};

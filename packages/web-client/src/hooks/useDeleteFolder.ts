@@ -26,6 +26,7 @@ import {
 } from "../lib/fresh-mailbox-count";
 import { listPages } from "../lib/list-pages";
 import { invalidateSidebar } from "../lib/sidebar";
+import { useHoldUpdates } from "./useHoldUpdates";
 
 const PAGE_CAP = 50;
 
@@ -126,6 +127,9 @@ export function useDeleteFolder({
 }: UseDeleteFolderOptions) {
 	const queryClient = useQueryClient();
 	const [phase, setPhase] = useState<DeleteFolderPhase>("idle");
+	useHoldUpdates(
+		phase === "checking" || phase === "moving" || phase === "deleting",
+	);
 	const [progress, setProgress] = useState<MoveProgress | null>(null);
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [checkStartedAt, setCheckStartedAt] = useState<number>();

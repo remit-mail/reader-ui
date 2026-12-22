@@ -22,6 +22,9 @@ client.interceptors.error.use((error, response) => {
 
 export { client };
 
+/** The build a host serves, on any API answer. Without it, config names the build. */
+const BUILD_HEADER = "X-Remit-Build";
+
 export const installPwaBuildObservation = (): void => {
 	const isConfigRequest = (request: Request): boolean =>
 		request.method === "GET" &&
@@ -34,12 +37,15 @@ export const installPwaBuildObservation = (): void => {
 
 	// This interceptor only sees network responses, never persisted query data.
 	client.interceptors.response.use(async (response, request) => {
-		if (response.ok && isConfigRequest(request)) {
-			const config = await response.clone().json();
+		const build =
+			response.headers.get(BUILD_HEADER) ??
+			(response.ok && isConfigRequest(request)
+				? (await response.clone().json()).buildCommit
+				: undefined);
+		if (build)
 			window.dispatchEvent(
-				new CustomEvent("remit:server-build", { detail: config.buildCommit }),
+				new CustomEvent("remit:server-build", { detail: build }),
 			);
-		}
 		return response;
 	});
 };

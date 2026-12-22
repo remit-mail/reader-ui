@@ -40,6 +40,45 @@ test("a fresh server mismatch requests a worker update instead of reloading", ()
 	assert.equal(updates, 1);
 });
 
+test("a tab asks once for each build the server names, and again when it is looked at", async () => {
+	const original = Object.getOwnPropertyDescriptor(navigator, "serviceWorker");
+	const update = mock.fn(async () => undefined);
+	Object.defineProperty(navigator, "serviceWorker", {
+		configurable: true,
+		value: Object.assign(new EventTarget(), {
+			register: async () => Object.assign(new EventTarget(), { update }),
+		}),
+	});
+	Object.defineProperty(document, "visibilityState", {
+		configurable: true,
+		value: "visible",
+	});
+	const unload = new AbortController();
+	const serve = (detail: string) =>
+		window.dispatchEvent(new CustomEvent("remit:server-build", { detail }));
+	try {
+		await installPwaUpdateCoordinator(
+			() => false,
+			noopTelemetry,
+			unload.signal,
+		);
+		serve(APP_SHA);
+		assert.equal(update.mock.callCount(), 0);
+		serve("next-build");
+		serve("next-build");
+		assert.equal(update.mock.callCount(), 1);
+		document.dispatchEvent(new Event("visibilitychange"));
+		assert.equal(update.mock.callCount(), 2);
+		serve("build-after-next");
+		assert.equal(update.mock.callCount(), 3);
+	} finally {
+		unload.abort();
+		Reflect.deleteProperty(document, "visibilityState");
+		if (original) Object.defineProperty(navigator, "serviceWorker", original);
+		else Reflect.deleteProperty(navigator, "serviceWorker");
+	}
+});
+
 test("a rejected registration and updates report one warning without a fatal", async () => {
 	const failure = new TypeError("Service worker failed during installation");
 	const original = Object.getOwnPropertyDescriptor(navigator, "serviceWorker");
@@ -91,7 +130,7 @@ test("a rejected registration and updates report one warning without a fatal", a
 			getRecentErrors().at(-1) ?? "",
 			/^Warning: Service worker unavailable:/,
 		);
-		assert.equal(document.documentElement.inert, undefined);
+		assert.ok(!document.documentElement.inert);
 	} finally {
 		window.dispatchEvent(new Event("pagehide"));
 		warn.mock.restore();

@@ -77,6 +77,9 @@ const types: Record<string, string> = {
 };
 let serving = dist;
 let failInstall = false;
+let namesBuild = false;
+const buildOf = () =>
+	serving === dist ? "consumer-pwa-v1" : "consumer-pwa-v2";
 let inboxProbe = true;
 const oldCategoryRow = makeThreadMessage({
 	messageId: "old-category-mail",
@@ -279,6 +282,7 @@ const server = createServer(async (request, response) => {
 		);
 	} else if (path.startsWith("/api/")) {
 		response.setHeader("Content-Type", "application/json");
+		if (namesBuild) response.setHeader("X-Remit-Build", buildOf());
 		if (!path.startsWith("/api/auth/") && path !== "/api/session")
 			response.setHeader("X-Remit-Partition", tenant);
 		if (path === "/api/session") {
@@ -484,10 +488,7 @@ const server = createServer(async (request, response) => {
 								],
 							}),
 						],
-						{
-							buildCommit:
-								serving === dist ? "consumer-pwa-v1" : "consumer-pwa-v2",
-						},
+						{ buildCommit: buildOf() },
 					),
 				),
 			);
@@ -795,8 +796,24 @@ try {
 		() => (CSS.highlights.get("spell-error")?.size ?? 0) > 0,
 	);
 	await misspelt.close();
+	// An open mail is a frame of this origin, which the worker counts as a client
+	// that never answers.
+	await first.goto(
+		`${origin}/mail/inbox/old-category-thread/old-category-mail`,
+	);
+	await first
+		.frameLocator('iframe[title="Email content"]')
+		.getByText("Old downloaded body", { exact: true })
+		.waitFor();
 	await second.goto(`${origin}/mail/outbox/compose/draft-one`);
 	await second.locator("[data-subject-field]").waitFor();
+	const suspended = await context.newPage();
+	await suspended.goto(`${origin}/settings/labels`);
+	const label = suspended.getByRole("textbox", { name: "Label name" });
+	await label.fill("Typed before the tab was suspended");
+	const suspension = await context.newCDPSession(suspended);
+	await suspension.send("Debugger.enable");
+	await suspension.send("Debugger.pause");
 	let reloadsFirst = 0;
 	let reloadsSecond = 0;
 	first.on("load", () => {
@@ -821,42 +838,6 @@ try {
 		},
 	);
 	serving = join(dirname(dist), "dist-next");
-	await first.evaluate(async () => {
-		const registration = await navigator.serviceWorker.getRegistration();
-		window.pwaRegistration = registration;
-		await registration?.update();
-	});
-	await first.waitForFunction(() => !!window.pwaRegistration?.waiting);
-	await first.evaluate(async () =>
-		(await navigator.serviceWorker.getRegistration())?.waiting?.postMessage(
-			"remit:check-update",
-		),
-	);
-	await second
-		.locator("[data-subject-field]")
-		.fill("The edit just before closing");
-	await second.getByRole("button", { name: "Close", exact: true }).click();
-	await second.locator("[data-subject-field]").waitFor({ state: "detached" });
-	await first.evaluate(async () =>
-		(await navigator.serviceWorker.getRegistration())?.waiting?.postMessage(
-			"remit:check-update",
-		),
-	);
-	await first.waitForTimeout(300);
-	assert.equal(reloadsFirst, 0);
-	assert.equal(reloadsSecond, 0);
-	assert.equal(savedSubject, undefined);
-	await first.waitForTimeout(2000);
-	assert.equal(pendingSubject, "The edit just before closing");
-	assert.equal(savedSubject, undefined);
-	assert.equal(reloadsSecond, 0, "an in-flight save must finish before reload");
-	assert.ok(
-		await first.evaluate(
-			async () =>
-				(await caches.keys()).filter((key) => key.startsWith("remit-shell-"))
-					.length >= 2,
-		),
-	);
 	// Neither a full nor an unavailable session store may strand a safe tab
 	// after takeover. These overrides belong only to the old documents.
 	await first.evaluate(() => {
@@ -875,17 +856,36 @@ try {
 			},
 		});
 	});
-	finishSave();
-	await first.evaluate(async () =>
-		(await navigator.serviceWorker.getRegistration())?.waiting?.postMessage(
-			"remit:check-update",
+	await second
+		.locator("[data-subject-field]")
+		.fill("The edit just before closing");
+	// The release reaches the open tab on the poll it sends anyway.
+	namesBuild = true;
+	await first.evaluate(() => window.dispatchEvent(new Event("online")));
+	await first.waitForFunction(
+		() => window.pwaTest?.version === "consumer-pwa-v2",
+	);
+	namesBuild = false;
+	assert.equal(reloadsFirst, 1);
+	assert.equal(reloadsSecond, 0, "an open composer keeps its own tab");
+	assert.equal(
+		await second.locator("[data-subject-field]").inputValue(),
+		"The edit just before closing",
+	);
+	await second.getByRole("button", { name: "Close", exact: true }).click();
+	await second.locator("[data-subject-field]").waitFor({ state: "detached" });
+	await second.waitForTimeout(2300);
+	assert.equal(pendingSubject, "The edit just before closing");
+	assert.equal(savedSubject, undefined);
+	assert.equal(reloadsSecond, 0, "an in-flight save must finish before reload");
+	assert.ok(
+		await first.evaluate(
+			async () =>
+				(await caches.keys()).filter((key) => key.startsWith("remit-shell-"))
+					.length >= 2,
 		),
 	);
-	await first.waitForFunction(
-		() =>
-			(window as unknown as { pwaTest: { version: string } }).pwaTest
-				?.version === "consumer-pwa-v2",
-	);
+	finishSave();
 	await second.waitForFunction(
 		() =>
 			(window as unknown as { pwaTest: { version: string } }).pwaTest
@@ -901,6 +901,18 @@ try {
 	assert.equal(
 		await second.evaluate(() => document.documentElement.inert),
 		false,
+	);
+	await suspension.send("Debugger.disable");
+	// One round of the tab's own five-second check.
+	await suspended.waitForTimeout(6000);
+	assert.equal(
+		await suspended.evaluate(() => window.pwaTest.version),
+		"consumer-pwa-v1",
+	);
+	assert.equal(await label.inputValue(), "Typed before the tab was suspended");
+	await label.fill("");
+	await suspended.waitForFunction(
+		() => window.pwaTest?.version === "consumer-pwa-v2",
 	);
 	await context.close();
 
@@ -964,7 +976,7 @@ try {
 	await staleContext.close();
 
 	// Restore the same dirty document from BFCache. Its resumed scheduler must
-	// activate the waiting worker once the draft is safe.
+	// activate the waiting worker and reload once the draft is safe.
 	serving = dist;
 	const restoredContext = await browser.newContext();
 	const restored = await restoredContext.newPage();
@@ -988,18 +1000,9 @@ try {
 		});
 	});
 	const other = await restoredContext.newPage();
-	// Keep the old worker in use without a second coordinator's polling. This
-	// clean client votes, but only the restored document can initiate a retry.
+	// Keep the old worker in use without a second coordinator: only the restored
+	// document can ask the new worker to take over.
 	await other.goto(`${origin}/auth/bfcache-away`);
-	await other.evaluate(() => {
-		navigator.serviceWorker.addEventListener("message", (event) => {
-			if (
-				event.data === "remit:prepare-update" ||
-				event.data === "remit:commit-update"
-			)
-				event.ports[0]?.postMessage(true);
-		});
-	});
 	serving = join(dirname(dist), "dist-next");
 	await other.evaluate(async () => {
 		window.pwaRegistration = await navigator.serviceWorker.getRegistration();
@@ -1023,14 +1026,14 @@ try {
 		"BFCache must restore the original document",
 	);
 	assert.equal(await restored.evaluate(() => window.pwaTest.dirty), true);
-	// Drain votes from before suspension (reply timeout: 1500 ms) while this
-	// document still vetoes activation. Only its resumed checks can retry.
-	await restored.waitForTimeout(2000);
+	// The restored tab lets the worker take over and keeps its own document.
+	await restored.waitForFunction(
+		async () => !(await navigator.serviceWorker.getRegistration())?.waiting,
+	);
+	await restored.waitForTimeout(6000);
 	assert.equal(
-		await restored.evaluate(
-			async () => !!(await navigator.serviceWorker.getRegistration())?.waiting,
-		),
-		true,
+		await restored.evaluate(() => window.pwaTest.version),
+		"consumer-pwa-v1",
 	);
 	await restored.evaluate(() => {
 		window.pwaTest.dirty = false;
@@ -1076,7 +1079,7 @@ try {
 		releaseSlow,
 	});
 	console.log(
-		"PWA consumer OK: offline chunks, deferred composer save, unavailable/full session storage, stale first control, BFCache restoration, one reload.",
+		"PWA consumer OK: offline chunks, open tab moved by an API answer, deferred composer save, suspended tab kept, unavailable/full session storage, stale first control, BFCache restoration, one reload.",
 	);
 } finally {
 	inlineReady();
