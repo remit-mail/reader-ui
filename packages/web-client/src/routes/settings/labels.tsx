@@ -82,6 +82,7 @@ function NewLabel({ accountId }: { accountId: string }) {
 					<FieldLabel htmlFor="new-label-name">Name</FieldLabel>
 					<Input
 						id="new-label-name"
+						aria-label="Label name"
 						value={name}
 						onChange={(event) => setName(event.target.value)}
 						placeholder="e.g. Receipts"
@@ -97,6 +98,7 @@ function NewLabel({ accountId }: { accountId: string }) {
 					<FieldLabel htmlFor="new-label-color">Color</FieldLabel>
 					<LabelColorSelect
 						id="new-label-color"
+						label="Label color"
 						value={color}
 						onChange={setColor}
 					/>
