@@ -54,6 +54,7 @@ export function resizable(handle: HTMLElement, { name, edge, min, max, width, ap
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("lostpointercapture", end);
       delete document.documentElement.dataset.resizing;
+      release = () => {};
     };
     handle.addEventListener("pointermove", move);
     handle.addEventListener("lostpointercapture", end);
