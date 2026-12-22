@@ -500,11 +500,9 @@ export function StepMicrosoftGranted({
 				title="Couldn't read the new account"
 				subtitle="Microsoft finished, but this instance did not answer."
 				actions={
-					<>
-						<Button onClick={() => void refetch()} disabled={isFetching}>
-							Retry
-						</Button>
-					</>
+					<Button onClick={() => void refetch()} disabled={isFetching}>
+						Retry
+					</Button>
 				}
 			>
 				<FailureAlert
@@ -537,11 +535,7 @@ export function StepMicrosoftGranted({
 				flow={flow}
 				title="The account is not here"
 				subtitle="Microsoft sent the sign-in back, but no account was kept."
-				actions={
-					<>
-						<Button onClick={onSignInAgain}>Sign in again</Button>
-					</>
-				}
+				actions={<Button onClick={onSignInAgain}>Sign in again</Button>}
 			>
 				<FailureAlert
 					title="This instance holds no account from that sign-in."
@@ -1084,32 +1078,30 @@ function StepSync({
 				title="Couldn't create account"
 				subtitle="Something went wrong saving your account."
 				actions={
-					<>
-						<Button
-							onClick={() => {
-								hasCreatedRef.current = false;
-								setCreateError(null);
-								createMutation.mutate({
-									body: {
-										email,
-										displayName: displayName || undefined,
-										username: username !== email ? username : undefined,
-										password,
-										imapHost: imapConfig.host,
-										imapPort: imapConfig.port,
-										imapTls: imapTls.tls,
-										imapStartTls: imapTls.startTls,
-										smtpHost: smtpConfig.host || undefined,
-										smtpPort: smtpConfig.port || undefined,
-										smtpTls: smtpTls.tls,
-										smtpStartTls: smtpTls.startTls,
-									},
-								});
-							}}
-						>
-							Retry
-						</Button>
-					</>
+					<Button
+						onClick={() => {
+							hasCreatedRef.current = false;
+							setCreateError(null);
+							createMutation.mutate({
+								body: {
+									email,
+									displayName: displayName || undefined,
+									username: username !== email ? username : undefined,
+									password,
+									imapHost: imapConfig.host,
+									imapPort: imapConfig.port,
+									imapTls: imapTls.tls,
+									imapStartTls: imapTls.startTls,
+									smtpHost: smtpConfig.host || undefined,
+									smtpPort: smtpConfig.port || undefined,
+									smtpTls: smtpTls.tls,
+									smtpStartTls: smtpTls.startTls,
+								},
+							});
+						}}
+					>
+						Retry
+					</Button>
 				}
 			>
 				<code className="block rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground">

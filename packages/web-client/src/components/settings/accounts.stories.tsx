@@ -199,7 +199,9 @@ export const AccountsOauthSuccess: Story = {
 	args: { url: "/settings/accounts?connected=acc-personal" },
 	play: async () => {
 		const canvas = within(document.body);
-		await expect(await canvas.findByRole("heading", { name: /^Connected / })).toBeVisible();
+		await expect(
+			await canvas.findByRole("heading", { name: /^Connected / }),
+		).toBeVisible();
 		await expect(canvas.getByText(/Access granted/)).toBeVisible();
 		await userEvent.click(
 			canvas.getByRole("button", { name: /Go to inbox|Continue/ }),
