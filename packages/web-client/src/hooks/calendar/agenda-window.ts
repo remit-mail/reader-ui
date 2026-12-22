@@ -1,12 +1,19 @@
-/** The weeks the agenda reads, and the busy time it finds in them. */
+/** The weeks the agenda reads, and the free time it finds in them. */
 import {
 	AGENDA_DAYS,
 	type BusySpan,
 	datesFrom,
+	type FreeStretch,
+	freeStretchesFromSpans,
 	mergeBusySpans,
 } from "@remit/ui";
 import { isoDate } from "../../lib/calendar-route";
-import { addDays, type CalendarWindow, calendarWindow } from "./window";
+import {
+	addDays,
+	type CalendarWindow,
+	calendarWindow,
+	startOfDay,
+} from "./window";
 
 /**
  * The weeks the agenda's days fall in, in order.
@@ -72,4 +79,51 @@ export function busySpansByDate(
 
 	for (const [date, day] of byDate) byDate.set(date, mergeBusySpans(day));
 	return byDate;
+}
+
+/**
+ * The free time on every day given, out of the busy spans the server merged
+ * across every calendar. The rule is `freeStretchesFromSpans`, in `@remit/ui`;
+ * this only decides which spans a day gets.
+ */
+export function freeStretchesByDate(
+	dates: readonly string[],
+	spans: readonly { start: string; end: string }[],
+): Map<string, FreeStretch[]> {
+	const busy = busySpansByDate(dates, spans);
+	return new Map(
+		dates.map((date) => [
+			date,
+			freeStretchesFromSpans(date, busy.get(date) ?? []),
+		]),
+	);
+}
+
+/**
+ * How many minutes of each day are booked. Measured between instants, because
+ * an hour the clocks repeat starts and ends on the same minute of the day.
+ */
+export function bookedMinutesByDate(
+	dates: readonly string[],
+	spans: readonly { start: string; end: string }[],
+): Map<string, number> {
+	const busy = mergeBusySpans(
+		spans.map(({ start, end }) => ({
+			from: Date.parse(start),
+			to: Date.parse(end),
+		})),
+	);
+	return new Map(
+		dates.map((date) => {
+			const from = Date.parse(startOfDay(date));
+			const to = Date.parse(startOfDay(addDays(date, 1)));
+			const booked = busy.reduce(
+				(total, span) =>
+					total +
+					Math.max(0, Math.min(span.to, to) - Math.max(span.from, from)),
+				0,
+			);
+			return [date, booked / 60_000];
+		}),
+	);
 }

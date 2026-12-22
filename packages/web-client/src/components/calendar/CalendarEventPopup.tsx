@@ -12,7 +12,6 @@ import {
 	CalendarPopover,
 	CalendarReplyRow,
 	ConfirmPrompt,
-	calendarChip,
 	type RecurrenceScope,
 	RecurrenceScopePrompt,
 	useCalendarChip,
@@ -142,9 +141,9 @@ export function CalendarEventPopup({
 		if (failure) failureRef.current?.focus();
 	}, [failure]);
 
-	useEffect(() => {
-		return () => calendarChip(instanceId)?.focus();
-	}, [instanceId]);
+	const opener = useRef(anchor);
+	opener.current = anchor;
+	useEffect(() => () => opener.current?.focus(), []);
 
 	const write = (scope: RecurrenceScope | undefined): ScopedWrite => ({
 		calendarObjectId,

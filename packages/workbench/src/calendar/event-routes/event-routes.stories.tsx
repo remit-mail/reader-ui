@@ -1,6 +1,6 @@
 import { clockAt } from "@remit/test-dom/clock";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { http } from "msw";
+import { HttpResponse, http } from "msw";
 import {
 	expect,
 	fireEvent,
@@ -225,6 +225,9 @@ export const EscapeClosesCard: Story = {
 		within(card).getByRole("button", { name: "Close" }).focus();
 		await userEvent.keyboard("{Escape}");
 		await waitFor(() => expect(card).not.toBeInTheDocument());
+		await expect(
+			canvas.getByRole("button", { name: /^Roadmap review,/ }),
+		).toHaveFocus();
 
 		grid.focus();
 		await userEvent.keyboard("{Enter}");
@@ -261,6 +264,78 @@ export const Edit: Story = {
 		await expect(
 			editor.getByRole("combobox", { name: "Calendar" }),
 		).toBeDisabled();
+	},
+};
+
+/** The month shows the event being edited once, without a block for the form. */
+export const EditInMonth: Story = {
+	name: "Edit in the month",
+	tags: ["!dev"],
+	args: { url: `/calendar/month/${STORY_DATE}` },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: /^Roadmap review,/ }),
+		);
+		const popup = within(
+			await screen.findByRole("dialog", { name: "Roadmap review" }),
+		);
+		await userEvent.click(await popup.findByRole("button", { name: "Edit" }));
+		await canvas.findByRole("form", { name: "Edit event" });
+		await expect(
+			canvas.getByRole("button", { name: /^Roadmap review,/ }),
+		).toBeVisible();
+		await expect(
+			canvas.queryByRole("button", { name: /^New event,/ }),
+		).toBeNull();
+	},
+};
+
+const shelf = { events: calendarStoryData.calendarEvents };
+
+/** A new event has the focus once the calendar draws it. */
+export const SavedEventFocused: Story = {
+	name: "Saved event focused",
+	tags: ["!dev"],
+	args: { url: STORY_WEEK },
+	beforeEach: () => {
+		shelf.events = calendarStoryData.calendarEvents;
+	},
+	parameters: {
+		msw: {
+			handlers: [
+				http.post("/api/calendar-events", () => {
+					shelf.events = [...shelf.events, nightTrain];
+					return HttpResponse.json({
+						calendarObjectId: nightTrain.calendarObjectId,
+						sends: [],
+					});
+				}),
+				http.get("/api/calendar-events", () =>
+					HttpResponse.json({ items: shelf.events }),
+				),
+				...mailHandlers(mailWorld(calendarStoryData)),
+			],
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "New event" }),
+		);
+		const card = within(
+			await screen.findByRole("dialog", { name: "New event" }),
+		);
+		await userEvent.type(
+			card.getByRole("textbox", { name: "Title" }),
+			nightTrain.summary,
+		);
+		await userEvent.click(card.getByRole("button", { name: "Save" }));
+		await waitFor(() =>
+			expect(
+				canvas.getByRole("button", { name: /^Night train,/ }),
+			).toHaveFocus(),
+		);
 	},
 };
 

@@ -4,7 +4,13 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { agendaWindows, busySpansByDate } from "./agenda-window.js";
+import { freeStretchesFromSpans } from "@remit/ui";
+import {
+	agendaWindows,
+	bookedMinutesByDate,
+	busySpansByDate,
+	freeStretchesByDate,
+} from "./agenda-window.js";
 import { calendarWindow, startOfDay } from "./window.js";
 
 const DATE = "2026-06-10";
@@ -14,6 +20,14 @@ const offsetOn = (date: string): string => startOfDay(date).slice(19);
 
 const at = (date: string, time: string): string =>
 	`${date}T${time}:00${offsetOn(date)}`;
+
+const clocks = (
+	stretches: readonly { startMinute: number; endMinute: number }[],
+): string[] =>
+	stretches.map(
+		(stretch) =>
+			`${Math.floor(stretch.startMinute / 60)}–${Math.floor(stretch.endMinute / 60)}`,
+	);
 
 /** The zones a reader's device might be on, asserted so a body cannot pass silently. */
 const ZONES = [
@@ -116,6 +130,82 @@ describe("busy time, split into the days it covers", () => {
 				{ start: at("2026-07-01", "09:00"), end: at("2026-07-01", "10:00") },
 			]);
 			assert.equal(byDate.size, 0);
+		});
+	});
+});
+
+describe("free time, off the spans the server merged", () => {
+	const dates = ["2026-06-10", "2026-06-11"];
+
+	it("answers every day it is given, including the untouched ones", () => {
+		inEveryZone(() => {
+			const free = freeStretchesByDate(dates, []);
+			assert.deepEqual([...free.keys()], dates);
+			assert.equal(free.get("2026-06-11")?.[0].wholeDay, true);
+		});
+	});
+
+	/**
+	 * The reader unticked work, so the list shows nothing on the 10th. They are
+	 * still in meetings all morning, and "Free all day" would be the one thing
+	 * this view must never say.
+	 */
+	it("takes hours out of a day the list is drawing nothing on", () => {
+		inEveryZone(() => {
+			const free = freeStretchesByDate(dates, [
+				{ start: at("2026-06-10", "09:00"), end: at("2026-06-10", "12:00") },
+				{ start: at("2026-06-10", "13:00"), end: at("2026-06-10", "16:00") },
+			]);
+			assert.deepEqual(clocks(free.get("2026-06-10") ?? []), ["16–22"]);
+			assert.equal(free.get("2026-06-10")?.[0].wholeDay, false);
+		});
+	});
+
+	it("is the rule `@remit/ui` states, applied to those spans", () => {
+		inEveryZone(() => {
+			const spans = [{ from: 9 * 60, to: 12 * 60 }];
+			const free = freeStretchesByDate(dates, [
+				{ start: at("2026-06-10", "09:00"), end: at("2026-06-10", "12:00") },
+			]);
+			assert.deepEqual(
+				free.get("2026-06-10"),
+				freeStretchesFromSpans("2026-06-10", spans),
+			);
+		});
+	});
+});
+
+describe("the minutes booked on each day", () => {
+	it("splits a night at midnight and counts what two spans share once", () => {
+		inEveryZone(() => {
+			const booked = bookedMinutesByDate(
+				["2026-06-10", "2026-06-11", "2026-06-12"],
+				[
+					{ start: at("2026-06-10", "22:00"), end: at("2026-06-11", "02:00") },
+					{ start: at("2026-06-10", "21:00"), end: at("2026-06-10", "23:00") },
+				],
+			);
+			assert.deepEqual(
+				[...booked],
+				[
+					["2026-06-10", 180],
+					["2026-06-11", 120],
+					["2026-06-12", 0],
+				],
+			);
+		});
+	});
+
+	it("counts the hour the clocks repeat", () => {
+		inEveryZone(() => {
+			const booked = bookedMinutesByDate(
+				["2026-10-24", "2026-10-25"],
+				[{ start: "2026-10-25T00:15:00Z", end: "2026-10-25T01:15:00Z" }],
+			);
+			assert.equal(
+				[...booked.values()].reduce((total, minutes) => total + minutes),
+				60,
+			);
 		});
 	});
 });

@@ -188,7 +188,7 @@ const recorded = (
 	events: CalendarEventData[] = [],
 	availability: Pick<
 		ComponentProps<typeof CalendarView>,
-		"busy" | "freeIds"
+		"booked" | "freeIds"
 	> = {},
 ): Pick<Story, "tags" | "render"> => ({
 	tags: ["!dev"],
@@ -432,15 +432,9 @@ export const AgendaOfToday: Story = {
 			event("Dinner", "c3", `${DAY}T12:30:00Z`, `${DAY}T13:30:00Z`),
 		],
 		{
-			busy: new Map([
-				[
-					DAY,
-					[
-						{ from: 11.5 * 60, to: 12.75 * 60 },
-						{ from: 14 * 60, to: 15.5 * 60 },
-					],
-				],
-				["2026-06-12", [{ from: 9 * 60, to: 17 * 60 }]],
+			booked: new Map([
+				[DAY, 165],
+				["2026-06-12", 480],
 			]),
 			freeIds: new Set(["Lunch"]),
 		},

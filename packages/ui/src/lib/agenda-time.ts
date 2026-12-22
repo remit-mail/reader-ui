@@ -97,10 +97,6 @@ export function mergeBusySpans(spans: readonly BusySpan[]): BusySpan[] {
 export const takesTime = (event: CalendarEventData): boolean =>
 	!event.allDay && event.myRsvp !== "declined";
 
-/** How long a day's merged busy spans last together. */
-export const bookedMinutes = (merged: readonly BusySpan[]): number =>
-	merged.reduce((total, span) => total + span.to - span.from, 0);
-
 /** When the first event after `now` starts, or Infinity when there is none. */
 export const nextStart = (
 	events: readonly CalendarEventData[],

@@ -13,8 +13,6 @@ import {
 } from "react";
 import { Globe, Mail, Menu, Repeat, TriangleAlert } from "../icons.js";
 import {
-	type BusySpan,
-	bookedMinutes,
 	clashesWith,
 	type FreeStretch,
 	formatSpan,
@@ -156,18 +154,13 @@ const COMPACT_CLASS_NAMES = {
 
 const CHIP = '[data-slot="event-calendar-event"]';
 
-/** The block that draws an event or a task, by its id or its series' id. */
-export const calendarChip = (id: string): HTMLElement | null =>
-	document.querySelector<HTMLElement>(
-		`${CHIP}:has([data-event-id^="${CSS.escape(id)}"], [data-task-id="${CSS.escape(id)}"])`,
-	);
-
 /** The blocks on screen under the ids they draw, reported by each block. */
 const createChips = () => {
 	const drawn = new Map<string, HTMLElement[]>();
 	const listeners = new Set<() => void>();
 	const change = (id: string, chips: HTMLElement[]) => {
-		drawn.set(id, chips);
+		if (chips.length === 0) drawn.delete(id);
+		else drawn.set(id, chips);
 		for (const listener of listeners) listener();
 	};
 	const drawnAs = (id: string) => drawn.get(id) ?? [];
@@ -180,7 +173,11 @@ const createChips = () => {
 					drawnAs(id).filter((other) => other !== chip),
 				);
 		},
-		first: (id: string): HTMLElement | null => drawnAs(id)[0] ?? null,
+		first: (id: string): HTMLElement | null => {
+			for (const [drawnId, chips] of drawn)
+				if (drawnId.startsWith(id)) return chips[0];
+			return null;
+		},
 		subscribe: (listener: () => void) => {
 			listeners.add(listener);
 			return () => {
@@ -198,7 +195,10 @@ const useChips = () => {
 	return chips;
 };
 
-/** The block that draws an event or a task, from its mount to its unmount. */
+/**
+ * The block that draws an event, a task, or a series by its events' common id,
+ * from its mount to its unmount.
+ */
 export const useCalendarChip = (id: string): HTMLElement | null => {
 	const chips = useChips();
 	return useSyncExternalStore(chips.subscribe, () => chips.first(id));
@@ -358,10 +358,10 @@ const AGENDA_FREE_DOT =
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
-/** The merged busy time of a day over every calendar, by date. */
-type BusyDays = ReadonlyMap<string, readonly BusySpan[]>;
+/** The minutes booked over every calendar, by date. */
+type BookedDays = ReadonlyMap<string, number>;
 
-const NOTHING_BUSY: BusyDays = new Map();
+const NOTHING_BOOKED: BookedDays = new Map();
 const NONE_FREE: ReadonlySet<string> = new Set();
 
 interface AgendaContentProps
@@ -462,15 +462,15 @@ function AgendaContent({
 function AgendaDayHeader({
 	day,
 	isToday,
-	busy,
+	bookedByDate,
 }: {
 	day: Date;
 	isToday: boolean;
-	busy: BusyDays;
+	bookedByDate: BookedDays;
 }) {
 	const { timeZone, locale } = useEventCalendarSettings();
 	const zoned = toZoned(day, timeZone);
-	const booked = bookedMinutes(busy.get(isoDay(zoned)) ?? []);
+	const booked = bookedByDate.get(isoDay(zoned)) ?? 0;
 	return (
 		<>
 			<span className={cn("font-semibold", isToday && "text-primary")}>
@@ -495,18 +495,18 @@ const AGENDA_EMPTY_ROW =
  */
 function AgendaEmptyDays({
 	days,
-	busy,
+	bookedByDate,
 	onPick,
 }: {
 	days: Date[];
-	busy: BusyDays;
+	bookedByDate: BookedDays;
 	onPick?: (range: CalendarSlotPick) => void;
 }) {
 	const { timeZone } = useEventCalendarSettings();
 	const runs: { dates: string[]; booked: number }[] = [];
 	for (const day of days) {
 		const date = isoDay(toZoned(day, timeZone));
-		const booked = bookedMinutes(busy.get(date) ?? []);
+		const booked = bookedByDate.get(date) ?? 0;
 		const last = runs.at(-1);
 		if (booked === 0 && last?.booked === 0) last.dates.push(date);
 		else runs.push({ dates: [date], booked });
@@ -603,7 +603,7 @@ export interface CalendarViewProps {
 	tasks?: readonly CalendarTaskData[];
 	free?: readonly FreeStretch[];
 	/** What the agenda calls booked, whether or not its calendar is shown. */
-	busy?: BusyDays;
+	booked?: BookedDays;
 	/** The events that leave their time free, which clash with nothing. */
 	freeIds?: ReadonlySet<string>;
 	draft?: CalendarDraft;
@@ -642,7 +642,7 @@ export function CalendarView({
 	events,
 	tasks,
 	free,
-	busy = NOTHING_BUSY,
+	booked = NOTHING_BOOKED,
 	freeIds = NONE_FREE,
 	draft,
 	colorByCalendarId,
@@ -763,10 +763,14 @@ export function CalendarView({
 					);
 				}}
 				renderAgendaDayHeader={({ day, isToday }) => (
-					<AgendaDayHeader day={day} isToday={isToday} busy={busy} />
+					<AgendaDayHeader day={day} isToday={isToday} bookedByDate={booked} />
 				)}
 				renderAgendaEmptyDays={({ days }) => (
-					<AgendaEmptyDays days={days} busy={busy} onPick={onPickRange} />
+					<AgendaEmptyDays
+						days={days}
+						bookedByDate={booked}
+						onPick={onPickRange}
+					/>
 				)}
 				renderDayHeader={
 					onOpenDay &&

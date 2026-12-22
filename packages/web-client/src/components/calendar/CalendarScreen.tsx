@@ -20,10 +20,18 @@ import {
 	Tabs,
 	TabsList,
 	TabsTrigger,
+	useCalendarChip,
 	weekStart,
 } from "@remit/ui";
 import { LoaderCircle, Plus } from "@remit/ui/icons";
-import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import {
 	calendarInstanceId,
 	deviceTimeZone,
@@ -73,6 +81,23 @@ const FAILED_TITLE = {
 	day: "Couldn't load this day",
 	agenda: "Couldn't load these days",
 } as const;
+
+/** Focuses a saved event as soon as the calendar draws it. */
+function SavedEventFocus({
+	calendarObjectId,
+	onFocused,
+}: {
+	calendarObjectId: string;
+	onFocused: () => void;
+}) {
+	const chip = useCalendarChip(calendarObjectId);
+	useEffect(() => {
+		if (!chip) return;
+		chip.focus();
+		onFocused();
+	}, [chip, onFocused]);
+	return null;
+}
 
 export interface CalendarScreenProps {
 	isPhone: boolean;
@@ -186,6 +211,8 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		requestClose,
 		carriedFocus,
 		focusSaved,
+		savedEvent,
+		savedFocused,
 	} = useDraftSession({
 		layers: {
 			eventPopup: openedEvent !== undefined || openedTask !== undefined,
@@ -195,7 +222,6 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		isPhone,
 		closeToView,
 		closeNav,
-		drawnEvents: events,
 	});
 	useHoldUpdates(isWriting || session.mode !== "idle");
 	const moreOptions = useCallback(
@@ -230,6 +256,9 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		[session],
 	);
 	const shown = shownCalendarView(view, isPhone);
+	// The month draws a draft for the small card beside it, not for the form.
+	const hidesDraft =
+		listed || (shown === "month" && session.mode === "sidebar");
 	const pickRange = useCallback(
 		(range: CalendarSlotPick) =>
 			takeGesture({ type: "range", range: isPhone ? heldRange(range) : range }),
@@ -297,9 +326,9 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				events={events}
 				tasks={tasks}
 				free={freeTime.free}
-				busy={freeTime.busy}
+				booked={freeTime.booked}
 				freeIds={freeIds}
-				draft={listed ? undefined : draft}
+				draft={hidesDraft ? undefined : draft}
 				colorByCalendarId={colorByCalendarId}
 				calendars={calendars}
 				selectedId={openedTask ?? selectedEventId}
@@ -321,6 +350,12 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				onChangeView={goToView}
 				dayHref={dayHref}
 			>
+				{savedEvent !== "" && (
+					<SavedEventFocus
+						calendarObjectId={savedEvent}
+						onFocused={savedFocused}
+					/>
+				)}
 				<CalendarViewToolbar
 					weekNumber={weekNumber}
 					onPrev={() => goToDate(stepCalendarDate(date, shown, -1))}

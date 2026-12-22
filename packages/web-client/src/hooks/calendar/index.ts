@@ -8,6 +8,7 @@
 export {
 	agendaWindows,
 	busySpansByDate,
+	freeStretchesByDate,
 } from "./agenda-window";
 export {
 	attendeesOfDraft,
@@ -65,7 +66,6 @@ export {
 } from "./useCalendarEvent";
 export {
 	CALENDAR_WINDOW_STALE_TIME,
-	type CalendarEventWeeksResult,
 	type CalendarEventWindowRequest,
 	type CalendarEventWindowResult,
 	useCalendarEventWeeks,

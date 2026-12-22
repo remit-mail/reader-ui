@@ -228,7 +228,6 @@ export {
 	type CalendarViewProps,
 	CalendarViewToolbar,
 	type CalendarViewToolbarProps,
-	calendarChip,
 	DRAFT_CHIP,
 	useCalendarChip,
 } from "./components/calendar-view.js";

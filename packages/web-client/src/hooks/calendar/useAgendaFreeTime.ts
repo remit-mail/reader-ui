@@ -1,22 +1,24 @@
 import {
 	AGENDA_DAYS,
-	type BusySpan,
 	type CalendarEventData,
 	datesBetween,
 	datesFrom,
 	type FreeStretch,
-	freeStretchesFromSpans,
 	lastDayOf,
 } from "@remit/ui";
 import { useMemo } from "react";
 import { isoDate } from "../../lib/calendar-route";
-import { agendaWindows, busySpansByDate } from "./agenda-window";
+import {
+	agendaWindows,
+	bookedMinutesByDate,
+	freeStretchesByDate,
+} from "./agenda-window";
 import { useCalendarFreeBusyWeeks } from "./useCalendarFreeBusy";
 
 export interface AgendaFreeTime {
 	free: FreeStretch[];
-	/** The merged busy time of each listed day, by date. */
-	busy: ReadonlyMap<string, BusySpan[]>;
+	/** The minutes booked on each day the agenda covers, by date. */
+	booked: ReadonlyMap<string, number>;
 	/** An unanswered week drawn now would read as a week with nothing in it. */
 	isLoading: boolean;
 	error: unknown;
@@ -33,14 +35,10 @@ export function useAgendaFreeTime(
 	events: readonly CalendarEventData[],
 	enabled: boolean,
 ): AgendaFreeTime {
-	const { spans, pendingWindows, error, refetch } = useCalendarFreeBusyWeeks(
+	const { spans, isLoading, error, refetch } = useCalendarFreeBusyWeeks(
 		enabled ? agendaWindows(date) : [],
 	);
 	const today = isoDate(new Date());
-	const busy = useMemo(
-		() => busySpansByDate(enabled ? datesFrom(date, AGENDA_DAYS) : [], spans),
-		[enabled, date, spans],
-	);
 	const free = useMemo(() => {
 		if (!enabled) return [];
 		const listed = new Set([
@@ -49,10 +47,19 @@ export function useAgendaFreeTime(
 				datesBetween(event.start.slice(0, 10), lastDayOf(event)),
 			),
 		]);
-		return datesFrom(date, AGENDA_DAYS)
-			.filter((day) => listed.has(day))
-			.flatMap((day) => freeStretchesFromSpans(day, busy.get(day) ?? []));
-	}, [enabled, today, date, events, busy]);
+		return [
+			...freeStretchesByDate(
+				datesFrom(date, AGENDA_DAYS).filter((day) => listed.has(day)),
+				spans,
+			).values(),
+		].flat();
+	}, [enabled, today, date, events, spans]);
 
-	return { free, busy, isLoading: pendingWindows.size > 0, error, refetch };
+	const booked = useMemo(
+		() =>
+			bookedMinutesByDate(enabled ? datesFrom(date, AGENDA_DAYS) : [], spans),
+		[enabled, date, spans],
+	);
+
+	return { free, booked, isLoading, error, refetch };
 }
