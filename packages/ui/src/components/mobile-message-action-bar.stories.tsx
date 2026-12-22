@@ -1,17 +1,18 @@
 import type { Decorator, Meta, StoryObj } from "@storybook/react";
 import { FolderInput } from "../icons.js";
-import { Button } from "./button.js";
 import { MobileMessageActionBar } from "./mobile-message-action-bar.js";
+import { Button } from "./ui/button.js";
 
 const moveSlot = (
 	<Button
 		variant="ghost"
-		size="sm"
-		icon={<FolderInput className="size-5" />}
+		size="icon-sm"
 		aria-label="Move to folder"
 		title="Move to folder"
 		className="min-h-11 min-w-11 px-0"
-	/>
+	>
+		<FolderInput className="size-5" />
+	</Button>
 );
 
 const meta: Meta<typeof MobileMessageActionBar> = {

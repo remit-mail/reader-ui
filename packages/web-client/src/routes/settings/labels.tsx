@@ -7,7 +7,7 @@ import type {
 import {
 	Banner,
 	Button,
-	ConfirmDialog,
+	ConfirmPrompt,
 	ErrorState,
 	Input,
 	labelColorOptions,
@@ -108,7 +108,6 @@ function NewLabel({ accountId }: { accountId: string }) {
 					</Select>
 				</div>
 				<Button
-					variant="primary"
 					onClick={handleCreate}
 					disabled={isPending || name.trim() === ""}
 				>
@@ -175,7 +174,7 @@ function AccountLabels({ account }: { account: RemitImapAccountResponse }) {
 						pendingDelete.filterCount,
 					);
 					return (
-						<ConfirmDialog
+						<ConfirmPrompt
 							isOpen
 							title={copy.title}
 							description={copy.description}

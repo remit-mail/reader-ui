@@ -1,20 +1,34 @@
-import { useEffect, useRef } from "react";
+import { type ReactElement, type ReactNode, useEffect, useRef } from "react";
 import { BookPlus, EyeOff } from "../icons.js";
 import { DESKTOP_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
 import { useOverlayScope } from "../lib/overlay-scope.js";
 import { useRovingFocus } from "../lib/roving-focus.js";
 import { useMatchMedia } from "../lib/use-match-media.js";
-import { BottomSheet } from "./bottom-sheet.js";
+import { SidePanel } from "./side-panel.js";
+import { Button } from "./ui/button.js";
 import {
-	type PopoverMenuAnchor,
-	PopoverMenuPanel,
-	PopoverMenuPortal,
-	PopoverMenuRow,
-} from "./popover-menu.js";
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+} from "./ui/dropdown-menu.js";
 
 const SKELETON_WIDTHS = ["w-28", "w-20", "w-24"];
 
-export type CorrectionMenuAnchor = PopoverMenuAnchor;
+/** Viewport-relative bounding box of the misspelt word. */
+export interface CorrectionMenuAnchor {
+	readonly left: number;
+	readonly right: number;
+	readonly top: number;
+	readonly bottom: number;
+}
+
+interface RowProps {
+	onClick: () => void;
+	lang?: string;
+	className?: string;
+	"data-testid"?: string;
+	children: ReactNode;
+}
 
 export interface RichTextCorrectionMenuProps {
 	word: string;
@@ -43,12 +57,15 @@ const CorrectionRows = ({
 	onReplace,
 	onIgnore,
 	onAddWord,
-}: Omit<RichTextCorrectionMenuProps, "anchor" | "onDismiss">) => (
+	Row,
+}: Omit<RichTextCorrectionMenuProps, "anchor" | "onDismiss"> & {
+	Row: (props: RowProps) => ReactElement;
+}) => (
 	<>
 		<p
 			lang={language}
 			data-testid="spell-word"
-			className="px-4 pb-1 pt-1.5 text-xs font-medium text-faint"
+			className="px-1.5 pb-1 pt-1.5 text-xs font-medium text-faint"
 		>
 			{word}
 		</p>
@@ -58,7 +75,7 @@ const CorrectionRows = ({
 						key={width}
 						aria-hidden="true"
 						data-testid="spell-suggestion-skeleton"
-						className="flex min-h-11 items-center px-4 py-2.5"
+						className="flex min-h-8 items-center px-1.5"
 					>
 						<span
 							className={`h-3 animate-pulse rounded-md bg-muted ${width}`}
@@ -70,7 +87,7 @@ const CorrectionRows = ({
 			<p
 				role="alert"
 				data-testid="spell-suggestions-failed"
-				className="px-4 py-2 text-dense text-destructive"
+				className="px-1.5 py-2 text-dense text-destructive"
 			>
 				No suggestions came back: {failure}
 			</p>
@@ -78,38 +95,69 @@ const CorrectionRows = ({
 		{suggestions?.length === 0 && (
 			<p
 				data-testid="spell-no-suggestions"
-				className="px-4 py-2 text-dense text-muted-foreground"
+				className="px-1.5 py-2 text-dense text-muted-foreground"
 			>
 				No suggestions for this word.
 			</p>
 		)}
 		{suggestions?.map((suggestion) => (
-			<PopoverMenuRow
+			<Row
 				key={suggestion}
-				label={suggestion}
 				lang={language}
 				data-testid="spell-suggestion"
 				className="font-medium"
-				onSelect={() => onReplace(suggestion)}
-			/>
+				onClick={() => onReplace(suggestion)}
+			>
+				{suggestion}
+			</Row>
 		))}
 		<hr className="my-1 border-border" />
-		<PopoverMenuRow
-			label="Ignore for now"
-			icon={<EyeOff className="size-4" />}
-			data-testid="spell-ignore"
-			onSelect={onIgnore}
-		/>
+		<Row data-testid="spell-ignore" onClick={onIgnore}>
+			<EyeOff />
+			Ignore for now
+		</Row>
 		{onAddWord && (
-			<PopoverMenuRow
-				label="Add to dictionary"
-				icon={<BookPlus className="size-4" />}
-				data-testid="spell-add-word"
-				onSelect={onAddWord}
-			/>
+			<Row data-testid="spell-add-word" onClick={onAddWord}>
+				<BookPlus />
+				Add to dictionary
+			</Row>
 		)}
 	</>
 );
+
+const MenuRow = (props: RowProps) => <DropdownMenuItem {...props} />;
+
+const SheetRow = ({ className, ...props }: RowProps) => (
+	<Button
+		variant="ghost"
+		role="menuitem"
+		className={`h-11 w-full justify-start px-1.5 ${className ?? ""}`}
+		{...props}
+	/>
+);
+
+/** The phone's rows: the arrow keys walk them as they do in the menu. */
+const SheetMenu = (
+	rows: Omit<RichTextCorrectionMenuProps, "anchor" | "onDismiss">,
+) => {
+	const ref = useRef<HTMLDivElement>(null);
+	useRovingFocus({ containerRef: ref, itemSelector: '[role="menuitem"]' });
+	useEffect(() => {
+		ref.current?.focus();
+	}, []);
+	return (
+		<div
+			ref={ref}
+			role="menu"
+			aria-label={`Corrections for ${rows.word}`}
+			tabIndex={-1}
+			data-testid="spell-menu"
+			className="flex flex-col outline-none"
+		>
+			<CorrectionRows {...rows} Row={SheetRow} />
+		</div>
+	);
+};
 
 /**
  * The corrections offered for one misspelt word. The menu is up before the
@@ -126,93 +174,50 @@ export const RichTextCorrectionMenu = ({
 	...rows
 }: RichTextCorrectionMenuProps) => {
 	const desktop = useMatchMedia(DESKTOP_MEDIA_QUERY);
-	const panelRef = useRef<HTMLDivElement>(null);
-
-	useRovingFocus({ containerRef: panelRef, itemSelector: '[role="menuitem"]' });
-
-	// The menu takes focus as it opens, so Escape and the arrow keys have
-	// somewhere to land rather than staying behind in the message.
-	useEffect(() => {
-		panelRef.current?.focus();
-	}, []);
-
-	// Escape and every other shortcut go through the shared overlay stack, which
-	// dismisses the menu and leaves nothing for the layer behind it: the panel's
-	// own `onKeyDown` only fires while the panel actually holds focus, and a focus
-	// call that lands a beat later than the browser is ready for is not something
-	// to depend on. The phone branch rides `BottomSheet`'s scope instead.
 	useOverlayScope({
 		id: "correction-menu",
 		open: desktop,
 		answers: { back: () => onDismiss(true) },
 	});
 
-	// A press rather than a click, and a pointer press rather than a mouse one:
-	// the tap that opened this menu is followed by the browser's compatibility
-	// mouse events, which a `mousedown` listener reads as a press somewhere else
-	// and closes the menu on the way up.
-	useEffect(() => {
-		if (!desktop) return;
-		const onPointer = (event: Event) => {
-			if (panelRef.current?.contains(event.target as Node)) return;
-			onDismiss(false);
-		};
-		document.addEventListener("pointerdown", onPointer);
-		return () => document.removeEventListener("pointerdown", onPointer);
-	}, [desktop, onDismiss]);
-
-	/**
-	 * Escape closes it, and so does Tab: a menu is not a dialog, and the repo
-	 * traps focus nowhere. Letting Tab walk on would put the caret behind an
-	 * open sheet, so the menu goes first and the message has the focus back
-	 * before the next stop.
-	 */
-	const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-		if (event.key !== "Escape" && event.key !== "Tab") return;
-		event.preventDefault();
-		event.stopPropagation();
-		onDismiss(true);
-	};
-
-	if (!desktop) {
+	if (!desktop)
 		return (
-			<BottomSheet
+			<SidePanel
 				open
 				onClose={() => onDismiss(true)}
-				label={`Corrections for ${rows.word}`}
-				dismissLabel="Close corrections"
+				title={`Corrections for ${rows.word}`}
+				phone="sheet"
 			>
-				<div
-					ref={panelRef}
-					role="menu"
-					aria-label={`Corrections for ${rows.word}`}
-					tabIndex={-1}
-					onKeyDown={onKeyDown}
-					data-testid="spell-menu"
-					className="flex flex-col overflow-y-auto pb-4 outline-none"
-				>
-					<CorrectionRows {...rows} />
-				</div>
-			</BottomSheet>
+				<SheetMenu {...rows} />
+			</SidePanel>
 		);
-	}
 
 	return (
-		<PopoverMenuPortal
+		<DropdownMenu
 			open
-			align="start"
-			panelRef={panelRef}
-			getAnchor={() => anchor}
+			modal={false}
+			onOpenChange={(_, { reason }) => {
+				if (reason === "item-press") return;
+				onDismiss(reason !== "outside-press");
+			}}
 		>
-			<PopoverMenuPanel
-				ref={panelRef}
-				label={`Corrections for ${rows.word}`}
-				onKeyDown={onKeyDown}
+			<DropdownMenuContent
+				anchor={{
+					getBoundingClientRect: () => ({
+						...anchor,
+						x: anchor.left,
+						y: anchor.top,
+						width: anchor.right - anchor.left,
+						height: anchor.bottom - anchor.top,
+					}),
+				}}
+				finalFocus={false}
+				aria-label={`Corrections for ${rows.word}`}
 				data-testid="spell-menu"
-				className="max-w-64"
+				className="w-auto max-w-64 min-w-44 [&_[role=menuitem]]:min-h-8"
 			>
-				<CorrectionRows {...rows} />
-			</PopoverMenuPanel>
-		</PopoverMenuPortal>
+				<CorrectionRows {...rows} Row={MenuRow} />
+			</DropdownMenuContent>
+		</DropdownMenu>
 	);
 };

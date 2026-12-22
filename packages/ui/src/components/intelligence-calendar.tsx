@@ -1,7 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { CalendarDays, Reply } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Button } from "./button.js";
 import { CalendarEventChip } from "./calendar-event-chip.js";
 import { CalendarFailureNote } from "./calendar-failure-note.js";
 import { CalendarInviteCard } from "./calendar-invite-card.js";
@@ -19,6 +18,7 @@ import type {
 } from "./calendar-types.js";
 import { EventSuggestionCard } from "./event-suggestion-card.js";
 import { IntelligenceSection } from "./intelligence-section.js";
+import { Button } from "./ui/button.js";
 
 /**
  * The calendar half of the intelligence panel. It is the day the open message
@@ -268,12 +268,12 @@ export function IntelligenceCalendar({
 						<div className="mt-2 flex flex-col gap-1.5">
 							<Button
 								variant="secondary"
-								size={touch ? "md" : "sm"}
-								icon={<Reply className="size-3.5" />}
+								size={touch ? "default" : "sm"}
 								onClick={actions.onReplyWithSlots}
 								disabled={picked.size === 0}
 								className={cn("self-start", touch && "min-h-11")}
 							>
+								<Reply />
 								Reply with these times
 							</Button>
 							<p className="text-xs text-faint">

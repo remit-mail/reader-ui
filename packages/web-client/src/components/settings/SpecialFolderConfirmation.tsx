@@ -175,7 +175,6 @@ function SpecialFolderChoices({
 					{cancelLabel}
 				</Button>
 				<Button
-					variant="primary"
 					disabled={!hasChoice || save.isPending}
 					onClick={() => save.mutate()}
 				>

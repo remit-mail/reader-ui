@@ -259,7 +259,7 @@ function FilterUpdated({ onClose }: { onClose: () => void }) {
 		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
 			<CircleCheck className="size-8 text-success" />
 			<p className="text-dense font-medium text-foreground">Filter updated</p>
-			<Button variant="primary" onClick={onClose} className="mt-2">
+			<Button onClick={onClose} className="mt-2">
 				Done
 			</Button>
 		</div>
@@ -286,7 +286,7 @@ function ReapplyOffer({
 				already in your mailbox too?
 			</p>
 			<div className="mt-2 flex gap-2">
-				<Button variant="primary" onClick={onReapply} disabled={blocked}>
+				<Button onClick={onReapply} disabled={blocked}>
 					Move existing mail
 				</Button>
 				<Button variant="ghost" onClick={onClose}>
@@ -345,7 +345,7 @@ function ReapplyProgress({
 			)}
 
 			{isDone && (
-				<Button variant="primary" onClick={onClose} className="mt-2">
+				<Button onClick={onClose} className="mt-2">
 					Done
 				</Button>
 			)}
@@ -372,9 +372,7 @@ function SaveError({
 					"The filter save failed without an error message."}
 			</p>
 			<div className="mt-2 flex gap-2">
-				<Button variant="primary" onClick={onRetry}>
-					Try again
-				</Button>
+				<Button onClick={onRetry}>Try again</Button>
 				<Button variant="ghost" onClick={onClose}>
 					Not now
 				</Button>

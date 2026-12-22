@@ -1,4 +1,4 @@
-import { Banner, Button, ConfirmDialog } from "@remit/ui";
+import { Banner, Button, ConfirmPrompt } from "@remit/ui";
 import { type FC, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { OfflineChoice } from "./offline-choice";
@@ -72,7 +72,7 @@ export function OfflineChoicePrompt({
 }) {
 	const { t } = useTranslation("common", { useSuspense: false });
 	return (
-		<ConfirmDialog
+		<ConfirmPrompt
 			isOpen
 			title={t(
 				"offlineStorage.ask",

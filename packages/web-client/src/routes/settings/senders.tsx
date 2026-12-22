@@ -160,7 +160,6 @@ function VipGroupPane({ query }: { query: string }) {
 						<Button
 							variant="ghost"
 							size="sm"
-							icon={<Star className="size-3.5" />}
 							aria-busy={addMutation.isPending}
 							onClick={() => {
 								if (addMutation.isPending) return;
@@ -174,6 +173,7 @@ function VipGroupPane({ query }: { query: string }) {
 								});
 							}}
 						>
+							<Star />
 							Add VIP
 						</Button>
 					}
@@ -329,8 +329,7 @@ export function SearchGroupPane({
 							) : (
 								<Button
 									variant="ghost"
-									size="sm"
-									icon={<X className="size-3.5" />}
+									size="icon-sm"
 									aria-busy={isPendingRemove}
 									aria-label={`Remove ${groupNouns[group]} flag`}
 									onClick={() => {
@@ -343,7 +342,9 @@ export function SearchGroupPane({
 											},
 										});
 									}}
-								/>
+								>
+									<X />
+								</Button>
 							)
 						}
 					/>

@@ -1,5 +1,5 @@
 import type {
-	CategoryTone,
+	CategoryVariant,
 	FilterSheetCategory,
 } from "./components/filter-sheet.js";
 
@@ -26,7 +26,7 @@ export interface CategoryPresentation {
 	category: ThreadCategory;
 	/** The one word every surface calls this category: chip and badge. */
 	label: string;
-	tone: CategoryTone;
+	variant: CategoryVariant;
 }
 
 /**
@@ -47,25 +47,25 @@ export interface CategoryPresentation {
  * their own mail.
  */
 export const CATEGORY_PRESENTATION: readonly CategoryPresentation[] = [
-	{ category: "personal", label: "Personal", tone: "accent" },
+	{ category: "personal", label: "Personal", variant: "info-light" },
 	{
 		category: "uncategorized",
 		label: "Unclassified",
-		tone: "neutral",
+		variant: "secondary",
 	},
 	{
 		category: "transactional",
 		label: "Transactional",
-		tone: "positive",
+		variant: "success-light",
 	},
-	{ category: "newsletter", label: "Newsletter", tone: "neutral" },
-	{ category: "marketing", label: "Marketing", tone: "neutral" },
-	{ category: "social", label: "Social", tone: "warning" },
-	{ category: "automated", label: "Automated", tone: "neutral" },
+	{ category: "newsletter", label: "Newsletter", variant: "secondary" },
+	{ category: "marketing", label: "Marketing", variant: "secondary" },
+	{ category: "social", label: "Social", variant: "warning-light" },
+	{ category: "automated", label: "Automated", variant: "secondary" },
 	{
 		category: "coldOutreach",
 		label: "Cold outreach",
-		tone: "neutral",
+		variant: "secondary",
 	},
 ];
 
@@ -84,9 +84,8 @@ export const categoryLabels: Record<ThreadCategory, string> = byCategory(
 );
 
 /** The tone every surface gives a category. */
-export const categoryTone: Record<ThreadCategory, CategoryTone> = byCategory(
-	(entry) => entry.tone,
-);
+export const categoryVariant: Record<ThreadCategory, CategoryVariant> =
+	byCategory((entry) => entry.variant);
 
 /**
  * The badge's label for a category, or null where no badge belongs.
@@ -111,7 +110,7 @@ export const getCategoryLabel = (
  * render, and it needs to know that rather than find out at lookup time.
  */
 export function isThreadCategory(value: string): value is ThreadCategory {
-	return Object.hasOwn(categoryTone, value);
+	return Object.hasOwn(categoryVariant, value);
 }
 
 /**
@@ -120,10 +119,10 @@ export function isThreadCategory(value: string): value is ThreadCategory {
  * list alike.
  */
 export const categoryChips: readonly FilterSheetCategory[] = [
-	{ id: "all", label: "All", tone: "neutral" },
+	{ id: "all", label: "All", variant: "secondary" },
 	...CATEGORY_PRESENTATION.map((entry) => ({
 		id: entry.category,
 		label: entry.label,
-		tone: entry.tone,
+		variant: entry.variant,
 	})),
 ];

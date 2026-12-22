@@ -6,7 +6,7 @@ import {
 	languageLabel,
 } from "../lib/compose-language.js";
 import { rovingNextIndex } from "../lib/roving-focus.js";
-import { Button } from "./button.js";
+import { Button } from "./ui/button.js";
 import type { ComposeLanguageSource } from "./use-compose-language.js";
 
 const sourceNote: Record<ComposeLanguageSource, string> = {
@@ -111,7 +111,6 @@ export const ComposeLanguageChip = ({
 			<Button
 				ref={triggerRef}
 				variant="ghost"
-				size="md"
 				aria-label={`Message language: ${languageLabel(language)}, ${sourceNote[source]}`}
 				aria-haspopup="menu"
 				aria-expanded={open}

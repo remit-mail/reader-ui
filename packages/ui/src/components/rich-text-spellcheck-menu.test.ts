@@ -174,12 +174,7 @@ const putCaret = (offset: number): void => {
 	document.getSelection()?.setPosition(characters(), offset);
 };
 
-/**
- * The desktop popover portals to the document body, clear of whatever
- * ancestor would otherwise clip it, so the menu and its rows are found
- * against the document rather than the mounted `container` — the sheet below
- * the desktop gate stays in `container`, and this still reaches it there.
- */
+/** The menu and the phone's sheet both portal to the document body. */
 const menu = (): HTMLElement | null =>
 	document.body.querySelector<HTMLElement>("[data-testid=spell-menu]");
 
@@ -544,10 +539,7 @@ describe("the correction menu", () => {
 		await tapAt(1);
 
 		assert.ok(menu(), "a tap in a marked word opens the corrections");
-		assert.ok(
-			spellNode("[aria-label='Close corrections']"),
-			"and they arrive in a sheet, with its scrim",
-		);
+		assert.ok(spellNode("[role=dialog]"), "and they arrive in a sheet");
 	});
 
 	it("leaves a drag and a selection alone", async () => {

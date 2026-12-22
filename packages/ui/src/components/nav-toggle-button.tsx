@@ -10,7 +10,7 @@
  */
 import { Menu } from "../icons.js";
 import { useAppShellLayout } from "./app-shell-slotted.js";
-import { Button } from "./button.js";
+import { Button } from "./ui/button.js";
 
 export function NavToggleButton() {
 	const layout = useAppShellLayout();
@@ -19,13 +19,14 @@ export function NavToggleButton() {
 	return (
 		<Button
 			variant="ghost"
-			size="sm"
-			icon={<Menu className="size-4" />}
+			size="icon-sm"
 			onClick={layout.toggleNav}
 			aria-label={shown ? "Hide folders" : "Show folders"}
 			aria-expanded={shown}
 			title="Folders"
 			className="shrink-0"
-		/>
+		>
+			<Menu />
+		</Button>
 	);
 }

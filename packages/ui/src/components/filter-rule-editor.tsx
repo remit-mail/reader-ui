@@ -1,6 +1,5 @@
 import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { type FolderTreeNode, folderPathSegments } from "../lib/folder-tree.js";
-import { Button } from "./button.js";
 import {
 	AddChipButton,
 	ClauseChip,
@@ -26,6 +25,7 @@ import { LabelChip } from "./label-chip.js";
 import { SegmentedControl } from "./segmented-control.js";
 import { Select } from "./select.js";
 import type { Suggestion } from "./suggest-list.js";
+import { Button } from "./ui/button.js";
 
 export interface ClauseEditState {
 	mode: "add" | "edit";
@@ -246,7 +246,6 @@ function MoveDestinationField({
 			</div>
 			{pending ? (
 				<Button
-					variant="primary"
 					onClick={() => {
 						onChangeMove?.(pending.id);
 						close();
@@ -391,7 +390,6 @@ function LabelDestinationField({
 					)}
 					<div className="flex gap-2">
 						<Button
-							variant="primary"
 							size="sm"
 							onClick={submit}
 							disabled={pending || name.trim() === ""}
@@ -455,15 +453,6 @@ export function FilterRuleEditor({
 
 	return (
 		<div className="flex min-h-0 flex-col">
-			<div className="border-b border-border px-5 py-3">
-				<h2 className="text-dense font-semibold text-foreground">
-					Filter rule
-				</h2>
-				<p className="mt-0.5 text-xs text-muted-foreground">
-					These chips are the whole rule — what you see is what applies.
-				</p>
-			</div>
-
 			<div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
 				{notice}
 
@@ -587,7 +576,6 @@ export function FilterRuleEditor({
 					</p>
 				)}
 				<Button
-					variant="primary"
 					onClick={onCommit}
 					disabled={blockedReason !== undefined}
 					className="w-full"

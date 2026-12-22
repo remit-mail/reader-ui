@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	billingSuggestion,
@@ -34,7 +34,7 @@ export const Open: Story = {
 		await userEvent.click(
 			await agenda.findByRole("button", { name: /Roadmap review/ }),
 		);
-		const popup = await canvas.findByRole("dialog", { name: "Roadmap review" });
+		const popup = await screen.findByRole("dialog", { name: "Roadmap review" });
 		await expect(await within(popup).findByText("Room Zuid")).toBeVisible();
 	},
 };
@@ -46,8 +46,8 @@ export const New: Story = {
 		grid.focus();
 		await userEvent.keyboard("{Enter}");
 
-		const dialog = await canvas.findByRole("dialog", { name: "New event" });
-		await expect(dialog).toBeVisible();
+		const dialog = await screen.findByRole("dialog", { name: "New event" });
+		await waitFor(() => expect(dialog).toBeVisible());
 		const quickCreate = within(dialog);
 		await expect(
 			quickCreate.getByLabelText("Date", { exact: true }),
@@ -72,6 +72,30 @@ export const New: Story = {
 	},
 };
 
+/** The calendar closes its card on an Escape pressed inside it. */
+export const EscapeClosesCard: Story = {
+	args: { url: `/calendar/week/${STORY_DATE}` },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const grid = await canvas.findByRole("grid", { name: "Time grid" });
+		await userEvent.click((await screen.findAllByText("Roadmap review"))[0]);
+		const card = await screen.findByRole("dialog", { name: "Roadmap review" });
+		within(card).getByRole("button", { name: "Close" }).focus();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(card).not.toBeInTheDocument());
+
+		grid.focus();
+		await userEvent.keyboard("{Enter}");
+		const draft = await screen.findByRole("dialog", { name: "New event" });
+		await userEvent.type(
+			within(draft).getByRole("textbox", { name: "Title" }),
+			"Planning session",
+		);
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(draft).not.toBeInTheDocument());
+	},
+};
+
 export const Edit: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -79,7 +103,7 @@ export const Edit: Story = {
 			await canvas.findByRole("button", { name: /^Roadmap review,/ }),
 		);
 		const popup = within(
-			await canvas.findByRole("dialog", { name: "Roadmap review" }),
+			await screen.findByRole("dialog", { name: "Roadmap review" }),
 		);
 		await userEvent.click(await popup.findByRole("button", { name: "Edit" }));
 
@@ -105,7 +129,7 @@ export const RecurrenceEdit: Story = {
 			await canvas.findByRole("button", { name: /^Standup,/ }),
 		);
 		const popup = within(
-			await canvas.findByRole("dialog", { name: "Standup" }),
+			await screen.findByRole("dialog", { name: "Standup" }),
 		);
 		const guests = within(await popup.findByRole("region", { name: "Guests" }));
 		await expect(guests.getByText("Sam")).toBeVisible();
@@ -158,10 +182,10 @@ export const Task: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const popup = await canvas.findByRole("dialog", {
+		const popup = await screen.findByRole("dialog", {
 			name: "Send staffing numbers",
 		});
-		await expect(popup).toBeVisible();
+		await waitFor(() => expect(popup).toBeVisible());
 		await expect(within(popup).getByText("Northwind tasks")).toBeVisible();
 		await expect(
 			within(popup).getByText(

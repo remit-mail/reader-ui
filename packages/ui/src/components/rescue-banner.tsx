@@ -1,6 +1,6 @@
 import { ShieldCheck } from "../icons.js";
 import { Banner } from "./banner.js";
-import { Button } from "./button.js";
+import { Button } from "./ui/button.js";
 
 export interface RescueBannerProps {
 	/** How many messages in this folder look safe to rescue. */
@@ -36,12 +36,7 @@ export function RescueBanner({
 						may not be spam — they're from senders we can verify.
 					</span>
 				</p>
-				<Button
-					variant="primary"
-					size="sm"
-					onClick={onReview}
-					className="self-start"
-				>
+				<Button size="sm" onClick={onReview} className="self-start">
 					{actionLabel}
 				</Button>
 			</div>

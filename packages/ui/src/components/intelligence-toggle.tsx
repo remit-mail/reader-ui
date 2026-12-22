@@ -1,6 +1,6 @@
 import { Info } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Button } from "./button.js";
+import { Button } from "./ui/button.js";
 
 export interface IntelligenceToggleProps {
 	/** Whether the intelligence rail is currently open. */
@@ -38,8 +38,7 @@ export function IntelligenceToggle({
 	return (
 		<Button
 			variant="ghost"
-			size="sm"
-			icon={<Info className="size-4" />}
+			size="icon-sm"
 			title="Intelligence"
 			aria-label={
 				open ? "Hide intelligence sidebar" : "Show intelligence sidebar"
@@ -48,6 +47,8 @@ export function IntelligenceToggle({
 			disabled={!enabled}
 			onClick={onToggle}
 			className={cn(open && "tint [--c:var(--fabric-accent)]", className)}
-		/>
+		>
+			<Info />
+		</Button>
 	);
 }

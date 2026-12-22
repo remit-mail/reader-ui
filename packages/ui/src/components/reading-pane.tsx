@@ -3,11 +3,11 @@ import { ChevronDown, ChevronRight, ShieldAlert } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { isSelfRowActivation } from "../lib/row-keyboard.js";
 import type { ThreadData, ThreadMessageData } from "./app-shell-types.js";
-import { Avatar } from "./avatar.js";
 import { IntelligenceToggle } from "./intelligence-toggle.js";
 import { MailActionToolbar } from "./mail-action-toolbar.js";
 import { MessageBodyRegion, MessageBodyView } from "./message-body-view.js";
 import { ReadingPaneEmpty } from "./reading-pane-empty.js";
+import { SenderAvatar } from "./sender-avatar.js";
 
 /* ------------------------------------------------------------------ */
 /* Pane 3: threaded reading pane                                      */
@@ -54,7 +54,7 @@ export function CollapsedMessage({
 		<>
 			<ChevronRight className="size-3.5 shrink-0 text-faint" />
 			<div className="relative shrink-0">
-				<Avatar name={message.fromName} email={message.fromEmail} size="md" />
+				<SenderAvatar name={message.fromName} />
 				{isUnread && (
 					<span className="absolute -top-0.5 -right-0.5 size-2 rounded-full border border-background bg-primary" />
 				)}
@@ -212,7 +212,7 @@ export function ExpandedMessage({
 				) : (
 					<ChevronDown className="mt-1 size-3.5 shrink-0 text-faint" />
 				)}
-				<Avatar name={message.fromName} email={message.fromEmail} size="md" />
+				<SenderAvatar name={message.fromName} />
 				<div className="min-w-0 flex-1">
 					{onHeaderClick ? (
 						<button

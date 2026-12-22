@@ -1,8 +1,8 @@
 import { Fragment, type ReactNode, useId } from "react";
 import { Check, Clock, Minus, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Avatar } from "./avatar.js";
 import type { CalendarAttendee, RsvpState } from "./calendar-types.js";
+import { SenderAvatar } from "./sender-avatar.js";
 
 const rsvpLabels: Record<RsvpState, string> = {
 	accepted: "Coming",
@@ -74,7 +74,7 @@ export function AttendeeRow({
 }: AttendeeRowProps) {
 	const face = (
 		<>
-			<Avatar name={attendee.name} email={attendee.email} size="sm" />
+			<SenderAvatar name={attendee.name} />
 			<span className="min-w-0 flex-1">
 				<span className="block truncate text-dense text-foreground">
 					{attendee.name}

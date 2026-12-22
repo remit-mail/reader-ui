@@ -1,6 +1,6 @@
 import { CircleAlert, Info, TriangleAlert, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Button } from "./button.js";
+import { Button } from "./ui/button.js";
 
 export type ErrorBannerSeverity = "error" | "warning" | "info";
 

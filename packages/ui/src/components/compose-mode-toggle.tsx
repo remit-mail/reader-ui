@@ -1,5 +1,5 @@
 import { cn } from "../lib/cn.js";
-import { Button } from "./button.js";
+import { Button } from "./ui/button.js";
 
 export type ComposeBodyMode = "rich" | "plain";
 
@@ -20,7 +20,6 @@ export const ComposeModeToggle = ({
 }: ComposeModeToggleProps) => (
 	<Button
 		variant="ghost"
-		size="md"
 		aria-pressed={mode === "plain"}
 		title="Plain text"
 		onClick={onToggle}
