@@ -1,6 +1,7 @@
 import {
 	mailboxOperationsListMailboxesQueryKey,
 	syncOperationsGetSyncStatusOptions,
+	threadDetailOperationsListThreadMessagesQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapAccountResponse,
@@ -95,6 +96,15 @@ export const grownMailboxIds = (
 	}
 	return grown;
 };
+
+/** Matches the open thread's messages, whichever thread that is. */
+const openThreadPrefix = () => [
+	{
+		_id: threadDetailOperationsListThreadMessagesQueryKey({
+			path: { threadId: "" },
+		})[0]._id,
+	},
+];
 
 /** Whether any mailbox took a new message at all — the dot's own question. */
 export const hasGrown = (
@@ -202,6 +212,7 @@ export function MailFreshnessProvider({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: readings and account IDs trigger observation; use the latest folder index and dot state when processing them.
 	useEffect(() => {
 		let changed = false;
+		let anyFolderGrew = false;
 		const next = new Set(newMail);
 		accounts.forEach(({ accountId }, index) => {
 			const data = readings[index];
@@ -217,15 +228,22 @@ export function MailFreshnessProvider({
 			// its listing here. That caps how stale an open tab's list can get
 			// at this poll's own interval, without a single extra IMAP round.
 			const previous = previousMarksRef.current.get(accountId);
-			previousMarksRef.current.set(accountId, current);
+			const everyFolder = new Map(
+				data.mailboxes?.map((mailbox) => [
+					mailbox.mailboxId,
+					mailbox.highWaterMarkUid,
+				]),
+			);
+			previousMarksRef.current.set(accountId, everyFolder);
 			if (previous) {
-				const grown = grownMailboxIds(previous, current);
-				if (grown.length > 0) {
-					invalidateThreadListQueries(queryClient, threadListCacheKeys(grown));
-					// The new mail may be a reply in the thread on screen.
-					void queryClient.invalidateQueries({
-						queryKey: [{ _id: "threadDetailOperationsListThreadMessages" }],
-					});
+				const grown = grownMailboxIds(previous, everyFolder);
+				if (grown.length > 0) anyFolderGrew = true;
+				const arrivals = grown.filter((mailboxId) => current.has(mailboxId));
+				if (arrivals.length > 0) {
+					invalidateThreadListQueries(
+						queryClient,
+						threadListCacheKeys(arrivals),
+					);
 				}
 			}
 
@@ -241,6 +259,9 @@ export function MailFreshnessProvider({
 				changed = true;
 			}
 		});
+		// A reply in the thread on screen can land in any folder, Sent included.
+		if (anyFolderGrew)
+			void queryClient.invalidateQueries({ queryKey: openThreadPrefix() });
 		if (changed) setNewMail(next);
 	}, [accountIdsKey, readings, tracker]);
 
