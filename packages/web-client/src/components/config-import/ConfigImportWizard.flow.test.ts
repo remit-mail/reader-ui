@@ -77,6 +77,15 @@ interface Backend {
 	accounts?: Array<Record<string, unknown>>;
 }
 
+/** A promise the test settles, for a server that takes its time. */
+const held = (): { promise: Promise<void>; resolve: () => void } => {
+	let resolve = () => {};
+	const promise = new Promise<void>((settle) => {
+		resolve = settle;
+	});
+	return { promise, resolve };
+};
+
 const done: string[] = [];
 
 const start = (backend: Backend = {}): DomHarness => {
@@ -174,7 +183,7 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 	};
 
 	it("offers no way out while the import is being written", async () => {
-		const written = Promise.withResolvers<void>();
+		const written = held();
 		const answer = applied();
 		const dom = start({
 			onImport: async (call) => {

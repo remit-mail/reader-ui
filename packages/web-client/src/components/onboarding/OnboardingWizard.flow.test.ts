@@ -51,6 +51,15 @@ interface Backend {
 	lookup?: Promise<void>;
 }
 
+/** A promise the test settles, for a server that takes its time. */
+const held = (): { promise: Promise<void>; resolve: () => void } => {
+	let resolve = () => {};
+	const promise = new Promise<void>((settle) => {
+		resolve = settle;
+	});
+	return { promise, resolve };
+};
+
 const completed: string[] = [];
 const cancelled: string[] = [];
 
@@ -308,7 +317,7 @@ describe("OnboardingWizard — leaving a step", () => {
 	});
 
 	it("drops the lookup of an address the person exited from", async () => {
-		const lookup = Promise.withResolvers<void>();
+		const lookup = held();
 		const dom = start({ lookup: lookup.promise });
 		await walkToServers(dom, "alice@unheard-of.example");
 		assert.match(dom.text(), /What's the email address/);
@@ -321,7 +330,7 @@ describe("OnboardingWizard — leaving a step", () => {
 	});
 
 	it("offers no Exit while the account is being created, then exits to its inbox", async () => {
-		const creating = Promise.withResolvers<void>();
+		const creating = held();
 		const dom = start({ creating: creating.promise });
 		await walkToSync(dom);
 		assert.match(dom.text(), /Creating account/);
