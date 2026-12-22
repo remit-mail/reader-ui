@@ -132,7 +132,7 @@ function PeopleTable({
 }) {
 	const now = new Date();
 	return (
-		<div className="overflow-x-auto rounded-md border border-border bg-card">
+		<div className="relative overflow-x-auto rounded-md border border-border bg-card">
 			<table className="w-full text-left text-dense">
 				<thead className="border-b border-border text-xs text-muted-foreground">
 					<tr>
