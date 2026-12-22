@@ -41,11 +41,11 @@ declare global {
 		};
 		/** Mail part records whose IndexedDB transaction has completed. */
 		savedPartKeys?: string[];
-		allowPwaRegistration?: () => void;
-		pwaRegistration?: ServiceWorkerRegistration;
 		recoveryDecisions?: number;
 		tookOver?: boolean;
 		workerReply?: string;
+		allowPwaRegistration?: () => void;
+		pwaRegistration?: ServiceWorkerRegistration;
 	}
 }
 
@@ -542,12 +542,12 @@ const server = createServer(async (request, response) => {
 			response.end(
 				JSON.stringify({ items: [], totalCount: 0, hasMore: false }),
 			);
-	} else if (path === "/index.html") {
-		response.writeHead(308, { Location: "/" });
-		response.end();
 	} else if (path === "/sw.js" && namesBuild && !workerRefused) {
 		workerRefused = true;
 		response.writeHead(503);
+		response.end();
+	} else if (path === "/index.html") {
+		response.writeHead(308, { Location: "/" });
 		response.end();
 	} else if (path === "/sw.js" && failInstall) {
 		response.setHeader("Content-Type", "application/javascript");

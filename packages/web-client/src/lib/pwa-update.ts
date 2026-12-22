@@ -13,6 +13,8 @@ import { noopTelemetry, type Telemetry } from "./telemetry";
 import { holdsTypedText, trackTypedText } from "./typed-text";
 
 const blockers = new Set<() => boolean>();
+// Retries a failed worker request with react-query's exponential backoff.
+const updates = new QueryClient();
 let prepared = false;
 let warningReported = false;
 let telemetry = noopTelemetry;
@@ -52,9 +54,6 @@ export const holdUpdates = async <T>(work: () => Promise<T>): Promise<T> => {
 };
 export const canUpdate = (): boolean =>
 	![...blockers].some((blocked) => blocked());
-
-// Retries a failed worker request with react-query's exponential backoff.
-const updates = new QueryClient();
 
 /** Only a successful fresh network config response may call this contract. */
 export const observeServerBuild = (
