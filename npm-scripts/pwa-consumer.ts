@@ -29,12 +29,15 @@ declare global {
 			queryClient?: QueryClient;
 			offlineReports?: string[];
 			slowSave?: Promise<string>;
-			heldSave?: PromiseWithResolvers<Response>;
+			heldSave?: { started: boolean; fail(): void };
+			openedBody?: string;
 			slowImageSave?: Promise<string>;
 			version: string;
 			restored?: boolean;
 			loadProbe: () => Promise<unknown>;
 		};
+		/** Mail part records whose IndexedDB transaction has completed. */
+		savedPartKeys?: string[];
 		allowPwaRegistration?: () => void;
 		pwaRegistration?: ServiceWorkerRegistration;
 	}

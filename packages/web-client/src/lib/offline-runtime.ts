@@ -170,12 +170,7 @@ export class OfflineRuntime {
 			network,
 			this,
 		);
-		if (saved) {
-			this.pending++;
-			void saved.catch(this.report).finally(() => {
-				this.pending--;
-			});
-		}
+		saved?.catch(this.report);
 		return response;
 	}
 	/** Binary records use the complete destination URL, including authorization queries. */

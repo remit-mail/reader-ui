@@ -427,36 +427,37 @@ const savedReading = async (page: Page, key: string, text: string) => {
 	}
 	assert.fail(`${key} never contained ${text}; last body read: ${body}`);
 };
-/** Waits until the current partition holds these mail parts; the runtime signals after each save. */
-const savedParts = (page: Page, ...paths: string[]) =>
-	page.evaluate(async (paths) => {
-		const runtime = window.pwaTest.offline()!;
-		const { generation } = runtime.state.partition!;
-		const missing = new Set(
-			paths.map((path) => `part:${generation}:${location.origin}${path}`),
-		);
-		const request = indexedDB.open("remit-offline", 1);
-		const db = await new Promise<IDBDatabase>((resolve, reject) => {
-			request.onsuccess = () => resolve(request.result);
-			request.onerror = () => reject(request.error);
-		});
-		const timeout = AbortSignal.timeout(10_000);
-		while (missing.size > 0) {
-			const signalled = new Promise<void>((resolve, reject) => {
-				runtime.subscribe(resolve);
-				timeout.onabort = () =>
-					reject(new Error(`Never saved: ${[...missing].join(", ")}`));
-			});
-			const read = db.transaction("data").objectStore("data").getAllKeys();
-			await new Promise((resolve, reject) => {
-				read.onsuccess = resolve;
-				read.onerror = () => reject(read.error);
-			});
-			for (const key of read.result) missing.delete(String(key));
-			if (missing.size > 0) await signalled;
-		}
-		db.close();
-	}, paths);
+/** Records each mail part once the transaction that writes its key completes. */
+const recordPartSaves = (context: BrowserContext) =>
+	context.addInitScript(() => {
+		const saved: string[] = [];
+		window.savedPartKeys = saved;
+		const { put } = IDBObjectStore.prototype;
+		IDBObjectStore.prototype.put = function (value, key) {
+			if (String(key).startsWith("part:"))
+				this.transaction.addEventListener("complete", () => {
+					saved.push(String(key));
+				});
+			return put.call(this, value, key);
+		};
+	});
+/** Waits for this document to save the parts, then checks the store holds them. */
+const savedParts = async (page: Page, ...paths: string[]) => {
+	const generation = await page.evaluate(
+		() => window.pwaTest.offline()!.state.partition!.generation,
+	);
+	const { origin } = new URL(page.url());
+	const keys = paths.map((path) => `part:${generation}:${origin}${path}`);
+	await page.waitForFunction(
+		(keys) => keys.every((key) => window.savedPartKeys?.includes(key)),
+		keys,
+	);
+	const stored = (await readStore(page)).keys;
+	assert.deepEqual(
+		keys.filter((key) => !stored.includes(key)),
+		[],
+	);
+};
 const priorRecords = (prior: Partition): [string, unknown][] => [
 	["partition", prior],
 	[`api:${prior.generation}:/api/mailboxes`, { body: "[]" }],
@@ -502,6 +503,7 @@ export async function testOfflineReading(
 			acceptDownloads: true,
 		});
 		watchClientErrors(context, clientErrors);
+		await recordPartSaves(context);
 		return context;
 	};
 	let context = await launch();
@@ -649,6 +651,12 @@ export async function testOfflineReading(
 				!!navigator.serviceWorker.controller &&
 				!!window.pwaTest.offline()?.state.partition,
 		);
+		await savedParts(
+			page,
+			"/content/old-mail/html",
+			"/content/old-mail/inline-a",
+			"/content/old-mail/inline-b",
+		);
 		const describeAnswer = page.waitForResponse(
 			(response) =>
 				response.request().method() === "GET" &&
@@ -675,13 +683,7 @@ export async function testOfflineReading(
 		);
 		await imagesReady(page);
 		await attachment(page);
-		await savedParts(
-			page,
-			"/content/old-mail/html",
-			"/content/old-mail/inline-a",
-			"/content/old-mail/inline-b",
-			"/content/old-mail/attachment",
-		);
+		await savedParts(page, "/content/old-mail/attachment");
 		assert.doesNotMatch(await page.locator("body").innerText(), shellStatus);
 		assert.deepEqual(
 			await page.evaluate(() => window.pwaTest.offline()?.state.partition),
@@ -1001,31 +1003,41 @@ export async function testOfflineReading(
 		);
 		// Hold the actual Cache API write, leaving all browser stores real: the
 		// part opens meanwhile, and the write's later failure reports.
-		const openedBody = await page.evaluate(async () => {
-			const original = Cache.prototype.put;
+		await page.evaluate(() => {
+			const { put } = Cache.prototype;
 			const held = Promise.withResolvers<void>();
-			const started = Promise.withResolvers<void>();
+			const save = {
+				started: false,
+				fail() {
+					Cache.prototype.put = put;
+					held.reject(
+						new DOMException("Cache quota exceeded", "QuotaExceededError"),
+					);
+				},
+			};
+			window.pwaTest.heldSave = save;
 			Cache.prototype.put = () => {
-				started.resolve();
+				save.started = true;
 				return held.promise;
 			};
-			try {
-				const response = await window.pwaTest
-					.offline()!
-					.content("/content/probe/quota", "text/plain", () =>
-						fetch("/content/probe/quota"),
-					);
-				const body = await response.text();
-				await started.promise;
-				held.reject(
-					new DOMException("Cache quota exceeded", "QuotaExceededError"),
-				);
-				return body;
-			} finally {
-				Cache.prototype.put = original;
-			}
+			void window.pwaTest
+				.offline()!
+				.content("/content/probe/quota", "text/plain", () =>
+					fetch("/content/probe/quota"),
+				)
+				.then((response) => response.text())
+				.then((body) => {
+					window.pwaTest.openedBody = body;
+				});
 		});
-		assert.equal(openedBody, "Quota probe");
+		try {
+			await page.waitForFunction(() => window.pwaTest.heldSave?.started);
+			await page.waitForFunction(
+				() => window.pwaTest.openedBody === "Quota probe",
+			);
+		} finally {
+			await page.evaluate(() => window.pwaTest.heldSave?.fail());
+		}
 		await page
 			.getByRole("alert")
 			.filter({ hasText: "Cache quota exceeded" })
