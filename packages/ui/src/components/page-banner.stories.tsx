@@ -155,7 +155,6 @@ export const PlacementInFlight: Story = {
 		title: "Couldn't delete this message yet",
 		detail:
 			"It is still being moved on the mail server. Try again in a moment.",
-		reportHref: REPORT_URL,
 	}),
 };
 
@@ -169,7 +168,6 @@ export const PlacementUnverified: Story = {
 		title: "Couldn't delete 4 messages yet",
 		detail:
 			"An earlier move never finished, so where this message sits is unknown. Sync the folder, then delete it again.",
-		reportHref: REPORT_URL,
 	}),
 };
 

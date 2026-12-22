@@ -1,12 +1,5 @@
-import { Info, TriangleAlert, X } from "../icons.js";
 import { ButtonLink } from "./button-link.js";
-import { FailureAlert } from "./failure-alert.js";
-import {
-	Alert,
-	AlertAction,
-	AlertDescription,
-	AlertTitle,
-} from "./ui/alert.js";
+import { SeverityAlert } from "./failure-alert.js";
 import { Button } from "./ui/button.js";
 
 export type PageBannerSeverity = "error" | "warning" | "info";
@@ -54,60 +47,6 @@ function BannerAction({ action }: { action: PageBannerAction }) {
 	);
 }
 
-const NOTICES = {
-	warning: { icon: TriangleAlert, label: "warning" },
-	info: { icon: Info, label: "information" },
-} as const;
-
-interface BannerProps {
-	entry: PageBannerEntry;
-	onRetry?: () => void;
-	onDismiss: () => void;
-}
-
-function Notice({
-	severity,
-	entry: { title, detail, action },
-	onRetry,
-	onDismiss,
-}: BannerProps & { severity: keyof typeof NOTICES }) {
-	const { icon: Icon, label } = NOTICES[severity];
-	return (
-		<Alert
-			role="status"
-			className={severity === "warning" ? "*:[svg]:text-warning" : undefined}
-		>
-			<Icon aria-hidden="true" />
-			<AlertTitle className="min-w-0 wrap-anywhere">{title}</AlertTitle>
-			{(detail || onRetry || action) && (
-				<AlertDescription className="min-w-0 wrap-anywhere">
-					{detail && <div>{detail}</div>}
-					{(onRetry || action) && (
-						<div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-							{onRetry && (
-								<Button size="sm" variant="secondary" onClick={onRetry}>
-									Try again
-								</Button>
-							)}
-							{action && <BannerAction action={action} />}
-						</div>
-					)}
-				</AlertDescription>
-			)}
-			<AlertAction>
-				<Button
-					size="icon-sm"
-					variant="ghost"
-					aria-label={`Dismiss ${label}`}
-					onClick={onDismiss}
-				>
-					<X />
-				</Button>
-			</AlertAction>
-		</Alert>
-	);
-}
-
 /**
  * The page-wide banner, in the flow above the page it belongs to. Banners never
  * stack: one shows at a time and says how many wait behind it.
@@ -133,27 +72,18 @@ export function PageBanner({ entries, onDismiss }: PageBannerProps) {
 			aria-label="Notifications"
 			className="pointer-events-auto relative z-[60] -mb-[env(safe-area-inset-top,0px)] shrink-0 bg-background px-2 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] pb-2"
 		>
-			{severity === "error" ? (
-				<FailureAlert
-					key={id}
-					title={title}
-					error={detail}
-					onRetry={retry}
-					retryLabel="Try again"
-					reportHref={reportHref}
-					onDismiss={dismiss}
-				>
-					{action && <BannerAction action={action} />}
-				</FailureAlert>
-			) : (
-				<Notice
-					key={id}
-					severity={severity}
-					entry={entry}
-					onRetry={retry}
-					onDismiss={dismiss}
-				/>
-			)}
+			<SeverityAlert
+				key={id}
+				severity={severity}
+				title={title}
+				error={detail}
+				onRetry={retry}
+				retryLabel="Try again"
+				reportHref={reportHref}
+				onDismiss={dismiss}
+			>
+				{action && <BannerAction action={action} />}
+			</SeverityAlert>
 			{waiting > 0 && (
 				<p className="px-2 pt-1 text-xs text-muted-foreground">
 					{waiting} more after this one

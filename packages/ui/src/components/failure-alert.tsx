@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
-import { CircleAlert, X } from "../icons.js";
+import { CircleAlert, Info, TriangleAlert, X } from "../icons.js";
+import { cn } from "../lib/cn.js";
 import { formatErrorMessage } from "../lib/error-message.js";
 import { ButtonLink } from "./button-link.js";
 import {
@@ -26,8 +27,26 @@ export interface FailureAlertProps
 	children?: ReactNode;
 }
 
-/** A failure shown where it happened: what failed, why, and what to do next. */
-export function FailureAlert({
+const SEVERITIES = {
+	error: { icon: CircleAlert, variant: "destructive", dismiss: "Dismiss" },
+	warning: {
+		icon: TriangleAlert,
+		variant: "default",
+		role: "status",
+		className: "*:[svg]:text-warning",
+		dismiss: "Dismiss warning",
+	},
+	info: {
+		icon: Info,
+		variant: "default",
+		role: "status",
+		dismiss: "Dismiss information",
+	},
+} as const;
+
+/** What `FailureAlert` and the page banner both draw. */
+export function SeverityAlert({
+	severity,
 	title,
 	error,
 	onRetry,
@@ -35,12 +54,18 @@ export function FailureAlert({
 	reportHref,
 	onDismiss,
 	children,
+	className,
 	...props
-}: FailureAlertProps) {
+}: FailureAlertProps & { severity: keyof typeof SEVERITIES }) {
+	const { icon: Icon, dismiss, ...look } = SEVERITIES[severity];
 	const hasWayOut = Boolean(onRetry || reportHref || children);
 	return (
-		<Alert variant="destructive" {...props}>
-			<CircleAlert aria-hidden="true" />
+		<Alert
+			{...look}
+			className={cn("className" in look && look.className, className)}
+			{...props}
+		>
+			<Icon aria-hidden="true" />
 			<AlertTitle className="min-w-0 wrap-anywhere">{title}</AlertTitle>
 			{(error !== undefined || hasWayOut) && (
 				<AlertDescription className="min-w-0 wrap-anywhere">
@@ -74,7 +99,7 @@ export function FailureAlert({
 					<Button
 						size="icon-sm"
 						variant="ghost"
-						aria-label="Dismiss"
+						aria-label={dismiss}
 						onClick={onDismiss}
 					>
 						<X />
@@ -83,4 +108,9 @@ export function FailureAlert({
 			)}
 		</Alert>
 	);
+}
+
+/** A failure shown where it happened: what failed, why, and what to do next. */
+export function FailureAlert(props: FailureAlertProps) {
+	return <SeverityAlert severity="error" {...props} />;
 }
