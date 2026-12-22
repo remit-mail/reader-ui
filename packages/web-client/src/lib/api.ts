@@ -37,6 +37,24 @@ export const codedApiErrorBody = (
 	return { code, details: isRecord(details) ? details : undefined };
 };
 
+/**
+ * The server's validator refused a query field it does not know, which is how a
+ * server older than the field answers. It answers before anything runs.
+ */
+export const isUnknownQueryRefusal = (error: unknown): boolean => {
+	const body = error instanceof ApiError ? error.body : error;
+	return (
+		isRecord(body) &&
+		Array.isArray(body.errors) &&
+		body.errors.some(
+			(refused) =>
+				isRecord(refused) &&
+				refused.path === "/query" &&
+				refused.rule === "additionalProperties",
+		)
+	);
+};
+
 const failureMessage = (body: unknown, status: number): string => {
 	if (isRecord(body) && Array.isArray(body.errors)) {
 		const details = body.errors

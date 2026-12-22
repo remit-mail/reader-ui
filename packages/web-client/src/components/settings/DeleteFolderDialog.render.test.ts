@@ -391,12 +391,71 @@ describe("DeleteFolderDialog", () => {
 		assert.deepEqual(moveCalls, [], "arming it is still not a move");
 	});
 
-	it("deletes an empty folder and closes on success", async () => {
+	const deleteAllOf = async (answer: (call: FetchCall) => Response) => {
+		const deletes: string[] = [];
+		let closed = false;
+		route = (call) => {
+			if (call.method !== "DELETE") return json({ items: mailboxes });
+			const { pathname, search } = new URL(call.url, "http://localhost");
+			deletes.push(`${pathname.split("/").at(-1)}${search}`);
+			return answer(call);
+		};
+		render({
+			open: true,
+			folder: mailboxes[1] as RemitImapMailboxResponse,
+			onClose: () => {
+				closed = true;
+			},
+		});
+		act(() => buttonByText(/Delete them with the folder/)?.click());
+		act(() => buttonByText(/^Delete folder and emails$/)?.click());
+		await flush();
+		return { deletes, closed };
+	};
+
+	it("deletes the folder with its mail once that is confirmed", async () => {
+		assert.deepEqual(
+			await deleteAllOf(() => new Response(null, { status: 204 })),
+			{ deletes: ["receipts?permanent=true"], closed: true },
+		);
+	});
+
+	it("deletes the folder with its mail on a server that does not know the field", async () => {
+		const refuseUnknownQuery = ({ url }: FetchCall) =>
+			url.includes("permanent")
+				? new Response(
+						JSON.stringify({
+							code: "invalid_request",
+							message:
+								"Invalid request: /query: must NOT have additional properties",
+							errors: [
+								{
+									path: "/query",
+									rule: "additionalProperties",
+									message: "must NOT have additional properties",
+								},
+							],
+						}),
+						{ status: 400, headers: { "Content-Type": "application/json" } },
+					)
+				: new Response(null, { status: 204 });
+
+		assert.deepEqual(await deleteAllOf(refuseUnknownQuery), {
+			deletes: ["receipts?permanent=true", "receipts"],
+			closed: true,
+		});
+	});
+
+	it("deletes an empty folder as empty and closes on success", async () => {
+		const deletes: string[] = [];
 		let closed = false;
 		let rounds = 0;
 		let triggered = 0;
 		route = ({ url, method }) => {
-			if (method === "DELETE") return new Response(null, { status: 204 });
+			if (method === "DELETE") {
+				deletes.push(url.slice(url.lastIndexOf("/") + 1));
+				return new Response(null, { status: 204 });
+			}
 			if (isSyncStatus(url)) return json(syncStatus({}, rounds));
 			if (isSyncTrigger(url, method)) {
 				triggered += 1;
@@ -414,6 +473,7 @@ describe("DeleteFolderDialog", () => {
 		});
 		await flush();
 		assert.equal(triggered, 1, "the delete asks the server for a sync round");
+		assert.deepEqual(deletes, ["empty"], "mail that arrives late is kept");
 		assert.equal(closed, true);
 	});
 
