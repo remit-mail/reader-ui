@@ -76,7 +76,9 @@ export const EscapeClosesCard: Story = {
 	args: { url: `/calendar/week/${STORY_DATE}` },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const grid = await canvas.findByRole("grid", { name: "Time grid" });
+		const grid = await canvas.findByRole("application", {
+			name: "Time grid",
+		});
 		await userEvent.click((await screen.findAllByText("Roadmap review"))[0]);
 		const card = await screen.findByRole("dialog", { name: "Roadmap review" });
 		within(card).getByRole("button", { name: "Close" }).focus();
@@ -131,7 +133,7 @@ export const RecurrenceEdit: Story = {
 			await screen.findByRole("dialog", { name: "Standup" }),
 		);
 		const guests = within(await popup.findByRole("region", { name: "Guests" }));
-		await expect(guests.getByText("Sam")).toBeVisible();
+		await waitFor(() => expect(guests.getByText("Sam")).toBeVisible());
 		await expect(guests.getByText("Alice")).toBeVisible();
 		const reply = within(await popup.findByRole("group", { name: "Going?" }));
 		await userEvent.click(reply.getByRole("button", { name: "Maybe" }));
