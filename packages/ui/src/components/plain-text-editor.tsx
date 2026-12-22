@@ -164,14 +164,14 @@ export const PlainTextEditor = ({
 
 	return (
 		<div className="flex shrink-0 grow flex-col">
-			<div className="sticky top-0 z-10 border-b border-line bg-canvas">
+			<div className="sticky top-0 z-10 border-b border-border bg-background">
 				<div className="flex items-center gap-2 px-3 py-1">
 					{/* `aria-pressed` on the toggle conveys the mode, not the fact that
 					    Markdown syntax is read here, so this line is the only way either
 					    a screen reader or someone who typed `## ` learns it. It does not
 					    repeat the toggle's own words back at it from the other end of the
 					    same strip. */}
-					<span className="min-w-0 truncate py-2 text-xs text-fg-muted">
+					<span className="min-w-0 truncate py-2 text-xs text-muted-foreground">
 						Markdown
 					</span>
 					{trailing && (
@@ -191,9 +191,9 @@ export const PlainTextEditor = ({
 					{EMPTY_PASTE_NOTICE}
 				</Banner>
 			)}
-			{/* 16px, not the editor's `text-sm`: iOS Safari zooms the viewport when a
+			{/* 16px, not the editor's `text-dense`: iOS Safari zooms the viewport when a
 			    form control under 16px takes focus and never zooms back, and
-			    contenteditable is exempt — so `text-sm` would be a regression
+			    contenteditable is exempt — so `text-dense` would be a regression
 			    exclusive to plain mode. Monospace keeps a pipe table aligned while it
 			    fits. It soft-wraps: prose is what most plain messages are, and a
 			    message whose every paragraph runs off the right edge cannot be read
@@ -209,7 +209,7 @@ export const PlainTextEditor = ({
 				placeholder={placeholder}
 				data-testid="compose-body-plain"
 				spellCheck
-				className="w-full shrink-0 grow resize-none whitespace-pre-wrap break-words bg-canvas px-3 py-2 font-mono text-base text-fg outline-none placeholder:text-fg-subtle"
+				className="w-full shrink-0 grow resize-none whitespace-pre-wrap break-words bg-background px-3 py-2 font-mono text-sm text-foreground outline-none placeholder:text-faint"
 			/>
 		</div>
 	);

@@ -167,7 +167,7 @@ const PREFORMATTED_MAIL = `${LAYOUT_CLAMP_CSS}
 
 // The reading pane's ground behind the frame, so a seam between the two shows.
 const PANE: Decorator = (Story) => (
-	<div className="overflow-x-auto bg-canvas" style={{ width: 720 }}>
+	<div className="overflow-x-auto bg-background" style={{ width: 720 }}>
 		<Story />
 	</div>
 );
@@ -453,13 +453,13 @@ rsync error: some files could not be transferred (code 23) at main.c(1338)</pre>
 // escapes the frame shows up as a scrollbar on the pane or on the page, and the
 // assertions below see it.
 const BARE_PANE: Decorator = (Story) => (
-	<div data-pane className="bg-canvas" style={{ width: 720 }}>
+	<div data-pane className="bg-background" style={{ width: 720 }}>
 		<Story />
 	</div>
 );
 
 const BARE_PHONE: Decorator = (Story) => (
-	<div data-pane className="bg-canvas" style={{ width: 390 }}>
+	<div data-pane className="bg-background" style={{ width: 390 }}>
 		<Story />
 	</div>
 );
@@ -658,7 +658,7 @@ const assertBothFramesAreTheirColumn = async (canvasElement: HTMLElement) => {
 
 const twoColumns = (width: number) => (
 	<div className="flex flex-col gap-4">
-		<div data-pane className="bg-canvas" style={{ width }}>
+		<div data-pane className="bg-background" style={{ width }}>
 			<IsolatedEmailFrame
 				html={BARE_MAIL}
 				variant="framed"
@@ -666,7 +666,7 @@ const twoColumns = (width: number) => (
 				declares={BARE}
 			/>
 		</div>
-		<div data-pane className="bg-canvas" style={{ width }}>
+		<div data-pane className="bg-background" style={{ width }}>
 			<IsolatedEmailFrame
 				html={WIDE_TABLE}
 				variant="framed"
@@ -697,7 +697,7 @@ export const FrameIsTheColumnWhateverTheMailOnAPhone: Story = {
 // escaped its frame has nowhere to go but the document itself, where a
 // horizontal scrollbar under the whole app is what the reader would see.
 const PAGE_WIDE_PANE: Decorator = (Story) => (
-	<div data-pane className="w-full bg-canvas">
+	<div data-pane className="w-full bg-background">
 		<Story />
 	</div>
 );
@@ -828,7 +828,7 @@ export const FixedWidthNewsletterRefitsWhenTheFrameWidens: Story = {
 };
 
 const FRACTIONAL_PHONE: Decorator = (Story) => (
-	<div data-pane className="bg-canvas" style={{ width: 390.5 }}>
+	<div data-pane className="bg-background" style={{ width: 390.5 }}>
 		<Story />
 	</div>
 );

@@ -17,8 +17,8 @@ export interface SearchTokenChipProps {
 }
 
 const toneClass: Record<SearchChipTone, string> = {
-	filter: "border-line bg-surface-sunken text-fg-muted",
-	scope: "border-accent-2/40 bg-accent-2-soft text-accent-2",
+	filter: "border-border bg-muted text-muted-foreground",
+	scope: "border-link/40 tint [--c:var(--fabric-accent)]",
 };
 
 /**
@@ -37,7 +37,7 @@ export const SearchTokenChip = ({
 }: SearchTokenChipProps) => (
 	<span
 		className={cn(
-			"inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs",
+			"inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs",
 			toneClass[tone],
 			className,
 		)}
@@ -46,7 +46,7 @@ export const SearchTokenChip = ({
 		<button
 			type="button"
 			onClick={onRemove}
-			className="shrink-0 rounded-full p-0.5 hover:bg-fg-muted/20 transition-colors"
+			className="shrink-0 rounded-full p-0.5 hover:bg-muted-foreground/20 transition-colors"
 			aria-label={`Remove filter: ${label}`}
 		>
 			<X className="size-3" />
@@ -98,7 +98,7 @@ export const SearchChipRow = forwardRef<HTMLButtonElement, SearchChipRowProps>(
 			// programmatically focusable, as its role implies.
 			tabIndex={-1}
 			className={cn(
-				"inline-flex max-w-48 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs transition-colors",
+				"inline-flex max-w-48 items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors",
 				toneClass[tone],
 				focused && "ring-2 ring-ring",
 				className,
@@ -133,7 +133,7 @@ export const SearchChipRow = forwardRef<HTMLButtonElement, SearchChipRowProps>(
 				// read Enter/Space as "activate the chip" and preventDefault them,
 				// swallowing the button's own click. Its native activation is the
 				// remove action already.
-				className="block shrink-0 rounded-full p-0.5 transition-colors hover:bg-fg-muted/20"
+				className="block shrink-0 rounded-full p-0.5 transition-colors hover:bg-muted-foreground/20"
 				aria-label={`Remove filter: ${label}`}
 			>
 				<X className="size-3" />
@@ -157,7 +157,7 @@ export const SearchTokenChips = ({
 	return (
 		<div
 			className={cn(
-				"flex flex-wrap items-center gap-1.5 border-b border-line bg-surface px-row-inset py-1.5",
+				"flex flex-wrap items-center gap-1.5 border-b border-border bg-card px-3 py-1.5",
 				className,
 			)}
 		>

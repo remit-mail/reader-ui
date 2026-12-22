@@ -70,14 +70,14 @@ function syncWarningReporting(entry: SyncWarningEntry): Reporting {
 function WarningsReadFailure({ error }: { error: unknown }) {
 	return (
 		<section role="alert" className="space-y-3">
-			<div className="space-y-2 rounded-sm border border-danger/40 bg-danger-soft px-row-inset py-3">
-				<p className="text-sm font-medium text-danger">
+			<div className="space-y-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] px-3 py-3">
+				<p className="text-dense font-medium text-destructive">
 					The warnings could not be read.
 				</p>
-				<p className="break-words text-sm text-fg-muted">
+				<p className="break-words text-dense text-muted-foreground">
 					{formatErrorMessage(error)}
 				</p>
-				<p className="text-xs text-fg-muted">
+				<p className="text-xs text-muted-foreground">
 					Mail may still be failing to sync or have been set aside — this page
 					cannot say either way until it can read the list. Reporting this gets
 					it fixed.
@@ -117,7 +117,7 @@ export function WarningsPanelView({ read }: WarningsPanelViewProps) {
 
 	if (read.kind === "Pending") {
 		return (
-			<p className="animate-pulse text-sm text-fg-subtle">
+			<p className="animate-pulse text-dense text-faint">
 				Checking for warnings…
 			</p>
 		);
@@ -141,7 +141,7 @@ export function WarningsPanelView({ read }: WarningsPanelViewProps) {
 	return (
 		<div className="space-y-6">
 			{copyFailed && (
-				<p role="alert" className="text-sm text-danger">
+				<p role="alert" className="text-dense text-destructive">
 					The report was not copied — this browser refused clipboard access. Cut
 					the bug again and use Open on GitHub, which needs no clipboard.
 				</p>

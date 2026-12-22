@@ -67,7 +67,7 @@ export const ConversationCompose = ({ surface }: { surface: ReplyAddress }) => {
 	);
 
 	return (
-		<div className="border-b border-line bg-canvas">
+		<div className="border-b border-border bg-background">
 			{/* No key on the draft: the first autosave writes the id it created into
 			    the address, and remounting the form on that would take the caret out
 			    of the sentence being typed. */}

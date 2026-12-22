@@ -35,10 +35,10 @@ type Story = StoryObj<typeof FilterSheet>;
 
 function SampleList() {
 	return (
-		<ul className="divide-y divide-line">
+		<ul className="divide-y divide-border">
 			{Array.from({ length: 12 }, (_, i) => (
 				// biome-ignore lint/suspicious/noArrayIndexKey: list is static, no stable id
-				<li key={i} className="px-row-inset py-3 text-sm text-fg-muted">
+				<li key={i} className="px-3 py-3 text-dense text-muted-foreground">
 					Message {i + 1}
 				</li>
 			))}

@@ -17,7 +17,7 @@ const EnvelopeMark = () => (
 		strokeLinecap="round"
 		strokeLinejoin="round"
 		aria-hidden="true"
-		className="text-accent"
+		className="text-primary"
 	>
 		<rect x="3" y="5" width="18" height="14" rx="2" />
 		<path d="M3 7l9 6 9-6" />
@@ -32,10 +32,10 @@ export function AuthHero({
 	return (
 		<div className="text-center pb-6">
 			<div className="flex items-center justify-center pb-3">{mark}</div>
-			<h1 className="text-[1.75rem] font-semibold tracking-[-0.01em] text-fg">
+			<h1 className="text-[1.75rem] font-semibold tracking-[-0.01em] text-foreground">
 				{wordmark}
 			</h1>
-			<p className="mt-1 text-sm text-fg-muted">{tagline}</p>
+			<p className="mt-1 text-dense text-muted-foreground">{tagline}</p>
 		</div>
 	);
 }

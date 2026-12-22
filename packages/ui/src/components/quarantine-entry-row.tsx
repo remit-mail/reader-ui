@@ -30,18 +30,18 @@ export function QuarantineEntryRow({
 	onCutBug,
 }: QuarantineEntryRowProps) {
 	return (
-		<li className="flex flex-col gap-2 border-b border-line px-row-inset py-3 last:border-b-0 sm:flex-row sm:items-start sm:justify-between">
+		<li className="flex flex-col gap-2 border-b border-border px-3 py-3 last:border-b-0 sm:flex-row sm:items-start sm:justify-between">
 			<div className="min-w-0 space-y-1">
-				<p className="text-sm text-fg">
+				<p className="text-dense text-foreground">
 					{quarantineSummary(entry.failureStage)}
 				</p>
 				<p
-					className="truncate text-xs text-fg-muted"
+					className="truncate text-xs text-muted-foreground"
 					title={entry.failureMessage}
 				>
 					{entry.failureMessage}
 				</p>
-				<p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs text-fg-subtle">
+				<p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-faint">
 					{entry.mailboxRole && (
 						<Badge tone="warning">
 							{canonicalRoleLabel(entry.mailboxRole)}

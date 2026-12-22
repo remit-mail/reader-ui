@@ -7,7 +7,7 @@ const meta = {
 	component: ComposeBodySkeleton,
 	decorators: [
 		(Story) => (
-			<div className="h-80 w-[560px] border border-line bg-canvas">
+			<div className="h-80 w-[560px] border border-border bg-background">
 				<Story />
 			</div>
 		),

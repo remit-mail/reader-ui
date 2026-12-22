@@ -122,9 +122,9 @@ export function ResetPasswordPage({ token, onDone }: ResetPasswordPageProps) {
 			<AuthHero />
 			<form
 				onSubmit={submit}
-				className="mt-6 flex flex-col gap-4 rounded-lg border border-line bg-surface p-7 shadow-lg"
+				className="mt-6 flex flex-col gap-4 rounded-lg border border-border bg-card p-7 shadow-lg"
 			>
-				<h1 className="text-base font-semibold text-fg">
+				<h1 className="text-sm font-semibold text-foreground">
 					Choose a new password
 				</h1>
 
@@ -152,15 +152,15 @@ export function ResetPasswordPage({ token, onDone }: ResetPasswordPageProps) {
 							href={resetReportHref(problem.message)}
 							target="_blank"
 							rel="noreferrer"
-							className="mt-1 inline-block font-medium text-accent hover:underline"
+							className="mt-1 inline-block font-medium text-primary hover:underline"
 						>
 							Report an issue
 						</a>
 					</Banner>
 				)}
 
-				<div className="flex flex-col gap-1 text-sm">
-					<label htmlFor="reset-new-password" className="text-fg-muted">
+				<div className="flex flex-col gap-1 text-dense">
+					<label htmlFor="reset-new-password" className="text-muted-foreground">
 						New password
 					</label>
 					<PasswordInput
@@ -177,9 +177,12 @@ export function ResetPasswordPage({ token, onDone }: ResetPasswordPageProps) {
 						aria-describedby="reset-new-password-hint"
 						required
 					/>
-					<p id="reset-new-password-hint" className="text-xs text-fg-muted">
+					<p
+						id="reset-new-password-hint"
+						className="text-xs text-muted-foreground"
+					>
 						{problem?.kind === "password" ? (
-							<span className="text-danger" role="alert">
+							<span className="text-destructive" role="alert">
 								{problem.message}
 							</span>
 						) : (

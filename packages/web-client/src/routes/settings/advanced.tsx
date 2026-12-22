@@ -41,17 +41,17 @@ function AdvancedSettings() {
 			<InstallSettings />
 			<OfflineStorageSettings />
 			{getRuntimeConfig().updateMode === "self" && <SelfUpdatePanel />}
-			<div className="mt-6 border-t border-line pt-4">
+			<div className="mt-6 border-t border-border pt-4">
 				<ConfigTransferPanel />
 			</div>
-			<div className="mt-6 border-t border-line pt-4">
-				<p className="text-sm text-fg-muted">
+			<div className="mt-6 border-t border-border pt-4">
+				<p className="text-dense text-muted-foreground">
 					Notification rules are coming in a future release.
 				</p>
 			</div>
 			<TlsRootCaDownload />
-			<div className="border-t border-line pt-4 mt-4">
-				<p className="text-sm font-medium text-fg mb-1">About</p>
+			<div className="border-t border-border pt-4 mt-4">
+				<p className="text-dense font-medium text-foreground mb-1">About</p>
 				<AppVersion />
 			</div>
 		</SettingsShell>

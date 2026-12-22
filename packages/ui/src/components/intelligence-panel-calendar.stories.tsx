@@ -160,7 +160,7 @@ function PanelDemo({
 				touch={touch}
 			/>
 			{lastAction !== "" && (
-				<p className="shrink-0 border-t border-line bg-surface-sunken px-row-inset py-2 text-2xs text-fg-subtle">
+				<p className="shrink-0 border-t border-border bg-muted px-3 py-2 text-xs text-faint">
 					Prototype: {lastAction}
 				</p>
 			)}
@@ -180,17 +180,17 @@ function RailHost({
 	children: ReactNode;
 }) {
 	return (
-		<div className="flex h-[860px] w-[1440px] overflow-hidden rounded-lg border border-line bg-canvas">
-			<div className="w-14 shrink-0 border-r border-line bg-surface-sunken" />
-			<div className="w-56 shrink-0 border-r border-line bg-surface-sunken" />
-			<div className="w-80 shrink-0 border-r border-line bg-surface" />
-			<div className="flex min-w-0 flex-1 flex-col bg-surface">
-				<header className="flex h-pane-header shrink-0 items-center border-b border-line px-row-inset">
-					<h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">
+		<div className="flex h-[860px] w-[1440px] overflow-hidden rounded-lg border border-border bg-background">
+			<div className="w-14 shrink-0 border-r border-border bg-muted" />
+			<div className="w-56 shrink-0 border-r border-border bg-muted" />
+			<div className="w-80 shrink-0 border-r border-border bg-card" />
+			<div className="flex min-w-0 flex-1 flex-col bg-card">
+				<header className="flex h-10 shrink-0 items-center border-b border-border px-3">
+					<h1 className="min-w-0 flex-1 truncate text-dense font-semibold text-foreground">
 						{subject}
 					</h1>
 				</header>
-				<p className="px-row-inset py-4 text-sm text-fg-muted">
+				<p className="px-3 py-4 text-dense text-muted-foreground">
 					The message. The panel beside it is the surface under review.
 				</p>
 			</div>
@@ -211,22 +211,22 @@ function DrawerHost({
 	children: ReactNode;
 }) {
 	return (
-		<div className="relative flex h-[860px] w-[900px] overflow-hidden rounded-lg border border-line bg-canvas">
-			<div className="w-72 shrink-0 border-r border-line bg-surface" />
-			<div className="flex min-w-0 flex-1 flex-col bg-surface">
-				<header className="flex h-pane-header shrink-0 items-center border-b border-line px-row-inset">
-					<h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">
+		<div className="relative flex h-[860px] w-[900px] overflow-hidden rounded-lg border border-border bg-background">
+			<div className="w-72 shrink-0 border-r border-border bg-card" />
+			<div className="flex min-w-0 flex-1 flex-col bg-card">
+				<header className="flex h-10 shrink-0 items-center border-b border-border px-3">
+					<h1 className="min-w-0 flex-1 truncate text-dense font-semibold text-foreground">
 						{subject}
 					</h1>
 				</header>
 			</div>
 			<div className="absolute inset-0 bg-black/40" />
-			<aside className="absolute inset-y-0 right-0 flex w-[420px] flex-col border-l border-line bg-surface shadow-2xl">
-				<header className="flex h-pane-header shrink-0 items-center justify-between border-b border-line px-row-inset">
-					<span className="text-sm font-semibold text-fg">Message details</span>
-					<span className="text-2xs text-fg-subtle">
-						the drawer's own close
+			<aside className="absolute inset-y-0 right-0 flex w-[420px] flex-col border-l border-border bg-card shadow-2xl">
+				<header className="flex h-10 shrink-0 items-center justify-between border-b border-border px-3">
+					<span className="text-dense font-semibold text-foreground">
+						Message details
 					</span>
+					<span className="text-xs text-faint">the drawer's own close</span>
 				</header>
 				<div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
 			</aside>
@@ -369,7 +369,7 @@ export const NoCalendarYet = rail(KICKOFF, organiserSender, {
 				You have no calendar yet, so there is nowhere to add this.{" "}
 				<a
 					href="#calendars"
-					className="font-medium text-accent hover:underline"
+					className="font-medium text-primary hover:underline"
 				>
 					Create a calendar
 				</a>

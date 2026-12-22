@@ -190,7 +190,7 @@ export function CalendarGrid({
 	return (
 		<div
 			data-testid="calendar-grid"
-			className={cn("h-full min-h-0 w-full text-fg", className)}
+			className={cn("h-full min-h-0 w-full text-foreground", className)}
 		>
 			<FullCalendar
 				ref={calendarRef}
@@ -271,34 +271,34 @@ export function CalendarGrid({
 					onPickSlot(rangePick(info.startStr, info.endStr, true));
 				}}
 				/* ---- chrome, all of it ours ---- */
-				viewClass="bg-surface"
-				tableClass="border-line"
-				tableHeaderClass="bg-surface"
-				fillerClass="border-line"
-				dayHeaderRowClass="h-pane-header"
+				viewClass="bg-card"
+				tableClass="border-border"
+				tableHeaderClass="bg-card"
+				fillerClass="border-border"
+				dayHeaderRowClass="h-10"
 				dayHeaderClass={(info) =>
 					cn(
-						"border-b border-line bg-surface",
-						info.isToday ? "text-accent" : "text-fg-subtle",
+						"border-b border-border bg-card",
+						info.isToday ? "text-primary" : "text-faint",
 					)
 				}
-				dayHeaderInnerClass="px-1 py-1 text-2xs font-semibold uppercase tracking-wider"
-				dayHeaderDividerClass="border-b border-line"
-				dayCellClass={(info) =>
-					cn("border-line", info.isOther && "bg-surface-sunken")
-				}
+				dayHeaderInnerClass="px-1 py-1 text-xs font-semibold uppercase tracking-wider"
+				dayHeaderDividerClass="border-b border-border"
+				dayCellClass={(info) => cn("border-border", info.isOther && "bg-muted")}
 				dayCellTopInnerClass={(info) =>
 					cn(
-						"px-1 py-0.5 text-2xs tabular-nums",
-						info.isToday ? "font-semibold text-accent" : "text-fg-muted",
+						"px-1 py-0.5 text-xs tabular-nums",
+						info.isToday
+							? "font-semibold text-primary"
+							: "text-muted-foreground",
 					)
 				}
-				dayRowClass="border-line"
-				highlightClass="bg-accent-soft"
-				moreLinkClass="rounded-sm bg-surface-sunken text-2xs font-semibold text-fg-muted hover:bg-line hover:text-fg"
+				dayRowClass="border-border"
+				highlightClass="tint [--c:var(--fabric-primary)]"
+				moreLinkClass="rounded-md bg-muted text-xs font-semibold text-muted-foreground hover:bg-border hover:text-foreground"
 				moreLinkInnerClass="px-1 py-0.5"
-				popoverClass="rounded-lg border border-line bg-surface-raised shadow-xl shadow-black/20"
-				popoverCloseClass="text-fg-subtle hover:text-fg"
+				popoverClass="rounded-lg border border-border bg-popover shadow-xl shadow-black/20"
+				popoverCloseClass="text-faint hover:text-foreground"
 				eventClass={(info) =>
 					cn(
 						calendarEventBodyClasses({

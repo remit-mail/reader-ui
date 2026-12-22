@@ -3,7 +3,7 @@ import { Check, ChevronRight, CircleAlert, Folder } from "../icons.js";
 import { cn } from "../lib/cn.js";
 
 export const FOLDER_ROW_BASE =
-	"flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+	"flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-left text-dense transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 
 export const FOLDER_INDENT_STEP = 14;
 
@@ -26,7 +26,7 @@ export const FolderRowIndent = ({ depth }: { depth: number }) =>
 export const FolderRowSeparator = ({ depth }: { depth: number }) => (
 	<span
 		aria-hidden="true"
-		className="pointer-events-none absolute right-0 bottom-0 h-px bg-line"
+		className="pointer-events-none absolute right-0 bottom-0 h-px bg-border"
 		style={{ left: FOLDER_ROW_TEXT_INSET + depth * FOLDER_INDENT_STEP }}
 	/>
 );
@@ -97,18 +97,18 @@ export const FolderRow = ({
 	const chevron = (
 		<ChevronRight
 			className={cn(
-				"size-4 shrink-0 text-fg-subtle transition-transform",
+				"size-4 shrink-0 text-faint transition-transform",
 				expanded && "rotate-90",
 			)}
 			aria-hidden="true"
 		/>
 	);
 	const icon = (
-		<Folder className="size-4 shrink-0 text-fg-subtle" aria-hidden="true" />
+		<Folder className="size-4 shrink-0 text-faint" aria-hidden="true" />
 	);
 	const count =
 		messageCount === undefined ? null : (
-			<span aria-hidden="true" className="shrink-0 text-2xs text-fg-subtle">
+			<span aria-hidden="true" className="shrink-0 text-xs text-faint">
 				{messageCount} {messageCount === 1 ? "msg" : "msgs"}
 			</span>
 		);
@@ -116,7 +116,7 @@ export const FolderRow = ({
 		<span className="min-w-0 flex-1">
 			<span className="block truncate">{label}</span>
 			{failure && (
-				<span className="flex items-center gap-1 text-2xs text-danger">
+				<span className="flex items-center gap-1 text-xs text-destructive">
 					<CircleAlert className="size-3 shrink-0" aria-hidden="true" />
 					<span className="truncate">{failure}</span>
 				</span>
@@ -163,8 +163,8 @@ export const FolderRow = ({
 				onFocus={onFocus}
 				className={cn(
 					FOLDER_ROW_BASE,
-					"hover:bg-surface-raised active:bg-surface-sunken",
-					current && "text-fg-muted",
+					"hover:bg-muted active:bg-muted",
+					current && "text-muted-foreground",
 				)}
 			>
 				<FolderRowIndent depth={depth} />
@@ -173,10 +173,12 @@ export const FolderRow = ({
 				{name}
 				{count}
 				{current && currentTag && (
-					<span className="shrink-0 text-xs text-fg-muted">{currentTag}</span>
+					<span className="shrink-0 text-xs text-muted-foreground">
+						{currentTag}
+					</span>
 				)}
 				{selected && (
-					<Check className="size-4 shrink-0 text-accent" aria-hidden="true" />
+					<Check className="size-4 shrink-0 text-primary" aria-hidden="true" />
 				)}
 			</button>
 			{actions}

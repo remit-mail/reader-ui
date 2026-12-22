@@ -5,14 +5,14 @@ export interface AppPasswordHintProps {
 
 export function AppPasswordHint({ url }: AppPasswordHintProps) {
 	return (
-		<p className="text-2xs text-fg-subtle">
+		<p className="text-xs text-faint">
 			Stored encrypted, used only to connect to your mail server.{" "}
 			{url ? (
 				<a
 					href={url}
 					target="_blank"
 					rel="noopener noreferrer"
-					className="text-accent underline"
+					className="text-primary underline"
 				>
 					How to create an app password
 				</a>

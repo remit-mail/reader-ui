@@ -27,7 +27,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-const UI_ONLY_UTILITY = ".border-fg-subtle\\/40";
+const UI_ONLY_UTILITY = ".border-faint\\/40";
 const MIN_ROUTE_CHUNKS = 50;
 
 const run = (cmd, args, opts = {}) =>

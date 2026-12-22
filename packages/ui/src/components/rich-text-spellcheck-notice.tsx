@@ -49,8 +49,8 @@ const Row = ({
 		data-testid="spellcheck-notice"
 		className={`flex items-start gap-2 border-t px-3 py-1.5 text-xs ${
 			tone === "danger"
-				? "border-danger/30 bg-danger-soft"
-				: "border-border bg-surface-sunken"
+				? "border-destructive/30 tint [--c:var(--fabric-bad)]"
+				: "border-border bg-muted"
 		}`}
 	>
 		{children}
@@ -86,14 +86,14 @@ export function RichTextSpellcheckNotice({
 	if (standDown) {
 		return (
 			<Row tone="quiet">
-				<p className="min-w-0 flex-1 text-fg-muted">
+				<p className="min-w-0 flex-1 text-muted-foreground">
 					{languageLabel(status.language)} spelling is left to the browser.
 				</p>
 				<button
 					type="button"
 					onClick={onRetry}
 					data-testid="spellcheck-retry"
-					className="shrink-0 font-medium text-accent hover:underline"
+					className="shrink-0 font-medium text-primary hover:underline"
 				>
 					Download again
 				</button>
@@ -105,14 +105,17 @@ export function RichTextSpellcheckNotice({
 		return (
 			<Row tone="danger">
 				<CircleAlert
-					className="mt-0.5 size-3.5 shrink-0 text-danger"
+					className="mt-0.5 size-3.5 shrink-0 text-destructive"
 					aria-hidden
 				/>
 				<div className="min-w-0 flex-1">
-					<p className="font-medium text-danger">
+					<p className="font-medium text-destructive">
 						The {languageLabel(status.language)} dictionary did not load.
 					</p>
-					<p className="mt-0.5 text-fg-muted" data-testid="spellcheck-detail">
+					<p
+						className="mt-0.5 text-muted-foreground"
+						data-testid="spellcheck-detail"
+					>
 						{status.detail}. The browser is still checking your spelling.
 					</p>
 				</div>
@@ -121,7 +124,7 @@ export function RichTextSpellcheckNotice({
 						type="button"
 						onClick={onRetry}
 						data-testid="spellcheck-retry"
-						className="font-medium text-accent hover:underline"
+						className="font-medium text-primary hover:underline"
 					>
 						Try again
 					</button>
@@ -130,7 +133,7 @@ export function RichTextSpellcheckNotice({
 						target="_blank"
 						rel="noreferrer"
 						data-testid="spellcheck-report"
-						className="font-medium text-accent hover:underline"
+						className="font-medium text-primary hover:underline"
 					>
 						Report this
 					</a>
@@ -144,10 +147,10 @@ export function RichTextSpellcheckNotice({
 	return (
 		<Row tone="quiet">
 			<LoaderCircle
-				className="mt-0.5 size-3.5 shrink-0 animate-spin text-fg-subtle"
+				className="mt-0.5 size-3.5 shrink-0 animate-spin text-faint"
 				aria-hidden
 			/>
-			<p className="min-w-0 flex-1 text-fg-muted">
+			<p className="min-w-0 flex-1 text-muted-foreground">
 				Downloading the {languageLabel(status.language)} dictionary
 				{status.bytesTotal > 0 ? ` (${formatByteSize(status.bytesTotal)})` : ""}
 				{"… "}
@@ -159,7 +162,7 @@ export function RichTextSpellcheckNotice({
 				type="button"
 				onClick={onCancel}
 				data-testid="spellcheck-cancel"
-				className="shrink-0 font-medium text-accent hover:underline"
+				className="shrink-0 font-medium text-primary hover:underline"
 			>
 				Cancel
 			</button>

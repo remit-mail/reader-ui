@@ -22,7 +22,7 @@ export interface NavLinkSurfaceProps
 }
 
 const OFFSET_RING =
-	"outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-surface";
+	"outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card";
 
 /** A full-bleed row has no margin to spend on an offset ring. */
 const INSET_RING =
@@ -34,27 +34,27 @@ const variants: Record<
 > = {
 	nav: {
 		base: cn(
-			"flex w-full items-center gap-2 rounded-md px-2 py-1 text-sm transition-colors",
+			"flex w-full items-center gap-2 rounded-md px-2 py-1 text-dense transition-colors",
 			OFFSET_RING,
 		),
-		rest: "text-fg-muted hover:bg-surface hover:text-fg",
-		current: "bg-accent-2-soft font-medium text-accent-2",
+		rest: "text-muted-foreground hover:bg-card hover:text-foreground",
+		current: "tint [--c:var(--fabric-accent)] font-medium",
 	},
 	row: {
 		base: cn(
 			"relative flex w-full items-start text-left transition-colors",
 			INSET_RING,
 		),
-		rest: "hover:bg-surface-sunken",
-		current: "bg-accent-2-soft",
+		rest: "hover:bg-muted",
+		current: "tint [--c:var(--fabric-accent)]",
 	},
 	inline: {
 		base: cn(
-			"rounded-sm underline-offset-2 transition-colors hover:underline",
+			"rounded-md underline-offset-2 transition-colors hover:underline",
 			OFFSET_RING,
 		),
-		rest: "text-accent hover:text-accent-hover",
-		current: "font-medium text-accent",
+		rest: "text-primary hover:text-primary/90",
+		current: "font-medium text-primary",
 	},
 };
 

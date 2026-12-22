@@ -133,7 +133,9 @@ export function AccountFilters({
 
 	return (
 		<section className="space-y-2">
-			<h2 className="text-sm font-semibold text-fg">{account.email}</h2>
+			<h2 className="text-dense font-semibold text-foreground">
+				{account.email}
+			</h2>
 			{editingFilter && (
 				<FilterEditorSurface
 					accountId={accountId}
@@ -147,7 +149,7 @@ export function AccountFilters({
 			{isPending ? (
 				// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on loading skeleton provides useful context for assistive tech
 				<div
-					className="h-16 animate-pulse rounded-md border border-line bg-surface"
+					className="h-16 animate-pulse rounded-md border border-border bg-card"
 					aria-busy="true"
 					aria-label={`Loading filters for ${account.email}`}
 				/>
@@ -235,7 +237,7 @@ function FiltersSettings() {
 			{isPending ? (
 				// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on loading skeleton provides useful context for assistive tech
 				<div
-					className="h-24 animate-pulse rounded-sm border border-line bg-surface"
+					className="h-24 animate-pulse rounded-md border border-border bg-card"
 					aria-busy="true"
 					aria-label="Loading accounts"
 				/>
@@ -248,7 +250,9 @@ function FiltersSettings() {
 					}}
 				/>
 			) : config.accounts.length === 0 ? (
-				<p className="py-12 text-sm text-fg-muted">No accounts configured.</p>
+				<p className="py-12 text-dense text-muted-foreground">
+					No accounts configured.
+				</p>
 			) : (
 				<div className="space-y-8">
 					{config.accounts.map((account) => (

@@ -10,7 +10,7 @@
 	"dir": "ltr",
 	"categories": ["productivity"],
 	"background_color": "#f5f5bd",
-	"theme_color": "#0c1d23",
+	"theme_color": "#111318",
 	"icons": [
 		{
 			"src": "/icons/icon-192.png",

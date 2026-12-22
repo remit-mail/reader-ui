@@ -43,7 +43,7 @@ export function AppTopBar({
 			className={cn(
 				// min-h, not a fixed height: the search field grows when its chips
 				// wrap onto a second line.
-				"flex min-h-pane-header w-full shrink-0 items-center gap-2 border-b border-line bg-canvas px-row-inset py-1",
+				"flex min-h-10 w-full shrink-0 items-center gap-2 border-b border-border bg-background px-3 py-1",
 				className,
 			)}
 		>

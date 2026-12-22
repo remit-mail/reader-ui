@@ -70,7 +70,7 @@ function TestOutcome({
 		return (
 			<Banner tone="success" variant="soft">
 				<p className="font-medium">Test passed in {result.latencyMs} ms</p>
-				<p className="mt-0.5 text-fg-muted">
+				<p className="mt-0.5 text-muted-foreground">
 					Sample message labelled {result.label},{" "}
 					{Math.round(result.confidence * 100)}% confident.
 				</p>
@@ -82,7 +82,7 @@ function TestOutcome({
 	return (
 		<Banner tone="danger" variant="soft">
 			<p className="font-medium">{headline}</p>
-			<p className="mt-0.5 break-words text-fg-muted">
+			<p className="mt-0.5 break-words text-muted-foreground">
 				{result.fix} Nothing changed: classification stays as it was.
 			</p>
 			<p className="flex flex-wrap items-center gap-x-4">
@@ -90,7 +90,7 @@ function TestOutcome({
 					<button
 						type="button"
 						onClick={() => onFix(field)}
-						className="inline-flex min-h-11 items-center font-medium text-accent hover:underline"
+						className="inline-flex min-h-11 items-center font-medium text-primary hover:underline"
 					>
 						{FIELD_FIX_LABEL[field]}
 					</button>
@@ -320,14 +320,16 @@ function PresetForm({ preset, settings, onAnnounce }: PresetFormProps) {
 			}
 			{keyInUse && !replacing && (
 				<div>
-					<p className="mb-1 text-xs font-medium text-fg-muted">API key</p>
+					<p className="mb-1 text-xs font-medium text-muted-foreground">
+						API key
+					</p>
 					<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
 						{keyInherited ? (
 							<span
 								className={
 									invalid("ApiKey")
-										? "text-sm text-danger"
-										: "text-sm text-fg-muted"
+										? "text-dense text-destructive"
+										: "text-dense text-muted-foreground"
 								}
 							>
 								provided by the deployment
@@ -335,7 +337,9 @@ function PresetForm({ preset, settings, onAnnounce }: PresetFormProps) {
 						) : (
 							<span
 								className={
-									invalid("ApiKey") ? "text-sm text-danger" : "text-sm text-fg"
+									invalid("ApiKey")
+										? "text-dense text-destructive"
+										: "text-dense text-foreground"
 								}
 							>
 								set
@@ -422,7 +426,10 @@ function PresetForm({ preset, settings, onAnnounce }: PresetFormProps) {
 					{test.isPending ? "Testing…" : "Test connection"}
 				</Button>
 			</div>
-			<p aria-live="polite" className="text-sm text-fg-muted empty:hidden">
+			<p
+				aria-live="polite"
+				className="text-dense text-muted-foreground empty:hidden"
+			>
 				{test.isPending ? `Sending one sample message to ${preset.label}` : ""}
 			</p>
 			{testResult && (
@@ -486,7 +493,7 @@ export function ProviderCard({
 	return (
 		<section className="space-y-4">
 			<div className="flex min-h-11 items-center gap-3">
-				<h2 className="flex-1 text-xs font-semibold uppercase tracking-wider text-fg-subtle">
+				<h2 className="flex-1 text-xs font-semibold uppercase tracking-wider text-faint">
 					Provider
 				</h2>
 				{hasSavedProvider(settings) && (
@@ -536,7 +543,7 @@ export function ProviderCard({
 				</Select>
 			</Field>
 			{from && (
-				<p className="text-sm text-warning">
+				<p className="text-dense text-warning">
 					Saving switches from {from.label}
 					{settingsSources(settings).sources?.apiKey ===
 					ClassificationValueSource.Saved

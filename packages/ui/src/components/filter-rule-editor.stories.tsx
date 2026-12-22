@@ -30,7 +30,7 @@ const meta: Meta<typeof FilterRuleEditor> = {
 	parameters: { layout: "padded" },
 	decorators: [
 		(Story) => (
-			<div className="mx-auto max-w-md rounded-xl border border-line bg-surface">
+			<div className="mx-auto max-w-md rounded-xl border border-border bg-card">
 				<Story />
 			</div>
 		),

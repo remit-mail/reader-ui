@@ -14,24 +14,27 @@ interface CognitoShellProps {
 	children: ReactNode;
 }
 
-const REMIT_FONT =
-	'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+/* Fabric's sans stack, spelled out because Amplify copies it into its own
+   variables, where `inherit` would pick up Amplify's default font. */
+const FONT = '"Inter Variable", ui-sans-serif, system-ui, sans-serif';
 
 const cssVar = (name: string): string => `var(${name})`;
 
-/* remit-ui semantic vars (tokens.css declares these on :root / .dark).
+/* Fabric's semantic vars (tokens.css declares these on :root).
    We reference the raw vars — not the Tailwind `--color-*` aliases —
    because the `@theme inline` block inlines those into utilities rather
    than guaranteeing them as custom properties. */
-const BRAND = cssVar("--accent");
-const BRAND_HOVER = cssVar("--accent-hover");
-const BRAND_SOFT = cssVar("--accent-soft");
-const BRAND_FG = cssVar("--accent-fg");
-const CARD_BG = cssVar("--surface");
-const CARD_FG = cssVar("--fg");
-const PAGE_BG = cssVar("--surface-sunken");
-const MUTED_FG = cssVar("--fg-muted");
-const BORDER = cssVar("--line");
+const BRAND = cssVar("--primary");
+const BRAND_HOVER = "color-mix(in srgb, var(--primary) 90%, transparent)";
+const BRAND_SOFT =
+	"color-mix(in srgb, var(--fabric-primary) var(--fabric-tint), var(--fabric-surface))";
+const BRAND_FG = cssVar("--primary-foreground");
+const CARD_BG = cssVar("--card");
+const CARD_FG = cssVar("--foreground");
+const PAGE_BG = cssVar("--muted");
+const MUTED_FG = cssVar("--muted-foreground");
+const BORDER = cssVar("--border");
+const INPUT_BORDER = cssVar("--input");
 
 const remitTheme = createTheme({
 	name: "remit",
@@ -70,17 +73,17 @@ const remitTheme = createTheme({
 		},
 		fonts: {
 			default: {
-				variable: { value: REMIT_FONT },
-				static: { value: REMIT_FONT },
+				variable: { value: FONT },
+				static: { value: FONT },
 			},
 		},
 		radii: {
-			/* Literal values from the remit-ui radius scale (2/3/5/7/10px).
+			/* Literal values from the Fabric radius scale (5/7/11/15px).
 			   Tailwind's `@theme inline` only emits theme variables that are
 			   referenced from compiled CSS — var(--radius-*) lookups from
 			   this JS theme object are invisible to its scanner, so they
 			   would resolve to nothing at runtime. */
-			small: { value: "3px" },
+			small: { value: "5px" },
 			medium: { value: "5px" },
 			large: { value: "7px" },
 		},
@@ -138,7 +141,7 @@ const remitTheme = createTheme({
 			},
 			fieldcontrol: {
 				color: { value: CARD_FG },
-				borderColor: { value: BORDER },
+				borderColor: { value: INPUT_BORDER },
 				_focus: {
 					borderColor: { value: BRAND },
 					boxShadow: { value: `0 0 0 2px ${BRAND}` },

@@ -47,7 +47,7 @@ export function IntelligenceToggle({
 			aria-pressed={open}
 			disabled={!enabled}
 			onClick={onToggle}
-			className={cn(open && "bg-accent-2-soft text-accent-2", className)}
+			className={cn(open && "tint [--c:var(--fabric-accent)]", className)}
 		/>
 	);
 }

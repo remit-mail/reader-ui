@@ -51,7 +51,7 @@ export interface MessageRowProps {
 	active?: boolean;
 	/**
 	 * Roving keyboard focus cursor (#429). Distinct from `active`: a
-	 * focused-but-not-open row shows the left accent rail; the open row shows the
+	 * focused-but-not-open row shows the left primary rail; the open row shows the
 	 * full highlight. Both can be true.
 	 */
 	focused?: boolean;
@@ -213,8 +213,8 @@ const MessageRowComponent = ({
 		density === "compact"
 			? compactRowClass({ active, focused })
 			: cn("group", comfortableRowClass({ active, focused })),
-		"outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset",
-		isChecked && "bg-accent-soft",
+		"outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset",
+		isChecked && "tint [--c:var(--fabric-primary)]",
 		// Long-press enters selection mode; without these, Android Chrome opens
 		// the link context menu / starts text selection and iOS Safari fires the
 		// callout, racing the app's handler. useLongPress suppresses the

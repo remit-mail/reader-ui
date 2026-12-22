@@ -32,7 +32,7 @@ function SlotSettings() {
 			{slot ? (
 				<slot.Component />
 			) : (
-				<div className="space-y-3 text-sm text-fg-muted">
+				<div className="space-y-3 text-dense text-muted-foreground">
 					<p>This settings section doesn't exist.</p>
 					<NavLink to="/settings" variant="inline">
 						Back to settings

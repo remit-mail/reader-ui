@@ -155,7 +155,7 @@ export const SignInForm = ({ notice: initialNotice }: SignInFormProps) => {
 				<AuthHero />
 				<form
 					onSubmit={submit}
-					className="mt-6 flex flex-col gap-4 rounded-lg border border-line bg-surface p-7 shadow-lg"
+					className="mt-6 flex flex-col gap-4 rounded-lg border border-border bg-card p-7 shadow-lg"
 				>
 					{notice && <NoticeBanner key={notice} notice={notice} />}
 
@@ -188,8 +188,8 @@ export const SignInForm = ({ notice: initialNotice }: SignInFormProps) => {
 					{error && <Banner tone="danger">{error}</Banner>}
 
 					{activeMode === "signUp" && (
-						<div className="flex flex-col gap-1 text-sm">
-							<label htmlFor="ba-name" className="text-fg-muted">
+						<div className="flex flex-col gap-1 text-dense">
+							<label htmlFor="ba-name" className="text-muted-foreground">
 								Name
 							</label>
 							<Input
@@ -204,8 +204,8 @@ export const SignInForm = ({ notice: initialNotice }: SignInFormProps) => {
 						</div>
 					)}
 
-					<div className="flex flex-col gap-1 text-sm">
-						<label htmlFor="ba-email" className="text-fg-muted">
+					<div className="flex flex-col gap-1 text-dense">
+						<label htmlFor="ba-email" className="text-muted-foreground">
 							Email
 						</label>
 						<Input
@@ -220,8 +220,8 @@ export const SignInForm = ({ notice: initialNotice }: SignInFormProps) => {
 						/>
 					</div>
 
-					<div className="flex flex-col gap-1 text-sm">
-						<label htmlFor="ba-password" className="text-fg-muted">
+					<div className="flex flex-col gap-1 text-dense">
+						<label htmlFor="ba-password" className="text-muted-foreground">
 							Password
 						</label>
 						<PasswordInput

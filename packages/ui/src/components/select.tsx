@@ -22,20 +22,20 @@ export function Select({
 	return (
 		<div
 			className={cn(
-				"relative flex h-9 items-center gap-2 rounded-md border border-line bg-surface-sunken pl-3 text-sm",
-				"focus-within:border-line-strong focus-within:ring-2 focus-within:ring-ring/30 transition-colors",
+				"relative flex h-9 items-center gap-2 rounded-md border border-border bg-muted pl-3 text-dense",
+				"focus-within:border-input focus-within:ring-2 focus-within:ring-ring/30 transition-colors",
 				className,
 			)}
 		>
-			{icon && <span className="shrink-0 text-fg-subtle">{icon}</span>}
+			{icon && <span className="shrink-0 text-faint">{icon}</span>}
 			<select
 				ref={ref}
-				className="min-w-0 flex-1 appearance-none bg-transparent py-0 pr-8 text-fg outline-none"
+				className="min-w-0 flex-1 appearance-none bg-transparent py-0 pr-8 text-foreground outline-none"
 				{...props}
 			>
 				{children}
 			</select>
-			<ChevronDown className="pointer-events-none absolute right-2.5 size-4 text-fg-subtle" />
+			<ChevronDown className="pointer-events-none absolute right-2.5 size-4 text-faint" />
 		</div>
 	);
 }

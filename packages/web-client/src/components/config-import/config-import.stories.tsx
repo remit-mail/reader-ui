@@ -297,7 +297,7 @@ export const CredentialsOverviewComplete: Story = {
 /** The same account rows as they read in Settings, outside the wizard. */
 export const AccountsNeedingCredentialsInSettings: Story = {
 	render: () => (
-		<div className="min-h-dvh bg-canvas p-6 font-sans">
+		<div className="min-h-dvh bg-background p-6 font-sans">
 			<div className="max-w-2xl">
 				<AccountCredentialsList accounts={accountsOneFailed} />
 			</div>
@@ -315,7 +315,7 @@ const passwordStepProps = {
 	password: "",
 	continueLabel: "Test and continue",
 	notice: (
-		<div className="flex items-center gap-2 text-xs text-fg-muted">
+		<div className="flex items-center gap-2 text-xs text-muted-foreground">
 			<Server className="size-3.5" />
 			Server settings came from the config file — edit them in Settings if they
 			are wrong.
@@ -448,7 +448,7 @@ export const NothingLandedImport: Story = {
 /** Settings → Advanced: the export half of the pair. */
 export const ExportCard: Story = {
 	render: () => (
-		<div className="min-h-dvh bg-canvas p-6 font-sans">
+		<div className="min-h-dvh bg-background p-6 font-sans">
 			<ConfigExportCard fileName="reader-config.2026-08-28.json" />
 		</div>
 	),
@@ -457,7 +457,7 @@ export const ExportCard: Story = {
 /** The export is being read; the button says so rather than going quiet. */
 export const ExportCardDownloading: Story = {
 	render: () => (
-		<div className="min-h-dvh bg-canvas p-6 font-sans">
+		<div className="min-h-dvh bg-background p-6 font-sans">
 			<ConfigExportCard
 				fileName="reader-config.2026-08-28.json"
 				state="downloading"
@@ -469,7 +469,7 @@ export const ExportCardDownloading: Story = {
 /** The export failed — a dead download button would be the worse outcome. */
 export const ExportCardFailed: Story = {
 	render: () => (
-		<div className="min-h-dvh bg-canvas p-6 font-sans">
+		<div className="min-h-dvh bg-background p-6 font-sans">
 			<ConfigExportCard
 				fileName="reader-config.2026-08-28.json"
 				state="failed"

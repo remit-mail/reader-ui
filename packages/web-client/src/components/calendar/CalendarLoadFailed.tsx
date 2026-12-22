@@ -22,22 +22,24 @@ export function CalendarLoadFailed({
 			role="alert"
 			className={
 				compact
-					? "flex flex-col gap-2 rounded-md border border-danger/40 bg-danger-soft p-3 text-sm"
+					? "flex flex-col gap-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] p-3 text-dense text-foreground"
 					: "flex h-full flex-col items-center justify-center gap-3 p-8 text-center"
 			}
 		>
 			{!compact && (
-				<CircleAlert className="size-8 text-danger" aria-hidden="true" />
+				<CircleAlert className="size-8 text-destructive" aria-hidden="true" />
 			)}
 			<div>
-				<p className="font-medium text-danger">{title}</p>
-				<p className="mt-1 break-words text-sm text-fg-muted">{message}</p>
+				<p className="font-medium text-destructive">{title}</p>
+				<p className="mt-1 break-words text-dense text-muted-foreground">
+					{message}
+				</p>
 			</div>
 			<div className="flex items-center gap-3">
 				<button
 					type="button"
 					onClick={onRetry}
-					className="inline-flex items-center rounded-md border border-line bg-canvas px-3 py-1.5 text-sm font-medium hover:bg-surface-raised"
+					className="inline-flex items-center rounded-md border border-border bg-background px-3 py-1.5 text-dense font-medium hover:bg-muted"
 				>
 					Retry
 				</button>
@@ -45,7 +47,7 @@ export function CalendarLoadFailed({
 					href={calendarEventReportHref(`${title}: ${message}`)}
 					target="_blank"
 					rel="noreferrer"
-					className="text-sm font-medium text-accent hover:underline"
+					className="text-dense font-medium text-primary hover:underline"
 				>
 					Report an issue
 				</a>

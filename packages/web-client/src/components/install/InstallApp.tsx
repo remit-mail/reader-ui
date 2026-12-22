@@ -36,8 +36,8 @@ export function InstallSettings() {
 	const { t } = useTranslation("common", { useSuspense: false });
 	if (!state?.dismissed) return null;
 	return (
-		<div className="space-y-2 border-b border-line pb-4 mb-4">
-			<p className="text-sm text-fg-muted">
+		<div className="space-y-2 border-b border-border pb-4 mb-4">
+			<p className="text-dense text-muted-foreground">
 				{t("install.hidden", "The install option is hidden on this device.")}
 			</p>
 			<Button variant="secondary" onClick={state.restore}>

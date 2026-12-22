@@ -84,14 +84,18 @@ const AttachControl = ({
 const SaveStateIndicator = ({ save }: { save: ComposeSaveState }) => {
 	if (save.status === "saving") {
 		return (
-			<output className="animate-pulse text-xs text-fg-muted">Saving...</output>
+			<output className="animate-pulse text-xs text-muted-foreground">
+				Saving...
+			</output>
 		);
 	}
 	if (save.status === "saved") {
-		return <output className="text-xs text-fg-muted">Draft saved</output>;
+		return (
+			<output className="text-xs text-muted-foreground">Draft saved</output>
+		);
 	}
 	if (save.status === "error") {
-		return <output className="text-xs text-danger">Save failed</output>;
+		return <output className="text-xs text-destructive">Save failed</output>;
 	}
 	if (save.status === "unsaved") {
 		return (
@@ -119,7 +123,7 @@ export function ComposeActionBar({
 	const blockedReason = send.status === "blocked" ? send.reason : undefined;
 
 	return (
-		<div className="flex items-center justify-between border-t border-line px-3 py-2">
+		<div className="flex items-center justify-between border-t border-border px-3 py-2">
 			<div className="flex min-w-0 items-center gap-3">
 				<Button
 					variant="primary"
@@ -154,7 +158,7 @@ export function ComposeActionBar({
 				size="md"
 				aria-busy={sending}
 				aria-label="Discard"
-				className="min-h-11 min-w-11 px-2 hover:text-danger"
+				className="min-h-11 min-w-11 px-2 hover:text-destructive"
 				icon={<Trash className="size-4" />}
 				onClick={() => {
 					if (sending) return;

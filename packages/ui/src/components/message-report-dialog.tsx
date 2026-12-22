@@ -29,18 +29,20 @@ export function MessageReportDialog({
 	return (
 		<Dialog open onClose={onClose} title="Report this message">
 			<div className="flex max-h-[80vh] flex-col">
-				<header className="space-y-1 border-b border-line px-4 py-3">
-					<h3 className="text-sm font-semibold text-fg">Report this message</h3>
-					<p className="text-xs text-fg-muted">
+				<header className="space-y-1 border-b border-border px-4 py-3">
+					<h3 className="text-dense font-semibold text-foreground">
+						Report this message
+					</h3>
+					<p className="text-xs text-muted-foreground">
 						This is everything the report contains. It describes what went wrong
 						with the message — never its contents, addresses, subject,
 						attachment names, folder name, or the parser's own error text.
 					</p>
 				</header>
-				<pre className="flex-1 overflow-auto bg-surface-sunken px-4 py-3 text-2xs leading-relaxed whitespace-pre-wrap text-fg-muted">
+				<pre className="flex-1 overflow-auto bg-muted px-4 py-3 text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
 					{report}
 				</pre>
-				<footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-4 py-3">
+				<footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-3">
 					<Button variant="ghost" size="sm" onClick={onClose}>
 						Cancel
 					</Button>

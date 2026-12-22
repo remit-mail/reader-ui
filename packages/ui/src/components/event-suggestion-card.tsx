@@ -139,21 +139,23 @@ export function EventSuggestionCard({
 		<article
 			aria-label={suggestion.title}
 			className={cn(
-				"flex flex-col gap-2 rounded-lg border border-dashed border-line-strong bg-surface-sunken p-3",
+				"flex flex-col gap-2 rounded-lg border border-dashed border-input bg-muted p-3",
 				className,
 			)}
 		>
 			<div className="flex items-start gap-2">
 				<span className="min-w-0 flex-1">
-					<span className="block text-2xs uppercase tracking-wider text-fg-subtle">
+					<span className="block text-xs uppercase tracking-wider text-faint">
 						Suggested from mail · {confidenceText(suggestion.confidence)}
 					</span>
-					<span className="block truncate text-sm font-medium text-fg">
+					<span className="block truncate text-dense font-medium text-foreground">
 						{suggestion.title}
 					</span>
-					<span className="block text-xs text-fg-muted">{whenText}</span>
+					<span className="block text-xs text-muted-foreground">
+						{whenText}
+					</span>
 					{suggestion.location !== "" && (
-						<span className="block truncate text-xs text-fg-muted">
+						<span className="block truncate text-xs text-muted-foreground">
 							{suggestion.location}
 						</span>
 					)}
@@ -164,7 +166,7 @@ export function EventSuggestionCard({
 					onClick={onDismiss}
 					disabled={busy}
 					className={cn(
-						"flex shrink-0 items-center justify-center rounded-md text-fg-subtle outline-none hover:bg-surface hover:text-fg focus-visible:ring-2 focus-visible:ring-ring",
+						"flex shrink-0 items-center justify-center rounded-md text-faint outline-none hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
 						touch ? "size-11" : "size-7",
 					)}
 				>
@@ -173,7 +175,7 @@ export function EventSuggestionCard({
 			</div>
 
 			{suggestion.ambiguity !== "" && (
-				<p className="flex items-start gap-1.5 text-2xs text-warning">
+				<p className="flex items-start gap-1.5 text-xs text-warning">
 					<TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden />
 					{suggestion.ambiguity}
 				</p>
@@ -183,13 +185,13 @@ export function EventSuggestionCard({
 				<button
 					type="button"
 					onClick={onOpenThread}
-					className="flex w-full min-w-0 items-center gap-1.5 rounded-sm text-left text-2xs text-accent-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+					className="flex w-full min-w-0 items-center gap-1.5 rounded-md text-left text-xs text-link outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
 				>
 					<Mail className="size-3 shrink-0" />
 					<span className="truncate">{mailLine(suggestion)}</span>
 				</button>
 			) : (
-				<p className="flex w-full min-w-0 items-center gap-1.5 text-2xs text-fg-subtle">
+				<p className="flex w-full min-w-0 items-center gap-1.5 text-xs text-faint">
 					<Mail className="size-3 shrink-0" />
 					<span className="truncate">{mailLine(suggestion)}</span>
 				</p>
@@ -197,7 +199,7 @@ export function EventSuggestionCard({
 
 			{suggestion.zoneOptions && (
 				<div className="flex flex-col gap-1.5 rounded-md border border-warning/40 p-2">
-					<p className="flex items-center gap-1.5 text-2xs font-semibold text-warning">
+					<p className="flex items-center gap-1.5 text-xs font-semibold text-warning">
 						<Globe className="size-3 shrink-0" aria-hidden />
 						Which clock is this on?
 					</p>
@@ -211,16 +213,14 @@ export function EventSuggestionCard({
 								"rounded-md border px-2 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
 								touch && "min-h-11",
 								choice === option.timeZone
-									? "border-accent bg-accent-soft"
-									: "border-line bg-surface hover:border-line-strong",
+									? "border-primary tint [--c:var(--fabric-primary)]"
+									: "border-border bg-card hover:border-input",
 							)}
 						>
-							<span className="block text-xs font-medium text-fg">
+							<span className="block text-xs font-medium text-foreground">
 								{option.label}
 							</span>
-							<span className="block text-2xs text-fg-subtle">
-								{option.note}
-							</span>
+							<span className="block text-xs text-faint">{option.note}</span>
 						</button>
 					))}
 				</div>
@@ -231,7 +231,7 @@ export function EventSuggestionCard({
 					id={reasonId}
 					reason={settlement.reason}
 					nudged={nudged}
-					className="text-2xs text-warning"
+					className="text-xs text-warning"
 				/>
 			)}
 

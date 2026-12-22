@@ -59,7 +59,7 @@ const primaryAction = (mounted: DomHarness): string => {
 const ticked = (mounted: DomHarness): number => {
 	const body = mounted.query("[data-testid=wizard-body]");
 	assert.ok(body, "the step renders a report body");
-	return body.querySelectorAll('[class*="bg-positive"]').length;
+	return body.querySelectorAll('[class*="bg-success"]').length;
 };
 
 describe("the screen for an import that stopped", () => {

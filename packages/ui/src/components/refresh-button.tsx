@@ -52,9 +52,9 @@ export function RefreshButton({
 	const succeeded = state === "success";
 
 	const icon = failed ? (
-		<CircleAlert className="size-4 text-danger" />
+		<CircleAlert className="size-4 text-destructive" />
 	) : succeeded ? (
-		<CircleCheckBig className="size-4 text-positive" />
+		<CircleCheckBig className="size-4 text-success" />
 	) : (
 		<RefreshCw className={cn("size-4", busy && "animate-spin")} />
 	);
@@ -85,7 +85,7 @@ export function RefreshButton({
 			{state === "idle" && hasUpdate && (
 				<span
 					aria-hidden="true"
-					className="absolute right-1 top-1 size-1.5 rounded-full bg-accent-2"
+					className="absolute right-1 top-1 size-1.5 rounded-full bg-link"
 				/>
 			)}
 		</div>

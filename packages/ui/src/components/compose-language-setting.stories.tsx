@@ -6,7 +6,7 @@ import { ComposeLanguageSetting } from "./compose-language-setting.js";
 const Setting = ({ initial = ["nl", "en"] }: { initial?: string[] }) => {
 	const [languages, setLanguages] = useState(initial);
 	return (
-		<div className="w-[420px] rounded-md border border-line bg-canvas p-4">
+		<div className="w-[420px] rounded-md border border-border bg-background p-4">
 			<ComposeLanguageSetting value={languages} onChange={setLanguages} />
 		</div>
 	);

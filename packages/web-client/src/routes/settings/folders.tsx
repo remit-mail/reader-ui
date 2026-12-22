@@ -125,7 +125,7 @@ function AccountFolders({ account }: { account: RemitImapAccountResponse }) {
 		return (
 			// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on loading skeleton provides useful context for assistive tech
 			<div
-				className="h-24 animate-pulse rounded-sm border border-line bg-surface"
+				className="h-24 animate-pulse rounded-md border border-border bg-card"
 				aria-busy="true"
 				aria-label={`Loading folders for ${account.email}`}
 			/>
@@ -189,10 +189,10 @@ function AccountFolders({ account }: { account: RemitImapAccountResponse }) {
 				onRename={handleRename}
 			/>
 			<section className="space-y-1.5">
-				<h3 className="text-sm font-semibold text-fg">
+				<h3 className="text-dense font-semibold text-foreground">
 					Your folders — {account.email}
 				</h3>
-				<div className="flex h-[28rem] flex-col overflow-hidden rounded-sm border border-line bg-surface">
+				<div className="flex h-[28rem] flex-col overflow-hidden rounded-md border border-border bg-card">
 					<FolderManager
 						folders={folders}
 						delimiter={mailboxes[0]?.hierarchyDelimiter ?? "/"}
@@ -291,7 +291,7 @@ function FoldersSettings() {
 			{isPending ? (
 				// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on loading skeleton provides useful context for assistive tech
 				<div
-					className="h-24 animate-pulse rounded-sm border border-line bg-surface"
+					className="h-24 animate-pulse rounded-md border border-border bg-card"
 					aria-busy="true"
 					aria-label="Loading accounts"
 				/>
@@ -304,7 +304,9 @@ function FoldersSettings() {
 					}}
 				/>
 			) : config.accounts.length === 0 ? (
-				<p className="py-12 text-sm text-fg-muted">No accounts configured.</p>
+				<p className="py-12 text-dense text-muted-foreground">
+					No accounts configured.
+				</p>
 			) : (
 				<div className="space-y-8">
 					{config.accounts.map((account) => (

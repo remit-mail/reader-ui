@@ -119,7 +119,7 @@ export const WithTheHostsGuestList: Story = {
 	args: {
 		...base,
 		guests: (
-			<ul className="flex flex-col gap-0.5 text-xs text-fg-muted">
+			<ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
 				<li>Priya Natarajan — organiser</li>
 				<li>Marcus Webb — coming</li>
 				<li>Dana Okafor — no reply</li>

@@ -126,8 +126,8 @@ export function MobileSearchView({
 	);
 
 	return (
-		<article className="flex h-full w-full min-w-0 flex-col bg-canvas">
-			<header className="flex h-pane-header shrink-0 items-center gap-2 border-b border-line bg-surface px-row-inset">
+		<article className="flex h-full w-full min-w-0 flex-col bg-background">
+			<header className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
 				<div className="min-w-0 flex-1">
 					<SearchBar
 						value={value}

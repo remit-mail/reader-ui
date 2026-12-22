@@ -1299,7 +1299,7 @@ export const MessageList = ({
 								data-index={virtualRow.index}
 								ref={virtualizer.measureElement}
 								className={cn(
-									"absolute left-0 top-0 w-full border-b border-line",
+									"absolute left-0 top-0 w-full border-b border-border",
 									// A chunked/escalated delete keeps every targeted row
 									// checked, dimmed and untappable for the whole run (issue
 									// #92) — the number in the bar and the rows underneath

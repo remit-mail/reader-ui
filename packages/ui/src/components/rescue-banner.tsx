@@ -26,13 +26,13 @@ export function RescueBanner({
 	return (
 		<Banner tone="info" variant="soft" onDismiss={onDismiss}>
 			<div className="flex flex-col gap-2">
-				<p className="flex items-start gap-2 text-sm text-fg">
+				<p className="flex items-start gap-2 text-dense text-foreground">
 					<ShieldCheck
-						className="mt-0.5 size-4 shrink-0 text-positive"
+						className="mt-0.5 size-4 shrink-0 text-success"
 						aria-hidden
 					/>
 					<span>
-						<span className="font-semibold text-fg">{`${count} ${plural(count)} here`}</span>{" "}
+						<span className="font-semibold text-foreground">{`${count} ${plural(count)} here`}</span>{" "}
 						may not be spam — they're from senders we can verify.
 					</span>
 				</p>

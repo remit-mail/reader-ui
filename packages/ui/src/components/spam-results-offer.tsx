@@ -48,13 +48,13 @@ export function SpamResultsOffer({
 		<Banner
 			tone="info"
 			variant="soft"
-			className="items-center justify-between gap-3 rounded-none border-b border-line"
+			className="items-center justify-between gap-3 rounded-none border-b border-border"
 		>
 			<div className="flex items-center justify-between gap-3">
-				<p className="min-w-0 text-xs text-fg-muted">
+				<p className="min-w-0 text-xs text-muted-foreground">
 					{count.kind === "exact" ? (
 						<>
-							<span className="font-semibold text-fg tabular-nums">
+							<span className="font-semibold text-foreground tabular-nums">
 								{count.value.toLocaleString()}
 							</span>{" "}
 							{`${plural(count.value)} from Spam`}
@@ -67,7 +67,7 @@ export function SpamResultsOffer({
 					variant="ghost"
 					size="sm"
 					onClick={onScopeToSpam}
-					className="shrink-0 text-accent"
+					className="shrink-0 text-primary"
 				>
 					Go to Spam
 				</Button>

@@ -57,7 +57,7 @@ function UnrunnableNotice({
 			<p className="font-medium">
 				Classification cannot run without {UNRUNNABLE_PIECE[settings.reason]}
 			</p>
-			<p className="mt-0.5 text-fg-muted">
+			<p className="mt-0.5 text-muted-foreground">
 				Add {UNRUNNABLE_PIECE[settings.reason]} below and save. Until then,
 				built-in rules label your mail.
 			</p>
@@ -108,11 +108,11 @@ function UsageRows({
 					key={usage.accountId}
 					className="flex flex-wrap items-baseline justify-between gap-x-3"
 				>
-					<dt className="min-w-0 truncate text-sm text-fg">
+					<dt className="min-w-0 truncate text-dense text-foreground">
 						{nameOf(usage.accountId)}
 					</dt>
-					<dd className="text-right text-sm text-fg-muted">
-						<span className="text-fg">
+					<dd className="text-right text-dense text-muted-foreground">
+						<span className="text-foreground">
 							{usage.calls} / {usage.dailyLimit} calls
 						</span>{" "}
 						<span className="text-xs">
@@ -147,7 +147,7 @@ function CapBanner({
 			<p className="font-medium">
 				{names} reached the daily limit of {first.dailyLimit} calls
 			</p>
-			<p className="mt-0.5 text-fg-muted">
+			<p className="mt-0.5 text-muted-foreground">
 				{capped.length === 1 ? "Its" : "Their"} new mail uses built-in rules
 				until {resetTime(first.resetsAt)}.
 			</p>
@@ -193,16 +193,16 @@ function StatusCard({
 		<section aria-labelledby={`${ids}-title`} className="space-y-3">
 			<h2
 				id={`${ids}-title`}
-				className="text-xs font-semibold uppercase tracking-wider text-fg-subtle"
+				className="text-xs font-semibold uppercase tracking-wider text-faint"
 			>
 				Status
 			</h2>
 			<div className="flex min-h-11 items-center gap-3">
 				<span className="flex min-w-0 flex-1 flex-col">
-					<span id={`${ids}-label`} className="text-sm text-fg">
+					<span id={`${ids}-label`} className="text-dense text-foreground">
 						Use the model
 					</span>
-					<span id={`${ids}-note`} className="text-xs text-fg-subtle">
+					<span id={`${ids}-note`} className="text-xs text-faint">
 						{switchNote(settings)}
 					</span>
 				</span>
@@ -254,7 +254,7 @@ function LoadingSkeleton() {
 	return (
 		// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on a loading skeleton is what assistive tech has to go on
 		<div
-			className="h-48 animate-pulse rounded-sm border border-line bg-surface"
+			className="h-48 animate-pulse rounded-md border border-border bg-card"
 			aria-busy="true"
 			aria-label="Loading mail classification settings"
 		/>
@@ -322,7 +322,7 @@ export function ClassificationPanel() {
 					onAnnounce={setAnnouncement}
 				/>
 			)}
-			<p aria-live="polite" className="text-sm text-fg-muted">
+			<p aria-live="polite" className="text-dense text-muted-foreground">
 				{announcement}
 			</p>
 		</div>

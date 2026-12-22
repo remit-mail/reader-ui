@@ -63,18 +63,18 @@ export interface SpamVerdictPanelProps {
 	onNotSpam: () => void;
 }
 
-const LINK = "text-accent-2 hover:underline";
+const LINK = "text-link hover:underline";
 
 function Section({ children }: { children: ReactNode }) {
 	return (
 		<IntelligenceSection label="Spam check" headingId={SPAM_CHECK_HEADING_ID}>
-			<div className="space-y-2 text-sm">{children}</div>
+			<div className="space-y-2 text-dense">{children}</div>
 		</IntelligenceSection>
 	);
 }
 
 function Headline({ children }: { children: string }) {
-	return <p className="font-semibold text-fg">{children}</p>;
+	return <p className="font-semibold text-foreground">{children}</p>;
 }
 
 function ScoreBar({
@@ -87,13 +87,13 @@ function ScoreBar({
 	const at = (value: number) => `${Math.min(100, Math.max(0, value * 100))}%`;
 	return (
 		<div aria-hidden="true" className="pt-4 pb-1">
-			<div className="relative h-1.5 rounded-full bg-surface-sunken">
+			<div className="relative h-1.5 rounded-full bg-muted">
 				<div
 					className="absolute inset-y-0 rounded-r-full bg-warning/30"
 					style={{ left: at(thresholds.cleanBelow), right: 0 }}
 				/>
 				<div
-					className="absolute inset-y-0 rounded-r-full bg-danger/30"
+					className="absolute inset-y-0 rounded-r-full bg-destructive/30"
 					style={{ left: at(thresholds.spamAt), right: 0 }}
 				/>
 				{[
@@ -102,18 +102,18 @@ function ScoreBar({
 				].map((mark) => (
 					<span
 						key={mark.key}
-						className="absolute -top-4 -translate-x-1/2 text-2xs text-fg-subtle tabular-nums"
+						className="absolute -top-4 -translate-x-1/2 text-xs text-faint tabular-nums"
 						style={{ left: at(mark.value) }}
 					>
 						{`${mark.text} ${formatSpamScore(mark.value)}`}
 					</span>
 				))}
 				<span
-					className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-fg"
+					className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-foreground"
 					style={{ left: at(score) }}
 				/>
 			</div>
-			<div className="mt-1 flex justify-between text-2xs text-fg-subtle tabular-nums">
+			<div className="mt-1 flex justify-between text-xs text-faint tabular-nums">
 				<span>0</span>
 				<span>1</span>
 			</div>
@@ -123,7 +123,7 @@ function ScoreBar({
 
 function Finding({ text }: { text: string }) {
 	return (
-		<code className="mt-0.5 inline-block max-w-full break-all rounded bg-surface-sunken px-1.5 py-0.5 font-mono text-2xs text-fg-muted">
+		<code className="mt-0.5 inline-block max-w-full break-all rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
 			{text}
 		</code>
 	);
@@ -140,7 +140,7 @@ function ReasonItem({
 	if (!sentence) {
 		return (
 			<li>
-				<p className="text-fg">{UNKNOWN_REASON_SENTENCE}</p>
+				<p className="text-foreground">{UNKNOWN_REASON_SENTENCE}</p>
 				<Finding text={reason.symbol} />
 				<a
 					href={reportIssueHref(reason.symbol)}
@@ -155,7 +155,7 @@ function ReasonItem({
 	}
 	return (
 		<li>
-			<p className="text-fg">{sentence}</p>
+			<p className="text-foreground">{sentence}</p>
 			{reason.options.length > 0 && (
 				<Finding text={reason.options.join(", ")} />
 			)}
@@ -193,15 +193,15 @@ function CheckedVerdict({
 			{label && verdict.action !== "None" && (
 				<SpamRowMarker label={label} suspected={verdict.action === "Warn"} />
 			)}
-			<p className="text-fg-muted">
+			<p className="text-muted-foreground">
 				{spamScoreSentence(verdict.score, thresholds)}
 			</p>
 			{thresholds.state === "Set" && (
 				<ScoreBar score={verdict.score} thresholds={thresholds} />
 			)}
 			<div>
-				<h4 className="text-xs font-semibold text-fg">Why</h4>
-				<ul className="mt-1 list-disc space-y-1.5 pl-4 marker:text-fg-subtle">
+				<h4 className="text-xs font-semibold text-foreground">Why</h4>
+				<ul className="mt-1 list-disc space-y-1.5 pl-4 marker:text-faint">
 					{verdict.reasons
 						.filter((reason) => !isModelReason(reason))
 						.map((reason) => (
@@ -214,18 +214,18 @@ function CheckedVerdict({
 				</ul>
 			</div>
 			{said !== undefined && (
-				<div className="text-fg-muted">
+				<div className="text-muted-foreground">
 					<p>Remit asked the model. It said:</p>
-					<blockquote className="mt-0.5 border-l-2 border-line pl-2 italic">
+					<blockquote className="mt-0.5 border-l-2 border-border pl-2 italic">
 						{said}
 					</blockquote>
 				</div>
 			)}
 			{skipped !== undefined && (
-				<p className="text-fg-muted">{`${BASIC_CHECKS_ONLY}: ${skipped}`}</p>
+				<p className="text-muted-foreground">{`${BASIC_CHECKS_ONLY}: ${skipped}`}</p>
 			)}
 			{keptByWarnOnly && (
-				<p className="text-fg-muted">
+				<p className="text-muted-foreground">
 					The score reached your Spam threshold. Spam is set to Warn only, so it
 					stays here.{" "}
 					<Link target={{ kind: "SpamSettings" }} className={LINK}>
@@ -254,7 +254,7 @@ function ScreenedOutVerdict({
 			<Section>
 				<Headline>You reported this sender</Headline>
 				{label && <SpamRowMarker label={label} suspected={false} />}
-				<p className="text-fg-muted">
+				<p className="text-muted-foreground">
 					Remit sent their mail to Spam without checking it.
 				</p>
 				<Button variant="secondary" size="md" onClick={onNotSpam}>
@@ -268,7 +268,7 @@ function ScreenedOutVerdict({
 		return (
 			<Section>
 				<Headline>Remit skipped the spam check</Headline>
-				<p className="text-fg-muted">
+				<p className="text-muted-foreground">
 					{filterName
 						? filterScreenSentence(filterName)
 						: "One of your filters matched it."}
@@ -286,7 +286,9 @@ function ScreenedOutVerdict({
 	return (
 		<Section>
 			<Headline>Remit skipped the spam check</Headline>
-			<p className="text-fg-muted">{SPAM_SCREEN_SENTENCES[screen.rule]}</p>
+			<p className="text-muted-foreground">
+				{SPAM_SCREEN_SENTENCES[screen.rule]}
+			</p>
 			{screen.rule === "NeverSpam" && (
 				<Link target={{ kind: "NeverInSpamSenders" }} className={LINK}>
 					Manage in Senders &amp; Rules
@@ -310,7 +312,7 @@ export function SpamVerdictPanel(props: SpamVerdictPanelProps) {
 		return (
 			<Section>
 				<Headline>{CHECK_FAILED_HEADLINE}</Headline>
-				<p className="text-fg-muted">
+				<p className="text-muted-foreground">
 					{`The spam check failed: ${SPAM_FAILURE_SENTENCES[verdict.kind]}.`}
 				</p>
 			</Section>

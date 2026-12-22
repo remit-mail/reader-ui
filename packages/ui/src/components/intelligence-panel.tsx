@@ -184,10 +184,10 @@ function SenderCard({ sender }: { sender: SenderIntel }) {
 			<div className="flex items-center gap-3">
 				<Avatar name={sender.name} email={sender.email} size="md" />
 				<div className="min-w-0">
-					<div className="truncate text-sm font-semibold text-fg">
+					<div className="truncate text-dense font-semibold text-foreground">
 						{sender.name}
 					</div>
-					<div className="truncate text-2xs text-fg-subtle">{sender.email}</div>
+					<div className="truncate text-xs text-faint">{sender.email}</div>
 				</div>
 			</div>
 			<div className="mt-2 flex items-center gap-2">
@@ -201,7 +201,7 @@ function SenderCard({ sender }: { sender: SenderIntel }) {
 					</Badge>
 				)}
 			</div>
-			<p className="mt-2 text-xs text-fg-muted">
+			<p className="mt-2 text-xs text-muted-foreground">
 				First seen {sender.firstSeenLabel}
 				{engagement ? ` · ${engagement}` : ""}
 			</p>
@@ -238,10 +238,12 @@ function QuickAction({
 			className={cn(
 				"flex items-center gap-2 rounded-md border px-2 py-1 text-xs transition-colors",
 				active
-					? "border-accent-2 bg-accent-2-soft text-accent-2"
-					: "border-line text-fg-muted hover:border-line-strong hover:text-fg",
-				danger && !active && "text-danger hover:bg-danger-soft",
-				disabled && "cursor-not-allowed opacity-50 hover:border-line",
+					? "border-link tint [--c:var(--fabric-accent)]"
+					: "border-border text-muted-foreground hover:border-input hover:text-foreground",
+				danger &&
+					!active &&
+					"text-destructive hover:tint [--c:var(--fabric-bad)]",
+				disabled && "cursor-not-allowed opacity-50 hover:border-border",
 			)}
 		>
 			{icon}
@@ -277,13 +279,13 @@ export function IntelligencePanel({
 	return (
 		<aside
 			className={cn(
-				"flex w-76 shrink-0 flex-col overflow-y-auto border-l border-line bg-surface",
+				"flex w-76 shrink-0 flex-col overflow-y-auto border-l border-border bg-card",
 				className,
 			)}
 		>
-			{/* pane-header datum: aligns with list + reading pane headers */}
-			<header className="flex h-pane-header shrink-0 items-center justify-between border-b border-line px-row-inset">
-				<span className="text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+			{/* shared 40px header height: aligns with list + reading pane headers */}
+			<header className="flex h-10 shrink-0 items-center justify-between border-b border-border px-3">
+				<span className="text-xs font-semibold uppercase tracking-wider text-faint">
 					Intelligence
 				</span>
 				{!hideCloseButton && (
@@ -298,7 +300,7 @@ export function IntelligencePanel({
 			</header>
 
 			{calendar && (
-				<div className="flex shrink-0 justify-center border-b border-line px-row-inset py-2">
+				<div className="flex shrink-0 justify-center border-b border-border px-3 py-2">
 					<SegmentedControl
 						name={tabStripName}
 						aria-label="What this panel is showing"
@@ -336,12 +338,12 @@ export function IntelligencePanel({
 								{categoryLabels[category.value]}
 							</Badge>
 							{category.overridden && (
-								<span className="text-2xs text-fg-subtle">your override</span>
+								<span className="text-xs text-faint">your override</span>
 							)}
 							<button
 								type="button"
 								className={cn(
-									"ml-auto text-2xs text-accent hover:underline",
+									"ml-auto text-xs text-primary hover:underline",
 									!actions?.onReclassify &&
 										"cursor-not-allowed opacity-50 hover:no-underline",
 								)}
@@ -393,7 +395,7 @@ export function IntelligencePanel({
 							)}
 						</div>
 						{actions?.onNotSpam && spamAction === "undoSpamReport" && (
-							<p className="mt-1.5 text-2xs text-fg-subtle">
+							<p className="mt-1.5 text-xs text-faint">
 								You reported this message as spam
 							</p>
 						)}
@@ -404,24 +406,24 @@ export function IntelligencePanel({
 						className="border-b-0 opacity-70"
 					>
 						<div className="space-y-2">
-							<div className="flex items-start gap-2 rounded-md border border-dashed border-line p-2">
-								<Sparkles className="mt-0.5 size-3.5 shrink-0 text-fg-subtle" />
+							<div className="flex items-start gap-2 rounded-md border border-dashed border-border p-2">
+								<Sparkles className="mt-0.5 size-3.5 shrink-0 text-faint" />
 								<div>
-									<div className="text-xs font-medium text-fg-muted">
+									<div className="text-xs font-medium text-muted-foreground">
 										Suggested actions
 									</div>
-									<div className="text-2xs text-fg-subtle">
+									<div className="text-xs text-faint">
 										"Create a filter for messages like this" — on-device model
 									</div>
 								</div>
 							</div>
-							<div className="flex items-start gap-2 rounded-md border border-dashed border-line p-2">
-								<Sparkles className="mt-0.5 size-3.5 shrink-0 text-fg-subtle" />
+							<div className="flex items-start gap-2 rounded-md border border-dashed border-border p-2">
+								<Sparkles className="mt-0.5 size-3.5 shrink-0 text-faint" />
 								<div>
-									<div className="text-xs font-medium text-fg-muted">
+									<div className="text-xs font-medium text-muted-foreground">
 										Thread summary
 									</div>
-									<div className="text-2xs text-fg-subtle">
+									<div className="text-xs text-faint">
 										One-paragraph digest — Bedrock
 									</div>
 								</div>

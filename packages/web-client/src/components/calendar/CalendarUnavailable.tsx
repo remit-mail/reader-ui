@@ -36,7 +36,7 @@ export function calendarUnavailable(
 					href={reportHref}
 					target="_blank"
 					rel="noreferrer"
-					className="font-medium text-accent hover:underline"
+					className="font-medium text-primary hover:underline"
 				>
 					Report an issue
 				</a>
@@ -47,7 +47,7 @@ export function calendarUnavailable(
 			You have no calendar yet, so there is nowhere to add this.{" "}
 			<NavLink
 				to="/settings/calendars"
-				className="font-medium text-accent hover:underline"
+				className="font-medium text-primary hover:underline"
 			>
 				Create a calendar
 			</NavLink>

@@ -8,8 +8,7 @@ import { useState } from "react";
 import { MoveToTrigger } from "./MoveToTrigger";
 
 /**
- * Message action toolbar on the pane-header datum (40px, the shared
- * `--spacing-pane-header`). Everything here acts on the open message: reply /
+ * Message action toolbar, 40px tall like every pane header. Everything here acts on the open message: reply /
  * reply-all / forward, then delete / move / flag — Apple-Mail-style ghost icon
  * buttons — and the intelligence toggle (#422).
  *

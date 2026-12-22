@@ -101,16 +101,16 @@ function BannerBody({
 			tone={tone}
 			variant="soft"
 			role={role}
-			className="rounded-none border-b border-line px-5 py-3"
+			className="rounded-none border-b border-border px-5 py-3"
 		>
 			<div className="flex items-start gap-2">
 				<span className="mt-0.5 shrink-0" aria-hidden="true">
 					{icon}
 				</span>
 				<div className="min-w-0 flex-1">
-					<p className="font-semibold text-fg">{headline}</p>
+					<p className="font-semibold text-foreground">{headline}</p>
 					{lines.map((line) => (
-						<p key={line} className="mt-0.5 text-fg-muted">
+						<p key={line} className="mt-0.5 text-muted-foreground">
 							{line}
 						</p>
 					))}
@@ -143,7 +143,7 @@ export function SpamWarningBanner({
 			<BannerBody
 				tone="info"
 				role="status"
-				icon={<CircleQuestionMark className="size-4 text-accent-2" />}
+				icon={<CircleQuestionMark className="size-4 text-link" />}
 				headline={CHECK_FAILED_HEADLINE}
 				lines={[
 					`The spam check failed: ${SPAM_FAILURE_SENTENCES[verdict.kind]}. No label was added.`,
@@ -174,7 +174,7 @@ export function SpamWarningBanner({
 	const tone: BannerTone = phishing ? "danger" : "warning";
 	const role = phishing ? "alert" : "status";
 	const icon = phishing ? (
-		<ShieldAlert className="size-4 text-danger" />
+		<ShieldAlert className="size-4 text-destructive" />
 	) : (
 		<TriangleAlert className="size-4 text-warning" />
 	);

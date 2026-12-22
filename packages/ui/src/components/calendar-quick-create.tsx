@@ -61,7 +61,7 @@ export interface CalendarQuickCreateCardProps {
 }
 
 const field =
-	"h-9 rounded-md border border-line bg-surface-sunken px-2 text-sm text-fg outline-none focus-visible:border-line-strong focus-visible:ring-2 focus-visible:ring-ring/30";
+	"h-9 rounded-md border border-border bg-muted px-2 text-dense text-foreground outline-none focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/30";
 
 const withRange = (
 	fields: QuickCreateFields,
@@ -120,11 +120,11 @@ export function CalendarQuickCreateCard({
 			<div
 				onPointerDown={dragHandle?.onPointerDown}
 				className={cn(
-					"flex items-center justify-between rounded-t-xl bg-surface-sunken px-2 py-1",
+					"flex items-center justify-between rounded-t-xl bg-muted px-2 py-1",
 					dragHandle && "cursor-grab",
 				)}
 			>
-				<GripHorizontal className="size-4 text-fg-subtle" aria-hidden="true" />
+				<GripHorizontal className="size-4 text-faint" aria-hidden="true" />
 				<h2 id={headingId} className="sr-only">
 					{isTask ? "New task" : "New event"}
 				</h2>
@@ -137,19 +137,19 @@ export function CalendarQuickCreateCard({
 					value={title}
 					onChange={(event) => setTitle(event.target.value)}
 					className={cn(
-						"border-b-2 border-line bg-transparent pb-1 text-xl text-fg outline-none placeholder:text-fg-subtle focus:border-accent",
+						"border-b-2 border-border bg-transparent pb-1 text-xl text-foreground outline-none placeholder:text-faint focus:border-primary",
 					)}
 				/>
-				<fieldset className="flex gap-1 self-start rounded-md bg-surface-sunken p-0.5 text-sm">
+				<fieldset className="flex gap-1 self-start rounded-md bg-muted p-0.5 text-dense">
 					<legend className="sr-only">Kind</legend>
 					{(["event", "task"] as const).map((kind) => (
 						<label
 							key={kind}
 							className={cn(
-								"cursor-pointer rounded px-3 py-1 font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+								"cursor-pointer rounded-md px-3 py-1 font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
 								mode === kind
-									? "bg-surface text-fg shadow-sm"
-									: "text-fg-muted",
+									? "bg-card text-foreground shadow-sm"
+									: "text-muted-foreground",
 								touch && "min-h-11",
 							)}
 						>
@@ -166,8 +166,8 @@ export function CalendarQuickCreateCard({
 					))}
 				</fieldset>
 				{isTask ? (
-					<div className="flex flex-wrap items-center gap-2 text-sm">
-						<span className="text-fg-muted">Due</span>
+					<div className="flex flex-wrap items-center gap-2 text-dense">
+						<span className="text-muted-foreground">Due</span>
 						<input
 							type="date"
 							aria-label="Due date"
@@ -184,7 +184,7 @@ export function CalendarQuickCreateCard({
 								onClick={() =>
 									onTaskChange({ ...taskFields, dueTime: "09:00" })
 								}
-								className="rounded-md px-2 font-medium text-accent hover:bg-accent-soft"
+								className="rounded-md px-2 font-medium text-primary hover:tint [--c:var(--fabric-primary)]"
 							>
 								Add time
 							</button>
@@ -202,7 +202,7 @@ export function CalendarQuickCreateCard({
 						)}
 					</div>
 				) : (
-					<div className="flex flex-wrap items-center gap-2 text-sm">
+					<div className="flex flex-wrap items-center gap-2 text-dense">
 						<input
 							type="date"
 							aria-label="Date"
@@ -214,7 +214,7 @@ export function CalendarQuickCreateCard({
 							className={control}
 						/>
 						{fields.range.allDay ? (
-							<span className="text-fg-muted">All day</span>
+							<span className="text-muted-foreground">All day</span>
 						) : (
 							<>
 								<input
@@ -264,7 +264,7 @@ export function CalendarQuickCreateCard({
 						onChange={(event) =>
 							onTaskChange({ ...taskFields, description: event.target.value })
 						}
-						className="w-full rounded-md border border-line bg-surface-sunken px-2 py-1 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+						className="w-full rounded-md border border-border bg-muted px-2 py-1 text-dense text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
 					/>
 				) : (
 					<input
@@ -278,11 +278,15 @@ export function CalendarQuickCreateCard({
 					/>
 				)}
 				{noWritable ? (
-					<p role="status" tabIndex={-1} className="text-sm text-fg-muted">
+					<p
+						role="status"
+						tabIndex={-1}
+						className="text-dense text-muted-foreground"
+					>
 						None of your calendars accepts new events.{" "}
 						<a
 							href={settingsHref}
-							className="font-medium text-accent hover:underline"
+							className="font-medium text-primary hover:underline"
 						>
 							Calendar settings
 						</a>
@@ -309,7 +313,7 @@ export function CalendarQuickCreateCard({
 					</select>
 				)}
 				{problem !== "" && (
-					<p className="text-sm text-danger" role="status">
+					<p className="text-dense text-destructive" role="status">
 						{problem}
 					</p>
 				)}
@@ -325,7 +329,7 @@ export function CalendarQuickCreateCard({
 						type="button"
 						onClick={onMoreOptions}
 						className={cn(
-							"rounded-md px-3 text-sm font-medium text-accent outline-none hover:bg-accent-soft focus-visible:ring-2 focus-visible:ring-ring",
+							"rounded-md px-3 text-dense font-medium text-primary outline-none hover:tint [--c:var(--fabric-primary)] focus-visible:ring-2 focus-visible:ring-ring",
 							touch ? "min-h-11" : "h-9",
 						)}
 					>
@@ -336,7 +340,7 @@ export function CalendarQuickCreateCard({
 					type="submit"
 					disabled={noWritable || saving || blocked}
 					className={cn(
-						"rounded-md bg-accent px-5 text-sm font-medium text-accent-fg outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+						"rounded-md bg-primary px-5 text-dense font-medium text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
 						touch ? "min-h-11" : "h-9",
 					)}
 				>
@@ -348,7 +352,7 @@ export function CalendarQuickCreateCard({
 				aria-label="Close"
 				onClick={onClose}
 				className={cn(
-					"absolute top-0 right-1 flex items-center justify-center rounded-full text-fg-muted outline-none hover:bg-surface hover:text-fg focus-visible:ring-2 focus-visible:ring-ring",
+					"absolute top-0 right-1 flex items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
 					touch ? "size-11" : "size-8",
 				)}
 			>

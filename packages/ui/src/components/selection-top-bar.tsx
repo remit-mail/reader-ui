@@ -143,7 +143,7 @@ function SelectAllToggle({
 			indeterminate={selectAll.indeterminate}
 			onChange={selectAll.onChange}
 			label={
-				<span className="font-medium text-accent">
+				<span className="font-medium text-primary">
 					{selectAll.checked && selecting ? "Deselect all" : "Select all"}
 				</span>
 			}
@@ -219,11 +219,11 @@ export function SelectionTopBar({
 	return (
 		<header
 			data-selection-bar=""
-			className="flex shrink-0 flex-col border-b border-line bg-surface-sunken"
+			className="flex shrink-0 flex-col border-b border-border bg-muted"
 		>
 			<div
 				data-selection-bar-row="actions"
-				className="flex h-pane-header items-center gap-1 px-row-inset"
+				className="flex h-10 items-center gap-1 px-3"
 			>
 				{selecting ? (
 					<Button
@@ -247,7 +247,7 @@ export function SelectionTopBar({
 				{selecting ? (
 					<span
 						data-selection-count=""
-						className="min-w-0 flex-1 truncate px-1 text-sm font-medium text-fg"
+						className="min-w-0 flex-1 truncate px-1 text-dense font-medium text-foreground"
 						role="status"
 						aria-live="polite"
 					>
@@ -259,7 +259,7 @@ export function SelectionTopBar({
 					</div>
 				) : (
 					<>
-						<h1 className="min-w-0 flex-1 truncate px-1 text-sm font-semibold text-fg">
+						<h1 className="min-w-0 flex-1 truncate px-1 text-dense font-semibold text-foreground">
 							{title}
 						</h1>
 						{titleMeta}
@@ -275,7 +275,7 @@ export function SelectionTopBar({
 								isBusy ? (
 									<LoaderCircle className="size-5 animate-spin" />
 								) : (
-									<Trash className="size-5 text-danger" />
+									<Trash className="size-5 text-destructive" />
 								)
 							}
 							onClick={isBusy ? undefined : onDelete}
@@ -319,7 +319,7 @@ export function SelectionTopBar({
 			{selecting && selectAll && (
 				<div
 					data-selection-bar-row="select-all"
-					className="px-row-inset pb-2 md:hidden"
+					className="px-3 pb-2 md:hidden"
 				>
 					<SelectAllToggle
 						selectAll={selectAll}
@@ -329,7 +329,7 @@ export function SelectionTopBar({
 				</div>
 			)}
 			{progress && (
-				<div className="px-row-inset pb-2">
+				<div className="px-3 pb-2">
 					<ProgressBar
 						value={progress.value}
 						max={progress.max}
@@ -344,7 +344,7 @@ export function SelectionTopBar({
 					variant="soft"
 					role="status"
 					aria-live="polite"
-					className="mx-row-inset mb-2"
+					className="mx-3 mb-2"
 				>
 					<div className="flex items-center justify-between gap-2">
 						{notice.text && <span>{notice.text}</span>}

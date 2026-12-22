@@ -88,7 +88,7 @@ const PhoneReader = () => {
 	return (
 		<div className="flex flex-col gap-2">
 			<div
-				className="flex flex-col overflow-hidden rounded-lg border border-line bg-canvas"
+				className="flex flex-col overflow-hidden rounded-lg border border-border bg-background"
 				// The transform makes the frame a containing block, so the drawer's
 				// `position: fixed` resolves against the phone instead of the canvas.
 				style={{
@@ -99,29 +99,29 @@ const PhoneReader = () => {
 			>
 				{open ? (
 					<>
-						<header className="flex items-center gap-1 border-b border-line px-2 py-2">
+						<header className="flex items-center gap-1 border-b border-border px-2 py-2">
 							<button
 								type="button"
 								aria-label="Back"
 								onClick={() => setOpenId(undefined)}
-								className="inline-flex size-11 items-center justify-center rounded-md text-fg hover:bg-surface-raised"
+								className="inline-flex size-11 items-center justify-center rounded-md text-foreground hover:bg-muted"
 							>
 								<ChevronLeft className="size-5" />
 							</button>
-							<h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">
+							<h1 className="min-w-0 flex-1 truncate text-dense font-semibold text-foreground">
 								{open.subject}
 							</h1>
 							<button
 								type="button"
 								aria-label="Message details"
 								onClick={drawer.toggle}
-								className="inline-flex size-11 items-center justify-center rounded-md text-fg hover:bg-surface-raised"
+								className="inline-flex size-11 items-center justify-center rounded-md text-foreground hover:bg-muted"
 							>
 								<Info className="size-5" />
 							</button>
 						</header>
-						<div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 text-sm text-fg">
-							<p className="mb-2 text-2xs text-fg-subtle">{open.from}</p>
+						<div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 text-dense text-foreground">
+							<p className="mb-2 text-xs text-faint">{open.from}</p>
 							<p>{open.body}</p>
 						</div>
 					</>
@@ -132,12 +132,12 @@ const PhoneReader = () => {
 								<button
 									type="button"
 									onClick={() => setOpenId(message.id)}
-									className="flex w-full flex-col items-start gap-0.5 border-b border-line px-4 py-3 text-left hover:bg-surface-raised"
+									className="flex w-full flex-col items-start gap-0.5 border-b border-border px-4 py-3 text-left hover:bg-muted"
 								>
-									<span className="text-sm font-semibold text-fg">
+									<span className="text-dense font-semibold text-foreground">
 										{message.from}
 									</span>
-									<span className="text-sm text-fg-muted">
+									<span className="text-dense text-muted-foreground">
 										{message.subject}
 									</span>
 								</button>
@@ -158,7 +158,7 @@ const PhoneReader = () => {
 					/>
 				</Drawer>
 			</div>
-			<p className="font-mono text-2xs text-fg-subtle">
+			<p className="font-mono text-xs text-faint">
 				{`/mail/inbox${open ? `/${open.id}` : ""}`}
 			</p>
 		</div>
@@ -233,7 +233,7 @@ const MidWidthReader = () => {
 
 	return (
 		<div
-			className="flex flex-col overflow-hidden rounded-lg border border-line bg-canvas"
+			className="flex flex-col overflow-hidden rounded-lg border border-border bg-background"
 			// As on the phone frame: the transform makes this a containing block,
 			// so the drawer's `position: fixed` resolves against it.
 			style={{
@@ -271,11 +271,11 @@ const MidWidthReader = () => {
 				canToggleIntelligence
 				onToggleIntelligence={drawer.toggle}
 			/>
-			<div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-sm text-fg">
+			<div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-dense text-foreground">
 				<h1 className="text-lg font-semibold leading-snug">
 					{messages[0]?.subject}
 				</h1>
-				<p className="mt-1 text-2xs text-fg-subtle">{messages[0]?.from}</p>
+				<p className="mt-1 text-xs text-faint">{messages[0]?.from}</p>
 				<p className="mt-4 max-w-2xl">{messages[0]?.body}</p>
 			</div>
 			<Drawer

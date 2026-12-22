@@ -99,7 +99,7 @@ export function SpamRescue({
 
 	return (
 		<div className="relative flex h-full min-h-0 flex-col">
-			<div className="shrink-0 px-row-inset pt-2">
+			<div className="shrink-0 px-3 pt-2">
 				<RescueBanner count={candidates.length} onReview={handleReview} />
 			</div>
 			<div className="min-h-0 flex-1">{children}</div>

@@ -145,36 +145,36 @@ export function CalendarInviteCard({
 	return (
 		<section
 			className={cn(
-				"flex flex-col gap-3 rounded-lg border border-line bg-surface-raised p-3",
+				"flex flex-col gap-3 rounded-lg border border-border bg-popover p-3",
 				className,
 			)}
 		>
 			<div className="flex items-center gap-2">
 				<span className={cn("size-2.5 shrink-0 rounded-full", hue.solid)} />
-				<span className="min-w-0 flex-1 truncate text-2xs uppercase tracking-wider text-fg-subtle">
+				<span className="min-w-0 flex-1 truncate text-xs uppercase tracking-wider text-faint">
 					Invitation from {invite.organizerName} · {calendarName}
 				</span>
 				<CalendarParseBadge method={invite.method} />
 			</div>
 
 			<div className={cn(stale && "opacity-60")}>
-				<h3 className="text-md font-semibold text-fg">
+				<h3 className="text-body font-semibold text-foreground">
 					{invite.proposed.title}
 				</h3>
-				<p className="mt-1 flex items-center gap-2 text-sm text-fg">
-					<Clock className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+				<p className="mt-1 flex items-center gap-2 text-dense text-foreground">
+					<Clock className="size-4 shrink-0 text-faint" aria-hidden />
 					{whenText}
 				</p>
 				{invite.proposed.location !== "" && (
-					<p className="mt-1 flex items-center gap-2 text-sm text-fg-muted">
-						<MapPin className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+					<p className="mt-1 flex items-center gap-2 text-dense text-muted-foreground">
+						<MapPin className="size-4 shrink-0 text-faint" aria-hidden />
 						{invite.proposed.location}
 					</p>
 				)}
 			</div>
 
 			{invite.state === "superseded" && (
-				<div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning-soft p-2">
+				<div className="flex items-start gap-2 rounded-md border border-warning/40 tint [--c:var(--fabric-warn)] p-2">
 					<RotateCcwClock
 						className="mt-0.5 size-4 shrink-0 text-warning"
 						aria-hidden
@@ -183,7 +183,7 @@ export function CalendarInviteCard({
 						<p className="text-xs font-semibold text-warning">
 							{invite.organizerName} has sent a newer version of this.
 						</p>
-						<p className="mt-1 text-xs text-fg">
+						<p className="mt-1 text-xs text-foreground">
 							This one is revision {invite.sequence} and is out of date. The
 							newer message carries the one to answer.
 						</p>
@@ -202,13 +202,13 @@ export function CalendarInviteCard({
 			)}
 
 			{invite.state === "cancelled" && (
-				<div className="flex items-start gap-2 rounded-md border border-danger/40 bg-danger-soft p-2">
-					<X className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
+				<div className="flex items-start gap-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] p-2">
+					<X className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
 					<div className="min-w-0 flex-1">
-						<p className="text-xs font-semibold text-danger">
+						<p className="text-xs font-semibold text-destructive">
 							{invite.organizerName} cancelled this.
 						</p>
-						<p className="mt-1 text-xs text-fg">
+						<p className="mt-1 text-xs text-foreground">
 							It is still on your calendar. Nothing comes off it until you say
 							so.
 						</p>
@@ -245,7 +245,7 @@ export function CalendarInviteCard({
 
 			{guests ??
 				(attendees.length > 0 && (
-					<p className="text-2xs uppercase tracking-wider text-fg-subtle">
+					<p className="text-xs uppercase tracking-wider text-faint">
 						{attendees.length} guests{tally === "" ? "" : ` · ${tally}`}
 					</p>
 				))}
@@ -255,14 +255,14 @@ export function CalendarInviteCard({
 			)}
 
 			{addBlocked !== undefined && (
-				<div className="rounded-md border border-warning/40 bg-warning-soft p-2 text-xs text-fg">
+				<div className="rounded-md border border-warning/40 tint [--c:var(--fabric-warn)] p-2 text-xs text-foreground">
 					{addBlocked}
 				</div>
 			)}
 
 			{!stale &&
 				(rsvp === "noReply" && invite.state !== "dismissed" ? (
-					<div className="flex flex-col gap-2 border-t border-line pt-3">
+					<div className="flex flex-col gap-2 border-t border-border pt-3">
 						<div className={cn("flex gap-2", touch && "flex-wrap")}>
 							<Button
 								variant="primary"
@@ -316,15 +316,15 @@ export function CalendarInviteCard({
 								{`Stop offering invitations from ${mute.sender}`}
 							</Button>
 						)}
-						<p className="text-2xs text-fg-subtle">
+						<p className="text-xs text-faint">
 							{invite.organizerName} is not notified. Reader writes this to your
 							calendar and sends no reply — tell them in the thread.
 						</p>
 					</div>
 				) : (
-					<div className="flex flex-col gap-2 border-t border-line pt-3">
+					<div className="flex flex-col gap-2 border-t border-border pt-3">
 						<div className="flex flex-wrap items-center gap-3">
-							<span className="flex items-center gap-1.5 text-sm text-fg">
+							<span className="flex items-center gap-1.5 text-dense text-foreground">
 								{answeredText(invite.state, rsvp)}
 								{invite.state !== "dismissed" && <RsvpBadge rsvp={rsvp} />}
 							</span>
@@ -350,7 +350,7 @@ export function CalendarInviteCard({
 								</Button>
 							)}
 						</div>
-						<p className="flex items-start gap-1.5 text-2xs text-fg-subtle">
+						<p className="flex items-start gap-1.5 text-xs text-faint">
 							<Check className="mt-0.5 size-3 shrink-0" aria-hidden />
 							{invite.organizerName} was not notified.
 						</p>

@@ -27,8 +27,12 @@ import {
 const here = dirname(fileURLToPath(import.meta.url));
 const kitSrc = resolve(here, "../../ui/src");
 
-/** The kit's theme sheet, which `src/index.css` imports directly. */
-const THEME_SHEET = join(kitSrc, "tokens.css");
+/** The kit's theme: the sheet `src/index.css` imports and the two it is made of. */
+const THEME_SHEETS = [
+	"tokens.css",
+	"styles/shadcn.css",
+	"styles/tokens.css",
+].map((path) => join(kitSrc, path));
 
 const structuralSheets = (dir: string): string[] => {
 	const found: string[] = [];
@@ -38,7 +42,8 @@ const structuralSheets = (dir: string): string[] => {
 			if (entry.name !== "node_modules") found.push(...structuralSheets(path));
 			continue;
 		}
-		if (entry.name.endsWith(".css") && path !== THEME_SHEET) found.push(path);
+		if (entry.name.endsWith(".css") && !THEME_SHEETS.includes(path))
+			found.push(path);
 	}
 	return found.sort();
 };

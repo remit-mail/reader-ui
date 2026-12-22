@@ -23,8 +23,8 @@ export const DevBuild: Story = {
 
 export const InAboutSection: Story = {
 	render: (args) => (
-		<div className="mt-4 max-w-sm border-t border-line pt-4">
-			<p className="mb-1 text-sm font-medium text-fg">About</p>
+		<div className="mt-4 max-w-sm border-t border-border pt-4">
+			<p className="mb-1 text-dense font-medium text-foreground">About</p>
 			<AppVersion {...args} />
 		</div>
 	),

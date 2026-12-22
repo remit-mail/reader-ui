@@ -18,7 +18,7 @@ const meta: Meta<typeof SelectionTopBar> = {
 	// Full viewport width — a fixed w-[390px] wrapper inside a 390px Storybook
 	// viewport clipped the delete button off-screen in every story here.
 	render: (args) => (
-		<div className="w-full rounded-md border border-line">
+		<div className="w-full rounded-md border border-border">
 			<SelectionTopBar {...args} />
 		</div>
 	),

@@ -13,7 +13,7 @@ export function AttentionDot({ children, label }: AttentionDotProps) {
 				<>
 					<span
 						data-testid="attention-dot"
-						className="absolute -right-1 -top-1 size-2 rounded-full bg-accent-2"
+						className="absolute -right-1 -top-1 size-2 rounded-full bg-link"
 					/>
 					<span className="sr-only">{label}</span>
 				</>

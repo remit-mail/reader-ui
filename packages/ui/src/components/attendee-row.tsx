@@ -12,10 +12,10 @@ const rsvpLabels: Record<RsvpState, string> = {
 };
 
 const rsvpTone: Record<RsvpState, string> = {
-	accepted: "text-positive",
+	accepted: "text-success",
 	tentative: "text-warning",
-	declined: "text-danger",
-	noReply: "text-fg-subtle",
+	declined: "text-destructive",
+	noReply: "text-faint",
 };
 
 const rsvpIcons: Record<RsvpState, typeof Check> = {
@@ -36,7 +36,7 @@ export function RsvpBadge({ rsvp, className }: RsvpBadgeProps) {
 	return (
 		<span
 			className={cn(
-				"inline-flex items-center gap-1 text-2xs font-medium",
+				"inline-flex items-center gap-1 text-xs font-medium",
 				rsvpTone[rsvp],
 				className,
 			)}
@@ -76,9 +76,11 @@ export function AttendeeRow({
 		<>
 			<Avatar name={attendee.name} email={attendee.email} size="sm" />
 			<span className="min-w-0 flex-1">
-				<span className="block truncate text-sm text-fg">{attendee.name}</span>
+				<span className="block truncate text-dense text-foreground">
+					{attendee.name}
+				</span>
 				{attendee.role === "organizer" && (
-					<span className="block text-2xs text-fg-subtle">Organiser</span>
+					<span className="block text-xs text-faint">Organiser</span>
 				)}
 			</span>
 			<RsvpBadge rsvp={attendee.rsvp} />
@@ -114,7 +116,7 @@ export function AttendeeRow({
 			className={cn(
 				"flex w-full items-center gap-2.5 rounded-md px-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
 				touch ? "min-h-11" : "min-h-9",
-				active ? "bg-accent-2-soft" : "hover:bg-surface-sunken",
+				active ? "tint [--c:var(--fabric-accent)]" : "hover:bg-muted",
 				className,
 			)}
 		>
@@ -162,7 +164,7 @@ export function AttendeeList({
 
 	return (
 		<div className={cn("flex flex-col", className)}>
-			<p className="pb-1 text-2xs uppercase tracking-wider text-fg-subtle">
+			<p className="pb-1 text-xs uppercase tracking-wider text-faint">
 				{`${attendees.length} guests · ${tally}`}
 			</p>
 			{attendees.map((attendee, index) => {

@@ -11,9 +11,9 @@ import { Button } from "./button.js";
 /* Content is left-aligned against the nav (whitespace goes right).   */
 /* The optional help rail mirrors the app IA: right rail = context    */
 /* (intelligence in mail, tips & tricks in settings). All pane        */
-/* headers sit on the shared pane-header datum.                       */
+/* headers share one 40px height.                                    */
 /*                                                                    */
-/* Below desktop (lg) the rigid three columns collapse: the nav rail  */
+/* Below desktop the rigid three columns collapse: the nav rail       */
 /* becomes a drawer reached from a header menu button, the active     */
 /* pane owns the full width, and the tips rail folds into a header    */
 /* disclosure so it never crowds the pane the user came for.          */
@@ -67,7 +67,7 @@ export function SettingsShell({
 
 	const nav = (
 		<>
-			<div className="px-3 pt-3 pb-1 text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+			<div className="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-faint">
 				Settings
 			</div>
 			<nav className="flex-1 overflow-y-auto px-2 py-1">
@@ -83,17 +83,17 @@ export function SettingsShell({
 								setNavOpen(false);
 							}}
 							className={cn(
-								"flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm transition-colors lg:min-h-0",
+								"flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-dense transition-colors desktop:min-h-0",
 								item.id === activeId
-									? "bg-accent-2-soft font-medium text-accent-2"
-									: "text-fg-muted hover:bg-surface hover:text-fg",
+									? "tint [--c:var(--fabric-accent)] font-medium"
+									: "text-muted-foreground hover:bg-card hover:text-foreground",
 							)}
 						>
 							{item.icon && (
 								<span
 									className={cn(
 										"shrink-0",
-										item.id === activeId ? "text-accent-2" : "text-fg-subtle",
+										item.id === activeId ? "text-link" : "text-faint",
 									)}
 								>
 									{item.icon}
@@ -108,16 +108,16 @@ export function SettingsShell({
 	);
 
 	return (
-		<div className="safe-area-frame flex h-dvh w-full overflow-hidden bg-canvas font-sans text-fg">
+		<div className="safe-area-frame flex h-dvh w-full overflow-hidden bg-background font-sans text-foreground">
 			{/* Desktop nav rail */}
-			<aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-surface-sunken lg:flex">
-				<div className="flex h-pane-header shrink-0 items-center border-b border-line px-2">
+			<aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-muted desktop:flex">
+				<div className="flex h-10 shrink-0 items-center border-b border-border px-2">
 					<button
 						type="button"
 						onClick={onBackToMail}
-						className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-fg-muted hover:bg-surface hover:text-fg"
+						className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-dense text-muted-foreground hover:bg-card hover:text-foreground"
 					>
-						<ChevronLeft className="size-4 text-fg-subtle" />
+						<ChevronLeft className="size-4 text-faint" />
 						Back to mail
 					</button>
 				</div>
@@ -126,24 +126,24 @@ export function SettingsShell({
 
 			{/* Below-desktop nav drawer */}
 			{navOpen && (
-				<div className="fixed inset-0 z-50 flex lg:hidden">
+				<div className="fixed inset-0 z-50 flex desktop:hidden">
 					<button
 						type="button"
 						aria-label="Close menu"
-						className="absolute inset-0 bg-canvas/60"
+						className="absolute inset-0 bg-background/60"
 						onClick={() => setNavOpen(false)}
 					/>
-					<aside className="safe-area-frame relative flex w-72 max-w-[85%] flex-col border-r border-line bg-surface-sunken">
-						<div className="flex h-pane-header shrink-0 items-center justify-between border-b border-line px-2">
+					<aside className="safe-area-frame relative flex w-72 max-w-[85%] flex-col border-r border-border bg-muted">
+						<div className="flex h-10 shrink-0 items-center justify-between border-b border-border px-2">
 							<button
 								type="button"
 								onClick={() => {
 									onBackToMail?.();
 									setNavOpen(false);
 								}}
-								className="flex items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-fg-muted hover:bg-surface hover:text-fg"
+								className="flex items-center gap-2 rounded-md px-2 py-1 text-left text-dense text-muted-foreground hover:bg-card hover:text-foreground"
 							>
-								<ChevronLeft className="size-4 text-fg-subtle" />
+								<ChevronLeft className="size-4 text-faint" />
 								Back to mail
 							</button>
 							<Button
@@ -160,8 +160,8 @@ export function SettingsShell({
 			)}
 
 			<main className="flex min-w-0 flex-1 flex-col">
-				{/* pane-header datum: title row, hairline at the shared y */}
-				<header className="flex h-pane-header shrink-0 items-center gap-3 border-b border-line px-3 lg:px-5">
+				{/* shared 40px header height: title row, hairline at the shared y */}
+				<header className="flex h-10 shrink-0 items-center gap-3 border-b border-border px-3 desktop:px-5">
 					{/* Below desktop this is the only way out of settings that is on
 					    screen: the rail carrying "Back to mail" is a drawer here, and an
 					    app launched from a home screen has no browser back button. */}
@@ -170,7 +170,7 @@ export function SettingsShell({
 							variant="ghost"
 							size="sm"
 							icon={<ChevronLeft className="size-4" />}
-							className="-ml-1 lg:hidden"
+							className="-ml-1 desktop:hidden"
 							onClick={onBackToMail}
 							aria-label="Back to mail"
 						/>
@@ -179,13 +179,13 @@ export function SettingsShell({
 						variant="ghost"
 						size="sm"
 						icon={<Menu className="size-4" />}
-						className="lg:hidden"
+						className="desktop:hidden"
 						onClick={() => setNavOpen(true)}
 						aria-label="Open settings menu"
 					/>
-					<h1 className="text-md font-semibold text-fg">{title}</h1>
+					<h1 className="text-body font-semibold text-foreground">{title}</h1>
 					{description && (
-						<p className="hidden min-w-0 truncate text-xs text-fg-subtle lg:block">
+						<p className="hidden min-w-0 truncate text-xs text-faint desktop:block">
 							{description}
 						</p>
 					)}
@@ -194,7 +194,7 @@ export function SettingsShell({
 							variant="ghost"
 							size="sm"
 							icon={<CircleQuestionMark className="size-4" />}
-							className="ml-auto lg:hidden"
+							className="ml-auto desktop:hidden"
 							onClick={() => setMobileHelpOpen((v) => !v)}
 							aria-label="Tips"
 							aria-expanded={mobileHelpOpen}
@@ -205,7 +205,7 @@ export function SettingsShell({
 							variant="ghost"
 							size="sm"
 							icon={<CircleQuestionMark className="size-4" />}
-							className="hidden ml-auto lg:inline-flex"
+							className="hidden ml-auto desktop:inline-flex"
 							onClick={onToggleHelp}
 							aria-label="Show tips"
 						/>
@@ -214,7 +214,7 @@ export function SettingsShell({
 
 				{/* Below-desktop tips disclosure */}
 				{help && mobileHelpOpen && (
-					<div className="border-b border-line bg-surface-sunken px-row-inset py-3 text-xs leading-relaxed text-fg-muted lg:hidden">
+					<div className="border-b border-border bg-muted px-3 py-3 text-xs leading-relaxed text-muted-foreground desktop:hidden">
 						{help}
 					</div>
 				)}
@@ -224,7 +224,7 @@ export function SettingsShell({
 				) : (
 					<div className="min-h-0 flex-1 overflow-y-auto">
 						{/* left-aligned content column; whitespace goes right */}
-						<div className="max-w-2xl px-3 py-5 lg:px-5">
+						<div className="max-w-2xl px-3 py-5 desktop:px-5">
 							<div className="space-y-5">{children}</div>
 						</div>
 					</div>
@@ -232,10 +232,10 @@ export function SettingsShell({
 			</main>
 
 			{showHelp && (
-				<aside className="hidden w-64 shrink-0 flex-col border-l border-line bg-surface-sunken lg:flex">
-					{/* pane-header datum */}
-					<header className="flex h-pane-header shrink-0 items-center justify-between border-b border-line px-row-inset">
-						<span className="text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+				<aside className="hidden w-64 shrink-0 flex-col border-l border-border bg-muted desktop:flex">
+					{/* shared 40px header height */}
+					<header className="flex h-10 shrink-0 items-center justify-between border-b border-border px-3">
+						<span className="text-xs font-semibold uppercase tracking-wider text-faint">
 							Tips & tricks
 						</span>
 						<Button
@@ -246,7 +246,7 @@ export function SettingsShell({
 							aria-label="Collapse tips"
 						/>
 					</header>
-					<div className="flex-1 overflow-y-auto px-row-inset py-3 text-xs leading-relaxed text-fg-muted">
+					<div className="flex-1 overflow-y-auto px-3 py-3 text-xs leading-relaxed text-muted-foreground">
 						{help}
 					</div>
 				</aside>
@@ -282,18 +282,22 @@ export function SenderFlagRow({
 	trailing,
 }: SenderFlagRowProps) {
 	return (
-		<div className="flex items-center gap-3 px-row-inset py-2 hover:bg-surface-sunken">
-			<span className={cn(danger && "rounded-full ring-2 ring-danger/40")}>
+		<div className="flex items-center gap-3 px-3 py-2 hover:bg-muted">
+			<span className={cn(danger && "rounded-full ring-2 ring-destructive/40")}>
 				<Avatar name={name} email={email} size="sm" />
 			</span>
 			<div className="min-w-0 flex-1">
 				<div className="flex flex-col gap-0 sm:flex-row sm:items-baseline sm:gap-2">
-					<span className="truncate text-sm font-medium text-fg">{name}</span>
-					<span className="truncate text-2xs text-fg-subtle">{email}</span>
+					<span className="truncate text-dense font-medium text-foreground">
+						{name}
+					</span>
+					<span className="truncate text-xs text-faint">{email}</span>
 				</div>
-				<div className="text-xs text-fg-subtle">
+				<div className="text-xs text-faint">
 					{meta}
-					{caption && <span className="text-fg-muted"> · {caption}</span>}
+					{caption && (
+						<span className="text-muted-foreground"> · {caption}</span>
+					)}
 				</div>
 			</div>
 			{trailing && <div className="shrink-0">{trailing}</div>}
@@ -338,23 +342,23 @@ export function AccountHealthCard({
 	return (
 		<div
 			className={cn(
-				"rounded-sm border border-line bg-surface",
+				"rounded-md border border-border bg-card",
 				state === "muted" && "opacity-65",
 			)}
 		>
-			<div className="flex flex-col gap-3 px-row-inset py-3 sm:flex-row sm:items-center">
+			<div className="flex flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center">
 				<div className="flex min-w-0 flex-1 items-center gap-3">
 					<Avatar name={label} email={email} size="md" />
 					<div className="min-w-0 flex-1">
 						<div className="flex items-center gap-2">
-							<span className="truncate text-sm font-semibold text-fg">
+							<span className="truncate text-dense font-semibold text-foreground">
 								{label}
 							</span>
 							<Badge tone={badge.tone} dot>
 								{badge.label}
 							</Badge>
 						</div>
-						<div className="truncate text-xs text-fg-subtle">
+						<div className="truncate text-xs text-faint">
 							{email} · {connector} · {syncLabel}
 						</div>
 					</div>
@@ -362,8 +366,8 @@ export function AccountHealthCard({
 				{trailing && <div className="shrink-0">{trailing}</div>}
 			</div>
 			{errorDetail && (
-				<div className="border-t border-line px-row-inset py-2">
-					<code className="block rounded-xs bg-danger-soft px-2 py-1 text-2xs text-danger">
+				<div className="border-t border-border px-3 py-2">
+					<code className="block rounded-md tint [--c:var(--fabric-bad)] px-2 py-1 text-xs">
 						{errorDetail}
 					</code>
 				</div>

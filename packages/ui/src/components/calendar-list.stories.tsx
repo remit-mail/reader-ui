@@ -15,7 +15,7 @@ const meta: Meta<typeof CalendarList> = {
 	parameters: { layout: "padded" },
 	decorators: [
 		(Story) => (
-			<div className="max-w-60 rounded-lg border border-line bg-surface py-2">
+			<div className="max-w-60 rounded-lg border border-border bg-card py-2">
 				<Story />
 			</div>
 		),

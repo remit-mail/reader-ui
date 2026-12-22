@@ -70,7 +70,7 @@ export const SenderTrustIndicator = ({
 			// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label provides useful context for assistive tech despite generic span role
 			<span
 				className={cn(
-					"inline-flex items-center rounded border border-dashed border-fg-subtle/40 font-medium uppercase tracking-wide text-fg-muted/80 shrink-0",
+					"inline-flex items-center rounded-md border border-dashed border-faint/40 font-medium uppercase tracking-wide text-muted-foreground/80 shrink-0",
 					"px-2 py-0.5 text-xs",
 					className,
 				)}

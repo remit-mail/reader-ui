@@ -72,7 +72,7 @@ function PanelFrame({
 		<section
 			aria-label="Check again"
 			onKeyDown={onKeyDown}
-			className="w-full max-w-md space-y-3 rounded-lg border border-line bg-surface p-4 text-sm shadow-lg"
+			className="w-full max-w-md space-y-3 rounded-lg border border-border bg-card p-4 text-dense shadow-lg"
 		>
 			{children}
 		</section>
@@ -95,11 +95,14 @@ export function CheckAgainPanel(props: CheckAgainPanelProps) {
 	if (props.state === "Running") {
 		return (
 			<PanelFrame onKeyDown={onEscape(props.onStop)}>
-				<p aria-live="polite" className="font-semibold text-fg tabular-nums">
+				<p
+					aria-live="polite"
+					className="font-semibold text-foreground tabular-nums"
+				>
 					{`Checked ${props.checked} of ${props.total}`}
 				</p>
 				<ProgressBar value={props.checked} max={props.total} />
-				<p className="text-fg-muted">
+				<p className="text-muted-foreground">
 					Remit sends ten at a time and waits for each answer. Keep this page
 					open until it finishes.
 				</p>
@@ -118,11 +121,14 @@ export function CheckAgainPanel(props: CheckAgainPanelProps) {
 	if (props.state === "Done") {
 		return (
 			<PanelFrame onKeyDown={onEscape(props.onDone)}>
-				<p aria-live="polite" className="font-semibold text-fg tabular-nums">
+				<p
+					aria-live="polite"
+					className="font-semibold text-foreground tabular-nums"
+				>
 					{`Checked ${props.total} of ${props.total}`}
 				</p>
 				<ProgressBar value={props.total} max={props.total} tone="success" />
-				<p className="text-fg-muted">
+				<p className="text-muted-foreground">
 					{checkAgainSummarySentence(props.summary)}
 				</p>
 				<Button
@@ -143,14 +149,17 @@ export function CheckAgainPanel(props: CheckAgainPanelProps) {
 
 	return (
 		<PanelFrame onKeyDown={onEscape(props.onClose)}>
-			<p aria-live="polite" className="font-semibold text-fg tabular-nums">
+			<p
+				aria-live="polite"
+				className="font-semibold text-foreground tabular-nums"
+			>
 				{`Checked ${props.checked} of ${props.total}. ${props.failures.length} couldn't be checked.`}
 			</p>
 			<ProgressBar value={props.checked} max={props.total} tone="warning" />
-			<ul className="list-disc space-y-1 pl-4 text-fg-muted marker:text-fg-subtle">
+			<ul className="list-disc space-y-1 pl-4 text-muted-foreground marker:text-faint">
 				{props.failures.map((failure) => (
 					<li key={failure.messageId}>
-						<span className="text-fg">{failure.subject}</span>:{" "}
+						<span className="text-foreground">{failure.subject}</span>:{" "}
 						{CHECK_AGAIN_FAILURE_SENTENCES[failure.code]}
 					</li>
 				))}
@@ -209,7 +218,7 @@ export function CheckAgainResultTag({
 	score: number;
 }) {
 	return (
-		<span className="inline-flex shrink-0 items-center rounded border border-dashed border-line-strong px-1.5 text-2xs font-medium leading-4 text-fg-muted tabular-nums">
+		<span className="inline-flex shrink-0 items-center rounded-md border border-dashed border-input px-1.5 text-xs font-medium leading-4 text-muted-foreground tabular-nums">
 			{`${OUTCOME_LABELS[outcome]} ${formatSpamScore(score)}`}
 		</span>
 	);

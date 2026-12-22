@@ -165,15 +165,15 @@ export function IntelligenceCalendar({
 		return (
 			<div
 				className={cn(
-					"flex flex-1 flex-col items-center justify-center gap-2 px-row-inset py-10 text-center",
+					"flex flex-1 flex-col items-center justify-center gap-2 px-3 py-10 text-center",
 					className,
 				)}
 			>
-				<CalendarDays className="size-6 text-fg-subtle" aria-hidden />
-				<p className="text-sm text-fg-muted">
+				<CalendarDays className="size-6 text-faint" aria-hidden />
+				<p className="text-dense text-muted-foreground">
 					Nothing in this message is about a time.
 				</p>
-				<p className="text-2xs text-fg-subtle">
+				<p className="text-xs text-faint">
 					An invitation, a booking or a thread proposing hours would show up
 					here, with the day it lands on.
 				</p>
@@ -186,7 +186,7 @@ export function IntelligenceCalendar({
 				<CalendarFailureNote
 					text={failure}
 					reportHref={reportHref}
-					className="mx-row-inset mt-3"
+					className="mx-3 mt-3"
 				/>
 			)}
 
@@ -239,22 +239,22 @@ export function IntelligenceCalendar({
 								key={proposal.id}
 								className="flex items-baseline gap-2 text-xs"
 							>
-								<span className="w-24 shrink-0 truncate tabular-nums text-fg">
+								<span className="w-24 shrink-0 truncate tabular-nums text-foreground">
 									{proposal.phrase}
 								</span>
 								{proposal.clashTitle === "" ? (
-									<span className="min-w-0 flex-1 truncate text-positive">
+									<span className="min-w-0 flex-1 truncate text-success">
 										Nothing booked
 									</span>
 								) : (
-									<span className="min-w-0 flex-1 truncate text-danger">
+									<span className="min-w-0 flex-1 truncate text-destructive">
 										{proposal.clashTitle} is already there
 									</span>
 								)}
 							</li>
 						))}
 					</ul>
-					<p className="mt-3 pb-1.5 text-2xs uppercase tracking-wider text-fg-subtle">
+					<p className="mt-3 pb-1.5 text-xs uppercase tracking-wider text-faint">
 						Free, half an hour each
 					</p>
 					<CalendarSlotOffers
@@ -276,12 +276,12 @@ export function IntelligenceCalendar({
 							>
 								Reply with these times
 							</Button>
-							<p className="text-2xs text-fg-subtle">
+							<p className="text-xs text-faint">
 								Picked slots go into the reply as plain text. Nothing is booked.
 							</p>
 						</div>
 					) : (
-						<p className="mt-1.5 text-2xs text-fg-subtle">
+						<p className="mt-1.5 text-xs text-faint">
 							Picked slots go into the reply as plain text. Nothing is booked.
 						</p>
 					)}
@@ -324,7 +324,7 @@ export function IntelligenceCalendar({
 						}))}
 					/>
 					{addBlocked !== undefined && (
-						<div className="mt-2 rounded-md border border-warning/40 bg-warning-soft p-2 text-xs text-fg">
+						<div className="mt-2 rounded-md border border-warning/40 tint [--c:var(--fabric-warn)] p-2 text-xs text-foreground">
 							{addBlocked}
 						</div>
 					)}
@@ -336,7 +336,7 @@ export function IntelligenceCalendar({
 						/>
 					)}
 
-					<p className="mt-2 text-2xs text-fg-subtle">
+					<p className="mt-2 text-xs text-faint">
 						None of this is on your calendar, and none of it will be until you
 						say so.
 					</p>

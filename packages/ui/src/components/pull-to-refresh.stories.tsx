@@ -5,9 +5,9 @@ const rows = Array.from({ length: 20 }, (_, i) => `Message ${i + 1}`);
 
 function MessageList() {
 	return (
-		<ul className="divide-y divide-line bg-surface">
+		<ul className="divide-y divide-border bg-card">
 			{rows.map((row) => (
-				<li key={row} className="px-4 py-3 text-sm text-fg">
+				<li key={row} className="px-4 py-3 text-dense text-foreground">
 					{row}
 				</li>
 			))}
@@ -17,7 +17,7 @@ function MessageList() {
 
 function PhoneFrame({ children }: { children: React.ReactNode }) {
 	return (
-		<div className="h-[480px] max-w-md overflow-y-auto rounded-lg border border-line">
+		<div className="h-[480px] max-w-md overflow-y-auto rounded-lg border border-border">
 			{children}
 		</div>
 	);
@@ -60,7 +60,7 @@ export const DesktopNoop: Story = {
 		docs: {
 			description: {
 				story:
-					"At desktop widths (lg, 1024px and up) the gesture is inert and the list renders directly — there is no touch list to pull.",
+					"At desktop widths (1024px and up) the gesture is inert and the list renders directly — there is no touch list to pull.",
 			},
 		},
 	},

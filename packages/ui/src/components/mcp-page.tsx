@@ -23,10 +23,10 @@ export function McpPage({ heading, intro, children }: McpPageProps) {
 	return (
 		<AuthCard>
 			<AuthHero wordmark="remit" tagline="Connect your AI assistant" />
-			<main className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-7 shadow-lg">
+			<main className="flex flex-col gap-4 rounded-lg border border-border bg-card p-7 shadow-lg">
 				<div className="flex flex-col gap-1">
-					<h2 className="text-lg font-semibold text-fg">{heading}</h2>
-					{intro && <p className="text-sm text-fg-muted">{intro}</p>}
+					<h2 className="text-lg font-semibold text-foreground">{heading}</h2>
+					{intro && <p className="text-dense text-muted-foreground">{intro}</p>}
 				</div>
 				{children}
 			</main>

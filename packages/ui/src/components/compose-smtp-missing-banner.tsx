@@ -35,7 +35,9 @@ export const ComposeSmtpMissingBanner = ({
 			aria-hidden="true"
 		/>
 		<div className="flex-1 min-w-0">
-			<p className="text-sm font-medium text-warning">{SMTP_MISSING_MESSAGE}</p>
+			<p className="text-dense font-medium text-warning">
+				{SMTP_MISSING_MESSAGE}
+			</p>
 			<button
 				ref={configureRef}
 				type="button"

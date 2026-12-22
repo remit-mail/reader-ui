@@ -50,7 +50,7 @@ export function SuggestList({
 			role="listbox"
 			aria-label={label}
 			className={cn(
-				"max-h-44 overflow-y-auto rounded-md border border-line bg-surface py-1 shadow-sm",
+				"max-h-44 overflow-y-auto rounded-md border border-border bg-card py-1 shadow-sm",
 				className,
 			)}
 		>
@@ -65,8 +65,8 @@ export function SuggestList({
 					tabIndex={-1}
 					aria-selected={index === activeIndex}
 					className={cn(
-						"flex cursor-pointer items-baseline gap-2 px-3 py-2 text-sm text-fg",
-						index === activeIndex && "bg-accent-2-soft",
+						"flex cursor-pointer items-baseline gap-2 px-3 py-2 text-dense text-foreground",
+						index === activeIndex && "tint [--c:var(--fabric-accent)]",
 					)}
 					// Pointer-down rather than click: the field must not lose focus and
 					// run its blur handling before the pick lands.
@@ -80,12 +80,12 @@ export function SuggestList({
 						{suggestion.label ?? suggestion.value}
 					</span>
 					{suggestion.hint && (
-						<span className="shrink-0 truncate text-2xs text-fg-subtle">
+						<span className="shrink-0 truncate text-xs text-faint">
 							{suggestion.hint}
 						</span>
 					)}
 					{suggestion.source && (
-						<span className="shrink-0 text-2xs text-fg-subtle">
+						<span className="shrink-0 text-xs text-faint">
 							{suggestion.source}
 						</span>
 					)}

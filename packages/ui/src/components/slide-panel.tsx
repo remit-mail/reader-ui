@@ -58,7 +58,7 @@ export function SlidePanel({
 			<div
 				ref={panelRef}
 				className={cn(
-					"safe-area-frame fixed top-0 right-0 z-50 flex h-full w-full flex-col border-l border-line bg-canvas shadow-xl sm:w-[400px] sm:max-w-[90vw]",
+					"safe-area-frame fixed top-0 right-0 z-50 flex h-full w-full flex-col border-l border-border bg-background shadow-xl sm:w-[400px] sm:max-w-[90vw]",
 					"transform transition-transform duration-200 ease-out",
 					isOpen ? "translate-x-0" : "pointer-events-none translate-x-full",
 				)}
@@ -69,14 +69,14 @@ export function SlidePanel({
 				aria-labelledby="slide-panel-title"
 				tabIndex={-1}
 			>
-				<div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
+				<div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">
 					<h2 id="slide-panel-title" className="font-semibold">
 						{title}
 					</h2>
 					<button
 						type="button"
 						onClick={onClose}
-						className="rounded-md p-1.5 transition-colors hover:bg-surface-raised"
+						className="rounded-md p-1.5 transition-colors hover:bg-muted"
 						aria-label="Close"
 					>
 						<X className="size-5" />
@@ -90,7 +90,7 @@ export function SlidePanel({
 				<div className="flex min-h-0 flex-1 flex-col">
 					<div className="flex-1 overflow-auto p-4">{children}</div>
 					{footer && (
-						<div className="flex justify-end gap-3 border-t border-line bg-canvas p-4">
+						<div className="flex justify-end gap-3 border-t border-border bg-background p-4">
 							{footer}
 						</div>
 					)}

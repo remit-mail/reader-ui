@@ -58,13 +58,16 @@ export function CalendarSubscribeCard({
 			</CardHeader>
 			<CardBody>
 				<form className="space-y-3" onSubmit={submit}>
-					<p className="text-sm text-fg-muted">
+					<p className="text-dense text-muted-foreground">
 						Paste the secret iCal address from Google Calendar, a published
 						Outlook calendar or any other feed. It shows here read-only and
 						refreshes on its own.
 					</p>
 					<div className="space-y-1">
-						<label htmlFor={nameId} className="text-sm font-medium text-fg">
+						<label
+							htmlFor={nameId}
+							className="text-dense font-medium text-foreground"
+						>
 							Calendar name
 						</label>
 						<Input
@@ -76,7 +79,10 @@ export function CalendarSubscribeCard({
 						/>
 					</div>
 					<div className="space-y-1">
-						<label htmlFor={urlId} className="text-sm font-medium text-fg">
+						<label
+							htmlFor={urlId}
+							className="text-dense font-medium text-foreground"
+						>
 							Calendar address
 						</label>
 						<Input
@@ -88,7 +94,7 @@ export function CalendarSubscribeCard({
 							spellCheck={false}
 							inputMode="url"
 						/>
-						<p className="text-xs text-fg-muted">
+						<p className="text-xs text-muted-foreground">
 							For Google Calendar the address is the password to the calendar.
 							Reader never shows it in full again.
 						</p>

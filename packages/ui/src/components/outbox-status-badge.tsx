@@ -28,16 +28,16 @@ export const outboxStatusConfig: Record<OutboxStatus, StatusConfig> = {
 	sending: {
 		icon: LoaderCircle,
 		label: "Sending…",
-		className: "text-accent-2",
+		className: "text-link",
 		spin: true,
 	},
-	sent: { icon: CircleCheckBig, label: "Sent", className: "text-positive" },
+	sent: { icon: CircleCheckBig, label: "Sent", className: "text-success" },
 	unfiled: {
 		icon: TriangleAlert,
 		label: "Sent, not filed",
 		className: "text-warning",
 	},
-	failed: { icon: CircleAlert, label: "Failed", className: "text-danger" },
+	failed: { icon: CircleAlert, label: "Failed", className: "text-destructive" },
 	blocked: { icon: TriangleAlert, label: "Blocked", className: "text-warning" },
 };
 

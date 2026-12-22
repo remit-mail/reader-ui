@@ -143,7 +143,7 @@ export function useEventMoves(
 	);
 
 	const banner = failure && (
-		<div className="flex items-start gap-2 border-b border-line px-3 py-2">
+		<div className="flex items-start gap-2 border-b border-border px-3 py-2">
 			<div className="min-w-0 flex-1">
 				<CalendarFailureBlock
 					focusRef={failureRef}
@@ -164,7 +164,7 @@ export function useEventMoves(
 				type="button"
 				aria-label="Dismiss"
 				onClick={() => setFailure(undefined)}
-				className="flex size-8 items-center justify-center rounded-full text-fg-muted hover:bg-surface-sunken"
+				className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
 			>
 				<X className="size-4" />
 			</button>

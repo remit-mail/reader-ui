@@ -53,7 +53,7 @@ function Offering({ touch, scroll }: { touch?: boolean; scroll?: boolean }) {
 				touch={touch}
 				scroll={scroll}
 			/>
-			<p className="mt-2 text-2xs text-fg-subtle">
+			<p className="mt-2 text-xs text-faint">
 				{picked.length} would go into the reply. Nothing is booked.
 			</p>
 		</div>

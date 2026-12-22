@@ -45,7 +45,7 @@ function Agenda({
 	server: CalendarServer;
 }) {
 	return (
-		<div className="flex h-dvh flex-col bg-canvas">
+		<div className="flex h-dvh flex-col bg-background">
 			<CalendarStory
 				entry={AGENDA}
 				server={server}

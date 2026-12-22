@@ -134,7 +134,7 @@ export function MakeFilterAction({
 	const reasonId = useId();
 	const [nudged, setNudged] = useState(false);
 	return (
-		<div className="border-b border-line px-row-inset py-1.5">
+		<div className="border-b border-border px-3 py-1.5">
 			<button
 				type="button"
 				onClick={() => {
@@ -148,8 +148,8 @@ export function MakeFilterAction({
 				className={cn(
 					"flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-medium transition-colors",
 					blockedReason
-						? "text-fg-subtle opacity-55"
-						: "text-accent hover:bg-surface-sunken",
+						? "text-faint opacity-55"
+						: "text-primary hover:bg-muted",
 				)}
 			>
 				<Funnel className="size-3.5 shrink-0" aria-hidden="true" />
@@ -160,7 +160,7 @@ export function MakeFilterAction({
 					id={reasonId}
 					reason={blockedReason}
 					nudged={nudged}
-					className="px-2 pt-1 text-2xs text-warning"
+					className="px-2 pt-1 text-xs text-warning"
 				/>
 			)}
 		</div>
@@ -199,17 +199,17 @@ function CollapsibleResultSection({
 				type="button"
 				aria-expanded={!collapsed}
 				onClick={() => setCollapsed((v) => !v)}
-				className="sticky top-0 z-10 flex h-section-row w-full items-center gap-1.5 border-b border-line bg-surface-sunken px-row-inset text-left transition-colors hover:bg-surface"
+				className="sticky top-0 z-10 flex h-12 w-full items-center gap-1.5 border-b border-border bg-muted px-3 text-left transition-colors hover:bg-card"
 			>
-				<span className="flex-1 text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+				<span className="flex-1 text-xs font-semibold uppercase tracking-wider text-faint">
 					{section.label}
 				</span>
-				<span className="text-2xs text-fg-subtle tabular-nums">
+				<span className="text-xs text-faint tabular-nums">
 					{section.results.length}
 				</span>
 				<ChevronDown
 					className={cn(
-						"size-3 shrink-0 text-fg-subtle transition-transform duration-200",
+						"size-3 shrink-0 text-faint transition-transform duration-200",
 						collapsed ? "rotate-0" : "rotate-180",
 					)}
 				/>
@@ -231,7 +231,7 @@ function CollapsibleResultSection({
 						<button
 							type="button"
 							onClick={() => setExpanded((v) => !v)}
-							className="flex w-full items-center justify-center border-b border-line px-row-inset py-1.5 text-2xs font-medium text-accent transition-colors hover:bg-surface"
+							className="flex w-full items-center justify-center border-b border-border px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-muted"
 						>
 							{expanded ? "Show less" : `Show ${hiddenCount} more`}
 							{!expanded && <ChevronDown className="ml-1 size-3" />}
@@ -284,7 +284,7 @@ export function SearchResults({
 		if (recentSearches && recentSearches.length > 0) {
 			return (
 				<div className="flex flex-col">
-					<h3 className="px-row-inset pb-1 pt-3 text-2xs font-semibold uppercase tracking-wide text-fg-subtle">
+					<h3 className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-faint">
 						Recent searches
 					</h3>
 					{recentSearches.map((recent) => (
@@ -292,10 +292,10 @@ export function SearchResults({
 							key={recent}
 							type="button"
 							onClick={() => onPickRecent?.(recent)}
-							className="flex w-full items-center gap-2.5 border-b border-line px-row-inset py-2.5 text-left transition-colors hover:bg-surface-sunken"
+							className="flex w-full items-center gap-2.5 border-b border-border px-3 py-2.5 text-left transition-colors hover:bg-muted"
 						>
-							<Clock className="size-4 shrink-0 text-fg-subtle" />
-							<span className="min-w-0 flex-1 truncate text-sm text-fg-muted">
+							<Clock className="size-4 shrink-0 text-faint" />
+							<span className="min-w-0 flex-1 truncate text-dense text-muted-foreground">
 								{recent}
 							</span>
 						</button>
@@ -304,7 +304,7 @@ export function SearchResults({
 			);
 		}
 		return (
-			<p className="px-row-inset py-6 text-center text-sm text-fg-subtle">
+			<p className="px-3 py-6 text-center text-dense text-faint">
 				Search across your mail by sender, subject or words in the message.
 			</p>
 		);
@@ -320,12 +320,12 @@ export function SearchResults({
 			<div className="flex flex-col">
 				{filterAction}
 				{chips}
-				<div className="flex flex-col gap-3 px-row-inset py-4">
+				<div className="flex flex-col gap-3 px-3 py-4">
 					{[0, 1, 2, 3].map((row) => (
 						<div key={row} className="flex flex-col gap-1.5">
-							<div className="h-3 w-1/3 animate-pulse rounded bg-surface-sunken" />
-							<div className="h-3 w-2/3 animate-pulse rounded bg-surface-sunken" />
-							<div className="h-2.5 w-1/2 animate-pulse rounded bg-surface-sunken" />
+							<div className="h-3 w-1/3 animate-pulse rounded-md bg-muted" />
+							<div className="h-3 w-2/3 animate-pulse rounded-md bg-muted" />
+							<div className="h-2.5 w-1/2 animate-pulse rounded-md bg-muted" />
 						</div>
 					))}
 				</div>
@@ -386,11 +386,11 @@ export function SearchResults({
 				{filterAction}
 				{chips}
 				{spamOffer}
-				<div className="px-row-inset py-10 text-center">
-					<p className="text-sm font-medium text-fg">
+				<div className="px-3 py-10 text-center">
+					<p className="text-dense font-medium text-foreground">
 						No matches for &ldquo;{value}&rdquo;
 					</p>
-					<p className="mt-1 text-xs text-fg-subtle">
+					<p className="mt-1 text-xs text-faint">
 						Try a different word, or adjust the filters above.
 					</p>
 				</div>

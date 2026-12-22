@@ -22,7 +22,7 @@ function Live({
 }) {
 	const [name, setName] = useState(initialName);
 	return (
-		<div className="h-screen bg-canvas font-sans">
+		<div className="h-screen bg-background font-sans">
 			<FolderRenameDialog
 				open
 				folderLabel="Trash"

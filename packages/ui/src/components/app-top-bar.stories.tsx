@@ -18,7 +18,7 @@ export default meta;
 type Story = StoryObj<typeof AppTopBar>;
 
 const Slot = ({ label }: { label: string }) => (
-	<div className="rounded border border-dashed border-line px-2 py-1 text-2xs text-fg-subtle">
+	<div className="rounded-md border border-dashed border-border px-2 py-1 text-xs text-faint">
 		{label}
 	</div>
 );
@@ -58,20 +58,20 @@ export const SearchOnly: Story = {
  *  pane alike. */
 export const OverTheLayout: Story = {
 	render: () => (
-		<div className="flex h-96 flex-col bg-canvas">
+		<div className="flex h-96 flex-col bg-background">
 			<AppTopBar
 				leading={<Slot label="leading" />}
 				search={<Field />}
 				actions={<Slot label="actions" />}
 			/>
 			<div className="flex min-h-0 flex-1">
-				<div className="w-56 shrink-0 border-r border-line bg-surface p-3 text-xs text-fg-muted">
+				<div className="w-56 shrink-0 border-r border-border bg-card p-3 text-xs text-muted-foreground">
 					Nav — under the bar, like every other pane
 				</div>
-				<div className="w-72 shrink-0 border-r border-line bg-surface p-3 text-xs text-fg-muted">
+				<div className="w-72 shrink-0 border-r border-border bg-card p-3 text-xs text-muted-foreground">
 					Message list
 				</div>
-				<div className="min-w-0 flex-1 p-3 text-xs text-fg-muted">
+				<div className="min-w-0 flex-1 p-3 text-xs text-muted-foreground">
 					Message pane — its own toolbar lives here, under the bar
 				</div>
 			</div>

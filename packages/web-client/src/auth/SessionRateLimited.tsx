@@ -18,7 +18,7 @@ export const SessionRateLimited = ({
 }: SessionRateLimitedProps) => (
 	<AuthCard>
 		<AuthHero />
-		<div className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-7 shadow-lg">
+		<div className="flex flex-col gap-4 rounded-lg border border-border bg-card p-7 shadow-lg">
 			<Banner tone="warning">
 				<p className="font-medium">Too many requests from this address</p>
 				<p className="mt-1">
@@ -26,7 +26,7 @@ export const SessionRateLimited = ({
 					not check whether you are signed in. You have not been signed out.
 				</p>
 			</Banner>
-			<p className="text-sm text-fg-muted">
+			<p className="text-dense text-muted-foreground">
 				Wait a minute and try again. Everyone behind the same address — other
 				people on this network, and every tab you have open — shares one limit.
 			</p>

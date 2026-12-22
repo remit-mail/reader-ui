@@ -72,13 +72,13 @@ export const ConfirmDialog = ({
 				tabIndex={-1}
 				className={cn(
 					"relative z-10 w-full max-w-sm",
-					"bg-surface border border-line rounded-sm shadow-lg",
+					"bg-card border border-border rounded-md shadow-lg",
 					"p-6",
 				)}
 			>
 				<h2 className="text-lg font-semibold">{title}</h2>
 				{description && (
-					<p className="mt-2 text-sm text-fg-muted">{description}</p>
+					<p className="mt-2 text-dense text-muted-foreground">{description}</p>
 				)}
 
 				<div className="mt-6 flex items-center justify-end gap-2">
@@ -86,8 +86,8 @@ export const ConfirmDialog = ({
 						type="button"
 						onClick={onCancel}
 						className={cn(
-							"min-h-11 inline-flex items-center justify-center px-4 rounded text-sm font-medium transition-colors",
-							"border border-line hover:bg-surface-raised",
+							"min-h-11 inline-flex items-center justify-center px-4 rounded-md text-dense font-medium transition-colors",
+							"border border-border hover:bg-muted",
 						)}
 					>
 						{cancelLabel}
@@ -97,10 +97,10 @@ export const ConfirmDialog = ({
 						onClick={onConfirm}
 						disabled={isBusy}
 						className={cn(
-							"min-h-11 inline-flex items-center justify-center px-4 rounded text-sm font-medium transition-colors",
+							"min-h-11 inline-flex items-center justify-center px-4 rounded-md text-dense font-medium transition-colors",
 							destructive
-								? "bg-danger text-canvas hover:bg-danger/90"
-								: "bg-accent text-accent-fg hover:bg-accent-hover",
+								? "bg-destructive text-background hover:bg-destructive/90"
+								: "bg-primary text-primary-foreground hover:bg-primary/90",
 							"disabled:opacity-50 disabled:cursor-not-allowed",
 						)}
 					>

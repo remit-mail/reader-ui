@@ -81,18 +81,18 @@ function SheetStage({ children }: { children: ReactNode }) {
 	return (
 		<QueryClientProvider client={seededClient()}>
 			<ErrorBannerProvider>
-				<div className="relative mx-auto h-dvh w-full shrink-0 overflow-hidden bg-surface sm:my-6 sm:h-[760px] sm:w-[390px] sm:rounded-[2rem] sm:border sm:border-line sm:shadow-sm">
-					<div className="divide-y divide-line opacity-50">
+				<div className="relative mx-auto h-dvh w-full shrink-0 overflow-hidden bg-card sm:my-6 sm:h-[760px] sm:w-[390px] sm:rounded-[2rem] sm:border sm:border-border sm:shadow-sm">
+					<div className="divide-y divide-border opacity-50">
 						{Array.from({ length: 8 }).map((_, index) => (
 							<div
 								// biome-ignore lint/suspicious/noArrayIndexKey: static backdrop skeleton, no ids
 								key={index}
-								className="flex items-start gap-3 px-row-inset py-2.5"
+								className="flex items-start gap-3 px-3 py-2.5"
 							>
-								<div className="mt-0.5 size-7 shrink-0 rounded-full bg-surface-sunken" />
+								<div className="mt-0.5 size-7 shrink-0 rounded-full bg-muted" />
 								<div className="min-w-0 flex-1 space-y-1">
-									<div className="h-2.5 w-1/3 rounded bg-surface-sunken" />
-									<div className="h-2 w-2/3 rounded bg-surface-sunken" />
+									<div className="h-2.5 w-1/3 rounded-md bg-muted" />
+									<div className="h-2 w-2/3 rounded-md bg-muted" />
 								</div>
 							</div>
 						))}

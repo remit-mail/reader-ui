@@ -28,7 +28,7 @@ export function FlowStepRail({ count, activeStep }: FlowStepRailProps) {
 					<span
 						className={cn(
 							"h-1 flex-1 rounded-full transition-colors",
-							i <= activeStep ? "bg-accent" : "bg-surface-sunken",
+							i <= activeStep ? "bg-primary" : "bg-muted",
 						)}
 						aria-current={i === activeStep ? "step" : undefined}
 					/>
@@ -88,7 +88,7 @@ export function FlowScreen({
 	const screenRef = useRef<HTMLElement>(null);
 	useModalFocus(screenRef, !contained);
 	const frame = cn(
-		"z-50 flex flex-col font-sans text-fg",
+		"z-50 flex flex-col font-sans text-foreground",
 		contained
 			? "absolute inset-0"
 			: "fixed inset-0 md:items-center md:justify-center md:bg-black/40 md:p-6",
@@ -96,14 +96,14 @@ export function FlowScreen({
 	const body = (
 		<div
 			className={cn(
-				"flex min-h-0 w-full flex-1 flex-col bg-canvas",
+				"flex min-h-0 w-full flex-1 flex-col bg-background",
 				!contained &&
-					"md:h-[45rem] md:max-h-[calc(100dvh-3rem)] md:w-[35rem] md:max-w-[calc(100vw-3rem)] md:flex-none md:overflow-hidden md:rounded-xl md:border md:border-line md:shadow-lg",
+					"md:h-[45rem] md:max-h-[calc(100dvh-3rem)] md:w-[35rem] md:max-w-[calc(100vw-3rem)] md:flex-none md:overflow-hidden md:rounded-xl md:border md:border-border md:shadow-lg",
 			)}
 		>
 			<header
 				className={cn(
-					"shrink-0 border-b border-line px-3 pb-2",
+					"shrink-0 border-b border-border px-3 pb-2",
 					contained
 						? "pt-3"
 						: "pt-[calc(0.75rem+env(safe-area-inset-top,0px))] md:pt-3",
@@ -114,21 +114,23 @@ export function FlowScreen({
 						type="button"
 						onClick={onBack}
 						aria-label="Back"
-						className="flex size-11 items-center justify-center rounded-md text-fg-muted"
+						className="flex size-11 items-center justify-center rounded-md text-muted-foreground"
 					>
 						<ArrowLeft className="size-5" />
 					</button>
 					<div className="min-w-0 flex-1 text-center">
-						<h1 className="truncate text-sm font-semibold">{title}</h1>
+						<h1 className="truncate text-dense font-semibold">{title}</h1>
 						{subtitle && (
-							<p className="truncate text-2xs text-fg-muted">{subtitle}</p>
+							<p className="truncate text-xs text-muted-foreground">
+								{subtitle}
+							</p>
 						)}
 					</div>
 					<button
 						type="button"
 						onClick={onExit}
 						aria-label="Cancel"
-						className="flex size-11 items-center justify-center rounded-md text-fg-muted"
+						className="flex size-11 items-center justify-center rounded-md text-muted-foreground"
 					>
 						<X className="size-5" />
 					</button>
@@ -136,7 +138,7 @@ export function FlowScreen({
 				{steps.length > 1 && (
 					<div className="space-y-1 px-1 pt-2">
 						<FlowStepRail count={steps.length} activeStep={activeStep} />
-						<p className="text-2xs text-fg-subtle">
+						<p className="text-xs text-faint">
 							Step {activeStep + 1} of {steps.length} · {steps[activeStep]}
 						</p>
 					</div>
@@ -155,7 +157,7 @@ export function FlowScreen({
 			{footer && (
 				<footer
 					className={cn(
-						"shrink-0 border-t border-line px-4 py-3",
+						"shrink-0 border-t border-border px-4 py-3",
 						contained
 							? ""
 							: "pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3",

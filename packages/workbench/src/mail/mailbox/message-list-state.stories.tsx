@@ -49,10 +49,10 @@ function FilteredShell({ children }: { children: ReactNode }) {
 function EmptyStateComparison() {
 	return (
 		<div className="flex h-screen w-full gap-4 p-4">
-			<div className="min-w-0 flex-1 overflow-hidden border border-line">
+			<div className="min-w-0 flex-1 overflow-hidden border border-border">
 				<MessageListEmpty />
 			</div>
-			<div className="min-w-0 flex-1 overflow-hidden border border-line">
+			<div className="min-w-0 flex-1 overflow-hidden border border-border">
 				<FilteredShell>
 					<MessageListEmpty filter={personalFilter} scopeLabel="Inbox" />
 				</FilteredShell>

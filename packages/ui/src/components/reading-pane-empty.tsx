@@ -30,10 +30,10 @@ export function ReadingPaneEmpty({
 				className,
 			)}
 		>
-			{icon ?? <Inbox className="size-10 text-fg-subtle" />}
-			<p className="mt-3 text-sm text-fg-muted">{message}</p>
+			{icon ?? <Inbox className="size-10 text-faint" />}
+			<p className="mt-3 text-dense text-muted-foreground">{message}</p>
 			{showHints && (
-				<p className="text-2xs text-fg-subtle">
+				<p className="text-xs text-faint">
 					<Kbd>j</Kbd> / <Kbd>k</Kbd> to move, <Kbd>Enter</Kbd> to open
 				</p>
 			)}

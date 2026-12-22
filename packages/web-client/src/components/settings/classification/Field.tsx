@@ -19,12 +19,12 @@ export function Field({
 			<FieldLabel htmlFor={id}>{label}</FieldLabel>
 			{children}
 			{error && (
-				<p id={`${id}-error`} className="mt-1 text-xs text-danger">
+				<p id={`${id}-error`} className="mt-1 text-xs text-destructive">
 					{error}
 				</p>
 			)}
 			{hint && (
-				<p id={`${id}-hint`} className="mt-1 text-xs text-fg-subtle">
+				<p id={`${id}-hint`} className="mt-1 text-xs text-faint">
 					{hint}
 				</p>
 			)}

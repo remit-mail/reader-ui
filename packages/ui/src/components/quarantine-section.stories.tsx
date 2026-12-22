@@ -53,7 +53,7 @@ export const CutABugFlow: Story = {
 		return (
 			<>
 				<QuarantineSection entries={quarantineDemoEntries} onCutBug={setOpen} />
-				{copied && <p className="mt-3 text-xs text-positive">Report copied.</p>}
+				{copied && <p className="mt-3 text-xs text-success">Report copied.</p>}
 				<MessageReportDialog
 					report={open ? formatQuarantineReport(open) : null}
 					issueUrl={demoIssueUrl}

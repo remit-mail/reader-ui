@@ -26,8 +26,8 @@ export function SenderGroupSwitch<T extends string>({
 		<div
 			role="tablist"
 			className={cn(
-				"flex shrink-0 gap-1 overflow-x-auto border-b border-line p-2",
-				"lg:w-44 lg:flex-col lg:gap-0 lg:overflow-visible lg:border-r lg:border-b-0 lg:py-2 lg:pr-2 lg:pl-3",
+				"flex shrink-0 gap-1 overflow-x-auto border-b border-border p-2",
+				"desktop:w-44 desktop:flex-col desktop:gap-0 desktop:overflow-visible desktop:border-r desktop:border-b-0 desktop:py-2 desktop:pr-2 desktop:pl-3",
 			)}
 		>
 			{options.map((option) => {
@@ -40,17 +40,17 @@ export function SenderGroupSwitch<T extends string>({
 						aria-selected={selected}
 						onClick={() => onSelect(option.id)}
 						className={cn(
-							"flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-left text-sm transition-colors lg:min-h-0 lg:px-2 lg:py-1",
+							"flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-left text-dense transition-colors desktop:min-h-0 desktop:px-2 desktop:py-1",
 							selected
-								? "bg-accent-2-soft font-medium text-accent-2"
-								: "text-fg-muted hover:bg-surface-sunken hover:text-fg",
+								? "tint [--c:var(--fabric-accent)] font-medium"
+								: "text-muted-foreground hover:bg-muted hover:text-foreground",
 						)}
 					>
 						<span className="flex-1 truncate">{option.label}</span>
 						<span
 							className={cn(
-								"text-2xs tabular-nums",
-								selected ? "text-accent-2" : "text-fg-subtle",
+								"text-xs tabular-nums",
+								selected ? "text-link" : "text-faint",
 							)}
 						>
 							{option.count ?? "—"}

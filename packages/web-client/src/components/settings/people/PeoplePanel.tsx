@@ -52,7 +52,7 @@ function ActionFailedBanner({ failure }: { failure: ActionFailure }) {
 		<div ref={ref} tabIndex={-1} className="outline-none">
 			<Banner tone="danger">
 				<p className="font-medium">{failure.title}</p>
-				<p className="mt-1 text-fg-muted">{failure.reason}</p>
+				<p className="mt-1 text-muted-foreground">{failure.reason}</p>
 				<p className="mt-1">
 					<ReportLink href={peopleReportHref(failure.title, failure.error)} />
 				</p>
@@ -100,9 +100,7 @@ function PersonMenu({
 					<span className="flex flex-col">
 						<span>Disable</span>
 						{person.isCaller && (
-							<span className="text-xs text-fg-subtle">
-								Not your own account
-							</span>
+							<span className="text-xs text-faint">Not your own account</span>
 						)}
 					</span>
 				</DropdownMenuItem>
@@ -122,9 +120,9 @@ function PeopleTable({
 }) {
 	const now = new Date();
 	return (
-		<div className="overflow-x-auto rounded-sm border border-line bg-surface">
-			<table className="w-full text-left text-sm">
-				<thead className="border-b border-line text-xs text-fg-muted">
+		<div className="overflow-x-auto rounded-md border border-border bg-card">
+			<table className="w-full text-left text-dense">
+				<thead className="border-b border-border text-xs text-muted-foreground">
 					<tr>
 						<th scope="col" className="px-3 py-2 font-medium">
 							Email
@@ -150,28 +148,28 @@ function PeopleTable({
 					{people.map((person) => (
 						<tr
 							key={person.userId}
-							className="border-b border-line last:border-b-0"
+							className="border-b border-border last:border-b-0"
 						>
-							<td className="px-3 py-1 text-fg">
+							<td className="px-3 py-1 text-foreground">
 								{person.email}
 								{person.isCaller && (
-									<span className="text-fg-muted"> (you)</span>
+									<span className="text-muted-foreground"> (you)</span>
 								)}
 							</td>
-							<td className="px-3 py-1 text-fg-muted">
+							<td className="px-3 py-1 text-muted-foreground">
 								{formatPersonDate(person.createdAt, now)}
 							</td>
-							<td className="px-3 py-1 text-fg-muted">
+							<td className="px-3 py-1 text-muted-foreground">
 								{formatPersonDate(person.lastSignInAt, now)}
 							</td>
-							<td className="px-3 py-1 tabular-nums text-fg-muted">
+							<td className="px-3 py-1 tabular-nums text-muted-foreground">
 								{person.sessionCount}
 							</td>
 							<td
 								className={
 									person.status === "Disabled"
-										? "px-3 py-1 text-danger"
-										: "px-3 py-1 text-fg-muted"
+										? "px-3 py-1 text-destructive"
+										: "px-3 py-1 text-muted-foreground"
 								}
 							>
 								{person.status}
@@ -248,7 +246,7 @@ export function PeoplePanel() {
 		return (
 			// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on a loading skeleton is what assistive tech has to go on
 			<div
-				className="h-24 animate-pulse rounded-sm border border-line bg-surface"
+				className="h-24 animate-pulse rounded-md border border-border bg-card"
 				aria-busy="true"
 				aria-label="Loading people"
 			/>
@@ -263,7 +261,7 @@ export function PeoplePanel() {
 		return (
 			<Banner tone="danger">
 				<p className="font-medium">{LIST_FAILED}.</p>
-				<p className="mt-1 text-fg-muted">
+				<p className="mt-1 text-muted-foreground">
 					{peopleFailureReason(people.error)}
 				</p>
 				<p className="mt-2 flex items-center gap-3">

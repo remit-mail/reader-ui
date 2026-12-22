@@ -42,8 +42,10 @@ export const FolderRenameDialog = ({
 
 	return (
 		<Dialog open={open} onClose={onClose} title={title}>
-			<header className="flex items-center gap-2 border-b border-line px-5 py-3">
-				<span className="flex-1 text-sm font-semibold text-fg">{title}</span>
+			<header className="flex items-center gap-2 border-b border-border px-5 py-3">
+				<span className="flex-1 text-dense font-semibold text-foreground">
+					{title}
+				</span>
 				<Button
 					variant="ghost"
 					size="sm"
@@ -67,17 +69,17 @@ export const FolderRenameDialog = ({
 						}}
 					/>
 				</div>
-				<p className="text-xs text-fg-muted">
+				<p className="text-xs text-muted-foreground">
 					Shown everywhere in Remit. Leave it blank to use{" "}
-					<span className="font-medium text-fg">{defaultLabel}</span>.
+					<span className="font-medium text-foreground">{defaultLabel}</span>.
 				</p>
 				{error && (
-					<p className="text-xs text-danger" role="alert">
+					<p className="text-xs text-destructive" role="alert">
 						{error}
 					</p>
 				)}
 			</div>
-			<footer className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
+			<footer className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
 				<Button variant="secondary" size="sm" onClick={onClose}>
 					Cancel
 				</Button>

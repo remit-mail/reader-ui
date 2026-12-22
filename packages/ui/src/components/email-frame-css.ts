@@ -17,31 +17,31 @@
  */
 
 const FONT_STACK =
-	'"Geist Variable", "Geist", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+	'"Inter Variable", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
 /**
  * Resolved theme tokens, inlined because CSS custom properties do not cross the
- * iframe boundary. Keep in sync with `tokens.css`; the unit test pins these
+ * iframe boundary. Keep in sync with `styles/tokens.css`; the unit test pins these
  * resolved values so token drift fails loudly.
  *
- * `canvas` is the reading pane's own ground, not `surface`: whenever the app
+ * `background` is the reading pane's own ground, not `card`: whenever the app
  * supplies the background the frame must be indistinguishable from the pane
  * around it, or the email reads as a lighter rectangle sitting inside the pane.
  *
- *   --fg      light: oklch(0.3 0.025 235)  dark: oklch(0.88 0.02 90)
- *   --canvas  light: oklch(0.96 0.015 90)  dark: oklch(0.22 0.025 220)
- *   --accent  light: oklch(0.55 0.14 150)  dark: oklch(0.78 0.16 150)
+ *   foreground  --fabric-ink
+ *   background  --fabric-bg
+ *   link        --fabric-accent
  */
 const FRAME_TOKENS = {
 	light: {
-		fg: "oklch(0.3 0.025 235)",
-		canvas: "oklch(0.96 0.015 90)",
-		accent: "oklch(0.55 0.14 150)",
+		foreground: "#171a20",
+		background: "#f5f6f8",
+		link: "#3451b2",
 	},
 	dark: {
-		fg: "oklch(0.88 0.02 90)",
-		canvas: "oklch(0.22 0.025 220)",
-		accent: "oklch(0.78 0.16 150)",
+		foreground: "#e7eaf0",
+		background: "#111318",
+		link: "#93aaff",
 	},
 } as const;
 
@@ -128,8 +128,8 @@ html, body {
   font-family: ${FONT_STACK};
   font-size: 14px;
   line-height: 1.6;
-  color: ${t.fg};
-  background-color: ${t.canvas};
+  color: ${t.foreground};
+  background-color: ${t.background};
   margin: 0;
   padding: 0;
 }
@@ -140,7 +140,7 @@ body * {
   background-color: transparent !important;
 }
 a, a:visited {
-  color: ${t.accent} !important;
+  color: ${t.link} !important;
   text-decoration: underline;
 }
 `;
@@ -174,18 +174,20 @@ export const generateFramedEmailBaseCSS = (
 	optsIntoDark: boolean,
 	hasAuthorBackground: boolean,
 ): string => {
-	const canvas = isDark ? FRAME_TOKENS.dark.canvas : FRAME_TOKENS.light.canvas;
+	const ground = isDark
+		? FRAME_TOKENS.dark.background
+		: FRAME_TOKENS.light.background;
 	if (!hasAuthorBackground) {
 		if (!isDark)
-			return `html,body{margin:0;background-color:${canvas};color-scheme:light}`;
+			return `html,body{margin:0;background-color:${ground};color-scheme:light}`;
 		if (optsIntoDark)
-			return `html,body{margin:0;background-color:${canvas};color-scheme:dark light}`;
-		return `html{margin:0;background-color:${canvas}}body{margin:0;filter:${SMART_INVERT}}${RE_INVERT_MEDIA}`;
+			return `html,body{margin:0;background-color:${ground};color-scheme:dark light}`;
+		return `html{margin:0;background-color:${ground}}body{margin:0;filter:${SMART_INVERT}}${RE_INVERT_MEDIA}`;
 	}
 	if (!isDark)
 		return "html,body{margin:0;background-color:#ffffff;color-scheme:light}";
 	if (optsIntoDark)
-		return `html,body{margin:0;background-color:${canvas};color-scheme:dark light}`;
+		return `html,body{margin:0;background-color:${ground};color-scheme:dark light}`;
 	return `html{margin:0;background-color:#ffffff;filter:${SMART_INVERT}}body{margin:0}${RE_INVERT_MEDIA}`;
 };
 
