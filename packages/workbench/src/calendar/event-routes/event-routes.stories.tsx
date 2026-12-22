@@ -87,10 +87,22 @@ const nightTrain = {
 	start: `${STORY_DATE}T23:00:00+02:00`,
 	end: `${STORY_DATE}T23:45:00+02:00`,
 };
-const nightTrainHandlers = mailHandlers(
+/** An hour each, so the night train is below the fold in the agenda too. */
+const earlierTrains = Array.from({ length: 22 }, (_, index) => {
+	const hour = String(index).padStart(2, "0");
+	return {
+		...nightTrain,
+		calendarObjectId: `ffffffff-ffff-4fff-8fff-0000000000${hour}`,
+		icalUid: `uid-train-${hour}`,
+		summary: `Train of ${hour}`,
+		start: `${STORY_DATE}T${hour}:00:00+02:00`,
+		end: `${STORY_DATE}T${hour}:45:00+02:00`,
+	};
+});
+const trainHandlers = mailHandlers(
 	mailWorld({
 		...calendarStoryData,
-		calendarEvents: [...calendarStoryData.calendarEvents, nightTrain],
+		calendarEvents: [...earlierTrains, nightTrain],
 		calendarResources: [
 			{
 				...calendarStoryData.calendarResources[0],
@@ -113,45 +125,55 @@ const afterThePopup = (path: string) =>
 const besideItsBlock =
 	(title: string): Story["play"] =>
 	async ({ canvasElement }) => {
-		await waitFor(
-			() => {
-				const popup = screen
-					.getByRole("dialog", { name: title })
-					.getBoundingClientRect();
-				const block = within(canvasElement)
-					.getByRole("button", { name: new RegExp(title) })
-					.getBoundingClientRect();
-				expect(block.bottom).toBeLessThanOrEqual(window.innerHeight);
-			},
-			{ timeout: 10_000 },
-		);
+		const popup = await screen.findByRole("dialog", { name: title });
+		const block = await within(canvasElement).findByRole("button", {
+			name: new RegExp(title),
+		});
+		const body = block.closest("[data-calendar-body]");
+		if (!body) throw new Error("the block is drawn outside the calendar");
+		await waitFor(() => {
+			const at = block.getBoundingClientRect();
+			const fold = body.getBoundingClientRect();
+			const card = popup.getBoundingClientRect();
+			expect(at.top).toBeGreaterThanOrEqual(fold.top);
+			expect(at.bottom).toBeLessThanOrEqual(fold.bottom + 1);
+			expect(card.top - at.bottom).toBeLessThan(10);
+			expect(at.top - card.bottom).toBeLessThan(10);
+			expect(card.left - at.right).toBeLessThan(10);
+			expect(at.left - card.right).toBeLessThan(10);
+		});
 	};
 
-/** An event opened from its address: scrolled into view, its popup beside it. */
+/** An event opened from its address is in view, with its popup beside it. */
 export const Linked: Story = {
 	args: { url: `${STORY_WEEK}/${nightTrain.calendarObjectId}` },
-	parameters: { msw: { handlers: nightTrainHandlers } },
-	play: besideItsBlock("Night train"),
+	parameters: { msw: { handlers: trainHandlers } },
+	play: besideItsBlock(nightTrain.summary),
+};
+
+export const LinkedOnPhone: Story = {
+	...Linked,
+	name: "Linked on a phone",
+	globals: { viewport: { value: "mobile", isRotated: false } },
 };
 
 /** The agenda is drawn once the free time answers, after the popup. */
 export const LinkedInAgenda: Story = {
+	name: "Linked in the agenda",
 	args: {
 		url: `/calendar/agenda/${STORY_DATE}/${nightTrain.calendarObjectId}`,
 	},
 	parameters: {
 		msw: {
-			handlers: [
-				afterThePopup("/api/calendar-free-busy"),
-				...nightTrainHandlers,
-			],
+			handlers: [afterThePopup("/api/calendar-free-busy"), ...trainHandlers],
 		},
 	},
-	play: besideItsBlock("Night train"),
+	play: besideItsBlock(nightTrain.summary),
 };
 
 export const LinkedInAgendaOnPhone: Story = {
 	...LinkedInAgenda,
+	name: "Linked in the agenda on a phone",
 	globals: { viewport: { value: "mobile", isRotated: false } },
 };
 
@@ -287,19 +309,17 @@ export const RecurrenceEdit: Story = {
 	},
 };
 
+const taskHandlers = mailHandlers(
+	mailWorld({
+		...calendarStoryData,
+		calendars: [...calendarStoryData.calendars, taskList],
+		calendarTasks: [staffingTask],
+	}),
+);
+
 export const Task: Story = {
 	args: { url: `${STORY_WEEK}/task/${staffingTask.calendarTaskId}` },
-	parameters: {
-		msw: {
-			handlers: mailHandlers(
-				mailWorld({
-					...calendarStoryData,
-					calendars: [...calendarStoryData.calendars, taskList],
-					calendarTasks: [staffingTask],
-				}),
-			),
-		},
-	},
+	parameters: { msw: { handlers: taskHandlers } },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const popup = await screen.findByRole("dialog", {
@@ -318,6 +338,18 @@ export const Task: Story = {
 			}),
 		).toBeVisible();
 	},
+};
+
+/** The week is drawn before its tasks answer, and the popup before both. */
+export const LinkedTask: Story = {
+	...Task,
+	name: "Linked task",
+	parameters: {
+		msw: {
+			handlers: [afterThePopup("/api/calendar-tasks"), ...taskHandlers],
+		},
+	},
+	play: besideItsBlock(staffingTask.summary),
 };
 
 export const Suggestion: Story = {
