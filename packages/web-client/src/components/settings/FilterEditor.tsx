@@ -14,6 +14,7 @@ import {
 import { CircleCheck, LoaderCircle } from "@remit/ui/icons";
 import { useMemo, useRef, useState } from "react";
 import { useCreateMailbox } from "../../hooks/useCreateMailbox";
+import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useCreateLabel } from "../../hooks/useLabels";
 import { useOrganizeJob } from "../../hooks/useOrganizeJob";
 import { useRulePreview } from "../../hooks/useRulePreview";
@@ -59,6 +60,7 @@ export function FilterEditor({
 	labels,
 	onClose,
 }: FilterEditorProps) {
+	useHoldUpdates();
 	const original = useMemo(() => filterToRule(filter), [filter]);
 	const [rule, setRule] = useState<FilterRule>(original);
 	const [clauseEdit, setClauseEdit] = useState<ClauseEditState | undefined>();

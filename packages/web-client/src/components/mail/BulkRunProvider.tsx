@@ -33,6 +33,7 @@ import {
 	runChunkedAction,
 	runPredicateAction,
 } from "../../lib/bulk-actions";
+import { holdUpdates } from "../../lib/pwa-update";
 import { invalidateSidebar } from "../../lib/sidebar";
 import {
 	invalidateThreadListQueries,
@@ -265,21 +266,24 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				);
 			};
 
-			const outcome =
-				request.source.kind === "targets"
-					? await runChunkedAction(
-							request.source.targets,
-							applyBulkAction(request.action, request.source.targets),
+			const { source } = request;
+			// Its chunks are not mutations, so the run holds the app update itself.
+			const outcome = await holdUpdates(() =>
+				source.kind === "targets"
+					? runChunkedAction(
+							source.targets,
+							applyBulkAction(request.action, source.targets),
 							onProgress,
 							controller.signal,
 						)
-					: await runPredicateAction(
-							request.source.fetchPage,
+					: runPredicateAction(
+							source.fetchPage,
 							request.matched,
 							applyBulkAction(request.action),
 							onProgress,
 							controller.signal,
-						);
+						),
+			);
 
 			const reportedInPlace = claimsRef.current.delete(token);
 			if (liveRunRef.current === token) {
