@@ -13,7 +13,10 @@ import { useEffect, useState } from "react";
 import { AccountMenu } from "../auth/AccountMenu";
 import { CalendarNavPane } from "../components/calendar/CalendarNavPane";
 import { AppFrame } from "../components/layout/AppFrame";
-import { AppShellSkeleton } from "../components/layout/AppShellSkeleton";
+import {
+	AppShellSkeleton,
+	ListRowsSkeleton,
+} from "../components/layout/AppShellSkeleton";
 import { TopBarActionSlot } from "../components/layout/TopBarAction";
 import { useOpeningSync } from "../hooks/useStaleAccountSync";
 import { configOptions } from "../lib/config-options";
@@ -25,6 +28,7 @@ export const Route = createFileRoute("/calendar")({
 		void queryClient.prefetchQuery(configOptions());
 	},
 	component: CalendarLayout,
+	pendingComponent: AppShellSkeleton,
 });
 
 function CalendarLayout() {
@@ -70,7 +74,7 @@ function CalendarLayout() {
 					/>
 				</div>
 			) : isLoading || hasNoAccounts ? (
-				<AppShellSkeleton />
+				<ListRowsSkeleton />
 			) : (
 				<TopBarActionSlot value={actionSlot}>
 					<div className="h-full overflow-hidden desktop:rounded-tl-xl">

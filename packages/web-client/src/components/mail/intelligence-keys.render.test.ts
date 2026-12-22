@@ -6,11 +6,17 @@
 import assert from "node:assert/strict";
 import { register } from "node:module";
 import { afterEach, describe, it } from "node:test";
-import type { AnyRouter } from "@tanstack/react-router";
-import { createElement, Fragment, type ReactNode } from "react";
-import type { MailContextValue } from "../../lib/mail-context";
+import { createElement } from "react";
+import { noopTelemetry } from "../../lib/telemetry";
 import type { DomHarness, DomOptions } from "../../test-support/dom";
-import { makeThreadMessage } from "../../test-support/fixtures";
+import {
+	makeAccount,
+	makeConfig,
+	makeMailbox,
+	makeSidebar,
+	makeThreadMessage,
+	makeUserSettings,
+} from "../../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import {
 	describedMessage,
@@ -32,32 +38,28 @@ globalThis.ResizeObserver = class {
 	unobserve() {}
 	disconnect() {}
 };
-const {
-	createMemoryHistory,
-	createRootRoute,
-	createRoute,
-	createRouter,
-	Outlet,
-	RouterProvider,
-} = await import("@tanstack/react-router");
-const { MailContext } = await import("../../lib/mail-context");
-const { EMPTY_RESULT_FOLDER_INDEX } = await import("../../lib/result-folder");
-const { useOpenPanel, useOpenThreadPath, useSetOpenPanel } = await import(
-	"../../routing"
+globalThis.__REMIT_CONFIG__ = {
+	apiUrl: "http://localhost",
+	updateMode: "managed",
+};
+const { createMemoryHistory, RouterProvider } = await import(
+	"@tanstack/react-router"
 );
+const { createAppRouter } = await import("../../router");
 const { createDomHarness } = await import("../../test-support/dom");
-const { ComposeProvider } = await import("../compose/ComposeProvider");
-const { MailboxPane } = await import("./MailboxPane");
 
 const MAILBOX_ID = "mailbox-1";
 const MESSAGE_PATH = `/mail/${MAILBOX_ID}/${THREAD_ID}/${MESSAGE_ID}`;
 
+const account = makeAccount({ accountId: "acc-1", lastSyncAt: Date.now() });
 const row = makeThreadMessage({
 	messageId: MESSAGE_ID,
 	threadId: THREAD_ID,
+	mailboxId: MAILBOX_ID,
 	subject: "Your parcel could not be delivered",
 	fromName: "Mondial Relay",
 	fromEmail: "delivery.notice@gmail.example",
+	isRead: true,
 });
 
 let harness: DomHarness | undefined;
@@ -70,109 +72,40 @@ afterEach(() => {
 	http = undefined;
 });
 
-/** The binding `routes/mail.tsx` makes between the address and the panel. */
-function MailLayout({ children }: { children: ReactNode }) {
-	const intelligenceOpen = useOpenPanel() === "intelligence";
-	const setOpenPanel = useSetOpenPanel();
-
-	const value: MailContextValue = {
-		accounts: [],
-		mailboxNameIndex: new Map(),
-		accountNameIndex: new Map(),
-		resultFolderIndex: EMPTY_RESULT_FOLDER_INDEX,
-		searchQuery: "",
-		searchInput: "",
-		searchViewKey: "",
-		onSearchChange: () => {},
-		onSearchClear: () => {},
-		onSearchClearQuery: () => {},
-		intelligenceOpen,
-		onToggleIntelligence: () =>
-			setOpenPanel(intelligenceOpen ? undefined : "intelligence"),
-		onOpenIntelligence: () => setOpenPanel("intelligence"),
-	};
-	return createElement(MailContext.Provider, { value }, children);
-}
-
-type Pane = "Reading" | "Phone";
-
-const testRouter = (pane: Pane): AnyRouter => {
-	const rootRoute = createRootRoute({
-		component: () =>
-			createElement(
-				ComposeProvider,
-				null,
-				createElement(MailLayout, {
-					// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test, and createElement's variadic children do not satisfy a required prop
-					children: createElement(Outlet),
+const mountMessage = async (options: DomOptions) => {
+	http = mockFetch(({ path }) => {
+		if (path === "/config") return makeConfig([account]);
+		if (path === "/settings") return makeUserSettings();
+		if (path === "/sidebar")
+			return makeSidebar([
+				makeMailbox({
+					mailboxId: MAILBOX_ID,
+					accountId: account.accountId,
+					fullPath: "INBOX",
 				}),
-			),
-	});
-	const mailRoute = createRoute({
-		getParentRoute: () => rootRoute,
-		path: "/mail",
-		validateSearch: (search: Record<string, unknown>) => search,
-		component: Outlet,
-	});
-	const mailboxRoute = createRoute({
-		getParentRoute: () => mailRoute,
-		path: "/$mailboxId",
-		component: () =>
-			createElement(MailboxPane, {
-				mailboxId: MAILBOX_ID,
-				thread: useOpenThreadPath(),
-				// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test, and createElement's variadic children do not satisfy a required prop
-				children: createElement(Outlet),
-			}),
-	});
-	const threadRoute = createRoute({
-		getParentRoute: () => mailboxRoute,
-		path: "$threadId",
-		component: Outlet,
-	});
-	const messageRoute = createRoute({
-		getParentRoute: () => threadRoute,
-		path: "$messageId",
-		component: () =>
-			createElement(
-				Fragment,
-				null,
-				createElement(MailboxPane[pane]),
-				createElement(MailboxPane.Intelligence),
-			),
-	});
-	const routeTree = rootRoute.addChildren([
-		mailRoute.addChildren([
-			mailboxRoute.addChildren([threadRoute.addChildren([messageRoute])]),
-		]),
-	]);
-	return createRouter({
-		routeTree,
-		history: createMemoryHistory({ initialEntries: [MESSAGE_PATH] }),
-	}) as unknown as AnyRouter;
-};
-
-const mountAt = async (
-	pane: Pane,
-	options: DomOptions,
-): Promise<[DomHarness, AnyRouter]> => {
-	http = mockFetch((call) => {
-		if (call.path.endsWith("/config")) return { accounts: [] };
-		if (call.path.endsWith(`/threads/${THREAD_ID}/messages`)) {
+			]);
+		if (path.endsWith(`/threads/${THREAD_ID}/messages`))
 			return { items: [row] };
-		}
-		if (call.path.includes("/messages/")) return describedMessage;
-		if (call.path.includes("/threads")) return { items: [row] };
+		if (path.includes("/messages/")) return describedMessage;
+		if (path.includes("/threads")) return { items: [row] };
 		return { items: [] };
 	});
 
 	const mounted = createDomHarness(options);
 	harness = mounted;
-	const router = testRouter(pane);
+	const router = createAppRouter(
+		mounted.queryClient,
+		noopTelemetry,
+		createMemoryHistory({ initialEntries: [MESSAGE_PATH] }),
+	);
 	await router.load();
 	mounted.renderApp(createElement(RouterProvider, { router }));
-	await settle(mounted);
-	return [mounted, router];
+	await mounted.waitFor(
+		() => mounted.text().includes("This message has no body content."),
+		"the open message",
+		10_000,
+	);
+	return { mounted, router };
 };
 
 const press = async (mounted: DomHarness, key: string): Promise<void> => {
@@ -184,16 +117,15 @@ const press = async (mounted: DomHarness, key: string): Promise<void> => {
 };
 
 describe("the intelligence keys", () => {
-	for (const [tier, pane, options] of [
-		["on desktop", "Reading", { viewportWidth: 1400 }],
+	for (const [tier, options] of [
+		["on desktop", { viewportWidth: 1400 }],
 		[
 			"on a phone",
-			"Phone",
 			{ viewportWidth: 420, pointer: "coarse", orientation: "portrait" },
 		],
-	] as const satisfies [string, Pane, DomOptions][]) {
+	] as const satisfies [string, DomOptions][]) {
 		it(`${tier}, i opens the panel in the address and a second i closes it`, async () => {
-			const [mounted, router] = await mountAt(pane, options);
+			const { mounted, router } = await mountMessage(options);
 
 			await press(mounted, "i");
 			assert.ok(intelligenceDrawer(mounted), "pressing i opened nothing");
@@ -205,7 +137,7 @@ describe("the intelligence keys", () => {
 		});
 
 		it(`${tier}, b reaches block sender in the same panel`, async () => {
-			const [mounted] = await mountAt(pane, options);
+			const { mounted } = await mountMessage(options);
 
 			await press(mounted, "b");
 			assert.ok(intelligenceDrawer(mounted), "pressing b opened nothing");

@@ -43,7 +43,6 @@ interface MailSidebarAdapterProps {
 	 * Fires after the user selects a mailbox entry. The mobile drawer wires this
 	 * to close itself on selection (#199). Desktop callers omit it.
 	 */
-	onMailboxSelect?: () => void;
 	/** "drawer" is the phone's folders sheet, with thumb-sized rows. */
 	variant?: "desktop" | "drawer";
 }
@@ -146,7 +145,6 @@ function toNavLabels(labels: RemitImapSidebarLabelRow[]): NavLabel[] {
  */
 export function MailSidebarAdapter({
 	accounts,
-	onMailboxSelect,
 	variant = "desktop",
 }: MailSidebarAdapterProps) {
 	const queryClient = useQueryClient();
@@ -329,7 +327,6 @@ export function MailSidebarAdapter({
 		// entry is an unambiguous "show me this", so it clears here regardless.
 		// It is a user action, not a mirror, so it cannot race in-flight typing.
 		onSearchChange("");
-		onMailboxSelect?.();
 	};
 
 	return (

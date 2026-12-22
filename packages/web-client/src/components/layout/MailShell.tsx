@@ -2,7 +2,7 @@ import { SidePanel, ThreeColumn } from "@remit/ui";
 import { createContext, type ReactNode, useContext } from "react";
 import { useIsComposing } from "../../routing";
 import { FullCompose } from "../compose/FullCompose";
-import { AppShellSkeleton, ListRowsSkeleton } from "./AppShellSkeleton";
+import { ListRowsSkeleton } from "./AppShellSkeleton";
 
 /**
  * What the `/mail` layout hands the list route that mounts the panes.
@@ -60,13 +60,13 @@ export function MailShell({
 }: MailShellProps) {
 	const chrome = useContext(MailShellCtx);
 	const isComposing = useIsComposing();
-	if (!chrome) return <AppShellSkeleton />;
+	if (!chrome) return <ListRowsSkeleton />;
 
 	if (chrome.isSinglePane)
 		return (
 			<div className="safe-area-frame h-full overflow-hidden bg-card">
 				{chrome.isLoading ? (
-					<AppShellSkeleton />
+					<ListRowsSkeleton />
 				) : (
 					<>
 						{isComposing ? <FullCompose /> : phone}

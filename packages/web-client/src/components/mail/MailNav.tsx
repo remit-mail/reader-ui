@@ -17,24 +17,20 @@ import { MailSidebarAdapter } from "./MailSidebarAdapter";
 
 interface MailNavProps {
 	accounts: RemitImapAccountResponse[];
-	onMailboxSelect: () => void;
+	/** For the actions that stay on the page; a link closes the sheet by leaving. */
+	onClose: () => void;
 }
 
-export function MailNav({ accounts, onMailboxSelect }: MailNavProps) {
+export function MailNav({ accounts, onClose }: MailNavProps) {
 	const { Account } = useAuthProvider();
 	const settingsAttention = useWarningsAttention();
 
 	return (
 		<div className="flex flex-col gap-3">
-			<MailSidebarAdapter
-				accounts={accounts}
-				onMailboxSelect={onMailboxSelect}
-				variant="drawer"
-			/>
+			<MailSidebarAdapter accounts={accounts} variant="drawer" />
 			<div className="grid border-t border-border pt-3">
 				<NavLink
 					to="/settings/accounts"
-					onClick={onMailboxSelect}
 					className={cn(
 						buttonVariants({ variant: "ghost" }),
 						"min-h-11 justify-start",
@@ -45,14 +41,14 @@ export function MailNav({ accounts, onMailboxSelect }: MailNavProps) {
 					</NavIconBadge>
 					Settings
 				</NavLink>
-				<InstallApp onInstall={onMailboxSelect} />
+				<InstallApp onInstall={onClose} />
 				<BugReportButton />
 				<Account>
 					{({ signOut }) => (
 						<button
 							type="button"
 							onClick={() => {
-								onMailboxSelect();
+								onClose();
 								signOut();
 							}}
 							className={cn(

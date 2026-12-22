@@ -15,13 +15,8 @@ import { CalendarLoadFailed } from "./CalendarLoadFailed";
 
 const instant = (date: string): Date => new Date(`${date}T00:00:00`);
 
-export interface CalendarNavPaneProps {
-	/** After a day is picked, as the slide-over closes on it. */
-	onPicked?: () => void;
-}
-
 /** The mini month and My calendars, bound to the address. */
-export function CalendarNavPane({ onPicked }: CalendarNavPaneProps) {
+export function CalendarNavPane() {
 	const collapsed = useSidebarCollapsed();
 	const { view, date, calendarIds } = useCalendarAddress();
 	const { goToDate, setCalendarIds } = useCalendarNavigation();
@@ -45,10 +40,7 @@ export function CalendarNavPane({ onPicked }: CalendarNavPaneProps) {
 			setShown({ for: date, month: isoDate(next) }),
 		// Without this the picker keeps its first selection and drops later ones.
 		onSelect: () => undefined,
-		onDayClick: (day: Date) => {
-			goToDate(isoDate(day));
-			onPicked?.();
-		},
+		onDayClick: (day: Date) => goToDate(isoDate(day)),
 	};
 	const visible = new Set(selectCalendarIds(calendars, calendarIds));
 

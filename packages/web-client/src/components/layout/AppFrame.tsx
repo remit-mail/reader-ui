@@ -35,10 +35,10 @@ export function AppFrame({
 	const isDesktop = useIsDesktop();
 	const { items, active, switchTo } = useAppSwitch();
 
-	if (isDesktop)
-		return (
-			<AppShell
-				sidebar={
+	return (
+		<AppShell
+			sidebar={
+				isDesktop && (
 					<AppSidebar
 						items={items}
 						active={active}
@@ -46,23 +46,18 @@ export function AppFrame({
 						places={places}
 						footer={<SidebarFooter />}
 					/>
-				}
-				topBar={topBar}
-			>
-				{children}
-			</AppShell>
-		);
-
-	return (
-		<div
-			className="flex h-full w-full flex-col"
-			style={hideTabBar ? undefined : { ["--app-tab-bar" as string]: "3.5rem" }}
+				)
+			}
+			topBar={isDesktop && topBar}
+			tabBar={
+				!isDesktop &&
+				!hideTabBar && (
+					<AppTabBar items={items} active={active} onNavigate={switchTo} />
+				)
+			}
 		>
-			<div className="min-h-0 flex-1">{children}</div>
-			{!hideTabBar && (
-				<AppTabBar items={items} active={active} onNavigate={switchTo} />
-			)}
-		</div>
+			{children}
+		</AppShell>
 	);
 }
 

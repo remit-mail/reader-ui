@@ -12,6 +12,7 @@ import {
 } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo } from "react";
 import { AppFrame } from "../components/layout/AppFrame";
+import { AppShellSkeleton } from "../components/layout/AppShellSkeleton";
 import { ComposeFab } from "../components/layout/ComposeFab";
 import { MailShellProvider } from "../components/layout/MailShell";
 import { MailTopBar } from "../components/layout/MailTopBar";
@@ -49,6 +50,7 @@ export const Route = createFileRoute("/mail")({
 		void queryClient.prefetchQuery(configOptions());
 	},
 	component: MailLayout,
+	pendingComponent: AppShellSkeleton,
 	validateSearch: mailSearchSchema,
 });
 
@@ -166,7 +168,7 @@ function MailLayout() {
 	const shellChrome = {
 		isSinglePane,
 		isLoading: isLoading || hasNoAccounts,
-		nav: <MailNav accounts={accounts} onMailboxSelect={closePanel} />,
+		nav: <MailNav accounts={accounts} onClose={closePanel} />,
 		navOpen: openPanel === "nav",
 		onCloseNav: closePanel,
 		overlay: <ComposeFab />,

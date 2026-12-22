@@ -37,27 +37,38 @@ const CollapsedContext = createContext(false);
 export const useSidebarCollapsed = (): boolean => useContext(CollapsedContext);
 
 export interface AppShellProps {
-	/** The `AppSidebar`. */
-	sidebar: ReactNode;
-	/** Search first, then the app's own actions. */
-	topBar: ReactNode;
+	/** Desktop only: the `AppSidebar`. */
+	sidebar?: ReactNode;
+	/** Desktop only: search first, then the app's own actions. */
+	topBar?: ReactNode;
+	/** Where one pane fills the screen: the `AppTabBar`. */
+	tabBar?: ReactNode;
 	children: ReactNode;
 }
 
 /**
- * The desktop app: a sidebar as tall as the window, and the top bar and the
- * page to the right of it, all on Fabric's wash.
+ * What stays put around the page, on Fabric's wash: on desktop a sidebar as tall
+ * as the window with the top bar beside it, elsewhere the tab bar under it. The
+ * page keeps its place in the tree, so a resize never remounts it.
  */
-export function AppShell({ sidebar, topBar, children }: AppShellProps) {
+export function AppShell({ sidebar, topBar, tabBar, children }: AppShellProps) {
 	return (
-		<div className="wash safe-area-frame flex h-full overflow-hidden font-sans text-foreground">
+		<div
+			className="wash desktop:safe-area-frame flex h-full overflow-hidden font-sans text-foreground"
+			style={
+				tabBar ? ({ "--app-tab-bar": "3.5rem" } as CSSProperties) : undefined
+			}
+		>
 			{sidebar}
 			<div className="flex min-w-0 flex-1 flex-col">
 				{/* It grows when the search field's chips wrap. */}
-				<header className="flex min-h-14 shrink-0 items-center gap-2 px-4 py-1 md:px-6">
-					{topBar}
-				</header>
+				{topBar && (
+					<header className="flex min-h-14 shrink-0 items-center gap-2 px-4 py-1 md:px-6">
+						{topBar}
+					</header>
+				)}
 				<div className="min-h-0 flex-1">{children}</div>
+				{tabBar}
 			</div>
 		</div>
 	);

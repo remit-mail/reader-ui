@@ -441,7 +441,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				title="Calendars"
 				phone="sheet"
 			>
-				<CalendarNavPane onPicked={closeNav} />
+				<CalendarNavPane />
 			</SidePanel>
 		</CalendarSessionContext.Provider>
 	);
