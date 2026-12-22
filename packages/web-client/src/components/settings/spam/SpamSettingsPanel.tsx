@@ -15,8 +15,10 @@ import {
 	formatErrorMessage,
 	formatSpamScore,
 	LabelChip,
-	SegmentedControl,
 	SpamDailyChart,
+	Tabs,
+	TabsList,
+	TabsTrigger,
 	topSpamReasonSentence,
 } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
@@ -370,7 +372,6 @@ const PLACEMENT_OPTIONS: {
 function PlacementSection({ spam }: { spam: RemitImapSpamSettings }) {
 	const save = useSaveClassification();
 	const [announcement, setAnnouncement] = useState("");
-	const ids = useId();
 	const rows = [
 		{
 			field: "spamPlacementSpam",
@@ -390,20 +391,24 @@ function PlacementSection({ spam }: { spam: RemitImapSpamSettings }) {
 				{rows.map((row) => (
 					<div key={row.field} className="flex items-center gap-4">
 						<span className="w-20 text-dense text-foreground">{row.label}</span>
-						<SegmentedControl<RemitImapSpamLabelPlacement>
-							name={`${ids}-${row.field}`}
-							aria-label={`${row.label} label`}
-							size="sm"
-							options={PLACEMENT_OPTIONS}
+						<Tabs
 							value={row.value}
-							onChange={(placement) => {
+							onValueChange={(placement: RemitImapSpamLabelPlacement) => {
 								setAnnouncement("");
 								save.mutate(
 									{ body: { [row.field]: placement } },
 									{ onSuccess: () => setAnnouncement("Saved") },
 								);
 							}}
-						/>
+						>
+							<TabsList aria-label={`${row.label} label`}>
+								{PLACEMENT_OPTIONS.map((option) => (
+									<TabsTrigger key={option.value} value={option.value}>
+										{option.label}
+									</TabsTrigger>
+								))}
+							</TabsList>
+						</Tabs>
 					</div>
 				))}
 			</div>

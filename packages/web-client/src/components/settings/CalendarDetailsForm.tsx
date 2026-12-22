@@ -7,7 +7,14 @@
  * goes with every event in it, and nothing on this page can tell an empty one
  * from a full one without reading all of its time.
  */
-import { Banner, Button, ConfirmDialog, Input } from "@remit/ui";
+import {
+	Banner,
+	Button,
+	ConfirmDialog,
+	Field,
+	FieldLabel,
+	Input,
+} from "@remit/ui";
 import { Save, Trash } from "@remit/ui/icons";
 import { useId, useState } from "react";
 import { deleteCalendarConfirmCopy } from "../../lib/calendar-collection-copy";
@@ -58,13 +65,8 @@ export function CalendarDetailsForm({
 				}}
 			>
 				<div className="grid gap-3 sm:grid-cols-2">
-					<div className="space-y-1">
-						<label
-							htmlFor={nameId}
-							className="text-xs font-medium text-muted-foreground"
-						>
-							Name
-						</label>
+					<Field>
+						<FieldLabel htmlFor={nameId}>Name</FieldLabel>
 						<Input
 							id={nameId}
 							value={displayName}
@@ -72,21 +74,16 @@ export function CalendarDetailsForm({
 							disabled={isBusy}
 							onChange={(event) => setDisplayName(event.target.value)}
 						/>
-					</div>
-					<div className="space-y-1">
-						<label
-							htmlFor={zoneId}
-							className="text-xs font-medium text-muted-foreground"
-						>
-							Time zone
-						</label>
+					</Field>
+					<Field>
+						<FieldLabel htmlFor={zoneId}>Time zone</FieldLabel>
 						<TimeZoneSelect
 							id={zoneId}
 							value={zone}
 							disabled={isBusy}
 							onChange={setZone}
 						/>
-					</div>
+					</Field>
 				</div>
 
 				{problem !== "" && (

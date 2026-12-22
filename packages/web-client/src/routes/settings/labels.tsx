@@ -9,15 +9,18 @@ import {
 	Button,
 	ConfirmDialog,
 	ErrorState,
+	Field,
+	FieldLabel,
 	Input,
-	labelColorOptions,
-	Select,
 	SettingsShell,
 } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { LabelsList } from "../../components/settings/LabelsList";
+import {
+	LabelColorSelect,
+	LabelsList,
+} from "../../components/settings/LabelsList";
 import { formatErrorDetail } from "../../components/ui/error-banners";
 import {
 	useCreateLabel,
@@ -75,13 +78,13 @@ function NewLabel({ accountId }: { accountId: string }) {
 		<div className="space-y-2 rounded-md border border-border bg-card p-3">
 			<p className="text-dense font-medium text-foreground">New label</p>
 			<div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-				<div className="flex-1 space-y-1">
-					<span className="text-xs text-muted-foreground">Name</span>
+				<Field className="flex-1">
+					<FieldLabel htmlFor="new-label-name">Name</FieldLabel>
 					<Input
+						id="new-label-name"
 						value={name}
 						onChange={(event) => setName(event.target.value)}
 						placeholder="e.g. Receipts"
-						aria-label="Label name"
 						onKeyDown={(event) => {
 							if (event.key === "Enter") {
 								event.preventDefault();
@@ -89,24 +92,15 @@ function NewLabel({ accountId }: { accountId: string }) {
 							}
 						}}
 					/>
-				</div>
-				<div className="space-y-1">
-					<span className="text-xs text-muted-foreground">Color</span>
-					<Select
+				</Field>
+				<Field className="w-auto">
+					<FieldLabel htmlFor="new-label-color">Color</FieldLabel>
+					<LabelColorSelect
+						id="new-label-color"
 						value={color}
-						onChange={(event) =>
-							setColor(event.target.value as RemitImapLabelColor)
-						}
-						aria-label="Label color"
-						className="w-28"
-					>
-						{labelColorOptions.map((option) => (
-							<option key={option} value={option}>
-								{option}
-							</option>
-						))}
-					</Select>
-				</div>
+						onChange={setColor}
+					/>
+				</Field>
 				<Button
 					variant="primary"
 					onClick={handleCreate}

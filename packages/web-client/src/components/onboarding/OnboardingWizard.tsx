@@ -34,10 +34,16 @@ import {
 	Button,
 	CheckRow,
 	ConnectorTile,
+	Field,
+	FieldDescription,
+	FieldGroup,
 	FieldLabel,
 	Input,
+	InputGroup,
+	InputGroupAddon,
+	InputGroupInput,
+	isSelectTarget,
 	Kbd,
-	Select,
 	ServerFields,
 	securityToApi,
 	WizardShell,
@@ -63,12 +69,9 @@ import {
 	getAppPasswordUrl,
 	getDiscoveryStatusMessage,
 } from "../../lib/autodiscovery.js";
-import {
-	getPresetById,
-	PROVIDER_PRESETS,
-	presetIdForEmail,
-} from "../../lib/provider-presets.js";
+import { getPresetById, presetIdForEmail } from "../../lib/provider-presets.js";
 import { invalidateSidebar } from "../../lib/sidebar";
+import { ProviderSelect } from "../ProviderSelect";
 import { computeSmtpAutoFill } from "../settings/account-form-helpers.js";
 import {
 	ConnectionTestStep,
@@ -465,7 +468,7 @@ export function StepMicrosoftEmail({
 				</>
 			}
 		>
-			<div className="space-y-3">
+			<FieldGroup>
 				<AccountServiceChoice
 					providerName="Microsoft"
 					offered={MICROSOFT_SERVICES}
@@ -476,24 +479,28 @@ export function StepMicrosoftEmail({
 					}}
 					error={servicesRefused ? ACCOUNT_SERVICE_EMPTY_MESSAGE : undefined}
 				/>
-				<div>
+				<Field>
 					<FieldLabel htmlFor="microsoft-email">
 						Email address (optional)
 					</FieldLabel>
-					<Input
-						id="microsoft-email"
-						icon={<AtSign className="size-4" />}
-						placeholder="you@outlook.com"
-						value={email}
-						onChange={(e) => setEmail(e.target.value)}
-						type="email"
-						autoComplete="email"
-					/>
-					<p className="mt-1.5 text-xs text-faint">
+					<InputGroup>
+						<InputGroupAddon>
+							<AtSign />
+						</InputGroupAddon>
+						<InputGroupInput
+							id="microsoft-email"
+							placeholder="you@outlook.com"
+							value={email}
+							onChange={(e) => setEmail(e.target.value)}
+							type="email"
+							autoComplete="email"
+						/>
+					</InputGroup>
+					<FieldDescription>
 						Pre-fills the Microsoft sign-in form. Leave blank to choose on the
 						Microsoft page.
-					</p>
-				</div>
+					</FieldDescription>
+				</Field>
 				{awaitingReturn && (
 					<Banner tone="info">
 						Waiting for Microsoft. Finish signing in — this window carries on
@@ -501,7 +508,7 @@ export function StepMicrosoftEmail({
 					</Banner>
 				)}
 				{error && <Banner tone="danger">{error}</Banner>}
-			</div>
+			</FieldGroup>
 		</WizardShell>
 	);
 }
@@ -744,23 +751,27 @@ function StepAddress({
 				</>
 			}
 		>
-			<div className="space-y-4">
-				<div>
+			<FieldGroup>
+				<Field>
 					<FieldLabel htmlFor="onboarding-email">Email address</FieldLabel>
-					<Input
-						id="onboarding-email"
-						icon={<AtSign className="size-4" />}
-						placeholder="you@example.com"
-						value={email}
-						onChange={(e) => {
-							setEmail(e.target.value);
-							setError(null);
-						}}
-						type="email"
-						autoComplete="email"
-					/>
-				</div>
-				<div>
+					<InputGroup>
+						<InputGroupAddon>
+							<AtSign />
+						</InputGroupAddon>
+						<InputGroupInput
+							id="onboarding-email"
+							placeholder="you@example.com"
+							value={email}
+							onChange={(e) => {
+								setEmail(e.target.value);
+								setError(null);
+							}}
+							type="email"
+							autoComplete="email"
+						/>
+					</InputGroup>
+				</Field>
+				<Field>
 					<FieldLabel htmlFor="onboarding-display-name">
 						Display name (optional)
 					</FieldLabel>
@@ -770,23 +781,19 @@ function StepAddress({
 						value={displayName}
 						onChange={(e) => setDisplayName(e.target.value)}
 					/>
-					<p className="mt-1.5 text-xs text-faint">
+					<FieldDescription>
 						What to call this account in Remit. Leave blank to use a name
 						derived from the address.
-					</p>
-				</div>
+					</FieldDescription>
+				</Field>
 				{discovering && (
-					<div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+					<div className="flex items-center gap-2 text-sm text-muted-foreground">
 						<LoaderCircle className="size-3.5 animate-spin text-primary" />
 						{statusMsg}
 					</div>
 				)}
-				{error && !discovering && (
-					<div className="mt-3">
-						<Banner tone="danger">{error}</Banner>
-					</div>
-				)}
-			</div>
+				{error && !discovering && <Banner tone="danger">{error}</Banner>}
+			</FieldGroup>
 		</WizardShell>
 	);
 }
@@ -854,10 +861,10 @@ export function StepServers({
 		onContinue();
 	}, [isValid, onContinue]);
 
-	// Keyboard: Enter advances, Esc goes back
+	// Keyboard: Enter advances, Esc goes back. On a select Enter opens or picks.
 	useEffect(() => {
 		const handler = (e: KeyboardEvent) => {
-			if (e.key === "Enter") handleContinue();
+			if (e.key === "Enter" && !isSelectTarget(e.target)) handleContinue();
 			if (e.key === "Escape") onBack();
 		};
 		window.addEventListener("keydown", handler);
@@ -898,22 +905,15 @@ export function StepServers({
 		>
 			<div className="space-y-5">
 				{error && <Banner tone="danger">{error}</Banner>}
-				<div>
+				<Field>
 					<FieldLabel htmlFor="provider-select">Provider</FieldLabel>
-					<Select
+					<ProviderSelect
 						id="provider-select"
 						value={providerId}
-						onChange={(e) => applyPreset(e.target.value)}
-					>
-						<option value="">Custom / other</option>
-						{PROVIDER_PRESETS.map((p) => (
-							<option key={p.id} value={p.id}>
-								{p.label}
-							</option>
-						))}
-					</Select>
+						onChange={applyPreset}
+					/>
 					{preset && (
-						<p className="mt-1 text-xs text-faint">
+						<FieldDescription>
 							{locked ? (
 								<>
 									Server settings are pre-filled for {preset.label} and locked.{" "}
@@ -929,9 +929,9 @@ export function StepServers({
 							) : (
 								<>Editing {preset.label}'s settings by hand.</>
 							)}
-						</p>
+						</FieldDescription>
 					)}
-				</div>
+				</Field>
 				<ServerFields
 					legend="IMAP — incoming"
 					badge={badge}

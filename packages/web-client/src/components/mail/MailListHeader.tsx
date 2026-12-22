@@ -13,9 +13,7 @@
  * results; both tiers render identical rows.
  *
  * The field offers what the search API can be told: token names for a bare word,
- * that token's values once its name is committed. The list sits under the field
- * on both tiers, in flow, so it takes its own space instead of covering the
- * query it completes.
+ * that token's values once its name is committed.
  *
  * An active query owns the pane. The filter chrome is not rendered while one is
  * present — the two narrow the same list by the same intent and would sit in the
@@ -47,9 +45,7 @@ import {
 	SearchResults,
 	type SearchScope,
 	type Suggestion,
-	SuggestList,
 	useAppShellLayout,
-	useSuggestList,
 } from "@remit/ui";
 import { Menu, Search, X } from "@remit/ui/icons";
 import {
@@ -270,26 +266,17 @@ export function MailListHeader({
 		},
 		[searchInput, caretPosition, onSearchChange],
 	);
-	const suggest = useSuggestList({
-		count: suggestions.length,
-		onAccept: (index) => {
-			const suggestion = suggestions[index];
-			if (suggestion) applySuggestion(suggestion);
-		},
-	});
-	// Stable while nothing about the field changes: it reaches the field through
-	// its own context rather than the chrome, so moving the highlight repaints
-	// the field and leaves the list under it alone.
-	const { comboboxProps, handleKeyDown } = suggest;
+	// Its own context rather than the chrome: a new offer repaints the field and
+	// leaves the list under it alone.
 	const searchSuggest = useMemo<SearchFieldSuggest>(
 		() => ({
-			comboboxProps,
-			onKeyDown: handleKeyDown,
+			suggestions,
+			onPick: applySuggestion,
 			onCaretChange: setCaretPosition,
 			onFocusChange: setFieldFocused,
 			...(caretRequest ? { caret: caretRequest } : {}),
 		}),
-		[comboboxProps, handleKeyDown, caretRequest],
+		[suggestions, applySuggestion, caretRequest],
 	);
 	const closeSearch = useCallback(() => {
 		onSearchClear();
@@ -299,22 +286,6 @@ export function MailListHeader({
 		() => ({ suggest: searchSuggest, onClose: closeSearch }),
 		[searchSuggest, closeSearch],
 	);
-	// Under the field and in flow, on both tiers: a phone's soft keyboard owns
-	// the lower half of the screen, and a list floating over the field would
-	// cover the query it is completing.
-	const suggestList = suggest.open ? (
-		<SuggestList
-			id={suggest.listId}
-			suggestions={suggestions}
-			activeIndex={suggest.activeIndex}
-			optionId={suggest.optionId}
-			onPick={applySuggestion}
-			onHighlight={suggest.setActiveIndex}
-			label="Search suggestions"
-			className="mx-3 mt-1 shrink-0"
-		/>
-	) : null;
-
 	const hasQuery = searchInput.trim().length > 0;
 	// Filter tokens (`from:`, `has:attachment`, `account:`, …) parsed live from
 	// the typed query render as removable chips above the sections; removing one
@@ -585,7 +556,6 @@ export function MailListHeader({
 							scope={resultsScope}
 							footer={loadMore}
 							suggest={searchSuggest}
-							suggestList={suggestList}
 						/>
 					</ListHeaderChromeContext.Provider>
 				</SearchConversionContext.Provider>
@@ -598,7 +568,6 @@ export function MailListHeader({
 			<SearchConversionContext.Provider value={searchConversion}>
 				<ListHeaderChromeContext.Provider value={chrome}>
 					<section className="relative flex h-full w-full flex-col bg-card">
-						{suggestList}
 						<div className="min-h-0 flex-1">{children}</div>
 						{footer}
 					</section>

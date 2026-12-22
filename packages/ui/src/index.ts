@@ -970,6 +970,7 @@ export {
 	FieldContent,
 	FieldDescription,
 	FieldError,
+	FieldGroup,
 	FieldLabel,
 } from "./components/ui/field.js";
 export { Input } from "./components/ui/input.js";

@@ -1,5 +1,12 @@
-import { Button, Checkbox } from "@remit/ui";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+	Button,
+	Checkbox,
+	Field,
+	FieldContent,
+	FieldDescription,
+	FieldLabel,
+} from "@remit/ui";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import {
 	disableBackgroundRefresh,
@@ -28,16 +35,27 @@ export function OfflineStorageRow({
 	onDisableRefresh?(): void;
 }) {
 	const { t } = useTranslation("common", { useSuspense: false });
+	const id = useId();
 	const toggle = (
-		<Checkbox
-			label={t("offlineStorage.offline", "Make email available offline")}
-			description={t(
-				"offlineStorage.offlineHint",
-				"Applies to this browser. Turning it off removes downloaded mail.",
-			)}
-			checked={offline}
-			onChange={onToggleOffline}
-		/>
+		<Field orientation="horizontal" className="w-auto">
+			<Checkbox
+				id={id}
+				aria-describedby={`${id}-hint`}
+				checked={offline}
+				onCheckedChange={onToggleOffline}
+			/>
+			<FieldContent>
+				<FieldLabel htmlFor={id}>
+					{t("offlineStorage.offline", "Make email available offline")}
+				</FieldLabel>
+				<FieldDescription id={`${id}-hint`}>
+					{t(
+						"offlineStorage.offlineHint",
+						"Applies to this browser. Turning it off removes downloaded mail.",
+					)}
+				</FieldDescription>
+			</FieldContent>
+		</Field>
 	);
 	if (!offline)
 		return <div className="border-b border-border pb-4 mb-4">{toggle}</div>;

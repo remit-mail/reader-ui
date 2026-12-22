@@ -19,8 +19,9 @@ import {
 	initialFocus,
 	isoWeek,
 	NewEventSquare,
-	Segmented,
-	type SegmentOption,
+	Tabs,
+	TabsList,
+	TabsTrigger,
 	weekStart,
 	zonedMoment,
 } from "@remit/ui";
@@ -65,11 +66,6 @@ import { useEventMoves } from "./EventMoves";
 import { PendingSuggestions } from "./PendingSuggestions";
 
 const PHONE_VIEWS: CalendarViewId[] = ["day", "month", "agenda"];
-
-const DENSITY_OPTIONS: SegmentOption<Density>[] = [
-	{ value: "comfortable", label: "Detail", shortLabel: "Detail" },
-	{ value: "compact", label: "Glance", shortLabel: "Glance" },
-];
 
 const FAILED_TITLE = {
 	year: "Couldn't load this year",
@@ -373,14 +369,12 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 					}}
 					trailing={
 						shown === "week" || shown === "day" ? (
-							<Segmented
-								ariaLabel="Calendar density"
-								options={DENSITY_OPTIONS}
-								value={density}
-								onChange={changeDensity}
-								touch={isPhone}
-								className="shrink-0"
-							/>
+							<Tabs value={density} onValueChange={changeDensity}>
+								<TabsList aria-label="Calendar density">
+									<TabsTrigger value="comfortable">Detail</TabsTrigger>
+									<TabsTrigger value="compact">Glance</TabsTrigger>
+								</TabsList>
+							</Tabs>
 						) : undefined
 					}
 				/>

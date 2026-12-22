@@ -15,6 +15,8 @@ import {
 	Banner,
 	Button,
 	CheckRow,
+	Field,
+	FieldGroup,
 	FieldLabel,
 	Input,
 	PasswordInput,
@@ -132,7 +134,7 @@ export function CredentialsStep({
 				</>
 			}
 		>
-			<div className="space-y-3">
+			<FieldGroup>
 				{error && <Banner tone="danger">{error}</Banner>}
 				{validationError && (
 					<div className="rounded-md tint [--c:var(--fabric-bad)] px-3 py-2 text-dense">
@@ -140,7 +142,7 @@ export function CredentialsStep({
 					</div>
 				)}
 				{notice}
-				<div>
+				<Field>
 					<FieldLabel htmlFor="credentials-username">Username</FieldLabel>
 					<Input
 						id="credentials-username"
@@ -151,8 +153,8 @@ export function CredentialsStep({
 						}}
 						autoComplete="username"
 					/>
-				</div>
-				<div>
+				</Field>
+				<Field>
 					<FieldLabel htmlFor="credentials-password">
 						Password or app password
 					</FieldLabel>
@@ -165,9 +167,9 @@ export function CredentialsStep({
 						}}
 						autoComplete="current-password"
 					/>
-				</div>
+				</Field>
 				<AppPasswordHint url={appPasswordUrl} />
-			</div>
+			</FieldGroup>
 		</WizardShell>
 	);
 }

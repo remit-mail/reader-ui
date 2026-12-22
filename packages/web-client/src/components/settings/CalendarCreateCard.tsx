@@ -13,6 +13,8 @@ import {
 	CardBody,
 	CardHeader,
 	CardTitle,
+	Field,
+	FieldLabel,
 	Input,
 } from "@remit/ui";
 import { Plus } from "@remit/ui/icons";
@@ -76,13 +78,8 @@ export function CalendarCreateCard({
 					}}
 				>
 					<div className="grid gap-3 sm:grid-cols-2">
-						<div className="space-y-1">
-							<label
-								htmlFor={nameId}
-								className="text-xs font-medium text-muted-foreground"
-							>
-								Name
-							</label>
+						<Field>
+							<FieldLabel htmlFor={nameId}>Name</FieldLabel>
 							<Input
 								id={nameId}
 								value={displayName}
@@ -90,14 +87,9 @@ export function CalendarCreateCard({
 								disabled={isBusy}
 								onChange={(event) => setDisplayName(event.target.value)}
 							/>
-						</div>
-						<div className="space-y-1">
-							<label
-								htmlFor={segmentId}
-								className="text-xs font-medium text-muted-foreground"
-							>
-								Address
-							</label>
+						</Field>
+						<Field>
+							<FieldLabel htmlFor={segmentId}>Address</FieldLabel>
 							<Input
 								id={segmentId}
 								value={urlSegment}
@@ -105,21 +97,16 @@ export function CalendarCreateCard({
 								disabled={isBusy}
 								onChange={(event) => setTypedSegment(event.target.value)}
 							/>
-						</div>
-						<div className="space-y-1 sm:col-span-2">
-							<label
-								htmlFor={zoneId}
-								className="text-xs font-medium text-muted-foreground"
-							>
-								Time zone
-							</label>
+						</Field>
+						<Field className="sm:col-span-2">
+							<FieldLabel htmlFor={zoneId}>Time zone</FieldLabel>
 							<TimeZoneSelect
 								id={zoneId}
 								value={timezone}
 								disabled={isBusy}
 								onChange={setTimezone}
 							/>
-						</div>
+						</Field>
 					</div>
 					<p className="text-xs text-muted-foreground">
 						The address names the calendar for CalDAV clients and cannot be

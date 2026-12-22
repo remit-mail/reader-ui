@@ -12,6 +12,12 @@ import {
 	Input,
 	PasswordInput,
 	Select,
+	SelectContent,
+	SelectGroup,
+	SelectItem,
+	SelectLabel,
+	SelectTrigger,
+	SelectValue,
 } from "@remit/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import {
@@ -271,7 +277,6 @@ function PresetForm({ preset, settings, onAnnounce }: PresetFormProps) {
 				<Input
 					id={modelId}
 					ref={modelRef}
-					className="h-11"
 					value={draft.model}
 					placeholder={modelPlaceholder}
 					autoComplete="off"
@@ -298,7 +303,6 @@ function PresetForm({ preset, settings, onAnnounce }: PresetFormProps) {
 					<Input
 						id={baseUrlId}
 						ref={baseUrlRef}
-						className="h-11"
 						type="url"
 						inputMode="url"
 						value={draft.baseUrl}
@@ -371,7 +375,7 @@ function PresetForm({ preset, settings, onAnnounce }: PresetFormProps) {
 						<PasswordInput
 							id={keyId}
 							ref={keyRef}
-							className="h-11 flex-1"
+							className="flex-1"
 							value={draft.apiKey}
 							placeholder={replacing ? "Paste the new key" : "Paste the key"}
 							autoComplete="off"
@@ -513,33 +517,36 @@ export function ProviderCard({
 				hint={preset ? presetNote(preset) : undefined}
 			>
 				<Select
-					id={presetFieldId}
-					className="h-11"
-					value={presetId ?? ""}
-					onChange={(event) =>
-						setPresetId(
-							presets.find((entry) => entry.presetId === event.target.value)
-								?.presetId,
-						)
-					}
-					aria-describedby={describedBy(
-						presetFieldId,
-						preset !== undefined,
-						false,
-					)}
+					items={presets.map(({ presetId: value, label }) => ({
+						value,
+						label,
+					}))}
+					value={presetId ?? null}
+					onValueChange={(next) => next !== null && setPresetId(next)}
 				>
-					<option value="" disabled>
-						Choose a provider
-					</option>
-					{groupPresets(presets).map((group) => (
-						<optgroup key={group.group} label={group.label}>
-							{group.presets.map((entry) => (
-								<option key={entry.presetId} value={entry.presetId}>
-									{entry.label}
-								</option>
-							))}
-						</optgroup>
-					))}
+					<SelectTrigger
+						id={presetFieldId}
+						className="w-full"
+						aria-describedby={describedBy(
+							presetFieldId,
+							preset !== undefined,
+							false,
+						)}
+					>
+						<SelectValue placeholder="Choose a provider" />
+					</SelectTrigger>
+					<SelectContent>
+						{groupPresets(presets).map((group) => (
+							<SelectGroup key={group.group}>
+								<SelectLabel>{group.label}</SelectLabel>
+								{group.presets.map((entry) => (
+									<SelectItem key={entry.presetId} value={entry.presetId}>
+										{entry.label}
+									</SelectItem>
+								))}
+							</SelectGroup>
+						))}
+					</SelectContent>
 				</Select>
 			</Field>
 			{from && (

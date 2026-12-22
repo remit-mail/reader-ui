@@ -178,6 +178,7 @@ function StatusCard({
 	const ids = useId();
 	const configured = settings.state === "Configured";
 	const on = configured && settings.enabled;
+	const unavailable = !configured || toggle.isPending;
 	const capped = on ? settings.usage.filter(isCapped) : [];
 	const [firstCapped] = capped;
 
@@ -211,9 +212,11 @@ function StatusCard({
 					checked={on}
 					aria-labelledby={`${ids}-label`}
 					aria-describedby={`${ids}-note`}
-					aria-disabled={!configured || toggle.isPending}
+					readOnly={unavailable}
+					aria-disabled={unavailable}
+					className="aria-disabled:opacity-50"
 					aria-busy={toggle.isPending}
-					onToggle={flip}
+					onCheckedChange={flip}
 				/>
 			</div>
 			{settings.state === "Unrunnable" && (

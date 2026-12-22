@@ -1,14 +1,54 @@
-import type { RemitImapLabelResponse } from "@remit/api-http-client/types.gen.ts";
-import { Button, Input, LabelChip, labelColorOptions, Select } from "@remit/ui";
+import type {
+	RemitImapLabelColor,
+	RemitImapLabelResponse,
+} from "@remit/api-http-client/types.gen.ts";
+import {
+	Button,
+	Input,
+	LabelChip,
+	labelColorOptions,
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@remit/ui";
 import { Trash } from "@remit/ui/icons";
 import { useState } from "react";
 
 interface LabelsListProps {
 	labels: RemitImapLabelResponse[];
 	onRename: (labelId: string, name: string) => void;
-	onRecolor: (labelId: string, color: string) => void;
+	onRecolor: (labelId: string, color: RemitImapLabelColor) => void;
 	onDelete: (label: RemitImapLabelResponse) => void;
 	deletingLabelId?: string;
+}
+
+export function LabelColorSelect({
+	id,
+	label,
+	value,
+	onChange,
+}: {
+	id?: string;
+	label?: string;
+	value: RemitImapLabelColor;
+	onChange: (color: RemitImapLabelColor) => void;
+}) {
+	return (
+		<Select value={value} onValueChange={(color) => color && onChange(color)}>
+			<SelectTrigger id={id} aria-label={label} className="w-28 shrink-0">
+				<SelectValue />
+			</SelectTrigger>
+			<SelectContent>
+				{labelColorOptions.map((color) => (
+					<SelectItem key={color} value={color}>
+						{color}
+					</SelectItem>
+				))}
+			</SelectContent>
+		</Select>
+	);
 }
 
 /**
@@ -85,18 +125,11 @@ export function LabelsList({
 									}`}
 						</p>
 					</div>
-					<Select
-						aria-label={`Color for ${label.name}`}
+					<LabelColorSelect
+						label={`Color for ${label.name}`}
 						value={label.color}
-						onChange={(event) => onRecolor(label.labelId, event.target.value)}
-						className="w-28 shrink-0"
-					>
-						{labelColorOptions.map((color) => (
-							<option key={color} value={color}>
-								{color}
-							</option>
-						))}
-					</Select>
+						onChange={(color) => onRecolor(label.labelId, color)}
+					/>
 					<Button
 						variant="ghost"
 						size="sm"

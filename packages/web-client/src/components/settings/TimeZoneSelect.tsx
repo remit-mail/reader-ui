@@ -1,4 +1,4 @@
-import { Select } from "@remit/ui";
+import { TimeZoneCombobox } from "@remit/ui";
 import { UNZONED_CALENDAR } from "../../hooks/calendar";
 
 /**
@@ -26,18 +26,15 @@ export function TimeZoneSelect({
 			? ZONES
 			: [value, ...ZONES];
 	return (
-		<Select
+		<TimeZoneCombobox
 			id={id}
+			zones={[UNZONED_CALENDAR, ...zones]}
 			value={value}
+			nameOf={(zone) =>
+				zone === UNZONED_CALENDAR ? "None (read as UTC)" : zone
+			}
 			disabled={disabled}
-			onChange={(event) => onChange(event.target.value)}
-		>
-			<option value={UNZONED_CALENDAR}>None (read as UTC)</option>
-			{zones.map((zone) => (
-				<option key={zone} value={zone}>
-					{zone}
-				</option>
-			))}
-		</Select>
+			onChange={onChange}
+		/>
 	);
 }

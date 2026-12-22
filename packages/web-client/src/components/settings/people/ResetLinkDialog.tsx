@@ -1,4 +1,4 @@
-import { Button, Dialog } from "@remit/ui";
+import { Button, Dialog, Input } from "@remit/ui";
 import { Check, Copy } from "@remit/ui/icons";
 import { useState } from "react";
 
@@ -57,13 +57,13 @@ export function ResetLinkDialog({
 					>
 						{copied ? "Copied" : "Copy"}
 					</Button>
-					<input
+					<Input
 						readOnly
 						tabIndex={-1}
 						value={resetUrl}
 						aria-label={`Reset link for ${email}`}
 						onFocus={(event) => event.currentTarget.select()}
-						className="min-w-0 flex-1 rounded-md border border-border bg-card px-2 py-1.5 font-mono text-xs text-foreground sm:order-first"
+						className="font-mono sm:order-first sm:flex-1"
 					/>
 				</div>
 				{copyFailed && (
