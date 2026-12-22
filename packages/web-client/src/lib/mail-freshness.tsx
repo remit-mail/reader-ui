@@ -1,7 +1,4 @@
-import {
-	syncOperationsGetSyncStatusOptions,
-	threadDetailOperationsListThreadMessagesQueryKey,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { syncOperationsGetSyncStatusOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapAccountResponse,
 	RemitImapAccountSyncStatusResponse,
@@ -30,6 +27,7 @@ import { invalidateSidebar, sidebarOptions } from "./sidebar";
 import { SYNC_ROUND_ERROR, SyncRoundTracker } from "./sync-round-tracker";
 import {
 	invalidateThreadListQueries,
+	OPEN_THREAD,
 	threadListCacheKeys,
 } from "./thread-list-cache";
 
@@ -176,15 +174,6 @@ interface ComparedAnswer {
 	 */
 	completed: FolderMail;
 }
-
-/** Matches the open thread's messages, whichever thread that is. */
-const openThreadPrefix = () => [
-	{
-		_id: threadDetailOperationsListThreadMessagesQueryKey({
-			path: { threadId: "" },
-		})[0]._id,
-	},
-];
 
 /** Whether any mailbox took a new message at all — the dot's own question. */
 export const hasGrown = (
@@ -383,7 +372,7 @@ export function MailFreshnessProvider({
 		});
 		// A reply in the thread on screen can land in any folder, Sent included.
 		if (anyFolderGrew)
-			void queryClient.invalidateQueries({ queryKey: openThreadPrefix() });
+			void queryClient.invalidateQueries({ queryKey: OPEN_THREAD });
 		if (sidebarChanged) void invalidateSidebar(queryClient);
 		if (changed) setNewMail(next);
 	}, [accountIdsKey, readings, tracker]);

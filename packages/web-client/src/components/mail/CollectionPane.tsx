@@ -38,7 +38,7 @@ import {
 	useCollectionList,
 } from "../../hooks/useCollectionList";
 import {
-	type OnDeleteMessages,
+	type OnDeleteTargets,
 	useDeleteMessages,
 } from "../../hooks/useDeleteMessages";
 import { useIntelligenceDrawer } from "../../hooks/useIntelligenceDrawer";
@@ -111,7 +111,7 @@ interface CollectionPaneContextValue {
 	onReply: ((mode: ReplyMode) => void) | undefined;
 	/** Keyboard, multi-select and next/previous, shared with the mailbox view. */
 	triage: TriageContext;
-	onDeleteMessages: OnDeleteMessages;
+	onDeleteMessages: OnDeleteTargets;
 	/**
 	 * Deselects the open message when it's the one a mutation just removed
 	 * from view — wired into every mutation that can take the open message out
@@ -316,20 +316,7 @@ function CollectionPaneProvider({
 		actions,
 		onReply: replyToOpenThread,
 		triage,
-		onDeleteMessages: (ids, eraseConfirmed) =>
-			deleteMessages(
-				ids.map((id) => {
-					const message = threads.find((message) => message.messageId === id);
-					if (!message?.accountId)
-						throw new Error("Missing original message placement");
-					return {
-						id,
-						accountId: message.accountId,
-						mailboxId: message.mailboxId,
-					};
-				}),
-				eraseConfirmed,
-			),
+		onDeleteMessages: deleteMessages,
 		handleDeselectIfRemoved,
 	};
 

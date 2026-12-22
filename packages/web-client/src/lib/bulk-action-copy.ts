@@ -115,6 +115,40 @@ export const bulkActionFailureTitle = (
 export const bulkActionFailureDetail = (kind: BulkActionKind): string =>
 	failureDetail[kind];
 
+/**
+ * Mail the server refused to delete, because it was not as the request took it
+ * to be. An erase is refused for mail that left the folder it was confirmed in,
+ * so trying the same delete again is no way out of it.
+ */
+export const refusedDeleteBanner = (
+	refused: number,
+	asked: number,
+	erase: boolean,
+): RunEndingBanner => {
+	const what =
+		asked > 1
+			? `${formatNumber(refused)} of ${formatNumber(asked)} messages`
+			: "this message";
+	if (erase) {
+		return {
+			severity: "warning",
+			title: `Couldn't delete ${what}`,
+			detail:
+				refused > 1
+					? "They were moved or changed after you saw them, so Remit left them alone. Find them in their current folder and delete them there if you still want to."
+					: "It was moved or changed after you saw it, so Remit left it alone. Find it in its current folder and delete it there if you still want to.",
+		};
+	}
+	return {
+		severity: "warning",
+		title: `Couldn't delete ${what} yet`,
+		detail:
+			refused > 1
+				? "Something else moved them while the delete was being prepared. They are back where they now sit — try again."
+				: "Something else moved it while the delete was being prepared. It is back where it now sits — try again.",
+	};
+};
+
 const busyPhrase: Record<BulkActionKind, (count: string) => string> = {
 	delete: (count) => `A delete of ${count} messages`,
 	move: (count) => `A move of ${count} messages`,
@@ -158,20 +192,18 @@ export const runEndingBanner = (
 	deleteOutcome: DeleteOutcome,
 ): RunEndingBanner | null => {
 	if (outcome.error !== undefined) return null;
+	const applied = outcome.done - outcome.refused;
 	if (outcome.cancelled) {
 		return {
 			severity: "warning",
-			title: bulkActionStoppedTitle(outcome.done),
-			detail: bulkActionStoppedDetail(
-				kind,
-				outcome.done,
-				matched,
-				deleteOutcome,
-			),
+			title: bulkActionStoppedTitle(applied),
+			detail: bulkActionStoppedDetail(kind, applied, matched, deleteOutcome),
 		};
 	}
+	// The refusal has its own banner, and nothing else happened.
+	if (applied === 0 && outcome.refused > 0) return null;
 	return {
 		severity: "info",
-		title: bulkActionCompletionText(kind, outcome.done, deleteOutcome),
+		title: bulkActionCompletionText(kind, applied, deleteOutcome),
 	};
 };

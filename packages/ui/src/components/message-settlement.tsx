@@ -23,7 +23,7 @@ export const messageSettlementCopy = {
 		label: "Not deleted",
 		title: "This message was not deleted",
 		detail:
-			"Remit removed it here first, then refused to finish the delete on the mail server — most often because the Trash folder it was headed for is not there any more. The message is back in this folder because that is where the server still has it.",
+			"It had moved, the mail server did not delete it, or Remit was not sure it was the right message. Check which folder it is in and delete it again. If it is in Trash and keeps coming back, Empty Trash can erase it, along with everything else in there.",
 		retryLabel: "Delete again",
 		retryPendingLabel: "Deleting…",
 	},

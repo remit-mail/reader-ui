@@ -18,6 +18,7 @@ import {
 	bulkActionFailureDetail,
 	bulkActionFailureTitle,
 	bulkRunBusyRefusal,
+	refusedDeleteBanner,
 } from "../../lib/bulk-action-copy";
 import {
 	type ApplyBatch,
@@ -36,6 +37,7 @@ import {
 import { holdUpdates } from "../../lib/pwa-update";
 import { invalidateSidebar } from "../../lib/sidebar";
 import {
+	EVERY_THREAD_LISTING,
 	invalidateThreadListQueries,
 	threadListCacheKeys,
 } from "../../lib/thread-list-cache";
@@ -48,9 +50,9 @@ const applyBulkAction = (
 	action: EscalatedAction,
 	targets: readonly (string | BulkActionTarget)[] = [],
 ): ApplyBatch => {
-	const erased = new Set(
+	const rows = new Map(
 		targets.flatMap((target) =>
-			typeof target !== "string" && target.permanent ? [target.id] : [],
+			typeof target === "string" ? [] : [[target.id, target] as const],
 		),
 	);
 	return async (ids, signal) => {
@@ -77,7 +79,9 @@ const applyBulkAction = (
 			await messageBulkOperationsDeleteMessages({
 				body: deleteBody(
 					ids,
-					action.permanent || ids.every((id) => erased.has(id)),
+					action.erasedFrom === undefined
+						? rows.get(ids[0])
+						: { mailboxId: action.erasedFrom, permanent: true },
 				),
 				signal,
 				throwOnError: true,
@@ -212,17 +216,19 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 
 	/** The listings a run changed, and the unread counts it moved. */
 	const invalidateAfterRun = useCallback(
-		(request: BulkRunRequest) => {
+		(request: BulkRunRequest, refused: number) => {
 			invalidateThreadListQueries(
 				queryClient,
-				threadListCacheKeys([
-					...mailboxesTouchedBy(request.action, request.mailboxId),
-					...(request.source.kind === "targets"
-						? request.source.targets.flatMap((target) =>
-								typeof target === "string" ? [] : [target.mailboxId],
-							)
-						: []),
-				]),
+				refused > 0
+					? EVERY_THREAD_LISTING
+					: threadListCacheKeys([
+							...mailboxesTouchedBy(request.action, request.mailboxId),
+							...(request.source.kind === "targets"
+								? request.source.targets.flatMap((target) =>
+										typeof target === "string" ? [] : [target.mailboxId],
+									)
+								: []),
+						]),
 			);
 			void invalidateSidebar(queryClient);
 		},
@@ -326,24 +332,31 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 			} else if (outcome.error) {
 				pushError({
 					...buildMutationErrorBanner(
-						bulkActionFailureTitle(request.action.kind, outcome.done),
+						bulkActionFailureTitle(
+							request.action.kind,
+							outcome.done - outcome.refused,
+						),
 						bulkActionFailureDetail(request.action.kind),
 						outcome.error,
 					),
 					onRetry: request.onRetry,
 				});
-			} else if (outcome.refused > 0) {
+			}
+			if (!refusal && outcome.refused > 0) {
 				// One banner for the run, not one per chunk: a select-all is walked a
 				// hundred ids at a time, and a refusal in each would stack banners
 				// until the surface caps them. The count is the run's own total.
+				const { action, source } = request;
 				pushError({
-					severity: "warning",
-					title:
-						outcome.refused > 1
-							? `Couldn't delete ${outcome.refused} of ${request.matched} messages yet`
-							: "Couldn't delete this message yet",
-					detail:
-						"Something else moved them while the delete was being prepared. They are back where they now sit — try again.",
+					...refusedDeleteBanner(
+						outcome.refused,
+						request.matched,
+						(action.kind === "delete" && action.erasedFrom !== undefined) ||
+							(source.kind === "targets" &&
+								source.targets.some(
+									(target) => typeof target !== "string" && target.permanent,
+								)),
+					),
 					onRetry: request.onRetry,
 				});
 			}
@@ -352,7 +365,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 			if (!reportedInPlace) {
 				request.reportEnding?.(request.action.kind, request.matched, outcome);
 			}
-			if (outcome.done > 0) invalidateAfterRun(request);
+			if (outcome.done > 0) invalidateAfterRun(request, outcome.refused);
 			return { kind: "ran", outcome };
 		},
 		[invalidateAfterRun, pushError, requestAppointment],
