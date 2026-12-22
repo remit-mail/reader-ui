@@ -88,7 +88,7 @@ describe("AttachmentList", () => {
 			],
 			onDownload: () => undefined,
 		});
-		assert.match(html, /Report this/);
+		assert.match(html, /Report an issue/);
 		assert.match(html, /issues\/new\?title=x/);
 	});
 

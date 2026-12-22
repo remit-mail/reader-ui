@@ -107,11 +107,10 @@ export function WarningsPanelView({ read }: WarningsPanelViewProps) {
 
 	if (read.kind === "Pending") {
 		return (
-			<Skeleton
-				className="h-24"
-				role="status"
-				aria-label="Checking for warnings"
-			/>
+			<div role="status">
+				<span className="sr-only">Checking for warnings…</span>
+				<Skeleton className="h-24" />
+			</div>
 		);
 	}
 
