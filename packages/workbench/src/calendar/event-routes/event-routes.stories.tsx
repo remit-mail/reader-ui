@@ -78,6 +78,12 @@ export const New: Story = {
 	},
 };
 
+/** The card follows its range within two frames. */
+const cardPlaced = () =>
+	new Promise((placed) =>
+		requestAnimationFrame(() => requestAnimationFrame(placed)),
+	);
+
 /** A time typed below the fold brings its range, and the card beside it, into view. */
 export const LateEventTyped: Story = {
 	name: "Late event typed",
@@ -91,19 +97,19 @@ export const LateEventTyped: Story = {
 			await screen.findByRole("dialog", { name: "New event" }),
 		);
 		const start = card.getByLabelText("Start time");
-		const typeStart = (value: string) =>
-			fireEvent.change(start, { target: { value } });
+		const typeStart = async (value: string) => {
+			await fireEvent.change(start, { target: { value } });
+			await cardPlaced();
+		};
 		// A new event starts at the hour it is now, which may be late already.
 		await typeStart("09:00");
 		await typeStart("22:30");
 		await expect(start).toHaveValue("22:30");
-		await waitFor(() => {
-			const save = card
-				.getByRole("button", { name: "Save" })
-				.getBoundingClientRect();
-			expect(save.top).toBeGreaterThanOrEqual(0);
-			expect(save.bottom).toBeLessThanOrEqual(window.innerHeight);
-		});
+		const save = card
+			.getByRole("button", { name: "Save" })
+			.getBoundingClientRect();
+		await expect(save.top).toBeGreaterThanOrEqual(0);
+		await expect(save.bottom).toBeLessThanOrEqual(window.innerHeight);
 	},
 };
 
