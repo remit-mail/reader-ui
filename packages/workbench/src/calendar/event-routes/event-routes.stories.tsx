@@ -1,5 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import {
+	expect,
+	fireEvent,
+	screen,
+	userEvent,
+	waitFor,
+	within,
+} from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	billingSuggestion,
@@ -84,8 +91,11 @@ export const LateEventTyped: Story = {
 			await screen.findByRole("dialog", { name: "New event" }),
 		);
 		const start = card.getByLabelText("Start time");
-		await userEvent.clear(start);
-		await userEvent.type(start, "22:30");
+		const typeStart = (value: string) =>
+			fireEvent.change(start, { target: { value } });
+		// A new event starts at the hour it is now, which may be late already.
+		await typeStart("09:00");
+		await typeStart("22:30");
 		await expect(start).toHaveValue("22:30");
 		await waitFor(() => {
 			const save = card

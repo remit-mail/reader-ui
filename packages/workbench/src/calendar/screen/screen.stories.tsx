@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { format } from "date-fns";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { isoDate } from "@/lib/calendar-route";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	calendarStoryData,
@@ -159,7 +159,7 @@ export const WeekPicked: Story = {
 export const TodayInWeek: Story = {
 	name: "Today in the small month",
 	tags: ["!dev"],
-	args: { url: `/calendar/week/${isoDate(new Date())}#sidebar` },
+	args: { url: `/calendar/week/${format(new Date(), "yyyy-MM-dd")}#sidebar` },
 	play: async () => {
 		const side = await page().findByRole("region", {
 			name: "Calendar side pane",
