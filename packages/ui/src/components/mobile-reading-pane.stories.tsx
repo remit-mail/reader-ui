@@ -34,9 +34,9 @@ const SwipeBetweenMessages = () => {
 };
 
 /** On the mail itself, whose frame keeps the finger from the pane around it. */
-const swipe = (mail: Document, fromX: number, toX: number) => {
+const swipe = (mail: HTMLElement, fromX: number, toX: number) => {
 	const touch = (type: string, x: number) =>
-		mail.body.dispatchEvent(
+		mail.dispatchEvent(
 			new PointerEvent(type, {
 				bubbles: true,
 				buttons: type === "pointerup" ? 0 : 1,
@@ -58,9 +58,13 @@ export const SwipeToOpenNextAndPrevious: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const frame = await canvas.findByTitle<HTMLIFrameElement>("Email content");
-		await waitFor(() => expect(frame.offsetHeight).toBeGreaterThan(0));
-		const mail = frame.contentDocument;
-		if (!mail) throw new Error("the mail did not load");
+		// The frame starts on an empty document, which the mail then replaces.
+		const mail = await waitFor(() => {
+			const body = frame.contentDocument?.body;
+			if (!body?.textContent || !body.style.touchAction)
+				throw new Error("the mail did not load");
+			return body;
+		});
 		await expect(canvas.getByRole("heading")).toHaveTextContent(
 			"Second message",
 		);
