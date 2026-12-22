@@ -1,4 +1,4 @@
-import { ErrorState } from "@remit/ui";
+import { FailureAlert } from "@remit/ui";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { reportFatalError } from "../../lib/fatal-error";
 import { FatalErrorScreen } from "./FatalErrorOverlay";
@@ -11,7 +11,7 @@ export const RootErrorComponent = ({
 }: ErrorComponentProps) => {
 	if (!info?.componentStack)
 		return (
-			<ErrorState
+			<FailureAlert
 				title="Couldn't load this page"
 				error={error}
 				onRetry={reset}

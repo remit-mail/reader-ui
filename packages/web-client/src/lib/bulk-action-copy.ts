@@ -1,10 +1,10 @@
-import type { ErrorBannerSeverity } from "@remit/ui";
+import type { PageBannerSeverity } from "@remit/ui";
 import type { BulkRunOutcome } from "./bulk-actions";
 import { type DeleteOutcome, deleteExpunges, formatNumber } from "./format";
 
 /** A run ending, as the list banners it. */
 export interface RunEndingBanner {
-	severity: ErrorBannerSeverity;
+	severity: PageBannerSeverity;
 	title: string;
 	detail?: string;
 }

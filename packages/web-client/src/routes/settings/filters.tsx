@@ -1,6 +1,11 @@
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import { ErrorState, type LabelOption, SettingsShell } from "@remit/ui";
+import {
+	FailureAlert,
+	type LabelOption,
+	SettingsShell,
+	Skeleton,
+} from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
@@ -147,15 +152,13 @@ export function AccountFilters({
 				/>
 			)}
 			{isPending ? (
-				// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on loading skeleton provides useful context for assistive tech
-				<div
-					className="h-16 animate-pulse rounded-md border border-border bg-card"
+				<Skeleton
+					className="h-16"
 					aria-busy="true"
 					aria-label={`Loading filters for ${account.email}`}
 				/>
 			) : isError ? (
-				<ErrorState
-					variant="inline"
+				<FailureAlert
 					title={`Couldn't load filters for ${account.email}`}
 					error={error}
 					onRetry={() => {
@@ -235,14 +238,13 @@ function FiltersSettings() {
 			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			{isPending ? (
-				// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on loading skeleton provides useful context for assistive tech
-				<div
-					className="h-24 animate-pulse rounded-md border border-border bg-card"
+				<Skeleton
+					className="h-24"
 					aria-busy="true"
 					aria-label="Loading accounts"
 				/>
 			) : isError ? (
-				<ErrorState
+				<FailureAlert
 					title="Couldn't load accounts"
 					error={error}
 					onRetry={() => {

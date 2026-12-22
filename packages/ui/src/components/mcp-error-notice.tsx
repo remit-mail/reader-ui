@@ -1,4 +1,4 @@
-import { Banner } from "./banner.js";
+import { FailureAlert } from "./failure-alert.js";
 import type { McpPageError } from "./mcp-page.js";
 
 export interface McpErrorNoticeProps {
@@ -7,17 +7,10 @@ export interface McpErrorNoticeProps {
 
 export function McpErrorNotice({ error }: McpErrorNoticeProps) {
 	return (
-		<Banner tone="danger" variant="soft">
-			<p className="font-medium">{error.message}</p>
-			<p className="mt-1">{error.fix}</p>
-			<a
-				href={error.reportUrl}
-				target="_blank"
-				rel="noopener noreferrer"
-				className="mt-2 inline-block underline underline-offset-2"
-			>
-				Report an issue
-			</a>
-		</Banner>
+		<FailureAlert
+			title={error.message}
+			error={error.fix}
+			reportHref={error.reportUrl}
+		/>
 	);
 }

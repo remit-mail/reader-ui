@@ -1,5 +1,10 @@
-import { ShieldCheck } from "../icons.js";
-import { Banner } from "./banner.js";
+import { ShieldCheck, X } from "../icons.js";
+import {
+	Alert,
+	AlertAction,
+	AlertDescription,
+	AlertTitle,
+} from "./ui/alert.js";
 import { Button } from "./ui/button.js";
 
 export interface RescueBannerProps {
@@ -24,22 +29,27 @@ export function RescueBanner({
 	actionLabel = "Review & rescue",
 }: RescueBannerProps) {
 	return (
-		<Banner tone="info" variant="soft" onDismiss={onDismiss}>
-			<div className="flex flex-col gap-2">
-				<p className="flex items-start gap-2 text-dense text-foreground">
-					<ShieldCheck
-						className="mt-0.5 size-4 shrink-0 text-success"
-						aria-hidden
-					/>
-					<span>
-						<span className="font-semibold text-foreground">{`${count} ${plural(count)} here`}</span>{" "}
-						may not be spam — they're from senders we can verify.
-					</span>
-				</p>
-				<Button size="sm" onClick={onReview} className="self-start">
+		<Alert role="status" className="*:[svg]:text-success">
+			<ShieldCheck aria-hidden="true" />
+			<AlertTitle>{`${count} ${plural(count)} here may not be spam`}</AlertTitle>
+			<AlertDescription>
+				<div>They're from senders we can verify.</div>
+				<Button size="sm" onClick={onReview} className="mt-2">
 					{actionLabel}
 				</Button>
-			</div>
-		</Banner>
+			</AlertDescription>
+			{onDismiss && (
+				<AlertAction>
+					<Button
+						size="icon-sm"
+						variant="ghost"
+						aria-label="Dismiss"
+						onClick={onDismiss}
+					>
+						<X />
+					</Button>
+				</AlertAction>
+			)}
+		</Alert>
 	);
 }

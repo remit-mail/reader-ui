@@ -1,4 +1,4 @@
-import type { ErrorBannerAction, ErrorBannerEntry } from "@remit/ui";
+import type { PageBannerEntry } from "@remit/ui";
 import { createContext, useContext } from "react";
 import {
 	buildBugReportContext,
@@ -7,7 +7,7 @@ import {
 import type { PushErrorInput } from "./error-banners.js";
 
 export interface ErrorBannerContextValue {
-	errors: ErrorBannerEntry[];
+	errors: PageBannerEntry[];
 	pushError: (input: PushErrorInput) => string;
 	dismissError: (id: string) => void;
 	clearAll: () => void;
@@ -18,7 +18,7 @@ export const ErrorBannerContext = createContext<
 >(undefined);
 
 /**
- * A way out of every failure banner. A soft failure is still a failure the
+ * The report link of every failure banner. A soft failure is still a failure the
  * user could not prevent and cannot diagnose, and a banner offering only
  * "Dismiss" is a dead end — the fatal screen has carried a prefilled report
  * since issue #55 and the soft surface never did. The report is seeded from
@@ -29,24 +29,17 @@ export const ErrorBannerContext = createContext<
  * A caller that already has a better way out keeps it, and a warning or an
  * informational banner gets none: those are not failures to report.
  */
-export const bannerWayOut = (
-	input: PushErrorInput,
-): ErrorBannerAction | undefined => {
-	if (input.action) return input.action;
-	if ((input.severity ?? "error") !== "error") return undefined;
-	return {
-		kind: "link",
-		label: "Report an issue",
-		href: buildGitHubIssueUrl(
-			buildBugReportContext({
-				title: `Bug: ${input.title}`,
-				errorMessage: input.detail
-					? `${input.title} — ${input.detail}`
-					: input.title,
-				stack: input.error instanceof Error ? input.error.stack : undefined,
-			}),
-		),
-	};
+export const bannerReportHref = (input: PushErrorInput): string | undefined => {
+	if (input.action || (input.severity ?? "error") !== "error") return undefined;
+	return buildGitHubIssueUrl(
+		buildBugReportContext({
+			title: `Bug: ${input.title}`,
+			errorMessage: input.detail
+				? `${input.title} — ${input.detail}`
+				: input.title,
+			stack: input.error instanceof Error ? input.error.stack : undefined,
+		}),
+	);
 };
 
 export const useErrorBanners = (): ErrorBannerContextValue => {

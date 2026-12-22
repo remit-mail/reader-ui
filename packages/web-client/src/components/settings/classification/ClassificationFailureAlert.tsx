@@ -1,7 +1,4 @@
-import {
-	formatErrorMessage,
-	FailureBanner as SectionFailureBanner,
-} from "@remit/ui";
+import { FailureAlert, formatErrorMessage } from "@remit/ui";
 import { classificationReportHref } from "../../../lib/classification";
 
 export interface ClassificationFailure {
@@ -9,19 +6,21 @@ export interface ClassificationFailure {
 	error: unknown;
 }
 
-export function FailureBanner({
+export function ClassificationFailureAlert({
 	failure,
 	onRetry,
 }: {
 	failure: ClassificationFailure;
 	onRetry?: () => void;
 }) {
-	const message = formatErrorMessage(failure.error);
 	return (
-		<SectionFailureBanner
+		<FailureAlert
 			title={failure.title}
-			message={message}
-			reportHref={classificationReportHref(failure.title, message)}
+			error={failure.error}
+			reportHref={classificationReportHref(
+				failure.title,
+				formatErrorMessage(failure.error),
+			)}
 			onRetry={onRetry}
 		/>
 	);
