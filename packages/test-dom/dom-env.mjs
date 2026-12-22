@@ -112,6 +112,8 @@ const dom = new JSDOM(
 const { window } = dom;
 
 window.HTMLElement.prototype.scrollIntoView = () => {};
+window.HTMLElement.prototype.scrollTo = () => {};
+window.HTMLElement.prototype.getAnimations = () => [];
 // jsdom only supplies these under `pretendToBeVisual`, whose animation-frame
 // loop holds the event loop open and hangs the test process on exit.
 window.requestAnimationFrame = (callback) =>

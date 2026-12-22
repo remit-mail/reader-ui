@@ -69,3 +69,7 @@ export function calendarColorClasses(
 ): CalendarColorClasses {
 	return table[color];
 }
+
+/** The hue itself, for a surface that takes a colour instead of a class. */
+export const calendarColorValue = (color: CalendarColorId): string =>
+	`var(--fabric-chart-${color.slice("cal-".length)})`;

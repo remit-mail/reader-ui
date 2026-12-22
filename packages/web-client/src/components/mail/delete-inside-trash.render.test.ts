@@ -1,7 +1,7 @@
 /**
  * What a delete puts on the wire once the user has confirmed erasing mail in
- * Trash. The server erases a `permanent` message in whichever folder it is, so
- * the flag goes out for the rows in Trash and for no others.
+ * Trash, and what it says about mail that was not erased. `permanent` goes out
+ * for the rows in Trash and for no others. Every row names the folder it was in.
  */
 
 import "../../test-support/client-router";
@@ -43,8 +43,11 @@ const OTHER_TRASH = "mbx-trash-2";
 
 let dom: DomHarness | undefined;
 let http: HttpMock | undefined;
+/** Messages the server finds in another folder than the delete names. */
+let elsewhere: string[] = [];
 
 afterEach(() => {
+	elsewhere = [];
 	dom?.close();
 	dom = undefined;
 	http?.restore();
@@ -109,7 +112,14 @@ const mount = (
 				continuationToken: lastPage ? undefined : "page-2",
 			};
 		}
-		return { successCount: 1, failureCount: 0, items: [] };
+		if (call.path.endsWith("/messages/delete")) {
+			const { messageIds } = call.body as { messageIds: string[] };
+			const failureCount = messageIds.filter((id) =>
+				elsewhere.includes(id),
+			).length;
+			return { successCount: messageIds.length - failureCount, failureCount };
+		}
+		return { items: [] };
 	});
 	const mounted = createDomHarness();
 	dom = mounted;
@@ -152,6 +162,19 @@ const target = (id: string, mailboxId: string, accountId = ACCOUNT) => ({
 	accountId,
 });
 
+const erased = (id: string, expectedMailboxId: string) => ({
+	messageIds: [id],
+	permanent: true,
+	expectedMailboxId,
+});
+
+/** A row outside Trash that a confirmed permanent delete covers. */
+const moved = (id: string, expectedMailboxId: string) => ({
+	messageIds: [id],
+	permanent: false,
+	expectedMailboxId,
+});
+
 /** A control with no dialog of its own, over the folder being read. */
 const DeleteButton = ({
 	mailboxId,
@@ -182,8 +205,8 @@ describe("deleting one message or conversation", () => {
 		await press(mounted, "Delete permanently");
 
 		assert.deepEqual(await deletes(mounted, 2), [
-			{ messageIds: ["m1"], permanent: true },
-			{ messageIds: ["reply"] },
+			erased("m1", TRASH),
+			moved("reply", INBOX),
 		]);
 	});
 
@@ -226,9 +249,7 @@ describe("deleting one message or conversation", () => {
 		await press(mounted, "Confirm the folder");
 		await press(mounted, "Set as Trash and delete 1 message");
 
-		assert.deepEqual(await deletes(mounted, 1), [
-			{ messageIds: ["m1"], permanent: true },
-		]);
+		assert.deepEqual(await deletes(mounted, 1), [erased("m1", TRASH)]);
 	});
 });
 
@@ -292,12 +313,13 @@ describe("deleting through the selection wizard", () => {
 		await press(mounted, "Delete permanently");
 
 		assert.deepEqual(await deletes(mounted, 2), [
-			{ messageIds: ["m1"], permanent: true },
-			{ messageIds: ["m2"] },
+			erased("m1", TRASH),
+			moved("m2", INBOX),
 		]);
 	});
 
-	it("leaves out a row another client moved while the dialog was open", async () => {
+	it("sends every confirmed row with the folder it was in, and gives one count", async () => {
+		elsewhere = ["moved-in", "moved-out"];
 		let refresh = (_rows: WizardSelectionMessage[]) => {};
 		const mounted = await mountWizard(() => {
 			const [selection, setSelection] = useState([
@@ -314,9 +336,16 @@ describe("deleting through the selection wizard", () => {
 		act(() => refresh([ticked("m1", TRASH), ticked("moved-in", TRASH)]));
 		await press(mounted, "Delete permanently");
 
-		assert.deepEqual(await deletes(mounted, 1), [
-			{ messageIds: ["m1"], permanent: true },
+		assert.deepEqual(await deletes(mounted, 2), [
+			{ ...erased("m1", TRASH), messageIds: ["m1", "moved-out"] },
+			moved("moved-in", INBOX),
 		]);
+		await mounted.waitFor(
+			() => mounted.text().includes("Couldn't delete 2 of 3 messages"),
+			"the refusal",
+		);
+		assert.match(mounted.text(), /1 of 3 deleted\. Remit left the rest/);
+		assert.doesNotMatch(mounted.text(), /Every message the match reached/);
 	});
 
 	it("has every account's guessed Trash confirmed before it erases", async () => {
@@ -334,8 +363,8 @@ describe("deleting through the selection wizard", () => {
 		await press(mounted, "Set as Trash and delete 2 messages");
 
 		assert.deepEqual(await deletes(mounted, 2), [
-			{ messageIds: ["m1"], permanent: true },
-			{ messageIds: ["m2"], permanent: true },
+			erased("m1", TRASH),
+			erased("m2", OTHER_TRASH),
 		]);
 	});
 
@@ -357,9 +386,9 @@ describe("deleting through the selection wizard", () => {
 		await press(mounted, "Delete permanently");
 
 		assert.deepEqual(await deletes(mounted, 3), [
-			{ messageIds: ["m1"] },
-			{ messageIds: ["archived"], permanent: true },
-			{ messageIds: ["m2"], permanent: true },
+			moved("m1", TRASH),
+			erased("archived", ARCHIVE),
+			erased("m2", OTHER_TRASH),
 		]);
 	});
 
@@ -382,8 +411,8 @@ describe("deleting through the selection wizard", () => {
 		await press(mounted, "Delete permanently");
 
 		assert.deepEqual(await deletes(mounted, 2), [
-			{ messageIds: ["m1"] },
-			{ messageIds: ["m2"], permanent: true },
+			moved("m1", TRASH),
+			erased("m2", OTHER_TRASH),
 		]);
 	});
 
@@ -415,8 +444,8 @@ describe("deleting through the selection wizard", () => {
 		await press(mounted, "Delete permanently");
 
 		assert.deepEqual(await deletes(mounted, 2), [
-			{ messageIds: ["s1"], permanent: true },
-			{ messageIds: ["s2"], permanent: true },
+			erased("s1", TRASH),
+			erased("s2", TRASH),
 		]);
 	});
 });

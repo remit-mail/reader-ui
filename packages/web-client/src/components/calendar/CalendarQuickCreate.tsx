@@ -2,6 +2,7 @@ import {
 	CalendarPopover,
 	CalendarQuickCreateCard,
 	CalendarSheet,
+	DRAFT_CHIP,
 	type EventDraft,
 	type QuickCreateMode,
 	type QuickTaskFields,
@@ -157,10 +158,8 @@ export function CalendarQuickCreate({
 	useEffect(() => {
 		const sheet = sheetRef.current;
 		if (rangeKey === "") return;
-		const block = document.querySelector<HTMLElement>("[data-draft-block]");
-		const grid = document.querySelector<HTMLElement>(
-			"[role='grid'][aria-label='Time grid']",
-		);
+		const block = document.querySelector<HTMLElement>(DRAFT_CHIP);
+		const grid = block?.closest("[data-slot='scroll-area-viewport']");
 		if (!sheet || !block || !grid) return;
 		const overlap =
 			block.getBoundingClientRect().bottom -
@@ -312,7 +311,7 @@ export function CalendarQuickCreate({
 
 	return (
 		<CalendarPopover
-			anchor="[data-draft-block]"
+			anchor={DRAFT_CHIP}
 			anchorKey={rangeKey}
 			labelledBy={headingId}
 			wrapTab

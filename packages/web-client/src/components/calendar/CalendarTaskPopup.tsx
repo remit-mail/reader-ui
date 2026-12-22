@@ -4,6 +4,7 @@ import {
 	CalendarPopover,
 	type CalendarTaskFields,
 	CalendarTaskPopupCard,
+	calendarChip,
 } from "@remit/ui";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -91,11 +92,7 @@ function OpenTask({ task }: { task: RemitImapCalendarTaskResponse }) {
 	const { calendarTaskId } = task;
 
 	useLayoutEffect(() => {
-		setAnchor(
-			document.querySelector<HTMLElement>(
-				`[data-task-id="${CSS.escape(calendarTaskId)}"]`,
-			),
-		);
+		setAnchor(calendarChip(calendarTaskId));
 	}, [calendarTaskId]);
 
 	useEffect(() => {

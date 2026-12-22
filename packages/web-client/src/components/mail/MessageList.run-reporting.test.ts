@@ -40,6 +40,18 @@ describe("reporting how a run ended", () => {
 		assert.match(covered?.title ?? "", /^100 moved to Trash\./);
 	});
 
+	it("counts out the mail that was refused, which has its own banner", () => {
+		assert.match(
+			runEndingBanner("delete", 100, ended({ refused: 3 }), "permanent")
+				?.title ?? "",
+			/^97 permanently deleted\./,
+		);
+		assert.equal(
+			runEndingBanner("delete", 100, ended({ refused: 100 }), "permanent"),
+			null,
+		);
+	});
+
 	it("raises a stopped run as a warning rather than a passing note", () => {
 		assert.equal(
 			runEndingBanner("delete", 3000, ended({ cancelled: true }), "trash")

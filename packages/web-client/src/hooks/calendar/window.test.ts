@@ -76,7 +76,7 @@ describe("the window a view covers", () => {
 		assert.equal(day(window.to), "2027-01-01");
 	});
 
-	it("gives the agenda the week it steps by, so it shares the grid's entry", () => {
+	it("gives the agenda one week of the days it lists, the grid's own entry", () => {
 		assert.deepEqual(
 			calendarWindow("agenda", "2026-06-10"),
 			calendarWindow("week", "2026-06-10"),

@@ -58,11 +58,13 @@ export function CalendarPopover({
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: a new key means the anchor may be another element.
 	useLayoutEffect(() => {
-		setBeside(
+		const found =
 			typeof anchor === "string"
 				? document.querySelector<HTMLElement>(anchor)
-				: anchor,
-		);
+				: anchor;
+		// Beside a range out of view, the popover would hang off the screen.
+		found?.scrollIntoView({ block: "nearest" });
+		setBeside(found);
 	}, [anchor, anchorKey]);
 
 	const startDrag = (event: PointerEvent<HTMLElement>) => {

@@ -1,7 +1,7 @@
 /**
  * The API's shapes, as the calendar kit draws them.
  *
- * One place does the translating, so the grid, the strip and the reading pane
+ * One place does the translating, so the grid, the agenda and the reading pane
  * cannot disagree about what an occurrence is. Nothing here expands a
  * recurrence: the server returns instances, and this reads them.
  */

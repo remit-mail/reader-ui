@@ -22,9 +22,9 @@ import {
   useEventCalendarWeek,
 } from "#components/reui/event-calendar/event-calendar"
 import {
+  endsDrag,
   useEventCalendarGestures,
   wasRecentChipPress,
-  wasRecentDrag,
 } from "#components/reui/event-calendar/event-calendar-dnd"
 import {
   EVENT_CALENDAR_GHOST,
@@ -35,6 +35,7 @@ import {
   getDayKey,
   getRangeKey,
   resolveOffDay,
+  toDayMinutes,
   toZoned,
   zonedStartOfDay,
 } from "#components/reui/event-calendar/event-calendar-lib"
@@ -767,7 +768,7 @@ function EventCalendarMonthCell({
       )
         return null
       return {
-        min: (drag.proposedStart.getTime() - dropDayMs) / 60000,
+        min: toDayMinutes(drag.proposedStart, dayStart, settings.timeZone),
         valid: drag.valid,
         color: drag.occurrence.event.color,
       }
@@ -1051,7 +1052,7 @@ function EventCalendarMonthCell({
         gestures.beginCreate(e, day, true)
       }}
       onClick={(e) => {
-        if (wasRecentDrag() || wasRecentChipPress()) return
+        if (endsDrag(e) || wasRecentChipPress()) return
         settings.onSlotClick?.({ date: day, allDay: true, view: "month" }, e)
       }}
     >
@@ -1199,6 +1200,7 @@ function EventCalendarMoreIndicator({
           "w-64 gap-1! p-2! text-xs",
           viewConfig.classNames?.morePopover
         )}
+        onPointerDown={(e: React.PointerEvent) => e.stopPropagation()}
         onClick={(e: React.MouseEvent) => e.stopPropagation()}
       >
         {viewConfig.renderMoreContent ? (

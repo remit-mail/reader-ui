@@ -57,6 +57,8 @@ interface WizardEntry {
 	runState?: RunState;
 	runFailureReason?: string;
 	failedBeyondNamed?: number;
+	/** Messages a finished delete was refused for. */
+	leftAlone?: number;
 	bodyTextClause?: boolean;
 	sampleEmpty?: boolean;
 	sampleLoading?: boolean;
@@ -240,7 +242,9 @@ function WizardDriver({
 			? covered.slice(0, 2)
 			: [];
 	const applied =
-		runState === "backApplyRunning" ? 0 : covered.length - failures.length;
+		runState === "backApplyRunning"
+			? 0
+			: covered.length - failures.length - (entry.leftAlone ?? 0);
 
 	const advance = () => {
 		if (blockedReason) {
@@ -386,7 +390,8 @@ function WizardDriver({
 				matched: covered.length,
 				applied,
 				failures,
-				failedCount: entry.failedBeyondNamed ?? failures.length,
+				failedCount:
+					entry.failedBeyondNamed ?? entry.leftAlone ?? failures.length,
 				failureReason: entry.runFailureReason,
 				onRetry: () =>
 					setRunState(
@@ -636,6 +641,20 @@ export const DeleteDone: Story = {
 	play: shows(["Deleted 3", /Every message the match reached was deleted/]),
 	render: () => (
 		<Flow preselected={3} openAt={{ verb: "delete", startAt: "run" }} />
+	),
+};
+
+export const DeleteLeftSomeAlone: Story = {
+	name: "Delete — some mail left alone",
+	play: shows([
+		"Deleted 2",
+		/2 of 3 deleted\. Remit left the rest where they are\./,
+	]),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{ verb: "delete", startAt: "run", leftAlone: 1 }}
+		/>
 	),
 };
 
