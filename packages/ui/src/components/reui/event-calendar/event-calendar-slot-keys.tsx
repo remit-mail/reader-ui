@@ -6,7 +6,7 @@ import {
   useEventCalendarSelector,
 } from "#components/reui/event-calendar/event-calendar"
 import {
-  getDayColumnBounds,
+  fromDayMinutes,
   toZoned,
   zonedStartOfDay,
 } from "#components/reui/event-calendar/event-calendar-lib"
@@ -60,11 +60,10 @@ function useEventCalendarSlotKeys({
   // what each day's column draws, so a slot is never picked out of sight
   const columns = days.map((day) => {
     const dayStart = zonedStartOfDay(day, timeZone)
-    const bounds = getDayColumnBounds(dayStart, timeZone, startHour, endHour)
     return {
       dayStart,
-      from: addMinutes(dayStart, bounds.startMin),
-      to: addMinutes(dayStart, bounds.endMin),
+      from: fromDayMinutes(startHour * 60, dayStart, timeZone),
+      to: fromDayMinutes(endHour * 60, dayStart, timeZone),
     }
   })
   const columnOfStart = (at: Date) =>

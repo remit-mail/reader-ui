@@ -5,7 +5,10 @@ import {
   type EventCalendarInstance,
 } from "#components/reui/event-calendar/event-calendar"
 import {
+  fromDayMinutes,
+  rangeFromDayMinutes,
   snapMinutes,
+  toDayMinutes,
   toZoned,
   zonedStartOfDay,
 } from "#components/reui/event-calendar/event-calendar-lib"
@@ -13,7 +16,7 @@ import type {
   EventCalendarProposedUpdate,
   EventCalendarSegment,
 } from "#components/reui/event-calendar/event-calendar-types"
-import { addDays, addMinutes, differenceInCalendarDays } from "date-fns"
+import { addDays, differenceInCalendarDays } from "date-fns"
 
 /**
  * Activation policy (dnd-kit parity where proven):
@@ -485,7 +488,7 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
             ) - segStartMs
           grabOffsetMin =
             pointerMinutes(surface, col, startY) -
-            (segStartMs - colDayStart.getTime()) / 60000
+            toDayMinutes(new Date(segStartMs), colDayStart, timeZone)
         }
       }
     }
@@ -531,8 +534,7 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
       )
       const dayStart = zonedStartOfDay(col.day, timeZone)
       return {
-        start: addMinutes(dayStart, lo),
-        end: addMinutes(dayStart, hi),
+        ...rangeFromDayMinutes(lo, hi, dayStart, timeZone),
         allDay: false,
         resourceId: col.resourceId,
       }
@@ -632,7 +634,7 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
         col.boundsEndMin - chipDurationMin
       )
       const start = new Date(
-        addMinutes(dayStart, clamped).getTime() - grabLeadMs
+        fromDayMinutes(clamped, dayStart, timeZone).getTime() - grabLeadMs
       )
       return {
         start,
@@ -648,18 +650,14 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
     // a 23:30 pointer in the start day's column would apply 1410 minutes to
     // the end's next-day anchor and jump the end a full day late (and a
     // midnight-ending event computes occEndMin 0 against its own day).
-    const occStartMinInCol = Math.round(
-      (occurrence.start.getTime() - dayStart.getTime()) / 60000
-    )
-    const occEndMinInCol = Math.round(
-      (occurrence.end.getTime() - dayStart.getTime()) / 60000
-    )
+    const occStartMinInCol = toDayMinutes(occurrence.start, dayStart, timeZone)
+    const occEndMinInCol = toDayMinutes(occurrence.end, dayStart, timeZone)
     if (kind === "resize-start") {
       const clamped = Math.min(
         Math.max(min, col.boundsStartMin),
         Math.min(occEndMinInCol - snap, col.boundsEndMin)
       )
-      const start = addMinutes(dayStart, clamped)
+      const start = fromDayMinutes(clamped, dayStart, timeZone)
       if (start >= occurrence.end) return null
       return { start, end: occurrence.end, allDay: false }
     }
@@ -667,7 +665,7 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
       Math.min(min, col.boundsEndMin),
       Math.max(occStartMinInCol + snap, col.boundsStartMin)
     )
-    const end = addMinutes(dayStart, clamped)
+    const end = fromDayMinutes(clamped, dayStart, timeZone)
     if (end <= occurrence.start) return null
     return { start: occurrence.start, end, allDay: false }
   }

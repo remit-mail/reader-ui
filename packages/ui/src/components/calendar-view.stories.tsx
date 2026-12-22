@@ -242,20 +242,35 @@ export const SlotPickedByKeyboard: Story = {
 	},
 };
 
-/** The day the clocks go back draws up to 23:00, and no slot is picked past it. */
-export const SlotKeptInSight: Story = {
-	...recorded("day", "2026-10-25"),
+/** The clocks go back on this day, and every hour is still on its own line. */
+export const ClocksGoBack: Story = {
+	...recorded("day", "2026-10-25", [
+		event("Brunch", "c1", "2026-10-25T10:00:00Z", "2026-10-25T11:00:00Z"),
+		event("Night train", "c2", "2026-10-25T22:00:00Z", "2026-10-25T23:00:00Z"),
+	]),
 	play: async ({ canvasElement }) => {
-		within(canvasElement)
-			.getByRole("application", { name: "Time grid" })
-			.focus();
+		const canvas = within(canvasElement);
+		const column = canvas.getByRole("group", { name: /25 October/ });
+		const lines = (name: RegExp) => {
+			const block = canvas.getByRole("button", { name });
+			return Math.round(
+				(block.getBoundingClientRect().top -
+					column.getBoundingClientRect().top) /
+					64,
+			);
+		};
+		await expect(lines(/^Brunch, 11:00/)).toBe(11);
+		await expect(lines(/^Night train, 23:00/)).toBe(23);
+		await drag(column, { x: 0, y: 64 });
+		canvas.getByRole("application", { name: "Time grid" }).focus();
 		await userEvent.keyboard("{ArrowDown>100/}");
 		await expect(
 			canvasElement.querySelector("[data-slot=event-calendar-slot-draft]"),
 		).toBeVisible();
 		await userEvent.keyboard("{Enter}");
 		await expect(calls.onPickRange.mock.calls).toEqual([
-			[expect.objectContaining({ startTime: "22:00", endTime: "23:00" })],
+			[expect.objectContaining({ startTime: "12:00", endTime: "13:00" })],
+			[expect.objectContaining({ startTime: "23:00", endTime: "00:00" })],
 		]);
 	},
 };

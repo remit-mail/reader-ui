@@ -35,6 +35,7 @@ import {
   getDayKey,
   getRangeKey,
   resolveOffDay,
+  toDayMinutes,
   toZoned,
   zonedStartOfDay,
 } from "#components/reui/event-calendar/event-calendar-lib"
@@ -767,7 +768,7 @@ function EventCalendarMonthCell({
       )
         return null
       return {
-        min: (drag.proposedStart.getTime() - dropDayMs) / 60000,
+        min: toDayMinutes(drag.proposedStart, dayStart, settings.timeZone),
         valid: drag.valid,
         color: drag.occurrence.event.color,
       }

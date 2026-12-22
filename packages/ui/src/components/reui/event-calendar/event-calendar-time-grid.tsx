@@ -27,13 +27,15 @@ import {
   EventCalendarEvent,
 } from "#components/reui/event-calendar/event-calendar-event"
 import {
-  getDayColumnBounds,
+  DAY_MINUTES,
+  fromDayMinutes,
   getDayKey,
-  getDayTotalMinutes,
   getRangeKey,
   packTimedSegments,
+  rangeFromDayMinutes,
   resolveOffDay,
   snapMinutes,
+  toDayMinutes,
   toZoned,
   zonedStartOfDay,
 } from "#components/reui/event-calendar/event-calendar-lib"
@@ -46,7 +48,7 @@ import type {
 } from "#components/reui/event-calendar/event-calendar-types"
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
-import { addDays, addMinutes, differenceInMinutes, format } from "date-fns"
+import { addDays, format } from "date-fns"
 
 import { cn } from "#lib/cn"
 import { ScrollArea } from "#components/ui/scroll-area"
@@ -861,9 +863,10 @@ function EventCalendarTimeGutter({
       )}
     >
       {slots.map((minutes) => {
-        const time = addMinutes(
+        const time = fromDayMinutes(
+          minutes,
           zonedStartOfDay(referenceDay, settings.timeZone),
-          minutes
+          settings.timeZone
         )
         // Always consult renderTimeGutterSlot (a consumer may label the first
         // slot); only the DEFAULT label is suppressed at the day-start edge.
@@ -874,7 +877,10 @@ function EventCalendarTimeGutter({
             minute: minutes % 60,
           }) ??
           (minutes > startHour * 60
-            ? format(time, labelFormat, { locale: settings.locale })
+            ? // the line's own hour, which a day the clocks change on may skip
+              format(new Date(2001, 0, 1, 0, minutes), labelFormat, {
+                locale: settings.locale,
+              })
             : null)
         return (
           <div
@@ -956,24 +962,19 @@ function EventCalendarDayColumn({
   const timeZone = settings.timeZone
   const dayStart = zonedStartOfDay(day, timeZone)
   const dayEnd = addDays(toZoned(dayStart, timeZone), 1)
-  const totalMinutes = getDayTotalMinutes(day, timeZone)
-  const { startMin: boundsStartMin, endMin: boundsEndMin } = getDayColumnBounds(
-    day,
-    timeZone,
-    startHour,
-    endHour
-  )
+  const boundsStartMin = startHour * 60
+  const boundsEndMin = endHour * 60
   const boundsMinutes = Math.max(60, boundsEndMin - boundsStartMin)
 
   // Minute window of a proposal intersecting THIS day, or null
   const windowFor = (start: Date, end: Date): [number, number] | null => {
     if (start >= dayEnd || end <= dayStart) return null
     const from = Math.max(
-      differenceInMinutes(start > dayStart ? start : dayStart, dayStart),
+      toDayMinutes(start > dayStart ? start : dayStart, dayStart, timeZone),
       boundsStartMin
     )
     const to = Math.min(
-      differenceInMinutes(end < dayEnd ? end : dayEnd, dayStart),
+      toDayMinutes(end < dayEnd ? end : dayEnd, dayStart, timeZone),
       boundsEndMin
     )
     return to > from ? [from, to] : null
@@ -1086,10 +1087,13 @@ function EventCalendarDayColumn({
       Math.max(minutes, boundsStartMin),
       boundsEndMin - settings.slotDuration
     )
-    return {
-      date: addMinutes(dayStart, clamped),
-      end: addMinutes(dayStart, clamped + settings.slotDuration),
-    }
+    const { start, end } = rangeFromDayMinutes(
+      clamped,
+      clamped + settings.slotDuration,
+      dayStart,
+      timeZone
+    )
+    return { date: start, end }
   }
 
   return (
@@ -1139,7 +1143,7 @@ function EventCalendarDayColumn({
             day,
             boundsStartMin,
             boundsEndMin,
-            totalMinutes,
+            totalMinutes: DAY_MINUTES,
           })}
         </div>
       )}
@@ -1307,7 +1311,7 @@ function EventCalendarNowIndicator({
   if (todayIndex === -1) return null
 
   const dayStart = zonedStartOfDay(now, timeZone)
-  const minutes = differenceInMinutes(now, dayStart)
+  const minutes = toDayMinutes(now, dayStart, timeZone)
   if (minutes < startHour * 60 || minutes > endHour * 60) return null
   const top = minutes / 60 - startHour
 
