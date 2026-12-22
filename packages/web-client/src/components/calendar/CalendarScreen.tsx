@@ -37,6 +37,7 @@ import { drawnRange } from "../../hooks/calendar/draft-session";
 import { useDraftSession } from "../../hooks/calendar/useDraftSession";
 import { useCalendarData } from "../../hooks/useCalendarData";
 import { useCalendarSidePane } from "../../hooks/useCalendarSidePane";
+import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import {
 	readCalendarDensity,
 	writeCalendarDensity,
@@ -190,6 +191,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		closeNav: () => sidePane.setNavOpen(false),
 		drawnEvents: events,
 	});
+	useHoldUpdates(isWriting || session.mode !== "idle");
 	const moreOptions = useCallback(
 		(focusedLabel: string) => {
 			if (session.mode !== "quick") return;
