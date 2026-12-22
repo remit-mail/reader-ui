@@ -57,9 +57,9 @@ when updating the already-current worker creates no waiting worker. Persisted
 A tab reloads once for each pair of document and worker versions, and session
 storage holds that claim across loads. The network may serve the reload, as it
 does for `reauth=1`, so the same mismatch can return. The tab then keeps the
-document it has until the worker catches up. Unavailable or full session storage
-cannot block a safe takeover: the tab reloads unless its document is itself a
-reload.
+document it has until the worker catches up. When session storage is unavailable
+or full, the tab's name (`window.name`) holds the claim, so a safe takeover still
+reloads and the same mismatch still does not.
 
 `@remit/web-client/pwa` exports `registerUpdateBlocker(() => boolean)` (returns
 an unregister function), `isUpdatePrepared()` and `observeServerBuild(commit,
@@ -81,8 +81,9 @@ against the packed build. Firefox checks installation, a rejected installation
 with a usable app and one warning, and the unified inbox's one list and one count
 request across controller changes. Chromium checks offline shell navigation and
 lazy chunk downloads,
-private endpoint exclusion, and a two-tab deployment with an unsaved draft,
-followed by one reload per tab. Unit tests cover vetoes, suspended/new tabs,
+private endpoint exclusion, a two-tab deployment with an unsaved draft,
+followed by one reload per tab, and one reload per mismatch at `reauth=1` with
+working, full and unavailable session storage. Unit tests cover vetoes, suspended/new tabs,
 navigation exclusions and version mismatch requests.
 
 Merge only after `ci` passes. Tag that main commit with `ui-v*` to run Publish;

@@ -55,16 +55,18 @@ export const holdUpdates = async <T>(work: () => Promise<T>): Promise<T> => {
 export const canUpdate = (): boolean =>
 	![...blockers].some((blocked) => blocked());
 
-/** A missing or full session store cannot hold the claim. Then a document that
- * is itself a reload gives up, so the store neither strands a tab nor loops it.
+/** True the first time this tab claims its one reload for `mismatch`. A missing
+ * or full session store cannot hold the claim; the tab's name can, because it
+ * survives a reload and has no quota.
  */
 const claimRecovery = (mismatch: string): boolean => {
+	if (window.name.includes(mismatch)) return false;
 	try {
 		const guard = sessionStore();
 		if (guard) return claimReload(guard, mismatch);
 	} catch {}
-	const [navigation] = performance.getEntriesByType("navigation");
-	return (navigation as PerformanceNavigationTiming).type !== "reload";
+	window.name += ` ${mismatch}`;
+	return true;
 };
 
 /** Only a successful fresh network config response may call this contract. */

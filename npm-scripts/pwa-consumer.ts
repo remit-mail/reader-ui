@@ -43,6 +43,8 @@ declare global {
 		savedPartKeys?: string[];
 		allowPwaRegistration?: () => void;
 		pwaRegistration?: ServiceWorkerRegistration;
+		/** How often this document asked its worker for the worker's build. */
+		versionAsks?: number;
 	}
 }
 
@@ -77,6 +79,8 @@ const types: Record<string, string> = {
 };
 let serving = dist;
 let failInstall = false;
+/** Served as `/sw.js` in place of the deployed build's own worker. */
+let heldWorker: string | undefined;
 let inboxProbe = true;
 const oldCategoryRow = makeThreadMessage({
 	messageId: "old-category-mail",
@@ -520,6 +524,9 @@ const server = createServer(async (request, response) => {
 	} else if (path === "/index.html") {
 		response.writeHead(308, { Location: "/" });
 		response.end();
+	} else if (path === "/sw.js" && heldWorker !== undefined) {
+		response.setHeader("Content-Type", "application/javascript");
+		response.end(heldWorker);
 	} else if (path === "/sw.js" && failInstall) {
 		response.setHeader("Content-Type", "application/javascript");
 		response.end(
@@ -1043,6 +1050,112 @@ try {
 		"2",
 	);
 	await restoredContext.close();
+
+	// The network serves `reauth=1`, so a reload cannot cure a mismatch with the
+	// worker in place. Each mismatch gets one reload, whatever session storage does.
+	const deployed = join(dirname(dist), "dist-next");
+	heldWorker = worker;
+	const tabs = await Promise.all(
+		["working", "full", "unavailable"].map(async (storage) => {
+			const context = await browser.newContext();
+			await context.addInitScript((storage) => {
+				const post = ServiceWorker.prototype.postMessage;
+				ServiceWorker.prototype.postMessage = function (
+					message: unknown,
+					transfer?: unknown,
+				) {
+					if (message === "remit:worker-version")
+						window.versionAsks = (window.versionAsks ?? 0) + 1;
+					post.call(this, message, transfer as Transferable[]);
+				};
+				if (storage === "full")
+					Storage.prototype.setItem = () => {
+						throw new DOMException("Full", "QuotaExceededError");
+					};
+				if (storage === "unavailable")
+					Object.defineProperty(window, "sessionStorage", {
+						get() {
+							throw new DOMException("Unavailable", "SecurityError");
+						},
+					});
+			}, storage);
+			const page = await context.newPage();
+			let loads = 0;
+			page.on("request", (request) => {
+				if (
+					request.isNavigationRequest() &&
+					new URL(request.url()).searchParams.get("reauth") === "1"
+				)
+					loads++;
+			});
+			return {
+				storage,
+				context,
+				page,
+				// The second question follows the answer to the first by one poll, so
+				// this document has seen the mismatch and stayed.
+				settle: async (expected: number, message: string) => {
+					await page
+						.waitForFunction(() => (window.versionAsks ?? 0) >= 2, null, {
+							timeout: 15_000,
+						})
+						.finally(() =>
+							console.log(`${storage} storage, ${message}: ${loads} loads`),
+						);
+					assert.equal(loads, expected, `${storage} storage, ${message}`);
+					assert.equal(
+						await page.evaluate(() => window.pwaTest.version),
+						"consumer-pwa-v2",
+					);
+					assert.equal(
+						await page.evaluate(() => document.documentElement.inert),
+						false,
+					);
+				},
+			};
+		}),
+	);
+	serving = dist;
+	await Promise.all(
+		tabs.map(async ({ page, storage }) => {
+			await page.goto(origin);
+			await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+			assert.equal(
+				await page.evaluate(() =>
+					Promise.resolve()
+						.then(() => sessionStorage.setItem("probe", ""))
+						.then(
+							() => "working",
+							(error: DOMException) => error.message.toLowerCase(),
+						),
+				),
+				storage,
+			);
+		}),
+	);
+	serving = deployed;
+	await Promise.all(
+		tabs.map(async ({ page, settle }) => {
+			await page.goto(`${origin}/mail/inbox?reauth=1`);
+			await settle(2, "older worker held in place");
+		}),
+	);
+	heldWorker = readFileSync(join(deployed, "sw.js"), "utf8").replaceAll(
+		"consumer-pwa-v2",
+		"consumer-pwa-v3",
+	);
+	await Promise.all(
+		tabs.map(async ({ context, page, settle }) => {
+			const reloaded = page.waitForEvent("load");
+			await page.evaluate(async () => {
+				await (await navigator.serviceWorker.getRegistration())?.update();
+			});
+			await reloaded;
+			await settle(3, "another worker took over");
+			await context.close();
+		}),
+	);
+	heldWorker = undefined;
 	await testOfflineChoice(browser, origin, {
 		signIn: (value) => {
 			signedIn = value;
@@ -1076,7 +1189,7 @@ try {
 		releaseSlow,
 	});
 	console.log(
-		"PWA consumer OK: offline chunks, deferred composer save, unavailable/full session storage, stale first control, BFCache restoration, one reload.",
+		"PWA consumer OK: offline chunks, deferred composer save, unavailable/full session storage, stale first control, BFCache restoration, one reload per mismatch.",
 	);
 } finally {
 	inlineReady();
