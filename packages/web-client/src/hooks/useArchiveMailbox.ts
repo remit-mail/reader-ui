@@ -126,18 +126,6 @@ export const readTrashByAccount = (
 		),
 	);
 
-/** The role a folder plays on its account, for naming where mail went. */
-export const readMailboxRole = (
-	queryClient: QueryClient,
-	mailboxId: string,
-): RemitImapCanonicalMailboxRole | undefined =>
-	queryClient
-		.getQueryData<RemitImapConfigDescriptionResponse>(
-			configOperationsGetConfigQueryKey(),
-		)
-		?.accounts.flatMap((account) => account.folderAppointments)
-		.find((appointment) => appointment.mailboxId === mailboxId)?.role;
-
 /**
  * Each account's appointed Trash mailbox, keyed by account. The delete
  * confirmation needs it to tell a move-to-Trash apart from a delete inside

@@ -99,6 +99,31 @@ export const ComposeOnThePhone: Story = {
 	},
 };
 
+export const UndoOnThePhone: Story = {
+	tags: ["!dev"],
+	args: { url: `/mail/${INBOX}` },
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	play: async () => {
+		for (const subject of ["Q3 planning", "Invoice #1042"]) {
+			await userEvent.click(await page().findByText(subject));
+			await userEvent.click(
+				await page().findByRole("button", { name: "Move to Trash" }),
+			);
+			const undo = await page().findByRole("button", { name: "Undo" });
+			const { bottom } = undo.getBoundingClientRect();
+			const bar = page().getByRole("navigation", { name: "Apps" });
+			await expect(bottom).toBeLessThanOrEqual(
+				bar.getBoundingClientRect().top,
+			);
+			await expect(page().getByText("Moved to Trash")).toBeVisible();
+		}
+		await userEvent.click(page().getByRole("button", { name: "Undo" }));
+		await waitFor(() =>
+			expect(page().queryByText(/Undoing|Moved to Trash/)).toBeNull(),
+		);
+	},
+};
+
 export const EditADraftFromTheOutbox: Story = {
 	tags: ["!dev"],
 	args: { url: "/mail/outbox" },

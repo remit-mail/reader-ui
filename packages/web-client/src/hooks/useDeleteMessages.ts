@@ -16,7 +16,7 @@ import {
 	isPlacementRefusal,
 	placementRefusalBanner,
 } from "../components/ui/placement-refusal";
-import { movedTitle, refusedDeleteBanner } from "../lib/bulk-action-copy";
+import { refusedDeleteBanner } from "../lib/bulk-action-copy";
 import {
 	type BulkActionTarget,
 	deleteBody,
@@ -262,7 +262,7 @@ export const useDeleteMessages = ({
 			});
 			void invalidateSidebar(queryClient);
 			offerUndo(
-				movedTitle("Trash"),
+				"Moved to Trash",
 				{ kind: "move", targets: originals },
 				mailboxId,
 				mailAction,

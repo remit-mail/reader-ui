@@ -14,12 +14,10 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { readMailboxRole } from "../../hooks/useArchiveMailbox";
 import {
 	bulkActionFailureDetail,
 	bulkActionFailureTitle,
 	bulkRunBusyRefusal,
-	movedTitle,
 	refusedDeleteBanner,
 } from "../../lib/bulk-action-copy";
 import {
@@ -148,37 +146,9 @@ export interface BulkRunRequest {
 	claimEnding?: (release: () => void) => void;
 	/** Runs what is left again, from the banner that says the run failed. */
 	onRetry?: () => void;
-	/** This run is an undo, so it offers none of its own. */
+	/** This run is an undo, so the notice above it stays. */
 	isUndo?: true;
 }
-
-/**
- * The messages a run moved, each with the folder it left. Mail it erased is not
- * among them, and neither is mail whose folder nobody told the run.
- */
-const movedByRun = (
-	{ action, source, mailboxId }: BulkRunRequest,
-	appliedIds: readonly string[],
-): MovedMessage[] => {
-	if (action.kind === "markRead") return [];
-	if (action.kind === "delete" && action.erasedFrom !== undefined) return [];
-	const applied = new Set(appliedIds);
-	const rows =
-		source.kind === "predicate"
-			? appliedIds.map((id) => ({ id, originalMailboxId: mailboxId }))
-			: source.targets.flatMap((target) =>
-					typeof target === "string" ||
-					target.permanent ||
-					!applied.has(target.id)
-						? []
-						: [{ id: target.id, originalMailboxId: target.mailboxId }],
-				);
-	return rows.filter(
-		(row) =>
-			action.kind !== "move" ||
-			row.originalMailboxId !== action.destinationMailboxId,
-	);
-};
 
 /** A run in flight, as any screen reads it. */
 export interface ActiveBulkRun {
@@ -274,6 +244,8 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 		setUndoOffer(undefined);
 		return mailAction;
 	}, []);
+
+	const closeUndo = useCallback(() => setUndoOffer(undefined), []);
 
 	const offerUndo = useCallback(
 		(
@@ -382,7 +354,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 					),
 				};
 			}
-			const mailAction = request.isUndo ? undefined : startMailAction();
+			if (!request.isUndo) startMailAction();
 			const token = Symbol("bulk-run");
 			const controller = new AbortController();
 			controllerRef.current = controller;
@@ -408,30 +380,19 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 			};
 
 			const { source } = request;
-			const apply = applyBulkAction(
-				request.action,
-				source.kind === "targets" ? source.targets : [],
-			);
-			const appliedIds: string[] = [];
-			const applyBatch: ApplyBatch = async (ids, signal) => {
-				const result = await apply(ids, signal);
-				// A batch that refused some of its rows does not say which.
-				if (!result.failureCount) appliedIds.push(...ids);
-				return result;
-			};
 			// Its chunks are not mutations, so the run holds the app update itself.
 			const outcome = await holdUpdates(() =>
 				source.kind === "targets"
 					? runChunkedAction(
 							source.targets,
-							applyBatch,
+							applyBulkAction(request.action, source.targets),
 							onProgress,
 							controller.signal,
 						)
 					: runPredicateAction(
 							source.fetchPage,
 							request.matched,
-							applyBatch,
+							applyBulkAction(request.action),
 							onProgress,
 							controller.signal,
 						),
@@ -519,31 +480,9 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				request.reportEnding?.(request.action.kind, request.matched, outcome);
 			}
 			if (outcome.done > 0) invalidateAfterRun(request, outcome.refused);
-			if (mailAction) {
-				offerUndo(
-					request.action.kind === "move"
-						? movedTitle(
-								readMailboxRole(
-									queryClient,
-									request.action.destinationMailboxId,
-								),
-							)
-						: movedTitle("Trash"),
-					{ kind: "move", targets: movedByRun(request, appliedIds) },
-					request.mailboxId,
-					mailAction,
-				);
-			}
 			return { kind: "ran", outcome };
 		},
-		[
-			invalidateAfterRun,
-			pushError,
-			requestAppointment,
-			startMailAction,
-			offerUndo,
-			queryClient,
-		],
+		[invalidateAfterRun, pushError, requestAppointment, startMailAction],
 	);
 	startRef.current = start;
 
@@ -574,7 +513,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 
 	return (
 		<BulkRunContext.Provider value={value}>
-			<UndoNotice offer={undoOffer} onDismiss={() => setUndoOffer(undefined)} />
+			<UndoNotice offer={undoOffer} onClose={closeUndo} />
 			{children}
 		</BulkRunContext.Provider>
 	);

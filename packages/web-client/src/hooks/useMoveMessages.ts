@@ -12,7 +12,6 @@ import {
 	isPlacementRefusal,
 	placementRefusalBanner,
 } from "../components/ui/placement-refusal";
-import { movedTitle } from "../lib/bulk-action-copy";
 import { type BulkActionTarget, runChunkedMutation } from "../lib/bulk-actions";
 import { invalidateSidebar } from "../lib/sidebar";
 import {
@@ -25,7 +24,7 @@ import {
 	type ThreadMutationContext,
 	threadListCacheKeys,
 } from "../lib/thread-list-cache";
-import { readMailboxRole } from "./useArchiveMailbox";
+import { useMovedTitle } from "./useMovedTitle";
 
 /** A message and the folder it is in, which is where an undo puts it back. */
 export type MessagePlacement = Pick<BulkActionTarget, "id" | "mailboxId">;
@@ -63,6 +62,7 @@ export const useMoveMessages = ({
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
 	const { startMailAction, offerUndo } = useBulkRun();
+	const movedTitle = useMovedTitle();
 
 	const { mutateAsync, isPending, isError } = useMutation({
 		...messageBulkOperationsMoveMessagesMutation(),
@@ -191,7 +191,7 @@ export const useMoveMessages = ({
 			);
 			void invalidateSidebar(queryClient);
 			offerUndo(
-				movedTitle(readMailboxRole(queryClient, destinationMailboxId)),
+				movedTitle(destinationMailboxId),
 				{
 					kind: "move",
 					targets: messages
@@ -209,7 +209,14 @@ export const useMoveMessages = ({
 				mailAction,
 			);
 		},
-		[mutateAsync, queryClient, startMailAction, offerUndo, mailboxId],
+		[
+			mutateAsync,
+			queryClient,
+			startMailAction,
+			offerUndo,
+			movedTitle,
+			mailboxId,
+		],
 	);
 
 	return { moveMessages, isPending, isError };

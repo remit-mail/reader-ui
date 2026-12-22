@@ -3,8 +3,13 @@ import { afterEach, it } from "node:test";
 import { configOperationsGetConfigQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { createElement } from "react";
 import { useBulkRun } from "../components/mail/BulkRunProvider";
+import { sidebarOptions } from "../lib/sidebar";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
-import { makeAccount, makeThreadMessage } from "../test-support/fixtures";
+import {
+	makeAccount,
+	makeMailbox,
+	makeThreadMessage,
+} from "../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../test-support/http";
 import { useDeleteMessages } from "./useDeleteMessages";
 import { useMoveMessages } from "./useMoveMessages";
@@ -144,6 +149,13 @@ const mountVerbs = (respond: Parameters<typeof mockFetch>[0]): Verbs => {
 	http = mockFetch(respond);
 	dom = createDomHarness();
 	dom.queryClient.setQueryData(configOperationsGetConfigQueryKey(), CONFIG);
+	dom.queryClient.setQueryData(sidebarOptions().queryKey, {
+		labels: [],
+		folders: [
+			makeMailbox({ mailboxId: "archive", fullPath: "Archive" }),
+			makeMailbox({ mailboxId: "receipts", fullPath: "Receipts" }),
+		].map((folder) => ({ ...folder, kind: "Folder" as const })),
+	});
 	dom.renderApp(createElement(Probe));
 	return verbs as Verbs;
 };
@@ -170,7 +182,7 @@ it("Undo after a move puts each message back in the folder it left", async () =>
 		"archive",
 	);
 	await dom?.waitFor(() => undoButtons().length === 1);
-	assert.match(dom?.text() ?? "", /Archived/);
+	assert.match(dom?.text() ?? "", /Moved to Archive/);
 	dom?.click(undoButtons()[0]);
 	await dom?.waitFor(() => moves()?.length === 3);
 	assert.deepEqual(moves()?.slice(1), [
@@ -184,7 +196,7 @@ it("Undo after a move puts each message back in the folder it left", async () =>
 it("a slower, older move does not take the notice from the last action", async () => {
 	let settleFirst: (answer: unknown) => void = () => {};
 	const verbs = mountVerbs((call) =>
-		(call.body?.messageIds as string[])[0] === "m1"
+		(call.body?.messageIds as string[] | undefined)?.[0] === "m1"
 			? new Promise((resolve) => {
 					settleFirst = resolve;
 				})
@@ -192,13 +204,13 @@ it("a slower, older move does not take the notice from the last action", async (
 	);
 	verbs.move([{ id: "m1", mailboxId: "inbox" }], "archive");
 	await dom?.waitFor(() => moves()?.length === 1);
-	verbs.move([{ id: "m2", mailboxId: "inbox" }], "trash");
+	verbs.move([{ id: "m2", mailboxId: "inbox" }], "receipts");
 	await dom?.waitFor(() => undoButtons().length === 1);
 	settleFirst(accepted);
 	await dom?.flush();
 	await dom?.wait(20);
 	assert.equal(undoButtons().length, 1);
-	assert.match(dom?.text() ?? "", /Moved to Trash/);
+	assert.match(dom?.text() ?? "", /Moved to Receipts/);
 });
 
 it("erasing from Trash takes the last undo down and offers none", async () => {
@@ -212,24 +224,19 @@ it("erasing from Trash takes the last undo down and offers none", async () => {
 	assert.equal(undoButtons().length, 0);
 });
 
-const matching = (action: Parameters<Verbs["run"]>[0]["action"]) => ({
-	action,
-	mailboxId: "inbox",
-	matched: 2,
-	source: {
-		kind: "predicate" as const,
-		fetchPage: async () => ({ ids: ["m1", "m2"] }),
-	},
-});
-
-it("Undo covers mail moved by its search, and not mail erased by it", async () => {
+it("a run over every match offers no undo and takes the last one down", async () => {
 	const verbs = mountVerbs(() => accepted);
-	await verbs.run(matching({ kind: "delete" }));
+	verbs.move([{ id: "m1", mailboxId: "inbox" }], "archive");
 	await dom?.waitFor(() => undoButtons().length === 1);
-	dom?.click(undoButtons()[0]);
-	await dom?.waitFor(() => moves()?.length === 1);
-	assert.deepEqual(moves(), [[["m1", "m2"], "inbox"]]);
-	await verbs.run(matching({ kind: "delete", erasedFrom: "inbox" }));
+	await verbs.run({
+		action: { kind: "delete" },
+		mailboxId: "inbox",
+		matched: 2,
+		source: {
+			kind: "predicate",
+			fetchPage: async () => ({ ids: ["m1", "m2"] }),
+		},
+	});
 	await dom?.flush();
 	assert.equal(undoButtons().length, 0);
 });

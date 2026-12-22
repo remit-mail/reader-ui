@@ -1,4 +1,5 @@
-import { PageBanner } from "@remit/ui";
+import { PageBanner, UndoLine } from "@remit/ui";
+import { useIsDesktop } from "../../hooks/useMediaQuery";
 
 export interface UndoOffer {
 	title: string;
@@ -6,31 +7,35 @@ export interface UndoOffer {
 	undo?: () => void;
 }
 
-/** The one undo notice. Where it sits on the page is decided here. */
+/**
+ * The one undo notice: a line above the bar where one pane fills the screen,
+ * and the page's banner on desktop.
+ */
 export const UndoNotice = ({
 	offer,
-	onDismiss,
+	onClose,
 }: {
 	offer: UndoOffer | undefined;
-	onDismiss: () => void;
-}) => (
-	<PageBanner
-		entries={
-			offer
-				? [
-						{
-							id: "undo",
-							severity: "info",
-							title: offer.title,
-							action: offer.undo && {
-								kind: "button",
-								label: "Undo",
-								onClick: offer.undo,
-							},
-						},
-					]
-				: []
-		}
-		onDismiss={onDismiss}
-	/>
-);
+	onClose: () => void;
+}) => {
+	const isDesktop = useIsDesktop();
+	if (!offer) return null;
+	const { title, undo } = offer;
+	if (!isDesktop)
+		return (
+			<UndoLine key={title} title={title} onUndo={undo} onExpire={onClose} />
+		);
+	return (
+		<PageBanner
+			entries={[
+				{
+					id: "undo",
+					severity: "info",
+					title,
+					action: undo && { kind: "button", label: "Undo", onClick: undo },
+				},
+			]}
+			onDismiss={onClose}
+		/>
+	);
+};
