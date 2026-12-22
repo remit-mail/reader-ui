@@ -147,6 +147,8 @@ export interface MailListHeaderProps {
 
 interface HeaderSearchState {
 	suggest: SearchFieldSuggest;
+	/** Enter runs the query as typed, on a phone. */
+	submitOnEnter: boolean;
 	/** Drop the query and put the field away. */
 	onClose: () => void;
 }
@@ -166,7 +168,6 @@ const HeaderSearchContext = createContext<HeaderSearchState | null>(null);
 function ListHeaderSearchField() {
 	const search = useContext(HeaderSearchContext);
 	const { searchInput, onSearchChange, onSearchClear } = useMailContext();
-	const tier = useLayoutTier();
 	// Only `MailListHeader` puts this slot on the chrome, and it does so inside
 	// its own provider, so there is no reachable path here without one. Say so
 	// rather than rendering nothing: a search field that silently disappears is
@@ -185,7 +186,7 @@ function ListHeaderSearchField() {
 					globalFocusKey={false}
 					showClearButton={false}
 					suggest={search.suggest}
-					submitOnEnter={tier === "phone"}
+					submitOnEnter={search.submitOnEnter}
 				/>
 			</div>
 			<Button
@@ -308,8 +309,12 @@ export function MailListHeader({
 		setSearchOpen(false);
 	}, [onSearchClear]);
 	const headerSearch = useMemo<HeaderSearchState>(
-		() => ({ suggest: searchSuggest, onClose: closeSearch }),
-		[searchSuggest, closeSearch],
+		() => ({
+			suggest: searchSuggest,
+			submitOnEnter: tier === "phone",
+			onClose: closeSearch,
+		}),
+		[searchSuggest, tier, closeSearch],
 	);
 	// Under the field and in flow, on both tiers: a phone's soft keyboard owns
 	// the lower half of the screen, and a list floating over the field would
@@ -320,7 +325,7 @@ export function MailListHeader({
 			suggestions={suggestions}
 			activeIndex={suggest.activeIndex}
 			optionId={suggest.optionId}
-			onPick={applySuggestion}
+			onPick={suggest.accept}
 			onHighlight={suggest.setActiveIndex}
 			label="Search suggestions"
 			className="mx-3 mt-1 shrink-0"

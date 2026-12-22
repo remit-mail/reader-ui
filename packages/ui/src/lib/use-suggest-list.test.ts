@@ -131,14 +131,10 @@ describe("useSuggestList", () => {
 		press(field, "ArrowDown");
 		press(field, "Enter");
 		assert.deepEqual(accepted, ["two"]);
-	});
 
-	it("takes a suggestion once, even when the next list is as long", () => {
-		const field = mount(OPTIONS);
-		press(field, "ArrowDown");
-		press(field, "Enter");
-		press(field, "Enter");
-		assert.deepEqual(accepted, ["one"]);
+		const second = press(field, "Enter");
+		assert.deepEqual(accepted, ["two"]);
+		assert.equal(second.defaultPrevented, false, "one press, one pick");
 	});
 
 	it("closes on Escape without touching what was typed, and owns the key while open", () => {
