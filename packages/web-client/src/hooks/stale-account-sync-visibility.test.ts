@@ -110,8 +110,8 @@ const goHidden = async (dom: DomHarness): Promise<void> => {
 	await settle(dom);
 };
 
-/** Every background sync this tab has fired since it mounted. */
-const polls = (): number => http?.to(`/${ACCOUNT_ID}/sync`).length ?? 0;
+/** Every background sync this tab has fired after the one it opened with. */
+const polls = (): number => (http?.to(`/${ACCOUNT_ID}/sync`).length ?? 0) - 1;
 
 describe("the poll loop across hide and show, on a long ambient interval", () => {
 	beforeEach(() => {

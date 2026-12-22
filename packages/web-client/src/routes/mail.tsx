@@ -28,6 +28,7 @@ import { MailContext } from "../lib/mail-context";
 import { MailFreshnessProvider } from "../lib/mail-freshness";
 import { mailListRoute } from "../lib/mail-route";
 import { mailSearchSchema } from "../lib/mail-search";
+import { prefetchConfig } from "../lib/prefetch-config";
 import { buildAccountNameIndex } from "../lib/search-token-index";
 import { useIsComposing, useOpenCompose, useSearchField } from "../routing";
 import "../lib/client";
@@ -42,7 +43,7 @@ export const Route = createFileRoute("/mail")({
 	// Start config without blocking the shell's first paint. Each list owns
 	// the queries for the rows it displays.
 	loader: ({ context: { queryClient } }) => {
-		void queryClient.prefetchQuery(configOperationsGetConfigOptions());
+		prefetchConfig(queryClient);
 	},
 	component: MailLayout,
 	validateSearch: mailSearchSchema,

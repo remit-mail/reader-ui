@@ -13,12 +13,6 @@ import {
 import type { SyncRoundTracker } from "../lib/sync-round-tracker";
 import { getRuntimeConfig } from "../runtime-config";
 
-/**
- * Mailboxes are considered stale 15 minutes after the last successful sync.
- * Exposed for unit tests and possible future tuning.
- */
-export const STALENESS_THRESHOLD_MS = 15 * 60 * 1000;
-
 const DEFAULT_POLL_INTERVAL_SECONDS = 30;
 
 const parsePositiveIntSeconds = (
@@ -92,34 +86,10 @@ export const currentPollIntervalMs = (
 export const POLL_CONCURRENCY = 5;
 
 /**
- * Accounts already triggered by a background poll in this browser tab.
- * Survives layout remounts so the stale-on-mount pass doesn't enqueue
- * another round for them.
+ * Accounts this browser tab has already asked a sync for. Survives layout
+ * remounts, so an app start syncs each account once.
  */
 const polledAccountIds = new Set<string>();
-
-interface AccountLike {
-	accountId: string;
-	lastSyncAt?: number;
-}
-
-/**
- * Pure selector: given a list of accounts and the current time, return
- * the accountIds whose mailbox-list is stale and should be refreshed.
- * `null`/`undefined` `lastSyncAt` is treated as stale unconditionally.
- */
-export const selectStaleAccountIds = (
-	accounts: AccountLike[],
-	now: number,
-	thresholdMs: number = STALENESS_THRESHOLD_MS,
-): string[] =>
-	accounts
-		.filter((account) => {
-			const last = account.lastSyncAt;
-			if (last === undefined || last === null) return true;
-			return now - last > thresholdMs;
-		})
-		.map((account) => account.accountId);
 
 /**
  * Pure predicate: has at least one full poll interval elapsed since the last
@@ -164,8 +134,28 @@ export const handleBackgroundSyncFailure = (
 };
 
 /**
- * Auto-trigger a background mailbox-list sync for every stale account the
- * first time MailLayout mounts in a session, then keep it fresh with a
+ * The app's opening sync for a screen that keeps no poll of its own. The mail
+ * layout retries an account whose request failed here.
+ */
+export const useOpeningSync = (
+	accounts: RemitImapAccountResponse[] | undefined,
+): void => {
+	useEffect(() => {
+		for (const { accountId } of accounts ?? []) {
+			if (polledAccountIds.has(accountId)) continue;
+			polledAccountIds.add(accountId);
+			void syncOperationsTriggerSync({
+				path: { accountId },
+				throwOnError: true,
+			}).catch((error: unknown) =>
+				handleBackgroundSyncFailure(accountId, error),
+			);
+		}
+	}, [accounts]);
+};
+
+/**
+ * Sync every account the first time the app opens, then keep it fresh with a
  * recurring online poll for as long as the mail app stays open (#1251) —
  * the client-side replacement for the server's removed "online" sync tier.
  * The poll runs on the ambient interval, or the hot one for the few minutes
@@ -236,9 +226,9 @@ export const useStaleAccountSync = (
 		};
 
 		runPoll(
-			selectStaleAccountIds(accountsRef.current, lastPollAt).filter(
-				(id) => !polledAccountIds.has(id),
-			),
+			accountsRef.current
+				.map((a) => a.accountId)
+				.filter((id) => !polledAccountIds.has(id)),
 		);
 
 		const poll = () => {

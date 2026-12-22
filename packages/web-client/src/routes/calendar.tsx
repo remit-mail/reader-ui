@@ -15,12 +15,14 @@ import { AppFrame } from "../components/layout/AppFrame";
 import { AppShellSkeleton } from "../components/layout/AppShellSkeleton";
 import { CalendarTopBar } from "../components/layout/CalendarTopBar";
 import { DesktopChrome } from "../components/layout/DesktopChrome";
+import { useOpeningSync } from "../hooks/useStaleAccountSync";
+import { prefetchConfig } from "../lib/prefetch-config";
 import { useIsWritingEvent } from "../routing";
 import "../lib/client";
 
 export const Route = createFileRoute("/calendar")({
 	loader: ({ context: { queryClient } }) => {
-		void queryClient.prefetchQuery(configOperationsGetConfigOptions());
+		prefetchConfig(queryClient);
 	},
 	component: CalendarLayout,
 });
@@ -38,6 +40,7 @@ function CalendarLayout() {
 		...configOperationsGetConfigOptions(),
 		staleTime: Infinity,
 	});
+	useOpeningSync(config?.accounts);
 
 	const hasNoAccounts = Boolean(config && (config.accounts?.length ?? 0) === 0);
 	useEffect(() => {
