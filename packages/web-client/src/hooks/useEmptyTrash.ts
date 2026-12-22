@@ -7,7 +7,6 @@
  * states it in place and the repair opens the appointment prompt, which replays
  * the empty once a folder is confirmed (#887 D16 item 1).
  */
-
 import {
 	configOperationsGetConfigQueryKey,
 	trashOperationsEmptyTrashMutation,

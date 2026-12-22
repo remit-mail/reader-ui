@@ -10,8 +10,8 @@
 
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { mailboxOperationsListMailboxesQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { createElement } from "react";
+import { sidebarOptions } from "../../lib/sidebar";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { makeMailbox } from "../../test-support/fixtures";
 import { MessageToolbar, type MessageToolbarProps } from "./MessageToolbar";
@@ -218,10 +218,15 @@ describe("a loading action is not an unavailable one (#818)", () => {
 			moveContext: undefined,
 			moveContextLoading: true,
 		});
-		mounted.queryClient.setQueryData(
-			mailboxOperationsListMailboxesQueryKey({ path: { accountId: "acc-1" } }),
-			{ items: [makeMailbox({ mailboxId: "mbx-work", fullPath: "Work" })] },
-		);
+		mounted.queryClient.setQueryData(sidebarOptions().queryKey, {
+			labels: [],
+			folders: [
+				{
+					...makeMailbox({ mailboxId: "mbx-work", fullPath: "Work" }),
+					kind: "Folder",
+				},
+			],
+		});
 
 		await press(mounted, "Move to mailbox");
 

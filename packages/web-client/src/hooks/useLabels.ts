@@ -57,7 +57,6 @@ export const useLabelList = (accountId: string | undefined) => {
 
 	return {
 		labels: query.data ?? NO_LABELS,
-		isSuccess: query.isSuccess,
 		isPending: query.isPending,
 		isError: query.isError,
 		error: query.error,

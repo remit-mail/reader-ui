@@ -98,10 +98,11 @@ const answerFor = (path: string): unknown => {
 			],
 		};
 	}
-	if (path.endsWith("/mailboxes")) {
+	if (path.endsWith("/sidebar")) {
 		return {
 			items: [
 				{
+					kind: "Folder",
 					mailboxId: "mbx-trash",
 					accountId: ACCOUNT,
 					fullPath: "Prullenbak",

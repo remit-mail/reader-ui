@@ -10,7 +10,11 @@ import {
 } from "@tanstack/react-router";
 import { createElement } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
-import { makeAccount, makeMailbox } from "../../test-support/fixtures";
+import {
+	makeAccount,
+	makeMailbox,
+	makeSidebar,
+} from "../../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { SelectionWizardHost } from "./SelectionWizardHost";
 
@@ -27,10 +31,10 @@ it("marks a bounded selection immediately and Undo preserves messages already re
 	http = mockFetch((call) => {
 		if (call.path.endsWith("/config"))
 			return { accounts: [makeAccount({ accountId: "acc-1" })] };
-		if (call.path.endsWith("/mailboxes"))
-			return {
-				items: [makeMailbox({ mailboxId: "inbox", fullPath: "INBOX" })],
-			};
+		if (call.path.endsWith("/sidebar"))
+			return makeSidebar([
+				makeMailbox({ mailboxId: "inbox", fullPath: "INBOX" }),
+			]);
 		return { successCount: 2, failureCount: 0, items: [] };
 	});
 	const root = createRootRoute({ component: Outlet });

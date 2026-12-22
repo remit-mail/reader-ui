@@ -5,7 +5,11 @@ import type { RemitImapFilterResponse } from "@remit/api-http-client/types.gen.t
 import { MailboxSyncStatus } from "@remit/domain-enums";
 import { createElement } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
-import { makeAccount, makeMailbox } from "../../test-support/fixtures";
+import {
+	makeAccount,
+	makeMailbox,
+	makeSidebar,
+} from "../../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { AccountFilters } from "./filters.tsx";
 
@@ -134,9 +138,8 @@ const openDestinationTree = async (
 			live.push(createdFolder);
 			return createdFolder;
 		}
-		if (call.path.endsWith("/mailboxes")) return { items: live };
+		if (call.path.endsWith("/sidebar")) return makeSidebar(live);
 		if (call.path.endsWith("/filters")) return { items: [filter] };
-		if (call.path.endsWith("/labels")) return { items: [] };
 		if (call.path.endsWith("/organize/preview"))
 			return { matchedCount: 0, messageIds: [] };
 		return {};

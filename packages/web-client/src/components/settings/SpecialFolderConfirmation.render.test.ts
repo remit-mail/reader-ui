@@ -3,6 +3,7 @@ import { afterEach, beforeEach, it } from "node:test";
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { createElement } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
+import { makeSidebar } from "../../test-support/fixtures";
 import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 import {
 	info,
@@ -34,8 +35,8 @@ it("preselects real folders and saves all four, including unchanged choices, bef
 	http = mockFetch((call) =>
 		call.path === "/config"
 			? { accounts: [matthijs] }
-			: call.path.endsWith("/mailboxes")
-				? { items: matthijsFolders }
+			: call.path.endsWith("/sidebar")
+				? makeSidebar(matthijsFolders)
 				: {},
 	);
 	dom = createDomHarness();
@@ -78,7 +79,7 @@ it("preselects real folders and saves all four, including unchanged choices, bef
 
 it("preselects info's proposed Trash without hiding any of its alternatives", async () => {
 	http = mockFetch((call) =>
-		call.path === "/config" ? { accounts: [info] } : { items: infoFolders },
+		call.path === "/config" ? { accounts: [info] } : makeSidebar(infoFolders),
 	);
 	dom = createDomHarness();
 	dom.renderApp(
@@ -110,8 +111,8 @@ it("leaves failed writes open and never signals completion", async () => {
 	http = mockFetch((call) =>
 		call.path === "/config"
 			? { accounts: [matthijs] }
-			: call.path.endsWith("/mailboxes")
-				? { items: matthijsFolders }
+			: call.path.endsWith("/sidebar")
+				? makeSidebar(matthijsFolders)
 				: httpError(409),
 	);
 	dom = createDomHarness();
@@ -152,8 +153,8 @@ it("keeps the prompt after cancelling review, then confirms only selected roles 
 	http = mockFetch((call) =>
 		call.path === "/config"
 			? { accounts: [info] }
-			: call.path.endsWith("/mailboxes")
-				? { items: infoFolders }
+			: call.path.endsWith("/sidebar")
+				? makeSidebar(infoFolders)
 				: {},
 	);
 	dom = createDomHarness();

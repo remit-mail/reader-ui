@@ -39,8 +39,9 @@ export const sidebarOptions = () =>
 					else sidebar.folders.push(row);
 				}
 			}
-			// The pages come in id order; a list of labels shows the oldest first.
+			// The pages come in id and path order; the lists show the oldest first.
 			sidebar.labels.sort((a, b) => a.createdAt - b.createdAt);
+			sidebar.folders.sort((a, b) => a.createdAt - b.createdAt);
 			return sidebar;
 		},
 		staleTime: Infinity,

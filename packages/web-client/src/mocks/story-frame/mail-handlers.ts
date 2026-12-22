@@ -12,7 +12,6 @@ import type {
 	FilterOperationsListFiltersResponse,
 	LabelOperationsListLabelsResponse,
 	MailboxDetailOperationsRenameMailboxResponse,
-	MailboxOperationsListMailboxesResponse,
 	MeOperationsListQuarantineResponse,
 	MeOperationsListVipSuggestionsResponse,
 	MessageBulkOperationsDeleteMessagesData,
@@ -37,6 +36,7 @@ import type {
 	RemitImapThreadSearchResponse,
 	RemitImapUpdateOutboxMessageInput,
 	RemitImapUpdateUserSettingsInput,
+	SidebarOperationsListSidebarResponse,
 	SyncOperationsGetSyncStatusResponse,
 	SyncOperationsTriggerSyncResponse,
 	SystemOperationsGetSystemUpdateResponse,
@@ -44,7 +44,7 @@ import type {
 	ThreadOperationsListThreadsResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import { type HttpHandler, HttpResponse, http } from "msw";
-import { makeConfig } from "../../test-support/fixtures";
+import { makeConfig, makeSidebar } from "../../test-support/fixtures";
 import { instancesWithin } from "./calendar-window";
 import type { MailWorld } from "./mail-world";
 
@@ -240,6 +240,19 @@ export const mailHandlers = (
 			{ status: 409 },
 		);
 
+	const threadsOfLabel = (labelId: string) => {
+		const folderIds = new Set(
+			world.labels
+				.filter((label) => label.labelId === labelId)
+				.flatMap((label) =>
+					label.folders.flatMap((folder) =>
+						folder.state === "Missing" ? [] : [folder.mailboxId],
+					),
+				),
+		);
+		return world.threads.filter((row) => folderIds.has(row.mailboxId));
+	};
+
 	return [
 		// Off self-host, or with self sign-up open, the server has no People page.
 		http.get(`${API}/people`, () =>
@@ -271,12 +284,18 @@ export const mailHandlers = (
 				);
 			},
 		),
-		http.get(`${API}/accounts/:accountId/mailboxes`, ({ params }) =>
-			HttpResponse.json<MailboxOperationsListMailboxesResponse>({
-				items: world.mailboxes.filter(
-					(mailbox) => mailbox.accountId === params.accountId,
+		http.get(`${API}/sidebar`, () =>
+			HttpResponse.json<SidebarOperationsListSidebarResponse>(
+				makeSidebar(
+					world.mailboxes,
+					world.labels.map((label) => ({
+						...label,
+						unreadCount: threadsOfLabel(label.labelId).filter(
+							(row) => !row.isRead,
+						).length,
+					})),
 				),
-			}),
+			),
 		),
 		http.patch(`${API}/accounts/:accountId`, ({ params }) => {
 			const account = world.accounts.find(
@@ -328,7 +347,17 @@ export const mailHandlers = (
 			HttpResponse.json<SyncOperationsGetSyncStatusResponse>({
 				accountId: String(params.accountId),
 				syncPhase: "complete",
-				mailboxes: [],
+				mailboxes: world.mailboxes
+					.filter((mailbox) => mailbox.accountId === params.accountId)
+					.map((mailbox) => ({
+						mailboxId: mailbox.mailboxId,
+						fullPath: mailbox.fullPath,
+						phase: "complete",
+						messagesTotal: mailbox.messageCount,
+						messagesSynced: mailbox.messageCount,
+						highWaterMarkUid: mailbox.highWaterMarkUid,
+						lastSyncedAt: mailbox.lastMessageSyncAt || undefined,
+					})),
 			}),
 		),
 		http.get(`${API}/accounts/:accountId/labels`, () =>
@@ -429,22 +458,14 @@ export const mailHandlers = (
 			const params = new URL(request.url).searchParams;
 			const searching = params.has("query");
 			const labelId = params.get("labelId");
-			const labelFolderIds = new Set(
-				world.labels
-					.filter((label) => label.labelId === labelId)
-					.flatMap((label) =>
-						label.folders.flatMap((folder) =>
-							folder.state === "Missing" ? [] : [folder.mailboxId],
-						),
-					),
-			);
-			const scope = world.threads.filter((row) =>
-				labelId
-					? labelFolderIds.has(row.mailboxId)
-					: searching ||
-						params.get("starred") === "true" ||
-						inboxIds.has(row.mailboxId),
-			);
+			const scope = labelId
+				? threadsOfLabel(labelId)
+				: world.threads.filter(
+						(row) =>
+							searching ||
+							params.get("starred") === "true" ||
+							inboxIds.has(row.mailboxId),
+					);
 			if (options.holdLaterPages && params.has("continuationToken"))
 				return pending();
 			if (searching && options.search === "holds") return pending();

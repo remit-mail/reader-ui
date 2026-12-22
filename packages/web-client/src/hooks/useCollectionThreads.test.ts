@@ -20,11 +20,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { STARRED } from "../lib/collection-criteria.js";
+import { sidebarOptions } from "../lib/sidebar.js";
+import { makeLabel } from "../test-support/fixtures.js";
 import {
 	collectionThreadsQueryKey,
 	useCollectionThreads,
 	useCollectionUnreadCount,
-	useLabelUnreadCounts,
 } from "./useCollectionThreads.js";
 
 interface Page {
@@ -213,53 +214,57 @@ describe("useCollectionUnreadCount", () => {
 	});
 });
 
-// The sidebar summed each label folder's IMAP unseen count: messages rather
-// than conversations, applied labels left out, deleted and muted mail left in.
-// The label list counts the server's answer, so the two disagreed.
-describe("useLabelUnreadCounts", () => {
-	test("gives each label the count its list header shows", () => {
+describe("a label's unread count", () => {
+	const countOf = (filtered = false): number | undefined => {
 		const client = new QueryClient({
 			defaultOptions: { queries: { retry: false } },
 		});
-		const headerKey = (labelId: string) =>
+		client.setQueryData(sidebarOptions().queryKey, {
+			labels: [
+				{
+					...makeLabel({ labelId: "label-work", name: "Work" }),
+					kind: "Label",
+					unreadCount: 4,
+				},
+			],
+			folders: [],
+		});
+		client.setQueryData(
 			unifiedThreadOperationsListAllThreadsQueryKey({
 				query: {
-					labelId,
+					labelId: "label-work",
+					attachments: true,
 					order: "desc",
 					unread: true,
 					count: true,
 					results: false,
 				},
-			});
-		client.setQueryData(headerKey("label-work"), { count: 4 });
-		client.setQueryData(headerKey("label-travel"), { count: 0 });
-
-		const labelIds = ["label-work", "label-travel", "label-unsynced"];
-		let sidebar: ReadonlyMap<string, number> = new Map();
-		const header = new Map<string, number | undefined>();
-		function Sidebar() {
-			sidebar = useLabelUnreadCounts(labelIds);
-			return null;
-		}
-		function Header({ labelId }: { labelId: string }) {
-			header.set(labelId, useCollectionUnreadCount({ labelId }));
+			}),
+			{ count: 1 },
+		);
+		let captured: number | undefined;
+		function Capture() {
+			captured = useCollectionUnreadCount(
+				{ labelId: "label-work" },
+				filtered ? { attachments: true } : {},
+			);
 			return null;
 		}
 		renderToString(
 			createElement(
 				QueryClientProvider,
 				{ client },
-				createElement(Sidebar),
-				...labelIds.map((labelId) =>
-					createElement(Header, { key: labelId, labelId }),
-				),
+				createElement(Capture),
 			) as never,
 		);
+		return captured;
+	};
 
-		assert.deepEqual(
-			labelIds.map((labelId) => sidebar.get(labelId)),
-			labelIds.map((labelId) => header.get(labelId)),
-		);
-		assert.equal(sidebar.get("label-work"), 4);
+	test("is the one in its sidebar row", () => {
+		assert.equal(countOf(), 4);
+	});
+
+	test("is the list's own under a filter", () => {
+		assert.equal(countOf(true), 1);
 	});
 });
