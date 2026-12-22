@@ -6,8 +6,10 @@ import { XIcon } from "#fabric-icons"
 import { cn } from "#lib/cn"
 
 // Fabric's Sheet as merged in mvhenten/fabric 1f5bc3d9, under its own name until the live
-// sheets move to it. One thing differs: the foot of the content fades,
-// so a list that goes on never looks finished.
+// sheets move to it. Two things differ. The foot of the content fades, so a list that goes
+// on never looks finished. And a quick flick that starts on a button of `pull` opens the
+// sheet too: Base UI starts no swipe while the finger is over a button, so from the first
+// touch until the last an invisible layer covers the page.
 //
 // A phone sheet that follows the finger, as tall as its content. A tap opens it, and so
 // does a swipe up on `pull`. A swipe down, a tap on the page behind, Close, Escape or

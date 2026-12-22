@@ -2,6 +2,7 @@ import type {
 	NavAccount,
 	NavLabel,
 	NavMailbox,
+	ThreadData,
 	ThreadRowData,
 } from "./app-shell-types.js";
 
@@ -271,3 +272,91 @@ export const phoneThreads: ThreadRowData[] = rows.map((row, index) => ({
 	fromEmail: `sender-${index + 1}@mail.example`,
 	...row,
 }));
+
+const paragraphs = (...lines: string[]) =>
+	lines.map((line) => `<p>${line}</p>`).join("");
+
+const threads: Record<string, ThreadData> = {
+	"mail-1": {
+		subject: "Water is off on Thursday morning",
+		messages: [
+			{
+				id: "mail-1-a",
+				fromName: "Allotment committee",
+				fromEmail: "committee@allotment.example",
+				toLabel: "all plot holders",
+				dateLabel: "Today, 09:41",
+				snippet: "",
+				expanded: true,
+				bodyHtml: paragraphs(
+					"Hello everyone,",
+					"The pump gets a new valve on Thursday. The water is off from eight in the morning until about noon, so fill your cans on Wednesday evening.",
+					"The tap by the shed is on its own pipe and keeps working. Please leave the hose there for others.",
+					"See you at the seed swap,<br>The committee",
+				),
+			},
+		],
+	},
+	"mail-3": {
+		subject: "Programme booklet, second proof with the new map on page 6",
+		messages: [
+			{
+				id: "mail-3-a",
+				fromName: "Lantern festival",
+				fromEmail: "office@lantern.example",
+				toLabel: "me",
+				dateLabel: "Mon, 16:20",
+				snippet: "Here is the first proof. The map is still the old one.",
+				bodyHtml: paragraphs(
+					"Here is the first proof. The map is still the old one.",
+				),
+			},
+			{
+				id: "mail-3-b",
+				fromName: "Print shop",
+				fromEmail: "proofs@print.example",
+				toLabel: "me, Lantern festival",
+				dateLabel: "Yesterday, 11:05",
+				snippet:
+					"The new map is in. The blue comes out a little darker on matt.",
+				expanded: true,
+				bodyHtml: paragraphs(
+					"The new map is in. The blue comes out a little darker on matt paper, so I made it one step lighter.",
+					"If you want to see it printed, I can leave a copy at the counter this afternoon.",
+				),
+			},
+			{
+				id: "mail-3-c",
+				fromName: "Lantern festival",
+				fromEmail: "office@lantern.example",
+				toLabel: "me, Print shop",
+				dateLabel: "Today, 08:55",
+				snippet: "Page 6 now has the right map. Can you check the captions?",
+				expanded: true,
+				bodyHtml: paragraphs(
+					"Page 6 now has the right map. Can you check the captions? I am not sure about the name of the second bridge.",
+					"We go to print on Friday at noon. After that only the website can still change.",
+					"Thank you both!",
+				),
+			},
+		],
+	},
+};
+
+/** The open email behind a row. Most rows get a short one. */
+export const phoneThread = (row: ThreadRowData): ThreadData =>
+	threads[row.id] ?? {
+		subject: row.subject,
+		messages: [
+			{
+				id: `${row.id}-a`,
+				fromName: row.fromName,
+				fromEmail: row.fromEmail,
+				toLabel: "me",
+				dateLabel: row.timeLabel,
+				snippet: row.snippet,
+				expanded: true,
+				bodyHtml: paragraphs("Hi,", row.snippet, "Talk soon!"),
+			},
+		],
+	};
