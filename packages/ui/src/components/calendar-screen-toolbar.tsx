@@ -2,7 +2,13 @@ import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Menu } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import type { CalendarViewId } from "./calendar-types.js";
-import { Select } from "./select.js";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "./ui/select.js";
 
 const VIEW_LABELS: Record<CalendarViewId, string> = {
 	year: "Year",
@@ -121,19 +127,20 @@ export function CalendarScreenToolbar({
 			<div className="min-w-0 flex-1" />
 			{!touch && trailing}
 			<Select
-				aria-label="View"
+				items={VIEW_LABELS}
 				value={view}
-				onChange={(event) => {
-					const picked = views.find((option) => option === event.target.value);
-					if (picked) onChangeView(picked);
-				}}
-				className={cn("shrink-0", touch ? "h-11 w-24" : "w-28")}
+				onValueChange={(picked) => picked && onChangeView(picked)}
 			>
-				{views.map((option) => (
-					<option key={option} value={option}>
-						{VIEW_LABELS[option]}
-					</option>
-				))}
+				<SelectTrigger aria-label="View" className="shrink-0">
+					<SelectValue />
+				</SelectTrigger>
+				<SelectContent align="end">
+					{views.map((option) => (
+						<SelectItem key={option} value={option}>
+							{VIEW_LABELS[option]}
+						</SelectItem>
+					))}
+				</SelectContent>
 			</Select>
 		</div>
 	);

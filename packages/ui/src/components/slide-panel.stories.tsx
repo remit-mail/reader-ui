@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { Button } from "./button.js";
-import { FieldLabel } from "./field-label.js";
-import { Input } from "./input.js";
 import { SlidePanel } from "./slide-panel.js";
+import { Field, FieldGroup, FieldLabel } from "./ui/field.js";
+import { Input } from "./ui/input.js";
 
 const meta: Meta<typeof SlidePanel> = {
 	title: "Overlays/SlidePanel",
@@ -33,16 +33,16 @@ const Backdrop = () => (
 );
 
 const Body = () => (
-	<div className="space-y-4">
-		<div>
+	<FieldGroup>
+		<Field>
 			<FieldLabel htmlFor="slide-panel-email">Email address</FieldLabel>
 			<Input id="slide-panel-email" placeholder="alice@example.com" />
-		</div>
-		<div>
+		</Field>
+		<Field>
 			<FieldLabel htmlFor="slide-panel-name">Display name</FieldLabel>
 			<Input id="slide-panel-name" placeholder="Alice" />
-		</div>
-	</div>
+		</Field>
+	</FieldGroup>
 );
 
 const Footer = ({ onClose }: { onClose: () => void }) => (

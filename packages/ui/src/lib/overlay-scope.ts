@@ -62,7 +62,9 @@ interface ScopeEntry {
 	run: () => OverlayAnswers;
 }
 
-const ESCAPE_OWNER_SELECTOR = "[data-escape-owner]";
+// An open select or combobox closes its own list first.
+const ESCAPE_OWNER_SELECTOR =
+	'[data-escape-owner], [role="combobox"][aria-expanded="true"], [data-slot="select-content"]';
 
 let entries: ScopeEntry[] = [];
 

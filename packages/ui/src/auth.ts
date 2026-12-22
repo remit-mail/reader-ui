@@ -1,3 +1,6 @@
+import type { ComponentProps } from "react";
+import type { Input } from "./components/ui/input.js";
+
 export { AuthCard, type AuthCardProps } from "./components/auth-card.js";
 export {
 	Banner,
@@ -12,18 +15,18 @@ export {
 	type ButtonProps,
 } from "./components/button.js";
 export { Card, type CardProps } from "./components/card.js";
-export { Checkbox, type CheckboxProps } from "./components/checkbox.js";
 export { Dialog, type DialogProps } from "./components/dialog.js";
+export { Checkbox } from "./components/ui/checkbox.js";
 export {
+	Field,
+	FieldDescription,
+	FieldError,
 	FieldLabel,
-	type FieldLabelProps,
-} from "./components/field-label.js";
-export {
-	Input,
-	type InputProps,
-	type InputVariant,
-} from "./components/input.js";
+} from "./components/ui/field.js";
+export { Input } from "./components/ui/input.js";
 export {
 	PasswordInput,
 	type PasswordInputProps,
-} from "./components/password-input.js";
+} from "./components/ui/password-input.js";
+
+export type InputProps = ComponentProps<typeof Input>;

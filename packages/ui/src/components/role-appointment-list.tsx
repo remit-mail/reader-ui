@@ -8,8 +8,14 @@ import {
 	type FolderRole,
 	roleIcon,
 } from "./folder-role.js";
-import { Input } from "./input.js";
-import { Select } from "./select.js";
+import { Input } from "./ui/input.js";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "./ui/select.js";
 
 /* ------------------------------------------------------------------ */
 /* Role-centric folder settings (RFC 032, issue #976).                 */
@@ -58,9 +64,6 @@ export interface RoleAppointment {
 	/** `Stale` only: the path the folder the user chose last had. */
 	staleFolderPath?: string;
 }
-
-/** Value of the placeholder <option>, which is never selectable. */
-const PLACEHOLDER = "";
 
 const UNRESOLVED: RoleAppointment = { mailboxId: null, source: "None" };
 
@@ -120,11 +123,15 @@ function RoleAppointmentRow({
 	onRename,
 }: RoleAppointmentRowProps) {
 	const [draftName, setDraftName] = useState(displayName);
-	const selectRef = useRef<HTMLSelectElement>(null);
+	const selectRef = useRef<HTMLButtonElement>(null);
 	const confirmingProposal = useRef(false);
 	const subtitleId = useId();
 	const { mailboxId, source, staleFolderPath } = appointment;
 	const appointed = folders.find((f) => f.mailboxId === mailboxId) ?? null;
+	const options = folders.map((folder) => ({
+		value: folder.mailboxId,
+		label: folderOptionLabel(folder),
+	}));
 	const label = canonicalRoleLabel(role);
 	const renameDirty =
 		appointed != null && draftName.trim() !== displayName.trim();
@@ -183,27 +190,29 @@ function RoleAppointmentRow({
 					{label}
 				</span>
 				<Select
-					ref={selectRef}
-					className="w-56 shrink-0"
-					value={appointed?.mailboxId ?? PLACEHOLDER}
-					aria-label={`Folder for ${label}`}
-					// Whichever line the row renders — the provenance subtitle or the
-					// stale callout — is the one that explains this control.
-					aria-describedby={
-						subtitle || source === "Stale" ? subtitleId : undefined
-					}
-					onChange={(event) => onAppoint(role, event.target.value)}
+					items={options}
+					value={appointed?.mailboxId ?? null}
+					onValueChange={(next) => next && onAppoint(role, next)}
 				>
-					{!appointed && (
-						<option value={PLACEHOLDER} disabled>
-							Choose a folder
-						</option>
-					)}
-					{folders.map((folder) => (
-						<option key={folder.mailboxId} value={folder.mailboxId}>
-							{folderOptionLabel(folder)}
-						</option>
-					))}
+					<SelectTrigger
+						ref={selectRef}
+						className="w-56 shrink-0"
+						aria-label={`Folder for ${label}`}
+						// Whichever line the row renders — the provenance subtitle or the
+						// stale callout — is the one that explains this control.
+						aria-describedby={
+							subtitle || source === "Stale" ? subtitleId : undefined
+						}
+					>
+						<SelectValue placeholder="Choose a folder" />
+					</SelectTrigger>
+					<SelectContent>
+						{options.map((option) => (
+							<SelectItem key={option.value} value={option.value}>
+								{option.label}
+							</SelectItem>
+						))}
+					</SelectContent>
 				</Select>
 				{source === "Proposed" && appointed && (
 					<Button

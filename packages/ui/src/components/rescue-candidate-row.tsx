@@ -2,11 +2,11 @@ import { ShieldCheck } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { Avatar } from "./avatar.js";
 import { Badge } from "./badge.js";
-import { Checkbox } from "./checkbox.js";
 import {
 	type SenderTrust,
 	SenderTrustIndicator,
 } from "./sender-trust-indicator.js";
+import { Checkbox } from "./ui/checkbox.js";
 
 export interface RescueCandidate {
 	id: string;
@@ -67,7 +67,7 @@ export function RescueCandidateRow({
 			<Checkbox
 				className="mt-0.5"
 				checked={selected}
-				onChange={onToggle}
+				onCheckedChange={onToggle}
 				aria-label={`${selected ? "Deselect" : "Select"} ${hideSender ? subject : `message from ${senderName}`}`}
 			/>
 

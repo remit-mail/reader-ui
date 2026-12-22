@@ -9,11 +9,13 @@ import {
 	Sparkles,
 	Trash,
 } from "../icons.js";
+import { cn } from "../lib/cn.js";
 import { Banner, type BannerTone } from "./banner.js";
 import { Button } from "./button.js";
-import { Checkbox } from "./checkbox.js";
 import { PopoverMenu, type PopoverMenuItem } from "./popover-menu.js";
 import { ProgressBar } from "./progress-bar.js";
+import { Checkbox } from "./ui/checkbox.js";
+import { Label } from "./ui/label.js";
 
 const formatCount = (n: number): string => n.toLocaleString();
 
@@ -137,17 +139,14 @@ function SelectAllToggle({
 	className: string;
 }) {
 	return (
-		<Checkbox
-			className={className}
-			checked={selectAll.checked}
-			indeterminate={selectAll.indeterminate}
-			onChange={selectAll.onChange}
-			label={
-				<span className="font-medium text-primary">
-					{selectAll.checked && selecting ? "Deselect all" : "Select all"}
-				</span>
-			}
-		/>
+		<Label className={cn("min-h-11 cursor-pointer text-primary", className)}>
+			<Checkbox
+				checked={selectAll.checked}
+				indeterminate={selectAll.indeterminate}
+				onCheckedChange={selectAll.onChange}
+			/>
+			{selectAll.checked && selecting ? "Deselect all" : "Select all"}
+		</Label>
 	);
 }
 

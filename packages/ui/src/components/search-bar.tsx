@@ -48,9 +48,7 @@ export interface SearchBarProps {
 	 */
 	inputId?: string;
 	/**
-	 * Completions for what is being typed; see `SearchChipInput`. The host
-	 * renders the list under the field, so the field itself takes only the
-	 * caret, the keys and the ARIA.
+	 * Completions for what is being typed; see `SearchChipInput`.
 	 */
 	suggest?: SearchFieldSuggest;
 	className?: string;

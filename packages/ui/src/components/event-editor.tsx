@@ -7,8 +7,17 @@ import { NO_REPEAT, repeatChoices } from "../lib/recurrence.js";
 import { Button } from "./button.js";
 import { CalendarGuestsField } from "./calendar-guests.js";
 import type { CalendarDescriptor, EventDraft } from "./calendar-types.js";
-import { Input } from "./input.js";
-import { Select } from "./select.js";
+import { Checkbox } from "./ui/checkbox.js";
+import { Input } from "./ui/input.js";
+import { Label } from "./ui/label.js";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "./ui/select.js";
+import { Textarea } from "./ui/textarea.js";
 
 /**
  * `compact` folds everything past the three core fields behind a disclosure,
@@ -24,9 +33,6 @@ export interface EventFieldProps {
 	/** Grows the controls to a thumb target. */
 	touch?: boolean;
 }
-
-const NOTES_CLASS =
-	"w-full rounded-md border border-border bg-muted px-3 py-2 text-dense text-foreground outline-none placeholder:text-faint focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/30";
 
 const setField = <K extends keyof EventDraft>(
 	{ draft, onChange }: Pick<EventFieldProps, "draft" | "onChange">,
@@ -66,8 +72,8 @@ export function EventTitleField({
 			aria-label="Title"
 			onChange={(e) => setField({ draft, onChange }, "title", e.target.value)}
 			className={cn(
-				roomy ? "text-lg font-medium" : "text-body font-medium",
-				roomy ? "h-11" : touch ? "min-h-11" : "",
+				roomy ? "h-11 text-lg font-medium md:text-lg" : "font-medium",
+				touch && "min-h-11",
 			)}
 		/>
 	);
@@ -128,16 +134,8 @@ export function EventWhenField({ draft, onChange, touch }: EventFieldProps) {
 		"aria-invalid": backwards,
 		"aria-describedby": backwards ? messageId : undefined,
 	};
-	const dateClass = cn(
-		"w-40",
-		fieldHeight,
-		backwards && "border-destructive/60",
-	);
-	const timeClass = cn(
-		"w-28",
-		fieldHeight,
-		backwards && "border-destructive/60",
-	);
+	const dateClass = cn("w-40", fieldHeight);
+	const timeClass = cn("w-28", fieldHeight);
 	return (
 		<div className="flex flex-col gap-1.5">
 			<div className="flex flex-wrap items-center gap-2">
@@ -185,15 +183,13 @@ export function EventWhenField({ draft, onChange, touch }: EventFieldProps) {
 						className={timeClass}
 					/>
 				)}
-				<label className="flex items-center gap-2 text-dense text-muted-foreground">
-					<input
-						type="checkbox"
+				<Label>
+					<Checkbox
 						checked={draft.allDay}
-						onChange={(e) => onChange(withAllDay(draft, e.target.checked))}
-						className="size-4 accent-current"
+						onCheckedChange={(checked) => onChange(withAllDay(draft, checked))}
 					/>
 					All day
-				</label>
+				</Label>
 			</div>
 			{backwards && (
 				<p id={messageId} className="text-xs text-destructive" role="alert">
@@ -210,13 +206,18 @@ export function EventCalendarField({
 	draft,
 	onChange,
 	calendars,
+	disabled,
 	touch,
-}: EventFieldProps & { calendars: CalendarDescriptor[] }) {
+}: EventFieldProps & {
+	calendars: readonly CalendarDescriptor[];
+	disabled?: boolean;
+}) {
 	return (
 		<CalendarPicker
 			calendars={calendars}
 			value={draft.calendarId}
 			onChange={(id) => setField({ draft, onChange }, "calendarId", id)}
+			disabled={disabled}
 			touch={touch}
 		/>
 	);
@@ -292,13 +293,12 @@ export function EventNotesField({
 	layout = "compact",
 }: EventFieldProps) {
 	return (
-		<textarea
+		<Textarea
 			value={draft.notes}
 			placeholder="Notes"
 			aria-label="Notes"
 			onChange={(e) => setField({ draft, onChange }, "notes", e.target.value)}
 			rows={layout === "pane" ? 6 : 3}
-			className={NOTES_CLASS}
 		/>
 	);
 }
@@ -507,75 +507,90 @@ function RepeatPicker({
 		value === NO_REPEAT || offered.includes(value)
 			? offered
 			: [value, ...offered];
+	const options = [
+		{ value: NO_REPEAT, label: "Does not repeat" },
+		...choices.map((choice) => ({ value: choice, label: choice })),
+		...(onCustom ? [{ value: CUSTOM_OPTION, label: "Custom…" }] : []),
+	];
 
 	return (
 		<Select
-			icon={<Repeat className="size-4" />}
-			aria-label="Repeat"
+			items={options}
 			value={value}
-			onChange={(e) => {
-				if (e.target.value === CUSTOM_OPTION) {
-					onCustom?.();
-					return;
-				}
-				onChange(e.target.value);
+			onValueChange={(next) => {
+				if (next === null) return;
+				if (next === CUSTOM_OPTION) onCustom?.();
+				else onChange(next);
 			}}
-			className={className}
 		>
-			<option value={NO_REPEAT}>Does not repeat</option>
-			{choices.map((choice) => (
-				<option key={choice} value={choice}>
-					{choice}
-				</option>
-			))}
-			{onCustom && <option value={CUSTOM_OPTION}>Custom…</option>}
+			<SelectTrigger aria-label="Repeat" className={cn("w-full", className)}>
+				<Repeat className="text-muted-foreground" />
+				<SelectValue />
+			</SelectTrigger>
+			<SelectContent>
+				{options.map((option) => (
+					<SelectItem key={option.value} value={option.value}>
+						{option.label}
+					</SelectItem>
+				))}
+			</SelectContent>
 		</Select>
 	);
 }
 
-function CalendarPicker({
+export function CalendarPicker({
 	calendars,
 	value,
 	onChange,
+	label = "Calendar",
+	disabled,
 	touch,
 }: {
-	calendars: CalendarDescriptor[];
+	calendars: readonly CalendarDescriptor[];
 	value: string;
 	onChange: (calendarId: string) => void;
+	label?: string;
+	disabled?: boolean;
 	touch?: boolean;
 }) {
-	const group = useId();
 	return (
-		<fieldset className="flex flex-wrap gap-1.5">
-			<legend className="sr-only">Calendar</legend>
-			{calendars.map((calendar) => {
-				const hue = calendarColorClasses(calendar.color);
-				const active = calendar.id === value;
-				return (
-					<label
-						key={calendar.id}
-						className={cn(
-							"inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors",
-							"has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-							touch ? "min-h-11" : "h-7",
-							active
-								? cn(hue.soft, hue.border)
-								: "border-border text-muted-foreground hover:bg-muted",
-						)}
-					>
-						<input
-							type="radio"
-							name={group}
-							value={calendar.id}
-							checked={active}
-							onChange={() => onChange(calendar.id)}
-							className="sr-only"
-						/>
-						<span className={cn("size-2 rounded-full", hue.solid)} />
-						{calendar.name}
-					</label>
-				);
-			})}
-		</fieldset>
+		<Select
+			value={value}
+			disabled={disabled}
+			onValueChange={(next) => next && onChange(next)}
+		>
+			<SelectTrigger
+				aria-label={label}
+				className={cn("w-full", touch && "min-h-11")}
+			>
+				<SelectValue>
+					{(id: string) => {
+						const picked = calendars.find((calendar) => calendar.id === id);
+						return picked && <CalendarName calendar={picked} />;
+					}}
+				</SelectValue>
+			</SelectTrigger>
+			<SelectContent>
+				{calendars.map((calendar) => (
+					<SelectItem key={calendar.id} value={calendar.id}>
+						<CalendarName calendar={calendar} />
+					</SelectItem>
+				))}
+			</SelectContent>
+		</Select>
+	);
+}
+
+function CalendarName({ calendar }: { calendar: CalendarDescriptor }) {
+	return (
+		<span className="flex items-center gap-2">
+			<span
+				className={cn(
+					"size-2 rounded-full",
+					calendarColorClasses(calendar.color).solid,
+				)}
+			/>
+			{calendar.name}
+		</span>
 	);
 }

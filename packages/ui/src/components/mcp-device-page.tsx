@@ -1,7 +1,8 @@
 import { Button, ButtonLink } from "./button.js";
-import { Input } from "./input.js";
 import { McpErrorNotice } from "./mcp-error-notice.js";
 import { McpPage, type McpPageError } from "./mcp-page.js";
+import { Field, FieldLabel } from "./ui/field.js";
+import { Input } from "./ui/input.js";
 
 export type McpDeviceState =
 	| { kind: "enter"; userCode: string; error?: McpPageError }
@@ -27,10 +28,8 @@ function EnterCode({
 		>
 			{error && <McpErrorNotice error={error} />}
 			<form method="get" className="flex flex-col gap-4">
-				<div className="flex flex-col gap-1 text-dense">
-					<label htmlFor="mcp-user-code" className="text-muted-foreground">
-						Code
-					</label>
+				<Field>
+					<FieldLabel htmlFor="mcp-user-code">Code</FieldLabel>
 					<Input
 						id="mcp-user-code"
 						name="user_code"
@@ -42,7 +41,7 @@ function EnterCode({
 						className="font-mono uppercase tracking-widest"
 						required
 					/>
-				</div>
+				</Field>
 				<Button type="submit">Continue</Button>
 			</form>
 		</McpPage>

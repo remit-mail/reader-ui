@@ -59,13 +59,6 @@ export interface MobileSearchViewProps {
 	footer?: ReactNode;
 	/** Completions for what is being typed; see `SearchChipInput`. */
 	suggest?: SearchFieldSuggest;
-	/**
-	 * The suggestion list itself, rendered directly under the field and above
-	 * the results. In flow rather than over them: on a phone the soft keyboard
-	 * takes the lower half of the screen, and a list floating over the field
-	 * would hide the query it is completing.
-	 */
-	suggestList?: ReactNode;
 }
 
 /**
@@ -108,7 +101,6 @@ export function MobileSearchView({
 	makeFilter,
 	footer,
 	suggest,
-	suggestList,
 }: MobileSearchViewProps) {
 	const body = (
 		<SearchResults
@@ -149,8 +141,6 @@ export function MobileSearchView({
 					className="-mr-1 shrink-0"
 				/>
 			</header>
-
-			{suggestList}
 
 			{filter && value.trim().length === 0 ? (
 				<FilterPanelBoundary>

@@ -7,6 +7,14 @@ import {
 	CalendarFailureBlock,
 } from "./calendar-event-popup.js";
 import type { CalendarAttendee, RsvpState } from "./calendar-types.js";
+import { Input } from "./ui/input.js";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "./ui/select.js";
 
 /** A contact the Guests field offers while the reader types. */
 export interface GuestSuggestion {
@@ -94,7 +102,7 @@ export function CalendarGuestsField({
 					))}
 				</ul>
 			)}
-			<input
+			<Input
 				aria-label="Guests"
 				aria-describedby={invalid ? noteId : undefined}
 				aria-invalid={invalid ? true : undefined}
@@ -116,10 +124,7 @@ export function CalendarGuestsField({
 					commit(draft);
 				}}
 				onBlur={() => commit(draft)}
-				className={cn(
-					"h-9 w-full rounded-md border border-border bg-muted px-2 text-dense text-foreground outline-none focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/30",
-					touch && "h-11",
-				)}
+				className={touch ? "h-11" : ""}
 			/>
 			<datalist id={listId}>
 				{suggestions.map((suggestion) => (
@@ -161,23 +166,31 @@ export function CalendarSenderField({
 	disabled = false,
 	touch = false,
 }: CalendarSenderFieldProps) {
+	const options = senders.map((sender) => ({
+		value: sender.accountId,
+		label: sender.email,
+	}));
 	return (
-		<select
-			aria-label={label}
+		<Select
+			items={options}
 			value={value}
 			disabled={disabled}
-			onChange={(event) => onChange(event.target.value)}
-			className={cn(
-				"h-9 w-full rounded-md border border-border bg-muted px-2 text-dense text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60",
-				touch && "h-11",
-			)}
+			onValueChange={(next) => next && onChange(next)}
 		>
-			{senders.map((sender) => (
-				<option key={sender.accountId} value={sender.accountId}>
-					{sender.email}
-				</option>
-			))}
-		</select>
+			<SelectTrigger
+				aria-label={label}
+				className={cn("w-full", touch && "h-11")}
+			>
+				<SelectValue />
+			</SelectTrigger>
+			<SelectContent>
+				{options.map((option) => (
+					<SelectItem key={option.value} value={option.value}>
+						{option.label}
+					</SelectItem>
+				))}
+			</SelectContent>
+		</Select>
 	);
 }
 

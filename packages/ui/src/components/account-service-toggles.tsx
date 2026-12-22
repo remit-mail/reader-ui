@@ -3,7 +3,7 @@ import {
 	ACCOUNT_SERVICE_ROWS,
 	type AccountService,
 } from "./account-service-choice.js";
-import { Switch } from "./switch.js";
+import { Switch } from "./ui/switch.js";
 
 /**
  * A service switch on the account settings screen. Switching off always asks,
@@ -84,7 +84,9 @@ export function AccountServiceToggles({
 								}
 								aria-describedby={noteId}
 								disabled={disabled}
-								onToggle={() => onRequestChange(row.id, on ? "off" : "on")}
+								onCheckedChange={() =>
+									onRequestChange(row.id, on ? "off" : "on")
+								}
 							/>
 						</div>
 					);

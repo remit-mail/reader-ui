@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useId, useMemo, useState } from "react";
 import { type FolderTreeNode, folderPathSegments } from "../lib/folder-tree.js";
 import { Button } from "./button.js";
 import {
@@ -21,11 +21,18 @@ import {
 	type RuleScope,
 } from "./filter-rule.js";
 import { FolderTreePicker } from "./folder-tree-picker.js";
-import { Input } from "./input.js";
 import { LabelChip } from "./label-chip.js";
-import { SegmentedControl } from "./segmented-control.js";
-import { Select } from "./select.js";
-import type { Suggestion } from "./suggest-list.js";
+import type { Suggestion } from "./suggest-combobox.js";
+import { Field, FieldLabel } from "./ui/field.js";
+import { Input } from "./ui/input.js";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "./ui/select.js";
+import { Tabs, TabsList, TabsTrigger } from "./ui/tabs.js";
 
 export interface ClauseEditState {
 	mode: "add" | "edit";
@@ -299,6 +306,13 @@ function LabelDestinationField({
 	}, [labels, createdLabels]);
 
 	const selected = options.find((label) => label.id === value);
+	const choices = [
+		{ value: "", label: "No label" },
+		...options.map((label) => ({ value: label.id, label: label.name })),
+		...(onCreateLabel
+			? [{ value: CREATE_LABEL_VALUE, label: "＋ New label…" }]
+			: []),
+	];
 
 	const handleSelectChange = (next: string) => {
 		if (next === CREATE_LABEL_VALUE) {
@@ -345,20 +359,20 @@ function LabelDestinationField({
 		<div className="space-y-2">
 			<div className="flex items-center gap-2">
 				<Select
-					aria-label="Label to apply"
+					items={choices}
 					value={value}
-					onChange={(event) => handleSelectChange(event.target.value)}
-					className="flex-1"
+					onValueChange={(next) => next !== null && handleSelectChange(next)}
 				>
-					<option value="">No label</option>
-					{options.map((label) => (
-						<option key={label.id} value={label.id}>
-							{label.name}
-						</option>
-					))}
-					{onCreateLabel && (
-						<option value={CREATE_LABEL_VALUE}>＋ New label…</option>
-					)}
+					<SelectTrigger aria-label="Label to apply" className="flex-1">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						{choices.map((choice) => (
+							<SelectItem key={choice.value} value={choice.value}>
+								{choice.label}
+							</SelectItem>
+						))}
+					</SelectContent>
 				</Select>
 				{selected && (
 					<LabelChip label={{ ...selected, labelId: selected.id }} />
@@ -442,6 +456,7 @@ export function FilterRuleEditor({
 	onCommit,
 	onCancel,
 }: FilterRuleEditorProps) {
+	const untilId = useId();
 	const showOperator = rule.clauses.length >= 2;
 	const join = matchJoinWord(rule.matchOperator);
 	const blockedReason = commitBlockedReason(rule, preview);
@@ -505,14 +520,18 @@ export function FilterRuleEditor({
 					{showOperator && (
 						<div className="flex items-center gap-2">
 							<span className="text-xs text-muted-foreground">Match</span>
-							<SegmentedControl
-								name="match-operator"
-								size="sm"
-								aria-label="Match operator"
-								options={matchOptions}
+							<Tabs
 								value={rule.matchOperator}
-								onChange={(value) => onChangeMatchOperator?.(value)}
-							/>
+								onValueChange={(value) => onChangeMatchOperator?.(value)}
+							>
+								<TabsList aria-label="Match operator">
+									{matchOptions.map((option) => (
+										<TabsTrigger key={option.value} value={option.value}>
+											{option.label}
+										</TabsTrigger>
+									))}
+								</TabsList>
+							</Tabs>
 						</div>
 					)}
 				</section>
@@ -544,34 +563,39 @@ export function FilterRuleEditor({
 
 				<section className="space-y-2">
 					<p className="text-xs font-medium text-muted-foreground">How long</p>
-					<SegmentedControl
-						name="rule-scope"
-						size="sm"
-						aria-label="Rule scope"
-						options={availableScopeOptions}
+					<Tabs
 						value={rule.scope}
-						onChange={(value) => onChangeScope?.(value)}
-					/>
+						onValueChange={(value) => onChangeScope?.(value)}
+					>
+						<TabsList aria-label="Rule scope">
+							{availableScopeOptions.map((option) => (
+								<TabsTrigger key={option.value} value={option.value}>
+									{option.label}
+								</TabsTrigger>
+							))}
+						</TabsList>
+					</Tabs>
 					{needsName && (
 						<Input
 							value={rule.name ?? ""}
 							onChange={(e) => onChangeName?.(e.target.value)}
 							placeholder="Name this rule (e.g. Receipts)"
 							aria-label="Rule name"
-							className="w-full"
 						/>
 					)}
 					{rule.scope === "until" && (
-						<div className="flex items-center gap-2 text-xs text-muted-foreground">
-							<span>Until</span>
+						<Field orientation="horizontal">
+							<FieldLabel htmlFor={untilId} className="flex-none">
+								Until
+							</FieldLabel>
 							<Input
+								id={untilId}
 								type="date"
 								value={rule.until ?? ""}
 								onChange={(e) => onChangeUntil?.(e.target.value)}
-								aria-label="Expiry date"
 								className="flex-1"
 							/>
-						</div>
+						</Field>
 					)}
 				</section>
 

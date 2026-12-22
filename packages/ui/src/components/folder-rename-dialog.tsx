@@ -2,8 +2,8 @@ import { useId } from "react";
 import { X } from "../icons.js";
 import { Button } from "./button.js";
 import { Dialog } from "./dialog.js";
-import { FieldLabel } from "./field-label.js";
-import { Input } from "./input.js";
+import { Field, FieldLabel } from "./ui/field.js";
+import { Input } from "./ui/input.js";
 
 export interface FolderRenameDialogProps {
 	open: boolean;
@@ -55,7 +55,7 @@ export const FolderRenameDialog = ({
 				/>
 			</header>
 			<div className="space-y-3 px-5 py-4">
-				<div>
+				<Field>
 					<FieldLabel htmlFor={fieldId}>Folder name</FieldLabel>
 					<Input
 						id={fieldId}
@@ -68,7 +68,7 @@ export const FolderRenameDialog = ({
 							onSubmit();
 						}}
 					/>
-				</div>
+				</Field>
 				<p className="text-xs text-muted-foreground">
 					Shown everywhere in Remit. Leave it blank to use{" "}
 					<span className="font-medium text-foreground">{defaultLabel}</span>.

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Search, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
+import { isEditableTarget } from "../lib/keymap-dispatch.js";
 import { resolveAgainstOverlays } from "../lib/overlay-scope.js";
-import type { ComboboxProps } from "../lib/use-suggest-list.js";
 import {
 	type ChipFocusTarget,
 	focusAfterRemoval,
@@ -10,6 +10,8 @@ import {
 	resolveChipKey,
 } from "./search-chip-keys.js";
 import { SearchChipRow, type SearchChipTone } from "./search-token-chip.js";
+import { SuggestCombobox, type Suggestion } from "./suggest-combobox.js";
+import { ComboboxChipsInput } from "./ui/combobox.js";
 
 /**
  * One narrowing term of the search expression, pinned ahead of the free text.
@@ -36,20 +38,15 @@ export interface SearchCaretRequest {
  * The completion wiring a search field carries when its host offers suggestions
  * for what is being typed.
  *
- * The host owns the list: what is on it, what picking one means, and where it
- * renders — under the field, in flow, so a soft keyboard cannot hide what was
- * typed. The field owns only the input element, and gives the host the three
- * things that live there: where the caret is, first refusal on the keys the
- * list uses, and the ARIA the combobox pattern needs.
+ * The host owns what is on the list and what picking one means. The field owns
+ * the input and the list under it, and tells the host where the caret is.
  *
- * Keys go to the list before the field's own handling, so Escape closes the
- * list and leaves the query standing; a second Escape clears it as always.
+ * Escape closes an open list and leaves the query standing; a second Escape
+ * clears it as always.
  */
 export interface SearchFieldSuggest {
-	/** ARIA wiring for the input, from `useSuggestList`. */
-	comboboxProps: ComboboxProps;
-	/** Returns true when the list consumed the key and the field should stop. */
-	onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => boolean;
+	suggestions: readonly Suggestion[];
+	onPick: (suggestion: Suggestion) => void;
 	/** The caret moved — the host recomputes the term under it. */
 	onCaretChange: (cursor: number) => void;
 	/** Focus left or entered the field; an unfocused field offers nothing. */
@@ -112,15 +109,6 @@ export interface SearchChipInputProps {
 	className?: string;
 }
 
-const isEditableTarget = (target: EventTarget | null): boolean => {
-	if (!(target instanceof HTMLElement)) return false;
-	return (
-		target.tagName === "INPUT" ||
-		target.tagName === "TEXTAREA" ||
-		target.isContentEditable
-	);
-};
-
 /**
  * The search field as one editable expression: removable chips inline ahead of
  * the free text, a single focus ring around the whole thing, one Tab stop.
@@ -143,9 +131,8 @@ const isEditableTarget = (target: EventTarget | null): boolean => {
  *   - After a removal, focus lands on the chip that took its place, else the
  *     one before it, else the text input.
  *
- * **Completions.** With `suggest`, the field reports its caret and hands the
- * list first refusal on each key; the host builds the offer and renders it. The
- * offer is a shortcut and never a constraint — nothing on the list can change
+ * **Completions.** With `suggest`, the field reports its caret and the host
+ * builds the offer. The offer is a shortcut and never a constraint — nothing on the list can change
  * what was typed, and a term with no matches leaves the plain text field this
  * always is.
  *
@@ -181,6 +168,7 @@ export const SearchChipInput = ({
 	const generatedId = useId();
 	const resolvedInputId = inputId ?? generatedId;
 	const inputRef = useRef<HTMLInputElement>(null);
+	const fieldRef = useRef<HTMLLabelElement>(null);
 	const chipRefs = useRef<(HTMLButtonElement | null)[]>([]);
 	const clearQuery = onClearQuery ?? onClear;
 	/** Which chip holds focus; null means the text input does. */
@@ -258,9 +246,8 @@ export const SearchChipInput = ({
 	const handleInputKeyDown = useCallback(
 		(event: React.KeyboardEvent<HTMLInputElement>) => {
 			const input = event.currentTarget;
-			// The list gets the key first: while it is open, Escape closes it and the
-			// query stands, and Enter takes the highlighted completion.
-			if (suggest?.onKeyDown(event)) return;
+			// An open list takes Escape for itself, and the query stands.
+			if (event.key === "Escape" && input.ariaExpanded === "true") return;
 			const action = resolveChipInputKey({
 				key: event.key,
 				shiftKey: event.shiftKey,
@@ -285,7 +272,7 @@ export const SearchChipInput = ({
 					return;
 			}
 		},
-		[chips.length, value, clearQuery, moveFocus, suggest],
+		[chips.length, value, clearQuery, moveFocus],
 	);
 
 	const handleChipKeyDown = useCallback(
@@ -335,6 +322,34 @@ export const SearchChipInput = ({
 		return () => window.removeEventListener("keydown", handleGlobalSlash);
 	}, [globalFocusKey]);
 
+	const inputProps = {
+		ref: inputRef,
+		id: resolvedInputId,
+		name: "q",
+		type: "text",
+		"aria-label": "Search mail",
+		autoComplete: "off",
+		tabIndex: focusedChip === null ? 0 : -1,
+		onKeyDown: handleInputKeyDown,
+		// Arrow keys and clicks move the caret without changing the text, and the
+		// term under it is what the list completes.
+		onKeyUp: (e: React.KeyboardEvent<HTMLInputElement>) =>
+			reportCaret(e.currentTarget),
+		onClick: (e: React.MouseEvent<HTMLInputElement>) =>
+			reportCaret(e.currentTarget),
+		onFocus: (e: React.FocusEvent<HTMLInputElement>) => {
+			setFocusedChip(null);
+			suggest?.onFocusChange?.(true);
+			reportCaret(e.currentTarget);
+		},
+		onBlur: () => suggest?.onFocusChange?.(false),
+		// Once the expression carries chips the field is self-describing; a
+		// placeholder there would read as another term.
+		placeholder: hasChips ? undefined : placeholder,
+		className:
+			"min-w-24 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground",
+	};
+
 	return (
 		// A <label> so pressing the field's own padding puts the caret in the text,
 		// natively and without a handler. Presses on the chips' buttons are
@@ -342,6 +357,7 @@ export const SearchChipInput = ({
 		// `aria-label` still wins the accessible name, so chip text never leaks
 		// into it.
 		<label
+			ref={fieldRef}
 			htmlFor={resolvedInputId}
 			className={cn(
 				"flex w-full items-center gap-1.5 text-dense",
@@ -386,36 +402,28 @@ export const SearchChipInput = ({
 						))}
 					</div>
 				)}
-				<input
-					ref={inputRef}
-					id={resolvedInputId}
-					name="q"
-					type="text"
-					aria-label="Search mail"
-					autoComplete="off"
-					value={value}
-					tabIndex={focusedChip === null ? 0 : -1}
-					onChange={(e) => {
-						onChange(e.target.value);
-						reportCaret(e.target);
-					}}
-					onKeyDown={handleInputKeyDown}
-					// Arrow keys and clicks move the caret without changing the text, and
-					// the term under it is what the list completes.
-					onKeyUp={(e) => reportCaret(e.currentTarget)}
-					onClick={(e) => reportCaret(e.currentTarget)}
-					onFocus={(e) => {
-						setFocusedChip(null);
-						suggest?.onFocusChange?.(true);
-						reportCaret(e.currentTarget);
-					}}
-					onBlur={() => suggest?.onFocusChange?.(false)}
-					{...suggest?.comboboxProps}
-					// Once the expression carries chips the field is self-describing; a
-					// placeholder there would read as another term.
-					placeholder={hasChips ? undefined : placeholder}
-					className="min-w-24 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
-				/>
+				{suggest ? (
+					<SuggestCombobox
+						value={value}
+						onValueChange={onChange}
+						suggestions={suggest.suggestions}
+						onPick={suggest.onPick}
+						label="Search suggestions"
+						anchor={fieldRef}
+						reopens
+					>
+						<ComboboxChipsInput
+							{...inputProps}
+							onChange={(e) => reportCaret(e.currentTarget)}
+						/>
+					</SuggestCombobox>
+				) : (
+					<input
+						{...inputProps}
+						value={value}
+						onChange={(e) => onChange(e.target.value)}
+					/>
+				)}
 			</div>
 			{/* The X clears typed text; chips leave by their own remove buttons. */}
 			{value && showClearButton && (

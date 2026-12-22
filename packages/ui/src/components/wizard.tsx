@@ -1,11 +1,21 @@
 import { type ReactNode, useId, useState } from "react";
 import { Check } from "../icons.js";
 import { cn } from "../lib/cn.js";
+import {
+	type ServerSecurity,
+	serverSecurityOptions,
+} from "../lib/server-security.js";
 import { Badge, type BadgeProps } from "./badge.js";
 import { Card } from "./card.js";
-import { FieldLabel } from "./field-label.js";
-import { Input } from "./input.js";
-import { SecuritySelect, type ServerSecurity } from "./security-select.js";
+import { Field, FieldLabel } from "./ui/field.js";
+import { Input } from "./ui/input.js";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "./ui/select.js";
 
 /* ------------------------------------------------------------------ */
 /* WizardShell: centered card + step rail used by onboarding and the  */
@@ -238,7 +248,7 @@ export function ServerFields({
 				{badge && <Badge tone={badge.tone}>{badge.label}</Badge>}
 			</legend>
 			<div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_6rem_8rem] sm:gap-2">
-				<div>
+				<Field>
 					<FieldLabel htmlFor={hostId}>Host</FieldLabel>
 					{onHostChange ? (
 						<Input
@@ -256,8 +266,8 @@ export function ServerFields({
 							placeholder={hostPlaceholder}
 						/>
 					)}
-				</div>
-				<div>
+				</Field>
+				<Field>
 					<FieldLabel htmlFor={portId}>Port</FieldLabel>
 					{onPortChange ? (
 						<Input
@@ -275,24 +285,29 @@ export function ServerFields({
 							placeholder={portPlaceholder}
 						/>
 					)}
-				</div>
-				<div>
+				</Field>
+				<Field>
 					<FieldLabel htmlFor={securityId}>Security</FieldLabel>
-					{onSecurityChange ? (
-						<SecuritySelect
-							id={securityId}
-							disabled={readOnly}
-							value={security}
-							onValueChange={onSecurityChange}
-						/>
-					) : (
-						<SecuritySelect
-							id={securityId}
-							disabled={readOnly}
-							defaultValue={security}
-						/>
-					)}
-				</div>
+					<Select
+						items={serverSecurityOptions}
+						disabled={readOnly}
+						{...(onSecurityChange
+							? { value: security }
+							: { defaultValue: security })}
+						onValueChange={(next) => next && onSecurityChange?.(next)}
+					>
+						<SelectTrigger id={securityId}>
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							{serverSecurityOptions.map((option) => (
+								<SelectItem key={option.value} value={option.value}>
+									{option.label}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				</Field>
 			</div>
 		</fieldset>
 	);

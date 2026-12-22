@@ -1,14 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { Lock, Mail, Search } from "../icons.js";
+import { Mail } from "../icons.js";
 import { Avatar } from "./avatar.js";
 import { Badge } from "./badge.js";
 import { Button } from "./button.js";
 import { Card, CardBody, CardHeader, CardTitle } from "./card.js";
-import { FieldLabel } from "./field-label.js";
-import { Input } from "./input.js";
-import { PasswordInput } from "./password-input.js";
-import { SecuritySelect } from "./security-select.js";
-import { Select } from "./select.js";
 
 const meta: Meta = {
 	title: "Primitives/Overview",
@@ -61,101 +56,6 @@ export const Avatars: Story = {
 			<Avatar name="Priya Natarajan" size="md" />
 			<Avatar name="Marcus Webb" size="lg" />
 			<Avatar name="Remit CI" email="ci@remit.example" size="md" />
-		</div>
-	),
-};
-
-export const Inputs: Story = {
-	render: () => (
-		<div className="max-w-sm space-y-3 p-8">
-			<Input placeholder="Plain input" />
-			<Input icon={<Search className="size-4" />} placeholder="Search mail" />
-		</div>
-	),
-};
-
-export const PasswordInputs: Story = {
-	render: () => (
-		<div className="max-w-sm space-y-3 p-8">
-			<div>
-				<FieldLabel htmlFor="pw-empty">Password</FieldLabel>
-				<PasswordInput
-					id="pw-empty"
-					autoComplete="current-password"
-					placeholder="Your password"
-				/>
-			</div>
-			<div>
-				<FieldLabel htmlFor="pw-filled">Password or app password</FieldLabel>
-				<PasswordInput
-					id="pw-filled"
-					autoComplete="current-password"
-					defaultValue="hunter2-app-password"
-				/>
-			</div>
-			<p className="text-xs text-faint">
-				The toggle starts hidden. Its hit area is 44px square and sits beside
-				the value, never over it.
-			</p>
-		</div>
-	),
-};
-
-export const InlineInputs: Story = {
-	render: () => (
-		<div className="max-w-sm space-y-3 p-8">
-			<div className="border-b border-border px-3 py-2">
-				<Input variant="inline" placeholder="Filter folders" />
-			</div>
-			<div className="border-b border-border px-3 py-2">
-				<Input
-					variant="inline"
-					icon={<Search className="size-4" />}
-					placeholder="Move to…"
-				/>
-			</div>
-		</div>
-	),
-};
-
-export const LabeledFields: Story = {
-	render: () => (
-		<div className="max-w-sm space-y-3 p-8">
-			<div>
-				<FieldLabel htmlFor="host">Host</FieldLabel>
-				<Input id="host" placeholder="imap.example.com" />
-			</div>
-			<div>
-				<FieldLabel htmlFor="security">Security</FieldLabel>
-				<SecuritySelect id="security" defaultValue="tls" />
-			</div>
-		</div>
-	),
-};
-
-export const SecuritySelects: Story = {
-	render: () => (
-		<div className="max-w-sm space-y-3 p-8">
-			<SecuritySelect defaultValue="tls" />
-			<SecuritySelect defaultValue="starttls" />
-			<SecuritySelect defaultValue="none" />
-		</div>
-	),
-};
-
-export const Selects: Story = {
-	render: () => (
-		<div className="max-w-sm space-y-3 p-8">
-			<Select defaultValue="tls">
-				<option value="tls">TLS/SSL</option>
-				<option value="starttls">STARTTLS</option>
-				<option value="none">None (insecure)</option>
-			</Select>
-			<Select icon={<Lock className="size-4" />} defaultValue="starttls">
-				<option value="tls">TLS/SSL</option>
-				<option value="starttls">STARTTLS</option>
-				<option value="none">None (insecure)</option>
-			</Select>
 		</div>
 	),
 };

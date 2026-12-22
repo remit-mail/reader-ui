@@ -5,6 +5,13 @@ import {
 	primaryLanguageSubtag,
 } from "../lib/compose-language.js";
 import { Button } from "./button.js";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "./ui/select.js";
 
 export interface ComposeLanguageSettingProps {
 	/** The account's tags, most-used first. The first is the compose default. */
@@ -79,23 +86,22 @@ export const ComposeLanguageSetting = ({
 					</li>
 				))}
 			</ul>
-			<select
-				aria-label="Add a language"
-				value=""
+			<Select
+				value={null}
 				disabled={busy || options.length === 0}
-				onChange={(event) => {
-					if (event.target.value === "") return;
-					onChange([...value, event.target.value]);
-				}}
-				className="w-full rounded-md border border-border bg-muted px-3 py-2 text-dense text-foreground outline-none transition-colors focus-within:border-input focus-within:ring-2 focus-within:ring-ring/30"
+				onValueChange={(tag: string | null) => tag && onChange([...value, tag])}
 			>
-				<option value="">Add a language…</option>
-				{options.map((tag) => (
-					<option key={tag} value={tag}>
-						{languageLabel(tag)}
-					</option>
-				))}
-			</select>
+				<SelectTrigger aria-label="Add a language" className="w-full">
+					<SelectValue placeholder="Add a language…" />
+				</SelectTrigger>
+				<SelectContent>
+					{options.map((tag) => (
+						<SelectItem key={tag} value={tag}>
+							{languageLabel(tag)}
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
 			<p className="text-xs text-muted-foreground">
 				A message is tagged with the language you write it in, picked from this
 				list. Your browser, not this app, decides which dictionaries it
