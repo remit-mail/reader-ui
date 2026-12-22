@@ -257,7 +257,7 @@ export function MailFreshnessProvider({
 		let sidebarChanged = false;
 		const sidebar = queryClient.getQueryData(sidebarOptions().queryKey);
 		const next = new Set(newMail);
-		accounts.forEach(({ accountId }, index) => {
+		accounts.forEach(({ accountId, syncedServices }, index) => {
 			const data = readings[index];
 			if (!data) return;
 			tracker.observe(accountId, data);
@@ -285,11 +285,16 @@ export function MailFreshnessProvider({
 				invalidateThreadListQueries(queryClient, threadListCacheKeys(arrivals));
 			}
 
-			// Without rows the load on its way brings what this answer says.
+			// Without rows the load on its way brings what this answer says. The
+			// sidebar leaves out an account whose Mail is off; the answer does not.
 			const roundEnded =
-				data.syncPhase === "complete" &&
+				(data.syncPhase === "complete" || data.syncPhase === "error") &&
 				data.syncRequestedAt !== comparedRoundRef.current.get(accountId);
-			if (sidebar && (roundEnded || arrivals.length > 0)) {
+			if (
+				sidebar &&
+				syncedServices.includes("Mail") &&
+				(roundEnded || arrivals.length > 0)
+			) {
 				if (roundEnded)
 					comparedRoundRef.current.set(accountId, data.syncRequestedAt);
 				const rows = sidebar.folders.filter(

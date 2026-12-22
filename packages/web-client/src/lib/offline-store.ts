@@ -5,7 +5,6 @@ import { sessionSignal } from "./session";
 export const OFFLINE_FORMAT = 3;
 export const PARTITION_HEADER = "x-remit-partition";
 export const BINDING_HEADER = "x-remit-binding";
-export const SIDEBAR_PATH = "/api/sidebar";
 export const DOWNLOADS_PATH = "/api/offline/downloads";
 export const SAVE_FAILED = "remit:offline-save-failed";
 

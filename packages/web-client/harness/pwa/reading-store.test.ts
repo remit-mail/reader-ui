@@ -58,12 +58,11 @@ const bound = (header: string, at = url) =>
 	new Request(at, { headers: { "x-remit-binding": header } });
 const respond = async (
 	binding: Binding,
-	at = url,
 	saveFailed: () => Promise<void> = async () => assert.fail("save failed"),
 ) => {
 	const saves: Promise<unknown>[] = [];
 	const response = await respondReading(
-		bound(JSON.stringify(binding), at),
+		bound(JSON.stringify(binding)),
 		origin,
 		(work) => saves.push(work),
 		saveFailed,
@@ -166,43 +165,4 @@ test("the page skips its storage check only on a response the worker marked", as
 	const marked = json("a");
 	marked.headers.set("x-remit-binding", "checked");
 	await acceptBound(marked, tenantA);
-});
-
-test("overlapping sidebar loads each save only their own pages, and one cut short saves none", async () => {
-	await bind(tenantA);
-	const secondPages = new Map<string, ReturnType<typeof held<Response>>>();
-	let next = "";
-	mock.method(globalThis, "fetch", async (request: Request) => {
-		const token = new URL(request.url).searchParams.get("continuationToken");
-		if (!token)
-			return json(
-				"a",
-				`{"items":["${next} label"],"continuationToken":"${next}"}`,
-			);
-		const page = await secondPages.get(token)?.promise;
-		if (!page?.ok) throw new TypeError("Failed to fetch");
-		return page;
-	});
-	/** Starts a load whose second page is still on its way. */
-	const start = async (name: string) => {
-		const secondPage = held<Response>();
-		secondPages.set(name, secondPage);
-		next = name;
-		const load = respond(tenantA, `${origin}/api/sidebar`);
-		await new Promise((resolve) => setImmediate(resolve));
-		return async (page: Response) => {
-			secondPage.release(page);
-			const { response, saved } = await load;
-			await saved;
-			return response.json();
-		};
-	};
-
-	const first = await start("first");
-	const other = await start("other");
-	const whole = { items: ["first label", "first folder"] };
-	assert.deepEqual(await first(json("a", '{"items":["first folder"]}')), whole);
-	assert.deepEqual(await other(Response.error()), whole);
-	await wipeDownloads();
-	mock.restoreAll();
 });

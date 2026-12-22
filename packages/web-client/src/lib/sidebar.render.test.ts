@@ -52,6 +52,13 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 	const accounts = ["acc-1", "acc-2"].map((accountId) =>
 		makeAccount({ accountId, lastSyncAt: Date.now() }),
 	);
+	accounts.push(
+		makeAccount({
+			accountId: "mail-off",
+			lastSyncAt: Date.now(),
+			syncedServices: ["Calendar"],
+		}),
+	);
 	const labels = Array.from({ length: 13 }, (_, index) => ({
 		...makeLabel({
 			labelId: `label-${index}`,
@@ -66,6 +73,11 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 		makeMailbox({
 			mailboxId: "inbox-2",
 			accountId: "acc-2",
+			fullPath: "INBOX",
+		}),
+		makeMailbox({
+			mailboxId: "inbox-off",
+			accountId: "mail-off",
 			fullPath: "INBOX",
 		}),
 	];
@@ -98,10 +110,13 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 		if (path === "/config") return makeConfig(accounts);
 		if (path === "/settings") return makeUserSettings();
 		if (path === "/sidebar") {
-			// The second page holds the folders.
+			// The second page holds the folders, without those of an account whose
+			// Mail is off. The status answer still lists them.
 			if (failing && url.includes("continuationToken")) return httpError(500);
 			return url.includes("continuationToken")
-				? makeSidebar(folders)
+				? makeSidebar(
+						folders.filter(({ accountId }) => accountId !== "mail-off"),
+					)
 				: { ...makeSidebar([], labels), continuationToken: "folders" };
 		}
 		if (path.endsWith("/sync/status")) return status(path.split("/")[2] ?? "");
@@ -243,6 +258,12 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 	}));
 	await round();
 	assert.equal(loads(), 7, "one folder refused and another opened again");
+
+	folders = folders.map((folder) => ({ ...folder, lastMessageSyncAt: 3 }));
+	await round("error");
+	assert.equal(loads(), 8, "a failed round that changed a folder");
+	await round("error");
+	assert.equal(loads(), 8, "a failed round that changed none");
 
 	dom.click(dom.byLabel("Expand filters"));
 	dom.click(dom.byText("button", "Has attachment"));

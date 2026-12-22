@@ -98,8 +98,6 @@ const replyRow = makeThreadMessage({
 let syncStamp = Date.now();
 let replyPending = false;
 let replyDelivered = false;
-/** While set, the sidebar is a newer one whose second page drops the connection and calls this. */
-let onSidebarCut: (() => void) | undefined;
 let savedSubject: string | undefined;
 let pendingSubject: string | undefined;
 const missingStatic = new Set<string>();
@@ -304,17 +302,14 @@ const server = createServer(async (request, response) => {
 							[
 								makeLabel({
 									labelId: "saved-label",
-									name: onSidebarCut ? "Half-loaded label" : "Saved label",
+									name: "Saved label",
 								}),
 							],
 						),
 						continuationToken: "folders",
 					}),
 				);
-			else if (onSidebarCut) {
-				request.socket.destroy();
-				onSidebarCut();
-			} else
+			else
 				response.end(
 					JSON.stringify(
 						makeSidebar([
@@ -724,15 +719,9 @@ const browser = await chromium.launch({
 	ignoreDefaultArgs: ["--disable-back-forward-cache"],
 });
 try {
-	await testBackgroundRefresh(
-		origin,
-		(...messageIds) => {
-			refreshMessages = messageIds;
-		},
-		(onCut) => {
-			onSidebarCut = onCut;
-		},
-	);
+	await testBackgroundRefresh(origin, (...messageIds) => {
+		refreshMessages = messageIds;
+	});
 	const context = await browser.newContext({ serviceWorkers: "allow" });
 	const first = await context.newPage();
 	await first.goto(origin);

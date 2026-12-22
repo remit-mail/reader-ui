@@ -1,4 +1,3 @@
-import type { SidebarOperationsListSidebarResponse } from "@remit/api-http-client/types.gen.ts";
 import { safeJsonParse } from "../../src/lib/json";
 import {
 	BINDING_HEADER,
@@ -10,7 +9,6 @@ import {
 	isReadingRequest,
 	PARTITION_HEADER,
 	type Partition,
-	SIDEBAR_PATH,
 	samePartition,
 	storageLock,
 	writeOfflineRecords,
@@ -132,45 +130,17 @@ const listDownloads = async (binding: Binding): Promise<Response> => {
 	return response ?? stale();
 };
 
-/**
- * Every page of the sidebar as one answer, so a load is saved whole or not at
- * all. A page that may not be saved is the answer instead.
- */
-const fetchSidebar = async (
-	request: Request,
-	binding: Binding,
-): Promise<Response> => {
-	const url = new URL(request.url);
-	const items: SidebarOperationsListSidebarResponse["items"] = [];
-	for (;;) {
-		const response = await sessionFetch(new Request(url, request));
-		if (
-			!admitReading(response) ||
-			response.headers.get(PARTITION_HEADER) !== binding.key
-		)
-			return response;
-		const page: SidebarOperationsListSidebarResponse = await response.json();
-		items.push(...page.items);
-		if (!page.continuationToken)
-			return checked(binding, JSON.stringify({ items }), "application/json");
-		url.searchParams.set("continuationToken", page.continuationToken);
-	}
-};
-
 async function respondBound(
 	request: Request,
 	binding: Binding,
 	waitUntil: (work: Promise<unknown>) => void,
 	saveFailed: () => Promise<void>,
 ): Promise<Response> {
-	const { pathname } = new URL(request.url);
-	if (pathname === DOWNLOADS_PATH) return listDownloads(binding);
+	if (new URL(request.url).pathname === DOWNLOADS_PATH)
+		return listDownloads(binding);
 	let response: Response;
 	try {
-		response =
-			pathname === SIDEBAR_PATH
-				? await fetchSidebar(request, binding)
-				: await sessionFetch(request);
+		response = await sessionFetch(request);
 	} catch (error) {
 		const stored = await readReading(binding, request.url);
 		if (!stored || request.signal.aborted) throw error;

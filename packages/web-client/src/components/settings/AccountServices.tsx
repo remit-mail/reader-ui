@@ -16,6 +16,7 @@ import {
 	REDIRECT_STALL_MESSAGE,
 	useRedirectEnded,
 } from "../../hooks/useRedirectEnded";
+import { invalidateSidebar } from "../../lib/sidebar";
 import { useErrorBanners } from "../ui/error-banner-context";
 import {
 	type AccountServiceRefusal,
@@ -52,10 +53,12 @@ export function AccountServices({
 
 	const save = useMutation({
 		...accountDetailOperationsUpdateAccountMutation(),
-		onSuccess: () =>
-			queryClient.invalidateQueries({
+		onSuccess: () => {
+			void invalidateSidebar(queryClient);
+			return queryClient.invalidateQueries({
 				queryKey: configOperationsGetConfigQueryKey(),
-			}),
+			});
+		},
 	});
 
 	const consent = useMutation({
