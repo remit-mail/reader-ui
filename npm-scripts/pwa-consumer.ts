@@ -98,6 +98,8 @@ const replyRow = makeThreadMessage({
 let syncStamp = Date.now();
 let replyPending = false;
 let replyDelivered = false;
+/** The sidebar changed, and the connection drops on its second page. */
+let sidebarCut = false;
 let savedSubject: string | undefined;
 let pendingSubject: string | undefined;
 const missingStatic = new Set<string>();
@@ -293,21 +295,36 @@ const server = createServer(async (request, response) => {
 				),
 			);
 		} else if (path === "/api/sidebar") {
-			response.end(
-				JSON.stringify(
-					makeSidebar(
-						[
+			const { searchParams } = new URL(request.url!, "http://localhost");
+			if (!searchParams.has("continuationToken"))
+				response.end(
+					JSON.stringify({
+						...makeSidebar(
+							[],
+							[
+								makeLabel({
+									labelId: "saved-label",
+									name: sidebarCut ? "Half-loaded label" : "Saved label",
+								}),
+							],
+						),
+						continuationToken: sidebarCut ? "cut" : "folders",
+					}),
+				);
+			else if (sidebarCut) request.socket.destroy();
+			else
+				response.end(
+					JSON.stringify(
+						makeSidebar([
 							makeMailbox({
 								mailboxId: "inbox",
 								fullPath: "INBOX",
 								messageCount: 1,
 								highWaterMarkUid: replyDelivered ? 2 : 1,
 							}),
-						],
-						[makeLabel({ labelId: "saved-label", name: "Saved label" })],
+						]),
 					),
-				),
-			);
+				);
 		} else if (path === "/api/accounts/acc-1/sync/status") {
 			response.end(
 				JSON.stringify({
@@ -705,9 +722,15 @@ const browser = await chromium.launch({
 	ignoreDefaultArgs: ["--disable-back-forward-cache"],
 });
 try {
-	await testBackgroundRefresh(origin, (...messageIds) => {
-		refreshMessages = messageIds;
-	});
+	await testBackgroundRefresh(
+		origin,
+		(...messageIds) => {
+			refreshMessages = messageIds;
+		},
+		(cut) => {
+			sidebarCut = cut;
+		},
+	);
 	const context = await browser.newContext({ serviceWorkers: "allow" });
 	const first = await context.newPage();
 	await first.goto(origin);

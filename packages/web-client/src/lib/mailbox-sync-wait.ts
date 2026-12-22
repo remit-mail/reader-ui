@@ -20,17 +20,14 @@ type MailboxSyncStatusValue =
  * surface is gone never resolves and never fires the dependent bind or move.
  */
 
-/** The read fields the wait needs off a mailbox row. */
+/** The read field the wait needs off a mailbox row. */
 export interface MailboxSyncSignal {
-	mailboxId: string;
 	syncStatus?: MailboxSyncStatusValue;
 }
 
 export interface WaitForMailboxSyncedOptions<T extends MailboxSyncSignal> {
-	/** Reads the current mailbox rows; called once per poll (forces a fresh read). */
-	fetchMailboxes: () => Promise<readonly T[]>;
-	/** The row to wait on. */
-	mailboxId: string;
+	/** Reads the row to wait on; called once per poll. */
+	fetchMailbox: () => Promise<T>;
 	/** Aborts the wait; a late confirmation after abort resolves nothing. */
 	signal?: AbortSignal;
 	/** How long to wait for confirmation before giving up. */
@@ -77,11 +74,10 @@ export const abortableDelay = (
  * Reject with a failure message when the create is reported `failed`, with a
  * distinct timeout message when it never confirms within `timeoutMs`, and with
  * the signal's reason (an `AbortError`) when `signal` aborts. A row that is still
- * `pending` (or not yet in the list) keeps the poll running.
+ * `pending` keeps the poll running.
  */
 export async function waitForMailboxSynced<T extends MailboxSyncSignal>({
-	fetchMailboxes,
-	mailboxId,
+	fetchMailbox,
 	signal,
 	timeoutMs = MAILBOX_SYNC_TIMEOUT_MS,
 	pollIntervalMs = MAILBOX_SYNC_POLL_INTERVAL_MS,
@@ -91,10 +87,9 @@ export async function waitForMailboxSynced<T extends MailboxSyncSignal>({
 	const deadline = now() + timeoutMs;
 	for (;;) {
 		signal?.throwIfAborted();
-		const mailboxes = await fetchMailboxes();
-		const mailbox = mailboxes.find((entry) => entry.mailboxId === mailboxId);
-		if (mailbox?.syncStatus === MailboxSyncStatus.synced) return mailbox;
-		if (mailbox?.syncStatus === MailboxSyncStatus.failed)
+		const mailbox = await fetchMailbox();
+		if (mailbox.syncStatus === MailboxSyncStatus.synced) return mailbox;
+		if (mailbox.syncStatus === MailboxSyncStatus.failed)
 			throw new Error(MAILBOX_SYNC_FAILED_MESSAGE);
 		if (now() >= deadline) throw new Error(MAILBOX_SYNC_TIMEOUT_MESSAGE);
 		await delay(pollIntervalMs, signal);

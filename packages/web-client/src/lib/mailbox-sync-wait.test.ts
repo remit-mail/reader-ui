@@ -2,7 +2,7 @@
  * waitForMailboxSynced — the gate a dependent write (a filter, a move) holds
  * behind while a freshly-created folder is confirmed on the mail server. It
  * resolves only on `synced`, rejects distinctly on `failed` and on timeout, and
- * keeps polling while the row is still `pending` or not yet listed.
+ * keeps polling while the row is still `pending`.
  */
 
 import assert from "node:assert/strict";
@@ -16,11 +16,9 @@ import {
 } from "./mailbox-sync-wait.js";
 
 const row = (
-	mailboxId: string,
 	syncStatus?: MailboxSyncSignal["syncStatus"],
 	extra: Record<string, unknown> = {},
 ): MailboxSyncSignal & Record<string, unknown> => ({
-	mailboxId,
 	syncStatus,
 	...extra,
 });
@@ -30,14 +28,13 @@ const noDelay = () => Promise.resolve();
 describe("waitForMailboxSynced", () => {
 	it("resolves with the confirmed row once it reaches synced", async () => {
 		const responses = [
-			[row("mbx-1", MailboxSyncStatus.pending)],
-			[row("mbx-1", MailboxSyncStatus.pending)],
-			[row("mbx-1", MailboxSyncStatus.synced, { fullPath: "Server/Receipts" })],
+			row(MailboxSyncStatus.pending),
+			row(MailboxSyncStatus.pending),
+			row(MailboxSyncStatus.synced, { fullPath: "Server/Receipts" }),
 		];
 		let call = 0;
 		const result = await waitForMailboxSynced({
-			mailboxId: "mbx-1",
-			fetchMailboxes: async () => responses[call++],
+			fetchMailbox: async () => responses[call++],
 			delay: noDelay,
 		});
 		assert.equal(result.syncStatus, MailboxSyncStatus.synced);
@@ -48,27 +45,10 @@ describe("waitForMailboxSynced", () => {
 		assert.equal(call, 3);
 	});
 
-	it("keeps polling while the row is not yet listed", async () => {
-		const responses = [
-			[] as MailboxSyncSignal[],
-			[row("other", MailboxSyncStatus.synced)],
-			[row("mbx-1", MailboxSyncStatus.synced)],
-		];
-		let call = 0;
-		const result = await waitForMailboxSynced({
-			mailboxId: "mbx-1",
-			fetchMailboxes: async () => responses[call++],
-			delay: noDelay,
-		});
-		assert.equal(result.mailboxId, "mbx-1");
-		assert.equal(call, 3);
-	});
-
 	it("rejects with the failure message when the create is reported failed", async () => {
 		await assert.rejects(
 			waitForMailboxSynced({
-				mailboxId: "mbx-1",
-				fetchMailboxes: async () => [row("mbx-1", MailboxSyncStatus.failed)],
+				fetchMailbox: async () => row(MailboxSyncStatus.failed),
 				delay: noDelay,
 			}),
 			(error: unknown) =>
@@ -81,10 +61,9 @@ describe("waitForMailboxSynced", () => {
 		let fetches = 0;
 		await assert.rejects(
 			waitForMailboxSynced({
-				mailboxId: "mbx-1",
-				fetchMailboxes: async () => {
+				fetchMailbox: async () => {
 					fetches += 1;
-					return [row("mbx-1", MailboxSyncStatus.pending)];
+					return row(MailboxSyncStatus.pending);
 				},
 				timeoutMs: 30_000,
 				pollIntervalMs: 1_000,
@@ -104,8 +83,7 @@ describe("waitForMailboxSynced", () => {
 		let clock = 100_000;
 		await assert.rejects(
 			waitForMailboxSynced({
-				mailboxId: "mbx-1",
-				fetchMailboxes: async () => [row("mbx-1", MailboxSyncStatus.failed)],
+				fetchMailbox: async () => row(MailboxSyncStatus.failed),
 				timeoutMs: 1,
 				now: () => clock++,
 				delay: noDelay,
@@ -126,11 +104,10 @@ describe("waitForMailboxSynced", () => {
 		let fetches = 0;
 		await assert.rejects(
 			waitForMailboxSynced({
-				mailboxId: "mbx-1",
 				signal: controller.signal,
-				fetchMailboxes: async () => {
+				fetchMailbox: async () => {
 					fetches += 1;
-					return [row("mbx-1", MailboxSyncStatus.pending)];
+					return row(MailboxSyncStatus.pending);
 				},
 				delay: noDelay,
 			}),
@@ -144,12 +121,11 @@ describe("waitForMailboxSynced", () => {
 		let fetches = 0;
 		await assert.rejects(
 			waitForMailboxSynced({
-				mailboxId: "mbx-1",
 				signal: controller.signal,
-				fetchMailboxes: async () => {
+				fetchMailbox: async () => {
 					fetches += 1;
 					if (fetches === 2) controller.abort();
-					return [row("mbx-1", MailboxSyncStatus.pending)];
+					return row(MailboxSyncStatus.pending);
 				},
 				delay: noDelay,
 			}),
@@ -160,14 +136,13 @@ describe("waitForMailboxSynced", () => {
 
 	it("resolves across the real timer delay between polls", async () => {
 		const responses = [
-			[row("mbx-1", MailboxSyncStatus.pending)],
-			[row("mbx-1", MailboxSyncStatus.synced)],
+			row(MailboxSyncStatus.pending),
+			row(MailboxSyncStatus.synced),
 		];
 		let call = 0;
 		const result = await waitForMailboxSynced({
-			mailboxId: "mbx-1",
 			pollIntervalMs: 1,
-			fetchMailboxes: async () => responses[call++],
+			fetchMailbox: async () => responses[call++],
 		});
 		assert.equal(result.syncStatus, MailboxSyncStatus.synced);
 	});
@@ -175,10 +150,9 @@ describe("waitForMailboxSynced", () => {
 	it("aborts an in-progress real timer delay", async () => {
 		const controller = new AbortController();
 		const pending = waitForMailboxSynced({
-			mailboxId: "mbx-1",
 			signal: controller.signal,
 			pollIntervalMs: 10_000,
-			fetchMailboxes: async () => [row("mbx-1", MailboxSyncStatus.pending)],
+			fetchMailbox: async () => row(MailboxSyncStatus.pending),
 		});
 		setTimeout(() => controller.abort(), 5);
 		await assert.rejects(pending, isAbort);

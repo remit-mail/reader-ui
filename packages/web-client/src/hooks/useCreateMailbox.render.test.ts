@@ -80,7 +80,10 @@ const mount = (
 			} as RemitImapMailboxResponse);
 			return { mailboxId: `mbx-${body.fullPath}`, fullPath: body.fullPath };
 		}
-		return makeSidebar([...items, ...created]);
+		return (
+			created.find(({ mailboxId }) => call.path.endsWith(`/${mailboxId}`)) ??
+			makeSidebar([...items, ...created])
+		);
 	});
 	harness = createDomHarness();
 	seedFolders(harness, items);
@@ -148,9 +151,13 @@ describe("useCreateMailbox.createFolder validation", () => {
 			fullPath: "Taxes",
 			namespaceType: "personal",
 		});
-		// It polled the list after the create to confirm the folder before resolving.
-		const gets = (http?.calls ?? []).filter((call) => call.method === "GET");
-		assert.ok(gets.length >= 1, "polls the sidebar for confirmation");
+		// It confirmed the one folder, then the sidebar took it in.
+		assert.equal(http?.to("/mailboxes/mbx-Taxes").length, 1);
+		assert.ok(
+			harness?.queryClient
+				.getQueryData(sidebarOptions().queryKey)
+				?.folders.some(({ fullPath }) => fullPath === "Taxes"),
+		);
 		assert.equal(result?.label, "Taxes");
 	});
 
@@ -183,10 +190,11 @@ describe("useCreateMailbox.createFolder validation", () => {
 				} as RemitImapMailboxResponse);
 				return { mailboxId: `mbx-${body.fullPath}`, fullPath: body.fullPath };
 			}
-			return makeSidebar([
-				mailbox("INBOX", "/"),
-				...created.map((entry) => ({ ...entry, syncStatus: status })),
-			]);
+			const rows = created.map((entry) => ({ ...entry, syncStatus: status }));
+			return (
+				rows.find(({ mailboxId }) => call.path.endsWith(`/${mailboxId}`)) ??
+				makeSidebar([mailbox("INBOX", "/"), ...rows])
+			);
 		});
 		harness = createDomHarness();
 		seedFolders(harness, [mailbox("INBOX", "/")]);

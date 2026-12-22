@@ -1,3 +1,4 @@
+import type { SidebarOperationsListSidebarResponse } from "@remit/api-http-client/types.gen.ts";
 import { safeJsonParse } from "../../src/lib/json";
 import {
 	BINDING_HEADER,
@@ -7,8 +8,11 @@ import {
 	DOWNLOADS_PATH,
 	database,
 	isReadingRequest,
+	offlineRecord,
 	PARTITION_HEADER,
 	type Partition,
+	SIDEBAR_PATH,
+	STORED_HEADER,
 	samePartition,
 	storageLock,
 	writeOfflineRecords,
@@ -58,10 +62,46 @@ export async function saveReading(
 		type: response.headers.get("content-type") ?? "",
 	};
 	await storageLock(async () => {
-		if (await currentPartition(binding))
-			await writeOfflineRecords({ [readingKey(binding, url)]: reading });
+		if (!(await currentPartition(binding))) return;
+		await writeOfflineRecords(
+			new URL(url).pathname === SIDEBAR_PATH
+				? await sidebarRecords(binding, url, reading)
+				: { [readingKey(binding, url)]: reading },
+		);
 	});
 }
+
+type SidebarLoad = {
+	next: string;
+	items: SidebarOperationsListSidebarResponse["items"];
+};
+
+/**
+ * A sidebar's pages are held aside until the last one is in, and then replace
+ * the saved sidebar as a single page. A load cut short leaves the saved one whole.
+ */
+const sidebarRecords = async (
+	binding: Binding,
+	url: string,
+	{ body, type }: Reading,
+): Promise<Record<string, unknown>> => {
+	const loadKey = `sidebar-load:${binding.generation}`;
+	const { origin, searchParams } = new URL(url);
+	const token = searchParams.get("continuationToken");
+	const page: SidebarOperationsListSidebarResponse = JSON.parse(body);
+	const load = token ? await offlineRecord<SidebarLoad>(loadKey) : undefined;
+	if (token && load?.next !== token) return {};
+	const items = [...(load?.items ?? []), ...page.items];
+	if (page.continuationToken)
+		return { [loadKey]: { next: page.continuationToken, items } };
+	return {
+		[loadKey]: undefined,
+		[readingKey(binding, `${origin}${SIDEBAR_PATH}`)]: {
+			body: JSON.stringify({ items }),
+			type,
+		},
+	};
+};
 
 /**
  * Reads partition and the requested records in one readonly
@@ -102,7 +142,12 @@ const readReading = (
 			);
 			return () => request.result;
 		},
-		(reading) => reading && checked(binding, reading.body, reading.type),
+		(reading) => {
+			if (!reading) return undefined;
+			const answer = checked(binding, reading.body, reading.type);
+			answer.headers.set(STORED_HEADER, "true");
+			return answer;
+		},
 	);
 
 /** This generation's describe-message records, `/api/messages/<id>`, as one JSON array. */

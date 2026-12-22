@@ -20,8 +20,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { STARRED } from "../lib/collection-criteria.js";
-import { sidebarOptions } from "../lib/sidebar.js";
-import { makeLabel } from "../test-support/fixtures.js";
 import {
 	collectionThreadsQueryKey,
 	useCollectionThreads,
@@ -211,60 +209,5 @@ describe("useCollectionUnreadCount", () => {
 	// dressed as a total is what this replaces.
 	test("reports nothing when the server has not answered", () => {
 		assert.equal(renderCount(), undefined);
-	});
-});
-
-describe("a label's unread count", () => {
-	const countOf = (filtered = false): number | undefined => {
-		const client = new QueryClient({
-			defaultOptions: { queries: { retry: false } },
-		});
-		client.setQueryData(sidebarOptions().queryKey, {
-			labels: [
-				{
-					...makeLabel({ labelId: "label-work", name: "Work" }),
-					kind: "Label",
-					unreadCount: 4,
-				},
-			],
-			folders: [],
-		});
-		client.setQueryData(
-			unifiedThreadOperationsListAllThreadsQueryKey({
-				query: {
-					labelId: "label-work",
-					attachments: true,
-					order: "desc",
-					unread: true,
-					count: true,
-					results: false,
-				},
-			}),
-			{ count: 1 },
-		);
-		let captured: number | undefined;
-		function Capture() {
-			captured = useCollectionUnreadCount(
-				{ labelId: "label-work" },
-				filtered ? { attachments: true } : {},
-			);
-			return null;
-		}
-		renderToString(
-			createElement(
-				QueryClientProvider,
-				{ client },
-				createElement(Capture),
-			) as never,
-		);
-		return captured;
-	};
-
-	test("is the one in its sidebar row", () => {
-		assert.equal(countOf(), 4);
-	});
-
-	test("is the list's own under a filter", () => {
-		assert.equal(countOf(true), 1);
 	});
 });

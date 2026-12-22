@@ -1,4 +1,5 @@
 import { mailboxOperationsCreateMailboxMutation } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { mailboxDetailOperationsGetMailbox } from "@remit/api-http-client/sdk.gen.ts";
 import { mailboxLeafName } from "@remit/data-ports/mailbox-name";
 import type { FolderTreeNode } from "@remit/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -9,7 +10,7 @@ import {
 	type FolderTarget,
 	validateNewFolderName,
 } from "../lib/new-folder";
-import { invalidateSidebar, sidebarOptions } from "../lib/sidebar";
+import { invalidateSidebar } from "../lib/sidebar";
 import { useAccountFolders } from "./useSidebar";
 
 /**
@@ -109,17 +110,17 @@ export function useCreateMailbox(accountId: string | undefined) {
 				mailboxId = mailbox.mailboxId;
 				pendingByPath.current.set(fullPath, mailboxId);
 			}
+			const path = { accountId, mailboxId };
 			const confirmed = await waitForMailboxSynced({
-				mailboxId,
 				signal,
-				fetchMailboxes: async () => {
-					const sidebar = await queryClient.fetchQuery({
-						...sidebarOptions(),
-						staleTime: 0,
+				fetchMailbox: async () => {
+					const { data } = await mailboxDetailOperationsGetMailbox({
+						path,
+						throwOnError: true,
 					});
-					return sidebar.folders;
+					return data;
 				},
-			});
+			}).finally(() => invalidateSidebar(queryClient));
 			pendingByPath.current.delete(fullPath);
 			return {
 				id: confirmed.mailboxId,

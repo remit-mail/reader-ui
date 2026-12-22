@@ -6,6 +6,8 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { listPages } from "./list-pages";
+import { OfflineUnavailableError } from "./offline-error";
+import { STORED_HEADER } from "./offline-store";
 
 /** Every label and every folder of every account, each with its unread count. */
 export interface Sidebar {
@@ -23,14 +25,21 @@ export interface Sidebar {
 export const sidebarOptions = () =>
 	queryOptions({
 		queryKey: sidebarOperationsListSidebarQueryKey(),
-		queryFn: async ({ signal }): Promise<Sidebar> => {
+		queryFn: async ({ client, queryKey, signal }): Promise<Sidebar> => {
 			const sidebar: Sidebar = { labels: [], folders: [] };
 			const pages = listPages(async (continuationToken) => {
-				const { data } = await sidebarOperationsListSidebar({
+				const { data, response } = await sidebarOperationsListSidebar({
 					query: { continuationToken },
 					signal,
 					throwOnError: true,
 				});
+				// The offline copy is no newer than rows already on screen, so there
+				// it is a refresh that failed.
+				if (
+					response.headers.has(STORED_HEADER) &&
+					client.getQueryData(queryKey)
+				)
+					throw new OfflineUnavailableError("The sidebar was not refreshed.");
 				return data;
 			});
 			for await (const rows of pages) {

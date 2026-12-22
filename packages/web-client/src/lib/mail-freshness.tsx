@@ -5,7 +5,6 @@ import {
 import type {
 	RemitImapAccountResponse,
 	RemitImapMailboxSyncProgress,
-	RemitImapSidebarFolderRow,
 } from "@remit/api-http-client/types.gen.ts";
 import type { NavMailboxRole } from "@remit/ui";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
@@ -100,44 +99,31 @@ export const grownMailboxIds = (
 };
 
 /**
- * What a sync round can change about each folder, one string a folder. The
- * status answer and the sidebar's folder rows read the same columns, so the two
- * can be compared.
+ * Everything the status answer says about an account's folders, as one value to
+ * compare. The count leaves out a folder the mail server refuses to open, and
+ * is the only thing in the answer that moves when one is refused.
  */
-type FolderStates = ReadonlyMap<string, string>;
-
-const statesInStatus = (
-	mailboxes: readonly RemitImapMailboxSyncProgress[],
-): FolderStates =>
-	new Map(
-		mailboxes.map((mailbox) => [
-			mailbox.mailboxId,
-			JSON.stringify([
-				mailbox.fullPath,
-				mailbox.messagesTotal,
-				mailbox.highWaterMarkUid,
-				mailbox.lastSyncedAt ?? 0,
-			]),
-		]),
-	);
-
-const statesInSidebar = (
-	folders: readonly RemitImapSidebarFolderRow[],
-): FolderStates =>
-	new Map(
-		folders.map((folder) => [
-			folder.mailboxId,
-			JSON.stringify([
-				folder.fullPath,
-				folder.messageCount,
-				folder.highWaterMarkUid,
-				folder.lastMessageSyncAt ?? 0,
-			]),
-		]),
-	);
-
-const sameStates = (a: FolderStates, b: FolderStates): boolean =>
-	a.size === b.size && [...a].every(([id, state]) => b.get(id) === state);
+const folderStates = (
+	mailboxes: readonly Omit<
+		RemitImapMailboxSyncProgress,
+		"phase" | "messagesSynced"
+	>[],
+	openableCount: number | undefined,
+): string =>
+	JSON.stringify([
+		openableCount,
+		...mailboxes
+			.map((mailbox) =>
+				[
+					mailbox.mailboxId,
+					mailbox.messagesTotal,
+					mailbox.highWaterMarkUid,
+					mailbox.lastSyncedAt ?? 0,
+					mailbox.fullPath,
+				].join(" "),
+			)
+			.sort(),
+	]);
 
 /** Matches the open thread's messages, whichever thread that is. */
 const openThreadPrefix = () => [
@@ -197,7 +183,8 @@ interface MailFreshnessProviderProps {
  *
  * The sidebar is asked for again, once however many accounts changed, when a
  * folder took new mail and when a finished round left the folders different
- * from the ones the sidebar was last asked for with.
+ * from the ones the sidebar was last asked for with. An answer that never came
+ * is asked for again after the next round.
  */
 export function MailFreshnessProvider({
 	accounts,
@@ -232,7 +219,7 @@ export function MailFreshnessProvider({
 	// baseline is sticky until acknowledged, so comparing against it would
 	// re-invalidate on every tick for as long as the dot stays lit.
 	const previousMarksRef = useRef(new Map<string, MailboxHighWaterMarks>());
-	const sidebarStatesRef = useRef(new Map<string, FolderStates>());
+	const sidebarStatesRef = useRef(new Map<string, string>());
 	const [newMail, setNewMail] = useState<ReadonlySet<string>>(new Set());
 
 	const readings = useQueries({
@@ -251,7 +238,11 @@ export function MailFreshnessProvider({
 		let changed = false;
 		let anyFolderGrew = false;
 		let sidebarChanged = false;
-		const sidebar = queryClient.getQueryData(sidebarOptions().queryKey);
+		const sidebar = queryClient.getQueryState(sidebarOptions().queryKey);
+		const refreshFailed =
+			sidebar?.data !== undefined &&
+			sidebar.status === "error" &&
+			sidebar.fetchStatus === "idle";
 		const next = new Set(newMail);
 		accounts.forEach(({ accountId }, index) => {
 			const data = readings[index];
@@ -283,18 +274,23 @@ export function MailFreshnessProvider({
 
 			// Before the first answer the rows already cached say what the sidebar
 			// shows. Without any, the load on its way shows what this answer says.
-			const states = statesInStatus(data.mailboxes ?? []);
+			const states = folderStates(data.mailboxes ?? [], data.mailboxCountTotal);
 			const shown =
 				sidebarStatesRef.current.get(accountId) ??
-				(sidebar
-					? statesInSidebar(
-							sidebar.folders.filter(
-								(folder) => folder.accountId === accountId,
-							),
+				(sidebar?.data
+					? folderStates(
+							sidebar.data.folders
+								.filter((folder) => folder.accountId === accountId)
+								.map((folder) => ({
+									...folder,
+									messagesTotal: folder.messageCount,
+									lastSyncedAt: folder.lastMessageSyncAt,
+								})),
+							data.mailboxCountTotal,
 						)
 					: states);
 			const settled = arrivals.length > 0 || !isSyncingPhase(data.syncPhase);
-			if (settled && !sameStates(shown, states)) sidebarChanged = true;
+			if (settled && (refreshFailed || shown !== states)) sidebarChanged = true;
 			sidebarStatesRef.current.set(accountId, settled ? states : shown);
 
 			if (!seededRef.current.has(accountId)) {

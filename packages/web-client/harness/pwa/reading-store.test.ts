@@ -58,11 +58,12 @@ const bound = (header: string, at = url) =>
 	new Request(at, { headers: { "x-remit-binding": header } });
 const respond = async (
 	binding: Binding,
+	at = url,
 	saveFailed: () => Promise<void> = async () => assert.fail("save failed"),
 ) => {
 	const saves: Promise<unknown>[] = [];
 	const response = await respondReading(
-		bound(JSON.stringify(binding)),
+		bound(JSON.stringify(binding), at),
 		origin,
 		(work) => saves.push(work),
 		saveFailed,
@@ -165,4 +166,40 @@ test("the page skips its storage check only on a response the worker marked", as
 	const marked = json("a");
 	marked.headers.set("x-remit-binding", "checked");
 	await acceptBound(marked, tenantA);
+});
+
+test("a sidebar load cut short leaves the last whole sidebar saved", async () => {
+	await bind(tenantA);
+	const sidebar = `${origin}/api/sidebar`;
+	const page = async (body: object, token?: string) => {
+		mock.method(globalThis, "fetch", async () =>
+			json("a", JSON.stringify(body)),
+		);
+		const at = token ? `${sidebar}?continuationToken=${token}` : sidebar;
+		await (await respond(tenantA, at)).saved;
+	};
+	const offline = async (at: string) => {
+		mock.method(globalThis, "fetch", async () => {
+			throw new TypeError("Failed to fetch");
+		});
+		return (await respond(tenantA, at)).response;
+	};
+	await page({ items: ["old label"], continuationToken: "old" });
+	await page({ items: ["old folder"] }, "old");
+
+	await page({ items: ["new label"], continuationToken: "new" });
+	await assert.rejects(
+		offline(`${sidebar}?continuationToken=new`),
+		/Failed to fetch/,
+	);
+	const saved = await offline(sidebar);
+	assert.deepEqual(await saved.json(), { items: ["old label", "old folder"] });
+
+	await page({ items: ["new folder"] }, "new");
+	const replaced = await offline(sidebar);
+	assert.deepEqual(await replaced.json(), {
+		items: ["new label", "new folder"],
+	});
+	await wipeDownloads();
+	mock.restoreAll();
 });

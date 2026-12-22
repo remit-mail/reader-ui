@@ -138,6 +138,8 @@ const openDestinationTree = async (
 			live.push(createdFolder);
 			return createdFolder;
 		}
+		if (call.path.endsWith(`/mailboxes/${createdFolder.mailboxId}`))
+			return createdFolder;
 		if (call.path.endsWith("/sidebar")) return makeSidebar(live);
 		if (call.path.endsWith("/filters")) return { items: [filter] };
 		if (call.path.endsWith("/organize/preview"))

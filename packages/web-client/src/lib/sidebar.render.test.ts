@@ -4,8 +4,7 @@
  */
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { syncOperationsGetSyncStatusQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { mock, test } from "node:test";
 import type { RemitImapSyncPhase } from "@remit/api-http-client/types.gen.ts";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, createElement } from "react";
@@ -22,6 +21,7 @@ import {
 	makeUserSettings,
 } from "../test-support/fixtures";
 import { httpError, mockFetch } from "../test-support/http";
+import { FRESHNESS_POLL_MS } from "./mail-freshness";
 import { noopTelemetry } from "./telemetry";
 
 // The router reads `self` at construction; the shared jsdom globals stop at
@@ -45,6 +45,10 @@ globalThis.__REMIT_CONFIG__ = {
 const { createAppRouter } = await import("../router");
 
 test("a page asks for the sidebar once, and once for each change to it", async (t) => {
+	mock.timers.enable({
+		apis: ["setTimeout", "setInterval", "Date"],
+		now: 1e12,
+	});
 	const accounts = ["acc-1", "acc-2"].map((accountId) =>
 		makeAccount({ accountId, lastSyncAt: Date.now() }),
 	);
@@ -69,6 +73,26 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 		mailboxId: "inbox-1",
 	});
 	let failing = false;
+	let syncPhase: RemitImapSyncPhase = "complete";
+	const status = (accountId: string) => {
+		const own = folders.filter((folder) => folder.accountId === accountId);
+		return {
+			accountId,
+			syncPhase,
+			// Every round carries its own stamp, a quiet one included.
+			syncRequestedAt: Date.now(),
+			mailboxCountTotal: own.filter((folder) => !folder.statusRefused).length,
+			mailboxes: own.map((folder) => ({
+				mailboxId: folder.mailboxId,
+				fullPath: folder.fullPath,
+				phase: "complete",
+				messagesTotal: folder.messageCount,
+				messagesSynced: folder.messageCount,
+				highWaterMarkUid: folder.highWaterMarkUid,
+				lastSyncedAt: folder.lastMessageSyncAt || undefined,
+			})),
+		};
+	};
 	const http = mockFetch(({ path, method, url }) => {
 		if (path === "/config") return makeConfig(accounts);
 		if (path === "/settings") return makeUserSettings();
@@ -80,6 +104,8 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 				: { ...makeSidebar([], labels), continuationToken: "folders" };
 		}
 		if (path.endsWith("/sync/status")) return status(path.split("/")[2] ?? "");
+		if (path.endsWith("/sync"))
+			return { triggered: true, requestedAt: Date.now() };
 		if (path === "/threads" || path === "/threads/thread-1/messages")
 			return { items: [message], count: 1 };
 		if (path === "/messages/message-1")
@@ -92,24 +118,6 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 			};
 		if (method === "POST") return { successCount: 1, failureCount: 0 };
 		return { items: [] };
-	});
-	const status = (
-		accountId: string,
-		syncPhase: RemitImapSyncPhase = "complete",
-	) => ({
-		accountId,
-		syncPhase,
-		mailboxes: folders
-			.filter((folder) => folder.accountId === accountId)
-			.map((folder) => ({
-				mailboxId: folder.mailboxId,
-				fullPath: folder.fullPath,
-				phase: "complete",
-				messagesTotal: folder.messageCount,
-				messagesSynced: folder.messageCount,
-				highWaterMarkUid: folder.highWaterMarkUid,
-				lastSyncedAt: folder.lastMessageSyncAt || undefined,
-			})),
 	});
 
 	const queryClient = createShellQueryClient(false);
@@ -124,55 +132,72 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 	t.after(() => {
 		dom.close();
 		http.restore();
+		mock.timers.reset();
 	});
 	const loads = () =>
 		http.to("/sidebar").filter(({ url }) => !url.includes("continuationToken"))
 			.length;
+	const labelCounts = () =>
+		http.calls.filter(({ url }) => /labelId=.*unread=true/.test(url));
+	/** Until no request is open and what the last one brought is on screen. */
 	const settle = async () => {
-		await dom.wait(50);
-		await dom.waitFor(() => queryClient.isFetching() === 0);
+		let idleTurns = 0;
+		while (idleTurns < 5) {
+			await act(async () => {
+				await new Promise((resolve) => setImmediate(resolve));
+				mock.timers.tick(1);
+			});
+			idleTurns = queryClient.isFetching() === 0 ? idleTurns + 1 : 0;
+		}
 	};
-	/** One round of both accounts, as the status poll reports it. */
-	const round = async (syncPhase?: RemitImapSyncPhase) => {
-		act(() => {
-			for (const { accountId } of accounts)
-				queryClient.setQueryData(
-					syncOperationsGetSyncStatusQueryKey({ path: { accountId } }),
-					status(accountId, syncPhase),
-				);
-		});
+	const advance = async (ms: number) => {
+		act(() => mock.timers.tick(ms));
 		await settle();
+	};
+	/** Lets the status poll run once and read what the folders say by then. */
+	const round = async (phase: RemitImapSyncPhase = "complete") => {
+		syncPhase = phase;
+		const polls = http.to("/sync/status").length;
+		await advance(FRESHNESS_POLL_MS);
+		assert.equal(http.to("/sync/status").length, polls + accounts.length);
 	};
 
 	await router.load();
 	dom.renderApp(createElement(RouterProvider, { router }));
-	await dom.waitFor(() => dom.text().includes("Label 12"));
 	await settle();
+	// The router's pending screen holds the page for a moment.
+	await advance(500);
 	assert.equal(loads(), 1, "the page load");
-	const labelReads = http.calls.filter(
-		({ method, path, url }) =>
-			method === "GET" &&
-			(/\/(?:labels|mailboxes)$/.test(path) || /labelId=.*unread=/.test(url)),
+	assert.deepEqual(
+		http.calls.filter(({ path }) => /\/(?:labels|mailboxes)$/.test(path)),
+		[],
+		"label lists and folder lists",
 	);
-	assert.deepEqual(labelReads, [], "label counts, label lists, folder lists");
+	assert.deepEqual(labelCounts(), []);
+	assert.match(dom.text(), /Label 12/);
 	assert.equal(
 		dom.query('a[href$="/label/label-3"]')?.textContent,
 		"Label 37",
 		"the row carries its unread count",
 	);
+	assert.match(dom.text(), /7 unread/, "the label's own list shows the same");
 
-	await dom.waitFor(
-		() => http.to("/messages/flags").length === 1,
-		"the open message to be marked read",
-		MARK_READ_DELAY_MS + 2000,
-	);
-	await settle();
+	await advance(MARK_READ_DELAY_MS);
+	assert.equal(http.to("/messages/flags").length, 1);
 	assert.equal(loads(), 2, "a message marked read");
 
+	const beforeQuiet = http.calls.length;
 	await round();
 	await round("syncing_others");
 	await round();
-	assert.equal(loads(), 2, "a round that changed no folder");
+	assert.deepEqual(
+		http.calls
+			.slice(beforeQuiet)
+			.map(({ path }) => path)
+			.filter((path) => /\/(?:sidebar|threads|messages)/.test(path)),
+		[],
+		"a round that changed no folder",
+	);
 
 	folders = folders.map((folder, index) =>
 		index === 0 ? { ...folder, highWaterMarkUid: 1, messageCount: 1 } : folder,
@@ -188,9 +213,24 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 	await round();
 	assert.equal(loads(), 4, "a round that changed a folder of each account");
 
+	folders = folders.map((folder, index) =>
+		index === 0 ? { ...folder, statusRefused: true } : folder,
+	);
 	failing = true;
-	folders = folders.map((folder) => ({ ...folder, messageCount: 2 }));
 	await round();
-	assert.equal(loads(), 5);
+	assert.equal(loads(), 5, "a folder the mail server refuses to open");
 	assert.match(dom.text(), /Label 12/, "a failed page keeps the rows shown");
+	assert.doesNotMatch(dom.html(), /refuses to open/);
+	failing = false;
+	await round();
+	assert.equal(loads(), 6, "the round after a refresh that failed");
+	assert.match(dom.html(), /refuses to open/);
+	await round();
+	assert.equal(loads(), 6, "a quiet round after that");
+
+	dom.click(dom.byLabel("Expand filters"));
+	dom.click(dom.byText("button", "Has attachment"));
+	await settle();
+	assert.equal(labelCounts().length, 1, "a filtered label counts for itself");
+	assert.match(dom.text(), /1 unread/);
 });

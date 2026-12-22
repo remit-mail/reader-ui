@@ -4,6 +4,7 @@ import {
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import {
 	mailboxDetailOperationsDeleteMailbox,
+	mailboxDetailOperationsGetMailbox,
 	messageBulkOperationsMoveMessages,
 	syncOperationsTriggerSync,
 	threadOperationsListThreads,
@@ -24,7 +25,7 @@ import {
 	mailboxSyncStamp,
 } from "../lib/fresh-mailbox-count";
 import { listPages } from "../lib/list-pages";
-import { invalidateSidebar, sidebarOptions } from "../lib/sidebar";
+import { invalidateSidebar } from "../lib/sidebar";
 
 const PAGE_CAP = 50;
 
@@ -157,14 +158,11 @@ export function useDeleteFolder({
 
 	const remainingCount = useCallback(
 		(): Promise<number> =>
-			queryClient
-				.fetchQuery({ ...sidebarOptions(), staleTime: 0 })
-				.then(
-					({ folders }) =>
-						folders.find((folder) => folder.mailboxId === mailboxId)
-							?.messageCount ?? 0,
-				),
-		[queryClient, mailboxId],
+			mailboxDetailOperationsGetMailbox({
+				path: { accountId, mailboxId },
+				throwOnError: true,
+			}).then(({ data }) => data.messageCount),
+		[accountId, mailboxId],
 	);
 
 	const readMailboxSyncStatus = useCallback(

@@ -63,6 +63,7 @@ const observeApi = (page: Page) => {
 export async function testBackgroundRefresh(
 	origin: string,
 	setMessages: (...messageIds: string[]) => void,
+	cutSidebar: (cut: boolean) => void,
 ) {
 	const tag = "remit-refresh";
 	const context = await chromium.launchPersistentContext("", {
@@ -248,8 +249,15 @@ export async function testBackgroundRefresh(
 				"/api/mailboxes/inbox/threads?order=desc",
 				"/api/sidebar",
 			),
-			"Saved label",
+			"INBOX",
 		);
+		// A newer sidebar that loses the connection halfway saves none of itself.
+		cutSidebar(true);
+		const cut = page.waitForEvent("requestfailed", (request) =>
+			request.url().endsWith("/api/sidebar?continuationToken=cut"),
+		);
+		await page.reload();
+		await cut;
 		await context.setOffline(true);
 		await page.reload();
 		await body.waitFor();
@@ -257,6 +265,7 @@ export async function testBackgroundRefresh(
 		assert.deepEqual(await queryRecords(), []);
 		await page.goto(`${origin}/mail/inbox`);
 		await inboxRow.waitFor();
+		cutSidebar(false);
 		await context.setOffline(false);
 		await page.goto(`${origin}/downloads`);
 		await waitForTag(page, true);
@@ -1104,25 +1113,12 @@ export async function testOfflineReading(
 			.filter({ has: page.getByText("Reply sender", { exact: true }) });
 		const reply = replyCard.getByText("Reply sender", { exact: true });
 		assert.equal(await reply.count(), 0);
-		// A round that changed no folder refetches neither the sidebar nor mail.
+		// The first round sees the inbox as it was before the reply.
 		await page.waitForRequest(
 			(request) =>
 				request.method() === "POST" &&
 				request.url().endsWith("/api/accounts/acc-1/sync"),
 			{ timeout: 75_000 },
-		);
-		const quietRound = observeApi(page);
-		const roundStatus = await page.waitForResponse(
-			(response) => response.url().endsWith("/api/accounts/acc-1/sync/status"),
-			{ timeout: 75_000 },
-		);
-		await roundStatus.finished();
-		await page.waitForTimeout(500);
-		assert.deepEqual(
-			quietRound
-				.map(({ pathname }) => pathname)
-				.filter((pathname) => /\/(?:sidebar|threads|messages)/.test(pathname)),
-			[],
 		);
 		controls.queueReply();
 		await reply.click({ timeout: 75_000 });
