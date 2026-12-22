@@ -60,41 +60,6 @@ export const holdUpdates = async <T>(work: () => Promise<T>): Promise<T> => {
 export const canUpdate = (): boolean =>
 	![...blockers].some((blocked) => blocked());
 
-const RELOAD_CLAIMS = "remitReloadClaims";
-/** The reloads this tab claimed while session storage could not hold them. */
-let claims: string[] = [];
-
-/** The history entry holds the claims only between two documents. The router
- * compares its state to decide whether a click adds an entry, so it must not see
- * them: they leave the entry before it renders, and return past its wrapper.
- */
-const takeClaims = (): void => {
-	const { [RELOAD_CLAIMS]: carried, ...state } = window.history.state ?? {};
-	if (!carried) return;
-	claims = carried;
-	window.history.replaceState(state, "");
-};
-const carryClaims = (): void => {
-	if (claims.length === 0) return;
-	History.prototype.replaceState.call(
-		window.history,
-		{ ...window.history.state, [RELOAD_CLAIMS]: claims },
-		"",
-	);
-};
-
-/** True the first time this tab claims its one reload for `mismatch`. */
-const claimRecovery = (mismatch: string): boolean => {
-	if (claims.includes(mismatch)) return false;
-	try {
-		const guard = sessionStore();
-		if (guard) return claimReload(guard, mismatch);
-	} catch {}
-	claims.push(mismatch);
-	carryClaims();
-	return true;
-};
-
 /** Only a successful fresh network config response may call this contract. */
 export const observeServerBuild = (
 	commit: unknown,
@@ -115,8 +80,6 @@ export const installPwaUpdateCoordinator = (
 	trackTypedText(signal);
 	if (!("serviceWorker" in navigator)) return;
 	const sw = navigator.serviceWorker;
-	takeClaims();
-	window.addEventListener("beforeunload", carryClaims, { signal });
 	let reloaded = false;
 	let registered: ServiceWorkerRegistration | undefined;
 	const documentVersion = shellCacheName(APP_SHA, APP_BUILD_TIME);
@@ -144,11 +107,14 @@ export const installPwaUpdateCoordinator = (
 		const version = await askClient(active, WORKER_VERSION);
 		if (active !== sw.controller || reloaded || typeof version !== "string")
 			return;
-		// The network may serve the reload, and with it the same mismatch again.
+		// The network may serve the reload, and with it the same mismatch again. A
+		// tab that cannot store its claim stays, because nothing would stop it.
+		const guard = sessionStore();
 		if (
 			version === documentVersion ||
 			!canUpdate() ||
-			!claimRecovery(`${documentVersion}:${version}`)
+			guard === null ||
+			!claimReload(guard, `${documentVersion}:${version}`)
 		) {
 			release();
 			return;

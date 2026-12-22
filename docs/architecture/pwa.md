@@ -68,15 +68,17 @@ Config requests bypass HTTP cache; a stored reading never participates in that
 comparison. The controlling worker reports its shell version so a stale document can recover safely even
 when updating the already-current worker creates no waiting worker. Persisted
 `pageshow` restarts waiting-worker checks immediately and resumes polling.
-A tab reloads once for each pair of document and worker versions, and session
-storage holds that claim across loads. The network may serve the reload, as it
-does for `reauth=1`, so the same mismatch can return. The tab then keeps the
-document it has until the worker catches up. When session storage is unavailable
-or full, the document keeps the claim in memory, and the current history entry
-carries it to the next document. The claim leaves the entry before the router
-renders, because the router compares entry state to decide whether a click adds an
-entry. A full load that opens a new entry starts without it and may reload once
-more.
+
+A tab reloads itself only after it has stored a claim for this pair of document
+and worker versions in session storage, so it reloads once for each pair. The
+network may serve the reload, as it does for `reauth=1`, so the same mismatch can
+return. The tab then keeps the document it has until the worker changes.
+
+The claim has two limits. A tab that cannot store it, because session storage is
+full or unavailable, does not reload itself and moves to a new release when the
+user reloads it. When a release is rolled back and the very same build is then
+put back, a tab that followed both moves stays on the older build until the user
+reloads it. A new build has a new build time, so it is not affected.
 
 Chromium drops a page kept for the Back button as soon as any tab finds a new
 worker. So a tab that leaves with unsaved work notes the time in local storage.

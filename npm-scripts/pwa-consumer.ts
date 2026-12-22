@@ -866,24 +866,6 @@ try {
 		},
 	);
 	serving = join(dirname(dist), "dist-next");
-	// Neither a full nor an unavailable session store may strand a safe tab
-	// after takeover. These overrides belong only to the old documents.
-	await first.evaluate(() => {
-		const setItem = Storage.prototype.setItem;
-		Storage.prototype.setItem = function (key, value) {
-			if (key.startsWith("remit.stale-build-reload:"))
-				throw new DOMException("Session store is full", "QuotaExceededError");
-			setItem.call(this, key, value);
-		};
-	});
-	await second.evaluate(() => {
-		Object.defineProperty(window, "sessionStorage", {
-			configurable: true,
-			get() {
-				throw new DOMException("Session store is unavailable", "SecurityError");
-			},
-		});
-	});
 	await second
 		.locator("[data-subject-field]")
 		.fill("The edit just before closing");
@@ -1078,7 +1060,7 @@ try {
 	await restoredContext.close();
 
 	// The network serves `reauth=1`, so a reload cannot cure a mismatch with the
-	// worker in place. Each mismatch gets one reload, whatever session storage does.
+	// worker in place. Each mismatch gets one reload, and none without a stored claim.
 	const deployed = join(dirname(dist), "dist-next");
 	heldWorker = worker;
 	const tabs = await Promise.all(
@@ -1141,16 +1123,10 @@ try {
 						await page.evaluate(() => ({
 							version: window.pwaTest.version,
 							inert: document.documentElement.inert,
-							name: window.name,
-							entries: history.length,
-							claimed: "remitReloadClaims" in history.state,
 						})),
 						{
 							version: "consumer-pwa-v2",
 							inert: false,
-							name: "reader",
-							entries: 3,
-							claimed: false,
 						},
 						`${storage} storage, ${message}`,
 					);
@@ -1163,9 +1139,6 @@ try {
 		tabs.map(async ({ page, storage }) => {
 			await page.goto(origin);
 			await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-			await page.evaluate(() => {
-				window.name = "reader";
-			});
 			assert.equal(
 				await page.evaluate(() =>
 					Promise.resolve()
@@ -1181,11 +1154,16 @@ try {
 	);
 	serving = deployed;
 	await Promise.all(
-		tabs.map(async ({ page, settle }) => {
+		tabs.map(async ({ storage, page, settle }) => {
+			const stored = storage === "working";
 			await page.goto(`${origin}/mail/inbox?reauth=1`);
-			await settle(2, "consumer-pwa-v1", "older worker held in place");
+			await settle(
+				stored ? 2 : 1,
+				"consumer-pwa-v1",
+				"older worker held in place",
+			);
 			await page.reload();
-			await settle(3, "consumer-pwa-v1", "reloaded by hand");
+			await settle(stored ? 3 : 2, "consumer-pwa-v1", "reloaded by hand");
 		}),
 	);
 	heldWorker = readFileSync(join(deployed, "sw.js"), "utf8").replaceAll(
@@ -1193,16 +1171,15 @@ try {
 		"consumer-pwa-v3",
 	);
 	await Promise.all(
-		tabs.map(async ({ context, page, settle }) => {
+		tabs.map(async ({ storage, context, page, settle }) => {
 			await page.evaluate(async () => {
 				await (await navigator.serviceWorker.getRegistration())?.update();
 			});
-			await settle(4, "consumer-pwa-v3", "another worker took over");
-			// BFCache may serve the step back, and then nothing fires load.
-			await page.evaluate(() => {
-				setTimeout(() => history.back());
-			});
-			await page.waitForURL(`${origin}/mail/inbox`, { waitUntil: "commit" });
+			await settle(
+				storage === "working" ? 4 : 2,
+				"consumer-pwa-v3",
+				"another worker took over",
+			);
 			await context.close();
 		}),
 	);
