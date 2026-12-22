@@ -17,7 +17,13 @@ interface FilterEditorSurfaceProps {
  */
 export function FilterEditorSurface(props: FilterEditorSurfaceProps) {
 	return (
-		<SidePanel open onClose={props.onClose} title="Filter rule" fill>
+		<SidePanel
+			open
+			onClose={props.onClose}
+			title="Filter rule"
+			description="These chips are the whole rule. What you see is what applies."
+			fill
+		>
 			<FilterEditor {...props} />
 		</SidePanel>
 	);

@@ -539,10 +539,7 @@ describe("the correction menu", () => {
 		await tapAt(1);
 
 		assert.ok(menu(), "a tap in a marked word opens the corrections");
-		assert.ok(
-			spellNode("[role=dialog]"),
-			"and they arrive in a sheet",
-		);
+		assert.ok(spellNode("[role=dialog]"), "and they arrive in a sheet");
 	});
 
 	it("leaves a drag and a selection alone", async () => {

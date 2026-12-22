@@ -75,7 +75,7 @@ function seededClient(): QueryClient {
 	});
 }
 
-/** Phone frame + a bottom sheet holding the editor, mirroring the mobile home. */
+/** The surface the settings page opens, over seeded queries. */
 function Surface({ filter }: { filter: RemitImapFilterResponse }) {
 	return (
 		<QueryClientProvider client={seededClient()}>

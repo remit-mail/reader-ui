@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, screen, userEvent } from "storybook/test";
 import { ConfirmPrompt } from "./confirm-prompt.js";
 import { ConfirmAction } from "./ui/confirm-action.js";
 
@@ -41,5 +42,9 @@ export const InPlace: Story = {
 			/>
 		</div>
 	),
+	play: async () => {
+		await userEvent.click(screen.getByRole("button", { name: "Empty Trash" }));
+		await expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+	},
 };
 export const InPlacePhone: Story = { ...phone, ...InPlace };
