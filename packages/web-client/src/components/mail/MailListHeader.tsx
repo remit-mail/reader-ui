@@ -78,7 +78,10 @@ import {
 } from "../../lib/recent-searches";
 import { SearchConversionContext } from "../../lib/search-conversion";
 import { resultsScopeForRoute, routeMailboxId } from "../../lib/search-scope";
-import { applySearchSuggestion } from "../../lib/search-suggestions";
+import {
+	activeSearchTerm,
+	applySearchSuggestion,
+} from "../../lib/search-suggestions";
 import { showInlineSearchResults } from "../../lib/search-surface";
 import {
 	parseSearchTokens,
@@ -247,7 +250,9 @@ export function MailListHeader({
 	// An empty field belongs to the recent searches and the filter row, as it
 	// does everywhere else in this pane, so the offer starts with the first
 	// character typed. The caret on the whitespace after a finished token is a
-	// term of its own, which is where the whole vocabulary is offered again.
+	// term of its own, which is where the whole vocabulary is offered again —
+	// except on a phone, whose keyboard adds that space after every word it
+	// completes, so the vocabulary would cover the results of a finished query.
 	const [caretPosition, setCaretPosition] = useState(0);
 	const [fieldFocused, setFieldFocused] = useState(false);
 	const [caretRequest, setCaretRequest] = useState<
@@ -256,7 +261,11 @@ export function MailListHeader({
 	const suggestions = useSearchSuggestions({
 		query: searchInput,
 		cursor: caretPosition,
-		enabled: fieldFocused && searchInput.trim().length > 0,
+		enabled:
+			fieldFocused &&
+			searchInput.trim().length > 0 &&
+			(tier !== "phone" ||
+				activeSearchTerm(searchInput, caretPosition).raw !== ""),
 	});
 	const applySuggestion = useCallback(
 		(suggestion: Suggestion) => {

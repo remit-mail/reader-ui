@@ -74,7 +74,11 @@ export function SuggestList({
 						event.preventDefault();
 						onPick(suggestion);
 					}}
-					onMouseEnter={() => onHighlight(index)}
+					// Only a mouse hovers. A tap would leave its highlight behind on
+					// whatever the list shows next, and Enter would take that row.
+					onPointerEnter={(event) => {
+						if (event.pointerType === "mouse") onHighlight(index);
+					}}
 				>
 					<span className="min-w-0 flex-1 truncate">
 						{suggestion.label ?? suggestion.value}
