@@ -6,6 +6,7 @@ import {
 	EmptyTitle,
 	FailureAlert,
 	MobileReadingPane,
+	type NeighbourMail,
 	Skeleton,
 } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
@@ -53,16 +54,13 @@ interface ConversationViewProps {
 	 */
 	onBack?: () => void;
 	/**
-	 * Mobile only: swipe-left handler to open the next message in the list the
-	 * thread was opened from. Omitted at the end of the list so the gesture
-	 * no-ops gracefully.
+	 * Mobile only: the mail a swipe opens, in the list the thread was opened
+	 * from. Omitted at either end of it.
 	 */
-	onSwipeNext?: () => void;
-	/**
-	 * Mobile only: swipe-right handler to open the previous message in the list.
-	 * Omitted at the start of the list.
-	 */
-	onSwipePrevious?: () => void;
+	next?: NeighbourMail;
+	previous?: NeighbourMail;
+	/** What a swipe past the last mail says, while the list may hold more. */
+	pastLast?: string;
 	/** Whether the intelligence drawer is currently open (drives the ⓘ button pressed state). */
 	mobileIntelligenceOpen?: boolean;
 	/**
@@ -91,8 +89,9 @@ export const ConversationView = ({
 	spamRow,
 	onOpenIntelligence,
 	onBack,
-	onSwipeNext,
-	onSwipePrevious,
+	next,
+	previous,
+	pastLast,
 	mobileIntelligenceOpen,
 	listOnScreen = false,
 }: ConversationViewProps) => {
@@ -355,8 +354,11 @@ export const ConversationView = ({
 			onToggleIntelligence={
 				messages.length > 0 ? onOpenIntelligence : undefined
 			}
-			onSwipeNext={onSwipeNext}
-			onSwipePrevious={onSwipePrevious}
+			id={threadId}
+			next={next}
+			previous={previous}
+			pastLast={pastLast}
+			swipes={reply === undefined}
 		>
 			{body}
 		</MobileReadingPane>

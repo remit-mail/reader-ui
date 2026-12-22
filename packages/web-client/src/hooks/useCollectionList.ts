@@ -47,6 +47,7 @@ export interface CollectionListData {
 	selectCategory: (id: string) => void;
 	toggleFilter: (id: string) => void;
 	clearFilters: () => void;
+	pageCount: number;
 	isLoading: boolean;
 	isError: boolean;
 	error: unknown;
@@ -54,6 +55,7 @@ export interface CollectionListData {
 	fetchNextPage: () => void;
 	hasNextPage: boolean;
 	isFetchingNextPage: boolean;
+	isFetchNextPageError: boolean;
 }
 
 /**

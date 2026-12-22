@@ -189,24 +189,66 @@ const TOUCH_EVENTS = [
 	"pointercancel",
 ] as const;
 
+/** How far a finger moves before it is clear that it moves sideways. */
+const SIDEWAYS_PX = 10;
+
 /**
  * A finger on the mail never reaches the pane around the frame, whose swipes
- * move between messages. Replay it there, at the same place on the screen.
+ * move between mails. Replay it there, at the same place on the screen.
+ *
+ * The mail comes first: a finger keeps to it while text is selected, or while
+ * mail too wide to fit has more to show on the side the finger pulls in. The
+ * pane then loses the touch.
  */
-const forwardTouch = (iframe: HTMLIFrameElement, event: PointerEvent) => {
-	if (event.pointerType !== "touch") return;
-	const { left, top } = iframe.getBoundingClientRect();
-	iframe.dispatchEvent(
-		new PointerEvent(event.type, {
-			bubbles: true,
-			pointerId: event.pointerId,
-			pointerType: event.pointerType,
-			isPrimary: event.isPrimary,
-			buttons: event.buttons,
-			clientX: event.clientX + left,
-			clientY: event.clientY + top,
-		}),
-	);
+const forwardTouches = (iframe: HTMLIFrameElement, doc: Document) => {
+	const { body } = doc;
+	let start = { x: 0, y: 0, scrolled: 0 };
+	let owner: "mail" | "pane" | undefined;
+
+	const replay = (event: PointerEvent, type = event.type) => {
+		const { left, top } = iframe.getBoundingClientRect();
+		iframe.dispatchEvent(
+			new PointerEvent(type, {
+				bubbles: true,
+				pointerId: event.pointerId,
+				pointerType: event.pointerType,
+				isPrimary: event.isPrimary,
+				buttons: event.buttons,
+				clientX: event.clientX + left,
+				clientY: event.clientY + top,
+			}),
+		);
+	};
+
+	const ownerOf = (dx: number, dy: number) => {
+		if (doc.getSelection()?.isCollapsed === false) return "mail";
+		if (Math.abs(dx) < SIDEWAYS_PX || Math.abs(dx) < Math.abs(dy)) return;
+		const room =
+			dx > 0
+				? body.scrollLeft
+				: body.scrollWidth - body.clientWidth - body.scrollLeft;
+		return room > 1 ? "mail" : "pane";
+	};
+
+	const onTouch = (event: PointerEvent) => {
+		// While the page is zoomed in, the browser pans the mail and the page.
+		if (event.pointerType !== "touch" || isZoomed()) return;
+		if (!event.isPrimary) return replay(event);
+		if (event.type === "pointerdown") {
+			start = { x: event.clientX, y: event.clientY, scrolled: body.scrollLeft };
+			owner = undefined;
+		}
+		const dx = event.clientX - start.x;
+		if (!owner) {
+			owner = ownerOf(dx, event.clientY - start.y);
+			if (owner === "mail") replay(event, "pointercancel");
+		}
+		if (owner !== "mail") return replay(event);
+		const scale = body.getBoundingClientRect().width / body.offsetWidth;
+		body.scrollLeft = start.scrolled - dx / scale;
+	};
+
+	for (const type of TOUCH_EVENTS) doc.addEventListener(type, onTouch);
 };
 
 /**
@@ -272,15 +314,10 @@ export const IsolatedEmailFrame = ({
 			pendingFrame = requestAnimationFrame(measure);
 		};
 
-		const claimsSideways = (doc: Document): boolean => {
-			const root = doc.documentElement;
-			return isZoomed() || root.scrollWidth > root.clientWidth + 1;
-		};
-
 		const syncTouchAction = () => {
 			const doc = iframe.contentDocument;
 			if (!doc?.body) return;
-			const touchAction = claimsSideways(doc) ? "auto" : "pan-y pinch-zoom";
+			const touchAction = isZoomed() ? "auto" : "pan-y pinch-zoom";
 			doc.documentElement.style.touchAction = touchAction;
 			doc.body.style.touchAction = touchAction;
 		};
@@ -301,8 +338,7 @@ export const IsolatedEmailFrame = ({
 			const doc = iframe.contentDocument;
 			if (!doc?.body) return;
 			syncTouchAction();
-			for (const type of TOUCH_EVENTS)
-				doc.addEventListener(type, (event) => forwardTouch(iframe, event));
+			forwardTouches(iframe, doc);
 			observer = new ResizeObserver(measureNextFrame);
 			observer.observe(doc.body);
 			if (doc.documentElement) observer.observe(doc.documentElement);

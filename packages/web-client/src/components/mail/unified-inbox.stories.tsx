@@ -171,52 +171,6 @@ export const StarThenOpen: Story = {
 	},
 };
 
-/**
- * On a phone the list is unmounted while a conversation is open, and swiping
- * still follows its rows: unstarring the open one leaves nothing to swipe to.
- */
-export const PhoneSwipesBetweenMessages: Story = {
-	tags: ["!dev"],
-	globals: phone,
-	args: { url: "/mail/inbox?q=is%3Astarred" },
-	parameters: {
-		msw: {
-			handlers: mailHandlers(
-				mailWorld({
-					threads: world.threads
-						.filter((row) =>
-							["Q3 planning", "Autumn sale starts now"].includes(
-								row.subject ?? "",
-							),
-						)
-						.map((row) => ({ ...row, hasStars: true })),
-				}),
-			),
-		},
-	},
-	play: async () => {
-		const opened = (name: string) =>
-			page().findByRole("heading", { name }, routeLoad);
-		const star = () =>
-			page().findByRole("button", { name: "Unstar" }, routeLoad);
-
-		await userEvent.click(
-			await page().findByText("Q3 planning", {}, routeLoad),
-		);
-		await opened("Q3 planning");
-		swipe(await star(), -200);
-		await opened("Autumn sale starts now");
-		swipe(await star(), 200);
-		await opened("Q3 planning");
-
-		const starred = await star();
-		await userEvent.click(starred);
-		await page().findByRole("button", { name: "Star" }, routeLoad);
-		swipe(starred, -200);
-		await expect(await opened("Q3 planning")).toBeVisible();
-	},
-};
-
 /** The same two actions stay on the open message, for whoever does not swipe. */
 export const PhoneRowSwipe: Story = {
 	globals: phone,
@@ -402,5 +356,34 @@ export const PhoneSearchPastTheFirstPage: Story = {
 		await expect(
 			await page().findByText(/^Issue 10:/, {}, routeLoad),
 		).toBeVisible();
+	},
+};
+
+const htmlMail = (name: string, lines: number) =>
+	`<h1>${name}</h1>${"<p>Three long reads and a short one, all from this week.</p>".repeat(lines)}`;
+
+const table = (width: number, content: string) =>
+	`<table bgcolor="#f4f4f4"><tr><td style="min-width:${width}px;padding:24px">${content}</td></tr></table>`;
+
+/**
+ * Mail that fits, a long one, one too wide for the screen and a newsletter. The
+ * published Storybook's browser suite swipes through them with a real finger.
+ */
+export const PhoneSwipesBetweenMails: Story = {
+	globals: phone,
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				mailWorld({
+					threads: newsletterBacklog(30),
+					bodies: {
+						"msg-digest-0": htmlMail("Mail that fits", 4),
+						"msg-digest-1": htmlMail("Long mail", 120),
+						"msg-digest-2": table(1400, htmlMail("Wide mail", 12)),
+						"msg-digest-3": table(600, htmlMail("Newsletter", 12)),
+					},
+				}),
+			),
+		},
 	},
 };
