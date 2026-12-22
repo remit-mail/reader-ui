@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
 	type ReactNode,
@@ -5,8 +6,9 @@ import {
 	useMemo,
 	useState,
 } from "react";
+import { readTrashByAccount } from "../../hooks/useArchiveMailbox";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
-import type { DeleteTarget } from "../../lib/format";
+import { type DeleteTarget, deleteOutcomeFor } from "../../lib/format";
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
 
 export interface DeleteConfirmRequest {
@@ -28,11 +30,14 @@ const DeleteConfirmContext = createContext<
 
 const RequestedDelete = ({
 	request,
+	onAskAgain,
 	onClose,
 }: {
 	request: DeleteConfirmRequest;
+	onAskAgain: () => void;
 	onClose: () => void;
 }) => {
+	const queryClient = useQueryClient();
 	const { outcome, guessedMailboxId } = useDeleteOutcome(request.targets);
 	return (
 		<DeleteConfirmDialog
@@ -46,6 +51,17 @@ const RequestedDelete = ({
 			}
 			guessedMailboxId={guessedMailboxId}
 			onConfirm={() => {
+				// The rows can span accounts, and an appointment settles one of them.
+				const remaining = deleteOutcomeFor({
+					targets: request.targets,
+					trashByAccount: readTrashByAccount(queryClient),
+					hasAppointments: true,
+					isError: false,
+				});
+				if (remaining === "unconfirmed") {
+					onAskAgain();
+					return;
+				}
 				onClose();
 				request.onConfirm();
 			}}
@@ -71,7 +87,11 @@ export const DeleteConfirmProvider = ({
 		<DeleteConfirmContext.Provider value={value}>
 			{children}
 			{request && (
-				<RequestedDelete request={request} onClose={() => setRequest(null)} />
+				<RequestedDelete
+					request={request}
+					onAskAgain={() => setRequest(request)}
+					onClose={() => setRequest(null)}
+				/>
 			)}
 		</DeleteConfirmContext.Provider>
 	);

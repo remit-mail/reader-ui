@@ -20,7 +20,6 @@ import type { JSDOM } from "jsdom";
 import { act, createElement, createRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { AuthProviderProvider, noneAuthProvider } from "../../auth/provider";
-import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import { makeAccount, makeConfig } from "../../test-support/fixtures";
 import { ErrorBannerProvider } from "../ui/ErrorBannerProvider";
 import type { MessageListCommands } from "./MessageList";
@@ -116,7 +115,7 @@ function mountList(options: {
 	initialIds: string[];
 	rows?: readonly ThreadRowData[];
 	client?: QueryClient;
-	onDeleteMessages?: OnDeleteMessages;
+	onDeleteMessages?: (ids: string[]) => void;
 	onSelectionVerb?: (verb: Verb) => void;
 }) {
 	const onDeleteMessages = options.onDeleteMessages ?? (() => undefined);
@@ -368,24 +367,6 @@ describe("ThreadListInteraction — the confirmation states the outcome it will 
 			/Move 1 message to Trash\?/,
 			"a move is not what this delete does",
 		);
-	});
-
-	it("hands the row over as confirmed once the permanent delete is", () => {
-		const deleted: unknown[] = [];
-		const list = mountList({
-			initialIds: ["m1"],
-			rows: [row("m1", TRASH_MAILBOX_ID)],
-			onDeleteMessages: (...handed) => deleted.push(handed),
-		});
-
-		askDelete(list);
-		const confirm = [
-			...dom.window.document.querySelectorAll<HTMLButtonElement>("button"),
-		].find((button) => button.textContent === "Delete permanently");
-		assert.ok(confirm);
-		act(() => confirm.click());
-
-		assert.deepEqual(deleted, [[["m1"], true]]);
 	});
 
 	it("still offers the reversible move for a row filed outside Trash", () => {

@@ -375,9 +375,13 @@ function SelectionWizardSession({
 		| undefined
 	>(undefined);
 	const commitSent = useRef(false);
-	// The user confirmed that this delete erases what is in Trash. Held for the
-	// walk, so a retry of the same commit erases without asking again.
-	const eraseConfirmed = useRef(false);
+	// The rows the user confirmed this delete erases or moves. Held for the walk,
+	// so a retry of the same commit sends them without asking again.
+	const confirmedRows = useRef<readonly BulkActionTarget[] | undefined>(
+		undefined,
+	);
+	const liveSelection = useRef(selection);
+	liveSelection.current = selection;
 	const queryClient = useQueryClient();
 	const { confirmDelete } = useDeleteConfirm();
 
@@ -707,7 +711,7 @@ function SelectionWizardSession({
 				? {
 						kind: "delete",
 						permanent:
-							eraseConfirmed.current &&
+							confirmedRows.current !== undefined &&
 							mailboxId !== undefined &&
 							isInConfirmedTrash(
 								{ accountId, mailboxId },
@@ -783,11 +787,7 @@ function SelectionWizardSession({
 			void runBulk(matchedIds);
 			return;
 		}
-		void runBulk(
-			eraseConfirmed.current
-				? markErased(selection, readTrashByAccount(queryClient))
-				: selection,
-		);
+		void runBulk(confirmedRows.current ?? selection);
 	}, [
 		escalated,
 		runEscalated,
@@ -801,14 +801,7 @@ function SelectionWizardSession({
 		outsideInbox,
 		startJob,
 		runBulk,
-		queryClient,
 	]);
-
-	// The list can refresh while the erase dialog is open. A row another client
-	// moved out of Trash leaves the selection then, so the confirm sends the
-	// selection as it is now.
-	const sendCommitRef = useRef(sendCommit);
-	sendCommitRef.current = sendCommit;
 
 	// Two presses land in the same frame before either navigate settles, and both
 	// would send. The guard is a ref rather than the committed scope because that
@@ -822,7 +815,7 @@ function SelectionWizardSession({
 		const send = () => {
 			commitSent.current = true;
 			goToStep("run");
-			sendCommitRef.current();
+			sendCommit();
 		};
 		// Review names the match, not that the mail is gone for good, so a delete
 		// that erases asks that in the dialog every other erase asks it in.
@@ -835,7 +828,15 @@ function SelectionWizardSession({
 				targets: selection,
 				count: escalated?.total ?? selection.length,
 				onConfirm: () => {
-					eraseConfirmed.current = true;
+					// The dialog asked about these rows where they were. A row another
+					// client has moved since is left out, and none is added.
+					const placedNow = new Map(
+						liveSelection.current.map((row) => [row.id, row.mailboxId]),
+					);
+					confirmedRows.current = markErased(
+						selection.filter((row) => placedNow.get(row.id) === row.mailboxId),
+						readTrashByAccount(queryClient),
+					);
 					send();
 				},
 			});
@@ -846,12 +847,14 @@ function SelectionWizardSession({
 		blockedReason,
 		current,
 		goToStep,
+		sendCommit,
 		verb,
 		mode,
 		selectionDelete.outcome,
 		selection,
 		escalated,
 		confirmDelete,
+		queryClient,
 	]);
 
 	const advance = useCallback(() => {

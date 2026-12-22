@@ -14,11 +14,14 @@ import {
 	Outlet,
 	RouterProvider,
 } from "@tanstack/react-router";
-import { createElement, type ReactNode } from "react";
+import { act, createElement, type ReactNode, useState } from "react";
 import { useDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useEscalatedActions } from "../../hooks/useEscalatedActions";
+import { STARRED } from "../../lib/collection-criteria";
 import type { TrashSource } from "../../lib/format";
+import { MailFreshnessProvider } from "../../lib/mail-freshness";
 import type { WizardSelectionMessage } from "../../lib/wizard-selection";
+import { useOpenThreadPath } from "../../routing";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
 	makeAccount,
@@ -27,6 +30,8 @@ import {
 	makeThreadMessage,
 } from "../../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../../test-support/http";
+import { ComposeProvider } from "../compose/ComposeProvider";
+import { CollectionPane } from "./CollectionPane";
 import {
 	SelectionWizardHost,
 	type SelectionWizardHostProps,
@@ -37,6 +42,8 @@ import {
 const INBOX = "mbx-inbox";
 const TRASH = "mbx-trash";
 const ACCOUNT = "acc-1";
+const OTHER_ACCOUNT = "acc-2";
+const OTHER_TRASH = "mbx-trash-2";
 
 let dom: DomHarness | undefined;
 let http: HttpMock | undefined;
@@ -48,26 +55,52 @@ afterEach(() => {
 	http = undefined;
 });
 
-const configWith = (source: TrashSource) => ({
-	accounts: [
-		makeAccount({
-			accountId: ACCOUNT,
-			folderAppointments: [{ role: "Trash", mailboxId: TRASH, source }],
-		}),
-	],
-});
-
 /** A server whose Trash becomes the user's own choice once they appoint it. */
 const mount = (element: ReactNode, trash: TrashSource = "Appointed") => {
-	let source = trash;
+	const appointed = new Set<string>();
+	const config = () => ({
+		accounts: [
+			[ACCOUNT, TRASH],
+			[OTHER_ACCOUNT, OTHER_TRASH],
+		].map(([accountId, mailboxId]) =>
+			makeAccount({
+				accountId,
+				folderAppointments: [
+					{
+						role: "Trash",
+						mailboxId,
+						source: appointed.has(accountId) ? "Appointed" : trash,
+					},
+				],
+			}),
+		),
+	});
 	http = mockFetch((call) => {
-		if (call.path.endsWith("/config")) return configWith(source);
+		if (call.path.endsWith("/config")) return config();
 		if (call.path.endsWith("/sidebar"))
 			return makeSidebar([
 				makeMailbox({ mailboxId: INBOX, fullPath: "INBOX" }),
 				makeMailbox({ mailboxId: TRASH, fullPath: "Prullenbak" }),
+				makeMailbox({
+					mailboxId: OTHER_TRASH,
+					accountId: OTHER_ACCOUNT,
+					fullPath: "Papierkorb",
+				}),
 			]);
-		if (call.method === "PUT") source = "Appointed";
+		if (call.method === "PUT")
+			appointed.add(
+				call.path.includes(OTHER_ACCOUNT) ? OTHER_ACCOUNT : ACCOUNT,
+			);
+		if (call.path === "/threads")
+			return {
+				items: [
+					makeThreadMessage({
+						messageId: "m1",
+						mailboxId: TRASH,
+						hasStars: true,
+					}),
+				],
+			};
 		if (call.path.includes("/search")) {
 			const lastPage = call.url.includes("continuationToken=");
 			return {
@@ -86,7 +119,7 @@ const mount = (element: ReactNode, trash: TrashSource = "Appointed") => {
 	dom = mounted;
 	mounted.queryClient.setQueryData(
 		configOperationsGetConfigQueryKey(),
-		configWith(source),
+		config(),
 	);
 	mounted.renderApp(element);
 	return mounted;
@@ -111,10 +144,10 @@ const deletes = async (mounted: DomHarness, count: number) => {
 	return http?.to("/messages/delete").map((call) => call.body);
 };
 
-const target = (id: string, mailboxId: string) => ({
+const target = (id: string, mailboxId: string, accountId = ACCOUNT) => ({
 	id,
 	mailboxId,
-	accountId: ACCOUNT,
+	accountId,
 });
 
 /** A control with no dialog of its own, over the folder being read. */
@@ -197,8 +230,65 @@ describe("deleting one message or conversation", () => {
 	});
 });
 
-const ticked = (id: string, mailboxId: string): WizardSelectionMessage => ({
-	...target(id, mailboxId),
+describe("deleting the row under the cursor in a list", () => {
+	it("erases a Starred row that is in Trash once its own dialog is confirmed", async () => {
+		const root = createRootRoute({
+			component: () =>
+				createElement(MailFreshnessProvider, {
+					accounts: [],
+					// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test, and createElement's variadic children do not satisfy a required prop
+					children: createElement(ComposeProvider, null, createElement(Outlet)),
+				}),
+		});
+		const mail = createRoute({
+			getParentRoute: () => root,
+			path: "/mail",
+			validateSearch: (search: Record<string, unknown>) => search,
+			component: Outlet,
+		});
+		const flagged = createRoute({
+			getParentRoute: () => mail,
+			path: "/flagged",
+			component: () =>
+				createElement(CollectionPane, {
+					collection: STARRED,
+					title: "Starred",
+					thread: useOpenThreadPath(),
+					// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test, and createElement's variadic children do not satisfy a required prop
+					children: createElement(CollectionPane.List),
+				}),
+		});
+		const router = createRouter({
+			routeTree: root.addChildren([mail.addChildren([flagged])]),
+			history: createMemoryHistory({ initialEntries: ["/mail/flagged"] }),
+		});
+		await router.load();
+		const mounted = mount(createElement(RouterProvider, { router }));
+		const row = () => mounted.query('[data-message-id="m1"]');
+		await mounted.waitFor(() => row() !== null, "the starred row");
+
+		mounted.dispatch(
+			row() as HTMLElement,
+			new window.FocusEvent("focusin", { bubbles: true }),
+		);
+		mounted.dispatch(
+			window,
+			new window.KeyboardEvent("keydown", { key: "#", bubbles: true }),
+		);
+		await press(mounted, "Delete permanently");
+
+		assert.deepEqual(await deletes(mounted, 1), [
+			{ messageIds: ["m1"], permanent: true },
+		]);
+	});
+});
+
+const ticked = (
+	id: string,
+	mailboxId: string,
+	accountId = ACCOUNT,
+): WizardSelectionMessage => ({
+	...target(id, mailboxId, accountId),
 	isRead: true,
 	sender: "Alice",
 	email: "a@example.com",
@@ -208,6 +298,7 @@ const ticked = (id: string, mailboxId: string): WizardSelectionMessage => ({
 
 const mountWizard = async (
 	useProps: () => Pick<SelectionWizardHostProps, "selection" | "escalated">,
+	trash?: TrashSource,
 ): Promise<DomHarness> => {
 	const root = createRootRoute({ component: Outlet });
 	const mail = createRoute({
@@ -228,7 +319,7 @@ const mountWizard = async (
 		history: createMemoryHistory({ initialEntries: ["/mail?wizard=match"] }),
 	});
 	await router.load();
-	return mount(createElement(RouterProvider, { router }));
+	return mount(createElement(RouterProvider, { router }), trash);
 };
 
 describe("deleting through the selection wizard", () => {
@@ -244,6 +335,48 @@ describe("deleting through the selection wizard", () => {
 		assert.deepEqual(await deletes(mounted, 2), [
 			{ messageIds: ["m1"], permanent: true },
 			{ messageIds: ["m2"] },
+		]);
+	});
+
+	it("leaves out a row another client moved while the dialog was open", async () => {
+		let refresh = (_rows: WizardSelectionMessage[]) => {};
+		const mounted = await mountWizard(() => {
+			const [selection, setSelection] = useState([
+				ticked("m1", TRASH),
+				ticked("moved-in", INBOX),
+				ticked("moved-out", TRASH),
+			]);
+			refresh = setSelection;
+			return { selection };
+		});
+
+		await press(mounted, "Continue");
+		await press(mounted, "Delete");
+		act(() => refresh([ticked("m1", TRASH), ticked("moved-in", TRASH)]));
+		await press(mounted, "Delete permanently");
+
+		assert.deepEqual(await deletes(mounted, 1), [
+			{ messageIds: ["m1"], permanent: true },
+		]);
+	});
+
+	it("has every account's guessed Trash confirmed before it erases", async () => {
+		const selection = [
+			ticked("m1", TRASH),
+			ticked("m2", OTHER_TRASH, OTHER_ACCOUNT),
+		];
+		const mounted = await mountWizard(() => ({ selection }), "Proposed");
+
+		await press(mounted, "Continue");
+		await press(mounted, "Delete");
+		await press(mounted, "Confirm the folder");
+		await press(mounted, "Set as Trash and delete 2 messages");
+		await press(mounted, "Confirm the folder");
+		await press(mounted, "Set as Trash and delete 2 messages");
+
+		assert.deepEqual(await deletes(mounted, 2), [
+			{ messageIds: ["m1"], permanent: true },
+			{ messageIds: ["m2"], permanent: true },
 		]);
 	});
 
