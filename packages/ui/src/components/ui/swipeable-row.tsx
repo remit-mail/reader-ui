@@ -28,7 +28,10 @@ export function SwipeableRow({
   trailing?: SwipeAction
   children: ReactNode
 }) {
-  const [offset, setOffset] = useState(0)
+  const [swiped, setSwiped] = useState(0)
+  // An action that goes away, such as in selection mode, closes the row over it.
+  const within = (x: number) => Math.min(leading ? ACTION_PX : 0, Math.max(trailing ? -ACTION_PX : 0, x))
+  const offset = within(swiped)
   const [dragging, setDragging] = useState(false)
   // A drag ends in a click on the row; that click must not open it.
   const dragged = useRef(false)
@@ -40,9 +43,9 @@ export function SwipeableRow({
         return memo
       }
       dragged.current = true
-      const x = Math.min(leading ? ACTION_PX : 0, Math.max(trailing ? -ACTION_PX : 0, memo + mx))
+      const x = within(memo + mx)
       setDragging(active)
-      setOffset(active ? x : Math.abs(x) > ACTION_PX / 2 ? Math.sign(x) * ACTION_PX : 0)
+      setSwiped(active ? x : Math.abs(x) > ACTION_PX / 2 ? Math.sign(x) * ACTION_PX : 0)
       return memo
     },
     // Without pointer capture, a tap still clicks the button under the finger. The arrow
@@ -64,7 +67,7 @@ export function SwipeableRow({
             action.destructive ? "tint [--c:var(--fabric-bad)]" : "tint [--c:var(--fabric-accent)]"
           )}
           onClick={() => {
-            setOffset(0)
+            setSwiped(0)
             action.onAct()
           }}
         >
@@ -81,7 +84,7 @@ export function SwipeableRow({
           dragged.current = false
           event.preventDefault()
           event.stopPropagation()
-          setOffset(0)
+          setSwiped(0)
         }}
       >
         {children}
