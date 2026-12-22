@@ -5,7 +5,7 @@ The remit reader user interface: `@remit/ui` (components), `@remit/web-client` (
 ## Rules
 
 - TypeScript only. No Python.
-- npm workspaces with one lockfile at the root. Node 24 (`.nvmrc`). Every dependency is an exact version.
+- npm workspaces with one lockfile at the root. Node 26 (`.nvmrc`). Every dependency is an exact version.
 - Biome formats and lints. Run `npm run fix` before every commit.
 - Branch from `origin/main`, run `npm run ci` before pushing, and open a pull request with a conventional title under 72 characters and a four-line body. Squash merge it once `ci` is green. The repository is private on the free plan, which offers no branch protection and no auto-merge, so nothing but this rule keeps a red pull request out of `main`.
 - CI runs the parts of `npm run ci` as parallel jobs, with the web-client suite in four shards. The `ci` job passes only when every one of them passed.
