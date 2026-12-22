@@ -8,7 +8,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { OFFLINE_ERROR_EVENT } from "../../lib/offline-error";
-import { bannerWayOut, ErrorBannerContext } from "./error-banner-context";
+import { bannerReportHref, ErrorBannerContext } from "./error-banner-context";
 import {
 	appendBanner,
 	buildEntry,
@@ -26,9 +26,9 @@ export const ErrorBannerProvider = ({ children }: { children: ReactNode }) => {
 
 	const pushError = useCallback((input: PushErrorInput): string => {
 		const entry = buildEntry(
-			{ ...input, action: bannerWayOut(input) },
+			input,
 			`banner-${pushed++}`,
-			Date.now(),
+			bannerReportHref(input),
 		);
 		setErrors((current) => appendBanner(current, entry));
 		return entry.id;

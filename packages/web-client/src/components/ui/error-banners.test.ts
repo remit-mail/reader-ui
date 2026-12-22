@@ -15,7 +15,6 @@ const make = (
 	severity: "error",
 	title: "default",
 	detail: undefined,
-	createdAt: 0,
 	...overrides,
 });
 
@@ -64,10 +63,7 @@ describe("appendBanner", () => {
 	test("caps the stack at 5 by dropping the oldest", () => {
 		let stack: PageBannerEntry[] = [];
 		for (let i = 0; i < 7; i++) {
-			stack = appendBanner(
-				stack,
-				make({ id: `${i}`, title: `t${i}`, createdAt: i }),
-			);
+			stack = appendBanner(stack, make({ id: `${i}`, title: `t${i}` }));
 		}
 		assert.equal(stack.length, 5);
 		assert.deepStrictEqual(

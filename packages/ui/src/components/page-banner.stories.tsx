@@ -31,9 +31,9 @@ function Page({ entries: initial }: { entries: PageBannerEntry[] }) {
 }
 
 const banner = (
-	entry: Omit<PageBannerEntry, "id" | "createdAt">,
+	entry: Omit<PageBannerEntry, "id">,
 ): { entries: PageBannerEntry[] } => ({
-	entries: [{ id: entry.title, createdAt: 0, ...entry }],
+	entries: [{ id: entry.title, ...entry }],
 });
 
 const meta: Meta<typeof Page> = {
@@ -55,7 +55,7 @@ export const Failed: Story = {
 		severity: "error",
 		title: "Couldn't move message",
 		detail: "Connection reset by peer",
-		action: { kind: "link", label: "Report an issue", href: REPORT_URL },
+		reportHref: REPORT_URL,
 	}),
 };
 
@@ -64,7 +64,7 @@ export const NoDetail: Story = {
 	args: banner({
 		severity: "error",
 		title: "Couldn't move message",
-		action: { kind: "link", label: "Report an issue", href: REPORT_URL },
+		reportHref: REPORT_URL,
 	}),
 };
 
@@ -79,7 +79,7 @@ export const NoJunkFolder: Story = {
 		title: "Couldn't report this message as spam",
 		detail:
 			"This account has no Junk folder. Create one named Junk or Spam in your mail provider, then report this message again.",
-		action: { kind: "link", label: "Report an issue", href: REPORT_URL },
+		reportHref: REPORT_URL,
 	}),
 };
 
@@ -92,7 +92,7 @@ export const ReportSpamFailed: Story = {
 		severity: "error",
 		title: "Couldn't report this message as spam",
 		detail: "The mail server did not answer.",
-		action: { kind: "link", label: "Report an issue", href: REPORT_URL },
+		reportHref: REPORT_URL,
 	}),
 };
 
@@ -106,7 +106,7 @@ export const CheckAgainRetryable: Story = {
 		title: "Couldn't check this message again",
 		detail:
 			"Quarterly report: a move is still settling. Remit will retry it once the move lands.",
-		action: { kind: "link", label: "Report an issue", href: REPORT_URL },
+		reportHref: REPORT_URL,
 		onRetry: () => undefined,
 	}),
 };
@@ -155,7 +155,7 @@ export const PlacementInFlight: Story = {
 		title: "Couldn't delete this message yet",
 		detail:
 			"It is still being moved on the mail server. Try again in a moment.",
-		action: { kind: "link", label: "Report an issue", href: REPORT_URL },
+		reportHref: REPORT_URL,
 	}),
 };
 
@@ -169,7 +169,7 @@ export const PlacementUnverified: Story = {
 		title: "Couldn't delete 4 messages yet",
 		detail:
 			"An earlier move never finished, so where this message sits is unknown. Sync the folder, then delete it again.",
-		action: { kind: "link", label: "Report an issue", href: REPORT_URL },
+		reportHref: REPORT_URL,
 	}),
 };
 
@@ -197,15 +197,13 @@ export const Several: Story = {
 				severity: "error",
 				title: "Couldn't move message",
 				detail: "Connection reset by peer",
-				action: { kind: "link", label: "Report an issue", href: REPORT_URL },
-				createdAt: 0,
+				reportHref: REPORT_URL,
 			},
 			{
 				id: "b",
 				severity: "warning",
 				title: "Draft saved locally",
 				detail: "The server did not answer, so this draft is not uploaded.",
-				createdAt: 1,
 			},
 		],
 	},

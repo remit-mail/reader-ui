@@ -105,7 +105,7 @@ export const dismissBanner = (
 export const buildEntry = (
 	input: PushErrorInput,
 	id: string,
-	now: number,
+	reportHref: string | undefined,
 ): PageBannerEntry => ({
 	id,
 	severity: input.severity ?? "error",
@@ -113,5 +113,5 @@ export const buildEntry = (
 	detail: input.detail,
 	action: input.action,
 	onRetry: input.onRetry,
-	createdAt: now,
+	reportHref,
 });

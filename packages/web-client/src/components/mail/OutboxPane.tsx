@@ -529,63 +529,15 @@ function OutboxReading() {
  * Mount in the `list` slot of `AppShellSlotted` on single-pane tiers.
  */
 function OutboxPhone() {
-	const {
-		messages,
-		hasQuery,
-		unsupportedQuery,
-		isLoading,
-		selectedMessageId,
-		selectedMessage,
-		onOpenMessage,
-		onCloseMessage,
-	} = useOutboxPane();
-	const listRef = useRef<HTMLDivElement>(null);
-	useRovingFocus({ containerRef: listRef, itemSelector: LIST_ROW_SELECTOR });
+	const { isLoading, selectedMessage, onCloseMessage } = useOutboxPane();
 
-	if (isLoading) {
-		return (
-			<div className="flex h-full items-center justify-center bg-background">
-				<span className="text-muted-foreground">Loading...</span>
-			</div>
-		);
-	}
-
-	if (selectedMessage) {
+	if (selectedMessage && !isLoading) {
 		return (
 			<OutboxMessageDetail message={selectedMessage} onBack={onCloseMessage} />
 		);
 	}
 
-	if (messages.length === 0) {
-		return (
-			<Empty className="h-full">
-				<EmptyHeader>
-					<EmptyMedia variant="icon">
-						<Inbox />
-					</EmptyMedia>
-					<EmptyTitle>
-						{outboxEmptyMessage(hasQuery, unsupportedQuery)}
-					</EmptyTitle>
-				</EmptyHeader>
-			</Empty>
-		);
-	}
-
-	return (
-		<div className="h-full flex flex-col bg-background">
-			<OutboxListHeader count={messages.length} />
-			<div ref={listRef} className="flex-1 overflow-y-auto">
-				{messages.map((message) => (
-					<OutboxMessageRow
-						key={message.outboxMessageId}
-						message={message}
-						isSelected={selectedMessageId === message.outboxMessageId}
-						onSelect={() => onOpenMessage(message.outboxMessageId)}
-					/>
-				))}
-			</div>
-		</div>
-	);
+	return <OutboxList />;
 }
 
 /* ------------------------------------------------------------------ */

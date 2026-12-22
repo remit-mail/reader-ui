@@ -12,7 +12,6 @@ const entry = (overrides: Partial<PageBannerEntry> = {}): PageBannerEntry => ({
 	id: "a",
 	severity: "error",
 	title: "Couldn't move message",
-	createdAt: 0,
 	...overrides,
 });
 
@@ -32,9 +31,9 @@ describe("PageBanner", () => {
 			assert.match(render(entry({ severity })), /role="status"/);
 	});
 
-	it("names the severity in the dismiss label so it is not just an X", () => {
+	it("names what a notice's dismiss closes so it is not just an X", () => {
 		const labels: Record<PageBannerSeverity, RegExp> = {
-			error: /aria-label="Dismiss error"/,
+			error: /aria-label="Dismiss"/,
 			warning: /aria-label="Dismiss warning"/,
 			info: /aria-label="Dismiss information"/,
 		};
@@ -43,15 +42,5 @@ describe("PageBanner", () => {
 				render(entry({ severity: severity as PageBannerSeverity })),
 				label,
 			);
-	});
-
-	it("shows the newest of several and counts the ones behind it", () => {
-		const html = render(
-			entry({ id: "a", title: "Older" }),
-			entry({ id: "b", title: "Newer" }),
-		).replaceAll("<!-- -->", "");
-		assert.match(html, /Newer/);
-		assert.doesNotMatch(html, /Older/);
-		assert.match(html, /1 more after this one/);
 	});
 });

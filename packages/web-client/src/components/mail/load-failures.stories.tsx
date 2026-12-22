@@ -33,7 +33,10 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const retryRecovers =
-	(title: string): Story["play"] =>
+	(
+		title: string,
+		recovered: (page: ReturnType<typeof within>) => Promise<HTMLElement>,
+	): Story["play"] =>
 	async ({ canvasElement }) => {
 		const page = within(canvasElement);
 		const alert = (await page.findByText(title, {}, routeLoad)).closest(
@@ -42,9 +45,7 @@ const retryRecovers =
 		await expect(alert).toBeVisible();
 		reachable = true;
 		await userEvent.click(within(alert).getByRole("button", { name: "Retry" }));
-		await expect(
-			(await page.findAllByText("Q3 planning", {}, routeLoad))[0],
-		).toBeVisible();
+		await expect(await recovered(page)).toBeVisible();
 		await expect(page.queryByText(title)).toBeNull();
 	};
 
@@ -60,7 +61,9 @@ export const List: Story = {
 export const ListRecovers: Story = {
 	...List,
 	tags: ["!dev"],
-	play: retryRecovers("Couldn't load messages"),
+	play: retryRecovers("Couldn't load messages", (page) =>
+		page.findByText("Q3 planning", {}, routeLoad),
+	),
 };
 
 export const Conversation: Story = {
@@ -78,7 +81,11 @@ export const Conversation: Story = {
 export const ConversationRecovers: Story = {
 	...Conversation,
 	tags: ["!dev"],
-	play: retryRecovers("Couldn't load this conversation"),
+	play: retryRecovers("Couldn't load this conversation", async (page) =>
+		within(
+			await page.findByTestId("conversation-messages", {}, routeLoad),
+		).findByText("Ada Lovelace"),
+	),
 };
 
 export const Account: Story = {
