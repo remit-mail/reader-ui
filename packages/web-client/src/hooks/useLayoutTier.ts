@@ -8,11 +8,9 @@ import {
  * Responsive layout tiers for the mail shell:
  *   - `phone`   (< 768px)        single pane: list → reading swaps in place.
  *   - `tablet`  (768–1023px, or any width on a touch screen held upright)
- *                                single pane, nav rail is drawer-backed.
+ *                                single pane, folders in a sheet.
  *   - `desktop` (>= 1024px, not portrait-on-touch)
- *                                full four-pane shell (nav · list · reading · pane 4).
- *
- * Pane 4 (intelligence) is desktop-only; `useIsDesktop` stays the pane-4 gate.
+ *                                sidebar, list and open message.
  */
 export type LayoutTier = "phone" | "tablet" | "desktop";
 
@@ -38,7 +36,7 @@ export const resolveLayoutTier = ({
 
 /**
  * Whether the mail shell shows a SINGLE pane (no reading pane) at this tier.
- * AppShellSlotted mounts the reading pane only at desktop, so both phone AND
+ * The open message sits beside the list only at desktop, so both phone AND
  * tablet are single-pane: the one pane swaps in place between the list, an
  * open thread, and the compose surface. Compose therefore must mount via the
  * single-pane view at tablet too — keying the pane choice off "phone" alone

@@ -188,7 +188,7 @@ try {
 			'window.pwaTest = { dirty: false, version: __APP_SHA__, loadProbe: () => import("./lazy-probe") };',
 			'window.addEventListener("pageshow", event => { window.pwaTest.restored = event.persisted; });',
 			"registerUpdateBlocker(() => window.pwaTest.dirty);",
-			'sessionStorage.setItem("pwa-loads", String(Number(sessionStorage.getItem("pwa-loads") ?? 0) + 1));',
+			'try { sessionStorage.setItem("pwa-loads", String(Number(sessionStorage.getItem("pwa-loads") ?? 0) + 1)); } catch {}',
 			"",
 			'const offline = localStorage.getItem("pwa-offline-test") === "yes";',
 			'const cognito = localStorage.getItem("pwa-auth") === "cognito";',

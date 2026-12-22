@@ -3,7 +3,7 @@ import { type FC, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { OfflineChoice } from "./offline-choice";
 import type { OfflineRuntime } from "./offline-runtime";
-import { isAppNavigation } from "./pwa-protocol";
+import { isAppPath } from "./pwa-protocol";
 
 export const OfflineProvider = ({
 	runtime,
@@ -24,7 +24,7 @@ export const OfflineProvider = ({
 				onRemove={() => runtime.removeDownloadsAndReload()}
 			/>
 		);
-	return isAppNavigation(new URL(window.location.href)) ? (
+	return isAppPath(window.location.pathname) ? (
 		children
 	) : (
 		<Gate>{children}</Gate>

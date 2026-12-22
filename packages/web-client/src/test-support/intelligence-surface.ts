@@ -1,11 +1,4 @@
-/**
- * What every intelligence-surface spec needs to poke one: the message the
- * reading pane reads its headers from, the settle the router and the query
- * client both need, and the drawer as the DOM names it.
- *
- * The thread row itself is each spec's own, because the DKIM mismatch that
- * raises the authenticity banner also raises the rail wherever the rail fits.
- */
+/** What the intelligence specs share: the open message, a settle and the panel. */
 
 import type { DomHarness } from "./dom";
 
@@ -37,6 +30,6 @@ export const settle = async (mounted: DomHarness): Promise<void> => {
 	await mounted.flush();
 };
 
-/** The intelligence drawer, by the role and label it publishes. */
+/** The intelligence panel, by the role and label it publishes. */
 export const intelligenceDrawer = (mounted: DomHarness): HTMLElement | null =>
 	mounted.query('[role="dialog"][aria-label="Message details"]');

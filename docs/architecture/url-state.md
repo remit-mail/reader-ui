@@ -10,15 +10,15 @@ Which list, which thread, which message, which surface. A path matches one thing
 
 `q`, filters, the wizard step (`wizard` / `wizardFrom`), and the text a reply opens on (`body`), which the address drops once the first autosave holds it in the draft. Test: if this changed and the mounted component set stayed identical, it is query.
 
-## R3. Fragment: panel and pane visibility, nothing else
+## R3. Fragment: the open panel, nothing else
 
-No identity, no payload, no selection, no focus target. A closed literal union.
+No identity, no payload, no selection, no focus target. A closed literal union: `intelligence`, `nav` or `shortcuts`.
 
-A pane and an overlay are not alternatives, so the fragment names the set that is up, comma-separated in the union's own order: `#intelligence,shortcuts`. The intelligence rail is a pane in the shell's row; the nav slide-over and the shortcuts sheet cover it, and a sheet opening must never unmount the pane underneath it. Two overlays cannot both be up, because the second hides the first.
+The fragment names one panel, because every panel lies over the page and the second would cover the first. Anything else in the fragment opens nothing.
 
-Panels are written by `replace`: chrome over the current view is not a place, so Back belongs to the message the reader came from. A navigation drops the fragment unless the destination asks for it, which is the distinction between a pane a reader takes with them and an overlay that going somewhere dismisses: `NavLink` and the thread-open calls carry the panes, the slide-over and the sheet are left behind, and the search mirror keeps everything because a query does not leave the view.
+Panels are written by `replace`: a panel over the current view is not a place, so Back belongs to the message the reader came from. A navigation drops the fragment, since going somewhere dismisses what lay over the page left behind. The search mirror keeps it, because a query does not leave the view.
 
-A device preference may seed a panel, never own it. The address decides whenever it names anything at all, and the preference speaks only where the address is silent (`resolveRailOpen`) — otherwise a shared link arrives and the recipient's own preference overwrites the panel it was sent to show. One thing outranks the address: a panel raised for the message on screen, which is not URL state at all under R6 and answers first, because a link naming other panels must not suppress what the reader is being shown about what is in front of them (#778).
+How wide a pane is and whether the sidebar is folded are device preferences. They live in local storage and never in the address.
 
 ## R4. One owner per fact
 
@@ -32,7 +32,7 @@ Anything mutually exclusive is a path segment, because sibling routes cannot bot
 
 A modal carrying a transient selection never goes in the fragment: `#confirm-delete` reloads into "Move 12 messages to Trash" with an empty selection. Test: if the overlay's own copy is computed from in-memory data, it is not URL state at any tier.
 
-Qualifies for the fragment: the intelligence rail, the nav slide-over and the shortcuts sheet, which the union names, and the filter sheet's open/closed state (its values are query) once something reads it — a name in the union with no renderer behind it is a panel that opens nothing. Does not qualify: the rail raised for one message by a DKIM mismatch or the authenticity banner's "Why?", whose whole copy comes from that message and which the message raises again on a cold load (#778); the bulk-delete confirm, the move picker, row action menus, the selection wizard's selection, the self-update overlay, the fatal-error and quarantine dialogs, the delete-account, folder and label confirms, and the compose discard confirm.
+Qualifies for the fragment: the message details, the folder or calendar sheet and the shortcuts sheet, which the union names, and the filter sheet's open/closed state (its values are query) once something reads it — a name in the union with no renderer behind it is a panel that opens nothing. Does not qualify: the bulk-delete confirm, the move picker, row action menus, the selection wizard's selection, the self-update overlay, the fatal-error and quarantine dialogs, the delete-account, folder and label confirms, and the compose discard confirm.
 
 ## R7. One schema
 
@@ -44,7 +44,7 @@ Any JSON in the URL validates against the same zod schema its domain already use
 
 Lists are `inbox`, `flagged`, `outbox`, `label/<labelId>` and `<mailboxId>`. Mailbox ids are UUIDs and TanStack matches literals first, so there is no collision. `inbox` is the unified inbox, and an old `/mail/brief` address redirects to the same place under `/mail/inbox`. A label is one list across every account, so it is a path segment like a mailbox rather than a query param, and search inside it sends `labelId` with `query` to the same listing.
 
-Each list is a layout route whose component renders the list plus `AppShellSlotted` with `reading={<Outlet/>}`. The detail surface is a child route of the list it was opened from, so co-location comes from the router.
+Each list is a layout route whose component renders `MailShell`: the list, and `reading={<Outlet/>}` beside it. The detail surface is a child route of the list it was opened from, so co-location comes from the router.
 
 ```
 /mail                                     redirect to /mail/inbox

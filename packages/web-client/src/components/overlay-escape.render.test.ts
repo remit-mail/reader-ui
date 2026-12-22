@@ -18,7 +18,6 @@ import {
 } from "@remit/ui";
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { Drawer } from "./layout/Drawer";
 
 let root: Root;
 let container: HTMLElement;
@@ -58,22 +57,6 @@ const assertScoped = (closed: number) => {
 };
 
 describe("Escape is scoped to the overlay it lands on (#958)", () => {
-	it("Drawer closes and swallows the key", () => {
-		let closed = 0;
-		render(
-			createElement(Drawer, {
-				isOpen: true,
-				onClose: () => closed++,
-				// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test, and createElement's variadic children do not satisfy a required prop
-				children: createElement("button", { type: "button" }, "Inbox"),
-			}),
-		);
-
-		press("Escape");
-
-		assertScoped(closed);
-	});
-
 	it("KeyboardShortcutsPanel closes and swallows the key", () => {
 		let closed = 0;
 		render(

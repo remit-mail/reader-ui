@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createRouter, type RouterHistory } from "@tanstack/react-router";
-import { AppShellSkeleton } from "./components/layout/AppShellSkeleton";
+import { ListRowsSkeleton } from "./components/layout/AppShellSkeleton";
 import { setRouteSource } from "./lib/client-error-beacon";
 import { recordRoute } from "./lib/route-breadcrumbs";
 import { stringifySearch } from "./lib/search-params";
@@ -38,7 +38,10 @@ export const createAppRouter = (
 		// and so paints no skeleton at all, and below the point where a stale list
 		// invites a click. Once shown it stays 300ms, so a transition that settles
 		// just after the threshold does not strobe.
-		defaultPendingComponent: AppShellSkeleton,
+		//
+		// The sidebar stays up around a list that is arriving, so only `/mail` and
+		// `/calendar` themselves stand in for the whole shell.
+		defaultPendingComponent: ListRowsSkeleton,
 		defaultPendingMs: 200,
 		defaultPendingMinMs: 300,
 	});

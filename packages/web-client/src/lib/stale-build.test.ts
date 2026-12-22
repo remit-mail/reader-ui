@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-	reloadOnceForChunkFailure,
-	STALE_BUILD_RELOAD_KEY_PREFIX,
-} from "./stale-build";
+import { STALE_BUILD_RELOAD_KEY_PREFIX } from "./session-storage";
+import { reloadOnceForChunkFailure } from "./stale-build";
 
 const memoryGuard = (): Pick<Storage, "getItem" | "setItem"> => {
 	const store = new Map<string, string>();

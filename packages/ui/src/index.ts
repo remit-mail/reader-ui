@@ -43,51 +43,44 @@ export {
 	type EnvelopeAddress,
 } from "./components/address-display.js";
 export { AddressTag, type AddressTagProps } from "./components/address-tag.js";
-export { AppChrome, type AppChromeProps } from "./components/app-chrome.js";
 export {
 	AppPasswordHint,
 	type AppPasswordHintProps,
 } from "./components/app-password-hint.js";
 export {
-	type AppShellLayoutContext,
-	AppShellSlotted,
-	type AppShellSlottedProps,
-	useAppShellLayout,
-} from "./components/app-shell-slotted.js";
-export {
+	AppShell,
 	type AppShellProps,
-	type Density,
-	INTELLIGENCE_MIN_WIDTH,
-	type MessageListKeyboard,
-	type MessageListSelection,
-	type NarrowView,
-	type NavAccount,
-	type NavAccountStatus,
-	type NavLabel,
-	type NavLinkComponent,
-	type NavLinkRenderProps,
-	type NavMailbox,
-	type NavMailboxNote,
-	type NavMailboxRole,
-	type PaneLayout,
-	READING_PANE_MIN_WIDTH,
-	resolvePaneLayout,
-	type ThreadData,
-	type ThreadMessageData,
-	type ThreadRowData,
-	type ThreadRowSpam,
-	type ThreadSection,
-	type TouchSeed,
-	useContainerWidth,
+	AppSidebar,
+	type AppSidebarProps,
+	SidebarItem,
+	type SidebarItemProps,
+	useSidebarCollapsed,
+} from "./components/app-shell.js";
+export type {
+	Density,
+	MessageListKeyboard,
+	MessageListSelection,
+	NavAccount,
+	NavAccountStatus,
+	NavLabel,
+	NavLinkComponent,
+	NavLinkRenderProps,
+	NavMailbox,
+	NavMailboxNote,
+	NavMailboxRole,
+	ThreadData,
+	ThreadMessageData,
+	ThreadRowData,
+	ThreadRowSpam,
+	ThreadSection,
+	TouchSeed,
 } from "./components/app-shell-types.js";
 export {
-	AppBar,
 	type AppId,
 	type AppSwitcherProps,
 	type AppSwitchItem,
 	AppTabBar,
-} from "./components/app-switcher.js";
-export { AppTopBar, type AppTopBarProps } from "./components/app-top-bar.js";
+} from "./components/app-tab-bar.js";
 export {
 	type AttachmentDownloadState,
 	type AttachmentItem,
@@ -550,12 +543,10 @@ export {
 	MobileSearchView,
 	type MobileSearchViewProps,
 } from "./components/mobile-search-view.js";
-export { NavLinkSurface } from "./components/nav-link-surface.js";
 export {
 	NavSidebar,
 	type NavSidebarProps,
 } from "./components/nav-sidebar.js";
-export { NavToggleButton } from "./components/nav-toggle-button.js";
 export {
 	NewFolderAction,
 	type NewFolderActionProps,
@@ -586,7 +577,6 @@ export {
 	type PageBannerProps,
 	type PageBannerSeverity,
 } from "./components/page-banner.js";
-export { PaneHeader, type PaneHeaderProps } from "./components/pane-header.js";
 export {
 	PasswordInput,
 	type PasswordInputProps,
@@ -656,15 +646,6 @@ export {
 	type RescueSenderGroupRowProps,
 	senderGroupSelectionState,
 } from "./components/rescue-sender-group.js";
-export {
-	type PanelGroupProps,
-	type PanelProps,
-	type PanelResizeHandleProps,
-	ResizableHandle,
-	ResizablePanel,
-	ResizablePanelGroup,
-	WholePixelWidth,
-} from "./components/resizable.js";
 export { Badge, type BadgeProps } from "./components/reui/badge.js";
 export {
 	EMPTY_RICH_TEXT,
@@ -832,13 +813,8 @@ export {
 	type SettingsLayoutProps,
 	type SettingsNavItem,
 } from "./components/settings-screen.js";
+export { ThreeColumn } from "./components/shell/ThreeColumn.js";
 export { Wizard, type WizardStep } from "./components/shell/Wizard.js";
-export {
-	type ShellSearchScope,
-	ShellTopBar,
-	type ShellTopBarProps,
-	type ShellTopBarSearch,
-} from "./components/shell-top-bar.js";
 export { SidePanel, type SidePanelProps } from "./components/side-panel.js";
 export {
 	BASIC_CHECKS_ONLY,

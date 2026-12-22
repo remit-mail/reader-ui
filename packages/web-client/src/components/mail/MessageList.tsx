@@ -1283,7 +1283,7 @@ export const MessageList = ({
 				role="listbox"
 				aria-multiselectable
 				aria-label={listTitle}
-				className="flex-1 overflow-y-auto"
+				className="flex-1 overflow-y-auto px-2"
 			>
 				{/* Virtualizer scaffolding — presentational so the listbox sees the
 				    rows as its options rather than these positioning wrappers. */}
@@ -1301,7 +1301,7 @@ export const MessageList = ({
 								data-index={virtualRow.index}
 								ref={virtualizer.measureElement}
 								className={cn(
-									"absolute left-0 top-0 w-full border-b border-border",
+									"absolute left-0 top-0 w-full pb-0.5",
 									// A chunked/escalated delete keeps every targeted row
 									// checked, dimmed and untappable for the whole run (issue
 									// #92) — the number in the bar and the rows underneath

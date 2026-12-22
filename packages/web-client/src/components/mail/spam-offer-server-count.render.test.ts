@@ -165,7 +165,7 @@ const context = (): MailContextValue => ({
 	onSearchClearQuery: () => undefined,
 	intelligenceOpen: false,
 	onToggleIntelligence: () => undefined,
-	onRaiseIntelligence: () => undefined,
+	onOpenIntelligence: () => undefined,
 });
 
 function InboxLayout() {

@@ -1,32 +1,86 @@
-import { AppTabBar } from "@remit/ui";
+import {
+	AppShell,
+	AppSidebar,
+	AppTabBar,
+	SidebarItem,
+	useSidebarCollapsed,
+} from "@remit/ui";
+import { Settings } from "@remit/ui/icons";
 import type { ReactNode } from "react";
-import { useLayoutTier } from "../../hooks/useLayoutTier";
-import { useAppSwitch } from "../../routing";
+import { useIsDesktop } from "../../hooks/useMediaQuery";
+import { useWarningsAttention } from "../../hooks/useWarningsAttention";
+import { NavLink, useAppSwitch } from "../../routing";
+import { InstallApp } from "../install/InstallApp";
+import { NavIconBadge } from "../NavIconBadge";
 
 export interface AppFrameProps {
-	children: ReactNode;
+	/** What the open app lists under its entry in the desktop sidebar. */
+	places: ReactNode;
+	/** The desktop top bar's search and actions. */
+	topBar: ReactNode;
 	hideTabBar?: boolean;
+	children: ReactNode;
 }
 
 /**
- * On a phone, the tab bar under the content. Wide screens get their app bar
- * from the shell's own `appBar` slot, so the frame adds nothing there.
+ * What stays put around both apps: on desktop the sidebar and the top bar, and
+ * where one pane fills the screen the tab bar under it.
  */
-export function AppFrame({ children, hideTabBar = false }: AppFrameProps) {
-	const isPhone = useLayoutTier() === "phone";
+export function AppFrame({
+	places,
+	topBar,
+	hideTabBar = false,
+	children,
+}: AppFrameProps) {
+	const isDesktop = useIsDesktop();
 	const { items, active, switchTo } = useAppSwitch();
 
-	if (!isPhone) return <>{children}</>;
-
 	return (
-		<div
-			className="flex h-full w-full flex-col"
-			style={hideTabBar ? undefined : { ["--app-tab-bar" as string]: "3.5rem" }}
+		<AppShell
+			sidebar={
+				isDesktop && (
+					<AppSidebar
+						items={items}
+						active={active}
+						onNavigate={switchTo}
+						places={places}
+						footer={<SidebarFooter />}
+					/>
+				)
+			}
+			topBar={isDesktop && topBar}
+			tabBar={
+				!isDesktop &&
+				!hideTabBar && (
+					<AppTabBar items={items} active={active} onNavigate={switchTo} />
+				)
+			}
 		>
-			<div className="min-h-0 flex-1">{children}</div>
-			{!hideTabBar && (
-				<AppTabBar items={items} active={active} onNavigate={switchTo} />
-			)}
-		</div>
+			{children}
+		</AppShell>
+	);
+}
+
+function SidebarFooter() {
+	const collapsed = useSidebarCollapsed();
+	const attention = useWarningsAttention();
+	return (
+		<>
+			{!collapsed && <InstallApp />}
+			<SidebarItem
+				icon={
+					<NavIconBadge label={attention}>
+						<Settings aria-hidden="true" />
+					</NavIconBadge>
+				}
+				label="Settings"
+				render={
+					<NavLink
+						to="/settings/accounts"
+						aria-label={attention ? `Settings — ${attention}` : "Settings"}
+					/>
+				}
+			/>
+		</>
 	);
 }

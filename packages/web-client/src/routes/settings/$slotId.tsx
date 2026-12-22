@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SettingsPage } from "../../components/settings/SettingsPage";
-import { NavLink } from "../../routing/nav-link";
+import { inlineLink, NavLink } from "../../routing/nav-link";
 import { useSettingsSlots } from "../../settings-slots";
 
 export const Route = createFileRoute("/settings/$slotId")({
@@ -22,7 +22,7 @@ function SlotSettings() {
 			) : (
 				<div className="space-y-3 text-dense text-muted-foreground">
 					<p>This settings section doesn't exist.</p>
-					<NavLink to="/settings" variant="inline">
+					<NavLink to="/settings" className={inlineLink}>
 						Back to settings
 					</NavLink>
 				</div>

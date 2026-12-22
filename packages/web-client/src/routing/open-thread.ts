@@ -1,7 +1,6 @@
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
 import { useBrowsedList, useNavigateToBrowsedList } from "./browsed-list";
-import { useRetainOpenPanels } from "./fragment";
 
 /** The conversation a list has open, as the address states it. */
 export interface OpenThreadPath {
@@ -118,7 +117,6 @@ export function useOpenThread(): (
 	options?: OpenThreadOptions,
 ) => void {
 	const navigate = useNavigate();
-	const retainPanels = useRetainOpenPanels();
 	const { list, mailboxId: browsedMailboxId, labelId } = useBrowsedList();
 
 	return useCallback(
@@ -128,7 +126,6 @@ export function useOpenThread(): (
 				query === undefined ? prev : { ...prev, q: query || undefined };
 			const rest = {
 				search,
-				hash: retainPanels,
 				replace: options?.replace ?? false,
 			};
 			if (list === "flagged") {
@@ -162,7 +159,7 @@ export function useOpenThread(): (
 				...rest,
 			});
 		},
-		[navigate, retainPanels, list, browsedMailboxId, labelId],
+		[navigate, list, browsedMailboxId, labelId],
 	);
 }
 

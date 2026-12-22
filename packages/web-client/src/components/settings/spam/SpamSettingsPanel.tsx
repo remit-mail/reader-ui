@@ -36,7 +36,7 @@ import {
 	overviewDays,
 	spamOverviewSince,
 } from "../../../lib/spam-overview";
-import { NavLink } from "../../../routing";
+import { inlineLink, NavLink } from "../../../routing";
 
 const SECTION_TITLE =
 	"text-xs font-semibold uppercase tracking-wider text-faint";
@@ -242,6 +242,7 @@ function LatestSection() {
 						<NavLink
 							to="/mail/label/$labelId"
 							params={{ labelId: spamLabel.labelId }}
+							className={inlineLink}
 						>
 							Review all in Spam
 						</NavLink>
@@ -250,6 +251,7 @@ function LatestSection() {
 						<NavLink
 							to="/mail/label/$labelId"
 							params={{ labelId: phishingLabel.labelId }}
+							className={inlineLink}
 						>
 							Open Phishing
 						</NavLink>
@@ -286,7 +288,7 @@ function LatestSection() {
 												threadId: row.threadId,
 												messageId: row.messageId,
 											}}
-											className="text-foreground"
+											className={cn(inlineLink, "text-foreground")}
 										>
 											{row.subject ?? "(No subject)"}
 										</NavLink>
@@ -484,7 +486,7 @@ function SendersSection() {
 							search={{ group: group.group }}
 							className={cn(
 								buttonVariants({ variant: "secondary" }),
-								"min-h-11 hover:no-underline",
+								"min-h-11",
 							)}
 							aria-label={`Manage ${group.title}`}
 						>
