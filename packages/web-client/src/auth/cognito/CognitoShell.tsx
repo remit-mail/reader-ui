@@ -14,6 +14,10 @@ interface CognitoShellProps {
 	children: ReactNode;
 }
 
+/* Fabric's sans stack, spelled out because Amplify copies it into its own
+   variables, where `inherit` would pick up Amplify's default font. */
+const FONT = '"Inter Variable", ui-sans-serif, system-ui, sans-serif';
+
 const cssVar = (name: string): string => `var(${name})`;
 
 /* Fabric's semantic vars (tokens.css declares these on :root).
@@ -30,6 +34,7 @@ const CARD_FG = cssVar("--foreground");
 const PAGE_BG = cssVar("--muted");
 const MUTED_FG = cssVar("--muted-foreground");
 const BORDER = cssVar("--border");
+const INPUT_BORDER = cssVar("--input");
 
 const remitTheme = createTheme({
 	name: "remit",
@@ -68,8 +73,8 @@ const remitTheme = createTheme({
 		},
 		fonts: {
 			default: {
-				variable: { value: "inherit" },
-				static: { value: "inherit" },
+				variable: { value: FONT },
+				static: { value: FONT },
 			},
 		},
 		radii: {
@@ -136,7 +141,7 @@ const remitTheme = createTheme({
 			},
 			fieldcontrol: {
 				color: { value: CARD_FG },
-				borderColor: { value: BORDER },
+				borderColor: { value: INPUT_BORDER },
 				_focus: {
 					borderColor: { value: BRAND },
 					boxShadow: { value: `0 0 0 2px ${BRAND}` },

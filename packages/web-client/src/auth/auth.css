@@ -160,7 +160,7 @@
   padding-right: 0.875rem;
   border-width: 1px;
   border-style: solid;
-  border-color: var(--border);
+  border-color: var(--input);
   border-radius: 5px;
   background-color: var(--card);
   color: var(--foreground);
@@ -324,10 +324,10 @@
   background-color: transparent;
   border-left-width: 1px;
   border-left-style: solid;
-  border-left-color: var(--border);
-  border-top-color: var(--border);
-  border-right-color: var(--border);
-  border-bottom-color: var(--border);
+  border-left-color: var(--input);
+  border-top-color: var(--input);
+  border-right-color: var(--input);
+  border-bottom-color: var(--input);
   color: var(--muted-foreground);
   padding-left: 0.75rem;
   padding-right: 0.75rem;
