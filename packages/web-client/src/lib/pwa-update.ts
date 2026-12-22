@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { isCancelledError, type QueryClient } from "@tanstack/react-query";
 import { APP_BUILD_TIME, APP_SHA } from "./app-info";
 import { recordError } from "./console-errors";
 import {
@@ -13,8 +13,6 @@ import { noopTelemetry, type Telemetry } from "./telemetry";
 import { holdsTypedText, trackTypedText } from "./typed-text";
 
 const blockers = new Set<() => boolean>();
-// Retries a failed worker request with react-query's exponential backoff.
-const updates = new QueryClient();
 let prepared = false;
 let warningReported = false;
 let telemetry = noopTelemetry;
@@ -61,23 +59,16 @@ export const observeServerBuild = (
 	registration: Pick<ServiceWorkerRegistration, "update">,
 ): void => {
 	if (typeof commit === "string" && commit !== APP_SHA)
-		void updates
-			.fetchQuery({
-				queryKey: ["worker-update", commit],
-				queryFn: () => registration.update().then(() => true),
-				retry: 10,
-				gcTime: 0,
-			})
-			.catch(reportPwaWarning);
+		void registration.update().catch(reportPwaWarning);
 };
 
 export const installPwaUpdateCoordinator = (
-	pendingWrites: () => boolean,
+	queryClient: QueryClient,
 	sink: Telemetry = noopTelemetry,
 	signal?: AbortSignal,
 ): Promise<void> | undefined => {
 	telemetry = sink;
-	registerUpdateBlocker(pendingWrites);
+	registerUpdateBlocker(() => queryClient.isMutating() > 0);
 	registerUpdateBlocker(holdsTypedText);
 	trackTypedText(signal);
 	if (!("serviceWorker" in navigator)) return;
@@ -147,11 +138,25 @@ export const installPwaUpdateCoordinator = (
 		{ signal },
 	);
 	let serverBuild: unknown;
+	// A failed request backs off. Ten failed retries end it for that build.
 	const observe = () => {
-		if (registered) observeServerBuild(serverBuild, registered);
+		const registration = registered;
+		if (!registration || typeof serverBuild !== "string") return;
+		if (serverBuild === APP_SHA) return;
+		const queryKey = ["worker-update", serverBuild];
+		if (queryClient.getQueryState(queryKey)?.status === "error") return;
+		void queryClient
+			.fetchQuery({
+				queryKey,
+				queryFn: () => registration.update().then(() => true),
+				retry: 10,
+				staleTime: 0,
+				gcTime: Number.POSITIVE_INFINITY,
+			})
+			.catch((error) => {
+				if (!isCancelledError(error)) reportPwaWarning(error);
+			});
 	};
-	updates.mount();
-	signal?.addEventListener("abort", () => updates.unmount(), { once: true });
 	window.addEventListener(
 		"remit:server-build",
 		(event) => {

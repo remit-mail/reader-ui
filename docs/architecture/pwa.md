@@ -63,7 +63,7 @@ makes. Without the header the client reads `buildCommit` from a successful
 config response, which an open tab rarely asks for. The client requests
 `registration.update()` once for each new build it sees, and again when the user
 returns to a tab that is still behind. A failed request is retried up to ten times
-with exponential backoff. The chunk error handler requests a worker
+with exponential backoff, and then no more for that build. The chunk error handler requests a worker
 update through the same coordinator. Config requests bypass HTTP cache;
 a stored reading never participates in that comparison. The controlling
 worker reports its shell version so a stale document can recover safely even

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mock, test } from "node:test";
+import { afterEach, beforeEach, describe, mock, test } from "node:test";
+import { QueryClient } from "@tanstack/react-query";
 import { APP_SHA } from "./app-info";
 import { getRecentErrors } from "./console-errors";
 import { getCurrentFatalError } from "./fatal-error";
@@ -59,7 +60,7 @@ test("a rejected registration and updates report one warning without a fatal", a
 	const unload = new AbortController();
 	try {
 		installPwaUpdateCoordinator(
-			() => false,
+			new QueryClient(),
 			{ ...noopTelemetry, recordError: record },
 			unload.signal,
 		);
@@ -70,7 +71,7 @@ test("a rejected registration and updates report one warning without a fatal", a
 			},
 		}) as unknown as ServiceWorkerRegistration;
 		installPwaUpdateCoordinator(
-			() => false,
+			new QueryClient(),
 			{ ...noopTelemetry, recordError: record },
 			unload.signal,
 		);
@@ -97,42 +98,77 @@ test("a rejected registration and updates report one warning without a fatal", a
 	}
 });
 
-test("a tab asks once for each build the server names, and again when it is looked at", async () => {
+describe("a build the server names", () => {
 	const original = Object.getOwnPropertyDescriptor(navigator, "serviceWorker");
-	const update = mock.fn(async () => undefined);
-	Object.defineProperty(navigator, "serviceWorker", {
-		configurable: true,
-		value: Object.assign(new EventTarget(), {
-			register: async () => Object.assign(new EventTarget(), { update }),
-		}),
-	});
-	Object.defineProperty(document, "visibilityState", {
-		configurable: true,
-		value: "visible",
-	});
-	const unload = new AbortController();
+	const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
 	const serve = (detail: string) =>
 		window.dispatchEvent(new CustomEvent("remit:server-build", { detail }));
-	try {
+	const look = () => document.dispatchEvent(new Event("visibilitychange"));
+	let unload: AbortController;
+
+	const open = async (update: () => Promise<unknown>) => {
+		Object.defineProperty(navigator, "serviceWorker", {
+			configurable: true,
+			value: Object.assign(new EventTarget(), {
+				register: async () => Object.assign(new EventTarget(), { update }),
+			}),
+		});
+		const queryClient = new QueryClient();
 		await installPwaUpdateCoordinator(
-			() => false,
+			queryClient,
 			noopTelemetry,
 			unload.signal,
 		);
+		return queryClient;
+	};
+
+	beforeEach(() => {
+		unload = new AbortController();
+		Object.defineProperty(document, "visibilityState", {
+			configurable: true,
+			value: "visible",
+		});
+	});
+	afterEach(() => {
+		unload.abort();
+		Reflect.deleteProperty(document, "visibilityState");
+		if (original) Object.defineProperty(navigator, "serviceWorker", original);
+		else Reflect.deleteProperty(navigator, "serviceWorker");
+	});
+
+	test("is asked for once, and again when the tab is looked at", async () => {
+		const update = mock.fn(async () => undefined);
+		const queryClient = await open(update);
 		serve(APP_SHA);
 		assert.equal(update.mock.callCount(), 0);
 		serve("next-build");
 		serve("next-build");
 		assert.equal(update.mock.callCount(), 1);
-		await new Promise((resolve) => setTimeout(resolve, 10));
-		document.dispatchEvent(new Event("visibilitychange"));
+		await settled();
+		assert.equal(queryClient.isFetching(), 0);
+		look();
 		assert.equal(update.mock.callCount(), 2);
 		serve("build-after-next");
 		assert.equal(update.mock.callCount(), 3);
-	} finally {
-		unload.abort();
-		Reflect.deleteProperty(document, "visibilityState");
-		if (original) Object.defineProperty(navigator, "serviceWorker", original);
-		else Reflect.deleteProperty(navigator, "serviceWorker");
-	}
+	});
+
+	test("is given up after ten retries, until the server names another", async (t) => {
+		t.mock.timers.enable({ apis: ["setTimeout"] });
+		const update = mock.fn(async () => {
+			throw new Error("Failed to fetch");
+		});
+		await open(update);
+		serve("next-build");
+		for (let retry = 0; retry < 12; retry++) {
+			await settled();
+			t.mock.timers.tick(30_000);
+		}
+		await settled();
+		assert.equal(update.mock.callCount(), 11);
+		look();
+		serve("next-build");
+		assert.equal(update.mock.callCount(), 11);
+		serve("build-after-next");
+		assert.equal(update.mock.callCount(), 12);
+	});
 });
