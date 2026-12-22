@@ -2,7 +2,6 @@
 import { REFRESH_TAG } from "../../src/lib/background-refresh.ts";
 import { SAVE_FAILED } from "../../src/lib/offline-store.ts";
 import {
-	activateWhenSafe,
 	askClient,
 	CHECK_UPDATE,
 	CLEAN_SHELL_CACHES,
@@ -54,7 +53,6 @@ self.addEventListener("periodicsync", ((
 	if (event.tag !== REFRESH_TAG) return;
 	event.waitUntil(refreshInBackground());
 }) as EventListener);
-let checking: Promise<boolean> | undefined;
 self.addEventListener("message", (event) => {
 	if (event.data === "remit:sign-out") return stopWorkerSession();
 	if (event.data === WORKER_VERSION) {
@@ -69,7 +67,9 @@ self.addEventListener("message", (event) => {
 					includeUncontrolled: true,
 				});
 				const versions = await Promise.all(
-					tabs.map((tab) => askClient(tab, SHELL_VERSION)),
+					tabs
+						.filter((tab) => tab.frameType !== "nested")
+						.map((tab) => askClient(tab, SHELL_VERSION)),
 				);
 				if (versions.every((version) => version === cacheName)) {
 					for (const name of await caches.keys()) {
@@ -86,14 +86,9 @@ self.addEventListener("message", (event) => {
 		);
 		return;
 	}
-	if (event.data !== CHECK_UPDATE) return;
-	checking ??= activateWhenSafe(
-		() => self.clients.matchAll({ type: "window", includeUncontrolled: true }),
-		() => self.skipWaiting(),
-	).finally(() => {
-		checking = undefined;
-	});
-	event.waitUntil(checking);
+	// No tab has a say: a mail frame counts as a client and never answers, and
+	// neither does a suspended tab. Each tab reloads itself once its work is safe.
+	if (event.data === CHECK_UPDATE) event.waitUntil(self.skipWaiting());
 });
 const shellResponse = async (request: Request): Promise<Response> =>
 	(await caches.match(request, { cacheName })) ?? sessionFetch(request);

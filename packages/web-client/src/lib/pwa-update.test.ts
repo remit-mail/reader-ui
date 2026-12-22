@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mock, test } from "node:test";
+import { afterEach, beforeEach, describe, mock, test } from "node:test";
 import { APP_SHA } from "./app-info";
 import { getRecentErrors } from "./console-errors";
 import { getCurrentFatalError } from "./fatal-error";
@@ -56,27 +56,24 @@ test("a rejected registration and updates report one warning without a fatal", a
 	});
 	const warn = mock.method(console, "warn", () => undefined);
 	const record = mock.fn();
+	const unload = new AbortController();
 	try {
-		installPwaUpdateCoordinator(() => false, {
-			...noopTelemetry,
-			recordError: record,
-		});
-		await new Promise<void>((resolve) => setImmediate(resolve));
-		observeServerBuild("next-build", {
-			update: async () => {
-				throw failure;
-			},
-		});
+		installPwaUpdateCoordinator(
+			() => false,
+			{ ...noopTelemetry, recordError: record },
+			unload.signal,
+		);
 		await new Promise<void>((resolve) => setImmediate(resolve));
 		registration = Object.assign(new EventTarget(), {
 			update: async () => {
 				throw failure;
 			},
 		}) as unknown as ServiceWorkerRegistration;
-		installPwaUpdateCoordinator(() => false, {
-			...noopTelemetry,
-			recordError: record,
-		});
+		installPwaUpdateCoordinator(
+			() => false,
+			{ ...noopTelemetry, recordError: record },
+			unload.signal,
+		);
 		await new Promise<void>((resolve) => setImmediate(resolve));
 		window.dispatchEvent(new Event("vite:preloadError", { cancelable: true }));
 		await new Promise<void>((resolve) => setImmediate(resolve));
@@ -91,11 +88,81 @@ test("a rejected registration and updates report one warning without a fatal", a
 			getRecentErrors().at(-1) ?? "",
 			/^Warning: Service worker unavailable:/,
 		);
-		assert.equal(document.documentElement.inert, undefined);
+		assert.ok(!document.documentElement.inert);
 	} finally {
-		window.dispatchEvent(new Event("pagehide"));
+		unload.abort();
 		warn.mock.restore();
 		if (original) Object.defineProperty(navigator, "serviceWorker", original);
 		else Reflect.deleteProperty(navigator, "serviceWorker");
 	}
+});
+
+describe("a build the server names", () => {
+	const original = Object.getOwnPropertyDescriptor(navigator, "serviceWorker");
+	const serve = (detail: string) =>
+		window.dispatchEvent(new CustomEvent("remit:server-build", { detail }));
+	let unload: AbortController;
+
+	const open = async (update: () => Promise<unknown>) => {
+		Object.defineProperty(navigator, "serviceWorker", {
+			configurable: true,
+			value: Object.assign(new EventTarget(), {
+				register: async () => Object.assign(new EventTarget(), { update }),
+			}),
+		});
+		await installPwaUpdateCoordinator(
+			() => false,
+			noopTelemetry,
+			unload.signal,
+		);
+	};
+
+	beforeEach(() => {
+		unload = new AbortController();
+		const stored = new Map<string, string>();
+		Object.defineProperty(globalThis, "localStorage", {
+			configurable: true,
+			value: {
+				getItem: (key: string) => stored.get(key) ?? null,
+				setItem: (key: string, value: string) => stored.set(key, value),
+			},
+		});
+	});
+	afterEach(() => {
+		unload.abort();
+		Reflect.deleteProperty(globalThis, "localStorage");
+		if (original) Object.defineProperty(navigator, "serviceWorker", original);
+		else Reflect.deleteProperty(navigator, "serviceWorker");
+	});
+
+	test("is asked for at most once in ten minutes, also when that fails", async (t) => {
+		t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+		const update = mock.fn(async () => {
+			throw new Error("Failed to fetch");
+		});
+		await open(update);
+		serve(APP_SHA);
+		assert.equal(update.mock.callCount(), 0);
+		serve("next-build");
+		serve("next-build");
+		assert.equal(update.mock.callCount(), 1);
+		t.mock.timers.tick(10 * 60_000);
+		serve("next-build");
+		assert.equal(update.mock.callCount(), 2);
+	});
+
+	test("waits while Back can still restore a page with unsaved work", async (t) => {
+		t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+		const update = mock.fn(async () => undefined);
+		await open(update);
+		const stay = registerUpdateBlocker(() => true);
+		const leave = Object.assign(new Event("pagehide"), { persisted: true });
+		window.dispatchEvent(leave);
+		stay();
+		serve("next-build");
+		assert.equal(update.mock.callCount(), 0);
+		t.mock.timers.tick(10 * 60_000);
+		serve("next-build");
+		assert.equal(update.mock.callCount(), 1);
+	});
 });

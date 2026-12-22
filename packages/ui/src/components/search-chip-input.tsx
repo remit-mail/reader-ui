@@ -390,6 +390,7 @@ export const SearchChipInput = ({
 					ref={inputRef}
 					id={resolvedInputId}
 					name="q"
+					data-own-update-guard=""
 					type="text"
 					aria-label="Search mail"
 					autoComplete="off"
