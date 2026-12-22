@@ -56,9 +56,13 @@ export const canUpdate = (): boolean =>
 export const observeServerBuild = (
 	commit: unknown,
 	registration: Pick<ServiceWorkerRegistration, "update">,
+	onFailure?: () => void,
 ): void => {
 	if (typeof commit === "string" && commit !== APP_SHA)
-		void registration.update().catch(reportPwaWarning);
+		void registration.update().catch((error) => {
+			onFailure?.();
+			reportPwaWarning(error);
+		});
 };
 
 export const installPwaUpdateCoordinator = (
@@ -137,29 +141,37 @@ export const installPwaUpdateCoordinator = (
 		{ signal },
 	);
 	let serverBuild: unknown;
+	// A failed request forgets the build, so the next answer that names it asks again.
+	const observe = () => {
+		if (registered)
+			observeServerBuild(serverBuild, registered, () => {
+				serverBuild = undefined;
+			});
+	};
 	window.addEventListener(
 		"remit:server-build",
 		(event) => {
 			const { detail } = event as CustomEvent;
 			if (detail === serverBuild) return;
 			serverBuild = detail;
-			if (registered) observeServerBuild(serverBuild, registered);
+			observe();
 		},
 		{ signal },
 	);
 	// Every answer names the build, but each build is asked for once. Coming back
-	// to the tab asks again, in case that one request failed or came too early.
+	// to the tab asks again, in case that one request came too early.
 	document.addEventListener(
 		"visibilitychange",
 		() => {
-			if (registered && document.visibilityState === "visible")
-				observeServerBuild(serverBuild, registered);
+			if (document.visibilityState === "visible") observe();
 		},
 		{ signal },
 	);
 	const check = () => {
 		// First installation activates itself; there is no old worker to replace.
-		if (registered?.active?.state === "activated")
+		// A tab with unsaved work does not ask: a takeover drops a page that the
+		// user can still come back to with the Back button.
+		if (registered?.active?.state === "activated" && canUpdate())
 			registered.waiting?.postMessage(CHECK_UPDATE);
 		recoverSafely();
 	};
@@ -194,7 +206,7 @@ export const installPwaUpdateCoordinator = (
 				);
 			};
 			watchInstall();
-			observeServerBuild(serverBuild, registration);
+			observe();
 			if (chunkFailed)
 				void registration.update().then(check).catch(reportPwaWarning);
 			sw.controller?.postMessage(CLEAN_SHELL_CACHES);

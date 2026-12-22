@@ -41,7 +41,9 @@ The new worker takes over without asking the tabs, and each tab reloads itself
 once its own work is safe. A tab that has unsaved work or is suspended keeps
 its document and holds back no other tab. No vote can replace this: an open
 mail is an `about:srcdoc` frame of the app's origin, which `matchAll()` returns
-as a client and which never answers.
+as a client and which never answers. A tab with unsaved work does not ask for the
+takeover itself, because a takeover drops a page that the Back button could still
+restore.
 
 A tab blocks its own reload while a composer, a calendar draft, a wizard or a
 filter editor is open, while a field holds text the user typed, and while a
@@ -59,8 +61,9 @@ the value it passes to the preset as `commit`. The client compares it with its
 own build, so an open tab learns about a release from the requests it already
 makes. Without the header the client reads `buildCommit` from a successful
 config response, which an open tab rarely asks for. The client requests
-`registration.update()` once for each new build it sees, and again when the user
-returns to a tab that is still behind. The chunk error handler requests a worker
+`registration.update()` once for each new build it sees. It asks again on the next
+answer when that request failed, and when the user returns to a tab that is still
+behind. The chunk error handler requests a worker
 update through the same coordinator. Config requests bypass HTTP cache;
 a stored reading never participates in that comparison. The controlling
 worker reports its shell version so a stale document can recover safely even
@@ -68,6 +71,11 @@ when updating the already-current worker creates no waiting worker. Persisted
 `pageshow` restarts waiting-worker checks immediately and resumes polling.
 Recovery uses an in-memory reload guard and the worker/document versions;
 unavailable or full session storage cannot block a safe takeover.
+
+A client from before the typed-text guard asks the worker an older question,
+which this worker leaves unanswered. That client would reload on an answer, also
+over a calendar draft or a filter. Such a tab keeps its build until the user
+reloads it.
 
 `@remit/web-client/pwa` exports `registerUpdateBlocker(() => boolean)` (returns
 an unregister function), `isUpdatePrepared()` and `observeServerBuild(commit,

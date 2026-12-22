@@ -1,5 +1,7 @@
 export const CHECK_UPDATE = "remit:check-update";
-export const WORKER_VERSION = "remit:worker-version";
+/** Not the older "remit:worker-version": a client that asks that one reloads on
+ * the answer without a guard for a calendar draft, a filter or typed text. */
+export const WORKER_VERSION = "remit:worker-build";
 export const SHELL_VERSION = "remit:shell-version";
 export const CLEAN_SHELL_CACHES = "remit:clean-shell-caches";
 export const shellCacheName = (commit: string, time: string): string =>

@@ -69,8 +69,14 @@ test("a tab asks once for each build the server names, and again when it is look
 		assert.equal(update.mock.callCount(), 1);
 		document.dispatchEvent(new Event("visibilitychange"));
 		assert.equal(update.mock.callCount(), 2);
+		update.mock.mockImplementationOnce(async () => {
+			throw new TypeError("Failed to fetch");
+		});
 		serve("build-after-next");
-		assert.equal(update.mock.callCount(), 3);
+		await new Promise<void>((resolve) => setImmediate(resolve));
+		serve("build-after-next");
+		serve("build-after-next");
+		assert.equal(update.mock.callCount(), 4, "a failed request is sent again");
 	} finally {
 		unload.abort();
 		Reflect.deleteProperty(document, "visibilityState");

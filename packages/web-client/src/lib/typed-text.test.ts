@@ -12,7 +12,6 @@ const type = (field: HTMLInputElement | HTMLTextAreaElement, text: string) => {
 
 afterEach(() => {
 	document.body.replaceChildren();
-	window.history.replaceState(null, "", "/");
 });
 
 test("typed text holds the page until the field empties or closes", () => {
@@ -27,11 +26,10 @@ test("typed text holds the page until the field empties or closes", () => {
 	assert.equal(holdsTypedText(), false);
 });
 
-test("a search the address holds and a checkbox do not hold the page", () => {
+test("the mail search and a checkbox are not typed text", () => {
 	const search = document.createElement("input");
-	type(search, "from:ada invoice");
-	assert.equal(holdsTypedText(), true, "the address does not have it yet");
-	window.history.replaceState(null, "", "/mail/inbox?q=from%3Aada+invoice");
+	search.name = "q";
+	type(search, "invoice");
 	assert.equal(holdsTypedText(), false);
 	const box = document.createElement("input");
 	box.type = "checkbox";

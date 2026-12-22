@@ -25,8 +25,8 @@ import {
 	mailboxSyncStamp,
 } from "../lib/fresh-mailbox-count";
 import { listPages } from "../lib/list-pages";
+import { holdUpdates } from "../lib/pwa-update";
 import { invalidateSidebar } from "../lib/sidebar";
-import { useHoldUpdates } from "./useHoldUpdates";
 
 const PAGE_CAP = 50;
 
@@ -127,9 +127,6 @@ export function useDeleteFolder({
 }: UseDeleteFolderOptions) {
 	const queryClient = useQueryClient();
 	const [phase, setPhase] = useState<DeleteFolderPhase>("idle");
-	useHoldUpdates(
-		phase === "checking" || phase === "moving" || phase === "deleting",
-	);
 	const [progress, setProgress] = useState<MoveProgress | null>(null);
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [checkStartedAt, setCheckStartedAt] = useState<number>();
@@ -361,9 +358,11 @@ export function useDeleteFolder({
 		errorMessage,
 		/** When the running check asked for its round; the surface shows the wait. */
 		checkStartedAt,
-		deleteWithMail,
-		deleteIfEmpty,
-		moveThenDelete,
+		// Their requests are not mutations, so each run holds the app update itself.
+		deleteWithMail: () => holdUpdates(deleteWithMail),
+		deleteIfEmpty: () => holdUpdates(deleteIfEmpty),
+		moveThenDelete: (destinationMailboxId: string) =>
+			holdUpdates(() => moveThenDelete(destinationMailboxId)),
 		cancel,
 		reset,
 	};

@@ -1,9 +1,12 @@
 const TEXT_FIELD =
-	"textarea, [contenteditable], input:not([type=checkbox]):not([type=radio]):not([type=file])";
+	"textarea, [contenteditable], input:not([type=checkbox]):not([type=radio]):not([type=file]):not([name=q])";
 
 const typed = new Set<HTMLElement>();
 
-/** Remember each field the user types in, whichever form it belongs to. */
+/**
+ * Remember each field the user types in, whichever form it belongs to. The mail
+ * search (`name=q`) is not one of them: `useSearchField` holds it.
+ */
 export const trackTypedText = (signal?: AbortSignal): void => {
 	document.addEventListener(
 		"input",
@@ -17,16 +20,14 @@ export const trackTypedText = (signal?: AbortSignal): void => {
 
 /**
  * Whether a reload would lose text the user typed. A field stops counting when
- * it empties or leaves the page, or when it is the search the address holds.
+ * it empties or leaves the page.
  */
 export const holdsTypedText = (): boolean => {
-	const search = new URLSearchParams(location.search).get("q");
 	for (const field of typed) {
 		const text = (
 			"value" in field ? String(field.value) : (field.textContent ?? "")
 		).trim();
-		if (!field.isConnected || text === "" || text === search)
-			typed.delete(field);
+		if (!field.isConnected || text === "") typed.delete(field);
 	}
 	return typed.size > 0;
 };

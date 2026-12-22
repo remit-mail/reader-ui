@@ -9,6 +9,7 @@ import i18next from "i18next";
 import React, { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { I18nextProvider, initReactI18next } from "react-i18next";
+import { canUpdate } from "../../lib/pwa-update";
 import { DeleteFolderDialog } from "./DeleteFolderDialog";
 
 // remit-ui's `.tsx` is transpiled with the classic JSX runtime, which
@@ -396,6 +397,7 @@ describe("DeleteFolderDialog", () => {
 		let closed = false;
 		route = ({ url, method }) => {
 			if (method !== "DELETE") return json({ items: mailboxes });
+			assert.equal(canUpdate(), false, "an app update would drop the delete");
 			deletes.push(url.slice(url.lastIndexOf("/") + 1));
 			return new Response(null, { status: 204 });
 		};
@@ -411,6 +413,7 @@ describe("DeleteFolderDialog", () => {
 		await flush();
 		assert.deepEqual(deletes, ["receipts?permanent=true"]);
 		assert.equal(closed, true);
+		assert.equal(canUpdate(), true);
 	});
 
 	it("deletes an empty folder as empty and closes on success", async () => {

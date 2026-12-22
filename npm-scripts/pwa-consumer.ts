@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { dirname, extname, join } from "node:path";
 import { promisify } from "node:util";
 import type { QueryClient } from "@tanstack/react-query";
-import { chromium, firefox } from "playwright";
+import { chromium, firefox, type Page } from "playwright";
 import type { OfflineRuntime } from "../packages/web-client/src/lib/offline-runtime.ts";
 import {
 	makeAccount,
@@ -93,6 +93,25 @@ let namesBuild = false;
 const takeover = { timeout: 330_000 };
 const buildOf = () =>
 	serving === dist ? "consumer-pwa-v1" : "consumer-pwa-v2";
+/**
+ * Resolves once the tab has decided whether to reload: its second question to
+ * the worker follows the decision on the first. A reload rejects it.
+ */
+const recoveryChecked = (page: Page) =>
+	page.evaluate(
+		() =>
+			new Promise<void>((resolve) => {
+				const post = ServiceWorker.prototype.postMessage;
+				let asked = 0;
+				ServiceWorker.prototype.postMessage = function (
+					message: unknown,
+					transfer?: unknown,
+				) {
+					if (message === "remit:worker-build" && ++asked === 2) resolve();
+					post.call(this, message, transfer as Transferable[]);
+				};
+			}),
+	);
 const replyRow = makeThreadMessage({
 	...oldCategoryRow,
 	messageId: "reply-mail",
@@ -871,6 +890,22 @@ try {
 		takeover,
 	);
 	namesBuild = false;
+	assert.equal(
+		await first.evaluate(
+			() =>
+				new Promise((resolve) => {
+					const { port1, port2 } = new MessageChannel();
+					port1.onmessage = () => resolve("answered");
+					setTimeout(() => resolve("no answer"), 1500);
+					navigator.serviceWorker.controller?.postMessage(
+						"remit:worker-version",
+						[port2],
+					);
+				}),
+		),
+		"no answer",
+		"a client from before the typed-text guard would reload on an answer",
+	);
 	assert.equal(reloadsFirst, 1);
 	assert.equal(reloadsSecond, 0, "an open composer keeps its own tab");
 	assert.equal(
@@ -879,7 +914,7 @@ try {
 	);
 	await second.getByRole("button", { name: "Close", exact: true }).click();
 	await second.locator("[data-subject-field]").waitFor({ state: "detached" });
-	await second.waitForTimeout(2300);
+	await recoveryChecked(second);
 	assert.equal(pendingSubject, "The edit just before closing");
 	assert.equal(savedSubject, undefined);
 	assert.equal(reloadsSecond, 0, "an in-flight save must finish before reload");
@@ -908,8 +943,7 @@ try {
 		false,
 	);
 	await suspension.send("Debugger.disable");
-	// One round of the tab's own five-second check.
-	await suspended.waitForTimeout(6000);
+	await recoveryChecked(suspended);
 	assert.equal(
 		await suspended.evaluate(() => window.pwaTest.version),
 		"consumer-pwa-v1",
@@ -981,7 +1015,7 @@ try {
 	await staleContext.close();
 
 	// Restore the same dirty document from BFCache. Its resumed scheduler must
-	// activate the waiting worker and reload once the draft is safe.
+	// activate the waiting worker once the draft is safe.
 	serving = dist;
 	const restoredContext = await browser.newContext();
 	const restored = await restoredContext.newPage();
@@ -1005,8 +1039,8 @@ try {
 		});
 	});
 	const other = await restoredContext.newPage();
-	// Keep the old worker in use without a second coordinator: only the restored
-	// document can ask the new worker to take over.
+	// Keep the old worker in use without a second coordinator's polling: only the
+	// restored document can ask the new worker to take over.
 	await other.goto(`${origin}/auth/bfcache-away`);
 	serving = join(dirname(dist), "dist-next");
 	await other.evaluate(async () => {
@@ -1031,22 +1065,21 @@ try {
 		"BFCache must restore the original document",
 	);
 	assert.equal(await restored.evaluate(() => window.pwaTest.dirty), true);
-	// The restored tab lets the worker take over and keeps its own document.
-	await restored.waitForFunction(
-		async () => !(await navigator.serviceWorker.getRegistration())?.waiting,
-		null,
-		takeover,
-	);
+	// One round of its five-second check: a dirty document does not ask.
 	await restored.waitForTimeout(6000);
 	assert.equal(
-		await restored.evaluate(() => window.pwaTest.version),
-		"consumer-pwa-v1",
+		await restored.evaluate(
+			async () => !!(await navigator.serviceWorker.getRegistration())?.waiting,
+		),
+		true,
 	);
 	await restored.evaluate(() => {
 		window.pwaTest.dirty = false;
 	});
 	await restored.waitForFunction(
 		() => window.pwaTest?.version === "consumer-pwa-v2",
+		null,
+		takeover,
 	);
 	assert.equal(
 		await restored.evaluate(() => sessionStorage.getItem("pwa-loads")),

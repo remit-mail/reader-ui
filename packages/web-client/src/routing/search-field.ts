@@ -1,6 +1,7 @@
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
+import { useHoldUpdates } from "../hooks/useHoldUpdates";
 import { addressQuery, mailViewKey } from "../lib/mail-route";
 import { committedSearchQuery, searchInputForView } from "../lib/search-view";
 
@@ -61,6 +62,8 @@ export function useSearchField(): SearchField {
 
 	const [searchInput, setInput] = useState(urlQuery);
 	const debouncedSearchInput = useDebouncedValue(searchInput, 200);
+	// The address brings a search back after a reload, once it holds the text.
+	useHoldUpdates(searchInput !== urlQuery);
 
 	const [typedInView, setTypedInView] = useState(viewKey);
 	if (typedInView !== viewKey) {
