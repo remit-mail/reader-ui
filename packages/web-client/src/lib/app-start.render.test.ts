@@ -5,7 +5,7 @@
  */
 
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
+import { register } from "node:module";
 import { test } from "node:test";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement, StrictMode } from "react";
@@ -18,17 +18,9 @@ import {
 import { mockFetch } from "../test-support/http";
 import { noopTelemetry } from "./telemetry";
 
-// Under Node the router loads its server build, which draws one route and
-// ignores every navigation. This takes the browser build, so whatever imports
-// the router is imported after it.
-registerHooks({
-	resolve: (specifier, context, nextResolve) => {
-		const resolved = nextResolve(specifier, context);
-		return specifier === "@tanstack/router-core/isServer"
-			? { ...resolved, url: new URL("client.js", resolved.url).href }
-			: resolved;
-	},
-});
+// The hook only reaches imports made after it, so whatever imports the router
+// is imported below.
+register("../../test-support/router-browser-loader.mjs", import.meta.url);
 // The router reads `self` at construction; the shared jsdom globals stop at
 // `window`.
 (globalThis as { self?: typeof globalThis }).self ??= globalThis;

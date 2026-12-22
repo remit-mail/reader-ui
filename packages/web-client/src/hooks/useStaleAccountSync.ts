@@ -1,6 +1,6 @@
 import { syncOperationsTriggerSync } from "@remit/api-http-client/sdk.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import pMap from "p-map";
+import pLimit from "p-limit";
 import { useCallback, useEffect, useRef } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { buildMutationErrorBanner } from "../components/ui/error-banners";
@@ -76,14 +76,12 @@ export const currentPollIntervalMs = (
 		: ambientMs;
 
 /**
- * Bounded concurrency for the per-poll fan-out across open accounts —
- * mirrors `SCHEDULER_ENQUEUE_CONCURRENCY` in
- * remit-imap-worker/src/scheduler/config.ts (never an unbounded
- * `Promise.all`, see doc/rules/coding-standards.md). A browser tab realistically
- * has a handful of accounts open at once, so this is a ceiling, not a tuned
- * throughput target.
+ * How many background syncs this tab has open at once, over every screen. A
+ * browser tab realistically has a handful of accounts, so this is a ceiling, not
+ * a tuned throughput target.
  */
 export const POLL_CONCURRENCY = 5;
+const syncQueue = pLimit(POLL_CONCURRENCY);
 
 /**
  * Accounts this browser tab has already asked a sync for. Survives layout
@@ -91,7 +89,7 @@ export const POLL_CONCURRENCY = 5;
  */
 const polledAccountIds = new Set<string>();
 
-/** Accounts whose sync request is still open, whichever screen sent it. */
+/** Accounts whose sync request is queued or open, whichever screen asked. */
 const inFlight = new Set<string>();
 
 /**
@@ -147,14 +145,11 @@ const requestSyncs = (
 	onFailure: (accountId: string, error: unknown) => void,
 	onRequested?: (accountId: string, requestedAt: number) => void,
 ): void => {
-	const ids = selectPollableAccountIds(accountIds, inFlight);
-	for (const accountId of ids) {
+	if (!navigator.onLine) return;
+	for (const accountId of selectPollableAccountIds(accountIds, inFlight)) {
 		inFlight.add(accountId);
 		polledAccountIds.add(accountId);
-	}
-	void pMap(
-		ids,
-		async (accountId) => {
+		void syncQueue(async () => {
 			const result = await syncOperationsTriggerSync({
 				path: { accountId },
 				throwOnError: true,
@@ -164,9 +159,8 @@ const requestSyncs = (
 					if (!isAbortError(error)) onFailure(accountId, error);
 				});
 			if (result) onRequested?.(accountId, result.data.requestedAt);
-		},
-		{ concurrency: POLL_CONCURRENCY },
-	);
+		});
+	}
 };
 
 const unpolledAccountIds = (accounts: RemitImapAccountResponse[]): string[] =>
@@ -175,15 +169,20 @@ const unpolledAccountIds = (accounts: RemitImapAccountResponse[]): string[] =>
 		.filter((accountId) => !polledAccountIds.has(accountId));
 
 /**
- * The app's opening sync for a screen that keeps no poll of its own. The mail
- * layout retries an account whose request failed here.
+ * The app's opening sync for a screen that keeps no poll of its own. An account
+ * it could not ask for is asked for when the connection returns, or by the mail
+ * layout.
  */
 export const useOpeningSync = (
 	accounts: RemitImapAccountResponse[] | undefined,
 ): void => {
 	useEffect(() => {
-		if (!accounts || !navigator.onLine) return;
-		requestSyncs(unpolledAccountIds(accounts), handleBackgroundSyncFailure);
+		if (!accounts) return;
+		const open = () =>
+			requestSyncs(unpolledAccountIds(accounts), handleBackgroundSyncFailure);
+		open();
+		window.addEventListener("online", open);
+		return () => window.removeEventListener("online", open);
 	}, [accounts]);
 };
 
@@ -228,7 +227,6 @@ export const useStaleAccountSync = (
 		let lastPollAt = Date.now();
 		let timeoutId: ReturnType<typeof setTimeout> | undefined;
 		const runPoll = (accountIds: string[]) => {
-			if (!navigator.onLine) return;
 			lastPollAt = Date.now();
 			requestSyncs(accountIds, onFailure, (accountId, requestedAt) =>
 				tracker.noteRequested(accountId, requestedAt),
