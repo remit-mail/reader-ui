@@ -219,14 +219,12 @@ export const useMessageBodyContent = ({
 		gcTime: 30 * 60 * 1000,
 		// A `not-ready` (202) body is still syncing — keep retrying with the
 		// server's `Retry-After` as the base for exponential backoff, capped at 30s.
-		// Other errors keep the app-wide default (retry once) so failures surface
+		// Other errors keep the app-wide default (no retry) so failures surface
 		// promptly.
-		retry: (failureCount, error) => {
-			if (error instanceof BodyFetchError && error.reason === "not-ready") {
-				return failureCount < MAX_NOT_READY_RETRIES;
-			}
-			return failureCount < 1;
-		},
+		retry: (failureCount, error) =>
+			error instanceof BodyFetchError &&
+			error.reason === "not-ready" &&
+			failureCount < MAX_NOT_READY_RETRIES,
 		retryDelay: (attempt, error) => {
 			if (error instanceof BodyFetchError && error.reason === "not-ready") {
 				pendingDescribeRefetchRef.current = true;

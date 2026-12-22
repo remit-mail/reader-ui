@@ -37,7 +37,6 @@ import {
 	HOT_WINDOW_MS,
 	startHotSyncWindow,
 } from "../lib/hot-sync-window";
-import { installOfflineRuntime } from "../lib/offline-runtime";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { makeAccount } from "../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../test-support/http";
@@ -321,7 +320,7 @@ test("the provider sends one status request per ambient or hot interval", async 
 	assert.equal(requests(), 4);
 });
 
-test("completion invalidates the mailbox list without an offline runtime", async (t) => {
+test("completion invalidates the mailbox list", async (t) => {
 	const { dom } = await mountStale(t);
 
 	assert.equal(dom.queryClient.getQueryState(mailboxKey)?.isInvalidated, false);
@@ -329,37 +328,4 @@ test("completion invalidates the mailbox list without an offline runtime", async
 	await dom.waitFor(
 		() => dom.queryClient.getQueryState(mailboxKey)?.isInvalidated === true,
 	);
-});
-
-test("completion calls refreshReading once when downloads are enabled", async (t) => {
-	// Close the channel through the test environment's constructor.
-	const originalChannel = globalThis.BroadcastChannel;
-	let channel: BroadcastChannel | undefined;
-	class TestChannel extends originalChannel {
-		constructor(name: string) {
-			super(name);
-			channel = this;
-		}
-	}
-	globalThis.BroadcastChannel = TestChannel;
-	t.after(() => {
-		globalThis.BroadcastChannel = originalChannel;
-		channel?.close();
-	});
-	const runtime = installOfflineRuntime({
-		sessionUrl: "/api/session",
-	});
-
-	const refreshReading = t.mock.method(runtime, "refreshReading");
-	const { dom } = await mountStale(t);
-
-	seedStatus(dom, "complete", T0);
-	await dom.waitFor(() => refreshReading.mock.callCount() === 1);
-	seedStatus(dom, "syncing_others", T0);
-	await dom.wait(1);
-	seedStatus(dom, "complete", T0);
-	await dom.wait(1);
-
-	assert.equal(refreshReading.mock.callCount(), 1);
-	assert.equal(dom.queryClient.getQueryState(mailboxKey)?.isInvalidated, true);
 });

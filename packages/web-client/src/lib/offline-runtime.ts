@@ -1,4 +1,3 @@
-import type { QueryClient } from "@tanstack/react-query";
 import { syncBackgroundRefresh } from "./background-refresh";
 import { externalImageBytes, requestExternalImage } from "./external-image";
 import { readOfflineChoice, wipeDownloads } from "./offline-choice";
@@ -11,7 +10,6 @@ import {
 	offlineRecord,
 	type Partition,
 	requirePartition,
-	retainedReadingQuery,
 	SAVE_FAILED,
 	storageLock,
 	writeOfflineRecords,
@@ -42,8 +40,6 @@ export class OfflineRuntime {
 	private listeners = new Set<() => void>();
 	private pending = 0;
 	private partitionRead?: Promise<Partition | undefined>;
-	private queryClient?: QueryClient;
-	private refreshing = 0;
 	private persistenceRequested = false;
 
 	constructor(readonly options: OfflineOptions) {
@@ -91,8 +87,7 @@ export class OfflineRuntime {
 		return this.partitionRead;
 	}
 
-	async start(client: QueryClient): Promise<void> {
-		this.queryClient = client;
+	async start(): Promise<void> {
 		await this.localPartition();
 		window.addEventListener("online", this.refreshSession, {
 			signal: sessionSignal,
@@ -195,7 +190,7 @@ export class OfflineRuntime {
 			);
 		const key = `external-image:${partition.generation}:${JSON.stringify(["external-image", resolvedRemoteUrl])}`;
 		const saved = await this.commit(partition, () => offlineRecord<Blob>(key));
-		if (saved && !this.refreshing) return saved;
+		if (saved) return saved;
 		const bytes = await externalImageBytes(
 			await requestExternalImage(proxyUrl, resolvedRemoteUrl),
 			partition,
@@ -213,23 +208,6 @@ export class OfflineRuntime {
 			: await navigator.storage.persisted();
 		const { usage, quota } = await navigator.storage.estimate();
 		this.update({ persistent, usage, quota });
-	}
-	async refreshReading(): Promise<void> {
-		if (!this.queryClient || !this.state.partition) return;
-		await this.queryClient.refetchQueries({
-			type: "active",
-			predicate: (query) =>
-				retainedReadingQuery(query) && query.queryKey[0] !== "messages",
-		});
-		this.refreshing++;
-		try {
-			await this.queryClient.refetchQueries({
-				type: "active",
-				predicate: (query) => query.queryKey[0] === "messages",
-			});
-		} finally {
-			this.refreshing--;
-		}
 	}
 }
 let runtime: OfflineRuntime | undefined;

@@ -1,6 +1,7 @@
 import {
 	mailboxOperationsListMailboxesQueryKey,
 	syncOperationsGetSyncStatusOptions,
+	threadDetailOperationsListThreadMessagesQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapAccountResponse,
@@ -23,7 +24,6 @@ import { buildMutationErrorBanner } from "../components/ui/error-banners";
 import { useStaleAccountSync } from "../hooks/useStaleAccountSync";
 import { isHotSyncWindowActive } from "./hot-sync-window";
 import { useMailContext } from "./mail-context";
-import { getOfflineRuntime } from "./offline-runtime";
 import type { ResultFolderIndex } from "./result-folder";
 import { SYNC_ROUND_ERROR, SyncRoundTracker } from "./sync-round-tracker";
 import {
@@ -97,6 +97,15 @@ export const grownMailboxIds = (
 	return grown;
 };
 
+/** Matches the open thread's messages, whichever thread that is. */
+const openThreadPrefix = () => [
+	{
+		_id: threadDetailOperationsListThreadMessagesQueryKey({
+			path: { threadId: "" },
+		})[0]._id,
+	},
+];
+
 /** Whether any mailbox took a new message at all — the dot's own question. */
 export const hasGrown = (
 	baseline: MailboxHighWaterMarks,
@@ -140,7 +149,7 @@ interface MailFreshnessProviderProps {
  * `RefreshButton` reads this context and stays lit until a refresh clears it.
  *
  * A tick that sees a folder take a new highest UID also invalidates that
- * folder's thread listing. It reorders nothing and asks the mail server for
+ * folder's thread listing and the open thread. It reorders nothing and asks the mail server for
  * nothing — the message is already on our side, so an open list showing it is a
  * cache read, not IMAP work. The dot is still the account-level signal.
  */
@@ -163,7 +172,6 @@ export function MailFreshnessProvider({
 							path: { accountId },
 						}),
 					});
-					void getOfflineRuntime()?.refreshReading();
 				},
 				(accountId) => {
 					const email = accountsRef.current.find(
@@ -204,6 +212,7 @@ export function MailFreshnessProvider({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: readings and account IDs trigger observation; use the latest folder index and dot state when processing them.
 	useEffect(() => {
 		let changed = false;
+		let anyFolderGrew = false;
 		const next = new Set(newMail);
 		accounts.forEach(({ accountId }, index) => {
 			const data = readings[index];
@@ -219,11 +228,22 @@ export function MailFreshnessProvider({
 			// its listing here. That caps how stale an open tab's list can get
 			// at this poll's own interval, without a single extra IMAP round.
 			const previous = previousMarksRef.current.get(accountId);
-			previousMarksRef.current.set(accountId, current);
+			const everyFolder = new Map(
+				data.mailboxes?.map((mailbox) => [
+					mailbox.mailboxId,
+					mailbox.highWaterMarkUid,
+				]),
+			);
+			previousMarksRef.current.set(accountId, everyFolder);
 			if (previous) {
-				const grown = grownMailboxIds(previous, current);
-				if (grown.length > 0) {
-					invalidateThreadListQueries(queryClient, threadListCacheKeys(grown));
+				const grown = grownMailboxIds(previous, everyFolder);
+				if (grown.length > 0) anyFolderGrew = true;
+				const arrivals = grown.filter((mailboxId) => current.has(mailboxId));
+				if (arrivals.length > 0) {
+					invalidateThreadListQueries(
+						queryClient,
+						threadListCacheKeys(arrivals),
+					);
 				}
 			}
 
@@ -239,6 +259,9 @@ export function MailFreshnessProvider({
 				changed = true;
 			}
 		});
+		// A reply in the thread on screen can land in any folder, Sent included.
+		if (anyFolderGrew)
+			void queryClient.invalidateQueries({ queryKey: openThreadPrefix() });
 		if (changed) setNewMail(next);
 	}, [accountIdsKey, readings, tracker]);
 

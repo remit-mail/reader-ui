@@ -944,7 +944,10 @@ export async function testOfflineReading(
 				});
 				return new Response(failing, { headers: hit.headers });
 			};
-			await window.pwaTest.offline()?.refreshReading();
+			await window.pwaTest.queryClient?.refetchQueries({
+				type: "active",
+				queryKey: ["messages"],
+			});
 		});
 		await bodyReport;
 		assert.equal(contentFailures().length, 2);
@@ -1067,7 +1070,7 @@ export async function testOfflineReading(
 		// The failed Cache write and image reads since then said nothing.
 		assert.equal(contentFailures().length, 2);
 
-		// Delivery advances the round stamp without reporting mailbox UID growth.
+		// Delivery raises the inbox's highest UID, which refreshes the open thread.
 		await page.goto(
 			`${origin}/mail/brief/old-category-thread/old-category-mail`,
 		);
@@ -1080,6 +1083,24 @@ export async function testOfflineReading(
 			.filter({ has: page.getByText("Reply sender", { exact: true }) });
 		const reply = replyCard.getByText("Reply sender", { exact: true });
 		assert.equal(await reply.count(), 0);
+		// A round without new mail refetches the folder list and no mail.
+		await page.waitForRequest(
+			(request) =>
+				request.method() === "POST" &&
+				request.url().endsWith("/api/accounts/acc-1/sync"),
+			{ timeout: 75_000 },
+		);
+		const quietRound = observeApi(page);
+		await page.waitForResponse(
+			(response) => response.url().endsWith("/api/accounts/acc-1/mailboxes"),
+			{ timeout: 75_000 },
+		);
+		assert.deepEqual(
+			quietRound
+				.map(({ pathname }) => pathname)
+				.filter((pathname) => /\/(?:threads|messages)/.test(pathname)),
+			[],
+		);
 		controls.queueReply();
 		await reply.click({ timeout: 75_000 });
 		const replyBody = (card: Locator) =>

@@ -10,7 +10,8 @@ export const createShellQueryClient = (offline: boolean): QueryClient => {
 			},
 			queries: {
 				staleTime: 30_000,
-				retry: 1,
+				retry: false,
+				refetchOnWindowFocus: false,
 			},
 		},
 	});

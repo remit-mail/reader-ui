@@ -135,11 +135,7 @@ export const mountApp = ({
 							<InstallProvider>
 								<Provider>
 									{offlineRuntime ? (
-										<OfflineProvider
-											runtime={offlineRuntime}
-											client={queryClient}
-											gate={Gate}
-										>
+										<OfflineProvider runtime={offlineRuntime} gate={Gate}>
 											{app}
 										</OfflineProvider>
 									) : offline && !offlineChoice ? (

@@ -1,4 +1,3 @@
-import type { Query } from "@tanstack/react-query";
 import { readDownloadedMail } from "./client-error-beacon";
 import { OfflineUnavailableError } from "./offline-error";
 import { sessionSignal } from "./session";
@@ -265,16 +264,6 @@ export const READING_OPERATIONS: readonly string[] = [
 	"threadOperationsSearchThreads",
 	"unifiedThreadOperationsListAllThreads",
 ];
-
-/** Explicit reading allowlist; settings, auth, drafts and mutations never persist. */
-export const retainedReadingQuery = (
-	query: Pick<Query, "queryKey">,
-): boolean => {
-	const first = query.queryKey[0];
-	if (!first || typeof first !== "object" || !("_id" in first)) return false;
-	if ("headers" in first || "body" in first) return false;
-	return READING_OPERATIONS.includes(String(first._id));
-};
 
 /** A successful answer must name the tenant the request was bound to. */
 export const checkProvenance = (
