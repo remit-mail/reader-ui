@@ -7,7 +7,7 @@ export const accounts: NavAccount[] = [
 		email: "alice@example.com",
 		hierarchyDelimiter: "/",
 		mailboxes: [
-			{ id: "personal-inbox", name: "Inbox", role: "inbox", unseen: 9 },
+			{ id: "personal-inbox", name: "Inbox", role: "inbox", unseen: 5 },
 			{ id: "personal-sent", name: "Sent", role: "sent" },
 			{ id: "personal-archive", name: "Archive", role: "archive" },
 			{ id: "personal-trash", name: "Trash", role: "trash" },
@@ -19,7 +19,7 @@ export const accounts: NavAccount[] = [
 		email: "alice.tan@acme.example",
 		hierarchyDelimiter: "/",
 		mailboxes: [
-			{ id: "work-inbox", name: "Inbox", role: "inbox", unseen: 5 },
+			{ id: "work-inbox", name: "Inbox", role: "inbox", unseen: 4 },
 			{ id: "work-sent", name: "Sent", role: "sent" },
 			{ id: "work-archive", name: "Archive", role: "archive" },
 			{ id: "work-trash", name: "Trash", role: "trash" },
@@ -268,3 +268,12 @@ const muted = new Set(
 export const inboxMail: ThreadRowData[] = allMail.filter(
 	(row) => row.accountId !== undefined && !muted.has(row.accountId),
 );
+
+/** The same accounts with nothing left to read. */
+export const quietAccounts: NavAccount[] = accounts.map((account) => ({
+	...account,
+	mailboxes: account.mailboxes.map((mailbox) => ({
+		...mailbox,
+		unseen: undefined,
+	})),
+}));

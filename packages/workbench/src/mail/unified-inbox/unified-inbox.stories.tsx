@@ -4,6 +4,8 @@ import {
 	AppTabBar,
 	Avatar,
 	Badge,
+	BriefEmpty,
+	type BriefSyncProgress,
 	Button,
 	ComfortableRowBody,
 	ComposeFab,
@@ -12,7 +14,6 @@ import {
 	FilterSheet,
 	FilterToggle,
 	inboxFilterConfig,
-	type ListState,
 	MessageListPane,
 	MobileReadingPane,
 	type NavAccount,
@@ -30,7 +31,7 @@ import { Inbox, Menu, Search } from "@remit/ui/icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
-import { accounts, inboxMail, labels } from "./fixtures";
+import { accounts, inboxMail, labels, quietAccounts } from "./fixtures";
 
 const TITLE = "Unified inbox";
 /** Short enough to show "Load more"; the server answers 50 a page. */
@@ -68,7 +69,7 @@ const threadOf = (row: ThreadRowData): ThreadData => ({
 			id: row.id,
 			fromName: row.fromName,
 			fromEmail: row.fromEmail,
-			toLabel: "to me",
+			toLabel: "me",
 			dateLabel: row.timeLabel,
 			snippet: row.snippet,
 			bodyHtml: `<p>${row.snippet}</p>`,
@@ -187,13 +188,13 @@ const ListHeader = ({ unread }: { unread: number }) => {
 const UnifiedList = ({
 	mail,
 	navAccounts,
-	state,
+	sync,
 	openId,
 	onOpen,
 }: {
 	mail: ThreadRowData[];
 	navAccounts: NavAccount[];
-	state?: ListState;
+	sync?: BriefSyncProgress;
 	openId?: string;
 	onOpen: (row: ThreadRowData) => void;
 }) => {
@@ -249,7 +250,7 @@ const UnifiedList = ({
 						sections={[{ id: "inbox", threads: rows }]}
 						flatList
 						isDesktop={layout?.showReadingPane ?? true}
-						listState={state ?? (rows.length === 0 ? "empty" : "ready")}
+						listState={rows.length === 0 && !sync ? "empty" : "ready"}
 						listScopeLabel={TITLE}
 						listFilter={
 							narrowedBy.length > 0
@@ -262,44 +263,48 @@ const UnifiedList = ({
 						}
 						selectionBar={<ListHeader unread={unreadOf(feeding)} />}
 						listBody={
-							<div className="flex-1 overflow-y-auto">
-								<div className="divide-y divide-line">
-									{rows.map((row) => {
-										const tag = tags.get(row.accountId ?? "");
-										return (
-											<button
-												key={row.id}
-												type="button"
-												data-list-row=""
-												onClick={() => onOpen(row)}
-												className={comfortableRowClass({
-													active: row.id === openId,
-												})}
-											>
-												<ComfortableRowBody
-													thread={row}
-													badge={
-														tag && (
-															<Badge className="max-w-28 shrink-0">
-																<span className="truncate">{tag}</span>
-															</Badge>
-														)
-													}
-												/>
-											</button>
-										);
-									})}
+							sync ? (
+								<BriefEmpty sync={sync} />
+							) : (
+								<div className="flex-1 overflow-y-auto">
+									<div className="divide-y divide-line">
+										{rows.map((row) => {
+											const tag = tags.get(row.accountId ?? "");
+											return (
+												<button
+													key={row.id}
+													type="button"
+													data-list-row=""
+													onClick={() => onOpen(row)}
+													className={comfortableRowClass({
+														active: row.id === openId,
+													})}
+												>
+													<ComfortableRowBody
+														thread={row}
+														badge={
+															tag && (
+																<Badge className="max-w-28 shrink-0">
+																	<span className="truncate">{tag}</span>
+																</Badge>
+															)
+														}
+													/>
+												</button>
+											);
+										})}
+									</div>
+									{rows.length < matches.length && (
+										<button
+											type="button"
+											className="w-full py-3 text-sm text-fg-muted hover:text-fg"
+											onClick={() => setShown(shown + PAGE)}
+										>
+											Load more
+										</button>
+									)}
 								</div>
-								{rows.length < matches.length && (
-									<button
-										type="button"
-										className="w-full py-3 text-sm text-fg-muted hover:text-fg"
-										onClick={() => setShown(shown + PAGE)}
-									>
-										Load more
-									</button>
-								)}
-							</div>
+							)
 						}
 					/>
 				</FilterSheet>
@@ -311,7 +316,7 @@ const UnifiedList = ({
 interface ScreenProps {
 	mail: ThreadRowData[];
 	navAccounts: NavAccount[];
-	listState?: ListState;
+	sync?: BriefSyncProgress;
 	narrow?: boolean;
 	navOpen?: boolean;
 	openSubject?: string;
@@ -320,7 +325,7 @@ interface ScreenProps {
 const Screen = ({
 	mail,
 	navAccounts,
-	listState,
+	sync,
 	narrow = false,
 	navOpen: startsOpen = false,
 	openSubject,
@@ -333,7 +338,7 @@ const Screen = ({
 		<UnifiedList
 			mail={mail}
 			navAccounts={navAccounts}
-			state={listState}
+			sync={sync}
 			openId={open?.id}
 			onOpen={setOpen}
 		/>
@@ -472,9 +477,20 @@ export const PhoneFilterSwitchedOn: Story = {
 };
 
 /** No mail at all, in the words Starred and the labels already use. */
-export const Empty: Story = { args: { mail: [] } };
+export const Empty: Story = {
+	args: { mail: [], navAccounts: quietAccounts },
+};
 
 export const PhoneEmpty: Story = {
-	args: { mail: [], narrow: true },
+	args: { ...Empty.args, narrow: true },
+	globals: phone,
+};
+
+/**
+ * Remit opens here, so a new user lands here while the first sync runs. An
+ * empty list would say there is no mail; this says it is still coming.
+ */
+export const PhoneFirstSync: Story = {
+	args: { ...PhoneEmpty.args, sync: { synced: 1240, total: 8600 } },
 	globals: phone,
 };
