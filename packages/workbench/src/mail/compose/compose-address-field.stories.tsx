@@ -112,9 +112,9 @@ const notAnAddress = (text: string) =>
  * A press elsewhere is what an address typed and left in the field has to
  * survive, and this is the shape the composer holds the field in for it.
  *
- * What the button says before it is pressed comes from `onPendingChange`, so neither refusal ever stands while an address is on
- * screen, and text that is not an address stops the send instead of leaving
- * with it.
+ * What the button says before it is pressed comes from `onPendingChange`, so
+ * neither refusal ever stands while an address is on screen, and text that is
+ * not an address stops the send instead of leaving with it.
  */
 const SendHarness = ({ initial = [] }: { initial?: AddressEntry[] }) => {
 	const [addresses, setAddresses] = useState<AddressEntry[]>(initial);
