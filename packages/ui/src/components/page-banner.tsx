@@ -1,8 +1,8 @@
 import { ButtonLink } from "./button-link.js";
-import { SeverityAlert } from "./failure-alert.js";
+import { type AlertSeverity, SeverityAlert } from "./failure-alert.js";
 import { Button } from "./ui/button.js";
 
-export type PageBannerSeverity = "error" | "warning" | "info";
+export type PageBannerSeverity = AlertSeverity;
 
 /** The caller's own way out of the banner. */
 export type PageBannerAction =
@@ -79,7 +79,7 @@ export function PageBanner({ entries, onDismiss }: PageBannerProps) {
 				error={detail}
 				onRetry={retry}
 				retryLabel="Try again"
-				reportHref={reportHref}
+				reportHref={severity === "error" ? reportHref : undefined}
 				onDismiss={dismiss}
 			>
 				{action && <BannerAction action={action} />}

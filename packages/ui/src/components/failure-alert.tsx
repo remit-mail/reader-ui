@@ -27,6 +27,8 @@ export interface FailureAlertProps
 	children?: ReactNode;
 }
 
+export type AlertSeverity = "error" | "warning" | "info";
+
 const SEVERITIES = {
 	error: { icon: CircleAlert, variant: "destructive", dismiss: "Dismiss" },
 	warning: {
@@ -56,7 +58,7 @@ export function SeverityAlert({
 	children,
 	className,
 	...props
-}: FailureAlertProps & { severity: keyof typeof SEVERITIES }) {
+}: FailureAlertProps & { severity: AlertSeverity }) {
 	const { icon: Icon, dismiss, ...look } = SEVERITIES[severity];
 	const hasWayOut = Boolean(onRetry || reportHref || children);
 	return (
