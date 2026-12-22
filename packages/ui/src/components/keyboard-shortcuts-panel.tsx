@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { KEY_HINT_GROUPS } from "../lib/keymap.js";
-import { Kbd } from "./kbd.js";
 import { SidePanel } from "./side-panel.js";
+import { Kbd } from "./ui/kbd.js";
 
 export interface KeyboardShortcutsPanelProps {
 	isOpen: boolean;

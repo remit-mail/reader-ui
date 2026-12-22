@@ -101,8 +101,8 @@ export function CalendarDetailsForm({
 						variant="secondary"
 						size="sm"
 						disabled={isBusy || !changed || trimmed === ""}
-						icon={<Save className="size-3.5" />}
 					>
+						<Save />
 						Save changes
 					</Button>
 				</div>

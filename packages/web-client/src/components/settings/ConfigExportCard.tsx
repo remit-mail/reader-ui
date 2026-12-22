@@ -12,7 +12,7 @@ import {
 	Badge,
 	Button,
 	Card,
-	CardBody,
+	CardContent,
 	CardHeader,
 	CardTitle,
 } from "@remit/ui";
@@ -38,9 +38,11 @@ export function ConfigExportCard({
 	return (
 		<Card className="max-w-xl">
 			<CardHeader>
-				<CardTitle>Configuration file</CardTitle>
+				<CardTitle>
+					<h3>Configuration file</h3>
+				</CardTitle>
 			</CardHeader>
-			<CardBody>
+			<CardContent>
 				<p className="text-dense text-muted-foreground">
 					One versioned JSON document carrying every setting this instance
 					holds: accounts and their servers, folder roles, rules, labels,
@@ -71,18 +73,16 @@ export function ConfigExportCard({
 						variant="secondary"
 						size="sm"
 						disabled={downloading}
-						icon={
-							downloading ? (
-								<LoaderCircle className="size-3.5 animate-spin" />
-							) : (
-								<Download className="size-3.5" />
-							)
-						}
 						onClick={onDownload}
 					>
+						{downloading ? (
+							<LoaderCircle className="size-3.5 animate-spin" />
+						) : (
+							<Download className="size-3.5" />
+						)}
 						{downloading ? "Preparing…" : `Download ${fileName}`}
 					</Button>
-					<Badge tone="neutral">no passwords</Badge>
+					<Badge variant="secondary">no passwords</Badge>
 				</div>
 				<p className="mt-3 text-xs text-faint">
 					On the host, the same file comes from{" "}
@@ -104,13 +104,13 @@ export function ConfigExportCard({
 						className="mt-3"
 						variant="secondary"
 						size="sm"
-						icon={<FileBraces className="size-3.5" />}
 						onClick={onImport}
 					>
+						<FileBraces />
 						Import a config file
 					</Button>
 				</div>
-			</CardBody>
+			</CardContent>
 		</Card>
 	);
 }

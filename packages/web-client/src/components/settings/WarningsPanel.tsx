@@ -85,11 +85,11 @@ function WarningsReadFailure({ error }: { error: unknown }) {
 				<Button
 					variant="secondary"
 					size="sm"
-					icon={<Bug className="size-3.5" />}
 					onClick={() =>
 						openIssue(buildGitHubIssueUrl(buildBugReportContext()))
 					}
 				>
+					<Bug />
 					Report this
 				</Button>
 			</div>

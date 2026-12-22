@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { CircleAlert, LoaderCircle } from "../icons.js";
-import { Button } from "./button.js";
+import { Button } from "./ui/button.js";
 
 /** Non-ready states the flat mailbox list can be in. "ready" renders rows. */
 export type ListState = "ready" | "loading" | "empty" | "error";

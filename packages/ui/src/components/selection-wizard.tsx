@@ -47,9 +47,7 @@ import {
 	verbCopy,
 	type WizardDraft,
 } from "../lib/wizard-steps.js";
-import { Badge } from "./badge.js";
 import { BlockedReason } from "./blocked-reason.js";
-import { Button } from "./button.js";
 import { FieldLabel } from "./field-label.js";
 import {
 	AddChipButton,
@@ -73,11 +71,13 @@ import type { ClauseEditState } from "./filter-rule-editor.js";
 import { FlowScreen, FlowStepRail } from "./flow-screen.js";
 import { type FolderTreeNode, FolderTreePicker } from "./folder-tree-picker.js";
 import { Input } from "./input.js";
-import { ProgressBar } from "./progress-bar.js";
+import { Badge } from "./reui/badge.js";
 import type { SearchConversionNotice } from "./search-conversion.js";
 import { SearchConversionNoticeView } from "./search-conversion-notice.js";
 import { SegmentedControl, type SegmentedOption } from "./segmented-control.js";
 import type { Suggestion } from "./suggest-list.js";
+import { Button } from "./ui/button.js";
+import { Progress } from "./ui/progress.js";
 
 /** A row of the match, as the sample and the failure list render it. */
 export interface WizardMessage {
@@ -338,24 +338,18 @@ export function FooterNav({
 				/>
 			)}
 			<div className="flex items-center gap-3">
-				<Button
-					variant="ghost"
-					size="touch"
-					onClick={onBack}
-					icon={<ArrowLeft className="size-4" />}
-					className="shrink-0"
-				>
+				<Button variant="ghost" onClick={onBack} className="min-h-11 shrink-0">
+					<ArrowLeft />
 					Back
 				</Button>
 				<Button
-					variant={nextVariant === "danger" ? "danger" : "primary"}
-					size="touch"
+					variant={nextVariant === "danger" ? "destructive" : "default"}
 					onClick={onNext}
 					aria-describedby={blockedReason ? reasonId : undefined}
-					className={cn("flex-1", blockedReason && "opacity-55")}
+					className={cn("min-h-11 flex-1", blockedReason && "opacity-55")}
 				>
 					{nextLabel}
-					{nextVariant === "primary" && <ArrowRight className="size-4" />}
+					{nextVariant === "primary" && <ArrowRight />}
 				</Button>
 			</div>
 		</div>
@@ -940,12 +934,8 @@ export function RunStepBody(props: RunStepProps) {
 				<p className="max-w-xs text-xs text-muted-foreground">{copy.detail}</p>
 			</div>
 
-			{copy.showProgress && (
-				<ProgressBar
-					value={applied}
-					max={matched}
-					tone={outcome.failed > 0 ? "warning" : "success"}
-				/>
+			{copy.showProgress && matched > 0 && (
+				<Progress value={applied} max={matched} aria-label="Messages done" />
 			)}
 
 			{failures.length > 0 && (
@@ -960,7 +950,7 @@ export function RunStepBody(props: RunStepProps) {
 								<p className="truncate text-xs text-muted-foreground">
 									{message.subject}
 								</p>
-								<Badge className="mt-1" tone="warning">
+								<Badge className="mt-1" variant="warning-light">
 									{failureBadge}
 								</Badge>
 							</li>
@@ -983,18 +973,12 @@ export function RunFooter(props: RunStepProps) {
 			<div className="flex items-center gap-3">
 				<Button
 					variant="ghost"
-					size="md"
 					className="min-h-11 shrink-0"
 					onClick={onCancelRun}
 				>
 					{copy.cancelLabel}
 				</Button>
-				<Button
-					variant="primary"
-					size="md"
-					className="min-h-11 flex-1"
-					onClick={onDismiss}
-				>
+				<Button className="min-h-11 flex-1" onClick={onDismiss}>
 					{copy.dismissLabel}
 				</Button>
 			</div>
@@ -1004,9 +988,8 @@ export function RunFooter(props: RunStepProps) {
 	if (copy.retryLabel === undefined) {
 		return (
 			<Button
-				variant={copy.tone === "progress" ? "ghost" : "primary"}
-				size="touch"
-				className="w-full"
+				variant={copy.tone === "progress" ? "ghost" : "default"}
+				className="min-h-11 w-full"
 				onClick={onDismiss}
 			>
 				{copy.dismissLabel}
@@ -1016,15 +999,10 @@ export function RunFooter(props: RunStepProps) {
 
 	return (
 		<div className="flex items-center gap-3">
-			<Button variant="ghost" size="touch" onClick={onDismiss}>
+			<Button variant="ghost" className="min-h-11" onClick={onDismiss}>
 				{copy.dismissLabel}
 			</Button>
-			<Button
-				variant="primary"
-				size="touch"
-				className="flex-1"
-				onClick={onRetry}
-			>
+			<Button className="min-h-11 flex-1" onClick={onRetry}>
 				{copy.retryLabel}
 			</Button>
 		</div>

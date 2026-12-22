@@ -455,17 +455,13 @@ function AccountsSettings() {
 			)}
 
 			<div className="flex items-center justify-between">
-				<Badge tone="neutral">
+				<Badge variant="secondary">
 					{isPending || isError
 						? "accounts"
 						: `${config.accounts.length} ${config.accounts.length === 1 ? "account" : "accounts"}`}
 				</Badge>
-				<Button
-					variant="primary"
-					size="sm"
-					icon={<Plus className="size-3.5" />}
-					onClick={() => setShowAddWizard(true)}
-				>
+				<Button size="sm" onClick={() => setShowAddWizard(true)}>
+					<Plus />
 					Add account
 				</Button>
 			</div>
@@ -486,12 +482,8 @@ function AccountsSettings() {
 					data-testid="accounts-empty"
 				>
 					<p className="mb-3">No accounts configured.</p>
-					<Button
-						variant="primary"
-						size="sm"
-						icon={<Plus className="size-3.5" />}
-						onClick={() => setShowAddWizard(true)}
-					>
+					<Button size="sm" onClick={() => setShowAddWizard(true)}>
+						<Plus />
 						Add your first account
 					</Button>
 				</div>

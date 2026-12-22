@@ -1,6 +1,7 @@
 import { Copy, ExternalLink } from "../icons.js";
-import { Button, ButtonLink } from "./button.js";
+import { ButtonLink } from "./button-link.js";
 import { SidePanel } from "./side-panel.js";
+import { Button } from "./ui/button.js";
 
 export interface MessageReportPanelProps {
 	report: string | null;
@@ -34,18 +35,12 @@ export function MessageReportPanel({
 			description="This is everything the report contains. It describes what went wrong with the message — never its contents, addresses, subject, attachment names, folder name, or the parser's own error text."
 			footer={
 				<>
-					<ButtonLink
-						external
-						href={issueUrl}
-						icon={<ExternalLink className="size-3.5" />}
-					>
+					<ButtonLink target="_blank" rel="noopener noreferrer" href={issueUrl}>
+						<ExternalLink />
 						Open on GitHub
 					</ButtonLink>
-					<Button
-						variant="secondary"
-						icon={<Copy className="size-3.5" />}
-						onClick={() => onCopy(report)}
-					>
+					<Button variant="secondary" onClick={() => onCopy(report)}>
+						<Copy />
 						Copy report
 					</Button>
 					<Button variant="ghost" onClick={onClose}>

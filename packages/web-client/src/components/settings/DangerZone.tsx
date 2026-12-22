@@ -15,7 +15,7 @@ export function DangerZone() {
 					insights and preferences. Your mail at the providers is untouched.
 				</p>
 			</div>
-			<Button variant="danger" onClick={() => setDialogOpen(true)}>
+			<Button variant="destructive" onClick={() => setDialogOpen(true)}>
 				Delete your Remit account
 			</Button>
 

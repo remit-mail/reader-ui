@@ -1,8 +1,8 @@
 import { useId } from "react";
-import { Button } from "./button.js";
 import { FieldLabel } from "./field-label.js";
 import { Input } from "./input.js";
 import { SidePanel } from "./side-panel.js";
+import { Button } from "./ui/button.js";
 
 export interface FolderRenamePanelProps {
 	open: boolean;
@@ -62,7 +62,7 @@ export const FolderRenamePanel = ({
 				</p>
 			)}
 			<div className="flex gap-2">
-				<Button variant="primary" onClick={onSubmit} disabled={pending}>
+				<Button onClick={onSubmit} disabled={pending}>
 					{pending ? "Saving…" : "Save name"}
 				</Button>
 				<Button variant="secondary" onClick={onClose}>

@@ -11,7 +11,7 @@ import {
 	Banner,
 	Button,
 	Card,
-	CardBody,
+	CardContent,
 	CardHeader,
 	CardTitle,
 	ConfirmAction,
@@ -82,18 +82,12 @@ function MintedAddress({
 					onFocus={(event) => event.currentTarget.select()}
 					className="min-w-0 flex-1 rounded-md border border-border bg-card px-2 py-1.5 font-mono text-xs text-foreground"
 				/>
-				<Button
-					variant="primary"
-					size="sm"
-					icon={
-						copied ? (
-							<Check className="size-3.5" />
-						) : (
-							<Copy className="size-3.5" />
-						)
-					}
-					onClick={copy}
-				>
+				<Button size="sm" onClick={copy}>
+					{copied ? (
+						<Check className="size-3.5" />
+					) : (
+						<Copy className="size-3.5" />
+					)}
 					{copied ? "Copied" : "Copy address"}
 				</Button>
 			</div>
@@ -134,7 +128,7 @@ function ActiveFeed({
 	return (
 		<div className="space-y-2">
 			<div className="flex flex-wrap items-center gap-2">
-				<Badge tone="positive">shared</Badge>
+				<Badge variant="success-light">shared</Badge>
 				<span className="text-xs text-muted-foreground">
 					Address created {formatDatePreset(createdAt, "medium")}
 					{rotatedAt > 0
@@ -191,9 +185,11 @@ export function CalendarFeedCard({
 		// thing telling two cards apart.
 		<Card className="max-w-xl" role="region" aria-labelledby={titleId}>
 			<CardHeader>
-				<CardTitle id={titleId}>{calendarName}</CardTitle>
+				<CardTitle>
+					<h3 id={titleId}>{calendarName}</h3>
+				</CardTitle>
 			</CardHeader>
-			<CardBody>
+			<CardContent>
 				{details && (
 					<div className="mb-4 border-b border-border pb-4">{details}</div>
 				)}
@@ -223,13 +219,8 @@ export function CalendarFeedCard({
 							Nobody signs in — the address is the credential, so treat it like
 							a password.
 						</p>
-						<Button
-							variant="primary"
-							size="sm"
-							disabled={isBusy}
-							icon={<Link2 className="size-3.5" />}
-							onClick={onMint}
-						>
+						<Button size="sm" disabled={isBusy} onClick={onMint}>
+							<Link2 />
 							{isBusy ? "Creating…" : "Create subscription address"}
 						</Button>
 					</div>
@@ -264,7 +255,7 @@ export function CalendarFeedCard({
 						onDismiss={onDismissMinted}
 					/>
 				)}
-			</CardBody>
+			</CardContent>
 		</Card>
 	);
 }

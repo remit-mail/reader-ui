@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { LogOut } from "../icons.js";
 import { useOverlayOpen } from "../lib/overlay-scope.js";
-import { Avatar } from "./avatar.js";
+import { SenderAvatar } from "./sender-avatar.js";
 import { Button } from "./ui/button.js";
 import {
 	DropdownMenu,
@@ -40,11 +40,7 @@ export function AccountMenu({
 					<Button variant="ghost" aria-label="Account" className="size-11" />
 				}
 			>
-				<Avatar
-					name={email ?? "Account"}
-					email={email ?? undefined}
-					size="sm"
-				/>
+				<SenderAvatar name={email ?? "Account"} />
 			</DropdownMenuTrigger>
 			<DropdownMenuContent
 				align="end"

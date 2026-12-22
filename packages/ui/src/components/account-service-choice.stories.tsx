@@ -6,7 +6,7 @@ import {
 	type AccountService,
 	AccountServiceChoice,
 } from "./account-service-choice.js";
-import { Button } from "./button.js";
+import { Button } from "./ui/button.js";
 
 /**
  * What an account syncs, asked once before the provider redirect so the
@@ -53,9 +53,7 @@ function LiveChoice({
 				onChange={setSelected}
 				error={refused && empty ? ACCOUNT_SERVICE_EMPTY_MESSAGE : undefined}
 			/>
-			<Button variant="primary" onClick={() => setRefused(empty)}>
-				Continue
-			</Button>
+			<Button onClick={() => setRefused(empty)}>Continue</Button>
 		</div>
 	);
 }

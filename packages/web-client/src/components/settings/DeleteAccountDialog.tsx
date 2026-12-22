@@ -175,7 +175,7 @@ function DeleteAccountDialogView({
 							Cancel
 						</Button>
 						<Button
-							variant="danger"
+							variant="destructive"
 							onClick={handleDelete}
 							aria-busy={mutation.isPending}
 						>

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from "react";
-import { Button } from "./button.js";
 import { FieldLabel } from "./field-label.js";
 import { Input } from "./input.js";
+import { Button } from "./ui/button.js";
 
 export interface NewFolderFormLabels {
 	nameLabel?: string;
@@ -105,7 +105,6 @@ export const NewFolderForm = ({
 			<div className="flex items-center gap-2">
 				<Button
 					variant="ghost"
-					size="md"
 					onClick={onCancel}
 					className="min-h-11 shrink-0"
 				>
@@ -113,7 +112,6 @@ export const NewFolderForm = ({
 				</Button>
 				<Button
 					variant="secondary"
-					size="md"
 					onClick={onSubmit}
 					disabled={pending}
 					className="min-h-11 shrink-0"

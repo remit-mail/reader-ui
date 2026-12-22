@@ -1,12 +1,11 @@
-import { AttentionDot } from "@remit/ui";
 import { TriangleAlert } from "@remit/ui/icons";
 import { useWarningsAttention } from "../../hooks/useWarningsAttention";
+import { NavIconBadge } from "../NavIconBadge";
 
 export function WarningsNavIcon() {
-	const attention = useWarningsAttention();
 	return (
-		<AttentionDot label={attention}>
+		<NavIconBadge label={useWarningsAttention()}>
 			<TriangleAlert className="size-4" />
-		</AttentionDot>
+		</NavIconBadge>
 	);
 }

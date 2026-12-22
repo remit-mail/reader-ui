@@ -1,8 +1,8 @@
-import { Button } from "./button.js";
 import { Checkbox } from "./checkbox.js";
 import type { McpPermission } from "./mcp-page.js";
 import { McpPage } from "./mcp-page.js";
 import { McpPermissionList } from "./mcp-permission-list.js";
+import { Button } from "./ui/button.js";
 
 export interface McpConsentPageProps {
 	clientName: string;

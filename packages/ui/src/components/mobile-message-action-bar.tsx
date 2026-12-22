@@ -9,8 +9,8 @@ import {
 	Trash,
 } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Button } from "./button.js";
 import { OverflowMenu, type OverflowMenuItem } from "./overflow-menu.js";
+import { Button } from "./ui/button.js";
 
 export type MobileMessageAction =
 	| "reply"
@@ -48,7 +48,7 @@ export interface MobileMessageActionBarProps {
 	className?: string;
 }
 
-const TOUCH = "min-h-11 min-w-11 px-0";
+const TOUCH = "size-11";
 
 /**
  * The per-message action bar for the narrow-width (single-pane) reading view.
@@ -111,67 +111,67 @@ export function MobileMessageActionBar({
 				{onReply && (
 					<Button
 						variant="ghost"
-						size="sm"
-						icon={<Reply className="size-5" />}
+						size="icon-lg"
 						onClick={act("reply", onReply)}
 						aria-label="Reply"
 						title="Reply"
 						className={TOUCH}
-					/>
+					>
+						<Reply className="size-5" />
+					</Button>
 				)}
 				{onReplyAll && (
 					<Button
 						variant="ghost"
-						size="sm"
-						icon={<ReplyAll className="size-5" />}
+						size="icon-lg"
 						onClick={act("replyAll", onReplyAll)}
 						aria-label="Reply all"
 						title="Reply all"
 						className={TOUCH}
-					/>
+					>
+						<ReplyAll className="size-5" />
+					</Button>
 				)}
 				{onForward && (
 					<Button
 						variant="ghost"
-						size="sm"
-						icon={<Forward className="size-5" />}
+						size="icon-lg"
 						onClick={act("forward", onForward)}
 						aria-label="Forward"
 						title="Forward"
 						className={TOUCH}
-					/>
+					>
+						<Forward className="size-5" />
+					</Button>
 				)}
 				<div className="flex-1" />
 				{onToggleStar && (
 					<Button
 						variant="ghost"
-						size="sm"
-						icon={
-							<Star
-								className={cn(
-									"size-5",
-									isStarred && "fill-warning text-warning",
-								)}
-							/>
-						}
+						size="icon-lg"
 						onClick={act("star", onToggleStar)}
 						aria-label={isStarred ? "Unstar" : "Star"}
 						aria-pressed={isStarred}
 						title={isStarred ? "Unstar" : "Star"}
 						className={TOUCH}
-					/>
+					>
+						<Star
+							className={cn("size-5", isStarred && "fill-warning text-warning")}
+						/>
+					</Button>
 				)}
 				{moveSlot}
 				{onDelete && (
 					<Button
 						variant="ghost"
-						size="sm"
-						icon={<Trash className="size-5" />}
+						size="icon-lg"
 						onClick={act("delete", onDelete)}
 						aria-label="Move to Trash"
 						title="Move to Trash"
 						className={TOUCH}
-					/>
+					>
+						<Trash className="size-5" />
+					</Button>
 				)}
 				<OverflowMenu
 					label="More actions"

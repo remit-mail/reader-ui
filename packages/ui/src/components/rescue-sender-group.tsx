@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight, ShieldCheck } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Avatar } from "./avatar.js";
-import { Badge } from "./badge.js";
 import { Checkbox } from "./checkbox.js";
 import {
 	type RescueCandidate,
 	RescueCandidateRow,
 } from "./rescue-candidate-row.js";
+import { Badge } from "./reui/badge.js";
+import { SenderAvatar } from "./sender-avatar.js";
 import { SenderTrustIndicator } from "./sender-trust-indicator.js";
 
 /** Every suspected-safe message from one sender, as one reviewable unit. */
@@ -119,7 +119,7 @@ export function RescueSenderGroupRow({
 					aria-label={`${state === "all" ? "Deselect" : "Select"} all ${count} ${plural(count)} from ${group.senderName}`}
 				/>
 
-				<Avatar name={group.senderName} email={group.senderAddress} size="sm" />
+				<SenderAvatar name={group.senderName} />
 
 				<div className="min-w-0 flex-1">
 					<div className="flex items-center gap-1.5">
@@ -134,7 +134,7 @@ export function RescueSenderGroupRow({
 						</span>
 					</div>
 					<div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-						<Badge tone="positive">
+						<Badge variant="success-light">
 							<ShieldCheck className="size-3" aria-hidden />
 							{group.trustReason}
 						</Badge>

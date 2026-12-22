@@ -1,8 +1,8 @@
 import {
-	Avatar,
 	type IntelligenceData,
 	IntelligencePanel,
 	RefreshButton,
+	SenderAvatar,
 	ShellTopBar,
 } from "@remit/ui";
 import { ChevronLeft, Info } from "@remit/ui/icons";
@@ -261,9 +261,7 @@ const MidWidthReader = () => {
 						onRefresh={() => undefined}
 					/>
 				}
-				account={
-					<Avatar name="Reader Example" email="reader@example.com" size="sm" />
-				}
+				account={<SenderAvatar name="Reader Example" />}
 			/>
 			<MessageToolbar
 				hasThread

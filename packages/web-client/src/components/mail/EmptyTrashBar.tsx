@@ -131,13 +131,8 @@ export function EmptyTrashBar({
 							</p>
 						)}
 						{isEmptying || messageCount < 1 ? (
-							<Button
-								variant="ghost"
-								size="sm"
-								icon={<Trash className="size-3.5" aria-hidden />}
-								disabled
-								aria-busy={isEmptying}
-							>
+							<Button variant="ghost" size="sm" disabled aria-busy={isEmptying}>
+								<Trash aria-hidden />
 								{isEmptying ? "Emptying…" : confirm.confirmLabel}
 							</Button>
 						) : (
@@ -158,12 +153,7 @@ export function EmptyTrashBar({
 									{refusal.headline}
 								</p>
 								<p className="text-dense">{refusal.body}</p>
-								<Button
-									variant="primary"
-									size="sm"
-									className="self-start"
-									onClick={onRepair}
-								>
+								<Button size="sm" className="self-start" onClick={onRepair}>
 									{refusal.actionLabel}
 								</Button>
 							</div>

@@ -1,7 +1,8 @@
 import { Download, ExternalLink } from "../icons.js";
-import { Button, ButtonLink } from "./button.js";
+import { ButtonLink } from "./button-link.js";
 import { formatReleaseDate, type ReleaseInfo } from "./self-update.js";
 import { SidePanel } from "./side-panel.js";
+import { Button } from "./ui/button.js";
 
 export interface SelfUpdateConsentProps {
 	open: boolean;
@@ -47,15 +48,17 @@ export function SelfUpdateConsent({
 					<Button variant="ghost" onClick={onClose}>
 						Not now
 					</Button>
-					<Button icon={<Download className="size-3.5" />} onClick={onConfirm}>
+					<Button onClick={onConfirm}>
+						<Download />
 						Install and restart
 					</Button>
 					<ButtonLink
 						variant="secondary"
-						external
+						target="_blank"
+						rel="noopener noreferrer"
 						href={release.releaseNotesUrl}
-						icon={<ExternalLink className="size-3.5" />}
 					>
+						<ExternalLink />
 						Release notes
 					</ButtonLink>
 				</>

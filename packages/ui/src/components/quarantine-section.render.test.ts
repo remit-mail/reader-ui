@@ -108,7 +108,6 @@ describe("MessageReportPanel", () => {
 			}),
 		);
 		assert.match(html, /rel="noopener noreferrer"/);
-		assert.match(html, /focus-visible:ring-2/);
 	});
 
 	it("renders nothing without a report", () => {

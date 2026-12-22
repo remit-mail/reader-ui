@@ -1,7 +1,7 @@
-import { Button } from "./button.js";
 import { Input } from "./input.js";
 import { McpErrorNotice } from "./mcp-error-notice.js";
 import { McpPage, type McpPageError } from "./mcp-page.js";
+import { Button } from "./ui/button.js";
 
 export interface McpLoginPageProps {
 	hiddenFields: Readonly<Record<string, string>>;
