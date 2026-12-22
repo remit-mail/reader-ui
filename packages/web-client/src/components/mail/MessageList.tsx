@@ -110,6 +110,8 @@ interface MessageListProps {
 	mailboxId: string;
 	threads: RemitImapThreadMessageResponse[];
 	selectedMessageId?: string;
+	/** The row to come back to when the list takes the open mail's place. */
+	returnTo?: RefObject<string | undefined>;
 	isLoading: boolean;
 	isError?: boolean;
 	error?: unknown;
@@ -230,6 +232,7 @@ export const MessageList = ({
 	mailboxId,
 	threads,
 	selectedMessageId,
+	returnTo,
 	isLoading,
 	isError = false,
 	error,
@@ -903,6 +906,13 @@ export const MessageList = ({
 			virtualizer.scrollToIndex(target, { align: "auto" });
 		}
 	}, [focusIndex, currentIndex, virtualizer, isDesktop, selectedMessageId]);
+
+	useEffect(() => {
+		if (!returnTo?.current) return;
+		const index = threads.findIndex((t) => t.messageId === returnTo.current);
+		returnTo.current = undefined;
+		if (index >= 0) virtualizer.scrollToIndex(index, { align: "center" });
+	}, [returnTo, threads, virtualizer]);
 
 	// Opening a thread (click or Enter, anywhere) seeds the focus cursor onto it
 	// so subsequent j/k continue from the open row — focus and open stay in

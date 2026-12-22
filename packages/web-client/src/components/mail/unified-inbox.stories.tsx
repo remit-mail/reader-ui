@@ -385,3 +385,21 @@ export const PhoneSearchPastTheFirstPage: Story = {
 		).toBeVisible();
 	},
 };
+
+const paragraphs = (count: number) =>
+	"<p>Three long reads and a short one, all from this week.</p>".repeat(count);
+
+const htmlMailWorld = mailWorld({
+	threads: [...world.threads, ...newsletterBacklog(30)],
+	bodies: {
+		"msg-q3-planning": `<div>${paragraphs(4)}</div>`,
+		"msg-lease": `<table width="600" bgcolor="#f4f4f4"><tr><td style="padding:24px"><h1>The newsletter</h1>${paragraphs(12)}</td></tr></table>`,
+		"msg-dinner": `<table width="1400" bgcolor="#f4f4f4"><tr><td style="width:1400px;min-width:1400px;padding:24px"><h1>The wide sheet</h1>${paragraphs(12)}</td></tr></table>`,
+		"msg-invoice": `<div>${paragraphs(120)}</div>`,
+	},
+});
+
+export const PhoneHtmlMail: Story = {
+	globals: phone,
+	parameters: { msw: { handlers: mailHandlers(htmlMailWorld) } },
+};
