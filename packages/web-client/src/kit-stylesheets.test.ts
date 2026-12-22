@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -27,8 +27,14 @@ import {
 const here = dirname(fileURLToPath(import.meta.url));
 const kitSrc = resolve(here, "../../ui/src");
 
-/** The kit's theme sheet, which `src/index.css` imports directly. */
+/** The kit's theme: the sheet `src/index.css` imports, and what that imports. */
 const THEME_SHEET = join(kitSrc, "tokens.css");
+const THEME_SHEETS = [
+	THEME_SHEET,
+	...[
+		...readFileSync(THEME_SHEET, "utf8").matchAll(/@import "(\.[^"]+)"/g),
+	].map(([, path]) => join(kitSrc, path)),
+];
 
 const structuralSheets = (dir: string): string[] => {
 	const found: string[] = [];
@@ -38,7 +44,8 @@ const structuralSheets = (dir: string): string[] => {
 			if (entry.name !== "node_modules") found.push(...structuralSheets(path));
 			continue;
 		}
-		if (entry.name.endsWith(".css") && path !== THEME_SHEET) found.push(path);
+		if (entry.name.endsWith(".css") && !THEME_SHEETS.includes(path))
+			found.push(path);
 	}
 	return found.sort();
 };
