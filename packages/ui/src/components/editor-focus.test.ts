@@ -77,6 +77,21 @@ describe("isWritingElsewhere", () => {
 		}
 	});
 
+	it("leaves a select its focus while an option is being chosen", () => {
+		const trigger = document.createElement("button");
+		trigger.dataset.slot = "select-trigger";
+		const list = document.createElement("div");
+		list.dataset.slot = "select-content";
+		const option = document.createElement("div");
+		option.tabIndex = -1;
+		list.append(option);
+		document.body.append(trigger, list);
+		for (const target of [trigger, option]) {
+			target.focus();
+			assert.equal(isWritingElsewhere(editor), true);
+		}
+	});
+
 	it("ignores the case the type is written in", () => {
 		focusInput("CheckBox");
 		assert.equal(isWritingElsewhere(editor), false);

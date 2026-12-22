@@ -1,3 +1,5 @@
+import { isSelectTarget } from "../lib/keymap-dispatch.js";
+
 /**
  * Whether the reader is already typing somewhere else.
  *
@@ -59,7 +61,7 @@ const takesTyping = (element: Element): boolean => {
 	if (tag === "TEXTAREA") return true;
 	// Typeahead: a reader part-way through selecting an option is choosing with
 	// the keyboard, and losing it drops them somewhere they did not pick.
-	if (tag === "SELECT") return true;
+	if (isSelectTarget(element)) return true;
 	if (tag === "INPUT") {
 		const type = (element.getAttribute("type") ?? "text").toLowerCase();
 		return !NON_TEXT_INPUT_TYPES.has(type);
