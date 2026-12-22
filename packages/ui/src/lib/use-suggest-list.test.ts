@@ -133,6 +133,14 @@ describe("useSuggestList", () => {
 		assert.deepEqual(accepted, ["two"]);
 	});
 
+	it("takes a suggestion once, even when the next list is as long", () => {
+		const field = mount(OPTIONS);
+		press(field, "ArrowDown");
+		press(field, "Enter");
+		press(field, "Enter");
+		assert.deepEqual(accepted, ["one"]);
+	});
+
 	it("closes on Escape without touching what was typed, and owns the key while open", () => {
 		const field = mount(OPTIONS);
 		assert.equal(field.getAttribute("data-escape-owner"), "");

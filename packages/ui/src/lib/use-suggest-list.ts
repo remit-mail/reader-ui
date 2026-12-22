@@ -107,7 +107,10 @@ export function useSuggestList({
 		event.preventDefault();
 		if (action.type === "move") setActiveIndex(action.index);
 		if (action.type === "dismiss") setDismissed(true);
-		if (action.type === "accept") current.onAccept(action.index);
+		if (action.type === "accept") {
+			current.onAccept(action.index);
+			setActiveIndex(-1);
+		}
 		return true;
 	}, []);
 

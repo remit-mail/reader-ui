@@ -166,6 +166,7 @@ const HeaderSearchContext = createContext<HeaderSearchState | null>(null);
 function ListHeaderSearchField() {
 	const search = useContext(HeaderSearchContext);
 	const { searchInput, onSearchChange, onSearchClear } = useMailContext();
+	const tier = useLayoutTier();
 	// Only `MailListHeader` puts this slot on the chrome, and it does so inside
 	// its own provider, so there is no reachable path here without one. Say so
 	// rather than rendering nothing: a search field that silently disappears is
@@ -184,6 +185,7 @@ function ListHeaderSearchField() {
 					globalFocusKey={false}
 					showClearButton={false}
 					suggest={search.suggest}
+					submitOnEnter={tier === "phone"}
 				/>
 			</div>
 			<Button

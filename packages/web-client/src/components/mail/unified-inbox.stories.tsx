@@ -322,6 +322,41 @@ export const PhoneSearchRunsOnEnter: Story = {
 	},
 };
 
+/**
+ * An address that carries a query opens the field in the list header, and Enter
+ * means the same there. With one account, `account:` and its only value are both
+ * a list of one, so a highlight that outlived the tap would sit on the value.
+ */
+export const PhoneSearchFromTheAddress: Story = {
+	tags: ["!dev"],
+	globals: phone,
+	args: { url: "/mail/inbox?q=planning" },
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				mailWorld({ accounts: world.accounts.slice(0, 1) }),
+			),
+		},
+	},
+	play: async () => {
+		await rowOf("Q3 planning");
+		const field = page().getByLabelText("Search mail");
+
+		await userEvent.type(field, " account");
+		const option = await page().findByRole("option", { name: /^account:/ });
+		await userEvent.keyboard("{ArrowDown}");
+		await expect(option).toHaveAttribute("aria-selected", "true");
+		await userEvent.pointer({ keys: "[TouchA]", target: option });
+		await expect(field).toHaveValue("planning account:");
+		await expect(page().getAllByRole("option")).toHaveLength(1);
+
+		await userEvent.keyboard("{Enter}");
+		await expect(field).toHaveValue("planning account:");
+		await expect(field).not.toHaveFocus();
+		await expect(page().queryByRole("listbox")).toBeNull();
+	},
+};
+
 export const PhoneSearchPastTheFirstPage: Story = {
 	tags: ["!dev"],
 	globals: phone,

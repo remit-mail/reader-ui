@@ -73,6 +73,9 @@ export function SuggestList({
 					onMouseDown={(event) => {
 						event.preventDefault();
 						onPick(suggestion);
+						// The list that follows may be as long, and Enter would take
+						// whatever its highlighted row then holds.
+						onHighlight(-1);
 					}}
 					// Only a mouse hovers. A tap would leave its highlight behind on
 					// whatever the list shows next, and Enter would take that row.

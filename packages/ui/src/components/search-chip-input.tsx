@@ -112,7 +112,7 @@ export interface SearchChipInputProps {
 	/**
 	 * Enter runs the query exactly as typed: the results already follow the
 	 * text, so the field gives up focus, which puts the on-screen keyboard and
-	 * the suggestions away. Set in the mobile takeover. Defaults to false.
+	 * the suggestions away. Set on a phone. Defaults to false.
 	 */
 	submitOnEnter?: boolean;
 	className?: string;
@@ -268,12 +268,6 @@ export const SearchChipInput = ({
 			// The list gets the key first: while it is open, Escape closes it and the
 			// query stands, and Enter takes the highlighted completion.
 			if (suggest?.onKeyDown(event)) return;
-			// Key code 229 is an Enter the input method took to confirm a word.
-			// `isComposing` would also refuse Android's own Search key.
-			if (submitOnEnter && event.key === "Enter" && event.keyCode !== 229) {
-				input.blur();
-				return;
-			}
 			const action = resolveChipInputKey({
 				key: event.key,
 				shiftKey: event.shiftKey,
@@ -281,6 +275,9 @@ export const SearchChipInput = ({
 				caretAtStart: input.selectionStart === 0 && input.selectionEnd === 0,
 				hasValue: value.length > 0,
 				chipCount: chips.length,
+				// Key code 229 is an Enter the input method took to confirm a word.
+				// `isComposing` would also refuse Android's own Search key.
+				submitOnEnter: submitOnEnter && event.keyCode !== 229,
 			});
 
 			switch (action.type) {
