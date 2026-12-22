@@ -114,9 +114,9 @@ export const UndoOnThePhone: Story = {
 			const bar = page().getByRole("navigation", { name: "Apps" });
 			await expect(bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().top);
 			await expect(page().getByText("Moved to Trash")).toBeVisible();
-			await userEvent.click(
-				await page().findByRole("button", { name: "Back to messages" }),
-			);
+			await expect(
+				page().queryByRole("button", { name: "Back to messages" }),
+			).toBeNull();
 		}
 		await userEvent.click(page().getByRole("button", { name: "Undo" }));
 		await waitFor(() =>

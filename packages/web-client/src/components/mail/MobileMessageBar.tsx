@@ -6,6 +6,7 @@ import { MobileMessageActionBar, type OverflowMenuItem } from "@remit/ui";
 import { BadgeCheck, Check, Code } from "@remit/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
+import { useCloseRemovedThread } from "../../hooks/useCloseRemovedThread";
 import { useDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { useMoveMessages } from "../../hooks/useMoveMessages";
@@ -62,8 +63,17 @@ export const MobileMessageBar = ({
 	const { accountId: mailboxAccountId } = useMailboxAccount(
 		accountId ? undefined : mailboxId,
 	);
-	const { deleteMessages } = useDeleteMessages({ mailboxId, threadId });
-	const { moveMessages } = useMoveMessages({ mailboxId, threadId });
+	const closeIfRemoved = useCloseRemovedThread();
+	const { deleteMessages } = useDeleteMessages({
+		mailboxId,
+		threadId,
+		onAfterOptimisticRemove: closeIfRemoved,
+	});
+	const { moveMessages } = useMoveMessages({
+		mailboxId,
+		threadId,
+		onAfterOptimisticRemove: closeIfRemoved,
+	});
 	const { toggleTrusted } = useToggleTrusted({ messageId });
 
 	const { mutate: updateFlags } = useMutation({
