@@ -25,7 +25,7 @@ export interface CalendarGuestsFieldProps {
 }
 
 const chip =
-	"inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-sm";
+	"inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-dense";
 
 /**
  * Guests as chips, added by typing an address or picking a contact. An entry
@@ -75,8 +75,8 @@ export function CalendarGuestsField({
 							className={cn(
 								chip,
 								guest.valid
-									? "border-line bg-surface-sunken text-fg"
-									: "border-danger bg-danger-soft text-danger",
+									? "border-border bg-muted text-foreground"
+									: "border-destructive tint [--c:var(--fabric-bad)]",
 							)}
 						>
 							<span className="truncate">
@@ -86,7 +86,7 @@ export function CalendarGuestsField({
 								type="button"
 								aria-label={`Remove ${guest.valid ? guest.email : guest.text}`}
 								onClick={() => remove(guest)}
-								className="rounded-full p-0.5 hover:bg-surface focus-visible:ring-2 focus-visible:ring-ring"
+								className="rounded-full p-0.5 hover:bg-card focus-visible:ring-2 focus-visible:ring-ring"
 							>
 								<X className="size-3" />
 							</button>
@@ -117,7 +117,7 @@ export function CalendarGuestsField({
 				}}
 				onBlur={() => commit(draft)}
 				className={cn(
-					"h-9 w-full rounded-md border border-line bg-surface-sunken px-2 text-sm text-fg outline-none focus-visible:border-line-strong focus-visible:ring-2 focus-visible:ring-ring/30",
+					"h-9 w-full rounded-md border border-border bg-muted px-2 text-dense text-foreground outline-none focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/30",
 					touch && "h-11",
 				)}
 			/>
@@ -129,7 +129,7 @@ export function CalendarGuestsField({
 				))}
 			</datalist>
 			{invalid && (
-				<p id={noteId} role="status" className="text-sm text-danger">
+				<p id={noteId} role="status" className="text-dense text-destructive">
 					{invalid.text} is not an email address. Fix or remove it to save.
 				</p>
 			)}
@@ -168,7 +168,7 @@ export function CalendarSenderField({
 			disabled={disabled}
 			onChange={(event) => onChange(event.target.value)}
 			className={cn(
-				"h-9 w-full rounded-md border border-line bg-surface-sunken px-2 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60",
+				"h-9 w-full rounded-md border border-border bg-muted px-2 text-dense text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60",
 				touch && "h-11",
 			)}
 		>
@@ -203,17 +203,17 @@ const tallyOf = (counts: CalendarGuestCounts): string =>
 
 const answerMark = (rsvp: RsvpState) => {
 	if (rsvp === "accepted")
-		return <Check className="size-3.5 text-positive" aria-label="Yes" />;
+		return <Check className="size-3.5 text-success" aria-label="Yes" />;
 	if (rsvp === "declined")
-		return <X className="size-3.5 text-danger" aria-label="No" />;
+		return <X className="size-3.5 text-destructive" aria-label="No" />;
 	if (rsvp === "tentative")
 		return (
 			<CircleQuestionMark
-				className="size-3.5 text-fg-muted"
+				className="size-3.5 text-muted-foreground"
 				aria-label="Maybe"
 			/>
 		);
-	return <Clock3 className="size-3.5 text-fg-subtle" aria-label="Awaiting" />;
+	return <Clock3 className="size-3.5 text-faint" aria-label="Awaiting" />;
 };
 
 /**
@@ -229,11 +229,14 @@ export function CalendarEventGuests({
 }) {
 	if (attendees.length === 0) return null;
 	return (
-		<section aria-label="Guests" className="flex flex-col gap-1.5 px-2 text-sm">
-			<p className="font-medium text-fg">
+		<section
+			aria-label="Guests"
+			className="flex flex-col gap-1.5 px-2 text-dense"
+		>
+			<p className="font-medium text-foreground">
 				{attendees.length} {attendees.length === 1 ? "guest" : "guests"}
 			</p>
-			<p className="text-fg-muted">{tallyOf(counts)}</p>
+			<p className="text-muted-foreground">{tallyOf(counts)}</p>
 			<ul className="flex flex-col gap-1">
 				{attendees.map((attendee) => (
 					<li key={attendee.email} className="flex items-center gap-2">
@@ -242,7 +245,7 @@ export function CalendarEventGuests({
 							{attendee.name === "" ? attendee.email : attendee.name}
 						</span>
 						{attendee.role === "organizer" && (
-							<span className="inline-flex items-center gap-0.5 text-xs text-fg-muted">
+							<span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
 								<Crown className="size-3" aria-hidden="true" />
 								Organizer
 							</span>
@@ -279,10 +282,10 @@ export function CalendarReplyRow({
 	failure,
 }: CalendarReplyRowProps) {
 	return (
-		<div className="flex flex-col gap-2 border-t border-line px-2 pt-3">
+		<div className="flex flex-col gap-2 border-t border-border px-2 pt-3">
 			<fieldset className="flex items-center gap-2">
 				<legend className="sr-only">Going?</legend>
-				<span aria-hidden="true" className="mr-1 text-sm text-fg">
+				<span aria-hidden="true" className="mr-1 text-dense text-foreground">
 					Going?
 				</span>
 				{ANSWERS.map(([answer, label]) => (
@@ -293,10 +296,10 @@ export function CalendarReplyRow({
 						disabled={sending}
 						onClick={() => onAnswer(answer)}
 						className={cn(
-							"h-8 rounded-full border px-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+							"h-8 rounded-full border px-3 text-dense font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
 							current === answer
-								? "border-accent bg-accent text-accent-fg"
-								: "border-line hover:bg-surface-sunken",
+								? "border-primary bg-primary text-primary-foreground"
+								: "border-border hover:bg-muted",
 						)}
 					>
 						{label}
@@ -328,16 +331,16 @@ export function CalendarInvitationsNotSent({
 	return (
 		<div
 			role="alert"
-			className="flex flex-wrap items-center gap-3 rounded-md border border-danger/40 bg-danger-soft px-3 py-2 text-sm"
+			className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] px-3 py-2 text-dense"
 		>
-			<p className="text-danger">
+			<p className="text-destructive">
 				Saved, but the {missed.length === 1 ? "invitation" : "invitations"} to{" "}
 				{names} didn't go out.
 			</p>
 			<button
 				type="button"
 				onClick={onRetry}
-				className="rounded-md border border-line bg-surface px-3 py-1 font-medium hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring"
+				className="rounded-md border border-border bg-card px-3 py-1 font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 			>
 				Try again
 			</button>
@@ -345,7 +348,7 @@ export function CalendarInvitationsNotSent({
 				href={reportHref}
 				target="_blank"
 				rel="noreferrer"
-				className="font-medium text-accent hover:underline"
+				className="font-medium text-primary hover:underline"
 			>
 				Report an issue
 			</a>
@@ -353,7 +356,7 @@ export function CalendarInvitationsNotSent({
 				type="button"
 				aria-label="Dismiss"
 				onClick={onDismiss}
-				className="ml-auto rounded-full p-1 text-fg-muted hover:bg-surface focus-visible:ring-2 focus-visible:ring-ring"
+				className="ml-auto rounded-full p-1 text-muted-foreground hover:bg-card focus-visible:ring-2 focus-visible:ring-ring"
 			>
 				<X className="size-4" />
 			</button>
@@ -376,16 +379,16 @@ export function CalendarCancellationsSent({
 	return (
 		<div
 			role="status"
-			className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-surface-sunken px-3 py-2 text-sm"
+			className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted px-3 py-2 text-dense"
 		>
-			<p className="text-fg">
+			<p className="text-foreground">
 				Deleted. A cancellation is going to {guests.join(", ")}.
 			</p>
 			<button
 				type="button"
 				aria-label="Dismiss"
 				onClick={onDismiss}
-				className="ml-auto rounded-full p-1 text-fg-muted hover:bg-surface focus-visible:ring-2 focus-visible:ring-ring"
+				className="ml-auto rounded-full p-1 text-muted-foreground hover:bg-card focus-visible:ring-2 focus-visible:ring-ring"
 			>
 				<X className="size-4" />
 			</button>

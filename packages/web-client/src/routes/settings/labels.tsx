@@ -72,11 +72,11 @@ function NewLabel({ accountId }: { accountId: string }) {
 	};
 
 	return (
-		<div className="space-y-2 rounded-sm border border-line bg-surface p-3">
-			<p className="text-sm font-medium text-fg">New label</p>
+		<div className="space-y-2 rounded-md border border-border bg-card p-3">
+			<p className="text-dense font-medium text-foreground">New label</p>
 			<div className="flex flex-col gap-2 sm:flex-row sm:items-end">
 				<div className="flex-1 space-y-1">
-					<span className="text-xs text-fg-muted">Name</span>
+					<span className="text-xs text-muted-foreground">Name</span>
 					<Input
 						value={name}
 						onChange={(event) => setName(event.target.value)}
@@ -91,7 +91,7 @@ function NewLabel({ accountId }: { accountId: string }) {
 					/>
 				</div>
 				<div className="space-y-1">
-					<span className="text-xs text-fg-muted">Color</span>
+					<span className="text-xs text-muted-foreground">Color</span>
 					<Select
 						value={color}
 						onChange={(event) =>
@@ -135,11 +135,13 @@ function AccountLabels({ account }: { account: RemitImapAccountResponse }) {
 
 	return (
 		<section className="space-y-2">
-			<h2 className="text-sm font-semibold text-fg">{account.email}</h2>
+			<h2 className="text-dense font-semibold text-foreground">
+				{account.email}
+			</h2>
 			{isPending ? (
 				// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on loading skeleton provides useful context for assistive tech
 				<div
-					className="h-16 animate-pulse rounded-md border border-line bg-surface"
+					className="h-16 animate-pulse rounded-md border border-border bg-card"
 					aria-busy="true"
 					aria-label={`Loading labels for ${account.email}`}
 				/>
@@ -221,7 +223,7 @@ function LabelsSettings() {
 			{isPending ? (
 				// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on loading skeleton provides useful context for assistive tech
 				<div
-					className="h-24 animate-pulse rounded-sm border border-line bg-surface"
+					className="h-24 animate-pulse rounded-md border border-border bg-card"
 					aria-busy="true"
 					aria-label="Loading accounts"
 				/>
@@ -234,7 +236,9 @@ function LabelsSettings() {
 					}}
 				/>
 			) : config.accounts.length === 0 ? (
-				<p className="py-12 text-sm text-fg-muted">No accounts configured.</p>
+				<p className="py-12 text-dense text-muted-foreground">
+					No accounts configured.
+				</p>
 			) : (
 				<div className="space-y-8">
 					{config.accounts.map((account) => (

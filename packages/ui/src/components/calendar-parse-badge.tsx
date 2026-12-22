@@ -29,8 +29,8 @@ const icons: Record<CalendarParseMethod, typeof FileText> = {
 };
 
 const tones: Record<CalendarParseMethod, string> = {
-	ics: "border-positive/50 text-positive",
-	markup: "border-accent-2/50 text-accent-2",
+	ics: "border-success/50 text-success",
+	markup: "border-link/50 text-link",
 	pattern: "border-warning/50 text-warning",
 };
 
@@ -47,7 +47,7 @@ export function CalendarParseBadge({
 	return (
 		<span
 			className={cn(
-				"inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-2xs font-medium",
+				"inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-medium",
 				tones[method],
 				className,
 			)}

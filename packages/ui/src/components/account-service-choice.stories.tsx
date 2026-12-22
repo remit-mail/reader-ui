@@ -18,7 +18,7 @@ const meta: Meta<typeof AccountServiceChoice> = {
 	parameters: { layout: "padded" },
 	decorators: [
 		(Story) => (
-			<div className="mx-auto max-w-sm rounded-xl border border-line bg-surface p-4">
+			<div className="mx-auto max-w-sm rounded-xl border border-border bg-card p-4">
 				<Story />
 			</div>
 		),
@@ -99,7 +99,7 @@ export const MailOnlyProvider: Story = {
 				selected={["Mail"]}
 				onChange={() => {}}
 			/>
-			<p className="border-t border-line pt-2 text-2xs text-fg-subtle">
+			<p className="border-t border-border pt-2 text-xs text-faint">
 				Nothing above this line: an IMAP account syncs mail and is not asked.
 			</p>
 		</>

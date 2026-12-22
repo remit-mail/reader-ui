@@ -44,15 +44,13 @@ export function Switch({
 				aria-hidden
 				className={cn(
 					"relative inline-flex h-6 w-11 items-center rounded-full border transition-colors",
-					checked
-						? "border-positive bg-positive"
-						: "border-line-strong bg-surface-sunken",
+					checked ? "border-success bg-success" : "border-input bg-muted",
 					inert && "opacity-60",
 				)}
 			>
 				<span
 					className={cn(
-						"size-4 rounded-full bg-canvas transition-transform",
+						"size-4 rounded-full bg-background transition-transform",
 						checked ? "translate-x-6" : "translate-x-1",
 					)}
 				/>

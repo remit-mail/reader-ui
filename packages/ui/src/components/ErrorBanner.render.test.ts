@@ -46,9 +46,9 @@ describe("ErrorBanner", () => {
 
 	it("stays opaque — no translucent surface over the message list (#55)", () => {
 		const backgrounds: Record<ErrorBannerSeverity, RegExp> = {
-			error: /bg-danger-soft/,
-			warning: /bg-warning-soft/,
-			info: /bg-accent-2-soft/,
+			error: /tint \[--c:var\(--fabric-bad\)\]/,
+			warning: /tint \[--c:var\(--fabric-warn\)\]/,
+			info: /tint \[--c:var\(--fabric-accent\)\]/,
 		};
 		for (const [severity, background] of Object.entries(backgrounds)) {
 			const html = renderBanner(severity as ErrorBannerSeverity);

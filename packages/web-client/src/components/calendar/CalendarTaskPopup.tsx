@@ -64,14 +64,14 @@ export function CalendarTaskPopup({
 	return (
 		<CalendarPopover anchor={null} anchorKey="gone" labelledBy={headingId}>
 			<div className="flex flex-col gap-3 p-4">
-				<h2 id={headingId} className="text-base font-medium text-fg">
+				<h2 id={headingId} className="text-sm font-medium text-foreground">
 					This task was deleted or moved
 				</h2>
 				<button
 					ref={closeRef}
 					type="button"
 					onClick={closeToView}
-					className="self-end rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring"
+					className="self-end rounded-md border border-border px-3 py-1.5 text-dense font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 				>
 					Close
 				</button>

@@ -40,18 +40,18 @@ export function OfflineStorageRow({
 		/>
 	);
 	if (!offline)
-		return <div className="border-b border-line pb-4 mb-4">{toggle}</div>;
+		return <div className="border-b border-border pb-4 mb-4">{toggle}</div>;
 	return (
-		<div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4 mb-4">
+		<div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4 mb-4">
 			{toggle}
-			<p className="text-sm text-fg-muted">
+			<p className="text-dense text-muted-foreground">
 				{t("offlineStorage.usage", {
 					defaultValue: "Downloaded mail: {{usage}} MiB used",
 					usage: ((usage ?? 0) / 1048576).toFixed(1),
 				})}
 			</p>
 			{refreshOff === true ? (
-				<p className="text-sm text-fg-muted">
+				<p className="text-dense text-muted-foreground">
 					{t("offlineStorage.refreshOff", "Background refresh is off")}
 				</p>
 			) : refreshOff === false && onDisableRefresh ? (

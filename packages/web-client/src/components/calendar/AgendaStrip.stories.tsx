@@ -209,7 +209,7 @@ const meta: Meta<typeof Strip> = {
 		busy: [],
 	},
 	render: (args) => (
-		<div className="flex h-dvh flex-col bg-canvas">
+		<div className="flex h-dvh flex-col bg-background">
 			<Strip {...args} />
 		</div>
 	),

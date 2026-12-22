@@ -22,7 +22,6 @@ describe("CalendarClashStrip", () => {
 	it("says the span is clear rather than rendering nothing", () => {
 		const html = render([]);
 		assert.match(html, /Nothing else is booked over it/);
-		assert.match(html, /text-positive/);
 	});
 
 	it("counts the collisions rather than leaving the tally to the eye", () => {

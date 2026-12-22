@@ -81,8 +81,8 @@ export const FatalErrorScreen = ({ fatal }: FatalErrorScreenProps) => {
 			<OctagonAlert className="size-16 shrink-0" aria-hidden="true" />
 			<div className="max-w-lg space-y-3">
 				<h1 className="text-2xl font-bold tracking-tight">Something broke</h1>
-				<p className="text-base text-red-50">{description}</p>
-				<p className="break-words font-mono text-sm text-red-100">
+				<p className="text-sm text-red-50">{description}</p>
+				<p className="break-words font-mono text-dense text-red-100">
 					{fatal.message}
 				</p>
 				<p className="font-mono text-xs text-red-200">
@@ -92,21 +92,21 @@ export const FatalErrorScreen = ({ fatal }: FatalErrorScreenProps) => {
 			<div className="flex flex-wrap items-center justify-center gap-3">
 				<a
 					href={SAFE_ROUTE}
-					className="inline-flex min-h-11 items-center rounded-md bg-white px-5 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50"
+					className="inline-flex min-h-11 items-center rounded-md bg-white px-5 text-dense font-semibold text-red-700 transition-colors hover:bg-red-50"
 				>
 					Go to inbox
 				</a>
 				<button
 					type="button"
 					onClick={handleReportBug}
-					className="inline-flex min-h-11 items-center rounded-md border border-white/70 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+					className="inline-flex min-h-11 items-center rounded-md border border-white/70 px-5 text-dense font-semibold text-white transition-colors hover:bg-white/10"
 				>
 					Report a bug
 				</button>
 				<button
 					type="button"
 					onClick={handleCopyDetails}
-					className="inline-flex min-h-11 items-center rounded-md border border-white/70 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+					className="inline-flex min-h-11 items-center rounded-md border border-white/70 px-5 text-dense font-semibold text-white transition-colors hover:bg-white/10"
 				>
 					{copied ? "Copied" : "Copy full details"}
 				</button>

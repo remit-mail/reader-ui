@@ -22,10 +22,10 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 
 const wrapperVariants: Record<InputVariant, string> = {
 	default: cn(
-		"flex h-9 items-center gap-2 rounded-md border border-line bg-surface-sunken px-3 text-sm",
-		"focus-within:border-line-strong focus-within:ring-2 focus-within:ring-ring/30 transition-colors",
+		"flex h-9 items-center gap-2 rounded-md border border-border bg-muted px-3 text-dense",
+		"focus-within:border-input focus-within:ring-2 focus-within:ring-ring/30 transition-colors",
 	),
-	inline: "flex items-center gap-2 bg-transparent text-sm",
+	inline: "flex items-center gap-2 bg-transparent text-dense",
 };
 
 export function Input({
@@ -38,10 +38,10 @@ export function Input({
 }: InputProps) {
 	return (
 		<div className={cn(wrapperVariants[variant], className)}>
-			{icon && <span className="text-fg-subtle shrink-0">{icon}</span>}
+			{icon && <span className="text-faint shrink-0">{icon}</span>}
 			<input
 				ref={ref}
-				className="min-w-0 flex-1 bg-transparent text-fg placeholder:text-fg-subtle outline-none"
+				className="min-w-0 flex-1 bg-transparent text-foreground placeholder:text-faint outline-none"
 				{...props}
 			/>
 			{trailing}

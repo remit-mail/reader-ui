@@ -16,7 +16,7 @@ type Story = StoryObj<typeof Dialog>;
 function Demo({ initialOpen = true }: { initialOpen?: boolean }) {
 	const [open, setOpen] = useState(initialOpen);
 	return (
-		<div className="h-dvh bg-canvas p-6">
+		<div className="h-dvh bg-background p-6">
 			<Button variant="secondary" onClick={() => setOpen(true)}>
 				Open dialog
 			</Button>
@@ -25,7 +25,7 @@ function Demo({ initialOpen = true }: { initialOpen?: boolean }) {
 					<input
 						aria-label="Folder"
 						placeholder="Folder"
-						className="h-9 rounded-md border border-line bg-surface px-2 text-sm text-fg"
+						className="h-9 rounded-md border border-border bg-card px-2 text-dense text-foreground"
 					/>
 					<div className="flex justify-end gap-2">
 						<Button variant="ghost" onClick={() => setOpen(false)}>
@@ -97,7 +97,7 @@ function StackedDemo() {
 	const [navOpen, setNavOpen] = useState(true);
 	const [moveOpen, setMoveOpen] = useState(true);
 	return (
-		<div className="h-dvh bg-canvas p-6">
+		<div className="h-dvh bg-background p-6">
 			<Dialog
 				open={navOpen}
 				onClose={() => setNavOpen(false)}

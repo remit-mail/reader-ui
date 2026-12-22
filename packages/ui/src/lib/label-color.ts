@@ -18,7 +18,7 @@ export type LabelColorValue =
 
 /** Solid dot color for a label swatch or chip. */
 export const labelDotClass: Record<LabelColorValue, string> = {
-	Default: "bg-fg-subtle",
+	Default: "bg-faint",
 	Red: "bg-red-500",
 	Orange: "bg-orange-500",
 	Yellow: "bg-yellow-500",

@@ -18,12 +18,12 @@ export function AuthCard({ children, className }: AuthCardProps) {
 		<div
 			data-auth-page
 			className={cn(
-				"flex min-h-dvh w-full flex-col items-center justify-center overflow-y-auto bg-surface-sunken pb-[max(2rem,env(safe-area-inset-bottom,0px))] pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pt-[max(2rem,env(safe-area-inset-top,0px))] text-fg",
+				"flex min-h-dvh w-full flex-col items-center justify-center overflow-y-auto bg-muted pb-[max(2rem,env(safe-area-inset-bottom,0px))] pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pt-[max(2rem,env(safe-area-inset-top,0px))] text-foreground",
 				className,
 			)}
 			style={{
 				backgroundImage:
-					"radial-gradient(at 20% 0%, color-mix(in oklch, var(--accent) 8%, transparent) 0px, transparent 50%), radial-gradient(at 80% 100%, color-mix(in oklch, var(--accent) 8%, transparent) 0px, transparent 50%)",
+					"radial-gradient(at 20% 0%, color-mix(in oklch, var(--primary) 8%, transparent) 0px, transparent 50%), radial-gradient(at 80% 100%, color-mix(in oklch, var(--primary) 8%, transparent) 0px, transparent 50%)",
 			}}
 		>
 			<div className="w-full max-w-[26rem]">{children}</div>

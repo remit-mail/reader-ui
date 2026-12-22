@@ -24,7 +24,7 @@ const Chip = ({
 }) => {
 	const [language, setLanguage] = useState(initial);
 	return (
-		<div className="flex w-[360px] justify-end rounded-md border border-line bg-canvas p-2">
+		<div className="flex w-[360px] justify-end rounded-md border border-border bg-background p-2">
 			<ComposeLanguageChip
 				language={language}
 				languages={LANGUAGES}

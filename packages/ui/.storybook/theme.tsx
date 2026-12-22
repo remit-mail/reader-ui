@@ -3,7 +3,7 @@ import { useEffect } from "react";
 
 /**
  * Toggles the `.dark` class on a full-bleed wrapper based on the Storybook
- * theme global, and paints the canvas token behind every story.
+ * theme global, and paints the background token behind every story.
  *
  * A story can force a theme regardless of the toolbar toggle via
  * `parameters: { theme: "dark" }` — used for the browsable `…Dark`
@@ -21,7 +21,7 @@ export const withTheme: Decorator = (Story, context) => {
 
 	return (
 		<div className={theme === "dark" ? "dark" : ""}>
-			<div className="min-h-dvh bg-canvas text-fg font-sans">
+			<div className="min-h-dvh bg-background text-foreground font-sans">
 				<Story />
 			</div>
 		</div>

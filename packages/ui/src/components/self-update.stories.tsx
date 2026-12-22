@@ -241,7 +241,7 @@ export const ConsentFlow: Story = {
 					onDismissResult={() => {}}
 				/>
 				{confirmed && (
-					<p className="mt-3 text-xs text-fg-subtle">
+					<p className="mt-3 text-xs text-faint">
 						Consent given — the app hands over to the blocking restart screen
 						here.
 					</p>

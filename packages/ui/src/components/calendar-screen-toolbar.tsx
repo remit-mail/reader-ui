@@ -53,7 +53,7 @@ export function CalendarScreenToolbar({
 	className,
 }: CalendarScreenToolbarProps) {
 	const iconButton = cn(
-		"flex shrink-0 items-center justify-center rounded-full text-fg-muted outline-none transition-colors hover:bg-surface-sunken hover:text-fg focus-visible:ring-2 focus-visible:ring-ring",
+		"flex shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
 		touch ? "size-11" : "size-9",
 	);
 	return (
@@ -62,7 +62,7 @@ export function CalendarScreenToolbar({
 			aria-label="Calendar"
 			data-calendar-toolbar=""
 			className={cn(
-				"flex shrink-0 items-center gap-1 border-b border-line bg-surface px-2",
+				"flex shrink-0 items-center gap-1 border-b border-border bg-card px-2",
 				touch ? "h-14" : "h-14 gap-2",
 				className,
 			)}
@@ -83,7 +83,7 @@ export function CalendarScreenToolbar({
 				type="button"
 				onClick={onToday}
 				className={cn(
-					"shrink-0 rounded-full border border-line px-4 text-sm font-medium text-fg outline-none transition-colors hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring",
+					"shrink-0 rounded-full border border-border px-4 text-dense font-medium text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
 					touch ? "min-h-11" : "h-9",
 				)}
 			>
@@ -107,14 +107,14 @@ export function CalendarScreenToolbar({
 			</button>
 			<h1
 				className={cn(
-					"min-w-0 truncate font-normal text-fg",
-					touch ? "text-base" : "text-xl",
+					"min-w-0 truncate font-normal text-foreground",
+					touch ? "text-sm" : "text-xl",
 				)}
 			>
 				{title}
 			</h1>
 			{weekNumber !== undefined && (
-				<span className="shrink-0 rounded-md bg-surface-sunken px-2 py-0.5 text-xs font-medium text-fg-muted">
+				<span className="hidden shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground sm:block">
 					Week {weekNumber}
 				</span>
 			)}

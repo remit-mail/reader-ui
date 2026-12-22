@@ -122,7 +122,7 @@ export const ComposeLanguageChip = ({
 				data-language-source={source}
 				className={cn(
 					"min-h-11 min-w-11 shrink-0 px-2 font-medium",
-					language !== languages[0] && "bg-accent-2-soft text-accent-2",
+					language !== languages[0] && "tint [--c:var(--fabric-accent)]",
 				)}
 			>
 				{languageChipLabel(language)}
@@ -135,7 +135,7 @@ export const ComposeLanguageChip = ({
 					aria-label="Message language"
 					onKeyDown={onMenuKeyDown}
 					data-testid="compose-language-menu"
-					className="absolute right-0 top-full z-50 mt-1 flex max-h-[60dvh] min-w-56 flex-col overflow-y-auto overscroll-contain rounded-md border border-line bg-surface py-1 shadow-lg"
+					className="absolute right-0 top-full z-50 mt-1 flex max-h-[60dvh] min-w-56 flex-col overflow-y-auto overscroll-contain rounded-md border border-border bg-card py-1 shadow-lg"
 				>
 					{languages.map((tag) => (
 						<button
@@ -146,19 +146,19 @@ export const ComposeLanguageChip = ({
 							lang={tag}
 							onClick={() => pick(tag)}
 							className={cn(
-								"flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 text-left text-sm text-fg transition-colors hover:bg-surface-sunken",
-								tag === language && "bg-accent-2-soft",
+								"flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 text-left text-dense text-foreground transition-colors hover:bg-muted",
+								tag === language && "tint [--c:var(--fabric-accent)]",
 							)}
 						>
 							{languageLabel(tag)}
-							<span className="shrink-0 text-xs text-fg-subtle">
+							<span className="shrink-0 text-xs text-faint">
 								{languageChipLabel(tag)}
 							</span>
 						</button>
 					))}
 					<p
 						data-testid="compose-language-help"
-						className="border-t border-line px-4 pb-1 pt-2 text-xs text-fg-muted"
+						className="border-t border-border px-4 pb-1 pt-2 text-xs text-muted-foreground"
 					>
 						{helpText ?? browserSpellcheckHelp(navigator.userAgent)}
 					</p>

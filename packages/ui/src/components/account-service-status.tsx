@@ -79,7 +79,7 @@ export function AccountServiceOffNotice({
 				<button
 					type="button"
 					onClick={onEnable}
-					className="ml-1 font-medium text-accent underline"
+					className="ml-1 font-medium text-primary underline"
 				>
 					{service === "Mail" ? "Turn mail back on" : "Turn calendar back on"}
 				</button>

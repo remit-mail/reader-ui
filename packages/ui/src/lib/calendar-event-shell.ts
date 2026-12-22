@@ -39,9 +39,8 @@ export function calendarEventBodyClasses(shell: CalendarEventShell): string {
 	const provisional =
 		shell.rsvp === "tentative" || shell.status === "tentative";
 	return cn(
-		"flex min-w-0 overflow-hidden rounded-sm border-l-2 px-1.5 py-0.5",
+		"flex min-w-0 overflow-hidden rounded-md border-l-2 px-1.5 py-0.5",
 		hue.soft,
-		hue.text,
 		hue.rail,
 		shell.layout === "column" || shell.stacked
 			? "flex-col"
@@ -50,6 +49,6 @@ export function calendarEventBodyClasses(shell: CalendarEventShell): string {
 		provisional && hue.border,
 		shell.rsvp === "declined" && "opacity-60",
 		shell.selected && "ring-2 ring-ring",
-		shell.density === "compact" ? "text-2xs" : "text-xs",
+		"text-xs",
 	);
 }

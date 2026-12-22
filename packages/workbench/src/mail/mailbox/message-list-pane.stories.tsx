@@ -69,14 +69,14 @@ export default meta;
 type Story = StoryObj<typeof MessageListPane>;
 
 const desktopFrame: Decorator = (Story) => (
-	<div className="h-screen w-96 overflow-hidden border border-line">
+	<div className="h-screen w-96 overflow-hidden border border-border">
 		<Story />
 	</div>
 );
 
 const narrowFrame: Decorator = (Story) => (
 	<div
-		className="overflow-hidden border border-line"
+		className="overflow-hidden border border-border"
 		style={{ width: 390, height: 844 }}
 	>
 		<Story />

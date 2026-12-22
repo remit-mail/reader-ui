@@ -36,14 +36,14 @@ export function AppVersion({
 	buildTime = APP_BUILD_TIME,
 }: AppVersionProps) {
 	return (
-		<p className="text-xs text-fg-subtle">
+		<p className="text-xs text-faint">
 			Version{" "}
 			{commitUrl ? (
 				<a
 					href={commitUrl}
 					target="_blank"
 					rel="noopener noreferrer"
-					className="font-mono hover:text-fg-muted hover:underline"
+					className="font-mono hover:text-muted-foreground hover:underline"
 				>
 					{sha}
 				</a>

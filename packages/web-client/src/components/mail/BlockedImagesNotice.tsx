@@ -33,9 +33,9 @@ export const BlockedImagesNotice = ({
 }: BlockedImagesNoticeProps) => (
 	<div
 		data-testid="blocked-images-notice"
-		className="mb-3 flex items-center justify-between rounded-md bg-surface-sunken/50 px-3 py-2 text-sm"
+		className="mb-3 flex items-center justify-between rounded-md bg-muted/50 px-3 py-2 text-dense"
 	>
-		<span className="text-fg-muted">
+		<span className="text-muted-foreground">
 			{noticeCopy(blockedImageCount, isSenderBlocked)}
 		</span>
 		{!isSenderBlocked && (
@@ -43,7 +43,7 @@ export const BlockedImagesNotice = ({
 				<button
 					type="button"
 					onClick={onLoadOnce}
-					className="text-accent hover:underline"
+					className="text-primary hover:underline"
 				>
 					Load once
 				</button>
@@ -52,7 +52,7 @@ export const BlockedImagesNotice = ({
 						type="button"
 						onClick={onAlwaysTrust}
 						aria-busy={isTrustPending}
-						className="text-accent hover:underline aria-busy:opacity-50"
+						className="text-primary hover:underline aria-busy:opacity-50"
 					>
 						{isTrustPending ? "Trusting…" : "Always trust"}
 					</button>

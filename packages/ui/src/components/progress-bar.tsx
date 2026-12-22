@@ -13,10 +13,10 @@ export interface ProgressBarProps {
 }
 
 const tones: Record<BannerTone, string> = {
-	info: "bg-accent-2",
-	success: "bg-positive",
+	info: "bg-link",
+	success: "bg-success",
 	warning: "bg-warning",
-	danger: "bg-danger",
+	danger: "bg-destructive",
 };
 
 /**
@@ -45,7 +45,7 @@ export function ProgressBar({
 			aria-valuemin={indeterminate ? undefined : 0}
 			aria-valuemax={indeterminate ? undefined : max}
 			className={cn(
-				"h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken",
+				"h-1.5 w-full overflow-hidden rounded-full bg-muted",
 				className,
 			)}
 		>

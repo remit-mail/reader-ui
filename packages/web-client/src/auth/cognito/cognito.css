@@ -1,6 +1,6 @@
 /* Amplify ships an unlayered reset (`button, input { font-size: inherit }`)
    that, being unlayered, outranks every Tailwind utility on form elements —
-   so text-sm/text-2xs on sidebar header buttons were ignored and inherited
+   so text-dense/text-xs on sidebar header buttons were ignored and inherited
    the 16px body size. Importing it into the `amplify` cascade layer, declared
    here before Tailwind, lets Tailwind's utilities win. Must be imported as
    CSS (not via a JS `import "...styles.css"`, which lands unlayered).

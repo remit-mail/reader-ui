@@ -24,15 +24,15 @@ type Story = StoryObj<typeof EmptyTrashBar>;
 const noop = () => {};
 
 const TrashList = () => (
-	<ul className="divide-y divide-line">
+	<ul className="divide-y divide-border">
 		{[
 			["Re: invoice 4421", "Bookkeeping"],
 			["Your parcel could not be delivered", "PostNL"],
 			["Weekly digest", "Hacker Newsletter"],
 		].map(([subject, from]) => (
-			<li key={subject} className="px-row-inset py-3">
-				<p className="text-sm text-fg">{subject}</p>
-				<p className="text-2xs text-fg-subtle">{from}</p>
+			<li key={subject} className="px-3 py-3">
+				<p className="text-dense text-foreground">{subject}</p>
+				<p className="text-xs text-faint">{from}</p>
 			</li>
 		))}
 	</ul>
@@ -48,7 +48,7 @@ const base = {
 };
 
 const Frame = ({ children }: { children: React.ReactNode }) => (
-	<div className="h-[520px] w-full max-w-2xl overflow-hidden border border-line bg-canvas">
+	<div className="h-[520px] w-full max-w-2xl overflow-hidden border border-border bg-background">
 		{children}
 	</div>
 );

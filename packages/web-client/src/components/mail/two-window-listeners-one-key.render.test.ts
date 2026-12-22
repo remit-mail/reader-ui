@@ -315,7 +315,7 @@ const mount = async (
 };
 
 /** The inset ring `MessageCard` draws on the row the keyboard is sitting on. */
-const FOCUS_RING = /ring-accent\//;
+const FOCUS_RING = /ring-primary\//;
 
 /** The turn the conversation's own cursor has, read off the ring it draws. */
 const focusedTurn = (mounted: DomHarness): string => {

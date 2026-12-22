@@ -3,8 +3,8 @@ import { ListSyncing } from "./list-syncing.js";
 
 /** A list pane's width, so the copy wraps the way it does in the app. */
 const paneFrame: Decorator = (Story) => (
-	<div className="h-screen w-full bg-surface">
-		<div className="h-full max-w-md border-r border-line">
+	<div className="h-screen w-full bg-card">
+		<div className="h-full max-w-md border-r border-border">
 			<Story />
 		</div>
 	</div>

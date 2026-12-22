@@ -23,7 +23,7 @@ export function FailureBanner({
 	return (
 		<Banner tone="danger" variant="soft">
 			<p className="font-medium">{title}</p>
-			<p className="mt-0.5 break-words text-fg-muted">{message}</p>
+			<p className="mt-0.5 break-words text-muted-foreground">{message}</p>
 			<p className="flex flex-wrap items-center gap-x-4">
 				{onRetry && (
 					<Button
@@ -39,7 +39,7 @@ export function FailureBanner({
 					href={reportHref}
 					target="_blank"
 					rel="noreferrer"
-					className="inline-flex min-h-11 items-center font-medium text-accent hover:underline"
+					className="inline-flex min-h-11 items-center font-medium text-primary hover:underline"
 				>
 					Report an issue
 				</a>

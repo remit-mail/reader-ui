@@ -66,7 +66,7 @@ export default meta;
 type Story = StoryObj;
 
 const List = ({ children }: { children: React.ReactNode }) => (
-	<div className="w-md divide-y divide-line rounded-md border border-line">
+	<div className="w-md divide-y divide-border rounded-md border border-border">
 		{children}
 	</div>
 );

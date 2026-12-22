@@ -18,8 +18,8 @@ export function segmentClassName(active: boolean): string {
 		"flex cursor-pointer items-center justify-center rounded-md px-2 font-medium transition-colors",
 		"has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
 		active
-			? "bg-accent-2-soft text-accent-2"
-			: "text-fg-muted hover:bg-surface-sunken hover:text-fg",
+			? "tint [--c:var(--fabric-accent)]"
+			: "text-muted-foreground hover:bg-muted hover:text-foreground",
 	);
 }
 
@@ -50,7 +50,7 @@ export function Segmented<T extends string>({
 					key={option.value}
 					className={cn(
 						segmentClassName(value === option.value),
-						touch ? "min-h-11 flex-1 text-sm" : "h-7 text-xs",
+						touch ? "min-h-11 flex-1 text-dense" : "h-7 text-xs",
 					)}
 				>
 					<input

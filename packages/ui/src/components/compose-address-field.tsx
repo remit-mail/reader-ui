@@ -241,13 +241,13 @@ export const ComposeAddressField = ({
 			<div className="flex items-start gap-2">
 				<label
 					htmlFor={`address-field-${label}`}
-					className="text-sm text-fg-muted shrink-0 w-12 pt-1.5"
+					className="text-dense text-muted-foreground shrink-0 w-12 pt-1.5"
 				>
 					{label}:
 				</label>
 				{/* biome-ignore lint/a11y/noStaticElementInteractions: click-to-focus wrapper for the address input; keyboard is forwarded to the inner input */}
 				<div
-					className="flex-1 flex flex-wrap items-center gap-1 min-h-[36px] px-2 py-1 border rounded-md bg-canvas cursor-text"
+					className="flex-1 flex flex-wrap items-center gap-1 min-h-[36px] px-2 py-1 border border-input rounded-md bg-background cursor-text"
 					onClick={() => inputRef.current?.focus()}
 					onKeyDown={(e) => {
 						if (e.key === "Enter" || e.key === " ") inputRef.current?.focus();
@@ -273,7 +273,7 @@ export const ComposeAddressField = ({
 						onKeyDown={handleKeyDown}
 						onBlur={handleBlur}
 						placeholder={addresses.length === 0 ? placeholder : ""}
-						className="flex-1 min-w-[120px] bg-transparent outline-none text-sm py-0.5"
+						className="flex-1 min-w-[120px] bg-transparent outline-none text-dense py-0.5"
 						autoComplete="off"
 						{...suggest.comboboxProps}
 					/>

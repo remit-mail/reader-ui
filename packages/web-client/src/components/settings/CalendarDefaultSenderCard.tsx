@@ -11,12 +11,12 @@ export function CalendarDefaultSenderCard() {
 	return (
 		<section
 			aria-labelledby="calendar-default-sender"
-			className="space-y-2 rounded-sm border border-line bg-surface p-4"
+			className="space-y-2 rounded-md border border-border bg-card p-4"
 		>
-			<h2 id="calendar-default-sender" className="text-sm font-semibold">
+			<h2 id="calendar-default-sender" className="text-dense font-semibold">
 				Invitations: default sender
 			</h2>
-			<p className="text-sm text-fg-muted">
+			<p className="text-dense text-muted-foreground">
 				Invitations, updates and cancellations go out from this account unless
 				you pick another on the event.
 			</p>
@@ -32,13 +32,13 @@ export function CalendarDefaultSenderCard() {
 				}}
 			/>
 			{problem !== "" && (
-				<p role="alert" className="text-sm text-danger">
+				<p role="alert" className="text-dense text-destructive">
 					Couldn't save the default sender: {problem}{" "}
 					<a
 						href={calendarEventReportHref(problem)}
 						target="_blank"
 						rel="noreferrer"
-						className="font-medium text-accent hover:underline"
+						className="font-medium text-primary hover:underline"
 					>
 						Report an issue
 					</a>

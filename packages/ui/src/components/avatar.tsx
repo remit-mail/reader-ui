@@ -9,9 +9,9 @@ export interface AvatarProps {
 }
 
 const sizes = {
-	sm: "size-7 text-2xs",
-	md: "size-9 text-sm",
-	lg: "size-11 text-md",
+	sm: "size-7 text-xs",
+	md: "size-9 text-dense",
+	lg: "size-11 text-body",
 };
 
 // Deterministic calm hue from a string — no random per-render flicker.

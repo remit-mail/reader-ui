@@ -35,7 +35,7 @@ export function PasswordInput(props: PasswordInputProps) {
 					aria-pressed={revealed}
 					title={label}
 					onClick={() => setRevealed((shown) => !shown)}
-					className="-my-1 -mr-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+					className="-my-1 -mr-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-faint transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
 				>
 					<RevealIcon className="size-4" aria-hidden />
 				</button>

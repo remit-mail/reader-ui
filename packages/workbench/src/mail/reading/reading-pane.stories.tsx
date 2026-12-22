@@ -76,7 +76,7 @@ const meta: Meta<typeof ReadingPane> = {
 	component: ReadingPane,
 	parameters: { layout: "fullscreen" },
 	render: (args) => (
-		<div className="h-screen border border-line">
+		<div className="h-screen border border-border">
 			<ReadingPane {...args} />
 		</div>
 	),
@@ -111,7 +111,7 @@ export const RowDisclosure: StoryObj<typeof ExpandedMessage> = {
 	render: function RowDisclosureRender() {
 		const [expanded, setExpanded] = useState(true);
 		return (
-			<div className="max-w-3xl border border-line">
+			<div className="max-w-3xl border border-border">
 				{expanded ? (
 					<ExpandedMessage
 						message={row}
@@ -184,7 +184,7 @@ const ThreadAttachments = () => {
  */
 export const ExpandedRowWithAttachments: StoryObj<typeof ExpandedMessage> = {
 	render: () => (
-		<div className="max-w-3xl border border-line">
+		<div className="max-w-3xl border border-border">
 			<ExpandedMessage
 				message={row}
 				to={<>to Alex Rivera and 2 others</>}
@@ -246,7 +246,7 @@ const assertSymmetric = async (canvasElement: HTMLElement) => {
 export const FramedBodySitsSquareInThePane: StoryObj<typeof ExpandedMessage> = {
 	tags: ["!dev"],
 	render: () => (
-		<div data-pane className="w-[900px] bg-canvas">
+		<div data-pane className="w-[900px] bg-background">
 			<ExpandedMessage message={framedRow} />
 		</div>
 	),
@@ -260,7 +260,7 @@ export const FramedBodySitsSquareInThePane: StoryObj<typeof ExpandedMessage> = {
 export const FramedBodySitsSquareOnAPhone: StoryObj<typeof ExpandedMessage> = {
 	tags: ["!dev"],
 	render: () => (
-		<div data-pane className="w-[390px] bg-canvas">
+		<div data-pane className="w-[390px] bg-background">
 			<ExpandedMessage message={framedRow} />
 		</div>
 	),

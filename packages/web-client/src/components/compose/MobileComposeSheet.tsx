@@ -65,12 +65,12 @@ export const MobileComposeSheet = () => {
 			<Drawer.Portal>
 				<Drawer.Overlay className="fixed inset-0 z-40 bg-black/40" />
 				<Drawer.Content
-					className="fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-lg bg-canvas pb-[env(safe-area-inset-bottom,0px)]"
+					className="fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-lg bg-background pb-[env(safe-area-inset-bottom,0px)]"
 					style={{ height: "95dvh" }}
 				>
-					<Drawer.Handle className="mx-auto mt-2 mb-1 h-1.5 w-12 rounded-full bg-fg-muted/30" />
+					<Drawer.Handle className="mx-auto mt-2 mb-1 h-1.5 w-12 rounded-full bg-muted-foreground/30" />
 
-					<Drawer.Title className="px-4 py-2 text-base font-semibold border-b border-line">
+					<Drawer.Title className="px-4 py-2 text-sm font-semibold border-b border-border">
 						{composeSurfaceTitle(outboxMessageId)}
 					</Drawer.Title>
 

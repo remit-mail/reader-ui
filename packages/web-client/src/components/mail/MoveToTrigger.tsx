@@ -58,12 +58,12 @@ const TRIGGER_BASE =
 
 const ICON_TRIGGER = cn(
 	TRIGGER_BASE,
-	"min-h-11 min-w-11 rounded hover:bg-surface-raised",
+	"min-h-11 min-w-11 rounded-md hover:bg-muted",
 );
 
 const COMPACT_TRIGGER = cn(
 	TRIGGER_BASE,
-	"min-h-11 gap-1.5 px-3 rounded text-sm font-medium hover:bg-surface-raised",
+	"min-h-11 gap-1.5 px-3 rounded-md text-dense font-medium hover:bg-muted",
 );
 
 export const MoveToTrigger = ({
@@ -185,7 +185,9 @@ export const MoveToTrigger = ({
 	);
 
 	const pickerBody = isPending ? (
-		<div className="px-3 py-5 text-sm text-fg-muted">Loading folders…</div>
+		<div className="px-3 py-5 text-dense text-muted-foreground">
+			Loading folders…
+		</div>
 	) : isError ? (
 		<div className="p-3">
 			<ErrorState
@@ -215,7 +217,7 @@ export const MoveToTrigger = ({
 	);
 
 	const confirmBar = picked && (
-		<div className="shrink-0 border-t border-line p-2">
+		<div className="shrink-0 border-t border-border p-2">
 			<Button
 				variant="primary"
 				onClick={handleMove}
@@ -237,12 +239,12 @@ export const MoveToTrigger = ({
 					<Drawer.Portal>
 						<Drawer.Overlay className="fixed inset-0 z-40 bg-black/40" />
 						<Drawer.Content
-							className="fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-lg bg-canvas pb-[env(safe-area-inset-bottom,0px)]"
+							className="fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-lg bg-background pb-[env(safe-area-inset-bottom,0px)]"
 							style={{ maxHeight: "85dvh" }}
 							id={popoverId}
 						>
-							<Drawer.Handle className="mx-auto mt-2 mb-1 h-1.5 w-12 rounded-full bg-fg-subtle/30" />
-							<Drawer.Title className="px-4 py-2 text-base font-semibold border-b border-line">
+							<Drawer.Handle className="mx-auto mt-2 mb-1 h-1.5 w-12 rounded-full bg-faint/30" />
+							<Drawer.Title className="px-4 py-2 text-sm font-semibold border-b border-border">
 								Move to folder
 							</Drawer.Title>
 							<div className="flex min-h-0 flex-1 overflow-hidden">
@@ -273,7 +275,7 @@ export const MoveToTrigger = ({
 					ref={panelRef}
 					className={cn(
 						"w-72 max-h-96 flex flex-col",
-						"bg-surface border border-line rounded-md shadow-lg",
+						"bg-card border border-border rounded-md shadow-lg",
 					)}
 				>
 					{pickerBody}

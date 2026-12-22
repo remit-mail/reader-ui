@@ -27,7 +27,7 @@ export const ComposeModeToggle = ({
 		data-testid="compose-mode-toggle"
 		className={cn(
 			"min-h-11 shrink-0",
-			mode === "plain" && "bg-accent-2-soft text-accent-2",
+			mode === "plain" && "tint [--c:var(--fabric-accent)]",
 		)}
 	>
 		Plain text

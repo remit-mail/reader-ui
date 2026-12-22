@@ -97,15 +97,15 @@ const LoadingSkeleton = () => (
 		role="status"
 		aria-label="Loading message body"
 	>
-		<div className="h-4 bg-surface-sunken rounded w-full" />
-		<div className="h-4 bg-surface-sunken rounded w-11/12" />
-		<div className="h-4 bg-surface-sunken rounded w-3/4" />
-		<div className="h-4 bg-surface-sunken rounded w-5/6" />
+		<div className="h-4 bg-muted rounded-md w-full" />
+		<div className="h-4 bg-muted rounded-md w-11/12" />
+		<div className="h-4 bg-muted rounded-md w-3/4" />
+		<div className="h-4 bg-muted rounded-md w-5/6" />
 	</div>
 );
 
 const EmptyBody = () => (
-	<p className="text-fg-muted text-sm italic">
+	<p className="text-muted-foreground text-dense italic">
 		This message has no body content.
 	</p>
 );

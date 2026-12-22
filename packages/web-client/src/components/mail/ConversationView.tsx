@@ -64,15 +64,15 @@ interface ConversationViewProps {
 
 const LoadingSkeleton = () => (
 	<div className="animate-pulse p-4">
-		<div className="h-6 bg-surface-sunken rounded w-3/4 mb-5" />
+		<div className="h-6 bg-muted rounded-md w-3/4 mb-5" />
 		<div className="space-y-4">
 			{Array.from({ length: 2 }).map((_, i) => (
 				// biome-ignore lint/suspicious/noArrayIndexKey: list is static, no stable id
 				<div key={i} className="flex gap-3 py-3">
-					<div className="size-10 bg-surface-sunken rounded-full shrink-0" />
+					<div className="size-10 bg-muted rounded-full shrink-0" />
 					<div className="flex-1">
-						<div className="h-4 bg-surface-sunken rounded w-32 mb-2" />
-						<div className="h-3 bg-surface-sunken rounded w-48" />
+						<div className="h-4 bg-muted rounded-md w-32 mb-2" />
+						<div className="h-3 bg-muted rounded-md w-48" />
 					</div>
 				</div>
 			))}
@@ -440,7 +440,7 @@ export const ConversationView = ({
 			{reply.kind === "reply" ? (
 				<ConversationCompose surface={reply} />
 			) : (
-				<div className="border-b border-line bg-canvas p-4">
+				<div className="border-b border-border bg-background p-4">
 					<ErrorState
 						variant="inline"
 						title="That is not a way to answer a message"
@@ -455,11 +455,11 @@ export const ConversationView = ({
 	// px-5 pt-5 pb-3, text-lg leading-snug, 2xs count. Subject scrolls
 	// with the thread body; no subject in the toolbar chrome.
 	const header = (
-		<header className="border-b border-line px-5 pt-5 pb-3">
-			<h1 className="max-w-2xl text-lg font-semibold leading-snug text-fg">
+		<header className="border-b border-border px-5 pt-5 pb-3">
+			<h1 className="max-w-2xl text-lg font-semibold leading-snug text-foreground">
 				{displaySubject}
 			</h1>
-			<p className="mt-1 text-2xs text-fg-subtle">
+			<p className="mt-1 text-xs text-faint">
 				{messageCount} {messageCount === 1 ? "message" : "messages"}
 			</p>
 		</header>

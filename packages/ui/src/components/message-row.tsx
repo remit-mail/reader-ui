@@ -44,16 +44,16 @@ export const compactRowClass = ({
 	focused?: boolean;
 }) =>
 	cn(
-		"relative flex h-8 w-full items-center gap-2 px-row-inset text-left",
+		"relative flex h-8 w-full items-center gap-2 px-3 text-left",
 		ROW_FOCUS_RING,
 		active
-			? "bg-accent-2-soft"
+			? "tint [--c:var(--fabric-accent)]"
 			: focused
-				? "bg-surface-sunken"
-				: "hover:bg-surface-sunken",
+				? "bg-muted"
+				: "hover:bg-muted",
 		focused &&
 			!active &&
-			"before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-accent-2",
+			"before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-link",
 	);
 
 /**
@@ -69,16 +69,16 @@ export const comfortableRowClass = ({
 }) =>
 	cn(
 		// full-bleed highlight; content inset with a clear unread-dot gutter
-		"relative flex w-full items-start gap-3 py-2 pl-5 pr-row-inset text-left transition-colors",
+		"relative flex w-full items-start gap-3 py-2 pl-5 pr-3 text-left transition-colors",
 		ROW_FOCUS_RING,
 		active
-			? "bg-accent-2-soft"
+			? "tint [--c:var(--fabric-accent)]"
 			: focused
-				? "bg-surface-sunken"
-				: "hover:bg-surface-sunken",
+				? "bg-muted"
+				: "hover:bg-muted",
 		focused &&
 			!active &&
-			"before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-accent-2",
+			"before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-link",
 	);
 
 /**
@@ -93,7 +93,7 @@ export function CompactRowBody({ thread }: { thread: ThreadRowData }) {
 				{thread.spam ? (
 					thread.spam.label.name === "Phishing" ? (
 						<ShieldAlert
-							className="size-3.5 text-danger"
+							className="size-3.5 text-destructive"
 							role="img"
 							aria-label="Phishing"
 						/>
@@ -107,26 +107,30 @@ export function CompactRowBody({ thread }: { thread: ThreadRowData }) {
 				) : thread.starred ? (
 					<Star className="size-3 fill-warning text-warning" />
 				) : unread ? (
-					<span className="size-1.5 rounded-full bg-accent" />
+					<span className="size-1.5 rounded-full bg-primary" />
 				) : null}
 			</span>
 			<span
 				className={cn(
 					"w-36 shrink-0 truncate text-xs",
-					unread ? "font-semibold text-fg" : "text-fg-muted",
+					unread ? "font-semibold text-foreground" : "text-muted-foreground",
 				)}
 			>
 				{thread.fromName}
 			</span>
 			<span className="min-w-0 flex-1 truncate text-xs">
-				<span className={cn(unread ? "font-medium text-fg" : "text-fg-muted")}>
+				<span
+					className={cn(
+						unread ? "font-medium text-foreground" : "text-muted-foreground",
+					)}
+				>
 					{thread.subject}
 				</span>
-				<span className="text-fg-subtle"> — {thread.snippet}</span>
+				<span className="text-muted-foreground"> — {thread.snippet}</span>
 			</span>
 			{thread.hasAttachment && (
 				<Paperclip
-					className="size-3 shrink-0 text-fg-subtle"
+					className="size-3 shrink-0 text-faint"
 					role="img"
 					aria-label="Has an attachment"
 				/>
@@ -135,7 +139,7 @@ export function CompactRowBody({ thread }: { thread: ThreadRowData }) {
 			{thread.settlement && (
 				<MessageSettlementBadge settlement={thread.settlement} />
 			)}
-			<span className="w-11 shrink-0 text-right text-2xs text-fg-subtle tabular-nums">
+			<span className="w-11 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
 				{thread.timeLabel}
 			</span>
 		</>
@@ -159,7 +163,10 @@ function highlightMatches(text: string, query?: string): ReactNode {
 	while (match !== -1) {
 		if (match > cursor) parts.push(text.slice(cursor, match));
 		parts.push(
-			<mark key={key++} className="bg-transparent font-semibold text-fg">
+			<mark
+				key={key++}
+				className="bg-transparent font-semibold text-foreground"
+			>
 				{text.slice(match, match + needle.length)}
 			</mark>,
 		);
@@ -193,29 +200,31 @@ export function ComfortableRowTextContent({
 			<span className="flex items-baseline justify-between gap-2">
 				<span
 					className={cn(
-						"flex min-w-0 items-center gap-1.5 truncate text-sm",
-						unread ? "font-semibold text-fg" : "font-medium text-fg-muted",
+						"flex min-w-0 items-center gap-1.5 truncate text-dense",
+						unread
+							? "font-semibold text-foreground"
+							: "font-medium text-muted-foreground",
 					)}
 				>
 					{thread.trust === "vip" && (
-						<span className="size-1.5 shrink-0 rounded-full bg-accent-2" />
+						<span className="size-1.5 shrink-0 rounded-full bg-link" />
 					)}
 					<span className="truncate">{thread.fromName}</span>
 					{thread.messageCount != null && thread.messageCount > 1 && (
-						<span className="shrink-0 text-2xs font-normal text-fg-subtle">
+						<span className="shrink-0 text-xs font-normal text-faint">
 							{thread.messageCount}
 						</span>
 					)}
 				</span>
-				<span className="shrink-0 text-2xs text-fg-subtle tabular-nums">
+				<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
 					{thread.timeLabel}
 				</span>
 			</span>
 			<span className="flex items-center gap-1.5">
 				<span
 					className={cn(
-						"truncate text-sm",
-						unread ? "text-fg" : "text-fg-muted",
+						"truncate text-dense",
+						unread ? "text-foreground" : "text-muted-foreground",
 					)}
 				>
 					{highlightMatches(thread.subject, highlightQuery)}
@@ -225,14 +234,14 @@ export function ComfortableRowTextContent({
 				)}
 				{thread.hasAttachment && (
 					<Paperclip
-						className="size-3 shrink-0 text-fg-subtle"
+						className="size-3 shrink-0 text-faint"
 						role="img"
 						aria-label="Has an attachment"
 					/>
 				)}
 			</span>
 			<span className="flex items-center gap-1.5">
-				<span className="line-clamp-1 min-w-0 flex-1 text-xs text-fg-subtle">
+				<span className="line-clamp-1 min-w-0 flex-1 text-xs text-muted-foreground">
 					{highlightMatches(thread.snippet, highlightQuery)}
 				</span>
 				<FolderChip folder={thread.folder} />
@@ -328,10 +337,10 @@ export function ComfortableRowLeading({
 					"absolute inset-0 size-7 items-center justify-center rounded-full border transition-opacity",
 					alwaysVisible ? "flex" : "hidden sm:flex",
 					checked
-						? "bg-accent border-accent text-accent-fg opacity-100"
+						? "bg-primary border-primary text-primary-foreground opacity-100"
 						: alwaysVisible
-							? "border-fg-subtle/40 bg-canvas opacity-100"
-							: "border-fg-subtle/40 bg-canvas opacity-0 group-hover:opacity-100",
+							? "border-faint/40 bg-background opacity-100"
+							: "border-faint/40 bg-background opacity-0 group-hover:opacity-100",
 				)}
 				aria-label={checked ? "Deselect message" : "Select message"}
 			>
@@ -361,7 +370,7 @@ export function ComfortableRowBody({
 	return (
 		<>
 			{unread && (
-				<span className="absolute left-1.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-accent" />
+				<span className="absolute left-1.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-primary" />
 			)}
 			<ComfortableRowLeading thread={thread} selection={selection} />
 			<ComfortableRowTextContent

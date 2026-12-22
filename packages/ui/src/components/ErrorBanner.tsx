@@ -37,19 +37,19 @@ const SEVERITY_STYLES: Record<
 	{ container: string; icon: string; title: string }
 > = {
 	error: {
-		container: "border-danger/50 bg-danger-soft",
-		icon: "text-danger",
-		title: "text-danger",
+		container: "border-destructive/50 tint [--c:var(--fabric-bad)]",
+		icon: "text-destructive",
+		title: "text-destructive",
 	},
 	warning: {
-		container: "border-warning/50 bg-warning-soft",
+		container: "border-warning/50 tint [--c:var(--fabric-warn)]",
 		icon: "text-warning",
 		title: "text-warning",
 	},
 	info: {
-		container: "border-accent-2/50 bg-accent-2-soft",
-		icon: "text-accent-2",
-		title: "text-accent-2",
+		container: "border-link/50 tint [--c:var(--fabric-accent)]",
+		icon: "text-link",
+		title: "text-link",
 	},
 };
 
@@ -88,7 +88,7 @@ export const ErrorBanner = ({
 				// Opaque, not translucent: a banner overlaps the toolbar and the
 				// message list, and see-through text on top of see-through text is
 				// unreadable (issue #55).
-				"pointer-events-auto flex items-start gap-3 rounded-md border bg-canvas px-3 py-2 shadow-lg",
+				"pointer-events-auto flex items-start gap-3 rounded-md border px-3 py-2 shadow-lg",
 				styles.container,
 			)}
 		>
@@ -97,9 +97,11 @@ export const ErrorBanner = ({
 				aria-hidden="true"
 			/>
 			<div className="flex-1 min-w-0">
-				<p className={cn("text-sm font-medium", styles.title)}>{title}</p>
+				<p className={cn("text-dense font-medium", styles.title)}>{title}</p>
 				{detail && (
-					<p className="mt-0.5 text-xs text-fg-muted break-words">{detail}</p>
+					<p className="mt-0.5 text-xs text-muted-foreground break-words">
+						{detail}
+					</p>
 				)}
 				{(onRetry || action) && (
 					<div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -125,7 +127,7 @@ export const ErrorBanner = ({
 									href={action.href}
 									target="_blank"
 									rel="noopener noreferrer"
-									className="inline-flex min-h-11 items-center text-xs font-medium text-accent-2 underline underline-offset-2"
+									className="inline-flex min-h-11 items-center text-xs font-medium text-link underline underline-offset-2"
 								>
 									{action.label}
 								</a>
@@ -137,7 +139,7 @@ export const ErrorBanner = ({
 			<button
 				type="button"
 				onClick={() => onDismiss(id)}
-				className="-m-2.5 shrink-0 rounded-md p-3.5 text-fg-muted hover:bg-surface-raised hover:text-fg transition-colors"
+				className="-m-2.5 shrink-0 rounded-md p-3.5 text-muted-foreground hover:bg-popover hover:text-foreground transition-colors"
 				aria-label={`Dismiss ${SEVERITY_LABEL[severity].toLowerCase()}`}
 			>
 				<X className="size-4" aria-hidden="true" />

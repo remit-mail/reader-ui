@@ -24,8 +24,8 @@ export function McpLoginPage({
 				{Object.entries(hiddenFields).map(([name, value]) => (
 					<input key={name} type="hidden" name={name} value={value} />
 				))}
-				<div className="flex flex-col gap-1 text-sm">
-					<label htmlFor="mcp-email" className="text-fg-muted">
+				<div className="flex flex-col gap-1 text-dense">
+					<label htmlFor="mcp-email" className="text-muted-foreground">
 						Email
 					</label>
 					<Input
@@ -38,8 +38,8 @@ export function McpLoginPage({
 						required
 					/>
 				</div>
-				<div className="flex flex-col gap-1 text-sm">
-					<label htmlFor="mcp-password" className="text-fg-muted">
+				<div className="flex flex-col gap-1 text-dense">
+					<label htmlFor="mcp-password" className="text-muted-foreground">
 						Password
 					</label>
 					<Input

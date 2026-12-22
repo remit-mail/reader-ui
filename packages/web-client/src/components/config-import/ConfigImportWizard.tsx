@@ -540,7 +540,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 					error={accountFailures[activeAccount.accountId]}
 					continueLabel="Test and continue"
 					notice={
-						<div className="flex items-center gap-2 text-xs text-fg-muted">
+						<div className="flex items-center gap-2 text-xs text-muted-foreground">
 							<Server className="size-3.5" />
 							Server settings came from the config file — edit them in Settings
 							if they are wrong.
@@ -624,7 +624,7 @@ function DeadEnd({
 			<Banner tone="danger">{children}</Banner>
 			<button
 				type="button"
-				className="mt-3 text-sm text-accent underline"
+				className="mt-3 text-dense text-primary underline"
 				onClick={onBack}
 			>
 				{label}

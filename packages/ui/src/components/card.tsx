@@ -10,8 +10,8 @@ export function Card({ raised, className, ...props }: CardProps) {
 	return (
 		<div
 			className={cn(
-				"rounded-sm border border-line bg-surface",
-				raised ? "bg-surface-raised shadow-sm" : "",
+				"rounded-md border border-border bg-card",
+				raised ? "bg-popover shadow-sm" : "",
 				className,
 			)}
 			{...props}
@@ -31,7 +31,10 @@ export function CardTitle({
 	...props
 }: HTMLAttributes<HTMLHeadingElement>) {
 	return (
-		<h3 className={cn("text-md font-semibold text-fg", className)} {...props} />
+		<h3
+			className={cn("text-body font-semibold text-foreground", className)}
+			{...props}
+		/>
 	);
 }
 
@@ -41,7 +44,7 @@ export function CardBody({
 }: HTMLAttributes<HTMLDivElement>) {
 	return (
 		<div
-			className={cn("px-4 pb-3 text-sm text-fg-muted", className)}
+			className={cn("px-4 pb-3 text-dense text-muted-foreground", className)}
 			{...props}
 		/>
 	);

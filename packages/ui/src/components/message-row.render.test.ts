@@ -26,7 +26,7 @@ describe("ComfortableRow category presentation", () => {
 	/** The category Badge's own class signature, so no other span matches. */
 	const badgeClass = (html: string): string | undefined =>
 		html.match(
-			/class="([^"]*rounded-full px-2 py-0\.5 text-2xs font-medium[^"]*)"/,
+			/class="([^"]*rounded-full px-2 py-0\.5 text-xs font-medium[^"]*)"/,
 		)?.[1];
 
 	it("renders uncategorized as neither personal nor nothing (#45)", () => {

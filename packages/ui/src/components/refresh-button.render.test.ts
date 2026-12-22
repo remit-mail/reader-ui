@@ -21,9 +21,9 @@ const render = (overrides: Partial<RefreshButtonProps> = {}): string =>
 const stateOf = (html: string): RefreshControlState =>
 	html.includes("animate-spin")
 		? "refreshing"
-		: /text-danger/.test(html)
+		: /text-destructive/.test(html)
 			? "error"
-			: /text-positive/.test(html)
+			: /text-success/.test(html)
 				? "success"
 				: "idle";
 

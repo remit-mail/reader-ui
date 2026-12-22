@@ -17,7 +17,7 @@ export function FilterPreviewCount({ preview }: FilterPreviewCountProps) {
 	if (preview.status === "loading") {
 		return (
 			<p
-				className="flex items-center gap-2 text-xs text-fg-muted"
+				className="flex items-center gap-2 text-xs text-muted-foreground"
 				aria-live="polite"
 			>
 				<LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
@@ -28,7 +28,10 @@ export function FilterPreviewCount({ preview }: FilterPreviewCountProps) {
 
 	if (preview.status === "error") {
 		return (
-			<p className="flex items-center gap-2 text-xs text-danger" role="alert">
+			<p
+				className="flex items-center gap-2 text-xs text-destructive"
+				role="alert"
+			>
 				<TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
 				{summary}
 			</p>
@@ -41,10 +44,10 @@ export function FilterPreviewCount({ preview }: FilterPreviewCountProps) {
 			className={cn(
 				"flex items-center gap-2 text-xs",
 				preview.stale
-					? "text-fg-subtle"
+					? "text-faint"
 					: empty
-						? "text-fg-muted"
-						: "font-medium text-fg",
+						? "text-muted-foreground"
+						: "font-medium text-foreground",
 			)}
 			aria-live="polite"
 		>

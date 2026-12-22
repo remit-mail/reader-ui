@@ -10,7 +10,7 @@ const meta: Meta<typeof BottomSheet> = {
 	parameters: { layout: "fullscreen" },
 	decorators: [
 		(Story) => (
-			<div className="relative mx-auto h-dvh w-full shrink-0 overflow-hidden bg-surface sm:my-6 sm:h-[640px] sm:w-[390px] sm:rounded-[2rem] sm:border sm:border-line sm:shadow-sm">
+			<div className="relative mx-auto h-dvh w-full shrink-0 overflow-hidden bg-card sm:my-6 sm:h-[640px] sm:w-[390px] sm:rounded-[2rem] sm:border sm:border-border sm:shadow-sm">
 				<Story />
 			</div>
 		),
@@ -23,18 +23,18 @@ type Story = StoryObj<typeof BottomSheet>;
 function Demo() {
 	const [open, setOpen] = useState(true);
 	return (
-		<div className="relative h-full overflow-hidden bg-surface">
-			<div className="divide-y divide-line opacity-50">
+		<div className="relative h-full overflow-hidden bg-card">
+			<div className="divide-y divide-border opacity-50">
 				{Array.from({ length: 9 }).map((_, i) => (
 					<div
 						// biome-ignore lint/suspicious/noArrayIndexKey: static skeleton rows
 						key={i}
-						className="flex items-start gap-3 px-row-inset py-2.5"
+						className="flex items-start gap-3 px-3 py-2.5"
 					>
-						<div className="mt-0.5 size-7 shrink-0 rounded-full bg-surface-sunken" />
+						<div className="mt-0.5 size-7 shrink-0 rounded-full bg-muted" />
 						<div className="min-w-0 flex-1 space-y-1">
-							<div className="h-2.5 w-1/3 rounded bg-surface-sunken" />
-							<div className="h-2 w-2/3 rounded bg-surface-sunken" />
+							<div className="h-2.5 w-1/3 rounded-md bg-muted" />
+							<div className="h-2 w-2/3 rounded-md bg-muted" />
 						</div>
 					</div>
 				))}
@@ -53,9 +53,11 @@ function Demo() {
 				onClose={() => setOpen(false)}
 				label="Action sheet"
 			>
-				<div className="px-row-inset py-6">
-					<h2 className="text-sm font-semibold text-fg">Action sheet</h2>
-					<p className="mt-1 text-xs text-fg-subtle">
+				<div className="px-3 py-6">
+					<h2 className="text-dense font-semibold text-foreground">
+						Action sheet
+					</h2>
+					<p className="mt-1 text-xs text-faint">
 						Drag the grabber down or tap outside to dismiss.
 					</p>
 					<Button
@@ -100,8 +102,8 @@ export const MirrorsDialogSemantics: Story = {
 function TrapDemo() {
 	const [open, setOpen] = useState(true);
 	return (
-		<div className="relative h-full overflow-hidden bg-surface">
-			<div className="px-row-inset py-3">
+		<div className="relative h-full overflow-hidden bg-card">
+			<div className="px-3 py-3">
 				<Button variant="secondary" onClick={() => setOpen(true)}>
 					Open sheet
 				</Button>
@@ -111,7 +113,7 @@ function TrapDemo() {
 				onClose={() => setOpen(false)}
 				label="Action sheet"
 			>
-				<div className="flex flex-col gap-3 px-row-inset py-6">
+				<div className="flex flex-col gap-3 px-3 py-6">
 					<Button variant="secondary" onClick={() => setOpen(false)}>
 						Rename
 					</Button>

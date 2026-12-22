@@ -12,8 +12,10 @@ import { expect, userEvent, within } from "storybook/test";
 const FromRow = ({ email }: { email: string }) => (
 	<div className="flex items-start gap-2">
 		{/* biome-ignore lint/a11y/noLabelWithoutControl: decorative label for a read-only value, not a form control */}
-		<label className="text-sm text-fg-muted shrink-0 w-12 pt-1.5">From:</label>
-		<div className="text-sm py-1.5">{email}</div>
+		<label className="text-dense text-muted-foreground shrink-0 w-12 pt-1.5">
+			From:
+		</label>
+		<div className="text-dense py-1.5">{email}</div>
 	</div>
 );
 
@@ -53,7 +55,7 @@ const Harness = ({
 	const [isCollapsed, setIsCollapsed] = useState(collapsed);
 
 	return (
-		<div className="w-[560px] border border-line bg-surface">
+		<div className="w-[560px] border border-border bg-card">
 			<ComposeHeader
 				collapsed={isCollapsed}
 				onExpand={() => setIsCollapsed(false)}

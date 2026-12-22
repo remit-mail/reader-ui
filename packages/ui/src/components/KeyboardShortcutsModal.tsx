@@ -49,7 +49,7 @@ export const KeyboardShortcutsModal = ({
 				tabIndex={-1}
 				className={cn(
 					"relative z-10 max-h-[85vh] w-full max-w-2xl overflow-y-auto",
-					"rounded-lg border border-line bg-surface shadow-lg",
+					"rounded-lg border border-border bg-card shadow-lg",
 					"p-6",
 				)}
 			>
@@ -59,7 +59,7 @@ export const KeyboardShortcutsModal = ({
 					<button
 						type="button"
 						onClick={onClose}
-						className="p-1 text-fg-muted transition-colors hover:text-fg"
+						className="p-1 text-muted-foreground transition-colors hover:text-foreground"
 						aria-label="Close"
 					>
 						<X className="size-5" />
@@ -70,7 +70,7 @@ export const KeyboardShortcutsModal = ({
 				<div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
 					{KEY_HINT_GROUPS.map((group) => (
 						<div key={group.title}>
-							<h3 className="mb-3 text-sm font-medium text-fg-muted">
+							<h3 className="mb-3 text-dense font-medium text-muted-foreground">
 								{group.title}
 							</h3>
 							<div className="space-y-2">
@@ -79,14 +79,12 @@ export const KeyboardShortcutsModal = ({
 										key={`${hint.action}-${hint.keys.join("+")}`}
 										className="flex items-center justify-between gap-4"
 									>
-										<span className="text-sm">{hint.description}</span>
+										<span className="text-dense">{hint.description}</span>
 										<span className="flex shrink-0 items-center gap-1">
 											{hint.keys.map((key, index) => (
 												<Fragment key={key}>
 													{index > 0 && hint.keys[0] === "g" && (
-														<span className="text-2xs text-fg-subtle">
-															then
-														</span>
+														<span className="text-xs text-faint">then</span>
 													)}
 													<Kbd>{key}</Kbd>
 												</Fragment>
@@ -100,8 +98,8 @@ export const KeyboardShortcutsModal = ({
 				</div>
 
 				{/* Footer */}
-				<div className="mt-6 border-t border-line pt-4">
-					<p className="text-center text-xs text-fg-muted">
+				<div className="mt-6 border-t border-border pt-4">
+					<p className="text-center text-xs text-muted-foreground">
 						Press <Kbd>Esc</Kbd> to close
 					</p>
 				</div>

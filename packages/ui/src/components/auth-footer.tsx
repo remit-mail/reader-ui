@@ -8,7 +8,7 @@ export function AuthFooter(props?: AuthFooterProps) {
 	const note = props?.note ?? "Secure sign-in";
 	return (
 		<div className="text-center pt-5">
-			<p className="text-xs text-fg-muted">{note}</p>
+			<p className="text-xs text-muted-foreground">{note}</p>
 		</div>
 	);
 }

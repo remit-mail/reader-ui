@@ -58,13 +58,13 @@ function AppLink({
 				"flex flex-col items-center justify-center gap-0.5 rounded-lg outline-none transition-colors",
 				"focus-visible:ring-2 focus-visible:ring-ring",
 				active
-					? "bg-accent-soft text-accent"
-					: "text-fg-muted hover:bg-surface-sunken hover:text-fg",
+					? "tint [--c:var(--fabric-primary)]"
+					: "text-muted-foreground hover:bg-muted hover:text-foreground",
 				className,
 			)}
 		>
 			<Icon className={iconClassName} aria-hidden="true" />
-			<span className="text-2xs font-medium">{item.label}</span>
+			<span className="text-[11px] font-medium">{item.label}</span>
 		</a>
 	);
 }
@@ -82,7 +82,7 @@ export function AppBar({
 			ref={navRef}
 			aria-label="Apps"
 			className={cn(
-				"flex w-16 shrink-0 flex-col items-center gap-1 border-r border-line bg-surface py-2",
+				"flex w-16 shrink-0 flex-col items-center gap-1 border-r border-border bg-card py-2",
 				className,
 			)}
 		>
@@ -110,7 +110,7 @@ export function AppTabBar({
 		<nav
 			aria-label="Apps"
 			className={cn(
-				"flex shrink-0 items-stretch justify-around border-t border-line bg-surface px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]",
+				"flex shrink-0 items-stretch justify-around border-t border-border bg-card px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]",
 				className,
 			)}
 		>

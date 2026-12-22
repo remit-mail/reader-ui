@@ -52,7 +52,7 @@ export function DailyLimitCard({
 		<section aria-labelledby={`${ids}-title`} className="space-y-4">
 			<h2
 				id={`${ids}-title`}
-				className="text-xs font-semibold uppercase tracking-wider text-fg-subtle"
+				className="text-xs font-semibold uppercase tracking-wider text-faint"
 			>
 				Daily limit
 			</h2>

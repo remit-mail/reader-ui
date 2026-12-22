@@ -13,7 +13,7 @@ type Story = StoryObj<typeof FolderRow>;
 
 function List({ children }: { children: ReactNode }) {
 	return (
-		<div className="w-[320px] overflow-hidden rounded-lg border border-line bg-surface font-sans text-fg">
+		<div className="w-[320px] overflow-hidden rounded-lg border border-border bg-card font-sans text-foreground">
 			{children}
 		</div>
 	);

@@ -23,7 +23,7 @@ export function McpConsentPage({
 			intro={`${clientName} asks to:`}
 		>
 			<McpPermissionList permissions={permissions} />
-			<p className="text-xs text-fg-muted">
+			<p className="text-xs text-muted-foreground">
 				You can disconnect it at any time from{" "}
 				<a href="/apps" className="underline underline-offset-2">
 					connected apps

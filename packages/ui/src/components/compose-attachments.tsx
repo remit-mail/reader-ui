@@ -30,15 +30,17 @@ const StateIcon = ({ state }: { state: ComposeAttachmentState }) => {
 	if (state.status === "uploading") {
 		return (
 			<LoaderCircle
-				className="size-4 shrink-0 animate-spin text-fg-subtle"
+				className="size-4 shrink-0 animate-spin text-faint"
 				aria-hidden
 			/>
 		);
 	}
 	if (state.status === "failed") {
-		return <CircleAlert className="size-4 shrink-0 text-danger" aria-hidden />;
+		return (
+			<CircleAlert className="size-4 shrink-0 text-destructive" aria-hidden />
+		);
 	}
-	return <Paperclip className="size-4 shrink-0 text-fg-subtle" aria-hidden />;
+	return <Paperclip className="size-4 shrink-0 text-faint" aria-hidden />;
 };
 
 /**
@@ -67,20 +69,22 @@ export function ComposeAttachments({
 					data-testid="compose-attachment"
 					data-state={item.state.status}
 					className={cn(
-						"rounded-sm border bg-surface",
-						item.state.status === "failed" ? "border-danger/40" : "border-line",
+						"rounded-md border bg-card",
+						item.state.status === "failed"
+							? "border-destructive/40"
+							: "border-border",
 					)}
 				>
 					<div className="flex items-center gap-2 px-2 py-1.5">
 						<StateIcon state={item.state} />
 						<span className="min-w-0 flex-1">
 							<bdi
-								className="block truncate text-sm text-fg"
+								className="block truncate text-dense text-foreground"
 								title={item.filename}
 							>
 								{item.filename}
 							</bdi>
-							<span className="block text-2xs text-fg-subtle">
+							<span className="block text-xs text-faint">
 								{formatByteSize(item.sizeBytes)}
 								{item.state.status === "uploading" ? " · Uploading…" : ""}
 							</span>
@@ -89,7 +93,7 @@ export function ComposeAttachments({
 							<button
 								type="button"
 								onClick={() => onRetry(item.key)}
-								className="text-xs font-medium text-accent hover:underline"
+								className="text-xs font-medium text-primary hover:underline"
 							>
 								Try again
 							</button>
@@ -98,7 +102,7 @@ export function ComposeAttachments({
 							type="button"
 							aria-label={`Remove ${item.filename}`}
 							onClick={() => onRemove(item.key)}
-							className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-surface-sunken hover:text-fg"
+							className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
 						>
 							<X className="size-4" aria-hidden />
 						</button>
@@ -107,7 +111,7 @@ export function ComposeAttachments({
 						<p
 							role="alert"
 							data-testid="compose-attachment-error"
-							className="border-t border-danger/30 bg-danger-soft px-2 py-1.5 text-xs text-danger"
+							className="border-t border-destructive/30 tint [--c:var(--fabric-bad)] px-2 py-1.5 text-xs"
 						>
 							{item.state.reason}
 						</p>

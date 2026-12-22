@@ -105,7 +105,7 @@ export const KeyboardReachesSignOut: Story = {
 
 export const InTopBar: Story = {
 	render: (args) => (
-		<header className="flex h-pane-header shrink-0 items-center gap-1 border-b border-line bg-surface px-3">
+		<header className="flex h-10 shrink-0 items-center gap-1 border-b border-border bg-card px-3">
 			<div className="flex-1" />
 			<AccountMenu {...args} />
 		</header>

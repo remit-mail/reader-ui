@@ -388,7 +388,7 @@ function CollectionReading() {
 
 	return (
 		<>
-			<section className="flex h-full w-full min-w-0 flex-col bg-canvas">
+			<section className="flex h-full w-full min-w-0 flex-col bg-background">
 				<MessageToolbar
 					hasThread={hasThread}
 					intelligenceOpen={intelligence.isShowing}

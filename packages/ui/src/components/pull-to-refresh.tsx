@@ -11,7 +11,7 @@ export interface PullToRefreshProps {
 
 /**
  * Wraps a scrollable list with a pull-to-refresh gesture on mobile. Below the
- * desktop breakpoint (Tailwind `lg`) a downward pull at the top of the list
+ * desktop breakpoint (the `desktop` variant) a downward pull at the top of the list
  * fires `onRefresh`; at desktop the gesture is inert and children render
  * directly, since there is no touch list to pull.
  *

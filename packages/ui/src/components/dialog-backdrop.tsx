@@ -25,6 +25,6 @@ export const DialogBackdrop = ({
 		aria-label={label}
 		tabIndex={-1}
 		onClick={onDismiss}
-		className={cn("absolute inset-0 bg-canvas/80", className)}
+		className={cn("absolute inset-0 bg-background/80", className)}
 	/>
 );

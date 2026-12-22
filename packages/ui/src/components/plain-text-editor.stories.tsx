@@ -71,7 +71,7 @@ const meta: Meta<typeof Surface> = {
 		(Story) => (
 			<div
 				data-testid="body-area"
-				className="flex h-[420px] w-[640px] flex-col overflow-auto rounded-md border border-line bg-canvas"
+				className="flex h-[420px] w-[640px] flex-col overflow-auto rounded-md border border-border bg-background"
 			>
 				<Story />
 			</div>
@@ -218,7 +218,7 @@ export const Narrow: Story = {
 	args: { initial: PIPE_TABLE },
 	decorators: [
 		(Story) => (
-			<div className="flex h-[420px] w-[390px] flex-col overflow-auto rounded-md border border-line bg-canvas">
+			<div className="flex h-[420px] w-[390px] flex-col overflow-auto rounded-md border border-border bg-background">
 				<Story />
 			</div>
 		),

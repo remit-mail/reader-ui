@@ -21,13 +21,13 @@ export function MessageListLoading() {
 		>
 			{Array.from({ length: 8 }).map((_, i) => (
 				// biome-ignore lint/suspicious/noArrayIndexKey: list is static, no stable id
-				<div key={i} className="animate-pulse border-b border-line px-3 py-2">
+				<div key={i} className="animate-pulse border-b border-border px-3 py-2">
 					<div className="mb-2 flex items-center justify-between">
-						<div className="h-4 w-32 rounded bg-surface-sunken" />
-						<div className="h-3 w-16 rounded bg-surface-sunken" />
+						<div className="h-4 w-32 rounded-md bg-muted" />
+						<div className="h-3 w-16 rounded-md bg-muted" />
 					</div>
-					<div className="mb-2 h-4 w-48 rounded bg-surface-sunken" />
-					<div className="h-3 w-full rounded bg-surface-sunken" />
+					<div className="mb-2 h-4 w-48 rounded-md bg-muted" />
+					<div className="h-3 w-full rounded-md bg-muted" />
 				</div>
 			))}
 		</div>
@@ -99,17 +99,19 @@ export function MessageListEmpty({
 	if (!filter) {
 		return (
 			<EmptyFrame>
-				<p className="text-fg-muted">{unfilteredCopy(query, scopeLabel)}</p>
+				<p className="text-muted-foreground">
+					{unfilteredCopy(query, scopeLabel)}
+				</p>
 			</EmptyFrame>
 		);
 	}
 
 	return (
 		<EmptyFrame>
-			<p className="font-medium text-fg">
+			<p className="font-medium text-foreground">
 				{filteredHeadline(filter.label, scopeLabel, query)}
 			</p>
-			<p className="mt-1 text-sm text-fg-muted">
+			<p className="mt-1 text-dense text-muted-foreground">
 				{COMPLETENESS_COPY[filter.reach]}
 			</p>
 			<Button
@@ -172,7 +174,7 @@ function EmptyFrame({ children }: { children: ReactNode }) {
 export function MessageListLoadingMore() {
 	return (
 		<div
-			className="flex items-center justify-center gap-2 py-4 text-sm text-fg-muted"
+			className="flex items-center justify-center gap-2 py-4 text-dense text-muted-foreground"
 			role="status"
 			aria-live="polite"
 		>
@@ -203,10 +205,12 @@ export function MessageListError({
 				role="alert"
 				className="flex max-w-sm flex-col items-center justify-center gap-3 text-center"
 			>
-				<CircleAlert className="size-8 text-danger" aria-hidden="true" />
+				<CircleAlert className="size-8 text-destructive" aria-hidden="true" />
 				<div>
-					<p className="font-medium text-danger">Couldn't load messages</p>
-					<p className="mt-1 break-words text-sm text-fg-muted">{message}</p>
+					<p className="font-medium text-destructive">Couldn't load messages</p>
+					<p className="mt-1 break-words text-dense text-muted-foreground">
+						{message}
+					</p>
 				</div>
 				<div className="flex items-center gap-2">
 					{onRetry && (

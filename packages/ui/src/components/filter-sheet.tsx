@@ -189,8 +189,8 @@ export function FilterToggle() {
 			aria-label={open ? "Collapse filters" : "Expand filters"}
 			title="Filters"
 			className={cn(
-				"flex size-6 shrink-0 items-center justify-center rounded transition-colors hover:bg-surface-sunken",
-				active ? "text-accent-2" : "text-fg-subtle hover:text-fg-muted",
+				"flex size-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-muted",
+				active ? "text-link" : "text-faint hover:text-muted-foreground",
 			)}
 		>
 			<ChevronDown
@@ -260,20 +260,20 @@ export function FilterSheet({
 				.map((f) => (
 					<span
 						key={f.id}
-						className="inline-flex items-center rounded-full border border-accent-2 bg-accent-2-soft px-2 py-0.5 text-2xs font-medium text-accent-2"
+						className="inline-flex items-center rounded-full border border-link tint [--c:var(--fabric-accent)] px-2 py-0.5 text-xs font-medium"
 					>
 						{f.label}
 					</span>
 				))}
 		</>
 	) : (
-		<span className="text-2xs text-fg-subtle">Filters</span>
+		<span className="text-xs text-faint">Filters</span>
 	);
 
 	const categoryRow = (
 		<fieldset
 			aria-label="Categories"
-			className="min-w-0 flex flex-wrap items-center gap-1.5 border-b border-line px-row-inset pb-1.5 pt-1.5"
+			className="min-w-0 flex flex-wrap items-center gap-1.5 border-b border-border px-3 pb-1.5 pt-1.5"
 		>
 			{categories.map((cat) => {
 				const selected = selectedCategory === cat.id;
@@ -286,7 +286,7 @@ export function FilterSheet({
 						className={cn(
 							"shrink-0 rounded-full transition-opacity",
 							selected
-								? "opacity-100 ring-1 ring-accent-2"
+								? "opacity-100 ring-1 ring-link"
 								: "opacity-60 hover:opacity-100",
 						)}
 					>
@@ -300,7 +300,7 @@ export function FilterSheet({
 	const filterRow = (
 		<fieldset
 			aria-label="Attributes"
-			className="min-w-0 flex flex-wrap items-center gap-1.5 border-b border-line px-row-inset pb-2 pt-1.5"
+			className="min-w-0 flex flex-wrap items-center gap-1.5 border-b border-border px-3 pb-2 pt-1.5"
 		>
 			{filters.map((f) => {
 				const on = activeFilters.has(f.id);
@@ -311,10 +311,10 @@ export function FilterSheet({
 						aria-pressed={on}
 						onClick={() => onToggleFilter(f.id)}
 						className={cn(
-							"shrink-0 rounded-full border px-2.5 py-0.5 text-2xs transition-colors",
+							"shrink-0 rounded-full border px-2.5 py-0.5 text-xs transition-colors",
 							on
-								? "border-accent-2 bg-accent-2-soft font-medium text-accent-2"
-								: "border-line text-fg-muted hover:border-line-strong",
+								? "border-link tint [--c:var(--fabric-accent)] font-medium"
+								: "border-border text-muted-foreground hover:border-input",
 						)}
 					>
 						{f.label}
@@ -325,7 +325,7 @@ export function FilterSheet({
 				<button
 					type="button"
 					onClick={onClear}
-					className="ml-auto flex items-center gap-1 px-1 text-2xs text-fg-subtle hover:text-fg-muted"
+					className="ml-auto flex items-center gap-1 px-1 text-xs text-faint hover:text-muted-foreground"
 				>
 					<Close className="size-3" />
 					Clear
@@ -354,7 +354,7 @@ export function FilterSheet({
 						e.preventDefault();
 						setOpen(!open);
 					}}
-					className="flex h-section-row w-full shrink-0 cursor-pointer items-center gap-1.5 overflow-x-hidden border-b border-line bg-surface-sunken px-row-inset text-left hover:bg-surface"
+					className="flex h-12 w-full shrink-0 cursor-pointer items-center gap-1.5 overflow-x-hidden border-b border-border bg-muted px-3 text-left hover:bg-card"
 				>
 					{summaryChips}
 					{hasActive && (
@@ -365,14 +365,14 @@ export function FilterSheet({
 								e.stopPropagation();
 								onClear();
 							}}
-							className="flex size-6 items-center justify-center text-fg-subtle hover:text-fg-muted"
+							className="flex size-6 items-center justify-center text-faint hover:text-muted-foreground"
 						>
 							<Close className="size-3" />
 						</button>
 					)}
 					<ChevronDown
 						className={cn(
-							"ml-auto size-3 shrink-0 text-fg-subtle transition-transform duration-200",
+							"ml-auto size-3 shrink-0 text-faint transition-transform duration-200",
 							open ? "rotate-180" : "rotate-0",
 						)}
 					/>

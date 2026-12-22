@@ -87,7 +87,8 @@ export function ComposeFormShell({
 		<div
 			className={[
 				fills ? "flex h-full min-h-0 flex-col" : "flex flex-col",
-				dropping && "outline-2 -outline-offset-2 outline-dashed outline-accent",
+				dropping &&
+					"outline-2 -outline-offset-2 outline-dashed outline-primary",
 			]
 				.filter(Boolean)
 				.join(" ")}
@@ -110,7 +111,7 @@ export function ComposeFormShell({
 			{fills ? (
 				actionBar
 			) : (
-				<div className="sticky bottom-0 z-10 bg-canvas">{actionBar}</div>
+				<div className="sticky bottom-0 z-10 bg-background">{actionBar}</div>
 			)}
 		</div>
 	);

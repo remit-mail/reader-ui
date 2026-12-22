@@ -6,7 +6,7 @@ export const DESKTOP_MIN_WIDTH = 1024;
  * upright. A coarse pointer in portrait therefore never counts as desktop,
  * while a tall monitor (fine pointer) still does.
  *
- * `tokens.css` redefines Tailwind's `lg` variant with this exact condition,
+ * Fabric's `desktop` variant in `styles/tokens.css` carries this exact condition,
  * so the CSS-gated chrome and anything reading the query in JS flip together.
  */
 export const DESKTOP_MEDIA_QUERY = `(min-width: ${DESKTOP_MIN_WIDTH}px) and (not ((orientation: portrait) and (pointer: coarse)))`;

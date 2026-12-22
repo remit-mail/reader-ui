@@ -851,7 +851,7 @@ export function CalendarTimeGrid({
 		<div
 			data-lifted-event=""
 			className={cn(
-				"pointer-events-none absolute inset-0 z-30 flex flex-col overflow-hidden rounded-sm border-2 border-accent bg-accent-soft px-1.5 py-0.5 text-xs text-fg shadow-lg",
+				"pointer-events-none absolute inset-0 z-30 flex flex-col overflow-hidden rounded-md border-2 border-primary tint [--c:var(--fabric-primary)] px-1.5 py-0.5 text-xs text-foreground shadow-lg",
 				invalid && "border-dashed opacity-60",
 			)}
 		>
@@ -868,10 +868,10 @@ export function CalendarTimeGrid({
 			<div
 				data-draft-block=""
 				className={cn(
-					"pointer-events-auto absolute z-20 flex flex-col overflow-hidden rounded-sm px-1.5 py-0.5 text-xs shadow-md",
+					"pointer-events-auto absolute z-20 flex flex-col overflow-hidden rounded-md px-1.5 py-0.5 text-xs shadow-md",
 					draft.tone === "draft"
-						? cn("border-2 border-dashed bg-surface/90", hue.border, hue.text)
-						: "bg-accent text-accent-fg",
+						? cn("border-2 border-dashed bg-card/90", hue.border, hue.text)
+						: "bg-primary text-primary-foreground",
 					extra,
 				)}
 			>
@@ -900,7 +900,7 @@ export function CalendarTimeGrid({
 			{touch && (
 				<span
 					className={cn(
-						"absolute size-3 rounded-full border-2 border-accent bg-surface",
+						"absolute size-3 rounded-full border-2 border-primary bg-card",
 						edge === "start"
 							? "top-0 left-3 -translate-y-1/2"
 							: "right-3 bottom-0 translate-y-1/2",
@@ -913,7 +913,7 @@ export function CalendarTimeGrid({
 	const draftContent = draft ? (
 		<>
 			{draft.tone === "draft" && (
-				<span className="text-2xs font-semibold uppercase tracking-wider">
+				<span className="text-xs font-semibold uppercase tracking-wider">
 					Draft
 				</span>
 			)}
@@ -940,12 +940,12 @@ export function CalendarTimeGrid({
 			ref={rootRef}
 			data-testid="calendar-grid"
 			className={cn(
-				"flex h-full min-h-0 flex-col bg-surface text-fg select-none",
+				"flex h-full min-h-0 flex-col bg-card text-foreground select-none",
 				className,
 			)}
 		>
-			<div className="flex shrink-0 border-b border-line">
-				<div className="flex w-14 shrink-0 items-end justify-end pr-2 pb-1 text-2xs text-fg-subtle">
+			<div className="flex shrink-0 border-b border-border">
+				<div className="flex w-14 shrink-0 items-end justify-end pr-2 pb-1 text-xs text-faint">
 					{zoneLabel(timeZone, now)}
 				</div>
 				<div
@@ -959,12 +959,12 @@ export function CalendarTimeGrid({
 						return (
 							<div
 								key={date}
-								className="flex flex-col items-center gap-0.5 border-l border-line py-1"
+								className="flex flex-col items-center gap-0.5 border-l border-border py-1"
 							>
 								<span
 									className={cn(
-										"text-2xs font-medium uppercase tracking-wider",
-										isToday ? "text-accent" : "text-fg-subtle",
+										"text-xs font-medium uppercase tracking-wider",
+										isToday ? "text-primary" : "text-faint",
 									)}
 								>
 									{dayLabel(date, { weekday: "short" })}
@@ -982,8 +982,8 @@ export function CalendarTimeGrid({
 									className={cn(
 										"flex size-9 items-center justify-center rounded-full text-xl tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
 										isToday
-											? "bg-accent text-accent-fg"
-											: "text-fg hover:bg-surface-sunken",
+											? "bg-primary text-primary-foreground"
+											: "text-foreground hover:bg-muted",
 									)}
 								>
 									{Number(date.slice(8))}
@@ -994,8 +994,8 @@ export function CalendarTimeGrid({
 				</div>
 			</div>
 
-			<div className="flex shrink-0 border-b border-line-strong">
-				<div className="flex w-14 shrink-0 items-start justify-end pt-1 pr-2 text-2xs text-fg-subtle">
+			<div className="flex shrink-0 border-b border-input">
+				<div className="flex w-14 shrink-0 items-start justify-end pt-1 pr-2 text-xs text-faint">
 					All day
 				</div>
 				<div
@@ -1015,7 +1015,7 @@ export function CalendarTimeGrid({
 						}}
 					>
 						{days.map((date) => (
-							<div key={date} className="border-l border-line" />
+							<div key={date} className="border-l border-border" />
 						))}
 					</div>
 					{bars.map((bar) => {
@@ -1109,7 +1109,7 @@ export function CalendarTimeGrid({
 						{HOURS.slice(1).map((hour) => (
 							<span
 								key={hour}
-								className="absolute right-2 -translate-y-1/2 text-2xs tabular-nums text-fg-subtle"
+								className="absolute right-2 -translate-y-1/2 text-xs tabular-nums text-faint"
 								style={{ top: hour * hourHeight }}
 							>
 								{pad(hour)}:00
@@ -1127,7 +1127,7 @@ export function CalendarTimeGrid({
 						style={{
 							gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))`,
 							touchAction: touch ? "pan-y" : undefined,
-							backgroundImage: `repeating-linear-gradient(to bottom, var(--color-line) 0 1px, transparent 1px ${hourHeight}px)`,
+							backgroundImage: `repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px ${hourHeight}px)`,
 						}}
 					>
 						{days.map((date) => {
@@ -1147,7 +1147,7 @@ export function CalendarTimeGrid({
 								<div
 									key={date}
 									data-date={date}
-									className="relative border-l border-line"
+									className="relative border-l border-border"
 								>
 									{placed.map((span) => {
 										const event = byId.get(span.id);
@@ -1171,10 +1171,10 @@ export function CalendarTimeGrid({
 									{date === today.date && (
 										<div
 											aria-hidden="true"
-											className="pointer-events-none absolute right-0 left-0 z-10 border-t-2 border-danger"
+											className="pointer-events-none absolute right-0 left-0 z-10 border-t-2 border-destructive"
 											style={{ top: (today.minute / 60) * hourHeight }}
 										>
-											<span className="absolute -top-[5px] -left-1 size-2 rounded-full bg-danger" />
+											<span className="absolute -top-[5px] -left-1 size-2 rounded-full bg-destructive" />
 										</div>
 									)}
 									{hasFocus && shownFocus.date === date && (
@@ -1196,7 +1196,7 @@ export function CalendarTimeGrid({
 												aria-label={describeRange(
 													clickRange(shownFocus.date, shownFocus.minute),
 												).replace(/ to .*/, "")}
-												className="h-full rounded-xs ring-2 ring-ring"
+												className="h-full rounded-md ring-2 ring-ring"
 											/>
 										</div>
 									)}

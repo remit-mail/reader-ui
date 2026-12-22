@@ -43,9 +43,9 @@ export function CalendarWaiting({
 	return (
 		<aside
 			aria-label="Waiting for you"
-			className="hidden w-72 shrink-0 flex-col gap-2 overflow-y-auto border-r border-line bg-surface-sunken py-3 lg:flex"
+			className="hidden w-72 shrink-0 flex-col gap-2 overflow-y-auto border-r border-border bg-muted py-3 desktop:flex"
 		>
-			<h3 className="flex items-center gap-1.5 px-row-inset text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+			<h3 className="flex items-center gap-1.5 px-3 text-xs font-semibold uppercase tracking-wider text-faint">
 				<Sparkles className="size-3" aria-hidden />
 				Waiting for you
 			</h3>
@@ -53,16 +53,16 @@ export function CalendarWaiting({
 				<CalendarFailureNote
 					text={failure}
 					reportHref={reportHref}
-					className="mx-row-inset"
+					className="mx-3"
 				/>
 			)}
 			{addBlocked !== undefined && (
-				<div className="mx-row-inset rounded-md border border-warning/40 bg-warning-soft p-2 text-xs text-fg">
+				<div className="mx-3 rounded-md border border-warning/40 tint [--c:var(--fabric-warn)] p-2 text-xs text-foreground">
 					{addBlocked}
 				</div>
 			)}
 			<CalendarSuggestionList
-				className="px-row-inset"
+				className="px-3"
 				items={suggestions.map(({ suggestion, whenText }) => ({
 					id: suggestion.id,
 					card: (
@@ -79,7 +79,7 @@ export function CalendarWaiting({
 					),
 				}))}
 			/>
-			<p className="px-row-inset text-2xs text-fg-subtle">
+			<p className="px-3 text-xs text-faint">
 				None of this is on your calendar until you add it. Adding sends the
 				organiser nothing.
 			</p>

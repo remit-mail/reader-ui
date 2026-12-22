@@ -52,7 +52,7 @@ export interface MessageBodyViewProps {
 }
 
 const EmptyBody = () => (
-	<p className="text-fg-muted text-sm italic">
+	<p className="text-muted-foreground text-dense italic">
 		This message has no body content.
 	</p>
 );
@@ -67,7 +67,7 @@ const EmptyBody = () => (
  *
  * The rule lives here, next to the `message-body-frame` marker it moves, so the
  * pane and Storybook cannot drift apart on it. The negative margins mirror the
- * message block's own `px-2 lg:px-4`.
+ * message block's own `px-2 desktop:px-4`.
  */
 export const MessageBodyRegion = ({
 	className,
@@ -78,7 +78,7 @@ export const MessageBodyRegion = ({
 }) => (
 	<div
 		className={cn(
-			"[&_.message-body-frame]:-mx-2 lg:[&_.message-body-frame]:-mx-4",
+			"[&_.message-body-frame]:-mx-2 desktop:[&_.message-body-frame]:-mx-4",
 			className,
 		)}
 	>
@@ -222,9 +222,9 @@ export const MessageBodyView = ({
 							/>
 						</div>
 					) : (
-						// `lg:max-w-2xl` caps the reading column on desktop; `max-w-full`
+						// `desktop:max-w-2xl` caps the reading column on desktop; `max-w-full`
 						// keeps the box within the viewport on mobile.
-						<div className="max-w-full lg:max-w-2xl">
+						<div className="max-w-full desktop:max-w-2xl">
 							<IsolatedEmailFrame
 								html={sanitizedHtml}
 								variant={isPlain ? "plain" : "framed"}
@@ -238,7 +238,7 @@ export const MessageBodyView = ({
 				// Plain text is not an email document: it has no ground of its own and
 				// no layout to respect, so it keeps the message's gutter rather than
 				// running to the pane edge like the sandboxed frame does.
-				<pre className="email-text whitespace-pre-wrap text-sm leading-relaxed">
+				<pre className="email-text whitespace-pre-wrap text-dense leading-relaxed">
 					{text}
 				</pre>
 			) : (

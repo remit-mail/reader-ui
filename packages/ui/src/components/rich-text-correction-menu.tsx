@@ -48,7 +48,7 @@ const CorrectionRows = ({
 		<p
 			lang={language}
 			data-testid="spell-word"
-			className="px-4 pb-1 pt-1.5 text-xs font-medium text-fg-subtle"
+			className="px-4 pb-1 pt-1.5 text-xs font-medium text-faint"
 		>
 			{word}
 		</p>
@@ -61,7 +61,7 @@ const CorrectionRows = ({
 						className="flex min-h-11 items-center px-4 py-2.5"
 					>
 						<span
-							className={`h-3 animate-pulse rounded bg-surface-sunken ${width}`}
+							className={`h-3 animate-pulse rounded-md bg-muted ${width}`}
 						/>
 					</div>
 				))
@@ -70,7 +70,7 @@ const CorrectionRows = ({
 			<p
 				role="alert"
 				data-testid="spell-suggestions-failed"
-				className="px-4 py-2 text-sm text-danger"
+				className="px-4 py-2 text-dense text-destructive"
 			>
 				No suggestions came back: {failure}
 			</p>
@@ -78,7 +78,7 @@ const CorrectionRows = ({
 		{suggestions?.length === 0 && (
 			<p
 				data-testid="spell-no-suggestions"
-				className="px-4 py-2 text-sm text-fg-muted"
+				className="px-4 py-2 text-dense text-muted-foreground"
 			>
 				No suggestions for this word.
 			</p>
@@ -93,7 +93,7 @@ const CorrectionRows = ({
 				onSelect={() => onReplace(suggestion)}
 			/>
 		))}
-		<hr className="my-1 border-line" />
+		<hr className="my-1 border-border" />
 		<PopoverMenuRow
 			label="Ignore for now"
 			icon={<EyeOff className="size-4" />}

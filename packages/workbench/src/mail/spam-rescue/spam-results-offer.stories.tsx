@@ -4,7 +4,7 @@ import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 /** Frames the offer at the width of the list pane it sits at the top of. */
 const listPaneFrame: Decorator = (Story) => (
 	<div
-		className="overflow-hidden rounded-lg border border-line bg-canvas"
+		className="overflow-hidden rounded-lg border border-border bg-background"
 		style={{ width: 360 }}
 	>
 		<Story />

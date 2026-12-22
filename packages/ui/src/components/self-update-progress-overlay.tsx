@@ -13,7 +13,7 @@ import {
 const phaseOrder: UpdatePhase[] = ["preparing", "restarting", "reconnecting"];
 
 const overlayShell =
-	"fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-canvas p-6 text-center outline-none";
+	"fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-background p-6 text-center outline-none";
 
 export interface SelfUpdateProgressOverlayProps {
 	target: string;
@@ -53,11 +53,11 @@ export function SelfUpdateProgressOverlay({
 			<div className="max-w-md space-y-2">
 				<h1
 					id="self-update-progress-title"
-					className="text-lg font-semibold text-fg"
+					className="text-lg font-semibold text-foreground"
 				>
 					Installing Remit {target}
 				</h1>
-				<p className="text-sm text-fg-muted">
+				<p className="text-dense text-muted-foreground">
 					Remit is restarting, so this page has no server to talk to for a
 					moment. Leave this open — it reconnects on its own.
 				</p>
@@ -71,21 +71,21 @@ export function SelfUpdateProgressOverlay({
 						<li
 							key={step}
 							className={cn(
-								"flex items-center gap-3 rounded-sm border px-row-inset py-2 text-sm",
+								"flex items-center gap-3 rounded-md border px-3 py-2 text-dense",
 								active
-									? "border-line-strong bg-surface text-fg"
-									: "border-line bg-surface-sunken text-fg-subtle",
+									? "border-input bg-card text-foreground"
+									: "border-border bg-muted text-faint",
 							)}
 						>
 							{done ? (
-								<Check className="size-4 shrink-0 text-positive" aria-hidden />
+								<Check className="size-4 shrink-0 text-success" aria-hidden />
 							) : active ? (
 								<LoaderCircle
-									className="size-4 shrink-0 animate-spin text-accent-2"
+									className="size-4 shrink-0 animate-spin text-link"
 									aria-hidden
 								/>
 							) : (
-								<span className="size-4 shrink-0 rounded-full border border-line-strong" />
+								<span className="size-4 shrink-0 rounded-full border border-input" />
 							)}
 							{updatePhaseLabel(step)}
 						</li>
@@ -93,7 +93,7 @@ export function SelfUpdateProgressOverlay({
 				})}
 			</ol>
 
-			<p aria-live="polite" className="max-w-md text-xs text-fg-subtle">
+			<p aria-live="polite" className="max-w-md text-xs text-faint">
 				<span className="sr-only">{`${updatePhaseLabel(phase)}. `}</span>
 				{updateWaitNote(elapsedSeconds)}
 			</p>
@@ -134,25 +134,25 @@ export function SelfUpdateUnreachableScreen({
 			tabIndex={-1}
 			className={overlayShell}
 		>
-			<OctagonAlert className="size-12 shrink-0 text-danger" aria-hidden />
+			<OctagonAlert className="size-12 shrink-0 text-destructive" aria-hidden />
 			<div className="max-w-lg space-y-3">
 				<h1
 					id="self-update-unreachable-title"
-					className="text-lg font-semibold text-fg"
+					className="text-lg font-semibold text-foreground"
 				>
 					Remit has not answered since the restart
 				</h1>
-				<p className="text-sm text-fg-muted">
+				<p className="text-dense text-muted-foreground">
 					Installing {attemptedVersion} started {minutes} minute
 					{minutes === 1 ? "" : "s"} ago and the server has been silent since.
 					Your mail is safe at your provider — it was never part of the update.
 				</p>
-				<p className="text-sm text-fg-muted">
+				<p className="text-dense text-muted-foreground">
 					Remit rolls back to {previousVersion} on its own when the new version
 					fails to start, but this page cannot confirm that from here. Check the
 					server directly:
 				</p>
-				<code className="block rounded-xs bg-surface-sunken px-3 py-2 text-left text-xs text-fg-muted">
+				<code className="block rounded-md bg-muted px-3 py-2 text-left text-xs text-muted-foreground">
 					{logsCommand}
 				</code>
 			</div>

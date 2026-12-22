@@ -52,7 +52,7 @@ export const ImagesBlocked: Story = {
 		category: "marketing",
 		allowImages: false,
 		renderBlockedNotice: (count) => (
-			<div className="mb-3 rounded-md bg-surface-sunken/50 px-3 py-2 text-sm text-fg-muted">
+			<div className="mb-3 rounded-md bg-muted/50 px-3 py-2 text-dense text-muted-foreground">
 				{count} image{count > 1 ? "s" : ""} blocked for privacy
 			</div>
 		),

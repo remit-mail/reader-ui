@@ -135,7 +135,7 @@ export function CredentialsStep({
 			<div className="space-y-3">
 				{error && <Banner tone="danger">{error}</Banner>}
 				{validationError && (
-					<div className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">
+					<div className="rounded-md tint [--c:var(--fabric-bad)] px-3 py-2 text-dense">
 						{validationError}
 					</div>
 				)}
@@ -383,14 +383,14 @@ export function ConnectionTestStep({
 			</>
 		) : phase === "success" ? (
 			<>
-				<span className="text-2xs text-fg-subtle">Connection verified</span>
+				<span className="text-xs text-faint">Connection verified</span>
 				<Button variant="primary" onClick={onSuccess}>
 					{successLabel}
 				</Button>
 			</>
 		) : (
 			<>
-				<span className="text-2xs text-fg-subtle">Testing…</span>
+				<span className="text-xs text-faint">Testing…</span>
 				<span />
 			</>
 		);
@@ -403,7 +403,7 @@ export function ConnectionTestStep({
 			subtitle={`Checking ${email}`}
 			footer={footer}
 		>
-			<div className="divide-y divide-line">
+			<div className="divide-y divide-border">
 				<CheckRow
 					label={`IMAP — ${imapConfig.host}:${imapConfig.port}`}
 					detail={testResult.imapDetail}
@@ -426,11 +426,11 @@ export function ConnectionTestStep({
 					testResult.rawError && (
 						<div className="py-3">
 							{phase === "auth-failure" && (
-								<p className="mb-2 text-xs text-fg-muted">
+								<p className="mb-2 text-xs text-muted-foreground">
 									Check your password — many providers require an app password.
 								</p>
 							)}
-							<code className="block rounded bg-surface-sunken px-2.5 py-2 text-2xs text-fg-muted">
+							<code className="block rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground">
 								{testResult.rawError}
 							</code>
 						</div>

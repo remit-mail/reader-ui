@@ -111,7 +111,7 @@ export function AgendaStrip({
 
 	if (error !== undefined && error !== null)
 		return (
-			<div className="flex h-full items-center justify-center bg-surface">
+			<div className="flex h-full items-center justify-center bg-card">
 				<ErrorState
 					title="Couldn't load these days"
 					error={error}
@@ -146,7 +146,7 @@ export function AgendaStrip({
 			onVisibleDayChange={onVisibleDayChange}
 			todayLead={
 				settledToday ? (
-					<div className="border-b border-line bg-surface-sunken p-3">
+					<div className="border-b border-border bg-muted p-3">
 						<NextUpCard
 							nextUp={nextUp}
 							calendars={calendars}

@@ -37,7 +37,7 @@ interface StepNav {
 
 export function RawError({ children }: { children: string }) {
 	return (
-		<code className="block rounded bg-surface-sunken px-2.5 py-2 text-2xs text-fg-muted">
+		<code className="block rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground">
 			{children}
 		</code>
 	);
@@ -100,7 +100,7 @@ export function StepChooseFile({
 			subtitle="Accounts, folder roles, rules, senders and appearance — everything except passwords."
 			footer={
 				<>
-					<span className="text-2xs text-fg-subtle">
+					<span className="text-xs text-faint">
 						Nothing is written until you have seen what will change.
 					</span>
 					<Button
@@ -122,8 +122,8 @@ export function StepChooseFile({
 				{failure && (
 					<div className="space-y-2">
 						<Banner tone="danger">{failure.title}</Banner>
-						<p className="text-sm text-fg">{failure.explanation}</p>
-						<p className="text-sm text-fg-muted">{failure.fix}</p>
+						<p className="text-dense text-foreground">{failure.explanation}</p>
+						<p className="text-dense text-muted-foreground">{failure.fix}</p>
 						<RawError>{failure.raw}</RawError>
 					</div>
 				)}
@@ -138,20 +138,20 @@ export function StepChooseFile({
 					onDrop={handleDrop}
 					className={
 						dragging
-							? "flex flex-col items-center gap-3 rounded-sm border-2 border-dashed border-accent bg-accent-soft px-4 py-9 text-center"
-							: "flex flex-col items-center gap-3 rounded-sm border-2 border-dashed border-line px-4 py-9 text-center"
+							? "flex flex-col items-center gap-3 rounded-md border-2 border-dashed border-primary tint [--c:var(--fabric-primary)] px-4 py-9 text-center"
+							: "flex flex-col items-center gap-3 rounded-md border-2 border-dashed border-border px-4 py-9 text-center"
 					}
 				>
-					<span className="flex size-11 items-center justify-center rounded-md bg-surface-sunken">
-						<Upload className="size-5 text-fg-muted" />
+					<span className="flex size-11 items-center justify-center rounded-md bg-muted">
+						<Upload className="size-5 text-muted-foreground" />
 					</span>
 					<div>
-						<p className="text-sm font-medium text-fg">
+						<p className="text-dense font-medium text-foreground">
 							{dragging
 								? "Drop it here"
 								: "Drop a config file here, or choose one"}
 						</p>
-						<p className="mt-1 text-xs text-fg-subtle">
+						<p className="mt-1 text-xs text-faint">
 							A .json file written by Reader — up to 2 MB.
 						</p>
 					</div>
@@ -175,11 +175,11 @@ export function StepChooseFile({
 					</Button>
 				</div>
 				{file && (
-					<div className="flex items-start gap-3 rounded-sm border border-line px-3 py-2.5">
-						<FileBraces className="mt-0.5 size-4 shrink-0 text-fg-muted" />
+					<div className="flex items-start gap-3 rounded-md border border-border px-3 py-2.5">
+						<FileBraces className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
 						<div className="min-w-0">
-							<p className="truncate text-sm text-fg">{file.name}</p>
-							<p className="mt-0.5 text-xs text-fg-subtle">
+							<p className="truncate text-dense text-foreground">{file.name}</p>
+							<p className="mt-0.5 text-xs text-faint">
 								{formatFileSize(file.size)} ·{" "}
 								{reading
 									? "reading it from disk"
@@ -192,10 +192,10 @@ export function StepChooseFile({
 						</div>
 					</div>
 				)}
-				<p className="text-2xs text-fg-subtle">
+				<p className="text-xs text-faint">
 					Export one from Settings → Advanced on the instance you are moving
 					from, or run{" "}
-					<code className="rounded bg-surface-sunken px-1 py-0.5">
+					<code className="rounded-md bg-muted px-1 py-0.5">
 						remit config save
 					</code>{" "}
 					on its host.
@@ -231,8 +231,10 @@ function VerdictSummary({ sections }: { sections: ReportSection[] }) {
 function SectionReport({ section }: { section: ReportSection }) {
 	return (
 		<section>
-			<h2 className="text-sm font-semibold text-fg">{section.title}</h2>
-			<ul className="mt-1.5 divide-y divide-line">
+			<h2 className="text-dense font-semibold text-foreground">
+				{section.title}
+			</h2>
+			<ul className="mt-1.5 divide-y divide-border">
 				{section.entries.map((entry) => (
 					<li key={entry.id} className="flex items-start gap-3 py-2">
 						<Badge
@@ -242,12 +244,12 @@ function SectionReport({ section }: { section: ReportSection }) {
 							{entry.verdict}
 						</Badge>
 						<div className="min-w-0">
-							<p className="text-sm text-fg">{entry.label}</p>
+							<p className="text-dense text-foreground">{entry.label}</p>
 							{entry.reason && (
 								<p
 									className={
 										entry.verdict === "rejected"
-											? "mt-1 text-xs text-danger"
+											? "mt-1 text-xs text-destructive"
 											: "mt-1 text-xs text-warning"
 									}
 								>
@@ -366,24 +368,24 @@ export function AccountCredentialsList({
 	onOpen?: (account: ImportedAccount) => void;
 }) {
 	return (
-		<ul className="divide-y divide-line">
+		<ul className="divide-y divide-border">
 			{accounts.map((account) => (
 				<li
 					key={account.accountId}
 					className={
 						account.state === "entered"
 							? "flex flex-wrap items-start justify-between gap-3 py-3"
-							: "flex flex-wrap items-start justify-between gap-3 border-l-2 border-danger bg-danger-soft py-3 pl-3"
+							: "flex flex-wrap items-start justify-between gap-3 border-l-2 border-destructive tint [--c:var(--fabric-bad)] py-3 pl-3"
 					}
 				>
 					<div className="min-w-0">
 						<div className="flex flex-wrap items-center gap-2">
-							<span className="text-sm font-medium text-fg">
+							<span className="text-dense font-medium text-foreground">
 								{account.address}
 							</span>
 							{credentialBadge(account.state)}
 						</div>
-						<p className="mt-0.5 text-xs text-fg-subtle">
+						<p className="mt-0.5 text-xs text-faint">
 							{account.displayName} ·{" "}
 							{account.connector === "microsoft"
 								? "Microsoft 365"
@@ -391,7 +393,7 @@ export function AccountCredentialsList({
 							· {account.server}
 						</p>
 						{account.state !== "entered" && (
-							<p className="mt-1 text-xs text-danger">
+							<p className="mt-1 text-xs text-destructive">
 								{account.failure ??
 									(account.connector === "microsoft"
 										? "Config files never carry OAuth tokens. Reconnect with Microsoft to start syncing this account."
@@ -453,7 +455,7 @@ export function StepCredentialsOverview({
 			subtitle="The config file carries servers and settings. Passwords and Microsoft sign-ins it deliberately leaves out."
 			footer={
 				<>
-					<span className="text-2xs text-fg-subtle">
+					<span className="text-xs text-faint">
 						{outstanding > 0
 							? "Settings › Accounts keeps asking until every account is signed in."
 							: "Every account can sync."}
@@ -531,13 +533,13 @@ export function StepAccountReconnectMicrosoft({
 					instance it was granted to. Signing in here mints a fresh one for this
 					instance.
 				</Banner>
-				<div className="rounded-sm border border-line px-3 py-2.5">
-					<p className="text-sm text-fg">{account.displayName}</p>
-					<p className="mt-0.5 text-xs text-fg-subtle">
+				<div className="rounded-md border border-border px-3 py-2.5">
+					<p className="text-dense text-foreground">{account.displayName}</p>
+					<p className="mt-0.5 text-xs text-faint">
 						{account.address} · {account.server}
 					</p>
 				</div>
-				<p className="text-2xs text-fg-subtle">
+				<p className="text-xs text-faint">
 					You will be sent to Microsoft and returned here. If your organisation
 					requires admin approval, the sign-in stops there and this account
 					keeps waiting.
@@ -563,7 +565,7 @@ export function StepPendingFolders({
 			}
 			footer={
 				<>
-					<span className="text-2xs text-fg-subtle">
+					<span className="text-xs text-faint">
 						Folder discovery runs with every sync.
 					</span>
 					<Button variant="primary" onClick={onNext}>
@@ -582,11 +584,11 @@ export function StepPendingFolders({
 							it. A rule whose folder cannot be created stays off, and Settings
 							→ Filters says why.
 						</Banner>
-						<div className="flex items-center gap-2 text-xs text-fg-muted">
+						<div className="flex items-center gap-2 text-xs text-muted-foreground">
 							<FolderClock className="size-4" />
 							Folder discovery runs with every sync of the account.
 						</div>
-						<div className="divide-y divide-line">
+						<div className="divide-y divide-border">
 							{folders.map((folder) => (
 								<CheckRow
 									key={`${folder.accountId ?? ""}-${folder.path}-${folder.waitingFor}`}
@@ -620,7 +622,7 @@ export function StepFileRejected({
 			subtitle="Nothing was imported."
 			footer={
 				<>
-					<span className="text-2xs text-fg-subtle">
+					<span className="text-xs text-faint">
 						This instance is unchanged.
 					</span>
 					<Button variant="primary" onClick={onBack}>
@@ -631,7 +633,7 @@ export function StepFileRejected({
 		>
 			<div className="space-y-3">
 				<Banner tone="danger">{failure.explanation}</Banner>
-				<p className="text-sm text-fg">{failure.fix}</p>
+				<p className="text-dense text-foreground">{failure.fix}</p>
 				<RawError>{failure.raw}</RawError>
 			</div>
 		</WizardShell>
@@ -697,11 +699,11 @@ export function StepPartialImport({
 		>
 			<div className="space-y-4">
 				<Banner tone="danger">{message}</Banner>
-				<p className="text-sm text-fg-muted">
+				<p className="text-dense text-muted-foreground">
 					Retrying is safe: an import folds into what is already here rather
 					than replacing it, so what landed is recognised and left alone.
 				</p>
-				<div className="divide-y divide-line">
+				<div className="divide-y divide-border">
 					{results.map((result) => (
 						<CheckRow
 							key={result.section}

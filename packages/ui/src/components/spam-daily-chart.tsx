@@ -15,7 +15,7 @@ export interface SpamDailyChartProps {
 
 const TONES = {
 	warning: { moved: "bg-warning", warned: "bg-warning/35" },
-	danger: { moved: "bg-danger", warned: "bg-danger/35" },
+	danger: { moved: "bg-destructive", warned: "bg-destructive/35" },
 };
 
 export const spamDayDescription = (day: SpamDay): string =>
@@ -33,8 +33,10 @@ export function SpamDailyChart({ title, tone, days }: SpamDailyChartProps) {
 
 	return (
 		<figure className="min-w-0">
-			<figcaption className="text-xs font-semibold text-fg">{title}</figcaption>
-			<ul className="mt-2 flex h-24 list-none items-end gap-px border-b border-line">
+			<figcaption className="text-xs font-semibold text-foreground">
+				{title}
+			</figcaption>
+			<ul className="mt-2 flex h-24 list-none items-end gap-px border-b border-border">
 				{days.map((day) => (
 					<li key={day.date} className="h-full min-w-0 flex-1">
 						<span
@@ -43,7 +45,7 @@ export function SpamDailyChart({ title, tone, days }: SpamDailyChartProps) {
 							className="flex h-full flex-col justify-end"
 						>
 							<span
-								className={cn("w-full rounded-t-sm", colours.warned)}
+								className={cn("w-full rounded-t-md", colours.warned)}
 								style={{ height: `${(day.warned / peak) * 100}%` }}
 							/>
 							<span
@@ -57,7 +59,7 @@ export function SpamDailyChart({ title, tone, days }: SpamDailyChartProps) {
 			{first && last && (
 				<div
 					aria-hidden="true"
-					className="mt-1 flex justify-between text-2xs text-fg-subtle tabular-nums"
+					className="mt-1 flex justify-between text-xs text-faint tabular-nums"
 				>
 					<span>{first.date}</span>
 					<span>{last.date}</span>

@@ -295,13 +295,13 @@ export function CalendarEventPopup({
 		return (
 			<CalendarPopover anchor={null} anchorKey="failed" labelledBy={headingId}>
 				<div className="flex flex-col gap-3 p-4" id={headingId}>
-					<p role="alert" className="text-sm text-danger">
+					<p role="alert" className="text-dense text-destructive">
 						{text}{" "}
 						<a
 							href={calendarEventReportHref(text)}
 							target="_blank"
 							rel="noreferrer"
-							className="font-medium text-accent hover:underline"
+							className="font-medium text-primary hover:underline"
 						>
 							Report an issue
 						</a>
@@ -309,7 +309,7 @@ export function CalendarEventPopup({
 					<button
 						type="button"
 						onClick={closeToView}
-						className="self-end rounded-md border border-line px-3 py-1.5 text-sm font-medium"
+						className="self-end rounded-md border border-border px-3 py-1.5 text-dense font-medium"
 					>
 						Close
 					</button>

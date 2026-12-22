@@ -25,11 +25,11 @@ export function CalendarClashStrip({
 		return (
 			<p
 				className={cn(
-					"flex items-center gap-2 rounded-md border border-line bg-surface-sunken p-2 text-xs text-fg-muted",
+					"flex items-center gap-2 rounded-md border border-border bg-muted p-2 text-xs text-muted-foreground",
 					className,
 				)}
 			>
-				<Check className="size-3.5 shrink-0 text-positive" aria-hidden />
+				<Check className="size-3.5 shrink-0 text-success" aria-hidden />
 				{clearText}
 			</p>
 		);
@@ -37,23 +37,23 @@ export function CalendarClashStrip({
 	return (
 		<div
 			className={cn(
-				"flex items-start gap-2 rounded-md border border-danger/40 bg-danger-soft p-2",
+				"flex items-start gap-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] p-2",
 				className,
 			)}
 		>
 			<TriangleAlert
-				className="mt-0.5 size-4 shrink-0 text-danger"
+				className="mt-0.5 size-4 shrink-0 text-destructive"
 				aria-hidden
 			/>
 			<div className="min-w-0 flex-1">
-				<p className="text-xs font-semibold text-danger">
+				<p className="text-xs font-semibold text-destructive">
 					{clashes.length === 1
 						? "This clashes with something you have already agreed to."
 						: `This clashes with ${clashes.length} things you have already agreed to.`}
 				</p>
 				<ul className="mt-1 flex flex-col gap-0.5">
 					{clashes.map((clash) => (
-						<li key={clash.id} className="text-xs text-fg">
+						<li key={clash.id} className="text-xs text-foreground">
 							{clash.label}
 						</li>
 					))}

@@ -28,7 +28,9 @@ export const EveryRung: Story = {
 			{methods.map((method) => (
 				<div key={method} className="flex flex-col gap-1">
 					<CalendarParseBadge method={method} className="self-start" />
-					<p className="text-xs text-fg-muted">{calendarParseNote[method]}</p>
+					<p className="text-xs text-muted-foreground">
+						{calendarParseNote[method]}
+					</p>
 				</div>
 			))}
 		</div>

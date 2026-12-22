@@ -10,20 +10,20 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const tones: Record<Tone, string> = {
-	neutral: "bg-surface-sunken text-fg-muted",
-	// informational chips ride the cyan secondary accent
-	accent: "bg-accent-2-soft text-accent-2",
-	positive: "bg-surface-sunken text-positive",
-	warning: "bg-surface-sunken text-warning",
-	danger: "bg-danger-soft text-danger",
+	neutral: "bg-muted text-muted-foreground",
+	// informational chips take the link colour
+	accent: "tint [--c:var(--fabric-accent)]",
+	positive: "bg-muted text-success",
+	warning: "bg-muted text-warning",
+	danger: "tint [--c:var(--fabric-bad)]",
 };
 
 const dotColors: Record<Tone, string> = {
-	neutral: "bg-fg-subtle",
-	accent: "bg-accent-2",
-	positive: "bg-positive",
+	neutral: "bg-faint",
+	accent: "bg-link",
+	positive: "bg-success",
 	warning: "bg-warning",
-	danger: "bg-danger",
+	danger: "bg-destructive",
 };
 
 export function Badge({
@@ -36,7 +36,7 @@ export function Badge({
 	return (
 		<span
 			className={cn(
-				"inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-2xs font-medium",
+				"inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium",
 				tones[tone],
 				className,
 			)}

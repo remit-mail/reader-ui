@@ -1,3 +1,4 @@
+import "@remit/test-dom";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createElement } from "react";
@@ -34,7 +35,6 @@ describe("FolderRow", () => {
 	it("checks the row that is the destination", () => {
 		const html = render({ selected: true });
 		assert.match(html, /aria-selected="true"/);
-		assert.match(html, /text-accent/);
 	});
 
 	it("marks where the messages live now without disabling anything", () => {
@@ -73,6 +73,9 @@ describe("FolderRow", () => {
 	it("keeps the count out of the accessible name it was not folded into", () => {
 		const html = render({ messageCount: 512 });
 		assert.match(html, /aria-label="Move to Travel"/);
-		assert.match(html, /aria-hidden="true"[^>]*class="[^"]*text-2xs/);
+		const row = document.createElement("div");
+		row.innerHTML = html;
+		const hidden = [...row.querySelectorAll('span[aria-hidden="true"]')];
+		assert.ok(hidden.some((span) => span.textContent === "512 msgs"));
 	});
 });

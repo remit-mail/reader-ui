@@ -37,20 +37,20 @@ const Interactive = () => {
 			/>
 			{unused.length > 0 && (
 				<div className="flex flex-wrap items-center gap-2">
-					<span className="text-2xs text-fg-subtle">Add filter:</span>
+					<span className="text-xs text-faint">Add filter:</span>
 					{unused.map((chip) => (
 						<button
 							key={chip.id}
 							type="button"
 							onClick={() => setChips((cs) => [...cs, chip])}
-							className="rounded-full border border-line px-2 py-0.5 text-2xs text-fg-muted hover:bg-surface"
+							className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground hover:bg-card"
 						>
 							{chip.label}
 						</button>
 					))}
 				</div>
 			)}
-			<p className="max-w-prose text-2xs leading-relaxed text-fg-subtle">
+			<p className="max-w-prose text-xs leading-relaxed text-faint">
 				One tab stop. From the text: Backspace or ArrowLeft at the very start
 				moves onto the last chip, Shift+Tab steps back into the chips. On a
 				chip: Backspace or Delete removes it, Left/Right walk the chips,

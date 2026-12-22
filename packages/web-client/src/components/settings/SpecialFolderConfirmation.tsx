@@ -133,7 +133,7 @@ function SpecialFolderChoices({
 	);
 	return (
 		<div className="space-y-4">
-			<p className="text-sm text-fg-muted">
+			<p className="text-dense text-muted-foreground">
 				Confirm where this account keeps deleted mail, sent mail, drafts and
 				archived mail. Choose using the provider paths and message counts.
 			</p>
@@ -158,7 +158,7 @@ function SpecialFolderChoices({
 				/>
 			</fieldset>
 			{SPECIAL_FOLDER_ROLES.some((role) => !appointments[role]?.mailboxId) && (
-				<p className="text-sm text-fg-muted">
+				<p className="text-dense text-muted-foreground">
 					Roles without a selected folder stay unset. You can choose them later
 					in Settings › Folder roles.
 				</p>

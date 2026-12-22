@@ -109,7 +109,7 @@ export function RescueSenderGroupRow({
 	const Chevron = expanded ? ChevronDown : ChevronRight;
 
 	return (
-		<div className={cn(state !== "none" ? "bg-positive/10" : "bg-surface")}>
+		<div className={cn(state !== "none" ? "bg-success/10" : "bg-card")}>
 			<div className="flex w-full items-start gap-3 px-3 py-2.5">
 				<Checkbox
 					className="mt-0.5"
@@ -123,13 +123,13 @@ export function RescueSenderGroupRow({
 
 				<div className="min-w-0 flex-1">
 					<div className="flex items-center gap-1.5">
-						<span className="truncate text-sm font-medium text-fg">
+						<span className="truncate text-dense font-medium text-foreground">
 							{group.senderName}
 						</span>
 						{group.senderTrust && (
 							<SenderTrustIndicator senderTrust={group.senderTrust} size="sm" />
 						)}
-						<span className="truncate text-2xs text-fg-subtle">
+						<span className="truncate text-xs text-faint">
 							{group.senderAddress}
 						</span>
 					</div>
@@ -138,9 +138,7 @@ export function RescueSenderGroupRow({
 							<ShieldCheck className="size-3" aria-hidden />
 							{group.trustReason}
 						</Badge>
-						<span className="text-2xs text-fg-subtle">
-							{group.trustSubReason}
-						</span>
+						<span className="text-xs text-faint">{group.trustSubReason}</span>
 					</div>
 				</div>
 
@@ -148,7 +146,7 @@ export function RescueSenderGroupRow({
 					type="button"
 					onClick={() => setExpanded((v) => !v)}
 					aria-expanded={expanded}
-					className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-2xs text-fg-muted transition-colors hover:bg-surface-sunken hover:text-fg"
+					className="flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
 				>
 					{`${count} ${plural(count)}`}
 					<Chevron className="size-3.5" aria-hidden />
@@ -156,7 +154,7 @@ export function RescueSenderGroupRow({
 			</div>
 
 			{expanded && (
-				<div className="divide-y divide-line border-t border-line">
+				<div className="divide-y divide-border border-t border-border">
 					{group.messages.map((candidate) => (
 						<RescueCandidateRow
 							key={candidate.id}

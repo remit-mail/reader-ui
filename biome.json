@@ -8,7 +8,15 @@
 	},
 	"files": {
 		"ignoreUnknown": true,
-		"includes": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs"]
+		"includes": [
+			"**/*.ts",
+			"**/*.tsx",
+			"**/*.js",
+			"**/*.mjs",
+			"!packages/ui/src/components/ui",
+			"!packages/ui/src/components/reui",
+			"!packages/ui/src/components/shell"
+		]
 	},
 	"formatter": {
 		"enabled": true,

@@ -41,26 +41,26 @@ export function ConfigExportCard({
 				<CardTitle>Configuration file</CardTitle>
 			</CardHeader>
 			<CardBody>
-				<p className="text-sm text-fg-muted">
+				<p className="text-dense text-muted-foreground">
 					One versioned JSON document carrying every setting this instance
 					holds: accounts and their servers, folder roles, rules, labels,
 					flagged senders and appearance. No passwords and no OAuth tokens — you
 					sign in again wherever you import it.
 				</p>
 				{state === "failed" && (
-					<div className="mt-3 space-y-2 rounded-sm border border-danger/40 bg-danger-soft px-3 py-2.5">
-						<p className="text-sm font-medium text-danger">
+					<div className="mt-3 space-y-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] px-3 py-2.5">
+						<p className="text-dense font-medium text-destructive">
 							The config file could not be written.
 						</p>
-						<p className="text-xs text-fg-muted">
+						<p className="text-xs text-muted-foreground">
 							Nothing was downloaded. Try again — if it keeps failing, use{" "}
-							<code className="rounded bg-surface-sunken px-1 py-0.5">
+							<code className="rounded-md bg-muted px-1 py-0.5">
 								remit config save
 							</code>{" "}
 							on the host in the meantime.
 						</p>
 						{error && (
-							<code className="block rounded bg-surface-sunken px-2.5 py-2 text-2xs text-fg-muted">
+							<code className="block rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground">
 								{error}
 							</code>
 						)}
@@ -84,16 +84,18 @@ export function ConfigExportCard({
 					</Button>
 					<Badge tone="neutral">no passwords</Badge>
 				</div>
-				<p className="mt-3 text-2xs text-fg-subtle">
+				<p className="mt-3 text-xs text-faint">
 					On the host, the same file comes from{" "}
-					<code className="rounded bg-surface-sunken px-1 py-0.5">
+					<code className="rounded-md bg-muted px-1 py-0.5">
 						remit config save ~/{fileName}
 					</code>
 					.
 				</p>
-				<div className="mt-5 border-t border-line pt-4">
-					<p className="text-sm font-medium text-fg">Import a config file</p>
-					<p className="mt-1 text-sm text-fg-muted">
+				<div className="mt-5 border-t border-border pt-4">
+					<p className="text-dense font-medium text-foreground">
+						Import a config file
+					</p>
+					<p className="mt-1 text-dense text-muted-foreground">
 						Read a file from another Reader into this one. It shows what will
 						change before anything is written, and asks for each account's
 						credentials afterwards.

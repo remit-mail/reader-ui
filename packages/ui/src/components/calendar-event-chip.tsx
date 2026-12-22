@@ -78,7 +78,7 @@ export function CalendarEventChip({
 			aria-pressed={selected}
 			className={cn(
 				"group flex w-full min-w-0 text-left outline-none transition-colors",
-				"focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-surface",
+				"focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card",
 				isColumn ? "h-full" : "items-start",
 				leading !== undefined && "gap-2",
 			)}

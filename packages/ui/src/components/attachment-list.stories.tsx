@@ -59,7 +59,7 @@ const innerPdf: AttachmentItem = {
  * and its own attachment list underneath.
  */
 const ForwardedBody = () => (
-	<div className="space-y-3 text-sm text-fg">
+	<div className="space-y-3 text-dense text-foreground">
 		<p>Original message body before forwarding.</p>
 		<AttachmentList
 			attachments={[innerPdf]}

@@ -13,7 +13,7 @@ const meta: Meta<typeof RescueFromSpamFlow> = {
 	parameters: { layout: "fullscreen" },
 	decorators: [
 		(Story) => (
-			<div className="relative mx-auto h-dvh w-full shrink-0 overflow-hidden bg-surface sm:my-6 sm:h-[680px] sm:w-[390px] sm:rounded-[2rem] sm:border sm:border-line sm:shadow-sm">
+			<div className="relative mx-auto h-dvh w-full shrink-0 overflow-hidden bg-card sm:my-6 sm:h-[680px] sm:w-[390px] sm:rounded-[2rem] sm:border sm:border-border sm:shadow-sm">
 				<Story />
 			</div>
 		),
@@ -69,7 +69,7 @@ const FOLDERS: FolderTreeNode[] = [
 function Demo() {
 	const [open, setOpen] = useState(true);
 	return (
-		<div className="relative h-full overflow-hidden bg-surface">
+		<div className="relative h-full overflow-hidden bg-card">
 			{!open && (
 				<Button
 					variant="primary"
