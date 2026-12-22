@@ -36,7 +36,6 @@ import { SpamVerdictLink } from "../../routing/spam-link";
 import type { ReplyWithText } from "../compose/reply-with-times";
 
 export interface IntelligencePaneProps {
-	onClose: () => void;
 	/**
 	 * The currently selected thread row. When present, the real
 	 * `IntelligencePanel` renders with wired data; when absent the pane shows
@@ -45,11 +44,6 @@ export interface IntelligencePaneProps {
 	thread?: RemitImapThreadMessageResponse;
 	/** Account that owns the open message; scopes mailbox-list cache invalidation after a spam-report mutation. */
 	accountId?: string;
-	/**
-	 * Hide the panel's own close (X). Set when hosted inside the mobile Drawer,
-	 * whose header already renders a close button — one way back, not two (#874).
-	 */
-	hideCloseButton?: boolean;
 	/**
 	 * Called once a "Report spam" / "Not spam" press succeeds, with the acted-on
 	 * message id. The host's own `handleDeselectIfRemoved` (already wired into
@@ -105,39 +99,31 @@ export const resolveSpamAction = (
 
 function IntelligenceSkeleton() {
 	return (
-		<aside className="flex h-full w-full flex-col bg-muted">
-			<header className="flex h-10 shrink-0 items-center gap-1.5 border-b border-border px-3">
-				<Sparkles className="size-3.5 text-faint" />
-				<span className="text-xs font-semibold uppercase tracking-wider text-faint">
-					Intelligence
-				</span>
-			</header>
-			<div className="flex-1 space-y-4 p-4">
-				<div className="space-y-2">
-					<Skeleton className="h-2.5 w-1/4 bg-card" />
-					<div className="flex gap-3">
-						<Skeleton className="size-10 rounded-full shrink-0 bg-card" />
-						<div className="flex-1 space-y-1.5">
-							<Skeleton className="h-3 w-3/4 bg-card" />
-							<Skeleton className="h-2.5 w-1/2 bg-card" />
-						</div>
-					</div>
-				</div>
-				<div className="space-y-2">
-					<Skeleton className="h-2.5 w-1/4 bg-card" />
-					<Skeleton className="h-8 bg-card" />
-				</div>
-				<div className="space-y-2">
-					<Skeleton className="h-2.5 w-1/4 bg-card" />
-					<div className="flex gap-1.5 flex-wrap">
-						{Array.from({ length: 5 }).map((_, i) => (
-							// biome-ignore lint/suspicious/noArrayIndexKey: list is static, no stable id
-							<Skeleton key={i} className="h-6 w-16 bg-card" />
-						))}
+		<div className="flex-1 space-y-4 px-6">
+			<div className="space-y-2">
+				<Skeleton className="h-2.5 w-1/4" />
+				<div className="flex gap-3">
+					<Skeleton className="size-10 shrink-0 rounded-full" />
+					<div className="flex-1 space-y-1.5">
+						<Skeleton className="h-3 w-3/4" />
+						<Skeleton className="h-2.5 w-1/2" />
 					</div>
 				</div>
 			</div>
-		</aside>
+			<div className="space-y-2">
+				<Skeleton className="h-2.5 w-1/4" />
+				<Skeleton className="h-8" />
+			</div>
+			<div className="space-y-2">
+				<Skeleton className="h-2.5 w-1/4" />
+				<div className="flex gap-1.5 flex-wrap">
+					{Array.from({ length: 5 }).map((_, i) => (
+						// biome-ignore lint/suspicious/noArrayIndexKey: list is static, no stable id
+						<Skeleton key={i} className="h-6 w-16" />
+					))}
+				</div>
+			</div>
+		</div>
 	);
 }
 
@@ -207,7 +193,7 @@ function ReclassifyDialog({
 }
 
 /**
- * The rail's Spam check section: the verdict the message carries, or the
+ * The Spam check section: the verdict the message carries, or the
  * one a Check again just returned, against the thresholds in effect.
  */
 function SpamCheckSection({
@@ -271,9 +257,7 @@ function SpamVerdictSection({
 
 interface WiredPanelProps {
 	thread: RemitImapThreadMessageResponse;
-	onClose: () => void;
 	accountId?: string;
-	hideCloseButton?: boolean;
 	onAfterOptimisticRemove?: (messageIds: string[]) => void;
 	onReplyWithText?: ReplyWithText;
 	onOpenThread?: (target: OpenThreadTarget) => void;
@@ -284,9 +268,7 @@ interface WiredPanelProps {
  */
 function WiredPanel({
 	thread,
-	onClose,
 	accountId,
-	hideCloseButton,
 	onAfterOptimisticRemove,
 	onReplyWithText,
 	onOpenThread,
@@ -407,8 +389,6 @@ function WiredPanel({
 				calendar={calendar.surface}
 				tab={calendar.tab}
 				onTabChange={calendar.onTabChange}
-				onClose={onClose}
-				hideCloseButton={hideCloseButton}
 				actions={actions}
 				reportSpamPending={isReporting}
 				notSpamPending={isRestoring}
@@ -419,10 +399,6 @@ function WiredPanel({
 						onNotSpam={handleNotSpam}
 					/>
 				}
-				// No left border: the ResizableHandle to our left already draws the
-				// hairline seam. The remit-ui IntelligencePanel default `border-l`
-				// would double it to 2px.
-				className="border-l-0 h-full w-full"
 			/>
 			<ReclassifyDialog
 				isOpen={reclassifyOpen}
@@ -437,52 +413,24 @@ function WiredPanel({
 }
 
 /**
- * Pane 4 of the 4-pane shell: the intelligence sidebar. Wired to real data via
- * `useIntelligenceData`; renders the `IntelligencePanel` from `@remit/ui`.
- *
- * Data flow:
- * - Sender basics + trust + authenticity + category: from the thread row (instant,
- *   already loaded by the message list).
- * - Address flags (VIP/muted/blocked/etc.) + first-seen: `GET /addresses/search`.
+ * What the intelligence panel shows. The sender, trust, authenticity and
+ * category come from the thread row, which the list already loaded; the address
+ * flags and the first-seen date are read with `useIntelligenceData`.
  */
 export const IntelligencePane = ({
-	onClose,
 	thread,
-	accountId,
-	hideCloseButton,
-	onAfterOptimisticRemove,
-	onReplyWithText,
-	onOpenThread,
+	...panel
 }: IntelligencePaneProps) => {
 	if (!thread) {
 		return (
-			<aside className="flex h-full w-full flex-col bg-muted">
-				<header className="flex h-10 shrink-0 items-center gap-1.5 border-b border-border px-3">
-					<Sparkles className="size-3.5 text-faint" />
-					<span className="text-xs font-semibold uppercase tracking-wider text-faint">
-						Intelligence
-					</span>
-				</header>
-				<div className="flex flex-1 flex-col items-center justify-center px-3 text-center">
-					<Sparkles className="size-8 text-faint" />
-					<p className="mt-3 text-dense text-muted-foreground">Intelligence</p>
-					<p className="mt-1 text-xs text-faint">
-						Sender trust and authenticity will appear here.
-					</p>
-				</div>
-			</aside>
+			<div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
+				<Sparkles className="size-8 text-faint" />
+				<p className="mt-3 text-sm text-muted-foreground">
+					Sender trust and authenticity will appear here.
+				</p>
+			</div>
 		);
 	}
 
-	return (
-		<WiredPanel
-			thread={thread}
-			onClose={onClose}
-			accountId={accountId}
-			hideCloseButton={hideCloseButton}
-			onAfterOptimisticRemove={onAfterOptimisticRemove}
-			onReplyWithText={onReplyWithText}
-			onOpenThread={onOpenThread}
-		/>
-	);
+	return <WiredPanel thread={thread} {...panel} />;
 };

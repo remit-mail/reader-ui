@@ -24,7 +24,7 @@
  * the results.
  *
  * Results render as one section; an empty section drops out kit-side. The
- * hamburger opens the nav drawer via the enclosing `AppShellSlotted`.
+ * hamburger opens the folders sheet.
  *
  * This is also the one place the route's scope reaches the results list, so both
  * tiers agree on it: a global search labels every row with the folder it came
@@ -48,10 +48,9 @@ import {
 	type SearchScope,
 	type Suggestion,
 	SuggestList,
-	useAppShellLayout,
 	useSuggestList,
 } from "@remit/ui";
-import { Menu, Search, X } from "@remit/ui/icons";
+import { Search, X } from "@remit/ui/icons";
 import {
 	createContext,
 	type ReactNode,
@@ -94,6 +93,7 @@ import {
 	useOpenWizard,
 	useScopeSearchToMailbox,
 } from "../../routing";
+import { NavMenuButton } from "./NavMenuButton";
 
 export interface MailListHeaderProps {
 	title: string;
@@ -229,7 +229,6 @@ export function MailListHeader({
 	} = useMailContext();
 	const tokenContext = useSearchTokenContext();
 	const scopeSearchToMailbox = useScopeSearchToMailbox();
-	const layout = useAppShellLayout();
 	const tier = useLayoutTier();
 	const [searchOpen, setSearchOpen] = useState(false);
 	const [recentSearches, setRecentSearches] = useState(loadRecentSearches);
@@ -528,17 +527,7 @@ export function MailListHeader({
 			title,
 			searchResults: resultsPane,
 			makeFilterSlot: makeFilterAction,
-			navSlot: layout && !layout.showNavPane && (
-				<Button
-					variant="ghost"
-					size="icon-lg"
-					onClick={() => layout.openNav()}
-					aria-label="Menu"
-					className="size-11 -ml-2 shrink-0"
-				>
-					<Menu className="size-5" />
-				</Button>
-			),
+			navSlot: <NavMenuButton />,
 			titleMeta: (
 				<>
 					{unreadCount === null ? null : (
@@ -566,7 +555,6 @@ export function MailListHeader({
 		[
 			title,
 			unreadCount,
-			layout,
 			ownsSearch,
 			searchExpanded,
 			resultsPane,
@@ -616,7 +604,7 @@ export function MailListHeader({
 		<HeaderSearchContext.Provider value={headerSearch}>
 			<SearchConversionContext.Provider value={searchConversion}>
 				<ListHeaderChromeContext.Provider value={chrome}>
-					<section className="relative flex h-full w-full flex-col bg-card">
+					<section className="relative flex h-full w-full flex-col">
 						{suggestList}
 						<div className="min-h-0 flex-1">{children}</div>
 						{footer}

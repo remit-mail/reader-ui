@@ -110,7 +110,7 @@ describe("MessageToolbar keeps the intelligence toggle in place (#52)", () => {
 			}) as never,
 		);
 
-	it("renders the toggle when it cannot open a rail", () => {
+	it("renders the toggle with no message open", () => {
 		assert.match(render(false), /aria-label="Show intelligence sidebar"/);
 	});
 
@@ -118,7 +118,7 @@ describe("MessageToolbar keeps the intelligence toggle in place (#52)", () => {
 		assert.match(render(false), /\sdisabled(=""|\s|>)/);
 	});
 
-	it("leaves it pressable once a rail can open", () => {
+	it("leaves it pressable once a message is open", () => {
 		assert.equal(/\sdisabled(=""|\s|>)/.test(render(true)), false);
 	});
 });

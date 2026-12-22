@@ -2,7 +2,7 @@
  * /mail/label/$labelId — one label across every account, a flat list of the
  * label's folder in each of them.
  *
- * The same layout as Starred: list, reading pane and intelligence rail, with
+ * The same layout as Starred: list, reading pane and intelligence panel, with
  * the open thread and the message inside it as the segments below.
  */
 import { createFileRoute, Outlet } from "@tanstack/react-router";
@@ -29,7 +29,6 @@ function LabelLayout() {
 				list={<CollectionPane.List />}
 				reading={<Outlet />}
 				intelligence={<CollectionPane.Intelligence />}
-				hasThread={Boolean(thread)}
 			/>
 		</CollectionPane>
 	);

@@ -44,16 +44,16 @@ export const compactRowClass = ({
 	focused?: boolean;
 }) =>
 	cn(
-		"relative flex h-8 w-full items-center gap-2 px-3 text-left",
+		"relative flex h-8 w-full items-center gap-2 rounded-md px-3 text-left",
 		ROW_FOCUS_RING,
 		active
-			? "tint [--c:var(--fabric-accent)]"
+			? "bg-card shadow-soft"
 			: focused
-				? "bg-muted"
-				: "hover:bg-muted",
+				? "bg-card/70"
+				: "hover:bg-card/70",
 		focused &&
 			!active &&
-			"before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-link",
+			"before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-link",
 	);
 
 /**
@@ -68,17 +68,17 @@ export const comfortableRowClass = ({
 	focused?: boolean;
 }) =>
 	cn(
-		// full-bleed highlight; content inset with a clear unread-dot gutter
-		"relative flex w-full items-start gap-3 py-2 pl-5 pr-3 text-left transition-colors",
+		// the left padding is the unread dot's gutter
+		"relative flex w-full items-start gap-3 rounded-md py-2.5 pr-3 pl-5 text-left transition-colors",
 		ROW_FOCUS_RING,
 		active
-			? "tint [--c:var(--fabric-accent)]"
+			? "bg-card shadow-soft"
 			: focused
-				? "bg-muted"
-				: "hover:bg-muted",
+				? "bg-card/70"
+				: "hover:bg-card/70",
 		focused &&
 			!active &&
-			"before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-link",
+			"before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-link",
 	);
 
 /**
@@ -199,7 +199,7 @@ export function ComfortableRowTextContent({
 }) {
 	const unread = !thread.isRead;
 	return (
-		<span className="min-w-0 flex-1">
+		<span className="@container min-w-0 flex-1">
 			<span className="flex items-baseline justify-between gap-2">
 				<span
 					className={cn(
@@ -251,7 +251,8 @@ export function ComfortableRowTextContent({
 				{thread.category && thread.category !== "personal" && (
 					<Badge
 						variant={categoryVariant[thread.category]}
-						className="shrink-0"
+						// A narrow row has room for the spam mark or the category, not both.
+						className={cn(thread.spam && "hidden @3xs:inline-flex")}
 					>
 						{getCategoryLabel(thread.category)}
 					</Badge>

@@ -80,7 +80,7 @@ export const SwitchedToWeek: Story = {
 	name: "Switched to week",
 	tags: ["!dev"],
 	args: {
-		url: `/calendar/agenda/${STORY_DATE}?calendarId=${HOME}#sidebar`,
+		url: `/calendar/agenda/${STORY_DATE}?calendarId=${HOME}`,
 	},
 	parameters: {
 		msw: {

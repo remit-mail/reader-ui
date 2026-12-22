@@ -1,27 +1,24 @@
-/**
- * NavMenuButton — the hamburger that opens the nav slide-over.
- *
- * The unified inbox and inboxes get this from the shared `MailListHeader`; the
- * outbox and drafts render their own pane headers, so they mount this to keep
- * the mobile nav reachable. It only appears when the nav is a slide-over
- * (narrow widths); where the nav is a persistent pane, there is nothing to
- * open.
- */
-import { Button, useAppShellLayout } from "@remit/ui";
+import { Button } from "@remit/ui";
 import { Menu } from "@remit/ui/icons";
+import { isSinglePaneTier, useLayoutTier } from "../../hooks/useLayoutTier";
+import { useSetOpenPanel } from "../../routing";
 
+/**
+ * Opens the folders sheet from a list's header. On desktop the folders are in
+ * the sidebar, so there is nothing to open.
+ */
 export function NavMenuButton() {
-	const layout = useAppShellLayout();
-	if (!layout || layout.showNavPane) return null;
+	const setOpenPanel = useSetOpenPanel();
+	if (!isSinglePaneTier(useLayoutTier())) return null;
 	return (
 		<Button
 			variant="ghost"
-			size="icon-sm"
-			onClick={layout.openNav}
-			aria-label="Open folders"
-			className="-ml-1 shrink-0"
+			size="icon-lg"
+			onClick={() => setOpenPanel("nav")}
+			aria-label="Menu"
+			className="-ml-2 size-11 shrink-0"
 		>
-			<Menu />
+			<Menu className="size-5" />
 		</Button>
 	);
 }

@@ -19,12 +19,12 @@ describe("IntelligenceToggle", () => {
 		assert.match(html, /\sdisabled(=""|\s|>)/);
 	});
 
-	it("is pressable when a thread is open and a rail exists", () => {
+	it("is pressable when a thread is open", () => {
 		const html = render({ enabled: true });
 		assert.equal(/\sdisabled(=""|\s|>)/.test(html), false);
 	});
 
-	it("stays rendered while the rail is open so it can close it again", () => {
+	it("stays rendered while the details are open so it can close them", () => {
 		const html = render({ enabled: true, open: true });
 		assert.match(html, /aria-label="Hide intelligence sidebar"/);
 		assert.match(html, /aria-pressed="true"/);

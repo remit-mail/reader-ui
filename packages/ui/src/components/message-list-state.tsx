@@ -20,7 +20,7 @@ export function MessageListLoading() {
 		<div role="status" aria-busy="true" aria-label="Loading messages">
 			{Array.from({ length: 8 }).map((_, i) => (
 				// biome-ignore lint/suspicious/noArrayIndexKey: list is static, no stable id
-				<div key={i} className="grid gap-2 border-b border-border px-3 py-3">
+				<div key={i} className="grid gap-2 px-5 py-2.5">
 					<Skeleton className="h-3.5 w-1/3" />
 					<Skeleton className="h-3.5 w-4/5" />
 					<Skeleton className="h-3 w-full" />

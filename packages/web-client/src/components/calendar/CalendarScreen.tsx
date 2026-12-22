@@ -1,5 +1,6 @@
 import type { RemitImapCalendarSchedulingSend } from "@remit/api-http-client/types.gen.ts";
 import {
+	Button,
 	CalendarCancellationsSent,
 	type CalendarFailure,
 	CalendarFailureBlock,
@@ -20,7 +21,7 @@ import {
 	SidePanel,
 	weekStart,
 } from "@remit/ui";
-import { LoaderCircle } from "@remit/ui/icons";
+import { LoaderCircle, Plus } from "@remit/ui/icons";
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import {
 	calendarInstanceId,
@@ -31,8 +32,8 @@ import {
 } from "../../hooks/calendar";
 import { useDraftSession } from "../../hooks/calendar/useDraftSession";
 import { useCalendarData } from "../../hooks/useCalendarData";
-import { useCalendarSidePane } from "../../hooks/useCalendarSidePane";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
+import { useIsDesktop } from "../../hooks/useMediaQuery";
 import {
 	readCalendarDensity,
 	writeCalendarDensity,
@@ -51,9 +52,12 @@ import {
 	useIsWritingEvent,
 	useOpenCalendarEvent,
 	useOpenCalendarTask,
+	useOpenPanel,
+	useSetOpenPanel,
 } from "../../routing";
+import { TopBarAction } from "../layout/TopBarAction";
 import { CalendarLoadFailed } from "./CalendarLoadFailed";
-import { CALENDAR_SIDE_PANE_ID, CalendarNavPane } from "./CalendarNavPane";
+import { CalendarNavPane } from "./CalendarNavPane";
 import { CalendarQuickCreate } from "./CalendarQuickCreate";
 import { CalendarSessionContext } from "./CalendarSession";
 import { useEventMoves } from "./EventMoves";
@@ -170,7 +174,13 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	);
 
 	const hasDetail = isWriting;
-	const sidePane = useCalendarSidePane(isPhone);
+	// Desktop has the mini month and the calendars in the sidebar, and New event
+	// in the top bar. Without that room they are a slide-over and a button that
+	// floats.
+	const isDesktop = useIsDesktop();
+	const navOpen = useOpenPanel() === "nav" && !isDesktop;
+	const setOpenPanel = useSetOpenPanel();
+	const closeNav = () => setOpenPanel(undefined);
 	const {
 		session,
 		dispatch,
@@ -183,11 +193,11 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		layers: {
 			eventPopup: openedEvent !== undefined || openedTask !== undefined,
 			sidebar: isWriting,
-			nav: sidePane.navOpen,
+			nav: navOpen,
 		},
 		isPhone,
 		closeToView,
-		closeNav: () => sidePane.setNavOpen(false),
+		closeNav,
 		drawnEvents: events,
 	});
 	useHoldUpdates(isWriting || session.mode !== "idle");
@@ -318,11 +328,14 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 					onNext={() => goToDate(stepCalendarDate(date, shown, 1))}
 					onToday={goToToday}
 					touch={isPhone}
-					sidePane={{
-						open: isPhone ? sidePane.navOpen : sidePane.open,
-						controls: CALENDAR_SIDE_PANE_ID,
-						onToggle: sidePane.toggle,
-					}}
+					sidePane={
+						isDesktop
+							? undefined
+							: {
+									open: navOpen,
+									onToggle: () => setOpenPanel(navOpen ? undefined : "nav"),
+								}
+					}
 					trailing={
 						!isPhone && (shown === "week" || shown === "day") ? (
 							<Segmented
@@ -336,23 +349,13 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 					}
 				/>
 				<div className="relative flex min-h-0 flex-1">
-					{sidePane.open && (
-						<CalendarNavPane onNewEvent={newEvent} newEventRef={newEventRef} />
-					)}
 					{!(isPhone && hasDetail) && (
 						<>
-							{isPhone && session.mode === "idle" && (
+							{!isDesktop && session.mode === "idle" && (
 								<NewEventSquare
 									onNewEvent={newEvent}
 									newEventRef={newEventRef}
 									className="fixed right-4 bottom-[calc(var(--app-tab-bar,0px)+1rem)] z-30 size-14 rounded-full"
-								/>
-							)}
-							{!sidePane.open && !isPhone && (
-								<NewEventSquare
-									onNewEvent={newEvent}
-									newEventRef={newEventRef}
-									className="absolute top-2 left-2 z-20"
 								/>
 							)}
 							{!isWriting && (
@@ -427,20 +430,20 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				</div>
 			</CalendarView>
 			{moves.prompt}
-			{isPhone && (
-				<SidePanel
-					open={sidePane.navOpen}
-					onClose={() => sidePane.setNavOpen(false)}
-					title="Calendars"
-					phone="sheet"
-				>
-					<CalendarNavPane
-						onNewEvent={newEvent}
-						onPicked={() => sidePane.setNavOpen(false)}
-						className="w-full"
-					/>
-				</SidePanel>
-			)}
+			<TopBarAction>
+				<Button ref={newEventRef} onClick={newEvent}>
+					<Plus />
+					New event
+				</Button>
+			</TopBarAction>
+			<SidePanel
+				open={navOpen}
+				onClose={closeNav}
+				title="Calendars"
+				phone="sheet"
+			>
+				<CalendarNavPane />
+			</SidePanel>
 		</CalendarSessionContext.Provider>
 	);
 }

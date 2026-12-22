@@ -724,7 +724,7 @@ export interface CalendarViewToolbarProps {
 	onNext: () => void;
 	onToday: () => void;
 	/** The side pane the menu button shows and hides. */
-	sidePane?: { open: boolean; controls: string; onToggle: () => void };
+	sidePane?: { open: boolean; onToggle: () => void };
 	/** Controls the view owns, at the far end. */
 	trailing?: ReactNode;
 	touch?: boolean;
@@ -754,7 +754,6 @@ export function CalendarViewToolbar({
 						className={target}
 						aria-label="Side pane"
 						aria-expanded={sidePane.open}
-						aria-controls={sidePane.controls}
 						onClick={sidePane.onToggle}
 					>
 						<Menu aria-hidden="true" className="size-4" />

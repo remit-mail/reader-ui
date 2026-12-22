@@ -1,7 +1,7 @@
 import { SettingsShell } from "@remit/ui";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { NavLink } from "../../routing/nav-link";
+import { inlineLink, NavLink } from "../../routing/nav-link";
 import { useOpenSettingsSection } from "../../routing/sections";
 import { useSettingsSlots } from "../../settings-slots";
 import { useSettingsNavItems } from "../settings";
@@ -34,7 +34,7 @@ function SlotSettings() {
 			) : (
 				<div className="space-y-3 text-dense text-muted-foreground">
 					<p>This settings section doesn't exist.</p>
-					<NavLink to="/settings" variant="inline">
+					<NavLink to="/settings" className={inlineLink}>
 						Back to settings
 					</NavLink>
 				</div>
