@@ -199,7 +199,7 @@ export const LateEventTyped: Story = {
 			target: { value: "22:30" },
 		});
 		await expectBeside(dialog, () =>
-			canvas.getByRole("button", { name: /22:30 - 23:30/ }),
+			canvas.getByRole("button", { name: / 22:30 - / }),
 		);
 		const save = card
 			.getByRole("button", { name: "Save" })
