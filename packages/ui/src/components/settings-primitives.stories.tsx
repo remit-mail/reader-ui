@@ -25,7 +25,7 @@ const CATEGORIES = [
 
 export const Layout: Story = {
 	parameters: { layout: "fullscreen" },
-	globals: { viewport: { value: "laptop" } },
+	globals: { viewport: { value: "desktop" } },
 	render: () => {
 		const [active, setActive] = useState("accounts");
 		const title = CATEGORIES.find(({ id }) => id === active)?.label ?? "";

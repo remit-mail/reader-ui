@@ -287,11 +287,7 @@ export function RescueFromSpamFlow({
 		setStep("done");
 	};
 
-	useOverlayScope({
-		id: "rescue-from-spam",
-		open,
-		answers: { back: onCancel },
-	});
+	useOverlayScope({ id: "rescue-from-spam", open });
 
 	if (!open) return null;
 
@@ -314,7 +310,7 @@ export function RescueFromSpamFlow({
 	};
 
 	return (
-		<WizardOverlay label="Rescue from Spam">
+		<WizardOverlay label="Rescue from Spam" onEscape={onCancel}>
 			<Wizard
 				title="Rescue from Spam"
 				steps={stepsAround(

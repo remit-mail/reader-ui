@@ -860,10 +860,10 @@ export function RunStepBody(props: RunStepProps) {
 
 	return (
 		<div className="space-y-4 pt-2">
-			<div className="flex flex-col items-center gap-3 py-6 text-center">
+			<div className="flex flex-col items-start gap-3">
 				{runIcon(copy.tone)}
 				<p className="text-dense font-medium">{copy.title}</p>
-				<p className="max-w-xs text-xs text-muted-foreground">{copy.detail}</p>
+				<p className="text-xs text-muted-foreground">{copy.detail}</p>
 			</div>
 
 			{copy.showProgress && matched > 0 && (
