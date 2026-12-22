@@ -1,11 +1,23 @@
 import { Dialog } from "@base-ui/react/dialog"
 import { cn } from "#lib/cn"
-import { type ReactNode, useRef, useState } from "react"
+import { type ReactNode, type RefObject, useRef, useState } from "react"
 
 // A phone sheet. It slides up from the bottom to half height. Swiping its handle up
 // opens it to full height; swiping down, Escape or a tap on the page behind closes it.
-// Focus stays inside while it is open, and goes back to what opened it.
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+// Focus starts on the sheet, which raises no keyboard, or on initialFocus. It stays
+// inside while the sheet is open, and goes back to what opened it.
+export function Sheet({
+  title,
+  onClose,
+  initialFocus,
+  children,
+}: {
+  title: string
+  onClose: () => void
+  /** What takes the focus first, such as the Cancel button of a question. */
+  initialFocus?: RefObject<HTMLElement | null>
+  children: ReactNode
+}) {
   const [full, setFull] = useState(false)
   const [frame, setFrame] = useState<HTMLDivElement | null>(null)
   const start = useRef(0)
@@ -18,7 +30,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         <Dialog.Portal container={frame}>
           <Dialog.Popup
             ref={sheet}
-            initialFocus={sheet}
+            initialFocus={initialFocus ?? sheet}
             aria-modal="true"
             className={cn(
               "absolute inset-x-0 bottom-0 flex flex-col rounded-t-xl bg-card shadow-float outline-none transition-[height] duration-200 animate-in slide-in-from-bottom motion-reduce:transition-none",

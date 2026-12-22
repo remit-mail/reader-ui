@@ -106,7 +106,13 @@ export function CalendarPopover({
 	};
 
 	return (
-		<Popover open onOpenChange={(_, details) => details.allowPropagation()}>
+		<Popover
+			open
+			onOpenChange={(_, details) => {
+				details.cancel();
+				details.allowPropagation();
+			}}
+		>
 			<PopoverContent
 				ref={panelRef}
 				anchor={beside ?? CORNER}

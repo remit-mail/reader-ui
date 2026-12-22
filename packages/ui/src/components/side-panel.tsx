@@ -1,5 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, type RefObject, useRef } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../lib/cn.js";
 import { DESKTOP_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
@@ -19,6 +19,11 @@ export interface SidePanelProps {
 	phone?: "page" | "sheet";
 	/** The content scrolls itself and reaches the panel's edges. */
 	fill?: boolean;
+	/**
+	 * What takes the focus first. Without it that is the panel's first control,
+	 * or a phone sheet itself, which raises no keyboard.
+	 */
+	initialFocus?: RefObject<HTMLElement | null>;
 	/** Actions that stay in view at the foot of the panel. */
 	footer?: ReactNode;
 	children?: ReactNode;
@@ -40,6 +45,7 @@ function OpenPanel({
 	width,
 	phone = "page",
 	fill = false,
+	initialFocus,
 	footer,
 	children,
 }: Omit<SidePanelProps, "open">) {
@@ -51,7 +57,7 @@ function OpenPanel({
 	if (phone === "sheet" && !desktop)
 		return createPortal(
 			<div className="fixed inset-0 z-50">
-				<Sheet title={title} onClose={onClose}>
+				<Sheet title={title} onClose={onClose} initialFocus={initialFocus}>
 					<div className="flex flex-col gap-4 px-2 pb-[env(safe-area-inset-bottom,0px)]">
 						{description && (
 							<p className="text-sm text-muted-foreground">{description}</p>
@@ -72,6 +78,7 @@ function OpenPanel({
 					aria-label={title}
 					aria-modal="true"
 					initialFocus={() =>
+						initialFocus?.current ??
 						(contentRef.current && tabRing(contentRef.current)[0]) ??
 						panelRef.current
 					}

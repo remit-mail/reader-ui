@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { SidePanel } from "./side-panel.js";
 import { Button } from "./ui/button.js";
 
@@ -21,7 +21,8 @@ export interface ConfirmPromptProps {
 /**
  * Asks before an action that no single button on the page starts, such as a
  * shortcut, a swipe or a menu item. Where one button starts it, use Fabric's
- * `ConfirmAction` in that button's place.
+ * `ConfirmAction` in that button's place. The focus starts on Cancel, the answer
+ * that changes nothing.
  */
 export const ConfirmPrompt = ({
 	isOpen,
@@ -34,32 +35,36 @@ export const ConfirmPrompt = ({
 	isBusy = false,
 	onConfirm,
 	onCancel,
-}: ConfirmPromptProps) => (
-	<SidePanel
-		open={isOpen}
-		onClose={onCancel}
-		title={title}
-		description={description}
-		phone="sheet"
-	>
-		{children}
-		{/* Cancel comes first, so the focus starts on the answer that changes nothing. */}
-		<div className="flex flex-wrap gap-2">
-			<Button
-				variant="secondary"
-				className="h-11 desktop:h-8"
-				onClick={onCancel}
-			>
-				{cancelLabel}
-			</Button>
-			<Button
-				variant={destructive ? "destructive" : "default"}
-				className="h-11 desktop:h-8"
-				disabled={isBusy}
-				onClick={onConfirm}
-			>
-				{confirmLabel}
-			</Button>
-		</div>
-	</SidePanel>
-);
+}: ConfirmPromptProps) => {
+	const cancelRef = useRef<HTMLButtonElement>(null);
+	return (
+		<SidePanel
+			open={isOpen}
+			onClose={onCancel}
+			title={title}
+			description={description}
+			phone="sheet"
+			initialFocus={cancelRef}
+		>
+			{children}
+			<div className="flex flex-wrap gap-2">
+				<Button
+					ref={cancelRef}
+					variant="secondary"
+					className="h-11 desktop:h-8"
+					onClick={onCancel}
+				>
+					{cancelLabel}
+				</Button>
+				<Button
+					variant={destructive ? "destructive" : "default"}
+					className="h-11 desktop:h-8"
+					disabled={isBusy}
+					onClick={onConfirm}
+				>
+					{confirmLabel}
+				</Button>
+			</div>
+		</SidePanel>
+	);
+};

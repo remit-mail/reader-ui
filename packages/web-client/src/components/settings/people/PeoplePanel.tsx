@@ -65,8 +65,11 @@ function PersonMenu({
 	person,
 	onPick,
 	busy,
+	linkShown,
 }: {
 	busy: boolean;
+	/** A reset link is on screen. A second one would replace it unsaved. */
+	linkShown: boolean;
 	person: RemitImapPerson;
 	onPick: (action: RemitImapStepUpAction) => void;
 }) {
@@ -79,8 +82,18 @@ function PersonMenu({
 			<DropdownMenuItem disabled={busy} onClick={() => onPick("SignOut")}>
 				Sign out everywhere
 			</DropdownMenuItem>
-			<DropdownMenuItem disabled={busy} onClick={() => onPick("ResetPassword")}>
-				Reset password
+			<DropdownMenuItem
+				disabled={busy || linkShown}
+				onClick={() => onPick("ResetPassword")}
+			>
+				<span className="flex flex-col">
+					<span>Reset password</span>
+					{linkShown && (
+						<span className="text-xs text-faint">
+							Finish with the current link first
+						</span>
+					)}
+				</span>
 			</DropdownMenuItem>
 			<DropdownMenuSeparator />
 			{disabled ? (
@@ -109,8 +122,11 @@ function PeopleTable({
 	people,
 	onPick,
 	busy,
+	linkShown,
 }: {
 	busy: boolean;
+	/** A reset link is on screen. A second one would replace it unsaved. */
+	linkShown: boolean;
 	people: readonly RemitImapPerson[];
 	onPick: (action: RemitImapStepUpAction, person: RemitImapPerson) => void;
 }) {
@@ -174,6 +190,7 @@ function PeopleTable({
 								<PersonMenu
 									person={person}
 									busy={busy}
+									linkShown={linkShown}
 									onPick={(action) => onPick(action, person)}
 								/>
 							</td>
@@ -317,6 +334,7 @@ export function PeoplePanel() {
 				people={people.data.people}
 				onPick={pick}
 				busy={mutation.isPending}
+				linkShown={resetLink !== null}
 			/>
 		</div>
 	);

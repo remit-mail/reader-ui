@@ -214,20 +214,20 @@ describe("MoveToTrigger", () => {
 		const dom = mount({ mailboxes: FOLDERS });
 		dom.click(dom.byLabel("Move to folder"));
 
-		await dom.wait(20);
-
 		const filter = dom.query('input[type="search"]');
 		assert.ok(filter, "the picker has a filter field");
-		assert.ok(dom.document.activeElement === filter);
+		await dom.waitFor(
+			() => dom.document.activeElement === filter,
+			"the filter to take the focus",
+		);
 
 		dom.dispatch(
-			dom.window.document,
-			new dom.window.KeyboardEvent("keydown", { key: "Escape" }),
+			filter,
+			new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
 		);
-		await dom.wait(20);
-		assert.ok(
-			dom.document.activeElement === dom.byLabel("Move to folder"),
-			"the trigger has the focus again",
+		await dom.waitFor(
+			() => dom.document.activeElement === dom.byLabel("Move to folder"),
+			"the trigger to have the focus again",
 		);
 	});
 
