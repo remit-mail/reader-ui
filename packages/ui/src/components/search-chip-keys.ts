@@ -51,6 +51,8 @@ export interface ChipInputKeyState {
 	/** The field has typed text. */
 	hasValue: boolean;
 	chipCount: number;
+	/** Enter runs the query as typed, which means leaving the field. */
+	submitOnEnter?: boolean;
 }
 
 export interface ChipKeyState {
@@ -77,8 +79,11 @@ export function resolveChipInputKey({
 	caretAtStart,
 	hasValue,
 	chipCount,
+	submitOnEnter = false,
 }: ChipInputKeyState): ChipInputAction {
 	const lastChip = chipCount - 1;
+
+	if (key === "Enter" && submitOnEnter) return { type: "blur" };
 
 	if (key === "Escape") {
 		if (hasValue) return { type: "clearQuery" };

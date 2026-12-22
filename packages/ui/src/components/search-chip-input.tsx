@@ -109,6 +109,12 @@ export interface SearchChipInputProps {
 	 * see {@link SearchFieldSuggest} for what the field and the host each own.
 	 */
 	suggest?: SearchFieldSuggest;
+	/**
+	 * Enter runs the query exactly as typed: the results already follow the
+	 * text, so the field gives up focus, which puts the on-screen keyboard and
+	 * the suggestions away. Set on a phone. Defaults to false.
+	 */
+	submitOnEnter?: boolean;
 	className?: string;
 }
 
@@ -172,6 +178,7 @@ export const SearchChipInput = ({
 	size = "sm",
 	inputId,
 	suggest,
+	submitOnEnter = false,
 	className,
 }: SearchChipInputProps) => {
 	// The field wraps itself in a <label for>, and `for` binds to the FIRST
@@ -268,6 +275,9 @@ export const SearchChipInput = ({
 				caretAtStart: input.selectionStart === 0 && input.selectionEnd === 0,
 				hasValue: value.length > 0,
 				chipCount: chips.length,
+				// Key code 229 is an Enter the input method took to confirm a word.
+				// `isComposing` would also refuse Android's own Search key.
+				submitOnEnter: submitOnEnter && event.keyCode !== 229,
 			});
 
 			switch (action.type) {
@@ -285,7 +295,7 @@ export const SearchChipInput = ({
 					return;
 			}
 		},
-		[chips.length, value, clearQuery, moveFocus, suggest],
+		[chips.length, value, clearQuery, moveFocus, suggest, submitOnEnter],
 	);
 
 	const handleChipKeyDown = useCallback(
@@ -394,6 +404,7 @@ export const SearchChipInput = ({
 					type="text"
 					aria-label="Search mail"
 					autoComplete="off"
+					enterKeyHint={submitOnEnter ? "search" : undefined}
 					value={value}
 					tabIndex={focusedChip === null ? 0 : -1}
 					onChange={(e) => {
