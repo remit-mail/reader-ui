@@ -30,9 +30,8 @@ export const Open: Story = {
 	args: { url: `/calendar/agenda/${STORY_DATE}` },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const agenda = within(await canvas.findByTestId("agenda-strip"));
 		await userEvent.click(
-			await agenda.findByRole("button", { name: /Roadmap review/ }),
+			await canvas.findByRole("button", { name: /^Roadmap review,/ }),
 		);
 		const popup = await canvas.findByRole("dialog", { name: "Roadmap review" });
 		await expect(await within(popup).findByText("Room Zuid")).toBeVisible();
@@ -42,9 +41,9 @@ export const Open: Story = {
 export const New: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const grid = await canvas.findByRole("grid", { name: "Time grid" });
-		grid.focus();
-		await userEvent.keyboard("{Enter}");
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "New event" }),
+		);
 
 		const dialog = await canvas.findByRole("dialog", { name: "New event" });
 		await expect(dialog).toBeVisible();

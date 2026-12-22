@@ -3,7 +3,7 @@
  * grid's gestures, a press outside the popup, Esc, and where focus goes back
  * to. The reducer in `draft-session.ts` decides; this binds it to the page.
  */
-import type { GridGesture } from "@remit/ui";
+import { calendarChip } from "@remit/ui";
 import {
 	type Dispatch,
 	type MutableRefObject,
@@ -20,11 +20,12 @@ import {
 	IDLE,
 	type SessionAction,
 	type SessionLayers,
+	type SlotGesture,
 } from "./draft-session";
 
 /** Presses the grid answers itself, and the popups they open. */
 const GRID_OWNED =
-	"[data-calendar-popover], [data-event-id], [data-task-id], [data-time-columns], [data-all-day-row], [role='dialog']";
+	"[data-calendar-popover], [data-slot='event-calendar-event'], [data-ec-day], [role='dialog']";
 
 export interface DraftSessionBindings {
 	layers: SessionLayers;
@@ -40,7 +41,7 @@ export interface DraftSessionBindings {
 export interface DraftSessionHandle {
 	session: DraftSession;
 	dispatch: Dispatch<SessionAction>;
-	takeGesture: (gesture: GridGesture) => void;
+	takeGesture: (gesture: SlotGesture) => void;
 	/** The control focus returns to when quick-create closes unsaved. */
 	setOrigin: (element: HTMLElement | null) => void;
 	/** The sidebar's own close, asked by Esc; it confirms a touched draft. */
@@ -68,7 +69,7 @@ export function useDraftSession({
 	const wasQuick = useRef(false);
 	const [focusAfterSave, setFocusAfterSave] = useState("");
 
-	const takeGesture = useCallback((gesture: GridGesture) => {
+	const takeGesture = useCallback((gesture: SlotGesture) => {
 		const current = bound.current;
 		const idle = current.session.mode === "idle";
 		if (
@@ -78,17 +79,8 @@ export function useDraftSession({
 			!current.layers.eventPopup
 		)
 			return;
-		const settles =
-			gesture.type === "click" ||
-			gesture.type === "drag-end" ||
-			gesture.type === "keyboard";
-		if (settles && current.layers.eventPopup) current.closeToView();
-		if (idle && (gesture.type === "click" || gesture.type === "keyboard"))
-			origin.current = gesture.origin;
-		if (idle && gesture.type === "drag-end")
-			origin.current = document.querySelector<HTMLElement>(
-				"[role='grid'][aria-label='Time grid']",
-			);
+		if (current.layers.eventPopup) current.closeToView();
+		if (idle) origin.current = null;
 		dispatch({ type: "gesture", gesture, layers: current.layers });
 	}, []);
 
@@ -103,7 +95,7 @@ export function useDraftSession({
 			if (event.key !== "Escape" || event.defaultPrevented) return;
 			const { session: now, layers: up } = bound.current;
 			const target = escapeTarget(now, up);
-			if (target === null || target === "drag") return;
+			if (target === null) return;
 			event.preventDefault();
 			if (target === "event-popup") bound.current.closeToView();
 			else if (target === "sidebar") requestClose.current?.();
@@ -128,9 +120,7 @@ export function useDraftSession({
 
 	useEffect(() => {
 		if (focusAfterSave === "" || drawnEvents.length === 0) return;
-		const chip = document.querySelector<HTMLElement>(
-			`[data-event-id^="${CSS.escape(focusAfterSave)}"]`,
-		);
+		const chip = calendarChip(focusAfterSave);
 		if (!chip) return;
 		chip.focus();
 		setFocusAfterSave("");

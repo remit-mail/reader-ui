@@ -1,8 +1,9 @@
 import {
+	Calendar,
 	CalendarList,
 	CalendarSidePane,
+	calendarLocale,
 	datesFrom,
-	MiniMonth,
 	weekStart,
 } from "@remit/ui";
 import { type Ref, useState } from "react";
@@ -13,15 +14,7 @@ import { CalendarLoadFailed } from "./CalendarLoadFailed";
 
 export const CALENDAR_SIDE_PANE_ID = "calendar-side-pane";
 
-/** The days the grid draws, inclusive, for the mini month's shading. */
-function rangeOnGrid(view: string, date: string): [string, string] {
-	if (view === "day") return [date, date];
-	if (view === "week") {
-		const days = datesFrom(weekStart(date), 7);
-		return [days[0], days[6]];
-	}
-	return ["", ""];
-}
+const instant = (date: string): Date => new Date(`${date}T00:00:00`);
 
 export interface CalendarNavPaneProps {
 	onNewEvent: () => void;
@@ -43,7 +36,21 @@ export function CalendarNavPane({
 	const { calendars, error, retry } = useCalendars();
 	const [shown, setShown] = useState({ for: date, month: date });
 	const month = shown.for === date ? shown.month : date;
-	const [rangeStart, rangeEnd] = rangeOnGrid(view, date);
+	const week = datesFrom(weekStart(date), 7);
+	const picker = {
+		className: "w-full p-0",
+		classNames: { root: "w-full" },
+		locale: calendarLocale,
+		ISOWeek: true,
+		showWeekNumber: true,
+		month: instant(month),
+		onMonthChange: (next: Date) =>
+			setShown({ for: date, month: isoDate(next) }),
+		onDayClick: (day: Date) => {
+			goToDate(isoDate(day));
+			onPicked?.();
+		},
+	};
 	const visible = new Set(selectCalendarIds(calendars, calendarIds));
 
 	const toggle = (calendarId: string) => {
@@ -64,17 +71,15 @@ export function CalendarNavPane({
 			onNewEvent={onNewEvent}
 			newEventRef={newEventRef}
 			month={
-				<MiniMonth
-					month={month}
-					today={isoDate(new Date())}
-					rangeStart={rangeStart}
-					rangeEnd={rangeEnd}
-					onPickDay={(day) => {
-						goToDate(day);
-						onPicked?.();
-					}}
-					onShowMonth={(next) => setShown({ for: date, month: next })}
-				/>
+				view === "week" ? (
+					<Calendar
+						{...picker}
+						mode="range"
+						selected={{ from: instant(week[0]), to: instant(week[6]) }}
+					/>
+				) : (
+					<Calendar {...picker} mode="single" selected={instant(date)} />
+				)
 			}
 			calendars={
 				error !== null && calendars.length === 0 ? (

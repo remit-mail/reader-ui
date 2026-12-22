@@ -14,10 +14,12 @@ import type {
 } from "@remit/ui";
 import { useCallback, useMemo } from "react";
 import {
+	agendaWindows,
 	type CalendarInstanceRef,
 	calendarInstanceId,
 	calendarWindow,
 	readCalendarInstanceId,
+	useCalendarEventWeeks,
 	useCalendarEventWindow,
 	useCalendarSelection,
 	useDrawnEvents,
@@ -31,12 +33,7 @@ export interface CalendarDataRequest {
 	date: string;
 	/** The calendars the address has ticked; empty means every one of them. */
 	calendarIds: readonly string[];
-	/**
-	 * False where the zoom on screen draws nothing from this window. The agenda
-	 * rolls its own range a week at a time, so asking for this view's week as
-	 * well would fetch a window nothing renders — and the address rewriting on
-	 * every scroll would ask again, with its neighbours, all the way down.
-	 */
+	/** False where another surface on screen reads this view. */
 	enabled?: boolean;
 }
 
@@ -76,21 +73,30 @@ export function useCalendarData({
 		isLoading,
 	} = useCalendarSelection(calendarIds);
 
+	const listed = view === "agenda";
 	const window = calendarWindow(view, date);
 	const active = enabled && resolved;
-	const events = useCalendarEventWindow({
+	const single = useCalendarEventWindow({
 		...window,
 		calendarIds: narrowed,
-		enabled: active,
+		enabled: active && !listed,
 	});
-	usePrefetchAdjacentWindows(view, date, narrowed, active);
+	const weeks = useCalendarEventWeeks(
+		listed ? agendaWindows(date) : [],
+		narrowed,
+		active,
+	);
+	const events = listed
+		? { ...weeks, isLoading: weeks.pendingWindows.size > 0 }
+		: single;
+	usePrefetchAdjacentWindows(view, date, narrowed, active && !listed);
 
 	const drawnEvents = useDrawnEvents(
 		events.instances,
 		timeZoneByCalendarId,
 		shown,
 	);
-	const taskRead = useCalendarTasks(window, active);
+	const taskRead = useCalendarTasks(window, active && !listed);
 	const storedTasks = taskRead.tasks;
 	const tasks = useMemo(() => storedTasks.map(toTaskData), [storedTasks]);
 	const refetchEvents = events.refetch;

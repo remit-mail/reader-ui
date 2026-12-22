@@ -119,7 +119,7 @@ describe("stepCalendarDate", () => {
 	it("steps a screenful in the view's own unit", () => {
 		assert.equal(stepCalendarDate("2026-06-10", "day", 1), "2026-06-11");
 		assert.equal(stepCalendarDate("2026-06-10", "week", 1), "2026-06-17");
-		assert.equal(stepCalendarDate("2026-06-10", "agenda", 1), "2026-06-17");
+		assert.equal(stepCalendarDate("2026-06-10", "agenda", 1), "2026-07-10");
 		assert.equal(stepCalendarDate("2026-06-10", "month", 1), "2026-07-10");
 		assert.equal(stepCalendarDate("2026-06-10", "year", 1), "2027-06-10");
 	});

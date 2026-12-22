@@ -14,7 +14,7 @@
  * "today" is a decision the caller makes once and this module can be tested
  * without one.
  */
-import type { CalendarViewId } from "@remit/ui";
+import { AGENDA_DAYS, type CalendarViewId } from "@remit/ui";
 import { z } from "zod";
 
 /** The zoom ladder, widest first. The union `@remit/ui` already publishes. */
@@ -110,8 +110,7 @@ export function canonicalCalendarParams(
 /**
  * The day the previous or next screenful starts on. A step is measured in the
  * view's own unit, which is what makes back-and-forward land where the reader
- * came from at every zoom. Agenda steps a week, which is far enough to be worth
- * a press and near enough to stay inside the days it is already holding.
+ * came from at every zoom.
  */
 export function stepCalendarDate(
 	date: string,
@@ -121,7 +120,7 @@ export function stepCalendarDate(
 	const [year, month, day] = date.split("-").map(Number);
 	if (view === "year") return clampedDate(year + direction, month, day);
 	if (view === "month") return clampedDate(year, month + direction, day);
-	const days = view === "day" ? 1 : 7;
+	const days = view === "day" ? 1 : view === "agenda" ? AGENDA_DAYS : 7;
 	const stepped = new Date(Date.UTC(year, month - 1, day + days * direction));
 	return isoDateUtc(stepped);
 }
