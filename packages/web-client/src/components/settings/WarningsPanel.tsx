@@ -8,7 +8,7 @@ import {
 	formatErrorMessage,
 	formatQuarantineReport,
 	formatSyncWarningReport,
-	MessageReportDialog,
+	MessageReportPanel,
 	type QuarantineEntry,
 	QuarantineSection,
 	quarantineIssueTitle,
@@ -85,11 +85,11 @@ function WarningsReadFailure({ error }: { error: unknown }) {
 				<Button
 					variant="secondary"
 					size="sm"
-					icon={<Bug className="size-3.5" />}
 					onClick={() =>
 						openIssue(buildGitHubIssueUrl(buildBugReportContext()))
 					}
 				>
+					<Bug />
 					Report this
 				</Button>
 			</div>
@@ -155,7 +155,7 @@ export function WarningsPanelView({ read }: WarningsPanelViewProps) {
 				entries={read.quarantine}
 				onCutBug={(entry) => setReporting(quarantineReporting(entry))}
 			/>
-			<MessageReportDialog
+			<MessageReportPanel
 				report={reporting?.report ?? null}
 				issueUrl={reporting?.issueUrl ?? ""}
 				onClose={() => setReporting(null)}

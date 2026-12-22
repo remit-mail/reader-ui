@@ -10,8 +10,8 @@ import {
 } from "./filter-sheet.js";
 
 const categories = [
-	{ id: "all", label: "All", tone: "neutral" as const },
-	{ id: "personal", label: "Personal", tone: "positive" as const },
+	{ id: "all", label: "All", variant: "secondary" as const },
+	{ id: "personal", label: "Personal", variant: "success-light" as const },
 ];
 
 const filters = [

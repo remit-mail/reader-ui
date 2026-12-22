@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CircleCheck, CircleQuestionMark, ShieldCheck } from "../icons.js";
+import { CircleCheck, CircleQuestionMark } from "../icons.js";
 import { Banner } from "./banner.js";
-import { BottomSheet } from "./bottom-sheet.js";
-import { Button } from "./button.js";
 import { type FolderTreeNode, FolderTreePicker } from "./folder-tree-picker.js";
 import type { RescueCandidate } from "./rescue-candidate-row.js";
 import {
@@ -10,6 +8,8 @@ import {
 	type RescueSenderGroup,
 	RescueSenderGroupRow,
 } from "./rescue-sender-group.js";
+import { SidePanel } from "./side-panel.js";
+import { Button } from "./ui/button.js";
 
 type Step = "review" | "destination" | "done";
 
@@ -86,24 +86,20 @@ function ReviewStep({
 		<div className="flex min-h-0 flex-col">
 			<div className="px-3 pb-2 pt-1">
 				<div className="flex items-start justify-between gap-2">
-					<h2 className="flex items-center gap-2 text-dense font-semibold text-foreground">
-						<ShieldCheck className="size-4 text-success" aria-hidden />
-						Rescue from Spam
-					</h2>
+					<p className="text-xs text-faint">
+						These look safe — from senders we can verify. Uncheck any sender
+						that belongs in Spam, or open a sender to pick individual messages.
+					</p>
 					<Button
 						variant="ghost"
 						size="sm"
-						icon={<CircleQuestionMark className="size-3.5" />}
 						onClick={() => setShowWhy((v) => !v)}
 						className="-mr-1.5 -mt-0.5"
 					>
+						<CircleQuestionMark />
 						Why these?
 					</Button>
 				</div>
-				<p className="mt-1 text-xs text-faint">
-					These look safe — from senders we can verify. Uncheck any sender that
-					belongs in Spam, or open a sender to pick individual messages.
-				</p>
 				{showWhy && (
 					<div className="mt-2">
 						<ExplainWhy />
@@ -138,11 +134,7 @@ function ReviewStep({
 			</div>
 
 			<div className="space-y-2 border-t border-border bg-card px-3 py-3">
-				<Button
-					variant="primary"
-					onClick={onContinue}
-					className="h-11 w-full font-semibold"
-				>
+				<Button onClick={onContinue} className="h-11 w-full font-semibold">
 					{`Continue with ${count} ${plural(count)}`}
 				</Button>
 				<Button variant="ghost" onClick={onCancel} className="h-11 w-full">
@@ -219,11 +211,7 @@ function DestinationStep({
 				<p className="text-xs text-faint">
 					{rescueMoveConsequence(count, folderLabel(folders, destination))}
 				</p>
-				<Button
-					variant="primary"
-					onClick={onMove}
-					className="h-11 w-full font-semibold"
-				>
+				<Button onClick={onMove} className="h-11 w-full font-semibold">
 					{`Move ${count} out of Spam`}
 				</Button>
 				<Button variant="ghost" onClick={onBack} className="h-11 w-full">
@@ -255,11 +243,7 @@ function DoneStep({
 				</p>
 			</div>
 			<div className="border-t border-border bg-card px-3 py-3">
-				<Button
-					variant="primary"
-					onClick={onClose}
-					className="h-11 w-full font-semibold"
-				>
+				<Button onClick={onClose} className="h-11 w-full font-semibold">
 					Done
 				</Button>
 			</div>
@@ -333,12 +317,7 @@ export function RescueFromSpamFlow({
 	};
 
 	return (
-		<BottomSheet
-			open={open}
-			onClose={onCancel}
-			label="Rescue from spam"
-			dismissLabel="Close rescue"
-		>
+		<SidePanel open={open} onClose={onCancel} title="Rescue from Spam" fill>
 			{step === "review" && (
 				<ReviewStep
 					candidates={candidates}
@@ -369,6 +348,6 @@ export function RescueFromSpamFlow({
 					onClose={onCancel}
 				/>
 			)}
-		</BottomSheet>
+		</SidePanel>
 	);
 }

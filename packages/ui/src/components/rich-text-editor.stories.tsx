@@ -990,7 +990,7 @@ export const SpellcheckOnTouch: Story = {
 			expect(spellNode(canvasElement, "[data-testid=spell-menu]")).toBeTruthy(),
 		);
 		await expect(
-			spellNode(canvasElement, "[aria-label='Close corrections']"),
+			spellNode(canvasElement, "[aria-label^='Close Corrections for']"),
 		).toBeTruthy();
 	},
 };
@@ -1036,7 +1036,7 @@ export const SpellcheckLeavesAPointerAlone: Story = {
 		await userEvent.click(
 			spellNode(
 				canvasElement,
-				"[aria-label='Close corrections']",
+				"[aria-label^='Close Corrections for']",
 			) as HTMLElement,
 		);
 		await waitFor(() => expect(menu()).toBeNull());

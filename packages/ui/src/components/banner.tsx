@@ -1,7 +1,7 @@
 import type { HTMLAttributes } from "react";
 import { X } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Button } from "./button.js";
+import { Button } from "./ui/button.js";
 
 export type BannerTone = "info" | "success" | "warning" | "danger";
 export type BannerVariant = "framed" | "soft";
@@ -60,12 +60,13 @@ export function Banner({
 				(soft ? (
 					<Button
 						variant="ghost"
-						size="sm"
-						icon={<X className="size-3.5" />}
+						size="icon-sm"
 						onClick={onDismiss}
 						aria-label="Dismiss"
 						className="-mr-1 shrink-0"
-					/>
+					>
+						<X />
+					</Button>
 				) : (
 					<button
 						type="button"

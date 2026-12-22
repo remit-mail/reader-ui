@@ -1,6 +1,6 @@
 import { CircleAlert, CircleCheckBig, RefreshCw } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Button, type ButtonProps } from "./button.js";
+import { Button } from "./ui/button.js";
 
 export type RefreshControlState = "idle" | "refreshing" | "success" | "error";
 
@@ -21,7 +21,6 @@ export interface RefreshButtonProps {
 	 * nothing left to point at.
 	 */
 	hasUpdate?: boolean;
-	size?: ButtonProps["size"];
 	className?: string;
 }
 
@@ -44,7 +43,6 @@ export function RefreshButton({
 	label,
 	errorMessage,
 	hasUpdate,
-	size = "sm",
 	className,
 }: RefreshButtonProps) {
 	const busy = state === "refreshing";
@@ -73,15 +71,16 @@ export function RefreshButton({
 		<div className="relative inline-flex">
 			<Button
 				variant="ghost"
-				size={size}
-				icon={icon}
+				size="icon-sm"
 				onClick={onRefresh}
 				disabled={busy}
 				aria-label={accessibleLabel}
 				aria-busy={busy || undefined}
 				title={failed ? errorMessage : label}
 				className={className}
-			/>
+			>
+				{icon}
+			</Button>
 			{state === "idle" && hasUpdate && (
 				<span
 					aria-hidden="true"

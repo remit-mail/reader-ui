@@ -3,7 +3,7 @@ import {
 	CalendarEventGone,
 	CalendarEventSidebar,
 	type CalendarFailure,
-	ConfirmDialog,
+	ConfirmPrompt,
 	type EventDraft,
 	type RecurrenceScope,
 	RecurrenceScopePrompt,
@@ -123,7 +123,7 @@ function useSidebarClose(touched: boolean) {
 		};
 	}, [requestClose]);
 	const confirm = (
-		<ConfirmDialog
+		<ConfirmPrompt
 			isOpen={confirming}
 			title="Discard draft?"
 			description="Your event has unsaved changes. Are you sure you want to discard them?"

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { Button } from "./button.js";
 import { SearchResults } from "./search-results.js";
+import { Button } from "./ui/button.js";
 
 const meta: Meta<typeof SearchResults> = {
 	title: "Design System/Mail/SearchResults",

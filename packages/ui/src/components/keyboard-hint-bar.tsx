@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "../lib/cn.js";
 import { defaultKeyboardHints, type KeyboardHint } from "../lib/keymap.js";
-import { Kbd } from "./kbd.js";
+import { Kbd } from "./ui/kbd.js";
 
 export interface KeyboardHintBarProps {
 	/** Override the default hint set. */

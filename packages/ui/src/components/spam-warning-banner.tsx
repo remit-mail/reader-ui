@@ -7,7 +7,6 @@ import type { ReactNode } from "react";
 import { CircleQuestionMark, ShieldAlert, TriangleAlert } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { Banner, type BannerTone } from "./banner.js";
-import { Button } from "./button.js";
 import {
 	BASIC_CHECKS_ONLY,
 	CHECK_AGAIN_FAILURE_SENTENCES,
@@ -18,6 +17,7 @@ import {
 	SPAM_WARN_HEADLINES,
 	topSpamReasonSentence,
 } from "./spam-copy.js";
+import { Button } from "./ui/button.js";
 
 export type SpamWarningPending = "NotSpam" | "Report" | "Move" | "CheckAgain";
 
@@ -54,7 +54,7 @@ function BannerAction({
 	pending: SpamWarningPending | undefined;
 	busy: SpamWarningPending;
 	onClick: () => void;
-	variant?: "primary" | "secondary";
+	variant?: "default" | "secondary";
 	disabled?: boolean;
 }) {
 	const pressed = pending === busy;
@@ -62,7 +62,6 @@ function BannerAction({
 	return (
 		<Button
 			variant={variant}
-			size="md"
 			className={cn(ACTION_BUTTON, blocked && "pointer-events-none opacity-60")}
 			aria-disabled={blocked || undefined}
 			aria-busy={pressed || undefined}
@@ -75,7 +74,7 @@ function BannerAction({
 
 function WhyButton({ onWhy }: { onWhy: () => void }) {
 	return (
-		<Button variant="ghost" size="md" className={ACTION_BUTTON} onClick={onWhy}>
+		<Button variant="ghost" className={ACTION_BUTTON} onClick={onWhy}>
 			Why
 		</Button>
 	);
@@ -197,7 +196,7 @@ export function SpamWarningBanner({
 					<>
 						<BannerAction
 							label="Move to Spam"
-							variant="primary"
+							variant="default"
 							pending={pending}
 							busy="Move"
 							onClick={onMove}

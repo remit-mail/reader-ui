@@ -2,8 +2,8 @@ import {
 	meOperationsCreateExportMutation,
 	meOperationsDeleteMeMutation,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { Button, Dialog, Input } from "@remit/ui";
-import { Download, TriangleAlert, X } from "@remit/ui/icons";
+import { Button, Input, SidePanel } from "@remit/ui";
+import { Download } from "@remit/ui/icons";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useAuthProvider } from "../../auth/provider";
@@ -59,23 +59,13 @@ function DeleteAccountDialogView({
 	};
 
 	return (
-		<Dialog open={open} onClose={handleClose} title="Delete your Remit account">
-			<header className="flex items-center gap-2 border-b border-border px-5 py-3">
-				<TriangleAlert className="size-4 shrink-0 text-destructive" />
-				<span className="flex-1 text-dense font-semibold text-foreground">
-					Delete your Remit account
-				</span>
-				<Button
-					variant="ghost"
-					size="sm"
-					icon={<X className="size-3.5" />}
-					onClick={handleClose}
-					aria-label="Cancel"
-				/>
-			</header>
-
+		<SidePanel
+			open={open}
+			onClose={handleClose}
+			title="Delete your Remit account"
+		>
 			{deleted ? (
-				<div className="px-5 py-6 text-dense text-muted-foreground">
+				<div className="text-dense text-muted-foreground">
 					<p className="font-medium text-foreground">
 						Account deletion scheduled.
 					</p>
@@ -85,7 +75,7 @@ function DeleteAccountDialogView({
 				</div>
 			) : (
 				<>
-					<div className="space-y-4 px-5 py-4 text-dense text-muted-foreground">
+					<div className="space-y-4 text-dense text-muted-foreground">
 						<p>This permanently erases everything Remit holds for you:</p>
 						<ul className="space-y-1.5 text-xs">
 							<li className="flex gap-2">
@@ -180,27 +170,26 @@ function DeleteAccountDialogView({
 						</div>
 					</div>
 
-					<footer className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
-						<Button variant="secondary" size="sm" onClick={handleClose}>
+					<div className="flex flex-wrap gap-2">
+						<Button variant="secondary" onClick={handleClose}>
 							Cancel
 						</Button>
 						<Button
-							variant="danger"
-							size="sm"
+							variant="destructive"
 							onClick={handleDelete}
 							aria-busy={mutation.isPending}
 						>
 							{mutation.isPending ? "Deleting…" : "Delete everything"}
 						</Button>
-					</footer>
+					</div>
 				</>
 			)}
-		</Dialog>
+		</SidePanel>
 	);
 }
 
 /**
- * Delete-account dialog. Safe to mount anywhere — `DangerZone` renders it
+ * Delete-account panel. Safe to mount anywhere — `DangerZone` renders it
  * unconditionally on the settings/accounts route. Identity comes from the
  * composed auth provider's `Account` render-prop; when no session is active
  * (e2e / visual harness / signed out) it falls back to the view with an empty

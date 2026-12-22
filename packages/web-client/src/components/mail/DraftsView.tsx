@@ -27,11 +27,11 @@ import {
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
-	Avatar,
 	ComfortableRowTextContent,
 	cn,
 	comfortableRowClass,
 	PaneHeader,
+	SenderAvatar,
 	type ThreadRowData,
 	type ThreadSection,
 } from "@remit/ui";
@@ -120,7 +120,7 @@ const ImapDraftRow = ({ row, isSelected, onOpen }: ImapDraftRowProps) => {
 			{unread && (
 				<span className="absolute left-1.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-primary" />
 			)}
-			<Avatar name={row.fromName} email={row.fromEmail} size="sm" />
+			<SenderAvatar name={row.fromName} />
 			<ComfortableRowTextContent thread={row} />
 		</button>
 	);

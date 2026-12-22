@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
-import { Avatar } from "./avatar.js";
 import { RefreshButton, type RefreshControlState } from "./refresh-button.js";
 import type { SearchChip } from "./search-chip-input.js";
+import { SenderAvatar } from "./sender-avatar.js";
 import { type ShellSearchScope, ShellTopBar } from "./shell-top-bar.js";
 
 const meta: Meta<typeof ShellTopBar> = {
@@ -18,7 +18,7 @@ const SCOPE: SearchChip = { id: "in:spam", label: "in:spam", tone: "scope" };
 
 const Account = () => (
 	<button type="button" aria-label="Account">
-		<Avatar name="Reader Example" email="reader@example.com" size="sm" />
+		<SenderAvatar name="Reader Example" />
 	</button>
 );
 

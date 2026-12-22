@@ -1,7 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
-import { Button } from "./button.js";
-import { DangerZoneSection } from "./danger-zone-section.js";
 import { SegmentedControl } from "./segmented-control.js";
 import { SenderGroupSwitch } from "./sender-group-switch.js";
 
@@ -61,20 +59,4 @@ export const SenderGroupSwitchRail: Story = {
 			</div>
 		);
 	},
-};
-
-export const DangerZone: Story = {
-	render: () => (
-		<div className="max-w-2xl p-8">
-			<DangerZoneSection
-				title="Delete your Remit account"
-				description="Disconnects every account and erases Remit's copy of your mail, insights and preferences. Your mail at the providers is untouched."
-				action={
-					<Button variant="danger" size="sm">
-						Delete your Remit account
-					</Button>
-				}
-			/>
-		</div>
-	),
 };

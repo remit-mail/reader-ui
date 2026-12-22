@@ -1,8 +1,8 @@
 import type { RemitImapRescanFailureCode } from "@remit/api-http-client/types.gen.ts";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
-import { Button, ButtonLink } from "./button.js";
-import { ProgressBar } from "./progress-bar.js";
 import { CHECK_AGAIN_FAILURE_SENTENCES, formatSpamScore } from "./spam-copy.js";
+import { Button, buttonVariants } from "./ui/button.js";
+import { Progress } from "./ui/progress.js";
 
 export interface CheckAgainFailure {
 	messageId: string;
@@ -101,17 +101,16 @@ export function CheckAgainPanel(props: CheckAgainPanelProps) {
 				>
 					{`Checked ${props.checked} of ${props.total}`}
 				</p>
-				<ProgressBar value={props.checked} max={props.total} />
+				<Progress
+					value={props.checked}
+					max={props.total}
+					aria-label="Messages checked"
+				/>
 				<p className="text-muted-foreground">
 					Remit sends ten at a time and waits for each answer. Keep this page
 					open until it finishes.
 				</p>
-				<Button
-					ref={focusRef}
-					variant="secondary"
-					size="md"
-					onClick={props.onStop}
-				>
+				<Button ref={focusRef} variant="secondary" onClick={props.onStop}>
 					Stop
 				</Button>
 			</PanelFrame>
@@ -127,16 +126,15 @@ export function CheckAgainPanel(props: CheckAgainPanelProps) {
 				>
 					{`Checked ${props.total} of ${props.total}`}
 				</p>
-				<ProgressBar value={props.total} max={props.total} tone="success" />
+				<Progress
+					value={props.total}
+					max={props.total}
+					aria-label="Messages checked"
+				/>
 				<p className="text-muted-foreground">
 					{checkAgainSummarySentence(props.summary)}
 				</p>
-				<Button
-					ref={focusRef}
-					variant="primary"
-					size="md"
-					onClick={props.onDone}
-				>
+				<Button ref={focusRef} onClick={props.onDone}>
 					Done
 				</Button>
 			</PanelFrame>
@@ -155,7 +153,11 @@ export function CheckAgainPanel(props: CheckAgainPanelProps) {
 			>
 				{`Checked ${props.checked} of ${props.total}. ${props.failures.length} couldn't be checked.`}
 			</p>
-			<ProgressBar value={props.checked} max={props.total} tone="warning" />
+			<Progress
+				value={props.checked}
+				max={props.total}
+				aria-label="Messages checked"
+			/>
 			<ul className="list-disc space-y-1 pl-4 text-muted-foreground marker:text-faint">
 				{props.failures.map((failure) => (
 					<li key={failure.messageId}>
@@ -166,27 +168,21 @@ export function CheckAgainPanel(props: CheckAgainPanelProps) {
 			</ul>
 			<div className="flex flex-wrap items-center gap-2">
 				{retryable > 0 && (
-					<Button
-						ref={focusRef}
-						variant="primary"
-						size="md"
-						onClick={props.onRetry}
-					>
+					<Button ref={focusRef} onClick={props.onRetry}>
 						{`Try again for ${retryable}`}
 					</Button>
 				)}
-				<ButtonLink
-					variant="ghost"
-					size="md"
+				<a
 					href={props.reportIssueHref}
-					external
+					target="_blank"
+					rel="noopener noreferrer"
+					className={buttonVariants({ variant: "ghost" })}
 				>
 					Report an issue
-				</ButtonLink>
+				</a>
 				<Button
 					ref={retryable > 0 ? undefined : focusRef}
 					variant="secondary"
-					size="md"
 					onClick={props.onClose}
 				>
 					Close

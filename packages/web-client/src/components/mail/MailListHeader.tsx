@@ -188,12 +188,13 @@ function ListHeaderSearchField() {
 			</div>
 			<Button
 				variant="ghost"
-				size="touch"
-				icon={<X className="size-5" />}
+				size="icon-lg"
 				onClick={search.onClose}
 				aria-label="Close search"
-				className="shrink-0"
-			/>
+				className="size-11 shrink-0"
+			>
+				<X className="size-5" />
+			</Button>
 			<FilterToggle />
 		</>
 	);
@@ -523,12 +524,13 @@ export function MailListHeader({
 			navSlot: layout && !layout.showNavPane && (
 				<Button
 					variant="ghost"
-					size="touch"
-					icon={<Menu className="size-5" />}
+					size="icon-lg"
 					onClick={() => layout.openNav()}
 					aria-label="Menu"
-					className="-ml-2 shrink-0"
-				/>
+					className="size-11 -ml-2 shrink-0"
+				>
+					<Menu className="size-5" />
+				</Button>
 			),
 			titleMeta: (
 				<>
@@ -544,12 +546,13 @@ export function MailListHeader({
 			searchSlot: ownsSearch && !searchExpanded && (
 				<Button
 					variant="ghost"
-					size="touch"
-					icon={<Search className="size-5" />}
+					size="icon-lg"
 					onClick={() => setSearchOpen(true)}
 					aria-label="Search"
-					className="shrink-0"
-				/>
+					className="size-11 shrink-0"
+				>
+					<Search className="size-5" />
+				</Button>
 			),
 			searchField: searchExpanded && <ListHeaderSearchField />,
 		}),

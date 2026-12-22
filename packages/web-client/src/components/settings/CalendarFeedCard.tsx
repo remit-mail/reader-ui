@@ -11,10 +11,10 @@ import {
 	Banner,
 	Button,
 	Card,
-	CardBody,
+	CardContent,
 	CardHeader,
 	CardTitle,
-	ConfirmDialog,
+	ConfirmAction,
 	ErrorState,
 	formatErrorMessage,
 } from "@remit/ui";
@@ -42,8 +42,6 @@ export interface CalendarFeedCardProps {
 	onDismissMinted: () => void;
 	onRetry: () => void;
 }
-
-type Pending = "none" | "rotate" | "revoke";
 
 function MintedAddress({
 	calendarName,
@@ -84,18 +82,12 @@ function MintedAddress({
 					onFocus={(event) => event.currentTarget.select()}
 					className="min-w-0 flex-1 rounded-md border border-border bg-card px-2 py-1.5 font-mono text-xs text-foreground"
 				/>
-				<Button
-					variant="primary"
-					size="sm"
-					icon={
-						copied ? (
-							<Check className="size-3.5" />
-						) : (
-							<Copy className="size-3.5" />
-						)
-					}
-					onClick={copy}
-				>
+				<Button size="sm" onClick={copy}>
+					{copied ? (
+						<Check className="size-3.5" />
+					) : (
+						<Copy className="size-3.5" />
+					)}
 					{copied ? "Copied" : "Copy address"}
 				</Button>
 			</div>
@@ -117,22 +109,26 @@ function MintedAddress({
 }
 
 function ActiveFeed({
+	calendarName,
 	createdAt,
 	rotatedAt,
 	isBusy,
 	onRotate,
 	onRevoke,
 }: {
+	calendarName: string;
 	createdAt: number;
 	rotatedAt: number;
 	isBusy: boolean;
 	onRotate: () => void;
 	onRevoke: () => void;
 }) {
+	const rotate = rotateFeedConfirmCopy(calendarName);
+	const revoke = revokeFeedConfirmCopy(calendarName);
 	return (
 		<div className="space-y-2">
 			<div className="flex flex-wrap items-center gap-2">
-				<Badge tone="positive">shared</Badge>
+				<Badge variant="success-light">shared</Badge>
 				<span className="text-xs text-muted-foreground">
 					Address created {formatDatePreset(createdAt, "medium")}
 					{rotatedAt > 0
@@ -145,24 +141,25 @@ function ActiveFeed({
 				again. Replace it if you no longer know where it went.
 			</p>
 			<div className="flex flex-wrap gap-2">
-				<Button
-					variant="secondary"
-					size="sm"
-					disabled={isBusy}
-					icon={<RefreshCw className="size-3.5" />}
-					onClick={onRotate}
-				>
-					Replace address
-				</Button>
-				<Button
-					variant="danger"
-					size="sm"
-					disabled={isBusy}
-					icon={<Trash className="size-3.5" />}
-					onClick={onRevoke}
-				>
-					Stop sharing
-				</Button>
+				<ConfirmAction
+					key={rotatedAt}
+					label="Replace address"
+					icon={<RefreshCw />}
+					description={`${rotate.title} ${rotate.description}`}
+					confirmLabel="Replace address"
+					destructive
+					pending={isBusy}
+					onConfirm={onRotate}
+				/>
+				<ConfirmAction
+					label="Stop sharing"
+					icon={<Trash />}
+					description={`${revoke.title} ${revoke.description}`}
+					confirmLabel="Stop sharing"
+					destructive
+					pending={isBusy}
+					onConfirm={onRevoke}
+				/>
 			</div>
 		</div>
 	);
@@ -180,20 +177,7 @@ export function CalendarFeedCard({
 	onDismissMinted,
 	onRetry,
 }: CalendarFeedCardProps) {
-	const [pending, setPending] = useState<Pending>("none");
 	const titleId = useId();
-
-	const confirm = () => {
-		const action = pending;
-		setPending("none");
-		if (action === "rotate") onMint();
-		if (action === "revoke") onRevoke();
-	};
-
-	const copy =
-		pending === "revoke"
-			? revokeFeedConfirmCopy(calendarName)
-			: rotateFeedConfirmCopy(calendarName);
 
 	return (
 		// Named region: the settings page draws one of these per calendar, and every
@@ -201,9 +185,11 @@ export function CalendarFeedCard({
 		// thing telling two cards apart.
 		<Card className="max-w-xl" role="region" aria-labelledby={titleId}>
 			<CardHeader>
-				<CardTitle id={titleId}>{calendarName}</CardTitle>
+				<CardTitle>
+					<h3 id={titleId}>{calendarName}</h3>
+				</CardTitle>
 			</CardHeader>
-			<CardBody>
+			<CardContent>
 				{details && (
 					<div className="mb-4 border-b border-border pb-4">{details}</div>
 				)}
@@ -233,13 +219,8 @@ export function CalendarFeedCard({
 							Nobody signs in — the address is the credential, so treat it like
 							a password.
 						</p>
-						<Button
-							variant="primary"
-							size="sm"
-							disabled={isBusy}
-							icon={<Link2 className="size-3.5" />}
-							onClick={onMint}
-						>
+						<Button size="sm" disabled={isBusy} onClick={onMint}>
+							<Link2 />
 							{isBusy ? "Creating…" : "Create subscription address"}
 						</Button>
 					</div>
@@ -247,11 +228,12 @@ export function CalendarFeedCard({
 
 				{state.status === "active" && (
 					<ActiveFeed
+						calendarName={calendarName}
 						createdAt={state.createdAt}
 						rotatedAt={state.rotatedAt}
 						isBusy={isBusy}
-						onRotate={() => setPending("rotate")}
-						onRevoke={() => setPending("revoke")}
+						onRotate={onMint}
+						onRevoke={onRevoke}
 					/>
 				)}
 
@@ -273,17 +255,7 @@ export function CalendarFeedCard({
 						onDismiss={onDismissMinted}
 					/>
 				)}
-			</CardBody>
-
-			<ConfirmDialog
-				isOpen={pending !== "none"}
-				title={copy.title}
-				description={copy.description}
-				confirmLabel={pending === "revoke" ? "Stop sharing" : "Replace address"}
-				destructive
-				onConfirm={confirm}
-				onCancel={() => setPending("none")}
-			/>
+			</CardContent>
 		</Card>
 	);
 }
