@@ -37,7 +37,7 @@ The remit reader user interface: `@remit/ui` (components), `@remit/web-client` (
 | `npm run test`                      | Unit suites with their coverage floors                                        |
 | `npm run test:web-client`           | The web-client suite in four shards at once, merged against its 86% floor     |
 | `npm run test:scripts`              | The `npm-scripts/**/*.test.mjs` suites                                        |
-| `npm run test:stories`              | Every story in Chromium, then the published Storybook behind a path prefix    |
+| `npm run test:stories`              | Every story in Chromium, then the published Storybook: path prefix and touch  |
 | `npm run storybook`                 | Storybook on port 6007, bound to `0.0.0.0`                                    |
 | `npm run build-storybook`           | Static Storybook into `packages/workbench/storybook-static`                   |
 | `npm run icons:generate`            | Regenerate the web client icons from `packages/web-client/brand`              |

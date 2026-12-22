@@ -1,5 +1,12 @@
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 
@@ -49,26 +56,28 @@ export const FromSelector = ({
 			>
 				From:
 			</label>
-			<select
-				id="from-account-selector"
-				value={resolved ? selectedAccountId : ""}
-				onChange={(e) => {
-					const account = accounts.find((a) => a.accountId === e.target.value);
+			<Select
+				items={accounts.map(({ accountId, email }) => ({
+					value: accountId,
+					label: email,
+				}))}
+				value={resolved ? selectedAccountId : null}
+				onValueChange={(accountId) => {
+					const account = accounts.find((a) => a.accountId === accountId);
 					if (account) onSelect(account);
 				}}
-				className="flex-1 px-2 py-1.5 border border-input rounded-md bg-background text-dense"
 			>
-				{!resolved && (
-					<option value="" disabled>
-						Choose an account
-					</option>
-				)}
-				{accounts.map((account) => (
-					<option key={account.accountId} value={account.accountId}>
-						{account.email}
-					</option>
-				))}
-			</select>
+				<SelectTrigger id="from-account-selector" className="min-w-0 flex-1">
+					<SelectValue placeholder="Choose an account" />
+				</SelectTrigger>
+				<SelectContent>
+					{accounts.map((account) => (
+						<SelectItem key={account.accountId} value={account.accountId}>
+							{account.email}
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
 		</div>
 	);
 };

@@ -9,6 +9,12 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { RichTextEditor } from "./rich-text-editor.js";
 import type { RichTextValue } from "./rich-text-value.js";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+} from "./ui/select.js";
 
 const DOCUMENT = [
 	"<h2>Quarterly numbers</h2>",
@@ -190,6 +196,42 @@ describe("RichTextEditor opening on a caret", () => {
 			const held = document.activeElement?.hasAttribute("data-holder") === true;
 			elsewhere.remove();
 			assert.equal(held, keepsIt);
+		});
+	}
+
+	for (const state of ["closed", "open"]) {
+		it(`leaves the focus in a Fabric select that is ${state}`, async () => {
+			const host = document.createElement("div");
+			document.body.append(host);
+			const picker = createRoot(host);
+			await act(async () =>
+				picker.render(
+					createElement(
+						Select,
+						null,
+						createElement(SelectTrigger),
+						createElement(
+							SelectContent,
+							null,
+							createElement(SelectItem, { value: "work" }, "Work"),
+						),
+					),
+				),
+			);
+			const trigger = host.querySelector("button");
+			assert.ok(trigger, "the select is mounted");
+			trigger.focus();
+			if (state === "open") await act(async () => trigger.click());
+			const held = document.activeElement;
+			const onTrigger = held === trigger;
+
+			await mount();
+
+			const kept = document.activeElement === held;
+			await act(async () => picker.unmount());
+			host.remove();
+			assert.equal(onTrigger, state === "closed");
+			assert.equal(kept, true);
 		});
 	}
 });

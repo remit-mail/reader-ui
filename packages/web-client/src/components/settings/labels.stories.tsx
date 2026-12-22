@@ -29,7 +29,7 @@ type Story = StoryObj<typeof meta>;
 export const CreateRefused: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const [name] = await canvas.findAllByLabelText("Label name");
+		const [name] = await canvas.findAllByLabelText("Name");
 		await userEvent.type(name, "Travel");
 		await userEvent.click(
 			canvas.getAllByRole("button", { name: "Create label" })[0],

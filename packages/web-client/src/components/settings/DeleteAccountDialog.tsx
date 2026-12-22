@@ -2,7 +2,14 @@ import {
 	meOperationsCreateExportMutation,
 	meOperationsDeleteMeMutation,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { Button, Input, SidePanel } from "@remit/ui";
+import {
+	Button,
+	Field,
+	FieldError,
+	FieldLabel,
+	Input,
+	SidePanel,
+} from "@remit/ui";
 import { Download } from "@remit/ui/icons";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
@@ -131,17 +138,17 @@ function DeleteAccountDialogView({
 							)}
 						</div>
 
-						<div>
-							<label
+						<Field data-invalid={mismatch}>
+							<FieldLabel
 								htmlFor="confirm-remit-email"
-								className="mb-1 block text-xs font-medium text-foreground"
+								className="block text-foreground"
 							>
 								Type{" "}
 								<span className="font-mono text-muted-foreground">
 									{accountEmail}
 								</span>{" "}
 								to confirm
-							</label>
+							</FieldLabel>
 							<Input
 								id="confirm-remit-email"
 								type="email"
@@ -153,21 +160,22 @@ function DeleteAccountDialogView({
 									if (mutation.isError) mutation.reset();
 								}}
 								autoComplete="off"
+								aria-invalid={mismatch}
 							/>
 							{mismatch && (
-								<p className="mt-1.5 text-xs text-destructive" role="alert">
+								<FieldError>
 									That doesn't match your account email. Type it exactly to
 									confirm.
-								</p>
+								</FieldError>
 							)}
 							{mutation.isError && (
-								<p className="mt-1.5 text-xs text-destructive" role="alert">
+								<FieldError>
 									{mutation.error instanceof Error
 										? mutation.error.message
 										: "Something went wrong. Please try again."}
-								</p>
+								</FieldError>
 							)}
-						</div>
+						</Field>
 					</div>
 
 					<div className="flex flex-wrap gap-2">

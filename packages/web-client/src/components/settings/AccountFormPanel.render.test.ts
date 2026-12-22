@@ -160,9 +160,9 @@ describe("AccountFormPanel — adding an account", () => {
 
 describe("AccountFormPanel — provider presets", () => {
 	const pickFastmail = (dom: DomHarness): void => {
-		const select = dom.query<HTMLSelectElement>("#account-provider");
+		const select = dom.query("#account-provider");
 		assert.ok(select);
-		dom.select(select, "fastmail");
+		dom.select(select, "Fastmail");
 	};
 
 	it("fills and locks the server fields the preset owns", () => {

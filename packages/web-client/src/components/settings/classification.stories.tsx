@@ -14,7 +14,7 @@ import {
 } from "@remit/domain-enums";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type HttpHandler, HttpResponse, http } from "msw";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import {
@@ -290,6 +290,13 @@ type Story = StoryObj<typeof meta>;
 const useTheModel = (canvasElement: HTMLElement) =>
 	within(canvasElement).findByRole("switch", { name: "Use the model" });
 
+const pickProvider = async (canvasElement: HTMLElement, name: string) => {
+	await userEvent.click(
+		await within(canvasElement).findByRole("combobox", { name: "Provider" }),
+	);
+	await userEvent.click(await screen.findByRole("option", { name }));
+};
+
 export const NotConfigured: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -297,7 +304,7 @@ export const NotConfigured: Story = {
 		await expect(toggle).toHaveAttribute("aria-disabled", "true");
 		await expect(toggle).toHaveAttribute("aria-checked", "false");
 		await expect(canvas.getByText(/Save a provider below first/)).toBeVisible();
-		await userEvent.selectOptions(canvas.getByLabelText("Provider"), "Mistral");
+		await pickProvider(canvasElement, "Mistral");
 		await userEvent.click(canvas.getByRole("button", { name: "Save" }));
 		await expect(canvas.getByLabelText("API key")).toHaveFocus();
 		await expect(canvas.getByText("Paste an API key")).toBeVisible();
@@ -368,7 +375,9 @@ export const UnrunnableNoApiKey: Story = {
 			"aria-disabled",
 			"true",
 		);
-		await expect(canvas.getByLabelText("Provider")).toHaveValue("Mistral");
+		await expect(canvas.getByLabelText("Provider")).toHaveTextContent(
+			"Mistral",
+		);
 	},
 };
 
@@ -470,10 +479,7 @@ export const LocalProviderDefaultBaseUrl: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.selectOptions(
-			await canvas.findByLabelText("Provider"),
-			"Local",
-		);
+		await pickProvider(canvasElement, "Local");
 		const baseUrl = await canvas.findByLabelText("Base URL");
 		await expect(baseUrl).toHaveValue("");
 		await expect(baseUrl).toHaveAttribute(

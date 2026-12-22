@@ -1,6 +1,6 @@
+import { useRef } from "react";
 import { Plus, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { useSuggestList } from "../lib/use-suggest-list.js";
 import {
 	type ClauseField,
 	clauseFieldHint,
@@ -8,10 +8,16 @@ import {
 	clauseFieldOrder,
 	type RuleClause,
 } from "./filter-rule.js";
-import { Input } from "./input.js";
-import { Select } from "./select.js";
-import { type Suggestion, SuggestList } from "./suggest-list.js";
+import { SuggestCombobox, type Suggestion } from "./suggest-combobox.js";
 import { Button } from "./ui/button.js";
+import { ComboboxInput } from "./ui/combobox.js";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "./ui/select.js";
 
 const chipShell =
 	"inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs";
@@ -113,10 +119,6 @@ export interface ClauseEditorProps {
  * Inline form for adding or editing one clause — field picker plus a value
  * input, from the design-system primitives so it never drifts from the rest of
  * the editor. The chip it produces renders through {@link ClauseChip}.
- *
- * The suggestion list sits under the row in normal flow rather than floating
- * over it, so on a phone a soft keyboard can never hide the field the list
- * belongs to.
  */
 export function ClauseEditor({
 	draft,
@@ -129,41 +131,51 @@ export function ClauseEditor({
 	onCancel,
 }: ClauseEditorProps) {
 	const hint = clauseFieldHint(draft.field);
-	const suggest = useSuggestList({
-		count: suggestions.length,
-		onAccept: (index) => onChangeValue?.(suggestions[index].value),
-	});
+	const highlighted = useRef<Suggestion | undefined>(undefined);
+	const fieldOptions = fields.map((field) => ({
+		value: field,
+		label: clauseFieldLabel(field),
+	}));
 	return (
 		<div className="space-y-1.5 rounded-lg border border-link bg-card p-2">
 			<div className="flex flex-wrap items-center gap-2">
 				<Select
-					aria-label="Clause field"
+					items={fieldOptions}
 					value={draft.field}
-					onChange={(e) => onChangeField?.(e.target.value as ClauseField)}
-					className="h-8 w-32 shrink-0"
+					onValueChange={(field) => field && onChangeField?.(field)}
 				>
-					{fields.map((field) => (
-						<option key={field} value={field}>
-							{clauseFieldLabel(field)}
-						</option>
-					))}
+					<SelectTrigger aria-label="Clause field" className="w-32 shrink-0">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						{fieldOptions.map(({ value, label }) => (
+							<SelectItem key={value} value={value}>
+								{label}
+							</SelectItem>
+						))}
+					</SelectContent>
 				</Select>
-				<Input
-					aria-label="Clause value"
+				<SuggestCombobox
 					value={draft.value}
-					placeholder="value…"
-					autoComplete="off"
-					onChange={(e) => {
-						suggest.reopen();
-						onChangeValue?.(e.target.value);
+					onValueChange={(value) => onChangeValue?.(value)}
+					suggestions={suggestions}
+					onPick={(suggestion) => onChangeValue?.(suggestion.value)}
+					label={`${clauseFieldLabel(draft.field)} suggestions`}
+					onHighlight={(suggestion) => {
+						highlighted.current = suggestion;
 					}}
-					onKeyDown={(e) => {
-						if (suggest.handleKeyDown(e)) return;
-						if (e.key === "Enter") onSubmit?.();
-					}}
-					className="h-8 min-w-40 flex-1"
-					{...suggest.comboboxProps}
-				/>
+				>
+					<ComboboxInput
+						aria-label="Clause value"
+						placeholder="value…"
+						autoComplete="off"
+						showTrigger={false}
+						onKeyDown={(e) => {
+							if (e.key === "Enter" && !highlighted.current) onSubmit?.();
+						}}
+						className="min-w-40 flex-1"
+					/>
+				</SuggestCombobox>
 				<Button
 					size="sm"
 					onClick={onSubmit}
@@ -181,20 +193,6 @@ export function ClauseEditor({
 					<X />
 				</Button>
 			</div>
-			{suggest.open && (
-				<SuggestList
-					id={suggest.listId}
-					suggestions={suggestions}
-					activeIndex={suggest.activeIndex}
-					optionId={suggest.optionId}
-					onPick={(index) => {
-						suggest.accept(index);
-						suggest.dismiss();
-					}}
-					onHighlight={suggest.setActiveIndex}
-					label={`${clauseFieldLabel(draft.field)} suggestions`}
-				/>
-			)}
 			{hint && <p className="px-0.5 text-xs text-faint">{hint}</p>}
 		</div>
 	);

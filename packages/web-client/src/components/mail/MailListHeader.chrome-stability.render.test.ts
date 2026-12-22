@@ -9,8 +9,7 @@
  *
  * Driven through the real field and real keystrokes, in the real header, so
  * every assertion is about the object the body receives rather than the shape of
- * any one memo that fed it — `use-suggest-list.test.ts` is what pins the
- * combobox props the field itself reads.
+ * any one memo that fed it.
  */
 
 import assert from "node:assert/strict";
@@ -173,6 +172,8 @@ const mount = async (
 	const field = mounted.query<HTMLInputElement>('[aria-label="Search mail"]');
 	assert.ok(field, "the header rendered no search field");
 	mounted.dispatch(field, new Event("focusin", { bubbles: true }));
+	await mounted.flush();
+	mounted.dispatch(field, new MouseEvent("mousedown", { bubbles: true }));
 	await mounted.waitFor(
 		() => field.getAttribute("aria-expanded") === "true",
 		"the suggestion list to open",

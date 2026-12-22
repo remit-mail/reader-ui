@@ -7,6 +7,10 @@ import {
 	AuthHero,
 	Button,
 	FailureAlert,
+	Field,
+	FieldDescription,
+	FieldError,
+	FieldLabel,
 	PasswordInput,
 } from "@remit/ui";
 import { Info } from "@remit/ui/icons";
@@ -153,10 +157,8 @@ export function ResetPasswordPage({ token, onDone }: ResetPasswordPageProps) {
 					/>
 				)}
 
-				<div className="flex flex-col gap-1 text-dense">
-					<label htmlFor="reset-new-password" className="text-muted-foreground">
-						New password
-					</label>
+				<Field data-invalid={problem?.kind === "password"}>
+					<FieldLabel htmlFor="reset-new-password">New password</FieldLabel>
 					<PasswordInput
 						ref={inputRef}
 						id="reset-new-password"
@@ -171,19 +173,17 @@ export function ResetPasswordPage({ token, onDone }: ResetPasswordPageProps) {
 						aria-describedby="reset-new-password-hint"
 						required
 					/>
-					<p
-						id="reset-new-password-hint"
-						className="text-xs text-muted-foreground"
-					>
-						{problem?.kind === "password" ? (
-							<span className="text-destructive" role="alert">
-								{problem.message}
-							</span>
-						) : (
-							"Use 12 to 128 characters. Spaces and any symbols are fine. A long phrase is easy to remember."
-						)}
-					</p>
-				</div>
+					{problem?.kind === "password" ? (
+						<FieldError id="reset-new-password-hint">
+							{problem.message}
+						</FieldError>
+					) : (
+						<FieldDescription id="reset-new-password-hint">
+							Use 12 to 128 characters. Spaces and any symbols are fine. A long
+							phrase is easy to remember.
+						</FieldDescription>
+					)}
+				</Field>
 
 				<Button type="submit" aria-busy={submitting}>
 					Set password

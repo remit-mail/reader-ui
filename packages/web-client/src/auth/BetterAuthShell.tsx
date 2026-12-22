@@ -7,6 +7,8 @@ import {
 	AuthHero,
 	Button,
 	FailureAlert,
+	Field,
+	FieldLabel,
 	Input,
 	PasswordInput,
 } from "@remit/ui";
@@ -198,10 +200,8 @@ export const SignInForm = ({ notice: initialNotice }: SignInFormProps) => {
 					{error && <FailureAlert title={error} />}
 
 					{activeMode === "signUp" && (
-						<div className="flex flex-col gap-1 text-dense">
-							<label htmlFor="ba-name" className="text-muted-foreground">
-								Name
-							</label>
+						<Field>
+							<FieldLabel htmlFor="ba-name">Name</FieldLabel>
 							<Input
 								id="ba-name"
 								type="text"
@@ -211,13 +211,11 @@ export const SignInForm = ({ notice: initialNotice }: SignInFormProps) => {
 								placeholder="Your name"
 								required
 							/>
-						</div>
+						</Field>
 					)}
 
-					<div className="flex flex-col gap-1 text-dense">
-						<label htmlFor="ba-email" className="text-muted-foreground">
-							Email
-						</label>
+					<Field>
+						<FieldLabel htmlFor="ba-email">Email</FieldLabel>
 						<Input
 							id="ba-email"
 							type="email"
@@ -228,12 +226,10 @@ export const SignInForm = ({ notice: initialNotice }: SignInFormProps) => {
 							required
 							disabled={signInOff}
 						/>
-					</div>
+					</Field>
 
-					<div className="flex flex-col gap-1 text-dense">
-						<label htmlFor="ba-password" className="text-muted-foreground">
-							Password
-						</label>
+					<Field>
+						<FieldLabel htmlFor="ba-password">Password</FieldLabel>
 						<PasswordInput
 							id="ba-password"
 							autoComplete={
@@ -245,7 +241,7 @@ export const SignInForm = ({ notice: initialNotice }: SignInFormProps) => {
 							required
 							disabled={signInOff}
 						/>
-					</div>
+					</Field>
 
 					<Button type="submit" disabled={signInOff}>
 						{activeMode === "signUp" ? "Create account" : "Sign in"}

@@ -1,8 +1,8 @@
-import { Checkbox } from "./checkbox.js";
 import type { McpPermission } from "./mcp-page.js";
 import { McpPage } from "./mcp-page.js";
 import { McpPermissionList } from "./mcp-permission-list.js";
 import { Button } from "./ui/button.js";
+import { Field, FieldLabel } from "./ui/field.js";
 
 export interface McpConsentPageProps {
 	clientName: string;
@@ -33,11 +33,20 @@ export function McpConsentPage({
 			<form method="post" className="flex flex-col gap-2">
 				<input type="hidden" name="oauth_query" value={oauthQuery} />
 				{offerOperatorGrant && (
-					<Checkbox
-						name="operator"
-						value="true"
-						label="Grant operator access"
-					/>
+					// The server sends this page as plain HTML and its policy blocks
+					// scripts, so Fabric's scripted checkbox could never be ticked.
+					<Field orientation="horizontal" className="min-h-11">
+						<input
+							id="mcp-operator"
+							type="checkbox"
+							name="operator"
+							value="true"
+							className="size-4 accent-primary"
+						/>
+						<FieldLabel htmlFor="mcp-operator">
+							Grant operator access
+						</FieldLabel>
+					</Field>
 				)}
 				<div className="flex gap-2">
 					<Button

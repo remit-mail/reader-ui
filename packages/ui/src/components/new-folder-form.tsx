@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from "react";
-import { FieldLabel } from "./field-label.js";
-import { Input } from "./input.js";
 import { Button } from "./ui/button.js";
+import { Field, FieldLabel } from "./ui/field.js";
+import { Input } from "./ui/input.js";
 
 export interface NewFolderFormLabels {
 	nameLabel?: string;
@@ -70,7 +70,7 @@ export const NewFolderForm = ({
 			ref={formRef}
 			className="space-y-3 border-y border-border bg-muted px-3 py-3"
 		>
-			<div>
+			<Field>
 				<FieldLabel htmlFor={fieldId}>{text.nameLabel}</FieldLabel>
 				<Input
 					id={fieldId}
@@ -89,7 +89,7 @@ export const NewFolderForm = ({
 						}
 					}}
 				/>
-			</div>
+			</Field>
 			<p className="text-xs text-muted-foreground">
 				{text.insideLabel}{" "}
 				<span className="font-medium text-foreground">{parentLabel}</span>
