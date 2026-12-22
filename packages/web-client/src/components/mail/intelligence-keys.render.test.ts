@@ -4,10 +4,15 @@
  */
 
 import assert from "node:assert/strict";
-import { register } from "node:module";
 import { afterEach, describe, it } from "node:test";
 import { createElement } from "react";
 import { noopTelemetry } from "../../lib/telemetry";
+import {
+	createAppRouter,
+	createDomHarness,
+	createMemoryHistory,
+	RouterProvider,
+} from "../../test-support/browser-app";
 import type { DomHarness, DomOptions } from "../../test-support/dom";
 import {
 	makeAccount,
@@ -25,28 +30,6 @@ import {
 	settle,
 	THREAD_ID,
 } from "../../test-support/intelligence-surface";
-
-// The hook only reaches imports made after it, so whatever imports the router
-// is imported below.
-register("../../../test-support/router-browser-loader.mjs", import.meta.url);
-// The router reads `self` at construction; the shared jsdom globals stop at
-// `window`.
-(globalThis as { self?: typeof globalThis }).self ??= globalThis;
-globalThis.scrollTo = () => {};
-globalThis.ResizeObserver = class {
-	observe() {}
-	unobserve() {}
-	disconnect() {}
-};
-globalThis.__REMIT_CONFIG__ = {
-	apiUrl: "http://localhost",
-	updateMode: "managed",
-};
-const { createMemoryHistory, RouterProvider } = await import(
-	"@tanstack/react-router"
-);
-const { createAppRouter } = await import("../../router");
-const { createDomHarness } = await import("../../test-support/dom");
 
 const MAILBOX_ID = "mailbox-1";
 const MESSAGE_PATH = `/mail/${MAILBOX_ID}/${THREAD_ID}/${MESSAGE_ID}`;

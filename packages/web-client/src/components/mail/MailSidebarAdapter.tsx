@@ -39,10 +39,6 @@ import {
 
 interface MailSidebarAdapterProps {
 	accounts: RemitImapAccountResponse[];
-	/**
-	 * Fires after the user selects a mailbox entry. The mobile drawer wires this
-	 * to close itself on selection (#199). Desktop callers omit it.
-	 */
 	/** "drawer" is the phone's folders sheet, with thumb-sized rows. */
 	variant?: "desktop" | "drawer";
 }
