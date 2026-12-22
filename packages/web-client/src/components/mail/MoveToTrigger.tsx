@@ -4,19 +4,14 @@ import {
 	ErrorState,
 	type FolderTreeNode,
 	FolderTreePicker,
-	PopoverMenuPortal,
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+	SidePanel,
 	useOverlayScope,
 } from "@remit/ui";
 import { FolderInput } from "@remit/ui/icons";
-import {
-	useCallback,
-	useEffect,
-	useId,
-	useMemo,
-	useRef,
-	useState,
-} from "react";
-import { Drawer } from "vaul";
+import { type ComponentProps, useCallback, useMemo, useState } from "react";
 import { useFolderAppointments } from "../../hooks/useArchiveMailbox";
 import { useCreateMailbox } from "../../hooks/useCreateMailbox";
 import { useFolderLabelTranslator } from "../../hooks/useFolderLabelTranslator";
@@ -79,11 +74,7 @@ export const MoveToTrigger = ({
 	const [isOpen, setIsOpen] = useState(defaultOpen);
 	const [pickedId, setPickedId] = useState<string>();
 	const isDesktop = useIsDesktop();
-	const containerRef = useRef<HTMLDivElement>(null);
-	const panelRef = useRef<HTMLDivElement>(null);
-	const triggerRef = useRef<HTMLButtonElement>(null);
 	const triggerLabel = label ?? "Move to folder";
-	const popoverId = useId();
 	const translator = useFolderLabelTranslator();
 
 	const {
@@ -113,13 +104,6 @@ export const MoveToTrigger = ({
 	const close = useCallback(() => {
 		setIsOpen(false);
 		setPickedId(undefined);
-		// The panel is about to unmount. Where the keyboard was inside it, hand
-		// focus back to the trigger rather than dropping it on the body; where it
-		// was elsewhere — a press that landed outside — leave it where it is.
-		const active = document.activeElement;
-		if (active && panelRef.current?.contains(active)) {
-			triggerRef.current?.focus();
-		}
 	}, []);
 
 	// Tapping a folder both picks it and opens it, so the move waits for a
@@ -131,58 +115,33 @@ export const MoveToTrigger = ({
 		onMove(picked.id);
 	}, [picked, close, onMove]);
 
-	// The picker owns Escape while it is open (#732): on the shared overlay stack,
-	// so the triage layer underneath never maps the same press to `back` and
-	// closes the conversation with it. A second Escape closes as usual. Both
-	// surfaces register — the phone's vaul drawer is a modal like any other, and
-	// a narrow window with a keyboard attached is an ordinary way to meet it.
-	useOverlayScope({ id: "move-to", open: isOpen, answers: { back: close } });
-
-	// Desktop popover: dismiss on outside click.
-	useEffect(() => {
-		if (!isOpen || !isDesktop) return;
-		const handlePointer = (event: MouseEvent) => {
-			const target = event.target as Node;
-			if (containerRef.current?.contains(target)) return;
-			// The picker renders through a portal into document.body, so it
-			// sits outside the trigger's subtree — count presses on it as
-			// inside, or picking a folder would close the picker first.
-			if (panelRef.current?.contains(target)) return;
-			close();
-		};
-		document.addEventListener("mousedown", handlePointer);
-		return () => document.removeEventListener("mousedown", handlePointer);
-	}, [isOpen, isDesktop, close]);
-
-	const anchorRect = () =>
-		containerRef.current?.getBoundingClientRect() ?? null;
+	// On the shared overlay stack, so Escape closes the picker and not the
+	// conversation under it. On a phone the sheet declares itself.
+	useOverlayScope({
+		id: "move-to",
+		open: isOpen && isDesktop,
+		answers: { back: close },
+	});
 
 	const isTriggerDisabled = disabled || !!disabledHint;
 
-	const TriggerButton = (
-		<button
-			type="button"
-			ref={triggerRef}
-			onClick={(event) => {
-				event.stopPropagation();
-				if (isTriggerDisabled) return;
-				setIsOpen((prev) => !prev);
-			}}
-			aria-label={triggerLabel}
-			// Mobile opens a vaul Drawer (modal dialog), desktop opens a
-			// non-modal popover whose only content is the folder tree. Reflect
-			// each surface accurately so screen readers announce the right
-			// structure.
-			aria-haspopup={isDesktop ? "tree" : "dialog"}
-			aria-expanded={isOpen}
-			aria-controls={isOpen ? popoverId : undefined}
-			title={disabledHint}
-			className={variant === "icon-only" ? ICON_TRIGGER : COMPACT_TRIGGER}
-		>
-			<FolderInput className={variant === "icon-only" ? "size-5" : "size-4"} />
-			{variant === "compact" && <span className="hidden sm:inline">Move</span>}
-		</button>
-	);
+	const triggerProps: ComponentProps<"button"> = {
+		type: "button",
+		"aria-label": triggerLabel,
+		disabled: isTriggerDisabled,
+		title: disabledHint,
+		className: variant === "icon-only" ? ICON_TRIGGER : COMPACT_TRIGGER,
+		children: (
+			<>
+				<FolderInput
+					className={variant === "icon-only" ? "size-5" : "size-4"}
+				/>
+				{variant === "compact" && (
+					<span className="hidden sm:inline">Move</span>
+				)}
+			</>
+		),
+	};
 
 	const pickerBody = isPending ? (
 		<div className="px-3 py-5 text-dense text-muted-foreground">
@@ -205,9 +164,7 @@ export const MoveToTrigger = ({
 			onSelect={setPickedId}
 			onCreateFolder={createFolderIn}
 			onCancel={close}
-			// The desktop panel is portalled onto the body, so Tab from the
-			// trigger would otherwise walk on to the next toolbar button. The
-			// drawer runs its own focus and must not raise a phone keyboard.
+			// A phone must not raise its keyboard before the filter is wanted.
 			autoFocusFilter={isDesktop}
 			labels={{
 				filterPlaceholder: "Filter folders…",
@@ -228,60 +185,41 @@ export const MoveToTrigger = ({
 		</div>
 	);
 
-	if (!isDesktop) {
+	if (!isDesktop)
 		return (
 			<>
-				{TriggerButton}
-				<Drawer.Root
+				<button
+					{...triggerProps}
+					aria-haspopup="dialog"
+					aria-expanded={isOpen}
+					onClick={() => setIsOpen(true)}
+				/>
+				<SidePanel
 					open={isOpen}
-					onOpenChange={(next) => (next ? setIsOpen(true) : close())}
-				>
-					<Drawer.Portal>
-						<Drawer.Overlay className="fixed inset-0 z-40 bg-black/40" />
-						<Drawer.Content
-							className="fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-lg bg-background pb-[env(safe-area-inset-bottom,0px)]"
-							style={{ maxHeight: "85dvh" }}
-							id={popoverId}
-						>
-							<Drawer.Handle className="mx-auto mt-2 mb-1 h-1.5 w-12 rounded-full bg-faint/30" />
-							<Drawer.Title className="px-4 py-2 text-sm font-semibold border-b border-border">
-								Move to folder
-							</Drawer.Title>
-							<div className="flex min-h-0 flex-1 overflow-hidden">
-								{pickerBody}
-							</div>
-							{confirmBar}
-						</Drawer.Content>
-					</Drawer.Portal>
-				</Drawer.Root>
-			</>
-		);
-	}
-
-	return (
-		<div ref={containerRef} className="relative inline-block">
-			{TriggerButton}
-			{/* Portalled + fixed-positioned: an in-place absolute popover is
-			    clipped by the reading pane's overflow-hidden shell and ends up
-			    painted underneath the thread list (#601). */}
-			<PopoverMenuPortal
-				open={isOpen}
-				align="end"
-				panelRef={panelRef}
-				getAnchor={anchorRect}
-			>
-				<div
-					id={popoverId}
-					ref={panelRef}
-					className={cn(
-						"w-72 max-h-96 flex flex-col",
-						"bg-card border border-border rounded-md shadow-lg",
-					)}
+					onClose={close}
+					title="Move to folder"
+					phone="sheet"
 				>
 					{pickerBody}
 					{confirmBar}
-				</div>
-			</PopoverMenuPortal>
-		</div>
+				</SidePanel>
+			</>
+		);
+
+	return (
+		<Popover
+			open={isOpen}
+			onOpenChange={(open) => (open ? setIsOpen(true) : close())}
+		>
+			<PopoverTrigger {...triggerProps} />
+			<PopoverContent
+				align="end"
+				aria-label="Move to folder"
+				className="max-h-96 gap-0 p-0"
+			>
+				{pickerBody}
+				{confirmBar}
+			</PopoverContent>
+		</Popover>
 	);
 };

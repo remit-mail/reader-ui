@@ -8,7 +8,7 @@ import {
 	formatErrorMessage,
 	formatQuarantineReport,
 	formatSyncWarningReport,
-	MessageReportDialog,
+	MessageReportPanel,
 	type QuarantineEntry,
 	QuarantineSection,
 	quarantineIssueTitle,
@@ -155,7 +155,7 @@ export function WarningsPanelView({ read }: WarningsPanelViewProps) {
 				entries={read.quarantine}
 				onCutBug={(entry) => setReporting(quarantineReporting(entry))}
 			/>
-			<MessageReportDialog
+			<MessageReportPanel
 				report={reporting?.report ?? null}
 				issueUrl={reporting?.issueUrl ?? ""}
 				onClose={() => setReporting(null)}

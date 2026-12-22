@@ -10,7 +10,7 @@ import {
 } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { Button } from "./button.js";
-import { PopoverMenu, type PopoverMenuItem } from "./popover-menu.js";
+import { OverflowMenu, type OverflowMenuItem } from "./overflow-menu.js";
 
 export type MobileMessageAction =
 	| "reply"
@@ -40,7 +40,7 @@ export interface MobileMessageActionBarProps {
 	 */
 	moveSlot?: ReactNode;
 	/** Extra overflow rows appended after mark read/unread. */
-	overflowItems?: PopoverMenuItem[];
+	overflowItems?: OverflowMenuItem[];
 	/** Fired when a verb is pressed with no message open, so the host can explain. */
 	onUnavailable?: (action: MobileMessageAction) => void;
 	/** One-line inline notice rendered under the bar when no message is open. */
@@ -57,7 +57,7 @@ const TOUCH = "min-h-11 min-w-11 px-0";
  * (mark read/unread) on the right — so reply targets this message and nothing
  * repeats it. Intelligence is not here: it lives once in the top app bar and
  * reflects the active message. No archive either — Remit is IMAP-backed and
- * IMAP has no archive concept. Built from the kit `Button`, `PopoverMenu` and a
+ * IMAP has no archive concept. Built from the kit `Button`, `OverflowMenu` and a
  * caller-supplied `moveSlot`.
  *
  * One rule for what the bar shows, both halves of it: a verb the host has left
@@ -90,7 +90,7 @@ export function MobileMessageActionBar({
 		handler?.();
 	};
 
-	const readItem: PopoverMenuItem[] = onToggleRead
+	const readItem: OverflowMenuItem[] = onToggleRead
 		? [
 				{
 					key: "toggle-read",
@@ -173,8 +173,8 @@ export function MobileMessageActionBar({
 						className={TOUCH}
 					/>
 				)}
-				<PopoverMenu
-					triggerLabel="More actions"
+				<OverflowMenu
+					label="More actions"
 					items={[...readItem, ...overflowItems]}
 				/>
 			</div>

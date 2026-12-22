@@ -215,3 +215,16 @@ export function useOverlayScope({
 		};
 	}, [id, open, depth]);
 }
+
+/**
+ * The open state of a Fabric menu or popover, declared on the overlay stack.
+ * Spread it on the root: `<DropdownMenu {...useOverlayOpen("sort")}>`.
+ */
+export function useOverlayOpen(id: string): {
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+} {
+	const [open, setOpen] = useState(false);
+	useOverlayScope({ id, open, answers: { back: () => setOpen(false) } });
+	return { open, onOpenChange: setOpen };
+}

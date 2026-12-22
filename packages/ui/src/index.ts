@@ -141,10 +141,6 @@ export {
 	type BlockedReasonProps,
 } from "./components/blocked-reason.js";
 export {
-	BottomSheet,
-	type BottomSheetProps,
-} from "./components/bottom-sheet.js";
-export {
 	Button,
 	ButtonLink,
 	type ButtonLinkProps,
@@ -362,23 +358,9 @@ export {
 	type ComposeSubjectFieldProps,
 } from "./components/compose-subject-field.js";
 export {
-	ConfirmDialog,
-	type ConfirmDialogProps,
-} from "./components/confirm-dialog.js";
-export {
-	DropdownMenu,
-	DropdownMenuItem,
-	DropdownMenuSeparator,
-} from "./components/DropdownMenu.js";
-export {
-	DangerZoneSection,
-	type DangerZoneSectionProps,
-} from "./components/danger-zone-section.js";
-export { Dialog, type DialogProps } from "./components/dialog.js";
-export {
-	DialogBackdrop,
-	type DialogBackdropProps,
-} from "./components/dialog-backdrop.js";
+	ConfirmPrompt,
+	type ConfirmPromptProps,
+} from "./components/confirm-prompt.js";
 export { EmptyState } from "./components/EmptyState.js";
 export {
 	ErrorBanner,
@@ -494,9 +476,9 @@ export {
 	type ManagedFolder,
 } from "./components/folder-manager.js";
 export {
-	FolderRenameDialog,
-	type FolderRenameDialogProps,
-} from "./components/folder-rename-dialog.js";
+	FolderRenamePanel,
+	type FolderRenamePanelProps,
+} from "./components/folder-rename-panel.js";
 export {
 	canonicalRoleLabel,
 	type FolderRole,
@@ -554,12 +536,15 @@ export {
 	type IsolatedEmailFrameProps,
 	measureContentAxis,
 } from "./components/isolated-email-frame.js";
-export { KeyboardShortcutsModal } from "./components/KeyboardShortcutsModal.js";
 export { Kbd, type KbdProps } from "./components/kbd.js";
 export {
 	KeyboardHintBar,
 	type KeyboardHintBarProps,
 } from "./components/keyboard-hint-bar.js";
+export {
+	KeyboardShortcutsPanel,
+	type KeyboardShortcutsPanelProps,
+} from "./components/keyboard-shortcuts-panel.js";
 export {
 	LabelChip,
 	type LabelChipData,
@@ -598,9 +583,9 @@ export {
 	MessageListLoadingMore,
 } from "./components/message-list-state.js";
 export {
-	MessageReportDialog,
-	type MessageReportDialogProps,
-} from "./components/message-report-dialog.js";
+	MessageReportPanel,
+	type MessageReportPanelProps,
+} from "./components/message-report-panel.js";
 export {
 	ComfortableRow,
 	ComfortableRowBody,
@@ -659,23 +644,16 @@ export {
 	type OutboxStatusBadgeProps,
 	outboxStatusConfig,
 } from "./components/outbox-status-badge.js";
+export {
+	OverflowMenu,
+	type OverflowMenuItem,
+	type OverflowMenuProps,
+} from "./components/overflow-menu.js";
 export { PaneHeader, type PaneHeaderProps } from "./components/pane-header.js";
 export {
 	PasswordInput,
 	type PasswordInputProps,
 } from "./components/password-input.js";
-export {
-	PopoverMenu,
-	type PopoverMenuItem,
-	PopoverMenuPanel,
-	type PopoverMenuPanelProps,
-	PopoverMenuPortal,
-	type PopoverMenuProps,
-	PopoverMenuRow,
-	type PopoverMenuRowProps,
-	type PopoverMenuState,
-	usePopoverMenuState,
-} from "./components/popover-menu.js";
 export {
 	ProgressBar,
 	type ProgressBarProps,
@@ -887,9 +865,9 @@ export {
 	updateWaitNote,
 } from "./components/self-update.js";
 export {
-	SelfUpdateConfirmDialog,
-	type SelfUpdateConfirmDialogProps,
-} from "./components/self-update-confirm-dialog.js";
+	SelfUpdateConsent,
+	type SelfUpdateConsentProps,
+} from "./components/self-update-consent.js";
 export {
 	SelfUpdateProgressOverlay,
 	type SelfUpdateProgressOverlayProps,
@@ -927,10 +905,7 @@ export {
 	type ShellTopBarProps,
 	type ShellTopBarSearch,
 } from "./components/shell-top-bar.js";
-export {
-	SlidePanel,
-	type SlidePanelProps,
-} from "./components/slide-panel.js";
+export { SidePanel, type SidePanelProps } from "./components/side-panel.js";
 export {
 	BASIC_CHECKS_ONLY,
 	CHECK_AGAIN_FAILURE_SENTENCES,
@@ -1000,6 +975,22 @@ export {
 	type SyncWarningSectionProps,
 } from "./components/sync-warning-section.js";
 export { TouchListBody } from "./components/touch-list.js";
+export { ConfirmAction } from "./components/ui/confirm-action.js";
+export {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuSub,
+	DropdownMenuSubContent,
+	DropdownMenuSubTrigger,
+	DropdownMenuTrigger,
+} from "./components/ui/dropdown-menu.js";
+export {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "./components/ui/popover.js";
 export {
 	CheckRow,
 	type CheckRowProps,
@@ -1191,9 +1182,9 @@ export {
 	type OverlayScopeOptions,
 	overlayStack,
 	resolveAgainstOverlays,
+	useOverlayOpen,
 	useOverlayScope,
 } from "./lib/overlay-scope.js";
-export { placePopup } from "./lib/popup-placement.js";
 export {
 	derivePropertyClauses,
 	normalizeSubject,

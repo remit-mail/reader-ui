@@ -1,0 +1,105 @@
+import { Dialog } from "@base-ui/react/dialog";
+import { type ReactNode, useRef } from "react";
+import { createPortal } from "react-dom";
+import { cn } from "../lib/cn.js";
+import { DESKTOP_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
+import { useOverlayScope } from "../lib/overlay-scope.js";
+import { useMatchMedia } from "../lib/use-match-media.js";
+import { tabRing } from "../lib/use-modal-focus.js";
+import { RightPanel } from "./shell/RightPanel.js";
+import { Sheet } from "./shell/Sheet.js";
+
+export interface SidePanelProps {
+	open: boolean;
+	onClose: () => void;
+	title: string;
+	description?: string;
+	width?: "third" | "two-thirds";
+	/** A phone shows a full page, or a sheet for something brief. */
+	phone?: "page" | "sheet";
+	/** The content scrolls itself and reaches the panel's edges. */
+	fill?: boolean;
+	/** Actions that stay in view at the foot of the panel. */
+	footer?: ReactNode;
+	children?: ReactNode;
+}
+
+/**
+ * Fabric's right-hand panel over the page that opened it: an edit or a question
+ * the page waits for. It holds the focus and the keyboard while it is open, so
+ * it does not collapse, and only one can be in front.
+ */
+export function SidePanel({ open, ...panel }: SidePanelProps) {
+	return open ? <OpenPanel {...panel} /> : null;
+}
+
+function OpenPanel({
+	onClose,
+	title,
+	description,
+	width,
+	phone = "page",
+	fill = false,
+	footer,
+	children,
+}: Omit<SidePanelProps, "open">) {
+	const desktop = useMatchMedia(DESKTOP_MEDIA_QUERY);
+	const contentRef = useRef<HTMLDivElement>(null);
+	useOverlayScope({ id: "side-panel", open: true, answers: { back: onClose } });
+
+	if (phone === "sheet" && !desktop)
+		return createPortal(
+			<div className="fixed inset-0 z-50">
+				<Sheet title={title} onClose={onClose}>
+					<div className="flex flex-col gap-4 px-2 pb-[env(safe-area-inset-bottom,0px)]">
+						{description && (
+							<p className="text-sm text-muted-foreground">{description}</p>
+						)}
+						{children}
+						{footer && <div className="flex flex-wrap gap-2">{footer}</div>}
+					</div>
+				</Sheet>
+			</div>,
+			document.body,
+		);
+
+	return (
+		<Dialog.Root open modal="trap-focus" disablePointerDismissal>
+			<Dialog.Portal>
+				<Dialog.Popup
+					aria-label={title}
+					aria-modal="true"
+					initialFocus={() =>
+						(contentRef.current && tabRing(contentRef.current)[0]) ?? true
+					}
+					className="safe-area-frame fixed inset-0 z-50 flex outline-none max-[28rem]:bg-card"
+				>
+					<div className="@container relative flex-1">
+						<RightPanel
+							title={title}
+							description={description}
+							width={width}
+							collapsible={false}
+							onClose={onClose}
+						>
+							<div
+								ref={contentRef}
+								className={cn(
+									"flex flex-1 flex-col",
+									fill ? "-mx-6 -mb-6 min-h-0 overflow-hidden" : "gap-4",
+								)}
+							>
+								{children}
+								{footer && (
+									<div className="sticky -bottom-6 -mx-6 mt-auto -mb-6 flex flex-wrap gap-2 bg-card px-6 py-4">
+										{footer}
+									</div>
+								)}
+							</div>
+						</RightPanel>
+					</div>
+				</Dialog.Popup>
+			</Dialog.Portal>
+		</Dialog.Root>
+	);
+}

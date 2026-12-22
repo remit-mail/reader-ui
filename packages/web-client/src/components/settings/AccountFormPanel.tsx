@@ -13,7 +13,7 @@ import {
 	Input,
 	PasswordInput,
 	Select,
-	SlidePanel,
+	SidePanel,
 	securityToApi,
 } from "@remit/ui";
 import { Check, LoaderCircle, X } from "@remit/ui/icons";
@@ -422,8 +422,8 @@ export const AccountFormPanel = ({
 	// the credential / server configuration form.
 	if (isOAuthAccount && isEditing) {
 		return (
-			<SlidePanel
-				isOpen={isOpen}
+			<SidePanel
+				open={isOpen}
 				onClose={onClose}
 				title="Edit Account"
 				footer={
@@ -491,13 +491,13 @@ export const AccountFormPanel = ({
 					)}
 					{isEditing && languagesSection}
 				</div>
-			</SlidePanel>
+			</SidePanel>
 		);
 	}
 
 	return (
-		<SlidePanel
-			isOpen={isOpen}
+		<SidePanel
+			open={isOpen}
 			onClose={onClose}
 			title={isEditing ? "Edit Account" : "Add Account"}
 			footer={
@@ -948,6 +948,6 @@ export const AccountFormPanel = ({
 				)}
 				{isEditing && languagesSection}
 			</form>
-		</SlidePanel>
+		</SidePanel>
 	);
 };

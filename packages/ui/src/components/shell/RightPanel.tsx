@@ -12,21 +12,24 @@ const DEFAULT_WIDTH = { third: "max(33.333%, 20rem)", "two-thirds": "66.667%" }
 // Only one panel is open at a time, so the caller keeps a single "open panel" state.
 // The viewer drags its left edge to resize it, and collapses it to a strip that leaves
 // the page free to use. Both persist per viewer, the width for each default size.
+// A panel the page waits for, such as a question, is not collapsible and always opens in full.
 export function RightPanel({
   title,
   description,
   width = "third",
+  collapsible = true,
   onClose,
   children,
 }: {
   title: string
   description?: string
   width?: "third" | "two-thirds"
+  collapsible?: boolean
   onClose: () => void
   children: ReactNode
 }) {
   const name = `panel-${width}`
-  const [collapsed, setCollapsed] = useState(() => storedCollapsed("panel"))
+  const [collapsed, setCollapsed] = useState(() => collapsible && storedCollapsed("panel"))
   const panel = useRef<HTMLDivElement>(null)
   const handle = useRef<HTMLDivElement>(null)
   const stored = storedWidth(name)
@@ -94,16 +97,18 @@ export function RightPanel({
               <h2 className="text-lg font-title">{title}</h2>
               {description && <p className="text-sm text-muted-foreground">{description}</p>}
             </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="hidden @md:inline-flex"
-              aria-label={`Collapse ${title}`}
-              aria-expanded
-              onClick={() => collapse(true)}
-            >
-              <PanelRightCloseIcon />
-            </Button>
+            {collapsible && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="hidden @md:inline-flex"
+                aria-label={`Collapse ${title}`}
+                aria-expanded
+                onClick={() => collapse(true)}
+              >
+                <PanelRightCloseIcon />
+              </Button>
+            )}
             <Button variant="ghost" size="icon" aria-label="Close" onClick={onClose}>
               <XIcon />
             </Button>

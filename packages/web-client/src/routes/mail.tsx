@@ -1,7 +1,7 @@
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import {
 	ErrorState,
-	KeyboardShortcutsModal,
+	KeyboardShortcutsPanel,
 	useTriageKeyboard,
 } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
@@ -225,7 +225,7 @@ function MailLayout() {
 						</MailShellProvider>
 					)}
 				</AppFrame>
-				<KeyboardShortcutsModal
+				<KeyboardShortcutsPanel
 					isOpen={showShortcuts}
 					onClose={() => showOverlay(undefined)}
 				/>

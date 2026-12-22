@@ -7,7 +7,7 @@
  * goes with every event in it, and nothing on this page can tell an empty one
  * from a full one without reading all of its time.
  */
-import { Banner, Button, ConfirmDialog, Input } from "@remit/ui";
+import { Banner, Button, ConfirmAction, Input } from "@remit/ui";
 import { Save, Trash } from "@remit/ui/icons";
 import { useId, useState } from "react";
 import { deleteCalendarConfirmCopy } from "../../lib/calendar-collection-copy";
@@ -39,7 +39,6 @@ export function CalendarDetailsForm({
 }: CalendarDetailsFormProps) {
 	const [displayName, setDisplayName] = useState(calendarName);
 	const [zone, setZone] = useState(timezone);
-	const [confirming, setConfirming] = useState(false);
 	const nameId = useId();
 	const zoneId = useId();
 
@@ -48,7 +47,7 @@ export function CalendarDetailsForm({
 	const copy = deleteCalendarConfirmCopy(calendarName);
 
 	return (
-		<>
+		<div className="grid gap-3">
 			<form
 				className="space-y-3"
 				onSubmit={(event) => {
@@ -106,31 +105,18 @@ export function CalendarDetailsForm({
 					>
 						Save changes
 					</Button>
-					<Button
-						type="button"
-						variant="danger"
-						size="sm"
-						disabled={isBusy}
-						icon={<Trash className="size-3.5" />}
-						onClick={() => setConfirming(true)}
-					>
-						Delete calendar
-					</Button>
 				</div>
 			</form>
 
-			<ConfirmDialog
-				isOpen={confirming}
-				title={copy.title}
-				description={copy.description}
+			<ConfirmAction
+				label="Delete calendar"
+				icon={<Trash />}
+				description={`${copy.title} ${copy.description}`}
 				confirmLabel="Delete calendar"
 				destructive
-				onConfirm={() => {
-					setConfirming(false);
-					onDelete();
-				}}
-				onCancel={() => setConfirming(false)}
+				pending={isBusy}
+				onConfirm={onDelete}
 			/>
-		</>
+		</div>
 	);
 }

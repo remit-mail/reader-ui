@@ -12,9 +12,9 @@ import type {
 import {
 	Banner,
 	Button,
-	DropdownMenu,
 	DropdownMenuItem,
 	DropdownMenuSeparator,
+	OverflowMenu,
 } from "@remit/ui";
 import { Ellipsis } from "@remit/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -26,7 +26,7 @@ import {
 	peopleReportHref,
 } from "../../../lib/people";
 import { ReportLink } from "../ReportLink";
-import { ResetLinkDialog } from "./ResetLinkDialog";
+import { ResetLink } from "./ResetLink";
 
 interface ActionFailure {
 	title: string;
@@ -34,7 +34,7 @@ interface ActionFailure {
 	error: unknown;
 }
 
-interface ResetLink {
+interface IssuedLink {
 	email: string;
 	resetUrl: string;
 }
@@ -72,13 +72,9 @@ function PersonMenu({
 }) {
 	const disabled = person.status === "Disabled";
 	return (
-		<DropdownMenu
-			trigger={
-				<>
-					<Ellipsis className="size-4" aria-hidden="true" />
-					<span className="sr-only">Actions for {person.email}</span>
-				</>
-			}
+		<OverflowMenu
+			label={`Actions for ${person.email}`}
+			icon={<Ellipsis className="size-4" />}
 		>
 			<DropdownMenuItem disabled={busy} onClick={() => onPick("SignOut")}>
 				Sign out everywhere
@@ -95,7 +91,7 @@ function PersonMenu({
 				<DropdownMenuItem
 					onClick={() => onPick("Disable")}
 					disabled={busy || person.isCaller}
-					destructive={!person.isCaller}
+					variant={person.isCaller ? "default" : "destructive"}
 				>
 					<span className="flex flex-col">
 						<span>Disable</span>
@@ -105,7 +101,7 @@ function PersonMenu({
 					</span>
 				</DropdownMenuItem>
 			)}
-		</DropdownMenu>
+		</OverflowMenu>
 	);
 }
 
@@ -240,7 +236,7 @@ export function PeoplePanel() {
 		},
 	});
 	const [failure, setFailure] = useState<ActionFailure | null>(null);
-	const [resetLink, setResetLink] = useState<ResetLink | null>(null);
+	const [resetLink, setResetLink] = useState<IssuedLink | null>(null);
 
 	if (people.isPending) {
 		return (
@@ -307,13 +303,8 @@ export function PeoplePanel() {
 	return (
 		<div className="space-y-4">
 			{failure && <ActionFailedBanner failure={failure} />}
-			<PeopleTable
-				people={people.data.people}
-				onPick={pick}
-				busy={mutation.isPending}
-			/>
 			{resetLink && (
-				<ResetLinkDialog
+				<ResetLink
 					email={resetLink.email}
 					resetUrl={resetLink.resetUrl}
 					onDone={() => {
@@ -322,6 +313,11 @@ export function PeoplePanel() {
 					}}
 				/>
 			)}
+			<PeopleTable
+				people={people.data.people}
+				onPick={pick}
+				busy={mutation.isPending}
+			/>
 		</div>
 	);
 }

@@ -14,7 +14,7 @@ import {
 	CardBody,
 	CardHeader,
 	CardTitle,
-	ConfirmDialog,
+	ConfirmAction,
 	ErrorState,
 	formatErrorMessage,
 } from "@remit/ui";
@@ -42,8 +42,6 @@ export interface CalendarFeedCardProps {
 	onDismissMinted: () => void;
 	onRetry: () => void;
 }
-
-type Pending = "none" | "rotate" | "revoke";
 
 function MintedAddress({
 	calendarName,
@@ -117,18 +115,22 @@ function MintedAddress({
 }
 
 function ActiveFeed({
+	calendarName,
 	createdAt,
 	rotatedAt,
 	isBusy,
 	onRotate,
 	onRevoke,
 }: {
+	calendarName: string;
 	createdAt: number;
 	rotatedAt: number;
 	isBusy: boolean;
 	onRotate: () => void;
 	onRevoke: () => void;
 }) {
+	const rotate = rotateFeedConfirmCopy(calendarName);
+	const revoke = revokeFeedConfirmCopy(calendarName);
 	return (
 		<div className="space-y-2">
 			<div className="flex flex-wrap items-center gap-2">
@@ -145,24 +147,25 @@ function ActiveFeed({
 				again. Replace it if you no longer know where it went.
 			</p>
 			<div className="flex flex-wrap gap-2">
-				<Button
-					variant="secondary"
-					size="sm"
-					disabled={isBusy}
-					icon={<RefreshCw className="size-3.5" />}
-					onClick={onRotate}
-				>
-					Replace address
-				</Button>
-				<Button
-					variant="danger"
-					size="sm"
-					disabled={isBusy}
-					icon={<Trash className="size-3.5" />}
-					onClick={onRevoke}
-				>
-					Stop sharing
-				</Button>
+				<ConfirmAction
+					key={rotatedAt}
+					label="Replace address"
+					icon={<RefreshCw />}
+					description={`${rotate.title} ${rotate.description}`}
+					confirmLabel="Replace address"
+					destructive
+					pending={isBusy}
+					onConfirm={onRotate}
+				/>
+				<ConfirmAction
+					label="Stop sharing"
+					icon={<Trash />}
+					description={`${revoke.title} ${revoke.description}`}
+					confirmLabel="Stop sharing"
+					destructive
+					pending={isBusy}
+					onConfirm={onRevoke}
+				/>
 			</div>
 		</div>
 	);
@@ -180,20 +183,7 @@ export function CalendarFeedCard({
 	onDismissMinted,
 	onRetry,
 }: CalendarFeedCardProps) {
-	const [pending, setPending] = useState<Pending>("none");
 	const titleId = useId();
-
-	const confirm = () => {
-		const action = pending;
-		setPending("none");
-		if (action === "rotate") onMint();
-		if (action === "revoke") onRevoke();
-	};
-
-	const copy =
-		pending === "revoke"
-			? revokeFeedConfirmCopy(calendarName)
-			: rotateFeedConfirmCopy(calendarName);
 
 	return (
 		// Named region: the settings page draws one of these per calendar, and every
@@ -247,11 +237,12 @@ export function CalendarFeedCard({
 
 				{state.status === "active" && (
 					<ActiveFeed
+						calendarName={calendarName}
 						createdAt={state.createdAt}
 						rotatedAt={state.rotatedAt}
 						isBusy={isBusy}
-						onRotate={() => setPending("rotate")}
-						onRevoke={() => setPending("revoke")}
+						onRotate={onMint}
+						onRevoke={onRevoke}
 					/>
 				)}
 
@@ -274,16 +265,6 @@ export function CalendarFeedCard({
 					/>
 				)}
 			</CardBody>
-
-			<ConfirmDialog
-				isOpen={pending !== "none"}
-				title={copy.title}
-				description={copy.description}
-				confirmLabel={pending === "revoke" ? "Stop sharing" : "Replace address"}
-				destructive
-				onConfirm={confirm}
-				onCancel={() => setPending("none")}
-			/>
 		</Card>
 	);
 }

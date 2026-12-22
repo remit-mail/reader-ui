@@ -8,7 +8,7 @@ import { ClassificationValueSource } from "@remit/domain-enums";
 import {
 	Banner,
 	Button,
-	ConfirmDialog,
+	ConfirmAction,
 	Input,
 	PasswordInput,
 	Select,
@@ -460,7 +460,6 @@ export function ProviderCard({
 		() => draftFromSettings(settings).presetId,
 	);
 	const clear = useClearClassification();
-	const [confirmClear, setConfirmClear] = useState(false);
 	const [cleared, setCleared] = useState(0);
 	const [clearFailure, setClearFailure] =
 		useState<ClassificationFailure | null>(null);
@@ -475,12 +474,10 @@ export function ProviderCard({
 			{},
 			{
 				onSuccess: (response) => {
-					setConfirmClear(false);
 					setPresetId(draftFromSettings(response.classification).presetId);
 					setCleared((count) => count + 1);
 				},
 				onError: (error) => {
-					setConfirmClear(false);
 					setClearFailure({
 						title: "The provider settings were not cleared",
 						error,
@@ -492,18 +489,23 @@ export function ProviderCard({
 
 	return (
 		<section className="space-y-4">
-			<div className="flex min-h-11 items-center gap-3">
+			<div className="flex min-h-11 flex-wrap items-center gap-3">
 				<h2 className="flex-1 text-xs font-semibold uppercase tracking-wider text-faint">
 					Provider
 				</h2>
 				{hasSavedProvider(settings) && (
-					<Button
-						variant="secondary"
-						className="min-h-11"
-						onClick={() => setConfirmClear(true)}
-					>
-						Clear
-					</Button>
+					<ConfirmAction
+						label="Clear"
+						description={
+							enabled
+								? "Clear the provider settings? Classification is on. Clearing the provider switches it off, and new mail goes back to built-in rules. Every field returns to the deployment default."
+								: "Clear the provider settings? Clearing the provider returns every field to the deployment default."
+						}
+						confirmLabel="Clear"
+						destructive
+						pending={clear.isPending}
+						onConfirm={onClear}
+					/>
 				)}
 			</div>
 			{clearFailure && <FailureBanner failure={clearFailure} />}
@@ -559,20 +561,6 @@ export function ProviderCard({
 					onAnnounce={onAnnounce}
 				/>
 			)}
-			<ConfirmDialog
-				isOpen={confirmClear}
-				title="Clear the provider settings?"
-				description={
-					enabled
-						? "Classification is on. Clearing the provider switches it off, and new mail goes back to built-in rules. Every field returns to the deployment default."
-						: "Clearing the provider returns every field to the deployment default."
-				}
-				confirmLabel="Clear"
-				destructive
-				isBusy={clear.isPending}
-				onConfirm={onClear}
-				onCancel={() => setConfirmClear(false)}
-			/>
 		</section>
 	);
 }

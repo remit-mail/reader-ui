@@ -5,7 +5,7 @@ import {
 	type ComposeBodyMode,
 	ComposeModeToggle,
 } from "./compose-mode-toggle.js";
-import { ConfirmDialog } from "./confirm-dialog.js";
+import { ConfirmPrompt } from "./confirm-prompt.js";
 import { PlainTextEditor } from "./plain-text-editor.js";
 import { markdownToHtml } from "./rich-text-document.js";
 import { RichTextEditor } from "./rich-text-editor.js";
@@ -224,7 +224,7 @@ export const ComposeBody = ({
 					inlineImages={inlineImages}
 				/>
 			)}
-			<ConfirmDialog
+			<ConfirmPrompt
 				isOpen={confirming}
 				title="Switch to plain text?"
 				description="Formatting becomes Markdown. Bold keeps its asterisks, a table becomes rows of pipes, and that text is what the recipient gets. No formatted version is sent alongside it."

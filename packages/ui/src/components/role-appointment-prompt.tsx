@@ -1,13 +1,13 @@
 import { useEffect, useRef } from "react";
-import { LoaderCircle, TriangleAlert } from "../icons.js";
+import { LoaderCircle } from "../icons.js";
 import type { FolderTreeNode } from "../lib/folder-tree.js";
 import { Banner } from "./banner.js";
 import { Button } from "./button.js";
-import { Dialog } from "./dialog.js";
 import {
 	FolderTreePicker,
 	type FolderTreePickerProps,
 } from "./folder-tree-picker.js";
+import { SidePanel } from "./side-panel.js";
 
 /** Why the action was refused. Never re-derived from live state while open. */
 export type PromptReason = "none" | "stale" | "unconfirmed";
@@ -204,7 +204,7 @@ export interface RoleAppointmentPromptProps {
 }
 
 /**
- * The refused action's own dialog: it says what stopped and that nothing
+ * The refused action's own panel: it says what stopped and that nothing
  * changed, offers the account's real folders with their counts, and completes
  * the original action from the same confirm that appoints the folder.
  *
@@ -233,7 +233,7 @@ export const RoleAppointmentPrompt = ({
 	const pendingRef = useRef<HTMLDivElement>(null);
 	const pending = phase.kind === "appointing" || phase.kind === "acting";
 
-	// Escape must not unmount a dialog whose write has already left. Dialog
+	// Escape must not unmount a panel whose write has already left. The panel
 	// yields Escape to `[data-escape-owner]`, which only holds while the focus
 	// is inside it — so the pending body takes the focus the footer gave up.
 	useEffect(() => {
@@ -256,12 +256,12 @@ export const RoleAppointmentPrompt = ({
 	if (pending) {
 		const words = pendingCopy(phase, action, selected?.label ?? "", inPlace);
 		return (
-			<Dialog open={open} onClose={() => {}} title={copy.title}>
+			<SidePanel open onClose={() => {}} title={copy.title}>
 				<div
 					ref={pendingRef}
 					data-escape-owner
 					tabIndex={-1}
-					className="flex flex-col items-center gap-3 px-5 py-10 text-center outline-none"
+					className="flex flex-col gap-2 pt-4 outline-none"
 				>
 					<LoaderCircle className="size-8 animate-spin text-link" />
 					<p className="text-dense font-medium text-foreground">
@@ -275,72 +275,61 @@ export const RoleAppointmentPrompt = ({
 						{words.status}
 					</p>
 				</div>
-			</Dialog>
+			</SidePanel>
 		);
 	}
 
 	return (
-		<Dialog open={open} onClose={onCancel} title={copy.title}>
-			{/* No header dismiss: the footer's Cancel is the way out, which leaves
-			    the picker's filter field as the dialog's first focusable — initial
-			    focus belongs there, never on a confirm that erases mail. */}
-			<header className="flex items-center gap-2 border-b border-border px-5 py-3">
-				<TriangleAlert
-					className={`size-4 shrink-0 ${expunges ? "text-destructive" : "text-warning"}`}
-				/>
-				<span className="flex-1 text-dense font-semibold text-foreground">
-					{copy.title}
-				</span>
-			</header>
-			<div className="flex max-h-[70vh] flex-col">
-				<div className="space-y-1 px-5 py-4">
-					<p className="text-dense text-muted-foreground">{copy.description}</p>
-					{accountEmail && <p className="text-xs text-faint">{accountEmail}</p>}
-				</div>
+		<SidePanel
+			open
+			onClose={onCancel}
+			title={copy.title}
+			description={copy.description}
+			fill
+		>
+			<div className="flex flex-col gap-3 px-6 pb-3">
+				{accountEmail && <p className="text-xs text-faint">{accountEmail}</p>}
 				{phase.kind === "appoint-failed" && (
-					<div className="px-5 pb-3">
-						<Banner tone="danger" variant="soft">
-							{phase.message}
-						</Banner>
-					</div>
+					<Banner tone="danger" variant="soft">
+						{phase.message}
+					</Banner>
 				)}
-				<p className="px-5 pb-2 text-dense text-muted-foreground">
-					{copy.pickerPrompt}
-				</p>
-				<div className="flex h-[26rem] min-h-0 flex-1 overflow-hidden">
-					<FolderTreePicker
-						folders={folders}
-						selectedId={selectedId}
-						delimiter={delimiter}
-						onSelect={onSelect}
-						onCreateFolder={reason === "none" ? onCreateFolder : undefined}
-						onCancel={onCancel}
-						labels={{
-							treeAriaLabel: "Folders on this account",
-							optionLabel: (folder) =>
-								`Set ${folder.label}${
-									folder.messageCount === undefined
-										? ""
-										: `, ${folder.messageCount} messages`
-								}, as Trash`,
-						}}
-					/>
-				</div>
+				<p className="text-sm">{copy.pickerPrompt}</p>
 			</div>
-			<footer className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
-				<Button variant="secondary" size="sm" onClick={onCancel}>
+			{/* The picker's filter comes first, so the focus starts there and never
+			    on a confirm that erases mail. */}
+			<div className="flex min-h-0 flex-1 overflow-hidden px-3">
+				<FolderTreePicker
+					folders={folders}
+					selectedId={selectedId}
+					delimiter={delimiter}
+					onSelect={onSelect}
+					onCreateFolder={reason === "none" ? onCreateFolder : undefined}
+					onCancel={onCancel}
+					labels={{
+						treeAriaLabel: "Folders on this account",
+						optionLabel: (folder) =>
+							`Set ${folder.label}${
+								folder.messageCount === undefined
+									? ""
+									: `, ${folder.messageCount} messages`
+							}, as Trash`,
+					}}
+				/>
+			</div>
+			<div className="flex flex-wrap gap-2 px-6 py-4">
+				<Button variant="secondary" onClick={onCancel}>
 					{copy.cancelLabel}
 				</Button>
 				{selected && (
 					<Button
 						variant={expunges ? "danger" : "primary"}
-						size="sm"
 						onClick={() => onConfirm(selected.id)}
 					>
 						<span className="truncate">{copy.confirmLabel}</span>
 					</Button>
 				)}
-			</footer>
-		</Dialog>
+			</div>
+		</SidePanel>
 	);
 };

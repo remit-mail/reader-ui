@@ -29,7 +29,7 @@ function isTabbable(element: HTMLElement): boolean {
  * behind that dialog's backdrop in the cycle — Tab walks onto buttons no
  * pointer can reach, which is the bug the trap exists to prevent (#747).
  */
-function tabRing(container: HTMLElement): HTMLElement[] {
+export function tabRing(container: HTMLElement): HTMLElement[] {
 	const nested = container.querySelectorAll<HTMLElement>(
 		'[role="dialog"][aria-modal="true"]',
 	);
