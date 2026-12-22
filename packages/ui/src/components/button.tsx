@@ -20,11 +20,11 @@ const base =
 	"inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-surface disabled:opacity-50 disabled:pointer-events-none";
 
 const variants: Record<Variant, string> = {
-	primary: "bg-accent text-accent-fg hover:bg-accent-hover",
+	primary: "bg-primary text-primary-foreground hover:bg-primary/90",
 	secondary:
 		"bg-surface text-fg border border-line hover:bg-surface-sunken hover:border-line-strong",
 	ghost: "text-fg-muted hover:bg-surface-sunken hover:text-fg",
-	danger: "bg-danger text-accent-fg hover:opacity-90",
+	danger: "bg-danger text-primary-foreground hover:opacity-90",
 };
 
 const sizes: Record<Size, string> = {
@@ -78,7 +78,7 @@ export interface ButtonLinkProps
 
 /**
  * An anchor that carries the button styling — same base, so it keeps the
- * focus-visible ring a hand-rolled `<a className="bg-accent …">` drops.
+ * focus-visible ring a hand-rolled `<a className="bg-primary …">` drops.
  */
 export function ButtonLink({
 	variant = "primary",

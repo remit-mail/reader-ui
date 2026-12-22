@@ -352,7 +352,7 @@ export function AgendaFlow({
 					{monthLabel(visibleDate)}
 				</span>
 				{visibleDate === today && (
-					<span className="rounded-full bg-accent-soft px-1.5 text-2xs font-medium text-accent">
+					<span className="rounded-full tint [--c:var(--fabric-primary)] px-1.5 text-2xs font-medium">
 						Today
 					</span>
 				)}
@@ -423,7 +423,7 @@ function CapEdge({
 			onClick={onLoad}
 			data-testid={testId}
 			className={cn(
-				"flex w-full items-center justify-center gap-2 border-y border-dashed border-line bg-surface-sunken px-row-inset text-xs font-medium text-fg-muted outline-none transition-colors hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-ring",
+				"flex w-full items-center justify-center gap-2 border-y border-dashed border-line bg-surface-sunken px-row-inset text-xs font-medium text-fg-muted outline-none transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring",
 				touch ? "min-h-14 py-3" : "py-2",
 			)}
 		>
@@ -553,11 +553,11 @@ function EmptyRun({
 				})
 			}
 			className={cn(
-				"flex w-full items-center gap-3 border-y border-dashed border-line bg-surface-sunken px-row-inset text-left outline-none transition-colors hover:border-accent focus-visible:ring-2 focus-visible:ring-ring",
+				"flex w-full items-center gap-3 border-y border-dashed border-line bg-surface-sunken px-row-inset text-left outline-none transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-ring",
 				touch ? "min-h-14 py-3" : "py-2",
 			)}
 		>
-			<CalendarOff className="size-4 shrink-0 text-accent" />
+			<CalendarOff className="size-4 shrink-0 text-primary" />
 			<span className="text-sm font-medium text-fg">
 				{formatRunLabel(from, to)}
 			</span>
@@ -582,7 +582,7 @@ function PendingDay({ day, today }: { day: CalendarDay; today: string }) {
 			data-testid={`agenda-day-pending-${day.date}`}
 			className={cn(
 				"border-b border-line",
-				isToday && "border-l-2 border-l-accent bg-accent-soft/20",
+				isToday && "border-l-2 border-l-primary bg-primary/5",
 			)}
 		>
 			<header className="flex h-section-row items-center gap-3 px-row-inset">
@@ -590,7 +590,7 @@ function PendingDay({ day, today }: { day: CalendarDay; today: string }) {
 					<span
 						className={cn(
 							"text-lg font-semibold tabular-nums",
-							isToday ? "text-accent" : "text-fg",
+							isToday ? "text-primary" : "text-fg",
 						)}
 					>
 						{day.dayNumber}
@@ -634,7 +634,7 @@ function DotsDay({
 		<div
 			className={cn(
 				"flex h-8 items-center gap-2 border-b border-line px-row-inset",
-				isToday && "bg-accent-soft/30",
+				isToday && "bg-primary/5",
 			)}
 		>
 			<button
@@ -642,7 +642,7 @@ function DotsDay({
 				onClick={() => onZoomDay(day.date)}
 				className={cn(
 					"w-16 shrink-0 rounded-sm text-left text-xs tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
-					isToday ? "font-semibold text-accent" : "text-fg-muted",
+					isToday ? "font-semibold text-primary" : "text-fg-muted",
 				)}
 			>
 				{day.weekdayLabel} {day.dayNumber}
@@ -782,7 +782,7 @@ function DayBlock({
 		<section
 			className={cn(
 				"border-b border-line",
-				isToday && "border-l-2 border-l-accent bg-accent-soft/20",
+				isToday && "border-l-2 border-l-primary bg-primary/5",
 			)}
 		>
 			<header className="flex h-section-row items-center gap-3 px-row-inset">
@@ -790,7 +790,7 @@ function DayBlock({
 					<span
 						className={cn(
 							"text-lg font-semibold tabular-nums",
-							isToday ? "text-accent" : "text-fg",
+							isToday ? "text-primary" : "text-fg",
 						)}
 					>
 						{day.dayNumber}
@@ -906,7 +906,7 @@ function ClearDayLine({
 				})
 			}
 			className={cn(
-				"mx-row-inset flex items-center gap-2 rounded-md border border-dashed border-line px-2 text-left text-xs text-fg-muted outline-none transition-colors hover:border-accent hover:text-accent focus-visible:ring-2 focus-visible:ring-ring",
+				"mx-row-inset flex items-center gap-2 rounded-md border border-dashed border-line px-2 text-left text-xs text-fg-muted outline-none transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring",
 				touch ? "min-h-11" : "h-8",
 			)}
 		>
@@ -933,7 +933,7 @@ function FreeBand({
 				"ml-16 mr-row-inset flex items-center gap-2 rounded-md border border-dashed text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
 				touch ? "min-h-11 px-3" : "h-7 px-2",
 				long
-					? "border-accent-2 bg-accent-2-soft/40 text-accent-2 hover:bg-accent-2-soft"
+					? "border-link bg-link/5 text-link hover:tint [--c:var(--fabric-accent)]"
 					: "border-line text-fg-subtle hover:border-line-strong hover:text-fg-muted",
 			)}
 		>

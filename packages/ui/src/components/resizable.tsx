@@ -14,7 +14,7 @@ import { cn } from "../lib/cn.js";
 /* web client (react-resizable-panels), restyled on the design        */
 /* tokens. The drag handle IS the hairline: a 1px --line divider with */
 /* an invisible 6px hit area centered on it; it lifts to              */
-/* --line-strong on hover and --accent while dragging.                */
+/* --line-strong on hover and --primary while dragging.               */
 /* ------------------------------------------------------------------ */
 
 export function ResizablePanelGroup({ className, ...props }: PanelGroupProps) {
@@ -42,10 +42,10 @@ export function ResizableHandle({
 				"relative w-px shrink-0 bg-line transition-colors cursor-col-resize",
 				// invisible ~6px hit area centered on the line
 				"after:absolute after:inset-y-0 after:left-1/2 after:w-1.5 after:-translate-x-1/2",
-				// affordance: hairline lifts on hover, accent while dragging
+				// affordance: hairline lifts on hover, primary while dragging
 				"data-[resize-handle-state=hover]:bg-line-strong",
-				"data-[resize-handle-state=drag]:bg-accent",
-				"focus-visible:outline-none focus-visible:bg-accent",
+				"data-[resize-handle-state=drag]:bg-primary",
+				"focus-visible:outline-none focus-visible:bg-primary",
 				className,
 			)}
 			{...props}

@@ -851,7 +851,7 @@ export function CalendarTimeGrid({
 		<div
 			data-lifted-event=""
 			className={cn(
-				"pointer-events-none absolute inset-0 z-30 flex flex-col overflow-hidden rounded-sm border-2 border-accent bg-accent-soft px-1.5 py-0.5 text-xs text-fg shadow-lg",
+				"pointer-events-none absolute inset-0 z-30 flex flex-col overflow-hidden rounded-sm border-2 border-primary tint [--c:var(--fabric-primary)] px-1.5 py-0.5 text-xs text-fg shadow-lg",
 				invalid && "border-dashed opacity-60",
 			)}
 		>
@@ -871,7 +871,7 @@ export function CalendarTimeGrid({
 					"pointer-events-auto absolute z-20 flex flex-col overflow-hidden rounded-sm px-1.5 py-0.5 text-xs shadow-md",
 					draft.tone === "draft"
 						? cn("border-2 border-dashed bg-surface/90", hue.border, hue.text)
-						: "bg-accent text-accent-fg",
+						: "bg-primary text-primary-foreground",
 					extra,
 				)}
 			>
@@ -900,7 +900,7 @@ export function CalendarTimeGrid({
 			{touch && (
 				<span
 					className={cn(
-						"absolute size-3 rounded-full border-2 border-accent bg-surface",
+						"absolute size-3 rounded-full border-2 border-primary bg-surface",
 						edge === "start"
 							? "top-0 left-3 -translate-y-1/2"
 							: "right-3 bottom-0 translate-y-1/2",
@@ -964,7 +964,7 @@ export function CalendarTimeGrid({
 								<span
 									className={cn(
 										"text-2xs font-medium uppercase tracking-wider",
-										isToday ? "text-accent" : "text-fg-subtle",
+										isToday ? "text-primary" : "text-fg-subtle",
 									)}
 								>
 									{dayLabel(date, { weekday: "short" })}
@@ -982,7 +982,7 @@ export function CalendarTimeGrid({
 									className={cn(
 										"flex size-9 items-center justify-center rounded-full text-xl tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
 										isToday
-											? "bg-accent text-accent-fg"
+											? "bg-primary text-primary-foreground"
 											: "text-fg hover:bg-surface-sunken",
 									)}
 								>

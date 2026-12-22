@@ -13,7 +13,7 @@ export interface BannerProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const framedTones: Record<BannerTone, string> = {
-	info: "bg-accent-2/15 text-accent-2 border-accent-2/40",
+	info: "bg-link/15 text-link border-link/40",
 	success: "bg-positive/15 text-positive border-positive/40",
 	warning: "bg-warning/15 text-warning border-warning/40",
 	danger: "bg-danger/15 text-danger border-danger/40",

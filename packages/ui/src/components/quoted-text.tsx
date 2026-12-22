@@ -48,7 +48,7 @@ export const QuotedText = ({
 				{attribution ? `${attribution} wrote:` : "Show quoted text"}
 			</button>
 			{isExpanded && (
-				<blockquote className="mt-2 pl-3 border-l-2 border-fg-subtle/30 text-sm text-fg-muted [&_a]:text-accent [&_a]:underline [&_blockquote]:pl-3 [&_blockquote]:border-l-2 [&_blockquote]:border-fg-subtle/30">
+				<blockquote className="mt-2 pl-3 border-l-2 border-fg-subtle/30 text-sm text-fg-muted [&_a]:text-primary [&_a]:underline [&_blockquote]:pl-3 [&_blockquote]:border-l-2 [&_blockquote]:border-fg-subtle/30">
 					{html ? (
 						// biome-ignore lint/security/noDangerouslySetInnerHtml: rendering sanitized HTML via email-sanitizer
 						<div dangerouslySetInnerHTML={{ __html: html }} />

@@ -125,7 +125,7 @@ export function CalendarEventSidebar({
 					onChange={(event) =>
 						onChange({ ...draft, title: event.target.value })
 					}
-					className="border-b-2 border-line bg-transparent pb-1 text-xl text-fg outline-none placeholder:text-fg-subtle focus:border-accent"
+					className="border-b-2 border-line bg-transparent pb-1 text-xl text-fg outline-none placeholder:text-fg-subtle focus:border-primary"
 				/>
 				<EventWhenField draft={draft} onChange={onChange} touch={touch} />
 				<EventField label="Time zone">
@@ -253,7 +253,7 @@ export function CalendarEventSidebar({
 						type="submit"
 						disabled={saving || backwards || blocked}
 						className={cn(
-							"rounded-md bg-accent px-5 text-sm font-medium text-accent-fg hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+							"rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
 							touch ? "min-h-11" : "h-9",
 						)}
 					>

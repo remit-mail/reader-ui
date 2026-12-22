@@ -41,7 +41,7 @@ export const richTextTheme: EditorThemeClasses = {
 	},
 	hr: "my-3 border-t border-line",
 	image: "inline-block h-auto max-w-full align-bottom",
-	link: "text-accent underline",
+	link: "text-primary underline",
 	list: {
 		listitem: "ml-2",
 		nested: { listitem: "list-none" },

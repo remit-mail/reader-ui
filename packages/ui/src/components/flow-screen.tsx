@@ -28,7 +28,7 @@ export function FlowStepRail({ count, activeStep }: FlowStepRailProps) {
 					<span
 						className={cn(
 							"h-1 flex-1 rounded-full transition-colors",
-							i <= activeStep ? "bg-accent" : "bg-surface-sunken",
+							i <= activeStep ? "bg-primary" : "bg-surface-sunken",
 						)}
 						aria-current={i === activeStep ? "step" : undefined}
 					/>

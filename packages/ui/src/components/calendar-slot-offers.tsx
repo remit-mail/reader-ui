@@ -54,7 +54,7 @@ export function CalendarSlotOffers({
 							"shrink-0 rounded-md border px-2 text-xs tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
 							touch ? "min-h-11 px-3" : "h-7",
 							on
-								? "border-accent bg-accent-soft font-semibold text-accent"
+								? "border-primary tint [--c:var(--fabric-primary)] font-semibold"
 								: "border-line bg-surface text-fg-muted hover:border-line-strong hover:text-fg",
 						)}
 					>

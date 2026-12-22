@@ -163,7 +163,7 @@ export function SwipeableRow({
 				className={cn(
 					"inline-flex size-7 shrink-0 items-center justify-center rounded-full border",
 					checked
-						? "border-accent bg-accent text-accent-fg"
+						? "border-primary bg-primary text-primary-foreground"
 						: "border-line-strong bg-canvas",
 				)}
 			>
@@ -174,7 +174,7 @@ export function SwipeableRow({
 	) : (
 		<>
 			{unread && (
-				<span className="absolute left-1.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-accent" />
+				<span className="absolute left-1.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-primary" />
 			)}
 			{/*
 			 * Tappable, focusable entry point into selection mode — long-press is
@@ -217,7 +217,7 @@ export function SwipeableRow({
 					type="button"
 					onClick={() => onAct("leading")}
 					aria-label={thread.isRead ? "Mark as unread" : "Mark as read"}
-					className="absolute inset-y-0 left-0 flex items-center justify-start bg-accent-2 px-6 text-accent-fg"
+					className="absolute inset-y-0 left-0 flex items-center justify-start bg-link px-6 text-primary-foreground"
 				>
 					{thread.isRead ? (
 						<Mail className="size-6" />

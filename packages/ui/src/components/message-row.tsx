@@ -47,13 +47,13 @@ export const compactRowClass = ({
 		"relative flex h-8 w-full items-center gap-2 px-row-inset text-left",
 		ROW_FOCUS_RING,
 		active
-			? "bg-accent-2-soft"
+			? "tint [--c:var(--fabric-accent)]"
 			: focused
 				? "bg-surface-sunken"
 				: "hover:bg-surface-sunken",
 		focused &&
 			!active &&
-			"before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-accent-2",
+			"before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-link",
 	);
 
 /**
@@ -72,13 +72,13 @@ export const comfortableRowClass = ({
 		"relative flex w-full items-start gap-3 py-2 pl-5 pr-row-inset text-left transition-colors",
 		ROW_FOCUS_RING,
 		active
-			? "bg-accent-2-soft"
+			? "tint [--c:var(--fabric-accent)]"
 			: focused
 				? "bg-surface-sunken"
 				: "hover:bg-surface-sunken",
 		focused &&
 			!active &&
-			"before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-accent-2",
+			"before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-link",
 	);
 
 /**
@@ -107,7 +107,7 @@ export function CompactRowBody({ thread }: { thread: ThreadRowData }) {
 				) : thread.starred ? (
 					<Star className="size-3 fill-warning text-warning" />
 				) : unread ? (
-					<span className="size-1.5 rounded-full bg-accent" />
+					<span className="size-1.5 rounded-full bg-primary" />
 				) : null}
 			</span>
 			<span
@@ -198,7 +198,7 @@ export function ComfortableRowTextContent({
 					)}
 				>
 					{thread.trust === "vip" && (
-						<span className="size-1.5 shrink-0 rounded-full bg-accent-2" />
+						<span className="size-1.5 shrink-0 rounded-full bg-link" />
 					)}
 					<span className="truncate">{thread.fromName}</span>
 					{thread.messageCount != null && thread.messageCount > 1 && (
@@ -328,7 +328,7 @@ export function ComfortableRowLeading({
 					"absolute inset-0 size-7 items-center justify-center rounded-full border transition-opacity",
 					alwaysVisible ? "flex" : "hidden sm:flex",
 					checked
-						? "bg-accent border-accent text-accent-fg opacity-100"
+						? "bg-primary border-primary text-primary-foreground opacity-100"
 						: alwaysVisible
 							? "border-fg-subtle/40 bg-canvas opacity-100"
 							: "border-fg-subtle/40 bg-canvas opacity-0 group-hover:opacity-100",
@@ -361,7 +361,7 @@ export function ComfortableRowBody({
 	return (
 		<>
 			{unread && (
-				<span className="absolute left-1.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-accent" />
+				<span className="absolute left-1.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-primary" />
 			)}
 			<ComfortableRowLeading thread={thread} selection={selection} />
 			<ComfortableRowTextContent

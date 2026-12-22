@@ -30,7 +30,7 @@ const icons: Record<CalendarParseMethod, typeof FileText> = {
 
 const tones: Record<CalendarParseMethod, string> = {
 	ics: "border-positive/50 text-positive",
-	markup: "border-accent-2/50 text-accent-2",
+	markup: "border-link/50 text-link",
 	pattern: "border-warning/50 text-warning",
 };
 

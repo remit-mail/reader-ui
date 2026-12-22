@@ -24,7 +24,7 @@ export interface OutboxRowProps {
 }
 
 const tintForStatus = (status: OutboxStatus, selected?: boolean): string => {
-	if (selected) return "bg-accent-2-soft";
+	if (selected) return "tint [--c:var(--fabric-accent)]";
 	if (status === "failed") return "bg-danger-soft";
 	if (status === "blocked" || status === "unfiled") return "bg-warning/10";
 	return "";

@@ -21,7 +21,7 @@ export const AddressTag = ({
 }: AddressTagProps) => (
 	<span
 		className={cn(
-			"inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent-2-soft text-sm max-w-[200px]",
+			"inline-flex items-center gap-1 px-2 py-0.5 rounded-full tint [--c:var(--fabric-accent)] text-sm max-w-[200px]",
 			className,
 		)}
 	>

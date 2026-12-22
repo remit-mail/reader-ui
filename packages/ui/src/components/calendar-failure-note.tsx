@@ -36,7 +36,7 @@ export function CalendarFailureNote({
 							href={reportHref}
 							target="_blank"
 							rel="noreferrer"
-							className="font-medium text-accent hover:underline"
+							className="font-medium text-primary hover:underline"
 						>
 							Report an issue
 						</a>

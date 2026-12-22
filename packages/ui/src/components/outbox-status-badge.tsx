@@ -28,7 +28,7 @@ export const outboxStatusConfig: Record<OutboxStatus, StatusConfig> = {
 	sending: {
 		icon: LoaderCircle,
 		label: "Sending…",
-		className: "text-accent-2",
+		className: "text-link",
 		spin: true,
 	},
 	sent: { icon: CircleCheckBig, label: "Sent", className: "text-positive" },

@@ -40,7 +40,7 @@ export function CalendarFailureBlock({
 					href={failure.reportHref}
 					target="_blank"
 					rel="noreferrer"
-					className="text-sm font-medium text-accent hover:underline"
+					className="text-sm font-medium text-primary hover:underline"
 				>
 					Report an issue
 				</a>

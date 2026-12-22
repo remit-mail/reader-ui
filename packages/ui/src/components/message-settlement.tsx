@@ -120,7 +120,7 @@ export function MessageSettlementNotice({
 							type="button"
 							onClick={onRetry}
 							disabled={retryPending}
-							className="font-medium text-accent hover:underline disabled:opacity-50"
+							className="font-medium text-primary hover:underline disabled:opacity-50"
 						>
 							{retryPending ? copy.retryPendingLabel : copy.retryLabel}
 						</button>
@@ -130,7 +130,7 @@ export function MessageSettlementNotice({
 							href={reportHref}
 							target="_blank"
 							rel="noreferrer"
-							className="font-medium text-accent hover:underline"
+							className="font-medium text-primary hover:underline"
 						>
 							Report an issue
 						</a>

@@ -295,7 +295,7 @@ export function CalendarReplyRow({
 						className={cn(
 							"h-8 rounded-full border px-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
 							current === answer
-								? "border-accent bg-accent text-accent-fg"
+								? "border-primary bg-primary text-primary-foreground"
 								: "border-line hover:bg-surface-sunken",
 						)}
 					>
@@ -345,7 +345,7 @@ export function CalendarInvitationsNotSent({
 				href={reportHref}
 				target="_blank"
 				rel="noreferrer"
-				className="font-medium text-accent hover:underline"
+				className="font-medium text-primary hover:underline"
 			>
 				Report an issue
 			</a>

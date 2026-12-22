@@ -134,7 +134,7 @@ export function MobileReadingPane({
 						title="Intelligence"
 						className={cn(
 							"shrink-0",
-							isOpen && "bg-accent-2-soft text-accent-2",
+							isOpen && "tint [--c:var(--fabric-accent)]",
 						)}
 					/>
 				)}

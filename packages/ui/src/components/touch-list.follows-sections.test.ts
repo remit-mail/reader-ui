@@ -58,7 +58,7 @@ const render = (sections: ThreadSection[], initialPeek?: SwipePeek) => {
 
 /** The unread dot each row draws while it is unread, and only then. */
 const unreadRows = () =>
-	container.querySelectorAll("span.rounded-full.bg-accent").length;
+	container.querySelectorAll("span.rounded-full.bg-primary").length;
 
 const click = (label: string) => {
 	const button = container.querySelector(`button[aria-label="${label}"]`);

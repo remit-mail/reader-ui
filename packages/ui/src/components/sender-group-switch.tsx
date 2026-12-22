@@ -42,7 +42,7 @@ export function SenderGroupSwitch<T extends string>({
 						className={cn(
 							"flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-left text-sm transition-colors lg:min-h-0 lg:px-2 lg:py-1",
 							selected
-								? "bg-accent-2-soft font-medium text-accent-2"
+								? "tint [--c:var(--fabric-accent)] font-medium"
 								: "text-fg-muted hover:bg-surface-sunken hover:text-fg",
 						)}
 					>
@@ -50,7 +50,7 @@ export function SenderGroupSwitch<T extends string>({
 						<span
 							className={cn(
 								"text-2xs tabular-nums",
-								selected ? "text-accent-2" : "text-fg-subtle",
+								selected ? "text-link" : "text-fg-subtle",
 							)}
 						>
 							{option.count ?? "—"}

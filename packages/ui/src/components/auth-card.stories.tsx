@@ -23,7 +23,7 @@ const SampleForm = () => (
 				<span className="block text-sm font-medium text-fg">Password</span>
 				<div className="h-9 rounded-md border border-line bg-surface" />
 			</div>
-			<div className="h-9 rounded-md bg-accent" />
+			<div className="h-9 rounded-md bg-primary" />
 		</div>
 		<AuthFooter />
 	</div>

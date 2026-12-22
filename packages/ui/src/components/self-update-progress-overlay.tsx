@@ -81,7 +81,7 @@ export function SelfUpdateProgressOverlay({
 								<Check className="size-4 shrink-0 text-positive" aria-hidden />
 							) : active ? (
 								<LoaderCircle
-									className="size-4 shrink-0 animate-spin text-accent-2"
+									className="size-4 shrink-0 animate-spin text-link"
 									aria-hidden
 								/>
 							) : (

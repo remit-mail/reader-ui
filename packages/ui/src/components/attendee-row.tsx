@@ -114,7 +114,7 @@ export function AttendeeRow({
 			className={cn(
 				"flex w-full items-center gap-2.5 rounded-md px-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
 				touch ? "min-h-11" : "min-h-9",
-				active ? "bg-accent-2-soft" : "hover:bg-surface-sunken",
+				active ? "tint [--c:var(--fabric-accent)]" : "hover:bg-surface-sunken",
 				className,
 			)}
 		>

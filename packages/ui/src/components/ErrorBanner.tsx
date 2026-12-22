@@ -47,9 +47,9 @@ const SEVERITY_STYLES: Record<
 		title: "text-warning",
 	},
 	info: {
-		container: "border-accent-2/50 bg-accent-2-soft",
-		icon: "text-accent-2",
-		title: "text-accent-2",
+		container: "border-link/50 tint [--c:var(--fabric-accent)]",
+		icon: "text-link",
+		title: "text-link",
 	},
 };
 
@@ -125,7 +125,7 @@ export const ErrorBanner = ({
 									href={action.href}
 									target="_blank"
 									rel="noopener noreferrer"
-									className="inline-flex min-h-11 items-center text-xs font-medium text-accent-2 underline underline-offset-2"
+									className="inline-flex min-h-11 items-center text-xs font-medium text-link underline underline-offset-2"
 								>
 									{action.label}
 								</a>

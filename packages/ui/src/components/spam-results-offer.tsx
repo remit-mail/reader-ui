@@ -67,7 +67,7 @@ export function SpamResultsOffer({
 					variant="ghost"
 					size="sm"
 					onClick={onScopeToSpam}
-					className="shrink-0 text-accent"
+					className="shrink-0 text-primary"
 				>
 					Go to Spam
 				</Button>

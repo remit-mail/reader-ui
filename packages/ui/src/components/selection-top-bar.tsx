@@ -143,7 +143,7 @@ function SelectAllToggle({
 			indeterminate={selectAll.indeterminate}
 			onChange={selectAll.onChange}
 			label={
-				<span className="font-medium text-accent">
+				<span className="font-medium text-primary">
 					{selectAll.checked && selecting ? "Deselect all" : "Select all"}
 				</span>
 			}

@@ -279,7 +279,7 @@ export function CalendarGrid({
 				dayHeaderClass={(info) =>
 					cn(
 						"border-b border-line bg-surface",
-						info.isToday ? "text-accent" : "text-fg-subtle",
+						info.isToday ? "text-primary" : "text-fg-subtle",
 					)
 				}
 				dayHeaderInnerClass="px-1 py-1 text-2xs font-semibold uppercase tracking-wider"
@@ -290,11 +290,11 @@ export function CalendarGrid({
 				dayCellTopInnerClass={(info) =>
 					cn(
 						"px-1 py-0.5 text-2xs tabular-nums",
-						info.isToday ? "font-semibold text-accent" : "text-fg-muted",
+						info.isToday ? "font-semibold text-primary" : "text-fg-muted",
 					)
 				}
 				dayRowClass="border-line"
-				highlightClass="bg-accent-soft"
+				highlightClass="tint [--c:var(--fabric-primary)]"
 				moreLinkClass="rounded-sm bg-surface-sunken text-2xs font-semibold text-fg-muted hover:bg-line hover:text-fg"
 				moreLinkInnerClass="px-1 py-0.5"
 				popoverClass="rounded-lg border border-line bg-surface-raised shadow-xl shadow-black/20"

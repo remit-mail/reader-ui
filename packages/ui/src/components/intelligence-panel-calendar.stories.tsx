@@ -369,7 +369,7 @@ export const NoCalendarYet = rail(KICKOFF, organiserSender, {
 				You have no calendar yet, so there is nowhere to add this.{" "}
 				<a
 					href="#calendars"
-					className="font-medium text-accent hover:underline"
+					className="font-medium text-primary hover:underline"
 				>
 					Create a calendar
 				</a>

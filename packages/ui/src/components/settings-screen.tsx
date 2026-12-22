@@ -85,7 +85,7 @@ export function SettingsShell({
 							className={cn(
 								"flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm transition-colors lg:min-h-0",
 								item.id === activeId
-									? "bg-accent-2-soft font-medium text-accent-2"
+									? "tint [--c:var(--fabric-accent)] font-medium"
 									: "text-fg-muted hover:bg-surface hover:text-fg",
 							)}
 						>
@@ -93,7 +93,7 @@ export function SettingsShell({
 								<span
 									className={cn(
 										"shrink-0",
-										item.id === activeId ? "text-accent-2" : "text-fg-subtle",
+										item.id === activeId ? "text-link" : "text-fg-subtle",
 									)}
 								>
 									{item.icon}

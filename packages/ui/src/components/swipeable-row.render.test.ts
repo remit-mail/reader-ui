@@ -45,7 +45,7 @@ describe("SwipeableRow", () => {
 	it("reveals the toggle-read action when peeked leading", () => {
 		const unread = render("leading");
 		assert.match(unread, /aria-label="Mark as read"/);
-		assert.match(unread, /bg-accent-2/);
+		assert.match(unread, /bg-link/);
 		assert.match(unread, /translateX\(72px\)/);
 
 		const read = render("leading", { thread: { ...thread, isRead: true } });

@@ -45,7 +45,7 @@ export const NewFolderAction = ({
 				FOLDER_ROW_BASE,
 				"w-full active:bg-surface-sunken",
 				prominence === "prominent"
-					? "rounded-lg border border-line-strong border-dashed font-medium text-fg-muted hover:border-accent-2 hover:text-accent-2"
+					? "rounded-lg border border-line-strong border-dashed font-medium text-fg-muted hover:border-link hover:text-link"
 					: "text-fg-subtle hover:bg-surface-raised hover:text-fg-muted",
 			)}
 		>

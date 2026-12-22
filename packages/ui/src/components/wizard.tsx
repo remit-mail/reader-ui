@@ -43,8 +43,9 @@ function StepRail({
 							<span
 								className={cn(
 									"flex size-5 items-center justify-center rounded-full text-2xs font-semibold tabular-nums",
-									done && "bg-accent text-accent-fg",
-									active && "bg-accent-soft text-accent ring-1 ring-accent",
+									done && "bg-primary text-primary-foreground",
+									active &&
+										"tint [--c:var(--fabric-primary)] ring-1 ring-primary",
 									!done && !active && "bg-surface-sunken text-fg-subtle",
 								)}
 							>
@@ -163,12 +164,12 @@ export function ConnectorTile({
 				className={cn(
 					"flex flex-col items-start gap-2 rounded-sm border p-3 text-left transition-colors",
 					selected
-						? "border-accent-2 bg-accent-2-soft"
+						? "border-link tint [--c:var(--fabric-accent)]"
 						: "border-line bg-surface hover:border-line-strong",
 					comingSoon && "opacity-55",
 				)}
 			>
-				<span className={cn("text-fg-muted", selected && "text-accent-2")}>
+				<span className={cn("text-fg-muted", selected && "text-link")}>
 					{icon}
 				</span>
 				<span className="flex items-center gap-2">
@@ -311,16 +312,16 @@ export function CheckRow({ label, detail, state }: CheckRowProps) {
 			<span
 				className={cn(
 					"mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-2xs",
-					state === "ok" && "bg-positive text-accent-fg",
-					state === "failed" && "bg-danger text-accent-fg",
-					state === "running" && "border border-accent text-accent",
+					state === "ok" && "bg-positive text-primary-foreground",
+					state === "failed" && "bg-danger text-primary-foreground",
+					state === "running" && "border border-primary text-primary",
 					state === "pending" && "border border-line text-fg-subtle",
 				)}
 			>
 				{state === "ok" && <Check className="size-3" />}
 				{state === "failed" && "!"}
 				{state === "running" && (
-					<span className="size-2 animate-pulse rounded-full bg-accent" />
+					<span className="size-2 animate-pulse rounded-full bg-primary" />
 				)}
 			</span>
 			<div className="min-w-0">

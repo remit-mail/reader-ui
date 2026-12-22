@@ -13,7 +13,7 @@ export interface ProgressBarProps {
 }
 
 const tones: Record<BannerTone, string> = {
-	info: "bg-accent-2",
+	info: "bg-link",
 	success: "bg-positive",
 	warning: "bg-warning",
 	danger: "bg-danger",

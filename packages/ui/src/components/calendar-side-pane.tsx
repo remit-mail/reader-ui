@@ -37,7 +37,7 @@ export function CalendarSidePane({
 				onClick={onNewEvent}
 				className="flex h-12 w-fit items-center gap-3 rounded-2xl bg-surface-raised px-5 text-sm font-medium text-fg shadow-md outline-none transition-shadow hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring"
 			>
-				<Plus className="size-5 text-accent" aria-hidden="true" />
+				<Plus className="size-5 text-primary" aria-hidden="true" />
 				New event
 			</button>
 			{month}
@@ -68,7 +68,7 @@ export function NewEventSquare({
 			aria-label="New event"
 			onClick={onNewEvent}
 			className={cn(
-				"flex size-12 items-center justify-center rounded-2xl bg-surface-raised text-accent shadow-md outline-none hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring",
+				"flex size-12 items-center justify-center rounded-2xl bg-surface-raised text-primary shadow-md outline-none hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring",
 				className,
 			)}
 		>

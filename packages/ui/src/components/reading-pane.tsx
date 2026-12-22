@@ -56,7 +56,7 @@ export function CollapsedMessage({
 			<div className="relative shrink-0">
 				<Avatar name={message.fromName} email={message.fromEmail} size="md" />
 				{isUnread && (
-					<span className="absolute -top-0.5 -right-0.5 size-2 rounded-full border border-canvas bg-accent" />
+					<span className="absolute -top-0.5 -right-0.5 size-2 rounded-full border border-canvas bg-primary" />
 				)}
 			</div>
 			<span
@@ -80,7 +80,7 @@ export function CollapsedMessage({
 
 	const className = cn(
 		"group flex h-section-row w-full items-center gap-3 border-b border-line px-2 text-left transition-colors hover:bg-surface-sunken lg:px-4",
-		isFocused && "bg-surface-sunken ring-1 ring-inset ring-accent/30",
+		isFocused && "bg-surface-sunken ring-1 ring-inset ring-primary/30",
 	);
 
 	if (!onClick) {
@@ -190,7 +190,7 @@ export function ExpandedMessage({
 			<div
 				className={cn(
 					"-mx-2 -my-1 flex items-start gap-3 rounded-sm px-2 py-1",
-					isFocused && "ring-1 ring-inset ring-accent/30",
+					isFocused && "ring-1 ring-inset ring-primary/30",
 				)}
 			>
 				{/* The chevron is the disclosure control, not a picture of one: it is
@@ -234,7 +234,7 @@ export function ExpandedMessage({
 					<div className="text-sm text-fg">
 						<span className="font-semibold text-danger">Caution: </span>
 						{warning}{" "}
-						<button type="button" className="text-accent underline">
+						<button type="button" className="text-primary underline">
 							Why?
 						</button>
 					</div>

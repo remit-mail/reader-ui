@@ -47,7 +47,7 @@ export const ErrorState = ({
 					<button
 						type="button"
 						onClick={onRetry}
-						className="shrink-0 text-sm font-medium text-accent hover:underline"
+						className="shrink-0 text-sm font-medium text-primary hover:underline"
 					>
 						Retry
 					</button>

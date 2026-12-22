@@ -38,7 +38,7 @@ const variants: Record<
 			OFFSET_RING,
 		),
 		rest: "text-fg-muted hover:bg-surface hover:text-fg",
-		current: "bg-accent-2-soft font-medium text-accent-2",
+		current: "tint [--c:var(--fabric-accent)] font-medium",
 	},
 	row: {
 		base: cn(
@@ -46,15 +46,15 @@ const variants: Record<
 			INSET_RING,
 		),
 		rest: "hover:bg-surface-sunken",
-		current: "bg-accent-2-soft",
+		current: "tint [--c:var(--fabric-accent)]",
 	},
 	inline: {
 		base: cn(
 			"rounded-sm underline-offset-2 transition-colors hover:underline",
 			OFFSET_RING,
 		),
-		rest: "text-accent hover:text-accent-hover",
-		current: "font-medium text-accent",
+		rest: "text-primary hover:text-primary/90",
+		current: "font-medium text-primary",
 	},
 };
 

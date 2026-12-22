@@ -89,7 +89,7 @@ export function ComposeAttachments({
 							<button
 								type="button"
 								onClick={() => onRetry(item.key)}
-								className="text-xs font-medium text-accent hover:underline"
+								className="text-xs font-medium text-primary hover:underline"
 							>
 								Try again
 							</button>

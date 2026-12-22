@@ -178,7 +178,7 @@ export function ChoiceCard({
 				className={cn(
 					"flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors",
 					selected
-						? "border-accent bg-accent-soft"
+						? "border-primary tint [--c:var(--fabric-primary)]"
 						: "border-line bg-surface hover:bg-surface-sunken",
 					unavailable && "opacity-55",
 				)}
@@ -186,7 +186,9 @@ export function ChoiceCard({
 				<span
 					className={cn(
 						"mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border",
-						selected ? "border-accent bg-accent text-accent-fg" : "border-line",
+						selected
+							? "border-primary bg-primary text-primary-foreground"
+							: "border-line",
 					)}
 				>
 					{selected && <Check className="size-3" />}
@@ -394,7 +396,7 @@ export function MatchStepBody({
 	if (mode === "escalated") {
 		return (
 			<>
-				<div className="rounded-lg border border-accent bg-accent-soft p-3">
+				<div className="rounded-lg border border-primary tint [--c:var(--fabric-primary)] p-3">
 					<p className="text-sm font-medium text-fg">
 						{escalatedMatchLabel(escalatedScope ?? ESCALATED_SCOPE_FALLBACK)}
 					</p>
@@ -905,14 +907,14 @@ const runOutcomeOf = (props: RunStepProps): RunOutcome => ({
 
 const runIcon = (tone: RunCopy["tone"]): ReactNode => {
 	if (tone === "progress") {
-		return <LoaderCircle className="size-10 animate-spin text-accent" />;
+		return <LoaderCircle className="size-10 animate-spin text-primary" />;
 	}
 	if (tone === "warning")
 		return <TriangleAlert className="size-10 text-warning" />;
 	if (tone === "danger")
 		return <TriangleAlert className="size-10 text-danger" />;
 	return (
-		<span className="flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent">
+		<span className="flex size-12 items-center justify-center rounded-full tint [--c:var(--fabric-primary)]">
 			<Check className="size-6" />
 		</span>
 	);

@@ -278,7 +278,7 @@ export function SelfUpdateSection({
 					<SectionRow>
 						<div className="flex min-w-0 items-center gap-2">
 							<LoaderCircle
-								className="size-4 shrink-0 animate-spin text-accent-2"
+								className="size-4 shrink-0 animate-spin text-link"
 								aria-hidden
 							/>
 							<p className="text-sm text-fg-muted">

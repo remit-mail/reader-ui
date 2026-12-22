@@ -190,7 +190,7 @@ export function FilterToggle() {
 			title="Filters"
 			className={cn(
 				"flex size-6 shrink-0 items-center justify-center rounded transition-colors hover:bg-surface-sunken",
-				active ? "text-accent-2" : "text-fg-subtle hover:text-fg-muted",
+				active ? "text-link" : "text-fg-subtle hover:text-fg-muted",
 			)}
 		>
 			<ChevronDown
@@ -260,7 +260,7 @@ export function FilterSheet({
 				.map((f) => (
 					<span
 						key={f.id}
-						className="inline-flex items-center rounded-full border border-accent-2 bg-accent-2-soft px-2 py-0.5 text-2xs font-medium text-accent-2"
+						className="inline-flex items-center rounded-full border border-link tint [--c:var(--fabric-accent)] px-2 py-0.5 text-2xs font-medium"
 					>
 						{f.label}
 					</span>
@@ -286,7 +286,7 @@ export function FilterSheet({
 						className={cn(
 							"shrink-0 rounded-full transition-opacity",
 							selected
-								? "opacity-100 ring-1 ring-accent-2"
+								? "opacity-100 ring-1 ring-link"
 								: "opacity-60 hover:opacity-100",
 						)}
 					>
@@ -313,7 +313,7 @@ export function FilterSheet({
 						className={cn(
 							"shrink-0 rounded-full border px-2.5 py-0.5 text-2xs transition-colors",
 							on
-								? "border-accent-2 bg-accent-2-soft font-medium text-accent-2"
+								? "border-link tint [--c:var(--fabric-accent)] font-medium"
 								: "border-line text-fg-muted hover:border-line-strong",
 						)}
 					>

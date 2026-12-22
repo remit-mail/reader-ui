@@ -17,7 +17,7 @@ const box =
 	"peer relative size-5 shrink-0 cursor-pointer appearance-none rounded-md border border-line-strong bg-surface outline-none transition-colors checked:border-positive checked:bg-positive indeterminate:border-positive indeterminate:bg-positive focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-surface";
 
 const mark =
-	"pointer-events-none absolute inset-0 m-auto size-3.5 text-accent-fg";
+	"pointer-events-none absolute inset-0 m-auto size-3.5 text-primary-foreground";
 
 export function Checkbox({
 	label,

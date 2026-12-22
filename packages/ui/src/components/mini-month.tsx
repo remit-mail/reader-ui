@@ -112,7 +112,10 @@ export function MiniMonth({
 								return (
 									<td
 										key={day.date}
-										className={cn("p-0", day.inRange && "bg-accent-soft")}
+										className={cn(
+											"p-0",
+											day.inRange && "tint [--c:var(--fabric-primary)]",
+										)}
 									>
 										<button
 											type="button"
@@ -123,7 +126,7 @@ export function MiniMonth({
 											className={cn(
 												"relative mx-auto flex size-7 items-center justify-center rounded-full tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
 												day.isToday
-													? "bg-accent font-semibold text-accent-fg"
+													? "bg-primary font-semibold text-primary-foreground"
 													: "hover:bg-surface-sunken",
 												!day.isToday && !day.inMonth && "text-fg-subtle",
 											)}
@@ -132,7 +135,7 @@ export function MiniMonth({
 											{count > 0 && !day.isToday && (
 												<span
 													aria-hidden="true"
-													className="absolute bottom-0.5 size-1 rounded-full bg-accent"
+													className="absolute bottom-0.5 size-1 rounded-full bg-primary"
 												/>
 											)}
 										</button>

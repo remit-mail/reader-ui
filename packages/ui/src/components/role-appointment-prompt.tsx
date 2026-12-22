@@ -263,7 +263,7 @@ export const RoleAppointmentPrompt = ({
 					tabIndex={-1}
 					className="flex flex-col items-center gap-3 px-5 py-10 text-center outline-none"
 				>
-					<LoaderCircle className="size-8 animate-spin text-accent-2" />
+					<LoaderCircle className="size-8 animate-spin text-link" />
 					<p className="text-sm font-medium text-fg">{words.headline}</p>
 					<p className="text-xs text-fg-muted" role="status" aria-live="polite">
 						{words.status}

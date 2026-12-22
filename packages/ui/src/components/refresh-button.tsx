@@ -85,7 +85,7 @@ export function RefreshButton({
 			{state === "idle" && hasUpdate && (
 				<span
 					aria-hidden="true"
-					className="absolute right-1 top-1 size-1.5 rounded-full bg-accent-2"
+					className="absolute right-1 top-1 size-1.5 rounded-full bg-link"
 				/>
 			)}
 		</div>

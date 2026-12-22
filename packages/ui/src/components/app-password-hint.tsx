@@ -12,7 +12,7 @@ export function AppPasswordHint({ url }: AppPasswordHintProps) {
 					href={url}
 					target="_blank"
 					rel="noopener noreferrer"
-					className="text-accent underline"
+					className="text-primary underline"
 				>
 					How to create an app password
 				</a>

@@ -93,7 +93,7 @@ export function RichTextSpellcheckNotice({
 					type="button"
 					onClick={onRetry}
 					data-testid="spellcheck-retry"
-					className="shrink-0 font-medium text-accent hover:underline"
+					className="shrink-0 font-medium text-primary hover:underline"
 				>
 					Download again
 				</button>
@@ -121,7 +121,7 @@ export function RichTextSpellcheckNotice({
 						type="button"
 						onClick={onRetry}
 						data-testid="spellcheck-retry"
-						className="font-medium text-accent hover:underline"
+						className="font-medium text-primary hover:underline"
 					>
 						Try again
 					</button>
@@ -130,7 +130,7 @@ export function RichTextSpellcheckNotice({
 						target="_blank"
 						rel="noreferrer"
 						data-testid="spellcheck-report"
-						className="font-medium text-accent hover:underline"
+						className="font-medium text-primary hover:underline"
 					>
 						Report this
 					</a>
@@ -159,7 +159,7 @@ export function RichTextSpellcheckNotice({
 				type="button"
 				onClick={onCancel}
 				data-testid="spellcheck-cancel"
-				className="shrink-0 font-medium text-accent hover:underline"
+				className="shrink-0 font-medium text-primary hover:underline"
 			>
 				Cancel
 			</button>

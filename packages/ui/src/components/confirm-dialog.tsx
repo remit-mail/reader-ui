@@ -100,7 +100,7 @@ export const ConfirmDialog = ({
 							"min-h-11 inline-flex items-center justify-center px-4 rounded text-sm font-medium transition-colors",
 							destructive
 								? "bg-danger text-canvas hover:bg-danger/90"
-								: "bg-accent text-accent-fg hover:bg-accent-hover",
+								: "bg-primary text-primary-foreground hover:bg-primary/90",
 							"disabled:opacity-50 disabled:cursor-not-allowed",
 						)}
 					>

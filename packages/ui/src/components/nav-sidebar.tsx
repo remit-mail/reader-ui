@@ -63,7 +63,7 @@ function navItemClassName({
 		FOCUS_RING,
 		indent && "pl-7",
 		active
-			? "bg-accent-2-soft font-medium text-accent-2"
+			? "tint [--c:var(--fabric-accent)] font-medium"
 			: "text-fg-muted hover:bg-surface hover:text-fg",
 		dimmed && "opacity-55",
 	);
@@ -86,10 +86,7 @@ function NavItemInner({
 		<>
 			{icon && (
 				<span
-					className={cn(
-						"shrink-0",
-						active ? "text-accent-2" : "text-fg-subtle",
-					)}
+					className={cn("shrink-0", active ? "text-link" : "text-fg-subtle")}
 				>
 					{icon}
 				</span>
@@ -105,7 +102,7 @@ function NavItemInner({
 				<span
 					className={cn(
 						"text-2xs tabular-nums",
-						active ? "text-accent-2" : "text-fg-subtle",
+						active ? "text-link" : "text-fg-subtle",
 					)}
 				>
 					{count}
@@ -467,7 +464,7 @@ function AccountNav({
 								<button
 									type="button"
 									onClick={account.onRetry}
-									className="shrink-0 text-sm font-medium text-accent hover:underline"
+									className="shrink-0 text-sm font-medium text-primary hover:underline"
 								>
 									Retry
 								</button>
@@ -590,7 +587,7 @@ function AccountNav({
 														type="button"
 														onClick={() => setShowAllFolders((all) => !all)}
 														className={cn(
-															"ml-7 flex items-center px-2 py-1 text-2xs font-medium text-accent transition-colors hover:underline",
+															"ml-7 flex items-center px-2 py-1 text-2xs font-medium text-primary transition-colors hover:underline",
 															FOCUS_RING,
 														)}
 													>

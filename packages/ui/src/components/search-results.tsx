@@ -149,7 +149,7 @@ export function MakeFilterAction({
 					"flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-medium transition-colors",
 					blockedReason
 						? "text-fg-subtle opacity-55"
-						: "text-accent hover:bg-surface-sunken",
+						: "text-primary hover:bg-surface-sunken",
 				)}
 			>
 				<Funnel className="size-3.5 shrink-0" aria-hidden="true" />
@@ -231,7 +231,7 @@ function CollapsibleResultSection({
 						<button
 							type="button"
 							onClick={() => setExpanded((v) => !v)}
-							className="flex w-full items-center justify-center border-b border-line px-row-inset py-1.5 text-2xs font-medium text-accent transition-colors hover:bg-surface"
+							className="flex w-full items-center justify-center border-b border-line px-row-inset py-1.5 text-2xs font-medium text-primary transition-colors hover:bg-surface"
 						>
 							{expanded ? "Show less" : `Show ${hiddenCount} more`}
 							{!expanded && <ChevronDown className="ml-1 size-3" />}

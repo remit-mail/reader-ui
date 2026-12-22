@@ -43,7 +43,7 @@ export const Notice: Story = {
 			<MessageSettlementNotice
 				settlement="move_failed"
 				action={
-					<button type="button" className="font-medium text-accent">
+					<button type="button" className="font-medium text-primary">
 						Move again
 					</button>
 				}

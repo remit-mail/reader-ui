@@ -63,7 +63,7 @@ export interface SpamVerdictPanelProps {
 	onNotSpam: () => void;
 }
 
-const LINK = "text-accent-2 hover:underline";
+const LINK = "text-link hover:underline";
 
 function Section({ children }: { children: ReactNode }) {
 	return (

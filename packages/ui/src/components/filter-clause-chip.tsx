@@ -72,7 +72,7 @@ export function AddChipButton({ label, onClick }: AddChipButtonProps) {
 			onClick={onClick}
 			className={cn(
 				chipShell,
-				"border-dashed border-line-strong text-fg-muted hover:border-accent-2 hover:text-accent-2",
+				"border-dashed border-line-strong text-fg-muted hover:border-link hover:text-link",
 			)}
 		>
 			<Plus className="size-3" aria-hidden="true" />
@@ -134,7 +134,7 @@ export function ClauseEditor({
 		onAccept: (index) => onChangeValue?.(suggestions[index].value),
 	});
 	return (
-		<div className="space-y-1.5 rounded-lg border border-accent-2 bg-surface p-2">
+		<div className="space-y-1.5 rounded-lg border border-link bg-surface p-2">
 			<div className="flex flex-wrap items-center gap-2">
 				<Select
 					aria-label="Clause field"

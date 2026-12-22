@@ -238,7 +238,7 @@ function QuickAction({
 			className={cn(
 				"flex items-center gap-2 rounded-md border px-2 py-1 text-xs transition-colors",
 				active
-					? "border-accent-2 bg-accent-2-soft text-accent-2"
+					? "border-link tint [--c:var(--fabric-accent)]"
 					: "border-line text-fg-muted hover:border-line-strong hover:text-fg",
 				danger && !active && "text-danger hover:bg-danger-soft",
 				disabled && "cursor-not-allowed opacity-50 hover:border-line",
@@ -341,7 +341,7 @@ export function IntelligencePanel({
 							<button
 								type="button"
 								className={cn(
-									"ml-auto text-2xs text-accent hover:underline",
+									"ml-auto text-2xs text-primary hover:underline",
 									!actions?.onReclassify &&
 										"cursor-not-allowed opacity-50 hover:no-underline",
 								)}

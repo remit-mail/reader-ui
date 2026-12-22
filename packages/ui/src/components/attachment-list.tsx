@@ -79,7 +79,7 @@ function DownloadFailure({
 				<button
 					type="button"
 					onClick={onRetry}
-					className="font-medium text-accent hover:underline"
+					className="font-medium text-primary hover:underline"
 				>
 					Try again
 				</button>
@@ -88,7 +88,7 @@ function DownloadFailure({
 						href={state.reportUrl}
 						target="_blank"
 						rel="noreferrer"
-						className="font-medium text-accent hover:underline"
+						className="font-medium text-primary hover:underline"
 					>
 						Report this
 					</a>

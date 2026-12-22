@@ -101,7 +101,7 @@ export function NextUpCard({
 					type="button"
 					onClick={() => onGoTo(free.date)}
 					className={cn(
-						"flex items-center gap-2 rounded-md border border-dashed border-accent-2 bg-accent-2-soft/40 px-2 text-left text-accent-2 outline-none transition-colors hover:bg-accent-2-soft focus-visible:ring-2 focus-visible:ring-ring",
+						"flex items-center gap-2 rounded-md border border-dashed border-link bg-link/5 px-2 text-left text-link outline-none transition-colors hover:tint [--c:var(--fabric-accent)] focus-visible:ring-2 focus-visible:ring-ring",
 						touch ? "min-h-11" : "min-h-8",
 					)}
 				>

@@ -17,7 +17,7 @@ const EnvelopeMark = () => (
 		strokeLinecap="round"
 		strokeLinejoin="round"
 		aria-hidden="true"
-		className="text-accent"
+		className="text-primary"
 	>
 		<rect x="3" y="5" width="18" height="14" rx="2" />
 		<path d="M3 7l9 6 9-6" />

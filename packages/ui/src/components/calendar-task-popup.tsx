@@ -61,7 +61,7 @@ export function CalendarTaskPopupCard({
 					<button
 						type="button"
 						onClick={() => setEditing(fields)}
-						className="rounded-md px-3 text-sm font-medium text-accent hover:bg-accent-soft focus-visible:ring-2 focus-visible:ring-ring"
+						className="rounded-md px-3 text-sm font-medium text-primary hover:tint [--c:var(--fabric-primary)] focus-visible:ring-2 focus-visible:ring-ring"
 					>
 						Edit
 					</button>
@@ -169,7 +169,7 @@ export function CalendarTaskPopupCard({
 						<button
 							type="submit"
 							disabled={busy}
-							className="h-9 rounded-md bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-50"
+							className="h-9 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50"
 						>
 							Save
 						</button>

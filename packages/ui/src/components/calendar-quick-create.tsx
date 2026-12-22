@@ -137,7 +137,7 @@ export function CalendarQuickCreateCard({
 					value={title}
 					onChange={(event) => setTitle(event.target.value)}
 					className={cn(
-						"border-b-2 border-line bg-transparent pb-1 text-xl text-fg outline-none placeholder:text-fg-subtle focus:border-accent",
+						"border-b-2 border-line bg-transparent pb-1 text-xl text-fg outline-none placeholder:text-fg-subtle focus:border-primary",
 					)}
 				/>
 				<fieldset className="flex gap-1 self-start rounded-md bg-surface-sunken p-0.5 text-sm">
@@ -184,7 +184,7 @@ export function CalendarQuickCreateCard({
 								onClick={() =>
 									onTaskChange({ ...taskFields, dueTime: "09:00" })
 								}
-								className="rounded-md px-2 font-medium text-accent hover:bg-accent-soft"
+								className="rounded-md px-2 font-medium text-primary hover:tint [--c:var(--fabric-primary)]"
 							>
 								Add time
 							</button>
@@ -282,7 +282,7 @@ export function CalendarQuickCreateCard({
 						None of your calendars accepts new events.{" "}
 						<a
 							href={settingsHref}
-							className="font-medium text-accent hover:underline"
+							className="font-medium text-primary hover:underline"
 						>
 							Calendar settings
 						</a>
@@ -325,7 +325,7 @@ export function CalendarQuickCreateCard({
 						type="button"
 						onClick={onMoreOptions}
 						className={cn(
-							"rounded-md px-3 text-sm font-medium text-accent outline-none hover:bg-accent-soft focus-visible:ring-2 focus-visible:ring-ring",
+							"rounded-md px-3 text-sm font-medium text-primary outline-none hover:tint [--c:var(--fabric-primary)] focus-visible:ring-2 focus-visible:ring-ring",
 							touch ? "min-h-11" : "h-9",
 						)}
 					>
@@ -336,7 +336,7 @@ export function CalendarQuickCreateCard({
 					type="submit"
 					disabled={noWritable || saving || blocked}
 					className={cn(
-						"rounded-md bg-accent px-5 text-sm font-medium text-accent-fg outline-none hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+						"rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
 						touch ? "min-h-11" : "h-9",
 					)}
 				>

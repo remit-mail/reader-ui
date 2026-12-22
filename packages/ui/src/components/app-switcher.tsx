@@ -58,7 +58,7 @@ function AppLink({
 				"flex flex-col items-center justify-center gap-0.5 rounded-lg outline-none transition-colors",
 				"focus-visible:ring-2 focus-visible:ring-ring",
 				active
-					? "bg-accent-soft text-accent"
+					? "tint [--c:var(--fabric-primary)]"
 					: "text-fg-muted hover:bg-surface-sunken hover:text-fg",
 				className,
 			)}

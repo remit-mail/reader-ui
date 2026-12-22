@@ -18,7 +18,7 @@ export function segmentClassName(active: boolean): string {
 		"flex cursor-pointer items-center justify-center rounded-md px-2 font-medium transition-colors",
 		"has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
 		active
-			? "bg-accent-2-soft text-accent-2"
+			? "tint [--c:var(--fabric-accent)]"
 			: "text-fg-muted hover:bg-surface-sunken hover:text-fg",
 	);
 }

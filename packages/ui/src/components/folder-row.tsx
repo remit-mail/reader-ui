@@ -176,7 +176,7 @@ export const FolderRow = ({
 					<span className="shrink-0 text-xs text-fg-muted">{currentTag}</span>
 				)}
 				{selected && (
-					<Check className="size-4 shrink-0 text-accent" aria-hidden="true" />
+					<Check className="size-4 shrink-0 text-primary" aria-hidden="true" />
 				)}
 			</button>
 			{actions}

@@ -34,7 +34,7 @@ describe("FolderRow", () => {
 	it("checks the row that is the destination", () => {
 		const html = render({ selected: true });
 		assert.match(html, /aria-selected="true"/);
-		assert.match(html, /text-accent/);
+		assert.match(html, /text-primary/);
 	});
 
 	it("marks where the messages live now without disabling anything", () => {

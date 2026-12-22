@@ -66,7 +66,7 @@ export function SuggestList({
 					aria-selected={index === activeIndex}
 					className={cn(
 						"flex cursor-pointer items-baseline gap-2 px-3 py-2 text-sm text-fg",
-						index === activeIndex && "bg-accent-2-soft",
+						index === activeIndex && "tint [--c:var(--fabric-accent)]",
 					)}
 					// Pointer-down rather than click: the field must not lose focus and
 					// run its blur handling before the pick lands.

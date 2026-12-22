@@ -143,7 +143,7 @@ export function SpamWarningBanner({
 			<BannerBody
 				tone="info"
 				role="status"
-				icon={<CircleQuestionMark className="size-4 text-accent-2" />}
+				icon={<CircleQuestionMark className="size-4 text-link" />}
 				headline={CHECK_FAILED_HEADLINE}
 				lines={[
 					`The spam check failed: ${SPAM_FAILURE_SENTENCES[verdict.kind]}. No label was added.`,

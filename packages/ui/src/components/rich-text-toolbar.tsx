@@ -40,7 +40,7 @@ const ToolbarButton = ({
 		aria-pressed={isActive}
 		className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded transition-colors ${
 			isActive
-				? "text-fg bg-accent-2-soft"
+				? "text-fg tint [--c:var(--fabric-accent)]"
 				: "text-fg-muted hover:text-fg hover:bg-surface-raised"
 		}`}
 	>
@@ -242,7 +242,7 @@ export const RichTextToolbar = ({ trailing }: RichTextToolbarProps) => {
 					/>
 					<button
 						type="button"
-						className="text-xs text-accent hover:underline"
+						className="text-xs text-primary hover:underline"
 						onClick={() => applyLink(linkDraft)}
 					>
 						Apply

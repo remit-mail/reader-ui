@@ -122,7 +122,7 @@ export const ComposeLanguageChip = ({
 				data-language-source={source}
 				className={cn(
 					"min-h-11 min-w-11 shrink-0 px-2 font-medium",
-					language !== languages[0] && "bg-accent-2-soft text-accent-2",
+					language !== languages[0] && "tint [--c:var(--fabric-accent)]",
 				)}
 			>
 				{languageChipLabel(language)}
@@ -147,7 +147,7 @@ export const ComposeLanguageChip = ({
 							onClick={() => pick(tag)}
 							className={cn(
 								"flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 text-left text-sm text-fg transition-colors hover:bg-surface-sunken",
-								tag === language && "bg-accent-2-soft",
+								tag === language && "tint [--c:var(--fabric-accent)]",
 							)}
 						>
 							{languageLabel(tag)}

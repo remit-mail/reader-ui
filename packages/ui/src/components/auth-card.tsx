@@ -23,7 +23,7 @@ export function AuthCard({ children, className }: AuthCardProps) {
 			)}
 			style={{
 				backgroundImage:
-					"radial-gradient(at 20% 0%, color-mix(in oklch, var(--accent) 8%, transparent) 0px, transparent 50%), radial-gradient(at 80% 100%, color-mix(in oklch, var(--accent) 8%, transparent) 0px, transparent 50%)",
+					"radial-gradient(at 20% 0%, color-mix(in oklch, var(--primary) 8%, transparent) 0px, transparent 50%), radial-gradient(at 80% 100%, color-mix(in oklch, var(--primary) 8%, transparent) 0px, transparent 50%)",
 			}}
 		>
 			<div className="w-full max-w-[26rem]">{children}</div>

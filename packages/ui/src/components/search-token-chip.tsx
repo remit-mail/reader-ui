@@ -18,7 +18,7 @@ export interface SearchTokenChipProps {
 
 const toneClass: Record<SearchChipTone, string> = {
 	filter: "border-line bg-surface-sunken text-fg-muted",
-	scope: "border-accent-2/40 bg-accent-2-soft text-accent-2",
+	scope: "border-link/40 tint [--c:var(--fabric-accent)]",
 };
 
 /**
