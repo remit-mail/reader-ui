@@ -132,9 +132,9 @@ export interface SearchChipInputProps {
  *     one before it, else the text input.
  *
  * **Completions.** With `suggest`, the field reports its caret and the host
- * builds the offer. The offer is a shortcut and never a constraint — nothing on the list can change
- * what was typed, and a term with no matches leaves the plain text field this
- * always is.
+ * builds the offer. The offer is a shortcut and never a constraint — nothing on
+ * the list can change what was typed, and a term with no matches leaves the
+ * plain text field this always is.
  *
  * Removal is never keyboard-only: every chip carries a remove button, which is
  * what touch and soft-keyboard users need (a soft keyboard gives no reliable

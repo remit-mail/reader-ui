@@ -134,8 +134,8 @@ export function EventWhenField({ draft, onChange, touch }: EventFieldProps) {
 		"aria-invalid": backwards,
 		"aria-describedby": backwards ? messageId : undefined,
 	};
-	const dateClass = cn("w-40", fieldHeight);
-	const timeClass = cn("w-28", fieldHeight);
+	const dateClass = cn("w-auto", fieldHeight);
+	const timeClass = cn("w-auto", fieldHeight);
 	return (
 		<div className="flex flex-col gap-1.5">
 			<div className="flex flex-wrap items-center gap-2">

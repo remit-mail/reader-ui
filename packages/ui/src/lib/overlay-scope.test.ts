@@ -237,6 +237,7 @@ describe("an open select over an overlay", () => {
 				answers: { back: () => dismissed.push("sheet") },
 				// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test
 				children: createElement("button", {
+					type: "button",
 					role: "combobox",
 					"aria-expanded": true,
 					id: "open-select",
