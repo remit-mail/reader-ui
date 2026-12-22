@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode, SyntheticEvent } from "react";
-import { categoryTone, getCategoryLabel } from "../category-presentation.js";
+import { categoryVariant, getCategoryLabel } from "../category-presentation.js";
 import {
 	Check,
 	Paperclip,
@@ -11,18 +11,18 @@ import { cn } from "../lib/cn.js";
 import { ROW_ATTRIBUTE } from "../lib/keymap-dispatch.js";
 import { LIST_ROW_ATTRIBUTE } from "../lib/roving-focus.js";
 import type { ThreadRowData } from "./app-shell-types.js";
-import { Avatar } from "./avatar.js";
-import { Badge } from "./badge.js";
 import { provenanceFolderLabel, type ResultFolder } from "./folder-role.js";
 import { LabelChip } from "./label-chip.js";
 import { MessageSettlementBadge } from "./message-settlement.js";
+import { Badge } from "./reui/badge.js";
+import { SenderAvatar } from "./sender-avatar.js";
 import { SpamRowMarker } from "./spam-row-marker.js";
 
 function FolderChip({ folder }: { folder?: ResultFolder }) {
 	const label = folder ? provenanceFolderLabel(folder) : undefined;
 	if (!label) return null;
 	return (
-		<Badge tone="neutral" className="shrink-0">
+		<Badge variant="secondary" className="shrink-0">
 			{label}
 		</Badge>
 	);
@@ -177,6 +177,9 @@ function highlightMatches(text: string, query?: string): ReactNode {
 	return parts;
 }
 
+/** What a comfortable row shows of a thread. */
+export type RowContent = Omit<ThreadRowData, "fromEmail">;
+
 /**
  * Text/glyph content block of a comfortable row (everything after the leading
  * avatar/slot). Consumers provide their own leading element (Avatar, checkbox,
@@ -188,7 +191,7 @@ export function ComfortableRowTextContent({
 	badge,
 	highlightQuery,
 }: {
-	thread: ThreadRowData;
+	thread: RowContent;
 	/** Extra chip rendered after the category badge (e.g. an auto-moved indicator). */
 	badge?: ReactNode;
 	/** Bold this term where it occurs literally in the subject and snippet. */
@@ -246,7 +249,10 @@ export function ComfortableRowTextContent({
 				</span>
 				<FolderChip folder={thread.folder} />
 				{thread.category && thread.category !== "personal" && (
-					<Badge tone={categoryTone[thread.category]} className="shrink-0">
+					<Badge
+						variant={categoryVariant[thread.category]}
+						className="shrink-0"
+					>
 						{getCategoryLabel(thread.category)}
 					</Badge>
 				)}
@@ -290,26 +296,24 @@ export interface RowSelection {
 
 /**
  * Leading slot of a comfortable row: the avatar, with a checkbox layered over
- * it when the row is selectable. Fixed 28px so the row never reflows as the
+ * it when the row is selectable. Fixed at the avatar's 32px so the row never reflows as the
  * checkbox appears.
  */
 export function ComfortableRowLeading({
 	thread,
 	selection,
 }: {
-	thread: ThreadRowData;
+	thread: RowContent;
 	selection?: RowSelection;
 }) {
 	if (!selection) {
-		return <Avatar name={thread.fromName} email={thread.fromEmail} size="sm" />;
+		return <SenderAvatar name={thread.fromName} />;
 	}
 	const { checked, alwaysVisible } = selection;
 	return (
-		<span className="relative size-7 shrink-0">
-			<Avatar
+		<span className="relative size-8 shrink-0">
+			<SenderAvatar
 				name={thread.fromName}
-				email={thread.fromEmail}
-				size="sm"
 				className={cn(
 					"absolute inset-0 transition-opacity sm:group-hover:opacity-0",
 					(checked || alwaysVisible) && "opacity-0",
@@ -334,7 +338,7 @@ export function ComfortableRowLeading({
 					selection.onToggle(event);
 				}}
 				className={cn(
-					"absolute inset-0 size-7 items-center justify-center rounded-full border transition-opacity",
+					"absolute inset-0 size-8 items-center justify-center rounded-full border transition-opacity",
 					alwaysVisible ? "flex" : "hidden sm:flex",
 					checked
 						? "bg-primary border-primary text-primary-foreground opacity-100"
@@ -360,7 +364,7 @@ export function ComfortableRowBody({
 	badge,
 	highlightQuery,
 }: {
-	thread: ThreadRowData;
+	thread: RowContent;
 	selection?: RowSelection;
 	badge?: ReactNode;
 	/** Bold this term where it occurs literally in the subject and snippet. */

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
 import { BottomSheet } from "./bottom-sheet.js";
-import { Button } from "./button.js";
+import { Button } from "./ui/button.js";
 
 const meta: Meta<typeof BottomSheet> = {
 	title: "Overlays/BottomSheet",
@@ -41,7 +41,6 @@ function Demo() {
 			</div>
 			{!open && (
 				<Button
-					variant="primary"
 					onClick={() => setOpen(true)}
 					className="absolute inset-x-0 bottom-0 m-3 h-11 font-semibold"
 				>
@@ -61,7 +60,6 @@ function Demo() {
 						Drag the grabber down or tap outside to dismiss.
 					</p>
 					<Button
-						variant="primary"
 						onClick={() => setOpen(false)}
 						className="mt-4 h-11 w-full font-semibold"
 					>
@@ -117,9 +115,7 @@ function TrapDemo() {
 					<Button variant="secondary" onClick={() => setOpen(false)}>
 						Rename
 					</Button>
-					<Button variant="primary" onClick={() => setOpen(false)}>
-						Got it
-					</Button>
+					<Button onClick={() => setOpen(false)}>Got it</Button>
 				</div>
 			</BottomSheet>
 		</div>

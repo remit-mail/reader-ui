@@ -25,7 +25,7 @@ import {
 	type PendingFolder,
 	type ReportSection,
 	type SectionResult,
-	verdictTone,
+	verdictVariant,
 } from "../../lib/config-import";
 
 export const IMPORT_STEPS = ["File", "Review", "Credentials", "Folders"];
@@ -103,16 +103,8 @@ export function StepChooseFile({
 					<span className="text-xs text-faint">
 						Nothing is written until you have seen what will change.
 					</span>
-					<Button
-						variant="primary"
-						disabled={busy || !ready}
-						icon={
-							busy ? (
-								<LoaderCircle className="size-3.5 animate-spin" />
-							) : undefined
-						}
-						onClick={onNext}
-					>
+					<Button disabled={busy || !ready} onClick={onNext}>
+						{busy && <LoaderCircle className="size-3.5 animate-spin" />}
 						{reading ? "Reading…" : checking ? "Checking…" : "Check the file"}
 					</Button>
 				</>
@@ -220,7 +212,7 @@ function VerdictSummary({ sections }: { sections: ReportSection[] }) {
 			{(["created", "updated", "unchanged", "skipped", "rejected"] as const)
 				.filter((verdict) => counts[verdict] > 0)
 				.map((verdict) => (
-					<Badge key={verdict} tone={verdictTone[verdict]} dot>
+					<Badge key={verdict} variant={verdictVariant[verdict]}>
 						{counts[verdict]} {verdict}
 					</Badge>
 				))}
@@ -238,7 +230,7 @@ function SectionReport({ section }: { section: ReportSection }) {
 				{section.entries.map((entry) => (
 					<li key={entry.id} className="flex items-start gap-3 py-2">
 						<Badge
-							tone={verdictTone[entry.verdict]}
+							variant={verdictVariant[entry.verdict]}
 							className="mt-0.5 shrink-0"
 						>
 							{entry.verdict}
@@ -300,16 +292,8 @@ export function StepDryRunReport({
 					<Button variant="ghost" onClick={onBack}>
 						Choose another file
 					</Button>
-					<Button
-						variant="primary"
-						disabled={applying}
-						icon={
-							applying ? (
-								<LoaderCircle className="size-3.5 animate-spin" />
-							) : undefined
-						}
-						onClick={onNext}
-					>
+					<Button disabled={applying} onClick={onNext}>
+						{applying && <LoaderCircle className="size-3.5 animate-spin" />}
 						{applying ? "Importing…" : `Import ${willWrite} changes`}
 					</Button>
 				</>
@@ -352,9 +336,10 @@ export interface ImportedAccount {
 }
 
 function credentialBadge(state: CredentialState): ReactNode {
-	if (state === "entered") return <Badge tone="positive">ready</Badge>;
-	if (state === "failed") return <Badge tone="danger">sign-in failed</Badge>;
-	return <Badge tone="danger">credentials needed</Badge>;
+	if (state === "entered") return <Badge variant="success-light">ready</Badge>;
+	if (state === "failed")
+		return <Badge variant="destructive-light">sign-in failed</Badge>;
+	return <Badge variant="destructive-light">credentials needed</Badge>;
 }
 
 export function AccountCredentialsList({
@@ -403,20 +388,17 @@ export function AccountCredentialsList({
 					</div>
 					{account.state !== "entered" && (
 						<Button
-							variant="primary"
 							size="sm"
 							disabled={busyAccountId === account.accountId}
-							icon={
-								busyAccountId === account.accountId ? (
-									<LoaderCircle className="size-3.5 animate-spin" />
-								) : account.connector === "microsoft" ? (
-									<Inbox className="size-3.5" />
-								) : (
-									<KeyRound className="size-3.5" />
-								)
-							}
 							onClick={() => onOpen?.(account)}
 						>
+							{busyAccountId === account.accountId ? (
+								<LoaderCircle className="size-3.5 animate-spin" />
+							) : account.connector === "microsoft" ? (
+								<Inbox className="size-3.5" />
+							) : (
+								<KeyRound className="size-3.5" />
+							)}
 							{busyAccountId === account.accountId
 								? "Redirecting…"
 								: account.connector === "microsoft"
@@ -460,7 +442,7 @@ export function StepCredentialsOverview({
 							? "Settings › Accounts keeps asking until every account is signed in."
 							: "Every account can sync."}
 					</span>
-					<Button variant="primary" onClick={onNext}>
+					<Button onClick={onNext}>
 						{outstanding > 0 ? "Finish later" : "All accounts connected"}
 					</Button>
 				</>
@@ -511,16 +493,8 @@ export function StepAccountReconnectMicrosoft({
 					<Button variant="ghost" onClick={onBack}>
 						Back
 					</Button>
-					<Button
-						variant="primary"
-						disabled={busy}
-						icon={
-							busy ? (
-								<LoaderCircle className="size-3.5 animate-spin" />
-							) : undefined
-						}
-						onClick={onNext}
-					>
+					<Button disabled={busy} onClick={onNext}>
+						{busy && <LoaderCircle className="size-3.5 animate-spin" />}
 						{busy ? "Redirecting…" : "Sign in with Microsoft"}
 					</Button>
 				</>
@@ -568,9 +542,7 @@ export function StepPendingFolders({
 					<span className="text-xs text-faint">
 						Folder discovery runs with every sync.
 					</span>
-					<Button variant="primary" onClick={onNext}>
-						Go to inbox
-					</Button>
+					<Button onClick={onNext}>Go to inbox</Button>
 				</>
 			}
 		>
@@ -625,9 +597,7 @@ export function StepFileRejected({
 					<span className="text-xs text-faint">
 						This instance is unchanged.
 					</span>
-					<Button variant="primary" onClick={onBack}>
-						Choose another file
-					</Button>
+					<Button onClick={onBack}>Choose another file</Button>
 				</>
 			}
 		>
@@ -691,7 +661,7 @@ export function StepPartialImport({
 					<Button variant="ghost" onClick={onBack}>
 						Choose another file
 					</Button>
-					<Button variant="primary" onClick={onNext}>
+					<Button onClick={onNext}>
 						{nothingLanded ? "Try the import again" : "Retry the rest"}
 					</Button>
 				</>

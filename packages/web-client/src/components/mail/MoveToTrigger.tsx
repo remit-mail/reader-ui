@@ -218,11 +218,7 @@ export const MoveToTrigger = ({
 
 	const confirmBar = picked && (
 		<div className="shrink-0 border-t border-border p-2">
-			<Button
-				variant="primary"
-				onClick={handleMove}
-				className="h-11 w-full font-semibold"
-			>
+			<Button onClick={handleMove} className="h-11 w-full font-semibold">
 				{`Move to ${picked.label}`}
 			</Button>
 		</div>

@@ -12,21 +12,23 @@ export function InstallApp({ onInstall }: { onInstall?: () => void }) {
 			<Button
 				variant="ghost"
 				className="min-h-11 flex-1 justify-start"
-				icon={<Download className="size-4" />}
 				onClick={() => {
 					state.install();
 					onInstall?.();
 				}}
 			>
+				<Download />
 				{t("install.title", "Install app")}
 			</Button>
 			<Button
 				variant="ghost"
-				size="touch"
+				size="icon-lg"
+				className="size-11"
 				aria-label={t("install.dismiss", "Dismiss install option")}
 				onClick={state.dismiss}
-				icon={<X className="size-4" />}
-			/>
+			>
+				<X />
+			</Button>
 		</div>
 	);
 }

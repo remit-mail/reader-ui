@@ -455,17 +455,13 @@ function AccountsSettings() {
 			)}
 
 			<div className="flex items-center justify-between">
-				<Badge tone="neutral">
+				<Badge variant="secondary">
 					{isPending || isError
 						? "accounts"
 						: `${config.accounts.length} ${config.accounts.length === 1 ? "account" : "accounts"}`}
 				</Badge>
-				<Button
-					variant="primary"
-					size="sm"
-					icon={<Plus className="size-3.5" />}
-					onClick={() => setShowAddWizard(true)}
-				>
+				<Button size="sm" onClick={() => setShowAddWizard(true)}>
+					<Plus />
 					Add account
 				</Button>
 			</div>
@@ -486,12 +482,8 @@ function AccountsSettings() {
 					data-testid="accounts-empty"
 				>
 					<p className="mb-3">No accounts configured.</p>
-					<Button
-						variant="primary"
-						size="sm"
-						icon={<Plus className="size-3.5" />}
-						onClick={() => setShowAddWizard(true)}
-					>
+					<Button size="sm" onClick={() => setShowAddWizard(true)}>
+						<Plus />
 						Add your first account
 					</Button>
 				</div>
@@ -636,11 +628,12 @@ function AccountsSettings() {
 					</span>
 					<Button
 						variant="ghost"
-						size="sm"
-						icon={<X className="size-3.5" />}
+						size="icon-sm"
 						onClick={() => setDeletingAccountId(null)}
 						aria-label="Cancel"
-					/>
+					>
+						<X />
+					</Button>
 				</header>
 
 				<div className="space-y-3 px-5 py-4 text-dense text-muted-foreground">
@@ -666,14 +659,9 @@ function AccountsSettings() {
 						Cancel
 					</Button>
 					<Button
-						variant="danger"
+						variant="destructive"
 						size="sm"
 						aria-busy={deleteMutation.isPending}
-						icon={
-							deleteMutation.isPending ? (
-								<LoaderCircle className="size-3.5 animate-spin" />
-							) : undefined
-						}
 						onClick={() => {
 							if (deleteMutation.isPending) return;
 							if (deletingAccountId) {
@@ -683,6 +671,9 @@ function AccountsSettings() {
 							}
 						}}
 					>
+						{deleteMutation.isPending && (
+							<LoaderCircle className="size-3.5 animate-spin" />
+						)}
 						{deleteMutation.isPending ? "Deleting…" : "Delete account"}
 					</Button>
 				</footer>

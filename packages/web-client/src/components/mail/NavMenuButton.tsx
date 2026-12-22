@@ -16,11 +16,12 @@ export function NavMenuButton() {
 	return (
 		<Button
 			variant="ghost"
-			size="sm"
-			icon={<Menu className="size-4" />}
+			size="icon-sm"
 			onClick={layout.openNav}
 			aria-label="Open folders"
 			className="-ml-1 shrink-0"
-		/>
+		>
+			<Menu />
+		</Button>
 	);
 }

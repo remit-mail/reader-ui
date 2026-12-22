@@ -1,4 +1,5 @@
 import { LabelChip, type LabelChipData } from "./label-chip.js";
+import { Badge } from "./reui/badge.js";
 
 export interface SpamRowMarkerProps {
 	label: LabelChipData;
@@ -19,11 +20,7 @@ export function SpamRowMarker({ label, suspected }: SpamRowMarkerProps) {
 			</span>
 			<span aria-hidden="true" className="inline-flex items-center gap-1">
 				<LabelChip label={label} className="max-w-20" />
-				{suspected && (
-					<span className="rounded-full border border-warning/60 px-1.5 text-xs font-medium leading-4 text-warning">
-						Suspected
-					</span>
-				)}
+				{suspected && <Badge variant="warning-outline">Suspected</Badge>}
 			</span>
 		</span>
 	);

@@ -3,7 +3,7 @@ export {
 	type CategoryPresentation,
 	categoryChips,
 	categoryLabels,
-	categoryTone,
+	categoryVariant,
 	getCategoryLabel,
 	isThreadCategory,
 	type ThreadCategory,
@@ -113,10 +113,6 @@ export {
 	RsvpBadge,
 	type RsvpBadgeProps,
 } from "./components/attendee-row.js";
-export {
-	AttentionDot,
-	type AttentionDotProps,
-} from "./components/attention-dot.js";
 export { AuthCard, type AuthCardProps } from "./components/auth-card.js";
 export {
 	AuthFooter,
@@ -128,8 +124,6 @@ export {
 	AutoMovedBadge,
 	type AutoMovedBadgeProps,
 } from "./components/auto-moved-badge.js";
-export { Avatar, type AvatarProps } from "./components/avatar.js";
-export { Badge, type BadgeProps } from "./components/badge.js";
 export {
 	Banner,
 	type BannerProps,
@@ -144,13 +138,7 @@ export {
 	BottomSheet,
 	type BottomSheetProps,
 } from "./components/bottom-sheet.js";
-export {
-	Button,
-	ButtonLink,
-	type ButtonLinkProps,
-	type ButtonProps,
-	buttonClassName,
-} from "./components/button.js";
+export { ButtonLink, type ButtonLinkProps } from "./components/button-link.js";
 export {
 	CalendarClashStrip,
 	type CalendarClashStripProps,
@@ -291,13 +279,6 @@ export {
 	CalendarYear,
 	type CalendarYearProps,
 } from "./components/calendar-year.js";
-export {
-	Card,
-	CardBody,
-	CardHeader,
-	type CardProps,
-	CardTitle,
-} from "./components/card.js";
 export {
 	type CheckAgainFailure,
 	type CheckAgainOutcome,
@@ -555,7 +536,6 @@ export {
 	measureContentAxis,
 } from "./components/isolated-email-frame.js";
 export { KeyboardShortcutsModal } from "./components/KeyboardShortcutsModal.js";
-export { Kbd, type KbdProps } from "./components/kbd.js";
 export {
 	KeyboardHintBar,
 	type KeyboardHintBarProps,
@@ -677,10 +657,6 @@ export {
 	usePopoverMenuState,
 } from "./components/popover-menu.js";
 export {
-	ProgressBar,
-	type ProgressBarProps,
-} from "./components/progress-bar.js";
-export {
 	PullToRefresh,
 	type PullToRefreshProps,
 } from "./components/pull-to-refresh.js";
@@ -758,6 +734,7 @@ export {
 	ResizablePanelGroup,
 	WholePixelWidth,
 } from "./components/resizable.js";
+export { Badge, type BadgeProps } from "./components/reui/badge.js";
 export {
 	EMPTY_RICH_TEXT,
 	type RichTextValue,
@@ -809,7 +786,6 @@ export {
 	type SearchResult,
 	SearchResultRow,
 	type SearchResultRowProps,
-	type SearchResultTone,
 } from "./components/search-result-row.js";
 export {
 	MakeFilterAction,
@@ -900,6 +876,10 @@ export {
 	SelfUpdateSection,
 	type SelfUpdateSectionProps,
 } from "./components/self-update-section.js";
+export {
+	SenderAvatar,
+	type SenderAvatarProps,
+} from "./components/sender-avatar.js";
 export {
 	type SenderGroupOption,
 	SenderGroupSwitch,
@@ -1000,6 +980,14 @@ export {
 	type SyncWarningSectionProps,
 } from "./components/sync-warning-section.js";
 export { TouchListBody } from "./components/touch-list.js";
+export { Button, buttonVariants } from "./components/ui/button.js";
+export {
+	Card,
+	CardContent,
+	CardHeader,
+	CardTitle,
+} from "./components/ui/card.js";
+export { Kbd } from "./components/ui/kbd.js";
 export {
 	CheckRow,
 	type CheckRowProps,

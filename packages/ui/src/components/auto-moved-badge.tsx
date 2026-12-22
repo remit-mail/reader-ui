@@ -1,6 +1,6 @@
 import { Undo2 } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Badge } from "./badge.js";
+import { Badge } from "./reui/badge.js";
 
 export interface AutoMovedBadgeProps {
 	/** Plain-language description, e.g. "Moved from Junk by Remit". */
@@ -36,8 +36,14 @@ export function AutoMovedBadge({
 	className,
 }: AutoMovedBadgeProps) {
 	return (
-		<Badge tone="accent" className={cn("py-1 text-xs", className)}>
-			<Undo2 className="size-3.5 shrink-0" aria-hidden />
+		<Badge
+			variant="info-light"
+			className={cn(
+				"h-auto max-w-full shrink flex-wrap justify-start whitespace-normal",
+				className,
+			)}
+		>
+			<Undo2 aria-hidden />
 			<span>{label}</span>
 			{onUndo && (
 				<button

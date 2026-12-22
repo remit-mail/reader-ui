@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { LoaderCircle } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Button } from "./button.js";
+import { Button } from "./ui/button.js";
 
 const spinner = (): ReactNode => (
 	<LoaderCircle className="size-3.5 animate-spin" />
@@ -78,15 +78,15 @@ export function RowActions({
 					{destructive.confirm.cancelLabel ?? "Cancel"}
 				</Button>
 				<Button
-					variant="danger"
+					variant="destructive"
 					size="sm"
 					aria-busy={destructive.busy}
-					icon={destructive.busy ? spinner() : undefined}
 					onClick={() => {
 						if (destructive.busy) return;
 						destructive.onClick();
 					}}
 				>
+					{destructive.busy && spinner()}
 					{destructive.busy
 						? (destructive.busyLabel ?? "Working…")
 						: (destructive.confirm.confirmLabel ?? destructive.label)}
@@ -104,12 +104,12 @@ export function RowActions({
 					size="sm"
 					aria-busy={action.busy}
 					aria-label={action.iconOnly ? action.label : undefined}
-					icon={action.busy ? spinner() : action.icon}
 					onClick={() => {
 						if (action.busy) return;
 						action.onClick();
 					}}
 				>
+					{action.busy ? spinner() : action.icon}
 					{action.busy && action.busyLabel
 						? action.busyLabel
 						: actionLabel(action.label, action.iconOnly)}
@@ -121,7 +121,6 @@ export function RowActions({
 					size="sm"
 					aria-busy={destructive.busy}
 					aria-label={destructive.iconOnly ? destructive.label : undefined}
-					icon={destructive.busy ? spinner() : destructive.icon}
 					onClick={() => {
 						if (destructive.busy) return;
 						if (destructive.confirm) {
@@ -131,6 +130,7 @@ export function RowActions({
 						destructive.onClick();
 					}}
 				>
+					{destructive.busy ? spinner() : destructive.icon}
 					{destructive.busy && destructive.busyLabel
 						? destructive.busyLabel
 						: actionLabel(destructive.label, destructive.iconOnly)}

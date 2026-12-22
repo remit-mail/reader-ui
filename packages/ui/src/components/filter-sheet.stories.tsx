@@ -7,13 +7,13 @@ import {
 } from "./filter-sheet.js";
 
 const CATEGORIES: FilterSheetCategory[] = [
-	{ id: "all", label: "All", tone: "neutral" },
-	{ id: "personal", label: "Personal", tone: "positive" },
-	{ id: "uncategorized", label: "Unclassified", tone: "neutral" },
-	{ id: "newsletters", label: "Newsletters", tone: "accent" },
-	{ id: "marketing", label: "Marketing", tone: "warning" },
-	{ id: "automated", label: "Automated", tone: "neutral" },
-	{ id: "transactional", label: "Transactional", tone: "danger" },
+	{ id: "all", label: "All", variant: "secondary" },
+	{ id: "personal", label: "Personal", variant: "success-light" },
+	{ id: "uncategorized", label: "Unclassified", variant: "secondary" },
+	{ id: "newsletters", label: "Newsletters", variant: "info-light" },
+	{ id: "marketing", label: "Marketing", variant: "warning-light" },
+	{ id: "automated", label: "Automated", variant: "secondary" },
+	{ id: "transactional", label: "Transactional", variant: "destructive-light" },
 ];
 
 const FILTERS: FilterSheetFilter[] = [

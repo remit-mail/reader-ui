@@ -36,7 +36,7 @@ export function CalendarSubscriptionStatus({
 	return (
 		<div className="mb-4 space-y-2">
 			<div className="flex flex-wrap items-center gap-2">
-				<Badge tone={enabled ? "positive" : "neutral"}>
+				<Badge variant={enabled ? "success-light" : "secondary"}>
 					{enabled ? "subscribed" : "paused"}
 				</Badge>
 				<span className="text-xs text-muted-foreground">
@@ -61,15 +61,13 @@ export function CalendarSubscriptionStatus({
 				variant="secondary"
 				size="sm"
 				disabled={isBusy}
-				icon={
-					enabled ? (
-						<Pause className="size-3.5" />
-					) : (
-						<Play className="size-3.5" />
-					)
-				}
 				onClick={() => onSetEnabled(!enabled)}
 			>
+				{enabled ? (
+					<Pause className="size-3.5" />
+				) : (
+					<Play className="size-3.5" />
+				)}
 				{enabled ? "Pause updates" : "Resume updates"}
 			</Button>
 			{actionError !== undefined && actionError !== null && (
