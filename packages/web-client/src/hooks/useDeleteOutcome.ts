@@ -2,9 +2,9 @@
  * What a delete is about to do to a specific set of rows — the one derivation
  * every delete confirmation words itself from (#845, #855).
  *
- * `MessageMoveService.deleteMessages` moves a message to its account's Trash
- * unless it is already there, in which case the same keypress is an IMAP
- * expunge and nothing survives it; and it refuses the call outright when the
+ * A delete moves a message to its account's Trash. For one already there the
+ * same keypress asks to erase it, which the client sends as `permanent` once the
+ * user has confirmed it; and the server refuses the call outright when the
  * account appoints no Trash. That branch is per message and per account, not
  * per view, so the mailbox list, the brief and Flagged all have to ask it of
  * the rows they are actually about to delete — the brief and Flagged hold rows
@@ -20,6 +20,7 @@ import {
 	type DeleteOutcome,
 	type DeleteTarget,
 	deleteOutcomeFor,
+	isInConfirmedTrash,
 } from "../lib/format";
 import { useTrashByAccount } from "./useArchiveMailbox";
 
@@ -62,7 +63,9 @@ export const useDeleteOutcome = (
 			guessedMailboxId:
 				outcome === "unconfirmed"
 					? targets.find(
-							(target) => trashFor(target)?.mailboxId === target.mailboxId,
+							(target) =>
+								trashFor(target)?.mailboxId === target.mailboxId &&
+								!isInConfirmedTrash(target, trashByAccount),
 						)?.mailboxId
 					: undefined,
 		};

@@ -41,6 +41,7 @@ import {
 	useCollectionThreads,
 	useCollectionUnreadCount,
 } from "../../hooks/useCollectionThreads";
+import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useJunkMailboxIds } from "../../hooks/useJunkMailboxIds";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { useSearchTokenContext } from "../../hooks/useSearchTokenContext";
@@ -125,7 +126,7 @@ interface CollectionListProps {
 	commandsRef?: RefObject<MessageListCommands | null>;
 	/** Cursor / selection / display order, reported up to the triage layer. */
 	onTriageContextChange?: (context: TriageContextUpdate) => void;
-	onDeleteMessages: (messageIds: string[]) => void;
+	onDeleteMessages: OnDeleteMessages;
 }
 
 export function CollectionList({

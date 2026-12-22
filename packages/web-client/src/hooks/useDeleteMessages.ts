@@ -1,15 +1,10 @@
-import {
-	configOperationsGetConfigQueryKey,
-	threadDetailOperationsListThreadMessagesQueryKey,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { threadDetailOperationsListThreadMessagesQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { messageBulkOperationsDeleteMessages } from "@remit/api-http-client/sdk.gen.ts";
-import type {
-	RemitImapConfigDescriptionResponse,
-	RemitImapThreadMessageResponse,
-} from "@remit/api-http-client/types.gen.ts";
+import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
 import { useBulkRun } from "../components/mail/BulkRunProvider";
+import { useDeleteConfirm } from "../components/mail/DeleteConfirmProvider";
 import { useRoleAppointmentPrompt } from "../components/mail/RoleAppointmentPromptProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
@@ -18,7 +13,12 @@ import {
 	isPlacementRefusal,
 	placementRefusalBanner,
 } from "../components/ui/placement-refusal";
-import { type BulkActionTarget, runChunkedMutation } from "../lib/bulk-actions";
+import {
+	type BulkActionTarget,
+	deleteBody,
+	runChunkedMutation,
+} from "../lib/bulk-actions";
+import { deleteExpunges, deleteOutcomeFor, markErased } from "../lib/format";
 import { invalidateSidebar } from "../lib/sidebar";
 import {
 	cancelThreadListQueries,
@@ -30,6 +30,16 @@ import {
 	type ThreadMutationContext,
 	threadListCacheKeys,
 } from "../lib/thread-list-cache";
+import { readTrashByAccount } from "./useArchiveMailbox";
+
+/**
+ * How a list hands its rows over to be deleted. `eraseConfirmed` says its own
+ * dialog already asked about erasing them, so they are not asked about again.
+ */
+export type OnDeleteMessages = (
+	messageIds: string[],
+	eraseConfirmed?: boolean,
+) => void;
 
 interface UseDeleteMessagesOptions {
 	mailboxId: string;
@@ -64,6 +74,7 @@ export const useDeleteMessages = ({
 	const { pushError } = useErrorBanners();
 	const { offerUndo } = useBulkRun();
 	const { requestAppointment } = useRoleAppointmentPrompt();
+	const { confirmDelete } = useDeleteConfirm();
 
 	// The refused chunk is not what the user asked for. The whole selection is
 	// held here so the appointment's confirm replays all of it (#887).
@@ -76,7 +87,10 @@ export const useDeleteMessages = ({
 		mutationFn: async (targets: BulkActionTarget[]) =>
 			(
 				await messageBulkOperationsDeleteMessages({
-					body: { messageIds: targets.map((target) => target.id) },
+					body: deleteBody(
+						targets.map((target) => target.id),
+						targets.every((target) => target.permanent),
+					),
 					throwOnError: true,
 				})
 			).data,
@@ -213,10 +227,7 @@ export const useDeleteMessages = ({
 
 	const runSelection = useCallback(
 		async (targets: BulkActionTarget[]): Promise<void> => {
-			const config =
-				queryClient.getQueryData<RemitImapConfigDescriptionResponse>(
-					configOperationsGetConfigQueryKey(),
-				);
+			const trashByAccount = readTrashByAccount(queryClient);
 			const byId = new Map(targets.map((target) => [target.id, target]));
 			const originals: (BulkActionTarget & { originalMailboxId: string })[] =
 				[];
@@ -229,11 +240,7 @@ export const useDeleteMessages = ({
 				const data = await mutateAsync(chunk);
 				if (data.failureCount > 0) return;
 				for (const target of chunk) {
-					const trash = config?.accounts
-						.find((account) => account.accountId === target.accountId)
-						?.folderAppointments.find(
-							(appointment) => appointment.role === "Trash",
-						)?.mailboxId;
+					const trash = trashByAccount.get(target.accountId)?.mailboxId;
 					if (target.mailboxId === trash) continue;
 					originals.push({
 						...target,
@@ -256,13 +263,55 @@ export const useDeleteMessages = ({
 		runRef.current = runSelection;
 	}, [runSelection]);
 
-	const deleteMessages = useCallback(
+	const send = useCallback(
 		(targets: BulkActionTarget[]) => {
-			if (targets.length === 0) return;
 			selectionRef.current = targets;
 			void runSelection(targets);
 		},
 		[runSelection],
+	);
+
+	const deleteMessages = useCallback(
+		(targets: BulkActionTarget[], eraseConfirmed = false) => {
+			if (targets.length === 0) return;
+			if (eraseConfirmed) {
+				send(markErased(targets, readTrashByAccount(queryClient)));
+				return;
+			}
+			const trashByAccount = readTrashByAccount(queryClient);
+			// A conversation can hold a message from another folder that is already in
+			// Trash. That is where this delete sends mail, so it stays there.
+			const rows = targets.filter(
+				(target) =>
+					target.mailboxId === mailboxId ||
+					target.mailboxId !== trashByAccount.get(target.accountId)?.mailboxId,
+			);
+			if (rows.length === 0) {
+				pushError({ severity: "info", title: "Already in Trash" });
+				invalidateThreadListQueries(
+					queryClient,
+					threadListCacheKeys([mailboxId]),
+				);
+				return;
+			}
+			const outcome = deleteOutcomeFor({
+				targets: rows,
+				trashByAccount,
+				hasAppointments: true,
+				isError: false,
+			});
+			if (!deleteExpunges(outcome)) {
+				send(rows);
+				return;
+			}
+			confirmDelete({
+				targets: rows,
+				count: rows.length,
+				onConfirm: () =>
+					send(markErased(rows, readTrashByAccount(queryClient))),
+			});
+		},
+		[send, queryClient, mailboxId, pushError, confirmDelete],
 	);
 
 	return { deleteMessages, isPending };

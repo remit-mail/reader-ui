@@ -43,7 +43,14 @@ export const BULK_ACTION_CHUNK_SIZE = 100;
  * invalidates; the paging, chunking, progress and cancellation are the same.
  */
 export type EscalatedAction =
-	| { kind: "delete" }
+	| {
+			kind: "delete";
+			/**
+			 * A predicate run inside Trash whose erase the user confirmed. A run over
+			 * targets says it per row instead (`BulkActionTarget.permanent`).
+			 */
+			permanent?: boolean;
+	  }
 	| { kind: "move"; destinationMailboxId: string }
 	| { kind: "markRead"; isRead?: boolean };
 
@@ -97,7 +104,17 @@ export interface BulkActionTarget {
 	/** Original placement, captured by the surface that assembled the selection. */
 	mailboxId: string;
 	accountId: string;
+	/**
+	 * Deleting this row erases it. Set only once the user has confirmed a
+	 * permanent delete, and only on a row inside Trash: the server erases a
+	 * `permanent` row in whichever folder it is.
+	 */
+	permanent?: boolean;
 }
+
+/** The body of one delete call. */
+export const deleteBody = (messageIds: string[], permanent: boolean) =>
+	permanent ? { messageIds, permanent } : { messageIds };
 
 /**
  * Split `targets` into chunks of at most `size` that each carry exactly one
@@ -110,6 +127,9 @@ export interface BulkActionTarget {
  * cover whatever was ticked, and this is where that becomes one call per
  * account.
  *
+ * `permanent` is a property of the batch too, so a row to erase and a row to
+ * move to Trash never share one.
+ *
  * Plain ids are already scoped to one account.
  *
  * Accounts and ids keep the order they were selected in.
@@ -118,18 +138,21 @@ export const chunkTargets = (
 	targets: readonly (string | BulkActionTarget)[],
 	size = BULK_ACTION_CHUNK_SIZE,
 ): string[][] => {
-	const byAccount = new Map<string | undefined, string[]>();
+	const batches = new Map<string | undefined, string[]>();
 	for (const target of targets) {
-		const accountId = typeof target === "string" ? undefined : target.accountId;
+		const batch =
+			typeof target === "string"
+				? undefined
+				: `${target.accountId}|${target.permanent === true}`;
 		const id = typeof target === "string" ? target : target.id;
-		const held = byAccount.get(accountId);
+		const held = batches.get(batch);
 		if (held) {
 			held.push(id);
 			continue;
 		}
-		byAccount.set(accountId, [id]);
+		batches.set(batch, [id]);
 	}
-	return [...byAccount.values()].flatMap((ids) => chunkIds(ids, size));
+	return [...batches.values()].flatMap((ids) => chunkIds(ids, size));
 };
 
 export interface BatchResult {

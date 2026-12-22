@@ -27,9 +27,11 @@ import {
 	type WizardMessage,
 	wizardScopeFor,
 } from "@remit/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+	readTrashByAccount,
 	useFolderAppointments,
 	useInboxMailbox,
 	useJunkMailbox,
@@ -59,6 +61,11 @@ import type {
 	BulkRunStart,
 	EscalatedAction,
 } from "../../lib/bulk-actions";
+import {
+	deleteExpunges,
+	isInConfirmedTrash,
+	markErased,
+} from "../../lib/format";
 import { NO_JUNK_FOLDER_REASON } from "../../lib/junk-destination";
 import { useMailContext } from "../../lib/mail-context";
 import { buildMoveOptions, folderDelimiter } from "../../lib/move-options";
@@ -78,6 +85,7 @@ import type { WizardSelectionMessage } from "../../lib/wizard-selection";
 import { useWizardEntryValue, useWizardStep } from "../../routing";
 import { useBulkRun } from "./BulkRunProvider";
 import { bulkRunReport } from "./bulk-run-state";
+import { useDeleteConfirm } from "./DeleteConfirmProvider";
 import { organizeRunState } from "./organize-run-state";
 import {
 	retryIntent,
@@ -367,6 +375,11 @@ function SelectionWizardSession({
 		| undefined
 	>(undefined);
 	const commitSent = useRef(false);
+	// The user confirmed that this delete erases what is in Trash. Held for the
+	// walk, so a retry of the same commit erases without asking again.
+	const eraseConfirmed = useRef(false);
+	const queryClient = useQueryClient();
+	const { confirmDelete } = useDeleteConfirm();
 
 	const messageIds = useMemo(
 		() => selection.map((message) => message.id),
@@ -689,14 +702,37 @@ function SelectionWizardSession({
 			return;
 		}
 		setBulkRun({ matched: escalated.total, sent: [] });
-		const started = await escalated.run(action, claimEnding);
+		const started = await escalated.run(
+			action.kind === "delete"
+				? {
+						kind: "delete",
+						permanent:
+							eraseConfirmed.current &&
+							mailboxId !== undefined &&
+							isInConfirmedTrash(
+								{ accountId, mailboxId },
+								readTrashByAccount(queryClient),
+							),
+					}
+				: action,
+			claimEnding,
+		);
 		setBulkRun({
 			matched: escalated.total,
 			sent: [],
 			outcome: started.kind === "ran" ? started.outcome : undefined,
 			failureReason: started.kind === "refused" ? started.reason : undefined,
 		});
-	}, [escalated, verb, named.moveMailboxId, junkMailboxId, claimEnding]);
+	}, [
+		escalated,
+		verb,
+		named.moveMailboxId,
+		junkMailboxId,
+		claimEnding,
+		accountId,
+		mailboxId,
+		queryClient,
+	]);
 
 	const { start: startJob, watch: watchJob } = organizeJob;
 	const { createFilterAsync } = createFilter;
@@ -741,8 +777,17 @@ function SelectionWizardSession({
 			return;
 		}
 		// A widened match is resolved by the account's own preview, so every id it
-		// returned belongs to the account the wizard is scoped to.
-		void runBulk(scope === "just-these" ? selection : matchedIds);
+		// returned belongs to the account the wizard is scoped to. The preview reads
+		// every folder and names none, so a widened delete never erases.
+		if (scope !== "just-these") {
+			void runBulk(matchedIds);
+			return;
+		}
+		void runBulk(
+			eraseConfirmed.current
+				? markErased(selection, readTrashByAccount(queryClient))
+				: selection,
+		);
 	}, [
 		escalated,
 		runEscalated,
@@ -756,7 +801,14 @@ function SelectionWizardSession({
 		outsideInbox,
 		startJob,
 		runBulk,
+		queryClient,
 	]);
+
+	// The list can refresh while the erase dialog is open. A row another client
+	// moved out of Trash leaves the selection then, so the confirm sends the
+	// selection as it is now.
+	const sendCommitRef = useRef(sendCommit);
+	sendCommitRef.current = sendCommit;
 
 	// Two presses land in the same frame before either navigate settles, and both
 	// would send. The guard is a ref rather than the committed scope because that
@@ -767,10 +819,40 @@ function SelectionWizardSession({
 			return;
 		}
 		if (commitSent.current) return;
-		commitSent.current = true;
-		goToStep("run");
-		sendCommit();
-	}, [blockedReason, current, goToStep, sendCommit]);
+		const send = () => {
+			commitSent.current = true;
+			goToStep("run");
+			sendCommitRef.current();
+		};
+		// Review names the match, not that the mail is gone for good, so a delete
+		// that erases asks that in the dialog every other erase asks it in.
+		if (
+			verb === "delete" &&
+			mode !== "properties" &&
+			deleteExpunges(selectionDelete.outcome)
+		) {
+			confirmDelete({
+				targets: selection,
+				count: escalated?.total ?? selection.length,
+				onConfirm: () => {
+					eraseConfirmed.current = true;
+					send();
+				},
+			});
+			return;
+		}
+		send();
+	}, [
+		blockedReason,
+		current,
+		goToStep,
+		verb,
+		mode,
+		selectionDelete.outcome,
+		selection,
+		escalated,
+		confirmDelete,
+	]);
 
 	const advance = useCallback(() => {
 		if (blockedReason) {

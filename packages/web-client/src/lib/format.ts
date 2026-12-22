@@ -267,8 +267,8 @@ export interface DeleteOutcomeInput {
  * set is permanent: the wording may overstate what is destroyed, never what is
  * kept. One row on an account with no Trash refuses the whole call, so that
  * outranks both. An expunge on a Trash nobody confirmed outranks a plain
- * expunge in turn — the server refuses it (#876), so the dialog asks for the
- * same confirmation up front rather than offering a confirm that 409s. Pure,
+ * expunge in turn: a permanent delete erases without asking the server which
+ * folder is Trash, so the folder is confirmed here first (#876). Pure,
  * so every branch — the failure ones above all — is testable without a DOM.
  */
 export const deleteOutcomeFor = ({
@@ -300,6 +300,38 @@ export const deleteOutcomeFor = ({
 };
 
 /**
+ * The row sits in the Trash its account confirmed, so a confirmed permanent
+ * delete may erase it. A Trash reader only guessed by name never qualifies.
+ */
+export const isInConfirmedTrash = (
+	target: DeleteTarget,
+	trashByAccount: ReadonlyMap<string, TrashResolution>,
+): boolean => {
+	const trash =
+		target.accountId === undefined
+			? undefined
+			: trashByAccount.get(target.accountId);
+	return (
+		trash !== undefined &&
+		trash.mailboxId === target.mailboxId &&
+		trashSourceMeetsAssurance(trash.source, "confirmed")
+	);
+};
+
+/**
+ * `targets` once the user confirmed a permanent delete: the rows inside Trash
+ * are marked to be erased, and any other row still moves to Trash.
+ */
+export const markErased = <T extends DeleteTarget>(
+	targets: readonly T[],
+	trashByAccount: ReadonlyMap<string, TrashResolution>,
+): (T & { permanent: boolean })[] =>
+	targets.map((target) => ({
+		...target,
+		permanent: isInConfirmedTrash(target, trashByAccount),
+	}));
+
+/**
  * The delete erases mail rather than filing it. Both outcomes a row already
  * inside Trash produces say so — `unconfirmed` is only ever reached that way
  * (#876) — and anything that reports what a delete did reads this rather than
@@ -311,7 +343,7 @@ export const deleteExpunges = (outcome: DeleteOutcome): boolean =>
 
 /**
  * The confirmation for a delete, worded for what the delete actually does.
- * Deleting mail that already sits in Trash expunges it on the server and
+ * Deleting mail that already sits in Trash erases it on the server and
  * nothing survives that, so it is asked as a permanent delete — a dialog that
  * says "Move to Trash" over an expunge collects an answer to a question the
  * user was never asked.
