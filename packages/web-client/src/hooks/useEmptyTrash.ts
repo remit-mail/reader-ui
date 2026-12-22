@@ -14,6 +14,7 @@ import {
 import type { ConfigOperationsGetConfigResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
+import { useBulkRun } from "../components/mail/BulkRunProvider";
 import { useRoleAppointmentPrompt } from "../components/mail/RoleAppointmentPromptProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
@@ -78,6 +79,7 @@ export const useEmptyTrash = ({
 	const { pushError } = useErrorBanners();
 	const { requestAppointment } = useRoleAppointmentPrompt();
 	const { trashByAccount } = useTrashByAccount();
+	const { startMailAction } = useBulkRun();
 
 	const trash = accountId ? trashByAccount.get(accountId) : undefined;
 	const scope = scopeOf(accountId, mailboxId, trash?.mailboxId, trash?.source);
@@ -111,6 +113,7 @@ export const useEmptyTrash = ({
 		...trashOperationsEmptyTrashMutation(),
 		onMutate: (): EmptyTrashContext => {
 			inFlight.current = scope;
+			startMailAction();
 			return { scope, listMailboxId: listMailboxIdNow() };
 		},
 		onSuccess: (data, _variables, context) => {

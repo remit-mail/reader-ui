@@ -84,9 +84,9 @@ export const MobileMessageBar = ({
 
 	const handleMove = useCallback(
 		(destinationMailboxId: string) => {
-			moveMessages([messageId], destinationMailboxId);
+			moveMessages([{ id: messageId, mailboxId }], destinationMailboxId);
 		},
-		[moveMessages, messageId],
+		[moveMessages, messageId, mailboxId],
 	);
 
 	const handleDelete = useCallback(() => {

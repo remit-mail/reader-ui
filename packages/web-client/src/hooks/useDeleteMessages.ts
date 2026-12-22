@@ -3,7 +3,10 @@ import { messageBulkOperationsDeleteMessages } from "@remit/api-http-client/sdk.
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
-import { useBulkRun } from "../components/mail/BulkRunProvider";
+import {
+	type MovedMessage,
+	useBulkRun,
+} from "../components/mail/BulkRunProvider";
 import { useDeleteConfirm } from "../components/mail/DeleteConfirmProvider";
 import { useRoleAppointmentPrompt } from "../components/mail/RoleAppointmentPromptProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
@@ -80,7 +83,7 @@ export const useDeleteMessages = ({
 }: UseDeleteMessagesOptions) => {
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
-	const { offerUndo } = useBulkRun();
+	const { startMailAction, offerUndo } = useBulkRun();
 	const { requestAppointment } = useRoleAppointmentPrompt();
 	const { confirmDelete } = useDeleteConfirm();
 
@@ -236,10 +239,10 @@ export const useDeleteMessages = ({
 
 	const runSelection = useCallback(
 		async (targets: BulkActionTarget[]): Promise<void> => {
+			const mailAction = startMailAction();
 			const trashByAccount = readTrashByAccount(queryClient);
 			const byId = new Map(targets.map((target) => [target.id, target]));
-			const originals: (BulkActionTarget & { originalMailboxId: string })[] =
-				[];
+			const originals: MovedMessage[] = [];
 			await runChunkedMutation(targets, async (ids) => {
 				const chunk = ids.map((id) => {
 					const target = byId.get(id);
@@ -250,11 +253,10 @@ export const useDeleteMessages = ({
 				if (data.failureCount > 0) return;
 				for (const target of chunk) {
 					const trash = trashByAccount.get(target.accountId)?.mailboxId;
-					if (target.mailboxId === trash) continue;
+					if (target.permanent || target.mailboxId === trash) continue;
 					originals.push({
-						...target,
+						id: target.id,
 						originalMailboxId: target.mailboxId,
-						mailboxId: trash ?? target.mailboxId,
 					});
 				}
 			});
@@ -263,9 +265,10 @@ export const useDeleteMessages = ({
 				"Moved to Trash",
 				{ kind: "move", targets: originals },
 				mailboxId,
+				mailAction,
 			);
 		},
-		[mutateAsync, queryClient, offerUndo, mailboxId],
+		[mutateAsync, queryClient, startMailAction, offerUndo, mailboxId],
 	);
 
 	useEffect(() => {

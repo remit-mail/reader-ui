@@ -196,7 +196,7 @@ interface MailboxPaneContextValue {
 	resultCount: ResultCount;
 	// List actions
 	onDeleteMessages: OnDeleteMessages;
-	onMoveMessages: (ids: string[], dest: string) => void;
+	onMoveMessages: ReturnType<typeof useMoveMessages>["moveMessages"];
 	isDeleting: boolean;
 	isMoving: boolean;
 	onLoadMore: () => void;
@@ -648,18 +648,24 @@ function MailboxPaneProvider({
 	const triageMarkJunk = useCallback(() => {
 		if (listCommandsRef.current?.requestVerb("junk")) return;
 		if (!junkDestinationId) return;
-		const ids = triageTargetMessageIds();
-		if (ids.length === 0) return;
+		if (!focusedThread) return;
+		const messages = getThreadMessages(focusedThread);
 		recordRescueSentToJunk(telemetry, {
-			count: ids.length,
-			senderTrust: focusedThread?.senderTrust ?? "unknown",
-			wasRescuable: focusedThread ? isRescueCandidate(focusedThread) : false,
+			count: messages.length,
+			senderTrust: focusedThread.senderTrust ?? "unknown",
+			wasRescuable: isRescueCandidate(focusedThread),
 		});
-		triageMove(ids, junkDestinationId);
+		triageMove(
+			messages.map((message) => ({
+				id: message.messageId,
+				mailboxId: message.mailboxId,
+			})),
+			junkDestinationId,
+		);
 	}, [
 		listCommandsRef,
 		junkDestinationId,
-		triageTargetMessageIds,
+		getThreadMessages,
 		triageMove,
 		telemetry,
 		focusedThread,
@@ -1051,7 +1057,12 @@ function MailboxList() {
 						accountId={mailboxAccountId}
 						currentMailboxId={mailboxId}
 						candidates={rescueCandidates}
-						onMove={onMoveMessages}
+						onMove={(ids, destinationMailboxId) =>
+							onMoveMessages(
+								ids.map((id) => ({ id, mailboxId })),
+								destinationMailboxId,
+							)
+						}
 					/>
 				)}
 				<div className="min-h-0 flex-1">{listBody}</div>
