@@ -210,17 +210,17 @@ describe("the Storybook build published under a path prefix", () => {
 		await from.filter({ hasText: "alice.tan@acme.example" }).waitFor();
 
 		const to = page.getByLabel("To:");
-		const grace = page.getByRole("option", { name: "Grace Hopper" });
+		const ada = page.getByRole("option", { name: "Ada Lovelace" });
 		await to.tap();
-		await page.keyboard.type("gra");
-		await grace.waitFor();
+		await page.keyboard.type("ad");
+		await ada.waitFor();
 		await page.keyboard.press("Escape");
-		await grace.waitFor({ state: "hidden" });
+		await ada.waitFor({ state: "hidden" });
 		await to.and(focused).waitFor();
-		await page.keyboard.type("ce");
-		await grace.tap();
+		await page.keyboard.type("a");
+		await ada.tap();
 		await page
-			.getByRole("button", { name: "Remove grace@northwind.example" })
+			.getByRole("button", { name: "Remove ada@acme.example" })
 			.waitFor();
 
 		await to.and(focused).waitFor();

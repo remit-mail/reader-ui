@@ -9,8 +9,8 @@ import {
 	MINUTE,
 	mailboxIdFor,
 	mailWorld,
-	NOW,
 	outboxMessage,
+	senderAddress,
 	threadRow,
 	WORK,
 } from "./mail-world";
@@ -170,24 +170,7 @@ export const composeWorld = (overrides: Partial<MailWorld> = {}): MailWorld => {
 		threads: [...base.threads, ...conversations],
 		outbox: [...base.outbox, ...drafts],
 		bodies: { "msg-billing": longBody },
-		addresses: [
-			{
-				addressId: "addr-grace",
-				accountConfigId: "cfg-1",
-				displayName: "Grace Hopper",
-				localPart: "grace",
-				domain: "northwind.example",
-				normalizedEmail: "grace@northwind.example",
-				flags: {},
-				inboundCount: 0,
-				outboundCount: 0,
-				replyCount: 0,
-				lastInboundAt: NOW,
-				lastReplyAt: 0,
-				createdAt: NOW,
-				updatedAt: NOW,
-			},
-		],
+		addresses: conversations.slice(0, 1).map(senderAddress),
 		...overrides,
 	};
 };
