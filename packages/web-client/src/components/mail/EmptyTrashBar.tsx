@@ -3,10 +3,10 @@ import {
 	AlertDescription,
 	AlertTitle,
 	Button,
-	ConfirmDialog,
+	ConfirmAction,
 } from "@remit/ui";
 import { Trash, TriangleAlert } from "@remit/ui/icons";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { deleteConfirmationCopy, formatNumber } from "../../lib/format";
 import type { FolderRoleRefusalReason } from "../ui/folder-role-refusal";
 
@@ -108,8 +108,6 @@ export function EmptyTrashBar({
 	onRepair,
 	children,
 }: EmptyTrashBarProps) {
-	const [confirming, setConfirming] = useState(false);
-
 	// The folder is emptied and nothing was refused: there is no verb left to
 	// offer. A standing refusal or a report of what went outlives the rows,
 	// so the user is never left to guess what the press did.
@@ -132,22 +130,27 @@ export function EmptyTrashBar({
 		<div className="relative flex h-full min-h-0 flex-col">
 			<div className="shrink-0 px-3 pt-2">
 				<div className="flex flex-col gap-2 rounded-md border border-border px-3 py-2">
-					<div className="flex items-center justify-end gap-2">
+					<div className="flex flex-wrap items-center justify-end gap-2">
 						{deletedCount !== undefined && (
 							<p className="mr-auto text-xs text-faint" role="status">
 								{`${quantified(deletedCount)} erased from the mail server.`}
 							</p>
 						)}
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={isEmptying || messageCount < 1}
-							aria-busy={isEmptying}
-							onClick={() => setConfirming(true)}
-						>
-							<Trash aria-hidden />
-							{isEmptying ? "Emptying…" : "Empty Trash"}
-						</Button>
+						{isEmptying || messageCount < 1 ? (
+							<Button variant="ghost" size="sm" disabled aria-busy={isEmptying}>
+								<Trash aria-hidden />
+								{isEmptying ? "Emptying…" : confirm.confirmLabel}
+							</Button>
+						) : (
+							<ConfirmAction
+								label={confirm.confirmLabel}
+								icon={<Trash aria-hidden />}
+								description={`${confirm.title} ${confirm.description}`}
+								confirmLabel={confirm.confirmLabel}
+								destructive
+								onConfirm={onEmpty}
+							/>
+						)}
 					</div>
 					{refusal && (
 						<Alert className="*:[svg]:text-warning">
@@ -164,20 +167,6 @@ export function EmptyTrashBar({
 				</div>
 			</div>
 			<div className="min-h-0 flex-1">{children}</div>
-			<ConfirmDialog
-				isOpen={confirming}
-				title={confirm.title}
-				description={confirm.description}
-				confirmLabel={confirm.confirmLabel}
-				destructive
-				// The dialog hands the decision over and closes; the in-flight state
-				// lives on the strip's own button, which is where the verb is.
-				onConfirm={() => {
-					setConfirming(false);
-					onEmpty();
-				}}
-				onCancel={() => setConfirming(false)}
-			/>
 		</div>
 	);
 }

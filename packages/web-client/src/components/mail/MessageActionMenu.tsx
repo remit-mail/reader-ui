@@ -3,10 +3,10 @@ import {
 	threadDetailOperationsListThreadMessagesQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import {
-	DropdownMenu,
 	DropdownMenuItem,
 	DropdownMenuSeparator,
 	FailureAlert,
+	OverflowMenu,
 } from "@remit/ui";
 import {
 	BadgeCheck,
@@ -251,7 +251,10 @@ export const MessageActionMenu = ({
 						label="Move this message"
 					/>
 				)}
-				<DropdownMenu trigger={<EllipsisVertical className="size-4" />}>
+				<OverflowMenu
+					label="More actions"
+					icon={<EllipsisVertical className="size-4" />}
+				>
 					<DropdownMenuItem
 						onClick={handleToggleTrusted}
 						disabled={trustedItemDisabled}
@@ -288,12 +291,12 @@ export const MessageActionMenu = ({
 					<DropdownMenuItem
 						onClick={handleDelete}
 						disabled={isDisabled}
-						destructive
+						variant="destructive"
 					>
 						<Trash className="size-4" />
 						Delete
 					</DropdownMenuItem>
-				</DropdownMenu>
+				</OverflowMenu>
 			</div>
 			{trustedError && (
 				<div className="w-64">

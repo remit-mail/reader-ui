@@ -3,7 +3,7 @@
  * other shortcut acts through one (#959).
  *
  * The window-level triage layer maps Escape to `back` — close the conversation,
- * or the list behind it — and `c` to compose. The client's three own overlays
+ * or the list behind it — and `c` to compose. The client's own overlays
  * used to let both reach it, so one Escape dismissed two things and `c` opened
  * compose out from under a modal. They share the kit's overlay stack now, and
  * the reading is the same for each: a listener on `window` never sees the key.
@@ -12,10 +12,8 @@ import "@remit/test-dom";
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
-	ConfirmDialog,
-	DropdownMenu,
-	DropdownMenuItem,
-	KeyboardShortcutsModal,
+	ConfirmPrompt,
+	KeyboardShortcutsPanel,
 	useTriageKeyboard,
 } from "@remit/ui";
 import { act, createElement, type ReactNode } from "react";
@@ -76,10 +74,10 @@ describe("Escape is scoped to the overlay it lands on (#958)", () => {
 		assertScoped(closed);
 	});
 
-	it("KeyboardShortcutsModal closes and swallows the key", () => {
+	it("KeyboardShortcutsPanel closes and swallows the key", () => {
 		let closed = 0;
 		render(
-			createElement(KeyboardShortcutsModal, {
+			createElement(KeyboardShortcutsPanel, {
 				isOpen: true,
 				onClose: () => closed++,
 			}),
@@ -88,32 +86,6 @@ describe("Escape is scoped to the overlay it lands on (#958)", () => {
 		press("Escape");
 
 		assertScoped(closed);
-	});
-
-	it("DropdownMenu closes and swallows the key", () => {
-		render(
-			createElement(DropdownMenu, {
-				trigger: "More",
-				// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test, and createElement's variadic children do not satisfy a required prop
-				children: createElement(DropdownMenuItem, {
-					onClick: () => undefined,
-					// biome-ignore lint/correctness/noChildrenProp: same
-					children: "Mark as read",
-				}),
-			}),
-		);
-		const trigger = container.querySelector("button") as HTMLButtonElement;
-		act(() => trigger.click());
-		assert.ok(container.textContent?.includes("Mark as read"));
-
-		press("Escape");
-
-		assert.equal(
-			container.textContent?.includes("Mark as read"),
-			false,
-			"the menu did not close itself",
-		);
-		assert.deepEqual(seen, [], "the layer behind the menu saw the same press");
 	});
 });
 
@@ -131,7 +103,7 @@ function ComposeLayer({
 	onCompose: () => void;
 }) {
 	useTriageKeyboard({ handlers: { compose: onCompose } });
-	return createElement(ConfirmDialog, {
+	return createElement(ConfirmPrompt, {
 		isOpen: modal,
 		title: "Delete 3 messages?",
 		confirmLabel: "Delete",

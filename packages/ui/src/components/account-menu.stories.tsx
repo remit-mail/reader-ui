@@ -27,12 +27,11 @@ export const Open: Story = {
 		const canvas = within(canvasElement);
 		await userEvent.click(canvas.getByRole("button", { name: "Account" }));
 		const page = within(canvasElement.ownerDocument.body);
+		const row = await page.findByRole("menuitem", { name: "Sign out" });
+		await waitFor(() => expect(row).toBeVisible());
 		await expect(page.getByTestId("account-menu-email")).toHaveTextContent(
 			EMAIL,
 		);
-		await expect(
-			page.getByRole("menuitem", { name: "Sign out" }),
-		).toBeVisible();
 	},
 };
 
@@ -51,9 +50,8 @@ export const WithSection: Story = {
 		const canvas = within(canvasElement);
 		await userEvent.click(canvas.getByRole("button", { name: "Account" }));
 		const page = within(canvasElement.ownerDocument.body);
-		await expect(
-			page.getByRole("menuitem", { name: "Security" }),
-		).toBeVisible();
+		const row = await page.findByRole("menuitem", { name: "Security" });
+		await waitFor(() => expect(row).toBeVisible());
 	},
 };
 
@@ -63,10 +61,9 @@ export const NoEmail: Story = {
 		const canvas = within(canvasElement);
 		await userEvent.click(canvas.getByRole("button", { name: "Account" }));
 		const page = within(canvasElement.ownerDocument.body);
+		const row = await page.findByRole("menuitem", { name: "Sign out" });
+		await waitFor(() => expect(row).toBeVisible());
 		await expect(page.queryByTestId("account-menu-email")).toBeNull();
-		await expect(
-			page.getByRole("menuitem", { name: "Sign out" }),
-		).toBeVisible();
 	},
 };
 
@@ -90,8 +87,8 @@ export const KeyboardReachesSignOut: Story = {
 		await waitFor(() => expect(signOut).toHaveFocus());
 
 		await userEvent.keyboard("{Escape}");
-		await expect(page.queryByRole("menuitem")).toBeNull();
-		await expect(trigger).toHaveFocus();
+		await waitFor(() => expect(page.queryByRole("menuitem")).toBeNull());
+		await waitFor(() => expect(trigger).toHaveFocus());
 
 		await userEvent.keyboard("{Enter}");
 		await waitFor(() =>
@@ -99,7 +96,7 @@ export const KeyboardReachesSignOut: Story = {
 		);
 		await userEvent.keyboard("{Enter}");
 		await expect(args.onSignOut).toHaveBeenCalledOnce();
-		await expect(trigger).toHaveFocus();
+		await waitFor(() => expect(trigger).toHaveFocus());
 	},
 };
 

@@ -12,7 +12,7 @@ import {
 	type CandidateFolder,
 	FailureAlert,
 	FolderManager,
-	FolderRenameDialog,
+	FolderRenamePanel,
 	type FolderRole,
 	FolderRolesHelp,
 	type ManagedFolder,
@@ -209,7 +209,7 @@ function AccountFolders({ account }: { account: RemitImapAccountResponse }) {
 				</div>
 			</section>
 			{renaming && (
-				<FolderRenameDialog
+				<FolderRenamePanel
 					open
 					folderLabel={labelForMailbox(
 						renaming,

@@ -12,10 +12,10 @@ import type {
 import {
 	Alert,
 	AlertDescription,
-	DropdownMenu,
 	DropdownMenuItem,
 	DropdownMenuSeparator,
 	FailureAlert,
+	OverflowMenu,
 	Skeleton,
 } from "@remit/ui";
 import { Ellipsis, Info } from "@remit/ui/icons";
@@ -27,7 +27,7 @@ import {
 	peopleFailureReason,
 	peopleReportHref,
 } from "../../../lib/people";
-import { ResetLinkDialog } from "./ResetLinkDialog";
+import { ResetLink } from "./ResetLink";
 
 interface ActionFailure {
 	title: string;
@@ -35,7 +35,7 @@ interface ActionFailure {
 	error: unknown;
 }
 
-interface ResetLink {
+interface IssuedLink {
 	email: string;
 	resetUrl: string;
 }
@@ -65,26 +65,35 @@ function PersonMenu({
 	person,
 	onPick,
 	busy,
+	linkShown,
 }: {
 	busy: boolean;
+	/** A reset link is on screen. A second one would replace it unsaved. */
+	linkShown: boolean;
 	person: RemitImapPerson;
 	onPick: (action: RemitImapStepUpAction) => void;
 }) {
 	const disabled = person.status === "Disabled";
 	return (
-		<DropdownMenu
-			trigger={
-				<>
-					<Ellipsis className="size-4" aria-hidden="true" />
-					<span className="sr-only">Actions for {person.email}</span>
-				</>
-			}
+		<OverflowMenu
+			label={`Actions for ${person.email}`}
+			icon={<Ellipsis className="size-4" />}
 		>
 			<DropdownMenuItem disabled={busy} onClick={() => onPick("SignOut")}>
 				Sign out everywhere
 			</DropdownMenuItem>
-			<DropdownMenuItem disabled={busy} onClick={() => onPick("ResetPassword")}>
-				Reset password
+			<DropdownMenuItem
+				disabled={busy || linkShown}
+				onClick={() => onPick("ResetPassword")}
+			>
+				<span className="flex flex-col">
+					<span>Reset password</span>
+					{linkShown && (
+						<span className="text-xs text-faint">
+							Finish with the current link first
+						</span>
+					)}
+				</span>
 			</DropdownMenuItem>
 			<DropdownMenuSeparator />
 			{disabled ? (
@@ -95,7 +104,7 @@ function PersonMenu({
 				<DropdownMenuItem
 					onClick={() => onPick("Disable")}
 					disabled={busy || person.isCaller}
-					destructive={!person.isCaller}
+					variant={person.isCaller ? "default" : "destructive"}
 				>
 					<span className="flex flex-col">
 						<span>Disable</span>
@@ -105,7 +114,7 @@ function PersonMenu({
 					</span>
 				</DropdownMenuItem>
 			)}
-		</DropdownMenu>
+		</OverflowMenu>
 	);
 }
 
@@ -113,14 +122,17 @@ function PeopleTable({
 	people,
 	onPick,
 	busy,
+	linkShown,
 }: {
 	busy: boolean;
+	/** A reset link is on screen. A second one would replace it unsaved. */
+	linkShown: boolean;
 	people: readonly RemitImapPerson[];
 	onPick: (action: RemitImapStepUpAction, person: RemitImapPerson) => void;
 }) {
 	const now = new Date();
 	return (
-		<div className="overflow-x-auto rounded-md border border-border bg-card">
+		<div className="relative overflow-x-auto rounded-md border border-border bg-card">
 			<table className="w-full text-left text-dense">
 				<thead className="border-b border-border text-xs text-muted-foreground">
 					<tr>
@@ -178,6 +190,7 @@ function PeopleTable({
 								<PersonMenu
 									person={person}
 									busy={busy}
+									linkShown={linkShown}
 									onPick={(action) => onPick(action, person)}
 								/>
 							</td>
@@ -240,7 +253,7 @@ export function PeoplePanel() {
 		},
 	});
 	const [failure, setFailure] = useState<ActionFailure | null>(null);
-	const [resetLink, setResetLink] = useState<ResetLink | null>(null);
+	const [resetLink, setResetLink] = useState<IssuedLink | null>(null);
 
 	if (people.isPending) {
 		return (
@@ -298,13 +311,8 @@ export function PeoplePanel() {
 	return (
 		<div className="space-y-4">
 			{failure && <ActionFailedBanner failure={failure} />}
-			<PeopleTable
-				people={people.data.people}
-				onPick={pick}
-				busy={mutation.isPending}
-			/>
 			{resetLink && (
-				<ResetLinkDialog
+				<ResetLink
 					email={resetLink.email}
 					resetUrl={resetLink.resetUrl}
 					onDone={() => {
@@ -313,6 +321,12 @@ export function PeoplePanel() {
 					}}
 				/>
 			)}
+			<PeopleTable
+				people={people.data.people}
+				onPick={pick}
+				busy={mutation.isPending}
+				linkShown={resetLink !== null}
+			/>
 		</div>
 	);
 }

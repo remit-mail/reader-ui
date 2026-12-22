@@ -1,3 +1,5 @@
+"use client"
+
 import { type ReactNode, useId, useState } from "react"
 
 import { Button } from "#components/ui/button"
@@ -38,24 +40,37 @@ export function ConfirmAction({
 }) {
   const id = useId()
   const [confirming, setConfirming] = useState(false)
+  const [cancelled, setCancelled] = useState(false)
   const [typed, setTyped] = useState("")
 
   if (!confirming)
     return (
-      <Button variant={destructive ? "destructive" : "secondary"} className="justify-self-start" onClick={() => setConfirming(true)}>
+      // Focus comes back here after a cancel, as the button that had it is gone.
+      <Button
+        variant={destructive ? "destructive" : "secondary"}
+        className="justify-self-start"
+        autoFocus={cancelled}
+        onClick={() => setConfirming(true)}
+      >
         {icon} {label}
       </Button>
     )
 
   const cancel = () => {
     setConfirming(false)
+    setCancelled(true)
     setTyped("")
   }
 
   return (
     <div
       className={cn("grid max-w-md gap-3 rounded-lg border p-4", destructive && "border-destructive/40")}
-      onKeyDown={(event) => event.key === "Escape" && cancel()}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return
+        // This Escape is spent here, so a panel around it stays open.
+        event.stopPropagation()
+        cancel()
+      }}
     >
       {confirmText === undefined ? (
         <p className="text-sm text-muted-foreground">{description}</p>
@@ -74,7 +89,7 @@ export function ConfirmAction({
         >
           {pending && <Spinner />} {confirmLabel}
         </Button>
-        <Button variant="secondary" onClick={cancel}>
+        <Button variant="secondary" autoFocus={confirmText === undefined} onClick={cancel}>
           Cancel
         </Button>
       </div>

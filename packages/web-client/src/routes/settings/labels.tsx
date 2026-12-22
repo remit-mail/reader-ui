@@ -6,7 +6,7 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import {
 	Button,
-	ConfirmDialog,
+	ConfirmPrompt,
 	FailureAlert,
 	Input,
 	labelColorOptions,
@@ -174,7 +174,7 @@ function AccountLabels({ account }: { account: RemitImapAccountResponse }) {
 						pendingDelete.filterCount,
 					);
 					return (
-						<ConfirmDialog
+						<ConfirmPrompt
 							isOpen
 							title={copy.title}
 							description={copy.description}

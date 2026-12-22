@@ -1048,6 +1048,7 @@ function MailboxList() {
 
 	const body = isTrashFolder ? (
 		<EmptyTrashBar
+			key={mailboxId}
 			messageCount={trashMessageCount}
 			isEmptying={emptyTrash.isEmptying}
 			deletedCount={emptyTrash.deletedCount}

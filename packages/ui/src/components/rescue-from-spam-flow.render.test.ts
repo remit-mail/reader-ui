@@ -1,7 +1,8 @@
+import "@remit/test-dom";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createElement } from "react";
-import { renderToString } from "react-dom/server";
+import { renderPortalled } from "../test-support/render-portalled.js";
 import type { FolderTreeNode } from "./folder-tree-picker.js";
 import type { RescueCandidate } from "./rescue-candidate-row.js";
 import {
@@ -40,7 +41,7 @@ const folders: FolderTreeNode[] = [
 ];
 
 const renderFlow = (open: boolean): string =>
-	renderToString(
+	renderPortalled(
 		createElement(RescueFromSpamFlow, {
 			open,
 			candidates,

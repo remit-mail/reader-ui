@@ -13,7 +13,6 @@ import {
 	calendarRangeTitle,
 	clickRange,
 	type Density,
-	Dialog,
 	datesFrom,
 	type GridDraft,
 	initialFocus,
@@ -21,6 +20,7 @@ import {
 	NewEventSquare,
 	Segmented,
 	type SegmentOption,
+	SidePanel,
 	weekStart,
 	zonedMoment,
 } from "@remit/ui";
@@ -477,18 +477,18 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			</div>
 			{moves.prompt}
 			{isPhone && (
-				<Dialog
+				<SidePanel
 					open={sidePane.navOpen}
 					onClose={() => sidePane.setNavOpen(false)}
 					title="Calendars"
-					anchor="left"
+					phone="sheet"
 				>
 					<CalendarNavPane
 						onNewEvent={newEvent}
 						onPicked={() => sidePane.setNavOpen(false)}
 						className="w-full"
 					/>
-				</Dialog>
+				</SidePanel>
 			)}
 		</CalendarSessionContext.Provider>
 	);
