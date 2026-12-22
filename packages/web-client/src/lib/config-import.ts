@@ -13,6 +13,7 @@ import type {
 	RemitImapConfigImportItemReport,
 	RemitImapConfigImportReport,
 } from "@remit/api-http-client/types.gen.ts";
+import type { BadgeProps } from "@remit/ui";
 import { safeJsonParse } from "./json.js";
 
 export const IMPORT_SECTION_ORDER = [
@@ -43,15 +44,12 @@ export const IMPORT_VERDICTS = [
 
 export type ImportVerdict = (typeof IMPORT_VERDICTS)[number];
 
-export const verdictTone: Record<
-	ImportVerdict,
-	"neutral" | "positive" | "warning" | "danger" | "accent"
-> = {
-	created: "positive",
-	updated: "accent",
-	unchanged: "neutral",
-	skipped: "warning",
-	rejected: "danger",
+export const verdictVariant: Record<ImportVerdict, BadgeProps["variant"]> = {
+	created: "success-light",
+	updated: "info-light",
+	unchanged: "secondary",
+	skipped: "warning-light",
+	rejected: "destructive-light",
 };
 
 /**

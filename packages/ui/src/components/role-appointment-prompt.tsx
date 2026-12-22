@@ -2,12 +2,12 @@ import { useEffect, useRef } from "react";
 import { LoaderCircle, TriangleAlert } from "../icons.js";
 import type { FolderTreeNode } from "../lib/folder-tree.js";
 import { Banner } from "./banner.js";
-import { Button } from "./button.js";
 import { Dialog } from "./dialog.js";
 import {
 	FolderTreePicker,
 	type FolderTreePickerProps,
 } from "./folder-tree-picker.js";
+import { Button } from "./ui/button.js";
 
 /** Why the action was refused. Never re-derived from live state while open. */
 export type PromptReason = "none" | "stale" | "unconfirmed";
@@ -333,7 +333,7 @@ export const RoleAppointmentPrompt = ({
 				</Button>
 				{selected && (
 					<Button
-						variant={expunges ? "danger" : "primary"}
+						variant={expunges ? "destructive" : "default"}
 						size="sm"
 						onClick={() => onConfirm(selected.id)}
 					>

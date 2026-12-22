@@ -204,7 +204,9 @@ export const NavDot: Story = {
 	parameters: { msw: { handlers: failingWorld() } },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(await canvas.findByText("Sync warnings")).toBeInTheDocument();
+		await expect(
+			await canvas.findByRole("img", { name: "Sync warnings" }),
+		).toBeVisible();
 	},
 };
 
@@ -226,7 +228,7 @@ export const NoDotOnMail: Story = {
 		await expect(
 			await canvas.findByRole("button", { name: "Settings" }),
 		).toBeVisible();
-		await expect(canvas.queryByText("Sync warnings")).toBeNull();
+		await expect(canvas.queryByLabelText(/Sync warnings/)).toBeNull();
 	},
 };
 
@@ -239,6 +241,8 @@ export const DotOnPhone: Story = {
 		const [menu] = await canvas.findAllByRole("button", { name: "Menu" });
 		await userEvent.click(menu);
 		const page = within(canvasElement.ownerDocument.body);
-		await expect(await page.findByText("Sync warnings")).toBeInTheDocument();
+		await expect(
+			await page.findByRole("img", { name: "Sync warnings" }),
+		).toBeVisible();
 	},
 };

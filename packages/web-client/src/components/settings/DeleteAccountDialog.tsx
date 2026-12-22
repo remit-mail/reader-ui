@@ -67,11 +67,12 @@ function DeleteAccountDialogView({
 				</span>
 				<Button
 					variant="ghost"
-					size="sm"
-					icon={<X className="size-3.5" />}
+					size="icon-sm"
 					onClick={handleClose}
 					aria-label="Cancel"
-				/>
+				>
+					<X />
+				</Button>
 			</header>
 
 			{deleted ? (
@@ -185,7 +186,7 @@ function DeleteAccountDialogView({
 							Cancel
 						</Button>
 						<Button
-							variant="danger"
+							variant="destructive"
 							size="sm"
 							onClick={handleDelete}
 							aria-busy={mutation.isPending}

@@ -6,7 +6,6 @@ import {
 	useSwipeNavigation,
 } from "../lib/use-swipe-navigation.js";
 import type { ThreadData } from "./app-shell-types.js";
-import { Button } from "./button.js";
 import { Dialog } from "./dialog.js";
 import {
 	type IntelligenceData,
@@ -14,6 +13,7 @@ import {
 } from "./intelligence-panel.js";
 import { MobileMessageActionBar } from "./mobile-message-action-bar.js";
 import { CollapsedMessage, ExpandedMessage } from "./reading-pane.js";
+import { Button } from "./ui/button.js";
 
 /**
  * What the host answers for a message. A verb left out is not offered on the
@@ -112,20 +112,20 @@ export function MobileReadingPane({
 			<header className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
 				<Button
 					variant="ghost"
-					size="sm"
-					icon={<ArrowLeft className="size-4" />}
+					size="icon-sm"
 					onClick={onBack}
 					aria-label="Back to messages"
 					className="-ml-1 shrink-0"
-				/>
+				>
+					<ArrowLeft />
+				</Button>
 				<h2 className="min-w-0 flex-1 truncate text-dense font-semibold text-foreground">
 					{thread.subject}
 				</h2>
 				{showIntelligenceToggle && (
 					<Button
 						variant="ghost"
-						size="sm"
-						icon={<Info className="size-4" />}
+						size="icon-sm"
 						onClick={toggleIntelligence}
 						aria-label={
 							isOpen ? "Hide intelligence panel" : "Show intelligence panel"
@@ -136,7 +136,9 @@ export function MobileReadingPane({
 							"shrink-0",
 							isOpen && "tint [--c:var(--fabric-accent)]",
 						)}
-					/>
+					>
+						<Info />
+					</Button>
 				)}
 			</header>
 

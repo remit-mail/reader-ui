@@ -308,11 +308,11 @@ export function DeleteFolderDialog({
 							Back
 						</Button>
 						<Button
-							variant="danger"
+							variant="destructive"
 							size="sm"
-							icon={<Trash className="size-3.5" />}
 							onClick={() => deleteWithMail()}
 						>
+							<Trash />
 							Delete folder and emails
 						</Button>
 					</footer>
@@ -347,7 +347,7 @@ export function DeleteFolderDialog({
 				{destination && (
 					<footer className="shrink-0 border-t border-border p-2">
 						<Button
-							variant="danger"
+							variant="destructive"
 							onClick={() => moveThenDelete(destination.id)}
 							className="h-11 w-full font-semibold"
 						>
@@ -370,11 +370,12 @@ export function DeleteFolderDialog({
 				</span>
 				<Button
 					variant="ghost"
-					size="sm"
-					icon={<X className="size-3.5" />}
+					size="icon-sm"
 					onClick={handleClose}
 					aria-label="Cancel"
-				/>
+				>
+					<X />
+				</Button>
 			</header>
 			{body}
 		</Dialog>

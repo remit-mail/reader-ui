@@ -136,11 +136,6 @@ export const bulkRunBusyRefusal = (
 		mailboxLabel ? ` in ${mailboxLabel}` : ""
 	} is still running — stop it first.`;
 
-/** Progress-bar tone: only delete is destructive. */
-export const bulkActionProgressTone = (
-	kind: BulkActionKind,
-): "danger" | "info" => (kind === "delete" ? "danger" : "info");
-
 /**
  * How a run that has already ended is announced, or `null` when it announces
  * itself elsewhere.

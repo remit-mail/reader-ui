@@ -1,12 +1,12 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { LogOut } from "../icons.js";
-import { Avatar } from "./avatar.js";
 import {
 	PopoverMenuPanel,
 	PopoverMenuPortal,
 	PopoverMenuRow,
 	usePopoverMenuState,
 } from "./popover-menu.js";
+import { SenderAvatar } from "./sender-avatar.js";
 
 export interface AccountMenuSection {
 	id: string;
@@ -54,7 +54,7 @@ export function AccountMenu({
 				onClick={() => setOpen((value) => !value)}
 				className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
 			>
-				<Avatar name={displayName} email={email ?? undefined} size="sm" />
+				<SenderAvatar name={displayName} />
 			</button>
 			<PopoverMenuPortal
 				open={open}

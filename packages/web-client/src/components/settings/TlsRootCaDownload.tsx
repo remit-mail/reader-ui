@@ -4,7 +4,7 @@
  * served by deploy/vps/caddy/internal.caddy — reachable in-app instead of
  * over SSH.
  */
-import { ButtonLink } from "@remit/ui";
+import { buttonVariants } from "@remit/ui";
 import { ShieldCheck } from "@remit/ui/icons";
 import { getRuntimeConfig } from "../../runtime-config";
 
@@ -21,15 +21,14 @@ export function TlsRootCaDownload() {
 				store of each device you browse from, and the browser warning stops for
 				good.
 			</p>
-			<ButtonLink
+			<a
 				href="/tls-root-ca.crt"
 				download
-				variant="secondary"
-				size="sm"
-				icon={<ShieldCheck className="size-3.5" />}
+				className={buttonVariants({ variant: "secondary", size: "sm" })}
 			>
+				<ShieldCheck />
 				Download root certificate
-			</ButtonLink>
+			</a>
 		</div>
 	);
 }

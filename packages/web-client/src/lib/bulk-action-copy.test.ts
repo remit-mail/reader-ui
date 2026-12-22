@@ -6,7 +6,6 @@ import {
 	bulkActionFailureDetail,
 	bulkActionFailureTitle,
 	bulkActionProgressLabel,
-	bulkActionProgressTone,
 	bulkActionStoppedDetail,
 	bulkActionStoppedTitle,
 } from "./bulk-action-copy.js";
@@ -111,13 +110,5 @@ describe("every action carries its own wording", () => {
 		for (const render of sentences) {
 			assert.equal(new Set(kinds.map(render)).size, kinds.length);
 		}
-	});
-});
-
-describe("bulkActionProgressTone", () => {
-	test("only delete reads as destructive", () => {
-		assert.equal(bulkActionProgressTone("delete"), "danger");
-		assert.equal(bulkActionProgressTone("move"), "info");
-		assert.equal(bulkActionProgressTone("markRead"), "info");
 	});
 });

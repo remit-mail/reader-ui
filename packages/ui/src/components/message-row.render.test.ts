@@ -23,17 +23,14 @@ describe("ComfortableRow category presentation", () => {
 			}),
 		);
 
-	/** The category Badge's own class signature, so no other span matches. */
-	const badgeClass = (html: string): string | undefined =>
-		html.match(
-			/class="([^"]*rounded-full px-2 py-0\.5 text-xs font-medium[^"]*)"/,
-		)?.[1];
+	const hasBadge = (html: string): boolean =>
+		html.includes('data-slot="badge"');
 
 	it("renders uncategorized as neither personal nor nothing (#45)", () => {
 		const uncategorized = render("uncategorized");
 		assert.notEqual(uncategorized, render("personal"));
 		assert.ok(
-			badgeClass(uncategorized),
+			hasBadge(uncategorized),
 			"a message the classifier has not reached carries its own badge",
 		);
 		assert.match(uncategorized, /uncategorized|unclassified/i);

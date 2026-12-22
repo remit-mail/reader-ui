@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { X } from "../icons.js";
-import { Button } from "./button.js";
 import {
 	FilterPanelBoundary,
 	FilterSheet,
@@ -15,6 +14,7 @@ import {
 	SearchResults,
 	type SearchScope,
 } from "./search-results.js";
+import { Button } from "./ui/button.js";
 
 export interface MobileSearchViewProps {
 	value: string;
@@ -142,12 +142,13 @@ export function MobileSearchView({
 				</div>
 				<Button
 					variant="ghost"
-					size="sm"
-					icon={<X className="size-4" />}
+					size="icon-sm"
 					onClick={onCancel}
 					aria-label="Clear and close search"
 					className="-mr-1 shrink-0"
-				/>
+				>
+					<X />
+				</Button>
 			</header>
 
 			{suggestList}

@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import { EllipsisVertical } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { useOverlayScope } from "../lib/overlay-scope.js";
-import { Button } from "./button.js";
+import { Button } from "./ui/button.js";
 
 /** Viewport-relative bounding box of whatever a menu opens against. */
 export interface PopoverMenuAnchor {
@@ -355,7 +355,6 @@ export function PopoverMenu({
 			<Button
 				variant="ghost"
 				size="sm"
-				icon={triggerIcon ?? <EllipsisVertical className="size-5" />}
 				onClick={() => setOpen((value) => !value)}
 				aria-label={triggerLabel}
 				aria-haspopup="menu"
@@ -363,6 +362,7 @@ export function PopoverMenu({
 				{...(nested ? { role: "menuitem" } : {})}
 				className={cn(touch && "min-h-11 min-w-11 px-0", triggerClassName)}
 			>
+				{triggerIcon ?? <EllipsisVertical className="size-5" />}
 				{triggerText}
 			</Button>
 			<PopoverMenuPortal

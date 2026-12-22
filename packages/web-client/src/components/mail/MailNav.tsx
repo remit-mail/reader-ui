@@ -8,13 +8,15 @@
  * bug-report footer (#685), since the mobile layout has no message toolbar
  * to host them.
  */
+
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import { AttentionDot, useAppShellLayout } from "@remit/ui";
+import { useAppShellLayout } from "@remit/ui";
 import { LogOut, Settings } from "@remit/ui/icons";
 import { useAuthProvider } from "../../auth/provider";
 import { useWarningsAttention } from "../../hooks/useWarningsAttention";
 import { NavLink } from "../../routing";
 import { InstallApp } from "../install/InstallApp";
+import { NavIconBadge } from "../NavIconBadge";
 import { BugReportButton } from "../ui/BugReportButton";
 import { MailSidebarAdapter } from "./MailSidebarAdapter";
 
@@ -55,9 +57,9 @@ export function MailNav({ accounts, onMailboxSelect }: MailNavProps) {
 					onClick={onMailboxSelect}
 					className="min-h-11 text-sm"
 				>
-					<AttentionDot label={settingsAttention}>
+					<NavIconBadge label={settingsAttention}>
 						<Settings className="size-4 shrink-0" />
-					</AttentionDot>
+					</NavIconBadge>
 					<span className="flex-1 truncate text-left">Settings</span>
 				</NavLink>
 				<InstallApp onInstall={onMailboxSelect} />

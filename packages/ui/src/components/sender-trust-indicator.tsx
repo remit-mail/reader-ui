@@ -1,5 +1,6 @@
 import { Sparkles } from "../icons.js";
 import { cn } from "../lib/cn.js";
+import { Badge } from "./reui/badge.js";
 
 export type SenderTrust = "unknown" | "wellknown" | "vip";
 
@@ -67,19 +68,15 @@ export const SenderTrustIndicator = ({
 
 	if (variant === "unknown-pill") {
 		return (
-			// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label provides useful context for assistive tech despite generic span role
-			<span
-				className={cn(
-					"inline-flex items-center rounded-md border border-dashed border-faint/40 font-medium uppercase tracking-wide text-muted-foreground/80 shrink-0",
-					"px-2 py-0.5 text-xs",
-					className,
-				)}
+			<Badge
+				variant="outline"
+				className={className}
 				title="First message from this sender"
 				aria-label="First message from this sender"
 				data-testid="sender-trust-unknown"
 			>
 				new
-			</span>
+			</Badge>
 		);
 	}
 

@@ -15,11 +15,11 @@ import {
 	touchMenuSuppressionProps,
 } from "../lib/use-long-press.js";
 import type { ThreadRowData } from "./app-shell-types.js";
-import { Avatar } from "./avatar.js";
 import {
 	ComfortableRowTextContent,
 	comfortableRowClass,
 } from "./message-row.js";
+import { SenderAvatar } from "./sender-avatar.js";
 
 export type SwipePeek = "none" | "leading" | "trailing";
 
@@ -204,7 +204,7 @@ export function SwipeableRow({
 				}}
 				className="-m-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full"
 			>
-				<Avatar name={thread.fromName} email={thread.fromEmail} size="sm" />
+				<SenderAvatar name={thread.fromName} />
 			</span>
 			<ComfortableRowTextContent thread={thread} />
 		</>

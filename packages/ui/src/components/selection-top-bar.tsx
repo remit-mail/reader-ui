@@ -10,10 +10,10 @@ import {
 	Trash,
 } from "../icons.js";
 import { Banner, type BannerTone } from "./banner.js";
-import { Button } from "./button.js";
 import { Checkbox } from "./checkbox.js";
 import { PopoverMenu, type PopoverMenuItem } from "./popover-menu.js";
-import { ProgressBar } from "./progress-bar.js";
+import { Button } from "./ui/button.js";
+import { Progress } from "./ui/progress.js";
 
 const formatCount = (n: number): string => n.toLocaleString();
 
@@ -114,10 +114,10 @@ export interface SelectionTopBarProps {
 	statusLabel?: string;
 	/**
 	 * Determinate progress for a bulk operation in flight (e.g. a chunked
-	 * delete). Renders a `ProgressBar` below the action row. Independent of
+	 * delete). Renders a progress bar below the action row. Independent of
 	 * `notice` — a caller can show progress and a notice at the same time.
 	 */
-	progress?: { value: number; max: number; tone?: BannerTone };
+	progress?: { value: number; max: number };
 	/**
 	 * Toned status line below the action row, sometimes carrying an action
 	 * button — a cross-account move restriction, a "Select all N matching…"
@@ -228,12 +228,13 @@ export function SelectionTopBar({
 				{selecting ? (
 					<Button
 						variant="ghost"
-						size="touch"
-						icon={<ArrowLeft className="size-5" />}
+						size="icon-lg"
 						onClick={onCancel}
 						aria-label="Cancel selection"
-						className="-ml-2 shrink-0"
-					/>
+						className="size-11 -ml-2 shrink-0"
+					>
+						<ArrowLeft className="size-5" />
+					</Button>
 				) : (
 					navSlot
 				)}
@@ -270,38 +271,39 @@ export function SelectionTopBar({
 					<>
 						<Button
 							variant="ghost"
-							size="touch"
-							icon={
-								isBusy ? (
-									<LoaderCircle className="size-5 animate-spin" />
-								) : (
-									<Trash className="size-5 text-destructive" />
-								)
-							}
+							size="icon-lg"
 							onClick={isBusy ? undefined : onDelete}
 							aria-label="Move selected messages to Trash"
 							aria-busy={isBusy || undefined}
-							className="shrink-0"
-						/>
+							className="size-11 shrink-0"
+						>
+							{isBusy ? (
+								<LoaderCircle className="size-5 animate-spin" />
+							) : (
+								<Trash className="size-5 text-destructive" />
+							)}
+						</Button>
 						{!isBusy && onMove && (
 							<Button
 								variant="ghost"
-								size="touch"
-								icon={<FolderInput className="size-5" />}
+								size="icon-lg"
 								onClick={onMove}
 								aria-label="Move selected messages"
-								className="shrink-0"
-							/>
+								className="size-11 shrink-0"
+							>
+								<FolderInput className="size-5" />
+							</Button>
 						)}
 						{!isBusy && onOrganize && (
 							<Button
 								variant="ghost"
-								size="touch"
-								icon={<Sparkles className="size-5" />}
+								size="icon-lg"
 								onClick={onOrganize}
 								aria-label="Organize selected messages"
-								className="shrink-0"
-							/>
+								className="size-11 shrink-0"
+							>
+								<Sparkles className="size-5" />
+							</Button>
 						)}
 					</>
 				)}
@@ -328,12 +330,12 @@ export function SelectionTopBar({
 					/>
 				</div>
 			)}
-			{progress && (
+			{progress && progress.max > 0 && (
 				<div className="px-3 pb-2">
-					<ProgressBar
+					<Progress
 						value={progress.value}
 						max={progress.max}
-						tone={progress.tone}
+						aria-label="Messages done"
 					/>
 				</div>
 			)}
@@ -351,7 +353,6 @@ export function SelectionTopBar({
 						{notice.action && (
 							<Button
 								variant="ghost"
-								size="md"
 								onClick={notice.action.onClick}
 								className="-my-1 min-h-11 shrink-0"
 							>

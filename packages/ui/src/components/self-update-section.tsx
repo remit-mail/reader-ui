@@ -10,14 +10,14 @@ import {
 	TriangleAlert,
 } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Badge } from "./badge.js";
 import { Banner } from "./banner.js";
-import { Button, ButtonLink } from "./button.js";
+import { Badge } from "./reui/badge.js";
 import {
 	formatRelativeCheck,
 	formatReleaseDate,
 	type SelfUpdateState,
 } from "./self-update.js";
+import { Button, buttonVariants } from "./ui/button.js";
 
 export interface SelfUpdateSectionProps {
 	state: SelfUpdateState;
@@ -241,7 +241,7 @@ export function SelfUpdateSection({
 								<span className="text-dense font-semibold text-foreground">
 									Remit {state.release.version}
 								</span>
-								<Badge tone="accent">update available</Badge>
+								<Badge variant="info-light">update available</Badge>
 								<span className="text-xs text-faint">
 									released {formatReleaseDate(state.release.releasedAt)} · you
 									are on {state.version}
@@ -256,22 +256,22 @@ export function SelfUpdateSection({
 								are running now is restored on its own.
 							</p>
 							<div className="flex flex-wrap items-center gap-2">
-								<Button
-									size="sm"
-									icon={<Download className="size-3.5" />}
-									onClick={handleInstall}
-								>
+								<Button size="sm" onClick={handleInstall}>
+									<Download />
 									Install {state.release.version}
 								</Button>
-								<ButtonLink
-									variant="secondary"
-									size="sm"
-									external
+								<a
 									href={state.release.releaseNotesUrl}
-									icon={<ExternalLink className="size-3.5" />}
+									target="_blank"
+									rel="noopener noreferrer"
+									className={buttonVariants({
+										variant: "secondary",
+										size: "sm",
+									})}
 								>
+									<ExternalLink />
 									Release notes
-								</ButtonLink>
+								</a>
 							</div>
 						</div>
 					</SectionRow>
@@ -377,12 +377,8 @@ export function SelfUpdateSection({
 								</code>
 							</div>
 							<div className="flex flex-wrap items-center gap-2">
-								<Button
-									variant="secondary"
-									size="sm"
-									icon={<RotateCcw className="size-3.5" />}
-									onClick={handleInstall}
-								>
+								<Button variant="secondary" size="sm" onClick={handleInstall}>
+									<RotateCcw />
 									Try {state.attemptedVersion} again
 								</Button>
 								<Button variant="ghost" size="sm" onClick={onDismissResult}>
@@ -506,12 +502,8 @@ export function SelfUpdateSection({
 								</code>
 							</div>
 							<div className="flex flex-wrap items-center gap-2">
-								<Button
-									variant="secondary"
-									size="sm"
-									icon={<RotateCcw className="size-3.5" />}
-									onClick={handleInstall}
-								>
+								<Button variant="secondary" size="sm" onClick={handleInstall}>
+									<RotateCcw />
 									Try {state.attemptedVersion} again
 								</Button>
 								<Button variant="ghost" size="sm" onClick={onDismissResult}>

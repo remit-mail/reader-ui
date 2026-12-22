@@ -1,9 +1,9 @@
 import { type ReactNode, useState } from "react";
 import { ChevronLeft, CircleQuestionMark, Menu, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Avatar } from "./avatar.js";
-import { Badge } from "./badge.js";
-import { Button } from "./button.js";
+import { Badge, type BadgeProps } from "./reui/badge.js";
+import { SenderAvatar } from "./sender-avatar.js";
+import { Button } from "./ui/button.js";
 
 /* ------------------------------------------------------------------ */
 /* Settings shell: shallow IA (Accounts / Senders & Rules /           */
@@ -148,11 +148,12 @@ export function SettingsShell({
 							</button>
 							<Button
 								variant="ghost"
-								size="sm"
-								icon={<X className="size-4" />}
+								size="icon-sm"
 								onClick={() => setNavOpen(false)}
 								aria-label="Close menu"
-							/>
+							>
+								<X />
+							</Button>
 						</div>
 						{nav}
 					</aside>
@@ -168,21 +169,23 @@ export function SettingsShell({
 					{onBackToMail && (
 						<Button
 							variant="ghost"
-							size="sm"
-							icon={<ChevronLeft className="size-4" />}
+							size="icon-sm"
 							className="-ml-1 desktop:hidden"
 							onClick={onBackToMail}
 							aria-label="Back to mail"
-						/>
+						>
+							<ChevronLeft />
+						</Button>
 					)}
 					<Button
 						variant="ghost"
-						size="sm"
-						icon={<Menu className="size-4" />}
+						size="icon-sm"
 						className="desktop:hidden"
 						onClick={() => setNavOpen(true)}
 						aria-label="Open settings menu"
-					/>
+					>
+						<Menu />
+					</Button>
 					<h1 className="text-body font-semibold text-foreground">{title}</h1>
 					{description && (
 						<p className="hidden min-w-0 truncate text-xs text-faint desktop:block">
@@ -192,23 +195,25 @@ export function SettingsShell({
 					{help && (
 						<Button
 							variant="ghost"
-							size="sm"
-							icon={<CircleQuestionMark className="size-4" />}
+							size="icon-sm"
 							className="ml-auto desktop:hidden"
 							onClick={() => setMobileHelpOpen((v) => !v)}
 							aria-label="Tips"
 							aria-expanded={mobileHelpOpen}
-						/>
+						>
+							<CircleQuestionMark />
+						</Button>
 					)}
 					{help && !showHelp && (
 						<Button
 							variant="ghost"
-							size="sm"
-							icon={<CircleQuestionMark className="size-4" />}
+							size="icon-sm"
 							className="hidden ml-auto desktop:inline-flex"
 							onClick={onToggleHelp}
 							aria-label="Show tips"
-						/>
+						>
+							<CircleQuestionMark />
+						</Button>
 					)}
 				</header>
 
@@ -240,11 +245,12 @@ export function SettingsShell({
 						</span>
 						<Button
 							variant="ghost"
-							size="sm"
-							icon={<X className="size-3.5" />}
+							size="icon-sm"
 							onClick={onToggleHelp}
 							aria-label="Collapse tips"
-						/>
+						>
+							<X />
+						</Button>
 					</header>
 					<div className="flex-1 overflow-y-auto px-3 py-3 text-xs leading-relaxed text-muted-foreground">
 						{help}
@@ -284,7 +290,7 @@ export function SenderFlagRow({
 	return (
 		<div className="flex items-center gap-3 px-3 py-2 hover:bg-muted">
 			<span className={cn(danger && "rounded-full ring-2 ring-destructive/40")}>
-				<Avatar name={name} email={email} size="sm" />
+				<SenderAvatar name={name} />
 			</span>
 			<div className="min-w-0 flex-1">
 				<div className="flex flex-col gap-0 sm:flex-row sm:items-baseline sm:gap-2">
@@ -322,11 +328,11 @@ export interface AccountHealthCardProps {
 
 const stateBadge: Record<
 	AccountHealthCardProps["state"],
-	{ tone: "positive" | "danger" | "neutral"; label: string }
+	{ variant: BadgeProps["variant"]; label: string }
 > = {
-	healthy: { tone: "positive", label: "healthy" },
-	error: { tone: "danger", label: "error" },
-	muted: { tone: "neutral", label: "muted" },
+	healthy: { variant: "success-light", label: "healthy" },
+	error: { variant: "destructive-light", label: "error" },
+	muted: { variant: "secondary", label: "muted" },
 };
 
 export function AccountHealthCard({
@@ -348,15 +354,13 @@ export function AccountHealthCard({
 		>
 			<div className="flex flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center">
 				<div className="flex min-w-0 flex-1 items-center gap-3">
-					<Avatar name={label} email={email} size="md" />
+					<SenderAvatar name={label} />
 					<div className="min-w-0 flex-1">
 						<div className="flex items-center gap-2">
 							<span className="truncate text-dense font-semibold text-foreground">
 								{label}
 							</span>
-							<Badge tone={badge.tone} dot>
-								{badge.label}
-							</Badge>
+							<Badge variant={badge.variant}>{badge.label}</Badge>
 						</div>
 						<div className="truncate text-xs text-faint">
 							{email} · {connector} · {syncLabel}
