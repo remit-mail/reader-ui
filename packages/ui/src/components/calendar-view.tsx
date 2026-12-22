@@ -100,7 +100,7 @@ const CLASS_NAMES = {
 		// A finger that starts on an event still scrolls; holding it lifts it.
 		"touch-pan-y",
 		// The task's checkbox is laid over the start of its chip.
-		"has-data-task-id:ps-6.5",
+		"has-data-task-id:ps-6",
 		"has-data-declined:line-through has-data-declined:opacity-60",
 		"has-data-tentative:border has-data-tentative:border-dashed has-data-tentative:border-(--ec-event-color) has-data-tentative:inset-ring-0",
 		"has-data-draft-block:border has-data-draft-block:border-dashed has-data-draft-block:border-primary has-data-draft-block:shadow-md",
@@ -224,7 +224,7 @@ function TaskCheck({
 			aria-label={task.title || "(No title)"}
 			checked={task.completed}
 			onCheckedChange={onToggle}
-			className="absolute start-1.5 top-1/2 size-3.5 -translate-y-1/2 rounded-sm after:-inset-1"
+			className="absolute start-1.5 top-1/2 size-3.5 -translate-y-1/2 rounded-sm not-data-checked:border-foreground/60 after:-inset-1 dark:bg-transparent"
 		/>
 	);
 }
