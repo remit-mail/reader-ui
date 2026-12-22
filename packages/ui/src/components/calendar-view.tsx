@@ -5,6 +5,7 @@ import {
 	type ReactNode,
 	useEffect,
 	useMemo,
+	useSyncExternalStore,
 } from "react";
 import { Globe, Mail, Menu, Repeat, TriangleAlert } from "../icons.js";
 import {
@@ -134,6 +135,16 @@ export const calendarChip = (id: string): HTMLElement | null =>
 	document.querySelector<HTMLElement>(
 		`${CHIP}:has([data-event-id^="${CSS.escape(id)}"], [data-task-id="${CSS.escape(id)}"])`,
 	);
+
+const onRedraw = (redrawn: () => void) => {
+	const observer = new MutationObserver(redrawn);
+	observer.observe(document.body, { childList: true, subtree: true });
+	return () => observer.disconnect();
+};
+
+/** {@link calendarChip}, kept up with the calendar as it draws and redraws. */
+export const useCalendarChip = (id: string): HTMLElement | null =>
+	useSyncExternalStore(onRedraw, () => calendarChip(id));
 
 /** Selects the block that draws the event being written. */
 export const DRAFT_CHIP = `${CHIP}:has([data-draft-block])`;

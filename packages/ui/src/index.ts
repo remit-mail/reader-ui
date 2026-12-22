@@ -243,6 +243,7 @@ export {
 	type CalendarViewToolbarProps,
 	calendarChip,
 	DRAFT_CHIP,
+	useCalendarChip,
 } from "./components/calendar-view.js";
 export {
 	type CheckAgainFailure,

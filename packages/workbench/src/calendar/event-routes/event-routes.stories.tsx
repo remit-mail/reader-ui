@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { http } from "msw";
 import {
 	expect,
 	fireEvent,
@@ -76,6 +77,82 @@ export const New: Story = {
 		);
 		await expect(editor.getByLabelText("Start time")).toHaveValue(start);
 	},
+};
+
+const nightTrain = {
+	...calendarStoryData.calendarEvents[1],
+	calendarObjectId: "ffffffff-ffff-4fff-8fff-ffffffffffff",
+	icalUid: "uid-night-train",
+	summary: "Night train",
+	start: `${STORY_DATE}T23:00:00+02:00`,
+	end: `${STORY_DATE}T23:45:00+02:00`,
+};
+const nightTrainHandlers = mailHandlers(
+	mailWorld({
+		...calendarStoryData,
+		calendarEvents: [...calendarStoryData.calendarEvents, nightTrain],
+		calendarResources: [
+			{
+				...calendarStoryData.calendarResources[0],
+				calendarObjectId: nightTrain.calendarObjectId,
+				summary: nightTrain.summary,
+				dtStart: nightTrain.start,
+				dtEnd: nightTrain.end,
+			},
+		],
+	}),
+);
+
+/** Holds an answer back until the popup is on screen. */
+const afterThePopup = (path: string) =>
+	http.get(path, async () => {
+		await screen.findByRole("dialog", {}, { timeout: 10_000 });
+		return undefined;
+	});
+
+const besideItsBlock =
+	(title: string): Story["play"] =>
+	async ({ canvasElement }) => {
+		await waitFor(
+			() => {
+				const popup = screen
+					.getByRole("dialog", { name: title })
+					.getBoundingClientRect();
+				const block = within(canvasElement)
+					.getByRole("button", { name: new RegExp(title) })
+					.getBoundingClientRect();
+				expect(block.bottom).toBeLessThanOrEqual(window.innerHeight);
+			},
+			{ timeout: 10_000 },
+		);
+	};
+
+/** An event opened from its address: scrolled into view, its popup beside it. */
+export const Linked: Story = {
+	args: { url: `${STORY_WEEK}/${nightTrain.calendarObjectId}` },
+	parameters: { msw: { handlers: nightTrainHandlers } },
+	play: besideItsBlock("Night train"),
+};
+
+/** The agenda is drawn once the free time answers, after the popup. */
+export const LinkedInAgenda: Story = {
+	args: {
+		url: `/calendar/agenda/${STORY_DATE}/${nightTrain.calendarObjectId}`,
+	},
+	parameters: {
+		msw: {
+			handlers: [
+				afterThePopup("/api/calendar-free-busy"),
+				...nightTrainHandlers,
+			],
+		},
+	},
+	play: besideItsBlock("Night train"),
+};
+
+export const LinkedInAgendaOnPhone: Story = {
+	...LinkedInAgenda,
+	globals: { viewport: { value: "mobile", isRotated: false } },
 };
 
 /** The card follows its range within two frames. */
