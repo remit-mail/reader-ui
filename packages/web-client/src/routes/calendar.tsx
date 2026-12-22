@@ -72,7 +72,9 @@ function CalendarLayout() {
 				<AppShellSkeleton />
 			) : (
 				<TopBarActionSlot value={actionSlot}>
-					<Outlet />
+					<div className="h-full overflow-hidden desktop:rounded-tl-xl">
+						<Outlet />
+					</div>
 				</TopBarActionSlot>
 			)}
 		</AppFrame>

@@ -23,12 +23,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip.js";
 
 const NAME = "sidebar";
 
-/** Below this the sidebar starts as a strip, so the open message keeps its room. */
-const ROOM_FOR_SIDEBAR = 1100;
+/** On less the sidebar starts as a strip, so the open message keeps its room. */
+const ROOM_FOR_SIDEBAR = "(min-width: 1100px)";
 
 const startsCollapsed = (): boolean =>
 	localStorage.getItem(`fabric-${NAME}`) === null
-		? window.innerWidth < ROOM_FOR_SIDEBAR
+		? !window.matchMedia(ROOM_FOR_SIDEBAR).matches
 		: storedCollapsed(NAME);
 
 const CollapsedContext = createContext(false);
