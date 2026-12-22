@@ -170,11 +170,11 @@ export const createDomHarness = (options: DomOptions = {}): DomHarness => {
 		},
 		select: (element, label) => {
 			harness.click(element);
-			const option = [...document.querySelectorAll('[role="option"]')].find(
-				(node) => node.textContent === label,
-			);
+			const option = [
+				...document.querySelectorAll<HTMLElement>('[role="option"]'),
+			].find((node) => node.textContent === label);
 			if (!option) throw new Error(`no option reading "${label}"`);
-			harness.click(option);
+			act(() => option.click());
 		},
 		selected: (element) =>
 			element.querySelector('[data-slot="select-value"]')?.textContent ?? "",

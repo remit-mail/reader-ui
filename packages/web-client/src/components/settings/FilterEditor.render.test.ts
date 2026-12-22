@@ -302,7 +302,7 @@ describe("FilterEditor — scope and expiry are editable (reader #266)", () => {
 		);
 		await settlePreview(dom);
 
-		dom.click(dom.byText("label", "Keep doing this"));
+		dom.click(dom.byText('[role="tab"]', "Keep doing this"));
 		await dom.flush();
 
 		dom.click(primaryButton(dom, "Save rule"));

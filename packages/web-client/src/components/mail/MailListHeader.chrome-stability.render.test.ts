@@ -173,6 +173,8 @@ const mount = async (
 	const field = mounted.query<HTMLInputElement>('[aria-label="Search mail"]');
 	assert.ok(field, "the header rendered no search field");
 	mounted.dispatch(field, new Event("focusin", { bubbles: true }));
+	await mounted.flush();
+	mounted.dispatch(field, new MouseEvent("mousedown", { bubbles: true }));
 	await mounted.waitFor(
 		() => field.getAttribute("aria-expanded") === "true",
 		"the suggestion list to open",

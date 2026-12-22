@@ -58,8 +58,8 @@ it("preselects real folders and saves all four, including unchanged choices, bef
 	assert.deepEqual(["Trash", "Sent", "Drafts", "Archive"].map(picked), [
 		"Deleted Messages · 73 msgs",
 		"Sent Messages · 912 msgs",
-		"Drafts · 0 msgs",
-		"Archive · 0 msgs",
+		"Concepten · 34 msgs",
+		"Archive · 19243 msgs",
 	]);
 	assert.equal(dom.queryAll('[aria-label^="Folder for"]').length, 4);
 	assert.match(dom.text(), /INBOX\/Deleted Messages · 73 messages/);
