@@ -320,36 +320,34 @@ test("a quiet round that stamps every folder asks for no sidebar", async (t) => 
 	assert.equal(loads(), before);
 });
 
-test("mail read on another device lowers the folder's unread number", async (t) => {
+test("a folder's unread number follows the next finished round", async (t) => {
 	const { server, loads, row, round } = await openMail(t);
 	await round();
 	const before = loads();
+	const saveUnread = (unseenCount: number) => {
+		server.folders = server.folders.map((folder) =>
+			folder.mailboxId === "work-1" ? { ...folder, unseenCount } : folder,
+		);
+	};
 	assert.equal(row("work-1"), "Work5");
 
-	server.folders = server.folders.map((folder) => ({
-		...folder,
-		unseenCount: folder.mailboxId === "work-1" ? 4 : folder.unseenCount,
-		lastMessageSyncAt: Date.now(),
-	}));
-	await round();
+	await t.test("when mail is read on another device", async () => {
+		saveUnread(4);
+		await round();
+		assert.equal(row("work-1"), "Work4");
+		assert.equal(loads(), before + 1);
+	});
 
-	assert.equal(row("work-1"), "Work4");
-	assert.equal(loads(), before + 1);
-});
-
-test("counts a failed attempt saved show after the next finished round, though no poll saw it fail", async (t) => {
-	const { server, loads, row, round } = await openMail(t);
-	await round();
-	const before = loads();
-
-	// The retry finds the counts already saved, so it does not sync the folder.
-	server.folders = server.folders.map((folder) =>
-		folder.mailboxId === "work-1" ? { ...folder, unseenCount: 4 } : folder,
+	// The retry finds the count already saved, so it does not sync the folder.
+	await t.test(
+		"when no poll saw the failed attempt that saved it",
+		async () => {
+			saveUnread(3);
+			await round();
+			assert.equal(row("work-1"), "Work3");
+			assert.equal(loads(), before + 2);
+		},
 	);
-	await round();
-
-	assert.equal(row("work-1"), "Work4");
-	assert.equal(loads(), before + 1);
 });
 
 test("a retry that succeeds under its round's stamp is compared again", async (t) => {
@@ -400,11 +398,10 @@ test("new mail that arrives in batches is counted again once the round completes
 	await round();
 	const before = loads();
 
+	// As much mail left the folder as arrived, so only the UID moves.
 	server.folderPhase = "syncing";
 	server.folders = server.folders.map((folder) =>
-		folder.mailboxId === "work-1"
-			? { ...folder, highWaterMarkUid: 9, messageCount: 9, unseenCount: 9 }
-			: folder,
+		folder.mailboxId === "work-1" ? { ...folder, highWaterMarkUid: 9 } : folder,
 	);
 	await round("syncing_others");
 	assert.equal(loads(), before + 1, "the first batch");

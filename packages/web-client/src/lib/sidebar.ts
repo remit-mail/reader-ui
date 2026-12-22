@@ -5,10 +5,7 @@ import type {
 	RemitImapSidebarLabelRow,
 } from "@remit/api-http-client/types.gen.ts";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
-import { isNetworkError, isServerError } from "./error-classifier";
 import { listPages } from "./list-pages";
-
-const MAX_RETRIES = 3;
 
 /** Every label and every folder of every account, each with its unread count. */
 export interface Sidebar {
@@ -21,8 +18,7 @@ export interface Sidebar {
  * label. It follows the pages to the end, so a load is whole or it fails.
  *
  * It never goes stale by age: whatever changes a row asks again through
- * `invalidateSidebar`. Nothing else would repeat a refresh that failed, so the
- * query retries it, with react-query's own backoff.
+ * `invalidateSidebar`.
  */
 export const sidebarOptions = () =>
 	queryOptions({
@@ -49,8 +45,6 @@ export const sidebarOptions = () =>
 			return sidebar;
 		},
 		staleTime: Infinity,
-		retry: (failures, error) =>
-			failures < MAX_RETRIES && (isServerError(error) || isNetworkError(error)),
 	});
 
 /** Ask for the sidebar again, once per change: a second call restarts the read. */

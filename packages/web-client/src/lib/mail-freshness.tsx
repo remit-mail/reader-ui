@@ -141,21 +141,26 @@ const foldersDiffer = (
 };
 
 /**
- * Each folder's counts in one status answer. Compared with an earlier answer and
- * never with a sidebar row, because a row already includes the moves and read
- * marks the mail server has yet to take.
+ * What one status answer says of each folder's mail. Compared with an earlier
+ * answer and never with a sidebar row, because a row's counts already include the
+ * moves and read marks the mail server has yet to take.
  */
-type FolderCounts = Map<
+type FolderMail = Map<
 	string,
-	Pick<RemitImapMailboxSyncProgress, "messagesTotal" | "unseenCount">
+	Pick<
+		RemitImapMailboxSyncProgress,
+		"messagesTotal" | "unseenCount" | "highWaterMarkUid"
+	>
 >;
 
-const countsDiffer = (before: FolderCounts, after: FolderCounts): boolean =>
-	[...after].some(([mailboxId, { messagesTotal, unseenCount }]) => {
-		const counts = before.get(mailboxId);
+const mailDiffers = (before: FolderMail, after: FolderMail): boolean =>
+	[...after].some(([mailboxId, mail]) => {
+		const earlier = before.get(mailboxId);
 		return (
-			counts?.messagesTotal !== messagesTotal ||
-			counts.unseenCount !== unseenCount
+			earlier?.messagesTotal !== mail.messagesTotal ||
+			earlier.unseenCount !== mail.unseenCount ||
+			// Mail in and mail out can leave both counts as they were.
+			earlier.highWaterMarkUid !== mail.highWaterMarkUid
 		);
 	});
 
@@ -163,13 +168,13 @@ const countsDiffer = (before: FolderCounts, after: FolderCounts): boolean =>
 interface ComparedAnswer {
 	/** The finished answer last compared. An unchanged one stays the same object. */
 	answer?: RemitImapAccountSyncStatusResponse;
-	finished: FolderCounts;
+	finished: FolderMail;
 	/**
-	 * The counts of the last completed round. A failed attempt can save a folder's
-	 * counts before its mail, and the labels on that mail only count once the round
-	 * completes.
+	 * As of the last completed round. A failed attempt or a first batch can move a
+	 * folder's counts and UID before all its mail is in, and the labels on the rest
+	 * only count once the round completes.
 	 */
-	completed: FolderCounts;
+	completed: FolderMail;
 }
 
 /** Matches the open thread's messages, whichever thread that is. */
@@ -230,8 +235,8 @@ interface MailFreshnessProviderProps {
  *
  * The sidebar is asked for again, once however many accounts changed, when a
  * folder took new mail or an attempt at a round finished, and its rows are behind
- * the status answer or a count moved since the answer before. The sidebar query
- * itself retries a refresh that fails.
+ * the status answer or a folder's mail changed since the answer before. The
+ * shell's query client retries a refresh that fails.
  */
 export function MailFreshnessProvider({
 	accounts,
@@ -316,13 +321,13 @@ export function MailFreshnessProvider({
 			}
 
 			// Without rows the load on its way brings what this answer says.
-			const counts: FolderCounts = new Map(
+			const mail: FolderMail = new Map(
 				data.mailboxes?.map((mailbox) => [mailbox.mailboxId, mailbox]),
 			);
 			const compared: ComparedAnswer = (sidebar &&
 				comparedRef.current.get(accountId)) || {
-				finished: counts,
-				completed: counts,
+				finished: mail,
+				completed: mail,
 			};
 			comparedRef.current.set(accountId, compared);
 			const completed = data.syncPhase === "complete";
@@ -340,15 +345,15 @@ export function MailFreshnessProvider({
 						data,
 					) ||
 					(attemptEnded &&
-						(countsDiffer(compared.finished, counts) ||
-							(completed && countsDiffer(compared.completed, counts))))
+						(mailDiffers(compared.finished, mail) ||
+							(completed && mailDiffers(compared.completed, mail))))
 				)
 					sidebarChanged = true;
 				if (attemptEnded) {
 					comparedRef.current.set(accountId, {
 						answer: data,
-						finished: counts,
-						completed: completed ? counts : compared.completed,
+						finished: mail,
+						completed: completed ? mail : compared.completed,
 					});
 				} else {
 					// While the round runs, a folder that took mail can have more to come.
