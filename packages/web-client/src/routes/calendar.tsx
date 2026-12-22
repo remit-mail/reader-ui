@@ -50,7 +50,7 @@ function CalendarLayout() {
 	return (
 		<AppFrame
 			hideTabBar={isWriting}
-			places={config && <CalendarNavPane />}
+			places={!isLoading && !isError && <CalendarNavPane />}
 			topBar={
 				<div className="ml-auto flex items-center gap-2">
 					<div ref={setActionSlot} className="contents" />

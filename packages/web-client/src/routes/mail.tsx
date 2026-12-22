@@ -176,7 +176,10 @@ function MailLayout() {
 		<MailContext.Provider value={mailContextValue}>
 			<MailFreshnessProvider accounts={accounts}>
 				<AppFrame
-					places={config && <MailSidebarAdapter accounts={accounts} />}
+					places={
+						!isLoading &&
+						!isConfigError && <MailSidebarAdapter accounts={accounts} />
+					}
 					topBar={<MailTopBar accounts={accounts} />}
 				>
 					{isConfigError ? (

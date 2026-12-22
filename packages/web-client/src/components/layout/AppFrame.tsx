@@ -79,7 +79,12 @@ function SidebarFooter() {
 					</NavIconBadge>
 				}
 				label="Settings"
-				render={<NavLink to="/settings/accounts" />}
+				render={
+					<NavLink
+						to="/settings/accounts"
+						aria-label={attention ? `Settings — ${attention}` : "Settings"}
+					/>
+				}
 			/>
 		</>
 	);
