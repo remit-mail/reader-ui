@@ -99,6 +99,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		error,
 		retry,
 		instanceOf,
+		freeIds,
 		tasks,
 		storedTasks,
 	} = useCalendarData({ view, date, calendarIds });
@@ -300,6 +301,8 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				events={events}
 				tasks={tasks}
 				free={freeTime.free}
+				busy={freeTime.busy}
+				freeIds={freeIds}
 				draft={listed ? undefined : draft}
 				colorByCalendarId={colorByCalendarId}
 				calendars={calendars}

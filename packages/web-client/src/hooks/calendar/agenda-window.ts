@@ -1,10 +1,8 @@
-/** The weeks the agenda reads, and the free time it finds in them. */
+/** The weeks the agenda reads, and the busy time it finds in them. */
 import {
 	AGENDA_DAYS,
 	type BusySpan,
 	datesFrom,
-	type FreeStretch,
-	freeStretchesFromSpans,
 	mergeBusySpans,
 } from "@remit/ui";
 import { isoDate } from "../../lib/calendar-route";
@@ -74,22 +72,4 @@ export function busySpansByDate(
 
 	for (const [date, day] of byDate) byDate.set(date, mergeBusySpans(day));
 	return byDate;
-}
-
-/**
- * The free time on every day given, out of the busy spans the server merged
- * across every calendar. The rule is `freeStretchesFromSpans`, in `@remit/ui`;
- * this only decides which spans a day gets.
- */
-export function freeStretchesByDate(
-	dates: readonly string[],
-	spans: readonly { start: string; end: string }[],
-): Map<string, FreeStretch[]> {
-	const busy = busySpansByDate(dates, spans);
-	return new Map(
-		dates.map((date) => [
-			date,
-			freeStretchesFromSpans(date, busy.get(date) ?? []),
-		]),
-	);
 }

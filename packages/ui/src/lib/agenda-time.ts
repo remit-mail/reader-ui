@@ -97,25 +97,9 @@ export function mergeBusySpans(spans: readonly BusySpan[]): BusySpan[] {
 export const takesTime = (event: CalendarEventData): boolean =>
 	!event.allDay && event.myRsvp !== "declined";
 
-/** The minutes booked between two instants, with time booked twice counted once. */
-export function bookedMinutes(
-	events: readonly CalendarEventData[],
-	from: Date,
-	to: Date,
-): number {
-	const spans = events
-		.filter(takesTime)
-		.map((event) => ({
-			from: Math.max(Date.parse(event.start), from.getTime()),
-			to: Math.min(Date.parse(event.end), to.getTime()),
-		}))
-		.filter((span) => span.to > span.from);
-	const booked = mergeBusySpans(spans).reduce(
-		(total, span) => total + span.to - span.from,
-		0,
-	);
-	return booked / 60_000;
-}
+/** How long a day's merged busy spans last together. */
+export const bookedMinutes = (merged: readonly BusySpan[]): number =>
+	merged.reduce((total, span) => total + span.to - span.from, 0);
 
 /** When the first event after `now` starts, or Infinity when there is none. */
 export const nextStart = (

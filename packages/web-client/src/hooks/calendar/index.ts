@@ -8,7 +8,6 @@
 export {
 	agendaWindows,
 	busySpansByDate,
-	freeStretchesByDate,
 } from "./agenda-window";
 export {
 	attendeesOfDraft,

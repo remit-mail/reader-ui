@@ -1,3 +1,4 @@
+import { clockAt } from "@remit/test-dom/clock";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
@@ -139,24 +140,34 @@ export const WeekPicked: Story = {
 	},
 };
 
-/** Today is the one day the small month fills, whatever week is on screen. */
-export const TodayInWeek: Story = {
-	name: "Today in the small month",
+/** Today is filled in the small month, also when another week is on screen. */
+export const TodayInAnotherWeek: Story = {
+	name: "Today beside another week",
 	tags: ["!dev"],
-	args: { url: `/calendar/week/${new Date().toLocaleDateString("sv")}` },
+	args: { url: "/calendar/week/2026-06-17" },
+	beforeEach: clockAt(`${STORY_DATE}T09:00:00+02:00`),
 	play: async () => {
 		const side = await page().findByRole("region", {
 			name: "Calendar side pane",
 		});
-		const filled = within(side)
-			.getAllByRole("button")
-			.filter((day) =>
-				day.matches(
-					"[data-selected-single=true], [data-range-start=true], [data-range-end=true]",
-				),
-			);
-		await expect(filled.map((day) => day.textContent)).toEqual([
-			String(new Date().getDate()),
+		const days = (state: string) =>
+			within(side)
+				.getAllByRole("button")
+				.filter((day) => day.matches(state))
+				.map((day) => day.textContent);
+		await expect(
+			days(
+				"[data-selected-single=true], [data-range-start=true], [data-range-end=true]",
+			),
+		).toEqual(["10"]);
+		await expect(days("[data-range-middle=true]")).toEqual([
+			"15",
+			"16",
+			"17",
+			"18",
+			"19",
+			"20",
+			"21",
 		]);
 	},
 };

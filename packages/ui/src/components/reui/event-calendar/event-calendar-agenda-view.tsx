@@ -8,6 +8,7 @@ import {
   useEventCalendarSettings,
   useEventCalendarViewConfig,
 } from "#components/reui/event-calendar/event-calendar"
+import { formatDay } from "#components/reui/event-calendar/event-calendar-i18n"
 import { EventCalendarEvent } from "#components/reui/event-calendar/event-calendar-event"
 import {
   getDayKey,
@@ -78,11 +79,16 @@ function EventCalendarAgendaView({
     getDayKey(day, settings.timeZone) ===
     getDayKey(new Date(), settings.timeZone)
 
+  // A caller that draws runs of empty days draws the run that is the whole range.
+  const noEvents =
+    !viewConfig.renderAgendaEmptyDays &&
+    rows.every((row) => row.items.length === 0)
+
   const native = viewConfig.scrollbars === "native"
 
   const body = (
     <>
-      {rows.every((row) => row.items.length === 0) ? (
+      {noEvents ? (
         <div
           data-slot="event-calendar-no-events"
           className={cn(
@@ -124,7 +130,7 @@ function EventCalendarAgendaView({
             }
             const zoned = toZoned(day, settings.timeZone)
             const weekday = format(zoned, "EEEE", { locale: settings.locale })
-            const dayDate = format(
+            const dayDate = formatDay(
               zoned,
               settings.i18n.formats.agendaDayHeader,
               { locale: settings.locale }

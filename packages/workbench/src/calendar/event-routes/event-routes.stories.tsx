@@ -1,3 +1,4 @@
+import { clockAt } from "@remit/test-dom/clock";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { http } from "msw";
 import {
@@ -122,26 +123,30 @@ const afterThePopup = (path: string) =>
 		return undefined;
 	});
 
+/** The block is in view, with the popup beside it. */
+const expectBeside = (popup: HTMLElement, block: () => HTMLElement) =>
+	waitFor(() => {
+		const drawn = block();
+		const body = drawn.closest("[data-calendar-body]");
+		if (!body) throw new Error("the block is drawn outside the calendar");
+		const at = drawn.getBoundingClientRect();
+		const fold = body.getBoundingClientRect();
+		const card = popup.getBoundingClientRect();
+		expect(at.top).toBeGreaterThanOrEqual(fold.top);
+		expect(at.bottom).toBeLessThanOrEqual(fold.bottom + 1);
+		expect(card.top - at.bottom).toBeLessThan(10);
+		expect(at.top - card.bottom).toBeLessThan(10);
+		expect(card.left - at.right).toBeLessThan(10);
+		expect(at.left - card.right).toBeLessThan(10);
+	});
+
 const besideItsBlock =
 	(title: string): Story["play"] =>
 	async ({ canvasElement }) => {
 		const popup = await screen.findByRole("dialog", { name: title });
-		const block = await within(canvasElement).findByRole("button", {
-			name: new RegExp(title),
-		});
-		const body = block.closest("[data-calendar-body]");
-		if (!body) throw new Error("the block is drawn outside the calendar");
-		await waitFor(() => {
-			const at = block.getBoundingClientRect();
-			const fold = body.getBoundingClientRect();
-			const card = popup.getBoundingClientRect();
-			expect(at.top).toBeGreaterThanOrEqual(fold.top);
-			expect(at.bottom).toBeLessThanOrEqual(fold.bottom + 1);
-			expect(card.top - at.bottom).toBeLessThan(10);
-			expect(at.top - card.bottom).toBeLessThan(10);
-			expect(card.left - at.right).toBeLessThan(10);
-			expect(at.left - card.right).toBeLessThan(10);
-		});
+		await expectBeside(popup, () =>
+			within(canvasElement).getByRole("button", { name: new RegExp(title) }),
+		);
 	};
 
 /** An event opened from its address is in view, with its popup beside it. */
@@ -177,33 +182,25 @@ export const LinkedInAgendaOnPhone: Story = {
 	globals: { viewport: { value: "mobile", isRotated: false } },
 };
 
-/** The card follows its range within two frames. */
-const cardPlaced = () =>
-	new Promise((placed) =>
-		requestAnimationFrame(() => requestAnimationFrame(placed)),
-	);
-
 /** A time typed below the fold brings its range, and the card beside it, into view. */
 export const LateEventTyped: Story = {
 	name: "Late event typed",
 	tags: ["!dev"],
 	args: { url: STORY_WEEK },
+	beforeEach: clockAt(`${STORY_DATE}T09:00:00+02:00`),
 	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
 		await userEvent.click(
-			await within(canvasElement).findByRole("button", { name: "New event" }),
+			await canvas.findByRole("button", { name: "New event" }),
 		);
-		const card = within(
-			await screen.findByRole("dialog", { name: "New event" }),
+		const dialog = await screen.findByRole("dialog", { name: "New event" });
+		const card = within(dialog);
+		await fireEvent.change(card.getByLabelText("Start time"), {
+			target: { value: "22:30" },
+		});
+		await expectBeside(dialog, () =>
+			canvas.getByRole("button", { name: /22:30 - 23:30/ }),
 		);
-		const start = card.getByLabelText("Start time");
-		const typeStart = async (value: string) => {
-			await fireEvent.change(start, { target: { value } });
-			await cardPlaced();
-		};
-		// A new event starts at the hour it is now, which may be late already.
-		await typeStart("09:00");
-		await typeStart("22:30");
-		await expect(start).toHaveValue("22:30");
 		const save = card
 			.getByRole("button", { name: "Save" })
 			.getBoundingClientRect();

@@ -24,10 +24,11 @@ export function datesFrom(start: string, count: number): string[] {
 	});
 }
 
-const format = (
+/** A date in the browser's own language, or in the one given. */
+export const dateLabel = (
 	date: string,
 	options: Intl.DateTimeFormatOptions,
-	locale: string | undefined,
+	locale?: string,
 ): string =>
 	new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(
 		parse(date),
@@ -57,9 +58,9 @@ export function calendarRangeTitle(
 	date: string,
 	locale?: string,
 ): string {
-	if (view === "year") return format(date, { year: "numeric" }, locale);
+	if (view === "year") return dateLabel(date, { year: "numeric" }, locale);
 	if (view === "day")
-		return format(
+		return dateLabel(
 			date,
 			{ weekday: "long", day: "numeric", month: "long", year: "numeric" },
 			locale,
@@ -75,11 +76,11 @@ export function calendarRangeTitle(
 			parse(datesFrom(date, AGENDA_DAYS)[AGENDA_DAYS - 1]),
 		);
 	if (view === "month")
-		return format(date, { month: "long", year: "numeric" }, locale);
+		return dateLabel(date, { month: "long", year: "numeric" }, locale);
 	const [first, , , , , , last] = datesFrom(weekStart(date), 7);
 	if (first.slice(0, 7) === last.slice(0, 7))
-		return format(first, { month: "long", year: "numeric" }, locale);
+		return dateLabel(first, { month: "long", year: "numeric" }, locale);
 	if (first.slice(0, 4) === last.slice(0, 4))
-		return `${format(first, { month: "short" }, locale)} – ${format(last, { month: "short", year: "numeric" }, locale)}`;
-	return `${format(first, { month: "short", year: "numeric" }, locale)} – ${format(last, { month: "short", year: "numeric" }, locale)}`;
+		return `${dateLabel(first, { month: "short" }, locale)} – ${dateLabel(last, { month: "short", year: "numeric" }, locale)}`;
+	return `${dateLabel(first, { month: "short", year: "numeric" }, locale)} – ${dateLabel(last, { month: "short", year: "numeric" }, locale)}`;
 }

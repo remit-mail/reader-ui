@@ -4,12 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { freeStretchesFromSpans } from "@remit/ui";
-import {
-	agendaWindows,
-	busySpansByDate,
-	freeStretchesByDate,
-} from "./agenda-window.js";
+import { agendaWindows, busySpansByDate } from "./agenda-window.js";
 import { calendarWindow, startOfDay } from "./window.js";
 
 const DATE = "2026-06-10";
@@ -19,14 +14,6 @@ const offsetOn = (date: string): string => startOfDay(date).slice(19);
 
 const at = (date: string, time: string): string =>
 	`${date}T${time}:00${offsetOn(date)}`;
-
-const clocks = (
-	stretches: readonly { startMinute: number; endMinute: number }[],
-): string[] =>
-	stretches.map(
-		(stretch) =>
-			`${Math.floor(stretch.startMinute / 60)}–${Math.floor(stretch.endMinute / 60)}`,
-	);
 
 /** The zones a reader's device might be on, asserted so a body cannot pass silently. */
 const ZONES = [
@@ -129,47 +116,6 @@ describe("busy time, split into the days it covers", () => {
 				{ start: at("2026-07-01", "09:00"), end: at("2026-07-01", "10:00") },
 			]);
 			assert.equal(byDate.size, 0);
-		});
-	});
-});
-
-describe("free time, off the spans the server merged", () => {
-	const dates = ["2026-06-10", "2026-06-11"];
-
-	it("answers every day it is given, including the untouched ones", () => {
-		inEveryZone(() => {
-			const free = freeStretchesByDate(dates, []);
-			assert.deepEqual([...free.keys()], dates);
-			assert.equal(free.get("2026-06-11")?.[0].wholeDay, true);
-		});
-	});
-
-	/**
-	 * The reader unticked work, so the list shows nothing on the 10th. They are
-	 * still in meetings all morning, and "Free all day" would be the one thing
-	 * this view must never say.
-	 */
-	it("takes hours out of a day the list is drawing nothing on", () => {
-		inEveryZone(() => {
-			const free = freeStretchesByDate(dates, [
-				{ start: at("2026-06-10", "09:00"), end: at("2026-06-10", "12:00") },
-				{ start: at("2026-06-10", "13:00"), end: at("2026-06-10", "16:00") },
-			]);
-			assert.deepEqual(clocks(free.get("2026-06-10") ?? []), ["16–22"]);
-			assert.equal(free.get("2026-06-10")?.[0].wholeDay, false);
-		});
-	});
-
-	it("is the rule `@remit/ui` states, applied to those spans", () => {
-		inEveryZone(() => {
-			const spans = [{ from: 9 * 60, to: 12 * 60 }];
-			const free = freeStretchesByDate(dates, [
-				{ start: at("2026-06-10", "09:00"), end: at("2026-06-10", "12:00") },
-			]);
-			assert.deepEqual(
-				free.get("2026-06-10"),
-				freeStretchesFromSpans("2026-06-10", spans),
-			);
 		});
 	});
 });
