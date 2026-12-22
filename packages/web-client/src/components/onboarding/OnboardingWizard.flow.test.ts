@@ -296,7 +296,9 @@ describe("OnboardingWizard — the first-run path", () => {
 
 describe("OnboardingWizard — leaving a step", () => {
 	const hasExit = (dom: DomHarness) =>
-		dom.queryAll("button").some((button) => button.textContent === "Exit");
+		dom
+			.queryAll("button")
+			.some((button) => button.textContent?.trim() === "Exit");
 
 	it("lets a focused connector tile take Enter itself", () => {
 		const dom = start({}, true);
