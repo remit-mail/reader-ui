@@ -22,7 +22,10 @@
 
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
+import type {
+	RemitImapAccountResponse,
+	RemitImapThreadMessageResponse,
+} from "@remit/api-http-client/types.gen.ts";
 import {
 	type AnyRouter,
 	createMemoryHistory,
@@ -39,7 +42,7 @@ import { MailFreshnessProvider } from "../../lib/mail-freshness";
 import { EMPTY_RESULT_FOLDER_INDEX } from "../../lib/result-folder";
 import { useOpenThreadPath } from "../../routing";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
-import { makeThreadMessage } from "../../test-support/fixtures";
+import { makeAccount, makeThreadMessage } from "../../test-support/fixtures";
 import {
 	type HttpCall,
 	type HttpMock,
@@ -147,9 +150,10 @@ const paramsOf = (call: HttpCall): URLSearchParams =>
 const mount = async (
 	answer: (call: HttpCall) => unknown,
 	query = QUERY,
+	accounts: RemitImapAccountResponse[] = [],
 ): Promise<DomHarness> => {
 	http = mockFetch((call) => {
-		if (call.path.endsWith("/config")) return { accounts: [] };
+		if (call.path.endsWith("/config")) return { accounts };
 		if (call.path !== "/threads") return { items: [] };
 		return answer(call);
 	});
@@ -271,5 +275,55 @@ describe("a Starred search reaches the whole collection (#1128, #1135)", () => {
 			"the empty search to settle",
 		);
 		assert.match(mounted.text(), /Every message in this folder was checked\./);
+	});
+});
+
+describe("deleting the Starred row under the cursor", () => {
+	it("erases a row that is in Trash once its own dialog is confirmed", async () => {
+		const mounted = await mount(
+			() => ({
+				items: [
+					makeThreadMessage({
+						messageId: "m1",
+						mailboxId: "mbx-trash",
+						hasStars: true,
+					}),
+				],
+			}),
+			"",
+			[
+				makeAccount({
+					accountId: "acc-1",
+					folderAppointments: [
+						{ role: "Trash", mailboxId: "mbx-trash", source: "Appointed" },
+					],
+				}),
+			],
+		);
+		const row = () => mounted.query('[data-message-id="m1"]');
+		await mounted.waitFor(() => row() !== null, "the starred row");
+
+		mounted.dispatch(
+			row() as HTMLElement,
+			new window.FocusEvent("focusin", { bubbles: true }),
+		);
+		mounted.dispatch(
+			window,
+			new window.KeyboardEvent("keydown", { key: "#", bubbles: true }),
+		);
+		await mounted.waitFor(
+			() => mounted.text().includes("Delete permanently"),
+			"the permanent delete dialog",
+		);
+		mounted.click(mounted.byText("button", "Delete permanently"));
+		await mounted.waitFor(
+			() => http?.to("/messages/delete").length === 1,
+			"the delete call",
+		);
+
+		assert.deepEqual(http?.to("/messages/delete")[0]?.body, {
+			messageIds: ["m1"],
+			permanent: true,
+		});
 	});
 });
