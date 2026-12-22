@@ -176,6 +176,7 @@ export function CollectionList({
 		fetchNextPage,
 		hasNextPage,
 		isFetchingNextPage,
+		isFetchNextPageError,
 	} = list;
 	const { accounts, searchQuery } = useMailContext();
 	const isDesktop = useIsDesktop();
@@ -298,10 +299,14 @@ export function CollectionList({
 					onClick={() => fetchNextPage()}
 					disabled={isFetchingNextPage}
 				>
-					{isFetchingNextPage ? "Loading…" : "Load more"}
+					{isFetchingNextPage
+						? "Loading…"
+						: isFetchNextPageError
+							? "Couldn't load more mail. Try again"
+							: "Load more"}
 				</button>
 			) : undefined,
-		[hasNextPage, fetchNextPage, isFetchingNextPage],
+		[hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError],
 	);
 
 	const rowsRef = useRef<HTMLDivElement>(null);

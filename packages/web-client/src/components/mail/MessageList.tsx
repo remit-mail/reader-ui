@@ -136,6 +136,8 @@ interface MessageListProps {
 	onLoadMore?: () => void;
 	hasMore?: boolean;
 	isLoadingMore?: boolean;
+	/** The next page failed. The rows already loaded stand. */
+	loadMoreFailed?: boolean;
 	/**
 	 * Owning account for the current mailbox view. Required for the Move
 	 * action — when missing or when the selection spans multiple accounts
@@ -246,6 +248,7 @@ export const MessageList = ({
 	onLoadMore,
 	hasMore = false,
 	isLoadingMore = false,
+	loadMoreFailed = false,
 	accountId,
 	listTitle,
 	listMeta,
@@ -1014,7 +1017,7 @@ export const MessageList = ({
 		if (!scrollElement || !hasMore || !onLoadMore) return;
 
 		const handleScroll = () => {
-			if (isLoadingMore) return;
+			if (isLoadingMore || loadMoreFailed) return;
 
 			const { scrollTop, scrollHeight, clientHeight } = scrollElement;
 			// Trigger when within 200px of the bottom
@@ -1030,7 +1033,7 @@ export const MessageList = ({
 		handleScroll();
 
 		return () => scrollElement.removeEventListener("scroll", handleScroll);
-	}, [hasMore, isLoadingMore, onLoadMore]);
+	}, [hasMore, isLoadingMore, loadMoreFailed, onLoadMore]);
 
 	// Move real DOM focus onto the roving cursor after a keyboard move. The
 	// virtualizer may not have rendered the row yet on the commit that moved the
@@ -1344,6 +1347,15 @@ export const MessageList = ({
 					})}
 				</div>
 				{isLoadingMore && <MessageListLoadingMore />}
+				{loadMoreFailed && !isLoadingMore && (
+					<button
+						type="button"
+						className="w-full py-3 text-dense text-muted-foreground hover:text-foreground"
+						onClick={onLoadMore}
+					>
+						Couldn't load more mail. Try again
+					</button>
+				)}
 			</div>
 		</>
 	);

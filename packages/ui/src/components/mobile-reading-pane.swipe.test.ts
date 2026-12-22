@@ -5,13 +5,11 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MobileReadingPane } from "./mobile-reading-pane.js";
 
-const PHONE = { left: 0, width: 390 };
-
 let root: Root;
 let went: string[];
 
 before(() => {
-	HTMLElement.prototype.getBoundingClientRect = () => PHONE as DOMRect;
+	Object.defineProperty(HTMLElement.prototype, "offsetWidth", { value: 390 });
 });
 
 const mail = (name: string) => ({

@@ -28,8 +28,6 @@ export const SWIPE = {
 }
 
 const SETTLE_MS = 200
-// How close to the element's left edge a swipe starts to count as "back".
-const EDGE_PX = 24
 
 export type SwipeSide = "next" | "previous"
 
@@ -40,8 +38,7 @@ export const subscribeToZoom = (notify: () => void) => {
   return () => window.visualViewport?.removeEventListener("resize", notify)
 }
 
-// Swipes on an open item: to the next item, to the previous one, and from the left edge
-// for back. Put `bind()` on the element that scrolls and `moves` on the one that follows
+// Swipes on an open item, to the next one and to the previous one. Put `bind()` on the element that scrolls and `moves` on the one that follows
 // the finger, inside a parent that clips it. While `side` is set, show what comes in on
 // that side of it. `item` names the open item: once it changes, the new one stands in
 // place. Vertical moves and pinches stay with the browser.
@@ -49,13 +46,11 @@ export function useSwipeNavigation({
   item,
   onNext,
   onPrevious,
-  onBack,
   enabled = true,
 }: {
   item: string
   onNext?: () => void
   onPrevious?: () => void
-  onBack?: () => void
   enabled?: boolean
 }): {
   moves: RefObject<HTMLDivElement | null>
@@ -97,19 +92,13 @@ export function useSwipeNavigation({
     overscrollBehaviorX: "none",
   } as const
   const drag = useDrag(
-    ({ event, last, tap, touches, cancel, initial: [x0], movement: [mx], velocity: [speed], direction: [dx] }) => {
+    ({ event, last, tap, touches, cancel, movement: [mx], velocity: [speed], direction: [dx] }) => {
       // Only a finger swipes: a mouse drag on an open item selects its text.
       if (tap || (event as PointerEvent).pointerType !== "touch" || settling.current?.leaves) return
       // Two fingers pinch, and a finger on selected text moves the selection.
       if (!last && (touches > 1 || document.getSelection()?.isCollapsed === false)) return cancel()
       // A move the browser takes over, such as a scroll or a pinch, ends in pointercancel.
       const released = last && event.type === "pointerup"
-
-      const { left, width } = moves.current!.parentElement!.getBoundingClientRect()
-      if (onBack && x0 - left < EDGE_PX) {
-        if (released && mx > SWIPE.distance * width) onBack()
-        return
-      }
 
       const towards = (mx < 0 ? "left" : "right") === SWIPE.next ? "next" : "previous"
       const open = towards === "next" ? onNext : onPrevious
@@ -121,6 +110,7 @@ export function useSwipeNavigation({
         return
       }
 
+      const width = moves.current!.offsetWidth
       const flicked = speed > SWIPE.speed
       const flickedBack = flicked && dx * mx < 0
       if (released && open && !flickedBack && (flicked || Math.abs(mx) > SWIPE.distance * width)) {

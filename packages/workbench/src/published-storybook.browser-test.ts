@@ -226,4 +226,91 @@ describe("the Storybook build published under a path prefix", () => {
 		await to.waitFor({ state: "detached" });
 		await context.close();
 	});
+
+	it("swipes from mail to mail with a finger on the mail itself", async () => {
+		const context = await browser.newContext({
+			viewport: { width: 390, height: 844 },
+			hasTouch: true,
+			isMobile: true,
+		});
+		const page = await context.newPage();
+		await page.goto(
+			`${origin}${prefix}/iframe.html?id=playground-shipped-mail-unified-inbox--phone-swipes-between-mails&viewMode=story`,
+		);
+		const finger = await context.newCDPSession(page);
+		const drag = async (
+			from: { x: number; y: number },
+			to: { x: number; y: number },
+		) => {
+			const at = (step: number) => ({
+				x: from.x + ((to.x - from.x) * step) / 20,
+				y: from.y + ((to.y - from.y) * step) / 20,
+			});
+			await finger.send("Input.dispatchTouchEvent", {
+				type: "touchStart",
+				touchPoints: [from],
+			});
+			for (let step = 1; step <= 20; step++) {
+				await finger.send("Input.dispatchTouchEvent", {
+					type: "touchMove",
+					touchPoints: [at(step)],
+				});
+				await page.waitForTimeout(16);
+			}
+			// Held still, so that it is no flick.
+			await page.waitForTimeout(100);
+			await finger.send("Input.dispatchTouchEvent", {
+				type: "touchEnd",
+				touchPoints: [],
+			});
+		};
+		const left = (distance: number) =>
+			drag({ x: 340, y: 400 }, { x: 340 - distance, y: 400 });
+		const title = (issue: number) => `Issue ${issue}: notes from the field`;
+		const opened = async (issue: number, text: string) => {
+			await page.getByRole("heading", { name: title(issue) }).waitFor();
+			const mail = page.frameLocator('iframe[title="Email content"]');
+			await mail.getByText(text).first().waitFor();
+			// The mail that a swipe brought in stands in place.
+			await page.waitForFunction(
+				() =>
+					document.querySelector("iframe")?.getBoundingClientRect().left === 0,
+			);
+		};
+		const mailScroll = () =>
+			page
+				.frameLocator("iframe")
+				.locator("body")
+				.evaluate(({ scrollLeft, scrollWidth, clientWidth }) => ({
+					at: scrollLeft,
+					end: scrollWidth - clientWidth,
+				}));
+
+		await page.getByText(title(1)).tap();
+		await opened(1, "Mail that fits");
+		await left(100);
+		await opened(1, "Mail that fits");
+		await left(250);
+		await opened(2, "Long mail");
+		await drag({ x: 200, y: 700 }, { x: 230, y: 300 });
+		await opened(2, "Long mail");
+		await left(250);
+
+		await opened(3, "Wide mail");
+		await left(250);
+		await opened(3, "Wide mail");
+		const { at, end } = await mailScroll();
+		assert.ok(at > 300, `the first drag scrolled the wide mail to ${at}`);
+		for (let panned = at; panned < end - 1; ) {
+			await left(250);
+			await opened(3, "Wide mail");
+			panned = (await mailScroll()).at;
+		}
+		await left(250);
+		await opened(4, "Newsletter");
+
+		await page.getByLabel("Back to messages").tap();
+		await page.getByText(title(4)).waitFor();
+		await context.close();
+	});
 });

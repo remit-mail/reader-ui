@@ -59,6 +59,8 @@ interface ConversationViewProps {
 	 */
 	next?: NeighbourMail;
 	previous?: NeighbourMail;
+	/** What a swipe past the last mail says, while the list may hold more. */
+	pastLast?: string;
 	/** Whether the intelligence drawer is currently open (drives the ⓘ button pressed state). */
 	mobileIntelligenceOpen?: boolean;
 	/**
@@ -89,6 +91,7 @@ export const ConversationView = ({
 	onBack,
 	next,
 	previous,
+	pastLast,
 	mobileIntelligenceOpen,
 	listOnScreen = false,
 }: ConversationViewProps) => {
@@ -354,6 +357,7 @@ export const ConversationView = ({
 			id={threadId}
 			next={next}
 			previous={previous}
+			pastLast={pastLast}
 			swipes={reply === undefined}
 		>
 			{body}

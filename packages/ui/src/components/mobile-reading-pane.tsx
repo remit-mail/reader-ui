@@ -59,6 +59,8 @@ export interface MobileReadingPaneProps {
 	/** The mail a swipe brings in from either side. Omit it where there is none. */
 	next?: NeighbourMail;
 	previous?: NeighbourMail;
+	/** What a swipe past the last mail says, while the list may hold more. */
+	pastLast?: string;
 	/** Off while the reader writes: a swipe would leave what they are writing. */
 	swipes?: boolean;
 }
@@ -70,13 +72,17 @@ export interface NeighbourMail {
 	onOpen: () => void;
 }
 
+const NO_MORE = "No more mail";
+
 /** What comes in beside the open mail while a finger moves it aside. */
 function MailComingIn({
 	side,
 	mail,
+	nothing,
 }: {
 	side: SwipeSide;
 	mail: NeighbourMail | undefined;
+	nothing: string;
 }) {
 	const fromRight = (side === "next") === (SWIPE.next === "left");
 	return (
@@ -98,7 +104,7 @@ function MailComingIn({
 				</div>
 			) : (
 				<p className="w-20 self-center text-center text-dense text-muted-foreground">
-					No more mail
+					{nothing}
 				</p>
 			)}
 		</div>
@@ -126,6 +132,7 @@ export function MobileReadingPane({
 	id,
 	next,
 	previous,
+	pastLast = NO_MORE,
 	swipes = true,
 }: MobileReadingPaneProps) {
 	const swipe = useSwipeNavigation({
@@ -198,6 +205,7 @@ export function MobileReadingPane({
 						<MailComingIn
 							side={swipe.side}
 							mail={swipe.side === "next" ? next : previous}
+							nothing={swipe.side === "next" ? pastLast : NO_MORE}
 						/>
 					)}
 					<div key={id} className="h-full overflow-y-auto" {...swipe.bind()}>

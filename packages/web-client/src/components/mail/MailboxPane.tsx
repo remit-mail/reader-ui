@@ -202,6 +202,9 @@ interface MailboxPaneContextValue {
 	onLoadMore: () => void;
 	hasMore: boolean;
 	isLoadingMore: boolean;
+	pageCount: number;
+	/** The next page failed. The rows already loaded stand. */
+	loadMoreFailed: boolean;
 	onTriageContextChange: (ctx: {
 		focusedMessageId: string | undefined;
 		selectedIds: string[];
@@ -361,6 +364,7 @@ function MailboxPaneProvider({
 		fetchNextPage,
 		hasNextPage,
 		isFetchingNextPage,
+		isFetchNextPageError,
 	} = useInfiniteQuery({
 		queryKey,
 		queryFn: async ({ pageParam }) => {
@@ -762,7 +766,7 @@ function MailboxPaneProvider({
 		onOpenThread: openThread,
 		threads,
 		isLoading,
-		isError,
+		isError: isError && !isFetchNextPageError,
 		error,
 		mailboxAccountId,
 		mailboxAccountLoading,
@@ -803,6 +807,8 @@ function MailboxPaneProvider({
 		onLoadMore: fetchNextPage,
 		hasMore: hasNextPage,
 		isLoadingMore: isFetchingNextPage,
+		loadMoreFailed: isFetchNextPageError,
+		pageCount: threadsData?.pages.length ?? 0,
 		onTriageContextChange: handleTriageContextChange,
 		listCommandsRef,
 		onRetry: () => refetch(),
@@ -845,6 +851,7 @@ function MailboxList({
 		onLoadMore,
 		hasMore,
 		isLoadingMore,
+		loadMoreFailed,
 		mailboxAccountId,
 		mailboxName,
 		unreadCount,
@@ -976,6 +983,7 @@ function MailboxList({
 			onLoadMore={onLoadMore}
 			hasMore={hasMore}
 			isLoadingMore={isLoadingMore}
+			loadMoreFailed={loadMoreFailed}
 			accountId={mailboxAccountId}
 			listTitle={listTitle}
 			listFilter={listFilter}
@@ -1147,11 +1155,28 @@ function MailboxIntelligence() {
  * Use this on phones instead of the slot sub-views.
  */
 function MailboxPhone() {
-	const { conversation, onOpenThread, onBack, threads, hasMore, onLoadMore } =
-		useMailboxPane();
+	const {
+		conversation,
+		onOpenThread,
+		onBack,
+		threads,
+		pageCount,
+		hasMore,
+		isLoadingMore,
+		loadMoreFailed,
+		onLoadMore,
+	} = useMailboxPane();
 	const { intelligenceOpen, onToggleIntelligence } = useMailContext();
-	const { next, previous, returnTo } = useSwipeNeighbours(
-		{ rows: threads, hasMore, onLoadMore, onOpenThread },
+	const { next, previous, pastLast, returnTo } = useSwipeNeighbours(
+		{
+			rows: threads,
+			pageCount,
+			hasMore,
+			isLoadingMore,
+			loadMoreFailed,
+			onLoadMore,
+			onOpenThread,
+		},
 		conversation,
 	);
 
@@ -1167,6 +1192,7 @@ function MailboxPhone() {
 				onOpenIntelligence={onToggleIntelligence}
 				next={next}
 				previous={previous}
+				pastLast={pastLast}
 				mobileIntelligenceOpen={intelligenceOpen}
 			/>
 		);

@@ -8,7 +8,7 @@ import {
 	mailWorld,
 	newsletterBacklog,
 } from "../../mocks/story-frame/mail-world";
-import { longPress, swipe } from "../../mocks/story-frame/touch";
+import { longPress } from "../../mocks/story-frame/touch";
 
 const world = mailWorld();
 
@@ -170,46 +170,6 @@ export const StarThenOpen: Story = {
 	},
 };
 
-const opened = (name: string) =>
-	page().findByRole("heading", { name }, routeLoad);
-
-/**
- * On a phone the list is unmounted while a conversation is open, and swiping
- * still follows its rows. A mail that leaves the list while it is open keeps
- * its place between the others.
- */
-export const PhoneRowsStayCurrent: Story = {
-	tags: ["!dev"],
-	globals: phone,
-	args: { url: "/mail/inbox?q=is%3Astarred" },
-	parameters: {
-		msw: {
-			handlers: mailHandlers(
-				mailWorld({
-					threads: world.threads
-						.filter((row) =>
-							["Q3 planning", "Autumn sale starts now"].includes(
-								row.subject ?? "",
-							),
-						)
-						.map((row) => ({ ...row, hasStars: true })),
-				}),
-			),
-		},
-	},
-	play: async () => {
-		await userEvent.click(
-			await page().findByText("Q3 planning", {}, routeLoad),
-		);
-		await opened("Q3 planning");
-		await userEvent.click(
-			await page().findByRole("button", { name: "Unstar" }, routeLoad),
-		);
-		swipe(await page().findByRole("button", { name: "Star" }, routeLoad), -200);
-		await expect(await opened("Autumn sale starts now")).toBeVisible();
-	},
-};
-
 export const ShiftArrowRange: Story = {
 	tags: ["!dev"],
 	play: async () => {
@@ -305,7 +265,8 @@ export const PhoneSearchRunsOnEnter: Story = {
 		await userEvent.type(field, "planning ");
 		await waitFor(() => expect(page().queryByRole("listbox")).toBeNull());
 		await userEvent.type(field, "f");
-		await expect(page().getByRole("listbox")).toBeVisible();
+		// The list fades in.
+		await waitFor(() => expect(page().getByRole("listbox")).toBeVisible());
 		await userEvent.keyboard("{Backspace}{Enter}");
 		await expect(field).toHaveValue("planning ");
 		await expect(field).not.toHaveFocus();
@@ -380,27 +341,15 @@ export const PhoneSearchPastTheFirstPage: Story = {
 	},
 };
 
-const paragraphs = (count: number) =>
-	"<p>Three long reads and a short one, all from this week.</p>".repeat(count);
+const htmlMail = (name: string, lines: number) =>
+	`<h1>${name}</h1>${"<p>Three long reads and a short one, all from this week.</p>".repeat(lines)}`;
 
-const newsletter = (width: number) =>
-	`<table bgcolor="#f4f4f4"><tr><td style="min-width:${width}px;padding:24px">${paragraphs(12)}</td></tr></table>`;
-
-/** The mail in its frame, once it has loaded. */
-const mailShowing = (): Promise<HTMLElement> =>
-	waitFor(() => {
-		const body =
-			page().getByTitle<HTMLIFrameElement>("Email content").contentDocument
-				?.body;
-		if (!body?.textContent || !body.style.touchAction)
-			throw new Error("the mail did not load");
-		return body;
-	}, routeLoad);
+const table = (width: number, content: string) =>
+	`<table bgcolor="#f4f4f4"><tr><td style="min-width:${width}px;padding:24px">${content}</td></tr></table>`;
 
 /**
- * A finger on the mail itself moves to the next one, over mail that fits, a long
- * mail and one too wide for the screen, which scrolls sideways first. Back lands
- * on the row of the mail the reader ended on.
+ * Mail that fits, a long one, one too wide for the screen and a newsletter. The
+ * published Storybook's browser suite swipes through them with a real finger.
  */
 export const PhoneSwipesBetweenMails: Story = {
 	globals: phone,
@@ -410,42 +359,13 @@ export const PhoneSwipesBetweenMails: Story = {
 				mailWorld({
 					threads: newsletterBacklog(30),
 					bodies: {
-						"msg-digest-0": `<div>${paragraphs(4)}</div>`,
-						"msg-digest-1": `<div>${paragraphs(120)}</div>`,
-						"msg-digest-2": newsletter(1400),
-						"msg-digest-3": newsletter(600),
+						"msg-digest-0": htmlMail("Mail that fits", 4),
+						"msg-digest-1": htmlMail("Long mail", 120),
+						"msg-digest-2": table(1400, htmlMail("Wide mail", 12)),
+						"msg-digest-3": table(600, htmlMail("Newsletter", 12)),
 					},
 				}),
 			),
 		},
-	},
-	play: async () => {
-		const issue = (number: number) => `Issue ${number}: notes from the field`;
-		await userEvent.click(await page().findByText(issue(1), {}, routeLoad));
-
-		await opened(issue(1));
-		swipe(await mailShowing(), -200);
-		await opened(issue(2));
-		swipe(await mailShowing(), -200);
-		await opened(issue(3));
-
-		const wide = await mailShowing();
-		swipe(wide, -200);
-		await expect(wide.scrollLeft).toBeGreaterThan(300);
-		wide.scrollLeft = wide.scrollWidth;
-		swipe(wide, -200);
-		await opened(issue(4));
-
-		for (const number of [5, 6, 7, 8, 9, 10, 11, 12]) {
-			swipe(await page().findByRole("button", { name: "Reply" }), -200);
-			await opened(issue(number));
-		}
-		await userEvent.click(page().getByLabelText("Back to messages"));
-		const row = await rowOf(issue(12));
-		await waitFor(() => {
-			const { top } = row.getBoundingClientRect();
-			expect(top).toBeGreaterThan(0);
-			expect(top).toBeLessThan(window.innerHeight);
-		});
 	},
 };

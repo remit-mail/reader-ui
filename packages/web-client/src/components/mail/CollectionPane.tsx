@@ -425,10 +425,13 @@ function CollectionPhone() {
 		const byId = new Map(threads.map((row) => [row.messageId, row]));
 		return rows.flatMap((row) => byId.get(row.id) ?? []);
 	}, [threads, rows]);
-	const { next, previous, returnTo } = useSwipeNeighbours(
+	const { next, previous, pastLast, returnTo } = useSwipeNeighbours(
 		{
 			rows: listed,
+			pageCount: list.pageCount,
 			hasMore: list.hasNextPage,
+			isLoadingMore: list.isFetchingNextPage,
+			loadMoreFailed: list.isFetchNextPageError,
 			onLoadMore: list.fetchNextPage,
 			onOpenThread,
 		},
@@ -447,6 +450,7 @@ function CollectionPhone() {
 				onOpenIntelligence={onToggleIntelligence}
 				next={next}
 				previous={previous}
+				pastLast={pastLast}
 				mobileIntelligenceOpen={intelligenceOpen}
 			/>
 		);

@@ -13,7 +13,11 @@ const LOAD_AHEAD = 5;
 interface Listing {
 	/** The rows in the order the list shows them. */
 	rows: RemitImapThreadMessageResponse[];
+	/** How many pages the list holds. */
+	pageCount: number;
 	hasMore: boolean;
+	isLoadingMore: boolean;
+	loadMoreFailed: boolean;
 	onLoadMore: () => void;
 	onOpenThread: (
 		target: { threadId: string; messageId: string },
@@ -24,6 +28,8 @@ interface Listing {
 interface SwipeNeighbours {
 	next: NeighbourMail | undefined;
 	previous: NeighbourMail | undefined;
+	/** What stands past the last mail, while the list may hold more. */
+	pastLast: string | undefined;
 	/** The row the list scrolls to when the reader comes back to it. */
 	returnTo: RefObject<string | undefined>;
 }
@@ -42,7 +48,15 @@ interface SwipeNeighbours {
  * whatever the reader swiped through.
  */
 export const useSwipeNeighbours = (
-	{ rows, hasMore, onLoadMore, onOpenThread }: Listing,
+	{
+		rows,
+		pageCount,
+		hasMore,
+		isLoadingMore,
+		loadMoreFailed,
+		onLoadMore,
+		onOpenThread,
+	}: Listing,
 	open: { threadId: string; messageId?: string } | undefined,
 ): SwipeNeighbours => {
 	const listedAt = open
@@ -66,12 +80,24 @@ export const useSwipeNeighbours = (
 	const previous =
 		at < 0 ? undefined : rows.slice(0, at).filter(isOther).at(-1);
 
-	// The count, so a page that failed or brought nothing is not asked for again.
-	const endsAt =
-		at >= 0 && hasMore && at + LOAD_AHEAD >= rows.length ? rows.length : 0;
+	// A page can bring no row the list shows, so this goes on until one does. A
+	// page that failed waits for the reader, at the list's own control.
+	const needsPage =
+		at >= 0 &&
+		at + LOAD_AHEAD >= rows.length &&
+		hasMore &&
+		!isLoadingMore &&
+		!loadMoreFailed
+			? pageCount + 1
+			: undefined;
 	useEffect(() => {
-		if (endsAt > 0) onLoadMore();
-	}, [endsAt, onLoadMore]);
+		if (needsPage) onLoadMore();
+	}, [needsPage, onLoadMore]);
+	const pastLast = !hasMore
+		? undefined
+		: loadMoreFailed
+			? "Couldn't load more mail"
+			: "Loading more mail";
 
 	// Both neighbours are on their way before a finger asks for them. Fetching a
 	// mail does not mark it read.
@@ -110,5 +136,10 @@ export const useSwipeNeighbours = (
 				),
 		};
 
-	return { next: neighbour(next), previous: neighbour(previous), returnTo };
+	return {
+		next: neighbour(next),
+		previous: neighbour(previous),
+		pastLast,
+		returnTo,
+	};
 };
