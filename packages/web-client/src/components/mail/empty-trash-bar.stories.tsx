@@ -1,5 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent } from "storybook/test";
+import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { AppStory } from "../../mocks/story-frame/AppStory";
+import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
+import {
+	foldersOf,
+	mailboxIdFor,
+	mailWorld,
+	PERSONAL,
+	WORK,
+} from "../../mocks/story-frame/mail-world";
 import { EmptyTrashBar } from "./EmptyTrashBar";
 
 /**
@@ -133,4 +142,50 @@ export const RefusedNone: Story = {
 			<EmptyTrashBar {...base} refusalReason="none" />
 		</Frame>
 	),
+};
+
+const trashLink = (accountId: string) => {
+	const link = document.querySelector<HTMLElement>(
+		`a[href*="${mailboxIdFor(accountId, "Trash")}"]`,
+	);
+	if (!link) throw new Error("no link to that Trash folder");
+	return link;
+};
+
+/** A question asked over one account's Trash is not open over another's. */
+export const AsksPerFolder: Story = {
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				mailWorld({
+					mailboxes: [PERSONAL, WORK].flatMap((accountId) =>
+						foldersOf(accountId).map((folder) => ({
+							...folder,
+							messageCount: 12,
+						})),
+					),
+				}),
+			),
+		},
+	},
+	globals: { viewport: { value: "desktop", isRotated: false } },
+	render: () => <AppStory url={`/mail/${mailboxIdFor(WORK, "Trash")}`} />,
+	play: async () => {
+		const offer = () =>
+			screen.findByRole("button", { name: "Empty Trash" }, { timeout: 5000 });
+		await offer();
+		await userEvent.click(await waitFor(() => trashLink(PERSONAL)));
+		await waitFor(() =>
+			expect(trashLink(PERSONAL)).toHaveAttribute("aria-current", "page"),
+		);
+		await userEvent.click(await offer());
+		await screen.findByRole("button", { name: "Cancel" });
+
+		await userEvent.click(trashLink(WORK));
+		await waitFor(() =>
+			expect(trashLink(WORK)).toHaveAttribute("aria-current", "page"),
+		);
+		await offer();
+		await expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+	},
 };

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent } from "storybook/test";
+import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { ConfirmPrompt } from "./confirm-prompt.js";
 import { ConfirmAction } from "./ui/confirm-action.js";
 
@@ -19,13 +19,18 @@ const meta: Meta<typeof ConfirmPrompt> = {
 };
 export default meta;
 
+const cancelHasFocus = async () => {
+	const cancel = await screen.findByRole("button", { name: "Cancel" });
+	await waitFor(() => expect(cancel).toHaveFocus());
+};
+
 type Story = StoryObj<typeof ConfirmPrompt>;
 
 const phone = { globals: { viewport: { value: "mobile" } } } as const;
 
 /** For a shortcut, a swipe or a menu item: nothing on the page starts it. */
-export const Prompt: Story = {};
-export const PromptPhone: Story = { ...phone };
+export const Prompt: Story = { play: cancelHasFocus };
+export const PromptPhone: Story = { ...phone, play: cancelHasFocus };
 export const Busy: Story = {
 	args: { isBusy: true, confirmLabel: "Deleting…" },
 };

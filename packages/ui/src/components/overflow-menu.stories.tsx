@@ -55,6 +55,30 @@ export const WithSubmenu: Story = {
 };
 export const WithSubmenuPhone: Story = { ...phone, ...WithSubmenu };
 
+/** Escape goes back one menu at a time. */
+export const EscapeLeavesSubmenuFirst: Story = {
+	...WithSubmenu,
+	play: async () => {
+		const trigger = screen.getByRole("button", { name: "More actions" });
+		await userEvent.click(trigger);
+		const label = await screen.findByRole("menuitem", { name: "Apply label" });
+		await waitFor(() =>
+			expect(trigger).toHaveAttribute("aria-expanded", "true"),
+		);
+		await userEvent.keyboard("{End}{ArrowRight}");
+		const work = await screen.findByRole("menuitem", { name: "Work" });
+		await waitFor(() => expect(work).toHaveFocus());
+
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(work).not.toBeInTheDocument());
+		await waitFor(() => expect(label).toHaveFocus());
+
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+		await waitFor(() => expect(trigger).toHaveFocus());
+	},
+};
+
 /** A list longer than the screen scrolls inside the menu. */
 export const ManyItems: Story = {
 	args: {

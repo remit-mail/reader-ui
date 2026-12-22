@@ -72,6 +72,30 @@ export const New: Story = {
 	},
 };
 
+/** The calendar closes its card on an Escape pressed inside it. */
+export const EscapeClosesCard: Story = {
+	args: { url: `/calendar/week/${STORY_DATE}` },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const grid = await canvas.findByRole("grid", { name: "Time grid" });
+		await userEvent.click((await screen.findAllByText("Roadmap review"))[0]);
+		const card = await screen.findByRole("dialog", { name: "Roadmap review" });
+		within(card).getByRole("button", { name: "Close" }).focus();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(card).not.toBeInTheDocument());
+
+		grid.focus();
+		await userEvent.keyboard("{Enter}");
+		const draft = await screen.findByRole("dialog", { name: "New event" });
+		await userEvent.type(
+			within(draft).getByRole("textbox", { name: "Title" }),
+			"Planning session",
+		);
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(draft).not.toBeInTheDocument());
+	},
+};
+
 export const Edit: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);

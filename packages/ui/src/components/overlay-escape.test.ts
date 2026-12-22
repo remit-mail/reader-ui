@@ -108,4 +108,33 @@ describe("Escape is scoped to the overlay it lands on (#958)", () => {
 		);
 		assert.deepEqual(seen, [], "the layer behind the menu saw the same press");
 	});
+
+	it("OverflowMenu inside a SidePanel leaves the panel open", () => {
+		let closed = 0;
+		render(
+			createElement(
+				SidePanel,
+				{ open: true, onClose: () => closed++, title: "Folders" },
+				createElement(OverflowMenu, {
+					label: "More actions",
+					items: [
+						{ key: "read", label: "Mark as read", onSelect: () => undefined },
+					],
+				}),
+			),
+		);
+		const trigger = document.querySelector(
+			'[aria-label="More actions"]',
+		) as HTMLButtonElement;
+		act(() => trigger.click());
+		assert.equal(trigger.getAttribute("aria-expanded"), "true");
+
+		pressEscape();
+
+		assert.equal(trigger.getAttribute("aria-expanded"), "false");
+		assert.equal(closed, 0, "the panel closed with the menu");
+
+		pressEscape();
+		assertScoped(closed);
+	});
 });

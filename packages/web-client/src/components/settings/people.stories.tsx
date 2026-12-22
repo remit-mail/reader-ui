@@ -6,7 +6,7 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type HttpHandler, HttpResponse, http } from "msw";
-import { expect, screen, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld, NOW } from "../../mocks/story-frame/mail-world";
@@ -132,6 +132,19 @@ export const ResetLink: Story = {
 				name: "Reset link for person1@example.com",
 			}),
 		).toBeVisible();
+
+		await openMenu(canvasElement, "you@example.com");
+		await expect(
+			await screen.findByRole("menuitem", { name: /Reset password/ }),
+		).toHaveAttribute("aria-disabled", "true");
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+
+		await userEvent.click(screen.getByRole("button", { name: "Done" }));
+		await openMenu(canvasElement, "you@example.com");
+		await expect(
+			await screen.findByRole("menuitem", { name: "Reset password" }),
+		).not.toHaveAttribute("aria-disabled", "true");
 	},
 };
 
