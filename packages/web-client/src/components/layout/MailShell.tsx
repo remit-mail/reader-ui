@@ -1,12 +1,11 @@
-import { AppShellSlotted } from "@remit/ui";
+import { SidePanel, ThreeColumn } from "@remit/ui";
 import { createContext, type ReactNode, useContext } from "react";
 import { useIsComposing } from "../../routing";
 import { FullCompose } from "../compose/FullCompose";
-import { AppShellSkeleton } from "./AppShellSkeleton";
+import { ListRowsSkeleton } from "./AppShellSkeleton";
 
 /**
- * The chrome every list shares, published by the `/mail` layout and consumed by
- * the list route that mounts the shell.
+ * What the `/mail` layout hands the list route that mounts the panes.
  *
  * It lives outside the route files for the same reason
  * `lib/mail-context.ts` does: the generated route tree imports route files
@@ -14,20 +13,15 @@ import { AppShellSkeleton } from "./AppShellSkeleton";
  * module instance and hand the consumer an empty default.
  */
 export interface MailShellChrome {
-	/**
-	 * Below the reading boundary (phone AND tablet) the shell shows one pane, so
-	 * the list route mounts its phone view instead of the slotted panes.
-	 */
+	/** Phones and upright tablets show one pane, so a list mounts its phone view. */
 	isSinglePane: boolean;
 	isLoading: boolean;
-	intelligenceOpen: boolean;
+	/** The folders sheet, which a single pane has instead of the sidebar. */
 	nav: ReactNode;
-	topBar: ReactNode;
-	appBar: ReactNode;
-	overlay: ReactNode;
 	navOpen: boolean;
-	onOpenNav: () => void;
 	onCloseNav: () => void;
+	/** Floats over the single pane: the compose button. */
+	overlay: ReactNode;
 }
 
 const MailShellCtx = createContext<MailShellChrome | null>(null);
@@ -41,25 +35,21 @@ export const MailShellProvider = ({
 }) => <MailShellCtx.Provider value={chrome}>{children}</MailShellCtx.Provider>;
 
 export interface MailShellProps {
-	/** The single pane, list and open thread both, below the reading boundary. */
+	/** The single pane, list and open thread both. */
 	phone: ReactNode;
 	list: ReactNode;
 	reading: ReactNode;
+	/** The intelligence panel, which covers the page at every width. */
 	intelligence?: ReactNode;
-	/** Whether the reading pane has a thread — the intelligence rail needs one. */
-	hasThread?: boolean;
 }
 
 /**
- * The shell a list route mounts around its own panes.
- *
- * Below the reading boundary the shell is one pane and takes `phone`, which
- * swaps between the list and whatever is open in place. Above it the panes sit
- * side by side and the reading and intelligence slots are filled.
+ * The panes a list route mounts: the list beside the open message on desktop,
+ * and one pane that swaps between them everywhere else.
  *
  * Compose is the one surface the single pane cannot take from the `Outlet`,
- * because at this width there is no reading slot to fill. It is read off the
- * address here rather than in each list's phone view, so the four lists cannot
+ * because at this width there is no reading pane to fill. It is read off the
+ * address here rather than in each list's phone view, so the lists cannot
  * disagree about it.
  */
 export function MailShell({
@@ -67,42 +57,46 @@ export function MailShell({
 	list,
 	reading,
 	intelligence,
-	hasThread = false,
 }: MailShellProps) {
 	const chrome = useContext(MailShellCtx);
 	const isComposing = useIsComposing();
-	if (!chrome) return <AppShellSkeleton />;
+	if (!chrome) return <ListRowsSkeleton />;
 
-	const shared = {
-		nav: chrome.nav,
-		appBar: chrome.appBar,
-		overlay: chrome.overlay,
-		skeleton: <AppShellSkeleton />,
-		isLoading: chrome.isLoading,
-		navOpen: chrome.navOpen,
-		onOpenNav: chrome.onOpenNav,
-		onCloseNav: chrome.onCloseNav,
-	};
-
-	if (chrome.isSinglePane) {
+	if (chrome.isSinglePane)
 		return (
-			<AppShellSlotted
-				{...shared}
-				list={isComposing ? <FullCompose /> : phone}
-				intelligenceOpen={chrome.intelligenceOpen}
-			/>
+			<div className="safe-area-frame h-full overflow-hidden bg-card">
+				{chrome.isLoading ? (
+					<ListRowsSkeleton />
+				) : (
+					<>
+						{isComposing ? <FullCompose /> : phone}
+						<SidePanel
+							open={chrome.navOpen}
+							onClose={chrome.onCloseNav}
+							title="Folders"
+							phone="sheet"
+						>
+							{chrome.nav}
+						</SidePanel>
+						{chrome.overlay}
+						{intelligence}
+					</>
+				)}
+			</div>
 		);
-	}
 
 	return (
-		<AppShellSlotted
-			{...shared}
-			topBar={chrome.topBar}
-			list={list}
-			reading={reading}
-			intelligence={intelligence}
-			intelligenceOpen={chrome.intelligenceOpen}
-			hasThread={hasThread}
-		/>
+		<>
+			<ThreeColumn
+				listTitle="Messages"
+				name="mail-list"
+				defaultListWidth={384}
+				minListWidth={280}
+				list={chrome.isLoading ? <ListRowsSkeleton /> : list}
+				item={chrome.isLoading ? null : reading}
+				empty={null}
+			/>
+			{!chrome.isLoading && intelligence}
+		</>
 	);
 }

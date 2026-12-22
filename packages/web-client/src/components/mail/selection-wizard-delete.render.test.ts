@@ -62,7 +62,7 @@ const mailContext: MailContextValue = {
 	onSearchClearQuery: () => undefined,
 	intelligenceOpen: false,
 	onToggleIntelligence: () => undefined,
-	onRaiseIntelligence: () => undefined,
+	onOpenIntelligence: () => undefined,
 };
 
 const MailboxRoute = () =>

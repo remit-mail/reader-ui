@@ -4,8 +4,8 @@ import { withTheme } from "./theme.tsx";
 /**
  * The app's three layout tiers, as Storybook viewports so any responsive story
  * can be flipped between them from the toolbar. Widths match the real
- * breakpoints: desktop ≥1024 (multi-pane), tablet 768–1023 (two-pane, no
- * intelligence rail), phone (single-pane list↔conversation, iPhone 14 frame).
+ * breakpoints: desktop ≥1024 (sidebar and two panes), tablet 768–1023 and phone (one pane,
+ * list or conversation; the phone is an iPhone 14 frame).
  *
  * `mobileShort` is the same phone tier at the smallest height a real device
  * leaves for the page — Android Chrome with its address bar and the system nav

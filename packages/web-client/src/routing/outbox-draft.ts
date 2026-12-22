@@ -2,7 +2,6 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { useCallback } from "react";
 import { withoutComposeSeed } from "../lib/mail-search";
 import { useNavigateToBrowsedList } from "./browsed-list";
-import { useRetainOpenPanels } from "./fragment";
 
 /**
  * The outbox message the reader has open, read off the path.
@@ -23,7 +22,6 @@ export function useOutboxDraftId(): string | undefined {
 /** Open an outbox message in the reading pane. */
 export function useOpenOutboxDraft(): (outboxMessageId: string) => void {
 	const navigate = useNavigate();
-	const retainPanels = useRetainOpenPanels();
 
 	return useCallback(
 		(outboxMessageId: string) => {
@@ -31,10 +29,9 @@ export function useOpenOutboxDraft(): (outboxMessageId: string) => void {
 				to: "/mail/outbox/draft/$outboxMessageId",
 				params: { outboxMessageId },
 				search: withoutComposeSeed,
-				hash: retainPanels,
 			});
 		},
-		[navigate, retainPanels],
+		[navigate],
 	);
 }
 

@@ -268,7 +268,7 @@ export function FilterSheet({
 	const categoryRow = (
 		<fieldset
 			aria-label="Categories"
-			className="min-w-0 flex flex-wrap items-center gap-1.5 border-b border-border px-3 pb-1.5 pt-1.5"
+			className="min-w-0 flex flex-wrap items-center gap-1.5 px-4 pb-1.5 pt-1.5"
 		>
 			{categories.map((cat) => {
 				const selected = selectedCategory === cat.id;
@@ -295,7 +295,7 @@ export function FilterSheet({
 	const filterRow = (
 		<fieldset
 			aria-label="Attributes"
-			className="min-w-0 flex flex-wrap items-center gap-1.5 border-b border-border px-3 pb-2 pt-1.5"
+			className="min-w-0 flex flex-wrap items-center gap-1.5 px-4 pb-2 pt-1.5"
 		>
 			{filters.map((f) => {
 				const on = activeFilters.has(f.id);
@@ -349,7 +349,7 @@ export function FilterSheet({
 						e.preventDefault();
 						setOpen(!open);
 					}}
-					className="flex h-12 w-full shrink-0 cursor-pointer items-center gap-1.5 overflow-x-hidden border-b border-border bg-muted px-3 text-left hover:bg-card"
+					className="flex h-12 w-full shrink-0 cursor-pointer items-center gap-1.5 overflow-x-hidden px-4 text-left hover:bg-card/70"
 				>
 					{summaryChips}
 					{hasActive && (

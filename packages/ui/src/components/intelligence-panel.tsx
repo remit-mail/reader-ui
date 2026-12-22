@@ -4,7 +4,7 @@ import {
 	categoryVariant,
 	type ThreadCategory,
 } from "../category-presentation.js";
-import { BellOff, MailCheck, ShieldX, Sparkles, Star, X } from "../icons.js";
+import { BellOff, MailCheck, ShieldX, Sparkles, Star } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import {
 	IntelligenceCalendar,
@@ -15,7 +15,6 @@ import { Placement, type PlacementIntel } from "./intelligence-placement.js";
 import { IntelligenceSection } from "./intelligence-section.js";
 import { Badge, type BadgeProps } from "./reui/badge.js";
 import { SenderAvatar } from "./sender-avatar.js";
-import { Button } from "./ui/button.js";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs.js";
 
 /* ------------------------------------------------------------------ */
@@ -95,9 +94,8 @@ export interface IntelligenceQuickActions {
 /**
  * The two halves of the panel. Sender is what this message is; Calendar is what
  * it would cost. They are tabs rather than one long column because the second
- * half only matters while a decision about time is open, and because both hosts
- * — the rail at 1280 and up, the drawer below it — mount this same component
- * and so inherit whatever the strip does.
+ * half only matters while a decision about time is open, and because a
+ * message about time still has a sender.
  */
 export type IntelligenceTabId = "sender" | "calendar";
 
@@ -120,17 +118,9 @@ export interface IntelligenceCalendarSurface {
 
 export interface IntelligencePanelProps {
 	data: IntelligenceData;
-	onClose?: () => void;
 	/** Quick-action callbacks. When omitted the buttons are visual-only. */
 	actions?: IntelligenceQuickActions;
-	/** Layout overrides (e.g. when hosted inside a resizable panel). */
 	className?: string;
-	/**
-	 * Suppress the panel's own close (X) button. Set when the panel is hosted
-	 * inside a chrome that already provides a close affordance (e.g. the mobile
-	 * Drawer header), so there is exactly one way back (#874).
-	 */
-	hideCloseButton?: boolean;
 	/**
 	 * True while a "Report spam" press is in flight. There is no optimistic
 	 * update for this action (issue #648: the client can't predict whether a
@@ -252,10 +242,8 @@ function QuickAction({
 
 export function IntelligencePanel({
 	data,
-	onClose,
 	actions,
 	className,
-	hideCloseButton = false,
 	reportSpamPending = false,
 	notSpamPending = false,
 	calendar,
@@ -274,31 +262,9 @@ export function IntelligencePanel({
 		calendar !== undefined && activeTab === "calendar" ? calendar : undefined;
 
 	return (
-		<aside
-			className={cn(
-				"flex w-76 shrink-0 flex-col overflow-y-auto border-l border-border bg-card",
-				className,
-			)}
-		>
-			{/* shared 40px header height: aligns with list + reading pane headers */}
-			<header className="flex h-10 shrink-0 items-center justify-between border-b border-border px-3">
-				<span className="text-xs font-semibold uppercase tracking-wider text-faint">
-					Intelligence
-				</span>
-				{!hideCloseButton && (
-					<Button
-						variant="ghost"
-						size="icon-sm"
-						onClick={onClose}
-						aria-label="Collapse intelligence sidebar"
-					>
-						<X />
-					</Button>
-				)}
-			</header>
-
+		<div className={cn("flex h-full flex-col overflow-y-auto", className)}>
 			{calendar && (
-				<div className="flex shrink-0 justify-center border-b border-border px-3 py-2">
+				<div className="flex shrink-0 px-6 pb-2">
 					<Tabs
 						value={activeTab}
 						onValueChange={(next) => {
@@ -434,6 +400,6 @@ export function IntelligencePanel({
 					</IntelligenceSection>
 				</>
 			)}
-		</aside>
+		</div>
 	);
 }

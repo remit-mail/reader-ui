@@ -3,7 +3,7 @@ import { type ReactNode, type RefObject, useRef } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../lib/cn.js";
 import { DESKTOP_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
-import { useOverlayScope } from "../lib/overlay-scope.js";
+import { type OverlayAnswers, useOverlayScope } from "../lib/overlay-scope.js";
 import { useMatchMedia } from "../lib/use-match-media.js";
 import { tabRing } from "../lib/use-modal-focus.js";
 import { RightPanel } from "./shell/RightPanel.js";
@@ -24,6 +24,11 @@ export interface SidePanelProps {
 	 * or a phone sheet itself, which raises no keyboard.
 	 */
 	initialFocus?: RefObject<HTMLElement | null>;
+	/**
+	 * Shortcuts the panel keeps serving besides Escape: the key that opened it
+	 * closes it. Every other key stays with the page behind.
+	 */
+	answers?: OverlayAnswers;
 	/** Actions that stay in view at the foot of the panel. */
 	footer?: ReactNode;
 	children?: ReactNode;
@@ -46,13 +51,18 @@ function OpenPanel({
 	phone = "page",
 	fill = false,
 	initialFocus,
+	answers,
 	footer,
 	children,
 }: Omit<SidePanelProps, "open">) {
 	const desktop = useMatchMedia(DESKTOP_MEDIA_QUERY);
 	const contentRef = useRef<HTMLDivElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
-	useOverlayScope({ id: "side-panel", open: true, answers: { back: onClose } });
+	useOverlayScope({
+		id: "side-panel",
+		open: true,
+		answers: { back: onClose, ...answers },
+	});
 
 	if (phone === "sheet" && !desktop)
 		return createPortal(

@@ -29,20 +29,12 @@ export {
 	useOpenCompose,
 } from "./compose";
 export {
-	formatOpenPanels,
-	isOverlayPanel,
-	type OverlayPanel,
-	overlayPanels,
 	type PanelFragment,
-	panelFragments,
-	panelsWithOverlay,
-	parseOpenPanels,
-	retainOpenPanelsAtTier,
-	useOpenPanels,
-	useRetainOpenPanels,
-	useSetOpenPanels,
+	parseOpenPanel,
+	useOpenPanel,
+	useSetOpenPanel,
 } from "./fragment";
-export { NavLink, type NavLinkProps } from "./nav-link";
+export { inlineLink, NavLink } from "./nav-link";
 export {
 	labelIdOfNavId,
 	labelNavId,

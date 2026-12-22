@@ -3,7 +3,6 @@ import { useRef, useState } from "react";
 import {
 	Archive,
 	BellOff,
-	CalendarDays,
 	ChevronDown,
 	ChevronRight,
 	CircleAlert,
@@ -28,8 +27,8 @@ import {
 import { isLabelColorValue, labelDotClass } from "../lib/label-color.js";
 import { useRovingFocus } from "../lib/roving-focus.js";
 import { ACCOUNT_SERVICE_OFF_LABEL } from "./account-service-status.js";
+import { useSidebarCollapsed } from "./app-shell.js";
 import type {
-	AppShellProps,
 	NavAccount,
 	NavLabel,
 	NavLinkComponent,
@@ -38,34 +37,34 @@ import type {
 	NavMailboxRole,
 } from "./app-shell-types.js";
 import { FailureAlert } from "./failure-alert.js";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip.js";
 
 /* ------------------------------------------------------------------ */
-/* Pane 1: navigation sidebar                                         */
+/* The mail folders: under Mail in the sidebar, or in the phone sheet  */
 /* ------------------------------------------------------------------ */
 
 /** Every interactive row and toggle in the sidebar's arrow-key group. */
 const NAV_ITEM_SELECTOR = "button:not([disabled]), a[href]";
 
 /** Visible keyboard-focus ring shared by every item in that group. */
-const FOCUS_RING =
-	"outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-muted";
+const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function navItemClassName({
 	active,
 	dimmed,
-	indent,
+	collapsed,
 }: {
 	active?: boolean;
 	dimmed?: boolean;
-	indent?: boolean;
+	collapsed?: boolean;
 }): string {
 	return cn(
-		"flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-dense transition-colors",
+		"flex h-8 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm transition-colors",
 		FOCUS_RING,
-		indent && "pl-7",
+		collapsed && "justify-center px-0",
 		active
-			? "tint [--c:var(--fabric-accent)] font-medium"
-			: "text-muted-foreground hover:bg-card hover:text-foreground",
+			? "bg-card font-medium text-foreground shadow-xs"
+			: "text-muted-foreground hover:bg-card/70 hover:text-foreground",
 		dimmed && "opacity-55",
 	);
 }
@@ -74,22 +73,23 @@ function NavItemInner({
 	icon,
 	label,
 	count,
-	active,
 	failed,
 }: {
-	icon?: ReactNode;
+	icon: ReactNode;
 	label: string;
 	count?: number;
-	active?: boolean;
 	failed?: boolean;
 }) {
+	if (useSidebarCollapsed())
+		return (
+			<>
+				{icon}
+				<span className="sr-only">{label}</span>
+			</>
+		);
 	return (
 		<>
-			{icon && (
-				<span className={cn("shrink-0", active ? "text-link" : "text-faint")}>
-					{icon}
-				</span>
-			)}
+			<span className="shrink-0">{icon}</span>
 			<span className="flex-1 truncate">{label}</span>
 			{failed && (
 				<CircleAlert
@@ -98,14 +98,7 @@ function NavItemInner({
 				/>
 			)}
 			{count != null && count > 0 && (
-				<span
-					className={cn(
-						"text-xs tabular-nums",
-						active ? "text-link" : "text-faint",
-					)}
-				>
-					{count}
-				</span>
+				<span className="text-xs text-faint tabular-nums">{count}</span>
 			)}
 		</>
 	);
@@ -130,7 +123,7 @@ function UnavailableNavItem({
 			role="note"
 			aria-label={`${label} — ${text}`}
 			className={cn(
-				"flex w-full cursor-not-allowed items-start gap-2 rounded-md px-2 py-1 text-dense text-faint",
+				"flex w-full cursor-not-allowed items-start gap-2.5 rounded-md px-3 py-1.5 text-sm text-faint",
 				dimmed && "opacity-55",
 			)}
 		>
@@ -154,7 +147,6 @@ function NavItem({
 	count,
 	active,
 	dimmed,
-	indent,
 	navId,
 	linkComponent,
 	ariaLabel,
@@ -162,31 +154,30 @@ function NavItem({
 	note,
 	onClick,
 }: {
-	icon?: ReactNode;
+	icon: ReactNode;
 	label: string;
 	count?: number;
 	note?: NavMailboxNote;
 	active?: boolean;
 	dimmed?: boolean;
-	indent?: boolean;
 	navId?: string;
 	linkComponent?: NavLinkComponent;
 	ariaLabel?: string;
 	title?: string;
 	onClick?: () => void;
 }) {
+	const collapsed = useSidebarCollapsed();
 	if (note?.kind === "unavailable") {
 		return (
 			<UnavailableNavItem label={label} text={note.text} dimmed={dimmed} />
 		);
 	}
-	const className = navItemClassName({ active, dimmed, indent });
+	const className = navItemClassName({ active, dimmed, collapsed });
 	const inner = (
 		<NavItemInner
 			icon={icon}
 			label={label}
 			count={count}
-			active={active}
 			failed={note !== undefined}
 		/>
 	);
@@ -194,27 +185,35 @@ function NavItem({
 	const announced = note ? `${name} — ${note.text}` : name;
 	const tooltip = note ? `${title ?? label} — ${note.text}` : title;
 
-	if (navId && linkComponent) {
-		return linkComponent({
-			navId,
-			className,
-			ariaLabel: announced,
-			title: tooltip,
-			onClick,
-			children: inner,
-		});
-	}
-
+	const item =
+		navId && linkComponent ? (
+			linkComponent({
+				navId,
+				className,
+				ariaLabel: announced,
+				title: collapsed ? undefined : tooltip,
+				onClick,
+				children: inner,
+			})
+		) : (
+			<button
+				type="button"
+				onClick={onClick}
+				className={className}
+				aria-label={note ? announced : ariaLabel}
+				title={tooltip}
+			>
+				{inner}
+			</button>
+		);
+	if (!collapsed) return item;
 	return (
-		<button
-			type="button"
-			onClick={onClick}
-			className={className}
-			aria-label={note ? announced : ariaLabel}
-			title={tooltip}
-		>
-			{inner}
-		</button>
+		<Tooltip>
+			<TooltipTrigger render={item} />
+			<TooltipContent side="right">
+				{count ? `${label} (${count} unread)` : label}
+			</TooltipContent>
+		</Tooltip>
 	);
 }
 
@@ -410,7 +409,7 @@ function AccountNav({
 				onClick={toggleAccount}
 				aria-expanded={accountOpen}
 				className={cn(
-					"flex w-full items-center gap-1.5 px-2 pb-1 text-left text-xs transition-colors hover:text-foreground",
+					"flex w-full items-center gap-1.5 rounded-md px-3 py-1 text-left text-xs text-faint transition-colors hover:text-foreground",
 					FOCUS_RING,
 					account.muted && "opacity-55",
 				)}
@@ -420,9 +419,7 @@ function AccountNav({
 				) : (
 					<ChevronRight className="size-3 shrink-0 text-faint" />
 				)}
-				<span className="truncate font-semibold uppercase tracking-wider text-faint">
-					{account.label}
-				</span>
+				<span className="truncate font-label">{account.label}</span>
 				{account.muted && (
 					<>
 						<BellOff className="size-3 shrink-0 text-faint" />
@@ -505,7 +502,7 @@ function AccountNav({
 										onClick={toggleFolders}
 										aria-expanded={foldersOpen}
 										className={cn(
-											"mt-1 flex w-full items-center gap-1 px-2 py-1 text-left text-xs font-semibold uppercase tracking-wider text-faint transition-colors hover:text-foreground",
+											"mt-1 flex w-full items-center gap-1.5 rounded-md px-3 py-1 text-left text-xs font-label text-faint transition-colors hover:text-foreground",
 											FOCUS_RING,
 										)}
 									>
@@ -593,20 +590,17 @@ function AccountNav({
 	);
 }
 
-export interface NavSidebarProps
-	extends Pick<
-		AppShellProps,
-		"accounts" | "selectedNavId" | "inboxUnseen" | "onSelectNav"
-	> {
-	/**
-	 * "desktop" (default) wraps the nav in a full-height aside — the Pane 1
-	 * column in the 4-pane shell. "drawer" renders the nav body only, letting
-	 * the mobile Drawer panel be the outer container.
-	 */
+export interface NavSidebarProps {
+	accounts: NavAccount[];
+	/** "inbox", "flagged", "outbox", a label's nav id or a mailbox id. */
+	selectedNavId: string;
+	inboxUnseen?: number;
+	onSelectNav?: (id: string) => void;
+	/** "drawer" grows every row to a thumb target, for the phone's sheet. */
 	variant?: "desktop" | "drawer";
 	/**
 	 * Renders each navigation entry as a real anchor (router `<Link>`). Omit to
-	 * fall back to programmatic buttons (static stories / AppShell preview).
+	 * fall back to programmatic buttons (static stories).
 	 */
 	linkComponent?: NavLinkComponent;
 	/**
@@ -614,14 +608,12 @@ export interface NavSidebarProps
 	 * account.
 	 */
 	labels?: NavLabel[];
-	/**
-	 * Whether the calendar destination sits under the unified inbox. Hidden by
-	 * default so a host with no calendar route behind it does not offer an entry
-	 * that leads nowhere.
-	 */
-	calendarNav?: "hidden" | "shown";
 }
 
+/**
+ * Every mail list a reader can open. In the sidebar's folded strip it keeps the
+ * lists that span the accounts; the accounts' own folders need the names.
+ */
 export function NavSidebar({
 	accounts,
 	selectedNavId,
@@ -630,20 +622,20 @@ export function NavSidebar({
 	variant = "desktop",
 	linkComponent,
 	labels = [],
-	calendarNav = "hidden",
 }: NavSidebarProps) {
+	const collapsed = useSidebarCollapsed();
 	const containerRef = useRef<HTMLElement>(null);
 	useRovingFocus({ containerRef, itemSelector: NAV_ITEM_SELECTOR });
-	const isDrawer = variant === "drawer";
 
-	const navBody = (
+	return (
 		<nav
-			ref={isDrawer ? containerRef : undefined}
-			className={
-				isDrawer
-					? "px-2 py-2 [&_a]:min-h-11 [&_a]:text-sm [&_button]:min-h-11 [&_button]:text-sm"
-					: "flex-1 overflow-y-auto px-2 py-2"
-			}
+			ref={containerRef}
+			className={cn(
+				"grid min-w-0 grid-cols-1 gap-0.5",
+				variant === "desktop" && !collapsed && "pl-[2.125rem]",
+				variant === "drawer" &&
+					"[&_a]:h-auto [&_a]:min-h-11 [&_button]:min-h-11",
+			)}
 			aria-label="Mailboxes"
 		>
 			<NavItem
@@ -671,18 +663,6 @@ export function NavSidebar({
 				/>
 			))}
 
-			{calendarNav === "shown" && (
-				<NavItem
-					navId="calendar"
-					linkComponent={linkComponent}
-					icon={<CalendarDays className="size-4" />}
-					label="Calendar"
-					ariaLabel="Calendar"
-					active={selectedNavId === "calendar"}
-					onClick={() => onSelectNav?.("calendar")}
-				/>
-			)}
-
 			<NavItem
 				navId="flagged"
 				linkComponent={linkComponent}
@@ -693,11 +673,12 @@ export function NavSidebar({
 				onClick={() => onSelectNav?.("flagged")}
 			/>
 
-			{accounts.length === 0 ? (
-				<div className="px-2 py-4 text-center text-dense text-muted-foreground">
+			{!collapsed && accounts.length === 0 && (
+				<div className="px-3 py-1.5 text-sm text-muted-foreground">
 					No accounts configured
 				</div>
-			) : (
+			)}
+			{!collapsed &&
 				accounts.map((account) => (
 					<AccountNav
 						key={account.id}
@@ -706,16 +687,7 @@ export function NavSidebar({
 						onSelectNav={onSelectNav}
 						linkComponent={linkComponent}
 					/>
-				))
-			)}
+				))}
 		</nav>
-	);
-
-	if (isDrawer) return navBody;
-
-	return (
-		<aside ref={containerRef} className="flex h-full w-full flex-col bg-muted">
-			{navBody}
-		</aside>
 	);
 }
