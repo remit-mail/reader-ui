@@ -212,6 +212,23 @@ export const LateEventTyped: Story = {
 	},
 };
 
+/** The week answers once the times are typed, so the card is on screen before the grid. */
+export const LateEventTypedFirst: Story = {
+	...LateEventTyped,
+	name: "Late event typed before the week is drawn",
+	parameters: {
+		msw: {
+			handlers: [
+				http.get("/api/calendar-events", async () => {
+					await screen.findByDisplayValue("23:15", {}, { timeout: 10_000 });
+					return undefined;
+				}),
+				...mailHandlers(mailWorld(calendarStoryData)),
+			],
+		},
+	},
+};
+
 /** The calendar closes its card on an Escape pressed inside it. */
 export const EscapeClosesCard: Story = {
 	args: { url: `/calendar/week/${STORY_DATE}` },

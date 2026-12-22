@@ -216,9 +216,6 @@ const useChipRef = (id: string) => {
 	);
 };
 
-/** Selects the block that draws the event being written. */
-export const DRAFT_CHIP = `${CHIP}:has([data-draft-block])`;
-
 const MARK = "size-2.5 shrink-0 opacity-70";
 
 /** What is written in one block. Fabric's own content, with remit's marks. */

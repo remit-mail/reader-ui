@@ -228,7 +228,6 @@ export {
 	type CalendarViewProps,
 	CalendarViewToolbar,
 	type CalendarViewToolbarProps,
-	DRAFT_CHIP,
 	useCalendarChip,
 } from "./components/calendar-view.js";
 export {
@@ -971,7 +970,7 @@ export {
 	type CalendarColorClasses,
 	calendarColorClasses,
 } from "./lib/calendar-color.js";
-export type { CalendarDraft } from "./lib/calendar-entries.js";
+export { type CalendarDraft, DRAFT_ID } from "./lib/calendar-entries.js";
 export {
 	type CalendarEventShell,
 	calendarEventBodyClasses,

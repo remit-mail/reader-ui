@@ -2,11 +2,12 @@ import {
 	CalendarPopover,
 	CalendarQuickCreateCard,
 	CalendarSheet,
-	DRAFT_CHIP,
+	DRAFT_ID,
 	type EventDraft,
 	isSelectTarget,
 	type QuickCreateMode,
 	type QuickTaskFields,
+	useCalendarChip,
 } from "@remit/ui";
 import {
 	type Dispatch,
@@ -156,10 +157,10 @@ export function CalendarQuickCreate({
 		return true;
 	});
 	const rangeKey = `${draft.range.date}T${draft.range.startTime}/${draft.range.endDate}T${draft.range.endTime}`;
+	const block = useCalendarChip(DRAFT_ID);
 	useEffect(() => {
 		const sheet = sheetRef.current;
 		if (rangeKey === "") return;
-		const block = document.querySelector<HTMLElement>(DRAFT_CHIP);
 		const grid = block?.closest("[data-slot='scroll-area-viewport']");
 		if (!sheet || !block || !grid) return;
 		const overlap =
@@ -167,7 +168,7 @@ export function CalendarQuickCreate({
 			sheet.getBoundingClientRect().top +
 			16;
 		if (overlap > 0) grid.scrollTop += overlap;
-	}, [rangeKey]);
+	}, [rangeKey, block]);
 	const cardRef = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		const card = cardRef.current;
@@ -313,7 +314,7 @@ export function CalendarQuickCreate({
 
 	return (
 		<CalendarPopover
-			anchor={DRAFT_CHIP}
+			anchor={block}
 			anchorKey={rangeKey}
 			labelledBy={headingId}
 			wrapTab
