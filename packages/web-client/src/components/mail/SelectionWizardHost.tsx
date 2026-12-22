@@ -46,6 +46,7 @@ import {
 } from "../../hooks/useEscalatedActions";
 import { useCreateFilter } from "../../hooks/useFilters";
 import { useFolderLabelTranslator } from "../../hooks/useFolderLabelTranslator";
+import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import {
 	useMatchSample,
 	useSearchMatchSample,
@@ -330,6 +331,7 @@ function SelectionWizardSession({
 	goBack,
 	closeWizard,
 }: SelectionWizardSessionProps) {
+	useHoldUpdates();
 	// The query as it read when the wizard opened. Held for the walk, so a search
 	// still settling underneath cannot rewrite the notice a user is reading while
 	// the clauses beside it stay as they were seeded.

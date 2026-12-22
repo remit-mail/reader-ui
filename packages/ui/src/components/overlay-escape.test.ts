@@ -12,10 +12,9 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { ConfirmDialog } from "./confirm-dialog.js";
-import { Dialog } from "./dialog.js";
-import { PopoverMenu } from "./popover-menu.js";
-import { SlidePanel, type SlidePanelProps } from "./slide-panel.js";
+import { ConfirmPrompt } from "./confirm-prompt.js";
+import { OverflowMenu } from "./overflow-menu.js";
+import { SidePanel } from "./side-panel.js";
 
 let root: Root;
 let container: HTMLElement;
@@ -55,20 +54,12 @@ const assertScoped = (closed: number) => {
 };
 
 describe("Escape is scoped to the overlay it lands on (#958)", () => {
-	it("SlidePanel closes and swallows the key", () => {
+	it("SidePanel closes and swallows the key", () => {
 		let closed = 0;
 		render(
 			createElement(
-				SlidePanel,
-				// createElement never folds the children argument into the props
-				// type, so a component with required children needs the cast.
-				{
-					isOpen: true,
-					onClose: () => {
-						closed++;
-					},
-					title: "Add Account",
-				} as SlidePanelProps,
+				SidePanel,
+				{ open: true, onClose: () => closed++, title: "Folders" },
 				"panel body",
 			),
 		);
@@ -78,25 +69,10 @@ describe("Escape is scoped to the overlay it lands on (#958)", () => {
 		assertScoped(closed);
 	});
 
-	it("Dialog closes and swallows the key", () => {
+	it("ConfirmPrompt closes and swallows the key", () => {
 		let closed = 0;
 		render(
-			createElement(
-				Dialog,
-				{ open: true, onClose: () => closed++, title: "Folders" },
-				"dialog body",
-			),
-		);
-
-		pressEscape();
-
-		assertScoped(closed);
-	});
-
-	it("ConfirmDialog closes and swallows the key", () => {
-		let closed = 0;
-		render(
-			createElement(ConfirmDialog, {
+			createElement(ConfirmPrompt, {
 				isOpen: true,
 				title: "Delete 3 messages?",
 				confirmLabel: "Delete",
@@ -110,10 +86,10 @@ describe("Escape is scoped to the overlay it lands on (#958)", () => {
 		assertScoped(closed);
 	});
 
-	it("PopoverMenu closes and swallows the key", () => {
+	it("OverflowMenu closes and swallows the key", () => {
 		render(
-			createElement(PopoverMenu, {
-				triggerLabel: "More actions",
+			createElement(OverflowMenu, {
+				label: "More actions",
 				items: [
 					{ key: "read", label: "Mark as read", onSelect: () => undefined },
 				],
@@ -131,5 +107,34 @@ describe("Escape is scoped to the overlay it lands on (#958)", () => {
 			"the menu did not close itself",
 		);
 		assert.deepEqual(seen, [], "the layer behind the menu saw the same press");
+	});
+
+	it("OverflowMenu inside a SidePanel leaves the panel open", () => {
+		let closed = 0;
+		render(
+			createElement(
+				SidePanel,
+				{ open: true, onClose: () => closed++, title: "Folders" },
+				createElement(OverflowMenu, {
+					label: "More actions",
+					items: [
+						{ key: "read", label: "Mark as read", onSelect: () => undefined },
+					],
+				}),
+			),
+		);
+		const trigger = document.querySelector(
+			'[aria-label="More actions"]',
+		) as HTMLButtonElement;
+		act(() => trigger.click());
+		assert.equal(trigger.getAttribute("aria-expanded"), "true");
+
+		pressEscape();
+
+		assert.equal(trigger.getAttribute("aria-expanded"), "false");
+		assert.equal(closed, 0, "the panel closed with the menu");
+
+		pressEscape();
+		assertScoped(closed);
 	});
 });

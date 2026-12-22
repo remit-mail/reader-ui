@@ -7,19 +7,19 @@ import type {
 	RemitImapThreadMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import {
+	Button,
 	CATEGORY_PRESENTATION,
 	categoryLabels,
-	DialogBackdrop,
 	IntelligencePanel,
 	type IntelligenceQuickActions,
+	SidePanel,
 	type SpamQuickAction,
 	SpamVerdictPanel,
 	type ThreadCategory,
-	useModalFocus,
 } from "@remit/ui";
 import { Sparkles } from "@remit/ui/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useJunkMailbox } from "../../hooks/useArchiveMailbox";
 import { useFilterList } from "../../hooks/useFilters";
 import { useIntelligenceCalendar } from "../../hooks/useIntelligenceCalendar";
@@ -141,7 +141,7 @@ function IntelligenceSkeleton() {
 }
 
 /**
- * Reclassify picker: a small modal listing the category-override options. On
+ * Reclassify picker: a panel listing the category-override options. On
  * selection it PATCHes `AddressFlags.category` for the sender.
  *
  * A sender that already carries an override also gets the way back out. The
@@ -164,68 +164,44 @@ function ReclassifyDialog({
 	onClear: () => void;
 	onCancel: () => void;
 }) {
-	const dialogRef = useRef<HTMLDivElement>(null);
-	useModalFocus(dialogRef, isOpen);
-
-	if (!isOpen) return null;
 	return (
-		<div className="fixed inset-0 z-50 flex items-center justify-center">
-			<DialogBackdrop
-				label="Dismiss reclassify sender"
-				onDismiss={onCancel}
-				className="backdrop-blur-sm"
-			/>
-			<div
-				ref={dialogRef}
-				role="dialog"
-				aria-modal="true"
-				aria-label="Reclassify sender"
-				tabIndex={-1}
-				className="relative z-10 w-full max-w-sm rounded-md border border-border bg-card p-6 shadow-lg"
-			>
-				<h2 className="text-lg font-semibold">Reclassify this sender</h2>
-				<p className="mt-2 text-dense text-muted-foreground">
-					Set a category override for future messages from this sender.
-				</p>
-				<div className="mt-4 flex flex-col gap-1">
-					{CATEGORY_OVERRIDES.map((cat) => (
-						<button
-							key={cat}
-							type="button"
-							onClick={() => onSelect(cat)}
-							className={`flex min-h-11 items-center justify-between rounded-md px-3 text-left text-dense transition-colors hover:bg-muted ${
-								cat === current
-									? "font-semibold text-primary"
-									: "text-foreground"
-							}`}
-						>
-							{categoryLabels[cat]}
-							{cat === current && (
-								<span className="text-xs text-faint">current</span>
-							)}
-						</button>
-					))}
-					{hasOverride && (
-						<button
-							type="button"
-							onClick={onClear}
-							className="mt-1 flex min-h-11 items-center rounded-md border-t border-border px-3 text-left text-dense text-foreground transition-colors hover:bg-muted"
-						>
-							Remove override — classify automatically again
-						</button>
-					)}
-				</div>
-				<div className="mt-6 flex justify-end">
+		<SidePanel
+			open={isOpen}
+			onClose={onCancel}
+			title="Reclassify this sender"
+			description="Set a category override for future messages from this sender."
+			phone="sheet"
+		>
+			<div className="flex flex-col gap-1">
+				{CATEGORY_OVERRIDES.map((cat) => (
+					<button
+						key={cat}
+						type="button"
+						onClick={() => onSelect(cat)}
+						className={`flex min-h-11 items-center justify-between rounded-md px-3 text-left text-dense transition-colors hover:bg-muted ${
+							cat === current ? "font-semibold text-primary" : "text-foreground"
+						}`}
+					>
+						{categoryLabels[cat]}
+						{cat === current && (
+							<span className="text-xs text-faint">current</span>
+						)}
+					</button>
+				))}
+				{hasOverride && (
 					<button
 						type="button"
-						onClick={onCancel}
-						className="inline-flex min-h-11 items-center justify-center rounded-md border border-border px-4 text-dense font-medium transition-colors hover:bg-muted"
+						onClick={onClear}
+						className="mt-1 flex min-h-11 items-center rounded-md border-t border-border px-3 text-left text-dense text-foreground transition-colors hover:bg-muted"
 					>
-						Cancel
+						Remove override — classify automatically again
 					</button>
-				</div>
+				)}
 			</div>
-		</div>
+			<Button variant="secondary" className="self-start" onClick={onCancel}>
+				Cancel
+			</Button>
+		</SidePanel>
 	);
 }
 

@@ -5,13 +5,13 @@ import {
 	resolvePaneLayout,
 	useContainerWidth,
 } from "./app-shell-types.js";
-import { Dialog } from "./dialog.js";
 import {
 	ResizableHandle,
 	ResizablePanel,
 	ResizablePanelGroup,
 	WholePixelWidth,
 } from "./resizable.js";
+import { SidePanel } from "./side-panel.js";
 
 /* ------------------------------------------------------------------ */
 /* Slot-based shell: the same responsive 4-pane arrangement as        */
@@ -335,14 +335,14 @@ export function AppShellSlotted({
 				{!(isLoading && skeleton) && (
 					<>
 						{!showNavPane && (
-							<Dialog
+							<SidePanel
 								open={navOpen}
 								onClose={closeNav}
 								title="Folders"
-								anchor="left"
+								phone="sheet"
 							>
 								{nav}
-							</Dialog>
+							</SidePanel>
 						)}
 
 						{overlay}

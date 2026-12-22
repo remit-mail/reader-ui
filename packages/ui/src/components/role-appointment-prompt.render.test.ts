@@ -1,8 +1,9 @@
+import "@remit/test-dom";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createElement } from "react";
-import { renderToString } from "react-dom/server";
 import type { FolderTreeNode } from "../lib/folder-tree.js";
+import { renderPortalled } from "../test-support/render-portalled.js";
 import {
 	RoleAppointmentPrompt,
 	type RoleAppointmentPromptProps,
@@ -36,7 +37,7 @@ const refusedInPlace: Partial<RoleAppointmentPromptProps> = {
 };
 
 const render = (props: Partial<RoleAppointmentPromptProps>) =>
-	renderToString(
+	renderPortalled(
 		createElement(RoleAppointmentPrompt, {
 			open: true,
 			reason: "none",

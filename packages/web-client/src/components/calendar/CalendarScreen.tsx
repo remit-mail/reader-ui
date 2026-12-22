@@ -13,7 +13,6 @@ import {
 	calendarRangeTitle,
 	clickRange,
 	type Density,
-	Dialog,
 	datesFrom,
 	type GridDraft,
 	initialFocus,
@@ -21,6 +20,7 @@ import {
 	NewEventSquare,
 	Segmented,
 	type SegmentOption,
+	SidePanel,
 	weekStart,
 	zonedMoment,
 } from "@remit/ui";
@@ -36,6 +36,7 @@ import { drawnRange } from "../../hooks/calendar/draft-session";
 import { useDraftSession } from "../../hooks/calendar/useDraftSession";
 import { useCalendarData } from "../../hooks/useCalendarData";
 import { useCalendarSidePane } from "../../hooks/useCalendarSidePane";
+import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import {
 	readCalendarDensity,
 	writeCalendarDensity,
@@ -194,6 +195,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		closeNav: () => sidePane.setNavOpen(false),
 		drawnEvents: events,
 	});
+	useHoldUpdates(isWriting || session.mode !== "idle");
 	const moreOptions = useCallback(
 		(focusedLabel: string) => {
 			if (session.mode !== "quick") return;
@@ -477,18 +479,18 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			</div>
 			{moves.prompt}
 			{isPhone && (
-				<Dialog
+				<SidePanel
 					open={sidePane.navOpen}
 					onClose={() => sidePane.setNavOpen(false)}
 					title="Calendars"
-					anchor="left"
+					phone="sheet"
 				>
 					<CalendarNavPane
 						onNewEvent={newEvent}
 						onPicked={() => sidePane.setNavOpen(false)}
 						className="w-full"
 					/>
-				</Dialog>
+				</SidePanel>
 			)}
 		</CalendarSessionContext.Provider>
 	);

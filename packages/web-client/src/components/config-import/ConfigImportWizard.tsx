@@ -30,6 +30,7 @@ import { Banner } from "@remit/ui";
 import { Server } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
+import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import {
 	REDIRECT_STALL_MESSAGE,
 	useRedirectEnded,
@@ -145,6 +146,7 @@ export interface ConfigImportWizardProps {
 }
 
 export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
+	useHoldUpdates();
 	const queryClient = useQueryClient();
 
 	const [step, setStep] = useState<Step>("file");

@@ -33,6 +33,7 @@ import {
 	RouterProvider,
 } from "@tanstack/react-router";
 import { createElement, useState } from "react";
+import { canUpdate } from "../lib/pwa-update";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { useSearchField } from "./search-field";
 
@@ -188,6 +189,23 @@ describe("a query the reader left behind on the previous list (#47)", () => {
 
 		assert.equal(field.value, "invoice");
 		assert.equal(committed, "invoice");
+	});
+});
+
+describe("an app update while the reader searches", () => {
+	it("waits until the address holds the search", async () => {
+		// A numeric query is quoted in the address.
+		const router = buildRouter(0, "/mail/inbox?q=%2242%22");
+		const { created, field } = await mount(router);
+		assert.equal(field.value, "42");
+		assert.equal(canUpdate(), true);
+
+		created.type(field, "427");
+		assert.equal(canUpdate(), false);
+		await router.navigate({ to: "/mail/inbox", search: { q: "427" } });
+		created.click(created.byLabel(RENDER_AGAIN));
+		await created.flush();
+		assert.equal(canUpdate(), true);
 	});
 });
 

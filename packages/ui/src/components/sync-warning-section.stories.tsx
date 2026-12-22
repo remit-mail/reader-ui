@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { MessageReportDialog } from "./message-report-dialog.js";
+import { MessageReportPanel } from "./message-report-panel.js";
 import { syncWarningDemoEntries } from "./sync-warning-fixtures.js";
 import {
 	formatSyncWarningReport,
@@ -71,7 +71,7 @@ export const ReportFlow: Story = {
 					total={syncWarningDemoEntries.length}
 					onReport={setOpen}
 				/>
-				<MessageReportDialog
+				<MessageReportPanel
 					report={open ? formatSyncWarningReport(open) : null}
 					issueUrl={demoIssueUrl}
 					onClose={() => setOpen(null)}
@@ -84,7 +84,7 @@ export const ReportFlow: Story = {
 
 export const Report: Story = {
 	render: () => (
-		<MessageReportDialog
+		<MessageReportPanel
 			report={formatSyncWarningReport(gaveUp)}
 			issueUrl={demoIssueUrl}
 			onClose={() => {}}

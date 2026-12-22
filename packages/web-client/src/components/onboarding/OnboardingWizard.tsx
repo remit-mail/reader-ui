@@ -52,6 +52,7 @@ import {
 } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import {
 	REDIRECT_STALL_MESSAGE,
 	useRedirectEnded,
@@ -1326,6 +1327,7 @@ export function OnboardingWizard({
 	onImportConfig,
 	microsoftReturn,
 }: OnboardingWizardProps) {
+	useHoldUpdates();
 	const [step, setStep] = useState<WizardStep>(
 		initialStep(skipWelcome, microsoftReturn),
 	);

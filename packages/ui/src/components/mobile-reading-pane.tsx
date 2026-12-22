@@ -6,13 +6,13 @@ import {
 	useSwipeNavigation,
 } from "../lib/use-swipe-navigation.js";
 import type { ThreadData } from "./app-shell-types.js";
-import { Dialog } from "./dialog.js";
 import {
 	type IntelligenceData,
 	IntelligencePanel,
 } from "./intelligence-panel.js";
 import { MobileMessageActionBar } from "./mobile-message-action-bar.js";
 import { CollapsedMessage, ExpandedMessage } from "./reading-pane.js";
+import { SidePanel } from "./side-panel.js";
 import { Button } from "./ui/button.js";
 
 /**
@@ -190,19 +190,18 @@ export function MobileReadingPane({
 			</SwipeSurface.Provider>
 
 			{intelligence && !controlled && (
-				<Dialog
+				<SidePanel
 					open={isOpen}
 					onClose={closeIntelligence}
 					title="Intelligence"
-					anchor="right"
-					className="p-0"
+					fill
 				>
 					<IntelligencePanel
 						data={intelligence}
-						onClose={closeIntelligence}
+						hideCloseButton
 						className="h-full w-full border-l-0"
 					/>
-				</Dialog>
+				</SidePanel>
 			)}
 		</article>
 	);

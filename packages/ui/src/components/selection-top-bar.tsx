@@ -11,7 +11,7 @@ import {
 } from "../icons.js";
 import { Banner, type BannerTone } from "./banner.js";
 import { Checkbox } from "./checkbox.js";
-import { PopoverMenu, type PopoverMenuItem } from "./popover-menu.js";
+import { OverflowMenu, type OverflowMenuItem } from "./overflow-menu.js";
 import { Button } from "./ui/button.js";
 import { Progress } from "./ui/progress.js";
 
@@ -191,7 +191,7 @@ export function SelectionTopBar({
 		? `All ${formatCount(count)} loaded selected`
 		: `${formatCount(count)} ${count === 1 ? "message" : "messages"} selected`;
 
-	const overflowItems: PopoverMenuItem[] = [];
+	const overflowItems: OverflowMenuItem[] = [];
 	if (onJunk && !isBusy && !isCounting) {
 		overflowItems.push({
 			key: "junk",
@@ -308,13 +308,9 @@ export function SelectionTopBar({
 					</>
 				)}
 				{selecting && (
-					<PopoverMenu
-						triggerLabel="More actions"
-						items={overflowItems}
-						className="shrink-0"
-					>
+					<OverflowMenu label="More actions" items={overflowItems}>
 						{!isBusy && !isCounting && overflowSlot}
-					</PopoverMenu>
+					</OverflowMenu>
 				)}
 			</div>
 			{!selecting && idleSlot}

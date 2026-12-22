@@ -3,7 +3,7 @@
  * about updates. Renders nothing when the surface is absent (no manifest URL, or
  * not signed in), so there is no entry point at all in that case.
  */
-import { SelfUpdateConfirmDialog, SelfUpdateSection } from "@remit/ui";
+import { SelfUpdateConsent, SelfUpdateSection } from "@remit/ui";
 import { useState } from "react";
 import { useSelfUpdate } from "../../hooks/use-system-update";
 
@@ -30,7 +30,7 @@ export function SelfUpdatePanel() {
 				onDismissResult={onDismissResult}
 			/>
 			{release && currentVersion && (
-				<SelfUpdateConfirmDialog
+				<SelfUpdateConsent
 					open={confirming}
 					currentVersion={currentVersion}
 					release={release}

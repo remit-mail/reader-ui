@@ -4,15 +4,20 @@ import {
 	askClient,
 	CHECK_UPDATE,
 	CLEAN_SHELL_CACHES,
-	COMMIT_UPDATE,
-	PREPARE_UPDATE,
-	RELEASE_UPDATE,
 	SHELL_VERSION,
 	shellCacheName,
 	WORKER_VERSION,
 } from "./pwa-protocol";
 import { claimReload, sessionStore } from "./session-storage";
 import { noopTelemetry, type Telemetry } from "./telemetry";
+import { holdsTypedText, trackTypedText } from "./typed-text";
+
+const TEN_MINUTES = 10 * 60_000;
+const LEFT_UNSAVED = "remit:left-unsaved";
+/** The browser keeps a page for the Back button for about ten minutes, and drops
+ * it as soon as any tab finds a new worker. */
+const leftUnsaved = (): boolean =>
+	Date.now() - Number(localStorage.getItem(LEFT_UNSAVED)) < TEN_MINUTES;
 
 const blockers = new Set<() => boolean>();
 let prepared = false;
@@ -106,6 +111,8 @@ export const installPwaUpdateCoordinator = (
 ): Promise<void> | undefined => {
 	telemetry = sink;
 	registerUpdateBlocker(pendingWrites);
+	registerUpdateBlocker(holdsTypedText);
+	trackTypedText(signal);
 	if (!("serviceWorker" in navigator)) return;
 	const sw = navigator.serviceWorker;
 	takeClaims();
@@ -118,14 +125,12 @@ export const installPwaUpdateCoordinator = (
 		reloaded = true;
 		window.location.reload();
 	};
-	let lease: ReturnType<typeof setTimeout> | undefined;
 	const release = () => {
 		prepared = false;
 		document.documentElement.inert = false;
-		clearTimeout(lease);
 	};
-	// Takeover can precede a tab's vote (or even its first registration).
-	// Recover only this document, after its own draft/write barrier clears.
+	// The worker takes over without asking. Recover only this document, once its
+	// own draft/write barrier clears.
 	const recover = async () => {
 		const active = sw.controller;
 		if (
@@ -168,25 +173,6 @@ export const installPwaUpdateCoordinator = (
 		(event) => {
 			if (event.data === SHELL_VERSION)
 				event.ports[0]?.postMessage(shellCacheName(APP_SHA, APP_BUILD_TIME));
-			if (event.data === RELEASE_UPDATE) release();
-			if (event.data === COMMIT_UPDATE) {
-				const safe = prepared && canUpdate();
-				if (safe) {
-					clearTimeout(lease);
-				}
-				event.ports[0]?.postMessage(safe);
-				return;
-			}
-			if (event.data !== PREPARE_UPDATE) return;
-			const safe = canUpdate();
-			if (safe) {
-				prepared = true;
-				// Hold user edits while the worker collects the other tabs' votes.
-				document.documentElement.inert = true;
-				clearTimeout(lease);
-				lease = setTimeout(release, 5000);
-			}
-			event.ports[0]?.postMessage(safe);
 		},
 		{ signal },
 	);
@@ -199,18 +185,35 @@ export const installPwaUpdateCoordinator = (
 		{ signal },
 	);
 	let serverBuild: unknown;
+	let askAgainAt = 0;
+	// Every answer names the build. While this tab is behind it asks at most once
+	// in ten minutes, so a failed request or installation needs no retry of its own.
+	const observe = () => {
+		if (!registered || !serverBuild || serverBuild === APP_SHA) return;
+		if (Date.now() < askAgainAt || leftUnsaved()) return;
+		askAgainAt = Date.now() + TEN_MINUTES;
+		observeServerBuild(serverBuild, registered);
+	};
 	window.addEventListener(
 		"remit:server-build",
 		(event) => {
 			serverBuild = (event as CustomEvent).detail;
-			if (registered) observeServerBuild(serverBuild, registered);
+			observe();
 		},
 		{ signal },
 	);
 	const check = () => {
 		// First installation activates itself; there is no old worker to replace.
-		if (registered?.active?.state === "activated")
-			registered.waiting?.postMessage(CHECK_UPDATE);
+		// A tab with unsaved work does not ask: a takeover drops a page that the
+		// user can still come back to with the Back button.
+		const waiting = registered?.waiting;
+		if (
+			waiting &&
+			registered?.active?.state === "activated" &&
+			canUpdate() &&
+			!leftUnsaved()
+		)
+			waiting.postMessage(CHECK_UPDATE);
 		recoverSafely();
 	};
 	let chunkFailed = false;
@@ -244,7 +247,7 @@ export const installPwaUpdateCoordinator = (
 				);
 			};
 			watchInstall();
-			observeServerBuild(serverBuild, registration);
+			observe();
 			if (chunkFailed)
 				void registration.update().then(check).catch(reportPwaWarning);
 			sw.controller?.postMessage(CLEAN_SHELL_CACHES);
@@ -266,12 +269,20 @@ export const installPwaUpdateCoordinator = (
 			signal?.addEventListener("abort", abort, { once: true });
 			if (signal?.aborted) abort();
 			else resume();
-			window.addEventListener("pagehide", pause, { signal });
+			window.addEventListener(
+				"pagehide",
+				(event) => {
+					if (event.persisted && !canUpdate())
+						localStorage.setItem(LEFT_UNSAVED, String(Date.now()));
+					pause();
+				},
+				{ signal },
+			);
 			window.addEventListener(
 				"pageshow",
 				(event) => {
 					if (!event.persisted) return;
-					takeClaims();
+					localStorage.removeItem(LEFT_UNSAVED);
 					resume();
 				},
 				{ signal },
