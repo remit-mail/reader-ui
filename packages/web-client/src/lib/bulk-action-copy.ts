@@ -1,3 +1,4 @@
+import type { RemitImapCanonicalMailboxRole } from "@remit/api-http-client/types.gen.ts";
 import type { PageBannerSeverity } from "@remit/ui";
 import type { BulkRunOutcome } from "./bulk-actions";
 import { type DeleteOutcome, deleteExpunges, formatNumber } from "./format";
@@ -41,6 +42,16 @@ const pastTenseFor = (kind: BulkActionKind, outcome: DeleteOutcome): string =>
 	kind === "delete" && deleteExpunges(outcome)
 		? "permanently deleted"
 		: pastTense[kind];
+
+/** What the undo notice says happened, by the folder's role on the account. */
+export const movedTitle = (
+	role: RemitImapCanonicalMailboxRole | undefined,
+): string => {
+	if (role === "Trash") return "Moved to Trash";
+	if (role === "Archive") return "Archived";
+	if (role === "Junk") return "Moved to Spam";
+	return "Moved";
+};
 
 const negated: Record<BulkActionKind, string> = {
 	delete: "couldn't be deleted",

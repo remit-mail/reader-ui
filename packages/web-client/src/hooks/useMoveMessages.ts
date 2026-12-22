@@ -5,13 +5,15 @@ import {
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
+import { useBulkRun } from "../components/mail/BulkRunProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import {
 	isPlacementRefusal,
 	placementRefusalBanner,
 } from "../components/ui/placement-refusal";
-import { runChunkedMutation } from "../lib/bulk-actions";
+import { movedTitle } from "../lib/bulk-action-copy";
+import { type BulkActionTarget, runChunkedMutation } from "../lib/bulk-actions";
 import { invalidateSidebar } from "../lib/sidebar";
 import {
 	cancelThreadListQueries,
@@ -23,6 +25,10 @@ import {
 	type ThreadMutationContext,
 	threadListCacheKeys,
 } from "../lib/thread-list-cache";
+import { readMailboxRole } from "./useArchiveMailbox";
+
+/** A message and the folder it is in, which is where an undo puts it back. */
+export type MessagePlacement = Pick<BulkActionTarget, "id" | "mailboxId">;
 
 interface UseMoveMessagesOptions {
 	mailboxId: string;
@@ -56,6 +62,7 @@ export const useMoveMessages = ({
 }: UseMoveMessagesOptions) => {
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
+	const { startMailAction, offerUndo } = useBulkRun();
 
 	const { mutateAsync, isPending, isError } = useMutation({
 		...messageBulkOperationsMoveMessagesMutation(),
@@ -166,13 +173,43 @@ export const useMoveMessages = ({
 	});
 
 	const moveMessages = useCallback(
-		(messageIds: string[], destinationMailboxId: string) => {
-			if (messageIds.length === 0) return;
-			void runChunkedMutation(messageIds, (chunk) =>
-				mutateAsync({ body: { messageIds: chunk, destinationMailboxId } }),
-			).then(() => invalidateSidebar(queryClient));
+		async (
+			messages: readonly MessagePlacement[],
+			destinationMailboxId: string,
+		) => {
+			if (messages.length === 0) return;
+			const mailAction = startMailAction();
+			const movedIds = new Set<string>();
+			await runChunkedMutation(
+				messages.map((message) => message.id),
+				async (chunk) => {
+					await mutateAsync({
+						body: { messageIds: chunk, destinationMailboxId },
+					});
+					for (const id of chunk) movedIds.add(id);
+				},
+			);
+			void invalidateSidebar(queryClient);
+			offerUndo(
+				movedTitle(readMailboxRole(queryClient, destinationMailboxId)),
+				{
+					kind: "move",
+					targets: messages
+						.filter(
+							(message) =>
+								movedIds.has(message.id) &&
+								message.mailboxId !== destinationMailboxId,
+						)
+						.map((message) => ({
+							id: message.id,
+							originalMailboxId: message.mailboxId,
+						})),
+				},
+				mailboxId,
+				mailAction,
+			);
 		},
-		[mutateAsync, queryClient],
+		[mutateAsync, queryClient, startMailAction, offerUndo, mailboxId],
 	);
 
 	return { moveMessages, isPending, isError };
