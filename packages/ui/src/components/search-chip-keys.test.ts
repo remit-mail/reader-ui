@@ -155,6 +155,24 @@ describe("Escape in the text unwinds the query before the field", () => {
 	});
 });
 
+describe("Enter in the text leaves the field only where it submits", () => {
+	it("blurs where Enter submits the query", () => {
+		assert.deepEqual(
+			resolveChipInputKey(
+				inText({ key: "Enter", hasValue: true, submitOnEnter: true }),
+			),
+			{ type: "blur" },
+		);
+	});
+
+	it("does nothing elsewhere", () => {
+		assert.deepEqual(
+			resolveChipInputKey(inText({ key: "Enter", hasValue: true })),
+			{ type: "none" },
+		);
+	});
+});
+
 describe("Focus after a removal never falls off the field", () => {
 	it("lands on the chip that took the removed one's place", () => {
 		assert.equal(focusAfterRemoval(0, 3), 0);
