@@ -76,7 +76,7 @@ export function DeleteFolderDialog({
 		progress,
 		errorMessage,
 		checkStartedAt,
-		deleteMailbox,
+		deleteWithMail,
 		deleteIfEmpty,
 		moveThenDelete,
 		cancel,
@@ -299,7 +299,7 @@ export function DeleteFolderDialog({
 							variant="danger"
 							size="sm"
 							icon={<Trash className="size-3.5" />}
-							onClick={() => deleteMailbox()}
+							onClick={() => deleteWithMail()}
 						>
 							Delete folder and emails
 						</Button>

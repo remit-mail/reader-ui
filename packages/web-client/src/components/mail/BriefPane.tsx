@@ -21,7 +21,10 @@ import {
 	useContext,
 	useMemo,
 } from "react";
-import { useDeleteMessages } from "../../hooks/useDeleteMessages";
+import {
+	type OnDeleteMessages,
+	useDeleteMessages,
+} from "../../hooks/useDeleteMessages";
 import { useIntelligenceDrawer } from "../../hooks/useIntelligenceDrawer";
 import { useIntelligenceSurface } from "../../hooks/useIntelligenceSurface";
 import { useToggleReadFor } from "../../hooks/useMarkAsRead";
@@ -88,7 +91,7 @@ interface BriefPaneContextValue {
 	onReply: ((mode: ReplyMode) => void) | undefined;
 	/** Keyboard, multi-select and next/previous, shared with the mailbox view. */
 	triage: TriageContext;
-	onDeleteMessages: (messageIds: string[]) => void;
+	onDeleteMessages: OnDeleteMessages;
 	/**
 	 * Deselects the open message when it's the one a mutation just removed
 	 * from view — wired into every mutation that can take the open message out
@@ -281,7 +284,7 @@ function BriefPaneProvider({ thread, children }: BriefPaneProps) {
 		actions,
 		onReply: replyToOpenThread,
 		triage,
-		onDeleteMessages: (ids) =>
+		onDeleteMessages: (ids, eraseConfirmed) =>
 			deleteMessages(
 				ids.map((id) => {
 					const message = briefThreads.find(
@@ -295,6 +298,7 @@ function BriefPaneProvider({ thread, children }: BriefPaneProps) {
 						mailboxId: message.mailboxId,
 					};
 				}),
+				eraseConfirmed,
 			),
 		handleDeselectIfRemoved,
 	};

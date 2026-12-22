@@ -25,6 +25,7 @@ import {
 	type BulkActionTarget,
 	type BulkRunOutcome,
 	type BulkRunStart,
+	deleteBody,
 	type EscalatedAction,
 	type FetchIdsPage,
 	honestProgress,
@@ -42,9 +43,16 @@ import { buildMutationErrorBanner } from "../ui/error-banners";
 import { isFolderRoleRefusal } from "../ui/folder-role-refusal";
 import { useRoleAppointmentPrompt } from "./RoleAppointmentPromptProvider";
 
-const applyBulkAction =
-	(action: EscalatedAction): ApplyBatch =>
-	async (ids, signal) => {
+const applyBulkAction = (
+	action: EscalatedAction,
+	targets: readonly (string | BulkActionTarget)[] = [],
+): ApplyBatch => {
+	const erased = new Set(
+		targets.flatMap((target) =>
+			typeof target !== "string" && target.permanent ? [target.id] : [],
+		),
+	);
+	return async (ids, signal) => {
 		if (action.kind === "move")
 			return (
 				await messageBulkOperationsMoveMessages({
@@ -66,12 +74,16 @@ const applyBulkAction =
 			).data;
 		return (
 			await messageBulkOperationsDeleteMessages({
-				body: { messageIds: ids },
+				body: deleteBody(
+					ids,
+					action.permanent || ids.every((id) => erased.has(id)),
+				),
 				signal,
 				throwOnError: true,
 			})
 		).data;
 	};
+};
 
 export type MailUndo =
 	| {
@@ -255,7 +267,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				request.source.kind === "targets"
 					? await runChunkedAction(
 							request.source.targets,
-							applyBulkAction(request.action),
+							applyBulkAction(request.action, request.source.targets),
 							onProgress,
 							controller.signal,
 						)

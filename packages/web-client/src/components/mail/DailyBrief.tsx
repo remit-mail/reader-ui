@@ -44,6 +44,7 @@ import {
 	useBriefSearchRows,
 	useBriefSections,
 } from "../../hooks/useBriefSections";
+import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import {
 	isSyncingPhase,
 	useInitialSyncProgress,
@@ -344,7 +345,7 @@ interface DailyBriefProps {
 	commandsRef?: RefObject<MessageListCommands | null>;
 	/** Cursor / selection / display order, reported up to the triage layer. */
 	onTriageContextChange?: (context: TriageContextUpdate) => void;
-	onDeleteMessages: (messageIds: string[]) => void;
+	onDeleteMessages: OnDeleteMessages;
 }
 
 /** The pane owns the queries, filters and rows even while its phone list is unmounted. */

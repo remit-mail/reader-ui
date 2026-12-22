@@ -11,6 +11,7 @@ import React, { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { DEFAULT_VIEWPORT, setViewport } from "../../test-support/dom-env.mjs";
 import { BulkRunProvider } from "../components/mail/BulkRunProvider";
+import { DeleteConfirmProvider } from "../components/mail/DeleteConfirmProvider";
 import { RoleAppointmentPromptProvider } from "../components/mail/RoleAppointmentPromptProvider";
 import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
 
@@ -111,7 +112,11 @@ export const createDomHarness = (options: DomOptions = {}): DomHarness => {
 						createElement(
 							RoleAppointmentPromptProvider,
 							null,
-							createElement(BulkRunProvider, null, element),
+							createElement(
+								BulkRunProvider,
+								null,
+								createElement(DeleteConfirmProvider, null, element),
+							),
 						),
 					),
 				),

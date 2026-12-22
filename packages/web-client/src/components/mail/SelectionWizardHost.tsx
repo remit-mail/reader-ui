@@ -27,9 +27,11 @@ import {
 	type WizardMessage,
 	wizardScopeFor,
 } from "@remit/ui";
+import { useQueryClient } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+	readTrashByAccount,
 	useFolderAppointments,
 	useInboxMailbox,
 	useJunkMailbox,
@@ -59,6 +61,11 @@ import type {
 	BulkRunStart,
 	EscalatedAction,
 } from "../../lib/bulk-actions";
+import {
+	deleteExpunges,
+	isInConfirmedTrash,
+	markErased,
+} from "../../lib/format";
 import { NO_JUNK_FOLDER_REASON } from "../../lib/junk-destination";
 import { useMailContext } from "../../lib/mail-context";
 import { buildMoveOptions, folderDelimiter } from "../../lib/move-options";
@@ -78,6 +85,7 @@ import type { WizardSelectionMessage } from "../../lib/wizard-selection";
 import { useWizardEntryValue, useWizardStep } from "../../routing";
 import { useBulkRun } from "./BulkRunProvider";
 import { bulkRunReport } from "./bulk-run-state";
+import { useDeleteConfirm } from "./DeleteConfirmProvider";
 import { organizeRunState } from "./organize-run-state";
 import {
 	retryIntent,
@@ -374,6 +382,15 @@ function SelectionWizardSession({
 	const [committedSteps, setCommittedSteps] = useState<StepId[] | undefined>(
 		undefined,
 	);
+	// The rows the user confirmed this delete erases or moves. Held for the walk,
+	// so a retry of the same commit sends them without asking again.
+	const confirmedRows = useRef<readonly BulkActionTarget[] | undefined>(
+		undefined,
+	);
+	const liveSelection = useRef(selection);
+	liveSelection.current = selection;
+	const queryClient = useQueryClient();
+	const { confirmDelete } = useDeleteConfirm();
 
 	const messageIds = useMemo(
 		() => selection.map((message) => message.id),
@@ -704,14 +721,37 @@ function SelectionWizardSession({
 			return;
 		}
 		setBulkRun({ matched: escalated.total, sent: [] });
-		const started = await escalated.run(action, claimEnding);
+		const started = await escalated.run(
+			action.kind === "delete"
+				? {
+						kind: "delete",
+						permanent:
+							confirmedRows.current !== undefined &&
+							mailboxId !== undefined &&
+							isInConfirmedTrash(
+								{ accountId, mailboxId },
+								readTrashByAccount(queryClient),
+							),
+					}
+				: action,
+			claimEnding,
+		);
 		setBulkRun({
 			matched: escalated.total,
 			sent: [],
 			outcome: started.kind === "ran" ? started.outcome : undefined,
 			failureReason: started.kind === "refused" ? started.reason : undefined,
 		});
-	}, [escalated, verb, named.moveMailboxId, junkMailboxId, claimEnding]);
+	}, [
+		escalated,
+		verb,
+		named.moveMailboxId,
+		junkMailboxId,
+		claimEnding,
+		accountId,
+		mailboxId,
+		queryClient,
+	]);
 
 	const { start: startJob, watch: watchJob } = organizeJob;
 	const { createFilterAsync } = createFilter;
@@ -756,8 +796,13 @@ function SelectionWizardSession({
 			return;
 		}
 		// A widened match is resolved by the account's own preview, so every id it
-		// returned belongs to the account the wizard is scoped to.
-		void runBulk(scope === "just-these" ? selection : matchedIds);
+		// returned belongs to the account the wizard is scoped to. The preview reads
+		// every folder and names none, so a widened delete never erases.
+		if (scope !== "just-these") {
+			void runBulk(matchedIds);
+			return;
+		}
+		void runBulk(confirmedRows.current ?? selection);
 	}, [
 		escalated,
 		runEscalated,
@@ -782,11 +827,52 @@ function SelectionWizardSession({
 			return;
 		}
 		if (commitSent.current) return;
-		commitSent.current = true;
-		setCommittedSteps(steps);
-		goToStep("run");
-		sendCommit();
-	}, [blockedReason, current, steps, goToStep, sendCommit]);
+		const send = () => {
+			commitSent.current = true;
+			setCommittedSteps(steps);
+			goToStep("run");
+			sendCommit();
+		};
+		// Review names the match, not that the mail is gone for good, so a delete
+		// that erases asks that in the dialog every other erase asks it in.
+		if (
+			verb === "delete" &&
+			mode !== "properties" &&
+			deleteExpunges(selectionDelete.outcome)
+		) {
+			confirmDelete({
+				targets: selection,
+				count: escalated?.total ?? selection.length,
+				onConfirm: () => {
+					// The dialog asked about these rows where they were. A row another
+					// client has moved since is left out, and none is added.
+					const placedNow = new Map(
+						liveSelection.current.map((row) => [row.id, row.mailboxId]),
+					);
+					confirmedRows.current = markErased(
+						selection.filter((row) => placedNow.get(row.id) === row.mailboxId),
+						readTrashByAccount(queryClient),
+					);
+					send();
+				},
+			});
+			return;
+		}
+		send();
+	}, [
+		blockedReason,
+		current,
+		steps,
+		goToStep,
+		sendCommit,
+		verb,
+		mode,
+		selectionDelete.outcome,
+		selection,
+		escalated,
+		confirmDelete,
+		queryClient,
+	]);
 
 	const advance = useCallback(() => {
 		if (blockedReason) {

@@ -17,6 +17,7 @@ import { afterEach, describe, it } from "node:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement } from "react";
 import { BulkRunProvider } from "../components/mail/BulkRunProvider";
+import { DeleteConfirmProvider } from "../components/mail/DeleteConfirmProvider";
 import { RoleAppointmentPromptProvider } from "../components/mail/RoleAppointmentPromptProvider";
 import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
 import { __resetFatalError, getCurrentFatalError } from "../lib/fatal-error";
@@ -139,7 +140,11 @@ const mount = async (respond: (path: string) => unknown): Promise<void> => {
 				createElement(
 					RoleAppointmentPromptProvider,
 					null,
-					createElement(BulkRunProvider, null, createElement(Probe)),
+					createElement(
+						BulkRunProvider,
+						null,
+						createElement(DeleteConfirmProvider, null, createElement(Probe)),
+					),
 				),
 			),
 		),

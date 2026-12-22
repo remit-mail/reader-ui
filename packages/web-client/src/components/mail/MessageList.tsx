@@ -21,6 +21,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useJunkMailbox } from "../../hooks/useArchiveMailbox";
+import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
 import {
 	type EscalationSearchQuery,
@@ -48,7 +49,7 @@ import {
 	escalatedStatusLabel,
 	escalationActionLabel,
 } from "../../lib/escalation-label";
-import { formatEmailDate } from "../../lib/format";
+import { deleteExpunges, formatEmailDate } from "../../lib/format";
 import { junkDestination } from "../../lib/junk-destination";
 import { tabStopId } from "../../lib/list-focus";
 import { useListHeaderChrome } from "../../lib/list-header-chrome";
@@ -124,7 +125,7 @@ interface MessageListProps {
 	 * asked for, which renders the header without a number.
 	 */
 	resultCount?: ResultCount;
-	onDeleteMessages?: (messageIds: string[]) => void;
+	onDeleteMessages?: OnDeleteMessages;
 	isDeleting?: boolean;
 	isMoving?: boolean;
 	onLoadMore?: () => void;
@@ -756,7 +757,7 @@ export const MessageList = ({
 				}
 			}
 
-			onDeleteMessages?.(ids);
+			onDeleteMessages?.(ids, deleteExpunges(deleteOutcome));
 			exitSelection();
 			focusBeforeConfirmRef.current = null;
 			setPendingDelete(null);
