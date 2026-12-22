@@ -3,12 +3,12 @@ import { Check, LoaderCircle, OctagonAlert } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { useOverlayScope } from "../lib/overlay-scope.js";
 import { useModalFocus } from "../lib/use-modal-focus.js";
-import { Button } from "./button.js";
 import {
 	type UpdatePhase,
 	updatePhaseLabel,
 	updateWaitNote,
 } from "./self-update.js";
+import { Button } from "./ui/button.js";
 
 const phaseOrder: UpdatePhase[] = ["preparing", "restarting", "reconnecting"];
 

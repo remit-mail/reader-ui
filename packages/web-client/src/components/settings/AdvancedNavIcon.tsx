@@ -5,7 +5,6 @@
  * update gets outside the pane — no count, no copy, no action. Everywhere else
  * stays silent.
  */
-import { AttentionDot } from "@remit/ui";
 import { Wrench } from "@remit/ui/icons";
 import { useOptionalSelfUpdate } from "../../hooks/use-system-update";
 
@@ -16,8 +15,15 @@ export function AdvancedNavIcon() {
 		selfUpdate.surface.section.status === "available";
 
 	return (
-		<AttentionDot label={updateAvailable ? "Update available" : undefined}>
+		<span className="relative inline-flex">
 			<Wrench className="size-4" />
-		</AttentionDot>
+			{updateAvailable && (
+				<span
+					role="img"
+					aria-label="Update available"
+					className="absolute -top-1 -right-1 size-2 rounded-full bg-link"
+				/>
+			)}
+		</span>
 	);
 }

@@ -76,20 +76,12 @@ const namesOf =
 
 function StatusBadge({ on, capped }: { on: boolean; capped: boolean }) {
 	if (!on) {
-		return <Badge dot>off</Badge>;
+		return <Badge variant="secondary">off</Badge>;
 	}
 	if (capped) {
-		return (
-			<Badge tone="warning" dot>
-				cap reached
-			</Badge>
-		);
+		return <Badge variant="warning-light">cap reached</Badge>;
 	}
-	return (
-		<Badge tone="positive" dot>
-			on
-		</Badge>
-	);
+	return <Badge variant="success-light">on</Badge>;
 }
 
 function UsageRows({

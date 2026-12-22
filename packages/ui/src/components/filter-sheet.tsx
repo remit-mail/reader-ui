@@ -9,19 +9,14 @@ import {
 } from "react";
 import { cn } from "../lib/cn.js";
 import { isSelfRowActivation } from "../lib/row-keyboard.js";
-import { Badge } from "./badge.js";
+import { Badge, type BadgeProps } from "./reui/badge.js";
 
-export type CategoryTone =
-	| "neutral"
-	| "accent"
-	| "positive"
-	| "warning"
-	| "danger";
+export type CategoryVariant = NonNullable<BadgeProps["variant"]>;
 
 export interface FilterSheetCategory {
 	id: string;
 	label: string;
-	tone?: CategoryTone;
+	variant?: CategoryVariant;
 }
 
 export interface FilterSheetFilter {
@@ -251,7 +246,7 @@ export function FilterSheet({
 	const summaryChips = hasActive ? (
 		<>
 			{!isDefault && activeCategory && (
-				<Badge tone={activeCategory.tone ?? "neutral"}>
+				<Badge variant={activeCategory.variant ?? "secondary"}>
 					{activeCategory.label}
 				</Badge>
 			)}
@@ -290,7 +285,7 @@ export function FilterSheet({
 								: "opacity-60 hover:opacity-100",
 						)}
 					>
-						<Badge tone={cat.tone ?? "neutral"}>{cat.label}</Badge>
+						<Badge variant={cat.variant ?? "secondary"}>{cat.label}</Badge>
 					</button>
 				);
 			})}

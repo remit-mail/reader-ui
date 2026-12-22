@@ -1,7 +1,7 @@
-import { Button, ButtonLink } from "./button.js";
 import { Input } from "./input.js";
 import { McpErrorNotice } from "./mcp-error-notice.js";
 import { McpPage, type McpPageError } from "./mcp-page.js";
+import { Button, buttonVariants } from "./ui/button.js";
 
 export type McpDeviceState =
 	| { kind: "enter"; userCode: string; error?: McpPageError }
@@ -90,9 +90,9 @@ function Outcome({ approved }: { approved: boolean }) {
 					: "The device gets no access. You can close this page."
 			}
 		>
-			<ButtonLink href="/apps" variant="secondary">
+			<a href="/apps" className={buttonVariants({ variant: "secondary" })}>
 				Manage connected apps
-			</ButtonLink>
+			</a>
 		</McpPage>
 	);
 }

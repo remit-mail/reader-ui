@@ -4,7 +4,7 @@ import {
 	PlacementConfidence,
 	PlacementReason,
 } from "@remit/domain-enums";
-import { Badge } from "./badge.js";
+import { Badge, type BadgeProps } from "./reui/badge.js";
 
 type PlacementReasonCode =
 	(typeof PlacementReason)[keyof typeof PlacementReason];
@@ -62,10 +62,13 @@ function placementHeadline(placement: PlacementIntel): string {
 
 const confidenceLabel: Record<
 	PlacementIntel["confidence"],
-	{ label: string; tone: "positive" | "warning" }
+	{ label: string; variant: BadgeProps["variant"] }
 > = {
-	[PlacementConfidence.Confident]: { label: "Confident", tone: "positive" },
-	[PlacementConfidence.Unsure]: { label: "Unsure", tone: "warning" },
+	[PlacementConfidence.Confident]: {
+		label: "Confident",
+		variant: "success-light",
+	},
+	[PlacementConfidence.Unsure]: { label: "Unsure", variant: "warning-light" },
 };
 
 export function Placement({ placement }: { placement: PlacementIntel }) {
@@ -76,7 +79,7 @@ export function Placement({ placement }: { placement: PlacementIntel }) {
 				<span className="text-xs text-foreground">
 					{placementHeadline(placement)}
 				</span>
-				<Badge tone={confidence.tone} dot className="ml-auto">
+				<Badge variant={confidence.variant} className="ml-auto">
 					{confidence.label}
 				</Badge>
 			</div>

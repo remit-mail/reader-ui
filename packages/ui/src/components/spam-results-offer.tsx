@@ -1,6 +1,6 @@
 import { Banner } from "./banner.js";
-import { Button } from "./button.js";
 import type { ResultCount } from "./list-result-header.js";
+import { Button } from "./ui/button.js";
 
 export interface SpamResultsOfferProps {
 	/**

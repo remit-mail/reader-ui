@@ -6,6 +6,7 @@ import {
 	TriangleAlert,
 } from "../icons.js";
 import { cn } from "../lib/cn.js";
+import { Badge, type BadgeProps } from "./reui/badge.js";
 
 /** The non-draft outbox lifecycle states (drafts live in a separate view). */
 export type OutboxStatus =
@@ -19,53 +20,44 @@ export type OutboxStatus =
 interface StatusConfig {
 	icon: typeof Clock;
 	label: string;
-	className: string;
+	variant: BadgeProps["variant"];
 	spin?: boolean;
 }
 
 export const outboxStatusConfig: Record<OutboxStatus, StatusConfig> = {
-	queued: { icon: Clock, label: "Queued", className: "text-warning" },
+	queued: { icon: Clock, label: "Queued", variant: "warning-light" },
 	sending: {
 		icon: LoaderCircle,
 		label: "Sending…",
-		className: "text-link",
+		variant: "info-light",
 		spin: true,
 	},
-	sent: { icon: CircleCheckBig, label: "Sent", className: "text-success" },
+	sent: { icon: CircleCheckBig, label: "Sent", variant: "success-light" },
 	unfiled: {
 		icon: TriangleAlert,
 		label: "Sent, not filed",
-		className: "text-warning",
+		variant: "warning-light",
 	},
-	failed: { icon: CircleAlert, label: "Failed", className: "text-destructive" },
-	blocked: { icon: TriangleAlert, label: "Blocked", className: "text-warning" },
+	failed: { icon: CircleAlert, label: "Failed", variant: "destructive-light" },
+	blocked: { icon: TriangleAlert, label: "Blocked", variant: "warning-light" },
 };
 
 export interface OutboxStatusBadgeProps {
 	status: OutboxStatus;
-	/** Hide the text label, leaving only the tinted icon. */
-	iconOnly?: boolean;
 	className?: string;
 }
 
 /** Status-tinted icon + label for an outbox message row. */
 export function OutboxStatusBadge({
 	status,
-	iconOnly,
 	className,
 }: OutboxStatusBadgeProps) {
 	const config = outboxStatusConfig[status];
 	const Icon = config.icon;
 	return (
-		<span
-			className={cn(
-				"inline-flex items-center gap-1.5 text-xs font-medium",
-				config.className,
-				className,
-			)}
-		>
-			<Icon className={cn("size-4", config.spin && "animate-spin")} />
-			{!iconOnly && config.label}
-		</span>
+		<Badge variant={config.variant} className={className}>
+			<Icon className={cn(config.spin && "animate-spin")} />
+			{config.label}
+		</Badge>
 	);
 }

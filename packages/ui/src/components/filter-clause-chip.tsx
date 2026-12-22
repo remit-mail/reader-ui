@@ -1,7 +1,6 @@
 import { Plus, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { useSuggestList } from "../lib/use-suggest-list.js";
-import { Button } from "./button.js";
 import {
 	type ClauseField,
 	clauseFieldHint,
@@ -12,6 +11,7 @@ import {
 import { Input } from "./input.js";
 import { Select } from "./select.js";
 import { type Suggestion, SuggestList } from "./suggest-list.js";
+import { Button } from "./ui/button.js";
 
 const chipShell =
 	"inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs";
@@ -165,7 +165,6 @@ export function ClauseEditor({
 					{...suggest.comboboxProps}
 				/>
 				<Button
-					variant="primary"
 					size="sm"
 					onClick={onSubmit}
 					disabled={draft.value.trim() === ""}
@@ -175,12 +174,12 @@ export function ClauseEditor({
 				</Button>
 				<Button
 					variant="ghost"
-					size="sm"
+					size="icon-sm"
 					onClick={onCancel}
 					aria-label="Cancel clause edit"
-					icon={<X className="size-4" />}
-					className="shrink-0 px-2"
-				/>
+				>
+					<X />
+				</Button>
 			</div>
 			{suggest.open && (
 				<SuggestList

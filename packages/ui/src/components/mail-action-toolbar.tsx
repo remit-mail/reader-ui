@@ -8,7 +8,7 @@ import {
 	Trash,
 } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Button } from "./button.js";
+import { Button } from "./ui/button.js";
 
 /** The verbs the reading-pane toolbar exposes. No archive: Remit is IMAP-backed
  *  and has no archive verb — the IMAP-native equivalent is move-to-folder. */
@@ -115,65 +115,64 @@ export function MailActionToolbar({
 			>
 				<Button
 					variant="ghost"
-					size="sm"
-					icon={<Reply className="size-4" />}
+					size="icon-sm"
 					title={replyTitle}
 					aria-label="Reply"
 					onClick={act("reply", onReply)}
-				/>
+				>
+					<Reply />
+				</Button>
 				<Button
 					variant="ghost"
-					size="sm"
-					icon={<ReplyAll className="size-4" />}
+					size="icon-sm"
 					title={replyAllTitle}
 					aria-label="Reply all"
 					onClick={act("replyAll", onReplyAll)}
-				/>
+				>
+					<ReplyAll />
+				</Button>
 				<Button
 					variant="ghost"
-					size="sm"
-					icon={<Forward className="size-4" />}
+					size="icon-sm"
 					title={forwardTitle}
 					aria-label="Forward"
 					onClick={act("forward", onForward)}
-				/>
+				>
+					<Forward />
+				</Button>
 				{showTriage && (
 					<>
 						<span className="mx-1 h-4 w-px bg-border" aria-hidden />
 						<Button
 							variant="ghost"
-							size="sm"
-							icon={<Trash className="size-4" />}
+							size="icon-sm"
 							title={deleteTitle}
 							aria-label="Move to Trash"
 							onClick={act("delete", onDelete)}
-						/>
+						>
+							<Trash />
+						</Button>
 						{moveSlot ?? (
 							<Button
 								variant="ghost"
-								size="sm"
-								icon={<FolderInput className="size-4" />}
+								size="icon-sm"
 								title="Move to mailbox"
 								aria-label="Move to mailbox"
 								onClick={act("move", onMove)}
-							/>
+							>
+								<FolderInput />
+							</Button>
 						)}
 						<Button
 							variant="ghost"
-							size="sm"
-							icon={
-								<Star
-									className={cn(
-										"size-4",
-										isStarred && "fill-warning text-warning",
-									)}
-								/>
-							}
+							size="icon-sm"
 							title={flagTitle}
 							aria-label="Star"
 							aria-pressed={isStarred}
 							onClick={act("flag", onToggleStar)}
-						/>
+						>
+							<Star className={cn(isStarred && "fill-warning text-warning")} />
+						</Button>
 					</>
 				)}
 				<div className="flex-1" />

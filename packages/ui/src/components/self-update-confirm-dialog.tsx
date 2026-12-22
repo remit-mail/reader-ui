@@ -1,7 +1,7 @@
 import { Download, ExternalLink } from "../icons.js";
-import { Button, ButtonLink } from "./button.js";
 import { Dialog } from "./dialog.js";
 import { formatReleaseDate, type ReleaseInfo } from "./self-update.js";
+import { Button, buttonVariants } from "./ui/button.js";
 
 export interface SelfUpdateConfirmDialogProps {
 	open: boolean;
@@ -83,20 +83,17 @@ export function SelfUpdateConfirmDialog({
 					<Button variant="ghost" size="sm" onClick={onClose}>
 						Not now
 					</Button>
-					<ButtonLink
-						variant="secondary"
-						size="sm"
-						external
+					<a
 						href={release.releaseNotesUrl}
-						icon={<ExternalLink className="size-3.5" />}
+						target="_blank"
+						rel="noopener noreferrer"
+						className={buttonVariants({ variant: "secondary", size: "sm" })}
 					>
+						<ExternalLink />
 						Release notes
-					</ButtonLink>
-					<Button
-						size="sm"
-						icon={<Download className="size-3.5" />}
-						onClick={onConfirm}
-					>
+					</a>
+					<Button size="sm" onClick={onConfirm}>
+						<Download />
 						Install and restart
 					</Button>
 				</footer>

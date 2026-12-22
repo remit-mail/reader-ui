@@ -1,31 +1,19 @@
 import { cn } from "../lib/cn.js";
 import type { ThreadRowData } from "./app-shell-types.js";
-import { Badge } from "./badge.js";
 import type { ResultFolder } from "./folder-role.js";
 import { ComfortableRowBody, comfortableRowClass } from "./message-row.js";
-
-export type SearchResultTone =
-	| "neutral"
-	| "accent"
-	| "positive"
-	| "warning"
-	| "danger";
+import { Badge, type BadgeProps } from "./reui/badge.js";
 
 export interface SearchResult {
 	id: string;
 	sender: string;
-	/**
-	 * Sender address. The avatar's color is keyed on it, so a message keeps the
-	 * same circle in a search result as in the list it came from. Absent keys
-	 * the avatar on the name.
-	 */
 	senderEmail?: string;
 	subject: string;
 	snippet: string;
 	date: string;
 	unread?: boolean;
 	flagged?: boolean;
-	category?: { label: string; tone?: SearchResultTone };
+	category?: { label: string; variant?: BadgeProps["variant"] };
 	/**
 	 * The thread this result belongs to. Lets the consumer open the conversation
 	 * directly, even when the message isn't in the currently loaded list.
@@ -107,7 +95,7 @@ export function SearchResultRow({
 				badge={
 					result.category && (
 						<Badge
-							tone={result.category.tone ?? "neutral"}
+							variant={result.category.variant ?? "secondary"}
 							className="shrink-0"
 						>
 							{result.category.label}

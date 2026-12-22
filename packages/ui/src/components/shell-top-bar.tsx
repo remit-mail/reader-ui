@@ -26,11 +26,10 @@
 import type { ReactNode } from "react";
 import { Bug, Settings, SquarePen } from "../icons.js";
 import { AppTopBar } from "./app-top-bar.js";
-import { AttentionDot } from "./attention-dot.js";
-import { Button } from "./button.js";
 import { NavToggleButton } from "./nav-toggle-button.js";
 import { SearchBar } from "./search-bar.js";
 import type { SearchChip } from "./search-chip-input.js";
+import { Button } from "./ui/button.js";
 
 /**
  * How narrowed the search already is. Only the unscoped inbox may claim to
@@ -108,34 +107,40 @@ export function ShellTopBar({
 				<>
 					<Button
 						variant="ghost"
-						size="sm"
-						icon={<SquarePen className="size-4" />}
+						size="icon-sm"
 						title={composeShortcut ? `Compose (${composeShortcut})` : "Compose"}
 						aria-label="Compose"
 						onClick={onCompose}
-					/>
+					>
+						<SquarePen />
+					</Button>
 					<Button
 						variant="ghost"
-						size="sm"
-						icon={<Bug className="size-4" />}
+						size="icon-sm"
 						title="Report a bug"
 						aria-label="Report a bug"
 						onClick={onReportBug}
-					/>
+					>
+						<Bug />
+					</Button>
 					<Button
 						variant="ghost"
-						size="sm"
-						icon={
-							<AttentionDot label={settingsAttention}>
-								<Settings className="size-4" />
-							</AttentionDot>
-						}
+						size="icon-sm"
+						className="relative"
 						title="Settings"
 						aria-label={
 							settingsAttention ? `Settings — ${settingsAttention}` : "Settings"
 						}
 						onClick={onOpenSettings}
-					/>
+					>
+						<Settings />
+						{settingsAttention && (
+							<span
+								aria-hidden="true"
+								className="absolute top-0.5 right-0.5 size-2 rounded-full bg-link"
+							/>
+						)}
+					</Button>
 					{refreshControl}
 					{account}
 				</>

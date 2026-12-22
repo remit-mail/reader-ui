@@ -9,8 +9,8 @@ import {
 } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { BlockedReason } from "./blocked-reason.js";
-import { Button } from "./button.js";
 import type { EventSuggestion } from "./calendar-types.js";
+import { Button } from "./ui/button.js";
 
 export const ZONE_UNSETTLED_REASON =
 	"Pick a clock first. The mail never said, and the reader will not choose for you.";
@@ -237,9 +237,7 @@ export function EventSuggestionCard({
 
 			<div className="flex items-center gap-2">
 				<Button
-					variant="primary"
-					size={touch ? "md" : "sm"}
-					icon={<Plus className="size-3.5" />}
+					size={touch ? "default" : "sm"}
 					onClick={carryingTheZone(onAdd)}
 					disabled={busy || addBlocked}
 					aria-describedby={settlement.settled ? undefined : reasonId}
@@ -248,13 +246,13 @@ export function EventSuggestionCard({
 						!settlement.settled && "opacity-55",
 					)}
 				>
+					<Plus />
 					{addLabel}
 				</Button>
 				{onReview && (
 					<Button
 						variant="secondary"
-						size={touch ? "md" : "sm"}
-						icon={<SlidersHorizontal className="size-3.5" />}
+						size={touch ? "default" : "sm"}
 						onClick={carryingTheZone(onReview)}
 						disabled={busy}
 						aria-describedby={settlement.settled ? undefined : reasonId}
@@ -263,6 +261,7 @@ export function EventSuggestionCard({
 							!settlement.settled && "opacity-55",
 						)}
 					>
+						<SlidersHorizontal />
 						Change first
 					</Button>
 				)}

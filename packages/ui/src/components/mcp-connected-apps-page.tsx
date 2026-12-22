@@ -1,9 +1,9 @@
 import { Unplug } from "../icons.js";
 import { Banner } from "./banner.js";
-import { Button } from "./button.js";
 import { McpErrorNotice } from "./mcp-error-notice.js";
 import { McpPage, type McpPageError, type McpPermission } from "./mcp-page.js";
 import { McpPermissionList } from "./mcp-permission-list.js";
+import { Button } from "./ui/button.js";
 
 export interface McpConnectedApp {
 	clientId: string;
@@ -32,11 +32,11 @@ function AppRow({ app }: { app: McpConnectedApp }) {
 					<input type="hidden" name="client_id" value={app.clientId} />
 					<Button
 						type="submit"
-						variant="danger"
+						variant="destructive"
 						size="sm"
-						icon={<Unplug className="size-3.5" aria-hidden="true" />}
 						aria-label={`Disconnect ${app.name}`}
 					>
+						<Unplug aria-hidden="true" />
 						Disconnect
 					</Button>
 				</form>

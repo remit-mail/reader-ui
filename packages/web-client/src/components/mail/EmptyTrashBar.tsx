@@ -135,11 +135,11 @@ export function EmptyTrashBar({
 						<Button
 							variant="ghost"
 							size="sm"
-							icon={<Trash className="size-3.5" aria-hidden />}
 							disabled={isEmptying || messageCount < 1}
 							aria-busy={isEmptying}
 							onClick={() => setConfirming(true)}
 						>
+							<Trash aria-hidden />
 							{isEmptying ? "Emptying…" : "Empty Trash"}
 						</Button>
 					</div>
@@ -150,12 +150,7 @@ export function EmptyTrashBar({
 									{refusal.headline}
 								</p>
 								<p className="text-dense">{refusal.body}</p>
-								<Button
-									variant="primary"
-									size="sm"
-									className="self-start"
-									onClick={onRepair}
-								>
+								<Button size="sm" className="self-start" onClick={onRepair}>
 									{refusal.actionLabel}
 								</Button>
 							</div>

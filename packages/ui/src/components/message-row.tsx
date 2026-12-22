@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode, SyntheticEvent } from "react";
-import { categoryTone, getCategoryLabel } from "../category-presentation.js";
+import { categoryVariant, getCategoryLabel } from "../category-presentation.js";
 import {
 	Check,
 	Paperclip,
@@ -11,18 +11,18 @@ import { cn } from "../lib/cn.js";
 import { ROW_ATTRIBUTE } from "../lib/keymap-dispatch.js";
 import { LIST_ROW_ATTRIBUTE } from "../lib/roving-focus.js";
 import type { ThreadRowData } from "./app-shell-types.js";
-import { Avatar } from "./avatar.js";
-import { Badge } from "./badge.js";
 import { provenanceFolderLabel, type ResultFolder } from "./folder-role.js";
 import { LabelChip } from "./label-chip.js";
 import { MessageSettlementBadge } from "./message-settlement.js";
+import { Badge } from "./reui/badge.js";
+import { SenderAvatar } from "./sender-avatar.js";
 import { SpamRowMarker } from "./spam-row-marker.js";
 
 function FolderChip({ folder }: { folder?: ResultFolder }) {
 	const label = folder ? provenanceFolderLabel(folder) : undefined;
 	if (!label) return null;
 	return (
-		<Badge tone="neutral" className="shrink-0">
+		<Badge variant="secondary" className="shrink-0">
 			{label}
 		</Badge>
 	);
@@ -246,7 +246,10 @@ export function ComfortableRowTextContent({
 				</span>
 				<FolderChip folder={thread.folder} />
 				{thread.category && thread.category !== "personal" && (
-					<Badge tone={categoryTone[thread.category]} className="shrink-0">
+					<Badge
+						variant={categoryVariant[thread.category]}
+						className="shrink-0"
+					>
 						{getCategoryLabel(thread.category)}
 					</Badge>
 				)}
@@ -301,15 +304,13 @@ export function ComfortableRowLeading({
 	selection?: RowSelection;
 }) {
 	if (!selection) {
-		return <Avatar name={thread.fromName} email={thread.fromEmail} size="sm" />;
+		return <SenderAvatar name={thread.fromName} />;
 	}
 	const { checked, alwaysVisible } = selection;
 	return (
-		<span className="relative size-7 shrink-0">
-			<Avatar
+		<span className="relative size-8 shrink-0">
+			<SenderAvatar
 				name={thread.fromName}
-				email={thread.fromEmail}
-				size="sm"
 				className={cn(
 					"absolute inset-0 transition-opacity sm:group-hover:opacity-0",
 					(checked || alwaysVisible) && "opacity-0",

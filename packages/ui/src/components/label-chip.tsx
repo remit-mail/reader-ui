@@ -1,5 +1,6 @@
 import { cn } from "../lib/cn.js";
 import { isLabelColorValue, labelDotClass } from "../lib/label-color.js";
+import { Badge } from "./reui/badge.js";
 
 export interface LabelChipData {
 	labelId: string;
@@ -26,12 +27,7 @@ export function LabelChip({ label, onRemove, className }: LabelChipProps) {
 		: labelDotClass.Default;
 
 	return (
-		<span
-			className={cn(
-				"inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground shrink-0",
-				className,
-			)}
-		>
+		<Badge variant="secondary" className={className}>
 			<span className={cn("size-1.5 shrink-0 rounded-full", dotClass)} />
 			<span className="truncate">{label.name}</span>
 			{onRemove && (
@@ -44,6 +40,6 @@ export function LabelChip({ label, onRemove, className }: LabelChipProps) {
 					×
 				</button>
 			)}
-		</span>
+		</Badge>
 	);
 }

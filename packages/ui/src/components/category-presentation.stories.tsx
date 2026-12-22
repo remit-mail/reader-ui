@@ -1,19 +1,22 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, within } from "storybook/test";
-import { categoryTone, type ThreadCategory } from "../category-presentation.js";
-import { inboxFilterConfig } from "../filter-presets.js";
-import { Badge } from "./badge.js";
 import {
-	type CategoryTone,
+	categoryVariant,
+	type ThreadCategory,
+} from "../category-presentation.js";
+import { inboxFilterConfig } from "../filter-presets.js";
+import {
+	type CategoryVariant,
 	FilterSheet,
 	type FilterSheetCategory,
 } from "./filter-sheet.js";
+import { Badge } from "./reui/badge.js";
 
 interface CategoryPresentation {
 	category: ThreadCategory;
 	/** The one word every surface calls this category: chip and badge. */
 	label: string;
-	tone: CategoryTone;
+	variant: CategoryVariant;
 }
 
 /**
@@ -36,51 +39,51 @@ const CANONICAL: readonly CategoryPresentation[] = [
 	{
 		category: "personal",
 		label: "Personal",
-		tone: "accent",
+		variant: "info-light",
 	},
 	{
 		category: "uncategorized",
 		label: "Unclassified",
-		tone: "neutral",
+		variant: "secondary",
 	},
 	{
 		category: "transactional",
 		label: "Transactional",
-		tone: "positive",
+		variant: "success-light",
 	},
 	{
 		category: "newsletter",
 		label: "Newsletter",
-		tone: "neutral",
+		variant: "secondary",
 	},
 	{
 		category: "marketing",
 		label: "Marketing",
-		tone: "neutral",
+		variant: "secondary",
 	},
 	{
 		category: "social",
 		label: "Social",
-		tone: "warning",
+		variant: "warning-light",
 	},
 	{
 		category: "automated",
 		label: "Automated",
-		tone: "neutral",
+		variant: "secondary",
 	},
 	{
 		category: "coldOutreach",
 		label: "Cold outreach",
-		tone: "neutral",
+		variant: "secondary",
 	},
 ];
 
 const chipCategories: FilterSheetCategory[] = [
-	{ id: "all", label: "All", tone: "neutral" },
-	...CANONICAL.map(({ category, label, tone }) => ({
+	{ id: "all", label: "All", variant: "secondary" },
+	...CANONICAL.map(({ category, label, variant }) => ({
 		id: category,
 		label,
-		tone,
+		variant,
 	})),
 ];
 
@@ -112,15 +115,15 @@ export const CanonicalTable: Story = {
 					<tr
 						key={entry.category}
 						data-category={entry.category}
-						data-tone={entry.tone}
+						data-variant={entry.variant}
 					>
 						<td className="py-1.5 pr-4 font-mono text-faint">
 							{entry.category}
 						</td>
 						<td className="py-1.5 pr-4">
-							<Badge tone={entry.tone}>{entry.label}</Badge>
+							<Badge variant={entry.variant}>{entry.label}</Badge>
 						</td>
-						<td className="py-1.5 pr-4">{entry.tone}</td>
+						<td className="py-1.5 pr-4">{entry.variant}</td>
 						<td className="py-1.5 pr-4 tabular-nums">{index + 2}</td>
 					</tr>
 				))}
@@ -135,10 +138,10 @@ export const CanonicalTable: Story = {
 		for (const [index, entry] of CANONICAL.entries()) {
 			const row = rows[index];
 			await expect(row).toHaveAttribute("data-category", entry.category);
-			await expect(row).toHaveAttribute("data-tone", entry.tone);
+			await expect(row).toHaveAttribute("data-variant", entry.variant);
 			await expect(within(row).getByText(entry.label)).toBeVisible();
-			await expect(within(row).getByText(entry.tone)).toBeVisible();
-			await expect(categoryTone[entry.category]).toBe(entry.tone);
+			await expect(within(row).getByText(entry.variant)).toBeVisible();
+			await expect(categoryVariant[entry.category]).toBe(entry.variant);
 		}
 		const labels = CANONICAL.map((entry) => entry.label);
 		await expect(new Set(labels).size).toBe(labels.length);
