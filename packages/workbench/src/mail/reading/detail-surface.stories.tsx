@@ -69,9 +69,7 @@ export const ComposeOverStarred: Story = {
 	play: async () => {
 		await page().findByText("Invoice #1042");
 		await composeAndSearch();
-		await expect(
-			await page().findByText("Invoice #1042", {}, { timeout: 5000 }),
-		).toBeVisible();
+		await expect(await page().findByText("Invoice #1042")).toBeVisible();
 	},
 };
 
