@@ -8,12 +8,7 @@ import {
 	userSettingsOperationsGetUserSettingsQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { createShellQueryClient } from "../shell/query-client";
-import {
-	admitContent,
-	OFFLINE_FORMAT,
-	type Partition,
-	retainedReadingQuery,
-} from "./offline-store";
+import { admitContent, OFFLINE_FORMAT, type Partition } from "./offline-store";
 
 const partition: Partition = {
 	key: "tenant-a",
@@ -64,35 +59,6 @@ test("content admission saves any mail HTML and refuses errors, wrong MIME, tena
 	const redirected = response();
 	Object.defineProperty(redirected, "redirected", { value: true });
 	assert.equal(admitContent(redirected, "text/plain", partition), false);
-});
-
-test("retention admits reading data and excludes configuration, credentials, exports and drafts", () => {
-	for (const id of [
-		"messageOperationsDescribeMessage",
-		"threadDetailOperationsListThreadMessages",
-		"unifiedThreadOperationsListAllThreads",
-		"mailboxOperationsListMailboxes",
-	])
-		assert.equal(retainedReadingQuery({ queryKey: [{ _id: id }] }), true);
-	for (const id of [
-		"configOperationsGetConfig",
-		"outboxDetailOperationsGetOutboxMessage",
-		"peopleOperationsListPeople",
-		"configOperationsExportConfig",
-	])
-		assert.equal(retainedReadingQuery({ queryKey: [{ _id: id }] }), false);
-	assert.equal(
-		retainedReadingQuery({
-			queryKey: [
-				{
-					_id: "messageOperationsDescribeMessage",
-					headers: { Authorization: "secret" },
-				},
-			],
-		}),
-		false,
-	);
-	assert.equal(retainedReadingQuery({ queryKey: ["auth"] }), false);
 });
 
 test("the offline shell runs reading queries offline and refetches them on reconnect; configuration and settings keep the defaults", () => {

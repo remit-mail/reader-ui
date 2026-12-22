@@ -23,7 +23,6 @@ import { buildMutationErrorBanner } from "../components/ui/error-banners";
 import { useStaleAccountSync } from "../hooks/useStaleAccountSync";
 import { isHotSyncWindowActive } from "./hot-sync-window";
 import { useMailContext } from "./mail-context";
-import { getOfflineRuntime } from "./offline-runtime";
 import type { ResultFolderIndex } from "./result-folder";
 import { SYNC_ROUND_ERROR, SyncRoundTracker } from "./sync-round-tracker";
 import {
@@ -163,7 +162,6 @@ export function MailFreshnessProvider({
 							path: { accountId },
 						}),
 					});
-					void getOfflineRuntime()?.refreshReading();
 				},
 				(accountId) => {
 					const email = accountsRef.current.find(

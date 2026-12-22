@@ -109,7 +109,7 @@ export const ComposeProvider = ({
 	}, [polledMessage, pollError, pollingMessageId, stopWatching]);
 
 	// The cap has to put the watch down rather than only stop the interval: a
-	// query left enabled comes back on the next window focus, minutes later, to
+	// query left enabled comes back on the next reconnect, minutes later, to
 	// poll a send nobody is waiting on any more.
 	useEffect(() => {
 		if (!pollingMessageId) return;

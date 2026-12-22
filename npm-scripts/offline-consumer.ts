@@ -907,7 +907,10 @@ export async function testOfflineReading(
 				});
 				return new Response(failing, { headers: hit.headers });
 			};
-			await window.pwaTest.offline()?.refreshReading();
+			await window.pwaTest.queryClient?.refetchQueries({
+				type: "active",
+				queryKey: ["messages"],
+			});
 		});
 		await bodyReport;
 		assert.equal(contentFailures().length, 2);
