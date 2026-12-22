@@ -131,6 +131,10 @@ describe("useSuggestList", () => {
 		press(field, "ArrowDown");
 		press(field, "Enter");
 		assert.deepEqual(accepted, ["two"]);
+
+		const second = press(field, "Enter");
+		assert.deepEqual(accepted, ["two"]);
+		assert.equal(second.defaultPrevented, false, "one press, one pick");
 	});
 
 	it("closes on Escape without touching what was typed, and owns the key while open", () => {

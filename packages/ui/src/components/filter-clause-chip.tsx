@@ -187,8 +187,8 @@ export function ClauseEditor({
 					suggestions={suggestions}
 					activeIndex={suggest.activeIndex}
 					optionId={suggest.optionId}
-					onPick={(suggestion) => {
-						onChangeValue?.(suggestion.value);
+					onPick={(index) => {
+						suggest.accept(index);
 						suggest.dismiss();
 					}}
 					onHighlight={suggest.setActiveIndex}

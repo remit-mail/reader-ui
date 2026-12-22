@@ -286,12 +286,7 @@ export const ComposeAddressField = ({
 					suggestions={options}
 					activeIndex={suggest.activeIndex}
 					optionId={suggest.optionId}
-					onPick={(option) => {
-						const picked = filteredSuggestions.find(
-							(suggestion) => suggestion.email === option.value,
-						);
-						if (picked) selectSuggestion(picked);
-					}}
+					onPick={suggest.accept}
 					onHighlight={suggest.setActiveIndex}
 					label={`${label} suggestions`}
 					className="absolute left-12 right-0 z-50 mt-1 max-h-[200px] shadow-lg"
