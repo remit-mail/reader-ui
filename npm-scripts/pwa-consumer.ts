@@ -44,6 +44,8 @@ declare global {
 		recoveryDecisions?: number;
 		allowPwaRegistration?: () => void;
 		pwaRegistration?: ServiceWorkerRegistration;
+		/** The worker build this document last compared itself with and stayed. */
+		settledWorker?: string;
 	}
 }
 
@@ -78,6 +80,8 @@ const types: Record<string, string> = {
 };
 let serving = dist;
 let failInstall = false;
+/** Served as `/sw.js` in place of the deployed build's own worker. */
+let heldWorker: string | undefined;
 let inboxProbe = true;
 const oldCategoryRow = makeThreadMessage({
 	messageId: "old-category-mail",
@@ -542,6 +546,9 @@ const server = createServer(async (request, response) => {
 	} else if (path === "/index.html") {
 		response.writeHead(308, { Location: "/" });
 		response.end();
+	} else if (path === "/sw.js" && heldWorker !== undefined) {
+		response.setHeader("Content-Type", "application/javascript");
+		response.end(heldWorker);
 	} else if (path === "/sw.js" && failInstall) {
 		response.setHeader("Content-Type", "application/javascript");
 		response.end(
@@ -859,24 +866,6 @@ try {
 		},
 	);
 	serving = join(dirname(dist), "dist-next");
-	// Neither a full nor an unavailable session store may strand a safe tab
-	// after takeover. These overrides belong only to the old documents.
-	await first.evaluate(() => {
-		const setItem = Storage.prototype.setItem;
-		Storage.prototype.setItem = function (key, value) {
-			if (key.startsWith("remit.stale-build-reload:"))
-				throw new DOMException("Session store is full", "QuotaExceededError");
-			setItem.call(this, key, value);
-		};
-	});
-	await second.evaluate(() => {
-		Object.defineProperty(window, "sessionStorage", {
-			configurable: true,
-			get() {
-				throw new DOMException("Session store is unavailable", "SecurityError");
-			},
-		});
-	});
 	await second
 		.locator("[data-subject-field]")
 		.fill("The edit just before closing");
@@ -1069,6 +1058,132 @@ try {
 		"2",
 	);
 	await restoredContext.close();
+
+	// The network serves `reauth=1`, so a reload cannot cure a mismatch with the
+	// worker in place. Each mismatch gets one reload, and none without a stored claim.
+	const deployed = join(dirname(dist), "dist-next");
+	heldWorker = worker;
+	const tabs = await Promise.all(
+		["working", "full", "unavailable"].map(async (storage) => {
+			const context = await browser.newContext();
+			await context.addInitScript((storage) => {
+				const Channel = MessageChannel;
+				window.MessageChannel = class extends Channel {
+					constructor() {
+						super();
+						// A task later the page has acted on the reply, and a page that
+						// reloads is inert.
+						this.port1.addEventListener("message", ({ data }) =>
+							setTimeout(() => {
+								if (
+									String(data).startsWith("remit-shell-") &&
+									!document.documentElement.inert
+								)
+									window.settledWorker = data;
+							}),
+						);
+					}
+				};
+				if (storage === "full")
+					Storage.prototype.setItem = () => {
+						throw new DOMException("Full", "QuotaExceededError");
+					};
+				if (storage === "unavailable")
+					Object.defineProperty(window, "sessionStorage", {
+						get() {
+							throw new DOMException("Unavailable", "SecurityError");
+						},
+					});
+			}, storage);
+			const page = await context.newPage();
+			let loads = 0;
+			page.on("request", (request) => {
+				if (
+					request.isNavigationRequest() &&
+					new URL(request.url()).searchParams.get("reauth") === "1"
+				)
+					loads++;
+			});
+			return {
+				storage,
+				context,
+				page,
+				settle: async (expected: number, worker: string, message: string) => {
+					await page
+						.waitForFunction(
+							(worker) => window.settledWorker?.includes(worker),
+							worker,
+							{ timeout: 15_000 },
+						)
+						.finally(() =>
+							console.log(`${storage} storage, ${message}: ${loads} loads`),
+						);
+					assert.equal(loads, expected, `${storage} storage, ${message}`);
+					assert.deepEqual(
+						await page.evaluate(() => ({
+							version: window.pwaTest.version,
+							inert: document.documentElement.inert,
+						})),
+						{
+							version: "consumer-pwa-v2",
+							inert: false,
+						},
+						`${storage} storage, ${message}`,
+					);
+				},
+			};
+		}),
+	);
+	serving = dist;
+	await Promise.all(
+		tabs.map(async ({ page, storage }) => {
+			await page.goto(origin);
+			await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+			assert.equal(
+				await page.evaluate(() =>
+					Promise.resolve()
+						.then(() => sessionStorage.setItem("probe", ""))
+						.then(
+							() => "working",
+							(error: DOMException) => error.message.toLowerCase(),
+						),
+				),
+				storage,
+			);
+		}),
+	);
+	serving = deployed;
+	await Promise.all(
+		tabs.map(async ({ storage, page, settle }) => {
+			const stored = storage === "working";
+			await page.goto(`${origin}/mail/inbox?reauth=1`);
+			await settle(
+				stored ? 2 : 1,
+				"consumer-pwa-v1",
+				"older worker held in place",
+			);
+			await page.reload();
+			await settle(stored ? 3 : 2, "consumer-pwa-v1", "reloaded by hand");
+		}),
+	);
+	heldWorker = readFileSync(join(deployed, "sw.js"), "utf8").replaceAll(
+		"consumer-pwa-v2",
+		"consumer-pwa-v3",
+	);
+	await Promise.all(
+		tabs.map(async ({ storage, context, page, settle }) => {
+			await page.evaluate(async () => {
+				await (await navigator.serviceWorker.getRegistration())?.update();
+			});
+			await settle(
+				storage === "working" ? 4 : 2,
+				"consumer-pwa-v3",
+				"another worker took over",
+			);
+			await context.close();
+		}),
+	);
+	heldWorker = undefined;
 	await testOfflineChoice(browser, origin, {
 		signIn: (value) => {
 			signedIn = value;
@@ -1102,7 +1217,7 @@ try {
 		releaseSlow,
 	});
 	console.log(
-		"PWA consumer OK: offline chunks, deferred composer save, unavailable/full session storage, stale first control, BFCache restoration, one reload.",
+		"PWA consumer OK: offline chunks, deferred composer save, unavailable/full session storage, stale first control, BFCache restoration, one reload per mismatch.",
 	);
 } finally {
 	inlineReady();
