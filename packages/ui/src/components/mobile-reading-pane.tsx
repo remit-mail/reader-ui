@@ -31,7 +31,7 @@ export interface MobileReadingMessageActions {
 
 export interface MobileReadingPaneProps {
 	thread: ThreadData;
-	/** Back to the message list: the arrow, or a swipe from the left edge. */
+	/** Back to the message list. */
 	onBack: () => void;
 	/**
 	 * Intelligence for the active (expanded) message. Drives the single top-bar
@@ -80,7 +80,6 @@ export function MobileReadingPane({
 	const swipe = useSwipeNavigation({
 		onNext: onSwipeNext,
 		onPrevious: onSwipePrevious,
-		onBack,
 	});
 	const [localIntelligenceOpen, setLocalIntelligenceOpen] = useState(false);
 	const controlled = onToggleIntelligence !== undefined;
@@ -107,7 +106,7 @@ export function MobileReadingPane({
 
 	return (
 		<article className="flex h-full w-full min-w-0 flex-col bg-card">
-			<header className="flex h-10 shrink-0 items-center gap-2 px-3">
+			<header className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
 				<Button
 					variant="ghost"
 					size="icon-sm"

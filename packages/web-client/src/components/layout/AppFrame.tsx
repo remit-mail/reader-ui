@@ -11,7 +11,7 @@ import { Settings } from "@remit/ui/icons";
 import type { ReactNode } from "react";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { useWarningsAttention } from "../../hooks/useWarningsAttention";
-import { NavLink, useAppSwitch, useGoToSection } from "../../routing";
+import { NavLink, useAppSwitch } from "../../routing";
 import { InstallApp } from "../install/InstallApp";
 import { NavIconBadge } from "../NavIconBadge";
 
@@ -39,7 +39,6 @@ export function AppFrame({
 }: AppFrameProps) {
 	const isDesktop = useIsDesktop();
 	const { items, active, switchTo } = useAppSwitch();
-	const goToSection = useGoToSection();
 
 	return (
 		<AppShell
@@ -60,19 +59,12 @@ export function AppFrame({
 				!hideTabBar && (
 					<TabBar
 						className="bottom-[max(1rem,env(safe-area-inset-bottom))] desktop:hidden"
-						tabs={[
-							...items.map(({ id, label }) => ({
-								label,
-								icon: APP_ICONS[id],
-								current: id === active,
-								onClick: () => switchTo(id),
-							})),
-							{
-								label: "Settings",
-								icon: SettingsIcon,
-								onClick: () => goToSection("accounts"),
-							},
-						]}
+						tabs={items.map(({ id, label }) => ({
+							label,
+							icon: APP_ICONS[id],
+							current: id === active,
+							onClick: () => switchTo(id),
+						}))}
 						action={action}
 					/>
 				)
@@ -83,14 +75,6 @@ export function AppFrame({
 	);
 }
 
-function SettingsIcon({ className }: { className?: string }) {
-	return (
-		<NavIconBadge label={useWarningsAttention()}>
-			<Settings aria-hidden="true" className={className} />
-		</NavIconBadge>
-	);
-}
-
 function SidebarFooter() {
 	const collapsed = useSidebarCollapsed();
 	const attention = useWarningsAttention();
@@ -98,7 +82,11 @@ function SidebarFooter() {
 		<>
 			{!collapsed && <InstallApp />}
 			<SidebarItem
-				icon={<SettingsIcon />}
+				icon={
+					<NavIconBadge label={attention}>
+						<Settings aria-hidden="true" />
+					</NavIconBadge>
+				}
 				label="Settings"
 				render={
 					<NavLink

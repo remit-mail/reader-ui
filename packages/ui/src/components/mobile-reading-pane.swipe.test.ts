@@ -58,11 +58,11 @@ function drag(
 }
 
 describe("a swipe on the reading pane", () => {
-	it("goes to the next message, the previous one, or back from the edge", () => {
+	it("goes to the next message or the previous one, from the edge too", () => {
 		drag([300, 200], [100, 205]);
 		drag([100, 200], [300, 195]);
 		drag([5, 200], [200, 200]);
-		assert.deepEqual(went, ["next", "previous", "back"]);
+		assert.deepEqual(went, ["next", "previous", "previous"]);
 	});
 
 	it("goes nowhere when it is short, a scroll or a mouse drag", () => {

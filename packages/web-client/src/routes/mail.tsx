@@ -30,9 +30,9 @@ import { mailSearchSchema } from "../lib/mail-search";
 import { buildAccountNameIndex } from "../lib/search-token-index";
 import {
 	useIsComposing,
-	useIsReplying,
 	useOpenCompose,
 	useOpenPanel,
+	useOpensDetail,
 	useSearchField,
 	useSetOpenPanel,
 } from "../routing";
@@ -117,7 +117,7 @@ function MailLayout() {
 	// opens compose out from under one (#959).
 	const openCompose = useOpenCompose();
 	const isComposing = useIsComposing();
-	const isReplying = useIsReplying();
+	const opensDetail = useOpensDetail();
 	const onMailbox = useRouterState({
 		select: (s) => mailListRoute(s.matches)?.list === "mailbox",
 	});
@@ -184,8 +184,11 @@ function MailLayout() {
 						!isConfigError && <MailSidebarAdapter accounts={accounts} />
 					}
 					topBar={<MailTopBar accounts={accounts} />}
-					action={{ label: "Compose", icon: Pencil, onClick: openCompose }}
-					hideTabBar={isComposing || isReplying}
+					action={
+						opensDetail
+							? undefined
+							: { label: "Compose", icon: Pencil, onClick: openCompose }
+					}
 				>
 					{isConfigError ? (
 						<div className="h-full bg-card p-4 desktop:rounded-tl-xl">
