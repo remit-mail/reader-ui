@@ -18,7 +18,6 @@ import {
 	type FilterPreset,
 	FilterSheet,
 	type FilterSheetProps,
-	type LoadMoreProps,
 	type SearchResult,
 } from "@remit/ui";
 import type { ReactNode } from "react";
@@ -55,8 +54,8 @@ interface MailViewChromeProps {
 	searchResultsInBody?: boolean;
 	/** The view's own refresh control, scoped to the account it shows. */
 	refreshControl?: ReactNode;
-	/** The next page of a search's matches; see `MailListHeader`. */
-	loadMore?: LoadMoreProps;
+	/** The control for the next page of a search's matches; see `MailListHeader`. */
+	loadMore?: ReactNode;
 	/** The spam a search held out; see `MailListHeader`. */
 	spamOffer?: SpamOffer;
 }

@@ -43,7 +43,7 @@ export type ThreadSearchTokenParams = Pick<
 	ThreadSearchQuery,
 	"from" | "subject" | "category" | "unread" | "starred" | "attachments"
 > &
-	Pick<AllThreadsQuery, "accountId" | "mailboxId">;
+	Pick<AllThreadsQuery, "accountId" | "mailboxId" | "before" | "after">;
 
 /** A parameter name a listing endpoint accepts. */
 export type ThreadSearchTokenParamName = keyof ThreadSearchTokenParams;
@@ -51,8 +51,7 @@ export type ThreadSearchTokenParamName = keyof ThreadSearchTokenParams;
 /**
  * Every parameter `searchThreads` takes, the default set.
  *
- * `listAllThreads` takes these and the account and the folder too, which a
- * per-mailbox search already has in its path. A caller names its own set rather
+ * `listAllThreads` takes these and the dates, the account and the folder too. A caller names its own set rather
  * than inheriting this one: the set is what decides which tokens come back as residue, and an
  * endpoint that grows or loses a parameter has to say so where it is called.
  */
@@ -68,6 +67,9 @@ export interface ThreadSearchTokens {
 
 /** The first value wins: the endpoint takes one value per parameter. */
 const firstValue = <T>(values: T[]): T | undefined => values[0];
+
+const isoInstant = ({ epochSeconds }: { epochSeconds: number }): string =>
+	new Date(epochSeconds * 1000).toISOString();
 
 const paramsFromTokens = (
 	tokens: readonly SearchToken[],
@@ -96,6 +98,12 @@ const paramsFromTokens = (
 	const mailboxId = firstValue(
 		tokens.filter((t) => t.type === "in").map((t) => t.mailboxId),
 	);
+	const before = firstValue(
+		tokens.filter((t) => t.type === "before").map(isoInstant),
+	);
+	const after = firstValue(
+		tokens.filter((t) => t.type === "after").map(isoInstant),
+	);
 	return {
 		...(from !== undefined ? { from } : {}),
 		...(subject !== undefined ? { subject } : {}),
@@ -105,6 +113,8 @@ const paramsFromTokens = (
 		...(attachments !== undefined ? { attachments } : {}),
 		...(accountId !== undefined ? { accountId } : {}),
 		...(mailboxId !== undefined ? { mailboxId } : {}),
+		...(before !== undefined ? { before } : {}),
+		...(after !== undefined ? { after } : {}),
 	};
 };
 
@@ -134,10 +144,10 @@ const isCarried = (
 			return request.mailboxId === token.mailboxId;
 		case "account":
 			return request.accountId === token.accountId;
-		// No parameter on any endpoint: the dates are the caller's to apply.
 		case "before":
+			return request.before === isoInstant(token);
 		case "after":
-			return false;
+			return request.after === isoInstant(token);
 	}
 };
 

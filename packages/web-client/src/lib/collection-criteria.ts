@@ -4,9 +4,9 @@
  *
  * Every criterion the view offers — the category chip, the Unread and Has
  * attachment chips, and the `from:` / `subject:` / `category:` / `is:unread` /
- * `is:read` / `has:attachment` / `is:starred` / `account:` / `in:` tokens typed in
- * the field — is a parameter of the listing, so all of them travel with it. A
- * criterion applied over the pages loaded so far is the defect this replaces: a
+ * `is:read` / `has:attachment` / `is:starred` / `account:` / `in:` / `before:` /
+ * `after:` tokens typed in the field — is a parameter of the listing, so all of
+ * them travel with it. A criterion applied over the pages loaded so far is the defect this replaces: a
  * starred collection is paged, so anything below the newest page was invisible
  * to it (#308, #1128).
  *
@@ -57,6 +57,8 @@ export const COLLECTION_TOKEN_PARAMS: readonly ThreadSearchTokenParamName[] = [
 	"attachments",
 	"accountId",
 	"mailboxId",
+	"before",
+	"after",
 ];
 
 export interface CollectionRequest {
@@ -79,3 +81,34 @@ export const collectionCriteria = (
 	);
 	return { criteria: { ...params, ...chipParams }, residual };
 };
+
+/** The criteria a collection view narrows its listing by, all server-applied. */
+export interface CollectionCriteria extends ThreadSearchTokenParams {
+	/**
+	 * Free text, matched against subject, From and the body preview over the
+	 * whole collection.
+	 */
+	query?: string;
+}
+
+// The collection and `order` are the view itself, not a criterion, so they are
+// set last: no chip can widen the listing past the collection or reorder it.
+export const collectionQuery = (
+	collection: ThreadCollection,
+	criteria: CollectionCriteria,
+) => ({
+	...criteria,
+	...collection,
+	order: "desc" as const,
+});
+
+/** The count of a collection's unread mail, asked for without its rows. */
+export const collectionUnreadQuery = (
+	collection: ThreadCollection,
+	criteria: CollectionCriteria = {},
+) => ({
+	...collectionQuery(collection, criteria),
+	unread: true,
+	count: true,
+	results: false,
+});

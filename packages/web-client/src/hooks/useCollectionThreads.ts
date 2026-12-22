@@ -26,29 +26,13 @@ import { unifiedThreadOperationsListAllThreads } from "@remit/api-http-client/sd
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import type { ThreadCollection } from "../lib/collection-criteria";
-import type { ThreadSearchTokenParams } from "../lib/thread-search-tokens";
+import {
+	type CollectionCriteria,
+	collectionQuery,
+	collectionUnreadQuery,
+	type ThreadCollection,
+} from "../lib/collection-criteria";
 import { useSidebar } from "./useSidebar";
-
-/** The criteria a collection view narrows its listing by, all server-applied. */
-export interface CollectionCriteria extends ThreadSearchTokenParams {
-	/**
-	 * Free text, matched against subject, From and the body preview over the
-	 * whole collection.
-	 */
-	query?: string;
-}
-
-// The collection and `order` are the view itself, not a criterion, so they are
-// set last: no chip can widen the listing past the collection or reorder it.
-const collectionQuery = (
-	collection: ThreadCollection,
-	criteria: CollectionCriteria,
-) => ({
-	...criteria,
-	...collection,
-	order: "desc" as const,
-});
 
 export const collectionThreadsQueryKey = (
 	collection: ThreadCollection,
@@ -146,12 +130,7 @@ export function useCollectionUnreadCount(
 			? collection.labelId
 			: undefined;
 	const { labels } = useSidebar({ enabled: labelId !== undefined });
-	const query = {
-		...collectionQuery(collection, criteria),
-		unread: true,
-		count: true,
-		results: false,
-	};
+	const query = collectionUnreadQuery(collection, criteria);
 	const { data } = useQuery({
 		queryKey: unifiedThreadOperationsListAllThreadsQueryKey({ query }),
 		queryFn: async () => {

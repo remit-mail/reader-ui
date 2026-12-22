@@ -263,7 +263,7 @@ export function CollectionList({
 	);
 	const isFirstSync = isBareEmpty && sync.syncing;
 
-	// Rows a request cannot narrow by, such as a date, can leave a page empty
+	// A token the request cannot carry, or spam held back, can leave a page empty
 	// while a later one matches, so an empty page keeps its way to the next.
 
 	const listState = isError
@@ -281,9 +281,16 @@ export function CollectionList({
 
 	const loadMore = useMemo(
 		() =>
-			hasNextPage
-				? { onClick: fetchNextPage, loading: isFetchingNextPage }
-				: undefined,
+			hasNextPage ? (
+				<button
+					type="button"
+					className="w-full py-3 text-sm text-muted hover:text-fg disabled:opacity-50"
+					onClick={() => fetchNextPage()}
+					disabled={isFetchingNextPage}
+				>
+					{isFetchingNextPage ? "Loading…" : "Load more"}
+				</button>
+			) : undefined,
 		[hasNextPage, fetchNextPage, isFetchingNextPage],
 	);
 
@@ -320,16 +327,7 @@ export function CollectionList({
 						/>
 					))}
 				</div>
-				{hasNextPage ? (
-					<button
-						type="button"
-						className="w-full py-3 text-sm text-muted hover:text-fg disabled:opacity-50"
-						onClick={() => fetchNextPage()}
-						disabled={isFetchingNextPage}
-					>
-						{isFetchingNextPage ? "Loading…" : "Load more"}
-					</button>
-				) : null}
+				{loadMore}
 			</div>
 		</div>
 	);

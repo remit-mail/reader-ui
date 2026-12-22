@@ -84,12 +84,21 @@ describe("collectionCriteria", () => {
 		assert.deepEqual(residualTypes("subject:invoice"), []);
 	});
 
-	test("keeps the tokens no parameter carries", () => {
-		assert.deepEqual(residualTypes("before:2026-01-01"), ["before"]);
+	// Applied after the rows are folded into conversations, a folder or a date
+	// would lose the match behind a newer message of the same conversation.
+	test("before: and after: travel as the instants they name", () => {
+		const { criteria, residual } = collectionCriteria(
+			STARRED,
+			NO_CHIPS,
+			tokensOf("after:2026-01-01 before:2026-02-01"),
+		);
+		assert.deepEqual(criteria, {
+			after: "2026-01-01T00:00:00.000Z",
+			before: "2026-02-01T00:00:00.000Z",
+		});
+		assert.deepEqual(residual, []);
 	});
 
-	// Applied after the rows are folded into conversations, a folder would lose
-	// the match behind a newer message of the same conversation elsewhere.
 	test("account: and in: travel as parameters", () => {
 		assert.deepEqual(criteriaOf("account:alice in:sent"), {
 			accountId: "acc_1",

@@ -236,13 +236,13 @@ describe("a Starred search reaches the whole collection (#1128, #1135)", () => {
 		);
 	});
 
-	it("keeps the next page in reach when a date leaves this one empty", async () => {
+	it("keeps the next page in reach when no row on this one matches", async () => {
 		const mounted = await mount(
 			(call) =>
 				paramsOf(call).get("continuationToken")
-					? { items: [{ ...match(50), sentDate: Date.UTC(2020, 0, 1) }] }
+					? { items: [{ ...match(50), subject: "Parcel 50 at the desk" }] }
 					: { items: FIRST_PAGE, continuationToken: "page-2" },
-			"before:2021-01-01",
+			"subject:parcel subject:desk",
 		);
 		const loadMore = () =>
 			[...mounted.queryAll("button")].find(

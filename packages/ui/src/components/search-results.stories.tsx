@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { Button } from "./button.js";
 import { SearchResults } from "./search-results.js";
 
 const meta: Meta<typeof SearchResults> = {
@@ -28,18 +29,13 @@ export default meta;
 
 type Story = StoryObj<typeof SearchResults>;
 
-export const MorePages: Story = {
-	args: { loadMore: { onClick: () => undefined, loading: false } },
-};
+const footer = (
+	<Button variant="ghost" size="sm">
+		Load more
+	</Button>
+);
 
-export const FetchingMore: Story = {
-	args: { loadMore: { onClick: () => undefined, loading: true } },
-};
+export const WithFooter: Story = { args: { footer } };
 
 /** A page can hold no match while a later one does. */
-export const NothingOnThisPage: Story = {
-	args: {
-		sections: [],
-		loadMore: { onClick: () => undefined, loading: false },
-	},
-};
+export const NothingOnThisPage: Story = { args: { sections: [], footer } };

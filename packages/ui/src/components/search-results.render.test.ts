@@ -35,7 +35,7 @@ describe("SearchResults", () => {
 			createElement(SearchResults, {
 				value: "invoice before:2026-01-01",
 				sections: [{ id: "results", label: "Results", results: [] }],
-				loadMore: { onClick: noop, loading: false },
+				footer: "Load more",
 			}),
 		);
 		assert.match(html, /Load more/);

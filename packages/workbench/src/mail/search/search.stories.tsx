@@ -247,6 +247,18 @@ export const PhoneInboxTakeover: Story = {
 	},
 };
 
+export const PhoneNamingSpam: Story = {
+	tags: ["!dev"],
+	args: { url: "/mail/inbox" },
+	globals: widePhone,
+	play: async () => {
+		await openPhoneSearch();
+		await userEvent.click(page().getByLabelText("Search mail"));
+		await userEvent.paste("invoice in:junk");
+		await expect(await shown("Overdue invoice, act now")).toBeVisible();
+	},
+};
+
 export const PhoneFolderTakeover: Story = {
 	tags: ["!dev"],
 	args: { url: `/mail/${inbox}` },

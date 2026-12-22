@@ -36,7 +36,6 @@ import {
 	type FilterSheetProps,
 	FilterToggle,
 	isConvertible,
-	type LoadMoreProps,
 	MakeFilterAction,
 	MobileSearchView,
 	makeFilterBlockedCopy,
@@ -125,8 +124,8 @@ export interface MailListHeaderProps {
 	 * unset and keeps the panel for every query.
 	 */
 	searchResultsInBody?: boolean;
-	/** Fetches the next page of matches, while there is one. */
-	loadMore?: LoadMoreProps;
+	/** The control for the next page of matches, while there is one. */
+	loadMore?: ReactNode;
 	/**
 	 * The Spam offer this view is making, if any: where "Go to Spam" lands and
 	 * how much of the search sits there, counted by the server over every junk
@@ -356,13 +355,27 @@ export function MailListHeader({
 	// rows rather than drop them.
 	const { scope } = useSearchScope(accounts);
 	const browsed = useBrowsedList();
-	const scopedMailboxId = routeMailboxId(browsed);
+	// The rows answer the committed query, so its `in:` names the folder.
+	const namedMailboxId = useMemo(
+		() =>
+			parseSearchTokens(searchQuery, { mailboxesByName }).tokens.find(
+				(token) => token.type === "in",
+			)?.mailboxId,
+		[searchQuery, mailboxesByName],
+	);
+	const scopedMailboxId = routeMailboxId(browsed) ?? namedMailboxId;
 	const scopedRole = scopedMailboxId
 		? resultFolderIndex.get(scopedMailboxId)?.role
 		: undefined;
 	const routeScope = useMemo(
-		() => resultsScopeForRoute(browsed, scope, scopedRole),
-		[browsed, scope, scopedRole],
+		() =>
+			resultsScopeForRoute(
+				browsed,
+				scope,
+				scopedRole,
+				namedMailboxId !== undefined,
+			),
+		[browsed, scope, scopedRole, namedMailboxId],
 	);
 
 	// The offer is made for the *committed* query, so that is the query it carries
@@ -460,7 +473,7 @@ export function MailListHeader({
 				onSelectResult={handleSelectInlineResult}
 				tokens={tokenChips}
 				scope={resultsScope}
-				loadMore={loadMore}
+				footer={loadMore}
 			/>
 		),
 		[
@@ -570,7 +583,7 @@ export function MailListHeader({
 							onSelectResult={handleSelectResult}
 							tokens={tokenChips}
 							scope={resultsScope}
-							loadMore={loadMore}
+							footer={loadMore}
 							suggest={searchSuggest}
 							suggestList={suggestList}
 						/>

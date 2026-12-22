@@ -150,8 +150,8 @@ export function useCollectionList(
 	const spamFolderIds = useJunkMailboxIds();
 	const matches = useMemo<ThreadRowData[]>(
 		() =>
-			// What is left is what no parameter can carry: `before:`, `after:`, a
-			// second value for one parameter, and a token the chips overruled.
+			// What is left is what no parameter can carry: a second value for one
+			// parameter, and a token the chips overruled.
 			dedupeByThread(threads)
 				.map((thread) => toThreadRowData(thread, spamFolderIds))
 				.filter((row) => matchesSearchTokens(row, residualTokens))
@@ -215,7 +215,7 @@ export function useCollectionList(
 	// An empty list has to say how much was looked at, and the answer comes off
 	// the request. Every chip, the free text and every carried token is a field
 	// on the row, so the server answered each over the whole collection; only a
-	// residual token, such as a date, saw the loaded pages.
+	// residual token saw the loaded pages.
 	//
 	// On Starred, `is:starred` is dropped: the token restates the collection
 	// rather than narrowing it.

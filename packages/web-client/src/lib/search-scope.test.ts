@@ -139,6 +139,18 @@ describe("resultsScopeForRoute", () => {
 		);
 	});
 
+	it("treats a search that names a folder as confined to it", () => {
+		assert.deepEqual(
+			resultsScopeForRoute(
+				browsing(MAIL_INBOX_ROUTE_ID),
+				{ kind: "global" },
+				"junk",
+				true,
+			),
+			{ kind: "folder", role: "junk" },
+		);
+	});
+
 	it("carries the mailbox's role so a Spam search shows its rows", () => {
 		assert.deepEqual(
 			resultsScopeForRoute(

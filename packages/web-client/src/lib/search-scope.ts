@@ -128,13 +128,17 @@ export function searchScopeForRoute(
  * `role` is the appointed role of the mailbox the route is on, which is what
  * makes a search scoped to Spam show its rows instead of dropping them. A
  * folder nobody appointed carries no role.
+ *
+ * `namesFolder` is a search that has no route scope but names a folder with
+ * `in:`. It is confined to that folder just as one from the folder's own route.
  */
 export function resultsScopeForRoute(
 	browsed: BrowsedList,
 	state: SearchScopeState,
 	role?: FolderRole,
+	namesFolder = false,
 ): ResultsScope {
-	if (state.kind === "global") return { kind: "global" };
+	if (state.kind === "global" && !namesFolder) return { kind: "global" };
 	if (browsed.list === "flagged" || browsed.list === "label")
 		return { kind: "collection" };
 	return { kind: "folder", ...(role ? { role } : {}) };
