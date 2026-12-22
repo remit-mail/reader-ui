@@ -521,7 +521,7 @@ function AgendaEmptyDays({
 					className="size-2 shrink-0 rounded-full bg-muted-foreground"
 				/>
 				<span className="truncate">
-					{formatSpan(booked)} booked in a calendar not shown
+					{formatSpan(booked)} booked, not shown here
 				</span>
 			</div>
 		) : (

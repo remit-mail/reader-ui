@@ -474,9 +474,7 @@ export const AgendaOfToday: Story = {
 		await expect(bar.getBoundingClientRect().right).toBe(
 			canvasElement.getBoundingClientRect().right,
 		);
-		await expect(
-			canvas.getByText("8h booked in a calendar not shown"),
-		).toBeVisible();
+		await expect(canvas.getByText("8h booked, not shown here")).toBeVisible();
 		await expect(row(/Nothing booked$/)).toBeVisible();
 		await userEvent.click(row(/27 days with nothing booked$/));
 		await expect(calls.onPickRange.mock.calls).toEqual([
