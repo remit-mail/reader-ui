@@ -293,15 +293,18 @@ export const PhoneSearchPastTheFirstPage: Story = {
 	globals: phone,
 	parameters: {
 		msw: {
-			handlers: mailHandlers(mailWorld({ threads: newsletterBacklog(14) }), {
-				pageSize: 5,
-			}),
+			handlers: mailHandlers(
+				mailWorld({ threads: [...world.threads, ...newsletterBacklog(14)] }),
+				{ pageSize: 5 },
+			),
 		},
 	},
 	play: async () => {
-		await rowOf("Issue 1: notes from the field");
+		await rowOf("Q3 planning");
 		await userEvent.click(page().getByRole("button", { name: "Search" }));
-		await userEvent.type(page().getByLabelText("Search mail"), "field");
+		await userEvent.click(page().getByLabelText("Search mail"));
+		await userEvent.paste("field");
+		await page().findByText(/^Issue 1:/, {}, routeLoad);
 		await userEvent.click(
 			await page().findByRole("button", { name: "Load more" }, routeLoad),
 		);

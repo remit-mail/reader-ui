@@ -182,7 +182,7 @@ export const NoMatches: Story = {
 	args: { url: "/mail/inbox?q=hedgehog" },
 	play: async () => {
 		await expect(
-			await page().findByText("No threads match these filters."),
+			await page().findByText("No messages match your search"),
 		).toBeVisible();
 	},
 };
