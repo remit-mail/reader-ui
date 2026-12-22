@@ -235,9 +235,12 @@ describe("the Storybook build published under a path prefix", () => {
 				`${origin}${prefix}/iframe.html?id=primitives-comboboxes--time-zone-chosen&viewMode=story`,
 			);
 			const zone = page.getByLabel("Time zone");
+			// After a tap the list opens a moment later, and typing waits for it.
+			const zones = page.getByRole("option");
 			const london = page.getByRole("option", { name: "Europe/London" });
 
 			await zone[press]();
+			await zones.first().waitFor();
 			await page.keyboard.type("lond");
 			await london.waitFor();
 			await page.keyboard.press("Tab");
@@ -246,6 +249,7 @@ describe("the Storybook build published under a path prefix", () => {
 
 			await zone[press]();
 			await zone[press]();
+			await zones.first().waitFor();
 			await page.keyboard.type("lond");
 			await london[press]();
 			await london.waitFor({ state: "hidden" });
