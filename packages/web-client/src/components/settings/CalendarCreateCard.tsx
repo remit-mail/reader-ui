@@ -7,12 +7,12 @@
  * comes back in the server's words where the button is.
  */
 import {
-	Banner,
 	Button,
 	Card,
 	CardContent,
 	CardHeader,
 	CardTitle,
+	FailureAlert,
 	Input,
 } from "@remit/ui";
 import { Plus } from "@remit/ui/icons";
@@ -129,10 +129,7 @@ export function CalendarCreateCard({
 					</p>
 
 					{problem !== "" && (
-						<Banner tone="danger" variant="soft">
-							<p className="font-medium">The calendar was not added.</p>
-							<p className="mt-0.5 break-words">{problem}</p>
-						</Banner>
+						<FailureAlert title="The calendar was not added." error={problem} />
 					)}
 
 					<Button type="submit" size="sm" disabled={isBusy || !ready}>

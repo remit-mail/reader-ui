@@ -1,6 +1,13 @@
 import { threadDetailOperationsListThreadMessagesOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import { EmptyState, ErrorState, MobileReadingPane } from "@remit/ui";
+import {
+	Empty,
+	EmptyHeader,
+	EmptyTitle,
+	FailureAlert,
+	MobileReadingPane,
+	Skeleton,
+} from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useKeyboardNavigation } from "../../hooks/useKeyboardNavigation";
@@ -63,20 +70,10 @@ interface ConversationViewProps {
 }
 
 const LoadingSkeleton = () => (
-	<div className="animate-pulse p-4">
-		<div className="h-6 bg-muted rounded-md w-3/4 mb-5" />
-		<div className="space-y-4">
-			{Array.from({ length: 2 }).map((_, i) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: list is static, no stable id
-				<div key={i} className="flex gap-3 py-3">
-					<div className="size-10 bg-muted rounded-full shrink-0" />
-					<div className="flex-1">
-						<div className="h-4 bg-muted rounded-md w-32 mb-2" />
-						<div className="h-3 bg-muted rounded-md w-48" />
-					</div>
-				</div>
-			))}
-		</div>
+	<div className="grid max-w-3xl gap-4 p-5">
+		<Skeleton className="h-6 w-2/3" />
+		<Skeleton className="h-10 w-1/2" />
+		<Skeleton className="h-24" />
 	</div>
 );
 
@@ -347,8 +344,9 @@ export const ConversationView = ({
 	// on screen, which is the shape of a broken button.
 	if (isError) {
 		return (
-			<div className="flex h-full items-center justify-center">
-				<ErrorState
+			<div className="p-4">
+				<FailureAlert
+					className="max-w-3xl"
 					title={
 						reply
 							? "Couldn't load this conversation, so there is nothing to answer"
@@ -367,15 +365,18 @@ export const ConversationView = ({
 	// failed to appear reads as a broken button.
 	if (messages.length === 0) {
 		return (
-			<div className="flex h-full items-center justify-center p-4">
+			<div className="h-full p-4">
 				{reply ? (
-					<ErrorState
-						variant="inline"
+					<FailureAlert
 						title="There is nothing here to answer"
 						error="This conversation has no messages left. Another mail client may have moved or deleted them."
 					/>
 				) : (
-					<EmptyState message="No messages in this thread" />
+					<Empty className="h-full">
+						<EmptyHeader>
+							<EmptyTitle>No messages in this thread</EmptyTitle>
+						</EmptyHeader>
+					</Empty>
 				)}
 			</div>
 		);
@@ -441,8 +442,7 @@ export const ConversationView = ({
 				<ConversationCompose surface={reply} />
 			) : (
 				<div className="border-b border-border bg-background p-4">
-					<ErrorState
-						variant="inline"
+					<FailureAlert
 						title="That is not a way to answer a message"
 						error={`"${reply.segment}" is not reply, reply-all or forward.`}
 					/>

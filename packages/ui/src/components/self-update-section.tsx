@@ -8,15 +8,21 @@ import {
 	LoaderCircle,
 	RotateCcw,
 	TriangleAlert,
+	X,
 } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Banner } from "./banner.js";
 import { Badge } from "./reui/badge.js";
 import {
 	formatRelativeCheck,
 	formatReleaseDate,
 	type SelfUpdateState,
 } from "./self-update.js";
+import {
+	Alert,
+	AlertAction,
+	AlertDescription,
+	AlertTitle,
+} from "./ui/alert.js";
 import { Button, buttonVariants } from "./ui/button.js";
 
 export interface SelfUpdateSectionProps {
@@ -296,25 +302,31 @@ export function SelfUpdateSection({
 			case "succeeded":
 				return (
 					<>
-						<Banner tone="success" onDismiss={onDismissResult}>
-							<div className="space-y-1">
-								<p className="font-semibold">
-									Updated to Remit {state.version}.
-								</p>
-								<p>
-									You were on {state.previousVersion}.{" "}
-									<a
-										href={state.releaseNotesUrl}
-										target="_blank"
-										rel="noopener noreferrer"
-										className="underline"
-									>
-										See what changed
-									</a>
-									.
-								</p>
-							</div>
-						</Banner>
+						<Alert role="status" className="*:[svg]:text-success">
+							<CircleCheck aria-hidden="true" />
+							<AlertTitle>Updated to Remit {state.version}.</AlertTitle>
+							<AlertDescription>
+								You were on {state.previousVersion}.{" "}
+								<a
+									href={state.releaseNotesUrl}
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									See what changed
+								</a>
+								.
+							</AlertDescription>
+							<AlertAction>
+								<Button
+									size="icon-sm"
+									variant="ghost"
+									aria-label="Dismiss"
+									onClick={onDismissResult}
+								>
+									<X />
+								</Button>
+							</AlertAction>
+						</Alert>
 						<SectionRow>
 							<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 								<div className="flex min-w-0 items-center gap-2">

@@ -1,5 +1,5 @@
 import {
-	ErrorState,
+	FailureAlert,
 	KeyboardShortcutsPanel,
 	useTriageKeyboard,
 } from "@remit/ui";
@@ -203,8 +203,9 @@ function MailLayout() {
 				<AppFrame>
 					{isConfigError ? (
 						<DesktopChrome topBar={<MailTopBar accounts={accounts} />}>
-							<div className="flex h-full items-center justify-center bg-background p-4">
-								<ErrorState
+							<div className="h-full bg-background p-4">
+								<FailureAlert
+									className="max-w-3xl"
 									title="Couldn't load your account"
 									error={configError}
 									onRetry={() => {

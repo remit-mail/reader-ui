@@ -18,11 +18,12 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import {
 	Button,
-	ErrorState,
+	FailureAlert,
 	Input,
 	Kbd,
 	SenderFlagRow,
 	SenderGroupSwitch,
+	Skeleton,
 } from "@remit/ui";
 import { Search, Star, X } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -104,8 +105,13 @@ function VipGroupPane({ query }: { query: string }) {
 
 	if (isPending) {
 		return (
-			<div className="px-3 py-3 text-dense text-faint animate-pulse">
-				Loading VIP suggestions…
+			<div
+				className="grid gap-2 px-3 py-3"
+				role="status"
+				aria-label="Loading VIP suggestions"
+			>
+				<Skeleton className="h-4 w-1/3" />
+				<Skeleton className="h-4 w-1/2" />
 			</div>
 		);
 	}
@@ -113,11 +119,7 @@ function VipGroupPane({ query }: { query: string }) {
 	if (isError) {
 		return (
 			<div className="px-3 py-3">
-				<ErrorState
-					variant="inline"
-					title="Couldn't load VIP suggestions"
-					error={error}
-				/>
+				<FailureAlert title="Couldn't load VIP suggestions" error={error} />
 			</div>
 		);
 	}
@@ -248,8 +250,13 @@ export function SearchGroupPane({
 
 	if (isPending) {
 		return (
-			<div className="px-3 py-3 text-dense text-faint animate-pulse">
-				Searching…
+			<div
+				className="grid gap-2 px-3 py-3"
+				role="status"
+				aria-label="Searching"
+			>
+				<Skeleton className="h-4 w-1/3" />
+				<Skeleton className="h-4 w-1/2" />
 			</div>
 		);
 	}
@@ -257,7 +264,7 @@ export function SearchGroupPane({
 	if (isError) {
 		return (
 			<div className="px-3 py-3">
-				<ErrorState variant="inline" title="Search failed" error={error} />
+				<FailureAlert title="Search failed" error={error} />
 			</div>
 		);
 	}

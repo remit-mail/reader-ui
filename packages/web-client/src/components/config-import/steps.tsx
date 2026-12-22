@@ -7,13 +7,25 @@
  * against the same components the app runs.
  */
 
-import { Badge, Banner, Button, CheckRow, type WizardStep } from "@remit/ui";
 import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
+	Badge,
+	Button,
+	CheckRow,
+	FailureAlert,
+	type WizardStep,
+} from "@remit/ui";
+import {
+	CircleCheck,
 	FileBraces,
 	FolderClock,
 	Inbox,
+	Info,
 	KeyRound,
 	LoaderCircle,
+	TriangleAlert,
 	Upload,
 } from "@remit/ui/icons";
 import type { DragEvent, ReactNode } from "react";
@@ -120,8 +132,7 @@ export function StepChooseFile({
 			<div className="space-y-4">
 				{failure && (
 					<div className="space-y-2">
-						<Banner tone="danger">{failure.title}</Banner>
-						<p className="text-dense text-foreground">{failure.explanation}</p>
+						<FailureAlert title={failure.title} error={failure.explanation} />
 						<p className="text-dense text-muted-foreground">{failure.fix}</p>
 						<RawError>{failure.raw}</RawError>
 					</div>
@@ -309,10 +320,14 @@ export function StepDryRunReport({
 			<div className="space-y-5">
 				<VerdictSummary sections={sections} />
 				{held > 0 && (
-					<Banner tone="warning">
-						{held} entries will not be imported. Each says why below — read them
-						before you continue, because nothing here retries on its own.
-					</Banner>
+					<Alert className="*:[svg]:text-warning">
+						<TriangleAlert aria-hidden="true" />
+						<AlertTitle>{held} entries will not be imported.</AlertTitle>
+						<AlertDescription>
+							Each says why below — read them before you continue, because
+							nothing here retries on its own.
+						</AlertDescription>
+					</Alert>
 				)}
 				{warnings.length > 0 && (
 					<ul className="space-y-1 text-xs text-warning">
@@ -456,13 +471,12 @@ export function StepCredentialsOverview({
 			}
 		>
 			<div className="space-y-4">
-				{error && <Banner tone="danger">{error}</Banner>}
+				{error && <FailureAlert title={error} />}
 				{outstanding > 0 && (
-					<Banner tone="danger">
-						{outstanding} of {accounts.length} accounts cannot sync yet. They
-						stay listed in Settings, marked like this, until you sign in — no
-						mail arrives for them in the meantime.
-					</Banner>
+					<FailureAlert
+						title={`${outstanding} of ${accounts.length} accounts cannot sync yet.`}
+						error="They stay listed in Settings, marked like this, until you sign in — no mail arrives for them in the meantime."
+					/>
 				)}
 				<AccountCredentialsList
 					accounts={accounts}
@@ -508,12 +522,15 @@ export function StepAccountReconnectMicrosoft({
 			}
 		>
 			<div className="space-y-4">
-				{error && <Banner tone="danger">{error}</Banner>}
-				<Banner tone="info">
-					A config file never carries an OAuth token — one only works for the
-					instance it was granted to. Signing in here mints a fresh one for this
-					instance.
-				</Banner>
+				{error && <FailureAlert title={error} />}
+				<Alert role="status">
+					<Info aria-hidden="true" />
+					<AlertDescription>
+						A config file never carries an OAuth token — one only works for the
+						instance it was granted to. Signing in here mints a fresh one for
+						this instance.
+					</AlertDescription>
+				</Alert>
 				<div className="rounded-md border border-border px-3 py-2.5">
 					<p className="text-dense text-foreground">{account.displayName}</p>
 					<p className="mt-0.5 text-xs text-faint">
@@ -556,13 +573,18 @@ export function StepPendingFolders({
 			<div className="space-y-4">
 				{folders.length > 0 ? (
 					<>
-						<Banner tone="warning">
-							{folders.length} settings are imported but switched off. Reader
-							creates each missing folder on the mail server the next time the
-							account syncs, and turns the setting on once the server confirms
-							it. A rule whose folder cannot be created stays off, and Settings
-							→ Filters says why.
-						</Banner>
+						<Alert className="*:[svg]:text-warning">
+							<TriangleAlert aria-hidden="true" />
+							<AlertTitle>
+								{folders.length} settings are imported but switched off.
+							</AlertTitle>
+							<AlertDescription>
+								Reader creates each missing folder on the mail server the next
+								time the account syncs, and turns the setting on once the server
+								confirms it. A rule whose folder cannot be created stays off,
+								and Settings → Filters says why.
+							</AlertDescription>
+						</Alert>
 						<div className="flex items-center gap-2 text-xs text-muted-foreground">
 							<FolderClock className="size-4" />
 							Folder discovery runs with every sync of the account.
@@ -579,10 +601,13 @@ export function StepPendingFolders({
 						</div>
 					</>
 				) : (
-					<Banner tone="success">
-						Every account, rule, label and sender in the file is live on this
-						instance.
-					</Banner>
+					<Alert role="status" className="*:[svg]:text-success">
+						<CircleCheck aria-hidden="true" />
+						<AlertDescription>
+							Every account, rule, label and sender in the file is live on this
+							instance.
+						</AlertDescription>
+					</Alert>
 				)}
 			</div>
 		</FlowStep>
@@ -609,7 +634,7 @@ export function StepFileRejected({
 			}
 		>
 			<div className="space-y-3">
-				<Banner tone="danger">{failure.explanation}</Banner>
+				<FailureAlert title={failure.explanation} />
 				<p className="text-dense text-foreground">{failure.fix}</p>
 				<RawError>{failure.raw}</RawError>
 			</div>
@@ -675,7 +700,7 @@ export function StepPartialImport({
 			}
 		>
 			<div className="space-y-4">
-				<Banner tone="danger">{message}</Banner>
+				<FailureAlert title={message} />
 				<p className="text-dense text-muted-foreground">
 					Retrying is safe: an import folds into what is already here rather
 					than replacing it, so what landed is recognised and left alone.

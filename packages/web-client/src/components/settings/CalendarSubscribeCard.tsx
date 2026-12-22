@@ -6,13 +6,12 @@
  * refusal here means nothing was added, and the banner says so in those words.
  */
 import {
-	Banner,
 	Button,
 	Card,
 	CardContent,
 	CardHeader,
 	CardTitle,
-	formatErrorMessage,
+	FailureAlert,
 	Input,
 } from "@remit/ui";
 import { CalendarPlus } from "@remit/ui/icons";
@@ -106,10 +105,7 @@ export function CalendarSubscribeCard({
 						{isBusy ? "Subscribing…" : "Subscribe"}
 					</Button>
 					{error !== undefined && error !== null && (
-						<Banner tone="danger" variant="soft">
-							<p className="font-medium">The calendar was not added.</p>
-							<p className="mt-0.5 break-words">{formatErrorMessage(error)}</p>
-						</Banner>
+						<FailureAlert title="The calendar was not added." error={error} />
 					)}
 				</form>
 			</CardContent>

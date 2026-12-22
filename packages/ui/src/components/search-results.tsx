@@ -7,6 +7,7 @@ import type { ResultCount } from "./list-result-header.js";
 import { type SearchResult, SearchResultRow } from "./search-result-row.js";
 import { SearchTokenChips } from "./search-token-chip.js";
 import { SpamResultsOffer } from "./spam-results-offer.js";
+import { Skeleton } from "./ui/skeleton.js";
 
 /** Rows shown before the "Show N more" expander kicks in. */
 const SECTION_ROW_CAP = 6;
@@ -323,9 +324,9 @@ export function SearchResults({
 				<div className="flex flex-col gap-3 px-3 py-4">
 					{[0, 1, 2, 3].map((row) => (
 						<div key={row} className="flex flex-col gap-1.5">
-							<div className="h-3 w-1/3 animate-pulse rounded-md bg-muted" />
-							<div className="h-3 w-2/3 animate-pulse rounded-md bg-muted" />
-							<div className="h-2.5 w-1/2 animate-pulse rounded-md bg-muted" />
+							<Skeleton className="h-3 w-1/3" />
+							<Skeleton className="h-3 w-2/3" />
+							<Skeleton className="h-2.5 w-1/2" />
 						</div>
 					))}
 				</div>

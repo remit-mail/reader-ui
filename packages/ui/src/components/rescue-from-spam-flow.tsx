@@ -1,8 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { CircleCheck, CircleQuestionMark } from "../icons.js";
+import { CircleCheck, CircleQuestionMark, Info } from "../icons.js";
 import { stepsAround } from "../lib/flow-steps.js";
 import { useOverlayScope } from "../lib/overlay-scope.js";
-import { Banner } from "./banner.js";
 import { type FolderTreeNode, FolderTreePicker } from "./folder-tree-picker.js";
 import type { RescueCandidate } from "./rescue-candidate-row.js";
 import {
@@ -11,6 +10,7 @@ import {
 	RescueSenderGroupRow,
 } from "./rescue-sender-group.js";
 import { Wizard, type WizardStep } from "./shell/Wizard.js";
+import { Alert, AlertDescription } from "./ui/alert.js";
 import { Button } from "./ui/button.js";
 import { WizardOverlay } from "./wizard-overlay.js";
 
@@ -62,14 +62,15 @@ const folderLabel = (folders: FolderTreeNode[], id: string): string =>
 
 function ExplainWhy() {
 	return (
-		<Banner tone="info" variant="soft">
-			<p className="text-xs text-muted-foreground">
+		<Alert role="status">
+			<Info aria-hidden="true" />
+			<AlertDescription>
 				We list a message here only when we can confirm the sender is who they
 				say — usually someone you've emailed before, write to often, or a
 				service that consistently checks out. We never guess from words in the
 				subject. Anything we can't confirm stays in Spam.
-			</p>
-		</Banner>
+			</AlertDescription>
+		</Alert>
 	);
 }
 

@@ -30,10 +30,13 @@ import {
 	ACCOUNT_SERVICE_ROWS,
 	type AccountService,
 	AccountServiceChoice,
-	Banner,
+	Alert,
+	AlertDescription,
+	AlertTitle,
 	Button,
 	CheckRow,
 	ConnectorTile,
+	FailureAlert,
 	FieldLabel,
 	Input,
 	Kbd,
@@ -47,6 +50,7 @@ import {
 	AtSign,
 	FileBraces,
 	Inbox,
+	Info,
 	LoaderCircle,
 	Mail,
 	Server,
@@ -451,12 +455,16 @@ export function StepMicrosoftEmail({
 					</p>
 				</div>
 				{awaitingReturn && (
-					<Banner tone="info">
-						Waiting for Microsoft. Finish signing in — this window carries on
-						the moment the account is connected, wherever you finished.
-					</Banner>
+					<Alert role="status">
+						<Info aria-hidden="true" />
+						<AlertTitle>Waiting for Microsoft</AlertTitle>
+						<AlertDescription>
+							Finish signing in — this window carries on the moment the account
+							is connected, wherever you finished.
+						</AlertDescription>
+					</Alert>
 				)}
-				{error && <Banner tone="danger">{error}</Banner>}
+				{error && <FailureAlert title={error} />}
 			</div>
 		</FlowStep>
 	);
@@ -499,10 +507,10 @@ export function StepMicrosoftGranted({
 					</>
 				}
 			>
-				<Banner tone="danger">
-					Couldn't load the account Microsoft just connected. Check your
-					connection and retry, or open Settings › Accounts to see it.
-				</Banner>
+				<FailureAlert
+					title="Couldn't load the account Microsoft just connected."
+					error="Check your connection and retry, or open Settings › Accounts to see it."
+				/>
 			</FlowStep>
 		);
 	}
@@ -535,10 +543,10 @@ export function StepMicrosoftGranted({
 					</>
 				}
 			>
-				<Banner tone="danger">
-					This instance holds no account from that sign-in. Sign in with
-					Microsoft again to connect it.
-				</Banner>
+				<FailureAlert
+					title="This instance holds no account from that sign-in."
+					error="Sign in with Microsoft again to connect it."
+				/>
 			</FlowStep>
 		);
 	}
@@ -715,7 +723,7 @@ function StepAddress({
 				)}
 				{error && !discovering && (
 					<div className="mt-3">
-						<Banner tone="danger">{error}</Banner>
+						<FailureAlert title={error} />
 					</div>
 				)}
 			</div>
@@ -820,7 +828,7 @@ export function StepServers({
 			}
 		>
 			<div className="space-y-5">
-				{error && <Banner tone="danger">{error}</Banner>}
+				{error && <FailureAlert title={error} />}
 				<div>
 					<FieldLabel htmlFor="provider-select">Provider</FieldLabel>
 					<Select
