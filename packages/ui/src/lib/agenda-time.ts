@@ -1,17 +1,11 @@
 /**
- * The arithmetic the agenda needs and a grid does not.
+ * Dates, spans and free time.
  *
- * A time grid renders empty hours and lets the reader find the gaps. A list has
- * to name them, so free time here is computed rather than left as whitespace:
- * the stretches inside a day, the runs of days with nothing on them at all, and
- * the answer to "what is the next thing". Every function is pure and reads its
- * clock from a parameter, so a story and a test give the same answer.
+ * Every function is pure and reads its clock from a parameter, so a story and a
+ * test give the same answer.
  */
 import { Temporal } from "temporal-polyfill";
-import type {
-	CalendarDay,
-	CalendarEventData,
-} from "../components/calendar-types.js";
+import type { CalendarEventData } from "../components/calendar-types.js";
 
 /** The window a free stretch is measured inside. Nobody wants "free 02:00–07:00". */
 export const DAY_START_MINUTE = 8 * 60;
@@ -19,10 +13,6 @@ export const DAY_END_MINUTE = 22 * 60;
 
 /** Under this a gap is the walk between two rooms, not free time. */
 export const FREE_MINUTES = 90;
-
-export function minuteOfDay(iso: string): number {
-	return Number(iso.slice(11, 13)) * 60 + Number(iso.slice(14, 16));
-}
 
 export function formatMinute(minute: number): string {
 	const clamped = Math.max(0, Math.min(24 * 60, Math.round(minute)));
@@ -68,147 +58,6 @@ export function datesBetween(from: string, to: string): string[] {
 	return dates;
 }
 
-export function monthLabel(date: string): string {
-	const [year, month, day] = date.split("-").map(Number);
-	return new Date(year, month - 1, day).toLocaleDateString("en-GB", {
-		month: "long",
-		year: "numeric",
-	});
-}
-
-/** "Thu 11 Jun". */
-export function formatShortDay(date: string): string {
-	const [year, month, day] = date.split("-").map(Number);
-	return new Date(year, month - 1, day).toLocaleDateString("en-GB", {
-		weekday: "short",
-		day: "numeric",
-		month: "short",
-	});
-}
-
-export function weekdayLongLabel(date: string): string {
-	const [year, month, day] = date.split("-").map(Number);
-	return new Date(year, month - 1, day).toLocaleDateString("en-GB", {
-		weekday: "long",
-	});
-}
-
-/** "Sat 20 – Thu 25 June", collapsing the month when both ends share one. */
-export function formatRunLabel(from: string, to: string): string {
-	const [fromYear, fromMonth, fromDay] = from.split("-").map(Number);
-	const [toYear, toMonth, toDay] = to.split("-").map(Number);
-	const first = new Date(fromYear, fromMonth - 1, fromDay);
-	const last = new Date(toYear, toMonth - 1, toDay);
-	const opening = first.toLocaleDateString("en-GB", {
-		weekday: "short",
-		day: "numeric",
-		...(fromMonth === toMonth ? {} : { month: "short" }),
-	});
-	const closing = last.toLocaleDateString("en-GB", {
-		weekday: "short",
-		day: "numeric",
-		month: "short",
-	});
-	return `${opening} – ${closing}`;
-}
-
-export function weekdayShortLabel(date: string): string {
-	const [year, month, day] = date.split("-").map(Number);
-	return new Date(year, month - 1, day).toLocaleDateString("en-GB", {
-		weekday: "short",
-	});
-}
-
-function instantOf(iso: string): number {
-	return new Date(iso).getTime();
-}
-
-/** An all-day range ends on the morning after its last day. */
-function coversDay(event: CalendarEventData, date: string): boolean {
-	if (!event.allDay) return event.start.slice(0, 10) === date;
-	return date >= event.start.slice(0, 10) && date < event.end.slice(0, 10);
-}
-
-function overlaps(a: CalendarEventData, b: CalendarEventData): boolean {
-	return (
-		instantOf(a.start) < instantOf(b.end) &&
-		instantOf(b.start) < instantOf(a.end)
-	);
-}
-
-/** Clock time covered by at least one of these, counted once. */
-export function busyMinutesOf(timed: readonly CalendarEventData[]): number {
-	const spans = timed
-		.map((event) => [instantOf(event.start), instantOf(event.end)] as const)
-		.sort((a, b) => a[0] - b[0]);
-	let covered = 0;
-	let openFrom = 0;
-	let openTo = 0;
-	for (const [from, to] of spans) {
-		if (from > openTo) {
-			covered += openTo - openFrom;
-			openFrom = from;
-			openTo = to;
-			continue;
-		}
-		openTo = Math.max(openTo, to);
-	}
-	covered += openTo - openFrom;
-	return Math.round(covered / 60_000);
-}
-
-/** Every event that runs into another, grouped around the one it collides with. */
-export function conflictsOf(timed: readonly CalendarEventData[]): string[][] {
-	const groups: string[][] = [];
-	for (const anchor of timed) {
-		const group = timed
-			.filter((other) => other.id === anchor.id || overlaps(anchor, other))
-			.map((event) => event.id)
-			.sort();
-		if (group.length < 2) continue;
-		const key = group.join("|");
-		if (!groups.some((existing) => existing.join("|") === key))
-			groups.push(group);
-	}
-	return groups.filter(
-		(group) =>
-			!groups.some(
-				(other) => other !== group && group.every((id) => other.includes(id)),
-			),
-	);
-}
-
-/** One day assembled out of a flat event list — the shape every surface takes. */
-export function buildCalendarDay(
-	date: string,
-	events: readonly CalendarEventData[],
-	today: string,
-): CalendarDay {
-	const onDay = events.filter((event) => coversDay(event, date));
-	const timed = onDay
-		.filter((event) => !event.allDay)
-		.sort((a, b) => instantOf(a.start) - instantOf(b.start));
-	return {
-		date,
-		weekdayLabel: weekdayShortLabel(date),
-		dayNumber: Number(date.slice(8)),
-		isToday: date === today,
-		timed,
-		allDay: onDay.filter((event) => event.allDay),
-		busyMinutes: busyMinutesOf(timed),
-		conflicts: conflictsOf(timed),
-	};
-}
-
-export function isEmptyDay(day: CalendarDay): boolean {
-	return day.timed.length === 0 && day.allDay.length === 0;
-}
-
-/** Nothing on the clock, whatever banners the day carries. */
-export function isClearDay(day: CalendarDay): boolean {
-	return day.timed.length === 0;
-}
-
 export interface FreeStretch {
 	date: string;
 	startMinute: number;
@@ -221,20 +70,6 @@ export interface FreeStretch {
 export interface BusySpan {
 	from: number;
 	to: number;
-}
-
-/**
- * The minutes of the day that are actually covered. Four meetings stacked on
- * each other take one hour off a day, not four, and every summary in this
- * option is measured off that rather than off a row count.
- */
-export function busySpansOn(day: CalendarDay): BusySpan[] {
-	return mergeBusySpans(
-		day.timed.map((event) => ({
-			from: minuteOfDay(event.start),
-			to: minuteOfDay(event.end),
-		})),
-	);
 }
 
 /**
@@ -274,7 +109,7 @@ function insideWindow(minute: number): number {
  * Spans rather than a day, because busy time is not always drawn: a calendar
  * the reader has unticked, and every calendar the server merges into
  * `/calendar-free-busy`, still take hours out of a Thursday. One rule answers
- * "when am I free" wherever the busy time was measured, so the strip and the
+ * "when am I free" wherever the busy time was measured, so the list and the
  * server cannot disagree about the same afternoon.
  *
  * The spans are put in order and joined here rather than being required that
@@ -324,14 +159,6 @@ export function freeStretchesFromSpans(
 			wholeDay: false,
 		});
 	return stretches;
-}
-
-/** The free time left by the events on a day, which is the same rule. */
-export function freeStretchesOn(
-	day: CalendarDay,
-	minMinutes = FREE_MINUTES,
-): FreeStretch[] {
-	return freeStretchesFromSpans(day.date, busySpansOn(day), minMinutes);
 }
 
 export interface ClashOptions {
@@ -408,137 +235,4 @@ export function clashesWith(
 		if (ignoreIds.includes(item.id)) return false;
 		return Date.parse(item.start) < to && from < Date.parse(item.end);
 	});
-}
-
-/**
- * One entry in the strip. A day with something on it stands alone; a run of
- * days with nothing at all becomes a single line, because six empty screens is
- * a worse answer to "am I free" than one sentence saying so.
- */
-export type AgendaRow =
-	| { kind: "day"; key: string; day: CalendarDay }
-	| { kind: "run"; key: string; from: string; to: string; days: number };
-
-export function buildAgendaRows(
-	days: CalendarDay[],
-	keep: readonly string[],
-): AgendaRow[] {
-	const rows: AgendaRow[] = [];
-	let run: CalendarDay[] = [];
-
-	const flush = () => {
-		if (run.length === 0) return;
-		if (run.length === 1)
-			rows.push({ kind: "day", key: run[0].date, day: run[0] });
-		else
-			rows.push({
-				kind: "run",
-				key: `run_${run[0].date}`,
-				from: run[0].date,
-				to: run[run.length - 1].date,
-				days: run.length,
-			});
-		run = [];
-	};
-
-	for (const day of days) {
-		if (isEmptyDay(day) && !keep.includes(day.date)) {
-			run.push(day);
-			continue;
-		}
-		flush();
-		rows.push({ kind: "day", key: day.date, day });
-	}
-	flush();
-	return rows;
-}
-
-/** Events that run into each other, grouped; everything else on its own. */
-export function groupOverlapping(
-	timed: CalendarEventData[],
-): CalendarEventData[][] {
-	const groups: CalendarEventData[][] = [];
-	for (const event of timed) {
-		const group = groups[groups.length - 1];
-		const reach = group
-			? Math.max(...group.map((member) => Date.parse(member.end)))
-			: 0;
-		if (group && Date.parse(event.start) < reach) {
-			group.push(event);
-			continue;
-		}
-		groups.push([event]);
-	}
-	return groups;
-}
-
-export interface NextUp {
-	/** Happening at `nowIso`. */
-	running: CalendarEventData[];
-	next: CalendarEventData | undefined;
-	minutesUntilNext: number;
-	after: CalendarEventData | undefined;
-	/** Still to come today, counting what is running. */
-	restOfDay: number;
-	/** The first stretch worth calling free, clipped to start no earlier than now. */
-	free: FreeStretch | undefined;
-}
-
-export function readNextUp(days: CalendarDay[], nowIso: string): NextUp {
-	const now = Date.parse(nowIso);
-	const today = nowIso.slice(0, 10);
-	const timed = days
-		.flatMap((day) => day.timed)
-		.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
-
-	const running = timed.filter(
-		(event) => Date.parse(event.start) <= now && Date.parse(event.end) > now,
-	);
-	const ahead = timed.filter((event) => Date.parse(event.start) > now);
-	const next = ahead[0];
-	const restOfDay =
-		running.filter((event) => event.start.slice(0, 10) === today).length +
-		ahead.filter((event) => event.start.slice(0, 10) === today).length;
-
-	return {
-		running,
-		next,
-		minutesUntilNext: next
-			? Math.round((Date.parse(next.start) - now) / 60_000)
-			: 0,
-		after: ahead[1],
-		restOfDay,
-		free: freeAhead(days, nowIso, 1)[0],
-	};
-}
-
-/** The next free stretches across the strip, in order, starting from now. */
-export function freeAhead(
-	days: CalendarDay[],
-	nowIso: string,
-	limit: number,
-): FreeStretch[] {
-	const today = nowIso.slice(0, 10);
-	const nowMinute = minuteOfDay(nowIso);
-	const found: FreeStretch[] = [];
-
-	for (const day of days) {
-		if (day.date < today) continue;
-		for (const stretch of freeStretchesOn(day)) {
-			if (day.date > today) {
-				found.push(stretch);
-			} else {
-				const from = Math.max(stretch.startMinute, nowMinute);
-				if (stretch.endMinute - from < FREE_MINUTES) continue;
-				found.push({
-					...stretch,
-					startMinute: from,
-					minutes: stretch.endMinute - from,
-					wholeDay: stretch.wholeDay && from === stretch.startMinute,
-				});
-			}
-			if (found.length === limit) return found;
-		}
-	}
-	return found;
 }

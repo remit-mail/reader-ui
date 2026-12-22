@@ -353,7 +353,6 @@ export function IntelligenceCalendar({
 									timeText={entry.timeText}
 									color={entry.color}
 									layout="row"
-									density="compact"
 									rsvp={entry.event.myRsvp}
 									status={entry.event.status}
 									hasThread={entry.event.threadId !== ""}

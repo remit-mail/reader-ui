@@ -1,7 +1,7 @@
 /**
  * Busy time over a window, merged across every calendar the account holds.
  *
- * Not the same question as "what is on the strip". A calendar the reader has
+ * Not the same question as "what is on the list". A calendar the reader has
  * unticked still takes their Thursday afternoon, so "am I free" is answered off
  * this and never off the rows on screen. The server does the merging, so two
  * overlapping meetings in two calendars are one span here, and an event marked

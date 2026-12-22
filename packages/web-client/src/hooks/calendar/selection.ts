@@ -2,7 +2,7 @@
  * Which calendars a surface is drawing, and how their occurrences become rows.
  *
  * Both readings of the calendar ask this and neither may answer it its own way:
- * the grid reads one window and the strip reads many, but "which calendars did
+ * the grid reads one window and the agenda reads many, but "which calendars did
  * the address tick, and what does an occurrence look like once drawn" has one
  * answer, and a second copy of it drifts into the two surfaces disagreeing
  * about the same day.
@@ -81,7 +81,7 @@ export function useCalendarSelection(
 
 /**
  * Occurrences as rows: the ones on a calendar being drawn, on the device's
- * clock, which is the one the grid, the strip and the free time all read. Each
+ * clock, which is the one the grid, the agenda and the free time all read. Each
  * row still carries its collection's zone, unzoned where the collection names
  * none, because that is the zone a write anchors the event in.
  */

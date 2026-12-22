@@ -7,8 +7,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	calendarSearchSchema,
-	calendarViewMountsAgenda,
-	calendarViewMountsGrid,
 	calendarViews,
 	canonicalCalendarParams,
 	DEFAULT_CALENDAR_VIEW,
@@ -84,42 +82,11 @@ describe("canonicalCalendarParams", () => {
 	});
 });
 
-describe("calendarViewMountsGrid", () => {
-	it("draws the month, the week and the day", () => {
-		assert.equal(calendarViewMountsGrid("month"), true);
-		assert.equal(calendarViewMountsGrid("week"), true);
-		assert.equal(calendarViewMountsGrid("day"), true);
-	});
-
-	it("leaves the agenda to the strip and the year to a later stage", () => {
-		assert.equal(calendarViewMountsGrid("year"), false);
-		assert.equal(calendarViewMountsGrid("agenda"), false);
-	});
-});
-
-describe("calendarViewMountsAgenda", () => {
-	it("draws the strip at one zoom and at no other", () => {
-		for (const view of calendarViews) {
-			assert.equal(calendarViewMountsAgenda(view), view === "agenda");
-		}
-	});
-
-	it("never draws the same zoom as the grid", () => {
-		for (const view of calendarViews) {
-			assert.equal(
-				calendarViewMountsAgenda(view) && calendarViewMountsGrid(view),
-				false,
-				`${view} claimed two surfaces`,
-			);
-		}
-	});
-});
-
 describe("stepCalendarDate", () => {
 	it("steps a screenful in the view's own unit", () => {
 		assert.equal(stepCalendarDate("2026-06-10", "day", 1), "2026-06-11");
 		assert.equal(stepCalendarDate("2026-06-10", "week", 1), "2026-06-17");
-		assert.equal(stepCalendarDate("2026-06-10", "agenda", 1), "2026-06-17");
+		assert.equal(stepCalendarDate("2026-06-10", "agenda", 1), "2026-07-10");
 		assert.equal(stepCalendarDate("2026-06-10", "month", 1), "2026-07-10");
 		assert.equal(stepCalendarDate("2026-06-10", "year", 1), "2027-06-10");
 	});
