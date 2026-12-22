@@ -67,12 +67,13 @@ export const bulkRunReport = ({
 			failedIds: [],
 		};
 	}
+	const applied = outcome.done - outcome.refused;
 	if (!outcome.cancelled && outcome.error === undefined) {
 		return {
 			state: "backApplyComplete",
 			matched: Math.max(matched, outcome.done),
-			applied: outcome.done,
-			failed: 0,
+			applied,
+			failed: outcome.refused,
 			failedIds: [],
 		};
 	}
@@ -92,7 +93,7 @@ export const bulkRunReport = ({
 	return {
 		state: "runStopped",
 		matched: Math.max(matched, outcome.done),
-		applied: outcome.done,
+		applied,
 		failed: unreached,
 		failedIds: outcome.failedIds,
 	};
