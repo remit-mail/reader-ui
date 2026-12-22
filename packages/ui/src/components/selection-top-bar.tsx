@@ -143,7 +143,7 @@ function SelectAllToggle({
 			indeterminate={selectAll.indeterminate}
 			onChange={selectAll.onChange}
 			label={
-				<span className="font-medium text-primary">
+				<span className="sr-only font-medium text-primary @xs:not-sr-only">
 					{selectAll.checked && selecting ? "Deselect all" : "Select all"}
 				</span>
 			}
@@ -217,7 +217,7 @@ export function SelectionTopBar({
 		});
 	}
 	return (
-		<header data-selection-bar="" className="flex shrink-0 flex-col">
+		<header data-selection-bar="" className="@container flex shrink-0 flex-col">
 			<div
 				data-selection-bar-row="actions"
 				className="flex h-10 items-center gap-1 px-3 md:px-4"

@@ -178,13 +178,13 @@ export function AppSidebar({
 				</div>
 				<nav
 					aria-label="Apps"
-					className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto"
+					className="grid min-h-0 flex-1 grid-cols-1 content-start gap-4 overflow-y-auto"
 				>
 					{items.map((item) => {
 						const Icon = APP_ICONS[item.id];
 						const current = item.id === active;
 						return (
-							<div key={item.id} className="grid min-w-0 gap-1">
+							<div key={item.id} className="grid min-w-0 grid-cols-1 gap-1">
 								<SidebarItem
 									icon={<Icon aria-hidden="true" />}
 									label={item.label}

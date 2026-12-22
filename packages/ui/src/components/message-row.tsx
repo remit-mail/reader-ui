@@ -199,7 +199,7 @@ export function ComfortableRowTextContent({
 }) {
 	const unread = !thread.isRead;
 	return (
-		<span className="min-w-0 flex-1">
+		<span className="@container min-w-0 flex-1">
 			<span className="flex items-baseline justify-between gap-2">
 				<span
 					className={cn(
@@ -251,7 +251,8 @@ export function ComfortableRowTextContent({
 				{thread.category && thread.category !== "personal" && (
 					<Badge
 						variant={categoryVariant[thread.category]}
-						className="shrink-0"
+						// A narrow row has room for the spam mark or the category, not both.
+						className={cn(thread.spam && "hidden @3xs:inline-flex")}
 					>
 						{getCategoryLabel(thread.category)}
 					</Badge>
