@@ -340,17 +340,15 @@ export function AgendaFlow({
 			onScroll={handleScroll}
 			data-testid="agenda-strip"
 			className={cn(
-				"relative min-h-0 flex-1 overflow-y-auto bg-surface",
+				"relative min-h-0 flex-1 overflow-y-auto bg-card",
 				className,
 			)}
 		>
-			<div className="sticky top-0 z-20 flex h-8 items-center gap-2 border-b border-line bg-surface/95 px-row-inset backdrop-blur">
-				<span className="text-xs font-semibold text-fg">
+			<div className="sticky top-0 z-20 flex h-8 items-center gap-2 border-b border-border bg-card/95 px-row-inset backdrop-blur">
+				<span className="text-xs font-semibold text-foreground">
 					{weekdayLongLabel(visibleDate)}
 				</span>
-				<span className="text-xs text-fg-subtle">
-					{monthLabel(visibleDate)}
-				</span>
+				<span className="text-xs text-faint">{monthLabel(visibleDate)}</span>
 				{visibleDate === today && (
 					<span className="rounded-full tint [--c:var(--fabric-primary)] px-1.5 text-2xs font-medium">
 						Today
@@ -423,7 +421,7 @@ function CapEdge({
 			onClick={onLoad}
 			data-testid={testId}
 			className={cn(
-				"flex w-full items-center justify-center gap-2 border-y border-dashed border-line bg-surface-sunken px-row-inset text-xs font-medium text-fg-muted outline-none transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring",
+				"flex w-full items-center justify-center gap-2 border-y border-dashed border-border bg-muted px-row-inset text-xs font-medium text-muted-foreground outline-none transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring",
 				touch ? "min-h-14 py-3" : "py-2",
 			)}
 		>
@@ -553,18 +551,18 @@ function EmptyRun({
 				})
 			}
 			className={cn(
-				"flex w-full items-center gap-3 border-y border-dashed border-line bg-surface-sunken px-row-inset text-left outline-none transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-ring",
+				"flex w-full items-center gap-3 border-y border-dashed border-border bg-muted px-row-inset text-left outline-none transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-ring",
 				touch ? "min-h-14 py-3" : "py-2",
 			)}
 		>
 			<CalendarOff className="size-4 shrink-0 text-primary" />
-			<span className="text-sm font-medium text-fg">
+			<span className="text-sm font-medium text-foreground">
 				{formatRunLabel(from, to)}
 			</span>
-			<span className="text-xs text-fg-muted">
+			<span className="text-xs text-muted-foreground">
 				{days} days with nothing booked
 			</span>
-			<span className="ml-auto shrink-0 text-2xs text-fg-subtle">Add</span>
+			<span className="ml-auto shrink-0 text-2xs text-faint">Add</span>
 		</button>
 	);
 }
@@ -581,7 +579,7 @@ function PendingDay({ day, today }: { day: CalendarDay; today: string }) {
 			aria-busy="true"
 			data-testid={`agenda-day-pending-${day.date}`}
 			className={cn(
-				"border-b border-line",
+				"border-b border-border",
 				isToday && "border-l-2 border-l-primary bg-primary/5",
 			)}
 		>
@@ -590,20 +588,20 @@ function PendingDay({ day, today }: { day: CalendarDay; today: string }) {
 					<span
 						className={cn(
 							"text-lg font-semibold tabular-nums",
-							isToday ? "text-primary" : "text-fg",
+							isToday ? "text-primary" : "text-foreground",
 						)}
 					>
 						{day.dayNumber}
 					</span>
-					<span className="text-2xs uppercase tracking-wider text-fg-subtle">
+					<span className="text-2xs uppercase tracking-wider text-faint">
 						{day.weekdayLabel}
 					</span>
 				</div>
 				<span className="sr-only">Loading {day.date}</span>
-				<span className="h-3 min-w-0 flex-1 animate-pulse rounded-full bg-surface-sunken" />
+				<span className="h-3 min-w-0 flex-1 animate-pulse rounded-full bg-muted" />
 			</header>
 			<div className="flex flex-col gap-1 pb-2">
-				<span className="mx-row-inset h-7 animate-pulse rounded-md bg-surface-sunken" />
+				<span className="mx-row-inset h-7 animate-pulse rounded-md bg-muted" />
 			</div>
 		</section>
 	);
@@ -633,7 +631,7 @@ function DotsDay({
 	return (
 		<div
 			className={cn(
-				"flex h-8 items-center gap-2 border-b border-line px-row-inset",
+				"flex h-8 items-center gap-2 border-b border-border px-row-inset",
 				isToday && "bg-primary/5",
 			)}
 		>
@@ -642,7 +640,7 @@ function DotsDay({
 				onClick={() => onZoomDay(day.date)}
 				className={cn(
 					"w-16 shrink-0 rounded-sm text-left text-xs tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring",
-					isToday ? "font-semibold text-primary" : "text-fg-muted",
+					isToday ? "font-semibold text-primary" : "text-muted-foreground",
 				)}
 			>
 				{day.weekdayLabel} {day.dayNumber}
@@ -666,7 +664,7 @@ function DotsDay({
 				))}
 			</div>
 			<BusyBar day={day} className="w-24 shrink-0" />
-			<span className="w-24 shrink-0 text-right text-2xs text-fg-subtle">
+			<span className="w-24 shrink-0 text-right text-2xs text-faint">
 				{glanceLabel(day, freeOn)}
 			</span>
 		</div>
@@ -781,7 +779,7 @@ function DayBlock({
 	return (
 		<section
 			className={cn(
-				"border-b border-line",
+				"border-b border-border",
 				isToday && "border-l-2 border-l-primary bg-primary/5",
 			)}
 		>
@@ -790,16 +788,16 @@ function DayBlock({
 					<span
 						className={cn(
 							"text-lg font-semibold tabular-nums",
-							isToday ? "text-primary" : "text-fg",
+							isToday ? "text-primary" : "text-foreground",
 						)}
 					>
 						{day.dayNumber}
 					</span>
-					<span className="text-2xs uppercase tracking-wider text-fg-subtle">
+					<span className="text-2xs uppercase tracking-wider text-faint">
 						{day.weekdayLabel}
 					</span>
 				</div>
-				<span className="min-w-0 flex-1 truncate text-xs text-fg-muted">
+				<span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
 					{summarise(day)}
 				</span>
 				<BusyBar day={day} className="hidden w-32 shrink-0 sm:block" />
@@ -810,8 +808,8 @@ function DayBlock({
 						"flex shrink-0 items-center gap-0.5 rounded-md border px-2 text-2xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
 						touch ? "min-h-9" : "h-6",
 						day.conflicts.length > 0
-							? "border-warning text-warning hover:bg-warning-soft"
-							: "border-line text-fg-subtle hover:border-line-strong hover:text-fg",
+							? "border-warning text-warning hover:tint [--c:var(--fabric-warn)]"
+							: "border-border text-faint hover:border-input hover:text-foreground",
 					)}
 				>
 					Grid
@@ -861,7 +859,7 @@ function BusyBar({ day, className }: { day: CalendarDay; className?: string }) {
 		<div
 			aria-hidden
 			className={cn(
-				"relative h-1.5 overflow-hidden rounded-full bg-surface-sunken",
+				"relative h-1.5 overflow-hidden rounded-full bg-muted",
 				className,
 			)}
 		>
@@ -872,7 +870,7 @@ function BusyBar({ day, className }: { day: CalendarDay; className?: string }) {
 				return (
 					<span
 						key={`${busy.from}-${busy.to}`}
-						className="absolute inset-y-0 rounded-full bg-fg-subtle"
+						className="absolute inset-y-0 rounded-full bg-faint"
 						style={{
 							left: `${((from - DAY_START_MINUTE) / span) * 100}%`,
 							width: `${((to - from) / span) * 100}%`,
@@ -906,7 +904,7 @@ function ClearDayLine({
 				})
 			}
 			className={cn(
-				"mx-row-inset flex items-center gap-2 rounded-md border border-dashed border-line px-2 text-left text-xs text-fg-muted outline-none transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring",
+				"mx-row-inset flex items-center gap-2 rounded-md border border-dashed border-border px-2 text-left text-xs text-muted-foreground outline-none transition-colors hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring",
 				touch ? "min-h-11" : "h-8",
 			)}
 		>
@@ -934,7 +932,7 @@ function FreeBand({
 				touch ? "min-h-11 px-3" : "h-7 px-2",
 				long
 					? "border-link bg-link/5 text-link hover:tint [--c:var(--fabric-accent)]"
-					: "border-line text-fg-subtle hover:border-line-strong hover:text-fg-muted",
+					: "border-border text-faint hover:border-input hover:text-muted-foreground",
 			)}
 		>
 			<span className={cn("text-xs", long && "font-medium")}>
@@ -1012,7 +1010,7 @@ function ClashGroup({
 	const from = Math.min(...events.map((event) => minuteOfDay(event.start)));
 	const to = Math.max(...events.map((event) => minuteOfDay(event.end)));
 	return (
-		<div className="mx-row-inset rounded-md border border-warning/50 bg-warning-soft/30">
+		<div className="mx-row-inset rounded-md border border-warning/50 bg-warning/5">
 			<div className="flex items-center gap-2 px-2 py-1">
 				<Layers className="size-3 shrink-0 text-warning" />
 				<span className="text-2xs font-medium text-warning">
@@ -1022,7 +1020,7 @@ function ClashGroup({
 					type="button"
 					onClick={onZoomDay}
 					className={cn(
-						"ml-auto rounded-sm px-1.5 text-2xs font-medium text-warning underline underline-offset-2 outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-ring",
+						"ml-auto rounded-sm px-1.5 text-2xs font-medium text-warning underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
 						touch && "min-h-9",
 					)}
 				>
@@ -1088,7 +1086,7 @@ function EventLine({
 				leading={
 					<span
 						className={cn(
-							"shrink-0 pt-1 text-2xs tabular-nums text-fg-subtle",
+							"shrink-0 pt-1 text-2xs tabular-nums text-faint",
 							inset ? "w-14" : "w-11",
 						)}
 					>

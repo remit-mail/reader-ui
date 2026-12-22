@@ -16,32 +16,32 @@ export function SyncWarningSection({
 	return (
 		<section className="space-y-3">
 			<header className="space-y-1">
-				<h2 className="text-sm font-semibold text-fg">
+				<h2 className="text-sm font-semibold text-foreground">
 					Messages that failed to sync
 				</h2>
-				<p className="text-xs text-fg-muted">
+				<p className="text-xs text-muted-foreground">
 					A message shows here after three failed rounds and leaves on its own
 					once it syncs. The rest of the folder keeps syncing.
 				</p>
 			</header>
 
 			{entries.length === 0 && (
-				<div className="flex items-center gap-2 rounded-sm border border-line bg-surface px-row-inset py-3">
-					<CircleCheck className="size-4 shrink-0 text-positive" aria-hidden />
-					<p className="text-sm text-fg-muted">
+				<div className="flex items-center gap-2 rounded-sm border border-border bg-card px-row-inset py-3">
+					<CircleCheck className="size-4 shrink-0 text-success" aria-hidden />
+					<p className="text-sm text-muted-foreground">
 						Every message is syncing. Nothing has failed.
 					</p>
 				</div>
 			)}
 
 			{total > entries.length && (
-				<p className="text-xs text-fg-muted">
+				<p className="text-xs text-muted-foreground">
 					{`Showing the ${entries.length} newest of ${total} messages that failed to sync.`}
 				</p>
 			)}
 
 			{entries.length > 0 && (
-				<ul className="rounded-sm border border-line bg-surface">
+				<ul className="rounded-sm border border-border bg-card">
 					{entries.map((entry) => (
 						<SyncWarningRow
 							key={entry.syncWarningId}

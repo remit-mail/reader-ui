@@ -47,7 +47,7 @@ const NAV_ITEM_SELECTOR = "button:not([disabled]), a[href]";
 
 /** Visible keyboard-focus ring shared by every item in that group. */
 const FOCUS_RING =
-	"outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-surface-sunken";
+	"outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-muted";
 
 function navItemClassName({
 	active,
@@ -64,7 +64,7 @@ function navItemClassName({
 		indent && "pl-7",
 		active
 			? "tint [--c:var(--fabric-accent)] font-medium"
-			: "text-fg-muted hover:bg-surface hover:text-fg",
+			: "text-muted-foreground hover:bg-card hover:text-foreground",
 		dimmed && "opacity-55",
 	);
 }
@@ -85,16 +85,14 @@ function NavItemInner({
 	return (
 		<>
 			{icon && (
-				<span
-					className={cn("shrink-0", active ? "text-link" : "text-fg-subtle")}
-				>
+				<span className={cn("shrink-0", active ? "text-link" : "text-faint")}>
 					{icon}
 				</span>
 			)}
 			<span className="flex-1 truncate">{label}</span>
 			{failed && (
 				<CircleAlert
-					className="size-3.5 shrink-0 text-danger"
+					className="size-3.5 shrink-0 text-destructive"
 					aria-hidden="true"
 				/>
 			)}
@@ -102,7 +100,7 @@ function NavItemInner({
 				<span
 					className={cn(
 						"text-2xs tabular-nums",
-						active ? "text-link" : "text-fg-subtle",
+						active ? "text-link" : "text-faint",
 					)}
 				>
 					{count}
@@ -131,7 +129,7 @@ function UnavailableNavItem({
 			role="note"
 			aria-label={`${label} — ${text}`}
 			className={cn(
-				"flex w-full cursor-not-allowed items-start gap-2 rounded-md px-2 py-1 text-sm text-fg-subtle",
+				"flex w-full cursor-not-allowed items-start gap-2 rounded-md px-2 py-1 text-sm text-faint",
 				dimmed && "opacity-55",
 			)}
 		>
@@ -411,29 +409,29 @@ function AccountNav({
 				onClick={toggleAccount}
 				aria-expanded={accountOpen}
 				className={cn(
-					"flex w-full items-center gap-1.5 px-2 pb-1 text-left text-2xs transition-colors hover:text-fg",
+					"flex w-full items-center gap-1.5 px-2 pb-1 text-left text-2xs transition-colors hover:text-foreground",
 					FOCUS_RING,
 					account.muted && "opacity-55",
 				)}
 			>
 				{accountOpen ? (
-					<ChevronDown className="size-3 shrink-0 text-fg-subtle" />
+					<ChevronDown className="size-3 shrink-0 text-faint" />
 				) : (
-					<ChevronRight className="size-3 shrink-0 text-fg-subtle" />
+					<ChevronRight className="size-3 shrink-0 text-faint" />
 				)}
-				<span className="truncate font-semibold uppercase tracking-wider text-fg-subtle">
+				<span className="truncate font-semibold uppercase tracking-wider text-faint">
 					{account.label}
 				</span>
 				{account.muted && (
 					<>
-						<BellOff className="size-3 shrink-0 text-fg-subtle" />
-						<span className="text-2xs text-fg-subtle">muted</span>
+						<BellOff className="size-3 shrink-0 text-faint" />
+						<span className="text-2xs text-faint">muted</span>
 					</>
 				)}
 				{mailOff && (
 					<>
-						<CirclePause className="size-3 shrink-0 text-fg-subtle" />
-						<span className="text-2xs text-fg-subtle">
+						<CirclePause className="size-3 shrink-0 text-faint" />
+						<span className="text-2xs text-faint">
 							{ACCOUNT_SERVICE_OFF_LABEL.Mail}
 						</span>
 					</>
@@ -443,20 +441,22 @@ function AccountNav({
 			{accountOpen && (
 				<>
 					{status === "loading" && (
-						<div className="px-2 py-1 text-sm text-fg-muted">Loading…</div>
+						<div className="px-2 py-1 text-sm text-muted-foreground">
+							Loading…
+						</div>
 					)}
 
 					{status === "error" && (
 						<div
 							role="alert"
-							className="mx-2 my-1 flex items-start gap-2 rounded-md border border-danger/40 bg-danger-soft px-2 py-1.5 text-sm"
+							className="mx-2 my-1 flex items-start gap-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] px-2 py-1.5 text-sm"
 						>
 							<CircleAlert
-								className="mt-0.5 size-4 shrink-0 text-danger"
+								className="mt-0.5 size-4 shrink-0 text-destructive"
 								aria-hidden="true"
 							/>
 							<div className="min-w-0 flex-1">
-								<p className="font-medium text-danger">
+								<p className="font-medium text-destructive">
 									Couldn't load mailboxes
 								</p>
 							</div>
@@ -473,7 +473,9 @@ function AccountNav({
 					)}
 
 					{isEmpty && (
-						<div className="px-2 py-1 text-sm text-fg-muted">No mailboxes</div>
+						<div className="px-2 py-1 text-sm text-muted-foreground">
+							No mailboxes
+						</div>
 					)}
 
 					{status === "ready" && (
@@ -520,7 +522,7 @@ function AccountNav({
 										onClick={toggleFolders}
 										aria-expanded={foldersOpen}
 										className={cn(
-											"mt-1 flex w-full items-center gap-1 px-2 py-1 text-left text-2xs font-semibold uppercase tracking-wider text-fg-subtle transition-colors hover:text-fg",
+											"mt-1 flex w-full items-center gap-1 px-2 py-1 text-left text-2xs font-semibold uppercase tracking-wider text-faint transition-colors hover:text-foreground",
 											FOCUS_RING,
 										)}
 									>
@@ -550,7 +552,7 @@ function AccountNav({
 																aria-expanded={open}
 																aria-label={`${open ? "Collapse" : "Expand"} ${mb.name}`}
 																className={cn(
-																	"flex size-5 shrink-0 items-center justify-center rounded text-fg-subtle transition-colors hover:text-fg",
+																	"flex size-5 shrink-0 items-center justify-center rounded text-faint transition-colors hover:text-foreground",
 																	FOCUS_RING,
 																)}
 															>
@@ -709,7 +711,7 @@ export function NavSidebar({
 			/>
 
 			{accounts.length === 0 ? (
-				<div className="px-2 py-4 text-center text-sm text-fg-muted">
+				<div className="px-2 py-4 text-center text-sm text-muted-foreground">
 					No accounts configured
 				</div>
 			) : (
@@ -729,10 +731,7 @@ export function NavSidebar({
 	if (isDrawer) return navBody;
 
 	return (
-		<aside
-			ref={containerRef}
-			className="flex h-full w-full flex-col bg-surface-sunken"
-		>
+		<aside ref={containerRef} className="flex h-full w-full flex-col bg-muted">
 			{navBody}
 		</aside>
 	);

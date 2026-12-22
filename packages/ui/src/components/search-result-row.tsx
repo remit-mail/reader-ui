@@ -99,7 +99,7 @@ export function SearchResultRow({
 		<button
 			type="button"
 			onClick={onClick}
-			className={cn("group", comfortableRowClass({}), "border-b border-line")}
+			className={cn("group", comfortableRowClass({}), "border-b border-border")}
 		>
 			<ComfortableRowBody
 				thread={searchResultRowData(result, showFolder)}

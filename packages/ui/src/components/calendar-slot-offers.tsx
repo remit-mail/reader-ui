@@ -31,7 +31,9 @@ export function CalendarSlotOffers({
 }: CalendarSlotOffersProps) {
 	if (slots.length === 0)
 		return (
-			<p className={cn("text-xs text-fg-muted", className)}>{emptyText}</p>
+			<p className={cn("text-xs text-muted-foreground", className)}>
+				{emptyText}
+			</p>
 		);
 
 	return (
@@ -55,7 +57,7 @@ export function CalendarSlotOffers({
 							touch ? "min-h-11 px-3" : "h-7",
 							on
 								? "border-primary tint [--c:var(--fabric-primary)] font-semibold"
-								: "border-line bg-surface text-fg-muted hover:border-line-strong hover:text-fg",
+								: "border-border bg-card text-muted-foreground hover:border-input hover:text-foreground",
 						)}
 					>
 						{slot.startTime} – {slot.endTime}

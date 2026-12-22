@@ -264,8 +264,14 @@ export const RoleAppointmentPrompt = ({
 					className="flex flex-col items-center gap-3 px-5 py-10 text-center outline-none"
 				>
 					<LoaderCircle className="size-8 animate-spin text-link" />
-					<p className="text-sm font-medium text-fg">{words.headline}</p>
-					<p className="text-xs text-fg-muted" role="status" aria-live="polite">
+					<p className="text-sm font-medium text-foreground">
+						{words.headline}
+					</p>
+					<p
+						className="text-xs text-muted-foreground"
+						role="status"
+						aria-live="polite"
+					>
 						{words.status}
 					</p>
 				</div>
@@ -278,20 +284,18 @@ export const RoleAppointmentPrompt = ({
 			{/* No header dismiss: the footer's Cancel is the way out, which leaves
 			    the picker's filter field as the dialog's first focusable — initial
 			    focus belongs there, never on a confirm that erases mail. */}
-			<header className="flex items-center gap-2 border-b border-line px-5 py-3">
+			<header className="flex items-center gap-2 border-b border-border px-5 py-3">
 				<TriangleAlert
-					className={`size-4 shrink-0 ${expunges ? "text-danger" : "text-warning"}`}
+					className={`size-4 shrink-0 ${expunges ? "text-destructive" : "text-warning"}`}
 				/>
-				<span className="flex-1 text-sm font-semibold text-fg">
+				<span className="flex-1 text-sm font-semibold text-foreground">
 					{copy.title}
 				</span>
 			</header>
 			<div className="flex max-h-[70vh] flex-col">
 				<div className="space-y-1 px-5 py-4">
-					<p className="text-sm text-fg-muted">{copy.description}</p>
-					{accountEmail && (
-						<p className="text-xs text-fg-subtle">{accountEmail}</p>
-					)}
+					<p className="text-sm text-muted-foreground">{copy.description}</p>
+					{accountEmail && <p className="text-xs text-faint">{accountEmail}</p>}
 				</div>
 				{phase.kind === "appoint-failed" && (
 					<div className="px-5 pb-3">
@@ -300,7 +304,9 @@ export const RoleAppointmentPrompt = ({
 						</Banner>
 					</div>
 				)}
-				<p className="px-5 pb-2 text-sm text-fg-muted">{copy.pickerPrompt}</p>
+				<p className="px-5 pb-2 text-sm text-muted-foreground">
+					{copy.pickerPrompt}
+				</p>
 				<div className="flex h-[26rem] min-h-0 flex-1 overflow-hidden">
 					<FolderTreePicker
 						folders={folders}
@@ -321,7 +327,7 @@ export const RoleAppointmentPrompt = ({
 					/>
 				</div>
 			</div>
-			<footer className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
+			<footer className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
 				<Button variant="secondary" size="sm" onClick={onCancel}>
 					{copy.cancelLabel}
 				</Button>

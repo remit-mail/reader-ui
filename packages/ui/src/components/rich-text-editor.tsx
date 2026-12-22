@@ -1024,9 +1024,9 @@ export const RichTextEditor = ({
 								aria-label={ariaLabel}
 								aria-placeholder={placeholder}
 								data-testid="compose-body"
-								className="min-h-[120px] w-full shrink-0 grow bg-canvas px-3 py-2 text-sm text-fg outline-none"
+								className="min-h-[120px] w-full shrink-0 grow bg-background px-3 py-2 text-sm text-foreground outline-none"
 								placeholder={
-									<div className="pointer-events-none absolute inset-x-0 top-0 px-3 py-2 text-sm text-fg-subtle">
+									<div className="pointer-events-none absolute inset-x-0 top-0 px-3 py-2 text-sm text-faint">
 										{placeholder}
 									</div>
 								}

@@ -139,21 +139,23 @@ export function EventSuggestionCard({
 		<article
 			aria-label={suggestion.title}
 			className={cn(
-				"flex flex-col gap-2 rounded-lg border border-dashed border-line-strong bg-surface-sunken p-3",
+				"flex flex-col gap-2 rounded-lg border border-dashed border-input bg-muted p-3",
 				className,
 			)}
 		>
 			<div className="flex items-start gap-2">
 				<span className="min-w-0 flex-1">
-					<span className="block text-2xs uppercase tracking-wider text-fg-subtle">
+					<span className="block text-2xs uppercase tracking-wider text-faint">
 						Suggested from mail · {confidenceText(suggestion.confidence)}
 					</span>
-					<span className="block truncate text-sm font-medium text-fg">
+					<span className="block truncate text-sm font-medium text-foreground">
 						{suggestion.title}
 					</span>
-					<span className="block text-xs text-fg-muted">{whenText}</span>
+					<span className="block text-xs text-muted-foreground">
+						{whenText}
+					</span>
 					{suggestion.location !== "" && (
-						<span className="block truncate text-xs text-fg-muted">
+						<span className="block truncate text-xs text-muted-foreground">
 							{suggestion.location}
 						</span>
 					)}
@@ -164,7 +166,7 @@ export function EventSuggestionCard({
 					onClick={onDismiss}
 					disabled={busy}
 					className={cn(
-						"flex shrink-0 items-center justify-center rounded-md text-fg-subtle outline-none hover:bg-surface hover:text-fg focus-visible:ring-2 focus-visible:ring-ring",
+						"flex shrink-0 items-center justify-center rounded-md text-faint outline-none hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
 						touch ? "size-11" : "size-7",
 					)}
 				>
@@ -189,7 +191,7 @@ export function EventSuggestionCard({
 					<span className="truncate">{mailLine(suggestion)}</span>
 				</button>
 			) : (
-				<p className="flex w-full min-w-0 items-center gap-1.5 text-2xs text-fg-subtle">
+				<p className="flex w-full min-w-0 items-center gap-1.5 text-2xs text-faint">
 					<Mail className="size-3 shrink-0" />
 					<span className="truncate">{mailLine(suggestion)}</span>
 				</p>
@@ -212,15 +214,13 @@ export function EventSuggestionCard({
 								touch && "min-h-11",
 								choice === option.timeZone
 									? "border-primary tint [--c:var(--fabric-primary)]"
-									: "border-line bg-surface hover:border-line-strong",
+									: "border-border bg-card hover:border-input",
 							)}
 						>
-							<span className="block text-xs font-medium text-fg">
+							<span className="block text-xs font-medium text-foreground">
 								{option.label}
 							</span>
-							<span className="block text-2xs text-fg-subtle">
-								{option.note}
-							</span>
+							<span className="block text-2xs text-faint">{option.note}</span>
 						</button>
 					))}
 				</div>

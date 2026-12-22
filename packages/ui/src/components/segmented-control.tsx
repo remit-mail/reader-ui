@@ -32,7 +32,7 @@ export function SegmentedControl<T extends string>({
 		<div
 			role="radiogroup"
 			aria-label={ariaLabel}
-			className="inline-flex rounded-md border border-line bg-surface-sunken p-0.5"
+			className="inline-flex rounded-md border border-border bg-muted p-0.5"
 		>
 			{options.map((option, i) => {
 				const selected = option.value === value;
@@ -47,10 +47,10 @@ export function SegmentedControl<T extends string>({
 							"relative flex cursor-pointer items-center justify-center rounded-[5px] font-medium transition-colors",
 							sizeClass[size],
 							selected
-								? "bg-surface text-fg shadow"
-								: "text-fg-muted hover:text-fg",
+								? "bg-card text-foreground shadow"
+								: "text-muted-foreground hover:text-foreground",
 							showDivider &&
-								"after:pointer-events-none after:absolute after:right-0 after:top-1/4 after:h-1/2 after:w-px after:bg-line",
+								"after:pointer-events-none after:absolute after:right-0 after:top-1/4 after:h-1/2 after:w-px after:bg-border",
 						)}
 					>
 						<input

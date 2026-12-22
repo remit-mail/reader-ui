@@ -27,11 +27,13 @@ export function ListSyncing({ sync }: ListSyncingProps) {
 			aria-live="polite"
 		>
 			<LoaderCircle
-				className="size-8 animate-spin text-fg-subtle"
+				className="size-8 animate-spin text-faint"
 				aria-hidden="true"
 			/>
-			<p className="text-sm font-medium text-fg">Still syncing your mail</p>
-			<p className="text-xs text-fg-subtle">{syncCopy(sync)}</p>
+			<p className="text-sm font-medium text-foreground">
+				Still syncing your mail
+			</p>
+			<p className="text-xs text-faint">{syncCopy(sync)}</p>
 		</div>
 	);
 }

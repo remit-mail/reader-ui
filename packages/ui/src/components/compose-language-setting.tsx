@@ -42,16 +42,16 @@ export const ComposeLanguageSetting = ({
 					<li
 						key={tag}
 						data-testid={`compose-language-row-${tag}`}
-						className="flex items-center gap-2 rounded-md border border-line bg-surface-sunken px-3 py-1.5"
+						className="flex items-center gap-2 rounded-md border border-border bg-muted px-3 py-1.5"
 					>
 						<span
-							className="min-w-0 flex-1 truncate text-sm text-fg"
+							className="min-w-0 flex-1 truncate text-sm text-foreground"
 							lang={tag}
 						>
 							{languageLabel(tag)}
 						</span>
 						{index === 0 ? (
-							<span className="shrink-0 text-2xs uppercase tracking-wider text-fg-subtle">
+							<span className="shrink-0 text-2xs uppercase tracking-wider text-faint">
 								Default
 							</span>
 						) : (
@@ -87,7 +87,7 @@ export const ComposeLanguageSetting = ({
 					if (event.target.value === "") return;
 					onChange([...value, event.target.value]);
 				}}
-				className="w-full rounded-md border border-line bg-surface-sunken px-3 py-2 text-sm text-fg outline-none transition-colors focus-within:border-line-strong focus-within:ring-2 focus-within:ring-ring/30"
+				className="w-full rounded-md border border-border bg-muted px-3 py-2 text-sm text-foreground outline-none transition-colors focus-within:border-input focus-within:ring-2 focus-within:ring-ring/30"
 			>
 				<option value="">Add a language…</option>
 				{options.map((tag) => (
@@ -96,7 +96,7 @@ export const ComposeLanguageSetting = ({
 					</option>
 				))}
 			</select>
-			<p className="text-xs text-fg-muted">
+			<p className="text-xs text-muted-foreground">
 				A message is tagged with the language you write it in, picked from this
 				list. Your browser, not this app, decides which dictionaries it
 				spellchecks against — add the language there too to get its underlines.

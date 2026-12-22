@@ -52,26 +52,28 @@ export function CollapsedMessage({
 }) {
 	const content = (
 		<>
-			<ChevronRight className="size-3.5 shrink-0 text-fg-subtle" />
+			<ChevronRight className="size-3.5 shrink-0 text-faint" />
 			<div className="relative shrink-0">
 				<Avatar name={message.fromName} email={message.fromEmail} size="md" />
 				{isUnread && (
-					<span className="absolute -top-0.5 -right-0.5 size-2 rounded-full border border-canvas bg-primary" />
+					<span className="absolute -top-0.5 -right-0.5 size-2 rounded-full border border-background bg-primary" />
 				)}
 			</div>
 			<span
 				className={cn(
 					"w-36 shrink-0 truncate text-sm",
-					isUnread ? "font-semibold text-fg" : "font-medium text-fg-muted",
+					isUnread
+						? "font-semibold text-foreground"
+						: "font-medium text-muted-foreground",
 				)}
 			>
 				{message.fromName}
 			</span>
-			<span className="min-w-0 flex-1 truncate text-xs text-fg-subtle">
+			<span className="min-w-0 flex-1 truncate text-xs text-faint">
 				{message.snippet}
 			</span>
 			{trailing ?? (
-				<span className="shrink-0 text-2xs text-fg-subtle tabular-nums">
+				<span className="shrink-0 text-2xs text-faint tabular-nums">
 					{message.dateLabel}
 				</span>
 			)}
@@ -79,8 +81,8 @@ export function CollapsedMessage({
 	);
 
 	const className = cn(
-		"group flex h-section-row w-full items-center gap-3 border-b border-line px-2 text-left transition-colors hover:bg-surface-sunken lg:px-4",
-		isFocused && "bg-surface-sunken ring-1 ring-inset ring-primary/30",
+		"group flex h-section-row w-full items-center gap-3 border-b border-border px-2 text-left transition-colors hover:bg-muted lg:px-4",
+		isFocused && "bg-muted ring-1 ring-inset ring-primary/30",
 	);
 
 	if (!onClick) {
@@ -164,17 +166,17 @@ export function ExpandedMessage({
 	const sender = (
 		<>
 			<div className="flex items-baseline justify-between gap-2">
-				<span className="text-sm font-semibold text-fg">
+				<span className="text-sm font-semibold text-foreground">
 					{message.fromName}
 					{senderBadge}
 				</span>
 				{trailing ?? (
-					<span className="text-2xs text-fg-subtle">{message.dateLabel}</span>
+					<span className="text-2xs text-faint">{message.dateLabel}</span>
 				)}
 			</div>
-			<div className="text-xs text-fg-subtle">{message.fromEmail}</div>
+			<div className="text-xs text-faint">{message.fromEmail}</div>
 			{to !== null && (
-				<div className="text-xs text-fg-subtle">
+				<div className="text-xs text-faint">
 					{to ?? <>to {message.toLabel}</>}
 				</div>
 			)}
@@ -203,12 +205,12 @@ export function ExpandedMessage({
 						onClick={onHeaderClick}
 						aria-expanded={true}
 						aria-label="Collapse message"
-						className="mt-1 shrink-0 text-fg-subtle transition-colors hover:text-fg"
+						className="mt-1 shrink-0 text-faint transition-colors hover:text-foreground"
 					>
 						<ChevronDown className="size-3.5" />
 					</button>
 				) : (
-					<ChevronDown className="mt-1 size-3.5 shrink-0 text-fg-subtle" />
+					<ChevronDown className="mt-1 size-3.5 shrink-0 text-faint" />
 				)}
 				<Avatar name={message.fromName} email={message.fromEmail} size="md" />
 				<div className="min-w-0 flex-1">
@@ -229,10 +231,10 @@ export function ExpandedMessage({
 			</div>
 
 			{warning && (
-				<div className="mt-3 flex items-start gap-3 rounded-md bg-danger-soft p-3">
-					<ShieldAlert className="mt-0.5 size-4 shrink-0 text-danger" />
-					<div className="text-sm text-fg">
-						<span className="font-semibold text-danger">Caution: </span>
+				<div className="mt-3 flex items-start gap-3 rounded-md tint [--c:var(--fabric-bad)] p-3">
+					<ShieldAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
+					<div className="text-sm text-foreground">
+						<span className="font-semibold text-destructive">Caution: </span>
 						{warning}{" "}
 						<button type="button" className="text-primary underline">
 							Why?
@@ -321,7 +323,7 @@ export function ReadingPane({
 	canToggleIntelligence?: boolean;
 }) {
 	return (
-		<article className="flex h-full w-full min-w-0 flex-col bg-canvas">
+		<article className="flex h-full w-full min-w-0 flex-col bg-background">
 			<MessageToolbar
 				hasThread={Boolean(thread)}
 				intelligenceOpen={intelligenceOpen}
@@ -335,11 +337,11 @@ export function ReadingPane({
 				<div className="flex-1 overflow-y-auto">
 					{/* subject lives with the content, Apple Mail-style: once per
 					    thread, scrolls with the message */}
-					<div className="border-b border-line px-5 pt-5 pb-3">
-						<h2 className="max-w-2xl text-lg font-semibold leading-snug text-fg">
+					<div className="border-b border-border px-5 pt-5 pb-3">
+						<h2 className="max-w-2xl text-lg font-semibold leading-snug text-foreground">
 							{thread.subject}
 						</h2>
-						<p className="mt-1 text-2xs text-fg-subtle">
+						<p className="mt-1 text-2xs text-faint">
 							{thread.messages.length}{" "}
 							{thread.messages.length === 1 ? "message" : "messages"}
 						</p>

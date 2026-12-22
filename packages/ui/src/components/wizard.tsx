@@ -38,7 +38,7 @@ function StepRail({
 				const active = i === activeStep;
 				return (
 					<li key={label} className="flex items-center gap-1">
-						{i > 0 && <span className="h-px w-5 bg-line" aria-hidden />}
+						{i > 0 && <span className="h-px w-5 bg-border" aria-hidden />}
 						<span className="flex items-center gap-1.5">
 							<span
 								className={cn(
@@ -46,7 +46,7 @@ function StepRail({
 									done && "bg-primary text-primary-foreground",
 									active &&
 										"tint [--c:var(--fabric-primary)] ring-1 ring-primary",
-									!done && !active && "bg-surface-sunken text-fg-subtle",
+									!done && !active && "bg-muted text-faint",
 								)}
 							>
 								{done ? <Check className="size-3" /> : i + 1}
@@ -54,7 +54,7 @@ function StepRail({
 							<span
 								className={cn(
 									"hidden text-2xs sm:inline",
-									active ? "font-medium text-fg" : "text-fg-subtle",
+									active ? "font-medium text-foreground" : "text-faint",
 								)}
 							>
 								{label}
@@ -88,7 +88,7 @@ export function WizardShell({
 		// That offset is a flex spacer rather than top padding because padding
 		// cannot yield: the spacer collapses first and the card only gives up
 		// height once the offset is gone.
-		<div className="flex h-dvh w-full flex-col items-center overflow-hidden bg-canvas pb-[max(2rem,env(safe-area-inset-bottom,0px))] pl-[max(2rem,env(safe-area-inset-left,0px))] pr-[max(2rem,env(safe-area-inset-right,0px))] pt-[max(2rem,env(safe-area-inset-top,0px))] font-sans text-fg">
+		<div className="flex h-dvh w-full flex-col items-center overflow-hidden bg-background pb-[max(2rem,env(safe-area-inset-bottom,0px))] pl-[max(2rem,env(safe-area-inset-left,0px))] pr-[max(2rem,env(safe-area-inset-right,0px))] pt-[max(2rem,env(safe-area-inset-top,0px))] font-sans text-foreground">
 			<div className="hidden shrink-[9999] basis-[30vh] sm:block" />
 			{!hideSteps && (
 				<div className="mb-5 w-full max-w-xl shrink-0">
@@ -97,8 +97,10 @@ export function WizardShell({
 			)}
 			<Card raised className="flex w-full min-h-0 max-w-xl flex-col">
 				<div className="shrink-0 px-5 pt-5">
-					<h1 className="text-xl font-semibold text-fg">{title}</h1>
-					{subtitle && <p className="mt-1 text-sm text-fg-muted">{subtitle}</p>}
+					<h1 className="text-xl font-semibold text-foreground">{title}</h1>
+					{subtitle && (
+						<p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+					)}
 				</div>
 				<div
 					data-testid="wizard-body"
@@ -109,7 +111,7 @@ export function WizardShell({
 				{footer && (
 					<div
 						data-testid="wizard-footer"
-						className="flex shrink-0 items-center justify-between gap-3 border-t border-line px-5 py-3"
+						className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-5 py-3"
 					>
 						{footer}
 					</div>
@@ -165,26 +167,24 @@ export function ConnectorTile({
 					"flex flex-col items-start gap-2 rounded-sm border p-3 text-left transition-colors",
 					selected
 						? "border-link tint [--c:var(--fabric-accent)]"
-						: "border-line bg-surface hover:border-line-strong",
+						: "border-border bg-card hover:border-input",
 					comingSoon && "opacity-55",
 				)}
 			>
-				<span className={cn("text-fg-muted", selected && "text-link")}>
+				<span className={cn("text-muted-foreground", selected && "text-link")}>
 					{icon}
 				</span>
 				<span className="flex items-center gap-2">
-					<span className="text-sm font-semibold text-fg">{name}</span>
+					<span className="text-sm font-semibold text-foreground">{name}</span>
 					{comingSoon && (
-						<span className="rounded-full bg-surface-sunken px-1.5 py-0.5 text-2xs text-fg-subtle">
+						<span className="rounded-full bg-muted px-1.5 py-0.5 text-2xs text-faint">
 							soon
 						</span>
 					)}
 				</span>
-				<span className="text-xs text-fg-subtle">{description}</span>
+				<span className="text-xs text-faint">{description}</span>
 			</button>
-			{showHint && (
-				<p className="text-2xs text-fg-subtle">{COMING_SOON_HINT}</p>
-			)}
+			{showHint && <p className="text-2xs text-faint">{COMING_SOON_HINT}</p>}
 		</div>
 	);
 }
@@ -231,7 +231,7 @@ export function ServerFields({
 	const securityId = useId();
 	return (
 		<fieldset>
-			<legend className="flex items-center gap-2 text-sm font-semibold text-fg">
+			<legend className="flex items-center gap-2 text-sm font-semibold text-foreground">
 				{legend}
 				{badge && <Badge tone={badge.tone}>{badge.label}</Badge>}
 			</legend>
@@ -312,10 +312,10 @@ export function CheckRow({ label, detail, state }: CheckRowProps) {
 			<span
 				className={cn(
 					"mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-2xs",
-					state === "ok" && "bg-positive text-primary-foreground",
-					state === "failed" && "bg-danger text-primary-foreground",
+					state === "ok" && "bg-success text-primary-foreground",
+					state === "failed" && "bg-destructive text-primary-foreground",
 					state === "running" && "border border-primary text-primary",
-					state === "pending" && "border border-line text-fg-subtle",
+					state === "pending" && "border border-border text-faint",
 				)}
 			>
 				{state === "ok" && <Check className="size-3" />}
@@ -328,14 +328,14 @@ export function CheckRow({ label, detail, state }: CheckRowProps) {
 				<div
 					className={cn(
 						"text-sm",
-						state === "failed" ? "font-medium text-danger" : "text-fg",
+						state === "failed"
+							? "font-medium text-destructive"
+							: "text-foreground",
 					)}
 				>
 					{label}
 				</div>
-				{detail && (
-					<div className="mt-0.5 text-xs text-fg-subtle">{detail}</div>
-				)}
+				{detail && <div className="mt-0.5 text-xs text-faint">{detail}</div>}
 			</div>
 		</div>
 	);

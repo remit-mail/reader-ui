@@ -17,14 +17,14 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const base =
-	"inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-surface disabled:opacity-50 disabled:pointer-events-none";
+	"inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card disabled:opacity-50 disabled:pointer-events-none";
 
 const variants: Record<Variant, string> = {
 	primary: "bg-primary text-primary-foreground hover:bg-primary/90",
 	secondary:
-		"bg-surface text-fg border border-line hover:bg-surface-sunken hover:border-line-strong",
-	ghost: "text-fg-muted hover:bg-surface-sunken hover:text-fg",
-	danger: "bg-danger text-primary-foreground hover:opacity-90",
+		"bg-card text-foreground border border-border hover:bg-muted hover:border-input",
+	ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
+	danger: "bg-destructive text-primary-foreground hover:opacity-90",
 };
 
 const sizes: Record<Size, string> = {

@@ -139,7 +139,10 @@ function RoleAppointmentRow({
 		if (source === "None") {
 			const needsOne = role === "trash" ? " Deleting mail needs one." : "";
 			return (
-				<span id={subtitleId} className="pl-[7.5rem] text-xs text-fg-muted">
+				<span
+					id={subtitleId}
+					className="pl-[7.5rem] text-xs text-muted-foreground"
+				>
 					{`Not set — pick the folder this account uses for ${label}.${needsOne}`}
 				</span>
 			);
@@ -148,7 +151,7 @@ function RoleAppointmentRow({
 		return (
 			<span
 				id={subtitleId}
-				className="truncate pl-[7.5rem] text-2xs text-fg-subtle"
+				className="truncate pl-[7.5rem] text-2xs text-faint"
 				title={appointed.providerPath}
 			>
 				{`${provenanceClause(source, label)} · ${appointed.providerPath} · ${messages(appointed.messageCount)}`}
@@ -173,9 +176,9 @@ function RoleAppointmentRow({
 	} is gone from the mail server.${staleFallback}`;
 
 	return (
-		<div className="flex flex-col gap-1 border-b border-line px-row-inset py-2.5 last:border-b-0">
+		<div className="flex flex-col gap-1 border-b border-border px-row-inset py-2.5 last:border-b-0">
 			<div className="flex flex-wrap items-center gap-2">
-				<span className="flex w-28 shrink-0 items-center gap-2 text-sm font-medium text-fg">
+				<span className="flex w-28 shrink-0 items-center gap-2 text-sm font-medium text-foreground">
 					{roleIcon(role)}
 					{label}
 				</span>
@@ -274,9 +277,10 @@ export function FolderRolesHelp() {
 				badges, the compose flow).
 			</p>
 			<p>
-				<strong className="text-fg">Your folders</strong> is the account's real
-				hierarchy. Open a folder to see what's inside it, make a new one where
-				you're looking, and rename or delete any of them from its row.
+				<strong className="text-foreground">Your folders</strong> is the
+				account's real hierarchy. Open a folder to see what's inside it, make a
+				new one where you're looking, and rename or delete any of them from its
+				row.
 			</p>
 		</div>
 	);
@@ -327,15 +331,15 @@ export function RoleAppointmentList({
 	return (
 		<section className="space-y-3">
 			<header className="space-y-1">
-				<h2 className="text-sm font-semibold text-fg">
+				<h2 className="text-sm font-semibold text-foreground">
 					Folder roles — {accountEmail}
 				</h2>
-				<p className="text-xs text-fg-muted">
+				<p className="text-xs text-muted-foreground">
 					Each row says where its answer came from — your choice, the mail
 					server's own flag, or a name reader matched.
 				</p>
 			</header>
-			<div className="rounded-sm border border-line bg-surface">
+			<div className="rounded-sm border border-border bg-card">
 				{roles.map((role) => {
 					const appointment = appointments[role] ?? UNRESOLVED;
 					return (
@@ -358,18 +362,20 @@ export function RoleAppointmentList({
 
 			{showOtherFolders && leftovers.length > 0 && (
 				<div className="space-y-1.5">
-					<h3 className="text-xs font-medium text-fg-muted">Other folders</h3>
-					<ul className="rounded-sm border border-line bg-surface">
+					<h3 className="text-xs font-medium text-muted-foreground">
+						Other folders
+					</h3>
+					<ul className="rounded-sm border border-border bg-card">
 						{leftovers.map((folder) => (
 							<li
 								key={folder.mailboxId}
-								className="flex items-center gap-2 border-b border-line px-row-inset py-2 text-sm text-fg last:border-b-0"
+								className="flex items-center gap-2 border-b border-border px-row-inset py-2 text-sm text-foreground last:border-b-0"
 							>
-								<Folder className="size-4 shrink-0 text-fg-subtle" />
+								<Folder className="size-4 shrink-0 text-faint" />
 								<span className="truncate">
 									{folderLeaf(folder.providerPath, folder.hierarchyDelimiter)}
 								</span>
-								<span className="ml-auto shrink-0 text-2xs text-fg-subtle">
+								<span className="ml-auto shrink-0 text-2xs text-faint">
 									{messages(folder.messageCount)}
 								</span>
 							</li>

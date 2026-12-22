@@ -25,7 +25,7 @@ export interface OutboxRowProps {
 
 const tintForStatus = (status: OutboxStatus, selected?: boolean): string => {
 	if (selected) return "tint [--c:var(--fabric-accent)]";
-	if (status === "failed") return "bg-danger-soft";
+	if (status === "failed") return "tint [--c:var(--fabric-bad)]";
 	if (status === "blocked" || status === "unfiled") return "bg-warning/10";
 	return "";
 };
@@ -55,7 +55,7 @@ export function OutboxRow({
 	return (
 		<div
 			className={cn(
-				"flex items-start gap-3 border-b border-line px-4 py-3 transition-colors hover:bg-surface-raised",
+				"flex items-start gap-3 border-b border-border px-4 py-3 transition-colors hover:bg-popover",
 				tintForStatus(status, selected),
 			)}
 		>
@@ -71,13 +71,17 @@ export function OutboxRow({
 				<div className="min-w-0 flex-1">
 					<div className="flex items-center justify-between gap-2">
 						<span className="truncate text-sm font-medium">{recipients}</span>
-						<span className="shrink-0 text-xs text-fg-muted">{time}</span>
+						<span className="shrink-0 text-xs text-muted-foreground">
+							{time}
+						</span>
 					</div>
 					<div className="truncate text-sm">{subject || "No subject"}</div>
 					<div className="mt-1 flex items-center gap-2">
 						<OutboxStatusBadge status={status} />
 						{error && (
-							<span className="truncate text-xs text-fg-muted">— {error}</span>
+							<span className="truncate text-xs text-muted-foreground">
+								— {error}
+							</span>
 						)}
 					</div>
 				</div>

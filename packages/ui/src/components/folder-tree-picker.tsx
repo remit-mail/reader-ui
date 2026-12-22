@@ -445,7 +445,7 @@ export const FolderTreePicker = ({
 			<Input
 				ref={filterRef}
 				variant="inline"
-				className="border-b border-line px-3 py-2"
+				className="border-b border-border px-3 py-2"
 				icon={<Search className="size-4" aria-hidden="true" />}
 				type="search"
 				value={query}
@@ -473,7 +473,10 @@ export const FolderTreePicker = ({
 			{onCreateFolder && (
 				// Closing or filtering away the folder a draft was opened in leaves
 				// the form here instead of unmounting it mid-type or mid-create.
-				<div className="shrink-0 border-b border-line" data-create-anchor="top">
+				<div
+					className="shrink-0 border-b border-border"
+					data-create-anchor="top"
+				>
 					{draft && !draftAnchorOnScreen ? (
 						draftForm
 					) : (
@@ -488,7 +491,10 @@ export const FolderTreePicker = ({
 			)}
 
 			{rows.length === 0 ? (
-				<p className="px-3 py-3 text-sm text-fg-muted" aria-live="polite">
+				<p
+					className="px-3 py-3 text-sm text-muted-foreground"
+					aria-live="polite"
+				>
 					{folders.length === 0 ? text.noFolders : text.emptyMessage(query)}
 				</p>
 			) : (

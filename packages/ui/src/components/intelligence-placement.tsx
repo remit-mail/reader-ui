@@ -73,13 +73,15 @@ export function Placement({ placement }: { placement: PlacementIntel }) {
 	return (
 		<div>
 			<div className="flex items-center gap-2">
-				<span className="text-xs text-fg">{placementHeadline(placement)}</span>
+				<span className="text-xs text-foreground">
+					{placementHeadline(placement)}
+				</span>
 				<Badge tone={confidence.tone} dot className="ml-auto">
 					{confidence.label}
 				</Badge>
 			</div>
 			{placement.reasons.length > 0 && (
-				<ul className="mt-2 list-disc space-y-0.5 pl-4 text-2xs text-fg-muted">
+				<ul className="mt-2 list-disc space-y-0.5 pl-4 text-2xs text-muted-foreground">
 					{placement.reasons.map((code) => (
 						<li key={code}>{reasonLabel(code)}</li>
 					))}

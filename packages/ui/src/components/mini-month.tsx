@@ -54,14 +54,14 @@ export function MiniMonth({
 	return (
 		<section aria-label={title} className={cn("select-none", className)}>
 			<div className="flex items-center justify-between px-1 pb-1">
-				<h2 className="text-sm font-medium text-fg">{title}</h2>
+				<h2 className="text-sm font-medium text-foreground">{title}</h2>
 				{onShowMonth && (
 					<div className="flex">
 						<button
 							type="button"
 							aria-label="Previous month"
 							onClick={() => onShowMonth(shiftMonth(month, -1))}
-							className="flex size-7 items-center justify-center rounded-full text-fg-muted outline-none hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring"
+							className="flex size-7 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 						>
 							<ChevronLeft className="size-4" />
 						</button>
@@ -69,7 +69,7 @@ export function MiniMonth({
 							type="button"
 							aria-label="Next month"
 							onClick={() => onShowMonth(shiftMonth(month, 1))}
-							className="flex size-7 items-center justify-center rounded-full text-fg-muted outline-none hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring"
+							className="flex size-7 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 						>
 							<ChevronRight className="size-4" />
 						</button>
@@ -78,7 +78,7 @@ export function MiniMonth({
 			</div>
 			<table className="w-full border-collapse text-center text-2xs">
 				<thead>
-					<tr className="text-fg-subtle">
+					<tr className="text-faint">
 						<th scope="col" className="w-6 font-normal">
 							<span className="sr-only">Week</span>
 						</th>
@@ -97,10 +97,7 @@ export function MiniMonth({
 				<tbody>
 					{weeks.map((week) => (
 						<tr key={week.days[0].date}>
-							<th
-								scope="row"
-								className="font-normal text-fg-subtle tabular-nums"
-							>
+							<th scope="row" className="font-normal text-faint tabular-nums">
 								{week.weekNumber}
 							</th>
 							{week.days.map((day) => {
@@ -127,8 +124,8 @@ export function MiniMonth({
 												"relative mx-auto flex size-7 items-center justify-center rounded-full tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
 												day.isToday
 													? "bg-primary font-semibold text-primary-foreground"
-													: "hover:bg-surface-sunken",
-												!day.isToday && !day.inMonth && "text-fg-subtle",
+													: "hover:bg-muted",
+												!day.isToday && !day.inMonth && "text-faint",
 											)}
 										>
 											{day.day}

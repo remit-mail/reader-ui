@@ -23,8 +23,8 @@ function AppRow({ app }: { app: McpConnectedApp }) {
 		<li className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
 			<div className="flex items-start justify-between gap-3">
 				<div className="min-w-0">
-					<p className="truncate font-medium text-fg">{app.name}</p>
-					<p className="text-xs text-fg-muted">
+					<p className="truncate font-medium text-foreground">{app.name}</p>
+					<p className="text-xs text-muted-foreground">
 						Connected on {app.connectedOn}
 					</p>
 				</div>
@@ -63,12 +63,12 @@ export function McpConnectedAppsPage({
 				</Banner>
 			)}
 			{apps.length === 0 ? (
-				<p className="text-sm text-fg-muted">
+				<p className="text-sm text-muted-foreground">
 					No apps are connected. Add remit as a connector in Claude to connect
 					one.
 				</p>
 			) : (
-				<ul className="flex flex-col divide-y divide-line">
+				<ul className="flex flex-col divide-y divide-border">
 					{apps.map((app) => (
 						<AppRow key={app.clientId} app={app} />
 					))}

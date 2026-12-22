@@ -219,7 +219,7 @@ export function SelectionTopBar({
 	return (
 		<header
 			data-selection-bar=""
-			className="flex shrink-0 flex-col border-b border-line bg-surface-sunken"
+			className="flex shrink-0 flex-col border-b border-border bg-muted"
 		>
 			<div
 				data-selection-bar-row="actions"
@@ -247,7 +247,7 @@ export function SelectionTopBar({
 				{selecting ? (
 					<span
 						data-selection-count=""
-						className="min-w-0 flex-1 truncate px-1 text-sm font-medium text-fg"
+						className="min-w-0 flex-1 truncate px-1 text-sm font-medium text-foreground"
 						role="status"
 						aria-live="polite"
 					>
@@ -259,7 +259,7 @@ export function SelectionTopBar({
 					</div>
 				) : (
 					<>
-						<h1 className="min-w-0 flex-1 truncate px-1 text-sm font-semibold text-fg">
+						<h1 className="min-w-0 flex-1 truncate px-1 text-sm font-semibold text-foreground">
 							{title}
 						</h1>
 						{titleMeta}
@@ -275,7 +275,7 @@ export function SelectionTopBar({
 								isBusy ? (
 									<LoaderCircle className="size-5 animate-spin" />
 								) : (
-									<Trash className="size-5 text-danger" />
+									<Trash className="size-5 text-destructive" />
 								)
 							}
 							onClick={isBusy ? undefined : onDelete}

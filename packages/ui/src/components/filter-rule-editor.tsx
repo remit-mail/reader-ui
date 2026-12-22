@@ -198,8 +198,8 @@ function MoveDestinationField({
 
 	if (!browsing) {
 		return (
-			<div className="rounded-md border border-line bg-surface-sunken p-3">
-				<p className="text-sm font-medium text-fg">
+			<div className="rounded-md border border-border bg-muted p-3">
+				<p className="text-sm font-medium text-foreground">
 					{chosen ? trail(chosen) : "No folder yet"}
 				</p>
 				<div className="mt-1 flex flex-wrap items-center gap-3">
@@ -231,7 +231,7 @@ function MoveDestinationField({
 
 	return (
 		<div className="space-y-2">
-			<div className="flex h-72 min-h-0 overflow-hidden rounded-md border border-line bg-surface">
+			<div className="flex h-72 min-h-0 overflow-hidden rounded-md border border-border bg-card">
 				<FolderTreePicker
 					folders={options}
 					selectedId={picked}
@@ -256,7 +256,7 @@ function MoveDestinationField({
 					<span className="truncate">{`Move matches to ${trail(pending)}`}</span>
 				</Button>
 			) : (
-				<p className="text-2xs text-fg-subtle">
+				<p className="text-2xs text-faint">
 					Tap a folder to open it, or make a new one where you want it.
 				</p>
 			)}
@@ -365,7 +365,7 @@ function LabelDestinationField({
 				)}
 			</div>
 			{creating && (
-				<div className="space-y-2 rounded-md border border-line bg-surface-sunken p-2">
+				<div className="space-y-2 rounded-md border border-border bg-muted p-2">
 					<Input
 						value={name}
 						onChange={(event) => setName(event.target.value)}
@@ -385,7 +385,7 @@ function LabelDestinationField({
 						}}
 					/>
 					{error && (
-						<p className="text-2xs text-danger" role="alert">
+						<p className="text-2xs text-destructive" role="alert">
 							{error}
 						</p>
 					)}
@@ -455,9 +455,9 @@ export function FilterRuleEditor({
 
 	return (
 		<div className="flex min-h-0 flex-col">
-			<div className="border-b border-line px-5 py-3">
-				<h2 className="text-sm font-semibold text-fg">Filter rule</h2>
-				<p className="mt-0.5 text-xs text-fg-muted">
+			<div className="border-b border-border px-5 py-3">
+				<h2 className="text-sm font-semibold text-foreground">Filter rule</h2>
+				<p className="mt-0.5 text-xs text-muted-foreground">
 					These chips are the whole rule — what you see is what applies.
 				</p>
 			</div>
@@ -470,7 +470,7 @@ export function FilterRuleEditor({
 						{rule.clauses.map((clause, index) => (
 							<Fragment key={clause.id}>
 								{index > 0 && (
-									<span className="text-2xs font-medium uppercase text-fg-subtle">
+									<span className="text-2xs font-medium uppercase text-faint">
 										{join}
 									</span>
 								)}
@@ -502,7 +502,7 @@ export function FilterRuleEditor({
 
 					{showOperator && (
 						<div className="flex items-center gap-2">
-							<span className="text-xs text-fg-muted">Match</span>
+							<span className="text-xs text-muted-foreground">Match</span>
 							<SegmentedControl
 								name="match-operator"
 								size="sm"
@@ -516,7 +516,9 @@ export function FilterRuleEditor({
 				</section>
 
 				<section className="space-y-2">
-					<p className="text-xs font-medium text-fg-muted">Move matches to</p>
+					<p className="text-xs font-medium text-muted-foreground">
+						Move matches to
+					</p>
 					<MoveDestinationField
 						folders={folders}
 						value={rule.moveMailboxId}
@@ -527,7 +529,9 @@ export function FilterRuleEditor({
 				</section>
 
 				<section className="space-y-2">
-					<p className="text-xs font-medium text-fg-muted">Apply a label</p>
+					<p className="text-xs font-medium text-muted-foreground">
+						Apply a label
+					</p>
 					<LabelDestinationField
 						labels={labels}
 						value={rule.labelId ?? ""}
@@ -537,7 +541,7 @@ export function FilterRuleEditor({
 				</section>
 
 				<section className="space-y-2">
-					<p className="text-xs font-medium text-fg-muted">How long</p>
+					<p className="text-xs font-medium text-muted-foreground">How long</p>
 					<SegmentedControl
 						name="rule-scope"
 						size="sm"
@@ -556,7 +560,7 @@ export function FilterRuleEditor({
 						/>
 					)}
 					{rule.scope === "until" && (
-						<div className="flex items-center gap-2 text-xs text-fg-muted">
+						<div className="flex items-center gap-2 text-xs text-muted-foreground">
 							<span>Until</span>
 							<Input
 								type="date"
@@ -569,14 +573,14 @@ export function FilterRuleEditor({
 					)}
 				</section>
 
-				<div className="border-t border-line pt-3">
+				<div className="border-t border-border pt-3">
 					<FilterPreviewCount preview={preview} />
 				</div>
 			</div>
 
-			<div className="space-y-2 border-t border-line px-5 py-3">
+			<div className="space-y-2 border-t border-border px-5 py-3">
 				{blockedReason && (
-					<p className="text-xs text-fg-subtle" role="status">
+					<p className="text-xs text-faint" role="status">
 						{blockedReason}
 					</p>
 				)}

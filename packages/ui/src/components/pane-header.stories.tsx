@@ -6,7 +6,7 @@ import { PaneHeader } from "./pane-header.js";
 
 const listPaneFrame: Decorator = (Story) => (
 	<div
-		className="overflow-hidden rounded-lg border border-line bg-canvas"
+		className="overflow-hidden rounded-lg border border-border bg-background"
 		style={{ width: 360 }}
 	>
 		<Story />
@@ -42,9 +42,7 @@ export const WithMenuAndCount: Story = {
 				icon={<Menu className="size-4" />}
 			/>
 		),
-		children: (
-			<span className="shrink-0 text-2xs text-fg-subtle">3 messages</span>
-		),
+		children: <span className="shrink-0 text-2xs text-faint">3 messages</span>,
 	},
 };
 

@@ -28,7 +28,7 @@ export function LabelChip({ label, onRemove, className }: LabelChipProps) {
 	return (
 		<span
 			className={cn(
-				"inline-flex items-center gap-1 rounded-full bg-surface-sunken px-2 py-0.5 text-2xs font-medium text-fg-muted shrink-0",
+				"inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-2xs font-medium text-muted-foreground shrink-0",
 				className,
 			)}
 		>
@@ -39,7 +39,7 @@ export function LabelChip({ label, onRemove, className }: LabelChipProps) {
 					type="button"
 					onClick={() => onRemove(label.labelId)}
 					aria-label={`Remove label ${label.name}`}
-					className="ml-0.5 rounded-full text-fg-subtle hover:text-fg"
+					className="ml-0.5 rounded-full text-faint hover:text-foreground"
 				>
 					×
 				</button>

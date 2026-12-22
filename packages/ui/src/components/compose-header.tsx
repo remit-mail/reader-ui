@@ -37,7 +37,7 @@ const RevealButton = ({
 	<button
 		type="button"
 		onClick={onClick}
-		className="text-xs text-fg-muted hover:text-fg transition-colors"
+		className="text-xs text-muted-foreground hover:text-foreground transition-colors"
 	>
 		{label}
 	</button>
@@ -87,12 +87,14 @@ export const ComposeHeader = ({
 				type="button"
 				onClick={onExpand}
 				aria-label="Show recipients and subject"
-				className="flex min-h-11 w-full items-center gap-2 overflow-hidden border-b border-line px-3 py-1.5 text-left transition-colors hover:bg-surface-sunken"
+				className="flex min-h-11 w-full items-center gap-2 overflow-hidden border-b border-border px-3 py-1.5 text-left transition-colors hover:bg-muted"
 				data-testid="compose-header-collapsed"
 			>
-				<span className="truncate text-xs text-fg-muted">{summary || "…"}</span>
+				<span className="truncate text-xs text-muted-foreground">
+					{summary || "…"}
+				</span>
 				<ChevronDown
-					className="ml-auto size-4 shrink-0 text-fg-muted"
+					className="ml-auto size-4 shrink-0 text-muted-foreground"
 					aria-hidden="true"
 				/>
 			</button>
@@ -100,7 +102,7 @@ export const ComposeHeader = ({
 	}
 
 	return (
-		<div className="space-y-1 px-3 py-2 border-b border-line">
+		<div className="space-y-1 px-3 py-2 border-b border-border">
 			{from}
 			{to}
 			{cc ?? (

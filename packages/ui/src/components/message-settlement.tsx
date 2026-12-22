@@ -105,14 +105,17 @@ export function MessageSettlementNotice({
 			data-testid="message-settlement-notice"
 			data-settlement={settlement}
 			className={cn(
-				"flex items-start gap-2 rounded-md border border-danger/40 bg-danger-soft px-3 py-2 text-sm",
+				"flex items-start gap-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] px-3 py-2 text-sm",
 				className,
 			)}
 		>
-			<CloudOff className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
+			<CloudOff
+				className="mt-0.5 size-4 shrink-0 text-destructive"
+				aria-hidden
+			/>
 			<div className="min-w-0 flex-1">
-				<p className="font-medium text-danger">{copy.title}</p>
-				<p className="mt-1 break-words text-fg-muted">{copy.detail}</p>
+				<p className="font-medium text-destructive">{copy.title}</p>
+				<p className="mt-1 break-words text-muted-foreground">{copy.detail}</p>
 				<div className="mt-1 flex flex-wrap items-center gap-3">
 					{action}
 					{onRetry && (

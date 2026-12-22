@@ -28,8 +28,8 @@ export function ClauseChip({ clause, onEdit, onRemove }: ClauseChipProps) {
 			className={cn(
 				chipShell,
 				clause.derived
-					? "border-dashed border-line-strong bg-surface-sunken"
-					: "border-line bg-surface",
+					? "border-dashed border-input bg-muted"
+					: "border-border bg-card",
 			)}
 		>
 			<button
@@ -38,20 +38,20 @@ export function ClauseChip({ clause, onEdit, onRemove }: ClauseChipProps) {
 				aria-label={`Edit ${clauseFieldLabel(clause.field)} clause`}
 				className="flex items-center gap-1 text-left"
 			>
-				<span className="font-medium text-fg-muted">
+				<span className="font-medium text-muted-foreground">
 					{clauseFieldLabel(clause.field)}
 				</span>
-				<span className="text-fg">{clause.value}</span>
+				<span className="text-foreground">{clause.value}</span>
 			</button>
 			{clause.derived && (
-				<span className="text-2xs text-fg-subtle">from sender</span>
+				<span className="text-2xs text-faint">from sender</span>
 			)}
 			{onRemove && (
 				<button
 					type="button"
 					onClick={onRemove}
 					aria-label={`Remove ${clauseFieldLabel(clause.field)} clause`}
-					className="flex size-4 items-center justify-center rounded-full text-fg-subtle hover:bg-surface-sunken hover:text-fg-muted"
+					className="flex size-4 items-center justify-center rounded-full text-faint hover:bg-muted hover:text-muted-foreground"
 				>
 					<X className="size-3" />
 				</button>
@@ -72,7 +72,7 @@ export function AddChipButton({ label, onClick }: AddChipButtonProps) {
 			onClick={onClick}
 			className={cn(
 				chipShell,
-				"border-dashed border-line-strong text-fg-muted hover:border-link hover:text-link",
+				"border-dashed border-input text-muted-foreground hover:border-link hover:text-link",
 			)}
 		>
 			<Plus className="size-3" aria-hidden="true" />
@@ -134,7 +134,7 @@ export function ClauseEditor({
 		onAccept: (index) => onChangeValue?.(suggestions[index].value),
 	});
 	return (
-		<div className="space-y-1.5 rounded-lg border border-link bg-surface p-2">
+		<div className="space-y-1.5 rounded-lg border border-link bg-card p-2">
 			<div className="flex flex-wrap items-center gap-2">
 				<Select
 					aria-label="Clause field"
@@ -196,7 +196,7 @@ export function ClauseEditor({
 					label={`${clauseFieldLabel(draft.field)} suggestions`}
 				/>
 			)}
-			{hint && <p className="px-0.5 text-2xs text-fg-subtle">{hint}</p>}
+			{hint && <p className="px-0.5 text-2xs text-faint">{hint}</p>}
 		</div>
 	);
 }

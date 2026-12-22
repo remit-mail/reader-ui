@@ -48,13 +48,15 @@ export function NextUpCard({
 	return (
 		<section
 			className={cn(
-				"flex flex-col gap-2 rounded-lg border border-line bg-surface-raised p-3",
+				"flex flex-col gap-2 rounded-lg border border-border bg-popover p-3",
 				className,
 			)}
 		>
 			{running.length > 0 && (
 				<div className="flex flex-col gap-1">
-					<Caption icon={<Radio className="size-3 text-danger" />}>Now</Caption>
+					<Caption icon={<Radio className="size-3 text-destructive" />}>
+						Now
+					</Caption>
 					{running.map((event) => (
 						<EventButton
 							key={event.id}
@@ -86,10 +88,10 @@ export function NextUpCard({
 						touch={touch}
 					/>
 				) : (
-					<p className="text-sm text-fg-muted">Nothing else booked.</p>
+					<p className="text-sm text-muted-foreground">Nothing else booked.</p>
 				)}
 				{after && (
-					<p className="truncate pl-1 text-2xs text-fg-subtle">
+					<p className="truncate pl-1 text-2xs text-faint">
 						then {after.title} · {dayPrefix(after.start.slice(0, 10), today)}
 						{after.start.slice(11, 16)}
 					</p>
@@ -121,7 +123,7 @@ export function NextUpCard({
 
 function Caption({ icon, children }: { icon: ReactNode; children: ReactNode }) {
 	return (
-		<h3 className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+		<h3 className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-faint">
 			{icon}
 			{children}
 		</h3>
@@ -151,7 +153,6 @@ function EventButton({
 			className={cn(
 				"flex w-full items-center gap-2 rounded-md border-l-2 px-2 py-1 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
 				hue.soft,
-				hue.text,
 				hue.rail,
 				touch && "min-h-12",
 			)}

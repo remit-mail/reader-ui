@@ -52,7 +52,7 @@ export function AccountMenu({
 				aria-haspopup="menu"
 				aria-expanded={open}
 				onClick={() => setOpen((value) => !value)}
-				className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 text-fg-muted transition-colors hover:bg-surface-raised hover:text-fg"
+				className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-popover hover:text-foreground"
 			>
 				<Avatar name={displayName} email={email ?? undefined} size="sm" />
 			</button>
@@ -66,13 +66,13 @@ export function AccountMenu({
 					{email && (
 						<>
 							<div
-								className="truncate px-4 py-2 text-xs text-fg-muted"
+								className="truncate px-4 py-2 text-xs text-muted-foreground"
 								title={email}
 								data-testid="account-menu-email"
 							>
 								{email}
 							</div>
-							<hr className="my-1 h-px border-0 bg-line" />
+							<hr className="my-1 h-px border-0 bg-border" />
 						</>
 					)}
 					{sections.map((section) => (

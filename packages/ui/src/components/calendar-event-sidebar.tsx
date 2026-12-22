@@ -61,7 +61,7 @@ export interface CalendarEventSidebarProps {
 }
 
 const control =
-	"h-9 w-full rounded-md border border-line bg-surface-sunken px-2 text-sm text-fg outline-none focus-visible:border-line-strong focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60";
+	"h-9 w-full rounded-md border border-border bg-muted px-2 text-sm text-foreground outline-none focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60";
 
 /** The full editor beside the grid, after Google Calendar's event page. */
 export function CalendarEventSidebar({
@@ -96,20 +96,20 @@ export function CalendarEventSidebar({
 		<form
 			aria-label={heading}
 			data-event-sidebar=""
-			className="flex h-full min-h-0 flex-col bg-surface"
+			className="flex h-full min-h-0 flex-col bg-card"
 			onSubmit={(event) => {
 				event.preventDefault();
 				if (!saving && !backwards && !blocked) onSave();
 			}}
 		>
-			<div className="flex shrink-0 items-center justify-between border-b border-line px-4 py-2">
-				<h2 className="text-base font-medium text-fg">{heading}</h2>
+			<div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-2">
+				<h2 className="text-base font-medium text-foreground">{heading}</h2>
 				<button
 					type="button"
 					aria-label="Close"
 					onClick={onCancel}
 					className={cn(
-						"flex items-center justify-center rounded-full text-fg-muted outline-none hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring",
+						"flex items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
 						touch ? "size-11" : "size-8",
 					)}
 				>
@@ -125,7 +125,7 @@ export function CalendarEventSidebar({
 					onChange={(event) =>
 						onChange({ ...draft, title: event.target.value })
 					}
-					className="border-b-2 border-line bg-transparent pb-1 text-xl text-fg outline-none placeholder:text-fg-subtle focus:border-primary"
+					className="border-b-2 border-border bg-transparent pb-1 text-xl text-foreground outline-none placeholder:text-faint focus:border-primary"
 				/>
 				<EventWhenField draft={draft} onChange={onChange} touch={touch} />
 				<EventField label="Time zone">
@@ -198,7 +198,7 @@ export function CalendarEventSidebar({
 						onChange={(event) =>
 							onChange({ ...draft, notes: event.target.value })
 						}
-						className="w-full rounded-md border border-line bg-surface-sunken px-3 py-2 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+						className="w-full rounded-md border border-border bg-muted px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
 					/>
 				</EventField>
 				{guests && (
@@ -222,16 +222,16 @@ export function CalendarEventSidebar({
 							disabled={!guests.senderEditable}
 							touch={touch}
 						/>
-						<p className="mt-1 text-xs text-fg-muted">
+						<p className="mt-1 text-xs text-muted-foreground">
 							Default set in Settings, Calendars
 						</p>
 					</EventField>
 				)}
 				{children}
 			</div>
-			<div className="flex shrink-0 flex-col gap-2 border-t border-line px-4 py-3">
+			<div className="flex shrink-0 flex-col gap-2 border-t border-border px-4 py-3">
 				{problem !== "" && (
-					<p role="alert" className="text-sm text-danger">
+					<p role="alert" className="text-sm text-destructive">
 						{problem}
 					</p>
 				)}
@@ -243,7 +243,7 @@ export function CalendarEventSidebar({
 						type="button"
 						onClick={onCancel}
 						className={cn(
-							"rounded-md border border-line px-4 text-sm font-medium hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring",
+							"rounded-md border border-border px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
 							touch ? "min-h-11" : "h-9",
 						)}
 					>

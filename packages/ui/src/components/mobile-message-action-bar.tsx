@@ -107,7 +107,7 @@ export function MobileMessageActionBar({
 
 	return (
 		<div className={cn("relative", className)}>
-			<div className="flex h-12 shrink-0 items-center gap-0.5 bg-canvas px-1">
+			<div className="flex h-12 shrink-0 items-center gap-0.5 bg-background px-1">
 				{onReply && (
 					<Button
 						variant="ghost"
@@ -180,10 +180,7 @@ export function MobileMessageActionBar({
 			</div>
 			{!hasThread && unavailableHint && (
 				// biome-ignore lint/a11y/useSemanticElements: <p> with role="status" preserves block layout; <output> is inline
-				<p
-					role="status"
-					className="bg-surface-sunken px-3 py-1 text-2xs text-fg-subtle"
-				>
+				<p role="status" className="bg-muted px-3 py-1 text-2xs text-faint">
 					{unavailableHint}
 				</p>
 			)}

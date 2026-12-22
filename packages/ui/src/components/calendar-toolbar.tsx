@@ -19,7 +19,7 @@ export function segmentClassName(active: boolean): string {
 		"has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
 		active
 			? "tint [--c:var(--fabric-accent)]"
-			: "text-fg-muted hover:bg-surface-sunken hover:text-fg",
+			: "text-muted-foreground hover:bg-muted hover:text-foreground",
 	);
 }
 

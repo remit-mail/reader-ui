@@ -38,7 +38,7 @@ describe("SwipeableRow", () => {
 	it("reveals the delete action when peeked trailing", () => {
 		const html = render("trailing");
 		assert.match(html, /aria-label="Delete message"/);
-		assert.match(html, /bg-danger/);
+		assert.match(html, /bg-destructive/);
 		assert.match(html, /translateX\(-72px\)/);
 	});
 

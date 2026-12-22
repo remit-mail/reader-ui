@@ -31,7 +31,7 @@ const meta: Meta<typeof RichTextEditor> = {
 		(Story) => (
 			<div
 				data-testid="body-area"
-				className="flex h-[420px] w-[640px] flex-col overflow-auto rounded-md border border-line bg-canvas"
+				className="flex h-[420px] w-[640px] flex-col overflow-auto rounded-md border border-border bg-background"
 			>
 				<Story />
 			</div>
@@ -221,7 +221,7 @@ export const NarrowToolbar: Story = {
 		(Story) => (
 			<div
 				data-testid="body-area"
-				className="flex h-[420px] w-[390px] flex-col overflow-auto rounded-md border border-line bg-canvas"
+				className="flex h-[420px] w-[390px] flex-col overflow-auto rounded-md border border-border bg-background"
 			>
 				<Story />
 			</div>
@@ -803,7 +803,7 @@ export const SpellcheckNearRightEdge: Story = {
 		(Story) => (
 			<div
 				data-testid="body-area"
-				className="flex h-[260px] w-[320px] flex-col overflow-hidden rounded-md border border-line bg-canvas"
+				className="flex h-[260px] w-[320px] flex-col overflow-hidden rounded-md border border-border bg-background"
 			>
 				<Story />
 			</div>
@@ -973,7 +973,7 @@ export const SpellcheckOnTouch: Story = {
 		(Story) => (
 			<div
 				data-testid="body-area"
-				className="relative flex h-[560px] w-[360px] flex-col overflow-hidden rounded-md border border-line bg-canvas"
+				className="relative flex h-[560px] w-[360px] flex-col overflow-hidden rounded-md border border-border bg-background"
 			>
 				<Story />
 			</div>
@@ -1067,7 +1067,7 @@ const SpellcheckWorkbench = () => {
 			/>
 			<p
 				data-testid="spell-added-words"
-				className="shrink-0 border-t border-line px-3 py-2 text-xs text-fg-subtle"
+				className="shrink-0 border-t border-border px-3 py-2 text-xs text-faint"
 			>
 				{added.length === 0
 					? "Added to the dictionary: nothing yet."
@@ -1090,7 +1090,7 @@ export const SpellcheckPlaygroundOnTouch: Story = {
 		(Story) => (
 			<div
 				data-testid="body-area"
-				className="relative flex h-[640px] w-[360px] flex-col overflow-hidden rounded-md border border-line bg-canvas"
+				className="relative flex h-[640px] w-[360px] flex-col overflow-hidden rounded-md border border-border bg-background"
 			>
 				<Story />
 			</div>

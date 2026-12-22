@@ -64,12 +64,12 @@ export function TouchListBody({
 	return (
 		<div className="flex-1 overflow-y-auto">
 			{refreshing && (
-				<div className="flex items-center justify-center gap-2 border-b border-line py-3 text-fg-muted">
+				<div className="flex items-center justify-center gap-2 border-b border-border py-3 text-muted-foreground">
 					<RefreshCw className="size-4 animate-spin" />
 					<span className="text-xs">Checking for new mail…</span>
 				</div>
 			)}
-			<div className="divide-y divide-line">
+			<div className="divide-y divide-border">
 				{items.map((thread) => (
 					<div
 						key={thread.id}
@@ -96,7 +96,7 @@ export function TouchListBody({
 				<button
 					type="button"
 					onClick={onRefresh}
-					className="w-full border-t border-line py-2 text-center text-2xs text-fg-subtle transition-colors hover:bg-surface-sunken"
+					className="w-full border-t border-border py-2 text-center text-2xs text-faint transition-colors hover:bg-muted"
 				>
 					Pull to refresh
 				</button>

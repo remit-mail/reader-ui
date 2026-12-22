@@ -19,15 +19,15 @@ export function DangerZoneSection({
 	action,
 }: DangerZoneSectionProps) {
 	return (
-		<div className="rounded-sm border border-danger/50">
-			<div className="flex items-center gap-2 border-b border-danger/30 bg-danger-soft px-row-inset py-2">
-				<TriangleAlert className="size-4 text-danger" />
-				<h2 className="text-sm font-semibold text-danger">Danger zone</h2>
+		<div className="rounded-sm border border-destructive/50">
+			<div className="flex items-center gap-2 border-b border-destructive/30 tint [--c:var(--fabric-bad)] px-row-inset py-2">
+				<TriangleAlert className="size-4 text-destructive" />
+				<h2 className="text-sm font-semibold text-destructive">Danger zone</h2>
 			</div>
 			<div className="flex flex-col gap-3 px-row-inset py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
 				<div className="min-w-0">
-					<div className="text-sm font-medium text-fg">{title}</div>
-					<p className="text-xs text-fg-muted">{description}</p>
+					<div className="text-sm font-medium text-foreground">{title}</div>
+					<p className="text-xs text-muted-foreground">{description}</p>
 				</div>
 				<div className="shrink-0">{action}</div>
 			</div>

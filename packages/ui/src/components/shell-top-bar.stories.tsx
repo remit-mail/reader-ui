@@ -153,16 +153,16 @@ export const SettingsAttention: Story = {
 /** The arrangement: one bar across the top of the shell, over every pane. */
 export const OverTheLayout: Story = {
 	render: () => (
-		<div className="flex h-96 flex-col bg-canvas">
+		<div className="flex h-96 flex-col bg-background">
 			<Bar initialChips={[SCOPE]} scope="scoped" />
 			<div className="flex min-h-0 flex-1">
-				<div className="w-56 shrink-0 border-r border-line bg-surface p-3 text-xs text-fg-muted">
+				<div className="w-56 shrink-0 border-r border-border bg-card p-3 text-xs text-muted-foreground">
 					Nav — under the bar, like every other pane
 				</div>
-				<div className="w-72 shrink-0 border-r border-line bg-surface p-3 text-xs text-fg-muted">
+				<div className="w-72 shrink-0 border-r border-border bg-card p-3 text-xs text-muted-foreground">
 					Message list
 				</div>
-				<div className="min-w-0 flex-1 p-3 text-xs text-fg-muted">
+				<div className="min-w-0 flex-1 p-3 text-xs text-muted-foreground">
 					Message pane — its own toolbar lives here, under the bar
 				</div>
 			</div>

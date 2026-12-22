@@ -22,7 +22,7 @@ export interface NavLinkSurfaceProps
 }
 
 const OFFSET_RING =
-	"outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-surface";
+	"outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card";
 
 /** A full-bleed row has no margin to spend on an offset ring. */
 const INSET_RING =
@@ -37,7 +37,7 @@ const variants: Record<
 			"flex w-full items-center gap-2 rounded-md px-2 py-1 text-sm transition-colors",
 			OFFSET_RING,
 		),
-		rest: "text-fg-muted hover:bg-surface hover:text-fg",
+		rest: "text-muted-foreground hover:bg-card hover:text-foreground",
 		current: "tint [--c:var(--fabric-accent)] font-medium",
 	},
 	row: {
@@ -45,7 +45,7 @@ const variants: Record<
 			"relative flex w-full items-start text-left transition-colors",
 			INSET_RING,
 		),
-		rest: "hover:bg-surface-sunken",
+		rest: "hover:bg-muted",
 		current: "tint [--c:var(--fabric-accent)]",
 	},
 	inline: {

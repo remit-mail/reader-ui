@@ -28,7 +28,7 @@ const baseArgs = {
 
 function PhoneFrame({ children }: { children: React.ReactNode }) {
 	return (
-		<div className="max-w-md overflow-hidden rounded-lg border border-line">
+		<div className="max-w-md overflow-hidden rounded-lg border border-border">
 			{children}
 		</div>
 	);
@@ -78,7 +78,7 @@ export const Acting: Story = {
 		if (deleted) {
 			return (
 				<PhoneFrame>
-					<div className="flex h-16 items-center justify-center text-sm text-fg-muted">
+					<div className="flex h-16 items-center justify-center text-sm text-muted-foreground">
 						Message deleted
 					</div>
 				</PhoneFrame>
@@ -148,7 +148,7 @@ export const LongPressToSelect: Story = {
 					checked={selected}
 					onLongPress={() => setSelected((v) => !v)}
 				/>
-				<p className="text-xs text-fg-muted">
+				<p className="text-xs text-muted-foreground">
 					{selected
 						? "In selection mode — long press again to exit."
 						: "Press and hold the row."}
@@ -177,7 +177,10 @@ export const LongPressWithDrift: Story = {
 					checked={selected}
 					onLongPress={() => setSelected(true)}
 				/>
-				<p data-testid="drift-outcome" className="text-xs text-fg-muted">
+				<p
+					data-testid="drift-outcome"
+					className="text-xs text-muted-foreground"
+				>
 					{selected
 						? "Drifting hold entered selection mode."
 						: "Waiting for the drifting hold…"}
@@ -225,7 +228,10 @@ export const TouchContextMenuSuppressed: Story = {
 	render: () => (
 		<div className="space-y-2">
 			<GestureRow />
-			<p data-testid="context-menu-outcome" className="text-xs text-fg-muted">
+			<p
+				data-testid="context-menu-outcome"
+				className="text-xs text-muted-foreground"
+			>
 				Waiting for a touch press…
 			</p>
 		</div>

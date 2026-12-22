@@ -22,7 +22,7 @@ export function CalendarFailureNote({
 		<div
 			role="alert"
 			className={cn(
-				"flex items-start gap-1.5 rounded-md border border-danger/40 bg-danger-soft p-2 text-xs text-danger",
+				"flex items-start gap-1.5 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] p-2 text-xs",
 				className,
 			)}
 		>

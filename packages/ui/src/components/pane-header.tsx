@@ -17,13 +17,13 @@ export function PaneHeader({
 	return (
 		<header
 			className={cn(
-				"flex h-pane-header shrink-0 items-center gap-2 border-b border-line px-row-inset",
+				"flex h-pane-header shrink-0 items-center gap-2 border-b border-border px-row-inset",
 				className,
 			)}
 		>
 			{leading}
 			{title !== undefined && (
-				<h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">
+				<h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
 					{title}
 				</h1>
 			)}

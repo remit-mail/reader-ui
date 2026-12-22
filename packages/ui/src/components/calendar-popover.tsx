@@ -134,7 +134,7 @@ export function CalendarPopover({
 			data-calendar-popover=""
 			onKeyDown={onKeyDown}
 			className={cn(
-				"fixed z-40 w-[26rem] max-w-[calc(100vw-1rem)] rounded-xl border border-line bg-surface-raised text-fg shadow-xl shadow-black/20",
+				"fixed z-40 w-[26rem] max-w-[calc(100vw-1rem)] rounded-xl border border-border bg-popover text-foreground shadow-xl shadow-black/20",
 				placement === null && "opacity-0",
 				className,
 			)}

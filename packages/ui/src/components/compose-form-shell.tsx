@@ -111,7 +111,7 @@ export function ComposeFormShell({
 			{fills ? (
 				actionBar
 			) : (
-				<div className="sticky bottom-0 z-10 bg-canvas">{actionBar}</div>
+				<div className="sticky bottom-0 z-10 bg-background">{actionBar}</div>
 			)}
 		</div>
 	);

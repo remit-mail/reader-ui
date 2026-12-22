@@ -47,7 +47,7 @@ const folderLabel = (folders: FolderTreeNode[], id: string): string =>
 function ExplainWhy() {
 	return (
 		<Banner tone="info" variant="soft">
-			<p className="text-2xs text-fg-muted">
+			<p className="text-2xs text-muted-foreground">
 				We list a message here only when we can confirm the sender is who they
 				say — usually someone you've emailed before, write to often, or a
 				service that consistently checks out. We never guess from words in the
@@ -86,8 +86,8 @@ function ReviewStep({
 		<div className="flex min-h-0 flex-col">
 			<div className="px-row-inset pb-2 pt-1">
 				<div className="flex items-start justify-between gap-2">
-					<h2 className="flex items-center gap-2 text-sm font-semibold text-fg">
-						<ShieldCheck className="size-4 text-positive" aria-hidden />
+					<h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+						<ShieldCheck className="size-4 text-success" aria-hidden />
 						Rescue from Spam
 					</h2>
 					<Button
@@ -100,7 +100,7 @@ function ReviewStep({
 						Why these?
 					</Button>
 				</div>
-				<p className="mt-1 text-2xs text-fg-subtle">
+				<p className="mt-1 text-2xs text-faint">
 					These look safe — from senders we can verify. Uncheck any sender that
 					belongs in Spam, or open a sender to pick individual messages.
 				</p>
@@ -112,7 +112,7 @@ function ReviewStep({
 			</div>
 
 			<div className="flex items-center justify-between px-row-inset pb-1.5">
-				<span className="text-2xs font-medium text-fg-muted">
+				<span className="text-2xs font-medium text-muted-foreground">
 					{`${count} of ${candidates.length} selected · ${groups.length} ${groups.length === 1 ? "sender" : "senders"}`}
 				</span>
 				<span className="flex gap-1">
@@ -125,7 +125,7 @@ function ReviewStep({
 				</span>
 			</div>
 
-			<div className="min-h-0 flex-1 divide-y divide-line overflow-y-auto border-y border-line">
+			<div className="min-h-0 flex-1 divide-y divide-border overflow-y-auto border-y border-border">
 				{groups.map((group) => (
 					<RescueSenderGroupRow
 						key={group.key}
@@ -137,7 +137,7 @@ function ReviewStep({
 				))}
 			</div>
 
-			<div className="space-y-2 border-t border-line bg-surface px-row-inset py-3">
+			<div className="space-y-2 border-t border-border bg-card px-row-inset py-3">
 				<Button
 					variant="primary"
 					onClick={onContinue}
@@ -175,15 +175,17 @@ function DestinationStep({
 	return (
 		<div className="flex min-h-0 flex-col">
 			<div className="px-row-inset pb-2 pt-1">
-				<h2 className="text-sm font-semibold text-fg">Where should they go?</h2>
-				<p className="mt-1 text-2xs text-fg-subtle">
+				<h2 className="text-sm font-semibold text-foreground">
+					Where should they go?
+				</h2>
+				<p className="mt-1 text-2xs text-faint">
 					Pick a folder, then we move them out of Spam.
 				</p>
 			</div>
 
 			<div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-row-inset py-2">
 				{picking ? (
-					<div className="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-line bg-surface">
+					<div className="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-card">
 						{/* Picking a folder also opens it, so the tree stays up: closing
 						    on the first tap would put anything nested out of reach. The
 						    consequence line below states the destination as it changes. */}
@@ -196,9 +198,9 @@ function DestinationStep({
 						/>
 					</div>
 				) : (
-					<div className="rounded-xl border border-line bg-surface-sunken p-3">
-						<p className="text-2xs text-fg-subtle">Destination</p>
-						<p className="mt-0.5 text-sm font-medium text-fg">
+					<div className="rounded-xl border border-border bg-muted p-3">
+						<p className="text-2xs text-faint">Destination</p>
+						<p className="mt-0.5 text-sm font-medium text-foreground">
 							{folderLabel(folders, destination)}
 						</p>
 						<Button
@@ -213,8 +215,8 @@ function DestinationStep({
 				)}
 			</div>
 
-			<div className="space-y-2 border-t border-line bg-surface px-row-inset py-3">
-				<p className="text-2xs text-fg-subtle">
+			<div className="space-y-2 border-t border-border bg-card px-row-inset py-3">
+				<p className="text-2xs text-faint">
 					{rescueMoveConsequence(count, folderLabel(folders, destination))}
 				</p>
 				<Button
@@ -244,15 +246,15 @@ function DoneStep({
 	return (
 		<div className="flex min-h-0 flex-col">
 			<div className="flex flex-1 flex-col items-center justify-center gap-3 px-row-inset py-10 text-center">
-				<CircleCheck className="size-10 text-positive" aria-hidden />
-				<p className="text-base font-semibold text-fg">
+				<CircleCheck className="size-10 text-success" aria-hidden />
+				<p className="text-base font-semibold text-foreground">
 					{`Moved ${count} ${plural(count)} out of Spam.`}
 				</p>
-				<p className="text-2xs text-fg-subtle">
+				<p className="text-2xs text-faint">
 					{`You'll find them in ${destinationLabel}.`}
 				</p>
 			</div>
-			<div className="border-t border-line bg-surface px-row-inset py-3">
+			<div className="border-t border-border bg-card px-row-inset py-3">
 				<Button
 					variant="primary"
 					onClick={onClose}

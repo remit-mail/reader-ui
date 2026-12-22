@@ -32,10 +32,10 @@ export function AuthHero({
 	return (
 		<div className="text-center pb-6">
 			<div className="flex items-center justify-center pb-3">{mark}</div>
-			<h1 className="text-[1.75rem] font-semibold tracking-[-0.01em] text-fg">
+			<h1 className="text-[1.75rem] font-semibold tracking-[-0.01em] text-foreground">
 				{wordmark}
 			</h1>
-			<p className="mt-1 text-sm text-fg-muted">{tagline}</p>
+			<p className="mt-1 text-sm text-muted-foreground">{tagline}</p>
 		</div>
 	);
 }

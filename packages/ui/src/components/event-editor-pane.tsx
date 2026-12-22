@@ -27,13 +27,13 @@ export function EventEditorPane({
 	className,
 }: EventEditorPaneProps) {
 	return (
-		<section
-			className={cn("flex h-full w-full flex-col bg-surface", className)}
-		>
-			<header className="flex h-pane-header shrink-0 items-center gap-2 border-b border-line px-row-inset">
-				<h2 className="shrink-0 text-xs font-medium text-fg">{title}</h2>
+		<section className={cn("flex h-full w-full flex-col bg-card", className)}>
+			<header className="flex h-pane-header shrink-0 items-center gap-2 border-b border-border px-row-inset">
+				<h2 className="shrink-0 text-xs font-medium text-foreground">
+					{title}
+				</h2>
 				{subtitle !== undefined && subtitle !== "" && (
-					<span className="min-w-0 flex-1 truncate text-xs text-fg-muted">
+					<span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
 						{subtitle}
 					</span>
 				)}
@@ -41,7 +41,7 @@ export function EventEditorPane({
 					type="button"
 					aria-label="Close editor"
 					onClick={onClose}
-					className="ml-auto flex size-7 shrink-0 items-center justify-center rounded-md text-fg-subtle outline-none hover:bg-surface-sunken hover:text-fg focus-visible:ring-2 focus-visible:ring-ring"
+					className="ml-auto flex size-7 shrink-0 items-center justify-center rounded-md text-faint outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
 				>
 					<X className="size-4" />
 				</button>

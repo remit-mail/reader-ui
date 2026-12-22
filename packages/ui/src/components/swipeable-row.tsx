@@ -138,7 +138,7 @@ export function SwipeableRow({
 
 	const interactiveClassName = cn(
 		// opaque bg so the row occludes the action behind it until peeked
-		"relative touch-pan-y bg-surface",
+		"relative touch-pan-y bg-card",
 		// This row's long press enters selection mode; without this, the hold
 		// starts a native text selection across the row's subject and snippet.
 		"select-none",
@@ -164,7 +164,7 @@ export function SwipeableRow({
 					"inline-flex size-7 shrink-0 items-center justify-center rounded-full border",
 					checked
 						? "border-primary bg-primary text-primary-foreground"
-						: "border-line-strong bg-canvas",
+						: "border-input bg-background",
 				)}
 			>
 				{checked && <Check className="size-3.5" />}
@@ -231,7 +231,7 @@ export function SwipeableRow({
 					type="button"
 					onClick={() => onAct("trailing")}
 					aria-label="Delete message"
-					className="absolute inset-y-0 right-0 flex items-center justify-end bg-danger px-6 text-canvas"
+					className="absolute inset-y-0 right-0 flex items-center justify-end bg-destructive px-6 text-background"
 				>
 					<Trash className="size-6" />
 				</button>

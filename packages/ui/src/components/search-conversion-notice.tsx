@@ -19,7 +19,7 @@ function NoticeRow({
 }) {
 	return (
 		<li className="flex items-start gap-2">
-			<span className="mt-0.5 shrink-0 text-fg-subtle" aria-hidden="true">
+			<span className="mt-0.5 shrink-0 text-faint" aria-hidden="true">
 				{icon}
 			</span>
 			<span>{children}</span>
@@ -40,11 +40,11 @@ export function SearchConversionNoticeView({
 	if (!hasConversionNotice(notice)) return null;
 
 	return (
-		<div className="rounded-md border border-line bg-surface-sunken px-3 py-2.5">
-			<p className="text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+		<div className="rounded-md border border-border bg-muted px-3 py-2.5">
+			<p className="text-2xs font-semibold uppercase tracking-wider text-faint">
 				From your search
 			</p>
-			<ul className="mt-1.5 space-y-1.5 text-xs text-fg-muted">
+			<ul className="mt-1.5 space-y-1.5 text-xs text-muted-foreground">
 				{notice.scopedOutFolder !== undefined && (
 					<NoticeRow icon={<FolderInput className="size-3.5" />}>
 						{scopedOutCopy(notice.scopedOutFolder)}

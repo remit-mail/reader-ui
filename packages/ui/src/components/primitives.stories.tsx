@@ -93,7 +93,7 @@ export const PasswordInputs: Story = {
 					defaultValue="hunter2-app-password"
 				/>
 			</div>
-			<p className="text-xs text-fg-subtle">
+			<p className="text-xs text-faint">
 				The toggle starts hidden. Its hit area is 44px square and sits beside
 				the value, never over it.
 			</p>
@@ -104,10 +104,10 @@ export const PasswordInputs: Story = {
 export const InlineInputs: Story = {
 	render: () => (
 		<div className="max-w-sm space-y-3 p-8">
-			<div className="border-b border-line px-3 py-2">
+			<div className="border-b border-border px-3 py-2">
 				<Input variant="inline" placeholder="Filter folders" />
 			</div>
-			<div className="border-b border-line px-3 py-2">
+			<div className="border-b border-border px-3 py-2">
 				<Input
 					variant="inline"
 					icon={<Search className="size-4" />}

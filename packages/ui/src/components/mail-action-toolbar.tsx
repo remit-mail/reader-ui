@@ -109,7 +109,7 @@ export function MailActionToolbar({
 		<div className="relative">
 			<header
 				className={cn(
-					"flex h-pane-header shrink-0 items-center gap-1 border-b border-line bg-surface px-3",
+					"flex h-pane-header shrink-0 items-center gap-1 border-b border-border bg-card px-3",
 					className,
 				)}
 			>
@@ -139,7 +139,7 @@ export function MailActionToolbar({
 				/>
 				{showTriage && (
 					<>
-						<span className="mx-1 h-4 w-px bg-line" aria-hidden />
+						<span className="mx-1 h-4 w-px bg-border" aria-hidden />
 						<Button
 							variant="ghost"
 							size="sm"
@@ -183,7 +183,7 @@ export function MailActionToolbar({
 				// biome-ignore lint/a11y/useSemanticElements: <p> with role="status" preserves block layout; <output> is inline
 				<p
 					role="status"
-					className="border-b border-line bg-surface-sunken px-3 py-1 text-2xs text-fg-subtle"
+					className="border-b border-border bg-muted px-3 py-1 text-2xs text-faint"
 				>
 					{unavailableHint}
 				</p>

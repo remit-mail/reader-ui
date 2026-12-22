@@ -62,14 +62,14 @@ type Story = StoryObj<typeof FolderManager>;
 
 function Frame({
 	children,
-	className = "h-[520px] w-[420px] rounded-lg border border-line shadow-lg",
+	className = "h-[520px] w-[420px] rounded-lg border border-border shadow-lg",
 }: {
 	children: ReactNode;
 	className?: string;
 }) {
 	return (
 		<div
-			className={`flex flex-col overflow-hidden bg-surface font-sans text-fg ${className}`}
+			className={`flex flex-col overflow-hidden bg-card font-sans text-foreground ${className}`}
 		>
 			{children}
 		</div>

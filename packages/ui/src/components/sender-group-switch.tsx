@@ -26,7 +26,7 @@ export function SenderGroupSwitch<T extends string>({
 		<div
 			role="tablist"
 			className={cn(
-				"flex shrink-0 gap-1 overflow-x-auto border-b border-line p-2",
+				"flex shrink-0 gap-1 overflow-x-auto border-b border-border p-2",
 				"lg:w-44 lg:flex-col lg:gap-0 lg:overflow-visible lg:border-r lg:border-b-0 lg:py-2 lg:pr-2 lg:pl-3",
 			)}
 		>
@@ -43,14 +43,14 @@ export function SenderGroupSwitch<T extends string>({
 							"flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-left text-sm transition-colors lg:min-h-0 lg:px-2 lg:py-1",
 							selected
 								? "tint [--c:var(--fabric-accent)] font-medium"
-								: "text-fg-muted hover:bg-surface-sunken hover:text-fg",
+								: "text-muted-foreground hover:bg-muted hover:text-foreground",
 						)}
 					>
 						<span className="flex-1 truncate">{option.label}</span>
 						<span
 							className={cn(
 								"text-2xs tabular-nums",
-								selected ? "text-link" : "text-fg-subtle",
+								selected ? "text-link" : "text-faint",
 							)}
 						>
 							{option.count ?? "—"}

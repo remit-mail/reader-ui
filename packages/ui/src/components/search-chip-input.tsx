@@ -345,8 +345,8 @@ export const SearchChipInput = ({
 			htmlFor={resolvedInputId}
 			className={cn(
 				"flex w-full items-center gap-1.5 text-sm",
-				"bg-surface-sunken/50 border border-transparent",
-				"focus-within:bg-canvas focus-within:border-line focus-within:ring-2 focus-within:ring-ring",
+				"bg-muted/50 border border-transparent",
+				"focus-within:bg-background focus-within:border-border focus-within:ring-2 focus-within:ring-ring",
 				"transition-colors",
 				size === "lg" ? "rounded-xl px-4 py-2" : "rounded-md px-2.5 py-1",
 				className,
@@ -354,7 +354,7 @@ export const SearchChipInput = ({
 		>
 			<Search
 				className={cn(
-					"shrink-0 text-fg-muted pointer-events-none",
+					"shrink-0 text-muted-foreground pointer-events-none",
 					size === "lg" ? "size-5" : "size-4",
 				)}
 			/>
@@ -414,7 +414,7 @@ export const SearchChipInput = ({
 					// Once the expression carries chips the field is self-describing; a
 					// placeholder there would read as another term.
 					placeholder={hasChips ? undefined : placeholder}
-					className="min-w-24 flex-1 bg-transparent text-fg outline-none placeholder:text-fg-muted"
+					className="min-w-24 flex-1 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
 				/>
 			</div>
 			{/* The X clears typed text; chips leave by their own remove buttons. */}
@@ -422,11 +422,14 @@ export const SearchChipInput = ({
 				<button
 					type="button"
 					onClick={handleClear}
-					className="shrink-0 rounded p-0.5 hover:bg-surface-raised transition-colors"
+					className="shrink-0 rounded p-0.5 hover:bg-popover transition-colors"
 					aria-label="Clear search"
 				>
 					<X
-						className={cn("text-fg-muted", size === "lg" ? "size-5" : "size-4")}
+						className={cn(
+							"text-muted-foreground",
+							size === "lg" ? "size-5" : "size-4",
+						)}
 					/>
 				</button>
 			)}

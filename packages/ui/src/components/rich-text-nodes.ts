@@ -30,7 +30,7 @@ export const RICH_TEXT_NODES: ReadonlyArray<Klass<LexicalNode>> = [
 ];
 
 export const richTextTheme: EditorThemeClasses = {
-	code: "block my-2 rounded bg-surface-sunken p-2 font-mono text-xs whitespace-pre-wrap",
+	code: "block my-2 rounded bg-muted p-2 font-mono text-xs whitespace-pre-wrap",
 	heading: {
 		h1: "mt-3 mb-1 text-xl font-semibold",
 		h2: "mt-3 mb-1 text-lg font-semibold",
@@ -39,7 +39,7 @@ export const richTextTheme: EditorThemeClasses = {
 		h5: "mt-2 mb-1 text-sm font-semibold",
 		h6: "mt-2 mb-1 text-xs font-semibold uppercase tracking-wide",
 	},
-	hr: "my-3 border-t border-line",
+	hr: "my-3 border-t border-border",
 	image: "inline-block h-auto max-w-full align-bottom",
 	link: "text-primary underline",
 	list: {
@@ -49,13 +49,14 @@ export const richTextTheme: EditorThemeClasses = {
 		ul: "my-1 list-disc pl-6",
 	},
 	paragraph: "my-1",
-	quote: "my-1 border-l-2 border-fg-subtle/30 pl-3 text-fg-muted [&_p]:my-0.5",
+	quote:
+		"my-1 border-l-2 border-faint/30 pl-3 text-muted-foreground [&_p]:my-0.5",
 	table: "my-2 w-full table-fixed border-collapse",
-	tableCell: "border border-line px-2 py-1 align-top",
-	tableCellHeader: "bg-surface-sunken font-semibold",
+	tableCell: "border border-border px-2 py-1 align-top",
+	tableCellHeader: "bg-muted font-semibold",
 	text: {
 		bold: "font-semibold",
-		code: "rounded bg-surface-sunken px-1 font-mono text-xs",
+		code: "rounded bg-muted px-1 font-mono text-xs",
 		italic: "italic",
 		strikethrough: "line-through",
 		underline: "underline",

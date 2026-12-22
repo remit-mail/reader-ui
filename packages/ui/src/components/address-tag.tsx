@@ -29,7 +29,7 @@ export const AddressTag = ({
 		<button
 			type="button"
 			onClick={onRemove}
-			className="shrink-0 p-0.5 rounded-full hover:bg-fg-muted/20 transition-colors"
+			className="shrink-0 p-0.5 rounded-full hover:bg-muted-foreground/20 transition-colors"
 			aria-label={`Remove ${email}`}
 		>
 			<X className="size-3" />

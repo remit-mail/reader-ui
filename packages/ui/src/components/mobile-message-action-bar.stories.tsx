@@ -21,7 +21,7 @@ const meta: Meta<typeof MobileMessageActionBar> = {
 	decorators: [
 		((Story) => (
 			<div
-				className="overflow-hidden rounded-lg border border-line"
+				className="overflow-hidden rounded-lg border border-border"
 				style={{ width: 390 }}
 			>
 				<Story />

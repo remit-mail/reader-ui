@@ -7,7 +7,7 @@ const PHONE_WIDTH = 390;
 
 const phoneFrame: Decorator = (Story) => (
 	<div
-		className="relative overflow-hidden rounded-lg border border-line"
+		className="relative overflow-hidden rounded-lg border border-border"
 		style={{ width: PHONE_WIDTH, height: 844 }}
 	>
 		<Story />
@@ -53,12 +53,12 @@ function NavLinkMatrix({
 
 	return (
 		<div
-			className="flex flex-col gap-5 bg-canvas p-4 text-fg"
+			className="flex flex-col gap-5 bg-background p-4 text-foreground"
 			style={{ width }}
 		>
 			{shown.map((variant) => (
 				<section className="flex flex-col items-start gap-1" key={variant}>
-					<h3 className="text-2xs uppercase tracking-wider text-fg-subtle">
+					<h3 className="text-2xs uppercase tracking-wider text-faint">
 						{variant}
 					</h3>
 					{destinations.map((destination, index) => (
@@ -79,7 +79,10 @@ function NavLinkMatrix({
 					))}
 				</section>
 			))}
-			<p className="text-xs text-fg-muted" data-testid="last-activation">
+			<p
+				className="text-xs text-muted-foreground"
+				data-testid="last-activation"
+			>
 				{activated}
 			</p>
 		</div>

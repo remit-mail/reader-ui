@@ -67,7 +67,7 @@ export function RowActions({
 	if (confirming && destructive?.confirm) {
 		return (
 			<div className={cn("flex items-center gap-2", className)}>
-				<span className="text-xs text-fg-muted">
+				<span className="text-xs text-muted-foreground">
 					{destructive.confirm.prompt}
 				</span>
 				<Button

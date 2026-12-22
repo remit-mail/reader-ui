@@ -108,8 +108,8 @@ export function MobileReadingPane({
 	};
 
 	return (
-		<article className="flex h-full w-full min-w-0 flex-col bg-canvas">
-			<header className="flex h-pane-header shrink-0 items-center gap-2 border-b border-line bg-surface px-row-inset">
+		<article className="flex h-full w-full min-w-0 flex-col bg-background">
+			<header className="flex h-pane-header shrink-0 items-center gap-2 border-b border-border bg-card px-row-inset">
 				<Button
 					variant="ghost"
 					size="sm"
@@ -118,7 +118,7 @@ export function MobileReadingPane({
 					aria-label="Back to messages"
 					className="-ml-1 shrink-0"
 				/>
-				<h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">
+				<h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
 					{thread.subject}
 				</h2>
 				{showIntelligenceToggle && (

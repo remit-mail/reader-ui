@@ -5,7 +5,7 @@ export interface AppPasswordHintProps {
 
 export function AppPasswordHint({ url }: AppPasswordHintProps) {
 	return (
-		<p className="text-2xs text-fg-subtle">
+		<p className="text-2xs text-faint">
 			Stored encrypted, used only to connect to your mail server.{" "}
 			{url ? (
 				<a

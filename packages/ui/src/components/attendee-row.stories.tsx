@@ -52,7 +52,7 @@ const attendees: CalendarAttendee[] = [
 /** A full guest list, with the tally read off it rather than stated twice. */
 export const List: Story = {
 	render: () => (
-		<div className="max-w-sm rounded-lg border border-line bg-surface p-3">
+		<div className="max-w-sm rounded-lg border border-border bg-card p-3">
 			<AttendeeList attendees={attendees} />
 		</div>
 	),
@@ -68,13 +68,13 @@ export const WithContext: Story = {
 	render: () => {
 		const [active, setActive] = useState("");
 		return (
-			<div className="max-w-sm rounded-lg border border-line bg-surface p-3">
+			<div className="max-w-sm rounded-lg border border-border bg-card p-3">
 				<AttendeeList
 					attendees={attendees}
 					activeEmail={active}
 					onActivate={setActive}
 					renderContext={(attendee) => (
-						<p className="w-64 rounded-lg border border-line bg-surface-raised p-3 text-xs text-fg-muted">
+						<p className="w-64 rounded-lg border border-border bg-popover p-3 text-xs text-muted-foreground">
 							{`Everything ${attendee.name} has written lately would go here.`}
 						</p>
 					)}

@@ -41,7 +41,6 @@ export function calendarEventBodyClasses(shell: CalendarEventShell): string {
 	return cn(
 		"flex min-w-0 overflow-hidden rounded-sm border-l-2 px-1.5 py-0.5",
 		hue.soft,
-		hue.text,
 		hue.rail,
 		shell.layout === "column" || shell.stacked
 			? "flex-col"

@@ -56,7 +56,7 @@ export function Dialog({
 				aria-labelledby="dialog-title"
 				tabIndex={-1}
 				className={cn(
-					"relative z-10 overflow-hidden border-line bg-surface shadow-xl",
+					"relative z-10 overflow-hidden border-border bg-card shadow-xl",
 					// The edge-anchored panels reach the device edges; the centered
 					// card floats clear of them.
 					isLeft

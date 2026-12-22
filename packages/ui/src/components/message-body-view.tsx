@@ -52,7 +52,7 @@ export interface MessageBodyViewProps {
 }
 
 const EmptyBody = () => (
-	<p className="text-fg-muted text-sm italic">
+	<p className="text-muted-foreground text-sm italic">
 		This message has no body content.
 	</p>
 );

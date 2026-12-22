@@ -27,7 +27,7 @@ export function CalendarSidePane({
 			id={id}
 			aria-label="Calendar side pane"
 			className={cn(
-				"flex w-64 shrink-0 flex-col gap-4 overflow-y-auto bg-surface px-3 py-3",
+				"flex w-64 shrink-0 flex-col gap-4 overflow-y-auto bg-card px-3 py-3",
 				className,
 			)}
 		>
@@ -35,14 +35,16 @@ export function CalendarSidePane({
 				ref={newEventRef}
 				type="button"
 				onClick={onNewEvent}
-				className="flex h-12 w-fit items-center gap-3 rounded-2xl bg-surface-raised px-5 text-sm font-medium text-fg shadow-md outline-none transition-shadow hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring"
+				className="flex h-12 w-fit items-center gap-3 rounded-2xl bg-popover px-5 text-sm font-medium text-foreground shadow-md outline-none transition-shadow hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring"
 			>
 				<Plus className="size-5 text-primary" aria-hidden="true" />
 				New event
 			</button>
 			{month}
 			<section aria-label="My calendars" className="flex flex-col gap-1">
-				<h2 className="px-1 text-sm font-medium text-fg">My calendars</h2>
+				<h2 className="px-1 text-sm font-medium text-foreground">
+					My calendars
+				</h2>
 				{calendars}
 			</section>
 		</section>
@@ -68,7 +70,7 @@ export function NewEventSquare({
 			aria-label="New event"
 			onClick={onNewEvent}
 			className={cn(
-				"flex size-12 items-center justify-center rounded-2xl bg-surface-raised text-primary shadow-md outline-none hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring",
+				"flex size-12 items-center justify-center rounded-2xl bg-popover text-primary shadow-md outline-none hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring",
 				className,
 			)}
 		>

@@ -68,7 +68,7 @@ export const NewFolderForm = ({
 	return (
 		<div
 			ref={formRef}
-			className="space-y-3 border-y border-line bg-surface-sunken px-3 py-3"
+			className="space-y-3 border-y border-border bg-muted px-3 py-3"
 		>
 			<div>
 				<FieldLabel htmlFor={fieldId}>{text.nameLabel}</FieldLabel>
@@ -90,12 +90,12 @@ export const NewFolderForm = ({
 					}}
 				/>
 			</div>
-			<p className="text-xs text-fg-muted">
+			<p className="text-xs text-muted-foreground">
 				{text.insideLabel}{" "}
-				<span className="font-medium text-fg">{parentLabel}</span>
+				<span className="font-medium text-foreground">{parentLabel}</span>
 			</p>
 			{error && (
-				<p className="text-xs text-danger" role="alert">
+				<p className="text-xs text-destructive" role="alert">
 					{error}
 				</p>
 			)}

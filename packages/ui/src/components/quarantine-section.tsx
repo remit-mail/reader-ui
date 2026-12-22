@@ -23,8 +23,10 @@ export function QuarantineSection({
 	return (
 		<section className="space-y-3">
 			<header className="space-y-1">
-				<h2 className="text-sm font-semibold text-fg">Messages set aside</h2>
-				<p className="text-xs text-fg-muted">
+				<h2 className="text-sm font-semibold text-foreground">
+					Messages set aside
+				</h2>
+				<p className="text-xs text-muted-foreground">
 					Mail Remit could not read is set aside here instead of being skipped,
 					so nothing goes missing quietly. The rest of the folder keeps syncing.
 					Recovering a set-aside message is a re-sync, not a per-row action.
@@ -32,9 +34,9 @@ export function QuarantineSection({
 			</header>
 
 			{entries.length === 0 && (
-				<div className="flex items-center gap-2 rounded-sm border border-line bg-surface px-row-inset py-3">
-					<CircleCheck className="size-4 shrink-0 text-positive" aria-hidden />
-					<p className="text-sm text-fg-muted">
+				<div className="flex items-center gap-2 rounded-sm border border-border bg-card px-row-inset py-3">
+					<CircleCheck className="size-4 shrink-0 text-success" aria-hidden />
+					<p className="text-sm text-muted-foreground">
 						Every message has been read successfully. Nothing is set aside.
 					</p>
 				</div>
@@ -56,7 +58,7 @@ export function QuarantineSection({
 			)}
 
 			{entries.length > 0 && (
-				<ul className="rounded-sm border border-line bg-surface">
+				<ul className="rounded-sm border border-border bg-card">
 					{entries.map((entry) => (
 						<QuarantineEntryRow
 							key={entry.quarantineId}

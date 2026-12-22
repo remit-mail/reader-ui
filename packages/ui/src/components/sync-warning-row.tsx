@@ -21,10 +21,10 @@ function formatCreatedAt(epochMillis: number): string {
 export function SyncWarningRow({ entry, onReport }: SyncWarningRowProps) {
 	const gaveUp = entry.state === "GaveUp";
 	return (
-		<li className="flex flex-col gap-2 border-b border-line px-row-inset py-3 last:border-b-0 sm:flex-row sm:items-start sm:justify-between">
+		<li className="flex flex-col gap-2 border-b border-border px-row-inset py-3 last:border-b-0 sm:flex-row sm:items-start sm:justify-between">
 			<div className="min-w-0 space-y-1">
-				<p className="text-sm text-fg">{syncWarningSummary(entry)}</p>
-				<p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs text-fg-subtle">
+				<p className="text-sm text-foreground">{syncWarningSummary(entry)}</p>
+				<p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs text-faint">
 					<Badge tone={gaveUp ? "danger" : "warning"}>
 						{gaveUp ? "Gave up" : "Retrying"}
 					</Badge>

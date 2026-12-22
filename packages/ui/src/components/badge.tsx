@@ -10,20 +10,20 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const tones: Record<Tone, string> = {
-	neutral: "bg-surface-sunken text-fg-muted",
+	neutral: "bg-muted text-muted-foreground",
 	// informational chips take the link colour
 	accent: "tint [--c:var(--fabric-accent)]",
-	positive: "bg-surface-sunken text-positive",
-	warning: "bg-surface-sunken text-warning",
-	danger: "bg-danger-soft text-danger",
+	positive: "bg-muted text-success",
+	warning: "bg-muted text-warning",
+	danger: "tint [--c:var(--fabric-bad)]",
 };
 
 const dotColors: Record<Tone, string> = {
-	neutral: "bg-fg-subtle",
+	neutral: "bg-faint",
 	accent: "bg-link",
-	positive: "bg-positive",
+	positive: "bg-success",
 	warning: "bg-warning",
-	danger: "bg-danger",
+	danger: "bg-destructive",
 };
 
 export function Badge({

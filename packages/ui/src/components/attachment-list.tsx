@@ -65,15 +65,15 @@ function DownloadFailure({
 		<div
 			role="alert"
 			data-testid="attachment-error"
-			className="flex items-start gap-2 border-t border-danger/30 bg-danger-soft px-2 py-2 text-xs"
+			className="flex items-start gap-2 border-t border-destructive/30 tint [--c:var(--fabric-bad)] px-2 py-2 text-xs"
 		>
 			<CircleAlert
-				className="mt-0.5 size-3.5 shrink-0 text-danger"
+				className="mt-0.5 size-3.5 shrink-0 text-destructive"
 				aria-hidden
 			/>
 			<div className="min-w-0 flex-1">
-				<p className="font-medium text-danger">{state.title}</p>
-				<p className="mt-0.5 text-fg-muted">{state.detail}</p>
+				<p className="font-medium text-destructive">{state.title}</p>
+				<p className="mt-0.5 text-muted-foreground">{state.detail}</p>
 			</div>
 			<div className="flex shrink-0 items-center gap-3">
 				<button
@@ -103,12 +103,12 @@ function AttachmentLabel({ attachment }: { attachment: AttachmentItem }) {
 			{/* <bdi> isolates the name's own direction so a right-to-left
 			    filename cannot reorder the label around it. */}
 			<bdi
-				className="block truncate text-sm text-fg"
+				className="block truncate text-sm text-foreground"
 				title={attachment.filename}
 			>
 				{attachment.filename}
 			</bdi>
-			<span className="block truncate text-2xs text-fg-subtle">
+			<span className="block truncate text-2xs text-faint">
 				{attachment.typeLabel} · {formatByteSize(attachment.sizeOctets)}
 			</span>
 		</span>
@@ -118,11 +118,11 @@ function AttachmentLabel({ attachment }: { attachment: AttachmentItem }) {
 function DownloadGlyph({ isDownloading }: { isDownloading: boolean }) {
 	return isDownloading ? (
 		<LoaderCircle
-			className="size-4 shrink-0 animate-spin text-fg-subtle"
+			className="size-4 shrink-0 animate-spin text-faint"
 			aria-hidden
 		/>
 	) : (
-		<Download className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+		<Download className="size-4 shrink-0 text-faint" aria-hidden />
 	);
 }
 
@@ -151,7 +151,7 @@ export function AttachmentList({
 			data-testid="attachment-list"
 			className={cn("space-y-1.5", className)}
 		>
-			<h3 className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+			<h3 className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-faint">
 				<Paperclip className="size-3" aria-hidden />
 				{attachments.length === 0
 					? "Attachment"
@@ -161,7 +161,7 @@ export function AttachmentList({
 			</h3>
 
 			{attachments.length > 0 && (
-				<ul className="overflow-hidden rounded-sm border border-line bg-surface">
+				<ul className="overflow-hidden rounded-sm border border-border bg-card">
 					{attachments.map((attachment) => {
 						const isDownloading = attachment.download.status === "downloading";
 						const isOpenable = attachment.kind === "message";
@@ -175,7 +175,7 @@ export function AttachmentList({
 								data-testid="attachment-download"
 								aria-label={`Download ${attachment.filename}`}
 								className={cn(
-									"px-2 py-2 transition-colors hover:bg-surface-sunken disabled:cursor-progress disabled:opacity-60",
+									"px-2 py-2 transition-colors hover:bg-muted disabled:cursor-progress disabled:opacity-60",
 									className,
 								)}
 							>
@@ -188,7 +188,7 @@ export function AttachmentList({
 						return (
 							<li
 								key={attachment.attachmentId}
-								className="border-t border-line first:border-t-0"
+								className="border-t border-border first:border-t-0"
 							>
 								{isOpenable ? (
 									<div className="flex items-center">
@@ -198,21 +198,21 @@ export function AttachmentList({
 											aria-expanded={isOpen}
 											data-testid="attachment-open"
 											aria-label={`${isOpen ? "Close" : "Open"} ${attachment.filename}`}
-											className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left transition-colors hover:bg-surface-sunken"
+											className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left transition-colors hover:bg-muted"
 										>
 											{isOpen ? (
 												<ChevronDown
-													className="size-4 shrink-0 text-fg-subtle"
+													className="size-4 shrink-0 text-faint"
 													aria-hidden
 												/>
 											) : (
 												<ChevronRight
-													className="size-4 shrink-0 text-fg-subtle"
+													className="size-4 shrink-0 text-faint"
 													aria-hidden
 												/>
 											)}
 											<Mail
-												className="size-4 shrink-0 text-fg-subtle"
+												className="size-4 shrink-0 text-faint"
 												aria-hidden
 											/>
 											<AttachmentLabel attachment={attachment} />
@@ -226,7 +226,7 @@ export function AttachmentList({
 									<section
 										aria-label={`Forwarded message ${attachment.filename}`}
 										data-testid="forwarded-message"
-										className="border-t border-line px-3 py-3"
+										className="border-t border-border px-3 py-3"
 									>
 										{opened.content}
 									</section>
@@ -247,7 +247,7 @@ export function AttachmentList({
 				<p
 					role="alert"
 					data-testid="attachment-unlisted"
-					className="rounded-sm border border-line bg-surface px-2 py-2 text-xs text-fg-muted"
+					className="rounded-sm border border-border bg-card px-2 py-2 text-xs text-muted-foreground"
 				>
 					The mail server says this message carries an attachment, but none of
 					its parts describe one. Re-sync the account from Settings; if the

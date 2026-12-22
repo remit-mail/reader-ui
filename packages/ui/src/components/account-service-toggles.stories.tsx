@@ -17,7 +17,7 @@ const meta: Meta<typeof AccountServiceToggles> = {
 	parameters: { layout: "padded" },
 	decorators: [
 		(Story) => (
-			<div className="mx-auto max-w-sm rounded-xl border border-line bg-surface p-4">
+			<div className="mx-auto max-w-sm rounded-xl border border-border bg-card p-4">
 				<Story />
 			</div>
 		),
@@ -113,7 +113,7 @@ export const ImapAccount: Story = {
 				consented={["Mail"]}
 				onRequestChange={() => {}}
 			/>
-			<p className="border-t border-line pt-2 text-2xs text-fg-subtle">
+			<p className="border-t border-border pt-2 text-2xs text-faint">
 				{ACCOUNT_NO_SERVICE_TOGGLES_MESSAGE}
 			</p>
 		</>

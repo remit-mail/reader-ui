@@ -240,11 +240,11 @@ export function MessageListPane({
 				keyboard?.ref(element);
 			}}
 			tabIndex={walksRows ? -1 : undefined}
-			className="relative flex h-full w-full flex-col bg-surface outline-none"
+			className="relative flex h-full w-full flex-col bg-card outline-none"
 		>
 			{selectionBar ??
 				(hideHeader ? null : (
-					<header className="flex h-pane-header shrink-0 items-center gap-2 border-b border-line px-row-inset">
+					<header className="flex h-pane-header shrink-0 items-center gap-2 border-b border-border px-row-inset">
 						{onOpenNav && (
 							<Button
 								variant="ghost"
@@ -255,13 +255,11 @@ export function MessageListPane({
 								className="-ml-1 shrink-0"
 							/>
 						)}
-						<h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">
+						<h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
 							{listTitle}
 						</h1>
 						{listMeta && (
-							<span className="shrink-0 text-2xs text-fg-subtle">
-								{listMeta}
-							</span>
+							<span className="shrink-0 text-2xs text-faint">{listMeta}</span>
 						)}
 					</header>
 				))}
@@ -311,16 +309,16 @@ export function MessageListPane({
 							{/* The plain flat mailbox suppresses section labels — it is one
 							    continuous list, like the live $mailboxId MessageList. */}
 							{!flatList && section.label && (
-								<div className="sticky top-0 flex h-section-row items-center justify-between border-b border-line bg-surface-sunken px-row-inset">
-									<span className="text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+								<div className="sticky top-0 flex h-section-row items-center justify-between border-b border-border bg-muted px-row-inset">
+									<span className="text-2xs font-semibold uppercase tracking-wider text-faint">
 										{section.label}
 									</span>
-									<span className="text-2xs text-fg-subtle tabular-nums">
+									<span className="text-2xs text-faint tabular-nums">
 										{section.threads.length}
 									</span>
 								</div>
 							)}
-							<div className="divide-y divide-line">
+							<div className="divide-y divide-border">
 								{section.threads.map((thread) => (
 									<Row
 										key={thread.id}

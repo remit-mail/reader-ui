@@ -137,12 +137,12 @@ export const WithNestedPicker: Story = {
 		children: (
 			<PopoverMenu
 				triggerLabel="Apply label to selected messages"
-				triggerIcon={<Tag className="size-4 text-fg-subtle" />}
+				triggerIcon={<Tag className="size-4 text-faint" />}
 				triggerText="Apply label"
 				align="start"
 				nested
 				touch={false}
-				triggerClassName="min-h-11 w-full justify-start gap-3 px-4 py-2.5 text-sm font-normal text-fg"
+				triggerClassName="min-h-11 w-full justify-start gap-3 px-4 py-2.5 text-sm font-normal text-foreground"
 				items={[
 					{
 						key: "work",

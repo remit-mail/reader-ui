@@ -244,7 +244,7 @@ export function PopoverMenuPanel({
 			onKeyDown={onKeyDown}
 			data-testid={testId}
 			className={cn(
-				"z-50 flex max-h-[60dvh] min-w-44 flex-col overflow-y-auto overscroll-contain rounded-md border border-line bg-surface py-1 shadow-lg outline-none",
+				"z-50 flex max-h-[60dvh] min-w-44 flex-col overflow-y-auto overscroll-contain rounded-md border border-border bg-card py-1 shadow-lg outline-none",
 				className,
 			)}
 		>
@@ -279,11 +279,11 @@ export function PopoverMenuRow({
 			onClick={onSelect}
 			data-testid={testId}
 			className={cn(
-				"flex min-h-11 items-center gap-3 px-4 py-2.5 text-left text-sm text-fg transition-colors hover:bg-surface-sunken",
+				"flex min-h-11 items-center gap-3 px-4 py-2.5 text-left text-sm text-foreground transition-colors hover:bg-muted",
 				className,
 			)}
 		>
-			{icon && <span className="shrink-0 text-fg-subtle">{icon}</span>}
+			{icon && <span className="shrink-0 text-faint">{icon}</span>}
 			{label}
 		</button>
 	);

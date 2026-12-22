@@ -26,7 +26,7 @@ export interface EventFieldProps {
 }
 
 const NOTES_CLASS =
-	"w-full rounded-md border border-line bg-surface-sunken px-3 py-2 text-sm text-fg outline-none placeholder:text-fg-subtle focus-visible:border-line-strong focus-visible:ring-2 focus-visible:ring-ring/30";
+	"w-full rounded-md border border-border bg-muted px-3 py-2 text-sm text-foreground outline-none placeholder:text-faint focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/30";
 
 const setField = <K extends keyof EventDraft>(
 	{ draft, onChange }: Pick<EventFieldProps, "draft" | "onChange">,
@@ -44,7 +44,7 @@ export function EventField({
 }) {
 	return (
 		<div className="flex flex-col gap-2">
-			<span className="text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+			<span className="text-2xs font-semibold uppercase tracking-wider text-faint">
 				{label}
 			</span>
 			{children}
@@ -128,8 +128,16 @@ export function EventWhenField({ draft, onChange, touch }: EventFieldProps) {
 		"aria-invalid": backwards,
 		"aria-describedby": backwards ? messageId : undefined,
 	};
-	const dateClass = cn("w-40", fieldHeight, backwards && "border-danger/60");
-	const timeClass = cn("w-28", fieldHeight, backwards && "border-danger/60");
+	const dateClass = cn(
+		"w-40",
+		fieldHeight,
+		backwards && "border-destructive/60",
+	);
+	const timeClass = cn(
+		"w-28",
+		fieldHeight,
+		backwards && "border-destructive/60",
+	);
 	return (
 		<div className="flex flex-col gap-1.5">
 			<div className="flex flex-wrap items-center gap-2">
@@ -153,7 +161,7 @@ export function EventWhenField({ draft, onChange, touch }: EventFieldProps) {
 						className={timeClass}
 					/>
 				)}
-				<span className="text-sm text-fg-subtle">to</span>
+				<span className="text-sm text-faint">to</span>
 				<Input
 					type="date"
 					value={draft.endDate}
@@ -177,7 +185,7 @@ export function EventWhenField({ draft, onChange, touch }: EventFieldProps) {
 						className={timeClass}
 					/>
 				)}
-				<label className="flex items-center gap-2 text-sm text-fg-muted">
+				<label className="flex items-center gap-2 text-sm text-muted-foreground">
 					<input
 						type="checkbox"
 						checked={draft.allDay}
@@ -188,7 +196,7 @@ export function EventWhenField({ draft, onChange, touch }: EventFieldProps) {
 				</label>
 			</div>
 			{backwards && (
-				<p id={messageId} className="text-xs text-danger" role="alert">
+				<p id={messageId} className="text-xs text-destructive" role="alert">
 					{draft.allDay
 						? `Ends before it starts. Move the end to ${draft.date} or later.`
 						: `Ends before it starts. Move the end past ${draft.date} ${draft.startTime}, or start earlier.`}
@@ -231,8 +239,8 @@ export function EventRepeatField({
 }) {
 	if (!repeatEditable)
 		return (
-			<p className="flex items-center gap-2 text-sm text-fg-muted">
-				<Repeat className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+			<p className="flex items-center gap-2 text-sm text-muted-foreground">
+				<Repeat className="size-4 shrink-0 text-faint" aria-hidden />
 				{draft.repeat === NO_REPEAT ? "Does not repeat" : draft.repeat}
 			</p>
 		);
@@ -402,7 +410,7 @@ export function EventEditor({
 					variant="ghost"
 					size={touch || roomy ? "md" : "sm"}
 					onClick={onDelete}
-					className={cn("ml-auto text-danger", touch && "min-h-11")}
+					className={cn("ml-auto text-destructive", touch && "min-h-11")}
 				>
 					Delete
 				</Button>
@@ -444,7 +452,7 @@ export function EventEditor({
 					onClick={onToggleExpanded}
 					aria-expanded={expanded}
 					className={cn(
-						"flex items-center gap-1 self-start rounded-sm text-xs font-medium text-fg-muted outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-ring",
+						"flex items-center gap-1 self-start rounded-sm text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
 						touch && "min-h-11",
 					)}
 				>
@@ -458,7 +466,7 @@ export function EventEditor({
 			)}
 
 			{!folded && (
-				<div className="flex flex-col gap-2 border-t border-line pt-3">
+				<div className="flex flex-col gap-2 border-t border-border pt-3">
 					{location}
 					{guestsEditable && guests}
 					{repeat}
@@ -551,8 +559,8 @@ function CalendarPicker({
 							"has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
 							touch ? "min-h-11" : "h-7",
 							active
-								? cn(hue.soft, hue.text, hue.border)
-								: "border-line text-fg-muted hover:bg-surface-sunken",
+								? cn(hue.soft, hue.border)
+								: "border-border text-muted-foreground hover:bg-muted",
 						)}
 					>
 						<input

@@ -7,10 +7,10 @@ import {
 } from "./calendar-event-popup.js";
 
 const iconButton =
-	"flex size-9 items-center justify-center rounded-full text-fg-muted outline-none hover:bg-surface-sunken hover:text-fg focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40";
+	"flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40";
 
 const field =
-	"h-9 w-full rounded-md border border-line bg-surface-sunken px-2 text-sm text-fg outline-none focus-visible:ring-2 focus-visible:ring-ring/30";
+	"h-9 w-full rounded-md border border-border bg-muted px-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30";
 
 /** A task's editable fields, in the form the popup edits them. */
 export interface CalendarTaskFields {
@@ -91,15 +91,15 @@ export function CalendarTaskPopupCard({
 						ref={headingRef}
 						tabIndex={-1}
 						className={cn(
-							"text-xl font-normal break-words text-fg outline-none",
-							completed && "text-fg-muted line-through",
+							"text-xl font-normal break-words text-foreground outline-none",
+							completed && "text-muted-foreground line-through",
 						)}
 					>
 						{fields.title === "" ? "(No title)" : fields.title}
 					</h2>
-					<p className="text-sm text-fg-muted">{dueText}</p>
+					<p className="text-sm text-muted-foreground">{dueText}</p>
 					<p className="flex items-center gap-2 text-sm">
-						<CalendarDays className="size-4 text-fg-subtle" aria-label="List" />
+						<CalendarDays className="size-4 text-faint" aria-label="List" />
 						{listName}
 					</p>
 					{fields.description !== "" && (
@@ -156,13 +156,13 @@ export function CalendarTaskPopupCard({
 						onChange={(event) =>
 							setEditing({ ...editing, description: event.target.value })
 						}
-						className="w-full rounded-md border border-line bg-surface-sunken px-2 py-1 text-sm"
+						className="w-full rounded-md border border-border bg-muted px-2 py-1 text-sm"
 					/>
 					<div className="flex justify-end gap-2">
 						<button
 							type="button"
 							onClick={() => setEditing(null)}
-							className="h-9 rounded-md border border-line px-3 text-sm font-medium"
+							className="h-9 rounded-md border border-border px-3 text-sm font-medium"
 						>
 							Cancel
 						</button>
@@ -183,7 +183,7 @@ export function CalendarTaskPopupCard({
 						type="button"
 						onClick={onToggle}
 						disabled={busy}
-						className="inline-flex h-9 items-center gap-2 rounded-md border border-line px-3 text-sm font-medium hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+						className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
 					>
 						{completed ? (
 							<Square className="size-4" aria-hidden="true" />

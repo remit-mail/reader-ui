@@ -14,16 +14,16 @@ export interface BannerProps extends HTMLAttributes<HTMLDivElement> {
 
 const framedTones: Record<BannerTone, string> = {
 	info: "bg-link/15 text-link border-link/40",
-	success: "bg-positive/15 text-positive border-positive/40",
+	success: "bg-success/15 text-success border-success/40",
 	warning: "bg-warning/15 text-warning border-warning/40",
-	danger: "bg-danger/15 text-danger border-danger/40",
+	danger: "bg-destructive/15 text-destructive border-destructive/40",
 };
 
 const softTones: Record<BannerTone, string> = {
-	info: "bg-surface-sunken text-fg-muted",
-	success: "bg-positive/10 text-positive",
+	info: "bg-muted text-muted-foreground",
+	success: "bg-success/10 text-success",
 	warning: "bg-warning/10 text-warning",
-	danger: "bg-danger-soft text-danger",
+	danger: "tint [--c:var(--fabric-bad)]",
 };
 
 const roles: Record<BannerTone, "status" | "alert"> = {
@@ -71,7 +71,7 @@ export function Banner({
 						type="button"
 						onClick={onDismiss}
 						aria-label="Dismiss"
-						className="shrink-0 rounded-md p-1 hover:bg-fg/10 transition-colors"
+						className="shrink-0 rounded-md p-1 hover:bg-foreground/10 transition-colors"
 					>
 						<X className="size-4" aria-hidden="true" />
 					</button>

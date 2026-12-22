@@ -43,10 +43,10 @@ export const NewFolderAction = ({
 			data-prominence={prominence}
 			className={cn(
 				FOLDER_ROW_BASE,
-				"w-full active:bg-surface-sunken",
+				"w-full active:bg-muted",
 				prominence === "prominent"
-					? "rounded-lg border border-line-strong border-dashed font-medium text-fg-muted hover:border-link hover:text-link"
-					: "text-fg-subtle hover:bg-surface-raised hover:text-fg-muted",
+					? "rounded-lg border border-input border-dashed font-medium text-muted-foreground hover:border-link hover:text-link"
+					: "text-faint hover:bg-popover hover:text-muted-foreground",
 			)}
 		>
 			<FolderRowIndent depth={depth} />

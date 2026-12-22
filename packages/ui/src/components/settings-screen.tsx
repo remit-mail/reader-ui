@@ -67,7 +67,7 @@ export function SettingsShell({
 
 	const nav = (
 		<>
-			<div className="px-3 pt-3 pb-1 text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+			<div className="px-3 pt-3 pb-1 text-2xs font-semibold uppercase tracking-wider text-faint">
 				Settings
 			</div>
 			<nav className="flex-1 overflow-y-auto px-2 py-1">
@@ -86,14 +86,14 @@ export function SettingsShell({
 								"flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm transition-colors lg:min-h-0",
 								item.id === activeId
 									? "tint [--c:var(--fabric-accent)] font-medium"
-									: "text-fg-muted hover:bg-surface hover:text-fg",
+									: "text-muted-foreground hover:bg-card hover:text-foreground",
 							)}
 						>
 							{item.icon && (
 								<span
 									className={cn(
 										"shrink-0",
-										item.id === activeId ? "text-link" : "text-fg-subtle",
+										item.id === activeId ? "text-link" : "text-faint",
 									)}
 								>
 									{item.icon}
@@ -108,16 +108,16 @@ export function SettingsShell({
 	);
 
 	return (
-		<div className="safe-area-frame flex h-dvh w-full overflow-hidden bg-canvas font-sans text-fg">
+		<div className="safe-area-frame flex h-dvh w-full overflow-hidden bg-background font-sans text-foreground">
 			{/* Desktop nav rail */}
-			<aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-surface-sunken lg:flex">
-				<div className="flex h-pane-header shrink-0 items-center border-b border-line px-2">
+			<aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-muted lg:flex">
+				<div className="flex h-pane-header shrink-0 items-center border-b border-border px-2">
 					<button
 						type="button"
 						onClick={onBackToMail}
-						className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-fg-muted hover:bg-surface hover:text-fg"
+						className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-muted-foreground hover:bg-card hover:text-foreground"
 					>
-						<ChevronLeft className="size-4 text-fg-subtle" />
+						<ChevronLeft className="size-4 text-faint" />
 						Back to mail
 					</button>
 				</div>
@@ -130,20 +130,20 @@ export function SettingsShell({
 					<button
 						type="button"
 						aria-label="Close menu"
-						className="absolute inset-0 bg-canvas/60"
+						className="absolute inset-0 bg-background/60"
 						onClick={() => setNavOpen(false)}
 					/>
-					<aside className="safe-area-frame relative flex w-72 max-w-[85%] flex-col border-r border-line bg-surface-sunken">
-						<div className="flex h-pane-header shrink-0 items-center justify-between border-b border-line px-2">
+					<aside className="safe-area-frame relative flex w-72 max-w-[85%] flex-col border-r border-border bg-muted">
+						<div className="flex h-pane-header shrink-0 items-center justify-between border-b border-border px-2">
 							<button
 								type="button"
 								onClick={() => {
 									onBackToMail?.();
 									setNavOpen(false);
 								}}
-								className="flex items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-fg-muted hover:bg-surface hover:text-fg"
+								className="flex items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-muted-foreground hover:bg-card hover:text-foreground"
 							>
-								<ChevronLeft className="size-4 text-fg-subtle" />
+								<ChevronLeft className="size-4 text-faint" />
 								Back to mail
 							</button>
 							<Button
@@ -161,7 +161,7 @@ export function SettingsShell({
 
 			<main className="flex min-w-0 flex-1 flex-col">
 				{/* pane-header datum: title row, hairline at the shared y */}
-				<header className="flex h-pane-header shrink-0 items-center gap-3 border-b border-line px-3 lg:px-5">
+				<header className="flex h-pane-header shrink-0 items-center gap-3 border-b border-border px-3 lg:px-5">
 					{/* Below desktop this is the only way out of settings that is on
 					    screen: the rail carrying "Back to mail" is a drawer here, and an
 					    app launched from a home screen has no browser back button. */}
@@ -183,9 +183,9 @@ export function SettingsShell({
 						onClick={() => setNavOpen(true)}
 						aria-label="Open settings menu"
 					/>
-					<h1 className="text-md font-semibold text-fg">{title}</h1>
+					<h1 className="text-md font-semibold text-foreground">{title}</h1>
 					{description && (
-						<p className="hidden min-w-0 truncate text-xs text-fg-subtle lg:block">
+						<p className="hidden min-w-0 truncate text-xs text-faint lg:block">
 							{description}
 						</p>
 					)}
@@ -214,7 +214,7 @@ export function SettingsShell({
 
 				{/* Below-desktop tips disclosure */}
 				{help && mobileHelpOpen && (
-					<div className="border-b border-line bg-surface-sunken px-row-inset py-3 text-xs leading-relaxed text-fg-muted lg:hidden">
+					<div className="border-b border-border bg-muted px-row-inset py-3 text-xs leading-relaxed text-muted-foreground lg:hidden">
 						{help}
 					</div>
 				)}
@@ -232,10 +232,10 @@ export function SettingsShell({
 			</main>
 
 			{showHelp && (
-				<aside className="hidden w-64 shrink-0 flex-col border-l border-line bg-surface-sunken lg:flex">
+				<aside className="hidden w-64 shrink-0 flex-col border-l border-border bg-muted lg:flex">
 					{/* pane-header datum */}
-					<header className="flex h-pane-header shrink-0 items-center justify-between border-b border-line px-row-inset">
-						<span className="text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+					<header className="flex h-pane-header shrink-0 items-center justify-between border-b border-border px-row-inset">
+						<span className="text-2xs font-semibold uppercase tracking-wider text-faint">
 							Tips & tricks
 						</span>
 						<Button
@@ -246,7 +246,7 @@ export function SettingsShell({
 							aria-label="Collapse tips"
 						/>
 					</header>
-					<div className="flex-1 overflow-y-auto px-row-inset py-3 text-xs leading-relaxed text-fg-muted">
+					<div className="flex-1 overflow-y-auto px-row-inset py-3 text-xs leading-relaxed text-muted-foreground">
 						{help}
 					</div>
 				</aside>
@@ -282,18 +282,22 @@ export function SenderFlagRow({
 	trailing,
 }: SenderFlagRowProps) {
 	return (
-		<div className="flex items-center gap-3 px-row-inset py-2 hover:bg-surface-sunken">
-			<span className={cn(danger && "rounded-full ring-2 ring-danger/40")}>
+		<div className="flex items-center gap-3 px-row-inset py-2 hover:bg-muted">
+			<span className={cn(danger && "rounded-full ring-2 ring-destructive/40")}>
 				<Avatar name={name} email={email} size="sm" />
 			</span>
 			<div className="min-w-0 flex-1">
 				<div className="flex flex-col gap-0 sm:flex-row sm:items-baseline sm:gap-2">
-					<span className="truncate text-sm font-medium text-fg">{name}</span>
-					<span className="truncate text-2xs text-fg-subtle">{email}</span>
+					<span className="truncate text-sm font-medium text-foreground">
+						{name}
+					</span>
+					<span className="truncate text-2xs text-faint">{email}</span>
 				</div>
-				<div className="text-xs text-fg-subtle">
+				<div className="text-xs text-faint">
 					{meta}
-					{caption && <span className="text-fg-muted"> · {caption}</span>}
+					{caption && (
+						<span className="text-muted-foreground"> · {caption}</span>
+					)}
 				</div>
 			</div>
 			{trailing && <div className="shrink-0">{trailing}</div>}
@@ -338,7 +342,7 @@ export function AccountHealthCard({
 	return (
 		<div
 			className={cn(
-				"rounded-sm border border-line bg-surface",
+				"rounded-sm border border-border bg-card",
 				state === "muted" && "opacity-65",
 			)}
 		>
@@ -347,14 +351,14 @@ export function AccountHealthCard({
 					<Avatar name={label} email={email} size="md" />
 					<div className="min-w-0 flex-1">
 						<div className="flex items-center gap-2">
-							<span className="truncate text-sm font-semibold text-fg">
+							<span className="truncate text-sm font-semibold text-foreground">
 								{label}
 							</span>
 							<Badge tone={badge.tone} dot>
 								{badge.label}
 							</Badge>
 						</div>
-						<div className="truncate text-xs text-fg-subtle">
+						<div className="truncate text-xs text-faint">
 							{email} · {connector} · {syncLabel}
 						</div>
 					</div>
@@ -362,8 +366,8 @@ export function AccountHealthCard({
 				{trailing && <div className="shrink-0">{trailing}</div>}
 			</div>
 			{errorDetail && (
-				<div className="border-t border-line px-row-inset py-2">
-					<code className="block rounded-xs bg-danger-soft px-2 py-1 text-2xs text-danger">
+				<div className="border-t border-border px-row-inset py-2">
+					<code className="block rounded-xs tint [--c:var(--fabric-bad)] px-2 py-1 text-2xs">
 						{errorDetail}
 					</code>
 				</div>

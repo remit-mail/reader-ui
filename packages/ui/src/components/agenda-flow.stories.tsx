@@ -18,7 +18,7 @@ const meta: Meta<typeof AgendaFlow> = {
 	parameters: { layout: "fullscreen" },
 	decorators: [
 		(Story) => (
-			<div className="flex h-[38rem] flex-col border border-line bg-surface">
+			<div className="flex h-[38rem] flex-col border border-border bg-card">
 				<Story />
 			</div>
 		),
@@ -208,7 +208,7 @@ export const WithTodayLead: Story = {
 		...base,
 		density: "pills",
 		todayLead: (
-			<p className="border-b border-line bg-surface-sunken px-row-inset py-2 text-xs text-fg-muted">
+			<p className="border-b border-border bg-muted px-row-inset py-2 text-xs text-muted-foreground">
 				Next up · Q3 roadmap review in 30m
 			</p>
 		),

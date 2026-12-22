@@ -179,7 +179,7 @@ export function ChoiceCard({
 					"flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors",
 					selected
 						? "border-primary tint [--c:var(--fabric-primary)]"
-						: "border-line bg-surface hover:bg-surface-sunken",
+						: "border-border bg-card hover:bg-muted",
 					unavailable && "opacity-55",
 				)}
 			>
@@ -188,14 +188,16 @@ export function ChoiceCard({
 						"mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border",
 						selected
 							? "border-primary bg-primary text-primary-foreground"
-							: "border-line",
+							: "border-border",
 					)}
 				>
 					{selected && <Check className="size-3" />}
 				</span>
 				<span className="min-w-0 flex-1">
-					<span className="block text-sm font-medium text-fg">{title}</span>
-					<span className="mt-0.5 block text-xs text-fg-muted">
+					<span className="block text-sm font-medium text-foreground">
+						{title}
+					</span>
+					<span className="mt-0.5 block text-xs text-muted-foreground">
 						{description}
 					</span>
 				</span>
@@ -262,34 +264,34 @@ export function SelectionSample({
 	loading,
 }: SelectionSampleProps) {
 	return (
-		<section className="flex flex-col rounded-lg border border-line bg-surface">
-			<h2 className="shrink-0 border-b border-line px-3 py-2 text-2xs font-medium uppercase tracking-wide text-fg-subtle">
+		<section className="flex flex-col rounded-lg border border-border bg-card">
+			<h2 className="shrink-0 border-b border-border px-3 py-2 text-2xs font-medium uppercase tracking-wide text-faint">
 				{label}
 			</h2>
 			{messages.length === 0 ? (
-				<p className="px-3 py-4 text-xs text-fg-muted">
+				<p className="px-3 py-4 text-xs text-muted-foreground">
 					{sampleEmptyLine(count, loading)}
 				</p>
 			) : (
 				<>
-					<ul className="min-h-0 max-h-[45dvh] divide-y divide-line overflow-y-auto overscroll-contain md:max-h-[17rem]">
+					<ul className="min-h-0 max-h-[45dvh] divide-y divide-border overflow-y-auto overscroll-contain md:max-h-[17rem]">
 						{messages.map((message) => (
 							<li key={message.id} className="px-3 py-2">
 								<div className="flex items-baseline justify-between gap-2">
-									<span className="truncate text-xs font-medium text-fg">
+									<span className="truncate text-xs font-medium text-foreground">
 										{message.sender}
 									</span>
-									<span className="shrink-0 text-2xs text-fg-subtle">
+									<span className="shrink-0 text-2xs text-faint">
 										{message.date}
 									</span>
 								</div>
-								<p className="truncate text-xs text-fg-muted">
+								<p className="truncate text-xs text-muted-foreground">
 									{message.subject}
 								</p>
 							</li>
 						))}
 					</ul>
-					<p className="shrink-0 border-t border-line px-3 py-2 text-2xs text-fg-subtle">
+					<p className="shrink-0 border-t border-border px-3 py-2 text-2xs text-faint">
 						{sampleFooter(count, messages.length)}
 					</p>
 				</>
@@ -397,10 +399,12 @@ export function MatchStepBody({
 		return (
 			<>
 				<div className="rounded-lg border border-primary tint [--c:var(--fabric-primary)] p-3">
-					<p className="text-sm font-medium text-fg">
+					<p className="text-sm font-medium text-foreground">
 						{escalatedMatchLabel(escalatedScope ?? ESCALATED_SCOPE_FALLBACK)}
 					</p>
-					<p className="mt-1 text-xs text-fg-muted">{ESCALATED_MATCH_HINT}</p>
+					<p className="mt-1 text-xs text-muted-foreground">
+						{ESCALATED_MATCH_HINT}
+					</p>
 				</div>
 				<div className="mt-4">
 					<SelectionSample {...sample} />
@@ -498,7 +502,7 @@ export function PropertiesStepBody({
 				{clauses.map((clause, index) => (
 					<Fragment key={clause.id}>
 						{index > 0 && (
-							<span className="text-2xs font-medium uppercase text-fg-subtle">
+							<span className="text-2xs font-medium uppercase text-faint">
 								{join}
 							</span>
 						)}
@@ -533,7 +537,7 @@ export function PropertiesStepBody({
 
 			{clauses.length > 1 && (
 				<div className="flex items-center gap-2">
-					<span className="text-xs text-fg-muted">Match</span>
+					<span className="text-xs text-muted-foreground">Match</span>
 					<SegmentedControl
 						name="wizard-match-operator"
 						size="sm"
@@ -545,7 +549,7 @@ export function PropertiesStepBody({
 				</div>
 			)}
 
-			<p className="px-1 text-xs text-fg-muted">
+			<p className="px-1 text-xs text-muted-foreground">
 				We started you off from what you were looking at. Change any of it —
 				this is where the rule is decided, not the list behind it.
 			</p>
@@ -602,7 +606,7 @@ export function FolderStepBody({
 			<p
 				className={cn(
 					"px-1 text-xs",
-					restriction ? "text-warning" : "text-fg-muted",
+					restriction ? "text-warning" : "text-muted-foreground",
 				)}
 			>
 				{restriction ??
@@ -610,7 +614,7 @@ export function FolderStepBody({
 						? `Moving to ${chosen.label}.`
 						: "Tap a folder to open it, or make a new one where you want it.")}
 			</p>
-			<div className="flex min-h-0 flex-1 overflow-hidden rounded-lg border border-line bg-surface">
+			<div className="flex min-h-0 flex-1 overflow-hidden rounded-lg border border-border bg-card">
 				<FolderTreePicker
 					folders={folders}
 					selectedId={mailboxId}
@@ -688,7 +692,7 @@ export function RuleStepBody({
 			>
 				{restricted}
 				{scope === "until" && (
-					<div className="rounded-lg border border-line bg-surface p-2">
+					<div className="rounded-lg border border-border bg-card p-2">
 						<FieldLabel htmlFor={untilId}>Stops on</FieldLabel>
 						<Input
 							id={untilId}
@@ -740,14 +744,14 @@ export function NameStepBody({ name, onNameChange, nudged }: NameStepProps) {
 								onNameChange("");
 								inputRef.current?.focus();
 							}}
-							className="-mr-1 flex size-7 shrink-0 items-center justify-center rounded-full text-fg-subtle hover:bg-surface hover:text-fg"
+							className="-mr-1 flex size-7 shrink-0 items-center justify-center rounded-full text-faint hover:bg-card hover:text-foreground"
 						>
 							<X className="size-4" />
 						</button>
 					) : undefined
 				}
 			/>
-			<p className="mt-2 text-xs text-fg-muted">
+			<p className="mt-2 text-xs text-muted-foreground">
 				We suggested one from this selection. Clear it and write your own if it
 				doesn't read right.
 			</p>
@@ -801,8 +805,8 @@ export function ReviewStepBody({
 
 	return (
 		<div className="space-y-4">
-			<div className="rounded-lg border border-line bg-surface p-3">
-				<p className="text-sm text-fg">
+			<div className="rounded-lg border border-border bg-card p-3">
+				<p className="text-sm text-foreground">
 					<span className="font-semibold">{label}</span>{" "}
 					{matchPhrase(description)}
 					{folder ? ` to ${folder}` : ""}
@@ -825,24 +829,24 @@ export function ReviewStepBody({
 				)}
 			</div>
 
-			<dl className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface text-xs">
+			<dl className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card text-xs">
 				<div className="flex justify-between gap-3 px-3 py-2">
-					<dt className="text-fg-muted">Action</dt>
+					<dt className="text-muted-foreground">Action</dt>
 					<dd className="font-medium">{label}</dd>
 				</div>
 				<div className="flex justify-between gap-3 px-3 py-2">
-					<dt className="shrink-0 text-fg-muted">Apply to</dt>
+					<dt className="shrink-0 text-muted-foreground">Apply to</dt>
 					<dd className="truncate font-medium">{matchSummary(description)}</dd>
 				</div>
 				{folder && (
 					<div className="flex justify-between gap-3 px-3 py-2">
-						<dt className="text-fg-muted">Destination</dt>
+						<dt className="text-muted-foreground">Destination</dt>
 						<dd className="font-medium">{folder}</dd>
 					</div>
 				)}
 				{scope && (
 					<div className="flex justify-between gap-3 px-3 py-2">
-						<dt className="text-fg-muted">Scope</dt>
+						<dt className="text-muted-foreground">Scope</dt>
 						<dd className="font-medium">
 							{scopeLabel(scope)}
 							{scope === "until" && until ? ` · ${until}` : ""}
@@ -851,7 +855,7 @@ export function ReviewStepBody({
 				)}
 				{ruleName !== undefined && (
 					<div className="flex justify-between gap-3 px-3 py-2">
-						<dt className="text-fg-muted">Rule name</dt>
+						<dt className="text-muted-foreground">Rule name</dt>
 						<dd className="truncate font-medium">{ruleName}</dd>
 					</div>
 				)}
@@ -912,7 +916,7 @@ const runIcon = (tone: RunCopy["tone"]): ReactNode => {
 	if (tone === "warning")
 		return <TriangleAlert className="size-10 text-warning" />;
 	if (tone === "danger")
-		return <TriangleAlert className="size-10 text-danger" />;
+		return <TriangleAlert className="size-10 text-destructive" />;
 	return (
 		<span className="flex size-12 items-center justify-center rounded-full tint [--c:var(--fabric-primary)]">
 			<Check className="size-6" />
@@ -935,7 +939,7 @@ export function RunStepBody(props: RunStepProps) {
 			<div className="flex flex-col items-center gap-3 py-6 text-center">
 				{runIcon(copy.tone)}
 				<p className="text-sm font-medium">{copy.title}</p>
-				<p className="max-w-xs text-xs text-fg-muted">{copy.detail}</p>
+				<p className="max-w-xs text-xs text-muted-foreground">{copy.detail}</p>
 			</div>
 
 			{copy.showProgress && (
@@ -947,15 +951,15 @@ export function RunStepBody(props: RunStepProps) {
 			)}
 
 			{failures.length > 0 && (
-				<section className="rounded-lg border border-line bg-surface">
-					<h2 className="border-b border-line px-3 py-2 text-2xs font-medium uppercase tracking-wide text-fg-subtle">
+				<section className="rounded-lg border border-border bg-card">
+					<h2 className="border-b border-border px-3 py-2 text-2xs font-medium uppercase tracking-wide text-faint">
 						{copy.failureListLabel}
 					</h2>
-					<ul className="divide-y divide-line">
+					<ul className="divide-y divide-border">
 						{failures.map((message) => (
 							<li key={message.id} className="px-3 py-2">
 								<p className="truncate text-xs font-medium">{message.sender}</p>
-								<p className="truncate text-xs text-fg-muted">
+								<p className="truncate text-xs text-muted-foreground">
 									{message.subject}
 								</p>
 								<Badge className="mt-1" tone="warning">

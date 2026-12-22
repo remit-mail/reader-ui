@@ -98,23 +98,23 @@ type Story = StoryObj;
  */
 export const CanonicalTable: Story = {
 	render: () => (
-		<table className="w-full text-left text-xs text-fg-muted">
+		<table className="w-full text-left text-xs text-muted-foreground">
 			<thead>
-				<tr className="text-2xs uppercase tracking-wider text-fg-subtle">
+				<tr className="text-2xs uppercase tracking-wider text-faint">
 					<th className="py-1 pr-4 font-semibold">Category</th>
 					<th className="py-1 pr-4 font-semibold">Label</th>
 					<th className="py-1 pr-4 font-semibold">Tone</th>
 					<th className="py-1 pr-4 font-semibold">Chip</th>
 				</tr>
 			</thead>
-			<tbody className="divide-y divide-line">
+			<tbody className="divide-y divide-border">
 				{CANONICAL.map((entry, index) => (
 					<tr
 						key={entry.category}
 						data-category={entry.category}
 						data-tone={entry.tone}
 					>
-						<td className="py-1.5 pr-4 font-mono text-fg-subtle">
+						<td className="py-1.5 pr-4 font-mono text-faint">
 							{entry.category}
 						</td>
 						<td className="py-1.5 pr-4">
@@ -152,7 +152,7 @@ export const CanonicalTable: Story = {
  */
 export const ChipRow: Story = {
 	render: () => (
-		<div className="h-96 w-96 border border-line">
+		<div className="h-96 w-96 border border-border">
 			<FilterSheet
 				categories={chipCategories}
 				filters={inboxFilterConfig().filters}

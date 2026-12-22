@@ -8,7 +8,7 @@ const meta: Meta<typeof Checkbox> = {
 	parameters: { layout: "padded" },
 	decorators: [
 		(Story) => (
-			<div className="mx-auto max-w-sm rounded-xl border border-line bg-surface p-4">
+			<div className="mx-auto max-w-sm rounded-xl border border-border bg-card p-4">
 				<Story />
 			</div>
 		),
@@ -68,7 +68,7 @@ export const BareControl: Story = {
 					checked={checked}
 					onChange={(e) => setChecked(e.target.checked)}
 				/>
-				<span className="text-sm text-fg-muted">
+				<span className="text-sm text-muted-foreground">
 					Embedded in a row that owns the touch target
 				</span>
 			</div>

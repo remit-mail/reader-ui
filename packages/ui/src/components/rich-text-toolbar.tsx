@@ -40,8 +40,8 @@ const ToolbarButton = ({
 		aria-pressed={isActive}
 		className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded transition-colors ${
 			isActive
-				? "text-fg tint [--c:var(--fabric-accent)]"
-				: "text-fg-muted hover:text-fg hover:bg-surface-raised"
+				? "text-foreground tint [--c:var(--fabric-accent)]"
+				: "text-muted-foreground hover:text-foreground hover:bg-popover"
 		}`}
 	>
 		{children}
@@ -157,7 +157,7 @@ export const RichTextToolbar = ({ trailing }: RichTextToolbarProps) => {
 	return (
 		// The toolbar and the body share one scroller, so twenty lines of typing
 		// would carry the toolbar off the top of the compose window with them.
-		<div className="sticky top-0 z-10 border-b border-line bg-canvas">
+		<div className="sticky top-0 z-10 border-b border-border bg-background">
 			<div className="flex items-center gap-2 px-3 py-1">
 				{/* `min-w-0`, without which a flex child refuses to shrink below its
 				    content and pushes the trailing control off the edge instead of
@@ -196,7 +196,7 @@ export const RichTextToolbar = ({ trailing }: RichTextToolbarProps) => {
 					>
 						<Quote className="size-4" />
 					</ToolbarButton>
-					<div className="mx-1.5 h-4 w-px shrink-0 bg-line" />
+					<div className="mx-1.5 h-4 w-px shrink-0 bg-border" />
 					<ToolbarButton
 						isActive={false}
 						onClick={() => editor.dispatchCommand(UNDO_COMMAND, undefined)}
@@ -219,14 +219,14 @@ export const RichTextToolbar = ({ trailing }: RichTextToolbarProps) => {
 				)}
 			</div>
 			{linkDraft !== null && (
-				<div className="flex items-center gap-2 border-t border-line px-3 py-1.5">
+				<div className="flex items-center gap-2 border-t border-border px-3 py-1.5">
 					<input
 						ref={linkInput}
 						type="url"
 						value={linkDraft}
 						aria-label="Link address"
 						placeholder="https://example.com"
-						className="min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-subtle"
+						className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-faint"
 						onChange={(e) => setLinkDraft(e.target.value)}
 						onKeyDown={(e) => {
 							if (e.key === "Enter") {
@@ -250,7 +250,7 @@ export const RichTextToolbar = ({ trailing }: RichTextToolbarProps) => {
 					{state.link !== null && (
 						<button
 							type="button"
-							className="text-xs text-fg-muted hover:text-fg"
+							className="text-xs text-muted-foreground hover:text-foreground"
 							onClick={() => applyLink("")}
 						>
 							Remove

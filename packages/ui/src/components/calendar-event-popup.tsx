@@ -25,14 +25,14 @@ export function CalendarFailureBlock({
 			ref={focusRef}
 			role="alert"
 			tabIndex={-1}
-			className="flex flex-col gap-2 rounded-md border border-danger/40 bg-danger-soft p-3 text-sm outline-none"
+			className="flex flex-col gap-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] p-3 text-sm outline-none"
 		>
-			<p className="text-danger">{failure.text}</p>
+			<p className="text-destructive">{failure.text}</p>
 			<div className="flex items-center gap-3">
 				<button
 					type="button"
 					onClick={failure.onRetry}
-					className="rounded-md border border-line bg-surface px-3 py-1 text-sm font-medium hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring"
+					className="rounded-md border border-border bg-card px-3 py-1 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 				>
 					{failure.retryLabel ?? "Try again"}
 				</button>
@@ -50,7 +50,7 @@ export function CalendarFailureBlock({
 }
 
 const iconButton =
-	"flex size-9 items-center justify-center rounded-full text-fg-muted outline-none hover:bg-surface-sunken hover:text-fg focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40";
+	"flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40";
 
 export interface CalendarEventPopupCardProps {
 	headingId: string;
@@ -136,28 +136,25 @@ export function CalendarEventPopupCard({
 						id={headingId}
 						ref={headingRef}
 						tabIndex={-1}
-						className="text-xl font-normal break-words text-fg outline-none"
+						className="text-xl font-normal break-words text-foreground outline-none"
 					>
 						{title === "" ? "(No title)" : title}
 					</h2>
-					<p className="mt-1 text-sm text-fg-muted">{when}</p>
+					<p className="mt-1 text-sm text-muted-foreground">{when}</p>
 				</div>
 			</div>
 			<dl className="flex flex-col gap-2 px-2 text-sm">
 				{location !== "" && (
 					<div className="flex gap-3">
 						<dt>
-							<MapPin className="size-4 text-fg-subtle" aria-label="Location" />
+							<MapPin className="size-4 text-faint" aria-label="Location" />
 						</dt>
 						<dd className="min-w-0 break-words">{location}</dd>
 					</div>
 				)}
 				<div className="flex gap-3">
 					<dt>
-						<CalendarDays
-							className="size-4 text-fg-subtle"
-							aria-label="Calendar"
-						/>
+						<CalendarDays className="size-4 text-faint" aria-label="Calendar" />
 					</dt>
 					<dd>
 						{calendarName} · {availability}
@@ -184,14 +181,14 @@ export function CalendarEventGone({
 }) {
 	return (
 		<div className="flex flex-col gap-3 p-4">
-			<h2 id={headingId} className="text-base font-medium text-fg">
+			<h2 id={headingId} className="text-base font-medium text-foreground">
 				This event was deleted or moved
 			</h2>
 			<button
 				ref={closeRef}
 				type="button"
 				onClick={onClose}
-				className="self-end rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-ring"
+				className="self-end rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 			>
 				Close
 			</button>

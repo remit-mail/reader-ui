@@ -134,7 +134,7 @@ export function BottomSheet({
 				aria-labelledby="bottom-sheet-title"
 				aria-hidden={!open}
 				inert={!open}
-				className="absolute inset-x-0 bottom-0 flex max-h-[92%] flex-col rounded-t-3xl border-t border-line bg-surface pb-[env(safe-area-inset-bottom,0px)] shadow-2xl shadow-black/30"
+				className="absolute inset-x-0 bottom-0 flex max-h-[92%] flex-col rounded-t-3xl border-t border-border bg-card pb-[env(safe-area-inset-bottom,0px)] shadow-2xl shadow-black/30"
 				style={{ transform: `translateY(${offset}px)`, transition }}
 			>
 				<h2 id="bottom-sheet-title" className="sr-only">
@@ -153,7 +153,7 @@ export function BottomSheet({
 					onPointerCancel={finishDrag}
 					className="flex cursor-grab touch-none justify-center pb-1 pt-2.5 active:cursor-grabbing"
 				>
-					<div className="h-1 w-10 rounded-full bg-fg-subtle/40" />
+					<div className="h-1 w-10 rounded-full bg-faint/40" />
 				</div>
 				<div
 					ref={contentRef}
