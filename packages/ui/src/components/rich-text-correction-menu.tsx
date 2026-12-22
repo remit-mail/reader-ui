@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { BookPlus, EyeOff } from "../icons.js";
+import { cn } from "../lib/cn.js";
 import { DESKTOP_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
 import { useOverlayScope } from "../lib/overlay-scope.js";
 import { useRovingFocus } from "../lib/roving-focus.js";
@@ -11,6 +12,7 @@ import {
 	PopoverMenuPortal,
 	PopoverMenuRow,
 } from "./popover-menu.js";
+import { Skeleton } from "./ui/skeleton.js";
 
 const SKELETON_WIDTHS = ["w-28", "w-20", "w-24"];
 
@@ -60,9 +62,7 @@ const CorrectionRows = ({
 						data-testid="spell-suggestion-skeleton"
 						className="flex min-h-11 items-center px-4 py-2.5"
 					>
-						<span
-							className={`h-3 animate-pulse rounded-md bg-muted ${width}`}
-						/>
+						<Skeleton className={cn("h-3", width)} />
 					</div>
 				))
 			: null}

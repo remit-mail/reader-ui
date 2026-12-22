@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { LoaderCircle, TriangleAlert } from "../icons.js";
 import type { FolderTreeNode } from "../lib/folder-tree.js";
-import { Banner } from "./banner.js";
 import { Dialog } from "./dialog.js";
+import { FailureAlert } from "./failure-alert.js";
 import {
 	FolderTreePicker,
 	type FolderTreePickerProps,
@@ -299,9 +299,7 @@ export const RoleAppointmentPrompt = ({
 				</div>
 				{phase.kind === "appoint-failed" && (
 					<div className="px-5 pb-3">
-						<Banner tone="danger" variant="soft">
-							{phase.message}
-						</Banner>
+						<FailureAlert title={phase.message} />
 					</div>
 				)}
 				<p className="px-5 pb-2 text-dense text-muted-foreground">

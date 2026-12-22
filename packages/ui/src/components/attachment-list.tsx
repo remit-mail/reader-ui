@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import {
 	ChevronDown,
 	ChevronRight,
-	CircleAlert,
 	Download,
 	LoaderCircle,
 	Mail,
@@ -10,6 +9,7 @@ import {
 } from "../icons.js";
 import { formatByteSize } from "../lib/attachment-file.js";
 import { cn } from "../lib/cn.js";
+import { FailureAlert } from "./failure-alert.js";
 
 export type AttachmentDownloadState =
 	| { status: "idle" }
@@ -62,41 +62,18 @@ function DownloadFailure({
 	onRetry: () => void;
 }) {
 	return (
-		<div
-			role="alert"
+		<FailureAlert
+			title={state.title}
+			error={state.detail}
+			onRetry={onRetry}
+			retryLabel="Try again"
+			reportHref={state.reportUrl}
 			data-testid="attachment-error"
-			className="flex items-start gap-2 border-t border-destructive/30 tint [--c:var(--fabric-bad)] px-2 py-2 text-xs"
-		>
-			<CircleAlert
-				className="mt-0.5 size-3.5 shrink-0 text-destructive"
-				aria-hidden
-			/>
-			<div className="min-w-0 flex-1">
-				<p className="font-medium text-destructive">{state.title}</p>
-				<p className="mt-0.5 text-muted-foreground">{state.detail}</p>
-			</div>
-			<div className="flex shrink-0 items-center gap-3">
-				<button
-					type="button"
-					onClick={onRetry}
-					className="font-medium text-primary hover:underline"
-				>
-					Try again
-				</button>
-				{state.reportUrl && (
-					<a
-						href={state.reportUrl}
-						target="_blank"
-						rel="noreferrer"
-						className="font-medium text-primary hover:underline"
-					>
-						Report this
-					</a>
-				)}
-			</div>
-		</div>
+			className="m-2 w-auto"
+		/>
 	);
 }
+
 function AttachmentLabel({ attachment }: { attachment: AttachmentItem }) {
 	return (
 		<span className="min-w-0 flex-1">

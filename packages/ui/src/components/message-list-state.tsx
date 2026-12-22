@@ -1,33 +1,29 @@
-import type { ReactNode } from "react";
-import { CircleAlert, LoaderCircle } from "../icons.js";
+import { Inbox, LoaderCircle } from "../icons.js";
+import { FailureAlert } from "./failure-alert.js";
 import { Button } from "./ui/button.js";
+import {
+	Empty,
+	EmptyContent,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
+} from "./ui/empty.js";
+import { Skeleton } from "./ui/skeleton.js";
 
 /** Non-ready states the flat mailbox list can be in. "ready" renders rows. */
 export type ListState = "ready" | "loading" | "empty" | "error";
 
-/**
- * Skeleton mirror of the live web-client MessageList LoadingSkeleton: eight
- * pulse rows shaped like a comfortable message row (sender / time, subject,
- * snippet). Kept visually identical so the cold-load mock matches production.
- */
+/** Eight rows in the shape of a message row: sender, subject, snippet. */
 export function MessageListLoading() {
 	return (
-		// biome-ignore lint/a11y/useSemanticElements: <div> with role="status" preserves block layout; <output> is inline
-		<div
-			className="space-y-0"
-			role="status"
-			aria-busy="true"
-			aria-label="Loading messages"
-		>
+		<div role="status" aria-busy="true" aria-label="Loading messages">
 			{Array.from({ length: 8 }).map((_, i) => (
 				// biome-ignore lint/suspicious/noArrayIndexKey: list is static, no stable id
-				<div key={i} className="animate-pulse border-b border-border px-3 py-2">
-					<div className="mb-2 flex items-center justify-between">
-						<div className="h-4 w-32 rounded-md bg-muted" />
-						<div className="h-3 w-16 rounded-md bg-muted" />
-					</div>
-					<div className="mb-2 h-4 w-48 rounded-md bg-muted" />
-					<div className="h-3 w-full rounded-md bg-muted" />
+				<div key={i} className="grid gap-2 border-b border-border px-3 py-3">
+					<Skeleton className="h-3.5 w-1/3" />
+					<Skeleton className="h-3.5 w-4/5" />
+					<Skeleton className="h-3 w-full" />
 				</div>
 			))}
 		</div>
@@ -96,33 +92,29 @@ export function MessageListEmpty({
 }: MessageListEmptyProps) {
 	const query = searchQuery?.trim();
 
-	if (!filter) {
-		return (
-			<EmptyFrame>
-				<p className="text-muted-foreground">
-					{unfilteredCopy(query, scopeLabel)}
-				</p>
-			</EmptyFrame>
-		);
-	}
-
 	return (
-		<EmptyFrame>
-			<p className="font-medium text-foreground">
-				{filteredHeadline(filter.label, scopeLabel, query)}
-			</p>
-			<p className="mt-1 text-dense text-muted-foreground">
-				{COMPLETENESS_COPY[filter.reach]}
-			</p>
-			<Button
-				variant="secondary"
-				size="sm"
-				className="mt-4"
-				onClick={filter.onClear}
-			>
-				Clear filter
-			</Button>
-		</EmptyFrame>
+		<Empty className="h-full">
+			<EmptyHeader>
+				<EmptyMedia variant="icon">
+					<Inbox />
+				</EmptyMedia>
+				<EmptyTitle>
+					{filter
+						? filteredHeadline(filter.label, scopeLabel, query)
+						: unfilteredCopy(query, scopeLabel)}
+				</EmptyTitle>
+				{filter && (
+					<EmptyDescription>{COMPLETENESS_COPY[filter.reach]}</EmptyDescription>
+				)}
+			</EmptyHeader>
+			{filter && (
+				<EmptyContent>
+					<Button variant="secondary" onClick={filter.onClear}>
+						Clear filter
+					</Button>
+				</EmptyContent>
+			)}
+		</Empty>
 	);
 }
 
@@ -156,16 +148,6 @@ function filteredHeadline(
 	return `No ${narrowing}`;
 }
 
-function EmptyFrame({ children }: { children: ReactNode }) {
-	return (
-		<div className="flex h-full flex-1 items-center justify-center">
-			<div className="flex max-w-sm flex-col items-center justify-center p-8 text-center">
-				{children}
-			</div>
-		</div>
-	);
-}
-
 /**
  * Another page in flight below rows already rendered. Says so in words: a bare
  * spinner (`MessageList.tsx:1429-1433`) is one of the ways "not fetched yet"
@@ -185,8 +167,8 @@ export function MessageListLoadingMore() {
 }
 
 /**
- * Fail-hard list error (ux.md): a centered, blocking message that stops the
- * list — never a toast, never a control left looking healthy. States plainly
+ * Fail-hard list error (ux.md): an alert where the rows would be, which stops
+ * the list — never a toast, never a control left looking healthy. States plainly
  * what failed, surfaces the underlying message, and offers a way back (Retry)
  * plus a way for the failure to go somewhere (Report).
  */
@@ -200,31 +182,17 @@ export function MessageListError({
 	onReport?: () => void;
 }) {
 	return (
-		<div className="flex h-full flex-1 items-center justify-center p-4">
-			<div
-				role="alert"
-				className="flex max-w-sm flex-col items-center justify-center gap-3 text-center"
-			>
-				<CircleAlert className="size-8 text-destructive" aria-hidden="true" />
-				<div>
-					<p className="font-medium text-destructive">Couldn't load messages</p>
-					<p className="mt-1 break-words text-dense text-muted-foreground">
-						{message}
-					</p>
-				</div>
-				<div className="flex items-center gap-2">
-					{onRetry && (
-						<Button variant="secondary" size="sm" onClick={onRetry}>
-							Retry
-						</Button>
-					)}
-					{onReport && (
-						<Button variant="ghost" size="sm" onClick={onReport}>
-							Report a problem
-						</Button>
-					)}
-				</div>
-			</div>
-		</div>
+		<FailureAlert
+			className="mx-2 my-2 w-auto"
+			title="Couldn't load messages"
+			error={message}
+			onRetry={onRetry}
+		>
+			{onReport && (
+				<Button variant="ghost" size="sm" onClick={onReport}>
+					Report a problem
+				</Button>
+			)}
+		</FailureAlert>
 	);
 }

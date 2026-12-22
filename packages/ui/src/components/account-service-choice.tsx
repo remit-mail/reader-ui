@@ -1,6 +1,6 @@
 import { useId } from "react";
-import { Banner } from "./banner.js";
 import { Checkbox } from "./checkbox.js";
+import { FailureAlert } from "./failure-alert.js";
 
 /** One service an account syncs. Mirrors the set the account endpoints take. */
 export type AccountService = "Mail" | "Calendar";
@@ -51,9 +51,7 @@ export function AccountServiceChoice({
 	const rows = ACCOUNT_SERVICE_ROWS.filter((row) => offered.includes(row.id));
 
 	const refusal = error ? (
-		<Banner tone="danger" variant="soft" className="mt-2 text-xs">
-			{error}
-		</Banner>
+		<FailureAlert className="mt-2" title={error} />
 	) : null;
 
 	// A single-service provider has nothing to choose, but its host can still
