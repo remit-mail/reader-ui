@@ -62,10 +62,10 @@ export function ConfigExportCard({
 						<CircleAlert aria-hidden="true" />
 						<AlertTitle>The config file could not be written.</AlertTitle>
 						<AlertDescription className="grid gap-2">
-							<p>
+							<div>
 								Nothing was downloaded. Try again — if it keeps failing, use{" "}
 								<code>remit config save</code> on the host in the meantime.
-							</p>
+							</div>
 							{error && <code className="text-xs wrap-anywhere">{error}</code>}
 						</AlertDescription>
 					</Alert>

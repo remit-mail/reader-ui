@@ -75,9 +75,8 @@ export interface MessageListEmptyProps {
 }
 
 /**
- * Empty list state. Unfiltered copy mirrors the live MessageList EmptyState: a
- * plain "No messages…" line, switching to the search variant when a query is
- * active.
+ * Empty list state. Unfiltered copy is a plain "No messages…" line, switching
+ * to the search variant when a query is active.
  *
  * Under a filter it says how much was read (design D19). An empty list looks
  * identical whether it is correct or broken, which is how #315's bug survived

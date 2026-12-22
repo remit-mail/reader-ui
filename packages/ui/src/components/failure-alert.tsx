@@ -46,7 +46,7 @@ export function FailureAlert({
 				<AlertDescription className="min-w-0 wrap-anywhere">
 					{error !== undefined && <div>{formatErrorMessage(error)}</div>}
 					{hasWayOut && (
-						<div className="mt-2 flex flex-wrap gap-2">
+						<div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
 							{onRetry && (
 								<Button size="sm" variant="secondary" onClick={onRetry}>
 									{retryLabel}
@@ -56,7 +56,8 @@ export function FailureAlert({
 							{reportHref && (
 								<ButtonLink
 									size="sm"
-									variant="ghost"
+									variant="link"
+									className="px-0 text-current"
 									href={reportHref}
 									target="_blank"
 									rel="noopener noreferrer"

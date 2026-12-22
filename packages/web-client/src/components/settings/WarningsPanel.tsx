@@ -73,7 +73,7 @@ function WarningsReadFailure({ error }: { error: unknown }) {
 	return (
 		<FailureAlert
 			title="The warnings could not be read."
-			error={`${formatErrorMessage(error)} Mail may still be failing to sync or have been set aside — this page cannot say either way until it can read the list. Reporting this gets it fixed.`}
+			error={`Mail may still be failing to sync or have been set aside — this page cannot say either way until it can read the list. Reporting this gets it fixed. ${formatErrorMessage(error)}`}
 		>
 			<Button
 				variant="secondary"

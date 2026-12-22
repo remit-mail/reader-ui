@@ -71,7 +71,7 @@ export function PageBanner({ entries, onDismiss }: PageBannerProps) {
 					<AlertDescription className="min-w-0 wrap-anywhere">
 						{detail && <div>{detail}</div>}
 						{(onRetry || action || waiting > 0) && (
-							<div className="mt-2 flex flex-wrap items-center gap-2">
+							<div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
 								{onRetry && (
 									<Button
 										size="sm"
@@ -96,7 +96,8 @@ export function PageBanner({ entries, onDismiss }: PageBannerProps) {
 								{action?.kind === "link" && (
 									<ButtonLink
 										size="sm"
-										variant="ghost"
+										variant="link"
+										className="px-0 text-current"
 										href={action.href}
 										target="_blank"
 										rel="noopener noreferrer"
