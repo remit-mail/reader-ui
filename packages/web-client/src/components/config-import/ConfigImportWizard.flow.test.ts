@@ -77,15 +77,6 @@ interface Backend {
 	accounts?: Array<Record<string, unknown>>;
 }
 
-/** A promise the test settles, for a server that takes its time. */
-const held = (): { promise: Promise<void>; resolve: () => void } => {
-	let resolve = () => {};
-	const promise = new Promise<void>((settle) => {
-		resolve = settle;
-	});
-	return { promise, resolve };
-};
-
 const done: string[] = [];
 
 const start = (backend: Backend = {}): DomHarness => {
@@ -183,7 +174,7 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 	};
 
 	it("offers no way out while the import is being written", async () => {
-		const written = held();
+		const written = Promise.withResolvers<void>();
 		const answer = applied();
 		const dom = start({
 			onImport: async (call) => {
@@ -194,9 +185,9 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 		});
 		await pickFile(dom, "config.json", CONFIG);
 		dom.click(checkButton(dom));
-		await dom.flush();
+		await dom.waitFor(() => /Import 1 changes/.test(dom.text()));
 		dom.click(dom.byText("button", "Import 1 changes"));
-		await dom.flush();
+		await dom.waitFor(() => /Importing…/.test(dom.text()));
 
 		const open = dom
 			.queryAll<HTMLButtonElement>("button")
@@ -208,9 +199,7 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 		);
 
 		written.resolve();
-		await dom.wait(20);
-		await dom.flush();
-		assert.match(dom.text(), /These accounts need credentials/);
+		await dom.waitFor(() => /These accounts need credentials/.test(dom.text()));
 	});
 
 	it("marks the account ready once its password is verified and stored", async () => {

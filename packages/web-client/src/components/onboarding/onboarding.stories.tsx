@@ -120,9 +120,16 @@ export const ConnectorPickerMicrosoft: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await toConnector(canvas);
-		await userEvent.click(await canvas.findByText("Outlook / Microsoft 365"));
+		const outlook = await canvas.findByRole("button", {
+			name: /^Outlook \/ Microsoft 365/,
+		});
+		outlook.focus();
+		await userEvent.keyboard("{Enter}");
 		await expect(
-			canvas.getByRole("button", { name: "Continue with Microsoft" }),
+			await canvas.findByRole("button", { name: "Continue with Microsoft" }),
+		).toBeVisible();
+		await expect(
+			await heading(canvas, "How does this account connect?"),
 		).toBeVisible();
 	},
 };

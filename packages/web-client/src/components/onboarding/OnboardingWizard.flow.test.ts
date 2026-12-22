@@ -51,15 +51,6 @@ interface Backend {
 	lookup?: Promise<void>;
 }
 
-/** A promise the test settles, for a server that takes its time. */
-const held = (): { promise: Promise<void>; resolve: () => void } => {
-	let resolve = () => {};
-	const promise = new Promise<void>((settle) => {
-		resolve = settle;
-	});
-	return { promise, resolve };
-};
-
 const completed: string[] = [];
 const cancelled: string[] = [];
 
@@ -300,26 +291,8 @@ describe("OnboardingWizard — leaving a step", () => {
 			.queryAll("button")
 			.some((button) => button.textContent?.trim() === "Exit");
 
-	it("lets a focused connector tile take Enter itself", () => {
-		const dom = start({}, true);
-		const enter = (target: Element) =>
-			dom.dispatch(
-				target,
-				new dom.window.KeyboardEvent("keydown", {
-					key: "Enter",
-					bubbles: true,
-				}),
-			);
-
-		enter(dom.byText("button", "Outlook / Microsoft 365"));
-		assert.match(dom.text(), /How does this account connect/);
-
-		enter(dom.window.document.body);
-		assert.match(dom.text(), /What's the email address/);
-	});
-
 	it("drops the lookup of an address the person exited from", async () => {
-		const lookup = held();
+		const lookup = Promise.withResolvers<void>();
 		const dom = start({ lookup: lookup.promise });
 		await walkToServers(dom, "alice@unheard-of.example");
 		assert.match(dom.text(), /What's the email address/);
@@ -332,15 +305,14 @@ describe("OnboardingWizard — leaving a step", () => {
 	});
 
 	it("offers no Exit while the account is being created, then exits to its inbox", async () => {
-		const creating = held();
+		const creating = Promise.withResolvers<void>();
 		const dom = start({ creating: creating.promise });
 		await walkToSync(dom);
-		assert.match(dom.text(), /Creating account/);
+		await dom.waitFor(() => /Creating account/.test(dom.text()));
 		assert.equal(hasExit(dom), false);
 
 		creating.resolve();
-		await dom.wait(20);
-		await dom.flush();
+		await dom.waitFor(() => /Go to inbox/.test(dom.text()));
 		clickText(dom, "Exit");
 		assert.deepEqual(completed, ["acc-new"]);
 	});
