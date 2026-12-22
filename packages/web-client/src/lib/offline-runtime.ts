@@ -148,10 +148,13 @@ export class OfflineRuntime {
 		}
 	}
 	async write<T>(partition: Partition, work: () => Promise<T>): Promise<T> {
-		if (isUpdatePrepared())
-			throw new OfflineUnavailableError(
+		if (isUpdatePrepared()) {
+			const refused = new OfflineUnavailableError(
 				"App update in progress; download was not saved",
 			);
+			this.report(refused);
+			throw refused;
+		}
 		this.pending++;
 		try {
 			const result = await this.commit(partition, work);
@@ -168,7 +171,16 @@ export class OfflineRuntime {
 	): Promise<Response> {
 		const partition = await this.localPartition();
 		if (!partition) return network();
-		return downloadPart(partition, url, mime, network, this);
+		const { response, saved } = await downloadPart(
+			partition,
+			url,
+			mime,
+			network,
+			this,
+		);
+		// `write` has reported a failed save; the body still opens.
+		saved?.catch(() => undefined);
+		return response;
 	}
 	/** Binary records use the complete destination URL, including authorization queries. */
 	async externalImage(

@@ -22,13 +22,20 @@ const filesIn = (directory: string): string[] =>
 			: [entry.name],
 	);
 
+/** The composer fetches these online; it does not work offline. */
+const SPELLCHECK_DIR = "spellcheck/";
+
 export const completePrecache = <T extends { url: string }>(
 	entries: T[],
 	files: string[],
 ): T[] => {
 	const urls = new Set(entries.map(({ url }) => url));
 	const missing = files.filter(
-		(name) => !name.endsWith(".map") && name !== "sw.js" && !urls.has(name),
+		(name) =>
+			!name.endsWith(".map") &&
+			name !== "sw.js" &&
+			!name.startsWith(SPELLCHECK_DIR) &&
+			!urls.has(name),
 	);
 	for (const required of ["index.html", "config.js"]) {
 		if (!urls.has(required)) missing.push(required);
@@ -88,7 +95,7 @@ export const pwaPlugins = (
 			injectManifest: {
 				rollupFormat: "iife",
 				globPatterns: ["**/*"],
-				globIgnores: ["**/*.map", "sw.js"],
+				globIgnores: ["**/*.map", "sw.js", `${SPELLCHECK_DIR}**`],
 				maximumFileSizeToCacheInBytes: 64 * 1024 * 1024,
 				manifestTransforms: [
 					async (entries) => {

@@ -11,9 +11,10 @@ root `/sw.js` without imports. Registration is manual in `mountApp`, with scope
 `/` and no plugin reload code. The runtime config is a Rollup asset, emitted
 before precache generation. Hosts that copy runtime assets after building must
 move that work to the awaited `pwa.beforePrecache(outDir)` hook. Every output
-file except source maps and the worker must appear in the revisioned precache;
-missing or oversized entries fail the build. The HTML entry is `/`, because
-Cloudflare canonicalizes `/index.html` with a redirect.
+file except source maps, the worker and `spellcheck/` must appear in the
+revisioned precache; missing or oversized entries fail the build. The composer
+fetches the spellcheck engine and dictionaries online. The HTML entry is `/`,
+because Cloudflare canonicalizes `/index.html` with a redirect.
 
 Navigations read the shell cache first. API, content, uploads, Access, OAuth,
 authentication and `reauth=1` navigations reach the network. No runtime response
@@ -140,9 +141,10 @@ credentials stay out of the downloads store.
 Mail parts use stable same-origin `/content/*` paths. Authorization query
 parameters stay out of the cache key so refreshed links reuse saved bytes.
 Only complete 200 responses with the expected MIME type and tenant are
-admitted, and `no-store` responses remain online-only. Shell cache versions
-and the offline storage format are independent. Removing downloads clears
-that device's mail store and reloads the document.
+admitted, and `no-store` responses remain online-only. A part opens before its
+save completes, and a failed save shows the offline error banner. Shell cache
+versions and the offline storage format are independent. Removing downloads
+clears that device's mail store and reloads the document.
 
 # Periodic refresh (U4)
 

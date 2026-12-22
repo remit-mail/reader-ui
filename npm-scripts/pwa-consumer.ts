@@ -58,6 +58,7 @@ for (const file of [...assets, "config.js", "manifest.webmanifest"]) {
 	assert.ok(worker.includes(file), `precache missing ${file}`);
 }
 assert.ok(!worker.includes('url:"index.html"'), "precache uses canonical /");
+assert.ok(!worker.includes("spellcheck/"), "spellcheck stays out of precache");
 const types: Record<string, string> = {
 	".html": "text/html",
 	".js": "application/javascript",
@@ -108,7 +109,7 @@ const draft = {
 	attachments: [],
 	references: [],
 	subject: "Saved subject",
-	textBody: "Saved body",
+	textBody: "Saved body with a mispelling",
 	status: "draft",
 	createdAt: 0,
 	updatedAt: 0,
@@ -747,6 +748,9 @@ try {
 	await context.setOffline(false);
 	await second.goto(`${origin}/mail/outbox/compose/draft-one`);
 	await second.locator("[data-subject-field]").waitFor();
+	await second.waitForFunction(
+		() => (CSS.highlights.get("spell-error")?.size ?? 0) > 0,
+	);
 	let reloadsFirst = 0;
 	let reloadsSecond = 0;
 	first.on("load", () => {

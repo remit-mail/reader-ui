@@ -94,13 +94,14 @@ export async function refreshInBackground() {
 			return work();
 		});
 	for (const { contentUrl, kind } of bodies) {
-		const response = await downloadPart(
+		const { response, saved } = await downloadPart(
 			partition,
 			contentUrl,
 			kind === "html" ? "text/html" : "text/plain",
 			() => sessionFetch(contentUrl),
 			{ commit: commitOffline, write },
 		);
+		await saved;
 		if (response.status === 401) {
 			await unregister();
 			return;
