@@ -5,121 +5,6 @@ import { FieldLabel } from "./field-label.js";
 import { Input } from "./input.js";
 import { Badge, type BadgeProps } from "./reui/badge.js";
 import { SecuritySelect, type ServerSecurity } from "./security-select.js";
-import { Card } from "./ui/card.js";
-
-/* ------------------------------------------------------------------ */
-/* WizardShell: centered card + step rail used by onboarding and the  */
-/* settings add-account flow. Any flow with >1-2 decisions is a       */
-/* wizard — this is the one implementation.                           */
-/* ------------------------------------------------------------------ */
-
-export interface WizardShellProps {
-	/** Ordered step labels for the rail. */
-	steps: string[];
-	/** Zero-based index of the active step. */
-	activeStep: number;
-	title: string;
-	subtitle?: string;
-	children: ReactNode;
-	/** Footer slot: back/continue buttons, hints. */
-	footer?: ReactNode;
-	/** Hide the rail (welcome screen). */
-	hideSteps?: boolean;
-}
-
-function StepRail({
-	steps,
-	activeStep,
-}: Pick<WizardShellProps, "steps" | "activeStep">) {
-	return (
-		<ol className="flex items-center gap-1">
-			{steps.map((label, i) => {
-				const done = i < activeStep;
-				const active = i === activeStep;
-				return (
-					<li key={label} className="flex items-center gap-1">
-						{i > 0 && <span className="h-px w-5 bg-border" aria-hidden />}
-						<span className="flex items-center gap-1.5">
-							<span
-								className={cn(
-									"flex size-5 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
-									done && "bg-primary text-primary-foreground",
-									active &&
-										"tint [--c:var(--fabric-primary)] ring-1 ring-primary",
-									!done && !active && "bg-muted text-faint",
-								)}
-							>
-								{done ? <Check className="size-3" /> : i + 1}
-							</span>
-							<span
-								className={cn(
-									"hidden text-xs sm:inline",
-									active ? "font-medium text-foreground" : "text-faint",
-								)}
-							>
-								{label}
-							</span>
-						</span>
-					</li>
-				);
-			})}
-		</ol>
-	);
-}
-
-export function WizardShell({
-	steps,
-	activeStep,
-	title,
-	subtitle,
-	children,
-	footer,
-	hideSteps,
-}: WizardShellProps) {
-	return (
-		// The shell is exactly the viewport, never more: the step's own content
-		// is what scrolls, and the title and the footer actions are pinned
-		// either side of it. A dry-run report or a list of accounts can run to
-		// any length and the primary action stays where the reader can press it
-		// (#1021).
-		//
-		// First-run is still a focal moment, so on larger screens the column
-		// sits with its top edge about 30% down the viewport (optical centre).
-		// That offset is a flex spacer rather than top padding because padding
-		// cannot yield: the spacer collapses first and the card only gives up
-		// height once the offset is gone.
-		<div className="flex h-dvh w-full flex-col items-center overflow-hidden bg-background pb-[max(2rem,env(safe-area-inset-bottom,0px))] pl-[max(2rem,env(safe-area-inset-left,0px))] pr-[max(2rem,env(safe-area-inset-right,0px))] pt-[max(2rem,env(safe-area-inset-top,0px))] font-sans text-foreground">
-			<div className="hidden shrink-[9999] basis-[30vh] sm:block" />
-			{!hideSteps && (
-				<div className="mb-5 w-full max-w-xl shrink-0">
-					<StepRail steps={steps} activeStep={activeStep} />
-				</div>
-			)}
-			<Card className="w-full min-h-0 max-w-xl gap-0 py-0">
-				<div className="shrink-0 px-5 pt-5">
-					<h1 className="text-xl font-semibold text-foreground">{title}</h1>
-					{subtitle && (
-						<p className="mt-1 text-dense text-muted-foreground">{subtitle}</p>
-					)}
-				</div>
-				<div
-					data-testid="wizard-body"
-					className="min-h-0 overflow-y-auto px-5 py-5"
-				>
-					{children}
-				</div>
-				{footer && (
-					<div
-						data-testid="wizard-footer"
-						className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3"
-					>
-						{footer}
-					</div>
-				)}
-			</Card>
-		</div>
-	);
-}
 
 /* ------------------------------------------------------------------ */
 /* ConnectorTile: connector picker option (IMAP now, OAuth later).    */
@@ -163,6 +48,7 @@ export function ConnectorTile({
 				type="button"
 				onClick={handleClick}
 				aria-disabled={comingSoon || undefined}
+				aria-pressed={selected}
 				className={cn(
 					"flex flex-col items-start gap-2 rounded-md border p-3 text-left transition-colors",
 					selected

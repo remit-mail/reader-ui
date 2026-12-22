@@ -47,5 +47,9 @@ function ConfigImportPage() {
 		[telemetry, queryClient],
 	);
 
-	return <ConfigImportWizard onDone={handleDone} />;
+	return (
+		<div className="safe-area-frame flex h-dvh flex-col bg-background font-sans text-foreground">
+			<ConfigImportWizard onDone={handleDone} />
+		</div>
+	);
 }

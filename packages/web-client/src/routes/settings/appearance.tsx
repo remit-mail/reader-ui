@@ -6,16 +6,15 @@
  * getThemePreference) so the same preference that boots from theme.ts
  * is the one the picker shows and changes.
  */
-import { SegmentedControl, SettingsShell } from "@remit/ui";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { SegmentedControl } from "@remit/ui";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { SettingsPage } from "../../components/settings/SettingsPage";
 import {
 	getThemePreference,
 	setThemePreference,
 	type ThemePreference,
 } from "../../lib/theme-preference";
-import { useOpenSettingsSection } from "../../routing/sections";
-import { useSettingsNavItems } from "../settings";
 import { appearanceHelp } from "./-shared/help-copy";
 
 export const Route = createFileRoute("/settings/appearance")({
@@ -39,11 +38,6 @@ function readDensity(): Density {
 /* ------------------------------------------------------------------ */
 
 function AppearanceSettings() {
-	const navigate = useNavigate();
-	const navItems = useSettingsNavItems();
-	const openSettingsSection = useOpenSettingsSection();
-	const [helpOpen, setHelpOpen] = useState(true);
-
 	const [density, setDensity] = useState<Density>(readDensity);
 	// Read the current stored preference so the picker reflects the boot-time value
 	const [theme, setTheme] = useState<ThemePreference>(getThemePreference);
@@ -62,16 +56,11 @@ function AppearanceSettings() {
 	};
 
 	return (
-		<SettingsShell
-			items={navItems}
+		<SettingsPage
 			activeId="appearance"
 			title="Appearance"
 			description="Display density and colour theme — instant-apply."
 			help={appearanceHelp}
-			helpOpen={helpOpen}
-			onToggleHelp={() => setHelpOpen((v) => !v)}
-			onSelect={openSettingsSection}
-			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			<div className="space-y-5">
 				{/* Density */}
@@ -111,6 +100,6 @@ function AppearanceSettings() {
 					</p>
 				</div>
 			</div>
-		</SettingsShell>
+		</SettingsPage>
 	);
 }

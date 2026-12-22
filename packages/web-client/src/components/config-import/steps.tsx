@@ -7,7 +7,7 @@
  * against the same components the app runs.
  */
 
-import { Badge, Banner, Button, CheckRow, WizardShell } from "@remit/ui";
+import { Badge, Banner, Button, CheckRow, type WizardStep } from "@remit/ui";
 import {
 	FileBraces,
 	FolderClock,
@@ -27,10 +27,17 @@ import {
 	type SectionResult,
 	verdictVariant,
 } from "../../lib/config-import";
+import { type Flow, FlowStep } from "../onboarding/FlowStep";
 
-export const IMPORT_STEPS = ["File", "Review", "Credentials", "Folders"];
+export const IMPORT_STEPS: WizardStep[] = [
+	{ title: "File", description: "Pick the config file to import." },
+	{ title: "Review", description: "Read what the file will change." },
+	{ title: "Credentials", description: "Sign in to the imported accounts." },
+	{ title: "Folders", description: "See which folders are still being made." },
+];
 
 interface StepNav {
+	flow: Flow;
 	onBack?: () => void;
 	onNext?: () => void;
 }
@@ -57,6 +64,7 @@ export interface ChosenFile {
 export type ChooseFileState = "idle" | "dragging" | "reading" | "checking";
 
 export function StepChooseFile({
+	flow,
 	state = "idle",
 	file,
 	ready = false,
@@ -93,20 +101,19 @@ export function StepChooseFile({
 	};
 
 	return (
-		<WizardShell
-			steps={IMPORT_STEPS}
-			activeStep={0}
+		<FlowStep
+			flow={flow}
 			title="Import a config file"
 			subtitle="Accounts, folder roles, rules, senders and appearance — everything except passwords."
-			footer={
+			actions={
 				<>
-					<span className="text-xs text-faint">
-						Nothing is written until you have seen what will change.
-					</span>
 					<Button disabled={busy || !ready} onClick={onNext}>
 						{busy && <LoaderCircle className="size-3.5 animate-spin" />}
 						{reading ? "Reading…" : checking ? "Checking…" : "Check the file"}
 					</Button>
+					<span className="text-xs text-faint">
+						Nothing is written until you have seen what will change.
+					</span>
 				</>
 			}
 		>
@@ -193,7 +200,7 @@ export function StepChooseFile({
 					on its host.
 				</p>
 			</div>
-		</WizardShell>
+		</FlowStep>
 	);
 }
 
@@ -257,6 +264,7 @@ function SectionReport({ section }: { section: ReportSection }) {
 }
 
 export function StepDryRunReport({
+	flow,
 	sections,
 	fileName,
 	warnings = [],
@@ -282,14 +290,13 @@ export function StepDryRunReport({
 	const willWrite = counts.created + counts.updated;
 	const held = counts.skipped + counts.rejected;
 	return (
-		<WizardShell
-			steps={IMPORT_STEPS}
-			activeStep={1}
+		<FlowStep
+			flow={flow}
 			title="What this file will change"
 			subtitle={`${fileName} · nothing has been written yet.`}
-			footer={
+			actions={
 				<>
-					<Button variant="ghost" onClick={onBack}>
+					<Button variant="secondary" onClick={onBack}>
 						Choose another file
 					</Button>
 					<Button disabled={applying} onClick={onNext}>
@@ -318,7 +325,7 @@ export function StepDryRunReport({
 					<SectionReport key={section.id} section={section} />
 				))}
 			</div>
-		</WizardShell>
+		</FlowStep>
 	);
 }
 
@@ -415,6 +422,7 @@ export function AccountCredentialsList({
 }
 
 export function StepCredentialsOverview({
+	flow,
 	accounts,
 	busyAccountId,
 	error,
@@ -430,21 +438,20 @@ export function StepCredentialsOverview({
 		(account) => account.state !== "entered",
 	).length;
 	return (
-		<WizardShell
-			steps={IMPORT_STEPS}
-			activeStep={2}
+		<FlowStep
+			flow={flow}
 			title="These accounts need credentials"
 			subtitle="The config file carries servers and settings. Passwords and Microsoft sign-ins it deliberately leaves out."
-			footer={
+			actions={
 				<>
+					<Button onClick={onNext}>
+						{outstanding > 0 ? "Finish later" : "All accounts connected"}
+					</Button>
 					<span className="text-xs text-faint">
 						{outstanding > 0
 							? "Settings › Accounts keeps asking until every account is signed in."
 							: "Every account can sync."}
 					</span>
-					<Button onClick={onNext}>
-						{outstanding > 0 ? "Finish later" : "All accounts connected"}
-					</Button>
 				</>
 			}
 		>
@@ -463,11 +470,12 @@ export function StepCredentialsOverview({
 					onOpen={onOpen}
 				/>
 			</div>
-		</WizardShell>
+		</FlowStep>
 	);
 }
 
 export function StepAccountReconnectMicrosoft({
+	flow,
 	account,
 	position,
 	total,
@@ -483,14 +491,13 @@ export function StepAccountReconnectMicrosoft({
 	busy?: boolean;
 } & StepNav) {
 	return (
-		<WizardShell
-			steps={IMPORT_STEPS}
-			activeStep={2}
+		<FlowStep
+			flow={flow}
 			title={`Reconnect ${account.address}`}
 			subtitle={`Account ${position} of ${total} · Microsoft 365`}
-			footer={
+			actions={
 				<>
-					<Button variant="ghost" onClick={onBack}>
+					<Button variant="secondary" onClick={onBack}>
 						Back
 					</Button>
 					<Button disabled={busy} onClick={onNext}>
@@ -519,30 +526,30 @@ export function StepAccountReconnectMicrosoft({
 					keeps waiting.
 				</p>
 			</div>
-		</WizardShell>
+		</FlowStep>
 	);
 }
 
 export function StepPendingFolders({
+	flow,
 	folders,
 	onNext,
 }: { folders: PendingFolder[] } & StepNav) {
 	return (
-		<WizardShell
-			steps={IMPORT_STEPS}
-			activeStep={3}
+		<FlowStep
+			flow={flow}
 			title={folders.length > 0 ? "Creating folders" : "Import finished"}
 			subtitle={
 				folders.length > 0
 					? "The config names folders this account does not have yet. Reader creates them on the mail server."
 					: "Everything in the file landed, and every folder it named resolved."
 			}
-			footer={
+			actions={
 				<>
+					<Button onClick={onNext}>Go to inbox</Button>
 					<span className="text-xs text-faint">
 						Folder discovery runs with every sync.
 					</span>
-					<Button onClick={onNext}>Go to inbox</Button>
 				</>
 			}
 		>
@@ -578,26 +585,26 @@ export function StepPendingFolders({
 					</Banner>
 				)}
 			</div>
-		</WizardShell>
+		</FlowStep>
 	);
 }
 
 export function StepFileRejected({
+	flow,
 	failure,
 	onBack,
 }: { failure: FailureCopy } & StepNav) {
 	return (
-		<WizardShell
-			steps={IMPORT_STEPS}
-			activeStep={0}
+		<FlowStep
+			flow={flow}
 			title={failure.title}
 			subtitle="Nothing was imported."
-			footer={
+			actions={
 				<>
+					<Button onClick={onBack}>Choose another file</Button>
 					<span className="text-xs text-faint">
 						This instance is unchanged.
 					</span>
-					<Button onClick={onBack}>Choose another file</Button>
 				</>
 			}
 		>
@@ -606,7 +613,7 @@ export function StepFileRejected({
 				<p className="text-dense text-foreground">{failure.fix}</p>
 				<RawError>{failure.raw}</RawError>
 			</div>
-		</WizardShell>
+		</FlowStep>
 	);
 }
 
@@ -624,6 +631,7 @@ function resultState(state: SectionResult["state"]) {
 }
 
 export function StepPartialImport({
+	flow,
 	results,
 	message,
 	raw,
@@ -641,9 +649,8 @@ export function StepPartialImport({
 	const landed = results.filter((result) => result.state === "landed").length;
 	const unknown = results.some((result) => result.state === "unknown");
 	return (
-		<WizardShell
-			steps={IMPORT_STEPS}
-			activeStep={1}
+		<FlowStep
+			flow={flow}
 			title={
 				nothingLanded
 					? "The import stopped, and nothing landed"
@@ -656,9 +663,9 @@ export function StepPartialImport({
 						? "It did not say how far it got, so check Settings before importing again."
 						: `${landed} of ${results.length} sections landed.`
 			}
-			footer={
+			actions={
 				<>
-					<Button variant="ghost" onClick={onBack}>
+					<Button variant="secondary" onClick={onBack}>
 						Choose another file
 					</Button>
 					<Button onClick={onNext}>
@@ -685,6 +692,6 @@ export function StepPartialImport({
 				</div>
 				<RawError>{raw}</RawError>
 			</div>
-		</WizardShell>
+		</FlowStep>
 	);
 }

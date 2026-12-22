@@ -5,8 +5,8 @@
  * They are shared rather than copied because two flows reach them. Onboarding
  * arrives with server settings the user just confirmed; a config import arrives
  * with server settings the file carried and a credential it deliberately did
- * not, and both then need the same answer from the same test endpoint. The rail
- * labels differ between the two, so they are props.
+ * not, and both then need the same answer from the same test endpoint. The step
+ * lists differ between the two, so the flow is a prop.
  */
 
 import { accountOperationsTestConnectionMutation } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
@@ -19,7 +19,6 @@ import {
 	Input,
 	PasswordInput,
 	securityToApi,
-	WizardShell,
 } from "@remit/ui";
 import { useMutation } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
@@ -27,6 +26,7 @@ import {
 	getAppPasswordUrl,
 	type SecurityMode,
 } from "../../lib/autodiscovery.js";
+import { type Flow, FlowStep, useStepKeys } from "./FlowStep.js";
 
 export interface ServerConfig {
 	host: string;
@@ -51,8 +51,7 @@ interface TestResult {
 }
 
 export interface CredentialsStepProps {
-	steps: string[];
-	activeStep: number;
+	flow: Flow;
 	title: string;
 	subtitle: string;
 	email: string;
@@ -70,8 +69,7 @@ export interface CredentialsStepProps {
 }
 
 export function CredentialsStep({
-	steps,
-	activeStep,
+	flow,
 	title,
 	subtitle,
 	email,
@@ -105,25 +103,16 @@ export function CredentialsStep({
 		onContinue();
 	}, [isValid, onContinue]);
 
-	// Keyboard: Enter advances, Esc goes back
-	useEffect(() => {
-		const handler = (e: KeyboardEvent) => {
-			if (e.key === "Enter") handleContinue();
-			if (e.key === "Escape") onBack();
-		};
-		window.addEventListener("keydown", handler);
-		return () => window.removeEventListener("keydown", handler);
-	}, [handleContinue, onBack]);
+	useStepKeys({ onEnter: handleContinue, onEscape: onBack });
 
 	return (
-		<WizardShell
-			steps={steps}
-			activeStep={activeStep}
+		<FlowStep
+			flow={flow}
 			title={title}
 			subtitle={subtitle}
-			footer={
+			actions={
 				<>
-					<Button variant="ghost" onClick={onBack}>
+					<Button variant="secondary" onClick={onBack}>
 						{backLabel}
 					</Button>
 					<Button onClick={handleContinue}>{continueLabel}</Button>
@@ -166,13 +155,12 @@ export function CredentialsStep({
 				</div>
 				<AppPasswordHint url={appPasswordUrl} />
 			</div>
-		</WizardShell>
+		</FlowStep>
 	);
 }
 
 export interface ConnectionTestStepProps {
-	steps: string[];
-	activeStep: number;
+	flow: Flow;
 	email: string;
 	imapConfig: ServerConfig;
 	smtpConfig: ServerConfig;
@@ -193,8 +181,7 @@ export interface ConnectionTestStepProps {
 }
 
 export function ConnectionTestStep({
-	steps,
-	activeStep,
+	flow,
 	email,
 	imapConfig,
 	smtpConfig,
@@ -348,52 +335,45 @@ export function ConnectionTestStep({
 
 	const { phase } = testResult;
 
-	// Keyboard: Esc goes back based on failure type
-	useEffect(() => {
-		const handler = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
-				if (phase === "auth-failure") onBackToCredentials();
-				else if (phase === "network-failure") onBackToServers();
-			}
-		};
-		window.addEventListener("keydown", handler);
-		return () => window.removeEventListener("keydown", handler);
-	}, [phase, onBackToCredentials, onBackToServers]);
+	useStepKeys({
+		onEscape:
+			phase === "auth-failure"
+				? onBackToCredentials
+				: phase === "network-failure"
+					? onBackToServers
+					: undefined,
+	});
 
-	const footer =
+	const actions =
 		phase === "auth-failure" ? (
 			<>
-				<Button variant="ghost" onClick={onBackToCredentials}>
+				<Button variant="secondary" onClick={onBackToCredentials}>
 					{credentialsBackLabel}
 				</Button>
 				<Button onClick={() => setAttempt((a) => a + 1)}>Retry</Button>
 			</>
 		) : phase === "network-failure" ? (
 			<>
-				<Button variant="ghost" onClick={onBackToServers}>
+				<Button variant="secondary" onClick={onBackToServers}>
 					{serversBackLabel}
 				</Button>
 				<Button onClick={() => setAttempt((a) => a + 1)}>Retry</Button>
 			</>
 		) : phase === "success" ? (
 			<>
-				<span className="text-xs text-faint">Connection verified</span>
 				<Button onClick={onSuccess}>{successLabel}</Button>
+				<span className="text-xs text-faint">Connection verified</span>
 			</>
 		) : (
-			<>
-				<span className="text-xs text-faint">Testing…</span>
-				<span />
-			</>
+			<span className="text-xs text-faint">Testing…</span>
 		);
 
 	return (
-		<WizardShell
-			steps={steps}
-			activeStep={activeStep}
+		<FlowStep
+			flow={flow}
 			title="Testing the connection"
 			subtitle={`Checking ${email}`}
-			footer={footer}
+			actions={actions}
 		>
 			<div className="divide-y divide-border">
 				<CheckRow
@@ -428,6 +408,6 @@ export function ConnectionTestStep({
 						</div>
 					)}
 			</div>
-		</WizardShell>
+		</FlowStep>
 	);
 }

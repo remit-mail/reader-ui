@@ -215,11 +215,19 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 });
 
 describe("The onboarding welcome step", () => {
+	const flow = {
+		title: "Set up Remit",
+		steps: [{ title: "Welcome", description: "What Remit does." }],
+		activeStep: 0,
+		onStepChange: () => undefined,
+	};
+
 	it("offers the import beside adding an account, where /onboarding mounts it", () => {
 		harness = createDomHarness();
 		const imported: string[] = [];
 		harness.renderApp(
 			createElement(StepWelcome, {
+				flow,
 				onStart: () => undefined,
 				onImportConfig: () => imported.push("import"),
 			}),
@@ -232,7 +240,9 @@ describe("The onboarding welcome step", () => {
 
 	it("offers no import where the wizard is embedded to add an account", () => {
 		harness = createDomHarness();
-		harness.renderApp(createElement(StepWelcome, { onStart: () => undefined }));
+		harness.renderApp(
+			createElement(StepWelcome, { flow, onStart: () => undefined }),
+		);
 
 		assert.match(harness.text(), /Add your first account/);
 		assert.equal(

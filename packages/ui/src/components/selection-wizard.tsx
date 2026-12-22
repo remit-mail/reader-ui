@@ -1,24 +1,17 @@
 /**
  * The selection wizard's shell and its seven step bodies (#477).
  *
- * One responsive surface: full-bleed below 768px, the same screens as a centred
- * modal from 768px up. Every screen is a fixed header, one scrolling body and a
- * fixed footer in the thumb zone, so back and forward are always reachable.
+ * It is Fabric's Wizard, filling its parent: the driver places it over the list
+ * with `WizardOverlay`.
  *
  * Everything here is props-in. The step is held by id, the answers and the
  * callbacks belong to whoever drives it, and nothing touches history.
  */
 
 import { Fragment, type ReactNode, useEffect, useId, useRef } from "react";
-import {
-	ArrowLeft,
-	ArrowRight,
-	Check,
-	LoaderCircle,
-	TriangleAlert,
-	X,
-} from "../icons.js";
+import { Check, LoaderCircle, TriangleAlert, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
+import { stepsAround } from "../lib/flow-steps.js";
 import {
 	backExits,
 	crossAccountMatchReason,
@@ -68,13 +61,13 @@ import {
 	scopeLabel,
 } from "./filter-rule.js";
 import type { ClauseEditState } from "./filter-rule-editor.js";
-import { FlowScreen, FlowStepRail } from "./flow-screen.js";
 import { type FolderTreeNode, FolderTreePicker } from "./folder-tree-picker.js";
 import { Input } from "./input.js";
 import { Badge } from "./reui/badge.js";
 import type { SearchConversionNotice } from "./search-conversion.js";
 import { SearchConversionNoticeView } from "./search-conversion-notice.js";
 import { SegmentedControl, type SegmentedOption } from "./segmented-control.js";
+import { Wizard } from "./shell/Wizard.js";
 import type { Suggestion } from "./suggest-list.js";
 import { Button } from "./ui/button.js";
 import { Progress } from "./ui/progress.js";
@@ -85,62 +78,6 @@ export interface WizardMessage {
 	sender: string;
 	subject: string;
 	date: string;
-}
-
-export interface StepRailProps {
-	steps: readonly StepId[];
-	step: StepId;
-}
-
-export function StepRail({ steps, step }: StepRailProps) {
-	return (
-		<FlowStepRail count={steps.length} activeStep={stepIndex(steps, step)} />
-	);
-}
-
-export interface WizardScreenProps {
-	title: string;
-	subtitle?: string;
-	steps: readonly StepId[];
-	step: StepId;
-	onBack: () => void;
-	onExit: () => void;
-	footer: ReactNode;
-	children: ReactNode;
-}
-
-/**
- * The wizard chrome. The body is the only scrolling region, so the header's back
- * and the footer's controls never leave the screen. From 768px up the same
- * markup centres over the list as a modal rather than becoming a second screen.
- */
-export function WizardScreen({
-	title,
-	subtitle,
-	steps,
-	step,
-	onBack,
-	onExit,
-	footer,
-	children,
-}: WizardScreenProps) {
-	// A modal at every width: full-bleed below 768px it covers the list rather
-	// than sitting beside it, so the list behind must leave the accessibility
-	// tree with it — otherwise the verbs that opened the wizard are still
-	// reachable underneath the screen that replaced them.
-	return (
-		<FlowScreen
-			title={title}
-			subtitle={subtitle}
-			steps={steps.map(stepLabel)}
-			activeStep={stepIndex(steps, step)}
-			onBack={onBack}
-			onExit={onExit}
-			footer={footer}
-		>
-			{children}
-		</FlowScreen>
-	);
 }
 
 export interface ChoiceCardProps {
@@ -304,8 +241,7 @@ export interface FooterNavProps {
 	onBack: () => void;
 	nextLabel: string;
 	onNext: () => void;
-	/** `commit` reads as primary without the arrow: it ends the flow. */
-	nextVariant?: "primary" | "commit" | "danger";
+	nextVariant?: "primary" | "danger";
 	/** What the step is still missing. Dims the control; never disables it. */
 	blockedReason?: string;
 	/** Continue was pressed while blocked, so the reason is on screen. */
@@ -328,31 +264,27 @@ export function FooterNav({
 }: FooterNavProps) {
 	const reasonId = useId();
 	return (
-		<div className="space-y-2">
+		<>
+			<Button variant="secondary" onClick={onBack}>
+				Back
+			</Button>
+			<Button
+				variant={nextVariant === "danger" ? "destructive" : "default"}
+				onClick={onNext}
+				aria-describedby={blockedReason ? reasonId : undefined}
+				className={cn(blockedReason && "opacity-55")}
+			>
+				{nextLabel}
+			</Button>
 			{blockedReason && (
 				<BlockedReason
 					id={reasonId}
 					reason={blockedReason}
 					nudged={nudged}
-					className="px-1 text-xs text-warning"
+					className="text-xs text-warning"
 				/>
 			)}
-			<div className="flex items-center gap-3">
-				<Button variant="ghost" onClick={onBack} className="min-h-11 shrink-0">
-					<ArrowLeft />
-					Back
-				</Button>
-				<Button
-					variant={nextVariant === "danger" ? "destructive" : "default"}
-					onClick={onNext}
-					aria-describedby={blockedReason ? reasonId : undefined}
-					className={cn("min-h-11 flex-1", blockedReason && "opacity-55")}
-				>
-					{nextLabel}
-					{nextVariant === "primary" && <ArrowRight />}
-				</Button>
-			</div>
-		</div>
+		</>
 	);
 }
 
@@ -970,26 +902,19 @@ export function RunFooter(props: RunStepProps) {
 	// ending the run is the deliberate one beside it.
 	if (copy.cancelLabel !== undefined && onCancelRun) {
 		return (
-			<div className="flex items-center gap-3">
-				<Button
-					variant="ghost"
-					className="min-h-11 shrink-0"
-					onClick={onCancelRun}
-				>
+			<>
+				<Button variant="secondary" onClick={onCancelRun}>
 					{copy.cancelLabel}
 				</Button>
-				<Button className="min-h-11 flex-1" onClick={onDismiss}>
-					{copy.dismissLabel}
-				</Button>
-			</div>
+				<Button onClick={onDismiss}>{copy.dismissLabel}</Button>
+			</>
 		);
 	}
 
 	if (copy.retryLabel === undefined) {
 		return (
 			<Button
-				variant={copy.tone === "progress" ? "ghost" : "default"}
-				className="min-h-11 w-full"
+				variant={copy.tone === "progress" ? "secondary" : "default"}
 				onClick={onDismiss}
 			>
 				{copy.dismissLabel}
@@ -998,28 +923,23 @@ export function RunFooter(props: RunStepProps) {
 	}
 
 	return (
-		<div className="flex items-center gap-3">
-			<Button variant="ghost" className="min-h-11" onClick={onDismiss}>
+		<>
+			<Button variant="secondary" onClick={onDismiss}>
 				{copy.dismissLabel}
 			</Button>
-			<Button className="min-h-11 flex-1" onClick={onRetry}>
-				{copy.retryLabel}
-			</Button>
-		</div>
+			<Button onClick={onRetry}>{copy.retryLabel}</Button>
+		</>
 	);
 }
 
-const SCREEN_COPY: Record<StepId, { title?: string; subtitle?: string }> = {
-	match: { subtitle: "What should this apply to?" },
-	properties: {
-		title: "Match properties",
-		subtitle: "Which properties have to match?",
-	},
-	folder: { title: "Move to", subtitle: "Pick a destination" },
-	rule: { title: "Organize", subtitle: "How long should this hold?" },
-	name: { title: "Name the rule", subtitle: "So you can find it later" },
-	review: { title: "Review", subtitle: "Check before it runs" },
-	run: {},
+const STEP_QUESTION: Record<StepId, string> = {
+	match: "What should this apply to?",
+	properties: "Which properties have to match?",
+	folder: "Pick a destination",
+	rule: "How long should this hold?",
+	name: "So you can find it later",
+	review: "Check before it runs",
+	run: "See what happened",
 };
 
 export interface SelectionWizardProps {
@@ -1032,11 +952,11 @@ export interface SelectionWizardProps {
 	 */
 	step: StepId;
 	/**
-	 * Moves back one step. Not called on a step where Back leaves the wizard
+	 * Moves back this many steps. Not called on a step where Back leaves the wizard
 	 * (`backExits`) — the opening step has nothing behind it, and the Run step's
 	 * action has already happened — where `onExit` is called instead.
 	 */
-	onBack: () => void;
+	onBack: (count: number) => void;
 	onExit: () => void;
 	onContinue: () => void;
 	onCommit: () => void;
@@ -1072,9 +992,9 @@ export function SelectionWizard(props: SelectionWizardProps) {
 	const { label, destructive } = verbCopy(verb);
 	// Resolved once. Rendering the header from the resolved step and the body
 	// from the held one is how a rail and a screen come to disagree.
-	const step = steps[stepIndex(steps, props.step)];
-	const screen = SCREEN_COPY[step];
-	const onBack = backExits(steps, step) ? onExit : props.onBack;
+	const activeStep = stepIndex(steps, props.step);
+	const step = steps[activeStep];
+	const onBack = backExits(steps, step) ? onExit : () => props.onBack(1);
 
 	const body = (): ReactNode => {
 		if (step === "match")
@@ -1119,9 +1039,7 @@ export function SelectionWizard(props: SelectionWizardProps) {
 		return (
 			<FooterNav
 				onBack={onBack}
-				nextLabel={
-					steps[stepIndex(steps, step) + 1] === "run" ? label : "Continue"
-				}
+				nextLabel={steps[activeStep + 1] === "run" ? label : "Continue"}
 				onNext={onContinue}
 				blockedReason={props.blockedReason}
 				nudged={props.nudged}
@@ -1129,29 +1047,36 @@ export function SelectionWizard(props: SelectionWizardProps) {
 		);
 	};
 
-	const title = (): string => {
-		if (step !== "run") return screen.title ?? label;
-		return runCopy(runOutcomeOf(stepProps(props.run, step))).screenTitle;
-	};
-
 	// An escalated predicate is offered no doors, so the screen states what it
 	// covers rather than asking a question with one answer.
-	const subtitle =
-		step === "match" && props.match?.mode === "escalated"
+	const question = (id: StepId): string =>
+		id === "match" && props.match?.mode === "escalated"
 			? "What this applies to"
-			: screen.subtitle;
+			: STEP_QUESTION[id];
 
 	return (
-		<WizardScreen
-			title={title()}
-			subtitle={subtitle}
-			steps={steps}
-			step={step}
-			onBack={onBack}
+		<Wizard
+			title={
+				step === "run"
+					? runCopy(runOutcomeOf(stepProps(props.run, step))).screenTitle
+					: label
+			}
+			steps={stepsAround(
+				steps.map((id) => ({
+					title: stepLabel(id),
+					description: question(id),
+				})),
+				activeStep,
+				step === "run",
+			)}
+			activeStep={activeStep}
+			onStepChange={(index) => {
+				if (index < activeStep) props.onBack(activeStep - index);
+			}}
 			onExit={onExit}
-			footer={footer()}
+			actions={footer()}
 		>
-			{body()}
-		</WizardScreen>
+			<div className="max-w-xl">{body()}</div>
+		</Wizard>
 	);
 }

@@ -1,13 +1,14 @@
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import { ErrorState, type LabelOption, SettingsShell } from "@remit/ui";
+import { ErrorState, type LabelOption } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import { z } from "zod";
 import { FilterActionError } from "../../components/settings/FilterActionError";
 import { FilterEditorSurface } from "../../components/settings/FilterEditorSurface";
 import { FiltersList } from "../../components/settings/FiltersList";
+import { SettingsPage } from "../../components/settings/SettingsPage";
 import {
 	useDeleteFilter,
 	useFilterList,
@@ -23,8 +24,6 @@ import {
 import { buildMailboxRoleMap, labelForMailbox } from "../../lib/folder-roles";
 import { buildMoveOptions, folderDelimiter } from "../../lib/move-options";
 import { filterRunStatus } from "../../lib/organize/filter-run";
-import { useOpenSettingsSection } from "../../routing/sections";
-import { useSettingsNavItems } from "../settings";
 
 const filtersSearchSchema = z.object({
 	/** A filter to open on arrival, as the Spam check links to it. */
@@ -208,10 +207,6 @@ export function AccountFilters({
 }
 
 function FiltersSettings() {
-	const navigate = useNavigate();
-	const navItems = useSettingsNavItems();
-	const openSettingsSection = useOpenSettingsSection();
-	const [helpOpen, setHelpOpen] = useState(true);
 	const openFilterId = Route.useSearch({ select: (search) => search.filterId });
 
 	const {
@@ -223,16 +218,11 @@ function FiltersSettings() {
 	} = useQuery(configOperationsGetConfigOptions());
 
 	return (
-		<SettingsShell
-			items={navItems}
+		<SettingsPage
 			activeId="filters"
 			title="Filters"
 			description="Standing and temporary rules created by Organize, per account."
 			help={filtersHelp}
-			helpOpen={helpOpen}
-			onToggleHelp={() => setHelpOpen((v) => !v)}
-			onSelect={openSettingsSection}
-			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			{isPending ? (
 				// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on loading skeleton provides useful context for assistive tech
@@ -264,6 +254,6 @@ function FiltersSettings() {
 					))}
 				</div>
 			)}
-		</SettingsShell>
+		</SettingsPage>
 	);
 }

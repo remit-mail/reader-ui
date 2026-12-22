@@ -10,7 +10,21 @@ const meta: Meta<typeof StepServers> = {
 	title: "Playground/Shipped/Onboarding/Servers",
 	component: StepServers,
 	parameters: { layout: "fullscreen" },
+	decorators: [
+		(Story) => (
+			<div className="flex h-dvh flex-col bg-background font-sans text-foreground">
+				<Story />
+			</div>
+		),
+	],
 	args: {
+		flow: {
+			title: "Add an account",
+			steps: [{ title: "Servers", description: "Where the mail lives." }],
+			activeStep: 0,
+			onStepChange: () => {},
+			onExit: () => {},
+		},
 		email: "alice@gmail.com",
 		imapConfig: gmail.imap,
 		smtpConfig: gmail.smtp,

@@ -15,7 +15,7 @@ import {
 	ErrorState,
 	type RowAction,
 	RowActions,
-	SettingsShell,
+	WizardOverlay,
 } from "@remit/ui";
 import { Plus, Trash } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -29,6 +29,7 @@ import {
 import { AccountFormPanel } from "../../components/settings/AccountFormPanel";
 import { AccountServices } from "../../components/settings/AccountServices";
 import { DangerZone } from "../../components/settings/DangerZone";
+import { SettingsPage } from "../../components/settings/SettingsPage";
 import { SpecialFolderPrompt } from "../../components/settings/SpecialFolderPrompt";
 import {
 	REDIRECT_STALL_MESSAGE,
@@ -37,8 +38,6 @@ import {
 import { useReturnFromRedirect } from "../../hooks/useReturnFromRedirect";
 import { formatRelativeTime } from "../../lib/format";
 import { invalidateSidebar } from "../../lib/sidebar";
-import { useOpenSettingsSection } from "../../routing/sections";
-import { useSettingsNavItems } from "../settings";
 import { accountsHelp } from "./-shared/help-copy";
 
 const accountsSearchSchema = z.object({
@@ -224,9 +223,6 @@ const LoadingSkeleton = () => (
 function AccountsSettings() {
 	const search = Route.useSearch();
 	const navigate = useNavigate({ from: Route.fullPath });
-	const navItems = useSettingsNavItems();
-	const openSettingsSection = useOpenSettingsSection();
-	const [helpOpen, setHelpOpen] = useState(true);
 
 	const [showForm, setShowForm] = useState(false);
 	const [showAddWizard, setShowAddWizard] = useState(false);
@@ -421,16 +417,11 @@ function AccountsSettings() {
 	};
 
 	return (
-		<SettingsShell
-			items={navItems}
+		<SettingsPage
 			activeId="accounts"
 			title="Accounts"
 			description="Every account keeps syncing — muted ones just stay out of unified views."
 			help={accountsHelp}
-			helpOpen={helpOpen}
-			onToggleHelp={() => setHelpOpen((v) => !v)}
-			onSelect={openSettingsSection}
-			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			{successMessage && (
 				<Banner
@@ -581,11 +572,8 @@ function AccountsSettings() {
 				</div>
 			)}
 
-			{/* Add account wizard — steps 2–7 in a full-screen overlay. No safe-area
-			    frame: the wizard shell inside owns the device insets, because
-			    /onboarding mounts it with nothing around it. */}
 			{showAddWizard && (
-				<div className="fixed inset-0 z-40 overflow-auto bg-background">
+				<WizardOverlay label="Add an account">
 					<OnboardingWizard
 						skipWelcome
 						microsoftReturn={microsoftReturn}
@@ -604,7 +592,7 @@ function AccountsSettings() {
 							setMicrosoftReturn(undefined);
 						}}
 					/>
-				</div>
+				</WizardOverlay>
 			)}
 
 			{/* Add/Edit Form Panel */}
@@ -639,6 +627,6 @@ function AccountsSettings() {
 			</ConfirmPrompt>
 
 			<DangerZone />
-		</SettingsShell>
+		</SettingsPage>
 	);
 }

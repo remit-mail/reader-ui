@@ -1,16 +1,14 @@
-import { SettingsShell } from "@remit/ui";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { CalendarCreateCard } from "../../components/settings/CalendarCreateCard";
 import { CalendarDefaultSenderCard } from "../../components/settings/CalendarDefaultSenderCard";
 import { CalendarSettingsPanel } from "../../components/settings/CalendarSettingsPanel";
 import { CalendarSubscribeCard } from "../../components/settings/CalendarSubscribeCard";
 import { CalendarSubscriptionStatus } from "../../components/settings/CalendarSubscriptionStatus";
+import { SettingsPage } from "../../components/settings/SettingsPage";
 import { useCalendarCollectionWrites } from "../../hooks/calendar/useCalendarCollectionWrites";
 import { useCalendarSubscriptions } from "../../hooks/calendar/useCalendarSubscriptions";
 import { useCalendars } from "../../hooks/calendar/useCalendars";
-import { useOpenSettingsSection } from "../../routing/sections";
-import { useSettingsNavItems } from "../settings";
 
 export const Route = createFileRoute("/settings/calendars")({
 	component: CalendarsSettings,
@@ -47,10 +45,6 @@ const calendarsHelp = (
 );
 
 function CalendarsSettings() {
-	const navigate = useNavigate();
-	const navItems = useSettingsNavItems();
-	const openSettingsSection = useOpenSettingsSection();
-	const [helpOpen, setHelpOpen] = useState(true);
 	const { calendars, collections, timeZoneByCalendarId, isLoading } =
 		useCalendars();
 	const subscriptions = useCalendarSubscriptions();
@@ -58,16 +52,11 @@ function CalendarsSettings() {
 	const [createProblem, setCreateProblem] = useState("");
 
 	return (
-		<SettingsShell
-			items={navItems}
+		<SettingsPage
 			activeId="calendars"
 			title="Calendars"
 			description="Add, rename and delete calendars, subscribe to a calendar feed, and share one with any client that can subscribe to a URL."
 			help={calendarsHelp}
-			helpOpen={helpOpen}
-			onToggleHelp={() => setHelpOpen((open) => !open)}
-			onSelect={openSettingsSection}
-			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			{isLoading ? (
 				// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on a loading skeleton is what assistive tech has to go on
@@ -131,6 +120,6 @@ function CalendarsSettings() {
 					/>
 				</div>
 			)}
-		</SettingsShell>
+		</SettingsPage>
 	);
 }

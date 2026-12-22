@@ -13,12 +13,15 @@ export type WizardStep = {
   optional?: boolean
   /** The step is marked on the step list while this is non-empty. */
   errors?: string[]
+  /** Why the step can't be opened now, such as one that waits for an earlier step. */
+  blockedReason?: string
 }
 
 // A full-screen flow of numbered steps. Users move forward, back, or jump to any step.
 // The last step's button finishes the flow; while finishBlockedReason is set it stays
 // disabled and says why. Exit closes at once, without asking. The caller holds the
 // draft and drops it in onExit. It fills its parent, which places it on the page.
+// The step's content scrolls; the header and the buttons stay in view.
 export function Wizard({
   title,
   steps,
@@ -27,6 +30,7 @@ export function Wizard({
   onExit,
   finish,
   finishBlockedReason,
+  actions,
   children,
 }: {
   /** The page header of the flow, such as "New project". */
@@ -35,12 +39,20 @@ export function Wizard({
   activeStep: number
   /** Users move forward, back, or jump to any step. */
   onStepChange: (index: number) => void
-  /** Closes at once, without asking, and drops the draft. */
-  onExit: () => void
+  /**
+   * Closes at once, without asking, and drops the draft. Leave it out where there is
+   * no page to go back to, such as the first page of onboarding.
+   */
+  onExit?: () => void
   /** The last step's button, such as "Create". */
-  finish: { label: string; onFinish: () => void; pending?: boolean }
+  finish?: { label: string; onFinish: () => void; pending?: boolean }
   /** While set, the finish button stays disabled and shows this reason. */
   finishBlockedReason?: string
+  /**
+   * The active step's own buttons, in place of Back, Next and finish. Use it for a step
+   * whose button does more than move on, such as testing a connection.
+   */
+  actions?: ReactNode
   /** The fields of the active step. */
   children: ReactNode
 }) {
@@ -57,13 +69,14 @@ export function Wizard({
         <li key={s.title}>
           <button
             type="button"
+            disabled={!!s.blockedReason}
             onClick={() => {
               onStepChange(index)
               if (inSheet) setStepsOpen(false)
             }}
             aria-current={index === activeStep ? "step" : undefined}
             className={cn(
-              "flex w-full gap-3 rounded-md p-2 text-left hover:bg-muted",
+              "flex w-full gap-3 rounded-md p-2 text-left enabled:hover:bg-muted disabled:text-muted-foreground",
               index === activeStep && "bg-card shadow-soft"
             )}
           >
@@ -85,7 +98,7 @@ export function Wizard({
                 {s.title} {s.optional && <span className="text-xs text-faint">Optional</span>}
                 {hasErrors && <span className="sr-only">, has errors</span>}
               </span>
-              <span className="text-xs text-muted-foreground">{s.description}</span>
+              <span className="text-xs text-muted-foreground">{s.blockedReason ?? s.description}</span>
             </span>
           </button>
         </li>
@@ -104,34 +117,42 @@ export function Wizard({
           onClick={() => setStepsOpen(true)}
         >
           Step {activeStep + 1} of {steps.length}
+          <span className="sr-only"> · {step.title}</span>
           {steps.some(failed) && <AlertCircleIcon className="text-destructive" aria-label="Some steps have errors" />}
         </Button>
-        <Button variant="ghost" size="sm" className="ml-auto" onClick={onExit}>
-          <XIcon /> Exit
-        </Button>
+        {onExit && (
+          <Button variant="ghost" size="sm" className="ml-auto" onClick={onExit}>
+            <XIcon /> Exit
+          </Button>
+        )}
       </header>
       <div className="flex min-h-0 flex-1 flex-col @lg:flex-row">
-        <ol className="hidden w-72 flex-col gap-1 p-4 @lg:flex">{stepList(false)}</ol>
-        <section className="flex flex-1 flex-col gap-6 overflow-y-auto p-6">
-          <div>
-            <h2 className="text-lg font-title">{step.title}</h2>
-            <p className="text-sm text-muted-foreground">{step.description}</p>
+        <ol className="hidden w-72 shrink-0 flex-col gap-1 overflow-y-auto p-4 @lg:flex">{stepList(false)}</ol>
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
+            <div>
+              <h2 className="text-lg font-title">{step.title}</h2>
+              <p className="text-sm text-muted-foreground">{step.description}</p>
+            </div>
+            {children}
           </div>
-          {children}
-          <footer className="mt-auto flex flex-wrap items-center gap-3">
-            {activeStep > 0 && (
-              <Button variant="secondary" onClick={() => onStepChange(activeStep - 1)}>
-                Back
-              </Button>
-            )}
-            {!last ? (
-              <Button onClick={() => onStepChange(activeStep + 1)}>Next</Button>
-            ) : (
+          <footer className="flex shrink-0 flex-wrap items-center gap-3 px-6 py-4">
+            {actions ?? (
               <>
-                <Button disabled={!!finishBlockedReason || finish.pending} onClick={finish.onFinish}>
-                  {finish.pending ? <Spinner /> : <CheckIcon />} {finish.label}
-                </Button>
-                {finishBlockedReason && <span className="text-sm text-muted-foreground">{finishBlockedReason}</span>}
+                {activeStep > 0 && (
+                  <Button variant="secondary" onClick={() => onStepChange(activeStep - 1)}>
+                    Back
+                  </Button>
+                )}
+                {!last && <Button onClick={() => onStepChange(activeStep + 1)}>Next</Button>}
+                {last && finish && (
+                  <>
+                    <Button disabled={!!finishBlockedReason || finish.pending} onClick={finish.onFinish}>
+                      {finish.pending ? <Spinner /> : <CheckIcon />} {finish.label}
+                    </Button>
+                    {finishBlockedReason && <span className="text-sm text-muted-foreground">{finishBlockedReason}</span>}
+                  </>
+                )}
               </>
             )}
           </footer>

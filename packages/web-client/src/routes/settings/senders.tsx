@@ -23,17 +23,15 @@ import {
 	Kbd,
 	SenderFlagRow,
 	SenderGroupSwitch,
-	SettingsShell,
 } from "@remit/ui";
 import { Search, Star, X } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
+import { SettingsPage } from "../../components/settings/SettingsPage";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { formatDate } from "../../lib/format";
-import { useOpenSettingsSection } from "../../routing/sections";
-import { useSettingsNavItems } from "../settings";
 import { sendersHelp } from "./-shared/help-copy";
 
 const SENDER_GROUPS = ["vip", "muted", "blocked", "neverSpam"] as const;
@@ -360,8 +358,6 @@ export function SearchGroupPane({
 
 function SendersSettings() {
 	const navigate = useNavigate();
-	const navItems = useSettingsNavItems();
-	const openSettingsSection = useOpenSettingsSection();
 	const group = Route.useSearch({ select: (search) => search.group ?? "vip" });
 	const setGroup = (next: SenderGroup) =>
 		void navigate({
@@ -370,7 +366,6 @@ function SendersSettings() {
 			replace: true,
 		});
 	const [query, setQuery] = useState("");
-	const [helpOpen, setHelpOpen] = useState(true);
 
 	const [matched, setMatched] = useState(0);
 	const [groupCounts, setGroupCounts] = useState<
@@ -388,17 +383,12 @@ function SendersSettings() {
 	const total = groupCounts[group];
 
 	return (
-		<SettingsShell
-			items={navItems}
+		<SettingsPage
 			activeId="senders"
 			title="Senders & Rules"
 			description="Per-sender preferences — set with one key from any message, managed here."
 			flush
 			help={sendersHelp}
-			helpOpen={helpOpen}
-			onToggleHelp={() => setHelpOpen((v) => !v)}
-			onSelect={openSettingsSection}
-			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			<div className="flex min-h-0 flex-1 flex-col desktop:flex-row">
 				<SenderGroupSwitch<SenderGroup>
@@ -447,6 +437,6 @@ function SendersSettings() {
 					</footer>
 				</div>
 			</div>
-		</SettingsShell>
+		</SettingsPage>
 	);
 }
