@@ -149,6 +149,12 @@ const addClause = (dom: DomHarness, field: string, value: string): void => {
 	dom.click(primaryButton(dom, "Add"));
 };
 
+const expiry = (dom: DomHarness): HTMLInputElement => {
+	const input = dom.query<HTMLInputElement>('input[type="date"]');
+	assert.ok(input, "expected the expiry date");
+	return input;
+};
+
 const patchCalls = (): HttpCall[] =>
 	(http?.calls ?? []).filter(
 		(call) => call.path.endsWith("/filters/f-1") && call.method === "PATCH",
@@ -255,8 +261,8 @@ describe("FilterEditor — scope and expiry are editable (reader #266)", () => {
 		);
 		await settlePreview(dom);
 
-		assert.ok(dom.query('input[name="rule-scope"]'));
-		assert.ok(dom.byLabel("Expiry date"));
+		assert.ok(dom.byText('[role="tab"]', "Until a date"));
+		assert.ok(expiry(dom));
 		assert.doesNotMatch(dom.text(), /Just once/);
 
 		// The name stays editable too.
@@ -267,8 +273,8 @@ describe("FilterEditor — scope and expiry are editable (reader #266)", () => {
 		const dom = mount(filterFixture());
 		await settlePreview(dom);
 
-		dom.click(dom.byText("label", "Until a date"));
-		dom.type(dom.byLabel("Expiry date"), "2027-09-01");
+		dom.click(dom.byText('[role="tab"]', "Until a date"));
+		dom.type(expiry(dom), "2027-09-01");
 		await dom.flush();
 
 		dom.click(primaryButton(dom, "Save until then"));
@@ -296,7 +302,7 @@ describe("FilterEditor — scope and expiry are editable (reader #266)", () => {
 		);
 		await settlePreview(dom);
 
-		dom.click(dom.byText("label", "Keep doing this"));
+		dom.click(dom.byText('[role="tab"]', "Keep doing this"));
 		await dom.flush();
 
 		dom.click(primaryButton(dom, "Save rule"));

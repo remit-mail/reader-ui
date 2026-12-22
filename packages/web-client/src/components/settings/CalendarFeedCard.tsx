@@ -18,6 +18,7 @@ import {
 	CardTitle,
 	ConfirmAction,
 	FailureAlert,
+	Input,
 	Skeleton,
 } from "@remit/ui";
 import {
@@ -84,12 +85,12 @@ function MintedAddress({
 				Subscribe with this address. It is shown once and cannot be read back.
 			</p>
 			<div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-				<input
+				<Input
 					readOnly
 					value={url}
 					aria-label={`Subscription address for ${calendarName}`}
 					onFocus={(event) => event.currentTarget.select()}
-					className="min-w-0 flex-1 rounded-md border border-border bg-card px-2 py-1.5 font-mono text-xs text-foreground"
+					className="flex-1 font-mono"
 				/>
 				<Button size="sm" onClick={copy}>
 					{copied ? (

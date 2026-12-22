@@ -224,9 +224,9 @@ const mountAt = async (href: string): Promise<DomHarness> => {
 
 /** The identity the From row is standing on. */
 const chosenIdentity = (mounted: DomHarness): string => {
-	const selector = mounted.query<HTMLSelectElement>("#from-account-selector");
+	const selector = mounted.query("#from-account-selector");
 	assert.ok(selector, "the From row offers the configured identities");
-	return selector.value;
+	return mounted.selected(selector);
 };
 
 /** The addresses held as chips in one of the composer's recipient fields. */
@@ -246,7 +246,7 @@ describe("answering from the identity the message reached", () => {
 
 		assert.equal(
 			chosenIdentity(mounted),
-			REACHED_ACCOUNT_ID,
+			REACHED_EMAIL,
 			"the reply leaves from the identity the message reached, not the first one configured",
 		);
 	});

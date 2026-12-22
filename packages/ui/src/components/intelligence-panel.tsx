@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
 	categoryLabels,
 	categoryVariant,
@@ -14,8 +14,8 @@ import {
 import { Placement, type PlacementIntel } from "./intelligence-placement.js";
 import { IntelligenceSection } from "./intelligence-section.js";
 import { Badge, type BadgeProps } from "./reui/badge.js";
-import { SegmentedControl } from "./segmented-control.js";
 import { SenderAvatar } from "./sender-avatar.js";
+import { Tabs, TabsList, TabsTrigger } from "./ui/tabs.js";
 
 /* ------------------------------------------------------------------ */
 /* The fourth pane: mail intelligence. Driven by real backend signals */
@@ -257,7 +257,6 @@ export function IntelligencePanel({
 	const notSpamPendingLabel =
 		spamAction === "undoSpamReport" ? "Undoing…" : "Moving…";
 	const [ownTab, setOwnTab] = useState<IntelligenceTabId>(defaultTab);
-	const tabStripName = useId();
 	const activeTab = tab ?? ownTab;
 	const calendarTab =
 		calendar !== undefined && activeTab === "calendar" ? calendar : undefined;
@@ -266,17 +265,21 @@ export function IntelligencePanel({
 		<div className={cn("flex h-full flex-col overflow-y-auto", className)}>
 			{calendar && (
 				<div className="flex shrink-0 px-6 pb-2">
-					<SegmentedControl
-						name={tabStripName}
-						aria-label="What this panel is showing"
-						size="sm"
-						options={tabOptions}
+					<Tabs
 						value={activeTab}
-						onChange={(next) => {
+						onValueChange={(next) => {
 							if (tab === undefined) setOwnTab(next);
 							onTabChange?.(next);
 						}}
-					/>
+					>
+						<TabsList aria-label="What this panel is showing">
+							{tabOptions.map((option) => (
+								<TabsTrigger key={option.value} value={option.value}>
+									{option.label}
+								</TabsTrigger>
+							))}
+						</TabsList>
+					</Tabs>
 				</div>
 			)}
 

@@ -316,10 +316,10 @@ describe("the Microsoft callback landing on the accounts page (#1183)", () => {
 			);
 		assert.ok(choice, "expected the service choice");
 		assert.deepEqual(
-			[
-				...choice.querySelectorAll<HTMLInputElement>("input[type=checkbox]"),
-			].map((box) => box.checked),
-			[true, true],
+			[...choice.querySelectorAll("[role=checkbox]")].map(
+				(box) => box.ariaChecked,
+			),
+			["true", "true"],
 		);
 	});
 

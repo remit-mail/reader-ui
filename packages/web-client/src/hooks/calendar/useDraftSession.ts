@@ -25,7 +25,7 @@ import {
 
 /** Presses the grid answers itself, and the popups they open. */
 const GRID_OWNED =
-	"[data-calendar-popover], [data-slot='event-calendar-event'], [data-ec-day], [role='dialog']";
+	"[data-calendar-popover], [data-slot='event-calendar-event'], [data-ec-day], [role='dialog'], [data-slot='select-content'], [data-slot='combobox-content']";
 
 export interface DraftSessionBindings {
 	layers: SessionLayers;

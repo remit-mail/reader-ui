@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, within } from "storybook/test";
 import { ComposeLanguageSetting } from "./compose-language-setting.js";
 
 const Setting = ({ initial = ["nl", "en"] }: { initial?: string[] }) => {
@@ -47,9 +47,11 @@ export const AddingALanguage: Story = {
 	args: { initial: ["nl"] },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.selectOptions(
+		await userEvent.click(
 			canvas.getByRole("combobox", { name: "Add a language" }),
-			"de",
+		);
+		await userEvent.click(
+			await screen.findByRole("option", { name: "Deutsch" }),
 		);
 		await expect(canvas.getByTestId("compose-language-row-de")).toBeVisible();
 		await expect(

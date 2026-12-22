@@ -9,6 +9,10 @@
  * The story suite next door serves Storybook at the root, so it agrees with a
  * root-absolute URL and cannot see this. Hence a second lane that builds the
  * static output the deploy builds and serves it behind a prefix.
+ *
+ * The same build carries what needs a real finger: a story's play function
+ * dispatches events straight at an element, so it cannot tell that a list is
+ * painted behind the surface it opened from.
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -33,6 +37,7 @@ const mimeTypes: Record<string, string> = {
 	".js": "text/javascript",
 	".json": "application/json",
 	".map": "application/json",
+	".mjs": "text/javascript",
 	".png": "image/png",
 	".svg": "image/svg+xml",
 	".wasm": "application/wasm",
@@ -177,5 +182,48 @@ describe("the Storybook build published under a path prefix", () => {
 
 			await context.close();
 		}
+	});
+
+	it("picks by touch in phone compose, and Escape closes the list first", async () => {
+		const context = await browser.newContext({
+			viewport: { width: 390, height: 844 },
+			hasTouch: true,
+			isMobile: true,
+		});
+		const page = await context.newPage();
+		await page.goto(
+			`${origin}${prefix}/iframe.html?id=mail-compose--phone-sheet&viewMode=story`,
+		);
+		const focused = page.locator(":focus");
+
+		const from = page.getByLabel("From:");
+		const work = page.getByRole("option", { name: "alice.tan@acme.example" });
+		await from.tap();
+		await work.waitFor();
+		await page.keyboard.press("Escape");
+		await work.waitFor({ state: "hidden" });
+		await from.and(focused).waitFor();
+		await from.tap();
+		await work.tap();
+		await from.filter({ hasText: "alice.tan@acme.example" }).waitFor();
+
+		const to = page.getByLabel("To:");
+		const ada = page.getByRole("option", { name: "Ada Lovelace" });
+		await to.tap();
+		await page.keyboard.type("ad");
+		await ada.waitFor();
+		await page.keyboard.press("Escape");
+		await ada.waitFor({ state: "hidden" });
+		await to.and(focused).waitFor();
+		await page.keyboard.type("a");
+		await ada.tap();
+		await page
+			.getByRole("button", { name: "Remove ada@acme.example" })
+			.waitFor();
+
+		await to.and(focused).waitFor();
+		await page.keyboard.press("Escape");
+		await to.waitFor({ state: "detached" });
+		await context.close();
 	});
 });
