@@ -43,8 +43,14 @@ const OTHER_TRASH = "mbx-trash-2";
 
 let dom: DomHarness | undefined;
 let http: HttpMock | undefined;
+/**
+ * The router runs in server mode under Node and does not render on a navigation,
+ * so a routed surface is rendered again before the next control is looked for.
+ */
+let renderAgain = () => {};
 
 afterEach(() => {
+	renderAgain = () => {};
 	dom?.close();
 	dom = undefined;
 	http?.restore();
@@ -52,20 +58,28 @@ afterEach(() => {
 });
 
 /** A server whose Trash becomes the user's own choice once they appoint it. */
-const mount = (element: ReactNode, trash: TrashSource = "Appointed") => {
+const mount = (
+	element: ReactNode,
+	trash: TrashSource = "Appointed",
+	otherTrash = trash,
+) => {
 	const appointed = new Map<string, string>();
 	const config = () => ({
 		accounts: [
-			[ACCOUNT, TRASH],
-			[OTHER_ACCOUNT, OTHER_TRASH],
-		].map(([accountId, mailboxId]) =>
+			{ accountId: ACCOUNT, mailboxId: TRASH, source: trash },
+			{
+				accountId: OTHER_ACCOUNT,
+				mailboxId: OTHER_TRASH,
+				source: otherTrash,
+			},
+		].map(({ accountId, mailboxId, source }) =>
 			makeAccount({
 				accountId,
 				folderAppointments: [
 					{
 						role: "Trash",
 						mailboxId: appointed.get(accountId) ?? mailboxId,
-						source: appointed.has(accountId) ? "Appointed" : trash,
+						source: appointed.has(accountId) ? "Appointed" : source,
 					},
 				],
 			}),
@@ -118,10 +132,19 @@ const press = async (mounted: DomHarness, label: string): Promise<void> => {
 		mounted
 			.queryAll("button")
 			.find((button) => button.textContent?.trim() === label);
-	await mounted.waitFor(() => find() !== undefined, `a "${label}" button`);
+	await mounted.waitFor(() => {
+		act(renderAgain);
+		return find() !== undefined;
+	}, `a "${label}" button`);
 	const button = find();
 	assert.ok(button);
 	mounted.click(button);
+};
+
+const pickArchive = async (mounted: DomHarness): Promise<void> => {
+	const archive = '[aria-label="Set Archief, 0 messages, as Trash"]';
+	await mounted.waitFor(() => mounted.query(archive) !== null, "the folder");
+	mounted.click(mounted.query(archive) as HTMLElement);
 };
 
 const deletes = async (mounted: DomHarness, count: number) => {
@@ -234,29 +257,39 @@ const ticked = (
 const mountWizard = async (
 	useProps: () => Pick<SelectionWizardHostProps, "selection" | "escalated">,
 	trash?: TrashSource,
+	otherTrash?: TrashSource,
 ): Promise<DomHarness> => {
 	const root = createRootRoute({ component: Outlet });
 	const mail = createRoute({
 		getParentRoute: () => root,
 		path: "/mail",
 		validateSearch: (search: Record<string, unknown>) => search,
-		component: () =>
-			createElement(SelectionWizardHost, {
+		component: () => {
+			const [, setRenders] = useState(0);
+			renderAgain = () => setRenders((renders) => renders + 1);
+			return createElement(SelectionWizardHost, {
 				verb: "delete",
 				accountId: ACCOUNT,
 				mailboxId: TRASH,
 				onFinished: () => {},
 				...useProps(),
-			}),
+			});
+		},
 	});
 	const router = createRouter({
 		routeTree: root.addChildren([mail]),
 		history: createMemoryHistory({ initialEntries: ["/mail"] }),
 	});
 	await router.load();
-	const mounted = mount(createElement(RouterProvider, { router }), trash);
+	const mounted = mount(
+		createElement(RouterProvider, { router }),
+		trash,
+		otherTrash,
+	);
 	// Opened over the list, as a verb on the selection bar opens it.
-	await act(async () => router.history.push("/mail?wizard=match"));
+	await act(() =>
+		router.navigate({ to: "/mail", search: { wizard: "match" } }),
+	);
 	return mounted;
 };
 
@@ -329,9 +362,7 @@ describe("deleting through the selection wizard", () => {
 		await press(mounted, "Continue");
 		await press(mounted, "Delete");
 		await press(mounted, "Confirm the folder");
-		const archive = '[aria-label="Set Archief, 0 messages, as Trash"]';
-		await mounted.waitFor(() => mounted.query(archive) !== null, "the folder");
-		mounted.click(mounted.query(archive) as HTMLElement);
+		await pickArchive(mounted);
 		await press(mounted, "Set as Trash and delete 3 messages");
 		await press(mounted, "Confirm the folder");
 		await press(mounted, "Set as Trash and delete 3 messages");
@@ -340,6 +371,30 @@ describe("deleting through the selection wizard", () => {
 		assert.deepEqual(await deletes(mounted, 3), [
 			{ messageIds: ["m1"] },
 			{ messageIds: ["archived"], permanent: true },
+			{ messageIds: ["m2"], permanent: true },
+		]);
+	});
+
+	it("asks before it erases rows in the Trash of an account it did not ask about", async () => {
+		const selection = [
+			ticked("m1", TRASH),
+			ticked("m2", OTHER_TRASH, OTHER_ACCOUNT),
+		];
+		const mounted = await mountWizard(
+			() => ({ selection }),
+			"Proposed",
+			"Appointed",
+		);
+
+		await press(mounted, "Continue");
+		await press(mounted, "Delete");
+		await press(mounted, "Confirm the folder");
+		await pickArchive(mounted);
+		await press(mounted, "Set as Trash and delete 2 messages");
+		await press(mounted, "Delete permanently");
+
+		assert.deepEqual(await deletes(mounted, 2), [
+			{ messageIds: ["m1"] },
 			{ messageIds: ["m2"], permanent: true },
 		]);
 	});

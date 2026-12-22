@@ -6,15 +6,12 @@ import {
 	useMemo,
 	useState,
 } from "react";
-import {
-	readTrashByAccount,
-	useTrashByAccount,
-} from "../../hooks/useArchiveMailbox";
+import { readTrashByAccount } from "../../hooks/useArchiveMailbox";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
 import {
 	type DeleteTarget,
 	deleteOutcomeFor,
-	type TrashResolution,
+	isInConfirmedTrash,
 } from "../../lib/format";
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
 
@@ -27,9 +24,9 @@ export interface DeleteConfirmRequest {
 	onConfirm: () => void;
 }
 
-/** A request being asked about, and the rows already agreed to be erased. */
+/** A request being asked about, and the rows an earlier answer agreed to erase. */
 interface AskedDelete extends DeleteConfirmRequest {
-	agreed?: ReadonlySet<DeleteTarget>;
+	agreed?: readonly DeleteTarget[];
 }
 
 interface DeleteConfirmContextValue {
@@ -40,33 +37,28 @@ const DeleteConfirmContext = createContext<
 	DeleteConfirmContextValue | undefined
 >(undefined);
 
-const rowsInTrash = (
-	targets: readonly DeleteTarget[],
-	trashByAccount: ReadonlyMap<string, TrashResolution>,
-): DeleteTarget[] =>
-	targets.filter(
-		({ accountId, mailboxId }) =>
-			accountId !== undefined &&
-			trashByAccount.get(accountId)?.mailboxId === mailboxId,
-	);
-
 const RequestedDelete = ({
 	request,
 	onAskAgain,
 	onClose,
 }: {
 	request: AskedDelete;
-	onAskAgain: (agreed: ReadonlySet<DeleteTarget>) => void;
+	onAskAgain: (agreed: readonly DeleteTarget[]) => void;
 	onClose: () => void;
 }) => {
 	const queryClient = useQueryClient();
-	const { trashByAccount } = useTrashByAccount();
 	const { outcome, guessedMailboxId } = useDeleteOutcome(request.targets);
-	// A plain permanent delete names every row. A folder prompt names one folder,
-	// so what an earlier answer agreed to still stands and nothing joins it.
+	// A permanent delete asks about every row. A folder prompt asks about the
+	// rows in the folder it names, on top of what an earlier prompt settled.
 	const agreed =
-		(outcome === "permanent" ? undefined : request.agreed) ??
-		new Set(rowsInTrash(request.targets, trashByAccount));
+		outcome === "permanent"
+			? request.targets
+			: [
+					...(request.agreed ?? []),
+					...request.targets.filter(
+						(target) => target.mailboxId === guessedMailboxId,
+					),
+				];
 	return (
 		<DeleteConfirmDialog
 			isOpen
@@ -79,9 +71,9 @@ const RequestedDelete = ({
 			}
 			guessedMailboxId={guessedMailboxId}
 			onConfirm={() => {
-				// The rows can span accounts, and an appointment settles one of them. It
-				// can also pick a folder that already holds some of the rows, which
-				// would then be erased although the prompt spoke of moving mail.
+				// An appointment settles one account, and the rows can span several. It
+				// can also pick a folder that already holds some of them. Any row that
+				// would be erased without having been asked about is asked about now.
 				const trashNow = readTrashByAccount(queryClient);
 				const remaining = deleteOutcomeFor({
 					targets: request.targets,
@@ -91,7 +83,10 @@ const RequestedDelete = ({
 				});
 				if (
 					remaining === "unconfirmed" ||
-					rowsInTrash(request.targets, trashNow).some((row) => !agreed.has(row))
+					request.targets.some(
+						(target) =>
+							isInConfirmedTrash(target, trashNow) && !agreed.includes(target),
+					)
 				) {
 					onAskAgain(agreed);
 					return;
