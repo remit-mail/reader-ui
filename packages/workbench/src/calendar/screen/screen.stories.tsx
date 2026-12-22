@@ -1,18 +1,18 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { AppStory } from "../../mocks/story-frame/AppStory";
+import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	calendarStoryData,
 	STORY_DATE,
 	STORY_WEEK,
-} from "../../mocks/story-frame/calendar-story-fixtures";
-import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
-import { mailWorld } from "../../mocks/story-frame/mail-world";
+} from "@/mocks/story-frame/calendar-story-fixtures";
+import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
+import { mailWorld } from "@/mocks/story-frame/mail-world";
 
 const world = mailWorld(calendarStoryData);
 
 const meta = {
-	title: "Playground/Shipped/Calendar/Screen",
+	title: "Calendar/Screen",
 	component: AppStory,
 	args: { url: STORY_WEEK },
 	parameters: {
@@ -29,15 +29,13 @@ const page = () => within(document.body);
 const dayUrl = `/calendar/day/${STORY_DATE}`;
 
 const expectDayView = async () => {
-	const grid = within(await page().findByTestId("calendar-grid"));
-	await expect(grid.getByRole("grid", { name: "Time grid" })).toBeVisible();
+	const toolbar = await page().findByRole("toolbar", { name: "Calendar" });
+	const title = within(toolbar).getByRole("heading", { level: 1 });
+	await expect(title).toHaveTextContent(/Wednesday.*June.*2026/);
+	await expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth);
 	await expect(
-		grid.getByRole("button", { name: /Wednesday.*June.*2026/ }),
+		await page().findByRole("button", { name: /^Roadmap review,/ }),
 	).toBeVisible();
-	await expect(
-		grid.queryByRole("button", { name: /Thursday.*June.*2026/ }),
-	).toBeNull();
-	await expect(await grid.findByText("Roadmap review")).toBeVisible();
 };
 
 export const Idle: Story = {
@@ -64,11 +62,10 @@ export const Day: Story = {
 export const Month: Story = {
 	args: { url: `/calendar/month/${STORY_DATE}` },
 	play: async () => {
-		const grid = within(await page().findByTestId("calendar-grid"));
 		await expect(
-			grid.getByRole("link", { name: "Open Wednesday, 10 June 2026" }),
+			await page().findByRole("link", { name: "Open Wednesday 10 June 2026" }),
 		).toBeVisible();
-		await expect(await grid.findByText("Retro")).toBeVisible();
+		await expect(page().getByRole("button", { name: /^Retro,/ })).toBeVisible();
 	},
 };
 
@@ -77,28 +74,16 @@ export const Year: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			await canvas.findByRole("heading", { name: "January 2026" }),
+			await canvas.findByRole("region", { name: "January 2026" }),
 		).toBeVisible();
 		await expect(
-			canvas.getByRole("heading", { name: "December 2026" }),
+			canvas.getByRole("region", { name: "December 2026" }),
 		).toBeVisible();
 		await expect(
 			canvas.getByRole("button", {
 				name: /Wednesday.*June.*2026, 2 events/,
 			}),
 		).toBeVisible();
-	},
-};
-
-export const Agenda: Story = {
-	args: { url: `/calendar/agenda/${STORY_DATE}` },
-	play: async () => {
-		const toolbar = await page().findByRole("toolbar", { name: "Calendar" });
-		await expect(
-			within(toolbar).getByRole("button", { name: "Next agenda" }),
-		).toBeVisible();
-		const agenda = within(await page().findByTestId("agenda-strip"));
-		await expect(await agenda.findByText("Roadmap review")).toBeVisible();
 	},
 };
 
@@ -145,6 +130,27 @@ export const SidePaneClosed: Story = {
 		await expect(
 			page().getByRole("button", { name: "New event" }),
 		).toBeVisible();
+	},
+};
+
+/** The small month marks the week the address moved to, not the first one. */
+export const WeekPicked: Story = {
+	name: "Week picked in the small month",
+	tags: ["!dev"],
+	args: { url: `${STORY_WEEK}#sidebar` },
+	play: async () => {
+		const side = await page().findByRole("region", {
+			name: "Calendar side pane",
+		});
+		await userEvent.click(
+			within(side).getByRole("button", { name: /June 17/ }),
+		);
+		await expect(await page().findByText("Week 25")).toBeVisible();
+		await expect(
+			within(side)
+				.getAllByRole("gridcell", { selected: true })
+				.map((cell) => cell.textContent),
+		).toEqual(["15", "16", "17", "18", "19", "20", "21"]);
 	},
 };
 

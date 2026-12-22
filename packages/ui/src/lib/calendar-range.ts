@@ -33,6 +33,9 @@ const format = (
 		parse(date),
 	);
 
+/** How many days the agenda lists, from the day it opens on. */
+export const AGENDA_DAYS = 30;
+
 /**
  * The toolbar's title for a view on a date. A week that crosses a month names
  * both months, the way Google Calendar does.
@@ -49,7 +52,17 @@ export function calendarRangeTitle(
 			{ weekday: "long", day: "numeric", month: "long", year: "numeric" },
 			locale,
 		);
-	if (view !== "week")
+	if (view === "agenda")
+		return new Intl.DateTimeFormat(locale, {
+			day: "numeric",
+			month: "short",
+			year: "numeric",
+			timeZone: "UTC",
+		}).formatRange(
+			parse(date),
+			parse(datesFrom(date, AGENDA_DAYS)[AGENDA_DAYS - 1]),
+		);
+	if (view === "month")
 		return format(date, { month: "long", year: "numeric" }, locale);
 	const [first, , , , , , last] = datesFrom(weekStart(date), 7);
 	if (first.slice(0, 7) === last.slice(0, 7))
