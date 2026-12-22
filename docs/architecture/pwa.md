@@ -58,8 +58,11 @@ A tab reloads once for each pair of document and worker versions, and session
 storage holds that claim across loads. The network may serve the reload, as it
 does for `reauth=1`, so the same mismatch can return. The tab then keeps the
 document it has until the worker catches up. When session storage is unavailable
-or full, the tab's name (`window.name`) holds the claim, so a safe takeover still
-reloads and the same mismatch still does not.
+or full, the document keeps the claim in memory, and the current history entry
+carries it to the next document. The claim leaves the entry before the router
+renders, because the router compares entry state to decide whether a click adds an
+entry. A full load that opens a new entry starts without it and may reload once
+more.
 
 `@remit/web-client/pwa` exports `registerUpdateBlocker(() => boolean)` (returns
 an unregister function), `isUpdatePrepared()` and `observeServerBuild(commit,
@@ -83,7 +86,8 @@ request across controller changes. Chromium checks offline shell navigation and
 lazy chunk downloads,
 private endpoint exclusion, a two-tab deployment with an unsaved draft,
 followed by one reload per tab, and one reload per mismatch at `reauth=1` with
-working, full and unavailable session storage. Unit tests cover vetoes, suspended/new tabs,
+working, full and unavailable session storage, with the tab's name and history
+unchanged. Unit tests cover vetoes, suspended/new tabs,
 navigation exclusions and version mismatch requests.
 
 Merge only after `ci` passes. Tag that main commit with `ui-v*` to run Publish;

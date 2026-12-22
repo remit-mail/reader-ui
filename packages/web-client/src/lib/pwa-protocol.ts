@@ -34,7 +34,9 @@ export const isAppPath = (
 export const isAppNavigation = (
 	url: URL,
 	navigationDenylist: readonly string[] = [],
-): boolean => isAppRequest(url) && isAppPath(url.pathname, navigationDenylist);
+): boolean =>
+	url.searchParams.get("reauth") !== "1" &&
+	isAppPath(url.pathname, navigationDenylist);
 
 export interface UpdateClient {
 	id: string;

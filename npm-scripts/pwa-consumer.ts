@@ -43,8 +43,8 @@ declare global {
 		savedPartKeys?: string[];
 		allowPwaRegistration?: () => void;
 		pwaRegistration?: ServiceWorkerRegistration;
-		/** How often this document asked its worker for the worker's build. */
-		versionAsks?: number;
+		/** The worker build this document last compared itself with and stayed. */
+		settledWorker?: string;
 	}
 }
 
@@ -1059,14 +1059,22 @@ try {
 		["working", "full", "unavailable"].map(async (storage) => {
 			const context = await browser.newContext();
 			await context.addInitScript((storage) => {
-				const post = ServiceWorker.prototype.postMessage;
-				ServiceWorker.prototype.postMessage = function (
-					message: unknown,
-					transfer?: unknown,
-				) {
-					if (message === "remit:worker-version")
-						window.versionAsks = (window.versionAsks ?? 0) + 1;
-					post.call(this, message, transfer as Transferable[]);
+				const Channel = MessageChannel;
+				window.MessageChannel = class extends Channel {
+					constructor() {
+						super();
+						// A task later the page has acted on the reply, and a page that
+						// reloads is inert.
+						this.port1.addEventListener("message", ({ data }) =>
+							setTimeout(() => {
+								if (
+									String(data).startsWith("remit-shell-") &&
+									!document.documentElement.inert
+								)
+									window.settledWorker = data;
+							}),
+						);
+					}
 				};
 				if (storage === "full")
 					Storage.prototype.setItem = () => {
@@ -1092,24 +1100,33 @@ try {
 				storage,
 				context,
 				page,
-				// The second question follows the answer to the first by one poll, so
-				// this document has seen the mismatch and stayed.
-				settle: async (expected: number, message: string) => {
+				settle: async (expected: number, worker: string, message: string) => {
 					await page
-						.waitForFunction(() => (window.versionAsks ?? 0) >= 2, null, {
-							timeout: 15_000,
-						})
+						.waitForFunction(
+							(worker) => window.settledWorker?.includes(worker),
+							worker,
+							{ timeout: 15_000 },
+						)
 						.finally(() =>
 							console.log(`${storage} storage, ${message}: ${loads} loads`),
 						);
 					assert.equal(loads, expected, `${storage} storage, ${message}`);
-					assert.equal(
-						await page.evaluate(() => window.pwaTest.version),
-						"consumer-pwa-v2",
-					);
-					assert.equal(
-						await page.evaluate(() => document.documentElement.inert),
-						false,
+					assert.deepEqual(
+						await page.evaluate(() => ({
+							version: window.pwaTest.version,
+							inert: document.documentElement.inert,
+							name: window.name,
+							entries: history.length,
+							claimed: "remitReloadClaims" in history.state,
+						})),
+						{
+							version: "consumer-pwa-v2",
+							inert: false,
+							name: "reader",
+							entries: 3,
+							claimed: false,
+						},
+						`${storage} storage, ${message}`,
 					);
 				},
 			};
@@ -1120,6 +1137,9 @@ try {
 		tabs.map(async ({ page, storage }) => {
 			await page.goto(origin);
 			await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+			await page.evaluate(() => {
+				window.name = "reader";
+			});
 			assert.equal(
 				await page.evaluate(() =>
 					Promise.resolve()
@@ -1137,7 +1157,9 @@ try {
 	await Promise.all(
 		tabs.map(async ({ page, settle }) => {
 			await page.goto(`${origin}/mail/inbox?reauth=1`);
-			await settle(2, "older worker held in place");
+			await settle(2, "consumer-pwa-v1", "older worker held in place");
+			await page.reload();
+			await settle(3, "consumer-pwa-v1", "reloaded by hand");
 		}),
 	);
 	heldWorker = readFileSync(join(deployed, "sw.js"), "utf8").replaceAll(
@@ -1146,12 +1168,15 @@ try {
 	);
 	await Promise.all(
 		tabs.map(async ({ context, page, settle }) => {
-			const reloaded = page.waitForEvent("load");
 			await page.evaluate(async () => {
 				await (await navigator.serviceWorker.getRegistration())?.update();
 			});
-			await reloaded;
-			await settle(3, "another worker took over");
+			await settle(4, "consumer-pwa-v3", "another worker took over");
+			// BFCache may serve the step back, and then nothing fires load.
+			await page.evaluate(() => {
+				setTimeout(() => history.back());
+			});
+			await page.waitForURL(`${origin}/mail/inbox`, { waitUntil: "commit" });
 			await context.close();
 		}),
 	);
