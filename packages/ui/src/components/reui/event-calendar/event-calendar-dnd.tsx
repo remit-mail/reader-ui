@@ -529,7 +529,10 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
       }
       const anchorMin = createAnchorMin
       const curMin = snapMinutes(pointerMinutes(surface, col, e.clientY), snap)
-      const lo = Math.max(col.boundsStartMin, Math.min(anchorMin, curMin))
+      const lo = Math.max(
+        col.boundsStartMin,
+        Math.min(anchorMin, curMin, col.boundsEndMin - snap)
+      )
       const hi = Math.min(
         col.boundsEndMin,
         Math.max(anchorMin, curMin, lo + snap)

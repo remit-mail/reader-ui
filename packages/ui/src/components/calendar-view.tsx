@@ -266,6 +266,9 @@ function EntryContent({
 					)}
 				/>
 			)}
+			{entry.kind === "draft" && entry.inForm && (
+				<span className="shrink-0 font-semibold text-primary">Draft</span>
+			)}
 			<span
 				className={cn(
 					"flex min-w-0 items-center gap-1",
@@ -282,7 +285,11 @@ function EntryContent({
 						task?.completed && "line-through opacity-60",
 					)}
 				>
-					{task ? task.title || "(No title)" : event.title}
+					{task
+						? task.title || "(No title)"
+						: entry.kind === "draft"
+							? entry.title
+							: event.title}
 				</span>
 				{data && data.recurrenceRule !== "" && (
 					<Repeat aria-hidden="true" className={cn(MARK, extra)} />

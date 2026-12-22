@@ -252,6 +252,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 						range: session.draft.range,
 						title: session.draft.title,
 						unsaved: session.mode === "quick" && session.status === "failed",
+						inForm: session.mode === "sidebar",
 					},
 		[session],
 	);

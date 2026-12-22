@@ -66,10 +66,11 @@ function useEventCalendarSlotKeys({
   const isDrawn = ({ start, end }: Slot) =>
     columnOfStart(start) !== -1 && columnOfEnd(end) !== -1
 
+  // the last slot of the day is cut short, as it is for a click
   const slotAt = (minutes: number, dayStart: Date): Slot =>
     rangeFromDayMinutes(
       minutes,
-      minutes + settings.slotDuration,
+      Math.min(minutes + settings.slotDuration, endHour * 60),
       dayStart,
       timeZone
     )
@@ -164,7 +165,20 @@ function useEventCalendarSlotKeys({
         ? nextLine(at)
         : fromDayMinutes(minutesOf(at), nextColumn.dayStart, timeZone)
     const start = e.shiftKey ? shown.start : move(shown.start)
-    let end = move(shown.end)
+    const startColumn = columns[columnOfStart(start)]
+    if (!startColumn) return
+    // A slot the day's end cut short gets its length back as it moves away, and
+    // one that reaches the end is cut there. A stretch past the day is kept.
+    const whole = fromDayMinutes(
+      minutesOf(shown.start) + settings.slotDuration,
+      dayStart,
+      timeZone
+    )
+    const dayEnd = columns[column].to
+    const isCut = !e.shiftKey && +shown.end === +dayEnd && shown.end < whole
+    let end = move(isCut ? whole : shown.end)
+    if (!e.shiftKey && shown.end <= dayEnd && end > startColumn.to)
+      end = startColumn.to
     // moved onto the hour a spring day skips, the slot keeps its length
     if (!e.shiftKey && end <= start)
       end = addMinutes(start, minutesOf(shown.end) - minutesOf(shown.start))

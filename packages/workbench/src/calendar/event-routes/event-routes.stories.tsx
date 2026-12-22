@@ -286,7 +286,7 @@ export const EditInMonth: Story = {
 			canvas.getByRole("button", { name: /^Roadmap review,/ }),
 		).toBeVisible();
 		await expect(
-			canvas.queryByRole("button", { name: /^New event,/ }),
+			canvas.queryByRole("button", { name: /New event,/ }),
 		).toBeNull();
 	},
 };

@@ -116,6 +116,7 @@ const DRAFT = {
 	range: slotRange(DAY, 13 * 60, 14 * 60),
 	title: "",
 	unsaved: false,
+	inForm: true,
 };
 
 const FREE = freeStretchesFromSpans(DAY, [{ from: 9 * 60, to: 12 * 60 }]);
@@ -174,6 +175,7 @@ export const MonthPicker: Story = {
 const calls = {
 	onMoveEvent: fn(),
 	onPickRange: fn(),
+	onClickSlot: fn(),
 	onSelectEvent: fn(),
 	onSelectTask: fn(),
 	onToggleTask: fn(),
@@ -295,7 +297,7 @@ export const ClocksGoBack: Story = {
 		await userEvent.keyboard("{Enter}");
 		await expect(calls.onPickRange.mock.calls).toEqual([
 			[expect.objectContaining({ startTime: "12:00", endTime: "13:00" })],
-			[expect.objectContaining({ startTime: "23:00", endTime: "00:00" })],
+			[expect.objectContaining({ startTime: "23:45", endTime: "00:00" })],
 		]);
 	},
 };
@@ -417,6 +419,32 @@ export const DayPickedInYear: Story = {
 
 /** 11:41 in Amsterdam: the hours open 12 pixels above the 10:11 line. */
 const beforeNoon = clockAt(`${DAY}T09:41:00Z`);
+
+/** The last hour keeps the start it is given and ends at midnight. */
+export const LastHour: Story = {
+	...recorded("week", DAY),
+	beforeEach: clockAt(`${DAY}T21:10:00Z`),
+	play: async ({ canvasElement }) => {
+		const lateEvening = expect.objectContaining({
+			date: DAY,
+			startTime: "23:30",
+			endDate: "2026-06-11",
+			endTime: "00:00",
+		});
+		const canvas = within(canvasElement);
+		const column = canvas.getByRole("group", { name: /10 June/ });
+		const { left, top, width, height } = column.getBoundingClientRect();
+		await send(column, "click", {
+			clientX: left + width / 2,
+			clientY: top + (height * 23.5) / 24,
+		});
+		await expect(calls.onClickSlot.mock.calls).toEqual([[lateEvening]]);
+
+		canvas.getByRole("application", { name: "Time grid" }).focus();
+		await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{Enter}");
+		await expect(calls.onPickRange.mock.calls).toEqual([[lateEvening]]);
+	},
+};
 
 /** What is on now, what comes next, what clashes, whose it is and what is booked. */
 export const AgendaOfToday: Story = {
