@@ -77,12 +77,6 @@ const types: Record<string, string> = {
 };
 let serving = dist;
 let failInstall = false;
-let namesBuild = false;
-// A request that reaches the old worker as it stops restarts it. Chrome then
-// waits five minutes before it lets the new worker take over.
-const takeover = { timeout: 330_000 };
-const buildOf = () =>
-	serving === dist ? "consumer-pwa-v1" : "consumer-pwa-v2";
 let inboxProbe = true;
 const oldCategoryRow = makeThreadMessage({
 	messageId: "old-category-mail",
@@ -93,6 +87,12 @@ const oldCategoryRow = makeThreadMessage({
 	sentDate: 0,
 	isRead: true,
 });
+let namesBuild = false;
+// A request that reaches the old worker as it stops restarts it. Chrome then
+// waits five minutes before it lets the new worker take over.
+const takeover = { timeout: 330_000 };
+const buildOf = () =>
+	serving === dist ? "consumer-pwa-v1" : "consumer-pwa-v2";
 const replyRow = makeThreadMessage({
 	...oldCategoryRow,
 	messageId: "reply-mail",
@@ -1086,7 +1086,7 @@ try {
 		releaseSlow,
 	});
 	console.log(
-		"PWA consumer OK: offline chunks, open tab moved by an API answer, deferred composer save, suspended tab kept, unavailable/full session storage, stale first control, BFCache restoration, one reload.",
+		"PWA consumer OK: offline chunks, deferred composer save, unavailable/full session storage, stale first control, BFCache restoration, one reload.",
 	);
 } finally {
 	inlineReady();
