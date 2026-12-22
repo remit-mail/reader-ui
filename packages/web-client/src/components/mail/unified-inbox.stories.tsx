@@ -329,7 +329,8 @@ export const PhoneSearchRunsOnEnter: Story = {
 		await userEvent.type(field, "planning ");
 		await waitFor(() => expect(page().queryByRole("listbox")).toBeNull());
 		await userEvent.type(field, "f");
-		await expect(page().getByRole("listbox")).toBeVisible();
+		// The list fades in.
+		await waitFor(() => expect(page().getByRole("listbox")).toBeVisible());
 		await userEvent.keyboard("{Backspace}{Enter}");
 		await expect(field).toHaveValue("planning ");
 		await expect(field).not.toHaveFocus();
