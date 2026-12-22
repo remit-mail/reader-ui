@@ -196,12 +196,6 @@ export {
 	type CalendarTaskPopupCardProps,
 } from "./components/calendar-task-popup.js";
 export {
-	Segmented,
-	type SegmentedProps,
-	type SegmentOption,
-	segmentClassName,
-} from "./components/calendar-toolbar.js";
-export {
 	type CalendarAttendee,
 	type CalendarClash,
 	type CalendarColorId,
@@ -241,7 +235,6 @@ export {
 	type CheckAgainSummary,
 	checkAgainSummarySentence,
 } from "./components/check-again-panel.js";
-export { Checkbox, type CheckboxProps } from "./components/checkbox.js";
 export {
 	ComposeActionBar,
 	type ComposeActionBarProps,
@@ -321,10 +314,6 @@ export {
 	FailureAlert,
 	type FailureAlertProps,
 } from "./components/failure-alert.js";
-export {
-	FieldLabel,
-	type FieldLabelProps,
-} from "./components/field-label.js";
 export {
 	AddChipButton,
 	type AddChipButtonProps,
@@ -422,11 +411,6 @@ export {
 	type FolderTreePickerProps,
 	type FolderTreeRow,
 } from "./components/folder-tree-picker.js";
-export {
-	Input,
-	type InputProps,
-	type InputVariant,
-} from "./components/input.js";
 export {
 	type CalendarDayEntry,
 	type CalendarInviteIntel,
@@ -578,10 +562,6 @@ export {
 	type PageBannerSeverity,
 } from "./components/page-banner.js";
 export {
-	PasswordInput,
-	type PasswordInputProps,
-} from "./components/password-input.js";
-export {
 	QuarantineEntryRow,
 	type QuarantineEntryRowProps,
 } from "./components/quarantine-entry-row.js";
@@ -714,18 +694,6 @@ export {
 	type SearchTokenChipsProps,
 } from "./components/search-token-chip.js";
 export {
-	SecuritySelect,
-	type SecuritySelectProps,
-	type ServerSecurity,
-	securityToApi,
-} from "./components/security-select.js";
-export {
-	SegmentedControl,
-	type SegmentedControlProps,
-	type SegmentedOption,
-} from "./components/segmented-control.js";
-export { Select, type SelectProps } from "./components/select.js";
-export {
 	SelectionTopBar,
 	type SelectionTopBarNotice,
 	type SelectionTopBarNoticeAction,
@@ -800,6 +768,7 @@ export {
 	type SenderTrustVariant,
 	selectSenderTrustVariant,
 } from "./components/sender-trust-indicator.js";
+export { ServerSecuritySelect } from "./components/server-security-select.js";
 export {
 	AccountHealthCard,
 	type AccountHealthCardProps,
@@ -859,12 +828,7 @@ export {
 	type SpamWarningBannerProps,
 	type SpamWarningPending,
 } from "./components/spam-warning-banner.js";
-export {
-	type Suggestion,
-	SuggestList,
-	type SuggestListProps,
-} from "./components/suggest-list.js";
-export { Switch, type SwitchProps } from "./components/switch.js";
+export type { Suggestion } from "./components/suggest-combobox.js";
 export { syncWarningDemoEntries } from "./components/sync-warning-fixtures.js";
 export {
 	formatSyncWarningReport,
@@ -879,6 +843,7 @@ export {
 	SyncWarningSection,
 	type SyncWarningSectionProps,
 } from "./components/sync-warning-section.js";
+export { TimeZoneCombobox } from "./components/time-zone-combobox.js";
 export {
 	Alert,
 	AlertAction,
@@ -893,6 +858,7 @@ export {
 	CardHeader,
 	CardTitle,
 } from "./components/ui/card.js";
+export { Checkbox } from "./components/ui/checkbox.js";
 export { ConfirmAction } from "./components/ui/confirm-action.js";
 export {
 	DropdownMenu,
@@ -912,18 +878,46 @@ export {
 	EmptyMedia,
 	EmptyTitle,
 } from "./components/ui/empty.js";
+export {
+	Field,
+	FieldContent,
+	FieldDescription,
+	FieldError,
+	FieldGroup,
+	FieldLabel,
+} from "./components/ui/field.js";
+export { Input } from "./components/ui/input.js";
+export {
+	InputGroup,
+	InputGroupAddon,
+	InputGroupInput,
+} from "./components/ui/input-group.js";
 export { Kbd } from "./components/ui/kbd.js";
+export { Label } from "./components/ui/label.js";
+export { PasswordInput } from "./components/ui/password-input.js";
 export {
 	Popover,
 	PopoverContent,
 	PopoverTrigger,
 } from "./components/ui/popover.js";
 export { PullToRefresh } from "./components/ui/pull-to-refresh.js";
+export {
+	Select,
+	SelectContent,
+	SelectGroup,
+	SelectItem,
+	SelectLabel,
+	SelectTrigger,
+	SelectValue,
+} from "./components/ui/select.js";
 export { Skeleton } from "./components/ui/skeleton.js";
 export {
 	type SwipeAction,
 	SwipeableRow,
 } from "./components/ui/swipeable-row.js";
+export { Switch } from "./components/ui/switch.js";
+export { Tabs, TabsList, TabsTrigger } from "./components/ui/tabs.js";
+export { Textarea } from "./components/ui/textarea.js";
 export { useLongPress } from "./components/ui/use-long-press.js";
 export {
 	CheckRow,
@@ -1065,6 +1059,7 @@ export {
 	dispatchKey,
 	isControlTarget,
 	isEditableTarget,
+	isSelectTarget,
 	type KeyStroke,
 	ROW_ATTRIBUTE,
 	type SequencePrefix,
@@ -1139,10 +1134,9 @@ export {
 	senderLabel,
 } from "./lib/sender-derivation.js";
 export {
-	type SuggestAction,
-	type SuggestKeyState,
-	suggestKeyAction,
-} from "./lib/suggest-keys.js";
+	type ServerSecurity,
+	securityToApi,
+} from "./lib/server-security.js";
 export { type ListCursor, useListCursor } from "./lib/use-list-cursor.js";
 export {
 	type ListKeyboard,
@@ -1169,12 +1163,6 @@ export {
 	type UseSelectionOptions,
 	useSelection,
 } from "./lib/use-selection.js";
-export {
-	type ComboboxProps,
-	type SuggestListState,
-	type UseSuggestListInput,
-	useSuggestList,
-} from "./lib/use-suggest-list.js";
 export { useTriageKeyboard } from "./lib/use-triage-keyboard.js";
 export {
 	backExits,

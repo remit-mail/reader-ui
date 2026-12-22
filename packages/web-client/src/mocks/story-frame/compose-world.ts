@@ -10,6 +10,7 @@ import {
 	mailboxIdFor,
 	mailWorld,
 	outboxMessage,
+	senderAddress,
 	threadRow,
 	WORK,
 } from "./mail-world";
@@ -169,6 +170,7 @@ export const composeWorld = (overrides: Partial<MailWorld> = {}): MailWorld => {
 		threads: [...base.threads, ...conversations],
 		outbox: [...base.outbox, ...drafts],
 		bodies: { "msg-billing": longBody },
+		addresses: conversations.slice(0, 1).map(senderAddress),
 		...overrides,
 	};
 };

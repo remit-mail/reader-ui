@@ -205,6 +205,19 @@ export function dispatchKey(
 }
 
 /**
+ * Whether the target is a Fabric select, or its open list. A select owns every
+ * key pressed on it: letters look an option up, Enter opens it or picks.
+ */
+export function isSelectTarget(target: EventTarget | null): boolean {
+	return (
+		target instanceof Element &&
+		target.closest(
+			'[data-slot="select-trigger"], [data-slot="select-content"]',
+		) !== null
+	);
+}
+
+/**
  * Whether a DOM event target is an editable surface (input/textarea/select/
  * contenteditable). Exposed so the hook and tests share one definition.
  */
@@ -215,7 +228,8 @@ export function isEditableTarget(target: EventTarget | null): boolean {
 		tag === "INPUT" ||
 		tag === "TEXTAREA" ||
 		tag === "SELECT" ||
-		target.isContentEditable
+		target.isContentEditable ||
+		isSelectTarget(target)
 	);
 }
 

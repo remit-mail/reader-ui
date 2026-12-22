@@ -5,12 +5,11 @@ import {
 	type CalendarFailure,
 	CalendarFailureBlock,
 } from "./calendar-event-popup.js";
+import { Input } from "./ui/input.js";
+import { Textarea } from "./ui/textarea.js";
 
 const iconButton =
 	"flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40";
-
-const field =
-	"h-9 w-full rounded-md border border-border bg-muted px-2 text-dense text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30";
 
 /** A task's editable fields, in the form the popup edits them. */
 export interface CalendarTaskFields {
@@ -120,16 +119,15 @@ export function CalendarTaskPopupCard({
 					<h2 id={headingId} className="sr-only">
 						Edit task
 					</h2>
-					<input
+					<Input
 						aria-label="Title"
 						value={editing.title}
 						onChange={(event) =>
 							setEditing({ ...editing, title: event.target.value })
 						}
-						className={field}
 					/>
 					<div className="flex gap-2">
-						<input
+						<Input
 							type="date"
 							aria-label="Due date"
 							value={editing.dueDate}
@@ -137,26 +135,23 @@ export function CalendarTaskPopupCard({
 								event.target.value !== "" &&
 								setEditing({ ...editing, dueDate: event.target.value })
 							}
-							className={field}
 						/>
-						<input
+						<Input
 							type="time"
 							aria-label="Due time"
 							value={editing.dueTime}
 							onChange={(event) =>
 								setEditing({ ...editing, dueTime: event.target.value })
 							}
-							className={field}
 						/>
 					</div>
-					<textarea
+					<Textarea
 						aria-label="Description"
 						rows={3}
 						value={editing.description}
 						onChange={(event) =>
 							setEditing({ ...editing, description: event.target.value })
 						}
-						className="w-full rounded-md border border-border bg-muted px-2 py-1 text-dense"
 					/>
 					<div className="flex justify-end gap-2">
 						<button

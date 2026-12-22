@@ -65,11 +65,12 @@ const refusal = async (reason: string) => {
 	await expect(title.parentElement).toHaveTextContent(reason);
 };
 
-const sendFromWork = async () =>
-	userEvent.selectOptions(
-		await page().findByLabelText("From:"),
-		"alice.tan@acme.example",
+const sendFromWork = async () => {
+	await userEvent.click(await page().findByLabelText("From:"));
+	await userEvent.click(
+		await page().findByRole("option", { name: "alice.tan@acme.example" }),
 	);
+};
 
 const composeFirst = (compose: HTMLElement, message: HTMLElement) =>
 	expect(

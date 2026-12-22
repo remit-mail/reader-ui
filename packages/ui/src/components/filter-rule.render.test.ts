@@ -1,6 +1,8 @@
+import "@remit/test-dom";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createElement } from "react";
+import { act, createElement, type ReactElement } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { ClauseChip, ClauseEditor } from "./filter-clause-chip.js";
 import { FilterPreviewCount } from "./filter-preview-count.js";
@@ -26,6 +28,24 @@ import type { FolderTreeNode } from "./folder-tree-picker.js";
 const render = (element: Parameters<typeof renderToString>[0]) =>
 	renderToString(element).replaceAll("<!-- -->", "");
 
+/** What a select offers, read from its open list. */
+function offered(element: ReactElement, name: string): string[] {
+	const container = document.createElement("div");
+	document.body.appendChild(container);
+	const root = createRoot(container);
+	act(() => root.render(element));
+	const trigger = container.querySelector<HTMLElement>(
+		`[aria-label="${name}"]`,
+	);
+	act(() => trigger?.click());
+	const options = [...document.querySelectorAll('[role="option"]')].map(
+		(option) => option.textContent ?? "",
+	);
+	act(() => root.unmount());
+	container.remove();
+	return options;
+}
+
 const FOLDERS: FolderTreeNode[] = [
 	{ id: "mbx-inbox", label: "Inbox", path: "INBOX" },
 	{ id: "mbx-archive", label: "Archive", path: "INBOX/Archive" },
@@ -38,15 +58,16 @@ const LABELS: LabelOption[] = [
 
 const READY: PreviewCount = { status: "ready", count: 47 };
 
+const editorElement = (overrides: Partial<FilterRuleEditorProps> = {}) =>
+	createElement(FilterRuleEditor, {
+		rule: demoRule,
+		folders: FOLDERS,
+		preview: READY,
+		...overrides,
+	});
+
 const editor = (overrides: Partial<FilterRuleEditorProps> = {}) =>
-	render(
-		createElement(FilterRuleEditor, {
-			rule: demoRule,
-			folders: FOLDERS,
-			preview: READY,
-			...overrides,
-		}),
-	);
+	render(editorElement(overrides));
 
 describe("filter-rule model", () => {
 	it("joins clauses with and/or by operator", () => {
@@ -214,17 +235,18 @@ describe("ClauseEditor", () => {
 	});
 
 	it("offers only the fields a consumer allows, so it never proposes a clause the backend can't match", () => {
-		const html = render(
-			createElement(ClauseEditor, {
-				draft: { field: "From", value: "" },
-				mode: "add",
-				fields: ["From", "Subject", "HasWords"],
-			}),
+		const fields: ClauseField[] = ["From", "Subject", "HasWords"];
+		assert.deepEqual(
+			offered(
+				createElement(ClauseEditor, {
+					draft: { field: "From", value: "" },
+					mode: "add",
+					fields,
+				}),
+				"Clause field",
+			),
+			fields.map(clauseFieldLabel),
 		);
-		assert.match(html, />From</);
-		assert.match(html, />Subject</);
-		assert.doesNotMatch(html, /value="ListId"/);
-		assert.doesNotMatch(html, /value="FromDomain"/);
 	});
 
 	it("shows the ListId hint — what it matches and the forward-only caveat", () => {
@@ -257,28 +279,6 @@ describe("ClauseEditor", () => {
 		);
 		assert.doesNotMatch(html, /role="listbox"/);
 		assert.match(html, /aria-expanded="false"/);
-	});
-
-	it("offers the suggestions under the row, named for the field being edited", () => {
-		const html = render(
-			createElement(ClauseEditor, {
-				draft: { field: "From", value: "" },
-				mode: "add",
-				suggestions: [
-					{
-						value: "receipts@stripe.com",
-						label: "Stripe",
-						hint: "receipts@stripe.com",
-						source: "selected",
-					},
-					{ value: "rides@lyft.com" },
-				],
-			}),
-		);
-		assert.match(html, /role="listbox"/);
-		assert.match(html, /aria-label="From suggestions"/);
-		assert.match(html, /aria-expanded="true"/);
-		assert.match(html, /receipts@stripe\.com/);
 	});
 });
 
@@ -344,19 +344,21 @@ describe("FilterRuleEditor", () => {
 	});
 
 	it("offers the account's labels as the apply-label action", () => {
-		const html = editor({ labels: LABELS });
-		assert.match(html, /aria-label="Label to apply"/);
-		assert.match(html, /Receipts/);
-		assert.match(html, /Travel/);
+		const labels = offered(editorElement({ labels: LABELS }), "Label to apply");
+		assert.ok(labels.includes("Receipts"));
+		assert.ok(labels.includes("Travel"));
 	});
 
 	it("offers the create option when onCreateLabel is wired", () => {
-		const html = editor({
-			labels: LABELS,
-			onCreateLabel: () =>
-				Promise.resolve({ id: "lbl-new", name: "New", color: "Default" }),
-		});
-		assert.match(html, /New label…/);
+		const labels = offered(
+			editorElement({
+				labels: LABELS,
+				onCreateLabel: () =>
+					Promise.resolve({ id: "lbl-new", name: "New", color: "Default" }),
+			}),
+			"Label to apply",
+		);
+		assert.ok(labels.some((label) => label.includes("New label…")));
 	});
 
 	it("shows the scope toggle and names a standing rule", () => {
@@ -369,8 +371,8 @@ describe("FilterRuleEditor", () => {
 		const timed = editor({
 			rule: { ...demoRule, scope: "until", until: "2026-08-01" },
 		});
-		assert.match(timed, /aria-label="Expiry date"/);
-		assert.doesNotMatch(editor(), /aria-label="Expiry date"/);
+		assert.match(timed, /type="date"/);
+		assert.doesNotMatch(editor(), /type="date"/);
 	});
 
 	it("hides the name field for a one-time rule", () => {
@@ -392,7 +394,7 @@ describe("FilterRuleEditor", () => {
 			persisted: true,
 		});
 		assert.match(html, /aria-label="Rule scope"/);
-		assert.match(html, /aria-label="Expiry date"/);
+		assert.match(html, /type="date"/);
 		assert.match(html, /aria-label="Rule name"/);
 	});
 

@@ -53,7 +53,7 @@ describe("FolderTreePicker render", () => {
 		const html = render({});
 		assert.match(html, /aria-label="Inbox \(current folder\)"/);
 		assert.match(html, /aria-current="true"/);
-		assert.doesNotMatch(html, /disabled/);
+		assert.doesNotMatch(html, /\s(aria-)?disabled=/);
 	});
 
 	it("checks the chosen row and leaves the rest unselected", () => {

@@ -6,7 +6,7 @@ import {
 } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef, useState } from "react";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 const KNOWN: AddressEntry[] = [
 	{ email: "ada@northwind.example", displayName: "Ada Lovelace" },
@@ -66,7 +66,7 @@ export const SuggestionsOffered: Story = {
 	play: async ({ canvasElement }) => {
 		const input = within(canvasElement).getByLabelText("To:");
 		await userEvent.type(input, "ada");
-		const list = await within(canvasElement).findByRole("listbox");
+		const list = await screen.findByRole("listbox");
 		await expect(within(list).getByText("Ada Lovelace")).toBeVisible();
 		await userEvent.click(within(list).getByText("Ada Lovelace"));
 		await expect(
@@ -87,7 +87,7 @@ export const NoMatches: Story = {
 		const canvas = within(canvasElement);
 		const input = canvas.getByLabelText("To:");
 		await userEvent.type(input, "someone@elsewhere.example{enter}");
-		await expect(canvas.queryByRole("listbox")).not.toBeInTheDocument();
+		await expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
 		await expect(canvas.getByText("someone@elsewhere.example")).toBeVisible();
 	},
 };
@@ -112,12 +112,9 @@ const notAnAddress = (text: string) =>
  * A press elsewhere is what an address typed and left in the field has to
  * survive, and this is the shape the composer holds the field in for it.
  *
- * The press reads the field through `commitPending`, in the same tick, rather
- * than the list the field has got round to committing — the blur timer is still
- * 150 ms away from that. What the button says before it is pressed comes from
- * `onPendingChange`, so neither refusal ever stands while an address is on
- * screen, and text that is not an address stops the send instead of leaving
- * with it.
+ * What the button says before it is pressed comes from `onPendingChange`, so
+ * neither refusal ever stands while an address is on screen, and text that is
+ * not an address stops the send instead of leaving with it.
  */
 const SendHarness = ({ initial = [] }: { initial?: AddressEntry[] }) => {
 	const [addresses, setAddresses] = useState<AddressEntry[]>(initial);
@@ -283,7 +280,7 @@ export const SuggestionSurvivesTheBlurItCauses: Story = {
 		const canvas = within(canvasElement);
 		const input = canvas.getByLabelText<HTMLInputElement>("To:");
 		await userEvent.type(input, "a@northwind.example");
-		const list = await canvas.findByRole("listbox");
+		const list = await screen.findByRole("listbox");
 		await userEvent.click(within(list).getByText("Beta Team"));
 
 		await expect(canvas.getByText("Beta Team")).toBeVisible();

@@ -48,7 +48,6 @@ import {
 	type WizardDraft,
 } from "../lib/wizard-steps.js";
 import { BlockedReason } from "./blocked-reason.js";
-import { FieldLabel } from "./field-label.js";
 import {
 	AddChipButton,
 	ClauseChip,
@@ -70,14 +69,21 @@ import {
 import type { ClauseEditState } from "./filter-rule-editor.js";
 import { FlowScreen, FlowStepRail } from "./flow-screen.js";
 import { type FolderTreeNode, FolderTreePicker } from "./folder-tree-picker.js";
-import { Input } from "./input.js";
 import { Badge } from "./reui/badge.js";
 import type { SearchConversionNotice } from "./search-conversion.js";
 import { SearchConversionNoticeView } from "./search-conversion-notice.js";
-import { SegmentedControl, type SegmentedOption } from "./segmented-control.js";
-import type { Suggestion } from "./suggest-list.js";
+import type { Suggestion } from "./suggest-combobox.js";
 import { Button } from "./ui/button.js";
+import { Field, FieldDescription, FieldLabel } from "./ui/field.js";
+import { Input } from "./ui/input.js";
+import {
+	InputGroup,
+	InputGroupAddon,
+	InputGroupButton,
+	InputGroupInput,
+} from "./ui/input-group.js";
 import { Progress } from "./ui/progress.js";
+import { Tabs, TabsList, TabsTrigger } from "./ui/tabs.js";
 
 /** A row of the match, as the sample and the failure list render it. */
 export interface WizardMessage {
@@ -436,7 +442,7 @@ export function MatchStepBody({
 	);
 }
 
-const MATCH_OPERATOR_OPTIONS: SegmentedOption<MatchOperator>[] = [
+const MATCH_OPERATOR_OPTIONS: { value: MatchOperator; label: string }[] = [
 	{ value: "all", label: matchOperatorLabel("all") },
 	{ value: "any", label: matchOperatorLabel("any") },
 ];
@@ -530,14 +536,15 @@ export function PropertiesStepBody({
 			{clauses.length > 1 && (
 				<div className="flex items-center gap-2">
 					<span className="text-xs text-muted-foreground">Match</span>
-					<SegmentedControl
-						name="wizard-match-operator"
-						size="sm"
-						aria-label="Match operator"
-						options={MATCH_OPERATOR_OPTIONS}
-						value={matchOperator}
-						onChange={onMatchOperatorChange}
-					/>
+					<Tabs value={matchOperator} onValueChange={onMatchOperatorChange}>
+						<TabsList aria-label="Match operator">
+							{MATCH_OPERATOR_OPTIONS.map((option) => (
+								<TabsTrigger key={option.value} value={option.value}>
+									{option.label}
+								</TabsTrigger>
+							))}
+						</TabsList>
+					</Tabs>
 				</div>
 			)}
 
@@ -684,7 +691,7 @@ export function RuleStepBody({
 			>
 				{restricted}
 				{scope === "until" && (
-					<div className="rounded-lg border border-border bg-card p-2">
+					<Field className="rounded-lg border border-border bg-card p-2">
 						<FieldLabel htmlFor={untilId}>Stops on</FieldLabel>
 						<Input
 							id={untilId}
@@ -692,7 +699,7 @@ export function RuleStepBody({
 							value={until}
 							onChange={(event) => onUntilChange(event.target.value)}
 						/>
-					</div>
+					</Field>
 				)}
 			</ChoiceCard>
 		</div>
@@ -719,35 +726,36 @@ export function NameStepBody({ name, onNameChange, nudged }: NameStepProps) {
 	}, [nudged]);
 
 	return (
-		<>
+		<Field>
 			<FieldLabel htmlFor={nameId}>Rule name</FieldLabel>
-			<Input
-				id={nameId}
-				ref={inputRef}
-				value={name}
-				placeholder="Travel confirmations"
-				onChange={(event) => onNameChange(event.target.value)}
-				trailing={
-					name ? (
-						<button
-							type="button"
+			<InputGroup>
+				<InputGroupInput
+					id={nameId}
+					ref={inputRef}
+					value={name}
+					placeholder="Travel confirmations"
+					onChange={(event) => onNameChange(event.target.value)}
+				/>
+				{name && (
+					<InputGroupAddon align="inline-end">
+						<InputGroupButton
+							size="icon-xs"
 							aria-label="Clear name"
 							onClick={() => {
 								onNameChange("");
 								inputRef.current?.focus();
 							}}
-							className="-mr-1 flex size-7 shrink-0 items-center justify-center rounded-full text-faint hover:bg-card hover:text-foreground"
 						>
-							<X className="size-4" />
-						</button>
-					) : undefined
-				}
-			/>
-			<p className="mt-2 text-xs text-muted-foreground">
+							<X />
+						</InputGroupButton>
+					</InputGroupAddon>
+				)}
+			</InputGroup>
+			<FieldDescription>
 				We suggested one from this selection. Clear it and write your own if it
 				doesn't read right.
-			</p>
-		</>
+			</FieldDescription>
+		</Field>
 	);
 }
 

@@ -117,6 +117,9 @@ describe("AccountServiceToggles", () => {
 
 	it("holds every switch still while the host has a change in flight", () => {
 		assert.deepEqual(pressSwitch(1, { enabled: ["Mail"], disabled: true }), []);
-		assert.equal(render({ disabled: true }).match(/disabled=""/g)?.length, 2);
+		assert.equal(
+			render({ disabled: true }).match(/aria-disabled="true"/g)?.length,
+			2,
+		);
 	});
 });

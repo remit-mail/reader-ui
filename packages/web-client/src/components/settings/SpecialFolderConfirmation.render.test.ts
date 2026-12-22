@@ -26,8 +26,9 @@ afterEach(() => {
 });
 
 const select = (role: string) =>
-	dom.query<HTMLSelectElement>(`select[aria-label="Folder for ${role}"]`) ??
+	dom.query(`[aria-label="Folder for ${role}"]`) ??
 	assert.fail(`Missing ${role}`);
+const picked = (role: string) => dom.selected(select(role));
 const button = (name: string) => dom.byText("button", name);
 
 it("preselects real folders and saves all four, including unchanged choices, before completing", async () => {
@@ -53,16 +54,16 @@ it("preselects real folders and saves all four, including unchanged choices, bef
 			onCancel: () => {},
 		}),
 	);
-	await dom.waitFor(() => !!dom.query("select"));
-	assert.equal(select("Trash").value, "trash");
-	assert.equal(select("Sent").value, "sent");
-	assert.equal(select("Drafts").value, "drafts");
-	assert.equal(select("Archive").value, "archive");
-	assert.equal(dom.queryAll("select").length, 4);
+	await dom.waitFor(() => !!dom.query('[aria-label^="Folder for"]'));
+	assert.deepEqual(["Trash", "Sent", "Drafts", "Archive"].map(picked), [
+		"Deleted Messages · 73 msgs",
+		"Sent Messages · 912 msgs",
+		"Concepten · 34 msgs",
+		"Archive · 19243 msgs",
+	]);
+	assert.equal(dom.queryAll('[aria-label^="Folder for"]').length, 4);
 	assert.match(dom.text(), /INBOX\/Deleted Messages · 73 messages/);
-	assert.match(select("Sent").textContent ?? "", /Sent · 0 msgs/);
-	assert.match(select("Sent").textContent ?? "", /Sent Messages · 912 msgs/);
-	dom.select(select("Sent"), "sent-empty");
+	dom.select(select("Sent"), "Sent · 0 msgs");
 	dom.click(button("Confirm folders"));
 	await dom.waitFor(() => completed);
 	const writes = http.calls.filter((call) => call.method === "PUT");
@@ -89,10 +90,13 @@ it("preselects info's proposed Trash without hiding any of its alternatives", as
 			onCancel: () => {},
 		}),
 	);
-	await dom.waitFor(() => !!dom.query("select"));
-	assert.equal(select("Trash").value, "trash");
+	await dom.waitFor(() => !!dom.query('[aria-label^="Folder for"]'));
+	assert.equal(picked("Trash"), "Trash · 62 msgs");
+	dom.click(select("Trash"));
 	assert.deepEqual(
-		Array.from(select("Trash").options).map((option) => option.textContent),
+		Array.from(document.querySelectorAll('[role="option"]')).map(
+			(option) => option.textContent,
+		),
 		[
 			"Prullenbak · 3 msgs",
 			"Trash · 62 msgs",
@@ -125,7 +129,7 @@ it("leaves failed writes open and never signals completion", async () => {
 			onCancel: () => {},
 		}),
 	);
-	await dom.waitFor(() => !!dom.query("select"));
+	await dom.waitFor(() => !!dom.query('[aria-label^="Folder for"]'));
 	dom.click(button("Confirm folders"));
 	await dom.waitFor(() => dom.text().includes("Couldn't save special folders"));
 	assert.equal(completed, false);
@@ -160,11 +164,11 @@ it("keeps the prompt after cancelling review, then confirms only selected roles 
 	dom = createDomHarness();
 	dom.renderApp(createElement(SpecialFolderPrompt, { account: info }));
 	dom.click(button("Review folders"));
-	await dom.waitFor(() => !!dom.query("select"));
+	await dom.waitFor(() => !!dom.query('[aria-label^="Folder for"]'));
 	dom.click(button("Cancel"));
 	assert.match(dom.text(), /Confirm special folders for info/);
 	dom.click(button("Review folders"));
-	await dom.waitFor(() => !!dom.query("select"));
+	await dom.waitFor(() => !!dom.query('[aria-label^="Folder for"]'));
 	dom.click(button("Confirm folders"));
 	await dom.waitFor(() => dom.text() === "");
 	assert.deepEqual(

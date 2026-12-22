@@ -1,8 +1,8 @@
 import { useId } from "react";
-import { FieldLabel } from "./field-label.js";
-import { Input } from "./input.js";
 import { SidePanel } from "./side-panel.js";
 import { Button } from "./ui/button.js";
+import { Field, FieldLabel } from "./ui/field.js";
+import { Input } from "./ui/input.js";
 
 export interface FolderRenamePanelProps {
 	open: boolean;
@@ -38,7 +38,7 @@ export const FolderRenamePanel = ({
 
 	return (
 		<SidePanel open={open} onClose={onClose} title={`Rename ${folderLabel}`}>
-			<div>
+			<Field>
 				<FieldLabel htmlFor={fieldId}>Folder name</FieldLabel>
 				<Input
 					id={fieldId}
@@ -51,7 +51,7 @@ export const FolderRenamePanel = ({
 						onSubmit();
 					}}
 				/>
-			</div>
+			</Field>
 			<p className="text-xs text-muted-foreground">
 				Shown everywhere in Remit. Leave it blank to use{" "}
 				<span className="font-medium text-foreground">{defaultLabel}</span>.

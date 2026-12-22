@@ -14,11 +14,22 @@ import {
 } from "./calendar-guests.js";
 import type { CalendarDescriptor, EventDraft } from "./calendar-types.js";
 import {
+	EventCalendarField,
 	EventField,
 	EventRepeatField,
 	EventWhenField,
 	endsBeforeStart,
 } from "./event-editor.js";
+import { TimeZoneCombobox } from "./time-zone-combobox.js";
+import { Input } from "./ui/input.js";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "./ui/select.js";
+import { Textarea } from "./ui/textarea.js";
 
 export interface CalendarEventSidebarProps {
 	heading: string;
@@ -60,9 +71,6 @@ export interface CalendarEventSidebarProps {
 	};
 }
 
-const control =
-	"h-9 w-full rounded-md border border-border bg-muted px-2 text-dense text-foreground outline-none focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60";
-
 /** The full editor beside the grid, after Google Calendar's event page. */
 export function CalendarEventSidebar({
 	heading,
@@ -88,7 +96,11 @@ export function CalendarEventSidebar({
 	children,
 	guests,
 }: CalendarEventSidebarProps) {
-	const field = cn(control, touch && "h-11");
+	const field = cn("w-full", touch && "h-11");
+	const showAs = [
+		{ value: "busy", label: "Busy" },
+		{ value: "free", label: "Free" },
+	];
 	const backwards = endsBeforeStart(draft);
 	const blocked =
 		guests !== undefined && invalidGuest(draft.guests) !== undefined;
@@ -117,7 +129,7 @@ export function CalendarEventSidebar({
 				</button>
 			</div>
 			<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
-				<input
+				<Input
 					ref={titleRef}
 					aria-label="Title"
 					placeholder="Add title"
@@ -125,22 +137,17 @@ export function CalendarEventSidebar({
 					onChange={(event) =>
 						onChange({ ...draft, title: event.target.value })
 					}
-					className="border-b-2 border-border bg-transparent pb-1 text-xl text-foreground outline-none placeholder:text-faint focus:border-primary"
+					className={field}
 				/>
 				<EventWhenField draft={draft} onChange={onChange} touch={touch} />
 				<EventField label="Time zone">
-					<select
+					<TimeZoneCombobox
 						aria-label="Time zone"
+						zones={timeZones}
 						value={timeZone}
-						onChange={(event) => onTimeZone(event.target.value)}
+						onChange={onTimeZone}
 						className={field}
-					>
-						{timeZones.map((zone) => (
-							<option key={zone} value={zone}>
-								{zone}
-							</option>
-						))}
-					</select>
+					/>
 				</EventField>
 				<EventField label="Repeat">
 					<EventRepeatField
@@ -151,24 +158,16 @@ export function CalendarEventSidebar({
 					/>
 				</EventField>
 				<EventField label="Calendar">
-					<select
-						aria-label="Calendar"
-						value={draft.calendarId}
+					<EventCalendarField
+						draft={draft}
+						onChange={onChange}
+						calendars={calendars}
 						disabled={!calendarEditable}
-						onChange={(event) =>
-							onChange({ ...draft, calendarId: event.target.value })
-						}
-						className={field}
-					>
-						{calendars.map((calendar) => (
-							<option key={calendar.id} value={calendar.id}>
-								{calendar.name}
-							</option>
-						))}
-					</select>
+						touch={touch}
+					/>
 				</EventField>
 				<EventField label="Location">
-					<input
+					<Input
 						aria-label="Location"
 						placeholder="Add location"
 						value={draft.location}
@@ -179,18 +178,25 @@ export function CalendarEventSidebar({
 					/>
 				</EventField>
 				<EventField label="Show as">
-					<select
-						aria-label="Show as"
+					<Select
+						items={showAs}
 						value={busy ? "busy" : "free"}
-						onChange={(event) => onBusy(event.target.value === "busy")}
-						className={field}
+						onValueChange={(next) => onBusy(next === "busy")}
 					>
-						<option value="busy">Busy</option>
-						<option value="free">Free</option>
-					</select>
+						<SelectTrigger aria-label="Show as" className={field}>
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							{showAs.map((option) => (
+								<SelectItem key={option.value} value={option.value}>
+									{option.label}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
 				</EventField>
 				<EventField label="Description">
-					<textarea
+					<Textarea
 						aria-label="Description"
 						placeholder="Add description"
 						rows={5}
@@ -198,7 +204,6 @@ export function CalendarEventSidebar({
 						onChange={(event) =>
 							onChange({ ...draft, notes: event.target.value })
 						}
-						className="w-full rounded-md border border-border bg-muted px-3 py-2 text-dense text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
 					/>
 				</EventField>
 				{guests && (

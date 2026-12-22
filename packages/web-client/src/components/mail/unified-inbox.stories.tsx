@@ -327,13 +327,13 @@ export const PhoneSearchRunsOnEnter: Story = {
 
 		await userEvent.clear(field);
 		await userEvent.type(field, "planning ");
-		await expect(page().queryByRole("listbox")).toBeNull();
+		await waitFor(() => expect(page().queryByRole("listbox")).toBeNull());
 		await userEvent.type(field, "f");
 		await expect(page().getByRole("listbox")).toBeVisible();
 		await userEvent.keyboard("{Backspace}{Enter}");
 		await expect(field).toHaveValue("planning ");
 		await expect(field).not.toHaveFocus();
-		await expect(page().queryByRole("listbox")).toBeNull();
+		await waitFor(() => expect(page().queryByRole("listbox")).toBeNull());
 		await expect(
 			await page().findByText("Top matches", {}, routeLoad),
 		).toBeVisible();
@@ -363,7 +363,7 @@ export const PhoneSearchFromTheAddress: Story = {
 		await userEvent.type(field, " account");
 		const option = await page().findByRole("option", { name: /^account:/ });
 		await userEvent.keyboard("{ArrowDown}");
-		await expect(option).toHaveAttribute("aria-selected", "true");
+		await expect(option).toHaveAttribute("data-highlighted");
 		await userEvent.pointer({ keys: "[TouchA]", target: option });
 		await expect(field).toHaveValue("planning account:");
 		await expect(page().getAllByRole("option")).toHaveLength(1);
@@ -371,7 +371,7 @@ export const PhoneSearchFromTheAddress: Story = {
 		await userEvent.keyboard("{Enter}");
 		await expect(field).toHaveValue("planning account:");
 		await expect(field).not.toHaveFocus();
-		await expect(page().queryByRole("listbox")).toBeNull();
+		await waitFor(() => expect(page().queryByRole("listbox")).toBeNull());
 	},
 };
 

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Check, CircleQuestionMark, Clock3, Crown, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { type GuestEntry, parseGuest, withGuest } from "../lib/guest-list.js";
@@ -8,6 +8,15 @@ import {
 } from "./calendar-event-popup.js";
 import type { CalendarAttendee, RsvpState } from "./calendar-types.js";
 import { FailureAlert } from "./failure-alert.js";
+import { SuggestCombobox, type Suggestion } from "./suggest-combobox.js";
+import { ComboboxInput } from "./ui/combobox.js";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "./ui/select.js";
 
 /** A contact the Guests field offers while the reader types. */
 export interface GuestSuggestion {
@@ -40,9 +49,9 @@ export function CalendarGuestsField({
 	onQuery,
 	touch = false,
 }: CalendarGuestsFieldProps) {
-	const listId = useId();
 	const noteId = useId();
 	const [draft, setDraft] = useState("");
+	const highlighted = useRef<Suggestion | undefined>(undefined);
 	const guests = value;
 	const invalid = guests.find((guest) => !guest.valid);
 
@@ -95,15 +104,9 @@ export function CalendarGuestsField({
 					))}
 				</ul>
 			)}
-			<input
-				aria-label="Guests"
-				aria-describedby={invalid ? noteId : undefined}
-				aria-invalid={invalid ? true : undefined}
-				placeholder="Add guests"
-				list={listId}
+			<SuggestCombobox
 				value={draft}
-				onChange={(event) => {
-					const text = event.target.value;
+				onValueChange={(text) => {
 					if (/[,;]$/.test(text)) {
 						commit(text.slice(0, -1));
 						return;
@@ -111,24 +114,33 @@ export function CalendarGuestsField({
 					setDraft(text);
 					onQuery(text);
 				}}
-				onKeyDown={(event) => {
-					if (event.key !== "Enter" || draft.trim() === "") return;
-					event.preventDefault();
-					commit(draft);
+				suggestions={suggestions.map(({ email, name }) => ({
+					value: email,
+					...(name === "" ? {} : { label: name, hint: email }),
+				}))}
+				onPick={(suggestion) => commit(suggestion.value)}
+				label="Guest suggestions"
+				onHighlight={(suggestion) => {
+					highlighted.current = suggestion;
 				}}
-				onBlur={() => commit(draft)}
-				className={cn(
-					"h-9 w-full rounded-md border border-border bg-muted px-2 text-dense text-foreground outline-none focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/30",
-					touch && "h-11",
-				)}
-			/>
-			<datalist id={listId}>
-				{suggestions.map((suggestion) => (
-					<option key={suggestion.email} value={suggestion.email}>
-						{suggestion.name}
-					</option>
-				))}
-			</datalist>
+			>
+				<ComboboxInput
+					aria-label="Guests"
+					aria-describedby={invalid ? noteId : undefined}
+					aria-invalid={invalid ? true : undefined}
+					placeholder="Add guests"
+					autoComplete="off"
+					showTrigger={false}
+					onKeyDown={(event) => {
+						if (event.key !== "Enter" || highlighted.current) return;
+						if (draft.trim() === "") return;
+						event.preventDefault();
+						commit(draft);
+					}}
+					onBlur={() => commit(draft)}
+					className={touch ? "h-11" : ""}
+				/>
+			</SuggestCombobox>
 			{invalid && (
 				<p id={noteId} role="status" className="text-dense text-destructive">
 					{invalid.text} is not an email address. Fix or remove it to save.
@@ -162,23 +174,31 @@ export function CalendarSenderField({
 	disabled = false,
 	touch = false,
 }: CalendarSenderFieldProps) {
+	const options = senders.map((sender) => ({
+		value: sender.accountId,
+		label: sender.email,
+	}));
 	return (
-		<select
-			aria-label={label}
+		<Select
+			items={options}
 			value={value}
 			disabled={disabled}
-			onChange={(event) => onChange(event.target.value)}
-			className={cn(
-				"h-9 w-full rounded-md border border-border bg-muted px-2 text-dense text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60",
-				touch && "h-11",
-			)}
+			onValueChange={(next) => next && onChange(next)}
 		>
-			{senders.map((sender) => (
-				<option key={sender.accountId} value={sender.accountId}>
-					{sender.email}
-				</option>
-			))}
-		</select>
+			<SelectTrigger
+				aria-label={label}
+				className={cn("w-full", touch && "h-11")}
+			>
+				<SelectValue />
+			</SelectTrigger>
+			<SelectContent>
+				{options.map((option) => (
+					<SelectItem key={option.value} value={option.value}>
+						{option.label}
+					</SelectItem>
+				))}
+			</SelectContent>
+		</Select>
 	);
 }
 

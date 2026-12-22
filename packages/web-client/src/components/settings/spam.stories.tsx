@@ -34,11 +34,11 @@ export const Default: Story = {
 export const WarnOnly: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const group = await canvas.findByRole("radiogroup", {
+		const group = await canvas.findByRole("tablist", {
 			name: "Spam label",
 		});
 		await userEvent.click(
-			within(group).getByRole("radio", { name: "Warn only" }),
+			within(group).getByRole("tab", { name: "Warn only" }),
 		);
 		await expect(await canvas.findByText("Saved")).toBeVisible();
 	},
