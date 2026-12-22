@@ -2,7 +2,7 @@
  * Expanded occurrences over a window.
  *
  * The server does the expansion, so nothing here reads an RRULE: a week grid
- * and a day strip draw the same instances because they asked the same question,
+ * and the agenda draw the same instances because they asked the same question,
  * not because they each ran the same maths.
  *
  * The query is keyed by the window rather than by the day the address names, so
@@ -99,7 +99,7 @@ export interface CalendarEventWeeksResult {
  * replaces what is on screen with a refusal. A week per request has no such
  * ceiling — reaching an end adds a key rather than widening one — and because
  * the keys are the grid's own, dropping into the week grid and coming back out
- * draws from what the strip already fetched, and vice versa.
+ * draws from what the agenda already fetched, and vice versa.
  *
  * Windows already held keep their entries while a new one is in flight, so
  * nothing on screen is given up to fetch what is beside it.

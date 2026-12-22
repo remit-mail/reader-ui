@@ -101,6 +101,10 @@ function EventCalendarYearView({
 
   const dayView = DAY_VIEWS.find((v) => settings.views.includes(v))
   const openDay = (day: Date) => {
+    if (settings.onDayClick) {
+      settings.onDayClick(day)
+      return
+    }
     instance.api.goTo(day)
     if (dayView) instance.api.setView(dayView)
   }

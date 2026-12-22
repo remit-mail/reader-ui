@@ -14,7 +14,7 @@
  * "today" is a decision the caller makes once and this module can be tested
  * without one.
  */
-import type { CalendarViewId } from "@remit/ui";
+import { AGENDA_DAYS, type CalendarViewId } from "@remit/ui";
 import { z } from "zod";
 
 /** The zoom ladder, widest first. The union `@remit/ui` already publishes. */
@@ -30,25 +30,6 @@ const calendarViewSchema = z.enum(calendarViews);
 
 /** Where `/calendar` sends a reader who named no zoom of their own. */
 export const DEFAULT_CALENDAR_VIEW: CalendarViewId = "week";
-
-/**
- * The views the grid draws. The year is a named surface that arrives in a later
- * stage, and it says so on screen rather than matching a route that renders
- * nothing.
- */
-const GRID_VIEWS = new Set<CalendarViewId>(["month", "week", "day"]);
-
-export const calendarViewMountsGrid = (view: CalendarViewId): boolean =>
-	GRID_VIEWS.has(view);
-
-/**
- * The one view the strip draws. It is a zoom of the same ladder rather than a
- * different screen: the grid is what a reader drops into for a day that has
- * earned it, and the strip is what they come back out to, with the day and the
- * ticked calendars they left with.
- */
-export const calendarViewMountsAgenda = (view: CalendarViewId): boolean =>
-	view === "agenda";
 
 /** The view a segment names, or `undefined` where it names none. */
 export function parseCalendarView(segment: string): CalendarViewId | undefined {
@@ -110,8 +91,7 @@ export function canonicalCalendarParams(
 /**
  * The day the previous or next screenful starts on. A step is measured in the
  * view's own unit, which is what makes back-and-forward land where the reader
- * came from at every zoom. Agenda steps a week, which is far enough to be worth
- * a press and near enough to stay inside the days it is already holding.
+ * came from at every zoom.
  */
 export function stepCalendarDate(
 	date: string,
@@ -121,7 +101,7 @@ export function stepCalendarDate(
 	const [year, month, day] = date.split("-").map(Number);
 	if (view === "year") return clampedDate(year + direction, month, day);
 	if (view === "month") return clampedDate(year, month + direction, day);
-	const days = view === "day" ? 1 : 7;
+	const days = view === "day" ? 1 : view === "agenda" ? AGENDA_DAYS : 7;
 	const stepped = new Date(Date.UTC(year, month - 1, day + days * direction));
 	return isoDateUtc(stepped);
 }

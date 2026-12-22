@@ -1,30 +1,14 @@
 /**
  * What every calendar surface reads and writes, in one module.
  *
- * The grid, the reading pane and the day strip all ask the same questions, so
+ * The grid, the reading pane and the agenda all ask the same questions, so
  * they ask them through the same hooks: one window is fetched once however many
  * of them are on screen, and a write invalidates what all of them are showing.
  */
 export {
-	type AgendaRange,
+	agendaWindows,
 	busySpansByDate,
-	CAP_WEEKS,
-	datesInRange,
-	extendRangeEnd,
-	extendRangeStart,
-	type FreeLookup,
 	freeStretchesByDate,
-	LEAD_IN,
-	LEAD_OUT,
-	liftRangeCeiling,
-	liftRangeFloor,
-	PAGE,
-	rangeAround,
-	rangeAtCeiling,
-	rangeAtFloor,
-	rangeCovering,
-	weekKeyOf,
-	weekWindowsOver,
 } from "./agenda-window";
 export {
 	attendeesOfDraft,
@@ -70,6 +54,7 @@ export {
 	acceptEditedInputFromDrafts,
 	draftFromSuggestion,
 } from "./suggestion-draft";
+export { type AgendaFreeTime, useAgendaFreeTime } from "./useAgendaFreeTime";
 export {
 	type CalendarCollectionOutcome,
 	type CalendarCollectionWrites,

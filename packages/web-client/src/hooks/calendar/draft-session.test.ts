@@ -3,7 +3,6 @@ import { describe, it } from "node:test";
 import type { CalendarSlotPick } from "@remit/ui";
 import {
 	type DraftSession,
-	drawnRange,
 	escapeTarget,
 	IDLE,
 	draftSessionReducer as reduce,
@@ -24,7 +23,7 @@ const afternoon = range("14:00", "15:00");
 const opened = (): DraftSession =>
 	reduce(IDLE, {
 		type: "gesture",
-		gesture: { type: "drag-end", range: morning },
+		gesture: { type: "range", range: morning },
 		layers: none,
 	});
 
@@ -37,28 +36,11 @@ const typed = (): DraftSession => {
 	});
 };
 
-describe("a drag", () => {
-	it("draws the range while it moves and opens quick-create on release", () => {
-		const dragging = reduce(IDLE, {
-			type: "gesture",
-			gesture: { type: "drag", range: morning },
-			layers: none,
-		});
-		assert.deepEqual(drawnRange(dragging), morning);
+describe("a dragged range", () => {
+	it("opens quick-create on it", () => {
 		const session = opened();
 		assert.equal(session.mode, "quick");
-		assert.deepEqual(drawnRange(session), morning);
-	});
-
-	it("is cancelled by Esc, which opens nothing", () => {
-		const dragging = reduce(IDLE, {
-			type: "gesture",
-			gesture: { type: "drag", range: morning },
-			layers: none,
-		});
-		assert.equal(escapeTarget(dragging, none), "drag");
-		const cancelled = reduce(dragging, { type: "escape", layers: none });
-		assert.deepEqual(cancelled, IDLE);
+		assert.deepEqual(session.mode === "quick" && session.draft.range, morning);
 	});
 });
 
@@ -66,7 +48,7 @@ describe("a new selection while quick-create is open", () => {
 	it("moves the draft and keeps every typed field", () => {
 		const moved = reduce(typed(), {
 			type: "gesture",
-			gesture: { type: "drag-end", range: afternoon },
+			gesture: { type: "range", range: afternoon },
 			layers: none,
 		});
 		assert.equal(moved.mode, "quick");
@@ -81,13 +63,13 @@ describe("dismissing quick-create", () => {
 	it("removes popup and range on a click on the grid, and that click starts no range", () => {
 		const dismissed = reduce(typed(), {
 			type: "gesture",
-			gesture: { type: "click", range: afternoon, origin: null },
+			gesture: { type: "click", range: afternoon },
 			layers: none,
 		});
 		assert.deepEqual(dismissed, IDLE);
 		const next = reduce(dismissed, {
 			type: "gesture",
-			gesture: { type: "click", range: afternoon, origin: null },
+			gesture: { type: "click", range: afternoon },
 			layers: none,
 		});
 		assert.equal(next.mode, "quick");
@@ -146,7 +128,7 @@ describe("the advanced sidebar", () => {
 		const session = expanded();
 		const clicked = reduce(session, {
 			type: "gesture",
-			gesture: { type: "click", range: afternoon, origin: null },
+			gesture: { type: "click", range: afternoon },
 			layers: withSidebar,
 		});
 		assert.deepEqual(clicked, session);
@@ -156,25 +138,18 @@ describe("the advanced sidebar", () => {
 	it("moves its draft on a new drag", () => {
 		const moved = reduce(expanded(), {
 			type: "gesture",
-			gesture: { type: "drag-end", range: afternoon },
+			gesture: { type: "range", range: afternoon },
 			layers: withSidebar,
 		});
-		assert.deepEqual(drawnRange(moved), afternoon);
+		assert.deepEqual(moved.mode === "sidebar" && moved.draft.range, afternoon);
 	});
 });
 
 describe("Esc", () => {
 	it("closes only the top layer, in order", () => {
 		const all: SessionLayers = { eventPopup: true, sidebar: true, nav: true };
-		const dragging = reduce(opened(), {
-			type: "gesture",
-			gesture: { type: "drag", range: afternoon },
-			layers: none,
-		});
-		assert.equal(escapeTarget(dragging, all), "drag");
-		const afterDrag = reduce(dragging, { type: "escape", layers: all });
-		assert.equal(escapeTarget(afterDrag, all), "popup");
-		const afterPopup = reduce(afterDrag, { type: "escape", layers: all });
+		assert.equal(escapeTarget(opened(), all), "popup");
+		const afterPopup = reduce(opened(), { type: "escape", layers: all });
 		assert.deepEqual(afterPopup, IDLE);
 		assert.equal(escapeTarget(IDLE, all), "event-popup");
 		assert.equal(escapeTarget(IDLE, { ...all, eventPopup: false }), "sidebar");

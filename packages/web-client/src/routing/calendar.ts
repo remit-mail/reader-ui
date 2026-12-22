@@ -149,12 +149,6 @@ export interface CalendarNavigation {
 	goToDate: (date: string) => void;
 	/** The calendars to draw; every one of them clears the query. */
 	setCalendarIds: (calendarIds: readonly string[]) => void;
-	/**
-	 * The day the strip has scrolled to, written by `replace`. Scrolling is not
-	 * somewhere the reader went — Back belongs to the screen they arrived from,
-	 * not to every row they passed on the way down.
-	 */
-	setAnchorDate: (date: string) => void;
 	/** Out of the list and into the grid for one day. */
 	zoomToDay: (date: string) => void;
 	dayHref: (date: string) => string;
@@ -232,17 +226,6 @@ export function useCalendarNavigation(): CalendarNavigation {
 					hash: true,
 					replace: true,
 				}),
-			setAnchorDate: (next: string) => {
-				// An open popup is a child of the view; rewriting the day under
-				// it would close it, so the strip waits until it is gone.
-				if (popupOpen) return;
-				navigate({
-					to: VIEW_ROUTE,
-					params: { view, date: next },
-					search: true,
-					replace: true,
-				});
-			},
 			zoomToDay: (next: string) => navigate({ href: dayHref(next) }),
 			dayHref,
 			openEvent: (calendarObjectId: string, recurrenceId?: string) =>
