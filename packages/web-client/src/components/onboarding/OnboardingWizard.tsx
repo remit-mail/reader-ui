@@ -98,8 +98,8 @@ const STEPS: Record<StepId, WizardStep> = {
 	welcome: { title: "Welcome", description: "What Remit does." },
 	connector: { title: "Connector", description: "Choose a sign-in method." },
 	"microsoft-email": {
-		title: "Microsoft",
-		description: "Sign in with Microsoft.",
+		title: "Microsoft sign-in",
+		description: "Choose what Microsoft shares.",
 	},
 	"microsoft-granted": {
 		title: "Access",
@@ -402,7 +402,7 @@ export function StepMicrosoftEmail({
 			title={
 				refusal?.reconnect && refusal.email
 					? `Reconnect ${refusal.email}`
-					: "Sign in with Microsoft"
+					: "Microsoft sign-in"
 			}
 			subtitle="Microsoft is asked for the mail and calendar access you pick here."
 			actions={

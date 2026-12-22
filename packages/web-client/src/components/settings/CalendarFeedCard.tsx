@@ -183,7 +183,7 @@ export function CalendarFeedCard({
 		// Named region: the settings page draws one of these per calendar, and every
 		// control in them is worded identically, so the calendar's name is the only
 		// thing telling two cards apart.
-		<Card className="max-w-xl" role="region" aria-labelledby={titleId}>
+		<Card role="region" aria-labelledby={titleId}>
 			<CardHeader>
 				<CardTitle>
 					<h3 id={titleId}>{calendarName}</h3>

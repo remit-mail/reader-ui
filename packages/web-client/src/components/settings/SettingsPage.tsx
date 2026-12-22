@@ -9,8 +9,6 @@ export interface SettingsPageProps {
 	description?: string;
 	/** What the page's (i) button opens. */
 	help?: ReactNode;
-	/** The page scrolls itself. */
-	flush?: boolean;
 	children: ReactNode;
 }
 

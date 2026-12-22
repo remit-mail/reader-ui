@@ -957,6 +957,7 @@ export {
 	CardHeader,
 	CardTitle,
 } from "./components/ui/card.js";
+export { CardTable } from "./components/ui/card-table.js";
 export { ConfirmAction } from "./components/ui/confirm-action.js";
 export {
 	DropdownMenu,
@@ -974,6 +975,14 @@ export {
 	PopoverContent,
 	PopoverTrigger,
 } from "./components/ui/popover.js";
+export {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "./components/ui/table.js";
 export {
 	CheckRow,
 	type CheckRowProps,

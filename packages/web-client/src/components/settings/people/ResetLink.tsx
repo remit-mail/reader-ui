@@ -33,7 +33,7 @@ export function ResetLink({ email, resetUrl, onDone }: ResetLinkProps) {
 	return (
 		<section
 			aria-label={`Reset link for ${email}`}
-			className="max-w-xl space-y-4 rounded-lg bg-card p-4 text-dense text-muted-foreground shadow-soft"
+			className="space-y-4 rounded-lg bg-card p-4 text-dense text-muted-foreground shadow-soft"
 		>
 			<h2
 				ref={headingRef}

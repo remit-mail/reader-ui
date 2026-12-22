@@ -12,9 +12,17 @@ import type {
 import {
 	Banner,
 	Button,
+	CardTable,
+	cn,
 	DropdownMenuItem,
 	DropdownMenuSeparator,
 	OverflowMenu,
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
 } from "@remit/ui";
 import { Ellipsis } from "@remit/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -132,73 +140,61 @@ function PeopleTable({
 }) {
 	const now = new Date();
 	return (
-		<div className="relative overflow-x-auto rounded-md border border-border bg-card">
-			<table className="w-full text-left text-dense">
-				<thead className="border-b border-border text-xs text-muted-foreground">
-					<tr>
-						<th scope="col" className="px-3 py-2 font-medium">
-							Email
-						</th>
-						<th scope="col" className="px-3 py-2 font-medium">
-							Created
-						</th>
-						<th scope="col" className="px-3 py-2 font-medium">
-							Last sign-in
-						</th>
-						<th scope="col" className="px-3 py-2 font-medium">
-							Sessions
-						</th>
-						<th scope="col" className="px-3 py-2 font-medium">
-							Status
-						</th>
-						<th scope="col" className="w-12 px-1 py-2">
+		<CardTable>
+			<Table>
+				<TableHeader>
+					<TableRow>
+						<TableHead>Email</TableHead>
+						<TableHead>Created</TableHead>
+						<TableHead>Last sign-in</TableHead>
+						<TableHead>Sessions</TableHead>
+						<TableHead>Status</TableHead>
+						<TableHead>
 							<span className="sr-only">Actions</span>
-						</th>
-					</tr>
-				</thead>
-				<tbody>
+						</TableHead>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
 					{people.map((person) => (
-						<tr
-							key={person.userId}
-							className="border-b border-border last:border-b-0"
-						>
-							<td className="px-3 py-1 text-foreground">
-								{person.email}
-								{person.isCaller && (
-									<span className="text-muted-foreground"> (you)</span>
-								)}
-							</td>
-							<td className="px-3 py-1 text-muted-foreground">
+						<TableRow key={person.userId}>
+							<TableCell data-label="Email" data-phone="primary">
+								<span>
+									{person.email}
+									{person.isCaller && (
+										<span className="text-muted-foreground"> (you)</span>
+									)}
+								</span>
+							</TableCell>
+							<TableCell data-label="Created">
 								{formatPersonDate(person.createdAt, now)}
-							</td>
-							<td className="px-3 py-1 text-muted-foreground">
+							</TableCell>
+							<TableCell data-label="Last sign-in">
 								{formatPersonDate(person.lastSignInAt, now)}
-							</td>
-							<td className="px-3 py-1 tabular-nums text-muted-foreground">
+							</TableCell>
+							<TableCell data-label="Sessions" className="tabular-nums">
 								{person.sessionCount}
-							</td>
-							<td
-								className={
-									person.status === "Disabled"
-										? "px-3 py-1 text-destructive"
-										: "px-3 py-1 text-muted-foreground"
-								}
+							</TableCell>
+							<TableCell
+								data-label="Status"
+								className={cn(
+									person.status === "Disabled" && "text-destructive",
+								)}
 							>
 								{person.status}
-							</td>
-							<td className="px-1 py-1">
+							</TableCell>
+							<TableCell data-label="Actions" data-phone="summary">
 								<PersonMenu
 									person={person}
 									busy={busy}
 									linkShown={linkShown}
 									onPick={(action) => onPick(action, person)}
 								/>
-							</td>
-						</tr>
+							</TableCell>
+						</TableRow>
 					))}
-				</tbody>
-			</table>
-		</div>
+				</TableBody>
+			</Table>
+		</CardTable>
 	);
 }
 

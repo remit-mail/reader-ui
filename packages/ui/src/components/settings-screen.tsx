@@ -22,8 +22,6 @@ export interface SettingsLayoutProps {
 	children: ReactNode;
 	/** What the page's (i) button opens beside it. */
 	help?: ReactNode;
-	/** The page scrolls itself, such as a long list under its own filter. */
-	flush?: boolean;
 	onSelect: (id: string) => void;
 	onBackToMail: () => void;
 }
@@ -40,7 +38,6 @@ export function SettingsLayout({
 	description,
 	children,
 	help,
-	flush,
 	onSelect,
 	onBackToMail,
 }: SettingsLayoutProps) {
@@ -107,35 +104,33 @@ export function SettingsLayout({
 						<Menu />
 					</Button>
 					<div className="min-w-0 pl-1 desktop:pl-0">
-						<h1 className="truncate font-title desktop:text-xl">{title}</h1>
+						<div className="flex items-center gap-1">
+							<h1 className="truncate font-title desktop:text-xl">{title}</h1>
+							{help && (
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									onClick={() => setHelpOpen(true)}
+									aria-label={`About ${title}`}
+									aria-haspopup="dialog"
+								>
+									<Info />
+								</Button>
+							)}
+						</div>
 						{description && (
 							<p className="hidden text-sm text-muted-foreground desktop:block">
 								{description}
 							</p>
 						)}
 					</div>
-					{help && (
-						<Button
-							variant="ghost"
-							size="icon-sm"
-							onClick={() => setHelpOpen(true)}
-							aria-label={`About ${title}`}
-							aria-haspopup="dialog"
-						>
-							<Info />
-						</Button>
-					)}
 				</header>
 
-				{flush ? (
-					<div className="flex min-h-0 flex-1 flex-col">{children}</div>
-				) : (
-					<div className="min-h-0 flex-1 overflow-y-auto">
-						<div className="flex max-w-2xl flex-col gap-6 px-4 py-4 pb-10 desktop:box-content desktop:px-8">
-							{children}
-						</div>
+				<div className="min-h-0 flex-1 overflow-y-auto">
+					<div className="flex max-w-2xl flex-col gap-6 px-4 py-4 pb-10 desktop:box-content desktop:px-8">
+						{children}
 					</div>
-				)}
+				</div>
 			</main>
 
 			<SidePanel

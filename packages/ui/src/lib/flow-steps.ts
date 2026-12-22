@@ -14,7 +14,7 @@ export const stepsAround = (
 		if (index > activeStep) {
 			return {
 				...step,
-				blockedReason: `Finish “${steps[activeStep].title}” first.`,
+				blockedReason: `Finish step ${activeStep + 1} first.`,
 			};
 		}
 		if (index < activeStep && acted) {

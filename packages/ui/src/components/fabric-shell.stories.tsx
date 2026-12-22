@@ -159,7 +159,7 @@ const LongStepDemo = () => (
 				{
 					title: "Folders",
 					description: "Folders the mail server still has to make.",
-					blockedReason: "Finish “Review” first.",
+					blockedReason: "Finish step 2 first.",
 				},
 			]}
 			activeStep={1}

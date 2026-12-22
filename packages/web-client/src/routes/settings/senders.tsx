@@ -387,56 +387,47 @@ function SendersSettings() {
 			activeId="senders"
 			title="Senders & Rules"
 			description="Per-sender preferences — set with one key from any message, managed here."
-			flush
 			help={sendersHelp}
 		>
-			<div className="flex min-h-0 flex-1 flex-col desktop:flex-row">
-				<SenderGroupSwitch<SenderGroup>
-					active={group}
-					onSelect={(g) => {
-						setGroup(g);
-						setQuery("");
-					}}
-					options={SENDER_GROUPS.map((g) => ({
-						id: g,
-						label: groupLabels[g],
-						count: groupCounts[g],
-					}))}
+			<SenderGroupSwitch<SenderGroup>
+				active={group}
+				onSelect={(g) => {
+					setGroup(g);
+					setQuery("");
+				}}
+				options={SENDER_GROUPS.map((g) => ({
+					id: g,
+					label: groupLabels[g],
+					count: groupCounts[g],
+				}))}
+			/>
+
+			<Input
+				icon={<Search className="size-4" />}
+				placeholder={`Filter ${groupLabels[group].toLowerCase()} by name or address`}
+				value={query}
+				onChange={(e) => setQuery(e.target.value)}
+			/>
+
+			<div className="divide-y divide-border overflow-hidden rounded-lg bg-card shadow-soft">
+				<SearchGroupPane
+					group={group}
+					query={query}
+					onCount={handleSearchCount}
 				/>
-
-				{/* Dense filterable sender table */}
-				<div className="flex min-w-0 flex-1 flex-col">
-					<div className="border-b border-border px-3 py-2">
-						<Input
-							icon={<Search className="size-4" />}
-							placeholder={`Filter ${groupLabels[group].toLowerCase()} by name or address`}
-							className="h-8 max-w-sm"
-							value={query}
-							onChange={(e) => setQuery(e.target.value)}
-						/>
-					</div>
-
-					<div className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
-						<SearchGroupPane
-							group={group}
-							query={query}
-							onCount={handleSearchCount}
-						/>
-						{group === "vip" && <VipGroupPane query={query} />}
-					</div>
-
-					<footer className="flex items-center justify-between border-t border-border px-3 py-1 text-xs text-faint">
-						<span>
-							{total != null
-								? `${matched} of ${total} flagged senders`
-								: `${matched} flagged senders`}
-						</span>
-						<span>
-							<Kbd>j</Kbd> <Kbd>k</Kbd> navigate · <Kbd>⌫</Kbd> remove flag
-						</span>
-					</footer>
-				</div>
+				{group === "vip" && <VipGroupPane query={query} />}
 			</div>
+
+			<footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+				<span>
+					{total != null
+						? `${matched} of ${total} flagged senders`
+						: `${matched} flagged senders`}
+				</span>
+				<span>
+					<Kbd>j</Kbd> <Kbd>k</Kbd> navigate · <Kbd>⌫</Kbd> remove flag
+				</span>
+			</footer>
 		</SettingsPage>
 	);
 }

@@ -116,8 +116,10 @@ export function Wizard({
           aria-haspopup="dialog"
           onClick={() => setStepsOpen(true)}
         >
-          Step {activeStep + 1} of {steps.length}
-          <span className="sr-only"> · {step.title}</span>
+          <span>
+            Step {activeStep + 1} of {steps.length}
+            <span className="sr-only"> · {step.title}</span>
+          </span>
           {steps.some(failed) && <AlertCircleIcon className="text-destructive" aria-label="Some steps have errors" />}
         </Button>
         {onExit && (

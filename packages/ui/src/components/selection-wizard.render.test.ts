@@ -727,7 +727,7 @@ describe("SelectionWizard", () => {
 		const html = renderToString(
 			createElement(SelectionWizard, wizardProps({ steps, step: "folder" })),
 		);
-		assert.match(text(html), /Step 3 of 5 · Folder/);
+		assert.match(text(html), /Step 3 of 5<span class="sr-only"> · Folder/);
 	});
 
 	it("leaves the wizard on Back from the opening step, and rewinds from a later one", () => {

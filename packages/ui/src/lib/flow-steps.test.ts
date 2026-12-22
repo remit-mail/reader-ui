@@ -16,7 +16,7 @@ describe("stepsAround", () => {
 		assert.deepEqual(reasons(1), [
 			undefined,
 			undefined,
-			"Finish “Review” first.",
+			"Finish step 2 first.",
 		]);
 	});
 
