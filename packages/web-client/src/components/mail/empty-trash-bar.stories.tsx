@@ -54,12 +54,12 @@ const base = {
 	trashFolderLabel: "Deleted Items",
 	onEmpty: noop,
 	onRepair: noop,
-	children: <TrashList />,
 };
 
 const Frame = ({ children }: { children: React.ReactNode }) => (
 	<div className="h-[520px] w-full max-w-2xl overflow-hidden border border-border bg-background">
 		{children}
+		<TrashList />
 	</div>
 );
 

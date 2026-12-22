@@ -26,7 +26,6 @@ const propsFor = (
 	isEmptying: false,
 	onEmpty: noop,
 	onRepair: noop,
-	children: createElement("div", { id: "list" }, "list"),
 	...overrides,
 });
 
@@ -47,13 +46,11 @@ describe("EmptyTrashBar", () => {
 	it("offers the verb when the open Trash folder holds mail", () => {
 		const html = render({});
 		assert.match(text(html), /Empty Trash/);
-		assert.match(html, /id="list"/);
 	});
 
-	it("offers nothing over an empty folder, and still renders the list", () => {
+	it("offers nothing over an empty folder", () => {
 		const html = render({ messageCount: 0 });
 		assert.doesNotMatch(text(html), /Empty Trash/);
-		assert.match(html, /id="list"/);
 	});
 
 	it("disables the button while the empty is in flight", () => {

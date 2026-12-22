@@ -6,7 +6,6 @@ import {
 	ConfirmAction,
 } from "@remit/ui";
 import { Trash, TriangleAlert } from "@remit/ui/icons";
-import type { ReactNode } from "react";
 import { deleteConfirmationCopy, formatNumber } from "../../lib/format";
 import type { FolderRoleRefusalReason } from "../ui/folder-role-refusal";
 
@@ -87,7 +86,6 @@ export interface EmptyTrashBarProps extends EmptyTrashRefusalContext {
 	onEmpty: () => void;
 	/** Opens the appointment prompt for the standing refusal. */
 	onRepair: () => void;
-	children: ReactNode;
 }
 
 /**
@@ -106,7 +104,6 @@ export function EmptyTrashBar({
 	staleFolderLabel,
 	onEmpty,
 	onRepair,
-	children,
 }: EmptyTrashBarProps) {
 	// The folder is emptied and nothing was refused: there is no verb left to
 	// offer. A standing refusal or a report of what went outlives the rows,
@@ -116,7 +113,7 @@ export function EmptyTrashBar({
 		refusalReason === undefined &&
 		deletedCount === undefined
 	)
-		return <>{children}</>;
+		return null;
 
 	const refusal = refusalReason
 		? emptyTrashRefusalCopy(refusalReason, {
@@ -127,46 +124,43 @@ export function EmptyTrashBar({
 	const confirm = emptyTrashConfirmCopy(messageCount);
 
 	return (
-		<div className="relative flex h-full min-h-0 flex-col">
-			<div className="shrink-0 px-3 pt-2">
-				<div className="flex flex-col gap-2 rounded-md border border-border px-3 py-2">
-					<div className="flex flex-wrap items-center justify-end gap-2">
-						{deletedCount !== undefined && (
-							<p className="mr-auto text-xs text-faint" role="status">
-								{`${quantified(deletedCount)} erased from the mail server.`}
-							</p>
-						)}
-						{isEmptying || messageCount < 1 ? (
-							<Button variant="ghost" size="sm" disabled aria-busy={isEmptying}>
-								<Trash aria-hidden />
-								{isEmptying ? "Emptying…" : confirm.confirmLabel}
-							</Button>
-						) : (
-							<ConfirmAction
-								label={confirm.confirmLabel}
-								icon={<Trash aria-hidden />}
-								description={`${confirm.title} ${confirm.description}`}
-								confirmLabel={confirm.confirmLabel}
-								destructive
-								onConfirm={onEmpty}
-							/>
-						)}
-					</div>
-					{refusal && (
-						<Alert className="*:[svg]:text-warning">
-							<TriangleAlert aria-hidden="true" />
-							<AlertTitle>{refusal.headline}</AlertTitle>
-							<AlertDescription>
-								<div>{refusal.body}</div>
-								<Button size="sm" className="mt-2" onClick={onRepair}>
-									{refusal.actionLabel}
-								</Button>
-							</AlertDescription>
-						</Alert>
+		<div className="shrink-0 px-3 pt-2">
+			<div className="flex flex-col gap-2 rounded-md border border-border px-3 py-2">
+				<div className="flex flex-wrap items-center justify-end gap-2">
+					{deletedCount !== undefined && (
+						<p className="mr-auto text-xs text-faint" role="status">
+							{`${quantified(deletedCount)} erased from the mail server.`}
+						</p>
+					)}
+					{isEmptying || messageCount < 1 ? (
+						<Button variant="ghost" size="sm" disabled aria-busy={isEmptying}>
+							<Trash aria-hidden />
+							{isEmptying ? "Emptying…" : confirm.confirmLabel}
+						</Button>
+					) : (
+						<ConfirmAction
+							label={confirm.confirmLabel}
+							icon={<Trash aria-hidden />}
+							description={`${confirm.title} ${confirm.description}`}
+							confirmLabel={confirm.confirmLabel}
+							destructive
+							onConfirm={onEmpty}
+						/>
 					)}
 				</div>
+				{refusal && (
+					<Alert className="*:[svg]:text-warning">
+						<TriangleAlert aria-hidden="true" />
+						<AlertTitle>{refusal.headline}</AlertTitle>
+						<AlertDescription>
+							<div>{refusal.body}</div>
+							<Button size="sm" className="mt-2" onClick={onRepair}>
+								{refusal.actionLabel}
+							</Button>
+						</AlertDescription>
+					</Alert>
+				)}
 			</div>
-			<div className="min-h-0 flex-1">{children}</div>
 		</div>
 	);
 }
