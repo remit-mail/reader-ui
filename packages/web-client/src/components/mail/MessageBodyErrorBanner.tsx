@@ -43,7 +43,7 @@ export const MessageBodyErrorBanner = ({
 					<button
 						type="button"
 						onClick={onRetry}
-						className="text-sm font-medium text-accent hover:underline"
+						className="text-sm font-medium text-primary hover:underline"
 					>
 						Retry
 					</button>

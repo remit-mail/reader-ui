@@ -72,7 +72,7 @@ function MintedAddress({
 	};
 
 	return (
-		<div className="mt-3 space-y-2 rounded-sm border border-accent-2/40 bg-accent-2/10 px-3 py-2.5">
+		<div className="mt-3 space-y-2 rounded-sm border border-link/40 bg-link/10 px-3 py-2.5">
 			<p className="text-sm font-medium text-fg">
 				Subscribe with this address. It is shown once and cannot be read back.
 			</p>

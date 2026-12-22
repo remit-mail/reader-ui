@@ -84,7 +84,7 @@ const STATUS_CONFIG: Record<
 	sending: {
 		icon: LoaderCircle,
 		label: "Sending…",
-		className: "text-accent-2",
+		className: "text-link",
 	},
 	sent: {
 		icon: CircleCheckBig,

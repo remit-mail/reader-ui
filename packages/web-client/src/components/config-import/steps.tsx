@@ -138,7 +138,7 @@ export function StepChooseFile({
 					onDrop={handleDrop}
 					className={
 						dragging
-							? "flex flex-col items-center gap-3 rounded-sm border-2 border-dashed border-accent bg-accent-soft px-4 py-9 text-center"
+							? "flex flex-col items-center gap-3 rounded-sm border-2 border-dashed border-primary tint [--c:var(--fabric-primary)] px-4 py-9 text-center"
 							: "flex flex-col items-center gap-3 rounded-sm border-2 border-dashed border-line px-4 py-9 text-center"
 					}
 				>

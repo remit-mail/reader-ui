@@ -617,7 +617,7 @@ export const AccountFormPanel = ({
 										href={selectedPreset.passwordHelp.url}
 										target="_blank"
 										rel="noopener noreferrer"
-										className="text-accent hover:underline"
+										className="text-primary hover:underline"
 									>
 										Get an app password
 									</a>

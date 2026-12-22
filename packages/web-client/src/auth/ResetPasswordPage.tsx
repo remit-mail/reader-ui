@@ -152,7 +152,7 @@ export function ResetPasswordPage({ token, onDone }: ResetPasswordPageProps) {
 							href={resetReportHref(problem.message)}
 							target="_blank"
 							rel="noreferrer"
-							className="mt-1 inline-block font-medium text-accent hover:underline"
+							className="mt-1 inline-block font-medium text-primary hover:underline"
 						>
 							Report an issue
 						</a>

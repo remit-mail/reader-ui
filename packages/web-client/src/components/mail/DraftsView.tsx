@@ -118,7 +118,7 @@ const ImapDraftRow = ({ row, isSelected, onOpen }: ImapDraftRowProps) => {
 			className={cn("group", comfortableRowClass({ active: isSelected }))}
 		>
 			{unread && (
-				<span className="absolute left-1.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-accent" />
+				<span className="absolute left-1.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-primary" />
 			)}
 			<Avatar name={row.fromName} email={row.fromEmail} size="sm" />
 			<ComfortableRowTextContent thread={row} />

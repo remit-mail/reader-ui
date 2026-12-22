@@ -31,7 +31,7 @@ export function FilterActionError({
 				href={reportHref(formatErrorMessage(error))}
 				target="_blank"
 				rel="noreferrer"
-				className="text-xs text-accent hover:underline"
+				className="text-xs text-primary hover:underline"
 			>
 				Report an issue
 			</a>

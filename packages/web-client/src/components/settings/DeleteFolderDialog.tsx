@@ -166,7 +166,7 @@ export function DeleteFolderDialog({
 		if (phase === "moving") {
 			return (
 				<div className="flex flex-col items-center gap-3 px-5 py-10 text-center">
-					<LoaderCircle className="size-8 animate-spin text-accent-2" />
+					<LoaderCircle className="size-8 animate-spin text-link" />
 					<p className="text-sm font-medium text-fg">Moving emails…</p>
 					<p className="text-xs text-fg-muted" role="status" aria-live="polite">
 						{progress ? moveProgressLabel(progress) : "Moved 0 of 0"}
@@ -178,7 +178,7 @@ export function DeleteFolderDialog({
 		if (phase === "checking") {
 			return (
 				<div className="flex flex-col items-center gap-3 px-5 py-10 text-center">
-					<LoaderCircle className="size-8 animate-spin text-accent-2" />
+					<LoaderCircle className="size-8 animate-spin text-link" />
 					<p className="text-sm font-medium text-fg">
 						Checking the folder on the mail server…
 					</p>
@@ -192,7 +192,7 @@ export function DeleteFolderDialog({
 		if (phase === "deleting" || phase === "done") {
 			return (
 				<div className="flex flex-col items-center gap-3 px-5 py-10 text-center">
-					<LoaderCircle className="size-8 animate-spin text-accent-2" />
+					<LoaderCircle className="size-8 animate-spin text-link" />
 					<p className="text-sm font-medium text-fg">Deleting folder…</p>
 				</div>
 			);
@@ -256,7 +256,7 @@ export function DeleteFolderDialog({
 								onClick={() => setStage("pick-destination")}
 								className="flex w-full items-center gap-3 rounded-sm border border-line px-3 py-2.5 text-left hover:bg-surface-raised"
 							>
-								<FolderInput className="size-4 shrink-0 text-accent-2" />
+								<FolderInput className="size-4 shrink-0 text-link" />
 								<span className="flex-1">
 									<span className="block text-sm font-medium text-fg">
 										Move them to another folder

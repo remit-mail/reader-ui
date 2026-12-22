@@ -265,7 +265,7 @@ const ExpandedCard = ({
 								{isUnread && (
 									// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on decorative indicator provides useful context for assistive tech
 									<span
-										className="size-1.5 rounded-full bg-accent"
+										className="size-1.5 rounded-full bg-primary"
 										aria-label="Unread"
 									/>
 								)}

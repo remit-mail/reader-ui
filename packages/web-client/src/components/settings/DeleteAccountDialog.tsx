@@ -117,7 +117,7 @@ function DeleteAccountDialogView({
 								type="button"
 								onClick={() => exportMutation.mutate({})}
 								aria-busy={exportMutation.isPending}
-								className="inline-flex items-center gap-1.5 font-medium text-accent hover:underline"
+								className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline"
 							>
 								<Download className="size-3.5" />
 								{exportMutation.isPending

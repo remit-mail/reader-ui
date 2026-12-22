@@ -624,7 +624,7 @@ function DeadEnd({
 			<Banner tone="danger">{children}</Banner>
 			<button
 				type="button"
-				className="mt-3 text-sm text-accent underline"
+				className="mt-3 text-sm text-primary underline"
 				onClick={onBack}
 			>
 				{label}

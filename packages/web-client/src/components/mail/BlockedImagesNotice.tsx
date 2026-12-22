@@ -43,7 +43,7 @@ export const BlockedImagesNotice = ({
 				<button
 					type="button"
 					onClick={onLoadOnce}
-					className="text-accent hover:underline"
+					className="text-primary hover:underline"
 				>
 					Load once
 				</button>
@@ -52,7 +52,7 @@ export const BlockedImagesNotice = ({
 						type="button"
 						onClick={onAlwaysTrust}
 						aria-busy={isTrustPending}
-						className="text-accent hover:underline aria-busy:opacity-50"
+						className="text-primary hover:underline aria-busy:opacity-50"
 					>
 						{isTrustPending ? "Trusting…" : "Always trust"}
 					</button>

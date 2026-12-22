@@ -196,8 +196,8 @@ export function StepWelcome({
 			}
 		>
 			<div className="flex flex-col items-start py-5">
-				<span className="flex size-14 items-center justify-center rounded-md bg-accent-soft">
-					<Mail className="size-7 text-accent" />
+				<span className="flex size-14 items-center justify-center rounded-md tint [--c:var(--fabric-primary)]">
+					<Mail className="size-7 text-primary" />
 				</span>
 				<p className="mt-5 max-w-sm text-sm leading-relaxed text-fg-muted">
 					Remit syncs your existing mailboxes and tells you who is really
@@ -570,7 +570,7 @@ export function StepMicrosoftGranted({
 				}
 			>
 				<div className="flex items-center gap-2 py-4 text-sm text-fg-muted">
-					<LoaderCircle className="size-4 animate-spin text-accent" />
+					<LoaderCircle className="size-4 animate-spin text-primary" />
 					Loading the account…
 				</div>
 			</WizardShell>
@@ -779,7 +779,7 @@ function StepAddress({
 				</div>
 				{discovering && (
 					<div className="mt-3 flex items-center gap-2 text-xs text-fg-muted">
-						<LoaderCircle className="size-3.5 animate-spin text-accent" />
+						<LoaderCircle className="size-3.5 animate-spin text-primary" />
 						{statusMsg}
 					</div>
 				)}
@@ -921,7 +921,7 @@ export function StepServers({
 									Server settings are pre-filled for {preset.label} and locked.{" "}
 									<button
 										type="button"
-										className="text-accent underline"
+										className="text-primary underline"
 										onClick={() => setAdvanced(true)}
 									>
 										Advanced
@@ -978,7 +978,7 @@ export function StepServers({
 								href={appPasswordUrl}
 								target="_blank"
 								rel="noopener noreferrer"
-								className="text-accent underline"
+								className="text-primary underline"
 							>
 								Get an app password
 							</a>
@@ -1223,7 +1223,7 @@ function StepSync({
 		>
 			{createMutation.isPending ? (
 				<div className="flex items-center gap-2 py-4 text-sm text-fg-muted">
-					<LoaderCircle className="size-4 animate-spin text-accent" />
+					<LoaderCircle className="size-4 animate-spin text-primary" />
 					Creating your account…
 				</div>
 			) : (
@@ -1239,7 +1239,7 @@ function StepSync({
 							</div>
 							<div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-sunken">
 								<div
-									className="h-full rounded-full bg-accent transition-all duration-500"
+									className="h-full rounded-full bg-primary transition-all duration-500"
 									style={{ width: `${Math.max(2, inboxProgress * 100)}%` }}
 								/>
 							</div>

@@ -68,7 +68,7 @@ export function AccountServicesCard({
 						href={reportHref(refusal)}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="mt-1 inline-block font-medium text-accent hover:underline"
+						className="mt-1 inline-block font-medium text-primary hover:underline"
 					>
 						Report an issue
 					</a>

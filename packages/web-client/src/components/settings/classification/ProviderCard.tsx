@@ -90,7 +90,7 @@ function TestOutcome({
 					<button
 						type="button"
 						onClick={() => onFix(field)}
-						className="inline-flex min-h-11 items-center font-medium text-accent hover:underline"
+						className="inline-flex min-h-11 items-center font-medium text-primary hover:underline"
 					>
 						{FIELD_FIX_LABEL[field]}
 					</button>

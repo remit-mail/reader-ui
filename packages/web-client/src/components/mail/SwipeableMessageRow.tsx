@@ -20,7 +20,7 @@ interface SwipeableMessageRowProps {
 	mailboxId: string;
 	junkMailboxIds: ReadonlySet<string>;
 	isSelected: boolean;
-	/** Roving keyboard focus cursor — renders the left accent rail (#429). */
+	/** Roving keyboard focus cursor — renders the left primary rail (#429). */
 	isFocused?: boolean;
 	/** The one row in the tab order (roving tabindex). */
 	isTabStop?: boolean;

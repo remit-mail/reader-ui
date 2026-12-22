@@ -194,7 +194,7 @@ function ReclassifyDialog({
 							type="button"
 							onClick={() => onSelect(cat)}
 							className={`flex min-h-11 items-center justify-between rounded px-3 text-left text-sm transition-colors hover:bg-surface-raised ${
-								cat === current ? "font-semibold text-accent" : "text-fg"
+								cat === current ? "font-semibold text-primary" : "text-fg"
 							}`}
 						>
 							{categoryLabels[cat]}

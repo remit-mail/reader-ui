@@ -246,7 +246,7 @@ export function FilterEditor({
 function SavingState() {
 	return (
 		<div className="flex flex-col items-center gap-3 px-5 py-10 text-center">
-			<LoaderCircle className="size-8 animate-spin text-accent-2" />
+			<LoaderCircle className="size-8 animate-spin text-link" />
 			<p className="text-sm font-medium text-fg">Saving changes…</p>
 		</div>
 	);
@@ -308,7 +308,7 @@ function ReapplyProgress({
 	return (
 		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
 			{!isDone ? (
-				<LoaderCircle className="size-8 animate-spin text-accent-2" />
+				<LoaderCircle className="size-8 animate-spin text-link" />
 			) : failed ? (
 				<span className="text-sm font-semibold text-danger">Move failed</span>
 			) : (

@@ -23,10 +23,11 @@ const cssVar = (name: string): string => `var(${name})`;
    We reference the raw vars — not the Tailwind `--color-*` aliases —
    because the `@theme inline` block inlines those into utilities rather
    than guaranteeing them as custom properties. */
-const BRAND = cssVar("--accent");
-const BRAND_HOVER = cssVar("--accent-hover");
-const BRAND_SOFT = cssVar("--accent-soft");
-const BRAND_FG = cssVar("--accent-fg");
+const BRAND = cssVar("--primary");
+const BRAND_HOVER = "color-mix(in srgb, var(--primary) 90%, transparent)";
+const BRAND_SOFT = 
+	"color-mix(in srgb, var(--fabric-primary) var(--fabric-tint), var(--fabric-surface))";
+const BRAND_FG = cssVar("--primary-foreground");
 const CARD_BG = cssVar("--surface");
 const CARD_FG = cssVar("--fg");
 const PAGE_BG = cssVar("--surface-sunken");
