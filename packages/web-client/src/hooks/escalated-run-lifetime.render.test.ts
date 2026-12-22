@@ -14,6 +14,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { act, createElement } from "react";
+import { canUpdate } from "../lib/pwa-update";
 import { ranOutcome } from "../test-support/bulk-run";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import {
@@ -221,10 +222,12 @@ describe("an escalated run the user walks away from", () => {
 		// What closing the wizard does on the way out: the list drops the escalated
 		// selection. The run is not the selection.
 		press(() => hook().clear());
+		assert.equal(canUpdate(), false, "an app update would end the run");
 		press(() => server?.release());
 		await settle();
 		const outcome = ranOutcome(await run);
 
+		assert.equal(canUpdate(), true);
 		assert.equal(outcome.cancelled, false);
 		assert.equal(outcome.done, TOTAL);
 		assert.equal(server?.deleted().length, TOTAL);

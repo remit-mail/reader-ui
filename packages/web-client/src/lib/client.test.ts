@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { afterEach, before, describe, it } from "node:test";
 import { trashOperationsEmptyTrashMutation } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { trashOperationsEmptyTrash } from "@remit/api-http-client/sdk.gen.ts";
 import { QueryClient } from "@tanstack/react-query";
@@ -141,8 +141,36 @@ describe("the client the generated code calls through", () => {
 });
 
 describe("fresh build observation", () => {
+	before(installPwaBuildObservation);
+
+	it("reads the build a host names on any answer, a refusal included", async () => {
+		const builds: unknown[] = [];
+		const observe = (event: Event) =>
+			builds.push((event as CustomEvent).detail);
+		window.addEventListener("remit:server-build", observe);
+		http = mockFetch(
+			() =>
+				new Response("{}", {
+					status: 409,
+					headers: {
+						"content-type": "application/json",
+						"X-Remit-Build": "next",
+					},
+				}),
+		);
+		try {
+			await empty().catch(() => undefined);
+			assert.equal(builds[0], "next");
+			answer(409, {});
+			builds.length = 0;
+			await empty().catch(() => undefined);
+			assert.deepEqual(builds, [], "a host that names no build is left alone");
+		} finally {
+			window.removeEventListener("remit:server-build", observe);
+		}
+	});
+
 	it("bypasses HTTP caching for config and observes only successful network replies", async () => {
-		installPwaBuildObservation();
 		const { configOperationsGetConfig } = await import(
 			"@remit/api-http-client/sdk.gen.ts"
 		);
