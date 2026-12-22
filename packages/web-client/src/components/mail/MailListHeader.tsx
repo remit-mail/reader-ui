@@ -311,7 +311,7 @@ export function MailListHeader({
 			onPick={applySuggestion}
 			onHighlight={suggest.setActiveIndex}
 			label="Search suggestions"
-			className="mx-row-inset mt-1 shrink-0"
+			className="mx-3 mt-1 shrink-0"
 		/>
 	) : null;
 
@@ -524,7 +524,7 @@ export function MailListHeader({
 			titleMeta: (
 				<>
 					{unreadCount === null ? null : (
-						<span className="shrink-0 text-2xs text-fg-subtle">
+						<span className="shrink-0 text-xs text-faint">
 							{unreadCount.toLocaleString()} unread
 						</span>
 					)}
@@ -597,7 +597,7 @@ export function MailListHeader({
 		<HeaderSearchContext.Provider value={headerSearch}>
 			<SearchConversionContext.Provider value={searchConversion}>
 				<ListHeaderChromeContext.Provider value={chrome}>
-					<section className="relative flex h-full w-full flex-col bg-surface">
+					<section className="relative flex h-full w-full flex-col bg-card">
 						{suggestList}
 						<div className="min-h-0 flex-1">{children}</div>
 						{footer}

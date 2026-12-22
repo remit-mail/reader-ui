@@ -123,8 +123,8 @@ function InstallController({ children }: { children: ReactNode }) {
 				title={title}
 			>
 				<div className="space-y-4 p-5">
-					<h2 className="text-base font-semibold text-fg">{title}</h2>
-					<ol className="list-decimal space-y-2 pl-5 text-sm text-fg-muted">
+					<h2 className="text-sm font-semibold text-foreground">{title}</h2>
+					<ol className="list-decimal space-y-2 pl-5 text-dense text-muted-foreground">
 						<li>
 							{platform === "ios-safari"
 								? t("install.share", "Tap Share in Safari.")

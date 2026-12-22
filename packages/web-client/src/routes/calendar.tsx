@@ -48,7 +48,7 @@ function CalendarLayout() {
 	if (isError) {
 		return (
 			<DesktopChrome topBar={<CalendarTopBar />}>
-				<div className="flex h-full items-center justify-center bg-canvas p-4">
+				<div className="flex h-full items-center justify-center bg-background p-4">
 					<ErrorState
 						title="Couldn't load your account"
 						error={error}

@@ -66,7 +66,7 @@ export function FiltersList({
 }: FiltersListProps) {
 	if (filters.length === 0) {
 		return (
-			<p className="py-6 text-sm text-fg-muted">
+			<p className="py-6 text-dense text-muted-foreground">
 				No filters yet. Select a few messages in the inbox and choose Organize
 				to make one.
 			</p>
@@ -74,7 +74,7 @@ export function FiltersList({
 	}
 
 	return (
-		<ul className="divide-y divide-line rounded-md border border-line">
+		<ul className="divide-y divide-border rounded-md border border-border">
 			{filters.map((filter) => {
 				const status = filterDisplayStatus(filter, now);
 				const expired = status === "Expired";
@@ -106,12 +106,14 @@ export function FiltersList({
 							type="button"
 							onClick={() => onEdit(filter.filterId)}
 							aria-label={`Edit filter ${filter.name}`}
-							className="min-w-0 flex-1 rounded-sm text-left hover:opacity-80"
+							className="min-w-0 flex-1 rounded-md text-left hover:opacity-80"
 						>
 							<div className="flex items-center gap-2">
 								<span
-									className={`truncate text-sm font-medium ${
-										expired || disabled ? "text-fg-muted" : "text-fg"
+									className={`truncate text-dense font-medium ${
+										expired || disabled
+											? "text-muted-foreground"
+											: "text-foreground"
 									}`}
 								>
 									{filter.name}
@@ -123,7 +125,7 @@ export function FiltersList({
 									{status}
 								</Badge>
 							</div>
-							<p className="mt-0.5 text-xs text-fg-subtle">
+							<p className="mt-0.5 text-xs text-faint">
 								{folder ? `Moves matches to ${folder}` : "No move action"}
 								{filter.scope === "Temporary" && expiresLabel
 									? expired
@@ -137,7 +139,10 @@ export function FiltersList({
 								<p className="mt-0.5 text-xs text-warning">{reason}</p>
 							)}
 							{runLine && (
-								<p role="status" className="mt-0.5 text-xs text-fg-muted">
+								<p
+									role="status"
+									className="mt-0.5 text-xs text-muted-foreground"
+								>
 									{runLine}
 								</p>
 							)}
@@ -178,7 +183,7 @@ export function FiltersList({
 						<Button
 							variant="ghost"
 							size="sm"
-							icon={<Trash className="size-4 text-danger" />}
+							icon={<Trash className="size-4 text-destructive" />}
 							onClick={() => onDelete(filter.filterId)}
 							disabled={deletingFilterId === filter.filterId}
 							aria-label={`Delete filter ${filter.name}`}

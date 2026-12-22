@@ -105,7 +105,7 @@ export const MobileMessageBar = ({
 			key: "trusted",
 			label: isTrusted ? "Trusted sender" : "Mark sender trusted",
 			icon: isTrusted ? (
-				<BadgeCheck className="size-4 text-positive" />
+				<BadgeCheck className="size-4 text-success" />
 			) : (
 				<Check className="size-4" />
 			),

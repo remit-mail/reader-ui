@@ -65,7 +65,7 @@ export function ChangeCalendarSuggestion({
 				<CalendarFailureNote
 					text={`${text} Close this and try again.`}
 					reportHref={calendarReportHref(text)}
-					className="m-row-inset"
+					className="m-3"
 				/>
 			</EventEditorPane>
 		);

@@ -31,7 +31,7 @@ export function MailNav({ accounts, onMailboxSelect }: MailNavProps) {
 
 	if (isPane) {
 		return (
-			<div className="flex h-full flex-col bg-surface-sunken">
+			<div className="flex h-full flex-col bg-muted">
 				<div className="min-h-0 flex-1">
 					<MailSidebarAdapter accounts={accounts} />
 				</div>
@@ -49,11 +49,11 @@ export function MailNav({ accounts, onMailboxSelect }: MailNavProps) {
 					variant="drawer"
 				/>
 			</div>
-			<div className="border-t border-line px-2 py-2">
+			<div className="border-t border-border px-2 py-2">
 				<NavLink
 					to="/settings/accounts"
 					onClick={onMailboxSelect}
-					className="min-h-11 text-base"
+					className="min-h-11 text-sm"
 				>
 					<AttentionDot label={settingsAttention}>
 						<Settings className="size-4 shrink-0" />
@@ -70,7 +70,7 @@ export function MailNav({ accounts, onMailboxSelect }: MailNavProps) {
 								onMailboxSelect?.();
 								signOut();
 							}}
-							className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-base text-fg-muted transition-colors hover:bg-surface hover:text-fg"
+							className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-sm text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
 							data-testid="sign-out-button"
 						>
 							<LogOut className="size-4 shrink-0" />

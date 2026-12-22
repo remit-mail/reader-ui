@@ -247,7 +247,7 @@ function SavingState() {
 	return (
 		<div className="flex flex-col items-center gap-3 px-5 py-10 text-center">
 			<LoaderCircle className="size-8 animate-spin text-link" />
-			<p className="text-sm font-medium text-fg">Saving changes…</p>
+			<p className="text-dense font-medium text-foreground">Saving changes…</p>
 		</div>
 	);
 }
@@ -255,8 +255,8 @@ function SavingState() {
 function FilterUpdated({ onClose }: { onClose: () => void }) {
 	return (
 		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
-			<CircleCheck className="size-8 text-positive" />
-			<p className="text-sm font-medium text-fg">Filter updated</p>
+			<CircleCheck className="size-8 text-success" />
+			<p className="text-dense font-medium text-foreground">Filter updated</p>
 			<Button variant="primary" onClick={onClose} className="mt-2">
 				Done
 			</Button>
@@ -277,9 +277,9 @@ function ReapplyOffer({
 }) {
 	return (
 		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
-			<CircleCheck className="size-8 text-positive" />
-			<p className="text-sm font-medium text-fg">Rule saved</p>
-			<p className="max-w-xs text-xs text-fg-muted">
+			<CircleCheck className="size-8 text-success" />
+			<p className="text-dense font-medium text-foreground">Rule saved</p>
+			<p className="max-w-xs text-xs text-muted-foreground">
 				New mail follows the rule automatically. {preview} — move the mail
 				already in your mailbox too?
 			</p>
@@ -310,19 +310,23 @@ function ReapplyProgress({
 			{!isDone ? (
 				<LoaderCircle className="size-8 animate-spin text-link" />
 			) : failed ? (
-				<span className="text-sm font-semibold text-danger">Move failed</span>
+				<span className="text-dense font-semibold text-destructive">
+					Move failed
+				</span>
 			) : (
-				<CircleCheck className="size-8 text-positive" />
+				<CircleCheck className="size-8 text-success" />
 			)}
 
 			{!isDone && (
-				<p className="text-sm font-medium text-fg">Moving existing mail…</p>
+				<p className="text-dense font-medium text-foreground">
+					Moving existing mail…
+				</p>
 			)}
 
 			{isDone && !failed && (
-				<div className="text-sm text-fg">
+				<div className="text-dense text-foreground">
 					<p className="font-medium">Done</p>
-					<p className="mt-1 text-xs text-fg-muted">
+					<p className="mt-1 text-xs text-muted-foreground">
 						{progress.appliedCount} of {progress.matchedCount} moved
 						{progress.failedCount > 0
 							? ` · ${progress.failedCount} failed`
@@ -333,7 +337,7 @@ function ReapplyProgress({
 			)}
 
 			{isDone && failed && (
-				<p className="max-w-xs text-xs text-fg-muted">
+				<p className="max-w-xs text-xs text-muted-foreground">
 					{progress.errorMessage || "Something went wrong. Please try again."}
 				</p>
 			)}
@@ -358,8 +362,10 @@ function SaveError({
 }) {
 	return (
 		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
-			<p className="text-sm font-medium text-danger">Couldn't save changes</p>
-			<p className="max-w-xs text-xs text-fg-muted">
+			<p className="text-dense font-medium text-destructive">
+				Couldn't save changes
+			</p>
+			<p className="max-w-xs text-xs text-muted-foreground">
 				{formatErrorDetail(error) ??
 					"The filter save failed without an error message."}
 			</p>

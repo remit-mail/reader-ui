@@ -12,9 +12,11 @@ export function TlsRootCaDownload() {
 	if (getRuntimeConfig().tlsMode !== "internal") return null;
 
 	return (
-		<div className="border-t border-line pt-4 mt-4">
-			<p className="text-sm font-medium text-fg mb-1">TLS root certificate</p>
-			<p className="text-sm text-fg-muted mb-2">
+		<div className="border-t border-border pt-4 mt-4">
+			<p className="text-dense font-medium text-foreground mb-1">
+				TLS root certificate
+			</p>
+			<p className="text-dense text-muted-foreground mb-2">
 				This deployment signs its own certificate. Import it into the trust
 				store of each device you browse from, and the browser warning stops for
 				good.

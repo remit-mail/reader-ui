@@ -38,7 +38,7 @@ import {
 import { NavLink } from "../../../routing";
 
 const SECTION_TITLE =
-	"text-xs font-semibold uppercase tracking-wider text-fg-subtle";
+	"text-xs font-semibold uppercase tracking-wider text-faint";
 
 const LATEST_COUNT = 10;
 
@@ -69,7 +69,7 @@ function Skeleton({ className }: { className: string }) {
 	return (
 		<div
 			aria-hidden="true"
-			className={cn("animate-pulse rounded-md bg-surface-sunken", className)}
+			className={cn("animate-pulse rounded-md bg-muted", className)}
 		/>
 	);
 }
@@ -130,11 +130,11 @@ function OverviewSection() {
 	if (!overview.checkedAny) {
 		return (
 			<Section title="Last 30 days">
-				<div className="rounded-md border border-line px-4 py-6 text-center">
-					<p className="font-medium text-fg">
+				<div className="rounded-md border border-border px-4 py-6 text-center">
+					<p className="font-medium text-foreground">
 						Remit has not checked any mail yet
 					</p>
-					<p className="mt-1 text-sm text-fg-muted">
+					<p className="mt-1 text-dense text-muted-foreground">
 						Counts appear here once new mail arrives.
 					</p>
 				</div>
@@ -143,7 +143,7 @@ function OverviewSection() {
 	}
 	return (
 		<Section title="Last 30 days">
-			<p className="text-sm text-fg tabular-nums">
+			<p className="text-dense text-foreground tabular-nums">
 				{`Reached Spam ${overview.moved} · Warned ${overview.warned}`}
 			</p>
 			<div className="grid gap-6 sm:grid-cols-2">
@@ -154,14 +154,17 @@ function OverviewSection() {
 					days={overview.phishing}
 				/>
 			</div>
-			<ul className="flex list-none flex-wrap gap-x-4 gap-y-1 text-2xs text-fg-muted">
+			<ul className="flex list-none flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
 				<li className="flex items-center gap-1.5">
-					<span className="size-2 rounded-sm bg-fg-muted" aria-hidden="true" />
+					<span
+						className="size-2 rounded-md bg-muted-foreground"
+						aria-hidden="true"
+					/>
 					Reached the Move to Spam threshold
 				</li>
 				<li className="flex items-center gap-1.5">
 					<span
-						className="size-2 rounded-sm bg-fg-muted/35"
+						className="size-2 rounded-md bg-muted-foreground/35"
 						aria-hidden="true"
 					/>
 					Warned
@@ -233,7 +236,7 @@ function LatestSection() {
 	if (latest.data.length === 0) {
 		return (
 			<Section title="Latest flagged">
-				<p className="text-sm text-fg-muted">Nothing flagged yet.</p>
+				<p className="text-dense text-muted-foreground">Nothing flagged yet.</p>
 			</Section>
 		);
 	}
@@ -242,7 +245,7 @@ function LatestSection() {
 		<Section
 			title="Latest flagged"
 			aside={
-				<span className="flex gap-4 text-sm">
+				<span className="flex gap-4 text-dense">
 					{spamLabel && (
 						<NavLink
 							to="/mail/label/$labelId"
@@ -264,9 +267,9 @@ function LatestSection() {
 				</span>
 			}
 		>
-			<div className="overflow-x-auto rounded-md border border-line">
-				<table className="w-full text-left text-sm">
-					<thead className="border-b border-line text-2xs uppercase tracking-wide text-fg-subtle">
+			<div className="overflow-x-auto rounded-md border border-border">
+				<table className="w-full text-left text-dense">
+					<thead className="border-b border-border text-xs uppercase tracking-wide text-faint">
 						<tr>
 							<th className="px-3 py-2 font-medium">Sender</th>
 							<th className="px-3 py-2 font-medium">Subject and top reason</th>
@@ -275,14 +278,14 @@ function LatestSection() {
 							<th className="px-3 py-2 font-medium">Action</th>
 						</tr>
 					</thead>
-					<tbody className="divide-y divide-line">
+					<tbody className="divide-y divide-border">
 						{latest.data.map((row) => {
 							const label = remitSpamLabel(row.labels);
 							if (!label) return null;
 							const verdict = flaggedVerdict(row.spamVerdict);
 							return (
-								<tr key={row.messageId} className="hover:bg-surface-sunken">
-									<td className="px-3 py-2 align-top text-fg">
+								<tr key={row.messageId} className="hover:bg-muted">
+									<td className="px-3 py-2 align-top text-foreground">
 										{row.fromName ?? row.fromEmail ?? "Unknown"}
 									</td>
 									<td className="px-3 py-2 align-top">
@@ -294,23 +297,23 @@ function LatestSection() {
 												messageId: row.messageId,
 											}}
 											variant="inline"
-											className="text-fg"
+											className="text-foreground"
 										>
 											{row.subject ?? "(No subject)"}
 										</NavLink>
 										{verdict && (
-											<p className="text-xs text-fg-muted">
+											<p className="text-xs text-muted-foreground">
 												{topSpamReasonSentence(verdict.reasons)}
 											</p>
 										)}
 									</td>
-									<td className="whitespace-nowrap px-3 py-2 align-top text-fg-muted tabular-nums">
+									<td className="whitespace-nowrap px-3 py-2 align-top text-muted-foreground tabular-nums">
 										{formatEmailDate(row.sentDate)}
 									</td>
 									<td className="px-3 py-2 align-top">
 										<LabelChip label={label} />
 									</td>
-									<td className="px-3 py-2 align-top text-fg-muted">
+									<td className="px-3 py-2 align-top text-muted-foreground">
 										{junkMailboxIds.has(row.mailboxId) ? "Moved" : "Warned"}
 									</td>
 								</tr>
@@ -328,26 +331,26 @@ function ThresholdsSection({ spam }: { spam: RemitImapSpamSettings }) {
 	return (
 		<Section title="Thresholds">
 			{thresholds.state === "Set" ? (
-				<dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+				<dl className="flex flex-wrap gap-x-8 gap-y-2 text-dense">
 					<div>
-						<dt className="text-fg-muted">Warn from</dt>
-						<dd className="font-medium text-fg tabular-nums">
+						<dt className="text-muted-foreground">Warn from</dt>
+						<dd className="font-medium text-foreground tabular-nums">
 							{formatSpamScore(thresholds.cleanBelow)}
 						</dd>
 					</div>
 					<div>
-						<dt className="text-fg-muted">Move to Spam from</dt>
-						<dd className="font-medium text-fg tabular-nums">
+						<dt className="text-muted-foreground">Move to Spam from</dt>
+						<dd className="font-medium text-foreground tabular-nums">
 							{formatSpamScore(thresholds.spamAt)}
 						</dd>
 					</div>
 				</dl>
 			) : (
-				<p className="text-sm text-fg">
+				<p className="text-dense text-foreground">
 					The spam service applies its own thresholds.
 				</p>
 			)}
-			<p className="text-xs text-fg-muted">
+			<p className="text-xs text-muted-foreground">
 				Scores run from 0 to 1. The deployment sets these values, and they apply
 				to mail arriving from now on. Check again in any list updates older
 				mail.
@@ -386,7 +389,7 @@ function PlacementSection({ spam }: { spam: RemitImapSpamSettings }) {
 			<div className="space-y-2">
 				{rows.map((row) => (
 					<div key={row.field} className="flex items-center gap-4">
-						<span className="w-20 text-sm text-fg">{row.label}</span>
+						<span className="w-20 text-dense text-foreground">{row.label}</span>
 						<SegmentedControl<RemitImapSpamLabelPlacement>
 							name={`${ids}-${row.field}`}
 							aria-label={`${row.label} label`}
@@ -404,7 +407,7 @@ function PlacementSection({ spam }: { spam: RemitImapSpamSettings }) {
 					</div>
 				))}
 			</div>
-			<p className="text-xs text-fg-muted">
+			<p className="text-xs text-muted-foreground">
 				Warn only keeps the message where it arrived, under the warning banner.
 			</p>
 			{save.isError && (
@@ -418,7 +421,7 @@ function PlacementSection({ spam }: { spam: RemitImapSpamSettings }) {
 					onRetry={() => save.variables && save.mutate(save.variables)}
 				/>
 			)}
-			<p aria-live="polite" className="text-xs text-positive">
+			<p aria-live="polite" className="text-xs text-success">
 				{announcement}
 			</p>
 		</Section>
@@ -475,15 +478,17 @@ function SendersSection() {
 	] as const;
 	return (
 		<Section title="Senders">
-			<ul className="list-none divide-y divide-line rounded-md border border-line">
+			<ul className="list-none divide-y divide-border rounded-md border border-border">
 				{groups.map((group) => (
 					<li
 						key={group.title}
 						className="flex items-center justify-between gap-3 px-3 py-2"
 					>
 						<div>
-							<p className="text-sm font-medium text-fg">{group.title}</p>
-							<p className="text-xs text-fg-muted">{group.hint}</p>
+							<p className="text-dense font-medium text-foreground">
+								{group.title}
+							</p>
+							<p className="text-xs text-muted-foreground">{group.hint}</p>
 						</div>
 						<NavLink
 							to="/settings/senders"

@@ -51,7 +51,7 @@ export function AccountServicesCard({
 	if (offered.length < 2) return null;
 
 	return (
-		<section className="space-y-2 rounded-sm border border-line bg-surface px-row-inset py-3">
+		<section className="space-y-2 rounded-md border border-border bg-card px-3 py-3">
 			<AccountServiceToggles
 				providerName={providerName}
 				offered={offered}
@@ -63,7 +63,9 @@ export function AccountServicesCard({
 			{refusal && (
 				<Banner tone="danger" variant="soft">
 					<p className="font-medium">{refusalTitle(refusal)}</p>
-					<p className="mt-0.5 break-words text-fg-muted">{refusal.message}</p>
+					<p className="mt-0.5 break-words text-muted-foreground">
+						{refusal.message}
+					</p>
 					<a
 						href={reportHref(refusal)}
 						target="_blank"

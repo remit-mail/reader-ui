@@ -72,8 +72,8 @@ function MintedAddress({
 	};
 
 	return (
-		<div className="mt-3 space-y-2 rounded-sm border border-link/40 bg-link/10 px-3 py-2.5">
-			<p className="text-sm font-medium text-fg">
+		<div className="mt-3 space-y-2 rounded-md border border-link/40 bg-link/10 px-3 py-2.5">
+			<p className="text-dense font-medium text-foreground">
 				Subscribe with this address. It is shown once and cannot be read back.
 			</p>
 			<div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -82,7 +82,7 @@ function MintedAddress({
 					value={url}
 					aria-label={`Subscription address for ${calendarName}`}
 					onFocus={(event) => event.currentTarget.select()}
-					className="min-w-0 flex-1 rounded-sm border border-line bg-surface px-2 py-1.5 font-mono text-xs text-fg"
+					className="min-w-0 flex-1 rounded-md border border-border bg-card px-2 py-1.5 font-mono text-xs text-foreground"
 				/>
 				<Button
 					variant="primary"
@@ -105,7 +105,7 @@ function MintedAddress({
 					copy it by hand before leaving this page.
 				</Banner>
 			)}
-			<p className="text-xs text-fg-muted">
+			<p className="text-xs text-muted-foreground">
 				Anyone holding this address can read every event in this calendar,
 				without signing in. Rotate it if it reaches the wrong person.
 			</p>
@@ -133,14 +133,14 @@ function ActiveFeed({
 		<div className="space-y-2">
 			<div className="flex flex-wrap items-center gap-2">
 				<Badge tone="positive">shared</Badge>
-				<span className="text-xs text-fg-muted">
+				<span className="text-xs text-muted-foreground">
 					Address created {formatDatePreset(createdAt, "medium")}
 					{rotatedAt > 0
 						? `, last replaced ${formatDatePreset(rotatedAt, "medium")}`
 						: ""}
 				</span>
 			</div>
-			<p className="text-sm text-fg-muted">
+			<p className="text-dense text-muted-foreground">
 				The address itself is not stored in readable form, so it cannot be shown
 				again. Replace it if you no longer know where it went.
 			</p>
@@ -205,12 +205,12 @@ export function CalendarFeedCard({
 			</CardHeader>
 			<CardBody>
 				{details && (
-					<div className="mb-4 border-b border-line pb-4">{details}</div>
+					<div className="mb-4 border-b border-border pb-4">{details}</div>
 				)}
 				{state.status === "loading" && mintedUrl === "" && (
 					// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on a loading skeleton is what assistive tech has to go on
 					<div
-						className="h-12 animate-pulse rounded-sm bg-surface-sunken"
+						className="h-12 animate-pulse rounded-md bg-muted"
 						aria-busy="true"
 						aria-label={`Loading the subscription address for ${calendarName}`}
 					/>
@@ -227,7 +227,7 @@ export function CalendarFeedCard({
 
 				{state.status === "absent" && mintedUrl === "" && (
 					<div className="space-y-2">
-						<p className="text-sm text-fg-muted">
+						<p className="text-dense text-muted-foreground">
 							Give this calendar a secret address and Apple Calendar, Google
 							Calendar, Outlook and Thunderbird can subscribe to it read-only.
 							Nobody signs in — the address is the credential, so treat it like

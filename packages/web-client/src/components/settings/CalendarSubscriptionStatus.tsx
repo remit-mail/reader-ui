@@ -39,7 +39,7 @@ export function CalendarSubscriptionStatus({
 				<Badge tone={enabled ? "positive" : "neutral"}>
 					{enabled ? "subscribed" : "paused"}
 				</Badge>
-				<span className="text-xs text-fg-muted">
+				<span className="text-xs text-muted-foreground">
 					Read-only, from {subscriptionHostOf(subscriptionUrl)}
 					{fetchedAt > 0
 						? `. Last updated ${formatDatePreset(fetchedAt, "medium")}`
@@ -52,7 +52,7 @@ export function CalendarSubscriptionStatus({
 					<p className="mt-0.5 break-words">{error}</p>
 				</Banner>
 			)}
-			<p className="text-sm text-fg-muted">
+			<p className="text-dense text-muted-foreground">
 				{enabled
 					? "Events are read from the feed on a schedule and cannot be edited here."
 					: "Updates are paused. The events already here stay until you resume or remove the calendar."}

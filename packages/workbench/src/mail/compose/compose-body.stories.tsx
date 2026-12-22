@@ -75,16 +75,16 @@ const Harness = ({
 	return (
 		<div
 			style={{ width }}
-			className="flex h-[460px] flex-col overflow-auto rounded-md border border-line bg-canvas"
+			className="flex h-[460px] flex-col overflow-auto rounded-md border border-border bg-background"
 		>
 			{failure && (
 				<div
 					role="alert"
 					data-testid="compose-conversion-error"
-					className="border-b border-danger/30 bg-danger-soft px-3 py-2 text-xs"
+					className="border-b border-destructive/30 tint [--c:var(--fabric-bad)] px-3 py-2 text-xs"
 				>
-					<p className="font-medium text-danger">{failure.title}</p>
-					<p className="text-fg-muted">{failure.detail}</p>
+					<p className="font-medium text-destructive">{failure.title}</p>
+					<p className="text-muted-foreground">{failure.detail}</p>
 				</div>
 			)}
 			<ComposeBody
@@ -106,7 +106,7 @@ const Harness = ({
 				<blockquote
 					data-testid="compose-quoted"
 					lang="fr"
-					className="border-l-2 border-line px-3 py-2 text-sm text-fg-muted"
+					className="border-l-2 border-border px-3 py-2 text-dense text-muted-foreground"
 				>
 					{quoted}
 				</blockquote>

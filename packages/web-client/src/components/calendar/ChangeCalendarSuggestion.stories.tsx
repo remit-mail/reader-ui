@@ -31,9 +31,9 @@ function WaitingThenEditor() {
 	const { changeSuggestionFirst, closeToView } = useCalendarNavigation();
 	const changing = useChangingSuggestionId();
 	return (
-		<div className="flex h-dvh bg-canvas">
+		<div className="flex h-dvh bg-background">
 			<PendingSuggestions onChangeFirst={changeSuggestionFirst} />
-			<div className="min-w-0 flex-1 border-l border-line">
+			<div className="min-w-0 flex-1 border-l border-border">
 				{changing !== undefined && (
 					<ChangeCalendarSuggestion
 						suggestionId={changing}
@@ -61,7 +61,7 @@ function Editor({
 			/>
 		);
 	return (
-		<div className="h-dvh max-w-2xl border-l border-line bg-canvas">
+		<div className="h-dvh max-w-2xl border-l border-border bg-background">
 			<CalendarStory
 				entry={`${STORY_WEEK}/suggestion/${billingSuggestion.suggestionId}`}
 				server={serverWith(pending)}

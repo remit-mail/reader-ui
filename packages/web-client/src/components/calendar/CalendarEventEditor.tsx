@@ -438,7 +438,7 @@ export function CalendarEditEventSidebar({
 	if (gone)
 		return (
 			<section
-				className="flex h-full flex-col bg-surface"
+				className="flex h-full flex-col bg-card"
 				aria-labelledby={goneId}
 			>
 				<CalendarEventGone headingId={goneId} onClose={closeToView} />

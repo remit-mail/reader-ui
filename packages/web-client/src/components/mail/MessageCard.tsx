@@ -33,7 +33,7 @@ import { RawMessageView } from "./RawMessageView";
 
 const TrustedSenderBadge = () => (
 	<BadgeCheck
-		className="inline-block size-4 ml-1 -mt-0.5 text-positive align-middle"
+		className="inline-block size-4 ml-1 -mt-0.5 text-success align-middle"
 		aria-label="Trusted sender"
 		data-testid="trusted-sender-badge"
 	/>
@@ -78,11 +78,11 @@ const StarButton = ({
 		disabled={isStarPending}
 		aria-label={isStarred ? "Remove star" : "Add star"}
 		className={cn(
-			"shrink-0 p-0.5 rounded transition-colors",
+			"shrink-0 p-0.5 rounded-md transition-colors",
 			isStarred
 				? "text-warning"
 				: cn(
-						"text-fg-subtle hover:text-warning",
+						"text-faint hover:text-warning",
 						hoverReveal &&
 							"opacity-0 group-hover:opacity-100 focus:opacity-100",
 					),
@@ -146,7 +146,7 @@ const CollapsedCard = ({
 				<>
 					{threadMessage.hasAttachment && (
 						<Paperclip
-							className="size-3 shrink-0 text-fg-subtle"
+							className="size-3 shrink-0 text-faint"
 							role="img"
 							aria-label="Has an attachment"
 						/>
@@ -159,7 +159,7 @@ const CollapsedCard = ({
 					/>
 					<span
 						data-testid="message-date"
-						className="shrink-0 text-2xs text-fg-subtle tabular-nums"
+						className="shrink-0 text-xs text-faint tabular-nums"
 					>
 						{date}
 					</span>
@@ -240,7 +240,7 @@ const ExpandedCard = ({
 			onHeaderClick={onToggle}
 			senderBadge={isTrusted && !isBlocked ? <TrustedSenderBadge /> : undefined}
 			trailing={
-				<span data-testid="message-date" className="text-2xs text-fg-subtle">
+				<span data-testid="message-date" className="text-xs text-faint">
 					{date}
 				</span>
 			}
@@ -332,9 +332,9 @@ const ExpandedCard = ({
 					/>
 					{isLoading ? (
 						<div className="mt-3 animate-pulse space-y-2">
-							<div className="h-4 bg-surface-sunken rounded w-full" />
-							<div className="h-4 bg-surface-sunken rounded w-3/4" />
-							<div className="h-4 bg-surface-sunken rounded w-1/2" />
+							<div className="h-4 bg-muted rounded-md w-full" />
+							<div className="h-4 bg-muted rounded-md w-3/4" />
+							<div className="h-4 bg-muted rounded-md w-1/2" />
 						</div>
 					) : isError && isMessageGoneFromServerError(error) ? (
 						<div className="mt-3">

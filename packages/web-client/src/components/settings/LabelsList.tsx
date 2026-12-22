@@ -28,7 +28,7 @@ export function LabelsList({
 
 	if (labels.length === 0) {
 		return (
-			<p className="py-6 text-sm text-fg-muted">
+			<p className="py-6 text-dense text-muted-foreground">
 				No labels yet. Create one below, then use it in a filter or apply it to
 				mail directly.
 			</p>
@@ -42,7 +42,7 @@ export function LabelsList({
 	};
 
 	return (
-		<ul className="divide-y divide-line rounded-md border border-line">
+		<ul className="divide-y divide-border rounded-md border border-border">
 			{labels.map((label) => (
 				<li key={label.labelId} className="flex items-center gap-3 px-3 py-2.5">
 					<div className="min-w-0 flex-1">
@@ -72,12 +72,12 @@ export function LabelsList({
 									setDraftName(label.name);
 								}}
 								aria-label={`Rename label ${label.name}`}
-								className="flex items-center gap-2 rounded-sm text-left hover:opacity-80"
+								className="flex items-center gap-2 rounded-md text-left hover:opacity-80"
 							>
 								<LabelChip label={label} />
 							</button>
 						)}
-						<p className="mt-0.5 text-xs text-fg-subtle">
+						<p className="mt-0.5 text-xs text-faint">
 							{label.filterCount === 0
 								? "Not used in any filter"
 								: `Used in ${label.filterCount} ${
@@ -100,7 +100,7 @@ export function LabelsList({
 					<Button
 						variant="ghost"
 						size="sm"
-						icon={<Trash className="size-4 text-danger" />}
+						icon={<Trash className="size-4 text-destructive" />}
 						onClick={() => onDelete(label)}
 						disabled={deletingLabelId === label.labelId}
 						aria-label={`Delete label ${label.name}`}

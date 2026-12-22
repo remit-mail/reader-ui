@@ -67,7 +67,7 @@ export const NoRecipient: Story = {
 					<div
 						role="alert"
 						data-testid="compose-unavailable"
-						className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger"
+						className="rounded-md tint [--c:var(--fabric-bad)] px-3 py-2 text-dense"
 					>
 						{reason}
 					</div>

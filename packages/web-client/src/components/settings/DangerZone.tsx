@@ -6,7 +6,7 @@ export function DangerZone() {
 	const [dialogOpen, setDialogOpen] = useState(false);
 
 	return (
-		<section className="mt-8 border-t border-line pt-6">
+		<section className="mt-8 border-t border-border pt-6">
 			<DangerZoneSection
 				title="Delete your Remit account"
 				description="Disconnects every account and erases Remit's copy of your mail, insights and preferences. Your mail at the providers is untouched."

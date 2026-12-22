@@ -106,7 +106,7 @@ function VipGroupPane({ query }: { query: string }) {
 
 	if (isPending) {
 		return (
-			<div className="px-row-inset py-3 text-sm text-fg-subtle animate-pulse">
+			<div className="px-3 py-3 text-dense text-faint animate-pulse">
 				Loading VIP suggestions…
 			</div>
 		);
@@ -114,7 +114,7 @@ function VipGroupPane({ query }: { query: string }) {
 
 	if (isError) {
 		return (
-			<div className="px-row-inset py-3">
+			<div className="px-3 py-3">
 				<ErrorState
 					variant="inline"
 					title="Couldn't load VIP suggestions"
@@ -126,7 +126,7 @@ function VipGroupPane({ query }: { query: string }) {
 
 	if (suggestions.length === 0) {
 		return (
-			<div className="px-row-inset py-5 text-sm text-fg-subtle">
+			<div className="px-3 py-5 text-dense text-faint">
 				No VIP suggestions yet. As you reply to senders, they&apos;ll appear
 				here. Press <Kbd>v</Kbd> on any message to promote a sender to VIP.
 			</div>
@@ -135,7 +135,7 @@ function VipGroupPane({ query }: { query: string }) {
 
 	if (filtered.length === 0) {
 		return (
-			<p className="px-row-inset py-5 text-sm text-fg-subtle">
+			<p className="px-3 py-5 text-dense text-faint">
 				No VIPs match &ldquo;{query}&rdquo;.
 			</p>
 		);
@@ -143,7 +143,7 @@ function VipGroupPane({ query }: { query: string }) {
 
 	return (
 		<>
-			<div className="px-row-inset py-1 text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+			<div className="px-3 py-1 text-xs font-semibold uppercase tracking-wider text-faint">
 				Suggested — promote to VIP
 			</div>
 			{filtered.map((s: RemitImapVipSuggestionEntry) => (
@@ -235,12 +235,12 @@ export function SearchGroupPane({
 
 	if (!enabled) {
 		return (
-			<div className="px-row-inset py-5 text-sm text-fg-subtle space-y-2">
+			<div className="px-3 py-5 text-dense text-faint space-y-2">
 				<p>
 					Type 2+ characters to search {groupNouns[group]} senders by name or
 					address.
 				</p>
-				<p className="text-2xs text-fg-subtle">
+				<p className="text-xs text-faint">
 					Press <Kbd>m</Kbd> on any message to mute its sender; <Kbd>b</Kbd> to
 					block.
 				</p>
@@ -250,7 +250,7 @@ export function SearchGroupPane({
 
 	if (isPending) {
 		return (
-			<div className="px-row-inset py-3 text-sm text-fg-subtle animate-pulse">
+			<div className="px-3 py-3 text-dense text-faint animate-pulse">
 				Searching…
 			</div>
 		);
@@ -258,7 +258,7 @@ export function SearchGroupPane({
 
 	if (isError) {
 		return (
-			<div className="px-row-inset py-3">
+			<div className="px-3 py-3">
 				<ErrorState variant="inline" title="Search failed" error={error} />
 			</div>
 		);
@@ -266,7 +266,7 @@ export function SearchGroupPane({
 
 	if (items.length === 0) {
 		return (
-			<p className="px-row-inset py-5 text-sm text-fg-subtle">
+			<p className="px-3 py-5 text-dense text-faint">
 				{debouncedQ
 					? `No ${groupNouns[group]} senders matching \u201c${debouncedQ}\u201d.`
 					: `No ${groupNouns[group]} senders yet.`}
@@ -399,7 +399,7 @@ function SendersSettings() {
 			onSelect={openSettingsSection}
 			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
-			<div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+			<div className="flex min-h-0 flex-1 flex-col desktop:flex-row">
 				<SenderGroupSwitch<SenderGroup>
 					active={group}
 					onSelect={(g) => {
@@ -415,7 +415,7 @@ function SendersSettings() {
 
 				{/* Dense filterable sender table */}
 				<div className="flex min-w-0 flex-1 flex-col">
-					<div className="border-b border-line px-row-inset py-2">
+					<div className="border-b border-border px-3 py-2">
 						<Input
 							icon={<Search className="size-4" />}
 							placeholder={`Filter ${groupLabels[group].toLowerCase()} by name or address`}
@@ -425,7 +425,7 @@ function SendersSettings() {
 						/>
 					</div>
 
-					<div className="min-h-0 flex-1 divide-y divide-line overflow-y-auto">
+					<div className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
 						<SearchGroupPane
 							group={group}
 							query={query}
@@ -434,7 +434,7 @@ function SendersSettings() {
 						{group === "vip" && <VipGroupPane query={query} />}
 					</div>
 
-					<footer className="flex items-center justify-between border-t border-line px-row-inset py-1 text-2xs text-fg-subtle">
+					<footer className="flex items-center justify-between border-t border-border px-3 py-1 text-xs text-faint">
 						<span>
 							{total != null
 								? `${matched} of ${total} flagged senders`

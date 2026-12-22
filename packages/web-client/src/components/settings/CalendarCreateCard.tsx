@@ -79,7 +79,7 @@ export function CalendarCreateCard({
 						<div className="space-y-1">
 							<label
 								htmlFor={nameId}
-								className="text-xs font-medium text-fg-muted"
+								className="text-xs font-medium text-muted-foreground"
 							>
 								Name
 							</label>
@@ -94,7 +94,7 @@ export function CalendarCreateCard({
 						<div className="space-y-1">
 							<label
 								htmlFor={segmentId}
-								className="text-xs font-medium text-fg-muted"
+								className="text-xs font-medium text-muted-foreground"
 							>
 								Address
 							</label>
@@ -109,7 +109,7 @@ export function CalendarCreateCard({
 						<div className="space-y-1 sm:col-span-2">
 							<label
 								htmlFor={zoneId}
-								className="text-xs font-medium text-fg-muted"
+								className="text-xs font-medium text-muted-foreground"
 							>
 								Time zone
 							</label>
@@ -121,7 +121,7 @@ export function CalendarCreateCard({
 							/>
 						</div>
 					</div>
-					<p className="text-xs text-fg-muted">
+					<p className="text-xs text-muted-foreground">
 						The address names the calendar for CalDAV clients and cannot be
 						changed later. The name and zone can.
 					</p>

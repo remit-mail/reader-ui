@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
+import { createRequire, findPackageJSON } from "node:module";
+import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { DESKTOP_MEDIA_QUERY } from "@remit/ui";
@@ -19,14 +19,21 @@ const loadStylesheet = async (id: string, base: string) => {
 	const path =
 		id.startsWith(".") || id.startsWith("/")
 			? resolve(base, id)
-			: resolveCssExport(require, id);
+			: await resolveCssExport(require, id);
 	return { path, base: dirname(path), content: await readFile(path, "utf8") };
 };
 
-const resolveCssExport = (require: NodeRequire, id: string): string => {
+/** Resolves a package the way Tailwind does, through its `style` export. */
+const resolveCssExport = async (
+	require: NodeRequire,
+	id: string,
+): Promise<string> => {
 	const direct = tryResolve(require, id);
 	if (direct?.endsWith(".css")) return direct;
-	return require.resolve(`${id}/index.css`);
+	const manifest = findPackageJSON(id, import.meta.url);
+	assert.ok(manifest, `${id} is not installed`);
+	const { exports } = JSON.parse(await readFile(manifest, "utf8"));
+	return join(dirname(manifest), exports["."].style);
 };
 
 const tryResolve = (require: NodeRequire, id: string): string | undefined => {
@@ -59,16 +66,16 @@ const compiledMediaConditionFor = async (
 	return match[1];
 };
 
-describe("the lg variant and the desktop hooks gate on the same condition", () => {
+describe("the desktop variant and the desktop hooks gate on the same condition", () => {
 	// Regression: the desktop gate used to be a bare 1024px width, so a large
 	// tablet in portrait — exactly 1024px wide — got the four-pane desktop
 	// shell. Two systems encode the gate: DESKTOP_MEDIA_QUERY drives the JS
-	// hooks, and Tailwind's `lg` variant (redefined in @remit/ui's token sheet)
+	// hooks, and the `desktop` variant (declared in @remit/ui's token sheet)
 	// drives the CSS chrome. If either moves alone the app splits in half.
 	for (const [name, stylesheet] of Object.entries(entryStylesheets)) {
-		it(`compiles lg:hidden in the ${name} stylesheet to DESKTOP_MEDIA_QUERY`, async () => {
+		it(`compiles desktop:hidden in the ${name} stylesheet to DESKTOP_MEDIA_QUERY`, async () => {
 			assert.equal(
-				await compiledMediaConditionFor(stylesheet, "lg:hidden"),
+				await compiledMediaConditionFor(stylesheet, "desktop:hidden"),
 				DESKTOP_MEDIA_QUERY,
 			);
 		});

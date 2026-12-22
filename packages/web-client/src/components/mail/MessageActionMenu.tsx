@@ -257,7 +257,7 @@ export const MessageActionMenu = ({
 						disabled={trustedItemDisabled}
 					>
 						{isTrusted ? (
-							<BadgeCheck className="size-4 text-positive" />
+							<BadgeCheck className="size-4 text-success" />
 						) : (
 							<Check className="size-4 opacity-0" />
 						)}

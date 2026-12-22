@@ -185,7 +185,7 @@ export function StepWelcome({
 							Import a config file
 						</Button>
 					) : (
-						<span className="text-2xs text-fg-subtle">
+						<span className="text-xs text-faint">
 							<Kbd>Enter</Kbd> to continue
 						</span>
 					)}
@@ -199,13 +199,13 @@ export function StepWelcome({
 				<span className="flex size-14 items-center justify-center rounded-md tint [--c:var(--fabric-primary)]">
 					<Mail className="size-7 text-primary" />
 				</span>
-				<p className="mt-5 max-w-sm text-sm leading-relaxed text-fg-muted">
+				<p className="mt-5 max-w-sm text-dense leading-relaxed text-muted-foreground">
 					Remit syncs your existing mailboxes and tells you who is really
 					writing to you — sender history, authenticity checks, and similar
 					messages, right next to every email.
 				</p>
 				{onImportConfig && (
-					<p className="mt-3 max-w-sm text-sm leading-relaxed text-fg-muted">
+					<p className="mt-3 max-w-sm text-dense leading-relaxed text-muted-foreground">
 						A config file carries your accounts, folder roles, rules, flagged
 						senders and appearance from another Reader. It never carries
 						passwords, so you sign in again here.
@@ -489,7 +489,7 @@ export function StepMicrosoftEmail({
 						type="email"
 						autoComplete="email"
 					/>
-					<p className="mt-1.5 text-2xs text-fg-subtle">
+					<p className="mt-1.5 text-xs text-faint">
 						Pre-fills the Microsoft sign-in form. Leave blank to choose on the
 						Microsoft page.
 					</p>
@@ -564,12 +564,12 @@ export function StepMicrosoftGranted({
 				subtitle="Checking what Microsoft granted."
 				footer={
 					<>
-						<span className="text-2xs text-fg-subtle">Loading…</span>
+						<span className="text-xs text-faint">Loading…</span>
 						<span />
 					</>
 				}
 			>
-				<div className="flex items-center gap-2 py-4 text-sm text-fg-muted">
+				<div className="flex items-center gap-2 py-4 text-dense text-muted-foreground">
 					<LoaderCircle className="size-4 animate-spin text-primary" />
 					Loading the account…
 				</div>
@@ -621,7 +621,7 @@ export function AccountGranted({ account, onContinue }: AccountGrantedProps) {
 			subtitle="Microsoft granted access to what you picked."
 			footer={
 				<>
-					<span className="text-2xs text-fg-subtle">
+					<span className="text-xs text-faint">
 						Change this later in Settings › Accounts
 					</span>
 					<Button
@@ -639,7 +639,7 @@ export function AccountGranted({ account, onContinue }: AccountGrantedProps) {
 			}
 		>
 			<div className="space-y-3">
-				<div className="divide-y divide-line">
+				<div className="divide-y divide-border">
 					{ACCOUNT_SERVICE_ROWS.map((row) =>
 						account.syncedServices.includes(row.id) ? (
 							<CheckRow
@@ -659,11 +659,9 @@ export function AccountGranted({ account, onContinue }: AccountGrantedProps) {
 					)}
 				</div>
 				<div>
-					<p className="text-2xs text-fg-subtle">
-						Permissions Microsoft granted
-					</p>
+					<p className="text-xs text-faint">Permissions Microsoft granted</p>
 					<code
-						className="mt-1 block rounded bg-surface-sunken px-2.5 py-2 text-2xs text-fg-muted"
+						className="mt-1 block rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground"
 						data-testid="granted-scopes"
 					>
 						{account.grantedScopes.join(" ")}
@@ -772,13 +770,13 @@ function StepAddress({
 						value={displayName}
 						onChange={(e) => setDisplayName(e.target.value)}
 					/>
-					<p className="mt-1.5 text-2xs text-fg-subtle">
+					<p className="mt-1.5 text-xs text-faint">
 						What to call this account in Remit. Leave blank to use a name
 						derived from the address.
 					</p>
 				</div>
 				{discovering && (
-					<div className="mt-3 flex items-center gap-2 text-xs text-fg-muted">
+					<div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
 						<LoaderCircle className="size-3.5 animate-spin text-primary" />
 						{statusMsg}
 					</div>
@@ -915,7 +913,7 @@ export function StepServers({
 						))}
 					</Select>
 					{preset && (
-						<p className="mt-1 text-2xs text-fg-subtle">
+						<p className="mt-1 text-xs text-faint">
 							{locked ? (
 								<>
 									Server settings are pre-filled for {preset.label} and locked.{" "}
@@ -950,7 +948,7 @@ export function StepServers({
 					onPortChange={(v) => setImap((s) => ({ ...s, port: Number(v) }))}
 					onSecurityChange={(v) => setImap((s) => ({ ...s, security: v }))}
 				/>
-				<p className="text-2xs text-fg-subtle">
+				<p className="text-xs text-faint">
 					Sending (SMTP) is optional — leave it blank to set up a receive-only
 					account and add sending later in Settings.
 				</p>
@@ -971,7 +969,7 @@ export function StepServers({
 					onSecurityChange={(v) => setSmtp((s) => ({ ...s, security: v }))}
 				/>
 				{preset && (
-					<p className="text-2xs text-fg-subtle">
+					<p className="text-xs text-faint">
 						{preset.passwordHelp.text}{" "}
 						{appPasswordUrl && (
 							<a
@@ -1184,7 +1182,7 @@ function StepSync({
 					</>
 				}
 			>
-				<code className="block rounded bg-surface-sunken px-2.5 py-2 text-2xs text-fg-muted">
+				<code className="block rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground">
 					{createError}
 				</code>
 			</WizardShell>
@@ -1199,7 +1197,7 @@ function StepSync({
 			subtitle="Newest mail first — you can start reading right away."
 			footer={
 				<>
-					<span className="text-2xs text-fg-subtle">
+					<span className="text-xs text-faint">
 						Sync continues in the background
 					</span>
 					{canGoToInbox ? (
@@ -1222,7 +1220,7 @@ function StepSync({
 			}
 		>
 			{createMutation.isPending ? (
-				<div className="flex items-center gap-2 py-4 text-sm text-fg-muted">
+				<div className="flex items-center gap-2 py-4 text-dense text-muted-foreground">
 					<LoaderCircle className="size-4 animate-spin text-primary" />
 					Creating your account…
 				</div>
@@ -1231,13 +1229,13 @@ function StepSync({
 					{inboxTotal > 0 && (
 						<div>
 							<div className="flex items-baseline justify-between text-xs">
-								<span className="font-medium text-fg">INBOX</span>
-								<span className="text-fg-subtle tabular-nums">
+								<span className="font-medium text-foreground">INBOX</span>
+								<span className="text-faint tabular-nums">
 									{inboxSynced.toLocaleString()} / {inboxTotal.toLocaleString()}{" "}
 									messages
 								</span>
 							</div>
-							<div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-sunken">
+							<div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
 								<div
 									className="h-full rounded-full bg-primary transition-all duration-500"
 									style={{ width: `${Math.max(2, inboxProgress * 100)}%` }}
@@ -1245,7 +1243,7 @@ function StepSync({
 							</div>
 						</div>
 					)}
-					<div className="divide-y divide-line">
+					<div className="divide-y divide-border">
 						<CheckRow
 							label="Mailboxes discovered"
 							detail={
@@ -1284,7 +1282,7 @@ function StepSync({
 					</div>
 					{syncErrored && (
 						<div className="mt-2 space-y-2">
-							<p className="text-xs text-danger">
+							<p className="text-xs text-destructive">
 								Sync stalled. The account is still active —{" "}
 								<button
 									type="button"
@@ -1301,7 +1299,7 @@ function StepSync({
 								</button>
 							</p>
 							{syncLastError && (
-								<code className="block rounded bg-surface-sunken px-2.5 py-2 text-2xs text-fg-muted">
+								<code className="block rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground">
 									{syncLastError}
 								</code>
 							)}

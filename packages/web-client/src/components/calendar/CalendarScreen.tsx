@@ -292,9 +292,9 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		<div
 			role="status"
 			aria-label="Loading the calendar"
-			className="flex h-full items-center justify-center bg-surface"
+			className="flex h-full items-center justify-center bg-card"
 		>
-			<LoaderCircle className="size-6 animate-spin text-fg-subtle" />
+			<LoaderCircle className="size-6 animate-spin text-faint" />
 		</div>
 	) : shown === "year" ? (
 		<CalendarYear
@@ -346,7 +346,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 
 	return (
 		<CalendarSessionContext.Provider value={sessionValue}>
-			<div className="flex h-full min-h-0 flex-col bg-surface text-fg">
+			<div className="flex h-full min-h-0 flex-col bg-card text-foreground">
 				<CalendarScreenToolbar
 					view={shown}
 					views={isPhone ? PHONE_VIEWS : undefined}
@@ -467,7 +467,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 							className={
 								isPhone
 									? "min-h-0 min-w-0 flex-1"
-									: "w-[26rem] shrink-0 border-l border-line"
+									: "w-[26rem] shrink-0 border-l border-border"
 							}
 						>
 							{detail}

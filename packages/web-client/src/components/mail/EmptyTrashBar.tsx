@@ -124,11 +124,11 @@ export function EmptyTrashBar({
 
 	return (
 		<div className="relative flex h-full min-h-0 flex-col">
-			<div className="shrink-0 px-row-inset pt-2">
-				<div className="flex flex-col gap-2 rounded-md border border-line px-3 py-2">
+			<div className="shrink-0 px-3 pt-2">
+				<div className="flex flex-col gap-2 rounded-md border border-border px-3 py-2">
 					<div className="flex items-center justify-end gap-2">
 						{deletedCount !== undefined && (
-							<p className="mr-auto text-2xs text-fg-subtle" role="status">
+							<p className="mr-auto text-xs text-faint" role="status">
 								{`${quantified(deletedCount)} erased from the mail server.`}
 							</p>
 						)}
@@ -146,8 +146,10 @@ export function EmptyTrashBar({
 					{refusal && (
 						<Banner tone="warning" variant="soft">
 							<div className="flex flex-col gap-2">
-								<p className="font-semibold text-fg">{refusal.headline}</p>
-								<p className="text-sm">{refusal.body}</p>
+								<p className="font-semibold text-foreground">
+									{refusal.headline}
+								</p>
+								<p className="text-dense">{refusal.body}</p>
 								<Button
 									variant="primary"
 									size="sm"

@@ -104,34 +104,34 @@ export const resolveSpamAction = (
 
 function IntelligenceSkeleton() {
 	return (
-		<aside className="flex h-full w-full flex-col bg-surface-sunken">
-			<header className="flex h-pane-header shrink-0 items-center gap-1.5 border-b border-line px-row-inset">
-				<Sparkles className="size-3.5 text-fg-subtle" />
-				<span className="text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+		<aside className="flex h-full w-full flex-col bg-muted">
+			<header className="flex h-10 shrink-0 items-center gap-1.5 border-b border-border px-3">
+				<Sparkles className="size-3.5 text-faint" />
+				<span className="text-xs font-semibold uppercase tracking-wider text-faint">
 					Intelligence
 				</span>
 			</header>
 			<div className="flex-1 animate-pulse space-y-4 p-4">
 				<div className="space-y-2">
-					<div className="h-2.5 rounded bg-surface w-1/4" />
+					<div className="h-2.5 rounded-md bg-card w-1/4" />
 					<div className="flex gap-3">
-						<div className="size-10 rounded-full bg-surface shrink-0" />
+						<div className="size-10 rounded-full bg-card shrink-0" />
 						<div className="flex-1 space-y-1.5">
-							<div className="h-3 rounded bg-surface w-3/4" />
-							<div className="h-2.5 rounded bg-surface w-1/2" />
+							<div className="h-3 rounded-md bg-card w-3/4" />
+							<div className="h-2.5 rounded-md bg-card w-1/2" />
 						</div>
 					</div>
 				</div>
 				<div className="space-y-2">
-					<div className="h-2.5 rounded bg-surface w-1/4" />
-					<div className="h-8 rounded bg-surface" />
+					<div className="h-2.5 rounded-md bg-card w-1/4" />
+					<div className="h-8 rounded-md bg-card" />
 				</div>
 				<div className="space-y-2">
-					<div className="h-2.5 rounded bg-surface w-1/4" />
+					<div className="h-2.5 rounded-md bg-card w-1/4" />
 					<div className="flex gap-1.5 flex-wrap">
 						{Array.from({ length: 5 }).map((_, i) => (
 							// biome-ignore lint/suspicious/noArrayIndexKey: list is static, no stable id
-							<div key={i} className="h-6 w-16 rounded bg-surface" />
+							<div key={i} className="h-6 w-16 rounded-md bg-card" />
 						))}
 					</div>
 				</div>
@@ -181,10 +181,10 @@ function ReclassifyDialog({
 				aria-modal="true"
 				aria-label="Reclassify sender"
 				tabIndex={-1}
-				className="relative z-10 w-full max-w-sm rounded-sm border border-line bg-surface p-6 shadow-lg"
+				className="relative z-10 w-full max-w-sm rounded-md border border-border bg-card p-6 shadow-lg"
 			>
 				<h2 className="text-lg font-semibold">Reclassify this sender</h2>
-				<p className="mt-2 text-sm text-fg-muted">
+				<p className="mt-2 text-dense text-muted-foreground">
 					Set a category override for future messages from this sender.
 				</p>
 				<div className="mt-4 flex flex-col gap-1">
@@ -193,13 +193,15 @@ function ReclassifyDialog({
 							key={cat}
 							type="button"
 							onClick={() => onSelect(cat)}
-							className={`flex min-h-11 items-center justify-between rounded px-3 text-left text-sm transition-colors hover:bg-surface-raised ${
-								cat === current ? "font-semibold text-primary" : "text-fg"
+							className={`flex min-h-11 items-center justify-between rounded-md px-3 text-left text-dense transition-colors hover:bg-muted ${
+								cat === current
+									? "font-semibold text-primary"
+									: "text-foreground"
 							}`}
 						>
 							{categoryLabels[cat]}
 							{cat === current && (
-								<span className="text-2xs text-fg-subtle">current</span>
+								<span className="text-xs text-faint">current</span>
 							)}
 						</button>
 					))}
@@ -207,7 +209,7 @@ function ReclassifyDialog({
 						<button
 							type="button"
 							onClick={onClear}
-							className="mt-1 flex min-h-11 items-center rounded border-t border-line px-3 text-left text-sm text-fg transition-colors hover:bg-surface-raised"
+							className="mt-1 flex min-h-11 items-center rounded-md border-t border-border px-3 text-left text-dense text-foreground transition-colors hover:bg-muted"
 						>
 							Remove override — classify automatically again
 						</button>
@@ -217,7 +219,7 @@ function ReclassifyDialog({
 					<button
 						type="button"
 						onClick={onCancel}
-						className="inline-flex min-h-11 items-center justify-center rounded border border-line px-4 text-sm font-medium transition-colors hover:bg-surface-raised"
+						className="inline-flex min-h-11 items-center justify-center rounded-md border border-border px-4 text-dense font-medium transition-colors hover:bg-muted"
 					>
 						Cancel
 					</button>
@@ -477,17 +479,17 @@ export const IntelligencePane = ({
 }: IntelligencePaneProps) => {
 	if (!thread) {
 		return (
-			<aside className="flex h-full w-full flex-col bg-surface-sunken">
-				<header className="flex h-pane-header shrink-0 items-center gap-1.5 border-b border-line px-row-inset">
-					<Sparkles className="size-3.5 text-fg-subtle" />
-					<span className="text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+			<aside className="flex h-full w-full flex-col bg-muted">
+				<header className="flex h-10 shrink-0 items-center gap-1.5 border-b border-border px-3">
+					<Sparkles className="size-3.5 text-faint" />
+					<span className="text-xs font-semibold uppercase tracking-wider text-faint">
 						Intelligence
 					</span>
 				</header>
-				<div className="flex flex-1 flex-col items-center justify-center px-row-inset text-center">
-					<Sparkles className="size-8 text-fg-subtle" />
-					<p className="mt-3 text-sm text-fg-muted">Intelligence</p>
-					<p className="mt-1 text-2xs text-fg-subtle">
+				<div className="flex flex-1 flex-col items-center justify-center px-3 text-center">
+					<Sparkles className="size-8 text-faint" />
+					<p className="mt-3 text-dense text-muted-foreground">Intelligence</p>
+					<p className="mt-1 text-xs text-faint">
 						Sender trust and authenticity will appear here.
 					</p>
 				</div>

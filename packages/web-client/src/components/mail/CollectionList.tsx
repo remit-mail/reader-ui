@@ -285,7 +285,7 @@ export function CollectionList({
 			hasNextPage ? (
 				<button
 					type="button"
-					className="w-full py-3 text-sm text-muted hover:text-fg disabled:opacity-50"
+					className="w-full py-3 text-dense text-muted-foreground hover:text-foreground disabled:opacity-50"
 					onClick={() => fetchNextPage()}
 					disabled={isFetchingNextPage}
 				>
@@ -313,7 +313,7 @@ export function CollectionList({
 						searchQuery={searchText || undefined}
 					/>
 				)}
-				<div className="divide-y divide-line">
+				<div className="divide-y divide-border">
 					{rows.map((thread) => (
 						<MessageRow
 							key={thread.id}

@@ -89,7 +89,7 @@ const STATUS_CONFIG: Record<
 	sent: {
 		icon: CircleCheckBig,
 		label: "Sent",
-		className: "text-positive",
+		className: "text-success",
 	},
 	unfiled: {
 		icon: TriangleAlert,
@@ -99,7 +99,7 @@ const STATUS_CONFIG: Record<
 	failed: {
 		icon: CircleAlert,
 		label: "Failed",
-		className: "text-danger",
+		className: "text-destructive",
 	},
 	blocked: {
 		icon: TriangleAlert,
@@ -349,13 +349,13 @@ function OutboxMessageDetail({ message, onBack }: OutboxMessageDetailProps) {
 		: formatDateFull(message.updatedAt);
 
 	return (
-		<div className="h-full overflow-y-auto bg-canvas">
-			<div className="border-b border-line p-4">
+		<div className="h-full overflow-y-auto bg-background">
+			<div className="border-b border-border p-4">
 				{onBack && (
 					<button
 						type="button"
 						onClick={onBack}
-						className="mb-3 inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
+						className="mb-3 inline-flex items-center gap-1 text-dense text-muted-foreground hover:text-foreground"
 					>
 						<ArrowLeft className="size-4" />
 						<span>Back</span>
@@ -364,30 +364,32 @@ function OutboxMessageDetail({ message, onBack }: OutboxMessageDetailProps) {
 				<h1 className="text-xl font-semibold mb-3">
 					{message.subject || "(No subject)"}
 				</h1>
-				<div className="space-y-1 text-sm">
+				<div className="space-y-1 text-dense">
 					<div className="flex gap-2">
-						<span className="text-fg-muted shrink-0 w-12">From:</span>
-						<span className="text-fg">
+						<span className="text-muted-foreground shrink-0 w-12">From:</span>
+						<span className="text-foreground">
 							{message.fromName
 								? `${message.fromName} <${message.fromAddress}>`
 								: message.fromAddress}
 						</span>
 					</div>
 					<div className="flex gap-2">
-						<span className="text-fg-muted shrink-0 w-12">To:</span>
-						<span className="text-fg">
+						<span className="text-muted-foreground shrink-0 w-12">To:</span>
+						<span className="text-foreground">
 							{(message.toAddresses ?? []).join(", ")}
 						</span>
 					</div>
 					{message.ccAddresses && message.ccAddresses.length > 0 && (
 						<div className="flex gap-2">
-							<span className="text-fg-muted shrink-0 w-12">Cc:</span>
-							<span className="text-fg">{message.ccAddresses.join(", ")}</span>
+							<span className="text-muted-foreground shrink-0 w-12">Cc:</span>
+							<span className="text-foreground">
+								{message.ccAddresses.join(", ")}
+							</span>
 						</div>
 					)}
 					<div className="flex gap-2">
-						<span className="text-fg-muted shrink-0 w-12">Date:</span>
-						<span className="text-fg">{sentLabel}</span>
+						<span className="text-muted-foreground shrink-0 w-12">Date:</span>
+						<span className="text-foreground">{sentLabel}</span>
 					</div>
 					{config && (
 						<div className="flex items-center gap-2 pt-2">
@@ -402,7 +404,7 @@ function OutboxMessageDetail({ message, onBack }: OutboxMessageDetailProps) {
 								{config.label}
 							</span>
 							{showsLastError(message.status) && message.lastError && (
-								<span className="text-xs text-fg-muted">
+								<span className="text-xs text-muted-foreground">
 									— {message.lastError}
 								</span>
 							)}
@@ -438,15 +440,15 @@ function OutboxList() {
 
 	if (isLoading) {
 		return (
-			<div className="flex h-full items-center justify-center bg-canvas">
-				<span className="text-fg-muted">Loading...</span>
+			<div className="flex h-full items-center justify-center bg-background">
+				<span className="text-muted-foreground">Loading...</span>
 			</div>
 		);
 	}
 
 	if (messages.length === 0) {
 		return (
-			<div className="flex h-full bg-surface">
+			<div className="flex h-full bg-card">
 				<ReadingPaneEmpty
 					message={outboxEmptyMessage(hasQuery, unsupportedQuery)}
 					showHints={false}
@@ -456,7 +458,7 @@ function OutboxList() {
 	}
 
 	return (
-		<div className="h-full flex flex-col bg-canvas">
+		<div className="h-full flex flex-col bg-background">
 			<OutboxListHeader count={messages.length} />
 			<div ref={listRef} className="flex-1 overflow-y-auto">
 				{messages.map((message) => (
@@ -475,7 +477,7 @@ function OutboxList() {
 function OutboxListHeader({ count }: { count: number }) {
 	return (
 		<PaneHeader title="Outbox" leading={<NavMenuButton />}>
-			<span className="shrink-0 text-2xs text-fg-subtle">
+			<span className="shrink-0 text-xs text-faint">
 				{count} {count === 1 ? "message" : "messages"}
 			</span>
 		</PaneHeader>
@@ -490,7 +492,7 @@ function OutboxReading() {
 	const { selectedMessage } = useOutboxPane();
 
 	return (
-		<section className="flex h-full w-full min-w-0 flex-col bg-canvas">
+		<section className="flex h-full w-full min-w-0 flex-col bg-background">
 			{/* Detail datum bar (40px): outbox has no message-action toolbar,
 			    but the datum bar must be present so its bottom hairline lines
 			    up with the list pane's, keeping the grid continuous (#422). */}
@@ -529,8 +531,8 @@ function OutboxPhone() {
 
 	if (isLoading) {
 		return (
-			<div className="flex h-full items-center justify-center bg-canvas">
-				<span className="text-fg-muted">Loading...</span>
+			<div className="flex h-full items-center justify-center bg-background">
+				<span className="text-muted-foreground">Loading...</span>
 			</div>
 		);
 	}
@@ -543,7 +545,7 @@ function OutboxPhone() {
 
 	if (messages.length === 0) {
 		return (
-			<div className="flex h-full bg-surface">
+			<div className="flex h-full bg-card">
 				<ReadingPaneEmpty
 					message={outboxEmptyMessage(hasQuery, unsupportedQuery)}
 					showHints={false}
@@ -553,7 +555,7 @@ function OutboxPhone() {
 	}
 
 	return (
-		<div className="h-full flex flex-col bg-canvas">
+		<div className="h-full flex flex-col bg-background">
 			<OutboxListHeader count={messages.length} />
 			<div ref={listRef} className="flex-1 overflow-y-auto">
 				{messages.map((message) => (

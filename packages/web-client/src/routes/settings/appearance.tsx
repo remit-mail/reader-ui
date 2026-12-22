@@ -76,7 +76,7 @@ function AppearanceSettings() {
 			<div className="space-y-5">
 				{/* Density */}
 				<div className="space-y-2">
-					<p className="text-sm font-medium text-fg">Density</p>
+					<p className="text-dense font-medium text-foreground">Density</p>
 					<SegmentedControl
 						name="density"
 						aria-label="Density"
@@ -87,14 +87,14 @@ function AppearanceSettings() {
 							{ value: "compact", label: "Compact" },
 						]}
 					/>
-					<p className="text-xs text-fg-subtle">
+					<p className="text-xs text-faint">
 						Controls the spacing of message rows in the mail list.
 					</p>
 				</div>
 
 				{/* Theme */}
 				<div className="space-y-2">
-					<p className="text-sm font-medium text-fg">Theme</p>
+					<p className="text-dense font-medium text-foreground">Theme</p>
 					<SegmentedControl
 						name="theme"
 						aria-label="Theme"
@@ -106,7 +106,7 @@ function AppearanceSettings() {
 							{ value: "dark", label: "Dark" },
 						]}
 					/>
-					<p className="text-xs text-fg-subtle">
+					<p className="text-xs text-faint">
 						Applies immediately. System default follows your OS preference.
 					</p>
 				</div>

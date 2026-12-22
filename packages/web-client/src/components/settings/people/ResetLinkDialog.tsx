@@ -34,10 +34,10 @@ export function ResetLinkDialog({
 
 	return (
 		<Dialog open onClose={ignoreDismiss} title={`Reset link for ${email}`}>
-			<header className="border-b border-line px-5 py-3 text-sm font-semibold text-fg">
+			<header className="border-b border-border px-5 py-3 text-dense font-semibold text-foreground">
 				Reset link for {email}
 			</header>
-			<div className="space-y-4 px-5 py-4 text-sm text-fg-muted">
+			<div className="space-y-4 px-5 py-4 text-dense text-muted-foreground">
 				<p>
 					They are signed out everywhere. Give them this link, by message or in
 					person. It works once, for 24 hours.
@@ -63,11 +63,11 @@ export function ResetLinkDialog({
 						value={resetUrl}
 						aria-label={`Reset link for ${email}`}
 						onFocus={(event) => event.currentTarget.select()}
-						className="min-w-0 flex-1 rounded-sm border border-line bg-surface px-2 py-1.5 font-mono text-xs text-fg sm:order-first"
+						className="min-w-0 flex-1 rounded-md border border-border bg-card px-2 py-1.5 font-mono text-xs text-foreground sm:order-first"
 					/>
 				</div>
 				{copyFailed && (
-					<p className="text-xs text-danger" role="alert">
+					<p className="text-xs text-destructive" role="alert">
 						Copying did not work in this browser. Select the link and copy it by
 						hand.
 					</p>
@@ -77,7 +77,7 @@ export function ResetLinkDialog({
 					new one if it gets lost.
 				</p>
 			</div>
-			<footer className="flex justify-end border-t border-line px-5 py-3">
+			<footer className="flex justify-end border-t border-border px-5 py-3">
 				<Button variant="secondary" size="sm" onClick={onDone}>
 					Done
 				</Button>

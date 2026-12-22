@@ -28,7 +28,7 @@ const SkipLink = () => {
 	return (
 		<a
 			href="#main-content"
-			className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:p-4 focus:bg-canvas focus:text-fg focus:rounded-md"
+			className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:p-4 focus:bg-background focus:text-foreground focus:rounded-md"
 		>
 			{t("accessibility.skipToContent", "Skip to main content")}
 		</a>

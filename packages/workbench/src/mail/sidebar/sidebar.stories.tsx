@@ -13,7 +13,7 @@ const meta: Meta<typeof NavSidebar> = {
 		onSelectNav: () => undefined,
 	},
 	render: (args) => (
-		<div className="h-screen w-64 border-r border-line">
+		<div className="h-screen w-64 border-r border-border">
 			<NavSidebar {...args} />
 		</div>
 	),

@@ -203,13 +203,13 @@ const LoadingSkeleton = () => (
 		{(["skeleton-0", "skeleton-1"] as const).map((key) => (
 			<div
 				key={key}
-				className="rounded-sm border border-line bg-surface animate-pulse p-4"
+				className="rounded-md border border-border bg-card animate-pulse p-4"
 			>
 				<div className="flex items-center gap-3">
-					<div className="size-10 rounded-full bg-surface-sunken" />
+					<div className="size-10 rounded-full bg-muted" />
 					<div className="flex-1 space-y-2">
-						<div className="h-4 bg-surface-sunken rounded w-1/3" />
-						<div className="h-3 bg-surface-sunken rounded w-2/3" />
+						<div className="h-4 bg-muted rounded-md w-1/3" />
+						<div className="h-3 bg-muted rounded-md w-2/3" />
 					</div>
 				</div>
 			</div>
@@ -482,7 +482,7 @@ function AccountsSettings() {
 				/>
 			) : config.accounts.length === 0 ? (
 				<div
-					className="py-12 text-sm text-fg-muted"
+					className="py-12 text-dense text-muted-foreground"
 					data-testid="accounts-empty"
 				>
 					<p className="mb-3">No accounts configured.</p>
@@ -593,7 +593,7 @@ function AccountsSettings() {
 			    frame: the wizard shell inside owns the device insets, because
 			    /onboarding mounts it with nothing around it. */}
 			{showAddWizard && (
-				<div className="fixed inset-0 z-40 overflow-auto bg-canvas">
+				<div className="fixed inset-0 z-40 overflow-auto bg-background">
 					<OnboardingWizard
 						skipWelcome
 						microsoftReturn={microsoftReturn}
@@ -629,9 +629,9 @@ function AccountsSettings() {
 				onClose={() => setDeletingAccountId(null)}
 				title="Delete account"
 			>
-				<header className="flex items-center gap-2 border-b border-line px-5 py-3">
-					<TriangleAlert className="size-4 shrink-0 text-danger" />
-					<span className="flex-1 text-sm font-semibold text-fg">
+				<header className="flex items-center gap-2 border-b border-border px-5 py-3">
+					<TriangleAlert className="size-4 shrink-0 text-destructive" />
+					<span className="flex-1 text-dense font-semibold text-foreground">
 						Delete account
 					</span>
 					<Button
@@ -643,8 +643,8 @@ function AccountsSettings() {
 					/>
 				</header>
 
-				<div className="space-y-3 px-5 py-4 text-sm text-fg-muted">
-					<p className="text-center text-lg font-medium text-fg">
+				<div className="space-y-3 px-5 py-4 text-dense text-muted-foreground">
+					<p className="text-center text-lg font-medium text-foreground">
 						Are you sure?
 					</p>
 					{accountToDelete && (
@@ -657,7 +657,7 @@ function AccountsSettings() {
 					</ul>
 				</div>
 
-				<footer className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
+				<footer className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
 					<Button
 						variant="secondary"
 						size="sm"

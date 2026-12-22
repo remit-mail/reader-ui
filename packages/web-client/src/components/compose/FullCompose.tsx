@@ -39,7 +39,7 @@ export const FullCompose = () => {
 	if (!isDesktop) return <MobileComposeSheet />;
 
 	const header = (
-		<header className="flex items-center justify-between gap-2 px-4 py-3 border-b border-line shrink-0">
+		<header className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border shrink-0">
 			<div className="flex items-center gap-2 min-w-0">
 				<h2 className="text-lg font-semibold truncate">
 					{composeSurfaceTitle(outboxMessageId)}
@@ -48,7 +48,7 @@ export const FullCompose = () => {
 			<button
 				type="button"
 				onClick={closeCompose}
-				className="p-2 rounded-md hover:bg-surface-raised transition-colors min-h-11 min-w-11 inline-flex items-center justify-center"
+				className="p-2 rounded-md hover:bg-muted transition-colors min-h-11 min-w-11 inline-flex items-center justify-center"
 				aria-label="Close"
 			>
 				<X className="size-5" />
@@ -58,7 +58,7 @@ export const FullCompose = () => {
 
 	if (isConfigError) {
 		return (
-			<div className="h-full flex flex-col bg-canvas">
+			<div className="h-full flex flex-col bg-background">
 				{header}
 				<div className="flex-1 flex items-center justify-center p-4">
 					<ErrorState
@@ -74,7 +74,7 @@ export const FullCompose = () => {
 	}
 
 	return (
-		<div className="flex h-full min-h-0 flex-col bg-canvas">
+		<div className="flex h-full min-h-0 flex-col bg-background">
 			{header}
 			<div className="min-h-0 flex-1 overflow-hidden">
 				{/* No key on the draft: the first autosave writes the id it created

@@ -320,7 +320,7 @@ export const AccountFormPanel = ({
 
 	const languagesSection = (
 		<section>
-			<h3 className="text-2xs font-semibold text-fg-subtle uppercase tracking-wider mb-3">
+			<h3 className="text-xs font-semibold text-faint uppercase tracking-wider mb-3">
 				Writing languages
 			</h3>
 			<ComposeLanguageSetting
@@ -434,23 +434,25 @@ export const AccountFormPanel = ({
 			>
 				<div className="space-y-6">
 					<section>
-						<h3 className="text-2xs font-semibold text-fg-subtle uppercase tracking-wider mb-3">
+						<h3 className="text-xs font-semibold text-faint uppercase tracking-wider mb-3">
 							Microsoft 365 Account
 						</h3>
 						<div className="space-y-3">
-							<div className="rounded-md border border-line bg-surface-sunken px-3 py-2.5 text-sm text-fg-muted">
-								<span className="block text-2xs font-medium uppercase tracking-wider text-fg-subtle mb-1">
+							<div className="rounded-md border border-border bg-muted px-3 py-2.5 text-dense text-muted-foreground">
+								<span className="block text-xs font-medium uppercase tracking-wider text-faint mb-1">
 									Email
 								</span>
-								<span className="text-fg">{account?.email}</span>
+								<span className="text-foreground">{account?.email}</span>
 							</div>
-							<div className="rounded-md border border-line bg-surface-sunken px-3 py-2.5 text-sm text-fg-muted">
-								<span className="block text-2xs font-medium uppercase tracking-wider text-fg-subtle mb-1">
+							<div className="rounded-md border border-border bg-muted px-3 py-2.5 text-dense text-muted-foreground">
+								<span className="block text-xs font-medium uppercase tracking-wider text-faint mb-1">
 									Authentication
 								</span>
-								<span className="text-fg">Microsoft OAuth (XOAUTH2)</span>
+								<span className="text-foreground">
+									Microsoft OAuth (XOAUTH2)
+								</span>
 							</div>
-							<p className="text-xs text-fg-muted">
+							<p className="text-xs text-muted-foreground">
 								Server settings are managed automatically for Microsoft 365
 								accounts. To update credentials, use the Reconnect button.
 							</p>
@@ -458,14 +460,14 @@ export const AccountFormPanel = ({
 					</section>
 					{isEditing && (
 						<section>
-							<h3 className="text-2xs font-semibold text-fg-subtle uppercase tracking-wider mb-3">
+							<h3 className="text-xs font-semibold text-faint uppercase tracking-wider mb-3">
 								Signature
 							</h3>
 							<div className="space-y-3">
 								<div>
 									<label
 										htmlFor="email-sig-view"
-										className="text-sm font-medium mb-1.5 block"
+										className="text-dense font-medium mb-1.5 block"
 									>
 										Email Signature
 									</label>
@@ -475,10 +477,10 @@ export const AccountFormPanel = ({
 										onChange={(e) => setSignatureText(e.target.value)}
 										onBlur={handleSignatureBlur}
 										rows={5}
-										className="w-full px-3 py-2 border border-line rounded-md bg-surface-sunken text-sm text-fg placeholder:text-fg-subtle focus-within:border-line-strong focus-within:ring-2 focus-within:ring-ring/30 transition-colors resize-y outline-none"
+										className="w-full px-3 py-2 border border-border rounded-md bg-muted text-dense text-foreground placeholder:text-faint focus-within:border-input focus-within:ring-2 focus-within:ring-ring/30 transition-colors resize-y outline-none"
 										placeholder="Enter your email signature..."
 									/>
-									<p className="text-xs text-fg-muted mt-1">
+									<p className="text-xs text-muted-foreground mt-1">
 										{isSignatureSaving
 											? "Saving signature..."
 											: "This signature will be appended to new emails."}
@@ -517,14 +519,14 @@ export const AccountFormPanel = ({
 			<form id="account-form" onSubmit={handleSubmit} className="space-y-6">
 				{/* Account Information Section */}
 				<section>
-					<h3 className="text-2xs font-semibold text-fg-subtle uppercase tracking-wider mb-3">
+					<h3 className="text-xs font-semibold text-faint uppercase tracking-wider mb-3">
 						Account Information
 					</h3>
 					<div className="space-y-3">
 						<div>
 							<label
 								htmlFor="account-provider"
-								className="text-sm font-medium mb-1.5 block"
+								className="text-dense font-medium mb-1.5 block"
 							>
 								Provider
 							</label>
@@ -540,7 +542,7 @@ export const AccountFormPanel = ({
 									</option>
 								))}
 							</Select>
-							<p className="text-xs text-fg-muted mt-1">
+							<p className="text-xs text-muted-foreground mt-1">
 								Pick your email provider to fill in server settings
 								automatically, or choose Custom to enter them by hand.
 							</p>
@@ -548,7 +550,7 @@ export const AccountFormPanel = ({
 						<div>
 							<label
 								htmlFor="account-email"
-								className="text-sm font-medium mb-1.5 block"
+								className="text-dense font-medium mb-1.5 block"
 							>
 								Email Address
 							</label>
@@ -558,7 +560,7 @@ export const AccountFormPanel = ({
 								placeholder="alice@example.com"
 							/>
 							{form.formState.errors.email && (
-								<p className="text-sm text-danger mt-1">
+								<p className="text-dense text-destructive mt-1">
 									{form.formState.errors.email.message}
 								</p>
 							)}
@@ -566,7 +568,7 @@ export const AccountFormPanel = ({
 						<div>
 							<label
 								htmlFor="account-displayName"
-								className="text-sm font-medium mb-1.5 block"
+								className="text-dense font-medium mb-1.5 block"
 							>
 								Display name (optional)
 							</label>
@@ -575,7 +577,7 @@ export const AccountFormPanel = ({
 								{...form.register("displayName")}
 								placeholder="Alice"
 							/>
-							<p className="text-xs text-fg-muted mt-1">
+							<p className="text-xs text-muted-foreground mt-1">
 								What to call this account in Remit. Leave blank to use a name
 								derived from the address.
 							</p>
@@ -583,7 +585,7 @@ export const AccountFormPanel = ({
 						<div>
 							<label
 								htmlFor="account-username"
-								className="text-sm font-medium mb-1.5 block"
+								className="text-dense font-medium mb-1.5 block"
 							>
 								Username
 							</label>
@@ -596,7 +598,7 @@ export const AccountFormPanel = ({
 						<div>
 							<label
 								htmlFor="account-password"
-								className="text-sm font-medium mb-1.5 block"
+								className="text-dense font-medium mb-1.5 block"
 							>
 								Password
 							</label>
@@ -606,12 +608,12 @@ export const AccountFormPanel = ({
 								placeholder={isEditing ? "Leave empty to keep current" : ""}
 							/>
 							{form.formState.errors.password && (
-								<p className="text-sm text-danger mt-1">
+								<p className="text-dense text-destructive mt-1">
 									{form.formState.errors.password.message}
 								</p>
 							)}
 							{selectedPreset && (
-								<p className="text-xs text-fg-muted mt-1">
+								<p className="text-xs text-muted-foreground mt-1">
 									{selectedPreset.passwordHelp.text}{" "}
 									<a
 										href={selectedPreset.passwordHelp.url}
@@ -630,21 +632,21 @@ export const AccountFormPanel = ({
 				{/* IMAP Settings */}
 				<section>
 					<div className="flex items-center justify-between mb-3">
-						<h3 className="text-2xs font-semibold text-fg-subtle uppercase tracking-wider">
+						<h3 className="text-xs font-semibold text-faint uppercase tracking-wider">
 							Incoming Mail (IMAP)
 						</h3>
 						{selectedPreset && (
 							<button
 								type="button"
 								onClick={() => setAdvancedOpen((v) => !v)}
-								className="text-xs text-fg-muted hover:text-fg transition-colors"
+								className="text-xs text-muted-foreground hover:text-foreground transition-colors"
 							>
 								{advancedOpen ? "Use preset settings" : "Advanced"}
 							</button>
 						)}
 					</div>
 					{serversLocked && (
-						<p className="text-xs text-fg-muted mb-3">
+						<p className="text-xs text-muted-foreground mb-3">
 							Server settings are pre-filled for {selectedPreset?.label} and
 							locked. Choose Advanced to edit them by hand.
 						</p>
@@ -653,7 +655,7 @@ export const AccountFormPanel = ({
 						<div>
 							<label
 								htmlFor="imap-host"
-								className="text-sm font-medium mb-1.5 block"
+								className="text-dense font-medium mb-1.5 block"
 							>
 								Server
 							</label>
@@ -664,7 +666,7 @@ export const AccountFormPanel = ({
 								placeholder="imap.example.com"
 							/>
 							{form.formState.errors.imapHost && (
-								<p className="text-sm text-danger mt-1">
+								<p className="text-dense text-destructive mt-1">
 									{form.formState.errors.imapHost.message}
 								</p>
 							)}
@@ -673,7 +675,7 @@ export const AccountFormPanel = ({
 							<div>
 								<label
 									htmlFor="imap-port"
-									className="text-sm font-medium mb-1.5 block"
+									className="text-dense font-medium mb-1.5 block"
 								>
 									Port
 								</label>
@@ -685,11 +687,11 @@ export const AccountFormPanel = ({
 								/>
 							</div>
 							<div>
-								<span className="text-sm font-medium mb-1.5 block">
+								<span className="text-dense font-medium mb-1.5 block">
 									Security
 								</span>
 								<div className="space-y-1.5 mt-2">
-									<label className="flex items-center gap-2 text-sm">
+									<label className="flex items-center gap-2 text-dense">
 										<input
 											type="radio"
 											disabled={serversLocked}
@@ -698,7 +700,7 @@ export const AccountFormPanel = ({
 										/>
 										TLS (Port 993)
 									</label>
-									<label className="flex items-center gap-2 text-sm">
+									<label className="flex items-center gap-2 text-dense">
 										<input
 											type="radio"
 											disabled={serversLocked}
@@ -709,7 +711,7 @@ export const AccountFormPanel = ({
 										/>
 										STARTTLS (Port 143)
 									</label>
-									<label className="flex items-center gap-2 text-sm">
+									<label className="flex items-center gap-2 text-dense">
 										<input
 											type="radio"
 											disabled={serversLocked}
@@ -740,10 +742,10 @@ export const AccountFormPanel = ({
 						{testMutation.data && (
 							<div
 								className={cn(
-									"p-2 rounded-md text-sm",
+									"p-2 rounded-md text-dense",
 									testMutation.data.imapSuccess
-										? "bg-positive/10 text-positive"
-										: "bg-danger-soft text-danger",
+										? "tint [--c:var(--fabric-good)]"
+										: "tint [--c:var(--fabric-bad)]",
 								)}
 							>
 								{testMutation.data.imapSuccess ? (
@@ -760,7 +762,7 @@ export const AccountFormPanel = ({
 				{/* SMTP Settings */}
 				<section ref={smtpSectionRef} data-testid="smtp-section">
 					<div className="flex items-center justify-between mb-3">
-						<h3 className="text-2xs font-semibold text-fg-subtle uppercase tracking-wider">
+						<h3 className="text-xs font-semibold text-faint uppercase tracking-wider">
 							Outgoing Mail (SMTP)
 						</h3>
 						{!serversLocked && (
@@ -768,7 +770,7 @@ export const AccountFormPanel = ({
 								type="button"
 								onClick={handlePrefillFromImap}
 								disabled={!form.watch("imapHost")}
-								className="text-xs text-fg-muted hover:text-fg transition-colors disabled:opacity-50"
+								className="text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
 							>
 								Pre-fill from IMAP
 							</button>
@@ -778,7 +780,7 @@ export const AccountFormPanel = ({
 						<div>
 							<label
 								htmlFor="smtp-host"
-								className="text-sm font-medium mb-1.5 block"
+								className="text-dense font-medium mb-1.5 block"
 							>
 								Server
 							</label>
@@ -793,7 +795,7 @@ export const AccountFormPanel = ({
 							<div>
 								<label
 									htmlFor="smtp-port"
-									className="text-sm font-medium mb-1.5 block"
+									className="text-dense font-medium mb-1.5 block"
 								>
 									Port
 								</label>
@@ -805,11 +807,11 @@ export const AccountFormPanel = ({
 								/>
 							</div>
 							<div>
-								<span className="text-sm font-medium mb-1.5 block">
+								<span className="text-dense font-medium mb-1.5 block">
 									Security
 								</span>
 								<div className="space-y-1.5 mt-2">
-									<label className="flex items-center gap-2 text-sm">
+									<label className="flex items-center gap-2 text-dense">
 										<input
 											type="radio"
 											disabled={serversLocked}
@@ -818,7 +820,7 @@ export const AccountFormPanel = ({
 										/>
 										TLS (Port 465)
 									</label>
-									<label className="flex items-center gap-2 text-sm">
+									<label className="flex items-center gap-2 text-dense">
 										<input
 											type="radio"
 											disabled={serversLocked}
@@ -830,7 +832,7 @@ export const AccountFormPanel = ({
 										/>
 										STARTTLS (Port 587)
 									</label>
-									<label className="flex items-center gap-2 text-sm">
+									<label className="flex items-center gap-2 text-dense">
 										<input
 											type="radio"
 											disabled={serversLocked}
@@ -844,7 +846,7 @@ export const AccountFormPanel = ({
 								</div>
 							</div>
 						</div>
-						<label className="flex items-center gap-2 text-sm">
+						<label className="flex items-center gap-2 text-dense">
 							<input
 								type="checkbox"
 								{...form.register("useDifferentSmtpCreds")}
@@ -856,7 +858,7 @@ export const AccountFormPanel = ({
 								<div>
 									<label
 										htmlFor="smtp-username"
-										className="text-sm font-medium mb-1.5 block"
+										className="text-dense font-medium mb-1.5 block"
 									>
 										SMTP Username
 									</label>
@@ -868,7 +870,7 @@ export const AccountFormPanel = ({
 								<div>
 									<label
 										htmlFor="smtp-password"
-										className="text-sm font-medium mb-1.5 block"
+										className="text-dense font-medium mb-1.5 block"
 									>
 										SMTP Password
 									</label>
@@ -896,10 +898,10 @@ export const AccountFormPanel = ({
 						{testMutation.data?.smtpSuccess !== undefined && (
 							<div
 								className={cn(
-									"p-2 rounded-md text-sm",
+									"p-2 rounded-md text-dense",
 									testMutation.data.smtpSuccess
-										? "bg-positive/10 text-positive"
-										: "bg-danger-soft text-danger",
+										? "tint [--c:var(--fabric-good)]"
+										: "tint [--c:var(--fabric-bad)]",
 								)}
 							>
 								{testMutation.data.smtpSuccess ? (
@@ -915,14 +917,14 @@ export const AccountFormPanel = ({
 
 				{isEditing && (
 					<section>
-						<h3 className="text-2xs font-semibold text-fg-subtle uppercase tracking-wider mb-3">
+						<h3 className="text-xs font-semibold text-faint uppercase tracking-wider mb-3">
 							Signature
 						</h3>
 						<div className="space-y-3">
 							<div>
 								<label
 									htmlFor="email-sig-edit"
-									className="text-sm font-medium mb-1.5 block"
+									className="text-dense font-medium mb-1.5 block"
 								>
 									Email Signature
 								</label>
@@ -932,10 +934,10 @@ export const AccountFormPanel = ({
 									onChange={(e) => setSignatureText(e.target.value)}
 									onBlur={handleSignatureBlur}
 									rows={5}
-									className="w-full px-3 py-2 border border-line rounded-md bg-surface-sunken text-sm text-fg placeholder:text-fg-subtle focus-within:border-line-strong focus-within:ring-2 focus-within:ring-ring/30 transition-colors resize-y outline-none"
+									className="w-full px-3 py-2 border border-border rounded-md bg-muted text-dense text-foreground placeholder:text-faint focus-within:border-input focus-within:ring-2 focus-within:ring-ring/30 transition-colors resize-y outline-none"
 									placeholder="Enter your email signature..."
 								/>
-								<p className="text-xs text-fg-muted mt-1">
+								<p className="text-xs text-muted-foreground mt-1">
 									{isSignatureSaving
 										? "Saving signature..."
 										: "This signature will be appended to new emails."}

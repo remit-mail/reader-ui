@@ -167,8 +167,14 @@ export function DeleteFolderDialog({
 			return (
 				<div className="flex flex-col items-center gap-3 px-5 py-10 text-center">
 					<LoaderCircle className="size-8 animate-spin text-link" />
-					<p className="text-sm font-medium text-fg">Moving emails…</p>
-					<p className="text-xs text-fg-muted" role="status" aria-live="polite">
+					<p className="text-dense font-medium text-foreground">
+						Moving emails…
+					</p>
+					<p
+						className="text-xs text-muted-foreground"
+						role="status"
+						aria-live="polite"
+					>
 						{progress ? moveProgressLabel(progress) : "Moved 0 of 0"}
 					</p>
 				</div>
@@ -179,10 +185,14 @@ export function DeleteFolderDialog({
 			return (
 				<div className="flex flex-col items-center gap-3 px-5 py-10 text-center">
 					<LoaderCircle className="size-8 animate-spin text-link" />
-					<p className="text-sm font-medium text-fg">
+					<p className="text-dense font-medium text-foreground">
 						Checking the folder on the mail server…
 					</p>
-					<p className="text-xs text-fg-muted" role="status" aria-live="polite">
+					<p
+						className="text-xs text-muted-foreground"
+						role="status"
+						aria-live="polite"
+					>
 						{`Waiting ${checkElapsed}. Nothing is deleted until the server answers.`}
 					</p>
 				</div>
@@ -193,7 +203,9 @@ export function DeleteFolderDialog({
 			return (
 				<div className="flex flex-col items-center gap-3 px-5 py-10 text-center">
 					<LoaderCircle className="size-8 animate-spin text-link" />
-					<p className="text-sm font-medium text-fg">Deleting folder…</p>
+					<p className="text-dense font-medium text-foreground">
+						Deleting folder…
+					</p>
 				</div>
 			);
 		}
@@ -205,7 +217,7 @@ export function DeleteFolderDialog({
 						{errorMessage ?? "Something went wrong. Please try again."}
 					</Banner>
 					{progress && (
-						<p className="text-xs text-fg-muted">
+						<p className="text-xs text-muted-foreground">
 							{moveProgressLabel(progress)}. Already-moved emails stay moved —
 							re-open delete to continue with the rest.
 						</p>
@@ -224,28 +236,28 @@ export function DeleteFolderDialog({
 		if (stage === "choose-fate") {
 			return (
 				<>
-					<div className="space-y-3 px-5 py-4 text-sm text-fg-muted">
+					<div className="space-y-3 px-5 py-4 text-dense text-muted-foreground">
 						{arrivedSinceSync !== undefined && (
 							<Banner tone="warning" variant="soft">
 								{`This folder is not empty: the mail server reports ${emailCount(arrivedSinceSync)} in it. Nothing was deleted.`}
 							</Banner>
 						)}
 						<p>
-							<strong className="text-fg">{name}</strong> holds{" "}
+							<strong className="text-foreground">{name}</strong> holds{" "}
 							{emailCount(messageCount)}. What should happen to them?
 						</p>
 						<div className="space-y-2">
 							<button
 								type="button"
 								onClick={() => setStage("confirm-delete-all")}
-								className="flex w-full items-center gap-3 rounded-sm border border-line px-3 py-2.5 text-left hover:bg-surface-raised"
+								className="flex w-full items-center gap-3 rounded-md border border-border px-3 py-2.5 text-left hover:bg-muted"
 							>
-								<Trash className="size-4 shrink-0 text-danger" />
+								<Trash className="size-4 shrink-0 text-destructive" />
 								<span className="flex-1">
-									<span className="block text-sm font-medium text-fg">
+									<span className="block text-dense font-medium text-foreground">
 										Delete them with the folder
 									</span>
-									<span className="block text-xs text-fg-muted">
+									<span className="block text-xs text-muted-foreground">
 										The emails are removed from the server and can't be
 										recovered.
 									</span>
@@ -254,21 +266,21 @@ export function DeleteFolderDialog({
 							<button
 								type="button"
 								onClick={() => setStage("pick-destination")}
-								className="flex w-full items-center gap-3 rounded-sm border border-line px-3 py-2.5 text-left hover:bg-surface-raised"
+								className="flex w-full items-center gap-3 rounded-md border border-border px-3 py-2.5 text-left hover:bg-muted"
 							>
 								<FolderInput className="size-4 shrink-0 text-link" />
 								<span className="flex-1">
-									<span className="block text-sm font-medium text-fg">
+									<span className="block text-dense font-medium text-foreground">
 										Move them to another folder
 									</span>
-									<span className="block text-xs text-fg-muted">
+									<span className="block text-xs text-muted-foreground">
 										Keep the emails, then delete the emptied folder.
 									</span>
 								</span>
 							</button>
 						</div>
 					</div>
-					<footer className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
+					<footer className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
 						<Button variant="secondary" size="sm" onClick={handleClose}>
 							Cancel
 						</Button>
@@ -280,14 +292,14 @@ export function DeleteFolderDialog({
 		if (stage === "confirm-delete-all") {
 			return (
 				<>
-					<div className="space-y-3 px-5 py-4 text-sm text-fg-muted">
+					<div className="space-y-3 px-5 py-4 text-dense text-muted-foreground">
 						<p>
-							Delete <strong className="text-fg">{name}</strong> and its{" "}
+							Delete <strong className="text-foreground">{name}</strong> and its{" "}
 							{emailCount(messageCount)}? The messages are removed from the
 							server with the folder and can't be recovered.
 						</p>
 					</div>
-					<footer className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
+					<footer className="flex items-center justify-end gap-2 border-t border-border px-5 py-3">
 						<Button
 							variant="secondary"
 							size="sm"
@@ -310,9 +322,9 @@ export function DeleteFolderDialog({
 
 		return (
 			<div className="flex h-[26rem] flex-col">
-				<p className="px-5 pt-4 text-sm text-fg-muted">
+				<p className="px-5 pt-4 text-dense text-muted-foreground">
 					Move the {emailCount(messageCount)} in{" "}
-					<strong className="text-fg">{name}</strong> to:
+					<strong className="text-foreground">{name}</strong> to:
 				</p>
 				<div className="flex min-h-0 flex-1 overflow-hidden">
 					<FolderTreePicker
@@ -333,7 +345,7 @@ export function DeleteFolderDialog({
 				to a nested destination would empty the folder and remove it, with no
 				undo. */}
 				{destination && (
-					<footer className="shrink-0 border-t border-line p-2">
+					<footer className="shrink-0 border-t border-border p-2">
 						<Button
 							variant="danger"
 							onClick={() => moveThenDelete(destination.id)}
@@ -351,9 +363,11 @@ export function DeleteFolderDialog({
 
 	return (
 		<Dialog open={open} onClose={handleClose} title={title}>
-			<header className="flex items-center gap-2 border-b border-line px-5 py-3">
-				<TriangleAlert className="size-4 shrink-0 text-danger" />
-				<span className="flex-1 text-sm font-semibold text-fg">{title}</span>
+			<header className="flex items-center gap-2 border-b border-border px-5 py-3">
+				<TriangleAlert className="size-4 shrink-0 text-destructive" />
+				<span className="flex-1 text-dense font-semibold text-foreground">
+					{title}
+				</span>
 				<Button
 					variant="ghost"
 					size="sm"

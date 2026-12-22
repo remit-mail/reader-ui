@@ -61,7 +61,7 @@ export function CalendarDetailsForm({
 					<div className="space-y-1">
 						<label
 							htmlFor={nameId}
-							className="text-xs font-medium text-fg-muted"
+							className="text-xs font-medium text-muted-foreground"
 						>
 							Name
 						</label>
@@ -76,7 +76,7 @@ export function CalendarDetailsForm({
 					<div className="space-y-1">
 						<label
 							htmlFor={zoneId}
-							className="text-xs font-medium text-fg-muted"
+							className="text-xs font-medium text-muted-foreground"
 						>
 							Time zone
 						</label>

@@ -48,11 +48,11 @@ import { NavMenuButton } from "./NavMenuButton";
 // ---------------------------------------------------------------------------
 
 const SectionHeader = ({ label, count }: { label: string; count: number }) => (
-	<div className="sticky top-0 z-10 flex items-baseline justify-between border-b border-line bg-surface-sunken px-row-inset py-1">
-		<span className="text-2xs font-semibold uppercase tracking-wider text-fg-subtle">
+	<div className="sticky top-0 z-10 flex items-baseline justify-between border-b border-border bg-muted px-3 py-1">
+		<span className="text-xs font-semibold uppercase tracking-wider text-faint">
 			{label}
 		</span>
-		<span className="text-2xs text-fg-subtle tabular-nums">{count}</span>
+		<span className="text-xs text-faint tabular-nums">{count}</span>
 	</div>
 );
 
@@ -80,7 +80,7 @@ const RemitDraftRow = ({
 		onClick={() => onOpen(row.id)}
 		className={cn("group", comfortableRowClass({ active: isSelected }))}
 	>
-		<FileText className="size-7 shrink-0 text-fg-muted mt-0.5" />
+		<FileText className="size-7 shrink-0 text-muted-foreground mt-0.5" />
 		<ComfortableRowTextContent thread={row} />
 		<div className="flex items-center gap-1 shrink-0">
 			<button
@@ -90,7 +90,7 @@ const RemitDraftRow = ({
 					onDelete(row.id);
 				}}
 				disabled={isDeleting}
-				className="p-1.5 rounded-md text-fg-muted hover:text-danger hover:bg-surface-raised transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+				className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
 				title="Delete draft"
 			>
 				<Trash className="size-3.5" />
@@ -193,10 +193,10 @@ export function DraftsView({
 	const isEmpty = sections.length === 0;
 
 	return (
-		<section className="flex h-full w-full flex-col bg-surface">
+		<section className="flex h-full w-full flex-col bg-card">
 			<PaneHeader title={title} leading={<NavMenuButton />}>
 				{(unreadCount ?? 0) > 0 && (
-					<span className="shrink-0 text-2xs text-fg-subtle tabular-nums">
+					<span className="shrink-0 text-xs text-faint tabular-nums">
 						{unreadCount} unread
 					</span>
 				)}
@@ -206,9 +206,9 @@ export function DraftsView({
 			<div className="flex-1 overflow-y-auto">
 				{isEmpty ? (
 					<div className="flex flex-col items-center justify-center h-full gap-2 text-center px-4">
-						<Inbox className="size-8 text-fg-subtle" />
-						<p className="text-sm font-medium text-fg">No drafts</p>
-						<p className="text-xs text-fg-subtle">
+						<Inbox className="size-8 text-faint" />
+						<p className="text-dense font-medium text-foreground">No drafts</p>
+						<p className="text-xs text-faint">
 							Messages you start composing will appear here.
 						</p>
 					</div>
@@ -221,7 +221,7 @@ export function DraftsView({
 									count={section.threads.length}
 								/>
 							)}
-							<div className="divide-y divide-line">
+							<div className="divide-y divide-border">
 								{section.threads.map((thread) => {
 									if (section.id === "remit-drafts") {
 										return (
