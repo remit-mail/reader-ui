@@ -154,9 +154,16 @@ function EventCalendarTimeGrid({
     const slotPx = slotRow?.getBoundingClientRect().height || 64
     const pxPerMinute = slotPx / interval
     const scrollTo = (minutes: number) => {
-      // keep the hour label above the target line visible (it hangs -top-2)
-      viewport?.scrollTo({
-        top: Math.max(0, (minutes - startHour * 60) * pxPerMinute - 12),
+      if (!viewport) return
+      // An hour's label hangs over its line (-top-2). Resting within 12px of a
+      // line, on the way or at the end of the grid, would cut that label.
+      const top = Math.min(
+        (minutes - startHour * 60) * pxPerMinute - 12,
+        viewport.scrollHeight - viewport.clientHeight
+      )
+      const line = Math.round(top / slotPx) * slotPx
+      viewport.scrollTo({
+        top: Math.max(0, Math.abs(line - top) < 12 ? line - 12 : top),
       })
     }
     scrollTo(viewConfig.scrollToHour * 60)

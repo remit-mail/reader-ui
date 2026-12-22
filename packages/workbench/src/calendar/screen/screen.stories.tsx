@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
+import { isoDate } from "@/lib/calendar-route";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	calendarStoryData,
@@ -151,6 +152,28 @@ export const WeekPicked: Story = {
 				.getAllByRole("gridcell", { selected: true })
 				.map((cell) => cell.textContent),
 		).toEqual(["15", "16", "17", "18", "19", "20", "21"]);
+	},
+};
+
+/** Today is the one day the small month fills, whatever week is on screen. */
+export const TodayInWeek: Story = {
+	name: "Today in the small month",
+	tags: ["!dev"],
+	args: { url: `/calendar/week/${isoDate(new Date())}#sidebar` },
+	play: async () => {
+		const side = await page().findByRole("region", {
+			name: "Calendar side pane",
+		});
+		const filled = within(side)
+			.getAllByRole("button")
+			.filter((day) =>
+				day.matches(
+					"[data-selected-single=true], [data-range-start=true], [data-range-end=true]",
+				),
+			);
+		await expect(filled.map((day) => day.textContent)).toEqual([
+			String(new Date().getDate()),
+		]);
 	},
 };
 

@@ -36,14 +36,13 @@ const format = (
 /** How many days the agenda lists, from the day it opens on. */
 export const AGENDA_DAYS = 30;
 
-/** A run of days, "Fri 12 – Wed 17 Jun". */
+/** A run of days, "12 – 17 Jun". */
 export const daysLabel = (
 	first: string,
 	last: string,
 	locale?: string,
 ): string =>
 	new Intl.DateTimeFormat(locale, {
-		weekday: "short",
 		day: "numeric",
 		month: "short",
 		timeZone: "UTC",

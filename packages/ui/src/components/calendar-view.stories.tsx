@@ -4,10 +4,12 @@ import { expect, fireEvent, fn, userEvent, within } from "storybook/test";
 import { freeStretchesFromSpans } from "../lib/agenda-time.js";
 import { slotRange } from "../lib/calendar-slot-pick.js";
 import type {
+	CalendarDescriptor,
 	CalendarEventData,
 	CalendarTaskData,
 	CalendarViewId,
 } from "./calendar-types.js";
+import { calendarColorIds } from "./calendar-types.js";
 import {
 	CalendarView,
 	CalendarViewContent,
@@ -94,6 +96,21 @@ const COLORS = {
 	c6: "cal-6",
 } as const;
 
+const CALENDARS: CalendarDescriptor[] = [
+	["c1", "Work"],
+	["c2", "Team"],
+	["c3", "Home"],
+	["c4", "Finance"],
+	["c5", "Trips"],
+	["c6", "Clients"],
+].map(([id, name], index) => ({
+	id,
+	name,
+	accountId: "account",
+	accountLabel: "Account",
+	color: calendarColorIds[index],
+}));
+
 const DRAFT = {
 	range: slotRange(DAY, 13 * 60, 14 * 60),
 	title: "",
@@ -118,6 +135,7 @@ function Shown({ initial }: { initial: CalendarViewId }) {
 			free={view === "agenda" ? FREE : undefined}
 			draft={view === "week" ? DRAFT : undefined}
 			colorByCalendarId={COLORS}
+			calendars={CALENDARS}
 			onSelectEvent={nothing}
 			onPickRange={nothing}
 			onOpenDay={() => setView("day")}
@@ -178,6 +196,7 @@ const recorded = (
 			events={events}
 			tasks={TASKS}
 			colorByCalendarId={COLORS}
+			calendars={CALENDARS}
 			canMove={() => true}
 			{...calls}
 		/>
@@ -387,5 +406,70 @@ export const DayPickedInYear: Story = {
 		);
 		await expect(calls.onOpenDay.mock.calls).toEqual([[DAY]]);
 		await expect(calls.onChangeView).not.toHaveBeenCalled();
+	},
+};
+
+const MINUTE = 60_000;
+const fromNow = (minutes: number) =>
+	new Date(Date.now() + minutes * MINUTE).toISOString();
+const today = fromNow(0).slice(0, 10);
+
+/** What is on now, what comes next, what clashes, whose it is and what is empty. */
+export const AgendaOfToday: Story = {
+	...recorded("agenda", today, [
+		event("Interview", "c1", fromNow(-30), fromNow(45)),
+		event("Walk", "c3", fromNow(120), fromNow(180), { location: "The park" }),
+		event("Dinner", "c3", fromNow(150), fromNow(210)),
+	]),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const row = (name: RegExp) => canvas.getAllByRole("button", { name })[0];
+		await expect(row(/^Interview,/)).toHaveAccessibleDescription(
+			/Interview\s*Now\s*Work$/,
+		);
+		await expect(row(/^Walk,/)).toHaveAccessibleDescription(
+			/Walk\s*Next in (2h|1h 59m)\s*Clash\s*Home · The park$/,
+		);
+		await expect(row(/^Dinner,/)).toHaveAccessibleDescription(
+			/Dinner\s*Clash\s*Home$/,
+		);
+		const bar = canvas.getAllByRole("heading", { level: 3 })[0];
+		await expect(bar).toHaveTextContent(/booked/);
+		await expect(bar).toHaveTextContent(
+			new Date().toLocaleDateString(undefined, {
+				day: "numeric",
+				month: "short",
+				year: "numeric",
+				timeZone: "Europe/Amsterdam",
+			}),
+		);
+		await expect(bar.getBoundingClientRect().right).toBe(
+			canvasElement.getBoundingClientRect().right,
+		);
+		await userEvent.click(
+			canvas.getByRole("button", { name: /days with nothing booked$/ }),
+		);
+		await expect(calls.onPickRange.mock.calls).toEqual([
+			[expect.objectContaining({ startTime: "10:00", endTime: "11:00" })],
+		]);
+	},
+};
+
+/** Opened on today, the day never starts halfway through an hour's label. */
+export const TopHourWhole: Story = {
+	...recorded("day", today),
+	play: async ({ canvasElement }) => {
+		const gutter = canvasElement.querySelector(
+			"[data-slot=event-calendar-time-gutter]",
+		);
+		const viewport = gutter?.closest("[data-slot=scroll-area-viewport]");
+		if (!gutter || !viewport) throw new Error("the day has no hours");
+		const top = viewport.getBoundingClientRect().top;
+		await expect(viewport.scrollTop).toBeGreaterThan(0);
+		const cut = within(gutter as HTMLElement)
+			.getAllByText(/^\d\d:00$/)
+			.map((label) => label.getBoundingClientRect())
+			.filter((label) => label.top < top && label.bottom > top);
+		await expect(cut).toHaveLength(0);
 	},
 };

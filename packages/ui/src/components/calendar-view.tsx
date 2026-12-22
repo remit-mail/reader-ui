@@ -344,6 +344,8 @@ function AgendaContent({
 					{data?.zoneCertainty === "ambiguous" && (
 						<Globe aria-hidden="true" className={cn(MARK, "text-warning")} />
 					)}
+				</span>
+				<span className="flex min-w-0 items-center gap-2">
 					{isNow && <Badge variant="primary-light">Now</Badge>}
 					{isNext && (
 						<Badge variant="outline">
@@ -353,10 +355,8 @@ function AgendaContent({
 						</Badge>
 					)}
 					{clashes && <Badge variant="warning-light">Clash</Badge>}
-				</span>
-				{details && (
 					<span className="truncate text-muted-foreground">{details}</span>
-				)}
+				</span>
 			</span>
 		</span>
 	);
@@ -561,8 +561,7 @@ export function CalendarView({
 		const inView =
 			view === "day" ? date === today : weekStart(date) === weekStart(today);
 		return inView
-			? // A whole hour, so that its label is not cut at the top.
-				Math.max(0, Math.floor(now.getHours() + now.getMinutes() / 60 - 1.5))
+			? Math.max(0, now.getHours() + now.getMinutes() / 60 - 1.5)
 			: FIRST_HOUR;
 	}, [view, date, timeZone]);
 

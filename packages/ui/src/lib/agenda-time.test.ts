@@ -8,11 +8,13 @@ import { describe, it } from "node:test";
 import type { CalendarEventData } from "../components/calendar-types.js";
 import {
 	addDays,
+	bookedMinutes,
 	clashesWith,
 	datesBetween,
 	formatMinute,
 	formatSpan,
 	freeStretchesFromSpans,
+	nextStart,
 	wallSpanOn,
 } from "./agenda-time.js";
 
@@ -298,5 +300,56 @@ describe("labels and arithmetic", () => {
 			"2026-07-01",
 			"2026-07-02",
 		]);
+	});
+});
+
+describe("bookedMinutes", () => {
+	const from = new Date(`${TODAY}T00:00:00${OFFSET}`);
+	const to = new Date(`2026-06-11T00:00:00${OFFSET}`);
+
+	it("counts an hour two events share once", () => {
+		const events = [
+			event("a", TODAY, "10:00", "11:30"),
+			event("b", TODAY, "11:00", "12:00"),
+			event("c", TODAY, "15:00", "15:15"),
+		];
+		assert.equal(bookedMinutes(events, from, to), 135);
+	});
+
+	it("counts only the part of a night that falls on the day", () => {
+		const night = event("night", TODAY, "22:00", "23:00", {
+			end: `2026-06-11T06:00:00${OFFSET}`,
+		});
+		assert.equal(bookedMinutes([night], from, to), 120);
+	});
+
+	it("leaves out what was declined and what takes the whole day", () => {
+		const events = [
+			event("no", TODAY, "10:00", "11:00", { myRsvp: "declined" }),
+			banner("fair", TODAY, "2026-06-11"),
+		];
+		assert.equal(bookedMinutes(events, from, to), 0);
+	});
+});
+
+describe("nextStart", () => {
+	const now = new Date(`${TODAY}T10:40:00${OFFSET}`);
+
+	it("passes over what is running, declined or on all day", () => {
+		const events = [
+			event("later", TODAY, "16:00", "17:00"),
+			event("running", TODAY, "10:00", "11:30"),
+			event("no", TODAY, "11:00", "12:00", { myRsvp: "declined" }),
+			event("next", TODAY, "14:00", "15:00"),
+			banner("fair", "2026-06-11", "2026-06-12"),
+		];
+		assert.equal(
+			nextStart(events, now),
+			Date.parse(`${TODAY}T14:00:00${OFFSET}`),
+		);
+	});
+
+	it("is never when nothing follows", () => {
+		assert.equal(nextStart([], now), Number.POSITIVE_INFINITY);
 	});
 });
