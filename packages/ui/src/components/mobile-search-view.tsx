@@ -126,7 +126,7 @@ export function MobileSearchView({
 	);
 
 	return (
-		<article className="flex h-full w-full min-w-0 flex-col bg-background">
+		<article className="flex h-full w-full min-w-0 flex-col">
 			<header className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
 				<div className="min-w-0 flex-1">
 					<SearchBar

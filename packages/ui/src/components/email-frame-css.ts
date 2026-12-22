@@ -21,26 +21,25 @@ const FONT_STACK =
 
 /**
  * Resolved theme tokens, inlined because CSS custom properties do not cross the
- * iframe boundary. Keep in sync with `styles/tokens.css`; the unit test pins these
- * resolved values so token drift fails loudly.
+ * iframe boundary. Keep in sync with `styles/tokens.css`.
  *
- * `background` is the reading pane's own ground, not `card`: whenever the app
- * supplies the background the frame must be indistinguishable from the pane
- * around it, or the email reads as a lighter rectangle sitting inside the pane.
+ * `background` is the reading pane's own ground: whenever the app supplies the
+ * background the frame must be indistinguishable from the pane around it, or the
+ * email reads as a rectangle sitting inside the pane.
  *
  *   foreground  --fabric-ink
- *   background  --fabric-bg
+ *   background  --fabric-surface
  *   link        --fabric-accent
  */
 const FRAME_TOKENS = {
 	light: {
 		foreground: "#171a20",
-		background: "#f5f6f8",
+		background: "#fff",
 		link: "#3451b2",
 	},
 	dark: {
 		foreground: "#e7eaf0",
-		background: "#111318",
+		background: "#1a1d24",
 		link: "#93aaff",
 	},
 } as const;

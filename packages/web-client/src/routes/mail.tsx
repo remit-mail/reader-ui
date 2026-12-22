@@ -30,6 +30,7 @@ import { mailSearchSchema } from "../lib/mail-search";
 import { buildAccountNameIndex } from "../lib/search-token-index";
 import {
 	useIsComposing,
+	useIsReplying,
 	useOpenCompose,
 	useOpenPanel,
 	useSearchField,
@@ -116,6 +117,7 @@ function MailLayout() {
 	// opens compose out from under one (#959).
 	const openCompose = useOpenCompose();
 	const isComposing = useIsComposing();
+	const isReplying = useIsReplying();
 	const onMailbox = useRouterState({
 		select: (s) => mailListRoute(s.matches)?.list === "mailbox",
 	});
@@ -183,7 +185,7 @@ function MailLayout() {
 					}
 					topBar={<MailTopBar accounts={accounts} />}
 					action={{ label: "Compose", icon: Pencil, onClick: openCompose }}
-					hideTabBar={isComposing}
+					hideTabBar={isComposing || isReplying}
 				>
 					{isConfigError ? (
 						<div className="h-full bg-card p-4 desktop:rounded-tl-xl">
