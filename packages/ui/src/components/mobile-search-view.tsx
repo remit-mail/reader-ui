@@ -10,6 +10,7 @@ import { SearchBar } from "./search-bar.js";
 import type { SearchChip, SearchFieldSuggest } from "./search-chip-input.js";
 import type { SearchResult } from "./search-result-row.js";
 import {
+	type LoadMoreProps,
 	type MakeFilterActionProps,
 	type SearchResultSection,
 	SearchResults,
@@ -55,6 +56,8 @@ export interface MobileSearchViewProps {
 	scope?: SearchScope;
 	/** "Make this a filter" affordance; see `SearchResultsProps`. */
 	makeFilter?: MakeFilterActionProps;
+	/** The next page of matches; see `SearchResultsProps`. */
+	loadMore?: LoadMoreProps;
 	/** Completions for what is being typed; see `SearchChipInput`. */
 	suggest?: SearchFieldSuggest;
 	/**
@@ -104,6 +107,7 @@ export function MobileSearchView({
 	onRemoveChip,
 	scope,
 	makeFilter,
+	loadMore,
 	suggest,
 	suggestList,
 }: MobileSearchViewProps) {
@@ -118,6 +122,7 @@ export function MobileSearchView({
 			tokens={tokens}
 			scope={scope}
 			makeFilter={makeFilter}
+			loadMore={loadMore}
 		/>
 	);
 

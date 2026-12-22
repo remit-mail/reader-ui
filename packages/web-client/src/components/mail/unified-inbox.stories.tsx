@@ -7,23 +7,10 @@ import {
 	mailboxIdFor,
 	mailWorld,
 	newsletterBacklog,
-	PERSONAL,
-	WORK,
 } from "../../mocks/story-frame/mail-world";
 import { longPress } from "../../mocks/story-frame/touch";
 
-const base = mailWorld();
-const inboxIds = [PERSONAL, WORK].map((id) => mailboxIdFor(id, "Inbox"));
-const world = mailWorld({
-	mailboxes: base.mailboxes.map((mailbox) => ({
-		...mailbox,
-		unseenCount: inboxIds.includes(mailbox.mailboxId)
-			? base.threads.filter(
-					(row) => row.mailboxId === mailbox.mailboxId && !row.isRead,
-				).length
-			: 0,
-	})),
-});
+const world = mailWorld();
 
 const phone = { viewport: { value: "mobile", isRotated: false } };
 const routeLoad = { timeout: 5000 };
@@ -297,6 +284,32 @@ export const SearchHitOutsideTheInbox: Story = {
 				{ level: 1, name: "Conference talk outline" },
 				routeLoad,
 			),
+		).toBeVisible();
+	},
+};
+
+export const PhoneSearchPastTheFirstPage: Story = {
+	tags: ["!dev"],
+	globals: phone,
+	parameters: {
+		msw: {
+			handlers: mailHandlers(mailWorld({ threads: newsletterBacklog(14) }), {
+				pageSize: 5,
+			}),
+		},
+	},
+	play: async () => {
+		await rowOf("Issue 1: notes from the field");
+		await userEvent.click(page().getByRole("button", { name: "Search" }));
+		await userEvent.type(page().getByLabelText("Search mail"), "field");
+		await userEvent.click(
+			await page().findByRole("button", { name: "Load more" }, routeLoad),
+		);
+		await userEvent.click(
+			await page().findByRole("button", { name: "Show 4 more" }, routeLoad),
+		);
+		await expect(
+			await page().findByText(/^Issue 10:/, {}, routeLoad),
 		).toBeVisible();
 	},
 };

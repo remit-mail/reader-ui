@@ -18,7 +18,9 @@ import { NavSidebar } from "@remit/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { useCollectionUnreadCount } from "../../hooks/useCollectionThreads";
 import { useFoldersByAccount } from "../../hooks/useSidebar";
+import { UNIFIED_INBOX } from "../../lib/collection-criteria";
 import { folderFailure, folderUnavailable } from "../../lib/folder-failure";
 import {
 	buildMailboxRoleMap,
@@ -28,7 +30,6 @@ import {
 import { withoutLabelFolders } from "../../lib/label-folders";
 import { useMailContext } from "../../lib/mail-context";
 import { isOutboxListRow } from "../../lib/outbox-status";
-import { unifiedInboxUnread } from "../../lib/unified-inbox";
 import {
 	labelIdOfNavId,
 	labelNavId,
@@ -164,10 +165,7 @@ export function MailSidebarAdapter({
 	const { labels, foldersByAccount, isPending, isError, refetch } =
 		useFoldersByAccount(accounts);
 	const navLabels = useMemo(() => toNavLabels(labels), [labels]);
-	const inboxUnseen = useMemo(
-		() => unifiedInboxUnread(accounts, foldersByAccount.flat()),
-		[accounts, foldersByAccount],
-	);
+	const inboxUnseen = useCollectionUnreadCount(UNIFIED_INBOX);
 
 	const { data: outboxResponse } = useQuery(
 		outboxOperationsListOutboxMessagesOptions(),

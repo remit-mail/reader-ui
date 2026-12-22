@@ -28,7 +28,12 @@ import {
 	type ThreadRowData,
 	type Verb,
 } from "@remit/ui";
-import { type RefObject, useCallback, useMemo } from "react";
+import {
+	type ComponentProps,
+	type RefObject,
+	useCallback,
+	useMemo,
+} from "react";
 import type { CollectionListData } from "../../hooks/useCollectionList";
 import {
 	isSyncingPhase,
@@ -93,6 +98,23 @@ function CollectionWizardHost({
 			selection={selection}
 			selectionRestriction="spansAccounts"
 			onFinished={exitSelection}
+		/>
+	);
+}
+
+/**
+ * The pane, or the results panel in its place while a query is being typed. It
+ * reads the header's chrome, so it renders below `MailViewChrome`.
+ */
+function CollectionMessageListPane(
+	props: ComponentProps<typeof MessageListPane>,
+) {
+	const { searchResults } = useListHeaderChrome();
+	return (
+		<MessageListPane
+			{...props}
+			listState={searchResults ? "ready" : props.listState}
+			listBody={searchResults ?? props.listBody}
 		/>
 	);
 }
@@ -241,11 +263,14 @@ export function CollectionList({
 	);
 	const isFirstSync = isBareEmpty && sync.syncing;
 
+	// Rows a request cannot narrow by, such as a date, can leave a page empty
+	// while a later one matches, so an empty page keeps its way to the next.
+
 	const listState = isError
 		? "error"
 		: isLoading || (isBareEmpty && !sync.resolved)
 			? "loading"
-			: isEmpty && !isFirstSync && !spamOffer
+			: isEmpty && !isFirstSync && !spamOffer && !hasNextPage
 				? "empty"
 				: "ready";
 
@@ -254,7 +279,14 @@ export function CollectionList({
 		window.open(url, "_blank", "noopener,noreferrer");
 	}, []);
 
-	const chrome = useListHeaderChrome();
+	const loadMore = useMemo(
+		() =>
+			hasNextPage
+				? { onClick: fetchNextPage, loading: isFetchingNextPage }
+				: undefined,
+		[hasNextPage, fetchNextPage, isFetchingNextPage],
+	);
+
 	const listBody = (
 		<div className="flex h-full min-h-0 flex-col">
 			{spamOffer && (
@@ -320,6 +352,7 @@ export function CollectionList({
 			// reachable exactly as it does on the mailbox route (#212). The
 			// results panel stays for the typing/uncommitted state only.
 			searchResultsInBody
+			loadMore={loadMore}
 			spamOffer={spamOffer}
 			refreshControl={refreshControl}
 		>
@@ -332,12 +365,12 @@ export function CollectionList({
 				commandsRef={commandsRef}
 				onTriageContextChange={onTriageContextChange}
 			>
-				<MessageListPane
+				<CollectionMessageListPane
 					listTitle={title}
 					sections={[{ id: "collection", threads: rows }]}
 					flatList
 					hideHeader
-					listState={chrome.searchResults ? "ready" : listState}
+					listState={listState}
 					listFilter={listFilter}
 					// A collection spans accounts and folders, so it is never "this
 					// mailbox". It names itself.
@@ -352,10 +385,7 @@ export function CollectionList({
 					onSelectThread={openRow}
 					isDesktop={isDesktop}
 					selectionBar={<ThreadListSelectionBar title={title} />}
-					listBody={
-						chrome.searchResults ??
-						(isFirstSync ? <ListSyncing sync={sync} /> : listBody)
-					}
+					listBody={isFirstSync ? <ListSyncing sync={sync} /> : listBody}
 				/>
 				<CollectionWizardHost rows={rows} verb={wizard.verb} />
 			</ThreadListInteraction>

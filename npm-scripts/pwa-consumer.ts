@@ -380,7 +380,9 @@ const server = createServer(async (request, response) => {
 				}),
 			);
 		} else if (path === "/api/threads" && inboxProbe) {
-			response.end(JSON.stringify({ items: [oldCategoryRow], hasMore: false }));
+			response.end(
+				JSON.stringify({ items: [oldCategoryRow], count: 0, hasMore: false }),
+			);
 		} else if (path === "/api/auth/get-session" && signedIn) {
 			const at = new Date().toISOString();
 			const expiresAt = new Date(Date.now() + 3_600_000).toISOString();
@@ -571,14 +573,14 @@ try {
 		{ timeout: 30_000 },
 	);
 	await page.waitForLoadState("networkidle");
-	assert.equal(threadRequests.length, 1, "the inbox is one listing request");
+	assert.equal(threadRequests.length, 2, "one list page and one unread count");
 	await page.evaluate(() =>
 		navigator.serviceWorker.dispatchEvent(new Event("controllerchange")),
 	);
 	await page.waitForLoadState("networkidle");
 	assert.equal(
 		threadRequests.length,
-		1,
+		2,
 		"controllerchange must not refetch the inbox",
 	);
 	await page.getByText("Old category mail", { exact: true }).click();
@@ -588,7 +590,7 @@ try {
 		.waitFor();
 	assert.equal(
 		threadRequests.length,
-		1,
+		2,
 		"selecting old mail needs no second listing",
 	);
 	await page.evaluate(() => {

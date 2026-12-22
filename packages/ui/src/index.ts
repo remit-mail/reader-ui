@@ -812,6 +812,7 @@ export {
 	type SearchResultTone,
 } from "./components/search-result-row.js";
 export {
+	type LoadMoreProps,
 	MakeFilterAction,
 	type MakeFilterActionProps,
 	partitionSpamResults,

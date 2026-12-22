@@ -1,33 +1,10 @@
-import type {
-	RemitImapAccountResponse,
-	RemitImapSidebarFolderRow,
-} from "@remit/api-http-client/types.gen.ts";
+import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 
 /** The accounts whose mail the unified inbox lists: every one not muted. */
 export const unmutedAccounts = (
 	accounts: readonly RemitImapAccountResponse[],
 ): RemitImapAccountResponse[] =>
 	accounts.filter((account) => !account.muted?.value);
-
-/** The unread mail of the inboxes that feed the list. */
-export const unifiedInboxUnread = (
-	accounts: readonly RemitImapAccountResponse[],
-	folders: readonly Pick<
-		RemitImapSidebarFolderRow,
-		"mailboxId" | "unseenCount"
-	>[],
-): number => {
-	const inboxIds = new Set(
-		unmutedAccounts(accounts).flatMap((account) =>
-			account.folderAppointments
-				.filter(({ role }) => role === "Inbox")
-				.map(({ mailboxId }) => mailboxId),
-		),
-	);
-	return folders
-		.filter(({ mailboxId }) => inboxIds.has(mailboxId))
-		.reduce((sum, { unseenCount }) => sum + unseenCount, 0);
-};
 
 /**
  * What each row calls its account: the name before the @, or the domain when

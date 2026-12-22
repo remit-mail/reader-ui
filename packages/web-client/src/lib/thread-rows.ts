@@ -47,10 +47,9 @@ export function toThreadRowData(
  * the rows fetched so far" (#312).
  *
  * Every token is implemented so that a request carrying fewer parameters still
- * has somewhere to put the rest: no endpoint has `before:`, `after:`, `in:` or
- * `account:` in the set these tokens are split against, and each takes one
- * `from` and one `subject`, so a second of either — or one a chip overruled —
- * lands here. A row without the data a token needs (no `sentDate` for
+ * has somewhere to put the rest: no endpoint takes `before:` or `after:`, a
+ * per-mailbox search takes no `in:` or `account:`, and each parameter takes one
+ * value, so a second `from:` — or one a chip overruled — lands here. A row without the data a token needs (no `sentDate` for
  * `before:`/`after:`) never matches it, so it drops out rather than showing
  * under an unverifiable filter.
  */

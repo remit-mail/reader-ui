@@ -99,6 +99,17 @@ export interface SearchResultsProps {
 	 * search of only non-clause facets has nothing to convert).
 	 */
 	makeFilter?: MakeFilterActionProps;
+	/**
+	 * Fetches the next page of matches. Omit once there is none. It stands under
+	 * an empty page too, because a later page can still hold a match.
+	 */
+	loadMore?: LoadMoreProps;
+}
+
+export interface LoadMoreProps {
+	onClick: () => void;
+	/** The next page is on its way. */
+	loading: boolean;
 }
 
 export interface MakeFilterActionProps {
@@ -271,6 +282,7 @@ export function SearchResults({
 	tokens,
 	scope = GLOBAL_SCOPE,
 	makeFilter,
+	loadMore,
 }: SearchResultsProps) {
 	const hasQuery = value.trim().length > 0;
 
@@ -370,6 +382,17 @@ export function SearchResults({
 			<SpamResultsOffer count={spamTotal} onScopeToSpam={scope.onScopeToSpam} />
 		) : undefined;
 
+	const more = loadMore && (
+		<button
+			type="button"
+			className="w-full py-3 text-sm text-muted hover:text-fg disabled:opacity-50"
+			onClick={loadMore.onClick}
+			disabled={loadMore.loading}
+		>
+			{loadMore.loading ? "Loading…" : "Load more"}
+		</button>
+	);
+
 	const hasResults = visibleSections.some(
 		(section) => section.results.length > 0,
 	);
@@ -388,6 +411,7 @@ export function SearchResults({
 						Try a different word, or adjust the filters above.
 					</p>
 				</div>
+				{more}
 			</div>
 		);
 	}
@@ -408,6 +432,7 @@ export function SearchResults({
 						onSelectResult={onSelectResult}
 					/>
 				))}
+			{more}
 		</div>
 	);
 }

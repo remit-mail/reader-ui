@@ -36,6 +36,7 @@ import {
 	type FilterSheetProps,
 	FilterToggle,
 	isConvertible,
+	type LoadMoreProps,
 	MakeFilterAction,
 	MobileSearchView,
 	makeFilterBlockedCopy,
@@ -124,6 +125,8 @@ export interface MailListHeaderProps {
 	 * unset and keeps the panel for every query.
 	 */
 	searchResultsInBody?: boolean;
+	/** Fetches the next page of matches, while there is one. */
+	loadMore?: LoadMoreProps;
 	/**
 	 * The Spam offer this view is making, if any: where "Go to Spam" lands and
 	 * how much of the search sits there, counted by the server over every junk
@@ -205,6 +208,7 @@ export function MailListHeader({
 	onSelectSearchResult,
 	searchResultsLabel = "Top matches",
 	searchResultsInBody = false,
+	loadMore,
 	spamOffer,
 	refreshControl,
 }: MailListHeaderProps) {
@@ -456,6 +460,7 @@ export function MailListHeader({
 				onSelectResult={handleSelectInlineResult}
 				tokens={tokenChips}
 				scope={resultsScope}
+				loadMore={loadMore}
 			/>
 		),
 		[
@@ -465,6 +470,7 @@ export function MailListHeader({
 			handleSelectInlineResult,
 			tokenChips,
 			resultsScope,
+			loadMore,
 		],
 	);
 	// The header lives inside `children`, because the selection it shows does, so
@@ -564,6 +570,7 @@ export function MailListHeader({
 							onSelectResult={handleSelectResult}
 							tokens={tokenChips}
 							scope={resultsScope}
+							loadMore={loadMore}
 							suggest={searchSuggest}
 							suggestList={suggestList}
 						/>

@@ -4,8 +4,8 @@
  *
  * Every criterion the view offers — the category chip, the Unread and Has
  * attachment chips, and the `from:` / `subject:` / `category:` / `is:unread` /
- * `is:read` / `has:attachment` / `is:starred` tokens typed in the field — is a
- * field on the ThreadMessage row, so all of them travel as query parameters. A
+ * `is:read` / `has:attachment` / `is:starred` / `account:` / `in:` tokens typed in
+ * the field — is a parameter of the listing, so all of them travel with it. A
  * criterion applied over the pages loaded so far is the defect this replaces: a
  * starred collection is paged, so anything below the newest page was invisible
  * to it (#308, #1128).
@@ -55,6 +55,8 @@ export const COLLECTION_TOKEN_PARAMS: readonly ThreadSearchTokenParamName[] = [
 	"unread",
 	"starred",
 	"attachments",
+	"accountId",
+	"mailboxId",
 ];
 
 export interface CollectionRequest {

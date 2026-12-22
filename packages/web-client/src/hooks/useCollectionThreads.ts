@@ -27,9 +27,7 @@ import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/type
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { ThreadCollection } from "../lib/collection-criteria";
-import { useMailContext } from "../lib/mail-context";
 import type { ThreadSearchTokenParams } from "../lib/thread-search-tokens";
-import { unifiedInboxUnread } from "../lib/unified-inbox";
 import { useSidebar } from "./useSidebar";
 
 /** The criteria a collection view narrows its listing by, all server-applied. */
@@ -130,8 +128,10 @@ export function useCollectionThreads(
  * (#308). `results: false` reads the count alone: no rows are fetched or
  * enriched to answer it.
  *
- * A label or the unified inbox with nothing narrowing it reads the number the
- * sidebar shows, so the two never differ and nothing is asked twice.
+ * A label with nothing narrowing it reads the number off its sidebar row, which
+ * is the same count, so the two never differ and nothing is asked twice. The
+ * sidebar's unified inbox row asks through this hook too: its folders' own
+ * unread numbers would count the muted senders the list leaves out.
  *
  * Undefined until the server answers, and undefined when it cannot. The header
  * shows no number rather than a made-up one.
@@ -140,11 +140,12 @@ export function useCollectionUnreadCount(
 	collection: ThreadCollection,
 	criteria: CollectionCriteria = {},
 ): number | undefined {
-	const { accounts } = useMailContext();
-	const inSidebar =
-		!("starred" in collection) &&
-		Object.values(criteria).every((value) => value === undefined);
-	const { labels, folders, isLoaded } = useSidebar({ enabled: inSidebar });
+	const labelId =
+		"labelId" in collection &&
+		Object.values(criteria).every((value) => value === undefined)
+			? collection.labelId
+			: undefined;
+	const { labels } = useSidebar({ enabled: labelId !== undefined });
 	const query = {
 		...collectionQuery(collection, criteria),
 		unread: true,
@@ -160,12 +161,10 @@ export function useCollectionUnreadCount(
 			});
 			return page;
 		},
-		enabled: !inSidebar,
+		enabled: labelId === undefined,
 		staleTime: 60_000,
 	});
-	if (!inSidebar) return data?.count;
-	if (!isLoaded) return undefined;
-	return "labelId" in collection
-		? labels.find((label) => label.labelId === collection.labelId)?.unreadCount
-		: unifiedInboxUnread(accounts, folders);
+	return labelId === undefined
+		? data?.count
+		: labels.find((label) => label.labelId === labelId)?.unreadCount;
 }

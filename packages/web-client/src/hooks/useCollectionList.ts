@@ -141,16 +141,17 @@ export function useCollectionList(
 
 	// The unified inbox is the one collection the server widens: free text and the
 	// Starred filter both reach every folder. A row then says which folder it is
-	// from, and a search holds back what sits in Spam.
+	// from, and a search holds back what sits in Spam unless it names a folder.
 	const isUnifiedInbox = "muted" in collection;
 	const spansFolders = isUnifiedInbox && Boolean(sq || textCriteria.starred);
-	const holdsSpamOut = isUnifiedInbox && sq.length > 0;
+	const holdsSpamOut =
+		isUnifiedInbox && sq.length > 0 && !textCriteria.mailboxId;
 
 	const spamFolderIds = useJunkMailboxIds();
 	const matches = useMemo<ThreadRowData[]>(
 		() =>
-			// What is left is what no parameter can carry: `before:`, `after:`,
-			// `in:`, `account:`, and a token the chips overruled.
+			// What is left is what no parameter can carry: `before:`, `after:`, a
+			// second value for one parameter, and a token the chips overruled.
 			dedupeByThread(threads)
 				.map((thread) => toThreadRowData(thread, spamFolderIds))
 				.filter((row) => matchesSearchTokens(row, residualTokens))
@@ -214,7 +215,7 @@ export function useCollectionList(
 	// An empty list has to say how much was looked at, and the answer comes off
 	// the request. Every chip, the free text and every carried token is a field
 	// on the row, so the server answered each over the whole collection; only a
-	// residual token — a date, a mailbox, an account — saw the loaded pages.
+	// residual token, such as a date, saw the loaded pages.
 	//
 	// On Starred, `is:starred` is dropped: the token restates the collection
 	// rather than narrowing it.
