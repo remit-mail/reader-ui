@@ -3,10 +3,11 @@
  *
  * The wizard reads the list's live selection, and the list drops a row from it
  * the moment a refresh no longer holds that row. Before the commit that decides
- * what is sent. After it, the emptied selection must not change how far Done
- * rewinds.
+ * what is sent. Neither that nor the emptied selection after it may change how
+ * far Done rewinds.
  */
 
+import "../../test-support/client-router";
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
 import {
@@ -46,10 +47,6 @@ afterEach(() => {
 	http?.restore();
 	http = undefined;
 });
-
-// The router reads `self` at construction; the shared jsdom globals stop at
-// `window`.
-(globalThis as { self?: typeof globalThis }).self ??= globalThis;
 
 /** The layout context the pane reads the search field out of. */
 const mailContext: MailContextValue = {
@@ -112,17 +109,33 @@ const press = (mounted: DomHarness, init: KeyboardEventInit): void =>
 		new mounted.window.KeyboardEvent("keydown", { ...init, bubbles: true }),
 	);
 
-const pressInWizard = (mounted: DomHarness, label: string): void =>
-	mounted.click(mounted.byText('[role="dialog"] button', label));
+const pressInWizard = async (
+	mounted: DomHarness,
+	label: string,
+): Promise<void> => {
+	const button = () =>
+		mounted
+			.queryAll('[role="dialog"] button')
+			.find((candidate) => candidate.textContent === label);
+	await mounted.waitFor(
+		() => button() !== undefined,
+		`the wizard to offer ${label}`,
+	);
+	mounted.click(button() as HTMLElement);
+};
 
-/** The Inbox with two messages, both ticked, and the wizard open on Delete. */
-const openDelete = async () => {
+/**
+ * The list with one message per folder given, `m0` on, all of them ticked, and
+ * the wizard open on Delete.
+ */
+const openDelete = async (folders: readonly string[], opensOn: string) => {
 	const mail = {
-		listed: ["m0", "m1"].map((messageId) =>
+		listed: folders.map((mailboxId, index) =>
 			makeThreadMessage({
-				messageId,
-				threadId: `thread-${messageId}`,
-				mailboxId: "inbox",
+				messageId: `m${index}`,
+				threadId: `thread-${index}`,
+				threadMessageId: `tm-${index}`,
+				mailboxId,
 			}),
 		),
 	};
@@ -165,39 +178,73 @@ const openDelete = async () => {
 	press(mounted, { key: "a", ctrlKey: true });
 	press(mounted, { key: "Delete" });
 	await mounted.waitFor(
-		() => mounted.text().includes("Step 1 of 2"),
-		"the wizard to open without a review step",
+		() => mounted.text().includes(opensOn),
+		`the wizard to open on ${opensOn}`,
 	);
-	return { mounted, router, requests, mail };
+	/** Another client moves the message, and the list refreshes. */
+	const moveAway = async (messageId: string): Promise<void> => {
+		mail.listed = mail.listed.filter((row) => row.messageId !== messageId);
+		await act(() => mounted.queryClient.invalidateQueries());
+		await mounted.waitFor(
+			() => mounted.text().includes("These 1 messages"),
+			"the moved row to leave the selection",
+		);
+	};
+	return { mounted, router, requests, moveAway };
 };
 
-it("returns to the list on Done after the deleted rows left it", async () => {
-	const { mounted, router } = await openDelete();
-
-	pressInWizard(mounted, "Delete");
+const deleteAndPressDone = async (
+	mounted: DomHarness,
+	router: AnyRouter,
+): Promise<void> => {
+	await pressInWizard(mounted, "Delete");
 	await mounted.waitFor(
 		() => mounted.text().includes("No messages in Inbox"),
 		"the deleted rows to leave the list",
 	);
-	pressInWizard(mounted, "Done");
+	await pressInWizard(mounted, "Done");
 	await mounted.waitFor(
 		() => router.state.location.search.wizard === undefined,
 		"the wizard to close",
 	);
+};
+
+it("returns to the list on Done after the deleted rows left it", async () => {
+	const { mounted, router } = await openDelete(
+		["inbox", "inbox"],
+		"Step 1 of 2",
+	);
+
+	await deleteAndPressDone(mounted, router);
+
+	assert.equal(router.state.location.href, LIST_PATH);
+});
+
+it("returns to the list on Done when the row in Trash left it during Review", async () => {
+	const { mounted, router, moveAway } = await openDelete(
+		["inbox", "trash"],
+		"Step 1 of 3",
+	);
+	await pressInWizard(mounted, "Continue");
+	await mounted.waitFor(
+		() => mounted.text().includes("Step 2 of 3"),
+		"Review to open",
+	);
+
+	await moveAway("m1");
+	await deleteAndPressDone(mounted, router);
 
 	assert.equal(router.state.location.href, LIST_PATH);
 });
 
 it("deletes only the ticked rows still in the list at the commit", async () => {
-	const { mounted, requests, mail } = await openDelete();
-
-	mail.listed = mail.listed.filter((row) => row.messageId === "m1");
-	await act(() => mounted.queryClient.invalidateQueries());
-	await mounted.waitFor(
-		() => mounted.text().includes("These 1 messages"),
-		"the moved row to leave the selection",
+	const { mounted, requests, moveAway } = await openDelete(
+		["inbox", "inbox"],
+		"Step 1 of 2",
 	);
-	pressInWizard(mounted, "Delete");
+
+	await moveAway("m0");
+	await pressInWizard(mounted, "Delete");
 	await mounted.waitFor(
 		() => requests.to("/messages/delete").length > 0,
 		"the delete to be sent",
