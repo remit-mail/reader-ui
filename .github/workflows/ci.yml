@@ -17,8 +17,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
-          check-latest: true
+          node-version-file: .github/node-version
           cache: npm
       - run: npm ci --no-audit --no-fund --loglevel=error
       - run: npm run check
@@ -32,8 +31,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
-          check-latest: true
+          node-version-file: .github/node-version
           cache: npm
       - run: npm ci --no-audit --no-fund --loglevel=error
       - run: npm run test:run -w @remit/ui -w @remit/workbench
@@ -49,8 +47,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
-          check-latest: true
+          node-version-file: .github/node-version
           cache: npm
       - run: npm ci --no-audit --no-fund --loglevel=error
       - run: node packages/web-client/scripts/test-shard.mjs
@@ -72,8 +69,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
-          check-latest: true
+          node-version-file: .github/node-version
       - uses: actions/download-artifact@v8
         with:
           pattern: web-client-lcov-*
@@ -88,8 +84,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
-          check-latest: true
+          node-version-file: .github/node-version
           cache: npm
       - uses: actions/cache@v4
         with:
@@ -105,8 +100,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
-          check-latest: true
+          node-version-file: .github/node-version
           cache: npm
       - run: npm ci --no-audit --no-fund --loglevel=error
       - run: npm run release:dry-run
