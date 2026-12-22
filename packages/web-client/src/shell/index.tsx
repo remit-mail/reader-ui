@@ -119,7 +119,7 @@ export const mountApp = ({
 	) {
 		installPwaBuildObservation();
 		registration = installPwaUpdateCoordinator(
-			queryClient,
+			() => queryClient.isMutating() > 0,
 			telemetry,
 			sessionSignal,
 		);

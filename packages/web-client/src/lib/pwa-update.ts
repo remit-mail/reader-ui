@@ -1,4 +1,3 @@
-import { isCancelledError, type QueryClient } from "@tanstack/react-query";
 import { APP_BUILD_TIME, APP_SHA } from "./app-info";
 import { recordError } from "./console-errors";
 import {
@@ -11,6 +10,13 @@ import {
 } from "./pwa-protocol";
 import { noopTelemetry, type Telemetry } from "./telemetry";
 import { holdsTypedText, trackTypedText } from "./typed-text";
+
+const TEN_MINUTES = 10 * 60_000;
+const LEFT_UNSAVED = "remit:left-unsaved";
+/** The browser keeps a page for the Back button for about ten minutes, and drops
+ * it as soon as any tab finds a new worker. */
+const leftUnsaved = (): boolean =>
+	Date.now() - Number(localStorage.getItem(LEFT_UNSAVED)) < TEN_MINUTES;
 
 const blockers = new Set<() => boolean>();
 let prepared = false;
@@ -63,12 +69,12 @@ export const observeServerBuild = (
 };
 
 export const installPwaUpdateCoordinator = (
-	queryClient: QueryClient,
+	pendingWrites: () => boolean,
 	sink: Telemetry = noopTelemetry,
 	signal?: AbortSignal,
 ): Promise<void> | undefined => {
 	telemetry = sink;
-	registerUpdateBlocker(() => queryClient.isMutating() > 0);
+	registerUpdateBlocker(pendingWrites);
 	registerUpdateBlocker(holdsTypedText);
 	trackTypedText(signal);
 	if (!("serviceWorker" in navigator)) return;
@@ -138,41 +144,20 @@ export const installPwaUpdateCoordinator = (
 		{ signal },
 	);
 	let serverBuild: unknown;
-	// A failed request backs off. Ten failed retries end it for that build.
+	let askAgainAt = 0;
+	// Every answer names the build. While this tab is behind it asks at most once
+	// in ten minutes, so a failed request or installation needs no retry of its own.
 	const observe = () => {
-		const registration = registered;
-		if (!registration || typeof serverBuild !== "string") return;
-		if (serverBuild === APP_SHA) return;
-		const queryKey = ["worker-update", serverBuild];
-		if (queryClient.getQueryState(queryKey)?.status === "error") return;
-		void queryClient
-			.fetchQuery({
-				queryKey,
-				queryFn: () => registration.update().then(() => true),
-				retry: 10,
-				staleTime: 0,
-				gcTime: Number.POSITIVE_INFINITY,
-			})
-			.catch((error) => {
-				if (!isCancelledError(error)) reportPwaWarning(error);
-			});
+		if (!registered || !serverBuild || serverBuild === APP_SHA) return;
+		if (Date.now() < askAgainAt || leftUnsaved()) return;
+		askAgainAt = Date.now() + TEN_MINUTES;
+		observeServerBuild(serverBuild, registered);
 	};
 	window.addEventListener(
 		"remit:server-build",
 		(event) => {
-			const { detail } = event as CustomEvent;
-			if (detail === serverBuild) return;
-			serverBuild = detail;
+			serverBuild = (event as CustomEvent).detail;
 			observe();
-		},
-		{ signal },
-	);
-	// Every answer names the build, but each build is asked for once. Coming back
-	// to the tab asks again, in case that one request came too early.
-	document.addEventListener(
-		"visibilitychange",
-		() => {
-			if (document.visibilityState === "visible") observe();
 		},
 		{ signal },
 	);
@@ -181,7 +166,12 @@ export const installPwaUpdateCoordinator = (
 		// A tab with unsaved work does not ask: a takeover drops a page that the
 		// user can still come back to with the Back button.
 		const waiting = registered?.waiting;
-		if (waiting && registered?.active?.state === "activated" && canUpdate())
+		if (
+			waiting &&
+			registered?.active?.state === "activated" &&
+			canUpdate() &&
+			!leftUnsaved()
+		)
 			waiting.postMessage(CHECK_UPDATE);
 		recoverSafely();
 	};
@@ -238,11 +228,21 @@ export const installPwaUpdateCoordinator = (
 			signal?.addEventListener("abort", abort, { once: true });
 			if (signal?.aborted) abort();
 			else resume();
-			window.addEventListener("pagehide", pause, { signal });
+			window.addEventListener(
+				"pagehide",
+				(event) => {
+					if (event.persisted && !canUpdate())
+						localStorage.setItem(LEFT_UNSAVED, String(Date.now()));
+					pause();
+				},
+				{ signal },
+			);
 			window.addEventListener(
 				"pageshow",
 				(event) => {
-					if (event.persisted) resume();
+					if (!event.persisted) return;
+					localStorage.removeItem(LEFT_UNSAVED);
+					resume();
 				},
 				{ signal },
 			);

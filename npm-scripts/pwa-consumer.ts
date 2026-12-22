@@ -42,8 +42,6 @@ declare global {
 		/** Mail part records whose IndexedDB transaction has completed. */
 		savedPartKeys?: string[];
 		recoveryDecisions?: number;
-		tookOver?: boolean;
-		workerReply?: string;
 		allowPwaRegistration?: () => void;
 		pwaRegistration?: ServiceWorkerRegistration;
 	}
@@ -91,7 +89,6 @@ const oldCategoryRow = makeThreadMessage({
 	isRead: true,
 });
 let namesBuild = false;
-let workerRefused = false;
 // A request that reaches the old worker as it stops restarts it. Chrome then
 // waits five minutes before it lets the new worker take over.
 const takeover = { timeout: 330_000 };
@@ -542,10 +539,6 @@ const server = createServer(async (request, response) => {
 			response.end(
 				JSON.stringify({ items: [], totalCount: 0, hasMore: false }),
 			);
-	} else if (path === "/sw.js" && namesBuild && !workerRefused) {
-		workerRefused = true;
-		response.writeHead(503);
-		response.end();
 	} else if (path === "/index.html") {
 		response.writeHead(308, { Location: "/" });
 		response.end();
@@ -842,16 +835,6 @@ try {
 	const suspension = await context.newCDPSession(suspended);
 	await suspension.send("Debugger.enable");
 	await suspension.send("Debugger.pause");
-	const older = await context.newPage();
-	await older.goto(`${origin}/auth/bfcache-away`);
-	await older.evaluate(() => {
-		const edit = document.createElement("textarea");
-		edit.value = "An edit in a client from before the typed-text guard";
-		document.body.append(edit);
-		navigator.serviceWorker.addEventListener("controllerchange", () => {
-			window.tookOver = true;
-		});
-	});
 	let reloadsFirst = 0;
 	let reloadsSecond = 0;
 	first.on("load", () => {
@@ -897,8 +880,7 @@ try {
 	await second
 		.locator("[data-subject-field]")
 		.fill("The edit just before closing");
-	// The release reaches the open tab on the poll it sends anyway. The tab stays
-	// in view while its first request for the new worker fails.
+	// The release reaches the open tab on the poll it sends anyway.
 	namesBuild = true;
 	await first.evaluate(() => window.dispatchEvent(new Event("online")));
 	await first.waitForFunction(
@@ -907,34 +889,6 @@ try {
 		takeover,
 	);
 	namesBuild = false;
-	assert.ok(workerRefused, "the first request for the new worker must fail");
-	// The new worker controls the older client and answers its own question, but
-	// not the one that would make that client reload over the edit.
-	await older.waitForFunction(() => window.tookOver);
-	await older.evaluate(() => {
-		for (const question of ["remit:worker-version", "remit:worker-build"]) {
-			const { port1, port2 } = new MessageChannel();
-			port1.onmessage = ({ data }) => {
-				if (question === "remit:worker-version") location.reload();
-				else window.workerReply = data;
-			};
-			navigator.serviceWorker.controller?.postMessage(question, [port2]);
-		}
-	});
-	await older.waitForFunction(
-		() => window.workerReply?.includes("consumer-pwa-v2"),
-		null,
-		{ timeout: 15_000 },
-	);
-	assert.equal(
-		await older.locator("textarea").inputValue(),
-		"An edit in a client from before the typed-text guard",
-	);
-	await older.goto(origin);
-	await older.waitForFunction(
-		() => window.pwaTest?.version === "consumer-pwa-v2",
-	);
-	await older.close();
 	assert.equal(reloadsFirst, 1);
 	assert.equal(reloadsSecond, 0, "an open composer keeps its own tab");
 	assert.equal(

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, mock, test } from "node:test";
-import { QueryClient } from "@tanstack/react-query";
 import { APP_SHA } from "./app-info";
 import { getRecentErrors } from "./console-errors";
 import { getCurrentFatalError } from "./fatal-error";
@@ -60,7 +59,7 @@ test("a rejected registration and updates report one warning without a fatal", a
 	const unload = new AbortController();
 	try {
 		installPwaUpdateCoordinator(
-			new QueryClient(),
+			() => false,
 			{ ...noopTelemetry, recordError: record },
 			unload.signal,
 		);
@@ -71,7 +70,7 @@ test("a rejected registration and updates report one warning without a fatal", a
 			},
 		}) as unknown as ServiceWorkerRegistration;
 		installPwaUpdateCoordinator(
-			new QueryClient(),
+			() => false,
 			{ ...noopTelemetry, recordError: record },
 			unload.signal,
 		);
@@ -100,10 +99,8 @@ test("a rejected registration and updates report one warning without a fatal", a
 
 describe("a build the server names", () => {
 	const original = Object.getOwnPropertyDescriptor(navigator, "serviceWorker");
-	const settled = () => new Promise<void>((resolve) => setImmediate(resolve));
 	const serve = (detail: string) =>
 		window.dispatchEvent(new CustomEvent("remit:server-build", { detail }));
-	const look = () => document.dispatchEvent(new Event("visibilitychange"));
 	let unload: AbortController;
 
 	const open = async (update: () => Promise<unknown>) => {
@@ -113,62 +110,59 @@ describe("a build the server names", () => {
 				register: async () => Object.assign(new EventTarget(), { update }),
 			}),
 		});
-		const queryClient = new QueryClient();
 		await installPwaUpdateCoordinator(
-			queryClient,
+			() => false,
 			noopTelemetry,
 			unload.signal,
 		);
-		return queryClient;
 	};
 
 	beforeEach(() => {
 		unload = new AbortController();
-		Object.defineProperty(document, "visibilityState", {
+		const stored = new Map<string, string>();
+		Object.defineProperty(globalThis, "localStorage", {
 			configurable: true,
-			value: "visible",
+			value: {
+				getItem: (key: string) => stored.get(key) ?? null,
+				setItem: (key: string, value: string) => stored.set(key, value),
+			},
 		});
 	});
 	afterEach(() => {
 		unload.abort();
-		Reflect.deleteProperty(document, "visibilityState");
+		Reflect.deleteProperty(globalThis, "localStorage");
 		if (original) Object.defineProperty(navigator, "serviceWorker", original);
 		else Reflect.deleteProperty(navigator, "serviceWorker");
 	});
 
-	test("is asked for once, and again when the tab is looked at", async () => {
-		const update = mock.fn(async () => undefined);
-		const queryClient = await open(update);
+	test("is asked for at most once in ten minutes, also when that fails", async (t) => {
+		t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+		const update = mock.fn(async () => {
+			throw new Error("Failed to fetch");
+		});
+		await open(update);
 		serve(APP_SHA);
 		assert.equal(update.mock.callCount(), 0);
 		serve("next-build");
 		serve("next-build");
 		assert.equal(update.mock.callCount(), 1);
-		await settled();
-		assert.equal(queryClient.isFetching(), 0);
-		look();
+		t.mock.timers.tick(10 * 60_000);
+		serve("next-build");
 		assert.equal(update.mock.callCount(), 2);
-		serve("build-after-next");
-		assert.equal(update.mock.callCount(), 3);
 	});
 
-	test("is given up after ten retries, until the server names another", async (t) => {
-		t.mock.timers.enable({ apis: ["setTimeout"] });
-		const update = mock.fn(async () => {
-			throw new Error("Failed to fetch");
-		});
+	test("waits while Back can still restore a page with unsaved work", async (t) => {
+		t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+		const update = mock.fn(async () => undefined);
 		await open(update);
+		const stay = registerUpdateBlocker(() => true);
+		const leave = Object.assign(new Event("pagehide"), { persisted: true });
+		window.dispatchEvent(leave);
+		stay();
 		serve("next-build");
-		for (let retry = 0; retry < 12; retry++) {
-			await settled();
-			t.mock.timers.tick(30_000);
-		}
-		await settled();
-		assert.equal(update.mock.callCount(), 11);
-		look();
+		assert.equal(update.mock.callCount(), 0);
+		t.mock.timers.tick(10 * 60_000);
 		serve("next-build");
-		assert.equal(update.mock.callCount(), 11);
-		serve("build-after-next");
-		assert.equal(update.mock.callCount(), 12);
+		assert.equal(update.mock.callCount(), 1);
 	});
 });

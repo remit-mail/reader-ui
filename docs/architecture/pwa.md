@@ -60,17 +60,23 @@ A host names its build in an `X-Remit-Build` header on every API answer, with
 the value it passes to the preset as `commit`. The client compares it with its
 own build, so an open tab learns about a release from the requests it already
 makes. Without the header the client reads `buildCommit` from a successful
-config response, which an open tab rarely asks for. The client requests
-`registration.update()` once for each new build it sees, and again when the user
-returns to a tab that is still behind. A failed request is retried up to ten times
-with exponential backoff, and then no more for that build. The chunk error handler requests a worker
-update through the same coordinator. Config requests bypass HTTP cache;
-a stored reading never participates in that comparison. The controlling
-worker reports its shell version so a stale document can recover safely even
+config response, which an open tab rarely asks for. A tab that is behind
+requests `registration.update()` on such an answer, at most once in ten minutes.
+A failed request or a failed installation needs no retry of its own. The chunk
+error handler requests a worker update through the same coordinator.
+Config requests bypass HTTP cache; a stored reading never participates in that
+comparison. The controlling worker reports its shell version so a stale document can recover safely even
 when updating the already-current worker creates no waiting worker. Persisted
 `pageshow` restarts waiting-worker checks immediately and resumes polling.
 Recovery uses an in-memory reload guard and the worker/document versions;
 unavailable or full session storage cannot block a safe takeover.
+
+Chromium drops a page kept for the Back button as soon as any tab finds a new
+worker. So a tab that leaves with unsaved work notes the time in local storage.
+For ten minutes, about as long as the browser keeps the page, no open tab asks
+for a new worker or a takeover. The note goes when the user comes back. A page
+load in another tab can still find the release in that time, and the page is then
+lost.
 
 A client from before the typed-text guard asks the worker an older question,
 which this worker leaves unanswered. That client would reload on an answer, also
