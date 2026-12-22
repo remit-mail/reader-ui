@@ -92,7 +92,6 @@ interface MessageBodyProps {
 }
 
 const LoadingSkeleton = () => (
-	// biome-ignore lint/a11y/useSemanticElements: <div> with role="status" preserves block layout; <output> is inline
 	<div className="space-y-2" role="status" aria-label="Loading message body">
 		<Skeleton className="h-4" />
 		<Skeleton className="h-4 w-11/12" />

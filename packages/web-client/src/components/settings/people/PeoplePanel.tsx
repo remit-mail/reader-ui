@@ -244,7 +244,6 @@ export function PeoplePanel() {
 
 	if (people.isPending) {
 		return (
-			// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on a loading skeleton is what assistive tech has to go on
 			<Skeleton className="h-24" aria-busy="true" aria-label="Loading people" />
 		);
 	}

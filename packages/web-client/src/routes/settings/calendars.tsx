@@ -70,7 +70,6 @@ function CalendarsSettings() {
 			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			{isLoading ? (
-				// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on a loading skeleton is what assistive tech has to go on
 				<Skeleton
 					className="h-24"
 					aria-busy="true"

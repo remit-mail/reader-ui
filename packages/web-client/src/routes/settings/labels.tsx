@@ -140,7 +140,6 @@ function AccountLabels({ account }: { account: RemitImapAccountResponse }) {
 				{account.email}
 			</h2>
 			{isPending ? (
-				// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on loading skeleton provides useful context for assistive tech
 				<Skeleton
 					className="h-16"
 					aria-busy="true"
@@ -221,7 +220,6 @@ function LabelsSettings() {
 			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			{isPending ? (
-				// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on loading skeleton provides useful context for assistive tech
 				<Skeleton
 					className="h-24"
 					aria-busy="true"

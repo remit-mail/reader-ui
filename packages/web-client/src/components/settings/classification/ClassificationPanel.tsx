@@ -258,7 +258,6 @@ function StatusCard({
 
 function LoadingSkeleton() {
 	return (
-		// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on a loading skeleton is what assistive tech has to go on
 		<Skeleton
 			className="h-48"
 			aria-busy="true"

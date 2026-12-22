@@ -218,7 +218,6 @@ export function CalendarFeedCard({
 					<div className="mb-4 border-b border-border pb-4">{details}</div>
 				)}
 				{state.status === "loading" && mintedUrl === "" && (
-					// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on a loading skeleton is what assistive tech has to go on
 					<Skeleton
 						className="h-12"
 						aria-busy="true"

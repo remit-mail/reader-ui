@@ -203,7 +203,6 @@ function needsPassword(account: RemitImapAccountResponse): boolean {
 /* ------------------------------------------------------------------ */
 
 const LoadingSkeleton = () => (
-	// biome-ignore lint/a11y/useSemanticElements: <div> with role="status" preserves block layout; <output> is inline
 	<div
 		className="space-y-3"
 		role="status"
