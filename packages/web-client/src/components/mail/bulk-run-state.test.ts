@@ -44,6 +44,13 @@ describe("what the run screen says a bulk run did", () => {
 		assert.equal(covered.applied, 100);
 	});
 
+	it("counts out what a finished delete was refused for", () => {
+		const partly = report({ outcome: ended({ done: 100, refused: 3 }) });
+		assert.equal(partly.state, "backApplyComplete");
+		assert.equal(partly.applied, 97);
+		assert.equal(partly.failed, 3);
+	});
+
 	it("carries a commit that never started, and why", () => {
 		const never = report({ failureReason: "There is no Junk folder" });
 		assert.equal(never.state, "commitFailed");

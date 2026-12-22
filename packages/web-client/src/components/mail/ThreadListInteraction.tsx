@@ -31,12 +31,13 @@ import {
 	useRef,
 	useState,
 } from "react";
-import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
+import type { OnDeleteTargets } from "../../hooks/useDeleteMessages";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
 import { useFollowFocusOpen } from "../../hooks/useFollowFocusOpen";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import type { TriageContextUpdate } from "../../hooks/useTriageLayer";
-import { type DeleteTarget, deleteExpunges } from "../../lib/format";
+import type { BulkActionTarget } from "../../lib/bulk-actions";
+import { deleteExpunges } from "../../lib/format";
 import { tabStopId } from "../../lib/list-focus";
 import { useListHeaderChrome } from "../../lib/list-header-chrome";
 import { useErrorBanners } from "../ui/error-banner-context";
@@ -46,13 +47,7 @@ import type { MessageListCommands } from "./MessageList";
 import type { MessageRowSelection } from "./MessageRow";
 
 /** Nothing pending, as a stable identity so the outcome memo does not churn. */
-const NO_TARGETS: readonly DeleteTarget[] = [];
-
-interface PendingDelete {
-	ids: string[];
-	/** Where those rows were filed when the delete was asked for. */
-	targets: DeleteTarget[];
-}
+const NO_TARGETS: readonly BulkActionTarget[] = [];
 
 interface ThreadRowInteraction {
 	focused: boolean;
@@ -171,7 +166,7 @@ interface ThreadListInteractionProps {
 	/** Opens a row — the same navigation a click performs. */
 	onOpen: (messageId: string, options?: OpenMessageOptions) => void;
 	/** Deletes a set of messages. Absent disables the delete key for this list. */
-	onDeleteMessages: OnDeleteMessages;
+	onDeleteMessages: OnDeleteTargets;
 	/**
 	 * Runs a verb over the selection — which means opening the wizard on it, the
 	 * one place a bulk action is reviewed before it reaches the mail server
@@ -281,14 +276,14 @@ export function ThreadListInteraction({
 	// retarget it or change the question it is asking. A delete over a selection
 	// is a bulk action and walks the wizard instead — the same contract the
 	// mailbox list's delete has.
-	const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(
+	const [pendingDelete, setPendingDelete] = useState<BulkActionTarget[] | null>(
 		null,
 	);
 	const {
 		outcome: deleteOutcome,
 		staleFolderLabel,
 		guessedMailboxId,
-	} = useDeleteOutcome(pendingDelete?.targets ?? NO_TARGETS);
+	} = useDeleteOutcome(pendingDelete ?? NO_TARGETS);
 
 	// A verb, routed the same way the bar routes its own (#477 1.4, #508). Over a
 	// selection every verb opens the wizard, so the keyboard cannot reach a bulk
@@ -324,12 +319,13 @@ export function ThreadListInteraction({
 				});
 				return true;
 			}
-			setPendingDelete({
-				ids: [focusedMessageId],
-				targets: [
-					{ accountId: pending.accountId, mailboxId: pending.mailboxId },
-				],
-			});
+			setPendingDelete([
+				{
+					id: focusedMessageId,
+					accountId: pending.accountId,
+					mailboxId: pending.mailboxId,
+				},
+			]);
 			return true;
 		},
 		[
@@ -342,15 +338,13 @@ export function ThreadListInteraction({
 		],
 	);
 
-	const confirmDelete = useCallback(
-		(ids: string[]) => {
-			if (ids.length === 0) return;
-			onDeleteMessages(ids, deleteExpunges(deleteOutcome));
-			setPendingDelete(null);
-			exitSelection();
-		},
-		[onDeleteMessages, exitSelection, deleteOutcome],
-	);
+	// The rows as they were asked about, not as the list holds them by now.
+	const confirmDelete = useCallback(() => {
+		if (!pendingDelete) return;
+		onDeleteMessages(pendingDelete, deleteExpunges(deleteOutcome));
+		setPendingDelete(null);
+		exitSelection();
+	}, [pendingDelete, onDeleteMessages, exitSelection, deleteOutcome]);
 
 	const cancelDelete = useCallback(() => setPendingDelete(null), []);
 
@@ -492,9 +486,9 @@ export function ThreadListInteraction({
 			</div>
 			<DeleteConfirmDialog
 				isOpen={confirmOpen}
-				messageIds={pendingDelete?.ids ?? []}
+				messageIds={(pendingDelete ?? NO_TARGETS).map((target) => target.id)}
 				outcome={deleteOutcome}
-				accountId={pendingDelete?.targets[0]?.accountId}
+				accountId={pendingDelete?.[0]?.accountId}
 				staleFolderLabel={staleFolderLabel}
 				guessedMailboxId={guessedMailboxId}
 				isDeleting={isDeleting}

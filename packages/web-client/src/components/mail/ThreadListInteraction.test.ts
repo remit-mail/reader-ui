@@ -118,7 +118,6 @@ function mountList(options: {
 	onDeleteMessages?: (ids: string[]) => void;
 	onSelectionVerb?: (verb: Verb) => void;
 }) {
-	const onDeleteMessages = options.onDeleteMessages ?? (() => undefined);
 	const onSelectionVerb = options.onSelectionVerb ?? (() => undefined);
 	const rows = options.rows ?? options.initialIds.map((id) => row(id));
 	const client = options.client ?? seededClient(TRASH_MAILBOX_ID);
@@ -146,7 +145,8 @@ function mountList(options: {
 								selectedMessageId: undefined,
 								rows,
 								onOpen: () => undefined,
-								onDeleteMessages,
+								onDeleteMessages: (targets) =>
+									options.onDeleteMessages?.(targets.map(({ id }) => id)),
 								onSelectionVerb,
 								commandsRef,
 							},
