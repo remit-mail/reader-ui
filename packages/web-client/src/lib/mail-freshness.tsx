@@ -103,12 +103,10 @@ export const grownMailboxIds = (
  * Whether the status answer and the sidebar's rows for one account disagree on
  * its folders. Both read the same columns of the same rows.
  *
- * The message count is left out, because the sidebar's already includes moves
- * the mail server has yet to make. A folder whose count changed is synced, and
- * that moves `lastSyncedAt`. So is a folder the mail server opens again after a
- * refusal; a newly refused one only drops out of `mailboxCountTotal`.
+ * A newly refused folder only drops out of `mailboxCountTotal`. A refused one is
+ * not synced, so its stamp moves only once the mail server opens it again.
  */
-const sidebarIsBehind = (
+const foldersDiffer = (
 	rows: readonly Pick<
 		RemitImapSidebarFolderRow,
 		| "mailboxId"
@@ -135,11 +133,49 @@ const sidebarIsBehind = (
 			return (
 				row?.fullPath !== mailbox.fullPath ||
 				row.highWaterMarkUid !== mailbox.highWaterMarkUid ||
-				row.lastMessageSyncAt !== (mailbox.lastSyncedAt ?? 0)
+				(row.statusRefused &&
+					row.lastMessageSyncAt !== (mailbox.lastSyncedAt ?? 0))
 			);
 		})
 	);
 };
+
+/**
+ * What one status answer says of each folder's mail. Compared with an earlier
+ * answer and never with a sidebar row, because a row's counts already include the
+ * moves and read marks the mail server has yet to take.
+ */
+type FolderMail = Map<
+	string,
+	Pick<
+		RemitImapMailboxSyncProgress,
+		"messagesTotal" | "unseenCount" | "highWaterMarkUid"
+	>
+>;
+
+const mailDiffers = (before: FolderMail, after: FolderMail): boolean =>
+	[...after].some(([mailboxId, mail]) => {
+		const earlier = before.get(mailboxId);
+		return (
+			earlier?.messagesTotal !== mail.messagesTotal ||
+			earlier.unseenCount !== mail.unseenCount ||
+			// Mail in and mail out can leave both counts as they were.
+			earlier.highWaterMarkUid !== mail.highWaterMarkUid
+		);
+	});
+
+/** What an account's next finished status answer is compared with. */
+interface ComparedAnswer {
+	/** The finished answer last compared. An unchanged one stays the same object. */
+	answer?: RemitImapAccountSyncStatusResponse;
+	finished: FolderMail;
+	/**
+	 * As of the last completed round. A failed attempt or a first batch can move a
+	 * folder's counts and UID before all its mail is in, and the labels on the rest
+	 * only count once the round completes.
+	 */
+	completed: FolderMail;
+}
 
 /** Matches the open thread's messages, whichever thread that is. */
 const openThreadPrefix = () => [
@@ -198,9 +234,9 @@ interface MailFreshnessProviderProps {
  * cache read, not IMAP work. The dot is still the account-level signal.
  *
  * The sidebar is asked for again, once however many accounts changed, when a
- * folder took new mail or a round finished and its rows are behind the status
- * answer. The rows themselves are what is compared, so a refresh that failed
- * leaves them behind and the next finished round asks again.
+ * folder took new mail or an attempt at a round finished, and its rows are behind
+ * the status answer or a folder's mail changed since the answer before. The
+ * shell's query client retries a refresh that fails.
  */
 export function MailFreshnessProvider({
 	accounts,
@@ -235,8 +271,7 @@ export function MailFreshnessProvider({
 	// baseline is sticky until acknowledged, so comparing against it would
 	// re-invalidate on every tick for as long as the dot stays lit.
 	const previousMarksRef = useRef(new Map<string, MailboxHighWaterMarks>());
-	// The last finished round whose folders were compared with the sidebar's.
-	const comparedRoundRef = useRef(new Map<string, number | undefined>());
+	const comparedRef = useRef(new Map<string, ComparedAnswer>());
 	const [newMail, setNewMail] = useState<ReadonlySet<string>>(new Set());
 
 	const readings = useQueries({
@@ -285,22 +320,53 @@ export function MailFreshnessProvider({
 				invalidateThreadListQueries(queryClient, threadListCacheKeys(arrivals));
 			}
 
-			// Without rows the load on its way brings what this answer says. The
-			// sidebar leaves out an account whose Mail is off; the answer does not.
-			const roundEnded =
-				(data.syncPhase === "complete" || data.syncPhase === "error") &&
-				data.syncRequestedAt !== comparedRoundRef.current.get(accountId);
+			// Without rows the load on its way brings what this answer says.
+			const mail: FolderMail = new Map(
+				data.mailboxes?.map((mailbox) => [mailbox.mailboxId, mailbox]),
+			);
+			const compared: ComparedAnswer = (sidebar &&
+				comparedRef.current.get(accountId)) || {
+				finished: mail,
+				completed: mail,
+			};
+			comparedRef.current.set(accountId, compared);
+			const completed = data.syncPhase === "complete";
+			const attemptEnded =
+				(completed || data.syncPhase === "error") && data !== compared.answer;
+			// The sidebar leaves out an account whose Mail is off; the answer does not.
 			if (
 				sidebar &&
 				syncedServices.includes("Mail") &&
-				(roundEnded || arrivals.length > 0)
+				(attemptEnded || arrivals.length > 0)
 			) {
-				if (roundEnded)
-					comparedRoundRef.current.set(accountId, data.syncRequestedAt);
-				const rows = sidebar.folders.filter(
-					(folder) => folder.accountId === accountId,
-				);
-				if (sidebarIsBehind(rows, data)) sidebarChanged = true;
+				if (
+					foldersDiffer(
+						sidebar.folders.filter((folder) => folder.accountId === accountId),
+						data,
+					) ||
+					(attemptEnded &&
+						(mailDiffers(compared.finished, mail) ||
+							(completed && mailDiffers(compared.completed, mail))))
+				)
+					sidebarChanged = true;
+				if (attemptEnded) {
+					comparedRef.current.set(accountId, {
+						answer: data,
+						finished: mail,
+						completed: completed ? mail : compared.completed,
+					});
+				} else {
+					// While the round runs, a folder that took mail can have more to come.
+					for (const mailbox of data.mailboxes) {
+						if (
+							mailbox.phase !== "complete" ||
+							!arrivals.includes(mailbox.mailboxId)
+						)
+							continue;
+						compared.finished.set(mailbox.mailboxId, mailbox);
+						compared.completed.set(mailbox.mailboxId, mailbox);
+					}
+				}
 			}
 
 			if (!seededRef.current.has(accountId)) {
