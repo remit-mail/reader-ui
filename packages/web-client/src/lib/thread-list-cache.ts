@@ -60,6 +60,18 @@ export const threadListCacheKeys = (
 	return keys;
 };
 
+/**
+ * Every cached thread listing and open conversation. Mail a delete was refused
+ * for sits in a folder the client did not know about, so no narrower set of
+ * keys is sure to hold it.
+ */
+export const EVERY_THREAD_LISTING: ReadonlyArray<readonly unknown[]> = [
+	[{ _id: "threadOperationsListThreads" }],
+	[{ _id: "threadOperationsSearchThreads" }],
+	[{ _id: "unifiedThreadOperationsListAllThreads" }],
+	[{ _id: "threadDetailOperationsListThreadMessages" }],
+];
+
 export const cancelThreadListQueries = (
 	queryClient: QueryClient,
 	prefixes: ReadonlyArray<readonly unknown[]>,

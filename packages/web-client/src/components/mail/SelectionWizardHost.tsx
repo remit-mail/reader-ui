@@ -54,6 +54,7 @@ import { useOrganizeJob } from "../../hooks/useOrganizeJob";
 import { useRulePreview } from "../../hooks/useRulePreview";
 import { useSelectedSubjects } from "../../hooks/useSelectedSubjects";
 import { useAccountFolders } from "../../hooks/useSidebar";
+import { refusedDeleteBanner } from "../../lib/bulk-action-copy";
 import type {
 	BulkActionProgress,
 	BulkActionTarget,
@@ -81,8 +82,13 @@ import {
 } from "../../lib/organize/rule-model";
 import { searchRuleAccountId } from "../../lib/organize/search-to-rule";
 import { useSearchConversion } from "../../lib/search-conversion";
+import {
+	EVERY_THREAD_LISTING,
+	invalidateThreadListQueries,
+} from "../../lib/thread-list-cache";
 import type { WizardSelectionMessage } from "../../lib/wizard-selection";
 import { useWizardEntryValue, useWizardStep } from "../../routing";
+import { useErrorBanners } from "../ui/error-banner-context";
 import { useBulkRun } from "./BulkRunProvider";
 import { bulkRunReport } from "./bulk-run-state";
 import { useDeleteConfirm } from "./DeleteConfirmProvider";
@@ -391,6 +397,7 @@ function SelectionWizardSession({
 	liveSelection.current = selection;
 	const queryClient = useQueryClient();
 	const { confirmDelete } = useDeleteConfirm();
+	const { pushError } = useErrorBanners();
 
 	const messageIds = useMemo(
 		() => selection.map((message) => message.id),
@@ -725,13 +732,15 @@ function SelectionWizardSession({
 			action.kind === "delete"
 				? {
 						kind: "delete",
-						permanent:
+						erasedFrom:
 							confirmedRows.current !== undefined &&
 							mailboxId !== undefined &&
 							isInConfirmedTrash(
 								{ accountId, mailboxId },
 								readTrashByAccount(queryClient),
-							),
+							)
+								? mailboxId
+								: undefined,
 					}
 				: action,
 			claimEnding,
@@ -845,12 +854,25 @@ function SelectionWizardSession({
 				count: escalated?.total ?? selection.length,
 				onConfirm: () => {
 					// The dialog asked about these rows where they were. A row another
-					// client has moved since is left out, and none is added.
+					// client has moved since is left out, and none is added: an older
+					// server would erase it from its new folder.
 					const placedNow = new Map(
 						liveSelection.current.map((row) => [row.id, row.mailboxId]),
 					);
+					const rows = selection.filter(
+						(row) => placedNow.get(row.id) === row.mailboxId,
+					);
+					const moved = selection.length - rows.length;
+					if (!escalated && moved > 0) {
+						pushError(refusedDeleteBanner(moved, selection.length, true));
+						invalidateThreadListQueries(queryClient, EVERY_THREAD_LISTING);
+						if (rows.length === 0) {
+							closeWizard(steps, current);
+							return;
+						}
+					}
 					confirmedRows.current = markErased(
-						selection.filter((row) => placedNow.get(row.id) === row.mailboxId),
+						rows,
 						readTrashByAccount(queryClient),
 					);
 					send();
@@ -871,6 +893,8 @@ function SelectionWizardSession({
 		selection,
 		escalated,
 		confirmDelete,
+		pushError,
+		closeWizard,
 		queryClient,
 	]);
 

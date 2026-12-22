@@ -438,7 +438,7 @@ export interface RunOutcome {
 	matched: number;
 	/** How many of them the action has covered so far. */
 	applied: number;
-	/** How many the mail server rejected. */
+	/** How many the mail server rejected, or a finished delete left alone. */
 	failed: number;
 	/**
 	 * Why the commit never started, when sending the same one again cannot get
@@ -543,13 +543,19 @@ export const runCopy = ({
 		};
 	}
 	if (state === "backApplyComplete") {
+		// A delete leaves mail alone that was not where the request expected it.
+		const leftAlone = !standing && failed > 0;
 		return {
 			...shared,
 			title: standing ? "Rule saved and applied" : `${past} ${applied}`,
 			detail: standing
 				? `${applied} of ${matched} already in your mailbox ${done}. New mail follows the rule as it arrives.`
-				: `Every message the match reached was ${done}. Your mail server is still catching up, so the list can lag behind.`,
-			tone: "success",
+				: `${
+						leftAlone
+							? `${applied} of ${matched} ${done}. Remit left the rest where they are.`
+							: `Every message the match reached was ${done}.`
+					} Your mail server is still catching up, so the list can lag behind.`,
+			tone: leftAlone ? "warning" : "success",
 			dismissLabel: "Done",
 		};
 	}
