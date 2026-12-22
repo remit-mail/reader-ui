@@ -4,29 +4,12 @@
  */
 
 import assert from "node:assert/strict";
+import { register } from "node:module";
 import { afterEach, describe, it } from "node:test";
-import {
-	type AnyRouter,
-	createMemoryHistory,
-	createRootRoute,
-	createRoute,
-	createRouter,
-	Outlet,
-	RouterProvider,
-} from "@tanstack/react-router";
+import type { AnyRouter } from "@tanstack/react-router";
 import { createElement, Fragment, type ReactNode } from "react";
-import { MailContext, type MailContextValue } from "../../lib/mail-context";
-import { EMPTY_RESULT_FOLDER_INDEX } from "../../lib/result-folder";
-import {
-	useOpenPanel,
-	useOpenThreadPath,
-	useSetOpenPanel,
-} from "../../routing";
-import {
-	createDomHarness,
-	type DomHarness,
-	type DomOptions,
-} from "../../test-support/dom";
+import type { MailContextValue } from "../../lib/mail-context";
+import type { DomHarness, DomOptions } from "../../test-support/dom";
 import { makeThreadMessage } from "../../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import {
@@ -36,8 +19,35 @@ import {
 	settle,
 	THREAD_ID,
 } from "../../test-support/intelligence-surface";
-import { ComposeProvider } from "../compose/ComposeProvider";
-import { MailboxPane } from "./MailboxPane";
+
+// The hook only reaches imports made after it, so whatever imports the router
+// is imported below.
+register("../../../test-support/router-browser-loader.mjs", import.meta.url);
+// The router reads `self` at construction; the shared jsdom globals stop at
+// `window`.
+(globalThis as { self?: typeof globalThis }).self ??= globalThis;
+globalThis.scrollTo = () => {};
+globalThis.ResizeObserver = class {
+	observe() {}
+	unobserve() {}
+	disconnect() {}
+};
+const {
+	createMemoryHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	Outlet,
+	RouterProvider,
+} = await import("@tanstack/react-router");
+const { MailContext } = await import("../../lib/mail-context");
+const { EMPTY_RESULT_FOLDER_INDEX } = await import("../../lib/result-folder");
+const { useOpenPanel, useOpenThreadPath, useSetOpenPanel } = await import(
+	"../../routing"
+);
+const { createDomHarness } = await import("../../test-support/dom");
+const { ComposeProvider } = await import("../compose/ComposeProvider");
+const { MailboxPane } = await import("./MailboxPane");
 
 const MAILBOX_ID = "mailbox-1";
 const MESSAGE_PATH = `/mail/${MAILBOX_ID}/${THREAD_ID}/${MESSAGE_ID}`;
@@ -59,10 +69,6 @@ afterEach(() => {
 	http?.restore();
 	http = undefined;
 });
-
-// The router reads `self` at construction; the shared jsdom globals stop at
-// `window`.
-(globalThis as { self?: typeof globalThis }).self ??= globalThis;
 
 /** The binding `routes/mail.tsx` makes between the address and the panel. */
 function MailLayout({ children }: { children: ReactNode }) {
@@ -160,10 +166,10 @@ const mountAt = async (
 		return { items: [] };
 	});
 
-	const router = testRouter(pane);
-	await router.load();
 	const mounted = createDomHarness(options);
 	harness = mounted;
+	const router = testRouter(pane);
+	await router.load();
 	mounted.renderApp(createElement(RouterProvider, { router }));
 	await settle(mounted);
 	return [mounted, router];
