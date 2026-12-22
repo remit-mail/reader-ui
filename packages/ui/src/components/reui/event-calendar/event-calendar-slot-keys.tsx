@@ -1,7 +1,10 @@
 "use client"
 
 import { useRef, type HTMLAttributes, type KeyboardEvent } from "react"
-import { useEventCalendar } from "#components/reui/event-calendar/event-calendar"
+import {
+  useEventCalendar,
+  useEventCalendarSelector,
+} from "#components/reui/event-calendar/event-calendar"
 import {
   toZoned,
   zonedStartOfDay,
@@ -13,7 +16,7 @@ import {
   format,
   isSameDay,
   setHours,
-  startOfHour,
+  subMilliseconds,
 } from "date-fns"
 import { flushSync } from "react-dom"
 
@@ -35,10 +38,22 @@ const KEY_STEPS: Record<string, { snaps?: number; days?: number }> = {
  * and Escape lets it go. It is the slot draft a drag draws and reports, so both
  * look the same and reach the same callback.
  */
-function useEventCalendarSlotKeys(days: Date[]): HTMLAttributes<HTMLElement> {
+function useEventCalendarSlotKeys({
+  days,
+  startHour,
+  endHour,
+}: {
+  days: Date[]
+  startHour: number
+  endHour: number
+}): HTMLAttributes<HTMLElement> {
   const { api, getState, internals, settings } = useEventCalendar()
   const { timeZone, i18n, locale } = settings
   const lastStart = useRef<Date | null>(null)
+  const enabled = useEventCalendarSelector(
+    (state) => state.interactions.selectSlot
+  )
+  if (!enabled) return {}
 
   const gridStart = zonedStartOfDay(days[0], timeZone)
   const gridEnd = addDays(
@@ -53,12 +68,25 @@ function useEventCalendarSlotKeys(days: Date[]): HTMLAttributes<HTMLElement> {
   const firstSlot = (): Slot => {
     const last = lastStart.current
     if (last && last >= gridStart && last < gridEnd) return slotAt(last)
-    const now = startOfHour(toZoned(new Date(), timeZone))
+    const now = toZoned(new Date(), timeZone)
     const isTodayShown = days.some((day) =>
       isSameDay(toZoned(day, timeZone), now)
     )
-    return slotAt(isTodayShown ? now : setHours(gridStart, now.getHours()))
+    const lastHour = endHour - Math.ceil(settings.slotDuration / 60)
+    const hour = Math.max(startHour, Math.min(now.getHours(), lastHour))
+    const day = isTodayShown ? zonedStartOfDay(now, timeZone) : gridStart
+    return slotAt(setHours(day, hour))
   }
+  // both ends on a day the grid shows, within the hours it shows
+  const isDrawn = ({ start, end }: Slot): boolean =>
+    start >= gridStart &&
+    end <= gridEnd &&
+    start >= addMinutes(zonedStartOfDay(start, timeZone), startHour * 60) &&
+    end <=
+      addMinutes(
+        zonedStartOfDay(subMilliseconds(end, 1), timeZone),
+        endHour * 60
+      )
 
   const show = (slot: Slot, grid: HTMLElement) => {
     const draft = { ...slot, allDay: false, view: getState().view }
@@ -84,7 +112,6 @@ function useEventCalendarSlotKeys(days: Date[]): HTMLAttributes<HTMLElement> {
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.target !== e.currentTarget) return
     if (e.ctrlKey || e.metaKey || e.altKey) return
-    if (!getState().interactions.selectSlot) return
     const shown = getState().slotDraft
 
     if (e.key === "Escape" && shown) {
@@ -119,7 +146,7 @@ function useEventCalendarSlotKeys(days: Date[]): HTMLAttributes<HTMLElement> {
       })
     const start = e.shiftKey ? shown.start : move(shown.start)
     const end = move(shown.end)
-    if (start < gridStart || end > gridEnd) return
+    if (!isDrawn({ start, end })) return
     if (end < addMinutes(start, settings.snapDuration)) return
     show({ start, end }, e.currentTarget)
   }
@@ -132,7 +159,7 @@ function useEventCalendarSlotKeys(days: Date[]): HTMLAttributes<HTMLElement> {
     // arrows would otherwise go to a screen reader's own cursor
     role: "application",
     "aria-label": i18n.labels.timeGrid,
-    tabIndex: getState().interactions.selectSlot ? 0 : undefined,
+    tabIndex: 0,
     onKeyDown,
     onBlur: letGo,
     onPointerDown: letGo,

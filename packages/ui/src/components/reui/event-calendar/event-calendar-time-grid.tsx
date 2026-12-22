@@ -232,7 +232,7 @@ function EventCalendarTimeGrid({
   )
 
   const gridTemplateColumns = `repeat(${days.length}, minmax(var(--ec-day-col-min,0px), 1fr))`
-  const slotKeys = useEventCalendarSlotKeys(days)
+  const slotKeys = useEventCalendarSlotKeys({ days, startHour, endHour })
 
   const track = (
     <div className="relative flex">
