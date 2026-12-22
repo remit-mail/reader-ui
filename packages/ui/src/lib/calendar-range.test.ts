@@ -52,7 +52,7 @@ describe("calendarRangeTitle", () => {
 		assert.equal(calendarRangeTitle("year", "2026-11-20", "en-GB"), "2026");
 		assert.equal(
 			calendarRangeTitle("agenda", "2026-11-20", "en-GB"),
-			"20 Nov – 19 Dec 2026",
+			"20 Nov\u2009–\u200919 Dec 2026",
 		);
 	});
 });

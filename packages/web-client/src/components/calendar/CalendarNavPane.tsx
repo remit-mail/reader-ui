@@ -38,7 +38,7 @@ export function CalendarNavPane({
 	const month = shown.for === date ? shown.month : date;
 	const week = datesFrom(weekStart(date), 7);
 	const picker = {
-		className: "w-full p-0",
+		className: "w-full bg-transparent p-0",
 		classNames: { root: "w-full" },
 		locale: calendarLocale,
 		ISOWeek: true,

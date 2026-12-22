@@ -4,7 +4,7 @@ import { enUS } from "date-fns/locale";
 type Width = "narrow" | "short" | "abbreviated" | "wide" | undefined;
 
 const intlWidth = (width: Width) =>
-	width === "narrow" ? "narrow" : width === "wide" ? "long" : "short";
+	width === "wide" ? "long" : width === "abbreviated" ? "short" : "narrow";
 
 const name = (instant: Date, options: Intl.DateTimeFormatOptions): string =>
 	new Intl.DateTimeFormat(undefined, { ...options, timeZone: "UTC" }).format(

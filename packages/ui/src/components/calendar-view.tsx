@@ -157,6 +157,8 @@ function EntryContent({
 				});
 	const task = entry.kind === "task" ? entry.task : undefined;
 	const data = entry.kind === "event" ? entry.event : undefined;
+	// On a phone a month's chip has room for the title alone.
+	const extra = view === "month" && "@max-[6rem]:hidden";
 	const Check = task?.completed ? SquareCheckBig : Square;
 
 	return (
@@ -171,28 +173,37 @@ function EntryContent({
 				!timedBlock && (
 					<span
 						aria-hidden
-						className="-me-0.5 size-1.5 shrink-0 rounded-full bg-(--ec-event-color)"
+						className={cn(
+							"-me-0.5 size-1.5 shrink-0 rounded-full bg-(--ec-event-color)",
+							extra,
+						)}
 					/>
 				)
 			)}
-			<span className="flex max-w-full min-w-0 items-center gap-1">
+			<span
+				className={cn(
+					"flex min-w-0 items-center gap-1",
+					stacked && EVENT_CALENDAR_FADE_TRUNCATE,
+				)}
+			>
 				{entry.kind === "draft" && entry.unsaved && (
 					<TriangleAlert aria-hidden="true" className="size-3 shrink-0" />
 				)}
 				<span
 					className={cn(
-						"font-medium",
-						stacked ? EVENT_CALENDAR_FADE_TRUNCATE : "truncate",
+						"truncate font-medium",
+						stacked && "@max-[10rem]:shrink-0",
+						view === "month" && "@max-[6rem]:text-clip",
 						task?.completed && "line-through opacity-60",
 					)}
 				>
 					{task ? task.title || "(No title)" : event.title}
 				</span>
 				{data && data.recurrenceRule !== "" && (
-					<Repeat aria-hidden="true" className={MARK} />
+					<Repeat aria-hidden="true" className={cn(MARK, extra)} />
 				)}
 				{data && data.threadId !== "" && (
-					<Mail aria-hidden="true" className={MARK} />
+					<Mail aria-hidden="true" className={cn(MARK, extra)} />
 				)}
 				{data?.zoneCertainty === "ambiguous" && (
 					<Globe aria-hidden="true" className={cn(MARK, "text-warning")} />
@@ -201,13 +212,12 @@ function EntryContent({
 			{!allDay && segment.isStart && (
 				<span
 					className={cn(
-						"text-muted-foreground",
+						"hidden text-muted-foreground @[8rem]:inline",
 						view === "month"
 							? "shrink-0"
-							: cn(
-									"hidden @[8rem]:inline",
-									stacked ? EVENT_CALENDAR_FADE_TRUNCATE : "truncate",
-								),
+							: stacked
+								? EVENT_CALENDAR_FADE_TRUNCATE
+								: "truncate",
 					)}
 				>
 					{time}
@@ -265,7 +275,7 @@ function AgendaContent({
 
 	return (
 		<span className="contents" {...entryAttributes(entry, event.id)}>
-			<span className="w-24 shrink-0 truncate text-muted-foreground tabular-nums sm:w-40">
+			<span className="w-28 shrink-0 truncate text-muted-foreground tabular-nums sm:w-40">
 				{time}
 			</span>
 			<span
@@ -458,6 +468,13 @@ export function CalendarView({
 	   day view on that date is one move, so the second report is dropped. */
 	const openingDay = useRef(false);
 
+	/* The browser follows a drag with a click where it ended. Drawing the result
+	   can hold that click up longer than Fabric ignores one for, so a click made
+	   before the drag was settled is told by its own time. */
+	const settledAt = useRef(0);
+	const endsDrag = (click: { timeStamp: number }) =>
+		click.timeStamp <= settledAt.current;
+
 	return (
 		<EventCalendar<CalendarEntry>
 			className={className}
@@ -486,13 +503,13 @@ export function CalendarView({
 			renderDayHeader={
 				onOpenDay &&
 				(({ day, view: shown }) =>
-					shown === "day" ? null : (
+					shown === "week" ? (
 						<DayLink day={day} onOpen={onOpenDay} href={dayHref}>
 							{format(toZoned(day, timeZone), "EEE d", {
 								locale: calendarLocale,
 							})}
 						</DayLink>
-					))
+					) : null)
 			}
 			renderMonthCell={
 				onOpenDay &&
@@ -509,6 +526,7 @@ export function CalendarView({
 				))
 			}
 			onEventClick={({ event }, click) => {
+				if (endsDrag(click)) return;
 				const entry = event.data;
 				if (entry?.kind === "event") onSelectEvent(event.id);
 				if (entry?.kind === "free") onPickRange?.(entry.range);
@@ -523,13 +541,15 @@ export function CalendarView({
 				update.allDay === (update.event.allDay ?? false)
 			}
 			onEventUpdate={({ event, start, end, allDay }) => {
+				settledAt.current = performance.now();
 				const range = slotPickOf(start, end, allDay, timeZone);
 				if (event.id === DRAFT_ID) onPickRange?.(range);
 				else onMoveEvent?.(event.id, range);
 				return true;
 			}}
 			interactions={onPickRange ? undefined : NO_SLOTS}
-			onSlotClick={({ date: start, end, allDay }) =>
+			onSlotClick={({ date: start, end, allDay }, click) => {
+				if (endsDrag(click)) return;
 				onClickSlot?.(
 					slotPickOf(
 						start,
@@ -537,11 +557,12 @@ export function CalendarView({
 						allDay,
 						timeZone,
 					),
-				)
-			}
-			onSelectSlot={({ start, end, allDay }) =>
-				onPickRange?.(slotPickOf(start, end, allDay, timeZone))
-			}
+				);
+			}}
+			onSelectSlot={({ start, end, allDay }) => {
+				settledAt.current = performance.now();
+				onPickRange?.(slotPickOf(start, end, allDay, timeZone));
+			}}
 			onDateChange={(next) => {
 				openingDay.current = true;
 				onOpenDay?.(isoDay(toZoned(next, timeZone)));

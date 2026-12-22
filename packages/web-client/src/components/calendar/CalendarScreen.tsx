@@ -316,13 +316,12 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 						onToggle: sidePane.toggle,
 					}}
 					trailing={
-						shown === "week" || shown === "day" ? (
+						!isPhone && (shown === "week" || shown === "day") ? (
 							<Segmented
 								ariaLabel="Calendar density"
 								options={DENSITY_OPTIONS}
 								value={density}
 								onChange={changeDensity}
-								touch={isPhone}
 								className="shrink-0"
 							/>
 						) : undefined
