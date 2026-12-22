@@ -94,9 +94,7 @@ export const Autosaves: Story = {
 		const to = await page().findByLabelText("To:");
 		await userEvent.type(to, "ada@acme.example,");
 		await userEvent.type(page().getByPlaceholderText("Subject"), "Numbers");
-		await expect(
-			await page().findByText("Draft saved", {}, { timeout: 5000 }),
-		).toBeVisible();
+		await expect(await page().findByText("Draft saved")).toBeVisible();
 		await expect(
 			page().getByRole("heading", { name: "Draft" }),
 		).toBeInTheDocument();
@@ -108,13 +106,10 @@ export const Spellcheck: Story = {
 	args: { url: `/mail/${INBOX}/compose/out-misspelt` },
 	play: async () => {
 		const editable = await writingSurface("Ths report");
-		await waitFor(
-			async () => {
-				await expect(spellMarks(editable).length).toBeGreaterThan(0);
-				await expect(editable).toHaveAttribute("spellcheck", "false");
-			},
-			{ timeout: 5000 },
-		);
+		await waitFor(async () => {
+			await expect(spellMarks(editable).length).toBeGreaterThan(0);
+			await expect(editable).toHaveAttribute("spellcheck", "false");
+		});
 		await userEvent.click(page().getByTestId("compose-language-chip"));
 		const dutch = await waitFor(() => {
 			const row = document.querySelector<HTMLElement>(
@@ -124,13 +119,10 @@ export const Spellcheck: Story = {
 			return row;
 		});
 		await userEvent.click(dutch);
-		await waitFor(
-			async () => {
-				await expect(editable).toHaveAttribute("spellcheck", "true");
-				await expect(spellMarks(editable)).toHaveLength(0);
-			},
-			{ timeout: 5000 },
-		);
+		await waitFor(async () => {
+			await expect(editable).toHaveAttribute("spellcheck", "true");
+			await expect(spellMarks(editable)).toHaveLength(0);
+		});
 	},
 };
 
@@ -313,9 +305,7 @@ export const SaveFailed: Story = {
 	play: async () => {
 		await sendFromWork();
 		await userEvent.type(page().getByLabelText("To:"), "ada@acme.example,");
-		await expect(
-			await page().findByText("Save failed", {}, { timeout: 5000 }),
-		).toBeVisible();
+		await expect(await page().findByText("Save failed")).toBeVisible();
 		await expect(await page().findByText("Couldn't save draft")).toBeVisible();
 	},
 };

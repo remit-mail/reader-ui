@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { http } from "msw";
 import { expect, userEvent, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
@@ -54,13 +55,40 @@ export const RowMarker: Story = {
 	},
 };
 
-/** In Spam the message carries no banner: the folder and chip already say it. */
+let findRescue = () => {};
+const rescueFound = new Promise<void>((resolve) => {
+	findRescue = resolve;
+});
+
+/**
+ * In Spam the message carries no banner: the folder and chip already say it.
+ * The rescue offer arrives after the list, and the row the reader is pressing
+ * stays the same row.
+ */
 export const MovedToSpam: Story = {
 	tags: ["!dev"],
 	args: { url: `/mail/${JUNK}` },
+	parameters: {
+		msw: {
+			handlers: [
+				http.get("/api/mailboxes/:mailboxId/threads/search", async () => {
+					await rescueFound;
+				}),
+				...mailHandlers(spamWorld()),
+			],
+		},
+	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(await canvas.findByText("You have won a holiday"));
+		const subject = "You have won a holiday";
+		const row = await canvas.findByText(subject);
+		findRescue();
+		await canvas.findByRole("button", { name: "Review & rescue" });
+		await expect(row).toBeInTheDocument();
+		await userEvent.click(row);
+		await expect(
+			await canvas.findByRole("heading", { name: subject }),
+		).toBeVisible();
 		await expect(canvas.queryByText("Remit suspects this is spam")).toBeNull();
 	},
 };
