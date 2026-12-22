@@ -46,10 +46,10 @@ export type EscalatedAction =
 	| {
 			kind: "delete";
 			/**
-			 * A predicate run inside Trash whose erase the user confirmed. A run over
+			 * The Trash a predicate run was confirmed to erase from. A run over
 			 * targets says it per row instead (`BulkActionTarget.permanent`).
 			 */
-			permanent?: boolean;
+			erasedFrom?: string;
 	  }
 	| { kind: "move"; destinationMailboxId: string }
 	| { kind: "markRead"; isRead?: boolean };
@@ -105,16 +105,28 @@ export interface BulkActionTarget {
 	mailboxId: string;
 	accountId: string;
 	/**
-	 * Deleting this row erases it. Set only once the user has confirmed a
-	 * permanent delete, and only on a row inside Trash: the server erases a
-	 * `permanent` row in whichever folder it is.
+	 * Set once the user has confirmed a permanent delete: true erases a row that
+	 * was in Trash, false moves any other row there. Either way the server leaves
+	 * the row alone if it is not in `mailboxId` any more.
 	 */
 	permanent?: boolean;
 }
 
-/** The body of one delete call. */
-export const deleteBody = (messageIds: string[], permanent: boolean) =>
-	permanent ? { messageIds, permanent } : { messageIds };
+/**
+ * The body of one delete call. Every row in a batch shares its folder and
+ * `permanent` (`chunkTargets`), so any one of them speaks for the batch.
+ */
+export const deleteBody = (
+	messageIds: string[],
+	row?: Pick<BulkActionTarget, "mailboxId" | "permanent">,
+) =>
+	row?.permanent === undefined
+		? { messageIds }
+		: {
+				messageIds,
+				permanent: row.permanent,
+				expectedMailboxId: row.mailboxId,
+			};
 
 /**
  * Split `targets` into chunks of at most `size` that each carry exactly one
@@ -127,8 +139,9 @@ export const deleteBody = (messageIds: string[], permanent: boolean) =>
  * cover whatever was ticked, and this is where that becomes one call per
  * account.
  *
- * `permanent` is a property of the batch too, so a row to erase and a row to
- * move to Trash never share one.
+ * Once a permanent delete is confirmed, `permanent` and the folder are
+ * properties of the batch too, so a row to erase and a row to move to Trash
+ * never share one.
  *
  * Plain ids are already scoped to one account.
  *
@@ -143,7 +156,9 @@ export const chunkTargets = (
 		const batch =
 			typeof target === "string"
 				? undefined
-				: `${target.accountId}|${target.permanent === true}`;
+				: target.permanent === undefined
+					? target.accountId
+					: `${target.accountId}|${target.permanent}|${target.mailboxId}`;
 		const id = typeof target === "string" ? target : target.id;
 		const held = batches.get(batch);
 		if (held) {
