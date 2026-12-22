@@ -168,7 +168,7 @@ export const webClientPreset = ({
 		tailwindcss(),
 		spellcheckPlugin(),
 		spellcheckWorkerStub(),
-		...pwaPlugins(packageRoot, pwa),
+		pwaPlugins(packageRoot, pwa),
 	],
 	publicDir: join(packageRoot, "public"),
 	define: {

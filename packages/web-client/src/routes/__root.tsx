@@ -8,7 +8,6 @@ import { CheckAgainProvider } from "../components/mail/CheckAgainProvider";
 import { DeleteConfirmProvider } from "../components/mail/DeleteConfirmProvider";
 import { RoleAppointmentPromptProvider } from "../components/mail/RoleAppointmentPromptProvider";
 import { SelfUpdateOverlay } from "../components/self-update/SelfUpdateOverlay";
-import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
 import { FatalErrorOverlay } from "../components/ui/FatalErrorOverlay";
 import { RootErrorComponent } from "../components/ui/RootError";
 import { SelfUpdateProvider } from "../hooks/use-system-update";
@@ -47,33 +46,31 @@ const SelfUpdates = ({ children }: { children: ReactNode }) => {
 
 function RootLayout() {
 	return (
-		<div className="flex h-dvh max-h-full flex-col">
-			<ErrorBannerProvider>
-				<RoleAppointmentPromptProvider>
-					{/* A bulk run outlives the route that started it, so its owner sits
-				    above the router rather than inside the list (#112). */}
-					<BulkRunProvider>
-						<DeleteConfirmProvider>
-							<CheckAgainProvider>
-								<SelfUpdates>
-									<ComposeProvider>
-										<SkipLink />
-										<main
-											id="main-content"
-											className="min-h-0 flex-1 overflow-hidden"
-										>
-											<Suspense fallback={<AppShellSkeleton />}>
-												<Outlet />
-											</Suspense>
-										</main>
-									</ComposeProvider>
-								</SelfUpdates>
-							</CheckAgainProvider>
-						</DeleteConfirmProvider>
-					</BulkRunProvider>
-				</RoleAppointmentPromptProvider>
-				<FatalErrorOverlay />
-			</ErrorBannerProvider>
-		</div>
+		<>
+			<RoleAppointmentPromptProvider>
+				{/* A bulk run outlives the route that started it, so its owner sits
+			    above the router rather than inside the list (#112). */}
+				<BulkRunProvider>
+					<DeleteConfirmProvider>
+						<CheckAgainProvider>
+							<SelfUpdates>
+								<ComposeProvider>
+									<SkipLink />
+									<main
+										id="main-content"
+										className="min-h-0 flex-1 overflow-hidden"
+									>
+										<Suspense fallback={<AppShellSkeleton />}>
+											<Outlet />
+										</Suspense>
+									</main>
+								</ComposeProvider>
+							</SelfUpdates>
+						</CheckAgainProvider>
+					</DeleteConfirmProvider>
+				</BulkRunProvider>
+			</RoleAppointmentPromptProvider>
+			<FatalErrorOverlay />
+		</>
 	);
 }

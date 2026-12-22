@@ -125,6 +125,21 @@ describe("permitted external image resolver", () => {
 		assert.doesNotMatch(html, /url\(/);
 		assert.deepEqual(remoteUrlsOutsideBlockedSrc(html), []);
 	});
+	test("a proxy changes neither what blocking removes nor what it counts", () => {
+		for (const [html, count] of [
+			[markup, 3],
+			[`<img src="data:image/gif;base64,R0lGOD" srcset="${TRACKER_2X} 2x">`, 1],
+			['<p>Text</p><img src="cid:logo">', 0],
+		] as const) {
+			const direct = createEmailSanitizer()(html);
+			assert.equal(direct.blockedExternalImageCount, count);
+			assert.deepEqual(remoteUrlsOutsideBlockedSrc(direct.html), []);
+			assert.deepEqual(
+				createEmailSanitizer({ resolveExternalImage: () => undefined })(html),
+				direct,
+			);
+		}
+	});
 	test("rewrites src, sanitized srcset and posters, preserving local sources", () => {
 		const calls: string[] = [];
 		const html = createEmailSanitizer({

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PluginOption } from "vite";
-import { type ManifestOptions, VitePWA } from "vite-plugin-pwa";
+import type { ManifestOptions } from "vite-plugin-pwa";
 
 export interface PwaOptions {
 	enabled: boolean;
@@ -48,11 +48,13 @@ export const completePrecache = <T extends { url: string }>(
 	}));
 };
 
-export const pwaPlugins = (
+export const pwaPlugins = async (
 	packageRoot: string,
 	options?: PwaOptions,
-): PluginOption[] => {
+): Promise<PluginOption[]> => {
 	if (!options?.enabled) return [];
+	// An optional peer: a host that builds without the PWA does not install it.
+	const { VitePWA } = await import("vite-plugin-pwa");
 	let outDir = "";
 	const manifest = {
 		...JSON.parse(

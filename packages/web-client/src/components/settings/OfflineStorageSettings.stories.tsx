@@ -1,53 +1,91 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, within } from "storybook/test";
-import "../../lib/i18n";
-import { OfflineStorageRow } from "./OfflineStorageSettings";
+import { expect, spyOn, userEvent, within } from "storybook/test";
+import {
+	getOfflineRuntime,
+	installOfflineRuntime,
+} from "../../lib/offline-runtime";
+import { AppStory } from "../../mocks/story-frame/AppStory";
+import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
+import { mailWorld } from "../../mocks/story-frame/mail-world";
+
+const MIB = 1048576;
 
 const meta = {
 	title: "Playground/Shipped/Settings/Advanced/Downloads",
-	component: OfflineStorageRow,
-	args: {
-		offline: true,
-		onToggleOffline: fn(),
-		usage: 12582912,
-		onRemove: fn(),
+	component: AppStory,
+	args: { url: "/settings/advanced" },
+	parameters: {
+		layout: "fullscreen",
+		msw: { handlers: mailHandlers(mailWorld()) },
 	},
-} satisfies Meta<typeof OfflineStorageRow>;
+	beforeEach: () => {
+		localStorage.removeItem("remit:background-refresh-off");
+		installOfflineRuntime({ sessionUrl: "/api/session" });
+		spyOn(navigator.storage, "estimate").mockResolvedValue({ usage: 12 * MIB });
+		return () => {
+			installOfflineRuntime();
+			localStorage.removeItem("remit:background-refresh-off");
+		};
+	},
+} satisfies Meta<typeof AppStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
 export const Downloads: Story = {
-	play: async ({ canvasElement, args }) => {
+	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
+		const runtime = getOfflineRuntime()!;
 		await expect(
-			canvas.getByText("Downloaded mail: 12.0 MiB used"),
+			await canvas.findByText("Storage used by this app: 12.0 MiB"),
 		).toBeVisible();
-		await expect(args.onRemove).not.toHaveBeenCalled();
+
+		// A saved message measures the storage again while the page is open.
+		spyOn(navigator.storage, "estimate").mockResolvedValue({ usage: 24 * MIB });
+		await runtime.storage();
+		await expect(
+			await canvas.findByText("Storage used by this app: 24.0 MiB"),
+		).toBeVisible();
+
+		const remove = spyOn(
+			runtime,
+			"removeDownloadsAndReload",
+		).mockResolvedValue();
 		await userEvent.click(
 			canvas.getByRole("button", { name: "Remove downloads" }),
 		);
-		await expect(args.onRemove).toHaveBeenCalledOnce();
-		await expect(
-			canvas.queryByText(/Session verified|may be removed|Keep downloads/),
-		).toBeNull();
-	},
-};
-
-export const BackgroundRefresh: Story = {
-	args: { refreshOff: false, onDisableRefresh: fn() },
-	play: async ({ canvasElement, args }) => {
-		await userEvent.click(
-			within(canvasElement).getByRole("button", {
-				name: "Turn off background refresh",
-			}),
-		);
-		await expect(args.onDisableRefresh).toHaveBeenCalledOnce();
+		await expect(remove).toHaveBeenCalledOnce();
 	},
 };
 
 export const BackgroundRefreshOff: Story = {
-	args: { refreshOff: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", {
+				name: "Turn off background refresh",
+			}),
+		);
+		await expect(
+			await canvas.findByText("Background refresh is off"),
+		).toBeVisible();
+	},
 };
 
 export const OfflineOff: Story = {
-	args: { offline: false },
+	beforeEach: () => {
+		installOfflineRuntime();
+		localStorage.setItem("remit:offline", "no");
+		return () => localStorage.removeItem("remit:offline");
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByRole("checkbox", {
+				name: "Make email available offline",
+			}),
+		).not.toBeChecked();
+		await expect(
+			canvas.queryByRole("button", { name: "Remove downloads" }),
+		).toBeNull();
+	},
 };

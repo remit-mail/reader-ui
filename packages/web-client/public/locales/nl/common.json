@@ -11,7 +11,7 @@
     "restore": "Installatieoptie opnieuw tonen"
   },
   "offlineStorage": {
-    "usage": "Gedownloade e-mail: {{usage}} MiB gebruikt",
+    "usage": "Opslag gebruikt door deze app: {{usage}} MiB",
     "remove": "Downloads verwijderen",
     "startupFailed": "Gedownloade e-mail kon niet worden geopend. Verwijder de downloads op dit apparaat om de app opnieuw te openen.",
     "removeAndReload": "Downloads verwijderen en opnieuw laden",

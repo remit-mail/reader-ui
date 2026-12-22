@@ -170,13 +170,7 @@ export const MessageBodyView = ({
 		[sanitized?.hasAuthorBackground, sanitized?.hasAuthorSpacing],
 	);
 
-	const blockedImageCount = useMemo(() => {
-		if (!sanitizedHtml || allowImages) return 0;
-		return (
-			sanitized?.blockedExternalImageCount ??
-			(sanitizedHtml.match(/data-blocked-src/g) || []).length
-		);
-	}, [sanitizedHtml, allowImages, sanitized?.blockedExternalImageCount]);
+	const blockedImageCount = sanitized?.blockedExternalImageCount ?? 0;
 
 	if (!sanitizedHtml && !text) {
 		return (

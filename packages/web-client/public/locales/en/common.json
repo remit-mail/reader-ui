@@ -14,7 +14,7 @@
     "restore": "Show install option again"
   },
   "offlineStorage": {
-    "usage": "Downloaded mail: {{usage}} MiB used",
+    "usage": "Storage used by this app: {{usage}} MiB",
     "remove": "Remove downloads",
     "startupFailed": "Downloaded mail could not be opened. Remove downloads on this device to reopen the app.",
     "removeAndReload": "Remove downloads and reload",

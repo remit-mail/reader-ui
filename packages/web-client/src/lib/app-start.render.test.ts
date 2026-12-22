@@ -24,6 +24,9 @@ import { mockFetch } from "../test-support/http";
 import { noopTelemetry } from "./telemetry";
 
 const { createShellQueryClient } = await import("../shell/query-client");
+const { ErrorBannerProvider } = await import(
+	"../components/ui/ErrorBannerProvider"
+);
 const { __resetStaleAccountSyncGuard, POLL_CONCURRENCY } = await import(
 	"../hooks/useStaleAccountSync"
 );
@@ -97,7 +100,11 @@ for (const [first, second] of [
 				createElement(
 					QueryClientProvider,
 					{ client: queryClient },
-					createElement(RouterProvider, { router }),
+					createElement(
+						ErrorBannerProvider,
+						null,
+						createElement(RouterProvider, { router }),
+					),
 				),
 			),
 		);

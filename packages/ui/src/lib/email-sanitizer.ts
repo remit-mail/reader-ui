@@ -41,7 +41,8 @@ export interface SanitizedEmail {
 	html: string;
 	hasAuthorBackground: boolean;
 	hasAuthorSpacing: boolean;
-	blockedExternalImageCount?: number;
+	/** Distinct remote images this mail names and blocking kept out. */
+	blockedExternalImageCount: number;
 }
 
 /**
@@ -379,24 +380,19 @@ export const sanitizeStyleElementCss = (
 
 export const createEmailSanitizer = (options: SanitizeOptions = {}) => {
 	const blockedExternalImages = new Set<string>();
-	const resolveImage = options.resolveExternalImage
-		? (src: string): string | undefined => {
-				if (
-					!src.trim() ||
-					src.startsWith("#") ||
-					/^(?:cid|blob|data):/i.test(src)
-				)
-					return undefined;
-				if (!URL.canParse(src, document.baseURI)) return undefined;
-				const target = new URL(src, document.baseURI);
-				if (!/^https?:$/.test(target.protocol)) return undefined;
-				if (!options.allowExternalImages) {
-					blockedExternalImages.add(target.href);
-					return undefined;
-				}
-				return options.resolveExternalImage!(target.href) ?? PLACEHOLDER_IMAGE;
-			}
-		: undefined;
+	const resolveImage = (src: string): string | undefined => {
+		if (!src.trim() || src.startsWith("#") || /^(?:cid|blob|data):/i.test(src))
+			return undefined;
+		if (!URL.canParse(src, document.baseURI)) return undefined;
+		const target = new URL(src, document.baseURI);
+		if (!/^https?:$/.test(target.protocol)) return undefined;
+		if (!options.allowExternalImages) {
+			blockedExternalImages.add(target.href);
+			return undefined;
+		}
+		if (!options.resolveExternalImage) return undefined;
+		return options.resolveExternalImage(target.href) ?? PLACEHOLDER_IMAGE;
+	};
 	const purify = DOMPurify();
 
 	const config = {
@@ -415,11 +411,12 @@ export const createEmailSanitizer = (options: SanitizeOptions = {}) => {
 			);
 
 		// Rewrite every sanitized image candidate before it can reach the frame.
-		// CSS uses the same permission and resolver as image attributes.
-		if (options.resolveExternalImage) {
+		// CSS uses the same permission and resolver as image attributes. Only
+		// permitted images without a resolver keep their own addresses.
+		if (!options.allowExternalImages || options.resolveExternalImage) {
 			const resolve = (src: string): string => {
 				if (src.startsWith("#") || /^(?:cid|blob|data):/i.test(src)) return src;
-				const resolved = resolveImage?.(src);
+				const resolved = resolveImage(src);
 				return options.allowExternalImages
 					? (resolved ?? PLACEHOLDER_IMAGE)
 					: src;
@@ -568,9 +565,7 @@ export const createEmailSanitizer = (options: SanitizeOptions = {}) => {
 			html: `<style>${layoutCss}</style>${sanitized}`,
 			hasAuthorBackground,
 			hasAuthorSpacing,
-			...(options.resolveExternalImage
-				? { blockedExternalImageCount: blockedExternalImages.size }
-				: {}),
+			blockedExternalImageCount: blockedExternalImages.size,
 		};
 	};
 };

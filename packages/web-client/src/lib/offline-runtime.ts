@@ -1,7 +1,7 @@
 import { syncBackgroundRefresh } from "./background-refresh";
 import { externalImageBytes, requestExternalImage } from "./external-image";
 import { readOfflineChoice, wipeDownloads } from "./offline-choice";
-import { OFFLINE_ERROR_EVENT, OfflineUnavailableError } from "./offline-error";
+import { OfflineUnavailableError } from "./offline-error";
 import {
 	clearOffline,
 	commitOffline,
@@ -24,8 +24,6 @@ export interface OfflineOptions {
 export interface OfflineState {
 	partition?: Partition;
 	usage?: number;
-	quota?: number;
-	persistent?: boolean;
 }
 
 function checkOfflineFormat(partition: Partition | undefined): void {
@@ -37,6 +35,8 @@ function checkOfflineFormat(partition: Partition | undefined): void {
 
 export class OfflineRuntime {
 	state: OfflineState = {};
+	/** Opens the page banner. `OfflineProvider` sets it before `start()`. */
+	report!: (error: unknown) => void;
 	private listeners = new Set<() => void>();
 	private pending = 0;
 	private partitionRead?: Promise<Partition | undefined>;
@@ -69,11 +69,6 @@ export class OfflineRuntime {
 		this.state = { ...this.state, ...patch };
 		for (const listener of this.listeners) listener();
 	}
-	report = (error: unknown): void => {
-		window.dispatchEvent(
-			new CustomEvent(OFFLINE_ERROR_EVENT, { detail: error }),
-		);
-	};
 	localPartition(): Promise<Partition | undefined> {
 		this.partitionRead ??= offlineRecord<Partition>("partition").then(
 			(stored) => {
@@ -95,7 +90,7 @@ export class OfflineRuntime {
 		document.addEventListener("visibilitychange", this.refreshSession, {
 			signal: sessionSignal,
 		});
-		void this.bindSession();
+		void this.bindSession().catch(this.report);
 		await this.storage(window.matchMedia("(display-mode: standalone)").matches);
 	}
 
@@ -197,20 +192,21 @@ export class OfflineRuntime {
 		return bytes;
 	}
 	async storage(requestPersistence = false): Promise<void> {
-		if (requestPersistence) this.persistenceRequested = true;
-		const persistent = requestPersistence
-			? await navigator.storage.persist()
-			: await navigator.storage.persisted();
-		const { usage, quota } = await navigator.storage.estimate();
-		this.update({ persistent, usage, quota });
+		if (requestPersistence) {
+			this.persistenceRequested = true;
+			await navigator.storage.persist();
+		}
+		const { usage } = await navigator.storage.estimate();
+		this.update({ usage });
 	}
 }
 let runtime: OfflineRuntime | undefined;
 export const getOfflineRuntime = (): OfflineRuntime | undefined => runtime;
+/** Without options, the page has no runtime. */
 export const installOfflineRuntime = (
-	options: OfflineOptions,
-): OfflineRuntime => {
-	runtime = new OfflineRuntime(options);
+	options?: OfflineOptions,
+): OfflineRuntime | undefined => {
+	runtime = options && new OfflineRuntime(options);
 	return runtime;
 };
 export const fetchOfflineContent = (

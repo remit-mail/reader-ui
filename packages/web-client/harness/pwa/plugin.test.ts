@@ -32,7 +32,7 @@ test("precache covers generated config, lazy chunks, CSS, locales and fonts at c
 	);
 	assert.throws(() => completePrecache([], []), /index.html, config.js/);
 });
-test("PWA tooling is opt-in", () => {
-	assert.deepEqual(pwaPlugins("/unused"), []);
-	assert.deepEqual(pwaPlugins("/unused", { enabled: false }), []);
+test("PWA tooling is opt-in", async () => {
+	assert.deepEqual(await pwaPlugins("/unused"), []);
+	assert.deepEqual(await pwaPlugins("/unused", { enabled: false }), []);
 });

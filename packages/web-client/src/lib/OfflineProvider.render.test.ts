@@ -1,21 +1,32 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { BroadcastChannel, locks } from "node:worker_threads";
+import { indexedDB } from "fake-indexeddb";
 import { createElement, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
+import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
+import { createDomHarness } from "../test-support/dom";
+import { mockFetch } from "../test-support/http";
 import { OfflineProvider } from "./OfflineProvider";
-import type { OfflineRuntime } from "./offline-runtime";
+import { installOfflineRuntime, type OfflineRuntime } from "./offline-runtime";
+import { installSession } from "./session";
 
-const gated = (address: string): boolean => {
-	window.history.replaceState(null, "", address);
-	return renderToString(
+const offlineApp = (runtime: OfflineRuntime) =>
+	createElement(
+		ErrorBannerProvider,
+		null,
 		createElement(OfflineProvider, {
-			runtime: {} as OfflineRuntime,
+			runtime,
 			gate: ({ children }: { children: ReactNode }) =>
 				createElement("section", null, children),
 			// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test, and createElement's variadic children do not satisfy a required prop
 			children: "the app",
 		}),
-	).includes("<section>");
+	);
+
+const gated = (address: string): boolean => {
+	window.history.replaceState(null, "", address);
+	return renderToString(offlineApp({} as OfflineRuntime)).includes("<section>");
 };
 
 test("the path alone decides whether downloaded mail opens behind the sign-in gate", () => {
@@ -26,4 +37,41 @@ test("the path alone decides whether downloaded mail opens behind the sign-in ga
 	} finally {
 		window.history.replaceState(null, "", "/");
 	}
+});
+
+test("a session check that fails at startup opens the banner above the app", async (t) => {
+	Object.defineProperties(navigator, {
+		locks: { value: locks },
+		storage: { value: { estimate: async () => ({ usage: 0 }) } },
+	});
+	const originalChannel = globalThis.BroadcastChannel;
+	Object.assign(globalThis, {
+		indexedDB,
+		BroadcastChannel: class extends BroadcastChannel {
+			constructor(name: string) {
+				super(name);
+				this.unref();
+			}
+		},
+	});
+	const options = { sessionUrl: "/api/session" };
+	installSession({
+		getToken: async () => null,
+		signOut: () => {},
+		signInUrl: "/",
+		stop: () => {},
+		...options,
+	});
+	globalThis.BroadcastChannel = originalChannel;
+	const http = mockFetch(() => new Response(null, { status: 503 }));
+	const dom = createDomHarness();
+	t.after(() => {
+		dom.close();
+		http.restore();
+	});
+
+	dom.render(offlineApp(installOfflineRuntime(options)!));
+
+	await dom.waitFor(() => dom.text().includes("Session check failed: 503"));
+	assert.match(dom.text(), /Downloads could not be updated.*the app/s);
 });
