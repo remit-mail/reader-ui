@@ -125,6 +125,7 @@ describe("a build the server names", () => {
 			value: {
 				getItem: (key: string) => stored.get(key) ?? null,
 				setItem: (key: string, value: string) => stored.set(key, value),
+				removeItem: (key: string) => stored.delete(key),
 			},
 		});
 	});
@@ -162,6 +163,29 @@ describe("a build the server names", () => {
 		serve("next-build");
 		assert.equal(update.mock.callCount(), 0);
 		t.mock.timers.tick(10 * 60_000);
+		serve("next-build");
+		assert.equal(update.mock.callCount(), 1);
+	});
+
+	test("keeps waiting for another page when this one comes back", async (t) => {
+		t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+		const update = mock.fn(async () => undefined);
+		await open(update);
+		const move = (type: string) =>
+			window.dispatchEvent(Object.assign(new Event(type), { persisted: true }));
+		localStorage.setItem("remit:left-unsaved", String(Date.now()));
+		move("pagehide");
+		move("pageshow");
+		serve("next-build");
+		assert.equal(update.mock.callCount(), 0);
+		t.mock.timers.tick(60_000);
+		const stay = registerUpdateBlocker(() => true);
+		move("pagehide");
+		move("pageshow");
+		stay();
+		serve("next-build");
+		assert.equal(update.mock.callCount(), 0);
+		t.mock.timers.tick(9 * 60_000);
 		serve("next-build");
 		assert.equal(update.mock.callCount(), 1);
 	});

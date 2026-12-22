@@ -235,11 +235,18 @@ export const installPwaUpdateCoordinator = (
 			signal?.addEventListener("abort", abort, { once: true });
 			if (signal?.aborted) abort();
 			else resume();
+			// The tabs share one note. A page that comes back takes back only its own,
+			// and restores the one it replaced: that page may still be away.
+			let own = "";
+			let replaced = "";
 			window.addEventListener(
 				"pagehide",
 				(event) => {
-					if (event.persisted && !canUpdate())
-						localStorage.setItem(LEFT_UNSAVED, String(Date.now()));
+					if (event.persisted && !canUpdate()) {
+						replaced = localStorage.getItem(LEFT_UNSAVED) ?? "";
+						own = String(Date.now());
+						localStorage.setItem(LEFT_UNSAVED, own);
+					}
 					pause();
 				},
 				{ signal },
@@ -248,7 +255,8 @@ export const installPwaUpdateCoordinator = (
 				"pageshow",
 				(event) => {
 					if (!event.persisted) return;
-					localStorage.removeItem(LEFT_UNSAVED);
+					if (localStorage.getItem(LEFT_UNSAVED) === own)
+						localStorage.setItem(LEFT_UNSAVED, replaced);
 					resume();
 				},
 				{ signal },

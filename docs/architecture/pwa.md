@@ -45,10 +45,10 @@ as a client and which never answers. A tab with unsaved work does not ask for th
 takeover itself, because a takeover drops a page that the Back button could still
 restore.
 
-A tab blocks its own reload while a composer, a calendar draft, a wizard or a
-filter editor is open, while a field holds text the user typed, and while a
-React Query mutation, a bulk run or a folder delete is going. A search does not
-count once the address holds it. Draft saves also own blockers from
+A tab blocks its own reload while a composer, a calendar draft, a wizard, a
+filter editor or the account form is open, while a field holds text the user
+typed, and while a React Query mutation, a bulk run or a folder delete is going.
+A search does not count once the address holds it. Draft saves also own blockers from
 scheduling through queueing and settlement, even after the composer closes. A
 surface that keeps writing outside its fields calls `useHoldUpdates()`.
 
@@ -83,9 +83,9 @@ reloads it. A new build has a new build time, so it is not affected.
 Chromium drops a page kept for the Back button as soon as any tab finds a new
 worker. So a tab that leaves with unsaved work notes the time in local storage.
 For ten minutes, about as long as the browser keeps the page, no open tab asks
-for a new worker or a takeover. The note goes when the user comes back. A page
-load in another tab can still find the release in that time, and the page is then
-lost.
+for a new worker or a takeover. A page that comes back takes back only its own
+note, because another page may still be away. A page load in another tab can
+still find the release in that time, and the page is then lost.
 
 A client from before the typed-text guard asks the worker an older question,
 which this worker leaves unanswered. That client would reload on an answer, also

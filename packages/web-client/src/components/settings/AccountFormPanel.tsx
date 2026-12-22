@@ -30,6 +30,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useComposeLanguages } from "../../hooks/useComposeLanguages";
+import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useSignature } from "../../hooks/useSignature";
 import {
 	getPresetById,
@@ -111,6 +112,7 @@ export const AccountFormPanel = ({
 	account,
 	focusSmtp,
 }: AccountFormPanelProps) => {
+	useHoldUpdates(isOpen);
 	const queryClient = useQueryClient();
 	const isEditing = !!account;
 

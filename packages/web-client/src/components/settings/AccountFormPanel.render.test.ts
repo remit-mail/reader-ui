@@ -9,6 +9,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { createElement } from "react";
+import { canUpdate } from "../../lib/pwa-update";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { makeAccount } from "../../test-support/fixtures";
 import {
@@ -71,6 +72,15 @@ const submit = async (dom: DomHarness): Promise<void> => {
 
 const saved = (): HttpCall | undefined =>
 	http.calls.find((call) => call.method === "POST" || call.method === "PATCH");
+
+it("holds back an app update while it is open", async () => {
+	const dom = mount({ account });
+	await dom.flush();
+	assert.equal(canUpdate(), false);
+	dom.close();
+	harness = undefined;
+	assert.equal(canUpdate(), true);
+});
 
 const body = (call: HttpCall | undefined): Record<string, unknown> => {
 	assert.ok(call, "expected the form to reach the API");
