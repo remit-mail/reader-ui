@@ -6,7 +6,6 @@
  * pane and the grid.
  */
 
-import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { ErrorState } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
@@ -15,12 +14,14 @@ import { AppFrame } from "../components/layout/AppFrame";
 import { AppShellSkeleton } from "../components/layout/AppShellSkeleton";
 import { CalendarTopBar } from "../components/layout/CalendarTopBar";
 import { DesktopChrome } from "../components/layout/DesktopChrome";
+import { useOpeningSync } from "../hooks/useStaleAccountSync";
+import { configOptions } from "../lib/config-options";
 import { useIsWritingEvent } from "../routing";
 import "../lib/client";
 
 export const Route = createFileRoute("/calendar")({
 	loader: ({ context: { queryClient } }) => {
-		void queryClient.prefetchQuery(configOperationsGetConfigOptions());
+		void queryClient.prefetchQuery(configOptions());
 	},
 	component: CalendarLayout,
 });
@@ -34,10 +35,8 @@ function CalendarLayout() {
 		isError,
 		error,
 		refetch,
-	} = useQuery({
-		...configOperationsGetConfigOptions(),
-		staleTime: Infinity,
-	});
+	} = useQuery(configOptions());
+	useOpeningSync(config?.accounts);
 
 	const hasNoAccounts = Boolean(config && (config.accounts?.length ?? 0) === 0);
 	useEffect(() => {
