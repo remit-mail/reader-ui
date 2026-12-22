@@ -244,11 +244,11 @@ export function MessageListPane({
 				keyboard?.ref(element);
 			}}
 			tabIndex={walksRows ? -1 : undefined}
-			className="relative flex h-full w-full flex-col bg-card outline-none"
+			className="relative flex h-full w-full flex-col outline-none"
 		>
 			{selectionBar ??
 				(hideHeader ? null : (
-					<header className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
+					<header className="flex h-10 shrink-0 items-center gap-2 px-4">
 						{onOpenNav && (
 							<Button
 								variant="ghost"

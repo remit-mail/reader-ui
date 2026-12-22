@@ -64,7 +64,7 @@ export function MailShell({
 
 	if (chrome.isSinglePane)
 		return (
-			<div className="safe-area-frame h-full overflow-hidden bg-background">
+			<div className="safe-area-frame h-full overflow-hidden bg-card">
 				{chrome.isLoading ? (
 					<AppShellSkeleton />
 				) : (

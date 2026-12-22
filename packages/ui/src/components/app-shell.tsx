@@ -109,6 +109,7 @@ export function AppSidebar({
 	footer,
 }: AppSidebarProps) {
 	const [collapsed, setCollapsed] = useState(startsCollapsed);
+	const width = storedWidth(NAME) ?? 248;
 	const sidebar = useRef<HTMLElement>(null);
 	const handle = useRef<HTMLDivElement>(null);
 
@@ -135,9 +136,7 @@ export function AppSidebar({
 			<aside
 				ref={sidebar}
 				aria-label="Sidebar"
-				style={
-					{ "--sidebar-w": `${storedWidth(NAME) ?? 248}px` } as CSSProperties
-				}
+				style={{ "--sidebar-w": `${width}px` } as CSSProperties}
 				className={cn(
 					"relative flex h-full shrink-0 flex-col gap-4 px-3 pt-2 pb-4",
 					collapsed ? "w-[68px]" : "w-(--sidebar-w)",
@@ -145,12 +144,12 @@ export function AppSidebar({
 			>
 				{!collapsed && (
 					// biome-ignore lint/a11y/useSemanticElements: a rule is not focusable, and this one is dragged
-					// biome-ignore lint/a11y/useAriaPropsForRole: resizable() keeps aria-valuenow up to date
 					<div
 						ref={handle}
 						role="separator"
 						aria-orientation="vertical"
 						aria-label="Resize the sidebar"
+						aria-valuenow={width}
 						tabIndex={0}
 						className="pane-handle -right-1"
 					/>

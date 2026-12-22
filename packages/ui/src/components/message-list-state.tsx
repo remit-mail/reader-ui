@@ -21,7 +21,7 @@ export function MessageListLoading() {
 		>
 			{Array.from({ length: 8 }).map((_, i) => (
 				// biome-ignore lint/suspicious/noArrayIndexKey: list is static, no stable id
-				<div key={i} className="animate-pulse border-b border-border px-3 py-2">
+				<div key={i} className="animate-pulse px-5 py-2.5">
 					<div className="mb-2 flex items-center justify-between">
 						<div className="h-4 w-32 rounded-md bg-muted" />
 						<div className="h-3 w-16 rounded-md bg-muted" />

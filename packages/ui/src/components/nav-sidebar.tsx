@@ -649,6 +649,7 @@ export function NavSidebar({
 			ref={containerRef}
 			className={cn(
 				"grid min-w-0 gap-0.5",
+				variant === "desktop" && !collapsed && "pl-[2.125rem]",
 				variant === "drawer" &&
 					"[&_a]:h-auto [&_a]:min-h-11 [&_button]:min-h-11",
 			)}
