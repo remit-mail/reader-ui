@@ -88,7 +88,7 @@ const testRouter = (href: string): AnyRouter => {
 	};
 	const routeTree = rootRoute.addChildren([
 		mailRoute.addChildren([
-			listRoute("/brief"),
+			listRoute("/inbox"),
 			listRoute("/flagged"),
 			listRoute("/$mailboxId"),
 		]),

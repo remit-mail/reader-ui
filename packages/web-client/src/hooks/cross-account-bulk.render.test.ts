@@ -32,7 +32,7 @@ import {
 const ACCOUNT_A = "acc-work";
 const ACCOUNT_B = "acc-personal";
 
-/** A brief selection: two rows from one account, one from another. */
+/** A unified inbox selection: two rows from one account, one from another. */
 const MIXED: BulkActionTarget[] = [
 	{ id: "msg-work-1", accountId: ACCOUNT_A, mailboxId: "inbox" },
 	{ id: "msg-personal-1", accountId: ACCOUNT_B, mailboxId: "inbox" },

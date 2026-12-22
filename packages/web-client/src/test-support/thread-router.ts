@@ -30,7 +30,7 @@ export const threadRouter = (
 	});
 	const inboxRoute = createRoute({
 		getParentRoute: () => mailRoute,
-		path: "/brief",
+		path: "/inbox",
 		component: Outlet,
 	});
 	const threadRoute = createRoute({

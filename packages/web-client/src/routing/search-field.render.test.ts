@@ -104,7 +104,7 @@ const buildRouter = (
 	});
 	const inboxRoute = createRoute({
 		getParentRoute: () => mailRoute,
-		path: "/brief",
+		path: "/inbox",
 		validateSearch: passthrough,
 		component: () => null,
 	});

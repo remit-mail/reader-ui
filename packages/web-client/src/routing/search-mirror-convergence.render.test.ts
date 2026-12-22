@@ -82,9 +82,9 @@ const buildRouter = (href: string): AnyRouter => {
 	});
 	const inboxRoute = createRoute({
 		getParentRoute: () => mailRoute,
-		path: "/brief",
+		path: "/inbox",
 		validateSearch: passthrough,
-		component: function BriefLayout() {
+		component: function InboxLayout() {
 			const [renders, setRenders] = useState(0);
 			useSearchMirror({ to: LIST_PATH });
 			return createElement(

@@ -77,7 +77,7 @@ const routerAt = (href: string): AnyRouter => {
 	});
 	const inboxRoute = createRoute({
 		getParentRoute: () => mailRoute,
-		path: "/brief",
+		path: "/inbox",
 		component: Outlet,
 	});
 	const mailboxRoute = createRoute({

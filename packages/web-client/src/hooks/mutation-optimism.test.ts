@@ -45,12 +45,12 @@ const inboxKey = threadOperationsListThreadsQueryKey({
 const sentKey = threadOperationsListThreadsQueryKey({
 	path: { mailboxId: SENT },
 });
-const briefKey = unifiedThreadOperationsListAllThreadsQueryKey();
+const unifiedKey = unifiedThreadOperationsListAllThreadsQueryKey();
 
 const seed = (dom: DomHarness): void => {
 	dom.queryClient.setQueryData(inboxKey, { items: [inboxRow] });
 	dom.queryClient.setQueryData(sentKey, { items: [sentRow] });
-	dom.queryClient.setQueryData(briefKey, { items: [inboxRow, sentRow] });
+	dom.queryClient.setQueryData(unifiedKey, { items: [inboxRow, sentRow] });
 };
 
 const rows = (
@@ -113,7 +113,7 @@ describe("deleting from a listing", () => {
 		await dom().flush();
 
 		assert.deepEqual(ids(dom(), inboxKey), []);
-		assert.deepEqual(ids(dom(), briefKey), ["msg-2"]);
+		assert.deepEqual(ids(dom(), unifiedKey), ["msg-2"]);
 	});
 
 	it("tells the caller the row is gone so it can leave the open thread", async () => {
@@ -184,7 +184,7 @@ describe("deleting from a listing", () => {
 		await dom().flush();
 
 		assert.deepEqual(ids(dom(), inboxKey), ["msg-1"]);
-		assert.deepEqual(ids(dom(), briefKey), ["msg-1", "msg-2"]);
+		assert.deepEqual(ids(dom(), unifiedKey), ["msg-1", "msg-2"]);
 		assert.match(dom().text(), /Couldn't delete this message/);
 	});
 

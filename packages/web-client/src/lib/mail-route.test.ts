@@ -51,7 +51,7 @@ const mailbox = matches([MAIL_MAILBOX_ROUTE_ID], { mailboxId: "inbox-1" });
 
 describe("mailListRoute", () => {
 	it("names each of the four lists", () => {
-		assert.deepEqual(mailListRoute(brief), { list: "inbox" });
+		assert.deepEqual(mailListRoute(inbox), { list: "inbox" });
 		assert.deepEqual(mailListRoute(flagged), { list: "flagged" });
 		assert.deepEqual(mailListRoute(outbox), { list: "outbox" });
 		assert.deepEqual(mailListRoute(mailbox), {

@@ -63,7 +63,7 @@ describe("committedSearchQuery", () => {
 
 describe("shouldMirrorQuery", () => {
 	/** A settled query on the unified inbox, with the reader still on it. */
-	const onTheBrief = {
+	const onTheInbox = {
 		searchInput: "invoice",
 		committedQuery: "invoice",
 		urlQuery: "",
@@ -72,12 +72,12 @@ describe("shouldMirrorQuery", () => {
 	};
 
 	it("writes a settled query the URL does not have yet", () => {
-		assert.equal(shouldMirrorQuery(onTheBrief), true);
+		assert.equal(shouldMirrorQuery(onTheInbox), true);
 	});
 
 	it("stays quiet once the URL already says it", () => {
 		assert.equal(
-			shouldMirrorQuery({ ...onTheBrief, urlQuery: "invoice" }),
+			shouldMirrorQuery({ ...onTheInbox, urlQuery: "invoice" }),
 			false,
 		);
 	});
@@ -89,7 +89,7 @@ describe("shouldMirrorQuery", () => {
 		// asked for.
 		assert.equal(
 			shouldMirrorQuery({
-				...onTheBrief,
+				...onTheInbox,
 				committedQuery: "",
 				urlQuery: "invoice",
 			}),
@@ -100,7 +100,7 @@ describe("shouldMirrorQuery", () => {
 	it("waits for the debounce while the user is still typing", () => {
 		assert.equal(
 			shouldMirrorQuery({
-				...onTheBrief,
+				...onTheInbox,
 				searchInput: "invoi",
 				committedQuery: "inv",
 			}),
@@ -114,25 +114,25 @@ describe("shouldMirrorQuery", () => {
 	// click Inbox and land on the unified inbox carrying the half-typed query.
 	it("does not write from the list the reader has just left", () => {
 		assert.equal(
-			shouldMirrorQuery({ ...onTheBrief, pathname: "/mail/9f1c-abc" }),
+			shouldMirrorQuery({ ...onTheInbox, pathname: "/mail/9f1c-abc" }),
 			false,
 		);
 		assert.equal(
 			shouldMirrorQuery({
-				...onTheBrief,
+				...onTheInbox,
 				pathname: "/mail/flagged",
 			}),
 			false,
 		);
 		assert.equal(
-			shouldMirrorQuery({ ...onTheBrief, pathname: "/settings/accounts" }),
+			shouldMirrorQuery({ ...onTheInbox, pathname: "/settings/accounts" }),
 			false,
 		);
 	});
 
 	it("writes from a mailbox only while that mailbox is the one addressed", () => {
 		const onInbox = {
-			...onTheBrief,
+			...onTheInbox,
 			pathname: "/mail/inbox-1",
 			listPath: "/mail/inbox-1",
 		};
@@ -147,7 +147,7 @@ describe("shouldMirrorQuery", () => {
 		// A thread is the list's own child route, so the reader has not left.
 		assert.equal(
 			shouldMirrorQuery({
-				...onTheBrief,
+				...onTheInbox,
 				pathname: "/mail/inbox/thread-1/message-1",
 			}),
 			true,
@@ -250,7 +250,7 @@ describe("search across a view change", () => {
 			url: "",
 		};
 		// The debounce catches up while the inbox is still loading.
-		const leaving = settle(brief);
+		const leaving = settle(inbox);
 		assert.equal(mirror(leaving, "/mail/9f1c-abc").url, "");
 		// On the unified inbox itself the same settled query is written as before.
 		assert.equal(mirror(leaving).url, "inv");

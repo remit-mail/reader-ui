@@ -41,12 +41,13 @@ import {
 import { createElement, useEffect } from "react";
 import { useTriageContext, useTriageLayer } from "../../hooks/useTriageLayer";
 import { MailFreshnessProvider } from "../../lib/mail-freshness";
+import { UNIFIED_INBOX } from "../../lib/collection-criteria";
 import { useOpenThreadPath } from "../../routing";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { makeAccount, makeThreadMessage } from "../../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { ComposeProvider } from "../compose/ComposeProvider";
-import { BriefPane } from "./BriefPane";
+import { CollectionPane } from "./CollectionPane";
 import { ConversationView } from "./ConversationView";
 import type { MessageListCommands } from "./MessageList";
 
@@ -463,15 +464,17 @@ describe("the verbs with no thread open (#723)", () => {
  * open the key must reach nothing at all, and with it closed the same pane must
  * answer the row its cursor is on.
  */
-const BRIEF_LIST_PATH = "/mail/inbox";
-const BRIEF_MESSAGE_PATH = `${BRIEF_LIST_PATH}/${THREAD_ID}/${MESSAGE_ID}`;
+const INBOX_LIST_PATH = "/mail/inbox";
+const INBOX_MESSAGE_PATH = `${INBOX_LIST_PATH}/${THREAD_ID}/${MESSAGE_ID}`;
 
-function BriefLayout() {
-	return createElement(BriefPane, {
+function InboxLayout() {
+	return createElement(CollectionPane, {
+		collection: UNIFIED_INBOX,
+		title: "Unified inbox",
 		thread: useOpenThreadPath(),
 		// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test, and createElement's variadic children do not satisfy a required prop
 		children: [
-			createElement(BriefPane.List, { key: "list" }),
+			createElement(CollectionPane.List, { key: "list" }),
 			createElement(Outlet, { key: "reading" }),
 		],
 	});
@@ -505,8 +508,8 @@ const inboxRouter = (href: string): AnyRouter => {
 	});
 	const inboxRoute = createRoute({
 		getParentRoute: () => mailRoute,
-		path: "/brief",
-		component: BriefLayout,
+		path: "/inbox",
+		component: InboxLayout,
 	});
 	const threadRoute = createRoute({
 		getParentRoute: () => inboxRoute,
@@ -516,7 +519,7 @@ const inboxRouter = (href: string): AnyRouter => {
 	const messageRoute = createRoute({
 		getParentRoute: () => threadRoute,
 		path: "$messageId",
-		component: () => createElement(BriefPane.Reading),
+		component: () => createElement(CollectionPane.Reading),
 	});
 	const replyRoute = createRoute({
 		getParentRoute: () => messageRoute,
@@ -541,7 +544,7 @@ const inboxRouter = (href: string): AnyRouter => {
  * first `j` would open the row it lands on, which is the very state the closed
  * case is here to read.
  */
-const mountBrief = async (href: string): Promise<[DomHarness, AnyRouter]> => {
+const mountInbox = async (href: string): Promise<[DomHarness, AnyRouter]> => {
 	http = mockFetch((call) => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
 		if (call.path.endsWith(`/threads/${THREAD_ID}/messages`)) {
@@ -569,26 +572,26 @@ const mountBrief = async (href: string): Promise<[DomHarness, AnyRouter]> => {
 
 describe("a real pane's own answer for hasOpenThread (#723)", () => {
 	it("leaves a with nothing to do while the unified inbox has a thread open", async () => {
-		const [mounted, router] = await mountBrief(BRIEF_MESSAGE_PATH);
+		const [mounted, router] = await mountInbox(INBOX_MESSAGE_PATH);
 
 		await press(mounted, "a");
 
 		assert.equal(
 			router.state.location.pathname,
-			BRIEF_MESSAGE_PATH,
+			INBOX_MESSAGE_PATH,
 			"the unified inbox answered a message of its own choosing under the open conversation",
 		);
 	});
 
 	it("answers the cursor's row with a once the unified inbox has no thread open", async () => {
-		const [mounted, router] = await mountBrief(BRIEF_LIST_PATH);
+		const [mounted, router] = await mountInbox(INBOX_LIST_PATH);
 
 		await press(mounted, "j");
 		await press(mounted, "a");
 
 		assert.equal(
 			router.state.location.pathname,
-			`${BRIEF_MESSAGE_PATH}/reply-all`,
+			`${INBOX_MESSAGE_PATH}/reply-all`,
 			"the unified inbox kept a dropped with no conversation to hand it to",
 		);
 	});

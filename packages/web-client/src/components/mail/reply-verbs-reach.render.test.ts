@@ -25,12 +25,13 @@ import {
 	RouterProvider,
 } from "@tanstack/react-router";
 import { createElement } from "react";
+import { UNIFIED_INBOX } from "../../lib/collection-criteria";
 import { useOpenThreadPath } from "../../routing";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { makeAccount } from "../../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { ComposeProvider } from "../compose/ComposeProvider";
-import { BriefPane } from "./BriefPane";
+import { CollectionPane } from "./CollectionPane";
 import { MessageToolbar } from "./MessageToolbar";
 
 const ACCOUNT_ID = "acc-1";
@@ -79,8 +80,8 @@ const testRouter = (href: string): AnyRouter => {
 	});
 	const inboxRoute = createRoute({
 		getParentRoute: () => mailRoute,
-		path: "/brief",
-		component: BriefLayout,
+		path: "/inbox",
+		component: InboxLayout,
 	});
 	const threadRoute = createRoute({
 		getParentRoute: () => inboxRoute,
@@ -90,7 +91,7 @@ const testRouter = (href: string): AnyRouter => {
 	const messageRoute = createRoute({
 		getParentRoute: () => threadRoute,
 		path: "$messageId",
-		component: () => createElement(BriefPane.Reading),
+		component: () => createElement(CollectionPane.Reading),
 	});
 	const replyRoute = createRoute({
 		getParentRoute: () => messageRoute,
@@ -111,8 +112,10 @@ const testRouter = (href: string): AnyRouter => {
 };
 
 /** How `routes/mail/inbox.tsx` mounts it: the provider over the reading slot. */
-function BriefLayout() {
-	return createElement(BriefPane, {
+function InboxLayout() {
+	return createElement(CollectionPane, {
+		collection: UNIFIED_INBOX,
+		title: "Unified inbox",
 		thread: useOpenThreadPath(),
 		// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test, and createElement's variadic children do not satisfy a required prop
 		children: createElement(Outlet),

@@ -29,9 +29,11 @@ import {
 	RouterProvider,
 } from "@tanstack/react-router";
 import { createElement, type ReactNode } from "react";
+import { UNIFIED_INBOX } from "../../lib/collection-criteria";
 import { MailContext, type MailContextValue } from "../../lib/mail-context";
 import { MailFreshnessProvider } from "../../lib/mail-freshness";
 import type { ResultFolderIndex } from "../../lib/result-folder";
+import { useOpenThreadPath } from "../../routing";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { makeAccount, makeThreadMessage } from "../../test-support/fixtures";
 import {
@@ -40,7 +42,7 @@ import {
 	mockFetch,
 } from "../../test-support/http";
 import { ComposeProvider } from "../compose/ComposeProvider";
-import { DailyBrief, useDailyBrief } from "./DailyBrief";
+import { CollectionPane } from "./CollectionPane";
 
 const ACCOUNT_A = "acc-a";
 const ACCOUNT_B = "acc-b";
@@ -166,22 +168,24 @@ const context = (): MailContextValue => ({
 	onRaiseIntelligence: () => undefined,
 });
 
-function Brief() {
-	return createElement(DailyBrief, {
-		data: useDailyBrief(accounts),
-		accounts,
-		onDeleteMessages: () => undefined,
+function InboxLayout() {
+	return createElement(CollectionPane, {
+		collection: UNIFIED_INBOX,
+		title: "Unified inbox",
+		thread: useOpenThreadPath(),
+		// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test, and createElement's variadic children do not satisfy a required prop
+		children: createElement(CollectionPane.List),
 	});
 }
 
-const inbox = (): ReactNode =>
+const unifiedInbox = (): ReactNode =>
 	createElement(MailFreshnessProvider, {
 		accounts,
 		// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test, and createElement's variadic children do not satisfy a required prop
 		children: createElement(
 			MailContext.Provider,
 			{ value: context() },
-			createElement(Brief),
+			createElement(InboxLayout),
 		),
 	});
 
@@ -203,8 +207,8 @@ const testRouter = (): AnyRouter => {
 	});
 	const inboxRoute = createRoute({
 		getParentRoute: () => mailRoute,
-		path: "/brief",
-		component: brief,
+		path: "/inbox",
+		component: unifiedInbox,
 	});
 	const threadRoute = createRoute({
 		getParentRoute: () => inboxRoute,
