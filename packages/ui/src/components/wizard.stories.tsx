@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
 import { AtSign, Inbox, Server } from "../icons.js";
-import type { ServerSecurity } from "./security-select.js";
+import type { ServerSecurity } from "../lib/server-security.js";
 import { Button } from "./ui/button.js";
 import { ConnectorTile, ServerFields, WizardShell } from "./wizard.js";
 

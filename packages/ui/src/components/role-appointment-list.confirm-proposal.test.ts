@@ -141,7 +141,7 @@ describe("where focus goes when a proposal is committed", () => {
 	};
 
 	const trashPicker = (): Element | null =>
-		container.querySelector('select[aria-label="Folder for Trash"]');
+		container.querySelector('[aria-label="Folder for Trash"]');
 
 	it("hands focus to the picker once the role re-resolves", async () => {
 		await mountControlled(true);

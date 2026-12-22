@@ -172,8 +172,8 @@ const mount = async (respond: (call: HttpCall) => unknown) => {
 	);
 	await harness.waitFor(
 		() =>
-			(harness?.query<HTMLSelectElement>("select[aria-label=Calendar]")
-				?.value ?? "") !== "",
+			harness?.query("button[aria-label=Calendar] [data-slot=select-value]")
+				?.textContent === "Work",
 		"the default calendar to be picked",
 	);
 	return router;

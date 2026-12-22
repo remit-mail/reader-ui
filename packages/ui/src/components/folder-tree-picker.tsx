@@ -29,12 +29,16 @@ import {
 	isSelectable,
 } from "../lib/folder-tree-focus.js";
 import { FolderRow } from "./folder-row.js";
-import { Input } from "./input.js";
 import { NewFolderAction } from "./new-folder-action.js";
 import {
 	defaultNewFolderFormLabels,
 	NewFolderForm,
 } from "./new-folder-form.js";
+import {
+	InputGroup,
+	InputGroupAddon,
+	InputGroupInput,
+} from "./ui/input-group.js";
 
 export type {
 	FolderTreeDisplayRow,
@@ -442,33 +446,37 @@ export const FolderTreePicker = ({
 
 	return (
 		<div className="flex min-h-0 w-full min-w-0 flex-col">
-			<Input
-				ref={filterRef}
-				variant="inline"
-				className="border-b border-border px-3 py-2"
-				icon={<Search className="size-4" aria-hidden="true" />}
-				type="search"
-				value={query}
-				onChange={(event) => setQuery(event.target.value)}
-				onKeyDown={(event) => {
-					if (event.key === "Escape") {
-						event.preventDefault();
-						onCancel?.();
-						return;
-					}
-					if (event.key !== "ArrowDown") return;
-					event.preventDefault();
-					const first = isFocusable(rows[focusedIndex])
-						? focusedIndex
-						: findFirstFocusable(rows);
-					if (first < 0) return;
-					roving.current = true;
-					setFocusedIndex(first);
-					rowRefs.current[first]?.focus();
-				}}
-				placeholder={text.filterPlaceholder}
-				aria-label={text.filterAriaLabel}
-			/>
+			<div className="border-b border-border p-2">
+				<InputGroup>
+					<InputGroupAddon>
+						<Search aria-hidden="true" />
+					</InputGroupAddon>
+					<InputGroupInput
+						ref={filterRef}
+						type="search"
+						value={query}
+						onChange={(event) => setQuery(event.target.value)}
+						onKeyDown={(event) => {
+							if (event.key === "Escape") {
+								event.preventDefault();
+								onCancel?.();
+								return;
+							}
+							if (event.key !== "ArrowDown") return;
+							event.preventDefault();
+							const first = isFocusable(rows[focusedIndex])
+								? focusedIndex
+								: findFirstFocusable(rows);
+							if (first < 0) return;
+							roving.current = true;
+							setFocusedIndex(first);
+							rowRefs.current[first]?.focus();
+						}}
+						placeholder={text.filterPlaceholder}
+						aria-label={text.filterAriaLabel}
+					/>
+				</InputGroup>
+			</div>
 
 			{onCreateFolder && (
 				// Closing or filtering away the folder a draft was opened in leaves

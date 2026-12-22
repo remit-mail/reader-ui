@@ -1,6 +1,8 @@
+import "@remit/test-dom";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createElement } from "react";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import {
 	type CandidateFolder,
@@ -42,35 +44,41 @@ const appointed = (mailboxId: string): RoleAppointment => ({
 	source: "Appointed",
 });
 
-function render(
+const list = (
 	appointments: Record<string, RoleAppointment>,
 	displayNames: Record<string, string> = {},
-): string {
-	return renderToString(
-		createElement(RoleAppointmentList, {
-			accountEmail: "you@example.com",
-			folders,
-			appointments,
-			displayNames,
-			onAppoint: noop,
-			onRename: noop,
-		}),
+) =>
+	createElement(RoleAppointmentList, {
+		accountEmail: "you@example.com",
+		folders,
+		appointments,
+		displayNames,
+		onAppoint: noop,
+		onRename: noop,
+	});
+
+const render = (...args: Parameters<typeof list>): string =>
+	renderToString(list(...args));
+
+/** What a role's picker offers, read from its open list. */
+function offered(
+	appointments: Record<string, RoleAppointment>,
+	roleLabel: string,
+): string[] {
+	const container = document.createElement("div");
+	document.body.appendChild(container);
+	const root = createRoot(container);
+	act(() => root.render(list(appointments)));
+	const picker = container.querySelector<HTMLElement>(
+		`[aria-label="Folder for ${roleLabel}"]`,
 	);
-}
-
-function picker(html: string, roleLabel: string): string {
-	const start = html.indexOf(`aria-label="Folder for ${roleLabel}"`);
-	assert.ok(start >= 0, `${roleLabel} has a picker`);
-	return html.slice(start, html.indexOf("</select>", start));
-}
-
-/** Option texts a user could choose that would leave the role unfilled. */
-function clearingOptions(markup: string): string[] {
-	return [...markup.matchAll(/<option([^>]*)>([^<]*)</g)]
-		.filter(
-			([, attrs]) => attrs.includes('value=""') && !attrs.includes("disabled"),
-		)
-		.map(([, , text]) => text);
+	act(() => picker?.click());
+	const options = [...document.querySelectorAll('[role="option"]')].map(
+		(option) => option.textContent ?? "",
+	);
+	act(() => root.unmount());
+	container.remove();
+	return options;
 }
 
 describe("RoleAppointmentList", () => {
@@ -243,8 +251,8 @@ describe("RoleAppointmentList — the server’s own delimiter (#877)", () => {
 		);
 
 	it("offers the picker option by its leaf", () => {
-		assert.match(renderDotted({}), /Concepten · 340 msgs/);
-		assert.doesNotMatch(renderDotted({}), /INBOX.Projects.Concepten · 340/);
+		const html = renderDotted({ drafts: appointed("mb-concepten") });
+		assert.match(html, />Concepten · 340 msgs</);
 	});
 
 	it("names the stale-appointment fallback by its leaf", () => {
@@ -267,29 +275,24 @@ describe("RoleAppointmentList — the server’s own delimiter (#877)", () => {
 });
 
 describe("a canonical role cannot be unset (#873)", () => {
-	it("offers no choice that clears an appointed role", () => {
-		const drafts = picker(
-			render({ drafts: appointed("mb-concepten") }),
-			"Drafts",
-		);
-		assert.deepEqual(clearingOptions(drafts), []);
-		assert.doesNotMatch(drafts, />None</);
-	});
+	for (const [state, archive] of Object.entries({
+		appointed: appointed("mb-concepten"),
+		unfilled: { mailboxId: null, source: "None" } as const,
+	})) {
+		it(`offers the folders and nothing that clears an ${state} role`, () => {
+			assert.deepEqual(offered({ archive }, "Archive"), [
+				"INBOX · 4821 msgs",
+				"Concepten · 340 msgs",
+				"Drafts · 0 msgs",
+				"Nieuwsbrieven · 2870 msgs",
+			]);
+		});
+	}
 
-	it("offers no choice that clears an unfilled role either", () => {
-		const archive = picker(
+	it("names the unfilled picker with a placeholder", () => {
+		assert.match(
 			render({ archive: { mailboxId: null, source: "None" } }),
-			"Archive",
+			/>Choose a folder</,
 		);
-		assert.deepEqual(clearingOptions(archive), []);
-		assert.doesNotMatch(archive, />None</);
-	});
-
-	it("names the unfilled picker with a placeholder nobody can pick", () => {
-		const archive = picker(
-			render({ archive: { mailboxId: null, source: "None" } }),
-			"Archive",
-		);
-		assert.match(archive, /<option[^>]*disabled[^>]*>Choose a folder</);
 	});
 });

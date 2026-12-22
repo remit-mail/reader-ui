@@ -15,6 +15,8 @@ import {
 	Button,
 	CheckRow,
 	FailureAlert,
+	Field,
+	FieldGroup,
 	FieldLabel,
 	Input,
 	PasswordInput,
@@ -130,11 +132,11 @@ export function CredentialsStep({
 				</>
 			}
 		>
-			<div className="space-y-3">
+			<FieldGroup>
 				{error && <FailureAlert title={error} />}
 				{validationError && <FailureAlert title={validationError} />}
 				{notice}
-				<div>
+				<Field>
 					<FieldLabel htmlFor="credentials-username">Username</FieldLabel>
 					<Input
 						id="credentials-username"
@@ -145,8 +147,8 @@ export function CredentialsStep({
 						}}
 						autoComplete="username"
 					/>
-				</div>
-				<div>
+				</Field>
+				<Field>
 					<FieldLabel htmlFor="credentials-password">
 						Password or app password
 					</FieldLabel>
@@ -159,9 +161,9 @@ export function CredentialsStep({
 						}}
 						autoComplete="current-password"
 					/>
-				</div>
+				</Field>
 				<AppPasswordHint url={appPasswordUrl} />
-			</div>
+			</FieldGroup>
 		</WizardShell>
 	);
 }

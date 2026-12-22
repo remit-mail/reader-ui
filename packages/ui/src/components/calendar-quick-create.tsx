@@ -12,6 +12,10 @@ import {
 } from "./calendar-guests.js";
 import type { CalendarTaskFields } from "./calendar-task-popup.js";
 import type { CalendarDescriptor, CalendarSlotPick } from "./calendar-types.js";
+import { CalendarPicker } from "./event-editor.js";
+import { Input } from "./ui/input.js";
+import { Tabs, TabsList, TabsTrigger } from "./ui/tabs.js";
+import { Textarea } from "./ui/textarea.js";
 
 export interface QuickCreateFields {
 	title: string;
@@ -60,9 +64,6 @@ export interface CalendarQuickCreateCardProps {
 	touch?: boolean;
 }
 
-const field =
-	"h-9 rounded-md border border-border bg-muted px-2 text-dense text-foreground outline-none focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/30";
-
 const withRange = (
 	fields: QuickCreateFields,
 	patch: Partial<CalendarSlotPick>,
@@ -103,7 +104,7 @@ export function CalendarQuickCreateCard({
 	const lists = isTask ? taskLists : calendars;
 	const noWritable = lists.length === 0;
 	const blocked = !isTask && invalidGuest(fields.guests) !== undefined;
-	const control = cn(field, touch && "h-11");
+	const control = touch ? "h-11" : "";
 	const title = isTask ? taskFields.title : fields.title;
 	const setTitle = (next: string) =>
 		isTask
@@ -130,45 +131,24 @@ export function CalendarQuickCreateCard({
 				</h2>
 			</div>
 			<div className="flex flex-col gap-3 p-4">
-				<input
+				<Input
 					ref={titleRef}
 					aria-label="Title"
 					placeholder="Add title"
 					value={title}
 					onChange={(event) => setTitle(event.target.value)}
-					className={cn(
-						"border-b-2 border-border bg-transparent pb-1 text-xl text-foreground outline-none placeholder:text-faint focus:border-primary",
-					)}
+					className={touch ? "h-11" : ""}
 				/>
-				<fieldset className="flex gap-1 self-start rounded-md bg-muted p-0.5 text-dense">
-					<legend className="sr-only">Kind</legend>
-					{(["event", "task"] as const).map((kind) => (
-						<label
-							key={kind}
-							className={cn(
-								"cursor-pointer rounded-md px-3 py-1 font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-								mode === kind
-									? "bg-card text-foreground shadow-sm"
-									: "text-muted-foreground",
-								touch && "min-h-11",
-							)}
-						>
-							<input
-								type="radio"
-								name={`${headingId}-kind`}
-								value={kind}
-								checked={mode === kind}
-								onChange={() => onMode(kind)}
-								className="sr-only"
-							/>
-							{kind === "event" ? "Event" : "Task"}
-						</label>
-					))}
-				</fieldset>
+				<Tabs value={mode} onValueChange={onMode}>
+					<TabsList aria-label="Kind">
+						<TabsTrigger value="event">Event</TabsTrigger>
+						<TabsTrigger value="task">Task</TabsTrigger>
+					</TabsList>
+				</Tabs>
 				{isTask ? (
 					<div className="flex flex-wrap items-center gap-2 text-dense">
 						<span className="text-muted-foreground">Due</span>
-						<input
+						<Input
 							type="date"
 							aria-label="Due date"
 							value={taskFields.dueDate}
@@ -176,7 +156,7 @@ export function CalendarQuickCreateCard({
 								event.target.value !== "" &&
 								onTaskChange({ ...taskFields, dueDate: event.target.value })
 							}
-							className={control}
+							className={cn("w-auto", control)}
 						/>
 						{taskFields.dueTime === "" ? (
 							<button
@@ -189,7 +169,7 @@ export function CalendarQuickCreateCard({
 								Add time
 							</button>
 						) : (
-							<input
+							<Input
 								type="time"
 								aria-label="Due time"
 								step={900}
@@ -197,13 +177,13 @@ export function CalendarQuickCreateCard({
 								onChange={(event) =>
 									onTaskChange({ ...taskFields, dueTime: event.target.value })
 								}
-								className={control}
+								className={cn("w-auto", control)}
 							/>
 						)}
 					</div>
 				) : (
 					<div className="flex flex-wrap items-center gap-2 text-dense">
-						<input
+						<Input
 							type="date"
 							aria-label="Date"
 							value={fields.range.date}
@@ -211,13 +191,13 @@ export function CalendarQuickCreateCard({
 								event.target.value !== "" &&
 								onChange(withRange(fields, { date: event.target.value }))
 							}
-							className={control}
+							className={cn("w-auto", control)}
 						/>
 						{fields.range.allDay ? (
 							<span className="text-muted-foreground">All day</span>
 						) : (
 							<>
-								<input
+								<Input
 									type="time"
 									aria-label="Start time"
 									step={900}
@@ -228,10 +208,10 @@ export function CalendarQuickCreateCard({
 											withRange(fields, { startTime: event.target.value }),
 										)
 									}
-									className={control}
+									className={cn("w-auto", control)}
 								/>
 								<span aria-hidden="true">–</span>
-								<input
+								<Input
 									type="time"
 									aria-label="End time"
 									step={900}
@@ -240,7 +220,7 @@ export function CalendarQuickCreateCard({
 										event.target.value !== "" &&
 										onChange(withRange(fields, { endTime: event.target.value }))
 									}
-									className={control}
+									className={cn("w-auto", control)}
 								/>
 							</>
 						)}
@@ -256,7 +236,7 @@ export function CalendarQuickCreateCard({
 					/>
 				)}
 				{isTask ? (
-					<textarea
+					<Textarea
 						aria-label="Description"
 						placeholder="Add description"
 						rows={2}
@@ -264,10 +244,9 @@ export function CalendarQuickCreateCard({
 						onChange={(event) =>
 							onTaskChange({ ...taskFields, description: event.target.value })
 						}
-						className="w-full rounded-md border border-border bg-muted px-2 py-1 text-dense text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
 					/>
 				) : (
-					<input
+					<Input
 						aria-label="Location"
 						placeholder="Add location"
 						value={fields.location}
@@ -292,25 +271,17 @@ export function CalendarQuickCreateCard({
 						</a>
 					</p>
 				) : (
-					<select
-						aria-label={isTask ? "Task list" : "Calendar"}
+					<CalendarPicker
+						label={isTask ? "Task list" : "Calendar"}
+						calendars={lists}
 						value={isTask ? taskFields.calendarId : fields.calendarId}
-						onChange={(event) =>
+						onChange={(calendarId) =>
 							isTask
-								? onTaskChange({
-										...taskFields,
-										calendarId: event.target.value,
-									})
-								: onChange({ ...fields, calendarId: event.target.value })
+								? onTaskChange({ ...taskFields, calendarId })
+								: onChange({ ...fields, calendarId })
 						}
-						className={control}
-					>
-						{lists.map((calendar) => (
-							<option key={calendar.id} value={calendar.id}>
-								{calendar.name}
-							</option>
-						))}
-					</select>
+						touch={touch}
+					/>
 				)}
 				{problem !== "" && (
 					<p className="text-dense text-destructive" role="status">

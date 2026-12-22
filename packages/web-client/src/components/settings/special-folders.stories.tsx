@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld } from "../../mocks/story-frame/mail-world";
@@ -47,12 +47,13 @@ export const Choices: Story = {
 		await userEvent.click(
 			await canvas.findByRole("button", { name: "Review folders" }),
 		);
-		await expect(await canvas.findByLabelText("Folder for Trash")).toHaveValue(
-			"trash",
-		);
+		const trash = await canvas.findByLabelText("Folder for Trash");
+		await expect(trash).toHaveTextContent("Trash");
+		await userEvent.click(trash);
 		await expect(
-			canvas.getAllByRole("option", { name: "Prullenbak · 3 msgs" }),
-		).toHaveLength(4);
+			await screen.findByRole("option", { name: "Prullenbak · 3 msgs" }),
+		).toBeVisible();
+		await userEvent.keyboard("{Escape}");
 		await expect(
 			canvas.getByRole("button", { name: "Confirm folders" }),
 		).toBeEnabled();
