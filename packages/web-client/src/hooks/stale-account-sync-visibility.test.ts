@@ -48,9 +48,12 @@ const T0 = 1_700_000_000_000;
 globalThis.__REMIT_CONFIG__ = {
 	mailboxPollIntervalSeconds: String(AMBIENT_SECONDS),
 };
-const { __resetStaleAccountSyncGuard, POLL_INTERVAL_MS } = await import(
-	"./useStaleAccountSync.js"
-);
+const {
+	__resetStaleAccountSyncGuard,
+	POLL_CONCURRENCY,
+	POLL_INTERVAL_MS,
+	useOpeningSync,
+} = await import("./useStaleAccountSync.js");
 const { FRESHNESS_POLL_MS, MailFreshnessProvider, useMailFreshness } =
 	await import("../lib/mail-freshness.js");
 
@@ -110,8 +113,8 @@ const goHidden = async (dom: DomHarness): Promise<void> => {
 	await settle(dom);
 };
 
-/** Every background sync this tab has fired since it mounted. */
-const polls = (): number => http?.to(`/${ACCOUNT_ID}/sync`).length ?? 0;
+/** Every background sync this tab has fired after the one it opened with. */
+const polls = (): number => (http?.to(`/${ACCOUNT_ID}/sync`).length ?? 0) - 1;
 
 describe("the poll loop across hide and show, on a long ambient interval", () => {
 	beforeEach(() => {
@@ -310,4 +313,71 @@ test("the provider sends one status request per ambient or hot interval", async 
 	assert.equal(requests(), 3);
 	await advance(dom, 2000);
 	assert.equal(requests(), 4);
+});
+
+test("the opening syncs and a poll share one limit", async (t) => {
+	const accounts = Array.from({ length: POLL_CONCURRENCY + 1 }, (_, index) =>
+		makeAccount({ accountId: `many-${index}` }),
+	);
+	const open: (() => void)[] = [];
+	const fetch = mockFetch(async ({ method }) => {
+		if (method !== "POST") return {};
+		await new Promise<void>((resolve) => open.push(resolve));
+		return { triggered: true, requestedAt: T0 };
+	});
+	const dom = createDomHarness();
+	t.after(() => {
+		dom.close();
+		fetch.restore();
+		__resetStaleAccountSyncGuard();
+	});
+	const sent = () => fetch.to("/sync").length;
+	dom.renderApp(
+		// biome-ignore lint/correctness/noChildrenProp: the provider requires children in its props
+		createElement(MailFreshnessProvider, { accounts, children: null }),
+	);
+	await dom.waitFor(() => sent() === POLL_CONCURRENCY);
+	open.shift()?.();
+	await dom.waitFor(() => sent() === POLL_CONCURRENCY + 1);
+
+	// The connection returning polls every account. The one that finished is due
+	// again, and waits for a place.
+	dom.dispatch(window, new Event("online"));
+	await settle(dom);
+	assert.equal(open.length, POLL_CONCURRENCY, "syncs open at once");
+
+	open.shift()?.();
+	await dom.waitFor(() => sent() === POLL_CONCURRENCY + 2);
+	for (const finish of open) finish();
+	await settle(dom);
+});
+
+test("a screen opened offline asks for its opening sync once the connection returns", async (t) => {
+	let onLine = false;
+	Object.defineProperty(navigator, "onLine", {
+		configurable: true,
+		get: () => onLine,
+	});
+	const fetch = mockFetch(() => ({ triggered: true, requestedAt: T0 }));
+	const dom = createDomHarness();
+	t.after(() => {
+		dom.close();
+		fetch.restore();
+		__resetStaleAccountSyncGuard();
+		Reflect.deleteProperty(navigator, "onLine");
+	});
+	function Screen() {
+		useOpeningSync(accounts);
+		return null;
+	}
+	dom.renderApp(createElement(Screen));
+	await settle(dom);
+	assert.equal(fetch.to("/sync").length, 0);
+
+	onLine = true;
+	dom.dispatch(window, new Event("online"));
+	await settle(dom);
+	dom.dispatch(window, new Event("online"));
+	await settle(dom);
+	assert.equal(fetch.to("/sync").length, 1);
 });

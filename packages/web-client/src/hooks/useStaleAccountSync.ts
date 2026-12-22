@@ -1,6 +1,6 @@
 import { syncOperationsTriggerSync } from "@remit/api-http-client/sdk.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import pMap from "p-map";
+import pLimit from "p-limit";
 import { useCallback, useEffect, useRef } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { buildMutationErrorBanner } from "../components/ui/error-banners";
@@ -12,12 +12,6 @@ import {
 } from "../lib/hot-sync-window";
 import type { SyncRoundTracker } from "../lib/sync-round-tracker";
 import { getRuntimeConfig } from "../runtime-config";
-
-/**
- * Mailboxes are considered stale 15 minutes after the last successful sync.
- * Exposed for unit tests and possible future tuning.
- */
-export const STALENESS_THRESHOLD_MS = 15 * 60 * 1000;
 
 const DEFAULT_POLL_INTERVAL_SECONDS = 30;
 
@@ -82,44 +76,21 @@ export const currentPollIntervalMs = (
 		: ambientMs;
 
 /**
- * Bounded concurrency for the per-poll fan-out across open accounts —
- * mirrors `SCHEDULER_ENQUEUE_CONCURRENCY` in
- * remit-imap-worker/src/scheduler/config.ts (never an unbounded
- * `Promise.all`, see doc/rules/coding-standards.md). A browser tab realistically
- * has a handful of accounts open at once, so this is a ceiling, not a tuned
- * throughput target.
+ * How many background syncs this tab has open at once, over every screen. A
+ * browser tab realistically has a handful of accounts, so this is a ceiling, not
+ * a tuned throughput target.
  */
 export const POLL_CONCURRENCY = 5;
+const syncQueue = pLimit(POLL_CONCURRENCY);
 
 /**
- * Accounts already triggered by a background poll in this browser tab.
- * Survives layout remounts so the stale-on-mount pass doesn't enqueue
- * another round for them.
+ * Accounts this browser tab has already asked a sync for. Survives layout
+ * remounts, so an app start syncs each account once.
  */
 const polledAccountIds = new Set<string>();
 
-interface AccountLike {
-	accountId: string;
-	lastSyncAt?: number;
-}
-
-/**
- * Pure selector: given a list of accounts and the current time, return
- * the accountIds whose mailbox-list is stale and should be refreshed.
- * `null`/`undefined` `lastSyncAt` is treated as stale unconditionally.
- */
-export const selectStaleAccountIds = (
-	accounts: AccountLike[],
-	now: number,
-	thresholdMs: number = STALENESS_THRESHOLD_MS,
-): string[] =>
-	accounts
-		.filter((account) => {
-			const last = account.lastSyncAt;
-			if (last === undefined || last === null) return true;
-			return now - last > thresholdMs;
-		})
-		.map((account) => account.accountId);
+/** Accounts whose sync request is queued or open, whichever screen asked. */
+const inFlight = new Set<string>();
 
 /**
  * Pure predicate: has at least one full poll interval elapsed since the last
@@ -147,6 +118,7 @@ export const selectPollableAccountIds = (
  */
 export const __resetStaleAccountSyncGuard = (): void => {
 	polledAccountIds.clear();
+	inFlight.clear();
 };
 export const __peekStaleAccountSyncGuard = (): ReadonlySet<string> =>
 	polledAccountIds;
@@ -164,8 +136,58 @@ export const handleBackgroundSyncFailure = (
 };
 
 /**
- * Auto-trigger a background mailbox-list sync for every stale account the
- * first time MailLayout mounts in a session, then keep it fresh with a
+ * The one way a screen sends its background syncs. A request belongs to the app
+ * session and not to the screen that sent it: leaving the screen lets it finish,
+ * and the next screen does not repeat it. `sessionFetch` ends it at sign-out.
+ */
+const requestSyncs = (
+	accountIds: string[],
+	onFailure: (accountId: string, error: unknown) => void,
+	onRequested?: (accountId: string, requestedAt: number) => void,
+): void => {
+	if (!navigator.onLine) return;
+	for (const accountId of selectPollableAccountIds(accountIds, inFlight)) {
+		inFlight.add(accountId);
+		polledAccountIds.add(accountId);
+		void syncQueue(async () => {
+			const result = await syncOperationsTriggerSync({
+				path: { accountId },
+				throwOnError: true,
+			})
+				.finally(() => inFlight.delete(accountId))
+				.catch((error: unknown) => {
+					if (!isAbortError(error)) onFailure(accountId, error);
+				});
+			if (result) onRequested?.(accountId, result.data.requestedAt);
+		});
+	}
+};
+
+const unpolledAccountIds = (accounts: RemitImapAccountResponse[]): string[] =>
+	accounts
+		.map((a) => a.accountId)
+		.filter((accountId) => !polledAccountIds.has(accountId));
+
+/**
+ * The app's opening sync for a screen that keeps no poll of its own. An account
+ * it could not ask for is asked for when the connection returns, or by the mail
+ * layout.
+ */
+export const useOpeningSync = (
+	accounts: RemitImapAccountResponse[] | undefined,
+): void => {
+	useEffect(() => {
+		if (!accounts) return;
+		const open = () =>
+			requestSyncs(unpolledAccountIds(accounts), handleBackgroundSyncFailure);
+		open();
+		window.addEventListener("online", open);
+		return () => window.removeEventListener("online", open);
+	}, [accounts]);
+};
+
+/**
+ * Sync every account the first time the app opens, then keep it fresh with a
  * recurring online poll for as long as the mail app stays open (#1251) —
  * the client-side replacement for the server's removed "online" sync tier.
  * The poll runs on the ambient interval, or the hot one for the few minutes
@@ -185,7 +207,6 @@ export const useStaleAccountSync = (
 	const stableKey = accounts.map((a) => a.accountId).join(",");
 	const onFailure = useCallback(
 		(accountId: string, error: unknown) => {
-			if (isAbortError(error)) return;
 			handleBackgroundSyncFailure(accountId, error);
 			const email = accountsRef.current.find(
 				(account) => account.accountId === accountId,
@@ -205,41 +226,14 @@ export const useStaleAccountSync = (
 	useEffect(() => {
 		let lastPollAt = Date.now();
 		let timeoutId: ReturnType<typeof setTimeout> | undefined;
-		const inFlight = new Set<string>();
-		const controller = new AbortController();
-		const { signal } = controller;
 		const runPoll = (accountIds: string[]) => {
-			if (signal.aborted || !navigator.onLine) return;
 			lastPollAt = Date.now();
-			const ids = selectPollableAccountIds(accountIds, inFlight);
-			if (ids.length === 0) return;
-			for (const accountId of ids) inFlight.add(accountId);
-			void pMap(
-				ids,
-				async (accountId) => {
-					if (signal.aborted) return;
-					polledAccountIds.add(accountId);
-					const result = await syncOperationsTriggerSync({
-						path: { accountId },
-						throwOnError: true,
-						signal,
-					})
-						.finally(() => inFlight.delete(accountId))
-						.catch((error: unknown) => {
-							if (!signal.aborted) onFailure(accountId, error);
-						});
-					if (!result || signal.aborted) return;
-					tracker.noteRequested(accountId, result.data.requestedAt);
-				},
-				{ concurrency: POLL_CONCURRENCY },
+			requestSyncs(accountIds, onFailure, (accountId, requestedAt) =>
+				tracker.noteRequested(accountId, requestedAt),
 			);
 		};
 
-		runPoll(
-			selectStaleAccountIds(accountsRef.current, lastPollAt).filter(
-				(id) => !polledAccountIds.has(id),
-			),
-		);
+		runPoll(unpolledAccountIds(accountsRef.current));
 
 		const poll = () => {
 			runPoll(accountsRef.current.map((a) => a.accountId));
@@ -264,7 +258,7 @@ export const useStaleAccountSync = (
 		// and came back after the window lapsed is not due against a longer
 		// ambient interval, and used to stop polling for good (#1031).
 		const resumeVisible = () => {
-			if (signal.aborted || document.visibilityState !== "visible") return;
+			if (document.visibilityState !== "visible") return;
 			if (timeoutId !== undefined) clearTimeout(timeoutId);
 			const now = Date.now();
 			const intervalMs = currentPollIntervalMs(now);
@@ -295,7 +289,6 @@ export const useStaleAccountSync = (
 		const unsubscribeHotWindow = subscribeHotSyncWindow(handleHotWindow);
 
 		return () => {
-			controller.abort();
 			if (timeoutId !== undefined) clearTimeout(timeoutId);
 			document.removeEventListener("visibilitychange", resumeVisible);
 			window.removeEventListener("online", poll);
