@@ -39,9 +39,9 @@ export interface MessageRowSelection {
 	 * (the row must not open); false for a plain click.
 	 */
 	onRowSelect: (messageId: string, modifiers: SelectionModifiers) => boolean;
-	/** Checkbox stays visible — mobile multi-select mode. */
+	/** Checkbox stays visible, and a tap ticks the row. */
 	isMultiSelectMode?: boolean;
-	/** Long press enters selection mode (mobile only). */
+	/** A long press starts selecting, below the desktop width. */
 	onLongPress?: (messageId: string) => void;
 }
 
@@ -168,11 +168,10 @@ const MessageRowComponent = ({
 		onLongPress?.(messageId);
 	}, [onLongPress, messageId]);
 
-	// Threshold comes from useLongPress' default so the plain row and the
-	// swipeable row can't drift apart on timing.
+	const longPressSelects = !isDesktop && selection !== undefined;
 	const { longPressProps } = useLongPress({
 		onLongPress: handleLongPress,
-		accessibilityDescription: isChecked ? "Deselect message" : "Select message",
+		disabled: !longPressSelects,
 	});
 
 	// Intent-based prefetch: by the time the user clicks, the body is in
@@ -205,8 +204,13 @@ const MessageRowComponent = ({
 			onContextMenu: modifierSelect.onContextMenu,
 			onMouseEnter: prefetchMessage,
 			onFocus: handleRowFocus,
+			"aria-description": longPressSelects
+				? isChecked
+					? "Deselect message"
+					: "Select message"
+				: undefined,
 		},
-		isDesktop || !selection ? {} : longPressProps,
+		longPressProps,
 	);
 
 	const className = cn(

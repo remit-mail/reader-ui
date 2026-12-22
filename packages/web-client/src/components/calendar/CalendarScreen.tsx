@@ -1,6 +1,5 @@
 import type { RemitImapCalendarSchedulingSend } from "@remit/api-http-client/types.gen.ts";
 import {
-	Button,
 	CalendarCancellationsSent,
 	type CalendarFailure,
 	CalendarFailureBlock,
@@ -15,14 +14,13 @@ import {
 	datesFrom,
 	heldRange,
 	isoWeek,
-	NewEventSquare,
 	Segmented,
 	type SegmentOption,
 	SidePanel,
 	weekStart,
 } from "@remit/ui";
 import { LoaderCircle, Plus } from "@remit/ui/icons";
-import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import {
 	calendarInstanceId,
 	deviceTimeZone,
@@ -55,7 +53,7 @@ import {
 	useOpenPanel,
 	useSetOpenPanel,
 } from "../../routing";
-import { TopBarAction } from "../layout/TopBarAction";
+import { usePageAction } from "../layout/page-action";
 import { CalendarLoadFailed } from "./CalendarLoadFailed";
 import { CalendarNavPane } from "./CalendarNavPane";
 import { CalendarQuickCreate } from "./CalendarQuickCreate";
@@ -174,9 +172,8 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	);
 
 	const hasDetail = isWriting;
-	// Desktop has the mini month and the calendars in the sidebar, and New event
-	// in the top bar. Without that room they are a slide-over and a button that
-	// floats.
+	// Desktop has the mini month and the calendars in the sidebar. Without that
+	// room they are a sheet.
 	const isDesktop = useIsDesktop();
 	const navOpen = useOpenPanel() === "nav" && !isDesktop;
 	const setOpenPanel = useSetOpenPanel();
@@ -244,7 +241,6 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				openedEvent.recurrenceId ?? "",
 			)
 		: "";
-	const newEventRef = useRef<HTMLButtonElement>(null);
 	const newEvent = useCallback(() => {
 		const now = new Date();
 		const today = isoDate(now);
@@ -253,7 +249,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		setOrigin(
 			document.activeElement instanceof HTMLElement
 				? document.activeElement
-				: newEventRef.current,
+				: null,
 		);
 		if (openedEvent) closeToView();
 		dispatch({
@@ -261,6 +257,12 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			range: clickRange(day, now.getHours() * 60),
 		});
 	}, [shown, date, openedEvent, closeToView, setOrigin, dispatch]);
+	usePageAction(
+		useMemo(
+			() => ({ label: "New event", icon: Plus, onClick: newEvent }),
+			[newEvent],
+		),
+	);
 	const weekNumber =
 		shown === "week" || shown === "day"
 			? isoWeek(shown === "week" ? weekStart(date) : date)
@@ -350,13 +352,6 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				<div className="relative flex min-h-0 flex-1">
 					{!(isPhone && hasDetail) && (
 						<>
-							{!isDesktop && session.mode === "idle" && (
-								<NewEventSquare
-									onNewEvent={newEvent}
-									newEventRef={newEventRef}
-									className="fixed right-4 bottom-[calc(var(--app-tab-bar,0px)+1rem)] z-30 size-14 rounded-full"
-								/>
-							)}
 							{!isWriting && (
 								<PendingSuggestions onChangeFirst={changeSuggestionFirst} />
 							)}
@@ -429,12 +424,6 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				</div>
 			</CalendarView>
 			{moves.prompt}
-			<TopBarAction>
-				<Button ref={newEventRef} onClick={newEvent}>
-					<Plus />
-					New event
-				</Button>
-			</TopBarAction>
 			<SidePanel
 				open={navOpen}
 				onClose={closeNav}

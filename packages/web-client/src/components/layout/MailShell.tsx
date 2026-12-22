@@ -1,6 +1,6 @@
-import { SidePanel, ThreeColumn } from "@remit/ui";
+import { cn, SidePanel, ThreeColumn } from "@remit/ui";
 import { createContext, type ReactNode, useContext } from "react";
-import { useIsComposing } from "../../routing";
+import { useIsComposing, useOpensDetail } from "../../routing";
 import { FullCompose } from "../compose/FullCompose";
 import { ListRowsSkeleton } from "./AppShellSkeleton";
 
@@ -20,8 +20,6 @@ export interface MailShellChrome {
 	nav: ReactNode;
 	navOpen: boolean;
 	onCloseNav: () => void;
-	/** Floats over the single pane: the compose button. */
-	overlay: ReactNode;
 }
 
 const MailShellCtx = createContext<MailShellChrome | null>(null);
@@ -60,11 +58,12 @@ export function MailShell({
 }: MailShellProps) {
 	const chrome = useContext(MailShellCtx);
 	const isComposing = useIsComposing();
+	const opensDetail = useOpensDetail();
 	if (!chrome) return <ListRowsSkeleton />;
 
 	if (chrome.isSinglePane)
 		return (
-			<div className="safe-area-frame h-full overflow-hidden bg-card">
+			<div className={cn("h-full overflow-hidden", opensDetail && "bg-card")}>
 				{chrome.isLoading ? (
 					<ListRowsSkeleton />
 				) : (
@@ -78,7 +77,6 @@ export function MailShell({
 						>
 							{chrome.nav}
 						</SidePanel>
-						{chrome.overlay}
 						{intelligence}
 					</>
 				)}

@@ -1,15 +1,17 @@
 import {
+	APP_ICONS,
 	AppShell,
 	AppSidebar,
-	AppTabBar,
+	type PrimaryAction,
 	SidebarItem,
+	TabBar,
 	useSidebarCollapsed,
 } from "@remit/ui";
 import { Settings } from "@remit/ui/icons";
 import type { ReactNode } from "react";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { useWarningsAttention } from "../../hooks/useWarningsAttention";
-import { NavLink, useAppSwitch } from "../../routing";
+import { NavLink, useAppSwitch, useGoToSection } from "../../routing";
 import { InstallApp } from "../install/InstallApp";
 import { NavIconBadge } from "../NavIconBadge";
 
@@ -18,22 +20,26 @@ export interface AppFrameProps {
 	places: ReactNode;
 	/** The desktop top bar's search and actions. */
 	topBar: ReactNode;
+	/** The open app's primary action, which the tab bar holds. */
+	action?: PrimaryAction;
 	hideTabBar?: boolean;
 	children: ReactNode;
 }
 
 /**
  * What stays put around both apps: on desktop the sidebar and the top bar, and
- * where one pane fills the screen the tab bar under it.
+ * where one pane fills the screen the tab bar over its bottom edge.
  */
 export function AppFrame({
 	places,
 	topBar,
+	action,
 	hideTabBar = false,
 	children,
 }: AppFrameProps) {
 	const isDesktop = useIsDesktop();
 	const { items, active, switchTo } = useAppSwitch();
+	const goToSection = useGoToSection();
 
 	return (
 		<AppShell
@@ -52,12 +58,36 @@ export function AppFrame({
 			tabBar={
 				!isDesktop &&
 				!hideTabBar && (
-					<AppTabBar items={items} active={active} onNavigate={switchTo} />
+					<TabBar
+						className="bottom-[max(1rem,env(safe-area-inset-bottom))] desktop:hidden"
+						tabs={[
+							...items.map(({ id, label }) => ({
+								label,
+								icon: APP_ICONS[id],
+								current: id === active,
+								onClick: () => switchTo(id),
+							})),
+							{
+								label: "Settings",
+								icon: SettingsIcon,
+								onClick: () => goToSection("accounts"),
+							},
+						]}
+						action={action}
+					/>
 				)
 			}
 		>
 			{children}
 		</AppShell>
+	);
+}
+
+function SettingsIcon({ className }: { className?: string }) {
+	return (
+		<NavIconBadge label={useWarningsAttention()}>
+			<Settings aria-hidden="true" className={className} />
+		</NavIconBadge>
 	);
 }
 
@@ -68,11 +98,7 @@ function SidebarFooter() {
 		<>
 			{!collapsed && <InstallApp />}
 			<SidebarItem
-				icon={
-					<NavIconBadge label={attention}>
-						<Settings aria-hidden="true" />
-					</NavIconBadge>
-				}
+				icon={<SettingsIcon />}
 				label="Settings"
 				render={
 					<NavLink

@@ -3,6 +3,7 @@ import {
 	KeyboardShortcutsPanel,
 	useTriageKeyboard,
 } from "@remit/ui";
+import { Pencil } from "@remit/ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import {
 	createFileRoute,
@@ -13,7 +14,6 @@ import {
 import { useCallback, useEffect, useMemo } from "react";
 import { AppFrame } from "../components/layout/AppFrame";
 import { AppShellSkeleton } from "../components/layout/AppShellSkeleton";
-import { ComposeFab } from "../components/layout/ComposeFab";
 import { MailShellProvider } from "../components/layout/MailShell";
 import { MailTopBar } from "../components/layout/MailTopBar";
 import { MailNav } from "../components/mail/MailNav";
@@ -171,7 +171,6 @@ function MailLayout() {
 		nav: <MailNav accounts={accounts} onClose={closePanel} />,
 		navOpen: openPanel === "nav",
 		onCloseNav: closePanel,
-		overlay: <ComposeFab />,
 	};
 
 	return (
@@ -183,6 +182,8 @@ function MailLayout() {
 						!isConfigError && <MailSidebarAdapter accounts={accounts} />
 					}
 					topBar={<MailTopBar accounts={accounts} />}
+					action={{ label: "Compose", icon: Pencil, onClick: openCompose }}
+					hideTabBar={isComposing}
 				>
 					{isConfigError ? (
 						<div className="h-full bg-card p-4 desktop:rounded-tl-xl">

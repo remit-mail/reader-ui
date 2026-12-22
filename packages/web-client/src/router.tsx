@@ -1,11 +1,16 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { createRouter, type RouterHistory } from "@tanstack/react-router";
+import {
+	createBrowserHistory,
+	createRouter,
+	type RouterHistory,
+} from "@tanstack/react-router";
 import { ListRowsSkeleton } from "./components/layout/AppShellSkeleton";
 import { setRouteSource } from "./lib/client-error-beacon";
 import { recordRoute } from "./lib/route-breadcrumbs";
 import { stringifySearch } from "./lib/search-params";
 import type { Telemetry } from "./lib/telemetry";
 import { routeTree } from "./routeTree.gen";
+import { withoutPanelsBehind } from "./routing/fragment";
 
 export interface RouterContext {
 	queryClient: QueryClient;
@@ -14,12 +19,12 @@ export interface RouterContext {
 export const createAppRouter = (
 	queryClient: QueryClient,
 	telemetry: Telemetry,
-	history?: RouterHistory,
+	history: RouterHistory = createBrowserHistory(),
 ) => {
 	const router = createRouter({
 		routeTree,
 		context: { queryClient },
-		history,
+		history: withoutPanelsBehind(history),
 		// A query param that carries a list writes one param per value
 		// (`lib/search-params.ts`), which is what the router's own reader already
 		// expects and what a hand-written link says.

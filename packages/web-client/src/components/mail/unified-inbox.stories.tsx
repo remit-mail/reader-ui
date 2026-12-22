@@ -7,8 +7,9 @@ import {
 	mailboxIdFor,
 	mailWorld,
 	newsletterBacklog,
+	WORK,
 } from "../../mocks/story-frame/mail-world";
-import { longPress } from "../../mocks/story-frame/touch";
+import { longPress, swipe } from "../../mocks/story-frame/touch";
 
 const world = mailWorld();
 
@@ -174,7 +175,7 @@ export const StarThenOpen: Story = {
  * On a phone the list is unmounted while a conversation is open, and swiping
  * still follows its rows: unstarring the open one leaves nothing to swipe to.
  */
-export const PhoneRowsStayCurrent: Story = {
+export const PhoneSwipesBetweenMessages: Story = {
 	tags: ["!dev"],
 	globals: phone,
 	args: { url: "/mail/inbox?q=is%3Astarred" },
@@ -193,26 +194,36 @@ export const PhoneRowsStayCurrent: Story = {
 			),
 		},
 	},
-	play: async ({ canvasElement }) => {
+	play: async () => {
+		const opened = (name: string) =>
+			page().findByRole("heading", { level: 1, name }, routeLoad);
+
 		await userEvent.click(
 			await page().findByText("Q3 planning", {}, routeLoad),
 		);
-		await page().findByRole("heading", { name: "Q3 planning" }, routeLoad);
-		const surface = canvasElement.querySelector<HTMLElement>(
-			'[style*="touch-action"]',
-		);
-		if (!surface) throw new Error("Missing phone swipe surface");
-		await waitFor(
-			() => expect(surface).toHaveStyle({ touchAction: "pan-y pinch-zoom" }),
-			routeLoad,
-		);
+		swipe(await opened("Q3 planning"), -200);
+		swipe(await opened("Autumn sale starts now"), 200);
+
+		const subject = await opened("Q3 planning");
 		await userEvent.click(
 			await page().findByRole("button", { name: "Unstar" }, routeLoad),
 		);
-		await waitFor(
-			() => expect(surface).toHaveStyle({ touchAction: "auto" }),
-			routeLoad,
-		);
+		await page().findByRole("button", { name: "Star" }, routeLoad);
+		swipe(subject, -200);
+		await expect(subject).toBeVisible();
+	},
+};
+
+/** The same two actions stay on the open message, for whoever does not swipe. */
+export const PhoneRowSwipe: Story = {
+	globals: phone,
+	args: { url: `/mail/${mailboxIdFor(WORK, "Inbox")}` },
+	play: async () => {
+		const row = await rowOf("Q3 planning");
+		swipe(row, 120);
+		await expect(page().getByRole("button", { name: /^Mark/ })).toBeVisible();
+		swipe(row, -200);
+		await expect(page().getByRole("button", { name: "Delete" })).toBeVisible();
 	},
 };
 

@@ -69,11 +69,11 @@ import { useErrorBanners } from "../ui/error-banner-context";
 import { checkAgainRequestOfThread, useCheckAgain } from "./CheckAgainProvider";
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
 import { LabelApplyTrigger } from "./LabelApplyTrigger";
+import { MessageListItem } from "./MessageListItem";
 import {
 	type EscalatedSelection,
 	SelectionWizardHost,
 } from "./SelectionWizardHost";
-import { SwipeableMessageRow } from "./SwipeableMessageRow";
 
 /**
  * The list operations the global keyboard layer drives. The list publishes an
@@ -1311,7 +1311,7 @@ export const MessageList = ({
 								)}
 								style={{ transform: `translateY(${virtualRow.start}px)` }}
 							>
-								<SwipeableMessageRow
+								<MessageListItem
 									thread={thread}
 									mailboxId={mailboxId}
 									junkMailboxIds={junkMailboxIds}

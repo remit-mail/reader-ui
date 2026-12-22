@@ -173,10 +173,7 @@ export const TabletSinglePane: Story = {
 	globals: { viewport: { value: "tablet", isRotated: false } },
 	play: async () => {
 		await expect(await page().findByText("Q3 planning")).toBeVisible();
-		await expect(page().queryByRole("button", { name: "Compose" })).toBeNull();
-		await expect(
-			page().getByRole("button", { name: "Compose new message" }),
-		).toBeVisible();
+		await expect(page().getByRole("button", { name: "Compose" })).toBeVisible();
 		await expect(page().getByRole("button", { name: "Search" })).toBeVisible();
 		await expect(page().getByRole("button", { name: "Menu" })).toBeVisible();
 	},
@@ -187,9 +184,7 @@ export const Phone: Story = {
 	globals: phone,
 	play: async () => {
 		await expect(await page().findByText("Q3 planning")).toBeVisible();
-		await expect(
-			page().getByRole("button", { name: "Compose new message" }),
-		).toBeVisible();
+		await expect(page().getByRole("button", { name: "Compose" })).toBeVisible();
 		await expect(page().queryByText("Starred")).toBeNull();
 	},
 };

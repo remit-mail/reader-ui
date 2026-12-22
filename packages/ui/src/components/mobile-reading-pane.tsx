@@ -140,49 +140,45 @@ export function MobileReadingPane({
 				)}
 			</header>
 
-				<div
-					ref={swipe.ref}
-					{...swipe.bind()}
-					className="flex-1 overflow-y-auto"
-				>
-					{/* Newest first, as on the wide pane. */}
-					{children ??
-						[...thread.messages].reverse().map((message) => {
-							const bind = (handler?: (id: string) => void) =>
-								handler ? () => handler(message.id) : undefined;
+			<div ref={swipe.ref} {...swipe.bind()} className="flex-1 overflow-y-auto">
+				{/* Newest first, as on the wide pane. */}
+				{children ??
+					[...thread.messages].reverse().map((message) => {
+						const bind = (handler?: (id: string) => void) =>
+							handler ? () => handler(message.id) : undefined;
 
-							if (!message.expanded) {
-								return (
-									<CollapsedMessage
-										key={message.id}
-										message={message}
-										onClick={bind(actions?.onToggleExpand)}
-									/>
-								);
-							}
-
+						if (!message.expanded) {
 							return (
-								<ExpandedMessage
+								<CollapsedMessage
 									key={message.id}
 									message={message}
-									warning={thread.warning}
-									onHeaderClick={bind(actions?.onToggleExpand)}
-									actionBar={
-										<MobileMessageActionBar
-											hasThread
-											onReply={bind(actions?.onReply)}
-											onReplyAll={bind(actions?.onReplyAll)}
-											onForward={bind(actions?.onForward)}
-											onToggleStar={bind(actions?.onToggleStar)}
-											onDelete={bind(actions?.onDelete)}
-											onToggleRead={bind(actions?.onToggleRead)}
-											moveSlot={actions?.moveSlot?.(message.id)}
-										/>
-									}
+									onClick={bind(actions?.onToggleExpand)}
 								/>
 							);
-						})}
-				</div>
+						}
+
+						return (
+							<ExpandedMessage
+								key={message.id}
+								message={message}
+								warning={thread.warning}
+								onHeaderClick={bind(actions?.onToggleExpand)}
+								actionBar={
+									<MobileMessageActionBar
+										hasThread
+										onReply={bind(actions?.onReply)}
+										onReplyAll={bind(actions?.onReplyAll)}
+										onForward={bind(actions?.onForward)}
+										onToggleStar={bind(actions?.onToggleStar)}
+										onDelete={bind(actions?.onDelete)}
+										onToggleRead={bind(actions?.onToggleRead)}
+										moveSlot={actions?.moveSlot?.(message.id)}
+									/>
+								}
+							/>
+						);
+					})}
+			</div>
 
 			{intelligence && !controlled && (
 				<SidePanel
