@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	billingSuggestion,
@@ -47,7 +47,7 @@ export const New: Story = {
 		await userEvent.keyboard("{Enter}");
 
 		const dialog = await screen.findByRole("dialog", { name: "New event" });
-		await expect(dialog).toBeVisible();
+		await waitFor(() => expect(dialog).toBeVisible());
 		const quickCreate = within(dialog);
 		await expect(
 			quickCreate.getByLabelText("Date", { exact: true }),
@@ -161,7 +161,7 @@ export const Task: Story = {
 		const popup = await screen.findByRole("dialog", {
 			name: "Send staffing numbers",
 		});
-		await expect(popup).toBeVisible();
+		await waitFor(() => expect(popup).toBeVisible());
 		await expect(within(popup).getByText("Northwind tasks")).toBeVisible();
 		await expect(
 			within(popup).getByText(

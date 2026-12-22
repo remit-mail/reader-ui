@@ -43,7 +43,7 @@ export const MovePicker: Story = {
 		});
 		await userEvent.click(trigger);
 		const filter = await page().findByLabelText("Filter folders");
-		await expect(filter).toBeVisible();
+		await waitFor(() => expect(filter).toBeVisible());
 		for (const folder of ["Archive", "Trash"]) {
 			await expect(
 				await page().findByRole("treeitem", { name: new RegExp(folder) }),
