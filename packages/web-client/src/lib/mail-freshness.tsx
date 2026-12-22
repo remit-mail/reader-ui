@@ -139,7 +139,7 @@ interface MailFreshnessProviderProps {
  * `RefreshButton` reads this context and stays lit until a refresh clears it.
  *
  * A tick that sees a folder take a new highest UID also invalidates that
- * folder's thread listing. It reorders nothing and asks the mail server for
+ * folder's thread listing and the open thread. It reorders nothing and asks the mail server for
  * nothing — the message is already on our side, so an open list showing it is a
  * cache read, not IMAP work. The dot is still the account-level signal.
  */
@@ -222,6 +222,10 @@ export function MailFreshnessProvider({
 				const grown = grownMailboxIds(previous, current);
 				if (grown.length > 0) {
 					invalidateThreadListQueries(queryClient, threadListCacheKeys(grown));
+					// The new mail may be a reply in the thread on screen.
+					void queryClient.invalidateQueries({
+						queryKey: [{ _id: "threadDetailOperationsListThreadMessages" }],
+					});
 				}
 			}
 

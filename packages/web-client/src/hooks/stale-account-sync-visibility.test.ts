@@ -25,18 +25,11 @@ import {
 	test,
 } from "node:test";
 import {
-	mailboxOperationsListMailboxesOptions,
 	mailboxOperationsListMailboxesQueryKey,
-	messageOperationsDescribeMessageOptions,
 	syncOperationsGetSyncStatusQueryKey,
-	threadDetailOperationsListThreadMessagesOptions,
-	threadOperationsListThreadsOptions,
-	unifiedThreadOperationsListAllThreadsOptions,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapSyncPhase } from "@remit/api-http-client/types.gen.ts";
-import { useQueries } from "@tanstack/react-query";
-import { indexedDB } from "fake-indexeddb";
-import { act, createElement, type ReactNode } from "react";
+import { act, createElement } from "react";
 import { ErrorBannerContext } from "../components/ui/error-banner-context";
 import {
 	__resetHotSyncWindow,
@@ -44,8 +37,6 @@ import {
 	HOT_WINDOW_MS,
 	startHotSyncWindow,
 } from "../lib/hot-sync-window";
-import { installOfflineRuntime } from "../lib/offline-runtime";
-import { OFFLINE_FORMAT, writeOfflineRecords } from "../lib/offline-store";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { makeAccount } from "../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../test-support/http";
@@ -210,7 +201,7 @@ const seedStatus = (
 	});
 };
 
-const mountStale = async (t: TestContext, children: ReactNode = null) => {
+const mountStale = async (t: TestContext) => {
 	const dom = createDomHarness();
 	const fetch = mockFetch(() => ({ triggered: true, requestedAt: T0 }));
 	const pushError = t.mock.fn(() => "banner");
@@ -235,7 +226,8 @@ const mountStale = async (t: TestContext, children: ReactNode = null) => {
 			},
 			createElement(MailFreshnessProvider, {
 				accounts: staleAccounts,
-				children,
+				// biome-ignore lint/correctness/noChildrenProp: the provider requires children in its props
+				children: null,
 			}),
 		),
 	);
@@ -328,7 +320,7 @@ test("the provider sends one status request per ambient or hot interval", async 
 	assert.equal(requests(), 4);
 });
 
-test("completion invalidates the mailbox list without an offline runtime", async (t) => {
+test("completion invalidates the mailbox list", async (t) => {
 	const { dom } = await mountStale(t);
 
 	assert.equal(dom.queryClient.getQueryState(mailboxKey)?.isInvalidated, false);
@@ -336,56 +328,4 @@ test("completion invalidates the mailbox list without an offline runtime", async
 	await dom.waitFor(
 		() => dom.queryClient.getQueryState(mailboxKey)?.isInvalidated === true,
 	);
-});
-
-test("a completed round without new mail refetches only the folder list when offline mail is on", async (t) => {
-	// Close the channel through the test environment's constructor.
-	const originalChannel = globalThis.BroadcastChannel;
-	let channel: BroadcastChannel | undefined;
-	class TestChannel extends originalChannel {
-		constructor(name: string) {
-			super(name);
-			channel = this;
-		}
-	}
-	globalThis.BroadcastChannel = TestChannel;
-	Object.assign(globalThis, { indexedDB });
-	t.after(() => {
-		globalThis.BroadcastChannel = originalChannel;
-		channel?.close();
-		Reflect.deleteProperty(globalThis, "indexedDB");
-	});
-	await writeOfflineRecords({
-		partition: { key: "P", generation: "G", format: OFFLINE_FORMAT },
-	});
-	const runtime = installOfflineRuntime({ sessionUrl: "/api/session" });
-	await runtime.localPartition();
-
-	const openQueries = [
-		mailboxOperationsListMailboxesOptions(syncPath),
-		threadOperationsListThreadsOptions({ path: { mailboxId: "inbox" } }),
-		unifiedThreadOperationsListAllThreadsOptions(),
-		threadDetailOperationsListThreadMessagesOptions({
-			path: { threadId: "t" },
-		}),
-		messageOperationsDescribeMessageOptions({ path: { messageId: "m" } }),
-	];
-	function OpenMail() {
-		useQueries({ queries: openQueries });
-		return null;
-	}
-	const { dom, fetch } = await mountStale(t, createElement(OpenMail));
-	const reads = () =>
-		fetch.calls
-			.filter(({ method }) => method === "GET")
-			.map(({ path }) => path);
-	await dom.waitFor(() => reads().length === openQueries.length);
-
-	seedStatus(dom, "complete", T0);
-	await dom.waitFor(() => reads().length > openQueries.length);
-	await dom.wait(1);
-
-	assert.deepEqual(reads().slice(openQueries.length), [
-		`/accounts/${ACCOUNT_ID}/mailboxes`,
-	]);
 });

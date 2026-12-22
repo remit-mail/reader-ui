@@ -292,7 +292,16 @@ const server = createServer(async (request, response) => {
 					syncPhase: "complete",
 					lastSyncAt: syncStamp,
 					syncRequestedAt: syncStamp,
-					mailboxes: [],
+					mailboxes: [
+						{
+							mailboxId: "inbox",
+							fullPath: "INBOX",
+							phase: "complete",
+							messagesTotal: 1,
+							messagesSynced: 1,
+							highWaterMarkUid: replyDelivered ? 2 : 1,
+						},
+					],
 				}),
 			);
 		} else if (
