@@ -4,6 +4,7 @@ import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	composeWorld,
 	INBOX,
+	LUNCH_SUBJECT,
 	messageUrl,
 } from "@/mocks/story-frame/compose-world";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
@@ -104,7 +105,7 @@ export const UndoOnThePhone: Story = {
 	args: { url: `/mail/${INBOX}` },
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	play: async () => {
-		for (const subject of ["Q3 planning", "Invoice #1042"]) {
+		for (const subject of ["Q3 planning", LUNCH_SUBJECT]) {
 			await userEvent.click(await page().findByText(subject));
 			await userEvent.click(
 				await page().findByRole("button", { name: "Move to Trash" }),
@@ -112,9 +113,7 @@ export const UndoOnThePhone: Story = {
 			const undo = await page().findByRole("button", { name: "Undo" });
 			const { bottom } = undo.getBoundingClientRect();
 			const bar = page().getByRole("navigation", { name: "Apps" });
-			await expect(bottom).toBeLessThanOrEqual(
-				bar.getBoundingClientRect().top,
-			);
+			await expect(bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().top);
 			await expect(page().getByText("Moved to Trash")).toBeVisible();
 		}
 		await userEvent.click(page().getByRole("button", { name: "Undo" }));
