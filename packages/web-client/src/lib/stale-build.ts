@@ -1,10 +1,6 @@
 import { APP_SHA } from "./app-info";
 import { canUpdate, registerUpdateBlocker } from "./pwa-update";
-import { sessionStore } from "./session-storage";
-
-export const STALE_BUILD_RELOAD_KEY_PREFIX = "remit.stale-build-reload:";
-
-type ReloadGuard = Pick<Storage, "getItem" | "setItem">;
+import { claimReload, type ReloadGuard, sessionStore } from "./session-storage";
 
 export interface StaleBuildPorts {
 	reload: () => void;
@@ -17,10 +13,8 @@ export const reloadOnceForChunkFailure = ({
 	guard,
 	commit,
 }: StaleBuildPorts): boolean => {
-	if (guard === null || !canUpdate()) return false;
-	const key = `${STALE_BUILD_RELOAD_KEY_PREFIX}${commit}`;
-	if (guard.getItem(key) !== null) return false;
-	guard.setItem(key, String(Date.now()));
+	if (guard === null || !canUpdate() || !claimReload(guard, commit))
+		return false;
 	reload();
 	return true;
 };

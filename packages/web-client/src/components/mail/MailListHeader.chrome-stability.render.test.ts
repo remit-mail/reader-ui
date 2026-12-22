@@ -9,8 +9,7 @@
  *
  * Driven through the real field and real keystrokes, in the real header, so
  * every assertion is about the object the body receives rather than the shape of
- * any one memo that fed it — `use-suggest-list.test.ts` is what pins the
- * combobox props the field itself reads.
+ * any one memo that fed it.
  */
 
 import assert from "node:assert/strict";
