@@ -310,7 +310,7 @@ function SelectionWizardSession({
 	accountId,
 	mailboxId,
 	mailboxLabel,
-	selection,
+	selection: tickedSelection,
 	selectionRestriction,
 	escalated: escalatedSelection,
 	escalatedProgress,
@@ -331,6 +331,10 @@ function SelectionWizardSession({
 	// lose the match its run screen is reporting on — and would offer a retry over
 	// the loaded rows instead of over the predicate.
 	const [escalated] = useState(() => escalatedSelection);
+	// The ticked rows, held for the walk. The rows a run filed leave the list, and
+	// the live selection with them. Reading it live adds the review step back to a
+	// delete that skipped it, so Done rewinds one entry past the list.
+	const [selection] = useState(() => tickedSelection);
 	const fromSearch = conversion !== undefined;
 	// The door the wizard is on. An escalated predicate is not one of them and is
 	// not held here: it is a property of the selection the list handed over, so
