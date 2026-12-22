@@ -1,11 +1,23 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import {
+	syncOperationsGetSyncStatusQueryKey,
+	threadDetailOperationsListThreadMessagesOptions,
+	unifiedThreadOperationsListAllThreadsOptions,
+} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapMailboxSyncProgress } from "@remit/api-http-client/types.gen.ts";
 import type { NavMailboxRole } from "@remit/ui";
+import { useQueries } from "@tanstack/react-query";
+import { act, createElement } from "react";
+import { createDomHarness } from "../test-support/dom";
+import { makeAccount } from "../test-support/fixtures";
+import { mockFetch } from "../test-support/http";
+import { MailContext, useMailContext } from "./mail-context";
 import {
 	grownMailboxIds,
 	hasGrown,
 	highWaterMarksFrom,
+	MailFreshnessProvider,
 } from "./mail-freshness.js";
 import type { ResultFolderIndex } from "./result-folder";
 
@@ -162,4 +174,63 @@ describe("grownMailboxIds", () => {
 		const marks = new Map([["mb-1", 100]]);
 		assert.deepEqual(grownMailboxIds(marks, new Map(marks)), []);
 	});
+});
+
+test("mail landing only in Sent refreshes the open thread once and no thread list", async (t) => {
+	const accounts = ["a", "b"].map((accountId) =>
+		makeAccount({ accountId, lastSyncAt: Date.now() }),
+	);
+	const resultFolderIndex = roles({ "sent-a": "sent", "sent-b": "sent" });
+	const http = mockFetch(() => ({ items: [] }));
+	const dom = createDomHarness();
+	t.after(() => {
+		dom.close();
+		http.restore();
+	});
+	const reportSentUid = (uid: number) =>
+		act(() => {
+			for (const { accountId } of accounts)
+				dom.queryClient.setQueryData(
+					syncOperationsGetSyncStatusQueryKey({ path: { accountId } }),
+					{
+						accountId,
+						syncPhase: "complete",
+						mailboxes: [mailbox(`sent-${accountId}`, uid, uid)],
+					},
+				);
+		});
+	function OpenThread() {
+		useQueries({
+			queries: [
+				threadDetailOperationsListThreadMessagesOptions({
+					path: { threadId: "t" },
+				}),
+				unifiedThreadOperationsListAllThreadsOptions(),
+			],
+		});
+		return null;
+	}
+	function Mail() {
+		return createElement(
+			MailContext.Provider,
+			{ value: { ...useMailContext(), resultFolderIndex } },
+			createElement(MailFreshnessProvider, {
+				accounts,
+				// biome-ignore lint/correctness/noChildrenProp: the provider requires children in its props
+				children: createElement(OpenThread),
+			}),
+		);
+	}
+	const reads = () =>
+		http.calls.filter(({ method }) => method === "GET").map(({ path }) => path);
+	reportSentUid(1);
+	dom.renderApp(createElement(Mail));
+	await dom.waitFor(() => reads().length === 2);
+	await dom.flush();
+
+	reportSentUid(2);
+	await dom.waitFor(() => reads().length > 2);
+	await dom.wait(10);
+
+	assert.deepEqual(reads().slice(2), ["/threads/t/messages"]);
 });

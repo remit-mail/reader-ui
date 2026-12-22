@@ -1,5 +1,4 @@
 import { Banner, Button, ConfirmDialog } from "@remit/ui";
-import type { QueryClient } from "@tanstack/react-query";
 import { type FC, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { OfflineChoice } from "./offline-choice";
@@ -8,19 +7,17 @@ import { isAppNavigation } from "./pwa-protocol";
 
 export const OfflineProvider = ({
 	runtime,
-	client,
 	gate: Gate,
 	children,
 }: {
 	runtime: OfflineRuntime;
-	client: QueryClient;
 	gate: FC<{ children: ReactNode }>;
 	children: ReactNode;
 }) => {
 	const [startupFailed, setStartupFailed] = useState(false);
 	useEffect(() => {
-		void runtime.start(client).catch(() => setStartupFailed(true));
-	}, [runtime, client]);
+		void runtime.start().catch(() => setStartupFailed(true));
+	}, [runtime]);
 	if (startupFailed)
 		return (
 			<OfflineStartupFailure
