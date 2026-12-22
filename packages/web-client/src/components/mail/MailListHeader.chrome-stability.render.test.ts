@@ -100,7 +100,7 @@ function Header() {
 			onSearchClearQuery: clear,
 			intelligenceOpen: false,
 			onToggleIntelligence: () => undefined,
-			onRaiseIntelligence: () => undefined,
+			onOpenIntelligence: () => undefined,
 		}),
 		[query, clear],
 	);

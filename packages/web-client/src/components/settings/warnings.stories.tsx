@@ -216,7 +216,7 @@ export const DotOnMail: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			await canvas.findByRole("button", { name: "Settings — Sync warnings" }),
+			await canvas.findByRole("link", { name: "Settings — Sync warnings" }),
 		).toBeVisible();
 	},
 };
@@ -226,7 +226,7 @@ export const NoDotOnMail: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			await canvas.findByRole("button", { name: "Settings" }),
+			await canvas.findByRole("link", { name: "Settings" }),
 		).toBeVisible();
 		await expect(canvas.queryByLabelText(/Sync warnings/)).toBeNull();
 	},

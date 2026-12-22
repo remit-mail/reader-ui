@@ -202,44 +202,6 @@ export const Paused: Story = {
 };
 
 /**
- * The same control on a surface with no room for a rail: a scrolling row of
- * chips at thumb size. It is laid out differently and it is not a popover —
- * turning a calendar off stays one press away from the grid.
- */
-export const AsAStrip: Story = {
-	render: () => {
-		const [visible, setVisible] = useState(new Set(calendars.map((c) => c.id)));
-		return (
-			<CalendarList
-				calendars={calendars}
-				layout="strip"
-				touch
-				visible={visible}
-				onToggle={(id) =>
-					setVisible((prev) => {
-						const next = new Set(prev);
-						if (!next.delete(id)) next.add(id);
-						return next;
-					})
-				}
-			/>
-		);
-	},
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(canvas.getAllByRole("checkbox")).toHaveLength(
-			calendars.length,
-		);
-		const onCall = canvas.getByRole("checkbox", { name: "On-call" });
-		await userEvent.click(canvas.getByText("On-call"));
-		await expect(onCall).not.toBeChecked();
-		await expect(
-			canvas.getByRole("checkbox", { name: "Northwind" }),
-		).toBeChecked();
-	},
-};
-
-/**
  * A subscribed calendar whose feed stopped answering. Its stored events stay
  * on the grid, and the reason sits under the row in words, because an icon
  * alone reads as decoration.

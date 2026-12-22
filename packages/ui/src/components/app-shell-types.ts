@@ -1,68 +1,11 @@
-import {
-	type ReactElement,
-	type ReactNode,
-	type RefObject,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import type { ReactElement, ReactNode } from "react";
 import type { ThreadCategory } from "../category-presentation.js";
 import type { TriageHandlers } from "../lib/keymap.js";
 import type { SelectionModifiers } from "../lib/use-selection.js";
 import type { AccountService } from "./account-service-choice.js";
 import type { ResultFolder } from "./folder-role.js";
-import type {
-	IntelligenceData,
-	SenderTrustLevel,
-} from "./intelligence-panel.js";
-import type { ListState } from "./message-list-state.js";
+import type { SenderTrustLevel } from "./intelligence-panel.js";
 import type { RowSettlement } from "./message-settlement.js";
-
-/** Pane-count thresholds, aligned to `desktop` and Tailwind `xl`. The whole shell reflows
- *  by its own width: a single responsive surface, not per-device variants.
- *    < 1024px (below `desktop`)     → list pane only        (phone + tablet portrait)
- *    1024–1279px (`desktop`)       → list + reading pane     (two-pane)
- *    ≥ 1280px (`xl`)               → + intelligence rail     (three-pane, when present)
- */
-export const READING_PANE_MIN_WIDTH = 1024;
-export const INTELLIGENCE_MIN_WIDTH = 1280;
-
-/** Which panes the shell shows at a given viewport width. Pure (no DOM) so the
- *  pane-count-by-width rule is testable. `intelligence` is gated additionally on
- *  there being intelligence data + an open thread at render time; this is the
- *  width ceiling only. */
-export interface PaneLayout {
-	nav: boolean;
-	reading: boolean;
-	intelligence: boolean;
-}
-
-/**
- * The single source of truth for the reflow rule:
- *   < readingPaneMinWidth → list alone (phone + tablet PORTRAIT) — no reading pane
- *   readingPaneMinWidth–intelligenceMinWidth → list + reading (tablet landscape / desktop)
- *   ≥ intelligenceMinWidth → + intelligence rail (widest)
- * The persistent nav pane shares the reading-pane boundary; below it the nav is
- * a slide-over, not a column.
- *
- * Both thresholds are configurable so a consumer can pass the desired pixel
- * values without forking the layout logic. The kit `AppShell` uses the
- * module-level defaults (1024 / 1280).
- */
-export function resolvePaneLayout(
-	width: number,
-	readingPaneMinWidth = READING_PANE_MIN_WIDTH,
-	intelligenceMinWidth = INTELLIGENCE_MIN_WIDTH,
-): PaneLayout {
-	const reading = width >= readingPaneMinWidth;
-	return {
-		nav: reading,
-		reading,
-		intelligence: width >= intelligenceMinWidth,
-	};
-}
-
-export type NarrowView = "list" | "message";
 
 /** Seeds the narrow touch list with a swipe-peeked row for stories / SSR, so it
  *  can render that state without a live gesture. */
@@ -121,40 +64,6 @@ export function keyboardWalksRows(
 		keyboard.handlers.focusNext !== undefined &&
 		keyboard.handlers.focusPrevious !== undefined
 	);
-}
-
-/**
- * Measures an element's OWN width via ResizeObserver — a container query, not a
- * viewport one. The shell reflows by the space it actually occupies (so it works
- * embedded at any width, not just full-screen), and the pane count is derived
- * from this with `resolvePaneLayout`. Returns [ref, width]; width is `null`
- * until the first measure (SSR / pre-mount), where the shell renders list-only.
- */
-export function useContainerWidth(
-	seed?: number,
-): [RefObject<HTMLDivElement | null>, number | null] {
-	const ref = useRef<HTMLDivElement | null>(null);
-	const [width, setWidth] = useState<number | null>(seed ?? null);
-	useEffect(() => {
-		const el = ref.current;
-		if (!el || typeof ResizeObserver === "undefined") return;
-		const observer = new ResizeObserver((entries) => {
-			const entry = entries[0];
-			if (entry) setWidth(entry.contentRect.width);
-		});
-		observer.observe(el);
-		// The content box, matching what the observer reports above: the shell
-		// root carries the device safe-area insets as padding and the panes are
-		// laid out in what is left, so the first synchronous measure and every
-		// later one have to be the same box.
-		const style = getComputedStyle(el);
-		const horizontalPadding =
-			Number.parseFloat(style.paddingLeft) +
-			Number.parseFloat(style.paddingRight);
-		setWidth(el.clientWidth - horizontalPadding);
-		return () => observer.disconnect();
-	}, []);
-	return [ref, width];
 }
 
 /**
@@ -353,75 +262,3 @@ export interface ThreadData {
 }
 
 export type Density = "comfortable" | "compact";
-
-export interface AppShellProps {
-	accounts: NavAccount[];
-	/**
-	 * Seed width (px) for the container-query reflow before the first
-	 * ResizeObserver measure. Lets SSR / tests render the correct pane count
-	 * without a live layout pass; once mounted, the observed own-width takes over.
-	 */
-	initialWidth?: number;
-	/** "inbox" or a mailbox id. */
-	selectedNavId: string;
-	inboxUnseen?: number;
-	listTitle: string;
-	listMeta?: string;
-	sections: ThreadSection[];
-	/**
-	 * Flat plain-mailbox list (no section labels, no chip bar) — the shape the
-	 * live `$mailboxId` MessageList renders. Defaults to labelled sections.
-	 */
-	flatList?: boolean;
-	/**
-	 * Drives the list pane's state. "ready" (default) renders rows; the other
-	 * states render the loading skeleton / empty / error surfaces in place of
-	 * the rows, mirroring the live MessageList.
-	 */
-	listState?: ListState;
-	/** Active search query — switches the empty state to its search variant. */
-	searchQuery?: string;
-	/**
-	 * Specific failure detail for the error state. Surfaced verbatim under the
-	 * generic headline so the failure is readable (ux.md fail-loud), not a bare
-	 * "something went wrong". Omit to fall back to the generic copy.
-	 */
-	errorMessage?: string;
-	/** Retry handler for the error state. */
-	onRetry?: () => void;
-	/** Report handler for the error state (the failure goes somewhere). */
-	onReportError?: () => void;
-	selectedThreadId?: string;
-	thread?: ThreadData;
-	/**
-	 * Seed for the narrow single-pane view (the list, or the dedicated message
-	 * view). Lets a story / SSR open straight to a thread without a click. Only
-	 * meaningful below the reading boundary; ignored once the reading pane fits.
-	 */
-	initialNarrowView?: NarrowView;
-	/**
-	 * Seed the narrow touch list with a swipe-peeked row, so a story / SSR can
-	 * show that triage state statically. Only meaningful below the reading
-	 * boundary; ignored once the reading pane fits or when the message view is
-	 * showing.
-	 */
-	initialTouchState?: TouchSeed;
-	/**
-	 * The list header, forwarded to `MessageListPane`'s `selectionBar` slot. The
-	 * caller mounts it for every state of the list: it names the view while
-	 * nothing is ticked and carries the count and the verbs from the first
-	 * ticked row.
-	 */
-	selectionBar?: ReactNode;
-	/** The list's selection, forwarded to `MessageListPane`. */
-	selection?: MessageListSelection;
-	/** The list's keyboard layer, forwarded to `MessageListPane`. */
-	keyboard?: MessageListKeyboard;
-	intelligence?: IntelligenceData;
-	/** Pane 4 visible. Defaults to true when intelligence is present. */
-	intelligenceOpen?: boolean;
-	density?: Density;
-	onSelectNav?: (id: string) => void;
-	onSelectThread?: (id: string) => void;
-	onToggleIntelligence?: () => void;
-}

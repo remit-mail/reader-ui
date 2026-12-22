@@ -299,7 +299,7 @@ function ScreenedOutVerdict({
 }
 
 /**
- * The intelligence rail's Spam check section: what the check concluded, the
+ * The message details' Spam check section: what the check concluded, the
  * score against the thresholds, and one sentence per reason. Why on the
  * banner focuses its heading by {@link SPAM_CHECK_HEADING_ID}.
  */

@@ -1,5 +1,5 @@
-import type { SpamVerdictLinkProps } from "@remit/ui";
-import { NavLink } from "./nav-link";
+import { cn, type SpamVerdictLinkProps } from "@remit/ui";
+import { inlineLink, NavLink } from "./nav-link";
 
 /** The Spam check section's links, as router navigations. */
 export function SpamVerdictLink({
@@ -9,7 +9,7 @@ export function SpamVerdictLink({
 }: SpamVerdictLinkProps) {
 	if (target.kind === "SpamSettings") {
 		return (
-			<NavLink to="/settings/spam" variant="inline" className={className}>
+			<NavLink to="/settings/spam" className={cn(inlineLink, className)}>
 				{children}
 			</NavLink>
 		);
@@ -19,8 +19,7 @@ export function SpamVerdictLink({
 			<NavLink
 				to="/settings/senders"
 				search={{ group: "neverSpam" }}
-				variant="inline"
-				className={className}
+				className={cn(inlineLink, className)}
 			>
 				{children}
 			</NavLink>
@@ -30,8 +29,7 @@ export function SpamVerdictLink({
 		<NavLink
 			to="/settings/filters"
 			search={{ filterId: target.filterId }}
-			variant="inline"
-			className={className}
+			className={cn(inlineLink, className)}
 		>
 			{children}
 		</NavLink>

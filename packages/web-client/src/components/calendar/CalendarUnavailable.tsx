@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { CalendarsResult } from "../../hooks/calendar";
-import { NavLink } from "../../routing";
+import { inlineLink, NavLink } from "../../routing";
 
 /**
  * Whether there is a calendar an answer can write to. Declining and muting
@@ -36,7 +36,7 @@ export function calendarUnavailable(
 					href={reportHref}
 					target="_blank"
 					rel="noreferrer"
-					className="font-medium text-primary hover:underline"
+					className={inlineLink}
 				>
 					Report an issue
 				</a>
@@ -45,10 +45,7 @@ export function calendarUnavailable(
 	return (
 		<>
 			You have no calendar yet, so there is nowhere to add this.{" "}
-			<NavLink
-				to="/settings/calendars"
-				className="font-medium text-primary hover:underline"
-			>
+			<NavLink to="/settings/calendars" className={inlineLink}>
 				Create a calendar
 			</NavLink>
 		</>

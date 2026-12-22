@@ -19,7 +19,7 @@ import { MoveToTrigger } from "./MoveToTrigger";
  * and in every selection state (#52). The mail verbs stay pressable with no
  * thread open — a press is a no-op that surfaces a one-line inline explanation
  * (`doc/rules/ux.md`). The intelligence toggle greys out instead, because it
- * has nothing to explain: it opens a rail, and there is no rail to open.
+ * has nothing to explain: no message is open.
  */
 export interface MessageToolbarProps {
 	hasThread: boolean;
@@ -31,10 +31,8 @@ export interface MessageToolbarProps {
 	messageId?: string;
 	intelligenceOpen: boolean;
 	/**
-	 * Whether pressing the intelligence toggle would open anything: the view has
-	 * an intelligence surface at this width — the rail, or the drawer where the
-	 * rail does not fit — and a thread is selected. The button renders either
-	 * way, disabled when false, never absent (#52).
+	 * Whether pressing the intelligence toggle would open anything: a thread is
+	 * selected. The button renders either way, disabled when false (#52).
 	 */
 	canToggleIntelligence: boolean;
 	onToggleIntelligence: () => void;

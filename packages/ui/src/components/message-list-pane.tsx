@@ -5,14 +5,16 @@ import { defaultKeyboardHints, keyboardHintsFor } from "../lib/keymap.js";
 import { LIST_ROW_SELECTOR, useRovingFocus } from "../lib/roving-focus.js";
 import { deriveIsMultiSelectMode, modifiersOf } from "../lib/use-selection.js";
 import {
-	type AppShellProps,
+	type Density,
 	keyboardWalksRows,
 	type MessageListKeyboard,
 	type MessageListSelection,
+	type ThreadSection,
 	type TouchSeed,
 } from "./app-shell-types.js";
 import { KeyboardHintBar } from "./keyboard-hint-bar.js";
 import {
+	type ListState,
 	MessageListEmpty,
 	MessageListError,
 	type MessageListFilter,
@@ -58,21 +60,23 @@ export function MessageListPane({
 	paneOverlay,
 	listBody,
 	hideHeader = false,
-}: Pick<
-	AppShellProps,
-	| "listTitle"
-	| "listMeta"
-	| "sections"
-	| "flatList"
-	| "listState"
-	| "searchQuery"
-	| "errorMessage"
-	| "onRetry"
-	| "onReportError"
-	| "selectedThreadId"
-	| "density"
-	| "onSelectThread"
-> & {
+}: {
+	listTitle: string;
+	listMeta?: string;
+	sections: ThreadSection[];
+	/** One list without section labels, as a mailbox shows it. */
+	flatList?: boolean;
+	/** Which surface stands in for the rows: they are loading, empty or failed. */
+	listState?: ListState;
+	/** The active search, which switches the empty state to its search variant. */
+	searchQuery?: string;
+	/** What failed, shown word for word under the headline. */
+	errorMessage?: string;
+	onRetry?: () => void;
+	onReportError?: () => void;
+	selectedThreadId?: string;
+	density?: Density;
+	onSelectThread?: (id: string) => void;
 	/**
 	 * The active category filter, when the caller has one. Without it the empty
 	 * state cannot know it is filtered, and a narrowed list renders the plain
@@ -240,11 +244,11 @@ export function MessageListPane({
 				keyboard?.ref(element);
 			}}
 			tabIndex={walksRows ? -1 : undefined}
-			className="relative flex h-full w-full flex-col bg-card outline-none"
+			className="relative flex h-full w-full flex-col outline-none"
 		>
 			{selectionBar ??
 				(hideHeader ? null : (
-					<header className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
+					<header className="flex h-10 shrink-0 items-center gap-2 px-4">
 						{onOpenNav && (
 							<Button
 								variant="ghost"
