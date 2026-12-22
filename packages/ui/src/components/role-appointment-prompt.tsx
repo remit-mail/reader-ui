@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { LoaderCircle } from "../icons.js";
 import type { FolderTreeNode } from "../lib/folder-tree.js";
-import { Banner } from "./banner.js";
+import { FailureAlert } from "./failure-alert.js";
 import {
 	FolderTreePicker,
 	type FolderTreePickerProps,
@@ -290,9 +290,7 @@ export const RoleAppointmentPrompt = ({
 			<div className="flex flex-col gap-3 px-6 pb-3">
 				{accountEmail && <p className="text-xs text-faint">{accountEmail}</p>}
 				{phase.kind === "appoint-failed" && (
-					<Banner tone="danger" variant="soft">
-						{phase.message}
-					</Banner>
+					<FailureAlert title={phase.message} />
 				)}
 				<p className="text-sm">{copy.pickerPrompt}</p>
 			</div>

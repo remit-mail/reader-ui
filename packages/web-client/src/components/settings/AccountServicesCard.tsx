@@ -2,7 +2,7 @@ import {
 	type AccountService,
 	type AccountServiceIntent,
 	AccountServiceToggles,
-	Banner,
+	FailureAlert,
 } from "@remit/ui";
 import {
 	buildBugReportContext,
@@ -61,20 +61,11 @@ export function AccountServicesCard({
 				onRequestChange={onRequestChange}
 			/>
 			{refusal && (
-				<Banner tone="danger" variant="soft">
-					<p className="font-medium">{refusalTitle(refusal)}</p>
-					<p className="mt-0.5 break-words text-muted-foreground">
-						{refusal.message}
-					</p>
-					<a
-						href={reportHref(refusal)}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="mt-1 inline-block font-medium text-primary hover:underline"
-					>
-						Report an issue
-					</a>
-				</Banner>
+				<FailureAlert
+					title={refusalTitle(refusal)}
+					error={refusal.message}
+					reportHref={reportHref(refusal)}
+				/>
 			)}
 		</section>
 	);

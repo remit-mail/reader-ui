@@ -10,13 +10,15 @@ import type {
 	RemitImapStepUpAction,
 } from "@remit/api-http-client/types.gen.ts";
 import {
-	Banner,
-	Button,
+	Alert,
+	AlertDescription,
 	DropdownMenuItem,
 	DropdownMenuSeparator,
+	FailureAlert,
 	OverflowMenu,
+	Skeleton,
 } from "@remit/ui";
-import { Ellipsis } from "@remit/ui/icons";
+import { Ellipsis, Info } from "@remit/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { usePeople } from "../../../hooks/usePeople";
@@ -25,7 +27,6 @@ import {
 	peopleFailureReason,
 	peopleReportHref,
 } from "../../../lib/people";
-import { ReportLink } from "../ReportLink";
 import { ResetLink } from "./ResetLink";
 
 interface ActionFailure {
@@ -49,15 +50,14 @@ function ActionFailedBanner({ failure }: { failure: ActionFailure }) {
 	}, []);
 
 	return (
-		<div ref={ref} tabIndex={-1} className="outline-none">
-			<Banner tone="danger">
-				<p className="font-medium">{failure.title}</p>
-				<p className="mt-1 text-muted-foreground">{failure.reason}</p>
-				<p className="mt-1">
-					<ReportLink href={peopleReportHref(failure.title, failure.error)} />
-				</p>
-			</Banner>
-		</div>
+		<FailureAlert
+			ref={ref}
+			tabIndex={-1}
+			className="outline-none"
+			title={failure.title}
+			error={failure.reason}
+			reportHref={peopleReportHref(failure.title, failure.error)}
+		/>
 	);
 }
 
@@ -257,37 +257,28 @@ export function PeoplePanel() {
 
 	if (people.isPending) {
 		return (
-			// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on a loading skeleton is what assistive tech has to go on
-			<div
-				className="h-24 animate-pulse rounded-md border border-border bg-card"
-				aria-busy="true"
-				aria-label="Loading people"
-			/>
+			<Skeleton className="h-24" aria-busy="true" aria-label="Loading people" />
 		);
 	}
 
 	if (people.unavailable) {
-		return <Banner tone="info">{peopleFailureReason(people.error)}</Banner>;
+		return (
+			<Alert role="status">
+				<Info aria-hidden="true" />
+				<AlertDescription>{peopleFailureReason(people.error)}</AlertDescription>
+			</Alert>
+		);
 	}
 
 	if (people.isError) {
 		return (
-			<Banner tone="danger">
-				<p className="font-medium">{LIST_FAILED}.</p>
-				<p className="mt-1 text-muted-foreground">
-					{peopleFailureReason(people.error)}
-				</p>
-				<p className="mt-2 flex items-center gap-3">
-					<Button
-						variant="secondary"
-						size="sm"
-						onClick={() => void people.refetch()}
-					>
-						Try again
-					</Button>
-					<ReportLink href={peopleReportHref(LIST_FAILED, people.error)} />
-				</p>
-			</Banner>
+			<FailureAlert
+				title={`${LIST_FAILED}.`}
+				error={peopleFailureReason(people.error)}
+				onRetry={() => void people.refetch()}
+				retryLabel="Try again"
+				reportHref={peopleReportHref(LIST_FAILED, people.error)}
+			/>
 		);
 	}
 

@@ -6,8 +6,9 @@ import type { ThreadData, ThreadMessageData } from "./app-shell-types.js";
 import { IntelligenceToggle } from "./intelligence-toggle.js";
 import { MailActionToolbar } from "./mail-action-toolbar.js";
 import { MessageBodyRegion, MessageBodyView } from "./message-body-view.js";
-import { ReadingPaneEmpty } from "./reading-pane-empty.js";
+import { NoThreadSelected } from "./no-thread-selected.js";
 import { SenderAvatar } from "./sender-avatar.js";
+import { Alert, AlertDescription, AlertTitle } from "./ui/alert.js";
 
 /* ------------------------------------------------------------------ */
 /* Pane 3: threaded reading pane                                      */
@@ -231,16 +232,16 @@ export function ExpandedMessage({
 			</div>
 
 			{warning && (
-				<div className="mt-3 flex items-start gap-3 rounded-md tint [--c:var(--fabric-bad)] p-3">
-					<ShieldAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
-					<div className="text-dense text-foreground">
-						<span className="font-semibold text-destructive">Caution: </span>
+				<Alert variant="destructive" className="mt-3">
+					<ShieldAlert aria-hidden="true" />
+					<AlertTitle>Caution</AlertTitle>
+					<AlertDescription>
 						{warning}{" "}
-						<button type="button" className="text-primary underline">
+						<button type="button" className="underline underline-offset-3">
 							Why?
 						</button>
-					</div>
-				</div>
+					</AlertDescription>
+				</Alert>
 			)}
 
 			{actionBar && <div className="mt-3 -mx-2 desktop:-mx-4">{actionBar}</div>}
@@ -332,7 +333,7 @@ export function ReadingPane({
 			/>
 
 			{!thread ? (
-				<ReadingPaneEmpty />
+				<NoThreadSelected />
 			) : (
 				<div className="flex-1 overflow-y-auto">
 					{/* subject lives with the content, Apple Mail-style: once per

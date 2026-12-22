@@ -37,6 +37,7 @@ import type {
 	NavMailboxNote,
 	NavMailboxRole,
 } from "./app-shell-types.js";
+import { FailureAlert } from "./failure-alert.js";
 
 /* ------------------------------------------------------------------ */
 /* Pane 1: navigation sidebar                                         */
@@ -447,29 +448,11 @@ function AccountNav({
 					)}
 
 					{status === "error" && (
-						<div
-							role="alert"
-							className="mx-2 my-1 flex items-start gap-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] px-2 py-1.5 text-dense"
-						>
-							<CircleAlert
-								className="mt-0.5 size-4 shrink-0 text-destructive"
-								aria-hidden="true"
-							/>
-							<div className="min-w-0 flex-1">
-								<p className="font-medium text-destructive">
-									Couldn't load mailboxes
-								</p>
-							</div>
-							{account.onRetry && (
-								<button
-									type="button"
-									onClick={account.onRetry}
-									className="shrink-0 text-dense font-medium text-primary hover:underline"
-								>
-									Retry
-								</button>
-							)}
-						</div>
+						<FailureAlert
+							className="mx-2 my-1 w-auto"
+							title="Couldn't load mailboxes"
+							onRetry={account.onRetry}
+						/>
 					)}
 
 					{isEmpty && (

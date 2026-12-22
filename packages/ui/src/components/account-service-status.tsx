@@ -1,8 +1,8 @@
 import { CirclePause } from "../icons.js";
-import { cn } from "../lib/cn.js";
 import type { AccountService } from "./account-service-choice.js";
-import { Banner } from "./banner.js";
 import { Badge } from "./reui/badge.js";
+import { Alert, AlertDescription } from "./ui/alert.js";
+import { Button } from "./ui/button.js";
 
 /**
  * How every surface names a service an account has switched off. One wording,
@@ -73,17 +73,21 @@ export function AccountServiceOffNotice({
 	className,
 }: AccountServiceOffNoticeProps) {
 	return (
-		<Banner tone="info" variant="soft" className={cn("text-xs", className)}>
-			<span>{ACCOUNT_SERVICE_OFF_MESSAGE[service]}</span>
-			{onEnable && (
-				<button
-					type="button"
-					onClick={onEnable}
-					className="ml-1 font-medium text-primary underline"
-				>
-					{service === "Mail" ? "Turn mail back on" : "Turn calendar back on"}
-				</button>
-			)}
-		</Banner>
+		<Alert role="status" className={className}>
+			<CirclePause aria-hidden="true" />
+			<AlertDescription>
+				<div>{ACCOUNT_SERVICE_OFF_MESSAGE[service]}</div>
+				{onEnable && (
+					<Button
+						size="sm"
+						variant="secondary"
+						className="mt-2"
+						onClick={onEnable}
+					>
+						{service === "Mail" ? "Turn mail back on" : "Turn calendar back on"}
+					</Button>
+				)}
+			</AlertDescription>
+		</Alert>
 	);
 }

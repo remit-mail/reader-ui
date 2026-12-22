@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ApiError } from "../../lib/api";
-import { bannerWayOut } from "./error-banner-context";
+import { bannerReportHref } from "./error-banner-context";
 
 const issueBody = (href: string): string =>
 	new URL(href).searchParams.get("body") ?? "";
@@ -9,46 +9,37 @@ const issueBody = (href: string): string =>
 const issueTitle = (href: string): string =>
 	new URL(href).searchParams.get("title") ?? "";
 
-describe("bannerWayOut — no failure banner is a dead end", () => {
+describe("bannerReportHref — no failure banner is a dead end", () => {
 	it("offers a prefilled report on a failure the user cannot act on", () => {
 		// The spam report that failed on test.remit.email offered nothing but
 		// Dismiss: no reason, no fix, no way to report it.
-		const action = bannerWayOut({
+		const href = bannerReportHref({
 			title: "Couldn't report this message as spam",
 			detail: "This message could not be processed.",
 			error: new ApiError("This message could not be processed.", 422),
 		});
 
-		assert.ok(action?.kind === "link");
-		assert.equal(action.label, "Report an issue");
+		assert.ok(href);
 		assert.ok(
-			action.href.startsWith(
-				"https://github.com/remit-mail/reader/issues/new?",
-			),
+			href.startsWith("https://github.com/remit-mail/reader/issues/new?"),
 		);
-		assert.match(
-			issueTitle(action.href),
-			/Couldn't report this message as spam/,
-		);
-		assert.match(
-			issueBody(action.href),
-			/Couldn't report this message as spam/,
-		);
+		assert.match(issueTitle(href), /Couldn't report this message as spam/);
+		assert.match(issueBody(href), /Couldn't report this message as spam/);
 	});
 
 	it("carries the stack of the error that caused the banner", () => {
 		const error = new Error("Connection reset by peer");
-		const action = bannerWayOut({
+		const href = bannerReportHref({
 			title: "Couldn't move this message",
 			error,
 		});
 
-		assert.ok(action?.kind === "link");
-		assert.match(issueBody(action.href), /Stacktrace/);
+		assert.ok(href);
+		assert.match(issueBody(href), /Stacktrace/);
 	});
 
-	it("keeps an action the call site already chose", () => {
-		const action = bannerWayOut({
+	it("leaves the way out to the call site that chose one", () => {
+		const href = bannerReportHref({
 			title: "Spellcheck stopped",
 			action: {
 				kind: "link",
@@ -57,20 +48,16 @@ describe("bannerWayOut — no failure banner is a dead end", () => {
 			},
 		});
 
-		assert.deepEqual(action, {
-			kind: "link",
-			label: "Report this",
-			href: "https://example.invalid/report",
-		});
+		assert.equal(href, undefined);
 	});
 
 	it("offers none on a warning or a statement of fact", () => {
 		assert.equal(
-			bannerWayOut({ severity: "warning", title: "Draft saved locally" }),
+			bannerReportHref({ severity: "warning", title: "Draft saved locally" }),
 			undefined,
 		);
 		assert.equal(
-			bannerWayOut({ severity: "info", title: "Sync finished" }),
+			bannerReportHref({ severity: "info", title: "Sync finished" }),
 			undefined,
 		);
 	});
