@@ -33,7 +33,7 @@ const render = (props: Partial<AccountServiceChoiceProps> = {}): string =>
 describe("AccountServiceChoice", () => {
 	it("ticks the services it is given and leaves the rest clear", () => {
 		const html = render({ selected: ["Calendar"] });
-		assert.equal(html.match(/checked=""/g)?.length, 1);
+		assert.equal(html.match(/aria-checked="true"/g)?.length, 1);
 	});
 
 	it("renders nothing for a provider that only syncs mail", () => {
@@ -75,9 +75,7 @@ describe("AccountServiceChoice", () => {
 			);
 		});
 
-		const boxes = container.querySelectorAll<HTMLInputElement>(
-			'input[type="checkbox"]',
-		);
+		const boxes = container.querySelectorAll<HTMLElement>('[role="checkbox"]');
 		act(() => {
 			boxes[1]?.click();
 		});
@@ -111,9 +109,7 @@ describe("AccountServiceChoice", () => {
 		});
 
 		act(() => {
-			container
-				.querySelector<HTMLInputElement>('input[type="checkbox"]')
-				?.click();
+			container.querySelector<HTMLElement>('[role="checkbox"]')?.click();
 		});
 
 		assert.deepEqual(changes, [["Mail", "Calendar"]]);

@@ -34,8 +34,10 @@ export interface DomHarness {
 	byLabel: (label: string) => HTMLElement;
 	byText: (selector: string, text: string) => HTMLElement;
 	click: (element: Element) => void;
-	/** Pick an option by value and let React see the change. */
-	select: (element: Element, value: string) => void;
+	/** Open a select and pick the option that reads `label`. */
+	select: (element: Element, label: string) => void;
+	/** What a select shows as picked: the option's label, or its placeholder. */
+	selected: (element: Element) => string;
 	dispatch: (target: EventTarget, event: Event) => void;
 	type: (element: Element, value: string) => void;
 	flush: () => Promise<void>;
@@ -167,16 +169,16 @@ export const createDomHarness = (options: DomOptions = {}): DomHarness => {
 				);
 			});
 		},
-		select: (element, value) => {
-			act(() => {
-				const node = element as HTMLSelectElement;
-				Object.getOwnPropertyDescriptor(
-					HTMLSelectElement.prototype,
-					"value",
-				)?.set?.call(node, value);
-				node.dispatchEvent(new Event("change", { bubbles: true }));
-			});
+		select: (element, label) => {
+			harness.click(element);
+			const option = [
+				...document.querySelectorAll<HTMLElement>('[role="option"]'),
+			].find((node) => node.textContent === label);
+			if (!option) throw new Error(`no option reading "${label}"`);
+			act(() => option.click());
 		},
+		selected: (element) =>
+			element.querySelector('[data-slot="select-value"]')?.textContent ?? "",
 		dispatch: (target, event) => {
 			act(() => {
 				target.dispatchEvent(event);

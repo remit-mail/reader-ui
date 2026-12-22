@@ -1,4 +1,9 @@
-import { FieldLabel } from "@remit/ui";
+import {
+	Field as FabricField,
+	FieldDescription,
+	FieldError,
+	FieldLabel,
+} from "@remit/ui";
 import type { ReactNode } from "react";
 
 export function Field({
@@ -15,20 +20,12 @@ export function Field({
 	children: ReactNode;
 }) {
 	return (
-		<div>
+		<FabricField data-invalid={error !== undefined}>
 			<FieldLabel htmlFor={id}>{label}</FieldLabel>
 			{children}
-			{error && (
-				<p id={`${id}-error`} className="mt-1 text-xs text-destructive">
-					{error}
-				</p>
-			)}
-			{hint && (
-				<p id={`${id}-hint`} className="mt-1 text-xs text-faint">
-					{hint}
-				</p>
-			)}
-		</div>
+			{error && <FieldError id={`${id}-error`}>{error}</FieldError>}
+			{hint && <FieldDescription id={`${id}-hint`}>{hint}</FieldDescription>}
+		</FabricField>
 	);
 }
 

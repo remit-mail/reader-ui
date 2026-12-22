@@ -8,13 +8,21 @@ import {
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	Button,
+	Checkbox,
 	ComposeLanguageSetting,
 	cn,
+	Field,
+	FieldDescription,
+	FieldError,
+	FieldGroup,
+	FieldLabel,
 	Input,
 	PasswordInput,
-	Select,
+	type ServerSecurity,
+	ServerSecuritySelect,
 	SidePanel,
 	securityToApi,
+	Textarea,
 } from "@remit/ui";
 import { Check, LoaderCircle, X } from "@remit/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -25,10 +33,10 @@ import { useComposeLanguages } from "../../hooks/useComposeLanguages";
 import { useSignature } from "../../hooks/useSignature";
 import {
 	getPresetById,
-	PROVIDER_PRESETS,
 	type ProviderPreset,
 } from "../../lib/provider-presets.js";
 import { invalidateSidebar } from "../../lib/sidebar";
+import { ProviderSelect } from "../ProviderSelect";
 import {
 	appendAppPasswordHint,
 	computeSmtpAutoFill,
@@ -63,6 +71,11 @@ export const deriveUseDifferentSmtpCreds = (
 	const smtpUsername = account.smtpUsername?.trim();
 	if (!smtpUsername) return false;
 	return smtpUsername !== account.username;
+};
+
+const securityOf = (tls?: boolean, startTls?: boolean): ServerSecurity => {
+	if (tls) return "tls";
+	return startTls ? "starttls" : "none";
 };
 
 const accountFormSchema = z.object({
@@ -351,7 +364,7 @@ export const AccountFormPanel = ({
 		}
 	}, [signatureText, signature.plainText, setSignature]);
 
-	const handleSecurityChange = (type: "tls" | "starttls" | "none") => {
+	const handleSecurityChange = (type: ServerSecurity) => {
 		const { tls, startTls } = securityToApi(type);
 		form.setValue("imapTls", tls);
 		form.setValue("imapStartTls", startTls);
@@ -361,7 +374,7 @@ export const AccountFormPanel = ({
 		if (isDefaultPort) form.setValue("imapPort", type === "tls" ? 993 : 143);
 	};
 
-	const handleSmtpSecurityChange = (type: "tls" | "starttls" | "none") => {
+	const handleSmtpSecurityChange = (type: ServerSecurity) => {
 		const { tls, startTls } = securityToApi(type);
 		form.setValue("smtpTls", tls);
 		form.setValue("smtpStartTls", startTls);
@@ -416,6 +429,30 @@ export const AccountFormPanel = ({
 		presetHint,
 	);
 
+	const signatureSection = (
+		<section>
+			<h3 className="text-xs font-semibold text-faint uppercase tracking-wider mb-3">
+				Signature
+			</h3>
+			<Field>
+				<FieldLabel htmlFor="email-signature">Email Signature</FieldLabel>
+				<Textarea
+					id="email-signature"
+					value={signatureText}
+					onChange={(e) => setSignatureText(e.target.value)}
+					onBlur={handleSignatureBlur}
+					rows={5}
+					placeholder="Enter your email signature..."
+				/>
+				<FieldDescription>
+					{isSignatureSaving
+						? "Saving signature..."
+						: "This signature will be appended to new emails."}
+				</FieldDescription>
+			</Field>
+		</section>
+	);
+
 	const isOAuthAccount = account ? isOAuthMicrosoftAccount(account) : false;
 
 	// OAuth Microsoft accounts: show a read-only summary panel instead of
@@ -437,7 +474,7 @@ export const AccountFormPanel = ({
 						<h3 className="text-xs font-semibold text-faint uppercase tracking-wider mb-3">
 							Microsoft 365 Account
 						</h3>
-						<div className="space-y-3">
+						<FieldGroup>
 							<div className="rounded-md border border-border bg-muted px-3 py-2.5 text-dense text-muted-foreground">
 								<span className="block text-xs font-medium uppercase tracking-wider text-faint mb-1">
 									Email
@@ -456,40 +493,10 @@ export const AccountFormPanel = ({
 								Server settings are managed automatically for Microsoft 365
 								accounts. To update credentials, use the Reconnect button.
 							</p>
-						</div>
+						</FieldGroup>
 					</section>
-					{isEditing && (
-						<section>
-							<h3 className="text-xs font-semibold text-faint uppercase tracking-wider mb-3">
-								Signature
-							</h3>
-							<div className="space-y-3">
-								<div>
-									<label
-										htmlFor="email-sig-view"
-										className="text-dense font-medium mb-1.5 block"
-									>
-										Email Signature
-									</label>
-									<textarea
-										id="email-sig-view"
-										value={signatureText}
-										onChange={(e) => setSignatureText(e.target.value)}
-										onBlur={handleSignatureBlur}
-										rows={5}
-										className="w-full px-3 py-2 border border-border rounded-md bg-muted text-dense text-foreground placeholder:text-faint focus-within:border-input focus-within:ring-2 focus-within:ring-ring/30 transition-colors resize-y outline-none"
-										placeholder="Enter your email signature..."
-									/>
-									<p className="text-xs text-muted-foreground mt-1">
-										{isSignatureSaving
-											? "Saving signature..."
-											: "This signature will be appended to new emails."}
-									</p>
-								</div>
-							</div>
-						</section>
-					)}
-					{isEditing && languagesSection}
+					{signatureSection}
+					{languagesSection}
 				</div>
 			</SidePanel>
 		);
@@ -517,98 +524,62 @@ export const AccountFormPanel = ({
 					<h3 className="text-xs font-semibold text-faint uppercase tracking-wider mb-3">
 						Account Information
 					</h3>
-					<div className="space-y-3">
-						<div>
-							<label
-								htmlFor="account-provider"
-								className="text-dense font-medium mb-1.5 block"
-							>
-								Provider
-							</label>
-							<Select
+					<FieldGroup>
+						<Field>
+							<FieldLabel htmlFor="account-provider">Provider</FieldLabel>
+							<ProviderSelect
 								id="account-provider"
 								value={presetId}
-								onChange={(e) => handlePresetChange(e.target.value)}
-							>
-								<option value="">Custom / other</option>
-								{PROVIDER_PRESETS.map((preset) => (
-									<option key={preset.id} value={preset.id}>
-										{preset.label}
-									</option>
-								))}
-							</Select>
-							<p className="text-xs text-muted-foreground mt-1">
+								onChange={handlePresetChange}
+							/>
+							<FieldDescription>
 								Pick your email provider to fill in server settings
 								automatically, or choose Custom to enter them by hand.
-							</p>
-						</div>
-						<div>
-							<label
-								htmlFor="account-email"
-								className="text-dense font-medium mb-1.5 block"
-							>
-								Email Address
-							</label>
+							</FieldDescription>
+						</Field>
+						<Field data-invalid={!!form.formState.errors.email}>
+							<FieldLabel htmlFor="account-email">Email Address</FieldLabel>
 							<Input
 								id="account-email"
 								{...form.register("email")}
+								aria-invalid={!!form.formState.errors.email}
 								placeholder="alice@example.com"
 							/>
-							{form.formState.errors.email && (
-								<p className="text-dense text-destructive mt-1">
-									{form.formState.errors.email.message}
-								</p>
-							)}
-						</div>
-						<div>
-							<label
-								htmlFor="account-displayName"
-								className="text-dense font-medium mb-1.5 block"
-							>
+							<FieldError errors={[form.formState.errors.email]} />
+						</Field>
+						<Field>
+							<FieldLabel htmlFor="account-displayName">
 								Display name (optional)
-							</label>
+							</FieldLabel>
 							<Input
 								id="account-displayName"
 								{...form.register("displayName")}
 								placeholder="Alice"
 							/>
-							<p className="text-xs text-muted-foreground mt-1">
+							<FieldDescription>
 								What to call this account in Remit. Leave blank to use a name
 								derived from the address.
-							</p>
-						</div>
-						<div>
-							<label
-								htmlFor="account-username"
-								className="text-dense font-medium mb-1.5 block"
-							>
-								Username
-							</label>
+							</FieldDescription>
+						</Field>
+						<Field>
+							<FieldLabel htmlFor="account-username">Username</FieldLabel>
 							<Input
 								id="account-username"
 								{...form.register("username")}
 								placeholder="Same as email if empty"
 							/>
-						</div>
-						<div>
-							<label
-								htmlFor="account-password"
-								className="text-dense font-medium mb-1.5 block"
-							>
-								Password
-							</label>
+						</Field>
+						<Field data-invalid={!!form.formState.errors.password}>
+							<FieldLabel htmlFor="account-password">Password</FieldLabel>
 							<PasswordInput
 								id="account-password"
 								{...form.register("password")}
+								aria-invalid={!!form.formState.errors.password}
 								placeholder={isEditing ? "Leave empty to keep current" : ""}
 							/>
-							{form.formState.errors.password && (
-								<p className="text-dense text-destructive mt-1">
-									{form.formState.errors.password.message}
-								</p>
-							)}
+							<FieldError errors={[form.formState.errors.password]} />
 							{selectedPreset && (
-								<p className="text-xs text-muted-foreground mt-1">
+								<FieldDescription>
 									{selectedPreset.passwordHelp.text}{" "}
 									<a
 										href={selectedPreset.passwordHelp.url}
@@ -618,10 +589,10 @@ export const AccountFormPanel = ({
 									>
 										Get an app password
 									</a>
-								</p>
+								</FieldDescription>
 							)}
-						</div>
-					</div>
+						</Field>
+					</FieldGroup>
 				</section>
 
 				{/* IMAP Settings */}
@@ -646,79 +617,40 @@ export const AccountFormPanel = ({
 							locked. Choose Advanced to edit them by hand.
 						</p>
 					)}
-					<div className="space-y-3">
-						<div>
-							<label
-								htmlFor="imap-host"
-								className="text-dense font-medium mb-1.5 block"
-							>
-								Server
-							</label>
+					<FieldGroup>
+						<Field data-invalid={!!form.formState.errors.imapHost}>
+							<FieldLabel htmlFor="imap-host">Server</FieldLabel>
 							<Input
 								id="imap-host"
 								{...form.register("imapHost")}
+								aria-invalid={!!form.formState.errors.imapHost}
 								readOnly={serversLocked}
 								placeholder="imap.example.com"
 							/>
-							{form.formState.errors.imapHost && (
-								<p className="text-dense text-destructive mt-1">
-									{form.formState.errors.imapHost.message}
-								</p>
-							)}
-						</div>
+							<FieldError errors={[form.formState.errors.imapHost]} />
+						</Field>
 						<div className="grid grid-cols-2 gap-3">
-							<div>
-								<label
-									htmlFor="imap-port"
-									className="text-dense font-medium mb-1.5 block"
-								>
-									Port
-								</label>
+							<Field>
+								<FieldLabel htmlFor="imap-port">Port</FieldLabel>
 								<Input
 									id="imap-port"
 									{...form.register("imapPort")}
 									readOnly={serversLocked}
 									type="number"
 								/>
-							</div>
-							<div>
-								<span className="text-dense font-medium mb-1.5 block">
-									Security
-								</span>
-								<div className="space-y-1.5 mt-2">
-									<label className="flex items-center gap-2 text-dense">
-										<input
-											type="radio"
-											disabled={serversLocked}
-											checked={form.watch("imapTls")}
-											onChange={() => handleSecurityChange("tls")}
-										/>
-										TLS (Port 993)
-									</label>
-									<label className="flex items-center gap-2 text-dense">
-										<input
-											type="radio"
-											disabled={serversLocked}
-											checked={
-												!form.watch("imapTls") && form.watch("imapStartTls")
-											}
-											onChange={() => handleSecurityChange("starttls")}
-										/>
-										STARTTLS (Port 143)
-									</label>
-									<label className="flex items-center gap-2 text-dense">
-										<input
-											type="radio"
-											disabled={serversLocked}
-											checked={
-												!form.watch("imapTls") && !form.watch("imapStartTls")
-											}
-											onChange={() => handleSecurityChange("none")}
-										/>
-										None (Unencrypted)
-									</label>
-								</div>
-							</div>
+							</Field>
+							<Field>
+								<FieldLabel htmlFor="imap-security">Security</FieldLabel>
+								<ServerSecuritySelect
+									id="imap-security"
+									disabled={serversLocked}
+									value={securityOf(
+										form.watch("imapTls"),
+										form.watch("imapStartTls"),
+									)}
+									onChange={handleSecurityChange}
+								/>
+							</Field>
 						</div>
 						<Button
 							type="button"
@@ -749,7 +681,7 @@ export const AccountFormPanel = ({
 								{testMutation.data.imapSuccess ? "IMAP Connected" : imapError}
 							</div>
 						)}
-					</div>
+					</FieldGroup>
 				</section>
 
 				{/* SMTP Settings */}
@@ -769,109 +701,67 @@ export const AccountFormPanel = ({
 							</button>
 						)}
 					</div>
-					<div className="space-y-3">
-						<div>
-							<label
-								htmlFor="smtp-host"
-								className="text-dense font-medium mb-1.5 block"
-							>
-								Server
-							</label>
+					<FieldGroup>
+						<Field>
+							<FieldLabel htmlFor="smtp-host">Server</FieldLabel>
 							<Input
 								id="smtp-host"
 								{...form.register("smtpHost")}
 								readOnly={serversLocked}
 								placeholder="smtp.example.com"
 							/>
-						</div>
+						</Field>
 						<div className="grid grid-cols-2 gap-3">
-							<div>
-								<label
-									htmlFor="smtp-port"
-									className="text-dense font-medium mb-1.5 block"
-								>
-									Port
-								</label>
+							<Field>
+								<FieldLabel htmlFor="smtp-port">Port</FieldLabel>
 								<Input
 									id="smtp-port"
 									{...form.register("smtpPort")}
 									readOnly={serversLocked}
 									type="number"
 								/>
-							</div>
-							<div>
-								<span className="text-dense font-medium mb-1.5 block">
-									Security
-								</span>
-								<div className="space-y-1.5 mt-2">
-									<label className="flex items-center gap-2 text-dense">
-										<input
-											type="radio"
-											disabled={serversLocked}
-											checked={form.watch("smtpTls") === true}
-											onChange={() => handleSmtpSecurityChange("tls")}
-										/>
-										TLS (Port 465)
-									</label>
-									<label className="flex items-center gap-2 text-dense">
-										<input
-											type="radio"
-											disabled={serversLocked}
-											checked={
-												!form.watch("smtpTls") &&
-												form.watch("smtpStartTls") === true
-											}
-											onChange={() => handleSmtpSecurityChange("starttls")}
-										/>
-										STARTTLS (Port 587)
-									</label>
-									<label className="flex items-center gap-2 text-dense">
-										<input
-											type="radio"
-											disabled={serversLocked}
-											checked={
-												!form.watch("smtpTls") && !form.watch("smtpStartTls")
-											}
-											onChange={() => handleSmtpSecurityChange("none")}
-										/>
-										None (Unencrypted)
-									</label>
-								</div>
-							</div>
+							</Field>
+							<Field>
+								<FieldLabel htmlFor="smtp-security">Security</FieldLabel>
+								<ServerSecuritySelect
+									id="smtp-security"
+									disabled={serversLocked}
+									value={securityOf(
+										form.watch("smtpTls"),
+										form.watch("smtpStartTls"),
+									)}
+									onChange={handleSmtpSecurityChange}
+								/>
+							</Field>
 						</div>
-						<label className="flex items-center gap-2 text-dense">
-							<input
-								type="checkbox"
-								{...form.register("useDifferentSmtpCreds")}
+						<Field orientation="horizontal">
+							<Checkbox
+								id="smtp-different-credentials"
+								checked={form.watch("useDifferentSmtpCreds")}
+								onCheckedChange={(checked) =>
+									form.setValue("useDifferentSmtpCreds", checked)
+								}
 							/>
-							Use different credentials for SMTP
-						</label>
+							<FieldLabel htmlFor="smtp-different-credentials">
+								Use different credentials for SMTP
+							</FieldLabel>
+						</Field>
 						{form.watch("useDifferentSmtpCreds") && (
 							<>
-								<div>
-									<label
-										htmlFor="smtp-username"
-										className="text-dense font-medium mb-1.5 block"
-									>
-										SMTP Username
-									</label>
+								<Field>
+									<FieldLabel htmlFor="smtp-username">SMTP Username</FieldLabel>
 									<Input
 										id="smtp-username"
 										{...form.register("smtpUsername")}
 									/>
-								</div>
-								<div>
-									<label
-										htmlFor="smtp-password"
-										className="text-dense font-medium mb-1.5 block"
-									>
-										SMTP Password
-									</label>
+								</Field>
+								<Field>
+									<FieldLabel htmlFor="smtp-password">SMTP Password</FieldLabel>
 									<PasswordInput
 										id="smtp-password"
 										{...form.register("smtpPassword")}
 									/>
-								</div>
+								</Field>
 							</>
 						)}
 						<Button
@@ -903,40 +793,10 @@ export const AccountFormPanel = ({
 								{testMutation.data.smtpSuccess ? "SMTP Connected" : smtpError}
 							</div>
 						)}
-					</div>
+					</FieldGroup>
 				</section>
 
-				{isEditing && (
-					<section>
-						<h3 className="text-xs font-semibold text-faint uppercase tracking-wider mb-3">
-							Signature
-						</h3>
-						<div className="space-y-3">
-							<div>
-								<label
-									htmlFor="email-sig-edit"
-									className="text-dense font-medium mb-1.5 block"
-								>
-									Email Signature
-								</label>
-								<textarea
-									id="email-sig-edit"
-									value={signatureText}
-									onChange={(e) => setSignatureText(e.target.value)}
-									onBlur={handleSignatureBlur}
-									rows={5}
-									className="w-full px-3 py-2 border border-border rounded-md bg-muted text-dense text-foreground placeholder:text-faint focus-within:border-input focus-within:ring-2 focus-within:ring-ring/30 transition-colors resize-y outline-none"
-									placeholder="Enter your email signature..."
-								/>
-								<p className="text-xs text-muted-foreground mt-1">
-									{isSignatureSaving
-										? "Saving signature..."
-										: "This signature will be appended to new emails."}
-								</p>
-							</div>
-						</div>
-					</section>
-				)}
+				{isEditing && signatureSection}
 				{isEditing && languagesSection}
 			</form>
 		</SidePanel>
