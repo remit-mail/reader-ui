@@ -3,19 +3,16 @@ import {
 	CalendarCancellationsSent,
 	type CalendarFailure,
 	CalendarFailureBlock,
-	CalendarGrid,
 	CalendarInvitationsNotSent,
-	CalendarScreenToolbar,
 	type CalendarSlotPick,
-	CalendarTimeGrid,
+	CalendarView,
+	CalendarViewContent,
 	type CalendarViewId,
-	CalendarYear,
-	calendarRangeTitle,
+	CalendarViewToolbar,
 	clickRange,
 	type Density,
 	datesFrom,
-	type GridDraft,
-	initialFocus,
+	heldRange,
 	isoWeek,
 	NewEventSquare,
 	SidePanel,
@@ -23,17 +20,16 @@ import {
 	TabsList,
 	TabsTrigger,
 	weekStart,
-	zonedMoment,
 } from "@remit/ui";
 import { LoaderCircle } from "@remit/ui/icons";
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import {
 	calendarInstanceId,
 	deviceTimeZone,
+	useAgendaFreeTime,
 	useCalendarTaskWrites,
 	useSendsFollowUp,
 } from "../../hooks/calendar";
-import { drawnRange } from "../../hooks/calendar/draft-session";
 import { useDraftSession } from "../../hooks/calendar/useDraftSession";
 import { useCalendarData } from "../../hooks/useCalendarData";
 import { useCalendarSidePane } from "../../hooks/useCalendarSidePane";
@@ -44,7 +40,6 @@ import {
 } from "../../lib/calendar-density";
 import { calendarEventReportHref } from "../../lib/calendar-report";
 import {
-	calendarViewMountsAgenda,
 	isoDate,
 	shownCalendarView,
 	stepCalendarDate,
@@ -58,7 +53,6 @@ import {
 	useOpenCalendarEvent,
 	useOpenCalendarTask,
 } from "../../routing";
-import { AgendaView } from "./AgendaView";
 import { CalendarLoadFailed } from "./CalendarLoadFailed";
 import { CALENDAR_SIDE_PANE_ID, CalendarNavPane } from "./CalendarNavPane";
 import { CalendarQuickCreate } from "./CalendarQuickCreate";
@@ -88,7 +82,6 @@ export interface CalendarScreenProps {
  */
 export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	const { view, date, calendarIds } = useCalendarAddress();
-	const drawsGrid = !calendarViewMountsAgenda(view);
 	const {
 		events: storedEvents,
 		calendars,
@@ -100,7 +93,9 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		instanceOf,
 		tasks,
 		storedTasks,
-	} = useCalendarData({ view, date, calendarIds, enabled: drawsGrid });
+	} = useCalendarData({ view, date, calendarIds });
+	const listed = view === "agenda";
+	const freeTime = useAgendaFreeTime(date, storedEvents, listed);
 	const { updateTask } = useCalendarTaskWrites();
 	const [taskFailure, setTaskFailure] = useState<CalendarFailure | undefined>();
 	const toggleTask = useCallback(
@@ -212,47 +207,23 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		}),
 		[session, dispatch, requestClose, carriedFocus, focusSaved, trackSends],
 	);
-	const drawn = drawnRange(session);
-	const gridDraft: GridDraft | undefined = drawn
-		? {
-				range: drawn,
-				title: session.mode === "idle" ? "" : session.draft.title,
-				tone:
-					session.mode === "sidebar" && !session.dragging
-						? "draft"
-						: "selection",
-				warning: session.mode === "quick" && session.status === "failed",
-				handles: session.mode === "sidebar",
-			}
-		: undefined;
-	const now = new Date().toISOString();
+	const draft = useMemo(
+		() =>
+			session.mode === "idle"
+				? undefined
+				: {
+						range: session.draft.range,
+						title: session.draft.title,
+						unsaved: session.mode === "quick" && session.status === "failed",
+					},
+		[session],
+	);
 	const shown = shownCalendarView(view, isPhone);
-	const pickSlot = (slot: CalendarSlotPick) =>
-		dispatch({ type: "new-event", range: slot });
-	const yearCounts = useMemo(() => {
-		const counts: Record<string, number> = {};
-		if (shown !== "year") return counts;
-		const zone = deviceTimeZone();
-		for (const event of events) {
-			const day = event.allDay
-				? event.start.slice(0, 10)
-				: zonedMoment(event.start, zone).date;
-			counts[day] = (counts[day] ?? 0) + 1;
-		}
-		for (const task of tasks) {
-			const day = task.allDay
-				? task.due.slice(0, 10)
-				: zonedMoment(task.due, zone).date;
-			counts[day] = (counts[day] ?? 0) + 1;
-		}
-		return counts;
-	}, [events, tasks, shown]);
-	const timeGridDays =
-		shown === "day"
-			? [date]
-			: shown === "week"
-				? datesFrom(weekStart(date), 7)
-				: undefined;
+	const pickRange = useCallback(
+		(range: CalendarSlotPick) =>
+			takeGesture({ type: "range", range: isPhone ? heldRange(range) : range }),
+		[takeGesture, isPhone],
+	);
 	const selectedEventId = openedEvent
 		? calendarInstanceId(
 				openedEvent.calendarObjectId,
@@ -261,105 +232,83 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		: "";
 	const newEventRef = useRef<HTMLButtonElement>(null);
 	const newEvent = useCallback(() => {
-		const today = isoDate(new Date());
-		const minutes = new Date().getHours() * 60;
-		const days = timeGridDays ?? [date];
-		const slot = initialFocus(days, today, minutes);
+		const now = new Date();
+		const today = isoDate(now);
+		const days = shown === "week" ? datesFrom(weekStart(date), 7) : [date];
+		const day = days.includes(today) ? today : days[0];
 		setOrigin(
 			document.activeElement instanceof HTMLElement
 				? document.activeElement
 				: newEventRef.current,
 		);
 		if (openedEvent) closeToView();
-		dispatch({ type: "new-event", range: clickRange(slot.date, slot.minute) });
-	}, [timeGridDays, date, openedEvent, closeToView, setOrigin, dispatch]);
+		dispatch({
+			type: "new-event",
+			range: clickRange(day, now.getHours() * 60),
+		});
+	}, [shown, date, openedEvent, closeToView, setOrigin, dispatch]);
 	const weekNumber =
 		shown === "week" || shown === "day"
 			? isoWeek(shown === "week" ? weekStart(date) : date)
 			: undefined;
 
-	const body = calendarViewMountsAgenda(view) ? (
-		<AgendaView density={density} onPickSlot={pickSlot} />
-	) : error !== undefined && error !== null ? (
+	const readError = error ?? freeTime.error;
+	const body = readError ? (
 		<CalendarLoadFailed
 			title={FAILED_TITLE[view]}
-			error={error}
-			onRetry={retry}
+			error={readError}
+			onRetry={() => {
+				retry();
+				freeTime.refetch();
+			}}
 		/>
-	) : isLoading ? (
+	) : isLoading || freeTime.isLoading ? (
 		<div
 			role="status"
 			aria-label="Loading the calendar"
-			className="flex h-full items-center justify-center bg-card"
+			className="flex h-full items-center justify-center"
 		>
-			<LoaderCircle className="size-6 animate-spin text-faint" />
+			<LoaderCircle className="size-6 animate-spin text-muted-foreground" />
 		</div>
-	) : shown === "year" ? (
-		<CalendarYear
-			date={date}
-			today={isoDate(new Date())}
-			counts={yearCounts}
-			onPickDay={zoomToDay}
-		/>
-	) : timeGridDays ? (
-		<CalendarTimeGrid
-			days={timeGridDays}
-			events={events}
-			colorByCalendarId={colorByCalendarId}
-			density={density}
-			timeZone={deviceTimeZone()}
-			now={now}
-			selectedEventId={selectedEventId}
-			draft={gridDraft}
-			onGesture={takeGesture}
-			onSelectEvent={selectEvent}
-			onOpenDay={zoomToDay}
-			touch={isPhone}
-			canMove={moves.canMove}
-			onMoveEvent={moves.onMoveEvent}
-			tasks={tasks}
-			selectedTaskId={openedTask ?? ""}
-			onSelectTask={openTask}
-			onToggleTask={toggleTask}
-		/>
 	) : (
-		<CalendarGrid
-			date={date}
-			events={events}
-			colorByCalendarId={colorByCalendarId}
-			density={density}
-			selectedEventId={selectedEventId}
-			timeZone={deviceTimeZone()}
-			now={now}
-			onSelectEvent={selectEvent}
-			onPickSlot={pickSlot}
-			dayHref={dayHref}
-			onZoomDay={zoomToDay}
-			canMove={moves.canMove}
-			onMoveEvent={moves.onMoveEvent}
-			tasks={tasks}
-			onSelectTask={openTask}
-		/>
+		<CalendarViewContent />
 	);
 
 	return (
 		<CalendarSessionContext.Provider value={sessionValue}>
-			<div className="flex h-full min-h-0 flex-col bg-card text-foreground">
-				<CalendarScreenToolbar
-					view={shown}
-					views={isPhone ? PHONE_VIEWS : undefined}
-					title={
-						isPhone && shown === "day"
-							? new Intl.DateTimeFormat(undefined, {
-									weekday: "short",
-									day: "numeric",
-									month: "short",
-									timeZone: "UTC",
-								}).format(new Date(`${date}T00:00:00Z`))
-							: calendarRangeTitle(shown, date)
-					}
+			<CalendarView
+				className="isolate h-full bg-background text-foreground"
+				view={shown}
+				views={isPhone ? PHONE_VIEWS : undefined}
+				date={date}
+				timeZone={deviceTimeZone()}
+				density={density}
+				events={events}
+				tasks={tasks}
+				free={freeTime.free}
+				draft={listed ? undefined : draft}
+				colorByCalendarId={colorByCalendarId}
+				selectedId={openedTask ?? selectedEventId}
+				canMove={moves.canMove}
+				onMoveEvent={moves.onMoveEvent}
+				onSelectEvent={selectEvent}
+				onSelectTask={openTask}
+				onToggleTask={toggleTask}
+				onClickSlot={(range) =>
+					// A tap on a phone's hour grid picks nothing, since a finger
+					// lands there to scroll. A day in the month is a target.
+					takeGesture({
+						type: isPhone && shown === "month" ? "range" : "click",
+						range,
+					})
+				}
+				onPickRange={pickRange}
+				onOpenDay={zoomToDay}
+				onChangeView={goToView}
+				dayHref={dayHref}
+			>
+				<CalendarViewToolbar
 					weekNumber={weekNumber}
-					onChangeView={goToView}
 					onPrev={() => goToDate(stepCalendarDate(date, shown, -1))}
 					onNext={() => goToDate(stepCalendarDate(date, shown, 1))}
 					onToday={goToToday}
@@ -370,7 +319,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 						onToggle: sidePane.toggle,
 					}}
 					trailing={
-						shown === "week" || shown === "day" ? (
+						!isPhone && (shown === "week" || shown === "day") ? (
 							<Tabs value={density} onValueChange={changeDensity}>
 								<TabsList aria-label="Calendar density">
 									<TabsTrigger value="comfortable">Detail</TabsTrigger>
@@ -470,7 +419,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 						</aside>
 					)}
 				</div>
-			</div>
+			</CalendarView>
 			{moves.prompt}
 			{isPhone && (
 				<SidePanel

@@ -116,7 +116,7 @@ export function isoAtInZone(
  * An instant written again as the wall time it reads as on a zone's clock.
  *
  * The listing serves each occurrence on its collection's clock, and the grid,
- * the strip and the form all read the digits. Drawing those digits as they came
+ * the agenda and the form all read the digits. Drawing those digits as they came
  * puts a Tokyo calendar's 08:00 at 08:00 in New York; re-reading the instant on
  * the device's clock is what puts it at 18:00 the evening before.
  */
@@ -164,12 +164,8 @@ function bounds(view: CalendarViewId, date: string): [string, string] {
 /**
  * The window a view over a day covers.
  *
- * The week is the unit every surface reads in. A grid asks for the one week it
- * draws; the strip holds many days and asks for each of their weeks
- * (`weekWindowsOver`), because a single read may not cover more than a year and
- * a range that grows as the reader scrolls would eventually become one. Both
- * therefore key on the same entries, so dropping into the grid and coming back
- * out to the strip fetches nothing either of them already holds.
+ * The agenda reads the week of each of its days (`agendaWindows`), so it keys on
+ * the same entries as the week view.
  */
 export function calendarWindow(
 	view: CalendarViewId,

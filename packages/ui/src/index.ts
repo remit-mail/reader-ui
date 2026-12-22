@@ -43,16 +43,6 @@ export {
 	type EnvelopeAddress,
 } from "./components/address-display.js";
 export { AddressTag, type AddressTagProps } from "./components/address-tag.js";
-export {
-	type AgendaDensity,
-	AgendaFlow,
-	type AgendaFlowProps,
-	type AgendaScrollTarget,
-} from "./components/agenda-flow.js";
-export {
-	NextUpCard,
-	type NextUpCardProps,
-} from "./components/agenda-panels.js";
 export { AppChrome, type AppChromeProps } from "./components/app-chrome.js";
 export {
 	AppPasswordHint,
@@ -163,10 +153,6 @@ export {
 	type CalendarFailureNoteProps,
 } from "./components/calendar-failure-note.js";
 export {
-	CalendarGrid,
-	type CalendarGridProps,
-} from "./components/calendar-grid.js";
-export {
 	type CalendarAnswer,
 	CalendarCancellationsSent,
 	type CalendarCancellationsSentProps,
@@ -208,10 +194,6 @@ export {
 	type QuickTaskFields,
 } from "./components/calendar-quick-create.js";
 export {
-	CalendarScreenToolbar,
-	type CalendarScreenToolbarProps,
-} from "./components/calendar-screen-toolbar.js";
-export {
 	CalendarSheet,
 	type CalendarSheetProps,
 } from "./components/calendar-sheet.js";
@@ -236,17 +218,9 @@ export {
 	type CalendarTaskPopupCardProps,
 } from "./components/calendar-task-popup.js";
 export {
-	CalendarTimeGrid,
-	type CalendarTimeGridProps,
-	describeRange,
-	type GridDraft,
-	type GridGesture,
-} from "./components/calendar-time-grid.js";
-export {
 	type CalendarAttendee,
 	type CalendarClash,
 	type CalendarColorId,
-	type CalendarDay,
 	type CalendarDescriptor,
 	type CalendarEventData,
 	type CalendarInvite,
@@ -266,9 +240,14 @@ export {
 	type ZoneOptions,
 } from "./components/calendar-types.js";
 export {
-	CalendarYear,
-	type CalendarYearProps,
-} from "./components/calendar-year.js";
+	CalendarView,
+	CalendarViewContent,
+	type CalendarViewProps,
+	CalendarViewToolbar,
+	type CalendarViewToolbarProps,
+	calendarChip,
+	DRAFT_CHIP,
+} from "./components/calendar-view.js";
 export {
 	type CheckAgainFailure,
 	type CheckAgainOutcome,
@@ -570,7 +549,6 @@ export {
 	messageSettlementCopy,
 	type RowSettlement,
 } from "./components/message-settlement.js";
-export { MiniMonth, type MiniMonthProps } from "./components/mini-month.js";
 export {
 	type MobileMessageAction,
 	MobileMessageActionBar,
@@ -921,6 +899,7 @@ export {
 export { TimeZoneCombobox } from "./components/time-zone-combobox.js";
 export { TouchListBody } from "./components/touch-list.js";
 export { Button, buttonVariants } from "./components/ui/button.js";
+export { Calendar } from "./components/ui/calendar.js";
 export {
 	Card,
 	CardContent,
@@ -993,16 +972,10 @@ export {
 	sanitizeQuotedHtml,
 } from "./lib/adopted-html.js";
 export {
-	type AgendaRow,
 	addDays,
 	type BusySpan,
-	buildAgendaRows,
-	buildCalendarDay,
-	busyMinutesOf,
-	busySpansOn,
 	type ClashOptions,
 	clashesWith,
-	conflictsOf,
 	DAY_END_MINUTE,
 	DAY_START_MINUTE,
 	datesBetween,
@@ -1010,24 +983,12 @@ export {
 	FREE_MINUTES,
 	type FreeStretch,
 	formatMinute,
-	formatRunLabel,
-	formatShortDay,
 	formatSpan,
 	freeStretchesFromSpans,
-	freeStretchesOn,
-	groupOverlapping,
-	isClearDay,
-	isEmptyDay,
 	lastDayOf,
 	mergeBusySpans,
-	minuteOfDay,
-	monthLabel,
-	type NextUp,
-	readNextUp,
 	type WallSpan,
 	wallSpanOn,
-	weekdayLongLabel,
-	weekdayShortLabel,
 } from "./lib/agenda-time.js";
 export {
 	DEFAULT_ATTACHMENT_FILENAME,
@@ -1038,30 +999,18 @@ export {
 	type CalendarColorClasses,
 	calendarColorClasses,
 } from "./lib/calendar-color.js";
+export type { CalendarDraft } from "./lib/calendar-entries.js";
 export {
 	type CalendarEventShell,
 	calendarEventBodyClasses,
 } from "./lib/calendar-event-shell.js";
+export { calendarLocale } from "./lib/calendar-locale.js";
 export {
-	calendarRangeTitle,
+	AGENDA_DAYS,
 	datesFrom,
 	weekStart,
 } from "./lib/calendar-range.js";
-export {
-	allDayRange,
-	CLICK_THRESHOLD_PX,
-	clickRange,
-	clockAt,
-	DRAFT_MINUTES,
-	isDraggedSelection,
-	minutesOf,
-	pointPick,
-	rangeMinutes,
-	rangePick,
-	SNAP_MINUTES,
-	slotRange,
-	timedRange,
-} from "./lib/calendar-slot-pick.js";
+export { clickRange, heldRange } from "./lib/calendar-slot-pick.js";
 export {
 	buildCidResolver,
 	type CidResolvableBodyPart,
@@ -1116,7 +1065,6 @@ export {
 	isFocusable,
 	isSelectable,
 } from "./lib/folder-tree-focus.js";
-export { type GridSlot, initialFocus } from "./lib/grid-keyboard.js";
 export {
 	type GuestEntry,
 	invalidGuest,
@@ -1159,7 +1107,6 @@ export {
 	DESKTOP_MIN_WIDTH,
 } from "./lib/layout-breakpoints.js";
 export { mergeProps } from "./lib/merge-props.js";
-export { miniMonthWeeks, shiftMonth } from "./lib/mini-month.js";
 export {
 	type OverlayAnswers,
 	type OverlayScopeOptions,
@@ -1222,7 +1169,6 @@ export {
 	type ServerSecurity,
 	securityToApi,
 } from "./lib/server-security.js";
-export { zonedMoment } from "./lib/time-grid-layout.js";
 export { type ListCursor, useListCursor } from "./lib/use-list-cursor.js";
 export {
 	type ListKeyboard,

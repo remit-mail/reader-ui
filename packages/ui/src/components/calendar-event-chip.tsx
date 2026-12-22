@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { calendarEventBodyClasses } from "../lib/calendar-event-shell.js";
 import { cn } from "../lib/cn.js";
-import type { Density } from "./app-shell-types.js";
 import { CalendarEventChipContent } from "./calendar-event-chip-content.js";
 import type {
 	CalendarColorId,
@@ -19,7 +18,6 @@ export interface CalendarEventChipProps {
 	 * `column` is the block that fills its slot in a time grid.
 	 */
 	layout: "row" | "column";
-	density: Density;
 	rsvp: RsvpState;
 	status: "confirmed" | "tentative";
 	/** Carries the mail mark that says this event has a thread behind it. */
@@ -41,23 +39,16 @@ export interface CalendarEventChipProps {
 }
 
 /**
- * One event, wherever an event is ours to render: the agenda, a day column of
- * our own, a picker, the phone list. The calendar's hue is the only colour it
- * carries; the RSVP and the zone ride on shape and mark instead, so a declined
- * event in a green calendar still reads as green and as declined.
- *
- * `CalendarGrid` is the one surface that does not render this component — its
- * engine builds the event's element itself. It draws the same event out of the
- * same two pieces: `calendarEventBodyClasses` for the box and
- * `CalendarEventChipContent` for what is written in it. What cannot cross is
- * the element, and with it `aria-pressed` and the leading slot.
+ * One event outside the calendar's own views, such as beside a mail. The
+ * calendar's hue is the only colour it carries; the RSVP and the zone ride on
+ * shape and mark instead, so a declined event in a green calendar still reads as
+ * green and as declined.
  */
 export function CalendarEventChip({
 	title,
 	timeText,
 	color,
 	layout,
-	density,
 	rsvp,
 	status,
 	hasThread,
@@ -89,7 +80,6 @@ export function CalendarEventChip({
 					calendarEventBodyClasses({
 						color,
 						layout,
-						density,
 						rsvp,
 						status,
 						selected,

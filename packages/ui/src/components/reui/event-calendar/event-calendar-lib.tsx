@@ -11,12 +11,13 @@ import type {
 import { TZDate } from "@date-fns/tz"
 import {
   addDays,
+  addMinutes,
   addMonths,
   addWeeks,
   addYears,
   differenceInCalendarDays,
-  differenceInMinutes,
   format,
+  set,
   startOfDay,
   startOfMonth,
   startOfWeek,
@@ -43,13 +44,42 @@ function getDayKey(date: Date, timeZone: string): string {
   return format(toZoned(date, timeZone), "yyyy-MM-dd")
 }
 
-/** Day length in minutes; 1380/1500 on DST transition days - never assume 1440. */
-function getDayTotalMinutes(dayStart: Date, timeZone: string): number {
-  const next = zonedStartOfDay(
-    addDays(toZoned(dayStart, timeZone), 1),
-    timeZone
-  )
-  return differenceInMinutes(next, dayStart)
+const DAY_MINUTES = 24 * 60
+
+/**
+ * What the clock reads at an instant, in minutes from a day's midnight. The time
+ * grid is a clock face: an event at 10:00 sits on the 10:00 line on the days the
+ * clocks change too, which are 23 or 25 hours long.
+ */
+function toDayMinutes(at: Date, dayStart: Date, timeZone: string): number {
+  const zoned = toZoned(at, timeZone)
+  const days = differenceInCalendarDays(zoned, toZoned(dayStart, timeZone))
+  return days * DAY_MINUTES + zoned.getHours() * 60 + zoned.getMinutes()
+}
+
+/** The instant the clock reads so many minutes from a day's midnight. */
+function fromDayMinutes(
+  minutes: number,
+  dayStart: Date,
+  timeZone: string
+): Date {
+  const days = Math.floor(minutes / DAY_MINUTES)
+  return set(addDays(toZoned(dayStart, timeZone), days), {
+    hours: 0,
+    minutes: minutes - days * DAY_MINUTES,
+  })
+}
+
+/** A stretch of the grid as instants. The hour a spring day skips keeps its length. */
+function rangeFromDayMinutes(
+  from: number,
+  to: number,
+  dayStart: Date,
+  timeZone: string
+): { start: Date; end: Date } {
+  const start = fromDayMinutes(from, dayStart, timeZone)
+  const end = fromDayMinutes(to, dayStart, timeZone)
+  return { start, end: end > start ? end : addMinutes(start, to - from) }
 }
 
 function snapMinutes(minutes: number, snap: number): number {
@@ -216,12 +246,12 @@ function segmentOccurrence<TData>(
         continuesAfter: !isEnd,
         startMin: occurrence.allDay
           ? undefined
-          : differenceInMinutes(segStart, cursor),
+          : toDayMinutes(segStart, cursor, timeZone),
         endMin: occurrence.allDay
           ? undefined
           : Math.max(
-              differenceInMinutes(segEnd, cursor),
-              differenceInMinutes(segStart, cursor)
+              toDayMinutes(segEnd, cursor, timeZone),
+              toDayMinutes(segStart, cursor, timeZone)
             ),
       })
     }
@@ -648,24 +678,27 @@ function resolveOffDay(
 }
 
 export {
+  DAY_MINUTES,
+  fromDayMinutes,
   buildEventIndex,
   defaultEventOrder,
   eventsOverlap,
   flattenResources,
   getDayKey,
-  getDayTotalMinutes,
   getRangeKey,
   getViewDateRange,
   isBarOccurrence,
   MIN_PACK_SLOT,
   packTimedSegments,
   packWeekRowLanes,
+  rangeFromDayMinutes,
   rangesIntersect,
   resolveOffDay,
   segmentOccurrence,
   snapMinutes,
   spansMultipleDays,
   stepDate,
+  toDayMinutes,
   toZoned,
   zonedStartOfDay,
 }

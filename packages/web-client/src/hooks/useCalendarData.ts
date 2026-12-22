@@ -14,10 +14,12 @@ import type {
 } from "@remit/ui";
 import { useCallback, useMemo } from "react";
 import {
+	agendaWindows,
 	type CalendarInstanceRef,
 	calendarInstanceId,
 	calendarWindow,
 	readCalendarInstanceId,
+	useCalendarEventWeeks,
 	useCalendarEventWindow,
 	useCalendarSelection,
 	useDrawnEvents,
@@ -31,13 +33,6 @@ export interface CalendarDataRequest {
 	date: string;
 	/** The calendars the address has ticked; empty means every one of them. */
 	calendarIds: readonly string[];
-	/**
-	 * False where the zoom on screen draws nothing from this window. The agenda
-	 * rolls its own range a week at a time, so asking for this view's week as
-	 * well would fetch a window nothing renders — and the address rewriting on
-	 * every scroll would ask again, with its neighbours, all the way down.
-	 */
-	enabled?: boolean;
 }
 
 export interface CalendarData {
@@ -60,11 +55,13 @@ export interface CalendarData {
 	freeIds: ReadonlySet<string>;
 }
 
+/** The agenda lists no tasks. */
+const NO_TASKS = { tasks: [], error: null, refetch: () => undefined };
+
 export function useCalendarData({
 	view,
 	date,
 	calendarIds,
-	enabled = true,
 }: CalendarDataRequest): CalendarData {
 	const {
 		calendars,
@@ -76,21 +73,31 @@ export function useCalendarData({
 		isLoading,
 	} = useCalendarSelection(calendarIds);
 
+	const listed = view === "agenda";
 	const window = calendarWindow(view, date);
-	const active = enabled && resolved;
-	const events = useCalendarEventWindow({
+	const single = useCalendarEventWindow({
 		...window,
 		calendarIds: narrowed,
-		enabled: active,
+		enabled: resolved && !listed,
 	});
-	usePrefetchAdjacentWindows(view, date, narrowed, active);
+	const weeks = useCalendarEventWeeks(
+		listed ? agendaWindows(date) : [],
+		narrowed,
+		resolved,
+	);
+	const events = listed
+		? { ...weeks, isLoading: weeks.pendingWindows.size > 0 }
+		: single;
+	usePrefetchAdjacentWindows(view, date, narrowed, resolved && !listed);
 
 	const drawnEvents = useDrawnEvents(
 		events.instances,
 		timeZoneByCalendarId,
 		shown,
 	);
-	const taskRead = useCalendarTasks(window, active);
+	const windowTasks = useCalendarTasks(window, resolved && !listed);
+	// A read that is off still answers from the cache, its last error included.
+	const taskRead = listed ? NO_TASKS : windowTasks;
 	const storedTasks = taskRead.tasks;
 	const tasks = useMemo(() => storedTasks.map(toTaskData), [storedTasks]);
 	const refetchEvents = events.refetch;

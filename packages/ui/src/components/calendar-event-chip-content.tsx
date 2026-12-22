@@ -25,9 +25,7 @@ export interface CalendarEventChipContentProps {
 
 /**
  * What is written inside one event: the time, the title, the marks, and
- * whatever the surface adds beside them. Every surface that draws an event
- * draws this — `CalendarEventChip` inside its own button, `CalendarGrid` inside
- * the element its engine built — so an event reads the same wherever it lands.
+ * whatever the surface adds beside them.
  */
 export function CalendarEventChipContent({
 	title,
