@@ -29,12 +29,15 @@ declare global {
 			queryClient?: QueryClient;
 			offlineReports?: string[];
 			slowSave?: Promise<string>;
-			heldSave?: PromiseWithResolvers<Response>;
+			heldSave?: { started: boolean; fail(): void };
+			openedBody?: string;
 			slowImageSave?: Promise<string>;
 			version: string;
 			restored?: boolean;
 			loadProbe: () => Promise<unknown>;
 		};
+		/** Mail part records whose IndexedDB transaction has completed. */
+		savedPartKeys?: string[];
 		allowPwaRegistration?: () => void;
 		pwaRegistration?: ServiceWorkerRegistration;
 	}
@@ -58,6 +61,7 @@ for (const file of [...assets, "config.js", "manifest.webmanifest"]) {
 	assert.ok(worker.includes(file), `precache missing ${file}`);
 }
 assert.ok(!worker.includes('url:"index.html"'), "precache uses canonical /");
+assert.ok(!worker.includes("spellcheck/"), "spellcheck stays out of precache");
 const types: Record<string, string> = {
 	".html": "text/html",
 	".js": "application/javascript",
@@ -459,6 +463,15 @@ const server = createServer(async (request, response) => {
 			);
 		else if (path === "/api/settings")
 			response.end(JSON.stringify(makeUserSettings()));
+		else if (path === "/api/outbox/draft-misspelt")
+			response.end(
+				JSON.stringify({
+					...draft,
+					outboxMessageId: "draft-misspelt",
+					textBody: "Saved mispelling",
+					htmlBody: "<p>Saved mispelling</p>",
+				}),
+			);
 		else if (path === "/api/outbox/draft-one") {
 			if (request.method === "PATCH") {
 				const chunks: Buffer[] = [];
@@ -754,6 +767,13 @@ try {
 		false,
 	);
 	await context.setOffline(false);
+	// The precache leaves the dictionaries out, so the composer fetches them.
+	const misspelt = await context.newPage();
+	await misspelt.goto(`${origin}/mail/outbox/compose/draft-misspelt`);
+	await misspelt.waitForFunction(
+		() => (CSS.highlights.get("spell-error")?.size ?? 0) > 0,
+	);
+	await misspelt.close();
 	await second.goto(`${origin}/mail/outbox/compose/draft-one`);
 	await second.locator("[data-subject-field]").waitFor();
 	let reloadsFirst = 0;

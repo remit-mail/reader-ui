@@ -216,7 +216,7 @@ export const useMessageBodyContent = ({
 		enabled: enabled && !!messageId && !!picked,
 		networkMode: getOfflineRuntime() ? "always" : "online",
 		staleTime: 5 * 60 * 1000,
-		gcTime: getOfflineRuntime() ? Infinity : 30 * 60 * 1000,
+		gcTime: 30 * 60 * 1000,
 		// A `not-ready` (202) body is still syncing — keep retrying with the
 		// server's `Retry-After` as the base for exponential backoff, capped at 30s.
 		// Other errors keep the app-wide default (no retry) so failures surface

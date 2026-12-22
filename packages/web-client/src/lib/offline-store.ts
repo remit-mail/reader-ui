@@ -199,7 +199,7 @@ async function storeContent(
 ) {
 	sessionSignal.throwIfAborted();
 	const cache = await caches.open(contentCacheName(partition));
-	await cache.put(key, response.clone());
+	await cache.put(key, response);
 	await writeOfflineRecords({
 		[`part:${partition.generation}:${key}`]: { mime },
 	});
@@ -210,13 +210,19 @@ type ContentCommits = {
 	write<T>(partition: Partition, work: () => Promise<T>): Promise<T>;
 };
 
+interface DownloadedPart {
+	response: Response;
+	/** Settles after the body is on disk; absent when nothing is being saved. */
+	saved?: Promise<void>;
+}
+
 export async function downloadPart(
 	partition: Partition,
 	url: string,
 	mime: string,
 	network: () => Promise<Response>,
 	commits: ContentCommits,
-): Promise<Response> {
+): Promise<DownloadedPart> {
 	const key = contentCacheKey(url);
 	// The lookup runs after the partition fence, and the body is read after the
 	// lock is released, so a fence rejection never reports and no read holds it.
@@ -224,14 +230,30 @@ export async function downloadPart(
 		readDownloadedMail(readContent(partition, key, mime)),
 	);
 	if (cached)
-		return new Response(await readDownloadedMail(cached.blob()), cached);
+		return {
+			response: new Response(await readDownloadedMail(cached.blob()), cached),
+		};
 	const response = await network();
-	if (admitContent(response, mime, partition))
-		await commits.write(partition, () =>
-			storeContent(partition, key, mime, response),
-		);
 	await requirePartition(partition);
-	return response;
+	if (!admitContent(response, mime, partition)) return { response };
+	return {
+		response,
+		saved: savePart(partition, key, mime, response.clone(), commits),
+	};
+}
+
+/** Reads the body outside the lock, so a slow part never holds up the next one. */
+async function savePart(
+	partition: Partition,
+	key: string,
+	mime: string,
+	response: Response,
+	commits: ContentCommits,
+): Promise<void> {
+	const body = await response.blob();
+	await commits.write(partition, () =>
+		storeContent(partition, key, mime, new Response(body, response)),
+	);
 }
 
 export const READING_OPERATIONS: readonly string[] = [

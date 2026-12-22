@@ -132,16 +132,16 @@ export class OfflineRuntime {
 		window.location.reload();
 	}
 
-	async commit<T>(partition: Partition, work: () => Promise<T>): Promise<T> {
-		try {
-			return await commitOffline(partition, work);
-		} catch (error) {
-			this.report(error);
-			if (error instanceof DOMException)
-				throw new OfflineUnavailableError(error.message, error);
-			throw error;
-		}
+	private refuse = (error: unknown): never => {
+		this.report(error);
+		if (error instanceof DOMException)
+			throw new OfflineUnavailableError(error.message, error);
+		throw error;
+	};
+	commit<T>(partition: Partition, work: () => Promise<T>): Promise<T> {
+		return commitOffline(partition, work).catch(this.refuse);
 	}
+	/** The caller reports a failure. */
 	async write<T>(partition: Partition, work: () => Promise<T>): Promise<T> {
 		if (isUpdatePrepared())
 			throw new OfflineUnavailableError(
@@ -149,7 +149,7 @@ export class OfflineRuntime {
 			);
 		this.pending++;
 		try {
-			const result = await this.commit(partition, work);
+			const result = await commitOffline(partition, work);
 			void this.storage(!this.persistenceRequested).catch(this.report);
 			return result;
 		} finally {
@@ -163,7 +163,15 @@ export class OfflineRuntime {
 	): Promise<Response> {
 		const partition = await this.localPartition();
 		if (!partition) return network();
-		return downloadPart(partition, url, mime, network, this);
+		const { response, saved } = await downloadPart(
+			partition,
+			url,
+			mime,
+			network,
+			this,
+		);
+		saved?.catch(this.report);
+		return response;
 	}
 	/** Binary records use the complete destination URL, including authorization queries. */
 	async externalImage(
@@ -182,7 +190,9 @@ export class OfflineRuntime {
 			await requestExternalImage(proxyUrl, resolvedRemoteUrl),
 			partition,
 		);
-		await this.write(partition, () => writeOfflineRecords({ [key]: bytes }));
+		await this.write(partition, () =>
+			writeOfflineRecords({ [key]: bytes }),
+		).catch(this.refuse);
 		await requirePartition(partition);
 		return bytes;
 	}
