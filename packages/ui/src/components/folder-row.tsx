@@ -3,7 +3,7 @@ import { Check, ChevronRight, CircleAlert, Folder } from "../icons.js";
 import { cn } from "../lib/cn.js";
 
 export const FOLDER_ROW_BASE =
-	"flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+	"flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-left text-dense transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 
 export const FOLDER_INDENT_STEP = 14;
 
@@ -108,7 +108,7 @@ export const FolderRow = ({
 	);
 	const count =
 		messageCount === undefined ? null : (
-			<span aria-hidden="true" className="shrink-0 text-2xs text-faint">
+			<span aria-hidden="true" className="shrink-0 text-xs text-faint">
 				{messageCount} {messageCount === 1 ? "msg" : "msgs"}
 			</span>
 		);
@@ -116,7 +116,7 @@ export const FolderRow = ({
 		<span className="min-w-0 flex-1">
 			<span className="block truncate">{label}</span>
 			{failure && (
-				<span className="flex items-center gap-1 text-2xs text-destructive">
+				<span className="flex items-center gap-1 text-xs text-destructive">
 					<CircleAlert className="size-3 shrink-0" aria-hidden="true" />
 					<span className="truncate">{failure}</span>
 				</span>

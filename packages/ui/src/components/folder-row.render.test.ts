@@ -73,6 +73,6 @@ describe("FolderRow", () => {
 	it("keeps the count out of the accessible name it was not folded into", () => {
 		const html = render({ messageCount: 512 });
 		assert.match(html, /aria-label="Move to Travel"/);
-		assert.match(html, /aria-hidden="true"[^>]*class="[^"]*text-2xs/);
+		assert.match(html, /aria-hidden="true"[^>]*class="[^"]*text-xs/);
 	});
 });

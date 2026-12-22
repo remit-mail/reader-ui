@@ -26,7 +26,7 @@ export interface EventFieldProps {
 }
 
 const NOTES_CLASS =
-	"w-full rounded-md border border-border bg-muted px-3 py-2 text-sm text-foreground outline-none placeholder:text-faint focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/30";
+	"w-full rounded-md border border-border bg-muted px-3 py-2 text-dense text-foreground outline-none placeholder:text-faint focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/30";
 
 const setField = <K extends keyof EventDraft>(
 	{ draft, onChange }: Pick<EventFieldProps, "draft" | "onChange">,
@@ -44,7 +44,7 @@ export function EventField({
 }) {
 	return (
 		<div className="flex flex-col gap-2">
-			<span className="text-2xs font-semibold uppercase tracking-wider text-faint">
+			<span className="text-xs font-semibold uppercase tracking-wider text-faint">
 				{label}
 			</span>
 			{children}
@@ -66,7 +66,7 @@ export function EventTitleField({
 			aria-label="Title"
 			onChange={(e) => setField({ draft, onChange }, "title", e.target.value)}
 			className={cn(
-				roomy ? "text-lg font-medium" : "text-md font-medium",
+				roomy ? "text-lg font-medium" : "text-body font-medium",
 				roomy ? "h-11" : touch ? "min-h-11" : "",
 			)}
 		/>
@@ -161,7 +161,7 @@ export function EventWhenField({ draft, onChange, touch }: EventFieldProps) {
 						className={timeClass}
 					/>
 				)}
-				<span className="text-sm text-faint">to</span>
+				<span className="text-dense text-faint">to</span>
 				<Input
 					type="date"
 					value={draft.endDate}
@@ -185,7 +185,7 @@ export function EventWhenField({ draft, onChange, touch }: EventFieldProps) {
 						className={timeClass}
 					/>
 				)}
-				<label className="flex items-center gap-2 text-sm text-muted-foreground">
+				<label className="flex items-center gap-2 text-dense text-muted-foreground">
 					<input
 						type="checkbox"
 						checked={draft.allDay}
@@ -239,7 +239,7 @@ export function EventRepeatField({
 }) {
 	if (!repeatEditable)
 		return (
-			<p className="flex items-center gap-2 text-sm text-muted-foreground">
+			<p className="flex items-center gap-2 text-dense text-muted-foreground">
 				<Repeat className="size-4 shrink-0 text-faint" aria-hidden />
 				{draft.repeat === NO_REPEAT ? "Does not repeat" : draft.repeat}
 			</p>

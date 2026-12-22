@@ -32,7 +32,7 @@ export function QuarantineEntryRow({
 	return (
 		<li className="flex flex-col gap-2 border-b border-border px-row-inset py-3 last:border-b-0 sm:flex-row sm:items-start sm:justify-between">
 			<div className="min-w-0 space-y-1">
-				<p className="text-sm text-foreground">
+				<p className="text-dense text-foreground">
 					{quarantineSummary(entry.failureStage)}
 				</p>
 				<p
@@ -41,7 +41,7 @@ export function QuarantineEntryRow({
 				>
 					{entry.failureMessage}
 				</p>
-				<p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs text-faint">
+				<p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-faint">
 					{entry.mailboxRole && (
 						<Badge tone="warning">
 							{canonicalRoleLabel(entry.mailboxRole)}

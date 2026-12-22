@@ -48,23 +48,23 @@ export const Failed: Story = {
 export const AllStates: Story = {
 	render: (args) => (
 		<div className="flex items-center gap-4 p-4">
-			<div className="flex flex-col items-center gap-1 text-2xs text-muted-foreground">
+			<div className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
 				<RefreshButton {...args} state="idle" />
 				Idle
 			</div>
-			<div className="flex flex-col items-center gap-1 text-2xs text-muted-foreground">
+			<div className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
 				<RefreshButton {...args} state="idle" hasUpdate />
 				New mail
 			</div>
-			<div className="flex flex-col items-center gap-1 text-2xs text-muted-foreground">
+			<div className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
 				<RefreshButton {...args} state="refreshing" />
 				Refreshing
 			</div>
-			<div className="flex flex-col items-center gap-1 text-2xs text-muted-foreground">
+			<div className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
 				<RefreshButton {...args} state="success" />
 				Success
 			</div>
-			<div className="flex flex-col items-center gap-1 text-2xs text-muted-foreground">
+			<div className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
 				<RefreshButton
 					{...args}
 					state="error"

@@ -40,7 +40,7 @@ export function ListResultHeader({ query, count }: ListResultHeaderProps) {
 	return (
 		<div className="flex items-center gap-2 border-b border-border bg-muted/30 px-3 py-2">
 			<Search className="size-4 text-muted-foreground" aria-hidden="true" />
-			<span className="text-sm text-muted-foreground">
+			<span className="text-dense text-muted-foreground">
 				{resultsLabel(count, query)}
 			</span>
 		</div>

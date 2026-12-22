@@ -30,7 +30,7 @@ export function MessageReportDialog({
 		<Dialog open onClose={onClose} title="Report this message">
 			<div className="flex max-h-[80vh] flex-col">
 				<header className="space-y-1 border-b border-border px-4 py-3">
-					<h3 className="text-sm font-semibold text-foreground">
+					<h3 className="text-dense font-semibold text-foreground">
 						Report this message
 					</h3>
 					<p className="text-xs text-muted-foreground">
@@ -39,7 +39,7 @@ export function MessageReportDialog({
 						attachment names, folder name, or the parser's own error text.
 					</p>
 				</header>
-				<pre className="flex-1 overflow-auto bg-muted px-4 py-3 text-2xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
+				<pre className="flex-1 overflow-auto bg-muted px-4 py-3 text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
 					{report}
 				</pre>
 				<footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-4 py-3">

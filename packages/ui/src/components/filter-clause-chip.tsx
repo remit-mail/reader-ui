@@ -44,7 +44,7 @@ export function ClauseChip({ clause, onEdit, onRemove }: ClauseChipProps) {
 				<span className="text-foreground">{clause.value}</span>
 			</button>
 			{clause.derived && (
-				<span className="text-2xs text-faint">from sender</span>
+				<span className="text-xs text-faint">from sender</span>
 			)}
 			{onRemove && (
 				<button
@@ -196,7 +196,7 @@ export function ClauseEditor({
 					label={`${clauseFieldLabel(draft.field)} suggestions`}
 				/>
 			)}
-			{hint && <p className="px-0.5 text-2xs text-faint">{hint}</p>}
+			{hint && <p className="px-0.5 text-xs text-faint">{hint}</p>}
 		</div>
 	);
 }

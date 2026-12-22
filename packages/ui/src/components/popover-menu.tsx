@@ -279,7 +279,7 @@ export function PopoverMenuRow({
 			onClick={onSelect}
 			data-testid={testId}
 			className={cn(
-				"flex min-h-11 items-center gap-3 px-4 py-2.5 text-left text-sm text-foreground transition-colors hover:bg-muted",
+				"flex min-h-11 items-center gap-3 px-4 py-2.5 text-left text-dense text-foreground transition-colors hover:bg-muted",
 				className,
 			)}
 		>

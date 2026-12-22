@@ -50,7 +50,7 @@ export function Segmented<T extends string>({
 					key={option.value}
 					className={cn(
 						segmentClassName(value === option.value),
-						touch ? "min-h-11 flex-1 text-sm" : "h-7 text-xs",
+						touch ? "min-h-11 flex-1 text-dense" : "h-7 text-xs",
 					)}
 				>
 					<input

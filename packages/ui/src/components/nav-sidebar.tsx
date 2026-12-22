@@ -59,7 +59,7 @@ function navItemClassName({
 	indent?: boolean;
 }): string {
 	return cn(
-		"flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm transition-colors",
+		"flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-dense transition-colors",
 		FOCUS_RING,
 		indent && "pl-7",
 		active
@@ -99,7 +99,7 @@ function NavItemInner({
 			{count != null && count > 0 && (
 				<span
 					className={cn(
-						"text-2xs tabular-nums",
+						"text-xs tabular-nums",
 						active ? "text-link" : "text-faint",
 					)}
 				>
@@ -129,14 +129,14 @@ function UnavailableNavItem({
 			role="note"
 			aria-label={`${label} — ${text}`}
 			className={cn(
-				"flex w-full cursor-not-allowed items-start gap-2 rounded-md px-2 py-1 text-sm text-faint",
+				"flex w-full cursor-not-allowed items-start gap-2 rounded-md px-2 py-1 text-dense text-faint",
 				dimmed && "opacity-55",
 			)}
 		>
 			<Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
 			<span className="min-w-0 flex-1">
 				<span className="block truncate italic">{label}</span>
-				<span className="block text-2xs">{text}</span>
+				<span className="block text-xs">{text}</span>
 			</span>
 		</div>
 	);
@@ -409,7 +409,7 @@ function AccountNav({
 				onClick={toggleAccount}
 				aria-expanded={accountOpen}
 				className={cn(
-					"flex w-full items-center gap-1.5 px-2 pb-1 text-left text-2xs transition-colors hover:text-foreground",
+					"flex w-full items-center gap-1.5 px-2 pb-1 text-left text-xs transition-colors hover:text-foreground",
 					FOCUS_RING,
 					account.muted && "opacity-55",
 				)}
@@ -425,13 +425,13 @@ function AccountNav({
 				{account.muted && (
 					<>
 						<BellOff className="size-3 shrink-0 text-faint" />
-						<span className="text-2xs text-faint">muted</span>
+						<span className="text-xs text-faint">muted</span>
 					</>
 				)}
 				{mailOff && (
 					<>
 						<CirclePause className="size-3 shrink-0 text-faint" />
-						<span className="text-2xs text-faint">
+						<span className="text-xs text-faint">
 							{ACCOUNT_SERVICE_OFF_LABEL.Mail}
 						</span>
 					</>
@@ -441,7 +441,7 @@ function AccountNav({
 			{accountOpen && (
 				<>
 					{status === "loading" && (
-						<div className="px-2 py-1 text-sm text-muted-foreground">
+						<div className="px-2 py-1 text-dense text-muted-foreground">
 							Loading…
 						</div>
 					)}
@@ -449,7 +449,7 @@ function AccountNav({
 					{status === "error" && (
 						<div
 							role="alert"
-							className="mx-2 my-1 flex items-start gap-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] px-2 py-1.5 text-sm"
+							className="mx-2 my-1 flex items-start gap-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] px-2 py-1.5 text-dense"
 						>
 							<CircleAlert
 								className="mt-0.5 size-4 shrink-0 text-destructive"
@@ -464,7 +464,7 @@ function AccountNav({
 								<button
 									type="button"
 									onClick={account.onRetry}
-									className="shrink-0 text-sm font-medium text-primary hover:underline"
+									className="shrink-0 text-dense font-medium text-primary hover:underline"
 								>
 									Retry
 								</button>
@@ -473,7 +473,7 @@ function AccountNav({
 					)}
 
 					{isEmpty && (
-						<div className="px-2 py-1 text-sm text-muted-foreground">
+						<div className="px-2 py-1 text-dense text-muted-foreground">
 							No mailboxes
 						</div>
 					)}
@@ -522,7 +522,7 @@ function AccountNav({
 										onClick={toggleFolders}
 										aria-expanded={foldersOpen}
 										className={cn(
-											"mt-1 flex w-full items-center gap-1 px-2 py-1 text-left text-2xs font-semibold uppercase tracking-wider text-faint transition-colors hover:text-foreground",
+											"mt-1 flex w-full items-center gap-1 px-2 py-1 text-left text-xs font-semibold uppercase tracking-wider text-faint transition-colors hover:text-foreground",
 											FOCUS_RING,
 										)}
 									>
@@ -589,7 +589,7 @@ function AccountNav({
 														type="button"
 														onClick={() => setShowAllFolders((all) => !all)}
 														className={cn(
-															"ml-7 flex items-center px-2 py-1 text-2xs font-medium text-primary transition-colors hover:underline",
+															"ml-7 flex items-center px-2 py-1 text-xs font-medium text-primary transition-colors hover:underline",
 															FOCUS_RING,
 														)}
 													>
@@ -658,7 +658,7 @@ export function NavSidebar({
 			ref={isDrawer ? containerRef : undefined}
 			className={
 				isDrawer
-					? "px-2 py-2 [&_a]:min-h-11 [&_a]:text-base [&_button]:min-h-11 [&_button]:text-base"
+					? "px-2 py-2 [&_a]:min-h-11 [&_a]:text-sm [&_button]:min-h-11 [&_button]:text-sm"
 					: "flex-1 overflow-y-auto px-2 py-2"
 			}
 			aria-label="Mailboxes"
@@ -711,7 +711,7 @@ export function NavSidebar({
 			/>
 
 			{accounts.length === 0 ? (
-				<div className="px-2 py-4 text-center text-sm text-muted-foreground">
+				<div className="px-2 py-4 text-center text-dense text-muted-foreground">
 					No accounts configured
 				</div>
 			) : (

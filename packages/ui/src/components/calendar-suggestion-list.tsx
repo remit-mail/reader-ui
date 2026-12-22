@@ -26,7 +26,7 @@ export function CalendarSuggestionList({
 				)}
 			>
 				<Sparkles className="size-6 text-faint" aria-hidden />
-				<p className="text-sm text-muted-foreground">
+				<p className="text-dense text-muted-foreground">
 					Nothing in your mail is waiting on a decision about time.
 				</p>
 			</div>

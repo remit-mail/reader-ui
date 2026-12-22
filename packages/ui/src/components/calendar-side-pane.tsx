@@ -35,14 +35,14 @@ export function CalendarSidePane({
 				ref={newEventRef}
 				type="button"
 				onClick={onNewEvent}
-				className="flex h-12 w-fit items-center gap-3 rounded-2xl bg-popover px-5 text-sm font-medium text-foreground shadow-md outline-none transition-shadow hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring"
+				className="flex h-12 w-fit items-center gap-3 rounded-2xl bg-popover px-5 text-dense font-medium text-foreground shadow-md outline-none transition-shadow hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring"
 			>
 				<Plus className="size-5 text-primary" aria-hidden="true" />
 				New event
 			</button>
 			{month}
 			<section aria-label="My calendars" className="flex flex-col gap-1">
-				<h2 className="px-1 text-sm font-medium text-foreground">
+				<h2 className="px-1 text-dense font-medium text-foreground">
 					My calendars
 				</h2>
 				{calendars}

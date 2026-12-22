@@ -45,13 +45,13 @@ export const ComposeLanguageSetting = ({
 						className="flex items-center gap-2 rounded-md border border-border bg-muted px-3 py-1.5"
 					>
 						<span
-							className="min-w-0 flex-1 truncate text-sm text-foreground"
+							className="min-w-0 flex-1 truncate text-dense text-foreground"
 							lang={tag}
 						>
 							{languageLabel(tag)}
 						</span>
 						{index === 0 ? (
-							<span className="shrink-0 text-2xs uppercase tracking-wider text-faint">
+							<span className="shrink-0 text-xs uppercase tracking-wider text-faint">
 								Default
 							</span>
 						) : (
@@ -87,7 +87,7 @@ export const ComposeLanguageSetting = ({
 					if (event.target.value === "") return;
 					onChange([...value, event.target.value]);
 				}}
-				className="w-full rounded-md border border-border bg-muted px-3 py-2 text-sm text-foreground outline-none transition-colors focus-within:border-input focus-within:ring-2 focus-within:ring-ring/30"
+				className="w-full rounded-md border border-border bg-muted px-3 py-2 text-dense text-foreground outline-none transition-colors focus-within:border-input focus-within:ring-2 focus-within:ring-ring/30"
 			>
 				<option value="">Add a language…</option>
 				{options.map((tag) => (

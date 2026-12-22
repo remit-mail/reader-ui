@@ -33,7 +33,7 @@ export const ErrorState = ({
 		return (
 			<div
 				role="alert"
-				className="flex items-start gap-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] px-3 py-2 text-sm"
+				className="flex items-start gap-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] px-3 py-2 text-dense"
 			>
 				<CircleAlert
 					className="size-4 shrink-0 text-destructive mt-0.5"
@@ -47,7 +47,7 @@ export const ErrorState = ({
 					<button
 						type="button"
 						onClick={onRetry}
-						className="shrink-0 text-sm font-medium text-primary hover:underline"
+						className="shrink-0 text-dense font-medium text-primary hover:underline"
 					>
 						Retry
 					</button>
@@ -64,7 +64,7 @@ export const ErrorState = ({
 			<CircleAlert className="size-8 text-destructive" aria-hidden="true" />
 			<div>
 				<p className="font-medium text-destructive">{title}</p>
-				<p className="text-sm text-muted-foreground mt-1 break-words">
+				<p className="text-dense text-muted-foreground mt-1 break-words">
 					{message}
 				</p>
 			</div>
@@ -72,7 +72,7 @@ export const ErrorState = ({
 				<button
 					type="button"
 					onClick={onRetry}
-					className="inline-flex min-h-11 items-center rounded-md border border-border bg-background px-4 py-2 text-sm font-medium hover:bg-popover transition-colors"
+					className="inline-flex min-h-11 items-center rounded-md border border-border bg-background px-4 py-2 text-dense font-medium hover:bg-popover transition-colors"
 				>
 					Retry
 				</button>

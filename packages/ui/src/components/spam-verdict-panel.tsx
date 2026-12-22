@@ -68,7 +68,7 @@ const LINK = "text-link hover:underline";
 function Section({ children }: { children: ReactNode }) {
 	return (
 		<IntelligenceSection label="Spam check" headingId={SPAM_CHECK_HEADING_ID}>
-			<div className="space-y-2 text-sm">{children}</div>
+			<div className="space-y-2 text-dense">{children}</div>
 		</IntelligenceSection>
 	);
 }
@@ -102,7 +102,7 @@ function ScoreBar({
 				].map((mark) => (
 					<span
 						key={mark.key}
-						className="absolute -top-4 -translate-x-1/2 text-2xs text-faint tabular-nums"
+						className="absolute -top-4 -translate-x-1/2 text-xs text-faint tabular-nums"
 						style={{ left: at(mark.value) }}
 					>
 						{`${mark.text} ${formatSpamScore(mark.value)}`}
@@ -113,7 +113,7 @@ function ScoreBar({
 					style={{ left: at(score) }}
 				/>
 			</div>
-			<div className="mt-1 flex justify-between text-2xs text-faint tabular-nums">
+			<div className="mt-1 flex justify-between text-xs text-faint tabular-nums">
 				<span>0</span>
 				<span>1</span>
 			</div>
@@ -123,7 +123,7 @@ function ScoreBar({
 
 function Finding({ text }: { text: string }) {
 	return (
-		<code className="mt-0.5 inline-block max-w-full break-all rounded bg-muted px-1.5 py-0.5 font-mono text-2xs text-muted-foreground">
+		<code className="mt-0.5 inline-block max-w-full break-all rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
 			{text}
 		</code>
 	);

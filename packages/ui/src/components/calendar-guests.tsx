@@ -25,7 +25,7 @@ export interface CalendarGuestsFieldProps {
 }
 
 const chip =
-	"inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-sm";
+	"inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-dense";
 
 /**
  * Guests as chips, added by typing an address or picking a contact. An entry
@@ -117,7 +117,7 @@ export function CalendarGuestsField({
 				}}
 				onBlur={() => commit(draft)}
 				className={cn(
-					"h-9 w-full rounded-md border border-border bg-muted px-2 text-sm text-foreground outline-none focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/30",
+					"h-9 w-full rounded-md border border-border bg-muted px-2 text-dense text-foreground outline-none focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/30",
 					touch && "h-11",
 				)}
 			/>
@@ -129,7 +129,7 @@ export function CalendarGuestsField({
 				))}
 			</datalist>
 			{invalid && (
-				<p id={noteId} role="status" className="text-sm text-destructive">
+				<p id={noteId} role="status" className="text-dense text-destructive">
 					{invalid.text} is not an email address. Fix or remove it to save.
 				</p>
 			)}
@@ -168,7 +168,7 @@ export function CalendarSenderField({
 			disabled={disabled}
 			onChange={(event) => onChange(event.target.value)}
 			className={cn(
-				"h-9 w-full rounded-md border border-border bg-muted px-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60",
+				"h-9 w-full rounded-md border border-border bg-muted px-2 text-dense text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60",
 				touch && "h-11",
 			)}
 		>
@@ -229,7 +229,10 @@ export function CalendarEventGuests({
 }) {
 	if (attendees.length === 0) return null;
 	return (
-		<section aria-label="Guests" className="flex flex-col gap-1.5 px-2 text-sm">
+		<section
+			aria-label="Guests"
+			className="flex flex-col gap-1.5 px-2 text-dense"
+		>
 			<p className="font-medium text-foreground">
 				{attendees.length} {attendees.length === 1 ? "guest" : "guests"}
 			</p>
@@ -282,7 +285,7 @@ export function CalendarReplyRow({
 		<div className="flex flex-col gap-2 border-t border-border px-2 pt-3">
 			<fieldset className="flex items-center gap-2">
 				<legend className="sr-only">Going?</legend>
-				<span aria-hidden="true" className="mr-1 text-sm text-foreground">
+				<span aria-hidden="true" className="mr-1 text-dense text-foreground">
 					Going?
 				</span>
 				{ANSWERS.map(([answer, label]) => (
@@ -293,7 +296,7 @@ export function CalendarReplyRow({
 						disabled={sending}
 						onClick={() => onAnswer(answer)}
 						className={cn(
-							"h-8 rounded-full border px-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+							"h-8 rounded-full border px-3 text-dense font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
 							current === answer
 								? "border-primary bg-primary text-primary-foreground"
 								: "border-border hover:bg-muted",
@@ -328,7 +331,7 @@ export function CalendarInvitationsNotSent({
 	return (
 		<div
 			role="alert"
-			className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] px-3 py-2 text-sm"
+			className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] px-3 py-2 text-dense"
 		>
 			<p className="text-destructive">
 				Saved, but the {missed.length === 1 ? "invitation" : "invitations"} to{" "}
@@ -376,7 +379,7 @@ export function CalendarCancellationsSent({
 	return (
 		<div
 			role="status"
-			className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted px-3 py-2 text-sm"
+			className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted px-3 py-2 text-dense"
 		>
 			<p className="text-foreground">
 				Deleted. A cancellation is going to {guests.join(", ")}.

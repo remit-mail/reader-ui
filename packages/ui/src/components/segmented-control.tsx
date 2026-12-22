@@ -16,7 +16,7 @@ export interface SegmentedControlProps<T extends string> {
 
 const sizeClass = {
 	sm: "min-h-9 px-3 text-xs",
-	md: "min-h-11 px-4 text-sm",
+	md: "min-h-11 px-4 text-dense",
 };
 
 export function SegmentedControl<T extends string>({

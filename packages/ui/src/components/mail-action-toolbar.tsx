@@ -183,7 +183,7 @@ export function MailActionToolbar({
 				// biome-ignore lint/a11y/useSemanticElements: <p> with role="status" preserves block layout; <output> is inline
 				<p
 					role="status"
-					className="border-b border-border bg-muted px-3 py-1 text-2xs text-faint"
+					className="border-b border-border bg-muted px-3 py-1 text-xs text-faint"
 				>
 					{unavailableHint}
 				</p>

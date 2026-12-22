@@ -20,7 +20,7 @@ export function SpamRowMarker({ label, suspected }: SpamRowMarkerProps) {
 			<span aria-hidden="true" className="inline-flex items-center gap-1">
 				<LabelChip label={label} className="max-w-20" />
 				{suspected && (
-					<span className="rounded-full border border-warning/60 px-1.5 text-2xs font-medium leading-4 text-warning">
+					<span className="rounded-full border border-warning/60 px-1.5 text-xs font-medium leading-4 text-warning">
 						Suspected
 					</span>
 				)}

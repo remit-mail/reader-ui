@@ -84,7 +84,7 @@ export const DropdownMenuItem = ({
 		}}
 		disabled={disabled}
 		className={cn(
-			"w-full px-3 py-2 text-left text-sm transition-colors",
+			"w-full px-3 py-2 text-left text-dense transition-colors",
 			"flex items-center gap-2",
 			disabled && "opacity-50 cursor-not-allowed",
 			!disabled && "hover:bg-popover",

@@ -54,7 +54,7 @@ export function AccountServiceToggles({
 
 	return (
 		<fieldset>
-			<legend className="text-sm font-semibold text-foreground">
+			<legend className="text-dense font-semibold text-foreground">
 				What this account syncs
 			</legend>
 			<div className="mt-1 divide-y divide-border">
@@ -68,7 +68,7 @@ export function AccountServiceToggles({
 							className="flex min-h-11 items-center gap-3 py-2 text-left"
 						>
 							<span className="flex min-w-0 flex-1 flex-col">
-								<span className="text-sm text-foreground">{row.label}</span>
+								<span className="text-dense text-foreground">{row.label}</span>
 								<span id={noteId} className="text-xs text-faint">
 									{needsConsent
 										? `${row.description} Turning this on means signing in with ${providerName} again.`

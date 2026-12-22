@@ -139,7 +139,7 @@ export function CompactRowBody({ thread }: { thread: ThreadRowData }) {
 			{thread.settlement && (
 				<MessageSettlementBadge settlement={thread.settlement} />
 			)}
-			<span className="w-11 shrink-0 text-right text-2xs text-faint tabular-nums">
+			<span className="w-11 shrink-0 text-right text-xs text-faint tabular-nums">
 				{thread.timeLabel}
 			</span>
 		</>
@@ -200,7 +200,7 @@ export function ComfortableRowTextContent({
 			<span className="flex items-baseline justify-between gap-2">
 				<span
 					className={cn(
-						"flex min-w-0 items-center gap-1.5 truncate text-sm",
+						"flex min-w-0 items-center gap-1.5 truncate text-dense",
 						unread
 							? "font-semibold text-foreground"
 							: "font-medium text-muted-foreground",
@@ -211,19 +211,19 @@ export function ComfortableRowTextContent({
 					)}
 					<span className="truncate">{thread.fromName}</span>
 					{thread.messageCount != null && thread.messageCount > 1 && (
-						<span className="shrink-0 text-2xs font-normal text-faint">
+						<span className="shrink-0 text-xs font-normal text-faint">
 							{thread.messageCount}
 						</span>
 					)}
 				</span>
-				<span className="shrink-0 text-2xs text-faint tabular-nums">
+				<span className="shrink-0 text-xs text-faint tabular-nums">
 					{thread.timeLabel}
 				</span>
 			</span>
 			<span className="flex items-center gap-1.5">
 				<span
 					className={cn(
-						"truncate text-sm",
+						"truncate text-dense",
 						unread ? "text-foreground" : "text-muted-foreground",
 					)}
 				>

@@ -85,7 +85,7 @@ export const AddressList = ({
 	};
 
 	return (
-		<div className="flex gap-2 text-sm">
+		<div className="flex gap-2 text-dense">
 			<span className="text-muted-foreground shrink-0 w-12">{label}:</span>
 			<div className="flex-1 min-w-0">
 				{expanded ? (

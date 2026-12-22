@@ -260,14 +260,14 @@ export function FilterSheet({
 				.map((f) => (
 					<span
 						key={f.id}
-						className="inline-flex items-center rounded-full border border-link tint [--c:var(--fabric-accent)] px-2 py-0.5 text-2xs font-medium"
+						className="inline-flex items-center rounded-full border border-link tint [--c:var(--fabric-accent)] px-2 py-0.5 text-xs font-medium"
 					>
 						{f.label}
 					</span>
 				))}
 		</>
 	) : (
-		<span className="text-2xs text-faint">Filters</span>
+		<span className="text-xs text-faint">Filters</span>
 	);
 
 	const categoryRow = (
@@ -311,7 +311,7 @@ export function FilterSheet({
 						aria-pressed={on}
 						onClick={() => onToggleFilter(f.id)}
 						className={cn(
-							"shrink-0 rounded-full border px-2.5 py-0.5 text-2xs transition-colors",
+							"shrink-0 rounded-full border px-2.5 py-0.5 text-xs transition-colors",
 							on
 								? "border-link tint [--c:var(--fabric-accent)] font-medium"
 								: "border-border text-muted-foreground hover:border-input",
@@ -325,7 +325,7 @@ export function FilterSheet({
 				<button
 					type="button"
 					onClick={onClear}
-					className="ml-auto flex items-center gap-1 px-1 text-2xs text-faint hover:text-muted-foreground"
+					className="ml-auto flex items-center gap-1 px-1 text-xs text-faint hover:text-muted-foreground"
 				>
 					<Close className="size-3" />
 					Clear

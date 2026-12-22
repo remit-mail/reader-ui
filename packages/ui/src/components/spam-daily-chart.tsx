@@ -59,7 +59,7 @@ export function SpamDailyChart({ title, tone, days }: SpamDailyChartProps) {
 			{first && last && (
 				<div
 					aria-hidden="true"
-					className="mt-1 flex justify-between text-2xs text-faint tabular-nums"
+					className="mt-1 flex justify-between text-xs text-faint tabular-nums"
 				>
 					<span>{first.date}</span>
 					<span>{last.date}</span>

@@ -191,9 +191,9 @@ export const PlainTextEditor = ({
 					{EMPTY_PASTE_NOTICE}
 				</Banner>
 			)}
-			{/* 16px, not the editor's `text-sm`: iOS Safari zooms the viewport when a
+			{/* 16px, not the editor's `text-dense`: iOS Safari zooms the viewport when a
 			    form control under 16px takes focus and never zooms back, and
-			    contenteditable is exempt — so `text-sm` would be a regression
+			    contenteditable is exempt — so `text-dense` would be a regression
 			    exclusive to plain mode. Monospace keeps a pipe table aligned while it
 			    fits. It soft-wraps: prose is what most plain messages are, and a
 			    message whose every paragraph runs off the right edge cannot be read
@@ -209,7 +209,7 @@ export const PlainTextEditor = ({
 				placeholder={placeholder}
 				data-testid="compose-body-plain"
 				spellCheck
-				className="w-full shrink-0 grow resize-none whitespace-pre-wrap break-words bg-background px-3 py-2 font-mono text-base text-foreground outline-none placeholder:text-faint"
+				className="w-full shrink-0 grow resize-none whitespace-pre-wrap break-words bg-background px-3 py-2 font-mono text-sm text-foreground outline-none placeholder:text-faint"
 			/>
 		</div>
 	);

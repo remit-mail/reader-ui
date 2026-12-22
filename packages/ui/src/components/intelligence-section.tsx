@@ -22,7 +22,7 @@ export function IntelligenceSection({
 			<h3
 				id={headingId}
 				tabIndex={headingId ? -1 : undefined}
-				className="text-2xs font-semibold uppercase tracking-wider text-faint outline-none focus-visible:ring-2 focus-visible:ring-ring"
+				className="text-xs font-semibold uppercase tracking-wider text-faint outline-none focus-visible:ring-2 focus-visible:ring-ring"
 			>
 				{label}
 			</h3>

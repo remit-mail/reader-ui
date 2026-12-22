@@ -151,7 +151,7 @@ function RoleAppointmentRow({
 		return (
 			<span
 				id={subtitleId}
-				className="truncate pl-[7.5rem] text-2xs text-faint"
+				className="truncate pl-[7.5rem] text-xs text-faint"
 				title={appointed.providerPath}
 			>
 				{`${provenanceClause(source, label)} · ${appointed.providerPath} · ${messages(appointed.messageCount)}`}
@@ -178,7 +178,7 @@ function RoleAppointmentRow({
 	return (
 		<div className="flex flex-col gap-1 border-b border-border px-row-inset py-2.5 last:border-b-0">
 			<div className="flex flex-wrap items-center gap-2">
-				<span className="flex w-28 shrink-0 items-center gap-2 text-sm font-medium text-foreground">
+				<span className="flex w-28 shrink-0 items-center gap-2 text-dense font-medium text-foreground">
 					{roleIcon(role)}
 					{label}
 				</span>
@@ -331,7 +331,7 @@ export function RoleAppointmentList({
 	return (
 		<section className="space-y-3">
 			<header className="space-y-1">
-				<h2 className="text-sm font-semibold text-foreground">
+				<h2 className="text-dense font-semibold text-foreground">
 					Folder roles — {accountEmail}
 				</h2>
 				<p className="text-xs text-muted-foreground">
@@ -369,13 +369,13 @@ export function RoleAppointmentList({
 						{leftovers.map((folder) => (
 							<li
 								key={folder.mailboxId}
-								className="flex items-center gap-2 border-b border-border px-row-inset py-2 text-sm text-foreground last:border-b-0"
+								className="flex items-center gap-2 border-b border-border px-row-inset py-2 text-dense text-foreground last:border-b-0"
 							>
 								<Folder className="size-4 shrink-0 text-faint" />
 								<span className="truncate">
 									{folderLeaf(folder.providerPath, folder.hierarchyDelimiter)}
 								</span>
-								<span className="ml-auto shrink-0 text-2xs text-faint">
+								<span className="ml-auto shrink-0 text-xs text-faint">
 									{messages(folder.messageCount)}
 								</span>
 							</li>

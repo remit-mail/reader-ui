@@ -99,7 +99,7 @@ export const MailOnlyProvider: Story = {
 				selected={["Mail"]}
 				onChange={() => {}}
 			/>
-			<p className="border-t border-border pt-2 text-2xs text-faint">
+			<p className="border-t border-border pt-2 text-xs text-faint">
 				Nothing above this line: an IMAP account syncs mail and is not asked.
 			</p>
 		</>

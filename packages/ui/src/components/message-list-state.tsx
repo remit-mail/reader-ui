@@ -111,7 +111,7 @@ export function MessageListEmpty({
 			<p className="font-medium text-foreground">
 				{filteredHeadline(filter.label, scopeLabel, query)}
 			</p>
-			<p className="mt-1 text-sm text-muted-foreground">
+			<p className="mt-1 text-dense text-muted-foreground">
 				{COMPLETENESS_COPY[filter.reach]}
 			</p>
 			<Button
@@ -174,7 +174,7 @@ function EmptyFrame({ children }: { children: ReactNode }) {
 export function MessageListLoadingMore() {
 	return (
 		<div
-			className="flex items-center justify-center gap-2 py-4 text-sm text-muted-foreground"
+			className="flex items-center justify-center gap-2 py-4 text-dense text-muted-foreground"
 			role="status"
 			aria-live="polite"
 		>
@@ -208,7 +208,7 @@ export function MessageListError({
 				<CircleAlert className="size-8 text-destructive" aria-hidden="true" />
 				<div>
 					<p className="font-medium text-destructive">Couldn't load messages</p>
-					<p className="mt-1 break-words text-sm text-muted-foreground">
+					<p className="mt-1 break-words text-dense text-muted-foreground">
 						{message}
 					</p>
 				</div>

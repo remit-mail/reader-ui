@@ -74,7 +74,7 @@ export function AccountServiceChoice({
 
 	return (
 		<fieldset aria-describedby={noteId}>
-			<legend className="text-sm font-semibold text-foreground">
+			<legend className="text-dense font-semibold text-foreground">
 				What should Remit sync?
 			</legend>
 			<div className="mt-1 divide-y divide-border">
@@ -88,7 +88,7 @@ export function AccountServiceChoice({
 					/>
 				))}
 			</div>
-			<p id={noteId} className="mt-1.5 text-2xs text-faint">
+			<p id={noteId} className="mt-1.5 text-xs text-faint">
 				{`Adding a service later means signing in with ${providerName} again.`}
 			</p>
 			{refusal}

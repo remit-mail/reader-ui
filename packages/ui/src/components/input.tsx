@@ -22,10 +22,10 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 
 const wrapperVariants: Record<InputVariant, string> = {
 	default: cn(
-		"flex h-9 items-center gap-2 rounded-md border border-border bg-muted px-3 text-sm",
+		"flex h-9 items-center gap-2 rounded-md border border-border bg-muted px-3 text-dense",
 		"focus-within:border-input focus-within:ring-2 focus-within:ring-ring/30 transition-colors",
 	),
-	inline: "flex items-center gap-2 bg-transparent text-sm",
+	inline: "flex items-center gap-2 bg-transparent text-dense",
 };
 
 export function Input({

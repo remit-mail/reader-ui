@@ -184,10 +184,10 @@ function SenderCard({ sender }: { sender: SenderIntel }) {
 			<div className="flex items-center gap-3">
 				<Avatar name={sender.name} email={sender.email} size="md" />
 				<div className="min-w-0">
-					<div className="truncate text-sm font-semibold text-foreground">
+					<div className="truncate text-dense font-semibold text-foreground">
 						{sender.name}
 					</div>
-					<div className="truncate text-2xs text-faint">{sender.email}</div>
+					<div className="truncate text-xs text-faint">{sender.email}</div>
 				</div>
 			</div>
 			<div className="mt-2 flex items-center gap-2">
@@ -285,7 +285,7 @@ export function IntelligencePanel({
 		>
 			{/* pane-header datum: aligns with list + reading pane headers */}
 			<header className="flex h-pane-header shrink-0 items-center justify-between border-b border-border px-row-inset">
-				<span className="text-2xs font-semibold uppercase tracking-wider text-faint">
+				<span className="text-xs font-semibold uppercase tracking-wider text-faint">
 					Intelligence
 				</span>
 				{!hideCloseButton && (
@@ -338,12 +338,12 @@ export function IntelligencePanel({
 								{categoryLabels[category.value]}
 							</Badge>
 							{category.overridden && (
-								<span className="text-2xs text-faint">your override</span>
+								<span className="text-xs text-faint">your override</span>
 							)}
 							<button
 								type="button"
 								className={cn(
-									"ml-auto text-2xs text-primary hover:underline",
+									"ml-auto text-xs text-primary hover:underline",
 									!actions?.onReclassify &&
 										"cursor-not-allowed opacity-50 hover:no-underline",
 								)}
@@ -395,7 +395,7 @@ export function IntelligencePanel({
 							)}
 						</div>
 						{actions?.onNotSpam && spamAction === "undoSpamReport" && (
-							<p className="mt-1.5 text-2xs text-faint">
+							<p className="mt-1.5 text-xs text-faint">
 								You reported this message as spam
 							</p>
 						)}
@@ -412,7 +412,7 @@ export function IntelligencePanel({
 									<div className="text-xs font-medium text-muted-foreground">
 										Suggested actions
 									</div>
-									<div className="text-2xs text-faint">
+									<div className="text-xs text-faint">
 										"Create a filter for messages like this" — on-device model
 									</div>
 								</div>
@@ -423,7 +423,7 @@ export function IntelligencePanel({
 									<div className="text-xs font-medium text-muted-foreground">
 										Thread summary
 									</div>
-									<div className="text-2xs text-faint">
+									<div className="text-xs text-faint">
 										One-paragraph digest — Bedrock
 									</div>
 								</div>

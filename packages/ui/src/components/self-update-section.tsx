@@ -118,7 +118,7 @@ export function SelfUpdateSection({
 									className="size-4 shrink-0 text-success"
 									aria-hidden
 								/>
-								<p className="text-sm text-foreground">
+								<p className="text-dense text-foreground">
 									Remit {state.version} is the latest version.
 									<span className="text-faint">
 										{" "}
@@ -147,7 +147,7 @@ export function SelfUpdateSection({
 									className="size-4 shrink-0 animate-spin text-faint"
 									aria-hidden
 								/>
-								<p className="text-sm text-muted-foreground">
+								<p className="text-dense text-muted-foreground">
 									Looking for a newer version. You are on {state.version}.
 								</p>
 							</div>
@@ -172,7 +172,7 @@ export function SelfUpdateSection({
 									className="mt-0.5 size-4 shrink-0 text-faint"
 									aria-hidden
 								/>
-								<p className="text-sm text-muted-foreground">
+								<p className="text-dense text-muted-foreground">
 									No update check has run yet. Remit checks for updates on its
 									own in the background.
 									{state.lastCheckedAt !== undefined && (
@@ -206,7 +206,7 @@ export function SelfUpdateSection({
 									aria-hidden
 								/>
 								<div className="min-w-0 space-y-1">
-									<p className="text-sm text-foreground">
+									<p className="text-dense text-foreground">
 										Could not reach the update source.
 									</p>
 									<p className="text-xs text-muted-foreground">
@@ -238,16 +238,16 @@ export function SelfUpdateSection({
 					<SectionRow>
 						<div className="space-y-3">
 							<div className="flex flex-wrap items-center gap-2">
-								<span className="text-sm font-semibold text-foreground">
+								<span className="text-dense font-semibold text-foreground">
 									Remit {state.release.version}
 								</span>
 								<Badge tone="accent">update available</Badge>
-								<span className="text-2xs text-faint">
+								<span className="text-xs text-faint">
 									released {formatReleaseDate(state.release.releasedAt)} · you
 									are on {state.version}
 								</span>
 							</div>
-							<p className="text-sm text-muted-foreground">
+							<p className="text-dense text-muted-foreground">
 								{state.release.summary}
 							</p>
 							<p className="text-xs text-faint">
@@ -285,7 +285,7 @@ export function SelfUpdateSection({
 								className="size-4 shrink-0 animate-spin text-link"
 								aria-hidden
 							/>
-							<p className="text-sm text-muted-foreground">
+							<p className="text-dense text-muted-foreground">
 								Installing Remit {state.target}. The restart screen has the
 								details.
 							</p>
@@ -322,7 +322,7 @@ export function SelfUpdateSection({
 										className="size-4 shrink-0 text-success"
 										aria-hidden
 									/>
-									<p className="text-sm text-foreground">
+									<p className="text-dense text-foreground">
 										Remit {state.version} is running.
 									</p>
 								</div>
@@ -349,11 +349,11 @@ export function SelfUpdateSection({
 									aria-hidden
 								/>
 								<div className="min-w-0 space-y-1">
-									<p className="text-sm font-semibold text-foreground">
+									<p className="text-dense font-semibold text-foreground">
 										Remit {state.attemptedVersion} did not start. Remit reports
 										that it put {state.version} back.
 									</p>
-									<p className="text-sm text-muted-foreground">
+									<p className="text-dense text-muted-foreground">
 										You are running {state.version} again. A failed update can
 										still have changed things on the way — the log below is the
 										only account of what it got as far as doing.
@@ -364,7 +364,7 @@ export function SelfUpdateSection({
 								<p className="text-xs text-faint">
 									What Remit reported as the failure
 								</p>
-								<code className="block rounded-xs tint [--c:var(--fabric-bad)] px-2 py-1 text-2xs">
+								<code className="block rounded-xs tint [--c:var(--fabric-bad)] px-2 py-1 text-xs">
 									{state.reason}
 								</code>
 							</div>
@@ -372,7 +372,7 @@ export function SelfUpdateSection({
 								<p className="text-xs text-faint">
 									Read the full log before trying again:
 								</p>
-								<code className="block rounded-xs bg-muted px-2 py-1 text-2xs text-muted-foreground">
+								<code className="block rounded-xs bg-muted px-2 py-1 text-xs text-muted-foreground">
 									{state.logsCommand}
 								</code>
 							</div>
@@ -403,17 +403,17 @@ export function SelfUpdateSection({
 									aria-hidden
 								/>
 								<div className="min-w-0 space-y-1">
-									<p className="text-sm font-semibold text-foreground">
+									<p className="text-dense font-semibold text-foreground">
 										Installing {state.attemptedVersion} left the server
 										unreachable.
 									</p>
-									<p className="text-sm text-muted-foreground">
+									<p className="text-dense text-muted-foreground">
 										Remit has answered again since, but nothing here can say
 										what happened during the silence.
 									</p>
 								</div>
 							</div>
-							<code className="block rounded-xs bg-muted px-2 py-1 text-2xs text-muted-foreground">
+							<code className="block rounded-xs bg-muted px-2 py-1 text-xs text-muted-foreground">
 								{state.logsCommand}
 							</code>
 							<div className="flex justify-end">
@@ -435,11 +435,11 @@ export function SelfUpdateSection({
 									aria-hidden
 								/>
 								<div className="min-w-0 space-y-1">
-									<p className="text-sm font-semibold text-foreground">
+									<p className="text-dense font-semibold text-foreground">
 										Remit {state.attemptedVersion} did not start, and Remit
 										could not put {state.previousVersion} back.
 									</p>
-									<p className="text-sm text-muted-foreground">
+									<p className="text-dense text-muted-foreground">
 										This is the one outcome Remit cannot resolve on its own. The
 										server is in a half-changed state and needs you at a shell.
 										The log below is the only account of where it stopped.
@@ -450,7 +450,7 @@ export function SelfUpdateSection({
 								<p className="text-xs text-faint">
 									What Remit reported as the failure
 								</p>
-								<code className="block rounded-xs tint [--c:var(--fabric-bad)] px-2 py-1 text-2xs">
+								<code className="block rounded-xs tint [--c:var(--fabric-bad)] px-2 py-1 text-xs">
 									{state.reason}
 								</code>
 							</div>
@@ -458,7 +458,7 @@ export function SelfUpdateSection({
 								<p className="text-xs text-faint">
 									Read the full log on the server:
 								</p>
-								<code className="block rounded-xs bg-muted px-2 py-1 text-2xs text-muted-foreground">
+								<code className="block rounded-xs bg-muted px-2 py-1 text-xs text-muted-foreground">
 									{state.logsCommand}
 								</code>
 							</div>
@@ -481,11 +481,11 @@ export function SelfUpdateSection({
 									aria-hidden
 								/>
 								<div className="min-w-0 space-y-1">
-									<p className="text-sm font-semibold text-foreground">
+									<p className="text-dense font-semibold text-foreground">
 										Remit {state.attemptedVersion} was not installed. Nothing
 										changed.
 									</p>
-									<p className="text-sm text-muted-foreground">
+									<p className="text-dense text-muted-foreground">
 										The update stopped before it altered anything. You are still
 										running {state.version}.
 									</p>
@@ -493,7 +493,7 @@ export function SelfUpdateSection({
 							</div>
 							<div className="space-y-1">
 								<p className="text-xs text-faint">What Remit reported</p>
-								<code className="block rounded-xs bg-muted px-2 py-1 text-2xs text-muted-foreground">
+								<code className="block rounded-xs bg-muted px-2 py-1 text-xs text-muted-foreground">
 									{state.reason}
 								</code>
 							</div>
@@ -501,7 +501,7 @@ export function SelfUpdateSection({
 								<p className="text-xs text-faint">
 									Read the full log before trying again:
 								</p>
-								<code className="block rounded-xs bg-muted px-2 py-1 text-2xs text-muted-foreground">
+								<code className="block rounded-xs bg-muted px-2 py-1 text-xs text-muted-foreground">
 									{state.logsCommand}
 								</code>
 							</div>
@@ -532,7 +532,7 @@ export function SelfUpdateSection({
 	return (
 		<section className="space-y-3">
 			<header className="space-y-1">
-				<h2 className="text-sm font-semibold text-foreground">Updates</h2>
+				<h2 className="text-dense font-semibold text-foreground">Updates</h2>
 				<p className="text-xs text-muted-foreground">
 					This Remit runs on your own server, so it updates when you say so.
 					Your mail lives at your provider and is never touched by an update.

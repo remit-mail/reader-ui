@@ -199,7 +199,7 @@ function MoveDestinationField({
 	if (!browsing) {
 		return (
 			<div className="rounded-md border border-border bg-muted p-3">
-				<p className="text-sm font-medium text-foreground">
+				<p className="text-dense font-medium text-foreground">
 					{chosen ? trail(chosen) : "No folder yet"}
 				</p>
 				<div className="mt-1 flex flex-wrap items-center gap-3">
@@ -256,7 +256,7 @@ function MoveDestinationField({
 					<span className="truncate">{`Move matches to ${trail(pending)}`}</span>
 				</Button>
 			) : (
-				<p className="text-2xs text-faint">
+				<p className="text-xs text-faint">
 					Tap a folder to open it, or make a new one where you want it.
 				</p>
 			)}
@@ -385,7 +385,7 @@ function LabelDestinationField({
 						}}
 					/>
 					{error && (
-						<p className="text-2xs text-destructive" role="alert">
+						<p className="text-xs text-destructive" role="alert">
 							{error}
 						</p>
 					)}
@@ -456,7 +456,9 @@ export function FilterRuleEditor({
 	return (
 		<div className="flex min-h-0 flex-col">
 			<div className="border-b border-border px-5 py-3">
-				<h2 className="text-sm font-semibold text-foreground">Filter rule</h2>
+				<h2 className="text-dense font-semibold text-foreground">
+					Filter rule
+				</h2>
 				<p className="mt-0.5 text-xs text-muted-foreground">
 					These chips are the whole rule — what you see is what applies.
 				</p>
@@ -470,7 +472,7 @@ export function FilterRuleEditor({
 						{rule.clauses.map((clause, index) => (
 							<Fragment key={clause.id}>
 								{index > 0 && (
-									<span className="text-2xs font-medium uppercase text-faint">
+									<span className="text-xs font-medium uppercase text-faint">
 										{join}
 									</span>
 								)}

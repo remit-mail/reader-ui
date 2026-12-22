@@ -124,7 +124,7 @@ function LongStep() {
 		>
 			<ul className="divide-y divide-border">
 				{longStepRows.map((row) => (
-					<li key={row} className="py-2 text-sm text-foreground">
+					<li key={row} className="py-2 text-dense text-foreground">
 						{row}
 					</li>
 				))}

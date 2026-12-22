@@ -42,7 +42,7 @@ export const WithMenuAndCount: Story = {
 				icon={<Menu className="size-4" />}
 			/>
 		),
-		children: <span className="shrink-0 text-2xs text-faint">3 messages</span>,
+		children: <span className="shrink-0 text-xs text-faint">3 messages</span>,
 	},
 };
 

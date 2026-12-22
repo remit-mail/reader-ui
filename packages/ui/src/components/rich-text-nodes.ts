@@ -34,9 +34,9 @@ export const richTextTheme: EditorThemeClasses = {
 	heading: {
 		h1: "mt-3 mb-1 text-xl font-semibold",
 		h2: "mt-3 mb-1 text-lg font-semibold",
-		h3: "mt-2 mb-1 text-base font-semibold",
-		h4: "mt-2 mb-1 text-sm font-semibold",
-		h5: "mt-2 mb-1 text-sm font-semibold",
+		h3: "mt-2 mb-1 text-sm font-semibold",
+		h4: "mt-2 mb-1 text-dense font-semibold",
+		h5: "mt-2 mb-1 text-dense font-semibold",
 		h6: "mt-2 mb-1 text-xs font-semibold uppercase tracking-wide",
 	},
 	hr: "my-3 border-t border-border",

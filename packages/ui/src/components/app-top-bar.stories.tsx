@@ -18,7 +18,7 @@ export default meta;
 type Story = StoryObj<typeof AppTopBar>;
 
 const Slot = ({ label }: { label: string }) => (
-	<div className="rounded border border-dashed border-border px-2 py-1 text-2xs text-faint">
+	<div className="rounded border border-dashed border-border px-2 py-1 text-xs text-faint">
 		{label}
 	</div>
 );

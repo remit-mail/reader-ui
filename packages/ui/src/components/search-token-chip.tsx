@@ -37,7 +37,7 @@ export const SearchTokenChip = ({
 }: SearchTokenChipProps) => (
 	<span
 		className={cn(
-			"inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs",
+			"inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs",
 			toneClass[tone],
 			className,
 		)}
@@ -98,7 +98,7 @@ export const SearchChipRow = forwardRef<HTMLButtonElement, SearchChipRowProps>(
 			// programmatically focusable, as its role implies.
 			tabIndex={-1}
 			className={cn(
-				"inline-flex max-w-48 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs transition-colors",
+				"inline-flex max-w-48 items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors",
 				toneClass[tone],
 				focused && "ring-2 ring-ring",
 				className,

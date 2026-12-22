@@ -81,7 +81,7 @@ export function Placement({ placement }: { placement: PlacementIntel }) {
 				</Badge>
 			</div>
 			{placement.reasons.length > 0 && (
-				<ul className="mt-2 list-disc space-y-0.5 pl-4 text-2xs text-muted-foreground">
+				<ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs text-muted-foreground">
 					{placement.reasons.map((code) => (
 						<li key={code}>{reasonLabel(code)}</li>
 					))}

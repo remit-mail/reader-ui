@@ -30,7 +30,7 @@ export function ListSyncing({ sync }: ListSyncingProps) {
 				className="size-8 animate-spin text-faint"
 				aria-hidden="true"
 			/>
-			<p className="text-sm font-medium text-foreground">
+			<p className="text-dense font-medium text-foreground">
 				Still syncing your mail
 			</p>
 			<p className="text-xs text-faint">{syncCopy(sync)}</p>

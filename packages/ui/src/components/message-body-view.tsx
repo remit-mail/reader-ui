@@ -52,7 +52,7 @@ export interface MessageBodyViewProps {
 }
 
 const EmptyBody = () => (
-	<p className="text-muted-foreground text-sm italic">
+	<p className="text-muted-foreground text-dense italic">
 		This message has no body content.
 	</p>
 );
@@ -238,7 +238,7 @@ export const MessageBodyView = ({
 				// Plain text is not an email document: it has no ground of its own and
 				// no layout to respect, so it keeps the message's gutter rather than
 				// running to the pane edge like the sandboxed frame does.
-				<pre className="email-text whitespace-pre-wrap text-sm leading-relaxed">
+				<pre className="email-text whitespace-pre-wrap text-dense leading-relaxed">
 					{text}
 				</pre>
 			) : (

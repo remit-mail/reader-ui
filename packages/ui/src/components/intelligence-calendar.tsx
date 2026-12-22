@@ -170,10 +170,10 @@ export function IntelligenceCalendar({
 				)}
 			>
 				<CalendarDays className="size-6 text-faint" aria-hidden />
-				<p className="text-sm text-muted-foreground">
+				<p className="text-dense text-muted-foreground">
 					Nothing in this message is about a time.
 				</p>
-				<p className="text-2xs text-faint">
+				<p className="text-xs text-faint">
 					An invitation, a booking or a thread proposing hours would show up
 					here, with the day it lands on.
 				</p>
@@ -254,7 +254,7 @@ export function IntelligenceCalendar({
 							</li>
 						))}
 					</ul>
-					<p className="mt-3 pb-1.5 text-2xs uppercase tracking-wider text-faint">
+					<p className="mt-3 pb-1.5 text-xs uppercase tracking-wider text-faint">
 						Free, half an hour each
 					</p>
 					<CalendarSlotOffers
@@ -276,12 +276,12 @@ export function IntelligenceCalendar({
 							>
 								Reply with these times
 							</Button>
-							<p className="text-2xs text-faint">
+							<p className="text-xs text-faint">
 								Picked slots go into the reply as plain text. Nothing is booked.
 							</p>
 						</div>
 					) : (
-						<p className="mt-1.5 text-2xs text-faint">
+						<p className="mt-1.5 text-xs text-faint">
 							Picked slots go into the reply as plain text. Nothing is booked.
 						</p>
 					)}
@@ -336,7 +336,7 @@ export function IntelligenceCalendar({
 						/>
 					)}
 
-					<p className="mt-2 text-2xs text-faint">
+					<p className="mt-2 text-xs text-faint">
 						None of this is on your calendar, and none of it will be until you
 						say so.
 					</p>

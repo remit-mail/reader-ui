@@ -50,14 +50,14 @@ export function RecurrenceScopePrompt({
 	return (
 		<div className={cn("flex flex-col gap-3", className)}>
 			<div>
-				<h2 className="text-md font-semibold text-foreground">
+				<h2 className="text-body font-semibold text-foreground">
 					{title} repeats
 				</h2>
 				<p className="text-xs text-muted-foreground">{ruleText}</p>
 				<p className="text-xs text-faint">You clicked {instanceText}.</p>
 			</div>
 
-			<p className="text-sm text-foreground">
+			<p className="text-dense text-foreground">
 				What should the change apply to?
 			</p>
 
@@ -76,10 +76,10 @@ export function RecurrenceScopePrompt({
 								touch && "min-h-11 justify-center",
 							)}
 						>
-							<span className="text-sm font-medium text-foreground">
+							<span className="text-dense font-medium text-foreground">
 								{choice.label}
 							</span>
-							<span className="text-2xs text-faint">{choice.note}</span>
+							<span className="text-xs text-faint">{choice.note}</span>
 						</button>
 					))}
 			</div>

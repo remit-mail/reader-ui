@@ -57,7 +57,7 @@ export function SelfUpdateProgressOverlay({
 				>
 					Installing Remit {target}
 				</h1>
-				<p className="text-sm text-muted-foreground">
+				<p className="text-dense text-muted-foreground">
 					Remit is restarting, so this page has no server to talk to for a
 					moment. Leave this open — it reconnects on its own.
 				</p>
@@ -71,7 +71,7 @@ export function SelfUpdateProgressOverlay({
 						<li
 							key={step}
 							className={cn(
-								"flex items-center gap-3 rounded-sm border px-row-inset py-2 text-sm",
+								"flex items-center gap-3 rounded-sm border px-row-inset py-2 text-dense",
 								active
 									? "border-input bg-card text-foreground"
 									: "border-border bg-muted text-faint",
@@ -142,12 +142,12 @@ export function SelfUpdateUnreachableScreen({
 				>
 					Remit has not answered since the restart
 				</h1>
-				<p className="text-sm text-muted-foreground">
+				<p className="text-dense text-muted-foreground">
 					Installing {attemptedVersion} started {minutes} minute
 					{minutes === 1 ? "" : "s"} ago and the server has been silent since.
 					Your mail is safe at your provider — it was never part of the update.
 				</p>
-				<p className="text-sm text-muted-foreground">
+				<p className="text-dense text-muted-foreground">
 					Remit rolls back to {previousVersion} on its own when the new version
 					fails to start, but this page cannot confirm that from here. Check the
 					server directly:

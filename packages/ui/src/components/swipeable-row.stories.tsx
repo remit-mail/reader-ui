@@ -78,7 +78,7 @@ export const Acting: Story = {
 		if (deleted) {
 			return (
 				<PhoneFrame>
-					<div className="flex h-16 items-center justify-center text-sm text-muted-foreground">
+					<div className="flex h-16 items-center justify-center text-dense text-muted-foreground">
 						Message deleted
 					</div>
 				</PhoneFrame>

@@ -160,7 +160,7 @@ export function MakeFilterAction({
 					id={reasonId}
 					reason={blockedReason}
 					nudged={nudged}
-					className="px-2 pt-1 text-2xs text-warning"
+					className="px-2 pt-1 text-xs text-warning"
 				/>
 			)}
 		</div>
@@ -201,10 +201,10 @@ function CollapsibleResultSection({
 				onClick={() => setCollapsed((v) => !v)}
 				className="sticky top-0 z-10 flex h-section-row w-full items-center gap-1.5 border-b border-border bg-muted px-row-inset text-left transition-colors hover:bg-card"
 			>
-				<span className="flex-1 text-2xs font-semibold uppercase tracking-wider text-faint">
+				<span className="flex-1 text-xs font-semibold uppercase tracking-wider text-faint">
 					{section.label}
 				</span>
-				<span className="text-2xs text-faint tabular-nums">
+				<span className="text-xs text-faint tabular-nums">
 					{section.results.length}
 				</span>
 				<ChevronDown
@@ -231,7 +231,7 @@ function CollapsibleResultSection({
 						<button
 							type="button"
 							onClick={() => setExpanded((v) => !v)}
-							className="flex w-full items-center justify-center border-b border-border px-row-inset py-1.5 text-2xs font-medium text-primary transition-colors hover:bg-card"
+							className="flex w-full items-center justify-center border-b border-border px-row-inset py-1.5 text-xs font-medium text-primary transition-colors hover:bg-card"
 						>
 							{expanded ? "Show less" : `Show ${hiddenCount} more`}
 							{!expanded && <ChevronDown className="ml-1 size-3" />}
@@ -284,7 +284,7 @@ export function SearchResults({
 		if (recentSearches && recentSearches.length > 0) {
 			return (
 				<div className="flex flex-col">
-					<h3 className="px-row-inset pb-1 pt-3 text-2xs font-semibold uppercase tracking-wide text-faint">
+					<h3 className="px-row-inset pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-faint">
 						Recent searches
 					</h3>
 					{recentSearches.map((recent) => (
@@ -295,7 +295,7 @@ export function SearchResults({
 							className="flex w-full items-center gap-2.5 border-b border-border px-row-inset py-2.5 text-left transition-colors hover:bg-muted"
 						>
 							<Clock className="size-4 shrink-0 text-faint" />
-							<span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+							<span className="min-w-0 flex-1 truncate text-dense text-muted-foreground">
 								{recent}
 							</span>
 						</button>
@@ -304,7 +304,7 @@ export function SearchResults({
 			);
 		}
 		return (
-			<p className="px-row-inset py-6 text-center text-sm text-faint">
+			<p className="px-row-inset py-6 text-center text-dense text-faint">
 				Search across your mail by sender, subject or words in the message.
 			</p>
 		);
@@ -387,7 +387,7 @@ export function SearchResults({
 				{chips}
 				{spamOffer}
 				<div className="px-row-inset py-10 text-center">
-					<p className="text-sm font-medium text-foreground">
+					<p className="text-dense font-medium text-foreground">
 						No matches for &ldquo;{value}&rdquo;
 					</p>
 					<p className="mt-1 text-xs text-faint">

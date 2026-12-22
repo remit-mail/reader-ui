@@ -47,7 +47,7 @@ export function Banner({
 		<div
 			role={role ?? roles[tone]}
 			className={cn(
-				"flex gap-2 px-3 py-2 text-sm",
+				"flex gap-2 px-3 py-2 text-dense",
 				soft
 					? cn("items-start rounded-md", softTones[tone])
 					: cn("items-center border", framedTones[tone]),

@@ -34,7 +34,7 @@ const variants: Record<
 > = {
 	nav: {
 		base: cn(
-			"flex w-full items-center gap-2 rounded-md px-2 py-1 text-sm transition-colors",
+			"flex w-full items-center gap-2 rounded-md px-2 py-1 text-dense transition-colors",
 			OFFSET_RING,
 		),
 		rest: "text-muted-foreground hover:bg-card hover:text-foreground",

@@ -61,7 +61,7 @@ export function CollapsedMessage({
 			</div>
 			<span
 				className={cn(
-					"w-36 shrink-0 truncate text-sm",
+					"w-36 shrink-0 truncate text-dense",
 					isUnread
 						? "font-semibold text-foreground"
 						: "font-medium text-muted-foreground",
@@ -73,7 +73,7 @@ export function CollapsedMessage({
 				{message.snippet}
 			</span>
 			{trailing ?? (
-				<span className="shrink-0 text-2xs text-faint tabular-nums">
+				<span className="shrink-0 text-xs text-faint tabular-nums">
 					{message.dateLabel}
 				</span>
 			)}
@@ -166,12 +166,12 @@ export function ExpandedMessage({
 	const sender = (
 		<>
 			<div className="flex items-baseline justify-between gap-2">
-				<span className="text-sm font-semibold text-foreground">
+				<span className="text-dense font-semibold text-foreground">
 					{message.fromName}
 					{senderBadge}
 				</span>
 				{trailing ?? (
-					<span className="text-2xs text-faint">{message.dateLabel}</span>
+					<span className="text-xs text-faint">{message.dateLabel}</span>
 				)}
 			</div>
 			<div className="text-xs text-faint">{message.fromEmail}</div>
@@ -233,7 +233,7 @@ export function ExpandedMessage({
 			{warning && (
 				<div className="mt-3 flex items-start gap-3 rounded-md tint [--c:var(--fabric-bad)] p-3">
 					<ShieldAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
-					<div className="text-sm text-foreground">
+					<div className="text-dense text-foreground">
 						<span className="font-semibold text-destructive">Caution: </span>
 						{warning}{" "}
 						<button type="button" className="text-primary underline">
@@ -341,7 +341,7 @@ export function ReadingPane({
 						<h2 className="max-w-2xl text-lg font-semibold leading-snug text-foreground">
 							{thread.subject}
 						</h2>
-						<p className="mt-1 text-2xs text-faint">
+						<p className="mt-1 text-xs text-faint">
 							{thread.messages.length}{" "}
 							{thread.messages.length === 1 ? "message" : "messages"}
 						</p>

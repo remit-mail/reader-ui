@@ -241,7 +241,7 @@ export const ComposeAddressField = ({
 			<div className="flex items-start gap-2">
 				<label
 					htmlFor={`address-field-${label}`}
-					className="text-sm text-muted-foreground shrink-0 w-12 pt-1.5"
+					className="text-dense text-muted-foreground shrink-0 w-12 pt-1.5"
 				>
 					{label}:
 				</label>
@@ -273,7 +273,7 @@ export const ComposeAddressField = ({
 						onKeyDown={handleKeyDown}
 						onBlur={handleBlur}
 						placeholder={addresses.length === 0 ? placeholder : ""}
-						className="flex-1 min-w-[120px] bg-transparent outline-none text-sm py-0.5"
+						className="flex-1 min-w-[120px] bg-transparent outline-none text-dense py-0.5"
 						autoComplete="off"
 						{...suggest.comboboxProps}
 					/>

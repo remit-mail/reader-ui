@@ -14,13 +14,13 @@ export const WithIntro: Story = {
 	args: {
 		heading: "Connected apps",
 		intro: "These apps can use your mail.",
-		children: <p className="text-sm text-foreground">Page content</p>,
+		children: <p className="text-dense text-foreground">Page content</p>,
 	},
 };
 
 export const HeadingOnly: Story = {
 	args: {
 		heading: "Something went wrong",
-		children: <p className="text-sm text-foreground">Page content</p>,
+		children: <p className="text-dense text-foreground">Page content</p>,
 	},
 };

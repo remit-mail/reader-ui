@@ -247,7 +247,7 @@ export function SelectionTopBar({
 				{selecting ? (
 					<span
 						data-selection-count=""
-						className="min-w-0 flex-1 truncate px-1 text-sm font-medium text-foreground"
+						className="min-w-0 flex-1 truncate px-1 text-dense font-medium text-foreground"
 						role="status"
 						aria-live="polite"
 					>
@@ -259,7 +259,7 @@ export function SelectionTopBar({
 					</div>
 				) : (
 					<>
-						<h1 className="min-w-0 flex-1 truncate px-1 text-sm font-semibold text-foreground">
+						<h1 className="min-w-0 flex-1 truncate px-1 text-dense font-semibold text-foreground">
 							{title}
 						</h1>
 						{titleMeta}

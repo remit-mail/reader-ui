@@ -7,7 +7,7 @@ function MessageList() {
 	return (
 		<ul className="divide-y divide-border bg-card">
 			{rows.map((row) => (
-				<li key={row} className="px-4 py-3 text-sm text-foreground">
+				<li key={row} className="px-4 py-3 text-dense text-foreground">
 					{row}
 				</li>
 			))}

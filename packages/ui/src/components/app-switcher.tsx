@@ -64,7 +64,7 @@ function AppLink({
 			)}
 		>
 			<Icon className={iconClassName} aria-hidden="true" />
-			<span className="text-2xs font-medium">{item.label}</span>
+			<span className="text-xs font-medium">{item.label}</span>
 		</a>
 	);
 }

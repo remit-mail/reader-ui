@@ -145,10 +145,10 @@ export function EventSuggestionCard({
 		>
 			<div className="flex items-start gap-2">
 				<span className="min-w-0 flex-1">
-					<span className="block text-2xs uppercase tracking-wider text-faint">
+					<span className="block text-xs uppercase tracking-wider text-faint">
 						Suggested from mail · {confidenceText(suggestion.confidence)}
 					</span>
-					<span className="block truncate text-sm font-medium text-foreground">
+					<span className="block truncate text-dense font-medium text-foreground">
 						{suggestion.title}
 					</span>
 					<span className="block text-xs text-muted-foreground">
@@ -175,7 +175,7 @@ export function EventSuggestionCard({
 			</div>
 
 			{suggestion.ambiguity !== "" && (
-				<p className="flex items-start gap-1.5 text-2xs text-warning">
+				<p className="flex items-start gap-1.5 text-xs text-warning">
 					<TriangleAlert className="mt-0.5 size-3 shrink-0" aria-hidden />
 					{suggestion.ambiguity}
 				</p>
@@ -185,13 +185,13 @@ export function EventSuggestionCard({
 				<button
 					type="button"
 					onClick={onOpenThread}
-					className="flex w-full min-w-0 items-center gap-1.5 rounded-sm text-left text-2xs text-link outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+					className="flex w-full min-w-0 items-center gap-1.5 rounded-sm text-left text-xs text-link outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
 				>
 					<Mail className="size-3 shrink-0" />
 					<span className="truncate">{mailLine(suggestion)}</span>
 				</button>
 			) : (
-				<p className="flex w-full min-w-0 items-center gap-1.5 text-2xs text-faint">
+				<p className="flex w-full min-w-0 items-center gap-1.5 text-xs text-faint">
 					<Mail className="size-3 shrink-0" />
 					<span className="truncate">{mailLine(suggestion)}</span>
 				</p>
@@ -199,7 +199,7 @@ export function EventSuggestionCard({
 
 			{suggestion.zoneOptions && (
 				<div className="flex flex-col gap-1.5 rounded-md border border-warning/40 p-2">
-					<p className="flex items-center gap-1.5 text-2xs font-semibold text-warning">
+					<p className="flex items-center gap-1.5 text-xs font-semibold text-warning">
 						<Globe className="size-3 shrink-0" aria-hidden />
 						Which clock is this on?
 					</p>
@@ -220,7 +220,7 @@ export function EventSuggestionCard({
 							<span className="block text-xs font-medium text-foreground">
 								{option.label}
 							</span>
-							<span className="block text-2xs text-faint">{option.note}</span>
+							<span className="block text-xs text-faint">{option.note}</span>
 						</button>
 					))}
 				</div>
@@ -231,7 +231,7 @@ export function EventSuggestionCard({
 					id={reasonId}
 					reason={settlement.reason}
 					nudged={nudged}
-					className="text-2xs text-warning"
+					className="text-xs text-warning"
 				/>
 			)}
 

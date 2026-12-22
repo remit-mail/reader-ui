@@ -41,7 +41,7 @@ export function SearchConversionNoticeView({
 
 	return (
 		<div className="rounded-md border border-border bg-muted px-3 py-2.5">
-			<p className="text-2xs font-semibold uppercase tracking-wider text-faint">
+			<p className="text-xs font-semibold uppercase tracking-wider text-faint">
 				From your search
 			</p>
 			<ul className="mt-1.5 space-y-1.5 text-xs text-muted-foreground">

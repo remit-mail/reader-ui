@@ -35,7 +35,7 @@ export function AuthHero({
 			<h1 className="text-[1.75rem] font-semibold tracking-[-0.01em] text-foreground">
 				{wordmark}
 			</h1>
-			<p className="mt-1 text-sm text-muted-foreground">{tagline}</p>
+			<p className="mt-1 text-dense text-muted-foreground">{tagline}</p>
 		</div>
 	);
 }

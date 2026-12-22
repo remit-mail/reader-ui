@@ -492,7 +492,7 @@ export const FolderTreePicker = ({
 
 			{rows.length === 0 ? (
 				<p
-					className="px-3 py-3 text-sm text-muted-foreground"
+					className="px-3 py-3 text-dense text-muted-foreground"
 					aria-live="polite"
 				>
 					{folders.length === 0 ? text.noFolders : text.emptyMessage(query)}

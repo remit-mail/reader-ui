@@ -180,7 +180,7 @@ export function MobileMessageActionBar({
 			</div>
 			{!hasThread && unavailableHint && (
 				// biome-ignore lint/a11y/useSemanticElements: <p> with role="status" preserves block layout; <output> is inline
-				<p role="status" className="bg-muted px-3 py-1 text-2xs text-faint">
+				<p role="status" className="bg-muted px-3 py-1 text-xs text-faint">
 					{unavailableHint}
 				</p>
 			)}

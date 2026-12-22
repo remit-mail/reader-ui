@@ -119,9 +119,9 @@ export function FlowScreen({
 						<ArrowLeft className="size-5" />
 					</button>
 					<div className="min-w-0 flex-1 text-center">
-						<h1 className="truncate text-sm font-semibold">{title}</h1>
+						<h1 className="truncate text-dense font-semibold">{title}</h1>
 						{subtitle && (
-							<p className="truncate text-2xs text-muted-foreground">
+							<p className="truncate text-xs text-muted-foreground">
 								{subtitle}
 							</p>
 						)}
@@ -138,7 +138,7 @@ export function FlowScreen({
 				{steps.length > 1 && (
 					<div className="space-y-1 px-1 pt-2">
 						<FlowStepRail count={steps.length} activeStep={activeStep} />
-						<p className="text-2xs text-faint">
+						<p className="text-xs text-faint">
 							Step {activeStep + 1} of {steps.length} · {steps[activeStep]}
 						</p>
 					</div>

@@ -113,7 +113,7 @@ export const ImapAccount: Story = {
 				consented={["Mail"]}
 				onRequestChange={() => {}}
 			/>
-			<p className="border-t border-border pt-2 text-2xs text-faint">
+			<p className="border-t border-border pt-2 text-xs text-faint">
 				{ACCOUNT_NO_SERVICE_TOGGLES_MESSAGE}
 			</p>
 		</>

@@ -913,7 +913,7 @@ export function CalendarTimeGrid({
 	const draftContent = draft ? (
 		<>
 			{draft.tone === "draft" && (
-				<span className="text-2xs font-semibold uppercase tracking-wider">
+				<span className="text-xs font-semibold uppercase tracking-wider">
 					Draft
 				</span>
 			)}
@@ -945,7 +945,7 @@ export function CalendarTimeGrid({
 			)}
 		>
 			<div className="flex shrink-0 border-b border-border">
-				<div className="flex w-14 shrink-0 items-end justify-end pr-2 pb-1 text-2xs text-faint">
+				<div className="flex w-14 shrink-0 items-end justify-end pr-2 pb-1 text-xs text-faint">
 					{zoneLabel(timeZone, now)}
 				</div>
 				<div
@@ -963,7 +963,7 @@ export function CalendarTimeGrid({
 							>
 								<span
 									className={cn(
-										"text-2xs font-medium uppercase tracking-wider",
+										"text-xs font-medium uppercase tracking-wider",
 										isToday ? "text-primary" : "text-faint",
 									)}
 								>
@@ -995,7 +995,7 @@ export function CalendarTimeGrid({
 			</div>
 
 			<div className="flex shrink-0 border-b border-input">
-				<div className="flex w-14 shrink-0 items-start justify-end pt-1 pr-2 text-2xs text-faint">
+				<div className="flex w-14 shrink-0 items-start justify-end pt-1 pr-2 text-xs text-faint">
 					All day
 				</div>
 				<div
@@ -1109,7 +1109,7 @@ export function CalendarTimeGrid({
 						{HOURS.slice(1).map((hour) => (
 							<span
 								key={hour}
-								className="absolute right-2 -translate-y-1/2 text-2xs tabular-nums text-faint"
+								className="absolute right-2 -translate-y-1/2 text-xs tabular-nums text-faint"
 								style={{ top: hour * hourHeight }}
 							>
 								{pad(hour)}:00

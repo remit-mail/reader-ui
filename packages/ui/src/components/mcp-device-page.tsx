@@ -27,7 +27,7 @@ function EnterCode({
 		>
 			{error && <McpErrorNotice error={error} />}
 			<form method="get" className="flex flex-col gap-4">
-				<div className="flex flex-col gap-1 text-sm">
+				<div className="flex flex-col gap-1 text-dense">
 					<label htmlFor="mcp-user-code" className="text-muted-foreground">
 						Code
 					</label>
@@ -58,7 +58,7 @@ function ConfirmCode({ userCode }: { userCode: string }) {
 			<p className="rounded-md border border-border bg-muted py-3 text-center font-mono text-2xl tracking-widest text-foreground">
 				{userCode}
 			</p>
-			<p className="text-sm text-muted-foreground">
+			<p className="text-dense text-muted-foreground">
 				Approving lets the device use your mail until you disconnect it.
 			</p>
 			<form method="post" className="flex gap-2">

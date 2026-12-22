@@ -58,7 +58,7 @@ function NavLinkMatrix({
 		>
 			{shown.map((variant) => (
 				<section className="flex flex-col items-start gap-1" key={variant}>
-					<h3 className="text-2xs uppercase tracking-wider text-faint">
+					<h3 className="text-xs uppercase tracking-wider text-faint">
 						{variant}
 					</h3>
 					{destinations.map((destination, index) => (

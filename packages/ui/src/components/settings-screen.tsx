@@ -67,7 +67,7 @@ export function SettingsShell({
 
 	const nav = (
 		<>
-			<div className="px-3 pt-3 pb-1 text-2xs font-semibold uppercase tracking-wider text-faint">
+			<div className="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-faint">
 				Settings
 			</div>
 			<nav className="flex-1 overflow-y-auto px-2 py-1">
@@ -83,7 +83,7 @@ export function SettingsShell({
 								setNavOpen(false);
 							}}
 							className={cn(
-								"flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm transition-colors lg:min-h-0",
+								"flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-dense transition-colors lg:min-h-0",
 								item.id === activeId
 									? "tint [--c:var(--fabric-accent)] font-medium"
 									: "text-muted-foreground hover:bg-card hover:text-foreground",
@@ -115,7 +115,7 @@ export function SettingsShell({
 					<button
 						type="button"
 						onClick={onBackToMail}
-						className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-muted-foreground hover:bg-card hover:text-foreground"
+						className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-dense text-muted-foreground hover:bg-card hover:text-foreground"
 					>
 						<ChevronLeft className="size-4 text-faint" />
 						Back to mail
@@ -141,7 +141,7 @@ export function SettingsShell({
 									onBackToMail?.();
 									setNavOpen(false);
 								}}
-								className="flex items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-muted-foreground hover:bg-card hover:text-foreground"
+								className="flex items-center gap-2 rounded-md px-2 py-1 text-left text-dense text-muted-foreground hover:bg-card hover:text-foreground"
 							>
 								<ChevronLeft className="size-4 text-faint" />
 								Back to mail
@@ -183,7 +183,7 @@ export function SettingsShell({
 						onClick={() => setNavOpen(true)}
 						aria-label="Open settings menu"
 					/>
-					<h1 className="text-md font-semibold text-foreground">{title}</h1>
+					<h1 className="text-body font-semibold text-foreground">{title}</h1>
 					{description && (
 						<p className="hidden min-w-0 truncate text-xs text-faint lg:block">
 							{description}
@@ -235,7 +235,7 @@ export function SettingsShell({
 				<aside className="hidden w-64 shrink-0 flex-col border-l border-border bg-muted lg:flex">
 					{/* pane-header datum */}
 					<header className="flex h-pane-header shrink-0 items-center justify-between border-b border-border px-row-inset">
-						<span className="text-2xs font-semibold uppercase tracking-wider text-faint">
+						<span className="text-xs font-semibold uppercase tracking-wider text-faint">
 							Tips & tricks
 						</span>
 						<Button
@@ -288,10 +288,10 @@ export function SenderFlagRow({
 			</span>
 			<div className="min-w-0 flex-1">
 				<div className="flex flex-col gap-0 sm:flex-row sm:items-baseline sm:gap-2">
-					<span className="truncate text-sm font-medium text-foreground">
+					<span className="truncate text-dense font-medium text-foreground">
 						{name}
 					</span>
-					<span className="truncate text-2xs text-faint">{email}</span>
+					<span className="truncate text-xs text-faint">{email}</span>
 				</div>
 				<div className="text-xs text-faint">
 					{meta}
@@ -351,7 +351,7 @@ export function AccountHealthCard({
 					<Avatar name={label} email={email} size="md" />
 					<div className="min-w-0 flex-1">
 						<div className="flex items-center gap-2">
-							<span className="truncate text-sm font-semibold text-foreground">
+							<span className="truncate text-dense font-semibold text-foreground">
 								{label}
 							</span>
 							<Badge tone={badge.tone} dot>
@@ -367,7 +367,7 @@ export function AccountHealthCard({
 			</div>
 			{errorDetail && (
 				<div className="border-t border-border px-row-inset py-2">
-					<code className="block rounded-xs tint [--c:var(--fabric-bad)] px-2 py-1 text-2xs">
+					<code className="block rounded-xs tint [--c:var(--fabric-bad)] px-2 py-1 text-xs">
 						{errorDetail}
 					</code>
 				</div>

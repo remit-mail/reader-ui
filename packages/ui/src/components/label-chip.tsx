@@ -28,7 +28,7 @@ export function LabelChip({ label, onRemove, className }: LabelChipProps) {
 	return (
 		<span
 			className={cn(
-				"inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-2xs font-medium text-muted-foreground shrink-0",
+				"inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground shrink-0",
 				className,
 			)}
 		>

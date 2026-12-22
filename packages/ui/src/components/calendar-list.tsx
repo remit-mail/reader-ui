@@ -142,7 +142,7 @@ export function CalendarList({
 								onClick={() => toggleOpen(group.accountId)}
 								aria-expanded={open}
 								className={cn(
-									"flex min-w-0 flex-1 items-center gap-1.5 rounded-sm text-left text-2xs font-semibold uppercase tracking-wider text-faint outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+									"flex min-w-0 flex-1 items-center gap-1.5 rounded-sm text-left text-xs font-semibold uppercase tracking-wider text-faint outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
 									touch && "min-h-11",
 								)}
 							>
@@ -157,7 +157,7 @@ export function CalendarList({
 								<button
 									type="button"
 									onClick={() => onToggleAccount(group.accountId, !allOn)}
-									className="rounded-sm text-2xs text-faint outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+									className="rounded-sm text-xs text-faint outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
 								>
 									{allOn ? "None" : "All"}
 								</button>
@@ -224,7 +224,7 @@ function CalendarListRow({
 				</span>
 				<span
 					className={cn(
-						"min-w-0 flex-1 truncate text-sm",
+						"min-w-0 flex-1 truncate text-dense",
 						checked ? "text-foreground" : "text-faint",
 					)}
 				>

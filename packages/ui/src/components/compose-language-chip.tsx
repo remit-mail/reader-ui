@@ -146,7 +146,7 @@ export const ComposeLanguageChip = ({
 							lang={tag}
 							onClick={() => pick(tag)}
 							className={cn(
-								"flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 text-left text-sm text-foreground transition-colors hover:bg-muted",
+								"flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 text-left text-dense text-foreground transition-colors hover:bg-muted",
 								tag === language && "tint [--c:var(--fabric-accent)]",
 							)}
 						>

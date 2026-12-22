@@ -83,7 +83,7 @@ export function CalendarScreenToolbar({
 				type="button"
 				onClick={onToday}
 				className={cn(
-					"shrink-0 rounded-full border border-border px-4 text-sm font-medium text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
+					"shrink-0 rounded-full border border-border px-4 text-dense font-medium text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
 					touch ? "min-h-11" : "h-9",
 				)}
 			>
@@ -108,7 +108,7 @@ export function CalendarScreenToolbar({
 			<h1
 				className={cn(
 					"min-w-0 truncate font-normal text-foreground",
-					touch ? "text-base" : "text-xl",
+					touch ? "text-sm" : "text-xl",
 				)}
 			>
 				{title}

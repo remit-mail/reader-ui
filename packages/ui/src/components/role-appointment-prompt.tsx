@@ -264,7 +264,7 @@ export const RoleAppointmentPrompt = ({
 					className="flex flex-col items-center gap-3 px-5 py-10 text-center outline-none"
 				>
 					<LoaderCircle className="size-8 animate-spin text-link" />
-					<p className="text-sm font-medium text-foreground">
+					<p className="text-dense font-medium text-foreground">
 						{words.headline}
 					</p>
 					<p
@@ -288,13 +288,13 @@ export const RoleAppointmentPrompt = ({
 				<TriangleAlert
 					className={`size-4 shrink-0 ${expunges ? "text-destructive" : "text-warning"}`}
 				/>
-				<span className="flex-1 text-sm font-semibold text-foreground">
+				<span className="flex-1 text-dense font-semibold text-foreground">
 					{copy.title}
 				</span>
 			</header>
 			<div className="flex max-h-[70vh] flex-col">
 				<div className="space-y-1 px-5 py-4">
-					<p className="text-sm text-muted-foreground">{copy.description}</p>
+					<p className="text-dense text-muted-foreground">{copy.description}</p>
 					{accountEmail && <p className="text-xs text-faint">{accountEmail}</p>}
 				</div>
 				{phase.kind === "appoint-failed" && (
@@ -304,7 +304,7 @@ export const RoleAppointmentPrompt = ({
 						</Banner>
 					</div>
 				)}
-				<p className="px-5 pb-2 text-sm text-muted-foreground">
+				<p className="px-5 pb-2 text-dense text-muted-foreground">
 					{copy.pickerPrompt}
 				</p>
 				<div className="flex h-[26rem] min-h-0 flex-1 overflow-hidden">

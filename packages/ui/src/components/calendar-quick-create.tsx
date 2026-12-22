@@ -61,7 +61,7 @@ export interface CalendarQuickCreateCardProps {
 }
 
 const field =
-	"h-9 rounded-md border border-border bg-muted px-2 text-sm text-foreground outline-none focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/30";
+	"h-9 rounded-md border border-border bg-muted px-2 text-dense text-foreground outline-none focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/30";
 
 const withRange = (
 	fields: QuickCreateFields,
@@ -140,7 +140,7 @@ export function CalendarQuickCreateCard({
 						"border-b-2 border-border bg-transparent pb-1 text-xl text-foreground outline-none placeholder:text-faint focus:border-primary",
 					)}
 				/>
-				<fieldset className="flex gap-1 self-start rounded-md bg-muted p-0.5 text-sm">
+				<fieldset className="flex gap-1 self-start rounded-md bg-muted p-0.5 text-dense">
 					<legend className="sr-only">Kind</legend>
 					{(["event", "task"] as const).map((kind) => (
 						<label
@@ -166,7 +166,7 @@ export function CalendarQuickCreateCard({
 					))}
 				</fieldset>
 				{isTask ? (
-					<div className="flex flex-wrap items-center gap-2 text-sm">
+					<div className="flex flex-wrap items-center gap-2 text-dense">
 						<span className="text-muted-foreground">Due</span>
 						<input
 							type="date"
@@ -202,7 +202,7 @@ export function CalendarQuickCreateCard({
 						)}
 					</div>
 				) : (
-					<div className="flex flex-wrap items-center gap-2 text-sm">
+					<div className="flex flex-wrap items-center gap-2 text-dense">
 						<input
 							type="date"
 							aria-label="Date"
@@ -264,7 +264,7 @@ export function CalendarQuickCreateCard({
 						onChange={(event) =>
 							onTaskChange({ ...taskFields, description: event.target.value })
 						}
-						className="w-full rounded-md border border-border bg-muted px-2 py-1 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+						className="w-full rounded-md border border-border bg-muted px-2 py-1 text-dense text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
 					/>
 				) : (
 					<input
@@ -281,7 +281,7 @@ export function CalendarQuickCreateCard({
 					<p
 						role="status"
 						tabIndex={-1}
-						className="text-sm text-muted-foreground"
+						className="text-dense text-muted-foreground"
 					>
 						None of your calendars accepts new events.{" "}
 						<a
@@ -313,7 +313,7 @@ export function CalendarQuickCreateCard({
 					</select>
 				)}
 				{problem !== "" && (
-					<p className="text-sm text-destructive" role="status">
+					<p className="text-dense text-destructive" role="status">
 						{problem}
 					</p>
 				)}
@@ -329,7 +329,7 @@ export function CalendarQuickCreateCard({
 						type="button"
 						onClick={onMoreOptions}
 						className={cn(
-							"rounded-md px-3 text-sm font-medium text-primary outline-none hover:tint [--c:var(--fabric-primary)] focus-visible:ring-2 focus-visible:ring-ring",
+							"rounded-md px-3 text-dense font-medium text-primary outline-none hover:tint [--c:var(--fabric-primary)] focus-visible:ring-2 focus-visible:ring-ring",
 							touch ? "min-h-11" : "h-9",
 						)}
 					>
@@ -340,7 +340,7 @@ export function CalendarQuickCreateCard({
 					type="submit"
 					disabled={noWritable || saving || blocked}
 					className={cn(
-						"rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+						"rounded-md bg-primary px-5 text-dense font-medium text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
 						touch ? "min-h-11" : "h-9",
 					)}
 				>

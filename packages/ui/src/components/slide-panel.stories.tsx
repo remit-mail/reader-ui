@@ -18,13 +18,13 @@ const backdropRows = Array.from({ length: 12 }, (_, i) => `Row ${i + 1}`);
 
 const Backdrop = () => (
 	<div className="h-dvh space-y-3 bg-background p-6">
-		<h1 className="text-md font-semibold text-foreground">
+		<h1 className="text-body font-semibold text-foreground">
 			Screen behind the panel
 		</h1>
 		{backdropRows.map((row) => (
 			<div
 				key={row}
-				className="rounded-sm border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+				className="rounded-sm border border-border bg-card px-4 py-3 text-dense text-muted-foreground"
 			>
 				{row}
 			</div>

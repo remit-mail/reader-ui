@@ -7,7 +7,7 @@ export interface McpPermissionListProps {
 
 export function McpPermissionList({ permissions }: McpPermissionListProps) {
 	return (
-		<ul className="flex flex-col gap-2 text-sm">
+		<ul className="flex flex-col gap-2 text-dense">
 			{permissions.map((permission) => (
 				<li
 					key={permission.scope}

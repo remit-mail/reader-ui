@@ -70,12 +70,14 @@ export function OutboxRow({
 				</div>
 				<div className="min-w-0 flex-1">
 					<div className="flex items-center justify-between gap-2">
-						<span className="truncate text-sm font-medium">{recipients}</span>
+						<span className="truncate text-dense font-medium">
+							{recipients}
+						</span>
 						<span className="shrink-0 text-xs text-muted-foreground">
 							{time}
 						</span>
 					</div>
-					<div className="truncate text-sm">{subject || "No subject"}</div>
+					<div className="truncate text-dense">{subject || "No subject"}</div>
 					<div className="mt-1 flex items-center gap-2">
 						<OutboxStatusBadge status={status} />
 						{error && (

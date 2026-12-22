@@ -103,12 +103,12 @@ function AttachmentLabel({ attachment }: { attachment: AttachmentItem }) {
 			{/* <bdi> isolates the name's own direction so a right-to-left
 			    filename cannot reorder the label around it. */}
 			<bdi
-				className="block truncate text-sm text-foreground"
+				className="block truncate text-dense text-foreground"
 				title={attachment.filename}
 			>
 				{attachment.filename}
 			</bdi>
-			<span className="block truncate text-2xs text-faint">
+			<span className="block truncate text-xs text-faint">
 				{attachment.typeLabel} · {formatByteSize(attachment.sizeOctets)}
 			</span>
 		</span>
@@ -151,7 +151,7 @@ export function AttachmentList({
 			data-testid="attachment-list"
 			className={cn("space-y-1.5", className)}
 		>
-			<h3 className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-faint">
+			<h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-faint">
 				<Paperclip className="size-3" aria-hidden />
 				{attachments.length === 0
 					? "Attachment"

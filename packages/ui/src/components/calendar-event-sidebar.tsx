@@ -61,7 +61,7 @@ export interface CalendarEventSidebarProps {
 }
 
 const control =
-	"h-9 w-full rounded-md border border-border bg-muted px-2 text-sm text-foreground outline-none focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60";
+	"h-9 w-full rounded-md border border-border bg-muted px-2 text-dense text-foreground outline-none focus-visible:border-input focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-60";
 
 /** The full editor beside the grid, after Google Calendar's event page. */
 export function CalendarEventSidebar({
@@ -103,7 +103,7 @@ export function CalendarEventSidebar({
 			}}
 		>
 			<div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-2">
-				<h2 className="text-base font-medium text-foreground">{heading}</h2>
+				<h2 className="text-sm font-medium text-foreground">{heading}</h2>
 				<button
 					type="button"
 					aria-label="Close"
@@ -198,7 +198,7 @@ export function CalendarEventSidebar({
 						onChange={(event) =>
 							onChange({ ...draft, notes: event.target.value })
 						}
-						className="w-full rounded-md border border-border bg-muted px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+						className="w-full rounded-md border border-border bg-muted px-3 py-2 text-dense text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
 					/>
 				</EventField>
 				{guests && (
@@ -231,7 +231,7 @@ export function CalendarEventSidebar({
 			</div>
 			<div className="flex shrink-0 flex-col gap-2 border-t border-border px-4 py-3">
 				{problem !== "" && (
-					<p role="alert" className="text-sm text-destructive">
+					<p role="alert" className="text-dense text-destructive">
 						{problem}
 					</p>
 				)}
@@ -243,7 +243,7 @@ export function CalendarEventSidebar({
 						type="button"
 						onClick={onCancel}
 						className={cn(
-							"rounded-md border border-border px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
+							"rounded-md border border-border px-4 text-dense font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
 							touch ? "min-h-11" : "h-9",
 						)}
 					>
@@ -253,7 +253,7 @@ export function CalendarEventSidebar({
 						type="submit"
 						disabled={saving || backwards || blocked}
 						className={cn(
-							"rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+							"rounded-md bg-primary px-5 text-dense font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
 							touch ? "min-h-11" : "h-9",
 						)}
 					>

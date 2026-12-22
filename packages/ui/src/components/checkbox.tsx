@@ -67,7 +67,7 @@ export function Checkbox({
 			{control}
 			<span className="flex min-w-0 flex-col">
 				{label !== undefined && (
-					<span className="text-sm text-foreground">{label}</span>
+					<span className="text-dense text-foreground">{label}</span>
 				)}
 				{description !== undefined && (
 					<span className="text-xs text-faint">{description}</span>

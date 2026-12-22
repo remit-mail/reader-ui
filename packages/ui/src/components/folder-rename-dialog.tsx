@@ -43,7 +43,7 @@ export const FolderRenameDialog = ({
 	return (
 		<Dialog open={open} onClose={onClose} title={title}>
 			<header className="flex items-center gap-2 border-b border-border px-5 py-3">
-				<span className="flex-1 text-sm font-semibold text-foreground">
+				<span className="flex-1 text-dense font-semibold text-foreground">
 					{title}
 				</span>
 				<Button

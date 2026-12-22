@@ -344,7 +344,7 @@ export const SearchChipInput = ({
 		<label
 			htmlFor={resolvedInputId}
 			className={cn(
-				"flex w-full items-center gap-1.5 text-sm",
+				"flex w-full items-center gap-1.5 text-dense",
 				"bg-muted/50 border border-transparent",
 				"focus-within:bg-background focus-within:border-border focus-within:ring-2 focus-within:ring-ring",
 				"transition-colors",

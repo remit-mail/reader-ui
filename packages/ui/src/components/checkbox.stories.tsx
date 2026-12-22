@@ -68,7 +68,7 @@ export const BareControl: Story = {
 					checked={checked}
 					onChange={(e) => setChecked(e.target.checked)}
 				/>
-				<span className="text-sm text-muted-foreground">
+				<span className="text-dense text-muted-foreground">
 					Embedded in a row that owns the touch target
 				</span>
 			</div>

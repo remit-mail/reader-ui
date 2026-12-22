@@ -54,7 +54,7 @@ function Demo() {
 				label="Action sheet"
 			>
 				<div className="px-row-inset py-6">
-					<h2 className="text-sm font-semibold text-foreground">
+					<h2 className="text-dense font-semibold text-foreground">
 						Action sheet
 					</h2>
 					<p className="mt-1 text-xs text-faint">

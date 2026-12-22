@@ -100,7 +100,7 @@ export const CanonicalTable: Story = {
 	render: () => (
 		<table className="w-full text-left text-xs text-muted-foreground">
 			<thead>
-				<tr className="text-2xs uppercase tracking-wider text-faint">
+				<tr className="text-xs uppercase tracking-wider text-faint">
 					<th className="py-1 pr-4 font-semibold">Category</th>
 					<th className="py-1 pr-4 font-semibold">Label</th>
 					<th className="py-1 pr-4 font-semibold">Tone</th>

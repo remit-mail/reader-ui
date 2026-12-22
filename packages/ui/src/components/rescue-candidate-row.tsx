@@ -78,18 +78,16 @@ export function RescueCandidateRow({
 			<span className="min-w-0 flex-1">
 				{!hideSender && (
 					<span className="flex items-center gap-1.5">
-						<span className="truncate text-sm font-medium text-foreground">
+						<span className="truncate text-dense font-medium text-foreground">
 							{senderName}
 						</span>
 						{senderTrust && (
 							<SenderTrustIndicator senderTrust={senderTrust} size="sm" />
 						)}
-						<span className="truncate text-2xs text-faint">
-							{senderAddress}
-						</span>
+						<span className="truncate text-xs text-faint">{senderAddress}</span>
 					</span>
 				)}
-				<span className="block truncate text-sm text-muted-foreground">
+				<span className="block truncate text-dense text-muted-foreground">
 					{subject}
 				</span>
 				<span className="block line-clamp-1 text-xs text-faint">{snippet}</span>
@@ -99,7 +97,7 @@ export function RescueCandidateRow({
 							<ShieldCheck className="size-3" aria-hidden />
 							{trustReason}
 						</Badge>
-						<span className="text-2xs text-faint">{trustSubReason}</span>
+						<span className="text-xs text-faint">{trustSubReason}</span>
 					</span>
 				)}
 			</span>

@@ -13,7 +13,7 @@ const meta: Meta<typeof SelfUpdateProgressOverlay> = {
 	decorators: [
 		(Story) => (
 			<div className="h-dvh w-full bg-background p-6">
-				<p className="text-sm text-faint">
+				<p className="text-dense text-faint">
 					Settings sits here. The overlay is fixed to the window, so this stays
 					covered and out of tab order.
 				</p>

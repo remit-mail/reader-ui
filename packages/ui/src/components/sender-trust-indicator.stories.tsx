@@ -18,7 +18,7 @@ const Cell = ({
 	children: React.ReactNode;
 }) => (
 	<div className="flex items-center gap-2">
-		<span className="w-40 text-sm text-muted-foreground">{label}</span>
+		<span className="w-40 text-dense text-muted-foreground">{label}</span>
 		{children}
 	</div>
 );

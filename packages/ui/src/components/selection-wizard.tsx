@@ -194,7 +194,7 @@ export function ChoiceCard({
 					{selected && <Check className="size-3" />}
 				</span>
 				<span className="min-w-0 flex-1">
-					<span className="block text-sm font-medium text-foreground">
+					<span className="block text-dense font-medium text-foreground">
 						{title}
 					</span>
 					<span className="mt-0.5 block text-xs text-muted-foreground">
@@ -265,7 +265,7 @@ export function SelectionSample({
 }: SelectionSampleProps) {
 	return (
 		<section className="flex flex-col rounded-lg border border-border bg-card">
-			<h2 className="shrink-0 border-b border-border px-3 py-2 text-2xs font-medium uppercase tracking-wide text-faint">
+			<h2 className="shrink-0 border-b border-border px-3 py-2 text-xs font-medium uppercase tracking-wide text-faint">
 				{label}
 			</h2>
 			{messages.length === 0 ? (
@@ -281,7 +281,7 @@ export function SelectionSample({
 									<span className="truncate text-xs font-medium text-foreground">
 										{message.sender}
 									</span>
-									<span className="shrink-0 text-2xs text-faint">
+									<span className="shrink-0 text-xs text-faint">
 										{message.date}
 									</span>
 								</div>
@@ -291,7 +291,7 @@ export function SelectionSample({
 							</li>
 						))}
 					</ul>
-					<p className="shrink-0 border-t border-border px-3 py-2 text-2xs text-faint">
+					<p className="shrink-0 border-t border-border px-3 py-2 text-xs text-faint">
 						{sampleFooter(count, messages.length)}
 					</p>
 				</>
@@ -334,7 +334,7 @@ export function FooterNav({
 					id={reasonId}
 					reason={blockedReason}
 					nudged={nudged}
-					className="px-1 text-2xs text-warning"
+					className="px-1 text-xs text-warning"
 				/>
 			)}
 			<div className="flex items-center gap-3">
@@ -399,7 +399,7 @@ export function MatchStepBody({
 		return (
 			<>
 				<div className="rounded-lg border border-primary tint [--c:var(--fabric-primary)] p-3">
-					<p className="text-sm font-medium text-foreground">
+					<p className="text-dense font-medium text-foreground">
 						{escalatedMatchLabel(escalatedScope ?? ESCALATED_SCOPE_FALLBACK)}
 					</p>
 					<p className="mt-1 text-xs text-muted-foreground">
@@ -418,9 +418,7 @@ export function MatchStepBody({
 		<>
 			<div className="space-y-2">
 				{!widened && (
-					<p className="px-1 text-2xs text-warning">
-						{crossAccountMatchReason}
-					</p>
+					<p className="px-1 text-xs text-warning">{crossAccountMatchReason}</p>
 				)}
 				<ChoiceCard
 					selected={mode === "selected"}
@@ -502,7 +500,7 @@ export function PropertiesStepBody({
 				{clauses.map((clause, index) => (
 					<Fragment key={clause.id}>
 						{index > 0 && (
-							<span className="text-2xs font-medium uppercase text-faint">
+							<span className="text-xs font-medium uppercase text-faint">
 								{join}
 							</span>
 						)}
@@ -657,7 +655,7 @@ export function RuleStepBody({
 	const { scope, until = "" } = draft;
 	const unreadable = unreadableDraftClauses(draft).length > 0;
 	const restricted = restriction && (
-		<p className="px-1 text-2xs text-warning">{restriction}</p>
+		<p className="px-1 text-xs text-warning">{restriction}</p>
 	);
 
 	return (
@@ -669,7 +667,7 @@ export function RuleStepBody({
 				description="A one-off tidy-up. Nothing changes for future mail."
 			>
 				{unreadable && (
-					<p className="px-1 text-2xs text-warning">
+					<p className="px-1 text-xs text-warning">
 						{ruleBlockedCopy.bodyTextOnce}
 					</p>
 				)}
@@ -806,7 +804,7 @@ export function ReviewStepBody({
 	return (
 		<div className="space-y-4">
 			<div className="rounded-lg border border-border bg-card p-3">
-				<p className="text-sm text-foreground">
+				<p className="text-dense text-foreground">
 					<span className="font-semibold">{label}</span>{" "}
 					{matchPhrase(description)}
 					{folder ? ` to ${folder}` : ""}
@@ -938,7 +936,7 @@ export function RunStepBody(props: RunStepProps) {
 		<div className="space-y-4 pt-2">
 			<div className="flex flex-col items-center gap-3 py-6 text-center">
 				{runIcon(copy.tone)}
-				<p className="text-sm font-medium">{copy.title}</p>
+				<p className="text-dense font-medium">{copy.title}</p>
 				<p className="max-w-xs text-xs text-muted-foreground">{copy.detail}</p>
 			</div>
 
@@ -952,7 +950,7 @@ export function RunStepBody(props: RunStepProps) {
 
 			{failures.length > 0 && (
 				<section className="rounded-lg border border-border bg-card">
-					<h2 className="border-b border-border px-3 py-2 text-2xs font-medium uppercase tracking-wide text-faint">
+					<h2 className="border-b border-border px-3 py-2 text-xs font-medium uppercase tracking-wide text-faint">
 						{copy.failureListLabel}
 					</h2>
 					<ul className="divide-y divide-border">

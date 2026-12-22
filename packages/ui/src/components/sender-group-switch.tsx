@@ -40,7 +40,7 @@ export function SenderGroupSwitch<T extends string>({
 						aria-selected={selected}
 						onClick={() => onSelect(option.id)}
 						className={cn(
-							"flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-left text-sm transition-colors lg:min-h-0 lg:px-2 lg:py-1",
+							"flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-left text-dense transition-colors lg:min-h-0 lg:px-2 lg:py-1",
 							selected
 								? "tint [--c:var(--fabric-accent)] font-medium"
 								: "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -49,7 +49,7 @@ export function SenderGroupSwitch<T extends string>({
 						<span className="flex-1 truncate">{option.label}</span>
 						<span
 							className={cn(
-								"text-2xs tabular-nums",
+								"text-xs tabular-nums",
 								selected ? "text-link" : "text-faint",
 							)}
 						>

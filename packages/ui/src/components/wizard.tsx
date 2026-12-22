@@ -42,7 +42,7 @@ function StepRail({
 						<span className="flex items-center gap-1.5">
 							<span
 								className={cn(
-									"flex size-5 items-center justify-center rounded-full text-2xs font-semibold tabular-nums",
+									"flex size-5 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
 									done && "bg-primary text-primary-foreground",
 									active &&
 										"tint [--c:var(--fabric-primary)] ring-1 ring-primary",
@@ -53,7 +53,7 @@ function StepRail({
 							</span>
 							<span
 								className={cn(
-									"hidden text-2xs sm:inline",
+									"hidden text-xs sm:inline",
 									active ? "font-medium text-foreground" : "text-faint",
 								)}
 							>
@@ -99,7 +99,7 @@ export function WizardShell({
 				<div className="shrink-0 px-5 pt-5">
 					<h1 className="text-xl font-semibold text-foreground">{title}</h1>
 					{subtitle && (
-						<p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+						<p className="mt-1 text-dense text-muted-foreground">{subtitle}</p>
 					)}
 				</div>
 				<div
@@ -175,16 +175,18 @@ export function ConnectorTile({
 					{icon}
 				</span>
 				<span className="flex items-center gap-2">
-					<span className="text-sm font-semibold text-foreground">{name}</span>
+					<span className="text-dense font-semibold text-foreground">
+						{name}
+					</span>
 					{comingSoon && (
-						<span className="rounded-full bg-muted px-1.5 py-0.5 text-2xs text-faint">
+						<span className="rounded-full bg-muted px-1.5 py-0.5 text-xs text-faint">
 							soon
 						</span>
 					)}
 				</span>
 				<span className="text-xs text-faint">{description}</span>
 			</button>
-			{showHint && <p className="text-2xs text-faint">{COMING_SOON_HINT}</p>}
+			{showHint && <p className="text-xs text-faint">{COMING_SOON_HINT}</p>}
 		</div>
 	);
 }
@@ -231,7 +233,7 @@ export function ServerFields({
 	const securityId = useId();
 	return (
 		<fieldset>
-			<legend className="flex items-center gap-2 text-sm font-semibold text-foreground">
+			<legend className="flex items-center gap-2 text-dense font-semibold text-foreground">
 				{legend}
 				{badge && <Badge tone={badge.tone}>{badge.label}</Badge>}
 			</legend>
@@ -311,7 +313,7 @@ export function CheckRow({ label, detail, state }: CheckRowProps) {
 		<div className="flex items-start gap-3 py-2">
 			<span
 				className={cn(
-					"mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-2xs",
+					"mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full text-xs",
 					state === "ok" && "bg-success text-primary-foreground",
 					state === "failed" && "bg-destructive text-primary-foreground",
 					state === "running" && "border border-primary text-primary",
@@ -327,7 +329,7 @@ export function CheckRow({ label, detail, state }: CheckRowProps) {
 			<div className="min-w-0">
 				<div
 					className={cn(
-						"text-sm",
+						"text-dense",
 						state === "failed"
 							? "font-medium text-destructive"
 							: "text-foreground",

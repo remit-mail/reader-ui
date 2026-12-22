@@ -63,7 +63,7 @@ export function McpConnectedAppsPage({
 				</Banner>
 			)}
 			{apps.length === 0 ? (
-				<p className="text-sm text-muted-foreground">
+				<p className="text-dense text-muted-foreground">
 					No apps are connected. Add remit as a connector in Claude to connect
 					one.
 				</p>

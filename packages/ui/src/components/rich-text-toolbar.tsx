@@ -226,7 +226,7 @@ export const RichTextToolbar = ({ trailing }: RichTextToolbarProps) => {
 						value={linkDraft}
 						aria-label="Link address"
 						placeholder="https://example.com"
-						className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-faint"
+						className="min-w-0 flex-1 bg-transparent text-dense text-foreground outline-none placeholder:text-faint"
 						onChange={(e) => setLinkDraft(e.target.value)}
 						onKeyDown={(e) => {
 							if (e.key === "Enter") {

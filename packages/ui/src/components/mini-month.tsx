@@ -54,7 +54,7 @@ export function MiniMonth({
 	return (
 		<section aria-label={title} className={cn("select-none", className)}>
 			<div className="flex items-center justify-between px-1 pb-1">
-				<h2 className="text-sm font-medium text-foreground">{title}</h2>
+				<h2 className="text-dense font-medium text-foreground">{title}</h2>
 				{onShowMonth && (
 					<div className="flex">
 						<button
@@ -76,7 +76,7 @@ export function MiniMonth({
 					</div>
 				)}
 			</div>
-			<table className="w-full border-collapse text-center text-2xs">
+			<table className="w-full border-collapse text-center text-xs">
 				<thead>
 					<tr className="text-faint">
 						<th scope="col" className="w-6 font-normal">

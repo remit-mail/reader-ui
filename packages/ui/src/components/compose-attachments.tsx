@@ -79,12 +79,12 @@ export function ComposeAttachments({
 						<StateIcon state={item.state} />
 						<span className="min-w-0 flex-1">
 							<bdi
-								className="block truncate text-sm text-foreground"
+								className="block truncate text-dense text-foreground"
 								title={item.filename}
 							>
 								{item.filename}
 							</bdi>
-							<span className="block text-2xs text-faint">
+							<span className="block text-xs text-faint">
 								{formatByteSize(item.sizeBytes)}
 								{item.state.status === "uploading" ? " · Uploading…" : ""}
 							</span>

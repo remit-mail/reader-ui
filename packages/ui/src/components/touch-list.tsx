@@ -96,7 +96,7 @@ export function TouchListBody({
 				<button
 					type="button"
 					onClick={onRefresh}
-					className="w-full border-t border-border py-2 text-center text-2xs text-faint transition-colors hover:bg-muted"
+					className="w-full border-t border-border py-2 text-center text-xs text-faint transition-colors hover:bg-muted"
 				>
 					Pull to refresh
 				</button>

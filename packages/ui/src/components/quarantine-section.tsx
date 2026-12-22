@@ -23,7 +23,7 @@ export function QuarantineSection({
 	return (
 		<section className="space-y-3">
 			<header className="space-y-1">
-				<h2 className="text-sm font-semibold text-foreground">
+				<h2 className="text-dense font-semibold text-foreground">
 					Messages set aside
 				</h2>
 				<p className="text-xs text-muted-foreground">
@@ -36,7 +36,7 @@ export function QuarantineSection({
 			{entries.length === 0 && (
 				<div className="flex items-center gap-2 rounded-sm border border-border bg-card px-row-inset py-3">
 					<CircleCheck className="size-4 shrink-0 text-success" aria-hidden />
-					<p className="text-sm text-muted-foreground">
+					<p className="text-dense text-muted-foreground">
 						Every message has been read successfully. Nothing is set aside.
 					</p>
 				</div>

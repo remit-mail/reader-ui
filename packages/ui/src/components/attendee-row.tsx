@@ -36,7 +36,7 @@ export function RsvpBadge({ rsvp, className }: RsvpBadgeProps) {
 	return (
 		<span
 			className={cn(
-				"inline-flex items-center gap-1 text-2xs font-medium",
+				"inline-flex items-center gap-1 text-xs font-medium",
 				rsvpTone[rsvp],
 				className,
 			)}
@@ -76,11 +76,11 @@ export function AttendeeRow({
 		<>
 			<Avatar name={attendee.name} email={attendee.email} size="sm" />
 			<span className="min-w-0 flex-1">
-				<span className="block truncate text-sm text-foreground">
+				<span className="block truncate text-dense text-foreground">
 					{attendee.name}
 				</span>
 				{attendee.role === "organizer" && (
-					<span className="block text-2xs text-faint">Organiser</span>
+					<span className="block text-xs text-faint">Organiser</span>
 				)}
 			</span>
 			<RsvpBadge rsvp={attendee.rsvp} />
@@ -164,7 +164,7 @@ export function AttendeeList({
 
 	return (
 		<div className={cn("flex flex-col", className)}>
-			<p className="pb-1 text-2xs uppercase tracking-wider text-faint">
+			<p className="pb-1 text-xs uppercase tracking-wider text-faint">
 				{`${attendees.length} guests · ${tally}`}
 			</p>
 			{attendees.map((attendee, index) => {

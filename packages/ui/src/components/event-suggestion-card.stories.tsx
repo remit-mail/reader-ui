@@ -126,7 +126,7 @@ function GatedCall({ picked }: { picked: string }) {
 				onDismiss={() => {}}
 				onOpenThread={() => {}}
 			/>
-			<p className="text-2xs text-faint">
+			<p className="text-xs text-faint">
 				{carried === "" ? "Nothing has left the card yet." : carried}
 			</p>
 		</div>

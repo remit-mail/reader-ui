@@ -42,7 +42,7 @@ export function SelfUpdateConfirmDialog({
 		<Dialog open onClose={onClose} title={`Install Remit ${release.version}`}>
 			<div className="flex max-h-[80vh] flex-col">
 				<header className="space-y-1 border-b border-border px-4 py-3">
-					<h3 className="text-sm font-semibold text-foreground">
+					<h3 className="text-dense font-semibold text-foreground">
 						Install Remit {release.version}?
 					</h3>
 					<p className="text-xs text-muted-foreground">
@@ -52,19 +52,19 @@ export function SelfUpdateConfirmDialog({
 				</header>
 
 				<div className="flex-1 space-y-3 overflow-auto px-4 py-3">
-					<p className="text-sm text-muted-foreground">{release.summary}</p>
+					<p className="text-dense text-muted-foreground">{release.summary}</p>
 					<ul className="space-y-2">
 						{consequences.map((line) => (
 							<li
 								key={line}
-								className="flex gap-2 text-sm text-muted-foreground"
+								className="flex gap-2 text-dense text-muted-foreground"
 							>
 								<span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-faint" />
 								<span>{line}</span>
 							</li>
 						))}
 						{appliesSchemaMigration && (
-							<li className="flex gap-2 text-sm text-muted-foreground">
+							<li className="flex gap-2 text-dense text-muted-foreground">
 								<span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-faint" />
 								<span>
 									This version updates the database while Remit is offline. The

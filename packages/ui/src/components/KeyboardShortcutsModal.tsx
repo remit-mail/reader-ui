@@ -70,7 +70,7 @@ export const KeyboardShortcutsModal = ({
 				<div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
 					{KEY_HINT_GROUPS.map((group) => (
 						<div key={group.title}>
-							<h3 className="mb-3 text-sm font-medium text-muted-foreground">
+							<h3 className="mb-3 text-dense font-medium text-muted-foreground">
 								{group.title}
 							</h3>
 							<div className="space-y-2">
@@ -79,12 +79,12 @@ export const KeyboardShortcutsModal = ({
 										key={`${hint.action}-${hint.keys.join("+")}`}
 										className="flex items-center justify-between gap-4"
 									>
-										<span className="text-sm">{hint.description}</span>
+										<span className="text-dense">{hint.description}</span>
 										<span className="flex shrink-0 items-center gap-1">
 											{hint.keys.map((key, index) => (
 												<Fragment key={key}>
 													{index > 0 && hint.keys[0] === "g" && (
-														<span className="text-2xs text-faint">then</span>
+														<span className="text-xs text-faint">then</span>
 													)}
 													<Kbd>{key}</Kbd>
 												</Fragment>

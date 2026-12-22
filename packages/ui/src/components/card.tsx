@@ -32,7 +32,7 @@ export function CardTitle({
 }: HTMLAttributes<HTMLHeadingElement>) {
 	return (
 		<h3
-			className={cn("text-md font-semibold text-foreground", className)}
+			className={cn("text-body font-semibold text-foreground", className)}
 			{...props}
 		/>
 	);
@@ -44,7 +44,7 @@ export function CardBody({
 }: HTMLAttributes<HTMLDivElement>) {
 	return (
 		<div
-			className={cn("px-4 pb-3 text-sm text-muted-foreground", className)}
+			className={cn("px-4 pb-3 text-dense text-muted-foreground", className)}
 			{...props}
 		/>
 	);

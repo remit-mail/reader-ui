@@ -65,7 +65,7 @@ export function SuggestList({
 					tabIndex={-1}
 					aria-selected={index === activeIndex}
 					className={cn(
-						"flex cursor-pointer items-baseline gap-2 px-3 py-2 text-sm text-foreground",
+						"flex cursor-pointer items-baseline gap-2 px-3 py-2 text-dense text-foreground",
 						index === activeIndex && "tint [--c:var(--fabric-accent)]",
 					)}
 					// Pointer-down rather than click: the field must not lose focus and
@@ -80,12 +80,12 @@ export function SuggestList({
 						{suggestion.label ?? suggestion.value}
 					</span>
 					{suggestion.hint && (
-						<span className="shrink-0 truncate text-2xs text-faint">
+						<span className="shrink-0 truncate text-xs text-faint">
 							{suggestion.hint}
 						</span>
 					)}
 					{suggestion.source && (
-						<span className="shrink-0 text-2xs text-faint">
+						<span className="shrink-0 text-xs text-faint">
 							{suggestion.source}
 						</span>
 					)}

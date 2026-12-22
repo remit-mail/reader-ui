@@ -23,7 +23,7 @@ export function PaneHeader({
 		>
 			{leading}
 			{title !== undefined && (
-				<h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
+				<h1 className="min-w-0 flex-1 truncate text-dense font-semibold text-foreground">
 					{title}
 				</h1>
 			)}

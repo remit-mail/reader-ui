@@ -68,7 +68,7 @@ const CorrectionRows = ({
 			<p
 				role="alert"
 				data-testid="spell-suggestions-failed"
-				className="px-4 py-2 text-sm text-destructive"
+				className="px-4 py-2 text-dense text-destructive"
 			>
 				No suggestions came back: {failure}
 			</p>
@@ -76,7 +76,7 @@ const CorrectionRows = ({
 		{suggestions?.length === 0 && (
 			<p
 				data-testid="spell-no-suggestions"
-				className="px-4 py-2 text-sm text-muted-foreground"
+				className="px-4 py-2 text-dense text-muted-foreground"
 			>
 				No suggestions for this word.
 			</p>

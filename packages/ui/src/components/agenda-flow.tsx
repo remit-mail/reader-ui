@@ -350,7 +350,7 @@ export function AgendaFlow({
 				</span>
 				<span className="text-xs text-faint">{monthLabel(visibleDate)}</span>
 				{visibleDate === today && (
-					<span className="rounded-full tint [--c:var(--fabric-primary)] px-1.5 text-2xs font-medium">
+					<span className="rounded-full tint [--c:var(--fabric-primary)] px-1.5 text-xs font-medium">
 						Today
 					</span>
 				)}
@@ -556,13 +556,13 @@ function EmptyRun({
 			)}
 		>
 			<CalendarOff className="size-4 shrink-0 text-primary" />
-			<span className="text-sm font-medium text-foreground">
+			<span className="text-dense font-medium text-foreground">
 				{formatRunLabel(from, to)}
 			</span>
 			<span className="text-xs text-muted-foreground">
 				{days} days with nothing booked
 			</span>
-			<span className="ml-auto shrink-0 text-2xs text-faint">Add</span>
+			<span className="ml-auto shrink-0 text-xs text-faint">Add</span>
 		</button>
 	);
 }
@@ -593,7 +593,7 @@ function PendingDay({ day, today }: { day: CalendarDay; today: string }) {
 					>
 						{day.dayNumber}
 					</span>
-					<span className="text-2xs uppercase tracking-wider text-faint">
+					<span className="text-xs uppercase tracking-wider text-faint">
 						{day.weekdayLabel}
 					</span>
 				</div>
@@ -664,7 +664,7 @@ function DotsDay({
 				))}
 			</div>
 			<BusyBar day={day} className="w-24 shrink-0" />
-			<span className="w-24 shrink-0 text-right text-2xs text-faint">
+			<span className="w-24 shrink-0 text-right text-xs text-faint">
 				{glanceLabel(day, freeOn)}
 			</span>
 		</div>
@@ -793,7 +793,7 @@ function DayBlock({
 					>
 						{day.dayNumber}
 					</span>
-					<span className="text-2xs uppercase tracking-wider text-faint">
+					<span className="text-xs uppercase tracking-wider text-faint">
 						{day.weekdayLabel}
 					</span>
 				</div>
@@ -805,7 +805,7 @@ function DayBlock({
 					type="button"
 					onClick={() => onZoomDay(day.date)}
 					className={cn(
-						"flex shrink-0 items-center gap-0.5 rounded-md border px-2 text-2xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+						"flex shrink-0 items-center gap-0.5 rounded-md border px-2 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
 						touch ? "min-h-9" : "h-6",
 						day.conflicts.length > 0
 							? "border-warning text-warning hover:tint [--c:var(--fabric-warn)]"
@@ -938,7 +938,7 @@ function FreeBand({
 			<span className={cn("text-xs", long && "font-medium")}>
 				{formatSpan(stretch.minutes)} free
 			</span>
-			<span className="text-2xs tabular-nums opacity-80">
+			<span className="text-xs tabular-nums opacity-80">
 				{formatMinute(stretch.startMinute)} – {formatMinute(stretch.endMinute)}
 			</span>
 		</button>
@@ -979,7 +979,7 @@ function AllDayLine({
 				zoneCertainty={event.zoneCertainty}
 				selected={selected}
 				onClick={onSelect}
-				trailing={<span className="text-2xs">All day</span>}
+				trailing={<span className="text-xs">All day</span>}
 			/>
 		</div>
 	);
@@ -1013,14 +1013,14 @@ function ClashGroup({
 		<div className="mx-row-inset rounded-md border border-warning/50 bg-warning/5">
 			<div className="flex items-center gap-2 px-2 py-1">
 				<Layers className="size-3 shrink-0 text-warning" />
-				<span className="text-2xs font-medium text-warning">
+				<span className="text-xs font-medium text-warning">
 					{events.length} at once · {formatMinute(from)} – {formatMinute(to)}
 				</span>
 				<button
 					type="button"
 					onClick={onZoomDay}
 					className={cn(
-						"ml-auto rounded-sm px-1.5 text-2xs font-medium text-warning underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+						"ml-auto rounded-sm px-1.5 text-xs font-medium text-warning underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
 						touch && "min-h-9",
 					)}
 				>
@@ -1086,7 +1086,7 @@ function EventLine({
 				leading={
 					<span
 						className={cn(
-							"shrink-0 pt-1 text-2xs tabular-nums text-faint",
+							"shrink-0 pt-1 text-xs tabular-nums text-faint",
 							inset ? "w-14" : "w-11",
 						)}
 					>
@@ -1099,11 +1099,11 @@ function EventLine({
 					</span>
 				}
 				trailing={
-					<span className="text-2xs tabular-nums">{formatSpan(minutes)}</span>
+					<span className="text-xs tabular-nums">{formatSpan(minutes)}</span>
 				}
 				detail={
 					detailed && second !== "" ? (
-						<span className="flex min-w-0 items-center gap-2 text-2xs opacity-80">
+						<span className="flex min-w-0 items-center gap-2 text-xs opacity-80">
 							{event.location !== "" && <MapPin className="size-3 shrink-0" />}
 							<span className="truncate">{second}</span>
 							{event.attendees.length > 0 && (

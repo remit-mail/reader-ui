@@ -25,7 +25,7 @@ function Demo({ initialOpen = true }: { initialOpen?: boolean }) {
 					<input
 						aria-label="Folder"
 						placeholder="Folder"
-						className="h-9 rounded-md border border-border bg-card px-2 text-sm text-foreground"
+						className="h-9 rounded-md border border-border bg-card px-2 text-dense text-foreground"
 					/>
 					<div className="flex justify-end gap-2">
 						<Button variant="ghost" onClick={() => setOpen(false)}>

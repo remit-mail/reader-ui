@@ -151,22 +151,22 @@ export function CalendarInviteCard({
 		>
 			<div className="flex items-center gap-2">
 				<span className={cn("size-2.5 shrink-0 rounded-full", hue.solid)} />
-				<span className="min-w-0 flex-1 truncate text-2xs uppercase tracking-wider text-faint">
+				<span className="min-w-0 flex-1 truncate text-xs uppercase tracking-wider text-faint">
 					Invitation from {invite.organizerName} · {calendarName}
 				</span>
 				<CalendarParseBadge method={invite.method} />
 			</div>
 
 			<div className={cn(stale && "opacity-60")}>
-				<h3 className="text-md font-semibold text-foreground">
+				<h3 className="text-body font-semibold text-foreground">
 					{invite.proposed.title}
 				</h3>
-				<p className="mt-1 flex items-center gap-2 text-sm text-foreground">
+				<p className="mt-1 flex items-center gap-2 text-dense text-foreground">
 					<Clock className="size-4 shrink-0 text-faint" aria-hidden />
 					{whenText}
 				</p>
 				{invite.proposed.location !== "" && (
-					<p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+					<p className="mt-1 flex items-center gap-2 text-dense text-muted-foreground">
 						<MapPin className="size-4 shrink-0 text-faint" aria-hidden />
 						{invite.proposed.location}
 					</p>
@@ -245,7 +245,7 @@ export function CalendarInviteCard({
 
 			{guests ??
 				(attendees.length > 0 && (
-					<p className="text-2xs uppercase tracking-wider text-faint">
+					<p className="text-xs uppercase tracking-wider text-faint">
 						{attendees.length} guests{tally === "" ? "" : ` · ${tally}`}
 					</p>
 				))}
@@ -316,7 +316,7 @@ export function CalendarInviteCard({
 								{`Stop offering invitations from ${mute.sender}`}
 							</Button>
 						)}
-						<p className="text-2xs text-faint">
+						<p className="text-xs text-faint">
 							{invite.organizerName} is not notified. Reader writes this to your
 							calendar and sends no reply — tell them in the thread.
 						</p>
@@ -324,7 +324,7 @@ export function CalendarInviteCard({
 				) : (
 					<div className="flex flex-col gap-2 border-t border-border pt-3">
 						<div className="flex flex-wrap items-center gap-3">
-							<span className="flex items-center gap-1.5 text-sm text-foreground">
+							<span className="flex items-center gap-1.5 text-dense text-foreground">
 								{answeredText(invite.state, rsvp)}
 								{invite.state !== "dismissed" && <RsvpBadge rsvp={rsvp} />}
 							</span>
@@ -350,7 +350,7 @@ export function CalendarInviteCard({
 								</Button>
 							)}
 						</div>
-						<p className="flex items-start gap-1.5 text-2xs text-faint">
+						<p className="flex items-start gap-1.5 text-xs text-faint">
 							<Check className="mt-0.5 size-3 shrink-0" aria-hidden />
 							{invite.organizerName} was not notified.
 						</p>

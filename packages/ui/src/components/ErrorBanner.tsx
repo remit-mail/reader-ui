@@ -97,7 +97,7 @@ export const ErrorBanner = ({
 				aria-hidden="true"
 			/>
 			<div className="flex-1 min-w-0">
-				<p className={cn("text-sm font-medium", styles.title)}>{title}</p>
+				<p className={cn("text-dense font-medium", styles.title)}>{title}</p>
 				{detail && (
 					<p className="mt-0.5 text-xs text-muted-foreground break-words">
 						{detail}

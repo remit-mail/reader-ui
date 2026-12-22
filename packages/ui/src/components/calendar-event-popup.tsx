@@ -25,14 +25,14 @@ export function CalendarFailureBlock({
 			ref={focusRef}
 			role="alert"
 			tabIndex={-1}
-			className="flex flex-col gap-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] p-3 text-sm outline-none"
+			className="flex flex-col gap-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] p-3 text-dense outline-none"
 		>
 			<p className="text-destructive">{failure.text}</p>
 			<div className="flex items-center gap-3">
 				<button
 					type="button"
 					onClick={failure.onRetry}
-					className="rounded-md border border-border bg-card px-3 py-1 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+					className="rounded-md border border-border bg-card px-3 py-1 text-dense font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 				>
 					{failure.retryLabel ?? "Try again"}
 				</button>
@@ -40,7 +40,7 @@ export function CalendarFailureBlock({
 					href={failure.reportHref}
 					target="_blank"
 					rel="noreferrer"
-					className="text-sm font-medium text-primary hover:underline"
+					className="text-dense font-medium text-primary hover:underline"
 				>
 					Report an issue
 				</a>
@@ -140,10 +140,10 @@ export function CalendarEventPopupCard({
 					>
 						{title === "" ? "(No title)" : title}
 					</h2>
-					<p className="mt-1 text-sm text-muted-foreground">{when}</p>
+					<p className="mt-1 text-dense text-muted-foreground">{when}</p>
 				</div>
 			</div>
-			<dl className="flex flex-col gap-2 px-2 text-sm">
+			<dl className="flex flex-col gap-2 px-2 text-dense">
 				{location !== "" && (
 					<div className="flex gap-3">
 						<dt>
@@ -181,14 +181,14 @@ export function CalendarEventGone({
 }) {
 	return (
 		<div className="flex flex-col gap-3 p-4">
-			<h2 id={headingId} className="text-base font-medium text-foreground">
+			<h2 id={headingId} className="text-sm font-medium text-foreground">
 				This event was deleted or moved
 			</h2>
 			<button
 				ref={closeRef}
 				type="button"
 				onClick={onClose}
-				className="self-end rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+				className="self-end rounded-md border border-border px-3 py-1.5 text-dense font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 			>
 				Close
 			</button>

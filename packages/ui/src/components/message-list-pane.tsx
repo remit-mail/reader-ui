@@ -255,11 +255,11 @@ export function MessageListPane({
 								className="-ml-1 shrink-0"
 							/>
 						)}
-						<h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
+						<h1 className="min-w-0 flex-1 truncate text-dense font-semibold text-foreground">
 							{listTitle}
 						</h1>
 						{listMeta && (
-							<span className="shrink-0 text-2xs text-faint">{listMeta}</span>
+							<span className="shrink-0 text-xs text-faint">{listMeta}</span>
 						)}
 					</header>
 				))}
@@ -310,10 +310,10 @@ export function MessageListPane({
 							    continuous list, like the live $mailboxId MessageList. */}
 							{!flatList && section.label && (
 								<div className="sticky top-0 flex h-section-row items-center justify-between border-b border-border bg-muted px-row-inset">
-									<span className="text-2xs font-semibold uppercase tracking-wider text-faint">
+									<span className="text-xs font-semibold uppercase tracking-wider text-faint">
 										{section.label}
 									</span>
-									<span className="text-2xs text-faint tabular-nums">
+									<span className="text-xs text-faint tabular-nums">
 										{section.threads.length}
 									</span>
 								</div>

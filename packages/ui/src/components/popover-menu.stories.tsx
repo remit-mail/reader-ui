@@ -142,7 +142,7 @@ export const WithNestedPicker: Story = {
 				align="start"
 				nested
 				touch={false}
-				triggerClassName="min-h-11 w-full justify-start gap-3 px-4 py-2.5 text-sm font-normal text-foreground"
+				triggerClassName="min-h-11 w-full justify-start gap-3 px-4 py-2.5 text-dense font-normal text-foreground"
 				items={[
 					{
 						key: "work",

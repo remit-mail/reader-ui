@@ -118,7 +118,7 @@ export function MobileReadingPane({
 					aria-label="Back to messages"
 					className="-ml-1 shrink-0"
 				/>
-				<h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
+				<h2 className="min-w-0 flex-1 truncate text-dense font-semibold text-foreground">
 					{thread.subject}
 				</h2>
 				{showIntelligenceToggle && (

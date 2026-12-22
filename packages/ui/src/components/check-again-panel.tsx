@@ -72,7 +72,7 @@ function PanelFrame({
 		<section
 			aria-label="Check again"
 			onKeyDown={onKeyDown}
-			className="w-full max-w-md space-y-3 rounded-lg border border-border bg-card p-4 text-sm shadow-lg"
+			className="w-full max-w-md space-y-3 rounded-lg border border-border bg-card p-4 text-dense shadow-lg"
 		>
 			{children}
 		</section>
@@ -218,7 +218,7 @@ export function CheckAgainResultTag({
 	score: number;
 }) {
 	return (
-		<span className="inline-flex shrink-0 items-center rounded border border-dashed border-input px-1.5 text-2xs font-medium leading-4 text-muted-foreground tabular-nums">
+		<span className="inline-flex shrink-0 items-center rounded border border-dashed border-input px-1.5 text-xs font-medium leading-4 text-muted-foreground tabular-nums">
 			{`${OUTCOME_LABELS[outcome]} ${formatSpamScore(score)}`}
 		</span>
 	);

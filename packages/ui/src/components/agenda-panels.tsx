@@ -88,10 +88,12 @@ export function NextUpCard({
 						touch={touch}
 					/>
 				) : (
-					<p className="text-sm text-muted-foreground">Nothing else booked.</p>
+					<p className="text-dense text-muted-foreground">
+						Nothing else booked.
+					</p>
 				)}
 				{after && (
-					<p className="truncate pl-1 text-2xs text-faint">
+					<p className="truncate pl-1 text-xs text-faint">
 						then {after.title} · {dayPrefix(after.start.slice(0, 10), today)}
 						{after.start.slice(11, 16)}
 					</p>
@@ -111,7 +113,7 @@ export function NextUpCard({
 					<span className="text-xs font-medium">
 						{formatSpan(free.minutes)} free
 					</span>
-					<span className="text-2xs tabular-nums opacity-80">
+					<span className="text-xs tabular-nums opacity-80">
 						{dayPrefix(free.date, today)}
 						{formatMinute(free.startMinute)} – {formatMinute(free.endMinute)}
 					</span>
@@ -123,7 +125,7 @@ export function NextUpCard({
 
 function Caption({ icon, children }: { icon: ReactNode; children: ReactNode }) {
 	return (
-		<h3 className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-faint">
+		<h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-faint">
 			{icon}
 			{children}
 		</h3>
@@ -158,8 +160,8 @@ function EventButton({
 			)}
 		>
 			<span className="min-w-0 flex-1">
-				<span className="block truncate text-sm font-medium">{title}</span>
-				<span className="block truncate text-2xs opacity-80">{meta}</span>
+				<span className="block truncate text-dense font-medium">{title}</span>
+				<span className="block truncate text-xs opacity-80">{meta}</span>
 			</span>
 		</button>
 	);

@@ -31,9 +31,9 @@ export function ReadingPaneEmpty({
 			)}
 		>
 			{icon ?? <Inbox className="size-10 text-faint" />}
-			<p className="mt-3 text-sm text-muted-foreground">{message}</p>
+			<p className="mt-3 text-dense text-muted-foreground">{message}</p>
 			{showHints && (
-				<p className="text-2xs text-faint">
+				<p className="text-xs text-faint">
 					<Kbd>j</Kbd> / <Kbd>k</Kbd> to move, <Kbd>Enter</Kbd> to open
 				</p>
 			)}
