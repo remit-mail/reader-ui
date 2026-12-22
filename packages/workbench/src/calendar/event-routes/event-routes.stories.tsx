@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	billingSuggestion,
@@ -34,7 +34,7 @@ export const Open: Story = {
 		await userEvent.click(
 			await agenda.findByRole("button", { name: /Roadmap review/ }),
 		);
-		const popup = await canvas.findByRole("dialog", { name: "Roadmap review" });
+		const popup = await screen.findByRole("dialog", { name: "Roadmap review" });
 		await expect(await within(popup).findByText("Room Zuid")).toBeVisible();
 	},
 };
@@ -46,7 +46,7 @@ export const New: Story = {
 		grid.focus();
 		await userEvent.keyboard("{Enter}");
 
-		const dialog = await canvas.findByRole("dialog", { name: "New event" });
+		const dialog = await screen.findByRole("dialog", { name: "New event" });
 		await expect(dialog).toBeVisible();
 		const quickCreate = within(dialog);
 		await expect(
@@ -79,7 +79,7 @@ export const Edit: Story = {
 			await canvas.findByRole("button", { name: /^Roadmap review,/ }),
 		);
 		const popup = within(
-			await canvas.findByRole("dialog", { name: "Roadmap review" }),
+			await screen.findByRole("dialog", { name: "Roadmap review" }),
 		);
 		await userEvent.click(await popup.findByRole("button", { name: "Edit" }));
 
@@ -105,7 +105,7 @@ export const RecurrenceEdit: Story = {
 			await canvas.findByRole("button", { name: /^Standup,/ }),
 		);
 		const popup = within(
-			await canvas.findByRole("dialog", { name: "Standup" }),
+			await screen.findByRole("dialog", { name: "Standup" }),
 		);
 		const guests = within(await popup.findByRole("region", { name: "Guests" }));
 		await expect(guests.getByText("Sam")).toBeVisible();
@@ -158,7 +158,7 @@ export const Task: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const popup = await canvas.findByRole("dialog", {
+		const popup = await screen.findByRole("dialog", {
 			name: "Send staffing numbers",
 		});
 		await expect(popup).toBeVisible();
