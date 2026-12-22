@@ -391,12 +391,38 @@ describe("DeleteFolderDialog", () => {
 		assert.deepEqual(moveCalls, [], "arming it is still not a move");
 	});
 
-	it("deletes an empty folder and closes on success", async () => {
+	it("deletes the folder with its mail once that is confirmed", async () => {
+		const deletes: string[] = [];
+		let closed = false;
+		route = ({ url, method }) => {
+			if (method !== "DELETE") return json({ items: mailboxes });
+			deletes.push(url.slice(url.lastIndexOf("/") + 1));
+			return new Response(null, { status: 204 });
+		};
+		render({
+			open: true,
+			folder: mailboxes[1] as RemitImapMailboxResponse,
+			onClose: () => {
+				closed = true;
+			},
+		});
+		act(() => buttonByText(/Delete them with the folder/)?.click());
+		act(() => buttonByText(/^Delete folder and emails$/)?.click());
+		await flush();
+		assert.deepEqual(deletes, ["receipts?permanent=true"]);
+		assert.equal(closed, true);
+	});
+
+	it("deletes an empty folder as empty and closes on success", async () => {
+		const deletes: string[] = [];
 		let closed = false;
 		let rounds = 0;
 		let triggered = 0;
 		route = ({ url, method }) => {
-			if (method === "DELETE") return new Response(null, { status: 204 });
+			if (method === "DELETE") {
+				deletes.push(url.slice(url.lastIndexOf("/") + 1));
+				return new Response(null, { status: 204 });
+			}
 			if (isSyncStatus(url)) return json(syncStatus({}, rounds));
 			if (isSyncTrigger(url, method)) {
 				triggered += 1;
@@ -414,6 +440,7 @@ describe("DeleteFolderDialog", () => {
 		});
 		await flush();
 		assert.equal(triggered, 1, "the delete asks the server for a sync round");
+		assert.deepEqual(deletes, ["empty"], "mail that arrives late is kept");
 		assert.equal(closed, true);
 	});
 

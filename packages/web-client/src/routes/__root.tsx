@@ -5,6 +5,7 @@ import { ComposeProvider } from "../components/compose/ComposeProvider";
 import { AppShellSkeleton } from "../components/layout/AppShellSkeleton";
 import { BulkRunProvider } from "../components/mail/BulkRunProvider";
 import { CheckAgainProvider } from "../components/mail/CheckAgainProvider";
+import { DeleteConfirmProvider } from "../components/mail/DeleteConfirmProvider";
 import { RoleAppointmentPromptProvider } from "../components/mail/RoleAppointmentPromptProvider";
 import { SelfUpdateOverlay } from "../components/self-update/SelfUpdateOverlay";
 import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
@@ -51,18 +52,20 @@ function RootLayout() {
 				{/* A bulk run outlives the route that started it, so its owner sits
 				    above the router rather than inside the list (#112). */}
 				<BulkRunProvider>
-					<CheckAgainProvider>
-						<SelfUpdates>
-							<ComposeProvider>
-								<SkipLink />
-								<main id="main-content" className="h-dvh overflow-hidden">
-									<Suspense fallback={<AppShellSkeleton />}>
-										<Outlet />
-									</Suspense>
-								</main>
-							</ComposeProvider>
-						</SelfUpdates>
-					</CheckAgainProvider>
+					<DeleteConfirmProvider>
+						<CheckAgainProvider>
+							<SelfUpdates>
+								<ComposeProvider>
+									<SkipLink />
+									<main id="main-content" className="h-dvh overflow-hidden">
+										<Suspense fallback={<AppShellSkeleton />}>
+											<Outlet />
+										</Suspense>
+									</main>
+								</ComposeProvider>
+							</SelfUpdates>
+						</CheckAgainProvider>
+					</DeleteConfirmProvider>
 				</BulkRunProvider>
 			</RoleAppointmentPromptProvider>
 			<FatalErrorOverlay />

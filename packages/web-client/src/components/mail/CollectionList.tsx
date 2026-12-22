@@ -35,6 +35,7 @@ import {
 	useMemo,
 } from "react";
 import type { CollectionListData } from "../../hooks/useCollectionList";
+import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import {
 	isSyncingPhase,
 	useInitialSyncProgress,
@@ -138,7 +139,7 @@ interface CollectionListProps {
 	commandsRef?: RefObject<MessageListCommands | null>;
 	/** Cursor / selection / display order, reported up to the triage layer. */
 	onTriageContextChange?: (context: TriageContextUpdate) => void;
-	onDeleteMessages: (messageIds: string[]) => void;
+	onDeleteMessages: OnDeleteMessages;
 }
 
 export function CollectionList({

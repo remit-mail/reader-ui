@@ -31,11 +31,12 @@ import {
 	useRef,
 	useState,
 } from "react";
+import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
 import { useFollowFocusOpen } from "../../hooks/useFollowFocusOpen";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import type { TriageContextUpdate } from "../../hooks/useTriageLayer";
-import type { DeleteTarget } from "../../lib/format";
+import { type DeleteTarget, deleteExpunges } from "../../lib/format";
 import { tabStopId } from "../../lib/list-focus";
 import { useListHeaderChrome } from "../../lib/list-header-chrome";
 import { useErrorBanners } from "../ui/error-banner-context";
@@ -170,7 +171,7 @@ interface ThreadListInteractionProps {
 	/** Opens a row — the same navigation a click performs. */
 	onOpen: (messageId: string, options?: OpenMessageOptions) => void;
 	/** Deletes a set of messages. Absent disables the delete key for this list. */
-	onDeleteMessages: (messageIds: string[]) => void;
+	onDeleteMessages: OnDeleteMessages;
 	/**
 	 * Runs a verb over the selection — which means opening the wizard on it, the
 	 * one place a bulk action is reviewed before it reaches the mail server
@@ -344,11 +345,11 @@ export function ThreadListInteraction({
 	const confirmDelete = useCallback(
 		(ids: string[]) => {
 			if (ids.length === 0) return;
-			onDeleteMessages(ids);
+			onDeleteMessages(ids, deleteExpunges(deleteOutcome));
 			setPendingDelete(null);
 			exitSelection();
 		},
-		[onDeleteMessages, exitSelection],
+		[onDeleteMessages, exitSelection, deleteOutcome],
 	);
 
 	const cancelDelete = useCallback(() => setPendingDelete(null), []);

@@ -91,6 +91,18 @@ describe("chunkTargets", () => {
 		);
 	});
 
+	test("never puts a row to erase in a chunk with a row to move", () => {
+		const row = { accountId: "acct-a", mailboxId: "inbox" };
+		assert.deepEqual(
+			chunkTargets([
+				{ ...row, id: "a1" },
+				{ ...row, id: "a2", mailboxId: "trash", permanent: true },
+				{ ...row, id: "a3", permanent: false },
+			]),
+			[["a1", "a3"], ["a2"]],
+		);
+	});
+
 	test("chunks each account by size on its own", () => {
 		assert.deepEqual(
 			chunkTargets(

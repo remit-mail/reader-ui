@@ -1,9 +1,13 @@
-import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import {
+	configOperationsGetConfigOptions,
+	configOperationsGetConfigQueryKey,
+} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapCanonicalMailboxRole,
+	RemitImapConfigDescriptionResponse,
 	RemitImapFolderAppointment,
 } from "@remit/api-http-client/types.gen.ts";
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { TrashResolution } from "../lib/format";
 
@@ -92,6 +96,36 @@ export const useTrashMailbox = (
 	return { trashMailboxId: mailboxId, isLoading };
 };
 
+const trashByAccountOf = (
+	config: RemitImapConfigDescriptionResponse | undefined,
+): ReadonlyMap<string, TrashResolution> => {
+	const byAccount = new Map<string, TrashResolution>();
+	for (const account of config?.accounts ?? []) {
+		const trash = account.folderAppointments.find(
+			(appointment) => appointment.role === "Trash",
+		);
+		byAccount.set(account.accountId, {
+			mailboxId: trash?.mailboxId,
+			source: trash?.source ?? "None",
+			staleFolderPath: trash?.staleAppointmentPath,
+		});
+	}
+	return byAccount;
+};
+
+/**
+ * Each account's Trash as it stands when a delete is sent. A delete replayed
+ * after an appointment runs from a render that predates it.
+ */
+export const readTrashByAccount = (
+	queryClient: QueryClient,
+): ReadonlyMap<string, TrashResolution> =>
+	trashByAccountOf(
+		queryClient.getQueryData<RemitImapConfigDescriptionResponse>(
+			configOperationsGetConfigQueryKey(),
+		),
+	);
+
 /**
  * Each account's appointed Trash mailbox, keyed by account. The delete
  * confirmation needs it to tell a move-to-Trash apart from a delete inside
@@ -120,20 +154,7 @@ export const useTrashByAccount = (): {
 		staleTime: Infinity,
 	});
 
-	const trashByAccount = useMemo(() => {
-		const byAccount = new Map<string, TrashResolution>();
-		for (const account of config?.accounts ?? []) {
-			const trash = account.folderAppointments.find(
-				(appointment) => appointment.role === "Trash",
-			);
-			byAccount.set(account.accountId, {
-				mailboxId: trash?.mailboxId,
-				source: trash?.source ?? "None",
-				staleFolderPath: trash?.staleAppointmentPath,
-			});
-		}
-		return byAccount;
-	}, [config]);
+	const trashByAccount = useMemo(() => trashByAccountOf(config), [config]);
 
 	return { trashByAccount, hasAppointments: config !== undefined, isError };
 };

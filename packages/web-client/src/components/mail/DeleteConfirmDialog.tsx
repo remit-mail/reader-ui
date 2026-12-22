@@ -6,8 +6,9 @@
  * again the way they did between #845 and #855.
  *
  * Four of the outcomes are not confirmations at all. When the account has no
- * Trash, the folder it appointed is gone, or the row would expunge inside a
- * Trash nobody ever confirmed, the server refuses the delete outright; when
+ * Trash or the folder it appointed is gone, the server refuses the delete
+ * outright; when the row would be erased inside a Trash nobody ever confirmed,
+ * reader does not send it; and when
  * its folder settings could not be read reader cannot say whether a delete
  * moves the mail or erases it. All four refuse and the caller's `onConfirm` is
  * never reached directly. The first three are answered in place — the
@@ -30,6 +31,8 @@ interface DeleteConfirmDialogProps {
 	 * the caller's pending state by then would replay nothing.
 	 */
 	messageIds: readonly string[];
+	/** How many messages to name, when the rows are not held as ids. */
+	count?: number;
 	outcome: DeleteOutcome;
 	/** The account the appointment would be made on, when the rows share one. */
 	accountId?: string;
@@ -48,6 +51,7 @@ interface DeleteConfirmDialogProps {
 export const DeleteConfirmDialog = ({
 	isOpen,
 	messageIds,
+	count = messageIds.length,
 	outcome,
 	accountId,
 	trashFolderLabel,
@@ -72,7 +76,6 @@ export const DeleteConfirmDialog = ({
 		sent.current = true;
 		onConfirm([...messageIds]);
 	}, [isOpen, outcome, isDeleting, messageIds, onConfirm]);
-	const count = messageIds.length;
 	const confirm = () => onConfirm([...messageIds]);
 	const copy = deleteConfirmationCopy(count, outcome, {
 		trashFolderLabel,

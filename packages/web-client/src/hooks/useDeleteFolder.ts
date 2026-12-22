@@ -138,23 +138,46 @@ export function useDeleteFolder({
 		});
 	}, [queryClient]);
 
-	const deleteMailbox = useCallback(async () => {
-		setPhase("deleting");
-		const outcome = await attempt(
-			mailboxDetailOperationsDeleteMailbox({
-				path: { accountId, mailboxId },
-				throwOnError: true,
-			}),
-		);
-		if (!outcome.ok) {
-			setErrorMessage(outcome.error);
-			setPhase("error");
-			return;
-		}
-		invalidate();
-		setPhase("done");
-		onDeleted();
-	}, [accountId, mailboxId, invalidate, onDeleted]);
+	const settleDelete = useCallback(
+		async (request: Promise<unknown>) => {
+			setPhase("deleting");
+			const outcome = await attempt(request);
+			if (!outcome.ok) {
+				setErrorMessage(outcome.error);
+				setPhase("error");
+				return;
+			}
+			invalidate();
+			setPhase("done");
+			onDeleted();
+		},
+		[invalidate, onDeleted],
+	);
+
+	/** Delete the folder as empty: the server keeps it if it still holds mail. */
+	const deleteMailbox = useCallback(
+		() =>
+			settleDelete(
+				mailboxDetailOperationsDeleteMailbox({
+					path: { accountId, mailboxId },
+					throwOnError: true,
+				}),
+			),
+		[accountId, mailboxId, settleDelete],
+	);
+
+	/** Delete the folder and the mail in it, which the user has confirmed. */
+	const deleteWithMail = useCallback(
+		() =>
+			settleDelete(
+				mailboxDetailOperationsDeleteMailbox({
+					path: { accountId, mailboxId },
+					query: { permanent: true },
+					throwOnError: true,
+				}),
+			),
+		[accountId, mailboxId, settleDelete],
+	);
 
 	const remainingCount = useCallback(
 		(): Promise<number> =>
@@ -334,7 +357,7 @@ export function useDeleteFolder({
 		errorMessage,
 		/** When the running check asked for its round; the surface shows the wait. */
 		checkStartedAt,
-		deleteMailbox,
+		deleteWithMail,
 		deleteIfEmpty,
 		moveThenDelete,
 		cancel,
