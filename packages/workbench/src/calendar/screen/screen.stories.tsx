@@ -133,6 +133,27 @@ export const SidePaneClosed: Story = {
 	},
 };
 
+/** The small month marks the week the address moved to, not the first one. */
+export const WeekPicked: Story = {
+	name: "Week picked in the small month",
+	tags: ["!dev"],
+	args: { url: `${STORY_WEEK}#sidebar` },
+	play: async () => {
+		const side = await page().findByRole("region", {
+			name: "Calendar side pane",
+		});
+		await userEvent.click(
+			within(side).getByRole("button", { name: /June 17/ }),
+		);
+		await expect(await page().findByText("Week 25")).toBeVisible();
+		await expect(
+			within(side)
+				.getAllByRole("gridcell", { selected: true })
+				.map((cell) => cell.textContent),
+		).toEqual(["15", "16", "17", "18", "19", "20", "21"]);
+	},
+};
+
 export const CalendarListFailed: Story = {
 	name: "Calendar list failed",
 	tags: ["!dev"],

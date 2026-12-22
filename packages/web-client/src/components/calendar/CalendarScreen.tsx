@@ -13,6 +13,7 @@ import {
 	type Density,
 	Dialog,
 	datesFrom,
+	heldRange,
 	isoWeek,
 	NewEventSquare,
 	Segmented,
@@ -221,8 +222,9 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	);
 	const shown = shownCalendarView(view, isPhone);
 	const pickRange = useCallback(
-		(range: CalendarSlotPick) => takeGesture({ type: "range", range }),
-		[takeGesture],
+		(range: CalendarSlotPick) =>
+			takeGesture({ type: "range", range: isPhone ? heldRange(range) : range }),
+		[takeGesture, isPhone],
 	);
 	const selectedEventId = openedEvent
 		? calendarInstanceId(

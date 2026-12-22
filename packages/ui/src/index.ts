@@ -1037,7 +1037,7 @@ export {
 	datesFrom,
 	weekStart,
 } from "./lib/calendar-range.js";
-export { clickRange } from "./lib/calendar-slot-pick.js";
+export { clickRange, heldRange } from "./lib/calendar-slot-pick.js";
 export {
 	buildCidResolver,
 	type CidResolvableBodyPart,

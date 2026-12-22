@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clickRange } from "./calendar-slot-pick.js";
+import { clickRange, heldRange, slotRange } from "./calendar-slot-pick.js";
 
 describe("clickRange", () => {
 	it("starts where it was asked to and lasts an hour", () => {
@@ -21,5 +21,16 @@ describe("clickRange", () => {
 			endTime: "00:00",
 			allDay: false,
 		});
+	});
+});
+
+describe("heldRange", () => {
+	it("gives a finger held still an hour and keeps a dragged range", () => {
+		assert.deepEqual(
+			heldRange(slotRange("2026-06-10", 870, 885)),
+			clickRange("2026-06-10", 870),
+		);
+		const dragged = slotRange("2026-06-10", 870, 900);
+		assert.equal(heldRange(dragged), dragged);
 	});
 });

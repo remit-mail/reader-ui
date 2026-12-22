@@ -46,6 +46,8 @@ export function CalendarNavPane({
 		month: instant(month),
 		onMonthChange: (next: Date) =>
 			setShown({ for: date, month: isoDate(next) }),
+		// Without this the picker keeps its first selection and drops later ones.
+		onSelect: () => undefined,
 		onDayClick: (day: Date) => {
 			goToDate(isoDate(day));
 			onPicked?.();

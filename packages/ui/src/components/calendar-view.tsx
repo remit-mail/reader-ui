@@ -212,12 +212,11 @@ function EntryContent({
 			{!allDay && segment.isStart && (
 				<span
 					className={cn(
-						"hidden text-muted-foreground @[8rem]:inline",
-						view === "month"
-							? "shrink-0"
-							: stacked
-								? EVENT_CALENDAR_FADE_TRUNCATE
-								: "truncate",
+						"text-muted-foreground",
+						stacked
+							? EVENT_CALENDAR_FADE_TRUNCATE
+							: "hidden truncate @[8rem]:inline",
+						view === "month" && "shrink-0",
 					)}
 				>
 					{time}
