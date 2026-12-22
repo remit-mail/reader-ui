@@ -27,6 +27,7 @@ import {
   EventCalendarEvent,
 } from "#components/reui/event-calendar/event-calendar-event"
 import {
+  getDayColumnBounds,
   getDayKey,
   getDayTotalMinutes,
   getRangeKey,
@@ -956,8 +957,12 @@ function EventCalendarDayColumn({
   const dayStart = zonedStartOfDay(day, timeZone)
   const dayEnd = addDays(toZoned(dayStart, timeZone), 1)
   const totalMinutes = getDayTotalMinutes(day, timeZone)
-  const boundsStartMin = startHour * 60
-  const boundsEndMin = Math.min(endHour * 60, totalMinutes)
+  const { startMin: boundsStartMin, endMin: boundsEndMin } = getDayColumnBounds(
+    day,
+    timeZone,
+    startHour,
+    endHour
+  )
   const boundsMinutes = Math.max(60, boundsEndMin - boundsStartMin)
 
   // Minute window of a proposal intersecting THIS day, or null

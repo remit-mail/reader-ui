@@ -6,17 +6,19 @@ import {
   useEventCalendarSelector,
 } from "#components/reui/event-calendar/event-calendar"
 import {
+  getDayColumnBounds,
   toZoned,
   zonedStartOfDay,
 } from "#components/reui/event-calendar/event-calendar-lib"
 import {
   add,
-  addDays,
   addMinutes,
+  differenceInCalendarDays,
   format,
   isSameDay,
+  max,
+  min,
   setHours,
-  subMilliseconds,
 } from "date-fns"
 import { flushSync } from "react-dom"
 
@@ -25,11 +27,11 @@ interface Slot {
   end: Date
 }
 
-const KEY_STEPS: Record<string, { snaps?: number; days?: number }> = {
+const KEY_STEPS: Record<string, { snaps?: number; columns?: number }> = {
   ArrowUp: { snaps: -1 },
   ArrowDown: { snaps: 1 },
-  ArrowLeft: { days: -1 },
-  ArrowRight: { days: 1 },
+  ArrowLeft: { columns: -1 },
+  ArrowRight: { columns: 1 },
 }
 
 /**
@@ -55,38 +57,38 @@ function useEventCalendarSlotKeys({
   )
   if (!enabled) return {}
 
-  const gridStart = zonedStartOfDay(days[0], timeZone)
-  const gridEnd = addDays(
-    zonedStartOfDay(days[days.length - 1], timeZone),
-    1
-  )
-  const slotAt = (start: Date): Slot => ({
-    start,
-    end: addMinutes(start, settings.slotDuration),
+  // what each day's column draws, so a slot is never picked out of sight
+  const columns = days.map((day) => {
+    const dayStart = zonedStartOfDay(day, timeZone)
+    const bounds = getDayColumnBounds(dayStart, timeZone, startHour, endHour)
+    return {
+      dayStart,
+      from: addMinutes(dayStart, bounds.startMin),
+      to: addMinutes(dayStart, bounds.endMin),
+    }
   })
+  const columnOfStart = (at: Date) =>
+    columns.findIndex(({ from, to }) => at >= from && at < to)
+  const columnOfEnd = (at: Date) =>
+    columns.findIndex(({ from, to }) => at > from && at <= to)
+  const isDrawn = ({ start, end }: Slot) =>
+    columnOfStart(start) !== -1 && columnOfEnd(end) !== -1
+
   // where the last pick was, else this hour today, else this hour on the first day
   const firstSlot = (): Slot => {
     const last = lastStart.current
-    if (last && last >= gridStart && last < gridEnd) return slotAt(last)
+    if (last) {
+      const again = { start: last, end: addMinutes(last, settings.slotDuration) }
+      if (isDrawn(again)) return again
+    }
     const now = toZoned(new Date(), timeZone)
-    const isTodayShown = days.some((day) =>
-      isSameDay(toZoned(day, timeZone), now)
-    )
-    const lastHour = endHour - Math.ceil(settings.slotDuration / 60)
-    const hour = Math.max(startHour, Math.min(now.getHours(), lastHour))
-    const day = isTodayShown ? zonedStartOfDay(now, timeZone) : gridStart
-    return slotAt(setHours(day, hour))
+    const { dayStart, from, to } =
+      columns.find((column) => isSameDay(column.dayStart, now)) ?? columns[0]
+    const hour = setHours(dayStart, now.getHours())
+    const latest = addMinutes(to, -settings.slotDuration)
+    const start = max([from, min([hour, latest])])
+    return { start, end: addMinutes(start, settings.slotDuration) }
   }
-  // both ends on a day the grid shows, within the hours it shows
-  const isDrawn = ({ start, end }: Slot): boolean =>
-    start >= gridStart &&
-    end <= gridEnd &&
-    start >= addMinutes(zonedStartOfDay(start, timeZone), startHour * 60) &&
-    end <=
-      addMinutes(
-        zonedStartOfDay(subMilliseconds(end, 1), timeZone),
-        endHour * 60
-      )
 
   const show = (slot: Slot, grid: HTMLElement) => {
     const draft = { ...slot, allDay: false, view: getState().view }
@@ -139,9 +141,15 @@ function useEventCalendarSlotKeys({
       show(firstSlot(), e.currentTarget)
       return
     }
+    const column = e.shiftKey ? columnOfEnd(shown.end) : columnOfStart(shown.start)
+    const nextColumn = columns[column + (step.columns ?? 0)]
+    if (!nextColumn) return
     const move = (at: Date) =>
       add(toZoned(at, timeZone), {
-        days: step.days ?? 0,
+        days: differenceInCalendarDays(
+          nextColumn.dayStart,
+          columns[column].dayStart
+        ),
         minutes: (step.snaps ?? 0) * settings.snapDuration,
       })
     const start = e.shiftKey ? shown.start : move(shown.start)

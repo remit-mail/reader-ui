@@ -5,7 +5,6 @@ import {
 	calendarEventOperationsListCalendarEventsQueryKey,
 	calendarFreeBusyOperationsListCalendarFreeBusyQueryKey,
 	calendarOperationsListCalendarsQueryKey,
-	calendarTaskOperationsListCalendarTasksQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import {
 	type AnyRouter,
@@ -18,10 +17,7 @@ import {
 } from "@tanstack/react-router";
 import { createElement } from "react";
 import { agendaWindows, calendarWindow } from "../../hooks/calendar";
-import {
-	type CalendarData,
-	useCalendarData,
-} from "../../hooks/useCalendarData";
+import { useCalendarData } from "../../hooks/useCalendarData";
 import { calendarSearchSchema } from "../../lib/calendar-route";
 import { stringifySearch } from "../../lib/search-params";
 import { useCalendarAddress } from "../../routing";
@@ -40,11 +36,9 @@ afterEach(() => {
 	harness = undefined;
 });
 
-let data: CalendarData | undefined;
-
 /** The screen's own read, bound to the address as the screen binds it. */
 function Reads() {
-	data = useCalendarData(useCalendarAddress());
+	useCalendarData(useCalendarAddress());
 	return null;
 }
 
@@ -109,14 +103,10 @@ const seed = (dom: DomHarness) => {
 	}
 };
 
-const mount = async (
-	view: string,
-	prepare: (dom: DomHarness) => Promise<unknown> | void = () => undefined,
-): Promise<DomHarness> => {
+const mount = async (view: string): Promise<DomHarness> => {
 	const dom = createDomHarness();
 	harness = dom;
 	seed(dom);
-	await prepare(dom);
 	const router = testRouter(`/calendar/${view}/${DATE}`);
 	await router.load();
 	dom.renderApp(createElement(RouterProvider, { router }));
@@ -146,26 +136,6 @@ describe("the weeks the address asks for", () => {
 				(Date.parse(window.to) - Date.parse(window.from)) / 86_400_000;
 			assert.equal(days, 7, "a read covered more than one week");
 		}
-	});
-});
-
-describe("a task read that failed in another view", () => {
-	it("says nothing in the agenda, which lists no tasks", async () => {
-		const queryKey = calendarTaskOperationsListCalendarTasksQueryKey({
-			query: calendarWindow("agenda", DATE),
-		});
-		const dom = await mount("agenda", ({ queryClient }) =>
-			queryClient.prefetchQuery({
-				queryKey,
-				queryFn: () => Promise.reject(new Error("refused")),
-				retry: false,
-			}),
-		);
-		assert.equal(dom.queryClient.getQueryState(queryKey)?.status, "error");
-		assert.equal(data?.error, null);
-		data?.retry();
-		await dom.flush();
-		assert.equal(dom.queryClient.getQueryState(queryKey)?.errorUpdateCount, 1);
 	});
 });
 

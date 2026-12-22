@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fireEvent, fn, userEvent, within } from "storybook/test";
 import { freeStretchesFromSpans } from "../lib/agenda-time.js";
 import { slotRange } from "../lib/calendar-slot-pick.js";
 import type {
@@ -189,14 +189,37 @@ const centre = (element: Element) => {
 	return { clientX: left + width / 2, clientY: top + height / 2 };
 };
 
-const drag = (chip: Element, by: { x: number; y: number }) => {
-	const from = centre(chip);
-	const to = { clientX: from.clientX + by.x, clientY: from.clientY + by.y };
-	return userEvent.pointer([
-		{ keys: "[MouseLeft>]", target: chip, coords: from },
-		{ target: chip, coords: to },
-		{ keys: "[/MouseLeft]", target: chip, coords: to },
-	]);
+const MOUSE = 1;
+
+const send = (
+	target: Element,
+	type: string,
+	at: ReturnType<typeof centre>,
+	pointerId = MOUSE,
+) =>
+	fireEvent(
+		target,
+		new PointerEvent(type, {
+			...at,
+			bubbles: true,
+			cancelable: true,
+			detail: 1,
+			isPrimary: true,
+			pointerId,
+			pointerType: pointerId === MOUSE ? "mouse" : "touch",
+		}),
+	);
+
+/** A drag up to its release. The click the browser sends after it is a separate call. */
+const drag = async (from: Element, by: { x: number; y: number }) => {
+	const start = centre(from);
+	const end = {
+		clientX: start.clientX + by.x,
+		clientY: start.clientY + by.y,
+	};
+	await send(from, "pointerdown", start);
+	await send(from, "pointermove", end);
+	await send(from, "pointerup", end);
 };
 
 /** The arrows walk the empty slots and Enter picks one, as a drag does. */
@@ -219,6 +242,24 @@ export const SlotPickedByKeyboard: Story = {
 	},
 };
 
+/** The day the clocks go back draws up to 23:00, and no slot is picked past it. */
+export const SlotKeptInSight: Story = {
+	...recorded("day", "2026-10-25"),
+	play: async ({ canvasElement }) => {
+		within(canvasElement)
+			.getByRole("application", { name: "Time grid" })
+			.focus();
+		await userEvent.keyboard("{ArrowDown>100/}");
+		await expect(
+			canvasElement.querySelector("[data-slot=event-calendar-slot-draft]"),
+		).toBeVisible();
+		await userEvent.keyboard("{Enter}");
+		await expect(calls.onPickRange.mock.calls).toEqual([
+			[expect.objectContaining({ startTime: "22:00", endTime: "23:00" })],
+		]);
+	},
+};
+
 /** A task is completed from the keyboard without opening it. */
 export const TaskTickedByKeyboard: Story = {
 	...recorded("week", DAY),
@@ -229,6 +270,47 @@ export const TaskTickedByKeyboard: Story = {
 		await userEvent.keyboard(" ");
 		await expect(calls.onToggleTask.mock.calls).toEqual([["task"]]);
 		await expect(calls.onSelectTask).not.toHaveBeenCalled();
+	},
+};
+
+/** A press on a checkbox in the "+N more" list never drags out a new event. */
+export const TaskPressedInMore: Story = {
+	...recorded(
+		"month",
+		DAY,
+		Array.from({ length: 12 }, (_, i) =>
+			event(`Away ${i}`, "c1", DAY, "2026-06-11"),
+		),
+	),
+	play: async ({ canvasElement }) => {
+		await userEvent.click(
+			within(canvasElement).getByRole("button", { name: /more/ }),
+		);
+		const more = within(await within(document.body).findByRole("dialog"));
+		const tick = more.getByRole("checkbox", { name: "Send the numbers" });
+		await drag(tick, { x: 0, y: 150 });
+		await expect(calls.onPickRange).not.toHaveBeenCalled();
+		await userEvent.click(tick);
+		await expect(calls.onToggleTask.mock.calls).toEqual([["task"]]);
+	},
+};
+
+/** The click that ends a drag opens nothing; every other click still does. */
+export const DragClickIgnored: Story = {
+	...recorded("week", DAY, EVENTS),
+	play: async ({ canvasElement }) => {
+		const chip = within(canvasElement).getByRole("button", {
+			name: /^Budget,/,
+		});
+		const FINGER = 7;
+		await drag(chip, { x: 0, y: 64 });
+		await send(chip, "click", centre(chip), FINGER);
+		await expect(calls.onSelectEvent).toHaveBeenCalledTimes(1);
+		await send(chip, "pointerdown", centre(chip), FINGER);
+		await send(chip, "click", centre(chip));
+		await expect(calls.onSelectEvent).toHaveBeenCalledTimes(1);
+		await send(chip, "click", centre(chip));
+		await expect(calls.onSelectEvent).toHaveBeenCalledTimes(2);
 	},
 };
 
@@ -254,7 +336,6 @@ export const DropRefused: Story = {
 				expect.objectContaining({ startTime: "16:00", endTime: "17:00" }),
 			],
 		]);
-		await expect(calls.onSelectEvent).not.toHaveBeenCalled();
 	},
 };
 

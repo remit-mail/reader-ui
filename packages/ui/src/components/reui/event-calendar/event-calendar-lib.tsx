@@ -52,6 +52,19 @@ function getDayTotalMinutes(dayStart: Date, timeZone: string): number {
   return differenceInMinutes(next, dayStart)
 }
 
+/** The minutes from midnight a day's column in the time grid draws. */
+function getDayColumnBounds(
+  dayStart: Date,
+  timeZone: string,
+  startHour: number,
+  endHour: number
+): { startMin: number; endMin: number } {
+  return {
+    startMin: startHour * 60,
+    endMin: Math.min(endHour * 60, getDayTotalMinutes(dayStart, timeZone)),
+  }
+}
+
 function snapMinutes(minutes: number, snap: number): number {
   return Math.round(minutes / snap) * snap
 }
@@ -653,6 +666,7 @@ export {
   eventsOverlap,
   flattenResources,
   getDayKey,
+  getDayColumnBounds,
   getDayTotalMinutes,
   getRangeKey,
   getViewDateRange,

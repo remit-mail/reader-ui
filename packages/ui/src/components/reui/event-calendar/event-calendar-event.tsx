@@ -552,7 +552,18 @@ function EventCalendarEvent<TData = unknown>({
       {control ? (
         <div className="relative min-w-0">
           {chipWithTooltip}
-          {control}
+          {/* a press on the control is not one on the slot under it, which a
+              portaled chip's still reaches through the React tree */}
+          <span
+            className="contents"
+            onPointerDown={(e) => {
+              e.stopPropagation()
+              markChipPress()
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {control}
+          </span>
         </div>
       ) : (
         chipWithTooltip

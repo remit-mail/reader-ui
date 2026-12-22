@@ -1199,6 +1199,7 @@ function EventCalendarMoreIndicator({
           "w-64 gap-1! p-2! text-xs",
           viewConfig.classNames?.morePopover
         )}
+        onPointerDown={(e: React.PointerEvent) => e.stopPropagation()}
         onClick={(e: React.MouseEvent) => e.stopPropagation()}
       >
         {viewConfig.renderMoreContent ? (

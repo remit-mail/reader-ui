@@ -69,25 +69,37 @@ interface Surface {
   scrollTop: number
 }
 
+/** The click the browser sent for a drag that had ended. */
+let dragClick: Event | null = null
+
 /**
- * A drag has ended and no press has begun since. The browser sends a click after
- * the drag, however late, and always before the next press, so that click is
- * told by the gesture it completes and not by a clock.
+ * The browser follows a drag with a click, however late, always before that
+ * pointer presses again. It is told by the pointer that dragged, so another
+ * pointer's click or press changes nothing.
  */
-let dragEnded = false
-function markDragEnd(): void {
-  dragEnded = true
-  window.addEventListener(
-    "pointerdown",
-    () => {
-      dragEnded = false
-    },
-    { once: true, capture: true }
-  )
+function markDragEnd(press: PointerEvent): void {
+  const forget = () => {
+    window.removeEventListener("click", onClick, true)
+    window.removeEventListener("pointerdown", onPress, true)
+  }
+  const onClick = (e: MouseEvent) => {
+    // an older browser's click names no pointer; a key's click has no detail
+    const isOurs =
+      "pointerId" in e ? e.pointerId === press.pointerId : e.detail > 0
+    if (!isOurs) return
+    dragClick = e
+    forget()
+  }
+  // a finger gets a new id each time, so the next first finger ends the wait
+  const onPress = (e: PointerEvent) => {
+    if (e.isPrimary && e.pointerType === press.pointerType) forget()
+  }
+  window.addEventListener("click", onClick, true)
+  window.addEventListener("pointerdown", onPress, true)
 }
-/** Whether this click is the one that ends a drag. A key's click has no detail. */
+/** Whether this click is the one that ends a drag. */
 function endsDrag(click: React.MouseEvent): boolean {
-  return dragEnded && click.detail > 0
+  return click.nativeEvent === dragClick
 }
 
 /**
@@ -321,7 +333,7 @@ function beginBlockedGesture<TData>(
       document.body.classList.remove("ec-drag-blocked")
       // the pointer travelled: suppress the trailing click so the event's own
       // dialog does not open on top of the rejection message
-      markDragEnd()
+      markDragEnd(startEvent)
     }
   }
   // only the pointer that started the press may end it: a second finger
@@ -847,7 +859,7 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
   const cancel = () => {
     cleanup()
     if (active) {
-      markDragEnd()
+      markDragEnd(startEvent)
       internals.setDrag(null)
       internals.setSlotDraft(null)
     }
@@ -890,7 +902,7 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
     if (e.pointerId !== pointerId) return
     cleanup()
     if (!active) return
-    markDragEnd()
+    markDragEnd(startEvent)
 
     const state = instance.getState()
     if (kind === "create") {

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { HttpResponse, http } from "msw";
+import { expect, fn, userEvent, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	calendarStoryData,
@@ -63,6 +64,15 @@ export const RefusedRead: Story = {
 	},
 };
 
+const pickView = async (canvasElement: HTMLElement, name: RegExp) => {
+	await userEvent.click(
+		await within(canvasElement).findByRole("button", { name: "View" }),
+	);
+	await userEvent.click(
+		await within(document.body).findByRole("menuitem", { name }),
+	);
+};
+
 const HOME = "33333333-3333-4333-8333-333333333333";
 
 /** The view menu keeps the day and the ticked calendars the reader left with. */
@@ -87,17 +97,54 @@ export const SwitchedToWeek: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(await canvas.findByRole("button", { name: "View" }));
-		await userEvent.click(
-			await within(document.body).findByRole("menuitem", { name: /^Week/ }),
-		);
+		await pickView(canvasElement, /^Week/);
 		await expect(await canvas.findByText("Week 24")).toBeVisible();
 		await expect(
-			canvas.getByRole("group", { name: "Wednesday 10 June 2026" }),
+			await canvas.findByRole("group", { name: "Wednesday 10 June 2026" }),
 		).toBeVisible();
 		await expect(canvas.getByRole("checkbox", { name: "Home" })).toBeChecked();
 		await expect(
 			canvas.getByRole("checkbox", { name: "Northwind" }),
 		).not.toBeChecked();
+	},
+};
+
+const network = { eventsFail: true, taskRead: fn() };
+
+/** The agenda lists no tasks: a failed task read is not its error to show or retry. */
+export const RetriedWithoutTasks: Story = {
+	name: "Retried without tasks",
+	tags: ["!dev"],
+	args: { url: `/calendar/week/${STORY_DATE}` },
+	beforeEach: () => {
+		network.eventsFail = true;
+	},
+	parameters: {
+		msw: {
+			handlers: [
+				http.get("/api/calendar-tasks", () => {
+					network.taskRead();
+					return HttpResponse.error();
+				}),
+				http.get("/api/calendar-events", () =>
+					network.eventsFail ? HttpResponse.error() : undefined,
+				),
+				...mailHandlers(world),
+			],
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("Couldn't load this week");
+		await expect(network.taskRead).toHaveBeenCalled();
+		await pickView(canvasElement, /^Agenda/);
+		await canvas.findByText("Couldn't load these days");
+		network.taskRead.mockClear();
+		network.eventsFail = false;
+		await userEvent.click(canvas.getByRole("button", { name: "Retry" }));
+		await expect(
+			await canvas.findByRole("button", { name: /^Roadmap review,/ }),
+		).toBeVisible();
+		await expect(network.taskRead).not.toHaveBeenCalled();
 	},
 };
