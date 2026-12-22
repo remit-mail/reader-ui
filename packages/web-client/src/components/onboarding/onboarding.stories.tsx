@@ -42,6 +42,11 @@ const phone = { viewport: { value: "mobile", isRotated: false } };
 const press = async (canvas: Canvas, name: string | RegExp) =>
 	userEvent.click(await canvas.findByRole("button", { name }));
 
+/** The open step, whose title and description the step list repeats. */
+const heading = (canvas: Canvas, name: string) =>
+	canvas.findByRole("heading", { name }, { timeout: 4000 });
+const OUTSIDE_STEP_LIST = { ignore: "li *" };
+
 const toConnector = (canvas: Canvas) => press(canvas, "Add your first account");
 
 const toAddress = async (canvas: Canvas) => {
@@ -53,14 +58,14 @@ const toServers = async (canvas: Canvas, email = EMAIL) => {
 	await toAddress(canvas);
 	await userEvent.type(await canvas.findByLabelText("Email address"), email);
 	await press(canvas, "Continue");
-	await canvas.findByText("Confirm server settings");
+	await heading(canvas, "Confirm server settings");
 };
 
 const toCredentials = async (canvas: Canvas) => {
 	await toAddress(canvas);
 	await userEvent.type(await canvas.findByLabelText("Email address"), EMAIL);
 	await press(canvas, "Continue");
-	await canvas.findByText("Sign in to northwind.example");
+	await heading(canvas, "Sign in to northwind.example");
 };
 
 const toTest = async (canvas: Canvas) => {
@@ -79,7 +84,7 @@ const toMicrosoft = async (canvas: Canvas) => {
 export const Welcome: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(await canvas.findByText("Welcome to Remit")).toBeVisible();
+		await expect(await heading(canvas, "Welcome to Remit")).toBeVisible();
 		await expect(
 			canvas.getByRole("button", { name: "Import a config file" }),
 		).toBeVisible();
@@ -90,11 +95,7 @@ export const Walkthrough: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await toTest(canvas);
-		await expect(
-			await canvas.findByText(`Syncing ${EMAIL}`, undefined, {
-				timeout: 4000,
-			}),
-		).toBeVisible();
+		await expect(await heading(canvas, `Syncing ${EMAIL}`)).toBeVisible();
 		await expect(
 			await canvas.findByRole("button", { name: "Go to inbox" }),
 		).toBeEnabled();
@@ -106,7 +107,7 @@ export const ConnectorPicker: Story = {
 		const canvas = within(canvasElement);
 		await toConnector(canvas);
 		await expect(
-			await canvas.findByText("How does this account connect?"),
+			await heading(canvas, "How does this account connect?"),
 		).toBeVisible();
 		await expect(
 			canvas.getByRole("button", { name: "Continue with IMAP" }),
@@ -129,11 +130,11 @@ export const ConnectorPickerMicrosoft: Story = {
 export const ConnectorPickerInSettings: Story = {
 	args: { url: "/settings/accounts" },
 	parameters: handlers({}, mailWorld()),
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
+	play: async () => {
+		const canvas = within(document.body);
 		await press(canvas, "Add account");
 		await expect(
-			await canvas.findByText("How does this account connect?"),
+			await heading(canvas, "How does this account connect?"),
 		).toBeVisible();
 		await expect(canvas.queryByRole("button", { name: "Back" })).toBeNull();
 	},
@@ -176,8 +177,8 @@ export const MicrosoftEmail: Story = {
 export const MicrosoftEmailInSettings: Story = {
 	args: { url: "/settings/accounts" },
 	parameters: handlers({}, mailWorld()),
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
+	play: async () => {
+		const canvas = within(document.body);
 		await press(canvas, "Add account");
 		await userEvent.click(await canvas.findByText("Outlook / Microsoft 365"));
 		await press(canvas, "Continue with Microsoft");
@@ -256,7 +257,10 @@ export const ServerManualFallback: Story = {
 		const canvas = within(canvasElement);
 		await toServers(canvas);
 		await expect(
-			canvas.getByText(/couldn't detect settings for northwind.example/),
+			canvas.getByText(
+				/couldn't detect settings for northwind.example/,
+				OUTSIDE_STEP_LIST,
+			),
 		).toBeVisible();
 		await expect(
 			canvas.getByDisplayValue("imap.northwind.example"),
@@ -285,7 +289,7 @@ export const ServerProviderPreset: Story = {
 			"alice@icloud.com",
 		);
 		await press(canvas, "Continue");
-		await canvas.findByText("Sign in to icloud.com");
+		await heading(canvas, "Sign in to icloud.com");
 		await expect(
 			canvas.getByRole("link", { name: "How to create an app password" }),
 		).toBeVisible();
@@ -324,7 +328,10 @@ export const TestConnectionFailure: Story = {
 		const canvas = within(canvasElement);
 		await toTest(canvas);
 		await expect(
-			await canvas.findByText(/many providers require an app password/),
+			await canvas.findByText(
+				/many providers require an app password/,
+				OUTSIDE_STEP_LIST,
+			),
 		).toBeVisible();
 		await expect(
 			canvas.getByRole("button", { name: "Back to credentials" }),
@@ -347,7 +354,10 @@ export const TestConnectionNetworkFailure: Story = {
 		).toBeVisible();
 		await expect(canvas.getAllByText(/ECONNREFUSED/).length).toBeGreaterThan(0);
 		await expect(
-			canvas.queryByText(/many providers require an app password/),
+			canvas.queryByText(
+				/many providers require an app password/,
+				OUTSIDE_STEP_LIST,
+			),
 		).toBeNull();
 	},
 };
@@ -415,9 +425,7 @@ export const SyncCreateError: Story = {
 		const canvas = within(canvasElement);
 		await toTest(canvas);
 		await expect(
-			await canvas.findByText("Couldn't create account", undefined, {
-				timeout: 4000,
-			}),
+			await heading(canvas, "Couldn't create account"),
 		).toBeVisible();
 		await expect(canvas.getByRole("button", { name: "Retry" })).toBeVisible();
 	},
@@ -492,10 +500,10 @@ export const MicrosoftNothingPicked: Story = {
 export const MicrosoftGranted: Story = {
 	args: { url: `/settings/accounts?connected=${OUTLOOK.accountId}` },
 	parameters: handlers({}, withOutlook),
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
+	play: async () => {
+		const canvas = within(document.body);
 		await expect(
-			await canvas.findByText(`Connected ${OUTLOOK.email}`),
+			await heading(canvas, `Connected ${OUTLOOK.email}`),
 		).toBeVisible();
 		await expect(canvas.getByText("Access granted — syncing")).toBeVisible();
 		await expect(
@@ -509,10 +517,13 @@ export const MicrosoftScopeNotGranted: Story = {
 		url: "/settings/accounts?oauthError=scope_not_granted&oauthEmail=bob%40outlook.com&missingServices=Calendar",
 	},
 	parameters: handlers({}, mailWorld()),
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
+	play: async () => {
+		const canvas = within(document.body);
 		await expect(
-			await canvas.findByText(/did not grant access to Calendar/),
+			await canvas.findByText(
+				/did not grant access to Calendar/,
+				OUTSIDE_STEP_LIST,
+			),
 		).toBeVisible();
 		await expect(canvas.getByLabelText("Email address (optional)")).toHaveValue(
 			"bob@outlook.com",
@@ -528,13 +539,13 @@ export const MicrosoftReconnectScopeNotGranted: Story = {
 		url: `/settings/accounts?oauthError=scope_not_granted&oauthEmail=${encodeURIComponent(OUTLOOK.email)}&missingServices=Calendar`,
 	},
 	parameters: handlers({}, withOutlook),
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
+	play: async () => {
+		const canvas = within(document.body);
 		await expect(
-			await canvas.findByText(`Reconnect ${OUTLOOK.email}`),
+			await heading(canvas, `Reconnect ${OUTLOOK.email}`),
 		).toBeVisible();
 		await expect(
-			canvas.getByText(/did not grant access to Calendar/),
+			canvas.getByText(/did not grant access to Calendar/, OUTSIDE_STEP_LIST),
 		).toBeVisible();
 		await expect(canvas.getByLabelText("Email address (optional)")).toHaveValue(
 			OUTLOOK.email,

@@ -457,14 +457,17 @@ const shows =
 	async ({ canvasElement }: { canvasElement: HTMLElement }) => {
 		const canvas = within(canvasElement);
 		for (const text of present) {
-			const [match] = await canvas.findAllByText(
+			// A phone keeps the step list, which repeats the question, out of view.
+			const matches = await canvas.findAllByText(
 				typeof text === "string"
 					? (_, element) =>
 							element?.textContent === text &&
 							![...element.children].some((child) => child.textContent === text)
 					: text,
 			);
-			await expect(match).toBeVisible();
+			await expect(
+				matches.find((match) => match.checkVisibility()) ?? null,
+			).toBeVisible();
 		}
 		for (const text of absent) {
 			await expect(canvas.queryAllByText(text)).toHaveLength(0);
