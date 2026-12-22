@@ -11,6 +11,8 @@ export interface HttpCall {
 	/** Every request header, lower-cased — a conditional write is one of these. */
 	headers: Record<string, string>;
 	body: Record<string, unknown> | undefined;
+	/** Aborts when the app gives the request up. */
+	signal: AbortSignal | undefined;
 }
 
 export interface HttpMock {
@@ -49,6 +51,7 @@ export const mockFetch = (responder: Responder = () => ({})): HttpMock => {
 			path: new URL(url, "http://localhost").pathname,
 			headers,
 			body: rawBody ? JSON.parse(rawBody) : undefined,
+			signal: init?.signal ?? request?.signal,
 		};
 		calls.push(call);
 

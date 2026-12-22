@@ -1,4 +1,3 @@
-import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import {
 	ErrorState,
 	KeyboardShortcutsPanel,
@@ -24,6 +23,7 @@ import { isSinglePaneTier, useLayoutTier } from "../hooks/useLayoutTier";
 import { useMailboxNameIndex } from "../hooks/useMailboxNameIndex";
 import { useRailPanels } from "../hooks/useRailPanels";
 import { useResultFolderIndex } from "../hooks/useResultFolderIndex";
+import { configOptions } from "../lib/config-options";
 import { MailContext } from "../lib/mail-context";
 import { MailFreshnessProvider } from "../lib/mail-freshness";
 import { mailListRoute } from "../lib/mail-route";
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/mail")({
 	// Start config without blocking the shell's first paint. Each list owns
 	// the queries for the rows it displays.
 	loader: ({ context: { queryClient } }) => {
-		void queryClient.prefetchQuery(configOperationsGetConfigOptions());
+		void queryClient.prefetchQuery(configOptions());
 	},
 	component: MailLayout,
 	validateSearch: mailSearchSchema,
@@ -83,12 +83,7 @@ function MailLayout() {
 		isError: isConfigError,
 		error: configError,
 		refetch: refetchConfig,
-	} = useQuery({
-		...configOperationsGetConfigOptions(),
-		// Config only changes when accounts are added/edited/removed; those
-		// mutations explicitly invalidate this query.
-		staleTime: Infinity,
-	});
+	} = useQuery(configOptions());
 
 	// First-run guard: a zero-account user goes to the onboarding wizard. This
 	// lives here (not a blocking beforeLoad) so a cold load paints the skeleton
