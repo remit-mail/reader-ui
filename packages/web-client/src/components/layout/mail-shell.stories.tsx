@@ -118,11 +118,11 @@ const details = () => page().findByRole("dialog", { name: "Message details" });
 export const MessageDetails: Story = {
 	args: { url: `${openInInbox}#intelligence` },
 	play: async () => {
-		await expect(await conversation()).toBeVisible();
 		await userEvent.click(
 			within(await details()).getByRole("button", { name: "Close" }),
 		);
-		await waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
+		await expect(await conversation()).toBeVisible();
+		await expect(page().queryByRole("dialog")).toBeNull();
 		const show = page().getByRole("button", {
 			name: "Show intelligence sidebar",
 		});
