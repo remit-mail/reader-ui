@@ -1,21 +1,12 @@
 import { type ReactNode, useId, useState } from "react";
 import { Check } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import {
-	type ServerSecurity,
-	serverSecurityOptions,
-} from "../lib/server-security.js";
+import type { ServerSecurity } from "../lib/server-security.js";
 import { Badge, type BadgeProps } from "./badge.js";
 import { Card } from "./card.js";
+import { ServerSecuritySelect } from "./server-security-select.js";
 import { Field, FieldLabel } from "./ui/field.js";
 import { Input } from "./ui/input.js";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "./ui/select.js";
 
 /* ------------------------------------------------------------------ */
 /* WizardShell: centered card + step rail used by onboarding and the  */
@@ -288,25 +279,13 @@ export function ServerFields({
 				</Field>
 				<Field>
 					<FieldLabel htmlFor={securityId}>Security</FieldLabel>
-					<Select
-						items={serverSecurityOptions}
+					<ServerSecuritySelect
+						id={securityId}
 						disabled={readOnly}
 						{...(onSecurityChange
-							? { value: security }
+							? { value: security, onChange: onSecurityChange }
 							: { defaultValue: security })}
-						onValueChange={(next) => next && onSecurityChange?.(next)}
-					>
-						<SelectTrigger id={securityId}>
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							{serverSecurityOptions.map((option) => (
-								<SelectItem key={option.value} value={option.value}>
-									{option.label}
-								</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
+					/>
 				</Field>
 			</div>
 		</fieldset>

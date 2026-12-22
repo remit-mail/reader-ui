@@ -880,6 +880,7 @@ export {
 	type SenderTrustVariant,
 	selectSenderTrustVariant,
 } from "./components/sender-trust-indicator.js";
+export { ServerSecuritySelect } from "./components/server-security-select.js";
 export {
 	AccountHealthCard,
 	type AccountHealthCardProps,
@@ -1241,7 +1242,6 @@ export {
 export {
 	type ServerSecurity,
 	securityToApi,
-	serverSecurityOptions,
 } from "./lib/server-security.js";
 export { zonedMoment } from "./lib/time-grid-layout.js";
 export { type ListCursor, useListCursor } from "./lib/use-list-cursor.js";

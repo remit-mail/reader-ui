@@ -18,15 +18,10 @@ import {
 	FieldLabel,
 	Input,
 	PasswordInput,
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
 	type ServerSecurity,
+	ServerSecuritySelect,
 	SlidePanel,
 	securityToApi,
-	serverSecurityOptions,
 	Textarea,
 } from "@remit/ui";
 import { Check, LoaderCircle, X } from "@remit/ui/icons";
@@ -651,26 +646,15 @@ export const AccountFormPanel = ({
 							</Field>
 							<Field>
 								<FieldLabel htmlFor="imap-security">Security</FieldLabel>
-								<Select
-									items={serverSecurityOptions}
+								<ServerSecuritySelect
+									id="imap-security"
 									disabled={serversLocked}
 									value={securityOf(
 										form.watch("imapTls"),
 										form.watch("imapStartTls"),
 									)}
-									onValueChange={(next) => next && handleSecurityChange(next)}
-								>
-									<SelectTrigger id="imap-security" className="w-full">
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent>
-										{serverSecurityOptions.map((option) => (
-											<SelectItem key={option.value} value={option.value}>
-												{option.label}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
+									onChange={handleSecurityChange}
+								/>
 							</Field>
 						</div>
 						<Button
@@ -746,28 +730,15 @@ export const AccountFormPanel = ({
 							</Field>
 							<Field>
 								<FieldLabel htmlFor="smtp-security">Security</FieldLabel>
-								<Select
-									items={serverSecurityOptions}
+								<ServerSecuritySelect
+									id="smtp-security"
 									disabled={serversLocked}
 									value={securityOf(
 										form.watch("smtpTls"),
 										form.watch("smtpStartTls"),
 									)}
-									onValueChange={(next) =>
-										next && handleSmtpSecurityChange(next)
-									}
-								>
-									<SelectTrigger id="smtp-security" className="w-full">
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent>
-										{serverSecurityOptions.map((option) => (
-											<SelectItem key={option.value} value={option.value}>
-												{option.label}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
+									onChange={handleSmtpSecurityChange}
+								/>
 							</Field>
 						</div>
 						<Field orientation="horizontal">
