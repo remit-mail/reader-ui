@@ -61,9 +61,9 @@ the value it passes to the preset as `commit`. The client compares it with its
 own build, so an open tab learns about a release from the requests it already
 makes. Without the header the client reads `buildCommit` from a successful
 config response, which an open tab rarely asks for. The client requests
-`registration.update()` once for each new build it sees. It asks again on the next
-answer when that request failed, and when the user returns to a tab that is still
-behind. The chunk error handler requests a worker
+`registration.update()` once for each new build it sees, and again when the user
+returns to a tab that is still behind. A failed request is retried up to ten times
+with exponential backoff. The chunk error handler requests a worker
 update through the same coordinator. Config requests bypass HTTP cache;
 a stored reading never participates in that comparison. The controlling
 worker reports its shell version so a stale document can recover safely even

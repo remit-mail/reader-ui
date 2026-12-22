@@ -28,7 +28,7 @@ test("typed text holds the page until the field empties or closes", () => {
 
 test("the mail search and a checkbox are not typed text", () => {
 	const search = document.createElement("input");
-	search.name = "q";
+	search.dataset.ownUpdateGuard = "";
 	type(search, "invoice");
 	assert.equal(holdsTypedText(), false);
 	const box = document.createElement("input");

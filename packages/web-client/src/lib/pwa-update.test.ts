@@ -56,27 +56,24 @@ test("a rejected registration and updates report one warning without a fatal", a
 	});
 	const warn = mock.method(console, "warn", () => undefined);
 	const record = mock.fn();
+	const unload = new AbortController();
 	try {
-		installPwaUpdateCoordinator(() => false, {
-			...noopTelemetry,
-			recordError: record,
-		});
-		await new Promise<void>((resolve) => setImmediate(resolve));
-		observeServerBuild("next-build", {
-			update: async () => {
-				throw failure;
-			},
-		});
+		installPwaUpdateCoordinator(
+			() => false,
+			{ ...noopTelemetry, recordError: record },
+			unload.signal,
+		);
 		await new Promise<void>((resolve) => setImmediate(resolve));
 		registration = Object.assign(new EventTarget(), {
 			update: async () => {
 				throw failure;
 			},
 		}) as unknown as ServiceWorkerRegistration;
-		installPwaUpdateCoordinator(() => false, {
-			...noopTelemetry,
-			recordError: record,
-		});
+		installPwaUpdateCoordinator(
+			() => false,
+			{ ...noopTelemetry, recordError: record },
+			unload.signal,
+		);
 		await new Promise<void>((resolve) => setImmediate(resolve));
 		window.dispatchEvent(new Event("vite:preloadError", { cancelable: true }));
 		await new Promise<void>((resolve) => setImmediate(resolve));
@@ -93,7 +90,7 @@ test("a rejected registration and updates report one warning without a fatal", a
 		);
 		assert.ok(!document.documentElement.inert);
 	} finally {
-		window.dispatchEvent(new Event("pagehide"));
+		unload.abort();
 		warn.mock.restore();
 		if (original) Object.defineProperty(navigator, "serviceWorker", original);
 		else Reflect.deleteProperty(navigator, "serviceWorker");
@@ -127,16 +124,11 @@ test("a tab asks once for each build the server names, and again when it is look
 		serve("next-build");
 		serve("next-build");
 		assert.equal(update.mock.callCount(), 1);
+		await new Promise((resolve) => setTimeout(resolve, 10));
 		document.dispatchEvent(new Event("visibilitychange"));
 		assert.equal(update.mock.callCount(), 2);
-		update.mock.mockImplementationOnce(async () => {
-			throw new TypeError("Failed to fetch");
-		});
 		serve("build-after-next");
-		await new Promise<void>((resolve) => setImmediate(resolve));
-		serve("build-after-next");
-		serve("build-after-next");
-		assert.equal(update.mock.callCount(), 4, "a failed request is sent again");
+		assert.equal(update.mock.callCount(), 3);
 	} finally {
 		unload.abort();
 		Reflect.deleteProperty(document, "visibilityState");

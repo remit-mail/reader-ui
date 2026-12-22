@@ -43,6 +43,9 @@ declare global {
 		savedPartKeys?: string[];
 		allowPwaRegistration?: () => void;
 		pwaRegistration?: ServiceWorkerRegistration;
+		recoveryDecisions?: number;
+		tookOver?: boolean;
+		workerReply?: string;
 	}
 }
 
@@ -88,30 +91,29 @@ const oldCategoryRow = makeThreadMessage({
 	isRead: true,
 });
 let namesBuild = false;
+let workerRefused = false;
 // A request that reaches the old worker as it stops restarts it. Chrome then
 // waits five minutes before it lets the new worker take over.
 const takeover = { timeout: 330_000 };
 const buildOf = () =>
 	serving === dist ? "consumer-pwa-v1" : "consumer-pwa-v2";
-/**
- * Resolves once the tab has decided whether to reload: its second question to
- * the worker follows the decision on the first. A reload rejects it.
- */
-const recoveryChecked = (page: Page) =>
-	page.evaluate(
-		() =>
-			new Promise<void>((resolve) => {
-				const post = ServiceWorker.prototype.postMessage;
-				let asked = 0;
-				ServiceWorker.prototype.postMessage = function (
-					message: unknown,
-					transfer?: unknown,
-				) {
-					if (message === "remit:worker-build" && ++asked === 2) resolve();
-					post.call(this, message, transfer as Transferable[]);
-				};
-			}),
-	);
+/** Waits until the tab, asked by its own check, decides whether to reload. */
+const recoveryDecided = async (page: Page) => {
+	await page.evaluate(() => {
+		window.recoveryDecisions = 0;
+		// The tab reads this blocker only when a reload is due.
+		Object.defineProperty(window.pwaTest, "dirty", {
+			configurable: true,
+			get() {
+				window.recoveryDecisions = (window.recoveryDecisions ?? 0) + 1;
+				return false;
+			},
+		});
+	});
+	await page.waitForFunction(() => !!window.recoveryDecisions, null, {
+		timeout: 15_000,
+	});
+};
 const replyRow = makeThreadMessage({
 	...oldCategoryRow,
 	messageId: "reply-mail",
@@ -543,6 +545,10 @@ const server = createServer(async (request, response) => {
 	} else if (path === "/index.html") {
 		response.writeHead(308, { Location: "/" });
 		response.end();
+	} else if (path === "/sw.js" && namesBuild && !workerRefused) {
+		workerRefused = true;
+		response.writeHead(503);
+		response.end();
 	} else if (path === "/sw.js" && failInstall) {
 		response.setHeader("Content-Type", "application/javascript");
 		response.end(
@@ -836,6 +842,16 @@ try {
 	const suspension = await context.newCDPSession(suspended);
 	await suspension.send("Debugger.enable");
 	await suspension.send("Debugger.pause");
+	const older = await context.newPage();
+	await older.goto(`${origin}/auth/bfcache-away`);
+	await older.evaluate(() => {
+		const edit = document.createElement("textarea");
+		edit.value = "An edit in a client from before the typed-text guard";
+		document.body.append(edit);
+		navigator.serviceWorker.addEventListener("controllerchange", () => {
+			window.tookOver = true;
+		});
+	});
 	let reloadsFirst = 0;
 	let reloadsSecond = 0;
 	first.on("load", () => {
@@ -881,7 +897,8 @@ try {
 	await second
 		.locator("[data-subject-field]")
 		.fill("The edit just before closing");
-	// The release reaches the open tab on the poll it sends anyway.
+	// The release reaches the open tab on the poll it sends anyway. The tab stays
+	// in view while its first request for the new worker fails.
 	namesBuild = true;
 	await first.evaluate(() => window.dispatchEvent(new Event("online")));
 	await first.waitForFunction(
@@ -890,22 +907,35 @@ try {
 		takeover,
 	);
 	namesBuild = false;
-	assert.equal(
-		await first.evaluate(
-			() =>
-				new Promise((resolve) => {
-					const { port1, port2 } = new MessageChannel();
-					port1.onmessage = () => resolve("answered");
-					setTimeout(() => resolve("no answer"), 1500);
-					navigator.serviceWorker.controller?.postMessage(
-						"remit:worker-version",
-						[port2],
-					);
-				}),
-		),
-		"no answer",
-		"a client from before the typed-text guard would reload on an answer",
+	assert.ok(workerRefused, "the first request for the new worker must fail");
+	// The new worker controls the older client and answers its own question, but
+	// not the one that would make that client reload over the edit.
+	await older.waitForFunction(() => window.tookOver);
+	await older.evaluate(() => {
+		const ask = (question: string, answered: (reply: string) => void) => {
+			const { port1, port2 } = new MessageChannel();
+			port1.onmessage = ({ data }) => answered(data);
+			navigator.serviceWorker.controller?.postMessage(question, [port2]);
+		};
+		ask("remit:worker-version", () => location.reload());
+		ask("remit:worker-build", (reply) => {
+			window.workerReply = reply;
+		});
+	});
+	await older.waitForFunction(
+		() => window.workerReply?.includes("consumer-pwa-v2"),
+		null,
+		{ timeout: 15_000 },
 	);
+	assert.equal(
+		await older.locator("textarea").inputValue(),
+		"An edit in a client from before the typed-text guard",
+	);
+	await older.goto(origin);
+	await older.waitForFunction(
+		() => window.pwaTest?.version === "consumer-pwa-v2",
+	);
+	await older.close();
 	assert.equal(reloadsFirst, 1);
 	assert.equal(reloadsSecond, 0, "an open composer keeps its own tab");
 	assert.equal(
@@ -914,7 +944,7 @@ try {
 	);
 	await second.getByRole("button", { name: "Close", exact: true }).click();
 	await second.locator("[data-subject-field]").waitFor({ state: "detached" });
-	await recoveryChecked(second);
+	await recoveryDecided(second);
 	assert.equal(pendingSubject, "The edit just before closing");
 	assert.equal(savedSubject, undefined);
 	assert.equal(reloadsSecond, 0, "an in-flight save must finish before reload");
@@ -943,7 +973,7 @@ try {
 		false,
 	);
 	await suspension.send("Debugger.disable");
-	await recoveryChecked(suspended);
+	await recoveryDecided(suspended);
 	assert.equal(
 		await suspended.evaluate(() => window.pwaTest.version),
 		"consumer-pwa-v1",

@@ -1,11 +1,11 @@
 const TEXT_FIELD =
-	"textarea, [contenteditable], input:not([type=checkbox]):not([type=radio]):not([type=file]):not([name=q])";
+	"textarea, [contenteditable], input:not([type=checkbox]):not([type=radio]):not([type=file]):not([data-own-update-guard])";
 
 const typed = new Set<HTMLElement>();
 
 /**
  * Remember each field the user types in, whichever form it belongs to. The mail
- * search (`name=q`) is not one of them: `useSearchField` holds it.
+ * search opts out with `data-own-update-guard`: `useSearchField` holds it.
  */
 export const trackTypedText = (signal?: AbortSignal): void => {
 	document.addEventListener(

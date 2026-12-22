@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import { APP_BUILD_TIME, APP_SHA } from "./app-info";
 import { recordError } from "./console-errors";
 import {
@@ -52,17 +53,23 @@ export const holdUpdates = async <T>(work: () => Promise<T>): Promise<T> => {
 export const canUpdate = (): boolean =>
 	![...blockers].some((blocked) => blocked());
 
+// Retries a failed worker request with react-query's exponential backoff.
+const updates = new QueryClient();
+
 /** Only a successful fresh network config response may call this contract. */
 export const observeServerBuild = (
 	commit: unknown,
 	registration: Pick<ServiceWorkerRegistration, "update">,
-	onFailure?: () => void,
 ): void => {
 	if (typeof commit === "string" && commit !== APP_SHA)
-		void registration.update().catch((error) => {
-			onFailure?.();
-			reportPwaWarning(error);
-		});
+		void updates
+			.fetchQuery({
+				queryKey: ["worker-update", commit],
+				queryFn: () => registration.update().then(() => true),
+				retry: 10,
+				gcTime: 0,
+			})
+			.catch(reportPwaWarning);
 };
 
 export const installPwaUpdateCoordinator = (
@@ -141,13 +148,11 @@ export const installPwaUpdateCoordinator = (
 		{ signal },
 	);
 	let serverBuild: unknown;
-	// A failed request forgets the build, so the next answer that names it asks again.
 	const observe = () => {
-		if (registered)
-			observeServerBuild(serverBuild, registered, () => {
-				serverBuild = undefined;
-			});
+		if (registered) observeServerBuild(serverBuild, registered);
 	};
+	updates.mount();
+	signal?.addEventListener("abort", () => updates.unmount(), { once: true });
 	window.addEventListener(
 		"remit:server-build",
 		(event) => {
@@ -171,8 +176,9 @@ export const installPwaUpdateCoordinator = (
 		// First installation activates itself; there is no old worker to replace.
 		// A tab with unsaved work does not ask: a takeover drops a page that the
 		// user can still come back to with the Back button.
-		if (registered?.active?.state === "activated" && canUpdate())
-			registered.waiting?.postMessage(CHECK_UPDATE);
+		const waiting = registered?.waiting;
+		if (waiting && registered?.active?.state === "activated" && canUpdate())
+			waiting.postMessage(CHECK_UPDATE);
 		recoverSafely();
 	};
 	let chunkFailed = false;
