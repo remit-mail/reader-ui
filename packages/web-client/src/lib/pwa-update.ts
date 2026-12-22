@@ -8,6 +8,7 @@ import {
 	shellCacheName,
 	WORKER_VERSION,
 } from "./pwa-protocol";
+import { claimReload, sessionStore } from "./session-storage";
 import { noopTelemetry, type Telemetry } from "./telemetry";
 import { holdsTypedText, trackTypedText } from "./typed-text";
 
@@ -106,14 +107,20 @@ export const installPwaUpdateCoordinator = (
 		const version = await askClient(active, WORKER_VERSION);
 		if (active !== sw.controller || reloaded || typeof version !== "string")
 			return;
-		if (version === documentVersion || !canUpdate()) {
+		// The network may serve the reload, and with it the same mismatch again. A
+		// tab that cannot store its claim stays, because nothing would stop it.
+		const guard = sessionStore();
+		if (
+			version === documentVersion ||
+			!canUpdate() ||
+			guard === null ||
+			!claimReload(guard, `${documentVersion}:${version}`)
+		) {
 			release();
 			return;
 		}
 		prepared = true;
 		document.documentElement.inert = true;
-		// The worker/document versions prevent recovery loops across loads;
-		// the in-memory guard handles concurrent checks within this document.
 		try {
 			reload();
 		} catch (error) {
