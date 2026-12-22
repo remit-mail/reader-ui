@@ -1,5 +1,12 @@
-import type { ReactNode } from "react";
-import { Folder, Inbox, Send, Star } from "../icons.js";
+import { type ReactNode, useState } from "react";
+import {
+	ChevronDown,
+	ChevronRight,
+	Folder,
+	Inbox,
+	Send,
+	Star,
+} from "../icons.js";
 import { cn } from "../lib/cn.js";
 import {
 	collapseFolderTree,
@@ -16,7 +23,6 @@ import type {
 import { DrawerRow } from "./drawer-row.js";
 import { FailureAlert } from "./failure-alert.js";
 import { ROLE_ORDER, roleIcon } from "./nav-sidebar.js";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs.js";
 
 export interface PhoneDrawerProps {
 	accounts: NavAccount[];
@@ -137,6 +143,31 @@ function AccountFolders({ account, ...goTo }: GoTo & { account: NavAccount }) {
 	);
 }
 
+function Account({
+	account,
+	open,
+	onToggle,
+	...goTo
+}: GoTo & { account: NavAccount; open: boolean; onToggle: () => void }) {
+	const Chevron = open ? ChevronDown : ChevronRight;
+	return (
+		<section aria-label={account.label}>
+			<h3>
+				<button
+					type="button"
+					aria-expanded={open}
+					onClick={onToggle}
+					className="flex min-h-12 w-full items-center gap-3 rounded-md px-3 text-left text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-muted"
+				>
+					<Chevron className="size-5 shrink-0" aria-hidden="true" />
+					<span className="min-w-0 flex-1 truncate">{account.label}</span>
+				</button>
+			</h3>
+			{open && <AccountFolders account={account} {...goTo} />}
+		</section>
+	);
+}
+
 function LabelChips({
 	labels,
 	selectedNavId,
@@ -206,9 +237,8 @@ function LabelChips({
 /**
  * Every mail list a reader can open, as the phone's bottom drawer shows it. What
  * is opened most comes first: the unified inbox, each account's Inbox, Starred
- * and the labels. Below them one tab per account holds that account's folders,
- * all of them, so the second account is one tap away and not under the first
- * account's folders.
+ * and the labels. Then come the accounts. The one the reader is in is open and
+ * lists every folder; the others are one row each, and opening one closes it.
  */
 export function PhoneDrawer({
 	accounts,
@@ -224,7 +254,9 @@ export function PhoneDrawer({
 	const current = accounts.find((account) =>
 		account.mailboxes.some((mailbox) => mailbox.id === selectedNavId),
 	);
-	const firstShown = current?.id ?? defaultAccountId ?? accounts[0]?.id;
+	const [openAccountId, setOpenAccountId] = useState<string | undefined>(
+		current?.id ?? defaultAccountId ?? accounts[0]?.id,
+	);
 	return (
 		<nav aria-label="Folders and labels">
 			<DrawerRow
@@ -257,23 +289,19 @@ export function PhoneDrawer({
 				onClick={() => onSelectNav?.("flagged")}
 			/>
 			{labels.length > 0 && <LabelChips labels={labels} {...goTo} />}
-			<Tabs defaultValue={firstShown} className="gap-1 pt-1">
-				<TabsList
-					aria-label="Accounts"
-					className="mx-3 h-11! w-auto max-w-full overflow-x-auto"
-				>
-					{accounts.map((account) => (
-						<TabsTrigger key={account.id} value={account.id}>
-							<span className="truncate">{account.label}</span>
-						</TabsTrigger>
-					))}
-				</TabsList>
-				{accounts.map((account) => (
-					<TabsContent key={account.id} value={account.id}>
-						<AccountFolders account={account} {...goTo} />
-					</TabsContent>
-				))}
-			</Tabs>
+			{accounts.map((account) => (
+				<Account
+					key={account.id}
+					account={account}
+					open={account.id === openAccountId}
+					onToggle={() =>
+						setOpenAccountId((id) =>
+							id === account.id ? undefined : account.id,
+						)
+					}
+					{...goTo}
+				/>
+			))}
 			{footer && <div className="pt-6">{footer}</div>}
 		</nav>
 	);

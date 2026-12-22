@@ -82,7 +82,6 @@ export function PhoneDemo({
 					title: "Folders",
 					open: foldersOpen,
 					onOpenChange: setFoldersOpen,
-					tall: true,
 					actions: (
 						<Button
 							variant="ghost"

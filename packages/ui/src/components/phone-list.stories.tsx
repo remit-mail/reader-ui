@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { PhoneDemo } from "./phone-demo.js";
 
 const meta: Meta<typeof PhoneDemo> = {
@@ -14,28 +14,34 @@ type Story = StoryObj<typeof PhoneDemo>;
 /** The bar on a list. Swipe up on the bar, or tap Folders. */
 export const Closed: Story = {};
 
-/** 65% of the screen: what is opened most, within the thumb's reach. */
-export const HalfOpen: Story = { args: { drawerOpen: true } };
+/** At most 65% of the screen, and always at the top of its list. */
+export const Open: Story = { args: { drawerOpen: true } };
 
-/** The same list after one more swipe up, or a tap on the handle. */
-export const FullyOpen: Story = {
-	args: { drawerOpen: true },
+/** Further down the same list: the open account and all its folders. */
+export const OpenScrolled: Story = {
+	args: { drawerOpen: true, navId: "personal/Family/School" },
 	play: async ({ canvasElement }) => {
-		const page = within(canvasElement);
-		const drawer = await page.findByRole("dialog", { name: "Folders" });
-		await userEvent.click(
-			within(drawer).getByRole("button", { name: "Change height" }),
-		);
-		await waitFor(() =>
-			expect(
-				within(drawer).getByRole("tab", { name: "Studio" }),
-			).toBeInTheDocument(),
-		);
+		const drawer = await within(canvasElement).findByRole("dialog", {
+			name: "Folders",
+		});
+		const account = within(drawer).getByRole("button", { name: "Personal" });
+		account.scrollIntoView();
+		await expect(account).toHaveAttribute("aria-expanded", "true");
 	},
 };
 
-/** In a folder of the second account, whose folders then show. */
-export const InsideAFolder: Story = {
-	args: { drawerOpen: true, navId: "studio/Clients/Lantern festival" },
-	play: FullyOpen.play,
+/** The other account opens in place, and this one becomes its one row. */
+export const OtherAccount: Story = {
+	args: { drawerOpen: true },
+	play: async ({ canvasElement }) => {
+		const drawer = await within(canvasElement).findByRole("dialog", {
+			name: "Folders",
+		});
+		const studio = within(drawer).getByRole("button", { name: "Studio" });
+		await userEvent.click(studio);
+		await expect(
+			within(drawer).getByRole("button", { name: "Personal" }),
+		).toHaveAttribute("aria-expanded", "false");
+		within(drawer).getByRole("button", { name: "Personal" }).scrollIntoView();
+	},
 };

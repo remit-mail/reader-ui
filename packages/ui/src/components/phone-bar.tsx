@@ -7,8 +7,6 @@ export interface PhoneBarDrawer {
 	title: string;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	/** A long list: it opens at 65% of the screen and scrolls on to full height. */
-	tall?: boolean;
 	/** Buttons in the drawer's title row, beside Close. */
 	actions?: ReactNode;
 	children: ReactNode;
@@ -46,7 +44,6 @@ export function PhoneBar({
 			open={drawer.open}
 			onOpen={() => drawer.onOpenChange(true)}
 			onClose={() => drawer.onOpenChange(false)}
-			tall={drawer.tall}
 			actions={drawer.actions}
 			pull={
 				<div className="absolute inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom,0px))] z-10 grid gap-2">
