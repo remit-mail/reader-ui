@@ -28,6 +28,7 @@ const baseCtx: BugReportContext = {
 	timestamp: "2024-06-12T08:00:00.000Z",
 	timezone: "Europe/Amsterdam",
 	href: "https://app.example.com/mail/inbox?q=test",
+	route: "/mail/inbox/",
 	recentErrors: [],
 	requests: [],
 	routes: [],
@@ -295,15 +296,15 @@ describe("buildGitHubIssueUrl — request breadcrumbs", () => {
 
 describe("buildGitHubIssueUrl — navigation trail", () => {
 	const routes: RouteBreadcrumb[] = [
-		{ path: "/mail/inbox", timestamp: "2024-06-12T07:59:58.000Z" },
-		{ path: "/mail/inbox/abc-123", timestamp: "2024-06-12T08:00:00.000Z" },
+		{ route: "/mail/inbox/", timestamp: "2024-06-12T07:59:58.000Z" },
+		{ route: "/mail/inbox/$threadId/", timestamp: "2024-06-12T08:00:00.000Z" },
 	];
 
 	it("renders the navigation trail so Steps to reproduce has context", () => {
 		const decoded = decode(buildGitHubIssueUrl({ ...baseCtx, routes }));
 		assert.ok(decoded.includes("## Navigation trail"));
 		assert.ok(decoded.includes("/mail/inbox"));
-		assert.ok(decoded.includes("/mail/inbox/{threadId}"));
+		assert.ok(decoded.includes("/mail/inbox/$threadId/"));
 	});
 
 	it("still emits the Steps to reproduce template", () => {
@@ -497,12 +498,16 @@ describe("private content in a report", () => {
 	const failedSync: BugReportContext = {
 		...baseCtx,
 		href: `https://app.example.com/mail/${accountId}?q=alice%40example.com`,
+		route: "/mail/$mailboxId/",
 		title: "Bug: Couldn't sync alice/team@example.com",
 		errorMessage:
 			"Couldn't sync alice@example.com — Login failed for alice/team@example.com",
 		stack:
-			"ApiError: Login failed for alice/team@example.com\n    at sync (https://app.example.com/assets/index-Bx12Zq9.js:4:211)",
-		recentErrors: ["ApiError: Login failed for alice%40example.com"],
+			"ApiError: Login failed for alice/team@example.com\n    at sync (https://app.example.com/assets/index-Bx12Zq9k.js:4:211)",
+		recentErrors: [
+			"ApiError: Login failed for alice%40example.com",
+			"GET /mail/inbox?from=alice%40example.com&q=private failed",
+		],
 		requests: [
 			{
 				method: "DELETE",
@@ -514,11 +519,8 @@ describe("private content in a report", () => {
 			},
 		],
 		routes: [
-			{ path: `/mail/${accountId}`, timestamp: "2024-06-12T07:59:58.000Z" },
-			{
-				path: "/reset-password/alicesecrettoken",
-				timestamp: "2024-06-12T07:59:59.000Z",
-			},
+			{ route: "/mail/$mailboxId/", timestamp: "2024-06-12T07:59:58.000Z" },
+			{ route: "/mail/alice", timestamp: "2024-06-12T07:59:59.000Z" },
 		],
 	};
 	const link = new URL(buildGitHubIssueUrl(failedSync)).searchParams;
@@ -531,7 +533,7 @@ describe("private content in a report", () => {
 	it("leaves the address and the ids out of a failed sync report", () => {
 		assert.equal(reports.title, "Bug: Couldn't sync {email}");
 		for (const text of Object.values(reports)) {
-			assert.doesNotMatch(text, /alice/);
+			assert.doesNotMatch(text, /alice|private/);
 			assert.ok(!text.includes(accountId));
 		}
 	});
@@ -539,10 +541,10 @@ describe("private content in a report", () => {
 	it("keeps what finds the bug", () => {
 		for (const text of [reports.body, reports.details]) {
 			assert.ok(
-				text.includes("https://app.example.com/mail/{mailboxId}?{query}"),
+				text.includes("https://app.example.com/mail/$mailboxId/?{query}"),
 			);
-			assert.ok(text.includes("`/reset-password/{token}`"));
-			assert.ok(text.includes("/assets/index-Bx12Zq9.js:4:211"));
+			assert.ok(text.includes("`/{path}`"));
+			assert.ok(text.includes("/assets/index-Bx12Zq9k.js:4:211"));
 			assert.ok(text.includes("| `/api/people/invites/{email}` | 502 |"));
 			assert.ok(text.includes(correlationId));
 		}
@@ -552,9 +554,10 @@ describe("private content in a report", () => {
 		const report = buildBugReportDetails({
 			...baseCtx,
 			href: "https://app.example.com/reset-password/abcdefghijklmnop",
+			route: "/reset-password/$token",
 		});
 		assert.ok(
-			report.includes("https://app.example.com/reset-password/{token}\n"),
+			report.includes("`https://app.example.com/reset-password/$token`"),
 		);
 	});
 

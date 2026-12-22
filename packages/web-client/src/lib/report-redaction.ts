@@ -11,26 +11,35 @@ import { getRuntimeConfig } from "../runtime-config";
 /** An id is 25 base36 characters. A correlation id is a UUID and stays. */
 const ENTITY_ID = /(?<![0-9a-z])[0-9a-z]{25}(?![0-9a-z])/g;
 
-/**
- * `@` may be percent-encoded, more than once. The scheme lookahead spares a
- * Firefox or Safari stack frame, which reads `render@https://host/index.js`,
- * and a domain needs a letter or four numbers, which spares `react@19.2.0`.
- */
-const EMAIL =
-	/(?:"[^"\n]{1,64}"|(?!['`])[^\s"<>()[\],;:\\@]{1,256})(?:@|%(?:25)*40)(?!blob:|[a-z][a-z\d+.-]*:\/\/)(?:(?=[\p{L}\p{N}%._-]*\p{L})[\p{L}\p{N}%._-]*[\p{L}\p{N}]|\d{1,3}(?:\.\d{1,3}){3}|\[(?:IPv6:)?[\da-f:.]+\])/giu;
+/** The rest of a word: what follows a match goes with it, never on its own. */
+const REST = String.raw`(?:="[^"\n]*"|[^\s"])*`;
 
-const URL_IN_TEXT = /\b[a-z][a-z\d+.-]{0,20}:\/\/[^\s"<>`\\]+/gi;
+const SCHEME = String.raw`[a-z][a-z\d+.-]{0,20}:\/\/`;
+
+const URL_WORD = String.raw`(?<url>(?<![a-z\d+.-])${SCHEME}${REST})`;
 
 /** A path standing on its own: `and/or` and `image/png` are neither. */
-const PATH_IN_TEXT = /(?<![\w/.])\/(?=[\w%@{])[^\s"<>`\\]+/g;
+const PATH_WORD = String.raw`(?<path>(?<![\p{L}\p{N}_/.])\.{0,2}\/(?=\/?[\p{L}\p{N}_%@{?#])${REST})`;
 
-/** The build's own files, with the line and column a stack frame adds. */
-const APP_ASSET =
-	/^(?:[a-z][a-z\d+.-]*:\/\/[^/?#@]*)?\/assets\/[\w.~$-]+\.(?:js|css|wasm)(?::\d+){0,2}$/i;
+/**
+ * `@` may be percent-encoded, more than once. The scheme lookahead spares the
+ * function name in a Firefox or Safari frame, `render@https://host/index.js`,
+ * and a domain needs a letter or four numbers, which spares `react@19.2.0`.
+ */
+const EMAIL_WORD = String.raw`(?<email>(?:"[^"\n]{1,64}"|(?!['${"`"}])[^\s"<>()[\],;:\\@]{1,256})(?:@|%(?:25)*40)(?!blob:|${SCHEME})(?:(?=[\p{L}\p{N}%._-]*\p{L})[\p{L}\p{N}%._-]*[\p{L}\p{N}]|\d{1,3}(?:\.\d{1,3}){3}|\[(?:IPv6:)?[\da-f:.]+\])${REST})`;
 
-const PARTS = /^([a-z][a-z\d+.-]*:\/\/[^/?#]*)?([^?#]*)(\?[^#])?/i;
+/** A query or an encoded address without a path in front to recognise it by. */
+const QUERY_WORD = String.raw`(?<query>(?<![^\s"'(<[:])[^\s"'(<[:]*?(?:\/[^\s"?#]{0,256}[?#](?=[^\s"])|\?[^\s"=]{0,64}=|&[^\s"=&]{1,64}=|%(?:25)*(?:2f|3[df]|26))${REST})`;
 
-/** What the app requests outside the generated client. */
+/** One pass, so no rule sees what another left of a word. */
+const PRIVATE_WORD = new RegExp(
+	[URL_WORD, PATH_WORD, EMAIL_WORD, QUERY_WORD].join("|"),
+	"giu",
+);
+
+const CLOSING = /(?<![)\]>'`.,;:!?\\])[)\]>'`.,;:!?\\]+$/;
+
+/** Requests the app makes outside the generated client. */
 const OTHER_PATHS = [
 	"/api/auth/get-session",
 	"/api/auth/reset-password",
@@ -39,82 +48,80 @@ const OTHER_PATHS = [
 	"/api/auth/sign-up/email",
 	"/api/auth/token",
 	"/api/offline/downloads",
-	"/content/$",
 ];
 
 const segmentsOf = (path: string): string[] => path.split("/").filter(Boolean);
 
-/** `$threadId`, `{-$outboxMessageId}`, `{messageId}` or a splat's bare `$`. */
-const parameterName = (segment: string): string | undefined => {
-	const name = /^(?:\{-?\$?(\w+)\}|\$(\w*))$/.exec(segment);
-	return name ? name[1] || name[2] || "path" : undefined;
-};
-
-const isOptional = (segment: string): boolean =>
-	segment === "$" || segment.startsWith("{-");
-
-const matches = (template: readonly string[], path: readonly string[]) =>
-	path.length <= template.length &&
-	template.every((segment, at) =>
-		path[at] === undefined
-			? isOptional(segment)
-			: parameterName(segment) !== undefined || segment === path[at],
-	);
+const isParameter = (segment: string): boolean => segment.startsWith("{");
 
 const literalCount = (template: readonly string[]): number =>
-	template.filter((segment) => parameterName(segment) === undefined).length;
-
-const templates = (): string[][] => {
-	const api = new URL(getRuntimeConfig().apiUrl, "http://localhost").pathname;
-	return [
-		...ROUTE_IDS,
-		...OTHER_PATHS,
-		...[...API_PATHS, "/client-errors"].map((path) => `${api}/${path}`),
-	].map(segmentsOf);
-};
+	template.filter((segment) => !isParameter(segment)).length;
 
 /**
- * The template a path belongs to. Only words from the app's own routes and
- * endpoints are written, never one from the path, so a token that looks like a
- * word cannot pass. A literal wins over a parameter, as it does in the router.
+ * The template of the endpoint a path belongs to. Its words come from the
+ * API's own list and never from the path, so nothing in a path can pass for one.
  */
-const redactPath = (path: string): string => {
+const endpointOf = (path: string): string => {
 	const segments = segmentsOf(path);
-	if (segments.length === 0) return path;
-	const [template] = templates()
-		.filter((candidate) => matches(candidate, segments))
+	const api = new URL(getRuntimeConfig().apiUrl, "http://localhost").pathname;
+	const [endpoint] = [
+		...OTHER_PATHS,
+		...[...API_PATHS, "/client-errors"].map((known) => `${api}/${known}`),
+	]
+		.map(segmentsOf)
+		.filter(
+			(template) =>
+				template.length === segments.length &&
+				template.every(
+					(segment, at) => isParameter(segment) || segment === segments[at],
+				),
+		)
 		.sort((a, b) => literalCount(b) - literalCount(a));
-	if (!template) return "/{path}";
-	return template
-		.slice(0, segments.length)
-		.map((segment) => {
-			const name = parameterName(segment);
-			return name ? `/{${name}}` : `/${segment}`;
-		})
-		.join("");
+	return endpoint ? `/${endpoint.join("/")}` : "/{path}";
 };
 
-/** One URL or path: the host and the route's template, and whether it had a query. */
+/** A URL or path as its host, its endpoint and whether it had a query. */
 export const redactAddress = (address: string): string => {
-	const [, origin = "", path = "", query] = PARTS.exec(address) ?? [];
-	const host = origin.replace(/\/\/.*@/, "//");
-	return `${host}${redactPath(path)}${query ? "?{query}" : ""}`;
+	const [, scheme = "", host = "", path = "", query] =
+		/^(?:([a-z][a-z\d+.-]*:\/\/)([^/?#]*))?([^?#]*)(\?[^#])?/i.exec(address) ??
+		[];
+	const site = `${scheme}${host.replace(/^.*@/, "")}`;
+	const place = /[^/]/.test(path) ? endpointOf(path) : path.slice(0, 1);
+	return `${site}${place}${query ? "?{query}" : ""}`;
 };
 
-const redactAddressInText = (match: string): string => {
-	const punctuation = /[)\]'.,;:!]*$/.exec(match)?.[0] ?? "";
-	const address = match.slice(0, match.length - punctuation.length);
-	const kept = APP_ASSET.test(address) ? address : redactAddress(address);
-	return `${kept}${punctuation}`;
-};
+/** A page by the id of the route the router matched. */
+export const redactRoute = (route: string | undefined): string =>
+	ROUTE_IDS.find((id) => id === route) ?? "/{path}";
 
-/**
- * Free text, such as an error message or a stack. An email address may hold a
- * `/`, so it goes before a bare path is looked for and after a URL is.
- */
+/** Free text, such as an error message. */
 export const redactText = (text: string): string =>
 	text
-		.replace(URL_IN_TEXT, redactAddressInText)
-		.replace(EMAIL, "{email}")
-		.replace(PATH_IN_TEXT, redactAddressInText)
+		.replace(PRIVATE_WORD, (word: string, ...rest) => {
+			const found: Record<string, string | undefined> = rest.at(-1);
+			const closing = CLOSING.exec(word)?.[0] ?? "";
+			const open = word.slice(0, word.length - closing.length);
+			if (found.email) return `{email}${closing}`;
+			if (found.query) return `{query}${closing}`;
+			return `${redactAddress(open)}${closing}`;
+		})
 		.replace(ENTITY_ID, "{id}");
+
+/** `at name (url:1:2)`, `at url:1:2` or `name@url:1:2`, on a hashed build file. */
+const FRAME =
+	/^(\s*at (?:.* \()?|[^@]*@)(https?:\/\/[^/\s]+)(\/assets\/[\w.~$-]+-[\w-]{8}\.js:\d+:\d+)(\)?)$/;
+
+/**
+ * A stack: its message is free text, and a frame keeps the script, line and
+ * column when the script is one this app was built with, served by this host.
+ */
+export const redactStack = (stack: string, appOrigin: string): string =>
+	stack
+		.split("\n")
+		.map((line) => {
+			const [, name, origin, script, end] = FRAME.exec(line) ?? [];
+			return origin === appOrigin
+				? `${redactText(name)}${origin}${script}${end}`
+				: redactText(line);
+		})
+		.join("\n");
