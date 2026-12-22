@@ -24,10 +24,13 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import {
 	cn,
+	Empty,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
 	LIST_ROW_SELECTOR,
 	OutboxRow,
 	PaneHeader,
-	ReadingPaneEmpty,
 	useRovingFocus,
 } from "@remit/ui";
 import {
@@ -35,7 +38,9 @@ import {
 	CircleAlert,
 	CircleCheckBig,
 	Clock,
+	Inbox,
 	LoaderCircle,
+	MailOpen,
 	Send,
 	TriangleAlert,
 } from "@remit/ui/icons";
@@ -448,12 +453,16 @@ function OutboxList() {
 
 	if (messages.length === 0) {
 		return (
-			<div className="flex h-full bg-card">
-				<ReadingPaneEmpty
-					message={outboxEmptyMessage(hasQuery, unsupportedQuery)}
-					showHints={false}
-				/>
-			</div>
+			<Empty className="h-full">
+				<EmptyHeader>
+					<EmptyMedia variant="icon">
+						<Inbox />
+					</EmptyMedia>
+					<EmptyTitle>
+						{outboxEmptyMessage(hasQuery, unsupportedQuery)}
+					</EmptyTitle>
+				</EmptyHeader>
+			</Empty>
 		);
 	}
 
@@ -501,10 +510,14 @@ function OutboxReading() {
 				{selectedMessage ? (
 					<OutboxMessageDetail message={selectedMessage} />
 				) : (
-					<ReadingPaneEmpty
-						message="Select a message to read"
-						showHints={false}
-					/>
+					<Empty className="h-full">
+						<EmptyHeader>
+							<EmptyMedia variant="icon">
+								<MailOpen />
+							</EmptyMedia>
+							<EmptyTitle>Select a message to read</EmptyTitle>
+						</EmptyHeader>
+					</Empty>
 				)}
 			</div>
 		</section>
@@ -545,12 +558,16 @@ function OutboxPhone() {
 
 	if (messages.length === 0) {
 		return (
-			<div className="flex h-full bg-card">
-				<ReadingPaneEmpty
-					message={outboxEmptyMessage(hasQuery, unsupportedQuery)}
-					showHints={false}
-				/>
-			</div>
+			<Empty className="h-full">
+				<EmptyHeader>
+					<EmptyMedia variant="icon">
+						<Inbox />
+					</EmptyMedia>
+					<EmptyTitle>
+						{outboxEmptyMessage(hasQuery, unsupportedQuery)}
+					</EmptyTitle>
+				</EmptyHeader>
+			</Empty>
 		);
 	}
 

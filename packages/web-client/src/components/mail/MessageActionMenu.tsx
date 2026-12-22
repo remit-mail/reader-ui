@@ -6,7 +6,7 @@ import {
 	DropdownMenu,
 	DropdownMenuItem,
 	DropdownMenuSeparator,
-	ErrorState,
+	FailureAlert,
 } from "@remit/ui";
 import {
 	BadgeCheck,
@@ -297,8 +297,7 @@ export const MessageActionMenu = ({
 			</div>
 			{trustedError && (
 				<div className="w-64">
-					<ErrorState
-						variant="inline"
+					<FailureAlert
 						title="Couldn't update trust"
 						error={trustedError}
 						onRetry={() => {

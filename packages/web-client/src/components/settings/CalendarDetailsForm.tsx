@@ -7,7 +7,7 @@
  * goes with every event in it, and nothing on this page can tell an empty one
  * from a full one without reading all of its time.
  */
-import { Banner, Button, ConfirmDialog, Input } from "@remit/ui";
+import { Button, ConfirmDialog, FailureAlert, Input } from "@remit/ui";
 import { Save, Trash } from "@remit/ui/icons";
 import { useId, useState } from "react";
 import { deleteCalendarConfirmCopy } from "../../lib/calendar-collection-copy";
@@ -90,10 +90,10 @@ export function CalendarDetailsForm({
 				</div>
 
 				{problem !== "" && (
-					<Banner tone="danger" variant="soft">
-						<p className="font-medium">{calendarName} was not changed.</p>
-						<p className="mt-0.5 break-words">{problem}</p>
-					</Banner>
+					<FailureAlert
+						title={`${calendarName} was not changed.`}
+						error={problem}
+					/>
 				)}
 
 				<div className="flex flex-wrap gap-2">

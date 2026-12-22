@@ -27,7 +27,7 @@ import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/type
 import {
 	inboxFilterConfig,
 	type MessageListFilter,
-	ReadingPaneEmpty,
+	NoThreadSelected,
 	RefreshButton,
 	type RescueCandidate,
 	type ResultCount,
@@ -1093,7 +1093,7 @@ function MailboxList() {
 }
 
 /**
- * Reading pane: MessageToolbar + ConversationView / ReadingPaneEmpty.
+ * Reading pane: MessageToolbar + ConversationView / NoThreadSelected.
  * Mount in the `reading` slot of `AppShellSlotted`. Only rendered ≥ 1024px.
  */
 function MailboxReading() {
@@ -1149,7 +1149,7 @@ function MailboxReading() {
 			listOnScreen
 		/>
 	) : (
-		<ReadingPaneEmpty />
+		<NoThreadSelected />
 	);
 
 	return (

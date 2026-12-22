@@ -9,6 +9,9 @@
  */
 
 import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
 	Badge,
 	Button,
 	Card,
@@ -16,7 +19,12 @@ import {
 	CardHeader,
 	CardTitle,
 } from "@remit/ui";
-import { Download, FileBraces, LoaderCircle } from "@remit/ui/icons";
+import {
+	CircleAlert,
+	Download,
+	FileBraces,
+	LoaderCircle,
+} from "@remit/ui/icons";
 
 export interface ConfigExportCardProps {
 	fileName: string;
@@ -50,23 +58,17 @@ export function ConfigExportCard({
 					sign in again wherever you import it.
 				</p>
 				{state === "failed" && (
-					<div className="mt-3 space-y-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] px-3 py-2.5">
-						<p className="text-dense font-medium text-destructive">
-							The config file could not be written.
-						</p>
-						<p className="text-xs text-muted-foreground">
-							Nothing was downloaded. Try again — if it keeps failing, use{" "}
-							<code className="rounded-md bg-muted px-1 py-0.5">
-								remit config save
-							</code>{" "}
-							on the host in the meantime.
-						</p>
-						{error && (
-							<code className="block rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground">
-								{error}
-							</code>
-						)}
-					</div>
+					<Alert variant="destructive" className="mt-3">
+						<CircleAlert aria-hidden="true" />
+						<AlertTitle>The config file could not be written.</AlertTitle>
+						<AlertDescription className="grid gap-2">
+							<p>
+								Nothing was downloaded. Try again — if it keeps failing, use{" "}
+								<code>remit config save</code> on the host in the meantime.
+							</p>
+							{error && <code className="text-xs wrap-anywhere">{error}</code>}
+						</AlertDescription>
+					</Alert>
 				)}
 				<div className="mt-3 flex flex-wrap items-center gap-2">
 					<Button

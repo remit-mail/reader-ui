@@ -1,4 +1,4 @@
-import { Banner, Button, ConfirmDialog } from "@remit/ui";
+import { Button, ConfirmDialog, FailureAlert } from "@remit/ui";
 import { type FC, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { OfflineChoice } from "./offline-choice";
@@ -47,17 +47,19 @@ export function OfflineStartupFailure({
 	const { t } = useTranslation("common", { useSuspense: false });
 	return (
 		<div className="mx-auto max-w-lg space-y-4 p-6">
-			<Banner tone="danger">
-				{removeFailed
-					? t(
-							"offlineStorage.removeFailed",
-							"Downloads could not be removed. Try again.",
-						)
-					: t(
-							"offlineStorage.startupFailed",
-							"Downloaded mail could not be opened. Remove downloads on this device to reopen the app.",
-						)}
-			</Banner>
+			<FailureAlert
+				title={
+					removeFailed
+						? t(
+								"offlineStorage.removeFailed",
+								"Downloads could not be removed. Try again.",
+							)
+						: t(
+								"offlineStorage.startupFailed",
+								"Downloaded mail could not be opened. Remove downloads on this device to reopen the app.",
+							)
+				}
+			/>
 			<Button variant="secondary" onClick={() => void remove()}>
 				{t("offlineStorage.removeAndReload", "Remove downloads and reload")}
 			</Button>

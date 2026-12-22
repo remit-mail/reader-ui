@@ -5,6 +5,7 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import {
 	Button,
+	FailureAlert,
 	formatErrorMessage,
 	formatQuarantineReport,
 	formatSyncWarningReport,
@@ -13,6 +14,7 @@ import {
 	QuarantineSection,
 	quarantineIssueTitle,
 	quarantineReportSections,
+	Skeleton,
 	type SyncWarningEntry,
 	SyncWarningSection,
 	syncWarningIssueTitle,
@@ -69,31 +71,19 @@ function syncWarningReporting(entry: SyncWarningEntry): Reporting {
 
 function WarningsReadFailure({ error }: { error: unknown }) {
 	return (
-		<section role="alert" className="space-y-3">
-			<div className="space-y-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] px-3 py-3">
-				<p className="text-dense font-medium text-destructive">
-					The warnings could not be read.
-				</p>
-				<p className="break-words text-dense text-muted-foreground">
-					{formatErrorMessage(error)}
-				</p>
-				<p className="text-xs text-muted-foreground">
-					Mail may still be failing to sync or have been set aside — this page
-					cannot say either way until it can read the list. Reporting this gets
-					it fixed.
-				</p>
-				<Button
-					variant="secondary"
-					size="sm"
-					onClick={() =>
-						openIssue(buildGitHubIssueUrl(buildBugReportContext()))
-					}
-				>
-					<Bug />
-					Report this
-				</Button>
-			</div>
-		</section>
+		<FailureAlert
+			title="The warnings could not be read."
+			error={`${formatErrorMessage(error)} Mail may still be failing to sync or have been set aside — this page cannot say either way until it can read the list. Reporting this gets it fixed.`}
+		>
+			<Button
+				variant="secondary"
+				size="sm"
+				onClick={() => openIssue(buildGitHubIssueUrl(buildBugReportContext()))}
+			>
+				<Bug />
+				Report this
+			</Button>
+		</FailureAlert>
 	);
 }
 
@@ -117,9 +107,11 @@ export function WarningsPanelView({ read }: WarningsPanelViewProps) {
 
 	if (read.kind === "Pending") {
 		return (
-			<p className="animate-pulse text-dense text-faint">
-				Checking for warnings…
-			</p>
+			<Skeleton
+				className="h-24"
+				role="status"
+				aria-label="Checking for warnings"
+			/>
 		);
 	}
 

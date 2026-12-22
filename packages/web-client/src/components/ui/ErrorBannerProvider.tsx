@@ -1,4 +1,4 @@
-import { type ErrorBannerEntry, ErrorBannerStack } from "@remit/ui";
+import { PageBanner, type PageBannerEntry } from "@remit/ui";
 import {
 	type ReactNode,
 	useCallback,
@@ -17,24 +17,17 @@ import {
 	type PushErrorInput,
 } from "./error-banners.js";
 
-const generateId = (): string => {
-	if (
-		typeof globalThis.crypto !== "undefined" &&
-		typeof globalThis.crypto.randomUUID === "function"
-	) {
-		return globalThis.crypto.randomUUID();
-	}
-	return `banner-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-};
+let pushed = 0;
 
+/** Renders the banner above its children, so they share a column with it. */
 export const ErrorBannerProvider = ({ children }: { children: ReactNode }) => {
 	const { t } = useTranslation("common", { useSuspense: false });
-	const [errors, setErrors] = useState<ErrorBannerEntry[]>([]);
+	const [errors, setErrors] = useState<PageBannerEntry[]>([]);
 
 	const pushError = useCallback((input: PushErrorInput): string => {
 		const entry = buildEntry(
 			{ ...input, action: bannerWayOut(input) },
-			generateId(),
+			`banner-${pushed++}`,
 			Date.now(),
 		);
 		setErrors((current) => appendBanner(current, entry));
@@ -69,8 +62,8 @@ export const ErrorBannerProvider = ({ children }: { children: ReactNode }) => {
 
 	return (
 		<ErrorBannerContext.Provider value={value}>
+			<PageBanner entries={errors} onDismiss={dismissError} />
 			{children}
-			<ErrorBannerStack errors={errors} onDismiss={dismissError} />
 		</ErrorBannerContext.Provider>
 	);
 };

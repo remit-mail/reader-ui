@@ -9,16 +9,18 @@ import type {
 	RemitImapDescribeMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import {
-	Banner,
+	Alert,
+	AlertDescription,
+	Button,
 	ComposeActionBar,
 	ComposeAttachments,
-	ComposeBodySkeleton,
 	ComposeFormShell,
 	ComposeHeader,
-	ComposeQuoteMissingBanner,
+	ComposeQuoteMissingAlert,
 	type ComposeQuoteMode,
 	type ComposeSendState,
 	type ComposeShellLayout,
+	ComposeSmtpAlert,
 	ComposeSubjectField,
 	composeHeaderSummary,
 	defaultComposeLanguages,
@@ -26,10 +28,12 @@ import {
 	NO_QUOTABLE_BODY_FORWARD_MESSAGE,
 	QuotedText,
 	type RichTextValue,
+	Skeleton,
 	SMTP_MISSING_MESSAGE,
 	sanitizeQuotedHtml,
 	unwrapLanguage,
 } from "@remit/ui";
+import { TriangleAlert } from "@remit/ui/icons";
 import type { ComposeBodyMode, ComposeInsertion } from "@remit/ui/rich-text";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RefObject } from "react";
@@ -58,6 +62,7 @@ import { isNotFound } from "../../lib/error-classifier";
 import type { ComposeSeed } from "../../lib/mail-search";
 import { registerUpdateBlocker } from "../../lib/pwa-update";
 import { checkSession } from "../../lib/session";
+import { useConfigureAccountSmtp } from "../../routing";
 import { accountIsMissingSmtp } from "../settings/account-form-helpers.js";
 import { useErrorBanners } from "../ui/error-banner-context";
 import {
@@ -70,7 +75,6 @@ import type {
 	ParsedAddressInput,
 } from "./AddressField";
 import { AddressField } from "./AddressField";
-import { ComposeSmtpMissingBanner } from "./ComposeSmtpMissingBanner";
 import { composeSpellcheck } from "./compose-spellcheck.js";
 import { mailSyncOffReason } from "./mail-sync-off-refusal.js";
 import {
@@ -433,6 +437,7 @@ export const ComposeForm = ({
 	useEffect(() => registerUpdateBlocker(() => true), []);
 	const { startSendPolling } = useCompose();
 	const { pushError } = useErrorBanners();
+	const configureSmtp = useConfigureAccountSmtp();
 
 	const [toAddresses, setToAddresses] = useState<AddressEntry[]>([]);
 	const [ccAddresses, setCcAddresses] = useState<AddressEntry[]>([]);
@@ -1353,27 +1358,34 @@ export const ComposeForm = ({
 			banner={
 				<>
 					{selectedAccount && selectedAccountMissingSmtp ? (
-						<ComposeSmtpMissingBanner
-							accountId={selectedAccount.accountId}
+						<ComposeSmtpAlert
+							onConfigure={() => configureSmtp(selectedAccount.accountId)}
 							configureRef={smtpConfigureRef}
 						/>
 					) : null}
 					{quoteHasNoBody ? (
-						<ComposeQuoteMissingBanner mode={quoteMode} />
+						<ComposeQuoteMissingAlert mode={quoteMode} />
 					) : null}
 					{quoteFailed ? (
-						<Banner tone="warning" data-testid="compose-quote-failed">
-							<span>{QUOTE_FAILED_MESSAGE}</span>{" "}
-							<button
-								type="button"
-								className="underline"
-								onClick={() => {
-									void refetchQuote();
-								}}
-							>
-								Try again
-							</button>
-						</Banner>
+						<Alert
+							data-testid="compose-quote-failed"
+							className="mx-2 my-2 w-auto *:[svg]:text-warning"
+						>
+							<TriangleAlert aria-hidden="true" />
+							<AlertDescription>
+								<div>{QUOTE_FAILED_MESSAGE}</div>
+								<Button
+									size="sm"
+									variant="secondary"
+									className="mt-2"
+									onClick={() => {
+										void refetchQuote();
+									}}
+								>
+									Try again
+								</Button>
+							</AlertDescription>
+						</Alert>
 					) : null}
 				</>
 			}
@@ -1431,7 +1443,14 @@ export const ComposeForm = ({
 				/>
 			}
 		>
-			<Suspense fallback={<ComposeBodySkeleton />}>
+			<Suspense
+				fallback={
+					<div aria-hidden="true" className="grid gap-2 px-3 py-2">
+						<Skeleton className="h-8" />
+						<Skeleton className="h-20" />
+					</div>
+				}
+			>
 				<LazyComposeBody
 					key={documentGeneration}
 					mode={bodyMode}

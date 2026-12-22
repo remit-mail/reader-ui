@@ -8,16 +8,26 @@ import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.
 import {
 	ACCOUNT_SERVICE_ROWS,
 	AccountHealthCard,
+	Alert,
+	AlertAction,
+	AlertDescription,
 	Badge,
-	Banner,
 	Button,
 	Dialog,
-	ErrorState,
+	FailureAlert,
 	type RowAction,
 	RowActions,
 	SettingsShell,
+	Skeleton,
 } from "@remit/ui";
-import { LoaderCircle, Plus, Trash, TriangleAlert, X } from "@remit/ui/icons";
+import {
+	CircleCheck,
+	LoaderCircle,
+	Plus,
+	Trash,
+	TriangleAlert,
+	X,
+} from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -201,15 +211,12 @@ const LoadingSkeleton = () => (
 		aria-label="Loading accounts"
 	>
 		{(["skeleton-0", "skeleton-1"] as const).map((key) => (
-			<div
-				key={key}
-				className="rounded-md border border-border bg-card animate-pulse p-4"
-			>
+			<div key={key} className="rounded-md border border-border bg-card p-4">
 				<div className="flex items-center gap-3">
-					<div className="size-10 rounded-full bg-muted" />
+					<Skeleton className="size-10 rounded-full" />
 					<div className="flex-1 space-y-2">
-						<div className="h-4 bg-muted rounded-md w-1/3" />
-						<div className="h-3 bg-muted rounded-md w-2/3" />
+						<Skeleton className="h-4 w-1/3" />
+						<Skeleton className="h-3 w-2/3" />
 					</div>
 				</div>
 			</div>
@@ -433,25 +440,32 @@ function AccountsSettings() {
 			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			{successMessage && (
-				<Banner
-					tone="success"
-					variant="soft"
+				<Alert
 					data-testid="oauth-success-banner"
-					onDismiss={() => setSuccessMessage(null)}
+					role="status"
+					className="*:[svg]:text-success"
 				>
-					{successMessage}
-				</Banner>
+					<CircleCheck aria-hidden="true" />
+					<AlertDescription>{successMessage}</AlertDescription>
+					<AlertAction>
+						<Button
+							size="icon-sm"
+							variant="ghost"
+							aria-label="Dismiss"
+							onClick={() => setSuccessMessage(null)}
+						>
+							<X />
+						</Button>
+					</AlertAction>
+				</Alert>
 			)}
 
 			{oauthErrorMessage && (
-				<Banner
-					tone="danger"
-					variant="soft"
+				<FailureAlert
 					data-testid="oauth-error-banner"
+					title={oauthErrorMessage}
 					onDismiss={() => setOauthErrorMessage(null)}
-				>
-					{oauthErrorMessage}
-				</Banner>
+				/>
 			)}
 
 			<div className="flex items-center justify-between">
@@ -469,7 +483,7 @@ function AccountsSettings() {
 			{isPending ? (
 				<LoadingSkeleton />
 			) : isError ? (
-				<ErrorState
+				<FailureAlert
 					title="Couldn't load accounts"
 					error={error}
 					onRetry={() => {

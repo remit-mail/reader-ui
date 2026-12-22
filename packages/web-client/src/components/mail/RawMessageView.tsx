@@ -1,5 +1,6 @@
 import { messageOperationsGetRawMessageOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { ErrorState } from "@remit/ui";
+import { FailureAlert, Skeleton } from "@remit/ui";
+
 import { useQuery } from "@tanstack/react-query";
 
 interface RawMessageViewProps {
@@ -15,15 +16,11 @@ interface RawMessageViewProps {
 
 const LoadingSkeleton = () => (
 	// biome-ignore lint/a11y/useSemanticElements: <div> with role="status" preserves block layout; <output> is inline
-	<div
-		className="animate-pulse space-y-2"
-		role="status"
-		aria-label="Loading raw email"
-	>
-		<div className="h-4 bg-muted rounded-md w-full" />
-		<div className="h-4 bg-muted rounded-md w-11/12" />
-		<div className="h-4 bg-muted rounded-md w-5/6" />
-		<div className="h-4 bg-muted rounded-md w-3/4" />
+	<div className="space-y-2" role="status" aria-label="Loading raw email">
+		<Skeleton className="h-4" />
+		<Skeleton className="h-4 w-11/12" />
+		<Skeleton className="h-4 w-3/4" />
+		<Skeleton className="h-4 w-5/6" />
 	</div>
 );
 
@@ -53,8 +50,7 @@ export const RawMessageView = ({
 	if (isError) {
 		return (
 			<div className="message-body">
-				<ErrorState
-					variant="inline"
+				<FailureAlert
 					title="Couldn't load the raw email"
 					error={error}
 					onRetry={() => refetch()}

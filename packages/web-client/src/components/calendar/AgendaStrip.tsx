@@ -5,7 +5,7 @@ import {
 	type CalendarDescriptor,
 	type CalendarSlotPick,
 	type Density,
-	ErrorState,
+	FailureAlert,
 	NextUpCard,
 	readNextUp,
 } from "@remit/ui";
@@ -111,8 +111,9 @@ export function AgendaStrip({
 
 	if (error !== undefined && error !== null)
 		return (
-			<div className="flex h-full items-center justify-center bg-card">
-				<ErrorState
+			<div className="h-full bg-card p-4">
+				<FailureAlert
+					className="max-w-3xl"
 					title="Couldn't load these days"
 					error={error}
 					onRetry={onRetry}

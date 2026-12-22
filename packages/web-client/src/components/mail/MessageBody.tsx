@@ -4,6 +4,7 @@ import {
 	cn,
 	type EmailRenderCategory,
 	MessageBodyView,
+	Skeleton,
 } from "@remit/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useIsDark } from "../../hooks/useIsDark";
@@ -92,15 +93,11 @@ interface MessageBodyProps {
 
 const LoadingSkeleton = () => (
 	// biome-ignore lint/a11y/useSemanticElements: <div> with role="status" preserves block layout; <output> is inline
-	<div
-		className="animate-pulse space-y-2"
-		role="status"
-		aria-label="Loading message body"
-	>
-		<div className="h-4 bg-muted rounded-md w-full" />
-		<div className="h-4 bg-muted rounded-md w-11/12" />
-		<div className="h-4 bg-muted rounded-md w-3/4" />
-		<div className="h-4 bg-muted rounded-md w-5/6" />
+	<div className="space-y-2" role="status" aria-label="Loading message body">
+		<Skeleton className="h-4" />
+		<Skeleton className="h-4 w-11/12" />
+		<Skeleton className="h-4 w-3/4" />
+		<Skeleton className="h-4 w-5/6" />
 	</div>
 );
 

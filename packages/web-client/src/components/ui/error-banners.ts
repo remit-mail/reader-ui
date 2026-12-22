@@ -1,14 +1,14 @@
 import type {
-	ErrorBannerAction,
-	ErrorBannerEntry,
-	ErrorBannerSeverity,
+	PageBannerAction,
+	PageBannerEntry,
+	PageBannerSeverity,
 } from "@remit/ui";
 import { codedApiErrorBody } from "../../lib/api";
 export interface PushErrorInput {
-	severity?: ErrorBannerSeverity;
+	severity?: PageBannerSeverity;
 	title: string;
 	detail?: string;
-	action?: ErrorBannerAction;
+	action?: PageBannerAction;
 	onRetry?: () => void;
 	/** The error whose detail and stack belong to this banner. */
 	error?: unknown;
@@ -72,18 +72,18 @@ export const isMessageNotFoundError = (error: unknown): boolean => {
 };
 
 const sameInput = (
-	entry: ErrorBannerEntry,
+	entry: PageBannerEntry,
 	input: PushErrorInput,
-	severity: ErrorBannerSeverity,
+	severity: PageBannerSeverity,
 ): boolean =>
 	entry.severity === severity &&
 	entry.title === input.title &&
 	entry.detail === input.detail;
 
 export const appendBanner = (
-	current: ErrorBannerEntry[],
-	entry: ErrorBannerEntry,
-): ErrorBannerEntry[] => {
+	current: PageBannerEntry[],
+	entry: PageBannerEntry,
+): PageBannerEntry[] => {
 	const filtered = current.filter(
 		(existing) =>
 			!sameInput(
@@ -98,15 +98,15 @@ export const appendBanner = (
 };
 
 export const dismissBanner = (
-	current: ErrorBannerEntry[],
+	current: PageBannerEntry[],
 	id: string,
-): ErrorBannerEntry[] => current.filter((entry) => entry.id !== id);
+): PageBannerEntry[] => current.filter((entry) => entry.id !== id);
 
 export const buildEntry = (
 	input: PushErrorInput,
 	id: string,
 	now: number,
-): ErrorBannerEntry => ({
+): PageBannerEntry => ({
 	id,
 	severity: input.severity ?? "error",
 	title: input.title,

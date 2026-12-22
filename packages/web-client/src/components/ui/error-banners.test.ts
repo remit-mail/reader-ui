@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { describe, test } from "node:test";
-import type { ErrorBannerEntry } from "@remit/ui";
+import type { PageBannerEntry } from "@remit/ui";
 import {
 	appendBanner,
 	buildMutationErrorBanner,
@@ -10,8 +10,8 @@ import {
 } from "./error-banners.js";
 
 const make = (
-	overrides: Partial<ErrorBannerEntry> & { id: string },
-): ErrorBannerEntry => ({
+	overrides: Partial<PageBannerEntry> & { id: string },
+): PageBannerEntry => ({
 	severity: "error",
 	title: "default",
 	detail: undefined,
@@ -62,7 +62,7 @@ describe("appendBanner", () => {
 	});
 
 	test("caps the stack at 5 by dropping the oldest", () => {
-		let stack: ErrorBannerEntry[] = [];
+		let stack: PageBannerEntry[] = [];
 		for (let i = 0; i < 7; i++) {
 			stack = appendBanner(
 				stack,

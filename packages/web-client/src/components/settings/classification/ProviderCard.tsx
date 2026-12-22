@@ -6,13 +6,17 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import { ClassificationValueSource } from "@remit/domain-enums";
 import {
-	Banner,
+	Alert,
+	AlertDescription,
+	AlertTitle,
 	Button,
 	ConfirmDialog,
+	FailureAlert,
 	Input,
 	PasswordInput,
 	Select,
 } from "@remit/ui";
+import { CircleCheck } from "@remit/ui/icons";
 import { useEffect, useId, useRef, useState } from "react";
 import {
 	useClearClassification,
@@ -38,8 +42,10 @@ import {
 	testFailureHeadline,
 	withSourceNote,
 } from "../../../lib/classification";
-import { ReportLink } from "../ReportLink";
-import { type ClassificationFailure, FailureBanner } from "./FailureBanner";
+import {
+	type ClassificationFailure,
+	ClassificationFailureAlert,
+} from "./ClassificationFailureAlert";
 import { describedBy, Field } from "./Field";
 
 type FocusTarget = RemitImapClassificationField | "Replace";
@@ -68,41 +74,33 @@ function TestOutcome({
 }) {
 	if (result.state === "Passed") {
 		return (
-			<Banner tone="success" variant="soft">
-				<p className="font-medium">Test passed in {result.latencyMs} ms</p>
-				<p className="mt-0.5 text-muted-foreground">
+			<Alert role="status" className="*:[svg]:text-success">
+				<CircleCheck aria-hidden="true" />
+				<AlertTitle>Test passed in {result.latencyMs} ms</AlertTitle>
+				<AlertDescription>
 					Sample message labelled {result.label},{" "}
 					{Math.round(result.confidence * 100)}% confident.
-				</p>
-			</Banner>
+				</AlertDescription>
+			</Alert>
 		);
 	}
 	const headline = testFailureHeadline(result);
 	const field = result.field;
 	return (
-		<Banner tone="danger" variant="soft">
-			<p className="font-medium">{headline}</p>
-			<p className="mt-0.5 break-words text-muted-foreground">
-				{result.fix} Nothing changed: classification stays as it was.
-			</p>
-			<p className="flex flex-wrap items-center gap-x-4">
-				{field !== undefined && shown[field] && (
-					<button
-						type="button"
-						onClick={() => onFix(field)}
-						className="inline-flex min-h-11 items-center font-medium text-primary hover:underline"
-					>
-						{FIELD_FIX_LABEL[field]}
-					</button>
-				)}
-				<ReportLink
-					href={classificationReportHref(
-						`Test of ${presetLabel} failed`,
-						`${headline}. ${result.kind}. ${result.fix}`,
-					)}
-				/>
-			</p>
-		</Banner>
+		<FailureAlert
+			title={headline}
+			error={`${result.fix} Nothing changed: classification stays as it was.`}
+			reportHref={classificationReportHref(
+				`Test of ${presetLabel} failed`,
+				`${headline}. ${result.kind}. ${result.fix}`,
+			)}
+		>
+			{field !== undefined && shown[field] && (
+				<Button size="sm" variant="secondary" onClick={() => onFix(field)}>
+					{FIELD_FIX_LABEL[field]}
+				</Button>
+			)}
+		</FailureAlert>
 	);
 }
 
@@ -439,7 +437,7 @@ function PresetForm({ preset, settings, onAnnounce }: PresetFormProps) {
 					shown={shown}
 				/>
 			)}
-			{failure && <FailureBanner failure={failure} />}
+			{failure && <ClassificationFailureAlert failure={failure} />}
 		</>
 	);
 }
@@ -505,7 +503,7 @@ export function ProviderCard({
 					</Button>
 				)}
 			</div>
-			{clearFailure && <FailureBanner failure={clearFailure} />}
+			{clearFailure && <ClassificationFailureAlert failure={clearFailure} />}
 			<Field
 				id={presetFieldId}
 				label="Provider"

@@ -1,5 +1,5 @@
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { ConfirmDialog, ErrorState, useOverlayScope } from "@remit/ui";
+import { ConfirmDialog, FailureAlert, useOverlayScope } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 import { Drawer } from "vaul";
@@ -75,8 +75,9 @@ export const MobileComposeSheet = () => {
 					</Drawer.Title>
 
 					{isConfigError ? (
-						<div className="flex-1 flex items-center justify-center p-4">
-							<ErrorState
+						<div className="min-h-0 flex-1 p-4">
+							<FailureAlert
+								className="max-w-3xl"
 								title="Couldn't load compose"
 								error={configError}
 								onRetry={() => {

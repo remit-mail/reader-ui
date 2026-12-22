@@ -1,4 +1,4 @@
-import type { ErrorBannerAction, ErrorBannerEntry } from "@remit/ui";
+import type { PageBannerAction, PageBannerEntry } from "@remit/ui";
 import { createContext, useContext } from "react";
 import {
 	buildBugReportContext,
@@ -7,7 +7,7 @@ import {
 import type { PushErrorInput } from "./error-banners.js";
 
 export interface ErrorBannerContextValue {
-	errors: ErrorBannerEntry[];
+	errors: PageBannerEntry[];
 	pushError: (input: PushErrorInput) => string;
 	dismissError: (id: string) => void;
 	clearAll: () => void;
@@ -31,7 +31,7 @@ export const ErrorBannerContext = createContext<
  */
 export const bannerWayOut = (
 	input: PushErrorInput,
-): ErrorBannerAction | undefined => {
+): PageBannerAction | undefined => {
 	if (input.action) return input.action;
 	if ((input.severity ?? "error") !== "error") return undefined;
 	return {

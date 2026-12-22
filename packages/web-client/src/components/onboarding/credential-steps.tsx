@@ -12,9 +12,9 @@
 import { accountOperationsTestConnectionMutation } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import {
 	AppPasswordHint,
-	Banner,
 	Button,
 	CheckRow,
+	FailureAlert,
 	FieldLabel,
 	Input,
 	PasswordInput,
@@ -131,12 +131,8 @@ export function CredentialsStep({
 			}
 		>
 			<div className="space-y-3">
-				{error && <Banner tone="danger">{error}</Banner>}
-				{validationError && (
-					<div className="rounded-md tint [--c:var(--fabric-bad)] px-3 py-2 text-dense">
-						{validationError}
-					</div>
-				)}
+				{error && <FailureAlert title={error} />}
+				{validationError && <FailureAlert title={validationError} />}
 				{notice}
 				<div>
 					<FieldLabel htmlFor="credentials-username">Username</FieldLabel>
