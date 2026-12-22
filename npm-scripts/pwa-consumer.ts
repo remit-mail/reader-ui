@@ -912,15 +912,14 @@ try {
 	// not the one that would make that client reload over the edit.
 	await older.waitForFunction(() => window.tookOver);
 	await older.evaluate(() => {
-		const ask = (question: string, answered: (reply: string) => void) => {
+		for (const question of ["remit:worker-version", "remit:worker-build"]) {
 			const { port1, port2 } = new MessageChannel();
-			port1.onmessage = ({ data }) => answered(data);
+			port1.onmessage = ({ data }) => {
+				if (question === "remit:worker-version") location.reload();
+				else window.workerReply = data;
+			};
 			navigator.serviceWorker.controller?.postMessage(question, [port2]);
-		};
-		ask("remit:worker-version", () => location.reload());
-		ask("remit:worker-build", (reply) => {
-			window.workerReply = reply;
-		});
+		}
 	});
 	await older.waitForFunction(
 		() => window.workerReply?.includes("consumer-pwa-v2"),
