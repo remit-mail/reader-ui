@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent } from "storybook/test";
 import { EmptyTrashBar } from "./EmptyTrashBar";
 
 /**
@@ -60,6 +61,20 @@ export const Idle: Story = {
 			<EmptyTrashBar {...base} />
 		</Frame>
 	),
+};
+
+/** The question takes the button's place and says what is erased. */
+export const Asks: Story = {
+	...Idle,
+	play: async ({ canvas }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "Empty Trash" }));
+		await expect(
+			canvas.getByText(
+				"Empty Trash? 128 messages are erased from the mail server and cannot be restored.",
+			),
+		).toBeVisible();
+		await expect(canvas.getByRole("button", { name: "Cancel" })).toHaveFocus();
+	},
 };
 
 /** The press is in flight: the button says so and refuses a second one. */

@@ -38,6 +38,7 @@ export const InPlace: Story = {
 				label="Empty Trash"
 				description="Every message in the Trash is erased from the mail server. This cannot be undone."
 				confirmLabel="Empty Trash"
+				destructive
 				onConfirm={() => {}}
 			/>
 		</div>

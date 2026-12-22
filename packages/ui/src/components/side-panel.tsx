@@ -45,6 +45,7 @@ function OpenPanel({
 }: Omit<SidePanelProps, "open">) {
 	const desktop = useMatchMedia(DESKTOP_MEDIA_QUERY);
 	const contentRef = useRef<HTMLDivElement>(null);
+	const panelRef = useRef<HTMLDivElement>(null);
 	useOverlayScope({ id: "side-panel", open: true, answers: { back: onClose } });
 
 	if (phone === "sheet" && !desktop)
@@ -67,10 +68,12 @@ function OpenPanel({
 		<Dialog.Root open modal="trap-focus" disablePointerDismissal>
 			<Dialog.Portal>
 				<Dialog.Popup
+					ref={panelRef}
 					aria-label={title}
 					aria-modal="true"
 					initialFocus={() =>
-						(contentRef.current && tabRing(contentRef.current)[0]) ?? true
+						(contentRef.current && tabRing(contentRef.current)[0]) ??
+						panelRef.current
 					}
 					className="safe-area-frame fixed inset-0 z-50 flex outline-none max-[28rem]:bg-card"
 				>
