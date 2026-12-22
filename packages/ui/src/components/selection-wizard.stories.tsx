@@ -437,7 +437,7 @@ const meta: Meta = {
 	globals: { viewport: { value: "mobileShort" } },
 	decorators: [
 		(Story) => (
-			<div className="relative h-dvh w-full overflow-hidden bg-card">
+			<div className="flex h-dvh flex-col bg-background font-sans text-foreground">
 				<Story />
 			</div>
 		),
