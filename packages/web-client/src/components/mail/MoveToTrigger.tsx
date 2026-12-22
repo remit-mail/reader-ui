@@ -1,7 +1,7 @@
 import {
 	Button,
 	cn,
-	ErrorState,
+	FailureAlert,
 	type FolderTreeNode,
 	FolderTreePicker,
 	Popover,
@@ -149,8 +149,7 @@ export const MoveToTrigger = ({
 		</div>
 	) : isError ? (
 		<div className="p-3">
-			<ErrorState
-				variant="inline"
+			<FailureAlert
 				title="Couldn't load folders"
 				error={error}
 				onRetry={() => refetch()}

@@ -1,5 +1,6 @@
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import { Banner, Button } from "@remit/ui";
+import { Alert, AlertAction, AlertDescription, Button } from "@remit/ui";
+import { TriangleAlert, X } from "@remit/ui/icons";
 import { useState } from "react";
 import { hasUnresolvedSpecialFolders } from "../../lib/special-folders";
 import { SpecialFolderConfirmation } from "./SpecialFolderConfirmation";
@@ -38,21 +39,33 @@ export function SpecialFolderPrompt({
 					onCancel={() => setChoosing(false)}
 				/>
 			) : (
-				<Banner tone="warning" variant="soft" onDismiss={dismiss}>
-					<div className="flex flex-wrap items-center gap-2">
-						<span>
+				<Alert className="*:[svg]:text-warning">
+					<TriangleAlert aria-hidden="true" />
+					<AlertDescription>
+						<div>
 							Confirm special folders for {account.email} so Remit uses the
 							right folders for your mail.
-						</span>
+						</div>
 						<Button
 							size="sm"
 							variant="secondary"
+							className="mt-2"
 							onClick={() => setChoosing(true)}
 						>
 							Review folders
 						</Button>
-					</div>
-				</Banner>
+					</AlertDescription>
+					<AlertAction>
+						<Button
+							size="icon-sm"
+							variant="ghost"
+							aria-label="Dismiss"
+							onClick={dismiss}
+						>
+							<X />
+						</Button>
+					</AlertAction>
+				</Alert>
 			)}
 		</div>
 	);

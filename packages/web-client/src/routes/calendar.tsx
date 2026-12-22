@@ -6,7 +6,7 @@
  * pane and the grid.
  */
 
-import { ErrorState } from "@remit/ui";
+import { FailureAlert } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
@@ -47,8 +47,9 @@ function CalendarLayout() {
 	if (isError) {
 		return (
 			<DesktopChrome topBar={<CalendarTopBar />}>
-				<div className="flex h-full items-center justify-center bg-background p-4">
-					<ErrorState
+				<div className="h-full bg-background p-4">
+					<FailureAlert
+						className="max-w-3xl"
 						title="Couldn't load your account"
 						error={error}
 						onRetry={() => {

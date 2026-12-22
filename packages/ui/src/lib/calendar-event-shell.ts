@@ -1,4 +1,3 @@
-import type { Density } from "../components/app-shell-types.js";
 import type {
 	CalendarColorId,
 	RsvpState,
@@ -13,7 +12,6 @@ export interface CalendarEventShell {
 	 * `column` is the block that fills its slot in a time grid.
 	 */
 	layout: "row" | "column";
-	density: Density;
 	/** The reader's own reply. A declined event dims; it never recolours. */
 	rsvp: RsvpState;
 	status: "confirmed" | "tentative";
@@ -26,13 +24,8 @@ export interface CalendarEventShell {
  * The coloured body of one event: the hue, the RSVP, the selection, and the box
  * they sit in.
  *
- * `CalendarEventChip` draws this body inside a button of its own.
- * `CalendarGrid` cannot — its engine builds the event's element and takes a
- * class string for it — so there the engine's element *is* the body, styled
- * from here. Neither surface restates the other.
- *
- * How the body is sized is left to the surface: the chip stretches it beside a
- * leading slot, and the grid's engine has already positioned it.
+ * How the body is sized is left to the chip, which stretches it beside a
+ * leading slot.
  */
 export function calendarEventBodyClasses(shell: CalendarEventShell): string {
 	const hue = calendarColorClasses(shell.color);

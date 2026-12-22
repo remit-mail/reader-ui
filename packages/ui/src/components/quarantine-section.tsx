@@ -1,7 +1,7 @@
 import { CircleCheck, TriangleAlert } from "../icons.js";
-import { Banner } from "./banner.js";
 import { QuarantineEntryRow } from "./quarantine-entry-row.js";
 import type { QuarantineEntry } from "./quarantine-report.js";
+import { Alert, AlertDescription, AlertTitle } from "./ui/alert.js";
 
 export interface QuarantineSectionProps {
 	entries: readonly QuarantineEntry[];
@@ -34,27 +34,25 @@ export function QuarantineSection({
 			</header>
 
 			{entries.length === 0 && (
-				<div className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-3">
-					<CircleCheck className="size-4 shrink-0 text-success" aria-hidden />
-					<p className="text-dense text-muted-foreground">
+				<Alert role="status" className="*:[svg]:text-success">
+					<CircleCheck aria-hidden="true" />
+					<AlertDescription>
 						Every message has been read successfully. Nothing is set aside.
-					</p>
-				</div>
+					</AlertDescription>
+				</Alert>
 			)}
 
 			{entries.length > 1 && (
-				<Banner tone="warning">
-					<p className="flex items-start gap-2">
-						<TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-						<span>
-							<span className="font-semibold">
-								{`${entries.length} messages could not be read.`}
-							</span>{" "}
-							More than one means something is wrong with how Remit reads mail,
-							not with the mail. Reporting one of these gets it fixed.
-						</span>
-					</p>
-				</Banner>
+				<Alert className="*:[svg]:text-warning">
+					<TriangleAlert aria-hidden="true" />
+					<AlertTitle>
+						{`${entries.length} messages could not be read.`}
+					</AlertTitle>
+					<AlertDescription>
+						More than one means something is wrong with how Remit reads mail,
+						not with the mail. Reporting one of these gets it fixed.
+					</AlertDescription>
+				</Alert>
 			)}
 
 			{entries.length > 0 && (
