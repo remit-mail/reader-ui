@@ -55,10 +55,8 @@ export const RowMarker: Story = {
 	},
 };
 
-let findRescue = () => {};
-const rescueFound = new Promise<void>((resolve) => {
-	findRescue = resolve;
-});
+let rescueFound: Promise<void>;
+let findRescue: () => void;
 
 /**
  * In Spam the message carries no banner: the folder and chip already say it.
@@ -77,6 +75,11 @@ export const MovedToSpam: Story = {
 				...mailHandlers(spamWorld()),
 			],
 		},
+	},
+	beforeEach: () => {
+		rescueFound = new Promise((resolve) => {
+			findRescue = resolve;
+		});
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
