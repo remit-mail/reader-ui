@@ -84,7 +84,6 @@ export function DailyLimitCard({
 				/>
 			</Field>
 			<Button
-				variant="primary"
 				className="min-h-11"
 				aria-disabled={save.isPending}
 				aria-busy={save.isPending}

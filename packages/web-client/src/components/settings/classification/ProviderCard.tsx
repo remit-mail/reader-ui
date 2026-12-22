@@ -411,7 +411,6 @@ function PresetForm({ preset, settings, onAnnounce }: PresetFormProps) {
 			)}
 			<div className="flex flex-wrap gap-2">
 				<Button
-					variant="primary"
 					className="min-h-11"
 					aria-disabled={save.isPending}
 					onClick={() => {

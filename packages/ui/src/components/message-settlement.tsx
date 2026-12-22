@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CloudOff } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Badge } from "./badge.js";
+import { Badge } from "./reui/badge.js";
 
 /**
  * What a message row can prove from the wire about a mutation that gave up: the
@@ -52,7 +52,7 @@ export function MessageSettlementBadge({
 	const copy = messageSettlementCopy[settlement];
 	return (
 		<Badge
-			tone="danger"
+			variant="destructive-light"
 			className={cn("shrink-0", className)}
 			title={copy.title}
 			data-settlement={settlement}

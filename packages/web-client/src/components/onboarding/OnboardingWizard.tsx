@@ -180,11 +180,8 @@ export function StepWelcome({
 			footer={
 				<>
 					{onImportConfig ? (
-						<Button
-							variant="secondary"
-							icon={<FileBraces className="size-4" />}
-							onClick={onImportConfig}
-						>
+						<Button variant="secondary" onClick={onImportConfig}>
+							<FileBraces />
 							Import a config file
 						</Button>
 					) : (
@@ -192,9 +189,7 @@ export function StepWelcome({
 							<Kbd>Enter</Kbd> to continue
 						</span>
 					)}
-					<Button variant="primary" onClick={onStart}>
-						Add your first account
-					</Button>
+					<Button onClick={onStart}>Add your first account</Button>
 				</>
 			}
 		>
@@ -267,7 +262,7 @@ function StepConnector({
 					) : (
 						<span />
 					)}
-					<Button variant="primary" onClick={handleContinue}>
+					<Button onClick={handleContinue}>
 						{selected === "microsoft"
 							? "Continue with Microsoft"
 							: "Continue with IMAP"}
@@ -449,16 +444,8 @@ export function StepMicrosoftEmail({
 					<Button variant="ghost" onClick={onBack}>
 						Back
 					</Button>
-					<Button
-						variant="primary"
-						onClick={handleSubmit}
-						disabled={redirecting}
-						icon={
-							redirecting ? (
-								<LoaderCircle className="size-4 animate-spin" />
-							) : undefined
-						}
-					>
+					<Button onClick={handleSubmit} disabled={redirecting}>
+						{redirecting && <LoaderCircle className="size-4 animate-spin" />}
 						{redirecting
 							? "Redirecting…"
 							: awaitingReturn
@@ -544,11 +531,7 @@ export function StepMicrosoftGranted({
 				footer={
 					<>
 						<span />
-						<Button
-							variant="primary"
-							onClick={() => void refetch()}
-							disabled={isFetching}
-						>
+						<Button onClick={() => void refetch()} disabled={isFetching}>
 							Retry
 						</Button>
 					</>
@@ -594,9 +577,7 @@ export function StepMicrosoftGranted({
 				footer={
 					<>
 						<span />
-						<Button variant="primary" onClick={onSignInAgain}>
-							Sign in again
-						</Button>
+						<Button onClick={onSignInAgain}>Sign in again</Button>
 					</>
 				}
 			>
@@ -632,7 +613,6 @@ export function AccountGranted({ account, onContinue }: AccountGrantedProps) {
 						Change this later in Settings › Accounts
 					</span>
 					<Button
-						variant="primary"
 						onClick={() =>
 							onContinue(
 								account.accountId,
@@ -741,11 +721,7 @@ function StepAddress({
 					<Button variant="ghost" onClick={onBack}>
 						Back
 					</Button>
-					<Button
-						variant="primary"
-						disabled={discovering}
-						onClick={() => void handleSubmit()}
-					>
+					<Button disabled={discovering} onClick={() => void handleSubmit()}>
 						Continue
 					</Button>
 				</>
@@ -879,9 +855,9 @@ export function StepServers({
 			: `We couldn't detect settings for ${domain} — enter them manually.`;
 
 	const badge = locked
-		? ({ label: "preset", tone: "neutral" } as const)
+		? ({ label: "preset", variant: "secondary" } as const)
 		: !preset && discovered
-			? ({ label: "detected", tone: "positive" } as const)
+			? ({ label: "detected", variant: "success-light" } as const)
 			: undefined;
 
 	const appPasswordUrl = preset?.passwordHelp.url ?? getAppPasswordUrl(email);
@@ -897,9 +873,7 @@ export function StepServers({
 					<Button variant="ghost" onClick={onBack}>
 						Back
 					</Button>
-					<Button variant="primary" onClick={handleContinue}>
-						Continue
-					</Button>
+					<Button onClick={handleContinue}>Continue</Button>
 				</>
 			}
 		>
@@ -1155,7 +1129,6 @@ function StepSync({
 					<>
 						<span />
 						<Button
-							variant="primary"
 							onClick={() => {
 								hasCreatedRef.current = false;
 								setCreateError(null);
@@ -1201,18 +1174,12 @@ function StepSync({
 						Sync continues in the background
 					</span>
 					{canGoToInbox ? (
-						<Button
-							variant="primary"
-							onClick={() => accountId && onGoToInbox(accountId)}
-						>
+						<Button onClick={() => accountId && onGoToInbox(accountId)}>
 							Go to inbox
 						</Button>
 					) : (
-						<Button
-							variant="primary"
-							disabled
-							icon={<LoaderCircle className="size-3.5 animate-spin" />}
-						>
+						<Button disabled>
+							<LoaderCircle className="animate-spin" />
 							Creating account…
 						</Button>
 					)}

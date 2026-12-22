@@ -9,7 +9,7 @@ import {
 	Banner,
 	Button,
 	Card,
-	CardBody,
+	CardContent,
 	CardHeader,
 	CardTitle,
 	Field,
@@ -57,9 +57,11 @@ export function CalendarSubscribeCard({
 	return (
 		<Card className="max-w-xl" role="region" aria-labelledby={titleId}>
 			<CardHeader>
-				<CardTitle id={titleId}>{SUBSCRIBE_TITLE}</CardTitle>
+				<CardTitle>
+					<h3 id={titleId}>{SUBSCRIBE_TITLE}</h3>
+				</CardTitle>
 			</CardHeader>
-			<CardBody>
+			<CardContent>
 				<form className="space-y-3" onSubmit={submit}>
 					<p className="text-dense text-muted-foreground">
 						Paste the secret iCal address from Google Calendar, a published
@@ -92,13 +94,8 @@ export function CalendarSubscribeCard({
 							Reader never shows it in full again.
 						</FieldDescription>
 					</Field>
-					<Button
-						type="submit"
-						variant="primary"
-						size="sm"
-						disabled={!ready || isBusy}
-						icon={<CalendarPlus className="size-3.5" />}
-					>
+					<Button type="submit" size="sm" disabled={!ready || isBusy}>
+						<CalendarPlus />
 						{isBusy ? "Subscribing…" : "Subscribe"}
 					</Button>
 					{error !== undefined && error !== null && (
@@ -108,7 +105,7 @@ export function CalendarSubscribeCard({
 						</Banner>
 					)}
 				</form>
-			</CardBody>
+			</CardContent>
 		</Card>
 	);
 }

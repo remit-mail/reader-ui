@@ -1,7 +1,7 @@
-import { Button } from "./button.js";
 import type { McpPermission } from "./mcp-page.js";
 import { McpPage } from "./mcp-page.js";
 import { McpPermissionList } from "./mcp-permission-list.js";
+import { Button } from "./ui/button.js";
 import { Field, FieldLabel } from "./ui/field.js";
 
 export interface McpConsentPageProps {

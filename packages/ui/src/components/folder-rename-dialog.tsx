@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { X } from "../icons.js";
-import { Button } from "./button.js";
 import { Dialog } from "./dialog.js";
+import { Button } from "./ui/button.js";
 import { Field, FieldLabel } from "./ui/field.js";
 import { Input } from "./ui/input.js";
 
@@ -48,11 +48,12 @@ export const FolderRenameDialog = ({
 				</span>
 				<Button
 					variant="ghost"
-					size="sm"
-					icon={<X className="size-3.5" />}
+					size="icon-sm"
 					onClick={onClose}
 					aria-label="Cancel"
-				/>
+				>
+					<X />
+				</Button>
 			</header>
 			<div className="space-y-3 px-5 py-4">
 				<Field>
@@ -83,12 +84,7 @@ export const FolderRenameDialog = ({
 				<Button variant="secondary" size="sm" onClick={onClose}>
 					Cancel
 				</Button>
-				<Button
-					variant="primary"
-					size="sm"
-					onClick={onSubmit}
-					disabled={pending}
-				>
+				<Button size="sm" onClick={onSubmit} disabled={pending}>
 					{pending ? "Saving…" : "Save name"}
 				</Button>
 			</footer>

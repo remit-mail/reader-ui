@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { Button } from "./button.js";
 import { SlidePanel } from "./slide-panel.js";
+import { Button } from "./ui/button.js";
 import { Field, FieldGroup, FieldLabel } from "./ui/field.js";
 import { Input } from "./ui/input.js";
 
@@ -50,9 +50,7 @@ const Footer = ({ onClose }: { onClose: () => void }) => (
 		<Button variant="secondary" size="sm" onClick={onClose}>
 			Cancel
 		</Button>
-		<Button variant="primary" size="sm">
-			Save
-		</Button>
+		<Button size="sm">Save</Button>
 	</>
 );
 
@@ -112,7 +110,7 @@ export const Interactive: Story = {
 		return (
 			<>
 				<div className="h-dvh space-y-3 bg-background p-6">
-					<Button variant="primary" size="sm" onClick={() => setOpen(true)}>
+					<Button size="sm" onClick={() => setOpen(true)}>
 						Add account
 					</Button>
 					<Backdrop />

@@ -10,7 +10,7 @@ import {
 	Banner,
 	Button,
 	Card,
-	CardBody,
+	CardContent,
 	CardHeader,
 	CardTitle,
 	Field,
@@ -57,9 +57,11 @@ export function CalendarCreateCard({
 	return (
 		<Card className="max-w-xl" role="region" aria-labelledby={titleId}>
 			<CardHeader>
-				<CardTitle id={titleId}>New calendar</CardTitle>
+				<CardTitle>
+					<h3 id={titleId}>New calendar</h3>
+				</CardTitle>
 			</CardHeader>
-			<CardBody>
+			<CardContent>
 				<form
 					className="space-y-3"
 					onSubmit={(event) => {
@@ -120,17 +122,12 @@ export function CalendarCreateCard({
 						</Banner>
 					)}
 
-					<Button
-						type="submit"
-						variant="primary"
-						size="sm"
-						disabled={isBusy || !ready}
-						icon={<Plus className="size-3.5" />}
-					>
+					<Button type="submit" size="sm" disabled={isBusy || !ready}>
+						<Plus />
 						{isBusy ? "Adding…" : "Add calendar"}
 					</Button>
 				</form>
-			</CardBody>
+			</CardContent>
 		</Card>
 	);
 }

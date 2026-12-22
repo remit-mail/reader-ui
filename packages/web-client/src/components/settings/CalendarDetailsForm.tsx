@@ -99,18 +99,18 @@ export function CalendarDetailsForm({
 						variant="secondary"
 						size="sm"
 						disabled={isBusy || !changed || trimmed === ""}
-						icon={<Save className="size-3.5" />}
 					>
+						<Save />
 						Save changes
 					</Button>
 					<Button
 						type="button"
-						variant="danger"
+						variant="destructive"
 						size="sm"
 						disabled={isBusy}
-						icon={<Trash className="size-3.5" />}
 						onClick={() => setConfirming(true)}
 					>
+						<Trash />
 						Delete calendar
 					</Button>
 				</div>

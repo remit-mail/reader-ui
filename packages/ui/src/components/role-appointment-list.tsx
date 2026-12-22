@@ -2,12 +2,12 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Check, Folder } from "../icons.js";
 import { folderLeaf } from "../lib/folder-tree.js";
 import { Banner } from "./banner.js";
-import { Button } from "./button.js";
 import {
 	canonicalRoleLabel,
 	type FolderRole,
 	roleIcon,
 } from "./folder-role.js";
+import { Button } from "./ui/button.js";
 import { Input } from "./ui/input.js";
 import {
 	Select,
@@ -239,12 +239,13 @@ function RoleAppointmentRow({
 						{renameDirty && (
 							<Button
 								variant="ghost"
-								size="sm"
+								size="icon-sm"
 								className="shrink-0"
-								icon={<Check className="size-4" />}
 								aria-label="Save display name"
 								onClick={() => onRename(appointed.mailboxId, draftName)}
-							/>
+							>
+								<Check />
+							</Button>
 						)}
 					</>
 				)}

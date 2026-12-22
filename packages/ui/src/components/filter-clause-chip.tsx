@@ -1,7 +1,6 @@
 import { useRef } from "react";
 import { Plus, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Button } from "./button.js";
 import {
 	type ClauseField,
 	clauseFieldHint,
@@ -10,6 +9,7 @@ import {
 	type RuleClause,
 } from "./filter-rule.js";
 import { SuggestCombobox, type Suggestion } from "./suggest-combobox.js";
+import { Button } from "./ui/button.js";
 import { ComboboxInput } from "./ui/combobox.js";
 import {
 	Select,
@@ -177,7 +177,6 @@ export function ClauseEditor({
 					/>
 				</SuggestCombobox>
 				<Button
-					variant="primary"
 					size="sm"
 					onClick={onSubmit}
 					disabled={draft.value.trim() === ""}
@@ -187,12 +186,12 @@ export function ClauseEditor({
 				</Button>
 				<Button
 					variant="ghost"
-					size="sm"
+					size="icon-sm"
 					onClick={onCancel}
 					aria-label="Cancel clause edit"
-					icon={<X className="size-4" />}
-					className="shrink-0 px-2"
-				/>
+				>
+					<X />
+				</Button>
 			</div>
 			{hint && <p className="px-0.5 text-xs text-faint">{hint}</p>}
 		</div>

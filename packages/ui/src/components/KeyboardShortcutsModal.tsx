@@ -5,7 +5,7 @@ import { KEY_HINT_GROUPS } from "../lib/keymap.js";
 import { useOverlayScope } from "../lib/overlay-scope.js";
 import { useModalFocus } from "../lib/use-modal-focus.js";
 import { DialogBackdrop } from "./dialog-backdrop.js";
-import { Kbd } from "./kbd.js";
+import { Kbd } from "./ui/kbd.js";
 
 interface KeyboardShortcutsModalProps {
 	isOpen: boolean;

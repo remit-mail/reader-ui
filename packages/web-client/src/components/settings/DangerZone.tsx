@@ -12,7 +12,7 @@ export function DangerZone() {
 				description="Disconnects every account and erases Remit's copy of your mail, insights and preferences. Your mail at the providers is untouched."
 				action={
 					<Button
-						variant="danger"
+						variant="destructive"
 						size="sm"
 						onClick={() => setDialogOpen(true)}
 					>

@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { LoaderCircle, Paperclip, Send, Trash } from "../icons.js";
-import { Button } from "./button.js";
+import { Button } from "./ui/button.js";
 
 /**
  * What the draft is doing, and — when it is not being saved — the sentence that
@@ -53,18 +53,19 @@ const AttachControl = ({
 		<>
 			<Button
 				variant="ghost"
-				size="md"
+				size="icon-lg"
 				aria-label="Attach files"
 				title="Attach files"
 				aria-busy={disabled}
-				className="min-h-11 min-w-11 px-2"
+				className="size-11"
 				data-testid="compose-attach"
-				icon={<Paperclip className="size-4" />}
 				onClick={() => {
 					if (disabled) return;
 					inputRef.current?.click();
 				}}
-			/>
+			>
+				<Paperclip />
+			</Button>
 			<input
 				ref={inputRef}
 				type="file"
@@ -126,19 +127,10 @@ export function ComposeActionBar({
 		<div className="flex items-center justify-between border-t border-border px-3 py-2">
 			<div className="flex min-w-0 items-center gap-3">
 				<Button
-					variant="primary"
-					size="md"
 					aria-busy={sending}
 					title={blockedReason}
-					className="min-h-11 shrink-0 rounded-full px-4"
+					className="min-h-11 shrink-0 px-4"
 					data-testid="compose-send"
-					icon={
-						sending ? (
-							<LoaderCircle className="size-4 animate-spin" />
-						) : (
-							<Send className="size-4" />
-						)
-					}
 					onClick={() => {
 						if (sending) return;
 						if (blockedReason !== undefined) {
@@ -148,6 +140,7 @@ export function ComposeActionBar({
 						onSend();
 					}}
 				>
+					{sending ? <LoaderCircle className="animate-spin" /> : <Send />}
 					Send
 				</Button>
 				{onAttach && <AttachControl disabled={sending} onAttach={onAttach} />}
@@ -155,16 +148,17 @@ export function ComposeActionBar({
 			</div>
 			<Button
 				variant="ghost"
-				size="md"
+				size="icon-lg"
 				aria-busy={sending}
 				aria-label="Discard"
-				className="min-h-11 min-w-11 px-2 hover:text-destructive"
-				icon={<Trash className="size-4" />}
+				className="size-11 hover:text-destructive"
 				onClick={() => {
 					if (sending) return;
 					onDiscard();
 				}}
-			/>
+			>
+				<Trash />
+			</Button>
 		</div>
 	);
 }

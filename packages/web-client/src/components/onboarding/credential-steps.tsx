@@ -128,9 +128,7 @@ export function CredentialsStep({
 					<Button variant="ghost" onClick={onBack}>
 						{backLabel}
 					</Button>
-					<Button variant="primary" onClick={handleContinue}>
-						{continueLabel}
-					</Button>
+					<Button onClick={handleContinue}>{continueLabel}</Button>
 				</>
 			}
 		>
@@ -370,25 +368,19 @@ export function ConnectionTestStep({
 				<Button variant="ghost" onClick={onBackToCredentials}>
 					{credentialsBackLabel}
 				</Button>
-				<Button variant="primary" onClick={() => setAttempt((a) => a + 1)}>
-					Retry
-				</Button>
+				<Button onClick={() => setAttempt((a) => a + 1)}>Retry</Button>
 			</>
 		) : phase === "network-failure" ? (
 			<>
 				<Button variant="ghost" onClick={onBackToServers}>
 					{serversBackLabel}
 				</Button>
-				<Button variant="primary" onClick={() => setAttempt((a) => a + 1)}>
-					Retry
-				</Button>
+				<Button onClick={() => setAttempt((a) => a + 1)}>Retry</Button>
 			</>
 		) : phase === "success" ? (
 			<>
 				<span className="text-xs text-faint">Connection verified</span>
-				<Button variant="primary" onClick={onSuccess}>
-					{successLabel}
-				</Button>
+				<Button onClick={onSuccess}>{successLabel}</Button>
 			</>
 		) : (
 			<>

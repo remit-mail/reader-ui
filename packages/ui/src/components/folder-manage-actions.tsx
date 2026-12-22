@@ -1,5 +1,5 @@
 import { Pencil, Trash } from "../icons.js";
-import { Button } from "./button.js";
+import { Button } from "./ui/button.js";
 
 export interface FolderManageActionsProps {
 	/** The folder as it reads on the row, so each control names its own target. */
@@ -32,22 +32,24 @@ export const FolderManageActions = ({
 		<span className="flex shrink-0 items-center gap-0.5 pr-2">
 			<Button
 				variant="ghost"
-				size="sm"
-				icon={<Pencil className="size-3.5" />}
+				size="icon-sm"
 				aria-label={renameLabel(label)}
 				onClick={onRename}
-			/>
+			>
+				<Pencil />
+			</Button>
 			{/* The title sits on the wrapper: a disabled button takes no pointer
 			    events, so a tooltip on it never shows. */}
 			<span title={deleteBlockedReason}>
 				<Button
 					variant="ghost"
-					size="sm"
-					icon={<Trash className="size-3.5" />}
+					size="icon-sm"
 					aria-label={deleteName}
 					disabled={deleteBlockedReason !== undefined}
 					onClick={onDelete}
-				/>
+				>
+					<Trash />
+				</Button>
 			</span>
 		</span>
 	);

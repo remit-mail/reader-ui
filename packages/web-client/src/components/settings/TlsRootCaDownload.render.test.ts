@@ -11,7 +11,7 @@ import { renderToString } from "react-dom/server";
 import { TlsRootCaDownload } from "./TlsRootCaDownload";
 
 // See MessageToolbar.render.test.ts: the SSR test loader transpiles remit-ui
-// `.tsx` (ButtonLink, here) with the classic JSX runtime, which needs a
+// `.tsx` (its icon, here) with the classic JSX runtime, which needs a
 // global `React`.
 (globalThis as { React?: typeof React }).React = React;
 

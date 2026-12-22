@@ -1,6 +1,6 @@
 import { cn } from "../lib/cn.js";
-import { Button } from "./button.js";
 import type { RecurrenceScope } from "./calendar-types.js";
+import { Button } from "./ui/button.js";
 
 export interface RecurrenceScopePromptProps {
 	/** The series being edited, e.g. "Standup". */
@@ -86,7 +86,7 @@ export function RecurrenceScopePrompt({
 
 			<Button
 				variant="ghost"
-				size={touch ? "md" : "sm"}
+				size={touch ? "default" : "sm"}
 				onClick={onCancel}
 				className={cn("self-start", touch && "min-h-11")}
 			>

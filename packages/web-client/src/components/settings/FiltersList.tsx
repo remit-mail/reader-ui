@@ -119,8 +119,13 @@ export function FiltersList({
 									{filter.name}
 								</span>
 								<Badge
-									tone={expired ? "neutral" : disabled ? "warning" : "positive"}
-									dot
+									variant={
+										expired
+											? "secondary"
+											: disabled
+												? "warning-light"
+												: "success-light"
+									}
 								>
 									{status}
 								</Badge>
@@ -182,12 +187,13 @@ export function FiltersList({
 						)}
 						<Button
 							variant="ghost"
-							size="sm"
-							icon={<Trash className="size-4 text-destructive" />}
+							size="icon-sm"
 							onClick={() => onDelete(filter.filterId)}
 							disabled={deletingFilterId === filter.filterId}
 							aria-label={`Delete filter ${filter.name}`}
-						/>
+						>
+							<Trash className="text-destructive" />
+						</Button>
 					</li>
 				);
 			})}

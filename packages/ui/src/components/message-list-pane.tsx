@@ -11,7 +11,6 @@ import {
 	type MessageListSelection,
 	type TouchSeed,
 } from "./app-shell-types.js";
-import { Button } from "./button.js";
 import { KeyboardHintBar } from "./keyboard-hint-bar.js";
 import {
 	MessageListEmpty,
@@ -27,6 +26,7 @@ import {
 } from "./message-row.js";
 import type { SwipePeek } from "./swipeable-row.js";
 import { TouchListBody } from "./touch-list.js";
+import { Button } from "./ui/button.js";
 
 const NO_SELECTION: ReadonlySet<string> = new Set();
 
@@ -248,12 +248,13 @@ export function MessageListPane({
 						{onOpenNav && (
 							<Button
 								variant="ghost"
-								size="sm"
-								icon={<Menu className="size-4" />}
+								size="icon-sm"
 								onClick={onOpenNav}
 								aria-label="Open folders"
 								className="-ml-1 shrink-0"
-							/>
+							>
+								<Menu />
+							</Button>
 						)}
 						<h1 className="min-w-0 flex-1 truncate text-dense font-semibold text-foreground">
 							{listTitle}

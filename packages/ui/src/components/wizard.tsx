@@ -2,9 +2,9 @@ import { type ReactNode, useId, useState } from "react";
 import { Check } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import type { ServerSecurity } from "../lib/server-security.js";
-import { Badge, type BadgeProps } from "./badge.js";
-import { Card } from "./card.js";
+import { Badge, type BadgeProps } from "./reui/badge.js";
 import { ServerSecuritySelect } from "./server-security-select.js";
+import { Card } from "./ui/card.js";
 import { Field, FieldLabel } from "./ui/field.js";
 import { Input } from "./ui/input.js";
 
@@ -96,7 +96,7 @@ export function WizardShell({
 					<StepRail steps={steps} activeStep={activeStep} />
 				</div>
 			)}
-			<Card raised className="flex w-full min-h-0 max-w-xl flex-col">
+			<Card className="w-full min-h-0 max-w-xl gap-0 py-0">
 				<div className="shrink-0 px-5 pt-5">
 					<h1 className="text-xl font-semibold text-foreground">{title}</h1>
 					{subtitle && (
@@ -203,7 +203,7 @@ export interface ServerFieldsProps {
 	/** "IMAP — incoming" / "SMTP — outgoing". */
 	legend: string;
 	/** Optional badge after the legend ("detected" / "preset"). */
-	badge?: { label: string; tone: BadgeProps["tone"] };
+	badge?: { label: string; variant: BadgeProps["variant"] };
 	host: string;
 	port: string;
 	security: ServerSecurity;
@@ -236,7 +236,7 @@ export function ServerFields({
 		<fieldset>
 			<legend className="flex items-center gap-2 text-dense font-semibold text-foreground">
 				{legend}
-				{badge && <Badge tone={badge.tone}>{badge.label}</Badge>}
+				{badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
 			</legend>
 			<div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_6rem_8rem] sm:gap-2">
 				<Field>

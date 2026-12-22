@@ -132,12 +132,13 @@ export function LabelsList({
 					/>
 					<Button
 						variant="ghost"
-						size="sm"
-						icon={<Trash className="size-4 text-destructive" />}
+						size="icon-sm"
 						onClick={() => onDelete(label)}
 						disabled={deletingLabelId === label.labelId}
 						aria-label={`Delete label ${label.name}`}
-					/>
+					>
+						<Trash className="text-destructive" />
+					</Button>
 				</li>
 			))}
 		</ul>

@@ -102,7 +102,6 @@ function NewLabel({ accountId }: { accountId: string }) {
 					/>
 				</Field>
 				<Button
-					variant="primary"
 					onClick={handleCreate}
 					disabled={isPending || name.trim() === ""}
 				>

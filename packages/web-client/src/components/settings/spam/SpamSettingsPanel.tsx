@@ -9,7 +9,7 @@ import type {
 	RemitImapThreadMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import {
-	buttonClassName,
+	buttonVariants,
 	cn,
 	FailureBanner,
 	formatErrorMessage,
@@ -500,7 +500,7 @@ function SendersSection() {
 							search={{ group: group.group }}
 							variant="inline"
 							className={cn(
-								buttonClassName({ variant: "secondary" }),
+								buttonVariants({ variant: "secondary" }),
 								"min-h-11 hover:no-underline",
 							)}
 							aria-label={`Manage ${group.title}`}

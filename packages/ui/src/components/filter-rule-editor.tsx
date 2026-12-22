@@ -1,6 +1,5 @@
 import { Fragment, type ReactNode, useId, useMemo, useState } from "react";
 import { type FolderTreeNode, folderPathSegments } from "../lib/folder-tree.js";
-import { Button } from "./button.js";
 import {
 	AddChipButton,
 	ClauseChip,
@@ -23,6 +22,7 @@ import {
 import { FolderTreePicker } from "./folder-tree-picker.js";
 import { LabelChip } from "./label-chip.js";
 import type { Suggestion } from "./suggest-combobox.js";
+import { Button } from "./ui/button.js";
 import { Field, FieldLabel } from "./ui/field.js";
 import { Input } from "./ui/input.js";
 import {
@@ -253,7 +253,6 @@ function MoveDestinationField({
 			</div>
 			{pending ? (
 				<Button
-					variant="primary"
 					onClick={() => {
 						onChangeMove?.(pending.id);
 						close();
@@ -405,7 +404,6 @@ function LabelDestinationField({
 					)}
 					<div className="flex gap-2">
 						<Button
-							variant="primary"
 							size="sm"
 							onClick={submit}
 							disabled={pending || name.trim() === ""}
@@ -611,7 +609,6 @@ export function FilterRuleEditor({
 					</p>
 				)}
 				<Button
-					variant="primary"
 					onClick={onCommit}
 					disabled={blockedReason !== undefined}
 					className="w-full"

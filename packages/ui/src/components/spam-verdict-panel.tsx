@@ -9,7 +9,6 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import type { ReactElement, ReactNode } from "react";
 import { cn } from "../lib/cn.js";
-import { Button } from "./button.js";
 import { IntelligenceSection } from "./intelligence-section.js";
 import type { LabelChipData } from "./label-chip.js";
 import {
@@ -28,6 +27,7 @@ import {
 	UNKNOWN_REASON_SENTENCE,
 } from "./spam-copy.js";
 import { SpamRowMarker } from "./spam-row-marker.js";
+import { Button } from "./ui/button.js";
 
 export const SPAM_CHECK_HEADING_ID = "spam-check-heading";
 
@@ -257,7 +257,7 @@ function ScreenedOutVerdict({
 				<p className="text-muted-foreground">
 					Remit sent their mail to Spam without checking it.
 				</p>
-				<Button variant="secondary" size="md" onClick={onNotSpam}>
+				<Button variant="secondary" onClick={onNotSpam}>
 					Not spam
 				</Button>
 			</Section>

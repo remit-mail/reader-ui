@@ -4,7 +4,7 @@ import {
 	languageLabel,
 	primaryLanguageSubtag,
 } from "../lib/compose-language.js";
-import { Button } from "./button.js";
+import { Button } from "./ui/button.js";
 import {
 	Select,
 	SelectContent,
@@ -65,24 +65,25 @@ export const ComposeLanguageSetting = ({
 							<Button
 								variant="ghost"
 								size="sm"
-								icon={<Star className="size-3.5" />}
 								disabled={busy}
 								aria-label={`Write new messages in ${languageLabel(tag)} by default`}
 								onClick={() =>
 									onChange([tag, ...value.filter((other) => other !== tag)])
 								}
 							>
+								<Star />
 								Default
 							</Button>
 						)}
 						<Button
 							variant="ghost"
-							size="sm"
-							icon={<X className="size-3.5" />}
+							size="icon-sm"
 							disabled={busy || value.length === 1}
 							aria-label={`Remove ${languageLabel(tag)}`}
 							onClick={() => onChange(value.filter((other) => other !== tag))}
-						/>
+						>
+							<X />
+						</Button>
 					</li>
 				))}
 			</ul>

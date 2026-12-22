@@ -512,12 +512,7 @@ export const AccountFormPanel = ({
 					<Button type="button" variant="secondary" onClick={onClose}>
 						Cancel
 					</Button>
-					<Button
-						type="submit"
-						form="account-form"
-						variant="primary"
-						disabled={isSaving}
-					>
+					<Button type="submit" form="account-form" disabled={isSaving}>
 						{isSaving ? "Saving..." : "Save Account"}
 					</Button>
 				</>
@@ -663,12 +658,10 @@ export const AccountFormPanel = ({
 							onClick={handleTestImap}
 							disabled={testMutation.isPending}
 							className="w-full"
-							icon={
-								testMutation.isPending ? (
-									<LoaderCircle className="size-4 animate-spin" />
-								) : undefined
-							}
 						>
+							{testMutation.isPending && (
+								<LoaderCircle className="size-4 animate-spin" />
+							)}
 							{testMutation.isPending ? "Testing..." : "Test IMAP Connection"}
 						</Button>
 						{testMutation.data && (
@@ -777,12 +770,10 @@ export const AccountFormPanel = ({
 							onClick={handleTestSmtp}
 							disabled={testMutation.isPending || !form.watch("smtpHost")}
 							className="w-full"
-							icon={
-								testMutation.isPending ? (
-									<LoaderCircle className="size-4 animate-spin" />
-								) : undefined
-							}
 						>
+							{testMutation.isPending && (
+								<LoaderCircle className="size-4 animate-spin" />
+							)}
 							{testMutation.isPending ? "Testing..." : "Test SMTP Connection"}
 						</Button>
 						{testMutation.data?.smtpSuccess !== undefined && (

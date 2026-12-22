@@ -1,4 +1,4 @@
-import { Card, CardBody } from "@remit/ui";
+import { Card, CardContent } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, within } from "storybook/test";
 import { CalendarSubscriptionStatus } from "./CalendarSubscriptionStatus";
@@ -15,9 +15,9 @@ const meta: Meta<typeof CalendarSubscriptionStatus> = {
 	decorators: [
 		(Story) => (
 			<Card className="max-w-xl">
-				<CardBody>
+				<CardContent>
 					<Story />
-				</CardBody>
+				</CardContent>
 			</Card>
 		),
 	],

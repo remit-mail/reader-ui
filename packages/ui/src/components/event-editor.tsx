@@ -4,9 +4,9 @@ import { addDays, daysFrom } from "../lib/agenda-time.js";
 import { calendarColorClasses } from "../lib/calendar-color.js";
 import { cn } from "../lib/cn.js";
 import { NO_REPEAT, repeatChoices } from "../lib/recurrence.js";
-import { Button } from "./button.js";
 import { CalendarGuestsField } from "./calendar-guests.js";
 import type { CalendarDescriptor, EventDraft } from "./calendar-types.js";
+import { Button } from "./ui/button.js";
 import { Checkbox } from "./ui/checkbox.js";
 import { Input } from "./ui/input.js";
 import { Label } from "./ui/label.js";
@@ -389,8 +389,7 @@ export function EventEditor({
 	const actions = (
 		<div className={cn("flex items-center gap-2", roomy ? "pt-2" : "pt-1")}>
 			<Button
-				variant="primary"
-				size={touch || roomy ? "md" : "sm"}
+				size={touch || roomy ? "default" : "sm"}
 				onClick={onSave}
 				disabled={endsBeforeStart(draft)}
 				className={touch ? "min-h-11 flex-1" : ""}
@@ -399,7 +398,7 @@ export function EventEditor({
 			</Button>
 			<Button
 				variant="ghost"
-				size={touch || roomy ? "md" : "sm"}
+				size={touch || roomy ? "default" : "sm"}
 				onClick={onCancel}
 				className={touch ? "min-h-11" : ""}
 			>
@@ -408,7 +407,7 @@ export function EventEditor({
 			{onDelete && (
 				<Button
 					variant="ghost"
-					size={touch || roomy ? "md" : "sm"}
+					size={touch || roomy ? "default" : "sm"}
 					onClick={onDelete}
 					className={cn("ml-auto text-destructive", touch && "min-h-11")}
 				>

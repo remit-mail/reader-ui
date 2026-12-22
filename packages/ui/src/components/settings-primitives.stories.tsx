@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
-import { Button } from "./button.js";
 import { DangerZoneSection } from "./danger-zone-section.js";
 import { SenderGroupSwitch } from "./sender-group-switch.js";
+import { Button } from "./ui/button.js";
 
 const meta: Meta = {
 	title: "Layout/Settings layout",
@@ -37,7 +37,7 @@ export const DangerZone: Story = {
 				title="Delete your Remit account"
 				description="Disconnects every account and erases Remit's copy of your mail, insights and preferences. Your mail at the providers is untouched."
 				action={
-					<Button variant="danger" size="sm">
+					<Button variant="destructive" size="sm">
 						Delete your Remit account
 					</Button>
 				}

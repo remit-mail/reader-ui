@@ -1,14 +1,11 @@
 import { type ReactNode, useState } from "react";
 import {
 	categoryLabels,
-	categoryTone,
+	categoryVariant,
 	type ThreadCategory,
 } from "../category-presentation.js";
 import { BellOff, MailCheck, ShieldX, Sparkles, Star, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Avatar } from "./avatar.js";
-import { Badge } from "./badge.js";
-import { Button } from "./button.js";
 import {
 	IntelligenceCalendar,
 	type IntelligenceCalendarActions,
@@ -16,6 +13,9 @@ import {
 } from "./intelligence-calendar.js";
 import { Placement, type PlacementIntel } from "./intelligence-placement.js";
 import { IntelligenceSection } from "./intelligence-section.js";
+import { Badge, type BadgeProps } from "./reui/badge.js";
+import { SenderAvatar } from "./sender-avatar.js";
+import { Button } from "./ui/button.js";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs.js";
 
 /* ------------------------------------------------------------------ */
@@ -161,11 +161,11 @@ export interface IntelligencePanelProps {
 
 const trustLabel: Record<
 	SenderTrustLevel,
-	{ label: string; tone: "neutral" | "positive" | "accent" }
+	{ label: string; variant: BadgeProps["variant"] }
 > = {
-	unknown: { label: "Unknown sender", tone: "neutral" },
-	wellknown: { label: "Known sender", tone: "positive" },
-	vip: { label: "VIP", tone: "accent" },
+	unknown: { label: "Unknown sender", variant: "secondary" },
+	wellknown: { label: "Known sender", variant: "success-light" },
+	vip: { label: "VIP", variant: "info-light" },
 };
 
 function SenderCard({ sender }: { sender: SenderIntel }) {
@@ -182,7 +182,7 @@ function SenderCard({ sender }: { sender: SenderIntel }) {
 	return (
 		<div>
 			<div className="flex items-center gap-3">
-				<Avatar name={sender.name} email={sender.email} size="md" />
+				<SenderAvatar name={sender.name} />
 				<div className="min-w-0">
 					<div className="truncate text-dense font-semibold text-foreground">
 						{sender.name}
@@ -192,13 +192,11 @@ function SenderCard({ sender }: { sender: SenderIntel }) {
 			</div>
 			<div className="mt-2 flex items-center gap-2">
 				{sender.addressUnverified ? (
-					<Badge tone="danger" dot>
+					<Badge variant="destructive-light">
 						Address couldn't be verified
 					</Badge>
 				) : (
-					<Badge tone={trust.tone} dot>
-						{trust.label}
-					</Badge>
+					<Badge variant={trust.variant}>{trust.label}</Badge>
 				)}
 			</div>
 			<p className="mt-2 text-xs text-muted-foreground">
@@ -290,11 +288,12 @@ export function IntelligencePanel({
 				{!hideCloseButton && (
 					<Button
 						variant="ghost"
-						size="sm"
-						icon={<X className="size-3.5" />}
+						size="icon-sm"
 						onClick={onClose}
 						aria-label="Collapse intelligence sidebar"
-					/>
+					>
+						<X />
+					</Button>
 				)}
 			</header>
 
@@ -337,7 +336,7 @@ export function IntelligencePanel({
 
 					<IntelligenceSection label="Category">
 						<div className="flex items-center gap-2">
-							<Badge tone={categoryTone[category.value]}>
+							<Badge variant={categoryVariant[category.value]}>
 								{categoryLabels[category.value]}
 							</Badge>
 							{category.overridden && (

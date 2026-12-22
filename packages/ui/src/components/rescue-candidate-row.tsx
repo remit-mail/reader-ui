@@ -1,7 +1,7 @@
 import { ShieldCheck } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Avatar } from "./avatar.js";
-import { Badge } from "./badge.js";
+import { Badge } from "./reui/badge.js";
+import { SenderAvatar } from "./sender-avatar.js";
 import {
 	type SenderTrust,
 	SenderTrustIndicator,
@@ -71,9 +71,7 @@ export function RescueCandidateRow({
 				aria-label={`${selected ? "Deselect" : "Select"} ${hideSender ? subject : `message from ${senderName}`}`}
 			/>
 
-			{!hideSender && (
-				<Avatar name={senderName} email={senderAddress} size="sm" />
-			)}
+			{!hideSender && <SenderAvatar name={senderName} />}
 
 			<span className="min-w-0 flex-1">
 				{!hideSender && (
@@ -93,7 +91,7 @@ export function RescueCandidateRow({
 				<span className="block line-clamp-1 text-xs text-faint">{snippet}</span>
 				{!hideSender && (
 					<span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-						<Badge tone="positive">
+						<Badge variant="success-light">
 							<ShieldCheck className="size-3" aria-hidden />
 							{trustReason}
 						</Badge>
