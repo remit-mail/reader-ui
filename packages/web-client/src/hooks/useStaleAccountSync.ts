@@ -91,6 +91,9 @@ export const POLL_CONCURRENCY = 5;
  */
 const polledAccountIds = new Set<string>();
 
+/** Accounts whose sync request is still open, whichever screen sent it. */
+const inFlight = new Set<string>();
+
 /**
  * Pure predicate: has at least one full poll interval elapsed since the last
  * poll? Shared by the recurring timer and the visibility-regain catch-up
@@ -117,6 +120,7 @@ export const selectPollableAccountIds = (
  */
 export const __resetStaleAccountSyncGuard = (): void => {
 	polledAccountIds.clear();
+	inFlight.clear();
 };
 export const __peekStaleAccountSyncGuard = (): ReadonlySet<string> =>
 	polledAccountIds;
@@ -134,6 +138,43 @@ export const handleBackgroundSyncFailure = (
 };
 
 /**
+ * The one way a screen sends its background syncs. A request belongs to the app
+ * session and not to the screen that sent it: leaving the screen lets it finish,
+ * and the next screen does not repeat it. `sessionFetch` ends it at sign-out.
+ */
+const requestSyncs = (
+	accountIds: string[],
+	onFailure: (accountId: string, error: unknown) => void,
+	onRequested?: (accountId: string, requestedAt: number) => void,
+): void => {
+	const ids = selectPollableAccountIds(accountIds, inFlight);
+	for (const accountId of ids) {
+		inFlight.add(accountId);
+		polledAccountIds.add(accountId);
+	}
+	void pMap(
+		ids,
+		async (accountId) => {
+			const result = await syncOperationsTriggerSync({
+				path: { accountId },
+				throwOnError: true,
+			})
+				.finally(() => inFlight.delete(accountId))
+				.catch((error: unknown) => {
+					if (!isAbortError(error)) onFailure(accountId, error);
+				});
+			if (result) onRequested?.(accountId, result.data.requestedAt);
+		},
+		{ concurrency: POLL_CONCURRENCY },
+	);
+};
+
+const unpolledAccountIds = (accounts: RemitImapAccountResponse[]): string[] =>
+	accounts
+		.map((a) => a.accountId)
+		.filter((accountId) => !polledAccountIds.has(accountId));
+
+/**
  * The app's opening sync for a screen that keeps no poll of its own. The mail
  * layout retries an account whose request failed here.
  */
@@ -141,16 +182,8 @@ export const useOpeningSync = (
 	accounts: RemitImapAccountResponse[] | undefined,
 ): void => {
 	useEffect(() => {
-		for (const { accountId } of accounts ?? []) {
-			if (polledAccountIds.has(accountId)) continue;
-			polledAccountIds.add(accountId);
-			void syncOperationsTriggerSync({
-				path: { accountId },
-				throwOnError: true,
-			}).catch((error: unknown) =>
-				handleBackgroundSyncFailure(accountId, error),
-			);
-		}
+		if (!accounts || !navigator.onLine) return;
+		requestSyncs(unpolledAccountIds(accounts), handleBackgroundSyncFailure);
 	}, [accounts]);
 };
 
@@ -175,7 +208,6 @@ export const useStaleAccountSync = (
 	const stableKey = accounts.map((a) => a.accountId).join(",");
 	const onFailure = useCallback(
 		(accountId: string, error: unknown) => {
-			if (isAbortError(error)) return;
 			handleBackgroundSyncFailure(accountId, error);
 			const email = accountsRef.current.find(
 				(account) => account.accountId === accountId,
@@ -195,41 +227,15 @@ export const useStaleAccountSync = (
 	useEffect(() => {
 		let lastPollAt = Date.now();
 		let timeoutId: ReturnType<typeof setTimeout> | undefined;
-		const inFlight = new Set<string>();
-		const controller = new AbortController();
-		const { signal } = controller;
 		const runPoll = (accountIds: string[]) => {
-			if (signal.aborted || !navigator.onLine) return;
+			if (!navigator.onLine) return;
 			lastPollAt = Date.now();
-			const ids = selectPollableAccountIds(accountIds, inFlight);
-			if (ids.length === 0) return;
-			for (const accountId of ids) inFlight.add(accountId);
-			void pMap(
-				ids,
-				async (accountId) => {
-					if (signal.aborted) return;
-					polledAccountIds.add(accountId);
-					const result = await syncOperationsTriggerSync({
-						path: { accountId },
-						throwOnError: true,
-						signal,
-					})
-						.finally(() => inFlight.delete(accountId))
-						.catch((error: unknown) => {
-							if (!signal.aborted) onFailure(accountId, error);
-						});
-					if (!result || signal.aborted) return;
-					tracker.noteRequested(accountId, result.data.requestedAt);
-				},
-				{ concurrency: POLL_CONCURRENCY },
+			requestSyncs(accountIds, onFailure, (accountId, requestedAt) =>
+				tracker.noteRequested(accountId, requestedAt),
 			);
 		};
 
-		runPoll(
-			accountsRef.current
-				.map((a) => a.accountId)
-				.filter((id) => !polledAccountIds.has(id)),
-		);
+		runPoll(unpolledAccountIds(accountsRef.current));
 
 		const poll = () => {
 			runPoll(accountsRef.current.map((a) => a.accountId));
@@ -254,7 +260,7 @@ export const useStaleAccountSync = (
 		// and came back after the window lapsed is not due against a longer
 		// ambient interval, and used to stop polling for good (#1031).
 		const resumeVisible = () => {
-			if (signal.aborted || document.visibilityState !== "visible") return;
+			if (document.visibilityState !== "visible") return;
 			if (timeoutId !== undefined) clearTimeout(timeoutId);
 			const now = Date.now();
 			const intervalMs = currentPollIntervalMs(now);
@@ -285,7 +291,6 @@ export const useStaleAccountSync = (
 		const unsubscribeHotWindow = subscribeHotSyncWindow(handleHotWindow);
 
 		return () => {
-			controller.abort();
 			if (timeoutId !== undefined) clearTimeout(timeoutId);
 			document.removeEventListener("visibilitychange", resumeVisible);
 			window.removeEventListener("online", poll);
