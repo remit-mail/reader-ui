@@ -3,6 +3,8 @@
  * Trash. The server erases a `permanent` message in whichever folder it is, so
  * the flag goes out for the rows in Trash and for no others.
  */
+
+import "../../test-support/client-router";
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { configOperationsGetConfigQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
@@ -32,8 +34,6 @@ import {
 	type SelectionWizardHostProps,
 } from "./SelectionWizardHost";
 
-(globalThis as { self?: typeof globalThis }).self ??= globalThis;
-
 const INBOX = "mbx-inbox";
 const TRASH = "mbx-trash";
 const ARCHIVE = "mbx-archive";
@@ -43,14 +43,8 @@ const OTHER_TRASH = "mbx-trash-2";
 
 let dom: DomHarness | undefined;
 let http: HttpMock | undefined;
-/**
- * The router runs in server mode under Node and does not render on a navigation,
- * so a routed surface is rendered again before the next control is looked for.
- */
-let renderAgain = () => {};
 
 afterEach(() => {
-	renderAgain = () => {};
 	dom?.close();
 	dom = undefined;
 	http?.restore();
@@ -132,10 +126,7 @@ const press = async (mounted: DomHarness, label: string): Promise<void> => {
 		mounted
 			.queryAll("button")
 			.find((button) => button.textContent?.trim() === label);
-	await mounted.waitFor(() => {
-		act(renderAgain);
-		return find() !== undefined;
-	}, `a "${label}" button`);
+	await mounted.waitFor(() => find() !== undefined, `a "${label}" button`);
 	const button = find();
 	assert.ok(button);
 	mounted.click(button);
@@ -264,17 +255,14 @@ const mountWizard = async (
 		getParentRoute: () => root,
 		path: "/mail",
 		validateSearch: (search: Record<string, unknown>) => search,
-		component: () => {
-			const [, setRenders] = useState(0);
-			renderAgain = () => setRenders((renders) => renders + 1);
-			return createElement(SelectionWizardHost, {
+		component: () =>
+			createElement(SelectionWizardHost, {
 				verb: "delete",
 				accountId: ACCOUNT,
 				mailboxId: TRASH,
 				onFinished: () => {},
 				...useProps(),
-			});
-		},
+			}),
 	});
 	const router = createRouter({
 		routeTree: root.addChildren([mail]),

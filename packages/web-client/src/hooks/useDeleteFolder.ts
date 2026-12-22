@@ -11,7 +11,6 @@ import {
 } from "@remit/api-http-client/sdk.gen.ts";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
-import { isUnknownQueryRefusal } from "../lib/api";
 import {
 	advanceMove,
 	beginMove,
@@ -167,28 +166,18 @@ export function useDeleteFolder({
 		[accountId, mailboxId, settleDelete],
 	);
 
-	/**
-	 * Delete the folder and the mail in it, which the user has confirmed. A server
-	 * that does not know `permanent` refuses the field, and deletes the mail with
-	 * the folder when it is left out.
-	 */
-	const deleteWithMail = useCallback(() => {
-		const path = { accountId, mailboxId };
-		return settleDelete(
-			mailboxDetailOperationsDeleteMailbox({
-				path,
-				// @ts-expect-error The pinned API client predates this field.
-				query: { permanent: true },
-				throwOnError: true,
-			}).catch((error: unknown) => {
-				if (!isUnknownQueryRefusal(error)) throw error;
-				return mailboxDetailOperationsDeleteMailbox({
-					path,
+	/** Delete the folder and the mail in it, which the user has confirmed. */
+	const deleteWithMail = useCallback(
+		() =>
+			settleDelete(
+				mailboxDetailOperationsDeleteMailbox({
+					path: { accountId, mailboxId },
+					query: { permanent: true },
 					throwOnError: true,
-				});
-			}),
-		);
-	}, [accountId, mailboxId, settleDelete]);
+				}),
+			),
+		[accountId, mailboxId, settleDelete],
+	);
 
 	const remainingCount = useCallback(
 		(): Promise<number> =>
