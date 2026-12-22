@@ -45,8 +45,9 @@ export function SwipeableRow({
       setOffset(active ? x : Math.abs(x) > ACTION_PX / 2 ? Math.sign(x) * ACTION_PX : 0)
       return memo
     },
-    // Without pointer capture, a tap still clicks the button under the finger.
-    { axis: "x", filterTaps: true, pointer: { capture: false } }
+    // Without pointer capture, a tap still clicks the button under the finger. The arrow
+    // keys belong to the list.
+    { axis: "x", filterTaps: true, pointer: { capture: false, keys: false } }
   )
 
   const action = offset > 0 ? leading : offset < 0 ? trailing : undefined

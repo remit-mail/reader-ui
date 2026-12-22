@@ -3,9 +3,10 @@
 import { type HTMLAttributes, useEffect, useRef } from "react"
 
 // How long a press lasts before it counts as a long press, and how far the finger may
-// drift meanwhile, so a scroll or a swipe never starts one.
+// drift meanwhile, so a swipe never starts one. A finger that holds still still drifts
+// more than 10px. A scroll needs no limit: the browser takes the pointer.
 const PRESS_MS = 500
-const SLOP_PX = 10
+const SLOP_PX = 36
 
 // A long press on an element, such as a list row, to start selection mode. The click
 // that ends a long press is swallowed, so the row does not also open.
