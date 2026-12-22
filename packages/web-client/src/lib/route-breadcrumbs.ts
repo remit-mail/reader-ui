@@ -6,9 +6,8 @@
  *
  * PRIVACY — like request breadcrumbs, this is METADATA ONLY and the tracker is
  * public. A route entry is the resolved PATHNAME and a timestamp. The query
- * string is dropped: a search route's `?q=` carries the user's query text.
- * Opaque path ids (a message id in the path) are acceptable — they already
- * appear in the report's URL section.
+ * string is dropped: a search route's `?q=` carries the user's query text. The
+ * path keeps its ids here; the report takes them out (`report-redaction.ts`).
  */
 
 export interface RouteBreadcrumb {

@@ -119,7 +119,9 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				const text = `Couldn't save "${task.summary}": ${outcome.message}`;
 				setTaskFailure({
 					text,
-					reportHref: calendarEventReportHref(text),
+					reportHref: calendarEventReportHref(
+						`Couldn't save a task: ${outcome.message}`,
+					),
 					onRetry: () => toggle(calendarTaskId),
 				});
 			});

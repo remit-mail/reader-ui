@@ -2,6 +2,7 @@ import type { QuarantineReportSections } from "@remit/ui";
 import { getRuntimeConfig } from "../runtime-config";
 import { APP_BUILD_TIME, APP_SHORT_SHA, GITHUB_COMMIT_URL } from "./app-info";
 import { getRecentErrors } from "./console-errors";
+import { redactAddress, redactText } from "./report-redaction";
 import {
 	getFailingRequest,
 	getRecentRequests,
@@ -86,6 +87,20 @@ export function buildBugReportContext(seed?: BugReportSeed): BugReportContext {
 		syncWarning: seed?.syncWarning,
 		title: seed?.title,
 	};
+}
+
+/**
+ * The report is public, so every string in it is redacted here, whoever built
+ * the context and whichever field it is in. It runs before the stack is cut to
+ * fit, because half an email address no longer reads as one. The commit URL is
+ * a build constant whose SHA would read as an id.
+ */
+function redactContext(ctx: BugReportContext): BugReportContext {
+	return JSON.parse(JSON.stringify(ctx), (field, value) => {
+		if (typeof value !== "string" || field === "appCommitUrl") return value;
+		if (field === "href" || field === "path") return redactAddress(value);
+		return redactText(value);
+	});
 }
 
 function fencedBlock(content: string): string {
@@ -245,10 +260,11 @@ function issueUrl(ctx: BugReportContext, overrides?: BodyOverrides): string {
 /**
  * The full, untruncated report — every field including the complete stacktrace
  * and component stack. Backs the overlay's "Copy full details" action so
- * nothing is lost when the URL-bound report has to truncate the stack.
+ * nothing is lost when the URL-bound report has to truncate the stack. It is
+ * redacted like the link, because it is pasted into the same public issue.
  */
 export function buildBugReportDetails(ctx: BugReportContext): string {
-	return buildIssueBody(ctx);
+	return buildIssueBody(redactContext(ctx));
 }
 
 /**
@@ -263,7 +279,8 @@ export function buildBugReportDetails(ctx: BugReportContext): string {
  * The disclaimer is appended by the builder rather than carried in the
  * truncated text, so a truncated report still states what was withheld.
  */
-export function buildGitHubIssueUrl(ctx: BugReportContext): string {
+export function buildGitHubIssueUrl(context: BugReportContext): string {
+	const ctx = redactContext(context);
 	const full = issueUrl(ctx);
 	if (full.length <= MAX_ISSUE_URL_LENGTH) return full;
 

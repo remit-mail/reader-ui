@@ -220,7 +220,7 @@ describe("buildGitHubIssueUrl — request breadcrumbs", () => {
 	it("renders a table of recent API requests", () => {
 		const decoded = decode(buildGitHubIssueUrl({ ...baseCtx, requests }));
 		assert.ok(decoded.includes("## Recent API requests"));
-		assert.ok(decoded.includes("/api/messages/abc-123/move"));
+		assert.ok(decoded.includes("/api/messages/{id}/move"));
 		assert.ok(
 			decoded.includes("corr-fail"),
 			"Expected the correlation id in the table",
@@ -239,7 +239,7 @@ describe("buildGitHubIssueUrl — request breadcrumbs", () => {
 			buildGitHubIssueUrl({ ...baseCtx, requests, failingRequest }),
 		);
 		assert.ok(decoded.includes("## Failing request"));
-		assert.ok(decoded.includes("**Endpoint**: `/api/messages/abc-123/move`"));
+		assert.ok(decoded.includes("**Endpoint**: `/api/messages/{id}/move`"));
 		assert.ok(decoded.includes("**Method**: POST"));
 		assert.ok(decoded.includes("**Status**: 500"));
 		assert.ok(decoded.includes("**Correlation id**: corr-fail"));
@@ -262,7 +262,7 @@ describe("buildGitHubIssueUrl — request breadcrumbs", () => {
 		// A breadcrumb path is redacted at capture (request-breadcrumbs.ts), so
 		// even if the fetch layer saw a `?q=` search or a request body, the
 		// assembled requests table carries neither. Scope the check to that
-		// section — the `## URL` section legitimately keeps the full href.
+		// section — the `## URL` section keeps the names of the query's fields.
 		const requestsWithQueryShaped: RequestBreadcrumb[] = [
 			{
 				method: "POST",
@@ -298,7 +298,7 @@ describe("buildGitHubIssueUrl — navigation trail", () => {
 		const decoded = decode(buildGitHubIssueUrl({ ...baseCtx, routes }));
 		assert.ok(decoded.includes("## Navigation trail"));
 		assert.ok(decoded.includes("/mail/inbox"));
-		assert.ok(decoded.includes("/mail/message/abc-123"));
+		assert.ok(decoded.includes("/mail/message/{id}"));
 	});
 
 	it("still emits the Steps to reproduce template", () => {
@@ -483,5 +483,65 @@ describe("buildGitHubIssueUrl for a sync warning", () => {
 		assert.ok(decoded.includes("**Attempts**: 7"));
 		assert.ok(decoded.includes("abcdef1"));
 		assert.ok(!decoded.includes("Tax return 2026"));
+	});
+});
+
+describe("private content in a report", () => {
+	const accountId = "0a1b2c3d4e5f6g7h8i9j0k1l2";
+	const correlationId = "2f1c7a52-6a0e-4c1b-9d55-0c8b7e1f4a63";
+	const failedSync: BugReportContext = {
+		...baseCtx,
+		href: `https://app.example.com/mail/${accountId}?q=alice%40example.com`,
+		title: "Bug: Couldn't sync alice@example.com",
+		errorMessage:
+			"Couldn't sync alice@example.com — Login failed for alice@example.com",
+		stack:
+			"ApiError: Login failed for alice@example.com\n    at sync (https://app.example.com/assets/index-Bx12Zq9.js:4:211)",
+		recentErrors: ["ApiError: Login failed for alice%40example.com"],
+		requests: [
+			{
+				method: "DELETE",
+				path: "/api/people/invites/alice%40example.com",
+				status: 502,
+				durationMs: 90,
+				correlationId,
+				timestamp: "2024-06-12T08:00:01.000Z",
+			},
+		],
+		routes: [
+			{ path: `/mail/${accountId}`, timestamp: "2024-06-12T07:59:58.000Z" },
+		],
+	};
+	const link = new URL(buildGitHubIssueUrl(failedSync)).searchParams;
+	const reports = {
+		title: link.get("title") ?? "",
+		body: link.get("body") ?? "",
+		details: buildBugReportDetails(failedSync),
+	};
+
+	it("leaves the address and the ids out of a failed sync report", () => {
+		assert.equal(reports.title, "Bug: Couldn't sync {email}");
+		for (const text of Object.values(reports)) {
+			assert.doesNotMatch(text, /alice/);
+			assert.ok(!text.includes(accountId));
+		}
+	});
+
+	it("keeps what finds the bug", () => {
+		for (const text of [reports.body, reports.details]) {
+			assert.ok(text.includes("https://app.example.com/mail/{id}?q={value}"));
+			assert.ok(text.includes("/assets/index-Bx12Zq9.js:4:211"));
+			assert.ok(text.includes("| `/api/people/invites/{id}` | 502 |"));
+			assert.ok(text.includes(correlationId));
+		}
+	});
+
+	it("leaves no half address where the stack is cut", () => {
+		const url = buildGitHubIssueUrl({
+			...baseCtx,
+			stack: "alice@example.com\n".repeat(2000),
+		});
+		assert.ok(decode(url).includes("truncated"));
+		assert.doesNotMatch(decode(url), /alice/);
 	});
 });
