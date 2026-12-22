@@ -389,8 +389,6 @@ function SelectionWizardSession({
 	const confirmedRows = useRef<readonly BulkActionTarget[] | undefined>(
 		undefined,
 	);
-	const liveSelection = useRef(selection);
-	liveSelection.current = selection;
 	const queryClient = useQueryClient();
 	const { confirmDelete } = useDeleteConfirm();
 
@@ -727,13 +725,15 @@ function SelectionWizardSession({
 			action.kind === "delete"
 				? {
 						kind: "delete",
-						permanent:
+						erasedFrom:
 							confirmedRows.current !== undefined &&
 							mailboxId !== undefined &&
 							isInConfirmedTrash(
 								{ accountId, mailboxId },
 								readTrashByAccount(queryClient),
-							),
+							)
+								? mailboxId
+								: undefined,
 					}
 				: action,
 			claimEnding,
@@ -846,13 +846,10 @@ function SelectionWizardSession({
 				targets: selection,
 				count: escalated?.total ?? selection.length,
 				onConfirm: () => {
-					// The dialog asked about these rows where they were. A row another
-					// client has moved since is left out, and none is added.
-					const placedNow = new Map(
-						liveSelection.current.map((row) => [row.id, row.mailboxId]),
-					);
+					// The rows as the dialog asked about them, not as the list holds
+					// them by now. The server refuses the ones that have moved since.
 					confirmedRows.current = markErased(
-						selection.filter((row) => placedNow.get(row.id) === row.mailboxId),
+						selection,
 						readTrashByAccount(queryClient),
 					);
 					send();

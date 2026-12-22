@@ -320,7 +320,8 @@ export const isInConfirmedTrash = (
 
 /**
  * `targets` once the user confirmed a permanent delete: the rows inside Trash
- * are marked to be erased, and any other row still moves to Trash.
+ * are marked to be erased, and any other row still moves to Trash. The server
+ * does either only while the row is in the folder it names.
  */
 export const markErased = <T extends DeleteTarget>(
 	targets: readonly T[],
