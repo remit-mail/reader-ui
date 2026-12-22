@@ -1,7 +1,6 @@
 import {
 	configOperationsGetConfigOptions,
 	configOperationsGetConfigQueryKey,
-	mailboxOperationsListMailboxesOptions,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { folderRoleOperationsAppointFolderRole } from "@remit/api-http-client/sdk.gen.ts";
 import type {
@@ -21,6 +20,7 @@ import {
 	NAV_ROLE_TO_CANONICAL,
 	toRoleAppointments,
 } from "../../lib/folder-roles";
+import { sidebarOptions } from "../../lib/sidebar";
 import { SPECIAL_FOLDER_ROLES } from "../../lib/special-folders";
 import { isMailboxNotSettledRefusal } from "../ui/folder-role-refusal";
 
@@ -43,30 +43,34 @@ export function SpecialFolderConfirmation({
 		...configOperationsGetConfigOptions(),
 		refetchOnMount: "always",
 	});
-	const mailboxes = useQuery({
-		...mailboxOperationsListMailboxesOptions({ path: { accountId } }),
+	const sidebar = useQuery({
+		...sidebarOptions(),
 		refetchOnMount: "always",
 	});
 	const account = config.data?.accounts.find(
 		(one) => one.accountId === accountId,
 	);
-	if (config.isError || mailboxes.isError) {
+	if (config.isError || sidebar.isError) {
 		return (
 			<div className="space-y-3">
 				<ErrorState
 					variant="inline"
 					title="Couldn't load special folders"
-					error={config.error ?? mailboxes.error}
+					error={config.error ?? sidebar.error}
 					onRetry={() => {
 						void config.refetch();
-						void mailboxes.refetch();
+						void sidebar.refetch();
 					}}
 				/>
 				<Button onClick={onCancel}>{cancelLabel}</Button>
 			</div>
 		);
 	}
-	if (!config.isFetchedAfterMount || !mailboxes.isFetchedAfterMount)
+	if (
+		!config.isFetchedAfterMount ||
+		!sidebar.isFetchedAfterMount ||
+		!sidebar.data
+	)
 		return <p role="status">Loading special folders…</p>;
 	if (!account)
 		return (
@@ -78,7 +82,9 @@ export function SpecialFolderConfirmation({
 	return (
 		<SpecialFolderChoices
 			account={account}
-			mailboxes={mailboxes.data?.items ?? []}
+			mailboxes={sidebar.data.folders.filter(
+				(folder) => folder.accountId === accountId,
+			)}
 			onComplete={onComplete}
 			onCancel={onCancel}
 			cancelLabel={cancelLabel}

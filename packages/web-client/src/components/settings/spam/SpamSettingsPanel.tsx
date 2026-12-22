@@ -1,6 +1,5 @@
 import {
 	classificationStatsOperationsGetClassificationStatsOptions,
-	configOperationsGetConfigOptions,
 	userSettingsOperationsGetUserSettingsOptions,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { unifiedThreadOperationsListAllThreads } from "@remit/api-http-client/sdk.gen.ts";
@@ -24,7 +23,7 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useId, useState } from "react";
 import { useSaveClassification } from "../../../hooks/useClassificationSettings";
 import { useJunkMailboxIds } from "../../../hooks/useJunkMailboxIds";
-import { useLabelList } from "../../../hooks/useLabels";
+import { useSidebar } from "../../../hooks/useSidebar";
 import { formatEmailDate } from "../../../lib/format";
 import {
 	flaggedVerdict,
@@ -184,13 +183,9 @@ const latestOf = async (
 
 function LatestSection() {
 	const junkMailboxIds = useJunkMailboxIds();
-	const config = useQuery({
-		...configOperationsGetConfigOptions(),
-		staleTime: Infinity,
-	});
-	const labelList = useLabelList(config.data?.accounts[0]?.accountId);
-	const spamLabel = labelList.labels.find((label) => label.name === "Spam");
-	const phishingLabel = labelList.labels.find(
+	const sidebar = useSidebar();
+	const spamLabel = sidebar.labels.find((label) => label.name === "Spam");
+	const phishingLabel = sidebar.labels.find(
 		(label) => label.name === "Phishing",
 	);
 	const labelIds = [spamLabel, phishingLabel].flatMap((label) =>
@@ -206,7 +201,7 @@ function LatestSection() {
 				)
 				.sort((a, b) => b.sentDate - a.sentDate)
 				.slice(0, LATEST_COUNT),
-		enabled: labelList.isSuccess,
+		enabled: !sidebar.isPending && !sidebar.isError,
 	});
 	const skeleton = (
 		<div className="space-y-2">
@@ -216,13 +211,11 @@ function LatestSection() {
 		</div>
 	);
 
-	const failure = config.isError
-		? { error: config.error, retry: () => void config.refetch() }
-		: labelList.isError
-			? { error: labelList.error, retry: () => void labelList.refetch() }
-			: latest.isError
-				? { error: latest.error, retry: () => void latest.refetch() }
-				: undefined;
+	const failure = sidebar.isError
+		? { error: sidebar.error, retry: () => void sidebar.refetch() }
+		: latest.isError
+			? { error: latest.error, retry: () => void latest.refetch() }
+			: undefined;
 	if (failure) {
 		return (
 			<Section title="Latest flagged">

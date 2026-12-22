@@ -9,7 +9,6 @@
  */
 import {
 	configOperationsGetConfigQueryKey,
-	mailboxOperationsListMailboxesQueryKey,
 	trashOperationsEmptyTrashMutation,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { ConfigOperationsGetConfigResponse } from "@remit/api-http-client/types.gen.ts";
@@ -22,6 +21,7 @@ import {
 	type FolderRoleRefusal,
 	isFolderRoleRefusal,
 } from "../components/ui/folder-role-refusal";
+import { invalidateSidebar } from "../lib/sidebar";
 import {
 	invalidateThreadListQueries,
 	threadListCacheKeys,
@@ -141,12 +141,7 @@ export const useEmptyTrash = ({
 				queryClient,
 				threadListCacheKeys([context?.listMailboxId ?? mailboxId]),
 			);
-			if (!accountId) return;
-			queryClient.invalidateQueries({
-				queryKey: mailboxOperationsListMailboxesQueryKey({
-					path: { accountId },
-				}),
-			});
+			void invalidateSidebar(queryClient);
 		},
 	});
 

@@ -19,19 +19,16 @@ export function SpamBannerSlot({
 	row: RemitImapThreadMessageResponse;
 	onOpenIntelligence?: () => void;
 }) {
-	const { accountId } = row;
-	const { junkMailboxId } = useJunkMailbox(accountId);
+	const { junkMailboxId } = useJunkMailbox(row.accountId);
 	const checkAgain = useCheckAgain();
 	const { pushError } = useErrorBanners();
 	const { reportSpam, notSpam, isReporting, isRestoring } = useReportSpam({
 		mailboxId: row.mailboxId,
 		threadId: row.threadId,
-		accountId,
 	});
 	const { moveMessages, isPending: isMoving } = useMoveMessages({
 		mailboxId: row.mailboxId,
 		threadId: row.threadId,
-		accountId,
 	});
 
 	const verdict = row.spamVerdict;

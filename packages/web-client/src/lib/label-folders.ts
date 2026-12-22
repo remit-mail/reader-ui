@@ -15,7 +15,7 @@ const parentPath = ({
  */
 export function withoutLabelFolders(
 	mailboxes: readonly RemitImapMailboxResponse[],
-	labels: readonly RemitImapLabelResponse[],
+	labels: readonly Pick<RemitImapLabelResponse, "folders">[],
 ): RemitImapMailboxResponse[] {
 	const labelIds = new Set(
 		labels.flatMap((label) =>

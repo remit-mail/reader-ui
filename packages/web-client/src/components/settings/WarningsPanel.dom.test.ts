@@ -26,6 +26,8 @@ const CONFIG = {
 const MAILBOXES = {
 	items: [
 		{
+			kind: "Folder",
+			accountId: ACCOUNT_ID,
 			mailboxId: MAILBOX_ID,
 			fullPath: FULL_PATH,
 			hierarchyDelimiter: ".",
@@ -82,16 +84,14 @@ const mount = async (
 ): Promise<DomHarness> => {
 	http = mockFetch((call) => {
 		if (call.path.endsWith("/config")) return CONFIG;
-		if (call.path.endsWith("/mailboxes")) return mailboxes();
+		if (call.path.endsWith("/sidebar")) return mailboxes();
 		if (call.path.endsWith("/quarantine")) return list();
 		return {};
 	});
 	const view = createDomHarness();
 	harness = view;
 	view.renderApp(createElement(WarningsPanel));
-	// Two waves: the mailbox-list fan-out is keyed on the accounts `/config`
-	// returns, so it cannot even start until that first read has settled. How
-	// many turns those waves take is the runner's business, so each case names
+	// How many turns the reads take is the runner's business, so each case names
 	// the state it needs instead of counting them.
 	await view.waitFor(() => settled(view), description);
 	return view;
@@ -148,7 +148,7 @@ describe("WarningsPanel folder names", () => {
 		const view = await mount(
 			() => new Promise(() => {}),
 			(pane) =>
-				quarantineLanded(pane) && (http?.to("/mailboxes").length ?? 0) > 0,
+				quarantineLanded(pane) && (http?.to("/sidebar").length ?? 0) > 0,
 			"the quarantine list to land while the mailbox read hangs",
 		);
 

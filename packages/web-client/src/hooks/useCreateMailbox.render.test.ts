@@ -4,22 +4,20 @@
  * current folders with the same IMAP-aware rules the settings form uses, rejects
  * with the human-readable reason before any request, then waits for the mail
  * server to confirm the folder before resolving — so a filter or a move never
- * binds to a still-pending row. The mailbox list is seeded into the query cache
+ * binds to a still-pending row. The sidebar is seeded into the query cache
  * the hook reads, so validation runs against real paths.
  */
 
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { mailboxOperationsListMailboxesQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import type {
-	MailboxOperationsListMailboxesResponse,
-	RemitImapMailboxResponse,
-} from "@remit/api-http-client/types.gen.ts";
+import type { RemitImapMailboxResponse } from "@remit/api-http-client/types.gen.ts";
 import { MailboxSyncStatus } from "@remit/domain-enums";
 import type { FolderTreeNode } from "@remit/ui";
 import { act, createElement } from "react";
 import { MAILBOX_SYNC_FAILED_MESSAGE } from "../lib/mailbox-sync-wait";
+import { sidebarOptions } from "../lib/sidebar";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
+import { makeSidebar } from "../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../test-support/http";
 import { useCreateMailbox } from "./useCreateMailbox";
 
@@ -55,6 +53,16 @@ function Probe() {
 	return null;
 }
 
+const seedFolders = (
+	dom: DomHarness,
+	items: RemitImapMailboxResponse[],
+): void => {
+	dom.queryClient.setQueryData(sidebarOptions().queryKey, {
+		labels: [],
+		folders: items.map((folder) => ({ ...folder, kind: "Folder" as const })),
+	});
+};
+
 const mount = (
 	items: RemitImapMailboxResponse[],
 	createdSyncStatus: RemitImapMailboxResponse["syncStatus"] = MailboxSyncStatus.synced,
@@ -72,13 +80,13 @@ const mount = (
 			} as RemitImapMailboxResponse);
 			return { mailboxId: `mbx-${body.fullPath}`, fullPath: body.fullPath };
 		}
-		return { items: [...items, ...created] };
+		return (
+			created.find(({ mailboxId }) => call.path.endsWith(`/${mailboxId}`)) ??
+			makeSidebar([...items, ...created])
+		);
 	});
 	harness = createDomHarness();
-	harness.queryClient.setQueryData<MailboxOperationsListMailboxesResponse>(
-		mailboxOperationsListMailboxesQueryKey({ path: { accountId: ACCOUNT } }),
-		{ items },
-	);
+	seedFolders(harness, items);
 	harness.renderApp(createElement(Probe));
 };
 
@@ -143,9 +151,14 @@ describe("useCreateMailbox.createFolder validation", () => {
 			fullPath: "Taxes",
 			namespaceType: "personal",
 		});
-		// It polled the list after the create to confirm the folder before resolving.
-		const gets = (http?.calls ?? []).filter((call) => call.method === "GET");
-		assert.ok(gets.length >= 1, "polls the mailbox list for confirmation");
+		// It confirmed the one folder, then the sidebar took it in with one read.
+		assert.equal(http?.to("/mailboxes/mbx-Taxes").length, 1);
+		assert.equal(http?.to("/sidebar").length, 1);
+		assert.ok(
+			harness?.queryClient
+				.getQueryData(sidebarOptions().queryKey)
+				?.folders.some(({ fullPath }) => fullPath === "Taxes"),
+		);
 		assert.equal(result?.label, "Taxes");
 	});
 
@@ -178,18 +191,14 @@ describe("useCreateMailbox.createFolder validation", () => {
 				} as RemitImapMailboxResponse);
 				return { mailboxId: `mbx-${body.fullPath}`, fullPath: body.fullPath };
 			}
-			return {
-				items: [
-					mailbox("INBOX", "/"),
-					...created.map((entry) => ({ ...entry, syncStatus: status })),
-				],
-			};
+			const rows = created.map((entry) => ({ ...entry, syncStatus: status }));
+			return (
+				rows.find(({ mailboxId }) => call.path.endsWith(`/${mailboxId}`)) ??
+				makeSidebar([mailbox("INBOX", "/"), ...rows])
+			);
 		});
 		harness = createDomHarness();
-		harness.queryClient.setQueryData<MailboxOperationsListMailboxesResponse>(
-			mailboxOperationsListMailboxesQueryKey({ path: { accountId: ACCOUNT } }),
-			{ items: [mailbox("INBOX", "/")] },
-		);
+		seedFolders(harness, [mailbox("INBOX", "/")]);
 		harness.renderApp(createElement(Probe));
 
 		let first: unknown;

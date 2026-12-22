@@ -28,6 +28,7 @@ import {
 	PROVIDER_PRESETS,
 	type ProviderPreset,
 } from "../../lib/provider-presets.js";
+import { invalidateSidebar } from "../../lib/sidebar";
 import {
 	appendAppPasswordHint,
 	computeSmtpAutoFill,
@@ -179,6 +180,7 @@ export const AccountFormPanel = ({
 			queryClient.invalidateQueries({
 				queryKey: configOperationsGetConfigQueryKey(),
 			});
+			void invalidateSidebar(queryClient);
 			onClose();
 		},
 	});

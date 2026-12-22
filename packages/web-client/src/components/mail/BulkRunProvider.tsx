@@ -1,4 +1,3 @@
-import { mailboxOperationsListMailboxesQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import {
 	messageBulkOperationsDeleteMessages,
 	messageBulkOperationsMoveMessages,
@@ -33,6 +32,7 @@ import {
 	runChunkedAction,
 	runPredicateAction,
 } from "../../lib/bulk-actions";
+import { invalidateSidebar } from "../../lib/sidebar";
 import {
 	invalidateThreadListQueries,
 	threadListCacheKeys,
@@ -98,8 +98,6 @@ export interface BulkRunRequest {
 	mailboxId: string;
 	/** That mailbox in the user's words, for a refusal that names this run. */
 	mailboxLabel?: string;
-	/** Owning account, for the unseen-count invalidation on completion. */
-	accountId: string | undefined;
 	/** The count the run was offered against, for the bar and for the ending. */
 	matched: number;
 	source: BulkRunSource;
@@ -197,11 +195,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 		outcome: { done: 0, failedIds: [], refused: 0, cancelled: false },
 	}));
 
-	/**
-	 * The listings a run changed, and the unseen counts it moved. A cross-account
-	 * selection has no single owning account, so the run's own targets name the
-	 * accounts to refresh alongside the one the surface named.
-	 */
+	/** The listings a run changed, and the unread counts it moved. */
 	const invalidateAfterRun = useCallback(
 		(request: BulkRunRequest) => {
 			invalidateThreadListQueries(
@@ -215,20 +209,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 						: []),
 				]),
 			);
-			const touched = new Set<string>();
-			if (request.accountId) touched.add(request.accountId);
-			if (request.source.kind === "targets") {
-				for (const target of request.source.targets) {
-					if (typeof target !== "string") touched.add(target.accountId);
-				}
-			}
-			for (const accountId of touched) {
-				queryClient.invalidateQueries({
-					queryKey: mailboxOperationsListMailboxesQueryKey({
-						path: { accountId },
-					}),
-				});
-			}
+			void invalidateSidebar(queryClient);
 		},
 		[queryClient],
 	);
@@ -398,7 +379,6 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 								const result = await startRef.current({
 									action: next.action,
 									mailboxId,
-									accountId: next.targets[0]?.accountId,
 									matched: next.targets.length,
 									source: { kind: "targets", targets: next.targets },
 								});

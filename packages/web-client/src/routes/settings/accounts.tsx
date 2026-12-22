@@ -36,6 +36,7 @@ import {
 } from "../../hooks/useRedirectEnded";
 import { useReturnFromRedirect } from "../../hooks/useReturnFromRedirect";
 import { formatRelativeTime } from "../../lib/format";
+import { invalidateSidebar } from "../../lib/sidebar";
 import { useOpenSettingsSection } from "../../routing/sections";
 import { useSettingsNavItems } from "../settings";
 import { accountsHelp } from "./-shared/help-copy";
@@ -399,6 +400,7 @@ function AccountsSettings() {
 			queryClient.invalidateQueries({
 				queryKey: configOperationsGetConfigQueryKey(),
 			});
+			void invalidateSidebar(queryClient);
 			setDeletingAccountId(null);
 		},
 	});

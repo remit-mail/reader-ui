@@ -242,9 +242,18 @@ export async function testBackgroundRefresh(
 		await page.goto(`${origin}/mail/inbox/thread-1/refresh-mail`);
 		await body.waitFor();
 		assert.deepEqual(await queryRecords(), []);
+		await savedReading(
+			page,
+			inboxRecord.replace(
+				"/api/mailboxes/inbox/threads?order=desc",
+				"/api/sidebar?continuationToken=folders",
+			),
+			"INBOX",
+		);
 		await context.setOffline(true);
 		await page.reload();
 		await body.waitFor();
+		await page.getByRole("link", { name: /Saved label/ }).waitFor();
 		assert.deepEqual(await queryRecords(), []);
 		await page.goto(`${origin}/mail/inbox`);
 		await inboxRow.waitFor();
@@ -1095,23 +1104,12 @@ export async function testOfflineReading(
 			.filter({ has: page.getByText("Reply sender", { exact: true }) });
 		const reply = replyCard.getByText("Reply sender", { exact: true });
 		assert.equal(await reply.count(), 0);
-		// A round without new mail refetches the folder list and no mail.
+		// The first round sees the inbox as it was before the reply.
 		await page.waitForRequest(
 			(request) =>
 				request.method() === "POST" &&
 				request.url().endsWith("/api/accounts/acc-1/sync"),
 			{ timeout: 75_000 },
-		);
-		const quietRound = observeApi(page);
-		await page.waitForResponse(
-			(response) => response.url().endsWith("/api/accounts/acc-1/mailboxes"),
-			{ timeout: 75_000 },
-		);
-		assert.deepEqual(
-			quietRound
-				.map(({ pathname }) => pathname)
-				.filter((pathname) => /\/(?:threads|messages)/.test(pathname)),
-			[],
 		);
 		controls.queueReply();
 		await reply.click({ timeout: 75_000 });

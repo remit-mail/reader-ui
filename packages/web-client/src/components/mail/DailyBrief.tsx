@@ -1,4 +1,3 @@
-import { mailboxOperationsListMailboxesOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapAccountResponse,
 	RemitImapMessageCategory,
@@ -33,7 +32,6 @@ import {
 	toggleBriefFilterInQuery,
 } from "@remit/ui";
 import { CircleAlert, RefreshCw } from "@remit/ui/icons";
-import { useQueries } from "@tanstack/react-query";
 import {
 	type ReactNode,
 	type RefObject,
@@ -51,11 +49,11 @@ import {
 	useInitialSyncProgress,
 } from "../../hooks/useInitialSyncProgress";
 import { useJunkMailboxIds } from "../../hooks/useJunkMailboxIds";
-import { useLabelList } from "../../hooks/useLabels";
 import { useLayoutTier } from "../../hooks/useLayoutTier";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { useRefreshControl } from "../../hooks/useRefreshControl";
 import { useSearchTokenContext } from "../../hooks/useSearchTokenContext";
+import { useFoldersByAccount, useSidebar } from "../../hooks/useSidebar";
 import { useSpamMatchCounts } from "../../hooks/useSpamMatchCounts";
 import type { TriageContextUpdate } from "../../hooks/useTriageLayer";
 import { sortAccountsByCreatedAt } from "../../lib/account-order";
@@ -71,7 +69,6 @@ import {
 	briefCountsMatchRows,
 	briefCriteria,
 } from "../../lib/brief-criteria";
-import { isServerError } from "../../lib/error-classifier";
 import { junkDestination } from "../../lib/junk-destination";
 import type { ListHeaderChrome } from "../../lib/list-header-chrome";
 import { useMailContext } from "../../lib/mail-context";
@@ -88,7 +85,6 @@ import { wizardSelectionFrom } from "../../lib/wizard-selection";
 import {
 	type OpenThreadTarget,
 	type SelectionWizardControl,
-	useGoToSection,
 	useScopeSearchToMailbox,
 	useSelectionWizard,
 } from "../../routing";
@@ -140,32 +136,6 @@ const SectionSkeleton = () => (
 		))}
 	</div>
 );
-
-// ---------------------------------------------------------------------------
-// Error banner (per-account connection failure)
-// ---------------------------------------------------------------------------
-
-interface ErrorBannerProps {
-	accountEmail: string;
-	accountId: string;
-}
-
-const ErrorBanner = ({ accountEmail }: ErrorBannerProps) => {
-	const goToSection = useGoToSection();
-	return (
-		<div className="flex items-center gap-2 px-row-inset py-2 border-b border-line bg-danger-soft/40 text-xs text-danger">
-			<CircleAlert className="size-3.5 shrink-0" />
-			<span className="flex-1 truncate">{accountEmail} can't connect</span>
-			<button
-				type="button"
-				onClick={() => goToSection("accounts")}
-				className="shrink-0 underline text-danger hover:opacity-80"
-			>
-				Reconnect
-			</button>
-		</div>
-	);
-};
 
 // ---------------------------------------------------------------------------
 // Selection surface (the mailbox list's, mounted on the brief)
@@ -260,7 +230,7 @@ function BriefSelectionChrome({
 		[rows, selectedIds],
 	);
 	const { junkMailboxId } = useJunkMailbox(scope.accountId);
-	const { labels } = useLabelList(scope.accountId);
+	const { labels } = useSidebar();
 
 	const selectedMessageIds = useMemo(
 		() => Array.from(selectedIds),
@@ -318,7 +288,6 @@ function BriefSelectionChrome({
 				selectedCount > 0 &&
 				labels.length > 0 ? (
 					<LabelApplyTrigger
-						accountId={scope.accountId}
 						mailboxId={scope.mailboxId}
 						messageIds={selectedMessageIds}
 					/>
@@ -500,44 +469,18 @@ export function useDailyBrief(accounts: RemitImapAccountResponse[]) {
 		if (searching) onSearchChange(clearBriefFiltersInQuery(searchInput));
 	}, [searching, searchInput, onSearchChange, clearFilters]);
 
-	// --- Per-account mailbox list for unread counts and error detection ---
-	const mailboxQueries = useQueries({
-		queries: nonMuted.map((account) => ({
-			...mailboxOperationsListMailboxesOptions({
-				path: { accountId: account.accountId },
-			}),
-			staleTime: Infinity,
-		})),
-	});
-
 	// Build accountId → unseen map for source counts
-	const unseenByAccount = useMemo<Map<string, number>>(() => {
-		const map = new Map<string, number>();
-		for (let i = 0; i < nonMuted.length; i++) {
-			const accountId = nonMuted[i].accountId;
-			const mailboxes = mailboxQueries[i]?.data?.items ?? [];
-			const total = mailboxes.reduce(
-				(sum, mb) => sum + (mb.unseenCount ?? 0),
-				0,
-			);
-			map.set(accountId, total);
-		}
-		return map;
-	}, [nonMuted, mailboxQueries]);
-
-	// Per-account connection failures: accounts whose mailbox list failed for a
-	// reason that is genuinely the account's (e.g. IMAP down, auth expired) — a
-	// 4xx. A first-party 5xx is OUR API breaking, not the account being
-	// unreachable, so it must NOT render the misleading "can't connect /
-	// Reconnect" banner; the global escalation overlay (QueryCache.onError)
-	// handles it instead.
-	const failedAccounts = useMemo<RemitImapAccountResponse[]>(() => {
-		return nonMuted.filter((_, i) => {
-			const query = mailboxQueries[i];
-			if (!query?.isError) return false;
-			return !isServerError(query.error);
-		});
-	}, [nonMuted, mailboxQueries]);
+	const { foldersByAccount } = useFoldersByAccount(nonMuted);
+	const unseenByAccount = useMemo<Map<string, number>>(
+		() =>
+			new Map(
+				nonMuted.map(({ accountId }, i) => [
+					accountId,
+					foldersByAccount[i].reduce((sum, mb) => sum + mb.unseenCount, 0),
+				]),
+			),
+		[nonMuted, foldersByAccount],
+	);
 
 	// --- The brief's rows ---
 	// The chips and the tokens as request parameters. The category is not among
@@ -789,7 +732,6 @@ export function useDailyBrief(accounts: RemitImapAccountResponse[]) {
 		selectChipCategory,
 		clearChips,
 		unseenByAccount,
-		failedAccounts,
 		underQuery,
 		sq,
 		queryTokens,
@@ -831,7 +773,6 @@ export function DailyBrief({
 		selectChipCategory,
 		clearChips,
 		unseenByAccount,
-		failedAccounts,
 		underQuery,
 		sq,
 		queryTokens,
@@ -1118,16 +1059,7 @@ export function DailyBrief({
 					}}
 					rows={filteredRows}
 				>
-					<div className="flex h-full flex-col">
-						{failedAccounts.map((account) => (
-							<ErrorBanner
-								key={account.accountId}
-								accountEmail={account.email}
-								accountId={account.accountId}
-							/>
-						))}
-						<div className="min-h-0 flex-1">{stateBody}</div>
-					</div>
+					{stateBody}
 				</BriefSelectionChrome>
 			</ThreadListInteraction>
 		</FilterPanelProvider>

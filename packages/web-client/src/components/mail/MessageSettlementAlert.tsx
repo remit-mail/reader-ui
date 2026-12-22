@@ -69,7 +69,6 @@ export function MessageSettlementAlert({
 	const { moveMessages, isPending: isMoving } = useMoveMessages({
 		mailboxId: threadMessage.mailboxId,
 		threadId: threadMessage.threadId,
-		accountId: scopedAccountId,
 	});
 
 	const onDeleteAgain = useCallback(() => {

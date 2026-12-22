@@ -14,6 +14,7 @@ import {
 	REDIRECT_STALL_MS,
 } from "../../hooks/useRedirectEnded";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
+import { makeSidebar } from "../../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { matthijs, matthijsFolders } from "../../test-support/special-folders";
 import { type MicrosoftReturn, OnboardingWizard } from "./OnboardingWizard";
@@ -78,7 +79,7 @@ const start = (
 				mailboxes: [],
 			};
 		}
-		if (call.path.endsWith("/mailboxes")) return { items: matthijsFolders };
+		if (call.path.endsWith("/sidebar")) return makeSidebar(matthijsFolders);
 		if (call.path.endsWith("/sync/status")) {
 			return {
 				accountId: "acc-new",

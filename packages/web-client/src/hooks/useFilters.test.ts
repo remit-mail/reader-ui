@@ -10,8 +10,7 @@
  * Create and delete both invalidate `buildFilterListKey` on success; a drift
  * between that key and the one the list subscribes to would leave the settings
  * list stale after a filter is created or deleted, so the contract is pinned
- * directly against the generated SDK key (the pattern `buildMailboxListKey`
- * uses for trigger-sync).
+ * directly against the generated SDK key.
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";

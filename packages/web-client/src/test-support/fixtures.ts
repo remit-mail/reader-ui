@@ -52,6 +52,21 @@ export const makeLabel = (
 	...overrides,
 });
 
+/** One page of the sidebar: the labels first, then the folders. */
+export const makeSidebar = (
+	folders: RemitImapMailboxResponse[],
+	labels: (RemitImapLabelResponse & { unreadCount?: number })[] = [],
+) => ({
+	items: [
+		...labels.map(({ filterCount: _, unreadCount = 0, ...label }) => ({
+			...label,
+			kind: "Label" as const,
+			unreadCount,
+		})),
+		...folders.map((folder) => ({ ...folder, kind: "Folder" as const })),
+	],
+});
+
 export const makeAccount = (
 	overrides: Partial<RemitImapAccountResponse> & { accountId: string },
 ): RemitImapAccountResponse => ({

@@ -151,9 +151,16 @@ const testRouter = (pane: PaneUnderTest, query: string): AnyRouter => {
 const mount = async (pane: PaneUnderTest, query = ""): Promise<DomHarness> => {
 	http = mockFetch((call) => {
 		if (call.path.endsWith("/config")) return { accounts: [] };
-		if (call.path.endsWith("/mailboxes")) {
+		if (call.path.endsWith("/sidebar")) {
 			return {
-				items: [{ mailboxId: MAILBOX_ID, name: "Inbox", fullPath: "INBOX" }],
+				items: [
+					{
+						kind: "Folder",
+						mailboxId: MAILBOX_ID,
+						name: "Inbox",
+						fullPath: "INBOX",
+					},
+				],
 			};
 		}
 		return { items: [] };

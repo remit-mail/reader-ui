@@ -1,10 +1,8 @@
-import { mailboxOperationsListMailboxesOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapAutoMovedInfo,
 	RemitImapMessageSpamReport,
 } from "@remit/api-http-client/types.gen.ts";
 import { mailboxLeafName } from "@remit/data-ports/mailbox-name";
-import { useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 import {
 	autoMovedLabel,
@@ -15,6 +13,7 @@ import {
 import { useInboxMailbox, useJunkMailbox } from "./useArchiveMailbox";
 import { useMoveMessages } from "./useMoveMessages";
 import { useReportSpam } from "./useReportSpam";
+import { useSidebar } from "./useSidebar";
 
 interface UseAutoMovedBadgeOptions {
 	accountId: string | undefined;
@@ -84,20 +83,14 @@ export const useAutoMovedBadge = ({
 	const { moveMessages, isPending: isMoveUndoing } = useMoveMessages({
 		mailboxId,
 		threadId,
-		accountId,
 	});
 	const { notSpam, isRestoring: isSpamUndoing } = useReportSpam({
 		mailboxId,
 		threadId,
-		accountId,
 	});
 
-	const { data: mailboxes } = useQuery({
-		...mailboxOperationsListMailboxesOptions({
-			path: { accountId: accountId ?? "" },
-		}),
-		staleTime: Infinity,
-		enabled: !!accountId && autoMoved?.fromMailboxId !== undefined,
+	const { folders } = useSidebar({
+		enabled: autoMoved?.fromMailboxId !== undefined,
 	});
 
 	const roleMailboxes = { inboxMailboxId, junkMailboxId };
@@ -129,11 +122,10 @@ export const useAutoMovedBadge = ({
 		return { show: false, label: "", isUndoing: false };
 	}
 
-	const sourceFolderName = autoMoved.fromMailboxId
-		? mailboxes?.items
-				.filter((mailbox) => mailbox.mailboxId === autoMoved.fromMailboxId)
-				.map((mailbox) => mailboxLeafName(mailbox))[0]
-		: undefined;
+	const sourceFolder = folders.find(
+		(folder) => folder.mailboxId === autoMoved.fromMailboxId,
+	);
+	const sourceFolderName = sourceFolder && mailboxLeafName(sourceFolder);
 
 	return {
 		show: true,

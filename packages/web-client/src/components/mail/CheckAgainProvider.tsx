@@ -33,6 +33,7 @@ import {
 	refusedBatch,
 	rescanBatches,
 } from "../../lib/check-again";
+import { invalidateSidebar } from "../../lib/sidebar";
 import { spamReportHref, spamRowMark } from "../../lib/spam";
 import {
 	invalidateThreadListQueries,
@@ -123,6 +124,7 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 				queryClient,
 				threadListCacheKeys(targets.map((target) => target.mailboxId)),
 			);
+			void invalidateSidebar(queryClient);
 			for (const threadId of new Set(targets.map((t) => t.threadId))) {
 				if (!threadId) continue;
 				queryClient.invalidateQueries({

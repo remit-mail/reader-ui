@@ -1,11 +1,12 @@
 import {
-	mailboxOperationsListMailboxesQueryKey,
 	syncOperationsGetSyncStatusOptions,
 	threadDetailOperationsListThreadMessagesQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapAccountResponse,
+	RemitImapAccountSyncStatusResponse,
 	RemitImapMailboxSyncProgress,
+	RemitImapSidebarFolderRow,
 } from "@remit/api-http-client/types.gen.ts";
 import type { NavMailboxRole } from "@remit/ui";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
@@ -25,6 +26,7 @@ import { useStaleAccountSync } from "../hooks/useStaleAccountSync";
 import { isHotSyncWindowActive } from "./hot-sync-window";
 import { useMailContext } from "./mail-context";
 import type { ResultFolderIndex } from "./result-folder";
+import { invalidateSidebar, sidebarOptions } from "./sidebar";
 import { SYNC_ROUND_ERROR, SyncRoundTracker } from "./sync-round-tracker";
 import {
 	invalidateThreadListQueries,
@@ -97,6 +99,48 @@ export const grownMailboxIds = (
 	return grown;
 };
 
+/**
+ * Whether the status answer and the sidebar's rows for one account disagree on
+ * its folders. Both read the same columns of the same rows.
+ *
+ * The message count is left out, because the sidebar's already includes moves
+ * the mail server has yet to make. A folder whose count changed is synced, and
+ * that moves `lastSyncedAt`. So is a folder the mail server opens again after a
+ * refusal; a newly refused one only drops out of `mailboxCountTotal`.
+ */
+const sidebarIsBehind = (
+	rows: readonly Pick<
+		RemitImapSidebarFolderRow,
+		| "mailboxId"
+		| "fullPath"
+		| "highWaterMarkUid"
+		| "lastMessageSyncAt"
+		| "statusRefused"
+	>[],
+	{
+		mailboxes,
+		mailboxCountTotal,
+	}: Pick<
+		RemitImapAccountSyncStatusResponse,
+		"mailboxes" | "mailboxCountTotal"
+	>,
+): boolean => {
+	const rowOf = new Map(rows.map((row) => [row.mailboxId, row]));
+	const openable = rows.filter((row) => !row.statusRefused).length;
+	return (
+		rows.length !== mailboxes.length ||
+		openable !== (mailboxCountTotal ?? openable) ||
+		mailboxes.some((mailbox) => {
+			const row = rowOf.get(mailbox.mailboxId);
+			return (
+				row?.fullPath !== mailbox.fullPath ||
+				row.highWaterMarkUid !== mailbox.highWaterMarkUid ||
+				row.lastMessageSyncAt !== (mailbox.lastSyncedAt ?? 0)
+			);
+		})
+	);
+};
+
 /** Matches the open thread's messages, whichever thread that is. */
 const openThreadPrefix = () => [
 	{
@@ -152,6 +196,11 @@ interface MailFreshnessProviderProps {
  * folder's thread listing and the open thread. It reorders nothing and asks the mail server for
  * nothing — the message is already on our side, so an open list showing it is a
  * cache read, not IMAP work. The dot is still the account-level signal.
+ *
+ * The sidebar is asked for again, once however many accounts changed, when a
+ * folder took new mail or a round finished and its rows are behind the status
+ * answer. The rows themselves are what is compared, so a refresh that failed
+ * leaves them behind and the next finished round asks again.
  */
 export function MailFreshnessProvider({
 	accounts,
@@ -164,28 +213,18 @@ export function MailFreshnessProvider({
 	accountsRef.current = accounts;
 	const tracker = useMemo(
 		() =>
-			new SyncRoundTracker(
-				queryClient,
-				(accountId) => {
-					void queryClient.invalidateQueries({
-						queryKey: mailboxOperationsListMailboxesQueryKey({
-							path: { accountId },
-						}),
-					});
-				},
-				(accountId) => {
-					const email = accountsRef.current.find(
-						(account) => account.accountId === accountId,
-					)?.email;
-					pushError(
-						buildMutationErrorBanner(
-							email ? `Couldn't sync ${email}` : "Couldn't sync mail",
-							SYNC_ROUND_ERROR,
-							undefined,
-						),
-					);
-				},
-			),
+			new SyncRoundTracker(queryClient, (accountId) => {
+				const email = accountsRef.current.find(
+					(account) => account.accountId === accountId,
+				)?.email;
+				pushError(
+					buildMutationErrorBanner(
+						email ? `Couldn't sync ${email}` : "Couldn't sync mail",
+						SYNC_ROUND_ERROR,
+						undefined,
+					),
+				);
+			}),
 		[queryClient, pushError],
 	);
 	useStaleAccountSync(accounts, tracker);
@@ -196,6 +235,8 @@ export function MailFreshnessProvider({
 	// baseline is sticky until acknowledged, so comparing against it would
 	// re-invalidate on every tick for as long as the dot stays lit.
 	const previousMarksRef = useRef(new Map<string, MailboxHighWaterMarks>());
+	// The last finished round whose folders were compared with the sidebar's.
+	const comparedRoundRef = useRef(new Map<string, number | undefined>());
 	const [newMail, setNewMail] = useState<ReadonlySet<string>>(new Set());
 
 	const readings = useQueries({
@@ -213,8 +254,10 @@ export function MailFreshnessProvider({
 	useEffect(() => {
 		let changed = false;
 		let anyFolderGrew = false;
+		let sidebarChanged = false;
+		const sidebar = queryClient.getQueryData(sidebarOptions().queryKey);
 		const next = new Set(newMail);
-		accounts.forEach(({ accountId }, index) => {
+		accounts.forEach(({ accountId, syncedServices }, index) => {
 			const data = readings[index];
 			if (!data) return;
 			tracker.observe(accountId, data);
@@ -235,16 +278,29 @@ export function MailFreshnessProvider({
 				]),
 			);
 			previousMarksRef.current.set(accountId, everyFolder);
-			if (previous) {
-				const grown = grownMailboxIds(previous, everyFolder);
-				if (grown.length > 0) anyFolderGrew = true;
-				const arrivals = grown.filter((mailboxId) => current.has(mailboxId));
-				if (arrivals.length > 0) {
-					invalidateThreadListQueries(
-						queryClient,
-						threadListCacheKeys(arrivals),
-					);
-				}
+			const grown = previous ? grownMailboxIds(previous, everyFolder) : [];
+			const arrivals = grown.filter((mailboxId) => current.has(mailboxId));
+			if (grown.length > 0) anyFolderGrew = true;
+			if (arrivals.length > 0) {
+				invalidateThreadListQueries(queryClient, threadListCacheKeys(arrivals));
+			}
+
+			// Without rows the load on its way brings what this answer says. The
+			// sidebar leaves out an account whose Mail is off; the answer does not.
+			const roundEnded =
+				(data.syncPhase === "complete" || data.syncPhase === "error") &&
+				data.syncRequestedAt !== comparedRoundRef.current.get(accountId);
+			if (
+				sidebar &&
+				syncedServices.includes("Mail") &&
+				(roundEnded || arrivals.length > 0)
+			) {
+				if (roundEnded)
+					comparedRoundRef.current.set(accountId, data.syncRequestedAt);
+				const rows = sidebar.folders.filter(
+					(folder) => folder.accountId === accountId,
+				);
+				if (sidebarIsBehind(rows, data)) sidebarChanged = true;
 			}
 
 			if (!seededRef.current.has(accountId)) {
@@ -262,6 +318,7 @@ export function MailFreshnessProvider({
 		// A reply in the thread on screen can land in any folder, Sent included.
 		if (anyFolderGrew)
 			void queryClient.invalidateQueries({ queryKey: openThreadPrefix() });
+		if (sidebarChanged) void invalidateSidebar(queryClient);
 		if (changed) setNewMail(next);
 	}, [accountIdsKey, readings, tracker]);
 

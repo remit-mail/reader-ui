@@ -1,5 +1,4 @@
 import {
-	mailboxOperationsListMailboxesQueryKey,
 	messageBulkOperationsUpdateFlagsMutation,
 	threadDetailOperationsListThreadMessagesQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
@@ -9,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { runChunkedMutation } from "../lib/bulk-actions";
+import { invalidateSidebar } from "../lib/sidebar";
 import {
 	cancelThreadListQueries,
 	invalidateThreadListQueries,
@@ -25,7 +25,6 @@ interface UseMarkAsReadOptions {
 	expandedIds: Set<string>;
 	threadId: string;
 	mailboxId: string;
-	accountId?: string;
 }
 
 /**
@@ -115,7 +114,6 @@ export const useMarkAsRead = ({
 	expandedIds,
 	threadId,
 	mailboxId,
-	accountId,
 }: UseMarkAsReadOptions) => {
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
@@ -208,15 +206,7 @@ export const useMarkAsRead = ({
 			if (!context) return;
 			queryClient.invalidateQueries({ queryKey: context.threadMessagesPrefix });
 			invalidateThreadListQueries(queryClient, context.listPrefixes);
-			// Refresh the sidebar mailbox list so the unread badge picks up the
-			// next backend `unseenCount` (which is owned by IMAP sync).
-			if (accountId) {
-				queryClient.invalidateQueries({
-					queryKey: mailboxOperationsListMailboxesQueryKey({
-						path: { accountId },
-					}),
-				});
-			}
+			void invalidateSidebar(queryClient);
 		},
 	});
 
@@ -277,7 +267,6 @@ export const useMarkAsRead = ({
  */
 export const useToggleReadFor = (options: {
 	mailboxId: string;
-	accountId?: string;
 	/**
 	 * The threads the ids may come from, when the caller has them. A selection in
 	 * the brief or Flagged spans mailboxes, so the listings to invalidate are the
@@ -285,7 +274,7 @@ export const useToggleReadFor = (options: {
 	 */
 	messages?: RemitImapThreadMessageResponse[];
 }) => {
-	const { mailboxId, accountId, messages } = options;
+	const { mailboxId, messages } = options;
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
 
@@ -310,13 +299,6 @@ export const useToggleReadFor = (options: {
 					),
 				),
 			);
-			if (accountId) {
-				queryClient.invalidateQueries({
-					queryKey: mailboxOperationsListMailboxesQueryKey({
-						path: { accountId },
-					}),
-				});
-			}
 		},
 	});
 
@@ -325,9 +307,9 @@ export const useToggleReadFor = (options: {
 			if (messageIds.length === 0) return;
 			void runChunkedMutation(messageIds, (chunk) =>
 				mutateAsync({ body: { messageIds: chunk, isRead } }),
-			);
+			).then(() => invalidateSidebar(queryClient));
 		},
-		[mutateAsync],
+		[mutateAsync, queryClient],
 	);
 
 	return { toggleReadFor, isPending };

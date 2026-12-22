@@ -7,9 +7,9 @@
 
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { mailboxOperationsListMailboxesQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapMailboxResponse } from "@remit/api-http-client/types.gen.ts";
 import { createElement } from "react";
+import { sidebarOptions } from "../../lib/sidebar";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { makeMailbox } from "../../test-support/fixtures";
 import { MoveToTrigger } from "./MoveToTrigger";
@@ -40,12 +40,13 @@ const mount = (
 		pointer: options.pointer,
 	});
 	if (options.mailboxes) {
-		harness.queryClient.setQueryData(
-			mailboxOperationsListMailboxesQueryKey({
-				path: { accountId: ACCOUNT_ID },
-			}),
-			{ items: options.mailboxes },
-		);
+		harness.queryClient.setQueryData(sidebarOptions().queryKey, {
+			labels: [],
+			folders: options.mailboxes.map((mailbox) => ({
+				...mailbox,
+				kind: "Folder" as const,
+			})),
+		});
 	}
 	harness.renderApp(
 		createElement(MoveToTrigger, {

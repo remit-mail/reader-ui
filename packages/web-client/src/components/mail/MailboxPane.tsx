@@ -509,7 +509,6 @@ function MailboxPaneProvider({
 	const { moveMessages: handleMoveMessages, isPending: isMoving } =
 		useMoveMessages({
 			mailboxId,
-			accountId: mailboxAccountId,
 			onAfterOptimisticRemove: handleDeselectIfRemoved,
 		});
 
@@ -529,7 +528,7 @@ function MailboxPaneProvider({
 	// The mailbox's own unseen total. A count over the loaded pages undercounts
 	// every mailbox larger than one page and creeps upward as the user scrolls,
 	// so there is no fallback: until the mailbox resolves there is no number.
-	const unreadCount = useCurrentMailboxUnseenCount({ accounts }) ?? null;
+	const unreadCount = useCurrentMailboxUnseenCount();
 
 	const toolbarActions = useThreadActions({
 		thread: selectedThread,
@@ -587,7 +586,6 @@ function MailboxPaneProvider({
 
 	const { toggleReadFor: triageToggleReadFor } = useToggleReadFor({
 		mailboxId,
-		accountId: mailboxAccountId,
 	});
 
 	const { junkMailboxId } = useJunkMailbox(mailboxAccountId);
@@ -599,7 +597,6 @@ function MailboxPaneProvider({
 	const { moveMessages: triageMove } = useMoveMessages({
 		mailboxId,
 		threadId: focusedThread?.threadId,
-		accountId: mailboxAccountId,
 		onAfterOptimisticRemove: handleDeselectIfRemoved,
 	});
 	const { deleteMessages: triageDelete } = useDeleteMessages({
@@ -914,7 +911,7 @@ function MailboxList() {
 	// is the one this account appoints to the role. Whether it may be emptied is
 	// never decided here — the press goes to the server and the 409 answers it.
 	const { trashMailboxId } = useTrashMailbox(mailboxAccountId);
-	const trashMessageCount = useCurrentMailboxMessageCount({ accounts });
+	const trashMessageCount = useCurrentMailboxMessageCount();
 	const { trashByAccount } = useTrashByAccount();
 	const emptyTrash = useEmptyTrash({
 		accountId: mailboxAccountId,

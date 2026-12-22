@@ -20,6 +20,7 @@ import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
 	makeAccount,
 	makeMailbox,
+	makeSidebar,
 	makeThreadMessage,
 } from "../../test-support/fixtures";
 import {
@@ -300,8 +301,7 @@ const mount = async (
 	let saved: Record<string, unknown> = savedDraft;
 	http = mockFetch(async (call) => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
-		if (call.path.endsWith(`/accounts/${ACCOUNT_ID}/mailboxes`))
-			return { items: [inbox] };
+		if (call.path.endsWith("/sidebar")) return makeSidebar([inbox]);
 		if (call.path.endsWith(`/threads/${THREAD_ID}/messages`))
 			return { items: [thread, otherThread] };
 		if (call.path.endsWith(`/messages/${MESSAGE_ID}`)) return describeMessage;

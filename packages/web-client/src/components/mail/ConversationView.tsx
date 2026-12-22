@@ -194,17 +194,11 @@ export const ConversationView = ({
 		}
 	}, [orderedMessages, focusedIndex, toggleExpanded]);
 
-	// Mark messages as read immediately when expanded. The unread badge that has
-	// to be refreshed belongs to the account this mailbox is in, so the
-	// invalidation is scoped to that one rather than to the first configured
-	// account, whose list was being refetched while the right one went stale
-	// (#819).
 	useMarkAsRead({
 		messages,
 		expandedIds,
 		threadId,
 		mailboxId,
-		accountId: mailboxAccountId,
 	});
 
 	// Star toggle functionality

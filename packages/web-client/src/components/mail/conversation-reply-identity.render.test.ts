@@ -2,10 +2,9 @@
  * Which identity answers a message, on an instance holding more than one.
  *
  * The account a message reached is the mailbox it was delivered to, so the
- * reply leaves from that identity, the Reply All keeps that identity out of
- * its own Cc, and reading the message refreshes that account's folder list.
- * All three read the first configured account before (#819), which answered
- * every account's mail as the first one.
+ * reply leaves from that identity and the Reply All keeps that identity out of
+ * its own Cc. Both read the first configured account before (#819), which
+ * answered every account's mail as the first one.
  */
 
 import assert from "node:assert/strict";
@@ -24,11 +23,11 @@ import {
 	RouterProvider,
 } from "@tanstack/react-router";
 import { createElement } from "react";
-import { MARK_READ_DELAY_MS } from "../../hooks/useMarkAsRead";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
 	makeAccount,
 	makeMailbox,
+	makeSidebar,
 	makeThreadMessage,
 } from "../../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../../test-support/http";
@@ -73,7 +72,7 @@ const reachedMailbox = makeMailbox({
 	fullPath: "INBOX",
 });
 
-const threadMessage = (isRead: boolean): RemitImapThreadMessageResponse =>
+const threadMessage = (): RemitImapThreadMessageResponse =>
 	makeThreadMessage({
 		messageId: MESSAGE_ID,
 		threadId: THREAD_ID,
@@ -82,7 +81,7 @@ const threadMessage = (isRead: boolean): RemitImapThreadMessageResponse =>
 		subject: "Lunch Thursday?",
 		fromName: "Ada Lovelace",
 		fromEmail: "ada@example.com",
-		isRead,
+		isRead: true,
 	});
 
 // Sent to the second identity, with a third party alongside it. A Reply All
@@ -197,20 +196,14 @@ const testRouter = (href: string): AnyRouter => {
 	}) as unknown as AnyRouter;
 };
 
-const mountAt = async (
-	href: string,
-	{ isRead = true }: { isRead?: boolean } = {},
-): Promise<DomHarness> => {
-	const messages = [threadMessage(isRead)];
+const mountAt = async (href: string): Promise<DomHarness> => {
+	const messages = [threadMessage()];
 	http = mockFetch((call) => {
 		if (call.path.endsWith("/config")) {
 			return { accounts: [firstAccount, reachedAccount] };
 		}
-		if (call.path.endsWith(`/accounts/${FIRST_ACCOUNT_ID}/mailboxes`)) {
-			return { items: [firstMailbox] };
-		}
-		if (call.path.endsWith(`/accounts/${REACHED_ACCOUNT_ID}/mailboxes`)) {
-			return { items: [reachedMailbox] };
+		if (call.path.endsWith("/sidebar")) {
+			return makeSidebar([firstMailbox, reachedMailbox]);
 		}
 		if (call.path.endsWith(`/threads/${THREAD_ID}/messages`)) {
 			return { items: messages };
@@ -247,13 +240,6 @@ const recipients = (mounted: DomHarness, label: string): string[] => {
 	);
 };
 
-const mailboxListReads = (accountId: string): number =>
-	(http?.calls ?? []).filter(
-		(call) =>
-			call.method === "GET" &&
-			call.path.endsWith(`/accounts/${accountId}/mailboxes`),
-	).length;
-
 describe("answering from the identity the message reached", () => {
 	it("opens the reply on the account the message was delivered to", async () => {
 		const mounted = await mountAt(`${MESSAGE_PATH}/reply`);
@@ -277,33 +263,6 @@ describe("answering from the identity the message reached", () => {
 			recipients(mounted, "Cc"),
 			["carol@example.com"],
 			"everyone else on the message is kept, and the reader's own address is not copied back to itself",
-		);
-	});
-
-	it("refreshes the folder list of the account the message was read in", async () => {
-		const mounted = await mountAt(MESSAGE_PATH, { isRead: false });
-
-		const readsBefore = {
-			first: mailboxListReads(FIRST_ACCOUNT_ID),
-			reached: mailboxListReads(REACHED_ACCOUNT_ID),
-		};
-
-		await mounted.wait(MARK_READ_DELAY_MS + 100);
-		await mounted.flush();
-
-		assert.equal(
-			(http?.to("/messages/flags") ?? []).length,
-			1,
-			"the message the reader dwelled on was marked read",
-		);
-		assert.ok(
-			mailboxListReads(REACHED_ACCOUNT_ID) > readsBefore.reached,
-			"the unread badge of the account the message was read in is refreshed",
-		);
-		assert.equal(
-			mailboxListReads(FIRST_ACCOUNT_ID),
-			readsBefore.first,
-			"no other account's folder list is disturbed",
 		);
 	});
 });

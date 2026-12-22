@@ -10,6 +10,7 @@ import { useDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { useMoveMessages } from "../../hooks/useMoveMessages";
 import { useToggleTrusted } from "../../hooks/useToggleTrusted";
+import { invalidateSidebar } from "../../lib/sidebar";
 import {
 	invalidateThreadListQueries,
 	threadListCacheKeys,
@@ -62,7 +63,7 @@ export const MobileMessageBar = ({
 		accountId ? undefined : mailboxId,
 	);
 	const { deleteMessages } = useDeleteMessages({ mailboxId, threadId });
-	const { moveMessages } = useMoveMessages({ mailboxId, threadId, accountId });
+	const { moveMessages } = useMoveMessages({ mailboxId, threadId });
 	const { toggleTrusted } = useToggleTrusted({ messageId });
 
 	const { mutate: updateFlags } = useMutation({
@@ -77,6 +78,7 @@ export const MobileMessageBar = ({
 				queryClient,
 				threadListCacheKeys([mailboxId]),
 			);
+			void invalidateSidebar(queryClient);
 		},
 	});
 
