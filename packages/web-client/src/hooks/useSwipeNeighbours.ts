@@ -7,8 +7,10 @@ import type { NeighbourMail } from "@remit/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type RefObject, useEffect, useRef, useState } from "react";
 
-/** How close to the last loaded row the next page is asked for. */
+/** With fewer conversations than this after the open one, a page is asked for. */
 const LOAD_AHEAD = 5;
+/** The most pages one open mail asks for. The list loads any further ones. */
+const PAGES_AHEAD = 3;
 
 interface Listing {
 	/** The rows in the order the list shows them. */
@@ -62,29 +64,35 @@ export const useSwipeNeighbours = (
 	const listedAt = open
 		? rows.findIndex((row) => row.messageId === open.messageId)
 		: -1;
-	const [seen, setSeen] = useState({ messageId: "", at: -1 });
+	const [seen, setSeen] = useState({ messageId: "", at: -1, pages: 0 });
 	if (
 		open?.messageId &&
 		listedAt >= 0 &&
 		(seen.messageId !== open.messageId || seen.at !== listedAt)
 	)
-		setSeen({ messageId: open.messageId, at: listedAt });
+		setSeen({
+			messageId: open.messageId,
+			at: listedAt,
+			pages: seen.messageId === open.messageId ? seen.pages : pageCount,
+		});
 
 	const isListed = listedAt >= 0;
 	const at =
 		isListed || seen.messageId !== open?.messageId ? listedAt : seen.at;
 	const isOther = (row: RemitImapThreadMessageResponse) =>
 		row.threadId !== open?.threadId;
-	const next =
-		at < 0 ? undefined : rows.slice(isListed ? at + 1 : at).find(isOther);
+	const after =
+		at < 0 ? [] : rows.slice(isListed ? at + 1 : at).filter(isOther);
+	const next = after.at(0);
 	const previous =
 		at < 0 ? undefined : rows.slice(0, at).filter(isOther).at(-1);
 
-	// A page can bring no row the list shows, so this goes on until one does. A
+	// A page can bring no conversation the list shows, so one page may not do. A
 	// page that failed waits for the reader, at the list's own control.
 	const needsPage =
 		at >= 0 &&
-		at + LOAD_AHEAD >= rows.length &&
+		new Set(after.map((row) => row.threadId)).size < LOAD_AHEAD &&
+		pageCount < seen.pages + PAGES_AHEAD &&
 		hasMore &&
 		!isLoadingMore &&
 		!loadMoreFailed
@@ -97,7 +105,9 @@ export const useSwipeNeighbours = (
 		? undefined
 		: loadMoreFailed
 			? "Couldn't load more mail"
-			: "Loading more mail";
+			: isLoadingMore || needsPage
+				? "Loading more mail"
+				: "Go back to the list for more mail";
 
 	// Both neighbours are on their way before a finger asks for them. Fetching a
 	// mail does not mark it read.

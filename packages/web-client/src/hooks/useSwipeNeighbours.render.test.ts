@@ -23,6 +23,8 @@ const row = (messageId: string, threadId = `thread-${messageId}`) =>
 	makeThreadMessage({ messageId, threadId, subject: messageId });
 
 type Open = RemitImapThreadMessageResponse | undefined;
+/** The rows of a page, or undefined for one that fails. */
+type Page = RemitImapThreadMessageResponse[] | undefined;
 
 describe("the mail either side of the open one", () => {
 	const mount = () => {
@@ -116,30 +118,49 @@ describe("the mail after the last loaded one", () => {
 		);
 	};
 
-	const mount = (secondPage: () => unknown) => {
+	const mount = (first: RemitImapThreadMessageResponse[], ...pages: Page[]) => {
 		harness = createDomHarness();
 		http = mockFetch(({ path, url }) => {
 			if (!path.endsWith("/threads")) return { items: [], bodyParts: [] };
-			const page = new URL(url, "http://localhost").searchParams.get(
-				"continuationToken",
+			const page = Number(
+				new URL(url, "http://localhost").searchParams.get("continuationToken"),
 			);
-			if (!page) return { items: [last], continuationToken: "2" };
-			return page === "2" ? secondPage() : { items: [row("found")] };
+			const items = [first, ...pages][page];
+			if (!items) return httpError(500);
+			return {
+				items,
+				continuationToken: page < pages.length ? `${page + 1}` : undefined,
+			};
 		});
 		harness.renderApp(createElement(Probe));
 		return harness;
 	};
 
+	const hidden = [{ ...row("spam"), subject: "hidden" }];
+
 	it("is found past a page that brings no row the list shows", async () => {
-		const dom = mount(() => ({
-			items: [{ ...row("spam"), subject: "hidden" }],
-			continuationToken: "3",
-		}));
+		const dom = mount([last], hidden, [row("found")]);
 		await dom.waitFor(() => dom.text() === "3 | false | found | ", "found");
 	});
 
+	it("is found past more messages of the open conversation", async () => {
+		const own = ["1", "2", "3", "4", "5", "6"].map((id) =>
+			row(id, "thread-last"),
+		);
+		const dom = mount([last, ...own], [row("found")]);
+		await dom.waitFor(() => dom.text() === "8 | false | found | ", "found");
+	});
+
+	it("is left to the list after three pages without one", async () => {
+		const dom = mount([last], hidden, hidden, hidden, hidden, [row("found")]);
+		await dom.waitFor(
+			() => dom.text() === "4 | false |  | Go back to the list for more mail",
+			"the third page",
+		);
+	});
+
 	it("keeps the loaded rows when the next page fails", async () => {
-		const dom = mount(() => httpError(500));
+		const dom = mount([last], undefined);
 		await dom.waitFor(
 			() => dom.text() === "1 | false |  | Couldn't load more mail",
 			"the failed page",

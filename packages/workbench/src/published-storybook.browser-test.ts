@@ -299,13 +299,13 @@ describe("the Storybook build published under a path prefix", () => {
 		await opened(3, "Wide mail");
 		await left(250);
 		await opened(3, "Wide mail");
+		await left(250);
+		await opened(3, "Wide mail");
 		const { at, end } = await mailScroll();
-		assert.ok(at > 300, `the first drag scrolled the wide mail to ${at}`);
-		for (let panned = at; panned < end - 1; ) {
-			await left(250);
-			await opened(3, "Wide mail");
-			panned = (await mailScroll()).at;
-		}
+		assert.ok(
+			end > 0 && at >= end - 1,
+			`two drags scrolled the wide mail to ${at} of ${end}`,
+		);
 		await left(250);
 		await opened(4, "Newsletter");
 
