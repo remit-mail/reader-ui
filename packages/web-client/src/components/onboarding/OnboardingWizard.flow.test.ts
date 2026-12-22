@@ -217,6 +217,20 @@ describe("OnboardingWizard — the first-run path", () => {
 		);
 	});
 
+	it("gives Enter on the provider to its list, not to the next step", async () => {
+		const dom = start();
+		await walkToServers(dom, "alice@example.com");
+		const provider = dom.query("#provider-select");
+		assert.ok(provider);
+
+		dom.dispatch(
+			provider,
+			new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+		);
+
+		assert.match(dom.text(), /Confirm server settings/);
+	});
+
 	it("falls back to a guess for a domain nobody has heard of", async () => {
 		const dom = start();
 		await walkToServers(dom, "alice@unheard-of.example");
@@ -502,10 +516,8 @@ const OUTLOOK_CALENDAR_ONLY = {
 	grantedScopes: ["https://graph.microsoft.com/Calendars.Read"],
 };
 
-const serviceBoxes = (dom: DomHarness): Record<string, HTMLInputElement> => {
-	const [mail, calendar] = dom.queryAll<HTMLInputElement>(
-		'input[type="checkbox"]',
-	);
+const serviceBoxes = (dom: DomHarness): Record<string, HTMLElement> => {
+	const [mail, calendar] = dom.queryAll('[role="checkbox"]');
 	assert.ok(mail && calendar, "expected a Mail and a Calendar checkbox");
 	return { mail, calendar };
 };
@@ -524,8 +536,8 @@ describe("OnboardingWizard — what a Microsoft account syncs (#1183)", () => {
 
 		assert.match(dom.text(), /What should Remit sync\?/);
 		const { mail, calendar } = serviceBoxes(dom);
-		assert.equal(mail.checked, true);
-		assert.equal(calendar.checked, true);
+		assert.equal(mail.ariaChecked, "true");
+		assert.equal(calendar.ariaChecked, "true");
 	});
 
 	it("sends both services with the sign-in start when both stay on", async () => {
@@ -663,8 +675,8 @@ describe("OnboardingWizard — what a Microsoft account syncs (#1183)", () => {
 		const field = dom.query<HTMLInputElement>("#microsoft-email");
 		assert.equal(field?.value, "alice@outlook.com");
 		const { mail, calendar } = serviceBoxes(dom);
-		assert.equal(mail.checked, false);
-		assert.equal(calendar.checked, true);
+		assert.equal(mail.ariaChecked, "false");
+		assert.equal(calendar.ariaChecked, "true");
 
 		clickText(dom, "Sign in with Microsoft");
 		await settle(dom);
@@ -691,6 +703,6 @@ describe("OnboardingWizard — what a Microsoft account syncs (#1183)", () => {
 		const dom = start();
 		await walkToServers(dom);
 		assert.doesNotMatch(dom.text(), /What should Remit sync/);
-		assert.equal(dom.query('input[type="checkbox"]'), null);
+		assert.equal(dom.query('[role="checkbox"]'), null);
 	});
 });

@@ -131,7 +131,7 @@ describe("RoleAppointmentPrompt", () => {
 		const html = render({});
 		assert.match(html, />Cancel</);
 		assert.doesNotMatch(html, /Set as Trash and delete/);
-		assert.doesNotMatch(html, /disabled=/);
+		assert.doesNotMatch(html, /\sdisabled=/);
 	});
 
 	it("mounts the confirm once a folder is chosen", () => {

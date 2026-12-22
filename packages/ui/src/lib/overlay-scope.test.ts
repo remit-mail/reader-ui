@@ -227,6 +227,30 @@ describe("an overlay on the stack", () => {
 	});
 });
 
+describe("an open select over an overlay", () => {
+	it("takes Escape for its own list", () => {
+		const dismissed: string[] = [];
+		render(
+			createElement(Scope, {
+				id: "sheet",
+				open: true,
+				answers: { back: () => dismissed.push("sheet") },
+				// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test
+				children: createElement("button", {
+					role: "combobox",
+					"aria-expanded": true,
+					id: "open-select",
+				}),
+			}),
+		);
+		document.getElementById("open-select")?.focus();
+
+		press("Escape");
+
+		assert.deepEqual(dismissed, []);
+	});
+});
+
 describe("what the surfaces under an overlay may act on", () => {
 	it("contains an action the overlay does not serve", () => {
 		render(createElement(Scope, { id: "sheet", open: true, answers: {} }));
