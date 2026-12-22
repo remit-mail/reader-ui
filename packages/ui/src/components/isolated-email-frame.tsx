@@ -1,18 +1,10 @@
-import { DragGesture } from "@use-gesture/vanilla";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import { SWIPE_DRAG_CONFIG } from "../lib/swipe-config.js";
-import {
-	isZoomed,
-	releasedSwipe,
-	SWIPE_EVENT,
-	SwipeSurface,
-	subscribeToZoom,
-} from "../lib/use-swipe-navigation.js";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
 	type AuthorDeclarations,
 	buildEmailSrcDoc,
 	type EmailFrameVariant,
 } from "./email-frame-css.js";
+import { isZoomed, subscribeToZoom } from "./ui/use-swipe-navigation.js";
 
 export interface IsolatedEmailFrameProps {
 	/**
@@ -190,6 +182,33 @@ const forwardKeyDown = (event: KeyboardEvent) => {
 	);
 };
 
+const TOUCH_EVENTS = [
+	"pointerdown",
+	"pointermove",
+	"pointerup",
+	"pointercancel",
+] as const;
+
+/**
+ * A finger on the mail never reaches the pane around the frame, whose swipes
+ * move between messages. Replay it there, at the same place on the screen.
+ */
+const forwardTouch = (iframe: HTMLIFrameElement, event: PointerEvent) => {
+	if (event.pointerType !== "touch") return;
+	const { left, top } = iframe.getBoundingClientRect();
+	iframe.dispatchEvent(
+		new PointerEvent(event.type, {
+			bubbles: true,
+			pointerId: event.pointerId,
+			pointerType: event.pointerType,
+			isPrimary: event.isPrimary,
+			buttons: event.buttons,
+			clientX: event.clientX + left,
+			clientY: event.clientY + top,
+		}),
+	);
+};
+
 /**
  * Render untrusted (sanitized) email HTML in a sandboxed iframe that is exactly
  * as wide as the pane holding it and isolates the email's CSS from the app
@@ -216,7 +235,6 @@ export const IsolatedEmailFrame = ({
 }: IsolatedEmailFrameProps) => {
 	const ref = useRef<HTMLIFrameElement>(null);
 	const [height, setHeight] = useState(0);
-	const swipeSurface = useContext(SwipeSurface);
 
 	const srcDoc = useMemo(
 		() => buildEmailSrcDoc(html, variant, isDark, declares),
@@ -261,7 +279,7 @@ export const IsolatedEmailFrame = ({
 
 		const syncTouchAction = () => {
 			const doc = iframe.contentDocument;
-			if (!swipeSurface || !doc?.body) return;
+			if (!doc?.body) return;
 			const touchAction = claimsSideways(doc) ? "auto" : "pan-y pinch-zoom";
 			doc.documentElement.style.touchAction = touchAction;
 			doc.body.style.touchAction = touchAction;
@@ -269,10 +287,7 @@ export const IsolatedEmailFrame = ({
 
 		let observer: ResizeObserver | undefined;
 		let keyDoc: Document | undefined;
-		let gesture: DragGesture | undefined;
-		const unsubscribeZoom = swipeSurface
-			? subscribeToZoom(syncTouchAction)
-			: undefined;
+		const unsubscribeZoom = subscribeToZoom(syncTouchAction);
 		const handleLoad = () => {
 			measure();
 			// The srcDoc is rebuilt whenever the mail, theme or treatment changes,
@@ -283,30 +298,11 @@ export const IsolatedEmailFrame = ({
 			keyDoc?.removeEventListener("keydown", forwardKeyDown);
 			keyDoc?.removeEventListener("load", measure, true);
 			keyDoc = undefined;
-			gesture?.destroy();
-			gesture = undefined;
 			const doc = iframe.contentDocument;
 			if (!doc?.body) return;
 			syncTouchAction();
-			if (swipeSurface)
-				gesture = new DragGesture(
-					doc.documentElement,
-					(state) => {
-						const direction = releasedSwipe(state);
-						if (!direction) return;
-						iframe.dispatchEvent(
-							new CustomEvent(SWIPE_EVENT, {
-								bubbles: true,
-								detail: direction,
-							}),
-						);
-					},
-					{
-						...SWIPE_DRAG_CONFIG,
-						axis: "x",
-						window: doc.defaultView ?? undefined,
-					},
-				);
+			for (const type of TOUCH_EVENTS)
+				doc.addEventListener(type, (event) => forwardTouch(iframe, event));
 			observer = new ResizeObserver(measureNextFrame);
 			observer.observe(doc.body);
 			if (doc.documentElement) observer.observe(doc.documentElement);
@@ -328,11 +324,10 @@ export const IsolatedEmailFrame = ({
 			keyDoc?.removeEventListener("keydown", forwardKeyDown);
 			keyDoc?.removeEventListener("load", measure, true);
 			observer?.disconnect();
-			gesture?.destroy();
-			unsubscribeZoom?.();
+			unsubscribeZoom();
 			cancelAnimationFrame(pendingFrame);
 		};
-	}, [swipeSurface]);
+	}, []);
 
 	return (
 		<iframe

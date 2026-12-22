@@ -48,10 +48,14 @@ export {
 	type AppPasswordHintProps,
 } from "./components/app-password-hint.js";
 export {
+	APP_ICONS,
+	type AppId,
 	AppShell,
 	type AppShellProps,
 	AppSidebar,
 	type AppSidebarProps,
+	type AppSwitcherProps,
+	type AppSwitchItem,
 	SidebarItem,
 	type SidebarItemProps,
 	useSidebarCollapsed,
@@ -73,14 +77,7 @@ export type {
 	ThreadRowData,
 	ThreadRowSpam,
 	ThreadSection,
-	TouchSeed,
 } from "./components/app-shell-types.js";
-export {
-	type AppId,
-	type AppSwitcherProps,
-	type AppSwitchItem,
-	AppTabBar,
-} from "./components/app-tab-bar.js";
 export {
 	type AttachmentDownloadState,
 	type AttachmentItem,
@@ -183,8 +180,6 @@ export {
 export {
 	CalendarSidePane,
 	type CalendarSidePaneProps,
-	NewEventSquare,
-	type NewEventSquareProps,
 } from "./components/calendar-side-pane.js";
 export {
 	CalendarSlotOffers,
@@ -277,7 +272,6 @@ export {
 	ComposeAttachments,
 	type ComposeAttachmentsProps,
 } from "./components/compose-attachments.js";
-export { ComposeFab, type ComposeFabProps } from "./components/compose-fab.js";
 export {
 	ComposeFormShell,
 	type ComposeFormShellProps,
@@ -588,10 +582,6 @@ export {
 	type PasswordInputProps,
 } from "./components/password-input.js";
 export {
-	PullToRefresh,
-	type PullToRefreshProps,
-} from "./components/pull-to-refresh.js";
-export {
 	QuarantineEntryRow,
 	type QuarantineEntryRowProps,
 } from "./components/quarantine-entry-row.js";
@@ -819,6 +809,11 @@ export {
 	SettingsShell,
 	type SettingsShellProps,
 } from "./components/settings-screen.js";
+export {
+	type PrimaryAction,
+	type Tab,
+	TabBar,
+} from "./components/shell/TabBar.js";
 export { ThreeColumn } from "./components/shell/ThreeColumn.js";
 export { SidePanel, type SidePanelProps } from "./components/side-panel.js";
 export {
@@ -869,11 +864,6 @@ export {
 	SuggestList,
 	type SuggestListProps,
 } from "./components/suggest-list.js";
-export {
-	commitPeek,
-	SwipeableRow,
-	type SwipePeek,
-} from "./components/swipeable-row.js";
 export { Switch, type SwitchProps } from "./components/switch.js";
 export { syncWarningDemoEntries } from "./components/sync-warning-fixtures.js";
 export {
@@ -889,7 +879,6 @@ export {
 	SyncWarningSection,
 	type SyncWarningSectionProps,
 } from "./components/sync-warning-section.js";
-export { TouchListBody } from "./components/touch-list.js";
 export {
 	Alert,
 	AlertAction,
@@ -929,7 +918,10 @@ export {
 	PopoverContent,
 	PopoverTrigger,
 } from "./components/ui/popover.js";
+export { PullToRefresh } from "./components/ui/pull-to-refresh.js";
 export { Skeleton } from "./components/ui/skeleton.js";
+export { type SwipeAction, SwipeableRow } from "./components/ui/swipeable-row.js";
+export { useLongPress } from "./components/ui/use-long-press.js";
 export {
 	CheckRow,
 	type CheckRowProps,
@@ -1154,11 +1146,6 @@ export {
 	type UseListKeyboardOptions,
 	useListKeyboard,
 } from "./lib/use-list-keyboard.js";
-export {
-	type UseLongPressOptions,
-	type UseLongPressResult,
-	useLongPress,
-} from "./lib/use-long-press.js";
 export { useMatchMedia } from "./lib/use-match-media.js";
 export { useModalFocus } from "./lib/use-modal-focus.js";
 export {

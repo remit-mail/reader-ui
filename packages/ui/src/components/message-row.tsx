@@ -290,15 +290,16 @@ export type RowToggleEvent = Pick<
 
 export interface RowSelection {
 	checked: boolean;
-	/** Keep the checkbox visible instead of revealing it on hover (mobile). */
+	/** Keep the checkbox visible instead of revealing it on hover. */
 	alwaysVisible?: boolean;
 	onToggle: (event: RowToggleEvent) => void;
 }
 
 /**
  * Leading slot of a comfortable row: the avatar, with a checkbox layered over
- * it when the row is selectable. Fixed at the avatar's 32px so the row never reflows as the
- * checkbox appears.
+ * it when the row is selectable. A pointer that hovers sees the checkbox; a
+ * finger taps the avatar. Fixed at the avatar's 32px so the row never reflows as
+ * the checkbox appears.
  */
 export function ComfortableRowLeading({
 	thread,
@@ -316,7 +317,7 @@ export function ComfortableRowLeading({
 			<SenderAvatar
 				name={thread.fromName}
 				className={cn(
-					"absolute inset-0 transition-opacity sm:group-hover:opacity-0",
+					"absolute inset-0 transition-opacity group-hover:opacity-0",
 					(checked || alwaysVisible) && "opacity-0",
 				)}
 			/>
@@ -339,8 +340,8 @@ export function ComfortableRowLeading({
 					selection.onToggle(event);
 				}}
 				className={cn(
-					"absolute inset-0 size-8 items-center justify-center rounded-full border transition-opacity",
-					alwaysVisible ? "flex" : "hidden sm:flex",
+					// The hit area is 44px, for a finger.
+					"absolute inset-0 flex size-8 items-center justify-center rounded-full border transition-opacity before:absolute before:-inset-1.5",
 					checked
 						? "bg-primary border-primary text-primary-foreground opacity-100"
 						: alwaysVisible

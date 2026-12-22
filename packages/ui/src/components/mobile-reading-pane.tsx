@@ -1,10 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { ArrowLeft, Info } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import {
-	SwipeSurface,
-	useSwipeNavigation,
-} from "../lib/use-swipe-navigation.js";
 import type { ThreadData } from "./app-shell-types.js";
 import {
 	type IntelligenceData,
@@ -14,6 +10,7 @@ import { MobileMessageActionBar } from "./mobile-message-action-bar.js";
 import { CollapsedMessage, ExpandedMessage } from "./reading-pane.js";
 import { SidePanel } from "./side-panel.js";
 import { Button } from "./ui/button.js";
+import { useSwipeNavigation } from "./ui/use-swipe-navigation.js";
 
 /**
  * What the host answers for a message. A verb left out is not offered on the
@@ -34,7 +31,7 @@ export interface MobileReadingMessageActions {
 
 export interface MobileReadingPaneProps {
 	thread: ThreadData;
-	/** Back to the message list. */
+	/** Back to the message list: the arrow, or a swipe from the left edge. */
 	onBack: () => void;
 	/**
 	 * Intelligence for the active (expanded) message. Drives the single top-bar
@@ -81,8 +78,9 @@ export function MobileReadingPane({
 	onSwipePrevious,
 }: MobileReadingPaneProps) {
 	const swipe = useSwipeNavigation({
-		onSwipeLeft: onSwipeNext,
-		onSwipeRight: onSwipePrevious,
+		onNext: onSwipeNext,
+		onPrevious: onSwipePrevious,
+		onBack,
 	});
 	const [localIntelligenceOpen, setLocalIntelligenceOpen] = useState(false);
 	const controlled = onToggleIntelligence !== undefined;
@@ -108,8 +106,8 @@ export function MobileReadingPane({
 	};
 
 	return (
-		<article className="flex h-full w-full min-w-0 flex-col bg-background">
-			<header className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
+		<article className="flex h-full w-full min-w-0 flex-col bg-card">
+			<header className="flex h-10 shrink-0 items-center gap-2 px-3">
 				<Button
 					variant="ghost"
 					size="icon-sm"
@@ -142,12 +140,10 @@ export function MobileReadingPane({
 				)}
 			</header>
 
-			<SwipeSurface.Provider value={swipe.enabled}>
 				<div
 					ref={swipe.ref}
-					className="flex-1 overflow-y-auto"
-					style={{ touchAction: swipe.touchAction }}
 					{...swipe.bind()}
+					className="flex-1 overflow-y-auto"
 				>
 					{/* Newest first, as on the wide pane. */}
 					{children ??
@@ -187,7 +183,6 @@ export function MobileReadingPane({
 							);
 						})}
 				</div>
-			</SwipeSurface.Provider>
 
 			{intelligence && !controlled && (
 				<SidePanel

@@ -2,8 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
 import { Archive, Inbox, Settings, Star } from "../icons.js";
-import { AppShell, AppSidebar, SidebarItem } from "./app-shell.js";
-import type { AppId } from "./app-tab-bar.js";
+import { type AppId, AppShell, AppSidebar, SidebarItem } from "./app-shell.js";
 import { Input } from "./ui/input.js";
 
 const PLACES = [
