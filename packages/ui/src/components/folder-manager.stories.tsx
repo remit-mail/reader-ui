@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { type ReactNode, useState } from "react";
 import type { FolderTreeNode } from "../lib/folder-tree.js";
 import { FolderManager, type ManagedFolder } from "./folder-manager.js";
-import { FolderRenameDialog } from "./folder-rename-dialog.js";
+import { FolderRenamePanel } from "./folder-rename-panel.js";
 
 const folders: ManagedFolder[] = [
 	{
@@ -130,7 +130,7 @@ function Manager({
 				/>
 			</Frame>
 			{renamed && (
-				<FolderRenameDialog
+				<FolderRenamePanel
 					open
 					folderLabel={renamed.label}
 					defaultLabel="Deleted Messages"

@@ -1,13 +1,12 @@
 import "../../lib/client";
 import type { RemitImapFilterResponse } from "@remit/api-http-client/types.gen.ts";
-import { BottomSheet, type FolderTreeNode, type LabelOption } from "@remit/ui";
+import type { FolderTreeNode, LabelOption } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HttpResponse, http } from "msw";
-import type { ReactNode } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { ErrorBannerProvider } from "../ui/ErrorBannerProvider";
-import { FilterEditor } from "./FilterEditor";
+import { FilterEditorSurface } from "./FilterEditorSurface";
 
 /**
  * `Flows/Settings Filters` — editing a standing filter in the same chip editor
@@ -77,30 +76,17 @@ function seededClient(): QueryClient {
 }
 
 /** Phone frame + a bottom sheet holding the editor, mirroring the mobile home. */
-function SheetStage({ children }: { children: ReactNode }) {
+function Surface({ filter }: { filter: RemitImapFilterResponse }) {
 	return (
 		<QueryClientProvider client={seededClient()}>
 			<ErrorBannerProvider>
-				<div className="relative mx-auto h-dvh w-full shrink-0 overflow-hidden bg-card sm:my-6 sm:h-[760px] sm:w-[390px] sm:rounded-[2rem] sm:border sm:border-border sm:shadow-sm">
-					<div className="divide-y divide-border opacity-50">
-						{Array.from({ length: 8 }).map((_, index) => (
-							<div
-								// biome-ignore lint/suspicious/noArrayIndexKey: static backdrop skeleton, no ids
-								key={index}
-								className="flex items-start gap-3 px-3 py-2.5"
-							>
-								<div className="mt-0.5 size-7 shrink-0 rounded-full bg-muted" />
-								<div className="min-w-0 flex-1 space-y-1">
-									<div className="h-2.5 w-1/3 rounded-md bg-muted" />
-									<div className="h-2 w-2/3 rounded-md bg-muted" />
-								</div>
-							</div>
-						))}
-					</div>
-					<BottomSheet open onClose={() => undefined} label="Filter rule">
-						{children}
-					</BottomSheet>
-				</div>
+				<FilterEditorSurface
+					accountId={ACCOUNT_ID}
+					filter={filter}
+					folders={FOLDERS}
+					labels={LABELS}
+					onClose={() => undefined}
+				/>
 			</ErrorBannerProvider>
 		</QueryClientProvider>
 	);
@@ -117,36 +103,20 @@ type Story = StoryObj;
 /** A standing literal filter opened for editing. */
 export const EditStandingRule: Story = {
 	name: "Edit Standing Rule",
-	render: () => (
-		<SheetStage>
-			<FilterEditor
-				accountId={ACCOUNT_ID}
-				filter={makeFilter()}
-				folders={FOLDERS}
-				labels={LABELS}
-				onClose={() => undefined}
-			/>
-		</SheetStage>
-	),
+	render: () => <Surface filter={makeFilter()} />,
 };
 
 /** A temporary filter — the scope loads as until-a-date with the stored date. */
 export const EditUntilADate: Story = {
 	name: "Edit Until A Date",
 	render: () => (
-		<SheetStage>
-			<FilterEditor
-				accountId={ACCOUNT_ID}
-				filter={makeFilter({
-					name: "Conference",
-					scope: "Temporary",
-					expiresAt: "2027-09-01T23:59:59+00:00",
-				})}
-				folders={FOLDERS}
-				labels={LABELS}
-				onClose={() => undefined}
-			/>
-		</SheetStage>
+		<Surface
+			filter={makeFilter({
+				name: "Conference",
+				scope: "Temporary",
+				expiresAt: "2027-09-01T23:59:59+00:00",
+			})}
+		/>
 	),
 };
 
@@ -167,8 +137,8 @@ export const SaveRefused: Story = {
 			],
 		},
 	},
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
+	play: async () => {
+		const canvas = within(document.body);
 		await userEvent.clear(canvas.getByLabelText("Rule name"));
 		await userEvent.type(canvas.getByLabelText("Rule name"), "Travel");
 		const save = canvas.getByRole("button", { name: "Save rule" });

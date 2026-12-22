@@ -1,8 +1,10 @@
+import "@remit/test-dom";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { MessageReportDialog } from "./message-report-dialog.js";
+import { renderPortalled } from "../test-support/render-portalled.js";
+import { MessageReportPanel } from "./message-report-panel.js";
 import { quarantineDemoEntries } from "./quarantine-fixtures.js";
 import {
 	formatQuarantineReport,
@@ -67,10 +69,10 @@ describe("QuarantineSection", () => {
 	});
 });
 
-describe("MessageReportDialog", () => {
+describe("MessageReportPanel", () => {
 	it("shows the whole report before anything is filed", () => {
-		const html = renderToString(
-			createElement(MessageReportDialog, {
+		const html = renderPortalled(
+			createElement(MessageReportPanel, {
 				report: formatQuarantineReport(base),
 				onClose: noop,
 				onCopy: noop,
@@ -78,13 +80,13 @@ describe("MessageReportDialog", () => {
 			}),
 		);
 		assert.match(html, /UnreadableBody/);
-		assert.match(html, /folder name, or the parser&#x27;s own error text/);
+		assert.match(html, /folder name, or the parser's own error text/);
 		assert.match(html, /Copy report/);
 	});
 
 	it("never renders the parser's own error text into the report", () => {
-		const html = renderToString(
-			createElement(MessageReportDialog, {
+		const html = renderPortalled(
+			createElement(MessageReportPanel, {
 				report: formatQuarantineReport(base),
 				onClose: noop,
 				onCopy: noop,
@@ -97,8 +99,8 @@ describe("MessageReportDialog", () => {
 	});
 
 	it("files through the supplied url with hardened external rel", () => {
-		const html = renderToString(
-			createElement(MessageReportDialog, {
+		const html = renderPortalled(
+			createElement(MessageReportPanel, {
 				report: formatQuarantineReport(base),
 				onClose: noop,
 				onCopy: noop,
@@ -110,14 +112,14 @@ describe("MessageReportDialog", () => {
 	});
 
 	it("renders nothing without a report", () => {
-		const html = renderToString(
-			createElement(MessageReportDialog, {
+		const html = renderPortalled(
+			createElement(MessageReportPanel, {
 				report: null,
 				onClose: noop,
 				onCopy: noop,
 				issueUrl: ISSUE_URL,
 			}),
 		);
-		assert.equal(html, "");
+		assert.doesNotMatch(html, /dialog/);
 	});
 });

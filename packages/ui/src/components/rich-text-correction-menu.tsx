@@ -203,13 +203,13 @@ export const RichTextCorrectionMenu = ({
 		>
 			<DropdownMenuContent
 				anchor={{
-					getBoundingClientRect: () =>
-						DOMRect.fromRect({
-							x: anchor.left,
-							y: anchor.top,
-							width: anchor.right - anchor.left,
-							height: anchor.bottom - anchor.top,
-						}),
+					getBoundingClientRect: () => ({
+						...anchor,
+						x: anchor.left,
+						y: anchor.top,
+						width: anchor.right - anchor.left,
+						height: anchor.bottom - anchor.top,
+					}),
 				}}
 				finalFocus={false}
 				aria-label={`Corrections for ${rows.word}`}
