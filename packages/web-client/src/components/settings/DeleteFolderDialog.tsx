@@ -3,13 +3,20 @@ import type {
 	RemitImapMailboxResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import {
-	Banner,
+	Alert,
+	AlertDescription,
 	Button,
+	FailureAlert,
 	type FolderTreeNode,
 	FolderTreePicker,
 	SidePanel,
 } from "@remit/ui";
-import { FolderInput, LoaderCircle, Trash } from "@remit/ui/icons";
+import {
+	FolderInput,
+	LoaderCircle,
+	Trash,
+	TriangleAlert,
+} from "@remit/ui/icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCreateMailbox } from "../../hooks/useCreateMailbox";
 import { useDeleteFolder } from "../../hooks/useDeleteFolder";
@@ -207,9 +214,9 @@ export function DeleteFolderDialog({
 		if (phase === "error") {
 			return (
 				<div className="space-y-4 px-6 py-4">
-					<Banner tone="danger" variant="soft">
-						{errorMessage ?? "Something went wrong. Please try again."}
-					</Banner>
+					<FailureAlert
+						title={errorMessage ?? "Something went wrong. Please try again."}
+					/>
 					{progress && (
 						<p className="text-xs text-muted-foreground">
 							{moveProgressLabel(progress)}. Already-moved emails stay moved —
@@ -232,9 +239,10 @@ export function DeleteFolderDialog({
 				<>
 					<div className="space-y-3 px-6 py-4 text-dense text-muted-foreground">
 						{arrivedSinceSync !== undefined && (
-							<Banner tone="warning" variant="soft">
-								{`This folder is not empty: the mail server reports ${emailCount(arrivedSinceSync)} in it. Nothing was deleted.`}
-							</Banner>
+							<Alert className="*:[svg]:text-warning">
+								<TriangleAlert aria-hidden="true" />
+								<AlertDescription>{`This folder is not empty: the mail server reports ${emailCount(arrivedSinceSync)} in it. Nothing was deleted.`}</AlertDescription>
+							</Alert>
 						)}
 						<p>
 							<strong className="text-foreground">{name}</strong> holds{" "}

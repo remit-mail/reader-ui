@@ -4,7 +4,15 @@ import {
 	ThemeProvider,
 	useAuthenticator,
 } from "@aws-amplify/ui-react";
-import { AuthCard, AuthFooter, AuthHero, Banner } from "@remit/ui";
+import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
+	AuthCard,
+	AuthFooter,
+	AuthHero,
+} from "@remit/ui";
+import { TriangleAlert } from "@remit/ui/icons";
 import type { ReactNode } from "react";
 import { AppShellSkeleton } from "../../components/layout/AppShellSkeleton";
 import { authFooterNote } from "../account-menu-mode";
@@ -195,19 +203,19 @@ const authFormFields = {
 };
 
 const LocalDevBanner = () => (
-	<Banner
-		tone="warning"
-		className="fixed top-0 left-0 right-0 z-50 h-7 sm:h-10 overflow-hidden border-x-0 border-t-0"
-	>
-		<span className="flex items-center gap-2">
-			<strong className="font-semibold shrink-0">Local dev</strong>
-			<span className="truncate hidden sm:inline">
-				— Cognito not configured. Set VITE_COGNITO_USER_POOL_ID and
-				VITE_COGNITO_CLIENT_ID in .env.local to enable sign-in.
-			</span>
-			<span className="truncate sm:hidden">— no Cognito; signed out</span>
-		</span>
-	</Banner>
+	<div className="shrink-0 px-2 pt-2">
+		<Alert className="*:[svg]:text-warning">
+			<TriangleAlert aria-hidden="true" />
+			<AlertTitle>Local dev</AlertTitle>
+			<AlertDescription>
+				<span className="hidden sm:inline">
+					Cognito not configured. Set VITE_COGNITO_USER_POOL_ID and
+					VITE_COGNITO_CLIENT_ID in .env.local to enable sign-in.
+				</span>
+				<span className="sm:hidden">No Cognito; signed out</span>
+			</AlertDescription>
+		</Alert>
+	</div>
 );
 
 const CognitoAuthFooter = () => (
@@ -249,14 +257,10 @@ const SignInGate = ({ children }: { children: ReactNode }) => {
 
 export const CognitoSessionGate = ({ children }: CognitoShellProps) => {
 	if (!isCognitoConfigured()) {
-		// The dev banner is fixed at the top. Pad content below it AND shrink the
-		// inner `main` (hardcoded `h-dvh`) by the banner height — otherwise main's
-		// full 100dvh starts below the 40px padding and overflows, pushing pinned
-		// footers like the compose Send bar 40px below the fold (#788).
 		return (
-			<div className="pt-7 sm:pt-10 [&_#main-content]:h-[calc(100dvh-1.75rem)] sm:[&_#main-content]:h-[calc(100dvh-2.5rem)]">
+			<div className="flex h-dvh flex-col">
 				<LocalDevBanner />
-				{children}
+				<div className="min-h-0 flex-1">{children}</div>
 			</div>
 		);
 	}

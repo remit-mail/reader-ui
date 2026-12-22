@@ -2,7 +2,6 @@ import { type ReactNode, useState } from "react";
 import { CalendarDays, Reply } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { CalendarEventChip } from "./calendar-event-chip.js";
-import { CalendarFailureNote } from "./calendar-failure-note.js";
 import { CalendarInviteCard } from "./calendar-invite-card.js";
 import { CalendarSlotOffers } from "./calendar-slot-offers.js";
 import { CalendarSuggestionList } from "./calendar-suggestion-list.js";
@@ -17,6 +16,7 @@ import type {
 	RsvpState,
 } from "./calendar-types.js";
 import { EventSuggestionCard } from "./event-suggestion-card.js";
+import { FailureAlert } from "./failure-alert.js";
 import { IntelligenceSection } from "./intelligence-section.js";
 import { Button } from "./ui/button.js";
 
@@ -183,10 +183,10 @@ export function IntelligenceCalendar({
 	return (
 		<div className={cn("flex flex-col", className)}>
 			{failure !== "" && (
-				<CalendarFailureNote
-					text={failure}
+				<FailureAlert
+					title={failure}
 					reportHref={reportHref}
-					className="mx-3 mt-3"
+					className="mx-3 mt-3 w-auto"
 				/>
 			)}
 
@@ -329,8 +329,8 @@ export function IntelligenceCalendar({
 						</div>
 					)}
 					{suggestionsFailure !== "" && (
-						<CalendarFailureNote
-							text={suggestionsFailure}
+						<FailureAlert
+							title={suggestionsFailure}
 							reportHref={reportHref}
 							className="mt-2"
 						/>

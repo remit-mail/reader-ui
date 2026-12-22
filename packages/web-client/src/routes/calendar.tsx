@@ -6,7 +6,7 @@
  * grid, and puts its New event button in the top bar.
  */
 
-import { ErrorState } from "@remit/ui";
+import { FailureAlert } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -59,8 +59,9 @@ function CalendarLayout() {
 			}
 		>
 			{isError ? (
-				<div className="flex h-full items-center justify-center p-4">
-					<ErrorState
+				<div className="h-full bg-card p-4 desktop:rounded-tl-xl">
+					<FailureAlert
+						className="max-w-3xl"
 						title="Couldn't load your account"
 						error={error}
 						onRetry={() => {

@@ -24,9 +24,12 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import {
 	cn,
+	Empty,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
 	LIST_ROW_SELECTOR,
 	OutboxRow,
-	ReadingPaneEmpty,
 	useRovingFocus,
 } from "@remit/ui";
 import {
@@ -34,7 +37,9 @@ import {
 	CircleAlert,
 	CircleCheckBig,
 	Clock,
+	Inbox,
 	LoaderCircle,
+	MailOpen,
 	Send,
 	TriangleAlert,
 } from "@remit/ui/icons";
@@ -447,12 +452,16 @@ function OutboxList() {
 
 	if (messages.length === 0) {
 		return (
-			<div className="flex h-full">
-				<ReadingPaneEmpty
-					message={outboxEmptyMessage(hasQuery, unsupportedQuery)}
-					showHints={false}
-				/>
-			</div>
+			<Empty className="h-full">
+				<EmptyHeader>
+					<EmptyMedia variant="icon">
+						<Inbox />
+					</EmptyMedia>
+					<EmptyTitle>
+						{outboxEmptyMessage(hasQuery, unsupportedQuery)}
+					</EmptyTitle>
+				</EmptyHeader>
+			</Empty>
 		);
 	}
 
@@ -493,10 +502,14 @@ function OutboxReading() {
 				{selectedMessage ? (
 					<OutboxMessageDetail message={selectedMessage} />
 				) : (
-					<ReadingPaneEmpty
-						message="Select a message to read"
-						showHints={false}
-					/>
+					<Empty className="h-full">
+						<EmptyHeader>
+							<EmptyMedia variant="icon">
+								<MailOpen />
+							</EmptyMedia>
+							<EmptyTitle>Select a message to read</EmptyTitle>
+						</EmptyHeader>
+					</Empty>
 				)}
 			</div>
 		</section>
@@ -507,59 +520,15 @@ function OutboxReading() {
  * Phone view: detail when a message is selected, or the list.
  */
 function OutboxPhone() {
-	const {
-		messages,
-		hasQuery,
-		unsupportedQuery,
-		isLoading,
-		selectedMessageId,
-		selectedMessage,
-		onOpenMessage,
-		onCloseMessage,
-	} = useOutboxPane();
-	const listRef = useRef<HTMLDivElement>(null);
-	useRovingFocus({ containerRef: listRef, itemSelector: LIST_ROW_SELECTOR });
+	const { isLoading, selectedMessage, onCloseMessage } = useOutboxPane();
 
-	if (isLoading) {
-		return (
-			<div className="flex h-full items-center justify-center">
-				<span className="text-muted-foreground">Loading...</span>
-			</div>
-		);
-	}
-
-	if (selectedMessage) {
+	if (selectedMessage && !isLoading) {
 		return (
 			<OutboxMessageDetail message={selectedMessage} onBack={onCloseMessage} />
 		);
 	}
 
-	if (messages.length === 0) {
-		return (
-			<div className="flex h-full">
-				<ReadingPaneEmpty
-					message={outboxEmptyMessage(hasQuery, unsupportedQuery)}
-					showHints={false}
-				/>
-			</div>
-		);
-	}
-
-	return (
-		<div className="flex h-full flex-col">
-			<OutboxListHeader count={messages.length} />
-			<div ref={listRef} className="flex-1 overflow-y-auto">
-				{messages.map((message) => (
-					<OutboxMessageRow
-						key={message.outboxMessageId}
-						message={message}
-						isSelected={selectedMessageId === message.outboxMessageId}
-						onSelect={() => onOpenMessage(message.outboxMessageId)}
-					/>
-				))}
-			</div>
-		</div>
-	);
+	return <OutboxList />;
 }
 
 /* ------------------------------------------------------------------ */

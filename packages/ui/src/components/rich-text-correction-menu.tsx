@@ -1,5 +1,6 @@
 import { type ReactElement, type ReactNode, useEffect, useRef } from "react";
 import { BookPlus, EyeOff } from "../icons.js";
+import { cn } from "../lib/cn.js";
 import { DESKTOP_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
 import { useOverlayScope } from "../lib/overlay-scope.js";
 import { useRovingFocus } from "../lib/roving-focus.js";
@@ -11,6 +12,7 @@ import {
 	DropdownMenuContent,
 	DropdownMenuItem,
 } from "./ui/dropdown-menu.js";
+import { Skeleton } from "./ui/skeleton.js";
 
 const SKELETON_WIDTHS = ["w-28", "w-20", "w-24"];
 
@@ -77,9 +79,7 @@ const CorrectionRows = ({
 						data-testid="spell-suggestion-skeleton"
 						className="flex min-h-8 items-center px-1.5"
 					>
-						<span
-							className={`h-3 animate-pulse rounded-md bg-muted ${width}`}
-						/>
+						<Skeleton className={cn("h-3", width)} />
 					</div>
 				))
 			: null}

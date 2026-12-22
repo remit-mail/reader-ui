@@ -9,9 +9,8 @@ import type {
 	RemitImapMailboxResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import {
-	Banner,
 	type CandidateFolder,
-	ErrorState,
+	FailureAlert,
 	FolderManager,
 	FolderRenamePanel,
 	type FolderRole,
@@ -19,6 +18,7 @@ import {
 	type ManagedFolder,
 	RoleAppointmentList,
 	SettingsShell,
+	Skeleton,
 } from "@remit/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -123,9 +123,8 @@ function AccountFolders({ account }: { account: RemitImapAccountResponse }) {
 
 	if (isPending) {
 		return (
-			// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on loading skeleton provides useful context for assistive tech
-			<div
-				className="h-24 animate-pulse rounded-md border border-border bg-card"
+			<Skeleton
+				className="h-24"
 				aria-busy="true"
 				aria-label={`Loading folders for ${account.email}`}
 			/>
@@ -134,8 +133,7 @@ function AccountFolders({ account }: { account: RemitImapAccountResponse }) {
 
 	if (isError) {
 		return (
-			<ErrorState
-				variant="inline"
+			<FailureAlert
 				title={`Couldn't load folders for ${account.email}`}
 				error={error}
 				onRetry={() => {
@@ -172,13 +170,15 @@ function AccountFolders({ account }: { account: RemitImapAccountResponse }) {
 	return (
 		<div className="space-y-4">
 			{(appointMutation.isError || renameMutation.isError) && (
-				<Banner tone="danger" variant="soft">
-					{isMailboxNotSettledRefusal(appointMutation.error)
-						? "That folder is still being created on the mail server — wait for it to finish, then try again."
-						: (formatErrorDetail(
-								appointMutation.error ?? renameMutation.error,
-							) ?? "The folder change failed without an error message.")}
-				</Banner>
+				<FailureAlert
+					title={
+						isMailboxNotSettledRefusal(appointMutation.error)
+							? "That folder is still being created on the mail server — wait for it to finish, then try again."
+							: (formatErrorDetail(
+									appointMutation.error ?? renameMutation.error,
+								) ?? "The folder change failed without an error message.")
+					}
+				/>
 			)}
 			<RoleAppointmentList
 				accountEmail={account.email}
@@ -289,14 +289,13 @@ function FoldersSettings() {
 			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			{isPending ? (
-				// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on loading skeleton provides useful context for assistive tech
-				<div
-					className="h-24 animate-pulse rounded-md border border-border bg-card"
+				<Skeleton
+					className="h-24"
 					aria-busy="true"
 					aria-label="Loading accounts"
 				/>
 			) : isError ? (
-				<ErrorState
+				<FailureAlert
 					title="Couldn't load accounts"
 					error={error}
 					onRetry={() => {

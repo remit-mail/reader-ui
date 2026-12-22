@@ -7,7 +7,16 @@ import type {
 	RemitImapClassificationUsage,
 } from "@remit/api-http-client/types.gen.ts";
 import { ClassificationUnrunnableReason } from "@remit/domain-enums";
-import { Badge, Banner, Button, Switch } from "@remit/ui";
+import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
+	Badge,
+	Button,
+	Skeleton,
+	Switch,
+} from "@remit/ui";
+import { TriangleAlert } from "@remit/ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import {
@@ -20,8 +29,8 @@ import {
 	usageCost,
 	withSourceNote,
 } from "../../../lib/classification";
+import { ClassificationFailureAlert } from "./ClassificationFailureAlert";
 import { DailyLimitCard } from "./DailyLimitCard";
-import { FailureBanner } from "./FailureBanner";
 import { ProviderCard } from "./ProviderCard";
 
 const LOAD_FAILED = "Mail classification settings did not load";
@@ -53,15 +62,16 @@ function UnrunnableNotice({
 	settings: RemitImapClassificationUnrunnable;
 }) {
 	return (
-		<Banner tone="warning" variant="soft">
-			<p className="font-medium">
+		<Alert className="*:[svg]:text-warning">
+			<TriangleAlert aria-hidden="true" />
+			<AlertTitle>
 				Classification cannot run without {UNRUNNABLE_PIECE[settings.reason]}
-			</p>
-			<p className="mt-0.5 text-muted-foreground">
+			</AlertTitle>
+			<AlertDescription>
 				Add {UNRUNNABLE_PIECE[settings.reason]} below and save. Until then,
 				built-in rules label your mail.
-			</p>
-		</Banner>
+			</AlertDescription>
+		</Alert>
 	);
 }
 
@@ -135,22 +145,26 @@ function CapBanner({
 		capped.map((usage) => nameOf(usage.accountId)),
 	);
 	return (
-		<Banner tone="warning" variant="soft">
-			<p className="font-medium">
+		<Alert className="*:[svg]:text-warning">
+			<TriangleAlert aria-hidden="true" />
+			<AlertTitle>
 				{names} reached the daily limit of {first.dailyLimit} calls
-			</p>
-			<p className="mt-0.5 text-muted-foreground">
-				{capped.length === 1 ? "Its" : "Their"} new mail uses built-in rules
-				until {resetTime(first.resetsAt)}.
-			</p>
-			<Button
-				variant="secondary"
-				className="mt-2 min-h-11"
-				onClick={onRaiseLimit}
-			>
-				Raise the limit
-			</Button>
-		</Banner>
+			</AlertTitle>
+			<AlertDescription>
+				<div>
+					{capped.length === 1 ? "Its" : "Their"} new mail uses built-in rules
+					until {resetTime(first.resetsAt)}.
+				</div>
+				<Button
+					size="sm"
+					variant="secondary"
+					className="mt-2"
+					onClick={onRaiseLimit}
+				>
+					Raise the limit
+				</Button>
+			</AlertDescription>
+		</Alert>
 	);
 }
 
@@ -229,7 +243,7 @@ function StatusCard({
 				/>
 			)}
 			{refusal !== null && (
-				<FailureBanner
+				<ClassificationFailureAlert
 					failure={{
 						title: on
 							? "Classification was not switched off"
@@ -244,9 +258,8 @@ function StatusCard({
 
 function LoadingSkeleton() {
 	return (
-		// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on a loading skeleton is what assistive tech has to go on
-		<div
-			className="h-48 animate-pulse rounded-md border border-border bg-card"
+		<Skeleton
+			className="h-48"
 			aria-busy="true"
 			aria-label="Loading mail classification settings"
 		/>
@@ -274,7 +287,7 @@ export function ClassificationPanel() {
 
 	if (query.isError) {
 		return (
-			<FailureBanner
+			<ClassificationFailureAlert
 				failure={{ title: LOAD_FAILED, error: query.error }}
 				onRetry={() => void query.refetch()}
 			/>
@@ -285,7 +298,7 @@ export function ClassificationPanel() {
 
 	if (config.isError) {
 		return (
-			<FailureBanner
+			<ClassificationFailureAlert
 				failure={{ title: LOAD_FAILED, error: config.error }}
 				onRetry={() => void config.refetch()}
 			/>

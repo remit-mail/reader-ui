@@ -1,11 +1,15 @@
 import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
 	AuthCard,
 	AuthFooter,
 	AuthHero,
-	Banner,
 	Button,
+	FailureAlert,
 	PasswordInput,
 } from "@remit/ui";
+import { Info } from "@remit/ui/icons";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { buildBugReportContext, buildGitHubIssueUrl } from "../lib/bug-report";
 import { getErrorStatus } from "../lib/error-classifier";
@@ -129,34 +133,24 @@ export function ResetPasswordPage({ token, onDone }: ResetPasswordPageProps) {
 				</h1>
 
 				{problem?.kind === "deadLink" && (
-					<Banner tone="danger">
-						This link no longer works. Ask for a new one.
-					</Banner>
+					<FailureAlert title="This link no longer works. Ask for a new one." />
 				)}
 				{problem?.kind === "signInOff" && (
-					<Banner tone="info">
-						<p className="font-medium">Sign-in is turned off on this server.</p>
-						<p className="mt-1">
+					<Alert role="status">
+						<Info aria-hidden="true" />
+						<AlertTitle>Sign-in is turned off on this server.</AlertTitle>
+						<AlertDescription>
 							The link works once the person who runs this server turns sign-in
 							back on.
-						</p>
-					</Banner>
+						</AlertDescription>
+					</Alert>
 				)}
-				{problem?.kind === "inline" && (
-					<Banner tone="danger">{problem.message}</Banner>
-				)}
+				{problem?.kind === "inline" && <FailureAlert title={problem.message} />}
 				{problem?.kind === "server" && (
-					<Banner tone="danger">
-						<p>{problem.message}</p>
-						<a
-							href={resetReportHref(problem.message)}
-							target="_blank"
-							rel="noreferrer"
-							className="mt-1 inline-block font-medium text-primary hover:underline"
-						>
-							Report an issue
-						</a>
-					</Banner>
+					<FailureAlert
+						title={problem.message}
+						reportHref={resetReportHref(problem.message)}
+					/>
 				)}
 
 				<div className="flex flex-col gap-1 text-dense">

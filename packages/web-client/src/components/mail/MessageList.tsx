@@ -1,6 +1,9 @@
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
-	Banner,
+	Alert,
+	AlertAction,
+	AlertDescription,
+	Button,
 	cn,
 	type Density,
 	deriveIsMultiSelectMode,
@@ -16,6 +19,7 @@ import {
 	useSelection,
 	type Verb,
 } from "@remit/ui";
+import { CircleCheck, X } from "@remit/ui/icons";
 import { useBlocker } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { RefObject } from "react";
@@ -1337,14 +1341,20 @@ export const MessageList = ({
 	return (
 		<>
 			{completionBanner && !isDesktop && (
-				<Banner
-					tone="success"
-					variant="soft"
-					className="m-2 rounded-md"
-					onDismiss={() => setCompletionBanner(null)}
-				>
-					{completionBanner}
-				</Banner>
+				<Alert role="status" className="m-2 w-auto *:[svg]:text-success">
+					<CircleCheck aria-hidden="true" />
+					<AlertDescription>{completionBanner}</AlertDescription>
+					<AlertAction>
+						<Button
+							size="icon-sm"
+							variant="ghost"
+							aria-label="Dismiss"
+							onClick={() => setCompletionBanner(null)}
+						>
+							<X />
+						</Button>
+					</AlertAction>
+				</Alert>
 			)}
 			<MessageListPane
 				listTitle={listTitle}

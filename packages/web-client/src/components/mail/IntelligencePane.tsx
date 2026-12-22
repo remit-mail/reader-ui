@@ -13,6 +13,7 @@ import {
 	IntelligencePanel,
 	type IntelligenceQuickActions,
 	SidePanel,
+	Skeleton,
 	type SpamQuickAction,
 	SpamVerdictPanel,
 	type ThreadCategory,
@@ -98,27 +99,27 @@ export const resolveSpamAction = (
 
 function IntelligenceSkeleton() {
 	return (
-		<div className="flex-1 animate-pulse space-y-4 px-6">
+		<div className="flex-1 space-y-4 px-6">
 			<div className="space-y-2">
-				<div className="h-2.5 rounded-md bg-muted w-1/4" />
+				<Skeleton className="h-2.5 w-1/4" />
 				<div className="flex gap-3">
-					<div className="size-10 rounded-full bg-muted shrink-0" />
+					<Skeleton className="size-10 shrink-0 rounded-full" />
 					<div className="flex-1 space-y-1.5">
-						<div className="h-3 rounded-md bg-muted w-3/4" />
-						<div className="h-2.5 rounded-md bg-muted w-1/2" />
+						<Skeleton className="h-3 w-3/4" />
+						<Skeleton className="h-2.5 w-1/2" />
 					</div>
 				</div>
 			</div>
 			<div className="space-y-2">
-				<div className="h-2.5 rounded-md bg-muted w-1/4" />
-				<div className="h-8 rounded-md bg-muted" />
+				<Skeleton className="h-2.5 w-1/4" />
+				<Skeleton className="h-8" />
 			</div>
 			<div className="space-y-2">
-				<div className="h-2.5 rounded-md bg-muted w-1/4" />
+				<Skeleton className="h-2.5 w-1/4" />
 				<div className="flex gap-1.5 flex-wrap">
 					{Array.from({ length: 5 }).map((_, i) => (
 						// biome-ignore lint/suspicious/noArrayIndexKey: list is static, no stable id
-						<div key={i} className="h-6 w-16 rounded-md bg-muted" />
+						<Skeleton key={i} className="h-6 w-16" />
 					))}
 				</div>
 			</div>

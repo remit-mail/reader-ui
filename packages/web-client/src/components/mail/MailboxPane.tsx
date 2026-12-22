@@ -27,7 +27,7 @@ import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/type
 import {
 	inboxFilterConfig,
 	type MessageListFilter,
-	ReadingPaneEmpty,
+	NoThreadSelected,
 	RefreshButton,
 	type RescueCandidate,
 	type ResultCount,
@@ -1095,7 +1095,7 @@ function MailboxReading() {
 			listOnScreen
 		/>
 	) : (
-		<ReadingPaneEmpty />
+		<NoThreadSelected />
 	);
 
 	return (

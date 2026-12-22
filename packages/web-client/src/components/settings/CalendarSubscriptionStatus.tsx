@@ -6,8 +6,15 @@
  * The address itself is not drawn. For a Google feed it is the whole
  * credential, so only its host is named.
  */
-import { Badge, Banner, Button, formatErrorMessage } from "@remit/ui";
-import { Pause, Play } from "@remit/ui/icons";
+import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
+	Badge,
+	Button,
+	FailureAlert,
+} from "@remit/ui";
+import { Pause, Play, TriangleAlert } from "@remit/ui/icons";
 import { subscriptionHostOf } from "../../lib/calendar-subscription";
 import { formatDatePreset } from "../../lib/format";
 
@@ -47,10 +54,13 @@ export function CalendarSubscriptionStatus({
 				</span>
 			</div>
 			{error !== "" && (
-				<Banner tone="warning" variant="soft">
-					<p className="font-medium">{calendarName} was not refreshed.</p>
-					<p className="mt-0.5 break-words">{error}</p>
-				</Banner>
+				<Alert className="*:[svg]:text-warning">
+					<TriangleAlert aria-hidden="true" />
+					<AlertTitle>{calendarName} was not refreshed.</AlertTitle>
+					<AlertDescription>
+						<div className="wrap-anywhere">{error}</div>
+					</AlertDescription>
+				</Alert>
 			)}
 			<p className="text-dense text-muted-foreground">
 				{enabled
@@ -71,14 +81,10 @@ export function CalendarSubscriptionStatus({
 				{enabled ? "Pause updates" : "Resume updates"}
 			</Button>
 			{actionError !== undefined && actionError !== null && (
-				<Banner tone="danger" variant="soft">
-					<p className="font-medium">
-						Updates for {calendarName} were not changed.
-					</p>
-					<p className="mt-0.5 break-words">
-						{formatErrorMessage(actionError)}
-					</p>
-				</Banner>
+				<FailureAlert
+					title={`Updates for ${calendarName} were not changed.`}
+					error={actionError}
+				/>
 			)}
 		</div>
 	);

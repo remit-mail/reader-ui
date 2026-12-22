@@ -7,18 +7,27 @@
  * them is indistinguishable from a calendar that cannot be shared at all.
  */
 import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
 	Badge,
-	Banner,
 	Button,
 	Card,
 	CardContent,
 	CardHeader,
 	CardTitle,
 	ConfirmAction,
-	ErrorState,
-	formatErrorMessage,
+	FailureAlert,
+	Skeleton,
 } from "@remit/ui";
-import { Check, Copy, Link2, RefreshCw, Trash } from "@remit/ui/icons";
+import {
+	Check,
+	Copy,
+	Link2,
+	RefreshCw,
+	Trash,
+	TriangleAlert,
+} from "@remit/ui/icons";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { CalendarFeedState } from "../../hooks/calendar/useCalendarFeed";
 import {
@@ -92,10 +101,15 @@ function MintedAddress({
 				</Button>
 			</div>
 			{copyFailed && (
-				<Banner tone="warning" variant="soft">
-					The address could not be copied to the clipboard. Select it above and
-					copy it by hand before leaving this page.
-				</Banner>
+				<Alert className="*:[svg]:text-warning">
+					<TriangleAlert aria-hidden="true" />
+					<AlertTitle>
+						The address could not be copied to the clipboard.
+					</AlertTitle>
+					<AlertDescription>
+						Select it above and copy it by hand before leaving this page.
+					</AlertDescription>
+				</Alert>
 			)}
 			<p className="text-xs text-muted-foreground">
 				Anyone holding this address can read every event in this calendar,
@@ -194,17 +208,15 @@ export function CalendarFeedCard({
 					<div className="mb-4 border-b border-border pb-4">{details}</div>
 				)}
 				{state.status === "loading" && mintedUrl === "" && (
-					// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on a loading skeleton is what assistive tech has to go on
-					<div
-						className="h-12 animate-pulse rounded-md bg-muted"
+					<Skeleton
+						className="h-12"
 						aria-busy="true"
 						aria-label={`Loading the subscription address for ${calendarName}`}
 					/>
 				)}
 
 				{state.status === "unreadable" && mintedUrl === "" && (
-					<ErrorState
-						variant="inline"
+					<FailureAlert
 						title={`Couldn't read whether ${calendarName} is shared`}
 						error={state.error}
 						onRetry={onRetry}
@@ -238,14 +250,11 @@ export function CalendarFeedCard({
 				)}
 
 				{actionError !== undefined && actionError !== null && (
-					<Banner tone="danger" variant="soft" className="mt-3">
-						<p className="font-medium">
-							The subscription address for {calendarName} was not changed.
-						</p>
-						<p className="mt-0.5 break-words">
-							{formatErrorMessage(actionError)}
-						</p>
-					</Banner>
+					<FailureAlert
+						className="mt-3"
+						title={`The subscription address for ${calendarName} was not changed.`}
+						error={actionError}
+					/>
 				)}
 
 				{mintedUrl !== "" && (

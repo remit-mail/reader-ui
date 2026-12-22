@@ -8,9 +8,8 @@ import type {
 	RemitImapMailboxResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import {
-	Banner,
 	Button,
-	ErrorState,
+	FailureAlert,
 	type RoleAppointment,
 	RoleAppointmentList,
 } from "@remit/ui";
@@ -53,8 +52,7 @@ export function SpecialFolderConfirmation({
 	if (config.isError || sidebar.isError) {
 		return (
 			<div className="space-y-3">
-				<ErrorState
-					variant="inline"
+				<FailureAlert
 					title="Couldn't load special folders"
 					error={config.error ?? sidebar.error}
 					onRetry={() => {
@@ -164,11 +162,13 @@ function SpecialFolderChoices({
 				</p>
 			)}
 			{save.isError && (
-				<Banner tone="danger" variant="soft">
-					{isMailboxNotSettledRefusal(save.error)
-						? "That folder is still being created on the mail server. Wait for it to finish, then try again."
-						: "Couldn't save special folders. Please try again."}
-				</Banner>
+				<FailureAlert
+					title={
+						isMailboxNotSettledRefusal(save.error)
+							? "That folder is still being created on the mail server. Wait for it to finish, then try again."
+							: "Couldn't save special folders. Please try again."
+					}
+				/>
 			)}
 			<div className="flex justify-end gap-2">
 				<Button onClick={onCancel} disabled={save.isPending}>

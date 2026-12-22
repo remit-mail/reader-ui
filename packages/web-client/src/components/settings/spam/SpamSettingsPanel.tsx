@@ -11,11 +11,12 @@ import type {
 import {
 	buttonVariants,
 	cn,
-	FailureBanner,
+	FailureAlert,
 	formatErrorMessage,
 	formatSpamScore,
 	LabelChip,
 	SegmentedControl,
+	Skeleton,
 	SpamDailyChart,
 	topSpamReasonSentence,
 } from "@remit/ui";
@@ -65,15 +66,6 @@ function Section({
 	);
 }
 
-function Skeleton({ className }: { className: string }) {
-	return (
-		<div
-			aria-hidden="true"
-			className={cn("animate-pulse rounded-md bg-muted", className)}
-		/>
-	);
-}
-
 /** A section’s load failure. */
 function SectionFailure({
 	title,
@@ -86,9 +78,9 @@ function SectionFailure({
 }) {
 	const message = formatErrorMessage(error);
 	return (
-		<FailureBanner
+		<FailureAlert
 			title={title}
-			message={message}
+			error={error}
 			reportHref={spamReportHref(title, message)}
 			onRetry={onRetry}
 		/>
@@ -410,9 +402,9 @@ function PlacementSection({ spam }: { spam: RemitImapSpamSettings }) {
 				Warn only keeps the message where it arrived, under the warning banner.
 			</p>
 			{save.isError && (
-				<FailureBanner
+				<FailureAlert
 					title="The label setting was not saved"
-					message={formatErrorMessage(save.error)}
+					error={save.error}
 					reportHref={spamReportHref(
 						"The label setting was not saved",
 						formatErrorMessage(save.error),

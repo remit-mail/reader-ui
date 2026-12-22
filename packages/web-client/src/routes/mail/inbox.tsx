@@ -8,7 +8,8 @@
  * message inside it are the segments below, which is why nothing here reads a
  * selection out of the query.
  */
-import { ErrorState } from "@remit/ui";
+
+import { FailureAlert } from "@remit/ui";
 import {
 	createFileRoute,
 	type ErrorComponentProps,
@@ -21,8 +22,9 @@ import { inboxSearchSchema } from "../../lib/mail-search";
 import { useOpenThreadPath, useSearchMirror } from "../../routing";
 
 const InboxError = ({ error, reset }: ErrorComponentProps) => (
-	<div className="flex h-full items-center justify-center bg-background p-4">
-		<ErrorState
+	<div className="h-full bg-background p-4">
+		<FailureAlert
+			className="max-w-3xl"
 			title="Couldn't load your unified inbox"
 			error={error}
 			onRetry={reset}

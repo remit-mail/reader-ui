@@ -7,10 +7,12 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { Banner } from "./banner.js";
+import { Info, X } from "../icons.js";
 import { isWritingElsewhere } from "./editor-focus.js";
 import { htmlToMarkdown } from "./rich-text-document.js";
 import type { ComposeCaret, ComposeInsertion } from "./rich-text-value.js";
+import { Alert, AlertAction, AlertDescription } from "./ui/alert.js";
+import { Button } from "./ui/button.js";
 
 export interface PlainTextEditorProps {
 	value: string;
@@ -182,14 +184,20 @@ export const PlainTextEditor = ({
 				</div>
 			</div>
 			{emptyPaste && (
-				<Banner
-					tone="info"
-					variant="soft"
-					onDismiss={() => setEmptyPaste(false)}
-					className="mx-3 mt-2"
-				>
-					{EMPTY_PASTE_NOTICE}
-				</Banner>
+				<Alert role="status" className="mx-3 mt-2 w-auto">
+					<Info aria-hidden="true" />
+					<AlertDescription>{EMPTY_PASTE_NOTICE}</AlertDescription>
+					<AlertAction>
+						<Button
+							size="icon-sm"
+							variant="ghost"
+							aria-label="Dismiss"
+							onClick={() => setEmptyPaste(false)}
+						>
+							<X />
+						</Button>
+					</AlertAction>
+				</Alert>
 			)}
 			{/* 16px, not the editor's `text-dense`: iOS Safari zooms the viewport when a
 			    form control under 16px takes focus and never zooms back, and

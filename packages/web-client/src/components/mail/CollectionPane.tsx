@@ -25,7 +25,7 @@
  * On phone, use `<CollectionPane.Phone />` instead.
  */
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import { ReadingPaneEmpty } from "@remit/ui";
+import { NoThreadSelected } from "@remit/ui";
 import {
 	createContext,
 	type ReactNode,
@@ -395,7 +395,7 @@ function CollectionReading() {
 						listOnScreen
 					/>
 				) : (
-					<ReadingPaneEmpty />
+					<NoThreadSelected />
 				)}
 			</div>
 		</section>

@@ -7,7 +7,8 @@
  * message inside it are the segments there rather than a selection read out of
  * the query.
  */
-import { ErrorState } from "@remit/ui";
+
+import { FailureAlert } from "@remit/ui";
 import {
 	createFileRoute,
 	type ErrorComponentProps,
@@ -20,8 +21,9 @@ import { flaggedSearchSchema } from "../../lib/mail-search";
 import { useOpenThreadPath, useSearchMirror } from "../../routing";
 
 const FlaggedError = ({ error, reset }: ErrorComponentProps) => (
-	<div className="flex h-full items-center justify-center bg-background p-4">
-		<ErrorState
+	<div className="h-full bg-background p-4">
+		<FailureAlert
+			className="max-w-3xl"
 			title="Couldn't load your starred mail"
 			error={error}
 			onRetry={reset}
