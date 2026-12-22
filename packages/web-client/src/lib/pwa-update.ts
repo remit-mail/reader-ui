@@ -52,7 +52,7 @@ export const holdUpdates = async <T>(work: () => Promise<T>): Promise<T> => {
 export const canUpdate = (): boolean =>
 	![...blockers].some((blocked) => blocked());
 
-/** Only a fresh network response may call this contract. */
+/** Only a successful fresh network config response may call this contract. */
 export const observeServerBuild = (
 	commit: unknown,
 	registration: Pick<ServiceWorkerRegistration, "update">,

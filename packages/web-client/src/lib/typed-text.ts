@@ -17,16 +17,15 @@ export const trackTypedText = (signal?: AbortSignal): void => {
 
 /**
  * Whether a reload would lose text the user typed. A field stops counting when
- * it empties or leaves the page, or when the address holds its text, as it does
- * for a search.
+ * it empties or leaves the page, or when it is the search the address holds.
  */
 export const holdsTypedText = (): boolean => {
-	const address = [...new URLSearchParams(location.search).values()];
+	const search = new URLSearchParams(location.search).get("q");
 	for (const field of typed) {
 		const text = (
 			"value" in field ? String(field.value) : (field.textContent ?? "")
 		).trim();
-		if (!field.isConnected || text === "" || address.includes(text))
+		if (!field.isConnected || text === "" || text === search)
 			typed.delete(field);
 	}
 	return typed.size > 0;

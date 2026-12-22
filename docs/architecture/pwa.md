@@ -45,8 +45,8 @@ as a client and which never answers.
 
 A tab blocks its own reload while a composer, a calendar draft, a wizard or a
 filter editor is open, while a field holds text the user typed, and while a
-React Query mutation, a bulk run or a folder delete is going. Text the address
-holds, such as a search, does not count. Draft saves also own blockers from
+React Query mutation, a bulk run or a folder delete is going. A search does not
+count once the address holds it. Draft saves also own blockers from
 scheduling through queueing and settlement, even after the composer closes. A
 surface that keeps writing outside its fields calls `useHoldUpdates()`.
 
