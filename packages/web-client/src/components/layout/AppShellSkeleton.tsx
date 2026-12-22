@@ -8,7 +8,7 @@
  */
 
 const NavRailSkeleton = () => (
-	<div className="hidden h-full w-[17%] min-w-40 max-w-64 shrink-0 flex-col gap-1 border-r border-border p-3 md:flex">
+	<div className="hidden h-full w-[248px] shrink-0 animate-pulse flex-col gap-1 p-3 desktop:flex">
 		<div className="mb-3 h-6 w-24 rounded-md bg-muted" />
 		{Array.from({ length: 6 }).map((_, i) => (
 			<div
@@ -23,13 +23,13 @@ const NavRailSkeleton = () => (
 	</div>
 );
 
-const ListRowsSkeleton = () => (
-	<div className="min-w-0 flex-1">
+export const ListRowsSkeleton = () => (
+	<div className="min-w-0 flex-1 animate-pulse" aria-hidden="true">
 		{Array.from({ length: 8 }).map((_, i) => (
 			<div
 				// biome-ignore lint/suspicious/noArrayIndexKey: skeleton rows have no stable id
 				key={i}
-				className="flex items-start gap-3 border-b border-border py-2 pl-5 pr-4"
+				className="flex items-start gap-3 px-5 py-2.5"
 			>
 				<div className="mt-0.5 size-7 shrink-0 rounded-full bg-muted" />
 				<div className="flex-1 space-y-1.5">
@@ -46,7 +46,7 @@ const ListRowsSkeleton = () => (
 );
 
 export const AppShellSkeleton = () => (
-	<div className="flex h-full animate-pulse bg-background" aria-hidden="true">
+	<div className="wash flex h-full" aria-hidden="true">
 		<NavRailSkeleton />
 		<ListRowsSkeleton />
 	</div>

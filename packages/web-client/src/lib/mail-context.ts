@@ -46,21 +46,12 @@ export interface MailContextValue {
 	onSearchClear: () => void;
 	/** Query-only clear (Esc): drops the query, keeps the thread open (#489). */
 	onSearchClearQuery: () => void;
-	/**
-	 * Whether pane 4 (intelligence) is up. Resolved once by the `/mail` layout
-	 * from the address and this device's preference (`resolveRailOpen`), and
-	 * handed down as the answer — a consumer re-deriving it from the fragment
-	 * alone would lose the preference and disagree with the shell.
-	 */
+	/** Whether the address has the intelligence panel up. */
 	intelligenceOpen: boolean;
-	/** The reader's own control over pane 4, which stores what they chose. */
+	/** The toolbar's control and `i`. */
 	onToggleIntelligence: () => void;
-	/**
-	 * Puts pane 4 up for the thread in hand without touching the stored
-	 * preference: a DKIM mismatch surfacing the rail is about this message, not
-	 * about where the reader wants the rail from now on (#778).
-	 */
-	onRaiseIntelligence: () => void;
+	/** The spam banner's "Why?" — an open, never a close. */
+	onOpenIntelligence: () => void;
 }
 
 export const MailContext = createContext<MailContextValue | null>(null);
@@ -84,7 +75,7 @@ export const useMailContext = (): MailContextValue => {
 			onSearchClearQuery: () => {},
 			intelligenceOpen: false,
 			onToggleIntelligence: () => {},
-			onRaiseIntelligence: () => {},
+			onOpenIntelligence: () => {},
 		}
 	);
 };

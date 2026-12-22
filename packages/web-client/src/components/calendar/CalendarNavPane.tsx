@@ -3,15 +3,14 @@ import {
 	CalendarSidePane,
 	datesFrom,
 	MiniMonth,
+	useSidebarCollapsed,
 	weekStart,
 } from "@remit/ui";
-import { type Ref, useState } from "react";
+import { useState } from "react";
 import { selectCalendarIds, useCalendars } from "../../hooks/calendar";
 import { isoDate } from "../../lib/calendar-route";
 import { useCalendarAddress, useCalendarNavigation } from "../../routing";
 import { CalendarLoadFailed } from "./CalendarLoadFailed";
-
-export const CALENDAR_SIDE_PANE_ID = "calendar-side-pane";
 
 /** The days the grid draws, inclusive, for the mini month's shading. */
 function rangeOnGrid(view: string, date: string): [string, string] {
@@ -24,20 +23,13 @@ function rangeOnGrid(view: string, date: string): [string, string] {
 }
 
 export interface CalendarNavPaneProps {
-	onNewEvent: () => void;
-	newEventRef?: Ref<HTMLButtonElement>;
-	/** After a day is picked, as the phone slide-over closes on it. */
+	/** After a day is picked, as the slide-over closes on it. */
 	onPicked?: () => void;
-	className?: string;
 }
 
-/** New event, the mini month and My calendars, bound to the address. */
-export function CalendarNavPane({
-	onNewEvent,
-	newEventRef,
-	onPicked,
-	className,
-}: CalendarNavPaneProps) {
+/** The mini month and My calendars, bound to the address. */
+export function CalendarNavPane({ onPicked }: CalendarNavPaneProps) {
+	const collapsed = useSidebarCollapsed();
 	const { view, date, calendarIds } = useCalendarAddress();
 	const { goToDate, setCalendarIds } = useCalendarNavigation();
 	const { calendars, error, retry } = useCalendars();
@@ -57,12 +49,9 @@ export function CalendarNavPane({
 		);
 	};
 
+	if (collapsed) return null;
 	return (
 		<CalendarSidePane
-			id={CALENDAR_SIDE_PANE_ID}
-			className={className}
-			onNewEvent={onNewEvent}
-			newEventRef={newEventRef}
 			month={
 				<MiniMonth
 					month={month}

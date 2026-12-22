@@ -1,16 +1,11 @@
 /**
- * MailNav — the nav slot for AppShellSlotted.
- *
- * Renders a single "Mailboxes" navigation landmark. The kit shows this
- * node either as a persistent pane (≥1024px) or inside its own slide-over
- * Dialog (narrow) — never both — so there is exactly one nav landmark at
- * any width. Below 1024px the slide-over also carries a Settings +
- * bug-report footer (#685), since the mobile layout has no message toolbar
- * to host them.
+ * The folders sheet, where one pane fills the screen. Under the folders it
+ * carries what the desktop's sidebar and top bar hold there: Settings, the bug
+ * report and signing out.
  */
 
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import { useAppShellLayout } from "@remit/ui";
+import { buttonVariants, cn } from "@remit/ui";
 import { LogOut, Settings } from "@remit/ui/icons";
 import { useAuthProvider } from "../../auth/provider";
 import { useWarningsAttention } from "../../hooks/useWarningsAttention";
@@ -22,45 +17,33 @@ import { MailSidebarAdapter } from "./MailSidebarAdapter";
 
 interface MailNavProps {
 	accounts: RemitImapAccountResponse[];
-	onMailboxSelect?: () => void;
+	onMailboxSelect: () => void;
 }
 
 export function MailNav({ accounts, onMailboxSelect }: MailNavProps) {
 	const { Account } = useAuthProvider();
-	const layout = useAppShellLayout();
-	const isPane = layout?.showNavPane ?? true;
 	const settingsAttention = useWarningsAttention();
 
-	if (isPane) {
-		return (
-			<div className="flex h-full flex-col bg-muted">
-				<div className="min-h-0 flex-1">
-					<MailSidebarAdapter accounts={accounts} />
-				</div>
-				<InstallApp />
-			</div>
-		);
-	}
-
 	return (
-		<div className="flex h-full flex-col">
-			<div className="flex-1 overflow-y-auto">
-				<MailSidebarAdapter
-					accounts={accounts}
-					onMailboxSelect={onMailboxSelect}
-					variant="drawer"
-				/>
-			</div>
-			<div className="border-t border-border px-2 py-2">
+		<div className="flex flex-col gap-3">
+			<MailSidebarAdapter
+				accounts={accounts}
+				onMailboxSelect={onMailboxSelect}
+				variant="drawer"
+			/>
+			<div className="grid border-t border-border pt-3">
 				<NavLink
 					to="/settings/accounts"
 					onClick={onMailboxSelect}
-					className="min-h-11 text-sm"
+					className={cn(
+						buttonVariants({ variant: "ghost" }),
+						"min-h-11 justify-start",
+					)}
 				>
 					<NavIconBadge label={settingsAttention}>
-						<Settings className="size-4 shrink-0" />
+						<Settings />
 					</NavIconBadge>
-					<span className="flex-1 truncate text-left">Settings</span>
+					Settings
 				</NavLink>
 				<InstallApp onInstall={onMailboxSelect} />
 				<BugReportButton />
@@ -69,14 +52,17 @@ export function MailNav({ accounts, onMailboxSelect }: MailNavProps) {
 						<button
 							type="button"
 							onClick={() => {
-								onMailboxSelect?.();
+								onMailboxSelect();
 								signOut();
 							}}
-							className="flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-sm text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+							className={cn(
+								buttonVariants({ variant: "ghost" }),
+								"min-h-11 justify-start",
+							)}
 							data-testid="sign-out-button"
 						>
-							<LogOut className="size-4 shrink-0" />
-							<span className="flex-1 truncate text-left">Sign out</span>
+							<LogOut />
+							Sign out
 						</button>
 					)}
 				</Account>

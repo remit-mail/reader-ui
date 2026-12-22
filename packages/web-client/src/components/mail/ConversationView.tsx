@@ -440,7 +440,7 @@ export const ConversationView = ({
 			{reply.kind === "reply" ? (
 				<ConversationCompose surface={reply} />
 			) : (
-				<div className="border-b border-border bg-background p-4">
+				<div className="p-4">
 					<ErrorState
 						variant="inline"
 						title="That is not a way to answer a message"
@@ -455,7 +455,7 @@ export const ConversationView = ({
 	// px-5 pt-5 pb-3, text-lg leading-snug, 2xs count. Subject scrolls
 	// with the thread body; no subject in the toolbar chrome.
 	const header = (
-		<header className="border-b border-border px-5 pt-5 pb-3">
+		<header className="px-5 pt-3 pb-3">
 			<h1 className="max-w-2xl text-lg font-semibold leading-snug text-foreground">
 				{displaySubject}
 			</h1>

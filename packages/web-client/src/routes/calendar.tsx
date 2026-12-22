@@ -2,18 +2,19 @@
  * /calendar — a screen of its own beside /mail, inside the same app frame.
  *
  * The layout owns the first-run guard and nothing else: a reader with no
- * account belongs in onboarding. The view below it draws the toolbar, the side
- * pane and the grid.
+ * account belongs in onboarding. The view below it draws the toolbar and the
+ * grid, and puts its New event button in the top bar.
  */
 
 import { ErrorState } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { AccountMenu } from "../auth/AccountMenu";
+import { CalendarNavPane } from "../components/calendar/CalendarNavPane";
 import { AppFrame } from "../components/layout/AppFrame";
 import { AppShellSkeleton } from "../components/layout/AppShellSkeleton";
-import { CalendarTopBar } from "../components/layout/CalendarTopBar";
-import { DesktopChrome } from "../components/layout/DesktopChrome";
+import { TopBarActionSlot } from "../components/layout/TopBarAction";
 import { useOpeningSync } from "../hooks/useStaleAccountSync";
 import { configOptions } from "../lib/config-options";
 import { useIsWritingEvent } from "../routing";
@@ -44,10 +45,21 @@ function CalendarLayout() {
 		navigate({ to: "/onboarding", replace: true });
 	}, [hasNoAccounts, navigate]);
 
-	if (isError) {
-		return (
-			<DesktopChrome topBar={<CalendarTopBar />}>
-				<div className="flex h-full items-center justify-center bg-background p-4">
+	const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null);
+
+	return (
+		<AppFrame
+			hideTabBar={isWriting}
+			places={config && <CalendarNavPane />}
+			topBar={
+				<div className="ml-auto flex items-center gap-2">
+					<div ref={setActionSlot} className="contents" />
+					<AccountMenu />
+				</div>
+			}
+		>
+			{isError ? (
+				<div className="flex h-full items-center justify-center p-4">
 					<ErrorState
 						title="Couldn't load your account"
 						error={error}
@@ -56,15 +68,13 @@ function CalendarLayout() {
 						}}
 					/>
 				</div>
-			</DesktopChrome>
-		);
-	}
-
-	return (
-		<AppFrame hideTabBar={isWriting}>
-			<DesktopChrome topBar={<CalendarTopBar />}>
-				{isLoading || hasNoAccounts ? <AppShellSkeleton /> : <Outlet />}
-			</DesktopChrome>
+			) : isLoading || hasNoAccounts ? (
+				<AppShellSkeleton />
+			) : (
+				<TopBarActionSlot value={actionSlot}>
+					<Outlet />
+				</TopBarActionSlot>
+			)}
 		</AppFrame>
 	);
 }

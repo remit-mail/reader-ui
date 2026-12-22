@@ -317,7 +317,7 @@ export function CollectionList({
 						searchQuery={searchText || undefined}
 					/>
 				)}
-				<div className="divide-y divide-border">
+				<div className="grid gap-0.5 px-2">
 					{rows.map((thread) => (
 						<MessageRow
 							key={thread.id}

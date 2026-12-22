@@ -45,7 +45,6 @@ function InboxLayout() {
 				list={<CollectionPane.List />}
 				reading={<Outlet />}
 				intelligence={<CollectionPane.Intelligence />}
-				hasThread={Boolean(thread)}
 			/>
 		</CollectionPane>
 	);

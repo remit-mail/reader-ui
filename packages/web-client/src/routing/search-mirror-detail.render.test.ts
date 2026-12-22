@@ -65,7 +65,7 @@ const mailContext = (
 	onSearchClearQuery: () => {},
 	intelligenceOpen: false,
 	onToggleIntelligence: () => {},
-	onRaiseIntelligence: () => {},
+	onOpenIntelligence: () => {},
 });
 
 type ListPath = "/mail/inbox" | "/mail/flagged";

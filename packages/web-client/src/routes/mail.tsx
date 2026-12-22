@@ -13,15 +13,13 @@ import {
 import { useCallback, useEffect, useMemo } from "react";
 import { AppFrame } from "../components/layout/AppFrame";
 import { ComposeFab } from "../components/layout/ComposeFab";
-import { DesktopAppBar } from "../components/layout/DesktopAppBar";
-import { DesktopChrome } from "../components/layout/DesktopChrome";
 import { MailShellProvider } from "../components/layout/MailShell";
 import { MailTopBar } from "../components/layout/MailTopBar";
 import { MailNav } from "../components/mail/MailNav";
+import { MailSidebarAdapter } from "../components/mail/MailSidebarAdapter";
 import { useKeyboardNavigation } from "../hooks/useKeyboardNavigation";
 import { isSinglePaneTier, useLayoutTier } from "../hooks/useLayoutTier";
 import { useMailboxNameIndex } from "../hooks/useMailboxNameIndex";
-import { useRailPanels } from "../hooks/useRailPanels";
 import { useResultFolderIndex } from "../hooks/useResultFolderIndex";
 import { configOptions } from "../lib/config-options";
 import { MailContext } from "../lib/mail-context";
@@ -29,7 +27,13 @@ import { MailFreshnessProvider } from "../lib/mail-freshness";
 import { mailListRoute } from "../lib/mail-route";
 import { mailSearchSchema } from "../lib/mail-search";
 import { buildAccountNameIndex } from "../lib/search-token-index";
-import { useIsComposing, useOpenCompose, useSearchField } from "../routing";
+import {
+	useIsComposing,
+	useOpenCompose,
+	useOpenPanel,
+	useSearchField,
+	useSetOpenPanel,
+} from "../routing";
 import "../lib/client";
 
 // `MailContext` / `useMailContext` live in `@/lib/mail-context` so the provider
@@ -50,26 +54,18 @@ export const Route = createFileRoute("/mail")({
 
 function MailLayout() {
 	const navigate = useNavigate();
-	const tier = useLayoutTier();
-	// Below the reading boundary (phone AND tablet) the shell shows a SINGLE
-	// pane — there is no reading pane to host the thread or the compose surface.
-	// So both tiers use the single-pane view, which swaps the pane in place
-	// between list, open thread, and compose. Keying this off "phone" alone left
-	// tablet with no compose surface (compose lives in the reading pane, which
-	// tablet doesn't mount) — the "c" shortcut / FAB opened nothing.
-	const isSinglePane = isSinglePaneTier(tier);
-	// What the address, the stored preference and the two rail verbs come to
-	// (`hooks/useRailPanels`): a raise surfaces the rail for the thread in hand,
-	// the reader's own toggle is the one that stores where they want it (#778).
-	const {
-		openOverlay,
-		intelligenceOpen,
-		showOverlay,
-		toggleIntelligence,
-		raiseIntelligence,
-	} = useRailPanels();
-	const showShortcuts = openOverlay === "shortcuts";
-	const drawerOpen = openOverlay === "nav";
+	// Phones and upright tablets show a SINGLE pane, which swaps in place
+	// between the list, the open thread and compose.
+	const isSinglePane = isSinglePaneTier(useLayoutTier());
+	const openPanel = useOpenPanel();
+	const setOpenPanel = useSetOpenPanel();
+	const showShortcuts = openPanel === "shortcuts";
+	const intelligenceOpen = openPanel === "intelligence";
+	const closePanel = useCallback(() => setOpenPanel(undefined), [setOpenPanel]);
+	const openIntelligence = useCallback(
+		() => setOpenPanel("intelligence"),
+		[setOpenPanel],
+	);
 
 	// The one search field and the query it commits (`useSearchField`): seeded
 	// from the URL, mirrored back by each list route's own `useSearchMirror`,
@@ -103,7 +99,7 @@ function MailLayout() {
 			{
 				key: "?",
 				action: "help",
-				handler: () => showOverlay("shortcuts"),
+				handler: () => setOpenPanel("shortcuts"),
 				noModifiers: false, // Allow shift+/
 				preventDefault: true,
 			},
@@ -149,14 +145,6 @@ function MailLayout() {
 		[accounts],
 	);
 
-	const handleMailboxSelect = useCallback(() => {
-		// Auto-collapse the mobile drawer after the user picks an inbox from the
-		// sidebar (#199). Above the slide-over the sidebar is a pane, and there is
-		// no overlay of its own to take down.
-		if (openOverlay !== "nav") return;
-		showOverlay(undefined);
-	}, [openOverlay, showOverlay]);
-
 	const mailContextValue = {
 		accounts,
 		mailboxNameIndex,
@@ -171,59 +159,44 @@ function MailLayout() {
 		onSearchClear: handleSearchClear,
 		onSearchClearQuery: handleSearchClearQuery,
 		intelligenceOpen,
-		onToggleIntelligence: toggleIntelligence,
-		onRaiseIntelligence: raiseIntelligence,
+		onToggleIntelligence: intelligenceOpen ? closePanel : openIntelligence,
+		onOpenIntelligence: openIntelligence,
 	};
 
-	// Single nav node: the kit renders it as a pane (≥1024px) or inside its
-	// own slide-over Dialog (narrow), never both — so there is exactly one
-	// "Mailboxes" nav landmark at any width. `MailNav` adds the mobile
-	// Settings + bug-report footer when it detects the slide-over context.
 	const shellChrome = {
 		isSinglePane,
 		isLoading: isLoading || hasNoAccounts,
-		intelligenceOpen,
-		nav: <MailNav accounts={accounts} onMailboxSelect={handleMailboxSelect} />,
-		// Desktop only. Below 1024px the single pane keeps its own header search
-		// and the phone takeover; there is no room for a bar spanning panes that do
-		// not exist side by side.
-		topBar: isSinglePane ? undefined : <MailTopBar accounts={accounts} />,
-		appBar: tier === "phone" ? undefined : <DesktopAppBar />,
-		// Single-pane only, where the FAB is the compose entry point. Above it the
-		// top bar owns compose.
-		overlay: isSinglePane ? <ComposeFab /> : undefined,
-		navOpen: drawerOpen,
-		onOpenNav: () => showOverlay("nav"),
-		onCloseNav: () => showOverlay(undefined),
+		nav: <MailNav accounts={accounts} onMailboxSelect={closePanel} />,
+		navOpen: openPanel === "nav",
+		onCloseNav: closePanel,
+		overlay: <ComposeFab />,
 	};
 
 	return (
 		<MailContext.Provider value={mailContextValue}>
 			<MailFreshnessProvider accounts={accounts}>
-				<AppFrame>
+				<AppFrame
+					places={config && <MailSidebarAdapter accounts={accounts} />}
+					topBar={<MailTopBar accounts={accounts} />}
+				>
 					{isConfigError ? (
-						<DesktopChrome topBar={<MailTopBar accounts={accounts} />}>
-							<div className="flex h-full items-center justify-center bg-background p-4">
-								<ErrorState
-									title="Couldn't load your account"
-									error={configError}
-									onRetry={() => {
-										refetchConfig();
-									}}
-								/>
-							</div>
-						</DesktopChrome>
+						<div className="flex h-full items-center justify-center p-4">
+							<ErrorState
+								title="Couldn't load your account"
+								error={configError}
+								onRetry={() => {
+									refetchConfig();
+								}}
+							/>
+						</div>
 					) : (
-						// Each list route mounts its own shell around its own panes.
+						// Each list route mounts its own panes.
 						<MailShellProvider chrome={shellChrome}>
 							<Outlet />
 						</MailShellProvider>
 					)}
 				</AppFrame>
-				<KeyboardShortcutsPanel
-					isOpen={showShortcuts}
-					onClose={() => showOverlay(undefined)}
-				/>
+				<KeyboardShortcutsPanel isOpen={showShortcuts} onClose={closePanel} />
 			</MailFreshnessProvider>
 		</MailContext.Provider>
 	);

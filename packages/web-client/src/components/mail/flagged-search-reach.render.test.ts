@@ -96,7 +96,7 @@ const mailContext = (query: string, typed: string): MailContextValue => ({
 	onSearchClearQuery: () => undefined,
 	intelligenceOpen: false,
 	onToggleIntelligence: () => undefined,
-	onRaiseIntelligence: () => undefined,
+	onOpenIntelligence: () => undefined,
 });
 
 const testRouter = (query: string, typed: string): AnyRouter => {

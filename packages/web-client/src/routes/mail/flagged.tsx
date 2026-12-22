@@ -2,7 +2,7 @@
  * /mail/flagged — the Flagged virtual mailbox, one of the four list layouts.
  *
  * A flat starred list across accounts; same slots as the unified inbox,
- * intelligence rail included. The reading pane is the `Outlet`, so what it
+ * intelligence panel included. The reading pane is the `Outlet`, so what it
  * shows is whatever route matched below this one, and the open thread and the
  * message inside it are the segments there rather than a selection read out of
  * the query.
@@ -40,7 +40,6 @@ function FlaggedLayout() {
 				list={<CollectionPane.List />}
 				reading={<Outlet />}
 				intelligence={<CollectionPane.Intelligence />}
-				hasThread={Boolean(thread)}
 			/>
 		</CollectionPane>
 	);

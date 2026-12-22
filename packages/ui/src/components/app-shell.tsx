@@ -1,0 +1,213 @@
+import {
+	type CSSProperties,
+	createContext,
+	type ReactElement,
+	type ReactNode,
+	useContext,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
+import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "#fabric-icons";
+import { cn } from "../lib/cn.js";
+import { isPlainClick } from "../lib/plain-click.js";
+import { APP_ICONS, type AppSwitcherProps } from "./app-tab-bar.js";
+import {
+	resizable,
+	storeCollapsed,
+	storedCollapsed,
+	storedWidth,
+} from "./shell/pane.js";
+import { Button } from "./ui/button.js";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip.js";
+
+const NAME = "sidebar";
+
+/** Below this the sidebar starts as a strip, so the open message keeps its room. */
+const ROOM_FOR_SIDEBAR = 1100;
+
+const startsCollapsed = (): boolean =>
+	localStorage.getItem(`fabric-${NAME}`) === null
+		? window.innerWidth < ROOM_FOR_SIDEBAR
+		: storedCollapsed(NAME);
+
+const CollapsedContext = createContext(false);
+
+/** Whether the sidebar around this is folded to its strip of icons. */
+export const useSidebarCollapsed = (): boolean => useContext(CollapsedContext);
+
+export interface AppShellProps {
+	/** The `AppSidebar`. */
+	sidebar: ReactNode;
+	/** Search first, then the app's own actions. */
+	topBar: ReactNode;
+	children: ReactNode;
+}
+
+/**
+ * The desktop app: a sidebar as tall as the window, and the top bar and the
+ * page to the right of it, all on Fabric's wash.
+ */
+export function AppShell({ sidebar, topBar, children }: AppShellProps) {
+	return (
+		<div className="wash safe-area-frame flex h-full overflow-hidden font-sans text-foreground">
+			{sidebar}
+			<div className="flex min-w-0 flex-1 flex-col">
+				{/* It grows when the search field's chips wrap. */}
+				<header className="flex min-h-14 shrink-0 items-center gap-2 px-4 py-1 md:px-6">
+					{topBar}
+				</header>
+				<div className="min-h-0 flex-1">{children}</div>
+			</div>
+		</div>
+	);
+}
+
+export interface SidebarItemProps {
+	icon: ReactNode;
+	label: string;
+	/** The link or button itself: an anchor, a router link. */
+	render: ReactElement;
+}
+
+/** One entry of the sidebar. Folded, it is its icon with the label as a tooltip. */
+export function SidebarItem({ icon, label, render }: SidebarItemProps) {
+	const collapsed = useSidebarCollapsed();
+	return (
+		<Tooltip disabled={!collapsed}>
+			<TooltipTrigger
+				render={render}
+				className={cn(
+					"flex h-9 w-full items-center gap-3 rounded-md px-3 text-sm text-muted-foreground outline-none hover:bg-card/70 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-xs [&_svg]:size-[18px] [&_svg]:shrink-0",
+					collapsed && "justify-center px-0",
+				)}
+			>
+				{icon}
+				<span className={cn("truncate", collapsed && "sr-only")}>{label}</span>
+			</TooltipTrigger>
+			<TooltipContent side="right">{label}</TooltipContent>
+		</Tooltip>
+	);
+}
+
+export interface AppSidebarProps extends AppSwitcherProps {
+	/** What the open app lists under its own entry: the folders, the calendars. */
+	places: ReactNode;
+	/** Pinned to the bottom: Settings. */
+	footer: ReactNode;
+}
+
+/**
+ * The app's sections in one column, with the open one's places under it. The
+ * viewer folds it to a strip and drags its edge; both persist (see pane.ts).
+ */
+export function AppSidebar({
+	items,
+	active,
+	onNavigate,
+	places,
+	footer,
+}: AppSidebarProps) {
+	const [collapsed, setCollapsed] = useState(startsCollapsed);
+	const sidebar = useRef<HTMLElement>(null);
+	const handle = useRef<HTMLDivElement>(null);
+
+	const collapse = (next: boolean) => {
+		storeCollapsed(NAME, next);
+		setCollapsed(next);
+	};
+
+	useEffect(() => {
+		const pane = sidebar.current;
+		if (collapsed || !handle.current || !pane) return;
+		return resizable(handle.current, {
+			name: NAME,
+			edge: "end",
+			min: 200,
+			max: () => 400,
+			width: () => pane.getBoundingClientRect().width,
+			apply: (w) => pane.style.setProperty("--sidebar-w", `${w}px`),
+		});
+	}, [collapsed]);
+
+	return (
+		<CollapsedContext.Provider value={collapsed}>
+			<aside
+				ref={sidebar}
+				aria-label="Sidebar"
+				style={
+					{ "--sidebar-w": `${storedWidth(NAME) ?? 248}px` } as CSSProperties
+				}
+				className={cn(
+					"relative flex h-full shrink-0 flex-col gap-4 px-3 pt-2 pb-4",
+					collapsed ? "w-[68px]" : "w-(--sidebar-w)",
+				)}
+			>
+				{!collapsed && (
+					// biome-ignore lint/a11y/useSemanticElements: a rule is not focusable, and this one is dragged
+					// biome-ignore lint/a11y/useAriaPropsForRole: resizable() keeps aria-valuenow up to date
+					<div
+						ref={handle}
+						role="separator"
+						aria-orientation="vertical"
+						aria-label="Resize the sidebar"
+						tabIndex={0}
+						className="pane-handle -right-1"
+					/>
+				)}
+				<div
+					className={cn(
+						"flex h-10 shrink-0 items-center",
+						collapsed && "justify-center",
+					)}
+				>
+					{!collapsed && (
+						<span className="px-3 text-[1.05rem] tracking-[.03em]">remit</span>
+					)}
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						className={cn(!collapsed && "ml-auto")}
+						aria-label={
+							collapsed ? "Expand the sidebar" : "Collapse the sidebar"
+						}
+						aria-expanded={!collapsed}
+						onClick={() => collapse(!collapsed)}
+					>
+						{collapsed ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />}
+					</Button>
+				</div>
+				<nav
+					aria-label="Apps"
+					className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto"
+				>
+					{items.map((item) => {
+						const Icon = APP_ICONS[item.id];
+						const current = item.id === active;
+						return (
+							<div key={item.id} className="grid min-w-0 gap-1">
+								<SidebarItem
+									icon={<Icon aria-hidden="true" />}
+									label={item.label}
+									render={
+										<a
+											href={item.href}
+											aria-current={current ? "page" : undefined}
+											onClick={(click) => {
+												if (!isPlainClick(click)) return;
+												click.preventDefault();
+												onNavigate(item.id);
+											}}
+										/>
+									}
+								/>
+								{current && places}
+							</div>
+						);
+					})}
+				</nav>
+				<div className="grid shrink-0 gap-1">{footer}</div>
+			</aside>
+		</CollapsedContext.Provider>
+	);
+}

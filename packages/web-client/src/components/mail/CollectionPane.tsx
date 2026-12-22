@@ -41,8 +41,6 @@ import {
 	type OnDeleteMessages,
 	useDeleteMessages,
 } from "../../hooks/useDeleteMessages";
-import { useIntelligenceDrawer } from "../../hooks/useIntelligenceDrawer";
-import { useIntelligenceSurface } from "../../hooks/useIntelligenceSurface";
 import { useToggleReadFor } from "../../hooks/useMarkAsRead";
 import {
 	type ThreadActions,
@@ -73,7 +71,6 @@ import { useReplyWithText } from "../compose/reply-with-times";
 import { CollectionList } from "./CollectionList";
 import { ConversationView } from "./ConversationView";
 import { IntelligenceDrawer } from "./IntelligenceDrawer";
-import { IntelligencePane } from "./IntelligencePane";
 import { MessageToolbar } from "./MessageToolbar";
 import type { OpenMessageOptions } from "./ThreadListInteraction";
 
@@ -344,7 +341,7 @@ function CollectionPaneProvider({
 /* Sub-views                                                            */
 /* ------------------------------------------------------------------ */
 
-/** Flat collection list. Mount in the `list` slot of `AppShellSlotted`. */
+/** The collection as one flat list. */
 function CollectionListSlot() {
 	const {
 		collection,
@@ -369,88 +366,69 @@ function CollectionListSlot() {
 	);
 }
 
-/**
- * Reading pane: toolbar + ConversationView.
- * Mount in the `reading` slot of `AppShellSlotted`. Only rendered ≥ 1024px.
- */
+/** The open message beside the list, on desktop: toolbar + ConversationView. */
 function CollectionReading() {
+	const { conversation, actions, onReply } = useCollectionPane();
+	const hasThread = Boolean(conversation);
+	const { intelligenceOpen, onToggleIntelligence, onOpenIntelligence } =
+		useMailContext();
+
+	return (
+		<section className="flex h-full w-full min-w-0 flex-col">
+			<MessageToolbar
+				hasThread={hasThread}
+				intelligenceOpen={hasThread && intelligenceOpen}
+				canToggleIntelligence={hasThread}
+				onToggleIntelligence={onToggleIntelligence}
+				onReply={onReply ? () => onReply("reply") : undefined}
+				onReplyAll={onReply ? () => onReply("reply-all") : undefined}
+				onForward={onReply ? () => onReply("forward") : undefined}
+				onDelete={hasThread ? actions.deleteThread : undefined}
+				onToggleStar={hasThread ? actions.toggleStar : undefined}
+				isStarred={actions.isStarred}
+				moveContext={
+					hasThread && actions.accountId && actions.mailboxId
+						? {
+								accountId: actions.accountId,
+								currentMailboxId: actions.mailboxId,
+								onMove: actions.moveThread,
+							}
+						: undefined
+				}
+			/>
+			<div className="min-h-0 flex-1 overflow-hidden">
+				{conversation ? (
+					<ConversationView
+						threadId={conversation.threadId}
+						mailboxId={conversation.mailboxId}
+						subject={conversation.subject}
+						selectedMessageId={conversation.messageId}
+						spamRow={conversation.row}
+						onOpenIntelligence={onOpenIntelligence}
+						listOnScreen
+					/>
+				) : (
+					<ReadingPaneEmpty />
+				)}
+			</div>
+		</section>
+	);
+}
+
+/** The intelligence panel over whichever pane has the message. */
+function CollectionIntelligence() {
 	const replyWithText = useReplyWithText();
 	const {
 		conversation,
 		selectedThread,
-		actions,
-		onReply,
 		handleDeselectIfRemoved,
 		onOpenThread,
 	} = useCollectionPane();
-	const hasThread = Boolean(conversation);
-	const intelligence = useIntelligenceSurface(conversation?.threadId);
+	const { intelligenceOpen, onToggleIntelligence } = useMailContext();
 
 	return (
-		<>
-			<section className="flex h-full w-full min-w-0 flex-col bg-background">
-				<MessageToolbar
-					hasThread={hasThread}
-					intelligenceOpen={intelligence.isShowing}
-					canToggleIntelligence={intelligence.canToggle}
-					onToggleIntelligence={intelligence.toggle}
-					onReply={onReply ? () => onReply("reply") : undefined}
-					onReplyAll={onReply ? () => onReply("reply-all") : undefined}
-					onForward={onReply ? () => onReply("forward") : undefined}
-					onDelete={hasThread ? actions.deleteThread : undefined}
-					onToggleStar={hasThread ? actions.toggleStar : undefined}
-					isStarred={actions.isStarred}
-					moveContext={
-						hasThread && actions.accountId && actions.mailboxId
-							? {
-									accountId: actions.accountId,
-									currentMailboxId: actions.mailboxId,
-									onMove: actions.moveThread,
-								}
-							: undefined
-					}
-				/>
-				<div className="min-h-0 flex-1 overflow-hidden">
-					{conversation ? (
-						<ConversationView
-							threadId={conversation.threadId}
-							mailboxId={conversation.mailboxId}
-							subject={conversation.subject}
-							selectedMessageId={conversation.messageId}
-							spamRow={conversation.row}
-							onOpenIntelligence={intelligence.open}
-							listOnScreen
-						/>
-					) : (
-						<ReadingPaneEmpty />
-					)}
-				</div>
-			</section>
-			<IntelligenceDrawer
-				isOpen={intelligence.drawerOpen}
-				onClose={intelligence.closeDrawer}
-				thread={selectedThread}
-				accountId={selectedThread?.accountId}
-				onAfterOptimisticRemove={handleDeselectIfRemoved}
-				onReplyWithText={replyWithText}
-				onOpenThread={onOpenThread}
-			/>
-		</>
-	);
-}
-
-/**
- * Intelligence pane: IntelligencePane for the open thread.
- * Mount in the `intelligence` slot of `AppShellSlotted`. Only rendered ≥ 1280px.
- */
-function CollectionIntelligence() {
-	const replyWithText = useReplyWithText();
-	const { selectedThread, handleDeselectIfRemoved, onOpenThread } =
-		useCollectionPane();
-	const { onToggleIntelligence } = useMailContext();
-
-	return (
-		<IntelligencePane
+		<IntelligenceDrawer
+			isOpen={intelligenceOpen && conversation !== undefined}
 			onClose={onToggleIntelligence}
 			thread={selectedThread}
 			accountId={selectedThread?.accountId}
@@ -463,45 +441,31 @@ function CollectionIntelligence() {
 
 /** Phone view: ConversationView when a thread is open, else the flat list. */
 function CollectionPhone() {
-	const replyWithText = useReplyWithText();
 	const {
-		selectedThread,
 		conversation,
 		onCloseThread,
 		onOpenThread,
 		nextThread,
 		previousThread,
-		handleDeselectIfRemoved,
 	} = useCollectionPane();
-	const drawer = useIntelligenceDrawer(conversation?.threadId ?? null);
+	const { intelligenceOpen, onToggleIntelligence } = useMailContext();
 
 	if (conversation) {
 		return (
-			<>
-				<ConversationView
-					threadId={conversation.threadId}
-					mailboxId={conversation.mailboxId}
-					subject={conversation.subject}
-					selectedMessageId={conversation.messageId}
-					spamRow={conversation.row}
-					onBack={onCloseThread}
-					onOpenIntelligence={drawer.toggle}
-					onSwipeNext={nextThread ? () => onOpenThread(nextThread) : undefined}
-					onSwipePrevious={
-						previousThread ? () => onOpenThread(previousThread) : undefined
-					}
-					mobileIntelligenceOpen={drawer.isOpen}
-				/>
-				<IntelligenceDrawer
-					isOpen={drawer.isOpen}
-					onClose={drawer.close}
-					thread={selectedThread}
-					accountId={selectedThread?.accountId}
-					onAfterOptimisticRemove={handleDeselectIfRemoved}
-					onReplyWithText={replyWithText}
-					onOpenThread={onOpenThread}
-				/>
-			</>
+			<ConversationView
+				threadId={conversation.threadId}
+				mailboxId={conversation.mailboxId}
+				subject={conversation.subject}
+				selectedMessageId={conversation.messageId}
+				spamRow={conversation.row}
+				onBack={onCloseThread}
+				onOpenIntelligence={onToggleIntelligence}
+				onSwipeNext={nextThread ? () => onOpenThread(nextThread) : undefined}
+				onSwipePrevious={
+					previousThread ? () => onOpenThread(previousThread) : undefined
+				}
+				mobileIntelligenceOpen={intelligenceOpen}
+			/>
 		);
 	}
 

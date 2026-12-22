@@ -217,13 +217,10 @@ export function SelectionTopBar({
 		});
 	}
 	return (
-		<header
-			data-selection-bar=""
-			className="flex shrink-0 flex-col border-b border-border bg-muted"
-		>
+		<header data-selection-bar="" className="flex shrink-0 flex-col">
 			<div
 				data-selection-bar-row="actions"
-				className="flex h-10 items-center gap-1 px-3"
+				className="flex h-10 items-center gap-1 px-3 md:px-4"
 			>
 				{selecting ? (
 					<Button
@@ -260,7 +257,7 @@ export function SelectionTopBar({
 					</div>
 				) : (
 					<>
-						<h1 className="min-w-0 flex-1 truncate px-1 text-dense font-semibold text-foreground">
+						<h1 className="min-w-0 flex-1 truncate px-1 text-sm font-label">
 							{title}
 						</h1>
 						{titleMeta}

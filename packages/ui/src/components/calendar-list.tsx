@@ -1,15 +1,15 @@
-import { useState } from "react";
+import { type CSSProperties, useId, useState } from "react";
 import {
-	Check,
 	ChevronDown,
 	ChevronRight,
 	CirclePause,
 	TriangleAlert,
 } from "../icons.js";
-import { calendarColorClasses } from "../lib/calendar-color.js";
+import { calendarColorValue } from "../lib/calendar-color.js";
 import { cn } from "../lib/cn.js";
 import { ACCOUNT_SERVICE_OFF_LABEL } from "./account-service-status.js";
 import type { CalendarDescriptor } from "./calendar-types.js";
+import { Checkbox } from "./ui/checkbox.js";
 
 export interface CalendarListProps {
 	calendars: CalendarDescriptor[];
@@ -18,13 +18,6 @@ export interface CalendarListProps {
 	onToggle: (calendarId: string) => void;
 	/** Ticks or clears a whole account in one go. */
 	onToggleAccount?: (accountId: string, nextVisible: boolean) => void;
-	/**
-	 * `list` is the column: grouped by account, one row each. `strip` is the same
-	 * control laid out as a scrolling row of chips, for a surface with no room
-	 * for a rail. The control stays on screen either way — it never becomes a
-	 * popover.
-	 */
-	layout?: "list" | "strip";
 	/** Grows every row to a thumb target. */
 	touch?: boolean;
 	/** Accounts folded shut on mount. The list owns the state from there. */
@@ -72,7 +65,6 @@ export function CalendarList({
 	visible,
 	onToggle,
 	onToggleAccount,
-	layout = "list",
 	touch,
 	closedAccountIds,
 	className,
@@ -87,48 +79,6 @@ export function CalendarList({
 			return next;
 		});
 
-	if (layout === "strip") {
-		return (
-			<div
-				className={cn(
-					"flex items-center gap-1.5 overflow-x-auto px-3",
-					className,
-				)}
-			>
-				{calendars.map((calendar) => {
-					const hue = calendarColorClasses(calendar.color);
-					const checked = visible.has(calendar.id);
-					return (
-						<label
-							key={calendar.id}
-							className={cn(
-								"inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors",
-								"has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-								touch ? "min-h-9" : "h-7",
-								checked ? cn(hue.soft, hue.border) : "border-border text-faint",
-							)}
-						>
-							<input
-								type="checkbox"
-								checked={checked}
-								onChange={() => onToggle(calendar.id)}
-								className="sr-only"
-							/>
-							<span
-								className={cn(
-									"size-2 rounded-full border",
-									hue.border,
-									checked ? hue.solid : "bg-transparent",
-								)}
-							/>
-							{calendar.name}
-						</label>
-					);
-				})}
-			</div>
-		);
-	}
-
 	return (
 		<div className={cn("flex flex-col gap-3", className)}>
 			{groupByAccount(calendars).map((group) => {
@@ -142,7 +92,7 @@ export function CalendarList({
 								onClick={() => toggleOpen(group.accountId)}
 								aria-expanded={open}
 								className={cn(
-									"flex min-w-0 flex-1 items-center gap-1.5 rounded-md text-left text-xs font-semibold uppercase tracking-wider text-faint outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+									"flex min-w-0 flex-1 items-center gap-1.5 rounded-md text-left text-xs font-label text-faint outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
 									touch && "min-h-11",
 								)}
 							>
@@ -191,45 +141,26 @@ function CalendarListRow({
 	touch?: boolean;
 	onToggle: () => void;
 }) {
-	const hue = calendarColorClasses(calendar.color);
+	const id = useId();
 	const paused = calendar.sync === "paused";
 	const syncError = calendar.syncError ?? "";
 	return (
 		<div className="flex flex-col">
 			<label
+				htmlFor={id}
 				className={cn(
-					"flex cursor-pointer items-center gap-2.5 rounded-md px-3 hover:bg-muted",
-					touch ? "min-h-11" : "min-h-9",
+					"flex cursor-pointer items-center gap-2.5 rounded-md px-3 text-sm text-muted-foreground hover:text-foreground",
+					touch ? "min-h-11" : "min-h-8",
 				)}
 			>
-				<input
-					type="checkbox"
+				<Checkbox
+					id={id}
 					checked={checked}
-					onChange={onToggle}
-					className="peer sr-only"
+					onCheckedChange={onToggle}
+					style={{ "--c": calendarColorValue(calendar.color) } as CSSProperties}
+					className="border-(--c) data-checked:border-(--c) data-checked:bg-(--c) dark:data-checked:bg-(--c)"
 				/>
-				<span
-					aria-hidden
-					className={cn(
-						"flex size-4 shrink-0 items-center justify-center rounded-md border transition-colors",
-						"peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-1 peer-focus-visible:ring-offset-card",
-						checked
-							? cn(hue.solid, hue.border)
-							: cn("bg-transparent", hue.border),
-					)}
-				>
-					{checked && (
-						<Check className="size-3 text-background" strokeWidth={3} />
-					)}
-				</span>
-				<span
-					className={cn(
-						"min-w-0 flex-1 truncate text-dense",
-						checked ? "text-foreground" : "text-faint",
-					)}
-				>
-					{calendar.name}
-				</span>
+				<span className="min-w-0 flex-1 truncate">{calendar.name}</span>
 				{paused && (
 					<CirclePause className="size-3.5 shrink-0 text-faint" aria-hidden />
 				)}

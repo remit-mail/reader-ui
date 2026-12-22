@@ -23,7 +23,7 @@ export function KeyboardHintBar({
 	return (
 		<footer
 			className={cn(
-				"flex items-center gap-2 border-t border-border px-3 py-1 text-xs text-faint",
+				"flex items-center gap-2 px-4 py-2 text-xs text-faint",
 				className,
 			)}
 		>

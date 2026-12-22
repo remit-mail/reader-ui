@@ -26,7 +26,6 @@ import {
 	cn,
 	LIST_ROW_SELECTOR,
 	OutboxRow,
-	PaneHeader,
 	ReadingPaneEmpty,
 	useRovingFocus,
 } from "@remit/ui";
@@ -65,8 +64,8 @@ import {
 } from "../../routing";
 import { useErrorBanners } from "../ui/error-banner-context";
 import { buildMutationErrorBanner } from "../ui/error-banners";
+import { ListHeader } from "./ListHeader";
 import { MessageBody } from "./MessageBody";
-import { NavMenuButton } from "./NavMenuButton";
 
 /* ------------------------------------------------------------------ */
 /* Helpers (shared between List, Reading, Phone sub-views)             */
@@ -349,7 +348,7 @@ function OutboxMessageDetail({ message, onBack }: OutboxMessageDetailProps) {
 		: formatDateFull(message.updatedAt);
 
 	return (
-		<div className="h-full overflow-y-auto bg-background">
+		<div className="h-full overflow-y-auto">
 			<div className="border-b border-border p-4">
 				{onBack && (
 					<button
@@ -424,7 +423,7 @@ function OutboxMessageDetail({ message, onBack }: OutboxMessageDetailProps) {
 /* ------------------------------------------------------------------ */
 
 /**
- * Outbox list with datum bar header. Mount in the `list` slot of `AppShellSlotted`.
+ * Outbox list with its header.
  */
 function OutboxList() {
 	const {
@@ -440,7 +439,7 @@ function OutboxList() {
 
 	if (isLoading) {
 		return (
-			<div className="flex h-full items-center justify-center bg-background">
+			<div className="flex h-full items-center justify-center">
 				<span className="text-muted-foreground">Loading...</span>
 			</div>
 		);
@@ -448,7 +447,7 @@ function OutboxList() {
 
 	if (messages.length === 0) {
 		return (
-			<div className="flex h-full bg-card">
+			<div className="flex h-full">
 				<ReadingPaneEmpty
 					message={outboxEmptyMessage(hasQuery, unsupportedQuery)}
 					showHints={false}
@@ -458,7 +457,7 @@ function OutboxList() {
 	}
 
 	return (
-		<div className="h-full flex flex-col bg-background">
+		<div className="flex h-full flex-col">
 			<OutboxListHeader count={messages.length} />
 			<div ref={listRef} className="flex-1 overflow-y-auto">
 				{messages.map((message) => (
@@ -476,27 +475,20 @@ function OutboxList() {
 
 function OutboxListHeader({ count }: { count: number }) {
 	return (
-		<PaneHeader title="Outbox" leading={<NavMenuButton />}>
+		<ListHeader title="Outbox">
 			<span className="shrink-0 text-xs text-faint">
 				{count} {count === 1 ? "message" : "messages"}
 			</span>
-		</PaneHeader>
+		</ListHeader>
 	);
 }
 
-/**
- * Outbox reading pane. Mount in the `reading` slot of `AppShellSlotted`.
- * Only rendered ≥ 1024px.
- */
+/** The open outbox message beside the list, on desktop. */
 function OutboxReading() {
 	const { selectedMessage } = useOutboxPane();
 
 	return (
-		<section className="flex h-full w-full min-w-0 flex-col bg-background">
-			{/* Detail datum bar (40px): outbox has no message-action toolbar,
-			    but the datum bar must be present so its bottom hairline lines
-			    up with the list pane's, keeping the grid continuous (#422). */}
-			<PaneHeader />
+		<section className="flex h-full w-full min-w-0 flex-col">
 			<div className="min-h-0 flex-1 overflow-hidden">
 				{selectedMessage ? (
 					<OutboxMessageDetail message={selectedMessage} />
@@ -513,7 +505,6 @@ function OutboxReading() {
 
 /**
  * Phone view: detail when a message is selected, or the list.
- * Mount in the `list` slot of `AppShellSlotted` on single-pane tiers.
  */
 function OutboxPhone() {
 	const {
@@ -531,7 +522,7 @@ function OutboxPhone() {
 
 	if (isLoading) {
 		return (
-			<div className="flex h-full items-center justify-center bg-background">
+			<div className="flex h-full items-center justify-center">
 				<span className="text-muted-foreground">Loading...</span>
 			</div>
 		);
@@ -545,7 +536,7 @@ function OutboxPhone() {
 
 	if (messages.length === 0) {
 		return (
-			<div className="flex h-full bg-card">
+			<div className="flex h-full">
 				<ReadingPaneEmpty
 					message={outboxEmptyMessage(hasQuery, unsupportedQuery)}
 					showHints={false}
@@ -555,7 +546,7 @@ function OutboxPhone() {
 	}
 
 	return (
-		<div className="h-full flex flex-col bg-background">
+		<div className="flex h-full flex-col">
 			<OutboxListHeader count={messages.length} />
 			<div ref={listRef} className="flex-1 overflow-y-auto">
 				{messages.map((message) => (

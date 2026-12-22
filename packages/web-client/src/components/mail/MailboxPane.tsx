@@ -64,12 +64,6 @@ import {
 import { useEmptyTrash } from "../../hooks/useEmptyTrash";
 import type { EscalationSearchQuery } from "../../hooks/useEscalatedActions";
 import { useIntelligenceData } from "../../hooks/useIntelligenceData";
-import { useIntelligenceDrawer } from "../../hooks/useIntelligenceDrawer";
-import {
-	type IntelligenceCommands,
-	useIntelligenceSurface,
-	usePublishIntelligenceCommands,
-} from "../../hooks/useIntelligenceSurface";
 import { useLayoutTier } from "../../hooks/useLayoutTier";
 import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { useToggleReadFor } from "../../hooks/useMarkAsRead";
@@ -104,7 +98,6 @@ import { shouldRequestResultCount } from "../../lib/result-count";
 import { normalizeSearchQuery } from "../../lib/search-query";
 import { threadToSearchResult } from "../../lib/search-result";
 import { parseSearchTokens } from "../../lib/search-tokens";
-import { raisesSpamWarning } from "../../lib/spam";
 import { useTelemetry } from "../../lib/telemetry-context";
 import {
 	applyResidualTokens,
@@ -128,7 +121,6 @@ import { ConversationView } from "./ConversationView";
 import { DraftsView } from "./DraftsView";
 import { EmptyTrashBar } from "./EmptyTrashBar";
 import { IntelligenceDrawer } from "./IntelligenceDrawer";
-import { IntelligencePane } from "./IntelligencePane";
 import { MailViewChrome } from "./MailViewChrome";
 import { MessageList, type MessageListCommands } from "./MessageList";
 import { MessageToolbar } from "./MessageToolbar";
@@ -184,14 +176,6 @@ interface MailboxPaneContextValue {
 	 * narrowing twice reads as two.
 	 */
 	listSearchText: string | undefined;
-	onToggleIntelligence: () => void;
-	/**
-	 * Where the mounted reading surface publishes the intelligence commands the
-	 * keyboard layer drives. The rail's width gate is the shell's own
-	 * measurement and this provider sits above the shell, so the surface that is
-	 * mounted answers for its own tier rather than this one guessing.
-	 */
-	intelligenceRef: RefObject<IntelligenceCommands | null>;
 	/**
 	 * Deselects the open message when it's the one a mutation just removed
 	 * from this mailbox's list — wired into every mutation that can take the
@@ -278,8 +262,13 @@ function MailboxPaneProvider({
 	const threadId = thread?.threadId;
 	const pointedAtMessageId = thread?.messageId;
 	const telemetry = useTelemetry();
-	const { accounts, searchQuery, onToggleIntelligence, onSearchClearQuery } =
-		useMailContext();
+	const {
+		accounts,
+		searchQuery,
+		onToggleIntelligence,
+		onOpenIntelligence,
+		onSearchClearQuery,
+	} = useMailContext();
 	const tokenContext = useSearchTokenContext();
 
 	const normalizedSearchQuery = normalizeSearchQuery(searchQuery);
@@ -515,8 +504,6 @@ function MailboxPaneProvider({
 			onAfterOptimisticRemove: handleDeselectIfRemoved,
 		});
 
-	const intelligenceRef = useRef<IntelligenceCommands | null>(null);
-
 	const triage = useTriageContext();
 	const {
 		listCommandsRef,
@@ -722,15 +709,6 @@ function MailboxPaneProvider({
 		updateFocusedSenderFlags({ vip: { value: next } });
 	}, [focusedAddressId, focusedAddress, updateFocusedSenderFlags]);
 
-	// Block sender lives in intelligence, so the key raises whichever surface
-	// this width has: the rail above 1280, the drawer below it. Reaching for
-	// `onToggleIntelligence` from here wrote `#intelligence` at every tier, and
-	// a panel the address names with no renderer behind it is a panel that opens
-	// nothing (`docs/architecture/url-state.md`, R6).
-	const triageBlock = useCallback(() => {
-		intelligenceRef.current?.open();
-	}, []);
-
 	const mailboxType = isDraftsMailbox
 		? "drafts"
 		: archiveMailboxId === mailboxId
@@ -766,12 +744,11 @@ function MailboxPaneProvider({
 			toggleStar: triageStar,
 			toggleRead: triageToggleRead,
 			muteSender: triageMute,
-			blockSender: selectedThread ? triageBlock : undefined,
+			// Blocking a sender lives in the intelligence panel.
+			blockSender: selectedThread ? onOpenIntelligence : undefined,
 			vipSender: triageVip,
 			markJunk: triageMarkJunk,
-			toggleIntelligence: selectedThread
-				? () => intelligenceRef.current?.toggle()
-				: undefined,
+			toggleIntelligence: selectedThread ? onToggleIntelligence : undefined,
 			compose: openCompose,
 			goInbox: () => goToSection("inbox"),
 			goSent: () => goToSection("inbox"),
@@ -815,8 +792,6 @@ function MailboxPaneProvider({
 		onClearFilters,
 		listFilter,
 		listSearchText: typedFreeText || undefined,
-		onToggleIntelligence,
-		intelligenceRef,
 		handleDeselectIfRemoved,
 		// Escalation ("select all N matching") re-issues this predicate server-side
 		// and acts on every match, so it is only offered when the predicate IS the
@@ -866,7 +841,6 @@ function MailboxPaneProvider({
 
 /**
  * List pane: MessageList or DraftsView.
- * Mount in the `list` slot of `AppShellSlotted`.
  */
 function MailboxList() {
 	const {
@@ -1093,51 +1067,22 @@ function MailboxList() {
 	);
 }
 
-/**
- * Reading pane: MessageToolbar + ConversationView / ReadingPaneEmpty.
- * Mount in the `reading` slot of `AppShellSlotted`. Only rendered ≥ 1024px.
- */
+/** The open message beside the list, on desktop. */
 function MailboxReading() {
-	const replyWithText = useReplyWithText();
 	const {
 		mailboxId,
 		mailboxAccountId,
 		mailboxAccountLoading,
-		selectedThread,
 		conversation,
 		onReply,
 		onToolbarDelete,
 		onToolbarStar,
 		isStarred,
 		onToolbarMove,
-		handleDeselectIfRemoved,
-		intelligenceRef,
-		onOpenThread,
-		isSpamFolder,
 	} = useMailboxPane();
 	const hasThread = Boolean(conversation);
-	const intelligence = useIntelligenceSurface(conversation?.threadId);
-	usePublishIntelligenceCommands(intelligenceRef, intelligence);
-
-	// The rail opens itself on a message the spam banner warns about. It lives here, behind the rail's
-	// own width gate, because raising it writes `#intelligence` into the address
-	// — and a panel the address names with no renderer behind it is a panel that
-	// opens nothing (`docs/architecture/url-state.md`, R6). Below this width the
-	// banner is the announcement and its "Why?" is the way in.
-	const autoOpenedForRef = useRef<string | null>(null);
-	const { railFits, openRail } = intelligence;
-	const warned =
-		selectedThread !== undefined &&
-		raisesSpamWarning(selectedThread, isSpamFolder);
-	useEffect(() => {
-		if (!railFits) return;
-		const id = selectedThread?.messageId ?? null;
-		if (!id) return;
-		if (autoOpenedForRef.current === id) return;
-		if (!warned) return;
-		autoOpenedForRef.current = id;
-		openRail();
-	}, [railFits, openRail, selectedThread?.messageId, warned]);
+	const { intelligenceOpen, onToggleIntelligence, onOpenIntelligence } =
+		useMailContext();
 
 	const detailPane = conversation ? (
 		<ConversationView
@@ -1146,7 +1091,7 @@ function MailboxReading() {
 			subject={conversation.subject}
 			selectedMessageId={conversation.messageId}
 			spamRow={conversation.row}
-			onOpenIntelligence={intelligence.open}
+			onOpenIntelligence={onOpenIntelligence}
 			listOnScreen
 		/>
 	) : (
@@ -1154,62 +1099,50 @@ function MailboxReading() {
 	);
 
 	return (
-		<>
-			<section className="flex h-full w-full min-w-0 flex-col bg-background">
-				<MessageToolbar
-					hasThread={hasThread}
-					messageId={conversation?.messageId}
-					intelligenceOpen={intelligence.isShowing}
-					canToggleIntelligence={intelligence.canToggle}
-					onToggleIntelligence={intelligence.toggle}
-					onReply={onReply ? () => onReply("reply") : undefined}
-					onReplyAll={onReply ? () => onReply("reply-all") : undefined}
-					onForward={onReply ? () => onReply("forward") : undefined}
-					onDelete={hasThread ? onToolbarDelete : undefined}
-					onToggleStar={hasThread ? onToolbarStar : undefined}
-					isStarred={isStarred}
-					moveContext={
-						hasThread && mailboxAccountId
-							? {
-									accountId: mailboxAccountId,
-									currentMailboxId: mailboxId,
-									onMove: onToolbarMove,
-								}
-							: undefined
-					}
-					moveContextLoading={mailboxAccountLoading}
-				/>
-				<div className="min-h-0 flex-1 overflow-hidden">{detailPane}</div>
-			</section>
-			<IntelligenceDrawer
-				isOpen={intelligence.drawerOpen}
-				onClose={intelligence.closeDrawer}
-				thread={selectedThread}
-				accountId={mailboxAccountId}
-				onAfterOptimisticRemove={handleDeselectIfRemoved}
-				onReplyWithText={replyWithText}
-				onOpenThread={onOpenThread}
+		<section className="flex h-full w-full min-w-0 flex-col">
+			<MessageToolbar
+				hasThread={hasThread}
+				messageId={conversation?.messageId}
+				intelligenceOpen={hasThread && intelligenceOpen}
+				canToggleIntelligence={hasThread}
+				onToggleIntelligence={onToggleIntelligence}
+				onReply={onReply ? () => onReply("reply") : undefined}
+				onReplyAll={onReply ? () => onReply("reply-all") : undefined}
+				onForward={onReply ? () => onReply("forward") : undefined}
+				onDelete={hasThread ? onToolbarDelete : undefined}
+				onToggleStar={hasThread ? onToolbarStar : undefined}
+				isStarred={isStarred}
+				moveContext={
+					hasThread && mailboxAccountId
+						? {
+								accountId: mailboxAccountId,
+								currentMailboxId: mailboxId,
+								onMove: onToolbarMove,
+							}
+						: undefined
+				}
+				moveContextLoading={mailboxAccountLoading}
 			/>
-		</>
+			<div className="min-h-0 flex-1 overflow-hidden">{detailPane}</div>
+		</section>
 	);
 }
 
-/**
- * Intelligence pane: IntelligencePane for the open thread.
- * Mount in the `intelligence` slot of `AppShellSlotted`. Only rendered ≥ 1280px.
- */
+/** The intelligence panel over whichever pane has the message. */
 function MailboxIntelligence() {
 	const replyWithText = useReplyWithText();
 	const {
 		mailboxAccountId,
+		conversation,
 		selectedThread,
-		onToggleIntelligence,
 		handleDeselectIfRemoved,
 		onOpenThread,
 	} = useMailboxPane();
+	const { intelligenceOpen, onToggleIntelligence } = useMailContext();
 
 	return (
-		<IntelligencePane
+		<IntelligenceDrawer
+			isOpen={intelligenceOpen && conversation !== undefined}
 			onClose={onToggleIntelligence}
 			thread={selectedThread}
 			accountId={mailboxAccountId}
@@ -1225,52 +1158,26 @@ function MailboxIntelligence() {
  * Use this on phones instead of the slot sub-views.
  */
 function MailboxPhone() {
-	const replyWithText = useReplyWithText();
-	const {
-		mailboxAccountId,
-		selectedThread,
-		conversation,
-		onOpenThread,
-		onBack,
-		nextThread,
-		previousThread,
-		handleDeselectIfRemoved,
-		intelligenceRef,
-	} = useMailboxPane();
-	// The drawer directly, not `useIntelligenceSurface`: this view is what the
-	// shell mounts where it has one pane, so there is no rail to choose between
-	// — and the rail's own width gate answers yes on a wide portrait tablet the
-	// shell still put here.
-	const drawer = useIntelligenceDrawer(conversation?.threadId ?? null);
-	usePublishIntelligenceCommands(intelligenceRef, drawer);
+	const { conversation, onOpenThread, onBack, nextThread, previousThread } =
+		useMailboxPane();
+	const { intelligenceOpen, onToggleIntelligence } = useMailContext();
 
 	if (conversation) {
 		return (
-			<>
-				<ConversationView
-					threadId={conversation.threadId}
-					mailboxId={conversation.mailboxId}
-					subject={conversation.subject}
-					selectedMessageId={conversation.messageId}
-					spamRow={conversation.row}
-					onBack={onBack}
-					onOpenIntelligence={drawer.toggle}
-					onSwipeNext={nextThread ? () => onOpenThread(nextThread) : undefined}
-					onSwipePrevious={
-						previousThread ? () => onOpenThread(previousThread) : undefined
-					}
-					mobileIntelligenceOpen={drawer.isOpen}
-				/>
-				<IntelligenceDrawer
-					isOpen={drawer.isOpen}
-					onClose={drawer.close}
-					thread={selectedThread}
-					accountId={mailboxAccountId}
-					onAfterOptimisticRemove={handleDeselectIfRemoved}
-					onReplyWithText={replyWithText}
-					onOpenThread={onOpenThread}
-				/>
-			</>
+			<ConversationView
+				threadId={conversation.threadId}
+				mailboxId={conversation.mailboxId}
+				subject={conversation.subject}
+				selectedMessageId={conversation.messageId}
+				spamRow={conversation.row}
+				onBack={onBack}
+				onOpenIntelligence={onToggleIntelligence}
+				onSwipeNext={nextThread ? () => onOpenThread(nextThread) : undefined}
+				onSwipePrevious={
+					previousThread ? () => onOpenThread(previousThread) : undefined
+				}
+				mobileIntelligenceOpen={intelligenceOpen}
+			/>
 		);
 	}
 

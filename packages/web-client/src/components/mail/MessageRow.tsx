@@ -255,7 +255,6 @@ const MessageRowComponent = ({
 			to="/mail/$mailboxId/$threadId/$messageId"
 			params={{ ...link, messageId }}
 			search={(prev) => prev}
-			variant="row"
 			{...interactionProps}
 			className={className}
 		>

@@ -1,7 +1,6 @@
 import type { AppId, AppSwitchItem } from "@remit/ui";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
-import { useRetainOpenPanels } from "./fragment";
 
 export interface AppSwitch {
 	items: AppSwitchItem[];
@@ -12,14 +11,10 @@ export interface AppSwitch {
 const appOfPath = (pathname: string): AppId =>
 	pathname.startsWith("/calendar") ? "calendar" : "mail";
 
-/**
- * Mail and calendar as two destinations. The panes the reader has up travel
- * with them, the way a nav link carries them; overlays stay behind.
- */
+/** Mail and calendar as two destinations. */
 export function useAppSwitch(): AppSwitch {
 	const navigate = useNavigate();
 	const router = useRouter();
-	const retainPanels = useRetainOpenPanels();
 	const pathname = useLocation({ select: (location) => location.pathname });
 	const active = appOfPath(pathname);
 
@@ -28,26 +23,22 @@ export function useAppSwitch(): AppSwitch {
 			{
 				id: "mail",
 				label: "Mail",
-				href: router.buildLocation({ to: "/mail", hash: retainPanels }).href,
+				href: router.buildLocation({ to: "/mail" }).href,
 			},
 			{
 				id: "calendar",
 				label: "Calendar",
-				href: router.buildLocation({ to: "/calendar", hash: retainPanels })
-					.href,
+				href: router.buildLocation({ to: "/calendar" }).href,
 			},
 		],
-		[router, retainPanels],
+		[router],
 	);
 
 	const switchTo = useCallback(
 		(id: AppId) => {
-			navigate({
-				to: id === "calendar" ? "/calendar" : "/mail",
-				hash: retainPanels,
-			});
+			navigate({ to: id === "calendar" ? "/calendar" : "/mail" });
 		},
-		[navigate, retainPanels],
+		[navigate],
 	);
 
 	return { items, active, switchTo };

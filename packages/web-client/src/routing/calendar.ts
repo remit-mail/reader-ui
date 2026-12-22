@@ -12,7 +12,6 @@ import {
 	canonicalCalendarParams,
 	isoDate,
 } from "../lib/calendar-route";
-import { useRetainOpenPanels } from "./fragment";
 
 const VIEW_ROUTE = "/calendar/$view/$date" as const;
 
@@ -191,7 +190,6 @@ export interface CalendarNavigation {
 export function useCalendarNavigation(): CalendarNavigation {
 	const navigate = useNavigate();
 	const router = useRouter();
-	const retainPanels = useRetainOpenPanels();
 	const { view, date } = useCalendarAddress();
 	const openedEvent = useOpenCalendarEvent();
 	const openedTask = useOpenCalendarTask();
@@ -203,10 +201,9 @@ export function useCalendarNavigation(): CalendarNavigation {
 				to: VIEW_ROUTE,
 				params,
 				search: true,
-				hash: retainPanels,
 			});
 		},
-		[navigate, retainPanels],
+		[navigate],
 	);
 
 	const dayHref = useCallback(
@@ -215,9 +212,8 @@ export function useCalendarNavigation(): CalendarNavigation {
 				to: VIEW_ROUTE,
 				params: { view: "day", date: next },
 				search: true,
-				hash: retainPanels,
 			}).href,
-		[router, retainPanels],
+		[router],
 	);
 
 	return useMemo(
@@ -244,7 +240,6 @@ export function useCalendarNavigation(): CalendarNavigation {
 					to: VIEW_ROUTE,
 					params: { view, date: next },
 					search: true,
-					hash: retainPanels,
 					replace: true,
 				});
 			},
@@ -256,7 +251,6 @@ export function useCalendarNavigation(): CalendarNavigation {
 							to: "/calendar/$view/$date/$calendarObjectId",
 							params: { view, date, calendarObjectId },
 							search: true,
-							hash: retainPanels,
 							replace: popupOpen,
 							state: { openedFromView: true },
 						})
@@ -264,7 +258,6 @@ export function useCalendarNavigation(): CalendarNavigation {
 							to: "/calendar/$view/$date/$calendarObjectId/$recurrenceId",
 							params: { view, date, calendarObjectId, recurrenceId },
 							search: true,
-							hash: retainPanels,
 							replace: popupOpen,
 							state: { openedFromView: true },
 						}),
@@ -273,7 +266,6 @@ export function useCalendarNavigation(): CalendarNavigation {
 					to: TASK_ROUTE,
 					params: { view, date, calendarTaskId },
 					search: true,
-					hash: retainPanels,
 					replace: popupOpen,
 					state: { openedFromView: true },
 				}),
@@ -288,7 +280,6 @@ export function useCalendarNavigation(): CalendarNavigation {
 					search: (previous: CalendarSearch) => ({
 						calendarId: previous.calendarId,
 					}),
-					hash: retainPanels,
 					replace: true,
 				});
 			},
@@ -297,7 +288,6 @@ export function useCalendarNavigation(): CalendarNavigation {
 					to: "/calendar/$view/$date/new",
 					params: { view, date },
 					search: (previous: CalendarSearch) => ({ ...previous, ...bounds }),
-					hash: retainPanels,
 					replace: popupOpen,
 					state: { openedFromView: true },
 				}),
@@ -316,7 +306,6 @@ export function useCalendarNavigation(): CalendarNavigation {
 							to: "/calendar/$view/$date/$calendarObjectId/edit",
 							params: { view, date, calendarObjectId },
 							search: true,
-							hash: retainPanels,
 							replace: popupOpen,
 							state: { openedFromView: true },
 						})
@@ -324,7 +313,6 @@ export function useCalendarNavigation(): CalendarNavigation {
 							to: "/calendar/$view/$date/$calendarObjectId/$recurrenceId/edit",
 							params: { view, date, calendarObjectId, recurrenceId },
 							search: true,
-							hash: retainPanels,
 							replace: popupOpen,
 							state: { openedFromView: true },
 						}),
@@ -333,10 +321,9 @@ export function useCalendarNavigation(): CalendarNavigation {
 					to: SUGGESTION_ROUTE,
 					params: { view, date: on, suggestionId },
 					search: true,
-					hash: retainPanels,
 				}),
 		}),
-		[goTo, navigate, dayHref, retainPanels, view, date, router, popupOpen],
+		[goTo, navigate, dayHref, view, date, router, popupOpen],
 	);
 }
 

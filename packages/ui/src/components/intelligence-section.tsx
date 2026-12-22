@@ -15,14 +15,11 @@ export function IntelligenceSection({
 	className?: string;
 }) {
 	return (
-		<section
-			aria-labelledby={headingId}
-			className={cn("border-b border-border px-3 py-3", className)}
-		>
+		<section aria-labelledby={headingId} className={cn("px-6 py-3", className)}>
 			<h3
 				id={headingId}
 				tabIndex={headingId ? -1 : undefined}
-				className="text-xs font-semibold uppercase tracking-wider text-faint outline-none focus-visible:ring-2 focus-visible:ring-ring"
+				className="text-sm font-label outline-none focus-visible:ring-2 focus-visible:ring-ring"
 			>
 				{label}
 			</h3>

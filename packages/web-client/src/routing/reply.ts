@@ -3,7 +3,6 @@ import { useCallback, useMemo } from "react";
 import { z } from "zod";
 import { type ComposeSeed, withoutComposeSeed } from "../lib/mail-search";
 import { type BrowsedList, useBrowsedList } from "./browsed-list";
-import { useRetainOpenPanels } from "./fragment";
 
 /**
  * The three ways to answer a message. They are one path param rather than three
@@ -221,7 +220,6 @@ export function useOpenReply(): (
 	seed?: ComposeSeed,
 ) => void {
 	const navigate = useNavigate();
-	const retainPanels = useRetainOpenPanels();
 	const browsed = useBrowsedList();
 	const open = useReplySurface();
 
@@ -234,10 +232,9 @@ export function useOpenReply(): (
 					seed === undefined ? inheritedDraft(open, target) : undefined,
 				),
 				search: seededSearch(seed),
-				hash: retainPanels,
 			});
 		},
-		[navigate, retainPanels, browsed, open],
+		[navigate, browsed, open],
 	);
 }
 
@@ -311,21 +308,18 @@ export function useAdoptReplyDraft(): (outboxMessageId: string) => void {
  */
 export function useCloseReply(): () => void {
 	const navigate = useNavigate();
-	const retainPanels = useRetainOpenPanels();
 	const { list, mailboxId, labelId } = useBrowsedList();
 	const params = useReplyParams();
 
 	return useCallback(() => {
 		if (!params) return;
 		const search = seededSearch(undefined);
-		const hash = retainPanels;
 		const message = { threadId: params.threadId, messageId: params.messageId };
 		if (list === "flagged") {
 			navigate({
 				to: "/mail/flagged/$threadId/$messageId",
 				params: message,
 				search,
-				hash,
 			});
 			return;
 		}
@@ -334,7 +328,6 @@ export function useCloseReply(): () => void {
 				to: "/mail/$mailboxId/$threadId/$messageId",
 				params: { ...message, mailboxId },
 				search,
-				hash,
 			});
 			return;
 		}
@@ -343,7 +336,6 @@ export function useCloseReply(): () => void {
 				to: "/mail/label/$labelId/$threadId/$messageId",
 				params: { ...message, labelId },
 				search,
-				hash,
 			});
 			return;
 		}
@@ -351,7 +343,6 @@ export function useCloseReply(): () => void {
 			to: "/mail/inbox/$threadId/$messageId",
 			params: message,
 			search,
-			hash,
 		});
-	}, [navigate, retainPanels, list, mailboxId, labelId, params]);
+	}, [navigate, list, mailboxId, labelId, params]);
 }
