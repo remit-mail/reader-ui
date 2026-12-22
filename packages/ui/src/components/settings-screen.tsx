@@ -70,7 +70,7 @@ export function SettingsLayout({
 
 	return (
 		<div className="wash safe-area-frame flex h-dvh w-full overflow-hidden font-sans text-foreground">
-			<aside className="hidden w-64 shrink-0 flex-col gap-4 overflow-y-auto px-3 py-4 desktop:flex">
+			<aside className="hidden w-62 shrink-0 flex-col gap-4 overflow-y-auto px-3 py-4 desktop:flex">
 				<Button
 					variant="ghost"
 					className="justify-start"
