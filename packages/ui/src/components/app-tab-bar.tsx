@@ -1,3 +1,4 @@
+import type { ComponentType, SVGProps } from "react";
 import { CalendarDays, Mail } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { isPlainClick } from "../lib/plain-click.js";
@@ -17,7 +18,10 @@ export interface AppSwitcherProps {
 	onNavigate: (id: AppId) => void;
 }
 
-export const APP_ICONS = { mail: Mail, calendar: CalendarDays } as const;
+export const APP_ICONS: Record<
+	AppId,
+	ComponentType<SVGProps<SVGSVGElement>>
+> = { mail: Mail, calendar: CalendarDays };
 
 /** The two apps under a phone's or an upright tablet's single pane. */
 export function AppTabBar({ items, active, onNavigate }: AppSwitcherProps) {
