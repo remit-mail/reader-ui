@@ -103,12 +103,10 @@ export const grownMailboxIds = (
  * Whether the status answer and the sidebar's rows for one account disagree on
  * its folders. Both read the same columns of the same rows.
  *
- * The message count is left out, because the sidebar's already includes moves
- * the mail server has yet to make. A folder whose count changed is synced, and
- * that moves `lastSyncedAt`. So is a folder the mail server opens again after a
- * refusal; a newly refused one only drops out of `mailboxCountTotal`.
+ * A newly refused folder only drops out of `mailboxCountTotal`. A refused one is
+ * not synced, so its stamp moves only once the mail server opens it again.
  */
-const sidebarIsBehind = (
+const foldersDiffer = (
 	rows: readonly Pick<
 		RemitImapSidebarFolderRow,
 		| "mailboxId"
@@ -135,11 +133,53 @@ const sidebarIsBehind = (
 			return (
 				row?.fullPath !== mailbox.fullPath ||
 				row.highWaterMarkUid !== mailbox.highWaterMarkUid ||
-				row.lastMessageSyncAt !== (mailbox.lastSyncedAt ?? 0)
+				(row.statusRefused &&
+					row.lastMessageSyncAt !== (mailbox.lastSyncedAt ?? 0))
 			);
 		})
 	);
 };
+
+/** Each folder's counts in one status answer, as a value to compare. */
+type FolderCounts = Map<string, string>;
+
+/**
+ * Compared with an earlier answer and never with a sidebar row, because a row
+ * already includes the moves and read marks the mail server has yet to take.
+ *
+ * An older server sends no `unseenCount`, and there a moved `lastSyncedAt` stands
+ * in for it. It says nothing on a newer one, where every round moves it.
+ */
+const folderCounts = (
+	mailboxes: readonly (RemitImapMailboxSyncProgress & {
+		// Goes once the pinned client declares it.
+		unseenCount?: number;
+	})[],
+): FolderCounts =>
+	new Map(
+		mailboxes.map(({ mailboxId, messagesTotal, unseenCount, lastSyncedAt }) => [
+			mailboxId,
+			[messagesTotal, unseenCount ?? `synced ${lastSyncedAt}`].join(),
+		]),
+	);
+
+const countsDiffer = (before: FolderCounts, after: FolderCounts): boolean =>
+	[...after].some(([mailboxId, counts]) => before.get(mailboxId) !== counts);
+
+/** What an account's next finished attempt is compared with. */
+interface ComparedAttempt {
+	/** The last one compared. A retry keeps its round's stamp, so the phase counts too. */
+	attempt?: string;
+	finished: FolderCounts;
+	/**
+	 * The counts of the last completed round. A failed attempt can save a folder's
+	 * counts before its mail, and the labels on that mail only count once the round
+	 * completes.
+	 */
+	completed: FolderCounts;
+	/** How often the sidebar had loaded when it was last asked for. */
+	askedAt?: number;
+}
 
 /** Matches the open thread's messages, whichever thread that is. */
 const openThreadPrefix = () => [
@@ -198,9 +238,9 @@ interface MailFreshnessProviderProps {
  * cache read, not IMAP work. The dot is still the account-level signal.
  *
  * The sidebar is asked for again, once however many accounts changed, when a
- * folder took new mail or a round finished and its rows are behind the status
- * answer. The rows themselves are what is compared, so a refresh that failed
- * leaves them behind and the next finished round asks again.
+ * folder took new mail or an attempt at a round finished, and its rows are behind
+ * the status answer or a count moved since the answer before. A refresh that
+ * failed is asked for again after the next finished attempt.
  */
 export function MailFreshnessProvider({
 	accounts,
@@ -235,8 +275,7 @@ export function MailFreshnessProvider({
 	// baseline is sticky until acknowledged, so comparing against it would
 	// re-invalidate on every tick for as long as the dot stays lit.
 	const previousMarksRef = useRef(new Map<string, MailboxHighWaterMarks>());
-	// The last finished round whose folders were compared with the sidebar's.
-	const comparedRoundRef = useRef(new Map<string, number | undefined>());
+	const comparedRef = useRef(new Map<string, ComparedAttempt>());
 	const [newMail, setNewMail] = useState<ReadonlySet<string>>(new Set());
 
 	const readings = useQueries({
@@ -255,7 +294,8 @@ export function MailFreshnessProvider({
 		let changed = false;
 		let anyFolderGrew = false;
 		let sidebarChanged = false;
-		const sidebar = queryClient.getQueryData(sidebarOptions().queryKey);
+		const { data: sidebar, dataUpdateCount: sidebarLoads } =
+			queryClient.getQueryState(sidebarOptions().queryKey) ?? {};
 		const next = new Set(newMail);
 		accounts.forEach(({ accountId, syncedServices }, index) => {
 			const data = readings[index];
@@ -285,22 +325,49 @@ export function MailFreshnessProvider({
 				invalidateThreadListQueries(queryClient, threadListCacheKeys(arrivals));
 			}
 
-			// Without rows the load on its way brings what this answer says. The
-			// sidebar leaves out an account whose Mail is off; the answer does not.
-			const roundEnded =
-				(data.syncPhase === "complete" || data.syncPhase === "error") &&
-				data.syncRequestedAt !== comparedRoundRef.current.get(accountId);
+			// Without rows the load on its way brings what this answer says.
+			const counts = folderCounts(data.mailboxes ?? []);
+			const compared: ComparedAttempt = (sidebar &&
+				comparedRef.current.get(accountId)) || {
+				finished: counts,
+				completed: counts,
+			};
+			comparedRef.current.set(accountId, compared);
+			const attempt = `${data.syncRequestedAt} ${data.syncPhase}`;
+			const completed = data.syncPhase === "complete";
+			const attemptEnded =
+				(completed || data.syncPhase === "error") &&
+				attempt !== compared.attempt;
+			// The sidebar leaves out an account whose Mail is off; the answer does not.
 			if (
 				sidebar &&
 				syncedServices.includes("Mail") &&
-				(roundEnded || arrivals.length > 0)
+				(attemptEnded || arrivals.length > 0)
 			) {
-				if (roundEnded)
-					comparedRoundRef.current.set(accountId, data.syncRequestedAt);
-				const rows = sidebar.folders.filter(
-					(folder) => folder.accountId === accountId,
+				let behind = foldersDiffer(
+					sidebar.folders.filter((folder) => folder.accountId === accountId),
+					data,
 				);
-				if (sidebarIsBehind(rows, data)) sidebarChanged = true;
+				if (attemptEnded) {
+					behind ||=
+						compared.askedAt === sidebarLoads ||
+						countsDiffer(compared.finished, counts) ||
+						(completed && countsDiffer(compared.completed, counts));
+					comparedRef.current.set(accountId, {
+						attempt,
+						finished: counts,
+						completed: completed ? counts : compared.completed,
+						askedAt: behind ? sidebarLoads : undefined,
+					});
+				} else {
+					// The round is still running: only the folders that took mail are done.
+					for (const [mailboxId, count] of counts) {
+						if (!arrivals.includes(mailboxId)) continue;
+						compared.finished.set(mailboxId, count);
+						compared.completed.set(mailboxId, count);
+					}
+				}
+				if (behind) sidebarChanged = true;
 			}
 
 			if (!seededRef.current.has(accountId)) {
