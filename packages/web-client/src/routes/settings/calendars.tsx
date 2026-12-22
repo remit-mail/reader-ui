@@ -1,4 +1,4 @@
-import { SettingsShell } from "@remit/ui";
+import { SettingsShell, Skeleton } from "@remit/ui";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { CalendarCreateCard } from "../../components/settings/CalendarCreateCard";
@@ -70,9 +70,8 @@ function CalendarsSettings() {
 			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			{isLoading ? (
-				// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on a loading skeleton is what assistive tech has to go on
-				<div
-					className="h-24 animate-pulse rounded-md border border-border bg-card"
+				<Skeleton
+					className="h-24"
 					aria-busy="true"
 					aria-label="Loading calendars"
 				/>

@@ -6,7 +6,6 @@ import type {
 import type { ReactNode } from "react";
 import { CircleQuestionMark, ShieldAlert, TriangleAlert } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Banner, type BannerTone } from "./banner.js";
 import {
 	BASIC_CHECKS_ONLY,
 	CHECK_AGAIN_FAILURE_SENTENCES,
@@ -17,6 +16,7 @@ import {
 	SPAM_WARN_HEADLINES,
 	topSpamReasonSentence,
 } from "./spam-copy.js";
+import { Alert, AlertDescription, AlertTitle } from "./ui/alert.js";
 import { Button } from "./ui/button.js";
 
 export type SpamWarningPending = "NotSpam" | "Report" | "Move" | "CheckAgain";
@@ -81,14 +81,14 @@ function WhyButton({ onWhy }: { onWhy: () => void }) {
 }
 
 function BannerBody({
-	tone,
+	destructive = false,
 	icon,
 	headline,
 	lines,
 	actions,
 	role,
 }: {
-	tone: BannerTone;
+	destructive?: boolean;
 	icon: ReactNode;
 	headline: string;
 	lines: string[];
@@ -96,27 +96,20 @@ function BannerBody({
 	role: "alert" | "status";
 }) {
 	return (
-		<Banner
-			tone={tone}
-			variant="soft"
+		<Alert
+			variant={destructive ? "destructive" : "default"}
 			role={role}
-			className="rounded-none border-b border-border px-5 py-3"
+			className="mx-2 my-2 w-auto"
 		>
-			<div className="flex items-start gap-2">
-				<span className="mt-0.5 shrink-0" aria-hidden="true">
-					{icon}
-				</span>
-				<div className="min-w-0 flex-1">
-					<p className="font-semibold text-foreground">{headline}</p>
-					{lines.map((line) => (
-						<p key={line} className="mt-0.5 text-muted-foreground">
-							{line}
-						</p>
-					))}
-					<div className="mt-2 flex flex-wrap gap-2">{actions}</div>
-				</div>
-			</div>
-		</Banner>
+			{icon}
+			<AlertTitle>{headline}</AlertTitle>
+			<AlertDescription>
+				{lines.map((line) => (
+					<div key={line}>{line}</div>
+				))}
+				<div className="mt-2 flex flex-wrap gap-2">{actions}</div>
+			</AlertDescription>
+		</Alert>
 	);
 }
 
@@ -140,7 +133,6 @@ export function SpamWarningBanner({
 	if (verdict.state === "Failed") {
 		return (
 			<BannerBody
-				tone="info"
 				role="status"
 				icon={<CircleQuestionMark className="size-4 text-link" />}
 				headline={CHECK_FAILED_HEADLINE}
@@ -170,7 +162,6 @@ export function SpamWarningBanner({
 
 	const phishing = verdict.kind === "Phishing";
 	const skipped = modelSkipCause(verdict);
-	const tone: BannerTone = phishing ? "danger" : "warning";
 	const role = phishing ? "alert" : "status";
 	const icon = phishing ? (
 		<ShieldAlert className="size-4 text-destructive" />
@@ -181,7 +172,7 @@ export function SpamWarningBanner({
 	if (verdict.action === "Junk") {
 		return (
 			<BannerBody
-				tone={tone}
+				destructive={phishing}
 				role={role}
 				icon={icon}
 				headline={
@@ -216,7 +207,7 @@ export function SpamWarningBanner({
 
 	return (
 		<BannerBody
-			tone={tone}
+			destructive={phishing}
 			role={role}
 			icon={icon}
 			headline={SPAM_WARN_HEADLINES[verdict.kind]}

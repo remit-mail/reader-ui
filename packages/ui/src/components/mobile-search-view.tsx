@@ -138,6 +138,7 @@ export function MobileSearchView({
 						globalFocusKey={false}
 						showClearButton={false}
 						suggest={suggest}
+						submitOnEnter
 					/>
 				</div>
 				<Button

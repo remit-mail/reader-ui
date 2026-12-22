@@ -8,9 +8,13 @@ import {
 	AddressList,
 	CollapsedMessage,
 	cn,
-	EmptyState,
-	ErrorState,
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyTitle,
 	ExpandedMessage,
+	FailureAlert,
+	Skeleton,
 } from "@remit/ui";
 import { BadgeCheck, Paperclip, Star } from "@remit/ui/icons";
 import { useQuery } from "@tanstack/react-query";
@@ -331,23 +335,31 @@ const ExpandedCard = ({
 						className="mt-3"
 					/>
 					{isLoading ? (
-						<div className="mt-3 animate-pulse space-y-2">
-							<div className="h-4 bg-muted rounded-md w-full" />
-							<div className="h-4 bg-muted rounded-md w-3/4" />
-							<div className="h-4 bg-muted rounded-md w-1/2" />
+						<div className="mt-3 space-y-2">
+							<Skeleton className="h-4" />
+							<Skeleton className="h-4 w-3/4" />
+							<Skeleton className="h-4 w-1/2" />
 						</div>
 					) : isError && isMessageGoneFromServerError(error) ? (
-						<div className="mt-3">
-							<EmptyState message="This message is no longer on the mail server. It was moved or deleted in another mail app." />
-						</div>
+						<Empty className="mt-3">
+							<EmptyHeader>
+								<EmptyTitle>
+									This message is no longer on the mail server.
+								</EmptyTitle>
+								<EmptyDescription>
+									It was moved or deleted in another mail app.
+								</EmptyDescription>
+							</EmptyHeader>
+						</Empty>
 					) : isError && isMessageNotFoundError(error) ? (
-						<div className="mt-3">
-							<EmptyState message="This message has been deleted" />
-						</div>
+						<Empty className="mt-3">
+							<EmptyHeader>
+								<EmptyTitle>This message has been deleted</EmptyTitle>
+							</EmptyHeader>
+						</Empty>
 					) : isError ? (
 						<div className="mt-3">
-							<ErrorState
-								variant="inline"
+							<FailureAlert
 								title="Couldn't load this message"
 								error={error}
 								onRetry={onRetry}

@@ -3,6 +3,7 @@ import { CalendarDays, MapPin, Pencil, Trash, X } from "../icons.js";
 import { calendarColorClasses } from "../lib/calendar-color.js";
 import { cn } from "../lib/cn.js";
 import type { CalendarColorId } from "./calendar-types.js";
+import { FailureAlert } from "./failure-alert.js";
 
 export interface CalendarFailure {
 	text: string;
@@ -21,31 +22,15 @@ export function CalendarFailureBlock({
 	focusRef?: Ref<HTMLDivElement>;
 }) {
 	return (
-		<div
+		<FailureAlert
 			ref={focusRef}
-			role="alert"
 			tabIndex={-1}
-			className="flex flex-col gap-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] p-3 text-dense outline-none"
-		>
-			<p className="text-destructive">{failure.text}</p>
-			<div className="flex items-center gap-3">
-				<button
-					type="button"
-					onClick={failure.onRetry}
-					className="rounded-md border border-border bg-card px-3 py-1 text-dense font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-				>
-					{failure.retryLabel ?? "Try again"}
-				</button>
-				<a
-					href={failure.reportHref}
-					target="_blank"
-					rel="noreferrer"
-					className="text-dense font-medium text-primary hover:underline"
-				>
-					Report an issue
-				</a>
-			</div>
-		</div>
+			className="outline-none"
+			title={failure.text}
+			onRetry={failure.onRetry}
+			retryLabel={failure.retryLabel ?? "Try again"}
+			reportHref={failure.reportHref}
+		/>
 	);
 }
 

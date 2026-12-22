@@ -1,8 +1,8 @@
 import {
-	CalendarFailureNote,
 	type CalendarSuggestionIntel,
 	CalendarSuggestionList,
 	EventSuggestionCard,
+	FailureAlert,
 } from "@remit/ui";
 import { Sparkles } from "@remit/ui/icons";
 import type { ReactNode } from "react";
@@ -50,10 +50,10 @@ export function CalendarWaiting({
 				Waiting for you
 			</h3>
 			{failure !== "" && (
-				<CalendarFailureNote
-					text={failure}
+				<FailureAlert
+					title={failure}
 					reportHref={reportHref}
-					className="mx-3"
+					className="mx-3 w-auto"
 				/>
 			)}
 			{addBlocked !== undefined && (

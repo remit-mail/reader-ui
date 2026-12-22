@@ -23,6 +23,8 @@ interface EventCalendarI18nConfig {
     event: string
     events: (count: number) => string
     selectView: string
+    /** Names the time grid the arrow keys pick a slot in. */
+    timeGrid: string
     week: (weekNumber: number) => string
     resources: string
     goToDate: string
@@ -132,6 +134,7 @@ const DEFAULT_LABELS: EventCalendarI18nConfig["labels"] = {
   event: "event",
   events: (count) => (count === 1 ? "1 event" : `${count} events`),
   selectView: "Select view",
+  timeGrid: "Time grid",
   week: (weekNumber) => `W${weekNumber}`,
   resources: "Resources",
   goToDate: "Go to date",

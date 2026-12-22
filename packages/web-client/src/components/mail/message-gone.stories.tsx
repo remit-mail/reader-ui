@@ -41,7 +41,7 @@ export const MovedOrDeletedElsewhere: Story = {
 		await page.findAllByText("Q3 planning", {}, routeLoad);
 		await expect(
 			await page.findByText(
-				"This message is no longer on the mail server. It was moved or deleted in another mail app.",
+				"This message is no longer on the mail server.",
 				{},
 				routeLoad,
 			),

@@ -12,6 +12,7 @@ import {
 	CalendarPopover,
 	CalendarReplyRow,
 	ConfirmPrompt,
+	calendarChip,
 	type RecurrenceScope,
 	RecurrenceScopePrompt,
 } from "@remit/ui";
@@ -130,13 +131,7 @@ export function CalendarEventPopup({
 	const repeats = event !== undefined && event.seriesId !== "";
 
 	useLayoutEffect(() => {
-		setAnchor(
-			event
-				? document.querySelector<HTMLElement>(
-						`[data-event-id="${CSS.escape(event.id)}"]`,
-					)
-				: null,
-		);
+		setAnchor(event ? calendarChip(event.id) : null);
 	}, [event]);
 
 	const gone = search.kind === "Deleted" || search.kind === "NoOccurrenceFound";
@@ -151,10 +146,7 @@ export function CalendarEventPopup({
 	}, [failure]);
 
 	useEffect(() => {
-		const chipSelector = `[data-event-id="${CSS.escape(instanceId)}"]`;
-		return () => {
-			document.querySelector<HTMLElement>(chipSelector)?.focus();
-		};
+		return () => calendarChip(instanceId)?.focus();
 	}, [instanceId]);
 
 	const write = (scope: RecurrenceScope | undefined): ScopedWrite => ({

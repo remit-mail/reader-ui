@@ -13,7 +13,6 @@ import { calendarColorClasses } from "../lib/calendar-color.js";
 import { cn } from "../lib/cn.js";
 import { RsvpBadge } from "./attendee-row.js";
 import { CalendarClashStrip } from "./calendar-clash-strip.js";
-import { CalendarFailureNote } from "./calendar-failure-note.js";
 import { CalendarParseBadge } from "./calendar-parse-badge.js";
 import type {
 	CalendarClash,
@@ -21,6 +20,7 @@ import type {
 	CalendarInvite,
 	RsvpState,
 } from "./calendar-types.js";
+import { FailureAlert } from "./failure-alert.js";
 import { Button } from "./ui/button.js";
 
 /**
@@ -250,7 +250,7 @@ export function CalendarInviteCard({
 				))}
 
 			{failure !== "" && (
-				<CalendarFailureNote text={failure} reportHref={reportHref} />
+				<FailureAlert title={failure} reportHref={reportHref} />
 			)}
 
 			{addBlocked !== undefined && (

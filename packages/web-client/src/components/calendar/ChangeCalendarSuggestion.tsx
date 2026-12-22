@@ -3,10 +3,13 @@ import {
 	CalendarClashStrip,
 	CalendarEventSidebar,
 	type CalendarFailure,
-	CalendarFailureNote,
-	EmptyState,
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyTitle,
 	type EventDraft,
 	EventEditorPane,
+	FailureAlert,
 } from "@remit/ui";
 import { useEffect, useState } from "react";
 import {
@@ -62,10 +65,10 @@ export function ChangeCalendarSuggestion({
 		const text = "Couldn't read what your mail is waiting on.";
 		return (
 			<EventEditorPane title={TITLE} onClose={onClose}>
-				<CalendarFailureNote
-					text={`${text} Close this and try again.`}
+				<FailureAlert
+					title={`${text} Close this and try again.`}
 					reportHref={calendarReportHref(text)}
-					className="m-3"
+					className="m-3 w-auto"
 				/>
 			</EventEditorPane>
 		);
@@ -73,13 +76,20 @@ export function ChangeCalendarSuggestion({
 
 	return (
 		<EventEditorPane title={TITLE} onClose={onClose}>
-			<EmptyState
-				message={
-					isLoading
-						? "Reading the suggestion…"
-						: "This suggestion is no longer waiting on you. It was answered, or a later message replaced it."
-				}
-			/>
+			<Empty>
+				<EmptyHeader>
+					<EmptyTitle>
+						{isLoading
+							? "Reading the suggestion…"
+							: "This suggestion is no longer waiting on you."}
+					</EmptyTitle>
+					{!isLoading && (
+						<EmptyDescription>
+							It was answered, or a later message replaced it.
+						</EmptyDescription>
+					)}
+				</EmptyHeader>
+			</Empty>
 		</EventEditorPane>
 	);
 }

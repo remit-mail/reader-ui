@@ -1,4 +1,4 @@
-import { ErrorState, formatErrorMessage } from "@remit/ui";
+import { FailureAlert, formatErrorMessage } from "@remit/ui";
 import { getErrorStatus } from "../../lib/error-classifier";
 
 interface FilterActionErrorProps {
@@ -20,21 +20,11 @@ export function FilterActionError({
 	reportHref,
 }: FilterActionErrorProps) {
 	return (
-		<div className="space-y-1">
-			<ErrorState
-				variant="inline"
-				title={title}
-				error={error}
-				onRetry={isRefusal(error) ? undefined : onRetry}
-			/>
-			<a
-				href={reportHref(formatErrorMessage(error))}
-				target="_blank"
-				rel="noreferrer"
-				className="text-xs text-primary hover:underline"
-			>
-				Report an issue
-			</a>
-		</div>
+		<FailureAlert
+			title={title}
+			error={error}
+			onRetry={isRefusal(error) ? undefined : onRetry}
+			reportHref={reportHref(formatErrorMessage(error))}
+		/>
 	);
 }

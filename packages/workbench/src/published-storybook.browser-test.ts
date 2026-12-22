@@ -104,9 +104,7 @@ const storiesToLoad = async (): Promise<readonly string[]> => {
 	);
 	const first = stories[0];
 	const calendar = stories.find(
-		(entry) =>
-			entry.importPath ===
-			"../web-client/src/components/calendar/calendar-screen.stories.tsx",
+		(entry) => entry.importPath === "./src/calendar/screen/screen.stories.tsx",
 	);
 	assert.ok(first, "the built index holds no stories");
 	assert.ok(calendar, "the built index holds no calendar route stories");

@@ -7,7 +7,7 @@
  * Nothing here reaches the API or the address: the screen reads the state and
  * runs the save and the navigations itself.
  */
-import type { CalendarSlotPick, GridGesture, GuestEntry } from "@remit/ui";
+import type { CalendarSlotPick, GuestEntry } from "@remit/ui";
 
 export interface SessionDraft {
 	range: CalendarSlotPick;
@@ -20,19 +20,20 @@ export interface SessionDraft {
 export type DraftStatus = "editing" | "saving" | "failed";
 
 export type DraftSession =
-	| { mode: "idle"; dragging: CalendarSlotPick | null }
+	| { mode: "idle" }
 	| {
 			mode: "quick";
-			dragging: CalendarSlotPick | null;
 			draft: SessionDraft;
 			status: DraftStatus;
 			problem: string;
 	  }
-	| {
-			mode: "sidebar";
-			dragging: CalendarSlotPick | null;
-			draft: SessionDraft;
-	  };
+	| { mode: "sidebar"; draft: SessionDraft };
+
+/** What a pointer did on the calendar: a click on a slot, or a range dragged. */
+export interface SlotGesture {
+	type: "click" | "range";
+	range: CalendarSlotPick;
+}
 
 /** What else is up on the screen, which the session does not own but answers to. */
 export interface SessionLayers {
@@ -45,7 +46,7 @@ export interface SessionLayers {
 }
 
 export type SessionAction =
-	| { type: "gesture"; gesture: GridGesture; layers: SessionLayers }
+	| { type: "gesture"; gesture: SlotGesture; layers: SessionLayers }
 	| { type: "new-event"; range: CalendarSlotPick }
 	| { type: "outside" }
 	| { type: "escape"; layers: SessionLayers }
@@ -57,11 +58,10 @@ export type SessionAction =
 	| { type: "sidebar-range"; range: CalendarSlotPick }
 	| { type: "sidebar-closed" };
 
-export const IDLE: DraftSession = { mode: "idle", dragging: null };
+export const IDLE: DraftSession = { mode: "idle" };
 
 const quick = (draft: SessionDraft): DraftSession => ({
 	mode: "quick",
-	dragging: null,
 	draft,
 	status: "editing",
 	problem: "",
@@ -75,14 +75,13 @@ const blank = (range: CalendarSlotPick): SessionDraft => ({
 	guests: [],
 });
 
-/** Which layer Esc closes: only the top one, a drag first. */
-export type EscapeTarget = "drag" | "popup" | "event-popup" | "sidebar" | "nav";
+/** Which layer Esc closes: only the top one. */
+export type EscapeTarget = "popup" | "event-popup" | "sidebar" | "nav";
 
 export function escapeTarget(
 	session: DraftSession,
 	layers: SessionLayers,
 ): EscapeTarget | null {
-	if (session.dragging) return "drag";
 	if (session.mode === "quick") return "popup";
 	if (layers.eventPopup) return "event-popup";
 	if (layers.sidebar) return "sidebar";
@@ -98,37 +97,27 @@ function settleRange(
 	if (session.mode === "quick")
 		return {
 			...session,
-			dragging: null,
 			draft: { ...session.draft, range },
 			status: session.status === "saving" ? "saving" : "editing",
 		};
 	if (session.mode === "sidebar")
-		return { ...session, dragging: null, draft: { ...session.draft, range } };
+		return { ...session, draft: { ...session.draft, range } };
 	return quick(blank(range));
 }
 
 function onGesture(
 	session: DraftSession,
-	gesture: GridGesture,
+	gesture: SlotGesture,
 	layers: SessionLayers,
 ): DraftSession {
-	switch (gesture.type) {
-		case "drag":
-			return { ...session, dragging: gesture.range };
-		case "drag-cancel":
-			return { ...session, dragging: null };
-		case "drag-end":
-		case "keyboard":
-			if (layers.sidebar && session.mode !== "sidebar")
-				return { mode: "sidebar", dragging: null, draft: blank(gesture.range) };
-			return settleRange(session, gesture.range);
-		case "click":
-			if (session.mode === "quick") return IDLE;
-			if (session.mode === "sidebar" || layers.sidebar)
-				return { ...session, dragging: null };
-			if (layers.eventPopup) return { ...session, dragging: null };
-			return quick(blank(gesture.range));
-	}
+	if (gesture.type === "range")
+		return layers.sidebar && session.mode !== "sidebar"
+			? { mode: "sidebar", draft: blank(gesture.range) }
+			: settleRange(session, gesture.range);
+	if (session.mode === "quick") return IDLE;
+	if (session.mode === "sidebar" || layers.sidebar || layers.eventPopup)
+		return session;
+	return quick(blank(gesture.range));
 }
 
 export function draftSessionReducer(
@@ -142,12 +131,8 @@ export function draftSessionReducer(
 			return quick(blank(action.range));
 		case "outside":
 			return session.mode === "quick" ? IDLE : session;
-		case "escape": {
-			const target = escapeTarget(session, action.layers);
-			if (target === "drag") return { ...session, dragging: null };
-			if (target === "popup") return IDLE;
-			return session;
-		}
+		case "escape":
+			return escapeTarget(session, action.layers) === "popup" ? IDLE : session;
 		case "change":
 			if (session.mode === "idle") return session;
 			return { ...session, draft: action.draft };
@@ -161,18 +146,12 @@ export function draftSessionReducer(
 			return { ...session, status: "failed", problem: action.problem };
 		case "expand":
 			if (session.mode !== "quick") return session;
-			return { mode: "sidebar", dragging: null, draft: session.draft };
+			return { mode: "sidebar", draft: session.draft };
 		case "sidebar-range":
 			if (session.mode === "sidebar")
 				return { ...session, draft: { ...session.draft, range: action.range } };
-			return { mode: "sidebar", dragging: null, draft: blank(action.range) };
+			return { mode: "sidebar", draft: blank(action.range) };
 		case "sidebar-closed":
 			return session.mode === "sidebar" ? IDLE : session;
 	}
-}
-
-/** The range the grid draws: the one being dragged, else the draft's. */
-export function drawnRange(session: DraftSession): CalendarSlotPick | null {
-	if (session.dragging) return session.dragging;
-	return session.mode === "idle" ? null : session.draft.range;
 }

@@ -131,6 +131,14 @@ export function useEventMoves(
 		[events, run],
 	);
 
+	const canMove = useCallback(
+		(eventId: string) => {
+			const event = events.find((candidate) => candidate.id === eventId);
+			return event !== undefined && !readOnly.has(event.calendarId);
+		},
+		[events, readOnly],
+	);
+
 	const drawn = useMemo(
 		() =>
 			pending.size === 0
@@ -192,10 +200,7 @@ export function useEventMoves(
 
 	return {
 		events: drawn,
-		canMove: (eventId: string) => {
-			const event = events.find((candidate) => candidate.id === eventId);
-			return event !== undefined && !readOnly.has(event.calendarId);
-		},
+		canMove,
 		onMoveEvent,
 		banner,
 		prompt,

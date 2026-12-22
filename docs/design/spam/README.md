@@ -14,7 +14,7 @@ Placeholder data only: a sender name, an example.com email, a subject line, and 
 | 4 | `spam-banner-now-junk.svg` | `Design System/Spam/SpamWarningBanner` `NowJunk` | S10.2 |
 | 5 | `spam-banner-check-failed.svg` | `Design System/Spam/SpamWarningBanner` `CheckFailed` | N1.1 |
 | 6 | `spam-banner-pending.svg` | `Design System/Spam/SpamWarningBanner` `Pending` | N1.7 |
-| 7 | `spam-banner-action-failed.svg` | `Playground/Shipped/Mail/ErrorBanner` `ReportSpamFailed` (new story) | N1.7 |
+| 7 | `spam-banner-action-failed.svg` | `Design System/Feedback/PageBanner` `ReportSpamFailed` | N1.7 |
 | 8 | `spam-banner-phone.svg` | `Design System/Spam/SpamWarningBanner` `Phone` | N3.3 |
 | 9 | `spam-not-spam-offer.svg` | `Design System/Spam/NeverInSpamOffer` `Default` | S3.2 |
 | 10 | `spam-verdict-warn-spam.svg` | `Design System/Spam/SpamVerdictPanel` `WarnSpam` | S1.1, S1.2 |
@@ -82,7 +82,7 @@ As state 1. The reason line names the cause of the skipped model call: the daily
 - Exits: Move to Spam moves the message and the banner goes. Not spam and Why act as in state 1.
 - Focus: Tab order Move to Spam, Not spam, Why.
 - URL: same as state 1.
-- Error: when the move fails, it shows the existing "Couldn't move message" ErrorBanner with Try again.
+- Error: when the move fails, it shows the existing "Couldn't move message" page banner with Try again.
 
 ### 5. Check failed
 
@@ -102,8 +102,8 @@ As state 1. The reason line names the cause of the skipped model call: the daily
 ### 7. Action failed
 
 - Enters: either mutating button fails (N1.7).
-- Shows: the existing `ErrorBanner` stack, "Couldn't report this message as spam" or "Couldn't mark this message as not spam", its error, and Try again. The warning banner stays.
-- Dismissal: the ErrorBanner's close control and Esc. Try again repeats the request.
+- Shows: the page banner, "Couldn't report this message as spam" or "Couldn't mark this message as not spam", its error, and Try again. The warning banner stays.
+- Dismissal: the page banner's close control and Esc. Try again repeats the request.
 - Focus: returns to the button that failed.
 - URL: nothing.
 
@@ -121,7 +121,7 @@ The strings and the slot are the ones #612 settled.
 - Dismissal: `No thanks`, or Esc with focus inside the offer. It never times out.
 - Focus: moves to the accept button on entry, because the trigger was the reader's own press. Dismissal returns focus to the first row of the list.
 - URL: nothing. The offer is a transient result of one press (R6).
-- Error: the accept button reads "Saving..." with `aria-busy`. A failed write keeps the offer and shows the ErrorBanner "Couldn't save Never in Spam" with Try again.
+- Error: the accept button reads "Saving..." with `aria-busy`. A failed write keeps the offer and shows the page banner "Couldn't save Never in Spam" with Try again.
 
 ## Why, in the intelligence rail
 
@@ -195,7 +195,7 @@ A new settings page, "Spam & phishing", at the path `/settings/spam` (N3.1). It 
 
 ### 22. Save failed
 
-The existing classification `FailureBanner`, "The thresholds were not saved", its error and a retry button. The draft stays in the inputs. Focus lands on the retry button.
+The classification `FailureAlert`, "The thresholds were not saved", its error and a retry button. The draft stays in the inputs. Focus lands on the retry button.
 
 ### 23. Loading
 
@@ -224,7 +224,7 @@ The Remit labels `Spam` and `Phishing` sit in the sidebar under Unified inbox, l
 - Exits: Not spam treats each pick as S3.1 or S3.2 (S9.3). Delete moves the picks to Trash through the existing delete flow (S9.4). Check again starts state 28. Esc clears the picks.
 - Focus: Tab from the list reaches the bar's buttons in order. Esc returns focus to the last focused row.
 - URL: the path only. The picks live in memory (R6).
-- Error: a failed Not spam or Delete uses the existing ErrorBanner, "Couldn't mark 3 messages as not spam", with Try again for the failed ids.
+- Error: a failed Not spam or Delete uses the page banner, "Couldn't mark 3 messages as not spam", with Try again for the failed ids.
 
 Check again sits in the bulk action bar of every list, and in the message action menu (state 34). One new `packages/ui` component, `CheckAgainPanel`, draws states 28 to 31 in every list.
 

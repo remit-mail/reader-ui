@@ -38,6 +38,8 @@ export interface SuggestListState {
 	/** The highlighted option, `-1` when the typed value is what stands. */
 	activeIndex: number;
 	setActiveIndex: (index: number) => void;
+	/** Take the suggestion at this index, by key or by pointer. */
+	accept: (index: number) => void;
 	/** Close the list, keeping whatever is typed. */
 	dismiss: () => void;
 	/** Offer the list again — what a fresh keystroke does after a dismissal. */
@@ -94,22 +96,32 @@ export function useSuggestList({
 	const latest = useRef({ open, count, activeIndex, acceptKeys, onAccept });
 	latest.current = { open, count, activeIndex, acceptKeys, onAccept };
 
-	const handleKeyDown = useCallback((event: KeyboardEvent): boolean => {
-		const current = latest.current;
-		const action = suggestKeyAction({
-			key: event.key,
-			open: current.open,
-			count: current.count,
-			activeIndex: current.activeIndex,
-			acceptKeys: current.acceptKeys,
-		});
-		if (action.type === "none") return false;
-		event.preventDefault();
-		if (action.type === "move") setActiveIndex(action.index);
-		if (action.type === "dismiss") setDismissed(true);
-		if (action.type === "accept") current.onAccept(action.index);
-		return true;
+	// The list that follows may be as long, and a highlight left on it would have
+	// the next Enter take a row nobody picked.
+	const accept = useCallback((index: number) => {
+		latest.current.onAccept(index);
+		setActiveIndex(-1);
 	}, []);
+
+	const handleKeyDown = useCallback(
+		(event: KeyboardEvent): boolean => {
+			const current = latest.current;
+			const action = suggestKeyAction({
+				key: event.key,
+				open: current.open,
+				count: current.count,
+				activeIndex: current.activeIndex,
+				acceptKeys: current.acceptKeys,
+			});
+			if (action.type === "none") return false;
+			event.preventDefault();
+			if (action.type === "move") setActiveIndex(action.index);
+			if (action.type === "dismiss") setDismissed(true);
+			if (action.type === "accept") accept(action.index);
+			return true;
+		},
+		[accept],
+	);
 
 	// Stable while open, listId and activeIndex don't change: this is spread onto
 	// the field on every render, and a fresh object here would defeat every memo
@@ -132,6 +144,7 @@ export function useSuggestList({
 		open,
 		activeIndex,
 		setActiveIndex,
+		accept,
 		dismiss: useCallback(() => setDismissed(true), []),
 		reopen: useCallback(() => setDismissed(false), []),
 		handleKeyDown,

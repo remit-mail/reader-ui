@@ -1,5 +1,6 @@
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { ErrorState } from "@remit/ui";
+import { FailureAlert } from "@remit/ui";
+
 import { X } from "@remit/ui/icons";
 import { useQuery } from "@tanstack/react-query";
 import { useKeyboardNavigation } from "../../hooks/useKeyboardNavigation";
@@ -60,8 +61,9 @@ export const FullCompose = () => {
 		return (
 			<div className="h-full flex flex-col bg-background">
 				{header}
-				<div className="flex-1 flex items-center justify-center p-4">
-					<ErrorState
+				<div className="min-h-0 flex-1 p-4">
+					<FailureAlert
+						className="max-w-3xl"
 						title="Couldn't load compose"
 						error={configError}
 						onRetry={() => {

@@ -7,6 +7,7 @@ import {
 	CalendarFailureBlock,
 } from "./calendar-event-popup.js";
 import type { CalendarAttendee, RsvpState } from "./calendar-types.js";
+import { FailureAlert } from "./failure-alert.js";
 
 /** A contact the Guests field offers while the reader types. */
 export interface GuestSuggestion {
@@ -329,38 +330,13 @@ export function CalendarInvitationsNotSent({
 	if (missed.length === 0) return null;
 	const names = missed.join(", ");
 	return (
-		<div
-			role="alert"
-			className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] px-3 py-2 text-dense"
-		>
-			<p className="text-destructive">
-				Saved, but the {missed.length === 1 ? "invitation" : "invitations"} to{" "}
-				{names} didn't go out.
-			</p>
-			<button
-				type="button"
-				onClick={onRetry}
-				className="rounded-md border border-border bg-card px-3 py-1 font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-			>
-				Try again
-			</button>
-			<a
-				href={reportHref}
-				target="_blank"
-				rel="noreferrer"
-				className="font-medium text-primary hover:underline"
-			>
-				Report an issue
-			</a>
-			<button
-				type="button"
-				aria-label="Dismiss"
-				onClick={onDismiss}
-				className="ml-auto rounded-full p-1 text-muted-foreground hover:bg-card focus-visible:ring-2 focus-visible:ring-ring"
-			>
-				<X className="size-4" />
-			</button>
-		</div>
+		<FailureAlert
+			title={`Saved, but the ${missed.length === 1 ? "invitation" : "invitations"} to ${names} didn't go out.`}
+			onRetry={onRetry}
+			retryLabel="Try again"
+			reportHref={reportHref}
+			onDismiss={onDismiss}
+		/>
 	);
 }
 

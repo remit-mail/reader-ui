@@ -1,5 +1,11 @@
-import { Banner, Button, ConfirmAction } from "@remit/ui";
-import { Trash } from "@remit/ui/icons";
+import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
+	Button,
+	ConfirmAction,
+} from "@remit/ui";
+import { Trash, TriangleAlert } from "@remit/ui/icons";
 import type { ReactNode } from "react";
 import { deleteConfirmationCopy, formatNumber } from "../../lib/format";
 import type { FolderRoleRefusalReason } from "../ui/folder-role-refusal";
@@ -147,17 +153,16 @@ export function EmptyTrashBar({
 						)}
 					</div>
 					{refusal && (
-						<Banner tone="warning" variant="soft">
-							<div className="flex flex-col gap-2">
-								<p className="font-semibold text-foreground">
-									{refusal.headline}
-								</p>
-								<p className="text-dense">{refusal.body}</p>
-								<Button size="sm" className="self-start" onClick={onRepair}>
+						<Alert className="*:[svg]:text-warning">
+							<TriangleAlert aria-hidden="true" />
+							<AlertTitle>{refusal.headline}</AlertTitle>
+							<AlertDescription>
+								<div>{refusal.body}</div>
+								<Button size="sm" className="mt-2" onClick={onRepair}>
 									{refusal.actionLabel}
 								</Button>
-							</div>
-						</Banner>
+							</AlertDescription>
+						</Alert>
 					)}
 				</div>
 			</div>

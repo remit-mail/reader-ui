@@ -43,16 +43,6 @@ export {
 	type EnvelopeAddress,
 } from "./components/address-display.js";
 export { AddressTag, type AddressTagProps } from "./components/address-tag.js";
-export {
-	type AgendaDensity,
-	AgendaFlow,
-	type AgendaFlowProps,
-	type AgendaScrollTarget,
-} from "./components/agenda-flow.js";
-export {
-	NextUpCard,
-	type NextUpCardProps,
-} from "./components/agenda-panels.js";
 export { AppChrome, type AppChromeProps } from "./components/app-chrome.js";
 export {
 	AppPasswordHint,
@@ -125,12 +115,6 @@ export {
 	type AutoMovedBadgeProps,
 } from "./components/auto-moved-badge.js";
 export {
-	Banner,
-	type BannerProps,
-	type BannerTone,
-	type BannerVariant,
-} from "./components/banner.js";
-export {
 	BlockedReason,
 	type BlockedReasonProps,
 } from "./components/blocked-reason.js";
@@ -158,14 +142,6 @@ export {
 	CalendarEventSidebar,
 	type CalendarEventSidebarProps,
 } from "./components/calendar-event-sidebar.js";
-export {
-	CalendarFailureNote,
-	type CalendarFailureNoteProps,
-} from "./components/calendar-failure-note.js";
-export {
-	CalendarGrid,
-	type CalendarGridProps,
-} from "./components/calendar-grid.js";
 export {
 	type CalendarAnswer,
 	CalendarCancellationsSent,
@@ -208,10 +184,6 @@ export {
 	type QuickTaskFields,
 } from "./components/calendar-quick-create.js";
 export {
-	CalendarScreenToolbar,
-	type CalendarScreenToolbarProps,
-} from "./components/calendar-screen-toolbar.js";
-export {
 	CalendarSheet,
 	type CalendarSheetProps,
 } from "./components/calendar-sheet.js";
@@ -236,13 +208,6 @@ export {
 	type CalendarTaskPopupCardProps,
 } from "./components/calendar-task-popup.js";
 export {
-	CalendarTimeGrid,
-	type CalendarTimeGridProps,
-	describeRange,
-	type GridDraft,
-	type GridGesture,
-} from "./components/calendar-time-grid.js";
-export {
 	Segmented,
 	type SegmentedProps,
 	type SegmentOption,
@@ -252,7 +217,6 @@ export {
 	type CalendarAttendee,
 	type CalendarClash,
 	type CalendarColorId,
-	type CalendarDay,
 	type CalendarDescriptor,
 	type CalendarEventData,
 	type CalendarInvite,
@@ -272,9 +236,14 @@ export {
 	type ZoneOptions,
 } from "./components/calendar-types.js";
 export {
-	CalendarYear,
-	type CalendarYearProps,
-} from "./components/calendar-year.js";
+	CalendarView,
+	CalendarViewContent,
+	type CalendarViewProps,
+	CalendarViewToolbar,
+	type CalendarViewToolbarProps,
+	calendarChip,
+	DRAFT_CHIP,
+} from "./components/calendar-view.js";
 export {
 	type CheckAgainFailure,
 	type CheckAgainOutcome,
@@ -300,12 +269,21 @@ export {
 	type ParsedAddressInput,
 } from "./components/compose-address-field.js";
 export {
+	ComposeQuoteMissingAlert,
+	type ComposeQuoteMode,
+	ComposeSmtpAlert,
+	type ComposeSmtpAlertProps,
+	composeQuoteMissingMessage,
+	NO_QUOTABLE_BODY_FORWARD_MESSAGE,
+	NO_QUOTABLE_BODY_REPLY_MESSAGE,
+	SMTP_MISSING_MESSAGE,
+} from "./components/compose-alerts.js";
+export {
 	type ComposeAttachmentItem,
 	type ComposeAttachmentState,
 	ComposeAttachments,
 	type ComposeAttachmentsProps,
 } from "./components/compose-attachments.js";
-export { ComposeBodySkeleton } from "./components/compose-body-skeleton.js";
 export { ComposeFab, type ComposeFabProps } from "./components/compose-fab.js";
 export {
 	ComposeFormShell,
@@ -322,19 +300,6 @@ export {
 	type ComposeLanguageSettingProps,
 } from "./components/compose-language-setting.js";
 export {
-	ComposeQuoteMissingBanner,
-	type ComposeQuoteMissingBannerProps,
-	type ComposeQuoteMode,
-	composeQuoteMissingMessage,
-	NO_QUOTABLE_BODY_FORWARD_MESSAGE,
-	NO_QUOTABLE_BODY_REPLY_MESSAGE,
-} from "./components/compose-quote-missing-banner.js";
-export {
-	ComposeSmtpMissingBanner,
-	type ComposeSmtpMissingBannerProps,
-	SMTP_MISSING_MESSAGE,
-} from "./components/compose-smtp-missing-banner.js";
-export {
 	ComposeSubjectField,
 	type ComposeSubjectFieldProps,
 } from "./components/compose-subject-field.js";
@@ -342,15 +307,6 @@ export {
 	ConfirmPrompt,
 	type ConfirmPromptProps,
 } from "./components/confirm-prompt.js";
-export { EmptyState } from "./components/EmptyState.js";
-export {
-	ErrorBanner,
-	type ErrorBannerAction,
-	type ErrorBannerEntry,
-	type ErrorBannerSeverity,
-} from "./components/ErrorBanner.js";
-export { ErrorBannerStack } from "./components/ErrorBannerStack.js";
-export { ErrorState, formatErrorMessage } from "./components/ErrorState.js";
 export type {
 	AuthorDeclarations,
 	EmailFrameVariant,
@@ -375,9 +331,9 @@ export {
 	type ZoneSettlement,
 } from "./components/event-suggestion-card.js";
 export {
-	FailureBanner,
-	type FailureBannerProps,
-} from "./components/failure-banner.js";
+	FailureAlert,
+	type FailureAlertProps,
+} from "./components/failure-alert.js";
 export {
 	FieldLabel,
 	type FieldLabelProps,
@@ -586,7 +542,6 @@ export {
 	messageSettlementCopy,
 	type RowSettlement,
 } from "./components/message-settlement.js";
-export { MiniMonth, type MiniMonthProps } from "./components/mini-month.js";
 export {
 	type MobileMessageAction,
 	MobileMessageActionBar,
@@ -617,6 +572,7 @@ export {
 	type NewFolderFormLabels,
 	type NewFolderFormProps,
 } from "./components/new-folder-form.js";
+export { NoThreadSelected } from "./components/no-thread-selected.js";
 export { OutboxRow, type OutboxRowProps } from "./components/outbox-row.js";
 export {
 	type OutboxStatus,
@@ -629,6 +585,13 @@ export {
 	type OverflowMenuItem,
 	type OverflowMenuProps,
 } from "./components/overflow-menu.js";
+export {
+	PageBanner,
+	type PageBannerAction,
+	type PageBannerEntry,
+	type PageBannerProps,
+	type PageBannerSeverity,
+} from "./components/page-banner.js";
 export { PaneHeader, type PaneHeaderProps } from "./components/pane-header.js";
 export {
 	PasswordInput,
@@ -668,10 +631,6 @@ export {
 	ExpandedMessage,
 	ReadingPane,
 } from "./components/reading-pane.js";
-export {
-	ReadingPaneEmpty,
-	type ReadingPaneEmptyProps,
-} from "./components/reading-pane-empty.js";
 export {
 	RecurrenceScopePrompt,
 	type RecurrenceScopePromptProps,
@@ -955,7 +914,14 @@ export {
 	type SyncWarningSectionProps,
 } from "./components/sync-warning-section.js";
 export { TouchListBody } from "./components/touch-list.js";
+export {
+	Alert,
+	AlertAction,
+	AlertDescription,
+	AlertTitle,
+} from "./components/ui/alert.js";
 export { Button, buttonVariants } from "./components/ui/button.js";
+export { Calendar } from "./components/ui/calendar.js";
 export {
 	Card,
 	CardContent,
@@ -973,12 +939,21 @@ export {
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 } from "./components/ui/dropdown-menu.js";
+export {
+	Empty,
+	EmptyContent,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
+} from "./components/ui/empty.js";
 export { Kbd } from "./components/ui/kbd.js";
 export {
 	Popover,
 	PopoverContent,
 	PopoverTrigger,
 } from "./components/ui/popover.js";
+export { Skeleton } from "./components/ui/skeleton.js";
 export {
 	CheckRow,
 	type CheckRowProps,
@@ -999,16 +974,10 @@ export {
 	sanitizeQuotedHtml,
 } from "./lib/adopted-html.js";
 export {
-	type AgendaRow,
 	addDays,
 	type BusySpan,
-	buildAgendaRows,
-	buildCalendarDay,
-	busyMinutesOf,
-	busySpansOn,
 	type ClashOptions,
 	clashesWith,
-	conflictsOf,
 	DAY_END_MINUTE,
 	DAY_START_MINUTE,
 	datesBetween,
@@ -1016,24 +985,12 @@ export {
 	FREE_MINUTES,
 	type FreeStretch,
 	formatMinute,
-	formatRunLabel,
-	formatShortDay,
 	formatSpan,
 	freeStretchesFromSpans,
-	freeStretchesOn,
-	groupOverlapping,
-	isClearDay,
-	isEmptyDay,
 	lastDayOf,
 	mergeBusySpans,
-	minuteOfDay,
-	monthLabel,
-	type NextUp,
-	readNextUp,
 	type WallSpan,
 	wallSpanOn,
-	weekdayLongLabel,
-	weekdayShortLabel,
 } from "./lib/agenda-time.js";
 export {
 	DEFAULT_ATTACHMENT_FILENAME,
@@ -1044,30 +1001,18 @@ export {
 	type CalendarColorClasses,
 	calendarColorClasses,
 } from "./lib/calendar-color.js";
+export type { CalendarDraft } from "./lib/calendar-entries.js";
 export {
 	type CalendarEventShell,
 	calendarEventBodyClasses,
 } from "./lib/calendar-event-shell.js";
+export { calendarLocale } from "./lib/calendar-locale.js";
 export {
-	calendarRangeTitle,
+	AGENDA_DAYS,
 	datesFrom,
 	weekStart,
 } from "./lib/calendar-range.js";
-export {
-	allDayRange,
-	CLICK_THRESHOLD_PX,
-	clickRange,
-	clockAt,
-	DRAFT_MINUTES,
-	isDraggedSelection,
-	minutesOf,
-	pointPick,
-	rangeMinutes,
-	rangePick,
-	SNAP_MINUTES,
-	slotRange,
-	timedRange,
-} from "./lib/calendar-slot-pick.js";
+export { clickRange, heldRange } from "./lib/calendar-slot-pick.js";
 export {
 	buildCidResolver,
 	type CidResolvableBodyPart,
@@ -1101,6 +1046,7 @@ export {
 	sanitizeInlineStyle,
 	sanitizeStyleElementCss,
 } from "./lib/email-sanitizer.js";
+export { formatErrorMessage } from "./lib/error-message.js";
 export { addMinutesToClock } from "./lib/event-phrase.js";
 export {
 	collapseFolderTree,
@@ -1122,7 +1068,6 @@ export {
 	isFocusable,
 	isSelectable,
 } from "./lib/folder-tree-focus.js";
-export { type GridSlot, initialFocus } from "./lib/grid-keyboard.js";
 export {
 	type GuestEntry,
 	invalidGuest,
@@ -1164,7 +1109,6 @@ export {
 	DESKTOP_MIN_WIDTH,
 } from "./lib/layout-breakpoints.js";
 export { mergeProps } from "./lib/merge-props.js";
-export { miniMonthWeeks, shiftMonth } from "./lib/mini-month.js";
 export {
 	type OverlayAnswers,
 	type OverlayScopeOptions,
@@ -1228,7 +1172,6 @@ export {
 	type SuggestKeyState,
 	suggestKeyAction,
 } from "./lib/suggest-keys.js";
-export { zonedMoment } from "./lib/time-grid-layout.js";
 export { type ListCursor, useListCursor } from "./lib/use-list-cursor.js";
 export {
 	type ListKeyboard,
