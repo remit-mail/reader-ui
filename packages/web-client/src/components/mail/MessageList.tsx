@@ -40,7 +40,6 @@ import {
 	type BulkActionKind,
 	bulkActionCompletionText,
 	bulkActionProgressLabel,
-	bulkActionProgressTone,
 	runEndingBanner,
 } from "../../lib/bulk-action-copy";
 import type { BulkRunOutcome } from "../../lib/bulk-actions";
@@ -1165,7 +1164,6 @@ export const MessageList = ({
 		? {
 				value: escalation.progress?.done ?? 0,
 				max: escalation.progress?.total ?? selectionCount,
-				tone: bulkActionProgressTone(escalation.runningAction.kind),
 			}
 		: undefined;
 

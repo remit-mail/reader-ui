@@ -72,7 +72,6 @@ function Demo() {
 		<div className="relative h-full overflow-hidden bg-card">
 			{!open && (
 				<Button
-					variant="primary"
 					onClick={() => setOpen(true)}
 					className="absolute inset-x-0 bottom-0 m-3 h-11 font-semibold"
 				>

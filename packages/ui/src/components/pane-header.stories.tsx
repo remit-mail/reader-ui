@@ -1,8 +1,8 @@
 import type { Decorator, Meta, StoryObj } from "@storybook/react";
 import { expect, within } from "storybook/test";
 import { ArrowLeft, Menu } from "../icons.js";
-import { Button } from "./button.js";
 import { PaneHeader } from "./pane-header.js";
+import { Button } from "./ui/button.js";
 
 const listPaneFrame: Decorator = (Story) => (
 	<div
@@ -35,12 +35,9 @@ export const Title: Story = {
 export const WithMenuAndCount: Story = {
 	args: {
 		leading: (
-			<Button
-				variant="ghost"
-				size="sm"
-				aria-label="Menu"
-				icon={<Menu className="size-4" />}
-			/>
+			<Button variant="ghost" size="icon-sm" aria-label="Menu">
+				<Menu />
+			</Button>
 		),
 		children: <span className="shrink-0 text-xs text-faint">3 messages</span>,
 	},
@@ -50,11 +47,8 @@ export const BackOnly: Story = {
 	args: {
 		title: undefined,
 		leading: (
-			<Button
-				variant="ghost"
-				size="sm"
-				icon={<ArrowLeft className="size-3.5" />}
-			>
+			<Button variant="ghost" size="sm">
+				<ArrowLeft />
 				Back to Inbox
 			</Button>
 		),

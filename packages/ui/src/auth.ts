@@ -5,13 +5,7 @@ export {
 	type BannerTone,
 	type BannerVariant,
 } from "./components/banner.js";
-export {
-	Button,
-	ButtonLink,
-	type ButtonLinkProps,
-	type ButtonProps,
-} from "./components/button.js";
-export { Card, type CardProps } from "./components/card.js";
+export { ButtonLink, type ButtonLinkProps } from "./components/button-link.js";
 export { Checkbox, type CheckboxProps } from "./components/checkbox.js";
 export { Dialog, type DialogProps } from "./components/dialog.js";
 export {
@@ -27,3 +21,5 @@ export {
 	PasswordInput,
 	type PasswordInputProps,
 } from "./components/password-input.js";
+export { Button } from "./components/ui/button.js";
+export { Card } from "./components/ui/card.js";

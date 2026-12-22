@@ -1,6 +1,6 @@
 import { Copy, ExternalLink } from "../icons.js";
-import { Button, ButtonLink } from "./button.js";
 import { Dialog } from "./dialog.js";
+import { Button, buttonVariants } from "./ui/button.js";
 
 export interface MessageReportDialogProps {
 	report: string | null;
@@ -46,22 +46,19 @@ export function MessageReportDialog({
 					<Button variant="ghost" size="sm" onClick={onClose}>
 						Cancel
 					</Button>
-					<Button
-						variant="secondary"
-						size="sm"
-						icon={<Copy className="size-3.5" />}
-						onClick={() => onCopy(report)}
-					>
+					<Button variant="secondary" size="sm" onClick={() => onCopy(report)}>
+						<Copy />
 						Copy report
 					</Button>
-					<ButtonLink
-						external
-						size="sm"
+					<a
 						href={issueUrl}
-						icon={<ExternalLink className="size-3.5" />}
+						target="_blank"
+						rel="noopener noreferrer"
+						className={buttonVariants({ size: "sm" })}
 					>
+						<ExternalLink />
 						Open on GitHub
-					</ButtonLink>
+					</a>
 				</footer>
 			</div>
 		</Dialog>

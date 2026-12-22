@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Inbox } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Kbd } from "./kbd.js";
+import { Kbd } from "./ui/kbd.js";
 
 export interface ReadingPaneEmptyProps {
 	/** Headline. */

@@ -1,10 +1,10 @@
 import { Bug } from "../icons.js";
-import { Badge } from "./badge.js";
-import { Button } from "./button.js";
+import { Badge } from "./reui/badge.js";
 import {
 	type SyncWarningEntry,
 	syncWarningSummary,
 } from "./sync-warning-report.js";
+import { Button } from "./ui/button.js";
 
 export interface SyncWarningRowProps {
 	entry: SyncWarningEntry;
@@ -27,7 +27,7 @@ export function SyncWarningRow({ entry, onReport }: SyncWarningRowProps) {
 					{syncWarningSummary(entry)}
 				</p>
 				<p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-faint">
-					<Badge tone={gaveUp ? "danger" : "warning"}>
+					<Badge variant={gaveUp ? "destructive-light" : "warning-light"}>
 						{gaveUp ? "Gave up" : "Retrying"}
 					</Badge>
 					<span className="truncate">{entry.folderLabel}</span>
@@ -43,9 +43,9 @@ export function SyncWarningRow({ entry, onReport }: SyncWarningRowProps) {
 				variant="secondary"
 				size="sm"
 				className="shrink-0"
-				icon={<Bug className="size-3.5" />}
 				onClick={() => onReport(entry)}
 			>
+				<Bug />
 				Cut a bug
 			</Button>
 		</li>

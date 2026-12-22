@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CircleCheck, CircleQuestionMark, ShieldCheck } from "../icons.js";
 import { Banner } from "./banner.js";
 import { BottomSheet } from "./bottom-sheet.js";
-import { Button } from "./button.js";
 import { type FolderTreeNode, FolderTreePicker } from "./folder-tree-picker.js";
 import type { RescueCandidate } from "./rescue-candidate-row.js";
 import {
@@ -10,6 +9,7 @@ import {
 	type RescueSenderGroup,
 	RescueSenderGroupRow,
 } from "./rescue-sender-group.js";
+import { Button } from "./ui/button.js";
 
 type Step = "review" | "destination" | "done";
 
@@ -93,10 +93,10 @@ function ReviewStep({
 					<Button
 						variant="ghost"
 						size="sm"
-						icon={<CircleQuestionMark className="size-3.5" />}
 						onClick={() => setShowWhy((v) => !v)}
 						className="-mr-1.5 -mt-0.5"
 					>
+						<CircleQuestionMark />
 						Why these?
 					</Button>
 				</div>
@@ -138,11 +138,7 @@ function ReviewStep({
 			</div>
 
 			<div className="space-y-2 border-t border-border bg-card px-3 py-3">
-				<Button
-					variant="primary"
-					onClick={onContinue}
-					className="h-11 w-full font-semibold"
-				>
+				<Button onClick={onContinue} className="h-11 w-full font-semibold">
 					{`Continue with ${count} ${plural(count)}`}
 				</Button>
 				<Button variant="ghost" onClick={onCancel} className="h-11 w-full">
@@ -219,11 +215,7 @@ function DestinationStep({
 				<p className="text-xs text-faint">
 					{rescueMoveConsequence(count, folderLabel(folders, destination))}
 				</p>
-				<Button
-					variant="primary"
-					onClick={onMove}
-					className="h-11 w-full font-semibold"
-				>
+				<Button onClick={onMove} className="h-11 w-full font-semibold">
 					{`Move ${count} out of Spam`}
 				</Button>
 				<Button variant="ghost" onClick={onBack} className="h-11 w-full">
@@ -255,11 +247,7 @@ function DoneStep({
 				</p>
 			</div>
 			<div className="border-t border-border bg-card px-3 py-3">
-				<Button
-					variant="primary"
-					onClick={onClose}
-					className="h-11 w-full font-semibold"
-				>
+				<Button onClick={onClose} className="h-11 w-full font-semibold">
 					Done
 				</Button>
 			</div>

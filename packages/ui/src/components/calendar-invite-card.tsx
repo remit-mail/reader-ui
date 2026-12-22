@@ -12,7 +12,6 @@ import {
 import { calendarColorClasses } from "../lib/calendar-color.js";
 import { cn } from "../lib/cn.js";
 import { RsvpBadge } from "./attendee-row.js";
-import { Button } from "./button.js";
 import { CalendarClashStrip } from "./calendar-clash-strip.js";
 import { CalendarFailureNote } from "./calendar-failure-note.js";
 import { CalendarParseBadge } from "./calendar-parse-badge.js";
@@ -22,6 +21,7 @@ import type {
 	CalendarInvite,
 	RsvpState,
 } from "./calendar-types.js";
+import { Button } from "./ui/button.js";
 
 /**
  * The invitation, rendered as the thing it is instead of an attachment nobody
@@ -190,7 +190,7 @@ export function CalendarInviteCard({
 						{onOpenNewer && (
 							<Button
 								variant="secondary"
-								size={touch ? "md" : "sm"}
+								size={touch ? "default" : "sm"}
 								onClick={onOpenNewer}
 								className={cn("mt-2", touch && "min-h-11")}
 							>
@@ -215,19 +215,18 @@ export function CalendarInviteCard({
 						{onRemove && (
 							<div className={cn("mt-2 flex gap-2", touch && "flex-wrap")}>
 								<Button
-									variant="primary"
-									size={touch ? "md" : "sm"}
-									icon={<Trash className="size-3.5" />}
+									size={touch ? "default" : "sm"}
 									onClick={onRemove}
 									disabled={busy || addBlocked !== undefined}
 									className={cn(touch && "min-h-11 flex-1")}
 								>
+									<Trash />
 									Remove from calendar
 								</Button>
 								{onReopen && (
 									<Button
 										variant="secondary"
-										size={touch ? "md" : "sm"}
+										size={touch ? "default" : "sm"}
 										onClick={onReopen}
 										disabled={busy}
 										className={cn(touch && "min-h-11 flex-1")}
@@ -265,19 +264,18 @@ export function CalendarInviteCard({
 					<div className="flex flex-col gap-2 border-t border-border pt-3">
 						<div className={cn("flex gap-2", touch && "flex-wrap")}>
 							<Button
-								variant="primary"
-								size={touch ? "md" : "sm"}
-								icon={<Calendar className="size-3.5" />}
+								size={touch ? "default" : "sm"}
 								onClick={onAdd}
 								disabled={busy || addBlocked !== undefined}
 								className={cn(touch && "min-h-11 flex-1")}
 							>
+								<Calendar />
 								Add to calendar
 							</Button>
 							{onTentative && (
 								<Button
 									variant="secondary"
-									size={touch ? "md" : "sm"}
+									size={touch ? "default" : "sm"}
 									onClick={onTentative}
 									disabled={busy || addBlocked !== undefined}
 									className={cn(touch && "min-h-11 flex-1")}
@@ -287,18 +285,18 @@ export function CalendarInviteCard({
 							)}
 							<Button
 								variant="secondary"
-								size={touch ? "md" : "sm"}
-								icon={<X className="size-3.5" />}
+								size={touch ? "default" : "sm"}
 								onClick={onDecline}
 								disabled={busy}
 								className={cn(touch && "min-h-11 flex-1")}
 							>
+								<X />
 								Decline
 							</Button>
 						</div>
 						<Button
 							variant="ghost"
-							size={touch ? "md" : "sm"}
+							size={touch ? "default" : "sm"}
 							onClick={onOfferOtherTimes}
 							className={cn("self-start", touch && "min-h-11 w-full")}
 						>
@@ -307,12 +305,12 @@ export function CalendarInviteCard({
 						{mute && (
 							<Button
 								variant="ghost"
-								size={touch ? "md" : "sm"}
-								icon={<BellOff className="size-3.5" />}
+								size={touch ? "default" : "sm"}
 								onClick={mute.onMute}
 								disabled={busy}
 								className={cn("self-start", touch && "min-h-11 w-full")}
 							>
+								<BellOff />
 								{`Stop offering invitations from ${mute.sender}`}
 							</Button>
 						)}
@@ -331,7 +329,7 @@ export function CalendarInviteCard({
 							{onReopen && (
 								<Button
 									variant="ghost"
-									size={touch ? "md" : "sm"}
+									size={touch ? "default" : "sm"}
 									onClick={onReopen}
 									disabled={busy}
 									className={touch ? "min-h-11" : ""}
@@ -342,7 +340,7 @@ export function CalendarInviteCard({
 							{rsvp === "declined" && (
 								<Button
 									variant="secondary"
-									size={touch ? "md" : "sm"}
+									size={touch ? "default" : "sm"}
 									onClick={onOfferOtherTimes}
 									className={touch ? "min-h-11" : ""}
 								>

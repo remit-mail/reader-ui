@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import { Banner } from "./banner.js";
-import { Button } from "./button.js";
+import { Button } from "./ui/button.js";
 
 export interface FailureBannerProps {
 	title: string;

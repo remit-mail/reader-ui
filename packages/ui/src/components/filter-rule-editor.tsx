@@ -1,6 +1,5 @@
 import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { type FolderTreeNode, folderPathSegments } from "../lib/folder-tree.js";
-import { Button } from "./button.js";
 import {
 	AddChipButton,
 	ClauseChip,
@@ -26,6 +25,7 @@ import { LabelChip } from "./label-chip.js";
 import { SegmentedControl } from "./segmented-control.js";
 import { Select } from "./select.js";
 import type { Suggestion } from "./suggest-list.js";
+import { Button } from "./ui/button.js";
 
 export interface ClauseEditState {
 	mode: "add" | "edit";
@@ -246,7 +246,6 @@ function MoveDestinationField({
 			</div>
 			{pending ? (
 				<Button
-					variant="primary"
 					onClick={() => {
 						onChangeMove?.(pending.id);
 						close();
@@ -391,7 +390,6 @@ function LabelDestinationField({
 					)}
 					<div className="flex gap-2">
 						<Button
-							variant="primary"
 							size="sm"
 							onClick={submit}
 							disabled={pending || name.trim() === ""}
@@ -587,7 +585,6 @@ export function FilterRuleEditor({
 					</p>
 				)}
 				<Button
-					variant="primary"
 					onClick={onCommit}
 					disabled={blockedReason !== undefined}
 					className="w-full"

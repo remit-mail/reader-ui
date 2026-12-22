@@ -51,7 +51,7 @@ export const Escalated: Story = {
 
 /**
  * A bulk delete in progress reports a running total via `statusLabel` and a
- * determinate `ProgressBar`; the delete button shows its busy spinner (never
+ * determinate progress bar; the delete button shows its busy spinner (never
  * disables) and the overflow verbs drop out — nothing here can act mid-delete.
  * Stop rides on the notice, the way it does while counting: the run outlives
  * the wizard's run screen, so the bar has to be able to end it too.

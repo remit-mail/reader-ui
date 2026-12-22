@@ -1,12 +1,12 @@
 import { Bug } from "../icons.js";
 import { folderLeaf } from "../lib/folder-tree.js";
-import { Badge } from "./badge.js";
-import { Button } from "./button.js";
 import { canonicalRoleLabel } from "./folder-role.js";
 import {
 	type QuarantineEntry,
 	quarantineSummary,
 } from "./quarantine-report.js";
+import { Badge } from "./reui/badge.js";
+import { Button } from "./ui/button.js";
 
 export interface QuarantineEntryRowProps {
 	entry: QuarantineEntry;
@@ -43,7 +43,7 @@ export function QuarantineEntryRow({
 				</p>
 				<p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-faint">
 					{entry.mailboxRole && (
-						<Badge tone="warning">
+						<Badge variant="warning-light">
 							{canonicalRoleLabel(entry.mailboxRole)}
 						</Badge>
 					)}
@@ -66,9 +66,9 @@ export function QuarantineEntryRow({
 				variant="secondary"
 				size="sm"
 				className="shrink-0"
-				icon={<Bug className="size-3.5" />}
 				onClick={() => onCutBug(entry)}
 			>
+				<Bug />
 				Cut a bug
 			</Button>
 		</li>

@@ -108,7 +108,6 @@ function NewLabel({ accountId }: { accountId: string }) {
 					</Select>
 				</div>
 				<Button
-					variant="primary"
 					onClick={handleCreate}
 					disabled={isPending || name.trim() === ""}
 				>

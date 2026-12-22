@@ -43,18 +43,12 @@ export function ResetLinkDialog({
 					person. It works once, for 24 hours.
 				</p>
 				<div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-					<Button
-						variant="primary"
-						size="sm"
-						icon={
-							copied ? (
-								<Check className="size-3.5" />
-							) : (
-								<Copy className="size-3.5" />
-							)
-						}
-						onClick={copy}
-					>
+					<Button size="sm" onClick={copy}>
+						{copied ? (
+							<Check className="size-3.5" />
+						) : (
+							<Copy className="size-3.5" />
+						)}
 						{copied ? "Copied" : "Copy"}
 					</Button>
 					<input

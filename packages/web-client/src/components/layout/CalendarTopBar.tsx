@@ -12,12 +12,13 @@ export function CalendarTopBar() {
 				<>
 					<Button
 						variant="ghost"
-						size="sm"
-						icon={<Settings className="size-4" />}
+						size="icon-sm"
 						title="Settings"
 						aria-label="Settings"
 						onClick={() => goToSection("accounts")}
-					/>
+					>
+						<Settings />
+					</Button>
 					<AccountMenu />
 				</>
 			}

@@ -216,7 +216,11 @@ export function CollectionList({
 			new Map(
 				[...accountTags(feeding)].map(([accountId, tag]) => [
 					accountId,
-					<Badge key={accountId} className="max-w-28 shrink-0">
+					<Badge
+						variant="secondary"
+						key={accountId}
+						className="max-w-28 shrink-0"
+					>
 						<span className="truncate">{tag}</span>
 					</Badge>,
 				]),
