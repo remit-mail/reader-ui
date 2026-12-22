@@ -78,6 +78,9 @@ const types: Record<string, string> = {
 let serving = dist;
 let failInstall = false;
 let namesBuild = false;
+// A request that reaches the old worker as it stops restarts it. Chrome then
+// waits five minutes before it lets the new worker take over.
+const takeover = { timeout: 330_000 };
 const buildOf = () =>
 	serving === dist ? "consumer-pwa-v1" : "consumer-pwa-v2";
 let inboxProbe = true;
@@ -864,6 +867,8 @@ try {
 	await first.evaluate(() => window.dispatchEvent(new Event("online")));
 	await first.waitForFunction(
 		() => window.pwaTest?.version === "consumer-pwa-v2",
+		null,
+		takeover,
 	);
 	namesBuild = false;
 	assert.equal(reloadsFirst, 1);
@@ -1029,6 +1034,8 @@ try {
 	// The restored tab lets the worker take over and keeps its own document.
 	await restored.waitForFunction(
 		async () => !(await navigator.serviceWorker.getRegistration())?.waiting,
+		null,
+		takeover,
 	);
 	await restored.waitForTimeout(6000);
 	assert.equal(

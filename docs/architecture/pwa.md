@@ -37,19 +37,31 @@ not an installation failure.
 
 # Update and U2 contracts
 
-The waiting worker asks every window client, including uncontrolled clients,
-for permission before activation. An unresponsive tab vetoes the update. Each
-tab blocks while a composer is open or a React Query mutation is pending. Draft
-saves also own blockers from scheduling through queueing and settlement, even
-after the composer closes. Safe
-tabs hold user input while voting; a veto releases them. A second vote checks
-for late writes and pins the hold through activation. Membership is checked
-again after that vote. An accepted activation claims clients; each tab checks
-its own draft/write barrier before reloading once, including arrivals during
-takeover. The chunk error
-handler requests a worker update through this same coordinator. A successful
-fresh network config response compares `buildCommit` to the bundle SHA and
-requests `registration.update()` on mismatch. Config requests bypass HTTP cache;
+The new worker takes over without asking the tabs, and each tab reloads itself
+once its own work is safe. A tab that has unsaved work or is suspended keeps
+its document and holds back no other tab. No vote can replace this: an open
+mail is an `about:srcdoc` frame of the app's origin, which `matchAll()` returns
+as a client and which never answers.
+
+A tab blocks its own reload while a composer, a calendar draft, a wizard or a
+filter editor is open, while a field holds text the user typed, and while a
+React Query mutation, a bulk run or a folder delete is going. Text the address
+holds, such as a search, does not count. Draft saves also own blockers from
+scheduling through queueing and settlement, even after the composer closes. A
+surface that keeps writing outside its fields calls `useHoldUpdates()`.
+
+The browser switches workers once the old one has no request open, which a
+background refresh can delay. Chrome waits at most five minutes. The tabs stay
+usable meanwhile, and a page that loads then still gets the old build.
+
+A host names its build in an `X-Remit-Build` header on every API answer, with
+the value it passes to the preset as `commit`. The client compares it with its
+own build, so an open tab learns about a release from the requests it already
+makes. Without the header the client reads `buildCommit` from a successful
+config response, which an open tab rarely asks for. The client requests
+`registration.update()` once for each new build it sees, and again when the user
+returns to a tab that is still behind. The chunk error handler requests a worker
+update through the same coordinator. Config requests bypass HTTP cache;
 a stored reading never participates in that comparison. The controlling
 worker reports its shell version so a stale document can recover safely even
 when updating the already-current worker creates no waiting worker. Persisted
@@ -77,9 +89,9 @@ against the packed build. Firefox checks installation, a rejected installation
 with a usable app and one warning, and the unified inbox's one list and one count
 request across controller changes. Chromium checks offline shell navigation and
 lazy chunk downloads,
-private endpoint exclusion, and a two-tab deployment with an unsaved draft,
-followed by one reload per tab. Unit tests cover vetoes, suspended/new tabs,
-navigation exclusions and version mismatch requests.
+private endpoint exclusion, and a deployment to three tabs: one with a mail
+open, one with an unsaved draft and one suspended with typed text. Unit tests
+cover typed text, navigation exclusions and version mismatch requests.
 
 Merge only after `ci` passes. Tag that main commit with `ui-v*` to run Publish;
 its content-hash gate publishes changed packages and the matching exact ui
