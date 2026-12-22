@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight, ShieldCheck } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Checkbox } from "./checkbox.js";
 import {
 	type RescueCandidate,
 	RescueCandidateRow,
@@ -9,6 +8,7 @@ import {
 import { Badge } from "./reui/badge.js";
 import { SenderAvatar } from "./sender-avatar.js";
 import { SenderTrustIndicator } from "./sender-trust-indicator.js";
+import { Checkbox } from "./ui/checkbox.js";
 
 /** Every suspected-safe message from one sender, as one reviewable unit. */
 export interface RescueSenderGroup {
@@ -115,7 +115,7 @@ export function RescueSenderGroupRow({
 					className="mt-0.5"
 					checked={state === "all"}
 					indeterminate={state === "some"}
-					onChange={() => onToggleGroup(group, state !== "all")}
+					onCheckedChange={() => onToggleGroup(group, state !== "all")}
 					aria-label={`${state === "all" ? "Deselect" : "Select"} all ${count} ${plural(count)} from ${group.senderName}`}
 				/>
 

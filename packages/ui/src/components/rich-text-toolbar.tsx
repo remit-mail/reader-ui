@@ -17,6 +17,7 @@ import {
 } from "lexical";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bold, Italic, Link, Quote, Redo2, Undo2 } from "../icons.js";
+import { Input } from "./ui/input.js";
 
 const ToolbarButton = ({
 	isActive,
@@ -220,13 +221,13 @@ export const RichTextToolbar = ({ trailing }: RichTextToolbarProps) => {
 			</div>
 			{linkDraft !== null && (
 				<div className="flex items-center gap-2 border-t border-border px-3 py-1.5">
-					<input
+					<Input
 						ref={linkInput}
 						type="url"
 						value={linkDraft}
 						aria-label="Link address"
 						placeholder="https://example.com"
-						className="min-w-0 flex-1 bg-transparent text-dense text-foreground outline-none placeholder:text-faint"
+						className="flex-1"
 						onChange={(e) => setLinkDraft(e.target.value)}
 						onKeyDown={(e) => {
 							if (e.key === "Enter") {

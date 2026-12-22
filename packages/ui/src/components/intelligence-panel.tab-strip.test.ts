@@ -78,15 +78,11 @@ function mount(props: {
 }
 
 function pickTab(label: string) {
-	const segment = Array.from(container.querySelectorAll("label")).find(
-		(candidate) => candidate.textContent?.includes(label),
-	);
-	assert.ok(segment, `no segment reading ${label}`);
-	const radio = segment.querySelector("input");
-	assert.ok(radio, "the segment carries no radio to press");
-	act(() => {
-		radio.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-	});
+	const tab = Array.from(
+		container.querySelectorAll<HTMLElement>('[role="tab"]'),
+	).find((candidate) => candidate.textContent?.includes(label));
+	assert.ok(tab, `no tab reading ${label}`);
+	act(() => tab.click());
 }
 
 function showingCalendar(): boolean {
@@ -125,34 +121,5 @@ describe("the tab strip", () => {
 			false,
 			"a controlled panel moves only when its host says so",
 		);
-	});
-});
-
-describe("two panels on one page", () => {
-	it("group their radios apart, so answering one never clears the other", () => {
-		const second = document.createElement("div");
-		document.body.appendChild(second);
-		const secondRoot = createRoot(second);
-		mount({});
-		act(() => {
-			secondRoot.render(
-				createElement(IntelligencePanel, {
-					data: sender,
-					calendar: { data: inviteWithClash, actions: inertCalendar },
-				}),
-			);
-		});
-
-		const names = [container, second].map((host) =>
-			host.querySelector("input")?.getAttribute("name"),
-		);
-
-		assert.ok(names[0]);
-		assert.notEqual(names[0], names[1]);
-
-		act(() => {
-			secondRoot.unmount();
-		});
-		second.remove();
 	});
 });

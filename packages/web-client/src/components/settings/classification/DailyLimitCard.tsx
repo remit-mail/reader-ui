@@ -71,7 +71,6 @@ export function DailyLimitCard({
 				<Input
 					id={inputId}
 					ref={inputRef}
-					className="h-11"
 					inputMode="numeric"
 					value={value}
 					autoComplete="off"

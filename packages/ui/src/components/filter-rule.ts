@@ -8,7 +8,7 @@
  */
 
 import type { FolderTreeNode } from "../lib/folder-tree.js";
-import type { Suggestion } from "./suggest-list.js";
+import type { Suggestion } from "./suggest-combobox.js";
 
 /**
  * The clause fields (RFC 038 D2). `From`, `Subject`, `HasWords` ship now;

@@ -6,7 +6,7 @@
  * getThemePreference) so the same preference that boots from theme.ts
  * is the one the picker shows and changes.
  */
-import { SegmentedControl } from "@remit/ui";
+import { Tabs, TabsList, TabsTrigger } from "@remit/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { SettingsPage } from "../../components/settings/SettingsPage";
@@ -66,16 +66,12 @@ function AppearanceSettings() {
 				{/* Density */}
 				<div className="space-y-2">
 					<p className="text-dense font-medium text-foreground">Density</p>
-					<SegmentedControl
-						name="density"
-						aria-label="Density"
-						value={density}
-						onChange={handleDensity}
-						options={[
-							{ value: "comfortable", label: "Comfortable" },
-							{ value: "compact", label: "Compact" },
-						]}
-					/>
+					<Tabs value={density} onValueChange={handleDensity}>
+						<TabsList aria-label="Density">
+							<TabsTrigger value="comfortable">Comfortable</TabsTrigger>
+							<TabsTrigger value="compact">Compact</TabsTrigger>
+						</TabsList>
+					</Tabs>
 					<p className="text-xs text-faint">
 						Controls the spacing of message rows in the mail list.
 					</p>
@@ -84,17 +80,13 @@ function AppearanceSettings() {
 				{/* Theme */}
 				<div className="space-y-2">
 					<p className="text-dense font-medium text-foreground">Theme</p>
-					<SegmentedControl
-						name="theme"
-						aria-label="Theme"
-						value={theme}
-						onChange={handleTheme}
-						options={[
-							{ value: "system", label: "System" },
-							{ value: "light", label: "Light" },
-							{ value: "dark", label: "Dark" },
-						]}
-					/>
+					<Tabs value={theme} onValueChange={handleTheme}>
+						<TabsList aria-label="Theme">
+							<TabsTrigger value="system">System</TabsTrigger>
+							<TabsTrigger value="light">Light</TabsTrigger>
+							<TabsTrigger value="dark">Dark</TabsTrigger>
+						</TabsList>
+					</Tabs>
 					<p className="text-xs text-faint">
 						Applies immediately. System default follows your OS preference.
 					</p>

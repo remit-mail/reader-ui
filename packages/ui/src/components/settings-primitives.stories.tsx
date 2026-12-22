@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { Inbox, Palette, Tag } from "../icons.js";
-import { SegmentedControl } from "./segmented-control.js";
 import { SenderGroupSwitch } from "./sender-group-switch.js";
 import { SettingsLayout } from "./settings-screen.js";
 
@@ -71,38 +70,6 @@ export const LayoutPhone: Story = {
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 		await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent(
 			"Appearance",
-		);
-	},
-};
-
-export const SegmentedControls: Story = {
-	render: () => {
-		const [density, setDensity] = useState("comfortable");
-		const [theme, setTheme] = useState("system");
-		return (
-			<div className="flex flex-col gap-6 p-8">
-				<SegmentedControl
-					name="density"
-					aria-label="Density"
-					value={density}
-					onChange={setDensity}
-					options={[
-						{ value: "comfortable", label: "Comfortable" },
-						{ value: "compact", label: "Compact" },
-					]}
-				/>
-				<SegmentedControl
-					name="theme"
-					aria-label="Theme"
-					value={theme}
-					onChange={setTheme}
-					options={[
-						{ value: "system", label: "System" },
-						{ value: "light", label: "Light" },
-						{ value: "dark", label: "Dark" },
-					]}
-				/>
-			</div>
 		);
 	},
 };

@@ -1,7 +1,8 @@
-import { Input } from "./input.js";
 import { McpErrorNotice } from "./mcp-error-notice.js";
 import { McpPage, type McpPageError } from "./mcp-page.js";
 import { Button } from "./ui/button.js";
+import { Field, FieldLabel } from "./ui/field.js";
+import { Input } from "./ui/input.js";
 
 export interface McpLoginPageProps {
 	hiddenFields: Readonly<Record<string, string>>;
@@ -24,10 +25,8 @@ export function McpLoginPage({
 				{Object.entries(hiddenFields).map(([name, value]) => (
 					<input key={name} type="hidden" name={name} value={value} />
 				))}
-				<div className="flex flex-col gap-1 text-dense">
-					<label htmlFor="mcp-email" className="text-muted-foreground">
-						Email
-					</label>
+				<Field>
+					<FieldLabel htmlFor="mcp-email">Email</FieldLabel>
 					<Input
 						id="mcp-email"
 						name="email"
@@ -37,11 +36,9 @@ export function McpLoginPage({
 						placeholder="you@example.com"
 						required
 					/>
-				</div>
-				<div className="flex flex-col gap-1 text-dense">
-					<label htmlFor="mcp-password" className="text-muted-foreground">
-						Password
-					</label>
+				</Field>
+				<Field>
+					<FieldLabel htmlFor="mcp-password">Password</FieldLabel>
 					<Input
 						id="mcp-password"
 						name="password"
@@ -50,7 +47,7 @@ export function McpLoginPage({
 						placeholder="Your password"
 						required
 					/>
-				</div>
+				</Field>
 				<Button type="submit">Sign in</Button>
 			</form>
 		</McpPage>

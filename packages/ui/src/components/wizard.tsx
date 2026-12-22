@@ -1,10 +1,11 @@
 import { type ReactNode, useId, useState } from "react";
 import { Check } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { FieldLabel } from "./field-label.js";
-import { Input } from "./input.js";
+import type { ServerSecurity } from "../lib/server-security.js";
 import { Badge, type BadgeProps } from "./reui/badge.js";
-import { SecuritySelect, type ServerSecurity } from "./security-select.js";
+import { ServerSecuritySelect } from "./server-security-select.js";
+import { Field, FieldLabel } from "./ui/field.js";
+import { Input } from "./ui/input.js";
 
 /* ------------------------------------------------------------------ */
 /* ConnectorTile: connector picker option (IMAP now, OAuth later).    */
@@ -124,7 +125,7 @@ export function ServerFields({
 				{badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
 			</legend>
 			<div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_6rem_8rem] sm:gap-2">
-				<div>
+				<Field>
 					<FieldLabel htmlFor={hostId}>Host</FieldLabel>
 					{onHostChange ? (
 						<Input
@@ -142,8 +143,8 @@ export function ServerFields({
 							placeholder={hostPlaceholder}
 						/>
 					)}
-				</div>
-				<div>
+				</Field>
+				<Field>
 					<FieldLabel htmlFor={portId}>Port</FieldLabel>
 					{onPortChange ? (
 						<Input
@@ -161,24 +162,17 @@ export function ServerFields({
 							placeholder={portPlaceholder}
 						/>
 					)}
-				</div>
-				<div>
+				</Field>
+				<Field>
 					<FieldLabel htmlFor={securityId}>Security</FieldLabel>
-					{onSecurityChange ? (
-						<SecuritySelect
-							id={securityId}
-							disabled={readOnly}
-							value={security}
-							onValueChange={onSecurityChange}
-						/>
-					) : (
-						<SecuritySelect
-							id={securityId}
-							disabled={readOnly}
-							defaultValue={security}
-						/>
-					)}
-				</div>
+					<ServerSecuritySelect
+						id={securityId}
+						disabled={readOnly}
+						{...(onSecurityChange
+							? { value: security, onChange: onSecurityChange }
+							: { defaultValue: security })}
+					/>
+				</Field>
 			</div>
 		</fieldset>
 	);

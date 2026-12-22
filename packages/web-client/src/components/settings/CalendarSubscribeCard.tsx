@@ -12,6 +12,9 @@ import {
 	CardHeader,
 	CardTitle,
 	FailureAlert,
+	Field,
+	FieldDescription,
+	FieldLabel,
 	Input,
 } from "@remit/ui";
 import { CalendarPlus } from "@remit/ui/icons";
@@ -64,13 +67,8 @@ export function CalendarSubscribeCard({
 						Outlook calendar or any other feed. It shows here read-only and
 						refreshes on its own.
 					</p>
-					<div className="space-y-1">
-						<label
-							htmlFor={nameId}
-							className="text-dense font-medium text-foreground"
-						>
-							Calendar name
-						</label>
+					<Field>
+						<FieldLabel htmlFor={nameId}>Calendar name</FieldLabel>
 						<Input
 							id={nameId}
 							value={displayName}
@@ -78,14 +76,9 @@ export function CalendarSubscribeCard({
 							placeholder="Team rota"
 							autoComplete="off"
 						/>
-					</div>
-					<div className="space-y-1">
-						<label
-							htmlFor={urlId}
-							className="text-dense font-medium text-foreground"
-						>
-							Calendar address
-						</label>
+					</Field>
+					<Field>
+						<FieldLabel htmlFor={urlId}>Calendar address</FieldLabel>
 						<Input
 							id={urlId}
 							value={url}
@@ -95,11 +88,11 @@ export function CalendarSubscribeCard({
 							spellCheck={false}
 							inputMode="url"
 						/>
-						<p className="text-xs text-muted-foreground">
+						<FieldDescription>
 							For Google Calendar the address is the password to the calendar.
 							Reader never shows it in full again.
-						</p>
-					</div>
+						</FieldDescription>
+					</Field>
 					<Button type="submit" size="sm" disabled={!ready || isBusy}>
 						<CalendarPlus />
 						{isBusy ? "Subscribing…" : "Subscribe"}

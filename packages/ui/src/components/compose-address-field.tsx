@@ -12,9 +12,14 @@ import {
 	type ParsedAddressInput,
 	parseAddressInput,
 } from "../lib/parse-address-input.js";
-import { useSuggestList } from "../lib/use-suggest-list.js";
 import { AddressTag } from "./address-tag.js";
-import { type Suggestion, SuggestList } from "./suggest-list.js";
+import { SuggestCombobox, type Suggestion } from "./suggest-combobox.js";
+import {
+	ComboboxChips,
+	ComboboxChipsInput,
+	useComboboxAnchor,
+} from "./ui/combobox.js";
+import { Label } from "./ui/label.js";
 
 export type { AddressEntry, ParsedAddressInput };
 
@@ -27,14 +32,9 @@ export interface ComposeAddressCommit {
 }
 
 /**
- * What a caller acting on the field's contents holds it by.
- *
- * The field commits on blur behind a timer, so that a click travelling towards a
- * suggestion is not answered by the list disappearing under it. Anything that
- * acts on the recipients — sending — is a press that blurs the field, and so
- * lands inside that window and reads the list as it stood before the last
- * address was typed. `commitPending` closes it: it takes what is in the field
- * and hands back the list including it, in the same tick as the press.
+ * What a caller acting on the field's contents holds it by. Sending can start
+ * from a shortcut while the field still has the focus, so it takes what is typed
+ * through `commitPending` and gets the list including it.
  */
 export interface ComposeAddressFieldHandle {
 	/**
@@ -64,12 +64,6 @@ export interface ComposeAddressFieldProps {
 	ref?: Ref<ComposeAddressFieldHandle>;
 }
 
-/** Beyond Enter, the keys that take the highlighted suggestion in a chips field. */
-const ACCEPT_KEYS = ["Tab", ","] as const;
-
-/** How long a click has to reach a suggestion before the blur commits the field. */
-const BLUR_COMMIT_MS = 150;
-
 export const ComposeAddressField = ({
 	label,
 	addresses,
@@ -82,21 +76,13 @@ export const ComposeAddressField = ({
 }: ComposeAddressFieldProps) => {
 	const [inputValue, setInputValue] = useState("");
 	const inputRef = useRef<HTMLInputElement>(null);
+	const anchor = useComboboxAnchor();
+	const highlighted = useRef<Suggestion | undefined>(undefined);
 
 	const pending = useMemo(() => parseAddressInput(inputValue), [inputValue]);
 	useEffect(() => {
 		onPendingChange?.(pending);
 	}, [pending, onPendingChange]);
-
-	const blurCommitRef = useRef<ReturnType<typeof setTimeout> | undefined>(
-		undefined,
-	);
-	const cancelBlurCommit = useCallback(() => {
-		if (blurCommitRef.current === undefined) return;
-		clearTimeout(blurCommitRef.current);
-		blurCommitRef.current = undefined;
-	}, []);
-	useEffect(() => cancelBlurCommit, [cancelBlurCommit]);
 
 	const existingEmails = new Set(addresses.map((a) => a.email.toLowerCase()));
 	const filteredSuggestions =
@@ -114,12 +100,11 @@ export const ComposeAddressField = ({
 
 	const addAddress = useCallback(
 		(entry: AddressEntry) => {
-			cancelBlurCommit();
 			if (existingEmails.has(entry.email.toLowerCase())) return;
 			onChange([...addresses, entry]);
 			setInput("");
 		},
-		[addresses, existingEmails, onChange, setInput, cancelBlurCommit],
+		[addresses, existingEmails, onChange, setInput],
 	);
 
 	const removeAddress = useCallback(
@@ -138,7 +123,6 @@ export const ComposeAddressField = ({
 	);
 
 	const commitPending = useCallback((): ComposeAddressCommit => {
-		cancelBlurCommit();
 		if (pending.entries.length === 0) {
 			return { addresses, unparsed: pending.unparsed };
 		}
@@ -155,39 +139,16 @@ export const ComposeAddressField = ({
 		onChange(next);
 		setInput(pending.unparsed);
 		return { addresses: next, unparsed: pending.unparsed };
-	}, [
-		pending,
-		addresses,
-		existingEmails,
-		onChange,
-		setInput,
-		cancelBlurCommit,
-	]);
+	}, [pending, addresses, existingEmails, onChange, setInput]);
 
 	const clearPending = useCallback(() => {
-		cancelBlurCommit();
 		setInput("");
-	}, [setInput, cancelBlurCommit]);
+	}, [setInput]);
 
 	useImperativeHandle(ref, () => ({ commitPending, clearPending }), [
 		commitPending,
 		clearPending,
 	]);
-
-	// A blur that has already been answered — by a send committing the field in
-	// the same press — must not commit again off the value it saw on the way out.
-	const latestCommitRef = useRef(commitPending);
-	useEffect(() => {
-		latestCommitRef.current = commitPending;
-	}, [commitPending]);
-
-	// The open state, the highlight, and the arrow/Enter/Escape handling are the
-	// app's one typeahead behaviour, shared with the filter-rule value field.
-	const suggest = useSuggestList({
-		count: filteredSuggestions.length,
-		acceptKeys: ACCEPT_KEYS,
-		onAccept: (index) => selectSuggestion(filteredSuggestions[index]),
-	});
 
 	const options = useMemo<Suggestion[]>(
 		() =>
@@ -199,60 +160,53 @@ export const ComposeAddressField = ({
 		[filteredSuggestions],
 	);
 
-	const handleKeyDown = useCallback(
-		(e: React.KeyboardEvent<HTMLInputElement>) => {
-			if (e.key === "Backspace" && inputValue === "" && addresses.length > 0) {
-				removeAddress(addresses.length - 1);
-				return;
-			}
+	const pickOption = (option: Suggestion) => {
+		const picked = filteredSuggestions.find(
+			(suggestion) => suggestion.email === option.value,
+		);
+		if (picked) selectSuggestion(picked);
+	};
 
-			if (suggest.handleKeyDown(e)) return;
+	const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+		if (e.key === "Backspace" && inputValue === "" && addresses.length > 0) {
+			removeAddress(addresses.length - 1);
+			return;
+		}
 
-			if (e.key === "Enter" || e.key === "Tab" || e.key === ",") {
-				if (inputValue.trim()) {
-					e.preventDefault();
-					commitPending();
-				}
-			}
-		},
-		[
-			inputValue,
-			addresses.length,
-			removeAddress,
-			suggest.handleKeyDown,
-			commitPending,
-		],
-	);
-
-	// The delay is what keeps a click on a suggestion alive: the press blurs the
-	// input before it lands, and committing straight away would take the list out
-	// from under the pointer.
-	const handleBlur = useCallback(() => {
-		cancelBlurCommit();
-		blurCommitRef.current = setTimeout(() => {
-			blurCommitRef.current = undefined;
-			latestCommitRef.current();
-			suggest.dismiss();
-		}, BLUR_COMMIT_MS);
-	}, [cancelBlurCommit, suggest.dismiss]);
+		if (e.key !== "Enter" && e.key !== "Tab" && e.key !== ",") return;
+		if (highlighted.current) {
+			// The combobox takes Enter itself.
+			if (e.key === "Enter") return;
+			e.preventDefault();
+			pickOption(highlighted.current);
+			return;
+		}
+		if (inputValue.trim()) {
+			e.preventDefault();
+			commitPending();
+		}
+	};
 
 	return (
-		<div className="relative" data-address-field={label}>
-			<div className="flex items-start gap-2">
-				<label
-					htmlFor={`address-field-${label}`}
-					className="text-dense text-muted-foreground shrink-0 w-12 pt-1.5"
-				>
-					{label}:
-				</label>
-				{/* biome-ignore lint/a11y/noStaticElementInteractions: click-to-focus wrapper for the address input; keyboard is forwarded to the inner input */}
-				<div
-					className="flex-1 flex flex-wrap items-center gap-1 min-h-[36px] px-2 py-1 border border-input rounded-md bg-background cursor-text"
-					onClick={() => inputRef.current?.focus()}
-					onKeyDown={(e) => {
-						if (e.key === "Enter" || e.key === " ") inputRef.current?.focus();
-					}}
-				>
+		<div className="flex items-start gap-2" data-address-field={label}>
+			<Label
+				htmlFor={`address-field-${label}`}
+				className="h-8 w-12 shrink-0 text-muted-foreground"
+			>
+				{label}:
+			</Label>
+			<SuggestCombobox
+				value={inputValue}
+				onValueChange={setInput}
+				suggestions={options}
+				onPick={pickOption}
+				label={`${label} suggestions`}
+				anchor={anchor}
+				onHighlight={(suggestion) => {
+					highlighted.current = suggestion;
+				}}
+			>
+				<ComboboxChips ref={anchor} className="min-w-0 flex-1">
 					{addresses.map((addr, i) => (
 						<AddressTag
 							key={addr.email}
@@ -261,37 +215,17 @@ export const ComposeAddressField = ({
 							onRemove={() => removeAddress(i)}
 						/>
 					))}
-					<input
+					<ComboboxChipsInput
 						ref={inputRef}
 						id={`address-field-${label}`}
-						type="text"
-						value={inputValue}
-						onChange={(e) => {
-							suggest.reopen();
-							setInput(e.target.value);
-						}}
 						onKeyDown={handleKeyDown}
-						onBlur={handleBlur}
+						onBlur={commitPending}
 						placeholder={addresses.length === 0 ? placeholder : ""}
-						className="flex-1 min-w-[120px] bg-transparent outline-none text-dense py-0.5"
+						className="min-w-[120px]"
 						autoComplete="off"
-						{...suggest.comboboxProps}
 					/>
-				</div>
-			</div>
-
-			{suggest.open && (
-				<SuggestList
-					id={suggest.listId}
-					suggestions={options}
-					activeIndex={suggest.activeIndex}
-					optionId={suggest.optionId}
-					onPick={suggest.accept}
-					onHighlight={suggest.setActiveIndex}
-					label={`${label} suggestions`}
-					className="absolute left-12 right-0 z-50 mt-1 max-h-[200px] shadow-lg"
-				/>
-			)}
+				</ComboboxChips>
+			</SuggestCombobox>
 		</div>
 	);
 };

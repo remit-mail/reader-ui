@@ -1,6 +1,12 @@
 import { useId } from "react";
-import { Checkbox } from "./checkbox.js";
 import { FailureAlert } from "./failure-alert.js";
+import { Checkbox } from "./ui/checkbox.js";
+import {
+	Field,
+	FieldContent,
+	FieldDescription,
+	FieldLabel,
+} from "./ui/field.js";
 
 /** One service an account syncs. Mirrors the set the account endpoints take. */
 export type AccountService = "Mail" | "Calendar";
@@ -77,13 +83,22 @@ export function AccountServiceChoice({
 			</legend>
 			<div className="mt-1 divide-y divide-border">
 				{rows.map((row) => (
-					<Checkbox
-						key={row.id}
-						label={row.label}
-						description={row.description}
-						checked={selected.includes(row.id)}
-						onChange={(event) => toggle(row.id, event.target.checked)}
-					/>
+					<Field key={row.id} orientation="horizontal" className="py-2.5">
+						<Checkbox
+							id={`${noteId}-${row.id}`}
+							aria-describedby={`${noteId}-${row.id}-note`}
+							checked={selected.includes(row.id)}
+							onCheckedChange={(checked) => toggle(row.id, checked)}
+						/>
+						<FieldContent>
+							<FieldLabel htmlFor={`${noteId}-${row.id}`}>
+								{row.label}
+							</FieldLabel>
+							<FieldDescription id={`${noteId}-${row.id}-note`}>
+								{row.description}
+							</FieldDescription>
+						</FieldContent>
+					</Field>
 				))}
 			</div>
 			<p id={noteId} className="mt-1.5 text-xs text-faint">

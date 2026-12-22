@@ -165,6 +165,10 @@ export const FormFields: Story = {
 				<FieldLabel htmlFor="fabric-checkbox">Keep a copy</FieldLabel>
 			</Field>
 			<Field orientation="horizontal">
+				<Checkbox id="fabric-checkbox-mixed" indeterminate />
+				<FieldLabel htmlFor="fabric-checkbox-mixed">Some folders</FieldLabel>
+			</Field>
+			<Field orientation="horizontal">
 				<Switch id="fabric-switch" defaultChecked />
 				<FieldLabel htmlFor="fabric-switch">Load images</FieldLabel>
 			</Field>

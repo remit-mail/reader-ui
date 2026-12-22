@@ -19,7 +19,9 @@ import type {
 import {
 	Button,
 	FailureAlert,
-	Input,
+	InputGroup,
+	InputGroupAddon,
+	InputGroupInput,
 	Kbd,
 	SenderFlagRow,
 	SenderGroupSwitch,
@@ -409,12 +411,16 @@ function SendersSettings() {
 				}))}
 			/>
 
-			<Input
-				icon={<Search className="size-4" />}
-				placeholder={`Filter ${groupLabels[group].toLowerCase()} by name or address`}
-				value={query}
-				onChange={(e) => setQuery(e.target.value)}
-			/>
+			<InputGroup>
+				<InputGroupAddon>
+					<Search />
+				</InputGroupAddon>
+				<InputGroupInput
+					placeholder={`Filter ${groupLabels[group].toLowerCase()} by name or address`}
+					value={query}
+					onChange={(e) => setQuery(e.target.value)}
+				/>
+			</InputGroup>
 
 			<div className="divide-y divide-border overflow-hidden rounded-lg bg-card shadow-soft">
 				<SearchGroupPane

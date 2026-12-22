@@ -83,17 +83,20 @@ const mount = async (
 	return mounted;
 };
 
-const switchFor = (mounted: DomHarness, name: string): HTMLButtonElement =>
+const switchFor = (mounted: DomHarness, name: string): HTMLElement =>
 	(mounted
-		.queryAll<HTMLButtonElement>("[role=switch]")
+		.queryAll<HTMLElement>("[role=switch]")
 		.find(
 			(button) =>
 				button.getAttribute("aria-label") === `Sync ${name}` ||
 				button.getAttribute("aria-label")?.endsWith(`add ${name}`),
-		) ?? mounted.byLabel(`Sync ${name}`)) as HTMLButtonElement;
+		) ?? mounted.byLabel(`Sync ${name}`)) as HTMLElement;
 
 const checked = (mounted: DomHarness, name: string): string | null =>
 	switchFor(mounted, name).getAttribute("aria-checked");
+
+const held = (mounted: DomHarness, name: string): boolean =>
+	switchFor(mounted, name).getAttribute("aria-disabled") === "true";
 
 const press = (mounted: DomHarness, text: string): void =>
 	mounted.click(mounted.byText("button", text));
@@ -129,7 +132,7 @@ describe("AccountServices", () => {
 			syncedServices: ["Mail", "Calendar"],
 		});
 		assert.equal(checked(mounted, "calendar"), "true");
-		assert.equal(switchFor(mounted, "calendar").disabled, false);
+		assert.equal(held(mounted, "calendar"), false);
 	});
 
 	it("holds both switches still while a save is in flight", async () => {
@@ -137,13 +140,13 @@ describe("AccountServices", () => {
 
 		mounted.click(switchFor(mounted, "calendar"));
 		await mounted.waitFor(
-			() => patches().length > 0 && switchFor(mounted, "calendar").disabled,
+			() => patches().length > 0 && held(mounted, "calendar"),
 			"the save to start",
 		);
 
 		assert.equal(checked(mounted, "calendar"), "true");
-		assert.equal(switchFor(mounted, "mail").disabled, true);
-		assert.equal(switchFor(mounted, "calendar").disabled, true);
+		assert.equal(held(mounted, "mail"), true);
+		assert.equal(held(mounted, "calendar"), true);
 		mounted.click(switchFor(mounted, "mail"));
 		assert.equal(patches().length, 1);
 		assert.doesNotMatch(mounted.text(), /Stop syncing mail/);
@@ -165,7 +168,7 @@ describe("AccountServices", () => {
 			/github\.com\/.+\/issues\/new/,
 		);
 		assert.equal(checked(mounted, "calendar"), "false");
-		assert.equal(switchFor(mounted, "calendar").disabled, false);
+		assert.equal(held(mounted, "calendar"), false);
 	});
 
 	it("switches mail off directly and restores it when the server refuses", async () => {
@@ -218,7 +221,7 @@ describe("AccountServices", () => {
 			services: ["Mail", "Calendar"],
 		});
 		assert.equal(patches().length, 0);
-		assert.equal(switchFor(mounted, "calendar").disabled, true);
+		assert.equal(held(mounted, "calendar"), true);
 	});
 
 	it("reflects the granted scopes once the sign-in returns", async () => {
