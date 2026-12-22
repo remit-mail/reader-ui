@@ -88,6 +88,22 @@ export const ConversationRecovers: Story = {
 	),
 };
 
+/** On a phone the conversation is the whole screen, so its bar leads back. */
+export const ConversationOnThePhone: Story = {
+	...Conversation,
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	play: async ({ canvasElement }) => {
+		const page = within(canvasElement);
+		await page.findByText("Couldn't load this conversation", {}, routeLoad);
+		await userEvent.click(
+			page.getByRole("button", { name: "Back to messages" }),
+		);
+		await expect(
+			await page.findByText("Q3 planning", {}, routeLoad),
+		).toBeVisible();
+	},
+};
+
 export const Account: Story = {
 	args: { url: "/mail/inbox" },
 	parameters: {

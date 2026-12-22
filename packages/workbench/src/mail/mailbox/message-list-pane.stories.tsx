@@ -1,10 +1,10 @@
 import {
-	type MessageListKeyboard,
 	MessageListPane,
 	type ThreadSection,
 	useListKeyboard,
 } from "@remit/ui";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
+import { expect } from "storybook/test";
 
 const sections: ThreadSection[] = [
 	{
@@ -84,16 +84,6 @@ const narrowFrame: Decorator = (Story) => (
 );
 
 /**
- * A pane with no keyboard over it — a story whose rows come from elsewhere, or
- * that has no rows at all. It answers nothing and so offers nothing.
- */
-const noKeyboard: MessageListKeyboard = {
-	focusedId: undefined,
-	handlers: {},
-	ref: () => undefined,
-};
-
-/**
  * The list under the triage keyboard: j/k walk the rows, x and Space tick the
  * one under the cursor, Shift+j/k build a range and ⌘A takes them all. The
  * footer offers what is wired.
@@ -132,10 +122,17 @@ export const ErrorState: Story = {
 		isDesktop: true,
 		flatList: true,
 		listState: "error",
-		keyboard: noKeyboard,
 		errorMessage: "Request timed out while loading this mailbox.",
 		onRetry: () => undefined,
 		onReportError: () => undefined,
 	},
 	decorators: [desktopFrame],
+	// The shortcuts stay at the bottom of the pane, whatever stands over them.
+	play: async ({ canvasElement }) => {
+		const hints = canvasElement.querySelector("footer");
+		const pane = hints?.closest("section");
+		await expect(hints?.getBoundingClientRect().bottom).toBe(
+			pane?.getBoundingClientRect().bottom,
+		);
+	},
 };

@@ -9,7 +9,14 @@ import {
 	Skeleton,
 } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { useKeyboardNavigation } from "../../hooks/useKeyboardNavigation";
 import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { useMarkAsRead } from "../../hooks/useMarkAsRead";
@@ -41,9 +48,8 @@ interface ConversationViewProps {
 	 */
 	onOpenIntelligence?: () => void;
 	/**
-	 * Mobile callers pass `onBack` to render a sticky Back button at the
-	 * bottom of the conversation. Desktop callers omit it — the message
-	 * list is always visible in the resizable side pane.
+	 * Back to the list, from the phone's bar. Desktop callers omit it: the list
+	 * stays beside the conversation.
 	 */
 	onBack?: () => void;
 	/**
@@ -334,8 +340,31 @@ export const ConversationView = ({
 		],
 	});
 
+	const displaySubject =
+		subject ||
+		messages[0]?.subject ||
+		(messages.length > 0 ? "(No subject)" : "");
+
+	// The phone's bar holds the way back, so it stands over every state: a
+	// conversation that is on its way, failed or empty can still be left.
+	const onPhone = (body: ReactNode) => (
+		<MobileReadingPane
+			thread={{ subject: displaySubject, messages: [] }}
+			onBack={onBack ?? (() => undefined)}
+			intelligenceOpen={mobileIntelligenceOpen}
+			onToggleIntelligence={
+				messages.length > 0 ? onOpenIntelligence : undefined
+			}
+			onSwipeNext={onSwipeNext}
+			onSwipePrevious={onSwipePrevious}
+		>
+			{body}
+		</MobileReadingPane>
+	);
+
 	if (isLoading) {
-		return <LoadingSkeleton />;
+		const loading = <LoadingSkeleton />;
+		return isDesktop ? loading : onPhone(loading);
 	}
 
 	// A reply addressed over a conversation that never arrived says why the
@@ -343,7 +372,7 @@ export const ConversationView = ({
 	// otherwise pressing Reply on a failed thread changes the address and nothing
 	// on screen, which is the shape of a broken button.
 	if (isError) {
-		return (
+		const failed = (
 			<div className="p-4">
 				<FailureAlert
 					className="max-w-3xl"
@@ -357,6 +386,7 @@ export const ConversationView = ({
 				/>
 			</div>
 		);
+		return isDesktop ? failed : onPhone(failed);
 	}
 
 	// An address naming a reply over a conversation with nothing in it says so.
@@ -364,7 +394,7 @@ export const ConversationView = ({
 	// the reader between opening it and answering it, and a composer that simply
 	// failed to appear reads as a broken button.
 	if (messages.length === 0) {
-		return (
+		const empty = (
 			<div className="h-full p-4">
 				{reply ? (
 					<FailureAlert
@@ -380,9 +410,9 @@ export const ConversationView = ({
 				)}
 			</div>
 		);
+		return isDesktop ? empty : onPhone(empty);
 	}
 
-	const displaySubject = subject || messages[0]?.subject || "(No subject)";
 	const messageCount = messages.length;
 
 	// Message list wrapper — no extra x-padding; each MessageCard handles
@@ -465,20 +495,11 @@ export const ConversationView = ({
 		</header>
 	);
 
-	// Mobile: the kit MobileReadingPane owns the chrome — a top app bar with
-	// back, the email subject and the intelligence toggle (the host owns the
-	// drawer). Each expanded card owns its per-message action bar; there is no
+	// Each expanded card owns its per-message action bar; there is no
 	// thread-level reply footer. The phishing warning leads the scroll content.
-	if (!isDesktop) {
-		return (
-			<MobileReadingPane
-				thread={{ subject: displaySubject, messages: [] }}
-				onBack={onBack ?? (() => undefined)}
-				intelligenceOpen={mobileIntelligenceOpen}
-				onToggleIntelligence={onOpenIntelligence}
-				onSwipeNext={onSwipeNext}
-				onSwipePrevious={onSwipePrevious}
-			>
+	if (!isDesktop)
+		return onPhone(
+			<>
 				{spamRow && (
 					<SpamBannerSlot
 						row={spamRow}
@@ -487,9 +508,8 @@ export const ConversationView = ({
 				)}
 				{compose}
 				{renderMessages(true)}
-			</MobileReadingPane>
+			</>,
 		);
-	}
 
 	return (
 		<article className="h-full flex flex-col">
