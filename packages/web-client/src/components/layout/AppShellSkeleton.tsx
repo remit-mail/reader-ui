@@ -1,7 +1,7 @@
 /**
  * AppShellSkeleton — structural placeholder shown on cold load.
  *
- * Renders the inbox chrome (nav rail + list rows) immediately, before the
+ * Renders the inbox chrome (sidebar and list rows) immediately, before the
  * auth session hydrates and the config query resolves, so the user sees the
  * shape of the app instead of a blank screen or a "Loading..." string. The
  * real list components swap in once their own data arrives.

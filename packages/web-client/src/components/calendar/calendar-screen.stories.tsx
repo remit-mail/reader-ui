@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import {
 	calendarStoryData,
@@ -42,7 +42,6 @@ const expectDayView = async () => {
 
 export const Idle: Story = {
 	name: "Idle",
-	args: { url: `${STORY_WEEK}#sidebar` },
 	play: async () => {
 		const toolbar = await page().findByRole("toolbar", { name: "Calendar" });
 		await expect(within(toolbar).getByText("June 2026")).toBeVisible();
@@ -123,27 +122,14 @@ export const LoadFailed: Story = {
 	},
 };
 
-export const SidePaneClosed: Story = {
-	name: "Side pane closed",
-	tags: ["!dev"],
-	args: { url: `${STORY_WEEK}#sidebar` },
+export const PhoneCalendars: Story = {
+	name: "Phone calendars",
+	args: { url: `${dayUrl}#nav` },
+	globals: { viewport: { value: "mobile", isRotated: false } },
 	play: async () => {
-		const toolbar = await page().findByRole("toolbar", { name: "Calendar" });
-		const hamburger = within(toolbar).getByRole("button", {
-			name: "Side pane",
-		});
+		const sheet = await page().findByRole("dialog", { name: "Calendars" });
 		await expect(
-			await page().findByRole("region", { name: "Calendar side pane" }),
-		).toBeVisible();
-		await userEvent.click(hamburger);
-		await waitFor(() =>
-			expect(hamburger).toHaveAttribute("aria-expanded", "false"),
-		);
-		await expect(
-			page().queryByRole("region", { name: "Calendar side pane" }),
-		).toBeNull();
-		await expect(
-			page().getByRole("button", { name: "New event" }),
+			await within(sheet).findByRole("region", { name: "My calendars" }),
 		).toBeVisible();
 	},
 };
@@ -151,7 +137,6 @@ export const SidePaneClosed: Story = {
 export const CalendarListFailed: Story = {
 	name: "Calendar list failed",
 	tags: ["!dev"],
-	args: { url: `${STORY_WEEK}#sidebar` },
 	parameters: {
 		msw: { handlers: mailHandlers(world, { calendars: "fails" }) },
 	},

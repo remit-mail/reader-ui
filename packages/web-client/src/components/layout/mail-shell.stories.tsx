@@ -18,7 +18,7 @@ const phone = { viewport: { value: "mobile", isRotated: false } };
 const meta = {
 	title: "Playground/Shipped/Mail/Shell",
 	component: AppStory,
-	args: { url: "/mail/inbox/thread-q3-planning/msg-q3-planning#intelligence" },
+	args: { url: "/mail/inbox/thread-q3-planning/msg-q3-planning" },
 	parameters: {
 		layout: "fullscreen",
 		msw: { handlers: mailHandlers(world) },
@@ -94,47 +94,56 @@ export const Default: Story = {
 		await expect(page().getByRole("button", { name: "Compose" })).toBeVisible();
 		await expect(page().getAllByLabelText("Search mail")).toHaveLength(1);
 		await waitFor(() => expect(rows().length).toBeGreaterThan(1));
-		await expect(await page().findByText("Intelligence")).toBeVisible();
-	},
-};
-
-export const TopBarAboveAppBar: Story = {
-	play: async () => {
-		await expect(await conversation()).toBeVisible();
-		const appBar = await page().findByRole("navigation", { name: "Apps" });
-		const topBar = page().getByLabelText("Search mail").closest("header");
-		if (!topBar) throw new Error("the search field is not inside a header");
-		const barRect = topBar.getBoundingClientRect();
-		const appBarRect = appBar.getBoundingClientRect();
-		await expect(barRect.left).toBeLessThanOrEqual(appBarRect.left);
-		await expect(barRect.right).toBeGreaterThan(appBarRect.right);
-		await expect(appBarRect.top).toBeGreaterThanOrEqual(barRect.bottom);
+		const search = page().getByLabelText("Search mail").closest("header");
+		if (!search) throw new Error("the search field is not inside a header");
+		const sidebar = page().getByRole("complementary", { name: "Sidebar" });
+		await expect(search.getBoundingClientRect().left).toBe(
+			sidebar.getBoundingClientRect().right,
+		);
+		await expect(page().getByRole("link", { name: "Settings" })).toBeVisible();
 	},
 };
 
 export const Inbox: Story = {
-	args: { url: `${openInInbox}#intelligence` },
+	args: { url: openInInbox },
 	play: async () => {
 		await expect(await conversation()).toBeVisible();
 		await expect(await page().findByText("in:inbox")).toBeVisible();
 		await expect(page().getByLabelText("Expand filters")).toBeVisible();
-		await expect(await page().findByText("Intelligence")).toBeVisible();
 	},
 };
 
-export const IntelligenceClosed: Story = {
+const details = () => page().findByRole("dialog", { name: "Message details" });
+
+export const MessageDetails: Story = {
+	args: { url: `${openInInbox}#intelligence` },
 	play: async () => {
 		await expect(await conversation()).toBeVisible();
-		const hide = await page().findByRole("button", {
-			name: "Hide intelligence sidebar",
-		});
-		await userEvent.click(hide);
-		const show = await page().findByRole("button", {
+		await userEvent.click(
+			within(await details()).getByRole("button", { name: "Close" }),
+		);
+		await waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
+		const show = page().getByRole("button", {
 			name: "Show intelligence sidebar",
 		});
-		await expect(show).toBeEnabled();
-		await waitFor(() => expect(page().queryByText("Intelligence")).toBeNull());
+		await userEvent.click(show);
+		await expect(await details()).toBeVisible();
+	},
+};
+
+export const SidebarFolded: Story = {
+	beforeEach: () => {
+		localStorage.setItem("fabric-sidebar", "collapsed");
+		return () => localStorage.removeItem("fabric-sidebar");
+	},
+	play: async () => {
 		await expect(await conversation()).toBeVisible();
+		await userEvent.click(
+			page().getByRole("button", { name: "Expand the sidebar" }),
+		);
+		await expect(
+			await page().findByRole("button", { name: "Collapse the sidebar" }),
+		).toBeVisible();
 	},
 };
 
@@ -150,13 +159,12 @@ export const NoThreadOpen: Story = {
 };
 
 export const TwoPane: Story = {
-	args: { url: `${openInInbox}#intelligence` },
+	args: { url: openInInbox },
 	globals: { viewport: { value: "twoPane", isRotated: false } },
 	play: async () => {
 		await expect(await conversation()).toBeVisible();
 		await expect(page().getByRole("button", { name: "Compose" })).toBeVisible();
 		await waitFor(() => expect(rows().length).toBeGreaterThan(1));
-		await expect(page().queryByText("Intelligence")).toBeNull();
 	},
 };
 

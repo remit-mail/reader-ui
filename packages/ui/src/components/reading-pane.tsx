@@ -269,11 +269,11 @@ export function ExpandedMessage({
  * Message action toolbar on the shared 40px header height: the reading pane's verbs
  * (reply/reply-all/forward, delete/move/flag) and the intelligence toggle.
  * Everything here acts on the open message; search, compose and the account
- * menu belong to the app and live in the `AppTopBar` above every pane. Built on
+ * menu belong to the app and live in the shell's top bar. Built on
  * the shared `MailActionToolbar` so the mail verbs stay pressable with no thread
  * open and explain inline rather than greying out (the never-disable tenet). The
  * intelligence toggle is the exception: it holds its slot and greys out when
- * there is no rail to open (#52).
+ * no message is open (#52).
  */
 function MessageToolbar({
 	hasThread,

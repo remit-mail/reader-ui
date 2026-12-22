@@ -4,9 +4,8 @@
  * A phone on a train and a monitor on a desk want different amounts of the
  * same week, and the answer belongs to the screen rather than to the calendar:
  * it is not a fact about the view, so it is in no tier of the address, and a
- * link shared from one device must not resize the day on another. Stored the
- * way the intelligence rail's preference is (`lib/intelligence-pref.ts`), and
- * a storage failure falls back to the default rather than crashing.
+ * link shared from one device must not resize the day on another. A storage
+ * failure falls back to the default rather than crashing.
  */
 import type { AgendaDensity, Density } from "@remit/ui";
 

@@ -47,7 +47,7 @@ export const spamRowMark = (
 };
 
 /**
- * Whether the message view raises the spam banner and the rail for it: a
+ * Whether the message view raises the spam banner: a
  * failed check, or a Remit label on a message outside Spam, unless the reader
  * cleared it with Not spam.
  */

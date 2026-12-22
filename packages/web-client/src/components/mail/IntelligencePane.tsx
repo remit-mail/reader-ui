@@ -192,7 +192,7 @@ function ReclassifyDialog({
 }
 
 /**
- * The rail's Spam check section: the verdict the message carries, or the
+ * The Spam check section: the verdict the message carries, or the
  * one a Check again just returned, against the thresholds in effect.
  */
 function SpamCheckSection({
