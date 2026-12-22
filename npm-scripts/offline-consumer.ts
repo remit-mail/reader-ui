@@ -63,7 +63,7 @@ const observeApi = (page: Page) => {
 export async function testBackgroundRefresh(
 	origin: string,
 	setMessages: (...messageIds: string[]) => void,
-	cutSidebar: (cut: boolean) => void,
+	cutSidebar: (onCut?: () => void) => void,
 ) {
 	const tag = "remit-refresh";
 	const context = await chromium.launchPersistentContext("", {
@@ -252,10 +252,7 @@ export async function testBackgroundRefresh(
 			"INBOX",
 		);
 		// A newer sidebar that loses the connection halfway saves none of itself.
-		cutSidebar(true);
-		const cut = page.waitForEvent("requestfailed", (request) =>
-			request.url().endsWith("/api/sidebar?continuationToken=cut"),
-		);
+		const cut = new Promise<void>((resolve) => cutSidebar(resolve));
 		await page.reload();
 		await cut;
 		await context.setOffline(true);
@@ -265,7 +262,7 @@ export async function testBackgroundRefresh(
 		assert.deepEqual(await queryRecords(), []);
 		await page.goto(`${origin}/mail/inbox`);
 		await inboxRow.waitFor();
-		cutSidebar(false);
+		cutSidebar();
 		await context.setOffline(false);
 		await page.goto(`${origin}/downloads`);
 		await waitForTag(page, true);

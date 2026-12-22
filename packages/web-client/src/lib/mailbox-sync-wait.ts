@@ -26,17 +26,14 @@ export interface MailboxSyncSignal {
 }
 
 export interface WaitForMailboxSyncedOptions<T extends MailboxSyncSignal> {
-	/** Reads the row to wait on; called once per poll. */
-	fetchMailbox: () => Promise<T>;
+	/** Reads the row to wait on; called once per poll, and cut off with the wait. */
+	fetchMailbox: (signal: AbortSignal) => Promise<T>;
 	/** Aborts the wait; a late confirmation after abort resolves nothing. */
 	signal?: AbortSignal;
 	/** How long to wait for confirmation before giving up. */
 	timeoutMs?: number;
-	/** Gap between polls. */
+	/** Gap before the second poll; every later gap is a quarter longer. */
 	pollIntervalMs?: number;
-	/** Injectable clock/sleep for tests. */
-	delay?: (ms: number, signal?: AbortSignal) => Promise<void>;
-	now?: () => number;
 }
 
 export const MAILBOX_SYNC_TIMEOUT_MS = 30_000;
@@ -81,17 +78,26 @@ export async function waitForMailboxSynced<T extends MailboxSyncSignal>({
 	signal,
 	timeoutMs = MAILBOX_SYNC_TIMEOUT_MS,
 	pollIntervalMs = MAILBOX_SYNC_POLL_INTERVAL_MS,
-	delay = abortableDelay,
-	now = Date.now,
 }: WaitForMailboxSyncedOptions<T>): Promise<T> {
-	const deadline = now() + timeoutMs;
-	for (;;) {
-		signal?.throwIfAborted();
-		const mailbox = await fetchMailbox();
-		if (mailbox.syncStatus === MailboxSyncStatus.synced) return mailbox;
-		if (mailbox.syncStatus === MailboxSyncStatus.failed)
-			throw new Error(MAILBOX_SYNC_FAILED_MESSAGE);
-		if (now() >= deadline) throw new Error(MAILBOX_SYNC_TIMEOUT_MESSAGE);
-		await delay(pollIntervalMs, signal);
+	const timeout = AbortSignal.timeout(timeoutMs);
+	const ended = signal ? AbortSignal.any([signal, timeout]) : timeout;
+	let mailbox: T;
+	try {
+		for (let gap = pollIntervalMs; ; gap *= 1.25) {
+			ended.throwIfAborted();
+			mailbox = await fetchMailbox(ended);
+			if (
+				mailbox.syncStatus === MailboxSyncStatus.synced ||
+				mailbox.syncStatus === MailboxSyncStatus.failed
+			)
+				break;
+			await abortableDelay(gap, ended);
+		}
+	} catch (error) {
+		if (signal?.aborted || !timeout.aborted) throw error;
+		throw new Error(MAILBOX_SYNC_TIMEOUT_MESSAGE);
 	}
+	if (mailbox.syncStatus === MailboxSyncStatus.failed)
+		throw new Error(MAILBOX_SYNC_FAILED_MESSAGE);
+	return mailbox;
 }

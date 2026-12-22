@@ -168,38 +168,41 @@ test("the page skips its storage check only on a response the worker marked", as
 	await acceptBound(marked, tenantA);
 });
 
-test("a sidebar load cut short leaves the last whole sidebar saved", async () => {
+test("overlapping sidebar loads each save only their own pages, and one cut short saves none", async () => {
 	await bind(tenantA);
-	const sidebar = `${origin}/api/sidebar`;
-	const page = async (body: object, token?: string) => {
-		mock.method(globalThis, "fetch", async () =>
-			json("a", JSON.stringify(body)),
-		);
-		const at = token ? `${sidebar}?continuationToken=${token}` : sidebar;
-		await (await respond(tenantA, at)).saved;
-	};
-	const offline = async (at: string) => {
-		mock.method(globalThis, "fetch", async () => {
-			throw new TypeError("Failed to fetch");
-		});
-		return (await respond(tenantA, at)).response;
-	};
-	await page({ items: ["old label"], continuationToken: "old" });
-	await page({ items: ["old folder"] }, "old");
-
-	await page({ items: ["new label"], continuationToken: "new" });
-	await assert.rejects(
-		offline(`${sidebar}?continuationToken=new`),
-		/Failed to fetch/,
-	);
-	const saved = await offline(sidebar);
-	assert.deepEqual(await saved.json(), { items: ["old label", "old folder"] });
-
-	await page({ items: ["new folder"] }, "new");
-	const replaced = await offline(sidebar);
-	assert.deepEqual(await replaced.json(), {
-		items: ["new label", "new folder"],
+	const secondPages = new Map<string, ReturnType<typeof held<Response>>>();
+	let next = "";
+	mock.method(globalThis, "fetch", async (request: Request) => {
+		const token = new URL(request.url).searchParams.get("continuationToken");
+		if (!token)
+			return json(
+				"a",
+				`{"items":["${next} label"],"continuationToken":"${next}"}`,
+			);
+		const page = await secondPages.get(token)?.promise;
+		if (!page?.ok) throw new TypeError("Failed to fetch");
+		return page;
 	});
+	/** Starts a load whose second page is still on its way. */
+	const start = async (name: string) => {
+		const secondPage = held<Response>();
+		secondPages.set(name, secondPage);
+		next = name;
+		const load = respond(tenantA, `${origin}/api/sidebar`);
+		await new Promise((resolve) => setImmediate(resolve));
+		return async (page: Response) => {
+			secondPage.release(page);
+			const { response, saved } = await load;
+			await saved;
+			return response.json();
+		};
+	};
+
+	const first = await start("first");
+	const other = await start("other");
+	const whole = { items: ["first label", "first folder"] };
+	assert.deepEqual(await first(json("a", '{"items":["first folder"]}')), whole);
+	assert.deepEqual(await other(Response.error()), whole);
 	await wipeDownloads();
 	mock.restoreAll();
 });

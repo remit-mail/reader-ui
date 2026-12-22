@@ -98,8 +98,8 @@ const replyRow = makeThreadMessage({
 let syncStamp = Date.now();
 let replyPending = false;
 let replyDelivered = false;
-/** The sidebar changed, and the connection drops on its second page. */
-let sidebarCut = false;
+/** While set, the sidebar is a newer one whose second page drops the connection and calls this. */
+let onSidebarCut: (() => void) | undefined;
 let savedSubject: string | undefined;
 let pendingSubject: string | undefined;
 const missingStatic = new Set<string>();
@@ -304,15 +304,17 @@ const server = createServer(async (request, response) => {
 							[
 								makeLabel({
 									labelId: "saved-label",
-									name: sidebarCut ? "Half-loaded label" : "Saved label",
+									name: onSidebarCut ? "Half-loaded label" : "Saved label",
 								}),
 							],
 						),
-						continuationToken: sidebarCut ? "cut" : "folders",
+						continuationToken: "folders",
 					}),
 				);
-			else if (sidebarCut) request.socket.destroy();
-			else
+			else if (onSidebarCut) {
+				request.socket.destroy();
+				onSidebarCut();
+			} else
 				response.end(
 					JSON.stringify(
 						makeSidebar([
@@ -727,8 +729,8 @@ try {
 		(...messageIds) => {
 			refreshMessages = messageIds;
 		},
-		(cut) => {
-			sidebarCut = cut;
+		(onCut) => {
+			onSidebarCut = onCut;
 		},
 	);
 	const context = await browser.newContext({ serviceWorkers: "allow" });

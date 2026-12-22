@@ -8,11 +8,9 @@ import {
 	DOWNLOADS_PATH,
 	database,
 	isReadingRequest,
-	offlineRecord,
 	PARTITION_HEADER,
 	type Partition,
 	SIDEBAR_PATH,
-	STORED_HEADER,
 	samePartition,
 	storageLock,
 	writeOfflineRecords,
@@ -62,46 +60,10 @@ export async function saveReading(
 		type: response.headers.get("content-type") ?? "",
 	};
 	await storageLock(async () => {
-		if (!(await currentPartition(binding))) return;
-		await writeOfflineRecords(
-			new URL(url).pathname === SIDEBAR_PATH
-				? await sidebarRecords(binding, url, reading)
-				: { [readingKey(binding, url)]: reading },
-		);
+		if (await currentPartition(binding))
+			await writeOfflineRecords({ [readingKey(binding, url)]: reading });
 	});
 }
-
-type SidebarLoad = {
-	next: string;
-	items: SidebarOperationsListSidebarResponse["items"];
-};
-
-/**
- * A sidebar's pages are held aside until the last one is in, and then replace
- * the saved sidebar as a single page. A load cut short leaves the saved one whole.
- */
-const sidebarRecords = async (
-	binding: Binding,
-	url: string,
-	{ body, type }: Reading,
-): Promise<Record<string, unknown>> => {
-	const loadKey = `sidebar-load:${binding.generation}`;
-	const { origin, searchParams } = new URL(url);
-	const token = searchParams.get("continuationToken");
-	const page: SidebarOperationsListSidebarResponse = JSON.parse(body);
-	const load = token ? await offlineRecord<SidebarLoad>(loadKey) : undefined;
-	if (token && load?.next !== token) return {};
-	const items = [...(load?.items ?? []), ...page.items];
-	if (page.continuationToken)
-		return { [loadKey]: { next: page.continuationToken, items } };
-	return {
-		[loadKey]: undefined,
-		[readingKey(binding, `${origin}${SIDEBAR_PATH}`)]: {
-			body: JSON.stringify({ items }),
-			type,
-		},
-	};
-};
 
 /**
  * Reads partition and the requested records in one readonly
@@ -142,12 +104,7 @@ const readReading = (
 			);
 			return () => request.result;
 		},
-		(reading) => {
-			if (!reading) return undefined;
-			const answer = checked(binding, reading.body, reading.type);
-			answer.headers.set(STORED_HEADER, "true");
-			return answer;
-		},
+		(reading) => reading && checked(binding, reading.body, reading.type),
 	);
 
 /** This generation's describe-message records, `/api/messages/<id>`, as one JSON array. */
@@ -175,17 +132,45 @@ const listDownloads = async (binding: Binding): Promise<Response> => {
 	return response ?? stale();
 };
 
+/**
+ * Every page of the sidebar as one answer, so a load is saved whole or not at
+ * all. A page that may not be saved is the answer instead.
+ */
+const fetchSidebar = async (
+	request: Request,
+	binding: Binding,
+): Promise<Response> => {
+	const url = new URL(request.url);
+	const items: SidebarOperationsListSidebarResponse["items"] = [];
+	for (;;) {
+		const response = await sessionFetch(new Request(url, request));
+		if (
+			!admitReading(response) ||
+			response.headers.get(PARTITION_HEADER) !== binding.key
+		)
+			return response;
+		const page: SidebarOperationsListSidebarResponse = await response.json();
+		items.push(...page.items);
+		if (!page.continuationToken)
+			return checked(binding, JSON.stringify({ items }), "application/json");
+		url.searchParams.set("continuationToken", page.continuationToken);
+	}
+};
+
 async function respondBound(
 	request: Request,
 	binding: Binding,
 	waitUntil: (work: Promise<unknown>) => void,
 	saveFailed: () => Promise<void>,
 ): Promise<Response> {
-	if (new URL(request.url).pathname === DOWNLOADS_PATH)
-		return listDownloads(binding);
+	const { pathname } = new URL(request.url);
+	if (pathname === DOWNLOADS_PATH) return listDownloads(binding);
 	let response: Response;
 	try {
-		response = await sessionFetch(request);
+		response =
+			pathname === SIDEBAR_PATH
+				? await fetchSidebar(request, binding)
+				: await sessionFetch(request);
 	} catch (error) {
 		const stored = await readReading(binding, request.url);
 		if (!stored || request.signal.aborted) throw error;

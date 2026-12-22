@@ -14,6 +14,7 @@ import {
 	type MailboxSyncSignal,
 	waitForMailboxSynced,
 } from "./mailbox-sync-wait.js";
+import { NetworkError } from "./network-error.js";
 
 const row = (
 	syncStatus?: MailboxSyncSignal["syncStatus"],
@@ -22,8 +23,6 @@ const row = (
 	syncStatus,
 	...extra,
 });
-
-const noDelay = () => Promise.resolve();
 
 describe("waitForMailboxSynced", () => {
 	it("resolves with the confirmed row once it reaches synced", async () => {
@@ -35,7 +34,7 @@ describe("waitForMailboxSynced", () => {
 		let call = 0;
 		const result = await waitForMailboxSynced({
 			fetchMailbox: async () => responses[call++],
-			delay: noDelay,
+			pollIntervalMs: 1,
 		});
 		assert.equal(result.syncStatus, MailboxSyncStatus.synced);
 		assert.equal(
@@ -49,7 +48,7 @@ describe("waitForMailboxSynced", () => {
 		await assert.rejects(
 			waitForMailboxSynced({
 				fetchMailbox: async () => row(MailboxSyncStatus.failed),
-				delay: noDelay,
+				pollIntervalMs: 1,
 			}),
 			(error: unknown) =>
 				error instanceof Error && error.message === MAILBOX_SYNC_FAILED_MESSAGE,
@@ -57,7 +56,6 @@ describe("waitForMailboxSynced", () => {
 	});
 
 	it("rejects with the timeout message when the row never confirms", async () => {
-		let clock = 0;
 		let fetches = 0;
 		await assert.rejects(
 			waitForMailboxSynced({
@@ -65,31 +63,27 @@ describe("waitForMailboxSynced", () => {
 					fetches += 1;
 					return row(MailboxSyncStatus.pending);
 				},
-				timeoutMs: 30_000,
-				pollIntervalMs: 1_000,
-				now: () => clock,
-				delay: async (ms) => {
-					clock += ms;
-				},
+				timeoutMs: 50,
+				pollIntervalMs: 1,
 			}),
-			(error: unknown) =>
-				error instanceof Error &&
-				error.message === MAILBOX_SYNC_TIMEOUT_MESSAGE,
+			{ message: MAILBOX_SYNC_TIMEOUT_MESSAGE },
 		);
 		assert.ok(fetches > 1, "polls more than once before timing out");
 	});
 
-	it("does not treat failed as timeout even past the deadline", async () => {
-		let clock = 100_000;
+	it("cuts off a read that never answers at the deadline", async () => {
 		await assert.rejects(
 			waitForMailboxSynced({
-				fetchMailbox: async () => row(MailboxSyncStatus.failed),
-				timeoutMs: 1,
-				now: () => clock++,
-				delay: noDelay,
+				fetchMailbox: (signal) =>
+					new Promise((_, reject) => {
+						// A cut-off request reaches the wait tagged by the api client.
+						signal.addEventListener("abort", () =>
+							reject(new NetworkError(signal.reason)),
+						);
+					}),
+				timeoutMs: 5,
 			}),
-			(error: unknown) =>
-				error instanceof Error && error.message === MAILBOX_SYNC_FAILED_MESSAGE,
+			{ message: MAILBOX_SYNC_TIMEOUT_MESSAGE },
 		);
 	});
 
@@ -109,7 +103,7 @@ describe("waitForMailboxSynced", () => {
 					fetches += 1;
 					return row(MailboxSyncStatus.pending);
 				},
-				delay: noDelay,
+				pollIntervalMs: 1,
 			}),
 			isAbort,
 		);
@@ -127,24 +121,11 @@ describe("waitForMailboxSynced", () => {
 					if (fetches === 2) controller.abort();
 					return row(MailboxSyncStatus.pending);
 				},
-				delay: noDelay,
+				pollIntervalMs: 1,
 			}),
 			isAbort,
 		);
 		assert.equal(fetches, 2);
-	});
-
-	it("resolves across the real timer delay between polls", async () => {
-		const responses = [
-			row(MailboxSyncStatus.pending),
-			row(MailboxSyncStatus.synced),
-		];
-		let call = 0;
-		const result = await waitForMailboxSynced({
-			pollIntervalMs: 1,
-			fetchMailbox: async () => responses[call++],
-		});
-		assert.equal(result.syncStatus, MailboxSyncStatus.synced);
 	});
 
 	it("aborts an in-progress real timer delay", async () => {

@@ -14,7 +14,7 @@ import { invalidateSidebar } from "../lib/sidebar";
 import { useAccountFolders } from "./useSidebar";
 
 /**
- * Creates a mailbox for an account and refreshes the folder list on success.
+ * Creates a mailbox for an account and refreshes the sidebar once its wait ends.
  * The backend creates the row with a pending sync status and queues the IMAP
  * create.
  *
@@ -43,9 +43,6 @@ import { useAccountFolders } from "./useSidebar";
  * `createFolderIn` is the same seam for a folder made inside another one: the
  * parent is named by its provider path, and the name is joined to it with that
  * parent's own hierarchy delimiter. `createFolder` is it with no parent.
- *
- * `mutation` is exposed for callers that drive their own form state and want the
- * optimistic, non-waiting create.
  */
 export function useCreateMailbox(accountId: string | undefined) {
 	const queryClient = useQueryClient();
@@ -55,12 +52,7 @@ export function useCreateMailbox(accountId: string | undefined) {
 	// asked for once there is an account to ask about.
 	const { folders } = useAccountFolders(accountId);
 
-	const mutation = useMutation({
-		...mailboxOperationsCreateMailboxMutation(),
-		onSuccess: () => {
-			void invalidateSidebar(queryClient);
-		},
-	});
+	const mutation = useMutation(mailboxOperationsCreateMailboxMutation());
 
 	// fullPath -> mailboxId for a folder created but not yet confirmed, so a retry
 	// resumes the wait on it instead of re-creating. Cleared once it confirms.
@@ -113,9 +105,10 @@ export function useCreateMailbox(accountId: string | undefined) {
 			const path = { accountId, mailboxId };
 			const confirmed = await waitForMailboxSynced({
 				signal,
-				fetchMailbox: async () => {
+				fetchMailbox: async (signal) => {
 					const { data } = await mailboxDetailOperationsGetMailbox({
 						path,
+						signal,
 						throwOnError: true,
 					});
 					return data;
@@ -137,5 +130,5 @@ export function useCreateMailbox(accountId: string | undefined) {
 		[createFolderIn],
 	);
 
-	return { createFolder, createFolderIn, mutation };
+	return { createFolder, createFolderIn };
 }

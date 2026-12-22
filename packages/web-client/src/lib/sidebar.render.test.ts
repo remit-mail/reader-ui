@@ -62,6 +62,7 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 	}));
 	let folders = [
 		makeMailbox({ mailboxId: "inbox-1", fullPath: "INBOX" }),
+		makeMailbox({ mailboxId: "work-1", fullPath: "Work" }),
 		makeMailbox({
 			mailboxId: "inbox-2",
 			accountId: "acc-2",
@@ -221,12 +222,27 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 	assert.equal(loads(), 5, "a folder the mail server refuses to open");
 	assert.match(dom.text(), /Label 12/, "a failed page keeps the rows shown");
 	assert.doesNotMatch(dom.html(), /refuses to open/);
+	await round("syncing_others");
+	assert.equal(
+		loads(),
+		5,
+		"a failed refresh waits for the next finished round",
+	);
 	failing = false;
 	await round();
 	assert.equal(loads(), 6, "the round after a refresh that failed");
 	assert.match(dom.html(), /refuses to open/);
 	await round();
 	assert.equal(loads(), 6, "a quiet round after that");
+
+	// A folder that opens again is synced, so its stamp moves.
+	folders = folders.map((folder) => ({
+		...folder,
+		statusRefused: folder.mailboxId === "work-1",
+		lastMessageSyncAt: folder.mailboxId === "inbox-1" ? 2 : 1,
+	}));
+	await round();
+	assert.equal(loads(), 7, "one folder refused and another opened again");
 
 	dom.click(dom.byLabel("Expand filters"));
 	dom.click(dom.byText("button", "Has attachment"));

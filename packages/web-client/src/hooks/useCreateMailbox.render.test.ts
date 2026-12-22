@@ -151,8 +151,9 @@ describe("useCreateMailbox.createFolder validation", () => {
 			fullPath: "Taxes",
 			namespaceType: "personal",
 		});
-		// It confirmed the one folder, then the sidebar took it in.
+		// It confirmed the one folder, then the sidebar took it in with one read.
 		assert.equal(http?.to("/mailboxes/mbx-Taxes").length, 1);
+		assert.equal(http?.to("/sidebar").length, 1);
 		assert.ok(
 			harness?.queryClient
 				.getQueryData(sidebarOptions().queryKey)
