@@ -465,15 +465,25 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 
 	const activeStep = STEP_INDEX[step];
 	const applied = report?.applied === true;
+	// Until the server answers, nothing here can say what the import wrote or
+	// whether a password was stored.
+	const writing =
+		(step === "review" && importMutation.isPending) || updateAccount.isPending;
 	const flow: Flow = {
 		title: "Import a config file",
-		steps: stepsAround(IMPORT_STEPS, activeStep, applied && activeStep > 1),
+		steps: stepsAround(
+			IMPORT_STEPS,
+			activeStep,
+			writing || (applied && activeStep > 1),
+		),
 		activeStep,
 		onStepChange: (index) => {
 			if (index === 0) goToFile();
-			if (index === 2) backToAccounts();
+			if (index === 2 && !writing) backToAccounts();
 		},
-		onExit: () => onDone(applied ? "imported" : "abandoned"),
+		onExit: writing
+			? undefined
+			: () => onDone(applied ? "imported" : "abandoned"),
 	};
 
 	switch (step) {

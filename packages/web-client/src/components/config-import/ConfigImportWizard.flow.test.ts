@@ -173,6 +173,37 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 		};
 	};
 
+	it("offers no way out while the import is being written", async () => {
+		const written = Promise.withResolvers<void>();
+		const answer = applied();
+		const dom = start({
+			onImport: async (call) => {
+				if (call.body?.mode === "apply") await written.promise;
+				return answer();
+			},
+			accounts: [importedAccount()],
+		});
+		await pickFile(dom, "config.json", CONFIG);
+		dom.click(checkButton(dom));
+		await dom.flush();
+		dom.click(dom.byText("button", "Import 1 changes"));
+		await dom.flush();
+
+		const open = dom
+			.queryAll<HTMLButtonElement>("button")
+			.filter((button) => !button.disabled)
+			.map((button) => button.textContent ?? "");
+		assert.deepEqual(
+			open.filter((label) => /Exit|another file|File/.test(label)),
+			[],
+		);
+
+		written.resolve();
+		await dom.wait(20);
+		await dom.flush();
+		assert.match(dom.text(), /These accounts need credentials/);
+	});
+
 	it("marks the account ready once its password is verified and stored", async () => {
 		const dom = start({
 			onImport: applied(),

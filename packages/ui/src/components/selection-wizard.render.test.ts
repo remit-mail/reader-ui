@@ -754,8 +754,7 @@ describe("SelectionWizard", () => {
 		assert.deepEqual({ rewound, exits }, { rewound: [], exits: 1 });
 
 		pressBack("folder");
-		screen("folder").props.onStepChange(0);
-		assert.deepEqual({ rewound, exits }, { rewound: [1, 1], exits: 1 });
+		assert.deepEqual({ rewound, exits }, { rewound: [1], exits: 1 });
 	});
 
 	it("closes every step behind the run", () => {

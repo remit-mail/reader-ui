@@ -307,7 +307,7 @@ export function StepDryRunReport({
 			subtitle={`${fileName} · nothing has been written yet.`}
 			actions={
 				<>
-					<Button variant="secondary" onClick={onBack}>
+					<Button variant="secondary" disabled={applying} onClick={onBack}>
 						Choose another file
 					</Button>
 					<Button disabled={applying} onClick={onNext}>

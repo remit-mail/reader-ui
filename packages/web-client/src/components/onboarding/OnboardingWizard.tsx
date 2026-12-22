@@ -271,6 +271,18 @@ function StepConnector({
 	);
 }
 
+/** False once the step was left, for what comes back after that. */
+const useStepIsMounted = () => {
+	const mounted = useRef(true);
+	useEffect(() => {
+		mounted.current = true;
+		return () => {
+			mounted.current = false;
+		};
+	}, []);
+	return mounted;
+};
+
 const MICROSOFT_SERVICES: AccountService[] = ["Mail", "Calendar"];
 
 export interface StepMicrosoftEmailProps {
@@ -297,13 +309,7 @@ export function StepMicrosoftEmail({
 	// The account read is in flight across a step the user can leave — Escape and
 	// Back both unmount it — and it ends in a redirect that would take the whole
 	// window with it.
-	const stepIsMounted = useRef(true);
-	useEffect(() => {
-		stepIsMounted.current = true;
-		return () => {
-			stepIsMounted.current = false;
-		};
-	}, []);
+	const stepIsMounted = useStepIsMounted();
 	// The accounts this instance held when the redirect started. What comes back
 	// is recognised as new against it, so it has to be a real list — against an
 	// empty stand-in every account already here reads as the one just connected.
@@ -636,6 +642,9 @@ function StepAddress({
 	const [discovering, setDiscovering] = useState(false);
 	const [statusMsg, setStatusMsg] = useState("");
 	const [error, setError] = useState<string | null>(null);
+	// Leaving the step abandons the lookup, which would otherwise bring the
+	// wizard and the discarded address back.
+	const stepIsMounted = useStepIsMounted();
 
 	const handleSubmit = useCallback(async () => {
 		const trimmed = email.trim();
@@ -651,11 +660,12 @@ function StepAddress({
 			// Short budget — browser autoconfig fetches are CORS-blocked and
 			// fall through to the heuristic; see discoverSettings docs.
 			const result = await discoverSettings(trimmed);
+			if (!stepIsMounted.current) return;
 			onContinue(trimmed, displayName.trim(), result);
 		} finally {
 			setDiscovering(false);
 		}
-	}, [email, displayName, onContinue]);
+	}, [email, displayName, onContinue, stepIsMounted]);
 
 	useStepKeys({
 		onEnter: () => !discovering && void handleSubmit(),
@@ -1115,7 +1125,9 @@ function StepSync({
 		<FlowStep
 			flow={{
 				...flow,
-				onExit: accountId ? () => onGoToInbox(accountId) : flow.onExit,
+				// The server may be creating the account, so there is no way out
+				// until it answers.
+				onExit: accountId ? () => onGoToInbox(accountId) : undefined,
 			}}
 			title={`Syncing ${email}`}
 			subtitle="Newest mail first — you can start reading right away."

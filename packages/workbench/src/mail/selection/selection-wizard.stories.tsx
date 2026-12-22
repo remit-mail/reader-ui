@@ -74,6 +74,27 @@ export const OrganizePropertiesDoor: Story = {
 	},
 };
 
+export const JumpBackTwoSteps: Story = {
+	tags: ["!dev"],
+	play: async () => {
+		await openWizard(3, "Organize selected messages");
+		await userEvent.click(
+			await page().findByText(matchDoorLabel("properties", 3)),
+		);
+		await cont();
+		await page().findByRole("heading", { name: "Properties" });
+		await cont();
+		await page().findByRole("heading", { name: "Folder" });
+		await userEvent.click(
+			page().getByRole("button", { name: /^Step 1: Apply to/ }),
+		);
+		await page().findByRole("heading", { name: "Apply to" });
+		await expect(window.__TSR_ROUTER__?.state.location.search).toMatchObject({
+			wizard: "match",
+		});
+	},
+};
+
 export const DeleteWithUndo: Story = {
 	play: async () => {
 		await openWizard(2, "Move selected messages to Trash");

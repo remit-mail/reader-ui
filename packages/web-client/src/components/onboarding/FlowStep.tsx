@@ -35,15 +35,20 @@ export function FlowStep({
 			)}
 			actions={actions}
 		>
-			<div className="max-w-xl">{children}</div>
+			<div data-flow-step="" className="max-w-xl">
+				{children}
+			</div>
 		</Wizard>
 	);
 }
 
-/** Enter on one of these presses it, so the step does not move on as well. */
-const PRESSED_BY_ENTER = "button:not([aria-pressed]), a[href]";
+/** A field of the step, or the page around it while nothing in it has the focus. */
+const submits = (target: EventTarget | null): boolean =>
+	target instanceof Element &&
+	(target.matches("[data-flow-step] input") ||
+		target.querySelector("[data-flow-step]") !== null);
 
-/** Enter moves the step on and Escape goes back, wherever the focus is. */
+/** Enter in the step moves it on, unless a control takes the key. Escape goes back. */
 export function useStepKeys({
 	onEnter,
 	onEscape,
@@ -57,10 +62,8 @@ export function useStepKeys({
 	useEffect(() => {
 		const handler = (event: KeyboardEvent) => {
 			if (event.key === "Escape") keys.current.onEscape?.();
-			if (event.key !== "Enter") return;
-			const target = event.target;
-			if (target instanceof Element && target.closest(PRESSED_BY_ENTER)) return;
-			keys.current.onEnter?.();
+			if (event.key === "Enter" && submits(event.target))
+				keys.current.onEnter?.();
 		};
 		window.addEventListener("keydown", handler);
 		return () => window.removeEventListener("keydown", handler);
