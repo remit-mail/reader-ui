@@ -52,6 +52,24 @@ for (const { path, sheet, pick } of [
 		const picked = () => document.querySelector(pick);
 		await dom.waitFor(() => picked() !== null, `the ${sheet} sheet`, 10_000);
 
+		const link = picked();
+		if (link?.tagName === "A") {
+			// The new tab is the browser's part, which jsdom does not have.
+			document.addEventListener("click", (event) => event.preventDefault(), {
+				once: true,
+			});
+			dom.dispatch(
+				link,
+				new MouseEvent("click", {
+					bubbles: true,
+					cancelable: true,
+					ctrlKey: true,
+				}),
+			);
+			await dom.flush();
+			assert.equal(window.location.hash, "#nav", "a new tab closed the sheet");
+		}
+
 		dom.click(picked() as Element);
 		await dom.waitFor(
 			() => window.location.pathname !== path,

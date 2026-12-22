@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
 import { expect, waitFor, within } from "storybook/test";
+import { IsolatedEmailFrame } from "./isolated-email-frame.js";
 import { MobileReadingPane } from "./mobile-reading-pane.js";
 
 const subjects = ["First message", "Second message", "Third message"];
@@ -26,22 +27,23 @@ const SwipeBetweenMessages = () => {
 				}
 				onSwipePrevious={index > 0 ? () => setIndex(index - 1) : undefined}
 			>
-				<p className="p-4">Swipe the body left or right.</p>
+				<IsolatedEmailFrame html="<p>Swipe the mail left or right.</p>" />
 			</MobileReadingPane>
 		</div>
 	);
 };
 
-const swipe = (area: Element, fromX: number, toX: number) => {
+/** On the mail itself, whose frame keeps the finger from the pane around it. */
+const swipe = (mail: Document, fromX: number, toX: number) => {
 	const touch = (type: string, x: number) =>
-		area.dispatchEvent(
+		mail.body.dispatchEvent(
 			new PointerEvent(type, {
 				bubbles: true,
 				buttons: type === "pointerup" ? 0 : 1,
 				pointerType: "touch",
 				pointerId: 1,
 				clientX: x,
-				clientY: 200,
+				clientY: 10,
 			}),
 		);
 	touch("pointerdown", fromX);
@@ -55,22 +57,24 @@ export const SwipeToOpenNextAndPrevious: Story = {
 	render: () => <SwipeBetweenMessages />,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const area = canvasElement.querySelector("article > div.overflow-y-auto");
-		if (!area) throw new Error("reading area did not render");
+		const frame = await canvas.findByTitle<HTMLIFrameElement>("Email content");
+		await waitFor(() => expect(frame.offsetHeight).toBeGreaterThan(0));
+		const mail = frame.contentDocument;
+		if (!mail) throw new Error("the mail did not load");
 		await expect(canvas.getByRole("heading")).toHaveTextContent(
 			"Second message",
 		);
 
-		swipe(area, 300, 100);
+		swipe(mail, 300, 100);
 		await waitFor(() =>
 			expect(canvas.getByRole("heading")).toHaveTextContent("Third message"),
 		);
 
-		swipe(area, 100, 300);
+		swipe(mail, 100, 300);
 		await waitFor(() =>
 			expect(canvas.getByRole("heading")).toHaveTextContent("Second message"),
 		);
-		swipe(area, 100, 300);
+		swipe(mail, 100, 300);
 		await waitFor(() =>
 			expect(canvas.getByRole("heading")).toHaveTextContent("First message"),
 		);
