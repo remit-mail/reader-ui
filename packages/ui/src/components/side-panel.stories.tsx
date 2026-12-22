@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, screen, userEvent } from "storybook/test";
+import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { ConfirmPrompt } from "./confirm-prompt.js";
 import { SidePanel } from "./side-panel.js";
 import { Button } from "./ui/button.js";
@@ -72,15 +72,15 @@ export const TrapsTabAtBothEdges: Story = {
 	render: () => <Demo />,
 	play: async () => {
 		const field = await screen.findByLabelText("Name");
-		await expect(field).toHaveFocus();
+		await waitFor(() => expect(field).toHaveFocus());
 		await userEvent.tab();
 		await userEvent.tab();
 		await expect(screen.getByRole("button", { name: "Discard" })).toHaveFocus();
 		const dialog = screen.getByRole("dialog");
 		for (let press = 0; press < 4; press++) {
 			await userEvent.tab();
-			await expect(dialog).toContainElement(
-				document.activeElement as HTMLElement,
+			await waitFor(() =>
+				expect(dialog).toContainElement(document.activeElement as HTMLElement),
 			);
 		}
 	},
@@ -92,10 +92,11 @@ export const EscapeReturnsFocus: Story = {
 	play: async () => {
 		const opener = screen.getByRole("button", { name: "Edit calendar" });
 		await userEvent.click(opener);
-		await expect(await screen.findByLabelText("Name")).toHaveFocus();
+		const field = await screen.findByLabelText("Name");
+		await waitFor(() => expect(field).toHaveFocus());
 		await userEvent.keyboard("{Escape}");
-		await expect(screen.queryByRole("dialog")).toBeNull();
-		await expect(opener).toHaveFocus();
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await waitFor(() => expect(opener).toHaveFocus());
 	},
 };
 
@@ -105,7 +106,8 @@ export const AsksOverThePanel: Story = {
 	play: async () => {
 		const discard = await screen.findByRole("button", { name: "Discard" });
 		await userEvent.click(discard);
-		await expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+		const cancel = await screen.findByRole("button", { name: "Cancel" });
+		await waitFor(() => expect(cancel).toHaveFocus());
 		await userEvent.keyboard("{Escape}");
 		await expect(
 			screen.queryByRole("dialog", { name: "Discard your changes?" }),
@@ -113,6 +115,6 @@ export const AsksOverThePanel: Story = {
 		await expect(
 			screen.getByRole("dialog", { name: "Edit calendar" }),
 		).toBeVisible();
-		await expect(discard).toHaveFocus();
+		await waitFor(() => expect(discard).toHaveFocus());
 	},
 };

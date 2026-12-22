@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent } from "storybook/test";
+import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { MailOpen, Tag } from "../icons.js";
 import { OverflowMenu } from "./overflow-menu.js";
 import {
@@ -73,7 +73,7 @@ export const EscapeReturnsFocus: Story = {
 		await userEvent.click(trigger);
 		await screen.findByRole("menu");
 		await userEvent.keyboard("{Escape}");
-		await expect(screen.queryByRole("menu")).toBeNull();
-		await expect(trigger).toHaveFocus();
+		await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+		await waitFor(() => expect(trigger).toHaveFocus());
 	},
 };

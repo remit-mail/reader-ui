@@ -6,7 +6,7 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type HttpHandler, HttpResponse, http } from "msw";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld, NOW } from "../../mocks/story-frame/mail-world";
@@ -97,11 +97,10 @@ export const List: Story = {};
 
 export const RowMenu: Story = {
 	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
 		await openMenu(canvasElement, "you@example.com");
 		await expect(
-			canvas.getByRole("button", { name: /Disable/ }),
-		).toBeDisabled();
+			await screen.findByRole("menuitem", { name: /Disable/ }),
+		).toHaveAttribute("aria-disabled", "true");
 	},
 };
 
@@ -110,27 +109,26 @@ export const DisableImmediately: Story = {
 		const canvas = within(canvasElement);
 		await openMenu(canvasElement, "person1@example.com");
 		await userEvent.click(
-			await canvas.findByRole("button", { name: "Disable" }),
+			await screen.findByRole("menuitem", { name: "Disable" }),
 		);
 		await expect(
 			await canvas.findByRole("row", { name: /person1@example.com.*Disabled/ }),
 		).toBeVisible();
-		await expect(canvas.queryByRole("dialog")).toBeNull();
+		await expect(screen.queryByRole("dialog")).toBeNull();
 	},
 };
 
 export const ResetLink: Story = {
 	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
 		await openMenu(canvasElement, "person1@example.com");
 		await userEvent.click(
-			await canvas.findByRole("button", { name: "Reset password" }),
+			await screen.findByRole("menuitem", { name: "Reset password" }),
 		);
 		await expect(
-			await canvas.findByDisplayValue(RESET_URL),
+			await screen.findByDisplayValue(RESET_URL),
 		).toBeInTheDocument();
 		await expect(
-			canvas.getByRole("dialog", {
+			screen.getByRole("dialog", {
 				name: "Reset link for person1@example.com",
 			}),
 		).toBeVisible();
@@ -149,7 +147,7 @@ export const ActionFailed: Story = {
 		const canvas = within(canvasElement);
 		await openMenu(canvasElement, "person1@example.com");
 		await userEvent.click(
-			await canvas.findByRole("button", { name: "Disable" }),
+			await screen.findByRole("menuitem", { name: "Disable" }),
 		);
 		await expect(
 			await canvas.findByText("Couldn't disable person1@example.com"),

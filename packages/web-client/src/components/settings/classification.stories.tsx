@@ -351,9 +351,8 @@ export const MixedSources: Story = {
 			canvas.getByRole("button", { name: "Use your own key" }),
 		).toBeVisible();
 		await userEvent.click(canvas.getByRole("button", { name: "Clear" }));
-		const dialog = within(await canvas.findByRole("dialog"));
 		await expect(
-			dialog.getByText("Clear the provider settings?"),
+			await canvas.findByText(/^Clear the provider settings\?/),
 		).toBeVisible();
 	},
 };
@@ -434,13 +433,16 @@ export const ClearKeyConfirm: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await userEvent.click(await canvas.findByRole("button", { name: "Clear" }));
-		const dialog = within(await canvas.findByRole("dialog"));
 		await expect(
-			dialog.getByText("Clear the provider settings?"),
+			await canvas.findByText(
+				/^Clear the provider settings\? Classification is on\./,
+			),
 		).toBeVisible();
-		await expect(dialog.getByRole("button", { name: "Cancel" })).toHaveFocus();
-		await userEvent.click(dialog.getByRole("button", { name: "Clear" }));
-		await waitFor(() => expect(canvas.queryByRole("dialog")).toBeNull());
+		await expect(canvas.getByRole("button", { name: "Cancel" })).toHaveFocus();
+		await userEvent.click(canvas.getByRole("button", { name: "Clear" }));
+		await waitFor(() =>
+			expect(canvas.queryByRole("button", { name: "Clear" })).toBeNull(),
+		);
 		await expect(await useTheModel(canvasElement)).toHaveAttribute(
 			"aria-disabled",
 			"true",

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, userEvent } from "storybook/test";
 import { CalendarDetailsForm } from "./CalendarDetailsForm";
 import { CalendarFeedCard } from "./CalendarFeedCard";
 
@@ -96,9 +97,11 @@ export const RotateConfirm: Story = {
 	args: {
 		state: { status: "active", createdAt: CREATED, rotatedAt: 0 },
 	},
-	play: async ({ canvasElement }) => {
-		const buttons = [...canvasElement.querySelectorAll("button")];
-		buttons.find((button) => button.textContent === "Replace address")?.click();
+	play: async ({ canvas }) => {
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Replace address" }),
+		);
+		await expect(canvas.getByRole("button", { name: "Cancel" })).toHaveFocus();
 	},
 };
 
@@ -107,9 +110,9 @@ export const RevokeConfirm: Story = {
 	args: {
 		state: { status: "active", createdAt: CREATED, rotatedAt: 0 },
 	},
-	play: async ({ canvasElement }) => {
-		const buttons = [...canvasElement.querySelectorAll("button")];
-		buttons.find((button) => button.textContent === "Stop sharing")?.click();
+	play: async ({ canvas }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "Stop sharing" }));
+		await expect(canvas.getByRole("button", { name: "Cancel" })).toHaveFocus();
 	},
 };
 
