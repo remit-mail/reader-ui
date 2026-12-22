@@ -1176,7 +1176,6 @@ export {
 	resolveAgainstOverlays,
 	useOverlayScope,
 } from "./lib/overlay-scope.js";
-export { PopupContainer } from "./lib/popup-container.js";
 export { placePopup } from "./lib/popup-placement.js";
 export {
 	derivePropertyClauses,

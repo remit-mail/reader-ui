@@ -1,10 +1,5 @@
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import {
-	ConfirmDialog,
-	ErrorState,
-	PopupContainer,
-	useOverlayScope,
-} from "@remit/ui";
+import { ConfirmDialog, ErrorState, useOverlayScope } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 import { Drawer } from "vaul";
@@ -23,7 +18,6 @@ export const MobileComposeSheet = () => {
 	const closeRequestRef = useRef<(() => Promise<boolean>) | null>(null);
 	const closingRef = useRef(false);
 	const [showConfirm, setShowConfirm] = useState(false);
-	const [sheet, setSheet] = useState<HTMLElement | null>(null);
 
 	const {
 		isError: isConfigError,
@@ -58,13 +52,9 @@ export const MobileComposeSheet = () => {
 		setShowConfirm(false);
 	}, []);
 
-	// The scope answers Escape in vaul's place: vaul would close the sheet while
-	// a list in it is still open.
-	useOverlayScope({
-		id: "mobile-compose",
-		open: true,
-		answers: { back: () => handleOpenChange(false) },
-	});
+	// vaul answers Escape itself; declaring the scope is what keeps the rest of
+	// the keyboard off the list behind the sheet.
+	useOverlayScope({ id: "mobile-compose", open: true });
 
 	return (
 		<Drawer.Root
@@ -75,8 +65,6 @@ export const MobileComposeSheet = () => {
 			<Drawer.Portal>
 				<Drawer.Overlay className="fixed inset-0 z-40 bg-black/40" />
 				<Drawer.Content
-					ref={setSheet}
-					onEscapeKeyDown={(event) => event.preventDefault()}
 					className="fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-lg bg-background pb-[env(safe-area-inset-bottom,0px)]"
 					style={{ height: "95dvh" }}
 				>
@@ -98,15 +86,13 @@ export const MobileComposeSheet = () => {
 						</div>
 					) : (
 						<div className="flex-1 overflow-hidden">
-							<PopupContainer value={sheet}>
-								<ComposeForm
-									mode="new"
-									outboxMessageId={outboxMessageId}
-									onDraftCreated={adoptCreatedDraft}
-									closeRequestRef={closeRequestRef}
-									onClose={closeCompose}
-								/>
-							</PopupContainer>
+							<ComposeForm
+								mode="new"
+								outboxMessageId={outboxMessageId}
+								onDraftCreated={adoptCreatedDraft}
+								closeRequestRef={closeRequestRef}
+								onClose={closeCompose}
+							/>
 						</div>
 					)}
 				</Drawer.Content>

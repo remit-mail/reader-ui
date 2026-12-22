@@ -266,7 +266,7 @@ export const PhoneSheet: Story = {
 	},
 };
 
-/** The sheet blocks everything outside itself, so its lists open inside it. */
+/** The lists take a tap, and Escape closes an open list before the draft. */
 export const PhonePickers: Story = {
 	tags: ["!dev"],
 	globals: phone,
@@ -300,13 +300,13 @@ export const PhonePickers: Story = {
 		const sheet = await page().findByRole("dialog");
 		const from = await within(sheet).findByLabelText("From:");
 		await userEvent.click(from);
-		await within(sheet).findByRole("listbox");
+		await page().findByRole("listbox");
 		await userEvent.keyboard("{Escape}");
 		await waitFor(() => expect(from).toHaveAttribute("aria-expanded", "false"));
 		await expect(sheet).toBeVisible();
 		await userEvent.click(from);
 		await userEvent.click(
-			await within(sheet).findByRole("option", {
+			await page().findByRole("option", {
 				name: "alice.tan@acme.example",
 			}),
 		);
@@ -314,16 +314,14 @@ export const PhonePickers: Story = {
 
 		const to = within(sheet).getByLabelText("To:");
 		await userEvent.type(to, "gra");
-		await within(sheet).findByRole("option", { name: /Grace Hopper/ });
+		await page().findByRole("option", { name: /Grace Hopper/ });
 		await userEvent.keyboard("{Escape}");
-		await waitFor(() =>
-			expect(within(sheet).queryByRole("listbox")).toBeNull(),
-		);
+		await waitFor(() => expect(page().queryByRole("listbox")).toBeNull());
 		await expect(sheet).toBeVisible();
 
 		await userEvent.type(to, "ce");
 		await userEvent.click(
-			await within(sheet).findByRole("option", { name: /Grace Hopper/ }),
+			await page().findByRole("option", { name: /Grace Hopper/ }),
 		);
 		await expect(
 			within(sheet).getByRole("button", {

@@ -1,7 +1,6 @@
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
-	PopupContainer,
 	Select,
 	SelectContent,
 	SelectItem,
@@ -9,7 +8,7 @@ import {
 	SelectValue,
 } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
-import { useContext, useEffect } from "react";
+import { useEffect } from "react";
 
 interface FromSelectorProps {
 	selectedAccountId?: string;
@@ -20,7 +19,6 @@ export const FromSelector = ({
 	selectedAccountId,
 	onSelect,
 }: FromSelectorProps) => {
-	const container = useContext(PopupContainer);
 	const { data: config } = useQuery({
 		...configOperationsGetConfigOptions(),
 		staleTime: Infinity,
@@ -72,7 +70,7 @@ export const FromSelector = ({
 				<SelectTrigger id="from-account-selector" className="min-w-0 flex-1">
 					<SelectValue placeholder="Choose an account" />
 				</SelectTrigger>
-				<SelectContent container={container}>
+				<SelectContent>
 					{accounts.map((account) => (
 						<SelectItem key={account.accountId} value={account.accountId}>
 							{account.email}

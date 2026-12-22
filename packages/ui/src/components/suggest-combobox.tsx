@@ -1,5 +1,4 @@
-import { type ReactNode, type RefObject, useContext, useState } from "react";
-import { PopupContainer } from "../lib/popup-container.js";
+import { type ReactNode, type RefObject, useState } from "react";
 import {
 	Combobox,
 	ComboboxContent,
@@ -53,7 +52,6 @@ export function SuggestCombobox({
 	children,
 }: SuggestComboboxProps) {
 	const [offered, setOffered] = useState(false);
-	const container = useContext(PopupContainer);
 	return (
 		<Combobox
 			items={suggestions}
@@ -73,7 +71,7 @@ export function SuggestCombobox({
 			onItemHighlighted={onHighlight}
 		>
 			{children}
-			<ComboboxContent anchor={anchor} container={container}>
+			<ComboboxContent anchor={anchor}>
 				<ComboboxList aria-label={label}>
 					{(suggestion: Suggestion) => (
 						<ComboboxItem key={suggestion.value} value={suggestion}>
