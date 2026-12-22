@@ -182,7 +182,7 @@ export const LinkedInAgendaOnPhone: Story = {
 	globals: { viewport: { value: "mobile", isRotated: false } },
 };
 
-/** A time typed below the fold brings its range, and the card beside it, into view. */
+/** Times typed below the fold bring the range, and the card beside it, into view. */
 export const LateEventTyped: Story = {
 	name: "Late event typed",
 	tags: ["!dev"],
@@ -198,8 +198,11 @@ export const LateEventTyped: Story = {
 		await fireEvent.change(card.getByLabelText("Start time"), {
 			target: { value: "22:30" },
 		});
+		await fireEvent.change(card.getByLabelText("End time"), {
+			target: { value: "23:15" },
+		});
 		await expectBeside(dialog, () =>
-			canvas.getByRole("button", { name: / 22:30 - / }),
+			canvas.getByRole("button", { name: / 22:30 - 23:15/ }),
 		);
 		const save = card
 			.getByRole("button", { name: "Save" })

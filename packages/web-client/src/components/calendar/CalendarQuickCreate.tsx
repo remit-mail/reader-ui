@@ -4,6 +4,7 @@ import {
 	CalendarSheet,
 	DRAFT_CHIP,
 	type EventDraft,
+	isSelectTarget,
 	type QuickCreateMode,
 	type QuickTaskFields,
 } from "@remit/ui";
@@ -173,8 +174,9 @@ export function CalendarQuickCreate({
 		if (!card) return;
 		const remember = (event: FocusEvent) => {
 			if (
-				event.target instanceof HTMLInputElement ||
-				event.target instanceof HTMLSelectElement
+				event.target instanceof HTMLElement &&
+				(event.target instanceof HTMLInputElement ||
+					isSelectTarget(event.target))
 			)
 				lastFocused.current = event.target;
 		};
