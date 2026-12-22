@@ -53,6 +53,8 @@ export interface SearchBarProps {
 	 * caret, the keys and the ARIA.
 	 */
 	suggest?: SearchFieldSuggest;
+	/** Enter runs the query as typed; see `SearchChipInput`. */
+	submitOnEnter?: boolean;
 	className?: string;
 }
 
@@ -75,6 +77,7 @@ export const SearchBar = ({
 	size,
 	inputId,
 	suggest,
+	submitOnEnter,
 	className,
 }: SearchBarProps) => (
 	<SearchChipInput
@@ -90,6 +93,7 @@ export const SearchBar = ({
 		size={size}
 		inputId={inputId}
 		suggest={suggest}
+		submitOnEnter={submitOnEnter}
 		className={className}
 	/>
 );
