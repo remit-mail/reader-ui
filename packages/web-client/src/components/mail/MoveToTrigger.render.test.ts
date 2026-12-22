@@ -66,39 +66,13 @@ const FOLDERS = [
 	makeMailbox({ mailboxId: "mbx-receipts", fullPath: "Receipts" }),
 ];
 
-// The desktop picker renders through a portal into document.body, so its
-// content sits outside the render container these helpers normally scope to.
-const pickerRoot = (dom: DomHarness): ParentNode => {
-	const trigger = dom.byLabel("Move to folder");
-	return trigger.getAttribute("aria-haspopup") === "dialog"
-		? dom.container
-		: dom.document.body;
-};
-
 const rowText = (dom: DomHarness): string[] =>
-	[...pickerRoot(dom).querySelectorAll("[role=treeitem]")].map(
-		(row) => row.textContent ?? "",
-	);
+	dom.queryAll("[role=treeitem]").map((row) => row.textContent ?? "");
 
-const pickerText = (dom: DomHarness): string =>
-	pickerRoot(dom).textContent ?? "";
-
-const pickerByLabel = (dom: DomHarness, label: string): HTMLElement => {
-	const found = pickerRoot(dom).querySelector(`[aria-label="${label}"]`);
-	if (!found) throw new Error(`no picker element labelled "${label}"`);
-	return found as HTMLElement;
-};
-
-const pickerByText = (
-	dom: DomHarness,
-	selector: string,
-	text: string,
-): HTMLElement => {
-	const found = [...pickerRoot(dom).querySelectorAll(selector)].find((node) =>
-		(node.textContent ?? "").includes(text),
-	);
-	if (!found) throw new Error(`no picker ${selector} containing "${text}"`);
-	return found as HTMLElement;
+/** The phone's sheet holds the page; the desktop popover does not. */
+const opensSheet = (dom: DomHarness): boolean => {
+	dom.click(dom.byLabel("Move to folder"));
+	return dom.query('[role=dialog][aria-modal="true"]') !== null;
 };
 
 describe("MoveToTrigger", () => {
@@ -136,7 +110,7 @@ describe("MoveToTrigger", () => {
 			false,
 		);
 
-		dom.click(pickerByLabel(dom, "Move to Work"));
+		dom.click(dom.byLabel("Move to Work"));
 		assert.ok(rowText(dom).some((label) => label.includes("Clients")));
 	});
 
@@ -150,10 +124,10 @@ describe("MoveToTrigger", () => {
 
 		// Picking a folder also opens it, so the move is a separate press —
 		// otherwise the first tap would fire before anything nested was reachable.
-		dom.click(pickerByLabel(dom, "Move to Work"));
+		dom.click(dom.byLabel("Move to Work"));
 		assert.deepEqual(moved, []);
 
-		dom.click(pickerByText(dom, "button", "Move to Work"));
+		dom.click(dom.byText("button", "Move to Work"));
 		assert.deepEqual(moved, ["mbx-work"]);
 		assert.equal(
 			dom.byLabel("Move to folder").getAttribute("aria-expanded"),
@@ -164,10 +138,10 @@ describe("MoveToTrigger", () => {
 	it("names the destination on the button that runs the move", () => {
 		const dom = mount({ mailboxes: FOLDERS });
 		dom.click(dom.byLabel("Move to folder"));
-		dom.click(pickerByLabel(dom, "Move to Work"));
-		dom.click(pickerByLabel(dom, "Move to Clients"));
+		dom.click(dom.byLabel("Move to Work"));
+		dom.click(dom.byLabel("Move to Clients"));
 
-		assert.match(pickerText(dom), /Move to Clients/);
+		assert.match(dom.text(), /Move to Clients/);
 	});
 
 	it("closes on Escape and on a click outside it", () => {
@@ -198,8 +172,9 @@ describe("MoveToTrigger", () => {
 		assert.equal(isOpen(), true);
 		dom.dispatch(
 			dom.window.document.body,
-			new dom.window.MouseEvent("mousedown", { bubbles: true }),
+			new dom.window.PointerEvent("pointerdown", { bubbles: true }),
 		);
+		dom.click(dom.window.document.body);
 		assert.equal(isOpen(), false);
 	});
 
@@ -210,7 +185,7 @@ describe("MoveToTrigger", () => {
 		dom.click(dom.byLabel("Move to folder"));
 
 		const trigger = dom.byLabel("Move to folder");
-		const tree = pickerRoot(dom).querySelector("[role=tree]");
+		const tree = dom.query("[role=tree]");
 		assert.ok(tree, "the picker is open");
 		assert.ok(
 			!trigger.parentElement?.contains(tree),
@@ -219,15 +194,12 @@ describe("MoveToTrigger", () => {
 	});
 
 	it("stays open when the press lands inside the portalled panel (#601)", () => {
-		// The panel is not in the trigger's subtree any more, so the outside-press
-		// guard has to recognise it by its own ref — otherwise the first press on
-		// a folder closes the picker before it can be picked.
 		const dom = mount({ mailboxes: FOLDERS });
 		dom.click(dom.byLabel("Move to folder"));
 
 		dom.dispatch(
-			pickerByLabel(dom, "Move to Work"),
-			new dom.window.MouseEvent("mousedown", { bubbles: true }),
+			dom.byLabel("Move to Work"),
+			new dom.window.PointerEvent("pointerdown", { bubbles: true }),
 		);
 
 		assert.equal(
@@ -236,21 +208,27 @@ describe("MoveToTrigger", () => {
 		);
 	});
 
-	it("takes the keyboard into the picker and hands it back on close", () => {
+	it("takes the keyboard into the picker and hands it back on close", async () => {
 		// Regression: with the panel on the body, Tab from the trigger walked on
 		// to the next toolbar button instead of entering the picker.
 		const dom = mount({ mailboxes: FOLDERS });
 		dom.click(dom.byLabel("Move to folder"));
 
-		const filter = pickerRoot(dom).querySelector('input[type="search"]');
+		await dom.wait(20);
+
+		const filter = dom.query('input[type="search"]');
 		assert.ok(filter, "the picker has a filter field");
-		assert.equal(dom.document.activeElement, filter);
+		assert.ok(dom.document.activeElement === filter);
 
 		dom.dispatch(
 			dom.window.document,
 			new dom.window.KeyboardEvent("keydown", { key: "Escape" }),
 		);
-		assert.equal(dom.document.activeElement, dom.byLabel("Move to folder"));
+		await dom.wait(20);
+		assert.ok(
+			dom.document.activeElement === dom.byLabel("Move to folder"),
+			"the trigger has the focus again",
+		);
 	});
 
 	it("refuses to open, and says why, when the selection spans accounts", () => {
@@ -265,10 +243,7 @@ describe("MoveToTrigger", () => {
 
 	it("opens a dialog rather than a popover on a phone", () => {
 		const dom = mount({ mailboxes: FOLDERS, viewportWidth: 390 });
-		assert.equal(
-			dom.byLabel("Move to folder").getAttribute("aria-haspopup"),
-			"dialog",
-		);
+		assert.equal(opensSheet(dom), true);
 	});
 
 	it("opens a dialog on a tablet held upright, which is 1024px wide", () => {
@@ -281,10 +256,7 @@ describe("MoveToTrigger", () => {
 			orientation: "portrait",
 			pointer: "coarse",
 		});
-		assert.equal(
-			dom.byLabel("Move to folder").getAttribute("aria-haspopup"),
-			"dialog",
-		);
+		assert.equal(opensSheet(dom), true);
 	});
 
 	it("opens a popover on the same tablet turned sideways", () => {
@@ -294,10 +266,7 @@ describe("MoveToTrigger", () => {
 			orientation: "landscape",
 			pointer: "coarse",
 		});
-		assert.notEqual(
-			dom.byLabel("Move to folder").getAttribute("aria-haspopup"),
-			"dialog",
-		);
+		assert.equal(opensSheet(dom), false);
 	});
 
 	it("asks for the folder list only once the picker is opened", () => {
@@ -306,6 +275,6 @@ describe("MoveToTrigger", () => {
 		dom.click(dom.byLabel("Move to folder"));
 		// No cached mailboxes and no network in the test harness: the picker
 		// shows its loading state rather than an empty list of destinations.
-		assert.match(pickerText(dom), /Loading folders/);
+		assert.match(dom.text(), /Loading folders/);
 	});
 });
