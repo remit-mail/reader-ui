@@ -39,16 +39,7 @@ import {
 
 interface MailSidebarAdapterProps {
 	accounts: RemitImapAccountResponse[];
-	/**
-	 * Fires after the user selects a mailbox entry. The mobile drawer wires this
-	 * to close itself on selection (#199). Desktop callers omit it.
-	 */
-	onMailboxSelect?: () => void;
-	/**
-	 * "desktop" (default) wraps the nav in a full-height aside — Pane 1 of the
-	 * 4-pane shell. "drawer" renders the nav body only so the mobile Drawer
-	 * panel can pin a settings footer below it (#685).
-	 */
+	/** "drawer" is the phone's folders sheet, with thumb-sized rows. */
 	variant?: "desktop" | "drawer";
 }
 
@@ -143,14 +134,13 @@ function toNavLabels(labels: RemitImapSidebarLabelRow[]): NavLabel[] {
 }
 
 /**
- * Pane 1 of the 4-pane shell. Data bridge that reads the one sidebar query,
+ * Data bridge that reads the one sidebar query,
  * maps its rows onto the kit's NavAccount shape, and renders each entry as a real
  * router anchor via the kit's `linkComponent` render-prop. Replaces the retired
  * local MailSidebar (#898).
  */
 export function MailSidebarAdapter({
 	accounts,
-	onMailboxSelect,
 	variant = "desktop",
 }: MailSidebarAdapterProps) {
 	const queryClient = useQueryClient();
@@ -257,22 +247,6 @@ export function MailSidebarAdapter({
 				</NavLink>
 			);
 		}
-		if (navId === "calendar") {
-			// No list segment to name: the calendar's index route sends the reader
-			// to the week they are in, so a bookmark of the nav entry keeps working
-			// tomorrow.
-			return (
-				<NavLink
-					to="/calendar"
-					onClick={() => onClick?.()}
-					className={className}
-					aria-label={ariaLabel}
-					title={title}
-				>
-					{children}
-				</NavLink>
-			);
-		}
 		if (navId === "outbox") {
 			return (
 				<NavLink
@@ -317,19 +291,6 @@ export function MailSidebarAdapter({
 				</NavLink>
 			);
 		}
-		if (navId === "settings") {
-			return (
-				<NavLink
-					to="/settings/accounts"
-					onClick={() => onClick?.()}
-					className={className}
-					aria-label={ariaLabel}
-					title={title}
-				>
-					{children}
-				</NavLink>
-			);
-		}
 		return (
 			<NavLink
 				to="/mail/$mailboxId"
@@ -362,7 +323,6 @@ export function MailSidebarAdapter({
 		// entry is an unambiguous "show me this", so it clears here regardless.
 		// It is a user action, not a mirror, so it cannot race in-flight typing.
 		onSearchChange("");
-		onMailboxSelect?.();
 	};
 
 	return (

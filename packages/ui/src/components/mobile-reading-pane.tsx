@@ -196,11 +196,7 @@ export function MobileReadingPane({
 					title="Intelligence"
 					fill
 				>
-					<IntelligencePanel
-						data={intelligence}
-						hideCloseButton
-						className="h-full w-full border-l-0"
-					/>
+					<IntelligencePanel data={intelligence} />
 				</SidePanel>
 			)}
 		</article>

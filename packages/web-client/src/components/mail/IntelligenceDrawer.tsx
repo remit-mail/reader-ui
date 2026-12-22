@@ -1,52 +1,28 @@
-import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import type { OpenThreadTarget } from "../../routing";
-import type { ReplyWithText } from "../compose/reply-with-times";
-import { Drawer } from "../layout/Drawer";
-import { IntelligencePane } from "./IntelligencePane";
+import { SidePanel } from "@remit/ui";
+import {
+	IntelligencePane,
+	type IntelligencePaneProps,
+} from "./IntelligencePane";
 
 /**
- * The intelligence pane as a modal drawer — the surface every list pane uses
- * wherever the rail has no room, which is the phone and the two-pane desktop
- * band between 1024 and 1280px. Its open state is the caller's
- * (`useIntelligenceSurface`); what is inside it is the same panel the rail
- * mounts, minus its own close, because the drawer's header already carries one.
+ * Intelligence about the open message, over the page. It opens only when asked:
+ * the toolbar's control, `i`, or the spam banner's "Why?".
  */
 export function IntelligenceDrawer({
 	isOpen,
 	onClose,
-	thread,
-	accountId,
-	onAfterOptimisticRemove,
-	onReplyWithText,
-	onOpenThread,
-}: {
-	isOpen: boolean;
-	onClose: () => void;
-	thread?: RemitImapThreadMessageResponse;
-	accountId?: string;
-	onAfterOptimisticRemove?: (messageIds: string[]) => void;
-	onReplyWithText?: ReplyWithText;
-	onOpenThread?: (target: OpenThreadTarget) => void;
-}) {
+	...pane
+}: IntelligencePaneProps & { isOpen: boolean; onClose: () => void }) {
 	return (
-		<Drawer
-			isOpen={isOpen}
+		<SidePanel
+			open={isOpen}
 			onClose={onClose}
-			ariaLabel="Message details"
-			side="right"
-			// The key that raised it takes it away again (#840); every other verb
-			// stays with the list behind the scrim, which is not the subject here.
+			title="Message details"
+			description="Intelligence"
+			fill
 			answers={{ toggleIntelligence: onClose }}
 		>
-			<IntelligencePane
-				onClose={onClose}
-				thread={thread}
-				accountId={accountId}
-				hideCloseButton
-				onAfterOptimisticRemove={onAfterOptimisticRemove}
-				onReplyWithText={onReplyWithText}
-				onOpenThread={onOpenThread}
-			/>
-		</Drawer>
+			<IntelligencePane {...pane} />
+		</SidePanel>
 	);
 }

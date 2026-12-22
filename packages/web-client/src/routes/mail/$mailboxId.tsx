@@ -1,6 +1,6 @@
 /**
- * /mail/$mailboxId — one folder, the fullest of the four list layouts: list,
- * reading pane and intelligence rail.
+ * /mail/$mailboxId — one folder, the fullest of the four list layouts: list
+ * and reading pane, and the intelligence panel.
  *
  * The literal lists are declared as siblings and TanStack matches literals
  * first, so a mailbox id can never be read as one of them.
@@ -26,7 +26,6 @@ function MailboxLayout() {
 				list={<MailboxPane.List />}
 				reading={<Outlet />}
 				intelligence={<MailboxPane.Intelligence />}
-				hasThread={Boolean(thread)}
 			/>
 		</MailboxPane>
 	);

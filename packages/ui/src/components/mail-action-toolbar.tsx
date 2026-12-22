@@ -109,7 +109,7 @@ export function MailActionToolbar({
 		<div className="relative">
 			<header
 				className={cn(
-					"flex h-10 shrink-0 items-center gap-1 border-b border-border bg-card px-3",
+					"flex h-10 shrink-0 items-center gap-1 px-3 md:px-4",
 					className,
 				)}
 			>
@@ -180,10 +180,7 @@ export function MailActionToolbar({
 			</header>
 			{unavailableHint && (
 				// biome-ignore lint/a11y/useSemanticElements: <p> with role="status" preserves block layout; <output> is inline
-				<p
-					role="status"
-					className="border-b border-border bg-muted px-3 py-1 text-xs text-faint"
-				>
+				<p role="status" className="px-5 py-1 text-xs text-faint">
 					{unavailableHint}
 				</p>
 			)}

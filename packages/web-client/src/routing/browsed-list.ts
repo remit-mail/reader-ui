@@ -10,7 +10,6 @@ import {
 	locationOpensDetail,
 	mailListRoute,
 } from "../lib/mail-route";
-import { useRetainOpenPanels } from "./fragment";
 
 export type { BrowsedList };
 
@@ -58,22 +57,20 @@ export function useOpensDetail(): boolean {
  */
 export function useNavigateToBrowsedList(): () => void {
 	const navigate = useNavigate();
-	const retainPanels = useRetainOpenPanels();
 	const { list, mailboxId, labelId } = useBrowsedList();
 
 	return useCallback(() => {
 		const search = (prev: Record<string, unknown>) => prev;
-		const hash = retainPanels;
 		if (list === "flagged") {
-			navigate({ to: "/mail/flagged", search, hash });
+			navigate({ to: "/mail/flagged", search });
 			return;
 		}
 		if (list === "outbox") {
-			navigate({ to: "/mail/outbox", search, hash });
+			navigate({ to: "/mail/outbox", search });
 			return;
 		}
 		if (list === "mailbox" && mailboxId) {
-			navigate({ to: "/mail/$mailboxId", params: { mailboxId }, search, hash });
+			navigate({ to: "/mail/$mailboxId", params: { mailboxId }, search });
 			return;
 		}
 		if (list === "label" && labelId) {
@@ -81,10 +78,9 @@ export function useNavigateToBrowsedList(): () => void {
 				to: "/mail/label/$labelId",
 				params: { labelId },
 				search,
-				hash,
 			});
 			return;
 		}
-		navigate({ to: "/mail/inbox", search, hash });
-	}, [navigate, retainPanels, list, mailboxId, labelId]);
+		navigate({ to: "/mail/inbox", search });
+	}, [navigate, list, mailboxId, labelId]);
 }

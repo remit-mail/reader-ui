@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
 import type { RsvpState } from "./calendar-types.js";
 import type { IntelligenceCalendarData } from "./intelligence-calendar.js";
@@ -27,11 +27,6 @@ import { IntelligencePanel } from "./intelligence-panel.js";
  * rather than a longer column because the panel already carries the sender, and
  * because the question only exists while a decision about time is open.
  *
- * The strip lives on `IntelligencePanel` itself, so both hosts inherit it: the
- * rail that shows from 1280px up, and the drawer every narrower layout opens in
- * its place. Both are framed below, because a tab strip that works in a 304px
- * rail and breaks in a full-height sheet is not one component.
- *
  * The rule under every state here: nothing reaches the calendar unless a person
  * presses the button, and pressing it tells the organiser nothing. This plan
  * sends no reply, so the card says so where the press happens.
@@ -52,16 +47,12 @@ function PanelDemo({
 	sender,
 	calendar,
 	initialTab = "calendar",
-	hideCloseButton,
 	touch,
-	className,
 }: {
 	sender: IntelligenceData;
 	calendar: IntelligenceCalendarData;
 	initialTab?: IntelligenceTabId;
-	hideCloseButton?: boolean;
 	touch?: boolean;
-	className?: string;
 }) {
 	const [tab, setTab] = useState<IntelligenceTabId>(initialTab);
 	const [rsvp, setRsvp] = useState<RsvpState>(
@@ -104,7 +95,6 @@ function PanelDemo({
 	return (
 		<div className="flex h-full min-w-0 flex-col">
 			<IntelligencePanel
-				className={className}
 				data={sender}
 				calendar={{
 					data,
@@ -156,7 +146,6 @@ function PanelDemo({
 				}}
 				tab={tab}
 				onTabChange={setTab}
-				hideCloseButton={hideCloseButton}
 				touch={touch}
 			/>
 			{lastAction !== "" && (
@@ -168,123 +157,28 @@ function PanelDemo({
 	);
 }
 
-/* ------------------------------------------------------------------ */
-/* Host 1: the rail, 1280px and up                                     */
-/* ------------------------------------------------------------------ */
-
-function RailHost({
-	subject,
-	children,
-}: {
-	subject: string;
-	children: ReactNode;
-}) {
-	return (
-		<div className="flex h-[860px] w-[1440px] overflow-hidden rounded-lg border border-border bg-background">
-			<div className="w-14 shrink-0 border-r border-border bg-muted" />
-			<div className="w-56 shrink-0 border-r border-border bg-muted" />
-			<div className="w-80 shrink-0 border-r border-border bg-card" />
-			<div className="flex min-w-0 flex-1 flex-col bg-card">
-				<header className="flex h-10 shrink-0 items-center border-b border-border px-3">
-					<h1 className="min-w-0 flex-1 truncate text-dense font-semibold text-foreground">
-						{subject}
-					</h1>
-				</header>
-				<p className="px-3 py-4 text-dense text-muted-foreground">
-					The message. The panel beside it is the surface under review.
-				</p>
-			</div>
-			{children}
-		</div>
-	);
-}
-
-/* ------------------------------------------------------------------ */
-/* Host 2: the drawer, below 1280px                                    */
-/* ------------------------------------------------------------------ */
-
-function DrawerHost({
-	subject,
-	children,
-}: {
-	subject: string;
-	children: ReactNode;
-}) {
-	return (
-		<div className="relative flex h-[860px] w-[900px] overflow-hidden rounded-lg border border-border bg-background">
-			<div className="w-72 shrink-0 border-r border-border bg-card" />
-			<div className="flex min-w-0 flex-1 flex-col bg-card">
-				<header className="flex h-10 shrink-0 items-center border-b border-border px-3">
-					<h1 className="min-w-0 flex-1 truncate text-dense font-semibold text-foreground">
-						{subject}
-					</h1>
-				</header>
-			</div>
-			<div className="absolute inset-0 bg-black/40" />
-			<aside className="absolute inset-y-0 right-0 flex w-[420px] flex-col border-l border-border bg-card shadow-2xl">
-				<header className="flex h-10 shrink-0 items-center justify-between border-b border-border px-3">
-					<span className="text-dense font-semibold text-foreground">
-						Message details
-					</span>
-					<span className="text-xs text-faint">the drawer's own close</span>
-				</header>
-				<div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
-			</aside>
-		</div>
-	);
-}
-
 const REPORT = "https://github.com/remit-mail/reader/issues/new";
 
-const KICKOFF = "Invitation: Billing migration kickoff — Thu 11 Jun, 14:00";
-const THURSDAY = "Can we meet Thursday?";
-const FLIGHT = "Your booking is confirmed — KL1693 Amsterdam to Lisbon";
-const PLAIN = "Re: Reading pane density — a vote for calmer";
-
-function rail(
-	subject: string,
+function panel(
 	sender: IntelligenceData,
 	calendar: IntelligenceCalendarData,
-	initialTab: IntelligenceTabId = "calendar",
+	initialTab?: IntelligenceTabId,
 ): Story {
 	return {
 		render: () => (
-			<RailHost subject={subject}>
+			<div className="h-[860px] w-[480px] rounded-lg bg-card">
 				<PanelDemo
 					sender={sender}
 					calendar={calendar}
 					initialTab={initialTab}
-					className="h-full"
 				/>
-			</RailHost>
-		),
-	};
-}
-
-function drawer(
-	subject: string,
-	sender: IntelligenceData,
-	calendar: IntelligenceCalendarData,
-	initialTab: IntelligenceTabId = "calendar",
-): Story {
-	return {
-		render: () => (
-			<DrawerHost subject={subject}>
-				<PanelDemo
-					sender={sender}
-					calendar={calendar}
-					initialTab={initialTab}
-					hideCloseButton
-					touch
-					className="h-full w-full border-l-0"
-				/>
-			</DrawerHost>
+			</div>
 		),
 	};
 }
 
 /* ------------------------------------------------------------------ */
-/* The states the review is about, in the rail                         */
+/* The states the review is about                                      */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -294,13 +188,13 @@ function drawer(
  * after. The button reads "Add to calendar" because that is all pressing it
  * does — Priya learns nothing from it, and the card says so.
  */
-export const InviteWithAClash = rail(KICKOFF, organiserSender, inviteWithClash);
+export const InviteWithAClash = panel(organiserSender, inviteWithClash);
 
 /**
  * An answer the server turned down. The card keeps its buttons and says why in
  * the place the press happened, so a refusal never reads as a dead button.
  */
-export const AnswerRefused = rail(KICKOFF, organiserSender, {
+export const AnswerRefused = panel(organiserSender, {
 	...inviteWithClash,
 	invite: inviteWithClash.invite && {
 		...inviteWithClash.invite,
@@ -314,7 +208,7 @@ export const AnswerRefused = rail(KICKOFF, organiserSender, {
  * An answer on its way. The buttons wait for it rather than letting a second
  * press send a second request.
  */
-export const AnswerInFlight = rail(KICKOFF, organiserSender, {
+export const AnswerInFlight = panel(organiserSender, {
 	...inviteWithClash,
 	invite: inviteWithClash.invite && { ...inviteWithClash.invite, busy: true },
 });
@@ -323,7 +217,7 @@ export const AnswerInFlight = rail(KICKOFF, organiserSender, {
  * Declined, and said so. Nothing was written to a calendar and nothing was
  * sent to the organiser.
  */
-export const Declined = rail(KICKOFF, organiserSender, {
+export const Declined = panel(organiserSender, {
 	...inviteWithClash,
 	invite: inviteWithClash.invite && {
 		...inviteWithClash.invite,
@@ -335,7 +229,7 @@ export const Declined = rail(KICKOFF, organiserSender, {
  * Dismissed, or muted, without an answer. The card stays beside the message,
  * and Change brings the answers back.
  */
-export const Dismissed = rail(KICKOFF, organiserSender, {
+export const Dismissed = panel(organiserSender, {
 	...inviteWithClash,
 	invite: inviteWithClash.invite && {
 		...inviteWithClash.invite,
@@ -348,7 +242,7 @@ export const Dismissed = rail(KICKOFF, organiserSender, {
  * Answered maybe. The event is on the calendar as tentative, and the organiser
  * was not told.
  */
-export const AnsweredMaybe = rail(KICKOFF, organiserSender, {
+export const AnsweredMaybe = panel(organiserSender, {
 	...inviteWithClash,
 	invite: inviteWithClash.invite && {
 		...inviteWithClash.invite,
@@ -360,7 +254,7 @@ export const AnsweredMaybe = rail(KICKOFF, organiserSender, {
  * No calendar to write to yet. Adding and maybe wait for one, with the way to make it;
  * declining and muting write nothing to a calendar and stay live.
  */
-export const NoCalendarYet = rail(KICKOFF, organiserSender, {
+export const NoCalendarYet = panel(organiserSender, {
 	...inviteWithClash,
 	invite: inviteWithClash.invite && {
 		...inviteWithClash.invite,
@@ -382,7 +276,7 @@ export const NoCalendarYet = rail(KICKOFF, organiserSender, {
  * The invitations in this message could not be read. The tab says so, with the
  * way to report it, rather than claiming the message says nothing about time.
  */
-export const ReadFailure = rail(PLAIN, organiserSender, {
+export const ReadFailure = panel(organiserSender, {
 	...nothingAboutTime,
 	failure:
 		"Couldn't read the invitations in this message. Reopen it to try again.",
@@ -394,8 +288,7 @@ export const ReadFailure = rail(PLAIN, organiserSender, {
  * says that too — silence there would read as "not checked", which is the same
  * as not knowing.
  */
-export const InviteWithNothingBooked = rail(
-	KICKOFF,
+export const InviteWithNothingBooked = panel(
 	organiserSender,
 	inviteWithoutClash,
 );
@@ -407,7 +300,7 @@ export const InviteWithNothingBooked = rail(
  * of an answer, and pressing it opens the conversation that carries it.
  */
 export const SupersededInvitation: Story = {
-	...rail(KICKOFF, organiserSender, supersededInvite),
+	...panel(organiserSender, supersededInvite),
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await userEvent.click(
@@ -425,11 +318,7 @@ export const SupersededInvitation: Story = {
  * reason nothing reaches it that way. Until then the event is still there and
  * the card says why.
  */
-export const CancellationAwaitingYou = rail(
-	KICKOFF,
-	organiserSender,
-	cancelledInvite,
-);
+export const CancellationAwaitingYou = panel(organiserSender, cancelledInvite);
 
 /**
  * A flight confirmation, read out of a machine-readable booking block rather
@@ -437,11 +326,7 @@ export const CancellationAwaitingYou = rail(
  * never said whose clock; Lisbon runs an hour behind. Add stays refused until
  * someone picks one, because booking the wrong hour is worse than asking.
  */
-export const FlightConfirmation = rail(
-	FLIGHT,
-	airlineSender,
-	flightConfirmation,
-);
+export const FlightConfirmation = panel(airlineSender, flightConfirmation);
 
 /**
  * "Can we do Thursday?" — three hours named in prose, each checked against the
@@ -449,82 +334,20 @@ export const FlightConfirmation = rail(
  * The half-hours under them go into the reply as plain text; ticking one books
  * nothing.
  */
-export const ProseTimeThread = rail(THURSDAY, organiserSender, proseTimeThread);
+export const ProseTimeThread = panel(organiserSender, proseTimeThread);
 
 /**
  * A message with no time in it. The tab is still there — it is part of the
  * panel, not something that appears and disappears — and it says plainly that
  * there is nothing to decide rather than showing an empty frame.
  */
-export const EmptyCalendarTab = rail(PLAIN, organiserSender, nothingAboutTime);
+export const EmptyCalendarTab = panel(organiserSender, nothingAboutTime);
 
 /**
  * The Sender tab, unchanged. Every section that was in the panel before is
  * where it was; the strip above it is the only thing that is new.
  */
-export const SenderTabUnchanged = rail(
-	KICKOFF,
-	organiserSender,
-	inviteWithClash,
-	"sender",
-);
-
-/* ------------------------------------------------------------------ */
-/* The same states in the drawer, which every layout under 1280 opens  */
-/* ------------------------------------------------------------------ */
-
-/** The clash check in the drawer. Same panel, same tabs, larger hit targets. */
-export const DrawerInviteWithAClash = drawer(
-	KICKOFF,
-	organiserSender,
-	inviteWithClash,
-);
-
-/** Nothing booked, in the drawer. */
-export const DrawerInviteWithNothingBooked = drawer(
-	KICKOFF,
-	organiserSender,
-	inviteWithoutClash,
-);
-
-/** The superseded revision, in the drawer. */
-export const DrawerSupersededInvitation = drawer(
-	KICKOFF,
-	organiserSender,
-	supersededInvite,
-);
-
-/** The cancellation still waiting on the reader, in the drawer. */
-export const DrawerCancellationAwaitingYou = drawer(
-	KICKOFF,
-	organiserSender,
-	cancelledInvite,
-);
-
-/** The flight and its unsettled clock, in the drawer. */
-export const DrawerFlightConfirmation = drawer(
-	FLIGHT,
-	airlineSender,
-	flightConfirmation,
-);
-
-/** The hours named in prose, in the drawer. */
-export const DrawerProseTimeThread = drawer(
-	THURSDAY,
-	organiserSender,
-	proseTimeThread,
-);
-
-/** Nothing about a time, in the drawer. */
-export const DrawerEmptyCalendarTab = drawer(
-	PLAIN,
-	organiserSender,
-	nothingAboutTime,
-);
-
-/** The Sender tab in the drawer, unchanged from what it was before the strip. */
-export const DrawerSenderTabUnchanged = drawer(
-	KICKOFF,
+export const SenderTabUnchanged = panel(
 	organiserSender,
 	inviteWithClash,
 	"sender",

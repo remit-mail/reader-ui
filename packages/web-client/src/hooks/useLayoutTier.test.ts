@@ -78,7 +78,7 @@ describe("a touch screen held upright is never desktop", () => {
 });
 
 describe("isSinglePaneTier — compose surface must mount below desktop", () => {
-	// Regression: AppShellSlotted mounts the reading pane only at desktop, and
+	// Regression: the reading pane mounts only at desktop, and
 	// the compose surface lives in the single pane below it. Tablet (768–1023)
 	// must be single-pane so "c" / the FAB can open compose — keying the pane
 	// choice off "phone" alone left tablet with no compose surface.

@@ -30,7 +30,6 @@ import {
 	ComfortableRowTextContent,
 	cn,
 	comfortableRowClass,
-	PaneHeader,
 	SenderAvatar,
 	type ThreadRowData,
 	type ThreadSection,
@@ -41,14 +40,14 @@ import { useMemo } from "react";
 
 import { groupDraftSections } from "../../lib/drafts";
 import { useComposeDraftId, useEditDraft, useOpenThread } from "../../routing";
-import { NavMenuButton } from "./NavMenuButton";
+import { ListHeader } from "./ListHeader";
 
 // ---------------------------------------------------------------------------
 // Section header
 // ---------------------------------------------------------------------------
 
 const SectionHeader = ({ label, count }: { label: string; count: number }) => (
-	<div className="sticky top-0 z-10 flex items-baseline justify-between border-b border-border bg-muted px-3 py-1">
+	<div className="sticky top-0 z-10 flex items-baseline justify-between px-4 py-1">
 		<span className="text-xs font-semibold uppercase tracking-wider text-faint">
 			{label}
 		</span>
@@ -193,14 +192,14 @@ export function DraftsView({
 	const isEmpty = sections.length === 0;
 
 	return (
-		<section className="flex h-full w-full flex-col bg-card">
-			<PaneHeader title={title} leading={<NavMenuButton />}>
+		<section className="flex h-full w-full flex-col">
+			<ListHeader title={title}>
 				{(unreadCount ?? 0) > 0 && (
 					<span className="shrink-0 text-xs text-faint tabular-nums">
 						{unreadCount} unread
 					</span>
 				)}
-			</PaneHeader>
+			</ListHeader>
 
 			{/* Scrollable body */}
 			<div className="flex-1 overflow-y-auto">

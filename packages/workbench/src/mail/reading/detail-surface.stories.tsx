@@ -39,30 +39,6 @@ const composeAndSearch = async () => {
 	await expect(page().getAllByLabelText("To:")).toHaveLength(1);
 };
 
-export const SheetOpensOverTheRail: Story = {
-	tags: ["!dev"],
-	args: { url: `${messageUrl("q3-planning")}#intelligence` },
-	globals: { viewport: { value: "desktop", isRotated: false } },
-	play: async () => {
-		await expect(await page().findByText("Intelligence")).toBeInTheDocument();
-
-		await userEvent.keyboard("?");
-		const sheet = await page().findByRole("dialog", {
-			name: "Keyboard shortcuts",
-		});
-		await expect(sheet).toBeVisible();
-		await expect(page().getByText("Intelligence")).toBeInTheDocument();
-
-		await userEvent.keyboard("j");
-		await expect(page().getByRole("dialog")).toBeVisible();
-		await expect(page().getByText("Intelligence")).toBeInTheDocument();
-
-		await userEvent.keyboard("{Escape}");
-		await waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
-		await expect(page().getByText("Intelligence")).toBeInTheDocument();
-	},
-};
-
 export const TrashMovesWithoutConfirming: Story = {
 	tags: ["!dev"],
 	args: { url: `/mail/${INBOX}` },

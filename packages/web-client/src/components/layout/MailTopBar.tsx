@@ -1,19 +1,25 @@
 /**
- * MailTopBar — the `/mail` shell's top bar, wired to the app.
+ * The mail's top bar: the one search field, then Compose and the actions that
+ * belong to the app rather than to the open message.
  *
- * The bar itself is `ShellTopBar` in the kit. This supplies what the kit cannot
- * know: the search scope the route carries, the app's routes, its keymap and
- * its signed-in session. Which actions the bar carries, in what order and with
- * what wording is not decided here.
+ * The list header drops its own field wherever this bar is mounted, so the page
+ * has one search input and "/" has one target. The field's chip is the scope of
+ * the folder being browsed; removing it searches everything. Typed `in:` and
+ * `from:` terms are already visible in the field, so they are not chipped.
  */
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import { RefreshButton, ShellTopBar, shortcutHintForAction } from "@remit/ui";
+import {
+	Button,
+	RefreshButton,
+	SearchBar,
+	shortcutHintForAction,
+} from "@remit/ui";
+import { Bug, SquarePen } from "@remit/ui/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { AccountMenu } from "../../auth/AccountMenu";
 import { useRefreshControl } from "../../hooks/useRefreshControl";
 import { useSearchScope } from "../../hooks/useSearchScope";
-import { useWarningsAttention } from "../../hooks/useWarningsAttention";
 import { openBugReport } from "../../lib/bug-report";
 import { useMailContext } from "../../lib/mail-context";
 import { useMailFreshness } from "../../lib/mail-freshness";
@@ -21,7 +27,17 @@ import {
 	invalidateThreadListQueries,
 	threadListCacheKeys,
 } from "../../lib/thread-list-cache";
-import { useGoToSection, useOpenCompose } from "../../routing";
+import { useOpenCompose } from "../../routing";
+
+/**
+ * Only the unscoped inbox may claim to search all mail. A folder whose name has
+ * not loaded yet is already narrowed but has no chip, so it says neither.
+ */
+const SEARCH_PLACEHOLDER = {
+	global: "Search all mail",
+	pending: "Search mail",
+	scoped: "Search this folder",
+} as const;
 
 interface MailTopBarProps {
 	accounts: RemitImapAccountResponse[];
@@ -36,10 +52,8 @@ export function MailTopBar({ accounts }: MailTopBarProps) {
 		resultFolderIndex,
 	} = useMailContext();
 	const queryClient = useQueryClient();
-	const goToSection = useGoToSection();
 	const compose = useOpenCompose();
 	const { scope, clearScope } = useSearchScope(accounts);
-	const settingsAttention = useWarningsAttention();
 	const chips =
 		scope.kind === "scoped"
 			? [{ id: scope.chip.id, label: scope.chip.label, tone: "scope" as const }]
@@ -68,23 +82,37 @@ export function MailTopBar({ accounts }: MailTopBarProps) {
 			),
 	});
 
+	const composeShortcut = shortcutHintForAction("compose");
+
 	return (
-		<ShellTopBar
-			search={{
-				value: searchInput,
-				scope: scope.kind,
-				chips,
-				onChange: onSearchChange,
-				onClear: onSearchClear,
-				onClearQuery: onSearchClearQuery,
-				onRemoveChip: clearScope,
-			}}
-			onCompose={compose}
-			onReportBug={openBugReport}
-			onOpenSettings={() => goToSection("accounts")}
-			settingsAttention={settingsAttention}
-			composeShortcut={shortcutHintForAction("compose")}
-			refreshControl={
+		<>
+			<SearchBar
+				value={searchInput}
+				onChange={onSearchChange}
+				onClear={onSearchClear}
+				onClearQuery={onSearchClearQuery}
+				chips={chips}
+				onRemoveChip={clearScope}
+				placeholder={SEARCH_PLACEHOLDER[scope.kind]}
+				className="max-w-md flex-1"
+			/>
+			<div className="ml-auto flex items-center gap-2">
+				<Button
+					title={composeShortcut ? `Compose (${composeShortcut})` : undefined}
+					onClick={() => compose()}
+				>
+					<SquarePen />
+					Compose
+				</Button>
+				<Button
+					variant="ghost"
+					size="icon"
+					title="Report a bug"
+					aria-label="Report a bug"
+					onClick={openBugReport}
+				>
+					<Bug />
+				</Button>
 				<RefreshButton
 					state={refreshState}
 					onRefresh={refresh}
@@ -92,8 +120,8 @@ export function MailTopBar({ accounts }: MailTopBarProps) {
 					errorMessage={refreshError}
 					hasUpdate={hasNewMail(allAccountIds)}
 				/>
-			}
-			account={<AccountMenu />}
-		/>
+				<AccountMenu />
+			</div>
+		</>
 	);
 }

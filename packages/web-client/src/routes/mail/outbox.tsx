@@ -1,6 +1,6 @@
 /**
  * /mail/outbox — one of the four list layouts. Two panes, list and reading;
- * there is no intelligence rail for mail that has not been sent yet.
+ * mail that has not been sent yet has no message details.
  *
  * The open message is the segment below this one, which is why nothing here
  * reads a selection out of the query.

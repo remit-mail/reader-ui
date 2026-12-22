@@ -6,7 +6,6 @@ import {
 	useBrowsedList,
 	useNavigateToBrowsedList,
 } from "./browsed-list";
-import { useRetainOpenPanels } from "./fragment";
 
 /**
  * The compose route under each list. The draft is an optional segment of the
@@ -109,30 +108,28 @@ function composeTarget(
  */
 function useComposeNavigate(): (
 	outboxMessageId: string | undefined,
-	options?: { replace?: boolean; keepPanels?: boolean },
+	options?: { replace?: boolean; keepPanel?: boolean },
 ) => void {
 	const navigate = useNavigate();
-	const retainPanels = useRetainOpenPanels();
 	const browsed = useBrowsedList();
 
 	return useCallback(
 		(
 			outboxMessageId: string | undefined,
-			options?: { replace?: boolean; keepPanels?: boolean },
+			options?: { replace?: boolean; keepPanel?: boolean },
 		) => {
 			navigate({
 				...composeTarget(browsed, outboxMessageId),
 				search: withoutComposeSeed,
-				// Opening or closing the surface is going somewhere, so the panes the
-				// reader keeps up travel and the overlays they were reading over do
-				// not. Recording the draft is not going anywhere — the address is
+				// Opening or closing the surface is going somewhere, which puts an
+				// open panel away. Recording the draft is not going anywhere — the address is
 				// rewritten under a composer they are still typing in — so whatever is
 				// up stays up, sheet included.
-				hash: options?.keepPanels ? true : retainPanels,
+				hash: options?.keepPanel ? true : undefined,
 				replace: options?.replace ?? false,
 			});
 		},
-		[navigate, retainPanels, browsed],
+		[navigate, browsed],
 	);
 }
 
@@ -172,7 +169,7 @@ export function useAdoptComposeDraft(): (outboxMessageId: string) => void {
 	const openCompose = useComposeNavigate();
 	return useCallback(
 		(outboxMessageId: string) =>
-			openCompose(outboxMessageId, { replace: true, keepPanels: true }),
+			openCompose(outboxMessageId, { replace: true, keepPanel: true }),
 		[openCompose],
 	);
 }

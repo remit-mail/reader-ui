@@ -87,6 +87,10 @@ const matchesCondition = (condition, viewport) => {
 		: false;
 };
 
+/** Who asked to hear about which query, by handler. */
+const mediaHandlers = new Map();
+
+/** Answers every media query for this viewport, and tells who listens. */
 export const setViewport = (viewport) => {
 	const device = { ...DEFAULT_VIEWPORT, ...viewport };
 	Object.defineProperty(globalThis.window, "matchMedia", {
@@ -95,13 +99,15 @@ export const setViewport = (viewport) => {
 			media: query,
 			matches: matchesCondition(query, device),
 			onchange: null,
-			addEventListener: () => {},
-			removeEventListener: () => {},
+			addEventListener: (_type, handler) => mediaHandlers.set(handler, query),
+			removeEventListener: (_type, handler) => mediaHandlers.delete(handler),
 			addListener: () => {},
 			removeListener: () => {},
 			dispatchEvent: () => false,
 		}),
 	});
+	for (const [handler, query] of mediaHandlers)
+		handler({ media: query, matches: matchesCondition(query, device) });
 };
 
 const dom = new JSDOM(
