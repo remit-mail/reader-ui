@@ -10,8 +10,8 @@ import {
 	Trash,
 } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Banner, type BannerTone } from "./banner.js";
 import { OverflowMenu, type OverflowMenuItem } from "./overflow-menu.js";
+import { Alert, AlertDescription } from "./ui/alert.js";
 import { Button } from "./ui/button.js";
 import { Checkbox } from "./ui/checkbox.js";
 import { Label } from "./ui/label.js";
@@ -25,7 +25,7 @@ export interface SelectionTopBarNoticeAction {
 }
 
 export interface SelectionTopBarNotice {
-	tone: BannerTone;
+	tone: "info" | "danger" | "warning";
 	text: string;
 	action?: SelectionTopBarNoticeAction;
 }
@@ -335,27 +335,25 @@ export function SelectionTopBar({
 				</div>
 			)}
 			{notice && (
-				<Banner
+				<Alert
 					data-selection-notice=""
-					tone={notice.tone}
-					variant="soft"
+					variant={notice.tone === "danger" ? "destructive" : "default"}
 					role="status"
-					aria-live="polite"
-					className="mx-3 mb-2"
+					className="mx-3 mb-2 w-auto"
 				>
-					<div className="flex items-center justify-between gap-2">
+					<AlertDescription className="flex items-center justify-between gap-2">
 						{notice.text && <span>{notice.text}</span>}
 						{notice.action && (
 							<Button
-								variant="ghost"
+								variant="secondary"
+								size="sm"
 								onClick={notice.action.onClick}
-								className="-my-1 min-h-11 shrink-0"
 							>
 								{notice.action.label}
 							</Button>
 						)}
-					</div>
-				</Banner>
+					</AlertDescription>
+				</Alert>
 			)}
 		</header>
 	);

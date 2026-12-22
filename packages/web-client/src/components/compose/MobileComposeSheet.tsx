@@ -1,5 +1,5 @@
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { ConfirmPrompt, ErrorState, SidePanel } from "@remit/ui";
+import { ConfirmPrompt, FailureAlert, SidePanel } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 import {
@@ -59,7 +59,7 @@ export const MobileComposeSheet = () => {
 			>
 				{isConfigError ? (
 					<div className="p-6">
-						<ErrorState
+						<FailureAlert
 							title="Couldn't load compose"
 							error={configError}
 							onRetry={() => {

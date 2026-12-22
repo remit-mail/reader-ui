@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, Folder } from "../icons.js";
+import { Check, Folder, TriangleAlert } from "../icons.js";
 import { folderLeaf } from "../lib/folder-tree.js";
-import { Banner } from "./banner.js";
 import {
 	canonicalRoleLabel,
 	type FolderRole,
 	roleIcon,
 } from "./folder-role.js";
+import { Alert, AlertDescription } from "./ui/alert.js";
 import { Button } from "./ui/button.js";
 import { Input } from "./ui/input.js";
 import {
@@ -252,21 +252,20 @@ function RoleAppointmentRow({
 			</div>
 			{subtitle}
 			{source === "Stale" && (
-				<Banner tone="warning" variant="soft" className="ml-[7.5rem]">
-					<span className="flex flex-wrap items-center gap-2">
-						<span id={subtitleId} className="flex-1">
-							{staleNotice}
-						</span>
+				<Alert className="*:[svg]:text-warning">
+					<TriangleAlert aria-hidden="true" />
+					<AlertDescription>
+						<div id={subtitleId}>{staleNotice}</div>
 						<Button
 							variant="secondary"
 							size="sm"
-							className="shrink-0"
+							className="mt-2"
 							onClick={() => selectRef.current?.focus()}
 						>
 							Pick a folder
 						</Button>
-					</span>
-				</Banner>
+					</AlertDescription>
+				</Alert>
 			)}
 		</div>
 	);

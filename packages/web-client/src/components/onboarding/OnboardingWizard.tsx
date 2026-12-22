@@ -30,10 +30,13 @@ import {
 	ACCOUNT_SERVICE_ROWS,
 	type AccountService,
 	AccountServiceChoice,
-	Banner,
+	Alert,
+	AlertDescription,
+	AlertTitle,
 	Button,
 	CheckRow,
 	ConnectorTile,
+	FailureAlert,
 	Field,
 	FieldDescription,
 	FieldGroup,
@@ -52,6 +55,7 @@ import {
 	AtSign,
 	FileBraces,
 	Inbox,
+	Info,
 	LoaderCircle,
 	Mail,
 	Server,
@@ -490,12 +494,16 @@ export function StepMicrosoftEmail({
 					</FieldDescription>
 				</Field>
 				{awaitingReturn && (
-					<Banner tone="info">
-						Waiting for Microsoft. Finish signing in — this window carries on
-						the moment the account is connected, wherever you finished.
-					</Banner>
+					<Alert role="status">
+						<Info aria-hidden="true" />
+						<AlertTitle>Waiting for Microsoft</AlertTitle>
+						<AlertDescription>
+							Finish signing in — this window carries on the moment the account
+							is connected, wherever you finished.
+						</AlertDescription>
+					</Alert>
 				)}
-				{error && <Banner tone="danger">{error}</Banner>}
+				{error && <FailureAlert title={error} />}
 			</FieldGroup>
 		</WizardShell>
 	);
@@ -538,10 +546,10 @@ export function StepMicrosoftGranted({
 					</>
 				}
 			>
-				<Banner tone="danger">
-					Couldn't load the account Microsoft just connected. Check your
-					connection and retry, or open Settings › Accounts to see it.
-				</Banner>
+				<FailureAlert
+					title="Couldn't load the account Microsoft just connected."
+					error="Check your connection and retry, or open Settings › Accounts to see it."
+				/>
 			</WizardShell>
 		);
 	}
@@ -582,10 +590,10 @@ export function StepMicrosoftGranted({
 					</>
 				}
 			>
-				<Banner tone="danger">
-					This instance holds no account from that sign-in. Sign in with
-					Microsoft again to connect it.
-				</Banner>
+				<FailureAlert
+					title="This instance holds no account from that sign-in."
+					error="Sign in with Microsoft again to connect it."
+				/>
 			</WizardShell>
 		);
 	}
@@ -769,7 +777,7 @@ function StepAddress({
 						{statusMsg}
 					</div>
 				)}
-				{error && !discovering && <Banner tone="danger">{error}</Banner>}
+				{error && !discovering && <FailureAlert title={error} />}
 			</FieldGroup>
 		</WizardShell>
 	);
@@ -879,7 +887,7 @@ export function StepServers({
 			}
 		>
 			<div className="space-y-5">
-				{error && <Banner tone="danger">{error}</Banner>}
+				{error && <FailureAlert title={error} />}
 				<Field>
 					<FieldLabel htmlFor="provider-select">Provider</FieldLabel>
 					<ProviderSelect

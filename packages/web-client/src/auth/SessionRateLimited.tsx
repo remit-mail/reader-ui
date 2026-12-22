@@ -1,4 +1,12 @@
-import { AuthCard, AuthHero, Banner, Button } from "@remit/ui";
+import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
+	AuthCard,
+	AuthHero,
+	Button,
+} from "@remit/ui";
+import { TriangleAlert } from "@remit/ui/icons";
 
 export interface SessionRateLimitedProps {
 	onRetry: () => void;
@@ -19,13 +27,14 @@ export const SessionRateLimited = ({
 	<AuthCard>
 		<AuthHero />
 		<div className="flex flex-col gap-4 rounded-lg border border-border bg-card p-7 shadow-lg">
-			<Banner tone="warning">
-				<p className="font-medium">Too many requests from this address</p>
-				<p className="mt-1">
+			<Alert className="*:[svg]:text-warning">
+				<TriangleAlert aria-hidden="true" />
+				<AlertTitle>Too many requests from this address</AlertTitle>
+				<AlertDescription>
 					The server is limiting requests from your network address, so it could
 					not check whether you are signed in. You have not been signed out.
-				</p>
-			</Banner>
+				</AlertDescription>
+			</Alert>
 			<p className="text-dense text-muted-foreground">
 				Wait a minute and try again. Everyone behind the same address — other
 				people on this network, and every tab you have open — shares one limit.

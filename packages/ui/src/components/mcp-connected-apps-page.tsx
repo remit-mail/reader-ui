@@ -1,8 +1,8 @@
-import { Unplug } from "../icons.js";
-import { Banner } from "./banner.js";
+import { CircleCheck, Unplug } from "../icons.js";
 import { McpErrorNotice } from "./mcp-error-notice.js";
 import { McpPage, type McpPageError, type McpPermission } from "./mcp-page.js";
 import { McpPermissionList } from "./mcp-permission-list.js";
+import { Alert, AlertDescription } from "./ui/alert.js";
 import { Button } from "./ui/button.js";
 
 export interface McpConnectedApp {
@@ -58,9 +58,12 @@ export function McpConnectedAppsPage({
 		>
 			{error && <McpErrorNotice error={error} />}
 			{disconnected && (
-				<Banner tone="success" variant="soft">
-					Disconnected {disconnected}. It can no longer use your mail.
-				</Banner>
+				<Alert role="status" className="*:[svg]:text-success">
+					<CircleCheck aria-hidden="true" />
+					<AlertDescription>
+						Disconnected {disconnected}. It can no longer use your mail.
+					</AlertDescription>
+				</Alert>
 			)}
 			{apps.length === 0 ? (
 				<p className="text-dense text-muted-foreground">

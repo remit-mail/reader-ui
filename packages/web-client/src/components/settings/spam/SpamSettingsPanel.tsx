@@ -11,10 +11,11 @@ import type {
 import {
 	buttonVariants,
 	cn,
-	FailureBanner,
+	FailureAlert,
 	formatErrorMessage,
 	formatSpamScore,
 	LabelChip,
+	Skeleton,
 	SpamDailyChart,
 	Tabs,
 	TabsList,
@@ -67,15 +68,6 @@ function Section({
 	);
 }
 
-function Skeleton({ className }: { className: string }) {
-	return (
-		<div
-			aria-hidden="true"
-			className={cn("animate-pulse rounded-md bg-muted", className)}
-		/>
-	);
-}
-
 /** A section’s load failure. */
 function SectionFailure({
 	title,
@@ -88,9 +80,9 @@ function SectionFailure({
 }) {
 	const message = formatErrorMessage(error);
 	return (
-		<FailureBanner
+		<FailureAlert
 			title={title}
-			message={message}
+			error={error}
 			reportHref={spamReportHref(title, message)}
 			onRetry={onRetry}
 		/>
@@ -252,7 +244,6 @@ function LatestSection() {
 						<NavLink
 							to="/mail/label/$labelId"
 							params={{ labelId: spamLabel.labelId }}
-							variant="inline"
 						>
 							Review all in Spam
 						</NavLink>
@@ -261,7 +252,6 @@ function LatestSection() {
 						<NavLink
 							to="/mail/label/$labelId"
 							params={{ labelId: phishingLabel.labelId }}
-							variant="inline"
 						>
 							Open Phishing
 						</NavLink>
@@ -298,7 +288,6 @@ function LatestSection() {
 												threadId: row.threadId,
 												messageId: row.messageId,
 											}}
-											variant="inline"
 											className="text-foreground"
 										>
 											{row.subject ?? "(No subject)"}
@@ -416,9 +405,9 @@ function PlacementSection({ spam }: { spam: RemitImapSpamSettings }) {
 				Warn only keeps the message where it arrived, under the warning banner.
 			</p>
 			{save.isError && (
-				<FailureBanner
+				<FailureAlert
 					title="The label setting was not saved"
-					message={formatErrorMessage(save.error)}
+					error={save.error}
 					reportHref={spamReportHref(
 						"The label setting was not saved",
 						formatErrorMessage(save.error),
@@ -498,7 +487,6 @@ function SendersSection() {
 						<NavLink
 							to="/settings/senders"
 							search={{ group: group.group }}
-							variant="inline"
 							className={cn(
 								buttonVariants({ variant: "secondary" }),
 								"min-h-11 hover:no-underline",

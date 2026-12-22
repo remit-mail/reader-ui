@@ -108,7 +108,7 @@ export function SettingsShell({
 	);
 
 	return (
-		<div className="safe-area-frame flex h-dvh w-full overflow-hidden bg-background font-sans text-foreground">
+		<div className="safe-area-frame flex h-dvh max-h-full w-full overflow-hidden bg-background font-sans text-foreground">
 			{/* Desktop nav rail */}
 			<aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-muted desktop:flex">
 				<div className="flex h-10 shrink-0 items-center border-b border-border px-2">

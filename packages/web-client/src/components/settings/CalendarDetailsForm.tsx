@@ -8,9 +8,9 @@
  * from a full one without reading all of its time.
  */
 import {
-	Banner,
 	Button,
 	ConfirmAction,
+	FailureAlert,
 	Field,
 	FieldLabel,
 	Input,
@@ -86,10 +86,10 @@ export function CalendarDetailsForm({
 				</div>
 
 				{problem !== "" && (
-					<Banner tone="danger" variant="soft">
-						<p className="font-medium">{calendarName} was not changed.</p>
-						<p className="mt-0.5 break-words">{problem}</p>
-					</Banner>
+					<FailureAlert
+						title={`${calendarName} was not changed.`}
+						error={problem}
+					/>
 				)}
 
 				<div className="flex flex-wrap gap-2">

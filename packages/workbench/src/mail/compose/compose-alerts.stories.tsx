@@ -1,4 +1,4 @@
-import { ComposeSmtpMissingBanner } from "@remit/ui";
+import { ComposeQuoteMissingAlert, ComposeSmtpAlert } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 
@@ -7,15 +7,25 @@ import { expect, fn, userEvent, within } from "storybook/test";
  * itself; this says the same thing before the user reaches for it, and carries
  * the way out rather than leaving them to find Settings.
  */
-const meta: Meta<typeof ComposeSmtpMissingBanner> = {
-	title: "Mail/Compose/Parts",
-	component: ComposeSmtpMissingBanner,
+const meta: Meta<typeof ComposeSmtpAlert> = {
+	title: "Mail/Compose/Alerts",
+	component: ComposeSmtpAlert,
 	parameters: { layout: "padded" },
 	args: { onConfigure: fn().mockName("onConfigure") },
 };
 export default meta;
 
-type Story = StoryObj<typeof ComposeSmtpMissingBanner>;
+type Story = StoryObj<typeof ComposeSmtpAlert>;
+
+export const NoSmtp: Story = {};
+
+export const NothingToForward: Story = {
+	render: () => <ComposeQuoteMissingAlert mode="forward" />,
+};
+
+export const NothingToQuote: Story = {
+	render: () => <ComposeQuoteMissingAlert mode="reply" />,
+};
 
 export const TheWayOutIsReachable: Story = {
 	tags: ["!dev"],

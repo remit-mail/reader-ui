@@ -7,7 +7,10 @@ import {
 	resetTime,
 	withSourceNote,
 } from "../../../lib/classification";
-import { type ClassificationFailure, FailureBanner } from "./FailureBanner";
+import {
+	type ClassificationFailure,
+	ClassificationFailureAlert,
+} from "./ClassificationFailureAlert";
 import { describedBy, Field } from "./Field";
 
 export interface DailyLimitCardProps {
@@ -91,7 +94,7 @@ export function DailyLimitCard({
 			>
 				{save.isPending ? "Saving…" : "Save limit"}
 			</Button>
-			{failure && <FailureBanner failure={failure} />}
+			{failure && <ClassificationFailureAlert failure={failure} />}
 		</section>
 	);
 }

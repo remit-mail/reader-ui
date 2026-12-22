@@ -89,7 +89,7 @@ export function WizardShell({
 		// That offset is a flex spacer rather than top padding because padding
 		// cannot yield: the spacer collapses first and the card only gives up
 		// height once the offset is gone.
-		<div className="flex h-dvh w-full flex-col items-center overflow-hidden bg-background pb-[max(2rem,env(safe-area-inset-bottom,0px))] pl-[max(2rem,env(safe-area-inset-left,0px))] pr-[max(2rem,env(safe-area-inset-right,0px))] pt-[max(2rem,env(safe-area-inset-top,0px))] font-sans text-foreground">
+		<div className="flex h-dvh max-h-full w-full flex-col items-center overflow-hidden bg-background pb-[max(2rem,env(safe-area-inset-bottom,0px))] pl-[max(2rem,env(safe-area-inset-left,0px))] pr-[max(2rem,env(safe-area-inset-right,0px))] pt-[max(2rem,env(safe-area-inset-top,0px))] font-sans text-foreground">
 			<div className="hidden shrink-[9999] basis-[30vh] sm:block" />
 			{!hideSteps && (
 				<div className="mb-5 w-full max-w-xl shrink-0">

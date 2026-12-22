@@ -1,15 +1,18 @@
 import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
 	AuthCard,
 	AuthFooter,
 	AuthHero,
-	Banner,
 	Button,
+	FailureAlert,
 	Field,
 	FieldLabel,
-	formatErrorMessage,
 	Input,
 	PasswordInput,
 } from "@remit/ui";
+import { CircleCheck, Info } from "@remit/ui/icons";
 import {
 	type FormEvent,
 	type ReactNode,
@@ -64,24 +67,28 @@ const NoticeBanner = ({ notice }: { notice: SignInNotice }) => {
 	return (
 		<div ref={ref} tabIndex={-1} className="outline-none">
 			{notice === "signInOff" && (
-				<Banner tone="info">
-					<p className="font-medium">Sign-in is turned off on this server.</p>
-					<p className="mt-1">
+				<Alert role="status">
+					<Info aria-hidden="true" />
+					<AlertTitle>Sign-in is turned off on this server.</AlertTitle>
+					<AlertDescription>
 						The person who runs this server turned it off. Ask them when it is
 						back.
-					</p>
-				</Banner>
+					</AlertDescription>
+				</Alert>
 			)}
 			{notice === "accountDisabled" && (
-				<Banner tone="danger">
-					<p className="font-medium">This account is disabled.</p>
-					<p className="mt-1">Ask the person who runs this server.</p>
-				</Banner>
+				<FailureAlert
+					title="This account is disabled."
+					error="Ask the person who runs this server."
+				/>
 			)}
 			{notice === "passwordChanged" && (
-				<Banner tone="success">
-					Password changed. Sign in with your new password.
-				</Banner>
+				<Alert role="status" className="*:[svg]:text-success">
+					<CircleCheck aria-hidden="true" />
+					<AlertDescription>
+						Password changed. Sign in with your new password.
+					</AlertDescription>
+				</Alert>
 			)}
 		</div>
 	);
@@ -162,10 +169,13 @@ export const SignInForm = ({ notice: initialNotice }: SignInFormProps) => {
 					{notice && <NoticeBanner key={notice} notice={notice} />}
 
 					{signInOff ? null : signUpClosed ? (
-						<Banner tone="info">
-							New signups are currently closed. Sign in with an existing
-							account, or contact your administrator for access.
-						</Banner>
+						<Alert role="status">
+							<Info aria-hidden="true" />
+							<AlertDescription>
+								New signups are currently closed. Sign in with an existing
+								account, or contact your administrator for access.
+							</AlertDescription>
+						</Alert>
 					) : (
 						<div className="flex gap-1">
 							<Button
@@ -187,7 +197,7 @@ export const SignInForm = ({ notice: initialNotice }: SignInFormProps) => {
 						</div>
 					)}
 
-					{error && <Banner tone="danger">{error}</Banner>}
+					{error && <FailureAlert title={error} />}
 
 					{activeMode === "signUp" && (
 						<Field>
@@ -276,10 +286,10 @@ export const SessionGate = ({
 		return (
 			<AuthCard>
 				<AuthHero />
-				<Banner tone="danger">
-					<p>Could not check your session</p>
-					<p>{formatErrorMessage(state.cause)}</p>
-				</Banner>
+				<FailureAlert
+					title="Could not check your session"
+					error={state.cause}
+				/>
 				<Button onClick={onRetry}>Retry</Button>
 			</AuthCard>
 		);

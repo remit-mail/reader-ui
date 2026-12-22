@@ -47,28 +47,33 @@ const SelfUpdates = ({ children }: { children: ReactNode }) => {
 
 function RootLayout() {
 	return (
-		<ErrorBannerProvider>
-			<RoleAppointmentPromptProvider>
-				{/* A bulk run outlives the route that started it, so its owner sits
+		<div className="flex h-dvh max-h-full flex-col">
+			<ErrorBannerProvider>
+				<RoleAppointmentPromptProvider>
+					{/* A bulk run outlives the route that started it, so its owner sits
 				    above the router rather than inside the list (#112). */}
-				<BulkRunProvider>
-					<DeleteConfirmProvider>
-						<CheckAgainProvider>
-							<SelfUpdates>
-								<ComposeProvider>
-									<SkipLink />
-									<main id="main-content" className="h-dvh overflow-hidden">
-										<Suspense fallback={<AppShellSkeleton />}>
-											<Outlet />
-										</Suspense>
-									</main>
-								</ComposeProvider>
-							</SelfUpdates>
-						</CheckAgainProvider>
-					</DeleteConfirmProvider>
-				</BulkRunProvider>
-			</RoleAppointmentPromptProvider>
-			<FatalErrorOverlay />
-		</ErrorBannerProvider>
+					<BulkRunProvider>
+						<DeleteConfirmProvider>
+							<CheckAgainProvider>
+								<SelfUpdates>
+									<ComposeProvider>
+										<SkipLink />
+										<main
+											id="main-content"
+											className="min-h-0 flex-1 overflow-hidden"
+										>
+											<Suspense fallback={<AppShellSkeleton />}>
+												<Outlet />
+											</Suspense>
+										</main>
+									</ComposeProvider>
+								</SelfUpdates>
+							</CheckAgainProvider>
+						</DeleteConfirmProvider>
+					</BulkRunProvider>
+				</RoleAppointmentPromptProvider>
+				<FatalErrorOverlay />
+			</ErrorBannerProvider>
+		</div>
 	);
 }

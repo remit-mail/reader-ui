@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { CloudOff } from "../icons.js";
 import { cn } from "../lib/cn.js";
+import { FailureAlert } from "./failure-alert.js";
 import { Badge } from "./reui/badge.js";
+import { Button } from "./ui/button.js";
 
 /**
  * What a message row can prove from the wire about a mutation that gave up: the
@@ -100,46 +102,25 @@ export function MessageSettlementNotice({
 }: MessageSettlementNoticeProps) {
 	const copy = messageSettlementCopy[settlement];
 	return (
-		<div
-			role="alert"
+		<FailureAlert
+			title={copy.title}
+			error={copy.detail}
+			reportHref={reportHref}
 			data-testid="message-settlement-notice"
 			data-settlement={settlement}
-			className={cn(
-				"flex items-start gap-2 rounded-md border border-destructive/40 tint [--c:var(--fabric-bad)] px-3 py-2 text-dense",
-				className,
-			)}
+			className={className}
 		>
-			<CloudOff
-				className="mt-0.5 size-4 shrink-0 text-destructive"
-				aria-hidden
-			/>
-			<div className="min-w-0 flex-1">
-				<p className="font-medium text-destructive">{copy.title}</p>
-				<p className="mt-1 break-words text-muted-foreground">{copy.detail}</p>
-				<div className="mt-1 flex flex-wrap items-center gap-3">
-					{action}
-					{onRetry && (
-						<button
-							type="button"
-							onClick={onRetry}
-							disabled={retryPending}
-							className="font-medium text-primary hover:underline disabled:opacity-50"
-						>
-							{retryPending ? copy.retryPendingLabel : copy.retryLabel}
-						</button>
-					)}
-					{reportHref && (
-						<a
-							href={reportHref}
-							target="_blank"
-							rel="noreferrer"
-							className="font-medium text-primary hover:underline"
-						>
-							Report an issue
-						</a>
-					)}
-				</div>
-			</div>
-		</div>
+			{action}
+			{onRetry && (
+				<Button
+					size="sm"
+					variant="secondary"
+					onClick={onRetry}
+					disabled={retryPending}
+				>
+					{retryPending ? copy.retryPendingLabel : copy.retryLabel}
+				</Button>
+			)}
+		</FailureAlert>
 	);
 }

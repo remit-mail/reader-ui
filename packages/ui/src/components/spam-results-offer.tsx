@@ -1,4 +1,3 @@
-import { Banner } from "./banner.js";
 import type { ResultCount } from "./list-result-header.js";
 import { Button } from "./ui/button.js";
 
@@ -45,33 +44,27 @@ export function SpamResultsOffer({
 	onScopeToSpam,
 }: SpamResultsOfferProps) {
 	return (
-		<Banner
-			tone="info"
-			variant="soft"
-			className="items-center justify-between gap-3 rounded-none border-b border-border"
-		>
-			<div className="flex items-center justify-between gap-3">
-				<p className="min-w-0 text-xs text-muted-foreground">
-					{count.kind === "exact" ? (
-						<>
-							<span className="font-semibold text-foreground tabular-nums">
-								{count.value.toLocaleString()}
-							</span>{" "}
-							{`${plural(count.value)} from Spam`}
-						</>
-					) : (
-						"Results from Spam"
-					)}
-				</p>
-				<Button
-					variant="ghost"
-					size="sm"
-					onClick={onScopeToSpam}
-					className="shrink-0 text-primary"
-				>
-					Go to Spam
-				</Button>
-			</div>
-		</Banner>
+		<div className="flex items-center justify-between gap-3 border-b border-border px-3 py-2">
+			<p className="min-w-0 text-xs text-muted-foreground">
+				{count.kind === "exact" ? (
+					<>
+						<span className="font-semibold text-foreground tabular-nums">
+							{count.value.toLocaleString()}
+						</span>{" "}
+						{`${plural(count.value)} from Spam`}
+					</>
+				) : (
+					"Results from Spam"
+				)}
+			</p>
+			<Button
+				variant="ghost"
+				size="sm"
+				onClick={onScopeToSpam}
+				className="shrink-0 text-primary"
+			>
+				Go to Spam
+			</Button>
+		</div>
 	);
 }

@@ -5,14 +5,14 @@ import type {
 	RemitImapLabelResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import {
-	Banner,
 	Button,
 	ConfirmPrompt,
-	ErrorState,
+	FailureAlert,
 	Field,
 	FieldLabel,
 	Input,
 	SettingsShell,
+	Skeleton,
 } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -111,10 +111,12 @@ function NewLabel({ accountId }: { accountId: string }) {
 				</Button>
 			</div>
 			{isError && (
-				<Banner tone="danger" variant="soft">
-					{formatErrorDetail(error) ??
-						"The label could not be created: no error message was returned."}
-				</Banner>
+				<FailureAlert
+					title={
+						formatErrorDetail(error) ??
+						"The label could not be created: no error message was returned."
+					}
+				/>
 			)}
 		</div>
 	);
@@ -134,15 +136,13 @@ function AccountLabels({ account }: { account: RemitImapAccountResponse }) {
 				{account.email}
 			</h2>
 			{isPending ? (
-				// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on loading skeleton provides useful context for assistive tech
-				<div
-					className="h-16 animate-pulse rounded-md border border-border bg-card"
+				<Skeleton
+					className="h-16"
 					aria-busy="true"
 					aria-label={`Loading labels for ${account.email}`}
 				/>
 			) : isError ? (
-				<ErrorState
-					variant="inline"
+				<FailureAlert
 					title={`Couldn't load labels for ${account.email}`}
 					error={error}
 					onRetry={() => {
@@ -216,14 +216,13 @@ function LabelsSettings() {
 			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			{isPending ? (
-				// biome-ignore lint/a11y/useAriaPropsSupportedByRole: aria-label on loading skeleton provides useful context for assistive tech
-				<div
-					className="h-24 animate-pulse rounded-md border border-border bg-card"
+				<Skeleton
+					className="h-24"
 					aria-busy="true"
 					aria-label="Loading accounts"
 				/>
 			) : isError ? (
-				<ErrorState
+				<FailureAlert
 					title="Couldn't load accounts"
 					error={error}
 					onRetry={() => {

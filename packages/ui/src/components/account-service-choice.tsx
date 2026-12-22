@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Banner } from "./banner.js";
+import { FailureAlert } from "./failure-alert.js";
 import { Checkbox } from "./ui/checkbox.js";
 import {
 	Field,
@@ -57,9 +57,7 @@ export function AccountServiceChoice({
 	const rows = ACCOUNT_SERVICE_ROWS.filter((row) => offered.includes(row.id));
 
 	const refusal = error ? (
-		<Banner tone="danger" variant="soft" className="mt-2 text-xs">
-			{error}
-		</Banner>
+		<FailureAlert className="mt-2" title={error} />
 	) : null;
 
 	// A single-service provider has nothing to choose, but its host can still
