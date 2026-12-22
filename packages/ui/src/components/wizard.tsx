@@ -111,7 +111,7 @@ export function WizardShell({
 				{footer && (
 					<div
 						data-testid="wizard-footer"
-						className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-5 py-3"
+						className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3"
 					>
 						{footer}
 					</div>
@@ -184,7 +184,7 @@ export function ConnectorTile({
 						</span>
 					)}
 				</span>
-				<span className="text-xs text-faint">{description}</span>
+				<span className="text-xs text-muted-foreground">{description}</span>
 			</button>
 			{showHint && <p className="text-xs text-faint">{COMING_SOON_HINT}</p>}
 		</div>

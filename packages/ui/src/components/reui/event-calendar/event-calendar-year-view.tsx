@@ -24,7 +24,7 @@ import {
   startOfYear,
 } from "date-fns"
 
-import { cn } from "cn"
+import { cn } from "#lib/cn"
 import { ScrollArea } from "#components/ui/scroll-area"
 
 // A click on a day opens the first of these the calendar's `views` holds.

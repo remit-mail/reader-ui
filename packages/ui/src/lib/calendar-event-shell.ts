@@ -49,6 +49,6 @@ export function calendarEventBodyClasses(shell: CalendarEventShell): string {
 		provisional && hue.border,
 		shell.rsvp === "declined" && "opacity-60",
 		shell.selected && "ring-2 ring-ring",
-		shell.density === "compact" ? "text-xs" : "text-xs",
+		"text-xs",
 	);
 }

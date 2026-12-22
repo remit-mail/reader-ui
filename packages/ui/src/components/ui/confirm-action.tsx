@@ -4,7 +4,7 @@ import { Button } from "#components/ui/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "#components/ui/field"
 import { Input } from "#components/ui/input"
 import { Spinner } from "#components/ui/spinner"
-import { cn } from "cn"
+import { cn } from "#lib/cn"
 
 // A confirmation in place of the button that starts it, with no overlay. With
 // confirmText, the user types it to arm the confirm button, as a delete asks for the

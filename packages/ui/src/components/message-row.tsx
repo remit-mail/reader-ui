@@ -126,7 +126,7 @@ export function CompactRowBody({ thread }: { thread: ThreadRowData }) {
 				>
 					{thread.subject}
 				</span>
-				<span className="text-faint"> — {thread.snippet}</span>
+				<span className="text-muted-foreground"> — {thread.snippet}</span>
 			</span>
 			{thread.hasAttachment && (
 				<Paperclip
@@ -139,7 +139,7 @@ export function CompactRowBody({ thread }: { thread: ThreadRowData }) {
 			{thread.settlement && (
 				<MessageSettlementBadge settlement={thread.settlement} />
 			)}
-			<span className="w-11 shrink-0 text-right text-xs text-faint tabular-nums">
+			<span className="w-11 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
 				{thread.timeLabel}
 			</span>
 		</>
@@ -216,7 +216,7 @@ export function ComfortableRowTextContent({
 						</span>
 					)}
 				</span>
-				<span className="shrink-0 text-xs text-faint tabular-nums">
+				<span className="shrink-0 text-xs text-muted-foreground tabular-nums">
 					{thread.timeLabel}
 				</span>
 			</span>
@@ -241,7 +241,7 @@ export function ComfortableRowTextContent({
 				)}
 			</span>
 			<span className="flex items-center gap-1.5">
-				<span className="line-clamp-1 min-w-0 flex-1 text-xs text-faint">
+				<span className="line-clamp-1 min-w-0 flex-1 text-xs text-muted-foreground">
 					{highlightMatches(thread.snippet, highlightQuery)}
 				</span>
 				<FolderChip folder={thread.folder} />

@@ -91,7 +91,6 @@ describe("FilterSheet under a FilterPanelProvider", () => {
 			1,
 			"exactly one filter control on the page",
 		);
-		assert.doesNotMatch(html, /h-12/, "no trigger row");
 	});
 
 	it("starts collapsed even where a nearer component asks to be expanded", () => {

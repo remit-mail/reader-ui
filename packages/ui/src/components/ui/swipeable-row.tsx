@@ -3,7 +3,7 @@
 import { useDrag } from "@use-gesture/react"
 import { type ComponentType, type ReactNode, useRef, useState } from "react"
 
-import { cn } from "cn"
+import { cn } from "#lib/cn"
 
 // How wide a revealed action is.
 const ACTION_PX = 88

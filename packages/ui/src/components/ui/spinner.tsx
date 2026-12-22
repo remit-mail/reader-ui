@@ -1,4 +1,4 @@
-import { cn } from "cn"
+import { cn } from "#lib/cn"
 import { Loader2Icon } from "#fabric-icons"
 
 function Spinner({ className, ...props }: React.ComponentProps<"svg">) {

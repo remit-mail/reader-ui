@@ -1,47 +1,16 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { createRequire, findPackageJSON } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { DESKTOP_MEDIA_QUERY } from "@remit/ui";
-import { compile } from "tailwindcss";
+import { compile } from "@tailwindcss/node";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
 const entryStylesheets = {
 	app: resolve(here, "../index.css"),
 	workbench: resolve(here, "../../../workbench/.storybook/tailwind.css"),
-};
-
-const loadStylesheet = async (id: string, base: string) => {
-	const require = createRequire(resolve(base, "resolve-from-here.js"));
-	const path =
-		id.startsWith(".") || id.startsWith("/")
-			? resolve(base, id)
-			: await resolveCssExport(require, id);
-	return { path, base: dirname(path), content: await readFile(path, "utf8") };
-};
-
-/** Resolves a package the way Tailwind does, through its `style` export. */
-const resolveCssExport = async (
-	require: NodeRequire,
-	id: string,
-): Promise<string> => {
-	const direct = tryResolve(require, id);
-	if (direct?.endsWith(".css")) return direct;
-	const manifest = findPackageJSON(id, import.meta.url);
-	assert.ok(manifest, `${id} is not installed`);
-	const { exports } = JSON.parse(await readFile(manifest, "utf8"));
-	return join(dirname(manifest), exports["."].style);
-};
-
-const tryResolve = (require: NodeRequire, id: string): string | undefined => {
-	try {
-		return require.resolve(id);
-	} catch {
-		return undefined;
-	}
 };
 
 /**
@@ -55,7 +24,7 @@ const compiledMediaConditionFor = async (
 ): Promise<string> => {
 	const compiler = await compile(await readFile(stylesheet, "utf8"), {
 		base: dirname(stylesheet),
-		loadStylesheet,
+		onDependency: () => undefined,
 	});
 	const css = compiler.build([utility]);
 	const escaped = utility.replace(/:/g, "\\\\:");

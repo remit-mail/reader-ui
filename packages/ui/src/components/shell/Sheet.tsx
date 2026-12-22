@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react"
 
-import { cn } from "cn"
+import { cn } from "#lib/cn"
+import { useModalFocus } from "#lib/use-modal-focus"
 
 // A phone sheet. It slides up from the bottom to half height. Swiping its handle up
 // opens it to full height; swiping down, Escape or a tap on the page behind closes it.
@@ -8,8 +9,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   const [full, setFull] = useState(false)
   const start = useRef(0)
   const sheet = useRef<HTMLDivElement>(null)
+  useModalFocus(sheet, true)
   useEffect(() => {
-    sheet.current!.focus()
     const escape = (event: KeyboardEvent) => event.key === "Escape" && onClose()
     window.addEventListener("keydown", escape)
     return () => window.removeEventListener("keydown", escape)

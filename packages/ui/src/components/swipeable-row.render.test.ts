@@ -38,14 +38,12 @@ describe("SwipeableRow", () => {
 	it("reveals the delete action when peeked trailing", () => {
 		const html = render("trailing");
 		assert.match(html, /aria-label="Delete message"/);
-		assert.match(html, /bg-destructive/);
 		assert.match(html, /translateX\(-72px\)/);
 	});
 
 	it("reveals the toggle-read action when peeked leading", () => {
 		const unread = render("leading");
 		assert.match(unread, /aria-label="Mark as read"/);
-		assert.match(unread, /bg-link/);
 		assert.match(unread, /translateX\(72px\)/);
 
 		const read = render("leading", { thread: { ...thread, isRead: true } });

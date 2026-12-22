@@ -1,8 +1,6 @@
 import type { ComponentType } from "react"
 
-import { cn } from "cn"
-
-import type { PrimaryAction } from "./PrimaryAction.js"
+import { cn } from "#lib/cn"
 
 export type Tab = {
   label: string
@@ -12,6 +10,8 @@ export type Tab = {
   href?: string
   onClick?: () => void
 }
+
+export type PrimaryAction = { label: string; icon: ComponentType; onClick: () => void }
 
 const tabClass =
   "flex flex-1 flex-col items-center gap-0.5 rounded-md py-1.5 text-[11px] text-muted-foreground aria-[current=page]:text-foreground aria-disabled:opacity-60"

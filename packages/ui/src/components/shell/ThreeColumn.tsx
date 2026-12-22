@@ -2,7 +2,7 @@ import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "#fabric-icons"
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react"
 
 import { Button } from "#components/ui/button"
-import { cn } from "cn"
+import { cn } from "#lib/cn"
 
 import { resizable, storeCollapsed, storedCollapsed, storedWidth } from "./pane.js"
 

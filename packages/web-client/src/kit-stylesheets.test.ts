@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -27,14 +27,12 @@ import {
 const here = dirname(fileURLToPath(import.meta.url));
 const kitSrc = resolve(here, "../../ui/src");
 
-/** The kit's theme: the sheet `src/index.css` imports, and what that imports. */
-const THEME_SHEET = join(kitSrc, "tokens.css");
+/** The kit's theme: the sheet `src/index.css` imports and the two it is made of. */
 const THEME_SHEETS = [
-	THEME_SHEET,
-	...[
-		...readFileSync(THEME_SHEET, "utf8").matchAll(/@import "(\.[^"]+)"/g),
-	].map(([, path]) => join(kitSrc, path)),
-];
+	"tokens.css",
+	"styles/shadcn.css",
+	"styles/tokens.css",
+].map((path) => join(kitSrc, path));
 
 const structuralSheets = (dir: string): string[] => {
 	const found: string[] = [];

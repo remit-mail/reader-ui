@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react"
 
 import { Button } from "#components/ui/button"
 import { Spinner } from "#components/ui/spinner"
-import { cn } from "cn"
+import { cn } from "#lib/cn"
 
 import { Sheet } from "./Sheet.js"
 

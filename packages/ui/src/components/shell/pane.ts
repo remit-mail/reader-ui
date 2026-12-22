@@ -33,6 +33,7 @@ export function resizable(handle: HTMLElement, { name, edge, min, max, width, ap
   handle.setAttribute("aria-valuemin", String(min));
   handle.setAttribute("aria-valuenow", String(Math.round(width())));
 
+  let release = () => {};
   const down = (event: PointerEvent) => {
     if (event.button !== 0) return;
     event.preventDefault();
@@ -41,16 +42,17 @@ export function resizable(handle: HTMLElement, { name, edge, min, max, width, ap
     handle.setPointerCapture(event.pointerId);
     document.documentElement.dataset.resizing = "";
     const move = (e: PointerEvent) => set(clamp(startWidth + sign * (e.clientX - startX)));
-    const up = () => {
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", up);
-      handle.removeEventListener("pointercancel", up);
-      delete document.documentElement.dataset.resizing;
+    const end = () => {
+      release();
       save();
     };
+    release = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("lostpointercapture", end);
+      delete document.documentElement.dataset.resizing;
+    };
     handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", up);
-    handle.addEventListener("pointercancel", up);
+    handle.addEventListener("lostpointercapture", end);
   };
   const key = (event: KeyboardEvent) => {
     const step = { ArrowLeft: -STEP, ArrowRight: STEP }[event.key];
@@ -62,6 +64,7 @@ export function resizable(handle: HTMLElement, { name, edge, min, max, width, ap
   handle.addEventListener("pointerdown", down);
   handle.addEventListener("keydown", key);
   return () => {
+    release();
     handle.removeEventListener("pointerdown", down);
     handle.removeEventListener("keydown", key);
   };

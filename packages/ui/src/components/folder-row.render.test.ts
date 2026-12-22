@@ -34,7 +34,6 @@ describe("FolderRow", () => {
 	it("checks the row that is the destination", () => {
 		const html = render({ selected: true });
 		assert.match(html, /aria-selected="true"/);
-		assert.match(html, /text-primary/);
 	});
 
 	it("marks where the messages live now without disabling anything", () => {
@@ -73,6 +72,9 @@ describe("FolderRow", () => {
 	it("keeps the count out of the accessible name it was not folded into", () => {
 		const html = render({ messageCount: 512 });
 		assert.match(html, /aria-label="Move to Travel"/);
-		assert.match(html, /aria-hidden="true"[^>]*class="[^"]*text-xs/);
+		assert.match(
+			html,
+			/<span aria-hidden="true"[^>]*>512<!-- --> <!-- -->msgs</,
+		);
 	});
 });

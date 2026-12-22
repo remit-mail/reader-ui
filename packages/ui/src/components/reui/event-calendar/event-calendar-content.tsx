@@ -16,7 +16,7 @@ import type { CalendarView } from "#components/reui/event-calendar/event-calenda
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 
-import { cn } from "cn"
+import { cn } from "#lib/cn"
 
 const DEFAULT_VIEW_COMPONENTS: Record<CalendarView, ComponentType> = {
   month: EventCalendarMonthView,
