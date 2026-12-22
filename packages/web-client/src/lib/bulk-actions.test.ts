@@ -95,7 +95,7 @@ describe("chunkTargets", () => {
 		const row = { accountId: "acct-a", mailboxId: "inbox" };
 		assert.deepEqual(
 			chunkTargets([
-				{ ...row, id: "a1" },
+				{ ...row, id: "a1", permanent: false },
 				{ ...row, id: "a2", mailboxId: "trash", permanent: true },
 				{ ...row, id: "a3", permanent: false },
 			]),
@@ -103,12 +103,12 @@ describe("chunkTargets", () => {
 		);
 	});
 
-	test("erases from one folder per chunk", () => {
-		const row = { accountId: "acct-a", permanent: true };
+	test("names one folder per chunk once a permanent delete is confirmed", () => {
+		const row = { accountId: "acct-a", permanent: false };
 		assert.deepEqual(
 			chunkTargets([
-				{ ...row, id: "a1", mailboxId: "trash" },
-				{ ...row, id: "a2", mailboxId: "bin" },
+				{ ...row, id: "a1", mailboxId: "inbox" },
+				{ ...row, id: "a2", mailboxId: "archive" },
 			]),
 			[["a1"], ["a2"]],
 		);

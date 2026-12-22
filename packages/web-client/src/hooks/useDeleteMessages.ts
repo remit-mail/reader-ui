@@ -97,8 +97,7 @@ export const useDeleteMessages = ({
 				await messageBulkOperationsDeleteMessages({
 					body: deleteBody(
 						targets.map((target) => target.id),
-						// A batch is erased from one folder or not at all (`chunkTargets`).
-						targets[0].permanent ? targets[0].mailboxId : undefined,
+						targets[0],
 					),
 					throwOnError: true,
 				})

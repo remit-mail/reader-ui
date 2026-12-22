@@ -49,11 +49,9 @@ const applyBulkAction = (
 	action: EscalatedAction,
 	targets: readonly (string | BulkActionTarget)[] = [],
 ): ApplyBatch => {
-	const erasedFrom = new Map(
+	const rows = new Map(
 		targets.flatMap((target) =>
-			typeof target !== "string" && target.permanent
-				? [[target.id, target.mailboxId] as const]
-				: [],
+			typeof target === "string" ? [] : [[target.id, target] as const],
 		),
 	);
 	return async (ids, signal) => {
@@ -78,8 +76,12 @@ const applyBulkAction = (
 			).data;
 		return (
 			await messageBulkOperationsDeleteMessages({
-				// A batch is erased from one folder or not at all (`chunkTargets`).
-				body: deleteBody(ids, action.erasedFrom ?? erasedFrom.get(ids[0])),
+				body: deleteBody(
+					ids,
+					action.erasedFrom === undefined
+						? rows.get(ids[0])
+						: { mailboxId: action.erasedFrom, permanent: true },
+				),
 				signal,
 				throwOnError: true,
 			})

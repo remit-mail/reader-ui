@@ -1,7 +1,7 @@
 /**
  * What a delete puts on the wire once the user has confirmed erasing mail in
  * Trash, and what it says about mail that was not erased. `permanent` goes out
- * for the rows in Trash and for no others, with the folder they were seen in.
+ * for the rows in Trash and for no others. Every row names the folder it was in.
  */
 
 import "../../test-support/client-router";
@@ -44,10 +44,10 @@ const OTHER_TRASH = "mbx-trash-2";
 let dom: DomHarness | undefined;
 let http: HttpMock | undefined;
 /** Messages the server finds in another folder than the delete names. */
-let leftTrash: string[] = [];
+let elsewhere: string[] = [];
 
 afterEach(() => {
-	leftTrash = [];
+	elsewhere = [];
 	dom?.close();
 	dom = undefined;
 	http?.restore();
@@ -115,7 +115,7 @@ const mount = (
 		if (call.path.endsWith("/messages/delete")) {
 			const { messageIds } = call.body as { messageIds: string[] };
 			const failureCount = messageIds.filter((id) =>
-				leftTrash.includes(id),
+				elsewhere.includes(id),
 			).length;
 			return { successCount: messageIds.length - failureCount, failureCount };
 		}
@@ -168,6 +168,13 @@ const erased = (id: string, expectedMailboxId: string) => ({
 	expectedMailboxId,
 });
 
+/** A row outside Trash that a confirmed permanent delete covers. */
+const moved = (id: string, expectedMailboxId: string) => ({
+	messageIds: [id],
+	permanent: false,
+	expectedMailboxId,
+});
+
 /** A control with no dialog of its own, over the folder being read. */
 const DeleteButton = ({
 	mailboxId,
@@ -199,7 +206,7 @@ describe("deleting one message or conversation", () => {
 
 		assert.deepEqual(await deletes(mounted, 2), [
 			erased("m1", TRASH),
-			{ messageIds: ["reply"] },
+			moved("reply", INBOX),
 		]);
 	});
 
@@ -307,52 +314,12 @@ describe("deleting through the selection wizard", () => {
 
 		assert.deepEqual(await deletes(mounted, 2), [
 			erased("m1", TRASH),
-			{ messageIds: ["m2"] },
+			moved("m2", INBOX),
 		]);
 	});
 
-	it("says how many were not erased, and does not call them deleted", async () => {
-		leftTrash = ["m2"];
-		const selection = [ticked("m1", TRASH), ticked("m2", TRASH)];
-		const mounted = await mountWizard(() => ({ selection }));
-
-		await press(mounted, "Continue");
-		await press(mounted, "Delete");
-		await press(mounted, "Delete permanently");
-
-		await mounted.waitFor(
-			() => mounted.text().includes("Couldn't delete 1 of 2 messages"),
-			"the refusal",
-		);
-		assert.match(mounted.text(), /1 of 2 deleted\. Remit left the rest/);
-		assert.doesNotMatch(mounted.text(), /Every message the match reached/);
-	});
-
-	it("sends nothing when every row was moved while the dialog was open", async () => {
-		let refresh = (_rows: WizardSelectionMessage[]) => {};
-		const mounted = await mountWizard(() => {
-			const [selection, setSelection] = useState([ticked("m1", TRASH)]);
-			refresh = setSelection;
-			return { selection };
-		});
-
-		await press(mounted, "Continue");
-		await press(mounted, "Delete");
-		act(() => refresh([]));
-		await press(mounted, "Delete permanently");
-
-		await mounted.waitFor(
-			() => mounted.text().includes("Couldn't delete this message"),
-			"the refusal",
-		);
-		assert.equal(http?.to("/messages/delete").length, 0);
-		await mounted.waitFor(
-			() => mounted.query('[data-testid="wizard-body"]') === null,
-			"the wizard to close",
-		);
-	});
-
-	it("leaves out a row another client moved while the dialog was open, and says so", async () => {
+	it("sends every confirmed row with the folder it was in, and gives one count", async () => {
+		elsewhere = ["moved-in", "moved-out"];
 		let refresh = (_rows: WizardSelectionMessage[]) => {};
 		const mounted = await mountWizard(() => {
 			const [selection, setSelection] = useState([
@@ -369,8 +336,16 @@ describe("deleting through the selection wizard", () => {
 		act(() => refresh([ticked("m1", TRASH), ticked("moved-in", TRASH)]));
 		await press(mounted, "Delete permanently");
 
-		assert.deepEqual(await deletes(mounted, 1), [erased("m1", TRASH)]);
-		assert.match(mounted.text(), /Couldn't delete 2 of 3 messages/);
+		assert.deepEqual(await deletes(mounted, 2), [
+			{ ...erased("m1", TRASH), messageIds: ["m1", "moved-out"] },
+			moved("moved-in", INBOX),
+		]);
+		await mounted.waitFor(
+			() => mounted.text().includes("Couldn't delete 2 of 3 messages"),
+			"the refusal",
+		);
+		assert.match(mounted.text(), /1 of 3 deleted\. Remit left the rest/);
+		assert.doesNotMatch(mounted.text(), /Every message the match reached/);
 	});
 
 	it("has every account's guessed Trash confirmed before it erases", async () => {
@@ -411,7 +386,7 @@ describe("deleting through the selection wizard", () => {
 		await press(mounted, "Delete permanently");
 
 		assert.deepEqual(await deletes(mounted, 3), [
-			{ messageIds: ["m1"] },
+			moved("m1", TRASH),
 			erased("archived", ARCHIVE),
 			erased("m2", OTHER_TRASH),
 		]);
@@ -436,7 +411,7 @@ describe("deleting through the selection wizard", () => {
 		await press(mounted, "Delete permanently");
 
 		assert.deepEqual(await deletes(mounted, 2), [
-			{ messageIds: ["m1"] },
+			moved("m1", TRASH),
 			erased("m2", OTHER_TRASH),
 		]);
 	});

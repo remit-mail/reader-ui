@@ -1,4 +1,5 @@
 import {
+	threadDetailOperationsListThreadMessagesQueryKey,
 	threadOperationsListThreadsQueryKey,
 	threadOperationsSearchThreadsQueryKey,
 	unifiedThreadOperationsListAllThreadsQueryKey,
@@ -60,16 +61,28 @@ export const threadListCacheKeys = (
 	return keys;
 };
 
+/** Matches every cached query of the operation a query key belongs to. */
+const everyQueryOf = ([{ _id }]: readonly [{ _id: string }]) => [{ _id }];
+
+/** Matches the open thread's messages, whichever thread that is. */
+export const OPEN_THREAD: readonly unknown[] = everyQueryOf(
+	threadDetailOperationsListThreadMessagesQueryKey({ path: { threadId: "" } }),
+);
+
 /**
  * Every cached thread listing and open conversation. Mail a delete was refused
  * for sits in a folder the client did not know about, so no narrower set of
  * keys is sure to hold it.
  */
 export const EVERY_THREAD_LISTING: ReadonlyArray<readonly unknown[]> = [
-	[{ _id: "threadOperationsListThreads" }],
-	[{ _id: "threadOperationsSearchThreads" }],
-	[{ _id: "unifiedThreadOperationsListAllThreads" }],
-	[{ _id: "threadDetailOperationsListThreadMessages" }],
+	everyQueryOf(
+		threadOperationsListThreadsQueryKey({ path: { mailboxId: "" } }),
+	),
+	everyQueryOf(
+		threadOperationsSearchThreadsQueryKey({ path: { mailboxId: "" } }),
+	),
+	everyQueryOf(unifiedThreadOperationsListAllThreadsQueryKey()),
+	OPEN_THREAD,
 ];
 
 export const cancelThreadListQueries = (
