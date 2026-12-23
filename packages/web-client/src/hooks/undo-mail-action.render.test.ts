@@ -292,25 +292,55 @@ it("a new action takes down the retry of an older undo", async () => {
 	assert.doesNotMatch(dom?.text() ?? "", /Try again/);
 });
 
-it("a run that ends late does not take the undo of a newer move", async () => {
+it("a run that ends late does not take the undo of a newer run", async () => {
 	const verbs = mountVerbs(() => accepted);
-	await verbs.run({
-		action: { kind: "move", destinationMailboxId: "archive" },
-		mailboxId: "inbox",
-		matched: 1,
-		source: { kind: "targets", targets: ["m1"] },
-	});
-	await verbs.move([{ id: "m2", mailboxId: "inbox" }], "receipts");
+	const run = (id: string) =>
+		verbs.run({
+			action: { kind: "move", destinationMailboxId: "archive" },
+			mailboxId: "inbox",
+			matched: 1,
+			source: { kind: "targets", targets: [id] },
+		});
+	const older = await run("m1");
+	await run("m2");
+	assert.ok(older.kind === "ran");
 	verbs.offer(
 		"Selection updated",
 		{ kind: "move", targets: [{ id: "m1", originalMailboxId: "inbox" }] },
 		"inbox",
+		older.mailAction,
+	);
+	await dom?.flush();
+	assert.equal(undoButtons().length, 0);
+});
+
+it("an undo under way stops before its next request once mail moves again", async () => {
+	let settleUndo: (answer: unknown) => void = () => {};
+	const verbs = mountVerbs((call) =>
+		call.body?.destinationMailboxId === "inbox"
+			? new Promise((resolve) => {
+					settleUndo = resolve;
+				})
+			: accepted,
+	);
+	verbs.move(
+		[
+			{ id: "m1", mailboxId: "inbox" },
+			{ id: "m2", mailboxId: "sent" },
+		],
+		"archive",
 	);
 	await dom?.waitFor(() => undoButtons().length === 1);
+	dom?.click(undoButtons()[0]);
+	await dom?.waitFor(() => moves()?.length === 2);
+	await verbs.move([{ id: "m2", mailboxId: "archive" }], "receipts");
+	settleUndo(accepted);
+	await dom?.waitFor(() => dom?.text().includes("Undo stopped") === true);
+	assert.deepEqual(moves()?.at(-1), [["m2"], "receipts"]);
 	assert.match(dom?.text() ?? "", /Moved to Receipts/);
 });
 
-it("a move the server partly refused offers no undo", async () => {
+it("a move the server partly refused says so and offers no undo", async () => {
 	const verbs = mountVerbs(() => ({ successCount: 1, failureCount: 1 }));
 	await verbs.move(
 		[
@@ -321,6 +351,7 @@ it("a move the server partly refused offers no undo", async () => {
 	);
 	await dom?.flush();
 	assert.equal(undoButtons().length, 0);
+	assert.match(dom?.text() ?? "", /Couldn't move 1 of 2 messages/);
 });
 
 it("a partly refused undo goes on with the other folders and offers no retry", async () => {

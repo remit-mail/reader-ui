@@ -29,9 +29,10 @@ export const UndoNotice = ({
 			severity: "info",
 			title,
 			action: undo && { kind: "button", label: "Undo", onClick: undo },
+			onDismiss: onClose,
 		});
 		return () => dismissError(id);
-	}, [isDesktop, offer, pushError, dismissError]);
+	}, [isDesktop, offer, onClose, pushError, dismissError]);
 	if (isDesktop || !offer) return null;
 	const { title, undo } = offer;
 	return (

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { applyRequestHandlers } from "msw-storybook-addon";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
@@ -102,9 +103,9 @@ export const UndoOnThePhone: Story = {
 	tags: ["!dev"],
 	args: { url: `/mail/${INBOX}` },
 	globals: { viewport: { value: "mobile", isRotated: false } },
-	parameters: {
-		msw: { handlers: mailHandlers(world, { remembersMoves: true }) },
-	},
+	// Built for each play, because it remembers what the last one moved.
+	beforeEach: () =>
+		applyRequestHandlers(mailHandlers(world, { remembersMoves: true })),
 	play: async () => {
 		for (const subject of ["Q3 planning", LUNCH_SUBJECT]) {
 			await userEvent.click(await page().findByText(subject));

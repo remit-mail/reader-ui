@@ -426,5 +426,6 @@ export interface BulkRunOutcome {
  * going is answered with what is going rather than with a run that replaces it.
  */
 export type BulkRunStart =
-	| { kind: "ran"; outcome: BulkRunOutcome }
+	/** `mailAction` is the run's place among the actions on mail, for its undo. */
+	| { kind: "ran"; outcome: BulkRunOutcome; mailAction: symbol }
 	| { kind: "refused"; reason: string };

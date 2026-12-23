@@ -10,6 +10,8 @@ export interface PushErrorInput {
 	detail?: string;
 	action?: PageBannerAction;
 	onRetry?: () => void;
+	/** The person closed the banner. Not called when code takes it down. */
+	onDismiss?: () => void;
 	/** The error whose detail and stack belong to this banner. */
 	error?: unknown;
 }
@@ -113,5 +115,6 @@ export const buildEntry = (
 	detail: input.detail,
 	action: input.action,
 	onRetry: input.onRetry,
+	onDismiss: input.onDismiss,
 	reportHref,
 });

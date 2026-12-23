@@ -12,10 +12,12 @@ import {
 	isPlacementRefusal,
 	placementRefusalBanner,
 } from "../components/ui/placement-refusal";
+import { refusedMoveBanner } from "../lib/bulk-action-copy";
 import { type BulkActionTarget, runChunkedMutation } from "../lib/bulk-actions";
 import { invalidateSidebar } from "../lib/sidebar";
 import {
 	cancelThreadListQueries,
+	EVERY_THREAD_LISTING,
 	invalidateThreadListQueries,
 	patchThreadListQueries,
 	restoreThreadListQueries,
@@ -137,6 +139,10 @@ export const useMoveMessages = ({
 				previousThreadsList,
 			};
 		},
+		onSuccess: ({ failureCount }, vars) => {
+			if (failureCount === 0) return;
+			pushError(refusedMoveBanner(failureCount, vars.body.messageIds.length));
+		},
 		onError: (err, vars, context) => {
 			if (context) {
 				for (const entry of context.previousThreadMessages) {
@@ -161,8 +167,13 @@ export const useMoveMessages = ({
 				error: err,
 			});
 		},
-		onSettled: (_data, _err, _vars, context) => {
+		onSettled: (data, _err, _vars, context) => {
 			if (!context) return;
+			// A refused message sits in a folder nobody here knows.
+			if (data && data.failureCount > 0) {
+				invalidateThreadListQueries(queryClient, EVERY_THREAD_LISTING);
+				return;
+			}
 			if (threadId) {
 				queryClient.invalidateQueries({
 					queryKey: context.threadMessagesPrefix,
