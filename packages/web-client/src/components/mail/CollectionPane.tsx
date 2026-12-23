@@ -39,7 +39,7 @@ import {
 	useCollectionList,
 } from "../../hooks/useCollectionList";
 import {
-	type OnDeleteTargets,
+	type OnDeleteMessages,
 	useDeleteMessages,
 } from "../../hooks/useDeleteMessages";
 import { useToggleReadFor } from "../../hooks/useMarkAsRead";
@@ -108,7 +108,7 @@ interface CollectionPaneContextValue {
 	onReply: ((mode: ReplyMode) => void) | undefined;
 	/** Keyboard, multi-select and next/previous, shared with the mailbox view. */
 	triage: TriageContext;
-	onDeleteMessages: OnDeleteTargets;
+	onDeleteMessages: OnDeleteMessages;
 	onMoveMessages: ReturnType<typeof useMoveMessages>["moveMessages"];
 	/**
 	 * Deselects the open message when it's the one a mutation just removed

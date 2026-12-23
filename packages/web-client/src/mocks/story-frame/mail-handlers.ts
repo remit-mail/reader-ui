@@ -228,12 +228,18 @@ export const mailHandlers = (
 		),
 	);
 
-	// The server goes by the mail server's own mark, not by the appointment.
-	const trashIds = new Set(
-		world.mailboxes
-			.filter((mailbox) => mailbox.specialUse?.includes("Trash"))
-			.map((mailbox) => mailbox.mailboxId),
-	);
+	// The server goes by the mail server's own mark, not by the appointment, and
+	// outside Starred by the path of Gmail's Trash as well.
+	const leftOutIds = (starred: boolean) =>
+		new Set(
+			world.mailboxes
+				.filter(
+					({ specialUse, fullPath }) =>
+						specialUse?.includes("Trash") ||
+						(!starred && fullPath.toLowerCase() === "[gmail]/trash"),
+				)
+				.map((mailbox) => mailbox.mailboxId),
+		);
 
 	const mutedAccountIds = new Set(
 		world.accounts
@@ -494,18 +500,17 @@ export const mailHandlers = (
 			const params = new URL(request.url).searchParams;
 			const searching = params.has("query");
 			const labelId = params.get("labelId");
+			const starred = params.get("starred") === "true";
+			const leftOut = leftOutIds(starred);
 			const scope = (
 				labelId
 					? threadsOfLabel(labelId)
 					: world.threads.filter(
-							(row) =>
-								searching ||
-								params.get("starred") === "true" ||
-								inboxIds.has(row.mailboxId),
+							(row) => searching || starred || inboxIds.has(row.mailboxId),
 						)
 			).filter(
 				(row) =>
-					!mutedAccountIds.has(row.accountId) && !trashIds.has(row.mailboxId),
+					!mutedAccountIds.has(row.accountId) && !leftOut.has(row.mailboxId),
 			);
 			if (options.holdLaterPages && params.has("continuationToken"))
 				return pending();

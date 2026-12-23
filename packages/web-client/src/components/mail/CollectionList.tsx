@@ -37,7 +37,7 @@ import {
 	useRef,
 } from "react";
 import type { CollectionListData } from "../../hooks/useCollectionList";
-import type { OnDeleteTargets } from "../../hooks/useDeleteMessages";
+import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import {
 	isSyncingPhase,
 	useInitialSyncProgress,
@@ -145,7 +145,7 @@ interface CollectionListProps {
 	commandsRef?: RefObject<MessageListCommands | null>;
 	/** Cursor / selection / display order, reported up to the triage layer. */
 	onTriageContextChange?: (context: TriageContextUpdate) => void;
-	onDeleteMessages: OnDeleteTargets;
+	onDeleteMessages: OnDeleteMessages;
 	onMoveMessages: ReturnType<typeof useMoveMessages>["moveMessages"];
 }
 
@@ -181,7 +181,7 @@ export function CollectionList({
 		hasNextPage,
 		isFetchingNextPage,
 		isFetchNextPageError,
-		spansFolders,
+		reach,
 	} = list;
 	const { accounts, searchQuery } = useMailContext();
 	const isDesktop = useIsDesktop();
@@ -210,7 +210,7 @@ export function CollectionList({
 
 	const isUnifiedInbox = "muted" in collection;
 	const swipesFor = useRowSwipes({
-		spansFolders: !isUnifiedInbox || spansFolders,
+		reach,
 		onDeleteMessages,
 		onMoveMessages,
 	});

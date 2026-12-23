@@ -60,7 +60,24 @@ export const Starred: Story = { args: { url: "/mail/flagged" } };
 export const Label: Story = {
 	args: { url: `/mail/label/${label.labelId}` },
 };
-export const Search: Story = { args: { url: "/mail/inbox?q=planning" } };
+/** Gmail's Trash without the mail server's mark, which a search knows by its path. */
+export const Search: Story = {
+	args: { url: "/mail/inbox?q=planning" },
+	beforeEach: () =>
+		applyRequestHandlers(
+			mailHandlers(
+				{
+					...world,
+					mailboxes: world.mailboxes.map((mailbox) =>
+						mailbox.mailboxId === mailboxIdFor(WORK, "Trash")
+							? { ...mailbox, fullPath: "[Gmail]/Trash", specialUse: undefined }
+							: mailbox,
+					),
+				},
+				{ remembersMoves: true },
+			),
+		),
+};
 export const Trash: Story = {
 	args: { url: `/mail/${mailboxIdFor(WORK, "Trash")}` },
 };

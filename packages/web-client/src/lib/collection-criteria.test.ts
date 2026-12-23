@@ -9,7 +9,12 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { collectionCriteria, STARRED } from "./collection-criteria.js";
+import {
+	collectionCriteria,
+	listReach,
+	STARRED,
+	UNIFIED_INBOX,
+} from "./collection-criteria.js";
 import type { InboxFilterCriteria } from "./inbox-filters.js";
 import { parseSearchTokens, type SearchToken } from "./search-tokens.js";
 
@@ -131,4 +136,18 @@ describe("collectionCriteria", () => {
 	test("a cleared category sets no category parameter", () => {
 		assert.deepEqual(criteriaOf("", NO_CHIPS), {});
 	});
+});
+
+test("a list reaches as far as the server looks, or one folder it names", () => {
+	const label = { labelId: "l1" };
+	assert.equal(listReach(UNIFIED_INBOX, {}), "folder");
+	assert.equal(listReach(UNIFIED_INBOX, { starred: true }), "starred");
+	assert.equal(listReach(UNIFIED_INBOX, { query: "plan" }), "search");
+	assert.equal(listReach(STARRED, { query: "plan" }), "starred");
+	assert.equal(listReach(label, {}), "search");
+	for (const collection of [UNIFIED_INBOX, STARRED, label])
+		assert.equal(
+			listReach(collection, { query: "plan", mailboxId: "mb2" }),
+			"folder",
+		);
 });

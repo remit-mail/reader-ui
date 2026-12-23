@@ -1,9 +1,9 @@
 import type { MailRowSwipesProps, ThreadRowData } from "@remit/ui";
 import { useCallback } from "react";
 import { useMailContext } from "../lib/mail-context";
-import { rowSwipeVerdict } from "../lib/row-swipes";
+import { type ListReach, rowSwipeVerdict } from "../lib/row-swipes";
 import { useTrashByAccount } from "./useArchiveMailbox";
-import type { OnDeleteTargets } from "./useDeleteMessages";
+import type { OnDeleteMessages } from "./useDeleteMessages";
 import type { useMoveMessages } from "./useMoveMessages";
 import { useSidebar } from "./useSidebar";
 
@@ -11,15 +11,14 @@ import { useSidebar } from "./useSidebar";
 export type RowSwipes = Pick<MailRowSwipesProps, "onTrash" | "onArchive">;
 
 interface UseRowSwipesOptions {
-	/** The list holds mail from every folder: Starred, a label or a search. */
-	spansFolders: boolean;
-	onDeleteMessages: OnDeleteTargets;
+	reach: ListReach;
+	onDeleteMessages: OnDeleteMessages;
 	onMoveMessages: ReturnType<typeof useMoveMessages>["moveMessages"];
 }
 
 /** Answers for any row of a list what swiping it does. */
 export const useRowSwipes = ({
-	spansFolders,
+	reach,
 	onDeleteMessages,
 	onMoveMessages,
 }: UseRowSwipesOptions): ((row: ThreadRowData) => RowSwipes) => {
@@ -35,7 +34,7 @@ export const useRowSwipes = ({
 				row,
 				accounts,
 				folders,
-				spansFolders,
+				reach,
 				trashByAccount,
 				hasAppointments,
 				isError,
@@ -53,7 +52,7 @@ export const useRowSwipes = ({
 		[
 			accounts,
 			folders,
-			spansFolders,
+			reach,
 			trashByAccount,
 			hasAppointments,
 			isError,

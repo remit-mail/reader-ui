@@ -25,10 +25,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useJunkMailbox } from "../../hooks/useArchiveMailbox";
-import type {
-	OnDeleteMessages,
-	OnDeleteTargets,
-} from "../../hooks/useDeleteMessages";
+import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
 import {
 	type EscalationSearchQuery,
@@ -134,9 +131,7 @@ interface MessageListProps {
 	 * asked for, which renders the header without a number.
 	 */
 	resultCount?: ResultCount;
-	onDeleteMessages?: OnDeleteMessages;
-	/** Deletes rows that each name the folder they are in. */
-	onDeleteTargets: OnDeleteTargets;
+	onDeleteMessages: OnDeleteMessages;
 	onMoveMessages: ReturnType<typeof useMoveMessages>["moveMessages"];
 	isDeleting?: boolean;
 	isMoving?: boolean;
@@ -250,7 +245,6 @@ export const MessageList = ({
 	searchPredicate,
 	resultCount = { kind: "unknown" },
 	onDeleteMessages,
-	onDeleteTargets,
 	onMoveMessages,
 	isDeleting = false,
 	isMoving = false,
@@ -596,11 +590,11 @@ export const MessageList = ({
 	// delete the dialog still covers.
 	const requestDelete = useCallback(
 		(ids: string[]) => {
-			if (!onDeleteMessages || ids.length === 0) return;
+			if (ids.length === 0) return;
 			focusBeforeConfirmRef.current = focusedMessageId ?? null;
 			setPendingDelete(ids);
 		},
-		[onDeleteMessages, focusedMessageId],
+		[focusedMessageId],
 	);
 
 	// Keyboard shift-arrow range extend: move focus one row in `direction` and
@@ -651,7 +645,7 @@ export const MessageList = ({
 				hasSelection,
 				junkMailboxId,
 				currentMailboxId: mailboxId,
-				deletableMessageId: onDeleteMessages ? focusedMessageId : undefined,
+				deletableMessageId: focusedMessageId,
 			});
 			if (request.kind === "openWizard") {
 				startWizard(verb);
@@ -671,7 +665,6 @@ export const MessageList = ({
 		},
 		[
 			pendingDelete,
-			onDeleteMessages,
 			hasSelection,
 			junkMailboxId,
 			mailboxId,
@@ -751,12 +744,13 @@ export const MessageList = ({
 	// focus to a sensible neighbor (the row after the first deleted one).
 	const handleConfirmDelete = useCallback(
 		(ids: string[]) => {
-			if (ids.length === 0) {
+			const deletedSet = new Set(ids);
+			const deleted = threads.filter((t) => deletedSet.has(t.messageId));
+			if (deleted.length === 0) {
 				setPendingDelete(null);
 				return;
 			}
 
-			const deletedSet = new Set(ids);
 			const firstDeletedIndex = threads.findIndex((t) =>
 				deletedSet.has(t.messageId),
 			);
@@ -778,7 +772,14 @@ export const MessageList = ({
 				}
 			}
 
-			onDeleteMessages?.(ids, deleteExpunges(deleteOutcome));
+			onDeleteMessages(
+				deleted.map(({ messageId, mailboxId, accountId }) => ({
+					id: messageId,
+					mailboxId,
+					accountId,
+				})),
+				deleteExpunges(deleteOutcome),
+			);
 			exitSelection();
 			focusBeforeConfirmRef.current = null;
 			setPendingDelete(null);
@@ -804,7 +805,7 @@ export const MessageList = ({
 			// signal enough. An erase the server has yet to accept is not announced.
 			if (!isDesktop && !deleteExpunges(deleteOutcome)) {
 				setCompletionBanner(
-					bulkActionCompletionText("delete", ids.length, deleteOutcome),
+					bulkActionCompletionText("delete", deleted.length, deleteOutcome),
 				);
 			}
 		},
@@ -857,8 +858,8 @@ export const MessageList = ({
 	}, [escalatedSelection, startFromSearch, startWizard]);
 
 	const swipesFor = useRowSwipes({
-		spansFolders: false,
-		onDeleteMessages: onDeleteTargets,
+		reach: "folder",
+		onDeleteMessages,
 		onMoveMessages,
 	});
 

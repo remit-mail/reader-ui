@@ -59,7 +59,6 @@ import {
 } from "../../hooks/useCurrentMailboxName";
 import {
 	type OnDeleteMessages,
-	type OnDeleteTargets,
 	useDeleteMessages,
 } from "../../hooks/useDeleteMessages";
 import { useEmptyTrash } from "../../hooks/useEmptyTrash";
@@ -197,7 +196,6 @@ interface MailboxPaneContextValue {
 	resultCount: ResultCount;
 	// List actions
 	onDeleteMessages: OnDeleteMessages;
-	onDeleteTargets: OnDeleteTargets;
 	onMoveMessages: ReturnType<typeof useMoveMessages>["moveMessages"];
 	isDeleting: boolean;
 	isMoving: boolean;
@@ -801,15 +799,7 @@ function MailboxPaneProvider({
 				? searchThreadsQuery
 				: undefined,
 		resultCount,
-		onDeleteMessages: (ids, eraseConfirmed) => {
-			if (!mailboxAccountId)
-				throw new Error("Missing original message account");
-			handleDeleteMessages(
-				ids.map((id) => ({ id, mailboxId, accountId: mailboxAccountId })),
-				eraseConfirmed,
-			);
-		},
-		onDeleteTargets: handleDeleteMessages,
+		onDeleteMessages: handleDeleteMessages,
 		onMoveMessages: handleMoveMessages,
 		isDeleting,
 		isMoving,
@@ -854,7 +844,6 @@ function MailboxList({
 		isError,
 		error,
 		onDeleteMessages,
-		onDeleteTargets,
 		onMoveMessages,
 		isDeleting,
 		isMoving,
@@ -988,7 +977,6 @@ function MailboxList({
 			searchPredicate={searchPredicate}
 			resultCount={resultCount}
 			onDeleteMessages={onDeleteMessages}
-			onDeleteTargets={onDeleteTargets}
 			onMoveMessages={onMoveMessages}
 			isDeleting={isDeleting}
 			isMoving={isMoving}

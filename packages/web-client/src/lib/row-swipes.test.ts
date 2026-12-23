@@ -33,8 +33,8 @@ const verdict = (
 	rowSwipeVerdict({
 		row: { accountId: "acc-1", mailboxId },
 		accounts: [makeAccount({ accountId: "acc-1", folderAppointments })],
-		folders: [{ mailboxId: "trash", specialUse: ["Trash"] }],
-		spansFolders: false,
+		folders: [{ mailboxId: "trash", fullPath: "Trash", specialUse: ["Trash"] }],
+		reach: "folder",
 		trashByAccount: new Map([["acc-1", trash]]),
 		hasAppointments: true,
 		isError: false,
@@ -67,19 +67,27 @@ describe("swiping to Trash", () => {
 	});
 
 	it("is off for a draft, whichever list shows it", () => {
-		assert.equal(verdict("drafts", { spansFolders: true }).trashes, false);
+		assert.equal(verdict("drafts", { reach: "search" }).trashes, false);
 	});
 });
 
 describe("in a list that holds mail from every folder", () => {
 	it("moves to a Trash folder only when the server leaves it out of the list", () => {
-		assert.equal(verdict("inbox", { spansFolders: true }).trashes, true);
-		const folders = [{ mailboxId: "trash" }];
-		assert.equal(
-			verdict("inbox", { spansFolders: true, folders }).trashes,
-			false,
-		);
-		assert.equal(verdict("inbox", { folders }).trashes, true);
+		const trashes = (fullPath: string, specialUse?: ["Trash"]) =>
+			(["folder", "starred", "search"] as const).filter(
+				(reach) =>
+					verdict("inbox", {
+						reach,
+						folders: [{ mailboxId: "trash", fullPath, specialUse }],
+					}).trashes,
+			);
+		assert.deepEqual(trashes("Bin", ["Trash"]), [
+			"folder",
+			"starred",
+			"search",
+		]);
+		assert.deepEqual(trashes("[Gmail]/Trash"), ["folder", "search"]);
+		assert.deepEqual(trashes("Bin"), ["folder"]);
 	});
 });
 
@@ -92,10 +100,8 @@ describe("swiping to Archive", () => {
 	});
 
 	it("is off in Starred, labels and searches, and without an Archive folder", () => {
-		assert.equal(
-			verdict("inbox", { spansFolders: true }).archiveMailboxId,
-			undefined,
-		);
+		for (const reach of ["starred", "search"] as const)
+			assert.equal(verdict("inbox", { reach }).archiveMailboxId, undefined);
 		assert.equal(
 			verdict("inbox", { folderAppointments: folders.slice(0, -1) })
 				.archiveMailboxId,

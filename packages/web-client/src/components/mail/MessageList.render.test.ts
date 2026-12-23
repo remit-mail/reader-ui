@@ -1,4 +1,6 @@
 /**
+ * The mounted list: which row Enter opens, and that a row keeps its element.
+ *
  * Enter opens the row the keyboard cursor is on, even while the reading pane is
  * still catching up to an earlier cursor move.
  *
@@ -33,13 +35,13 @@ import { MessageList, type MessageListCommands } from "./MessageList";
 const MAILBOX_ID = "mbx-inbox";
 const LIST_PATH = `/mail/${MAILBOX_ID}`;
 
-const threads = ["msg-a", "msg-b", "msg-c"].map((messageId) =>
+const thread = (messageId: string) =>
 	makeThreadMessage({
 		messageId,
 		threadId: `thread-${messageId}`,
 		mailboxId: MAILBOX_ID,
-	}),
-);
+	});
+const threads = ["msg-a", "msg-b", "msg-c"].map(thread);
 const [FIRST, SECOND] = threads;
 
 const openPath = (messageId: string): string =>
@@ -59,15 +61,19 @@ afterEach(() => {
 // `window`.
 (globalThis as { self?: typeof globalThis }).self ??= globalThis;
 
+// jsdom lays nothing out, and a list without a height renders no rows.
+Object.defineProperty(HTMLElement.prototype, "offsetHeight", { value: 600 });
+
 interface Mounted {
 	mounted: DomHarness;
 	router: AnyRouter;
 	commands: () => MessageListCommands;
 	cursor: () => string | undefined;
 	releaseOpen: (messageId: string) => void;
+	arrive: (messageId: string) => void;
 }
 
-const mount = async (): Promise<Mounted> => {
+const mount = async (viewportWidth = 1440): Promise<Mounted> => {
 	http = mockFetch((call) => {
 		if (call.path.endsWith("/config")) {
 			return { accounts: [makeAccount({ accountId: "acc-1" })] };
@@ -78,21 +84,24 @@ const mount = async (): Promise<Mounted> => {
 	const commandsRef = createRef<MessageListCommands | null>();
 	let cursor: string | undefined;
 	let setSelected: ((messageId: string | undefined) => void) | undefined;
+	let arrive: (messageId: string) => void = () => undefined;
 
 	const Host = () => {
 		const [selected, set] = useState<string | undefined>(undefined);
 		setSelected = set;
+		const [rows, setRows] = useState(threads);
+		arrive = (messageId) => setRows([thread(messageId), ...rows]);
 		return createElement(
 			"div",
 			null,
 			createElement(MessageList, {
 				mailboxId: MAILBOX_ID,
 				accountId: "acc-1",
-				threads,
+				threads: rows,
 				selectedMessageId: selected,
 				isLoading: false,
 				listTitle: "Inbox",
-				onDeleteTargets: () => undefined,
+				onDeleteMessages: () => undefined,
 				onMoveMessages: async () => undefined,
 				commandsRef,
 				onTriageContextChange: (context) => {
@@ -140,7 +149,7 @@ const mount = async (): Promise<Mounted> => {
 	}) as unknown as AnyRouter;
 	await router.load();
 
-	const mounted = createDomHarness({ viewportWidth: 1440 });
+	const mounted = createDomHarness({ viewportWidth });
 	harness = mounted;
 	mounted.renderApp(createElement(RouterProvider, { router }));
 	await mounted.waitFor(
@@ -158,6 +167,7 @@ const mount = async (): Promise<Mounted> => {
 		},
 		cursor: () => cursor,
 		releaseOpen: (messageId) => act(() => setSelected?.(messageId)),
+		arrive: (messageId) => act(() => arrive(messageId)),
 	};
 };
 
@@ -196,4 +206,17 @@ describe("Enter after a cursor move the reading pane has not caught up to", () =
 			"Enter opened a row other than the one under the cursor",
 		);
 	});
+});
+
+// A swipe acts when the finger lets go, so a row that took on another message
+// meanwhile would move the wrong one.
+it("keeps a row's element when mail arrives above it", async () => {
+	const { mounted, arrive } = await mount(390);
+	const row = (messageId: string) =>
+		mounted.query(`[data-message-id="${messageId}"]`);
+	await mounted.waitFor(() => row("msg-a") !== null, "the list is up");
+	const before = row("msg-a");
+	arrive("msg-new");
+	assert.ok(row("msg-new"));
+	assert.ok(row("msg-a") === before, "the row was given another message");
 });
