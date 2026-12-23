@@ -225,7 +225,8 @@ describe("Empty Trash", () => {
 		);
 		assert.deepEqual(folders[TRASH], ["m1", "m2", "m3", "late"]);
 		await press(mounted, "Empty Trash");
-		await trashIsEmpty(mounted);
+		await reads(mounted, "No messages in Prullenbak");
+		assert.deepEqual(folders[TRASH], []);
 	});
 
 	it("offers nothing to agree to while it still reads", async () => {

@@ -1,12 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { delay, HttpResponse, http } from "msw";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import {
 	foldersOf,
 	HOUR,
-	type MailWorld,
 	mailboxIdFor,
 	mailWorld,
 	NOW,
@@ -208,47 +206,20 @@ const trashLink = (accountId: string) => {
 	return link;
 };
 
-/** Counts the mail in Trash, and erases what was counted. */
-const emptyTrashHandlers = (world: MailWorld) => {
-	const contents = () => ({
-		messageCount: world.threads.length,
-		arrivingCount: 0,
-		confirmation: world.threads.map((row) => row.messageId).join(" "),
-	});
-	return [
-		http.get("/api/accounts/:accountId/trash", () =>
-			HttpResponse.json(contents()),
-		),
-		http.post("/api/accounts/:accountId/trash/empty", async ({ request }) => {
-			const agreed = new URL(request.url).searchParams.get("confirmation");
-			await delay(400);
-			if (agreed !== contents().confirmation)
-				return HttpResponse.json(
-					{ code: "trash_changed", message: "Trash changed" },
-					{ status: 409 },
-				);
-			const deletedCount = world.threads.length;
-			world.threads = [];
-			return HttpResponse.json({ deletedCount });
-		}),
-	];
-};
-
 /** A question asked over one account's Trash is not open over another's. */
 export const AsksPerFolder: Story = {
 	parameters: {
 		msw: {
-			handlers: (() => {
-				const world = mailWorld({
+			handlers: mailHandlers(
+				mailWorld({
 					mailboxes: [PERSONAL, WORK].flatMap((accountId) =>
 						foldersOf(accountId).map((folder) => ({
 							...folder,
 							messageCount: 12,
 						})),
 					),
-				});
-				return [...emptyTrashHandlers(world), ...mailHandlers(world)];
-			})(),
+				}),
+			),
 		},
 	},
 	globals: { viewport: { value: "desktop", isRotated: false } },
@@ -298,14 +269,7 @@ const trashOf = (count: number) => {
 
 /** The button in the app: it asks about the mail the server counted. */
 export const InTheApp: Story = {
-	parameters: {
-		msw: {
-			handlers: (() => {
-				const world = trashOf(12);
-				return [...emptyTrashHandlers(world), ...mailHandlers(world)];
-			})(),
-		},
-	},
+	parameters: { msw: { handlers: mailHandlers(trashOf(12)) } },
 	render: () => <AppStory url={`/mail/${mailboxIdFor(PERSONAL, "Trash")}`} />,
 	play: async () => {
 		await userEvent.click(
