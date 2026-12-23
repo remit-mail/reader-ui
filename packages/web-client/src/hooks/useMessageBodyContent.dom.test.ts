@@ -130,6 +130,24 @@ describe("the text that comes with the description", () => {
 		}
 	});
 
+	it("shows the text of a newer description over the one it had", async () => {
+		const harness = createDomHarness();
+		const http = mockFetch();
+		harness.queryClient.setQueryData(describeKey, described(ready));
+		try {
+			harness.renderApp(createElement(Body));
+			harness.queryClient.setQueryData(
+				describeKey,
+				described({ ...ready, content: "newer text" }),
+			);
+			await harness.waitFor(() => harness.text() === "newer text");
+			assert.equal(http.calls.length, 0);
+		} finally {
+			harness.close();
+			http.restore();
+		}
+	});
+
 	const others: [string, RemitImapMessageBody | undefined][] = [
 		["no body", undefined],
 		["None", { state: "None" }],

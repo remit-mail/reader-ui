@@ -280,8 +280,10 @@ export const useMessageBodyContent = ({
 		}
 	}, [query.isSuccess, telemetry]);
 
+	// A newer description can bring a newer text than the query holds.
+	const text = describedText(described(), picked) ?? query.data;
 	const data: MessageBodyContent | undefined =
-		query.data && picked ? { kind: picked.kind, body: query.data } : undefined;
+		text && picked ? { kind: picked.kind, body: text } : undefined;
 
 	return {
 		picked,
