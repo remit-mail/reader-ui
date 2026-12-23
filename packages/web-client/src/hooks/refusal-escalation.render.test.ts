@@ -14,6 +14,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
+import { configOperationsGetConfigQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement } from "react";
 import { BulkRunProvider } from "../components/mail/BulkRunProvider";
@@ -265,6 +266,80 @@ describe("trying again after a failure", () => {
 			[[`in-${INBOX}`], [`in-${ARCHIVE}`]],
 		);
 		assert.match(harness?.text() ?? "", /1 more after this one/);
+	});
+
+	it("names all mail a failed delete or move left, not only the first call's", async () => {
+		const many = Array.from({ length: 230 }, (_, index) => `msg-${index}`);
+		for (const [path, send, title] of [
+			["/messages/delete", () => deleteMessages?.(many), "delete"],
+			["/messages/move", () => moveMessages?.(many, ARCHIVE), "move"],
+		] as const) {
+			let up = false;
+			await mount((called) =>
+				up && called.endsWith(path)
+					? { successCount: 100, failureCount: 0 }
+					: responder(path, broken)(called),
+			);
+			await act(async () => {
+				send();
+			});
+			await settle();
+			assert.match(
+				harness?.text() ?? "",
+				new RegExp(`Couldn't ${title} 230 messages`),
+			);
+			up = true;
+			harness?.click(harness.byText("button", "Try again"));
+			await settle();
+			assert.deepEqual(
+				http
+					?.to(path)
+					.slice(1)
+					.flatMap(({ body }) => (body as { messageIds: string[] }).messageIds),
+				many,
+			);
+			assert.doesNotMatch(harness?.text() ?? "", /Couldn't/);
+			harness?.close();
+			http?.restore();
+		}
+	});
+
+	it("knows mail a delete already put in Trash, and still names mail that is elsewhere", async () => {
+		for (const [inTrash, left] of [
+			[true, /^(?!.*Couldn't)/s],
+			[false, /Couldn't delete this message yet/],
+		] as const) {
+			let tries = 0;
+			await mount((path) => {
+				if (path.endsWith("/messages/move"))
+					return inTrash
+						? { successCount: 1, failureCount: 0 }
+						: { successCount: 0, failureCount: 1 };
+				if (!path.endsWith("/messages/delete"))
+					return responder("", broken)("/config");
+				tries += 1;
+				return tries === 1 ? broken() : { successCount: 0, failureCount: 1 };
+			});
+			harness?.queryClient.setQueryData(
+				configOperationsGetConfigQueryKey(),
+				CONFIG as never,
+			);
+			await act(async () => {
+				deleteMessages?.(["msg-1"]);
+			});
+			await settle();
+			assert.equal(http?.to("/messages/move").length, 0);
+			harness?.click(harness.byText("button", "Try again"));
+			await settle();
+			assert.deepEqual(http?.to("/messages/move")[0]?.body, {
+				messageIds: ["msg-1"],
+				destinationMailboxId: TRASH,
+				expectedMailboxId: INBOX,
+			});
+			assert.match(harness?.text() ?? "", left);
+			harness?.close();
+			http?.restore();
+		}
 	});
 
 	it("moves only what is still in the folder it came from", async () => {
