@@ -52,10 +52,13 @@ interface WizardEntry {
 	startMode?: MatchMode;
 	escalatedScope?: string;
 	escalatedTotal?: number;
+	erases?: boolean;
 	scope?: RuleScope;
 	restriction?: SelectionRestriction;
 	runState?: RunState;
 	runFailureReason?: string;
+	/** The call that failed may have worked. */
+	runUnconfirmed?: boolean;
 	failedBeyondNamed?: number;
 	/** Messages a finished delete was refused for. */
 	leftAlone?: number;
@@ -383,6 +386,7 @@ function WizardDriver({
 				until,
 				ruleName: steps.includes("name") ? ruleName : undefined,
 				escalatedScope: escalated,
+				erases: entry.erases,
 				sample,
 			}}
 			run={{
@@ -395,6 +399,7 @@ function WizardDriver({
 				failedCount:
 					entry.failedBeyondNamed ?? entry.leftAlone ?? failures.length,
 				failureReason: entry.runFailureReason,
+				unconfirmed: entry.runUnconfirmed,
 				remaining: entry.remaining,
 				onRetry: () =>
 					setRunState(
@@ -644,10 +649,7 @@ export const DeleteReviewProperties: Story = {
 
 export const DeleteLeftSomeAlone: Story = {
 	name: "Delete — some mail left alone",
-	play: shows([
-		"Deleted 2",
-		/2 of 3 deleted\. Remit left the rest where they are\./,
-	]),
+	play: shows(["Deleted 2", /2 of 3 deleted\. Remit left the rest alone\./]),
 	render: () => (
 		<Flow
 			preselected={3}
@@ -1069,6 +1071,89 @@ export const RunCommitFailed: Story = {
 	),
 };
 
+/** No answer came, so the rule may be on the server. */
+export const RunRuleUnconfirmed: Story = {
+	name: "Run — rule may be saved",
+	play: shows(
+		["Remit isn't sure the rule is saved", /looks for the rule first/],
+		[/Nothing has changed/],
+	),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "commitFailed",
+				runUnconfirmed: true,
+			}}
+		/>
+	),
+};
+
+export const RunDeleteUnconfirmed: Story = {
+	name: "Run — mail may be deleted",
+	play: shows(
+		["Remit isn't sure this worked", /some mail may be deleted already/],
+		[/Nothing has changed/],
+	),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "delete",
+				startAt: "run",
+				scope: "once",
+				runState: "commitFailed",
+				runUnconfirmed: true,
+			}}
+		/>
+	),
+};
+
+export const RunDeleteAgainFindsNothing: Story = {
+	name: "Run — mail is gone on the second try",
+	play: shows(
+		["This mail is no longer there", /first try may have deleted it already/],
+		[/Deleted 0/, /left the rest alone/],
+	),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "delete",
+				startAt: "run",
+				scope: "once",
+				runState: "backApplyComplete",
+				runUnconfirmed: true,
+				leftAlone: 3,
+			}}
+		/>
+	),
+};
+
+/** The rule's pass goes on. The move of the ticked mail outside the inbox got no answer. */
+export const RunRulePassGoesOnMoveUnconfirmed: Story = {
+	name: "Run — rule's pass goes on, move not confirmed",
+	play: shows([
+		"Rule saved. Moving the mail already in your mailbox…",
+		/^Remit isn't sure about the mail you ticked in other folders\./,
+	]),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "backApplyRunning",
+				runUnconfirmed: true,
+			}}
+		/>
+	),
+};
+
 export const RunNoDestination: Story = {
 	name: "Run — nowhere to file into",
 	play: shows(
@@ -1374,6 +1459,21 @@ export const EscalatedReview: Story = {
 			messages={SELECTION_SEARCH_SAMPLE}
 			preselected={4}
 			openAt={escalatedEntry("delete", "review")}
+		/>
+	),
+};
+
+export const EscalatedReviewInTrash: Story = {
+	name: "Select all matching — review, in Trash",
+	play: shows([
+		'Delete all 1,284 messages matching "npm".',
+		"This covers messages not shown in the list.",
+	]),
+	render: () => (
+		<Flow
+			messages={SELECTION_SEARCH_SAMPLE}
+			preselected={4}
+			openAt={{ ...escalatedEntry("delete", "review"), erases: true }}
 		/>
 	),
 };

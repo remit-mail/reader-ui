@@ -45,9 +45,18 @@ let dom: DomHarness | undefined;
 let http: HttpMock | undefined;
 /** Messages the server finds in another folder than the delete names. */
 let elsewhere: string[] = [];
+let losesAnswer = false;
+let losesSearch = false;
+/** What the search finds in Trash, one message a page. */
+let found: string[] = [];
+let onDelete = () => {};
 
 afterEach(() => {
 	elsewhere = [];
+	losesAnswer = false;
+	losesSearch = false;
+	found = [];
+	onDelete = () => {};
 	dom?.close();
 	dom = undefined;
 	http?.restore();
@@ -101,18 +110,23 @@ const mount = (
 				(call.body as { mailboxId: string }).mailboxId,
 			);
 		if (call.path.includes("/search")) {
-			const lastPage = call.url.includes("continuationToken=");
+			if (losesSearch) throw new TypeError("Failed to fetch");
+			const after = new URL(call.url, "http://test").searchParams.get(
+				"continuationToken",
+			);
+			const at = after === null ? 0 : found.indexOf(after) + 1;
 			return {
-				items: [
-					makeThreadMessage({
-						messageId: lastPage ? "s2" : "s1",
-						mailboxId: TRASH,
-					}),
-				],
-				continuationToken: lastPage ? undefined : "page-2",
+				items: found
+					.slice(at, at + 1)
+					.map((messageId) =>
+						makeThreadMessage({ messageId, mailboxId: TRASH }),
+					),
+				continuationToken: at + 1 < found.length ? found[at] : undefined,
 			};
 		}
 		if (call.path.endsWith("/messages/delete")) {
+			onDelete();
+			if (losesAnswer) throw new TypeError("Failed to fetch");
 			const { messageIds } = call.body as { messageIds: string[] };
 			const failureCount = messageIds.filter((id) =>
 				elsewhere.includes(id),
@@ -348,6 +362,27 @@ describe("deleting through the selection wizard", () => {
 		assert.doesNotMatch(mounted.text(), /Every message the match reached/);
 	});
 
+	it("says that the first try may have erased the mail a second one misses", async () => {
+		losesAnswer = true;
+		const selection = [ticked("m1", TRASH)];
+		const mounted = await mountWizard(() => ({ selection }));
+		await press(mounted, "Continue");
+		await press(mounted, "Delete");
+		await press(mounted, "Delete permanently");
+		await mounted.waitFor(() => mounted.text().includes("isn't sure"));
+
+		losesAnswer = false;
+		elsewhere = ["m1"];
+		await press(mounted, "Try again");
+		await mounted.waitFor(() => mounted.text().includes("no longer there"));
+		assert.match(mounted.text(), /first try may have deleted it already/);
+		assert.doesNotMatch(mounted.text(), /Deleted 0|0 of 1/);
+		assert.deepEqual(await deletes(mounted, 2), [
+			erased("m1", TRASH),
+			erased("m1", TRASH),
+		]);
+	});
+
 	it("has every account's guessed Trash confirmed before it erases", async () => {
 		const selection = [
 			ticked("m1", TRASH),
@@ -416,7 +451,9 @@ describe("deleting through the selection wizard", () => {
 		]);
 	});
 
-	it("erases every page a search inside Trash matches", async () => {
+	/** The review of a delete of everything a search in Trash finds. */
+	const openSearchReview = async (): Promise<DomHarness> => {
+		found = ["s1", "s2"];
 		const selection = [ticked("s1", TRASH)];
 		const mounted = await mountWizard(() => {
 			const { runAction, stop } = useEscalatedActions({
@@ -431,21 +468,78 @@ describe("deleting through the selection wizard", () => {
 					scope: 'matching "npm"',
 					total: 2,
 					searchQuery: { query: "npm" },
-					run: (action, claimEnding) =>
-						runAction(action, undefined, claimEnding),
+					run: (action, claimEnding, targets) =>
+						runAction(action, targets, claimEnding),
 					stop,
 				},
 			};
 		});
-
 		await press(mounted, "Continue");
+		return mounted;
+	};
+
+	const askAboutSearch = async (): Promise<DomHarness> => {
+		const mounted = await openSearchReview();
+		await mounted.waitFor(() =>
+			mounted.text().includes('Delete all 2 messages matching "npm"'),
+		);
+		assert.doesNotMatch(mounted.text(), /by the time it runs/);
 		await press(mounted, "Delete");
 		assert.match(mounted.text(), /Permanently delete 2 messages\?/);
+		return mounted;
+	};
+
+	/** What the delete calls asked to erase, once the wizard has closed. */
+	const erasedBySearch = async (mounted: DomHarness) => {
+		await mounted.waitFor(() => mounted.text() === "", "the end of the run");
+		return http?.to("/messages/delete").flatMap((call) => {
+			const { messageIds, ...rest } = call.body as ReturnType<typeof erased>;
+			assert.deepEqual(rest, { permanent: true, expectedMailboxId: TRASH });
+			return messageIds;
+		});
+	};
+
+	it("leaves mail that comes into Trash during the first run", async () => {
+		const mounted = await askAboutSearch();
+		onDelete = () => {
+			if (!found.includes("late")) found.push("late");
+		};
 		await press(mounted, "Delete permanently");
 
-		assert.deepEqual(await deletes(mounted, 2), [
-			erased("s1", TRASH),
-			erased("s2", TRASH),
-		]);
+		assert.deepEqual(await erasedBySearch(mounted), ["s1", "s2"]);
+	});
+
+	it("leaves mail that comes into Trash while the question is on screen", async () => {
+		const mounted = await askAboutSearch();
+		found.push("late");
+		await press(mounted, "Delete permanently");
+
+		assert.deepEqual(await erasedBySearch(mounted), ["s1", "s2"]);
+	});
+
+	it("does not ask about a search in Trash it could not read", async () => {
+		losesSearch = true;
+		const mounted = await openSearchReview();
+		await mounted.waitFor(() =>
+			mounted.text().includes("Couldn't read which messages this deletes"),
+		);
+		await press(mounted, "Delete");
+
+		assert.doesNotMatch(mounted.text(), /Permanently delete/);
+		assert.equal(http?.to("/messages/delete").length, 0);
+	});
+
+	it("leaves mail that comes into Trash before Try again", async () => {
+		losesAnswer = true;
+		const mounted = await askAboutSearch();
+		await press(mounted, "Delete permanently");
+		await mounted.waitFor(() => mounted.text().includes("isn't sure"));
+
+		losesAnswer = false;
+		found.push("late");
+		await press(mounted, "Try again");
+
+		const sent = await erasedBySearch(mounted);
+		assert.deepEqual([...new Set(sent)], ["s1", "s2"]);
 	});
 });

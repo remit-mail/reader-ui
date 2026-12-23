@@ -83,6 +83,15 @@ export const isNetworkError = (error: unknown): boolean => {
 	return isOffline();
 };
 
+/**
+ * The write behind this error may have gone through. A 4xx refuses it before
+ * anything changes. A 5xx can follow the change, and a lost answer says nothing.
+ */
+export const mayHaveHappened = (error: unknown): boolean => {
+	const status = getErrorStatus(error);
+	return status === undefined || status >= 500;
+};
+
 /** The record is not there. */
 export const isNotFound = (error: unknown): boolean =>
 	getErrorStatus(error) === 404;
