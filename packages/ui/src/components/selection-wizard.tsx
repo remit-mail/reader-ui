@@ -708,6 +708,8 @@ export interface ReviewStepProps {
 	ruleName?: string;
 	/** What the escalated predicate covers, in the list's own words. */
 	escalatedScope?: string;
+	/** An escalated delete that erases covers only the mail it counted. */
+	erases?: boolean;
 	sample: SelectionSampleProps;
 }
 
@@ -722,6 +724,7 @@ export function ReviewStepBody({
 	until,
 	ruleName,
 	escalatedScope,
+	erases,
 	sample,
 }: ReviewStepProps) {
 	const { label } = verbCopy(verb);
@@ -758,7 +761,7 @@ export function ReviewStepBody({
 				{widened && (
 					<p className="mt-2 flex items-start gap-1.5 text-xs text-warning">
 						<TriangleAlert className="mt-px size-3.5 shrink-0" />
-						{mode === "escalated"
+						{mode === "escalated" && !erases
 							? ESCALATED_REVIEW_WARNING
 							: "This covers messages not shown in the list."}
 					</p>

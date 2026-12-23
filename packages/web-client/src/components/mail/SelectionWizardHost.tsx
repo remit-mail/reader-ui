@@ -314,7 +314,7 @@ const erasableCount = ({
 };
 
 const UNREAD_MATCH =
-	"Couldn't read which messages this deletes. Close this and try again.";
+	"Couldn't read which messages this deletes. Exit and try again.";
 
 /**
  * Where the wizard meets the app (#483). The steps and their bodies belong to
@@ -1197,6 +1197,7 @@ function SelectionWizardSession({
 					until: named.until,
 					ruleName: steps.includes("name") ? named.name : undefined,
 					escalatedScope: escalated?.scope,
+					erases: erasesMatch,
 					sample,
 				}}
 				run={{

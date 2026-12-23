@@ -52,6 +52,7 @@ interface WizardEntry {
 	startMode?: MatchMode;
 	escalatedScope?: string;
 	escalatedTotal?: number;
+	erases?: boolean;
 	scope?: RuleScope;
 	restriction?: SelectionRestriction;
 	runState?: RunState;
@@ -385,6 +386,7 @@ function WizardDriver({
 				until,
 				ruleName: steps.includes("name") ? ruleName : undefined,
 				escalatedScope: escalated,
+				erases: entry.erases,
 				sample,
 			}}
 			run={{
@@ -1457,6 +1459,21 @@ export const EscalatedReview: Story = {
 			messages={SELECTION_SEARCH_SAMPLE}
 			preselected={4}
 			openAt={escalatedEntry("delete", "review")}
+		/>
+	),
+};
+
+export const EscalatedReviewInTrash: Story = {
+	name: "Select all matching — review, in Trash",
+	play: shows([
+		'Delete all 1,284 messages matching "npm".',
+		"This covers messages not shown in the list.",
+	]),
+	render: () => (
+		<Flow
+			messages={SELECTION_SEARCH_SAMPLE}
+			preselected={4}
+			openAt={{ ...escalatedEntry("delete", "review"), erases: true }}
 		/>
 	),
 };

@@ -480,7 +480,10 @@ describe("deleting through the selection wizard", () => {
 
 	const askAboutSearch = async (): Promise<DomHarness> => {
 		const mounted = await openSearchReview();
-		await mounted.waitFor(() => mounted.text().includes("2 messages match"));
+		await mounted.waitFor(() =>
+			mounted.text().includes('Delete all 2 messages matching "npm"'),
+		);
+		assert.doesNotMatch(mounted.text(), /by the time it runs/);
 		await press(mounted, "Delete");
 		assert.match(mounted.text(), /Permanently delete 2 messages\?/);
 		return mounted;
