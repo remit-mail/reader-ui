@@ -200,11 +200,6 @@ describe("locationIsOnList", () => {
 		assert.equal(locationIsOnList("/mail/flagged", "/mail/inbox"), false);
 	});
 
-	it("is false for an outbox message, whose address outlives it", () => {
-		assert.equal(locationOpensDetail("/mail/outbox/draft/ob-1"), false);
-		assert.equal(locationOpensDetail("/mail/outbox/compose"), true);
-	});
-
 	it("is false outside the mail shell", () => {
 		assert.equal(locationIsOnList("/settings/accounts", "/mail/inbox"), false);
 		assert.equal(locationIsOnList("/onboarding", "/mail/inbox"), false);
@@ -239,6 +234,11 @@ describe("locationOpensDetail", () => {
 		assert.equal(locationOpensDetail("/mail/inbox?q=invoice"), false);
 		assert.equal(locationOpensDetail("/mail/inbox-1"), false);
 		assert.equal(locationOpensDetail("/mail"), false);
+	});
+
+	it("is false for an outbox message, whose address outlives it", () => {
+		assert.equal(locationOpensDetail("/mail/outbox/draft/ob-1"), false);
+		assert.equal(locationOpensDetail("/mail/outbox/compose"), true);
 	});
 
 	it("is false outside the mail shell", () => {
