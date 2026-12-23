@@ -214,15 +214,18 @@ export function FilterToggle() {
 			</Button>
 		);
 	return (
-		<button
-			type="button"
+		<Button
+			variant="ghost"
+			size="icon-xs"
 			onClick={() => setOpen(!open)}
 			aria-expanded={open}
 			aria-label={open ? "Collapse filters" : "Expand filters"}
 			title="Filters"
 			className={cn(
-				"flex size-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-muted",
-				active ? "text-link" : "text-faint hover:text-muted-foreground",
+				"aria-expanded:not-hover:bg-transparent",
+				active
+					? "text-link aria-expanded:not-hover:text-link"
+					: "text-faint aria-expanded:not-hover:text-faint",
 			)}
 		>
 			<ChevronDown
@@ -231,7 +234,7 @@ export function FilterToggle() {
 					open ? "rotate-180" : "rotate-0",
 				)}
 			/>
-		</button>
+		</Button>
 	);
 }
 
@@ -276,20 +279,21 @@ function FilterChoices<Choice extends FilterSheetFilter>({
 			{choices.map((choice) => {
 				const on = isOn(choice.id);
 				return (
-					<button
+					<Button
 						key={choice.id}
-						type="button"
+						variant={null}
+						size={null}
 						aria-pressed={on}
 						onClick={() => onPick(choice.id)}
 						className={
 							drawer
 								? // A bold label is wider, and could push the next one to a new line.
-									cn(drawerChipClass(on), "font-normal")
-								: chipClass(on)
+									cn(drawerChipClass(on), "border-0 font-normal")
+								: cn("rounded-full", chipClass(on))
 						}
 					>
 						{drawer ? choice.label : chip(choice)}
-					</button>
+					</Button>
 				);
 			})}
 			{!drawer && children}
@@ -331,11 +335,11 @@ function PhoneFilterRow({
 	const on = isNarrowing(filter);
 	return (
 		<div className="flex shrink-0 items-center px-2">
-			<button
-				type="button"
+			<Button
+				variant="ghost"
 				aria-haspopup="dialog"
 				onClick={onOpen}
-				className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-md px-2 py-1 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+				className="h-auto min-h-11 min-w-0 flex-1 border-0 flex-wrap justify-start px-2 py-1 font-normal"
 			>
 				{on ? (
 					<>
@@ -351,7 +355,7 @@ function PhoneFilterRow({
 						Filter
 					</>
 				)}
-			</button>
+			</Button>
 			{on && (
 				<Button
 					variant="ghost"
@@ -460,7 +464,7 @@ export function FilterSheet({
 				rowClass="pb-1.5"
 				chipClass={(on) =>
 					cn(
-						"shrink-0 rounded-full transition-opacity",
+						"h-[25.5px] border-0",
 						on
 							? "opacity-100 ring-1 ring-link"
 							: "opacity-60 hover:opacity-100",
@@ -479,23 +483,24 @@ export function FilterSheet({
 				rowClass="pb-2"
 				chipClass={(on) =>
 					cn(
-						"shrink-0 rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+						"px-2.5 py-0.5 text-xs",
 						on
-							? "border-link tint [--c:var(--fabric-accent)] font-medium"
-							: "border-border text-muted-foreground hover:border-input",
+							? "border-link tint [--c:var(--fabric-accent)]"
+							: "border-border font-normal text-muted-foreground hover:border-input",
 					)
 				}
 				chip={({ label }) => label}
 			>
 				{hasActive && (
-					<button
-						type="button"
+					<Button
+						variant="ghost"
+						size="xs"
 						onClick={onClear}
-						className="ml-auto flex items-center gap-1 px-1 text-xs text-faint hover:text-muted-foreground"
+						className="ml-auto h-auto border-0 px-1 font-normal text-faint"
 					>
 						<Close className="size-3" />
 						Clear
-					</button>
+					</Button>
 				)}
 			</FilterChoices>
 		</>
@@ -554,17 +559,18 @@ export function FilterSheet({
 				>
 					{summaryChips}
 					{hasActive && (
-						<button
-							type="button"
+						<Button
+							variant="ghost"
+							size="icon-xs"
 							aria-label="Clear filters"
 							onClick={(e) => {
 								e.stopPropagation();
 								onClear();
 							}}
-							className="flex size-6 items-center justify-center text-faint hover:text-muted-foreground"
+							className="text-faint"
 						>
 							<Close className="size-3" />
-						</button>
+						</Button>
 					)}
 					<ChevronDown
 						className={cn(

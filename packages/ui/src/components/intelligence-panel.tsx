@@ -15,6 +15,7 @@ import { Placement, type PlacementIntel } from "./intelligence-placement.js";
 import { IntelligenceSection } from "./intelligence-section.js";
 import { Badge, type BadgeProps } from "./reui/badge.js";
 import { SenderAvatar } from "./sender-avatar.js";
+import { Button } from "./ui/button.js";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs.js";
 
 /* ------------------------------------------------------------------ */
@@ -219,24 +220,16 @@ function QuickAction({
 	// reason once a press is in flight.
 	const disabled = onClick === undefined || pending === true;
 	return (
-		<button
-			type="button"
+		<Button
+			variant={danger && !active ? "destructive" : "outline"}
+			size="sm"
 			onClick={onClick}
 			disabled={disabled}
-			className={cn(
-				"flex items-center gap-2 rounded-md border px-2 py-1 text-xs transition-colors",
-				active
-					? "border-link tint [--c:var(--fabric-accent)]"
-					: "border-border text-muted-foreground hover:border-input hover:text-foreground",
-				danger &&
-					!active &&
-					"text-destructive hover:tint [--c:var(--fabric-bad)]",
-				disabled && "cursor-not-allowed opacity-50 hover:border-border",
-			)}
+			className={cn(active && "border-link tint [--c:var(--fabric-accent)]")}
 		>
 			{icon}
 			{label}
-		</button>
+		</Button>
 	);
 }
 
@@ -308,18 +301,15 @@ export function IntelligencePanel({
 							{category.overridden && (
 								<span className="text-xs text-faint">your override</span>
 							)}
-							<button
-								type="button"
-								className={cn(
-									"ml-auto text-xs text-primary hover:underline",
-									!actions?.onReclassify &&
-										"cursor-not-allowed opacity-50 hover:no-underline",
-								)}
+							<Button
+								variant="link"
+								size="xs"
+								className="ml-auto px-0"
 								disabled={!actions?.onReclassify}
 								onClick={actions?.onReclassify}
 							>
 								reclassify
-							</button>
+							</Button>
 						</div>
 					</IntelligenceSection>
 

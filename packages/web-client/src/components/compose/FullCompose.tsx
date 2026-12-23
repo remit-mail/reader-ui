@@ -1,5 +1,5 @@
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { FailureAlert } from "@remit/ui";
+import { Button, FailureAlert } from "@remit/ui";
 
 import { X } from "@remit/ui/icons";
 import { useQuery } from "@tanstack/react-query";
@@ -46,14 +46,15 @@ export const FullCompose = () => {
 					{composeSurfaceTitle(outboxMessageId)}
 				</h2>
 			</div>
-			<button
-				type="button"
+			<Button
+				variant="ghost"
+				size="icon"
 				onClick={closeCompose}
-				className="p-2 rounded-md hover:bg-muted transition-colors min-h-11 min-w-11 inline-flex items-center justify-center"
+				className="size-11"
 				aria-label="Close"
 			>
 				<X className="size-5" />
-			</button>
+			</Button>
 		</header>
 	);
 

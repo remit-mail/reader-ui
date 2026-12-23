@@ -3,6 +3,7 @@ import type {
 	RemitImapCalendarInviteAnswer,
 } from "@remit/api-http-client/types.gen.ts";
 import {
+	Button,
 	type CalendarAnswer,
 	type CalendarAttendee,
 	CalendarEventGone,
@@ -294,13 +295,9 @@ export function CalendarEventPopup({
 							Report an issue
 						</a>
 					</p>
-					<button
-						type="button"
-						onClick={closeToView}
-						className="self-end rounded-md border border-border px-3 py-1.5 text-dense font-medium"
-					>
+					<Button variant="outline" onClick={closeToView} className="self-end">
 						Close
-					</button>
+					</Button>
 				</div>
 			</CalendarPopover>
 		);

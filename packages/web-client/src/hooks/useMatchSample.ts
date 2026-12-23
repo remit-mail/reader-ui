@@ -2,13 +2,15 @@ import {
 	messageOperationsDescribeMessageOptions,
 	threadOperationsSearchThreadsOptions,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { threadOperationsSearchThreads } from "@remit/api-http-client/sdk.gen.ts";
 import type {
 	RemitImapDescribeMessageResponse,
 	RemitImapThreadMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import { senderLabel, type WizardMessage } from "@remit/ui";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
 import { formatEmailDate } from "../lib/format";
+import { listPages } from "../lib/list-pages";
 import type { EscalationSearchQuery } from "./useEscalatedActions";
 
 /**
@@ -74,6 +76,44 @@ export const useSearchMatchSample = (
 		messages: (data?.items ?? []).map(toSearchWizardMessage),
 		isPending: enabled && isLoading,
 	};
+};
+
+/**
+ * Every message a search finds, for a delete that erases them. They are read
+ * before the user is asked, so mail that comes in later is never among them.
+ */
+export const useSearchMatchIds = (
+	mailboxId: string | undefined,
+	query: EscalationSearchQuery | undefined,
+): { ids: readonly string[] | undefined; isError: boolean } => {
+	const { data, isError } = useQuery({
+		queryKey: ["search-match-ids", mailboxId, query],
+		queryFn:
+			mailboxId !== undefined && query !== undefined
+				? async ({ signal }) => {
+						// `listPages` ends quietly on a signal, and a short list must not
+						// pass for the whole match, so only the request gets it.
+						const pages = listPages(async (continuationToken) => {
+							const { data: page } = await threadOperationsSearchThreads({
+								path: { mailboxId },
+								query: { ...query, continuationToken, limit: 500 },
+								signal,
+								throwOnError: true,
+							});
+							return {
+								items: page.items ?? [],
+								continuationToken: page.continuationToken,
+							};
+						});
+						const ids: string[] = [];
+						for await (const page of pages)
+							ids.push(...page.map((item) => item.messageId));
+						return ids;
+					}
+				: skipToken,
+		gcTime: 0,
+	});
+	return { ids: data, isError };
 };
 
 const toSearchWizardMessage = (

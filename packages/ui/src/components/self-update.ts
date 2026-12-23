@@ -97,8 +97,6 @@ export type SelfUpdateState =
 			logsCommand: string;
 	  };
 
-export type SelfUpdateStatus = SelfUpdateState["status"];
-
 const phaseLabels: Record<UpdatePhase, string> = {
 	preparing: "Getting the new version ready",
 	restarting: "Restarting Remit",
