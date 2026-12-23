@@ -762,6 +762,8 @@ export const ComposeForm = ({
 	});
 	const quoteIsLoading = sourceBodyIsLoading || quoteRulesAreLoading;
 	const quoteFailed = sourceBodyFailed || (needsQuoteRules && quoteRulesFailed);
+	// Chrome keeps a failed import until the page reloads, so there the rules stay
+	// missing and the alert keeps saying so.
 	const retryQuote = () => {
 		if (sourceBodyFailed) void refetchSourceBody();
 		if (quoteRulesFailed) void refetchQuoteRules();
