@@ -4,12 +4,24 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import {
+	fullNav,
 	mailboxIdFor,
 	mailWorld,
+	newsletterBacklog,
 	WORK,
 } from "../../mocks/story-frame/mail-world";
 
 const world = mailWorld();
+const fullWorld = mailWorld({
+	...fullNav(),
+	threads: [
+		...world.threads,
+		...newsletterBacklog(14).map((row) => ({
+			...row,
+			mailboxId: mailboxIdFor(WORK, "Inbox"),
+		})),
+	],
+});
 const inbox = `/mail/${mailboxIdFor(WORK, "Inbox")}`;
 const openInInbox = `${inbox}/thread-q3-planning/msg-q3-planning`;
 const desktop = { viewport: { value: "desktop", isRotated: false } };
@@ -173,35 +185,163 @@ export const TabletSinglePane: Story = {
 	globals: { viewport: { value: "tablet", isRotated: false } },
 	play: async () => {
 		await expect(await page().findByText("Q3 planning")).toBeVisible();
-		await expect(page().queryByRole("button", { name: "Compose" })).toBeNull();
 		await expect(
-			page().getByRole("button", { name: "Compose new message" }),
+			page().getByRole("button", { name: "New message" }),
 		).toBeVisible();
-		await expect(page().getByRole("button", { name: "Search" })).toBeVisible();
-		await expect(page().getByRole("button", { name: "Menu" })).toBeVisible();
+		await userEvent.click(page().getByRole("button", { name: "Search" }));
+		await expect(page().getByLabelText("Search mail")).toBeVisible();
+		await userEvent.click(page().getByRole("button", { name: "Close search" }));
+		await userEvent.click(page().getByRole("button", { name: "Mail" }));
+		await expect(await folders()).toBeVisible();
 	},
 };
 
+const folders = () => page().findByRole("dialog", { name: "Folders" });
+
+const foldersGone = () =>
+	waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
+
+const scrollerOf = (row: HTMLElement): HTMLElement => {
+	let scroller: HTMLElement | null = row;
+	while (scroller && getComputedStyle(scroller).overflowY !== "auto")
+		scroller = scroller.parentElement;
+	if (!scroller) throw new Error("the row is not inside a scroller");
+	return scroller;
+};
+
+/** The last row clears the bar that floats over the list. */
 export const Phone: Story = {
 	args: { url: inbox },
 	globals: phone,
+	parameters: { msw: { handlers: mailHandlers(fullWorld) } },
 	play: async () => {
 		await expect(await page().findByText("Q3 planning")).toBeVisible();
-		await expect(
-			page().getByRole("button", { name: "Compose new message" }),
-		).toBeVisible();
 		await expect(page().queryByText("Starred")).toBeNull();
+		const bar = page().getByRole("navigation", { name: "Main" });
+		await expect(
+			within(bar)
+				.getAllByRole("button")
+				.map((button) => button.textContent),
+		).toEqual(["Mail", "Calendar", "Search", "New message"]);
+		await expect(page().queryByRole("button", { name: "Menu" })).toBeNull();
+
+		const last = rows().at(-1);
+		if (!last) throw new Error("the list is empty");
+		const list = scrollerOf(last);
+		list.scrollTop = list.scrollHeight;
+		await waitFor(() =>
+			expect(rows().at(-1)?.getBoundingClientRect().bottom).toBeLessThan(
+				bar.getBoundingClientRect().top,
+			),
+		);
 	},
 };
 
-export const PhoneNavSlideOver: Story = {
+/** Two accounts of 25 folders each and 13 labels, from the top of the list. */
+export const PhoneFolders: Story = {
+	args: { url: "/mail/inbox#nav" },
+	globals: phone,
+	parameters: { msw: { handlers: mailHandlers(fullWorld) } },
+	beforeEach: () => {
+		localStorage.setItem("remit:last-account", WORK);
+		return () => localStorage.removeItem("remit:last-account");
+	},
+	play: async () => {
+		const drawer = within(await folders());
+		await expect(
+			await drawer.findByRole("button", { name: "alice.tan@acme.example" }),
+		).toHaveAttribute("aria-expanded", "true");
+		await expect(
+			drawer.getByRole("button", { name: "alice@example.com" }),
+		).toHaveAttribute("aria-expanded", "false");
+	},
+};
+
+export const PhoneFoldersNarrow: Story = {
+	...PhoneFolders,
+	globals: { viewport: { value: "mobileNarrow", isRotated: false } },
+};
+
+export const PhoneOpensAFolder: Story = {
+	tags: ["!dev"],
 	args: { url: inbox },
+	globals: phone,
+	parameters: { msw: { handlers: mailHandlers(fullWorld) } },
+	beforeEach: () => () => localStorage.removeItem("remit:last-account"),
+	play: async () => {
+		await page().findByText("Q3 planning");
+		const mail = page().getByRole("button", { name: "Mail" });
+		await userEvent.click(mail);
+		const travel = await within(await folders()).findByRole("link", {
+			name: "Travel",
+		});
+		scrollerOf(travel).scrollTop = 10_000;
+		await userEvent.click(travel);
+		await foldersGone();
+		await expect(
+			await page().findByRole("heading", { level: 1, name: "Travel" }),
+		).toBeVisible();
+		await expect(localStorage.getItem("remit:last-account")).toBe(WORK);
+
+		await userEvent.click(mail);
+		const again = await within(await folders()).findByRole("link", {
+			name: "Travel",
+		});
+		await expect(again).toHaveAttribute("aria-current", "page");
+		await expect(scrollerOf(again).scrollTop).toBe(0);
+		await userEvent.keyboard("{Escape}");
+		await foldersGone();
+		await waitFor(() => expect(mail).toHaveFocus());
+	},
+};
+
+/** Picking the list that is already open puts its search away. */
+export const PhoneLeavesSearchByTheDrawer: Story = {
+	tags: ["!dev"],
+	args: { url: "/mail/inbox" },
 	globals: phone,
 	play: async () => {
 		await page().findByText("Q3 planning");
-		await userEvent.click(page().getByRole("button", { name: "Menu" }));
-		await expect(await page().findByText("Starred")).toBeVisible();
-		await expect(page().getByText("Unified inbox")).toBeVisible();
+		const search = page().getByRole("button", { name: "Search" });
+		await userEvent.click(search);
+		await expect(search).toHaveAttribute("aria-current", "page");
+		await userEvent.type(page().getByLabelText("Search mail"), "invoice");
+		await userEvent.click(page().getByRole("button", { name: "Mail" }));
+		await userEvent.click(
+			await within(await folders()).findByRole("link", {
+				name: /^Unified inbox/,
+			}),
+		);
+		await foldersGone();
+		await expect(await page().findByText("Q3 planning")).toBeVisible();
+		await expect(page().queryByLabelText("Search mail")).toBeNull();
+	},
+};
+
+/** The outbox has no search of its own, so Search looks through all mail. */
+export const PhoneSearchFromTheOutbox: Story = {
+	tags: ["!dev"],
+	args: { url: "/mail/outbox" },
+	globals: phone,
+	play: async () => {
+		await page().findByRole("heading", { level: 1, name: "Outbox" });
+		await userEvent.click(page().getByRole("button", { name: "Search" }));
+		await userEvent.type(
+			await page().findByLabelText("Search mail"),
+			"planning",
+		);
+		await expect(await page().findByText(/Q3/)).toBeVisible();
+	},
+};
+
+/** An open email has the screen to itself. */
+export const PhoneEmailHidesTheBar: Story = {
+	tags: ["!dev"],
+	args: { url: openInInbox },
+	globals: phone,
+	play: async () => {
+		await expect(await conversation()).toBeVisible();
+		await expect(page().queryByRole("navigation", { name: "Main" })).toBeNull();
 	},
 };
 

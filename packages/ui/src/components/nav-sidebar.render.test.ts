@@ -72,18 +72,15 @@ describe("NavSidebar", () => {
 	});
 
 	it("carries no Settings entry — it lives in the top bar, by the avatar", () => {
-		for (const variant of [undefined, "drawer" as const]) {
-			const html = renderToString(
-				createElement(NavSidebar, {
-					accounts,
-					selectedNavId: "personal-inbox",
-					onSelectNav: () => undefined,
-					variant,
-				}),
-			);
-			assert.doesNotMatch(html, /Settings/);
-			assert.doesNotMatch(html, /lucide-settings/);
-		}
+		const html = renderToString(
+			createElement(NavSidebar, {
+				accounts,
+				selectedNavId: "personal-inbox",
+				onSelectNav: () => undefined,
+			}),
+		);
+		assert.doesNotMatch(html, /Settings/);
+		assert.doesNotMatch(html, /lucide-settings/);
 	});
 
 	it("renders navigation entries as anchors via linkComponent", () => {

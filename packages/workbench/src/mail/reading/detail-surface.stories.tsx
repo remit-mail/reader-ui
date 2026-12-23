@@ -89,9 +89,7 @@ export const ComposeOnThePhone: Story = {
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	play: async () => {
 		await page().findByText("Q3 planning");
-		await userEvent.click(
-			page().getByRole("button", { name: "Compose new message" }),
-		);
+		await userEvent.click(page().getByRole("button", { name: "New message" }));
 		const sheet = await page().findByRole("dialog");
 		await expect(within(sheet).getByLabelText("To:")).toBeVisible();
 	},
