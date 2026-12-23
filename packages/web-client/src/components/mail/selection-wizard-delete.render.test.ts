@@ -73,7 +73,7 @@ const MailboxRoute = () =>
 		children: createElement(MailboxPane.List),
 	});
 
-const testRouter = (): AnyRouter => {
+const testRouter = (searchQuery = ""): AnyRouter => {
 	const rootRoute = createRootRoute({
 		component: () =>
 			createElement(MailFreshnessProvider, {
@@ -81,7 +81,7 @@ const testRouter = (): AnyRouter => {
 				// biome-ignore lint/correctness/noChildrenProp: no JSX in a `.ts` test, and createElement's variadic children do not satisfy a required prop
 				children: createElement(
 					MailContext.Provider,
-					{ value: mailContext },
+					{ value: { ...mailContext, searchQuery } },
 					createElement(ComposeProvider, null, createElement(Outlet)),
 				),
 			}),
@@ -322,4 +322,112 @@ it("knows mail in Trash again when it was picked by its properties", async () =>
 		messageIds: ["m0"],
 		destinationMailboxId: "trash",
 	});
+});
+
+/**
+ * Selects all 1,200 messages of a search the server counts to 1,000, and opens
+ * the wizard on Delete.
+ */
+const openSearchDelete = async (
+	respond: (body: { messageIds: string[] }) => object,
+) => {
+	const matching = Array.from({ length: 1200 }, (_, index) => `m${index}`);
+	const requests = mockFetch((call) => {
+		if (call.path.endsWith("/config"))
+			return {
+				accounts: [
+					makeAccount({
+						accountId: "acc-1",
+						folderAppointments: [
+							{ role: "Trash", mailboxId: "trash", source: "Appointed" },
+						],
+					}),
+				],
+			};
+		if (call.path.endsWith("/sidebar"))
+			return makeSidebar([
+				makeMailbox({ mailboxId: "inbox", fullPath: "INBOX" }),
+				makeMailbox({ mailboxId: "trash", fullPath: "Trash" }),
+			]);
+		if (call.path.endsWith("/threads/search")) {
+			const query = new URL(call.url, "http://test").searchParams;
+			if (query.get("results") === "false") return { count: 1000 };
+			const from = Number(query.get("continuationToken") ?? 0);
+			const limit = Number(query.get("limit"));
+			// The list itself stays at its first page.
+			if (from > 0 && limit < 500) return new Promise(() => {});
+			const to = from + limit;
+			return {
+				count: 1000,
+				items: matching.slice(from, to).map((messageId) =>
+					makeThreadMessage({
+						messageId,
+						threadId: `thread-${messageId}`,
+						threadMessageId: `tm-${messageId}`,
+						mailboxId: "inbox",
+					}),
+				),
+				continuationToken: to < matching.length ? String(to) : undefined,
+			};
+		}
+		if (call.path.endsWith("/messages/delete"))
+			return respond(call.body as { messageIds: string[] });
+		return { items: [] };
+	});
+	http = requests;
+	const router = testRouter("npm");
+	await router.load();
+	const mounted = createDomHarness({ viewportWidth: 1440 });
+	harness = mounted;
+	mounted.renderApp(createElement(RouterProvider, { router }));
+	await mounted.waitFor(
+		() => mounted.query('[role="listbox"]') !== null,
+		"the messages to load",
+	);
+	press(mounted, { key: "a", ctrlKey: true });
+	const selectAll = () =>
+		mounted
+			.queryAll("button")
+			.find(({ textContent }) =>
+				textContent?.includes('Select all matching "npm"'),
+			);
+	await mounted.waitFor(() => selectAll() !== undefined, "the whole search");
+	mounted.click(selectAll() as HTMLElement);
+	await mounted.waitFor(
+		() => mounted.text().includes('All 1,200 matching "npm" selected'),
+		"every match to be read",
+	);
+	press(mounted, { key: "Delete" });
+	await pressInWizard(mounted, "Continue");
+	await mounted.waitFor(
+		() => mounted.text().includes('Delete all 1,200 messages matching "npm"'),
+		"the question",
+	);
+	return { mounted, router, requests, matching };
+};
+
+it("asks about every message of a search the server counts to 1,000, and moves those", async () => {
+	const { mounted, router, requests, matching } = await openSearchDelete(
+		({ messageIds }) => {
+			// Mail that comes in once the question was asked.
+			if (!matching.includes("late")) matching.unshift("late");
+			return { successCount: messageIds.length, failureCount: 0 };
+		},
+	);
+	const asked = [...matching];
+	assert.doesNotMatch(mounted.text(), /1,000/);
+	await pressInWizard(mounted, "Delete");
+	await mounted.waitFor(
+		() => router.state.location.search.wizard === undefined,
+		"the wizard to close",
+	);
+	const sent = requests.to("/messages/delete").map(({ body }) => body);
+	assert.deepEqual(
+		sent.flatMap((body) => body?.messageIds),
+		asked,
+	);
+	for (const body of sent) {
+		assert.equal(body?.permanent, false);
+		assert.equal(body?.expectedMailboxId, "inbox");
+	}
 });
