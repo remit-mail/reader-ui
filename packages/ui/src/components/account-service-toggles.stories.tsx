@@ -49,7 +49,7 @@ function Toggles({
 }) {
 	return (
 		<AccountServiceToggles
-			providerName="Microsoft"
+			providerName="Google"
 			offered={offered}
 			enabled={enabled}
 			consented={consented}
@@ -58,7 +58,7 @@ function Toggles({
 	);
 }
 
-/** Both services on: the state an Outlook account arrives in from onboarding. */
+/** Both services on: the state a new account starts in. */
 export const BothOn: Story = {
 	render: () => <Toggles enabled={bothServices} />,
 };
@@ -80,9 +80,49 @@ export const CalendarNeedsConsent: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			canvas.getByRole("button", { name: "Add Microsoft Calendar" }),
+			canvas.getByRole("button", { name: "Add Google Calendar" }),
 		).toBeVisible();
 		await expect(canvas.queryByRole("switch", { name: "Calendar" })).toBeNull();
+	},
+};
+
+const microsoft = {
+	providerName: "Microsoft",
+	offered: bothServices,
+	notes: { Calendar: "Remit doesn't show Microsoft events yet." },
+	onRequestChange: () => {},
+};
+
+/**
+ * A service that does something else at this provider says so itself: while it
+ * is on, while it is off, and before it is added.
+ */
+export const OwnNote: Story = {
+	render: () => (
+		<div className="space-y-6">
+			<AccountServiceToggles
+				{...microsoft}
+				enabled={bothServices}
+				consented={bothServices}
+			/>
+			<AccountServiceToggles
+				{...microsoft}
+				enabled={["Mail"]}
+				consented={bothServices}
+			/>
+			<AccountServiceToggles
+				{...microsoft}
+				enabled={["Mail"]}
+				consented={["Mail"]}
+			/>
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		await expect(
+			within(canvasElement).getAllByText(
+				"Remit doesn't show Microsoft events yet.",
+			),
+		).toHaveLength(3);
 	},
 };
 
@@ -144,7 +184,7 @@ export const WithCalendarActions: Story = {
 export const Saving: Story = {
 	render: () => (
 		<AccountServiceToggles
-			providerName="Microsoft"
+			providerName="Google"
 			offered={bothServices}
 			enabled={bothServices}
 			consented={bothServices}

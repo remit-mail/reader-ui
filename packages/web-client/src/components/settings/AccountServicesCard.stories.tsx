@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
+import { lookOf } from "../sign-in/provider-looks";
 import { AccountServicesCard } from "./AccountServicesCard";
 
 const meta: Meta<typeof AccountServicesCard> = {
@@ -11,6 +12,7 @@ const meta: Meta<typeof AccountServicesCard> = {
 		offered: ["Mail", "Calendar"],
 		enabled: ["Mail"],
 		consented: ["Mail", "Calendar"],
+		notes: lookOf("microsoft").notes,
 		disabled: false,
 		refusal: null,
 		onRequestChange: () => {},

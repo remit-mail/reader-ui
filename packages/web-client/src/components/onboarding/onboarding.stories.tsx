@@ -489,6 +489,9 @@ export const MicrosoftServiceChoice: Story = {
 		await expect(
 			canvas.getByRole("checkbox", { name: /^Calendar/ }),
 		).toBeChecked();
+		await expect(
+			canvas.getByText("Remit doesn't show Microsoft events yet."),
+		).toBeVisible();
 	},
 };
 
@@ -514,7 +517,12 @@ export const MicrosoftGranted: Story = {
 		await expect(
 			await heading(canvas, `Connected ${OUTLOOK.email}`),
 		).toBeVisible();
-		await expect(canvas.getByText("Access granted — syncing")).toBeVisible();
+		// The settings behind the dialog say the same.
+		await expect(
+			within(canvas.getByRole("dialog")).getByText(
+				"Remit doesn't show Microsoft events yet.",
+			),
+		).toBeVisible();
 		await expect(
 			canvas.getByRole("button", { name: "Continue" }),
 		).toBeEnabled();

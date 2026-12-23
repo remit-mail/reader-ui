@@ -564,6 +564,8 @@ const OUTLOOK_CALENDAR_ONLY = {
 	grantedScopes: ["https://graph.microsoft.com/Calendars.Read"],
 };
 
+const NO_MICROSOFT_EVENTS = /Remit doesn't show Microsoft events yet\./;
+
 const serviceBoxes = (dom: DomHarness): Record<string, HTMLElement> => {
 	const [mail, calendar] = dom.queryAll('[role="checkbox"]');
 	assert.ok(mail && calendar, "expected a Mail and a Calendar checkbox");
@@ -586,6 +588,8 @@ describe("OnboardingWizard — what a Microsoft account syncs (#1183)", () => {
 		const { mail, calendar } = serviceBoxes(dom);
 		assert.equal(mail.ariaChecked, "true");
 		assert.equal(calendar.ariaChecked, "true");
+		assert.match(dom.text(), NO_MICROSOFT_EVENTS);
+		assert.doesNotMatch(dom.text(), /change your events/);
 	});
 
 	it("sends both services with the sign-in start when both stay on", async () => {
@@ -646,7 +650,8 @@ describe("OnboardingWizard — what a Microsoft account syncs (#1183)", () => {
 			"the granted step",
 		);
 
-		assert.match(dom.text(), /Access granted/);
+		assert.match(dom.text(), NO_MICROSOFT_EVENTS);
+		assert.doesNotMatch(dom.text(), /Access granted/);
 		assert.match(dom.text(), /Calendars\.Read/);
 		assert.match(dom.text(), /Not synced/);
 		clickText(dom, "Continue");
@@ -654,7 +659,11 @@ describe("OnboardingWizard — what a Microsoft account syncs (#1183)", () => {
 	});
 
 	it("opens on the granted result when the callback returns to it", async () => {
-		const dom = start({ accounts: [OUTLOOK_CALENDAR_ONLY] }, true, {
+		const both = {
+			...OUTLOOK_CALENDAR_ONLY,
+			syncedServices: ["Mail", "Calendar"],
+		};
+		const dom = start({ accounts: [both] }, true, {
 			kind: "connected",
 			accountId: "acc-outlook",
 		});
@@ -663,8 +672,8 @@ describe("OnboardingWizard — what a Microsoft account syncs (#1183)", () => {
 			"the granted step",
 		);
 
-		assert.match(dom.text(), /Calendar/);
-		assert.match(dom.text(), /Access granted/);
+		assert.equal(dom.text().match(/Access granted/g)?.length, 1);
+		assert.match(dom.text(), NO_MICROSOFT_EVENTS);
 	});
 
 	it("says the account is missing and offers the sign-in again", async () => {
@@ -814,12 +823,13 @@ describe("OnboardingWizard — the server's provider list (reader#1817)", () => 
 
 	it("draws Microsoft once when the list holds it, and sends it down the shared path", async () => {
 		const dom = await openPicker([
-			{ key: "microsoft", name: "Microsoft", services: ["Mail"] },
+			{ key: "microsoft", name: "Microsoft", services: ["Mail", "Calendar"] },
 		]);
 		assert.equal(dom.queryAll("button[aria-pressed]").length, 2);
 		clickText(dom, "Continue");
 		await settle(dom);
 		assert.match(dom.text(), /At Microsoft:/);
+		assert.match(dom.text(), NO_MICROSOFT_EVENTS);
 		assert.equal(dom.query("#microsoft-email"), null);
 	});
 

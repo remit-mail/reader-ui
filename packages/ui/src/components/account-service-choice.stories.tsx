@@ -62,6 +62,21 @@ export const BothServices: Story = {
 	render: () => <LiveChoice initial={bothServices} />,
 };
 
+/** A service that does something else at this provider says so itself. */
+export const OwnNote: Story = {
+	args: {
+		offered: bothServices,
+		selected: bothServices,
+		onChange: () => {},
+		notes: { Calendar: "Remit doesn't show Microsoft events yet." },
+	},
+	play: async ({ canvasElement }) => {
+		await expect(
+			within(canvasElement).getByRole("checkbox", { name: "Calendar" }),
+		).toHaveAccessibleDescription("Remit doesn't show Microsoft events yet.");
+	},
+};
+
 /** Calendar only — the Outlook account kept for its calendar and nothing else. */
 export const CalendarOnly: Story = {
 	render: () => <LiveChoice initial={["Calendar"]} />,

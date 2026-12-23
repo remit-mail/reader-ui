@@ -21,6 +21,7 @@ export interface AccountServicesCardProps {
 	offered: AccountService[];
 	enabled: AccountService[];
 	consented: AccountService[];
+	notes?: Partial<Record<AccountService, string>>;
 	disabled: boolean;
 	refusal: AccountServiceRefusal | null;
 	calendarActions?: ReactNode;
@@ -46,6 +47,7 @@ export function AccountServicesCard({
 	offered,
 	enabled,
 	consented,
+	notes,
 	disabled,
 	refusal,
 	calendarActions,
@@ -58,6 +60,7 @@ export function AccountServicesCard({
 				offered={offered}
 				enabled={enabled}
 				consented={consented}
+				notes={notes}
 				disabled={disabled}
 				calendarActions={calendarActions}
 				onRequestChange={onRequestChange}

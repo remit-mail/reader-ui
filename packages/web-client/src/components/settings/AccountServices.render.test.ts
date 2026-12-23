@@ -131,6 +131,20 @@ describe("AccountServices", () => {
 		assert.equal(checked(mounted, "calendar"), "false");
 	});
 
+	it("says that Microsoft events don't show: on, off and before they are added", async () => {
+		for (const account of [
+			outlook({ syncedServices: ["Mail", "Calendar"] }),
+			outlook(),
+			outlook({ grantedScopes: MAIL_SCOPES }),
+		]) {
+			const mounted = await mount(account);
+			assert.match(mounted.text(), /Remit doesn't show Microsoft events yet\./);
+			assert.doesNotMatch(mounted.text(), /your events/i);
+			mounted.close();
+			http?.restore();
+		}
+	});
+
 	it("saves calendar on and settles on the value the server returns", async () => {
 		const mounted = await mount(outlook(), () => undefined);
 

@@ -39,6 +39,8 @@ export interface AccountServiceChoiceProps {
 	offered: AccountService[];
 	selected: AccountService[];
 	onChange: (next: AccountService[]) => void;
+	/** What a service does at this provider, where the usual line isn't true. */
+	notes?: Partial<Record<AccountService, string>>;
 	/** Refusal shown under the rows, e.g. ACCOUNT_SERVICE_EMPTY_MESSAGE. */
 	error?: string;
 }
@@ -47,6 +49,7 @@ export function AccountServiceChoice({
 	offered,
 	selected,
 	onChange,
+	notes,
 	error,
 }: AccountServiceChoiceProps) {
 	const groupId = useId();
@@ -89,7 +92,7 @@ export function AccountServiceChoice({
 								{row.label}
 							</FieldLabel>
 							<FieldDescription id={`${groupId}-${row.id}-note`}>
-								{row.description}
+								{notes?.[row.id] ?? row.description}
 							</FieldDescription>
 						</FieldContent>
 					</Field>

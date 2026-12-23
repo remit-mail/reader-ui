@@ -91,7 +91,7 @@ import {
 import { ProviderSelect } from "../ProviderSelect";
 import { computeSmtpAutoFill } from "../settings/account-form-helpers.js";
 import { ProviderSignInStep } from "../sign-in/ProviderSignInStep";
-import { accountKindOf } from "../sign-in/provider-looks";
+import { accountKindOf, lookOf } from "../sign-in/provider-looks";
 import { useProviderSignIn } from "../sign-in/useProviderSignIn";
 import {
 	ConnectionTestStep,
@@ -443,6 +443,7 @@ export function StepMicrosoftEmail({
 				<AccountServiceChoice
 					offered={MICROSOFT.services}
 					selected={services}
+					notes={lookOf(MICROSOFT.key).notes}
 					onChange={(next) => {
 						setServices(next);
 						if (next.length > 0) setServicesRefused(false);
@@ -604,7 +605,10 @@ export function AccountGranted({
 							<CheckRow
 								key={row.id}
 								label={row.label}
-								detail="Access granted — syncing"
+								detail={
+									lookOf(MICROSOFT.key).notes?.[row.id] ??
+									"Access granted — syncing"
+								}
 								state="ok"
 							/>
 						) : (

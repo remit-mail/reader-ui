@@ -20,6 +20,7 @@ import {
 } from "../../hooks/useRedirectEnded";
 import { invalidateSidebar } from "../../lib/sidebar";
 import { SERVICES } from "../../lib/sign-in";
+import { lookOf } from "../sign-in/provider-looks";
 import { ChooseCalendars } from "./AccountCalendar";
 import {
 	type AccountServiceRefusal,
@@ -157,6 +158,7 @@ export function AccountServices({
 			offered={offered}
 			enabled={enabled}
 			consented={signIn.grantedServices}
+			notes={lookOf(signIn.provider).notes}
 			disabled={save.isPending || consent.isPending || redirecting !== null}
 			refusal={refusal}
 			calendarActions={

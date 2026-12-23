@@ -5,6 +5,8 @@ import type { SignInProvider } from "../../lib/sign-in";
 interface ProviderLook {
 	/** What a person knows its mail by, for the choice of an account. */
 	mailName?: string;
+	/** What a service does here, where the usual line isn't true. */
+	notes?: Partial<Record<AccountService, string>>;
 	/** On the button that opens its page, and nowhere else. */
 	button?: { logo: string; className: string };
 	/** What comes on its pages after choosing the account. */
@@ -34,7 +36,10 @@ const LOOKS: Record<string, ProviderLook> = {
 		ended: "This happens after a new Google password.",
 		appsUrl: "https://myaccount.google.com/connections",
 	},
-	microsoft: { mailName: "Outlook.com and Microsoft 365." },
+	microsoft: {
+		mailName: "Outlook.com and Microsoft 365.",
+		notes: { Calendar: "Remit doesn't show Microsoft events yet." },
+	},
 };
 
 export const lookOf = (key: string): ProviderLook => LOOKS[key] ?? {};

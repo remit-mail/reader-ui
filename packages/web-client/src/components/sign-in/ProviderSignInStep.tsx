@@ -54,7 +54,7 @@ export function ProviderSignInStep({
 		onConnected,
 	});
 	const choose = !account && provider.services.length > 1;
-	const { button } = lookOf(provider.key);
+	const { button, notes } = lookOf(provider.key);
 
 	const submit = () => {
 		setNothingTicked(services.length === 0);
@@ -73,7 +73,8 @@ export function ProviderSignInStep({
 					? "Choose what you want to use in Remit."
 					: services.includes("Mail")
 						? `Use your ${provider.name} ${servicesText(services)} in Remit.`
-						: `See and change your ${provider.name} events in Remit.`
+						: (notes?.Calendar ??
+							`See and change your ${provider.name} events in Remit.`)
 			}
 			actions={
 				<>
@@ -104,6 +105,7 @@ export function ProviderSignInStep({
 					<AccountServiceChoice
 						offered={provider.services}
 						selected={services}
+						notes={notes}
 						onChange={(next) => {
 							setServices(next);
 							setNothingTicked(false);
