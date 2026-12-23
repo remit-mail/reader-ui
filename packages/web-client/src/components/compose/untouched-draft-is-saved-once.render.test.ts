@@ -170,6 +170,7 @@ const Saver = () => {
 		partitionKey: "tenant-1",
 		outboxMessageId,
 		onDraftCreated,
+		onDraftSaved: () => undefined,
 	});
 	save = hook.saveDraft;
 	stopAutoSave = hook.stopAutoSave;
