@@ -1400,6 +1400,17 @@ export const ComposeForm = ({
 				const payload = draftPayload(accountId, recipients);
 				if (!payload) return;
 				const createdThisAttempt = !outboxMessageId;
+				// Over another draft it says which mail it is about, and the public
+				// report does not.
+				const reportSendFailure = (detail: string, error: unknown) =>
+					pushError({
+						title: "Couldn't send message",
+						detail: isOpen(openDraft)
+							? detail
+							: `${quotedSubject(payload.subject)} wasn't sent. ${detail}`,
+						reportDetail: detail,
+						error,
+					});
 				const flushed = await saveImmediately(openDraft, payload);
 
 				if (flushed.outcome === "failed") {
@@ -1407,13 +1418,11 @@ export const ComposeForm = ({
 						if (!isOpen(openDraft)) pushError(sentDraftGone(payload.subject));
 						return;
 					}
-					pushError({
-						title: "Couldn't send message",
-						detail:
-							formatErrorDetail(flushed.error) ??
+					reportSendFailure(
+						formatErrorDetail(flushed.error) ??
 							"Saving the message failed, so nothing was sent. Try again.",
-						error: flushed.error,
-					});
+						flushed.error,
+					);
 					return;
 				}
 
@@ -1437,15 +1446,13 @@ export const ComposeForm = ({
 						}
 						const reason = mailSyncOffReason(error);
 						if (reason) setMailOffRefusal({ accountId, reason });
-						pushError({
-							title: "Couldn't send message",
-							detail:
-								formatErrorDetail(error) ??
+						reportSendFailure(
+							formatErrorDetail(error) ??
 								(createdThisAttempt
 									? "The draft was saved but the send request failed. Try again from the Outbox."
 									: "The send request failed. Try again."),
 							error,
-						});
+						);
 						return null;
 					});
 				if (sent === null) return;

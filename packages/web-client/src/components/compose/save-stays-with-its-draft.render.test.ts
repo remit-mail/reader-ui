@@ -343,6 +343,30 @@ describe("a draft that is left for another one while it is saved", () => {
 		assert.equal(subject().value, "two");
 	});
 
+	for (const [step, path] of [
+		["save", "draft-one"],
+		["send", "draft-one/send"],
+	]) {
+		it(`says which mail was not sent when its ${step} failed`, async () => {
+			await mount("draft-one");
+			let fail = () => {};
+			const failing = new Promise<Response>((resolve) => {
+				fail = () => resolve(httpError(500));
+			});
+			hold = (call) =>
+				call.method !== "GET" && call.path.endsWith(`/${path}`)
+					? failing
+					: undefined;
+			press("Send");
+			await openTwo();
+			fail();
+			await harness.wait(300);
+
+			assert.deepEqual(sent, []);
+			assert.match(harness.text(), /Couldn't send message"one" wasn't sent\./);
+		});
+	}
+
 	it("does not close the other one when closing had to wait for its save", async () => {
 		await mount("draft-one");
 		const release = holdFirstWrite();
