@@ -44,7 +44,11 @@ globalThis.__REMIT_CONFIG__ = {
 };
 const { createAppRouter } = await import("../router");
 
-const openMail = async (t: TestContext, entry = "/mail/label/label-3") => {
+const openMail = async (
+	t: TestContext,
+	entry = "/mail/label/label-3",
+	failing = false,
+) => {
 	mock.timers.enable({
 		apis: ["setTimeout", "setInterval", "Date"],
 		now: 1e12,
@@ -89,7 +93,10 @@ const openMail = async (t: TestContext, entry = "/mail/label/label-3") => {
 		folders,
 		inboxUnread: 1,
 		/** Whether the sidebar's second page fails. */
-		failing: false,
+		failing,
+		failingCount: false,
+		/** Whether the server refuses to mark mail as read. */
+		refusingFlags: false,
 		syncPhase: "complete" as RemitImapSyncPhase,
 		folderPhase: "complete",
 		/** Set to hold one round's stamp, as a retry does. */
@@ -134,6 +141,8 @@ const openMail = async (t: TestContext, entry = "/mail/label/label-3") => {
 		if (path.endsWith("/sync/status")) return status(path.split("/")[2] ?? "");
 		if (path.endsWith("/sync"))
 			return { triggered: true, requestedAt: Date.now() };
+		if (server.failingCount && url.includes("results=false"))
+			return httpError(500);
 		if (path === "/threads" || path === "/threads/thread-1/messages")
 			return {
 				items: [message],
@@ -147,6 +156,8 @@ const openMail = async (t: TestContext, entry = "/mail/label/label-3") => {
 				references: [],
 				bodyParts: [],
 			};
+		if (path === "/messages/flags" && server.refusingFlags)
+			return httpError(500);
 		if (method === "POST") return { successCount: 1, failureCount: 0 };
 		return { items: [] };
 	});
@@ -168,6 +179,8 @@ const openMail = async (t: TestContext, entry = "/mail/label/label-3") => {
 	const loads = () =>
 		http.to("/sidebar").filter(({ url }) => !url.includes("continuationToken"))
 			.length;
+	const inboxCounts = () =>
+		http.calls.filter(({ url }) => /muted=false.*unread=true/.test(url)).length;
 	/** The folder's sidebar row: its name, then its unread count. */
 	const row = (mailboxId: string) =>
 		dom.query(`a[href$="/mail/${mailboxId}"]`)?.textContent;
@@ -206,18 +219,28 @@ const openMail = async (t: TestContext, entry = "/mail/label/label-3") => {
 	await settle();
 	// The router's pending screen holds the page for a moment.
 	await advance(500);
-	return { server, http, dom, loads, row, settle, advance, round };
+	return {
+		server,
+		http,
+		dom,
+		loads,
+		inboxCounts,
+		row,
+		settle,
+		advance,
+		round,
+	};
 };
 
 test("a page asks for the sidebar once, and once for each change to it", async (t) => {
-	const { server, http, dom, loads, settle, advance, round } = await openMail(
-		t,
-		"/mail/label/label-3/thread-1/message-1",
-	);
+	const { server, http, dom, loads, inboxCounts, row, settle, advance, round } =
+		await openMail(t, "/mail/label/label-3/thread-1/message-1");
 	const labelCounts = () =>
 		http.calls.filter(({ url }) => /labelId=.*unread=true/.test(url));
 
 	assert.equal(loads(), 1, "the page load");
+	assert.equal(inboxCounts(), 1, "the page load");
+	assert.equal(row("inbox"), "Unified inbox1");
 	assert.deepEqual(
 		http.calls.filter(({ path }) => /\/(?:labels|mailboxes)$/.test(path)),
 		[],
@@ -232,9 +255,12 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 	);
 	assert.match(dom.text(), /7 unread/, "the label's own list shows the same");
 
+	server.inboxUnread = 0;
 	await advance(MARK_READ_DELAY_MS);
 	assert.equal(http.to("/messages/flags").length, 1);
 	assert.equal(loads(), 2, "a message marked read");
+	assert.equal(inboxCounts(), 2, "a message marked read");
+	assert.equal(row("inbox"), "Unified inbox");
 
 	const beforeQuiet = http.calls.length;
 	await round();
@@ -255,6 +281,7 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 	await round("syncing_others");
 	await round();
 	assert.equal(loads(), 3, "new mail");
+	assert.equal(inboxCounts(), 3, "new mail");
 
 	// Mail read elsewhere moves no UID, and is only whole once the round is.
 	server.folders = server.folders.map((folder) => ({
@@ -306,6 +333,167 @@ test("a page asks for the sidebar once, and once for each change to it", async (
 	await settle();
 	assert.equal(labelCounts().length, 1, "a filtered label counts for itself");
 	assert.match(dom.text(), /1 unread/);
+});
+
+test("a refused mark-read asks for the unread count once and keeps the number", async (t) => {
+	const { server, http, dom, inboxCounts, row, advance } = await openMail(
+		t,
+		"/mail/label/label-3/thread-1/message-1",
+	);
+	const before = inboxCounts();
+
+	server.refusingFlags = true;
+	await advance(MARK_READ_DELAY_MS);
+
+	assert.equal(http.to("/messages/flags").length, 1);
+	assert.match(dom.text(), /Couldn't mark as read/);
+	assert.equal(inboxCounts(), before + 1);
+	assert.equal(row("inbox"), "Unified inbox1");
+});
+
+test("new mail that landed between the count and the sidebar is counted", async (t) => {
+	const { server, inboxCounts, row, advance, round } = await openMail(
+		t,
+		"/mail/label/label-3/thread-1/message-1",
+	);
+	// The mark-read asks for both: the rows hold the new mail, the count does not.
+	server.folders = server.folders.map((folder, index) =>
+		index === 0 ? { ...folder, highWaterMarkUid: 1, messageCount: 1 } : folder,
+	);
+	await advance(MARK_READ_DELAY_MS);
+	assert.equal(row("inbox"), "Unified inbox1");
+	const before = inboxCounts();
+	server.inboxUnread = 2;
+
+	await round("syncing_others");
+	assert.equal(row("inbox"), "Unified inbox2");
+	assert.equal(inboxCounts(), before + 1);
+});
+
+test("an unread count that failed is asked for again by a Refresh, once, and by no poll", async (t) => {
+	const { server, dom, loads, inboxCounts, row, settle, round } =
+		await openMail(t);
+	await round();
+	const changeUnread = (unseenCount: number) => {
+		server.inboxUnread = unseenCount;
+		server.folders = server.folders.map((folder) => ({
+			...folder,
+			unseenCount,
+			lastMessageSyncAt: unseenCount,
+		}));
+	};
+	server.failingCount = true;
+	changeUnread(2);
+	await round();
+	assert.equal(row("inbox"), "Unified inbox1", "the refresh that failed");
+	const before = inboxCounts();
+	const quietLoads = loads();
+
+	// Every answer carries a new stamp, also for the account whose Mail is off.
+	for (let quiet = 0; quiet < 4; quiet += 1)
+		await round(quiet % 2 ? "complete" : "syncing_others");
+	assert.equal(inboxCounts(), before, "status updates while the count fails");
+
+	const refresh = async () => {
+		dom.click(dom.byLabel("Refresh all accounts"));
+		await settle();
+	};
+	await refresh();
+	assert.equal(inboxCounts(), before + 1, "a quiet refresh that fails again");
+	await round();
+	assert.equal(inboxCounts(), before + 1, "a status update after it");
+
+	server.failingCount = false;
+	await refresh();
+	assert.equal(inboxCounts(), before + 2, "a quiet refresh that succeeds");
+	assert.equal(row("inbox"), "Unified inbox2");
+	assert.equal(loads(), quietLoads, "every round was quiet");
+
+	server.failingCount = true;
+	changeUnread(3);
+	await round();
+	server.failingCount = false;
+	changeUnread(4);
+	const failed = inboxCounts();
+	await refresh();
+	assert.equal(inboxCounts(), failed + 1, "a refresh that finds a change");
+	assert.equal(row("inbox"), "Unified inbox4");
+});
+
+test("a Refresh shows a count that changed when no folder did, as after muting a sender", async (t) => {
+	const { server, dom, inboxCounts, loads, row, settle, round } =
+		await openMail(t);
+	await round();
+	server.inboxUnread = 0;
+	await round();
+	assert.equal(row("inbox"), "Unified inbox1");
+	const before = inboxCounts();
+	const quietLoads = loads();
+
+	dom.click(dom.byLabel("Refresh all accounts"));
+	await settle();
+
+	assert.equal(row("inbox"), "Unified inbox");
+	assert.equal(inboxCounts(), before + 1);
+	assert.equal(loads(), quietLoads, "the round was quiet");
+});
+
+test("new mail is counted while the sidebar could not load", async (t) => {
+	const { server, inboxCounts, row, round } = await openMail(
+		t,
+		"/mail/label/label-3",
+		true,
+	);
+	await round();
+	const before = inboxCounts();
+
+	server.inboxUnread = 2;
+	server.folders = server.folders.map((folder, index) =>
+		index === 0 ? { ...folder, highWaterMarkUid: 1 } : folder,
+	);
+	await round();
+	assert.equal(row("inbox"), "Unified inbox2");
+	await round();
+	assert.equal(inboxCounts(), before + 1);
+});
+
+test("Refresh asks for the unread count once, and once more for mail that lands before the round ends", async (t) => {
+	const { server, dom, inboxCounts, row, settle, advance, round } =
+		await openMail(t);
+	await round();
+	const before = inboxCounts();
+	const refresh = async () => {
+		dom.click(dom.byLabel("Refresh all accounts"));
+		await settle();
+		await advance(5000);
+	};
+
+	await refresh();
+	assert.equal(inboxCounts(), before + 1, "a quiet round");
+
+	// The first account's inbox is current before the rest of its folders are.
+	server.requestedAt = Date.now() + 10_000;
+	server.syncPhase = "syncing_others";
+	server.folders = server.folders.map((folder) => ({
+		...folder,
+		lastMessageSyncAt: Date.now() + 10_000,
+		...(folder.mailboxId === "inbox-1" && {
+			highWaterMarkUid: 1,
+			messageCount: 1,
+			unseenCount: 1,
+		}),
+	}));
+	server.inboxUnread = 2;
+	await refresh();
+	server.syncPhase = "complete";
+	await advance(5000);
+
+	assert.equal(row("inbox"), "Unified inbox2");
+	assert.equal(
+		inboxCounts(),
+		before + 3,
+		"one for the mail, one for the press",
+	);
 });
 
 test("a quiet round that stamps every folder asks for no sidebar", async (t) => {

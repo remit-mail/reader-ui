@@ -4,10 +4,10 @@ import { cn } from "../lib/cn.js";
 import { BlockedReason } from "./blocked-reason.js";
 import type { FolderRole } from "./folder-role.js";
 import type { ResultCount } from "./list-result-header.js";
+import { MessageListError, MessageListLoading } from "./message-list-state.js";
 import { type SearchResult, SearchResultRow } from "./search-result-row.js";
 import { SearchTokenChips } from "./search-token-chip.js";
 import { SpamResultsOffer } from "./spam-results-offer.js";
-import { Skeleton } from "./ui/skeleton.js";
 
 /** Rows shown before the "Show N more" expander kicks in. */
 const SECTION_ROW_CAP = 6;
@@ -74,6 +74,12 @@ export function partitionSpamResults(results: SearchResult[]): {
 	return { kept, spam };
 }
 
+/** The search failed: what went wrong, and the way to try again. */
+export interface SearchFailure {
+	message: string;
+	onRetry: () => void;
+}
+
 export interface SearchResultsProps {
 	/** The current query — narrows what's shown and bolds literal matches. */
 	value: string;
@@ -83,6 +89,8 @@ export interface SearchResultsProps {
 	/** Grouped result sections (e.g. "Top matches"). */
 	sections?: SearchResultSection[];
 	loading?: boolean;
+	/** The search failed. It takes the place of any matches, as in the list. */
+	failure?: SearchFailure;
 	onSelectResult?: (result: SearchResult) => void;
 	/**
 	 * Active filter-token chips parsed from the query (`from:`, `has:attachment`,
@@ -273,6 +281,7 @@ export function SearchResults({
 	onPickRecent,
 	sections,
 	loading,
+	failure,
 	onSelectResult,
 	tokens,
 	scope = GLOBAL_SCOPE,
@@ -316,20 +325,12 @@ export function SearchResults({
 	);
 	const filterAction = makeFilter && <MakeFilterAction {...makeFilter} />;
 
-	if (loading) {
+	if (loading || failure) {
 		return (
 			<div className="flex flex-col">
 				{filterAction}
 				{chips}
-				<div className="flex flex-col gap-3 px-3 py-4">
-					{[0, 1, 2, 3].map((row) => (
-						<div key={row} className="flex flex-col gap-1.5">
-							<Skeleton className="h-3 w-1/3" />
-							<Skeleton className="h-3 w-2/3" />
-							<Skeleton className="h-2.5 w-1/2" />
-						</div>
-					))}
-				</div>
+				{loading ? <MessageListLoading /> : <MessageListError {...failure} />}
 			</div>
 		);
 	}

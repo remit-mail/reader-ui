@@ -542,15 +542,12 @@ export function ThreadListSelectionBar({
 			onMarkRead={() => startSelectionVerb("markRead")}
 			onCheckAgain={checkAgainSelection}
 			isBusy={isDeleting}
-			selectAll={
-				orderedIds.length > 0
-					? {
-							checked: allSelected,
-							indeterminate: selectedCount > 0 && !allSelected,
-							onChange: toggleAllLoaded,
-						}
-					: undefined
-			}
+			selectAll={{
+				checked: allSelected,
+				indeterminate: selectedCount > 0 && !allSelected,
+				disabled: orderedIds.length === 0 || chrome.searchResults !== null,
+				onChange: toggleAllLoaded,
+			}}
 		/>
 	);
 }

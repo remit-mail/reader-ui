@@ -139,6 +139,7 @@ export function useCollectionThreads(
 export function useCollectionUnreadCount(
 	collection: ThreadCollection,
 	criteria: CollectionCriteria = {},
+	enabled = true,
 ): number | undefined {
 	const labelId =
 		"labelId" in collection &&
@@ -149,14 +150,15 @@ export function useCollectionUnreadCount(
 	const query = collectionUnreadQuery(collection, criteria);
 	const { data } = useQuery({
 		queryKey: unifiedThreadOperationsListAllThreadsQueryKey({ query }),
-		queryFn: async () => {
+		queryFn: async ({ signal }) => {
 			const { data: page } = await unifiedThreadOperationsListAllThreads({
 				query,
+				signal,
 				throwOnError: true,
 			});
 			return page;
 		},
-		enabled: labelId === undefined,
+		enabled: enabled && labelId === undefined,
 		staleTime: 60_000,
 	});
 	return labelId === undefined
