@@ -1174,16 +1174,19 @@ export const MessageList = ({
 				? escalatedStatusLabel(searchPredicate ?? {}, escalation.phase.total)
 				: undefined;
 
+	// No rows on screen to tick yet: they load, or the results panel covers them.
+	const awaitingRows = isLoading || listHeaderChrome.searchResults !== null;
+
 	// The select-all-loaded control. The mobile sheet carries it for any bounded
 	// selection; the desktop toolbar only wires it while searching (below), where
 	// escalating past the loaded page is possible.
 	const selectionSelectAll =
 		escalation.phase.kind !== "escalated" &&
-		(isLoading || orderedIds.length > 0)
+		(awaitingRows || orderedIds.length > 0)
 			? {
 					checked: allLoadedSelected,
 					indeterminate: selectedCount > 0 && !allLoadedSelected,
-					disabled: isLoading,
+					disabled: awaitingRows,
 					onChange: () => toggleAll(orderedIds),
 				}
 			: undefined;

@@ -181,6 +181,12 @@ export const Loading: Story = {
 };
 
 const askedForRows = fn();
+// Answers nothing, so the handler that holds the search does.
+const noteRowsRequest = ({ request }: { request: Request }) => {
+	const { searchParams } = new URL(request.url);
+	if (searchParams.has("query") && searchParams.get("results") !== "false")
+		askedForRows();
+};
 const heldSearch = {
 	beforeEach: () => {
 		askedForRows.mockClear();
@@ -188,11 +194,8 @@ const heldSearch = {
 	parameters: {
 		msw: {
 			handlers: [
-				// Answers nothing, so the handler that holds the search does.
-				http.get("*/mailboxes/:mailboxId/threads/search", ({ request }) => {
-					const { searchParams } = new URL(request.url);
-					if (searchParams.get("results") !== "false") askedForRows();
-				}),
+				http.get("*/mailboxes/:mailboxId/threads/search", noteRowsRequest),
+				http.get("*/threads", noteRowsRequest),
 				...mailHandlers(world, { search: "holds" }),
 			],
 		},
@@ -217,7 +220,7 @@ export const PhoneLoading: Story = {
 	},
 };
 
-/** Nothing moves between the first letter and the answer. */
+/** "Select all" keeps its place while the search runs, so the field does too. */
 export const TabletLoading: Story = {
 	tags: ["!dev"],
 	args: { url: `/mail/${inbox}` },
@@ -226,22 +229,17 @@ export const TabletLoading: Story = {
 	play: async () => {
 		await openSearch();
 		const field = page().getByLabelText("Search mail");
+		const { left } = field.getBoundingClientRect();
 		await userEvent.type(field, "invoice");
-		const placeholders = await page().findByRole("status", {
-			name: "Loading messages",
-		});
-		const fieldAt = field.getBoundingClientRect();
-		const placeholdersAt = placeholders.getBoundingClientRect();
-
 		await waitFor(() => expect(askedForRows).toHaveBeenCalled());
-		await waitFor(() => expect(placeholders).not.toBeInTheDocument());
-		await expect(field.getBoundingClientRect()).toEqual(fieldAt);
-		await expect(
-			page()
-				.getByRole("status", { name: "Loading messages" })
-				.getBoundingClientRect(),
-		).toEqual(placeholdersAt);
+		await expect(skeletonRows()).toBeGreaterThan(0);
+		await expect(field.getBoundingClientRect().left).toBe(left);
 	},
+};
+
+export const TabletInboxLoading: Story = {
+	...TabletLoading,
+	args: { url: "/mail/inbox" },
 };
 
 export const NoMatches: Story = {

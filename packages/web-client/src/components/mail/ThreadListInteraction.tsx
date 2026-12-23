@@ -531,6 +531,7 @@ export function ThreadListSelectionBar({
 		toggleAllLoaded,
 		checkAgainSelection,
 	} = useThreadListSelection();
+	const awaitingRows = isLoading || chrome.searchResults !== null;
 
 	return (
 		<SelectionTopBar
@@ -545,11 +546,11 @@ export function ThreadListSelectionBar({
 			onCheckAgain={checkAgainSelection}
 			isBusy={isDeleting}
 			selectAll={
-				isLoading || orderedIds.length > 0
+				awaitingRows || orderedIds.length > 0
 					? {
 							checked: allSelected,
 							indeterminate: selectedCount > 0 && !allSelected,
-							disabled: isLoading,
+							disabled: awaitingRows,
 							onChange: toggleAllLoaded,
 						}
 					: undefined

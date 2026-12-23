@@ -33,7 +33,7 @@ export interface SelectionTopBarNotice {
 export interface SelectionTopBarSelectAll {
 	checked: boolean;
 	indeterminate?: boolean;
-	/** The rows are still loading: the control keeps its place, with nothing to tick. */
+	/** No rows to tick yet. The control keeps its place, so the bar does not shift. */
 	disabled?: boolean;
 	onChange: () => void;
 }
