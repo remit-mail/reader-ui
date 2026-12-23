@@ -30,6 +30,7 @@ const thread = (
 	messageId: "m1",
 	accountConfigId: "cfg_1",
 	accountId: "acc_1",
+	link: "/message/m1",
 	mailboxId: "mb1",
 	fromName: "Sender",
 	fromEmail: "sender@example.com",
