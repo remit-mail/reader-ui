@@ -103,17 +103,24 @@ interface UseSaveDraftOptions {
 
 /**
  * A write makes the copy that was read out of date, and a composer opens the
- * draft from that copy. Without one it reads the draft from the server.
+ * draft from that copy. Without one it reads the draft from the server. A read
+ * that is under way starts again, because something is waiting for its answer.
  */
 export const forgetDraftCopy = (
 	queryClient: QueryClient,
 	outboxMessageId: string,
-): void =>
-	queryClient.removeQueries({
+): void => {
+	const copy = queryClient.getQueryCache().find({
 		queryKey: outboxDetailOperationsGetOutboxMessageOptions({
 			path: { outboxMessageId },
 		}).queryKey,
 	});
+	if (!copy) return;
+	const isBeingRead = copy.state.fetchStatus !== "idle";
+	copy.reset();
+	// Whoever waits for the read gets its failure from the copy.
+	if (isBeingRead) copy.fetch().catch(() => undefined);
+};
 
 /**
  * A draft with no To address yet has nothing the create endpoint will accept —

@@ -5,7 +5,7 @@
  */
 
 import assert from "node:assert/strict";
-import { afterEach, it } from "node:test";
+import { afterEach, beforeEach, it, mock } from "node:test";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	type AnyRouter,
@@ -23,6 +23,12 @@ import { ComposeProvider } from "./ComposeProvider";
 
 (globalThis as { self?: typeof globalThis }).self ??= globalThis;
 
+Object.defineProperty(Range.prototype, "getBoundingClientRect", {
+	configurable: true,
+	value: () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }),
+});
+
+const AUTOSAVE_MS = 2200;
 const POLL_INTERVAL_MS = 2000;
 const DRAFT_ID = "draft-1";
 const account = {
@@ -41,11 +47,22 @@ let harness: DomHarness;
 let http: HttpMock;
 let files: StoredFile[];
 let status: string;
+let htmlBody: string;
+let reads: number;
+/** Holds an answer back until the test lets it go; the first read never waits. */
+let hold: { complete?: Promise<void>; read?: Promise<void> };
 let setOpen: (isOpen: boolean) => void;
+
+beforeEach(() => {
+	hold = {};
+	htmlBody = "";
+	reads = 0;
+});
 
 afterEach(() => {
 	harness.close();
 	http.restore();
+	mock.restoreAll();
 });
 
 const stored = () => ({
@@ -56,8 +73,14 @@ const stored = () => ({
 	bccAddresses: [],
 	subject: "Lunch",
 	textBody: "Saved text",
+	htmlBody,
 	references: [],
-	attachments: files,
+	attachments: files.map((file) => ({
+		...file,
+		contentId: `${file.outboxAttachmentId}@remit`,
+		contentType: "image/png",
+		contentUrl: `https://content.test/${file.outboxAttachmentId}?read=${reads}`,
+	})),
 	status,
 });
 
@@ -75,9 +98,16 @@ const Composer = () => {
 };
 
 const open = async (): Promise<void> => {
-	http = mockFetch((call) => {
+	http = mockFetch(async (call) => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
 		if (call.url.startsWith("https://upload.test")) return {};
+		if (call.url.startsWith("https://content.test"))
+			return call.url.endsWith("?read=1")
+				? new Response("", {
+						status: 403,
+						headers: { "x-remit-403-reason": "expired" },
+					})
+				: new Response(new Uint8Array([0x89]));
 		if (call.path.endsWith("/send")) status = "sending";
 		if (call.path.endsWith("/attachments")) {
 			const file = {
@@ -93,6 +123,7 @@ const open = async (): Promise<void> => {
 			};
 		}
 		if (call.path.endsWith("/complete")) {
+			await hold.complete;
 			files = files.map((file) => ({ ...file, state: "Stored" }));
 			return files[0];
 		}
@@ -102,7 +133,11 @@ const open = async (): Promise<void> => {
 			if (Array.isArray(kept))
 				files = files.filter((file) => kept.includes(file.outboxAttachmentId));
 		}
-		return stored();
+		if (call.method !== "GET") return stored();
+		reads += 1;
+		const answer = stored();
+		if (reads > 1) await hold.read;
+		return answer;
 	});
 	harness = createDomHarness({ queryClient: createShellQueryClient(false) });
 	harness.renderApp(
@@ -116,6 +151,23 @@ const open = async (): Promise<void> => {
 		}),
 	);
 	await harness.wait(100);
+};
+
+const held = () => {
+	let release = (): void => undefined;
+	const until = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	return { until, release };
+};
+
+const attach = (): void => {
+	const input = harness.query<HTMLInputElement>('input[type="file"]');
+	assert.ok(input);
+	Object.defineProperty(input, "files", {
+		value: [new File(["%PDF"], "minutes.pdf", { type: "application/pdf" })],
+	});
+	harness.dispatch(input, new window.Event("change", { bubbles: true }));
 };
 
 const reopen = async (): Promise<void> => {
@@ -136,12 +188,7 @@ it("shows a file that was attached before the draft was closed", async () => {
 	files = [];
 	status = "draft";
 	await open();
-	const input = harness.query<HTMLInputElement>('input[type="file"]');
-	assert.ok(input);
-	Object.defineProperty(input, "files", {
-		value: [new File(["%PDF"], "minutes.pdf", { type: "application/pdf" })],
-	});
-	harness.dispatch(input, new window.Event("change", { bubbles: true }));
+	attach();
 	await harness.waitFor(
 		() => rows()[0]?.[1] === "attached",
 		"the file is stored",
@@ -150,6 +197,58 @@ it("shows a file that was attached before the draft was closed", async () => {
 	await reopen();
 
 	assert.deepEqual(rows(), [["minutes.pdf", "attached"]]);
+});
+
+it("opens a draft that is written to while it is read", async () => {
+	files = [];
+	status = "draft";
+	await open();
+	const complete = held();
+	const read = held();
+	hold = { complete: complete.until, read: read.until };
+	attach();
+	await harness.waitFor(
+		() => http.calls.some((call) => call.path.endsWith("/complete")),
+		"the file is almost stored",
+	);
+
+	await reopen();
+	complete.release();
+	await harness.wait(50);
+	read.release();
+	await harness.wait(100);
+
+	assert.equal(
+		harness.query<HTMLInputElement>("[data-subject-field]")?.value,
+		"Lunch",
+	);
+	assert.deepEqual(rows(), [["minutes.pdf", "attached"]]);
+});
+
+it("shows a picture when the draft is saved while its link is renewed", async () => {
+	mock.method(URL, "createObjectURL", () => "blob:picture");
+	mock.method(URL, "revokeObjectURL", () => undefined);
+	files = [
+		{ outboxAttachmentId: "file-1", filename: "chart.png", state: "Stored" },
+	];
+	status = "draft";
+	htmlBody = '<p>Saved text</p><img src="cid:file-1@remit">';
+	const read = held();
+	hold = { read: read.until };
+	await open();
+	await harness.waitFor(() => reads === 2, "the link is being renewed", 10_000);
+	const subject = harness.query("[data-subject-field]");
+	assert.ok(subject);
+	harness.type(subject, "Dinner");
+	await harness.wait(AUTOSAVE_MS);
+	assert.ok(http.calls.some((call) => call.method === "PATCH"));
+
+	read.release();
+
+	await harness.waitFor(
+		() => harness.query('img[src="blob:picture"]') !== null,
+		"the picture is on screen",
+	);
 });
 
 it("does not show a file that was removed before the draft was closed", async () => {
@@ -172,13 +271,9 @@ it("watches a failed message that is sent again until it settles", async () => {
 	await open();
 	harness.click(harness.byText("button", "Send"));
 	await harness.waitFor(() => status === "sending", "the send went out");
-	const reads = () =>
-		http.calls.filter(
-			(call) => call.method === "GET" && call.path.endsWith(DRAFT_ID),
-		).length;
-	const before = reads();
+	const before = reads;
 
 	await harness.wait(POLL_INTERVAL_MS + 200);
 
-	assert.ok(reads() > before);
+	assert.ok(reads > before);
 });
