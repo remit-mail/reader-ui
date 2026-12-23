@@ -229,8 +229,8 @@ interface MailFreshnessProviderProps {
  * shell's query client retries a refresh that fails.
  *
  * The settings are asked for again when an account's list of folders changed. They
- * name its Trash and Archive among the folders known when they were read, and a
- * new account has none yet.
+ * name its Trash and Archive among the folders known when they were read, which
+ * for a new account is before all of them are found.
  */
 export function MailFreshnessProvider({
 	accounts,
@@ -288,7 +288,7 @@ export function MailFreshnessProvider({
 		const sidebar = queryClient.getQueryData(sidebarOptions().queryKey);
 		const next = new Set(newMail);
 		accounts.forEach((account, index) => {
-			const { accountId, syncedServices, folderAppointments } = account;
+			const { accountId, syncedServices, lastSyncAt } = account;
 			const data = readings[index];
 			if (!data) return;
 			tracker.observe(accountId, data);
@@ -310,12 +310,13 @@ export function MailFreshnessProvider({
 			);
 			previousMarksRef.current.set(accountId, everyFolder);
 			// Not the sidebar's rows: other reloads can bring those up to date first.
+			// Settings without `lastSyncAt` were read before the first look for folders
+			// was done, so they can miss some that this first answer has.
 			if (
 				previous
 					? previous.size !== everyFolder.size ||
 						[...everyFolder.keys()].some((id) => !previous.has(id))
-					: everyFolder.size > 0 &&
-						!folderAppointments.some(({ mailboxId }) => mailboxId)
+					: everyFolder.size > 0 && lastSyncAt === undefined
 			)
 				foldersChanged = true;
 			const grown = previous ? grownMailboxIds(previous, everyFolder) : [];
