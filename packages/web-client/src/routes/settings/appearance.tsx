@@ -58,8 +58,8 @@ function AppearanceSettings() {
 							</TabsList>
 						</Tabs>
 						<p className="text-xs text-faint">
-							Sets the spacing of message rows in a folder. Inbox and Flagged
-							keep their comfortable rows.
+							Sets the spacing of message rows in a folder. Unified inbox and
+							Starred keep their comfortable rows.
 						</p>
 					</div>
 				)}

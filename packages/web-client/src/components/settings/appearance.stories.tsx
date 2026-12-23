@@ -18,6 +18,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Appearance: Story = {
+	globals: { viewport: { value: "desktop", isRotated: false } },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const density = await canvas.findByRole("tablist", { name: "Density" });
@@ -29,5 +30,17 @@ export const Appearance: Story = {
 		await expect(
 			canvas.getByText(/System default follows your OS preference/),
 		).toBeVisible();
+	},
+};
+
+/** The mail list on a phone has one density, so there is nothing to choose. */
+export const Phone: Story = {
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByRole("tablist", { name: "Theme" }),
+		).toBeVisible();
+		await expect(canvas.queryByRole("tablist", { name: "Density" })).toBeNull();
 	},
 };
