@@ -799,14 +799,7 @@ function MailboxPaneProvider({
 				? searchThreadsQuery
 				: undefined,
 		resultCount,
-		onDeleteMessages: (ids, eraseConfirmed) => {
-			if (!mailboxAccountId)
-				throw new Error("Missing original message account");
-			handleDeleteMessages(
-				ids.map((id) => ({ id, mailboxId, accountId: mailboxAccountId })),
-				eraseConfirmed,
-			);
-		},
+		onDeleteMessages: handleDeleteMessages,
 		onMoveMessages: handleMoveMessages,
 		isDeleting,
 		isMoving,
@@ -984,6 +977,7 @@ function MailboxList({
 			searchPredicate={searchPredicate}
 			resultCount={resultCount}
 			onDeleteMessages={onDeleteMessages}
+			onMoveMessages={onMoveMessages}
 			isDeleting={isDeleting}
 			isMoving={isMoving}
 			onLoadMore={onLoadMore}
@@ -1170,7 +1164,7 @@ function MailboxPhone() {
 		loadMoreFailed,
 		onLoadMore,
 	} = useMailboxPane();
-	const { intelligenceOpen, onToggleIntelligence } = useMailContext();
+	const { onToggleIntelligence } = useMailContext();
 	const { next, previous, pastLast, returnTo } = useSwipeNeighbours(
 		{
 			rows: threads,
@@ -1197,7 +1191,6 @@ function MailboxPhone() {
 				next={next}
 				previous={previous}
 				pastLast={pastLast}
-				mobileIntelligenceOpen={intelligenceOpen}
 			/>
 		);
 	}

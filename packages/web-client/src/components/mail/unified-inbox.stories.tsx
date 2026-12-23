@@ -361,7 +361,7 @@ export const PhoneSwipesBetweenMails: Story = {
 					bodies: {
 						"msg-digest-0": htmlMail("Mail that fits", 4),
 						"msg-digest-1": htmlMail("Long mail", 120),
-						"msg-digest-2": table(1400, htmlMail("Wide mail", 12)),
+						"msg-digest-2": table(1400, htmlMail("Wide mail", 30)),
 						"msg-digest-3": table(600, htmlMail("Newsletter", 12)),
 					},
 				}),

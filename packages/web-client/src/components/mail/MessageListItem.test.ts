@@ -6,8 +6,6 @@ import { threadToRowData } from "./MessageListItem";
 
 const NO_JUNK: ReadonlySet<string> = new Set();
 
-import { swipeableRowData } from "./SwipeableMessageRow";
-
 const baseThread = (
 	overrides: Partial<RemitImapThreadMessageResponse> = {},
 ): RemitImapThreadMessageResponse =>
@@ -136,20 +134,8 @@ describe("threadToRowData — settlement (issue #1002)", () => {
 	});
 });
 
-describe("the mobile and drafts rows carry the same mark", () => {
-	it("marks the swipeable mobile row", () => {
-		const row = swipeableRowData(
-			baseThread({
-				status: "active",
-				syncStatus: "abandoned",
-				abandonedMutation: "delete",
-			}),
-			NO_JUNK,
-		);
-		assert.equal(row.settlement, "delete_failed");
-	});
-
-	it("marks the drafts row", () => {
+describe("the drafts row carries the same mark", () => {
+	it("marks a delete that failed", () => {
 		const row = toImapDraftRowData(
 			baseThread({
 				status: "active",
@@ -160,9 +146,8 @@ describe("the mobile and drafts rows carry the same mark", () => {
 		assert.equal(row.settlement, "delete_failed");
 	});
 
-	it("leaves a move mid-retry unmarked on both", () => {
+	it("leaves a move mid-retry unmarked", () => {
 		const thread = baseThread({ status: "moving", syncStatus: "failed" });
-		assert.equal(swipeableRowData(thread, NO_JUNK).settlement, undefined);
 		assert.equal(toImapDraftRowData(thread).settlement, undefined);
 	});
 });

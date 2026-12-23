@@ -160,7 +160,7 @@ const HeaderSearchContext = createContext<HeaderSearchState | null>(null);
  */
 function ListHeaderSearchField() {
 	const search = useContext(HeaderSearchContext);
-	const { searchInput, onSearchChange, onSearchClear } = useMailContext();
+	const { searchInput, onSearchChange } = useMailContext();
 	// Only `MailListHeader` puts this slot on the chrome, and it does so inside
 	// its own provider, so there is no reachable path here without one. Say so
 	// rather than rendering nothing: a search field that silently disappears is
@@ -175,7 +175,8 @@ function ListHeaderSearchField() {
 				<SearchBar
 					value={searchInput}
 					onChange={onSearchChange}
-					onClear={onSearchClear}
+					// Escape empties the field like Backspace does, and it stays.
+					onClear={() => onSearchChange("")}
 					globalFocusKey={false}
 					showClearButton={false}
 					suggest={search.suggest}
@@ -244,6 +245,12 @@ export function MailListHeader({
 	const [caretRequest, setCaretRequest] = useState<
 		SearchCaretRequest | undefined
 	>(undefined);
+	const pressedCaret = searchOpen ? searchOpen.caret : undefined;
+	const [seenPress, setSeenPress] = useState<SearchCaretRequest>();
+	if (seenPress !== pressedCaret) {
+		setSeenPress(pressedCaret);
+		if (pressedCaret) setCaretRequest(pressedCaret);
+	}
 	const suggestions = useSearchSuggestions({
 		query: searchInput,
 		cursor: caretPosition,
@@ -481,7 +488,7 @@ export function MailListHeader({
 	// `isSinglePaneTier` is the same predicate the shell gates the top bar on, so
 	// the two cannot drift into zero or two fields.
 	const ownsSearch = isSinglePaneTier(tier);
-	const searchExpanded = ownsSearch && (searchOpen || hasQuery);
+	const searchExpanded = ownsSearch && (searchOpen !== false || hasQuery);
 	const chrome = useMemo<ListHeaderChrome>(
 		() => ({
 			title,
@@ -510,7 +517,7 @@ export function MailListHeader({
 		],
 	);
 
-	if (tier === "phone" && searchOpen) {
+	if (tier === "phone" && searchOpen && searchOpen.as === "screen") {
 		const handleSelectResult = (result: SearchResult) => {
 			setRecentSearches(saveRecentSearch(searchInput));
 			onCloseSearch();

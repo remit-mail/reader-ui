@@ -20,6 +20,7 @@
  */
 import type { InboxFilterCriteria } from "./inbox-filters.js";
 import { inboxFilterParams } from "./inbox-filters.js";
+import type { ListReach } from "./row-swipes.js";
 import type { SearchToken } from "./search-tokens.js";
 import {
 	type ThreadSearchTokenParamName,
@@ -90,6 +91,19 @@ export interface CollectionCriteria extends ThreadSearchTokenParams {
 	 */
 	query?: string;
 }
+
+/**
+ * Which folders the server takes the rows from: the inboxes or the one folder a
+ * token names, everything a star surfaces from, or everything a search does.
+ */
+export const listReach = (
+	collection: ThreadCollection,
+	{ mailboxId, starred, query }: CollectionCriteria,
+): ListReach => {
+	if (mailboxId) return "folder";
+	if ("starred" in collection || starred) return "starred";
+	return "labelId" in collection || query ? "search" : "folder";
+};
 
 // The collection and `order` are the view itself, not a criterion, so they are
 // set last: no chip can widen the listing past the collection or reorder it.

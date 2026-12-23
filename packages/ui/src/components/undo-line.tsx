@@ -8,28 +8,31 @@ export interface UndoLineProps {
 	onUndo?: () => void;
 	/** The line has had its time. */
 	onExpire: () => void;
-	durationMs?: number;
+	/** When its time is up, as `Date.now()` counts. It keeps that time on the next bar. */
+	expiresAt: number;
 }
 
 /**
- * The last action on mail, with its undo, as one line just above the bar at the
- * bottom of a phone. It lies over the page, so nothing moves when it comes or
- * goes. A sheet that comes up covers it. It stays while a finger or the keyboard is on it.
+ * The last action on mail, with its undo, as one line. It goes in the `notice`
+ * of the phone's bar: on top of the bar and as wide. It lies over the page, so
+ * nothing moves when it comes or goes. It stays while a finger or the keyboard is
+ * on it.
  */
 export function UndoLine({
 	title,
 	onUndo,
 	onExpire,
-	durationMs = 10_000,
+	expiresAt,
 }: UndoLineProps) {
-	const [held, setHeld] = useState(false);
+	const [held, setHeld] = useState<boolean>();
 
-	// `onUndo` belongs to one action, so the next action's line starts afresh.
 	useEffect(() => {
 		if (held || !onUndo) return;
-		const timer = setTimeout(onExpire, durationMs);
+		// A finger that let go late still gets its tap on Undo.
+		const least = held === false ? 1_000 : 0;
+		const timer = setTimeout(onExpire, Math.max(expiresAt - Date.now(), least));
 		return () => clearTimeout(timer);
-	}, [held, onUndo, onExpire, durationMs]);
+	}, [held, onUndo, onExpire, expiresAt]);
 
 	return (
 		// biome-ignore lint/a11y/noNoninteractiveElementInteractions: the handlers only pause the timer
@@ -40,7 +43,7 @@ export function UndoLine({
 			onPointerCancel={() => setHeld(false)}
 			onFocus={() => setHeld(true)}
 			onBlur={() => setHeld(false)}
-			className="fixed inset-x-4 bottom-[calc(4.75rem+max(1rem,env(safe-area-inset-bottom,0px)))] z-20 flex min-h-12 items-center gap-2 rounded-lg bg-foreground pr-1 pl-4 text-sm text-background shadow-float"
+			className="flex min-h-12 items-center gap-2 rounded-lg bg-foreground pr-1 pl-4 text-sm text-background shadow-float transition-[translate,opacity] duration-200 motion-reduce:transition-none starting:translate-y-2 starting:opacity-0"
 		>
 			<span className="min-w-0 flex-1 truncate">{title}</span>
 			{onUndo && (

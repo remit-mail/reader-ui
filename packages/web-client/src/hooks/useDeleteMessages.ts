@@ -38,16 +38,11 @@ import {
 import { readTrashByAccount } from "./useArchiveMailbox";
 
 /**
- * How a list hands its rows over to be deleted. `eraseConfirmed` says its own
- * dialog already asked about erasing them, so they are not asked about again.
+ * How a list hands its rows over to be deleted, each with the folder it was in.
+ * `eraseConfirmed` says its own dialog already asked about erasing them, so they
+ * are not asked about again.
  */
 export type OnDeleteMessages = (
-	messageIds: string[],
-	eraseConfirmed?: boolean,
-) => void;
-
-/** The same for a list over several folders, which says where each row was. */
-export type OnDeleteTargets = (
 	targets: BulkActionTarget[],
 	eraseConfirmed?: boolean,
 ) => void;
@@ -288,6 +283,12 @@ export const useDeleteMessages = ({
 			if (targets.length === 0) return;
 			if (eraseConfirmed) {
 				send(markErased(targets, readTrashByAccount(queryClient)));
+				return;
+			}
+			// A swipe only ever moves mail to Trash. The server leaves a row alone that
+			// is there already, or in another folder by now, so there is nothing to ask.
+			if (targets.every(({ permanent }) => permanent === false)) {
+				send(targets);
 				return;
 			}
 			const trashByAccount = readTrashByAccount(queryClient);

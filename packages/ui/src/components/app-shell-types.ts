@@ -7,10 +7,6 @@ import type { ResultFolder } from "./folder-role.js";
 import type { SenderTrustLevel } from "./intelligence-panel.js";
 import type { RowSettlement } from "./message-settlement.js";
 
-/** Seeds the narrow touch list with a swipe-peeked row for stories / SSR, so it
- *  can render that state without a live gesture. */
-export type TouchSeed = "peek-trailing" | "peek-leading";
-
 /**
  * The list's selection, owned by whoever renders the list. The kit holds none
  * of it: a surface that offers multi-select already has the selected set, the

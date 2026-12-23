@@ -40,36 +40,6 @@ const baseProps = {
 };
 
 describe("MessageListPane", () => {
-	it("shows the pull-to-refresh affordance on the narrow touch list", () => {
-		const html = renderToString(
-			createElement(MessageListPane, {
-				...baseProps,
-				isDesktop: false,
-				listState: "ready",
-			}),
-		);
-		assert.match(html, /Pull to refresh/);
-	});
-
-	it("honors the listBody slot on the touch path so mobile rows stay real anchors", () => {
-		const html = renderToString(
-			createElement(MessageListPane, {
-				...baseProps,
-				isDesktop: false,
-				listState: "ready",
-				listBody: createElement(
-					"a",
-					{ href: "/mail/inbox/thr-t1/t1" },
-					"Q3 planning notes",
-				),
-			}),
-		);
-		// The consumer's anchor row is rendered on the mobile/touch path…
-		assert.match(html, /href="\/mail\/inbox\/thr-t1\/t1"/);
-		// …and the built-in TouchListBody mock fallback is NOT substituted.
-		assert.doesNotMatch(html, /Pull to refresh/);
-	});
-
 	it("surfaces the specific error message and a report path in the error state", () => {
 		const html = renderToString(
 			createElement(MessageListPane, {

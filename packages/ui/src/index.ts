@@ -76,7 +76,6 @@ export type {
 	ThreadRowData,
 	ThreadRowSpam,
 	ThreadSection,
-	TouchSeed,
 } from "./components/app-shell-types.js";
 export {
 	type AttachmentDownloadState,
@@ -474,6 +473,10 @@ export {
 	type MailActionToolbarProps,
 } from "./components/mail-action-toolbar.js";
 export {
+	MailRowSwipes,
+	type MailRowSwipesProps,
+} from "./components/mail-row-swipes.js";
+export {
 	type EmailRenderCategory,
 	MessageBodyRegion,
 	MessageBodyView,
@@ -515,12 +518,6 @@ export {
 	type RowSettlement,
 } from "./components/message-settlement.js";
 export {
-	type MobileMessageAction,
-	MobileMessageActionBar,
-	type MobileMessageActionBarProps,
-} from "./components/mobile-message-action-bar.js";
-export {
-	type MobileReadingMessageActions,
 	MobileReadingPane,
 	type MobileReadingPaneProps,
 	type NeighbourMail,
@@ -529,6 +526,11 @@ export {
 	MobileSearchView,
 	type MobileSearchViewProps,
 } from "./components/mobile-search-view.js";
+export {
+	type MoveDestination,
+	MoveDrawer,
+	type MoveDrawerProps,
+} from "./components/move-drawer.js";
 export {
 	NavSidebar,
 	type NavSidebarProps,
@@ -601,6 +603,11 @@ export {
 	QuotedText,
 	type QuotedTextProps,
 } from "./components/quoted-text.js";
+export {
+	ReadingBar,
+	type ReadingBarProps,
+	type ReadingDrawer,
+} from "./components/reading-bar.js";
 export {
 	CollapsedMessage,
 	ExpandedMessage,
@@ -845,11 +852,6 @@ export {
 	type SpamWarningPending,
 } from "./components/spam-warning-banner.js";
 export type { Suggestion } from "./components/suggest-combobox.js";
-export {
-	commitPeek,
-	SwipeableRow,
-	type SwipePeek,
-} from "./components/swipeable-row.js";
 export { syncWarningDemoEntries } from "./components/sync-warning-fixtures.js";
 export {
 	formatSyncWarningReport,
@@ -865,7 +867,6 @@ export {
 	type SyncWarningSectionProps,
 } from "./components/sync-warning-section.js";
 export { TimeZoneCombobox } from "./components/time-zone-combobox.js";
-export { TouchListBody } from "./components/touch-list.js";
 export {
 	Alert,
 	AlertAction,

@@ -1,6 +1,7 @@
 import {
 	FailureAlert,
 	KeyboardShortcutsPanel,
+	type SearchCaretRequest,
 	useTriageKeyboard,
 } from "@remit/ui";
 import { Search, SquarePen } from "@remit/ui/icons";
@@ -12,6 +13,7 @@ import {
 	useRouterState,
 } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import { AppFrame } from "../components/layout/AppFrame";
 import { AppShellSkeleton } from "../components/layout/AppShellSkeleton";
 import { MailShellProvider } from "../components/layout/MailShell";
@@ -138,11 +140,6 @@ function MailLayout() {
 		setSearchInput("");
 	}, [setSearchInput]);
 
-	// Esc inside the search field clears only the query (#489).
-	const handleSearchClearQuery = useCallback(() => {
-		setSearchInput("");
-	}, [setSearchInput]);
-
 	const accounts = config?.accounts ?? [];
 	const mailboxNameIndex = useMailboxNameIndex(accounts);
 	const resultFolderIndex = useResultFolderIndex(accounts).index;
@@ -152,26 +149,52 @@ function MailLayout() {
 	);
 
 	// Search belongs to the view it was opened on, so leaving that view closes it.
-	const [searchOpenOn, setSearchOpenOn] = useState<string>();
+	const [openedSearch, setOpenedSearch] = useState<{
+		view: string;
+		as: "screen" | "field";
+		caret?: SearchCaretRequest;
+	}>();
 	const [searchView, setSearchView] = useState(viewKey);
 	if (searchView !== viewKey) {
 		setSearchView(viewKey);
-		if (searchOpenOn !== viewKey) setSearchOpenOn(undefined);
+		if (openedSearch?.view !== viewKey) setOpenedSearch(undefined);
 	}
-	const searchOpen = searchOpenOn === viewKey;
-	const closeSearch = useCallback(() => setSearchOpenOn(undefined), []);
+	// An email covers the field, and Back from it goes to the list, not to an
+	// empty field.
+	if (openedSearch && opensDetail) setOpenedSearch(undefined);
+	const searchOpen = openedSearch?.view === viewKey && openedSearch;
+	const closeSearch = useCallback(() => setOpenedSearch(undefined), []);
+	// Esc in the top bar's field (#489), and the way out of a search without
+	// matches, which goes back to the list and not to an empty field.
+	const handleSearchClearQuery = useCallback(() => {
+		setSearchInput("");
+		closeSearch();
+	}, [setSearchInput, closeSearch]);
+	// The field would otherwise go with the last letter of a query it was shown
+	// for, and the next letters would run the list's shortcuts. The desktop's
+	// field is in the top bar and never goes.
+	const changeSearch = useCallback(
+		(query: string) => {
+			setSearchInput(query);
+			if (!isSinglePane) return;
+			setOpenedSearch((opened) => opened ?? { view: viewKey, as: "field" });
+		},
+		[setSearchInput, isSinglePane, viewKey],
+	);
 	const goToSection = useGoToSection();
 	const browsed = useBrowsedList();
 	const openSearch = () => {
+		const caret = { cursor: searchInput.length, focus: true };
 		const isDrafts =
 			browsed.mailboxId !== undefined &&
 			resultFolderIndex.get(browsed.mailboxId)?.role === "drafts";
 		// These two lists have no search of their own on a phone.
 		if (!isDrafts && browsed.list !== "outbox") {
-			setSearchOpenOn(viewKey);
+			// Within the tap, or a phone does not bring up its keyboard.
+			flushSync(() => setOpenedSearch({ view: viewKey, as: "screen", caret }));
 			return;
 		}
-		setSearchOpenOn(MAIL_INBOX_ROUTE_ID);
+		setOpenedSearch({ view: MAIL_INBOX_ROUTE_ID, as: "screen", caret });
 		goToSection("inbox");
 	};
 
@@ -186,7 +209,7 @@ function MailLayout() {
 		searchInput,
 		searchOpen,
 		onCloseSearch: closeSearch,
-		onSearchChange: setSearchInput,
+		onSearchChange: changeSearch,
 		onSearchClear: handleSearchClear,
 		onSearchClearQuery: handleSearchClearQuery,
 		intelligenceOpen,
@@ -236,7 +259,7 @@ function MailLayout() {
 					search={{
 						label: "Search",
 						icon: Search,
-						current: searchOpen,
+						current: searchOpen && searchOpen.as === "screen",
 						onClick: openSearch,
 					}}
 					action={{
