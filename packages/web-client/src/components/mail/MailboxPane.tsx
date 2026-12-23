@@ -780,6 +780,7 @@ function MailboxPaneProvider({
 			!hasSearchQuery &&
 			!hasInboxFilter(filterCriteria) &&
 			listing.pageCount > 0 &&
+			!listing.isPlaceholderData &&
 			listing.threads.length === 0 &&
 			!listing.hasNextPage,
 		isLoading: listing.isLoading,

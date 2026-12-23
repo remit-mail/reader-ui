@@ -202,6 +202,12 @@ const askAbout = async (held: string[]): Promise<DomHarness> => {
 	return mounted;
 };
 
+const visit = async (mounted: DomHarness, mailboxId: string) => {
+	const to: string = `/mail/${mailboxId}`;
+	await act(() => router.navigate({ to }));
+	await mounted.flush();
+};
+
 const trashIsEmpty = (mounted: DomHarness) =>
 	mounted.waitFor(() => folders[TRASH].length === 0, "Trash to be empty");
 
@@ -372,6 +378,18 @@ describe("Empty Trash", () => {
 		assert.equal(button(mounted, "Empty Trash"), undefined);
 	});
 
+	it("offers the button at once when the folder before was empty", async () => {
+		const mounted = await askAbout(["m1", "m2"]);
+		folders[ARCHIVE] = [];
+		await visit(mounted, ARCHIVE);
+		await reads(mounted, "No messages in Archief");
+		mounted.queryClient.removeQueries({ type: "inactive" });
+		onList = () => new Promise(() => {});
+		await visit(mounted, TRASH);
+
+		await mounted.waitFor(() => button(mounted, "Empty Trash") !== undefined);
+	});
+
 	it("reads again on the next press when the folder roles never came", async () => {
 		onCount = () => {
 			onRoles = () => new Promise(() => {});
@@ -404,24 +422,20 @@ describe("Empty Trash", () => {
 
 	it("still says how it goes after the folder was left", async () => {
 		const { promise, answer } = held();
-		const visit = async (mailboxId: string) => {
-			await act(() => router.navigate({ to: `/mail/${mailboxId}` }));
-			await mounted.flush();
-		};
 		const mounted = await askAbout(["m1", "m2"]);
 		onErase = () => promise;
 		await press(mounted, "Empty Trash");
 		await reads(mounted, "Emptying Trash… You can leave this folder.");
 
-		await visit(ARCHIVE);
+		await visit(mounted, ARCHIVE);
 		assert.doesNotMatch(mounted.text(), /Emptying Trash…/);
-		await visit(TRASH);
+		await visit(mounted, TRASH);
 		await reads(mounted, "Emptying Trash… You can leave this folder.");
 
-		await visit(ARCHIVE);
+		await visit(mounted, ARCHIVE);
 		answer(conflict({ code: "trash_changed" }));
 		await mounted.flush();
-		await visit(TRASH);
+		await visit(mounted, TRASH);
 		await reads(mounted, "The messages in Trash changed after you were asked.");
 		await press(mounted, "Ask again");
 		await reads(mounted, "Empty Trash? 2 messages are erased");
