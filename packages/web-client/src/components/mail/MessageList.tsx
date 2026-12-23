@@ -301,7 +301,9 @@ export const MessageList = ({
 
 	// Density toggle: comfortable (default) or compact (mutt mode).
 	// Persisted to localStorage so the choice survives reloads.
-	const [density, setDensity] = useState<Density>(readStoredDensity);
+	const [storedDensity, setDensity] = useState<Density>(readStoredDensity);
+	// The switch is a desktop one. A finger gets the row with the avatar it selects by.
+	const density = isDesktop ? storedDensity : "comfortable";
 	const toggleDensity = useCallback(() => {
 		setDensity((prev) => {
 			const next: Density = prev === "comfortable" ? "compact" : "comfortable";

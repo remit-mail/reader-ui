@@ -7,16 +7,15 @@ import type {
 	RemitImapThreadMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import { type IntelligenceData, IntelligencePanel } from "@remit/ui";
-import {
-	type AnyRouter,
-	createMemoryHistory,
-	RouterContextProvider,
-} from "@tanstack/react-router";
+import type { AnyRouter } from "@tanstack/react-router";
 import { createElement } from "react";
-import { useIntelligenceCalendar } from "../../hooks/useIntelligenceCalendar";
 import { noopTelemetry } from "../../lib/telemetry";
-import { createAppRouter } from "../../router";
-import { createDomHarness, type DomHarness } from "../../test-support/dom";
+import {
+	createAppRouter,
+	createDomHarness,
+	createMemoryHistory,
+} from "../../test-support/browser-app";
+import type { DomHarness } from "../../test-support/dom";
 import {
 	makeAccount,
 	makeMailbox,
@@ -28,9 +27,14 @@ import {
 	type HttpMock,
 	mockFetch,
 } from "../../test-support/http";
-import { ComposeProvider } from "../compose/ComposeProvider";
-import { useReplyWithText } from "../compose/reply-with-times";
-import { ConversationView } from "./ConversationView";
+
+const { RouterContextProvider } = await import("@tanstack/react-router");
+const { useIntelligenceCalendar } = await import(
+	"../../hooks/useIntelligenceCalendar"
+);
+const { ComposeProvider } = await import("../compose/ComposeProvider");
+const { useReplyWithText } = await import("../compose/reply-with-times");
+const { ConversationView } = await import("./ConversationView");
 
 const ACCOUNT_ID = "acc-1";
 const MAILBOX_ID = "mbx-inbox";
@@ -201,8 +205,6 @@ afterEach(() => {
 	http = undefined;
 });
 
-(globalThis as { self?: typeof globalThis }).self ??= globalThis;
-
 const MESSAGE_PATH = `/mail/${MAILBOX_ID}/${THREAD_ID}/${MESSAGE_ID}`;
 
 const describeOther: RemitImapDescribeMessageResponse = {
@@ -297,7 +299,7 @@ const mount = async (
 		railThread?: RemitImapThreadMessageResponse;
 		draftArrives?: Promise<void>;
 	} = {},
-): Promise<{ mounted: DomHarness; router: AnyRouter; redraw: () => void }> => {
+): Promise<{ mounted: DomHarness; router: AnyRouter }> => {
 	let saved: Record<string, unknown> = savedDraft;
 	http = mockFetch(async (call) => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
@@ -333,35 +335,18 @@ const mount = async (
 		createMemoryHistory({ initialEntries: [href] }),
 	) as unknown as AnyRouter;
 	await router.load();
-	const redraw = () =>
-		mounted.renderApp(
-			createElement(RouterContextProvider, {
-				router,
-				// biome-ignore lint/correctness/noChildrenProp: RouterContextProvider types `children` as a required prop, which createElement's rest-argument form does not satisfy
-				children: createElement(Surface, { railThread }),
-			}),
-		);
-	redraw();
+	mounted.renderApp(
+		createElement(RouterContextProvider, {
+			router,
+			// biome-ignore lint/correctness/noChildrenProp: RouterContextProvider types `children` as a required prop, which createElement's rest-argument form does not satisfy
+			children: createElement(Surface, { railThread }),
+		}),
+	);
 	await mounted.waitFor(
 		() => mounted.text().includes("Offer other times"),
 		"the invitation card to be drawn",
 	);
-	return { mounted, router, redraw };
-};
-
-const drawnUntil = async (
-	mounted: DomHarness,
-	redraw: () => void,
-	predicate: () => boolean,
-	description: string,
-): Promise<void> => {
-	const deadline = Date.now() + 15_000;
-	while (!predicate()) {
-		if (Date.now() > deadline)
-			throw new Error(`gave up waiting for ${description}`);
-		redraw();
-		await mounted.wait(50);
-	}
+	return { mounted, router };
 };
 
 const composerText = (mounted: DomHarness): string =>
@@ -397,15 +382,14 @@ const seedInAddress = (router: AnyRouter): unknown =>
 
 describe("offering other times from an invitation", () => {
 	it("opens the reply with the picked times written into it", async () => {
-		const { mounted, router, redraw } = await mount(MESSAGE_PATH);
+		const { mounted, router } = await mount(MESSAGE_PATH);
 
 		const picked = await pickAndReply(mounted);
 
-		await drawnUntil(
-			mounted,
-			redraw,
+		await mounted.waitFor(
 			() => composerText(mounted).includes(picked),
 			"the picked time to be written into the reply",
+			5000,
 		);
 		assert.match(composerText(mounted), /September/);
 		assert.equal(router.state.location.pathname, `${MESSAGE_PATH}/reply`);
@@ -421,22 +405,20 @@ describe("offering other times from an invitation", () => {
 			`the saved draft holds the picked time, got ${JSON.stringify(draft.textBody)}`,
 		);
 
-		await drawnUntil(
-			mounted,
-			redraw,
+		await mounted.waitFor(
 			() => router.state.location.pathname.endsWith(`/reply/${DRAFT_ID}`),
 			"the address to adopt the draft",
+			5000,
 		);
 		assert.equal(
 			seedInAddress(router),
 			undefined,
 			"once the draft holds the times, the address no longer carries them",
 		);
-		await drawnUntil(
-			mounted,
-			redraw,
+		await mounted.waitFor(
 			() => composerText(mounted).includes(picked),
 			"the composer to keep the times once the draft is adopted",
+			5000,
 		);
 	});
 
@@ -511,7 +493,7 @@ describe("offering other times from an invitation", () => {
 	});
 
 	it("opens a reply holding the times when the open reply answers another message", async () => {
-		const { mounted, router, redraw } = await mount(`${MESSAGE_PATH}/reply`, {
+		const { mounted, router } = await mount(`${MESSAGE_PATH}/reply`, {
 			railThread: otherThread,
 		});
 		await mounted.waitFor(
@@ -522,11 +504,10 @@ describe("offering other times from an invitation", () => {
 
 		const picked = await pickAndReply(mounted);
 
-		await drawnUntil(
-			mounted,
-			redraw,
+		await mounted.waitFor(
 			() => composerText(mounted).includes(picked),
 			"a reply to the other message holding the times",
+			5000,
 		);
 		assert.equal(
 			router.state.location.pathname,

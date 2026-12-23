@@ -176,3 +176,23 @@ export const PhoneDay: Story = {
 		).toBeVisible();
 	},
 };
+
+/** The tab bar stays in reach beside a draft, so it stops offering a new one. */
+export const TabletDraft: Story = {
+	name: "Tablet draft",
+	args: { url: dayUrl },
+	globals: { viewport: { value: "tablet", isRotated: false } },
+	play: async () => {
+		await userEvent.click(
+			await page().findByRole("button", { name: "New event" }),
+		);
+		const draft = await page().findByRole("dialog", { name: "New event" });
+		await expect(
+			page().queryByRole("button", { name: "New event" }),
+		).toBeNull();
+		await userEvent.click(within(draft).getByRole("button", { name: "Close" }));
+		await expect(
+			await page().findByRole("button", { name: "New event" }),
+		).toBeVisible();
+	},
+};

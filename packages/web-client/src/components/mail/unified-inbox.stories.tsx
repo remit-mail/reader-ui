@@ -175,6 +175,11 @@ export const StarThenOpen: Story = {
 export const PhoneRowSwipe: Story = {
 	globals: phone,
 	args: { url: `/mail/${mailboxIdFor(WORK, "Inbox")}` },
+	// Compact is a desktop choice; a finger keeps the avatar it selects by.
+	beforeEach: () => {
+		localStorage.setItem("remit:list-density", "compact");
+		return () => localStorage.removeItem("remit:list-density");
+	},
 	play: async () => {
 		const action = (name: string) => page().queryByRole("button", { name });
 		const row = await rowOf("Q3 planning");
