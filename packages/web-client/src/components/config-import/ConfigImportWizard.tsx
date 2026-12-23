@@ -26,7 +26,7 @@ import type {
 	RemitImapAccountResponse,
 	RemitImapConfigImportReport,
 } from "@remit/api-http-client/types.gen.ts";
-import { FailureAlert, stepsAround } from "@remit/ui";
+import { Button, FailureAlert, stepsAround } from "@remit/ui";
 import { Server } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
@@ -687,13 +687,9 @@ function DeadEnd({
 	return (
 		<div className="max-w-lg p-6">
 			<FailureAlert title={children} />
-			<button
-				type="button"
-				className="mt-3 text-dense text-primary underline"
-				onClick={onBack}
-			>
+			<Button variant="link" className="mt-3 px-0" onClick={onBack}>
 				{label}
-			</button>
+			</Button>
 		</div>
 	);
 }

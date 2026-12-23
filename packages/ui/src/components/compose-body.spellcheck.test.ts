@@ -197,7 +197,7 @@ const chooseLanguage = async (tag: string): Promise<void> => {
 	await act(async () => {
 		chip.click();
 	});
-	const row = container.querySelector<HTMLElement>(
+	const row = document.querySelector<HTMLElement>(
 		`[role="menuitemradio"][lang="${tag}"]`,
 	);
 	if (!row) throw new Error(`the language menu offers no ${tag}`);

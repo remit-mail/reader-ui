@@ -1,5 +1,6 @@
 import type { RemitImapCalendarTaskResponse } from "@remit/api-http-client/types.gen.ts";
 import {
+	Button,
 	type CalendarFailure,
 	CalendarPopover,
 	type CalendarTaskFields,
@@ -68,14 +69,14 @@ export function CalendarTaskPopup({
 				<h2 id={headingId} className="text-sm font-medium text-foreground">
 					This task was deleted or moved
 				</h2>
-				<button
+				<Button
+					variant="outline"
 					ref={closeRef}
-					type="button"
 					onClick={closeToView}
-					className="self-end rounded-md border border-border px-3 py-1.5 text-dense font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+					className="self-end"
 				>
 					Close
-				</button>
+				</Button>
 			</div>
 		</CalendarPopover>
 	);

@@ -62,7 +62,7 @@ describe("SearchResults", () => {
 			}),
 		);
 		assert.match(html, /Make this a filter/);
-		assert.doesNotMatch(html, /disabled/);
+		assert.doesNotMatch(html, /disabled=""/);
 		assert.match(html, /aria-describedby/);
 		assert.match(html, /Add a sender or words/);
 	});

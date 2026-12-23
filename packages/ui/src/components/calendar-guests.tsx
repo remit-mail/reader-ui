@@ -9,6 +9,7 @@ import {
 import type { CalendarAttendee, RsvpState } from "./calendar-types.js";
 import { FailureAlert } from "./failure-alert.js";
 import { SuggestCombobox } from "./suggest-combobox.js";
+import { Button } from "./ui/button.js";
 import { ComboboxInput } from "./ui/combobox.js";
 import {
 	Select,
@@ -313,21 +314,15 @@ export function CalendarReplyRow({
 					Going?
 				</span>
 				{ANSWERS.map(([answer, label]) => (
-					<button
+					<Button
+						variant={current === answer ? "default" : "outline"}
 						key={answer}
-						type="button"
 						aria-pressed={current === answer}
 						disabled={sending}
 						onClick={() => onAnswer(answer)}
-						className={cn(
-							"h-8 rounded-full border px-3 text-dense font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-							current === answer
-								? "border-primary bg-primary text-primary-foreground"
-								: "border-border hover:bg-muted",
-						)}
 					>
 						{label}
-					</button>
+					</Button>
 				))}
 			</fieldset>
 			{failure && <CalendarFailureBlock failure={failure} />}
