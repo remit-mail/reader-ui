@@ -39,33 +39,34 @@ export const ConnectorOn: Story = {
 	},
 };
 
-const explainsHowToTurnItOn: Story["play"] = async ({ canvasElement }) => {
-	const canvas = within(canvasElement);
-	await expect(await canvas.findByText(/^remit mcp enable/)).toBeVisible();
-	await expect(
-		canvas.queryByRole("link", { name: "Open connected apps" }),
-	).toBeNull();
-};
-
 export const NoConnector: Story = {
 	parameters: connector(() => new HttpResponse(null, { status: 404 })),
-	play: explainsHowToTurnItOn,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(await canvas.findByText(/^remit mcp enable/)).toBeVisible();
+		await expect(
+			canvas.queryByRole("link", { name: "Open connected apps" }),
+		).toBeNull();
+	},
 };
 
-/** The self-hosted web server answers an unknown path with the app's page. */
-export const NoConnectorAnswersTheAppPage: Story = {
-	tags: ["!dev"],
-	parameters: connector(() => HttpResponse.html("<!doctype html>")),
-	play: explainsHowToTurnItOn,
+const saysTheCheckFailed: Story["play"] = async ({ canvasElement }) => {
+	const canvas = within(canvasElement);
+	await expect(
+		await canvas.findByText("Couldn't check for connected apps"),
+	).toBeVisible();
+	await expect(canvas.getByRole("button", { name: "Retry" })).toBeVisible();
+	await expect(canvas.queryByText(/^remit mcp enable/)).toBeNull();
 };
 
 export const CheckFailed: Story = {
 	parameters: connector(() => new HttpResponse(null, { status: 502 })),
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(
-			await canvas.findByText("Couldn't check for connected apps"),
-		).toBeVisible();
-		await expect(canvas.getByRole("button", { name: "Retry" })).toBeVisible();
-	},
+	play: saysTheCheckFailed,
+};
+
+/** A page with status 200, such as a proxy's maintenance page, says nothing. */
+export const CheckAnswersAPage: Story = {
+	tags: ["!dev"],
+	parameters: connector(() => HttpResponse.html("<!doctype html>")),
+	play: saysTheCheckFailed,
 };
