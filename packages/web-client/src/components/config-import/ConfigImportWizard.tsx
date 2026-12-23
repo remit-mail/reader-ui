@@ -197,7 +197,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 
 	const { data: config } = useQuery({
 		...configOperationsGetConfigOptions(),
-		enabled: needingCredentials.length > 0 || step === "folders",
+		enabled: STEP_INDEX[step] >= STEP_INDEX.credentials,
 	});
 
 	const accountsById = useMemo(() => {
@@ -301,12 +301,21 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 							setStep("rejected");
 							return;
 						}
-						if (writeFailure(answer)) {
-							setStep("partial");
-							return;
-						}
 						if (mode === "validate") {
 							setStep("review");
+							return;
+						}
+						// An import names only the accounts it made itself, so a retry
+						// leaves out the ones the stopped import already made.
+						const needing = [
+							...new Set([
+								...needingCredentials,
+								...answer.accountsNeedingCredentials,
+							]),
+						];
+						setNeedingCredentials(needing);
+						if (writeFailure(answer)) {
+							setStep("partial");
 							return;
 						}
 						setImportedFolders(pendingFolders(answer));
@@ -314,8 +323,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 							queryKey: configOperationsGetConfigQueryKey(),
 						});
 						void invalidateSidebar(queryClient);
-						if (answer.accountsNeedingCredentials.length > 0) {
-							setNeedingCredentials([...answer.accountsNeedingCredentials]);
+						if (needing.length > 0) {
 							setStep("credentials");
 							return;
 						}
@@ -334,7 +342,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 				},
 			);
 		},
-		[document, importMutation, queryClient],
+		[document, importMutation, needingCredentials, queryClient],
 	);
 
 	const openAccount = useCallback(
@@ -534,7 +542,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 					sections={groupReportSections(report?.items ?? [])}
 					fileName={file?.name ?? "the config file"}
 					warnings={[
-						"This preview merges into the configuration already here. Existing accounts keep their server settings. Nothing changes until you apply.",
+						"This preview merges into the configuration already here. Existing accounts get the file's server settings and keep their stored passwords. Nothing changes until you apply.",
 						...(report?.warnings ?? []).map((warning) => warning.message),
 					]}
 					applying={applying}

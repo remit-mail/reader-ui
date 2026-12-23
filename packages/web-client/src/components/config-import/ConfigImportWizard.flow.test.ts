@@ -26,6 +26,7 @@ afterEach(() => {
 });
 
 const ACCOUNT_ID = "acct-imported";
+const RETRIED_ACCOUNT_ID = "acct-retried";
 
 const escalatingClient = (): QueryClient =>
 	new QueryClient({
@@ -48,11 +49,14 @@ const report = (overrides: Record<string, unknown> = {}) => ({
 	...overrides,
 });
 
-const importedAccount = (): Record<string, unknown> => ({
-	accountId: ACCOUNT_ID,
+const importedAccount = (
+	accountId = ACCOUNT_ID,
+	email = "a@example.test",
+): Record<string, unknown> => ({
+	accountId,
 	accountConfigId: "cfg-1",
-	username: "a@example.test",
-	email: "a@example.test",
+	username: email,
+	email,
 	authType: "password",
 	imapHost: "imap.example.test",
 	imapPort: 993,
@@ -161,7 +165,10 @@ describe("ConfigImportWizard — an instance that is not empty", () => {
 		await pickFile(dom, "config.json", CONFIG);
 		dom.click(checkButton(dom));
 		await dom.flush();
-		assert.match(dom.text(), /Existing accounts keep their server settings/);
+		assert.match(
+			dom.text(),
+			/Existing accounts get the file's server settings and keep their stored passwords/,
+		);
 		assert.doesNotMatch(dom.text(), /Stop, keep this instance/);
 		assert.deepEqual(done, []);
 	});
@@ -172,6 +179,7 @@ describe("ConfigImportWizard — retrying an import that stopped part-way", () =
 		report({
 			applied: true,
 			errors: [{ code: "import_write_failed", message: "the write stopped" }],
+			accountsNeedingCredentials: [ACCOUNT_ID],
 		});
 
 	const retry = async (answer: () => unknown) => {
@@ -185,7 +193,10 @@ describe("ConfigImportWizard — retrying an import that stopped part-way", () =
 				await answered.promise;
 				return answer();
 			},
-			accounts: [importedAccount()],
+			accounts: [
+				importedAccount(),
+				importedAccount(RETRIED_ACCOUNT_ID, "b@example.test"),
+			],
 		});
 		await pickFile(dom, "config.json", CONFIG);
 		dom.click(checkButton(dom));
@@ -197,15 +208,20 @@ describe("ConfigImportWizard — retrying an import that stopped part-way", () =
 		return { dom, answer: answered.resolve };
 	};
 
-	it("holds every control until the server answers, then shows the accounts", async () => {
+	it("holds every control until the server answers, then lists the accounts of both tries", async () => {
 		const { dom, answer } = await retry(() =>
-			report({ applied: true, accountsNeedingCredentials: [ACCOUNT_ID] }),
+			report({
+				applied: true,
+				accountsNeedingCredentials: [RETRIED_ACCOUNT_ID],
+			}),
 		);
 		assert.deepEqual(openControls(dom), []);
 
 		answer();
 		await dom.waitFor(() => openControls(dom).includes("Exit"));
-		assert.match(dom.text(), /These accounts need credentials/);
+		await dom.waitFor(() => /credentials needed/.test(dom.text()));
+		assert.match(dom.text(), /a@example\.test/);
+		assert.match(dom.text(), /b@example\.test/);
 	});
 
 	it("gives the controls back when the retry stops part-way too", async () => {

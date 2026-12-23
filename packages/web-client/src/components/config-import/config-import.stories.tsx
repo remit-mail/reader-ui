@@ -60,6 +60,13 @@ const importFlow = (activeStep: number): Flow => ({
 	onExit: () => undefined,
 });
 
+/** While the server writes, the earlier step and Exit are closed. */
+const writingFlow: Flow = {
+	...importFlow(1),
+	steps: stepsAround(IMPORT_STEPS, 1, true),
+	onExit: undefined,
+};
+
 const welcomeFlow: Flow = {
 	title: "Set up Remit",
 	steps: [{ title: "Welcome", description: "What Remit does." }],
@@ -242,7 +249,7 @@ export const DryRunReportCleanInstance: Story = {
 export const DryRunReportApplying: Story = {
 	render: () => (
 		<StepDryRunReport
-			flow={importFlow(1)}
+			flow={writingFlow}
 			sections={dryRunSections}
 			fileName={CONFIG_FILE_NAME}
 			applying
@@ -312,7 +319,7 @@ export const AlreadyConfigured: Story = {
 			sections={dryRunSections}
 			fileName={CONFIG_FILE_NAME}
 			warnings={[
-				"This preview merges into the configuration already here. Existing accounts keep their server settings. Nothing changes until you apply.",
+				"This preview merges into the configuration already here. Existing accounts get the file's server settings and keep their stored passwords. Nothing changes until you apply.",
 			]}
 		/>
 	),
@@ -533,7 +540,7 @@ export const PartiallyLandedImport: Story = {
 export const PartiallyLandedImportRetrying: Story = {
 	render: () => (
 		<StepPartialImport
-			flow={importFlow(1)}
+			flow={writingFlow}
 			results={sectionResults(partialImportReport)}
 			message={writeFailure(partialImportReport)?.message ?? ""}
 			raw={`import_write_failed: ${writeFailure(partialImportReport)?.message ?? ""}`}
