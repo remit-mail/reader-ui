@@ -14,7 +14,11 @@
  */
 
 import type { FilterReach, MessageListFilter } from "@remit/ui";
-import { categoryLabel, type InboxFilterCriteria } from "./inbox-filters.js";
+import {
+	categoryLabel,
+	hasInboxFilter,
+	type InboxFilterCriteria,
+} from "./inbox-filters.js";
 import type { SearchToken } from "./search-tokens.js";
 
 /**
@@ -173,6 +177,9 @@ export const listNarrowing = ({
 }: ListNarrowing): MessageListFilter | undefined => {
 	const label = narrowingLabel(chips, tokens);
 	if (!label) return undefined;
-	const chipsOn = narrowingLabel(chips, []) !== undefined;
-	return { label, reach, onClear: chipsOn ? onClearFilters : onLeaveSearch };
+	return {
+		label,
+		reach,
+		onClear: hasInboxFilter(chips) ? onClearFilters : onLeaveSearch,
+	};
 };

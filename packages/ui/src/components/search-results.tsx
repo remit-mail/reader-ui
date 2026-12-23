@@ -395,7 +395,7 @@ export function SearchResults({
 		(section) => section.results.length > 0,
 	);
 
-	if (!hasResults && onClearFilter) {
+	if (!hasResults) {
 		return (
 			<div className="flex flex-col">
 				{filterAction}
@@ -405,32 +405,21 @@ export function SearchResults({
 					<EmptyHeader>
 						<EmptyTitle>No matches for &ldquo;{value}&rdquo;</EmptyTitle>
 						<EmptyDescription>
-							The filter above limits this search.
+							{onClearFilter
+								? "The filter above limits this search."
+								: "Try a different word."}
 						</EmptyDescription>
 					</EmptyHeader>
-					<Button variant="secondary" onClick={onClearFilter} className="h-11">
-						Clear filter
-					</Button>
+					{onClearFilter && (
+						<Button
+							variant="secondary"
+							onClick={onClearFilter}
+							className="h-11"
+						>
+							Clear filter
+						</Button>
+					)}
 				</Empty>
-				{footer}
-			</div>
-		);
-	}
-
-	if (!hasResults) {
-		return (
-			<div className="flex flex-col">
-				{filterAction}
-				{chips}
-				{spamOffer}
-				<div className="px-3 py-10 text-center">
-					<p className="text-dense font-medium text-foreground">
-						No matches for &ldquo;{value}&rdquo;
-					</p>
-					<p className="mt-1 text-xs text-faint">
-						Try a different word, or adjust the filters above.
-					</p>
-				</div>
 				{footer}
 			</div>
 		);
