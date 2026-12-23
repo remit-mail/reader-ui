@@ -4,7 +4,6 @@ import {
 	microsoftOAuthOperationsMicrosoftOAuthStartMutation,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import { microsoftServicesGranted } from "@remit/mail-oauth-service";
 import {
 	type AccountService,
 	type AccountServiceIntent,
@@ -21,6 +20,7 @@ import {
 	type AccountServiceRefusal,
 	AccountServicesCard,
 } from "./AccountServicesCard";
+import { hasMicrosoftPermissions } from "./microsoft-permissions";
 
 const SERVICES: AccountService[] = ["Mail", "Calendar"];
 const PROVIDER_NAME = "Microsoft";
@@ -76,7 +76,9 @@ export function AccountServices({
 			: account.syncedServices;
 	const offered = isMicrosoft(account) ? SERVICES : ["Mail" as const];
 	const consented = isMicrosoft(account)
-		? microsoftServicesGranted(account.grantedScopes)
+		? SERVICES.filter((service) =>
+				hasMicrosoftPermissions(service, account.grantedScopes),
+			)
 		: offered;
 
 	const commit = (

@@ -8,11 +8,11 @@
  * We own ALL structural styling — tab layout, spacing, active highlight,
  * field/label padding, input sizing, button sizing, form container padding.
  * Colors come from the CSS vars of @remit/ui (--primary, --card, --foreground, --border, …)
- * which the Amplify <ThemeProvider> tokens in AuthShell.tsx also reference,
+ * which the Amplify <ThemeProvider> tokens in CognitoShell.tsx also reference,
  * so the two systems stay in sync without duplication.
  *
  * Do not add rules for colors here — use the ThemeProvider tokens in
- * AuthShell.tsx for that.
+ * CognitoShell.tsx for that.
  */
 
 /* ------------------------------------------------------------------ */

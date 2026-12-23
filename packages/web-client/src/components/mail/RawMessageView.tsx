@@ -6,12 +6,6 @@ import { useQuery } from "@tanstack/react-query";
 interface RawMessageViewProps {
 	/** The message whose raw RFC822/MIME source to fetch and display. */
 	messageId: string;
-	/**
-	 * Only fetch when the raw view is actually visible. The expanded card
-	 * mounts this lazily, but gating on `enabled` keeps the request from
-	 * firing if a parent ever renders it ahead of time.
-	 */
-	enabled?: boolean;
 }
 
 const LoadingSkeleton = () => (
@@ -29,14 +23,10 @@ const LoadingSkeleton = () => (
  * empty raw body is never confused with a fetch failure
  * (memory: feedback_never_hide_failure).
  */
-export const RawMessageView = ({
-	messageId,
-	enabled = true,
-}: RawMessageViewProps) => {
-	const { data, isLoading, isError, error, refetch } = useQuery({
-		...messageOperationsGetRawMessageOptions({ path: { messageId } }),
-		enabled,
-	});
+export const RawMessageView = ({ messageId }: RawMessageViewProps) => {
+	const { data, isLoading, isError, error, refetch } = useQuery(
+		messageOperationsGetRawMessageOptions({ path: { messageId } }),
+	);
 
 	if (isLoading) {
 		return (

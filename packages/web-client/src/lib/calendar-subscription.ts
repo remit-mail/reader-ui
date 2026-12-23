@@ -6,6 +6,3 @@ export const subscriptionHostOf = (subscriptionUrl: string): string =>
 	URL.canParse(subscriptionUrl)
 		? new URL(subscriptionUrl).host
 		: "an iCalendar feed";
-
-export const subscriptionReadOnlyNote = (subscriptionUrl: string): string =>
-	`Read-only: from ${subscriptionHostOf(subscriptionUrl)}. Change it where the feed comes from.`;

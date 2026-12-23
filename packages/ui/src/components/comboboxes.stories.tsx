@@ -67,8 +67,10 @@ export const Suggestions: Story = {
 
 		await userEvent.clear(input);
 		await userEvent.type(input, "gra");
-		await screen.findByRole("option", { name: /Grace Tollmere/ });
-		await userEvent.keyboard("{ArrowDown}{Enter}");
+		const grace = await screen.findByRole("option", { name: /Grace Tollmere/ });
+		await userEvent.keyboard("{ArrowDown}");
+		await waitFor(() => expect(grace).toHaveAttribute("data-highlighted"));
+		await userEvent.keyboard("{Enter}");
 		await expect(input).toHaveValue("grace@northwind.example");
 	},
 };

@@ -1,5 +1,6 @@
 import { X } from "../icons.js";
 import { cn } from "../lib/cn.js";
+import { Button } from "./ui/button.js";
 
 export interface AddressTagProps {
 	email: string;
@@ -26,13 +27,14 @@ export const AddressTag = ({
 		)}
 	>
 		<span className="truncate">{displayName || email}</span>
-		<button
-			type="button"
+		<Button
+			variant="ghost"
+			size="icon-xs"
 			onClick={onRemove}
-			className="shrink-0 p-0.5 rounded-full hover:bg-muted-foreground/20 transition-colors"
+			className="size-4 rounded-full hover:bg-muted-foreground/20"
 			aria-label={`Remove ${email}`}
 		>
 			<X className="size-3" />
-		</button>
+		</Button>
 	</span>
 );

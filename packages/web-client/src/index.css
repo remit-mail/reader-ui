@@ -1,4 +1,4 @@
-/* remit-ui owns @import "tailwindcss", the @theme token block, :root and
+/* @remit/ui owns @import "tailwindcss", the @theme token block, :root and
    .dark — importing its token sheet gives the web client the full design
    system. The @custom-variant dark declaration inside tokens.css covers
    the .dark ancestor scope used everywhere in this app. */

@@ -25,20 +25,6 @@
 	}
 }
 
-/* A number field that carries its own steppers still gets the browser's, and
-   two sets of arrows on one field is a field nobody trusts. */
-@utility own-steppers {
-	& input[type="number"] {
-		appearance: textfield;
-	}
-
-	& input[type="number"]::-webkit-outer-spin-button,
-	& input[type="number"]::-webkit-inner-spin-button {
-		appearance: none;
-		margin: 0;
-	}
-}
-
 /* The composer's own spelling marks. The ranges live in the CSS Custom
    Highlight registry and nothing enters the document, so a marked word looks
    the same to undo, to the outgoing HTML and to the Markdown. Firefox ignores

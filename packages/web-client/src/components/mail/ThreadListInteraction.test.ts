@@ -442,10 +442,9 @@ describe("ThreadListInteraction — the confirmation states the outcome it will 
 
 /**
  * A background refresh drops the ids that left and keeps every survivor — the
- * same intersect-on-refresh guarantee `useSelection.test.ts` locks for the pure
- * helper (#111), here through the live provider whose effect runs it whenever
- * the rendered rows change (a chip filter, a collapsed section, mail deleted
- * elsewhere).
+ * intersect-on-refresh guarantee of #111, through the live provider whose effect
+ * runs it whenever the rendered rows change (a chip filter, a collapsed
+ * section, mail deleted elsewhere).
  */
 function mountSelectableList(initialIds: string[]) {
 	const commandsRef = createRef<MessageListCommands | null>();

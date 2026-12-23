@@ -298,10 +298,7 @@
 			}
 		},
 		{
-			"includes": [
-				"packages/workbench/src/**/*.tsx",
-				"!packages/workbench/src/screens/calendar-agenda.tsx"
-			],
+			"includes": ["packages/workbench/src/**/*.tsx"],
 			"plugins": ["./plugins/no-raw-landmarks.grit"]
 		},
 		{

@@ -37,7 +37,6 @@ const inertCalendar: IntelligenceCalendarActions = {
 	onAddSuggestion: () => undefined,
 	onReviewSuggestion: () => undefined,
 	onDismissSuggestion: () => undefined,
-	onOpenThread: () => undefined,
 	onSelectEvent: () => undefined,
 };
 
