@@ -220,6 +220,15 @@ export const PhoneLoading: Story = {
 	},
 };
 
+const expectNothingToTick = async () => {
+	await expect(
+		await page().findByRole("status", { name: "Loading messages" }),
+	).toBeVisible();
+	await expect(
+		page().getByRole("checkbox", { name: "Select all" }),
+	).toHaveAttribute("aria-disabled", "true");
+};
+
 /** "Select all" keeps its place while the search runs, so the field does too. */
 export const TabletLoading: Story = {
 	tags: ["!dev"],
@@ -230,9 +239,14 @@ export const TabletLoading: Story = {
 		await openSearch();
 		const field = page().getByLabelText("Search mail");
 		const { left } = field.getBoundingClientRect();
-		await userEvent.type(field, "invoice");
+		// A letter that opens no suggestions, which would hide the list.
+		await userEvent.type(field, "q");
+		await expectNothingToTick();
+		await expect(field.getBoundingClientRect().left).toBe(left);
+
+		await userEvent.type(field, "uarter");
 		await waitFor(() => expect(askedForRows).toHaveBeenCalled());
-		await expect(skeletonRows()).toBeGreaterThan(0);
+		await expectNothingToTick();
 		await expect(field.getBoundingClientRect().left).toBe(left);
 	},
 };

@@ -1183,7 +1183,7 @@ export const MessageList = ({
 					checked: allLoadedSelected,
 					indeterminate: selectedCount > 0 && !allLoadedSelected,
 					disabled:
-						orderedIds.length === 0 || listHeaderChrome.searchResults !== null,
+						listState !== "ready" || listHeaderChrome.searchResults !== null,
 					onChange: () => toggleAll(orderedIds),
 				}
 			: undefined;
