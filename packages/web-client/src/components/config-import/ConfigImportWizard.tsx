@@ -41,6 +41,7 @@ import {
 	type ConfigDocument,
 	type FailureCopy,
 	groupReportSections,
+	isImportRunning,
 	type PendingFolder,
 	pendingFolders,
 	readConfigText,
@@ -330,6 +331,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 						setStep("folders");
 					},
 					onError: (cause: unknown) => {
+						if (isImportRunning(cause)) return;
 						setReadFailureCopy({
 							title: "The import could not be sent",
 							explanation:
@@ -475,6 +477,9 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	const applied = report?.applied === true;
 	const applying =
 		importMutation.isPending && importMutation.variables.body.mode === "apply";
+	const alreadyRunning = isImportRunning(importMutation.error)
+		? errorText(importMutation.error, "Try again in a moment.")
+		: undefined;
 	// Until the server answers, nothing here can say what the import wrote or
 	// whether a password was stored.
 	const writing = applying || updateAccount.isPending;
@@ -546,6 +551,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 						...(report?.warnings ?? []).map((warning) => warning.message),
 					]}
 					applying={applying}
+					alreadyRunning={alreadyRunning}
 					onBack={goToFile}
 					onNext={() => runImport("apply")}
 				/>
@@ -562,6 +568,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 					raw={`${failed?.code ?? WRITE_FAILURE_CODE}: ${failed?.message ?? "no message"}`}
 					nothingLanded={!report.applied}
 					applying={applying}
+					alreadyRunning={alreadyRunning}
 					onBack={goToFile}
 					onNext={() => runImport("apply")}
 				/>

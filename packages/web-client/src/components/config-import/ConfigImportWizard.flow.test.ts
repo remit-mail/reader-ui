@@ -174,6 +174,39 @@ describe("ConfigImportWizard — an instance that is not empty", () => {
 	});
 });
 
+const conflict = (code: string, message: string): Response =>
+	new Response(JSON.stringify({ code, message }), {
+		status: 409,
+		headers: { "content-type": "application/json" },
+	});
+
+const alreadyRunning = () =>
+	conflict("config_import_running", "The other import has not ended.");
+
+describe("ConfigImportWizard — another import is still running", () => {
+	it("says so on the review, and sends the same file again", async () => {
+		let applies = 0;
+		const dom = start({
+			onImport: (call) => {
+				if (call.body?.mode !== "apply") return report();
+				applies += 1;
+				return applies === 1 ? alreadyRunning() : report({ applied: true });
+			},
+		});
+		await pickFile(dom, "config.json", CONFIG);
+		dom.click(checkButton(dom));
+		await dom.waitFor(() => /Import 1 changes/.test(dom.text()));
+		dom.click(dom.byText("button", "Import 1 changes"));
+		await dom.waitFor(() => /still running/.test(dom.text()));
+		assert.match(dom.text(), /The other import has not ended/);
+		assert.doesNotMatch(dom.text(), /could not be sent|connection/);
+
+		dom.click(dom.byText("button", "Import 1 changes"));
+		await dom.waitFor(() => /Go to inbox/.test(dom.text()));
+		assert.equal(applies, 2);
+	});
+});
+
 describe("ConfigImportWizard — retrying an import that stopped part-way", () => {
 	const stopped = () =>
 		report({
@@ -234,17 +267,33 @@ describe("ConfigImportWizard — retrying an import that stopped part-way", () =
 		assert.ok(openControls(dom).includes("Choose another file"));
 	});
 
-	it("gives the controls back when the server answers with an error", async () => {
-		const { dom, answer } = await retry(() => httpError(500));
-		assert.deepEqual(openControls(dom), []);
+	it("keeps the results of the first try when another import is running", async () => {
+		const { dom, answer } = await retry(alreadyRunning);
 
 		answer();
-		await dom.waitFor(() => openControls(dom).includes("Exit"));
-		assert.match(dom.text(), /could not be sent/);
-		assert.equal(checkButton(dom).disabled, false);
-		dom.click(dom.byText("button", "Exit"));
-		assert.deepEqual(done, ["imported"]);
+		await dom.waitFor(() => openControls(dom).includes("Retry the rest"));
+		assert.match(dom.text(), /Another import is still running/);
+		assert.match(dom.text(), /The other import has not ended/);
+		assert.match(dom.text(), /The import stopped part-way/);
+		assert.match(dom.text(), /the write stopped/);
 	});
+
+	for (const [name, refuse] of [
+		["an error", () => httpError(500)],
+		["another conflict", () => conflict("config_not_empty", "not empty")],
+	] as const) {
+		it(`gives the controls back when the server answers with ${name}`, async () => {
+			const { dom, answer } = await retry(refuse);
+			assert.deepEqual(openControls(dom), []);
+
+			answer();
+			await dom.waitFor(() => openControls(dom).includes("Exit"));
+			assert.match(dom.text(), /could not be sent/);
+			assert.equal(checkButton(dom).disabled, false);
+			dom.click(dom.byText("button", "Exit"));
+			assert.deepEqual(done, ["imported"]);
+		});
+	}
 });
 
 describe("ConfigImportWizard — the credentials the file does not carry", () => {

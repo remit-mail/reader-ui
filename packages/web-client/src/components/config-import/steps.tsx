@@ -274,12 +274,23 @@ function SectionReport({ section }: { section: ReportSection }) {
 	);
 }
 
+/**
+ * The server refused to start a second import. It sits with the buttons, which
+ * stay in view however far the report has scrolled.
+ */
+function AlreadyRunning({ message }: { message: string }) {
+	return (
+		<FailureAlert title="Another import is still running" error={message} />
+	);
+}
+
 export function StepDryRunReport({
 	flow,
 	sections,
 	fileName,
 	warnings = [],
 	applying = false,
+	alreadyRunning,
 	onBack,
 	onNext,
 }: {
@@ -288,6 +299,8 @@ export function StepDryRunReport({
 	/** Non-blocking notes worth reading before the write, e.g. a missing folder. */
 	warnings?: string[];
 	applying?: boolean;
+	/** What the server said when it refused to start beside another import. */
+	alreadyRunning?: string;
 } & StepNav) {
 	const counts = countVerdicts(
 		sections.flatMap((section) =>
@@ -307,6 +320,7 @@ export function StepDryRunReport({
 			subtitle={`${fileName} · nothing has been written yet.`}
 			actions={
 				<>
+					{alreadyRunning && <AlreadyRunning message={alreadyRunning} />}
 					<Button variant="secondary" disabled={applying} onClick={onBack}>
 						Choose another file
 					</Button>
@@ -662,6 +676,7 @@ export function StepPartialImport({
 	raw,
 	nothingLanded,
 	applying = false,
+	alreadyRunning,
 	onBack,
 	onNext,
 }: {
@@ -672,6 +687,8 @@ export function StepPartialImport({
 	/** No section of the file was written — not that the instance is unchanged. */
 	nothingLanded: boolean;
 	applying?: boolean;
+	/** What the server said when it refused to start beside another import. */
+	alreadyRunning?: string;
 } & StepNav) {
 	const landed = results.filter((result) => result.state === "landed").length;
 	const unknown = results.some((result) => result.state === "unknown");
@@ -692,6 +709,7 @@ export function StepPartialImport({
 			}
 			actions={
 				<>
+					{alreadyRunning && <AlreadyRunning message={alreadyRunning} />}
 					<Button variant="secondary" disabled={applying} onClick={onBack}>
 						Choose another file
 					</Button>
