@@ -7,6 +7,7 @@
 import "../../test-support/client-router";
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
+import { configOperationsGetConfigQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapFolderAppointment } from "@remit/api-http-client/types.gen.ts";
 import {
 	type AnyRouter,
@@ -58,6 +59,8 @@ let trashMailboxId = TRASH;
 /** Answers for the server, where a test wants another answer. */
 let onCount: () => unknown = () => undefined;
 let onErase: () => unknown = () => undefined;
+/** Holds the folder roles back after they are read. */
+let onRoles: () => unknown = () => undefined;
 let whileErasing: () => unknown = () => {};
 
 afterEach(() => {
@@ -71,6 +74,7 @@ afterEach(() => {
 	trashMailboxId = TRASH;
 	onCount = () => undefined;
 	onErase = () => undefined;
+	onRoles = () => undefined;
 	whileErasing = () => {};
 });
 
@@ -89,8 +93,8 @@ const erase = (confirmation: string | null): unknown => {
 };
 
 const respond = async ({ path, url, body, method }: HttpCall) => {
-	if (path.endsWith("/config"))
-		return {
+	if (path.endsWith("/config")) {
+		const answer = {
 			accounts: [
 				makeAccount({
 					accountId: ACCOUNT,
@@ -100,6 +104,9 @@ const respond = async ({ path, url, body, method }: HttpCall) => {
 				}),
 			],
 		};
+		await onRoles();
+		return answer;
+	}
 	if (path.endsWith("/sidebar"))
 		return makeSidebar(
 			Object.entries(folders).map(([mailboxId, held]) =>
@@ -378,6 +385,25 @@ describe("Empty Trash on a folder that nobody confirmed", () => {
 		await press(mounted, "Cancel");
 		trashMailboxId = ARCHIVE;
 		await press(mounted, "Empty Trash");
+
+		await mounted.waitFor(() => button(mounted, "Empty Trash") === undefined);
+		assert.doesNotMatch(mounted.text(), /erased from the mail server/);
+	});
+
+	it("does not go by folder roles that were read before the count", async () => {
+		const mounted = await askAbout(["m1", "m2"]);
+		await press(mounted, "Cancel");
+		const { promise, answer } = held();
+		onRoles = () => promise;
+		void mounted.queryClient.invalidateQueries({
+			queryKey: configOperationsGetConfigQueryKey(),
+		});
+		await mounted.flush();
+		onRoles = () => undefined;
+		trashMailboxId = ARCHIVE;
+		await press(mounted, "Empty Trash");
+		await mounted.flush();
+		answer(undefined);
 
 		await mounted.waitFor(() => button(mounted, "Empty Trash") === undefined);
 		assert.doesNotMatch(mounted.text(), /erased from the mail server/);

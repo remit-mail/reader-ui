@@ -76,11 +76,10 @@ export const useEmptyTrash = ({
 				throwOnError: true,
 			});
 			// The answer names no folder. Read after it, the roles tell whether it
-			// was about this one.
-			await queryClient.fetchQuery({
-				...configOperationsGetConfigOptions(),
-				staleTime: 0,
-			});
+			// was about this one. A read that began before it would be too old.
+			const roles = configOperationsGetConfigOptions();
+			await queryClient.cancelQueries({ queryKey: roles.queryKey });
+			await queryClient.fetchQuery({ ...roles, staleTime: 0 });
 			// Without one the server erases everything, whatever was asked.
 			if (!contents.confirmation)
 				throw new Error("The server gave no confirmation for Trash");
