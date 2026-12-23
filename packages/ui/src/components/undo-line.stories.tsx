@@ -11,7 +11,12 @@ import { UndoLine } from "./undo-line.js";
 const meta = {
 	title: "Design System/Feedback/UndoLine",
 	component: UndoLine,
-	args: { title: "Moved to Archive", onUndo: fn(), onExpire: fn() },
+	args: {
+		title: "Moved to Archive",
+		onUndo: fn(),
+		onExpire: fn(),
+		expiresAt: Number.MAX_SAFE_INTEGER,
+	},
 	parameters: { layout: "fullscreen" },
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	decorators: [
@@ -68,8 +73,10 @@ export const Undoing: Story = {
 
 export const GoesByItself: Story = {
 	tags: ["!dev"],
-	args: { durationMs: 200 },
+	args: { expiresAt: 0 },
 	play: async ({ args }) => {
-		await waitFor(() => expect(args.onExpire).toHaveBeenCalledOnce());
+		await waitFor(() => expect(args.onExpire).toHaveBeenCalledOnce(), {
+			timeout: 3000,
+		});
 	},
 };

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Folder, Plus, Search } from "../icons.js";
+import { cn } from "../lib/cn.js";
 import {
 	type FolderTreeNode,
 	filterFolderTree,
@@ -24,10 +25,15 @@ export interface MoveDrawerProps {
 	folders: readonly MoveDestination[];
 	/** The provider's hierarchy separator. */
 	delimiter?: string;
+	/** The drawer is up. Closing it calls off the move into a folder still being made. */
+	open: boolean;
 	/** One tap moves, because Undo brings it back. */
 	onMove: (folderId: string) => void;
 	/** Makes a folder at the top level. The email then moves into it. */
-	onCreateFolder?: (name: string) => Promise<FolderTreeNode>;
+	onCreateFolder?: (
+		name: string,
+		signal: AbortSignal,
+	) => Promise<FolderTreeNode>;
 }
 
 // The user's own folders come before Archive, Spam and Trash, which have a button
@@ -43,12 +49,17 @@ const rank = ({ role, isCurrent }: MoveDestination) =>
 export function MoveDrawer({
 	folders,
 	delimiter = "/",
+	open,
 	onMove,
 	onCreateFolder,
 }: MoveDrawerProps) {
 	const [name, setName] = useState("");
 	const [creating, setCreating] = useState(false);
 	const [failure, setFailure] = useState<unknown>();
+	const request = useRef<AbortController>(undefined);
+	useEffect(() => {
+		if (open) return () => request.current?.abort();
+	}, [open]);
 	const wanted = name.trim();
 	const rows = filterFolderTree(
 		orderFolderNodes(
@@ -66,9 +77,16 @@ export function MoveDrawer({
 		if (!onCreateFolder || creating) return;
 		setCreating(true);
 		setFailure(undefined);
-		onCreateFolder(wanted)
-			.then((folder) => onMove(folder.id))
-			.catch(setFailure)
+		const controller = new AbortController();
+		const { signal } = controller;
+		request.current = controller;
+		onCreateFolder(wanted, signal)
+			.then((folder) => {
+				if (!signal.aborted) onMove(folder.id);
+			})
+			.catch((error: unknown) => {
+				if (!signal.aborted) setFailure(error);
+			})
 			.finally(() => setCreating(false));
 	};
 	return (
@@ -81,6 +99,7 @@ export function MoveDrawer({
 				<InputGroupInput
 					type="search"
 					value={name}
+					disabled={creating}
 					onChange={(event) => {
 						setName(event.target.value);
 						setFailure(undefined);
@@ -93,7 +112,12 @@ export function MoveDrawer({
 					}
 				/>
 			</InputGroup>
-			<ul aria-label="Folders">
+			{/* The email goes to one folder, so the others wait for the new one. */}
+			<ul
+				aria-label="Folders"
+				inert={creating}
+				className={cn(creating && "opacity-50")}
+			>
 				{rows.map(({ folder, depth }) => {
 					const role = roles.get(folder.id);
 					return (

@@ -8,7 +8,8 @@ export interface UndoLineProps {
 	onUndo?: () => void;
 	/** The line has had its time. */
 	onExpire: () => void;
-	durationMs?: number;
+	/** When its time is up, as `Date.now()` counts. It keeps that time on the next bar. */
+	expiresAt: number;
 }
 
 /**
@@ -21,16 +22,16 @@ export function UndoLine({
 	title,
 	onUndo,
 	onExpire,
-	durationMs = 10_000,
+	expiresAt,
 }: UndoLineProps) {
 	const [held, setHeld] = useState(false);
 
-	// `onUndo` belongs to one action, so the next action's line starts afresh.
 	useEffect(() => {
 		if (held || !onUndo) return;
-		const timer = setTimeout(onExpire, durationMs);
+		// A finger that let go late still gets its tap on Undo.
+		const timer = setTimeout(onExpire, Math.max(expiresAt - Date.now(), 1_000));
 		return () => clearTimeout(timer);
-	}, [held, onUndo, onExpire, durationMs]);
+	}, [held, onUndo, onExpire, expiresAt]);
 
 	return (
 		// biome-ignore lint/a11y/noNoninteractiveElementInteractions: the handlers only pause the timer

@@ -7,6 +7,7 @@ import {
 	useContext,
 	useEffect,
 	useLayoutEffect,
+	useMemo,
 	useState,
 } from "react";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
@@ -75,12 +76,15 @@ export const UndoNotice = ({
 		setBars((held) => held + 1);
 		return () => setBars((held) => held - 1);
 	}, []);
-	const line = !isDesktop && offer && (
+	// The time belongs to the offer, so the line keeps it from one bar to the next.
+	const expiresAt = useMemo(() => offer && Date.now() + 10_000, [offer]);
+	const line = !isDesktop && offer && expiresAt && (
 		<UndoLine
 			key={offer.title}
 			title={offer.title}
 			onUndo={offer.undo}
 			onExpire={onClose}
+			expiresAt={expiresAt}
 		/>
 	);
 	return (

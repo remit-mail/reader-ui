@@ -55,7 +55,7 @@ function Demo({
 							setOpen(true);
 						}}
 						onClose={close}
-						move={<MoveDrawer folders={folders} onMove={close} />}
+						move={<MoveDrawer folders={folders} open={open} onMove={close} />}
 						labels={
 							<LabelDrawer
 								labels={[
@@ -133,7 +133,12 @@ export const SaysWhichEmailWithUndo: Story = {
 			at: "14 Sep, 08:55",
 		},
 		notice: (
-			<UndoLine title="Moved to Archive" onUndo={nothing} onExpire={nothing} />
+			<UndoLine
+				title="Moved to Archive"
+				onUndo={nothing}
+				onExpire={nothing}
+				expiresAt={Number.MAX_SAFE_INTEGER}
+			/>
 		),
 	},
 };

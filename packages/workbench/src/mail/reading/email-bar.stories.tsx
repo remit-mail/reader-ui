@@ -52,6 +52,16 @@ const threads = [
 		3 * HOUR,
 		lanterns,
 	),
+	email("tram-1", "Tram museum", "Open day", 8 * HOUR, { inThread: "tram" }),
+	email("tram-2", "Volunteers", "Re: Open day", 7 * HOUR, {
+		inThread: "tram",
+		role: "Archive",
+	}),
+	email("poster", "Theatre", "The poster is up", 20 * HOUR, {
+		role: "Archive",
+		starred: true,
+	}),
+	email("ticket", "Box office", "Your ticket", 21 * HOUR, { starred: true }),
 	email("old", "Bike shop", "Your bike is fixed", 6 * HOUR, { role: "Trash" }),
 	email("kept", "Library", "Your books are due", 7 * HOUR, { role: "Archive" }),
 ];
@@ -78,6 +88,7 @@ const world = mailWorld({
 		},
 	],
 	bodies: {
+		"msg-poster": "<p>Hung by the door, where people wait.</p>",
 		"msg-seeds": "<p>Bring what you have, and an empty bag.</p>",
 		"msg-booklet": longerThanAScreen("Booklets"),
 		"msg-lanterns-1": longerThanAScreen("The first email"),
@@ -190,6 +201,30 @@ export const AnOlderEmailFromTheList: Story = {
 			page().getAllByText("Re: Lantern route, in short.")[0],
 		).toBeVisible();
 	},
+};
+
+/**
+ * An address that names no email. The list shows the older one, because the newest
+ * is in another folder, and the bar still acts on the newest.
+ */
+export const TheAddressNamesNoEmail: Story = {
+	args: { url: `/mail/${INBOX}/thread-tram` },
+	parameters: onItsOwnMail(),
+	play: async () => {
+		await expect(
+			await page().findByText("Email from Volunteers"),
+		).toBeVisible();
+		await press("Trash");
+		await listIsBack();
+		await undoSays("Moved to Trash");
+		await expect(page().getByText("Open day, in short.")).toBeVisible();
+	},
+};
+
+/** The next email is in the Inbox, so Archived becomes Archive after a swipe. */
+export const SwipesFromTheArchive: Story = {
+	args: { url: "/mail/flagged/thread-poster/msg-poster" },
+	parameters: onItsOwnMail(),
 };
 
 /** Each open email of a conversation has a More of its own. */

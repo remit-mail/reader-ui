@@ -496,7 +496,10 @@ describe("the Storybook build published under a path prefix", () => {
 		{ width: 360, height: 800 },
 	]) {
 		/** An email open on a phone, and what the app asked the server to do. */
-		const openEmail = async () => {
+		const openEmail = async (
+			story = "swipes",
+			text = "Bring what you have",
+		) => {
 			const context = await browser.newContext({
 				...devices["Pixel 7"],
 				viewport: size,
@@ -509,12 +512,9 @@ describe("the Storybook build published under a path prefix", () => {
 					asked.push(`${pathname} ${request.postDataJSON().messageIds}`);
 			});
 			await page.goto(
-				`${origin}${prefix}/iframe.html?id=mail-email-bar--swipes&viewMode=story&globals=viewport:mobile`,
+				`${origin}${prefix}/iframe.html?id=mail-email-bar--${story}&viewMode=story&globals=viewport:mobile`,
 			);
-			await page
-				.frameLocator("iframe")
-				.getByText("Bring what you have")
-				.waitFor();
+			await page.frameLocator("iframe").getByText(text).waitFor();
 			return { page, asked };
 		};
 
@@ -572,6 +572,17 @@ describe("the Storybook build published under a path prefix", () => {
 				assert.deepEqual(asked, expected, action);
 				await page.context().close();
 			}
+		});
+
+		it(`archives with that first tap where the button said Archived, at ${size.width}px`, async () => {
+			const { page, asked } = await openEmail(
+				"swipes-from-the-archive",
+				"Hung by the door",
+			);
+			await swipeThenTap(page, "Archived");
+			await page.getByText("Moved to Archive").waitFor();
+			assert.deepEqual(asked, ["/api/messages/move msg-ticket"]);
+			await page.context().close();
 		});
 
 		it(`pulls the email's drawer up, and Back closes only that, at ${size.width}px`, async () => {

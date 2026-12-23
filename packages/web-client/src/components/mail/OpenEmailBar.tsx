@@ -136,6 +136,7 @@ export function OpenEmailBar({
 						key={about.messageId}
 						accountId={own.accountId}
 						mailboxId={about.mailboxId}
+						open={drawer.open}
 						onMove={(folderId) => closeAnd(() => own.move(folderId))()}
 					/>
 				)
@@ -193,10 +194,12 @@ export function OpenEmailBar({
 function MoveFolders({
 	accountId,
 	mailboxId,
+	open,
 	onMove,
 }: {
 	accountId: string;
 	mailboxId: string;
+	open: boolean;
 	onMove: (folderId: string) => void;
 }) {
 	const translator = useFolderLabelTranslator();
@@ -234,6 +237,7 @@ function MoveFolders({
 				translator,
 			}).map((folder) => ({ ...folder, role: roles.get(folder.id) }))}
 			delimiter={folderDelimiter(mailboxes)}
+			open={open}
 			onMove={onMove}
 			onCreateFolder={createFolder}
 		/>

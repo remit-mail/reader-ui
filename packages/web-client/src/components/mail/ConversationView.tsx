@@ -23,7 +23,12 @@ import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { useMarkAsRead } from "../../hooks/useMarkAsRead";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { useToggleStar } from "../../hooks/useToggleStar";
-import { type ReplyMode, useOpenReply, useReplySurface } from "../../routing";
+import {
+	type ReplyMode,
+	useOpenReply,
+	useOpenThreadPath,
+	useReplySurface,
+} from "../../routing";
 import { ConversationCompose } from "../compose/ConversationCompose";
 import { MessageCard } from "./MessageCard";
 import { type EmailDrawer, OpenEmailBar } from "./OpenEmailBar";
@@ -356,21 +361,30 @@ export const ConversationView = ({
 		messages[0]?.subject ||
 		(messages.length > 0 ? "(No subject)" : "");
 
-	// The email the phone's bar acts on. The row the reader opened or swiped to
-	// answers for it while the conversation is on its way, so a first tap works. A
-	// reply has its own bar, and a conversation that failed has nothing to act on.
+	// The email the phone's bar acts on: the one the address names, else the
+	// newest. `selectedMessageId` can't say which, because it falls back to the
+	// list's row. While the conversation is on its way, the row stands in when it
+	// is the email the address names, so a first tap works. A reply has its own
+	// bar, and a conversation that failed has nothing to act on.
+	const named = useOpenThreadPath()?.messageId;
 	const barEmail =
 		reply || isError
 			? undefined
-			: (messages.find((message) => message.messageId === answeredMessageId) ??
-				latestMessage ??
-				(isLoading ? spamRow : undefined));
+			: isLoading
+				? named !== undefined && spamRow?.messageId === named
+					? spamRow
+					: undefined
+				: (messages.find(({ messageId }) => messageId === named) ??
+					latestMessage);
 	// One open email that the bar also acts on needs no line saying so.
+	const openMessages = messages.filter(({ threadMessageId }) =>
+		expandedIds.has(threadMessageId),
+	);
 	const saysWhich =
 		barEmail !== undefined &&
 		threadId === currentThreadId &&
 		messages.length > 1 &&
-		!(expandedIds.size === 1 && expandedIds.has(barEmail.threadMessageId));
+		!(openMessages.length === 1 && openMessages[0] === barEmail);
 
 	// The phone's top line holds the way back, so it stands over every state: a
 	// conversation that is on its way, failed or empty can still be left.
@@ -494,8 +508,9 @@ export const ConversationView = ({
 						showRaw={rawIds.has(message.messageId)}
 						onToggleRaw={() => toggleRaw(message.messageId)}
 						mobile={mobile}
+						// The bar holds the drawer.
 						onMore={
-							messageCount > 1
+							barEmail && messageCount > 1
 								? () =>
 										setDrawer({
 											open: true,
