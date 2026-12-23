@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { BadgeCheck, ChevronDown, ChevronRight } from "../icons.js";
+import { Button } from "./ui/button.js";
 
 /**
  * Minimal address shape the display needs. Structurally compatible with the
@@ -111,21 +112,22 @@ export const AddressList = ({
 				)}
 			</div>
 			{hasMany && (
-				<button
-					type="button"
+				<Button
+					variant="ghost"
+					size="icon-xs"
 					onClick={(e) => {
 						e.stopPropagation();
 						setExpanded(!expanded);
 					}}
-					className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
+					className="size-4 text-muted-foreground"
 					aria-label={expanded ? "Collapse" : "Expand"}
 				>
 					{expanded ? (
-						<ChevronDown className="h-4 w-4" />
+						<ChevronDown className="size-4" />
 					) : (
-						<ChevronRight className="h-4 w-4" />
+						<ChevronRight className="size-4" />
 					)}
-				</button>
+				</Button>
 			)}
 		</div>
 	);

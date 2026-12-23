@@ -3,6 +3,7 @@ import { CircleAlert, LoaderCircle } from "../icons.js";
 import { formatByteSize } from "../lib/attachment-file.js";
 import { languageLabel } from "../lib/compose-language.js";
 import type { ProviderStatus } from "./rich-text-spellcheck.js";
+import { Button } from "./ui/button.js";
 
 /**
  * How long a dictionary may download before the composer says so. A first Dutch
@@ -89,14 +90,15 @@ export function RichTextSpellcheckNotice({
 				<p className="min-w-0 flex-1 text-muted-foreground">
 					{languageLabel(status.language)} spelling is left to the browser.
 				</p>
-				<button
-					type="button"
+				<Button
+					variant="link"
+					size="xs"
 					onClick={onRetry}
 					data-testid="spellcheck-retry"
-					className="shrink-0 font-medium text-primary hover:underline"
+					className="h-auto px-0"
 				>
 					Download again
-				</button>
+				</Button>
 			</Row>
 		);
 	}
@@ -113,21 +115,22 @@ export function RichTextSpellcheckNotice({
 						The {languageLabel(status.language)} dictionary did not load.
 					</p>
 					<p
-						className="mt-0.5 text-muted-foreground"
+						className="mt-0.5 text-muted-foreground wrap-anywhere"
 						data-testid="spellcheck-detail"
 					>
 						{status.detail}. The browser is still checking your spelling.
 					</p>
 				</div>
 				<div className="flex shrink-0 items-center gap-3">
-					<button
-						type="button"
+					<Button
+						variant="link"
+						size="xs"
 						onClick={onRetry}
 						data-testid="spellcheck-retry"
-						className="font-medium text-primary hover:underline"
+						className="h-auto px-0"
 					>
 						Try again
-					</button>
+					</Button>
 					<a
 						href={spellcheckReportUrl(status.language, status.detail)}
 						target="_blank"
@@ -158,14 +161,15 @@ export function RichTextSpellcheckNotice({
 					{formatByteSize(status.bytesLoaded)} so far
 				</span>
 			</p>
-			<button
-				type="button"
+			<Button
+				variant="link"
+				size="xs"
 				onClick={onCancel}
 				data-testid="spellcheck-cancel"
-				className="shrink-0 font-medium text-primary hover:underline"
+				className="h-auto px-0"
 			>
 				Cancel
-			</button>
+			</Button>
 		</Row>
 	);
 }

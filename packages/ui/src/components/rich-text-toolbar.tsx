@@ -17,6 +17,8 @@ import {
 } from "lexical";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bold, Italic, Link, Quote, Redo2, Undo2 } from "../icons.js";
+import { cn } from "../lib/cn.js";
+import { Button } from "./ui/button.js";
 import { Input } from "./ui/input.js";
 
 const ToolbarButton = ({
@@ -30,8 +32,8 @@ const ToolbarButton = ({
 	children: React.ReactNode;
 	title: string;
 }) => (
-	<button
-		type="button"
+	<Button
+		variant="ghost"
 		onMouseDown={(e) => {
 			e.preventDefault();
 			onClick();
@@ -39,14 +41,13 @@ const ToolbarButton = ({
 		title={title}
 		aria-label={title}
 		aria-pressed={isActive}
-		className={`inline-flex h-11 w-11 min-w-7 items-center justify-center rounded-md transition-colors ${
-			isActive
-				? "text-foreground tint [--c:var(--fabric-accent)]"
-				: "text-muted-foreground hover:text-foreground hover:bg-muted"
-		}`}
+		className={cn(
+			"size-11 min-w-7 shrink",
+			isActive ? "tint [--c:var(--fabric-accent)]" : "text-muted-foreground",
+		)}
 	>
 		{children}
-	</button>
+	</Button>
 );
 
 interface ToolbarState {
@@ -241,21 +242,23 @@ export const RichTextToolbar = ({ trailing }: RichTextToolbarProps) => {
 							}
 						}}
 					/>
-					<button
-						type="button"
-						className="text-xs text-primary hover:underline"
+					<Button
+						variant="link"
+						size="xs"
+						className="px-0"
 						onClick={() => applyLink(linkDraft)}
 					>
 						Apply
-					</button>
+					</Button>
 					{state.link !== null && (
-						<button
-							type="button"
-							className="text-xs text-muted-foreground hover:text-foreground"
+						<Button
+							variant="ghost"
+							size="xs"
+							className="text-muted-foreground"
 							onClick={() => applyLink("")}
 						>
 							Remove
-						</button>
+						</Button>
 					)}
 				</div>
 			)}

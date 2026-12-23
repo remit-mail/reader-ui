@@ -20,6 +20,7 @@ import {
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapOutboxMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
+	Button,
 	cn,
 	Empty,
 	EmptyHeader,
@@ -359,14 +360,14 @@ function OutboxMessageDetail({ message, onBack }: OutboxMessageDetailProps) {
 		<div className="h-full overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
 			<div className="border-b border-border p-4">
 				{onBack && (
-					<button
-						type="button"
+					<Button
+						variant="ghost"
 						onClick={onBack}
-						className="mb-3 inline-flex items-center gap-1 text-dense text-muted-foreground hover:text-foreground"
+						className="-ml-2.75 mb-3 text-muted-foreground"
 					>
 						<ArrowLeft className="size-4" />
 						<span>Back</span>
-					</button>
+					</Button>
 				)}
 				<h1 className="text-xl font-semibold mb-3">
 					{message.subject || "(No subject)"}

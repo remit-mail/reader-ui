@@ -166,8 +166,9 @@ export function MakeFilterAction({
 	return (
 		<div className="border-b border-border px-3 py-1.5">
 			<div className="flex items-center">
-				<button
-					type="button"
+				<Button
+					variant="ghost"
+					size="sm"
 					onClick={() => {
 						if (blockedReason) {
 							setNudged(true);
@@ -177,15 +178,13 @@ export function MakeFilterAction({
 					}}
 					aria-describedby={blockedReason ? reasonId : undefined}
 					className={cn(
-						"flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-medium transition-colors",
-						blockedReason
-							? "text-faint opacity-55"
-							: "text-primary hover:bg-muted",
+						"min-w-0 flex-1 justify-start px-1.75",
+						blockedReason ? "text-faint opacity-55" : "text-primary",
 					)}
 				>
 					<Funnel className="size-3.5 shrink-0" aria-hidden="true" />
 					<span>Make this a filter</span>
-				</button>
+				</Button>
 				<SearchingStatus searching={searching} />
 			</div>
 			{blockedReason && (
@@ -261,14 +260,15 @@ function CollapsibleResultSection({
 						/>
 					))}
 					{overCap && (
-						<button
-							type="button"
+						<Button
+							variant="ghost"
+							size="sm"
 							onClick={() => setExpanded((v) => !v)}
-							className="flex w-full items-center justify-center border-b border-border px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-muted"
+							className="w-full rounded-none border-b-border text-primary"
 						>
 							{expanded ? "Show less" : `Show ${hiddenCount} more`}
 							{!expanded && <ChevronDown className="ml-1 size-3" />}
-						</button>
+						</Button>
 					)}
 				</>
 			)}
@@ -340,9 +340,11 @@ export function SearchResults({
 			);
 		}
 		return (
-			<p className="px-3 py-6 text-center text-dense text-faint">
-				Search across your mail by sender, subject or words in the message.
-			</p>
+			<Empty>
+				<EmptyDescription>
+					Search across your mail by sender, subject or words in the message.
+				</EmptyDescription>
+			</Empty>
 		);
 	}
 
