@@ -176,6 +176,9 @@ interface Opening {
 const FROM_DRAFTS: Opening = { mode: "new", outboxMessageId: DRAFT_ID };
 
 let changeMode: (mode: ComposeMode) => void;
+const closeRequestRef: {
+	current: (() => Promise<boolean | undefined>) | null;
+} = { current: null };
 
 const Opened = ({ outboxMessageId, mode: opensAs, ...opening }: Opening) => {
 	const [draftId, setDraftId] = useState(outboxMessageId);
@@ -187,6 +190,7 @@ const Opened = ({ outboxMessageId, mode: opensAs, ...opening }: Opening) => {
 		account,
 		outboxMessageId: draftId,
 		onDraftCreated: setDraftId,
+		closeRequestRef,
 		onClose: () => {},
 	});
 };
@@ -425,6 +429,27 @@ describe("a forward saved before its original had loaded, opened from Drafts", (
 			assert.match(dom().text(), /bob@example\.com/);
 			await pressSend();
 			assert.equal(copiesSent(), 1);
+		});
+	}
+
+	for (const [failedOver, mode] of [
+		["body", "plain"],
+		["describe", "rich"],
+	] as const) {
+		it(`leaves a failed mail in the Outbox until it is changed: ${mode}`, async () => {
+			await saveEarly(failedOver, mode);
+			answers[failedOver] = "arrives";
+			stored.status = "failed";
+
+			await open(FROM_DRAFTS);
+			await dom().wait(AUTOSAVE_MS);
+			assert.equal(await closeRequestRef.current?.(), true);
+			assert.deepEqual(writes(), [], "looking at the mail changed it");
+
+			dom().type(subject(), "Fwd: Scans of May");
+			await saved();
+			assert.match(String(stored.textBody), new RegExp(ORIGINAL));
+			assert.equal(stored.missingOriginalId, undefined);
 		});
 	}
 

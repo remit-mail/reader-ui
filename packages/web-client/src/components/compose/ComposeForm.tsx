@@ -62,6 +62,7 @@ import {
 import { useInlineImages } from "../../hooks/useInlineImages";
 import { useMessageBodyContent } from "../../hooks/useMessageBodyContent";
 import {
+	type DraftData,
 	dropUnsavedEdits,
 	hasUnsavedEdits,
 	type SavedDraft,
@@ -473,18 +474,18 @@ export const ComposeForm = ({
 	}, [dismissError]);
 	const [draftLoaded, setDraftLoaded] = useState(false);
 	/**
-	 * What the server's copy of this document would autosave as, so a draft that
-	 * is only being looked at writes nothing.
+	 * What a person could change in the server's copy of this document, so a draft
+	 * that is only being looked at writes nothing.
 	 *
 	 * Opening one runs the autosave effect on the render that fills the fields
 	 * from the read, and that write is no longer free: an edit returns a settled
 	 * failure to `draft` (#933), so opening a Failed message and pressing Escape
 	 * would take it out of the Outbox with the reader having changed nothing. The
-	 * first run after a load records what was loaded; only a payload that differs
+	 * first run after a load records what was loaded; only content that differs
 	 * from it is an edit.
 	 */
-	const loadedPayloadRef = useRef<string | undefined>(undefined);
-	const captureLoadedPayloadRef = useRef(false);
+	const loadedContentRef = useRef<string | undefined>(undefined);
+	const captureLoadedContentRef = useRef(false);
 	// A loaded rich draft comes back from the editor in the editor's own markup,
 	// with the draft's language. That first report is not an edit, so it becomes
 	// what an edit is measured against, unless something was already changed. A
@@ -704,8 +705,8 @@ export const ComposeForm = ({
 		setBody({ ...opening, formatting: [] });
 		setDocumentGeneration((generation) => generation + 1);
 		setDraftLoaded(false);
-		loadedPayloadRef.current = undefined;
-		captureLoadedPayloadRef.current = false;
+		loadedContentRef.current = undefined;
+		captureLoadedContentRef.current = false;
 		awaitsEditorReportRef.current = false;
 		setRefusedAccountId(undefined);
 		attachmentsLoadedForRef.current = undefined;
@@ -775,7 +776,7 @@ export const ComposeForm = ({
 		const accountId = keptEdits?.accountId ?? draftData?.accountId;
 		if (accountId) setSelectedAccountId(accountId);
 		setDraftLoaded(true);
-		captureLoadedPayloadRef.current = !keptEdits;
+		captureLoadedContentRef.current = !keptEdits;
 		awaitsEditorReportRef.current = modeOfDraft(draft.htmlBody) === "rich";
 	}, [
 		draftData,
@@ -976,17 +977,17 @@ export const ComposeForm = ({
 		!quotedOriginal;
 	/**
 	 * The save that puts the original in the draft says so with `null`, and so does
-	 * an answer that became a reply. The server refuses to send the draft until
-	 * then. Text that was read with its original in it says what it said then.
+	 * an answer that became a reply.
 	 */
 	const missingOriginalId = forwardIsIncomplete
 		? (askedOriginalId ?? sourceMessageId ?? original?.message.messageId)
-		: isQuoting && !documentHoldsQuote
-			? null
-			: savedMissingId;
+		: null;
 	/** Only the alert that the original won't be included lets a forward go without. */
 	const forwardIsWaiting =
-		forwardIsIncomplete && !sourceBodyFailed && !quoteNeedsReload;
+		forwardIsIncomplete &&
+		!quoteMissing &&
+		!sourceBodyFailed &&
+		!quoteNeedsReload;
 
 	const senderName =
 		original?.envelope.from[0]?.displayName ??
@@ -1004,7 +1005,7 @@ export const ComposeForm = ({
 		if (draftPartitionKey === undefined && hasUnsavedEdits(outboxMessageId))
 			return;
 		const isUntouched =
-			captureLoadedPayloadRef.current || loadedPayloadRef.current !== undefined;
+			captureLoadedContentRef.current || loadedContentRef.current !== undefined;
 		const isEdited = draftLoaded && fieldsDraft === openDraft && !isUntouched;
 		if (isEdited || takeUnsavedEdits(draftPartitionKey, outboxMessageId)) {
 			markDraftGone(outboxMessageId);
@@ -1091,9 +1092,23 @@ export const ComposeForm = ({
 		setBody(value);
 	}, []);
 
+	/** What a person can change in a draft. Its original arriving is not an edit. */
+	const editableContent = useCallback(
+		(payload: DraftData) =>
+			JSON.stringify([
+				payload.accountId,
+				payload.toAddresses,
+				payload.ccAddresses,
+				payload.bccAddresses,
+				payload.subject,
+				outgoingBody(bodyMode, body, composeLanguage, undefined),
+			]),
+		[bodyMode, body, composeLanguage],
+	);
 	const draftIsUnchanged = useCallback(
-		(payload: unknown) => loadedPayloadRef.current === JSON.stringify(payload),
-		[],
+		(payload: DraftData) =>
+			loadedContentRef.current === editableContent(payload),
+		[editableContent],
 	);
 
 	const reportSaveFailure = useCallback(
@@ -1306,7 +1321,7 @@ export const ComposeForm = ({
 			if (selectedAccountMissingSmtp) {
 				return { status: "blocked", reason: SMTP_MISSING_MESSAGE };
 			}
-			if (quoteIsLoading || quoteSourceIsLoading) {
+			if (quoteIsLoading || quoteSourceIsLoading || forwardIsWaiting) {
 				return { status: "blocked", reason: QUOTE_LOADING_MESSAGE };
 			}
 			if (attachmentBlockingReason) {
@@ -1325,9 +1340,6 @@ export const ComposeForm = ({
 			if (forwardRefusal) {
 				return { status: "blocked", reason: forwardRefusal };
 			}
-			if (forwardIsWaiting) {
-				return { status: "blocked", reason: QUOTE_LOADING_MESSAGE };
-			}
 			return { status: "ready", accountId: selectedAccountId };
 		},
 		[
@@ -1338,9 +1350,9 @@ export const ComposeForm = ({
 			selectedAccountMissingSmtp,
 			quoteIsLoading,
 			quoteSourceIsLoading,
+			forwardIsWaiting,
 			attachmentBlockingReason,
 			forwardRefusal,
-			forwardIsWaiting,
 		],
 	);
 	const sendReadiness = useMemo<SendReadiness>(
@@ -1377,15 +1389,15 @@ export const ComposeForm = ({
 		if (!payload) return;
 		const isEditorReport =
 			editorReportRef.current === body &&
-			loadedPayloadRef.current !== undefined;
-		if (captureLoadedPayloadRef.current || isEditorReport) {
-			captureLoadedPayloadRef.current = false;
+			loadedContentRef.current !== undefined;
+		if (captureLoadedContentRef.current || isEditorReport) {
+			captureLoadedContentRef.current = false;
 			if (isEditorReport) editorReportRef.current = undefined;
-			loadedPayloadRef.current = JSON.stringify(payload);
+			loadedContentRef.current = editableContent(payload);
 			return;
 		}
 		if (draftIsUnchanged(payload)) return;
-		loadedPayloadRef.current = undefined;
+		loadedContentRef.current = undefined;
 		saveDraft(openDraft, payload);
 	}, [
 		isSending,
@@ -1396,6 +1408,7 @@ export const ComposeForm = ({
 		refusedAccountId,
 		draftPayload,
 		draftIsUnchanged,
+		editableContent,
 		toAddresses,
 		ccAddresses,
 		bccAddresses,
