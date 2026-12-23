@@ -1,6 +1,5 @@
 import type { ReactNode, Ref } from "react";
 import { X } from "../icons.js";
-import { cn } from "../lib/cn.js";
 import { invalidGuest } from "../lib/guest-list.js";
 import {
 	type CalendarFailure,
@@ -56,8 +55,6 @@ export interface CalendarEventSidebarProps {
 	failure?: CalendarFailure;
 	failureRef?: Ref<HTMLDivElement>;
 	titleRef?: Ref<HTMLInputElement>;
-	/** A phone shows the editor over the whole screen with thumb-sized controls. */
-	touch?: boolean;
 	/** The scope question or the discard confirm, over the form. */
 	children?: ReactNode;
 	/** Absent where the reader cannot change the guest list: an invitation from someone else. */
@@ -94,11 +91,9 @@ export function CalendarEventSidebar({
 	failure,
 	failureRef,
 	titleRef,
-	touch = false,
 	children,
 	guests,
 }: CalendarEventSidebarProps) {
-	const field = cn("w-full", touch && "h-11");
 	const showAs = [
 		{ value: "busy", label: "Busy" },
 		{ value: "free", label: "Free" },
@@ -123,7 +118,7 @@ export function CalendarEventSidebar({
 					size="icon"
 					aria-label="Close"
 					onClick={onCancel}
-					className={cn("text-muted-foreground", touch && "size-11")}
+					className="text-muted-foreground"
 				>
 					<X className="size-4" />
 				</Button>
@@ -137,23 +132,22 @@ export function CalendarEventSidebar({
 					onChange={(event) =>
 						onChange({ ...draft, title: event.target.value })
 					}
-					className={field}
+					className="w-full"
 				/>
-				<EventWhenField draft={draft} onChange={onChange} touch={touch} />
+				<EventWhenField draft={draft} onChange={onChange} />
 				<EventField label="Time zone">
 					<TimeZoneCombobox
 						aria-label="Time zone"
 						zones={timeZones}
 						value={timeZone}
 						onChange={onTimeZone}
-						className={field}
+						className="w-full"
 					/>
 				</EventField>
 				<EventField label="Repeat">
 					<EventRepeatField
 						draft={draft}
 						onChange={onChange}
-						touch={touch}
 						repeatEditable={repeatEditable}
 					/>
 				</EventField>
@@ -163,7 +157,6 @@ export function CalendarEventSidebar({
 						onChange={onChange}
 						calendars={calendars}
 						disabled={!calendarEditable}
-						touch={touch}
 					/>
 				</EventField>
 				<EventField label="Location">
@@ -174,7 +167,7 @@ export function CalendarEventSidebar({
 						onChange={(event) =>
 							onChange({ ...draft, location: event.target.value })
 						}
-						className={field}
+						className="w-full"
 					/>
 				</EventField>
 				<EventField label="Show as">
@@ -183,7 +176,7 @@ export function CalendarEventSidebar({
 						value={busy ? "busy" : "free"}
 						onValueChange={(next) => onBusy(next === "busy")}
 					>
-						<SelectTrigger aria-label="Show as" className={field}>
+						<SelectTrigger aria-label="Show as" className="w-full">
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
@@ -214,7 +207,6 @@ export function CalendarEventSidebar({
 							suggestions={guests.suggestions}
 							pending={guests.pending}
 							onQuery={guests.onQuery}
-							touch={touch}
 						/>
 					</EventField>
 				)}
@@ -226,7 +218,6 @@ export function CalendarEventSidebar({
 							value={guests.sender}
 							onChange={guests.onSender}
 							disabled={!guests.senderEditable}
-							touch={touch}
 						/>
 						<p className="mt-1 text-xs text-muted-foreground">
 							Default set in Settings, Calendars
@@ -245,19 +236,13 @@ export function CalendarEventSidebar({
 					<CalendarFailureBlock failure={failure} focusRef={failureRef} />
 				)}
 				<div className="flex justify-end gap-2">
-					<Button
-						variant="outline"
-						size="lg"
-						onClick={onCancel}
-						className={touch ? "h-11" : ""}
-					>
+					<Button variant="outline" size="lg" onClick={onCancel}>
 						Cancel
 					</Button>
 					<Button
 						size="lg"
 						type="submit"
 						disabled={saving || backwards || blocked}
-						className={touch ? "h-11" : ""}
 					>
 						{saving ? "Saving…" : saveLabel}
 					</Button>

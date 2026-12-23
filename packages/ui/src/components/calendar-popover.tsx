@@ -2,7 +2,6 @@ import {
 	type KeyboardEvent,
 	type PointerEvent,
 	type ReactNode,
-	type Ref,
 	useLayoutEffect,
 	useState,
 } from "react";
@@ -22,7 +21,6 @@ export interface CalendarPopoverProps {
 	}) => ReactNode;
 	/** Tab wraps inside the popover, which traps nothing else. */
 	wrapTab?: boolean;
-	panelRef?: Ref<HTMLDivElement>;
 	className?: string;
 }
 
@@ -46,7 +44,6 @@ export function CalendarPopover({
 	children,
 	header,
 	wrapTab = false,
-	panelRef,
 	className,
 }: CalendarPopoverProps) {
 	const [offset, setOffset] = useState({ key: anchorKey, x: 0, y: 0 });
@@ -107,7 +104,6 @@ export function CalendarPopover({
 			}}
 		>
 			<PopoverContent
-				ref={panelRef}
 				anchor={anchor ?? CORNER}
 				side={anchor ? "right" : "bottom"}
 				align={anchor ? "start" : "end"}

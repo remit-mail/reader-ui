@@ -1,8 +1,4 @@
-// Discovery for the root tooling's own suites, shared by the runner that
-// executes them (npm-scripts/test-parallel.mjs) and the guard that proves they
-// are reachable (npm-scripts/check-ci-coverage.mjs). One walk, two callers: a
-// suite the runner would miss is a suite the guard also reports, so the two can
-// never disagree about what CI covers.
+// Discovery for the root tooling's own suites, for npm-scripts/test-script-suites.mjs.
 import { readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 

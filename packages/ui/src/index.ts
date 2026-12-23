@@ -27,13 +27,11 @@ export {
 } from "./components/app-shell.js";
 export type {
 	Density,
-	MessageListKeyboard,
 	NavAccount,
 	NavLabel,
 	NavLinkComponent,
 	NavMailboxNote,
 	NavMailboxRole,
-	ThreadData,
 	ThreadMessageData,
 	ThreadRowData,
 	ThreadRowSpam,
@@ -232,7 +230,6 @@ export {
 } from "./components/message-list-state.js";
 export { MessageReportPanel } from "./components/message-report-panel.js";
 export {
-	ComfortableRow,
 	ComfortableRowBody,
 	ComfortableRowTextContent,
 	CompactRowBody,
@@ -281,7 +278,6 @@ export { ReadingBar, type ReadingDrawer } from "./components/reading-bar.js";
 export {
 	CollapsedMessage,
 	ExpandedMessage,
-	ReadingPane,
 } from "./components/reading-pane.js";
 export { RecurrenceScopePrompt } from "./components/recurrence-scope-prompt.js";
 export {
@@ -523,9 +519,8 @@ export {
 	DESKTOP_MIN_WIDTH,
 	TABLET_MIN_WIDTH,
 } from "./lib/layout-breakpoints.js";
-export { mergeProps } from "./lib/merge-props.js";
 export {
-	resolveAgainstOverlays,
+	overlayIsOpen,
 	useOverlayScope,
 } from "./lib/overlay-scope.js";
 export { isPlainClick } from "./lib/plain-click.js";
@@ -558,7 +553,6 @@ export {
 	securityToApi,
 } from "./lib/server-security.js";
 export { useListCursor } from "./lib/use-list-cursor.js";
-export { useListKeyboard } from "./lib/use-list-keyboard.js";
 export { useMatchMedia } from "./lib/use-match-media.js";
 export {
 	deriveIsMultiSelectMode,

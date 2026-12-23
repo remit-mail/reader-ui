@@ -2,7 +2,7 @@
  * MailListHeader — the header-only list-pane shell shared by every list view.
  *
  * Renders the title, unread count and search field, and the `<section>`
- * column shell with an optional pinned footer. It owns no filter surface:
+ * column shell. It owns no filter surface:
  * `MailViewChrome` slots a `FilterSheet` into the body.
  *
  * Search comes from `MailContext` (one source of truth, mirrored to the URL).
@@ -102,8 +102,6 @@ export interface MailListHeaderProps {
 	unreadCount: number | null;
 	/** The list body (filter sheet / sections / virtualized rows). */
 	children: ReactNode;
-	/** Pinned below the scrollable list (e.g. the keyboard hint bar). */
-	footer?: ReactNode;
 	/** Filter chrome for the phone search takeover. Omit to drop the filter row. */
 	searchFilter?: Omit<FilterSheetProps, "children">;
 	/**
@@ -116,8 +114,6 @@ export interface MailListHeaderProps {
 	searchLoading?: boolean;
 	searchFailure?: SearchFailure;
 	onSelectSearchResult?: (result: SearchResult) => void;
-	/** The results section heading. */
-	searchResultsLabel?: string;
 	/**
 	 * The body renders the committed search itself as a selectable list — the
 	 * mailbox route's `MessageList` and the unified inbox and Starred's own rows
@@ -223,14 +219,12 @@ export function MailListHeader({
 	title,
 	unreadCount,
 	children,
-	footer,
 	searchFilter,
 	shownSearch,
 	searchResults,
 	searchLoading,
 	searchFailure,
 	onSelectSearchResult,
-	searchResultsLabel = "Top matches",
 	searchResultsInBody = false,
 	loadMore,
 	spamOffer,
@@ -346,9 +340,9 @@ export function MailListHeader({
 	const sections = useMemo<SearchResultSection[]>(
 		() =>
 			hasQuery
-				? [{ id: "top", label: searchResultsLabel, results: topMatches }]
+				? [{ id: "top", label: "Top matches", results: topMatches }]
 				: [],
-		[hasQuery, searchResultsLabel, topMatches],
+		[hasQuery, topMatches],
 	);
 	const resultsFor =
 		shownSearch.answer === "kept" ? shownSearch.query : undefined;
@@ -588,7 +582,6 @@ export function MailListHeader({
 				<ListHeaderChromeContext.Provider value={chrome}>
 					<section className="relative flex h-full w-full flex-col">
 						<div className="min-h-0 flex-1">{children}</div>
-						{footer}
 					</section>
 				</ListHeaderChromeContext.Provider>
 			</SearchConversionContext.Provider>

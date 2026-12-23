@@ -8,18 +8,10 @@ import type { CalendarParseMethod } from "./calendar-types.js";
  * the reader is the one who has to decide how hard to check.
  */
 
-export const calendarParseLabel: Record<CalendarParseMethod, string> = {
+const calendarParseLabel: Record<CalendarParseMethod, string> = {
 	ics: "Attached invitation",
 	markup: "Structured markup",
 	pattern: "Read from the words",
-};
-
-export const calendarParseNote: Record<CalendarParseMethod, string> = {
-	ics: "A text/calendar part came with the mail. These are the sender's own fields, copied.",
-	markup:
-		"The mail carried a machine-readable booking block. The fields below are copied out of it.",
-	pattern:
-		"Nothing machine-readable came with this. The fields below are a reading of the prose, and a reading can be wrong.",
 };
 
 const icons: Record<CalendarParseMethod, typeof FileText> = {

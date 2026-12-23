@@ -6,13 +6,9 @@ import type { ThreadMessageData } from "./app-shell-types.js";
 import { CollapsedMessage } from "./reading-pane.js";
 
 const message: ThreadMessageData = {
-	id: "m-1",
 	fromName: "Jamie Chen",
 	fromEmail: "jamie@example.com",
-	toLabel: "Alex Rivera, you",
-	dateLabel: "Today, 09:11",
 	snippet: "Circulating the deck this afternoon.",
-	bodyHtml: "<p>body</p>",
 };
 
 describe("CollapsedMessage nested-button fix (#1232)", () => {
@@ -35,11 +31,5 @@ describe("CollapsedMessage nested-button fix (#1232)", () => {
 		assert.match(html, /tabindex="0"/);
 		assert.match(html, /aria-expanded="false"/);
 		assert.equal(html.match(/<button/g)?.length ?? 0, 1);
-	});
-
-	it("renders a static row (no onClick) with no button role and no tabindex", () => {
-		const html = renderToString(createElement(CollapsedMessage, { message }));
-		assert.doesNotMatch(html, /role="button"/);
-		assert.doesNotMatch(html, /tabindex=/);
 	});
 });

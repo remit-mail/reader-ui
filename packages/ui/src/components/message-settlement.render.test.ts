@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import type { ThreadRowData } from "./app-shell-types.js";
-import { ComfortableRow, CompactRow } from "./message-row.js";
+import { ComfortableRowBody, CompactRowBody } from "./message-row.js";
 import {
 	MessageSettlementNotice,
 	messageSettlementCopy,
@@ -22,14 +22,14 @@ const thread: ThreadRowData = {
 
 const row = (settlement?: RowSettlement) =>
 	renderToString(
-		createElement(ComfortableRow, {
+		createElement(ComfortableRowBody, {
 			thread: settlement ? { ...thread, settlement } : thread,
 		}),
 	);
 
 const compactRow = (settlement?: RowSettlement) =>
 	renderToString(
-		createElement(CompactRow, {
+		createElement(CompactRowBody, {
 			thread: settlement ? { ...thread, settlement } : thread,
 		}),
 	);
