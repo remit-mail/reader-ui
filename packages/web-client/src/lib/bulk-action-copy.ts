@@ -155,6 +155,9 @@ const busyPhrase: Record<BulkActionKind, (count: string) => string> = {
 	markRead: (count) => `Marking ${count} messages as read`,
 };
 
+/** `bulkRunBusyRefusal` without the folder's name, for a public report. */
+export const BULK_RUN_BUSY = "Another bulk action is still running.";
+
 /**
  * The commit that could not start, because the one still going owns the bar and
  * the Stop it would need. It names the run in flight and where it is, so the

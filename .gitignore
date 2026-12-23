@@ -10,5 +10,6 @@ coverage/
 .tmp/
 packages/web-client/src/routeTree.gen.ts
 packages/web-client/src/route-ids.gen.ts
+packages/web-client/src/api-paths.gen.ts
 test-results/
 playwright-report/

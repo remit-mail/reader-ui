@@ -23,6 +23,8 @@ export const setRouteSource = (source: () => string | undefined): void => {
 	leafRoute = source;
 };
 
+export const currentRoute = (): string | undefined => leafRoute();
+
 /**
  * Sends nothing where no route matches: the Worker accepts only route ids. A
  * host reporting an expiry after renewal passes the time the session lapsed.
