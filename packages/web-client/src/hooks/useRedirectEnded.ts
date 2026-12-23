@@ -10,8 +10,8 @@ export type RedirectEnd = "returned" | "stalled";
  */
 export const REDIRECT_STALL_MS = 20_000;
 
-export const REDIRECT_STALL_MESSAGE =
-	"Couldn't open Microsoft's sign-in page. Check your connection, and anything blocking redirects, then try again.";
+export const redirectStallMessage = (providerName: string): string =>
+	`Couldn't open ${providerName}'s sign-in page. Check your connection, and anything blocking redirects, then try again.`;
 
 /**
  * Run `onEnded` when the window that left for an external identity provider is

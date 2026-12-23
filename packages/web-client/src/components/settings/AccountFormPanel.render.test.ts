@@ -262,7 +262,7 @@ describe("AccountFormPanel — editing an account", () => {
 		const dom = mount({
 			account: makeAccount({ accountId: "acc-ms", authType: "oauthMicrosoft" }),
 		});
-		assert.match(dom.text(), /Microsoft OAuth \(XOAUTH2\)/);
+		assert.match(dom.text(), /Sign-in with Microsoft/);
 		assert.equal(dom.query("#account-password"), null);
 		assert.equal(dom.query("#imap-host"), null);
 	});

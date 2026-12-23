@@ -22,6 +22,7 @@ import type {
 	MessageCalendarSuggestionOperationsListMessageCalendarSuggestionsResponse,
 	MessageOperationsUpdateMessageFlagsData,
 	MessageOperationsUpdateMessageFlagsResponse,
+	OAuthOperationsOauthStartResponse,
 	OrganizeOperationsPreviewOrganizeResponse,
 	OutboxOperationsListOutboxMessagesResponse,
 	PeopleOperationsListPeopleErrors,
@@ -325,7 +326,9 @@ export const mailHandlers = (
 			options.config === "holds"
 				? pending()
 				: HttpResponse.json<RemitImapConfigDescriptionResponse>(
-						makeConfig(world.accounts),
+						makeConfig(world.accounts, {
+							signInProviders: world.signInProviders,
+						}),
 					),
 		),
 		http.patch(
@@ -372,6 +375,15 @@ export const mailHandlers = (
 		}),
 		http.delete(
 			`${API}/accounts/:accountId`,
+			() => new HttpResponse(null, { status: 204 }),
+		),
+		http.post(`${API}/accounts/oauth/:provider/start`, () =>
+			HttpResponse.json<OAuthOperationsOauthStartResponse>({
+				authorizationUrl: "#sign-in",
+			}),
+		),
+		http.delete(
+			`${API}/accounts/:accountId/sign-in`,
 			() => new HttpResponse(null, { status: 204 }),
 		),
 		http.get(`${API}/addresses/search`, ({ request }) => {

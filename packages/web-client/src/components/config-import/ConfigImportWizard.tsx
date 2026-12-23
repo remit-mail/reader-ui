@@ -19,7 +19,7 @@ import {
 	configOperationsGetConfigOptions,
 	configOperationsGetConfigQueryKey,
 	configOperationsImportConfigMutation,
-	microsoftOAuthOperationsMicrosoftOAuthStartMutation,
+	oAuthOperationsOauthStartMutation,
 	syncOperationsTriggerSyncMutation,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
@@ -32,7 +32,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import {
-	REDIRECT_STALL_MESSAGE,
+	redirectStallMessage,
 	useRedirectEnded,
 } from "../../hooks/useRedirectEnded";
 import { useReturnFromRedirect } from "../../hooks/useReturnFromRedirect";
@@ -51,11 +51,19 @@ import {
 } from "../../lib/config-import";
 import { invalidateSidebar } from "../../lib/sidebar";
 import {
+	MICROSOFT,
+	mailSignInOf,
+	providerOf,
+	signInProvidersOf,
+	signInTask,
+} from "../../lib/sign-in";
+import {
 	ConnectionTestStep,
 	CredentialsStep,
 	type ServerConfig,
 } from "../onboarding/credential-steps";
 import type { Flow } from "../onboarding/FlowStep";
+import { ProviderSignInStep } from "../sign-in/ProviderSignInStep";
 import {
 	type ChosenFile,
 	IMPORT_STEPS,
@@ -123,19 +131,18 @@ const asImportedAccount = (
 	failure: string | undefined,
 	verified: boolean,
 ): ImportedAccount => {
-	const connector =
-		account.authType === "oauthMicrosoft" ? "microsoft" : "imap";
+	const signIn = mailSignInOf(account);
 	const waiting =
 		!verified &&
-		(connector === "microsoft"
-			? account.connectionState === "reauth_required"
+		(signIn
+			? signIn.state === "Ended"
 			: account.connectionState === "credentials_missing");
 	return {
 		accountId: account.accountId,
 		address: account.email,
 		displayName: account.displayName?.trim() || account.email,
-		connector,
-		server: `${account.imapHost}:${account.imapPort}`,
+		provider: signIn?.name,
+		server: account.imapHost && `${account.imapHost}:${account.imapPort}`,
 		state: failure ? "failed" : waiting ? "needed" : "entered",
 		failure,
 	};
@@ -241,9 +248,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	// when the tenant secret is missing, which must reach the fatal page rather
 	// than a wizard banner, and a transport failure is soft already — which is
 	// the failure the reconnect screen's own error line renders.
-	const oauthStart = useMutation(
-		microsoftOAuthOperationsMicrosoftOAuthStartMutation(),
-	);
+	const oauthStart = useMutation(oAuthOperationsOauthStartMutation());
 
 	// Microsoft hands the finished sign-in back to whichever window the platform
 	// picks, which need not be this one. Every return to this window re-reads the
@@ -258,7 +263,8 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 
 	const markRedirectStarted = useRedirectEnded((end) => {
 		setReconnectingAccountId(null);
-		if (end === "stalled") setOverviewError(REDIRECT_STALL_MESSAGE);
+		if (end === "stalled")
+			setOverviewError(redirectStallMessage(MICROSOFT.name));
 	});
 
 	const handleChoose = useCallback((picked: File) => {
@@ -361,7 +367,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		(account: ImportedAccount) => {
 			setActiveAccountId(account.accountId);
 			setOverviewError(undefined);
-			if (account.connector === "microsoft") {
+			if (account.provider) {
 				setStep("account-oauth");
 				return;
 			}
@@ -425,7 +431,10 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		if (!activeAccount) return;
 		setReconnectingAccountId(activeAccount.accountId);
 		oauthStart.mutate(
-			{ body: { email: activeAccount.email } },
+			{
+				path: { provider: MICROSOFT.key },
+				body: { email: activeAccount.email },
+			},
 			{
 				onSuccess: (data) => {
 					markRedirectStarted();
@@ -647,6 +656,18 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 			if (!activeAccount) {
 				return <StepMissingAccount onBack={() => onDone("abandoned")} />;
 			}
+			if (activeAccount.signIn)
+				return (
+					<ProviderSignInStep
+						flow={flow}
+						task={signInTask(
+							providerOf(activeAccount.signIn, signInProvidersOf(config)),
+							activeAccount,
+						)}
+						onBack={backToAccounts}
+						onConnected={backToAccounts}
+					/>
+				);
 			return (
 				<StepAccountReconnectMicrosoft
 					flow={flow}

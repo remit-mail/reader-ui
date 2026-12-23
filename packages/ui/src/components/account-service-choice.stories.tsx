@@ -9,8 +9,8 @@ import {
 import { Button } from "./ui/button.js";
 
 /**
- * What an account syncs, asked once before the provider redirect so the
- * consent screen matches the pick (#1178).
+ * What an account is used for, asked once before the provider's page so that
+ * its consent matches the pick (#1178).
  */
 const meta: Meta<typeof AccountServiceChoice> = {
 	title: "Design System/Settings/AccountServiceChoice",
@@ -47,7 +47,6 @@ function LiveChoice({
 	return (
 		<div className="space-y-3">
 			<AccountServiceChoice
-				providerName="Microsoft"
 				offered={offered}
 				selected={selected}
 				onChange={setSelected}
@@ -58,9 +57,24 @@ function LiveChoice({
 	);
 }
 
-/** A provider that syncs both. Both on is the default a host arrives with. */
+/** A provider that has both. Both on is the default a host arrives with. */
 export const BothServices: Story = {
 	render: () => <LiveChoice initial={bothServices} />,
+};
+
+/** A service that does something else at this provider says so itself. */
+export const OwnNote: Story = {
+	args: {
+		offered: bothServices,
+		selected: bothServices,
+		onChange: () => {},
+		notes: { Calendar: "Remit doesn't show Microsoft events yet." },
+	},
+	play: async ({ canvasElement }) => {
+		await expect(
+			within(canvasElement).getByRole("checkbox", { name: "Calendar" }),
+		).toHaveAccessibleDescription("Remit doesn't show Microsoft events yet.");
+	},
 };
 
 /** Calendar only — the Outlook account kept for its calendar and nothing else. */
@@ -79,26 +93,26 @@ export const NeitherSelected: Story = {
 		await expect(canvas.queryByRole("alert")).toBeNull();
 		await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 		await expect(canvas.getByRole("alert")).toHaveTextContent(
-			"Pick at least one",
+			"Tick Mail, Calendar or both.",
 		);
 	},
 };
 
 /**
- * A provider that only syncs mail. The rows are absent, not a disabled row —
+ * A provider that only has mail. The rows are absent, not a disabled row —
  * the border below is the whole render.
  */
 export const MailOnlyProvider: Story = {
 	render: () => (
 		<>
 			<AccountServiceChoice
-				providerName="Microsoft"
 				offered={["Mail"]}
 				selected={["Mail"]}
 				onChange={() => {}}
 			/>
 			<p className="border-t border-border pt-2 text-xs text-faint">
-				Nothing above this line: an IMAP account syncs mail and is not asked.
+				Nothing above this line: a provider with only mail has nothing to
+				choose.
 			</p>
 		</>
 	),
@@ -114,7 +128,7 @@ export const MailOnlyProviderRefused: Story = {
 		const canvas = within(canvasElement);
 		await userEvent.click(canvas.getByRole("button", { name: "Continue" }));
 		await expect(canvas.getByRole("alert")).toHaveTextContent(
-			"Pick at least one",
+			"Tick Mail, Calendar or both.",
 		);
 	},
 };
