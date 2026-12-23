@@ -417,9 +417,7 @@ export function CollectionList({
 					selectedThreadId={selectedMessageId}
 					onSelectThread={openRow}
 					isDesktop={isDesktop}
-					selectionBar={
-						<ThreadListSelectionBar title={title} isLoading={isLoading} />
-					}
+					selectionBar={<ThreadListSelectionBar title={title} />}
 					listBody={isFirstSync ? <ListSyncing sync={sync} /> : listBody}
 				/>
 				<CollectionWizardHost rows={rows} verb={wizard.verb} />

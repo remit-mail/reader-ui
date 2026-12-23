@@ -502,7 +502,6 @@ export function ThreadListInteraction({
 interface ThreadListSelectionBarProps {
 	/** The view's own name, used until the enclosing header supplies one. */
 	title: string;
-	isLoading: boolean;
 	isDeleting?: boolean;
 }
 
@@ -518,7 +517,6 @@ interface ThreadListSelectionBarProps {
  */
 export function ThreadListSelectionBar({
 	title,
-	isLoading,
 	isDeleting,
 }: ThreadListSelectionBarProps) {
 	const chrome = useListHeaderChrome();
@@ -531,7 +529,6 @@ export function ThreadListSelectionBar({
 		toggleAllLoaded,
 		checkAgainSelection,
 	} = useThreadListSelection();
-	const awaitingRows = isLoading || chrome.searchResults !== null;
 
 	return (
 		<SelectionTopBar
@@ -545,16 +542,12 @@ export function ThreadListSelectionBar({
 			onMarkRead={() => startSelectionVerb("markRead")}
 			onCheckAgain={checkAgainSelection}
 			isBusy={isDeleting}
-			selectAll={
-				awaitingRows || orderedIds.length > 0
-					? {
-							checked: allSelected,
-							indeterminate: selectedCount > 0 && !allSelected,
-							disabled: awaitingRows,
-							onChange: toggleAllLoaded,
-						}
-					: undefined
-			}
+			selectAll={{
+				checked: allSelected,
+				indeterminate: selectedCount > 0 && !allSelected,
+				disabled: orderedIds.length === 0 || chrome.searchResults !== null,
+				onChange: toggleAllLoaded,
+			}}
 		/>
 	);
 }

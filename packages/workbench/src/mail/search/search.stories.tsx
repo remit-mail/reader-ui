@@ -242,6 +242,21 @@ export const TabletInboxLoading: Story = {
 	args: { url: "/mail/inbox" },
 };
 
+/** Nor does the field move when the answer is that nothing matches. */
+export const TabletNoMatches: Story = {
+	tags: ["!dev"],
+	args: { url: `/mail/${inbox}` },
+	globals: tablet,
+	play: async () => {
+		await openSearch();
+		const field = page().getByLabelText("Search mail");
+		const { left } = field.getBoundingClientRect();
+		await userEvent.type(field, "hedgehog");
+		await page().findByText("No messages match your search");
+		await expect(field.getBoundingClientRect().left).toBe(left);
+	},
+};
+
 export const NoMatches: Story = {
 	args: { url: "/mail/inbox?q=hedgehog" },
 	play: async () => {
