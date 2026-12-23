@@ -824,6 +824,8 @@ export interface RunStepProps {
 	 * of the retry that would fail identically (#522).
 	 */
 	failureReason?: string;
+	/** The call that failed may have worked, so the screen says that it isn't sure. */
+	unconfirmed?: boolean;
 	/** How many messages past this pass may still match. */
 	remaining?: number;
 	onRetry: () => void;
@@ -845,6 +847,7 @@ const runOutcomeOf = (props: RunStepProps): RunOutcome => ({
 	applied: props.applied,
 	failed: props.failedCount ?? props.failures.length,
 	failureReason: props.failureReason,
+	unconfirmed: props.unconfirmed,
 	remaining: props.remaining,
 });
 

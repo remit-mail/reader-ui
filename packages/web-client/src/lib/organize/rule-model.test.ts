@@ -28,7 +28,23 @@ describe("normalizeListId", () => {
 		assert.equal(normalizeListId(""), "");
 	});
 
-	it("only normalizes the ListId field, trimming the rest", () => {
+	it("keeps a domain as its bare host, and words with one space between", () => {
+		for (const value of [
+			"GitHub.com",
+			"@github.com",
+			"me@github.com",
+			"https://github.com/pulls",
+			".github.com.",
+		])
+			assert.equal(normalizeClauseValue("FromDomain", value), "github.com");
+		assert.equal(normalizeClauseValue("FromDomain", "@"), "");
+		assert.equal(
+			normalizeClauseValue("HasWords", " team \n lunch "),
+			"team lunch",
+		);
+	});
+
+	it("reads a ListId out of its brackets, and trims the rest", () => {
 		assert.equal(
 			normalizeClauseValue("ListId", "<List.Example.COM>"),
 			"list.example.com",
