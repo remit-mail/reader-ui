@@ -127,7 +127,6 @@ interface ComposeFormProps {
 	onClose: () => void;
 	/** Answers `undefined` when another message is open by then. */
 	closeRequestRef?: { current: (() => Promise<boolean | undefined>) | null };
-	onAccountChange?: (account: RemitImapAccountResponse) => void;
 	/**
 	 * How the surface takes its height. A window in its own pane fills that
 	 * pane; one opened as a block of the conversation grows with what is written
@@ -425,7 +424,6 @@ export const ComposeForm = ({
 	onDraftCreated,
 	onClose,
 	closeRequestRef,
-	onAccountChange,
 	layout = "fill",
 }: ComposeFormProps) => {
 	// Keep the whole composition session stable, including debounced autosaves.
@@ -1608,9 +1606,8 @@ export const ComposeForm = ({
 			setSelectedAccountId(acct.accountId);
 			setRefusedAccountId(undefined);
 			dismissRefusal();
-			onAccountChange?.(acct);
 		},
-		[onAccountChange, dismissRefusal],
+		[dismissRefusal],
 	);
 
 	return (
