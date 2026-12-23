@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { createDomHarness } from "../../test-support/dom";
 import { CheckAgainProvider, useCheckAgain } from "./CheckAgainProvider";
 
-it("requests placement and reports the response's moved count", async (t) => {
+it("moves the messages it checks and says nothing when all went well", async (t) => {
 	const dom = createDomHarness();
 	t.after(() => dom.close());
 	const requests: Request[] = [];
@@ -38,7 +38,6 @@ it("requests placement and reports the response's moved count", async (t) => {
 								mailboxId: "junk",
 								threadId: undefined,
 								subject: "Newsletter",
-								before: undefined,
 							},
 						],
 						{ panel: true },
@@ -51,7 +50,9 @@ it("requests placement and reports the response's moved count", async (t) => {
 		createElement(CheckAgainProvider, null, createElement(Trigger)),
 	);
 	dom.click(dom.byText("button", "Check again"));
-	await dom.waitFor(() => dom.text().includes("1 message moved."));
+	await dom.waitFor(() => requests.length === 1);
+	await dom.flush();
+	assert.equal(dom.text(), "Check again");
 	assert.equal(requests.length, 1);
 	const request = requests[0];
 	assert.ok(request);
@@ -63,5 +64,4 @@ it("requests placement and reports the response's moved count", async (t) => {
 		messageIds: ["message"],
 		move: true,
 	});
-	assert.doesNotMatch(dom.text(), /Nothing moved/);
 });

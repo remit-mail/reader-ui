@@ -14,7 +14,6 @@ import {
 import type { ConfigOperationsGetConfigResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
-import { useBulkRun } from "../components/mail/BulkRunProvider";
 import { useRoleAppointmentPrompt } from "../components/mail/RoleAppointmentPromptProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
@@ -38,15 +37,13 @@ interface UseEmptyTrashOptions {
 export interface EmptyTrashState {
 	emptyTrash: () => void;
 	isEmptying: boolean;
-	/** What the last finished run reported, straight from the service. */
-	deletedCount: number | undefined;
 	refusal: FolderRoleRefusal | undefined;
 	repair: () => void;
 }
 
 /**
- * What a report or a refusal is about. Both are facts about one account's
- * Trash as it resolved at the time, so neither may survive the mailbox or the
+ * What a refusal is about. It is a fact about one account's Trash as it
+ * resolved at the time, so it may not survive the mailbox or the
  * account changing under a pane that never remounts — nor a resolution
  * repaired elsewhere, which is the "or the resolution changes" the refusal
  * persists until.
@@ -61,7 +58,6 @@ const scopeOf = (
 
 interface EmptyTrashRun {
 	scope: string;
-	deletedCount?: number;
 	refusal?: FolderRoleRefusal;
 }
 
@@ -79,7 +75,6 @@ export const useEmptyTrash = ({
 	const { pushError } = useErrorBanners();
 	const { requestAppointment } = useRoleAppointmentPrompt();
 	const { trashByAccount } = useTrashByAccount();
-	const { startMailAction } = useBulkRun();
 
 	const trash = accountId ? trashByAccount.get(accountId) : undefined;
 	const scope = scopeOf(accountId, mailboxId, trash?.mailboxId, trash?.source);
@@ -113,15 +108,7 @@ export const useEmptyTrash = ({
 		...trashOperationsEmptyTrashMutation(),
 		onMutate: (): EmptyTrashContext => {
 			inFlight.current = scope;
-			startMailAction();
 			return { scope, listMailboxId: listMailboxIdNow() };
-		},
-		onSuccess: (data, _variables, context) => {
-			if (context.scope !== scope) return;
-			// The service's count, never a local tally. A second press re-marks the
-			// same rows and reports N again — that is what the folder still holds,
-			// and reporting 0 over an expunge is the failure #887 is about.
-			setRun({ scope, deletedCount: data.deletedCount });
 		},
 		onError: (error, _variables, context) => {
 			const refused = isFolderRoleRefusal(error);
@@ -178,7 +165,6 @@ export const useEmptyTrash = ({
 	return {
 		emptyTrash,
 		isEmptying: isPending && inFlight.current === scope,
-		deletedCount: current?.deletedCount,
 		refusal: current?.refusal,
 		repair,
 	};

@@ -12,7 +12,7 @@ import {
 	type RuleScope,
 } from "@remit/ui";
 import { CircleCheck, LoaderCircle } from "@remit/ui/icons";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCreateMailbox } from "../../hooks/useCreateMailbox";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useCreateLabel } from "../../hooks/useLabels";
@@ -180,17 +180,27 @@ export function FilterEditor({
 
 	const reapply = () => organizeJob.start(ruleToDraft(rule));
 
+	const { progress } = organizeJob;
+	const finished =
+		(update.isSuccess && !offerReapply) ||
+		(organizeJob.isDone &&
+			progress.state !== "Failed" &&
+			progress.failedCount === 0);
+	useEffect(() => {
+		if (finished) onClose();
+	}, [finished, onClose]);
+
 	if (organizeJob.isStarting || organizeJob.isRunning || organizeJob.isDone) {
 		return (
 			<ReapplyProgress
-				progress={organizeJob.progress}
-				isDone={organizeJob.isDone}
+				progress={progress}
+				isDone={organizeJob.isDone && !finished}
 				onClose={onClose}
 			/>
 		);
 	}
 
-	if (update.isPending) return <SavingState />;
+	if (update.isPending || finished) return <SavingState />;
 
 	if (update.isError) {
 		return (
@@ -203,7 +213,6 @@ export function FilterEditor({
 	}
 
 	if (update.isSuccess) {
-		if (!offerReapply) return <FilterUpdated onClose={onClose} />;
 		return (
 			<ReapplyOffer
 				preview={previewCountSummary(preview)}
@@ -254,18 +263,6 @@ function SavingState() {
 	);
 }
 
-function FilterUpdated({ onClose }: { onClose: () => void }) {
-	return (
-		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
-			<CircleCheck className="size-8 text-success" />
-			<p className="text-dense font-medium text-foreground">Filter updated</p>
-			<Button onClick={onClose} className="mt-2">
-				Done
-			</Button>
-		</div>
-	);
-}
-
 function ReapplyOffer({
 	preview,
 	blocked,
@@ -311,12 +308,10 @@ function ReapplyProgress({
 		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
 			{!isDone ? (
 				<LoaderCircle className="size-8 animate-spin text-link" />
-			) : failed ? (
-				<span className="text-dense font-semibold text-destructive">
-					Move failed
-				</span>
 			) : (
-				<CircleCheck className="size-8 text-success" />
+				<span className="text-dense font-semibold text-destructive">
+					{failed ? "Move failed" : "Some mail stayed put"}
+				</span>
 			)}
 
 			{!isDone && (
@@ -326,16 +321,10 @@ function ReapplyProgress({
 			)}
 
 			{isDone && !failed && (
-				<div className="text-dense text-foreground">
-					<p className="font-medium">Done</p>
-					<p className="mt-1 text-xs text-muted-foreground">
-						{progress.appliedCount} of {progress.matchedCount} moved
-						{progress.failedCount > 0
-							? ` · ${progress.failedCount} failed`
-							: ""}
-						.
-					</p>
-				</div>
+				<p className="text-xs text-muted-foreground">
+					{progress.appliedCount} of {progress.matchedCount} moved ·{" "}
+					{progress.failedCount} failed.
+				</p>
 			)}
 
 			{isDone && failed && (

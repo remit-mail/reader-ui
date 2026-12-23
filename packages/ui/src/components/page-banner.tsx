@@ -1,13 +1,14 @@
 import { ButtonLink } from "./button-link.js";
 import { type AlertSeverity, SeverityAlert } from "./failure-alert.js";
-import { Button } from "./ui/button.js";
 
 export type PageBannerSeverity = AlertSeverity;
 
 /** The caller's own way out of the banner. */
-export type PageBannerAction =
-	| { kind: "link"; label: string; href: string }
-	| { kind: "button"; label: string; onClick: () => void };
+export interface PageBannerAction {
+	kind: "link";
+	label: string;
+	href: string;
+}
 
 export interface PageBannerEntry {
 	id: string;
@@ -18,33 +19,21 @@ export interface PageBannerEntry {
 	/** A prefilled issue to file about an error. */
 	reportHref?: string;
 	onRetry?: () => void;
-	/** The person closed the banner, rather than trying again. */
-	onDismiss?: () => void;
 }
 
 export interface PageBannerProps {
 	/**
-	 * Oldest first. Errors show before warnings, and warnings before notes. Of one
-	 * severity the newest shows first.
+	 * Oldest first. Errors show before warnings. Of one severity the newest shows
+	 * first.
 	 */
 	entries: PageBannerEntry[];
 	onDismiss: (id: string) => void;
 }
 
 /** Most urgent first. */
-export const PAGE_BANNER_SEVERITIES: readonly PageBannerSeverity[] = [
-	"error",
-	"warning",
-	"info",
-];
+const SEVERITIES: readonly PageBannerSeverity[] = ["error", "warning"];
 
 function BannerAction({ action }: { action: PageBannerAction }) {
-	if (action.kind === "button")
-		return (
-			<Button size="sm" variant="secondary" onClick={action.onClick}>
-				{action.label}
-			</Button>
-		);
 	return (
 		<ButtonLink
 			size="sm"
@@ -60,7 +49,8 @@ function BannerAction({ action }: { action: PageBannerAction }) {
 }
 
 /**
- * The page-wide banner, in the flow above the page it belongs to. Banners never
+ * The page-wide banner, in the flow above the page it belongs to. It is for what
+ * went wrong: an action that worked shows in the page itself. Banners never
  * stack: one shows at a time and says how many wait behind it.
  *
  * It layers over an open sheet or panel, so a failure raised from one is seen.
@@ -68,7 +58,7 @@ function BannerAction({ action }: { action: PageBannerAction }) {
  * the negative margin tucks that padding under the banner.
  */
 export function PageBanner({ entries, onDismiss }: PageBannerProps) {
-	const [entry] = PAGE_BANNER_SEVERITIES.flatMap((kind) =>
+	const [entry] = SEVERITIES.flatMap((kind) =>
 		entries.filter(({ severity }) => severity === kind).reverse(),
 	);
 	if (!entry) return null;
@@ -94,10 +84,7 @@ export function PageBanner({ entries, onDismiss }: PageBannerProps) {
 				onRetry={retry}
 				retryLabel="Try again"
 				reportHref={severity === "error" ? reportHref : undefined}
-				onDismiss={() => {
-					dismiss();
-					entry.onDismiss?.();
-				}}
+				onDismiss={dismiss}
 			>
 				{action && <BannerAction action={action} />}
 			</SeverityAlert>

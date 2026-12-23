@@ -22,7 +22,7 @@ export interface PhoneBarProps {
 	action?: PrimaryAction;
 	/** Swiping up on the bar brings this up under the finger. */
 	drawer: PhoneBarDrawer;
-	/** One line that lies on top of the bar, such as Undo. */
+	/** One line that lies on top of the bar, such as the email it acts on. */
 	notice?: ReactNode;
 }
 

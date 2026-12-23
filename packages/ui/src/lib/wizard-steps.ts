@@ -404,9 +404,8 @@ export const stepBlockedReason = (
 };
 
 /**
- * Where the run step lands. Three of these never reach a job: a filter saved
- * with nothing to back-apply, a back-apply whose request never started, and a
- * create that failed outright.
+ * Where the run step lands. Two of these never reach a job: a back-apply whose
+ * request never started, and a create that failed outright.
  *
  * `backApplyFailed` and `runStopped` are two different endings and must not be
  * confused. A back-apply that failed was run by the server, which reports how
@@ -422,7 +421,6 @@ export type RunState =
 	| "backApplyStartFailed"
 	| "backApplyRestartFailed"
 	| "statusUnknown"
-	| "filterSaved"
 	| "runStopped"
 	| "commitFailed";
 
@@ -454,7 +452,7 @@ export interface RunCopy {
 	screenTitle: string;
 	title: string;
 	detail: string;
-	tone: "progress" | "success" | "warning" | "danger";
+	tone: "progress" | "warning" | "danger";
 	/** The pass over existing mail is under way or finished, so it has a bar. */
 	showProgress: boolean;
 	/** Leaves the wizard. Never absent — there is always a way out. */
@@ -542,20 +540,14 @@ export const runCopy = ({
 			retryLabel: "Check again",
 		};
 	}
+	// A run that covered everything closes the wizard. This one left mail alone that
+	// was not where the request expected it.
 	if (state === "backApplyComplete") {
-		// A delete leaves mail alone that was not where the request expected it.
-		const leftAlone = !standing && failed > 0;
 		return {
 			...shared,
-			title: standing ? "Rule saved and applied" : `${past} ${applied}`,
-			detail: standing
-				? `${applied} of ${matched} already in your mailbox ${done}. New mail follows the rule as it arrives.`
-				: `${
-						leftAlone
-							? `${applied} of ${matched} ${done}. Remit left the rest where they are.`
-							: `Every message the match reached was ${done}.`
-					} Your mail server is still catching up, so the list can lag behind.`,
-			tone: leftAlone ? "warning" : "success",
+			title: `${past} ${applied}`,
+			detail: `${applied} of ${matched} ${done}. Remit left the rest where they are. Your mail server is still catching up, so the list can lag behind.`,
+			tone: "warning",
 			dismissLabel: "Done",
 		};
 	}
@@ -610,16 +602,6 @@ export const runCopy = ({
 			tone: "warning",
 			dismissLabel: "Not now",
 			retryLabel: "Run it over existing mail",
-		};
-	}
-	if (state === "filterSaved") {
-		return {
-			...shared,
-			title: "Filter saved",
-			detail:
-				"There is no mail in your mailbox to apply it to yet. New mail follows it as it arrives. You can see it, and when it expires, under Settings › Filters.",
-			tone: "success",
-			dismissLabel: "Done",
 		};
 	}
 	// A stated reason is a failure the same commit cannot get past, so the way

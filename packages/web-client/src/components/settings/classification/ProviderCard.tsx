@@ -113,10 +113,9 @@ function TestOutcome({
 interface PresetFormProps {
 	preset: RemitImapClassificationPreset;
 	settings: RemitImapClassificationSettings;
-	onAnnounce: (text: string) => void;
 }
 
-function PresetForm({ preset, settings, onAnnounce }: PresetFormProps) {
+function PresetForm({ preset, settings }: PresetFormProps) {
 	const save = useSaveClassification();
 	const test = useTestClassification();
 	const [draft, setDraft] = useState<ProviderDraft>(() =>
@@ -177,7 +176,6 @@ function PresetForm({ preset, settings, onAnnounce }: PresetFormProps) {
 		setDraft((current) => ({ ...current, ...value }));
 		setTestResult((current) => (current?.state === "Passed" ? null : current));
 		setFieldError((current) => (current?.field === field ? null : current));
-		onAnnounce("");
 	};
 
 	const startReplace = () => {
@@ -216,7 +214,6 @@ function PresetForm({ preset, settings, onAnnounce }: PresetFormProps) {
 					setDraft((current) => ({ ...current, apiKey: "" }));
 					setReplacing(false);
 					setFieldError(null);
-					onAnnounce("Saved");
 					if (wasReplacing) focus("Replace");
 				},
 				onError: (error) => {
@@ -235,7 +232,6 @@ function PresetForm({ preset, settings, onAnnounce }: PresetFormProps) {
 		if (test.isPending) return;
 		setTestResult(null);
 		setFailure(null);
-		onAnnounce("");
 		test.mutate(
 			{
 				body: {
@@ -449,14 +445,9 @@ function PresetForm({ preset, settings, onAnnounce }: PresetFormProps) {
 export interface ProviderCardProps {
 	presets: RemitImapClassificationPreset[];
 	settings: RemitImapClassificationSettings;
-	onAnnounce: (text: string) => void;
 }
 
-export function ProviderCard({
-	presets,
-	settings,
-	onAnnounce,
-}: ProviderCardProps) {
+export function ProviderCard({ presets, settings }: ProviderCardProps) {
 	const [presetId, setPresetId] = useState(
 		() => draftFromSettings(settings).presetId,
 	);
@@ -562,7 +553,6 @@ export function ProviderCard({
 					key={`${preset.presetId}-${cleared}`}
 					preset={preset}
 					settings={settings}
-					onAnnounce={onAnnounce}
 				/>
 			)}
 		</section>
