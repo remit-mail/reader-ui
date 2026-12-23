@@ -174,7 +174,8 @@ const line =
 
 /** A right thumb scrolling back up: it starts sideways and ends downwards. */
 const arc =
-	(from: Point, [first, last]: readonly [number, number]): Path =>
+	(first: number, last: number) =>
+	(from: Point): Path =>
 	(part) => {
 		const [turn, start] = [first + (last - first) * part, first].map(
 			(degrees) => (degrees * Math.PI) / 180,
@@ -193,12 +194,12 @@ const fingerOn = async (page: Page) => {
 			type,
 			touchPoints: at ? [at] : [],
 		});
-	return async (path: Path, pressFor = 0) => {
+	return async (path: Path, pressFor = 0, every = 16) => {
 		await touch("touchStart", path(0));
 		await page.waitForTimeout(pressFor);
 		for (let step = 1; step <= 20; step++) {
 			await touch("touchMove", path(step / 20));
-			await page.waitForTimeout(16);
+			await page.waitForTimeout(every);
 		}
 		// Held still, so that it is no flick.
 		await page.waitForTimeout(100);
@@ -618,8 +619,8 @@ describe("the Storybook build published under a path prefix", () => {
 		};
 		// Answers how far the row was from its place when the finger let go.
 		const swipe = async (
-			by: number | readonly [number, number],
-			pressFor?: number,
+			by: number | ((from: Point) => Path),
+			...pace: [pressFor?: number, every?: number]
 		) => {
 			await row.waitFor();
 			const box = await row.boundingBox();
@@ -628,8 +629,8 @@ describe("the Storybook build published under a path prefix", () => {
 			const path =
 				typeof by === "number"
 					? line(from, { x: from.x + by, y: from.y })
-					: arc(from, by);
-			const letGo = await hold(path, pressFor);
+					: by(from);
+			const letGo = await hold(path, ...pace);
 			const moved = (await left()) - box.x;
 			await letGo();
 			return { moved, home: box.x };
@@ -705,16 +706,31 @@ describe("the Storybook build published under a path prefix", () => {
 			"unified-inbox",
 			"Q3 planning",
 		);
-		for (const degrees of [
+		for (const [first, last] of [
 			[235, 200],
 			[240, 205],
 		] as const) {
-			await swipeInVain(degrees);
-			assert.equal(await undo.count(), 0, `an arc from ${degrees[0]} degrees`);
+			await swipeInVain(arc(first, last));
+			assert.equal(await undo.count(), 0, `an arc from ${first} degrees`);
 		}
 		await row.tap();
 		await page.getByRole("heading", { name: "Q3 planning" }).waitFor();
 		await close();
+	});
+
+	it("moves a row, and ticks none, when a swipe starts slowly", async () => {
+		for (const story of ["unified-inbox", "folder"]) {
+			const { page, row, swipe, close } = await openList(story, "Q3 planning");
+			// About 1.2 seconds, and still under 36px after half a second.
+			await swipe(
+				(from) => (part) => ({ x: from.x - 200 * part ** 2, y: from.y }),
+				0,
+				60,
+			);
+			await page.getByText("Moved to Trash").waitFor();
+			await row.waitFor({ state: "detached" });
+			await close();
+		}
 	});
 
 	it("keeps a row in Trash in its place", async () => {

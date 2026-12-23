@@ -200,6 +200,23 @@ describe("useLongPress", () => {
 		assert.equal(fired, 0);
 	});
 
+	it("starts over while the finger is on its way, and fires once it rests", async () => {
+		let fired = 0;
+		const row = mount({ onLongPress: () => fired++ });
+
+		pointerDown(row);
+		await advance(THRESHOLD - 1);
+		pointerMove(row, 25, 12);
+		await advance(THRESHOLD - 1);
+		assert.equal(fired, 0, "a finger on its way ticked the row");
+		await advance(1);
+		assert.equal(fired, 1);
+
+		pointerMove(row, 40, 12);
+		await advance(THRESHOLD);
+		assert.equal(fired, 1, "one press fired twice");
+	});
+
 	it("does not fire while isDisabled", async () => {
 		let fired = 0;
 		const row = mount({ onLongPress: () => fired++, isDisabled: true });
