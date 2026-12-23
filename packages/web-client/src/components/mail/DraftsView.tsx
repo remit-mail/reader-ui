@@ -30,6 +30,11 @@ import {
 	ComfortableRowTextContent,
 	cn,
 	comfortableRowClass,
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
 	SenderAvatar,
 	type ThreadRowData,
 	type ThreadSection,
@@ -204,13 +209,17 @@ export function DraftsView({
 			{/* Scrollable body */}
 			<div className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
 				{isEmpty ? (
-					<div className="flex flex-col items-center justify-center h-full gap-2 text-center px-4">
-						<Inbox className="size-8 text-faint" />
-						<p className="text-dense font-medium text-foreground">No drafts</p>
-						<p className="text-xs text-faint">
-							Messages you start composing will appear here.
-						</p>
-					</div>
+					<Empty className="h-full">
+						<EmptyHeader>
+							<EmptyMedia variant="icon">
+								<Inbox />
+							</EmptyMedia>
+							<EmptyTitle>No drafts</EmptyTitle>
+							<EmptyDescription>
+								Messages you start composing will appear here.
+							</EmptyDescription>
+						</EmptyHeader>
+					</Empty>
 				) : (
 					sections.map((section) => (
 						<div key={section.id}>
