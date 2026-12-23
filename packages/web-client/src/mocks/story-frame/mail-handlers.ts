@@ -32,6 +32,7 @@ import type {
 	RemitImapCreateOutboxMessageInput,
 	RemitImapDescribeMessageResponse,
 	RemitImapOutboxMessageResponse,
+	RemitImapRefreshCalendarsResponse,
 	RemitImapRescanInput,
 	RemitImapRescanResult,
 	RemitImapSpamReportBulkResult,
@@ -70,6 +71,8 @@ export interface MailHandlerOptions {
 	subscribe?: "reads" | "refused" | "invalid" | "holds";
 	/** How long the address of a calendar takes to read, in milliseconds. */
 	subscribeTakes?: number;
+	/** What reading the subscribed calendars again finds: the same, or `feedEvents`. */
+	refresh?: "same" | "changed";
 	/** Deleted and moved mail stays gone from its folder. */
 	remembersMoves?: boolean;
 }
@@ -229,6 +232,19 @@ export const mailHandlers = (
 	const world = { ...seed, threads: seed.threads.map((row) => ({ ...row })) };
 	const addedCalendars: RemitImapCalendarResponse[] = [];
 	const addedEvents: RemitImapCalendarEventInstance[] = [];
+	let feedsReadAt = 0;
+	let feedsChanged = false;
+	const readFeeds = (requestedAt: number) => {
+		feedsReadAt = requestedAt;
+		if (options.refresh !== "changed" || feedsChanged) return;
+		feedsChanged = true;
+		for (const { calendarId, source } of world.calendars) {
+			if (source !== "Subscribed") continue;
+			addedEvents.push(
+				...world.feedEvents.map((event) => ({ ...event, calendarId })),
+			);
+		}
+	};
 	const byMessageId = new Map(world.threads.map((row) => [row.messageId, row]));
 	const inboxIds = new Set(
 		world.accounts.flatMap((account) =>
@@ -641,8 +657,27 @@ export const mailHandlers = (
 			return options.calendars === "fails"
 				? HttpResponse.error()
 				: HttpResponse.json<CalendarOperationsListCalendarsResponse>({
-						items: [...world.calendars, ...addedCalendars],
+						items: [...world.calendars, ...addedCalendars].map((calendar) =>
+							calendar.source === "Subscribed"
+								? {
+										...calendar,
+										subscriptionCheckedAt: Math.max(
+											calendar.subscriptionCheckedAt,
+											feedsReadAt,
+										),
+										syncSequence: calendar.syncSequence + Number(feedsChanged),
+									}
+								: calendar,
+						),
 					});
+		}),
+		http.post(`${API}/calendars/refresh`, () => {
+			const requestedAt = Date.now();
+			setTimeout(() => readFeeds(requestedAt), 500);
+			return HttpResponse.json<RemitImapRefreshCalendarsResponse>(
+				{ requestedAt },
+				{ status: 202 },
+			);
 		}),
 		http.post(`${API}/calendars`, async ({ request }) => {
 			if (options.subscribe === "holds") return pending();

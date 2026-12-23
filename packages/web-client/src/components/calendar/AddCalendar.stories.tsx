@@ -321,3 +321,18 @@ export const PhoneAdded: Story = {
 		await expect(await page().findByText("Swimming lesson")).toBeVisible();
 	},
 };
+
+/** Nobody presses anything: opening the calendar brings the change in. */
+export const FollowsChange: Story = {
+	name: "Follows a change in a subscribed calendar",
+	tags: ["!dev"],
+	parameters: api(some, { refresh: "changed" }),
+	play: async () => {
+		await expect(await page().findByText("Roadmap review")).toBeVisible();
+		await expect(page().queryByText("Swimming lesson")).toBeNull();
+		await expect(
+			await page().findByText("Swimming lesson", {}, { timeout: 5000 }),
+		).toBeVisible();
+		await expect(page().queryByRole("alert")).toBeNull();
+	},
+};

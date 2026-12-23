@@ -1,0 +1,192 @@
+/** When a subscribed calendar is read again, and how what it found gets on screen. */
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import type { RemitImapCalendarResponse } from "@remit/api-http-client/types.gen.ts";
+import { focusManager } from "@tanstack/react-query";
+import { act, createElement } from "react";
+import { createDomHarness, type DomHarness } from "../../test-support/dom";
+import { type HttpMock, mockFetch } from "../../test-support/http";
+import { type CalendarData, useCalendarData } from "../useCalendarData";
+import {
+	CALENDAR_READ_POLL_INTERVAL,
+	CALENDAR_REFRESH_INTERVAL,
+	useCalendarRefresh,
+} from "./useCalendarRefresh";
+
+const CLUB = "11111111-1111-4111-8111-111111111111";
+
+let harness: DomHarness;
+let http: HttpMock;
+let data: CalendarData | undefined;
+let club: Partial<RemitImapCalendarResponse>;
+let title: string;
+let answerEvents: () => Promise<void> | void;
+
+function Screen() {
+	useCalendarRefresh();
+	data = useCalendarData({
+		view: "week",
+		date: "2026-06-10",
+		calendarIds: [],
+		staysCurrent: true,
+	});
+	return null;
+}
+
+const asks = () => http.to("/calendars/refresh").length;
+const listings = () => http.to("/calendars").length;
+const weeks = () =>
+	http.to("/calendar-events").filter(({ url }) => url.includes("2026-06-08&"))
+		.length;
+const drawn = () => data?.events.map((event) => event.title);
+const pass = (ms: number) => act(async () => mock.timers.tick(ms));
+const settled = (what: string) =>
+	harness.waitFor(() => harness.queryClient.isFetching() === 0, what);
+
+const open = async () => {
+	harness.renderApp(createElement(Screen));
+	await harness.waitFor(() => listings() > 0, "the listing to be asked for");
+};
+
+beforeEach(() => {
+	mock.timers.enable({ apis: ["setInterval"] });
+	club = {
+		source: "Subscribed",
+		subscriptionEnabled: true,
+		subscriptionCheckedAt: 1,
+		syncSequence: 1,
+	};
+	title = "Training";
+	answerEvents = () => {};
+	http = mockFetch(async ({ path }) => {
+		if (path.endsWith("/calendars/refresh")) return { requestedAt: 100 };
+		if (path.endsWith("/calendars"))
+			return {
+				items: [
+					{
+						calendarId: CLUB,
+						displayName: "Club",
+						color: "Cal1",
+						componentSet: "VeventOnly",
+						timezone: "Europe/Amsterdam",
+						...club,
+					},
+				],
+			};
+		if (!path.endsWith("/calendar-events")) return { items: [] };
+		const items = [
+			{
+				calendarId: CLUB,
+				calendarObjectId: "obj-1",
+				recurrenceId: "",
+				summary: title,
+				start: "2026-06-10T10:00:00+02:00",
+				end: "2026-06-10T11:00:00+02:00",
+				allDay: false,
+				status: "Confirmed",
+				transparency: "Opaque",
+			},
+		];
+		await answerEvents();
+		return { items };
+	});
+	harness = createDomHarness();
+});
+
+afterEach(() => {
+	harness.close();
+	http.restore();
+	mock.timers.reset();
+	focusManager.setFocused(undefined);
+	data = undefined;
+});
+
+describe("a calendar somebody looks at", () => {
+	it("shows a change once the calendar was read, and then stops looking for it", async () => {
+		await open();
+		await settled("the calendar to open");
+		assert.equal(asks(), 1);
+		assert.deepEqual(drawn(), ["Training"]);
+
+		await pass(CALENDAR_READ_POLL_INTERVAL);
+		await settled("a look before it was read");
+		assert.equal(weeks(), 1, "nothing changed yet");
+
+		title = "Training, moved";
+		club = { ...club, subscriptionCheckedAt: 100, syncSequence: 2 };
+		await pass(CALENDAR_READ_POLL_INTERVAL);
+		await harness.waitFor(
+			() => drawn()?.[0] === "Training, moved",
+			"the change to show",
+		);
+
+		const looked = listings();
+		await pass(CALENDAR_READ_POLL_INTERVAL);
+		assert.equal(listings(), looked);
+	});
+
+	it("asks again while it is visible, and leaves its events when nothing changed", async () => {
+		club = { ...club, subscriptionCheckedAt: 100 };
+		await open();
+		await settled("the calendar to open");
+		await pass(CALENDAR_REFRESH_INTERVAL);
+		await settled("the second request");
+		assert.equal(asks(), 2);
+		assert.equal(weeks(), 1);
+	});
+
+	it("doesn't settle for a first answer from before the change", async () => {
+		let letGo = () => {};
+		answerEvents = () =>
+			new Promise((resolve) => {
+				letGo = resolve;
+			});
+		await open();
+		await harness.waitFor(() => asks() === 1, "the calendar to be read");
+		await harness.flush();
+		const answerLate = letGo;
+		answerEvents = () => {};
+		title = "Training, moved";
+		club = { ...club, subscriptionCheckedAt: 100, syncSequence: 2 };
+		await pass(CALENDAR_READ_POLL_INTERVAL);
+		await harness.waitFor(
+			() => drawn()?.[0] === "Training, moved",
+			"the change to show",
+		);
+		answerLate();
+		await harness.flush();
+		assert.deepEqual(drawn(), ["Training, moved"]);
+	});
+});
+
+describe("a calendar that needs no reading", () => {
+	it("asks for nothing while it is hidden, and at once when it is looked at", async () => {
+		focusManager.setFocused(false);
+		await open();
+		await settled("the calendar to open");
+		await pass(CALENDAR_REFRESH_INTERVAL);
+		assert.equal(asks(), 0, "opened out of sight");
+
+		await act(async () => focusManager.setFocused(true));
+		await settled("the first look");
+		assert.equal(asks(), 1);
+
+		await act(async () => focusManager.setFocused(false));
+		const looked = listings();
+		await pass(CALENDAR_REFRESH_INTERVAL);
+		assert.equal(asks(), 1);
+		assert.equal(listings(), looked, "nor does it wait for the read");
+	});
+
+	for (const [who, calendar] of Object.entries({
+		"without a subscription": { source: "UserCreated" },
+		"with a paused one": { source: "Subscribed", subscriptionEnabled: false },
+	} as const))
+		it(`asks for nothing for somebody ${who}`, async () => {
+			club = { syncSequence: 1, ...calendar };
+			await open();
+			await settled("the calendar to open");
+			await pass(CALENDAR_REFRESH_INTERVAL);
+			assert.equal(asks(), 0);
+		});
+});

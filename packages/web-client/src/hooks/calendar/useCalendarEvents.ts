@@ -28,8 +28,8 @@ import { type CalendarWindow, calendarWindow } from "./window";
  * Explicit rather than inherited, because prefetching is the whole point: a
  * warmed week that is already stale by the time the reader steps onto it is
  * fetched twice and the step waits anyway. A write here invalidates the windows
- * it touched, so this is about changes made elsewhere: a subscribed calendar's
- * feed, which the server reads again every 15 to 20 minutes.
+ * it touched, and a subscribed calendar that changed all of them, so this is
+ * about changes made on another device.
  */
 export const CALENDAR_WINDOW_STALE_TIME = 5 * 60_000;
 
