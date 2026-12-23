@@ -589,4 +589,46 @@ describe("ComposeAttachmentController", () => {
 		await attaching;
 		assert.equal(controller.blockingReason(), undefined);
 	});
+
+	it("removes a file from the draft it was on when another one is opened meanwhile", async () => {
+		const { transport } = createServer();
+		const keeps: [string, string[]][] = [];
+		transport.keep = async (draft, ids) => {
+			keeps.push([draft, ids]);
+		};
+		const saving = deferred<void>();
+		let open = "draft-1";
+		const controller = new ComposeAttachmentController({
+			transport: () => transport,
+			ensureDraft: async () => ({ outcome: "ready", outboxMessageId: open }),
+			openDraftSettled: () => {
+				const draft = open;
+				return () => saving.promise.then(() => draft);
+			},
+		});
+		const stored = (id: string) => ({
+			outboxAttachmentId: id,
+			outboxMessageId: open,
+			filename: `${id}.pdf`,
+			contentType: "application/pdf",
+			sizeBytes: 5,
+			contentId: `${id}@test`,
+			contentUrl: "",
+			state: "Stored" as const,
+		});
+		controller.load([stored("kept"), stored("dropped")]);
+		const removing = controller.remove("dropped");
+
+		open = "draft-2";
+		controller.reset();
+		controller.load([stored("other"), stored("another")]);
+		saving.resolve();
+		await removing;
+		await controller.remove("another");
+
+		assert.deepEqual(keeps, [
+			["draft-1", ["kept"]],
+			["draft-2", ["other"]],
+		]);
+	});
 });

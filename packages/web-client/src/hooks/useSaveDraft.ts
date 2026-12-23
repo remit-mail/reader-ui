@@ -67,6 +67,8 @@ export interface OpenDraft {
 	cancelScheduled: (() => void) | undefined;
 	/** The writes that were asked for and have no answer yet. */
 	unanswered: number;
+	/** Another draft is open in its composer now. */
+	isLeft: boolean;
 	/** Sent or discarded, so nothing is saved to it any more. */
 	isClosed: boolean;
 }
@@ -77,6 +79,7 @@ const newOpenDraft = (id: string | undefined): OpenDraft => ({
 	written: undefined,
 	cancelScheduled: undefined,
 	unanswered: 0,
+	isLeft: false,
 	isClosed: false,
 });
 
@@ -94,8 +97,9 @@ type Acknowledge = (draft: string) => void;
  * has the same path, and starts empty while the one before is still being saved.
  */
 const keptNewMessages = new Map<string, OpenDraft>();
-const isBeingSaved = (draft: OpenDraft | undefined): boolean =>
-	!!draft && (draft.unanswered > 0 || draft.cancelScheduled !== undefined);
+const isLeftWhileSaved = (draft: OpenDraft | undefined): boolean =>
+	!!draft?.isLeft &&
+	(draft.unanswered > 0 || draft.cancelScheduled !== undefined);
 
 interface Kept {
 	partitionKey: string;
@@ -154,7 +158,7 @@ export const takeUnsavedEdits = (
 	if (!partitionKey) return;
 	const store = sessionStore();
 	const key = unsavedKey(draft);
-	if (!draft && isBeingSaved(keptNewMessages.get(key))) return;
+	if (!draft && isLeftWhileSaved(keptNewMessages.get(key))) return;
 	const raw = store?.getItem(key);
 	if (!raw) return undefined;
 	const kept: Kept = JSON.parse(raw);
@@ -297,9 +301,11 @@ export const useSaveDraft = ({
 					draft.id === outboxMessageId &&
 					!draft.isClosed,
 			);
+			openDraftRef.current.isLeft = true;
 			const next = known ?? newOpenDraft(outboxMessageId);
 			// What is read from the server now can differ from what was written here.
 			next.written = undefined;
+			next.isLeft = false;
 			if (!known) draftsRef.current.push(next);
 			openDraftRef.current = next;
 			setSaveError(null);
@@ -333,8 +339,7 @@ export const useSaveDraft = ({
 			if (!draft.id) {
 				// The copy of a message that is still being saved stays, in case that
 				// save fails. This one is saved all the same.
-				const other = keptNewMessages.get(key);
-				if (other !== draft && isBeingSaved(other)) return;
+				if (isLeftWhileSaved(keptNewMessages.get(key))) return;
 				keptNewMessages.set(key, draft);
 			}
 			const {

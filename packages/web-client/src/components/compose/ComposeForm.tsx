@@ -209,6 +209,13 @@ const QUOTE_LOADING_MESSAGE = "Loading the message you're quoting.";
 const DRAFT_GONE_MESSAGE =
 	"This draft is no longer here. It was moved to another account, sent or deleted somewhere else. What you typed is still below, but it is not saved. Look in Drafts and Sent first. To go on with this text, copy it into a new message.";
 
+/** The composer says it itself, unless another draft is open by then. */
+const SENT_DRAFT_GONE = {
+	title: "Couldn't send message",
+	detail:
+		"That draft is no longer here, so nothing was sent. Look in Drafts and Sent first.",
+};
+
 /**
  * Why From can't be the account that was chosen. The server's own sentence goes
  * out only where it knows more than the draft shows.
@@ -1384,8 +1391,10 @@ export const ComposeForm = ({
 				const flushed = await saveImmediately(payload);
 
 				if (flushed.outcome === "failed") {
-					if (outboxMessageId && isNotFound(flushed.error) && isOpen(openDraft))
+					if (outboxMessageId && isNotFound(flushed.error)) {
+						if (!isOpen(openDraft)) pushError(SENT_DRAFT_GONE);
 						return;
+					}
 					pushError({
 						title: "Couldn't send message",
 						detail:
@@ -1411,7 +1420,8 @@ export const ComposeForm = ({
 					.catch((error: unknown) => {
 						if (isNotFound(error)) {
 							markDraftGone(messageId);
-							if (isOpen(openDraft)) return null;
+							if (!isOpen(openDraft)) pushError(SENT_DRAFT_GONE);
+							return null;
 						}
 						const reason = mailSyncOffReason(error);
 						if (reason) setMailOffRefusal({ accountId, reason });
