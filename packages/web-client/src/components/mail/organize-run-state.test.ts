@@ -180,6 +180,27 @@ describe("savedRuleRun", () => {
 		});
 	});
 
+	it("isn't sure about the rest when the job isn't, though the direct run was refused", () => {
+		const direct = {
+			...run("runStopped", 2, 0, 2),
+			refusal: "That folder is read only.",
+		};
+		for (const state of [
+			"backApplyStartFailed",
+			"backApplyRestartFailed",
+		] as const) {
+			const job = { ...run(state), unconfirmed: true };
+			const said: {
+				state: RunState;
+				unconfirmed?: boolean;
+				refusal?: string;
+			} = savedRuleRun<typeof direct | typeof job>(job, direct);
+			assert.equal(said.state, "runStopped");
+			assert.equal(said.unconfirmed, true);
+			assert.equal(said.refusal, undefined);
+		}
+	});
+
 	it("tells of ticked mail that was elsewhere, however the job went", () => {
 		const direct = run("backApplyComplete", 2, 1, 1);
 		for (const job of [
