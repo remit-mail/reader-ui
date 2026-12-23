@@ -1,8 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import {
-	CalendarParseBadge,
-	calendarParseNote,
-} from "./calendar-parse-badge.js";
+import { CalendarParseBadge } from "./calendar-parse-badge.js";
 import type { CalendarParseMethod } from "./calendar-types.js";
 
 /**
@@ -21,17 +18,12 @@ type Story = StoryObj<typeof CalendarParseBadge>;
 
 const methods: CalendarParseMethod[] = ["ics", "markup", "pattern"];
 
-/** The whole ladder at once, each with the note that belongs to it. */
+/** The whole ladder at once. */
 export const EveryRung: Story = {
 	render: () => (
-		<div className="flex max-w-md flex-col gap-3">
+		<div className="flex flex-col items-start gap-3">
 			{methods.map((method) => (
-				<div key={method} className="flex flex-col gap-1">
-					<CalendarParseBadge method={method} className="self-start" />
-					<p className="text-xs text-muted-foreground">
-						{calendarParseNote[method]}
-					</p>
-				</div>
+				<CalendarParseBadge key={method} method={method} />
 			))}
 		</div>
 	),

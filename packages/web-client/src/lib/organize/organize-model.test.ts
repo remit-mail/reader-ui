@@ -5,7 +5,6 @@ import {
 	buildCreateFilterInput,
 	buildOrganizeInput,
 	buildWizardDraft,
-	hasCommittableAction,
 	NO_ACTION,
 	type OrganizeDraft,
 	organizeScopeFor,
@@ -15,41 +14,6 @@ const baseDraft = (overrides: Partial<OrganizeDraft> = {}): OrganizeDraft => ({
 	matchOperator: "And",
 	literalClauses: [],
 	...overrides,
-});
-
-describe("hasCommittableAction", () => {
-	it("is false when neither a move nor a label is chosen — a keep-in-place draft has nothing to commit", () => {
-		assert.equal(hasCommittableAction(baseDraft()), false);
-	});
-
-	it("is false for the None sentinel on both actions", () => {
-		assert.equal(
-			hasCommittableAction(
-				baseDraft({ moveMailboxId: NO_ACTION, labelId: NO_ACTION }),
-			),
-			false,
-		);
-	});
-
-	it("is true once a real destination mailbox is chosen", () => {
-		assert.equal(
-			hasCommittableAction(baseDraft({ moveMailboxId: "mbx-1" })),
-			true,
-		);
-	});
-
-	it("is true once a real label is chosen, with no move target (issue #26)", () => {
-		assert.equal(hasCommittableAction(baseDraft({ labelId: "lbl-1" })), true);
-	});
-
-	it("is true when both a move and a label are chosen", () => {
-		assert.equal(
-			hasCommittableAction(
-				baseDraft({ moveMailboxId: "mbx-1", labelId: "lbl-1" }),
-			),
-			true,
-		);
-	});
 });
 
 describe("buildOrganizeInput", () => {

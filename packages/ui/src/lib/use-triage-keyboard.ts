@@ -6,20 +6,12 @@ import {
 	isEditableTarget,
 	type SequencePrefix,
 } from "./keymap-dispatch.js";
-import { overlayStack, resolveAgainstOverlays } from "./overlay-scope.js";
+import { overlayIsOpen } from "./overlay-scope.js";
 
 interface UseTriageKeyboardOptions {
 	handlers: TriageHandlers;
 	/** Disable the whole layer (e.g. a blocking modal owns the keyboard). */
 	enabled?: boolean;
-	/**
-	 * The element the layer listens on. Omitted, the layer is the page's and
-	 * takes the window — the app's. A layer belonging to one mounted surface
-	 * passes that surface's element, so several of them on a page (a Storybook
-	 * docs page carrying every list story) each answer only the keys pressed
-	 * inside their own; `null` until that element is up, and inert until then.
-	 */
-	target?: HTMLElement | null;
 	/**
 	 * Reset window (ms) for a pending `g …` sequence prefix. After this with no
 	 * second key, the prefix is dropped. ~1s per the spec.
@@ -37,9 +29,7 @@ interface UseTriageKeyboardOptions {
  * List navigation and selection route through here and nowhere else: the list
  * publishes its commands upward and its host wires them into the handler
  * table, so `keymap.ts` is the source of truth for both the displayed bindings
- * and the routed ones. Every surface that mounts a list — the app and the
- * Storybook prototype — drives it from here, so the interaction reviewed in
- * Storybook is the one users get. The list used to run a second window listener
+ * and the routed ones. The list used to run a second window listener
  * claiming the same keys, which is what made Enter unusable on every focused
  * button in the app (#43).
  *
@@ -53,9 +43,8 @@ interface UseTriageKeyboardOptions {
  * is a button — so the consumed flag is what keeps its keys its own.
  *
  * An open overlay pre-empts the whole layer. Every mounted modal, drawer and
- * menu declares itself through `overlay-scope`, and each action is resolved
- * against that stack before a handler runs, so no layer acts through a surface
- * the reader has on top of it.
+ * menu declares itself through `overlay-scope`, and the layer stands down while
+ * one is up, so it never acts through a surface the reader has on top of it.
  *
  * Per-action targeting (focused row vs selection) and the actual mutations live
  * in the handlers the caller passes in — this hook only dispatches.
@@ -63,7 +52,6 @@ interface UseTriageKeyboardOptions {
 export function useTriageKeyboard({
 	handlers,
 	enabled = true,
-	target,
 	sequenceTimeoutMs = 1000,
 }: UseTriageKeyboardOptions): void {
 	// Latest handlers without re-subscribing the listener every render.
@@ -97,12 +85,11 @@ export function useTriageKeyboard({
 				prefixRef.current,
 			);
 
-			// An overlay is the leaf of the shortcut tree: while one is on screen it
-			// answers what it serves — through `overlay-scope`'s own listener, which
+			// While an overlay is on screen it answers what it serves — through `overlay-scope`'s own listener, which
 			// has already run and swallowed the key — and contains the rest. The
 			// pending prefix is contained with it: a `g` pressed over a modal must
 			// not arm a sequence whose second key lands on the surface behind it.
-			if (overlayStack().length > 0) {
+			if (overlayIsOpen()) {
 				clearPrefixTimer();
 				prefixRef.current = null;
 				return;
@@ -122,10 +109,6 @@ export function useTriageKeyboard({
 
 			if (event.defaultPrevented) return;
 
-			// The same rule, per action: a contained key is left undefaulted, because
-			// it was never ours to consume.
-			if (resolveAgainstOverlays(result.action) !== null) return;
-
 			const handler = handlersRef.current[result.action];
 			if (!handler) return;
 
@@ -133,14 +116,11 @@ export function useTriageKeyboard({
 			handler();
 		};
 
-		const element: EventTarget | null = target === undefined ? window : target;
-		if (element === null) return;
-
-		element.addEventListener("keydown", onKeyDown as EventListener);
+		window.addEventListener("keydown", onKeyDown);
 		return () => {
-			element.removeEventListener("keydown", onKeyDown as EventListener);
+			window.removeEventListener("keydown", onKeyDown);
 			clearPrefixTimer();
 			prefixRef.current = null;
 		};
-	}, [enabled, sequenceTimeoutMs, target]);
+	}, [enabled, sequenceTimeoutMs]);
 }

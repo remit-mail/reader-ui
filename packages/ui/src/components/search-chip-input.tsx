@@ -9,7 +9,7 @@ import {
 import { Search, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { isEditableTarget } from "../lib/keymap-dispatch.js";
-import { resolveAgainstOverlays } from "../lib/overlay-scope.js";
+import { overlayIsOpen } from "../lib/overlay-scope.js";
 import {
 	type ChipFocusTarget,
 	focusAfterRemoval,
@@ -326,10 +326,9 @@ export const SearchChipInput = ({
 				return;
 			}
 			if (isEditableTarget(event.target)) return;
-			// The field is behind whatever is on top of it: an open overlay either
-			// answers the key or contains it, and focusing a field under a modal is
-			// neither (#959).
-			if (resolveAgainstOverlays("focusSearch")) return;
+			// The field is behind whatever is on top of it, and a field under a
+			// modal must not take the focus (#959).
+			if (overlayIsOpen()) return;
 			event.preventDefault();
 			inputRef.current?.focus();
 		};

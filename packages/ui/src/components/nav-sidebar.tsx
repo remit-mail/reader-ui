@@ -336,8 +336,6 @@ export function writeOpen(prefix: string, id: string, open: boolean): void {
 	}
 }
 
-export const NAV_FOLDER_OPEN_KEY = FOLDER_OPEN_KEY;
-
 function AccountNav({
 	account,
 	selectedNavId,

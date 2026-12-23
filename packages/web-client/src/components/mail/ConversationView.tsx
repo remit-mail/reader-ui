@@ -69,8 +69,7 @@ interface ConversationViewProps {
 	pastLast?: string;
 	/**
 	 * The message list is on screen beside this conversation, so it — not this
-	 * pane — owns j/k, the arrows and Enter (`shortcut-tree`: those sit at
-	 * `detail` only where no list is visible). Both used to act on the same
+	 * pane — owns j/k, the arrows and Enter. Both used to act on the same
 	 * press, moving two cursors at once (#723). Answering the conversation is
 	 * unaffected: r, R and f are the open thread's at every width.
 	 */

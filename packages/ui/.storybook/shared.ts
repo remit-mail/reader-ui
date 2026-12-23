@@ -1,14 +1,8 @@
 import { fileURLToPath, URL } from "node:url";
-import type { StoriesEntry } from "storybook/internal/types";
 import type { AliasOptions, InlineConfig, PluginOption } from "vite";
 
 const fromUi = (path: string): string =>
 	fileURLToPath(new URL(path, import.meta.url));
-
-export const uiStories: StoriesEntry = {
-	directory: fromUi("../src"),
-	files: "**/*.stories.@(ts|tsx)",
-};
 
 export const uiFramework = {
 	name: "@storybook/react-vite",

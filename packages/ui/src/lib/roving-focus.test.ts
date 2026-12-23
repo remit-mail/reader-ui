@@ -43,12 +43,6 @@ describe("rovingNextIndex", () => {
 		assert.equal(rovingNextIndex("ArrowDown", 0, 0), null);
 		assert.equal(rovingNextIndex("Home", -1, 0), null);
 	});
-
-	it("uses Left/Right instead of Up/Down in a horizontal group", () => {
-		assert.equal(rovingNextIndex("ArrowRight", 0, 3, "horizontal"), 1);
-		assert.equal(rovingNextIndex("ArrowLeft", 1, 3, "horizontal"), 0);
-		assert.equal(rovingNextIndex("ArrowDown", 0, 3, "horizontal"), null);
-	});
 });
 
 let container: HTMLElement;

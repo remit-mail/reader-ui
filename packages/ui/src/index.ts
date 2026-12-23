@@ -518,9 +518,8 @@ export {
 	DESKTOP_MEDIA_QUERY,
 	DESKTOP_MIN_WIDTH,
 } from "./lib/layout-breakpoints.js";
-export { mergeProps } from "./lib/merge-props.js";
 export {
-	resolveAgainstOverlays,
+	overlayIsOpen,
 	useOverlayScope,
 } from "./lib/overlay-scope.js";
 export { isPlainClick } from "./lib/plain-click.js";
