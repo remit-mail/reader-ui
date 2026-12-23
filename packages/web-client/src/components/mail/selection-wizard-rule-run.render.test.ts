@@ -128,8 +128,17 @@ it("waits for the mail outside the inbox after the rule's own job is done", asyn
 	await mounted.waitFor(() => requests.to("/messages/m0").length > 0);
 	await press("Save rule");
 	await mounted.waitFor(() => requests.to("/messages/move").length === 1);
-	await mounted.waitFor(() => requests.to("/organize/job").length > 0);
-	await mounted.wait(100);
+	await mounted.waitFor(() =>
+		mounted.queryClient
+			.getQueryCache()
+			.getAll()
+			.some(
+				({ state }) =>
+					(state.data as { state?: string } | undefined)?.state === "Complete",
+			),
+	);
+	await mounted.flush();
+	assert.match(mounted.text(), /Moving the mail already in your mailbox/);
 	assert.equal(finished, false, "closed while the move was still out");
 	answerMove({ successCount: 1, failureCount: 0 });
 	await mounted.waitFor(() => finished);

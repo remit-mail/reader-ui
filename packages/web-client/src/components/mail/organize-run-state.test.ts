@@ -6,9 +6,11 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { RunState } from "@remit/ui";
 import {
 	type OrganizeJobReading,
 	organizeRunState,
+	savedRuleRun,
 } from "./organize-run-state";
 
 const reading = (
@@ -119,5 +121,34 @@ describe("organizeRunState", () => {
 
 	it("has nothing to report before a commit", () => {
 		assert.equal(organizeRunState(reading()), "saving");
+	});
+});
+
+describe("savedRuleRun", () => {
+	const run = (state: RunState, matched = 0, applied = 0, failed = 0) => ({
+		state,
+		matched,
+		applied,
+		failed,
+	});
+
+	it("waits for both the job and the direct run", () => {
+		const running = run("backApplyRunning");
+		const stopped = run("runStopped", 2, 1, 1);
+		const failed = run("backApplyFailed", 5, 3, 2);
+		assert.equal(savedRuleRun(running, stopped), running);
+		assert.equal(savedRuleRun(failed, running), running);
+	});
+
+	it("reports the one that fell short, and both as one", () => {
+		const complete = run("backApplyComplete", 5, 5);
+		const stopped = run("runStopped", 2, 1, 1);
+		const failed = run("backApplyFailed", 5, 3, 2);
+		assert.equal(savedRuleRun(complete, stopped), stopped);
+		assert.equal(savedRuleRun(failed, run("backApplyComplete", 2, 2)), failed);
+		assert.deepEqual(
+			savedRuleRun(failed, stopped),
+			run("backApplyFailed", 7, 4, 3),
+		);
 	});
 });

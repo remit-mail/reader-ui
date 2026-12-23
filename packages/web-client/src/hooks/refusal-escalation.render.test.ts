@@ -240,7 +240,7 @@ describe("trying again after a failure", () => {
 		});
 	});
 
-	it("repeats the same move", async () => {
+	it("moves only what is still in the folder it came from", async () => {
 		await mount(responder("/messages/move", broken));
 		await act(async () => {
 			moveMessages?.(["msg-1"], ARCHIVE);
@@ -248,9 +248,21 @@ describe("trying again after a failure", () => {
 		await settle();
 		harness?.click(harness.byText("button", "Try again"));
 		await settle();
-		const [first, second] = http?.to("/messages/move") ?? [];
-		assert.ok(second);
-		assert.deepEqual(second.body, first?.body);
+		assert.deepEqual(http?.to("/messages/move")[1]?.body, {
+			messageIds: ["msg-1"],
+			destinationMailboxId: ARCHIVE,
+			expectedMailboxId: INBOX,
+		});
+	});
+
+	it("keeps a failed move of the same mail to each folder", async () => {
+		await mount(responder("/messages/move", broken));
+		await act(async () => {
+			moveMessages?.(["msg-1"], TRASH);
+			moveMessages?.(["msg-1"], ARCHIVE);
+		});
+		await settle();
+		assert.match(harness?.text() ?? "", /1 more after this one/);
 	});
 });
 

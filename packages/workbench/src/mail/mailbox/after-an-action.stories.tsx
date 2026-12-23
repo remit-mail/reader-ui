@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { delay, HttpResponse, http } from "msw";
 import { applyRequestHandlers } from "msw-storybook-addon";
-import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
 import { fullNav, mailWorld } from "@/mocks/story-frame/mail-world";
@@ -17,7 +17,10 @@ const meta = {
 	parameters: { layout: "fullscreen" },
 	// Built for each play, because it remembers what the last one moved.
 	beforeEach: () =>
-		applyRequestHandlers(mailHandlers(world, { remembersMoves: true })),
+		applyRequestHandlers([
+			...heldActions,
+			...mailHandlers(world, { remembersMoves: true }),
+		]),
 } satisfies Meta<typeof AppStory>;
 export default meta;
 
@@ -54,47 +57,36 @@ const bars = () => {
 		.map(top);
 };
 
-/** Every notice that comes up from now on, also one that goes again by itself. */
-const watchNotices = () => {
-	const said: string[] = [];
-	const watcher = new MutationObserver((changes) => {
-		for (const { addedNodes } of changes)
-			for (const node of addedNodes)
-				if (node instanceof Element) said.push(...noticesIn(node));
-	});
-	watcher.observe(document.body, { childList: true, subtree: true });
-	return { said, stop: () => watcher.disconnect() };
-};
+const placed = () => ({
+	rows: rows().map((row) => ({ id: row.dataset.messageId, top: top(row) })),
+	bars: bars(),
+});
+
+/** The move or delete the app waits on, until a play lets it through. */
+let held: (() => void) | undefined;
+let sidebarReads = 0;
+
+/** Both answer nothing, so the request goes on to the mail world's own handler. */
+const heldActions = [
+	http.post(
+		/\/api\/messages\/(move|delete)$/,
+		() =>
+			new Promise<void>((resolve) => {
+				held = resolve;
+			}),
+	),
+	http.get("*/api/sidebar", () => {
+		sidebarReads += 1;
+	}),
+];
 
 /** Acts on the second row, and holds the screen to what it was. */
 const closesOnlyTheGap = async (act: () => Promise<void>) => {
 	await page().findAllByText(/unread$/);
 	await waitFor(() => expect(rows().length).toBeGreaterThan(2));
-	const before = rows().map((row) => ({
-		id: row.dataset.messageId,
-		top: top(row),
-	}));
-	const barsBefore = bars();
+	const { rows: before, bars: barsBefore } = placed();
 	const [, gone, next] = before;
 	if (!gone || !next) throw new Error("the list is too short");
-
-	const sent = spyOn(window, "fetch");
-	const asked = () =>
-		sent.mock.calls.map(([request]) =>
-			request instanceof Request ? new URL(request.url).pathname : "",
-		);
-	const notices = watchNotices();
-	rows()[1]?.focus();
-	await act();
-	// The action is done once the counts are read again after its answer.
-	await waitFor(() => {
-		const action = asked().findIndex((path) =>
-			/\/messages\/(move|delete)$/.test(path),
-		);
-		expect(action).toBeGreaterThan(-1);
-		expect(asked().lastIndexOf("/api/sidebar")).toBeGreaterThan(action);
-	});
-	sent.mockRestore();
 
 	const expected = before
 		.filter(({ id }) => id !== gone.id)
@@ -102,14 +94,28 @@ const closesOnlyTheGap = async (act: () => Promise<void>) => {
 			id,
 			top: top > gone.top ? top - (next.top - gone.top) : top,
 		}));
-	await waitFor(() =>
-		expect(
-			rows().map((row) => ({ id: row.dataset.messageId, top: top(row) })),
-		).toEqual(expected),
-	);
-	await expect(bars()).toEqual(barsBefore);
-	notices.stop();
-	await expect([...notices.said, ...noticesIn(document.body)]).toEqual([]);
+	const onlyTheGapClosed = () =>
+		waitFor(() =>
+			expect({ ...placed(), notices: noticesIn(document.body) }).toEqual({
+				rows: expected,
+				bars: barsBefore,
+				notices: [],
+			}),
+		);
+
+	held = undefined;
+	rows()[1]?.focus();
+	await act();
+	const letThrough = await waitFor(() => {
+		if (!held) throw new Error("the app sent no move or delete");
+		return held;
+	});
+	await onlyTheGapClosed();
+	// The app reads its counts again once the answer is in.
+	const readsBefore = sidebarReads;
+	letThrough();
+	await waitFor(() => expect(sidebarReads).toBeGreaterThan(readsBefore));
+	await onlyTheGapClosed();
 };
 
 const open = async (index = 1) => {
@@ -159,11 +165,6 @@ export const OnDesktop: Story = {
 		await closesOnlyTheGap(() => moveOnDesktop("Receipts"));
 	},
 };
-
-const placed = () => ({
-	rows: rows().map((row) => ({ id: row.dataset.messageId, top: top(row) })),
-	bars: bars(),
-});
 
 /** Two deletes fail. The rows come back, and no error moves the page. */
 const errorsMoveNothing = async (trash: (index: number) => Promise<void>) => {

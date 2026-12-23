@@ -65,7 +65,12 @@ export function SeverityAlert({
 			<AlertTitle className="min-w-0 wrap-anywhere">{title}</AlertTitle>
 			{(error !== undefined || hasWayOut) && (
 				<AlertDescription className="min-w-0 wrap-anywhere">
-					{error !== undefined && <div>{formatErrorMessage(error)}</div>}
+					{error !== undefined && (
+						// A long reason scrolls, so the way out stays on the screen.
+						<div className="max-h-[30dvh] overflow-y-auto">
+							{formatErrorMessage(error)}
+						</div>
+					)}
 					{hasWayOut && (
 						<div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
 							{onRetry && (

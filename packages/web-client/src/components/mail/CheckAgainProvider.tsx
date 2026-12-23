@@ -129,11 +129,17 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 			const total = targets.length;
 			const failed: CheckAgainFailure[] = [];
 			let checked = 0;
+			let crash: { error: unknown; unchecked: CheckAgainTarget[] } | undefined;
 			if (showPanel) setPanel({ checked, total });
-			for (const batch of rescanBatches(targets)) {
+			const batches = rescanBatches(targets);
+			for (const [index, batch] of batches.entries()) {
 				if (stopRef.current) break;
 				setPendingIds(new Set(batch.targets.map((t) => t.messageId)));
-				const result = await sendBatch(batch);
+				const result = await sendBatch(batch).catch((error: unknown) => {
+					const unchecked = batches.slice(index).flatMap((b) => b.targets);
+					crash = { error, unchecked };
+				});
+				if (!result) break;
 				failed.push(...failuresOf(batch, result));
 				checked += batch.targets.length;
 				setFailures((current) => {
@@ -151,18 +157,33 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 			setPendingIds(new Set());
 			settle(targets);
 			setPanel(undefined);
-			if (failed.length === 0) return;
-			const retryable = failed
-				.filter((failure) => failure.retryable)
-				.map(({ target }) => target);
-			pushError({
-				...checkAgainFailureBanner(failed, total),
-				target: idsOf(failed.map(({ target }) => target)),
-				onRetry:
-					retryable.length > 0
-						? () => startRef.current?.(retryable, showPanel)
-						: undefined,
-			});
+			if (failed.length > 0) {
+				const retryable = failed
+					.filter((failure) => failure.retryable)
+					.map(({ target }) => target);
+				pushError({
+					...checkAgainFailureBanner(failed, total),
+					target: idsOf(failed.map(({ target }) => target)),
+					onRetry:
+						retryable.length > 0
+							? () => startRef.current?.(retryable, showPanel)
+							: undefined,
+				});
+			}
+			if (crash) {
+				const { error, unchecked } = crash;
+				pushError({
+					...buildMutationErrorBanner(
+						total === 1
+							? "Couldn't check this message again"
+							: `Couldn't check ${unchecked.length} of ${total} messages again`,
+						"The check didn't finish.",
+						error,
+					),
+					target: idsOf(unchecked),
+					onRetry: () => startRef.current?.(unchecked, showPanel),
+				});
+			}
 		},
 		[pushError, settle],
 	);
@@ -182,23 +203,9 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 			}
 			runningRef.current = true;
 			stopRef.current = false;
-			void run(targets, showPanel)
-				.catch((error) => {
-					setPendingIds(new Set());
-					setPanel(undefined);
-					pushError({
-						...buildMutationErrorBanner(
-							"Couldn't check again",
-							"The check didn't finish.",
-							error,
-						),
-						target: idsOf(targets),
-						onRetry: () => startRef.current?.(targets, showPanel),
-					});
-				})
-				.finally(() => {
-					runningRef.current = false;
-				});
+			void run(targets, showPanel).finally(() => {
+				runningRef.current = false;
+			});
 		},
 		[run, pushError],
 	);

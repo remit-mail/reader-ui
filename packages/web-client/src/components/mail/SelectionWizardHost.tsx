@@ -87,7 +87,7 @@ import type { WizardSelectionMessage } from "../../lib/wizard-selection";
 import { useWizardEntryValue, useWizardStep } from "../../routing";
 import { bulkRunReport } from "./bulk-run-state";
 import { useDeleteConfirm } from "./DeleteConfirmProvider";
-import { organizeRunState } from "./organize-run-state";
+import { organizeRunState, savedRuleRun } from "./organize-run-state";
 import {
 	retryIntent,
 	runIsInFlight,
@@ -901,9 +901,8 @@ function SelectionWizardSession({
 	}, [bulkRun, runProgress, rowsById]);
 
 	const createdFilter = createFilter.data;
-	// The direct action on ticked rows outside the inbox fell short. Its
-	// failures are reported over the job's progress: they are mail the user
-	// picked, and the job will never reach them.
+	// The direct action on ticked rows outside the inbox fell short. They are mail
+	// the user picked, and the job will never reach them.
 	const bulkFellShort =
 		bulkRun !== undefined &&
 		(bulkRun.failureReason !== undefined ||
@@ -915,12 +914,10 @@ function SelectionWizardSession({
 			if (createFilter.isError)
 				return { ...NOT_STARTED, state: "commitFailed" };
 			if (!createFilter.isSuccess) return NOT_STARTED;
-			if (bulkFellShort) return bulkSnapshot();
-			const job = jobSnapshot(true);
-			// The rows outside the inbox can still be on their way when the job is done.
-			return bulkRun && job.state === "backApplyComplete"
-				? bulkSnapshot()
-				: job;
+			return savedRuleRun(
+				jobSnapshot(true),
+				bulkRun ? bulkSnapshot() : undefined,
+			);
 		}
 		if (committedScope === "all-like-these" && widenedRunsAsJob(verb)) {
 			return jobSnapshot(false);
@@ -936,7 +933,12 @@ function SelectionWizardSession({
 	const retry = (): void => {
 		const ruleSaved =
 			committedScope === "standing" || committedScope === "temporary";
-		if (ruleSaved && bulkFellShort && bulkRun) {
+		if (
+			ruleSaved &&
+			bulkFellShort &&
+			bulkRun &&
+			run.state !== "statusUnknown"
+		) {
 			const failed = new Set(bulkRun.outcome?.failedIds ?? []);
 			void runBulk(
 				failed.size > 0
@@ -945,7 +947,7 @@ function SelectionWizardSession({
 						)
 					: bulkRun.sent,
 			);
-			return;
+			if (jobSnapshot(true).state === "backApplyComplete") return;
 		}
 		const intent = retryIntent({
 			runState: run.state,
