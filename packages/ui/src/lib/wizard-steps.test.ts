@@ -524,7 +524,6 @@ describe("runCopy", () => {
 			"backApplyStartFailed",
 			"backApplyRestartFailed",
 			"statusUnknown",
-			"filterSaved",
 			"runStopped",
 			"commitFailed",
 		];
@@ -550,6 +549,19 @@ describe("runCopy", () => {
 		assert.doesNotMatch(once.detail, /rule/);
 	});
 
+	it("offers another try when a pass failed without naming a message", () => {
+		const failed = runCopy({
+			state: "backApplyFailed",
+			verb: "move",
+			scope: "once",
+			matched: 12,
+			applied: 4,
+			failed: 0,
+		});
+		assert.equal(failed.detail, "4 moved before the run stopped.");
+		assert.equal(failed.retryLabel, "Try again");
+	});
+
 	it("separates a run that stopped from a pass the server rejected", () => {
 		// The bulk endpoints accept every id in a call that returns, so the only
 		// failure the chunked runner can observe is a call that threw or was
@@ -570,16 +582,11 @@ describe("runCopy", () => {
 		assert.match(outcome("backApplyFailed", "once").detail, /rejected/);
 	});
 
-	it("ends a one-off run on its own count and a saved rule on the rule", () => {
-		assert.equal(outcome("backApplyComplete", "once").title, "Moved 10");
-		assert.equal(
-			outcome("backApplyComplete", "standing").title,
-			"Rule saved and applied",
-		);
-		assert.match(
-			outcome("backApplyComplete", "standing").detail,
-			/New mail follows the rule as it arrives/,
-		);
+	it("says a run left mail alone that was not where it was expected", () => {
+		const { title, detail, tone } = outcome("backApplyComplete", "once");
+		assert.equal(title, "Moved 10");
+		assert.match(detail, /10 of 12 moved\. Remit left the rest/);
+		assert.equal(tone, "warning");
 	});
 
 	it("separates a back-apply that never started from one that failed", () => {
@@ -628,13 +635,6 @@ describe("runCopy", () => {
 		assert.equal(standing.retryLabel, "Check again");
 	});
 
-	it("says a filter saved with nothing to back-apply is still live", () => {
-		const saved = outcome("filterSaved", "standing");
-		assert.equal(saved.title, "Filter saved");
-		assert.match(saved.detail, /New mail follows it as it arrives/);
-		assert.equal(saved.retryLabel, undefined);
-	});
-
 	it("says nothing changed when the create itself failed", () => {
 		const failed = outcome("commitFailed", "standing");
 		assert.equal(failed.title, "Couldn't save the rule");
@@ -666,6 +666,21 @@ describe("runCopy", () => {
 		assert.equal(blocked.dismissLabel, "Close");
 		assert.equal(blocked.tone, "danger");
 		assert.match(blocked.title, /^Couldn't start/);
+	});
+
+	it("says why ticked mail in other folders was not sent, and retries only the pass", () => {
+		const failureReason = "A delete of 9 messages is still running.";
+		const copy = runCopy({
+			state: "backApplyFailed",
+			verb: "organize",
+			scope: "standing",
+			matched: 5,
+			applied: 3,
+			failed: 2,
+			failureReason,
+		});
+		assert.ok(copy.detail.endsWith(`was left alone. ${failureReason}`));
+		assert.equal(copy.retryLabel, "Retry 2");
 	});
 
 	it("shows progress only while a pass over existing mail is under way or finished", () => {
@@ -709,7 +724,6 @@ describe("runCopy", () => {
 			"backApplyComplete",
 			"backApplyFailed",
 			"backApplyStartFailed",
-			"filterSaved",
 		] as RunState[]) {
 			assert.equal(outcome(state, "standing").screenTitle, "Done", state);
 		}

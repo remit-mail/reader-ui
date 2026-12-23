@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
 	type BulkActionKind,
-	bulkActionCompletionText,
 	bulkActionFailureDetail,
 	bulkActionFailureTitle,
 	bulkActionProgressLabel,
@@ -25,23 +24,6 @@ describe("bulkActionProgressLabel", () => {
 		assert.equal(
 			bulkActionProgressLabel("markRead", 1200, 3412),
 			"Marking 1,200 of 3,412 as read…",
-		);
-	});
-});
-
-describe("bulkActionCompletionText", () => {
-	test("says what happened and that the server is still applying it", () => {
-		assert.equal(
-			bulkActionCompletionText("delete", 3412),
-			"3,412 moved to Trash. Your mail server is still catching up.",
-		);
-		assert.equal(
-			bulkActionCompletionText("move", 3412),
-			"3,412 moved. Your mail server is still catching up.",
-		);
-		assert.equal(
-			bulkActionCompletionText("markRead", 3412),
-			"3,412 marked as read. Your mail server is still catching up.",
 		);
 	});
 });
@@ -100,7 +82,6 @@ describe("a run that stopped short of its match", () => {
 describe("every action carries its own wording", () => {
 	test("no two actions share a sentence", () => {
 		const sentences: Array<(kind: BulkActionKind) => string> = [
-			(kind) => bulkActionCompletionText(kind, 5),
 			(kind) => bulkActionFailureTitle(kind, 0),
 			(kind) => bulkActionFailureTitle(kind, 5),
 			bulkActionFailureDetail,

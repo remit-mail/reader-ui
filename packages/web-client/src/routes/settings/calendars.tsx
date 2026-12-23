@@ -1,16 +1,16 @@
-import { SettingsShell, Skeleton } from "@remit/ui";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Skeleton } from "@remit/ui";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { CalendarLoadFailed } from "../../components/calendar/CalendarLoadFailed";
 import { CalendarCreateCard } from "../../components/settings/CalendarCreateCard";
 import { CalendarDefaultSenderCard } from "../../components/settings/CalendarDefaultSenderCard";
 import { CalendarSettingsPanel } from "../../components/settings/CalendarSettingsPanel";
 import { CalendarSubscribeCard } from "../../components/settings/CalendarSubscribeCard";
 import { CalendarSubscriptionStatus } from "../../components/settings/CalendarSubscriptionStatus";
+import { SettingsPage } from "../../components/settings/SettingsPage";
 import { useCalendarCollectionWrites } from "../../hooks/calendar/useCalendarCollectionWrites";
 import { useCalendarSubscriptions } from "../../hooks/calendar/useCalendarSubscriptions";
 import { useCalendars } from "../../hooks/calendar/useCalendars";
-import { useOpenSettingsSection } from "../../routing/sections";
-import { useSettingsNavItems } from "../settings";
 
 export const Route = createFileRoute("/settings/calendars")({
 	component: CalendarsSettings,
@@ -41,39 +41,44 @@ const calendarsHelp = (
 		</p>
 		<p>
 			Subscribing works the other way round: paste another calendar's iCal
-			address and its events show here, read-only, refreshed on a schedule.
+			address and its events show here, read-only.
 		</p>
 	</div>
 );
 
 function CalendarsSettings() {
-	const navigate = useNavigate();
-	const navItems = useSettingsNavItems();
-	const openSettingsSection = useOpenSettingsSection();
-	const [helpOpen, setHelpOpen] = useState(true);
-	const { calendars, collections, timeZoneByCalendarId, isLoading } =
-		useCalendars();
+	const {
+		calendars,
+		collections,
+		timeZoneByCalendarId,
+		isLoading,
+		isListed,
+		error,
+		retry,
+	} = useCalendars();
 	const subscriptions = useCalendarSubscriptions();
 	const { createCalendar, isWriting } = useCalendarCollectionWrites();
 	const [createProblem, setCreateProblem] = useState("");
 
 	return (
-		<SettingsShell
-			items={navItems}
+		<SettingsPage
 			activeId="calendars"
 			title="Calendars"
 			description="Add, rename and delete calendars, subscribe to a calendar feed, and share one with any client that can subscribe to a URL."
 			help={calendarsHelp}
-			helpOpen={helpOpen}
-			onToggleHelp={() => setHelpOpen((open) => !open)}
-			onSelect={openSettingsSection}
-			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			{isLoading ? (
 				<Skeleton
 					className="h-24"
 					aria-busy="true"
 					aria-label="Loading calendars"
+				/>
+			) : !isListed ? (
+				<CalendarLoadFailed
+					title="Couldn't load your calendars"
+					error={error}
+					onRetry={retry}
+					compact
 				/>
 			) : (
 				<div className="space-y-4">
@@ -130,6 +135,6 @@ function CalendarsSettings() {
 					/>
 				</div>
 			)}
-		</SettingsShell>
+		</SettingsPage>
 	);
 }

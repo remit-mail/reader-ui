@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { type ReactNode, useEffect, useState } from "react";
-import type { StepId } from "../lib/wizard-steps.js";
 import { type FolderTreeNode, FolderTreePicker } from "./folder-tree-picker.js";
-import { FolderStepBody, FooterNav, WizardScreen } from "./selection-wizard.js";
+import { FolderStepBody, FooterNav } from "./selection-wizard.js";
+import { Wizard } from "./shell/Wizard.js";
 
 const folders: FolderTreeNode[] = [
 	{ id: "mbx-inbox", label: "Inbox", path: "INBOX", isCurrent: true },
@@ -373,41 +373,40 @@ export const CreateFailedAfterTheListMoved: Story = {
 	},
 };
 
-const wizardSteps: StepId[] = ["match", "folder", "rule", "review"];
-
 function WizardFolderStep() {
 	const [selected, setSelected] = useState<string>();
 	const [known, setKnown] = useState(folders);
 	const chosen = known.find((folder) => folder.id === selected);
 	return (
-		<WizardScreen
-			title="Move to"
-			subtitle="Pick a destination"
-			steps={wizardSteps}
-			step="folder"
-			onBack={() => undefined}
-			onExit={() => undefined}
-			footer={
-				<FooterNav
-					onBack={() => undefined}
-					nextLabel="Continue"
-					onNext={() => undefined}
-					blockedReason={chosen ? undefined : "Pick a folder to move into."}
-				/>
-			}
-		>
-			<FolderStepBody
-				folders={known}
-				mailboxId={selected}
-				onSelect={setSelected}
-				onCreateFolder={(name, parentPath) =>
-					createFolder(name, parentPath).then((created) => {
-						setKnown((current) => [...current, created]);
-						return created;
-					})
+		<div className="flex h-dvh flex-col">
+			<Wizard
+				title="Move"
+				steps={[{ title: "Folder", description: "Pick a destination" }]}
+				activeStep={0}
+				onStepChange={() => undefined}
+				onExit={() => undefined}
+				actions={
+					<FooterNav
+						onBack={() => undefined}
+						nextLabel="Continue"
+						onNext={() => undefined}
+						blockedReason={chosen ? undefined : "Pick a folder to move into."}
+					/>
 				}
-			/>
-		</WizardScreen>
+			>
+				<FolderStepBody
+					folders={known}
+					mailboxId={selected}
+					onSelect={setSelected}
+					onCreateFolder={(name, parentPath) =>
+						createFolder(name, parentPath).then((created) => {
+							setKnown((current) => [...current, created]);
+							return created;
+						})
+					}
+				/>
+			</Wizard>
+		</div>
 	);
 }
 

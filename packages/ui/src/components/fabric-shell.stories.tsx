@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { expect, within } from "storybook/test";
 import { Archive, Calendar, Inbox, Mail, Pencil, Trash } from "../icons.js";
 import { RightPanel } from "./shell/RightPanel.js";
 import { Sheet } from "./shell/Sheet.js";
@@ -140,6 +141,66 @@ const WizardDemo = () => {
 	);
 };
 
+const longStepRows = Array.from(
+	{ length: 60 },
+	(_, index) => `Row ${index + 1} of a report nobody sized the box for`,
+);
+
+const LongStepDemo = () => (
+	<div className="flex h-dvh flex-col">
+		<Wizard
+			title="Import settings"
+			steps={[
+				{ title: "File", description: "Pick the file to import." },
+				{
+					title: "Review",
+					description: "A step that runs well past the bottom of the screen.",
+				},
+				{
+					title: "Folders",
+					description: "Folders the mail server still has to make.",
+					blockedReason: "Finish step 2 first.",
+				},
+			]}
+			activeStep={1}
+			onStepChange={() => {}}
+			actions={
+				<>
+					<Button variant="secondary">Choose another file</Button>
+					<Button>Import 60 changes</Button>
+				</>
+			}
+		>
+			<ul className="divide-y divide-border">
+				{longStepRows.map((row) => (
+					<li key={row} className="py-2 text-sm">
+						{row}
+					</li>
+				))}
+			</ul>
+		</Wizard>
+	</div>
+);
+
+/** The rows scroll; the step's own buttons stay on a 1512×827 laptop (#1021). */
+export const WizardLongStep: Story = {
+	globals: { viewport: { value: "laptopShort" } },
+	render: () => <LongStepDemo />,
+	play: async ({ canvasElement }) => {
+		const button = within(canvasElement).getByRole("button", {
+			name: "Import 60 changes",
+		});
+		await expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+			window.innerHeight,
+		);
+	},
+};
+/** The same step on a phone with the address bar and system nav showing. */
+export const WizardLongStepPhone: Story = {
+	...WizardLongStep,
+	globals: { viewport: { value: "mobileShort" } },
+};
+
 export const WizardFlow: Story = { render: () => <WizardDemo /> };
 export const WizardFlowPhone: Story = { ...phone, ...WizardFlow };
 
@@ -180,8 +241,8 @@ const GesturesDemo = () => {
 							Swipe or hold this row
 						</button>
 					</SwipeableRow>
-					<div className="overflow-hidden">
-						<div ref={moves} {...bind()} className="rounded-md bg-card p-8">
+					<div {...bind()} className="overflow-hidden">
+						<div ref={moves} className="rounded-md bg-card p-8">
 							Message {message}. Swipe to the next one
 						</div>
 					</div>

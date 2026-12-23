@@ -133,6 +133,8 @@ interface MountOptions {
 	gatePatch?: boolean;
 	/** Refuse every PATCH, so the write compose makes before sending fails. */
 	failPatch?: boolean;
+	/** Hold the answer to the send until `answerSend`, and refuse it if asked. */
+	gateSend?: "sends" | "refuses";
 }
 
 // Opening compose closes whatever the reading pane had open, so the provider
@@ -154,11 +156,18 @@ const testRouter = (): AnyRouter =>
 
 const mount = async (
 	options: MountOptions = {},
-): Promise<{ releasePatch: () => void }> => {
+): Promise<{ releasePatch: () => void; answerSend: () => void }> => {
 	let release = (): void => {};
 	const patchGate = options.gatePatch
 		? new Promise<void>((resolve) => {
 				release = resolve;
+			})
+		: Promise.resolve();
+
+	let answerSend = (): void => {};
+	const sendGate = options.gateSend
+		? new Promise<void>((resolve) => {
+				answerSend = resolve;
 			})
 		: Promise.resolve();
 
@@ -173,6 +182,8 @@ const mount = async (
 		}
 
 		if (call.path.endsWith("/send")) {
+			await sendGate;
+			if (options.gateSend === "refuses") return httpError(409, "Not now.");
 			if (status !== "draft") {
 				return httpError(409, `This message is already ${status}.`);
 			}
@@ -204,7 +215,7 @@ const mount = async (
 	await harness.flush();
 	await harness.wait(50);
 
-	return { releasePatch: release };
+	return { releasePatch: release, answerSend };
 };
 
 const subjectField = (): HTMLElement => {
@@ -290,7 +301,33 @@ describe("compose and the outbox entry it is sending (#604, #674)", () => {
 		assert.equal(callsTo("/send").length, 0, "the older copy stayed put");
 		assert.equal(closed, 0, "compose stayed open");
 		assert.match(harness?.text() ?? "", /Couldn't send message/);
+
+		await harness?.wait(2 * AUTOSAVE_DEBOUNCE_MS + 200);
+		assert.equal(patchCount(), 2, "what was not saved is tried once more");
 	});
+
+	for (const { gateSend, saved } of [
+		{ gateSend: "refuses", saved: ["Re: Lunch at noon"] },
+		{ gateSend: "sends", saved: [] },
+	] as const) {
+		it(`${saved.length > 0 ? "saves" : "does not write"} an edit made during a send that the server ${gateSend}`, async () => {
+			const { answerSend } = await mount({ gateSend });
+			harness?.click(sendButton());
+			await harness?.waitFor(
+				() => callsTo("/send").length === 1,
+				"the send is under way",
+			);
+
+			harness?.type(subjectField(), "Re: Lunch at noon");
+			answerSend();
+			await harness?.wait(AUTOSAVE_DEBOUNCE_MS + 200);
+
+			assert.deepEqual(
+				patches().map((call) => call.body?.subject),
+				saved,
+			);
+		});
+	}
 
 	it("dispatches once when Send is pressed twice over the write", async () => {
 		const { releasePatch } = await mount({

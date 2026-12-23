@@ -16,11 +16,10 @@
  * The field offers what the search API can be told: token names for a bare word,
  * that token's values once its name is committed.
  *
- * An active query owns the pane. The filter chrome is not rendered while one is
- * present — the two narrow the same list by the same intent and would sit in the
- * same place — and its place is taken by `MakeFilterAction`, which the pane mounts
- * itself so it is there for every search on every view, whichever body is showing
- * the results.
+ * An active query owns the pane. `MakeFilterAction` takes the filter chrome's
+ * place, and the pane mounts it itself so it is there for every search on every
+ * view, whichever body is showing the results. A filter that is on still limits
+ * the search, so `FilterSummary` stands above it.
  *
  * Results render as one section; an empty section drops out kit-side.
  *
@@ -32,6 +31,7 @@
 import {
 	Button,
 	type FilterSheetProps,
+	FilterSummary,
 	FilterToggle,
 	isConvertible,
 	MakeFilterAction,
@@ -39,6 +39,7 @@ import {
 	makeFilterBlockedCopy,
 	SearchBar,
 	type SearchCaretRequest,
+	type SearchFailure,
 	type SearchFieldSuggest,
 	type SearchResult,
 	type SearchResultSection,
@@ -106,6 +107,7 @@ export interface MailListHeaderProps {
 	/** Literal/instant results — the "Top matches" section. */
 	searchResults?: SearchResult[];
 	searchLoading?: boolean;
+	searchFailure?: SearchFailure;
 	onSelectSearchResult?: (result: SearchResult) => void;
 	/** The results section heading. */
 	searchResultsLabel?: string;
@@ -205,6 +207,7 @@ export function MailListHeader({
 	searchFilter,
 	searchResults,
 	searchLoading,
+	searchFailure,
 	onSelectSearchResult,
 	searchResultsLabel = "Top matches",
 	searchResultsInBody = false,
@@ -218,9 +221,9 @@ export function MailListHeader({
 		searchQuery,
 		searchInput,
 		onSearchChange,
-		onSearchClear,
 		searchOpen,
 		onCloseSearch,
+		onLeaveSearch,
 	} = useMailContext();
 	const tokenContext = useSearchTokenContext();
 	const scopeSearchToMailbox = useScopeSearchToMailbox();
@@ -245,12 +248,7 @@ export function MailListHeader({
 	const [caretRequest, setCaretRequest] = useState<
 		SearchCaretRequest | undefined
 	>(undefined);
-	const pressedCaret = searchOpen ? searchOpen.caret : undefined;
-	const [seenPress, setSeenPress] = useState<SearchCaretRequest>();
-	if (seenPress !== pressedCaret) {
-		setSeenPress(pressedCaret);
-		if (pressedCaret) setCaretRequest(pressedCaret);
-	}
+	const caret = (searchOpen ? searchOpen.caret : undefined) ?? caretRequest;
 	const suggestions = useSearchSuggestions({
 		query: searchInput,
 		cursor: caretPosition,
@@ -268,7 +266,10 @@ export function MailListHeader({
 				suggestion,
 			);
 			onSearchChange(applied.query);
-			setCaretRequest({ cursor: applied.cursor });
+			setCaretRequest({
+				cursor: applied.cursor,
+				onHandled: () => setCaretRequest(undefined),
+			});
 		},
 		[searchInput, caretPosition, onSearchChange],
 	);
@@ -280,21 +281,17 @@ export function MailListHeader({
 			onPick: applySuggestion,
 			onCaretChange: setCaretPosition,
 			onFocusChange: setFieldFocused,
-			...(caretRequest ? { caret: caretRequest } : {}),
+			...(caret ? { caret } : {}),
 		}),
-		[suggestions, applySuggestion, caretRequest],
+		[suggestions, applySuggestion, caret],
 	);
-	const closeSearch = useCallback(() => {
-		onSearchClear();
-		onCloseSearch();
-	}, [onSearchClear, onCloseSearch]);
 	const headerSearch = useMemo<HeaderSearchState>(
 		() => ({
 			suggest: searchSuggest,
 			submitOnEnter: tier === "phone",
-			onClose: closeSearch,
+			onClose: onLeaveSearch,
 		}),
-		[searchSuggest, tier, closeSearch],
+		[searchSuggest, tier, onLeaveSearch],
 	);
 	const hasQuery = searchInput.trim().length > 0;
 	// Filter tokens (`from:`, `has:attachment`, `account:`, …) parsed live from
@@ -329,8 +326,11 @@ export function MailListHeader({
 				: [],
 		[hasQuery, searchResultsLabel, topMatches],
 	);
-	// Skeleton only while nothing is in yet.
-	const resultsLoading = topMatches.length === 0 && searchLoading === true;
+	// Skeleton only while nothing is in yet. Until the query commits, the rows are
+	// the list without a search, and those are no matches.
+	const resultsLoading =
+		searchQuery.trim() === "" ||
+		(topMatches.length === 0 && searchLoading === true);
 
 	// The mailbox's appointed role is what lets a search scoped to Spam show its
 	// rows rather than drop them.
@@ -493,7 +493,12 @@ export function MailListHeader({
 		() => ({
 			title,
 			searchResults: resultsPane,
-			makeFilterSlot: makeFilterAction,
+			idleSlot: (
+				<>
+					<FilterSummary />
+					{makeFilterAction}
+				</>
+			),
 			titleMeta: (
 				<>
 					{unreadCount === null ? null : (
@@ -530,14 +535,15 @@ export function MailListHeader({
 						<MobileSearchView
 							value={searchInput}
 							onChange={onSearchChange}
-							onClear={onSearchClear}
-							onCancel={closeSearch}
+							onClear={() => onSearchChange("")}
+							onCancel={onLeaveSearch}
 							filter={searchFilter}
 							recentSearches={recentSearches}
 							onPickRecent={onSearchChange}
 							makeFilter={makeFilter}
 							sections={sections}
 							loading={resultsLoading}
+							failure={searchFailure}
 							onSelectResult={handleSelectResult}
 							tokens={tokenChips}
 							scope={resultsScope}

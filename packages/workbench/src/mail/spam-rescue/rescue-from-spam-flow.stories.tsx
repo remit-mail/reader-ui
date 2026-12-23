@@ -27,7 +27,7 @@ const CANDIDATES: RescueCandidate[] = [
 	{
 		id: "c1",
 		senderName: "Anna de Vries",
-		senderAddress: "anna@studio-noord.nl",
+		senderAddress: "anna@studio.example",
 		subject: "Re: invoice for the September shoot",
 		snippet: "Thanks for the quick turnaround — final files attached.",
 		trustReason: "We can verify this sender",
@@ -37,7 +37,7 @@ const CANDIDATES: RescueCandidate[] = [
 	{
 		id: "c2",
 		senderName: "Mum",
-		senderAddress: "mum@gmail.com",
+		senderAddress: "mum@family.example",
 		subject: "dinner sunday?",
 		snippet: "Let me know if you and the kids are coming over this weekend.",
 		trustReason: "We can verify this sender",
@@ -47,7 +47,7 @@ const CANDIDATES: RescueCandidate[] = [
 	{
 		id: "c3",
 		senderName: "Huisarts Centrum Oost",
-		senderAddress: "no-reply@hcoost.nl",
+		senderAddress: "no-reply@clinic.example",
 		subject: "Afspraakbevestiging — 3 juli 09:20",
 		snippet: "This confirms your appointment. Reply STOP to cancel.",
 		trustReason: "We can verify this sender",
@@ -83,7 +83,7 @@ function Demo() {
 				candidates={CANDIDATES}
 				defaultDestinationId="inbox"
 				availableFolders={FOLDERS}
-				onConfirmMove={() => {}}
+				onConfirmMove={() => setOpen(false)}
 				onCancel={() => setOpen(false)}
 			/>
 		</div>

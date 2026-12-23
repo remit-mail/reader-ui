@@ -24,6 +24,7 @@ import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
 	type Browser,
+	type BrowserContextOptions,
 	chromium,
 	devices,
 	type Locator,
@@ -152,11 +153,14 @@ const drag = async (
 	await cdp.detach();
 };
 
-const centre = async (page: Page, role: "button" | "heading", name: string) => {
-	const box = await page.getByRole(role, { name, exact: true }).boundingBox();
-	assert.ok(box, `no ${role} ${name} on the page`);
+const centreOf = async (element: Locator) => {
+	const box = await element.boundingBox();
+	assert.ok(box, `no ${element} on the page`);
 	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
+
+const centre = (page: Page, role: "button" | "heading", name: string) =>
+	centreOf(page.getByRole(role, { name, exact: true }));
 
 interface Point {
 	x: number;
@@ -174,7 +178,8 @@ const line =
 
 /** A right thumb scrolling back up: it starts sideways and ends downwards. */
 const arc =
-	(from: Point, [first, last]: readonly [number, number]): Path =>
+	(first: number, last: number) =>
+	(from: Point): Path =>
 	(part) => {
 		const [turn, start] = [first + (last - first) * part, first].map(
 			(degrees) => (degrees * Math.PI) / 180,
@@ -193,12 +198,12 @@ const fingerOn = async (page: Page) => {
 			type,
 			touchPoints: at ? [at] : [],
 		});
-	return async (path: Path, pressFor = 0) => {
+	return async (path: Path, pressFor = 0, every = 16) => {
 		await touch("touchStart", path(0));
 		await page.waitForTimeout(pressFor);
 		for (let step = 1; step <= 20; step++) {
 			await touch("touchMove", path(step / 20));
-			await page.waitForTimeout(16);
+			await page.waitForTimeout(every);
 		}
 		// Held still, so that it is no flick.
 		await page.waitForTimeout(100);
@@ -234,7 +239,8 @@ describe("the Storybook build published under a path prefix", () => {
 		await buildStorybook();
 		server = await servePrefixed();
 		origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-		browser = await chromium.launch();
+		// Android calls a touch a scroll after 8px, and desktop Chromium after 15px.
+		browser = await chromium.launch({ args: ["--touch-slop-distance=8"] });
 	});
 
 	after(async () => {
@@ -483,6 +489,137 @@ describe("the Storybook build published under a path prefix", () => {
 			await page.context().close();
 		});
 
+	for (const viewport of [
+		{ width: 390, height: 844 },
+		{ width: 360, height: 800 },
+	])
+		it(`filters a list in a drawer by touch at ${viewport.width}x${viewport.height}`, async () => {
+			const page = await openOnPhone(
+				"playground-shipped-mail-unified-inbox--phone-filter",
+				viewport,
+			);
+			const drawer = page.getByRole("dialog", { name: "Filter" });
+			const opener = page.getByRole("button", { name: /^Filter(, on)?$/ });
+			const gone = () => drawer.waitFor({ state: "detached" });
+			const top = async () => (await drawer.boundingBox())?.y ?? Number.NaN;
+			const opened = async () => {
+				await drawer.waitFor();
+				await page.waitForFunction(
+					(sheet) =>
+						// Still, to the pixel.
+						sheet && sheet.getBoundingClientRect().bottom <= innerHeight,
+					await drawer.elementHandle(),
+				);
+			};
+			const row = page.locator("[data-list-row]", { hasText: "Issue 5:" });
+			const rowAt = async () => (await centreOf(row)).y;
+
+			await opened();
+			await page.getByRole("button", { name: "Close", exact: true }).tap();
+			await gone();
+			const unscrolled = await rowAt();
+			const thumb = { x: viewport.width / 2, y: 500 };
+			await (
+				await (
+					await fingerOn(page)
+				)(line(thumb, { x: thumb.x, y: 300 }))
+			)();
+			const place = await rowAt();
+			assert.ok(unscrolled - place > 150, "the list did not scroll");
+			const closings: Record<string, () => Promise<void>> = {
+				Close: () =>
+					page.getByRole("button", { name: "Close", exact: true }).tap(),
+				"a pull down": async () => {
+					const from = await centre(page, "heading", "Filter");
+					const start = await top();
+					const letGo = await (await fingerOn(page))(
+						line(from, { x: from.x, y: from.y + 300 }),
+					);
+					// The first few pixels tell a drag from a tap.
+					const lag = 300 - ((await top()) - start);
+					assert.ok(lag >= 0 && lag <= 20, `${lag}px behind the finger`);
+					await letGo();
+				},
+				"a tap behind it": () => page.touchscreen.tap(viewport.width / 2, 120),
+				Back: () => back(page),
+			};
+			for (const [name, close] of Object.entries(closings)) {
+				await opener.tap();
+				await opened();
+				await close();
+				await gone();
+				assert.equal(await rowAt(), place, `${name} moved the list`);
+			}
+
+			await opener.tap();
+			await opened();
+			// A choice moves nothing: the chips stay under the thumb.
+			const unread = drawer.getByRole("button", { name: "Unread" });
+			const spot = await unread.boundingBox();
+			for (const choice of ["Marketing", "Personal", "Unread"]) {
+				await drawer.getByRole("button", { name: choice, exact: true }).tap();
+				assert.deepEqual(await unread.boundingBox(), spot, choice);
+			}
+			await back(page);
+			await gone();
+			const on = page.getByRole("button", { name: /^Filter, on:/ });
+			assert.equal(await on.innerText(), "Filter, on:\nPersonal\nUnread");
+			await row.waitFor({ state: "detached" });
+			const title = await centre(page, "heading", "Unified inbox");
+			assert.ok(title.y < (await centreOf(on)).y, "the title moved down");
+			for (const button of [
+				opener,
+				on,
+				page.getByRole("button", { name: "Clear filters" }),
+			]) {
+				const box = await button.boundingBox();
+				assert.ok(box && box.width >= 44 && box.height >= 44);
+				assert.ok(box.x >= 0 && box.x + box.width <= viewport.width);
+			}
+			await on.tap();
+			await opened();
+			await back(page);
+			await gone();
+			await page.getByRole("button", { name: "Clear filters" }).tap();
+			await row.waitFor();
+			await on.waitFor({ state: "detached" });
+			await page.context().close();
+		});
+
+	it("opens the filter as a drawer in every list on a phone, and unfolds it on a wider screen", async () => {
+		for (const [story, device] of [
+			["unified-inbox", phone],
+			["folder", phone],
+			["starred", phone],
+			["label", phone],
+			["folder", { ...phone, viewport: { width: 834, height: 1112 } }],
+			["folder", { viewport: { width: 1440, height: 900 } }],
+		] as const) {
+			const { page, row, close } = await openList(story, "Q3 planning", device);
+			const drawer = page.getByRole("dialog", { name: "Filter" });
+			const choice = page.getByRole("button", { name: "Has attachment" });
+			await row.waitFor();
+			if (device === phone) {
+				await page.getByRole("button", { name: "Filter", exact: true }).tap();
+				await drawer.waitFor();
+				await choice.waitFor();
+				await back(page);
+				await drawer.waitFor({ state: "detached" });
+				await page.getByRole("button", { name: "Search", exact: true }).tap();
+				await page.getByLabel("Search mail").waitFor();
+				await page.getByRole("button", { name: "Filter", exact: true }).tap();
+				await drawer.waitFor();
+			} else {
+				const home = (await row.boundingBox())?.y ?? Number.NaN;
+				await page.getByRole("button", { name: "Expand filters" }).click();
+				await choice.waitFor();
+				assert.equal(await drawer.count(), 0);
+				assert.ok(((await row.boundingBox())?.y ?? 0) > home);
+			}
+			await close();
+		}
+	});
+
 	it("closes a question on top of a panel by touch, and leaves the panel", async () => {
 		const page = await openOnPhone("overlays-side-panel--phone");
 		const question = page.getByRole("dialog", {
@@ -603,9 +740,25 @@ describe("the Storybook build published under a path prefix", () => {
 		await context.close();
 	});
 
-	const openList = async (story: string, subject: string) => {
-		const context = await browser.newContext(phone);
+	/** What the app asks the server to move or delete. */
+	const requestsAbout = (page: Page): string[] => {
+		const asked: string[] = [];
+		page.on("request", (request) => {
+			const { pathname } = new URL(request.url());
+			if (/\/messages\/(move|delete)$/.test(pathname))
+				asked.push(`${pathname} ${request.postDataJSON().messageIds}`);
+		});
+		return asked;
+	};
+
+	const openList = async (
+		story: string,
+		subject: string,
+		device: BrowserContextOptions = phone,
+	) => {
+		const context = await browser.newContext(device);
 		const page = await context.newPage();
+		const asked = requestsAbout(page);
 		await page.goto(
 			`${origin}${prefix}/iframe.html?id=mail-row-swipes-in-a-list--${story}&viewMode=story`,
 		);
@@ -618,8 +771,8 @@ describe("the Storybook build published under a path prefix", () => {
 		};
 		// Answers how far the row was from its place when the finger let go.
 		const swipe = async (
-			by: number | readonly [number, number],
-			pressFor?: number,
+			by: number | ((from: Point) => Path),
+			...pace: [pressFor?: number, every?: number]
 		) => {
 			await row.waitFor();
 			const box = await row.boundingBox();
@@ -628,8 +781,8 @@ describe("the Storybook build published under a path prefix", () => {
 			const path =
 				typeof by === "number"
 					? line(from, { x: from.x + by, y: from.y })
-					: arc(from, by);
-			const letGo = await hold(path, pressFor);
+					: by(from);
+			const letGo = await hold(path, ...pace);
 			const moved = (await left()) - box.x;
 			await letGo();
 			return { moved, home: box.x };
@@ -643,18 +796,17 @@ describe("the Storybook build published under a path prefix", () => {
 			);
 			return moved;
 		};
-		const undo = page.getByRole("button", { name: "Undo" });
 		return {
 			page,
 			row,
 			swipe,
 			swipeInVain,
-			undo,
+			asked,
 			close: () => context.close(),
 		};
 	};
 
-	it("swipes a row to Trash or Archive in every list, with a way back", async () => {
+	it("swipes a row to Trash or Archive in every list, and says nothing about it", async () => {
 		const subject = "Q3 planning";
 		for (const [story, archives] of [
 			["unified-inbox", true],
@@ -663,68 +815,123 @@ describe("the Storybook build published under a path prefix", () => {
 			["label", false],
 			["search", false],
 		] as const) {
-			const { page, row, swipe, swipeInVain, undo, close } = await openList(
-				story,
-				subject,
-			);
-
-			assert.ok(
-				(await swipeInVain(-80)) < 0,
-				`${story} did not follow the finger`,
-			);
-			assert.equal(
-				(await swipeInVain(80)) > 0,
-				archives,
-				`${story}, to the right`,
-			);
-			assert.equal(await undo.count(), 0, `${story} took a short swipe`);
-
 			for (const [by, folder] of [
-				[-150, "Trash"],
-				[150, "Archive"],
+				[-150, "trash"],
+				[150, "archive"],
 			] as const) {
-				if (folder === "Archive" && !archives) {
+				const { page, row, swipe, swipeInVain, asked, close } = await openList(
+					story,
+					subject,
+				);
+				const moves = folder === "trash" || archives;
+				assert.equal(
+					(await swipeInVain(by / 2)) * by > 0,
+					moves,
+					`${story}, a short swipe to ${folder}`,
+				);
+				if (moves) {
+					await swipe(by);
+					await row.waitFor({ state: "detached" });
+				} else {
 					assert.equal(await swipeInVain(by), 0);
-					continue;
+					await row.tap();
+					await page.getByRole("heading", { name: subject }).waitFor();
 				}
-				await swipe(by);
-				await page.getByText(`Moved to ${folder}`).waitFor();
-				await row.waitFor({ state: "detached" });
-				await undo.tap();
-				await row.waitFor();
+				assert.equal(asked.length, moves ? 1 : 0, `${story} to ${folder}`);
+				assert.equal(await page.getByLabel("Notifications").count(), 0);
+				await close();
 			}
-
-			await row.tap();
-			await page.getByRole("heading", { name: subject }).waitFor();
-			await close();
 		}
 	});
 
+	it("scrolls the list when a scroll starts a little sideways", async () => {
+		const { page, row, swipe, asked, close } = await openList(
+			"unified-inbox",
+			"Your order has shipped",
+			{ ...phone, viewport: { width: 390, height: 500 } },
+		);
+		const top = async () => (await row.boundingBox())?.y ?? Number.NaN;
+		await row.waitFor();
+		for (const dy of [-200, 200]) {
+			const before = await top();
+			await swipe(
+				(from) => (part) =>
+					part < 0.2
+						? { x: from.x + 30 * part, y: from.y }
+						: { x: from.x + 6, y: from.y + (dy * (part - 0.2)) / 0.8 },
+			);
+			const scrolled = (await top()) - before;
+			assert.ok(scrolled / dy > 0.5, `${dy}px scrolled ${scrolled}px`);
+		}
+		assert.deepEqual(asked, []);
+		await row.tap();
+		await page
+			.getByRole("heading", { name: "Your order has shipped" })
+			.waitFor();
+		await close();
+	});
+
+	it("moves no row with a mouse in a narrow window, and still clicks it", async () => {
+		const { page, row, asked, close } = await openList(
+			"unified-inbox",
+			"Q3 planning",
+			{ viewport: { width: 700, height: 844 } },
+		);
+		await row.waitFor();
+		const box = await row.boundingBox();
+		assert.ok(box, "the list lost its row");
+		const y = box.y + box.height / 2;
+		await page.mouse.move(350, y);
+		await page.mouse.down();
+		await page.mouse.move(200, y, { steps: 10 });
+		assert.equal((await row.boundingBox())?.x, box.x);
+		await page.mouse.up();
+		// Let go on the same row, it is a click, as in a wide window.
+		await page.getByRole("heading", { name: "Q3 planning" }).waitFor();
+		assert.deepEqual(asked, []);
+		await close();
+	});
+
 	it("moves no row when a thumb scrolls in an arc", async () => {
-		const { page, row, swipeInVain, undo, close } = await openList(
+		const { page, row, swipeInVain, asked, close } = await openList(
 			"unified-inbox",
 			"Q3 planning",
 		);
-		for (const degrees of [
+		for (const [first, last] of [
 			[235, 200],
 			[240, 205],
 		] as const) {
-			await swipeInVain(degrees);
-			assert.equal(await undo.count(), 0, `an arc from ${degrees[0]} degrees`);
+			await swipeInVain(arc(first, last));
+			assert.deepEqual(asked, [], `an arc from ${first} degrees`);
 		}
 		await row.tap();
 		await page.getByRole("heading", { name: "Q3 planning" }).waitFor();
 		await close();
 	});
 
+	it("moves a row, and ticks none, when a swipe starts slowly", async () => {
+		const { page, row, swipe, close } = await openList(
+			"unified-inbox",
+			"Q3 planning",
+		);
+		// About 1.2 seconds, and still under 36px after half a second.
+		await swipe(
+			(from) => (part) => ({ x: from.x - 200 * part ** 2, y: from.y }),
+			0,
+			60,
+		);
+		await row.waitFor({ state: "detached" });
+		await close();
+	});
+
 	it("keeps a row in Trash in its place", async () => {
-		const { page, row, swipeInVain, undo, close } = await openList(
+		const { page, row, swipeInVain, asked, close } = await openList(
 			"trash",
 			"Last month in type systems",
 		);
 		assert.equal(await swipeInVain(-150), 0);
 		assert.equal(await swipeInVain(150), 0);
-		assert.equal(await undo.count(), 0);
+		assert.deepEqual(asked, []);
 		assert.equal(await page.getByRole("dialog").count(), 0);
 		await row.waitFor();
 		await close();
@@ -733,7 +940,7 @@ describe("the Storybook build published under a path prefix", () => {
 	it("ticks only the row a finger rests on, and swipes none after that", async () => {
 		for (const story of ["unified-inbox", "folder"])
 			for (const subject of ["Q3 planning", "Invoice #1042"]) {
-				const { page, row, swipeInVain, undo, close } = await openList(
+				const { page, row, swipeInVain, asked, close } = await openList(
 					story,
 					subject,
 				);
@@ -748,7 +955,7 @@ describe("the Storybook build published under a path prefix", () => {
 					`${story}, a long press on ${subject}`,
 				);
 				assert.equal(await swipeInVain(150), 0);
-				assert.equal(await undo.count(), 0);
+				assert.deepEqual(asked, []);
 				await close();
 			}
 	});
@@ -764,13 +971,13 @@ describe("the Storybook build published under a path prefix", () => {
 	});
 
 	it("does not swipe a row with the finger that ticked it", async () => {
-		const { page, swipeInVain, undo, close } = await openList(
+		const { page, swipeInVain, asked, close } = await openList(
 			"unified-inbox",
 			"Q3 planning",
 		);
 		assert.equal(await swipeInVain(-150, 700), 0);
 		await page.getByRole("button", { name: "Cancel selection" }).waitFor();
-		assert.equal(await undo.count(), 0);
+		assert.deepEqual(asked, []);
 		await close();
 	});
 
@@ -778,7 +985,7 @@ describe("the Storybook build published under a path prefix", () => {
 		{ width: 390, height: 844 },
 		{ width: 360, height: 800 },
 	]) {
-		/** An email open on a phone, and what the app asked the server to do. */
+		/** An email open on a phone, and what the app asked the server to move or delete. */
 		const openEmail = async (
 			story = "swipes",
 			text = "Bring what you have",
@@ -788,18 +995,16 @@ describe("the Storybook build published under a path prefix", () => {
 				viewport: size,
 			});
 			const page = await context.newPage();
-			const asked: string[] = [];
-			page.on("request", (request) => {
-				const { pathname } = new URL(request.url());
-				if (request.method() === "POST" && pathname.includes("/messages/"))
-					asked.push(`${pathname} ${request.postDataJSON().messageIds}`);
-			});
+			const asked = requestsAbout(page);
 			await page.goto(
 				`${origin}${prefix}/iframe.html?id=mail-email-bar--${story}&viewMode=story&globals=viewport:mobile`,
 			);
 			await page.frameLocator("iframe").getByText(text).waitFor();
 			return { page, asked };
 		};
+
+		const listIsBack = (page: Page) =>
+			page.getByLabel("Back to messages").waitFor({ state: "detached" });
 
 		/** A quick swipe to the next email, and a tap on the bar right after it. */
 		const swipeThenTap = async (page: Page, action: string) => {
@@ -824,12 +1029,12 @@ describe("the Storybook build published under a path prefix", () => {
 
 		it(`acts on the next email with the first tap after a swipe, at ${size.width}px`, async () => {
 			const outcomes: Record<string, (page: Page) => Promise<void>> = {
-				Trash: (page) => page.getByText("Moved to Trash").waitFor(),
-				Archive: (page) => page.getByText("Moved to Archive").waitFor(),
+				Trash: listIsBack,
+				Archive: listIsBack,
 				Move: async (page) => {
 					const drawer = page.getByRole("dialog", { name: /^Move to folder/ });
 					await drawer.getByRole("button", { name: "Archive" }).tap();
-					await page.getByText("Moved to Archive").waitFor();
+					await listIsBack(page);
 				},
 				Reply: async (page) => {
 					const subject = page.getByPlaceholder("Subject");
@@ -863,7 +1068,7 @@ describe("the Storybook build published under a path prefix", () => {
 				"Hung by the door",
 			);
 			await swipeThenTap(page, "Archived");
-			await page.getByText("Moved to Archive").waitFor();
+			await listIsBack(page);
 			assert.deepEqual(asked, ["/api/messages/move msg-ticket"]);
 			await page.context().close();
 		});

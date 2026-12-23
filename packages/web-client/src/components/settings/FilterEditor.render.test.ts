@@ -117,6 +117,7 @@ const backend = (
 const mount = (
 	filter: RemitImapFilterResponse,
 	responder?: Responder,
+	onClose = () => {},
 ): DomHarness => {
 	http = mockFetch(responder ?? backend(filter));
 	harness = createDomHarness();
@@ -126,7 +127,7 @@ const mount = (
 			filter,
 			folders: FOLDERS,
 			labels: [],
-			onClose: () => undefined,
+			onClose,
 		}),
 	);
 	return harness;
@@ -196,13 +197,16 @@ describe("FilterEditor — open, edit, save round trip", () => {
 });
 
 describe("FilterEditor — cosmetic rename (RFC 034 Decision 3.2)", () => {
-	it("patches the name alone and offers no re-apply", async () => {
-		const dom = mount(filterFixture());
+	it("patches the name alone, then closes without a word", async () => {
+		let closed = false;
+		const dom = mount(filterFixture(), undefined, () => {
+			closed = true;
+		});
 		await settlePreview(dom);
 
 		dom.type(dom.byLabel("Rule name"), "Invoices");
 		dom.click(primaryButton(dom, "Save rule"));
-		await dom.waitFor(() => dom.text().includes("Filter updated"));
+		await dom.waitFor(() => closed);
 
 		const patch = patchCalls();
 		assert.equal(patch.length, 1);
@@ -223,10 +227,8 @@ describe("FilterEditor — rule change offers the re-back-apply", () => {
 		await settlePreview(dom);
 
 		dom.click(primaryButton(dom, "Save rule"));
-		await dom.flush();
-
 		// The rule changed, so the editor offers to move the mail already filed.
-		assert.match(dom.text(), /Move existing mail/);
+		await dom.waitFor(() => dom.text().includes("Move existing mail"));
 
 		dom.click(primaryButton(dom, "Move existing mail"));
 		await dom.flush();
@@ -277,7 +279,9 @@ describe("FilterEditor — scope and expiry are editable (reader #266)", () => {
 		await dom.flush();
 
 		dom.click(primaryButton(dom, "Save until then"));
-		await dom.flush();
+		// A scope/expiry change is a rule reassertion too — it offers the
+		// re-apply exactly like a predicate/action change does.
+		await dom.waitFor(() => dom.text().includes("Move existing mail"));
 
 		const patch = patchCalls();
 		assert.equal(patch.length, 1);
@@ -286,10 +290,6 @@ describe("FilterEditor — scope and expiry are editable (reader #266)", () => {
 		// The predicate/action and the name are untouched, so neither travels.
 		assert.equal("matchOperator" in (patch[0].body ?? {}), false);
 		assert.equal("name" in (patch[0].body ?? {}), false);
-
-		// A scope/expiry change is a rule reassertion too — it offers the
-		// re-apply exactly like a predicate/action change does.
-		assert.match(dom.text(), /Move existing mail/);
 	});
 
 	it("moves an until-a-date filter back to standing and clears the expiry", async () => {

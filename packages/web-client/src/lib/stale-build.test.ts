@@ -14,7 +14,7 @@ const memoryGuard = (): Pick<Storage, "getItem" | "setItem"> => {
 };
 
 describe("reloadOnceForChunkFailure", () => {
-	it("reloads once per build, keyed by its commit", () => {
+	it("reloads once per build, keyed by its scripts", () => {
 		const guard = memoryGuard();
 		let reloads = 0;
 		const ports = {
@@ -22,7 +22,7 @@ describe("reloadOnceForChunkFailure", () => {
 				reloads += 1;
 			},
 			guard,
-			commit: "aaa",
+			scripts: "aaa",
 		};
 		assert.equal(reloadOnceForChunkFailure(ports), true);
 		assert.equal(reloadOnceForChunkFailure(ports), false);
@@ -38,11 +38,11 @@ describe("reloadOnceForChunkFailure", () => {
 			reloads += 1;
 		};
 		assert.equal(
-			reloadOnceForChunkFailure({ reload, guard, commit: "aaa" }),
+			reloadOnceForChunkFailure({ reload, guard, scripts: "aaa" }),
 			false,
 		);
 		assert.equal(
-			reloadOnceForChunkFailure({ reload, guard, commit: "bbb" }),
+			reloadOnceForChunkFailure({ reload, guard, scripts: "bbb" }),
 			true,
 		);
 		assert.equal(reloads, 1);
@@ -55,7 +55,7 @@ it("keeps unsaved work and does not consume the reload attempt while blocked", a
 	let reloads = 0;
 	const ports = {
 		guard,
-		commit: "blocked",
+		scripts: "blocked",
 		reload: () => {
 			reloads++;
 		},

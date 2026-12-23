@@ -2,19 +2,23 @@ import {
 	CalendarPopover,
 	CalendarQuickCreateCard,
 	CalendarSheet,
-	DRAFT_CHIP,
+	DRAFT_ID,
 	type EventDraft,
+	isSelectTarget,
 	type QuickCreateMode,
 	type QuickTaskFields,
+	useCalendarChip,
 } from "@remit/ui";
 import {
 	type Dispatch,
 	type PointerEvent,
+	type RefObject,
 	useEffect,
 	useId,
 	useRef,
 	useState,
 } from "react";
+import { createPortal } from "react-dom";
 import {
 	anchorZoneFor,
 	createInputFromDraft,
@@ -33,10 +37,13 @@ import type {
 	SessionDraft,
 } from "../../hooks/calendar/draft-session";
 import { calendarEventReportHref } from "../../lib/calendar-report";
-import { useBackCloses } from "../../routing";
+import {
+	inlineLink,
+	NavLink,
+	useBackCloses,
+	useOpenPanel,
+} from "../../routing";
 import { useCalendarSession } from "./CalendarSession";
-
-export const SETTINGS_HREF = "/settings/calendars";
 
 /** The session's draft as the editor and the write read it. */
 export function eventDraftOf(draft: SessionDraft): EventDraft {
@@ -61,6 +68,7 @@ export interface CalendarQuickCreateProps {
 	/** Carries the label of the field that had focus, so the sidebar can keep it. */
 	onMoreOptions: (focusedLabel: string) => void;
 	onSaved: (calendarObjectId: string) => void;
+	titleRef: RefObject<HTMLInputElement | null>;
 	/** On a phone the card sits in a sheet along the bottom. */
 	touch?: boolean;
 }
@@ -74,10 +82,10 @@ export function CalendarQuickCreate({
 	dispatch,
 	onMoreOptions,
 	onSaved,
+	titleRef,
 	touch = false,
 }: CalendarQuickCreateProps) {
 	const headingId = useId();
-	const titleRef = useRef<HTMLInputElement>(null);
 	const failureRef = useRef<HTMLDivElement>(null);
 	const [problem, setProblem] = useState("");
 	const {
@@ -134,7 +142,7 @@ export function CalendarQuickCreate({
 
 	useEffect(() => {
 		titleRef.current?.focus();
-	}, []);
+	}, [titleRef]);
 
 	useEffect(() => {
 		if (draft.calendarId !== "" || fallbackCalendar === "") return;
@@ -150,31 +158,34 @@ export function CalendarQuickCreate({
 
 	const lastFocused = useRef<HTMLElement | null>(null);
 	const sheetRef = useRef<HTMLDivElement>(null);
-	useBackCloses(touch, () => {
-		dispatch({ type: "outside" });
+	// Add calendar opens over this sheet, and Back closes what is on top.
+	const isCovered = useOpenPanel() === "add-calendar";
+	useBackCloses(touch && !isCovered, () => {
+		dispatch({ type: "cancel" });
 		return true;
 	});
 	const rangeKey = `${draft.range.date}T${draft.range.startTime}/${draft.range.endDate}T${draft.range.endTime}`;
+	const block = useCalendarChip(DRAFT_ID);
 	useEffect(() => {
 		const sheet = sheetRef.current;
 		if (rangeKey === "") return;
-		const block = document.querySelector<HTMLElement>(DRAFT_CHIP);
 		const grid = block?.closest("[data-slot='scroll-area-viewport']");
 		if (!sheet || !block || !grid) return;
-		const overlap =
-			block.getBoundingClientRect().bottom -
-			sheet.getBoundingClientRect().top +
-			16;
-		if (overlap > 0) grid.scrollTop += overlap;
-	}, [rangeKey]);
+		const { top, bottom } = block.getBoundingClientRect();
+		const under = bottom + 16 - sheet.getBoundingClientRect().top;
+		const above = top - 16 - grid.getBoundingClientRect().top;
+		if (under > 0) grid.scrollTop += under;
+		else if (above < 0) grid.scrollTop += above;
+	}, [rangeKey, block]);
 	const cardRef = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		const card = cardRef.current;
 		if (!card) return;
 		const remember = (event: FocusEvent) => {
 			if (
-				event.target instanceof HTMLInputElement ||
-				event.target instanceof HTMLSelectElement
+				event.target instanceof HTMLElement &&
+				(event.target instanceof HTMLInputElement ||
+					isSelectTarget(event.target))
 			)
 				lastFocused.current = event.target;
 		};
@@ -260,7 +271,7 @@ export function CalendarQuickCreate({
 	const card = (dragHandle?: {
 		onPointerDown: (event: PointerEvent<HTMLElement>) => void;
 	}) => (
-		<div ref={cardRef}>
+		<div ref={cardRef} onInput={() => dispatch({ type: "typed" })}>
 			<CalendarQuickCreateCard
 				headingId={headingId}
 				mode={mode}
@@ -270,14 +281,15 @@ export function CalendarQuickCreate({
 				onTaskChange={setTaskFields}
 				calendars={calendars}
 				taskLists={taskLists}
-				guestSuggestions={guestSuggestions}
+				guestSuggestions={guestSuggestions.suggestions}
+				guestSuggestionsPending={guestSuggestions.pending}
 				onGuestQuery={setGuestQuery}
 				onChange={(fields) => dispatch({ type: "change", draft: fields })}
 				onSave={save}
 				onMoreOptions={() =>
 					onMoreOptions(lastFocused.current?.getAttribute("aria-label") ?? "")
 				}
-				onClose={() => dispatch({ type: "outside" })}
+				onClose={() => dispatch({ type: "cancel" })}
 				saving={session.status === "saving"}
 				problem={problem}
 				failure={
@@ -291,7 +303,11 @@ export function CalendarQuickCreate({
 				}
 				failureRef={failureRef}
 				titleRef={titleRef}
-				settingsHref={SETTINGS_HREF}
+				settingsLink={
+					<NavLink to="/settings/calendars" className={inlineLink}>
+						Calendar settings
+					</NavLink>
+				}
 				dragHandle={dragHandle}
 				touch={touch}
 			/>
@@ -299,19 +315,21 @@ export function CalendarQuickCreate({
 	);
 
 	if (touch)
-		return (
+		// Out of the calendar's own layer, which would keep it under the tab bar.
+		return createPortal(
 			<CalendarSheet
 				labelledBy={headingId}
-				onDismiss={() => dispatch({ type: "outside" })}
+				onDismiss={() => dispatch({ type: "cancel" })}
 				sheetRef={sheetRef}
 			>
 				{card()}
-			</CalendarSheet>
+			</CalendarSheet>,
+			document.body,
 		);
 
 	return (
 		<CalendarPopover
-			anchor={DRAFT_CHIP}
+			anchor={block}
 			anchorKey={rangeKey}
 			labelledBy={headingId}
 			wrapTab

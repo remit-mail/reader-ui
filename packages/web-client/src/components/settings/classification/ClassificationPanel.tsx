@@ -275,7 +275,6 @@ export function ClassificationPanel() {
 		...configOperationsGetConfigOptions(),
 		staleTime: Infinity,
 	});
-	const [announcement, setAnnouncement] = useState("");
 	const limitRef = useRef<HTMLInputElement>(null);
 
 	const raiseLimit = () => {
@@ -310,7 +309,7 @@ export function ClassificationPanel() {
 
 	const { classification, classificationPresets } = query.data;
 	return (
-		<div className="max-w-xl space-y-8">
+		<div className="space-y-8">
 			<StatusCard
 				settings={classification}
 				presets={classificationPresets}
@@ -321,18 +320,10 @@ export function ClassificationPanel() {
 				key={classification.state}
 				presets={classificationPresets}
 				settings={classification}
-				onAnnounce={setAnnouncement}
 			/>
 			{classification.state === "Configured" && (
-				<DailyLimitCard
-					settings={classification}
-					inputRef={limitRef}
-					onAnnounce={setAnnouncement}
-				/>
+				<DailyLimitCard settings={classification} inputRef={limitRef} />
 			)}
-			<p aria-live="polite" className="text-dense text-muted-foreground">
-				{announcement}
-			</p>
 		</div>
 	);
 }

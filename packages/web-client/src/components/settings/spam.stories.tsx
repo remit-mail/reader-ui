@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { HttpResponse, http } from "msw";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld } from "../../mocks/story-frame/mail-world";
@@ -61,20 +61,24 @@ export const FlaggedOnPhone: Story = {
 			sender.getBoundingClientRect().top,
 		);
 		await expect(frame.scrollWidth).toBe(frame.clientWidth);
+		const { left, right } = frame.getBoundingClientRect();
+		await expect(left).toBeGreaterThanOrEqual(0);
+		await expect(right).toBeLessThanOrEqual(window.innerWidth);
 	},
 };
 
-/** A per-label change saves at once and says so. */
+/** A per-label change saves at once. */
 export const WarnOnly: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const group = await canvas.findByRole("tablist", {
 			name: "Spam label",
 		});
-		await userEvent.click(
-			within(group).getByRole("tab", { name: "Warn only" }),
+		const warnOnly = within(group).getByRole("tab", { name: "Warn only" });
+		await userEvent.click(warnOnly);
+		await waitFor(() =>
+			expect(warnOnly).toHaveAttribute("aria-selected", "true"),
 		);
-		await expect(await canvas.findByText("Saved")).toBeVisible();
 	},
 };
 

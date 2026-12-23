@@ -1,7 +1,9 @@
 import { matchDoorLabel } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { applyRequestHandlers } from "msw-storybook-addon";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
+import { heldAddressSearch } from "@/mocks/story-frame/address-search";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
 import { mailboxIdFor, mailWorld, WORK } from "@/mocks/story-frame/mail-world";
 import { longPress } from "@/mocks/story-frame/touch";
@@ -51,7 +53,7 @@ export const OrganizeTickedRows: Story = {
 	play: async () => {
 		await openWizard(3, "Organize selected messages");
 		await expect(
-			await page().findByText("What should this apply to?"),
+			await page().findByRole("heading", { name: "Apply to" }),
 		).toBeVisible();
 		await expect(page().getByText(matchDoorLabel("selected", 3))).toBeVisible();
 		await expect(
@@ -69,20 +71,79 @@ export const OrganizePropertiesDoor: Story = {
 		);
 		await cont();
 		await expect(
-			await page().findByText("Which properties have to match?"),
+			await page().findByRole("heading", { name: "Properties" }),
 		).toBeVisible();
 	},
 };
 
-export const DeleteWithUndo: Story = {
+const senders = heldAddressSearch(mailWorld());
+
+/**
+ * An arrow and Enter before the known senders are there leave the form open. The
+ * pick then fills the value, and the next Enter saves the clause.
+ */
+export const OrganizeSendersStillLoading: Story = {
+	tags: ["!dev"],
+	parameters: { msw: { handlers: senders.handlers } },
+	beforeEach: senders.hold,
+	play: async () => {
+		await openWizard(2, "Organize selected messages");
+		await userEvent.click(
+			await page().findByText(matchDoorLabel("properties", 2)),
+		);
+		await cont();
+		await userEvent.click(
+			await page().findByRole("button", { name: "Add clause" }),
+		);
+		const input = page().getByRole("combobox", { name: "Clause value" });
+		await userEvent.type(input, "grace{ArrowDown}{Enter}");
+		await expect(input).toBeVisible();
+		await expect(input).toHaveValue("grace");
+
+		senders.answer();
+		// A click, because the list may open on its first option for the early arrow.
+		await userEvent.click(
+			await page().findByRole("option", { name: /Grace Hopper/ }),
+		);
+		await expect(input).toHaveValue("grace@example.org");
+
+		await userEvent.keyboard("{Enter}");
+		await expect(input).not.toBeInTheDocument();
+		await expect(page().getByText("grace@example.org")).toBeVisible();
+	},
+};
+
+export const JumpBackTwoSteps: Story = {
+	tags: ["!dev"],
+	play: async () => {
+		await openWizard(3, "Organize selected messages");
+		await userEvent.click(
+			await page().findByText(matchDoorLabel("properties", 3)),
+		);
+		await cont();
+		await page().findByRole("heading", { name: "Properties" });
+		await cont();
+		await page().findByRole("heading", { name: "Folder" });
+		await userEvent.click(
+			page().getByRole("button", { name: /^Step 1: Apply to/ }),
+		);
+		await page().findByRole("heading", { name: "Apply to" });
+		await expect(window.__TSR_ROUTER__?.state.location.search).toMatchObject({
+			wizard: "match",
+		});
+	},
+};
+
+/** The wizard closes itself once the mail is gone, and says nothing. */
+export const Delete: Story = {
+	beforeEach: () =>
+		applyRequestHandlers(mailHandlers(mailWorld(), { remembersMoves: true })),
 	play: async () => {
 		await openWizard(2, "Move selected messages to Trash");
-		await page().findByText("What should this apply to?");
+		await page().findByRole("heading", { name: "Apply to" });
 		await userEvent.click(page().getByRole("button", { name: "Delete" }));
-		await expect(
-			await page().findByRole("button", { name: "Undo" }),
-		).toBeVisible();
-		await expect(page().queryByText("Check before it runs")).toBeNull();
+		await waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
+		await waitFor(() => expect(page().queryByText("Q3 planning")).toBeNull());
 	},
 };
 
@@ -90,9 +151,11 @@ export const MoveFolder: Story = {
 	tags: ["!dev"],
 	play: async () => {
 		await openWizard(2, "Move selected messages");
-		await page().findByText("What should this apply to?");
+		await page().findByRole("heading", { name: "Apply to" });
 		await cont();
-		await expect(await page().findByText("Pick a destination")).toBeVisible();
+		await expect(
+			await page().findByRole("heading", { name: "Folder" }),
+		).toBeVisible();
 		await expect(
 			await page().findByRole("treeitem", { name: /Archive/ }),
 		).toBeVisible();
@@ -106,7 +169,7 @@ export const MakeThisAFilter: Story = {
 			await page().findByRole("button", { name: "Make this a filter" }),
 		);
 		await expect(
-			await page().findByText("Which properties have to match?"),
+			await page().findByRole("heading", { name: "Properties" }),
 		).toBeVisible();
 		await waitFor(() =>
 			expect(page().getAllByText(/invoice/i).length).toBeGreaterThan(0),
@@ -130,7 +193,7 @@ export const SearchThenSelect: Story = {
 			page().getByRole("button", { name: "Organize selected messages" }),
 		);
 		await expect(
-			await page().findByText("What should this apply to?"),
+			await page().findByRole("heading", { name: "Apply to" }),
 		).toBeVisible();
 		await expect(page().getByText(matchDoorLabel("selected", 2))).toBeVisible();
 	},
@@ -144,7 +207,7 @@ export const MakeThisAFilterFromStarred: Story = {
 			await page().findByRole("button", { name: "Make this a filter" }),
 		);
 		await expect(
-			await page().findByText("Which properties have to match?"),
+			await page().findByRole("heading", { name: "Properties" }),
 		).toBeVisible();
 	},
 };
@@ -158,7 +221,7 @@ export const Phone: Story = {
 			page().getByRole("button", { name: "Organize selected messages" }),
 		);
 		await expect(
-			await page().findByText("What should this apply to?"),
+			await page().findByRole("heading", { name: "Apply to" }),
 		).toBeVisible();
 	},
 };

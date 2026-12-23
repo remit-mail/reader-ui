@@ -3,13 +3,18 @@ import {
 	type ReactNode,
 	useCallback,
 	useContext,
-	useEffect,
 	useMemo,
 	useState,
 } from "react";
+import { Funnel } from "../icons.js";
 import { cn } from "../lib/cn.js";
+import { PHONE_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
 import { isSelfRowActivation } from "../lib/row-keyboard.js";
+import { useMatchMedia } from "../lib/use-match-media.js";
+import { drawerChipClass } from "./drawer-row.js";
 import { Badge, type BadgeProps } from "./reui/badge.js";
+import { SidePanel } from "./side-panel.js";
+import { Button } from "./ui/button.js";
 
 export type CategoryVariant = NonNullable<BadgeProps["variant"]>;
 
@@ -51,18 +56,29 @@ export interface FilterSheetProps {
 	onExpandedChange?: (expanded: boolean) => void;
 	/**
 	 * Drop the filter row and its panel, keeping the shell and the children
-	 * exactly where they are. A search narrows the same list by the same intent
-	 * and takes the filter's place, and swapping the children's parent for a
-	 * plain container instead would remount everything under it — including a
-	 * search field being typed into.
+	 * exactly where they are. A search takes the filter's place, and swapping the
+	 * children's parent for a plain container instead would remount everything
+	 * under it — including a search field being typed into.
+	 *
+	 * On a phone a filter that is on keeps its row and its drawer, because it
+	 * still limits the search.
 	 */
 	hideChrome?: boolean;
 	/**
 	 * The list rendered below the filter. The expanded panel is inline: it pushes
-	 * this content down (the list reflows), it does not overlay it.
+	 * this content down (the list reflows), it does not overlay it. On a phone it
+	 * comes up over the list as a drawer.
 	 */
 	children?: React.ReactNode;
 }
+
+type FilterConfig = Omit<FilterSheetProps, "children">;
+
+const activeCategory = ({ categories, selectedCategory }: FilterConfig) =>
+	categories.slice(1).find((c) => c.id === selectedCategory);
+
+export const isNarrowing = (filter: FilterConfig): boolean =>
+	activeCategory(filter) !== undefined || filter.activeFilters.size > 0;
 
 function ChevronDown({ className }: { className?: string }) {
 	return (
@@ -97,11 +113,9 @@ function Close({ className }: { className?: string }) {
 interface FilterPanelState {
 	open: boolean;
 	setOpen: (open: boolean) => void;
-	/** Whether the sheet under this provider is narrowing the list right now. */
-	active: boolean;
-	setActive: (active: boolean) => void;
-	/** Whether a sheet is mounted for the caret to open. */
-	hasSheet: boolean;
+	/** The filter of the sheet that is mounted, if one is. */
+	filter: FilterConfig | undefined;
+	searching: boolean;
 }
 
 const FilterPanelCtx = createContext<FilterPanelState | null>(null);
@@ -112,11 +126,15 @@ const FilterPanelCtx = createContext<FilterPanelState | null>(null);
  * `FilterToggle`, the sheet drops its own trigger row, and the sheet keeps its
  * filter state exactly where it already lives.
  *
- * `hasSheet` states whether a sheet is mounted right now, and the caret stands
- * down for as long as there is no panel behind it. It is required: a view whose
+ * `filter` is the mounted sheet's own filter, or `undefined` while no sheet is
+ * mounted, and the caret stands down for as long as there is no panel behind
+ * it. It is required: a view whose
  * body is sometimes something else — a skeleton, an empty state, an error —
  * would otherwise inherit a caret over nothing by saying nothing. Compute it
  * from what the body renders, in the same pass that renders it.
+ *
+ * While `searching` the caret stands down too, and `FilterSummary` says at every
+ * width which filter limits the search.
  *
  * `open`/`onOpenChange` hand the panel's state to the host, for a view whose
  * second surface — the phone search takeover — replaces this provider while it
@@ -124,17 +142,18 @@ const FilterPanelCtx = createContext<FilterPanelState | null>(null);
  */
 export function FilterPanelProvider({
 	children,
-	hasSheet,
+	filter,
+	searching = false,
 	open: openProp,
 	onOpenChange,
 }: {
 	children?: ReactNode;
-	hasSheet: boolean;
+	filter: FilterConfig | undefined;
+	searching?: boolean;
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
 }) {
 	const [internalOpen, setInternalOpen] = useState(false);
-	const [active, setActive] = useState(false);
 	const open = openProp ?? internalOpen;
 	const setOpen = useCallback(
 		(next: boolean) => {
@@ -144,8 +163,8 @@ export function FilterPanelProvider({
 		[openProp, onOpenChange],
 	);
 	const value = useMemo(
-		() => ({ open, setOpen, active, setActive, hasSheet }),
-		[open, setOpen, active, hasSheet],
+		() => ({ open, setOpen, filter, searching }),
+		[open, setOpen, filter, searching],
 	);
 	return (
 		<FilterPanelCtx.Provider value={value}>{children}</FilterPanelCtx.Provider>
@@ -167,15 +186,33 @@ export function FilterPanelBoundary({ children }: { children: ReactNode }) {
 /**
  * The filter caret, for a list header to render beside its unread count. It is
  * the view's whole filter affordance; the panel it opens still belongs to the
- * sheet, inline above the rows.
+ * sheet, inline above the rows. On a phone it is a button that opens a drawer.
  *
  * Renders nothing outside a `FilterPanelProvider`, and nothing while that
- * provider reports no sheet — there is no panel to open.
+ * provider reports no sheet or a search — there is no panel to open.
  */
 export function FilterToggle() {
 	const panel = useContext(FilterPanelCtx);
-	if (!panel?.hasSheet) return null;
-	const { open, active, setOpen } = panel;
+	const phone = useMatchMedia(PHONE_MEDIA_QUERY);
+	if (!panel?.filter || panel.searching) return null;
+	const { open, setOpen } = panel;
+	const active = isNarrowing(panel.filter);
+	if (phone)
+		return (
+			<Button
+				variant="ghost"
+				size="icon"
+				aria-label={active ? "Filter, on" : "Filter"}
+				aria-haspopup="dialog"
+				onClick={() => setOpen(true)}
+				className={cn(
+					"size-11 [&_svg]:size-5",
+					active && "tint [--c:var(--fabric-accent)]",
+				)}
+			>
+				<Funnel />
+			</Button>
+		);
 	return (
 		<button
 			type="button"
@@ -198,6 +235,172 @@ export function FilterToggle() {
 	);
 }
 
+/**
+ * One group of choices: chips under a legend in a phone's drawer, and a row
+ * above the list on a wider screen.
+ */
+function FilterChoices<Choice extends FilterSheetFilter>({
+	label,
+	choices,
+	isOn,
+	onPick,
+	drawer,
+	rowClass,
+	chipClass,
+	chip,
+	children,
+}: {
+	label: string;
+	choices: Choice[];
+	isOn: (id: string) => boolean;
+	onPick: (id: string) => void;
+	drawer: boolean;
+	/** How the row and its chips look outside the drawer. */
+	rowClass: string;
+	chipClass: (on: boolean) => string;
+	chip: (choice: Choice) => ReactNode;
+	/** Stands at the end of the row, outside the drawer. */
+	children?: ReactNode;
+}) {
+	return (
+		<fieldset
+			aria-label={label}
+			className={cn(
+				"min-w-0 flex flex-wrap items-center",
+				drawer ? "gap-2" : cn("gap-1.5 px-4 pt-1.5", rowClass),
+			)}
+		>
+			{drawer && (
+				<legend className="pb-2 text-sm text-muted-foreground">{label}</legend>
+			)}
+			{choices.map((choice) => {
+				const on = isOn(choice.id);
+				return (
+					<button
+						key={choice.id}
+						type="button"
+						aria-pressed={on}
+						onClick={() => onPick(choice.id)}
+						className={
+							drawer
+								? // A bold label is wider, and could push the next one to a new line.
+									cn(drawerChipClass(on), "font-normal")
+								: chipClass(on)
+						}
+					>
+						{drawer ? choice.label : chip(choice)}
+					</button>
+				);
+			})}
+			{!drawer && children}
+		</fieldset>
+	);
+}
+
+function ActiveChips({ filter }: { filter: FilterConfig }) {
+	const category = activeCategory(filter);
+	return (
+		<>
+			{category && (
+				<Badge variant={category.variant ?? "secondary"}>
+					{category.label}
+				</Badge>
+			)}
+			{filter.filters
+				.filter((f) => filter.activeFilters.has(f.id))
+				.map((f) => (
+					<span
+						key={f.id}
+						className="inline-flex items-center rounded-full border border-link tint [--c:var(--fabric-accent)] px-2 py-0.5 text-xs font-medium"
+					>
+						{f.label}
+					</span>
+				))}
+		</>
+	);
+}
+
+/** Which filter is on, a tap from its drawer, and the way to clear it. */
+function PhoneFilterRow({
+	filter,
+	onOpen,
+}: {
+	filter: FilterConfig;
+	onOpen: () => void;
+}) {
+	const on = isNarrowing(filter);
+	return (
+		<div className="flex shrink-0 items-center px-2">
+			<button
+				type="button"
+				aria-haspopup="dialog"
+				onClick={onOpen}
+				className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-md px-2 py-1 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+			>
+				{on ? (
+					<>
+						<span className="sr-only">Filter, on:</span>
+						<ActiveChips filter={filter} />
+					</>
+				) : (
+					<>
+						<Funnel
+							className="size-4 text-muted-foreground"
+							aria-hidden="true"
+						/>
+						Filter
+					</>
+				)}
+			</button>
+			{on && (
+				<Button
+					variant="ghost"
+					aria-label="Clear filters"
+					onClick={filter.onClear}
+					className="h-11"
+				>
+					Clear
+				</Button>
+			)}
+		</div>
+	);
+}
+
+/**
+ * The filter that is on, for a list header to render under its title. On a phone
+ * the drawer is closed, so the header is where a reader sees and clears it. On a
+ * wider screen that is the caret's job, until a search takes the caret away.
+ */
+export function FilterSummary() {
+	const panel = useContext(FilterPanelCtx);
+	const phone = useMatchMedia(PHONE_MEDIA_QUERY);
+	if (!panel?.filter || !isNarrowing(panel.filter)) return null;
+	if (phone)
+		return (
+			<PhoneFilterRow
+				filter={panel.filter}
+				onOpen={() => panel.setOpen(true)}
+			/>
+		);
+	if (!panel.searching) return null;
+	return (
+		<div className="flex shrink-0 items-center gap-1.5 px-4 pb-1.5">
+			<div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+				<span className="sr-only">Filter, on:</span>
+				<ActiveChips filter={panel.filter} />
+			</div>
+			<Button
+				variant="ghost"
+				size="sm"
+				aria-label="Clear filters"
+				onClick={panel.filter.onClear}
+			>
+				Clear
+			</Button>
+		</div>
+	);
+}
+
 export function FilterSheet({
 	categories,
 	filters,
@@ -212,6 +415,7 @@ export function FilterSheet({
 	children,
 }: FilterSheetProps) {
 	const panel = useContext(FilterPanelCtx);
+	const phone = useMatchMedia(PHONE_MEDIA_QUERY);
 	const isControlled = expandedProp !== undefined;
 	const [internalOpen, setInternalOpen] = useState(false);
 
@@ -228,115 +432,112 @@ export function FilterSheet({
 		[isControlled, onExpandedChange, panel],
 	);
 
-	const defaultCategory = categories[0];
-	const isDefault =
-		defaultCategory !== undefined && selectedCategory === defaultCategory.id;
-
-	const hasActive = !isDefault || activeFilters.size > 0;
-
-	const setPanelActive = panel?.setActive;
-	useEffect(() => {
-		if (!setPanelActive) return;
-		setPanelActive(hasActive);
-		return () => setPanelActive(false);
-	}, [hasActive, setPanelActive]);
-
-	const activeCategory = categories.find((c) => c.id === selectedCategory);
+	const filter: FilterConfig = {
+		categories,
+		filters,
+		selectedCategory,
+		activeFilters,
+		onSelectCategory,
+		onToggleFilter,
+		onClear,
+	};
+	const hasActive = isNarrowing(filter);
 
 	const summaryChips = hasActive ? (
-		<>
-			{!isDefault && activeCategory && (
-				<Badge variant={activeCategory.variant ?? "secondary"}>
-					{activeCategory.label}
-				</Badge>
-			)}
-			{filters
-				.filter((f) => activeFilters.has(f.id))
-				.map((f) => (
-					<span
-						key={f.id}
-						className="inline-flex items-center rounded-full border border-link tint [--c:var(--fabric-accent)] px-2 py-0.5 text-xs font-medium"
-					>
-						{f.label}
-					</span>
-				))}
-		</>
+		<ActiveChips filter={filter} />
 	) : (
 		<span className="text-xs text-faint">Filters</span>
 	);
 
-	const categoryRow = (
-		<fieldset
-			aria-label="Categories"
-			className="min-w-0 flex flex-wrap items-center gap-1.5 px-4 pb-1.5 pt-1.5"
-		>
-			{categories.map((cat) => {
-				const selected = selectedCategory === cat.id;
-				return (
+	const choices = (
+		<>
+			<FilterChoices
+				label={phone ? "Category" : "Categories"}
+				choices={categories}
+				isOn={(id) => id === selectedCategory}
+				onPick={onSelectCategory}
+				drawer={phone}
+				rowClass="pb-1.5"
+				chipClass={(on) =>
+					cn(
+						"shrink-0 rounded-full transition-opacity",
+						on
+							? "opacity-100 ring-1 ring-link"
+							: "opacity-60 hover:opacity-100",
+					)
+				}
+				chip={({ variant, label }) => (
+					<Badge variant={variant ?? "secondary"}>{label}</Badge>
+				)}
+			/>
+			<FilterChoices
+				label={phone ? "Show only" : "Attributes"}
+				choices={filters}
+				isOn={(id) => activeFilters.has(id)}
+				onPick={onToggleFilter}
+				drawer={phone}
+				rowClass="pb-2"
+				chipClass={(on) =>
+					cn(
+						"shrink-0 rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+						on
+							? "border-link tint [--c:var(--fabric-accent)] font-medium"
+							: "border-border text-muted-foreground hover:border-input",
+					)
+				}
+				chip={({ label }) => label}
+			>
+				{hasActive && (
 					<button
-						key={cat.id}
 						type="button"
-						aria-pressed={selected}
-						onClick={() => onSelectCategory(cat.id)}
-						className={cn(
-							"shrink-0 rounded-full transition-opacity",
-							selected
-								? "opacity-100 ring-1 ring-link"
-								: "opacity-60 hover:opacity-100",
-						)}
+						onClick={onClear}
+						className="ml-auto flex items-center gap-1 px-1 text-xs text-faint hover:text-muted-foreground"
 					>
-						<Badge variant={cat.variant ?? "secondary"}>{cat.label}</Badge>
+						<Close className="size-3" />
+						Clear
 					</button>
-				);
-			})}
-		</fieldset>
+				)}
+			</FilterChoices>
+		</>
 	);
 
-	const filterRow = (
-		<fieldset
-			aria-label="Attributes"
-			className="min-w-0 flex flex-wrap items-center gap-1.5 px-4 pb-2 pt-1.5"
-		>
-			{filters.map((f) => {
-				const on = activeFilters.has(f.id);
-				return (
-					<button
-						key={f.id}
-						type="button"
-						aria-pressed={on}
-						onClick={() => onToggleFilter(f.id)}
-						className={cn(
-							"shrink-0 rounded-full border px-2.5 py-0.5 text-xs transition-colors",
-							on
-								? "border-link tint [--c:var(--fabric-accent)] font-medium"
-								: "border-border text-muted-foreground hover:border-input",
-						)}
-					>
-						{f.label}
-					</button>
-				);
-			})}
-			{hasActive && (
-				<button
-					type="button"
-					onClick={onClear}
-					className="ml-auto flex items-center gap-1 px-1 text-xs text-faint hover:text-muted-foreground"
-				>
-					<Close className="size-3" />
-					Clear
-				</button>
+	const phoneChrome = (
+		<>
+			{!panel && (!hideChrome || hasActive) && (
+				<PhoneFilterRow filter={filter} onOpen={() => setOpen(true)} />
 			)}
-		</fieldset>
+			<SidePanel
+				open={open}
+				onClose={() => setOpen(false)}
+				title="Filter"
+				phone="sheet"
+				footer={
+					// It keeps its place, so nothing moves under the thumb.
+					<Button
+						variant="secondary"
+						disabled={!hasActive}
+						focusableWhenDisabled
+						onClick={onClear}
+						className="h-11 w-full aria-disabled:opacity-50"
+					>
+						Clear filters
+					</Button>
+				}
+			>
+				{choices}
+			</SidePanel>
+		</>
 	);
 
 	return (
 		<div className="flex h-full w-full flex-col overflow-hidden">
+			{phone && phoneChrome}
 			{/* The toggle is a div-button (not a real <button>) so the Clear
 			    control can be a real nested <button> without invalid
 			    button-in-button nesting. */}
 			{/* A `FilterPanelProvider` means the list header carries the caret, so
 			    the sheet spends no row of its own on one. */}
-			{!hideChrome && !panel && (
+			{!phone && !hideChrome && !panel && (
 				// biome-ignore lint/a11y/useSemanticElements: nested <button> inside would be invalid button-in-button
 				<div
 					role="button"
@@ -373,11 +574,8 @@ export function FilterSheet({
 					/>
 				</div>
 			)}
-			{open && !hideChrome && (
-				<div className="shrink-0">
-					{categoryRow}
-					{filterRow}
-				</div>
+			{!phone && open && !hideChrome && (
+				<div className="shrink-0">{choices}</div>
 			)}
 			<div className="flex-1 overflow-y-auto">{children}</div>
 		</div>

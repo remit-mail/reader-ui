@@ -184,20 +184,29 @@ export async function testBackgroundRefresh(
 		const synced = (await readStore(page, inboxRecord)).reading?.body;
 		assert.match(synced ?? "", /refresh-mail/);
 		assert.doesNotMatch(synced ?? "", /foreground-mail/);
-		setMessages("missing-mail", "next-mail");
+		setMessages("missing-mail", "next-mail", "described-mail");
 		await run();
 		assert.deepEqual(
 			await page.evaluate(async () =>
 				Promise.all(
-					["missing-mail", "next-mail"].map(
+					["missing-mail", "next-mail", "described-mail"].map(
 						async (messageId) =>
 							!!(await caches.match(`/content/${messageId}/html`)),
 					),
 				),
 			),
-			[false, true],
-			"a 404 leaves the next body downloadable",
+			[false, true, false],
+			"a 404 leaves the next body downloadable, and a described one is not asked for",
 		);
+		await context.setOffline(true);
+		await page.goto(`${origin}/downloads/described-mail`);
+		await page
+			.frameLocator('iframe[title="Email content"]')
+			.getByText("Body that came with its description")
+			.waitFor();
+		await context.setOffline(false);
+		await page.goto(`${origin}/downloads`);
+		await page.waitForFunction(() => window.pwaTest.offline()?.state.partition);
 		const before401 = (await readStore(page, inboxRecord)).reading?.body;
 		await run({
 			path: "/api/session",

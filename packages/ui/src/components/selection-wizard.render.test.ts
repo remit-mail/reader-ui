@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import type { MatchCount, StepId, WizardDraft } from "../lib/wizard-steps.js";
 import {
@@ -15,6 +15,7 @@ import {
 } from "./filter-rule.js";
 import {
 	FolderStepBody,
+	type FooterNavProps,
 	MatchStepBody,
 	PropertiesStepBody,
 	ReviewStepBody,
@@ -25,7 +26,6 @@ import {
 	SelectionWizard,
 	type SelectionWizardProps,
 	type WizardMessage,
-	type WizardScreenProps,
 } from "./selection-wizard.js";
 
 const noop = () => {};
@@ -604,18 +604,6 @@ describe("RunStepBody", () => {
 		assert.doesNotMatch(html, /Nothing has changed/);
 		assert.doesNotMatch(html, /never started/);
 	});
-
-	it("says a filter saved with nothing to back-apply is live", () => {
-		const html = renderToString(
-			createElement(RunStepBody, {
-				...runProps,
-				state: "filterSaved",
-				scope: "standing",
-			}),
-		);
-		assert.match(html, /Filter saved/);
-		assert.doesNotMatch(html, /role="progressbar"/);
-	});
 });
 
 describe("RunFooter", () => {
@@ -727,32 +715,42 @@ describe("SelectionWizard", () => {
 		const html = renderToString(
 			createElement(SelectionWizard, wizardProps({ steps, step: "folder" })),
 		);
-		assert.match(text(html), /Step 3 of 5 · Folder/);
+		assert.match(text(html), /Step 3 of 5<span class="sr-only"> · Folder/);
 	});
 
-	it("leaves the wizard on Back from the opening step and from the run", () => {
+	it("leaves the wizard on Back from the opening step, and rewinds from a later one", () => {
 		const steps = stepsFor({ verb: "move", mode: "selected" });
-		let backs = 0;
+		const rewound: number[] = [];
 		let exits = 0;
-		const handlers = {
-			onBack: () => {
-				backs += 1;
-			},
-			onExit: () => {
-				exits += 1;
-			},
-		};
-		const pressBack = (step: StepId) => {
-			const screen = SelectionWizard(wizardProps({ steps, step, ...handlers }));
-			(screen.props as WizardScreenProps).onBack();
-		};
+		const screen = (step: StepId) =>
+			SelectionWizard(
+				wizardProps({
+					steps,
+					step,
+					onBack: (count) => rewound.push(count),
+					onExit: () => {
+						exits += 1;
+					},
+				}),
+			);
+		const pressBack = (step: StepId) =>
+			(
+				screen(step).props.actions as ReactElement<FooterNavProps>
+			).props.onBack();
 
 		pressBack("match");
-		pressBack("run");
-		assert.deepEqual({ backs, exits }, { backs: 0, exits: 2 });
+		assert.deepEqual({ rewound, exits }, { rewound: [], exits: 1 });
 
 		pressBack("folder");
-		assert.deepEqual({ backs, exits }, { backs: 1, exits: 2 });
+		assert.deepEqual({ rewound, exits }, { rewound: [1], exits: 1 });
+	});
+
+	it("closes every step behind the run", () => {
+		const steps = stepsFor({ verb: "move", mode: "selected" });
+		const html = renderToString(
+			createElement(SelectionWizard, wizardProps({ steps, step: "run" })),
+		);
+		assert.equal(html.match(/Already done\./g)?.length, steps.length - 1);
 	});
 
 	it("flips the header from the verb to Done once the job has ended", () => {
@@ -767,12 +765,12 @@ describe("SelectionWizard", () => {
 				}),
 			),
 		);
-		assert.match(running, /<h1[^>]*>Move<\/h1>/);
+		assert.match(running, /<span[^>]*>Move<\/span>/);
 
 		const ended = renderToString(
 			createElement(SelectionWizard, wizardProps({ steps, step: "run" })),
 		);
-		assert.match(ended, /<h1[^>]*>Done<\/h1>/);
+		assert.match(ended, /<span[^>]*>Done<\/span>/);
 
 		const failed = renderToString(
 			createElement(
@@ -784,8 +782,8 @@ describe("SelectionWizard", () => {
 				}),
 			),
 		);
-		assert.match(failed, /<h1[^>]*>Move<\/h1>/);
-		assert.doesNotMatch(failed, /<h1[^>]*>Done<\/h1>/);
+		assert.match(failed, /<span[^>]*>Move<\/span>/);
+		assert.doesNotMatch(failed, /<span[^>]*>Done<\/span>/);
 	});
 
 	it("keeps a blocked Continue pressable and dimmed, and says what is missing", () => {
@@ -804,7 +802,7 @@ describe("SelectionWizard", () => {
 		// Nothing disables (#477 1.7), and `aria-disabled` disables it for
 		// everyone driving the page by anything other than a mouse.
 		assert.doesNotMatch(html, /aria-disabled/);
-		assert.doesNotMatch(html, /<button[^>]*disabled=""/);
+		assert.doesNotMatch(html, /<button[^>]*disabled=""[^>]*>Continue/);
 	});
 
 	it("carries the blocked reason on the control before it is pressed, and announces it after", () => {

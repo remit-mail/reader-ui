@@ -8,19 +8,16 @@ import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.
 import {
 	ACCOUNT_SERVICE_ROWS,
 	AccountHealthCard,
-	Alert,
-	AlertAction,
-	AlertDescription,
 	Badge,
 	Button,
 	ConfirmPrompt,
 	FailureAlert,
 	type RowAction,
 	RowActions,
-	SettingsShell,
 	Skeleton,
+	WizardOverlay,
 } from "@remit/ui";
-import { CircleCheck, Plus, Trash, X } from "@remit/ui/icons";
+import { Plus, Trash } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -32,6 +29,7 @@ import {
 import { AccountFormPanel } from "../../components/settings/AccountFormPanel";
 import { AccountServices } from "../../components/settings/AccountServices";
 import { DangerZone } from "../../components/settings/DangerZone";
+import { SettingsPage } from "../../components/settings/SettingsPage";
 import { SpecialFolderPrompt } from "../../components/settings/SpecialFolderPrompt";
 import {
 	REDIRECT_STALL_MESSAGE,
@@ -40,8 +38,6 @@ import {
 import { useReturnFromRedirect } from "../../hooks/useReturnFromRedirect";
 import { formatRelativeTime } from "../../lib/format";
 import { invalidateSidebar } from "../../lib/sidebar";
-import { useOpenSettingsSection } from "../../routing/sections";
-import { useSettingsNavItems } from "../settings";
 import { accountsHelp } from "./-shared/help-copy";
 
 const accountsSearchSchema = z.object({
@@ -223,9 +219,6 @@ const LoadingSkeleton = () => (
 function AccountsSettings() {
 	const search = Route.useSearch();
 	const navigate = useNavigate({ from: Route.fullPath });
-	const navItems = useSettingsNavItems();
-	const openSettingsSection = useOpenSettingsSection();
-	const [helpOpen, setHelpOpen] = useState(true);
 
 	const [showForm, setShowForm] = useState(false);
 	const [showAddWizard, setShowAddWizard] = useState(false);
@@ -237,8 +230,6 @@ function AccountsSettings() {
 	const [deletingAccountId, setDeletingAccountId] = useState<string | null>(
 		null,
 	);
-	/** Success message shown after a successful OAuth callback */
-	const [successMessage, setSuccessMessage] = useState<string | null>(null);
 	/** Error message shown when the OAuth flow returned an error */
 	const [oauthErrorMessage, setOauthErrorMessage] = useState<string | null>(
 		null,
@@ -420,38 +411,12 @@ function AccountsSettings() {
 	};
 
 	return (
-		<SettingsShell
-			items={navItems}
+		<SettingsPage
 			activeId="accounts"
 			title="Accounts"
 			description="Every account keeps syncing — muted ones just stay out of unified views."
 			help={accountsHelp}
-			helpOpen={helpOpen}
-			onToggleHelp={() => setHelpOpen((v) => !v)}
-			onSelect={openSettingsSection}
-			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
-			{successMessage && (
-				<Alert
-					data-testid="oauth-success-banner"
-					role="status"
-					className="*:[svg]:text-success"
-				>
-					<CircleCheck aria-hidden="true" />
-					<AlertDescription>{successMessage}</AlertDescription>
-					<AlertAction>
-						<Button
-							size="icon-sm"
-							variant="ghost"
-							aria-label="Dismiss"
-							onClick={() => setSuccessMessage(null)}
-						>
-							<X />
-						</Button>
-					</AlertAction>
-				</Alert>
-			)}
-
 			{oauthErrorMessage && (
 				<FailureAlert
 					data-testid="oauth-error-banner"
@@ -587,18 +552,12 @@ function AccountsSettings() {
 				</div>
 			)}
 
-			{/* Add account wizard — steps 2–7 in a full-screen overlay. No safe-area
-			    frame: the wizard shell inside owns the device insets, because
-			    /onboarding mounts it with nothing around it. */}
 			{showAddWizard && (
-				<div className="fixed inset-0 z-40 overflow-auto bg-background">
+				<WizardOverlay label="Add an account">
 					<OnboardingWizard
 						skipWelcome
 						microsoftReturn={microsoftReturn}
 						onComplete={() => {
-							if (microsoftReturn?.kind === "connected") {
-								setSuccessMessage("Account connected successfully.");
-							}
 							setShowAddWizard(false);
 							setMicrosoftReturn(undefined);
 							queryClient.invalidateQueries({
@@ -610,7 +569,7 @@ function AccountsSettings() {
 							setMicrosoftReturn(undefined);
 						}}
 					/>
-				</div>
+				</WizardOverlay>
 			)}
 
 			{/* Add/Edit Form Panel */}
@@ -645,6 +604,6 @@ function AccountsSettings() {
 			</ConfirmPrompt>
 
 			<DangerZone />
-		</SettingsShell>
+		</SettingsPage>
 	);
 }

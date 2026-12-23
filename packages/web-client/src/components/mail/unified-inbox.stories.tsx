@@ -68,6 +68,25 @@ export const Phone: Story = {
 	},
 };
 
+/** The filter comes up from the bottom, over a list that stays where it was. */
+export const PhoneFilter: Story = {
+	globals: phone,
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				mailWorld({ threads: [...world.threads, ...newsletterBacklog(14)] }),
+			),
+		},
+	},
+	play: async () => {
+		await rowOf("Q3 planning");
+		await userEvent.click(page().getByRole("button", { name: "Filter" }));
+		await expect(
+			await page().findByRole("dialog", { name: "Filter" }),
+		).toBeVisible();
+	},
+};
+
 export const FilteredToUnread: Story = {
 	play: async () => {
 		await rowOf("Dinner on Saturday?");
@@ -78,6 +97,90 @@ export const FilteredToUnread: Story = {
 			}),
 		);
 		await waitFor(() => expect(rows()).toHaveLength(6), routeLoad);
+	},
+};
+
+/** "Dinner on Saturday?" is read, so the filter that is on hides it. */
+export const SearchUnderAFilter: Story = {
+	play: async (context) => {
+		await FilteredToUnread.play?.(context);
+		await userEvent.type(page().getByLabelText("Search mail"), "Dinner");
+		await expect(
+			await page().findByText(
+				"No results for “Dinner” in unread mail",
+				{},
+				routeLoad,
+			),
+		).toBeVisible();
+		await expect(
+			page().getByText("Every message this search covers was checked."),
+		).toBeVisible();
+		await expect(
+			page().getByRole("button", { name: "Clear filters" }),
+		).toBeVisible();
+	},
+};
+
+export const SearchWithTheFilterCleared: Story = {
+	tags: ["!dev"],
+	play: async (context) => {
+		await SearchUnderAFilter.play?.(context);
+		await userEvent.click(page().getByRole("button", { name: "Clear filter" }));
+		await rowOf("Dinner on Saturday?");
+		await expect(page().getByLabelText("Search mail")).toHaveValue("Dinner");
+		await expect(
+			page().queryByRole("button", { name: "Clear filters" }),
+		).toBeNull();
+	},
+};
+
+export const PhoneSearchUnderAFilter: Story = {
+	globals: phone,
+	play: async () => {
+		await rowOf("Q3 planning");
+		await userEvent.click(page().getByRole("button", { name: "Filter" }));
+		await userEvent.click(
+			await page().findByRole("button", { name: "Unread" }),
+		);
+		await userEvent.click(page().getByRole("button", { name: "Close" }));
+		await waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
+		await userEvent.click(page().getByRole("button", { name: "Search" }));
+		await userEvent.type(page().getByLabelText("Search mail"), "Dinner");
+		await expect(
+			await page().findByText(/^No matches for/, {}, routeLoad),
+		).toBeVisible();
+		await expect(
+			page().getByRole("button", { name: /^Filter, on:\s*Unread$/ }),
+		).toBeVisible();
+	},
+};
+
+/** The drawer opens over a search too, and stays when its last filter goes. */
+export const PhoneSearchWithTheFilterCleared: Story = {
+	tags: ["!dev"],
+	globals: phone,
+	play: async (context) => {
+		await PhoneSearchUnderAFilter.play?.(context);
+		await userEvent.click(page().getByRole("button", { name: /^Filter, on:/ }));
+		const drawer = await page().findByRole("dialog", { name: "Filter" });
+		const unread = within(drawer).getByRole("button", { name: "Unread" });
+		await userEvent.click(unread);
+		await expect(unread).toHaveAttribute("aria-pressed", "false");
+		await userEvent.click(unread);
+		await userEvent.click(
+			within(drawer).getByRole("button", { name: "Close" }),
+		);
+		await waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
+
+		await userEvent.click(
+			await page().findByRole("button", { name: "Clear filter" }, routeLoad),
+		);
+		// The match itself is bold, in an element of its own.
+		await expect(
+			await page().findByText("on Saturday?", {}, routeLoad),
+		).toBeVisible();
+		await expect(page().getByLabelText("Search mail")).toHaveValue("Dinner");
+		await expect(page().queryByRole("button", { name: /^Filter/ })).toBeNull();
 	},
 };
 

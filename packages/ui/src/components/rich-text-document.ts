@@ -88,12 +88,18 @@ export const $documentFormatting = (): string[] => {
  * table widths. None of that means anything in a recipient's client, so the
  * outgoing document goes back through the same profile a paste comes in
  * through.
+ *
+ * Deleting a document that is only a rule leaves no node behind, not even a
+ * paragraph. It still reads as an empty paragraph, because the composer takes
+ * an empty string for an editor that has not reported yet and keeps the old HTML.
  */
 export const $readRichText = (
 	editor: LexicalEditor,
 	owns?: ContentIdOwner,
 ): RichTextValue => ({
-	html: sanitizeAdoptedHtml($generateHtmlFromNodes(editor, null), owns),
+	html:
+		sanitizeAdoptedHtml($generateHtmlFromNodes(editor, null), owns) ||
+		"<p><br></p>",
 	text: $convertToMarkdownString(COMPOSE_TRANSFORMERS),
 	formatting: $documentFormatting(),
 });

@@ -174,6 +174,9 @@ try {
 			2,
 		),
 	);
+	// Tailwind reads the class names of every file git does not ignore, and an
+	// earlier build is full of them.
+	writeFileSync(join(consumer, ".gitignore"), "dist*\n");
 	writeFileSync(
 		join(consumer, "src", "main.tsx"),
 		[
@@ -186,7 +189,7 @@ try {
 			'import { checkSession, sessionFetch } from "@remit/web-client/session";',
 			'import { betterAuthProvider } from "@remit/web-client/auth/better-auth";',
 			'import { cognitoAuthProvider } from "@remit/web-client/auth/cognito";',
-			'window.pwaTest = { dirty: false, version: __APP_SHA__, loadProbe: () => import("./lazy-probe") };',
+			'window.pwaTest = { dirty: false, version: globalThis.__REMIT_CONFIG__.build.commit, scripts: import.meta.env.VITE_SCRIPTS, loadProbe: () => import("./lazy-probe") };',
 			'window.addEventListener("pageshow", event => { window.pwaTest.restored = event.persisted; });',
 			"registerUpdateBlocker(() => window.pwaTest.dirty);",
 			'try { sessionStorage.setItem("pwa-loads", String(Number(sessionStorage.getItem("pwa-loads") ?? 0) + 1)); } catch {}',
@@ -207,7 +210,7 @@ try {
 	);
 	writeFileSync(
 		join(consumer, "src/lazy-probe.ts"),
-		"export const version = __APP_SHA__;\n",
+		"export const scripts = import.meta.env.VITE_SCRIPTS;\n",
 	);
 	writeFileSync(
 		join(consumer, "vite.config.js"),
@@ -274,7 +277,11 @@ try {
 		);
 	}
 
-	const env = { ...process.env, REMIT_SPELLCHECK_LANGUAGES: "en" };
+	const env = {
+		...process.env,
+		REMIT_SPELLCHECK_LANGUAGES: "en",
+		VITE_SCRIPTS: "one",
+	};
 	delete env.REMIT_SPELLCHECK_ENGINE_DIR;
 	run(join(consumer, "node_modules", ".bin", "vite"), ["build"], {
 		cwd: consumer,

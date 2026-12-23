@@ -65,22 +65,22 @@ describe("FilterSheet", () => {
 });
 
 describe("FilterSheet under a FilterPanelProvider", () => {
+	const filter = {
+		categories,
+		filters,
+		selectedCategory: "all",
+		activeFilters: new Set<string>(),
+		onSelectCategory: () => undefined,
+		onToggleFilter: () => undefined,
+		onClear: () => undefined,
+	};
 	const underProvider = (overrides: Partial<FilterSheetProps> = {}) =>
 		renderToString(
 			createElement(
 				FilterPanelProvider,
-				{ hasSheet: true },
+				{ filter },
 				createElement(FilterToggle),
-				createElement(FilterSheet, {
-					categories,
-					filters,
-					selectedCategory: "all",
-					activeFilters: new Set<string>(),
-					onSelectCategory: () => undefined,
-					onToggleFilter: () => undefined,
-					onClear: () => undefined,
-					...overrides,
-				}),
+				createElement(FilterSheet, { ...filter, ...overrides }),
 			),
 		);
 
@@ -106,7 +106,7 @@ describe("FilterSheet under a FilterPanelProvider", () => {
 		const html = renderToString(
 			createElement(
 				FilterPanelProvider,
-				{ hasSheet: false },
+				{ filter: undefined },
 				createElement(FilterToggle),
 			),
 		);

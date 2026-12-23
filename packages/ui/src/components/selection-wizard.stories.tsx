@@ -170,7 +170,7 @@ function WizardDriver({
 	const [nudged, setNudged] = useState(false);
 	const [clauseSeq, setClauseSeq] = useState(0);
 	const [runState, setRunState] = useState<RunState>(
-		entry.runState ?? "backApplyComplete",
+		entry.runState ?? "backApplyRunning",
 	);
 	const [step, setStep] = useState<StepId>(
 		entry.startAt ?? (fromSearch ? "properties" : "match"),
@@ -442,7 +442,7 @@ const meta: Meta = {
 	globals: { viewport: { value: "mobileShort" } },
 	decorators: [
 		(Story) => (
-			<div className="relative h-dvh w-full overflow-hidden bg-card">
+			<div className="flex h-dvh flex-col bg-background font-sans text-foreground">
 				<Story />
 			</div>
 		),
@@ -457,14 +457,17 @@ const shows =
 	async ({ canvasElement }: { canvasElement: HTMLElement }) => {
 		const canvas = within(canvasElement);
 		for (const text of present) {
-			const [match] = await canvas.findAllByText(
+			// A phone keeps the step list, which repeats the question, out of view.
+			const matches = await canvas.findAllByText(
 				typeof text === "string"
 					? (_, element) =>
 							element?.textContent === text &&
 							![...element.children].some((child) => child.textContent === text)
 					: text,
 			);
-			await expect(match).toBeVisible();
+			await expect(
+				matches.find((match) => match.checkVisibility()) ?? null,
+			).toBeVisible();
 		}
 		for (const text of absent) {
 			await expect(canvas.queryAllByText(text)).toHaveLength(0);
@@ -636,14 +639,6 @@ export const DeleteReviewProperties: Story = {
 	),
 };
 
-export const DeleteDone: Story = {
-	name: "Delete — done",
-	play: shows(["Deleted 3", /Every message the match reached was deleted/]),
-	render: () => (
-		<Flow preselected={3} openAt={{ verb: "delete", startAt: "run" }} />
-	),
-};
-
 export const DeleteLeftSomeAlone: Story = {
 	name: "Delete — some mail left alone",
 	play: shows([
@@ -653,7 +648,12 @@ export const DeleteLeftSomeAlone: Story = {
 	render: () => (
 		<Flow
 			preselected={3}
-			openAt={{ verb: "delete", startAt: "run", leftAlone: 1 }}
+			openAt={{
+				verb: "delete",
+				startAt: "run",
+				runState: "backApplyComplete",
+				leftAlone: 1,
+			}}
 		/>
 	),
 };
@@ -980,22 +980,6 @@ export const RunBackApplyInFlight: Story = {
 	),
 };
 
-export const RunBackApplyDone: Story = {
-	name: "Run — back-apply done",
-	play: shows(["Rule saved and applied"]),
-	render: () => (
-		<Flow
-			preselected={3}
-			openAt={{
-				verb: "organize",
-				startAt: "run",
-				scope: "standing",
-				runState: "backApplyComplete",
-			}}
-		/>
-	),
-};
-
 export const RunBackApplyFailed: Story = {
 	name: "Run — back-apply failed",
 	play: shows([
@@ -1066,22 +1050,6 @@ export const RunStatusUnknown: Story = {
 	),
 };
 
-export const RunFilterSaved: Story = {
-	name: "Run — filter saved",
-	play: shows(["Filter saved"]),
-	render: () => (
-		<Flow
-			preselected={3}
-			openAt={{
-				verb: "organize",
-				startAt: "run",
-				scope: "standing",
-				runState: "filterSaved",
-			}}
-		/>
-	),
-};
-
 export const RunCommitFailed: Story = {
 	name: "Run — commit failed",
 	play: shows(["Couldn't save the rule", "Nothing has changed.", "Try again"]),
@@ -1140,17 +1108,24 @@ export const RunAnotherIsGoing: Story = {
 	),
 };
 
-export const RunOnceDone: Story = {
-	name: "Run — one-off done",
-	play: shows(["Organized 3"]),
+/** The rule's pass can run again. The mail in other folders waits for the other run. */
+export const RunBackApplyFailedAndMoveRefused: Story = {
+	name: "Run — back-apply failed, other folders refused",
+	play: shows([
+		"Rule saved — some mail stayed put",
+		/left alone\. A delete of 1,284 messages in Inbox is still running/,
+		"Retry 2",
+	]),
 	render: () => (
 		<Flow
 			preselected={3}
 			openAt={{
 				verb: "organize",
 				startAt: "run",
-				scope: "once",
-				runState: "backApplyComplete",
+				scope: "standing",
+				runState: "backApplyFailed",
+				runFailureReason:
+					"A delete of 1,284 messages in Inbox is still running — stop it first.",
 			}}
 		/>
 	),

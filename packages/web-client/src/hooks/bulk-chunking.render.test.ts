@@ -13,9 +13,11 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { createElement } from "react";
 import { BULK_ACTION_CHUNK_SIZE } from "../lib/bulk-actions";
+import { UNIFIED_INBOX } from "../lib/collection-criteria";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { type HttpMock, httpError, mockFetch } from "../test-support/http";
 import { useApplyLabel } from "./useApplyLabel";
+import { useCollectionUnreadCount } from "./useCollectionThreads";
 import { useDeleteMessages } from "./useDeleteMessages";
 import { useToggleReadFor } from "./useMarkAsRead";
 import { useMoveMessages } from "./useMoveMessages";
@@ -177,4 +179,46 @@ describe("the other verbs a selection reaches", () => {
 			assert.equal((call.body as { labelId?: string })?.labelId, "lbl-1");
 		}
 	});
+});
+
+describe("the unread count after a selection of two calls", () => {
+	const selection = ids(BULK_ACTION_CHUNK_SIZE + 1);
+	const placed = selection.map((id) => ({
+		id,
+		mailboxId: INBOX,
+		accountId: "acc-1",
+		permanent: false,
+	}));
+	const useVerbs = () => ({
+		...useToggleReadFor({ mailboxId: INBOX }),
+		...useMoveMessages({ mailboxId: INBOX }),
+		...useDeleteMessages({ mailboxId: INBOX }),
+		unread: useCollectionUnreadCount(UNIFIED_INBOX),
+	});
+	const verbs: [string, (hook: ReturnType<typeof useVerbs>) => void][] = [
+		["read", (hook) => hook.toggleReadFor(selection, true)],
+		["unread", (hook) => hook.toggleReadFor(selection, false)],
+		["moved", (hook) => void hook.moveMessages(placed, ARCHIVE)],
+		["deleted", (hook) => hook.deleteMessages(placed)],
+	];
+
+	for (const [name, act] of verbs)
+		it(`is asked for once, after the last call: ${name}`, async () => {
+			http.restore();
+			const writes = () =>
+				http.calls.filter(({ method }) => method !== "GET").length;
+			http = mockFetch(({ path }) =>
+				path === "/threads"
+					? { items: [], count: 10 + writes() }
+					: { successCount: 1, failureCount: 0 },
+			);
+			const hook = mountHook(useVerbs);
+			await harness?.waitFor(() => hook().unread === 10);
+
+			act(hook());
+			await harness?.waitFor(() => hook().unread === 12);
+
+			assert.equal(writes(), 2);
+			assert.equal(http.to("/threads").length, 2);
+		});
 });

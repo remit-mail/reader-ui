@@ -33,6 +33,8 @@ export interface SelectionTopBarNotice {
 export interface SelectionTopBarSelectAll {
 	checked: boolean;
 	indeterminate?: boolean;
+	/** No rows to tick. The control keeps its place, so the bar does not shift. */
+	disabled?: boolean;
 	onChange: () => void;
 }
 
@@ -72,7 +74,7 @@ export interface SelectionTopBarProps {
 	searchField?: ReactNode;
 	/**
 	 * A row below the action row, up only while nothing is ticked — the
-	 * search's make-this-a-filter affordance. A selection's own verbs take the
+	 * search's make-this-a-filter affordance, or the filter that is on. A selection's own verbs take the
 	 * bar over, so the second way into the same wizard stands down.
 	 */
 	idleSlot?: ReactNode;
@@ -137,10 +139,17 @@ function SelectAllToggle({
 	className: string;
 }) {
 	return (
-		<Label className={cn("min-h-11 cursor-pointer text-primary", className)}>
+		<Label
+			className={cn(
+				"min-h-11 text-primary",
+				selectAll.disabled ? "opacity-50" : "cursor-pointer",
+				className,
+			)}
+		>
 			<Checkbox
 				checked={selectAll.checked}
 				indeterminate={selectAll.indeterminate}
+				disabled={selectAll.disabled}
 				onCheckedChange={selectAll.onChange}
 			/>
 			<span className="sr-only @xs:not-sr-only">

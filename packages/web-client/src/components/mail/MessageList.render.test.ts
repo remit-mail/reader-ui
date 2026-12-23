@@ -71,6 +71,7 @@ interface Mounted {
 	cursor: () => string | undefined;
 	releaseOpen: (messageId: string) => void;
 	arrive: (messageId: string) => void;
+	fail: () => void;
 }
 
 const mount = async (viewportWidth = 1440): Promise<Mounted> => {
@@ -85,12 +86,15 @@ const mount = async (viewportWidth = 1440): Promise<Mounted> => {
 	let cursor: string | undefined;
 	let setSelected: ((messageId: string | undefined) => void) | undefined;
 	let arrive: (messageId: string) => void = () => undefined;
+	let fail: () => void = () => undefined;
 
 	const Host = () => {
 		const [selected, set] = useState<string | undefined>(undefined);
 		setSelected = set;
 		const [rows, setRows] = useState(threads);
 		arrive = (messageId) => setRows([thread(messageId), ...rows]);
+		const [isError, setIsError] = useState(false);
+		fail = () => setIsError(true);
 		return createElement(
 			"div",
 			null,
@@ -100,6 +104,7 @@ const mount = async (viewportWidth = 1440): Promise<Mounted> => {
 				threads: rows,
 				selectedMessageId: selected,
 				isLoading: false,
+				isError,
 				listTitle: "Inbox",
 				onDeleteMessages: () => undefined,
 				onMoveMessages: async () => undefined,
@@ -168,6 +173,7 @@ const mount = async (viewportWidth = 1440): Promise<Mounted> => {
 		cursor: () => cursor,
 		releaseOpen: (messageId) => act(() => setSelected?.(messageId)),
 		arrive: (messageId) => act(() => arrive(messageId)),
+		fail: () => act(() => fail()),
 	};
 };
 
@@ -219,4 +225,81 @@ it("keeps a row's element when mail arrives above it", async () => {
 	arrive("msg-new");
 	assert.ok(row("msg-new"));
 	assert.ok(row("msg-a") === before, "the row was given another message");
+});
+
+// A failed refresh keeps the rows it had, under an error that hides them.
+it("ticks no rows that an error hides", async () => {
+	const { mounted, fail } = await mount();
+	const selectAll = () =>
+		mounted.query('[data-selection-bar] [role="checkbox"]');
+	assert.equal(selectAll()?.getAttribute("aria-disabled"), null);
+	fail();
+	assert.equal(selectAll()?.getAttribute("aria-disabled"), "true");
+});
+
+// The events come in the order Chromium sends them for real fingers and a real mouse.
+describe("a long press on a phone", () => {
+	const [mouse, finger, secondFinger, keyboard] = [1, 2, 3, -1];
+
+	const mountPhone = async () => {
+		const { mounted, router } = await mount(390);
+		const row = (messageId: string): HTMLElement => {
+			const found = mounted.query(`[data-message-id="${messageId}"]`);
+			assert.ok(found, `no row for ${messageId}`);
+			return found;
+		};
+		const send = (type: string, target: HTMLElement, pointerId: number) =>
+			mounted.dispatch(
+				target,
+				new PointerEvent(type, {
+					bubbles: true,
+					cancelable: true,
+					pointerId,
+					pointerType: pointerId === mouse ? "mouse" : "touch",
+					isPrimary: pointerId !== secondFinger,
+					buttons: type === "pointerdown" ? 1 : 0,
+				}),
+			);
+		const ticked = () =>
+			mounted
+				.queryAll('[data-message-id][aria-selected="true"]')
+				.map((element) => element.dataset.messageId);
+		await mounted.waitFor(
+			() => mounted.query('[data-message-id="msg-a"]') !== null,
+			"the list is up",
+		);
+		return { mounted, router, row, send, ticked };
+	};
+
+	it("ticks only that email, opens nothing and leaves a mouse click alone", async () => {
+		const { mounted, router, row, send, ticked } = await mountPhone();
+		send("pointerdown", row("msg-a"), finger);
+		await mounted.waitFor(() => ticked().length > 0, "the press ticked a row");
+		assert.deepEqual(ticked(), ["msg-a"]);
+
+		send("pointerdown", row("msg-b"), mouse);
+		send("pointerup", row("msg-b"), mouse);
+		send("click", row("msg-b"), mouse);
+		assert.deepEqual(ticked(), ["msg-a", "msg-b"]);
+
+		send("pointerup", row("msg-a"), finger);
+		send("click", row("msg-a"), finger);
+		await mounted.flush();
+		assert.deepEqual(ticked(), ["msg-a", "msg-b"]);
+		assert.equal(router.state.location.pathname, LIST_PATH);
+	});
+
+	it("leaves the next Enter alone after a press with two fingers", async () => {
+		const { mounted, row, send, ticked } = await mountPhone();
+		send("pointerdown", row("msg-a"), finger);
+		await mounted.waitFor(() => ticked().length > 0, "the press ticked a row");
+		// Neither finger gets a click.
+		send("pointerdown", row("msg-c"), secondFinger);
+		send("pointerup", row("msg-a"), finger);
+		send("pointerup", row("msg-c"), secondFinger);
+
+		// Enter on a button reaches the page as a click without a pointer.
+		send("click", mounted.byLabel("Cancel selection"), keyboard);
+		assert.deepEqual(ticked(), []);
+	});
 });

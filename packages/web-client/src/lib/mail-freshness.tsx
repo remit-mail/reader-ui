@@ -20,7 +20,11 @@ import {
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { buildMutationErrorBanner } from "../components/ui/error-banners";
 import { useStaleAccountSync } from "../hooks/useStaleAccountSync";
-import { isHotSyncWindowActive } from "./hot-sync-window";
+import { configOptions } from "./config-options";
+import {
+	isHotSyncWindowActive,
+	subscribeHotSyncWindow,
+} from "./hot-sync-window";
 import { useMailContext } from "./mail-context";
 import type { ResultFolderIndex } from "./result-folder";
 import { invalidateSidebar, sidebarOptions } from "./sidebar";
@@ -181,6 +185,13 @@ export const hasGrown = (
 	current: MailboxHighWaterMarks,
 ): boolean => grownMailboxIds(baseline, current).length > 0;
 
+/** What the status answers reported and the lists have not been asked for yet. */
+const nothingHeld = () => ({
+	arrivedIn: [] as string[],
+	thread: false,
+	sidebar: false,
+});
+
 interface MailFreshnessContextValue {
 	/** True once any of these accounts has grown since it was last acknowledged. */
 	hasNewMail: (accountIds: readonly string[]) => boolean;
@@ -222,10 +233,20 @@ interface MailFreshnessProviderProps {
  * nothing — the message is already on our side, so an open list showing it is a
  * cache read, not IMAP work. The dot is still the account-level signal.
  *
- * The sidebar is asked for again, once however many accounts changed, when a
- * folder took new mail or an attempt at a round finished, and its rows are behind
- * the status answer or a folder's mail changed since the answer before. The
- * shell's query client retries a refresh that fails.
+ * The sidebar is asked for again, once however many accounts changed, when new
+ * mail arrived, or when an attempt at a round finished and its rows are behind the
+ * status answer or a folder's mail changed since the answer before. The shell's
+ * query client retries a refresh that fails.
+ *
+ * Those refreshes wait until no status answer is open, so accounts that are read
+ * together share one. An answer that fails or is given up ends the wait as well,
+ * and one that hangs holds the others back until their next poll at most.
+ * After a Refresh press nothing waits, and leaving the mail view asks for what is
+ * still held.
+ *
+ * The settings are asked for again when an account's list of folders changed. They
+ * name its Trash and Archive among the folders known when they were read, which
+ * for a new account is before all of them are found.
  */
 export function MailFreshnessProvider({
 	accounts,
@@ -263,25 +284,43 @@ export function MailFreshnessProvider({
 	const comparedRef = useRef(new Map<string, ComparedAnswer>());
 	const [newMail, setNewMail] = useState<ReadonlySet<string>>(new Set());
 
-	const readings = useQueries({
+	const { readings, reads } = useQueries({
 		queries: accounts.map(({ accountId }) => ({
 			...syncOperationsGetSyncStatusOptions({ path: { accountId } }),
 			refetchInterval: () =>
 				isHotSyncWindowActive() ? REFRESH_POLL_MS : FRESHNESS_POLL_MS,
 			staleTime: FRESHNESS_POLL_MS,
 		})),
-		combine: (results) => results.map(({ data }) => data),
+		combine: (results) => ({
+			readings: results.map(({ data }) => data),
+			reads: results.map(({ isFetching, dataUpdatedAt, errorUpdatedAt }) => ({
+				open: isFetching,
+				endedAt: Math.max(dataUpdatedAt, errorUpdatedAt),
+			})),
+		}),
 	});
+	/** The status reads as they were before the wait, and whether the wait is over. */
+	const waitRef = useRef({ before: reads, over: false });
+	const heldRef = useRef(nothingHeld());
+	const refreshHeld = useCallback(() => {
+		const { arrivedIn, thread, sidebar } = heldRef.current;
+		heldRef.current = nothingHeld();
+		if (arrivedIn.length > 0)
+			invalidateThreadListQueries(queryClient, threadListCacheKeys(arrivedIn));
+		if (thread) void queryClient.invalidateQueries({ queryKey: OPEN_THREAD });
+		if (sidebar) void invalidateSidebar(queryClient);
+	}, [queryClient]);
 	const accountIdsKey = accounts.map(({ accountId }) => accountId).join(",");
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: readings and account IDs trigger observation; use the latest folder index and dot state when processing them.
 	useEffect(() => {
 		let changed = false;
-		let anyFolderGrew = false;
-		let sidebarChanged = false;
+		const held = heldRef.current;
+		let foldersChanged = false;
 		const sidebar = queryClient.getQueryData(sidebarOptions().queryKey);
 		const next = new Set(newMail);
-		accounts.forEach(({ accountId, syncedServices }, index) => {
+		accounts.forEach((account, index) => {
+			const { accountId, syncedServices, lastSyncAt } = account;
 			const data = readings[index];
 			if (!data) return;
 			tracker.observe(accountId, data);
@@ -302,11 +341,24 @@ export function MailFreshnessProvider({
 				]),
 			);
 			previousMarksRef.current.set(accountId, everyFolder);
+			// Not the sidebar's rows: other reloads can bring those up to date first.
+			// Settings without `lastSyncAt` were read before the first look for folders
+			// was done, so they can miss some that this first answer has.
+			if (
+				previous
+					? previous.size !== everyFolder.size ||
+						[...everyFolder.keys()].some((id) => !previous.has(id))
+					: everyFolder.size > 0 && lastSyncAt === undefined
+			)
+				foldersChanged = true;
 			const grown = previous ? grownMailboxIds(previous, everyFolder) : [];
 			const arrivals = grown.filter((mailboxId) => current.has(mailboxId));
-			if (grown.length > 0) anyFolderGrew = true;
+			// A reply in the thread on screen can land in any folder, Sent included.
+			if (grown.length > 0) held.thread = true;
 			if (arrivals.length > 0) {
-				invalidateThreadListQueries(queryClient, threadListCacheKeys(arrivals));
+				held.arrivedIn.push(...arrivals);
+				// The rows can hold new mail that the count, read a moment earlier, missed.
+				held.sidebar = true;
 			}
 
 			// Without rows the load on its way brings what this answer says.
@@ -337,7 +389,7 @@ export function MailFreshnessProvider({
 						(mailDiffers(compared.finished, mail) ||
 							(completed && mailDiffers(compared.completed, mail))))
 				)
-					sidebarChanged = true;
+					held.sidebar = true;
 				if (attemptEnded) {
 					comparedRef.current.set(accountId, {
 						answer: data,
@@ -370,12 +422,32 @@ export function MailFreshnessProvider({
 				changed = true;
 			}
 		});
-		// A reply in the thread on screen can land in any folder, Sent included.
-		if (anyFolderGrew)
-			void queryClient.invalidateQueries({ queryKey: OPEN_THREAD });
-		if (sidebarChanged) void invalidateSidebar(queryClient);
+		if (foldersChanged)
+			void queryClient.invalidateQueries({
+				queryKey: configOptions().queryKey,
+			});
 		if (changed) setNewMail(next);
 	}, [accountIdsKey, readings, tracker]);
+
+	useEffect(() => {
+		const wait = waitRef.current;
+		// An account that answered or failed during the wait and is asked again has
+		// started its next poll. One asked for the first time only joins the wait.
+		wait.over ||= reads.some(
+			({ open, endedAt }, index) =>
+				open && endedAt !== wait.before[index]?.endedAt,
+		);
+		const answering = reads.some(({ open }) => open);
+		if (!answering || wait.over || isHotSyncWindowActive()) refreshHeld();
+		if (!answering) waitRef.current = { before: reads, over: false };
+	}, [reads, refreshHeld]);
+	useEffect(() => {
+		const unsubscribe = subscribeHotSyncWindow(refreshHeld);
+		return () => {
+			unsubscribe();
+			refreshHeld();
+		};
+	}, [refreshHeld]);
 
 	const hasNewMail = useCallback(
 		(ids: readonly string[]) => ids.some((id) => newMail.has(id)),

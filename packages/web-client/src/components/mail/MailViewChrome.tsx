@@ -7,17 +7,16 @@
  * category / attribute / source selection state. The same filter config feeds
  * the phone search takeover (via `MailListHeader`), so filters carry across.
  *
- * An active search takes the sheet down. Filtering and searching narrow the same
- * list by the same intent, and the sheet and the search's "Make this a filter"
- * affordance want the same row above the list, so only one of them is up at a
- * time. The selection state is held here and survives, so clearing the query
- * restores the sheet exactly as it was.
+ * An active search takes the sheet's place above the list. Its state survives and
+ * still limits the search, so the header says which filter is on and clears it.
+ * Clearing the query restores the sheet exactly as it was.
  */
 import {
 	FilterPanelProvider,
 	type FilterPreset,
 	FilterSheet,
 	type FilterSheetProps,
+	type SearchFailure,
 	type SearchResult,
 } from "@remit/ui";
 import type { ReactNode } from "react";
@@ -42,6 +41,7 @@ interface MailViewChromeProps {
 	/** Literal/instant results — the "Top matches" section. */
 	searchResults?: SearchResult[];
 	searchLoading?: boolean;
+	searchFailure?: SearchFailure;
 	onSelectSearchResult?: (result: SearchResult) => void;
 	/** Section heading; see `MailListHeader`. */
 	searchResultsLabel?: string;
@@ -73,6 +73,7 @@ export function MailViewChrome({
 	footer,
 	searchResults,
 	searchLoading,
+	searchFailure,
 	onSelectSearchResult,
 	searchResultsLabel,
 	searchResultsInBody,
@@ -80,10 +81,6 @@ export function MailViewChrome({
 	loadMore,
 	spamOffer,
 }: MailViewChromeProps) {
-	// A query owns the pane: the filter chrome and the search's own affordance
-	// narrow the same list from the same place, so the filter sheet stands down
-	// for as long as something is being searched. Its state survives — clearing
-	// the query brings the sheet back with the same category and toggles.
 	const { searchInput } = useMailContext();
 	const searching = searchInput.trim().length > 0;
 
@@ -98,7 +95,7 @@ export function MailViewChrome({
 	};
 
 	return (
-		<FilterPanelProvider hasSheet={!searching}>
+		<FilterPanelProvider filter={filterConfig} searching={searching}>
 			<MailListHeader
 				title={title}
 				unreadCount={unreadCount}
@@ -106,6 +103,7 @@ export function MailViewChrome({
 				searchFilter={filterConfig}
 				searchResults={searchResults}
 				searchLoading={searchLoading}
+				searchFailure={searchFailure}
 				onSelectSearchResult={onSelectSearchResult}
 				searchResultsLabel={searchResultsLabel}
 				searchResultsInBody={searchResultsInBody}

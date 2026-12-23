@@ -79,8 +79,6 @@ export interface EmptyTrashBarProps extends EmptyTrashRefusalContext {
 	/** Messages the open Trash folder holds. */
 	messageCount: number;
 	isEmptying: boolean;
-	/** The service's own count, from the run that just finished. */
-	deletedCount?: number;
 	/** The reason the server refused, kept until the user acts on it. */
 	refusalReason?: FolderRoleRefusalReason;
 	onEmpty: () => void;
@@ -98,7 +96,6 @@ export interface EmptyTrashBarProps extends EmptyTrashRefusalContext {
 export function EmptyTrashBar({
 	messageCount,
 	isEmptying,
-	deletedCount,
 	refusalReason,
 	trashFolderLabel,
 	staleFolderLabel,
@@ -106,14 +103,8 @@ export function EmptyTrashBar({
 	onRepair,
 }: EmptyTrashBarProps) {
 	// The folder is emptied and nothing was refused: there is no verb left to
-	// offer. A standing refusal or a report of what went outlives the rows,
-	// so the user is never left to guess what the press did.
-	if (
-		messageCount < 1 &&
-		refusalReason === undefined &&
-		deletedCount === undefined
-	)
-		return null;
+	// offer. A standing refusal outlives the rows.
+	if (messageCount < 1 && refusalReason === undefined) return null;
 
 	const refusal = refusalReason
 		? emptyTrashRefusalCopy(refusalReason, {
@@ -127,11 +118,6 @@ export function EmptyTrashBar({
 		<div className="shrink-0 px-3 pt-2">
 			<div className="flex flex-col gap-2 rounded-md border border-border px-3 py-2">
 				<div className="flex flex-wrap items-center justify-end gap-2">
-					{deletedCount !== undefined && (
-						<p className="mr-auto text-xs text-faint" role="status">
-							{`${quantified(deletedCount)} erased from the mail server.`}
-						</p>
-					)}
 					{isEmptying || messageCount < 1 ? (
 						<Button variant="ghost" size="sm" disabled aria-busy={isEmptying}>
 							<Trash aria-hidden />

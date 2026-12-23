@@ -22,8 +22,11 @@ const filesIn = (directory: string): string[] =>
 			: [entry.name],
 	);
 
-/** The composer fetches these online; it does not work offline. */
-const SPELLCHECK_DIR = "spellcheck/";
+/**
+ * What a page fetches when it needs it, and does without offline: the composer's
+ * dictionaries, and the monitoring client that most hosts never load.
+ */
+const ON_DEMAND = ["spellcheck/", "assets/aws-rum-"];
 
 export const completePrecache = <T extends { url: string }>(
 	entries: T[],
@@ -34,7 +37,7 @@ export const completePrecache = <T extends { url: string }>(
 		(name) =>
 			!name.endsWith(".map") &&
 			name !== "sw.js" &&
-			!name.startsWith(SPELLCHECK_DIR) &&
+			!ON_DEMAND.some((prefix) => name.startsWith(prefix)) &&
 			!urls.has(name),
 	);
 	for (const required of ["index.html", "config.js"]) {
@@ -97,7 +100,11 @@ export const pwaPlugins = async (
 			injectManifest: {
 				rollupFormat: "iife",
 				globPatterns: ["**/*"],
-				globIgnores: ["**/*.map", "sw.js", `${SPELLCHECK_DIR}**`],
+				globIgnores: [
+					"**/*.map",
+					"sw.js",
+					...ON_DEMAND.map((prefix) => `${prefix}**`),
+				],
 				maximumFileSizeToCacheInBytes: 64 * 1024 * 1024,
 				manifestTransforms: [
 					async (entries) => {

@@ -4,9 +4,10 @@
  * a real keydown reaches, what the `g …` window does across two presses, and
  * what the layer leaves bound after it is taken down.
  */
-import "@remit/test-dom";
+
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { DEFAULT_VIEWPORT, setViewport } from "@remit/test-dom";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { TriageAction, TriageHandlers } from "./keymap.js";
@@ -64,6 +65,7 @@ afterEach(() => {
 	act(() => {
 		root.unmount();
 	});
+	setViewport(DEFAULT_VIEWPORT);
 });
 
 describe("useTriageKeyboard", () => {
@@ -116,6 +118,22 @@ describe("useTriageKeyboard", () => {
 		container.append(chip);
 		press("Backspace", {}, chip);
 		assert.deepEqual(fired, []);
+	});
+
+	it("deletes on Backspace in the desktop layout only", () => {
+		mount();
+		press("Backspace");
+		assert.deepEqual(fired, ["delete"]);
+
+		for (const width of [390, 900]) {
+			fired = [];
+			setViewport({ ...DEFAULT_VIEWPORT, width });
+			assert.equal(press("Backspace").defaultPrevented, false);
+			assert.deepEqual(fired, []);
+			press("Delete");
+			press("#");
+			assert.deepEqual(fired, ["delete", "delete"]);
+		}
 	});
 
 	it("claims ⌘A from the browser's select-all", () => {

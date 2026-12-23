@@ -4,7 +4,7 @@ import {
 	outboxDetailOperationsMintOutboxAttachmentMutation,
 	outboxDetailOperationsUpdateOutboxMessageMutation,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { wrapHttpFailure } from "../lib/api";
 import {
@@ -14,6 +14,7 @@ import {
 } from "../lib/compose-attachment-controller";
 
 import { sessionFetch } from "../lib/session";
+import { forgetDraftCopy } from "./useSaveDraft";
 
 export type { DraftForAttachment };
 
@@ -44,17 +45,25 @@ interface UseComposeAttachmentsOptions {
 export const useComposeAttachments = ({
 	ensureDraft,
 }: UseComposeAttachmentsOptions) => {
+	const queryClient = useQueryClient();
+	const onSuccess = (
+		_answer: unknown,
+		{ path }: { path: { outboxMessageId: string } },
+	) => forgetDraftCopy(queryClient, path.outboxMessageId);
 	const mintMutation = useMutation({
 		...outboxDetailOperationsMintOutboxAttachmentMutation(),
+		onSuccess,
 	});
 	const renewMutation = useMutation({
 		...outboxAttachmentOperationsRenewOutboxAttachmentMutation(),
 	});
 	const completeMutation = useMutation({
 		...outboxAttachmentOperationsCompleteOutboxAttachmentMutation(),
+		onSuccess,
 	});
 	const updateMutation = useMutation({
 		...outboxDetailOperationsUpdateOutboxMessageMutation(),
+		onSuccess,
 	});
 
 	const transportRef = useRef<AttachmentTransport | null>(null);

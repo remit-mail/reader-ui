@@ -8,7 +8,11 @@ import type {
 	RemitImapSidebarLabelRow,
 } from "@remit/api-http-client/types.gen.ts";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
-import { collectionUnreadQuery, UNIFIED_INBOX } from "./collection-criteria";
+import {
+	type CollectionCriteria,
+	collectionUnreadQuery,
+	UNIFIED_INBOX,
+} from "./collection-criteria";
 import { listPages } from "./list-pages";
 
 /** Every label and every folder of every account, each with its unread count. */
@@ -52,6 +56,35 @@ export const sidebarOptions = () =>
 	});
 
 /**
+ * Matches the unified inbox's unread count under every filter, or only under
+ * those that carry `criteria`.
+ */
+export const inboxUnreadQueryKey = (criteria: CollectionCriteria = {}) =>
+	unifiedThreadOperationsListAllThreadsQueryKey({
+		query: collectionUnreadQuery(UNIFIED_INBOX, criteria),
+	});
+
+/**
+ * Ask for the unified inbox's unread count again. A first load is dropped too:
+ * invalidating alone would keep its answer, which can be from before the change.
+ */
+export const invalidateInboxUnread = async (
+	queryClient: QueryClient,
+	criteria?: CollectionCriteria,
+): Promise<void> => {
+	const inboxUnread = { queryKey: inboxUnreadQueryKey(criteria) };
+	await queryClient.cancelQueries(inboxUnread);
+	await queryClient.invalidateQueries(inboxUnread);
+};
+
+/** Ask for the unified inbox's unread count again, or join a request already open. */
+export const refreshInboxUnread = (queryClient: QueryClient): Promise<void> =>
+	queryClient.invalidateQueries(
+		{ queryKey: inboxUnreadQueryKey() },
+		{ cancelRefetch: false },
+	);
+
+/**
  * Ask for the sidebar again, with the unified inbox's unread count, which is a
  * request of its own. Once per change: a second call restarts the reads.
  */
@@ -60,10 +93,6 @@ export const invalidateSidebar = async (
 ): Promise<void> => {
 	await Promise.all([
 		queryClient.invalidateQueries({ queryKey: sidebarOptions().queryKey }),
-		queryClient.invalidateQueries({
-			queryKey: unifiedThreadOperationsListAllThreadsQueryKey({
-				query: collectionUnreadQuery(UNIFIED_INBOX),
-			}),
-		}),
+		invalidateInboxUnread(queryClient),
 	]);
 };

@@ -1,6 +1,7 @@
 import {
   createContext,
   useContext,
+  useId,
   useMemo,
   type CSSProperties,
   type ReactNode,
@@ -14,6 +15,7 @@ import {
 import {
   endsDrag,
   markChipPress,
+  markDragEnd,
   useEventCalendarGestures,
 } from "#components/reui/event-calendar/event-calendar-dnd"
 import {
@@ -326,9 +328,18 @@ function EventCalendarEvent<TData = unknown>({
     viewConfig.renderAgendaEvent,
     viewConfig.renderEvent,
   ])
+  // The row's name is its title and time, so what a custom row adds describes it.
+  const describedBy = useId()
+  const described = view === "agenda" && Boolean(customContent)
   const content =
     children ??
-    customContent ??
+    (described ? (
+      <span id={describedBy} className="contents">
+        {customContent}
+      </span>
+    ) : (
+      customContent
+    )) ??
     (view === "agenda" ? agendaDefaultContent : defaultContent)
 
   const timeLabel = settings.i18n.functions.formatEventTime(
@@ -454,6 +465,7 @@ function EventCalendarEvent<TData = unknown>({
           ? `, ${settings.i18n.labels.continues}`
           : ""
       }`,
+    "aria-describedby": described ? describedBy : undefined,
     // A background tint alone conveys selection, so the chip is a real toggle
     // wherever it is interactive (agenda rows never select, previews are inert).
     "aria-pressed": interactive ? isSelected : undefined,
@@ -553,12 +565,13 @@ function EventCalendarEvent<TData = unknown>({
         <div className="relative min-w-0">
           {chipWithTooltip}
           {/* a press on the control is not one on the slot under it, which a
-              portaled chip's still reaches through the React tree */}
+              portaled chip's still reaches through the React tree. Let go
+              beside the control, its click lands on that slot and is ignored */}
           <span
             className="contents"
             onPointerDown={(e) => {
               e.stopPropagation()
-              markChipPress()
+              markDragEnd(e.nativeEvent)
             }}
             onClick={(e) => e.stopPropagation()}
           >

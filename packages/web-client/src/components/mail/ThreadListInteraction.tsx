@@ -535,22 +535,19 @@ export function ThreadListSelectionBar({
 			title={chrome.title || title}
 			titleMeta={chrome.titleMeta}
 			searchField={chrome.searchField}
-			idleSlot={chrome.makeFilterSlot}
+			idleSlot={chrome.idleSlot}
 			count={selectedCount}
 			onCancel={exitSelection}
 			onDelete={() => startSelectionVerb("delete")}
 			onMarkRead={() => startSelectionVerb("markRead")}
 			onCheckAgain={checkAgainSelection}
 			isBusy={isDeleting}
-			selectAll={
-				orderedIds.length > 0
-					? {
-							checked: allSelected,
-							indeterminate: selectedCount > 0 && !allSelected,
-							onChange: toggleAllLoaded,
-						}
-					: undefined
-			}
+			selectAll={{
+				checked: allSelected,
+				indeterminate: selectedCount > 0 && !allSelected,
+				disabled: orderedIds.length === 0 || chrome.searchResults !== null,
+				onChange: toggleAllLoaded,
+			}}
 		/>
 	);
 }

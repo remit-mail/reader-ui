@@ -197,16 +197,18 @@ export const AccountsLoading: Story = {
 export const AccountsOauthSuccess: Story = {
 	name: "Accounts — OAuth success",
 	args: { url: "/settings/accounts?connected=acc-personal" },
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await expect(await canvas.findByText(/^Connected /)).toBeVisible();
+	play: async () => {
+		const canvas = within(document.body);
+		await expect(
+			await canvas.findByRole("heading", { name: /^Connected / }),
+		).toBeVisible();
 		await expect(canvas.getByText(/Access granted/)).toBeVisible();
 		await userEvent.click(
 			canvas.getByRole("button", { name: /Go to inbox|Continue/ }),
 		);
-		await expect(
-			await canvas.findByText("Account connected successfully."),
-		).toBeVisible();
+		await waitFor(() =>
+			expect(canvas.queryByText(/Access granted/)).toBeNull(),
+		);
 	},
 };
 
@@ -385,7 +387,7 @@ export const AccountsUnreadable: Story = {
 	},
 };
 
-export const StopSyncingWithUndo: Story = {
+export const StopSyncing: Story = {
 	globals: desktop,
 	parameters: {
 		msw: {
@@ -407,19 +409,12 @@ export const StopSyncingWithUndo: Story = {
 		},
 	},
 	play: async () => {
-		await userEvent.click(
-			await page.findByRole("switch", { name: "Sync mail" }),
-		);
-		await expect(
-			await page.findByRole("button", { name: "Undo" }),
-		).toBeVisible();
+		const mail = await page.findByRole("switch", { name: "Sync mail" });
+		await userEvent.click(mail);
+		await waitFor(() => expect(mail).not.toBeChecked());
 		await expect(
 			page.queryByText("Stop syncing mail for this account?"),
 		).toBeNull();
-		await userEvent.click(page.getByRole("button", { name: "Undo" }));
-		await waitFor(() =>
-			expect(page.getByRole("switch", { name: "Sync mail" })).toBeChecked(),
-		);
 	},
 };
 

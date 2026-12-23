@@ -1,4 +1,9 @@
+import type { RemitImapDescribeMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { safeJsonParse } from "../../src/lib/json";
+import {
+	describedText,
+	pickRenderablePart,
+} from "../../src/lib/message-body-source";
 import {
 	BINDING_HEADER,
 	type Binding,
@@ -7,6 +12,7 @@ import {
 	DOWNLOADS_PATH,
 	database,
 	isReadingRequest,
+	offlineRecord,
 	PARTITION_HEADER,
 	type Partition,
 	samePartition,
@@ -47,6 +53,20 @@ export const admitReading = (response: Response): boolean =>
 	response.headers.get("content-type")?.split(";")[0].trim() ===
 		"application/json";
 
+/**
+ * A description that leaves the text out, as after a server went back a version,
+ * keeps the text saved with the one before: it is the only copy offline.
+ */
+const keepText = (stored: Reading, reading: Reading): Reading => {
+	const before: RemitImapDescribeMessageResponse = JSON.parse(stored.body);
+	const after: RemitImapDescribeMessageResponse = JSON.parse(reading.body);
+	const picked = pickRenderablePart(after.bodyParts);
+	return describedText(after, picked) === undefined &&
+		describedText(before, picked) !== undefined
+		? { ...reading, body: JSON.stringify({ ...after, body: before.body }) }
+		: reading;
+};
+
 /** Reads the body outside the lock, then commits only if the binding survived. */
 export async function saveReading(
 	binding: Binding,
@@ -57,9 +77,16 @@ export async function saveReading(
 		body: await response.text(),
 		type: response.headers.get("content-type") ?? "",
 	};
+	const key = readingKey(binding, url);
+	const isDescription = /^\/api\/messages\/[^/]+$/.test(new URL(url).pathname);
 	await storageLock(async () => {
-		if (await currentPartition(binding))
-			await writeOfflineRecords({ [readingKey(binding, url)]: reading });
+		if (!(await currentPartition(binding))) return;
+		const stored = isDescription
+			? await offlineRecord<Reading>(key)
+			: undefined;
+		await writeOfflineRecords({
+			[key]: stored ? keepText(stored, reading) : reading,
+		});
 	});
 }
 
@@ -105,27 +132,32 @@ const readReading = (
 		(reading) => reading && checked(binding, reading.body, reading.type),
 	);
 
-/** This generation's describe-message records, `/api/messages/<id>`, as one JSON array. */
+/**
+ * This generation's describe-message records, `/api/messages/<id>`, as one JSON
+ * array without `body`, the text of each email. A cursor holds one text at a time.
+ */
 const listDownloads = async (binding: Binding): Promise<Response> => {
 	const prefix = `api:${binding.generation}:/api/messages/`;
 	const range = IDBKeyRange.bound(prefix, `${prefix}\uffff`);
 	const response = await readStored(
 		binding,
 		(store) => {
-			const keys = store.getAllKeys(range);
-			const readings: IDBRequest<Reading[]> = store.getAll(range);
-			return () =>
-				readings.result.filter(
-					(_, index) =>
-						!String(keys.result[index]).slice(prefix.length).includes("/"),
-				);
+			const downloads: string[] = [];
+			const request = store.openCursor(range);
+			request.onsuccess = () => {
+				const cursor = request.result;
+				if (!cursor) return;
+				if (!String(cursor.key).slice(prefix.length).includes("/")) {
+					const description = JSON.parse((cursor.value as Reading).body);
+					delete description.body;
+					downloads.push(JSON.stringify(description));
+				}
+				cursor.continue();
+			};
+			return () => downloads;
 		},
-		(readings) =>
-			checked(
-				binding,
-				`[${readings.map(({ body }) => body).join(",")}]`,
-				"application/json",
-			),
+		(downloads) =>
+			checked(binding, `[${downloads.join(",")}]`, "application/json"),
 	);
 	return response ?? stale();
 };

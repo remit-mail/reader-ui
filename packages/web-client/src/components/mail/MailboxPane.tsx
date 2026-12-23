@@ -25,6 +25,7 @@ import {
 } from "@remit/api-http-client/sdk.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
+	formatErrorMessage,
 	inboxFilterConfig,
 	type MessageListFilter,
 	NoThreadSelected,
@@ -85,7 +86,6 @@ import {
 	filterReach,
 	hasInboxFilter,
 	type InboxFilterCriteria,
-	type InboxFilterParams,
 	inboxFilterParams,
 	sameInboxFilter,
 } from "../../lib/inbox-filters";
@@ -226,7 +226,6 @@ interface MailboxPaneContextValue {
 	onToolbarMove: (destMailboxId: string) => void;
 	// Phone actions
 	onBack: () => void;
-	/** The rows either side of the open one — the phone's swipe gestures. */
 }
 
 /** The server's own default page size (`DEFAULT_THREADS_PAGE_SIZE`), sent so the
@@ -268,7 +267,7 @@ function MailboxPaneProvider({
 		searchQuery,
 		onToggleIntelligence,
 		onOpenIntelligence,
-		onSearchClearQuery,
+		onLeaveSearch,
 	} = useMailContext();
 	const tokenContext = useSearchTokenContext();
 
@@ -335,15 +334,6 @@ function MailboxPaneProvider({
 		// so switching paths without it multiplies the page size by ten.
 		limit: THREADS_PAGE_SIZE,
 	};
-	// What the request actually narrows by, whoever set it. `placeholderData`
-	// keeps the previous rows only under the same predicate, and a token
-	// narrowing the list is as much that predicate as a chip is.
-	const activeFilterParams: InboxFilterParams = {
-		category: searchThreadsQuery.category,
-		unread: searchThreadsQuery.unread,
-		starred: searchThreadsQuery.starred,
-		attachments: searchThreadsQuery.attachments,
-	};
 
 	const queryKey = hasServerFilter
 		? threadOperationsSearchThreadsQueryKey({
@@ -358,6 +348,7 @@ function MailboxPaneProvider({
 	const {
 		data: threadsData,
 		isLoading,
+		isPlaceholderData,
 		isError,
 		error,
 		refetch,
@@ -391,9 +382,10 @@ function MailboxPaneProvider({
 		// Previous rows while the next page is in flight, but only under the
 		// filter that fetched them — a chip change restarts the list on the
 		// skeleton rather than showing the old predicate's mail under the new
-		// chip for one round trip.
+		// chip for one round trip, and so does the first query. A token narrowing
+		// the list counts as much as a chip, so this reads the request itself.
 		placeholderData: (previousData, previousQuery) =>
-			sameInboxFilter(previousQuery?.queryKey, activeFilterParams)
+			sameInboxFilter(previousQuery?.queryKey, searchThreadsQuery)
 				? previousData
 				: undefined,
 	});
@@ -401,11 +393,15 @@ function MailboxPaneProvider({
 	const resultCount = useResultCount({
 		mailboxId,
 		criteria: searchCriteria,
-		enabled: shouldRequestResultCount({
-			hasSearchQuery,
-			freeText,
-			residualTokenCount: residualTokens.length,
-		}),
+		// After the rows, as in `useCollectionList`.
+		enabled:
+			threadsData !== undefined &&
+			!isPlaceholderData &&
+			shouldRequestResultCount({
+				hasSearchQuery,
+				freeText,
+				residualTokenCount: residualTokens.length,
+			}),
 	});
 
 	const { accountId: mailboxAccountId, isLoading: mailboxAccountLoading } =
@@ -436,13 +432,6 @@ function MailboxPaneProvider({
 		setFilterAttributes(new Set());
 	}, []);
 
-	// The empty state's way out has to clear everything its headline names, or
-	// it is a button that leaves the list exactly as narrowed as it found it.
-	const onClearNarrowing = useCallback(() => {
-		onClearFilters();
-		onSearchClearQuery();
-	}, [onClearFilters, onSearchClearQuery]);
-
 	// The empty state has to say how much was read, and the reach comes off the
 	// request rather than the call site: the day a chip is answered over a window
 	// instead of the whole mailbox, the sentence changes with it.
@@ -453,7 +442,8 @@ function MailboxPaneProvider({
 			residualTokens.length > 0
 				? "loaded-pages"
 				: filterReach(searchThreadsQuery),
-		onClear: onClearNarrowing,
+		onClearFilters,
+		onLeaveSearch,
 	});
 
 	// The row this folder itself lists, preferred because a mutation patches it in
@@ -877,6 +867,9 @@ function MailboxList({
 
 	const listTitle = mailboxName ?? "Inbox";
 	const preset = useMemo(() => inboxFilterConfig(), []);
+	const searchFailure = isError
+		? { message: formatErrorMessage(error), onRetry }
+		: undefined;
 
 	// Empty Trash, on the same test the Spam rescue strip uses: the open mailbox
 	// is the one this account appoints to the role. Whether it may be emptied is
@@ -1015,6 +1008,7 @@ function MailboxList({
 			onClearFilters={onClearFilters}
 			searchResults={searchResults}
 			searchLoading={isLoading}
+			searchFailure={searchFailure}
 			onSelectSearchResult={handleSelectSearchResult}
 			// A committed mailbox search renders in the body's own `MessageList`
 			// (its threads filter to the results), so the multi-select toolbar and
@@ -1031,7 +1025,6 @@ function MailboxList({
 						key={mailboxId}
 						messageCount={trashMessageCount}
 						isEmptying={emptyTrash.isEmptying}
-						deletedCount={emptyTrash.deletedCount}
 						refusalReason={emptyTrash.refusal?.reason}
 						trashFolderLabel={mailboxName ?? undefined}
 						staleFolderLabel={

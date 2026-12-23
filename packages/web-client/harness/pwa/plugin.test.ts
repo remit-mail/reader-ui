@@ -16,6 +16,7 @@ test("precache covers generated config, lazy chunks, CSS, locales and fonts at c
 		...files,
 		"sw.js",
 		"assets/app.js.map",
+		"assets/aws-rum-hash.js",
 	]);
 	assert.deepEqual(
 		manifest.map(({ url }) => url),

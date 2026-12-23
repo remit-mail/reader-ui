@@ -74,8 +74,7 @@ export interface CollectionListData {
 export function useCollectionList(
 	collection: ThreadCollection,
 ): CollectionListData {
-	const { searchQuery, resultFolderIndex, onSearchClearQuery } =
-		useMailContext();
+	const { searchQuery, resultFolderIndex, onLeaveSearch } = useMailContext();
 	const { mailboxesByName, accountsByName } = useSearchTokenContext();
 
 	const [selectedCategory, selectCategory] = useState("all");
@@ -96,13 +95,6 @@ export function useCollectionList(
 		selectCategory("all");
 		setActiveFilters(new Set());
 	}, []);
-
-	// The empty state's way out has to clear everything its headline names, or
-	// it is a button that leaves the list exactly as narrowed as it found it.
-	const clearNarrowing = useCallback(() => {
-		clearFilters();
-		onSearchClearQuery();
-	}, [clearFilters, onSearchClearQuery]);
 
 	const { freeText: sq, tokens: queryTokens } = useMemo(
 		() =>
@@ -144,6 +136,10 @@ export function useCollectionList(
 		collection,
 		textCriteria,
 	);
+	// The server answers a mailbox's requests one at a time, and a search asks at
+	// every pause in the typing. Counts wait for their rows, so text the reader
+	// has typed past never queues any ahead of the search they are waiting for.
+	const rowsAnswered = listing.pageCount > 0;
 
 	// The unified inbox is the one collection the server widens: free text and the
 	// Starred filter both reach every folder. A row then says which folder it is
@@ -189,11 +185,13 @@ export function useCollectionList(
 	const spamCounts = useSpamMatchCounts({
 		criteria: spamCriteria,
 		junkMailboxIds: junkIds,
-		enabled: shouldRequestResultCount({
-			hasSearchQuery: holdsSpamOut,
-			freeText: sq,
-			residualTokenCount: residualTokens.length,
-		}),
+		enabled:
+			rowsAnswered &&
+			shouldRequestResultCount({
+				hasSearchQuery: holdsSpamOut,
+				freeText: sq,
+				residualTokenCount: residualTokens.length,
+			}),
 	});
 	const { rows, spamOffer } = useMemo(() => {
 		if (!holdsSpamOut) return { rows: matches, spamOffer: undefined };
@@ -216,7 +214,7 @@ export function useCollectionList(
 	// `null` while the count is in flight and when it cannot be had, and the
 	// header then shows no number — never a page length dressed as a total.
 	const unreadCount =
-		useCollectionUnreadCount(collection, textCriteria) ?? null;
+		useCollectionUnreadCount(collection, textCriteria, rowsAnswered) ?? null;
 
 	// An empty list has to say how much was looked at, and the answer comes off
 	// the request. Every chip, the free text and every carried token is a field
@@ -232,11 +230,14 @@ export function useCollectionList(
 				: queryTokens,
 		[collection, queryTokens],
 	);
+	// The search that holds Spam back is the one that reaches past the inboxes.
+	const wholeReach = holdsSpamOut ? "whole-search" : "whole-folder";
 	const listFilter = listNarrowing({
 		chips: { category: selectedCategory, attributes: activeFilters },
 		tokens: narrowingTokens,
-		reach: residualTokens.length > 0 ? "loaded-pages" : "whole-folder",
-		onClear: clearNarrowing,
+		reach: residualTokens.length > 0 ? "loaded-pages" : wholeReach,
+		onClearFilters: clearFilters,
+		onLeaveSearch,
 	});
 
 	return {

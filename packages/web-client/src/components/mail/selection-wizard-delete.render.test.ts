@@ -4,7 +4,7 @@
  * The wizard reads the list's live selection, and the list drops a row from it
  * the moment a refresh no longer holds that row. Before the commit that decides
  * what is sent. Neither that nor the emptied selection after it may change how
- * far Done rewinds.
+ * far the wizard rewinds when it closes itself.
  */
 
 import "../../test-support/client-router";
@@ -59,8 +59,7 @@ const mailContext: MailContextValue = {
 	searchOpen: false,
 	onCloseSearch: () => undefined,
 	onSearchChange: () => undefined,
-	onSearchClear: () => undefined,
-	onSearchClearQuery: () => undefined,
+	onLeaveSearch: () => undefined,
 	intelligenceOpen: false,
 	onToggleIntelligence: () => undefined,
 	onOpenIntelligence: () => undefined,
@@ -194,7 +193,7 @@ const openDelete = async (folders: readonly string[], opensOn: string) => {
 	return { mounted, router, requests, moveAway };
 };
 
-const deleteAndPressDone = async (
+const deleteAndReturn = async (
 	mounted: DomHarness,
 	router: AnyRouter,
 ): Promise<void> => {
@@ -203,25 +202,24 @@ const deleteAndPressDone = async (
 		() => mounted.text().includes("No messages in Inbox"),
 		"the deleted rows to leave the list",
 	);
-	await pressInWizard(mounted, "Done");
 	await mounted.waitFor(
 		() => router.state.location.search.wizard === undefined,
 		"the wizard to close",
 	);
 };
 
-it("returns to the list on Done after the deleted rows left it", async () => {
+it("closes itself on the list after the deleted rows left it", async () => {
 	const { mounted, router } = await openDelete(
 		["inbox", "inbox"],
 		"Step 1 of 2",
 	);
 
-	await deleteAndPressDone(mounted, router);
+	await deleteAndReturn(mounted, router);
 
 	assert.equal(router.state.location.href, LIST_PATH);
 });
 
-it("returns to the list on Done when the row in Trash left it during Review", async () => {
+it("closes itself on the list when the row in Trash left it during Review", async () => {
 	const { mounted, router, moveAway } = await openDelete(
 		["inbox", "trash"],
 		"Step 1 of 3",
@@ -233,7 +231,7 @@ it("returns to the list on Done when the row in Trash left it during Review", as
 	);
 
 	await moveAway("m1");
-	await deleteAndPressDone(mounted, router);
+	await deleteAndReturn(mounted, router);
 
 	assert.equal(router.state.location.href, LIST_PATH);
 });

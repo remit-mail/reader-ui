@@ -20,6 +20,8 @@ import { MailShellProvider } from "../components/layout/MailShell";
 import { MailTopBar } from "../components/layout/MailTopBar";
 import { MailNav, MailNavSettings } from "../components/mail/MailNav";
 import { MailSidebarAdapter } from "../components/mail/MailSidebarAdapter";
+import { useErrorBanners } from "../components/ui/error-banner-context";
+import { formatErrorDetail } from "../components/ui/error-banners";
 import { useKeyboardNavigation } from "../hooks/useKeyboardNavigation";
 import { isSinglePaneTier, useLayoutTier } from "../hooks/useLayoutTier";
 import { useMailboxNameIndex } from "../hooks/useMailboxNameIndex";
@@ -83,10 +85,24 @@ function MailLayout() {
 	const {
 		data: config,
 		isLoading,
-		isError: isConfigError,
 		error: configError,
 		refetch: refetchConfig,
 	} = useQuery(configOptions());
+	const isConfigError = configError !== null && !config;
+
+	// A failed refresh keeps the mail on screen.
+	const refreshError = config && configError;
+	const { pushError, dismissError } = useErrorBanners();
+	useEffect(() => {
+		if (!refreshError) return;
+		const id = pushError({
+			title: "Couldn't load your account",
+			detail: formatErrorDetail(refreshError),
+			error: refreshError,
+			onRetry: () => void refetchConfig(),
+		});
+		return () => dismissError(id);
+	}, [refreshError, pushError, dismissError, refetchConfig]);
 
 	// First-run guard: a zero-account user goes to the onboarding wizard. This
 	// lives here (not a blocking beforeLoad) so a cold load paints the skeleton
@@ -134,12 +150,6 @@ function MailLayout() {
 		handlers: composeHandlers,
 	});
 
-	// Clears the search field; the list route's mirror drops `q` from the URL
-	// after the debounce settles.
-	const handleSearchClear = useCallback(() => {
-		setSearchInput("");
-	}, [setSearchInput]);
-
 	const accounts = config?.accounts ?? [];
 	const mailboxNameIndex = useMailboxNameIndex(accounts);
 	const resultFolderIndex = useResultFolderIndex(accounts).index;
@@ -164,9 +174,7 @@ function MailLayout() {
 	if (openedSearch && opensDetail) setOpenedSearch(undefined);
 	const searchOpen = openedSearch?.view === viewKey && openedSearch;
 	const closeSearch = useCallback(() => setOpenedSearch(undefined), []);
-	// Esc in the top bar's field (#489), and the way out of a search without
-	// matches, which goes back to the list and not to an empty field.
-	const handleSearchClearQuery = useCallback(() => {
+	const leaveSearch = useCallback(() => {
 		setSearchInput("");
 		closeSearch();
 	}, [setSearchInput, closeSearch]);
@@ -184,7 +192,12 @@ function MailLayout() {
 	const goToSection = useGoToSection();
 	const browsed = useBrowsedList();
 	const openSearch = () => {
-		const caret = { cursor: searchInput.length, focus: true };
+		const caret = {
+			cursor: searchInput.length,
+			focus: true,
+			onHandled: () =>
+				setOpenedSearch((opened) => opened && { ...opened, caret: undefined }),
+		};
 		const isDrafts =
 			browsed.mailboxId !== undefined &&
 			resultFolderIndex.get(browsed.mailboxId)?.role === "drafts";
@@ -209,9 +222,8 @@ function MailLayout() {
 		searchInput,
 		searchOpen,
 		onCloseSearch: closeSearch,
+		onLeaveSearch: leaveSearch,
 		onSearchChange: changeSearch,
-		onSearchClear: handleSearchClear,
-		onSearchClearQuery: handleSearchClearQuery,
 		intelligenceOpen,
 		onToggleIntelligence: intelligenceOpen ? closePanel : openIntelligence,
 		onOpenIntelligence: openIntelligence,
