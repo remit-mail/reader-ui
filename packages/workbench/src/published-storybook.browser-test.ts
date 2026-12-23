@@ -330,7 +330,7 @@ describe("the Storybook build published under a path prefix", () => {
 			return { page, saved, dispatched };
 		};
 		const quote = (page: Page) =>
-			page.getByRole("button", { name: "Ada Lovelace wrote:" });
+			page.getByRole("button", { name: "Ada Fennimore wrote:" });
 		const pressSend = (page: Page) =>
 			page.getByRole("button", { name: "Send", exact: true }).click();
 		const sending = (page: Page) =>
