@@ -31,12 +31,11 @@ export const ErrorBannerContext = createContext<
  */
 export const bannerReportHref = (input: PushErrorInput): string | undefined => {
 	if (input.action || (input.severity ?? "error") !== "error") return undefined;
+	const detail = input.reportDetail ?? input.detail;
 	return buildGitHubIssueUrl(
 		buildBugReportContext({
 			title: `Bug: ${input.title}`,
-			errorMessage: input.detail
-				? `${input.title} — ${input.detail}`
-				: input.title,
+			errorMessage: detail ? `${input.title} — ${detail}` : input.title,
 			stack: input.error instanceof Error ? input.error.stack : undefined,
 		}),
 	);

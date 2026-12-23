@@ -138,14 +138,13 @@ export const extractAttachmentFailureDetail = (error: unknown): string => {
  */
 export const attachmentReportUrl = (
 	reason: AttachmentFetchReason,
-	filename: string,
 	detail: string,
 ): string | undefined => {
 	if (reason === "auth") return undefined;
 	return buildGitHubIssueUrl(
 		buildBugReportContext({
 			title: `Bug: attachment download failed (${reason})`,
-			errorMessage: `Downloading "${filename}" failed: ${detail}`,
+			errorMessage: `Downloading an attachment failed: ${detail}`,
 		}),
 	);
 };

@@ -1,7 +1,14 @@
 import type { QuarantineReportSections } from "@remit/ui";
 import { getRuntimeConfig } from "../runtime-config";
 import { APP_BUILD_TIME, APP_SHORT_SHA, GITHUB_COMMIT_URL } from "./app-info";
+import { currentRoute } from "./client-error-beacon";
 import { getRecentErrors } from "./console-errors";
+import {
+	redactAddress,
+	redactRoute,
+	redactStack,
+	redactText,
+} from "./report-redaction";
 import {
 	getFailingRequest,
 	getRecentRequests,
@@ -30,6 +37,8 @@ export interface BugReportContext {
 	timestamp: string;
 	timezone: string;
 	href: string;
+	/** The id of the route the router matched for `href`, when it knows one. */
+	route?: string;
 	recentErrors: readonly string[];
 	/** Recent API calls, metadata only — method/path/status/duration/correlation. */
 	requests: readonly RequestBreadcrumb[];
@@ -75,6 +84,7 @@ export function buildBugReportContext(seed?: BugReportSeed): BugReportContext {
 		timestamp: new Date().toISOString(),
 		timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 		href: window.location.href,
+		route: currentRoute(),
 		recentErrors: getRecentErrors(),
 		requests: getRecentRequests(),
 		routes: getRecentRoutes(),
@@ -85,6 +95,31 @@ export function buildBugReportContext(seed?: BugReportSeed): BugReportContext {
 		quarantine: seed?.quarantine,
 		syncWarning: seed?.syncWarning,
 		title: seed?.title,
+	};
+}
+
+/**
+ * The report is public, so every string in it is redacted here, whoever built
+ * the context and whichever field it is in. It runs before the stack is cut to
+ * fit, because half an email address no longer reads as one. The commit URL is
+ * a build constant whose SHA would read as an id.
+ */
+function redactContext(ctx: BugReportContext): BugReportContext {
+	const { origin, search } = new URL(ctx.href);
+	const redacted = JSON.parse(JSON.stringify(ctx), (field, value) => {
+		if (typeof value !== "string" || field === "appCommitUrl") return value;
+		if (field === "path") return redactAddress(value);
+		if (field === "stack" || field === "componentStack")
+			return redactStack(value, origin);
+		return redactText(value);
+	});
+	return {
+		...redacted,
+		href: `${origin}${redactRoute(ctx.route)}${search && "?{query}"}`,
+		routes: ctx.routes.map(({ route, timestamp }) => ({
+			route: redactRoute(route),
+			timestamp,
+		})),
 	};
 }
 
@@ -141,7 +176,7 @@ function navigationSection(routes: readonly RouteBreadcrumb[]): string[] {
 	if (routes.length === 0) {
 		return ["## Navigation trail", "(none)", ""];
 	}
-	const rows = routes.map((r) => `- ${clockTime(r.timestamp)} \`${r.path}\``);
+	const rows = routes.map((r) => `- ${clockTime(r.timestamp)} \`${r.route}\``);
 	return ["## Navigation trail", ...rows, ""];
 }
 
@@ -168,7 +203,7 @@ function buildIssueBody(
 		`- **Time**: ${ctx.timestamp} (${ctx.timezone})`,
 		"",
 		"## URL",
-		ctx.href,
+		`\`${ctx.href}\``,
 		"",
 	];
 
@@ -245,10 +280,11 @@ function issueUrl(ctx: BugReportContext, overrides?: BodyOverrides): string {
 /**
  * The full, untruncated report — every field including the complete stacktrace
  * and component stack. Backs the overlay's "Copy full details" action so
- * nothing is lost when the URL-bound report has to truncate the stack.
+ * nothing is lost when the URL-bound report has to truncate the stack. It is
+ * redacted like the link, because it is pasted into the same public issue.
  */
 export function buildBugReportDetails(ctx: BugReportContext): string {
-	return buildIssueBody(ctx);
+	return buildIssueBody(redactContext(ctx));
 }
 
 /**
@@ -263,7 +299,8 @@ export function buildBugReportDetails(ctx: BugReportContext): string {
  * The disclaimer is appended by the builder rather than carried in the
  * truncated text, so a truncated report still states what was withheld.
  */
-export function buildGitHubIssueUrl(ctx: BugReportContext): string {
+export function buildGitHubIssueUrl(context: BugReportContext): string {
+	const ctx = redactContext(context);
 	const full = issueUrl(ctx);
 	if (full.length <= MAX_ISSUE_URL_LENGTH) return full;
 
