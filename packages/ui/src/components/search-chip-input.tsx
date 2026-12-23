@@ -18,6 +18,7 @@ import {
 } from "./search-chip-keys.js";
 import { SearchChipRow, type SearchChipTone } from "./search-token-chip.js";
 import { SuggestCombobox, type Suggestion } from "./suggest-combobox.js";
+import { Button } from "./ui/button.js";
 import { ComboboxChipsInput } from "./ui/combobox.js";
 
 /**
@@ -443,10 +444,11 @@ export const SearchChipInput = ({
 			</div>
 			{/* The X clears typed text; chips leave by their own remove buttons. */}
 			{value && showClearButton && (
-				<button
-					type="button"
+				<Button
+					variant="ghost"
+					size="icon-xs"
 					onClick={handleClear}
-					className="shrink-0 rounded-md p-0.5 hover:bg-muted transition-colors"
+					className="text-muted-foreground"
 					aria-label="Clear search"
 				>
 					<X
@@ -455,7 +457,7 @@ export const SearchChipInput = ({
 							size === "lg" ? "size-5" : "size-4",
 						)}
 					/>
-				</button>
+				</Button>
 			)}
 			{/* A removal that says nothing is the most common failure of this
 			    pattern, so every one is announced. */}

@@ -24,6 +24,7 @@ import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
 import { __resetFatalError, getCurrentFatalError } from "../lib/fatal-error";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { type HttpMock, mockFetch } from "../test-support/http";
+import { useTrashByAccount } from "./useArchiveMailbox";
 import { useDeleteMessages } from "./useDeleteMessages";
 import { useMoveMessages } from "./useMoveMessages";
 import "../lib/client";
@@ -95,6 +96,8 @@ const broken = (): Response =>
 	});
 
 const Probe = () => {
+	// A delete needs to know which folder is Trash, as every screen does.
+	useTrashByAccount();
 	const deletion = useDeleteMessages({
 		mailboxId: INBOX,
 	});

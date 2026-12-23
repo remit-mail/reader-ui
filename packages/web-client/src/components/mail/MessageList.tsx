@@ -1,5 +1,6 @@
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
+	Button,
 	cn,
 	type Density,
 	deriveIsMultiSelectMode,
@@ -1350,13 +1351,13 @@ export const MessageList = ({
 				</div>
 				{isLoadingMore && <MessageListLoadingMore />}
 				{loadMoreFailed && !isLoadingMore && (
-					<button
-						type="button"
-						className="w-full py-3 text-dense text-muted-foreground hover:text-foreground"
+					<Button
+						variant="ghost"
+						className="h-11 w-full text-muted-foreground"
 						onClick={onLoadMore}
 					>
 						Couldn't load more mail. Try again
-					</button>
+					</Button>
 				)}
 			</div>
 		</>

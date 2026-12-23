@@ -21,6 +21,7 @@ import {
 	endsBeforeStart,
 } from "./event-editor.js";
 import { TimeZoneCombobox } from "./time-zone-combobox.js";
+import { Button } from "./ui/button.js";
 import { Input } from "./ui/input.js";
 import {
 	Select,
@@ -117,17 +118,15 @@ export function CalendarEventSidebar({
 		>
 			<div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-2">
 				<h2 className="text-sm font-medium text-foreground">{heading}</h2>
-				<button
-					type="button"
+				<Button
+					variant="ghost"
+					size="icon"
 					aria-label="Close"
 					onClick={onCancel}
-					className={cn(
-						"flex items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
-						touch ? "size-11" : "size-8",
-					)}
+					className={cn("text-muted-foreground", touch && "size-11")}
 				>
 					<X className="size-4" />
-				</button>
+				</Button>
 			</div>
 			<div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
 				<Input
@@ -246,26 +245,22 @@ export function CalendarEventSidebar({
 					<CalendarFailureBlock failure={failure} focusRef={failureRef} />
 				)}
 				<div className="flex justify-end gap-2">
-					<button
-						type="button"
+					<Button
+						variant="outline"
+						size="lg"
 						onClick={onCancel}
-						className={cn(
-							"rounded-md border border-border px-4 text-dense font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
-							touch ? "min-h-11" : "h-9",
-						)}
+						className={touch ? "h-11" : ""}
 					>
 						Cancel
-					</button>
-					<button
+					</Button>
+					<Button
+						size="lg"
 						type="submit"
 						disabled={saving || backwards || blocked}
-						className={cn(
-							"rounded-md bg-primary px-5 text-dense font-medium text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
-							touch ? "min-h-11" : "h-9",
-						)}
+						className={touch ? "h-11" : ""}
 					>
 						{saving ? "Saving…" : saveLabel}
-					</button>
+					</Button>
 				</div>
 			</div>
 		</form>

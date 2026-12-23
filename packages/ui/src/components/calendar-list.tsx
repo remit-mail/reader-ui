@@ -9,6 +9,7 @@ import { calendarColorValue } from "../lib/calendar-color.js";
 import { cn } from "../lib/cn.js";
 import { ACCOUNT_SERVICE_OFF_LABEL } from "./account-service-status.js";
 import type { CalendarDescriptor } from "./calendar-types.js";
+import { Button } from "./ui/button.js";
 import { Checkbox } from "./ui/checkbox.js";
 
 export interface CalendarListProps {
@@ -107,13 +108,14 @@ export function CalendarList({
 								<span className="truncate">{group.accountLabel}</span>
 							</button>
 							{onToggleAccount && (
-								<button
-									type="button"
+								<Button
+									variant="ghost"
+									size="xs"
 									onClick={() => onToggleAccount(group.accountId, !allOn)}
-									className="rounded-md text-xs text-faint outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+									className={cn("-my-1 -mr-2 text-faint", touch && "h-11")}
 								>
 									{allOn ? "None" : "All"}
-								</button>
+								</Button>
 							)}
 						</div>
 						{open &&
