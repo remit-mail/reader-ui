@@ -83,6 +83,11 @@ const writeRepo = () => {
 		cpSync(join(scripts, path), join(repo, "npm-scripts", path));
 };
 
+const manifests = () =>
+	["ui", "web-client"].map((name) =>
+		readFileSync(join(repo, "packages", name, "package.json"), "utf8"),
+	);
+
 const release = (...args) =>
 	new Promise((resolve) => {
 		execFile(
@@ -151,8 +156,7 @@ describe("publish-packages", () => {
 
 	it("dry-runs while the registry does not serve the tarballs yet", async () => {
 		servesTarballs = false;
-		const manifest = join(repo, "packages/web-client/package.json");
-		const before = readFileSync(manifest, "utf8");
+		const before = manifests();
 		write("packages/web-client/index.js", "export const client = 2;\n");
 
 		const { code, output } = await release("--dry-run");
@@ -162,7 +166,20 @@ describe("publish-packages", () => {
 		assert.match(output, /@remit\/web-client: publish 0\.0\.1 -> 0\.0\.2/);
 		assert.match(output, /@remit\/web-client-dist: publish 0\.0\.1 -> 0\.0\.2/);
 		assert.deepEqual(published, []);
-		assert.equal(readFileSync(manifest, "utf8"), before);
+		assert.deepEqual(manifests(), before);
+	});
+
+	it("puts the manifests back when a dry run fails", async () => {
+		const path = join(repo, "packages/web-client/package.json");
+		const manifest = JSON.parse(readFileSync(path, "utf8"));
+		manifest.scripts.build = "exit 1";
+		write("packages/web-client/package.json", manifest);
+		const before = manifests();
+
+		const { code } = await release("--dry-run");
+
+		assert.equal(code, 1);
+		assert.deepEqual(manifests(), before);
 	});
 
 	it("skips identical packages without their tarballs", async () => {
@@ -182,7 +199,7 @@ describe("publish-packages", () => {
 		const { code, output } = await release();
 
 		assert.equal(code, 1);
-		assert.match(output, /npm lists @remit\/ui@0\.0\.1 but does not serve/);
+		assert.match(output, /npm error 404 Not Found - GET \S+ui-0\.0\.1\.tgz/);
 		assert.deepEqual(published, []);
 	});
 

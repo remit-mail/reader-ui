@@ -16,9 +16,9 @@
 // compares a hash of the file contents, and stops when it cannot have the
 // published tarball. Idempotent and safe on every run.
 //
-// Version bumps are written into the working-tree manifest only when actually
-// publishing (never in dry-run) and are never committed — CI runs on an ephemeral
-// checkout.
+// Versions are written into the working-tree manifests and are never committed —
+// CI runs on an ephemeral checkout. A dry run puts the manifests back when it
+// ends, also when it fails.
 //
 // Usage: publish-packages.mjs [--dry-run]
 //   --dry-run  compute and print each decision, pack-check, never publish.
@@ -37,7 +37,6 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
 	isMissingPackage,
-	isMissingTarball,
 	withVersionPropagation,
 } from "./lib/registry-fetch.mjs";
 
@@ -165,32 +164,25 @@ const packFresh = (pkgDir) =>
 // The version this compares against was read from the packument a moment ago,
 // which is ahead of the replicas. The pack is retried while that is what ETARGET
 // means, and the last attempt's failure ends the run. A listed version whose
-// tarball is not served yet takes minutes, so that ends the run at once.
+// tarball is not served yet is an E404 on the .tgz: that takes minutes, so it
+// ends the run at once.
 const publishedContentHash = (name, version) =>
 	withTempDir((tempDir) => {
-		try {
-			withVersionPropagation(() =>
-				run(
-					"npm",
-					[
-						"pack",
-						`${name}@${version}`,
-						"--pack-destination",
-						tempDir,
-						"--loglevel=error",
-					],
-					{
-						cwd: repoRoot,
-					},
-				),
-			);
-		} catch (error) {
-			if (!isMissingTarball(error)) throw error;
-			throw new Error(
-				`npm lists ${name}@${version} but does not serve its tarball yet, so ${name} cannot be compared and is not published. Run this again in 15 minutes.`,
-				{ cause: error },
-			);
-		}
+		withVersionPropagation(() =>
+			run(
+				"npm",
+				[
+					"pack",
+					`${name}@${version}`,
+					"--pack-destination",
+					tempDir,
+					"--loglevel=error",
+				],
+				{
+					cwd: repoRoot,
+				},
+			),
+		);
 		return hashPackageDir(extractedTarballDir(tempDir));
 	});
 
@@ -335,6 +327,10 @@ const summary = [];
 const failures = [];
 const resolved = new Map();
 const restores = [];
+if (dryRun)
+	process.on("exit", () => {
+		for (const restore of restores) restore();
+	});
 const workspaceNames = new Set(workspacePackages().map((pkg) => pkg.name));
 
 for (const pkg of packages) {
@@ -395,8 +391,6 @@ for (const pkg of packages) {
 		resolved.set(pkg.name, target);
 	} else failures.push({ name: pkg.name, version: target, error });
 }
-
-if (dryRun) for (const restore of restores) restore();
 
 console.log(`\n${dryRun ? "Dry run" : "Publish"} decisions:`);
 for (const { name, decision } of summary) console.log(`  ${name}: ${decision}`);

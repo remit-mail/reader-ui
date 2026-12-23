@@ -14,16 +14,8 @@ const errorText = (error) =>
 // numbered error line say the package is absent.
 const MISSING_PACKAGE = /\bE404\b|npm error 404\b/;
 
-// For minutes after a publish the registry lists the version and answers 404 for
-// its tarball. npm asks for a tarball only once the packument listed the version,
-// so a 404 on one says neither the package nor the version is absent.
-const MISSING_TARBALL = /npm error 404 .*\/-\/\S+\.tgz\b/;
-
-export const isMissingTarball = (error) =>
-	MISSING_TARBALL.test(errorText(error));
-
 export const isMissingPackage = (error) =>
-	MISSING_PACKAGE.test(errorText(error)) && !isMissingTarball(error);
+	MISSING_PACKAGE.test(errorText(error));
 
 export const isMissingVersion = (error) => errorText(error).includes("ETARGET");
 

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	isMissingPackage,
-	isMissingTarball,
 	isMissingVersion,
 	withVersionPropagation,
 } from "./registry-fetch.mjs";
@@ -23,10 +22,6 @@ const E404 = execFailure(
 	"npm error code E404\nnpm error 404 '@remit/ui@latest' is not in this registry.\n",
 );
 
-const TARBALL_E404 = execFailure(
-	"npm error code E404\nnpm error 404 Not Found - GET https://registry.npmjs.org/@remit/web-client/-/web-client-0.0.405.tgz - Not found\n",
-);
-
 const OFFLINE = execFailure("npm error code EAI_AGAIN\nnpm error network\n");
 
 const OFFLINE_LOGGED = execFailure(
@@ -44,19 +39,6 @@ describe("isMissingVersion", () => {
 
 	it("does not read a network failure as one", () => {
 		assert.equal(isMissingVersion(OFFLINE), false);
-	});
-});
-
-describe("isMissingTarball", () => {
-	it("reads a listed version whose tarball is not served yet", () => {
-		assert.equal(isMissingTarball(TARBALL_E404), true);
-		assert.equal(isMissingPackage(TARBALL_E404), false);
-		assert.equal(isMissingVersion(TARBALL_E404), false);
-	});
-
-	it("does not read an absent package or version as one", () => {
-		assert.equal(isMissingTarball(E404), false);
-		assert.equal(isMissingTarball(ETARGET), false);
 	});
 });
 
