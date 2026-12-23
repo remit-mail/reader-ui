@@ -546,8 +546,9 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 
 	return (
 		<BulkRunContext.Provider value={value}>
-			<UndoNotice offer={undoOffer} onClose={closeUndo} />
-			{children}
+			<UndoNotice offer={undoOffer} onClose={closeUndo}>
+				{children}
+			</UndoNotice>
 		</BulkRunContext.Provider>
 	);
 };

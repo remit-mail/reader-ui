@@ -12,9 +12,10 @@ export interface UndoLineProps {
 }
 
 /**
- * The last action on mail, with its undo, as one line just above the bar at the
- * bottom of a phone. It lies over the page, so nothing moves when it comes or
- * goes. It stays while a finger or the keyboard is on it.
+ * The last action on mail, with its undo, as one line. It goes in the `notice`
+ * of the phone's bar: on top of the bar and as wide. It lies over the page, so
+ * nothing moves when it comes or goes. It stays while a finger or the keyboard is
+ * on it.
  */
 export function UndoLine({
 	title,
@@ -40,8 +41,7 @@ export function UndoLine({
 			onPointerCancel={() => setHeld(false)}
 			onFocus={() => setHeld(true)}
 			onBlur={() => setHeld(false)}
-			// The right side leaves room for the round Compose button.
-			className="fixed right-22 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] left-4 z-[60] flex min-h-12 items-center gap-2 rounded-lg bg-foreground pr-1 pl-4 text-sm text-background shadow-float"
+			className="relative flex min-h-12 items-center gap-2 rounded-lg bg-foreground pr-1 pl-4 text-sm text-background shadow-float transition-[translate,opacity] duration-200 motion-reduce:transition-none starting:translate-y-2 starting:opacity-0"
 		>
 			<span className="min-w-0 flex-1 truncate">{title}</span>
 			{onUndo && (

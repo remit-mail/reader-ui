@@ -26,6 +26,7 @@ import { useToggleStar } from "../../hooks/useToggleStar";
 import { type ReplyMode, useOpenReply, useReplySurface } from "../../routing";
 import { ConversationCompose } from "../compose/ConversationCompose";
 import { MessageCard } from "./MessageCard";
+import { type EmailDrawer, OpenEmailBar } from "./OpenEmailBar";
 import { SpamBannerSlot } from "./SpamBannerSlot";
 
 interface ConversationViewProps {
@@ -61,8 +62,6 @@ interface ConversationViewProps {
 	previous?: NeighbourMail;
 	/** What a swipe past the last mail says, while the list may hold more. */
 	pastLast?: string;
-	/** Whether the intelligence drawer is currently open (drives the ⓘ button pressed state). */
-	mobileIntelligenceOpen?: boolean;
 	/**
 	 * The message list is on screen beside this conversation, so it — not this
 	 * pane — owns j/k, the arrows and Enter (`shortcut-tree`: those sit at
@@ -92,7 +91,6 @@ export const ConversationView = ({
 	next,
 	previous,
 	pastLast,
-	mobileIntelligenceOpen,
 	listOnScreen = false,
 }: ConversationViewProps) => {
 	const isDesktop = useIsDesktop();
@@ -129,6 +127,11 @@ export const ConversationView = ({
 	const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 	const [currentThreadId, setCurrentThreadId] = useState<string | null>(null);
 	const [focusedIndex, setFocusedIndex] = useState(0);
+	const [rawIds, setRawIds] = useState<ReadonlySet<string>>(new Set());
+	const [drawer, setDrawer] = useState<EmailDrawer>({
+		open: false,
+		shows: "more",
+	});
 
 	// Reset and expand the latest message when thread changes or messages load.
 	// Also expand the selected message (the row the user clicked in the list)
@@ -147,6 +150,7 @@ export const ConversationView = ({
 			}
 			setExpandedIds(initialExpanded);
 			setFocusedIndex(0);
+			setRawIds(new Set());
 		}
 	}, [threadId, messages, currentThreadId, selectedMessageId]);
 
@@ -158,6 +162,14 @@ export const ConversationView = ({
 			} else {
 				next.add(threadMessageId);
 			}
+			return next;
+		});
+	}, []);
+
+	const toggleRaw = useCallback((messageId: string) => {
+		setRawIds((prev) => {
+			const next = new Set(prev);
+			if (!next.delete(messageId)) next.add(messageId);
 			return next;
 		});
 	}, []);
@@ -344,17 +356,56 @@ export const ConversationView = ({
 		messages[0]?.subject ||
 		(messages.length > 0 ? "(No subject)" : "");
 
-	// The phone's bar holds the way back, so it stands over every state: a
+	// The email the phone's bar acts on. The row the reader opened or swiped to
+	// answers for it while the conversation is on its way, so a first tap works. A
+	// reply has its own bar, and a conversation that failed has nothing to act on.
+	const barEmail =
+		reply || isError
+			? undefined
+			: (messages.find((message) => message.messageId === answeredMessageId) ??
+				latestMessage ??
+				(isLoading ? spamRow : undefined));
+	// One open email that the bar also acts on needs no line saying so.
+	const saysWhich =
+		barEmail !== undefined &&
+		threadId === currentThreadId &&
+		messages.length > 1 &&
+		!(expandedIds.size === 1 && expandedIds.has(barEmail.threadMessageId));
+
+	// The phone's top line holds the way back, so it stands over every state: a
 	// conversation that is on its way, failed or empty can still be left.
+	const back = onBack ?? (() => undefined);
 	const onPhone = (body: ReactNode) => (
 		<MobileReadingPane
-			thread={{ subject: displaySubject, messages: [] }}
-			onBack={onBack ?? (() => undefined)}
-			intelligenceOpen={mobileIntelligenceOpen}
-			onToggleIntelligence={
-				messages.length > 0 ? onOpenIntelligence : undefined
-			}
 			id={threadId}
+			subject={displaySubject}
+			onBack={back}
+			bar={
+				barEmail && (
+					<OpenEmailBar
+						email={barEmail}
+						about={
+							messages.find((message) => message.messageId === drawer.about) ??
+							barEmail
+						}
+						saysWhich={saysWhich}
+						drawer={drawer}
+						onDrawerChange={setDrawer}
+						onBack={back}
+						onReply={replyWith}
+						onToggleStar={({ messageId, hasStars }) =>
+							toggleStar(messageId, hasStars)
+						}
+						rawIds={rawIds}
+						onToggleRaw={toggleRaw}
+						onDetails={
+							barEmail.messageId === spamRow?.messageId
+								? onOpenIntelligence
+								: undefined
+						}
+					/>
+				)
+			}
 			next={next}
 			previous={previous}
 			pastLast={pastLast}
@@ -419,10 +470,8 @@ export const ConversationView = ({
 
 	// Message list wrapper — no extra x-padding; each MessageCard handles
 	// its own px-5 inset (matches the AppShell ReadingPane geometry). On mobile
-	// each expanded card owns a per-message action bar. Its reply verbs are
-	// wired whatever the account's SMTP state: compose is where an account that
-	// cannot send says so. A card's verb answers that card's message, which is
-	// the turn the address then names.
+	// the pane's bar acts on one email, and each open email of a longer
+	// conversation has a More of its own, which opens the bar's drawer for it.
 	const renderMessages = (mobile: boolean) => (
 		<div data-testid="conversation-messages">
 			{orderedMessages.map((message, index) => (
@@ -442,17 +491,18 @@ export const ConversationView = ({
 							isStarPending && pendingMessageId === message.messageId
 						}
 						accountId={mailboxAccountId}
+						showRaw={rawIds.has(message.messageId)}
+						onToggleRaw={() => toggleRaw(message.messageId)}
 						mobile={mobile}
-						onReply={
-							mobile ? () => replyWith("reply", message.messageId) : undefined
-						}
-						onReplyAll={
-							mobile
-								? () => replyWith("reply-all", message.messageId)
+						onMore={
+							messageCount > 1
+								? () =>
+										setDrawer({
+											open: true,
+											shows: "more",
+											about: message.messageId,
+										})
 								: undefined
-						}
-						onForward={
-							mobile ? () => replyWith("forward", message.messageId) : undefined
 						}
 					/>
 				</div>
@@ -497,8 +547,7 @@ export const ConversationView = ({
 		</header>
 	);
 
-	// Each expanded card owns its per-message action bar; there is no
-	// thread-level reply footer. The phishing warning leads the scroll content.
+	// The phishing warning leads the scroll content.
 	if (!isDesktop)
 		return onPhone(
 			<>

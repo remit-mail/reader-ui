@@ -129,7 +129,6 @@ export function ExpandedMessage({
 	to,
 	indicators,
 	actionMenu,
-	actionBar,
 	body,
 }: {
 	message: ThreadMessageData;
@@ -152,12 +151,6 @@ export function ExpandedMessage({
 	indicators?: ReactNode;
 	/** Per-message action menu (kebab), right-aligned in the header. */
 	actionMenu?: ReactNode;
-	/**
-	 * Per-message action bar (reply / triage), rendered between the header and the
-	 * body. The narrow-width reading view puts the message's verbs here so they
-	 * belong to this message; collapsed rows pass none.
-	 */
-	actionBar?: ReactNode;
 	/**
 	 * The message body. Replaces the kit's fixture `MessageBodyView` so the app
 	 * can inject its real data-driven body (loading / error / raw toggle).
@@ -243,8 +236,6 @@ export function ExpandedMessage({
 					</AlertDescription>
 				</Alert>
 			)}
-
-			{actionBar && <div className="mt-3 -mx-2 desktop:-mx-4">{actionBar}</div>}
 
 			{/* The body is injected by the app (real sanitize → classify →
 			    sandboxed-iframe pipeline via its MessageBody). With no `body`

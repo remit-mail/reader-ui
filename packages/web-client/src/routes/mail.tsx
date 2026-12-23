@@ -32,6 +32,7 @@ import {
 	useIsComposing,
 	useOpenCompose,
 	useOpenPanel,
+	useOpensDetail,
 	useSearchField,
 	useSetOpenPanel,
 } from "../routing";
@@ -116,6 +117,7 @@ function MailLayout() {
 	// opens compose out from under one (#959).
 	const openCompose = useOpenCompose();
 	const isComposing = useIsComposing();
+	const opensDetail = useOpensDetail();
 	const onMailbox = useRouterState({
 		select: (s) => mailListRoute(s.matches)?.list === "mailbox",
 	});
@@ -183,6 +185,7 @@ function MailLayout() {
 						!isConfigError && <MailSidebarAdapter accounts={accounts} />
 					}
 					topBar={<MailTopBar accounts={accounts} />}
+					hideTabBar={opensDetail}
 				>
 					{isConfigError ? (
 						<div className="h-full bg-card p-4 desktop:rounded-tl-xl">

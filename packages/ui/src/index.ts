@@ -293,6 +293,7 @@ export {
 	ConfirmPrompt,
 	type ConfirmPromptProps,
 } from "./components/confirm-prompt.js";
+export { DrawerRow, type DrawerRowProps } from "./components/drawer-row.js";
 export type {
 	AuthorDeclarations,
 	EmailFrameVariant,
@@ -464,6 +465,10 @@ export {
 	type LabelChipProps,
 } from "./components/label-chip.js";
 export {
+	LabelDrawer,
+	type LabelDrawerProps,
+} from "./components/label-drawer.js";
+export {
 	ListResultHeader,
 	type ListResultHeaderProps,
 	type ResultCount,
@@ -520,12 +525,6 @@ export {
 	type RowSettlement,
 } from "./components/message-settlement.js";
 export {
-	type MobileMessageAction,
-	MobileMessageActionBar,
-	type MobileMessageActionBarProps,
-} from "./components/mobile-message-action-bar.js";
-export {
-	type MobileReadingMessageActions,
 	MobileReadingPane,
 	type MobileReadingPaneProps,
 	type NeighbourMail,
@@ -534,6 +533,11 @@ export {
 	MobileSearchView,
 	type MobileSearchViewProps,
 } from "./components/mobile-search-view.js";
+export {
+	type MoveDestination,
+	MoveDrawer,
+	type MoveDrawerProps,
+} from "./components/move-drawer.js";
 export {
 	NavSidebar,
 	type NavSidebarProps,
@@ -602,6 +606,11 @@ export {
 	QuotedText,
 	type QuotedTextProps,
 } from "./components/quoted-text.js";
+export {
+	ReadingBar,
+	type ReadingBarProps,
+	type ReadingDrawer,
+} from "./components/reading-bar.js";
 export {
 	CollapsedMessage,
 	ExpandedMessage,

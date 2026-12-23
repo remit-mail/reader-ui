@@ -6,6 +6,7 @@ import type {
 import type { ThreadMessageData } from "@remit/ui";
 import {
 	AddressList,
+	Button,
 	CollapsedMessage,
 	cn,
 	Empty,
@@ -16,9 +17,8 @@ import {
 	FailureAlert,
 	Skeleton,
 } from "@remit/ui";
-import { BadgeCheck, Paperclip, Star } from "@remit/ui/icons";
+import { BadgeCheck, EllipsisVertical, Paperclip, Star } from "@remit/ui/icons";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { useJunkMailboxIds } from "../../hooks/useJunkMailboxIds";
 import { toDisplayCategory } from "../../lib/display-category";
 import { formatDatePreset } from "../../lib/format";
@@ -32,7 +32,6 @@ import { MessageActionMenu } from "./MessageActionMenu";
 import { MessageAttachments } from "./MessageAttachments";
 import { MessageBody } from "./MessageBody";
 import { MessageSettlementAlert } from "./MessageSettlementAlert";
-import { MobileMessageBar } from "./MobileMessageBar";
 import { RawMessageView } from "./RawMessageView";
 
 const TrustedSenderBadge = () => (
@@ -112,16 +111,19 @@ interface MessageCardProps {
 	 * completes.
 	 */
 	accountId?: string;
+	/** The body shows the raw source instead of the email. */
+	showRaw: boolean;
+	onToggleRaw: () => void;
 	/**
-	 * Single-pane mobile reading: the expanded card owns a per-message
-	 * `MobileMessageBar` (reply / star / move / delete / overflow) instead of
-	 * the desktop star indicator + kebab, so nothing is duplicated against the
-	 * shell. Reply verbs are supplied by the conversation.
+	 * One pane fills the screen: the bar at its foot holds the actions, so the
+	 * card shows no star and no menu of its own.
 	 */
 	mobile?: boolean;
-	onReply?: () => void;
-	onReplyAll?: () => void;
-	onForward?: () => void;
+	/**
+	 * Mobile only: opens the bar's drawer for this message. Left out for an email
+	 * that is alone in its conversation, which the bar acts on and which stays open.
+	 */
+	onMore?: () => void;
 }
 
 const CollapsedCard = ({
@@ -188,9 +190,7 @@ const ExpandedCard = ({
 	showRaw,
 	onToggleRaw,
 	mobile,
-	onReply,
-	onReplyAll,
-	onForward,
+	onMore,
 }: {
 	threadMessage: RemitImapThreadMessageResponse;
 	messageData?: RemitImapDescribeMessageResponse;
@@ -206,9 +206,7 @@ const ExpandedCard = ({
 	showRaw: boolean;
 	onToggleRaw: () => void;
 	mobile?: boolean;
-	onReply?: () => void;
-	onReplyAll?: () => void;
-	onForward?: () => void;
+	onMore?: () => void;
 }) => {
 	const checkAgain = useCheckAgain();
 	const junkMailboxIds = useJunkMailboxIds();
@@ -241,7 +239,7 @@ const ExpandedCard = ({
 		<ExpandedMessage
 			message={message}
 			isFocused={mobile ? false : isFocused}
-			onHeaderClick={onToggle}
+			onHeaderClick={mobile && !onMore ? undefined : onToggle}
 			senderBadge={isTrusted && !isBlocked ? <TrustedSenderBadge /> : undefined}
 			trailing={
 				<span data-testid="message-date" className="text-xs text-faint">
@@ -279,7 +277,20 @@ const ExpandedCard = ({
 				) : undefined
 			}
 			actionMenu={
-				mobile ? undefined : (
+				mobile ? (
+					onMore && (
+						<Button
+							variant="ghost"
+							size="icon"
+							aria-label={`More for the email from ${message.fromName}`}
+							aria-haspopup="dialog"
+							onClick={onMore}
+							className="-mt-1.5 -mr-1 size-11 text-muted-foreground [&_svg]:size-5"
+						>
+							<EllipsisVertical />
+						</Button>
+					)
+				) : (
 					<MessageActionMenu
 						messageId={threadMessage.messageId}
 						threadId={threadMessage.threadId}
@@ -306,26 +317,6 @@ const ExpandedCard = ({
 						}
 					/>
 				)
-			}
-			actionBar={
-				mobile ? (
-					<MobileMessageBar
-						messageId={threadMessage.messageId}
-						threadId={threadMessage.threadId}
-						mailboxId={threadMessage.mailboxId}
-						accountId={accountId}
-						isRead={threadMessage.isRead}
-						isStarred={threadMessage.hasStars}
-						onToggleStar={onToggleStar}
-						fromAddressId={fromAddressId}
-						isTrusted={isTrusted}
-						showRaw={showRaw}
-						onToggleRaw={onToggleRaw}
-						onReply={onReply}
-						onReplyAll={onReplyAll}
-						onForward={onForward}
-					/>
-				) : undefined
 			}
 			body={
 				<>
@@ -401,12 +392,11 @@ export const MessageCard = ({
 	onToggleStar,
 	isStarPending,
 	accountId,
+	showRaw,
+	onToggleRaw,
 	mobile,
-	onReply,
-	onReplyAll,
-	onForward,
+	onMore,
 }: MessageCardProps) => {
-	const [showRaw, setShowRaw] = useState(false);
 	const {
 		data: messageData,
 		isLoading,
@@ -446,11 +436,9 @@ export const MessageCard = ({
 			isStarPending={isStarPending}
 			accountId={accountId}
 			showRaw={showRaw}
-			onToggleRaw={() => setShowRaw((prev) => !prev)}
+			onToggleRaw={onToggleRaw}
 			mobile={mobile}
-			onReply={onReply}
-			onReplyAll={onReplyAll}
-			onForward={onForward}
+			onMore={onMore}
 		/>
 	);
 };

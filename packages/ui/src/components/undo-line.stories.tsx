@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
-import { AppTabBar } from "./app-tab-bar.js";
-import { ComposeFab } from "./compose-fab.js";
+import { CalendarDays, Folder } from "../icons.js";
+import { PhoneBar } from "./phone-bar.js";
 import { UndoLine } from "./undo-line.js";
 
 /**
@@ -16,23 +16,22 @@ const meta = {
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	decorators: [
 		(Story) => (
-			<div
-				className="flex h-dvh flex-col bg-background"
-				style={{ "--app-tab-bar": "3.5rem" } as React.CSSProperties}
-			>
-				<main className="min-h-0 flex-1 p-4 text-sm text-muted-foreground">
-					The list keeps its place under the line.
-				</main>
-				<ComposeFab onCompose={() => undefined} />
-				<AppTabBar
-					items={[
-						{ id: "mail", label: "Mail", href: "#mail" },
-						{ id: "calendar", label: "Calendar", href: "#calendar" },
+			<div className="relative h-dvh bg-background p-4 text-sm text-muted-foreground">
+				The list keeps its place under the line.
+				<PhoneBar
+					label="Main"
+					notice={<Story />}
+					tabs={[
+						{ label: "Mail", icon: Folder, opens: true },
+						{ label: "Calendar", icon: CalendarDays },
 					]}
-					active="mail"
-					onNavigate={() => undefined}
+					drawer={{
+						title: "Folders",
+						open: false,
+						onOpenChange: () => undefined,
+						children: null,
+					}}
 				/>
-				<Story />
 			</div>
 		),
 	],
