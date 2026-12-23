@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { expect } from "storybook/test";
 import { SearchResults } from "./search-results.js";
 import { Button } from "./ui/button.js";
 
@@ -41,3 +42,14 @@ export const WithFooter: Story = { args: { footer } };
 export const NothingOnThisPage: Story = { args: { sections: [], footer } };
 
 export const Loading: Story = { args: { loading: true } };
+
+/** A failed refresh hides the matches it still has, as the list does. */
+export const Failed: Story = {
+	args: {
+		failure: { message: "The server is not answering", onRetry: () => {} },
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.getByText("Couldn't load messages")).toBeVisible();
+		await expect(canvas.queryByText("Top matches")).toBeNull();
+	},
+};

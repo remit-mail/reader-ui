@@ -139,6 +139,7 @@ export function useCollectionThreads(
 export function useCollectionUnreadCount(
 	collection: ThreadCollection,
 	criteria: CollectionCriteria = {},
+	enabled = true,
 ): number | undefined {
 	const labelId =
 		"labelId" in collection &&
@@ -157,7 +158,7 @@ export function useCollectionUnreadCount(
 			});
 			return page;
 		},
-		enabled: labelId === undefined,
+		enabled: enabled && labelId === undefined,
 		staleTime: 60_000,
 	});
 	return labelId === undefined
