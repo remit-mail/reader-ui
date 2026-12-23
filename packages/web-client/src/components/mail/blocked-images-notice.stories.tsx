@@ -24,6 +24,7 @@ const noop = () => {};
 
 const base = {
 	blockedImageCount: 3,
+	canLoadOnce: true,
 	canAlwaysTrust: true,
 	isTrustPending: false,
 	isSenderBlocked: false,
@@ -58,6 +59,15 @@ export const NoSenderToTrust: Story = {
 	render: () => (
 		<Column>
 			<BlockedImagesNotice {...base} canAlwaysTrust={false} />
+		</Column>
+	),
+};
+
+/** Only CSS images and no image proxy: loading would show none of them. */
+export const NothingToLoad: Story = {
+	render: () => (
+		<Column>
+			<BlockedImagesNotice {...base} canLoadOnce={false} />
 		</Column>
 	),
 };

@@ -19,30 +19,22 @@ import {
 } from "../../lib/offline-runtime";
 import { refreshOff } from "../../lib/offline-store";
 
-export function OfflineStorageRow({
+function OfflineToggle({
 	offline,
-	onToggleOffline,
-	usage,
-	onRemove,
-	refreshOff,
-	onDisableRefresh,
+	onToggle,
 }: {
 	offline: boolean;
-	onToggleOffline(): void;
-	usage?: number;
-	onRemove?(): void;
-	refreshOff?: boolean;
-	onDisableRefresh?(): void;
+	onToggle(): void;
 }) {
 	const { t } = useTranslation("common", { useSuspense: false });
 	const id = useId();
-	const toggle = (
+	return (
 		<Field orientation="horizontal" className="w-auto">
 			<Checkbox
 				id={id}
 				aria-describedby={`${id}-hint`}
 				checked={offline}
-				onCheckedChange={onToggleOffline}
+				onCheckedChange={onToggle}
 			/>
 			<FieldContent>
 				<FieldLabel htmlFor={id}>
@@ -57,45 +49,23 @@ export function OfflineStorageRow({
 			</FieldContent>
 		</Field>
 	);
-	if (!offline)
-		return <div className="border-b border-border pb-4 mb-4">{toggle}</div>;
-	return (
-		<div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4 mb-4">
-			{toggle}
-			<p className="text-dense text-muted-foreground">
-				{t("offlineStorage.usage", {
-					defaultValue: "Downloaded mail: {{usage}} MiB used",
-					usage: ((usage ?? 0) / 1048576).toFixed(1),
-				})}
-			</p>
-			{refreshOff === true ? (
-				<p className="text-dense text-muted-foreground">
-					{t("offlineStorage.refreshOff", "Background refresh is off")}
-				</p>
-			) : refreshOff === false && onDisableRefresh ? (
-				<Button variant="secondary" onClick={onDisableRefresh}>
-					{t("offlineStorage.disableRefresh", "Turn off background refresh")}
-				</Button>
-			) : null}
-			<Button variant="secondary" onClick={onRemove}>
-				{t("offlineStorage.remove", "Remove downloads")}
-			</Button>
-		</div>
-	);
 }
 
 export function OfflineStorageSettings() {
 	const runtime = getOfflineRuntime();
 	if (runtime) return <Storage runtime={runtime} />;
 	return readOfflineChoice() === "no" ? (
-		<OfflineStorageRow
-			offline={false}
-			onToggleOffline={() => void chooseOffline("yes")}
-		/>
+		<div className="border-b border-border pb-4 mb-4">
+			<OfflineToggle
+				offline={false}
+				onToggle={() => void chooseOffline("yes")}
+			/>
+		</div>
 	) : null;
 }
 
 function Storage({ runtime }: { runtime: OfflineRuntime }) {
+	const { t } = useTranslation("common", { useSuspense: false });
 	const { usage } = useSyncExternalStore(runtime.subscribe, runtime.snapshot);
 	const [refreshIsOff, setRefreshIsOff] = useState<boolean>();
 	useEffect(() => {
@@ -106,21 +76,44 @@ function Storage({ runtime }: { runtime: OfflineRuntime }) {
 		void runtime.storage().catch(runtime.report);
 	}, [runtime]);
 	return (
-		<OfflineStorageRow
-			offline
-			onToggleOffline={() => {
-				void chooseOffline("no").catch(runtime.report);
-			}}
-			usage={usage}
-			refreshOff={refreshIsOff}
-			onDisableRefresh={() => {
-				void disableBackgroundRefresh()
-					.then(() => setRefreshIsOff(true))
-					.catch(runtime.report);
-			}}
-			onRemove={() => {
-				void runtime.removeDownloadsAndReload().catch(runtime.report);
-			}}
-		/>
+		<div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4 mb-4">
+			<OfflineToggle
+				offline
+				onToggle={() => {
+					void chooseOffline("no").catch(runtime.report);
+				}}
+			/>
+			<p className="text-dense text-muted-foreground">
+				{t("offlineStorage.usage", {
+					defaultValue: "Storage used by this app: {{usage}} MiB",
+					usage: ((usage ?? 0) / 1048576).toFixed(1),
+				})}
+			</p>
+			{refreshIsOff === true && (
+				<p className="text-dense text-muted-foreground">
+					{t("offlineStorage.refreshOff", "Background refresh is off")}
+				</p>
+			)}
+			{refreshIsOff === false && (
+				<Button
+					variant="secondary"
+					onClick={() => {
+						void disableBackgroundRefresh()
+							.then(() => setRefreshIsOff(true))
+							.catch(runtime.report);
+					}}
+				>
+					{t("offlineStorage.disableRefresh", "Turn off background refresh")}
+				</Button>
+			)}
+			<Button
+				variant="secondary"
+				onClick={() => {
+					void runtime.removeDownloadsAndReload().catch(runtime.report);
+				}}
+			>
+				{t("offlineStorage.remove", "Remove downloads")}
+			</Button>
+		</div>
 	);
 }

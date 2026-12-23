@@ -17,7 +17,7 @@ import {
 } from "../packages/web-client/src/lib/offline-store.ts";
 
 const shellStatus =
-	/Session verified|session unverified|Opening downloads|Restoring downloads|MiB used|may be removed|Keep downloads on this device|Remove downloads|Verify your session to download mail|First-time offline sign-in|Persistent storage granted|Verify session \/ sign in|Could not save downloads/;
+	/Session verified|session unverified|Opening downloads|Restoring downloads|Storage used by this app|may be removed|Keep downloads on this device|Remove downloads|Verify your session to download mail|First-time offline sign-in|Persistent storage granted|Verify session \/ sign in|Could not save downloads/;
 const initialImageRequests = [
 	"https://tracking.invalid/pixel?token=one",
 	"https://tracking.invalid/pixel?token=refused",
@@ -329,9 +329,12 @@ const recordOfflineReports = (page: Page) =>
 	page.evaluate(() => {
 		const reports: string[] = [];
 		window.pwaTest.offlineReports = reports;
-		window.addEventListener("remit:offline-error", (event) => {
-			reports.push((event as CustomEvent<Error>).detail.message);
-		});
+		const runtime = window.pwaTest.offline()!;
+		const { report } = runtime;
+		runtime.report = (error) => {
+			reports.push((error as Error).message);
+			report(error);
+		};
 	});
 const attachment = async (
 	page: Page,
