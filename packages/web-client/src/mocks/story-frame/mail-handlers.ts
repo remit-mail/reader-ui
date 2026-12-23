@@ -46,6 +46,8 @@ import type {
 	SystemOperationsGetSystemUpdateResponse,
 	ThreadDetailOperationsListThreadMessagesResponse,
 	ThreadOperationsListThreadsResponse,
+	TrashOperationsEmptyTrashResponse,
+	TrashOperationsGetTrashResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import { delay, type HttpHandler, HttpResponse, http } from "msw";
 import { makeConfig, makeSidebar } from "../../test-support/fixtures";
@@ -227,7 +229,11 @@ export const mailHandlers = (
 	seed: MailWorld,
 	options: MailHandlerOptions = {},
 ): HttpHandler[] => {
-	const world = { ...seed, threads: seed.threads.map((row) => ({ ...row })) };
+	const world = {
+		...seed,
+		threads: seed.threads.map((row) => ({ ...row })),
+		mailboxes: seed.mailboxes.map((mailbox) => ({ ...mailbox })),
+	};
 	const addedCalendars: RemitImapCalendarResponse[] = [];
 	const addedEvents: RemitImapCalendarEventInstance[] = [];
 	const byMessageId = new Map(world.threads.map((row) => [row.messageId, row]));
@@ -271,6 +277,12 @@ export const mailHandlers = (
 			row.mailboxId = mailboxId ?? trash ?? row.mailboxId;
 		}
 	};
+	const trashOf = (accountId: unknown) =>
+		world.mailboxes.find(
+			(mailbox) =>
+				mailbox.accountId === accountId &&
+				mailbox.specialUse?.includes("Trash"),
+		);
 	let draftsCreated = 0;
 	let userSettings = world.userSettings;
 	const refuseSave = () =>
@@ -420,6 +432,26 @@ export const mailHandlers = (
 					})),
 			}),
 		),
+		http.get(`${API}/accounts/:accountId/trash`, ({ params }) => {
+			const messageCount = trashOf(params.accountId)?.messageCount ?? 0;
+			return HttpResponse.json<TrashOperationsGetTrashResponse>({
+				messageCount,
+				arrivingCount: 0,
+				confirmation: `${messageCount}-counted`,
+			});
+		}),
+		http.post(`${API}/accounts/:accountId/trash/empty`, async ({ params }) => {
+			await delay(400);
+			const trash = trashOf(params.accountId);
+			const deletedCount = trash?.messageCount ?? 0;
+			if (trash) trash.messageCount = 0;
+			world.threads = world.threads.filter(
+				(row) => row.mailboxId !== trash?.mailboxId,
+			);
+			return HttpResponse.json<TrashOperationsEmptyTrashResponse>({
+				deletedCount,
+			});
+		}),
 		http.get(`${API}/accounts/:accountId/labels`, () =>
 			HttpResponse.json<LabelOperationsListLabelsResponse>({
 				items: world.labels,
