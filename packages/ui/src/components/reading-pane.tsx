@@ -201,7 +201,7 @@ export function ExpandedMessage({
 						onClick={onHeaderClick}
 						aria-expanded={true}
 						aria-label="Collapse message"
-						className="-mx-1 text-faint"
+						className="-mx-1.25 text-faint aria-expanded:bg-transparent aria-expanded:text-faint"
 					>
 						<ChevronDown className="size-3.5" />
 					</Button>

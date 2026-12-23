@@ -260,7 +260,6 @@ export {
 export {
 	PhoneBar,
 	type PhoneBarDrawer,
-	type PhoneBarProps,
 } from "./components/phone-bar.js";
 export { PhoneDrawer } from "./components/phone-drawer.js";
 export { quarantineDemoEntries } from "./components/quarantine-fixtures.js";

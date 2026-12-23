@@ -546,7 +546,7 @@ function AccountNav({
 																onClick={() => toggleFolder(mb.id)}
 																aria-expanded={open}
 																aria-label={`${open ? "Collapse" : "Expand"} ${mb.name}`}
-																className="size-5 text-faint"
+																className="size-5 text-faint aria-expanded:bg-transparent aria-expanded:text-faint"
 															>
 																{open ? (
 																	<ChevronDown className="size-3" />
