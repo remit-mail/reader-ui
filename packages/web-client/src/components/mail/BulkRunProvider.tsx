@@ -23,6 +23,7 @@ import {
 } from "../../lib/bulk-action-copy";
 import {
 	type ApplyBatch,
+	asRetry,
 	type BulkActionProgress,
 	type BulkActionTarget,
 	type BulkRunOutcome,
@@ -297,33 +298,52 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 			const refusal = outcome.error
 				? isFolderRoleRefusal(outcome.error)
 				: undefined;
+			// A new run, and it claims nothing: the claim the original was started
+			// under belongs to a screen whose release has already fired or never will
+			// for this run, so re-claiming would leave the replay's ending held back
+			// by nobody and never said.
+			const startAgain = async (next: BulkRunRequest) => {
+				const replayed = await startRef.current({
+					...next,
+					claimEnding: undefined,
+				});
+				if (replayed.kind === "refused") {
+					pushError({
+						title: bulkActionFailureTitle(next.action.kind, 0, next.matched),
+						detail: replayed.reason,
+						reportDetail: BULK_RUN_BUSY,
+					});
+				}
+			};
+			// Sends again only what this run was given and did not reach. A screen
+			// that reports in place has its own way to do that.
+			const unreached = new Set(outcome.failedIds);
+			const onRetry =
+				source.kind === "targets" && !reportedInPlace
+					? () => {
+							const targets = source.targets
+								.filter((target) =>
+									unreached.has(
+										typeof target === "string" ? target : target.id,
+									),
+								)
+								.map((target) =>
+									typeof target === "string" ? target : asRetry(target),
+								);
+							void startAgain({
+								...request,
+								matched: targets.length,
+								source: { kind: "targets", targets },
+							});
+						}
+					: undefined;
 			if (refusal) {
 				requestAppointment({
 					accountId: refusal.accountId,
 					role: refusal.role,
 					reason: refusal.reason,
 					action: { kind: "delete", count: request.matched },
-					// The replay is a new run, and it claims nothing: the claim the
-					// original was started under belongs to a screen whose release has
-					// already fired or never will for this run, so re-claiming would
-					// leave the replay's ending held back by nobody and never said.
-					onAppointed: async () => {
-						const replayed = await startRef.current({
-							...request,
-							claimEnding: undefined,
-						});
-						if (replayed.kind === "refused") {
-							pushError({
-								title: bulkActionFailureTitle(
-									request.action.kind,
-									0,
-									request.matched,
-								),
-								detail: replayed.reason,
-								reportDetail: BULK_RUN_BUSY,
-							});
-						}
-					},
+					onAppointed: () => startAgain(request),
 				});
 			} else if (
 				outcome.error &&
@@ -332,8 +352,8 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				!(outcome.unconfirmed && reportedInPlace)
 			) {
 				const placement = isPlacementRefusal(outcome.error);
-				pushError(
-					placement
+				pushError({
+					...(placement
 						? placementRefusalBanner(
 								placement,
 								request.matched - outcome.done,
@@ -348,8 +368,9 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 								),
 								bulkActionFailureDetail(request.action.kind),
 								outcome.error,
-							),
-				);
+							)),
+					onRetry,
+				});
 			}
 			if (!refusal && outcome.refused > 0) {
 				// One banner for the run, not one per chunk: a select-all is walked a

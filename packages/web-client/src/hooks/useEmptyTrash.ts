@@ -1,171 +1,149 @@
 /**
- * Emptying an account's Trash, and the refusal the server answers it with.
+ * Emptying the open Trash folder. Nobody can bring that mail back, so it erases
+ * only the messages that were read before the question and counted in it. Mail
+ * that comes in later stays, on Try again too.
  *
- * The press always reaches the server (#847): the client's `/config` is a read
- * that can be stale, so a folder-role refusal is the server's to make, and the
- * 409 is the only authority the surface listens to. On that refusal the strip
- * states it in place and the repair opens the appointment prompt, which replays
- * the empty once a folder is confirmed (#887 D16 item 1).
+ * The server does not check which folder a permanent delete empties, so every
+ * press reads the account's folder roles again. A Trash that nobody confirmed is
+ * refused here.
  */
-import {
-	configOperationsGetConfigQueryKey,
-	trashOperationsEmptyTrashMutation,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import type { ConfigOperationsGetConfigResponse } from "@remit/api-http-client/types.gen.ts";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useBulkRun } from "../components/mail/BulkRunProvider";
 import { useRoleAppointmentPrompt } from "../components/mail/RoleAppointmentPromptProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
-import { formatErrorDetail } from "../components/ui/error-banners";
-import {
-	type FolderRoleRefusal,
-	isFolderRoleRefusal,
-} from "../components/ui/folder-role-refusal";
-import { invalidateSidebar } from "../lib/sidebar";
-import {
-	invalidateThreadListQueries,
-	threadListCacheKeys,
-} from "../lib/thread-list-cache";
+import type { FolderRoleRefusalReason } from "../components/ui/folder-role-refusal";
+import { BULK_RUN_BUSY, runEndingBanner } from "../lib/bulk-action-copy";
+import { type DeleteOutcome, deleteOutcomeFor } from "../lib/format";
 import { useTrashByAccount } from "./useArchiveMailbox";
+import { readMatchIds } from "./useMatchSample";
+
+/** Why nothing can be erased: the folder's role, or what reading it gave. */
+export type EmptyTrashStop = FolderRoleRefusalReason | "unread" | "empty";
+
+const ROLE_REFUSALS: Partial<Record<DeleteOutcome, FolderRoleRefusalReason>> = {
+	noTrash: "none",
+	staleTrash: "stale",
+	unconfirmed: "unconfirmed",
+};
 
 interface UseEmptyTrashOptions {
-	accountId: string | undefined;
-	/** The open mailbox the strip is mounted over. */
+	accountId: string;
+	/** The open folder. A caller shows another one under another key. */
 	mailboxId: string;
-}
-
-export interface EmptyTrashState {
-	emptyTrash: () => void;
-	isEmptying: boolean;
-	refusal: FolderRoleRefusal | undefined;
-	repair: () => void;
-}
-
-/**
- * What a refusal is about. It is a fact about one account's Trash as it
- * resolved at the time, so it may not survive the mailbox or the
- * account changing under a pane that never remounts — nor a resolution
- * repaired elsewhere, which is the "or the resolution changes" the refusal
- * persists until.
- */
-const scopeOf = (
-	accountId: string | undefined,
-	mailboxId: string,
-	trashMailboxId: string | undefined,
-	source: string | undefined,
-): string =>
-	`${accountId ?? ""}|${mailboxId}|${trashMailboxId ?? ""}|${source ?? ""}`;
-
-interface EmptyTrashRun {
-	scope: string;
-	refusal?: FolderRoleRefusal;
-}
-
-interface EmptyTrashContext {
-	scope: string;
-	/** The folder the empty was issued against, whose listing it invalidates. */
-	listMailboxId: string;
+	mailboxLabel?: string;
 }
 
 export const useEmptyTrash = ({
 	accountId,
 	mailboxId,
-}: UseEmptyTrashOptions): EmptyTrashState => {
+	mailboxLabel,
+}: UseEmptyTrashOptions) => {
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
 	const { requestAppointment } = useRoleAppointmentPrompt();
-	const { trashByAccount } = useTrashByAccount();
+	const { run, start } = useBulkRun();
+	const appointments = useTrashByAccount();
+	const trash = appointments.trashByAccount.get(accountId);
+	const [asked, setAsked] = useState(false);
 
-	const trash = accountId ? trashByAccount.get(accountId) : undefined;
-	const scope = scopeOf(accountId, mailboxId, trash?.mailboxId, trash?.source);
-
-	const [run, setRun] = useState<EmptyTrashRun>({ scope });
-	if (run.scope !== scope) setRun({ scope });
-	const current = run.scope === scope ? run : undefined;
-
-	/**
-	 * The Trash as `/config` reads *now*, straight from the cache. After a
-	 * repair the appointment names a different folder, and the replay must
-	 * invalidate that folder's listing rather than the one this pane opened —
-	 * a render has not necessarily flushed by the time the replay is called.
-	 */
-	const listMailboxIdNow = useCallback((): string => {
-		const config = queryClient.getQueryData<ConfigOperationsGetConfigResponse>(
-			configOperationsGetConfigQueryKey(),
-		);
-		const account = config?.accounts.find((one) => one.accountId === accountId);
-		const appointed = account?.folderAppointments.find(
-			(one) => one.role === "Trash",
-		)?.mailboxId;
-		return appointed ?? mailboxId;
-	}, [queryClient, accountId, mailboxId]);
-
-	// What the run in flight is about, for the same reason: a press on one
-	// folder must not read as a press on the next one the pane opens.
-	const inFlight = useRef<string>(undefined);
-
-	const { mutateAsync, isPending } = useMutation({
-		...trashOperationsEmptyTrashMutation(),
-		onMutate: (): EmptyTrashContext => {
-			inFlight.current = scope;
-			return { scope, listMailboxId: listMailboxIdNow() };
+	const {
+		data: ids,
+		isFetching,
+		isError,
+		refetch,
+	} = useQuery({
+		queryKey: ["trash-contents", accountId, mailboxId],
+		queryFn: async ({ signal }) => {
+			await queryClient.fetchQuery({
+				...configOperationsGetConfigOptions(),
+				staleTime: 0,
+			});
+			return readMatchIds(mailboxId, {}, signal);
 		},
-		onError: (error, _variables, context) => {
-			const refused = isFolderRoleRefusal(error);
-			if (!refused) {
-				pushError({
-					title: "Couldn't empty Trash",
-					detail: formatErrorDetail(error),
-					error,
-				});
-				return;
-			}
-			// A refusal that outlived what it was about states somebody else's
-			// problem over this folder.
-			if (context?.scope !== scope) return;
-			setRun({ scope, refusal: refused });
-		},
-		onSettled: (_data, _error, _variables, context) => {
-			if (inFlight.current === context?.scope) inFlight.current = undefined;
-			invalidateThreadListQueries(
-				queryClient,
-				threadListCacheKeys([context?.listMailboxId ?? mailboxId]),
-			);
-			void invalidateSidebar(queryClient);
-		},
+		// Read on a press only, so the number is never older than its question.
+		enabled: false,
+		gcTime: 0,
 	});
 
-	// `onError` above has already stated the failure; the rejection reaching the
-	// caller would only report it a second time.
-	const issue = useCallback((): Promise<void> => {
-		if (!accountId) return Promise.resolve();
-		setRun({ scope });
-		return mutateAsync({ path: { accountId } }).then(
-			() => {},
-			() => {},
-		);
-	}, [accountId, scope, mutateAsync]);
+	const outcome = deleteOutcomeFor({
+		targets: [{ accountId, mailboxId }],
+		...appointments,
+	});
 
-	const emptyTrash = useCallback(() => {
-		void issue();
-	}, [issue]);
+	const stopReason = (): EmptyTrashStop | undefined => {
+		if (!asked || isFetching) return undefined;
+		if (isError) return "unread";
+		return ROLE_REFUSALS[outcome] ?? (ids?.length === 0 ? "empty" : undefined);
+	};
+	const stop = stopReason();
 
-	const repair = useCallback(() => {
-		const refusal = current?.refusal;
-		if (!refusal) return;
-		requestAppointment({
-			accountId: refusal.accountId,
-			role: refusal.role,
-			reason: refusal.reason,
-			action: { kind: "emptyTrash" },
-			onAppointed: issue,
+	/** The one place that sends it. The ids go nowhere else. */
+	const send = async (messageIds: readonly string[]): Promise<void> => {
+		const started = await start({
+			action: { kind: "delete" },
+			mailboxId,
+			mailboxLabel,
+			matched: messageIds.length,
+			source: {
+				kind: "targets",
+				targets: messageIds.map((id) => ({
+					id,
+					mailboxId,
+					accountId,
+					permanent: true,
+				})),
+			},
+			reportEnding: (kind, matched, ending) => {
+				const banner = runEndingBanner(kind, matched, ending, "permanent");
+				if (banner) pushError(banner);
+			},
 		});
-	}, [current, requestAppointment, issue]);
+		if (started.kind === "refused")
+			pushError({
+				title: "Couldn't empty Trash",
+				detail: started.reason,
+				reportDetail: BULK_RUN_BUSY,
+			});
+	};
+
+	const ask = () => {
+		setAsked(true);
+		void refetch();
+	};
 
 	return {
-		emptyTrash,
-		isEmptying: isPending && inFlight.current === scope,
-		refusal: current?.refusal,
-		repair,
+		/** The open folder is the account's Trash, or was when a press was refused. */
+		isTrash: trash?.mailboxId === mailboxId || stop !== undefined,
+		/** The folder the user chose, where it is gone. */
+		staleFolderLabel: trash?.staleFolderPath,
+		isAsking: asked && stop === undefined,
+		/** The messages the question is about, once they are all read. */
+		ids: isFetching ? undefined : ids,
+		stop,
+		isDeleting: run?.mailboxId === mailboxId && run.action.kind === "delete",
+		ask,
+		cancel: () => setAsked(false),
+		empty: () => {
+			if (!ids || isFetching || outcome !== "permanent") return;
+			setAsked(false);
+			void send(ids);
+		},
+		/** The way out of `stop`. */
+		resolve: () => {
+			if (stop === undefined || stop === "unread" || stop === "empty") {
+				ask();
+				return;
+			}
+			requestAppointment({
+				accountId,
+				role: "Trash",
+				reason: stop,
+				action: { kind: "emptyTrash" },
+				// The folder's own question follows, once it is the confirmed Trash.
+				onAppointed: async () => {},
+			});
+		},
 	};
 };

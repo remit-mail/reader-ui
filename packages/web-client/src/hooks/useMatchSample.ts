@@ -78,6 +78,32 @@ export const useSearchMatchSample = (
 	};
 };
 
+/** Every message a search finds in a folder. An empty search finds all of them. */
+export const readMatchIds = async (
+	mailboxId: string,
+	query: EscalationSearchQuery,
+	signal: AbortSignal,
+): Promise<readonly string[]> => {
+	// `listPages` ends quietly on a signal, and a short list must not pass for the
+	// whole match, so only the request gets it.
+	const pages = listPages(async (continuationToken) => {
+		const { data: page } = await threadOperationsSearchThreads({
+			path: { mailboxId },
+			query: { ...query, continuationToken, limit: 500 },
+			signal,
+			throwOnError: true,
+		});
+		return {
+			items: page.items ?? [],
+			continuationToken: page.continuationToken,
+		};
+	});
+	const ids: string[] = [];
+	for await (const page of pages)
+		ids.push(...page.map((item) => item.messageId));
+	return ids;
+};
+
 /**
  * Every message a search finds, for a delete that erases them. They are read
  * before the user is asked, so mail that comes in later is never among them.
@@ -90,26 +116,7 @@ export const useSearchMatchIds = (
 		queryKey: ["search-match-ids", mailboxId, query],
 		queryFn:
 			mailboxId !== undefined && query !== undefined
-				? async ({ signal }) => {
-						// `listPages` ends quietly on a signal, and a short list must not
-						// pass for the whole match, so only the request gets it.
-						const pages = listPages(async (continuationToken) => {
-							const { data: page } = await threadOperationsSearchThreads({
-								path: { mailboxId },
-								query: { ...query, continuationToken, limit: 500 },
-								signal,
-								throwOnError: true,
-							});
-							return {
-								items: page.items ?? [],
-								continuationToken: page.continuationToken,
-							};
-						});
-						const ids: string[] = [];
-						for await (const page of pages)
-							ids.push(...page.map((item) => item.messageId));
-						return ids;
-					}
+				? ({ signal }) => readMatchIds(mailboxId, query, signal)
 				: skipToken,
 		gcTime: 0,
 	});

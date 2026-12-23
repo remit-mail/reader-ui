@@ -6,8 +6,9 @@ import {
 	ConfirmAction,
 } from "@remit/ui";
 import { Trash, TriangleAlert } from "@remit/ui/icons";
+import { useCurrentMailboxMessageCount } from "../../hooks/useCurrentMailboxName";
+import { type EmptyTrashStop, useEmptyTrash } from "../../hooks/useEmptyTrash";
 import { deleteConfirmationCopy, formatNumber } from "../../lib/format";
-import type { FolderRoleRefusalReason } from "../ui/folder-role-refusal";
 
 const quantified = (count: number): string =>
 	count === 1 ? "1 message" : `${formatNumber(count)} messages`;
@@ -41,12 +42,12 @@ export interface EmptyTrashRefusalContext {
 }
 
 /**
- * What the strip says when the server refused. `unconfirmed` borrows
+ * What the strip says when nothing can be erased. `unconfirmed` borrows
  * `deleteConfirmationCopy`'s words so the dialog and this strip cannot drift
  * apart on the one refusal both can raise (#887 F4).
  */
 export const emptyTrashRefusalCopy = (
-	reason: FolderRoleRefusalReason,
+	reason: EmptyTrashStop,
 	context: EmptyTrashRefusalContext = {},
 ): EmptyTrashRefusalCopy => {
 	const { trashFolderLabel, staleFolderLabel } = context;
@@ -68,6 +69,20 @@ export const emptyTrashRefusalCopy = (
 			actionLabel: "Pick another folder",
 		};
 	}
+	if (reason === "unread") {
+		return {
+			headline: "Nothing was emptied.",
+			body: "Couldn't read which messages are in Trash.",
+			actionLabel: "Try again",
+		};
+	}
+	if (reason === "empty") {
+		return {
+			headline: "Nothing was emptied.",
+			body: "There are no messages in Trash.",
+			actionLabel: "Check again",
+		};
+	}
 	return {
 		headline: "Nothing was emptied.",
 		body: "No folder on this account is set as Trash.",
@@ -76,35 +91,42 @@ export const emptyTrashRefusalCopy = (
 };
 
 export interface EmptyTrashBarProps extends EmptyTrashRefusalContext {
-	/** Messages the open Trash folder holds. */
+	/** Messages the open Trash folder holds, by the server's last count. */
 	messageCount: number;
-	isEmptying: boolean;
-	/** The reason the server refused, kept until the user acts on it. */
-	refusalReason?: FolderRoleRefusalReason;
+	isAsking: boolean;
+	/** Messages the question is about. `undefined` while they are being read. */
+	countedMessages?: number;
+	isDeleting: boolean;
+	/** Why nothing can be erased, kept until the user acts on it. */
+	refusalReason?: EmptyTrashStop;
+	onAsk: () => void;
+	onCancel: () => void;
 	onEmpty: () => void;
-	/** Opens the appointment prompt for the standing refusal. */
+	/** The way out of `refusalReason`. */
 	onRepair: () => void;
 }
 
 /**
- * The Empty Trash strip above the Trash folder's list, and the refusals the
- * server answers it with (#847). The button always acts — it is never
- * pre-refused from what the client thinks the appointment is, because the 409
- * is the authority and a warning over a folder nobody has tried to empty is
- * noise.
+ * The Empty Trash strip above the Trash folder's list, and what it says when
+ * nothing can be erased (#847). The button always acts: it warns about a folder
+ * only after somebody tried to empty it.
  */
 export function EmptyTrashBar({
 	messageCount,
-	isEmptying,
+	isAsking,
+	countedMessages,
+	isDeleting,
 	refusalReason,
 	trashFolderLabel,
 	staleFolderLabel,
+	onAsk,
+	onCancel,
 	onEmpty,
 	onRepair,
 }: EmptyTrashBarProps) {
-	// The folder is emptied and nothing was refused: there is no verb left to
-	// offer. A standing refusal outlives the rows.
-	if (messageCount < 1 && refusalReason === undefined) return null;
+	// The folder is empty and nobody is being told anything: there is no verb left
+	// to offer. A question or a refusal outlives the count.
+	if (messageCount < 1 && !isAsking && refusalReason === undefined) return null;
 
 	const refusal = refusalReason
 		? emptyTrashRefusalCopy(refusalReason, {
@@ -112,24 +134,32 @@ export function EmptyTrashBar({
 				staleFolderLabel,
 			})
 		: undefined;
-	const confirm = emptyTrashConfirmCopy(messageCount);
+	const confirm = emptyTrashConfirmCopy(countedMessages ?? 0);
+	const isReading = countedMessages === undefined;
 
 	return (
 		<div className="shrink-0 px-3 pt-2">
-			<div className="flex flex-col gap-2 rounded-md border border-border px-3 py-2">
+			<div className="flex flex-col gap-2 rounded-md border border-border px-3 py-2 [&_button]:min-h-11 desktop:[&_button]:min-h-0">
 				<div className="flex flex-wrap items-center justify-end gap-2">
-					{isEmptying || messageCount < 1 ? (
-						<Button variant="ghost" size="sm" disabled aria-busy={isEmptying}>
+					{isDeleting ? (
+						<Button variant="ghost" size="sm" disabled aria-busy>
 							<Trash aria-hidden />
-							{isEmptying ? "Emptying…" : confirm.confirmLabel}
+							Deleting…
 						</Button>
 					) : (
 						<ConfirmAction
 							label={confirm.confirmLabel}
 							icon={<Trash aria-hidden />}
-							description={`${confirm.title} ${confirm.description}`}
+							description={
+								isReading
+									? "Reading the messages in Trash…"
+									: `${confirm.title} ${confirm.description}`
+							}
 							confirmLabel={confirm.confirmLabel}
 							destructive
+							pending={isReading}
+							open={isAsking}
+							onOpenChange={(open) => (open ? onAsk() : onCancel())}
 							onConfirm={onEmpty}
 						/>
 					)}
@@ -148,5 +178,35 @@ export function EmptyTrashBar({
 				)}
 			</div>
 		</div>
+	);
+}
+
+/** The strip over one open folder, or nothing where that is not Trash. */
+export function EmptyTrash({
+	accountId,
+	mailboxId,
+	mailboxLabel,
+}: {
+	accountId: string;
+	mailboxId: string;
+	mailboxLabel?: string;
+}) {
+	const messageCount = useCurrentMailboxMessageCount();
+	const trash = useEmptyTrash({ accountId, mailboxId, mailboxLabel });
+	if (!trash.isTrash) return null;
+	return (
+		<EmptyTrashBar
+			messageCount={messageCount}
+			isAsking={trash.isAsking}
+			countedMessages={trash.ids?.length}
+			isDeleting={trash.isDeleting}
+			refusalReason={trash.stop}
+			trashFolderLabel={mailboxLabel}
+			staleFolderLabel={trash.staleFolderLabel}
+			onAsk={trash.ask}
+			onCancel={trash.cancel}
+			onEmpty={trash.empty}
+			onRepair={trash.resolve}
+		/>
 	);
 }
