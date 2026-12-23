@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { AwsRum } from "aws-rum-web";
-import { createRumTelemetry, initRum } from "./rum-adapter";
+import { createRumTelemetry } from "./aws-rum";
+import { initRum } from "./rum-adapter";
 
 interface RumStub {
 	appMonitorId: string;
+	config: { telemetries: unknown[]; disableAutoPageView: boolean };
 	calls: {
 		recordPageView: string[];
+		recordError: Error[];
 		recordEvent: { name: string; attributes: Record<string, unknown> }[];
 	};
 }
@@ -41,12 +44,6 @@ function makeRum(): AwsRum {
 
 function stubCalls(rum: AwsRum): RumStub["calls"] {
 	return (rum as unknown as RumStub).calls;
-}
-
-function recordedError(rum: AwsRum): Record<string, unknown> {
-	const event = stubCalls(rum).recordEvent[0];
-	assert.equal(event?.name, "telemetry.error");
-	return event.attributes;
 }
 
 describe("createRumTelemetry", () => {
@@ -91,8 +88,10 @@ describe("createRumTelemetry", () => {
 		const t = createRumTelemetry(rum);
 		const error = new Error("failed to load /messages/msg_abc123def456");
 		t.recordError(error);
+		const recorded = stubCalls(rum).recordError[0];
+		assert.match(recorded?.stack ?? "", /failed to load/);
 		assert.doesNotMatch(
-			JSON.stringify(recordedError(rum)),
+			`${recorded?.message} ${recorded?.stack}`,
 			/msg_abc123def456/,
 			"message id must be scrubbed from the message and the stack",
 		);
@@ -102,36 +101,9 @@ describe("createRumTelemetry", () => {
 		const t = createRumTelemetry(rum);
 		const error = new TypeError("token=secret leaked into /messages/msg_xyz");
 		t.recordError(error);
-		assert.equal(recordedError(rum).name, "TypeError");
+		assert.equal(stubCalls(rum).recordError[0]?.name, "TypeError");
 	});
 });
-
-type WindowListener = (event: unknown) => void;
-
-interface WindowStub {
-	listeners: Map<string, WindowListener>;
-	addEventListener(type: string, listener: WindowListener): void;
-}
-
-function installWindowStub(): WindowStub {
-	const stub: WindowStub = {
-		listeners: new Map(),
-		addEventListener(type, listener): void {
-			this.listeners.set(type, listener);
-		},
-	};
-	(globalThis as unknown as { window: WindowStub }).window = stub;
-	return stub;
-}
-
-function getRumConfig(
-	instance: RumStub,
-): { telemetries: string[] } & Record<string, unknown> {
-	return (instance as unknown as { config: { telemetries: string[] } }).config;
-}
-
-/** The client loads on demand; the import above already holds it. */
-const loaded = () => new Promise((resolve) => setImmediate(resolve));
 
 describe("initRum", () => {
 	afterEach(() => {
@@ -139,75 +111,17 @@ describe("initRum", () => {
 		delete (globalThis as unknown as { window?: unknown }).window;
 	});
 
-	it("does not enable leaky auto-telemetries", async () => {
+	it("leaves requests and page views to the adapter, which scrubs them", async () => {
 		resetInstances();
-		installWindowStub();
+		Object.assign(globalThis, { window: new EventTarget() });
 		globalThis.__REMIT_CONFIG__ = {
 			rum: { appMonitorId: "test-monitor-id" },
 		};
 		initRum();
-		await loaded();
-		const config = getRumConfig(getLastInstance());
-		assert.ok(
-			!config.telemetries.includes("errors"),
-			"errors auto-capture must be disabled",
-		);
-		assert.ok(
-			!config.telemetries.includes("http"),
-			"http auto-capture must be disabled",
-		);
-	});
-
-	it("disables auto page view so paths are recorded via the sanitizing adapter", async () => {
-		resetInstances();
-		installWindowStub();
-		globalThis.__REMIT_CONFIG__ = {
-			rum: { appMonitorId: "test-monitor-id" },
-		};
-		initRum();
-		await loaded();
-		const config = getRumConfig(getLastInstance());
+		// The client loads on demand; the import above already holds it.
+		await new Promise((resolve) => setImmediate(resolve));
+		const { config } = getLastInstance();
+		assert.ok(!config.telemetries.includes("http"));
 		assert.equal(config.disableAutoPageView, true);
-	});
-
-	it("scrubs uncaught errors before recording them through RUM", async () => {
-		resetInstances();
-		const win = installWindowStub();
-		globalThis.__REMIT_CONFIG__ = {
-			rum: { appMonitorId: "test-monitor-id" },
-		};
-		initRum();
-		const handler = win.listeners.get("error");
-		assert.ok(handler, "Expected a global error handler");
-		handler({
-			error: new Error("failed to load /messages/msg_abc123def456"),
-			message: "failed to load /messages/msg_abc123def456",
-		});
-		await loaded();
-		assert.doesNotMatch(
-			JSON.stringify(recordedError(getLastInstance() as unknown as AwsRum)),
-			/msg_abc123def456/,
-			"uncaught error message must be scrubbed",
-		);
-	});
-
-	it("scrubs unhandled rejections before recording them through RUM", async () => {
-		resetInstances();
-		const win = installWindowStub();
-		globalThis.__REMIT_CONFIG__ = {
-			rum: { appMonitorId: "test-monitor-id" },
-		};
-		initRum();
-		const handler = win.listeners.get("unhandledrejection");
-		assert.ok(handler, "Expected a global unhandledrejection handler");
-		handler({
-			reason: new Error("rejected loading /messages/msg_xyz789"),
-		});
-		await loaded();
-		assert.doesNotMatch(
-			JSON.stringify(recordedError(getLastInstance() as unknown as AwsRum)),
-			/msg_xyz789/,
-			"rejection reason must be scrubbed",
-		);
 	});
 });

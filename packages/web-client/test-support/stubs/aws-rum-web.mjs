@@ -11,12 +11,16 @@ export class AwsRum {
 		this.version = version;
 		this.region = region;
 		this.config = config;
-		this.calls = { recordPageView: [], recordEvent: [] };
+		this.calls = { recordPageView: [], recordError: [], recordEvent: [] };
 		mocks().instances.push(this);
 	}
 
 	recordPageView(path) {
 		this.calls.recordPageView.push(path);
+	}
+
+	recordError(error) {
+		this.calls.recordError.push(error);
 	}
 
 	recordEvent(name, attributes) {

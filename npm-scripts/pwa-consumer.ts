@@ -6,8 +6,9 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { basename, dirname, extname, join } from "node:path";
 import { promisify } from "node:util";
+import { gunzipSync } from "node:zlib";
 import type { QueryClient } from "@tanstack/react-query";
-import { chromium, firefox, type Page } from "playwright";
+import { type Browser, chromium, firefox, type Page } from "playwright";
 import type { OfflineRuntime } from "../packages/web-client/src/lib/offline-runtime.ts";
 import {
 	makeAccount,
@@ -773,6 +774,69 @@ try {
 } finally {
 	await firefoxBrowser.close();
 }
+/** The real AWS client sends each uncaught error once, without its ids. */
+const testMonitoring = async (browser: Browser) => {
+	const context = await browser.newContext({ serviceWorkers: "block" });
+	const errors: { message: string; details: string }[] = [];
+	await context.route("**/config.js", (route) =>
+		route.fulfill({
+			contentType: "application/javascript",
+			body: `${readFileSync(join(dist, "config.js"), "utf8")}window.__REMIT_CONFIG__.rum = { appMonitorId: "monitor", identityPoolId: "eu-west-1:pool" };`,
+		}),
+	);
+	await context.route(/\.amazonaws\.com\//, (route) => {
+		const sent = route.request().postDataBuffer() ?? Buffer.from("{}");
+		const body = JSON.parse(
+			(sent[0] === 0x1f ? gunzipSync(sent) : sent).toString(),
+		);
+		for (const { type, details } of body.RumEvents ?? [])
+			if (type === "com.amazon.rum.js_error_event")
+				errors.push({ message: JSON.parse(details).message, details });
+		return route.fulfill({
+			headers: {
+				"Access-Control-Allow-Origin": "*",
+				"Access-Control-Allow-Headers": "*",
+			},
+			json: {
+				IdentityId: "identity",
+				Token: "token",
+				Credentials: {
+					AccessKeyId: "id",
+					SecretKey: "secret",
+					SessionToken: "token",
+					Expiration: Date.now() / 1000 + 3600,
+				},
+			},
+		});
+	});
+	const page = await context.newPage();
+	const client = page.waitForResponse(/\/assets\/aws-rum-/);
+	await page.goto(origin);
+	await client;
+	await page.evaluate(() => {
+		setTimeout(() => {
+			throw new Error("Thrown at /messages/secret1");
+		});
+		void Promise.reject(new Error("Rejected at /messages/secret2"));
+	});
+	const probes = () =>
+		errors.filter(({ message }) => /Thrown|Rejected/.test(message));
+	// The client sends every five seconds.
+	for (
+		const end = Date.now() + 15_000;
+		probes().length < 2 && Date.now() < end;
+	)
+		await page.waitForTimeout(100);
+	assert.deepEqual(
+		probes()
+			.map(({ message }) => message)
+			.sort(),
+		["Rejected at [redacted]", "Thrown at [redacted]"],
+	);
+	assert.doesNotMatch(JSON.stringify(errors), /secret\d/);
+	await context.close();
+	console.log("Monitoring OK: each uncaught error once, without its ids.");
+};
 const browser = await chromium.launch({
 	headless: true,
 	channel: "chromium",
@@ -828,6 +892,7 @@ try {
 	assert.deepEqual(sentScripts, [], "no script is downloaded again");
 	await quiet.close();
 	serving = dist;
+	await testMonitoring(browser);
 	await testBackgroundRefresh(origin, (...messageIds) => {
 		refreshMessages = messageIds;
 	});
