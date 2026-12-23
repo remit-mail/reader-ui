@@ -494,6 +494,13 @@ const server = createServer(async (request, response) => {
 											}),
 										]
 									: [part(messageId, "html", "TEXT", "HTML")],
+					...(messageId === "described-mail" && {
+						body: {
+							state: "Ready",
+							partPath: "html",
+							content: "<p>Body that came with its description</p>",
+						},
+					}),
 				}),
 			);
 		} else if (path === "/api/config")
