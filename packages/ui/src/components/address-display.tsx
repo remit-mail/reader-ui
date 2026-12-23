@@ -71,13 +71,13 @@ export const AddressList = ({ label, addresses }: AddressListProps) => {
 						e.stopPropagation();
 						setExpanded(!expanded);
 					}}
-					className="text-muted-foreground"
+					className="size-4 text-muted-foreground"
 					aria-label={expanded ? "Collapse" : "Expand"}
 				>
 					{expanded ? (
-						<ChevronDown className="h-4 w-4" />
+						<ChevronDown className="size-4" />
 					) : (
-						<ChevronRight className="h-4 w-4" />
+						<ChevronRight className="size-4" />
 					)}
 				</Button>
 			)}
