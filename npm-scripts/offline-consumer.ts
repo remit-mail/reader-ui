@@ -1255,6 +1255,33 @@ export async function testOfflineChoice(
 		server.signIn(true);
 		await page.goto(message);
 	};
+	/** Leaves the page as its session check reads the downloads, and has the browser keep it for the Back button. */
+	const leaveMidCheck = async (page: Page, url: string) => {
+		await page.evaluate(async () => {
+			await window.pwaTest.checkSession();
+			const { json } = Response.prototype;
+			await new Promise<void>((answered) => {
+				Response.prototype.json = async function () {
+					const body = await json.call(this);
+					if (!this.url.endsWith("/api/session")) return body;
+					answered();
+					await new Promise<void>((left) =>
+						window.addEventListener("pagehide", ({ persisted }) => {
+							sessionStorage.setItem("kept-page", String(persisted));
+							left();
+						}),
+					);
+					return body;
+				};
+				void window.pwaTest.checkSession();
+			});
+		});
+		await page.goto(url);
+		assert.equal(
+			await page.evaluate(() => sessionStorage.getItem("kept-page")),
+			"true",
+		);
+	};
 	server.serveNext(false);
 	server.signIn(true);
 	try {
@@ -1305,8 +1332,9 @@ export async function testOfflineChoice(
 		await wiped(page);
 		assert.equal(await choice(page), "no");
 
-		// 4. A No tab signs out after another tab opted in.
-		await page.goto(message);
+		// 4. A No tab signs out after another tab opted in. The page it left before
+		// that must not hold up the other tab.
+		await leaveMidCheck(page, message);
 		await page.getByRole("button", { name: "Account", exact: true }).waitFor();
 		const optIn = await context.newPage();
 		await toggle(optIn);

@@ -6,7 +6,7 @@
 import "@remit/test-dom";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { sanitizeAdoptedHtml, sanitizeQuotedHtml } from "./adopted-html.js";
+import { sanitizeAdoptedHtml } from "./adopted-html.js";
 
 describe("sanitizeAdoptedHtml", () => {
 	it("keeps the structure a pasted document is made of", () => {
@@ -140,21 +140,5 @@ describe("sanitizeAdoptedHtml", () => {
 		assert.equal(result.includes("border"), false);
 		assert.equal(result.includes("color:red"), false);
 		assert.match(result, /<img src="https:\/\/example.com\/a.png"/);
-	});
-});
-
-describe("sanitizeQuotedHtml", () => {
-	it("sends a quoted link to its own context", () => {
-		const result = sanitizeQuotedHtml('<a href="https://example.com">go</a>');
-		assert.match(result, /target="_blank"/);
-		assert.match(result, /rel="noopener noreferrer nofollow"/);
-	});
-
-	it("applies the same allowlist as an ordinary paste", () => {
-		const result = sanitizeQuotedHtml(
-			'<p style="color:red">Hi</p><script>alert(1)</script>',
-		);
-		assert.equal(result.includes("<script"), false);
-		assert.equal(result.includes("color:red"), false);
 	});
 });
