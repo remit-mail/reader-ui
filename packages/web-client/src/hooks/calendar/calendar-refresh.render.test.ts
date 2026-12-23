@@ -36,8 +36,9 @@ function Screen() {
 const asks = () => http.to("/calendars/refresh").length;
 const listings = () => http.to("/calendars").length;
 const weeks = () =>
-	http.to("/calendar-events").filter(({ url }) => url.includes("2026-06-08&"))
-		.length;
+	http
+		.to("/calendar-events")
+		.filter(({ url }) => url.includes("from=2026-06-08")).length;
 const drawn = () => data?.events.map((event) => event.title);
 const pass = (ms: number) => act(async () => mock.timers.tick(ms));
 const settled = (what: string) =>
