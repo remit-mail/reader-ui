@@ -190,7 +190,7 @@ export function CalendarPage({
 				aria-hidden="true"
 				className="size-4 shrink-0 text-warning"
 			/>
-			<span className="min-w-0 wrap-anywhere max-desktop:flex-1">
+			<span className="min-w-0 wrap-anywhere flex-1 desktop:flex-none">
 				Google ended the sign-in for {ALICE}.
 			</span>
 			<Button
@@ -205,7 +205,7 @@ export function CalendarPage({
 		asking.length > 0 && (
 			<Button
 				variant="ghost"
-				className="h-11 justify-start max-desktop:w-full desktop:h-8"
+				className="h-11 w-full justify-start desktop:h-8 desktop:w-auto"
 				onClick={() =>
 					setOpen(
 						asking.length === 1 && asking[0]
@@ -216,7 +216,7 @@ export function CalendarPage({
 			>
 				<TriangleAlert className="text-warning" />
 				{answers(asking.length)}
-				<ChevronRight className="max-desktop:ml-auto" />
+				<ChevronRight className="ml-auto desktop:ml-0" />
 			</Button>
 		)
 	);
@@ -349,7 +349,7 @@ export function CalendarPage({
 						<li key={change.event.id}>
 							<button
 								type="button"
-								className="flex min-h-11 w-full items-center gap-3 rounded-md py-3 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+								className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-md px-2 py-3 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 								onClick={() => setOpen({ eventId: change.event.id })}
 							>
 								<span className="min-w-0 flex-1">

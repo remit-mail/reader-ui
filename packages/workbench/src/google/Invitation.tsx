@@ -43,7 +43,7 @@ const Notice = ({
 		<AlertTitle>{title}</AlertTitle>
 		<AlertDescription>
 			<p>{children}</p>
-			<Button variant="secondary" className={`${TOUCH} mt-2`}>
+			<Button variant="secondary" className={TOUCH}>
 				{action}
 			</Button>
 		</AlertDescription>
@@ -114,7 +114,7 @@ export function Invitation({
 											<Button
 												key={rsvp}
 												variant={rsvp === "accepted" ? "default" : "secondary"}
-												className={`${TOUCH} max-desktop:flex-1`}
+												className={`${TOUCH} flex-1 desktop:flex-none`}
 												onClick={() => {
 													setAnswer(rsvp);
 													setState("sending");

@@ -77,7 +77,7 @@ const serviceSays = (
 	{ on, shared }: { on: Service[]; shared: Service[] },
 ): string => {
 	if (on.includes(id)) return says;
-	if (!shared.includes(id)) return `${says} You sign in with Google again.`;
+	if (!shared.includes(id)) return `${says} You sign in with Google first.`;
 	return id === "Calendar"
 		? "Off. Your events stay here, and nothing new comes in."
 		: "Off. Your mail stays here, and nothing new comes in.";
@@ -169,7 +169,7 @@ export function Accounts({
 					<Card>
 						<div className="space-y-2">
 							<p className="text-sm font-medium">Google Calendar</p>
-							<div className="flex flex-wrap items-start gap-2 max-desktop:[&_button]:h-11 [&>*]:mt-0 [&>div]:basis-full">
+							<div className="flex flex-wrap items-start gap-2 [&_button]:h-11 desktop:[&_button]:h-8 [&>*]:mt-0 [&>div]:max-w-none [&>div]:basis-full">
 								<ChooseCalendars />
 								{mail === "app password" && (
 									<ConfirmAction
@@ -212,7 +212,7 @@ export function Accounts({
 				onCancel={() => setAsks(false)}
 			>
 				<p className="text-sm font-medium wrap-anywhere">{ALICE}</p>
-				<ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
+				<ul className="list-outside list-disc space-y-1 pl-5 text-sm text-muted-foreground">
 					<li>Its mail and calendars go from Remit.</li>
 					<li>Nothing changes at Google.</li>
 					{openChanges > 0 && (

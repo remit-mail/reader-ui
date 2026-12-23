@@ -17,6 +17,7 @@ import {
 } from "@remit/ui";
 import { Clock, TriangleAlert } from "@remit/ui/icons";
 import { useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { type Change, needsAnswer } from "./changes";
 import { dayOf, hoursOf, TOUCH, type Version } from "./family";
 
@@ -174,7 +175,7 @@ export function EventPopup({
 			calendarName={calendar.name}
 			availability="Busy"
 			onEdit={invited || asks ? undefined : () => undefined}
-			onDelete={change?.state === "refused" ? undefined : () => undefined}
+			onDelete={asks ? undefined : () => undefined}
 			onClose={onClose}
 		>
 			{change && (
@@ -195,11 +196,12 @@ export function EventPopup({
 		</CalendarEventPopupCard>
 	);
 	// Beside an event there is no room on a phone for the whole question.
-	if (asks && !isDesktop)
-		return (
+	if (change && (asks || onSignIn) && !isDesktop)
+		return createPortal(
 			<CalendarSheet labelledBy={headingId} onDismiss={onClose}>
 				{card}
-			</CalendarSheet>
+			</CalendarSheet>,
+			document.body,
 		);
 	return (
 		<CalendarPopover
