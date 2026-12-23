@@ -16,6 +16,7 @@
  */
 import {
 	Badge,
+	Button,
 	flaggedFilterConfig,
 	formatErrorMessage,
 	inboxFilterConfig,
@@ -303,9 +304,9 @@ export function CollectionList({
 	const loadMore = useMemo(
 		() =>
 			hasNextPage ? (
-				<button
-					type="button"
-					className="w-full py-3 text-dense text-muted-foreground hover:text-foreground disabled:opacity-50"
+				<Button
+					variant="ghost"
+					className="h-11 w-full text-muted-foreground"
 					onClick={() => fetchNextPage()}
 					disabled={isFetchingNextPage}
 				>
@@ -314,7 +315,7 @@ export function CollectionList({
 						: isFetchNextPageError
 							? "Couldn't load more mail. Try again"
 							: "Load more"}
-				</button>
+				</Button>
 			) : undefined,
 		[hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError],
 	);

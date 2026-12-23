@@ -10,6 +10,7 @@ import {
 import { cn } from "../lib/cn.js";
 import { isSelfRowActivation } from "../lib/row-keyboard.js";
 import { Badge, type BadgeProps } from "./reui/badge.js";
+import { Button } from "./ui/button.js";
 
 export type CategoryVariant = NonNullable<BadgeProps["variant"]>;
 
@@ -177,16 +178,14 @@ export function FilterToggle() {
 	if (!panel?.hasSheet) return null;
 	const { open, active, setOpen } = panel;
 	return (
-		<button
-			type="button"
+		<Button
+			variant="ghost"
+			size="icon-xs"
 			onClick={() => setOpen(!open)}
 			aria-expanded={open}
 			aria-label={open ? "Collapse filters" : "Expand filters"}
 			title="Filters"
-			className={cn(
-				"flex size-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-muted",
-				active ? "text-link" : "text-faint hover:text-muted-foreground",
-			)}
+			className={active ? "text-link" : "text-faint"}
 		>
 			<ChevronDown
 				className={cn(
@@ -194,7 +193,7 @@ export function FilterToggle() {
 					open ? "rotate-180" : "rotate-0",
 				)}
 			/>
-		</button>
+		</Button>
 	);
 }
 
@@ -317,14 +316,15 @@ export function FilterSheet({
 				);
 			})}
 			{hasActive && (
-				<button
-					type="button"
+				<Button
+					variant="ghost"
+					size="xs"
 					onClick={onClear}
-					className="ml-auto flex items-center gap-1 px-1 text-xs text-faint hover:text-muted-foreground"
+					className="ml-auto text-faint"
 				>
 					<Close className="size-3" />
 					Clear
-				</button>
+				</Button>
 			)}
 		</fieldset>
 	);
@@ -353,17 +353,18 @@ export function FilterSheet({
 				>
 					{summaryChips}
 					{hasActive && (
-						<button
-							type="button"
+						<Button
+							variant="ghost"
+							size="icon-xs"
 							aria-label="Clear filters"
 							onClick={(e) => {
 								e.stopPropagation();
 								onClear();
 							}}
-							className="flex size-6 items-center justify-center text-faint hover:text-muted-foreground"
+							className="text-faint"
 						>
 							<Close className="size-3" />
-						</button>
+						</Button>
 					)}
 					<ChevronDown
 						className={cn(

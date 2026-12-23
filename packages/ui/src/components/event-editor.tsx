@@ -446,13 +446,14 @@ export function EventEditor({
 			{calendarEditable && calendarPicker}
 
 			{onToggleExpanded && (
-				<button
-					type="button"
+				<Button
+					variant="ghost"
+					size="xs"
 					onClick={onToggleExpanded}
 					aria-expanded={expanded}
 					className={cn(
-						"flex items-center gap-1 self-start rounded-md text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-						touch && "min-h-11",
+						"-ml-2 self-start text-muted-foreground",
+						touch && "h-11",
 					)}
 				>
 					{expanded ? (
@@ -461,7 +462,7 @@ export function EventEditor({
 						<ChevronRight className="size-3.5" />
 					)}
 					{expanded ? "Fewer details" : "More details"}
-				</button>
+				</Button>
 			)}
 
 			{!folded && (

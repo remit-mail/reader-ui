@@ -160,18 +160,16 @@ export function EventSuggestionCard({
 						</span>
 					)}
 				</span>
-				<button
-					type="button"
+				<Button
+					variant="ghost"
+					size="icon-sm"
 					aria-label="Dismiss suggestion"
 					onClick={onDismiss}
 					disabled={busy}
-					className={cn(
-						"flex shrink-0 items-center justify-center rounded-md text-faint outline-none hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-						touch ? "size-11" : "size-7",
-					)}
+					className={cn("text-faint hover:bg-card", touch && "size-11")}
 				>
 					<X className="size-4" />
-				</button>
+				</Button>
 			</div>
 
 			{suggestion.ambiguity !== "" && (
@@ -182,14 +180,15 @@ export function EventSuggestionCard({
 			)}
 
 			{onOpenThread ? (
-				<button
-					type="button"
+				<Button
+					variant="link"
+					size="xs"
 					onClick={onOpenThread}
-					className="flex w-full min-w-0 items-center gap-1.5 rounded-md text-left text-xs text-link outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+					className="w-full min-w-0 justify-start px-0 text-link"
 				>
 					<Mail className="size-3 shrink-0" />
 					<span className="truncate">{mailLine(suggestion)}</span>
-				</button>
+				</Button>
 			) : (
 				<p className="flex w-full min-w-0 items-center gap-1.5 text-xs text-faint">
 					<Mail className="size-3 shrink-0" />

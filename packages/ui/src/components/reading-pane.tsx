@@ -9,6 +9,7 @@ import { MessageBodyRegion, MessageBodyView } from "./message-body-view.js";
 import { NoThreadSelected } from "./no-thread-selected.js";
 import { SenderAvatar } from "./sender-avatar.js";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert.js";
+import { Button } from "./ui/button.js";
 
 /* ------------------------------------------------------------------ */
 /* Pane 3: threaded reading pane                                      */
@@ -194,15 +195,16 @@ export function ExpandedMessage({
 				    collapse itself rather than sitting beside the sender block that
 				    does. */}
 				{onHeaderClick ? (
-					<button
-						type="button"
+					<Button
+						variant="ghost"
+						size="icon-xs"
 						onClick={onHeaderClick}
 						aria-expanded={true}
 						aria-label="Collapse message"
-						className="mt-1 shrink-0 text-faint transition-colors hover:text-foreground"
+						className="-mx-1 text-faint"
 					>
 						<ChevronDown className="size-3.5" />
-					</button>
+					</Button>
 				) : (
 					<ChevronDown className="mt-1 size-3.5 shrink-0 text-faint" />
 				)}
@@ -230,9 +232,12 @@ export function ExpandedMessage({
 					<AlertTitle>Caution</AlertTitle>
 					<AlertDescription>
 						{warning}{" "}
-						<button type="button" className="underline underline-offset-3">
+						<Button
+							variant="link"
+							className="h-auto p-0 text-current underline"
+						>
 							Why?
-						</button>
+						</Button>
 					</AlertDescription>
 				</Alert>
 			)}

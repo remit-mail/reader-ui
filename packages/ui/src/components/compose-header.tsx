@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ChevronDown } from "../icons.js";
 import type { AddressEntry } from "./compose-address-field.js";
+import { Button } from "./ui/button.js";
 
 export interface ComposeHeaderProps {
 	/**
@@ -34,13 +35,14 @@ const RevealButton = ({
 	label: string;
 	onClick: () => void;
 }) => (
-	<button
-		type="button"
+	<Button
+		variant="ghost"
+		size="xs"
 		onClick={onClick}
-		className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+		className="-ml-2 text-muted-foreground"
 	>
 		{label}
-	</button>
+	</Button>
 );
 
 export const composeHeaderSummary = ({

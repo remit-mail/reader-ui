@@ -602,13 +602,14 @@ export const AccountFormPanel = ({
 							Incoming Mail (IMAP)
 						</h3>
 						{selectedPreset && (
-							<button
-								type="button"
+							<Button
+								variant="ghost"
+								size="xs"
 								onClick={() => setAdvancedOpen((v) => !v)}
-								className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+								className="text-muted-foreground"
 							>
 								{advancedOpen ? "Use preset settings" : "Advanced"}
-							</button>
+							</Button>
 						)}
 					</div>
 					{serversLocked && (
@@ -691,14 +692,15 @@ export const AccountFormPanel = ({
 							Outgoing Mail (SMTP)
 						</h3>
 						{!serversLocked && (
-							<button
-								type="button"
+							<Button
+								variant="ghost"
+								size="xs"
 								onClick={handlePrefillFromImap}
 								disabled={!form.watch("imapHost")}
-								className="text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+								className="text-muted-foreground"
 							>
 								Pre-fill from IMAP
-							</button>
+							</Button>
 						)}
 					</div>
 					<FieldGroup>

@@ -3,6 +3,13 @@ import {
 	Button,
 	type ClauseEditState,
 	type ClauseField,
+	Empty,
+	EmptyContent,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
+	FailureAlert,
 	type FilterRule,
 	FilterRuleEditor,
 	type FolderTreeNode,
@@ -247,22 +254,30 @@ export function FilterEditor({
 
 function SavingState() {
 	return (
-		<div className="flex flex-col items-center gap-3 px-5 py-10 text-center">
-			<LoaderCircle className="size-8 animate-spin text-link" />
-			<p className="text-dense font-medium text-foreground">Saving changes…</p>
-		</div>
+		<Empty>
+			<EmptyHeader>
+				<EmptyMedia variant="icon">
+					<LoaderCircle className="animate-spin" />
+				</EmptyMedia>
+				<EmptyTitle>Saving changes…</EmptyTitle>
+			</EmptyHeader>
+		</Empty>
 	);
 }
 
 function FilterUpdated({ onClose }: { onClose: () => void }) {
 	return (
-		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
-			<CircleCheck className="size-8 text-success" />
-			<p className="text-dense font-medium text-foreground">Filter updated</p>
-			<Button onClick={onClose} className="mt-2">
-				Done
-			</Button>
-		</div>
+		<Empty>
+			<EmptyHeader>
+				<EmptyMedia variant="icon">
+					<CircleCheck className="text-success" />
+				</EmptyMedia>
+				<EmptyTitle>Filter updated</EmptyTitle>
+			</EmptyHeader>
+			<EmptyContent>
+				<Button onClick={onClose}>Done</Button>
+			</EmptyContent>
+		</Empty>
 	);
 }
 
@@ -278,22 +293,26 @@ function ReapplyOffer({
 	onClose: () => void;
 }) {
 	return (
-		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
-			<CircleCheck className="size-8 text-success" />
-			<p className="text-dense font-medium text-foreground">Rule saved</p>
-			<p className="max-w-xs text-xs text-muted-foreground">
-				New mail follows the rule automatically. {preview} — move the mail
-				already in your mailbox too?
-			</p>
-			<div className="mt-2 flex gap-2">
+		<Empty>
+			<EmptyHeader>
+				<EmptyMedia variant="icon">
+					<CircleCheck className="text-success" />
+				</EmptyMedia>
+				<EmptyTitle>Rule saved</EmptyTitle>
+				<EmptyDescription>
+					New mail follows the rule automatically. {preview} — move the mail
+					already in your mailbox too?
+				</EmptyDescription>
+			</EmptyHeader>
+			<EmptyContent className="flex-row justify-center">
 				<Button onClick={onReapply} disabled={blocked}>
 					Move existing mail
 				</Button>
 				<Button variant="ghost" onClick={onClose}>
 					Not now
 				</Button>
-			</div>
-		</div>
+			</EmptyContent>
+		</Empty>
 	);
 }
 
@@ -306,50 +325,48 @@ function ReapplyProgress({
 	isDone: boolean;
 	onClose: () => void;
 }) {
-	const failed = progress.state === "Failed";
+	if (!isDone)
+		return (
+			<Empty>
+				<EmptyHeader>
+					<EmptyMedia variant="icon">
+						<LoaderCircle className="animate-spin" />
+					</EmptyMedia>
+					<EmptyTitle>Moving existing mail…</EmptyTitle>
+				</EmptyHeader>
+			</Empty>
+		);
+	if (progress.state === "Failed")
+		return (
+			<div className="p-6">
+				<FailureAlert
+					title="Move failed"
+					error={
+						progress.errorMessage || "Something went wrong. Please try again."
+					}
+				>
+					<Button size="sm" variant="secondary" onClick={onClose}>
+						Done
+					</Button>
+				</FailureAlert>
+			</div>
+		);
 	return (
-		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
-			{!isDone ? (
-				<LoaderCircle className="size-8 animate-spin text-link" />
-			) : failed ? (
-				<span className="text-dense font-semibold text-destructive">
-					Move failed
-				</span>
-			) : (
-				<CircleCheck className="size-8 text-success" />
-			)}
-
-			{!isDone && (
-				<p className="text-dense font-medium text-foreground">
-					Moving existing mail…
-				</p>
-			)}
-
-			{isDone && !failed && (
-				<div className="text-dense text-foreground">
-					<p className="font-medium">Done</p>
-					<p className="mt-1 text-xs text-muted-foreground">
-						{progress.appliedCount} of {progress.matchedCount} moved
-						{progress.failedCount > 0
-							? ` · ${progress.failedCount} failed`
-							: ""}
-						.
-					</p>
-				</div>
-			)}
-
-			{isDone && failed && (
-				<p className="max-w-xs text-xs text-muted-foreground">
-					{progress.errorMessage || "Something went wrong. Please try again."}
-				</p>
-			)}
-
-			{isDone && (
-				<Button onClick={onClose} className="mt-2">
-					Done
-				</Button>
-			)}
-		</div>
+		<Empty>
+			<EmptyHeader>
+				<EmptyMedia variant="icon">
+					<CircleCheck className="text-success" />
+				</EmptyMedia>
+				<EmptyTitle>Done</EmptyTitle>
+				<EmptyDescription>
+					{progress.appliedCount} of {progress.matchedCount} moved
+					{progress.failedCount > 0 ? ` · ${progress.failedCount} failed` : ""}.
+				</EmptyDescription>
+			</EmptyHeader>
+			<EmptyContent>
+				<Button onClick={onClose}>Done</Button>
+			</EmptyContent>
+		</Empty>
 	);
 }
 
@@ -363,20 +380,20 @@ function SaveError({
 	onClose: () => void;
 }) {
 	return (
-		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
-			<p className="text-dense font-medium text-destructive">
-				Couldn't save changes
-			</p>
-			<p className="max-w-xs text-xs text-muted-foreground">
-				{formatErrorDetail(error) ??
-					"The filter save failed without an error message."}
-			</p>
-			<div className="mt-2 flex gap-2">
-				<Button onClick={onRetry}>Try again</Button>
-				<Button variant="ghost" onClick={onClose}>
+		<div className="p-6">
+			<FailureAlert
+				title="Couldn't save changes"
+				error={
+					formatErrorDetail(error) ??
+					"The filter save failed without an error message."
+				}
+				onRetry={onRetry}
+				retryLabel="Try again"
+			>
+				<Button size="sm" variant="ghost" onClick={onClose}>
 					Not now
 				</Button>
-			</div>
+			</FailureAlert>
 		</div>
 	);
 }

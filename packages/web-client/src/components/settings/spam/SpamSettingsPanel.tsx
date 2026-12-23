@@ -12,6 +12,10 @@ import {
 	buttonVariants,
 	CardTable,
 	cn,
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyTitle,
 	FailureAlert,
 	formatErrorMessage,
 	formatSpamScore,
@@ -132,14 +136,14 @@ function OverviewSection() {
 	if (!overview.checkedAny) {
 		return (
 			<Section title="Last 30 days">
-				<div className="rounded-md border border-border px-4 py-6 text-center">
-					<p className="font-medium text-foreground">
-						Remit has not checked any mail yet
-					</p>
-					<p className="mt-1 text-dense text-muted-foreground">
-						Counts appear here once new mail arrives.
-					</p>
-				</div>
+				<Empty className="border">
+					<EmptyHeader>
+						<EmptyTitle>Remit has not checked any mail yet</EmptyTitle>
+						<EmptyDescription>
+							Counts appear here once new mail arrives.
+						</EmptyDescription>
+					</EmptyHeader>
+				</Empty>
 			</Section>
 		);
 	}

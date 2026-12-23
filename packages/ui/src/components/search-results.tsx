@@ -8,6 +8,13 @@ import { MessageListLoading } from "./message-list-state.js";
 import { type SearchResult, SearchResultRow } from "./search-result-row.js";
 import { SearchTokenChips } from "./search-token-chip.js";
 import { SpamResultsOffer } from "./spam-results-offer.js";
+import { Button } from "./ui/button.js";
+import {
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyTitle,
+} from "./ui/empty.js";
 
 /** Rows shown before the "Show N more" expander kicks in. */
 const SECTION_ROW_CAP = 6;
@@ -136,8 +143,9 @@ export function MakeFilterAction({
 	const [nudged, setNudged] = useState(false);
 	return (
 		<div className="border-b border-border px-3 py-1.5">
-			<button
-				type="button"
+			<Button
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					if (blockedReason) {
 						setNudged(true);
@@ -147,15 +155,13 @@ export function MakeFilterAction({
 				}}
 				aria-describedby={blockedReason ? reasonId : undefined}
 				className={cn(
-					"flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-xs font-medium transition-colors",
-					blockedReason
-						? "text-faint opacity-55"
-						: "text-primary hover:bg-muted",
+					"w-full justify-start",
+					blockedReason ? "text-faint opacity-55" : "text-primary",
 				)}
 			>
 				<Funnel className="size-3.5 shrink-0" aria-hidden="true" />
 				<span>Make this a filter</span>
-			</button>
+			</Button>
 			{blockedReason && (
 				<BlockedReason
 					id={reasonId}
@@ -229,14 +235,15 @@ function CollapsibleResultSection({
 						/>
 					))}
 					{overCap && (
-						<button
-							type="button"
+						<Button
+							variant="ghost"
+							size="sm"
 							onClick={() => setExpanded((v) => !v)}
-							className="flex w-full items-center justify-center border-b border-border px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-muted"
+							className="w-full rounded-none border-b-border text-primary"
 						>
 							{expanded ? "Show less" : `Show ${hiddenCount} more`}
 							{!expanded && <ChevronDown className="ml-1 size-3" />}
-						</button>
+						</Button>
 					)}
 				</>
 			)}
@@ -305,9 +312,11 @@ export function SearchResults({
 			);
 		}
 		return (
-			<p className="px-3 py-6 text-center text-dense text-faint">
-				Search across your mail by sender, subject or words in the message.
-			</p>
+			<Empty>
+				<EmptyDescription>
+					Search across your mail by sender, subject or words in the message.
+				</EmptyDescription>
+			</Empty>
 		);
 	}
 
@@ -379,14 +388,14 @@ export function SearchResults({
 				{filterAction}
 				{chips}
 				{spamOffer}
-				<div className="px-3 py-10 text-center">
-					<p className="text-dense font-medium text-foreground">
-						No matches for &ldquo;{value}&rdquo;
-					</p>
-					<p className="mt-1 text-xs text-faint">
-						Try a different word, or adjust the filters above.
-					</p>
-				</div>
+				<Empty>
+					<EmptyHeader>
+						<EmptyTitle>No matches for &ldquo;{value}&rdquo;</EmptyTitle>
+						<EmptyDescription>
+							Try a different word, or adjust the filters above.
+						</EmptyDescription>
+					</EmptyHeader>
+				</Empty>
 				{footer}
 			</div>
 		);
