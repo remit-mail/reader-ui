@@ -36,6 +36,7 @@ export const Segmented: Story = {
 };
 
 const phone = { viewport: { value: "mobile", isRotated: false } };
+const tablet = { viewport: { value: "tablet", isRotated: false } };
 
 export const Phone: Story = {
 	globals: phone,
@@ -67,6 +68,22 @@ export const PhoneHeld: Story = {
 			await expect(menu.defaultPrevented).toBe(true);
 		}
 		await userEvent.click(canvas.getByRole("button", { name: rows[0] }));
+		await waitFor(() => expect(canvas.queryByText("On the server")).toBeNull());
+	},
+};
+
+/** The end of the row opens the draft too. No button lies there unseen. */
+export const TabletRowEnd: Story = {
+	name: "Tablet row end",
+	tags: ["!dev"],
+	globals: tablet,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const row = await canvas.findByRole("button", { name: /Q3 planning/ });
+		const { right, top, height } = row.getBoundingClientRect();
+		const end = document.elementFromPoint(right - 25, top + height / 3);
+		if (!end) throw new Error("the row's end is off the screen");
+		await userEvent.click(end);
 		await waitFor(() => expect(canvas.queryByText("On the server")).toBeNull());
 	},
 };
@@ -106,4 +123,11 @@ export const PhoneEmpty: Story = {
 		await userEvent.click(await page.findByText("Drafts"));
 		await expect(await top("No drafts")).toBe(drafts);
 	},
+};
+
+export const TabletEmpty: Story = {
+	...PhoneEmpty,
+	name: "Tablet empty",
+	tags: ["!dev"],
+	globals: tablet,
 };

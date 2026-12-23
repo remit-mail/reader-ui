@@ -77,7 +77,8 @@ interface RemitDraftRowProps {
 	row: ThreadRowData;
 	isSelected: boolean;
 	onOpen: (outboxMessageId: string) => void;
-	onDelete: (outboxMessageId: string) => void;
+	/** Absent where no pointer hovers, because the button shows only on hover. */
+	onDelete?: (outboxMessageId: string) => void;
 	isDeleting: boolean;
 	isPhone: boolean;
 }
@@ -102,8 +103,7 @@ const RemitDraftRow = ({
 	>
 		<FileText className="size-7 shrink-0 text-muted-foreground mt-0.5" />
 		<ComfortableRowTextContent thread={row} />
-		{/* It shows on hover, so a finger would hit it unseen. */}
-		{!isPhone && (
+		{onDelete && (
 			<div className="flex items-center gap-1 shrink-0">
 				<button
 					type="button"
@@ -188,7 +188,9 @@ export function DraftsView({
 	const editDraft = useEditDraft();
 	const openThread = useOpenThread();
 	const queryClient = useQueryClient();
-	const isPhone = useLayoutTier() === "phone";
+	const tier = useLayoutTier();
+	const isPhone = tier === "phone";
+	const isDesktop = tier === "desktop";
 
 	// Fetch the full outbox list — both sources are already fetched by the
 	// client; this is a pure client-side composition (issue #505).
@@ -243,7 +245,7 @@ export function DraftsView({
 					"flex-1 overflow-y-auto",
 					// Nothing to scroll past the bar, so the message sits as high as in the
 					// other empty folders.
-					!(isPhone && isEmpty) &&
+					!isEmpty &&
 						"pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]",
 				)}
 			>
@@ -254,7 +256,7 @@ export function DraftsView({
 								<Inbox />
 							</EmptyMedia>
 							<EmptyTitle>No drafts</EmptyTitle>
-							{!isPhone && (
+							{isDesktop && (
 								<EmptyDescription>
 									Messages you start composing will appear here.
 								</EmptyDescription>
@@ -279,7 +281,9 @@ export function DraftsView({
 												row={thread}
 												isSelected={thread.id === openDraftId}
 												onOpen={editDraft}
-												onDelete={handleRemitDraftDelete}
+												onDelete={
+													isDesktop ? handleRemitDraftDelete : undefined
+												}
 												isDeleting={deleteMutation.isPending}
 												isPhone={isPhone}
 											/>
