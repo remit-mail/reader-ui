@@ -154,6 +154,14 @@ export const useSaveDraft = ({
 			mounted.current = false;
 		};
 	}, []);
+	const onDraftCreatedRef = useRef(onDraftCreated);
+	onDraftCreatedRef.current = onDraftCreated;
+	/**
+	 * What the last write carries, from the moment it is scheduled. The composer
+	 * asks for a save on every render that may hold an edit, and the same content
+	 * again is none. A write that was dropped or failed leaves nothing here.
+	 */
+	const writtenRef = useRef<string | undefined>(undefined);
 	// Debounced saves can outlive a closed composer.
 	const cancelPending = useRef<(() => void) | undefined>(undefined);
 	const scheduledBlocker = useRef<(() => void) | undefined>(undefined);
@@ -162,6 +170,7 @@ export const useSaveDraft = ({
 		cancelPending.current = undefined;
 		scheduledBlocker.current?.();
 		scheduledBlocker.current = undefined;
+		writtenRef.current = undefined;
 	}, []);
 	const closedIdsRef = useRef<Set<string>>(new Set());
 	const queryClient = useQueryClient();
@@ -219,6 +228,14 @@ export const useSaveDraft = ({
 		[partitionKey],
 	);
 
+	// Edits are kept in this tab under a tenant and a draft, so the same text under
+	// another one is still to be saved.
+	const contentOf = useCallback(
+		(data: DraftData) =>
+			JSON.stringify([partitionKey ?? null, targetIdRef.current ?? null, data]),
+		[partitionKey],
+	);
+
 	const executeSave = useCallback(
 		async (data: DraftData, acknowledge?: () => void) => {
 			setSaveState(SAVING);
@@ -250,9 +267,13 @@ export const useSaveDraft = ({
 				},
 			});
 			acknowledge?.();
+			// Text typed since is kept under the address, and the save it asks for
+			// once the id arrives moves it to the draft.
+			const isNewest = writtenRef.current === contentOf(data);
 			targetIdRef.current = result.outboxMessageId;
+			if (isNewest) writtenRef.current = contentOf(data);
 			// Persist after close, but do not navigate back into the closed form.
-			if (mounted.current) onDraftCreated(result.outboxMessageId);
+			if (mounted.current) onDraftCreatedRef.current(result.outboxMessageId);
 			setSaveState(SAVED);
 			queryClient.invalidateQueries({
 				queryKey: outboxOperationsListOutboxMessagesOptions().queryKey,
@@ -262,7 +283,7 @@ export const useSaveDraft = ({
 		[
 			createMutation.mutateAsync,
 			updateMutation.mutateAsync,
-			onDraftCreated,
+			contentOf,
 			queryClient,
 		],
 	);
@@ -274,8 +295,13 @@ export const useSaveDraft = ({
 	const enqueueSave = useCallback(
 		(data: DraftData, acknowledge?: () => void) => {
 			const release = registerUpdateBlocker(() => true);
+			const written = writtenRef.current;
 			const write = writesRef.current
 				.then(() => executeSave(data, acknowledge))
+				.catch((error: unknown) => {
+					if (writtenRef.current === written) writtenRef.current = undefined;
+					throw error;
+				})
 				.finally(release);
 			writesRef.current = settled(write);
 			return write;
@@ -285,6 +311,8 @@ export const useSaveDraft = ({
 
 	const saveDraft = useCallback(
 		(data: DraftData) => {
+			const content = contentOf(data);
+			if (writtenRef.current === content) return;
 			cancelScheduledSave();
 			// Said now rather than two seconds from now: the composer is holding
 			// text nothing is going to persist, and the moment it starts holding it
@@ -300,6 +328,7 @@ export const useSaveDraft = ({
 			setSaveState((current) =>
 				current.status === "unsaved" ? IDLE : current,
 			);
+			writtenRef.current = content;
 			const acknowledge = stash(data);
 			scheduledBlocker.current = registerUpdateBlocker(() => true);
 			const write = () => {
@@ -321,7 +350,7 @@ export const useSaveDraft = ({
 			const timer = setTimeout(write, 2000);
 			cancelPending.current = () => clearTimeout(timer);
 		},
-		[enqueueSave, cancelScheduledSave, stash],
+		[enqueueSave, cancelScheduledSave, contentOf, stash],
 	);
 
 	// Whoever asks for this is acting on the draft right now and owns the
@@ -331,6 +360,7 @@ export const useSaveDraft = ({
 	const saveImmediately = useCallback(
 		(data: DraftData): Promise<ImmediateSave> => {
 			cancelScheduledSave();
+			writtenRef.current = contentOf(data);
 			return enqueueSave(data, stash(data))
 				.then(
 					(result): ImmediateSave => ({
@@ -343,7 +373,7 @@ export const useSaveDraft = ({
 					return { outcome: "failed", error };
 				});
 		},
-		[enqueueSave, cancelScheduledSave, stash],
+		[enqueueSave, cancelScheduledSave, contentOf, stash],
 	);
 
 	// Called with an id, the entry is closed to autosave for good. Sending and
