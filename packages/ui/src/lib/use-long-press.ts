@@ -61,16 +61,7 @@ function arm(): void {
 
 let clickTimer: ReturnType<typeof setTimeout> | undefined;
 
-/**
- * Whose click is swallowed: the finger's or the mouse's. The other one may be busy
- * at the same time. Not every browser gives a click a pointer type.
- */
-let clickBy: string;
-const isOther = (event: Event): boolean =>
-	((event as globalThis.PointerEvent).pointerType ?? clickBy) !== clickBy;
-
 function swallowClick(event: Event): void {
-	if (isOther(event)) return;
 	event.preventDefault();
 	event.stopPropagation();
 	releaseClick();
@@ -81,18 +72,13 @@ function releaseClick(): void {
 	clearTimeout(clickTimer);
 	clickTimer = undefined;
 	document.removeEventListener("click", swallowClick, true);
-	document.removeEventListener("pointerdown", nextPress, true);
+	document.removeEventListener("pointerdown", releaseClick, true);
 }
 
-function nextPress(event: Event): void {
-	if (!isOther(event)) releaseClick();
-}
-
-function swallowReleaseClick(pointerType: string): void {
+function swallowReleaseClick(): void {
 	releaseClick();
-	clickBy = pointerType;
 	document.addEventListener("click", swallowClick, true);
-	document.addEventListener("pointerdown", nextPress, true);
+	document.addEventListener("pointerdown", releaseClick, true);
 	clickTimer = setTimeout(releaseClick, MAX_ARMED_MS);
 }
 
@@ -151,10 +137,9 @@ export function useLongPress({
 			// `intentional` says that the finger went past the drift. Not `down`: that
 			// stays true while a second finger is on the row.
 			if (intentional || !(moved || event.type === "pointerdown")) return;
-			const { pointerType } = event as globalThis.PointerEvent;
 			press.current = setTimeout(() => {
 				end();
-				swallowReleaseClick(pointerType);
+				swallowReleaseClick();
 				onLongPress();
 			}, delayMs);
 			return distance;

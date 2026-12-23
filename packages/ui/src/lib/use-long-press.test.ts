@@ -243,26 +243,6 @@ describe("useLongPress", () => {
 		assert.equal(fired, 1);
 	});
 
-	it("swallows the mouse's click after a finger went down meanwhile", async () => {
-		const row = mount({ onLongPress: () => undefined });
-		const clickBy = (pointerType: string) => {
-			const click = new PointerEvent("click", {
-				bubbles: true,
-				cancelable: true,
-				pointerType,
-			});
-			row.dispatchEvent(click);
-			return click.defaultPrevented;
-		};
-
-		pointerDown(row, "mouse");
-		await advance(THRESHOLD);
-		pointerDown(document.body, "touch", 2);
-
-		assert.equal(clickBy("touch"), false);
-		assert.equal(clickBy("mouse"), true);
-	});
-
 	it("does not fire while isDisabled", async () => {
 		let fired = 0;
 		const row = mount({ onLongPress: () => fired++, isDisabled: true });
