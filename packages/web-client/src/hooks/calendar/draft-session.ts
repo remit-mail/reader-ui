@@ -3,8 +3,8 @@
  *
  * The quick-create popup, the advanced sidebar and the block on the grid all
  * show this one draft. A new selection moves it rather than opening a second.
- * A press outside the popup removes an untouched draft. A typed one stays where
- * `keepsTyped` says so, until it is saved or cancelled.
+ * A press outside the popup removes an untouched draft. A typed one stays until
+ * it is saved or cancelled.
  * Nothing here reaches the API or the address: the screen reads the state and
  * runs the save and the navigations itself.
  */
@@ -49,14 +49,9 @@ export interface SessionLayers {
 }
 
 export type SessionAction =
-	| {
-			type: "gesture";
-			gesture: SlotGesture;
-			layers: SessionLayers;
-			keepsTyped: boolean;
-	  }
+	| { type: "gesture"; gesture: SlotGesture; layers: SessionLayers }
 	| { type: "new-event"; range: CalendarSlotPick }
-	| { type: "outside"; keepsTyped: boolean }
+	| { type: "outside" }
 	| { type: "cancel" }
 	| { type: "typed" }
 	| { type: "escape"; layers: SessionLayers }
@@ -116,23 +111,25 @@ function settleRange(
 	return quick(blank(range));
 }
 
+/** Whether the popup holds something typed. */
+export const holdsTyped = (session: DraftSession): boolean =>
+	session.mode === "quick" && session.typed;
+
 /** A press outside the popup. The sidebar has its own close. */
-function onOutside(session: DraftSession, keepsTyped: boolean): DraftSession {
-	if (session.mode !== "quick" || (keepsTyped && session.typed)) return session;
-	return IDLE;
+function onOutside(session: DraftSession): DraftSession {
+	return holdsTyped(session) || session.mode !== "quick" ? session : IDLE;
 }
 
 function onGesture(
 	session: DraftSession,
 	gesture: SlotGesture,
 	layers: SessionLayers,
-	keepsTyped: boolean,
 ): DraftSession {
 	if (gesture.type === "range")
 		return layers.sidebar && session.mode !== "sidebar"
 			? { mode: "sidebar", draft: blank(gesture.range) }
 			: settleRange(session, gesture.range);
-	if (session.mode === "quick") return onOutside(session, keepsTyped);
+	if (session.mode === "quick") return onOutside(session);
 	if (session.mode === "sidebar" || layers.sidebar || layers.eventPopup)
 		return session;
 	return quick(blank(gesture.range));
@@ -144,16 +141,11 @@ export function draftSessionReducer(
 ): DraftSession {
 	switch (action.type) {
 		case "gesture":
-			return onGesture(
-				session,
-				action.gesture,
-				action.layers,
-				action.keepsTyped,
-			);
+			return onGesture(session, action.gesture, action.layers);
 		case "new-event":
 			return quick(blank(action.range));
 		case "outside":
-			return onOutside(session, action.keepsTyped);
+			return onOutside(session);
 		case "cancel":
 			return session.mode === "quick" ? IDLE : session;
 		case "typed":

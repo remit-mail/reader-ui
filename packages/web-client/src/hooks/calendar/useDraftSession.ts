@@ -30,8 +30,6 @@ export interface DraftSessionBindings {
 	layers: SessionLayers;
 	/** A finger's tap on an empty slot selects nothing; a hold does. */
 	isPhone: boolean;
-	/** A press outside the popup leaves a typed draft open. */
-	keepsTyped: boolean;
 	/** Closes the event popup or the sidebar, back to the view. */
 	closeToView: () => void;
 	closeNav: () => void;
@@ -57,21 +55,12 @@ export interface DraftSessionHandle {
 export function useDraftSession({
 	layers,
 	isPhone,
-	keepsTyped,
 	closeToView,
 	closeNav,
 }: DraftSessionBindings): DraftSessionHandle {
 	const [session, dispatch] = useReducer(draftSessionReducer, IDLE);
-	const now = {
-		session,
-		layers,
-		isPhone,
-		keepsTyped,
-		closeToView,
-		closeNav,
-	};
-	const bound = useRef(now);
-	bound.current = now;
+	const bound = useRef({ session, layers, isPhone, closeToView, closeNav });
+	bound.current = { session, layers, isPhone, closeToView, closeNav };
 	const origin = useRef<HTMLElement | null>(null);
 	const requestClose = useRef<(() => void) | null>(null);
 	const carriedFocus = useRef("");
@@ -98,12 +87,7 @@ export function useDraftSession({
 				document.querySelector<HTMLElement>(
 					"[data-slot='event-calendar'] [data-slot='scroll-area-viewport']",
 				);
-		dispatch({
-			type: "gesture",
-			gesture,
-			layers: current.layers,
-			keepsTyped: current.keepsTyped,
-		});
+		dispatch({ type: "gesture", gesture, layers: current.layers });
 	}, []);
 
 	useEffect(() => {
@@ -111,7 +95,7 @@ export function useDraftSession({
 			if (!(event.target instanceof Element)) return;
 			if (event.target.closest(GRID_OWNED)) return;
 			if (bound.current.layers.eventPopup) bound.current.closeToView();
-			dispatch({ type: "outside", keepsTyped: bound.current.keepsTyped });
+			dispatch({ type: "outside" });
 		};
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key !== "Escape" || event.defaultPrevented) return;

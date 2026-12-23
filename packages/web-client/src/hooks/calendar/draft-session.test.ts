@@ -25,16 +25,18 @@ const opened = (): DraftSession =>
 		type: "gesture",
 		gesture: { type: "range", range: morning },
 		layers: none,
-		keepsTyped: false,
 	});
 
 const typed = (): DraftSession => {
 	const session = opened();
 	if (session.mode !== "quick") throw new Error("not open");
-	return reduce(session, {
-		type: "change",
-		draft: { ...session.draft, title: "Design review", location: "Room 3" },
-	});
+	return reduce(
+		reduce(session, {
+			type: "change",
+			draft: { ...session.draft, title: "Design review", location: "Room 3" },
+		}),
+		{ type: "typed" },
+	);
 };
 
 describe("a dragged range", () => {
@@ -51,7 +53,6 @@ describe("a new selection while quick-create is open", () => {
 			type: "gesture",
 			gesture: { type: "range", range: afternoon },
 			layers: none,
-			keepsTyped: false,
 		});
 		assert.equal(moved.mode, "quick");
 		if (moved.mode !== "quick") return;
@@ -61,74 +62,39 @@ describe("a new selection while quick-create is open", () => {
 	});
 });
 
-describe("dismissing quick-create", () => {
-	it("removes popup and range on a click on the grid, and that click starts no range", () => {
-		const dismissed = reduce(typed(), {
+describe("a press outside quick-create", () => {
+	const click = (session: DraftSession): DraftSession =>
+		reduce(session, {
 			type: "gesture",
 			gesture: { type: "click", range: afternoon },
 			layers: none,
-			keepsTyped: false,
 		});
-		assert.deepEqual(dismissed, IDLE);
-		const next = reduce(dismissed, {
-			type: "gesture",
-			gesture: { type: "click", range: afternoon },
-			layers: none,
-			keepsTyped: false,
-		});
-		assert.equal(next.mode, "quick");
+
+	it("closes an untouched draft, and the click on the grid starts no range", () => {
+		assert.deepEqual(reduce(opened(), { type: "outside" }), IDLE);
+		assert.deepEqual(click(opened()), IDLE);
+		assert.equal(click(IDLE).mode, "quick");
 	});
 
-	it("removes popup and range on a click on the toolbar or the side pane", () => {
-		assert.deepEqual(
-			reduce(typed(), { type: "outside", keepsTyped: false }),
-			IDLE,
-		);
+	it("leaves a typed draft as it was", () => {
+		const session = typed();
+		assert.equal(reduce(session, { type: "outside" }), session);
+		assert.equal(click(session), session);
 	});
 
-	it("discards after a failed save just the same", () => {
+	it("leaves a typed draft that failed to save", () => {
 		const failed = reduce(reduce(typed(), { type: "save" }), {
 			type: "save-failed",
 			problem: "The server didn't answer",
 		});
-		assert.equal(failed.mode === "quick" && failed.status, "failed");
-		assert.deepEqual(
-			reduce(failed, { type: "outside", keepsTyped: false }),
-			IDLE,
-		);
+		assert.equal(reduce(failed, { type: "outside" }), failed);
 	});
 });
 
-describe("a typed draft where a press outside keeps it", () => {
-	const kept = (): DraftSession => reduce(typed(), { type: "typed" });
-
-	it("stays as it was on a press outside and on a click on the grid", () => {
-		const session = kept();
-		assert.equal(
-			reduce(session, { type: "outside", keepsTyped: true }),
-			session,
-		);
-		assert.equal(
-			reduce(session, {
-				type: "gesture",
-				gesture: { type: "click", range: afternoon },
-				layers: none,
-				keepsTyped: true,
-			}),
-			session,
-		);
-	});
-
-	it("goes when it is cancelled, and on Esc", () => {
-		assert.deepEqual(reduce(kept(), { type: "cancel" }), IDLE);
-		assert.deepEqual(reduce(kept(), { type: "escape", layers: none }), IDLE);
-	});
-
-	it("goes on a press outside while nothing is typed", () => {
-		assert.deepEqual(
-			reduce(opened(), { type: "outside", keepsTyped: true }),
-			IDLE,
-		);
+describe("cancelling quick-create", () => {
+	it("removes a typed draft, from its close button and on Esc", () => {
+		assert.deepEqual(reduce(typed(), { type: "cancel" }), IDLE);
+		assert.deepEqual(reduce(typed(), { type: "escape", layers: none }), IDLE);
 	});
 });
 
@@ -173,13 +139,9 @@ describe("the advanced sidebar", () => {
 			type: "gesture",
 			gesture: { type: "click", range: afternoon },
 			layers: withSidebar,
-			keepsTyped: false,
 		});
 		assert.deepEqual(clicked, session);
-		assert.deepEqual(
-			reduce(session, { type: "outside", keepsTyped: false }),
-			session,
-		);
+		assert.deepEqual(reduce(session, { type: "outside" }), session);
 	});
 
 	it("moves its draft on a new drag", () => {
@@ -187,7 +149,6 @@ describe("the advanced sidebar", () => {
 			type: "gesture",
 			gesture: { type: "range", range: afternoon },
 			layers: withSidebar,
-			keepsTyped: false,
 		});
 		assert.deepEqual(moved.mode === "sidebar" && moved.draft.range, afternoon);
 	});

@@ -1,4 +1,5 @@
 import {
+	type AppId,
 	AppShell,
 	AppSidebar,
 	PhoneBar,
@@ -19,6 +20,7 @@ import { NavLink, useAppSwitch } from "../../routing";
 import { InstallApp } from "../install/InstallApp";
 import { useUndoLine } from "../mail/UndoNotice";
 import { NavIconBadge } from "../NavIconBadge";
+import type { PageAction } from "./page-action";
 
 export interface AppFrameProps {
 	/** What the open app lists under its entry in the desktop sidebar. */
@@ -26,7 +28,7 @@ export interface AppFrameProps {
 	/** The desktop top bar's search and actions. */
 	topBar: ReactNode;
 	/** The open app's primary action, which the bar holds. */
-	action?: PrimaryAction;
+	action?: PageAction;
 	/** What the bar pulls up, from a swipe or a tap on the open app's tab. */
 	drawer?: PhoneBarDrawer;
 	/** Stands in the bar after the two apps. */
@@ -52,6 +54,8 @@ export function AppFrame({
 }: AppFrameProps) {
 	const isDesktop = useIsDesktop();
 	const { items, active, switchTo } = useAppSwitch();
+	const goTo = (id: AppId) =>
+		id === active && action?.onReselect ? action.onReselect() : switchTo(id);
 	const hasTabBar = !isDesktop && !hideTabBar;
 	useOverlayScope({
 		id: "phone-drawer",
@@ -66,7 +70,7 @@ export function AppFrame({
 					<AppSidebar
 						items={items}
 						active={active}
-						onNavigate={switchTo}
+						onNavigate={goTo}
 						places={places}
 						footer={<SidebarFooter />}
 					/>
@@ -86,7 +90,7 @@ export function AppFrame({
 									current: id === active && !search?.current,
 									...(drawer && id === active
 										? { opens: true }
-										: { onClick: () => switchTo(id) }),
+										: { onClick: () => goTo(id) }),
 								}),
 							),
 							...(search ? [search] : []),

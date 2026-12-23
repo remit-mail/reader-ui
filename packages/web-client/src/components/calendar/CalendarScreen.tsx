@@ -37,6 +37,7 @@ import {
 	useCalendarTaskWrites,
 	useSendsFollowUp,
 } from "../../hooks/calendar";
+import { holdsTyped } from "../../hooks/calendar/draft-session";
 import { useDraftSession } from "../../hooks/calendar/useDraftSession";
 import { useCalendarData } from "../../hooks/useCalendarData";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
@@ -204,7 +205,6 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	const navOpen = useOpenPanel() === "nav" && !isDesktop;
 	const setOpenPanel = useSetOpenPanel();
 	const closeNav = () => setOpenPanel(undefined);
-	const keepsTyped = !isPhone && !isDesktop;
 	const {
 		session,
 		dispatch,
@@ -222,17 +222,16 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			nav: navOpen,
 		},
 		isPhone,
-		keepsTyped,
 		closeToView,
 		closeNav,
 	});
 	const titleRef = useRef<HTMLInputElement>(null);
 	const focusTitle = useCallback(() => titleRef.current?.focus(), []);
-	const holdsDraft = keepsTyped && session.mode === "quick" && session.typed;
-	const held = useHoldDraft(holdsDraft, focusTitle);
+	const holdsDraft = holdsTyped(session);
+	const { waiting, proceed, stay } = useHoldDraft(holdsDraft, isPhone);
 	useEffect(() => {
-		if (session.mode === "idle") held.proceed?.();
-	}, [session.mode, held]);
+		if (waiting && session.mode === "idle") proceed();
+	}, [waiting, proceed, session.mode]);
 	useHoldUpdates(isWriting || session.mode !== "idle");
 	const moreOptions = useCallback(
 		(focusedLabel: string) => {
@@ -282,10 +281,6 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			)
 		: "";
 	const newEvent = useCallback(() => {
-		if (holdsDraft) {
-			focusTitle();
-			return;
-		}
 		const now = new Date();
 		const today = isoDate(now);
 		const days = shown === "week" ? datesFrom(weekStart(date), 7) : [date];
@@ -300,20 +295,16 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			type: "new-event",
 			range: clickRange(day, now.getHours() * 60),
 		});
-	}, [
-		holdsDraft,
-		focusTitle,
-		shown,
-		date,
-		openedEvent,
-		closeToView,
-		setOrigin,
-		dispatch,
-	]);
+	}, [shown, date, openedEvent, closeToView, setOrigin, dispatch]);
 	usePageAction(
 		useMemo(
-			() => ({ label: "New event", icon: Plus, onClick: newEvent }),
-			[newEvent],
+			() => ({
+				label: "New event",
+				icon: Plus,
+				onClick: holdsDraft ? focusTitle : newEvent,
+				onReselect: holdsDraft ? focusTitle : undefined,
+			}),
+			[holdsDraft, focusTitle, newEvent],
 		),
 	);
 	const weekNumber =
@@ -487,9 +478,9 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			</CalendarView>
 			{moves.prompt}
 			<DiscardDraftPrompt
-				isOpen={held.status === "blocked"}
+				isOpen={waiting}
 				onDiscard={() => dispatch({ type: "cancel" })}
-				onKeep={() => held.reset?.()}
+				onKeep={stay}
 			/>
 			<SidePanel
 				open={navOpen}

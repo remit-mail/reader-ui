@@ -37,10 +37,8 @@ import type {
 	SessionDraft,
 } from "../../hooks/calendar/draft-session";
 import { calendarEventReportHref } from "../../lib/calendar-report";
-import { useBackCloses } from "../../routing";
+import { inlineLink, NavLink, useBackCloses } from "../../routing";
 import { useCalendarSession } from "./CalendarSession";
-
-export const SETTINGS_HREF = "/settings/calendars";
 
 /** The session's draft as the editor and the write read it. */
 export function eventDraftOf(draft: SessionDraft): EventDraft {
@@ -298,7 +296,11 @@ export function CalendarQuickCreate({
 				}
 				failureRef={failureRef}
 				titleRef={titleRef}
-				settingsHref={SETTINGS_HREF}
+				settingsLink={
+					<NavLink to="/settings/calendars" className={inlineLink}>
+						Calendar settings
+					</NavLink>
+				}
 				dragHandle={dragHandle}
 				touch={touch}
 			/>

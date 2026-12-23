@@ -273,6 +273,8 @@ export function useCalendarNavigation(): CalendarNavigation {
 					search: (previous: CalendarSearch) => ({ ...previous, ...bounds }),
 					replace: popupOpen,
 					state: { openedFromView: true },
+					// The form takes the card's draft along.
+					ignoreBlocker: true,
 				}),
 			setNewEventBounds: (bounds: { start: string; end: string }) =>
 				navigate({
@@ -355,31 +357,62 @@ export function useChangeSuggestionOnCalendar(): (
 	);
 }
 
+/** What closes the New event card: leaving the calendar, or the full form. */
+const closesCard = (routeId: string): boolean =>
+	!(routeId === "/calendar/" || routeId.startsWith(VIEW_ROUTE)) ||
+	routeId.endsWith("/new") ||
+	routeId.endsWith("/edit") ||
+	routeId === SUGGESTION_ROUTE;
+
+const historyIndex = (state: { __TSR_index: number }) => state.__TSR_index;
+
+export interface HeldNavigation {
+	/** A navigation waits for an answer. */
+	waiting: boolean;
+	proceed: () => void;
+	stay: () => void;
+}
+
 /**
- * Holds a navigation that would close the New event card on what someone typed:
- * out of the calendar, or into the form of another event. Another day or view
- * keeps the card, so it passes. `/calendar` names the screen that is already
- * open: it goes nowhere, and `onStay` answers it.
+ * Holds a navigation that would close the New event card on what someone typed.
+ * Another day or view keeps the card, so it passes. On a phone, Back closes the
+ * card itself (`useBackCloses`).
  */
-export function useHoldDraft(active: boolean, onStay: () => void) {
-	useBlocker({
-		shouldBlockFn: ({ next }) => {
-			if (next.routeId !== "/calendar/") return false;
-			onStay();
-			return true;
-		},
-		enableBeforeUnload: false,
-		disabled: !active,
-	});
-	return useBlocker({
-		shouldBlockFn: ({ next }) =>
-			!next.routeId.startsWith(VIEW_ROUTE) ||
-			next.routeId.endsWith("/edit") ||
-			next.routeId === SUGGESTION_ROUTE,
+export function useHoldDraft(
+	active: boolean,
+	backCloses: boolean,
+): HeldNavigation {
+	const { history } = useRouter();
+	const held = useBlocker({
+		shouldBlockFn: ({ next, action }) =>
+			closesCard(next.routeId) && !(backCloses && action === "BACK"),
 		enableBeforeUnload: false,
 		disabled: !active,
 		withResolver: true,
 	});
+	const stay = () => {
+		if (held.status !== "blocked") return;
+		if (held.action === "PUSH" || held.action === "REPLACE") {
+			held.reset();
+			return;
+		}
+		// The browser has already moved. The history library undoes every such move
+		// with one step forward, which is right for Back alone, so go back to the
+		// card's own entry and let the navigation end there.
+		const steps =
+			historyIndex(history.location.state) - historyIndex(window.history.state);
+		if (steps === 0) {
+			held.proceed();
+			return;
+		}
+		window.addEventListener("popstate", held.proceed, { once: true });
+		window.history.go(steps);
+	};
+	return {
+		waiting: held.status === "blocked",
+		proceed: () => held.proceed?.(),
+		stay,
+	};
 }
 
 /**
