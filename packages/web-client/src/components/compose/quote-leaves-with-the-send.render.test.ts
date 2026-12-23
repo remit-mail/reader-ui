@@ -11,6 +11,7 @@
  */
 
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import { afterEach, describe, it } from "node:test";
 import type {
 	RemitImapAccountResponse,
@@ -76,6 +77,27 @@ const outboxEntry = () => ({
 	status: "draft",
 });
 
+/**
+ * The quote rules are a script of their own. Each test names what its first
+ * load runs into; a module is loaded once, so every variant has its own URL.
+ */
+let quoteRulesPrelude: string | undefined;
+registerHooks({
+	resolve(specifier, context, nextResolve) {
+		const resolved = nextResolve(specifier, context);
+		if (
+			specifier !== "@remit/data-ports/quoted-message" ||
+			quoteRulesPrelude === undefined
+		)
+			return resolved;
+		const source = `${quoteRulesPrelude}; export * from ${JSON.stringify(resolved.url)};`;
+		return {
+			url: `data:text/javascript,${encodeURIComponent(source)}`,
+			shortCircuit: true,
+		};
+	},
+});
+
 let harness: DomHarness | undefined;
 let http: HttpMock | undefined;
 
@@ -84,6 +106,7 @@ afterEach(() => {
 	harness = undefined;
 	http?.restore();
 	http = undefined;
+	quoteRulesPrelude = undefined;
 });
 
 const Opened = ({ mode }: { mode: ComposeMode }) => {
@@ -183,6 +206,27 @@ const written = (): Record<string, unknown> => {
 	return body;
 };
 
+const lastWritten = (): Record<string, unknown> => {
+	const body = (http?.calls ?? [])
+		.filter(
+			(call) =>
+				(call.method === "POST" && call.path.endsWith("/outbox")) ||
+				call.method === "PATCH",
+		)
+		.at(-1)?.body;
+	if (!body) throw new Error("nothing was written for the send");
+	return body;
+};
+
+const dispatches = (): number =>
+	(http?.calls ?? []).filter((call) => call.path.endsWith("/send")).length;
+
+const pressSend = async (): Promise<void> => {
+	harness?.click(sendButton());
+	await harness?.flush();
+	await harness?.wait(100);
+};
+
 describe("the message a reply and a forward leave with (#845.5)", () => {
 	it("sends a reply carrying the message it answers", async () => {
 		await mount({ mode: "reply" });
@@ -231,5 +275,43 @@ describe("the message a reply and a forward leave with (#845.5)", () => {
 		releaseBody();
 		await harness?.flush();
 		await harness?.wait(50);
+	});
+
+	it("refuses to send while the rules for the quote are still loading", async () => {
+		let release = (): void => {};
+		Object.assign(globalThis, {
+			quoteRulesGate: new Promise<void>((resolve) => {
+				release = resolve;
+			}),
+		});
+		quoteRulesPrelude = "await globalThis.quoteRulesGate";
+		await mount({ mode: "reply" });
+
+		await pressSend();
+		assert.equal(dispatches(), 0, "the reply left without its quote");
+		assert.match(harness?.text() ?? "", /Loading the message you're quoting/);
+
+		release();
+		await harness?.wait(100);
+		await pressSend();
+		assert.equal(dispatches(), 1, "the reply was not sent");
+		assert.match(String(lastWritten().textBody), /^> I can do 12:30\.$/m);
+	});
+
+	it("says the quote is missing when its rules don't load, and tries again", async () => {
+		quoteRulesPrelude = 'throw new Error("no such script")';
+		await mount({ mode: "reply" });
+
+		assert.ok(harness?.query("[data-testid=compose-quote-failed]"));
+
+		quoteRulesPrelude = undefined;
+		const again = harness?.byText("button", "Try again");
+		assert.ok(again, "nothing offers to load the quote again");
+		harness?.click(again);
+		await harness?.wait(100);
+
+		assert.equal(harness?.query("[data-testid=compose-quote-failed]"), null);
+		await pressSend();
+		assert.match(String(lastWritten().textBody), /^> I can do 12:30\.$/m);
 	});
 });

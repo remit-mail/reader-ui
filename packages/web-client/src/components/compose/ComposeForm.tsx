@@ -7,7 +7,15 @@ import {
 import type {
 	RemitImapAccountResponse,
 	RemitImapDescribeMessageResponse,
+	RemitImapEnvelopeAddressResponse,
 } from "@remit/api-http-client/types.gen.ts";
+import {
+	forwardSubject,
+	replyAllCopies,
+	replyRecipients,
+	replySubject,
+	replyThread,
+} from "@remit/data-ports/reply-envelope";
 import {
 	Alert,
 	AlertDescription,
@@ -30,7 +38,6 @@ import {
 	type RichTextValue,
 	Skeleton,
 	SMTP_MISSING_MESSAGE,
-	sanitizeQuotedHtml,
 	unwrapLanguage,
 } from "@remit/ui";
 import { TriangleAlert } from "@remit/ui/icons";
@@ -77,11 +84,9 @@ import { AddressField } from "./AddressField";
 import { composeSpellcheck } from "./compose-spellcheck.js";
 import { mailSyncOffReason } from "./mail-sync-off-refusal.js";
 import {
-	buildQuotedBlock,
 	outgoingBody,
-	type QuotedBlock,
-	type QuotedSourceBody,
-	textToHtml,
+	type QuotedOriginal,
+	quoteOriginal,
 } from "./quoted-message.js";
 
 const LazyComposeBody = lazy(() =>
@@ -121,6 +126,23 @@ interface ComposeFormProps {
 	layout?: ComposeShellLayout;
 }
 
+const escapeHtml = (text: string): string =>
+	text
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;");
+
+/**
+ * For a signature or a seed. The shared rules have one too, but it comes with
+ * the parser a quote needs, and a new message has to open without that.
+ */
+const textToHtml = (text: string): string =>
+	text
+		.split("\n")
+		.map((line) => `<p>${escapeHtml(line)}</p>`)
+		.join("");
+
 const buildInitialHtml = (signaturePlainText: string): string => {
 	if (!signaturePlainText) return "";
 	return `<p></p><p>-- </p>${textToHtml(signaturePlainText)}`;
@@ -147,75 +169,13 @@ const freshDocument = (
 	};
 };
 
-const buildReplySubject = (subject?: string): string => {
-	if (!subject) return "Re: ";
-	if (/^re:\s/i.test(subject)) return subject;
-	return `Re: ${subject}`;
-};
-
-const buildForwardSubject = (subject?: string): string => {
-	if (!subject) return "Fwd: ";
-	if (/^fwd?:\s/i.test(subject)) return subject;
-	return `Fwd: ${subject}`;
-};
-
-const getReplyAddresses = (
-	msg: RemitImapDescribeMessageResponse,
-	mode: ComposeMode,
-	myEmail?: string,
-): { to: AddressEntry[]; cc: AddressEntry[] } => {
-	const { envelope } = msg;
-	const replyTo =
-		envelope.replyTo.length > 0 ? envelope.replyTo : envelope.from;
-
-	const to: AddressEntry[] = replyTo.map((a) => ({
-		email: a.normalizedEmail,
-		displayName: a.displayName,
-	}));
-
-	if (mode !== "reply-all") return { to, cc: [] };
-
-	const myEmailLower = myEmail?.toLowerCase();
-	const toEmails = new Set(to.map((a) => a.email.toLowerCase()));
-
-	const cc: AddressEntry[] = [...envelope.to, ...envelope.cc]
-		.filter(
-			(a) =>
-				a.normalizedEmail.toLowerCase() !== myEmailLower &&
-				!toEmails.has(a.normalizedEmail.toLowerCase()),
-		)
-		.map((a) => ({
-			email: a.normalizedEmail,
-			displayName: a.displayName,
-		}));
-
-	return { to, cc };
-};
-
-const getReferences = (
-	msg: RemitImapDescribeMessageResponse,
-): { inReplyTo?: string; references: string[] } => {
-	const messageIdValue = msg.envelope.messageIdValue;
-	const ofType = (
-		type: RemitImapDescribeMessageResponse["references"][number]["referenceType"],
-	): string[] =>
-		msg.references
-			.filter((r) => r.referenceType === type)
-			.sort((a, b) => a.referenceOrder - b.referenceOrder)
-			.map((r) => r.messageIdValue);
-	const existingRefs = ofType("references");
-
-	const references =
-		existingRefs.length > 0 ? [...existingRefs] : ofType("in_reply_to");
-	if (messageIdValue && !references.includes(messageIdValue)) {
-		references.push(messageIdValue);
-	}
-
-	return {
-		inReplyTo: messageIdValue,
-		references,
-	};
-};
+const toAddressEntry = ({
+	normalizedEmail,
+	displayName,
+}: RemitImapEnvelopeAddressResponse): AddressEntry => ({
+	email: normalizedEmail,
+	displayName,
+});
 
 type SendReadiness =
 	| { status: "sending" }
@@ -743,11 +703,13 @@ export const ComposeForm = ({
 		clearPendingFields();
 
 		if (mode === "reply" || mode === "reply-all") {
-			const { to, cc } = getReplyAddresses(sourceMessage, mode, account?.email);
-			setToAddresses(to);
-			setCcAddresses(cc);
+			const { envelope } = sourceMessage;
+			const cc =
+				mode === "reply-all" ? replyAllCopies(envelope, account?.email) : [];
+			setToAddresses(replyRecipients(envelope).map(toAddressEntry));
+			setCcAddresses(cc.map(toAddressEntry));
 			if (cc.length > 0) setShowCc(true);
-			setSubject(buildReplySubject(sourceMessage.envelope.subject));
+			setSubject(replySubject(envelope.subject));
 		}
 
 		// A forward is addressed to nobody, so it writes the address fields the
@@ -758,7 +720,7 @@ export const ComposeForm = ({
 			setToAddresses([]);
 			setCcAddresses([]);
 			setBccAddresses([]);
-			setSubject(buildForwardSubject(sourceMessage.envelope.subject));
+			setSubject(forwardSubject(sourceMessage.envelope.subject));
 		}
 	}, [mode, sourceMessage, account?.email, clearPendingFields]);
 
@@ -768,15 +730,42 @@ export const ComposeForm = ({
 		mode === "reply" || mode === "reply-all" || mode === "forward";
 	const {
 		data: sourceBody,
-		isLoading: quoteIsLoading,
-		isError: quoteFailed,
+		isLoading: sourceBodyIsLoading,
+		isError: sourceBodyFailed,
 		hasNoRenderablePart: sourceHasNoQuotableBody,
-		refetch: refetchQuote,
+		refetch: refetchSourceBody,
 	} = useMessageBodyContent({
 		messageId: sourceMessage?.message.messageId,
 		bodyParts: sourceMessage?.bodyParts,
 		enabled: isQuoting && !!sourceMessage,
 	});
+
+	/**
+	 * The rules bring an HTML parser that only a quote needs, so they load beside
+	 * the original instead of with the composer. A script that fails to load can
+	 * come back as `undefined`, which React Query reports as an error.
+	 */
+	const needsQuoteRules =
+		isQuoting && !documentHoldsQuote && !sourceHasNoQuotableBody;
+	const {
+		data: quoteRules,
+		isLoading: quoteRulesAreLoading,
+		isError: quoteRulesFailed,
+		refetch: refetchQuoteRules,
+	} = useQuery({
+		queryKey: ["compose", "quote-rules"],
+		queryFn: () => import("@remit/data-ports/quoted-message"),
+		enabled: needsQuoteRules,
+		// An installed app holds the script, so being offline is no reason to wait.
+		networkMode: "always",
+		staleTime: Infinity,
+	});
+	const quoteIsLoading = sourceBodyIsLoading || quoteRulesAreLoading;
+	const quoteFailed = sourceBodyFailed || (needsQuoteRules && quoteRulesFailed);
+	const retryQuote = () => {
+		if (sourceBodyFailed) void refetchSourceBody();
+		if (quoteRulesFailed) void refetchQuoteRules();
+	};
 
 	const quoteMode: ComposeQuoteMode = mode === "forward" ? "forward" : "reply";
 
@@ -812,19 +801,21 @@ export const ComposeForm = ({
 	 * the quote already in it, so the editor holds it and appending a second copy
 	 * would send the original twice.
 	 */
-	const quotedBlock = useMemo<QuotedBlock | undefined>(() => {
+	const quotedOriginal = useMemo<QuotedOriginal | undefined>(() => {
 		if (!isQuoting || !sourceMessage || documentHoldsQuote) return undefined;
-		if (!sourceBody) return undefined;
-		const body: QuotedSourceBody =
-			sourceBody.kind === "html"
-				? { kind: "html", content: sanitizeQuotedHtml(sourceBody.body) }
-				: { kind: "text", content: sourceBody.body };
-		return buildQuotedBlock(
-			mode === "forward" ? "forward" : "reply",
-			sourceMessage.envelope,
-			body,
-		);
-	}, [isQuoting, sourceMessage, documentHoldsQuote, sourceBody, mode]);
+		if (!sourceBody || !quoteRules) return undefined;
+		return quoteOriginal(quoteRules, quoteMode, sourceMessage.envelope, {
+			kind: sourceBody.kind,
+			content: sourceBody.body,
+		});
+	}, [
+		isQuoting,
+		sourceMessage,
+		documentHoldsQuote,
+		sourceBody,
+		quoteRules,
+		quoteMode,
+	]);
 
 	const senderName =
 		sourceMessage?.envelope.from[0]?.displayName ??
@@ -872,7 +863,7 @@ export const ComposeForm = ({
 				bodyMode,
 				body,
 				composeLanguage,
-				quotedBlock,
+				quotedOriginal,
 			);
 			return {
 				accountId,
@@ -889,7 +880,10 @@ export const ComposeForm = ({
 				textBody,
 				htmlBody,
 				...(sourceMessage && (mode === "reply" || mode === "reply-all")
-					? getReferences(sourceMessage)
+					? replyThread(
+							sourceMessage.envelope.messageIdValue,
+							sourceMessage.references,
+						)
 					: {}),
 			};
 		},
@@ -904,7 +898,7 @@ export const ComposeForm = ({
 			bodyMode,
 			body,
 			composeLanguage,
-			quotedBlock,
+			quotedOriginal,
 			subject,
 			sourceMessage,
 			mode,
@@ -1383,9 +1377,7 @@ export const ComposeForm = ({
 									size="sm"
 									variant="secondary"
 									className="mt-2"
-									onClick={() => {
-										void refetchQuote();
-									}}
+									onClick={retryQuote}
 								>
 									Try again
 								</Button>
@@ -1416,10 +1408,10 @@ export const ComposeForm = ({
 				/>
 			}
 			quoted={
-				quotedBlock ? (
+				quotedOriginal ? (
 					<QuotedText
-						text={quotedBlock.text}
-						html={quotedBlock.html}
+						text={quotedOriginal.text}
+						html={quotedOriginal.html}
 						senderName={senderName}
 					/>
 				) : undefined

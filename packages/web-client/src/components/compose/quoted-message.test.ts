@@ -8,8 +8,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { RemitImapDescribeMessageResponse } from "@remit/api-http-client/types.gen.ts";
+import * as rules from "@remit/data-ports/quoted-message";
 import type { RichTextValue } from "@remit/ui";
-import { buildQuotedBlock, outgoingBody } from "./quoted-message";
+import { outgoingBody, quoteOriginal } from "./quoted-message";
 
 type Envelope = RemitImapDescribeMessageResponse["envelope"];
 
@@ -32,7 +33,7 @@ const written = (text: string, html: string): RichTextValue => ({
 });
 
 describe("the quoted original a reply carries", () => {
-	const block = buildQuotedBlock("reply", envelope, {
+	const block = quoteOriginal(rules, "reply", envelope, {
 		kind: "text",
 		content: "Are we still on for Thursday?\n\nI can do 12:30.",
 	});
@@ -54,7 +55,8 @@ describe("the quoted original a reply carries", () => {
 });
 
 describe("the quoted original a forward carries", () => {
-	const block = buildQuotedBlock(
+	const block = quoteOriginal(
+		rules,
 		"forward",
 		{
 			...envelope,
@@ -85,7 +87,7 @@ describe("the quoted original a forward carries", () => {
 
 describe("the two representations of one original", () => {
 	it("reads an HTML original into lines for the text column", () => {
-		const block = buildQuotedBlock("reply", envelope, {
+		const block = quoteOriginal(rules, "reply", envelope, {
 			kind: "html",
 			content: "<p>First paragraph.</p><p>Second paragraph.</p>",
 		});
@@ -95,7 +97,7 @@ describe("the two representations of one original", () => {
 	});
 
 	it("escapes a plain-text original on its way into the HTML column", () => {
-		const block = buildQuotedBlock("reply", envelope, {
+		const block = quoteOriginal(rules, "reply", envelope, {
 			kind: "text",
 			content: '5 < 6 & "quoted"',
 		});
@@ -105,7 +107,7 @@ describe("the two representations of one original", () => {
 });
 
 describe("the body a send leaves with", () => {
-	const block = buildQuotedBlock("reply", envelope, {
+	const block = quoteOriginal(rules, "reply", envelope, {
 		kind: "text",
 		content: "Are we still on for Thursday?",
 	});
