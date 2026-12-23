@@ -44,7 +44,7 @@ export const BlockedImagesNotice = ({
 			{noticeCopy(blockedImageCount, isSenderBlocked)}
 		</span>
 		{!isSenderBlocked && (
-			<div className="flex items-center gap-3">
+			<div className="flex items-center gap-2">
 				{canLoadOnce && (
 					<Button
 						variant="link"
