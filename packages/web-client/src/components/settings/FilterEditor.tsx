@@ -19,13 +19,14 @@ import {
 	type RuleScope,
 } from "@remit/ui";
 import { CircleCheck, LoaderCircle } from "@remit/ui/icons";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCreateMailbox } from "../../hooks/useCreateMailbox";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useCreateLabel } from "../../hooks/useLabels";
 import { useOrganizeJob } from "../../hooks/useOrganizeJob";
 import { useRulePreview } from "../../hooks/useRulePreview";
 import { useUpdateFilter } from "../../hooks/useUpdateFilter";
+import { formatNumber } from "../../lib/format";
 import {
 	buildUpdateFilterInput,
 	filterToRule,
@@ -187,17 +188,32 @@ export function FilterEditor({
 
 	const reapply = () => organizeJob.start(ruleToDraft(rule));
 
+	const { progress } = organizeJob;
+	const finished =
+		(update.isSuccess && !offerReapply) ||
+		(organizeJob.isDone &&
+			progress.state !== "Failed" &&
+			progress.failedCount === 0 &&
+			progress.remainingCount === 0);
+	useEffect(() => {
+		if (finished) onClose();
+	}, [finished, onClose]);
+
 	if (organizeJob.isStarting || organizeJob.isRunning || organizeJob.isDone) {
 		return (
 			<ReapplyProgress
-				progress={organizeJob.progress}
-				isDone={organizeJob.isDone}
+				progress={progress}
+				isDone={organizeJob.isDone && !finished}
+				notStarted={organizeJob.failure?.kind === "restartFailed"}
+				onContinue={() =>
+					organizeJob.start(ruleToDraft(rule), organizeJob.resumeFrom)
+				}
 				onClose={onClose}
 			/>
 		);
 	}
 
-	if (update.isPending) return <SavingState />;
+	if (update.isPending || finished) return <SavingState />;
 
 	if (update.isError) {
 		return (
@@ -210,7 +226,6 @@ export function FilterEditor({
 	}
 
 	if (update.isSuccess) {
-		if (!offerReapply) return <FilterUpdated onClose={onClose} />;
 		return (
 			<ReapplyOffer
 				preview={previewCountSummary(preview)}
@@ -265,22 +280,6 @@ function SavingState() {
 	);
 }
 
-function FilterUpdated({ onClose }: { onClose: () => void }) {
-	return (
-		<Empty>
-			<EmptyHeader>
-				<EmptyMedia variant="icon">
-					<CircleCheck className="text-success" />
-				</EmptyMedia>
-				<EmptyTitle>Filter updated</EmptyTitle>
-			</EmptyHeader>
-			<EmptyContent>
-				<Button onClick={onClose}>Done</Button>
-			</EmptyContent>
-		</Empty>
-	);
-}
-
 function ReapplyOffer({
 	preview,
 	blocked,
@@ -319,10 +318,15 @@ function ReapplyOffer({
 function ReapplyProgress({
 	progress,
 	isDone,
+	notStarted,
+	onContinue,
 	onClose,
 }: {
 	progress: ReturnType<typeof useOrganizeJob>["progress"];
 	isDone: boolean;
+	/** Continue was pressed, and its pass could not be started. */
+	notStarted: boolean;
+	onContinue: () => void;
 	onClose: () => void;
 }) {
 	if (!isDone)
@@ -336,37 +340,53 @@ function ReapplyProgress({
 				</EmptyHeader>
 			</Empty>
 		);
-	if (progress.state === "Failed")
-		return (
-			<div className="p-6">
-				<FailureAlert
-					title="Move failed"
-					error={
-						progress.errorMessage || "Something went wrong. Please try again."
-					}
-				>
-					<Button size="sm" variant="secondary" onClick={onClose}>
-						Done
-					</Button>
-				</FailureAlert>
-			</div>
-		);
+	const failed = progress.state === "Failed";
+	const remaining = progress.remainingCount;
+	const outcome = [
+		`${progress.appliedCount} of ${progress.matchedCount} moved`,
+		progress.failedCount > 0 && ` · ${progress.failedCount} failed`,
+		".",
+		remaining > 0 && ` Up to ${formatNumber(remaining)} more may match.`,
+	]
+		.filter(Boolean)
+		.join("");
 	return (
-		<Empty>
-			<EmptyHeader>
-				<EmptyMedia variant="icon">
-					<CircleCheck className="text-success" />
-				</EmptyMedia>
-				<EmptyTitle>Done</EmptyTitle>
-				<EmptyDescription>
-					{progress.appliedCount} of {progress.matchedCount} moved
-					{progress.failedCount > 0 ? ` · ${progress.failedCount} failed` : ""}.
-				</EmptyDescription>
-			</EmptyHeader>
-			<EmptyContent>
-				<Button onClick={onClose}>Done</Button>
-			</EmptyContent>
-		</Empty>
+		<div className="p-6">
+			<FailureAlert
+				title={
+					failed
+						? "Move failed"
+						: notStarted
+							? "Couldn't go on with the rest"
+							: progress.failedCount > 0
+								? "Some mail stayed put"
+								: "More mail may match"
+				}
+				error={
+					failed
+						? progress.errorMessage || "Something went wrong. Please try again."
+						: outcome
+				}
+			>
+				{remaining > 0 && (
+					<Button
+						size="sm"
+						className="min-h-11 desktop:min-h-7"
+						onClick={onContinue}
+					>
+						Continue
+					</Button>
+				)}
+				<Button
+					size="sm"
+					variant={remaining > 0 ? "ghost" : "secondary"}
+					className="min-h-11 desktop:min-h-7"
+					onClick={onClose}
+				>
+					Done
+				</Button>
+			</FailureAlert>
+		</div>
 	);
 }
 
@@ -390,7 +410,12 @@ function SaveError({
 				onRetry={onRetry}
 				retryLabel="Try again"
 			>
-				<Button size="sm" variant="ghost" onClick={onClose}>
+				<Button
+					size="sm"
+					variant="ghost"
+					className="min-h-11 desktop:min-h-7"
+					onClick={onClose}
+				>
 					Not now
 				</Button>
 			</FailureAlert>

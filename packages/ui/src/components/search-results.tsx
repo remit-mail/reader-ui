@@ -116,6 +116,11 @@ export interface SearchResultsProps {
 	 */
 	makeFilter?: MakeFilterActionProps;
 	/**
+	 * Clears the filter that limits this search, offered when nothing matches.
+	 * Omit while no filter is on.
+	 */
+	onClearFilter?: () => void;
+	/**
 	 * Stands under the results, such as the control that fetches the next page. An
 	 * empty page keeps it, because a later page can still hold a match.
 	 */
@@ -293,6 +298,7 @@ export function SearchResults({
 	tokens,
 	scope = GLOBAL_SCOPE,
 	makeFilter,
+	onClearFilter,
 	footer,
 }: SearchResultsProps) {
 	const hasQuery = value.trim().length > 0;
@@ -401,9 +407,20 @@ export function SearchResults({
 					<EmptyHeader>
 						<EmptyTitle>No matches for &ldquo;{value}&rdquo;</EmptyTitle>
 						<EmptyDescription>
-							Try a different word, or adjust the filters above.
+							{onClearFilter
+								? "The filter above limits this search."
+								: "Try a different word."}
 						</EmptyDescription>
 					</EmptyHeader>
+					{onClearFilter && (
+						<Button
+							variant="secondary"
+							onClick={onClearFilter}
+							className="h-11"
+						>
+							Clear filter
+						</Button>
+					)}
 				</Empty>
 				{footer}
 			</div>

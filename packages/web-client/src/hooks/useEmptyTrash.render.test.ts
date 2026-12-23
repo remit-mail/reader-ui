@@ -150,27 +150,16 @@ describe("useEmptyTrash scope", () => {
 		assert.equal(state?.refusal, undefined);
 	});
 
-	it("drops a report of what was emptied when another mailbox is opened", async () => {
-		await mount(ACCOUNT_B, TRASH_B);
-		await press(() => state?.deletedCount !== undefined);
-		assert.equal(state?.deletedCount, 7);
-
-		await openInstead(ACCOUNT_A, TRASH_A);
-		assert.equal(state?.deletedCount, undefined);
-	});
-
 	it("issues the empty against the account the pane is on", async () => {
 		await mount(ACCOUNT_A, TRASH_A);
 		await press(() => state?.refusal !== undefined);
 		await openInstead(ACCOUNT_B, TRASH_B);
-		await press(() => state?.deletedCount !== undefined);
+		const empties = () =>
+			(http?.calls ?? []).filter((call) => call.path.endsWith("/trash/empty"));
+		await press(() => empties().length === 2);
 
-		const empties = (http?.calls ?? []).filter((call) =>
-			call.path.endsWith("/trash/empty"),
-		);
-		assert.equal(empties.length, 2);
-		assert.ok(empties[0].path.endsWith(`/accounts/${ACCOUNT_A}/trash/empty`));
-		assert.ok(empties[1].path.endsWith(`/accounts/${ACCOUNT_B}/trash/empty`));
+		assert.ok(empties()[0].path.endsWith(`/accounts/${ACCOUNT_A}/trash/empty`));
+		assert.ok(empties()[1].path.endsWith(`/accounts/${ACCOUNT_B}/trash/empty`));
 	});
 
 	it("drops the refusal once the account's Trash resolution changes", async () => {

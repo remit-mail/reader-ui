@@ -21,6 +21,8 @@ export interface CalendarsResult {
 	 */
 	defaultCalendarId: string;
 	isLoading: boolean;
+	/** The listing has answered, also when that was with no calendars at all. */
+	isListed: boolean;
 	/** Why the listing could not be read; null when it was. */
 	error: unknown;
 	retry: () => void;
@@ -52,6 +54,7 @@ export function useCalendars(): CalendarsResult {
 				(items.find((item) => item.source === "Default") ?? items[0])
 					?.calendarId ?? "",
 			isLoading,
+			isListed: data !== undefined,
 			error: error ?? null,
 			retry: () => {
 				void refetch();

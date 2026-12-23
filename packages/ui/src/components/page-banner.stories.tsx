@@ -4,9 +4,9 @@ import { expect, userEvent, within } from "storybook/test";
 import { PageBanner, type PageBannerEntry } from "./page-banner.js";
 
 /**
- * The page-wide banner (#55), at the top of the page and in its flow, so it
- * pushes the page down instead of covering it. It names its own severity out
- * loud rather than leaving colour to carry the meaning.
+ * The page-wide banner (#55), over the top of the page, so the page keeps its
+ * place. It names its own severity out loud rather than leaving colour to carry
+ * the meaning.
  *
  * Every error banner carries a prefilled report link, so reporting a failure
  * the user cannot act on is one click instead of a form they have to
@@ -24,7 +24,7 @@ function Page({ entries: initial }: { entries: PageBannerEntry[] }) {
 				}
 			/>
 			<main className="min-h-0 flex-1 border-t border-border p-4 text-sm text-muted-foreground">
-				The page starts under the banner.
+				The page keeps its place under the banner.
 			</main>
 		</div>
 	);
@@ -120,15 +120,6 @@ export const Warning: Story = {
 	}),
 };
 
-/** A statement of fact, not a problem. */
-export const Info: Story = {
-	args: banner({
-		severity: "info",
-		title: "Sync finished",
-		detail: "1,204 messages are up to date.",
-	}),
-};
-
 /**
  * The spellchecker stopping (#707): the writer cannot fix this one, so the
  * banner says what stopped, what is happening instead, and offers the report
@@ -178,14 +169,6 @@ export const WithActionLinkDark: Story = {
 	args: WithActionLink.args,
 };
 
-export const Undo: Story = {
-	args: banner({
-		severity: "info",
-		title: "Moved to Trash",
-		action: { kind: "button", label: "Undo", onClick: () => undefined },
-	}),
-};
-
 /** Banners never stack. The error shows before the newer warning. */
 export const Several: Story = {
 	args: {
@@ -216,5 +199,44 @@ export const DismissShowsTheNext: Story = {
 		await expect(canvas.getByText("Couldn't move message")).toBeVisible();
 		await userEvent.click(canvas.getByRole("button", { name: "Dismiss" }));
 		await expect(canvas.getByText("Draft saved locally")).toBeVisible();
+	},
+};
+
+/** On a phone the cross and Try again are 44px, and one line keeps the cross inside. */
+export const OnThePhone: Story = {
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	args: banner({
+		severity: "error",
+		title: "Couldn't delete 230 messages",
+		detail: "The mail server did not answer.",
+		onRetry: () => undefined,
+	}),
+};
+
+export const OneLineOnThePhone: Story = {
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	args: banner({ severity: "warning", title: "Draft saved locally" }),
+};
+
+/** A reason that names many emails scrolls, and the way out stays on the screen. */
+export const LongReason: Story = {
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	args: banner({
+		severity: "error",
+		title: "Couldn't check 120 of 120 messages again",
+		detail: Array.from(
+			{ length: 120 },
+			(_, index) => `Quarterly report ${index + 1}`,
+		).join(", "),
+		reportHref: REPORT_URL,
+		onRetry: () => undefined,
+	}),
+	play: async ({ canvasElement }) => {
+		const retry = within(canvasElement).getByRole("button", {
+			name: "Try again",
+		});
+		await expect(retry.getBoundingClientRect().bottom).toBeLessThan(
+			window.innerHeight / 2,
+		);
 	},
 };

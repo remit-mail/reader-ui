@@ -4,6 +4,7 @@ import {
 	FilterPanelBoundary,
 	FilterSheet,
 	type FilterSheetProps,
+	isNarrowing,
 } from "./filter-sheet.js";
 import { SearchBar } from "./search-bar.js";
 import type { SearchChip, SearchFieldSuggest } from "./search-chip-input.js";
@@ -30,8 +31,8 @@ export interface MobileSearchViewProps {
 	/**
 	 * The shared FilterSheet config (categories + Unread/Flagged/attachment),
 	 * shown over the recent searches while the field is empty. Feed it
-	 * `inboxFilterConfig()` from `filter-presets`. Omit to drop the filter chrome. A query supersedes it —
-	 * see the component doc.
+	 * `inboxFilterConfig()` from `filter-presets`. Omit to drop the filter chrome.
+	 * Under a query only a filter that is on shows — see the component doc.
 	 */
 	filter?: Omit<FilterSheetProps, "children">;
 	/** Recent searches shown when the query is empty. */
@@ -74,11 +75,10 @@ export interface MobileSearchViewProps {
  * inboxes use); pass no `filter` to drop the chrome. Desktop reuses the same
  * `SearchResults` body in the list pane. Presentational and prop-driven.
  *
- * A query supersedes the filter row. The two narrow the same list by the same
- * intent, and the row and the search's own "Make this a filter" affordance sit in
- * the same place, so the filter chrome belongs to the empty field: it covers the
- * recent searches, and the moment something is typed the results and their
- * affordance take the space. Clearing the field brings it back.
+ * With no filter on, the filter row belongs to the empty field: the moment
+ * something is typed, the results and their "Make this a filter" affordance take
+ * the space. A filter that is on limits the search, so its row stays, and an
+ * empty result offers to clear it.
  *
  * Completions for what is being typed sit between the field and the body, so
  * the list takes its own space rather than covering either of them.
@@ -106,6 +106,7 @@ export function MobileSearchView({
 	footer,
 	suggest,
 }: MobileSearchViewProps) {
+	const hasQuery = value.trim().length > 0;
 	const body = (
 		<div className="pb-[var(--app-tab-bar,0px)]">
 			<SearchResults
@@ -119,6 +120,9 @@ export function MobileSearchView({
 				tokens={tokens}
 				scope={scope}
 				makeFilter={makeFilter}
+				onClearFilter={
+					filter && isNarrowing(filter) ? filter.onClear : undefined
+				}
 				footer={footer}
 			/>
 		</div>
@@ -151,9 +155,11 @@ export function MobileSearchView({
 				</Button>
 			</header>
 
-			{filter && value.trim().length === 0 ? (
+			{filter ? (
 				<FilterPanelBoundary>
-					<FilterSheet {...filter}>{body}</FilterSheet>
+					<FilterSheet {...filter} hideChrome={hasQuery}>
+						{body}
+					</FilterSheet>
 				</FilterPanelBoundary>
 			) : (
 				<div className="flex-1 overflow-y-auto">{body}</div>

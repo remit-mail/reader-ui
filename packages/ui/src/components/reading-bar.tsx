@@ -32,8 +32,6 @@ export interface ReadingBarProps {
 	open: boolean;
 	onOpen: (drawer: ReadingDrawer) => void;
 	onClose: () => void;
-	/** One line on top of the bar, such as Undo. */
-	notice?: ReactNode;
 }
 
 /**
@@ -55,7 +53,6 @@ export function ReadingBar({
 	open,
 	onOpen,
 	onClose,
-	notice,
 }: ReadingBarProps) {
 	const drawers = {
 		more: {
@@ -71,16 +68,11 @@ export function ReadingBar({
 		<PhoneBar
 			label="Email"
 			notice={
-				(notice || actsOn) && (
-					<>
-						{notice}
-						{actsOn && (
-							<p className="flex rounded-lg bg-card px-4 py-2 text-xs text-muted-foreground shadow-float">
-								<span className="truncate">Email from {actsOn.from}</span>
-								<span className="shrink-0">, {actsOn.at}</span>
-							</p>
-						)}
-					</>
+				actsOn && (
+					<p className="flex rounded-lg bg-card px-4 py-2 text-xs text-muted-foreground shadow-float">
+						<span className="truncate">Email from {actsOn.from}</span>
+						<span className="shrink-0">, {actsOn.at}</span>
+					</p>
 				)
 			}
 			tabs={[

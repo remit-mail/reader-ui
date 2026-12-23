@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { CircleCheck, CircleQuestionMark, Info } from "../icons.js";
+import { CircleQuestionMark, Info } from "../icons.js";
 import { stepsAround } from "../lib/flow-steps.js";
 import { useOverlayScope } from "../lib/overlay-scope.js";
 import { type FolderTreeNode, FolderTreePicker } from "./folder-tree-picker.js";
@@ -14,7 +14,7 @@ import { Alert, AlertDescription } from "./ui/alert.js";
 import { Button } from "./ui/button.js";
 import { WizardOverlay } from "./wizard-overlay.js";
 
-type Step = "review" | "destination" | "done";
+type Step = "review" | "destination";
 
 const STEPS: Record<Step, WizardStep> = {
 	review: {
@@ -25,9 +25,8 @@ const STEPS: Record<Step, WizardStep> = {
 		title: "Destination",
 		description: "Pick a folder, then we move them out of Spam.",
 	},
-	done: { title: "Done", description: "Where the messages went." },
 };
-const STEP_ORDER: readonly Step[] = ["review", "destination", "done"];
+const STEP_ORDER: readonly Step[] = ["review", "destination"];
 
 export interface RescueFromSpamFlowProps {
 	open: boolean;
@@ -39,7 +38,7 @@ export interface RescueFromSpamFlowProps {
 	availableFolders: FolderTreeNode[];
 	/** The account's hierarchy separator, which the tree nests on. */
 	delimiter?: string;
-	/** Run the move. The flow shows the done state right after. */
+	/** Run the move and close the flow. */
 	onConfirmMove: (messageIds: string[], destinationId: string) => void;
 	/** Close the flow without moving anything. */
 	onCancel: () => void;
@@ -201,28 +200,6 @@ function DestinationStep({
 	);
 }
 
-function DoneStep({
-	count,
-	destinationLabel,
-}: {
-	count: number;
-	destinationLabel: string;
-}) {
-	return (
-		<div className="flex items-start gap-3">
-			<CircleCheck className="size-6 shrink-0 text-success" aria-hidden />
-			<div>
-				<p className="text-sm font-medium">
-					{`Moved ${count} ${plural(count)} out of Spam.`}
-				</p>
-				<p className="text-sm text-muted-foreground">
-					{`You'll find them in ${destinationLabel}.`}
-				</p>
-			</div>
-		</div>
-	);
-}
-
 /**
  * Review-and-rescue flow for messages that landed in Spam but come from senders
  * we can verify. Presentational and fully driven: the app supplies candidates,
@@ -246,7 +223,6 @@ export function RescueFromSpamFlow({
 		open ? new Set(candidates.map((c) => c.id)) : new Set(),
 	);
 	const [destination, setDestination] = useState(defaultDestinationId);
-	const [movedCount, setMovedCount] = useState(0);
 
 	const wasOpen = useRef(false);
 	useEffect(() => {
@@ -254,7 +230,6 @@ export function RescueFromSpamFlow({
 			setStep("review");
 			setSelected(new Set(candidates.map((c) => c.id)));
 			setDestination(defaultDestinationId);
-			setMovedCount(0);
 		}
 		wasOpen.current = open;
 	}, [open, candidates, defaultDestinationId]);
@@ -281,13 +256,6 @@ export function RescueFromSpamFlow({
 		});
 	};
 
-	const move = () => {
-		const ids = Array.from(selected);
-		setMovedCount(ids.length);
-		onConfirmMove(ids, destination);
-		setStep("done");
-	};
-
 	useOverlayScope({ id: "rescue-from-spam", open });
 
 	if (!open) return null;
@@ -304,10 +272,11 @@ export function RescueFromSpamFlow({
 				<Button variant="secondary" onClick={() => setStep("review")}>
 					Back
 				</Button>
-				<Button onClick={move}>{`Move ${selectedCount} out of Spam`}</Button>
+				<Button
+					onClick={() => onConfirmMove(Array.from(selected), destination)}
+				>{`Move ${selectedCount} out of Spam`}</Button>
 			</>
 		),
-		done: <Button onClick={onCancel}>Done</Button>,
 	};
 
 	return (
@@ -317,7 +286,6 @@ export function RescueFromSpamFlow({
 				steps={stepsAround(
 					STEP_ORDER.map((id) => STEPS[id]),
 					activeStep,
-					step === "done",
 				)}
 				activeStep={activeStep}
 				onStepChange={(index) => setStep(STEP_ORDER[index])}
@@ -344,12 +312,6 @@ export function RescueFromSpamFlow({
 							delimiter={delimiter}
 							destination={destination}
 							onPick={setDestination}
-						/>
-					)}
-					{step === "done" && (
-						<DoneStep
-							count={movedCount}
-							destinationLabel={folderLabel(availableFolders, destination)}
 						/>
 					)}
 				</div>

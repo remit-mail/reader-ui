@@ -11,12 +11,38 @@
     "restore": "Afficher à nouveau l’option d’installation"
   },
   "offlineStorage": {
-    "usage": "Courrier téléchargé : {{usage}} Mio utilisés",
+    "usage": "Stockage utilisé par cette application : {{usage}} Mio",
     "remove": "Supprimer les téléchargements",
     "startupFailed": "Le courrier téléchargé n’a pas pu être ouvert. Supprimez les téléchargements sur cet appareil pour rouvrir l’application.",
     "removeAndReload": "Supprimer les téléchargements et recharger",
     "failed": "Les téléchargements n’ont pas pu être mis à jour",
     "removeFailed": "Les téléchargements n’ont pas pu être supprimés. Réessayez.",
     "continueReading": "Continuer à lire le courrier téléchargé"
+  },
+  "addCalendar": {
+    "title": "Ajouter un agenda",
+    "busy": "Ajout en cours…"
+  },
+  "subscribeCalendar": {
+    "title": "S’abonner à un agenda",
+    "intro": "Collez l’adresse secrète d’un agenda Google, ou l’adresse iCal d’un autre agenda. Il s’affiche ici en lecture seule.",
+    "stepsTitle": "Trouver l’adresse dans Google",
+    "stepOpen": "Sur un ordinateur, ouvrez <a>Google Agenda</a>.",
+    "stepSettings": "En haut à droite, cliquez sur la roue dentée, puis sur « Paramètres ».",
+    "stepCalendar": "À gauche, sous « Paramètres de mes agendas », cliquez sur votre agenda.",
+    "stepIntegrate": "Cliquez sur « Intégrer l’agenda ».",
+    "stepCopy": "Copiez le lien sous « Adresse secrète au format iCal ».",
+    "onPhone": "Vous pouvez aussi ouvrir Remit sur cet ordinateur et y coller l’adresse. L’agenda s’affiche alors aussi sur cet appareil.",
+    "notThere": "Pas d’adresse secrète ? Votre entreprise ou votre école a peut-être désactivé le partage. Demandez à l’administrateur.",
+    "address": "Adresse de l’agenda",
+    "addressHint": "Cette adresse est le mot de passe de l’agenda : ne la partagez pas. Remit ne l’affichera plus jamais en entier.",
+    "name": "Nom de l’agenda",
+    "nameExample": "Planning de l’équipe",
+    "submit": "S’abonner",
+    "busy": "Abonnement en cours…",
+    "failed": "L’agenda n’a pas été ajouté.",
+    "failedAddress": "Ce n’est pas l’adresse web d’un agenda. Copiez à nouveau l’adresse entière. Elle commence par https:// et celle de Google se termine par .ics.",
+    "failedRead": "Remit n’a pas pu lire d’agenda à cette adresse. Copiez-la à nouveau et vérifiez qu’il s’agit bien de l’adresse secrète : l’adresse publique de Google ne fonctionne que pour un agenda visible par tous. Si cela échoue encore, réessayez plus tard.",
+    "failedOther": "Remit n’a pas pu le faire pour l’instant. Vérifiez votre connexion et réessayez."
   }
 }

@@ -3,8 +3,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useTelemetry } from "../lib/telemetry-context";
 
 interface UseTriggerSyncResult {
-	trigger: () => void;
-	triggerAsync: () => Promise<unknown>;
+	trigger: (accountId: string) => void;
+	triggerAsync: (accountId: string) => Promise<unknown>;
 	isPending: boolean;
 	// TanStack types this as the generated wire body now that the operation
 	// declares its failures; by the time it arrives, `client.ts`'s error
@@ -25,7 +25,7 @@ interface UseTriggerSyncResult {
  * sync itself finishes. What the round changed reaches the screen through
  * the status poll in `MailFreshnessProvider`.
  */
-export const useTriggerSync = (accountId: string): UseTriggerSyncResult => {
+export const useTriggerSync = (): UseTriggerSyncResult => {
 	const telemetry = useTelemetry();
 
 	const mutation = useMutation({
@@ -36,10 +36,10 @@ export const useTriggerSync = (accountId: string): UseTriggerSyncResult => {
 	});
 
 	return {
-		trigger: () => {
+		trigger: (accountId) => {
 			mutation.mutate({ path: { accountId } });
 		},
-		triggerAsync: () => mutation.mutateAsync({ path: { accountId } }),
+		triggerAsync: (accountId) => mutation.mutateAsync({ path: { accountId } }),
 		isPending: mutation.isPending,
 		error: mutation.error,
 		reset: mutation.reset,

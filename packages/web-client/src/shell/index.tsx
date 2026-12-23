@@ -5,6 +5,7 @@ import { Fragment, StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { type AuthProvider, AuthProviderProvider } from "../auth/provider";
 import { InstallProvider } from "../components/install/InstallProvider";
+import { AppPage } from "../components/ui/ErrorBannerProvider";
 import { install as installConsoleErrorCatcher } from "../lib/console-errors";
 import { setFatalErrorTelemetry } from "../lib/fatal-error";
 import { OfflineChoicePrompt, OfflineProvider } from "../lib/OfflineProvider";
@@ -67,10 +68,9 @@ export const mountApp = ({
 
 	// The host offers offline mail; this browser opts in once.
 	const offlineChoice = offline && readOfflineChoice();
-	const offlineRuntime =
-		offline && offlineChoice === "yes"
-			? installOfflineRuntime(offline)
-			: undefined;
+	const offlineRuntime = installOfflineRuntime(
+		offlineChoice === "yes" ? offline : undefined,
+	);
 
 	onlineManager.setOnline(navigator.onLine);
 	const queryClient = createShellQueryClient(!!offlineRuntime);
@@ -135,9 +135,11 @@ export const mountApp = ({
 							<InstallProvider>
 								<Provider>
 									{offlineRuntime ? (
-										<OfflineProvider runtime={offlineRuntime} gate={Gate}>
-											{app}
-										</OfflineProvider>
+										<AppPage>
+											<OfflineProvider runtime={offlineRuntime} gate={Gate}>
+												{app}
+											</OfflineProvider>
+										</AppPage>
 									) : offline && !offlineChoice ? (
 										<Gate>
 											<SessionCheck />
@@ -150,7 +152,7 @@ export const mountApp = ({
 									) : (
 										<Gate>
 											{offline && !offlineRuntime && <SessionCheck />}
-											{app}
+											<AppPage>{app}</AppPage>
 										</Gate>
 									)}
 									{!import.meta.env.PROD &&

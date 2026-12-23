@@ -31,9 +31,8 @@ export interface MessageBodyViewProps {
 	category?: EmailRenderCategory;
 	/**
 	 * Whether external images are allowed to load. When false the sanitizer
-	 * swaps remote `<img src>` for a placeholder and stamps `data-blocked-src`;
-	 * `renderBlockedNotice` is then called with the count so the caller can
-	 * offer "load images".
+	 * swaps remote `<img src>` for a placeholder; `renderBlockedNotice` is then
+	 * called with the count so the caller can offer "load images".
 	 */
 	allowImages?: boolean;
 	/** Resolve `cid:` inline-image references to fetchable URLs. */
@@ -45,10 +44,14 @@ export interface MessageBodyViewProps {
 	/**
 	 * Render a notice above the body when external images were blocked. The
 	 * caller owns the "load once / always trust" affordances (they touch app
-	 * trust state), so this component only reports the count. Not called, or
-	 * called with `0`, when nothing was blocked.
+	 * trust state), so this component only reports the count and whether
+	 * allowing images would show any of them. Not called when nothing was
+	 * blocked.
 	 */
-	renderBlockedNotice?: (blockedImageCount: number) => ReactNode;
+	renderBlockedNotice?: (
+		blockedImageCount: number,
+		canLoadBlockedImages: boolean,
+	) => ReactNode;
 }
 
 const EmptyBody = () => (
@@ -170,13 +173,7 @@ export const MessageBodyView = ({
 		[sanitized?.hasAuthorBackground, sanitized?.hasAuthorSpacing],
 	);
 
-	const blockedImageCount = useMemo(() => {
-		if (!sanitizedHtml || allowImages) return 0;
-		return (
-			sanitized?.blockedExternalImageCount ??
-			(sanitizedHtml.match(/data-blocked-src/g) || []).length
-		);
-	}, [sanitizedHtml, allowImages, sanitized?.blockedExternalImageCount]);
+	const blockedImageCount = sanitized?.blockedExternalImageCount ?? 0;
 
 	if (!sanitizedHtml && !text) {
 		return (
@@ -191,8 +188,13 @@ export const MessageBodyView = ({
 			{/* The notice keeps the container's gutter: it is app chrome, not part
 			    of the email, and only `message-body-frame` below leaves the
 			    gutter. */}
-			{blockedImageCount > 0 && (
-				<div>{renderBlockedNotice?.(blockedImageCount)}</div>
+			{sanitized && blockedImageCount > 0 && (
+				<div>
+					{renderBlockedNotice?.(
+						blockedImageCount,
+						sanitized.canLoadBlockedImages,
+					)}
+				</div>
 			)}
 
 			{sanitizedHtml ? (

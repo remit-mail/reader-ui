@@ -64,7 +64,7 @@ export function CalendarSubscriptionStatus({
 			)}
 			<p className="text-dense text-muted-foreground">
 				{enabled
-					? "Events are read from the feed on a schedule and cannot be edited here."
+					? "Its events cannot be edited here."
 					: "Updates are paused. The events already here stay until you resume or remove the calendar."}
 			</p>
 			<Button

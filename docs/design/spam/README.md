@@ -36,8 +36,6 @@ Placeholder data only: a sender name, an example.com email, a subject line, and 
 | 26 | `spam-settings-signed-out.svg` | `Playground/Proposed/Spam settings` `SignedOut` | N1.8 |
 | 27 | `spam-label-list.svg` | `Playground/Proposed/Spam check again` `Selecting` | S9.3, S9.4 |
 | 28 | `spam-check-again-running.svg` | `Playground/Proposed/Spam check again` `Running` | S10.1 |
-| 29 | `spam-check-again-done.svg` | `Playground/Proposed/Spam check again` `Done` | S10.1, S10.2 |
-| 30 | `spam-check-again-partial-failure.svg` | `Playground/Proposed/Spam check again` `PartialFailure` | N1.4, N1.5 |
 | 31 | `spam-check-again-signed-out.svg` | `Playground/Proposed/Spam check again` `SignedOut` | N1.8 |
 | 32 | `spam-label-list-empty.svg` | `Playground/Proposed/Spam check again` `Empty` | S9.2 |
 | 33 | `spam-senders-never-in-spam.svg` | `Playground/Proposed/Spam senders` `NeverInSpam` | S5, S4.1 |
@@ -174,7 +172,7 @@ A new settings page, "Spam & phishing", at the path `/settings/spam` (N3.1). It 
 - Last 30 days: one total line, then a Spam chart and a Phishing chart from a new `SpamDailyChart` component in `packages/ui`, one bar per day, stacked moved and warned. Dots under the Spam chart mark the messages the reader marked Not spam that day (S8.1, S8.2). Each bar has a text alternative: "2026-11-13: 4 moved, 2 warned, 1 marked Not spam".
 - Latest flagged: the 10 latest warned or moved messages with sender, subject, date, label and action, and the top reason on a second line under the subject (S9.1). The reason is the rail's sentence (shared rule 8). A row opens the message under its label list, `/mail/label/<labelId>/<threadId>/<messageId>`. Review all in Spam and Open Phishing go to `/mail/label/<labelId>` (S9.2).
 - Thresholds: Warn from and Move to Spam from, the deployment default named under them, Save thresholds and Reset to default (S6.1, S6.2). The note under the buttons says the values apply to mail arriving from now on, and that Check again updates older mail (S6.4).
-- Per label: a segmented control per label, Warn only or Move to Spam (S7). A change saves at once and announces "Saved".
+- Per label: a segmented control per label, Warn only or Move to Spam (S7). A change saves at once.
 - Senders: Never in Spam and Reported, each with a one-line hint and Manage, which opens Senders & Rules on that group.
 - Focus: on entry the page heading takes focus, as other settings pages do. Tab runs through the section links, the two inputs, Save, Reset, the two segmented controls and the two Manage links. Enter in an input saves (N2.3).
 
@@ -182,7 +180,7 @@ A new settings page, "Spam & phishing", at the path `/settings/spam` (N3.1). It 
 
 - Enters: editing either threshold.
 - Shows: a line under the inputs, "With these values, Remit warns about N and moves M of the mail it checked in the last 30 days", next to the saved values' counts (S6.3). It recounts 400ms after the last keystroke.
-- Exits: Save stores both values and announces "Saved". Reset restores the default and saves it. Leaving the page drops the draft.
+- Exits: Save stores both values. Reset restores the default and saves it. Leaving the page drops the draft.
 - Focus: stays in the input being edited.
 - Error: a failed preview count shows "Couldn't count the last 30 days" in place of the line, and saving still works.
 
@@ -226,23 +224,19 @@ The Remit labels `Spam` and `Phishing` sit in the sidebar under Unified inbox, l
 - URL: the path only. The picks live in memory (R6).
 - Error: a failed Not spam or Delete uses the page banner, "Couldn't mark 3 messages as not spam", with Try again for the failed ids.
 
-Check again sits in the bulk action bar of every list, and in the message action menu (state 34). One new `packages/ui` component, `CheckAgainPanel`, draws states 28 to 31 in every list.
+Check again sits in the bulk action bar of every list, and in the message action menu (state 34). One new `packages/ui` component, `CheckAgainPanel`, draws state 28 in every list.
 
 ### 28. Running
 
 - Shows: a progress panel, "Checked 20 of 35", with a bar, the note that Remit sends ten at a time, and Stop. Each row shows its new verdict as a dashed tag as its batch lands: "Now: Spam 0.88", "Now: clean 0.12", "Unchanged 0.51" (S10.1).
-- Exits: the last batch lands (state 29), Stop ends the run after the batch in flight, a failure (state 30), or the session expires (state 31).
+- Exits: the last batch lands and the panel closes, Stop ends the run after the batch in flight, a failure (state 30), or the session expires (state 31).
 - Dismissal: Esc presses Stop. The panel has no close control while it runs.
 - Focus: moves to Stop. A polite live region reads the count.
 - URL: nothing. Closing the page ends the run, which lives in memory.
 
-### 29. Done
-
-"Checked 35 of 35", then a summary: "6 changed: 2 now reach Spam, 4 are no longer suspected. Nothing moved." Done closes the panel and keeps the tags until the list reloads. Messages that now reach Spam carry the state 4 banner when opened. Focus moves to Done. Esc and Done put focus back on the bulk action bar.
-
 ### 30. Partial failure
 
-The panel names each failed message by subject and cause (N1.4, N1.5). Rate-limited ones read "wait a minute". Ones past the daily cap read "wait until tomorrow". `NotFound` and `NotPermitted` name the cause, offer no retry, and link to report an issue. Try again for N sends only the retryable ids. The failed messages stay selected. Focus lands on Try again, or on Close when nothing is retryable.
+The panel closes and the page banner says how many messages failed. It names each one by subject and each cause once (N1.4, N1.5). Try again sends only the retryable ids, and is absent when nothing is retryable.
 
 ### 31. Signed out
 

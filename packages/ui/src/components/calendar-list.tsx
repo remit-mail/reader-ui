@@ -21,6 +21,8 @@ export interface CalendarListProps {
 	onToggleAccount?: (accountId: string, nextVisible: boolean) => void;
 	/** Grows every row to a thumb target. */
 	touch?: boolean;
+	/** The calendar to scroll into view as the list opens. */
+	reveal?: string;
 	/** Accounts folded shut on mount. The list owns the state from there. */
 	closedAccountIds?: string[];
 	className?: string;
@@ -67,6 +69,7 @@ export function CalendarList({
 	onToggle,
 	onToggleAccount,
 	touch,
+	reveal,
 	closedAccountIds,
 	className,
 }: CalendarListProps) {
@@ -122,6 +125,7 @@ export function CalendarList({
 									calendar={calendar}
 									checked={visible.has(calendar.id)}
 									touch={touch}
+									reveal={calendar.id === reveal}
 									onToggle={() => onToggle(calendar.id)}
 								/>
 							))}
@@ -132,22 +136,27 @@ export function CalendarList({
 	);
 }
 
+const scrollToRow = (row: HTMLElement | null) =>
+	row?.scrollIntoView({ block: "center" });
+
 function CalendarListRow({
 	calendar,
 	checked,
 	touch,
+	reveal,
 	onToggle,
 }: {
 	calendar: CalendarDescriptor;
 	checked: boolean;
 	touch?: boolean;
+	reveal: boolean;
 	onToggle: () => void;
 }) {
 	const id = useId();
 	const paused = calendar.sync === "paused";
 	const syncError = calendar.syncError ?? "";
 	return (
-		<div className="flex flex-col">
+		<div ref={reveal ? scrollToRow : undefined} className="flex flex-col">
 			<label
 				htmlFor={id}
 				className={cn(

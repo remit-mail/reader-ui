@@ -404,9 +404,8 @@ export const stepBlockedReason = (
 };
 
 /**
- * Where the run step lands. Three of these never reach a job: a filter saved
- * with nothing to back-apply, a back-apply whose request never started, and a
- * create that failed outright.
+ * Where the run step lands. Two of these never reach a job: a back-apply whose
+ * request never started, and a create that failed outright.
  *
  * `backApplyFailed` and `runStopped` are two different endings and must not be
  * confused. A back-apply that failed was run by the server, which reports how
@@ -422,7 +421,6 @@ export type RunState =
 	| "backApplyStartFailed"
 	| "backApplyRestartFailed"
 	| "statusUnknown"
-	| "filterSaved"
 	| "runStopped"
 	| "commitFailed";
 
@@ -445,8 +443,16 @@ export interface RunOutcome {
 	 * past it — no Junk folder appointed, no destination chosen. The ending states
 	 * this in place of the generic one and offers no retry, because the identical
 	 * commit fails identically (#522).
+	 *
+	 * On a saved rule's pass it is why ticked mail in other folders was not sent.
 	 */
 	failureReason?: string;
+	/**
+	 * How many messages past this pass may still match. The mail server takes a
+	 * match in passes, and counts what is left before the rule reads it, so fewer
+	 * may be left.
+	 */
+	remaining?: number;
 }
 
 export interface RunCopy {
@@ -454,7 +460,9 @@ export interface RunCopy {
 	screenTitle: string;
 	title: string;
 	detail: string;
-	tone: "progress" | "success" | "warning" | "danger";
+	/** What became of ticked mail that this run left out, in a paragraph of its own. */
+	leftAlone?: string;
+	tone: "progress" | "warning" | "danger";
 	/** The pass over existing mail is under way or finished, so it has a bar. */
 	showProgress: boolean;
 	/** Leaves the wizard. Never absent — there is always a way out. */
@@ -486,6 +494,7 @@ export const runCopy = ({
 	applied,
 	failed,
 	failureReason,
+	remaining = 0,
 }: RunOutcome): RunCopy => {
 	const { label, present, past } = verbCopy(verb);
 	const done = past.toLowerCase();
@@ -494,6 +503,17 @@ export const runCopy = ({
 		state === "saving" ||
 		state === "backApplyRunning" ||
 		state === "statusUnknown";
+	// A pass can fail as a whole, without naming a message it rejected.
+	const reached =
+		failed > 0
+			? `${applied} of ${matched} ${done} · the mail server rejected ${failed}`
+			: `${applied} ${done} before the run stopped`;
+	const more =
+		remaining > 0 ? ` Up to ${remaining.toLocaleString()} more may match.` : "";
+	const ruleStands = standing
+		? " The rule itself is saved and keeps working on new mail."
+		: "";
+	const retryFailed = failed > 0 ? `Retry ${failed}` : "Try again";
 	const shared = {
 		// A create that failed did not finish, so the header does not say it did.
 		screenTitle: inFlight || state === "commitFailed" ? label : "Done",
@@ -505,6 +525,10 @@ export const runCopy = ({
 			state === "statusUnknown" ||
 			state === "runStopped",
 		failureListLabel: `Not ${done}`,
+		leftAlone:
+			failureReason === undefined
+				? undefined
+				: `The mail you ticked in other folders was left alone. ${failureReason} Then tick that mail again to move it.`,
 	};
 
 	if (state === "saving") {
@@ -542,21 +566,23 @@ export const runCopy = ({
 			retryLabel: "Check again",
 		};
 	}
+	// A run that covered everything closes the wizard. This one left mail behind:
+	// mail that was not where the request expected it, mail in other folders, or
+	// what is past the end of the pass.
 	if (state === "backApplyComplete") {
-		// A delete leaves mail alone that was not where the request expected it.
-		const leftAlone = !standing && failed > 0;
 		return {
 			...shared,
-			title: standing ? "Rule saved and applied" : `${past} ${applied}`,
-			detail: standing
-				? `${applied} of ${matched} already in your mailbox ${done}. New mail follows the rule as it arrives.`
-				: `${
-						leftAlone
-							? `${applied} of ${matched} ${done}. Remit left the rest where they are.`
-							: `Every message the match reached was ${done}.`
-					} Your mail server is still catching up, so the list can lag behind.`,
-			tone: leftAlone ? "warning" : "success",
+			title: standing
+				? `Rule saved — ${applied < matched || shared.leftAlone ? "some mail stayed put" : "more mail may match"}`
+				: `${past} ${applied}`,
+			detail: `${
+				applied < matched
+					? `${applied} of ${matched} ${done}. Remit left the rest where they are.`
+					: `${applied} ${done}.`
+			}${more} Your mail server is still catching up, so the list can lag behind.`,
+			tone: "warning",
 			dismissLabel: "Done",
+			retryLabel: remaining > 0 ? "Continue" : undefined,
 		};
 	}
 	if (state === "backApplyFailed") {
@@ -565,40 +591,36 @@ export const runCopy = ({
 			title: standing
 				? "Rule saved — some mail stayed put"
 				: `Not everything was ${done}`,
-			detail: `${applied} of ${matched} ${done} · the mail server rejected ${failed}.${
-				standing
-					? " The rule itself is saved and keeps working on new mail."
-					: ""
-			}`,
+			detail: `${reached}.${more}${ruleStands}`,
 			tone: "warning",
 			dismissLabel: "Close",
-			retryLabel: `Retry ${failed}`,
+			retryLabel: retryFailed,
 		};
 	}
 	if (state === "runStopped") {
 		return {
 			...shared,
-			title: `Stopped after ${applied}`,
-			detail: `${applied} of ${matched} ${done}. The rest were not sent, apart from the ones already on their way when you stopped — those may still have gone through.`,
+			title: standing
+				? "Rule saved — some mail stayed put"
+				: `Stopped after ${applied}`,
+			detail: standing
+				? `${failed > 0 ? `${applied} of ${matched}` : applied} ${done}. The rest stayed where it was, apart from any mail already on its way when the run stopped.${more}${ruleStands}`
+				: `${applied} of ${matched} ${done}. The rest were not sent, apart from the ones already on their way when you stopped — those may still have gone through.`,
 			tone: "warning",
 			dismissLabel: "Close",
-			retryLabel: `Retry ${failed}`,
+			retryLabel: retryFailed,
 		};
 	}
 	if (state === "backApplyRestartFailed") {
 		return {
 			...shared,
 			title: standing
-				? "Rule saved — the retry didn't start"
-				: "The retry didn't start",
-			detail: `${applied} of ${matched} ${done} · the mail server rejected ${failed}, which are still where they were.${
-				standing
-					? " The rule itself is saved and keeps working on new mail."
-					: ""
-			} Check your connection and try again.`,
+				? "Rule saved — couldn't go on with the rest"
+				: "Couldn't go on with the rest",
+			detail: `${reached}${failed > 0 ? ", which are still where they were" : ""}.${more}${ruleStands} Check your connection and try again.`,
 			tone: "warning",
 			dismissLabel: "Close",
-			retryLabel: `Retry ${failed}`,
+			retryLabel: retryFailed,
 		};
 	}
 	if (state === "backApplyStartFailed") {
@@ -612,20 +634,11 @@ export const runCopy = ({
 			retryLabel: "Run it over existing mail",
 		};
 	}
-	if (state === "filterSaved") {
-		return {
-			...shared,
-			title: "Filter saved",
-			detail:
-				"There is no mail in your mailbox to apply it to yet. New mail follows it as it arrives. You can see it, and when it expires, under Settings › Filters.",
-			tone: "success",
-			dismissLabel: "Done",
-		};
-	}
 	// A stated reason is a failure the same commit cannot get past, so the way
 	// out of it is the sentence rather than a retry that fails identically.
 	return {
 		...shared,
+		leftAlone: undefined,
 		title: standing
 			? "Couldn't save the rule"
 			: `Couldn't start ${label.toLowerCase()}`,

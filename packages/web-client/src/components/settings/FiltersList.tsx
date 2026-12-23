@@ -1,6 +1,7 @@
 import type { RemitImapFilterResponse } from "@remit/api-http-client/types.gen.ts";
 import { Badge, Button, LabelChip, type LabelOption } from "@remit/ui";
 import { Trash } from "@remit/ui/icons";
+import { formatNumber } from "../../lib/format";
 import type { FilterRunStatus } from "../../lib/organize/filter-run";
 import {
 	disabledReasonCopy,
@@ -15,9 +16,17 @@ const runStatusLine = (status: FilterRunStatus): string | undefined => {
 		case "running":
 			return "Running over the inbox…";
 		case "done":
-			return status.matched === 0
-				? "Done. Nothing in the inbox matched."
-				: `Done. Filed ${status.applied} of ${status.matched} matching messages in the inbox.`;
+			return [
+				status.matched > 0
+					? `Done. Filed ${status.applied} of ${status.matched} matching messages in the inbox.`
+					: status.remaining > 0
+						? "Nothing has matched yet."
+						: "Done. Nothing in the inbox matched.",
+				status.remaining > 0 &&
+					`Up to ${formatNumber(status.remaining)} more may match. Run it again to go on.`,
+			]
+				.filter(Boolean)
+				.join(" ");
 		case "failed":
 			return undefined;
 	}
