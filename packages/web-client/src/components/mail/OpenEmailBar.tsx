@@ -28,7 +28,7 @@ type Email = RemitImapThreadMessageResponse;
 export interface EmailDrawer {
 	open: boolean;
 	shows: ReadingDrawer;
-	about?: string;
+	about?: Email;
 }
 
 interface OpenEmailBarProps {
@@ -96,8 +96,8 @@ export function OpenEmailBar({
 	const { toggleTrusted } = useToggleTrusted({ messageId: about.messageId });
 
 	const close = () => onDrawerChange({ ...drawer, open: false });
-	const show = (shows: ReadingDrawer, id: string) =>
-		onDrawerChange({ open: true, shows, about: id });
+	const show = (shows: ReadingDrawer, about: Email) =>
+		onDrawerChange({ open: true, shows, about });
 	const closeAnd = (act: () => void) => () => {
 		close();
 		act();
@@ -128,7 +128,7 @@ export function OpenEmailBar({
 			}
 			drawer={drawer.shows}
 			open={drawer.open}
-			onOpen={(shows) => show(shows, email.messageId)}
+			onOpen={(shows) => show(shows, email)}
 			onClose={close}
 			move={
 				own.accountId && (
@@ -160,7 +160,7 @@ export function OpenEmailBar({
 					: {
 							onReply: closeAnd(() => onReply("reply", about.messageId)),
 							onArchive: own.archiveOff ? undefined : closeAnd(own.archive),
-							onMove: () => show("move", about.messageId),
+							onMove: () => show("move", about),
 							onTrash: closeAnd(own.trash),
 							inTrash: own.inTrash,
 						}),
@@ -174,8 +174,7 @@ export function OpenEmailBar({
 					own.toggleRead();
 					if (about.isRead) onBack();
 				}),
-				onLabel:
-					labels.length > 0 ? () => show("label", about.messageId) : undefined,
+				onLabel: labels.length > 0 ? () => show("label", about) : undefined,
 				inSpam: own.inSpam,
 				onToggleSpam: closeAnd(own.toggleSpam),
 				onDetails: isBarsOwn && onDetails ? closeAnd(onDetails) : undefined,

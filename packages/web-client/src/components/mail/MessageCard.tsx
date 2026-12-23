@@ -121,7 +121,7 @@ interface MessageCardProps {
 	mobile?: boolean;
 	/**
 	 * Mobile only: opens the bar's drawer for this message. Left out for an email
-	 * that is alone in its conversation, which the bar acts on and which stays open.
+	 * that is alone in its conversation, and while the bar isn't there.
 	 */
 	onMore?: () => void;
 }
@@ -239,7 +239,7 @@ const ExpandedCard = ({
 		<ExpandedMessage
 			message={message}
 			isFocused={mobile ? false : isFocused}
-			onHeaderClick={mobile && !onMore ? undefined : onToggle}
+			onHeaderClick={onToggle}
 			senderBadge={isTrusted && !isBlocked ? <TrustedSenderBadge /> : undefined}
 			trailing={
 				<span data-testid="message-date" className="text-xs text-faint">
