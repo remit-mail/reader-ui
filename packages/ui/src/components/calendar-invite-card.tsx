@@ -11,7 +11,6 @@ import {
 } from "../icons.js";
 import { calendarColorClasses } from "../lib/calendar-color.js";
 import { cn } from "../lib/cn.js";
-import { RsvpBadge } from "./attendee-row.js";
 import { CalendarClashStrip } from "./calendar-clash-strip.js";
 import { CalendarParseBadge } from "./calendar-parse-badge.js";
 import type {
@@ -21,6 +20,7 @@ import type {
 	RsvpState,
 } from "./calendar-types.js";
 import { FailureAlert } from "./failure-alert.js";
+import { RsvpBadge } from "./rsvp-badge.js";
 import { Button } from "./ui/button.js";
 
 /**

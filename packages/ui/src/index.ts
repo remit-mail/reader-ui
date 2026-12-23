@@ -1,74 +1,36 @@
 export {
 	CATEGORY_PRESENTATION,
-	type CategoryPresentation,
-	categoryChips,
 	categoryLabels,
-	categoryVariant,
-	getCategoryLabel,
 	isThreadCategory,
 	type ThreadCategory,
 } from "./category-presentation.js";
-export {
-	AccountMenu,
-	type AccountMenuProps,
-	type AccountMenuSection,
-} from "./components/account-menu.js";
+export { AccountMenu } from "./components/account-menu.js";
 export {
 	ACCOUNT_SERVICE_EMPTY_MESSAGE,
 	ACCOUNT_SERVICE_ROWS,
 	type AccountService,
 	AccountServiceChoice,
-	type AccountServiceChoiceProps,
-	type AccountServiceRow,
 } from "./components/account-service-choice.js";
-export {
-	ACCOUNT_NO_SERVICE_TOGGLES_MESSAGE,
-	ACCOUNT_SERVICE_OFF_LABEL,
-	ACCOUNT_SERVICE_OFF_MESSAGE,
-	AccountServiceOffBadge,
-	type AccountServiceOffBadgeProps,
-	AccountServiceOffNotice,
-	type AccountServiceOffNoticeProps,
-} from "./components/account-service-status.js";
 export {
 	type AccountServiceIntent,
 	AccountServiceToggles,
-	type AccountServiceTogglesProps,
 } from "./components/account-service-toggles.js";
-export {
-	AddressDisplay,
-	type AddressDisplayProps,
-	AddressList,
-	type AddressListProps,
-	type EnvelopeAddress,
-} from "./components/address-display.js";
-export { AddressTag, type AddressTagProps } from "./components/address-tag.js";
-export {
-	AppPasswordHint,
-	type AppPasswordHintProps,
-} from "./components/app-password-hint.js";
+export { AddressList } from "./components/address-display.js";
+export { AppPasswordHint } from "./components/app-password-hint.js";
 export {
 	type AppId,
 	AppShell,
-	type AppShellProps,
 	AppSidebar,
-	type AppSidebarProps,
-	type AppSwitcherProps,
 	type AppSwitchItem,
 	SidebarItem,
-	type SidebarItemProps,
 	useSidebarCollapsed,
 } from "./components/app-shell.js";
 export type {
 	Density,
 	MessageListKeyboard,
-	MessageListSelection,
 	NavAccount,
-	NavAccountStatus,
 	NavLabel,
 	NavLinkComponent,
-	NavLinkRenderProps,
-	NavMailbox,
 	NavMailboxNote,
 	NavMailboxRole,
 	ThreadData,
@@ -82,339 +44,154 @@ export {
 	type AttachmentItem,
 	type AttachmentKind,
 	AttachmentList,
-	type AttachmentListProps,
 } from "./components/attachment-list.js";
-export {
-	AttendeeList,
-	type AttendeeListProps,
-	AttendeeRow,
-	type AttendeeRowProps,
-	RsvpBadge,
-	type RsvpBadgeProps,
-} from "./components/attendee-row.js";
-export { AuthCard, type AuthCardProps } from "./components/auth-card.js";
-export {
-	AuthFooter,
-	type AuthFooterProps,
-	COGNITO_FOOTER_NOTE,
-} from "./components/auth-footer.js";
-export { AuthHero, type AuthHeroProps } from "./components/auth-hero.js";
-export {
-	AutoMovedBadge,
-	type AutoMovedBadgeProps,
-} from "./components/auto-moved-badge.js";
-export {
-	BlockedReason,
-	type BlockedReasonProps,
-} from "./components/blocked-reason.js";
-export { ButtonLink, type ButtonLinkProps } from "./components/button-link.js";
-export {
-	CalendarClashStrip,
-	type CalendarClashStripProps,
-} from "./components/calendar-clash-strip.js";
-export {
-	CalendarEventChip,
-	type CalendarEventChipProps,
-} from "./components/calendar-event-chip.js";
-export {
-	CalendarEventChipContent,
-	type CalendarEventChipContentProps,
-} from "./components/calendar-event-chip-content.js";
+export { AuthCard } from "./components/auth-card.js";
+export { AuthFooter, COGNITO_FOOTER_NOTE } from "./components/auth-footer.js";
+export { AuthHero } from "./components/auth-hero.js";
+export { AutoMovedBadge } from "./components/auto-moved-badge.js";
+export { ButtonLink } from "./components/button-link.js";
+export { CalendarClashStrip } from "./components/calendar-clash-strip.js";
 export {
 	CalendarEventGone,
 	CalendarEventPopupCard,
-	type CalendarEventPopupCardProps,
 	type CalendarFailure,
 	CalendarFailureBlock,
 } from "./components/calendar-event-popup.js";
-export {
-	CalendarEventSidebar,
-	type CalendarEventSidebarProps,
-} from "./components/calendar-event-sidebar.js";
+export { CalendarEventSidebar } from "./components/calendar-event-sidebar.js";
 export {
 	type CalendarAnswer,
 	CalendarEventGuests,
-	type CalendarGuestCounts,
-	CalendarGuestsField,
-	type CalendarGuestsFieldProps,
 	CalendarInvitationsNotSent,
-	type CalendarInvitationsNotSentProps,
 	CalendarReplyRow,
-	type CalendarReplyRowProps,
 	type CalendarSender,
 	CalendarSenderField,
 	type GuestSuggestion,
 } from "./components/calendar-guests.js";
-export {
-	CalendarInviteCard,
-	type CalendarInviteCardProps,
-} from "./components/calendar-invite-card.js";
-export {
-	CalendarList,
-	type CalendarListProps,
-} from "./components/calendar-list.js";
-export {
-	CalendarParseBadge,
-	type CalendarParseBadgeProps,
-	calendarParseLabel,
-	calendarParseNote,
-} from "./components/calendar-parse-badge.js";
-export {
-	CalendarPopover,
-	type CalendarPopoverProps,
-} from "./components/calendar-popover.js";
+export { CalendarList } from "./components/calendar-list.js";
+export { CalendarPopover } from "./components/calendar-popover.js";
 export {
 	CalendarQuickCreateCard,
-	type CalendarQuickCreateCardProps,
-	type QuickCreateFields,
 	type QuickCreateMode,
 	type QuickTaskFields,
 } from "./components/calendar-quick-create.js";
-export {
-	CalendarSheet,
-	type CalendarSheetProps,
-} from "./components/calendar-sheet.js";
-export {
-	CalendarSidePane,
-	type CalendarSidePaneProps,
-} from "./components/calendar-side-pane.js";
-export {
-	CalendarSlotOffers,
-	type CalendarSlotOffersProps,
-} from "./components/calendar-slot-offers.js";
-export {
-	CalendarSuggestionList,
-	type CalendarSuggestionListItem,
-	type CalendarSuggestionListProps,
-} from "./components/calendar-suggestion-list.js";
+export { CalendarSheet } from "./components/calendar-sheet.js";
+export { CalendarSidePane } from "./components/calendar-side-pane.js";
+export { CalendarSuggestionList } from "./components/calendar-suggestion-list.js";
 export {
 	type CalendarTaskFields,
 	CalendarTaskPopupCard,
-	type CalendarTaskPopupCardProps,
 } from "./components/calendar-task-popup.js";
-export {
-	type CalendarAttendee,
-	type CalendarClash,
-	type CalendarColorId,
-	type CalendarDescriptor,
-	type CalendarEventData,
-	type CalendarInvite,
-	type CalendarInviteState,
-	type CalendarParseMethod,
-	type CalendarProposal,
-	type CalendarSlotPick,
-	type CalendarTaskData,
-	type CalendarViewId,
-	calendarColorIds,
-	type EventDraft,
-	type EventSuggestion,
-	type RecurrenceScope,
-	type RsvpState,
-	type ZoneCertainty,
-	type ZoneOption,
-	type ZoneOptions,
+export type {
+	CalendarAttendee,
+	CalendarClash,
+	CalendarColorId,
+	CalendarDescriptor,
+	CalendarEventData,
+	CalendarInvite,
+	CalendarInviteState,
+	CalendarSlotPick,
+	CalendarTaskData,
+	CalendarViewId,
+	EventDraft,
+	EventSuggestion,
+	RecurrenceScope,
+	RsvpState,
+	ZoneCertainty,
 } from "./components/calendar-types.js";
 export {
 	CalendarView,
 	CalendarViewContent,
-	type CalendarViewProps,
 	CalendarViewToolbar,
-	type CalendarViewToolbarProps,
 	useCalendarChip,
 } from "./components/calendar-view.js";
-export {
-	type CheckAgainOutcome,
-	CheckAgainPanel,
-	type CheckAgainPanelProps,
-	CheckAgainResultTag,
-} from "./components/check-again-panel.js";
+export { CheckAgainPanel } from "./components/check-again-panel.js";
 export {
 	ComposeActionBar,
-	type ComposeActionBarProps,
 	type ComposeSaveState,
 	type ComposeSendState,
 } from "./components/compose-action-bar.js";
 export {
 	type AddressEntry,
-	type ComposeAddressCommit,
 	ComposeAddressField,
 	type ComposeAddressFieldHandle,
-	type ComposeAddressFieldProps,
 	type ParsedAddressInput,
 } from "./components/compose-address-field.js";
 export {
 	ComposeQuoteMissingAlert,
 	type ComposeQuoteMode,
 	ComposeSmtpAlert,
-	type ComposeSmtpAlertProps,
 	composeQuoteMissingMessage,
 	NO_QUOTABLE_BODY_FORWARD_MESSAGE,
-	NO_QUOTABLE_BODY_REPLY_MESSAGE,
 	SMTP_MISSING_MESSAGE,
 } from "./components/compose-alerts.js";
 export {
 	type ComposeAttachmentItem,
 	type ComposeAttachmentState,
 	ComposeAttachments,
-	type ComposeAttachmentsProps,
 } from "./components/compose-attachments.js";
 export {
 	ComposeFormShell,
-	type ComposeFormShellProps,
 	type ComposeShellLayout,
 } from "./components/compose-form-shell.js";
 export {
 	ComposeHeader,
-	type ComposeHeaderProps,
 	composeHeaderSummary,
 } from "./components/compose-header.js";
-export {
-	ComposeLanguageSetting,
-	type ComposeLanguageSettingProps,
-} from "./components/compose-language-setting.js";
-export {
-	ComposeSubjectField,
-	type ComposeSubjectFieldProps,
-} from "./components/compose-subject-field.js";
-export {
-	ConfirmPrompt,
-	type ConfirmPromptProps,
-} from "./components/confirm-prompt.js";
-export { DrawerRow, type DrawerRowProps } from "./components/drawer-row.js";
-export type {
-	AuthorDeclarations,
-	EmailFrameVariant,
-} from "./components/email-frame-css.js";
-export {
-	EventEditor,
-	type EventEditorLayout,
-	type EventEditorProps,
-	endsBeforeStart,
-	withAllDay,
-	withStartDate,
-} from "./components/event-editor.js";
-export {
-	EventEditorPane,
-	type EventEditorPaneProps,
-} from "./components/event-editor-pane.js";
-export {
-	EventSuggestionCard,
-	type EventSuggestionCardProps,
-	settleZone,
-	ZONE_UNSETTLED_REASON,
-	type ZoneSettlement,
-} from "./components/event-suggestion-card.js";
-export {
-	FailureAlert,
-	type FailureAlertProps,
-} from "./components/failure-alert.js";
-export {
-	AddChipButton,
-	type AddChipButtonProps,
-	ClauseChip,
-	type ClauseChipProps,
-	type ClauseDraft,
-	ClauseEditor,
-	type ClauseEditorProps,
-} from "./components/filter-clause-chip.js";
-export {
-	FilterPreviewCount,
-	type FilterPreviewCountProps,
-} from "./components/filter-preview-count.js";
+export { ComposeLanguageSetting } from "./components/compose-language-setting.js";
+export { ComposeSubjectField } from "./components/compose-subject-field.js";
+export { ConfirmPrompt } from "./components/confirm-prompt.js";
+export { DrawerRow } from "./components/drawer-row.js";
+export { withAllDay, withStartDate } from "./components/event-editor.js";
+export { EventEditorPane } from "./components/event-editor-pane.js";
+export { EventSuggestionCard } from "./components/event-suggestion-card.js";
+export { FailureAlert, SeverityAlert } from "./components/failure-alert.js";
+export type { ClauseDraft } from "./components/filter-clause-chip.js";
 export {
 	type ClauseField,
-	clauseFieldHint,
-	clauseFieldLabel,
-	clauseFieldOrder,
-	commitBlockedReason,
-	commitLabel,
-	demoClauseSuggestions,
-	demoFolders,
-	demoLabels,
-	demoRule,
-	demoSenderFallbackRule,
-	demoSubjectPrefillRule,
-	demoVocabularyRule,
 	type FilterRule,
-	hasMatcher,
 	type LabelOption,
 	type MatchOperator,
-	matchesBodyText,
-	matchJoinWord,
-	matchOperatorLabel,
-	PROPERTIES_MATCH_HINT,
 	type PreviewCount,
 	previewCountSummary,
-	previewSettledReason,
 	type RuleClause,
 	type RuleScope,
-	ruleBlockedCopy,
-	scopeLabel,
 	UNCOUNTABLE_PREDICATE_REASON,
-	unreadableBodyClauses,
 } from "./components/filter-rule.js";
 export {
 	type ClauseEditState,
 	FilterRuleEditor,
-	type FilterRuleEditorProps,
 } from "./components/filter-rule-editor.js";
 export {
 	FilterPanelProvider,
 	FilterSheet,
-	type FilterSheetCategory,
-	type FilterSheetFilter,
 	type FilterSheetProps,
 	FilterSummary,
 	FilterToggle,
 } from "./components/filter-sheet.js";
 export {
-	FolderManageActions,
-	type FolderManageActionsProps,
-} from "./components/folder-manage-actions.js";
-export {
 	FolderManager,
-	type FolderManagerLabels,
-	type FolderManagerProps,
 	type ManagedFolder,
 } from "./components/folder-manager.js";
-export {
-	FolderRenamePanel,
-	type FolderRenamePanelProps,
-} from "./components/folder-rename-panel.js";
+export { FolderRenamePanel } from "./components/folder-rename-panel.js";
 export {
 	canonicalRoleLabel,
 	type FolderRole,
-	isVirtualFolderRole,
 	provenanceFolderLabel,
 	type ResultFolder,
-	roleIcon,
 } from "./components/folder-role.js";
-export {
-	FolderRow,
-	type FolderRowProps,
-} from "./components/folder-row.js";
 export {
 	type FolderTreeNode,
 	FolderTreePicker,
-	type FolderTreePickerLabels,
-	type FolderTreePickerProps,
-	type FolderTreeRow,
 } from "./components/folder-tree-picker.js";
-export {
-	type CalendarDayEntry,
-	type CalendarInviteIntel,
-	type CalendarProseIntel,
-	type CalendarSuggestionIntel,
-	IntelligenceCalendar,
-	type IntelligenceCalendarActions,
-	type IntelligenceCalendarData,
-	type IntelligenceCalendarProps,
+export type {
+	CalendarDayEntry,
+	CalendarSuggestionIntel,
+	IntelligenceCalendarActions,
 } from "./components/intelligence-calendar.js";
 export {
 	type IntelligenceCalendarSurface,
 	type IntelligenceData,
 	IntelligencePanel,
-	type IntelligencePanelProps,
 	type IntelligenceQuickActions,
 	type IntelligenceTabId,
 	type SenderFlagsIntel,
@@ -423,44 +200,18 @@ export {
 	type SpamQuickAction,
 } from "./components/intelligence-panel.js";
 export type { PlacementIntel } from "./components/intelligence-placement.js";
-export { IntelligenceSection } from "./components/intelligence-section.js";
-export {
-	IntelligenceToggle,
-	type IntelligenceToggleProps,
-} from "./components/intelligence-toggle.js";
-export {
-	IsolatedEmailFrame,
-	type IsolatedEmailFrameProps,
-	measureContentAxis,
-} from "./components/isolated-email-frame.js";
+export { IntelligenceToggle } from "./components/intelligence-toggle.js";
 export { KeptResults, SearchingStatus } from "./components/kept-results.js";
-export {
-	KeyboardHintBar,
-	type KeyboardHintBarProps,
-} from "./components/keyboard-hint-bar.js";
-export {
-	KeyboardShortcutsPanel,
-	type KeyboardShortcutsPanelProps,
-} from "./components/keyboard-shortcuts-panel.js";
-export {
-	LabelChip,
-	type LabelChipData,
-	type LabelChipProps,
-} from "./components/label-chip.js";
+export { KeyboardShortcutsPanel } from "./components/keyboard-shortcuts-panel.js";
+export { LabelChip } from "./components/label-chip.js";
 export {
 	ListResultHeader,
-	type ListResultHeaderProps,
 	type ResultCount,
 } from "./components/list-result-header.js";
-export {
-	ListSyncing,
-	type ListSyncingProps,
-	type ListSyncProgress,
-} from "./components/list-syncing.js";
+export { ListSyncing } from "./components/list-syncing.js";
 export {
 	type MailAction,
 	MailActionToolbar,
-	type MailActionToolbarProps,
 } from "./components/mail-action-toolbar.js";
 export {
 	MailRowSwipes,
@@ -468,221 +219,101 @@ export {
 } from "./components/mail-row-swipes.js";
 export {
 	type EmailRenderCategory,
-	MessageBodyRegion,
 	MessageBodyView,
-	type MessageBodyViewProps,
 } from "./components/message-body-view.js";
 export { MessageListPane } from "./components/message-list-pane.js";
 export {
 	type FilterReach,
-	type ListState,
 	MessageListEmpty,
-	type MessageListEmptyProps,
-	MessageListError,
 	type MessageListFilter,
 	MessageListLoading,
 	MessageListLoadingMore,
 } from "./components/message-list-state.js";
-export {
-	MessageReportPanel,
-	type MessageReportPanelProps,
-} from "./components/message-report-panel.js";
+export { MessageReportPanel } from "./components/message-report-panel.js";
 export {
 	ComfortableRow,
 	ComfortableRowBody,
-	ComfortableRowLeading,
 	ComfortableRowTextContent,
-	CompactRow,
 	CompactRowBody,
 	comfortableRowClass,
 	compactRowClass,
-	type RowSelection,
 	type RowToggleEvent,
 } from "./components/message-row.js";
 export {
-	MessageSettlementBadge,
-	type MessageSettlementBadgeProps,
 	MessageSettlementNotice,
-	type MessageSettlementNoticeProps,
 	messageSettlementCopy,
-	type RowSettlement,
 } from "./components/message-settlement.js";
 export {
 	MobileReadingPane,
-	type MobileReadingPaneProps,
 	type NeighbourMail,
 } from "./components/mobile-reading-pane.js";
-export {
-	MobileSearchView,
-	type MobileSearchViewProps,
-} from "./components/mobile-search-view.js";
-export {
-	type MoveDestination,
-	MoveDrawer,
-	type MoveDrawerProps,
-} from "./components/move-drawer.js";
-export {
-	NavSidebar,
-	type NavSidebarProps,
-} from "./components/nav-sidebar.js";
-export {
-	NewFolderAction,
-	type NewFolderActionProps,
-	type NewFolderProminence,
-} from "./components/new-folder-action.js";
-export {
-	NewFolderForm,
-	type NewFolderFormLabels,
-	type NewFolderFormProps,
-} from "./components/new-folder-form.js";
+export { MobileSearchView } from "./components/mobile-search-view.js";
+export { MoveDrawer } from "./components/move-drawer.js";
+export { NavSidebar } from "./components/nav-sidebar.js";
 export { NoThreadSelected } from "./components/no-thread-selected.js";
-export { OutboxRow, type OutboxRowProps } from "./components/outbox-row.js";
-export {
-	type OutboxStatus,
-	OutboxStatusBadge,
-	type OutboxStatusBadgeProps,
-	outboxStatusConfig,
-} from "./components/outbox-status-badge.js";
-export {
-	OverflowMenu,
-	type OverflowMenuItem,
-	type OverflowMenuProps,
-} from "./components/overflow-menu.js";
+export { OutboxRow } from "./components/outbox-row.js";
+export type { OutboxStatus } from "./components/outbox-status-badge.js";
+export { OverflowMenu } from "./components/overflow-menu.js";
 export {
 	PageBanner,
 	type PageBannerAction,
 	type PageBannerEntry,
-	type PageBannerProps,
 	type PageBannerSeverity,
 } from "./components/page-banner.js";
 export {
 	PhoneBar,
 	type PhoneBarDrawer,
-	type PhoneBarProps,
 } from "./components/phone-bar.js";
-export {
-	PhoneDrawer,
-	type PhoneDrawerProps,
-} from "./components/phone-drawer.js";
-export {
-	QuarantineEntryRow,
-	type QuarantineEntryRowProps,
-} from "./components/quarantine-entry-row.js";
+export { PhoneDrawer } from "./components/phone-drawer.js";
 export { quarantineDemoEntries } from "./components/quarantine-fixtures.js";
 export {
 	formatQuarantineReport,
 	QUARANTINE_REPORT_DISCLAIMER,
 	type QuarantineEntry,
-	type QuarantineFailureCode,
-	type QuarantineFailureStage,
-	type QuarantineMimeNode,
 	type QuarantineReportSections,
 	quarantineIssueTitle,
 	quarantineReportSections,
-	quarantineSummary,
 } from "./components/quarantine-report.js";
-export {
-	QuarantineSection,
-	type QuarantineSectionProps,
-} from "./components/quarantine-section.js";
-export {
-	QuotedText,
-	type QuotedTextProps,
-} from "./components/quoted-text.js";
-export {
-	ReadingBar,
-	type ReadingBarProps,
-	type ReadingDrawer,
-} from "./components/reading-bar.js";
+export { QuarantineSection } from "./components/quarantine-section.js";
+export { QuotedText } from "./components/quoted-text.js";
+export { ReadingBar, type ReadingDrawer } from "./components/reading-bar.js";
 export {
 	CollapsedMessage,
 	ExpandedMessage,
 	ReadingPane,
 } from "./components/reading-pane.js";
-export {
-	RecurrenceScopePrompt,
-	type RecurrenceScopePromptProps,
-} from "./components/recurrence-scope-prompt.js";
+export { RecurrenceScopePrompt } from "./components/recurrence-scope-prompt.js";
 export {
 	RefreshButton,
-	type RefreshButtonProps,
 	type RefreshControlState,
 } from "./components/refresh-button.js";
-export {
-	RescueBanner,
-	type RescueBannerProps,
-} from "./components/rescue-banner.js";
-export {
-	type RescueCandidate,
-	RescueCandidateRow,
-	type RescueCandidateRowProps,
-} from "./components/rescue-candidate-row.js";
-export {
-	RescueFromSpamFlow,
-	type RescueFromSpamFlowProps,
-	rescueMoveConsequence,
-} from "./components/rescue-from-spam-flow.js";
-export {
-	type GroupSelectionState,
-	groupRescueCandidatesBySender,
-	type RescueSenderGroup,
-	RescueSenderGroupRow,
-	type RescueSenderGroupRowProps,
-	senderGroupSelectionState,
-} from "./components/rescue-sender-group.js";
+export { RescueBanner } from "./components/rescue-banner.js";
+export type { RescueCandidate } from "./components/rescue-candidate-row.js";
+export { RescueFromSpamFlow } from "./components/rescue-from-spam-flow.js";
 export { Badge, type BadgeProps } from "./components/reui/badge.js";
+export type { RichTextValue } from "./components/rich-text-value.js";
 export {
-	EMPTY_RICH_TEXT,
-	type RichTextValue,
-} from "./components/rich-text-value.js";
-export {
-	APPOINTABLE_ROLES,
 	type CandidateFolder,
 	FolderRolesHelp,
 	type RoleAppointment,
 	RoleAppointmentList,
-	type RoleAppointmentListProps,
-	type RoleAppointmentSource,
 } from "./components/role-appointment-list.js";
 export {
 	type PromptAction,
 	type PromptPhase,
 	type PromptReason,
 	RoleAppointmentPrompt,
-	type RoleAppointmentPromptCopy,
-	type RoleAppointmentPromptProps,
-	roleAppointmentPromptCopy,
 } from "./components/role-appointment-prompt.js";
-export {
-	type RowAction,
-	RowActions,
-	type RowActionsProps,
-	type RowDestructiveAction,
-} from "./components/row-actions.js";
-export { SearchBar, type SearchBarProps } from "./components/search-bar.js";
+export { type RowAction, RowActions } from "./components/row-actions.js";
+export { SearchBar } from "./components/search-bar.js";
 export {
 	type SearchCaretRequest,
 	type SearchChip,
 	SearchChipInput,
-	type SearchChipInputProps,
 	type SearchFieldSuggest,
 } from "./components/search-chip-input.js";
-export {
-	droppedFacetsCopy,
-	hasConversionNotice,
-	makeFilterBlockedCopy,
-	type SearchConversionNotice,
-	scopedOutCopy,
-} from "./components/search-conversion.js";
-export {
-	type SearchConversionNoticeProps,
-	SearchConversionNoticeView,
-} from "./components/search-conversion-notice.js";
-export {
-	type SearchResult,
-	SearchResultRow,
-	type SearchResultRowProps,
-} from "./components/search-result-row.js";
+export { makeFilterBlockedCopy } from "./components/search-conversion.js";
+export type { SearchResult } from "./components/search-result-row.js";
 export {
 	MakeFilterAction,
 	type MakeFilterActionProps,
@@ -690,101 +321,31 @@ export {
 	type SearchFailure,
 	type SearchResultSection,
 	SearchResults,
-	type SearchResultsProps,
 	type SearchScope,
 } from "./components/search-results.js";
+export { SelectionTopBar } from "./components/selection-top-bar.js";
 export {
-	SearchChipRow,
-	type SearchChipRowProps,
-	type SearchChipTone,
-	SearchTokenChip,
-	type SearchTokenChipProps,
-	SearchTokenChips,
-	type SearchTokenChipsProps,
-} from "./components/search-token-chip.js";
-export {
-	SelectionTopBar,
-	type SelectionTopBarNotice,
-	type SelectionTopBarNoticeAction,
-	type SelectionTopBarProps,
-	type SelectionTopBarSelectAll,
-} from "./components/selection-top-bar.js";
-export {
-	FolderStepBody,
-	type FolderStepProps,
-	FooterNav,
-	type FooterNavProps,
-	MatchStepBody,
-	type MatchStepProps,
-	NameStepBody,
-	type NameStepProps,
-	PropertiesStepBody,
-	type PropertiesStepProps,
-	ReviewStepBody,
-	type ReviewStepProps,
-	RuleStepBody,
-	type RuleStepProps,
-	RunFooter,
-	RunStepBody,
-	type RunStepProps,
-	SelectionSample,
-	type SelectionSampleProps,
 	SelectionWizard,
-	type SelectionWizardProps,
 	type WizardMessage,
 } from "./components/selection-wizard.js";
-export {
-	demoLogsCommand,
-	demoRelease,
-	demoRunId,
-	formatRelativeCheck,
-	formatReleaseDate,
-	type ReleaseInfo,
-	type SelfUpdateState,
-	type SelfUpdateStatus,
-	type UpdatePhase,
-	type UpdateRunId,
-	updatePhaseLabel,
-	updateWaitNote,
+export type {
+	ReleaseInfo,
+	SelfUpdateState,
+	UpdatePhase,
 } from "./components/self-update.js";
-export {
-	SelfUpdateConsent,
-	type SelfUpdateConsentProps,
-} from "./components/self-update-consent.js";
+export { SelfUpdateConsent } from "./components/self-update-consent.js";
 export {
 	SelfUpdateProgressOverlay,
-	type SelfUpdateProgressOverlayProps,
 	SelfUpdateUnreachableScreen,
-	type SelfUpdateUnreachableScreenProps,
 } from "./components/self-update-progress-overlay.js";
-export {
-	SelfUpdateSection,
-	type SelfUpdateSectionProps,
-} from "./components/self-update-section.js";
-export {
-	SenderAvatar,
-	type SenderAvatarProps,
-} from "./components/sender-avatar.js";
-export {
-	type SenderGroupOption,
-	SenderGroupSwitch,
-	type SenderGroupSwitchProps,
-} from "./components/sender-group-switch.js";
-export {
-	type SenderTrust,
-	SenderTrustIndicator,
-	type SenderTrustIndicatorProps,
-	type SenderTrustVariant,
-	selectSenderTrustVariant,
-} from "./components/sender-trust-indicator.js";
+export { SelfUpdateSection } from "./components/self-update-section.js";
+export { SenderAvatar } from "./components/sender-avatar.js";
+export { SenderGroupSwitch } from "./components/sender-group-switch.js";
 export { ServerSecuritySelect } from "./components/server-security-select.js";
 export {
 	AccountHealthCard,
-	type AccountHealthCardProps,
 	SenderFlagRow,
-	type SenderFlagRowProps,
 	SettingsLayout,
-	type SettingsLayoutProps,
 	type SettingsNavItem,
 } from "./components/settings-screen.js";
 export {
@@ -794,49 +355,24 @@ export {
 } from "./components/shell/TabBar.js";
 export { ThreeColumn } from "./components/shell/ThreeColumn.js";
 export { Wizard, type WizardStep } from "./components/shell/Wizard.js";
-export { SidePanel, type SidePanelProps } from "./components/side-panel.js";
+export { SidePanel } from "./components/side-panel.js";
 export {
-	BASIC_CHECKS_ONLY,
 	CHECK_AGAIN_FAILURE_SENTENCES,
-	CHECK_FAILED_HEADLINE,
-	filterScreenSentence,
 	formatSpamScore,
-	isModelReason,
-	MODEL_SKIP_CAUSES,
-	modelSaid,
-	modelSkipCause,
-	spamReasonSentence,
-	spamScoreSentence,
-	topSpamReason,
 	topSpamReasonSentence,
-	UNKNOWN_REASON_SENTENCE,
 } from "./components/spam-copy.js";
 export {
 	SpamChartKey,
 	SpamDailyChart,
-	type SpamDailyChartProps,
 	type SpamDay,
-	spamDayDescription,
 } from "./components/spam-daily-chart.js";
+export { SpamResultsOffer } from "./components/spam-results-offer.js";
 export {
-	SpamResultsOffer,
-	type SpamResultsOfferProps,
-} from "./components/spam-results-offer.js";
-export {
-	SpamRowMarker,
-	type SpamRowMarkerProps,
-} from "./components/spam-row-marker.js";
-export {
-	SPAM_CHECK_HEADING_ID,
-	type SpamVerdictLinkComponent,
 	type SpamVerdictLinkProps,
-	type SpamVerdictLinkTarget,
 	SpamVerdictPanel,
-	type SpamVerdictPanelProps,
 } from "./components/spam-verdict-panel.js";
 export {
 	SpamWarningBanner,
-	type SpamWarningBannerProps,
 	type SpamWarningPending,
 } from "./components/spam-warning-banner.js";
 export type { Suggestion } from "./components/suggest-combobox.js";
@@ -846,14 +382,7 @@ export {
 	type SyncWarningEntry,
 	syncWarningIssueTitle,
 } from "./components/sync-warning-report.js";
-export {
-	SyncWarningRow,
-	type SyncWarningRowProps,
-} from "./components/sync-warning-row.js";
-export {
-	SyncWarningSection,
-	type SyncWarningSectionProps,
-} from "./components/sync-warning-section.js";
+export { SyncWarningSection } from "./components/sync-warning-section.js";
 export { TimeZoneCombobox } from "./components/time-zone-combobox.js";
 export {
 	Alert,
@@ -873,14 +402,11 @@ export { CardTable } from "./components/ui/card-table.js";
 export { Checkbox } from "./components/ui/checkbox.js";
 export { ConfirmAction } from "./components/ui/confirm-action.js";
 export {
-	DropdownMenu,
-	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuSeparator,
 	DropdownMenuSub,
 	DropdownMenuSubContent,
 	DropdownMenuSubTrigger,
-	DropdownMenuTrigger,
 } from "./components/ui/dropdown-menu.js";
 export {
 	Empty,
@@ -905,7 +431,6 @@ export {
 	InputGroupInput,
 } from "./components/ui/input-group.js";
 export { Kbd } from "./components/ui/kbd.js";
-export { Label } from "./components/ui/label.js";
 export { PasswordInput } from "./components/ui/password-input.js";
 export {
 	Popover,
@@ -935,57 +460,25 @@ export {
 export { Tabs, TabsList, TabsTrigger } from "./components/ui/tabs.js";
 export { Textarea } from "./components/ui/textarea.js";
 export { useLongPress } from "./components/ui/use-long-press.js";
-export {
-	CheckRow,
-	type CheckRowProps,
-	ConnectorTile,
-	type ConnectorTileProps,
-	ServerFields,
-	type ServerFieldsProps,
-} from "./components/wizard.js";
-export {
-	WizardOverlay,
-	type WizardOverlayProps,
-} from "./components/wizard-overlay.js";
+export { CheckRow, ConnectorTile, ServerFields } from "./components/wizard.js";
+export { WizardOverlay } from "./components/wizard-overlay.js";
 export {
 	type FilterPreset,
 	flaggedFilterConfig,
 	inboxFilterConfig,
 } from "./filter-presets.js";
-export { sanitizeAdoptedHtml } from "./lib/adopted-html.js";
 export {
-	addDays,
 	type BusySpan,
-	type ClashOptions,
 	clashesWith,
-	DAY_END_MINUTE,
-	DAY_START_MINUTE,
 	datesBetween,
-	daysFrom,
-	FREE_MINUTES,
 	type FreeStretch,
 	formatMinute,
-	formatSpan,
 	freeStretchesFromSpans,
 	lastDayOf,
 	mergeBusySpans,
-	type WallSpan,
-	wallSpanOn,
 } from "./lib/agenda-time.js";
-export {
-	DEFAULT_ATTACHMENT_FILENAME,
-	formatByteSize,
-	sanitizeAttachmentFilename,
-} from "./lib/attachment-file.js";
-export {
-	type CalendarColorClasses,
-	calendarColorClasses,
-} from "./lib/calendar-color.js";
-export { type CalendarDraft, DRAFT_ID } from "./lib/calendar-entries.js";
-export {
-	type CalendarEventShell,
-	calendarEventBodyClasses,
-} from "./lib/calendar-event-shell.js";
+export { sanitizeAttachmentFilename } from "./lib/attachment-file.js";
+export { DRAFT_ID } from "./lib/calendar-entries.js";
 export { calendarLocale } from "./lib/calendar-locale.js";
 export {
 	AGENDA_DAYS,
@@ -993,96 +486,32 @@ export {
 	weekStart,
 } from "./lib/calendar-range.js";
 export { clickRange, heldRange } from "./lib/calendar-slot-pick.js";
-export {
-	buildCidResolver,
-	type CidResolvableBodyPart,
-	type CidResolver,
-} from "./lib/cid-resolver.js";
+export { buildCidResolver, type CidResolver } from "./lib/cid-resolver.js";
 export { cn } from "./lib/cn.js";
 export {
-	browserSpellcheckHelp,
-	COMPOSE_LANGUAGE_OPTIONS,
-	type ComposeLanguageOption,
 	defaultComposeLanguages,
-	detectionCodeFor,
-	languageChipLabel,
-	languageLabel,
-	primaryLanguageSubtag,
 	unwrapLanguage,
 	wrapWithLanguage,
 } from "./lib/compose-language.js";
 export { modeOfDraft } from "./lib/compose-mode.js";
-export { generateLayoutClampCSS } from "./lib/email-layout-clamp.js";
-export {
-	classifyEmailRenderTreatment,
-	type EmailRenderTreatment,
-} from "./lib/email-render-treatment.js";
-export {
-	createEmailSanitizer,
-	detectAuthorBackground,
-	detectAuthorSpacing,
-	type SanitizedEmail,
-	type SanitizeOptions,
-	sanitizeInlineStyle,
-	sanitizeStyleElementCss,
-} from "./lib/email-sanitizer.js";
 export { formatErrorMessage } from "./lib/error-message.js";
-export { addMinutesToClock } from "./lib/event-phrase.js";
 export { stepsAround } from "./lib/flow-steps.js";
-export {
-	collapseFolderTree,
-	filterFolderTree,
-	folderAncestors,
-	folderDepth,
-	folderLeaf,
-	folderParent,
-	matchesQuery,
-	orderFolderNodes,
-	queryExpandedPaths,
-	withCreateRows,
-} from "./lib/folder-tree.js";
-export {
-	findFirstFocusable,
-	findLastFocusable,
-	findNextFocusable,
-	findParentRow,
-	isFocusable,
-	isSelectable,
-} from "./lib/folder-tree-focus.js";
+export { folderLeaf } from "./lib/folder-tree.js";
 export {
 	type GuestEntry,
 	invalidGuest,
-	parseGuest,
 	storedGuest,
-	withGuest,
 } from "./lib/guest-list.js";
 export { isoWeek } from "./lib/iso-week.js";
 export {
-	defaultKeyboardHints,
-	KEY_HINT_GROUPS,
-	type KeyboardHint,
-	type KeyHint,
-	type KeyHintGroup,
-	keyboardHintsFor,
-	keysForAction,
 	shortcutHintForAction,
 	type TriageAction,
 	type TriageHandlers,
 	tooltipForAction,
 } from "./lib/keymap.js";
-export {
-	type DispatchResult,
-	dispatchKey,
-	isControlTarget,
-	isEditableTarget,
-	isSelectTarget,
-	type KeyStroke,
-	ROW_ATTRIBUTE,
-	type SequencePrefix,
-} from "./lib/keymap-dispatch.js";
+export { isSelectTarget } from "./lib/keymap-dispatch.js";
 export {
 	isLabelColorValue,
-	type LabelColorValue,
 	labelColorOptions,
 	labelDotClass,
 } from "./lib/label-color.js";
@@ -1093,41 +522,14 @@ export {
 } from "./lib/layout-breakpoints.js";
 export { mergeProps } from "./lib/merge-props.js";
 export {
-	type OverlayAnswers,
-	type OverlayScopeOptions,
-	overlayStack,
 	resolveAgainstOverlays,
-	useOverlayOpen,
 	useOverlayScope,
 } from "./lib/overlay-scope.js";
 export { isPlainClick } from "./lib/plain-click.js";
-export {
-	derivePropertyClauses,
-	normalizeSubject,
-	sharedSubjectFragment,
-} from "./lib/property-prefill.js";
-export {
-	type CustomRecurrence,
-	defaultCustomRecurrence,
-	defaultEndDate,
-	endDateLabel,
-	formatCustomRecurrence,
-	type MonthlyMode,
-	NO_REPEAT,
-	type RecurrenceEnd,
-	type RecurrenceUnit,
-	readCustomRecurrence,
-	repeatChoices,
-} from "./lib/recurrence.js";
-export {
-	LIST_ROW_ATTRIBUTE,
-	LIST_ROW_SELECTOR,
-	type RovingOrientation,
-	rovingNextIndex,
-	type UseRovingFocusOptions,
-	useRovingFocus,
-} from "./lib/roving-focus.js";
-export { type RuleNameParts, suggestRuleName } from "./lib/rule-name.js";
+export { derivePropertyClauses } from "./lib/property-prefill.js";
+export { repeatChoices } from "./lib/recurrence.js";
+export { LIST_ROW_SELECTOR, useRovingFocus } from "./lib/roving-focus.js";
+export { suggestRuleName } from "./lib/rule-name.js";
 export {
 	quoteSearchTokenValue,
 	type SearchQueryWord,
@@ -1144,9 +546,6 @@ export {
 	searchConversionNotice,
 } from "./lib/search-rule.js";
 export {
-	collapsibleDomain,
-	deriveSenderClauses,
-	distinctSenders,
 	dominantSender,
 	senderDomain,
 	senderLabel,
@@ -1155,72 +554,34 @@ export {
 	type ServerSecurity,
 	securityToApi,
 } from "./lib/server-security.js";
-export { type ListCursor, useListCursor } from "./lib/use-list-cursor.js";
-export {
-	type ListKeyboard,
-	type UseListKeyboardOptions,
-	useListKeyboard,
-} from "./lib/use-list-keyboard.js";
+export { useListCursor } from "./lib/use-list-cursor.js";
+export { useListKeyboard } from "./lib/use-list-keyboard.js";
 export { useMatchMedia } from "./lib/use-match-media.js";
-export { useModalFocus } from "./lib/use-modal-focus.js";
 export {
-	MESSAGE_ROW_SELECTOR,
-	useRenderedRowIds,
-} from "./lib/use-rendered-row-ids.js";
-export {
-	computeRange,
 	deriveIsMultiSelectMode,
-	intersectSelectedIds,
 	isModified,
 	modifiersOf,
 	nextFocusId,
-	type RowSelectIntent,
-	resolveRangeAnchor,
-	rowSelectIntent,
 	type SelectionModifiers,
-	type UseSelectionOptions,
 	useSelection,
 } from "./lib/use-selection.js";
 export { useTriageKeyboard } from "./lib/use-triage-keyboard.js";
 export {
 	backExits,
-	clauseSentence,
-	clauseWords,
-	crossAccountDestinationReason,
-	crossAccountRuleReason,
-	crossFolderDestinationReason,
-	crossFolderRuleReason,
-	ESCALATED_MATCH_HINT,
-	ESCALATED_REVIEW_WARNING,
-	ESCALATED_SCOPE_FALLBACK,
-	escalatedMatchLabel,
-	escalatedRuleReason,
 	type MatchCount,
-	type MatchDescription,
 	type MatchDoor,
 	type MatchMode,
-	matchDoorHint,
 	matchDoorLabel,
-	matchPhrase,
-	matchSummary,
-	type RunCopy,
-	type RunOutcome,
 	type RunState,
 	ruleRestrictionFor,
-	runCopy,
-	SAMPLE_EMPTY_COPY,
 	type SelectionRestriction,
 	type StepId,
 	stepBlockedReason,
 	stepIndex,
-	stepLabel,
 	stepsFor,
-	unreadableDraftClauses,
 	type Verb,
-	type VerbCopy,
 	verbCopy,
 	type WizardAnswers,
 	type WizardDraft,
-	type WizardScope,
 	wizardScopeFor,
 } from "./lib/wizard-steps.js";

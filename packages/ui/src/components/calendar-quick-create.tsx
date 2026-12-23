@@ -13,6 +13,7 @@ import {
 import type { CalendarTaskFields } from "./calendar-task-popup.js";
 import type { CalendarDescriptor, CalendarSlotPick } from "./calendar-types.js";
 import { CalendarPicker } from "./event-editor.js";
+import { Button } from "./ui/button.js";
 import { Input } from "./ui/input.js";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs.js";
 import { Textarea } from "./ui/textarea.js";
@@ -161,15 +162,15 @@ export function CalendarQuickCreateCard({
 							className={cn("w-auto", control)}
 						/>
 						{taskFields.dueTime === "" ? (
-							<button
-								type="button"
+							<Button
+								variant="link"
 								onClick={() =>
 									onTaskChange({ ...taskFields, dueTime: "09:00" })
 								}
-								className="rounded-md px-2 font-medium text-primary hover:tint [--c:var(--fabric-primary)]"
+								className={control}
 							>
 								Add time
-							</button>
+							</Button>
 						) : (
 							<Input
 								type="time"
@@ -293,39 +294,36 @@ export function CalendarQuickCreateCard({
 				{isTask ? (
 					<span />
 				) : (
-					<button
-						type="button"
+					<Button
+						variant="ghost"
+						size="lg"
 						onClick={onMoreOptions}
-						className={cn(
-							"rounded-md px-3 text-dense font-medium text-primary outline-none hover:tint [--c:var(--fabric-primary)] focus-visible:ring-2 focus-visible:ring-ring",
-							touch ? "min-h-11" : "h-9",
-						)}
+						className={cn("text-primary", control)}
 					>
 						More options
-					</button>
+					</Button>
 				)}
-				<button
+				<Button
+					size="lg"
 					type="submit"
 					disabled={noWritable || saving || blocked}
-					className={cn(
-						"rounded-md bg-primary px-5 text-dense font-medium text-primary-foreground outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
-						touch ? "min-h-11" : "h-9",
-					)}
+					className={control}
 				>
 					{saving ? "Saving…" : "Save"}
-				</button>
+				</Button>
 			</div>
-			<button
-				type="button"
+			<Button
+				variant="ghost"
+				size="icon"
 				aria-label="Close"
 				onClick={onClose}
 				className={cn(
-					"absolute top-0 right-1 flex items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-					touch ? "size-11" : "size-8",
+					"absolute top-0 right-1 text-muted-foreground hover:bg-card",
+					touch && "size-11",
 				)}
 			>
 				<X className="size-4" />
-			</button>
+			</Button>
 		</form>
 	);
 }

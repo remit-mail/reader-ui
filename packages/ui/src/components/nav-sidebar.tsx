@@ -37,6 +37,7 @@ import type {
 	NavMailboxRole,
 } from "./app-shell-types.js";
 import { FailureAlert } from "./failure-alert.js";
+import { Button } from "./ui/button.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip.js";
 
 /* ------------------------------------------------------------------ */
@@ -336,7 +337,6 @@ export function writeOpen(prefix: string, id: string, open: boolean): void {
 }
 
 export const NAV_FOLDER_OPEN_KEY = FOLDER_OPEN_KEY;
-export const NAV_ACCOUNT_OPEN_KEY = ACCOUNT_OPEN_KEY;
 
 function AccountNav({
 	account,
@@ -540,22 +540,20 @@ function AccountNav({
 														style={{ paddingLeft: `${depth * 0.75}rem` }}
 													>
 														{parents.has(folder.path) ? (
-															<button
-																type="button"
+															<Button
+																variant="ghost"
+																size="icon-xs"
 																onClick={() => toggleFolder(mb.id)}
 																aria-expanded={open}
 																aria-label={`${open ? "Collapse" : "Expand"} ${mb.name}`}
-																className={cn(
-																	"flex size-5 shrink-0 items-center justify-center rounded-md text-faint transition-colors hover:text-foreground",
-																	FOCUS_RING,
-																)}
+																className="size-5 text-faint aria-expanded:not-hover:bg-transparent aria-expanded:not-hover:text-faint"
 															>
 																{open ? (
 																	<ChevronDown className="size-3" />
 																) : (
 																	<ChevronRight className="size-3" />
 																)}
-															</button>
+															</Button>
 														) : (
 															<span className="size-5 shrink-0" />
 														)}
@@ -579,18 +577,16 @@ function AccountNav({
 											)}
 											{(hiddenCount > 0 || showAllFolders) &&
 												rows.length > FOLDER_COLLAPSE_THRESHOLD && (
-													<button
-														type="button"
+													<Button
+														variant="link"
+														size="xs"
 														onClick={() => setShowAllFolders((all) => !all)}
-														className={cn(
-															"ml-7 flex items-center px-2 py-1 text-xs font-medium text-primary transition-colors hover:underline",
-															FOCUS_RING,
-														)}
+														className="ml-7"
 													>
 														{showAllFolders
 															? "Show less"
 															: `Show all (${rows.length})`}
-													</button>
+													</Button>
 												)}
 										</>
 									)}

@@ -5,11 +5,9 @@ import {
 	type CalendarFailure,
 	CalendarFailureBlock,
 } from "./calendar-event-popup.js";
+import { Button } from "./ui/button.js";
 import { Input } from "./ui/input.js";
 import { Textarea } from "./ui/textarea.js";
-
-const iconButton =
-	"flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40";
 
 /** A task's editable fields, in the form the popup edits them. */
 export interface CalendarTaskFields {
@@ -57,31 +55,34 @@ export function CalendarTaskPopupCard({
 		<div className="flex flex-col gap-3 p-3">
 			<div className="flex justify-end gap-1">
 				{editing === null && (
-					<button
-						type="button"
+					<Button
+						variant="ghost"
+						size="lg"
 						onClick={() => setEditing(fields)}
-						className="rounded-md px-3 text-dense font-medium text-primary hover:tint [--c:var(--fabric-primary)] focus-visible:ring-2 focus-visible:ring-ring"
+						className="text-primary"
 					>
 						Edit
-					</button>
+					</Button>
 				)}
-				<button
-					type="button"
+				<Button
+					variant="ghost"
+					size="icon-lg"
 					aria-label="Delete"
 					onClick={onDelete}
 					disabled={busy}
-					className={iconButton}
+					className="text-muted-foreground"
 				>
 					<Trash className="size-4" />
-				</button>
-				<button
-					type="button"
+				</Button>
+				<Button
+					variant="ghost"
+					size="icon-lg"
 					aria-label="Close"
 					onClick={onClose}
-					className={iconButton}
+					className="text-muted-foreground"
 				>
 					<X className="size-4" />
-				</button>
+				</Button>
 			</div>
 			{editing === null ? (
 				<div className="flex flex-col gap-2 px-2">
@@ -154,31 +155,27 @@ export function CalendarTaskPopupCard({
 						}
 					/>
 					<div className="flex justify-end gap-2">
-						<button
-							type="button"
+						<Button
+							variant="outline"
+							size="lg"
 							onClick={() => setEditing(null)}
-							className="h-9 rounded-md border border-border px-3 text-dense font-medium"
 						>
 							Cancel
-						</button>
-						<button
-							type="submit"
-							disabled={busy}
-							className="h-9 rounded-md bg-primary px-4 text-dense font-medium text-primary-foreground disabled:opacity-50"
-						>
+						</Button>
+						<Button size="lg" type="submit" disabled={busy}>
 							Save
-						</button>
+						</Button>
 					</div>
 				</form>
 			)}
 			{failure && <CalendarFailureBlock failure={failure} />}
 			{editing === null && (
 				<div className="flex justify-end px-2">
-					<button
-						type="button"
+					<Button
+						variant="outline"
+						size="lg"
 						onClick={onToggle}
 						disabled={busy}
-						className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-dense font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
 					>
 						{completed ? (
 							<Square className="size-4" aria-hidden="true" />
@@ -186,7 +183,7 @@ export function CalendarTaskPopupCard({
 							<SquareCheckBig className="size-4" aria-hidden="true" />
 						)}
 						{completed ? "Mark not done" : "Mark done"}
-					</button>
+					</Button>
 				</div>
 			)}
 		</div>

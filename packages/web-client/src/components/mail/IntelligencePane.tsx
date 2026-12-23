@@ -10,6 +10,11 @@ import {
 	Button,
 	CATEGORY_PRESENTATION,
 	categoryLabels,
+	cn,
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
 	IntelligencePanel,
 	type IntelligenceQuickActions,
 	SidePanel,
@@ -161,28 +166,29 @@ function ReclassifyDialog({
 		>
 			<div className="flex flex-col gap-1">
 				{CATEGORY_OVERRIDES.map((cat) => (
-					<button
+					<Button
+						variant="ghost"
 						key={cat}
-						type="button"
 						onClick={() => onSelect(cat)}
-						className={`flex min-h-11 items-center justify-between rounded-md px-3 text-left text-dense transition-colors hover:bg-muted ${
-							cat === current ? "font-semibold text-primary" : "text-foreground"
-						}`}
+						className={cn(
+							"h-11 justify-between px-3",
+							cat === current ? "font-semibold text-primary" : "font-normal",
+						)}
 					>
 						{categoryLabels[cat]}
 						{cat === current && (
 							<span className="text-xs text-faint">current</span>
 						)}
-					</button>
+					</Button>
 				))}
 				{hasOverride && (
-					<button
-						type="button"
+					<Button
+						variant="ghost"
 						onClick={onClear}
-						className="mt-1 flex min-h-11 items-center rounded-md border-t border-border px-3 text-left text-dense text-foreground transition-colors hover:bg-muted"
+						className="mt-1 h-auto min-h-11 justify-start px-3 text-left font-normal whitespace-normal"
 					>
 						Remove override — classify automatically again
-					</button>
+					</Button>
 				)}
 			</div>
 			<Button variant="secondary" className="self-start" onClick={onCancel}>
@@ -423,12 +429,16 @@ export const IntelligencePane = ({
 }: IntelligencePaneProps) => {
 	if (!thread) {
 		return (
-			<div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-				<Sparkles className="size-8 text-faint" />
-				<p className="mt-3 text-sm text-muted-foreground">
-					Sender trust and authenticity will appear here.
-				</p>
-			</div>
+			<Empty>
+				<EmptyHeader>
+					<EmptyMedia variant="icon">
+						<Sparkles />
+					</EmptyMedia>
+					<EmptyDescription>
+						Sender trust and authenticity will appear here.
+					</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		);
 	}
 

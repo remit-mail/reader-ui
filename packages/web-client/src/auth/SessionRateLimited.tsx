@@ -5,6 +5,8 @@ import {
 	AuthCard,
 	AuthHero,
 	Button,
+	Card,
+	CardContent,
 } from "@remit/ui";
 import { TriangleAlert } from "@remit/ui/icons";
 
@@ -26,23 +28,27 @@ export const SessionRateLimited = ({
 }: SessionRateLimitedProps) => (
 	<AuthCard>
 		<AuthHero />
-		<div className="flex flex-col gap-4 rounded-lg border border-border bg-card p-7 shadow-lg">
-			<Alert className="*:[svg]:text-warning">
-				<TriangleAlert aria-hidden="true" />
-				<AlertTitle>Too many requests from this address</AlertTitle>
-				<AlertDescription>
-					The server is limiting requests from your network address, so it could
-					not check whether you are signed in. You have not been signed out.
-				</AlertDescription>
-			</Alert>
-			<p className="text-dense text-muted-foreground">
-				Wait a minute and try again. Everyone behind the same address — other
-				people on this network, and every tab you have open — shares one limit.
-			</p>
-			<Button onClick={onRetry}>Try again</Button>
-			<Button variant="ghost" size="sm" onClick={onReport}>
-				Report an issue
-			</Button>
-		</div>
+		<Card>
+			<CardContent className="flex flex-col gap-4">
+				<Alert className="*:[svg]:text-warning">
+					<TriangleAlert aria-hidden="true" />
+					<AlertTitle>Too many requests from this address</AlertTitle>
+					<AlertDescription>
+						The server is limiting requests from your network address, so it
+						could not check whether you are signed in. You have not been signed
+						out.
+					</AlertDescription>
+				</Alert>
+				<p className="text-dense text-muted-foreground">
+					Wait a minute and try again. Everyone behind the same address — other
+					people on this network, and every tab you have open — shares one
+					limit.
+				</p>
+				<Button onClick={onRetry}>Try again</Button>
+				<Button variant="ghost" size="sm" onClick={onReport}>
+					Report an issue
+				</Button>
+			</CardContent>
+		</Card>
 	</AuthCard>
 );

@@ -240,7 +240,7 @@ describe("SelfUpdateProgressOverlay", () => {
 	});
 
 	it("scopes the live region to the line that changes", () => {
-		const html = render(
+		const html = renderPortalled(
 			createElement(SelfUpdateProgressOverlay, {
 				target: "0.9.4",
 				phase: "restarting",
@@ -252,7 +252,7 @@ describe("SelfUpdateProgressOverlay", () => {
 });
 
 describe("SelfUpdateUnreachableScreen", () => {
-	const html = render(
+	const html = renderPortalled(
 		createElement(SelfUpdateUnreachableScreen, {
 			attemptedVersion: "0.9.4",
 			previousVersion: CURRENT,

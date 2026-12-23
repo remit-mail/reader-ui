@@ -21,7 +21,7 @@ describe("FatalErrorScreen — the full-screen red escalation page", () => {
 	it("renders a loud red full-screen overlay (not a benign grey label)", () => {
 		const html = render(deterministicFatal);
 		assert.match(html, /data-testid="fatal-error-overlay"/);
-		assert.match(html, /bg-red-700/);
+		assert.match(html, /bg-destructive/);
 		assert.match(html, /fixed inset-0/);
 		assert.match(html, /role="alert"/);
 	});
