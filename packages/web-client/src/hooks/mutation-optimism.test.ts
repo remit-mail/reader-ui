@@ -218,6 +218,15 @@ describe("moving between folders", () => {
 		assert.equal(moved?.body?.destinationMailboxId, ARCHIVE);
 	});
 
+	it("takes a row out of its own folder, not only the browsed one", async () => {
+		const hook = mountHook(() => useMoveMessages({ mailboxId: INBOX }));
+
+		hook.current().moveMessages([{ id: "msg-2", mailboxId: SENT }], ARCHIVE);
+		await dom().flush();
+
+		assert.deepEqual(ids(dom(), sentKey), []);
+	});
+
 	it("restores the source listing when the move fails", async () => {
 		http.restore();
 		http = mockFetch(() => httpError(409));

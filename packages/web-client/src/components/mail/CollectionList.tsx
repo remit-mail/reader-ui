@@ -43,7 +43,9 @@ import {
 	useInitialSyncProgress,
 } from "../../hooks/useInitialSyncProgress";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
+import type { useMoveMessages } from "../../hooks/useMoveMessages";
 import { useRefreshControl } from "../../hooks/useRefreshControl";
+import { useRowSwipes } from "../../hooks/useRowSwipes";
 import type { TriageContextUpdate } from "../../hooks/useTriageLayer";
 import {
 	buildBugReportContext,
@@ -144,6 +146,7 @@ interface CollectionListProps {
 	/** Cursor / selection / display order, reported up to the triage layer. */
 	onTriageContextChange?: (context: TriageContextUpdate) => void;
 	onDeleteMessages: OnDeleteTargets;
+	onMoveMessages: ReturnType<typeof useMoveMessages>["moveMessages"];
 }
 
 export function CollectionList({
@@ -156,6 +159,7 @@ export function CollectionList({
 	commandsRef,
 	onTriageContextChange,
 	onDeleteMessages,
+	onMoveMessages,
 }: CollectionListProps) {
 	const {
 		rows,
@@ -204,6 +208,11 @@ export function CollectionList({
 	);
 
 	const isUnifiedInbox = "muted" in collection;
+	const swipesFor = useRowSwipes({
+		archives: isUnifiedInbox,
+		onDeleteMessages,
+		onMoveMessages,
+	});
 	const preset = useMemo(
 		() => (isUnifiedInbox ? inboxFilterConfig() : flaggedFilterConfig()),
 		[isUnifiedInbox],
@@ -348,6 +357,7 @@ export function CollectionList({
 									: undefined
 							}
 							onClick={() => openRow(thread.id)}
+							swipesFor={swipesFor}
 						/>
 					))}
 				</div>

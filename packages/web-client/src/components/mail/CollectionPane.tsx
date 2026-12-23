@@ -43,6 +43,7 @@ import {
 	useDeleteMessages,
 } from "../../hooks/useDeleteMessages";
 import { useToggleReadFor } from "../../hooks/useMarkAsRead";
+import { useMoveMessages } from "../../hooks/useMoveMessages";
 import { useSwipeNeighbours } from "../../hooks/useSwipeNeighbours";
 import {
 	type ThreadActions,
@@ -108,6 +109,7 @@ interface CollectionPaneContextValue {
 	/** Keyboard, multi-select and next/previous, shared with the mailbox view. */
 	triage: TriageContext;
 	onDeleteMessages: OnDeleteTargets;
+	onMoveMessages: ReturnType<typeof useMoveMessages>["moveMessages"];
 	/**
 	 * Deselects the open message when it's the one a mutation just removed
 	 * from view — wired into every mutation that can take the open message out
@@ -214,6 +216,10 @@ function CollectionPaneProvider({
 		mailboxId: selectedThread?.mailboxId ?? "",
 		onAfterOptimisticRemove: handleDeselectIfRemoved,
 	});
+	const { moveMessages } = useMoveMessages({
+		mailboxId: selectedThread?.mailboxId ?? "",
+		onAfterOptimisticRemove: handleDeselectIfRemoved,
+	});
 	const { toggleReadFor } = useToggleReadFor({
 		mailboxId: selectedThread?.mailboxId ?? "",
 		messages: threads,
@@ -298,6 +304,7 @@ function CollectionPaneProvider({
 		onReply: replyToOpenThread,
 		triage,
 		onDeleteMessages: deleteMessages,
+		onMoveMessages: moveMessages,
 		handleDeselectIfRemoved,
 	};
 
@@ -326,6 +333,7 @@ function CollectionListSlot({
 		onOpenThread,
 		triage,
 		onDeleteMessages,
+		onMoveMessages,
 	} = useCollectionPane();
 	return (
 		<CollectionList
@@ -338,6 +346,7 @@ function CollectionListSlot({
 			commandsRef={triage.listCommandsRef}
 			onTriageContextChange={triage.onTriageContextChange}
 			onDeleteMessages={onDeleteMessages}
+			onMoveMessages={onMoveMessages}
 		/>
 	);
 }

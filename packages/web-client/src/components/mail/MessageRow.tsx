@@ -18,6 +18,7 @@ import {
 	comfortableRowClass,
 	compactRowClass,
 	type Density,
+	MailRowSwipes,
 	mergeProps,
 	modifiersOf,
 	type RowToggleEvent,
@@ -27,6 +28,7 @@ import {
 } from "@remit/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type MouseEvent, memo, type ReactNode, useCallback } from "react";
+import type { RowSwipes } from "../../hooks/useRowSwipes";
 import { NavLink } from "../../routing";
 import { useThreadRowInteraction } from "./ThreadListInteraction";
 import { useModifierSelect } from "./useModifierSelect";
@@ -82,6 +84,8 @@ export interface MessageRowProps {
 	onClick?: () => void;
 	/** Called when the row takes DOM focus, so the roving cursor follows it. */
 	onFocusRow?: (messageId: string) => void;
+	/** What swiping the row does, below the desktop width. */
+	swipesFor?: (thread: ThreadRowData) => RowSwipes;
 }
 
 const MessageRowComponent = ({
@@ -97,6 +101,7 @@ const MessageRowComponent = ({
 	link,
 	onClick,
 	onFocusRow: onFocusRowProp,
+	swipesFor,
 }: MessageRowProps) => {
 	const queryClient = useQueryClient();
 	const messageId = thread.id;
@@ -168,8 +173,6 @@ const MessageRowComponent = ({
 		onLongPress?.(messageId);
 	}, [onLongPress, messageId]);
 
-	// Threshold comes from useLongPress' default so the plain row and the
-	// swipeable row can't drift apart on timing.
 	const { longPressProps } = useLongPress({
 		onLongPress: handleLongPress,
 		accessibilityDescription: isChecked ? "Deselect message" : "Select message",
@@ -242,24 +245,30 @@ const MessageRowComponent = ({
 			/>
 		);
 
-	if (link === undefined) {
-		return (
+	const row =
+		link === undefined ? (
 			<button type="button" {...interactionProps} className={className}>
 				{body}
 			</button>
+		) : (
+			<NavLink
+				to="/mail/$mailboxId/$threadId/$messageId"
+				params={{ ...link, messageId }}
+				search={(prev) => prev}
+				{...interactionProps}
+				className={className}
+			>
+				{body}
+			</NavLink>
 		);
-	}
+	if (isDesktop || !swipesFor) return row;
 
+	// A tap ticks the row while selecting, so nothing swipes. The wrapper stays: the
+	// long press that starts selecting still has its finger on the row.
 	return (
-		<NavLink
-			to="/mail/$mailboxId/$threadId/$messageId"
-			params={{ ...link, messageId }}
-			search={(prev) => prev}
-			{...interactionProps}
-			className={className}
-		>
-			{body}
-		</NavLink>
+		<MailRowSwipes {...(isMultiSelectMode ? {} : swipesFor(thread))}>
+			{row}
+		</MailRowSwipes>
 	);
 };
 

@@ -25,7 +25,10 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useJunkMailbox } from "../../hooks/useArchiveMailbox";
-import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
+import type {
+	OnDeleteMessages,
+	OnDeleteTargets,
+} from "../../hooks/useDeleteMessages";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
 import {
 	type EscalationSearchQuery,
@@ -33,8 +36,9 @@ import {
 } from "../../hooks/useEscalatedActions";
 import { useFollowFocusOpen } from "../../hooks/useFollowFocusOpen";
 import { useJunkMailboxIds } from "../../hooks/useJunkMailboxIds";
-import { useToggleReadFor } from "../../hooks/useMarkAsRead";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
+import type { useMoveMessages } from "../../hooks/useMoveMessages";
+import { useRowSwipes } from "../../hooks/useRowSwipes";
 import { useSidebar } from "../../hooks/useSidebar";
 import {
 	buildBugReportContext,
@@ -69,11 +73,11 @@ import { useErrorBanners } from "../ui/error-banner-context";
 import { checkAgainRequestOfThread, useCheckAgain } from "./CheckAgainProvider";
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
 import { LabelApplyTrigger } from "./LabelApplyTrigger";
+import { MessageListItem } from "./MessageListItem";
 import {
 	type EscalatedSelection,
 	SelectionWizardHost,
 } from "./SelectionWizardHost";
-import { SwipeableMessageRow } from "./SwipeableMessageRow";
 
 /**
  * The list operations the global keyboard layer drives. The list publishes an
@@ -131,6 +135,7 @@ interface MessageListProps {
 	 */
 	resultCount?: ResultCount;
 	onDeleteMessages?: OnDeleteMessages;
+	onMoveMessages: ReturnType<typeof useMoveMessages>["moveMessages"];
 	isDeleting?: boolean;
 	isMoving?: boolean;
 	onLoadMore?: () => void;
@@ -243,6 +248,7 @@ export const MessageList = ({
 	searchPredicate,
 	resultCount = { kind: "unknown" },
 	onDeleteMessages,
+	onMoveMessages,
 	isDeleting = false,
 	isMoving = false,
 	onLoadMore,
@@ -301,7 +307,9 @@ export const MessageList = ({
 
 	// Density toggle: comfortable (default) or compact (mutt mode).
 	// Persisted to localStorage so the choice survives reloads.
-	const [density, setDensity] = useState<Density>(readStoredDensity);
+	const [storedDensity, setDensity] = useState<Density>(readStoredDensity);
+	// Its switch is on desktop only.
+	const density = isDesktop ? storedDensity : "comfortable";
 	const toggleDensity = useCallback(() => {
 		setDensity((prev) => {
 			const next: Density = prev === "comfortable" ? "compact" : "comfortable";
@@ -315,7 +323,6 @@ export const MessageList = ({
 	}, []);
 
 	// Swipe-to-read toggle hook
-	const { toggleReadFor } = useToggleReadFor({ mailboxId });
 
 	// The Junk quick action moves the selection to the account's appointed Junk
 	// mailbox — the message-flags API has no `$Junk` field, so "junk" is a move.
@@ -844,21 +851,14 @@ export const MessageList = ({
 		startWizard("organize");
 	}, [escalatedSelection, startFromSearch, startWizard]);
 
-	// Swipe-to-delete single message
-	const handleSwipeDelete = useCallback(
-		(messageId: string) => {
-			onDeleteMessages?.([messageId]);
-		},
-		[onDeleteMessages],
-	);
-
-	// Swipe-to-toggle-read single message
-	const handleSwipeToggleRead = useCallback(
-		(messageId: string, currentIsRead: boolean) => {
-			toggleReadFor([messageId], !currentIsRead);
-		},
-		[toggleReadFor],
-	);
+	const swipesFor = useRowSwipes({
+		archives: true,
+		onDeleteMessages: useCallback<OnDeleteTargets>(
+			(targets) => onDeleteMessages?.(targets.map(({ id }) => id)),
+			[onDeleteMessages],
+		),
+		onMoveMessages,
+	});
 
 	// Mobile: a long press enters multi-select mode by starting a selection —
 	// the mode follows from the count, there is no flag to set.
@@ -1324,7 +1324,7 @@ export const MessageList = ({
 								)}
 								style={{ transform: `translateY(${virtualRow.start}px)` }}
 							>
-								<SwipeableMessageRow
+								<MessageListItem
 									thread={thread}
 									mailboxId={mailboxId}
 									junkMailboxIds={junkMailboxIds}
@@ -1338,8 +1338,7 @@ export const MessageList = ({
 									isMultiSelectMode={isMultiSelectMode}
 									onLongPress={handleLongPress}
 									isDesktop={isDesktop}
-									onDelete={handleSwipeDelete}
-									onToggleRead={handleSwipeToggleRead}
+									swipesFor={swipesFor}
 									density={density}
 								/>
 							</div>

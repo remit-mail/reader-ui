@@ -1,7 +1,5 @@
-import {
-	messageBulkOperationsMoveMessagesMutation,
-	threadDetailOperationsListThreadMessagesQueryKey,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { threadDetailOperationsListThreadMessagesQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { messageBulkOperationsMoveMessages } from "@remit/api-http-client/sdk.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
@@ -30,6 +28,11 @@ import { useMovedTitle } from "./useMovedTitle";
 
 /** A message and the folder it is in, which is where an undo puts it back. */
 export type MessagePlacement = Pick<BulkActionTarget, "id" | "mailboxId">;
+
+interface Move {
+	messages: readonly MessagePlacement[];
+	destinationMailboxId: string;
+}
 
 interface UseMoveMessagesOptions {
 	mailboxId: string;
@@ -67,22 +70,35 @@ export const useMoveMessages = ({
 	const movedTitle = useMovedTitle();
 
 	const { mutateAsync, isPending, isError } = useMutation({
-		...messageBulkOperationsMoveMessagesMutation(),
+		mutationFn: async ({ messages, destinationMailboxId }: Move) =>
+			(
+				await messageBulkOperationsMoveMessages({
+					body: {
+						messageIds: messages.map((message) => message.id),
+						destinationMailboxId,
+					},
+					throwOnError: true,
+				})
+			).data,
 		onMutate: async (variables): Promise<ThreadMutationContext> => {
-			const messageIds = new Set(variables.body.messageIds ?? []);
+			const messageIds = new Set(
+				variables.messages.map((message) => message.id),
+			);
 
 			const threadMessagesPrefix = threadId
 				? threadDetailOperationsListThreadMessagesQueryKey({
 						path: { threadId },
 					})
 				: [];
-			// The source and destination mailboxes' lists plus the unified
+			// The lists of every mailbox the messages leave, which is not the hook's
+			// own in a list that spans accounts, and of the destination, plus the unified
 			// cross-account listing that backs the unified inbox — moving from it has
 			// to remove the row there too, not only from the per-mailbox
 			// lists (#140, part of #149).
 			const listPrefixes = threadListCacheKeys([
 				mailboxId,
-				variables.body.destinationMailboxId,
+				...variables.messages.map((message) => message.mailboxId),
+				variables.destinationMailboxId,
 			]);
 
 			// Only cancel the thread-messages query when we actually have a
@@ -141,7 +157,7 @@ export const useMoveMessages = ({
 		},
 		onSuccess: ({ failureCount }, vars) => {
 			if (failureCount === 0) return;
-			pushError(refusedMoveBanner(failureCount, vars.body.messageIds.length));
+			pushError(refusedMoveBanner(failureCount, vars.messages.length));
 		},
 		onError: (err, vars, context) => {
 			if (context) {
@@ -150,7 +166,7 @@ export const useMoveMessages = ({
 				}
 				restoreThreadListQueries(queryClient, context.previousThreadsList);
 			}
-			const count = vars.body.messageIds?.length ?? 0;
+			const count = vars.messages.length;
 			// A placement refusal is a wait or a resync, not a failure to report as
 			// one: the move was never made, and the banner says which.
 			const placement = isPlacementRefusal(err);
@@ -190,16 +206,18 @@ export const useMoveMessages = ({
 		) => {
 			if (messages.length === 0) return;
 			const mailAction = startMailAction();
-			const movedIds = new Set<string>();
+			const moved: MessagePlacement[] = [];
 			await runChunkedMutation(
 				messages.map((message) => message.id),
-				async (chunk) => {
+				async (ids) => {
+					const chunk = messages.filter((message) => ids.includes(message.id));
 					const { failureCount } = await mutateAsync({
-						body: { messageIds: chunk, destinationMailboxId },
+						messages: chunk,
+						destinationMailboxId,
 					});
 					// It counts the refused ones without naming them.
 					if (failureCount > 0) return;
-					for (const id of chunk) movedIds.add(id);
+					moved.push(...chunk);
 				},
 			);
 			void invalidateSidebar(queryClient);
@@ -207,12 +225,8 @@ export const useMoveMessages = ({
 				movedTitle(destinationMailboxId),
 				{
 					kind: "move",
-					targets: messages
-						.filter(
-							(message) =>
-								movedIds.has(message.id) &&
-								message.mailboxId !== destinationMailboxId,
-						)
+					targets: moved
+						.filter((message) => message.mailboxId !== destinationMailboxId)
 						.map((message) => ({
 							id: message.id,
 							originalMailboxId: message.mailboxId,

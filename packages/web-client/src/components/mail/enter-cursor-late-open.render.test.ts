@@ -92,6 +92,7 @@ const mount = async (): Promise<Mounted> => {
 				selectedMessageId: selected,
 				isLoading: false,
 				listTitle: "Inbox",
+				onMoveMessages: async () => undefined,
 				commandsRef,
 				onTriageContextChange: (context) => {
 					cursor = context.focusedMessageId;

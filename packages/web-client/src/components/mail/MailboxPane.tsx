@@ -984,6 +984,7 @@ function MailboxList({
 			searchPredicate={searchPredicate}
 			resultCount={resultCount}
 			onDeleteMessages={onDeleteMessages}
+			onMoveMessages={onMoveMessages}
 			isDeleting={isDeleting}
 			isMoving={isMoving}
 			onLoadMore={onLoadMore}
