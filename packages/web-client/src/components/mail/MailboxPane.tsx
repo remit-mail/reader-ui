@@ -226,7 +226,6 @@ interface MailboxPaneContextValue {
 	onToolbarMove: (destMailboxId: string) => void;
 	// Phone actions
 	onBack: () => void;
-	/** The rows either side of the open one — the phone's swipe gestures. */
 }
 
 /** The server's own default page size (`DEFAULT_THREADS_PAGE_SIZE`), sent so the
