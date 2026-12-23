@@ -1,18 +1,10 @@
-import { DragGesture } from "@use-gesture/vanilla";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import { SWIPE_DRAG_CONFIG } from "../lib/swipe-config.js";
-import {
-	isZoomed,
-	releasedSwipe,
-	SWIPE_EVENT,
-	SwipeSurface,
-	subscribeToZoom,
-} from "../lib/use-swipe-navigation.js";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
 	type AuthorDeclarations,
 	buildEmailSrcDoc,
 	type EmailFrameVariant,
 } from "./email-frame-css.js";
+import { isZoomed, subscribeToZoom } from "./ui/use-swipe-navigation.js";
 
 export interface IsolatedEmailFrameProps {
 	/**
@@ -190,6 +182,75 @@ const forwardKeyDown = (event: KeyboardEvent) => {
 	);
 };
 
+const TOUCH_EVENTS = [
+	"pointerdown",
+	"pointermove",
+	"pointerup",
+	"pointercancel",
+] as const;
+
+/** How far a finger moves before it is clear that it moves sideways. */
+const SIDEWAYS_PX = 10;
+
+/**
+ * A finger on the mail never reaches the pane around the frame, whose swipes
+ * move between mails. Replay it there, at the same place on the screen.
+ *
+ * The mail comes first: a finger keeps to it while text is selected, or while
+ * mail too wide to fit has more to show on the side the finger pulls in. The
+ * pane then loses the touch.
+ */
+const forwardTouches = (iframe: HTMLIFrameElement, doc: Document) => {
+	const { body } = doc;
+	let start = { x: 0, y: 0, scrolled: 0 };
+	let owner: "mail" | "pane" | undefined;
+
+	const replay = (event: PointerEvent, type = event.type) => {
+		const { left, top } = iframe.getBoundingClientRect();
+		iframe.dispatchEvent(
+			new PointerEvent(type, {
+				bubbles: true,
+				pointerId: event.pointerId,
+				pointerType: event.pointerType,
+				isPrimary: event.isPrimary,
+				buttons: event.buttons,
+				clientX: event.clientX + left,
+				clientY: event.clientY + top,
+			}),
+		);
+	};
+
+	const ownerOf = (dx: number, dy: number) => {
+		if (doc.getSelection()?.isCollapsed === false) return "mail";
+		if (Math.abs(dx) < SIDEWAYS_PX || Math.abs(dx) < Math.abs(dy)) return;
+		const room =
+			dx > 0
+				? body.scrollLeft
+				: body.scrollWidth - body.clientWidth - body.scrollLeft;
+		return room > 1 ? "mail" : "pane";
+	};
+
+	const onTouch = (event: PointerEvent) => {
+		// While the page is zoomed in, the browser pans the mail and the page.
+		if (event.pointerType !== "touch" || isZoomed()) return;
+		if (!event.isPrimary) return replay(event);
+		if (event.type === "pointerdown") {
+			start = { x: event.clientX, y: event.clientY, scrolled: body.scrollLeft };
+			owner = undefined;
+		}
+		const dx = event.clientX - start.x;
+		if (!owner) {
+			owner = ownerOf(dx, event.clientY - start.y);
+			if (owner === "mail") replay(event, "pointercancel");
+		}
+		if (owner !== "mail") return replay(event);
+		const scale = body.getBoundingClientRect().width / body.offsetWidth;
+		body.scrollLeft = start.scrolled - dx / scale;
+	};
+
+	for (const type of TOUCH_EVENTS) doc.addEventListener(type, onTouch);
+};
+
 /**
  * Render untrusted (sanitized) email HTML in a sandboxed iframe that is exactly
  * as wide as the pane holding it and isolates the email's CSS from the app
@@ -216,7 +277,6 @@ export const IsolatedEmailFrame = ({
 }: IsolatedEmailFrameProps) => {
 	const ref = useRef<HTMLIFrameElement>(null);
 	const [height, setHeight] = useState(0);
-	const swipeSurface = useContext(SwipeSurface);
 
 	const srcDoc = useMemo(
 		() => buildEmailSrcDoc(html, variant, isDark, declares),
@@ -254,25 +314,17 @@ export const IsolatedEmailFrame = ({
 			pendingFrame = requestAnimationFrame(measure);
 		};
 
-		const claimsSideways = (doc: Document): boolean => {
-			const root = doc.documentElement;
-			return isZoomed() || root.scrollWidth > root.clientWidth + 1;
-		};
-
 		const syncTouchAction = () => {
 			const doc = iframe.contentDocument;
-			if (!swipeSurface || !doc?.body) return;
-			const touchAction = claimsSideways(doc) ? "auto" : "pan-y pinch-zoom";
+			if (!doc?.body) return;
+			const touchAction = isZoomed() ? "auto" : "pan-y pinch-zoom";
 			doc.documentElement.style.touchAction = touchAction;
 			doc.body.style.touchAction = touchAction;
 		};
 
 		let observer: ResizeObserver | undefined;
 		let keyDoc: Document | undefined;
-		let gesture: DragGesture | undefined;
-		const unsubscribeZoom = swipeSurface
-			? subscribeToZoom(syncTouchAction)
-			: undefined;
+		const unsubscribeZoom = subscribeToZoom(syncTouchAction);
 		const handleLoad = () => {
 			measure();
 			// The srcDoc is rebuilt whenever the mail, theme or treatment changes,
@@ -283,30 +335,10 @@ export const IsolatedEmailFrame = ({
 			keyDoc?.removeEventListener("keydown", forwardKeyDown);
 			keyDoc?.removeEventListener("load", measure, true);
 			keyDoc = undefined;
-			gesture?.destroy();
-			gesture = undefined;
 			const doc = iframe.contentDocument;
 			if (!doc?.body) return;
 			syncTouchAction();
-			if (swipeSurface)
-				gesture = new DragGesture(
-					doc.documentElement,
-					(state) => {
-						const direction = releasedSwipe(state);
-						if (!direction) return;
-						iframe.dispatchEvent(
-							new CustomEvent(SWIPE_EVENT, {
-								bubbles: true,
-								detail: direction,
-							}),
-						);
-					},
-					{
-						...SWIPE_DRAG_CONFIG,
-						axis: "x",
-						window: doc.defaultView ?? undefined,
-					},
-				);
+			forwardTouches(iframe, doc);
 			observer = new ResizeObserver(measureNextFrame);
 			observer.observe(doc.body);
 			if (doc.documentElement) observer.observe(doc.documentElement);
@@ -328,11 +360,10 @@ export const IsolatedEmailFrame = ({
 			keyDoc?.removeEventListener("keydown", forwardKeyDown);
 			keyDoc?.removeEventListener("load", measure, true);
 			observer?.disconnect();
-			gesture?.destroy();
-			unsubscribeZoom?.();
+			unsubscribeZoom();
 			cancelAnimationFrame(pendingFrame);
 		};
-	}, [swipeSurface]);
+	}, []);
 
 	return (
 		<iframe

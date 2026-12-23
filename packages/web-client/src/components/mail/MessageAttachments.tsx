@@ -122,7 +122,7 @@ export const MessageAttachments = ({
 					status: "failed",
 					title,
 					detail,
-					reportUrl: attachmentReportUrl(reason, attachment.filename, fallback),
+					reportUrl: attachmentReportUrl(reason, fallback),
 				});
 			});
 	};
