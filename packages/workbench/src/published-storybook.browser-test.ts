@@ -319,16 +319,21 @@ describe("the Storybook build published under a path prefix", () => {
 		const { height } = (await drawer.boundingBox()) ?? { height: 0 };
 		assert.ok(height > 0 && height <= 844 * 0.65 + 1, `${height}px tall`);
 
-		// A second tap on a row while the drawer slides out reaches nothing.
+		// A second tap on a row while the drawer slides out does nothing. The slide is
+		// slow here, so that the finger finds the row.
 		await page.waitForTimeout(400);
-		const row = await centre(page, "button", "Folder 2");
-		await page.touchscreen.tap(row.x, row.y);
-		const control = await page.evaluate(
-			({ x, y }) =>
-				document.elementFromPoint(x, y)?.closest("button, li")?.textContent,
-			row,
-		);
-		assert.equal(control, undefined);
+		await page.addStyleTag({
+			content: "[role=dialog] { transition-duration: 2s !important }",
+		});
+		await page.evaluate(`window.taps = 0;
+			addEventListener("click", (event) => {
+				if (event.target.textContent === "Folder 2") window.taps++;
+			}, true)`);
+		for (const _ of ["first", "second"]) {
+			const row = await centre(page, "button", "Folder 2");
+			await page.touchscreen.tap(row.x, row.y);
+		}
+		assert.equal(await page.evaluate("taps"), 1);
 		await gone();
 
 		await page.getByRole("button", { name: "Folders", exact: true }).tap();
