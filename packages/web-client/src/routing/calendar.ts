@@ -441,3 +441,15 @@ export function useBackCloses(active: boolean, onBack: () => boolean): void {
 		disabled: !active,
 	});
 }
+
+/**
+ * Back answered by a panel that fills a phone's screen like a page. The browser
+ * has already stepped back when it asks, so the panel leaves the address only
+ * once the browser has returned to it.
+ */
+export function useBackClosesPanel(active: boolean, onClose: () => void): void {
+	useBackCloses(active, () => {
+		window.addEventListener("popstate", onClose, { once: true });
+		return true;
+	});
+}
