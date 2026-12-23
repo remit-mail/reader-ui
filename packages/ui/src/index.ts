@@ -572,6 +572,11 @@ export {
 	type PageBannerSeverity,
 } from "./components/page-banner.js";
 export {
+	PhoneBar,
+	type PhoneBarDrawer,
+	type PhoneBarProps,
+} from "./components/phone-bar.js";
+export {
 	PullToRefresh,
 	type PullToRefreshProps,
 } from "./components/pull-to-refresh.js";

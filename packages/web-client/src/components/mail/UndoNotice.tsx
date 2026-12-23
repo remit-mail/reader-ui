@@ -1,5 +1,5 @@
 import { UndoLine } from "@remit/ui";
-import { useEffect } from "react";
+import { type RefObject, useEffect } from "react";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { useErrorBanners } from "../ui/error-banner-context";
 
@@ -16,9 +16,12 @@ export interface UndoOffer {
 export const UndoNotice = ({
 	offer,
 	onClose,
+	bannerRef,
 }: {
 	offer: UndoOffer | undefined;
 	onClose: () => void;
+	/** Gets the id of the banner entry, for news that belongs below it. */
+	bannerRef: RefObject<string | undefined>;
 }) => {
 	const isDesktop = useIsDesktop();
 	const { pushError, dismissError } = useErrorBanners();
@@ -31,8 +34,9 @@ export const UndoNotice = ({
 			action: undo && { kind: "button", label: "Undo", onClick: undo },
 			onDismiss: onClose,
 		});
+		bannerRef.current = id;
 		return () => dismissError(id);
-	}, [isDesktop, offer, onClose, pushError, dismissError]);
+	}, [isDesktop, offer, onClose, bannerRef, pushError, dismissError]);
 	if (isDesktop || !offer) return null;
 	const { title, undo } = offer;
 	return (

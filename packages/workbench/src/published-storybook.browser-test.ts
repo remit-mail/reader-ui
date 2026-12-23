@@ -22,7 +22,7 @@ import type { AddressInfo } from "node:net";
 import { extname, join, relative, resolve, sep } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { type Browser, chromium, type Page } from "playwright";
+import { type Browser, chromium, devices, type Page } from "playwright";
 
 const workbench = fileURLToPath(new URL("..", import.meta.url));
 const output = join(workbench, "storybook-static");
@@ -114,6 +114,42 @@ const storiesToLoad = async (): Promise<readonly string[]> => {
 	assert.ok(first, "the built index holds no stories");
 	assert.ok(calendar, "the built index holds no calendar route stories");
 	return [first.id, calendar.id];
+};
+
+/**
+ * A finger, through the browser's own input: Base UI follows touch events. They
+ * carry their own clock, so a slow machine doesn't turn a flick into a slow
+ * drag. `rest` lifts the finger only after it has stopped, so the distance alone
+ * decides.
+ */
+const drag = async (
+	page: Page,
+	from: { x: number; y: number },
+	dy: number,
+	{ moves = 10, rest = false } = {},
+): Promise<void> => {
+	const cdp = await page.context().newCDPSession(page);
+	let timestamp = Date.now() / 1000;
+	const send = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+		cdp.send("Input.dispatchTouchEvent", {
+			type,
+			touchPoints: y === undefined ? [] : [{ x: from.x, y }],
+			timestamp,
+		});
+	await send("touchStart", from.y);
+	for (let move = 1; move <= moves; move++) {
+		timestamp += 0.008;
+		await send("touchMove", from.y + (dy * move) / moves);
+	}
+	if (rest) timestamp += 0.15;
+	await send("touchEnd");
+	await cdp.detach();
+};
+
+const centre = async (page: Page, role: "button" | "heading", name: string) => {
+	const box = await page.getByRole(role, { name, exact: true }).boundingBox();
+	assert.ok(box, `no ${role} ${name} on the page`);
+	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
 
 interface Point {
@@ -260,6 +296,116 @@ describe("the Storybook build published under a path prefix", () => {
 		await page.keyboard.press("Escape");
 		await to.waitFor({ state: "detached" });
 		await context.close();
+	});
+
+	/**
+	 * Android's Back reaches a page as a close request for its newest watcher, and
+	 * so does Escape on a desktop. No key handler sees the key here, so only that
+	 * request can close anything.
+	 */
+	const back = async (page: Page) => {
+		await page.evaluate(() =>
+			window.addEventListener(
+				"keydown",
+				(event) => event.stopImmediatePropagation(),
+				{ capture: true, once: true },
+			),
+		);
+		await page.keyboard.press("Escape");
+	};
+
+	const openOnPhone = async (id: string) => {
+		const context = await browser.newContext({
+			...devices["Pixel 7"],
+			viewport: { width: 390, height: 844 },
+		});
+		const page = await context.newPage();
+		await page.goto(
+			`${origin}${prefix}/iframe.html?id=${id}&viewMode=story&globals=viewport:mobile`,
+		);
+		return page;
+	};
+
+	it("pulls the drawer up from the phone bar, and closes it again", async () => {
+		const page = await openOnPhone("layout-phone-bar--drawer-open");
+		const drawer = page.getByRole("dialog", { name: "Folders" });
+		const gone = () => drawer.waitFor({ state: "detached" });
+		await drawer.waitFor();
+		await page.getByRole("button", { name: "Close", exact: true }).tap();
+		await gone();
+
+		// A quick thumb sends few touch moves, far apart.
+		for (const button of ["Folders", "Calendar", "Search", "New message"]) {
+			await drag(page, await centre(page, "button", button), -120, {
+				moves: 2,
+			});
+			await drawer.waitFor();
+			await page.waitForTimeout(400);
+			await drag(page, await centre(page, "heading", "Folders"), 250);
+			await gone();
+		}
+
+		const folders = await centre(page, "button", "Folders");
+		await drag(page, folders, -80, { rest: true });
+		await gone();
+
+		await page.getByRole("button", { name: "Folders", exact: true }).tap();
+		await drawer.waitFor();
+		const { height } = (await drawer.boundingBox()) ?? { height: 0 };
+		assert.ok(height > 0 && height <= 844 * 0.65 + 1, `${height}px tall`);
+
+		// A second tap on a row while the drawer slides out does nothing. The slide is
+		// slow here, so that the finger finds the row.
+		await page.waitForTimeout(400);
+		await page.addStyleTag({
+			content: "[role=dialog] { transition-duration: 2s !important }",
+		});
+		await page.evaluate(`window.taps = 0;
+			addEventListener("click", (event) => {
+				if (event.target.textContent === "Folder 2") window.taps++;
+			}, true)`);
+		for (const _ of ["first", "second"]) {
+			const row = await centre(page, "button", "Folder 2");
+			await page.touchscreen.tap(row.x, row.y);
+		}
+		assert.equal(await page.evaluate("taps"), 1);
+		await gone();
+
+		await page.getByRole("button", { name: "Folders", exact: true }).tap();
+		await drawer.waitFor();
+		await back(page);
+		await gone();
+		await page.context().close();
+	});
+
+	it("closes a question on top of a panel by touch, and leaves the panel", async () => {
+		const page = await openOnPhone("overlays-side-panel--phone");
+		const question = page.getByRole("dialog", {
+			name: "Discard your changes?",
+		});
+		const discard = page.getByRole("button", { name: "Discard", exact: true });
+		const gone = () => question.waitFor({ state: "detached" });
+
+		await discard.tap();
+		await page.getByRole("button", { name: "Cancel" }).tap();
+		await gone();
+
+		await discard.tap();
+		await question.waitFor();
+		await page.waitForTimeout(400);
+		await drag(
+			page,
+			await centre(page, "heading", "Discard your changes?"),
+			150,
+		);
+		await gone();
+
+		await discard.tap();
+		await question.waitFor();
+		await back(page);
+		await gone();
+		await page.getByRole("dialog", { name: "Edit calendar" }).waitFor();
+		await page.context().close();
 	});
 
 	it("finds a typed city after a click or a tap on the time zone", async () => {

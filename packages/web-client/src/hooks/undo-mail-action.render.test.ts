@@ -315,6 +315,12 @@ it("a run that ends late does not take the undo of a newer run", async () => {
 	assert.equal(undoButtons().length, 0);
 });
 
+const inboxMail = (count: number) =>
+	Array.from({ length: count }, (_, index) => ({
+		id: `i${index}`,
+		mailboxId: "inbox",
+	}));
+
 it("an undo under way stops before its next request once mail moves again", async () => {
 	let settleUndo: (answer: unknown) => void = () => {};
 	const verbs = mountVerbs((call) =>
@@ -324,23 +330,33 @@ it("an undo under way stops before its next request once mail moves again", asyn
 				})
 			: accepted,
 	);
-	verbs.move(
-		[
-			{ id: "m1", mailboxId: "inbox" },
-			{ id: "m2", mailboxId: "sent" },
-		],
-		"archive",
-	);
+	verbs.move([...inboxMail(101), { id: "m2", mailboxId: "sent" }], "archive");
 	await dom?.waitFor(() => undoButtons().length === 1);
+	const sent = moves()?.length ?? 0;
 	dom?.click(undoButtons()[0]);
-	await dom?.waitFor(() => moves()?.length === 2);
+	await dom?.waitFor(() => moves()?.length === sent + 1);
 	await verbs.move([{ id: "m2", mailboxId: "archive" }], "receipts");
+	await dom?.waitFor(() => undoButtons().length === 1);
+	const newerUndo = undoButtons()[0];
 	settleUndo(accepted);
 	await dom?.waitFor(() => dom?.text().includes("1 more after") === true);
 	assert.deepEqual(moves()?.at(-1), [["m2"], "receipts"]);
-	assert.match(dom?.text() ?? "", /Moved to Receipts/);
+	assert.equal(undoButtons()[0], newerUndo);
 	dom?.click(dom.byLabel("Dismiss information"));
-	assert.match(dom?.text() ?? "", /Undo stopped.*1 message was left as it is/);
+	assert.match(dom?.text() ?? "", /Undo stopped.*2 messages were left/);
+});
+
+it("an undo in several requests counts every refusal in one warning", async () => {
+	const verbs = mountVerbs((call) =>
+		call.body?.destinationMailboxId === "inbox"
+			? { successCount: 99, failureCount: 1 }
+			: accepted,
+	);
+	verbs.move(inboxMail(200), "archive");
+	await dom?.waitFor(() => undoButtons().length === 1);
+	dom?.click(undoButtons()[0]);
+	await dom?.waitFor(() => !dom?.text().includes("Undoing"));
+	assert.match(dom?.text() ?? "", /Couldn't move 2 of 200 messages/);
 });
 
 it("a move the server partly refused says so and offers no undo", async () => {
