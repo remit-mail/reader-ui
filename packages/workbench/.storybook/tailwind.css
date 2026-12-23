@@ -12,6 +12,6 @@
 @source "../../web-client/src/**/*.{ts,tsx}";
 
 /* The auth page frame (radial bg, centring, card max-width) lives in the
-   remit-ui <AuthCard> component. Amplify structural overrides below are
+   @remit/ui <AuthCard> component. Amplify structural overrides below are
    unlayered, scoped to [data-auth-page]. */
 @import "../../web-client/src/auth/auth.css";

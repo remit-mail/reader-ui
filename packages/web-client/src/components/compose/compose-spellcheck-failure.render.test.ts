@@ -40,7 +40,7 @@ before(async () => {
 		configurable: true,
 	});
 	harness = createDomHarness();
-	// remit-ui's `.tsx` is transpiled here with the classic JSX runtime, which
+	// @remit/ui's `.tsx` is transpiled here with the classic JSX runtime, which
 	// reads a global `React`. The harness installs it, so the editor is pulled
 	// in after one exists rather than at import time.
 	({ ComposeBody } = await import("@remit/ui/rich-text"));

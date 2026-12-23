@@ -12,8 +12,7 @@
  *      mailbox. Clicking a row opens the normal reading pane (read-only;
  *      editing IMAP drafts in compose is a known follow-up gap).
  *
- * Reuses the remit-ui ComfortableRow / CompactRow with density, under sticky
- * section headers.
+ * The rows are the mail list's comfortable row, under sticky section headers.
  *
  * Dedup note: Remit draft rows and IMAP \Drafts messages have no shared key
  * today (no IMAP APPEND-as-draft path exists). Both sections render without
