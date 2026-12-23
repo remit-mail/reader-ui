@@ -1,12 +1,10 @@
 import { type ReactNode, useId } from "react";
-import { ChevronDown, ChevronRight, Repeat } from "../icons.js";
+import { Repeat } from "../icons.js";
 import { addDays, daysFrom } from "../lib/agenda-time.js";
 import { calendarColorClasses } from "../lib/calendar-color.js";
 import { cn } from "../lib/cn.js";
 import { NO_REPEAT, repeatChoices } from "../lib/recurrence.js";
-import { CalendarGuestsField } from "./calendar-guests.js";
 import type { CalendarDescriptor, EventDraft } from "./calendar-types.js";
-import { Button } from "./ui/button.js";
 import { Checkbox } from "./ui/checkbox.js";
 import { Input } from "./ui/input.js";
 import { Label } from "./ui/label.js";
@@ -17,19 +15,10 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "./ui/select.js";
-import { Textarea } from "./ui/textarea.js";
-
-/**
- * `compact` folds everything past the three core fields behind a disclosure,
- * for a rail. `pane` has the room to show the whole event at once and labels
- * every field.
- */
-export type EventEditorLayout = "compact" | "pane";
 
 export interface EventFieldProps {
 	draft: EventDraft;
 	onChange: (draft: EventDraft) => void;
-	layout?: EventEditorLayout;
 	/** Grows the controls to a thumb target. */
 	touch?: boolean;
 }
@@ -55,27 +44,6 @@ export function EventField({
 			</span>
 			{children}
 		</div>
-	);
-}
-
-export function EventTitleField({
-	draft,
-	onChange,
-	layout = "compact",
-	touch,
-}: EventFieldProps) {
-	const roomy = layout === "pane";
-	return (
-		<Input
-			value={draft.title}
-			placeholder="Title"
-			aria-label="Title"
-			onChange={(e) => setField({ draft, onChange }, "title", e.target.value)}
-			className={cn(
-				roomy ? "h-11 text-lg font-medium md:text-lg" : "font-medium",
-				touch && "min-h-11",
-			)}
-		/>
 	);
 }
 
@@ -232,11 +200,8 @@ export function EventRepeatField({
 	onChange,
 	touch,
 	repeatEditable = true,
-	onCustom,
 }: EventFieldProps & {
 	repeatEditable?: boolean;
-	/** Absent leaves the picker to its derived choices. */
-	onCustom?: () => void;
 }) {
 	if (!repeatEditable)
 		return (
@@ -251,236 +216,10 @@ export function EventRepeatField({
 			date={draft.date}
 			startTime={draft.startTime}
 			onChange={(next) => setField({ draft, onChange }, "repeat", next)}
-			onCustom={onCustom}
 			className={touch ? "min-h-11" : ""}
 		/>
 	);
 }
-
-export function EventLocationField({
-	draft,
-	onChange,
-	touch,
-}: EventFieldProps) {
-	return (
-		<Input
-			value={draft.location}
-			placeholder="Location"
-			aria-label="Location"
-			onChange={(e) =>
-				setField({ draft, onChange }, "location", e.target.value)
-			}
-			className={touch ? "min-h-11" : ""}
-		/>
-	);
-}
-
-export function EventGuestsField({ draft, onChange, touch }: EventFieldProps) {
-	return (
-		<CalendarGuestsField
-			value={draft.guests}
-			onChange={(guests) => onChange({ ...draft, guests })}
-			suggestions={[]}
-			onQuery={() => undefined}
-			touch={touch}
-		/>
-	);
-}
-
-export function EventNotesField({
-	draft,
-	onChange,
-	layout = "compact",
-}: EventFieldProps) {
-	return (
-		<Textarea
-			value={draft.notes}
-			placeholder="Notes"
-			aria-label="Notes"
-			onChange={(e) => setField({ draft, onChange }, "notes", e.target.value)}
-			rows={layout === "pane" ? 6 : 3}
-		/>
-	);
-}
-
-export interface EventEditorProps {
-	draft: EventDraft;
-	onChange: (draft: EventDraft) => void;
-	calendars: CalendarDescriptor[];
-	layout?: EventEditorLayout;
-	/** The folded section is open. The caller owns it so a story can start open. */
-	expanded?: boolean;
-	/** Absent means there is no fold: every field is on screen. */
-	onToggleExpanded?: () => void;
-	onSave: () => void;
-	onCancel: () => void;
-	onDelete?: () => void;
-	saveLabel?: string;
-	/** Sits above the fields — the quick-entry field, or a scope reminder. */
-	header?: ReactNode;
-	/**
-	 * The rule belongs to the series, not to one morning of it. An edit scoped to
-	 * a single instance reads the rule back instead of offering to change it.
-	 */
-	repeatEditable?: boolean;
-	/**
-	 * Whether guests can be written here. Off unless a surface says otherwise: a
-	 * box that takes names and drops them is worse than no box, because the
-	 * reader only finds out later, from an event with nobody on it.
-	 */
-	guestsEditable?: boolean;
-	/**
-	 * Whether the event can be moved to another calendar. An edit cannot: the
-	 * collection a resource lives in is part of its address, so a picker that
-	 * changes it and saves nothing is a control that lies.
-	 */
-	calendarEditable?: boolean;
-	/** Opens the custom-rule editor. Absent leaves the derived choices alone. */
-	onCustomRepeat?: () => void;
-	/** Grows the controls for a rail. */
-	touch?: boolean;
-	className?: string;
-}
-
-/**
- * Three fields make an event: what, when, and which calendar. Everything else
- * — where, who, notes, repeat — is real and reachable, folded away where the
- * form is a rail and open where the form is a pane, because a fold buys room
- * only where room is scarce.
- */
-export function EventEditor({
-	draft,
-	onChange,
-	calendars,
-	layout = "compact",
-	expanded = false,
-	onToggleExpanded,
-	onSave,
-	onCancel,
-	onDelete,
-	saveLabel = "Add",
-	header,
-	repeatEditable = true,
-	guestsEditable = false,
-	calendarEditable = true,
-	onCustomRepeat,
-	touch,
-	className,
-}: EventEditorProps) {
-	const roomy = layout === "pane";
-	const common = { draft, onChange, layout, touch };
-
-	const title = <EventTitleField {...common} />;
-	const when = <EventWhenField {...common} />;
-	const calendarPicker = (
-		<EventCalendarField {...common} calendars={calendars} />
-	);
-	const repeat = (
-		<EventRepeatField
-			{...common}
-			repeatEditable={repeatEditable}
-			onCustom={onCustomRepeat}
-		/>
-	);
-	const location = <EventLocationField {...common} />;
-	const guests = <EventGuestsField {...common} />;
-	const notes = <EventNotesField {...common} />;
-
-	const actions = (
-		<div className={cn("flex items-center gap-2", roomy ? "pt-2" : "pt-1")}>
-			<Button
-				size={touch || roomy ? "default" : "sm"}
-				onClick={onSave}
-				disabled={endsBeforeStart(draft)}
-				className={touch ? "min-h-11 flex-1" : ""}
-			>
-				{saveLabel}
-			</Button>
-			<Button
-				variant="ghost"
-				size={touch || roomy ? "default" : "sm"}
-				onClick={onCancel}
-				className={touch ? "min-h-11" : ""}
-			>
-				Cancel
-			</Button>
-			{onDelete && (
-				<Button
-					variant="ghost"
-					size={touch || roomy ? "default" : "sm"}
-					onClick={onDelete}
-					className={cn("ml-auto text-destructive", touch && "min-h-11")}
-				>
-					Delete
-				</Button>
-			)}
-		</div>
-	);
-
-	if (roomy) {
-		return (
-			<div className={cn("flex flex-col gap-5", className)}>
-				{header}
-				<EventField label="Title">{title}</EventField>
-				<EventField label="When">{when}</EventField>
-				{calendarEditable && (
-					<EventField label="Calendar">{calendarPicker}</EventField>
-				)}
-				<EventField label="Repeat">{repeat}</EventField>
-				<EventField label="Location">{location}</EventField>
-				{guestsEditable && <EventField label="Guests">{guests}</EventField>}
-				<EventField label="Notes">{notes}</EventField>
-				{actions}
-			</div>
-		);
-	}
-
-	const folded = onToggleExpanded !== undefined && !expanded;
-
-	return (
-		<div className={cn("flex flex-col gap-3", className)}>
-			{header}
-
-			{title}
-			{when}
-			{calendarEditable && calendarPicker}
-
-			{onToggleExpanded && (
-				<Button
-					variant="ghost"
-					size="xs"
-					onClick={onToggleExpanded}
-					aria-expanded={expanded}
-					className={cn(
-						"-ml-2 self-start text-muted-foreground",
-						touch && "h-11",
-					)}
-				>
-					{expanded ? (
-						<ChevronDown className="size-3.5" />
-					) : (
-						<ChevronRight className="size-3.5" />
-					)}
-					{expanded ? "Fewer details" : "More details"}
-				</Button>
-			)}
-
-			{!folded && (
-				<div className="flex flex-col gap-2 border-t border-border pt-3">
-					{location}
-					{guestsEditable && guests}
-					{repeat}
-					{notes}
-				</div>
-			)}
-
-			{actions}
-		</div>
-	);
-}
-
-/** The value "Custom…" carries. No rule reads like this, so nothing collides. */
-const CUSTOM_OPTION = "__custom__";
 
 /**
  * The rules a date can repeat by, plus whatever rule the event already carries.
@@ -492,14 +231,12 @@ function RepeatPicker({
 	date,
 	startTime,
 	onChange,
-	onCustom,
 	className,
 }: {
 	value: string;
 	date: string;
 	startTime: string;
 	onChange: (repeat: string) => void;
-	onCustom?: () => void;
 	className?: string;
 }) {
 	const offered = repeatChoices(date, startTime);
@@ -510,18 +247,13 @@ function RepeatPicker({
 	const options = [
 		{ value: NO_REPEAT, label: "Does not repeat" },
 		...choices.map((choice) => ({ value: choice, label: choice })),
-		...(onCustom ? [{ value: CUSTOM_OPTION, label: "Custom…" }] : []),
 	];
 
 	return (
 		<Select
 			items={options}
 			value={value}
-			onValueChange={(next) => {
-				if (next === null) return;
-				if (next === CUSTOM_OPTION) onCustom?.();
-				else onChange(next);
-			}}
+			onValueChange={(next) => next !== null && onChange(next)}
 		>
 			<SelectTrigger aria-label="Repeat" className={cn("w-full", className)}>
 				<Repeat className="text-muted-foreground" />

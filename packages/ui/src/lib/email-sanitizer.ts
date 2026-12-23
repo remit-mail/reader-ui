@@ -3,7 +3,6 @@ import type { CidResolver } from "./cid-resolver.js";
 import { generateLayoutClampCSS } from "./email-layout-clamp.js";
 
 export type { CidResolver } from "./cid-resolver.js";
-export { buildCidResolver } from "./cid-resolver.js";
 export { generateLayoutClampCSS } from "./email-layout-clamp.js";
 
 export interface SanitizeOptions {

@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import type { AccountService } from "./account-service-choice.js";
-import { ACCOUNT_NO_SERVICE_TOGGLES_MESSAGE } from "./account-service-status.js";
 import {
 	type AccountServiceIntent,
 	AccountServiceToggles,
@@ -114,7 +113,8 @@ export const ImapAccount: Story = {
 				onRequestChange={() => {}}
 			/>
 			<p className="border-t border-border pt-2 text-xs text-faint">
-				{ACCOUNT_NO_SERVICE_TOGGLES_MESSAGE}
+				This account connects over IMAP, which carries mail and nothing else.
+				There is nothing to switch.
 			</p>
 		</>
 	),

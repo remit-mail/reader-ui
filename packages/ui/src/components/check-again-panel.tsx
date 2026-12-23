@@ -1,6 +1,6 @@
 import type { RemitImapRescanFailureCode } from "@remit/api-http-client/types.gen.ts";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
-import { CHECK_AGAIN_FAILURE_SENTENCES, formatSpamScore } from "./spam-copy.js";
+import { CHECK_AGAIN_FAILURE_SENTENCES } from "./spam-copy.js";
 import { Button, buttonVariants } from "./ui/button.js";
 import { Progress } from "./ui/progress.js";
 
@@ -189,33 +189,5 @@ export function CheckAgainPanel(props: CheckAgainPanelProps) {
 				</Button>
 			</div>
 		</PanelFrame>
-	);
-}
-
-export type CheckAgainOutcome =
-	| "NowSpam"
-	| "NowSuspected"
-	| "NowClean"
-	| "Unchanged";
-
-const OUTCOME_LABELS: Record<CheckAgainOutcome, string> = {
-	NowSpam: "Now: Spam",
-	NowSuspected: "Now: suspected",
-	NowClean: "Now: clean",
-	Unchanged: "Unchanged",
-};
-
-/** The dashed tag a row carries once its Check again batch lands. */
-export function CheckAgainResultTag({
-	outcome,
-	score,
-}: {
-	outcome: CheckAgainOutcome;
-	score: number;
-}) {
-	return (
-		<span className="inline-flex shrink-0 items-center rounded-md border border-dashed border-input px-1.5 text-xs font-medium leading-4 text-muted-foreground tabular-nums">
-			{`${OUTCOME_LABELS[outcome]} ${formatSpamScore(score)}`}
-		</span>
 	);
 }
