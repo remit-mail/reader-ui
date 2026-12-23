@@ -27,6 +27,40 @@ export const Default: Story = {
 			await canvas.findByText("Reached Spam 7 · Warned 5"),
 		).toBeVisible();
 		await expect(await canvas.findByText("0.85")).toBeVisible();
+		await expect(
+			await canvas.findByRole("link", {
+				name: "Your parcel could not be delivered",
+			}),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole("link", { name: "Only today: 80% off everything" }),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole("link", { name: "You have won a holiday" }),
+		).toBeVisible();
+	},
+};
+
+/** On a phone each flagged message is one card, and nothing scrolls sideways. */
+export const FlaggedOnPhone: Story = {
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const subject = await canvas.findByRole("link", {
+			name: "Your parcel could not be delivered",
+		});
+		const card = subject.closest("tr");
+		const frame = subject.closest("table")?.parentElement;
+		if (!card || !frame) throw new Error("the flagged mail is not listed");
+
+		const sender = within(card).getByText("Northwind Parcels");
+		const action = within(card).getByText("Warned");
+		const { bottom } = subject.getBoundingClientRect();
+		await expect(sender.getBoundingClientRect().top).toBeGreaterThan(bottom);
+		await expect(action.getBoundingClientRect().top).toBeGreaterThan(
+			sender.getBoundingClientRect().top,
+		);
+		await expect(frame.scrollWidth).toBe(frame.clientWidth);
 	},
 };
 

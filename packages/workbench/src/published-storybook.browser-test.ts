@@ -12,7 +12,7 @@
  *
  * The same build carries what needs a real finger: a story's play function
  * dispatches events straight at an element, so it cannot tell that a list is
- * painted behind the surface it opened from.
+ * painted behind the surface it opened from, or where a press puts the caret.
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -225,6 +225,37 @@ describe("the Storybook build published under a path prefix", () => {
 		await page.keyboard.press("Escape");
 		await to.waitFor({ state: "detached" });
 		await context.close();
+	});
+
+	it("finds a typed city after a click or a tap on the time zone", async () => {
+		for (const press of ["click", "tap"] as const) {
+			const context = await browser.newContext({ hasTouch: press === "tap" });
+			const page = await context.newPage();
+			await page.goto(
+				`${origin}${prefix}/iframe.html?id=primitives-comboboxes--time-zone-chosen&viewMode=story`,
+			);
+			const zone = page.getByLabel("Time zone");
+			// After a tap the list opens a moment later, and typing waits for it.
+			const zones = page.getByRole("option");
+			const london = page.getByRole("option", { name: "Europe/London" });
+
+			await zone[press]();
+			await zones.first().waitFor();
+			await page.keyboard.type("lond");
+			await london.waitFor();
+			await page.keyboard.press("Tab");
+			await london.waitFor({ state: "hidden" });
+			assert.equal(await zone.inputValue(), "Europe/Amsterdam");
+
+			await zone[press]();
+			await zone[press]();
+			await zones.first().waitFor();
+			await page.keyboard.type("lond");
+			await london[press]();
+			await london.waitFor({ state: "hidden" });
+			assert.equal(await zone.inputValue(), "Europe/London");
+			await context.close();
+		}
 	});
 
 	it("swipes from mail to mail with a finger on the mail itself", async () => {
