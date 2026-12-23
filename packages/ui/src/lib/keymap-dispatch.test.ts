@@ -13,6 +13,7 @@ const stroke = (partial: Partial<KeyStroke> & { key: string }): KeyStroke => ({
 	altKey: false,
 	inEditable: false,
 	onControl: false,
+	isDesktop: true,
 	...partial,
 });
 
