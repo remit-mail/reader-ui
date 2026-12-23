@@ -8,10 +8,9 @@ export const SetPageAction = createContext<
 
 /**
  * Names the open page's primary action, which the layout draws in the top bar
- * on desktop and in the tab bar elsewhere. Pass a stable object, or undefined
- * while the page has none.
+ * on desktop and in the tab bar elsewhere. Pass a stable object.
  */
-export function usePageAction(action: PrimaryAction | undefined) {
+export function usePageAction(action: PrimaryAction) {
 	const setAction = useContext(SetPageAction);
 	useEffect(() => {
 		setAction(action);

@@ -285,16 +285,10 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			range: clickRange(day, now.getHours() * 60),
 		});
 	}, [shown, date, openedEvent, closeToView, setOrigin, dispatch]);
-	// The tab bar stays in reach beside an open draft, and a second New event there
-	// would replace what was typed.
-	const offersNewEvent = isDesktop || session.mode === "idle";
 	usePageAction(
 		useMemo(
-			() =>
-				offersNewEvent
-					? { label: "New event", icon: Plus, onClick: newEvent }
-					: undefined,
-			[offersNewEvent, newEvent],
+			() => ({ label: "New event", icon: Plus, onClick: newEvent }),
+			[newEvent],
 		),
 	);
 	const weekNumber =
