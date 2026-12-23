@@ -138,11 +138,6 @@ function MailLayout() {
 		setSearchInput("");
 	}, [setSearchInput]);
 
-	// Esc inside the search field clears only the query (#489).
-	const handleSearchClearQuery = useCallback(() => {
-		setSearchInput("");
-	}, [setSearchInput]);
-
 	const accounts = config?.accounts ?? [];
 	const mailboxNameIndex = useMailboxNameIndex(accounts);
 	const resultFolderIndex = useResultFolderIndex(accounts).index;
@@ -166,14 +161,22 @@ function MailLayout() {
 	if (openedSearch?.as === "field" && opensDetail) setOpenedSearch(undefined);
 	const searchOpen = openedSearch?.view === viewKey && openedSearch.as;
 	const closeSearch = useCallback(() => setOpenedSearch(undefined), []);
+	// Esc in the top bar's field (#489), and the way out of a search without
+	// matches, which goes back to the list and not to an empty field.
+	const handleSearchClearQuery = useCallback(() => {
+		setSearchInput("");
+		closeSearch();
+	}, [setSearchInput, closeSearch]);
 	// The field would otherwise go with the last letter of a query it was shown
-	// for, and the next letters would run the list's shortcuts.
+	// for, and the next letters would run the list's shortcuts. The desktop's
+	// field is in the top bar and never goes.
 	const changeSearch = useCallback(
 		(query: string) => {
 			setSearchInput(query);
+			if (!isSinglePane) return;
 			setOpenedSearch((opened) => opened ?? { view: viewKey, as: "field" });
 		},
-		[setSearchInput, viewKey],
+		[setSearchInput, isSinglePane, viewKey],
 	);
 	const goToSection = useGoToSection();
 	const browsed = useBrowsedList();
