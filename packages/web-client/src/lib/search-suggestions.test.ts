@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	activeSearchTerm,
+	applyPhoneSearchSuggestion,
 	applySearchSuggestion,
+	buildPhoneSearchSuggestions,
 	buildSearchSuggestions,
 	contactSuggestionValue,
 	SEARCH_SUGGESTION_LIMIT,
 	type SearchSuggestionData,
+	searchSuggestionPrompt,
 	searchSuggestionRequest,
 } from "./search-suggestions.js";
 import { parseSearchTokens } from "./search-tokens.js";
@@ -192,6 +195,51 @@ describe("buildSearchSuggestions", () => {
 			});
 			assert.equal(tokens.length, 1, `${suggestion.value} did not parse`);
 		}
+	});
+});
+
+describe("a phone's row", () => {
+	const offered = (query: string) =>
+		buildPhoneSearchSuggestions(query, query.length).map(({ value }) => value);
+	const tap = (query: string, value: string) => {
+		const button = buildPhoneSearchSuggestions(query, query.length).find(
+			(suggestion) => suggestion.value === value,
+		);
+		assert.ok(button, `${value} is not offered`);
+		return applyPhoneSearchSuggestion(query, query.length, button);
+	};
+
+	it("leads with the filter a word starts, and keeps the others behind it", () => {
+		assert.equal(offered("garden repair")[0], "from:");
+		assert.deepEqual(offered("garden unr").slice(0, 2), ["is:unread", "from:"]);
+		assert.equal(new Set(offered("garden unr")).size, offered("a").length);
+	});
+
+	it("does not offer a filter the search already has", () => {
+		assert.ok(!offered("garden is:unread ").includes("is:unread"));
+	});
+
+	it("offers only what the search understands", () => {
+		for (const value of offered("garden")) {
+			assert.equal(parseSearchTokens(value).freeText, "", value);
+		}
+	});
+
+	it("completes the word it starts with, and keeps any other", () => {
+		assert.equal(tap("garden unr", "is:unread").query, "garden is:unread ");
+		assert.deepEqual(tap("garden repair", "from:"), {
+			query: "garden repair from:",
+			cursor: 19,
+		});
+		assert.equal(tap("garden ", "is:unread").query, "garden is:unread ");
+	});
+
+	it("says what to type for a token with nothing to pick", () => {
+		assert.equal(
+			searchSuggestionPrompt("garden from:", 12),
+			"Type a name or address",
+		);
+		assert.equal(searchSuggestionPrompt("garden", 6), undefined);
 	});
 });
 

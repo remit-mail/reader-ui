@@ -846,7 +846,7 @@ export {
 	type SpamWarningBannerProps,
 	type SpamWarningPending,
 } from "./components/spam-warning-banner.js";
-export type { Suggestion } from "./components/suggest-combobox.js";
+export { type Suggestion, SuggestRow } from "./components/suggest-combobox.js";
 export { syncWarningDemoEntries } from "./components/sync-warning-fixtures.js";
 export {
 	formatSyncWarningReport,

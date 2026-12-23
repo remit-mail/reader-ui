@@ -130,6 +130,8 @@ export interface SearchTokenSpec {
 	/** What the token narrows by, in the user's words. */
 	label: string;
 	values: SearchTokenValueSource;
+	/** What to type, where nothing can be picked until something is. */
+	prompt?: string;
 	/** The vocabulary, when `values` is `fixed`. */
 	options?: readonly SearchTokenValueOption[];
 }
@@ -146,10 +148,22 @@ const CATEGORY_ALIASES: Record<string, RemitImapMessageCategory> = {
 	unclassified: "uncategorized",
 };
 
+const DATE_PROMPT = "Type a date, such as 2026-12-31";
+
 /** The whole vocabulary, in the order a suggestion list offers it. */
 export const SEARCH_TOKEN_SPECS: readonly SearchTokenSpec[] = [
-	{ name: "from", label: "Sender", values: "contact" },
-	{ name: "subject", label: "Subject", values: "text" },
+	{
+		name: "from",
+		label: "Sender",
+		values: "contact",
+		prompt: "Type a name or address",
+	},
+	{
+		name: "subject",
+		label: "Subject",
+		values: "text",
+		prompt: "Type a word from the subject",
+	},
 	{
 		name: "category",
 		label: "Category",
@@ -174,8 +188,13 @@ export const SEARCH_TOKEN_SPECS: readonly SearchTokenSpec[] = [
 	},
 	{ name: "in", label: "Folder", values: "mailbox" },
 	{ name: "account", label: "Account", values: "account" },
-	{ name: "after", label: "Sent on or after", values: "date" },
-	{ name: "before", label: "Sent before", values: "date" },
+	{
+		name: "after",
+		label: "Sent on or after",
+		values: "date",
+		prompt: DATE_PROMPT,
+	},
+	{ name: "before", label: "Sent before", values: "date", prompt: DATE_PROMPT },
 ];
 
 const SPECS_BY_NAME = new Map<string, SearchTokenSpec>(
@@ -269,6 +288,12 @@ function parseWord(
 	}
 }
 
+/** A `from:` whose value is still to come. Nobody is looking for that word. */
+const isUnfinished = (word: string): boolean => {
+	const parts = splitSearchTerm(word);
+	return parts?.value === "" && searchTokenSpec(parts.name) !== undefined;
+};
+
 /** Split a query into recognized filter tokens and the remaining free text. */
 export function parseSearchTokens(
 	query: string,
@@ -279,7 +304,7 @@ export function parseSearchTokens(
 	for (const word of splitSearchWords(query)) {
 		const token = parseWord(word.raw, context);
 		if (token) tokens.push(token);
-		else freeWords.push(word.raw);
+		else if (!isUnfinished(word.raw)) freeWords.push(word.raw);
 	}
 	return { freeText: freeWords.join(" "), tokens };
 }

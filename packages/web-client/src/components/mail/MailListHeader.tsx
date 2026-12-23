@@ -46,6 +46,7 @@ import {
 	SearchResults,
 	type SearchScope,
 	type Suggestion,
+	SuggestRow,
 } from "@remit/ui";
 import { X } from "@remit/ui/icons";
 import {
@@ -73,8 +74,9 @@ import {
 import { SearchConversionContext } from "../../lib/search-conversion";
 import { resultsScopeForRoute, routeMailboxId } from "../../lib/search-scope";
 import {
-	activeSearchTerm,
+	applyPhoneSearchSuggestion,
 	applySearchSuggestion,
+	searchSuggestionPrompt,
 } from "../../lib/search-suggestions";
 import { showInlineSearchResults } from "../../lib/search-surface";
 import {
@@ -240,9 +242,13 @@ export function MailListHeader({
 	// An empty field belongs to the recent searches and the filter row, as it
 	// does everywhere else in this pane, so the offer starts with the first
 	// character typed. The caret on the whitespace after a finished token is a
-	// term of its own, which is where the whole vocabulary is offered again —
-	// except on a phone, whose keyboard adds that space after every word it
-	// completes, so the vocabulary would cover the results of a finished query.
+	// term of its own, which is where the whole vocabulary is offered again.
+	//
+	// A phone offers it as a row of buttons with a place of its own, which stays
+	// when the field loses the focus: a row that left would move the result a
+	// finger is on its way to.
+	const isPhone = tier === "phone";
+	const [suggestRow, setSuggestRow] = useState<HTMLDivElement | null>(null);
 	const [caretPosition, setCaretPosition] = useState(0);
 	const [fieldFocused, setFieldFocused] = useState(false);
 	const [caretRequest, setCaretRequest] = useState<
@@ -252,26 +258,24 @@ export function MailListHeader({
 	const suggestions = useSearchSuggestions({
 		query: searchInput,
 		cursor: caretPosition,
-		enabled:
-			fieldFocused &&
-			searchInput.trim().length > 0 &&
-			(tier !== "phone" ||
-				activeSearchTerm(searchInput, caretPosition).raw !== ""),
+		enabled: (isPhone || fieldFocused) && searchInput.trim().length > 0,
+		phone: isPhone,
 	});
 	const applySuggestion = useCallback(
 		(suggestion: Suggestion) => {
-			const applied = applySearchSuggestion(
-				searchInput,
-				caretPosition,
-				suggestion,
-			);
+			const apply = isPhone
+				? applyPhoneSearchSuggestion
+				: applySearchSuggestion;
+			const applied = apply(searchInput, caretPosition, suggestion);
 			onSearchChange(applied.query);
+			setCaretPosition(applied.cursor);
 			setCaretRequest({
 				cursor: applied.cursor,
+				focus: suggestion.value.endsWith(":"),
 				onHandled: () => setCaretRequest(undefined),
 			});
 		},
-		[searchInput, caretPosition, onSearchChange],
+		[isPhone, searchInput, caretPosition, onSearchChange],
 	);
 	// Its own context rather than the chrome: a new offer repaints the field and
 	// leaves the list under it alone.
@@ -282,16 +286,30 @@ export function MailListHeader({
 			onCaretChange: setCaretPosition,
 			onFocusChange: setFieldFocused,
 			...(caret ? { caret } : {}),
+			...(isPhone
+				? {
+						row: suggestRow,
+						prompt: searchSuggestionPrompt(searchInput, caretPosition),
+					}
+				: {}),
 		}),
-		[suggestions, applySuggestion, caret],
+		[
+			suggestions,
+			applySuggestion,
+			caret,
+			isPhone,
+			suggestRow,
+			searchInput,
+			caretPosition,
+		],
 	);
 	const headerSearch = useMemo<HeaderSearchState>(
 		() => ({
 			suggest: searchSuggest,
-			submitOnEnter: tier === "phone",
+			submitOnEnter: isPhone,
 			onClose: onLeaveSearch,
 		}),
-		[searchSuggest, tier, onLeaveSearch],
+		[searchSuggest, isPhone, onLeaveSearch],
 	);
 	const hasQuery = searchInput.trim().length > 0;
 	// Filter tokens (`from:`, `has:attachment`, `account:`, …) parsed live from
@@ -420,8 +438,14 @@ export function MailListHeader({
 	// Handed to the bar rather than rendered here: the bar knows whether rows
 	// are ticked, and a selection's own verbs own the surface while they are up.
 	const makeFilterAction = useMemo(
-		() => (makeFilter ? <MakeFilterAction {...makeFilter} /> : null),
-		[makeFilter],
+		() =>
+			makeFilter ? (
+				<>
+					{isPhone && <SuggestRow ref={setSuggestRow} />}
+					<MakeFilterAction {...makeFilter} />
+				</>
+			) : null,
+		[isPhone, makeFilter],
 	);
 
 	// Tablet + desktop keep the inline toolbar search; while a query is being
@@ -517,7 +541,7 @@ export function MailListHeader({
 		],
 	);
 
-	if (tier === "phone" && searchOpen && searchOpen.as === "screen") {
+	if (isPhone && searchOpen && searchOpen.as === "screen") {
 		const handleSelectResult = (result: SearchResult) => {
 			setRecentSearches(saveRecentSearch(searchInput));
 			onCloseSearch();

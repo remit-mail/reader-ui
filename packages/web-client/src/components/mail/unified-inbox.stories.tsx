@@ -7,10 +7,13 @@ import {
 	mailboxIdFor,
 	mailWorld,
 	newsletterBacklog,
+	senderAddress,
 } from "../../mocks/story-frame/mail-world";
 import { longPress } from "../../mocks/story-frame/touch";
 
 const world = mailWorld();
+
+const ada = world.threads.filter((row) => row.messageId === "msg-q3-planning");
 
 const phone = { viewport: { value: "mobile", isRotated: false } };
 const routeLoad = { timeout: 5000 };
@@ -242,45 +245,66 @@ export const SearchHitOutsideTheInbox: Story = {
 	},
 };
 
-/** Enter runs the words as typed, and only a tapped suggestion joins them. */
+/**
+ * On a phone the suggestions are a row of buttons that takes its own space. Enter
+ * runs the words as typed, and only a tapped button joins them.
+ */
 export const PhoneSearchRunsOnEnter: Story = {
 	tags: ["!dev"],
 	globals: phone,
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				mailWorld({
+					addresses: ada.map(senderAddress),
+				}),
+			),
+		},
+	},
 	play: async () => {
 		await rowOf("Q3 planning");
 		await userEvent.click(page().getByRole("button", { name: "Search" }));
 		const field = page().getByLabelText("Search mail");
+		const button = (name: RegExp) => page().findByRole("option", { name });
+		const tap = async (name: RegExp) =>
+			userEvent.pointer({ keys: "[TouchA]", target: await button(name) });
 
-		await userEvent.type(field, "planning cat");
-		await userEvent.pointer({
-			keys: "[TouchA]",
-			target: await page().findByRole("option", { name: /^category:/ }),
-		});
-		await expect(field).toHaveValue("planning category:");
+		await userEvent.type(field, "planning");
+		const match = await page().findByText("Top matches", {}, routeLoad);
+		const { top } = match.getBoundingClientRect();
+
 		await userEvent.keyboard("{Enter}");
-		await expect(field).toHaveValue("planning category:");
+		await expect(field).toHaveValue("planning");
 		await expect(field).not.toHaveFocus();
+		await expect(await button(/^Sender/)).toBeVisible();
+		await expect(match.getBoundingClientRect().top).toBe(top);
 
-		await userEvent.clear(field);
-		await userEvent.type(field, "planning ");
-		await waitFor(() => expect(page().queryByRole("listbox")).toBeNull());
-		await userEvent.type(field, "f");
-		// The list fades in.
-		await waitFor(() => expect(page().getByRole("listbox")).toBeVisible());
-		await userEvent.keyboard("{Backspace}{Enter}");
-		await expect(field).toHaveValue("planning ");
+		// A whole filter joins the words, and the keyboard stays away.
+		await tap(/^Has attachment$/);
+		await expect(field).toHaveValue("planning has:attachment ");
 		await expect(field).not.toHaveFocus();
-		await waitFor(() => expect(page().queryByRole("listbox")).toBeNull());
 		await expect(
-			await page().findByText("Top matches", {}, routeLoad),
-		).toBeVisible();
+			page().queryByRole("option", { name: /^Has attachment$/ }),
+		).toBeNull();
+
+		// One that needs a value brings the keyboard up for it.
+		await tap(/^Sender/);
+		await expect(field).toHaveValue("planning has:attachment from:");
+		await expect(field).toHaveFocus();
+		await expect(page().getByText("Type a name or address")).toBeVisible();
+		await userEvent.keyboard("ada{Enter}");
+		await expect(field).toHaveValue("planning has:attachment from:ada");
+		await tap(/^Ada Lovelace/);
+		await expect(field).toHaveValue(
+			`planning has:attachment from:${ada[0]?.fromEmail} `,
+		);
 	},
 };
 
 /**
- * An address that carries a query opens the field in the list header, and Enter
- * means the same there. With one account, `account:` and its only value are both
- * a list of one, so a highlight that outlived the tap would sit on the value.
+ * An address that carries a query opens the field in the list header, with the
+ * same row under it. With one account, `account:` and its only value are both a
+ * list of one, so a highlight that outlived the tap would sit on the value.
  */
 export const PhoneSearchFromTheAddress: Story = {
 	tags: ["!dev"],
@@ -298,17 +322,17 @@ export const PhoneSearchFromTheAddress: Story = {
 		const field = page().getByLabelText("Search mail");
 
 		await userEvent.type(field, " account");
-		const option = await page().findByRole("option", { name: /^account:/ });
+		const option = await page().findByRole("option", { name: /^Account/ });
 		await userEvent.keyboard("{ArrowDown}");
 		await expect(option).toHaveAttribute("data-highlighted");
 		await userEvent.pointer({ keys: "[TouchA]", target: option });
 		await expect(field).toHaveValue("planning account:");
 		await expect(page().getAllByRole("option")).toHaveLength(1);
+		await expect(await rowOf("Q3 planning")).toBeVisible();
 
 		await userEvent.keyboard("{Enter}");
 		await expect(field).toHaveValue("planning account:");
 		await expect(field).not.toHaveFocus();
-		await waitFor(() => expect(page().queryByRole("listbox")).toBeNull());
 	},
 };
 

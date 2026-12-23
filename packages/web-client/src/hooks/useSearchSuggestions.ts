@@ -20,6 +20,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useMailContext } from "../lib/mail-context";
 import {
+	buildPhoneSearchSuggestions,
 	buildSearchSuggestions,
 	contactSuggestionValue,
 	SEARCH_SUGGESTION_LIMIT,
@@ -46,12 +47,15 @@ export interface SearchSuggestionsInput {
 	cursor: number;
 	/** Offer nothing while the field is not being typed in. */
 	enabled: boolean;
+	/** Offer what a phone's row holds instead of the list's own rows. */
+	phone: boolean;
 }
 
 export function useSearchSuggestions({
 	query,
 	cursor,
 	enabled,
+	phone,
 }: SearchSuggestionsInput): Suggestion[] {
 	const { accounts } = useMailContext();
 	const { mailboxesByName } = useSearchTokenContext();
@@ -91,7 +95,8 @@ export function useSearchSuggestions({
 
 	return useMemo(() => {
 		if (!enabled) return [];
-		const suggestions = buildSearchSuggestions(query, cursor, {
+		const build = phone ? buildPhoneSearchSuggestions : buildSearchSuggestions;
+		const suggestions = build(query, cursor, {
 			mailboxes,
 			accounts: accountValues,
 			contacts,
@@ -100,6 +105,7 @@ export function useSearchSuggestions({
 		return suggestions.filter((suggestion) => suggestion.value !== "in:");
 	}, [
 		enabled,
+		phone,
 		query,
 		cursor,
 		mailboxes,

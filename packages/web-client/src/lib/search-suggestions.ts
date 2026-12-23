@@ -257,6 +257,63 @@ export function buildSearchSuggestions(
 	return valueSuggestions(spec, term.value ?? "", data);
 }
 
+/**
+ * The buttons a phone offers, most used first. A name that still needs a value
+ * ends in an ellipsis.
+ */
+const PHONE_FILTERS: readonly Suggestion[] = [
+	{ value: "from:", label: "Sender…" },
+	{ value: "is:unread", label: "Unread" },
+	{ value: "has:attachment", label: "Has attachment" },
+	{ value: "is:starred", label: "Starred" },
+	{ value: "in:", label: "Folder…" },
+	{ value: "category:", label: "Category…" },
+	{ value: "subject:", label: "Subject…" },
+	{ value: "after:", label: "Sent on or after…" },
+	{ value: "before:", label: "Sent before…" },
+	{ value: "account:", label: "Account…" },
+	{ value: "is:read", label: "Read" },
+];
+
+const startsAs = (suggestion: Suggestion, typed: string): boolean =>
+	[suggestion.value, suggestion.label].some((text) =>
+		text?.toLowerCase().startsWith(typed.toLowerCase()),
+	);
+
+/**
+ * What a phone's row offers. A token's values, as anywhere. For a bare word the
+ * filters it is the start of, and behind them all the others, so the row is
+ * never empty and a finished word still has somewhere to go.
+ */
+export function buildPhoneSearchSuggestions(
+	query: string,
+	cursor: number,
+	data: SearchSuggestionData = {},
+): Suggestion[] {
+	if (searchSuggestionRequest(query, cursor)?.kind === "value")
+		return buildSearchSuggestions(query, cursor, data);
+	const typed = activeSearchTerm(query, cursor).raw;
+	const started = typed
+		? PHONE_FILTERS.filter((filter) => startsAs(filter, typed))
+		: [];
+	const words = splitSearchWords(query).map((word) => word.raw.toLowerCase());
+	return [
+		...started,
+		...PHONE_FILTERS.filter(
+			(filter) => !started.includes(filter) && !words.includes(filter.value),
+		),
+	];
+}
+
+/** What to type at the caret, for a token with nothing to pick from yet. */
+export const searchSuggestionPrompt = (
+	query: string,
+	cursor: number,
+): string | undefined => {
+	const token = searchSuggestionRequest(query, cursor)?.token;
+	return token && searchTokenSpec(token)?.prompt;
+};
+
 /** A query and where the caret lands in it, after a suggestion is applied. */
 export interface AppliedSearchSuggestion {
 	query: string;
@@ -282,6 +339,23 @@ export function applySearchSuggestion(
 		query: query.slice(0, term.start) + insert + query.slice(term.end),
 		cursor: term.start + insert.length + (complete && followed ? 1 : 0),
 	};
+}
+
+/**
+ * The same for a button of a phone's row. It completes the word it starts with,
+ * and joins the search behind any other, so a tap never costs a typed word.
+ */
+export function applyPhoneSearchSuggestion(
+	query: string,
+	cursor: number,
+	suggestion: Suggestion,
+): AppliedSearchSuggestion {
+	const completes =
+		searchSuggestionRequest(query, cursor)?.kind === "value" ||
+		startsAs(suggestion, activeSearchTerm(query, cursor).raw);
+	if (completes) return applySearchSuggestion(query, cursor, suggestion);
+	const words = `${query.trimEnd()} `;
+	return applySearchSuggestion(words, words.length, suggestion);
 }
 
 /** A contact as the address search returns it, as a suggestion value. */

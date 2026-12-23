@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { X } from "../icons.js";
 import {
 	FilterPanelBoundary,
@@ -15,6 +15,7 @@ import {
 	SearchResults,
 	type SearchScope,
 } from "./search-results.js";
+import { SuggestRow } from "./suggest-combobox.js";
 import { Button } from "./ui/button.js";
 
 export interface MobileSearchViewProps {
@@ -80,8 +81,8 @@ export interface MobileSearchViewProps {
  * recent searches, and the moment something is typed the results and their
  * affordance take the space. Clearing the field brings it back.
  *
- * Completions for what is being typed sit between the field and the body, so
- * the list takes its own space rather than covering either of them.
+ * Suggestions are a row of buttons between the field and the body for as long as
+ * something is typed, so they cover neither.
  *
  * Search scope passes straight through, so the phone tier holds spam out,
  * offers it and labels provenance on exactly the same terms as desktop.
@@ -106,6 +107,7 @@ export function MobileSearchView({
 	footer,
 	suggest,
 }: MobileSearchViewProps) {
+	const [row, setRow] = useState<HTMLDivElement | null>(null);
 	const body = (
 		<div className="pb-[var(--app-tab-bar,0px)]">
 			<SearchResults
@@ -136,7 +138,7 @@ export function MobileSearchView({
 						onRemoveChip={onRemoveChip}
 						globalFocusKey={false}
 						showClearButton={false}
-						suggest={suggest}
+						suggest={suggest && { ...suggest, row }}
 						submitOnEnter
 					/>
 				</div>
@@ -150,6 +152,7 @@ export function MobileSearchView({
 					<X />
 				</Button>
 			</header>
+			{suggest && value.trim().length > 0 && <SuggestRow ref={setRow} />}
 
 			{filter && value.trim().length === 0 ? (
 				<FilterPanelBoundary>

@@ -64,6 +64,9 @@ export interface SearchFieldSuggest {
 	onFocusChange?: (focused: boolean) => void;
 	/** Where to put the caret after the host opened the field or applied a suggestion. */
 	caret?: SearchCaretRequest;
+	/** Set on a phone; see `SuggestComboboxProps`. */
+	row?: Element | null;
+	prompt?: string;
 }
 
 export interface SearchChipInputProps {
@@ -185,6 +188,7 @@ export const SearchChipInput = ({
 	const [announcement, setAnnouncement] = useState("");
 
 	const hasChips = chips.length > 0;
+	const suggestsInRow = suggest?.row !== undefined;
 
 	// A chip list that shrinks from under the focused index (the host removed one,
 	// or the route changed) must not strand the roving tab order out of bounds.
@@ -254,8 +258,13 @@ export const SearchChipInput = ({
 	const handleInputKeyDown = useCallback(
 		(event: React.KeyboardEvent<HTMLInputElement>) => {
 			const input = event.currentTarget;
-			// An open list takes Escape for itself, and the query stands.
-			if (event.key === "Escape" && input.ariaExpanded === "true") return;
+			// A list over the page takes Escape for itself, and the query stands.
+			if (
+				event.key === "Escape" &&
+				input.ariaExpanded === "true" &&
+				!suggestsInRow
+			)
+				return;
 			// A highlighted option takes Enter, which picks it.
 			if (event.key === "Enter" && input.hasAttribute("aria-activedescendant"))
 				return;
@@ -286,7 +295,7 @@ export const SearchChipInput = ({
 					return;
 			}
 		},
-		[chips.length, value, onClear, moveFocus, submitOnEnter],
+		[chips.length, value, onClear, moveFocus, submitOnEnter, suggestsInRow],
 	);
 
 	const handleChipKeyDown = useCallback(
@@ -426,6 +435,8 @@ export const SearchChipInput = ({
 						onPick={suggest.onPick}
 						label="Search suggestions"
 						anchor={fieldRef}
+						row={suggest.row}
+						prompt={suggest.prompt}
 						reopens
 					>
 						<ComboboxChipsInput

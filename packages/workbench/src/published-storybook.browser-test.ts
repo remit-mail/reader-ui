@@ -133,20 +133,21 @@ const drag = async (
 	page: Page,
 	from: { x: number; y: number },
 	dy: number,
-	{ moves = 10, rest = false } = {},
+	{ dx = 0, moves = 10, rest = false } = {},
 ): Promise<void> => {
 	const cdp = await page.context().newCDPSession(page);
 	let timestamp = Date.now() / 1000;
-	const send = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
-		cdp.send("Input.dispatchTouchEvent", {
-			type,
-			touchPoints: y === undefined ? [] : [{ x: from.x, y }],
-			timestamp,
-		});
-	await send("touchStart", from.y);
+	const send = (
+		type: "touchStart" | "touchMove" | "touchEnd",
+		...touchPoints: { x: number; y: number }[]
+	) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints, timestamp });
+	await send("touchStart", from);
 	for (let move = 1; move <= moves; move++) {
 		timestamp += 0.008;
-		await send("touchMove", from.y + (dy * move) / moves);
+		await send("touchMove", {
+			x: from.x + (dx * move) / moves,
+			y: from.y + (dy * move) / moves,
+		});
 	}
 	if (rest) timestamp += 0.15;
 	await send("touchEnd");
@@ -545,6 +546,64 @@ describe("the Storybook build published under a path prefix", () => {
 			assert.equal(await zone.inputValue(), "Europe/London");
 			await context.close();
 		}
+	});
+
+	it("scrolls the phone's search row with a finger without arming Enter", async () => {
+		const context = await browser.newContext({
+			viewport: { width: 360, height: 800 },
+			hasTouch: true,
+			isMobile: true,
+		});
+		const page = await context.newPage();
+		await page.goto(
+			`${origin}${prefix}/iframe.html?id=playground-shipped-mail-unified-inbox--phone&viewMode=story`,
+		);
+		await page.getByRole("button", { name: "Search", exact: true }).tap();
+		const field = page.getByLabel("Search mail");
+		await field.tap();
+		await page.keyboard.type("planning");
+
+		const sender = await page
+			.getByRole("option", { name: /^Sender/ })
+			.boundingBox();
+		assert.ok(sender);
+		const y = sender.y + sender.height / 2;
+		await drag(page, { x: 300, y }, 0, { dx: -210, rest: true });
+		await page.waitForFunction(
+			() => (document.querySelector("[role=listbox]")?.scrollLeft ?? 0) > 100,
+		);
+		await page.keyboard.press("Enter");
+		assert.equal(await field.inputValue(), "planning");
+
+		// The button is lower than the row, and a tap just above it still counts.
+		const folder = await page
+			.getByRole("option", { name: /^Folder/ })
+			.boundingBox();
+		assert.ok(folder);
+		await page.touchscreen.tap(folder.x + folder.width / 2, folder.y - 3);
+		await page.getByRole("option", { name: "Inbox" }).first().waitFor();
+		assert.equal(await field.inputValue(), "planning in:");
+		await context.close();
+	});
+
+	it("makes a filter on the first press while the suggestions are open", async () => {
+		const context = await browser.newContext({
+			viewport: { width: 900, height: 1100 },
+		});
+		const page = await context.newPage();
+		await page.goto(
+			`${origin}${prefix}/iframe.html?id=playground-shipped-mail-unified-inbox--default&viewMode=story`,
+		);
+		await page.getByRole("button", { name: "Search", exact: true }).click();
+		await page.getByLabel("Search mail").click();
+		await page.keyboard.type("planning ");
+		await page.getByRole("listbox").waitFor();
+
+		// The open list hides the page from role queries. It covers the far end of
+		// the button, so the press lands on its words.
+		await page.getByText("Make this a filter").click();
+		await page.getByRole("dialog", { name: "Match properties" }).waitFor();
+		await context.close();
 	});
 
 	it("swipes from mail to mail with a finger on the mail itself", async () => {

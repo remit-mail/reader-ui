@@ -210,9 +210,9 @@ describe("parseSearchTokens", () => {
 		assert.equal(result.tokens.length, 3);
 	});
 
-	it("ignores a bare 'from:' with no value", () => {
-		const result = parseSearchTokens("from:");
-		assert.equal(result.freeText, "from:");
+	it("does not search for a token whose value is still to come", () => {
+		const result = parseSearchTokens("garden repair from:");
+		assert.equal(result.freeText, "garden repair");
 		assert.deepEqual(result.tokens, []);
 	});
 
