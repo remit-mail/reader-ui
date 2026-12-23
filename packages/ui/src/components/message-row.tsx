@@ -340,7 +340,8 @@ export function ComfortableRowLeading({
 				}}
 				className={cn(
 					"absolute inset-0 size-8 items-center justify-center rounded-full border transition-opacity",
-					alwaysVisible ? "flex" : "hidden sm:flex",
+					// On a phone it lies unseen over the avatar, so a tap there selects.
+					"flex after:absolute after:-inset-2",
 					checked
 						? "bg-primary border-primary text-primary-foreground opacity-100"
 						: alwaysVisible

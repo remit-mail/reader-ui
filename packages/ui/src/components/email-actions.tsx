@@ -39,6 +39,8 @@ export interface EmailActionsProps {
 	onDetails?: () => void;
 	trusted?: boolean;
 	onToggleTrusted?: () => void;
+	/** Files these emails and the ones like them that come later. */
+	onOrganize?: () => void;
 	/** The source shows instead of the email. */
 	raw?: boolean;
 	onToggleRaw?: () => void;

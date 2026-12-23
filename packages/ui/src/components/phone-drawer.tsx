@@ -20,7 +20,7 @@ import type {
 	NavLinkComponent,
 	NavMailbox,
 } from "./app-shell-types.js";
-import { DrawerRow } from "./drawer-row.js";
+import { DrawerRow, drawerChipClass } from "./drawer-row.js";
 import { FailureAlert } from "./failure-alert.js";
 import { ROLE_ORDER, roleIcon } from "./nav-sidebar.js";
 
@@ -181,13 +181,7 @@ function LabelChips({
 				{labels.map(({ id, name, color, unseen }) => {
 					const current = selectedNavId === id;
 					const unread = unseen !== undefined && unseen > 0;
-					const className = cn(
-						// 36px to see and, with the gap, 44px to hit.
-						"relative inline-flex h-9 max-w-full items-center gap-2 rounded-full px-3 text-sm outline-none after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-ring",
-						current
-							? "tint font-medium [--c:var(--fabric-accent)]"
-							: "bg-secondary text-secondary-foreground active:bg-accent",
-					);
+					const className = drawerChipClass(current);
 					const ariaLabel = unread ? `${name}, ${unseen} unread` : name;
 					const body = (
 						<>

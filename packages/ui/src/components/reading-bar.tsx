@@ -5,19 +5,22 @@ import { MoveDrawer, type MoveDrawerProps } from "./move-drawer.js";
 import { PhoneBar } from "./phone-bar.js";
 
 export interface ReadingBarProps {
-	/** Who wrote the email the drawer is about. The drawer says so in its title. */
-	from: string;
+	/** What the drawer is about, as its title: "Email from Print shop" or "3 emails". */
+	about: string;
 	onTrash: () => void;
 	/** The email is in Trash, where the button erases it after a question. */
 	inTrash?: boolean;
 	onArchive: () => void;
 	/** Why archiving is off, as the button's own word: it stays, and explains itself. */
 	archiveOff?: "Archived" | "No archive";
-	onReply: () => void;
+	/** Left out while several emails are ticked. */
+	onReply?: () => void;
 	/** What the drawer behind More offers. */
 	more: EmailActionsProps;
 	/** Where the drawer behind Move can send the email. */
 	move: MoveDrawerProps;
+	/** Why moving is off, as the button's own word: each account has its own folders. */
+	moveOff?: "2 accounts";
 	/** The email's account, named over its folders when there is more than one. */
 	account?: string;
 	drawer?: "more" | "move";
@@ -28,10 +31,11 @@ export interface ReadingBarProps {
 
 /**
  * The bottom bar of an open email. It acts on the email in view: after a swipe
- * to the next one, the host passes that one's actions.
+ * to the next one, the host passes that one's actions. On a list where emails are
+ * ticked it acts on all of them, and has no Reply.
  */
 export function ReadingBar({
-	from,
+	about,
 	onTrash,
 	inTrash = false,
 	onArchive,
@@ -39,6 +43,7 @@ export function ReadingBar({
 	onReply,
 	more,
 	move,
+	moveOff,
 	account,
 	drawer,
 	onDrawerChange,
@@ -57,9 +62,10 @@ export function ReadingBar({
 					onClick: archiveOff ? undefined : onArchive,
 				},
 				{
-					label: "Move",
+					label: moveOff ?? "Move",
 					icon: FolderInput,
-					onClick: () => onDrawerChange("move"),
+					disabled: moveOff !== undefined,
+					onClick: moveOff ? undefined : () => onDrawerChange("move"),
 				},
 				{
 					label: "More",
@@ -68,12 +74,12 @@ export function ReadingBar({
 					onClick: () => onDrawerChange("more"),
 				},
 			]}
-			action={{ label: "Reply", icon: Reply, onClick: onReply }}
+			action={onReply && { label: "Reply", icon: Reply, onClick: onReply }}
 			drawer={{
 				title:
 					drawer === "move"
 						? ["Move to folder", account].filter(Boolean).join(" in ")
-						: `Email from ${from}`,
+						: about,
 				open: drawer !== undefined,
 				onOpenChange: (open) => onDrawerChange(open ? "more" : undefined),
 				children:
