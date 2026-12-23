@@ -213,11 +213,14 @@ const DRAFT_GONE_MESSAGE =
 const quotedSubject = (subject: string | undefined): string =>
 	`"${subject || "(No subject)"}"`;
 
-/** The composer says it itself, unless another draft is open by then. */
-const sentDraftGone = (subject: string): PushErrorInput => ({
-	title: "Couldn't send message",
-	detail: `${quotedSubject(subject)} is no longer here, so nothing was sent. Look in Drafts and Sent first.`,
-	reportDetail: "The draft was gone when it was sent.",
+/**
+ * The composer says it itself, unless another draft is open by then. The mail
+ * can have gone out: an earlier Send can have lost its answer.
+ */
+const leftDraftGone = (title: string, subject: string): PushErrorInput => ({
+	title,
+	detail: `${quotedSubject(subject)} was already sent, deleted or moved to another account. Look in Sent and Drafts before you write it again.`,
+	reportDetail: "The draft was gone by then.",
 });
 
 /**
@@ -1045,12 +1048,19 @@ export const ComposeForm = ({
 	);
 
 	const reportSaveFailure = useCallback(
-		(error: unknown) =>
-			pushError({
-				title: "Couldn't save draft",
-				detail: formatErrorDetail(error) ?? "Saving the draft failed.",
-				error,
-			}),
+		(error: unknown, leftSubject?: string) => {
+			const title = "Couldn't save draft";
+			const detail = formatErrorDetail(error) ?? "Saving the draft failed.";
+			if (leftSubject === undefined) pushError({ title, detail, error });
+			else if (isNotFound(error)) pushError(leftDraftGone(title, leftSubject));
+			else
+				pushError({
+					title,
+					detail: `${quotedSubject(leftSubject)} wasn't saved. ${detail}`,
+					reportDetail: detail,
+					error,
+				});
+		},
 		[pushError],
 	);
 
@@ -1076,7 +1086,7 @@ export const ComposeForm = ({
 			const saved = await saveImmediately(openDraft, payload);
 			if (saved.outcome === "failed") {
 				// The reason goes to the file, which is off the screen by then.
-				if (!isOpen(openDraft)) reportSaveFailure(saved.error);
+				if (!isOpen(openDraft)) reportSaveFailure(saved.error, payload.subject);
 				return {
 					outcome: "refused",
 					reason: `The draft could not be saved, so the file was not attached: ${formatErrorDetail(saved.error) ?? "the request failed"}.`,
@@ -1152,8 +1162,8 @@ export const ComposeForm = ({
 	}, [draftData, outboxMessageId, loadAttachments]);
 
 	useEffect(() => {
-		if (!saveError || (draftIsGone && isNotFound(saveError))) return;
-		reportSaveFailure(saveError);
+		if (!saveError || (draftIsGone && isNotFound(saveError.error))) return;
+		reportSaveFailure(saveError.error, saveError.leftSubject);
 	}, [saveError, reportSaveFailure, draftIsGone]);
 
 	const sendMutation = useMutation({
@@ -1222,6 +1232,14 @@ export const ComposeForm = ({
 		sendingRef.current = next;
 		setSendingDrafts(next);
 	}, []);
+	// The next new message starts empty while this one is on its way, and gets
+	// this text back only when it was not sent.
+	useEffect(
+		() => () => {
+			if (sendingRef.current.has(openDraft)) openDraft.isLeft = true;
+		},
+		[openDraft],
+	);
 	// Every refusal carries the sentence that explains it. Send is never a
 	// no-op: the state it reads has no way to be blocked without a reason. A
 	// ready state carries the account the message goes out from, so the send
@@ -1361,7 +1379,8 @@ export const ComposeForm = ({
 			if (draftIsUnchanged(payload)) return true;
 			const result = await saveImmediately(openDraft, payload);
 			if (!isOpen(openDraft)) {
-				if (result.outcome === "failed") reportSaveFailure(result.error);
+				if (result.outcome === "failed")
+					reportSaveFailure(result.error, payload.subject);
 				return undefined;
 			}
 			return result.outcome === "saved";
@@ -1415,7 +1434,10 @@ export const ComposeForm = ({
 
 				if (flushed.outcome === "failed") {
 					if (outboxMessageId && isNotFound(flushed.error)) {
-						if (!isOpen(openDraft)) pushError(sentDraftGone(payload.subject));
+						if (!isOpen(openDraft))
+							pushError(
+								leftDraftGone("Couldn't send message", payload.subject),
+							);
 						return;
 					}
 					reportSendFailure(
@@ -1441,7 +1463,10 @@ export const ComposeForm = ({
 					.catch((error: unknown) => {
 						if (isNotFound(error)) {
 							markDraftGone(messageId);
-							if (!isOpen(openDraft)) pushError(sentDraftGone(payload.subject));
+							if (!isOpen(openDraft))
+								pushError(
+									leftDraftGone("Couldn't send message", payload.subject),
+								);
 							return null;
 						}
 						const reason = mailSyncOffReason(error);

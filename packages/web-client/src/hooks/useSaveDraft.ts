@@ -254,7 +254,11 @@ export const useSaveDraft = ({
 	onDraftSaved,
 }: UseSaveDraftOptions) => {
 	const [saveState, setSaveState] = useState<ComposeSaveState>(IDLE);
-	const [saveError, setSaveError] = useState<unknown>(null);
+	/** With its subject when another draft is open by then. */
+	const [saveError, setSaveError] = useState<{
+		error: unknown;
+		leftSubject?: string;
+	} | null>(null);
 	// The draft the server no longer has under this id: moved to another account,
 	// sent or deleted from somewhere else while it was open here.
 	const [goneDraftId, setGoneDraftId] = useState<string>();
@@ -517,7 +521,11 @@ export const useSaveDraft = ({
 				const saving = enqueueSave(draft, data, acknowledge);
 				release();
 				saving.catch((error: unknown) => {
-					setSaveError(error);
+					const isOnScreen = openDraftRef.current === draft;
+					setSaveError({
+						error,
+						leftSubject: isOnScreen ? undefined : data.subject,
+					});
 					showSaveState(draft, SAVE_FAILED);
 				});
 			}, 2000);

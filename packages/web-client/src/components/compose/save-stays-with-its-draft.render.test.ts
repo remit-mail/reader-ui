@@ -95,6 +95,7 @@ let sent: string[];
 let openId: string | undefined;
 let closed: number;
 let open: (id: string | undefined) => void;
+let close: (isClosed: boolean) => void;
 let hold: ((call: HttpCall) => Promise<unknown> | undefined) | undefined;
 const closeRequestRef: {
 	current: (() => Promise<boolean | undefined>) | null;
@@ -139,8 +140,11 @@ const answer = async (call: HttpCall): Promise<unknown> => {
 
 const Composer = ({ start }: { start: string | undefined }) => {
 	const [id, setId] = useState(start);
+	const [isClosed, setIsClosed] = useState(false);
 	openId = id;
 	open = (next) => act(() => setId(next));
+	close = (next) => act(() => setIsClosed(next));
+	if (isClosed) return null;
 	return createElement(ComposeForm, {
 		mode: "new",
 		account: first,
@@ -338,7 +342,8 @@ describe("a draft that is left for another one while it is saved", () => {
 		await release();
 
 		assert.deepEqual(sent, []);
-		assert.match(harness.text(), /"one" is no longer here/);
+		assert.match(harness.text(), /"one" was already sent, deleted or moved/);
+		assert.doesNotMatch(harness.text(), /nothing was sent/);
 		assert.doesNotMatch(harness.text(), /not found/);
 		assert.equal(subject().value, "two");
 	});
@@ -391,6 +396,23 @@ describe("a draft that is left for another one while it is saved", () => {
 
 		assert.match(harness.text(), /Couldn't save draft/);
 	});
+
+	for (const [status, says] of [
+		[500, /"Typed and left" wasn't saved\./],
+		[404, /"Typed and left" was already sent, deleted or moved/],
+	] as const) {
+		it(`says which draft was not saved after a ${status}`, async () => {
+			await mount("draft-one");
+			hold = (call) =>
+				isWrite(call) ? Promise.resolve(httpError(status)) : undefined;
+			harness.type(subject(), "Typed and left");
+			await openTwo();
+			await harness.wait(AUTOSAVE_MS);
+
+			assert.match(harness.text(), /Couldn't save draft/);
+			assert.match(harness.text(), says);
+		});
+	}
 
 	it("does not hold back the other one while its save is slow", async () => {
 		await mount("draft-one");
@@ -511,6 +533,36 @@ describe("a new message that is left before it has an id", () => {
 		await harness.waitFor(() => subject().value === "New one", "its text");
 		await harness.wait(AUTOSAVE_MS);
 		assert.deepEqual(subjects(), ["New one", "one", "two"]);
+	});
+
+	it("is not offered again while it is being sent", async () => {
+		await mount(undefined);
+		const release = holdFirstWrite();
+		newMessage("On its way");
+		press("Send");
+		close(true);
+		close(false);
+		await harness.wait(50);
+		assert.equal(subject().value, "");
+		await release();
+		await harness.wait(AUTOSAVE_MS);
+
+		assert.deepEqual(sent, ["draft-new-2"]);
+		assert.deepEqual(subjects(), ["On its way", "one", "two"]);
+		assert.equal(subject().value, "");
+	});
+
+	it("comes back when it could not be sent after the composer was closed", async () => {
+		await mount(undefined);
+		const release = holdFirstWrite(httpError(500));
+		newMessage("Not sent");
+		press("Send");
+		close(true);
+		await release();
+		assert.match(harness.text(), /"Not sent" wasn't sent\./);
+		close(false);
+		await harness.waitFor(() => subject().value === "Not sent", "its text");
+		harness.click(harness.byLabel("Discard"));
 	});
 
 	it("is thrown away when Discard was pressed before it had its id", async () => {
