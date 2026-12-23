@@ -12,13 +12,18 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
+	configOperationsGetConfigQueryKey,
 	threadOperationsListThreadsQueryKey,
 	unifiedThreadOperationsListAllThreadsQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { createElement } from "react";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
-import { makeThreadMessage } from "../test-support/fixtures";
+import {
+	makeAccount,
+	makeConfig,
+	makeThreadMessage,
+} from "../test-support/fixtures";
 import { type HttpMock, httpError, mockFetch } from "../test-support/http";
 import { useDeleteMessages } from "./useDeleteMessages";
 import { useToggleReadFor } from "./useMarkAsRead";
@@ -203,6 +208,38 @@ describe("deleting from a listing", () => {
 		await dom().flush();
 
 		assert.match(dom().text(), /Couldn't delete 2 messages/);
+	});
+});
+
+describe("swiping a message to Trash", () => {
+	it("asks nothing and names the folder, so the server only ever moves it", async () => {
+		http.restore();
+		http = mockFetch(() => ({ successCount: 1, failureCount: 0 }));
+		const hook = mountHook(() => useDeleteMessages({ mailboxId: INBOX }));
+		dom().queryClient.setQueryData(
+			configOperationsGetConfigQueryKey(),
+			makeConfig([
+				makeAccount({
+					accountId: "acc-1",
+					folderAppointments: [
+						{ role: "Trash", source: "Appointed", mailboxId: INBOX },
+					],
+				}),
+			]),
+		);
+
+		hook
+			.current()
+			.deleteMessages([
+				{ id: "msg-1", mailboxId: INBOX, accountId: "acc-1", permanent: false },
+			]);
+		await dom().flush();
+
+		assert.deepEqual(http.calls[0]?.body, {
+			messageIds: ["msg-1"],
+			permanent: false,
+			expectedMailboxId: INBOX,
+		});
 	});
 });
 

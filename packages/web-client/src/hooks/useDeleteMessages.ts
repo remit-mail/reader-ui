@@ -290,6 +290,12 @@ export const useDeleteMessages = ({
 				send(markErased(targets, readTrashByAccount(queryClient)));
 				return;
 			}
+			// A swipe only ever moves mail to Trash. The server leaves a row alone that
+			// is there already, or in another folder by now, so there is nothing to ask.
+			if (targets.every(({ permanent }) => permanent === false)) {
+				send(targets);
+				return;
+			}
 			const trashByAccount = readTrashByAccount(queryClient);
 			// A conversation can hold a message from another folder that is already in
 			// Trash. That is where this delete sends mail, so it stays there.

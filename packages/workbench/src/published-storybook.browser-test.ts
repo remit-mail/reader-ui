@@ -598,6 +598,16 @@ describe("the Storybook build published under a path prefix", () => {
 			}
 	});
 
+	it("ticks a row by a tap on its picture", async () => {
+		for (const story of ["unified-inbox", "folder"]) {
+			const { page, row, close } = await openList(story, "Q3 planning");
+			await row.getByRole("button", { name: "Select message" }).tap();
+			await row.getByRole("button", { name: "Deselect message" }).waitFor();
+			await page.getByRole("button", { name: "Cancel selection" }).waitFor();
+			await close();
+		}
+	});
+
 	it("does not swipe a row with the finger that ticked it", async () => {
 		const { page, swipe, undo, close } = await openList(
 			"unified-inbox",

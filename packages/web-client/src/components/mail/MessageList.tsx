@@ -135,6 +135,8 @@ interface MessageListProps {
 	 */
 	resultCount?: ResultCount;
 	onDeleteMessages?: OnDeleteMessages;
+	/** Deletes rows that each name the folder they are in. */
+	onDeleteTargets: OnDeleteTargets;
 	onMoveMessages: ReturnType<typeof useMoveMessages>["moveMessages"];
 	isDeleting?: boolean;
 	isMoving?: boolean;
@@ -248,6 +250,7 @@ export const MessageList = ({
 	searchPredicate,
 	resultCount = { kind: "unknown" },
 	onDeleteMessages,
+	onDeleteTargets,
 	onMoveMessages,
 	isDeleting = false,
 	isMoving = false,
@@ -456,6 +459,8 @@ export const MessageList = ({
 		estimateSize: () =>
 			density === "compact" ? COMPACT_ITEM_HEIGHT : COMFORTABLE_ITEM_HEIGHT,
 		overscan: OVERSCAN_COUNT,
+		// By message, so mail that arrives never puts another row under the finger.
+		getItemKey: (index) => threads[index].messageId,
 	});
 
 	// Index of the open thread (for scroll-into-view of the reading pane target).
@@ -853,10 +858,7 @@ export const MessageList = ({
 
 	const swipesFor = useRowSwipes({
 		archives: true,
-		onDeleteMessages: useCallback<OnDeleteTargets>(
-			(targets) => onDeleteMessages?.(targets.map(({ id }) => id)),
-			[onDeleteMessages],
-		),
+		onDeleteMessages: onDeleteTargets,
 		onMoveMessages,
 	});
 
