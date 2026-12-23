@@ -56,6 +56,19 @@ describe("MobileSearchView filter chrome", () => {
 		assert.doesNotMatch(html, /Expand filters/);
 	});
 
+	it("offers to clear a filter only when one limits a search without matches", () => {
+		const search = (activeFilters: Set<string>) =>
+			renderToString(
+				createElement(MobileSearchView, {
+					...base,
+					sections: [],
+					filter: { ...filter, activeFilters },
+				}),
+			);
+		assert.match(search(new Set(["unread"])), /Clear filter</);
+		assert.doesNotMatch(search(new Set()), /Clear filter</);
+	});
+
 	it("keeps the filter row while the field is empty", () => {
 		const html = renderToString(
 			createElement(MobileSearchView, {

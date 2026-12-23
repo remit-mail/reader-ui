@@ -19,6 +19,7 @@ const report = (
 		outcome: undefined,
 		failureReason: undefined,
 		progressDone: 0,
+		ruleSaved: false,
 		...over,
 	});
 
@@ -61,6 +62,17 @@ describe("what the run screen says a bulk run did", () => {
 	it("says a run that errored before anything landed never started", () => {
 		const threw = report({ outcome: ended({ error: new Error("500") }) });
 		assert.equal(threw.state, "commitFailed");
+	});
+
+	it("names what a run left behind when its rule was saved", () => {
+		const threw = report({
+			matched: 2,
+			outcome: ended({ error: new Error("500"), failedIds: ["a", "b"] }),
+			ruleSaved: true,
+		});
+		assert.equal(threw.state, "runStopped");
+		assert.equal(threw.matched, 2);
+		assert.deepEqual(threw.failedIds, ["a", "b"]);
 	});
 });
 

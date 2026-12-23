@@ -432,13 +432,6 @@ function MailboxPaneProvider({
 		setFilterAttributes(new Set());
 	}, []);
 
-	// The empty state's way out has to clear everything its headline names, or
-	// it is a button that leaves the list exactly as narrowed as it found it.
-	const onClearNarrowing = useCallback(() => {
-		onClearFilters();
-		onLeaveSearch();
-	}, [onClearFilters, onLeaveSearch]);
-
 	// The empty state has to say how much was read, and the reach comes off the
 	// request rather than the call site: the day a chip is answered over a window
 	// instead of the whole mailbox, the sentence changes with it.
@@ -449,7 +442,8 @@ function MailboxPaneProvider({
 			residualTokens.length > 0
 				? "loaded-pages"
 				: filterReach(searchThreadsQuery),
-		onClear: onClearNarrowing,
+		onClearFilters,
+		onLeaveSearch,
 	});
 
 	// The row this folder itself lists, preferred because a mutation patches it in
@@ -866,8 +860,7 @@ function MailboxList({
 		searchPredicate,
 		resultCount,
 	} = useMailboxPane();
-	const { searchQuery, searchInput, accounts, resultFolderIndex } =
-		useMailContext();
+	const { searchQuery, searchInput, resultFolderIndex } = useMailContext();
 	const tier = useLayoutTier();
 	const openThread = useOpenThread();
 
@@ -951,7 +944,7 @@ function MailboxList({
 	// Drafts keep their own dedicated view (and header); they don't carry the
 	// inbox category/attribute filter.
 	if (isDraftsMailbox && mailboxAccountId) {
-		return (
+		const drafts = (
 			<DraftsView
 				accountId={mailboxAccountId}
 				selectedMessageId={selectedMessageId}
@@ -959,6 +952,11 @@ function MailboxList({
 				title={mailboxName ?? "Drafts"}
 				unreadCount={unreadCount ?? undefined}
 			/>
+		);
+		return tier === "phone" ? (
+			<PullToRefresh accountId={mailboxAccountId}>{drafts}</PullToRefresh>
+		) : (
+			drafts
 		);
 	}
 
@@ -994,10 +992,9 @@ function MailboxList({
 		/>
 	);
 
-	const phoneAccountId = accounts[0]?.accountId;
 	const listBody =
-		tier === "phone" && phoneAccountId ? (
-			<PullToRefresh accountId={phoneAccountId}>{messageList}</PullToRefresh>
+		tier === "phone" ? (
+			<PullToRefresh accountId={mailboxAccountId}>{messageList}</PullToRefresh>
 		) : (
 			messageList
 		);

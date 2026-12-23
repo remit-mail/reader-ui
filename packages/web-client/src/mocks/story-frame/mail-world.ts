@@ -213,7 +213,7 @@ const inboxThreads: RemitImapThreadMessageResponse[] = [
 	threadRow({
 		id: "q3-planning",
 		accountId: WORK,
-		fromName: "Ada Lovelace",
+		fromName: "Ada Fennimore",
 		fromEmail: "ada@acme.example",
 		subject: "Q3 planning",
 		snippet: "Can we move the review to Thursday? I have the numbers ready.",
@@ -236,7 +236,7 @@ const inboxThreads: RemitImapThreadMessageResponse[] = [
 	threadRow({
 		id: "dinner",
 		accountId: PERSONAL,
-		fromName: "Grace Hopper",
+		fromName: "Grace Tollmere",
 		fromEmail: "grace@example.org",
 		subject: "Dinner on Saturday?",
 		snippet: "We are thinking the new place on the corner, around seven.",
@@ -291,8 +291,8 @@ const inboxThreads: RemitImapThreadMessageResponse[] = [
 		accountId: WORK,
 		fromName: "Chat",
 		fromEmail: "notifications@chat.example",
-		subject: "Linus mentioned you in #design",
-		snippet: "Linus: can you take a look at the new header?",
+		subject: "Jonas mentioned you in #design",
+		snippet: "Jonas: can you take a look at the new header?",
 		category: "social",
 		ago: DAY + 5 * HOUR,
 	}),
@@ -311,7 +311,7 @@ const inboxThreads: RemitImapThreadMessageResponse[] = [
 		id: "talk-outline",
 		accountId: PERSONAL,
 		role: "Archive",
-		fromName: "Ken Thompson",
+		fromName: "Ken Harrowby",
 		fromEmail: "ken@example.org",
 		subject: "Conference talk outline",
 		snippet: "Here is the rough structure for the keynote.",
@@ -345,6 +345,8 @@ interface OutboxSeed {
 	body: string;
 	status: RemitImapOutboxMessageStatus;
 	ago: number;
+	/** When it went out, for a message that did. */
+	sentAgo?: number;
 	lastError?: string;
 }
 
@@ -365,7 +367,7 @@ export const outboxMessage = (
 		textBody: seed.body,
 		status: seed.status,
 		lastError: seed.lastError,
-		sentAt: seed.status === "sent" ? NOW - seed.ago : undefined,
+		sentAt: seed.sentAgo === undefined ? undefined : NOW - seed.sentAgo,
 		createdAt: NOW - seed.ago,
 		updatedAt: NOW - seed.ago,
 		attachments: [],
@@ -420,6 +422,7 @@ export const outboxInEveryStatus: RemitImapOutboxMessageResponse[] = [
 		body: "Paid, thanks.",
 		status: "sent",
 		ago: 16 * MINUTE,
+		sentAgo: 16 * MINUTE,
 	}),
 	outboxMessage({
 		id: "unfiled",
@@ -429,12 +432,24 @@ export const outboxInEveryStatus: RemitImapOutboxMessageResponse[] = [
 		body: "Signed and attached.",
 		status: "unfiled",
 		ago: 22 * MINUTE,
+		sentAgo: 22 * MINUTE,
 		lastError: "Sent, but not filed: this account has no Sent folder",
+	}),
+	outboxMessage({
+		id: "unconfirmed",
+		accountId: PERSONAL,
+		to: "amara@example.org",
+		subject: "Moving date",
+		body: "The first of the month works for us.",
+		status: "unfiled",
+		ago: 28 * MINUTE,
+		lastError:
+			"Sending stopped before the result was stored, so this message may already have been delivered. Check with the recipient before sending it again.",
 	}),
 	outboxMessage({
 		id: "failed",
 		accountId: WORK,
-		to: "linus@example.org",
+		to: "jonas@example.org",
 		subject: "Design review notes",
 		body: "Notes from today.",
 		status: "failed",

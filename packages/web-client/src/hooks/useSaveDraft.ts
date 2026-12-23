@@ -1,11 +1,17 @@
 import {
+	outboxDetailOperationsGetOutboxMessageOptions,
 	outboxDetailOperationsUpdateOutboxMessageMutation,
 	outboxOperationsCreateOutboxMessageMutation,
 	outboxOperationsListOutboxMessagesOptions,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { ComposeSaveState } from "@remit/ui";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+	type QueryClient,
+	useMutation,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isNotFound } from "../lib/error-classifier";
 import { registerUpdateBlocker } from "../lib/pwa-update";
 import { sessionStore } from "../lib/session-storage";
 
@@ -90,11 +96,36 @@ export const takeUnsavedEdits = (
 	return undefined;
 };
 
+/** The reader threw this draft away, so its kept edits must not come back. */
+export const dropUnsavedEdits = (draft: string | undefined): void =>
+	sessionStore()?.removeItem(unsavedKey(draft));
+
 interface UseSaveDraftOptions {
 	partitionKey?: string | null;
 	outboxMessageId?: string;
 	onDraftCreated: (id: string) => void;
 }
+
+/**
+ * A write makes the copy that was read out of date, and a composer opens the
+ * draft from that copy. Without one it reads the draft from the server. A read
+ * that is under way starts again, because something is waiting for its answer.
+ */
+export const forgetDraftCopy = (
+	queryClient: QueryClient,
+	outboxMessageId: string,
+): void => {
+	const copy = queryClient.getQueryCache().find({
+		queryKey: outboxDetailOperationsGetOutboxMessageOptions({
+			path: { outboxMessageId },
+		}).queryKey,
+	});
+	if (!copy) return;
+	const isBeingRead = copy.state.fetchStatus !== "idle";
+	copy.reset();
+	// Whoever waits for the read gets its failure from the copy.
+	if (isBeingRead) copy.fetch().catch(() => undefined);
+};
 
 /**
  * A draft with no To address yet has nothing the create endpoint will accept —
@@ -147,6 +178,9 @@ export const useSaveDraft = ({
 }: UseSaveDraftOptions) => {
 	const [saveState, setSaveState] = useState<ComposeSaveState>(IDLE);
 	const [saveError, setSaveError] = useState<unknown>(null);
+	// The draft the server no longer has under this id: moved to another account,
+	// sent or deleted from somewhere else while it was open here.
+	const [goneDraftId, setGoneDraftId] = useState<string>();
 	const mounted = useRef(true);
 	useEffect(() => {
 		mounted.current = true;
@@ -194,7 +228,10 @@ export const useSaveDraft = ({
 		const leavingADocument = propIdRef.current !== undefined;
 		propIdRef.current = outboxMessageId;
 		targetIdRef.current = outboxMessageId;
-		if (leavingADocument) cancelScheduledSave();
+		if (leavingADocument) {
+			cancelScheduledSave();
+			setSaveError(null);
+		}
 	}
 
 	const createMutation = useMutation({
@@ -202,6 +239,9 @@ export const useSaveDraft = ({
 	});
 	const updateMutation = useMutation({
 		...outboxDetailOperationsUpdateOutboxMessageMutation(),
+		onError: (error, { path }) => {
+			if (isNotFound(error)) setGoneDraftId(path.outboxMessageId);
+		},
 	});
 
 	const stash = useCallback(
@@ -255,6 +295,7 @@ export const useSaveDraft = ({
 						references: data.references,
 					},
 				});
+				forgetDraftCopy(queryClient, targetId);
 				acknowledge?.();
 				setSaveState(SAVED);
 				return result;
@@ -392,5 +433,15 @@ export const useSaveDraft = ({
 		[cancelScheduledSave],
 	);
 
-	return { saveState, saveError, saveDraft, saveImmediately, stopAutoSave };
+	return {
+		saveState,
+		saveError,
+		saveDraft,
+		saveImmediately,
+		stopAutoSave,
+		draftIsGone:
+			outboxMessageId !== undefined && goneDraftId === outboxMessageId,
+		markDraftGone: setGoneDraftId,
+		keepEdits: stash,
+	};
 };

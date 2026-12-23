@@ -16,11 +16,10 @@
  * The field offers what the search API can be told: token names for a bare word,
  * that token's values once its name is committed.
  *
- * An active query owns the pane. The filter chrome is not rendered while one is
- * present — the two narrow the same list by the same intent and would sit in the
- * same place — and its place is taken by `MakeFilterAction`, which the pane mounts
- * itself so it is there for every search on every view, whichever body is showing
- * the results.
+ * An active query owns the pane. `MakeFilterAction` takes the filter chrome's
+ * place, and the pane mounts it itself so it is there for every search on every
+ * view, whichever body is showing the results. A filter that is on still limits
+ * the search, so `FilterSummary` stands above it.
  *
  * Results render as one section; an empty section drops out kit-side.
  *
@@ -494,7 +493,12 @@ export function MailListHeader({
 		() => ({
 			title,
 			searchResults: resultsPane,
-			idleSlot: makeFilterAction ?? <FilterSummary />,
+			idleSlot: (
+				<>
+					<FilterSummary />
+					{makeFilterAction}
+				</>
+			),
 			titleMeta: (
 				<>
 					{unreadCount === null ? null : (

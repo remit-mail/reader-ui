@@ -216,6 +216,7 @@ const failingDeletes = () =>
 		...mailHandlers(world),
 	]);
 
+/** The cross and Try again are big enough for a thumb. */
 export const ErrorsOnThePhone: Story = {
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	beforeEach: failingDeletes,
@@ -223,6 +224,13 @@ export const ErrorsOnThePhone: Story = {
 		errorsMoveNothing(async (index) => {
 			await open(index);
 			await press("Trash");
+			for (const name of ["Dismiss", "Try again"])
+				await waitFor(() => {
+					const { width, height } = page()
+						.getByRole("button", { name })
+						.getBoundingClientRect();
+					expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+				});
 		}),
 };
 

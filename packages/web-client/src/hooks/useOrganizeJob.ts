@@ -20,6 +20,8 @@ export interface OrganizeJobProgress {
 	matchedCount: number;
 	appliedCount: number;
 	failedCount: number;
+	/** How many messages past the pass may still match. The server caps a pass. */
+	remainingCount: number;
 	errorMessage: string;
 }
 
@@ -83,11 +85,11 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 	});
 
 	const start = useCallback(
-		(draft: OrganizeDraft) => {
+		(draft: OrganizeDraft, startPosition?: string) => {
 			if (!accountId) return;
 			createJob({
 				path: { accountId },
-				body: buildOrganizeInput(draft),
+				body: { ...buildOrganizeInput(draft), startPosition },
 			});
 		},
 		[accountId, createJob],
@@ -95,11 +97,11 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 
 	/** Run a saved filter over the inbox, the same pass its create queued. */
 	const startForFilter = useCallback(
-		(filterId: string) => {
+		(filterId: string, startPosition?: string) => {
 			if (!accountId) return;
 			createJob({
 				path: { accountId },
-				body: buildRunFilterInput(filterId),
+				body: { ...buildRunFilterInput(filterId), startPosition },
 			});
 		},
 		[accountId, createJob],
@@ -119,12 +121,19 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 	const job = createMutation.isPending ? undefined : lastPass;
 	const state = job?.state ?? createMutation.data?.state;
 	const isDone = isTerminalJobState(job?.state);
+	// A pass that did all it reached goes on where it ended. One that fell short, or
+	// that never started, runs again from where it began, so no mail is skipped.
+	const resumeFrom =
+		!createMutation.error && job?.state === "Complete" && job.failedCount === 0
+			? job.nextPosition || undefined
+			: createMutation.variables?.body.startPosition;
 
 	const progress: OrganizeJobProgress = {
 		state,
 		matchedCount: job?.matchedCount ?? 0,
 		appliedCount: job?.appliedCount ?? 0,
 		failedCount: job?.failedCount ?? 0,
+		remainingCount: job?.remainingCount ?? 0,
 		errorMessage: job?.errorMessage ?? "",
 	};
 
@@ -134,6 +143,8 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 		watch: setOrganizeJobId,
 		refreshStatus,
 		progress,
+		/** Where the next pass over the same match starts. */
+		resumeFrom,
 		isStarting: createMutation.isPending,
 		isRunning: !!organizeJobId && !isDone,
 		isDone,

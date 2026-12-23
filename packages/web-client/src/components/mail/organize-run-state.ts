@@ -6,6 +6,8 @@ interface RunReading {
 	matched: number;
 	applied: number;
 	failed: number;
+	/** How many messages past the pass may still match. */
+	remaining?: number;
 	/** Why the run never started, when sending it again cannot get past it. */
 	failureReason?: string;
 }
@@ -15,10 +17,11 @@ const isUnderway = ({ state }: RunReading): boolean =>
 
 /**
  * A saved rule files the inbox through its own job, and ticked mail in other
- * folders through a direct run. The screen waits for both, and when both fell
- * short it reports them as one, whose retry repeats both. A direct run that was
- * refused has no retry, so it only adds its reason to how the job goes. It says so
- * at once, because the wizard can be closed while the job runs.
+ * folders through a direct run. The screen waits for both. A direct run that broke
+ * off is counted together with the job, because the rule is saved either way, and
+ * the retry repeats what each of them left. A direct run that was refused has no
+ * retry, so it only adds its reason to how the job goes. It says so at once,
+ * because the wizard can be closed while the job runs.
  */
 export const savedRuleRun = <T extends RunReading>(
 	job: T,
@@ -30,16 +33,18 @@ export const savedRuleRun = <T extends RunReading>(
 	if (isUnderway(job)) return job;
 	if (isUnderway(direct)) return direct;
 	if (job.state === "statusUnknown") return job;
-	if (job.state === "backApplyComplete") return direct;
-	if (direct.state === "backApplyComplete") return job;
+	if (direct.state === "backApplyComplete")
+		return job.state === "backApplyComplete" && !job.remaining ? direct : job;
 	return {
 		...direct,
-		state: "backApplyFailed",
 		matched: job.matched + direct.matched,
 		applied: job.applied + direct.applied,
-		// Either can fail without a count, and the other's count would say too little.
+		// A job can fail without a count, and the direct run's would say too little.
 		failed:
-			job.failed > 0 && direct.failed > 0 ? job.failed + direct.failed : 0,
+			job.state === "backApplyComplete" || job.failed > 0
+				? job.failed + direct.failed
+				: 0,
+		remaining: job.remaining,
 	};
 };
 

@@ -79,7 +79,7 @@ export function PageBanner({ entries, onDismiss }: PageBannerProps) {
 							<ButtonLink
 								size="sm"
 								variant="link"
-								className="px-0 text-current"
+								className="min-h-11 px-0 text-current desktop:min-h-7"
 								href={action.href}
 								target="_blank"
 								rel="noopener noreferrer"
