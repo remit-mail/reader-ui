@@ -218,9 +218,10 @@ export function MailListHeader({
 		searchQuery,
 		searchInput,
 		onSearchChange,
-		onSearchClear,
 		searchOpen,
+		onSearchCaretHandled,
 		onCloseSearch,
+		onLeaveSearch,
 	} = useMailContext();
 	const tokenContext = useSearchTokenContext();
 	const scopeSearchToMailbox = useScopeSearchToMailbox();
@@ -245,12 +246,7 @@ export function MailListHeader({
 	const [caretRequest, setCaretRequest] = useState<
 		SearchCaretRequest | undefined
 	>(undefined);
-	const pressedCaret = searchOpen ? searchOpen.caret : undefined;
-	const [seenPress, setSeenPress] = useState<SearchCaretRequest>();
-	if (seenPress !== pressedCaret) {
-		setSeenPress(pressedCaret);
-		if (pressedCaret) setCaretRequest(pressedCaret);
-	}
+	const caret = (searchOpen ? searchOpen.caret : undefined) ?? caretRequest;
 	const suggestions = useSearchSuggestions({
 		query: searchInput,
 		cursor: caretPosition,
@@ -280,21 +276,21 @@ export function MailListHeader({
 			onPick: applySuggestion,
 			onCaretChange: setCaretPosition,
 			onFocusChange: setFieldFocused,
-			...(caretRequest ? { caret: caretRequest } : {}),
+			...(caret ? { caret } : {}),
+			onCaretHandled: () => {
+				setCaretRequest(undefined);
+				onSearchCaretHandled();
+			},
 		}),
-		[suggestions, applySuggestion, caretRequest],
+		[suggestions, applySuggestion, caret, onSearchCaretHandled],
 	);
-	const closeSearch = useCallback(() => {
-		onSearchClear();
-		onCloseSearch();
-	}, [onSearchClear, onCloseSearch]);
 	const headerSearch = useMemo<HeaderSearchState>(
 		() => ({
 			suggest: searchSuggest,
 			submitOnEnter: tier === "phone",
-			onClose: closeSearch,
+			onClose: onLeaveSearch,
 		}),
-		[searchSuggest, tier, closeSearch],
+		[searchSuggest, tier, onLeaveSearch],
 	);
 	const hasQuery = searchInput.trim().length > 0;
 	// Filter tokens (`from:`, `has:attachment`, `account:`, …) parsed live from
@@ -530,8 +526,8 @@ export function MailListHeader({
 						<MobileSearchView
 							value={searchInput}
 							onChange={onSearchChange}
-							onClear={onSearchClear}
-							onCancel={closeSearch}
+							onClear={() => onSearchChange("")}
+							onCancel={onLeaveSearch}
 							filter={searchFilter}
 							recentSearches={recentSearches}
 							onPickRecent={onSearchChange}

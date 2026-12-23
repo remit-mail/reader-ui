@@ -142,7 +142,7 @@ function useMailNav(
 ) {
 	const queryClient = useQueryClient();
 	const selectedNavId = useSelectedNavId();
-	const { onSearchChange, onCloseSearch } = useMailContext();
+	const { onLeaveSearch } = useMailContext();
 	const { t } = useTranslation("mail", { useSuspense: false });
 	const translator: Translator = useCallback(
 		(key, fallback) => t(key, { defaultValue: fallback }),
@@ -288,8 +288,7 @@ function useMailNav(
 		// the bar over a list that no longer has it in the URL. Selecting a nav
 		// entry is an unambiguous "show me this", so it clears here regardless.
 		// It is a user action, not a mirror, so it cannot race in-flight typing.
-		onSearchChange("");
-		onCloseSearch();
+		onLeaveSearch();
 		const account = navAccounts.find(({ mailboxes }) =>
 			mailboxes.some(({ id }) => id === navId),
 		);

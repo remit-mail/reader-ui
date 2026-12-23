@@ -74,8 +74,7 @@ export interface CollectionListData {
 export function useCollectionList(
 	collection: ThreadCollection,
 ): CollectionListData {
-	const { searchQuery, resultFolderIndex, onSearchClearQuery } =
-		useMailContext();
+	const { searchQuery, resultFolderIndex, onLeaveSearch } = useMailContext();
 	const { mailboxesByName, accountsByName } = useSearchTokenContext();
 
 	const [selectedCategory, selectCategory] = useState("all");
@@ -101,8 +100,8 @@ export function useCollectionList(
 	// it is a button that leaves the list exactly as narrowed as it found it.
 	const clearNarrowing = useCallback(() => {
 		clearFilters();
-		onSearchClearQuery();
-	}, [clearFilters, onSearchClearQuery]);
+		onLeaveSearch();
+	}, [clearFilters, onLeaveSearch]);
 
 	const { freeText: sq, tokens: queryTokens } = useMemo(
 		() =>

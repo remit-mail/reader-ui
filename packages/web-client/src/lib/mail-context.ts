@@ -42,12 +42,13 @@ export interface MailContextValue {
 	 * they empty it. A press of Search asks for the cursor with `caret`.
 	 */
 	searchOpen: { as: "screen" | "field"; caret?: SearchCaretRequest } | false;
+	/** The field put the cursor where `searchOpen` asked for it. */
+	onSearchCaretHandled: () => void;
+	/** Puts search away and keeps the query. */
 	onCloseSearch: () => void;
+	/** Puts search away and drops the query. */
+	onLeaveSearch: () => void;
 	onSearchChange: (query: string) => void;
-	/** Full clear (X button): drops the query and any selected thread (#538). */
-	onSearchClear: () => void;
-	/** Query-only clear (Esc): drops the query, keeps the thread open (#489). */
-	onSearchClearQuery: () => void;
 	/** Whether the address has the intelligence panel up. */
 	intelligenceOpen: boolean;
 	/** The toolbar's control and `i`. */
@@ -72,10 +73,10 @@ export const useMailContext = (): MailContextValue => {
 			searchQuery: "",
 			searchInput: "",
 			searchOpen: false,
+			onSearchCaretHandled: () => {},
 			onCloseSearch: () => {},
+			onLeaveSearch: () => {},
 			onSearchChange: () => {},
-			onSearchClear: () => {},
-			onSearchClearQuery: () => {},
 			intelligenceOpen: false,
 			onToggleIntelligence: () => {},
 			onOpenIntelligence: () => {},
