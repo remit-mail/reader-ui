@@ -71,7 +71,15 @@ const keepUnsavedEdits = (
 	const store = sessionStore();
 	if (!store) return;
 	const value = JSON.stringify({ partitionKey, edits } satisfies Kept);
-	store.setItem(key, value);
+	// An older copy would come back over the draft this save writes.
+	store.removeItem(key);
+	try {
+		store.setItem(key, value);
+	} catch (error) {
+		// A draft with its quote can be larger than a tab may keep. The save goes on.
+		if ((error as Error).name === "QuotaExceededError") return;
+		throw error;
+	}
 	return () => {
 		if (store.getItem(key) === value) store.removeItem(key);
 	};
