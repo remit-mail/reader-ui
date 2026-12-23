@@ -7,7 +7,6 @@ interface RumStub {
 	appMonitorId: string;
 	calls: {
 		recordPageView: string[];
-		recordError: Error[];
 		recordEvent: { name: string; attributes: Record<string, unknown> }[];
 	};
 }
@@ -42,6 +41,12 @@ function makeRum(): AwsRum {
 
 function stubCalls(rum: AwsRum): RumStub["calls"] {
 	return (rum as unknown as RumStub).calls;
+}
+
+function recordedError(rum: AwsRum): Record<string, unknown> {
+	const event = stubCalls(rum).recordEvent[0];
+	assert.equal(event?.name, "telemetry.error");
+	return event.attributes;
 }
 
 describe("createRumTelemetry", () => {
@@ -86,19 +91,18 @@ describe("createRumTelemetry", () => {
 		const t = createRumTelemetry(rum);
 		const error = new Error("failed to load /messages/msg_abc123def456");
 		t.recordError(error);
-		const recorded = stubCalls(rum).recordError[0] as Error;
-		assert.ok(
-			!recorded.message.includes("msg_abc123def456"),
-			"message id must be scrubbed from error message",
+		assert.doesNotMatch(
+			JSON.stringify(recordedError(rum)),
+			/msg_abc123def456/,
+			"message id must be scrubbed from the message and the stack",
 		);
 	});
 
-	it("recordError preserves error name on scrubbed errors", () => {
+	it("recordError keeps the name of the error", () => {
 		const t = createRumTelemetry(rum);
 		const error = new TypeError("token=secret leaked into /messages/msg_xyz");
 		t.recordError(error);
-		const recorded = stubCalls(rum).recordError[0] as Error;
-		assert.equal(recorded.name, "TypeError");
+		assert.equal(recordedError(rum).name, "TypeError");
 	});
 });
 
@@ -126,19 +130,23 @@ function getRumConfig(
 	return (instance as unknown as { config: { telemetries: string[] } }).config;
 }
 
+/** The client loads on demand; the import above already holds it. */
+const loaded = () => new Promise((resolve) => setImmediate(resolve));
+
 describe("initRum", () => {
 	afterEach(() => {
 		delete globalThis.__REMIT_CONFIG__;
 		delete (globalThis as unknown as { window?: unknown }).window;
 	});
 
-	it("does not enable leaky auto-telemetries", () => {
+	it("does not enable leaky auto-telemetries", async () => {
 		resetInstances();
 		installWindowStub();
 		globalThis.__REMIT_CONFIG__ = {
 			rum: { appMonitorId: "test-monitor-id" },
 		};
 		initRum();
+		await loaded();
 		const config = getRumConfig(getLastInstance());
 		assert.ok(
 			!config.telemetries.includes("errors"),
@@ -150,18 +158,19 @@ describe("initRum", () => {
 		);
 	});
 
-	it("disables auto page view so paths are recorded via the sanitizing adapter", () => {
+	it("disables auto page view so paths are recorded via the sanitizing adapter", async () => {
 		resetInstances();
 		installWindowStub();
 		globalThis.__REMIT_CONFIG__ = {
 			rum: { appMonitorId: "test-monitor-id" },
 		};
 		initRum();
+		await loaded();
 		const config = getRumConfig(getLastInstance());
 		assert.equal(config.disableAutoPageView, true);
 	});
 
-	it("scrubs uncaught errors before recording them through RUM", () => {
+	it("scrubs uncaught errors before recording them through RUM", async () => {
 		resetInstances();
 		const win = installWindowStub();
 		globalThis.__REMIT_CONFIG__ = {
@@ -174,15 +183,15 @@ describe("initRum", () => {
 			error: new Error("failed to load /messages/msg_abc123def456"),
 			message: "failed to load /messages/msg_abc123def456",
 		});
-		const recorded = stubCalls(getLastInstance() as unknown as AwsRum)
-			.recordError[0] as Error;
-		assert.ok(
-			!recorded.message.includes("msg_abc123def456"),
+		await loaded();
+		assert.doesNotMatch(
+			JSON.stringify(recordedError(getLastInstance() as unknown as AwsRum)),
+			/msg_abc123def456/,
 			"uncaught error message must be scrubbed",
 		);
 	});
 
-	it("scrubs unhandled rejections before recording them through RUM", () => {
+	it("scrubs unhandled rejections before recording them through RUM", async () => {
 		resetInstances();
 		const win = installWindowStub();
 		globalThis.__REMIT_CONFIG__ = {
@@ -194,10 +203,10 @@ describe("initRum", () => {
 		handler({
 			reason: new Error("rejected loading /messages/msg_xyz789"),
 		});
-		const recorded = stubCalls(getLastInstance() as unknown as AwsRum)
-			.recordError[0] as Error;
-		assert.ok(
-			!recorded.message.includes("msg_xyz789"),
+		await loaded();
+		assert.doesNotMatch(
+			JSON.stringify(recordedError(getLastInstance() as unknown as AwsRum)),
+			/msg_xyz789/,
 			"rejection reason must be scrubbed",
 		);
 	});

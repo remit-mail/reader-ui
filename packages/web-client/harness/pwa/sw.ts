@@ -35,7 +35,7 @@ self.addEventListener("install", (event) => {
 			const cache = await caches.open(cacheName);
 			await Promise.all(
 				[...assets].map(async (url) => {
-					const response = await sessionFetch(url, { cache: "reload" });
+					const response = await sessionFetch(url, { cache: "no-cache" });
 					if (response.status !== 200 || response.redirected)
 						throw new Error(`Precache refused ${url} (${response.status})`);
 					await cache.put(url, response);

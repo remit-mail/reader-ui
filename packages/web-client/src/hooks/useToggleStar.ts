@@ -6,6 +6,7 @@ import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/type
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
+import { invalidateInboxUnread } from "../lib/sidebar";
 import { patchThreadListCache } from "../lib/thread-cache";
 import {
 	cancelThreadListQueries,
@@ -144,6 +145,8 @@ export const useToggleStar = ({
 			if (!context) return;
 			queryClient.invalidateQueries({ queryKey: context.threadMessagesPrefix });
 			invalidateThreadListQueries(queryClient, context.listPrefixes);
+			// A star moves no other unread count.
+			void invalidateInboxUnread(queryClient, { starred: true });
 		},
 	});
 
