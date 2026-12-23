@@ -61,7 +61,7 @@ export function TabBar({
           </>
         )
         const TabButton = tab.opens && !tab.disabled ? Drawer.Trigger : "button"
-        return tab.href ? (
+        return tab.href && !tab.disabled ? (
           <a key={tab.label} href={tab.href} className={tabClass}>
             {body}
           </a>
