@@ -65,7 +65,23 @@ function Demo({
 
 export const Default: Story = { render: () => <Demo /> };
 export const Phone: Story = { ...phone, ...Default };
-export const PhoneSheet: Story = { ...phone, render: () => <Demo sheet /> };
+
+/** On a phone a brief panel is a sheet. Close gives the focus back to its opener. */
+export const PhoneSheet: Story = {
+	...phone,
+	render: () => <Demo sheet initialOpen={false} />,
+	play: async () => {
+		const opener = screen.getByRole("button", { name: "Edit calendar" });
+		await userEvent.click(opener);
+		const sheet = await screen.findByRole("dialog", { name: "Edit calendar" });
+		await waitFor(() => expect(sheet).toHaveFocus());
+		await userEvent.click(screen.getByRole("button", { name: "Close" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await waitFor(() => expect(opener).toHaveFocus());
+		await userEvent.click(opener);
+		await screen.findByRole("dialog", { name: "Edit calendar" });
+	},
+};
 
 /** Tab stays in the panel at both ends, because the page behind it waits. */
 export const TrapsTabAtBothEdges: Story = {
@@ -118,3 +134,4 @@ export const AsksOverThePanel: Story = {
 		await waitFor(() => expect(discard).toHaveFocus());
 	},
 };
+export const AsksOverThePanelPhone: Story = { ...phone, ...AsksOverThePanel };
