@@ -6,6 +6,7 @@ import {
 	AuthProviderProvider,
 	noneAuthProvider,
 } from "../../auth/provider";
+import { AppPage } from "../../components/ui/ErrorBannerProvider";
 import { noopTelemetry } from "../../lib/telemetry";
 import { createAppRouter } from "../../router";
 import { SettingsProvider, type SettingsSlot } from "../../settings-slots";
@@ -57,7 +58,9 @@ export function AppStory({
 					<InstallProvider enabled={pwaEnabled}>
 						<Provider>
 							<SessionGate>
-								<RouterProvider router={router} />
+								<AppPage>
+									<RouterProvider router={router} />
+								</AppPage>
 							</SessionGate>
 						</Provider>
 					</InstallProvider>

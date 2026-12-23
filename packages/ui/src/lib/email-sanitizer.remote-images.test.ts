@@ -24,11 +24,9 @@ const POSTER = "https://tracker.example/poster.jpg";
 const sanitize = (html: string, allowExternalImages: boolean): string =>
 	createEmailSanitizer({ allowExternalImages })(html).html;
 
-// The blocked `<img src>` is deliberately parked in `data-blocked-src` so
-// "load once" can restore it. Anywhere else, a tracker URL in the output is a
-// fetch the browser will make.
-const remoteUrlsOutsideBlockedSrc = (html: string): string[] =>
-	[...html.replace(/data-blocked-src="[^"]*"/g, "").matchAll(/https:\/\/\S+/g)]
+// A tracker URL in the output is a fetch the browser will make.
+const remoteUrls = (html: string): string[] =>
+	[...html.matchAll(/https:\/\/\S+/g)]
 		.map((match) => match[0])
 		.filter((url) => url.includes("tracker.example"));
 
@@ -39,9 +37,8 @@ describe("blocking closes every remote-image vector (#352)", () => {
 			false,
 		);
 		assert.doesNotMatch(html, /srcset/);
-		assert.match(html, /data-blocked-src="https:\/\/tracker\.example/);
 		assert.match(html, /src="data:image\/svg\+xml/);
-		assert.deepEqual(remoteUrlsOutsideBlockedSrc(html), []);
+		assert.deepEqual(remoteUrls(html), []);
 	});
 
 	test("drops srcset on an img whose src is a harmless data URI", () => {
@@ -50,7 +47,7 @@ describe("blocking closes every remote-image vector (#352)", () => {
 			false,
 		);
 		assert.doesNotMatch(html, /srcset/);
-		assert.deepEqual(remoteUrlsOutsideBlockedSrc(html), []);
+		assert.deepEqual(remoteUrls(html), []);
 	});
 
 	test("neuters a picture's source, which would otherwise beat the placeholder img", () => {
@@ -59,7 +56,7 @@ describe("blocking closes every remote-image vector (#352)", () => {
 			false,
 		);
 		assert.doesNotMatch(html, /srcset/);
-		assert.deepEqual(remoteUrlsOutsideBlockedSrc(html), []);
+		assert.deepEqual(remoteUrls(html), []);
 	});
 
 	test("neuters a bare source src", () => {
@@ -67,13 +64,13 @@ describe("blocking closes every remote-image vector (#352)", () => {
 			`<video><source src="${TRACKER}" type="video/mp4" /></video>`,
 			false,
 		);
-		assert.deepEqual(remoteUrlsOutsideBlockedSrc(html), []);
+		assert.deepEqual(remoteUrls(html), []);
 	});
 
 	test("drops a video poster, which loads before any playback", () => {
 		const html = sanitize(`<video poster="${POSTER}"></video>`, false);
 		assert.doesNotMatch(html, /poster/);
-		assert.deepEqual(remoteUrlsOutsideBlockedSrc(html), []);
+		assert.deepEqual(remoteUrls(html), []);
 	});
 });
 
@@ -85,7 +82,6 @@ describe("loading images restores every vector (#352)", () => {
 		);
 		assert.match(html, /srcset="[^"]*pixel@2x\.png/);
 		assert.match(html, /src="https:\/\/tracker\.example\/pixel\.png"/);
-		assert.doesNotMatch(html, /data-blocked-src/);
 	});
 
 	test("keeps a picture's source srcset", () => {
@@ -123,7 +119,32 @@ describe("permitted external image resolver", () => {
 		})(markup).html;
 		assert.equal(calls, 0);
 		assert.doesNotMatch(html, /url\(/);
-		assert.deepEqual(remoteUrlsOutsideBlockedSrc(html), []);
+		assert.deepEqual(remoteUrls(html), []);
+	});
+	test("a proxy changes neither what blocking removes nor what it counts", () => {
+		for (const [html, count] of [
+			[markup, 3],
+			[`<img src="data:image/gif;base64,R0lGOD" srcset="${TRACKER_2X} 2x">`, 1],
+			['<p>Text</p><img src="cid:logo">', 0],
+		] as const) {
+			const direct = createEmailSanitizer()(html);
+			assert.equal(direct.blockedExternalImageCount, count);
+			assert.deepEqual(remoteUrls(direct.html), []);
+			assert.deepEqual(
+				createEmailSanitizer({ resolveExternalImage: () => undefined })(html),
+				direct,
+			);
+		}
+	});
+	test("CSS images can be loaded only through a proxy", () => {
+		const css = `<style>.x {background:url('${TRACKER}')}</style><div style="background:url('${TRACKER_2X}')"></div>`;
+		const loadable = (html: string, proxy = false) =>
+			createEmailSanitizer({
+				resolveExternalImage: proxy ? () => undefined : undefined,
+			})(html).canLoadBlockedImages;
+		assert.equal(loadable(css), false);
+		assert.equal(loadable(css, true), true);
+		assert.equal(loadable(`${css}<img src="${TRACKER}">`), true);
 	});
 	test("rewrites src, sanitized srcset and posters, preserving local sources", () => {
 		const calls: string[] = [];
@@ -135,7 +156,7 @@ describe("permitted external image resolver", () => {
 			},
 		})(markup).html;
 		assert.deepEqual(new Set(calls), new Set([TRACKER, TRACKER_2X, POSTER]));
-		assert.deepEqual(remoteUrlsOutsideBlockedSrc(html), []);
+		assert.deepEqual(remoteUrls(html), []);
 		assert.match(html, /srcset="blob:[^"]* 1x, blob:[^"]* 2x"/);
 		assert.match(html, /data:image\/png;base64,abcd/);
 		assert.match(html, /url\(&quot;blob:|url\("blob:/);
@@ -145,7 +166,7 @@ describe("permitted external image resolver", () => {
 			allowExternalImages: true,
 			resolveExternalImage: () => undefined,
 		})(markup).html;
-		assert.deepEqual(remoteUrlsOutsideBlockedSrc(html), []);
+		assert.deepEqual(remoteUrls(html), []);
 	});
 	test("image-set strings, comments and escaped CSS cannot bypass the gate, with or without a proxy", () => {
 		for (const allowExternalImages of [false, true]) {
@@ -163,7 +184,7 @@ describe("permitted external image resolver", () => {
 					`<div style='background:image-set(/**/"${TRACKER}" 1x)'></div><img src="data:image/png;base64,abcd" style='background:image-set("${TRACKER_2X}" 2x)'><div style="background:u\\72l(${POSTER})"></div>`,
 				).html;
 				assert.deepEqual(calls, []);
-				assert.deepEqual(remoteUrlsOutsideBlockedSrc(html), []);
+				assert.deepEqual(remoteUrls(html), []);
 				assert.doesNotMatch(html, /image-set/);
 			}
 		}
