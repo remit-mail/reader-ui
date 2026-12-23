@@ -60,8 +60,8 @@ const longerThanAScreen = (name: string) =>
 	Array.from(
 		{ length: 30 },
 		(_, index) =>
-			`${name}, line ${index + 1}. We meet at the bridge and walk along the water.`,
-	).join("\n\n");
+			`<p>${name}, line ${index + 1}. We meet at the bridge and walk along the water.</p>`,
+	).join("");
 
 const world = mailWorld({
 	threads,
@@ -70,11 +70,11 @@ const world = mailWorld({
 			labelId: "label-garden",
 			name: "Garden",
 			color: "Green",
-			unreadCount: 0,
 			folders: [],
 		},
 	],
 	bodies: {
+		"msg-seeds": "<p>Bring what you have, and an empty bag.</p>",
 		"msg-booklet": longerThanAScreen("Booklets"),
 		"msg-lanterns-1": longerThanAScreen("The first email"),
 		"msg-lanterns-3": longerThanAScreen("The newest email"),
@@ -116,6 +116,9 @@ const listHolds = async (gone: string, kept: string) => {
 	await expect(await page().findByText(kept)).toBeVisible();
 	await waitFor(() => expect(page().queryByText(gone)).toBeNull());
 };
+
+/** Where the browser suite swipes from email to email and presses the bar. */
+export const Swipes: Story = { parameters: onItsOwnMail() };
 
 export const ShortEmail: Story = {
 	play: async () => {
