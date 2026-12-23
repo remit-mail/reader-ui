@@ -1,4 +1,4 @@
-import type { ThreadData, ThreadMessageData } from "@remit/ui";
+import type { ThreadMessageData } from "@remit/ui";
 import {
 	type AttachmentDownloadState,
 	type AttachmentItem,
@@ -6,57 +6,24 @@ import {
 	CollapsedMessage,
 	ExpandedMessage,
 	MessageBodyView,
-	ReadingPane,
 } from "@remit/ui";
 import { Star } from "@remit/ui/icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
 
-const thread: ThreadData = {
-	subject: "Q3 planning notes",
-	messages: [
-		{
-			id: "msg-1",
-			fromName: "Alex Rivera",
-			fromEmail: "alex@example.com",
-			toLabel: "you",
-			dateLabel: "Yesterday, 14:02",
-			snippet: "Here's where we landed after the call…",
-			bodyHtml:
-				"<p>Here's where we landed after the call. The roadmap stands.</p>",
-		},
-		{
-			id: "msg-2",
-			fromName: "Jamie Chen",
-			fromEmail: "jamie@example.com",
-			toLabel: "Alex Rivera, you",
-			dateLabel: "Today, 09:11",
-			snippet: "Thanks — I'll circulate the deck this afternoon.",
-			bodyHtml:
-				"<p>Thanks for the summary. I'll circulate the deck this afternoon and follow up with finance.</p><ul><li>Confirm headcount</li><li>Lock the budget</li></ul>",
-			expanded: true,
-		},
-	],
+const message: ThreadMessageData = {
+	fromName: "Jamie Chen",
+	fromEmail: "jamie@example.com",
+	snippet: "Thanks — I'll circulate the deck this afternoon.",
 };
 
-// A designed (framed) newsletter so the Screens story exercises the REAL
-// renderer — sanitized + sandboxed iframe, flush layout, in-document overflow —
-// rather than a plain inline paragraph (#940). The fixed 600px table is the
-// kind of markup that overflowed a phone before #727.
-const newsletterThread: ThreadData = {
-	subject: "Node Weekly — Issue 540",
-	messages: [
-		{
-			id: "nl-1",
-			fromName: "Node Weekly",
-			fromEmail: "news@nodeweekly.example",
-			toLabel: "you",
-			dateLabel: "Today, 08:00",
-			snippet: "Node.js 24 hits LTS, and more…",
-			framed: true,
-			expanded: true,
-			bodyHtml: `<table width="600" cellpadding="0" cellspacing="0" style="margin:0 auto;border-collapse:collapse;">
+const bodyHtml =
+	"<p>Thanks for the summary. I'll circulate the deck this afternoon.</p>";
+
+// A designed newsletter: the fixed 600px table is the kind of markup that
+// overflowed a phone before #727.
+const newsletterHtml = `<table width="600" cellpadding="0" cellspacing="0" style="margin:0 auto;border-collapse:collapse;">
 	<tr><td width="600" style="width:600px;background:#83cd29;padding:24px;font-family:Helvetica,Arial,sans-serif;color:#ffffff;">
 		<h1 style="margin:0;font-size:26px;">Node Weekly</h1>
 		<p style="margin:4px 0 0;font-size:14px;">Issue 540</p>
@@ -66,59 +33,38 @@ const newsletterThread: ThreadData = {
 		<p>The permission model graduated from experimental and the test runner picked up snapshot testing.</p>
 		<p><a href="https://example.com/issue/540" style="color:#43853d;">Read the full issue &rarr;</a></p>
 	</td></tr>
-</table>`,
-		},
-	],
-};
+</table>`;
 
-const meta: Meta<typeof ReadingPane> = {
+const meta = {
 	title: "Mail/Reading",
-	component: ReadingPane,
+	component: ExpandedMessage,
 	parameters: { layout: "fullscreen" },
-	render: (args) => (
-		<div className="h-screen border border-border">
-			<ReadingPane {...args} />
-		</div>
-	),
-};
+	args: {
+		message,
+		onHeaderClick: () => undefined,
+		body: <MessageBodyView html={bodyHtml} category="personal" allowImages />,
+	},
+} satisfies Meta<typeof ExpandedMessage>;
 export default meta;
 
-type Story = StoryObj<typeof ReadingPane>;
-
-export const WithThread: Story = { args: { thread } };
-
-/** A designed newsletter rendered through the real sanitize → sandboxed-iframe
- *  pipeline — the same rendering the live app shows (#940). It brings its own
- *  background and its own 24px padding and keeps both, undoubled. */
-export const Newsletter: Story = { args: { thread: newsletterThread } };
-
-const row: ThreadMessageData = {
-	id: "row-1",
-	fromName: "Jamie Chen",
-	fromEmail: "jamie@example.com",
-	toLabel: "Alex Rivera, you",
-	dateLabel: "Today, 09:11",
-	snippet: "Thanks — I'll circulate the deck this afternoon.",
-	bodyHtml:
-		"<p>Thanks for the summary. I'll circulate the deck this afternoon.</p>",
-};
+type Story = StoryObj<typeof meta>;
 
 /** The chevron beside the sender is the disclosure control, not a picture of
  *  one: press it to put the message away and press the row to bring it back.
  *  Reclaiming the space a long message takes is what a reader aims at it for. */
-export const RowDisclosure: StoryObj<typeof ExpandedMessage> = {
+export const RowDisclosure: Story = {
 	tags: ["!dev"],
-	render: function RowDisclosureRender() {
+	render: function RowDisclosureRender(args) {
 		const [expanded, setExpanded] = useState(true);
 		return (
 			<div className="max-w-3xl border border-border">
 				{expanded ? (
-					<ExpandedMessage
-						message={row}
-						onHeaderClick={() => setExpanded(false)}
-					/>
+					<ExpandedMessage {...args} onHeaderClick={() => setExpanded(false)} />
 				) : (
-					<CollapsedMessage message={row} onClick={() => setExpanded(true)} />
+					<CollapsedMessage
+						message={message}
+						onClick={() => setExpanded(true)}
+					/>
 				)}
 			</div>
 		);
@@ -182,28 +128,24 @@ const ThreadAttachments = () => {
  * paperclip — the list below is the affordance, and a second paperclip beside
  * the live star button only reads as a control that does nothing.
  */
-export const ExpandedRowWithAttachments: StoryObj<typeof ExpandedMessage> = {
-	render: () => (
+export const ExpandedRowWithAttachments: Story = {
+	args: {
+		to: <>to Alex Rivera and 2 others</>,
+		indicators: (
+			<div className="mt-0.5 flex items-center gap-1">
+				<Star className="size-3.5 fill-current text-warning" />
+			</div>
+		),
+		body: (
+			<div className="mt-3">
+				<MessageBodyView html={bodyHtml} category="personal" allowImages />
+				<ThreadAttachments />
+			</div>
+		),
+	},
+	render: (args) => (
 		<div className="max-w-3xl border border-border">
-			<ExpandedMessage
-				message={row}
-				to={<>to Alex Rivera and 2 others</>}
-				indicators={
-					<div className="mt-0.5 flex items-center gap-1">
-						<Star className="size-3.5 fill-current text-warning" />
-					</div>
-				}
-				body={
-					<div className="mt-3">
-						<MessageBodyView
-							html={row.bodyHtml}
-							category="personal"
-							allowImages
-						/>
-						<ThreadAttachments />
-					</div>
-				}
-			/>
+			<ExpandedMessage {...args} />
 		</div>
 	),
 };
@@ -219,10 +161,14 @@ export const ExpandedRowWithAttachments: StoryObj<typeof ExpandedMessage> = {
  * newsletter with a ground of its own shows it plainly, which is why this
  * measures a framed message.
  */
-const framedRow: ThreadMessageData = {
-	...newsletterThread.messages[0],
-	id: "symmetry-1",
-};
+const framedBody = (
+	<MessageBodyView
+		className="mt-3"
+		html={newsletterHtml}
+		category="newsletter"
+		allowImages
+	/>
+);
 
 const paneGutters = (canvasElement: HTMLElement) => {
 	const pane = canvasElement.querySelector<HTMLElement>("[data-pane]");
@@ -243,11 +189,11 @@ const assertSymmetric = async (canvasElement: HTMLElement) => {
 };
 
 /** A designed newsletter on a desktop reading column. */
-export const FramedBodySitsSquareInThePane: StoryObj<typeof ExpandedMessage> = {
-	tags: ["!dev"],
-	render: () => (
+export const FramedBodySitsSquareInThePane: Story = {
+	args: { body: framedBody },
+	render: (args) => (
 		<div data-pane className="w-[900px] bg-background">
-			<ExpandedMessage message={framedRow} />
+			<ExpandedMessage {...args} />
 		</div>
 	),
 	play: async ({ canvasElement }) => {
@@ -257,11 +203,12 @@ export const FramedBodySitsSquareInThePane: StoryObj<typeof ExpandedMessage> = {
 
 /** The same at a phone width, where the gutter is half as wide and a lost
  *  right margin is half the pane's breathing room. */
-export const FramedBodySitsSquareOnAPhone: StoryObj<typeof ExpandedMessage> = {
+export const FramedBodySitsSquareOnAPhone: Story = {
 	tags: ["!dev"],
-	render: () => (
+	args: { body: framedBody },
+	render: (args) => (
 		<div data-pane className="w-[390px] bg-background">
-			<ExpandedMessage message={framedRow} />
+			<ExpandedMessage {...args} />
 		</div>
 	),
 	play: async ({ canvasElement }) => {

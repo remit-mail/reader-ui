@@ -50,15 +50,10 @@ const TrustedSenderBadge = () => (
  */
 const toThreadMessageData = (
 	threadMessage: RemitImapThreadMessageResponse,
-	dateLabel: string,
 ): ThreadMessageData => ({
-	id: threadMessage.messageId,
 	fromName: threadMessage.fromName ?? threadMessage.fromEmail ?? "?",
 	fromEmail: threadMessage.fromEmail ?? "",
-	toLabel: "",
-	dateLabel,
 	snippet: threadMessage.snippet || "",
-	bodyHtml: "",
 });
 
 const StarButton = ({
@@ -140,7 +135,7 @@ const CollapsedCard = ({
 	isStarPending?: boolean;
 }) => {
 	const date = formatDatePreset(threadMessage.sentDate, "datetime");
-	const message = toThreadMessageData(threadMessage, date);
+	const message = toThreadMessageData(threadMessage);
 
 	return (
 		<CollapsedMessage
@@ -221,7 +216,7 @@ const ExpandedCard = ({
 	const isBlocked =
 		messageData?.envelope.from[0]?.flags?.blocked?.value === true;
 	const fromAddressId = messageData?.envelope.from[0]?.addressId;
-	const message = toThreadMessageData(threadMessage, date);
+	const message = toThreadMessageData(threadMessage);
 
 	const autoMovedNode =
 		threadMessage.autoMoved || threadMessage.spamReport ? (

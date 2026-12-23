@@ -152,10 +152,6 @@ interface MessageListProps {
 	 */
 	listTitle: string;
 	/**
-	 * Optional subtitle (e.g. "3 unread") shown alongside the title.
-	 */
-	listMeta?: string;
-	/**
 	 * What narrows the list, when anything does. The empty state needs it to say
 	 * it is filtered and how much of the collection the request reached; without
 	 * it a narrowed list renders as an empty mailbox, which is the shape #315's
@@ -193,11 +189,6 @@ interface MessageListProps {
 	 * keyboard dispatcher can drive navigation and selection. Cleared on unmount.
 	 */
 	commandsRef?: RefObject<MessageListCommands | null>;
-	/**
-	 * Suppress the pane's built-in title header — the shared `MailListHeader` above
-	 * the list owns it (the inbox renders inside `MailViewChrome`).
-	 */
-	hideHeader?: boolean;
 }
 
 const COMFORTABLE_ITEM_HEIGHT = 72;
@@ -254,13 +245,11 @@ export const MessageList = ({
 	loadMoreFailed = false,
 	accountId,
 	listTitle,
-	listMeta,
 	listFilter,
 	listSearchText,
 	listScopeLabel,
 	onTriageContextChange,
 	commandsRef,
-	hideHeader = false,
 }: MessageListProps) => {
 	const parentRef = useRef<HTMLDivElement>(null);
 	const openThread = useOpenThread();
@@ -1122,9 +1111,6 @@ export const MessageList = ({
 		window.open(url, "_blank", "noopener,noreferrer");
 	}, []);
 
-	// Single flat section — the mailbox view doesn't group by date.
-	const sections = [{ id: "inbox", threads: [] }];
-
 	// Tier one of the two-tier select-all (issue #92, following Gmail web):
 	// every loaded row is checked. Computed against actual membership, not a
 	// count comparison, so a transient mismatch (mid-render, before the
@@ -1387,10 +1373,6 @@ export const MessageList = ({
 				</Alert>
 			)}
 			<MessageListPane
-				listTitle={listTitle}
-				listMeta={listMeta}
-				sections={sections}
-				flatList
 				// The results panel is a body, not a list state: it stands in for the
 				// rows and must not fall behind a skeleton while the query re-keys.
 				listState={listHeaderChrome.searchResults ? "ready" : listState}
@@ -1400,16 +1382,9 @@ export const MessageList = ({
 				errorMessage={errorMessage}
 				onRetry={onRetry}
 				onReportError={handleReportError}
-				density={density}
-				selectedThreadId={selectedMessageId}
-				onSelectThread={(id) => openRow(id)}
 				isDesktop={isDesktop}
-				hideHeader={hideHeader}
 				selectionBar={activeSelectionBar}
-				listBody={
-					listHeaderChrome.searchResults ??
-					(listState === "ready" ? virtualBody : undefined)
-				}
+				listBody={listHeaderChrome.searchResults ?? virtualBody}
 			/>
 			<DeleteConfirmDialog
 				isOpen={pendingDelete !== null}
