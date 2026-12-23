@@ -125,15 +125,17 @@ export function useLongPress({
 	useEffect(() => () => clearTimeout(press.current), []);
 
 	const bind = useDrag(
-		({ event, down, intentional, xy: [x, y], memo: rest }) => {
-			if (event.type !== "pointerdown") {
+		({ event, intentional, xy: [x, y], memo: rest }) => {
+			const moved = event.type === "pointermove";
+			if (moved) {
 				if (press.current === undefined) return;
 				const atRest = Math.hypot(x - rest[0], y - rest[1]) <= REST_PX;
-				if (down && !intentional && atRest) return;
+				if (!intentional && atRest) return;
 			}
 			end();
-			// `intentional` says that the finger went past the drift.
-			if (!down || intentional) return;
+			// `intentional` says that the finger went past the drift. Not `down`: that
+			// stays true while a second finger is on the row.
+			if (intentional || !(moved || event.type === "pointerdown")) return;
 			press.current = setTimeout(() => {
 				end();
 				swallowReleaseClick();

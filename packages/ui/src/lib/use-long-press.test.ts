@@ -43,13 +43,13 @@ function mount(props: {
 	return row;
 }
 
-function pointerDown(row: Element, pointerType = "touch") {
+function pointerDown(row: Element, pointerType = "touch", pointerId = 1) {
 	row.dispatchEvent(
 		new PointerEvent("pointerdown", {
 			bubbles: true,
 			buttons: 1,
 			pointerType,
-			pointerId: 1,
+			pointerId,
 			clientX: 10,
 			clientY: 10,
 		}),
@@ -102,12 +102,12 @@ function pointerUpOn(row: Element) {
 	);
 }
 
-function pointerCancel(row: Element) {
+function pointerCancel(row: Element, pointerId = 1) {
 	row.dispatchEvent(
 		new PointerEvent("pointercancel", {
 			bubbles: true,
 			pointerType: "touch",
-			pointerId: 1,
+			pointerId,
 		}),
 	);
 }
@@ -164,6 +164,19 @@ describe("useLongPress", () => {
 		await advance(THRESHOLD);
 
 		assert.equal(fired, 0);
+	});
+
+	it("does not fire when released while a second finger stays down", async () => {
+		let fired = 0;
+		const row = mount({ onLongPress: () => fired++ });
+
+		pointerDown(row);
+		pointerDown(row, "touch", 2);
+		pointerUpOn(row);
+		await advance(THRESHOLD);
+
+		assert.equal(fired, 0);
+		pointerCancel(row, 2);
 	});
 
 	it("does not fire when cancelled via a pointercancel before the threshold", async () => {

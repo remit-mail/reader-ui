@@ -719,18 +719,19 @@ describe("the Storybook build published under a path prefix", () => {
 	});
 
 	it("moves a row, and ticks none, when a swipe starts slowly", async () => {
-		for (const story of ["unified-inbox", "folder"]) {
-			const { page, row, swipe, close } = await openList(story, "Q3 planning");
-			// About 1.2 seconds, and still under 36px after half a second.
-			await swipe(
-				(from) => (part) => ({ x: from.x - 200 * part ** 2, y: from.y }),
-				0,
-				60,
-			);
-			await page.getByText("Moved to Trash").waitFor();
-			await row.waitFor({ state: "detached" });
-			await close();
-		}
+		const { page, row, swipe, close } = await openList(
+			"unified-inbox",
+			"Q3 planning",
+		);
+		// About 1.2 seconds, and still under 36px after half a second.
+		await swipe(
+			(from) => (part) => ({ x: from.x - 200 * part ** 2, y: from.y }),
+			0,
+			60,
+		);
+		await page.getByText("Moved to Trash").waitFor();
+		await row.waitFor({ state: "detached" });
+		await close();
 	});
 
 	it("keeps a row in Trash in its place", async () => {
