@@ -461,6 +461,7 @@ describe("a From change that the server refuses", () => {
 		await harness.wait(300);
 		assert.deepEqual(sent, []);
 		assert.match(harness.text(), /Couldn't send message/);
+		assert.match(harness.text(), /"Numbers" is still in Drafts\./);
 	});
 
 	it("says nothing about an older choice once the mail is sent", async () => {

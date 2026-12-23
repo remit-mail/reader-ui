@@ -115,8 +115,8 @@ export const Stale: Story = {
 
 /**
  * Empty Trash on a folder reader only matched by name. The guess starts
- * selected, so the common case is one tap, and the confirm is the danger
- * variant — this is the only framing whose confirm expunges.
+ * selected, so the common case is one tap. The confirm only sets the folder:
+ * how many messages are erased is asked after it, over the folder itself.
  */
 export const Unconfirmed: Story = {
 	name: "unconfirmed",

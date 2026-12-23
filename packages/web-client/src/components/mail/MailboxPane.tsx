@@ -53,11 +53,8 @@ import {
 	useArchiveMailbox,
 	useDraftsMailbox,
 	useJunkMailbox,
-	useTrashByAccount,
-	useTrashMailbox,
 } from "../../hooks/useArchiveMailbox";
 import {
-	useCurrentMailboxMessageCount,
 	useCurrentMailboxName,
 	useCurrentMailboxUnseenCount,
 } from "../../hooks/useCurrentMailboxName";
@@ -65,7 +62,6 @@ import {
 	type OnDeleteMessages,
 	useDeleteMessages,
 } from "../../hooks/useDeleteMessages";
-import { useEmptyTrash } from "../../hooks/useEmptyTrash";
 import type { EscalationSearchQuery } from "../../hooks/useEscalatedActions";
 import { useIntelligenceData } from "../../hooks/useIntelligenceData";
 import { useLayoutTier } from "../../hooks/useLayoutTier";
@@ -123,7 +119,7 @@ import {
 import { useReplyWithText } from "../compose/reply-with-times";
 import { ConversationView } from "./ConversationView";
 import { DraftsView } from "./DraftsView";
-import { EmptyTrashBar } from "./EmptyTrashBar";
+import { EmptyTrash } from "./EmptyTrashBar";
 import { IntelligenceDrawer } from "./IntelligenceDrawer";
 import { MailViewChrome } from "./MailViewChrome";
 import { MessageList, type MessageListCommands } from "./MessageList";
@@ -892,18 +888,6 @@ function MailboxList({
 		? { message: formatErrorMessage(error), onRetry }
 		: undefined;
 
-	// Empty Trash, on the same test the Spam rescue strip uses: the open mailbox
-	// is the one this account appoints to the role. Whether it may be emptied is
-	// never decided here — the press goes to the server and the 409 answers it.
-	const { trashMailboxId } = useTrashMailbox(mailboxAccountId);
-	const trashMessageCount = useCurrentMailboxMessageCount();
-	const { trashByAccount } = useTrashByAccount();
-	const emptyTrash = useEmptyTrash({
-		accountId: mailboxAccountId,
-		mailboxId,
-	});
-	const isTrashFolder = trashMailboxId != null && trashMailboxId === mailboxId;
-
 	// The account owning this folder — undefined for the instant before
 	// `useMailboxAccount` resolves it, which simply means there is nothing to
 	// refresh yet.
@@ -1049,20 +1033,12 @@ function MailboxList({
 			{/* The banners sit beside the list, never around it: they arrive after it,
 			    and a list that changes parent is rebuilt under the reader's click. */}
 			<div className="relative flex h-full min-h-0 flex-col">
-				{isTrashFolder && (
-					<EmptyTrashBar
+				{mailboxAccountId && (
+					<EmptyTrash
 						key={mailboxId}
-						messageCount={trashMessageCount}
-						isEmptying={emptyTrash.isEmptying}
-						refusalReason={emptyTrash.refusal?.reason}
-						trashFolderLabel={mailboxName ?? undefined}
-						staleFolderLabel={
-							mailboxAccountId
-								? trashByAccount.get(mailboxAccountId)?.staleFolderPath
-								: undefined
-						}
-						onEmpty={emptyTrash.emptyTrash}
-						onRepair={emptyTrash.repair}
+						accountId={mailboxAccountId}
+						mailboxId={mailboxId}
+						mailboxLabel={mailboxName ?? undefined}
 					/>
 				)}
 				{isSpamFolder && rescueCandidates.length > 0 && mailboxAccountId && (

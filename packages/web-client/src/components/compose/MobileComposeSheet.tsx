@@ -15,7 +15,9 @@ export const MobileComposeSheet = () => {
 	const outboxMessageId = useComposeDraftId();
 	const adoptCreatedDraft = useAdoptComposeDraft();
 	const closeCompose = useCloseCompose();
-	const closeRequestRef = useRef<(() => Promise<boolean>) | null>(null);
+	const closeRequestRef = useRef<(() => Promise<boolean | undefined>) | null>(
+		null,
+	);
 	const closingRef = useRef(false);
 	const [showConfirm, setShowConfirm] = useState(false);
 
@@ -32,9 +34,10 @@ export const MobileComposeSheet = () => {
 		if (closingRef.current) return;
 		closingRef.current = true;
 		try {
-			const saved = await closeRequestRef.current?.();
-			if (saved !== false) closeCompose();
-			else setShowConfirm(true);
+			const request = closeRequestRef.current;
+			const saved = request ? await request() : true;
+			if (saved) closeCompose();
+			else if (saved === false) setShowConfirm(true);
 		} finally {
 			closingRef.current = false;
 		}
