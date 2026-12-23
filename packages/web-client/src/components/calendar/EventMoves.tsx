@@ -1,4 +1,5 @@
 import {
+	Button,
 	type CalendarDescriptor,
 	type CalendarEventData,
 	CalendarFailureBlock,
@@ -173,14 +174,15 @@ export function useEventMoves(
 					}}
 				/>
 			</div>
-			<button
-				type="button"
+			<Button
+				variant="ghost"
+				size="icon"
 				aria-label="Dismiss"
 				onClick={() => setFailure(undefined)}
-				className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+				className="text-muted-foreground"
 			>
 				<X className="size-4" />
-			</button>
+			</Button>
 		</div>
 	);
 

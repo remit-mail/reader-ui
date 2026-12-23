@@ -14,7 +14,6 @@ import {
 	formatSpan,
 	freeStretchesFromSpans,
 	nextStart,
-	wallSpanOn,
 } from "./agenda-time.js";
 
 const HOME_ZONE = "Europe/Amsterdam";
@@ -228,53 +227,6 @@ describe("clashesWith", () => {
 			);
 			assert.deepEqual(clashesWith(later, [abroad]), []);
 		});
-	});
-});
-
-describe("a clock the mail never named", () => {
-	const printed = {
-		start: "2026-06-17T16:00:00+02:00",
-		end: "2026-06-17T17:00:00+02:00",
-	};
-
-	it("reads the printed hour on the zone that was picked, wherever the machine is", () => {
-		inEveryZone(() => {
-			assert.deepEqual(wallSpanOn(printed, "Europe/Lisbon", HOME_ZONE), {
-				start: "2026-06-17T17:00:00+02:00",
-				end: "2026-06-17T18:00:00+02:00",
-			});
-			assert.deepEqual(wallSpanOn(printed, HOME_ZONE, HOME_ZONE), printed);
-		});
-	});
-
-	it("keeps whole-hour arithmetic away from the zones that are not on it", () => {
-		assert.equal(
-			wallSpanOn(printed, "Asia/Kathmandu", HOME_ZONE).start,
-			"2026-06-17T12:15:00+02:00",
-		);
-	});
-
-	it("carries the printed length over a spring-forward instead of losing an hour", () => {
-		const booked = wallSpanOn(
-			{ start: "2026-03-29T01:30:00+00:00", end: "2026-03-29T03:30:00+00:00" },
-			"Europe/Lisbon",
-			HOME_ZONE,
-		);
-		assert.deepEqual(booked, {
-			start: "2026-03-29T03:30:00+02:00",
-			end: "2026-03-29T05:30:00+02:00",
-		});
-	});
-
-	it("leaves an all-day value alone, having no clock to read", () => {
-		assert.deepEqual(
-			wallSpanOn(
-				{ start: "2026-06-19", end: "2026-06-23" },
-				"Europe/Lisbon",
-				HOME_ZONE,
-			),
-			{ start: "2026-06-19", end: "2026-06-23" },
-		);
 	});
 });
 

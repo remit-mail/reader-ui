@@ -1,4 +1,11 @@
 import { LoaderCircle } from "../icons.js";
+import {
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
+} from "./ui/empty.js";
 
 /**
  * How far the mail sync has got, for the accounts feeding the list. `total` is
@@ -21,20 +28,15 @@ export interface ListSyncingProps {
  */
 export function ListSyncing({ sync }: ListSyncingProps) {
 	return (
-		<div
-			className="flex h-full flex-col items-center justify-center gap-2 py-12 text-center px-4"
-			role="status"
-			aria-live="polite"
-		>
-			<LoaderCircle
-				className="size-8 animate-spin text-faint"
-				aria-hidden="true"
-			/>
-			<p className="text-dense font-medium text-foreground">
-				Still syncing your mail
-			</p>
-			<p className="text-xs text-faint">{syncCopy(sync)}</p>
-		</div>
+		<Empty className="h-full" role="status" aria-live="polite">
+			<EmptyHeader>
+				<EmptyMedia variant="icon">
+					<LoaderCircle className="animate-spin" aria-hidden="true" />
+				</EmptyMedia>
+				<EmptyTitle>Still syncing your mail</EmptyTitle>
+				<EmptyDescription>{syncCopy(sync)}</EmptyDescription>
+			</EmptyHeader>
+		</Empty>
 	);
 }
 

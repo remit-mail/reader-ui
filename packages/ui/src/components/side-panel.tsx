@@ -2,10 +2,10 @@ import { Dialog } from "@base-ui/react/dialog";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../lib/cn.js";
+import { firstControl } from "../lib/first-control.js";
 import { DESKTOP_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
 import { type OverlayAnswers, useOverlayScope } from "../lib/overlay-scope.js";
 import { useMatchMedia } from "../lib/use-match-media.js";
-import { tabRing } from "../lib/use-modal-focus.js";
 import { RightPanel } from "./shell/RightPanel.js";
 import { Sheet } from "./shell/Sheet.js";
 
@@ -126,7 +126,7 @@ function OpenPanel({
 					aria-modal="true"
 					initialFocus={() =>
 						initialFocus?.current ??
-						(contentRef.current && tabRing(contentRef.current)[0]) ??
+						(contentRef.current && firstControl(contentRef.current)) ??
 						panelRef.current
 					}
 					className="safe-area-frame fixed inset-0 z-50 flex outline-none max-[28rem]:bg-card"

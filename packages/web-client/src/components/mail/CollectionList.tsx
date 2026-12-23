@@ -16,6 +16,7 @@
  */
 import {
 	Badge,
+	Button,
 	flaggedFilterConfig,
 	formatErrorMessage,
 	inboxFilterConfig,
@@ -119,6 +120,7 @@ function CollectionMessageListPane(
 		<MessageListPane
 			{...props}
 			listState={searchResults ? "ready" : props.listState}
+			stale={props.stale && !searchResults}
 			listBody={searchResults ?? props.listBody}
 		/>
 	);
@@ -166,6 +168,7 @@ export function CollectionList({
 		searchResults,
 		spamOffer,
 		unreadCount,
+		shownSearch,
 		searchText,
 		listFilter,
 		selectedCategory,
@@ -183,7 +186,7 @@ export function CollectionList({
 		isFetchNextPageError,
 		reach,
 	} = list;
-	const { accounts, searchQuery } = useMailContext();
+	const { accounts } = useMailContext();
 	const isDesktop = useIsDesktop();
 	const wizard = useSelectionWizard();
 	const scopeSearchToMailbox = useScopeSearchToMailbox();
@@ -307,9 +310,9 @@ export function CollectionList({
 	const loadMore = useMemo(
 		() =>
 			hasNextPage ? (
-				<button
-					type="button"
-					className="w-full py-3 text-dense text-muted-foreground hover:text-foreground disabled:opacity-50"
+				<Button
+					variant="ghost"
+					className="h-11 w-full text-muted-foreground"
 					onClick={() => fetchNextPage()}
 					disabled={isFetchingNextPage}
 				>
@@ -318,7 +321,7 @@ export function CollectionList({
 						: isFetchNextPageError
 							? "Couldn't load more mail. Try again"
 							: "Load more"}
-				</button>
+				</Button>
 			) : undefined,
 		[hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError],
 	);
@@ -338,11 +341,15 @@ export function CollectionList({
 				<SpamResultsOffer
 					count={spamOffer.count}
 					onScopeToSpam={() =>
-						scopeSearchToMailbox(spamOffer.mailboxId, searchQuery)
+						scopeSearchToMailbox(spamOffer.mailboxId, shownSearch.query)
 					}
 				/>
 			)}
-			<div className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
+			<div
+				// The answer to another search starts at its top.
+				key={shownSearch.query}
+				className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]"
+			>
 				{isEmpty && (
 					<MessageListEmpty
 						filter={listFilter}
@@ -381,6 +388,7 @@ export function CollectionList({
 			onSelectCategory={selectCategory}
 			onToggleFilter={toggleFilter}
 			onClearFilters={clearFilters}
+			shownSearch={shownSearch}
 			searchResults={searchResults}
 			searchLoading={isLoading}
 			searchFailure={failure}
@@ -409,6 +417,7 @@ export function CollectionList({
 					flatList
 					hideHeader
 					listState={listState}
+					stale={shownSearch.answer === "kept"}
 					listFilter={listFilter}
 					// A collection spans accounts and folders, so it is never "this
 					// mailbox". It names itself.

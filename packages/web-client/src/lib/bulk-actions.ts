@@ -48,11 +48,6 @@ export type EscalatedAction =
 	| {
 			kind: "delete";
 			/**
-			 * The Trash a predicate run was confirmed to erase from. A run over
-			 * targets says it per row instead (`BulkActionTarget.permanent`).
-			 */
-			erasedFrom?: string;
-			/**
 			 * The account of plain ids whose delete failed but may have worked. A target
 			 * says it per row instead (`BulkActionTarget.isRetry`).
 			 */
@@ -339,6 +334,9 @@ export type FetchIdsPage = (
 
 /**
  * Escalated case: the selection is a predicate (D2), not a materialized list.
+ * It never erases: it reaches mail that came in after the user confirmed, so a
+ * permanent delete runs over targets, read before it was confirmed.
+ *
  * Each page is fetched immediately before the chunk it feeds is acted on — a
  * page IS a chunk, sized to the same 100-id cap the write side enforces — so
  * ids are never held in memory beyond the batch in flight.

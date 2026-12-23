@@ -1,12 +1,18 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { cn } from "../lib/cn.js";
 import {
 	browserSpellcheckHelp,
 	languageChipLabel,
 	languageLabel,
 } from "../lib/compose-language.js";
-import { rovingNextIndex } from "../lib/roving-focus.js";
+import { useOverlayOpen } from "../lib/overlay-scope.js";
 import { Button } from "./ui/button.js";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuRadioGroup,
+	DropdownMenuRadioItem,
+	DropdownMenuTrigger,
+} from "./ui/dropdown-menu.js";
 import type { ComposeLanguageSource } from "./use-compose-language.js";
 
 const sourceNote: Record<ComposeLanguageSource, string> = {
@@ -49,120 +55,56 @@ export const ComposeLanguageChip = ({
 	onSelect,
 	helpText,
 }: ComposeLanguageChipProps) => {
-	const [open, setOpen] = useState(false);
-	const containerRef = useRef<HTMLDivElement>(null);
-	const triggerRef = useRef<HTMLButtonElement>(null);
-	const menuRef = useRef<HTMLDivElement>(null);
-	const menuId = useId();
-
-	const close = useCallback((returnFocus: boolean) => {
-		setOpen(false);
-		if (returnFocus) triggerRef.current?.focus();
-	}, []);
-
-	useEffect(() => {
-		if (!open) return;
-		const onPointer = (event: MouseEvent) => {
-			if (containerRef.current?.contains(event.target as Node)) return;
-			setOpen(false);
-		};
-		document.addEventListener("mousedown", onPointer);
-		return () => document.removeEventListener("mousedown", onPointer);
-	}, [open]);
-
-	// The menu takes focus as it opens, so Escape and the arrow keys have
-	// somewhere to land and the caret does not stay behind in the message.
-	useEffect(() => {
-		if (!open) return;
-		const current = menuRef.current?.querySelector<HTMLElement>(
-			'[aria-checked="true"]',
-		);
-		const first = menuRef.current?.querySelector<HTMLElement>(
-			'[role="menuitemradio"]',
-		);
-		(current ?? first)?.focus();
-	}, [open]);
-
-	const onMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-		if (event.key === "Escape") {
-			event.preventDefault();
-			close(true);
-			return;
-		}
-		const items = [
-			...(menuRef.current?.querySelectorAll<HTMLElement>(
-				'[role="menuitemradio"]',
-			) ?? []),
-		];
-		const index = items.indexOf(document.activeElement as HTMLElement);
-		const next = rovingNextIndex(event.key, index, items.length);
-		if (next === null) return;
-		event.preventDefault();
-		items[next]?.focus();
-	};
-
-	const pick = (tag: string) => {
-		onSelect(tag);
-		close(true);
-	};
+	const menu = useOverlayOpen("compose-language");
 
 	return (
-		<div ref={containerRef} className="relative">
-			<Button
-				ref={triggerRef}
-				variant="ghost"
-				aria-label={`Message language: ${languageLabel(language)}, ${sourceNote[source]}`}
-				aria-haspopup="menu"
-				aria-expanded={open}
-				aria-controls={open ? menuId : undefined}
-				onClick={() => setOpen((value) => !value)}
-				data-testid="compose-language-chip"
-				data-language={language}
-				data-language-source={source}
-				className={cn(
-					"min-h-11 min-w-11 shrink-0 px-2 font-medium",
-					language !== languages[0] && "tint [--c:var(--fabric-accent)]",
-				)}
+		<DropdownMenu {...menu}>
+			<DropdownMenuTrigger
+				render={
+					<Button
+						variant="ghost"
+						aria-label={`Message language: ${languageLabel(language)}, ${sourceNote[source]}`}
+						data-testid="compose-language-chip"
+						data-language={language}
+						data-language-source={source}
+						className={cn(
+							"min-h-11 min-w-11 shrink-0 px-2 font-medium",
+							language !== languages[0] && "tint [--c:var(--fabric-accent)]",
+						)}
+					/>
+				}
 			>
 				{languageChipLabel(language)}
-			</Button>
-			{open && (
-				<div
-					ref={menuRef}
-					id={menuId}
-					role="menu"
-					aria-label="Message language"
-					onKeyDown={onMenuKeyDown}
-					data-testid="compose-language-menu"
-					className="absolute right-0 top-full z-50 mt-1 flex max-h-[60dvh] min-w-56 flex-col overflow-y-auto overscroll-contain rounded-md border border-border bg-card py-1 shadow-lg"
-				>
+			</DropdownMenuTrigger>
+			<DropdownMenuContent
+				align="end"
+				aria-label="Message language"
+				data-testid="compose-language-menu"
+				className="w-64"
+			>
+				<DropdownMenuRadioGroup value={language} onValueChange={onSelect}>
 					{languages.map((tag) => (
-						<button
+						<DropdownMenuRadioItem
 							key={tag}
-							type="button"
-							role="menuitemradio"
-							aria-checked={tag === language}
+							value={tag}
 							lang={tag}
-							onClick={() => pick(tag)}
-							className={cn(
-								"flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 text-left text-dense text-foreground transition-colors hover:bg-muted",
-								tag === language && "tint [--c:var(--fabric-accent)]",
-							)}
+							closeOnClick
+							className="min-h-11 desktop:min-h-8"
 						>
 							{languageLabel(tag)}
-							<span className="shrink-0 text-xs text-faint">
+							<span className="ml-auto text-xs text-faint">
 								{languageChipLabel(tag)}
 							</span>
-						</button>
+						</DropdownMenuRadioItem>
 					))}
-					<p
-						data-testid="compose-language-help"
-						className="border-t border-border px-4 pb-1 pt-2 text-xs text-muted-foreground"
-					>
-						{helpText ?? browserSpellcheckHelp(navigator.userAgent)}
-					</p>
-				</div>
-			)}
-		</div>
+				</DropdownMenuRadioGroup>
+				<p
+					data-testid="compose-language-help"
+					className="mt-1 border-t border-border px-1.5 pb-1 pt-2 text-xs text-muted-foreground"
+				>
+					{helpText ?? browserSpellcheckHelp(navigator.userAgent)}
+				</p>
+			</DropdownMenuContent>
+		</DropdownMenu>
 	);
 };

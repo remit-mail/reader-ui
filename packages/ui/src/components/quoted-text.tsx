@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "../icons.js";
+import { Button } from "./ui/button.js";
 
 export interface QuotedTextProps {
 	/** Plain-text quote, used when no `html` is supplied. */
@@ -34,11 +35,12 @@ export const QuotedText = ({
 
 	return (
 		<div className="mt-2 px-3 pb-2">
-			<button
-				type="button"
+			<Button
+				variant="ghost"
+				size="xs"
 				onClick={() => setIsExpanded(!isExpanded)}
 				aria-expanded={isExpanded}
-				className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+				className="-ml-2.25 text-muted-foreground aria-expanded:not-hover:bg-transparent aria-expanded:not-hover:text-muted-foreground"
 			>
 				{isExpanded ? (
 					<ChevronDown className="size-3" />
@@ -46,7 +48,7 @@ export const QuotedText = ({
 					<ChevronRight className="size-3" />
 				)}
 				{attribution ? `${attribution} wrote:` : "Show quoted text"}
-			</button>
+			</Button>
 			{isExpanded && (
 				<blockquote className="mt-2 pl-3 border-l-2 border-faint/30 text-dense text-muted-foreground [&_a]:text-primary [&_a]:underline [&_blockquote]:pl-3 [&_blockquote]:border-l-2 [&_blockquote]:border-faint/30">
 					{html ? (

@@ -19,6 +19,13 @@ import { EventSuggestionCard } from "./event-suggestion-card.js";
 import { FailureAlert } from "./failure-alert.js";
 import { IntelligenceSection } from "./intelligence-section.js";
 import { Button } from "./ui/button.js";
+import {
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
+} from "./ui/empty.js";
 
 /**
  * The calendar half of the intelligence panel. It is the day the open message
@@ -163,21 +170,18 @@ export function IntelligenceCalendar({
 
 	if (nothingToSay)
 		return (
-			<div
-				className={cn(
-					"flex flex-1 flex-col items-center justify-center gap-2 px-3 py-10 text-center",
-					className,
-				)}
-			>
-				<CalendarDays className="size-6 text-faint" aria-hidden />
-				<p className="text-dense text-muted-foreground">
-					Nothing in this message is about a time.
-				</p>
-				<p className="text-xs text-faint">
-					An invitation, a booking or a thread proposing hours would show up
-					here, with the day it lands on.
-				</p>
-			</div>
+			<Empty className={className}>
+				<EmptyHeader>
+					<EmptyMedia variant="icon">
+						<CalendarDays aria-hidden />
+					</EmptyMedia>
+					<EmptyTitle>Nothing in this message is about a time.</EmptyTitle>
+					<EmptyDescription>
+						An invitation, a booking or a thread proposing hours would show up
+						here, with the day it lands on.
+					</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		);
 
 	return (

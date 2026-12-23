@@ -46,6 +46,7 @@
     "failed": "The calendar was not added.",
     "failedAddress": "That isn't the web address of a calendar. Copy the whole address again. It starts with https:// and Google's ends in .ics.",
     "failedRead": "Remit couldn't read a calendar at this address. Copy it again and check that it is the secret one: Google's public address only works for a calendar that everyone can see. If it still fails, try again later.",
+    "failedTooLarge": "This calendar is too large for Remit: a calendar can be at most {{limit}} MB. Add a smaller one: in Google you can make a new calendar, copy only the events you need to it, and add that one.",
     "failedOther": "Remit couldn't do this right now. Check your connection and try again."
   }
 }
