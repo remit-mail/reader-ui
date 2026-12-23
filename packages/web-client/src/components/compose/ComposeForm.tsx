@@ -415,7 +415,7 @@ export const ComposeForm = ({
 	// Keep the whole composition session stable, including debounced autosaves.
 	useHoldUpdates();
 	const { startSendPolling } = useCompose();
-	const { pushError } = useErrorBanners();
+	const { pushError, dismissError } = useErrorBanners();
 	const configureSmtp = useConfigureAccountSmtp();
 
 	const [toAddresses, setToAddresses] = useState<AddressEntry[]>([]);
@@ -453,6 +453,11 @@ export const ComposeForm = ({
 	const savedAccountIdRef = useRef<string>(undefined);
 	/** The account in From that the server refused for this draft. */
 	const [refusedAccountId, setRefusedAccountId] = useState<string>();
+	const refusalBannerRef = useRef<string>(undefined);
+	/** Another choice in From and another Send both make the last refusal old. */
+	const dismissRefusal = useCallback(() => {
+		if (refusalBannerRef.current) dismissError(refusalBannerRef.current);
+	}, [dismissError]);
 	const [draftLoaded, setDraftLoaded] = useState(false);
 	/**
 	 * The document the fields on screen belong to. It trails `outboxMessageId`
@@ -666,7 +671,7 @@ export const ComposeForm = ({
 		if (draft.accountId === chosenAccountId) return;
 		setRefusedAccountId(chosenAccountId);
 		// The reason can name an account or an attachment.
-		pushError({
+		refusalBannerRef.current = pushError({
 			title: sendInFlightRef.current
 				? "Couldn't send message"
 				: "Couldn't change From",
@@ -1345,6 +1350,7 @@ export const ComposeForm = ({
 
 			sendInFlightRef.current = true;
 			setIsSending(true);
+			dismissRefusal();
 			try {
 				stopAutoSave();
 
@@ -1411,6 +1417,7 @@ export const ComposeForm = ({
 			stopAutoSave,
 			startSendPolling,
 			pushError,
+			dismissRefusal,
 			onClose,
 		],
 	);
@@ -1513,9 +1520,10 @@ export const ComposeForm = ({
 		(acct: RemitImapAccountResponse) => {
 			setSelectedAccountId(acct.accountId);
 			setRefusedAccountId(undefined);
+			dismissRefusal();
 			onAccountChange?.(acct);
 		},
-		[onAccountChange],
+		[onAccountChange, dismissRefusal],
 	);
 
 	return (

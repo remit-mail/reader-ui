@@ -428,7 +428,9 @@ describe("a From change that the server refuses", () => {
 		assertKeptOnFirst("Typed later");
 		assert.match(harness.text(), /Couldn't send message/);
 
+		assert.doesNotMatch(harness.text(), /Couldn't change From/);
 		chooseFrom(first);
+		assert.doesNotMatch(harness.text(), /Couldn't send message/);
 		await pressSend();
 		assert.deepEqual(
 			sent.map(({ accountId }) => accountId),
