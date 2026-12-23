@@ -7,6 +7,7 @@ import { act, createElement } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { type CalendarData, useCalendarData } from "../useCalendarData";
+import { useCalendarEvent } from "./useCalendarEvent";
 import {
 	CALENDAR_READ_POLL_INTERVAL,
 	CALENDAR_READ_WAIT,
@@ -15,6 +16,7 @@ import {
 } from "./useCalendarRefresh";
 
 const CLUB = "11111111-1111-4111-8111-111111111111";
+const OWN = "22222222-2222-4222-8222-222222222222";
 
 let harness: DomHarness;
 let http: HttpMock;
@@ -32,6 +34,11 @@ function Screen() {
 		calendarIds: [],
 		staysCurrent: true,
 	});
+	return null;
+}
+
+function Editor({ calendarId }: { calendarId: string }) {
+	useCalendarEvent("obj-1", calendarId);
 	return null;
 }
 
@@ -170,6 +177,48 @@ describe("a calendar somebody looks at", () => {
 		const asked = listings();
 		await poll(1, 2);
 		assert.equal(listings(), asked + 1);
+	});
+
+	it("asks again within a minute for a change it could not read", async () => {
+		await open();
+		await settled("the calendar to open", 1);
+
+		title = "Training, moved";
+		club = { ...club, subscriptionCheckedAt: 100, syncSequence: 2 };
+		answerEvents = () => {
+			throw new Error("offline");
+		};
+		await pass(CALENDAR_READ_POLL_INTERVAL);
+		await settled("the read that fails", 1);
+		assert.deepEqual(drawn(), ["Training"]);
+
+		answerEvents = () => {};
+		await pass(CALENDAR_REFRESH_INTERVAL);
+		await settled("the second request", 2);
+		assert.deepEqual(drawn(), ["Training, moved"]);
+	});
+
+	it("asks for an open event again only when its calendar changed", async () => {
+		harness.renderApp(
+			createElement(
+				"div",
+				null,
+				createElement(Screen),
+				createElement(Editor, { calendarId: CLUB }),
+				createElement(Editor, { calendarId: OWN }),
+			),
+		);
+		await settled("the calendar to open", 1);
+		const reads = (calendarId: string) =>
+			http
+				.to("/calendar-events/obj-1")
+				.filter(({ url }) => url.includes(calendarId)).length;
+		assert.deepEqual([reads(CLUB), reads(OWN)], [1, 1]);
+
+		club = { ...club, subscriptionCheckedAt: 100, syncSequence: 2 };
+		await pass(CALENDAR_READ_POLL_INTERVAL);
+		await settled("the change to be read", 1);
+		assert.deepEqual([reads(CLUB), reads(OWN)], [2, 1]);
 	});
 
 	it("doesn't settle for a first answer from before the change", async () => {

@@ -1,13 +1,8 @@
 /**
- * Reads the subscribed calendars again at their source while somebody looks at
- * the calendar: when it opens, when they come back to it, and as long as it is
- * visible. The server starts no read of its own.
- *
- * It answers before it has read anything, so the listing is asked until every
- * subscription was read for this request. `calendarListOptions` then brings in
- * the events of the ones that changed. A read can be cut off, and then no answer
- * ever says that it is done, so the wait has an end. The next request makes up
- * for that, and for one that fails, which says nothing because nobody asked.
+ * Asks the server to read the subscribed calendars again while somebody looks at
+ * the calendar. It answers before it has read anything, so the listing is asked
+ * until every subscription was read for this request. A read that was cut off
+ * never reports that it is done, so the wait has an end.
  */
 import { calendarOperationsRefreshCalendars } from "@remit/api-http-client/sdk.gen.ts";
 import { focusManager, useQuery } from "@tanstack/react-query";

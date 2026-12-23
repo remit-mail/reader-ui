@@ -20,6 +20,7 @@ import type { CalendarViewId } from "@remit/ui";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { stepCalendarDate } from "../../lib/calendar-route";
+import { CALENDAR_REFRESH_INTERVAL } from "./useCalendarRefresh";
 import { type CalendarWindow, calendarWindow } from "./window";
 
 /**
@@ -36,11 +37,16 @@ export const CALENDAR_WINDOW_STALE_TIME = 5 * 60_000;
 /**
  * How a window is kept. One that `staysCurrent`, which is the calendar's own
  * screen, asks again by itself while it is visible, and on being looked at again.
+ * After an answer that failed it asks sooner, because what it draws is known to
+ * be old.
  */
 export const calendarWindowOptions = (staysCurrent: boolean) => ({
 	staleTime: CALENDAR_WINDOW_STALE_TIME,
 	...(staysCurrent && {
-		refetchInterval: CALENDAR_WINDOW_STALE_TIME,
+		refetchInterval: ({ state }: { state: { isInvalidated: boolean } }) =>
+			state.isInvalidated
+				? CALENDAR_REFRESH_INTERVAL
+				: CALENDAR_WINDOW_STALE_TIME,
 		refetchOnWindowFocus: true,
 	}),
 });
