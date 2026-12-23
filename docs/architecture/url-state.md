@@ -12,7 +12,7 @@ Which list, which thread, which message, which surface. A path matches one thing
 
 ## R3. Fragment: the open panel, nothing else
 
-No identity, no payload, no selection, no focus target. A closed literal union: `intelligence`, `nav` or `shortcuts`.
+No identity, no payload, no selection, no focus target. A closed literal union: `intelligence`, `nav`, `shortcuts` or `add-calendar`.
 
 The fragment names one panel, because every panel lies over the page and the second would cover the first. Anything else in the fragment opens nothing.
 
@@ -32,7 +32,7 @@ Anything mutually exclusive is a path segment, because sibling routes cannot bot
 
 A modal carrying a transient selection never goes in the fragment: `#confirm-delete` reloads into "Move 12 messages to Trash" with an empty selection. Test: if the overlay's own copy is computed from in-memory data, it is not URL state at any tier.
 
-Qualifies for the fragment: the message details, the folder or calendar sheet and the shortcuts sheet, which the union names, and the filter sheet's open/closed state (its values are query) once something reads it — a name in the union with no renderer behind it is a panel that opens nothing. Does not qualify: the bulk-delete confirm, the move picker, row action menus, the selection wizard's selection, the self-update overlay, the fatal-error and quarantine dialogs, the delete-account, folder and label confirms, and the compose discard confirm.
+Qualifies for the fragment: the message details, the folder or calendar sheet, the shortcuts sheet and the form that adds a calendar, which the union names, and the filter sheet's open/closed state (its values are query) once something reads it — a name in the union with no renderer behind it is a panel that opens nothing. The form opens empty, and what is typed in it never reaches the address: a calendar's address is its password. Does not qualify: the bulk-delete confirm, the move picker, row action menus, the selection wizard's selection, the self-update overlay, the fatal-error and quarantine dialogs, the delete-account, folder and label confirms, and the compose discard confirm.
 
 ## R7. One schema
 

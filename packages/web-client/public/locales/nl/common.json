@@ -18,5 +18,30 @@
     "failed": "Downloads konden niet worden bijgewerkt",
     "removeFailed": "Downloads konden niet worden verwijderd. Probeer het opnieuw.",
     "continueReading": "Gedownloade e-mail blijven lezen"
+  },
+  "addCalendar": {
+    "title": "Agenda toevoegen"
+  },
+  "subscribeCalendar": {
+    "title": "Abonneren op een agenda",
+    "intro": "Plak het geheime adres van een Google-agenda, of het iCal-adres van een andere agenda. Je ziet de agenda hier alleen-lezen en hij werkt zichzelf bij.",
+    "stepsTitle": "Zo vind je het adres in Google",
+    "stepOpen": "Open <a>Google Agenda</a> op een computer.",
+    "stepSettings": "Klik rechtsboven op het tandwiel en dan op ‘Instellingen’.",
+    "stepCalendar": "Klik links onder ‘Instellingen voor mijn agenda's’ op je agenda.",
+    "stepIntegrate": "Klik op ‘Agenda integreren’.",
+    "stepCopy": "Kopieer de link onder ‘Geheim adres in iCal-indeling’.",
+    "onPhone": "Je kunt Remit ook op die computer openen en het adres daar plakken. De agenda staat dan ook op dit apparaat.",
+    "notThere": "Staat er geen geheim adres? Dan heeft je werk of school delen misschien uitgezet. Vraag het de beheerder.",
+    "address": "Adres van de agenda",
+    "addressHint": "Dit adres is het wachtwoord van de agenda, dus deel het niet. Remit toont het nooit meer helemaal.",
+    "name": "Naam van de agenda",
+    "nameExample": "Teamrooster",
+    "submit": "Abonneren",
+    "busy": "Bezig met abonneren…",
+    "failed": "De agenda is niet toegevoegd.",
+    "failedAddress": "Dit is niet het webadres van een agenda. Kopieer het hele adres opnieuw. Het begint met https:// en dat van Google eindigt op .ics.",
+    "failedRead": "Kopieer het adres opnieuw en controleer of het het geheime adres is: het openbare adres van Google werkt alleen voor een agenda die iedereen mag zien. Lukt het nog niet, probeer het dan later opnieuw. De server meldde: {{reason}}.",
+    "failedOther": "Dat lukte Remit nu niet. Controleer je verbinding en probeer het opnieuw."
   }
 }

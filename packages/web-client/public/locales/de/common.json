@@ -18,5 +18,30 @@
     "failed": "Downloads konnten nicht aktualisiert werden",
     "removeFailed": "Downloads konnten nicht entfernt werden. Versuchen Sie es erneut.",
     "continueReading": "Heruntergeladene E-Mails weiterlesen"
+  },
+  "addCalendar": {
+    "title": "Kalender hinzufügen"
+  },
+  "subscribeCalendar": {
+    "title": "Kalender abonnieren",
+    "intro": "Fügen Sie die Privatadresse eines Google-Kalenders ein oder die iCal-Adresse eines anderen Kalenders. Er erscheint hier schreibgeschützt und aktualisiert sich von selbst.",
+    "stepsTitle": "So finden Sie die Adresse in Google",
+    "stepOpen": "Öffnen Sie <a>Google Kalender</a> auf einem Computer.",
+    "stepSettings": "Klicken Sie rechts oben auf das Zahnrad und dann auf „Einstellungen“.",
+    "stepCalendar": "Klicken Sie links unter „Einstellungen für meine Kalender“ auf Ihren Kalender.",
+    "stepIntegrate": "Klicken Sie auf „Kalender integrieren“.",
+    "stepCopy": "Kopieren Sie den Link unter „Privatadresse im iCal-Format“.",
+    "onPhone": "Sie können Remit auch auf diesem Computer öffnen und die Adresse dort einfügen. Der Kalender erscheint dann auch auf diesem Gerät.",
+    "notThere": "Keine Privatadresse zu sehen? Vielleicht hat Ihre Firma oder Schule das Freigeben abgeschaltet. Fragen Sie dort den Administrator.",
+    "address": "Kalenderadresse",
+    "addressHint": "Diese Adresse ist das Passwort zum Kalender. Geben Sie sie nicht weiter. Remit zeigt sie nie wieder vollständig an.",
+    "name": "Name des Kalenders",
+    "nameExample": "Dienstplan",
+    "submit": "Abonnieren",
+    "busy": "Wird abonniert…",
+    "failed": "Der Kalender wurde nicht hinzugefügt.",
+    "failedAddress": "Das ist nicht die Webadresse eines Kalenders. Kopieren Sie die ganze Adresse noch einmal. Sie beginnt mit https:// und endet bei Google mit .ics.",
+    "failedRead": "Kopieren Sie die Adresse noch einmal und prüfen Sie, ob es die Privatadresse ist: Die öffentliche Adresse von Google funktioniert nur bei einem Kalender, den alle sehen dürfen. Klappt es noch nicht, versuchen Sie es später erneut. Der Server meldete: {{reason}}.",
+    "failedOther": "Das ging gerade nicht. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
   }
 }

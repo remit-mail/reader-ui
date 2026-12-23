@@ -15,7 +15,7 @@
 import { calendarFreeBusyOperationsListCalendarFreeBusyOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapCalendarFreeBusySpan } from "@remit/api-http-client/types.gen.ts";
 import { useQueries } from "@tanstack/react-query";
-import { CALENDAR_WINDOW_STALE_TIME } from "./useCalendarEvents";
+import { CALENDAR_WINDOW_FRESHNESS } from "./useCalendarEvents";
 import type { CalendarWindow } from "./window";
 
 export interface CalendarFreeBusyResult {
@@ -39,13 +39,13 @@ export function useCalendarFreeBusyWeeks(
 			...calendarFreeBusyOperationsListCalendarFreeBusyOptions({
 				query: { from: window.from, to: window.to },
 			}),
-			staleTime: CALENDAR_WINDOW_STALE_TIME,
+			...CALENDAR_WINDOW_FRESHNESS,
 		})),
 		// The library keeps `spans` the same array until an answer changes it.
 		combine: (results) => ({
 			spans: results.flatMap((result) => result.data?.items ?? []),
 			isLoading: results.some((result) => result.isPending),
-			error: results.find((result) => result.error)?.error ?? null,
+			error: results.find((result) => result.isLoadingError)?.error ?? null,
 			refetch: () => {
 				for (const result of results) {
 					if (result.error) result.refetch();

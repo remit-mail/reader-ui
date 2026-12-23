@@ -33,6 +33,7 @@ import {
 	calendarInstanceId,
 	deviceTimeZone,
 	useAgendaFreeTime,
+	useCalendars,
 	useCalendarTaskWrites,
 	useSendsFollowUp,
 } from "../../hooks/calendar";
@@ -62,6 +63,7 @@ import {
 	useSetOpenPanel,
 } from "../../routing";
 import { usePageAction } from "../layout/page-action";
+import { AddCalendarButton, AddCalendarPanel } from "./AddCalendar";
 import { CalendarLoadFailed } from "./CalendarLoadFailed";
 import { CalendarNavPane } from "./CalendarNavPane";
 import { CalendarQuickCreate } from "./CalendarQuickCreate";
@@ -296,27 +298,36 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			? isoWeek(shown === "week" ? weekStart(date) : date)
 			: undefined;
 
+	const list = useCalendars();
 	const readError = error ?? freeTime.error;
-	const body = readError ? (
-		<CalendarLoadFailed
-			title={FAILED_TITLE[view]}
-			error={readError}
-			onRetry={() => {
-				retry();
-				freeTime.refetch();
-			}}
-		/>
-	) : isLoading || freeTime.isLoading ? (
-		<div
-			role="status"
-			aria-label="Loading the calendar"
-			className="flex h-full items-center justify-center"
-		>
-			<LoaderCircle className="size-6 animate-spin text-muted-foreground" />
-		</div>
-	) : (
-		<CalendarViewContent />
-	);
+	// The sidebar says so itself. Without one, an empty day would hide it.
+	const body =
+		!isDesktop && list.error !== null && calendars.length === 0 ? (
+			<CalendarLoadFailed
+				title="Couldn't load your calendars"
+				error={list.error}
+				onRetry={list.retry}
+			/>
+		) : readError ? (
+			<CalendarLoadFailed
+				title={FAILED_TITLE[view]}
+				error={readError}
+				onRetry={() => {
+					retry();
+					freeTime.refetch();
+				}}
+			/>
+		) : isLoading || freeTime.isLoading ? (
+			<div
+				role="status"
+				aria-label="Loading the calendar"
+				className="flex h-full items-center justify-center"
+			>
+				<LoaderCircle className="size-6 animate-spin text-muted-foreground" />
+			</div>
+		) : (
+			<CalendarViewContent />
+		);
 
 	return (
 		<CalendarSessionContext.Provider value={sessionValue}>
@@ -375,14 +386,17 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 								}
 					}
 					trailing={
-						!isPhone && (shown === "week" || shown === "day") ? (
-							<Tabs value={density} onValueChange={changeDensity}>
-								<TabsList aria-label="Calendar density">
-									<TabsTrigger value="comfortable">Detail</TabsTrigger>
-									<TabsTrigger value="compact">Glance</TabsTrigger>
-								</TabsList>
-							</Tabs>
-						) : undefined
+						<>
+							{!isDesktop && <AddCalendarButton isPhone={isPhone} />}
+							{!isPhone && (shown === "week" || shown === "day") && (
+								<Tabs value={density} onValueChange={changeDensity}>
+									<TabsList aria-label="Calendar density">
+										<TabsTrigger value="comfortable">Detail</TabsTrigger>
+										<TabsTrigger value="compact">Glance</TabsTrigger>
+									</TabsList>
+								</Tabs>
+							)}
+						</>
 					}
 				/>
 				<div className="relative flex min-h-0 flex-1">
@@ -468,6 +482,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			>
 				<CalendarNavPane />
 			</SidePanel>
+			<AddCalendarPanel />
 		</CalendarSessionContext.Provider>
 	);
 }

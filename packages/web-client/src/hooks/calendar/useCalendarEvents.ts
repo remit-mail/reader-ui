@@ -27,11 +27,22 @@ import { type CalendarWindow, calendarWindow } from "./window";
  *
  * Explicit rather than inherited, because prefetching is the whole point: a
  * warmed week that is already stale by the time the reader steps onto it is
- * fetched twice and the step waits anyway. Nothing here goes out of date on a
- * timer — every write invalidates the windows it touched — so this only needs
- * to outlast the reader moving back and forth across a few weeks.
+ * fetched twice and the step waits anyway. A write here invalidates the windows
+ * it touched, so this is about changes made elsewhere: a subscribed calendar's
+ * feed, which the server reads again every 15 to 20 minutes.
  */
 export const CALENDAR_WINDOW_STALE_TIME = 5 * 60_000;
+
+/**
+ * An open calendar asks again by itself while it is visible, and on being looked
+ * at again. A refresh that fails leaves what was read on screen, and the next one
+ * tries again, so only a window that was never read has an error to show.
+ */
+export const CALENDAR_WINDOW_FRESHNESS = {
+	staleTime: CALENDAR_WINDOW_STALE_TIME,
+	refetchInterval: CALENDAR_WINDOW_STALE_TIME,
+	refetchOnWindowFocus: true,
+} as const;
 
 export interface CalendarEventWindowRequest extends CalendarWindow {
 	/** Empty asks about every calendar the account holds. */
@@ -63,18 +74,18 @@ const requestOptions = ({
 export function useCalendarEventWindow(
 	request: CalendarEventWindowRequest,
 ): CalendarEventWindowResult {
-	const { data, isLoading, error, refetch } = useQuery({
+	const { data, isLoading, isLoadingError, error, refetch } = useQuery({
 		...calendarEventOperationsListCalendarEventsOptions(
 			requestOptions(request),
 		),
-		staleTime: CALENDAR_WINDOW_STALE_TIME,
+		...CALENDAR_WINDOW_FRESHNESS,
 		enabled: request.enabled ?? true,
 	});
 
 	return {
 		instances: data?.items ?? [],
 		isLoading,
-		error,
+		error: isLoadingError ? error : null,
 		refetch: () => {
 			refetch();
 		},
@@ -105,14 +116,14 @@ export function useCalendarEventWeeks(
 			...calendarEventOperationsListCalendarEventsOptions(
 				requestOptions({ ...window, calendarIds }),
 			),
-			staleTime: CALENDAR_WINDOW_STALE_TIME,
+			...CALENDAR_WINDOW_FRESHNESS,
 			enabled,
 		})),
 		// The library keeps `instances` the same array until an answer changes it.
 		combine: (results) => ({
 			instances: results.flatMap((result) => result.data?.items ?? []),
 			isLoading: results.some((result) => result.isPending),
-			error: results.find((result) => result.error)?.error ?? null,
+			error: results.find((result) => result.isLoadingError)?.error ?? null,
 			refetch: () => {
 				for (const result of results) {
 					if (result.error) result.refetch();

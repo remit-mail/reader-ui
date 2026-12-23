@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
+import "../../lib/i18n";
+import { ApiError } from "../../lib/api";
 import { CalendarSubscribeCard } from "./CalendarSubscribeCard";
 
 /**
@@ -21,13 +23,13 @@ export default meta;
 
 type Story = StoryObj<typeof CalendarSubscribeCard>;
 
-/** Empty: the button waits for a name and an address. */
+/** Empty: the browser itself points at the field that is missing. */
 export const Empty: Story = {
-	play: async ({ canvasElement }) => {
+	play: async ({ canvasElement, args }) => {
 		const canvas = within(canvasElement);
-		await expect(
-			canvas.getByRole("button", { name: "Subscribe" }),
-		).toBeDisabled();
+		await userEvent.click(canvas.getByRole("button", { name: "Subscribe" }));
+		await expect(canvas.getByLabelText("Calendar address")).toHaveFocus();
+		await expect(args.onSubscribe).not.toHaveBeenCalled();
 	},
 };
 
@@ -59,13 +61,15 @@ export const Subscribing: Story = {
 	args: { isBusy: true },
 };
 
+const unreachable = (reason: string) =>
+	new ApiError(`the calendar was not created: ${reason}`, 400, {
+		code: "subscription_unreachable",
+	});
+
 /** The feed could not be read, so no calendar was made. */
 export const Refused: Story = {
 	args: {
-		error: {
-			code: "subscription_unreachable",
-			message: "the calendar was not created: the feed answered HTTP 404",
-		},
+		error: unreachable("the feed answered HTTP 404"),
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -80,10 +84,21 @@ export const RefusedDark: Story = {
 	name: "Refused (dark)",
 	parameters: { theme: "dark" },
 	args: {
-		error: {
-			code: "subscription_unreachable",
-			message:
-				"the calendar was not created: the feed could not be reached (ENOTFOUND)",
-		},
+		error: unreachable("the feed could not be reached (ENOTFOUND)"),
+	},
+};
+
+/** Not an address the server takes. Its own words could repeat what was typed. */
+export const WrongAddress: Story = {
+	name: "Wrong address",
+	args: {
+		error: new ApiError("not https://calendar.example/private", 400, {
+			code: "invalid_subscription_url",
+		}),
+	},
+	play: async ({ canvasElement }) => {
+		const alert = within(canvasElement).getByRole("alert");
+		await expect(alert).toHaveTextContent("Copy the whole address again.");
+		await expect(alert).not.toHaveTextContent("private");
 	},
 };

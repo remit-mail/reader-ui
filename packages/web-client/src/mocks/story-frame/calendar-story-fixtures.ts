@@ -4,6 +4,7 @@ import type {
 	RemitImapCalendarResponse,
 	RemitImapCalendarSuggestionResponse,
 	RemitImapCalendarTaskResponse,
+	RemitImapCreateCalendarInput,
 } from "@remit/api-http-client/types.gen.ts";
 
 export const WORK_CALENDAR = "11111111-1111-4111-8111-111111111111";
@@ -31,6 +32,27 @@ export const calendars: RemitImapCalendarResponse[] = [
 		updatedAt: 0,
 	} as RemitImapCalendarResponse,
 ];
+
+/** A calendar as the server answers it once its feed was read. */
+export const subscribedCalendar = (
+	input: Pick<
+		RemitImapCreateCalendarInput,
+		"displayName" | "urlSegment" | "color" | "subscriptionUrl"
+	>,
+	index: number,
+): RemitImapCalendarResponse => ({
+	...calendars[0],
+	calendarId: `33333333-3333-4333-8333-${String(index).padStart(12, "0")}`,
+	urlSegment: input.urlSegment,
+	displayName: input.displayName,
+	color: input.color ?? "Cal1",
+	source: "Subscribed",
+	subscriptionUrl: input.subscriptionUrl ?? "",
+	subscriptionEnabled: true,
+	subscriptionCheckedAt: 1,
+	subscriptionFetchedAt: 1,
+	subscriptionError: "",
+});
 
 export const taskList: RemitImapCalendarResponse = {
 	...calendars[0],
@@ -136,6 +158,22 @@ export const fortnight: RemitImapCalendarEventInstance[] = [
 	at("Retro", "18", "16:00", "17:00", {
 		icalUid: "uid-retro",
 		calendarObjectId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+	}),
+];
+
+/** What the calendar added in a story brings along. */
+export const feedEvents: RemitImapCalendarEventInstance[] = [
+	at("Swimming lesson", "10", "12:30", "13:30", {
+		icalUid: "uid-swimming",
+		calendarObjectId: "eeeeeeee-0000-4000-8000-000000000001",
+	}),
+	at("Parents' evening", "11", "13:30", "15:00", {
+		icalUid: "uid-parents",
+		calendarObjectId: "eeeeeeee-0000-4000-8000-000000000002",
+	}),
+	at("Bike repair", "12", "09:30", "10:30", {
+		icalUid: "uid-bike",
+		calendarObjectId: "eeeeeeee-0000-4000-8000-000000000003",
 	}),
 ];
 

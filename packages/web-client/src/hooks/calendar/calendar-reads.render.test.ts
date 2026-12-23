@@ -13,16 +13,18 @@
  */
 
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { afterEach, describe, it, mock } from "node:test";
 import type {
 	RemitImapCalendarEventInstance,
 	RemitImapCalendarResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import { createElement } from "react";
+import { focusManager } from "@tanstack/react-query";
+import { act, createElement } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
-import { type HttpMock, mockFetch } from "../../test-support/http";
+import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 import { type CalendarData, useCalendarData } from "../useCalendarData";
 import { useAgendaFreeTime } from "./useAgendaFreeTime";
+import { CALENDAR_WINDOW_STALE_TIME } from "./useCalendarEvents";
 import { useInvalidateCalendarReads } from "./useCalendarWrites";
 
 const WORK = "11111111-1111-4111-8111-111111111111";
@@ -140,6 +142,49 @@ describe("the window the grid asks for", () => {
 		await mount("2026-06-10", []);
 		assert.equal(windowsFrom("2026-06-01").length, 1);
 		assert.equal(windowsFrom("2026-06-15").length, 1);
+	});
+});
+
+describe("a calendar that stays open", () => {
+	const waitOutTheInterval = async () => {
+		await act(async () => mock.timers.tick(CALENDAR_WINDOW_STALE_TIME));
+		await harness?.wait(20);
+		await harness?.flush();
+	};
+
+	afterEach(() => {
+		mock.timers.reset();
+		focusManager.setFocused(undefined);
+	});
+
+	it("asks for its week again, and for nothing while nobody looks", async () => {
+		mock.timers.enable({ apis: ["setInterval"] });
+		await mount("2026-06-10", []);
+		await waitOutTheInterval();
+		assert.equal(windowsFrom("2026-06-08").length, 2, "asked again by itself");
+		assert.equal(windowsFrom("2026-06-15").length, 1, "only what is on screen");
+		focusManager.setFocused(false);
+		await waitOutTheInterval();
+		assert.equal(
+			windowsFrom("2026-06-08").length,
+			2,
+			"hidden, it asks nothing",
+		);
+	});
+
+	it("keeps its events when asking again fails", async () => {
+		mock.timers.enable({ apis: ["setInterval"] });
+		await mount("2026-06-10", [], [instance({})]);
+		http?.restore();
+		http = mockFetch(() => httpError(500));
+		await waitOutTheInterval();
+		assert.equal(
+			windowsFrom("2026-06-08").length,
+			1,
+			"it asked and was refused",
+		);
+		assert.equal(data?.error, null);
+		assert.equal(data?.events.length, 1);
 	});
 });
 
