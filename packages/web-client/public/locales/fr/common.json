@@ -11,7 +11,7 @@
     "restore": "Afficher à nouveau l’option d’installation"
   },
   "offlineStorage": {
-    "usage": "Courrier téléchargé : {{usage}} Mio utilisés",
+    "usage": "Stockage utilisé par cette application : {{usage}} Mio",
     "remove": "Supprimer les téléchargements",
     "startupFailed": "Le courrier téléchargé n’a pas pu être ouvert. Supprimez les téléchargements sur cet appareil pour rouvrir l’application.",
     "removeAndReload": "Supprimer les téléchargements et recharger",

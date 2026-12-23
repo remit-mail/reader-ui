@@ -64,3 +64,54 @@ test("a new draft finishes after unmount without reopening the composer", async 
 		http.restore();
 	}
 });
+
+test("a draft larger than the tab may keep is still saved, and leaves no older copy", async () => {
+	const kept = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+	Object.defineProperty(globalThis, "sessionStorage", {
+		configurable: true,
+		value: window.sessionStorage,
+	});
+	const harness = createDomHarness();
+	const http = mockFetch(() => ({ outboxMessageId: "draft-1" }));
+	let save!: ReturnType<typeof useSaveDraft>["saveDraft"];
+	function Probe() {
+		save = useSaveDraft({
+			partitionKey: "P",
+			outboxMessageId: "draft-1",
+			onDraftCreated: () => undefined,
+		}).saveDraft;
+		return null;
+	}
+	const draft = (textBody: string) => ({
+		accountId: "acc-1",
+		toAddresses: ["recipient@example.com"],
+		ccAddresses: [],
+		bccAddresses: [],
+		subject: "Subject",
+		textBody,
+	});
+	try {
+		harness.renderApp(
+			createElement(ErrorBannerProvider, null, createElement(Probe)),
+		);
+		await harness.flush();
+		act(() => save(draft("Typed first")));
+		assert.equal(window.sessionStorage.length, 1);
+
+		const large = "x".repeat(5_300_000);
+		act(() => save(draft(large)));
+		assert.equal(window.sessionStorage.length, 0);
+		await harness.waitFor(
+			() => http.calls.some((call) => call.method === "PATCH"),
+			"the draft is saved",
+			3000,
+		);
+		assert.equal(http.calls.at(-1)?.body?.textBody, large);
+	} finally {
+		harness.close();
+		http.restore();
+		window.sessionStorage.clear();
+		if (kept) Object.defineProperty(globalThis, "sessionStorage", kept);
+		else Reflect.deleteProperty(globalThis, "sessionStorage");
+	}
+});

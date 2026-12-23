@@ -9,6 +9,7 @@ import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { MailShell } from "../../../components/layout/MailShell";
 import { CollectionPane } from "../../../components/mail/CollectionPane";
+import { collectionThreadsOptions } from "../../../hooks/useCollectionThreads";
 import { useSidebar } from "../../../hooks/useSidebar";
 import type { ThreadCollection } from "../../../lib/collection-criteria";
 import { labelSearchSchema } from "../../../lib/mail-search";
@@ -35,6 +36,15 @@ function LabelLayout() {
 }
 
 export const Route = createFileRoute("/mail/label/$labelId")({
+	// Ahead of the sidebar, as on the unified inbox. A list that is there already
+	// is left to the pane.
+	loader: ({ context: { queryClient }, params, location, preload }) => {
+		if (preload || "q" in location.search) return;
+		void queryClient.prefetchInfiniteQuery({
+			...collectionThreadsOptions({ labelId: params.labelId }),
+			staleTime: Infinity,
+		});
+	},
 	component: LabelLayout,
 	validateSearch: labelSearchSchema,
 });
