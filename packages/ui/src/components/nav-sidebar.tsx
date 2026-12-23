@@ -26,7 +26,7 @@ import {
 } from "../lib/folder-tree.js";
 import { isLabelColorValue, labelDotClass } from "../lib/label-color.js";
 import { useRovingFocus } from "../lib/roving-focus.js";
-import { ACCOUNT_SERVICE_OFF_LABEL } from "./account-service-status.js";
+import { ACCOUNT_SERVICE_OFF_LABEL } from "./account-service-choice.js";
 import { useSidebarCollapsed } from "./app-shell.js";
 import type {
 	NavAccount,

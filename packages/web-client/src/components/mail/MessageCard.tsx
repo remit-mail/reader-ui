@@ -67,8 +67,9 @@ const StarButton = ({
 	isStarPending?: boolean;
 	hoverReveal?: boolean;
 }) => (
-	<button
-		type="button"
+	<Button
+		variant="ghost"
+		size="icon-xs"
 		onClick={(e) => {
 			e.stopPropagation();
 			onToggleStar();
@@ -76,19 +77,18 @@ const StarButton = ({
 		disabled={isStarPending}
 		aria-label={isStarred ? "Remove star" : "Add star"}
 		className={cn(
-			"shrink-0 p-0.5 rounded-md transition-colors",
+			"size-4.5 hover:text-warning",
 			isStarred
 				? "text-warning"
 				: cn(
-						"text-faint hover:text-warning",
+						"text-faint",
 						hoverReveal &&
 							"opacity-0 group-hover:opacity-100 focus:opacity-100",
 					),
-			isStarPending && "opacity-50",
 		)}
 	>
 		<Star className={cn("size-3.5", isStarred && "fill-current")} />
-	</button>
+	</Button>
 );
 
 interface MessageCardProps {

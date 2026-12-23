@@ -95,14 +95,15 @@ export function CalendarGuestsField({
 							<span className="truncate">
 								{guest.valid ? guest.displayName : guest.text}
 							</span>
-							<button
-								type="button"
+							<Button
+								variant="ghost"
+								size="icon-xs"
 								aria-label={`Remove ${guest.valid ? guest.email : guest.text}`}
 								onClick={() => remove(guest)}
-								className="rounded-full p-0.5 hover:bg-card focus-visible:ring-2 focus-visible:ring-ring"
+								className="size-4 rounded-full hover:bg-card"
 							>
 								<X className="size-3" />
-							</button>
+							</Button>
 						</li>
 					))}
 				</ul>

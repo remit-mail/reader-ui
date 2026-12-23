@@ -26,6 +26,7 @@ import {
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
+	Button,
 	ComfortableRowTextContent,
 	cn,
 	comfortableRowClass,
@@ -86,18 +87,19 @@ const RemitDraftRow = ({
 		<FileText className="size-7 shrink-0 text-muted-foreground mt-0.5" />
 		<ComfortableRowTextContent thread={row} />
 		<div className="flex items-center gap-1 shrink-0">
-			<button
-				type="button"
+			<Button
+				variant="ghost"
+				size="icon-xs"
 				onClick={(e) => {
 					e.stopPropagation();
 					onDelete(row.id);
 				}}
 				disabled={isDeleting}
-				className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+				className="text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive focus:opacity-100"
 				title="Delete draft"
 			>
 				<Trash className="size-3.5" />
-			</button>
+			</Button>
 		</div>
 	</button>
 );

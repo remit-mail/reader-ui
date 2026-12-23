@@ -7,7 +7,7 @@ import {
 } from "../icons.js";
 import { calendarColorValue } from "../lib/calendar-color.js";
 import { cn } from "../lib/cn.js";
-import { ACCOUNT_SERVICE_OFF_LABEL } from "./account-service-status.js";
+import { ACCOUNT_SERVICE_OFF_LABEL } from "./account-service-choice.js";
 import type { CalendarDescriptor } from "./calendar-types.js";
 import { Button } from "./ui/button.js";
 import { Checkbox } from "./ui/checkbox.js";

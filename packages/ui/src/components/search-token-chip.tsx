@@ -1,6 +1,7 @@
 import { forwardRef } from "react";
 import { X } from "../icons.js";
 import { cn } from "../lib/cn.js";
+import { Button } from "./ui/button.js";
 
 /**
  * What the chip represents. A `scope` chip is the view the user is already in
@@ -35,14 +36,15 @@ export const SearchTokenChip = ({ label, onRemove }: SearchTokenChipProps) => (
 		)}
 	>
 		<span>{label}</span>
-		<button
-			type="button"
+		<Button
+			variant="ghost"
+			size="icon-xs"
 			onClick={onRemove}
-			className="shrink-0 rounded-full p-0.5 hover:bg-muted-foreground/20 transition-colors"
+			className="size-4 rounded-full hover:bg-muted-foreground/20"
 			aria-label={`Remove filter: ${label}`}
 		>
 			<X className="size-3" />
-		</button>
+		</Button>
 	</span>
 );
 
@@ -107,9 +109,9 @@ export const SearchChipRow = forwardRef<HTMLButtonElement, SearchChipRowProps>(
 			>
 				{label}
 			</button>
-			{/* biome-ignore lint/a11y/useSemanticElements: see the row */}
-			<button
-				type="button"
+			<Button
+				variant="ghost"
+				size="icon-xs"
 				role="gridcell"
 				tabIndex={-1}
 				onClick={onRemove}
@@ -118,11 +120,11 @@ export const SearchChipRow = forwardRef<HTMLButtonElement, SearchChipRowProps>(
 				// read Enter/Space as "activate the chip" and preventDefault them,
 				// swallowing the button's own click. Its native activation is the
 				// remove action already.
-				className="block shrink-0 rounded-full p-0.5 transition-colors hover:bg-muted-foreground/20"
+				className="size-4 rounded-full hover:bg-muted-foreground/20"
 				aria-label={`Remove filter: ${label}`}
 			>
 				<X className="size-3" />
-			</button>
+			</Button>
 		</span>
 	),
 );
