@@ -248,9 +248,9 @@ describe("a long press on a phone", () => {
 			assert.ok(found, `no row for ${messageId}`);
 			return found;
 		};
-		const send = (type: string, messageId: string, pointerId: number) =>
+		const send = (type: string, target: HTMLElement, pointerId: number) =>
 			mounted.dispatch(
-				row(messageId),
+				target,
 				new PointerEvent(type, {
 					bubbles: true,
 					cancelable: true,
@@ -268,47 +268,38 @@ describe("a long press on a phone", () => {
 			() => mounted.query('[data-message-id="msg-a"]') !== null,
 			"the list is up",
 		);
-		send("pointerdown", "msg-a", finger);
-		await mounted.waitFor(() => ticked().length > 0, "the press ticked a row");
-		return {
-			send,
-			ticked,
-			opened: async () => {
-				await mounted.flush();
-				return router.state.location.pathname !== LIST_PATH;
-			},
-		};
+		return { mounted, router, row, send, ticked };
 	};
 
-	it("ticks only that email and does not open it", async () => {
-		const { send, ticked, opened } = await mountPhone();
-		send("pointerup", "msg-a", finger);
-		send("click", "msg-a", finger);
+	it("ticks only that email, opens nothing and leaves a mouse click alone", async () => {
+		const { mounted, router, row, send, ticked } = await mountPhone();
+		send("pointerdown", row("msg-a"), finger);
+		await mounted.waitFor(() => ticked().length > 0, "the press ticked a row");
 		assert.deepEqual(ticked(), ["msg-a"]);
-		assert.equal(await opened(), false);
-	});
 
-	it("leaves a mouse click during the hold alone", async () => {
-		const { send, ticked, opened } = await mountPhone();
-		send("pointerdown", "msg-b", mouse);
-		send("pointerup", "msg-b", mouse);
-		send("click", "msg-b", mouse);
+		send("pointerdown", row("msg-b"), mouse);
+		send("pointerup", row("msg-b"), mouse);
+		send("click", row("msg-b"), mouse);
 		assert.deepEqual(ticked(), ["msg-a", "msg-b"]);
-		send("pointerup", "msg-a", finger);
-		send("click", "msg-a", finger);
+
+		send("pointerup", row("msg-a"), finger);
+		send("click", row("msg-a"), finger);
+		await mounted.flush();
 		assert.deepEqual(ticked(), ["msg-a", "msg-b"]);
-		assert.equal(await opened(), false);
+		assert.equal(router.state.location.pathname, LIST_PATH);
 	});
 
 	it("leaves the next Enter alone after a press with two fingers", async () => {
-		const { send, ticked, opened } = await mountPhone();
+		const { mounted, row, send, ticked } = await mountPhone();
+		send("pointerdown", row("msg-a"), finger);
+		await mounted.waitFor(() => ticked().length > 0, "the press ticked a row");
 		// Neither finger gets a click.
-		send("pointerdown", "msg-c", secondFinger);
-		send("pointerup", "msg-a", finger);
-		send("pointerup", "msg-c", secondFinger);
-		// Enter on a row reaches the page as a click without a pointer.
-		send("click", "msg-b", keyboard);
-		assert.deepEqual(ticked(), ["msg-a", "msg-b"]);
-		assert.equal(await opened(), false);
+		send("pointerdown", row("msg-c"), secondFinger);
+		send("pointerup", row("msg-a"), finger);
+		send("pointerup", row("msg-c"), secondFinger);
+
+		// Enter on a button reaches the page as a click without a pointer.
+		send("click", mounted.byLabel("Cancel selection"), keyboard);
+		assert.deepEqual(ticked(), []);
 	});
 });
