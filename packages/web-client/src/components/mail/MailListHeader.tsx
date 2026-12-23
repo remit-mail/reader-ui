@@ -16,11 +16,10 @@
  * The field offers what the search API can be told: token names for a bare word,
  * that token's values once its name is committed.
  *
- * An active query owns the pane. The filter chrome is not rendered while one is
- * present — the two narrow the same list by the same intent and would sit in the
- * same place — and its place is taken by `MakeFilterAction`, which the pane mounts
- * itself so it is there for every search on every view, whichever body is showing
- * the results.
+ * An active query owns the pane. `MakeFilterAction` takes the filter chrome's
+ * place, and the pane mounts it itself so it is there for every search on every
+ * view, whichever body is showing the results. A filter that is on still limits
+ * the search, so `FilterSummary` stands above it.
  *
  * Results render as one section; an empty section drops out kit-side.
  *
@@ -36,6 +35,7 @@ import {
 	FilterToggle,
 	isConvertible,
 	MakeFilterAction,
+	type MakeFilterActionProps,
 	MobileSearchView,
 	makeFilterBlockedCopy,
 	SearchBar,
@@ -61,6 +61,7 @@ import { isSinglePaneTier, useLayoutTier } from "../../hooks/useLayoutTier";
 import { useSearchScope } from "../../hooks/useSearchScope";
 import { useSearchSuggestions } from "../../hooks/useSearchSuggestions";
 import { useSearchTokenContext } from "../../hooks/useSearchTokenContext";
+import type { ShownSearch } from "../../hooks/useShownSearch";
 import {
 	type ListHeaderChrome,
 	ListHeaderChromeContext,
@@ -103,6 +104,11 @@ export interface MailListHeaderProps {
 	children: ReactNode;
 	/** Filter chrome for the phone search takeover. Omit to drop the filter row. */
 	searchFilter?: Omit<FilterSheetProps, "children">;
+	/**
+	 * The search the results answer. It stays the previous one until the text in
+	 * the field has an answer of its own.
+	 */
+	shownSearch: ShownSearch;
 	/** Literal/instant results — the "Top matches" section. */
 	searchResults?: SearchResult[];
 	searchLoading?: boolean;
@@ -143,9 +149,30 @@ interface HeaderSearchState {
 	submitOnEnter: boolean;
 	/** Drop the query and put the field away. */
 	onClose: () => void;
+	/** The answer to the text in the field is on its way. */
+	isSearching: boolean;
 }
 
 const HeaderSearchContext = createContext<HeaderSearchState | null>(null);
+
+// Only `MailListHeader` puts these slots on the chrome, and it does so inside
+// its own provider, so there is no reachable path here without one. Say so
+// rather than rendering nothing: a search field that silently disappears is
+// indistinguishable from a view that has no search.
+const useHeaderSearch = (): HeaderSearchState => {
+	const search = useContext(HeaderSearchContext);
+	if (!search)
+		throw new Error(
+			"A list header slot rendered outside MailListHeader's HeaderSearchContext provider",
+		);
+	return search;
+};
+
+/** Reads whether a search is running itself, so the chrome stays the same object. */
+function ListHeaderMakeFilter(props: MakeFilterActionProps) {
+	const { isSearching } = useHeaderSearch();
+	return <MakeFilterAction {...props} searching={isSearching} />;
+}
 
 /**
  * The expanded field, which subscribes to its own state instead of being handed
@@ -158,16 +185,8 @@ const HeaderSearchContext = createContext<HeaderSearchState | null>(null);
  * does not show. The chrome carries the slot; the slot reads the rest itself.
  */
 function ListHeaderSearchField() {
-	const search = useContext(HeaderSearchContext);
+	const search = useHeaderSearch();
 	const { searchInput, onSearchChange } = useMailContext();
-	// Only `MailListHeader` puts this slot on the chrome, and it does so inside
-	// its own provider, so there is no reachable path here without one. Say so
-	// rather than rendering nothing: a search field that silently disappears is
-	// indistinguishable from a view that has no search.
-	if (!search)
-		throw new Error(
-			"ListHeaderSearchField rendered outside MailListHeader's HeaderSearchContext provider",
-		);
 	return (
 		<>
 			<div className="min-w-0 flex-1">
@@ -201,6 +220,7 @@ export function MailListHeader({
 	unreadCount,
 	children,
 	searchFilter,
+	shownSearch,
 	searchResults,
 	searchLoading,
 	searchFailure,
@@ -280,15 +300,18 @@ export function MailListHeader({
 		}),
 		[suggestions, applySuggestion, caret],
 	);
+	const hasQuery = searchInput.trim().length > 0;
+	const isSearching =
+		hasQuery && (shownSearch.answer !== "answered" || searchLoading === true);
 	const headerSearch = useMemo<HeaderSearchState>(
 		() => ({
 			suggest: searchSuggest,
 			submitOnEnter: tier === "phone",
 			onClose: onLeaveSearch,
+			isSearching,
 		}),
-		[searchSuggest, tier, onLeaveSearch],
+		[searchSuggest, tier, onLeaveSearch, isSearching],
 	);
-	const hasQuery = searchInput.trim().length > 0;
 	// Filter tokens (`from:`, `has:attachment`, `account:`, …) parsed live from
 	// the typed query render as removable chips above the sections; removing one
 	// edits the query text directly, which re-parses on the next render. The
@@ -321,23 +344,20 @@ export function MailListHeader({
 				: [],
 		[hasQuery, topMatches],
 	);
-	// Skeleton only while nothing is in yet. Until the query commits, the rows are
-	// the list without a search, and those are no matches.
-	const resultsLoading =
-		searchQuery.trim() === "" ||
-		(topMatches.length === 0 && searchLoading === true);
+	const resultsFor =
+		shownSearch.answer === "kept" ? shownSearch.query : undefined;
 
 	// The mailbox's appointed role is what lets a search scoped to Spam show its
 	// rows rather than drop them.
 	const { scope } = useSearchScope(accounts);
 	const browsed = useBrowsedList();
-	// The rows answer the committed query, so its `in:` names the folder.
+	// The search the rows answer names the folder they are from.
 	const namedMailboxId = useMemo(
 		() =>
-			parseSearchTokens(searchQuery, { mailboxesByName }).tokens.find(
+			parseSearchTokens(shownSearch.query, { mailboxesByName }).tokens.find(
 				(token) => token.type === "in",
 			)?.mailboxId,
-		[searchQuery, mailboxesByName],
+		[shownSearch.query, mailboxesByName],
 	);
 	const scopedMailboxId = routeMailboxId(browsed) ?? namedMailboxId;
 	const scopedRole = scopedMailboxId
@@ -354,8 +374,8 @@ export function MailListHeader({
 		[browsed, scope, scopedRole, namedMailboxId],
 	);
 
-	// The offer is made for the *committed* query, so that is the query it carries
-	// into Spam. Both halves come from the view that owns the search: the number
+	// The offer is made for the search the rows answer, so that is the query it
+	// carries into Spam. Both halves come from the view that owns the search: the number
 	// is the server's count of every junk folder it reached, and the destination
 	// the folder holding most of them. Counting the rows this panel happens to
 	// hold would count a page and call it a folder (#313).
@@ -367,10 +387,10 @@ export function MailListHeader({
 						kind: "global",
 						spamCount: offer.count,
 						onScopeToSpam: () =>
-							scopeSearchToMailbox(offer.mailboxId, searchQuery),
+							scopeSearchToMailbox(offer.mailboxId, shownSearch.query),
 					}
 				: routeScope,
-		[offer, routeScope, scopeSearchToMailbox, searchQuery],
+		[offer, routeScope, scopeSearchToMailbox, shownSearch.query],
 	);
 
 	// Make-this-a-filter (#477 clause 1.8): the search is the wizard's second
@@ -415,7 +435,7 @@ export function MailListHeader({
 	// Handed to the bar rather than rendered here: the bar knows whether rows
 	// are ticked, and a selection's own verbs own the surface while they are up.
 	const makeFilterAction = useMemo(
-		() => (makeFilter ? <MakeFilterAction {...makeFilter} /> : null),
+		() => (makeFilter ? <ListHeaderMakeFilter {...makeFilter} /> : null),
 		[makeFilter],
 	);
 
@@ -445,7 +465,8 @@ export function MailListHeader({
 			<SearchResults
 				value={searchInput}
 				sections={sections}
-				loading={resultsLoading}
+				loading={searchLoading}
+				resultsFor={resultsFor}
 				onSelectResult={handleSelectInlineResult}
 				tokens={tokenChips}
 				scope={resultsScope}
@@ -455,7 +476,8 @@ export function MailListHeader({
 		[
 			searchInput,
 			sections,
-			resultsLoading,
+			searchLoading,
+			resultsFor,
 			handleSelectInlineResult,
 			tokenChips,
 			resultsScope,
@@ -488,7 +510,12 @@ export function MailListHeader({
 		() => ({
 			title,
 			searchResults: resultsPane,
-			idleSlot: makeFilterAction ?? <FilterSummary />,
+			idleSlot: (
+				<>
+					<FilterSummary />
+					{makeFilterAction}
+				</>
+			),
 			titleMeta: (
 				<>
 					{unreadCount === null ? null : (
@@ -530,9 +557,12 @@ export function MailListHeader({
 							filter={searchFilter}
 							recentSearches={recentSearches}
 							onPickRecent={onSearchChange}
-							makeFilter={makeFilter}
+							makeFilter={
+								makeFilter && { ...makeFilter, searching: isSearching }
+							}
 							sections={sections}
-							loading={resultsLoading}
+							loading={searchLoading}
+							resultsFor={resultsFor}
 							failure={searchFailure}
 							onSelectResult={handleSelectResult}
 							tokens={tokenChips}

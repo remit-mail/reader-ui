@@ -1,8 +1,5 @@
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
-	Alert,
-	AlertAction,
-	AlertDescription,
 	Button,
 	cn,
 	type Density,
@@ -19,11 +16,17 @@ import {
 	useSelection,
 	type Verb,
 } from "@remit/ui";
-import { CircleCheck, X } from "@remit/ui/icons";
 import { useBlocker } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { RefObject } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { useJunkMailbox } from "../../hooks/useArchiveMailbox";
 import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
@@ -43,7 +46,6 @@ import {
 } from "../../lib/bug-report";
 import {
 	type BulkActionKind,
-	bulkActionCompletionText,
 	bulkActionProgressLabel,
 	runEndingBanner,
 } from "../../lib/bulk-action-copy";
@@ -114,6 +116,8 @@ interface MessageListProps {
 	/** The row to come back to when the list takes the open mail's place. */
 	returnTo?: RefObject<string | undefined>;
 	isLoading: boolean;
+	/** The rows answer the search before the one in the field. */
+	stale?: boolean;
 	isError?: boolean;
 	error?: unknown;
 	onRetry?: () => void;
@@ -229,6 +233,7 @@ export const MessageList = ({
 	selectedMessageId,
 	returnTo,
 	isLoading,
+	stale = false,
 	isError = false,
 	error,
 	onRetry,
@@ -400,13 +405,6 @@ export const MessageList = ({
 		clearSelection();
 	}, [clearSelection, clearEscalation, escalationPhaseKind]);
 
-	// Transient, manually-dismissed success banner shown in place of the
-	// selection bar once a single-row delete lands on mobile, where the list
-	// stays up and nothing else says it happened (#202). Honest about IMAP's
-	// async catch-up rather than claiming a finality the bulk endpoint's
-	// response doesn't have.
-	const [completionBanner, setCompletionBanner] = useState<string | null>(null);
-
 	// Set when a keyboard command moves the roving cursor. Real DOM focus then
 	// follows the cursor onto the row once the virtualizer has rendered it, so
 	// the browser's own focus — and therefore Tab, Shift+Tab and the focus ring
@@ -545,7 +543,7 @@ export const MessageList = ({
 				checkAgain.checkAgain(
 					threads
 						.filter((thread) => selectedIds.has(thread.messageId))
-						.map((thread) => checkAgainRequestOfThread(thread, junkMailboxIds)),
+						.map((thread) => checkAgainRequestOfThread(thread)),
 					{ panel: true },
 				)
 		: undefined;
@@ -729,8 +727,8 @@ export const MessageList = ({
 					scope: describeSearchScope(searchPredicate ?? {}),
 					total: escalation.phase.total,
 					searchQuery: searchPredicate ?? {},
-					run: (action, claimEnding) =>
-						escalation.runAction(action, undefined, claimEnding),
+					run: (action, claimEnding, targets) =>
+						escalation.runAction(action, targets, claimEnding),
 					stop: escalation.stop,
 				}
 			: undefined;
@@ -793,15 +791,6 @@ export const MessageList = ({
 				if (isDesktop) {
 					openRow(nextFocus, { replace: true });
 				}
-			}
-
-			// Mobile keeps the list up, so it needs its own signal the delete landed
-			// (#202). On desktop the rows leaving the list beside the reading pane is
-			// signal enough. An erase the server has yet to accept is not announced.
-			if (!isDesktop && !deleteExpunges(deleteOutcome)) {
-				setCompletionBanner(
-					bulkActionCompletionText("delete", deleted.length, deleteOutcome),
-				);
 			}
 		},
 		[
@@ -887,6 +876,12 @@ export const MessageList = ({
 	const handleClearEscalation = useCallback(() => {
 		escalation.clear();
 	}, [escalation]);
+
+	// The answer to another search starts at its top.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a new search is what moves it
+	useLayoutEffect(() => {
+		if (parentRef.current) parentRef.current.scrollTop = 0;
+	}, [searchQuery]);
 
 	// Scroll the roving focus cursor into view as it moves (j/k). Falls back to
 	// the open thread when nothing is focused yet.
@@ -1356,26 +1351,11 @@ export const MessageList = ({
 
 	return (
 		<>
-			{completionBanner && !isDesktop && (
-				<Alert role="status" className="m-2 w-auto *:[svg]:text-success">
-					<CircleCheck aria-hidden="true" />
-					<AlertDescription>{completionBanner}</AlertDescription>
-					<AlertAction>
-						<Button
-							size="icon-sm"
-							variant="ghost"
-							aria-label="Dismiss"
-							onClick={() => setCompletionBanner(null)}
-						>
-							<X />
-						</Button>
-					</AlertAction>
-				</Alert>
-			)}
 			<MessageListPane
 				// The results panel is a body, not a list state: it stands in for the
 				// rows and must not fall behind a skeleton while the query re-keys.
 				listState={listHeaderChrome.searchResults ? "ready" : listState}
+				stale={stale && !listHeaderChrome.searchResults}
 				searchQuery={listSearchText}
 				listFilter={listFilter}
 				listScopeLabel={listScopeLabel}

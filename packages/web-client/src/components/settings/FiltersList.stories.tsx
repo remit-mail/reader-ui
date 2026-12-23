@@ -103,7 +103,13 @@ export const RunNowDone: Story = {
 	args: {
 		filters: [makeFilter({})],
 		runFilterId: "flt-1",
-		runStatus: { kind: "done", matched: 3, applied: 3 },
+		runStatus: {
+			kind: "done",
+			matched: 3,
+			applied: 3,
+			remaining: 0,
+			isContinued: false,
+		},
 	},
 };
 
@@ -111,6 +117,34 @@ export const RunNowMatchedNothing: Story = {
 	args: {
 		filters: [makeFilter({})],
 		runFilterId: "flt-1",
-		runStatus: { kind: "done", matched: 0, applied: 0 },
+		runStatus: {
+			kind: "done",
+			matched: 0,
+			applied: 0,
+			remaining: 0,
+			isContinued: false,
+		},
 	},
+};
+
+export const RunNowMoreMayMatch: Story = {
+	args: {
+		filters: [makeFilter({})],
+		runFilterId: "flt-1",
+		runStatus: {
+			kind: "done",
+			matched: 500,
+			applied: 500,
+			remaining: 320,
+			isContinued: false,
+		},
+	},
+};
+
+export const OnThePhone: Story = {
+	args: {
+		...RunNowMoreMayMatch.args,
+		filters: [makeFilter({}), makeFilter({ filterId: "flt-2" })],
+	},
+	globals: { viewport: { value: "mobile", isRotated: false } },
 };

@@ -35,15 +35,21 @@ import {
 	EmptyHeader,
 	EmptyMedia,
 	EmptyTitle,
+	KeptResults,
+	MessageListLoading,
+	SearchingStatus,
 	SenderAvatar,
 	type ThreadRowData,
 	type ThreadSection,
+	useLongPress,
 } from "@remit/ui";
 import { FileText, Inbox, Trash } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 
+import { useLayoutTier } from "../../hooks/useLayoutTier";
 import { groupDraftSections } from "../../lib/drafts";
+import { useMailContext } from "../../lib/mail-context";
 import { useComposeDraftId, useEditDraft, useOpenThread } from "../../routing";
 import { ListHeader } from "./ListHeader";
 
@@ -60,6 +66,13 @@ const SectionHeader = ({ label, count }: { label: string; count: number }) => (
 	</div>
 );
 
+/** Holding a draft on a phone does nothing: it doesn't open, and no menu comes up. */
+const useIgnoredLongPress = (isPhone: boolean) =>
+	useLongPress({ onLongPress: () => undefined, disabled: !isPhone })
+		.longPressProps;
+
+const phoneRowClass = "select-none [-webkit-touch-callout:none]";
+
 // ---------------------------------------------------------------------------
 // Remit-draft row — opens compose for editing
 // ---------------------------------------------------------------------------
@@ -70,6 +83,7 @@ interface RemitDraftRowProps {
 	onOpen: (outboxMessageId: string) => void;
 	onDelete: (outboxMessageId: string) => void;
 	isDeleting: boolean;
+	isPhone: boolean;
 }
 
 const RemitDraftRow = ({
@@ -78,15 +92,23 @@ const RemitDraftRow = ({
 	onOpen,
 	onDelete,
 	isDeleting,
+	isPhone,
 }: RemitDraftRowProps) => (
 	<button
 		type="button"
+		{...useIgnoredLongPress(isPhone)}
 		onClick={() => onOpen(row.id)}
-		className={cn("group", comfortableRowClass({ active: isSelected }))}
+		className={cn(
+			"group",
+			comfortableRowClass({ active: isSelected }),
+			isPhone && phoneRowClass,
+		)}
 	>
 		<FileText className="size-7 shrink-0 text-muted-foreground mt-0.5" />
 		<ComfortableRowTextContent thread={row} />
-		<div className="flex items-center gap-1 shrink-0">
+		{/* It shows on hover, so a finger would hit it unseen. Some Samsung phones
+		    claim to hover, so the pointer has to be fine as well. */}
+		<div className="hidden items-center gap-1 shrink-0 [@media(hover:hover)_and_(pointer:fine)]:flex">
 			<Button
 				variant="ghost"
 				size="icon-xs"
@@ -112,15 +134,26 @@ interface ImapDraftRowProps {
 	row: ThreadRowData;
 	isSelected: boolean;
 	onOpen: (messageId: string) => void;
+	isPhone: boolean;
 }
 
-const ImapDraftRow = ({ row, isSelected, onOpen }: ImapDraftRowProps) => {
+const ImapDraftRow = ({
+	row,
+	isSelected,
+	onOpen,
+	isPhone,
+}: ImapDraftRowProps) => {
 	const unread = !row.isRead;
 	return (
 		<button
 			type="button"
+			{...useIgnoredLongPress(isPhone)}
 			onClick={() => onOpen(row.id)}
-			className={cn("group", comfortableRowClass({ active: isSelected }))}
+			className={cn(
+				"group",
+				comfortableRowClass({ active: isSelected }),
+				isPhone && phoneRowClass,
+			)}
 		>
 			{unread && (
 				<span className="absolute left-1.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-primary" />
@@ -142,6 +175,10 @@ interface DraftsViewProps {
 	selectedMessageId?: string;
 	/** IMAP thread rows already loaded for the \Drafts mailbox. */
 	imapThreads: RemitImapThreadMessageResponse[];
+	/** Those rows are on their way. */
+	isLoading: boolean;
+	/** They answer the search before the one in the field. */
+	stale: boolean;
 	/** Mailbox display name (e.g. "Drafts"). */
 	title: string;
 	/** Total unread count for the header. */
@@ -152,6 +189,8 @@ export function DraftsView({
 	accountId,
 	selectedMessageId,
 	imapThreads,
+	isLoading,
+	stale,
 	title,
 	unreadCount,
 }: DraftsViewProps) {
@@ -159,6 +198,9 @@ export function DraftsView({
 	const editDraft = useEditDraft();
 	const openThread = useOpenThread();
 	const queryClient = useQueryClient();
+	const tier = useLayoutTier();
+	const isPhone = tier === "phone";
+	const isDesktop = tier === "desktop";
 
 	// Fetch the full outbox list — both sources are already fetched by the
 	// client; this is a pure client-side composition (issue #505).
@@ -196,11 +238,14 @@ export function DraftsView({
 	};
 
 	const isEmpty = sections.length === 0;
+	const { searchInput } = useMailContext();
+	const isSearching = searchInput.trim() !== "" && (stale || isLoading);
 
 	return (
 		<section className="flex h-full w-full flex-col">
 			<ListHeader title={title}>
-				{(unreadCount ?? 0) > 0 && (
+				<SearchingStatus searching={isSearching} />
+				{!isPhone && (unreadCount ?? 0) > 0 && (
 					<span className="shrink-0 text-xs text-faint tabular-nums">
 						{unreadCount} unread
 					</span>
@@ -208,55 +253,73 @@ export function DraftsView({
 			</ListHeader>
 
 			{/* Scrollable body */}
-			<div className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
-				{isEmpty ? (
-					<Empty className="h-full">
-						<EmptyHeader>
-							<EmptyMedia variant="icon">
-								<Inbox />
-							</EmptyMedia>
-							<EmptyTitle>No drafts</EmptyTitle>
-							<EmptyDescription>
-								Messages you start composing will appear here.
-							</EmptyDescription>
-						</EmptyHeader>
-					</Empty>
-				) : (
-					sections.map((section) => (
-						<div key={section.id}>
-							{section.label && (
-								<SectionHeader
-									label={section.label}
-									count={section.threads.length}
-								/>
-							)}
-							<div className="divide-y divide-border">
-								{section.threads.map((thread) => {
-									if (section.id === "remit-drafts") {
-										return (
-											<RemitDraftRow
-												key={thread.id}
-												row={thread}
-												isSelected={thread.id === openDraftId}
-												onOpen={editDraft}
-												onDelete={handleRemitDraftDelete}
-												isDeleting={deleteMutation.isPending}
-											/>
-										);
-									}
+			<div
+				className={cn(
+					"flex-1 overflow-y-auto",
+					// Nothing to scroll past the bar, so the message sits as high as in the
+					// other empty folders.
+					!isEmpty &&
+						"pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]",
+				)}
+			>
+				{isEmpty && !isLoading && (
+					<KeptResults stale={stale} className="h-full">
+						<Empty className="h-full">
+							<EmptyHeader>
+								<EmptyMedia variant="icon">
+									<Inbox />
+								</EmptyMedia>
+								<EmptyTitle>No drafts</EmptyTitle>
+								{isDesktop && (
+									<EmptyDescription>
+										Messages you start composing will appear here.
+									</EmptyDescription>
+								)}
+							</EmptyHeader>
+						</Empty>
+					</KeptResults>
+				)}
+				{sections.map((section) => (
+					<KeptResults
+						key={section.id}
+						// The search leaves the drafts written here as they are.
+						stale={stale && section.id === "imap-drafts"}
+					>
+						{section.label && (
+							<SectionHeader
+								label={section.label}
+								count={section.threads.length}
+							/>
+						)}
+						<div className="divide-y divide-border">
+							{section.threads.map((thread) => {
+								if (section.id === "remit-drafts") {
 									return (
-										<ImapDraftRow
+										<RemitDraftRow
 											key={thread.id}
 											row={thread}
-											isSelected={thread.id === selectedMessageId}
-											onOpen={handleImapDraftOpen}
+											isSelected={thread.id === openDraftId}
+											onOpen={editDraft}
+											onDelete={handleRemitDraftDelete}
+											isDeleting={deleteMutation.isPending}
+											isPhone={isPhone}
 										/>
 									);
-								})}
-							</div>
+								}
+								return (
+									<ImapDraftRow
+										key={thread.id}
+										row={thread}
+										isSelected={thread.id === selectedMessageId}
+										onOpen={handleImapDraftOpen}
+										isPhone={isPhone}
+									/>
+								);
+							})}
 						</div>
-					))
-				)}
+					</KeptResults>
+				))}
+				{isLoading && <MessageListLoading />}
 			</div>
 		</section>
 	);

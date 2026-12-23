@@ -1,8 +1,7 @@
-import {
-	PAGE_BANNER_SEVERITIES,
-	type PageBannerAction,
-	type PageBannerEntry,
-	type PageBannerSeverity,
+import type {
+	PageBannerAction,
+	PageBannerEntry,
+	PageBannerSeverity,
 } from "@remit/ui";
 import { codedApiErrorBody } from "../../lib/api";
 export interface PushErrorInput {
@@ -13,13 +12,12 @@ export interface PushErrorInput {
 	reportDetail?: string;
 	action?: PageBannerAction;
 	onRetry?: () => void;
-	/** The person closed the banner. Not called when code takes it down. */
-	onDismiss?: () => void;
+	retryLabel?: string;
+	/** What the retry acts on. Failures that read the same on two of them stay two. */
+	target?: string;
 	/** The error whose detail and stack belong to this banner. */
 	error?: unknown;
 }
-
-const MAX_BANNERS = 5;
 
 /**
  * Build the banner input for a mutation failure: the error's own message when
@@ -76,52 +74,42 @@ export const isMessageNotFoundError = (error: unknown): boolean => {
 	return detail.startsWith("Message not found");
 };
 
-const sameInput = (
-	entry: PageBannerEntry,
-	input: PushErrorInput,
-	severity: PageBannerSeverity,
-): boolean =>
-	entry.severity === severity &&
-	entry.title === input.title &&
-	entry.detail === input.detail;
+export interface BannerEntry extends PageBannerEntry {
+	target?: string;
+}
 
+const isSame = (one: BannerEntry, other: BannerEntry): boolean =>
+	one.severity === other.severity &&
+	one.title === other.title &&
+	one.detail === other.detail &&
+	one.target === other.target;
+
+/** The same banner twice is one banner. */
 export const appendBanner = (
-	current: PageBannerEntry[],
-	entry: PageBannerEntry,
-): PageBannerEntry[] => {
-	const filtered = current.filter(
-		(existing) =>
-			!sameInput(
-				existing,
-				{ title: entry.title, detail: entry.detail, severity: entry.severity },
-				entry.severity,
-			),
-	);
-	const next = [...filtered, entry];
-	if (next.length <= MAX_BANNERS) return next;
-	const lowest = [...PAGE_BANNER_SEVERITIES]
-		.reverse()
-		.find((severity) => next.some((entry) => entry.severity === severity));
-	const dropped = next.find((entry) => entry.severity === lowest);
-	return next.filter((entry) => entry !== dropped);
-};
+	current: BannerEntry[],
+	entry: BannerEntry,
+): BannerEntry[] => [
+	...current.filter((existing) => !isSame(existing, entry)),
+	entry,
+];
 
 export const dismissBanner = (
-	current: PageBannerEntry[],
+	current: BannerEntry[],
 	id: string,
-): PageBannerEntry[] => current.filter((entry) => entry.id !== id);
+): BannerEntry[] => current.filter((entry) => entry.id !== id);
 
 export const buildEntry = (
 	input: PushErrorInput,
 	id: string,
 	reportHref: string | undefined,
-): PageBannerEntry => ({
+): BannerEntry => ({
 	id,
 	severity: input.severity ?? "error",
 	title: input.title,
 	detail: input.detail,
 	action: input.action,
 	onRetry: input.onRetry,
-	onDismiss: input.onDismiss,
+	retryLabel: input.retryLabel,
+	target: input.target,
 	reportHref,
 });

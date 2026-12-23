@@ -2,6 +2,8 @@ import { Button } from "@remit/ui";
 
 interface BlockedImagesNoticeProps {
 	blockedImageCount: number;
+	/** False when loading would show none of the blocked images. */
+	canLoadOnce: boolean;
 	canAlwaysTrust: boolean;
 	isTrustPending: boolean;
 	/**
@@ -27,6 +29,7 @@ const noticeCopy = (
 
 export const BlockedImagesNotice = ({
 	blockedImageCount,
+	canLoadOnce,
 	canAlwaysTrust,
 	isTrustPending,
 	isSenderBlocked,
@@ -41,16 +44,22 @@ export const BlockedImagesNotice = ({
 			{noticeCopy(blockedImageCount, isSenderBlocked)}
 		</span>
 		{!isSenderBlocked && (
-			<div className="flex items-center gap-3">
-				<Button variant="link" onClick={onLoadOnce} className="h-auto p-0">
-					Load once
-				</Button>
+			<div className="flex items-center gap-2">
+				{canLoadOnce && (
+					<Button
+						variant="link"
+						onClick={onLoadOnce}
+						className="h-auto p-0 text-dense font-normal"
+					>
+						Load once
+					</Button>
+				)}
 				{canAlwaysTrust && (
 					<Button
 						variant="link"
 						onClick={onAlwaysTrust}
 						aria-busy={isTrustPending}
-						className="h-auto p-0 aria-busy:opacity-50"
+						className="h-auto p-0 text-dense font-normal aria-busy:opacity-50"
 					>
 						{isTrustPending ? "Trusting…" : "Always trust"}
 					</Button>

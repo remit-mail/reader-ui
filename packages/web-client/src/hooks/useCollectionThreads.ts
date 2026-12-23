@@ -23,19 +23,14 @@
  */
 import { unifiedThreadOperationsListAllThreadsQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { unifiedThreadOperationsListAllThreads } from "@remit/api-http-client/sdk.gen.ts";
-import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import {
-	infiniteQueryOptions,
-	useInfiniteQuery,
-	useQuery,
-} from "@tanstack/react-query";
-import { useMemo } from "react";
+import { infiniteQueryOptions, useQuery } from "@tanstack/react-query";
 import {
 	type CollectionCriteria,
 	collectionQuery,
 	collectionUnreadQuery,
 	type ThreadCollection,
 } from "../lib/collection-criteria";
+import { afterRows, ROWS_FIRST } from "../lib/sidebar";
 import { useSidebar } from "./useSidebar";
 
 export const collectionThreadsQueryKey = (
@@ -52,70 +47,23 @@ export const collectionThreadsOptions = (
 ) =>
 	infiniteQueryOptions({
 		queryKey: collectionThreadsQueryKey(collection, criteria),
-		queryFn: async ({ pageParam }) => {
+		// The signal ends the request of a list that is left before it answers.
+		queryFn: async ({ pageParam, signal }) => {
 			const { data: page } = await unifiedThreadOperationsListAllThreads({
 				query: {
 					...collectionQuery(collection, criteria),
 					continuationToken: pageParam,
 				},
+				signal,
 				throwOnError: true,
 			});
 			return page;
 		},
 		initialPageParam: undefined as string | undefined,
 		getNextPageParam: (lastPage) => lastPage.continuationToken,
+		meta: "starred" in collection ? undefined : ROWS_FIRST,
 		staleTime: 60_000,
 	});
-
-interface CollectionThreads {
-	/** Every matching thread across the pages loaded so far, newest first. */
-	threads: RemitImapThreadMessageResponse[];
-	pageCount: number;
-	isLoading: boolean;
-	isError: boolean;
-	error: unknown;
-	refetch: () => void;
-	fetchNextPage: () => void;
-	hasNextPage: boolean;
-	isFetchingNextPage: boolean;
-	/** The next page failed. The rows already loaded stand. */
-	isFetchNextPageError: boolean;
-}
-
-export function useCollectionThreads(
-	collection: ThreadCollection,
-	criteria: CollectionCriteria = {},
-): CollectionThreads {
-	const {
-		data,
-		isLoading,
-		isError,
-		error,
-		refetch,
-		fetchNextPage,
-		hasNextPage,
-		isFetchingNextPage,
-		isFetchNextPageError,
-	} = useInfiniteQuery(collectionThreadsOptions(collection, criteria));
-
-	const threads = useMemo(
-		() => (data?.pages ?? []).flatMap((page) => page.items ?? []),
-		[data],
-	);
-
-	return {
-		threads,
-		pageCount: data?.pages.length ?? 0,
-		isLoading,
-		isError: isError && !isFetchNextPageError,
-		error,
-		refetch,
-		fetchNextPage,
-		hasNextPage,
-		isFetchingNextPage,
-		isFetchNextPageError,
-	};
-}
 
 /**
  * How many of the collection's matching messages are unread, counted by the
@@ -150,14 +98,15 @@ export function useCollectionUnreadCount(
 	const query = collectionUnreadQuery(collection, criteria);
 	const { data } = useQuery({
 		queryKey: unifiedThreadOperationsListAllThreadsQueryKey({ query }),
-		queryFn: async ({ signal }) => {
-			const { data: page } = await unifiedThreadOperationsListAllThreads({
-				query,
-				signal,
-				throwOnError: true,
-			});
-			return page;
-		},
+		queryFn: (context) =>
+			afterRows(context, async () => {
+				const { data: page } = await unifiedThreadOperationsListAllThreads({
+					query,
+					signal: context.signal,
+					throwOnError: true,
+				});
+				return page;
+			}),
 		enabled: enabled && labelId === undefined,
 		staleTime: 60_000,
 	});

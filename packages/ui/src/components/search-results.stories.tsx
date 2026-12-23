@@ -41,6 +41,10 @@ export const WithFooter: Story = { args: { footer } };
 /** A page can hold no match while a later one does. */
 export const NothingOnThisPage: Story = { args: { sections: [], footer } };
 
+export const NothingUnderAFilter: Story = {
+	args: { sections: [], onClearFilter: () => undefined },
+};
+
 export const Loading: Story = { args: { loading: true } };
 
 /** A failed refresh hides the matches it still has, as the list does. */
@@ -51,5 +55,14 @@ export const Failed: Story = {
 	play: async ({ canvas }) => {
 		await expect(canvas.getByText("Couldn't load messages")).toBeVisible();
 		await expect(canvas.queryByText("Top matches")).toBeNull();
+	},
+};
+
+/** The search has changed, and these matches still answer the one before. */
+export const Searching: Story = {
+	args: {
+		value: "invoices",
+		resultsFor: "invoice",
+		makeFilter: { onClick: () => undefined, searching: true },
 	},
 };

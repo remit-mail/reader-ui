@@ -7,11 +7,9 @@
  * state. The same filter config feeds
  * the phone search takeover (via `MailListHeader`), so filters carry across.
  *
- * An active search takes the sheet down. Filtering and searching narrow the same
- * list by the same intent, and the sheet and the search's "Make this a filter"
- * affordance want the same row above the list, so only one of them is up at a
- * time. The selection state is held here and survives, so clearing the query
- * restores the sheet exactly as it was.
+ * An active search takes the sheet's place above the list. Its state survives and
+ * still limits the search, so the header says which filter is on and clears it.
+ * Clearing the query restores the sheet exactly as it was.
  */
 import {
 	FilterPanelProvider,
@@ -22,6 +20,7 @@ import {
 	type SearchResult,
 } from "@remit/ui";
 import type { ReactNode } from "react";
+import type { ShownSearch } from "../../hooks/useShownSearch";
 import { useMailContext } from "../../lib/mail-context";
 import type { SpamOffer } from "../../lib/spam-offer";
 import { MailListHeader } from "./MailListHeader";
@@ -38,6 +37,8 @@ interface MailViewChromeProps {
 	onClearFilters: () => void;
 	/** The list body (sections / virtualized rows) rendered inside the expando. */
 	children: ReactNode;
+	/** The search the results answer; see `MailListHeader`. */
+	shownSearch: ShownSearch;
 	/** Literal/instant results — the "Top matches" section. */
 	searchResults?: SearchResult[];
 	searchLoading?: boolean;
@@ -68,6 +69,7 @@ export function MailViewChrome({
 	onToggleFilter,
 	onClearFilters,
 	children,
+	shownSearch,
 	searchResults,
 	searchLoading,
 	searchFailure,
@@ -77,10 +79,6 @@ export function MailViewChrome({
 	loadMore,
 	spamOffer,
 }: MailViewChromeProps) {
-	// A query owns the pane: the filter chrome and the search's own affordance
-	// narrow the same list from the same place, so the filter sheet stands down
-	// for as long as something is being searched. Its state survives — clearing
-	// the query brings the sheet back with the same category and toggles.
 	const { searchInput } = useMailContext();
 	const searching = searchInput.trim().length > 0;
 
@@ -95,11 +93,12 @@ export function MailViewChrome({
 	};
 
 	return (
-		<FilterPanelProvider filter={searching ? undefined : filterConfig}>
+		<FilterPanelProvider filter={filterConfig} searching={searching}>
 			<MailListHeader
 				title={title}
 				unreadCount={unreadCount}
 				searchFilter={filterConfig}
+				shownSearch={shownSearch}
 				searchResults={searchResults}
 				searchLoading={searchLoading}
 				searchFailure={searchFailure}

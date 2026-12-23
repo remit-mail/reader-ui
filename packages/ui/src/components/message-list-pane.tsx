@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { KeptResults } from "./kept-results.js";
 import { KeyboardHintBar } from "./keyboard-hint-bar.js";
 import {
 	type ListState,
@@ -14,6 +15,7 @@ import {
  */
 export function MessageListPane({
 	listState,
+	stale,
 	searchQuery,
 	listFilter,
 	listScopeLabel,
@@ -26,6 +28,8 @@ export function MessageListPane({
 }: {
 	/** Which surface stands in for the rows: they are loading, empty or failed. */
 	listState: ListState;
+	/** The list answers the search before the one in the field. */
+	stale?: boolean;
 	/** The active search, which switches the empty state to its search variant. */
 	searchQuery?: string;
 	/**
@@ -54,25 +58,27 @@ export function MessageListPane({
 		<section className="relative flex h-full w-full flex-col outline-none">
 			{selectionBar}
 
-			{listState === "loading" ? (
-				<div className="flex-1 overflow-y-auto">
-					<MessageListLoading />
-				</div>
-			) : listState === "empty" ? (
-				<MessageListEmpty
-					filter={listFilter}
-					scopeLabel={listScopeLabel}
-					searchQuery={searchQuery}
-				/>
-			) : listState === "error" ? (
-				<MessageListError
-					message={errorMessage}
-					onRetry={onRetry}
-					onReport={onReportError}
-				/>
-			) : (
-				listBody
-			)}
+			<KeptResults stale={stale} className="flex min-h-0 flex-1 flex-col">
+				{listState === "loading" ? (
+					<div className="flex-1 overflow-y-auto">
+						<MessageListLoading />
+					</div>
+				) : listState === "empty" ? (
+					<MessageListEmpty
+						filter={listFilter}
+						scopeLabel={listScopeLabel}
+						searchQuery={searchQuery}
+					/>
+				) : listState === "error" ? (
+					<MessageListError
+						message={errorMessage}
+						onRetry={onRetry}
+						onReport={onReportError}
+					/>
+				) : (
+					listBody
+				)}
+			</KeptResults>
 
 			{isDesktop && <KeyboardHintBar className="mt-auto" />}
 		</section>

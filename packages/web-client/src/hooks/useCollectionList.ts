@@ -22,11 +22,12 @@ import { type SpamOffer, spamOfferFromCounts } from "../lib/spam-offer";
 import { dedupeByThread } from "../lib/starred-rows";
 import { matchesSearchTokens, toThreadRowData } from "../lib/thread-rows";
 import {
-	useCollectionThreads,
+	collectionThreadsOptions,
 	useCollectionUnreadCount,
 } from "./useCollectionThreads";
 import { useJunkMailboxIds } from "./useJunkMailboxIds";
 import { useSearchTokenContext } from "./useSearchTokenContext";
+import { type ShownSearch, useShownSearch } from "./useShownSearch";
 import { useSpamMatchCounts } from "./useSpamMatchCounts";
 
 const NO_FOLDERS: readonly string[] = [];
@@ -42,7 +43,9 @@ export interface CollectionListData {
 	searchResults: SearchResult[];
 	spamOffer: SpamOffer | undefined;
 	unreadCount: number | null;
-	/** The free text as the reader typed it. */
+	/** The search the rows answer, and how it relates to the text in the field. */
+	shownSearch: ShownSearch;
+	/** The free text of that search, as the reader typed it. */
 	searchText: string;
 	/** What narrows the list, or none. */
 	listFilter: MessageListFilter | undefined;
@@ -74,7 +77,7 @@ export interface CollectionListData {
 export function useCollectionList(
 	collection: ThreadCollection,
 ): CollectionListData {
-	const { searchQuery, resultFolderIndex, onLeaveSearch } = useMailContext();
+	const { resultFolderIndex, onLeaveSearch } = useMailContext();
 	const { mailboxesByName, accountsByName } = useSearchTokenContext();
 
 	const [selectedCategory, selectCategory] = useState("all");
@@ -96,52 +99,51 @@ export function useCollectionList(
 		setActiveFilters(new Set());
 	}, []);
 
-	// The empty state's way out has to clear everything its headline names, or
-	// it is a button that leaves the list exactly as narrowed as it found it.
-	const clearNarrowing = useCallback(() => {
-		clearFilters();
-		onLeaveSearch();
-	}, [clearFilters, onLeaveSearch]);
-
-	const { freeText: sq, tokens: queryTokens } = useMemo(
-		() =>
-			parseSearchTokens(searchQuery.trim().toLowerCase(), {
-				mailboxesByName,
-				accountsByName,
-			}),
-		[searchQuery, mailboxesByName, accountsByName],
-	);
-	// The same free text in the reader's own casing. The request's copy is folded
-	// to lowercase so equivalent searches share a cache entry; a sentence quoting
-	// the query back to the reader must not be.
-	const { freeText: searchText } = parseSearchTokens(searchQuery.trim(), {
-		mailboxesByName,
-		accountsByName,
-	});
-
 	// The chips and the tokens together, as query parameters: a category typed as
-	// `category:personal` narrows the request exactly as the chip does.
-	const { criteria, residual: residualTokens } = useMemo(
-		() =>
-			collectionCriteria(
+	// `category:personal` narrows the request exactly as the chip does. Free text
+	// is a parameter like every other criterion, so a search is this listing
+	// narrowed rather than a second query beside it, with the same error state,
+	// pagination and loading state.
+	const requestFor = useCallback(
+		(query: string) => {
+			const names = { mailboxesByName, accountsByName };
+			const { freeText, tokens } = parseSearchTokens(
+				query.trim().toLowerCase(),
+				names,
+			);
+			const { criteria, residual } = collectionCriteria(
 				collection,
 				{ category: selectedCategory, attributes: activeFilters },
-				queryTokens,
-			),
-		[collection, selectedCategory, activeFilters, queryTokens],
+				tokens,
+			);
+			return {
+				sq: freeText,
+				queryTokens: tokens,
+				textCriteria: freeText ? { ...criteria, query: freeText } : criteria,
+				residualTokens: residual,
+				// In the reader's own casing. The request's copy is folded to lowercase
+				// so equivalent searches share a cache entry; a sentence quoting the
+				// query back to the reader must not be.
+				searchText: parseSearchTokens(query.trim(), names).freeText,
+			};
+		},
+		[
+			collection,
+			selectedCategory,
+			activeFilters,
+			mailboxesByName,
+			accountsByName,
+		],
 	);
-	const textCriteria = useMemo(
-		() => (sq ? { ...criteria, query: sq } : criteria),
-		[criteria, sq],
+	const {
+		shownSearch,
+		listing: { threads, ...listing },
+	} = useShownSearch((query) =>
+		collectionThreadsOptions(collection, requestFor(query).textCriteria),
 	);
-
-	// One request, free text included. The text is a parameter like every other
-	// criterion, so a search is this listing narrowed rather than a second query
-	// beside it — which is what gives a search the same error state, the same
-	// pagination and the same loading state as the unsearched list.
-	const { threads, ...listing } = useCollectionThreads(
-		collection,
-		textCriteria,
+	const { sq, queryTokens, textCriteria, residualTokens, searchText } = useMemo(
+		() => requestFor(shownSearch.query),
+		[requestFor, shownSearch.query],
 	);
 	// The server answers a mailbox's requests one at a time, and a search asks at
 	// every pause in the typing. Counts wait for their rows, so text the reader
@@ -219,9 +221,15 @@ export function useCollectionList(
 	}, [holdsSpamOut, matches, searchResults, spamCounts]);
 
 	// `null` while the count is in flight and when it cannot be had, and the
-	// header then shows no number — never a page length dressed as a total.
+	// header then shows no number — never a page length dressed as a total, nor
+	// the count of an older search.
+	const countedUnread = useCollectionUnreadCount(
+		collection,
+		textCriteria,
+		rowsAnswered,
+	);
 	const unreadCount =
-		useCollectionUnreadCount(collection, textCriteria, rowsAnswered) ?? null;
+		shownSearch.answer === "answered" ? (countedUnread ?? null) : null;
 
 	// An empty list has to say how much was looked at, and the answer comes off
 	// the request. Every chip, the free text and every carried token is a field
@@ -237,11 +245,14 @@ export function useCollectionList(
 				: queryTokens,
 		[collection, queryTokens],
 	);
+	// The search that holds Spam back is the one that reaches past the inboxes.
+	const wholeReach = holdsSpamOut ? "whole-search" : "whole-folder";
 	const listFilter = listNarrowing({
 		chips: { category: selectedCategory, attributes: activeFilters },
 		tokens: narrowingTokens,
-		reach: residualTokens.length > 0 ? "loaded-pages" : "whole-folder",
-		onClear: clearNarrowing,
+		reach: residualTokens.length > 0 ? "loaded-pages" : wholeReach,
+		onClearFilters: clearFilters,
+		onLeaveSearch,
 	});
 
 	return {
@@ -252,6 +263,7 @@ export function useCollectionList(
 		searchResults,
 		spamOffer,
 		unreadCount,
+		shownSearch,
 		searchText,
 		listFilter,
 		selectedCategory,

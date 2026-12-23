@@ -19,6 +19,10 @@ export interface CalendarListProps {
 	onToggle: (calendarId: string) => void;
 	/** Ticks or clears a whole account in one go. */
 	onToggleAccount?: (accountId: string, nextVisible: boolean) => void;
+	/** Grows every row to a thumb target. */
+	touch?: boolean;
+	/** The calendar to scroll into view as the list opens. */
+	reveal?: string;
 	className?: string;
 }
 
@@ -62,6 +66,8 @@ export function CalendarList({
 	visible,
 	onToggle,
 	onToggleAccount,
+	touch,
+	reveal,
 	className,
 }: CalendarListProps) {
 	const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
@@ -110,6 +116,8 @@ export function CalendarList({
 									key={calendar.id}
 									calendar={calendar}
 									checked={visible.has(calendar.id)}
+									touch={touch}
+									reveal={calendar.id === reveal}
 									onToggle={() => onToggle(calendar.id)}
 								/>
 							))}
@@ -120,23 +128,33 @@ export function CalendarList({
 	);
 }
 
+const scrollToRow = (row: HTMLElement | null) =>
+	row?.scrollIntoView({ block: "center" });
+
 function CalendarListRow({
 	calendar,
 	checked,
+	touch,
+	reveal,
 	onToggle,
 }: {
 	calendar: CalendarDescriptor;
 	checked: boolean;
+	touch?: boolean;
+	reveal: boolean;
 	onToggle: () => void;
 }) {
 	const id = useId();
 	const paused = calendar.sync === "paused";
 	const syncError = calendar.syncError ?? "";
 	return (
-		<div className="flex flex-col">
+		<div ref={reveal ? scrollToRow : undefined} className="flex flex-col">
 			<label
 				htmlFor={id}
-				className="flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-3 text-sm text-muted-foreground hover:text-foreground"
+				className={cn(
+					"flex cursor-pointer items-center gap-2.5 rounded-md px-3 text-sm text-muted-foreground hover:text-foreground",
+					touch ? "min-h-11" : "min-h-8",
+				)}
 			>
 				<Checkbox
 					id={id}

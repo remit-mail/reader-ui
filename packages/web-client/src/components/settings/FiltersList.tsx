@@ -1,6 +1,7 @@
 import type { RemitImapFilterResponse } from "@remit/api-http-client/types.gen.ts";
 import { Badge, Button, LabelChip, type LabelOption } from "@remit/ui";
 import { Trash } from "@remit/ui/icons";
+import { formatNumber } from "../../lib/format";
 import type { FilterRunStatus } from "../../lib/organize/filter-run";
 import {
 	disabledReasonCopy,
@@ -15,9 +16,17 @@ const runStatusLine = (status: FilterRunStatus): string | undefined => {
 		case "running":
 			return "Running over the inbox…";
 		case "done":
-			return status.matched === 0
-				? "Done. Nothing in the inbox matched."
-				: `Done. Filed ${status.applied} of ${status.matched} matching messages in the inbox.`;
+			return [
+				status.matched > 0
+					? `Done. Filed ${status.applied} of ${status.matched} matching messages in the inbox.`
+					: status.remaining > 0
+						? "Nothing has matched yet."
+						: `Done. Nothing ${status.isContinued ? "more" : "in the inbox"} matched.`,
+				status.remaining > 0 &&
+					`Up to ${formatNumber(status.remaining)} more may match. Run it again to go on.`,
+			]
+				.filter(Boolean)
+				.join(" ");
 		case "failed":
 			return undefined;
 	}
@@ -100,13 +109,13 @@ export function FiltersList({
 				return (
 					<li
 						key={filter.filterId}
-						className="flex items-start gap-3 px-3 py-2.5"
+						className="flex flex-wrap items-start gap-x-3 px-3 py-2.5 desktop:flex-nowrap"
 					>
 						<button
 							type="button"
 							onClick={() => onEdit(filter.filterId)}
 							aria-label={`Edit filter ${filter.name}`}
-							className="min-w-0 flex-1 rounded-md text-left hover:opacity-80"
+							className="min-w-0 grow basis-full rounded-md text-left hover:opacity-80 desktop:basis-0"
 						>
 							<div className="flex items-center gap-2">
 								<span
@@ -167,6 +176,7 @@ export function FiltersList({
 							<Button
 								variant="ghost"
 								size="sm"
+								className="min-h-11 desktop:min-h-7"
 								onClick={() => onRunNow(filter.filterId)}
 								disabled={busy}
 								aria-label={`Run now: filter ${filter.name}`}
@@ -178,6 +188,7 @@ export function FiltersList({
 							<Button
 								variant="ghost"
 								size="sm"
+								className="min-h-11 desktop:min-h-7"
 								onClick={() => onToggle(filter.filterId, disabled)}
 								disabled={togglingFilterId === filter.filterId}
 								aria-label={`${disabled ? "Turn on" : "Turn off"} filter ${filter.name}`}
@@ -188,6 +199,7 @@ export function FiltersList({
 						<Button
 							variant="ghost"
 							size="icon-sm"
+							className="size-11 desktop:size-7"
 							onClick={() => onDelete(filter.filterId)}
 							disabled={deletingFilterId === filter.filterId}
 							aria-label={`Delete filter ${filter.name}`}

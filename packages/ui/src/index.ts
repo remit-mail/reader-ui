@@ -58,7 +58,6 @@ export {
 export { CalendarEventSidebar } from "./components/calendar-event-sidebar.js";
 export {
 	type CalendarAnswer,
-	CalendarCancellationsSent,
 	CalendarEventGuests,
 	CalendarInvitationsNotSent,
 	CalendarReplyRow,
@@ -103,12 +102,7 @@ export {
 	CalendarViewToolbar,
 	useCalendarChip,
 } from "./components/calendar-view.js";
-export {
-	type CheckAgainFailure,
-	CheckAgainPanel,
-	type CheckAgainPanelProps,
-	type CheckAgainSummary,
-} from "./components/check-again-panel.js";
+export { CheckAgainPanel } from "./components/check-again-panel.js";
 export {
 	ComposeActionBar,
 	type ComposeSaveState,
@@ -124,6 +118,7 @@ export {
 	ComposeQuoteMissingAlert,
 	type ComposeQuoteMode,
 	ComposeSmtpAlert,
+	composeQuoteMissingMessage,
 	NO_QUOTABLE_BODY_FORWARD_MESSAGE,
 	SMTP_MISSING_MESSAGE,
 } from "./components/compose-alerts.js";
@@ -147,7 +142,7 @@ export { DrawerRow } from "./components/drawer-row.js";
 export { withAllDay, withStartDate } from "./components/event-editor.js";
 export { EventEditorPane } from "./components/event-editor-pane.js";
 export { EventSuggestionCard } from "./components/event-suggestion-card.js";
-export { FailureAlert } from "./components/failure-alert.js";
+export { FailureAlert, SeverityAlert } from "./components/failure-alert.js";
 export type { ClauseDraft } from "./components/filter-clause-chip.js";
 export {
 	type ClauseField,
@@ -204,6 +199,7 @@ export {
 } from "./components/intelligence-panel.js";
 export type { PlacementIntel } from "./components/intelligence-placement.js";
 export { IntelligenceToggle } from "./components/intelligence-toggle.js";
+export { KeptResults, SearchingStatus } from "./components/kept-results.js";
 export { KeyboardShortcutsPanel } from "./components/keyboard-shortcuts-panel.js";
 export { LabelChip } from "./components/label-chip.js";
 export {
@@ -228,6 +224,7 @@ export {
 	type FilterReach,
 	MessageListEmpty,
 	type MessageListFilter,
+	MessageListLoading,
 	MessageListLoadingMore,
 } from "./components/message-list-state.js";
 export { MessageReportPanel } from "./components/message-report-panel.js";
@@ -252,9 +249,9 @@ export { MoveDrawer } from "./components/move-drawer.js";
 export { NavSidebar } from "./components/nav-sidebar.js";
 export { NoThreadSelected } from "./components/no-thread-selected.js";
 export { OutboxRow } from "./components/outbox-row.js";
+export type { OutboxStatus } from "./components/outbox-status-badge.js";
 export { OverflowMenu } from "./components/overflow-menu.js";
 export {
-	PAGE_BANNER_SEVERITIES,
 	PageBanner,
 	type PageBannerAction,
 	type PageBannerEntry,
@@ -263,7 +260,6 @@ export {
 export {
 	PhoneBar,
 	type PhoneBarDrawer,
-	type PhoneBarProps,
 } from "./components/phone-bar.js";
 export { PhoneDrawer } from "./components/phone-drawer.js";
 export { quarantineDemoEntries } from "./components/quarantine-fixtures.js";
@@ -316,6 +312,7 @@ export { makeFilterBlockedCopy } from "./components/search-conversion.js";
 export type { SearchResult } from "./components/search-result-row.js";
 export {
 	MakeFilterAction,
+	type MakeFilterActionProps,
 	partitionSpamResults,
 	type SearchFailure,
 	type SearchResultSection,
@@ -459,7 +456,6 @@ export {
 export { Tabs, TabsList, TabsTrigger } from "./components/ui/tabs.js";
 export { Textarea } from "./components/ui/textarea.js";
 export { useLongPress } from "./components/ui/use-long-press.js";
-export { UndoLine } from "./components/undo-line.js";
 export { CheckRow, ConnectorTile, ServerFields } from "./components/wizard.js";
 export { WizardOverlay } from "./components/wizard-overlay.js";
 export {
@@ -467,7 +463,6 @@ export {
 	flaggedFilterConfig,
 	inboxFilterConfig,
 } from "./filter-presets.js";
-export { sanitizeQuotedHtml } from "./lib/adopted-html.js";
 export {
 	type BusySpan,
 	clashesWith,

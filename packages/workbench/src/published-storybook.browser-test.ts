@@ -66,11 +66,22 @@ const buildStorybook = (): Promise<void> =>
 	});
 
 /**
+ * The script with the rules for a quote, which the composer asks for when there
+ * is something to quote. A test holds its request or refuses it.
+ */
+const quoteScript = /\/assets\/quoted-message-[^/]+\.js$/;
+let answerQuoteScript = async (): Promise<boolean> => true;
+
+/**
  * Pages, near enough: the build under a prefix, and nothing outside it.
  */
 const servePrefixed = (): Promise<Server> => {
-	const server = createServer((request, response) => {
+	const server = createServer(async (request, response) => {
 		const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
+		if (quoteScript.test(path) && !(await answerQuoteScript())) {
+			response.writeHead(503).end("not now");
+			return;
+		}
 		if (path !== prefix && !path.startsWith(`${prefix}/`)) {
 			response.writeHead(404).end("outside the deploy prefix");
 			return;
@@ -299,6 +310,90 @@ describe("the Storybook build published under a path prefix", () => {
 		}
 	});
 
+	describe("a reply or a forward whose quote script is late or missing", () => {
+		const written = "Please read this one first.";
+
+		const openCompose = async (story: "reply" | "forward") => {
+			const context = await browser.newContext();
+			const page = await context.newPage();
+			const saved: { textBody?: string; htmlBody?: string }[] = [];
+			const dispatched: string[] = [];
+			page.on("request", (request) => {
+				const path = new URL(request.url()).pathname;
+				if (request.method() === "GET" || !path.includes("/api/outbox")) return;
+				if (path.endsWith("/send")) dispatched.push(path);
+				else saved.push(request.postDataJSON());
+			});
+			await page.goto(
+				`${origin}${prefix}/iframe.html?id=mail-compose--${story}&viewMode=story`,
+			);
+			return { page, saved, dispatched };
+		};
+		const quote = (page: Page) =>
+			page.getByRole("button", { name: "Ada Fennimore wrote:" });
+		const pressSend = (page: Page) =>
+			page.getByRole("button", { name: "Send", exact: true }).click();
+		const sending = (page: Page) =>
+			page.waitForRequest((request) => request.url().endsWith("/send"));
+		const times = (text: string | undefined, part: string) =>
+			(text ?? "").split(part).length - 1;
+
+		it("holds Send until the script is there", async () => {
+			let release = () => {};
+			const gate = new Promise<boolean>((settle) => {
+				release = () => settle(true);
+			});
+			answerQuoteScript = () => gate;
+			const { page, saved, dispatched } = await openCompose("reply");
+
+			await page
+				.getByRole("button", { name: "Remove ada@acme.example" })
+				.waitFor();
+			await page.getByTestId("compose-body").waitFor();
+			await pressSend(page);
+			await page
+				.getByText("Loading the message you're quoting.")
+				.first()
+				.waitFor();
+			assert.deepEqual(dispatched, []);
+			assert.equal(await quote(page).count(), 0);
+
+			release();
+			await quote(page).waitFor();
+			const leaves = sending(page);
+			await pressSend(page);
+			await leaves;
+			assert.match(saved.at(-1)?.textBody ?? "", /wrote:\n> /);
+			await page.context().close();
+		});
+
+		it("says how to get the quote when the script fails, and keeps what was written", async () => {
+			answerQuoteScript = async () => false;
+			const { page, saved } = await openCompose("forward");
+
+			const missing = page.getByTestId("compose-quote-failed");
+			await missing
+				.getByText("reload the page and start a new forward")
+				.waitFor();
+			assert.equal(await missing.getByRole("button").count(), 0);
+
+			await page.getByTestId("compose-body").click();
+			await page.keyboard.type(written);
+			const leaves = sending(page);
+			await page.getByLabel("To:").fill("grace@acme.example");
+			await pressSend(page);
+			await leaves;
+			assert.equal(times(saved.at(-1)?.textBody, written), 1);
+
+			// The script can be had again, by a new page and a new forward.
+			answerQuoteScript = async () => true;
+			await page.reload();
+			await quote(page).waitFor();
+			assert.equal(await missing.count(), 0);
+			await page.context().close();
+		});
+	});
+
 	it("picks by touch in phone compose, and Escape closes the list first", async () => {
 		const context = await browser.newContext({
 			viewport: { width: 390, height: 844 },
@@ -323,7 +418,7 @@ describe("the Storybook build published under a path prefix", () => {
 		await from.filter({ hasText: "alice.tan@acme.example" }).waitFor();
 
 		const to = page.getByLabel("To:");
-		const ada = page.getByRole("option", { name: "Ada Lovelace" });
+		const ada = page.getByRole("option", { name: "Ada Fennimore" });
 		await to.tap();
 		await page.keyboard.type("ad");
 		await ada.waitFor();
@@ -740,6 +835,17 @@ describe("the Storybook build published under a path prefix", () => {
 		await context.close();
 	});
 
+	/** What the app asks the server to move or delete. */
+	const requestsAbout = (page: Page): string[] => {
+		const asked: string[] = [];
+		page.on("request", (request) => {
+			const { pathname } = new URL(request.url());
+			if (/\/messages\/(move|delete)$/.test(pathname))
+				asked.push(`${pathname} ${request.postDataJSON().messageIds}`);
+		});
+		return asked;
+	};
+
 	const openList = async (
 		story: string,
 		subject: string,
@@ -747,6 +853,7 @@ describe("the Storybook build published under a path prefix", () => {
 	) => {
 		const context = await browser.newContext(device);
 		const page = await context.newPage();
+		const asked = requestsAbout(page);
 		await page.goto(
 			`${origin}${prefix}/iframe.html?id=mail-row-swipes-in-a-list--${story}&viewMode=story`,
 		);
@@ -784,18 +891,17 @@ describe("the Storybook build published under a path prefix", () => {
 			);
 			return moved;
 		};
-		const undo = page.getByRole("button", { name: "Undo" });
 		return {
 			page,
 			row,
 			swipe,
 			swipeInVain,
-			undo,
+			asked,
 			close: () => context.close(),
 		};
 	};
 
-	it("swipes a row to Trash or Archive in every list, with a way back", async () => {
+	it("swipes a row to Trash or Archive in every list, and says nothing about it", async () => {
 		const subject = "Q3 planning";
 		for (const [story, archives] of [
 			["unified-inbox", true],
@@ -804,45 +910,37 @@ describe("the Storybook build published under a path prefix", () => {
 			["label", false],
 			["search", false],
 		] as const) {
-			const { page, row, swipe, swipeInVain, undo, close } = await openList(
-				story,
-				subject,
-			);
-
-			assert.ok(
-				(await swipeInVain(-80)) < 0,
-				`${story} did not follow the finger`,
-			);
-			assert.equal(
-				(await swipeInVain(80)) > 0,
-				archives,
-				`${story}, to the right`,
-			);
-			assert.equal(await undo.count(), 0, `${story} took a short swipe`);
-
 			for (const [by, folder] of [
-				[-150, "Trash"],
-				[150, "Archive"],
+				[-150, "trash"],
+				[150, "archive"],
 			] as const) {
-				if (folder === "Archive" && !archives) {
+				const { page, row, swipe, swipeInVain, asked, close } = await openList(
+					story,
+					subject,
+				);
+				const moves = folder === "trash" || archives;
+				assert.equal(
+					(await swipeInVain(by / 2)) * by > 0,
+					moves,
+					`${story}, a short swipe to ${folder}`,
+				);
+				if (moves) {
+					await swipe(by);
+					await row.waitFor({ state: "detached" });
+				} else {
 					assert.equal(await swipeInVain(by), 0);
-					continue;
+					await row.tap();
+					await page.getByRole("heading", { name: subject }).waitFor();
 				}
-				await swipe(by);
-				await page.getByText(`Moved to ${folder}`).waitFor();
-				await row.waitFor({ state: "detached" });
-				await undo.tap();
-				await row.waitFor();
+				assert.equal(asked.length, moves ? 1 : 0, `${story} to ${folder}`);
+				assert.equal(await page.getByLabel("Notifications").count(), 0);
+				await close();
 			}
-
-			await row.tap();
-			await page.getByRole("heading", { name: subject }).waitFor();
-			await close();
 		}
 	});
 
 	it("scrolls the list when a scroll starts a little sideways", async () => {
-		const { page, row, swipe, undo, close } = await openList(
+		const { page, row, swipe, asked, close } = await openList(
 			"unified-inbox",
 			"Your order has shipped",
 			{ ...phone, viewport: { width: 390, height: 500 } },
@@ -860,7 +958,7 @@ describe("the Storybook build published under a path prefix", () => {
 			const scrolled = (await top()) - before;
 			assert.ok(scrolled / dy > 0.5, `${dy}px scrolled ${scrolled}px`);
 		}
-		assert.equal(await undo.count(), 0);
+		assert.deepEqual(asked, []);
 		await row.tap();
 		await page
 			.getByRole("heading", { name: "Your order has shipped" })
@@ -869,7 +967,7 @@ describe("the Storybook build published under a path prefix", () => {
 	});
 
 	it("moves no row with a mouse in a narrow window, and still clicks it", async () => {
-		const { page, row, undo, close } = await openList(
+		const { page, row, asked, close } = await openList(
 			"unified-inbox",
 			"Q3 planning",
 			{ viewport: { width: 700, height: 844 } },
@@ -885,12 +983,12 @@ describe("the Storybook build published under a path prefix", () => {
 		await page.mouse.up();
 		// Let go on the same row, it is a click, as in a wide window.
 		await page.getByRole("heading", { name: "Q3 planning" }).waitFor();
-		assert.equal(await undo.count(), 0);
+		assert.deepEqual(asked, []);
 		await close();
 	});
 
 	it("moves no row when a thumb scrolls in an arc", async () => {
-		const { page, row, swipeInVain, undo, close } = await openList(
+		const { page, row, swipeInVain, asked, close } = await openList(
 			"unified-inbox",
 			"Q3 planning",
 		);
@@ -899,7 +997,7 @@ describe("the Storybook build published under a path prefix", () => {
 			[240, 205],
 		] as const) {
 			await swipeInVain(arc(first, last));
-			assert.equal(await undo.count(), 0, `an arc from ${first} degrees`);
+			assert.deepEqual(asked, [], `an arc from ${first} degrees`);
 		}
 		await row.tap();
 		await page.getByRole("heading", { name: "Q3 planning" }).waitFor();
@@ -917,19 +1015,18 @@ describe("the Storybook build published under a path prefix", () => {
 			0,
 			60,
 		);
-		await page.getByText("Moved to Trash").waitFor();
 		await row.waitFor({ state: "detached" });
 		await close();
 	});
 
 	it("keeps a row in Trash in its place", async () => {
-		const { page, row, swipeInVain, undo, close } = await openList(
+		const { page, row, swipeInVain, asked, close } = await openList(
 			"trash",
 			"Last month in type systems",
 		);
 		assert.equal(await swipeInVain(-150), 0);
 		assert.equal(await swipeInVain(150), 0);
-		assert.equal(await undo.count(), 0);
+		assert.deepEqual(asked, []);
 		assert.equal(await page.getByRole("dialog").count(), 0);
 		await row.waitFor();
 		await close();
@@ -938,7 +1035,7 @@ describe("the Storybook build published under a path prefix", () => {
 	it("ticks only the row a finger rests on, and swipes none after that", async () => {
 		for (const story of ["unified-inbox", "folder"])
 			for (const subject of ["Q3 planning", "Invoice #1042"]) {
-				const { page, row, swipeInVain, undo, close } = await openList(
+				const { page, row, swipeInVain, asked, close } = await openList(
 					story,
 					subject,
 				);
@@ -953,7 +1050,7 @@ describe("the Storybook build published under a path prefix", () => {
 					`${story}, a long press on ${subject}`,
 				);
 				assert.equal(await swipeInVain(150), 0);
-				assert.equal(await undo.count(), 0);
+				assert.deepEqual(asked, []);
 				await close();
 			}
 	});
@@ -969,21 +1066,103 @@ describe("the Storybook build published under a path prefix", () => {
 	});
 
 	it("does not swipe a row with the finger that ticked it", async () => {
-		const { page, swipeInVain, undo, close } = await openList(
+		const { page, swipeInVain, asked, close } = await openList(
 			"unified-inbox",
 			"Q3 planning",
 		);
 		assert.equal(await swipeInVain(-150, 700), 0);
 		await page.getByRole("button", { name: "Cancel selection" }).waitFor();
-		assert.equal(await undo.count(), 0);
+		assert.deepEqual(asked, []);
 		await close();
 	});
+
+	const openDrafts = async (device: BrowserContextOptions, from = browser) => {
+		const context = await from.newContext(device);
+		const page = await context.newPage();
+		const deleted: string[] = [];
+		page.on("request", (request) => {
+			if (request.method() === "DELETE") deleted.push(request.url());
+		});
+		await page.goto(
+			`${origin}${prefix}/iframe.html?id=mail-drafts--segmented&viewMode=story`,
+		);
+		const row = page.getByRole("button", { name: /Q3 planning/ });
+		await row.waitFor();
+		return { page, row, deleted, close: () => context.close() };
+	};
+
+	for (const viewport of [
+		{ width: 1194, height: 834 },
+		{ width: 834, height: 1112 },
+	])
+		it(`opens a draft by a tap at the end of its row, at ${viewport.width}px`, async () => {
+			const { page, row, deleted, close } = await openDrafts({
+				...phone,
+				viewport,
+			});
+			const box = await row.boundingBox();
+			assert.ok(box, "Drafts lost its row");
+			await page.touchscreen.tap(
+				box.x + box.width - 25,
+				box.y + box.height / 2,
+			);
+			await page.getByPlaceholder("Subject").waitFor();
+			assert.deepEqual(deleted, []);
+			await close();
+		});
+
+	it("opens a draft by that tap on a touch screen that claims to hover", async (t) => {
+		// Samsung phones do, before Chromium 149. `hasTouch` would undo the claim.
+		const samsung = await chromium.launch({
+			args: [
+				"--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=2,availablePointerTypes=2",
+			],
+		});
+		t.after(() => samsung.close());
+		const { page, row, deleted } = await openDrafts(
+			{ viewport: phone.viewport },
+			samsung,
+		);
+		assert.ok(
+			await page.evaluate(
+				() => matchMedia("(hover: hover) and (pointer: coarse)").matches,
+			),
+		);
+		const box = await row.boundingBox();
+		assert.ok(box, "Drafts lost its row");
+		await drag(
+			page,
+			{ x: box.x + box.width - 25, y: box.y + box.height / 2 },
+			0,
+			{ moves: 0 },
+		);
+		await page.getByPlaceholder("Subject").waitFor();
+		assert.deepEqual(deleted, []);
+	});
+
+	for (const width of [800, 1440])
+		it(`shows a draft's delete button under a mouse, at ${width}px`, async () => {
+			const { page, row, deleted, close } = await openDrafts({
+				viewport: { width, height: 900 },
+			});
+			const button = row.getByTitle("Delete draft");
+			const opacity = () =>
+				button.evaluate((element) => getComputedStyle(element).opacity);
+			await page.mouse.move(0, 0);
+			assert.equal(await opacity(), "0");
+			await row.hover();
+			assert.equal(await opacity(), "1");
+			await button.click();
+			await row.waitFor({ state: "detached" });
+			assert.equal(deleted.length, 1);
+			await close();
+		});
 
 	for (const size of [
 		{ width: 390, height: 844 },
 		{ width: 360, height: 800 },
 	]) {
-		/** An email open on a phone, and what the app asked the server to do. */
+		/** An email open on a phone, and what the app asked the server to move or delete. */
 		const openEmail = async (
 			story = "swipes",
 			text = "Bring what you have",
@@ -993,18 +1172,16 @@ describe("the Storybook build published under a path prefix", () => {
 				viewport: size,
 			});
 			const page = await context.newPage();
-			const asked: string[] = [];
-			page.on("request", (request) => {
-				const { pathname } = new URL(request.url());
-				if (request.method() === "POST" && pathname.includes("/messages/"))
-					asked.push(`${pathname} ${request.postDataJSON().messageIds}`);
-			});
+			const asked = requestsAbout(page);
 			await page.goto(
 				`${origin}${prefix}/iframe.html?id=mail-email-bar--${story}&viewMode=story&globals=viewport:mobile`,
 			);
 			await page.frameLocator("iframe").getByText(text).waitFor();
 			return { page, asked };
 		};
+
+		const listIsBack = (page: Page) =>
+			page.getByLabel("Back to messages").waitFor({ state: "detached" });
 
 		/** A quick swipe to the next email, and a tap on the bar right after it. */
 		const swipeThenTap = async (page: Page, action: string) => {
@@ -1029,12 +1206,12 @@ describe("the Storybook build published under a path prefix", () => {
 
 		it(`acts on the next email with the first tap after a swipe, at ${size.width}px`, async () => {
 			const outcomes: Record<string, (page: Page) => Promise<void>> = {
-				Trash: (page) => page.getByText("Moved to Trash").waitFor(),
-				Archive: (page) => page.getByText("Moved to Archive").waitFor(),
+				Trash: listIsBack,
+				Archive: listIsBack,
 				Move: async (page) => {
 					const drawer = page.getByRole("dialog", { name: /^Move to folder/ });
 					await drawer.getByRole("button", { name: "Archive" }).tap();
-					await page.getByText("Moved to Archive").waitFor();
+					await listIsBack(page);
 				},
 				Reply: async (page) => {
 					const subject = page.getByPlaceholder("Subject");
@@ -1068,7 +1245,7 @@ describe("the Storybook build published under a path prefix", () => {
 				"Hung by the door",
 			);
 			await swipeThenTap(page, "Archived");
-			await page.getByText("Moved to Archive").waitFor();
+			await listIsBack(page);
 			assert.deepEqual(asked, ["/api/messages/move msg-ticket"]);
 			await page.context().close();
 		});

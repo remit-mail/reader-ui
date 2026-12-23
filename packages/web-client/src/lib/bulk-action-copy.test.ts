@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
 	type BulkActionKind,
-	bulkActionCompletionText,
 	bulkActionFailureDetail,
 	bulkActionFailureTitle,
 	bulkActionProgressLabel,
 	bulkActionStoppedDetail,
 	bulkActionStoppedTitle,
+	bulkRunBusyRefusal,
 } from "./bulk-action-copy.js";
 
 const kinds: BulkActionKind[] = ["delete", "move", "markRead"];
@@ -29,39 +29,37 @@ describe("bulkActionProgressLabel", () => {
 	});
 });
 
-describe("bulkActionCompletionText", () => {
-	test("says what happened and that the server is still applying it", () => {
-		assert.equal(
-			bulkActionCompletionText("delete", 3412),
-			"3,412 moved to Trash. Your mail server is still catching up.",
-		);
-		assert.equal(
-			bulkActionCompletionText("move", 3412),
-			"3,412 moved. Your mail server is still catching up.",
-		);
-		assert.equal(
-			bulkActionCompletionText("markRead", 3412),
-			"3,412 marked as read. Your mail server is still catching up.",
-		);
-	});
-});
-
 describe("bulkActionFailureTitle", () => {
 	test("reports where a partly-done run stopped", () => {
 		assert.equal(
-			bulkActionFailureTitle("move", 3072),
+			bulkActionFailureTitle("move", 3072, 4000),
 			"Stopped after 3,072 — some messages couldn't be moved",
 		);
 	});
 
 	test("drops the count when nothing landed", () => {
 		assert.equal(
-			bulkActionFailureTitle("markRead", 0),
+			bulkActionFailureTitle("markRead", 0, 2),
 			"Couldn't mark these messages as read",
 		);
 		assert.equal(
-			bulkActionFailureTitle("delete", 0),
+			bulkActionFailureTitle("delete", 0, 2),
 			"Couldn't delete these messages",
+		);
+		assert.equal(
+			bulkActionFailureTitle("move", 0, 1),
+			"Couldn't move this message",
+		);
+	});
+
+	test("claims no failure that nobody confirmed", () => {
+		assert.equal(
+			bulkActionFailureTitle("delete", 0, 230, true),
+			"230 messages may not have been deleted",
+		);
+		assert.equal(
+			bulkActionFailureTitle("move", 100, 230, true),
+			"Stopped after 100 — some messages may not have been moved",
 		);
 	});
 });
@@ -97,12 +95,26 @@ describe("a run that stopped short of its match", () => {
 	});
 });
 
+test("a run over one message is a run over 1 message", () => {
+	assert.match(
+		bulkRunBusyRefusal("delete", 1, "Inbox"),
+		/^A delete of 1 message in Inbox/,
+	);
+	assert.match(
+		bulkRunBusyRefusal("markRead", 1, undefined),
+		/^Marking 1 message as read/,
+	);
+	assert.match(
+		bulkRunBusyRefusal("move", 1284, undefined),
+		/^A move of 1,284 messages is/,
+	);
+});
+
 describe("every action carries its own wording", () => {
 	test("no two actions share a sentence", () => {
 		const sentences: Array<(kind: BulkActionKind) => string> = [
-			(kind) => bulkActionCompletionText(kind, 5),
-			(kind) => bulkActionFailureTitle(kind, 0),
-			(kind) => bulkActionFailureTitle(kind, 5),
+			(kind) => bulkActionFailureTitle(kind, 0, 9),
+			(kind) => bulkActionFailureTitle(kind, 5, 9),
 			bulkActionFailureDetail,
 			(kind) => bulkActionProgressLabel(kind, 1, 2),
 			(kind) => bulkActionStoppedDetail(kind, 1, 2),

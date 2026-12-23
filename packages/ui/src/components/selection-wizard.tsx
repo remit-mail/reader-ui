@@ -708,6 +708,8 @@ export interface ReviewStepProps {
 	ruleName?: string;
 	/** What the escalated predicate covers, in the list's own words. */
 	escalatedScope?: string;
+	/** An escalated delete that erases covers only the mail it counted. */
+	erases?: boolean;
 	sample: SelectionSampleProps;
 }
 
@@ -722,6 +724,7 @@ export function ReviewStepBody({
 	until,
 	ruleName,
 	escalatedScope,
+	erases,
 	sample,
 }: ReviewStepProps) {
 	const { label } = verbCopy(verb);
@@ -758,7 +761,7 @@ export function ReviewStepBody({
 				{widened && (
 					<p className="mt-2 flex items-start gap-1.5 text-xs text-warning">
 						<TriangleAlert className="mt-px size-3.5 shrink-0" />
-						{mode === "escalated"
+						{mode === "escalated" && !erases
 							? ESCALATED_REVIEW_WARNING
 							: "This covers messages not shown in the list."}
 					</p>
@@ -824,6 +827,10 @@ export interface RunStepProps {
 	 * of the retry that would fail identically (#522).
 	 */
 	failureReason?: string;
+	/** The call that failed may have worked, so the screen says that it isn't sure. */
+	unconfirmed?: boolean;
+	/** How many messages past this pass may still match. */
+	remaining?: number;
 	onRetry: () => void;
 	onDismiss: () => void;
 	/**
@@ -843,6 +850,8 @@ const runOutcomeOf = (props: RunStepProps): RunOutcome => ({
 	applied: props.applied,
 	failed: props.failedCount ?? props.failures.length,
 	failureReason: props.failureReason,
+	unconfirmed: props.unconfirmed,
+	remaining: props.remaining,
 });
 
 const runIcon = (tone: RunCopy["tone"]): ReactNode => {
@@ -851,13 +860,7 @@ const runIcon = (tone: RunCopy["tone"]): ReactNode => {
 	}
 	if (tone === "warning")
 		return <TriangleAlert className="size-10 text-warning" />;
-	if (tone === "danger")
-		return <TriangleAlert className="size-10 text-destructive" />;
-	return (
-		<span className="flex size-12 items-center justify-center rounded-full tint [--c:var(--fabric-primary)]">
-			<Check className="size-6" />
-		</span>
-	);
+	return <TriangleAlert className="size-10 text-destructive" />;
 };
 
 export function RunStepBody(props: RunStepProps) {
@@ -876,6 +879,9 @@ export function RunStepBody(props: RunStepProps) {
 				{runIcon(copy.tone)}
 				<p className="text-dense font-medium">{copy.title}</p>
 				<p className="text-xs text-muted-foreground">{copy.detail}</p>
+				{copy.leftAlone && (
+					<p className="text-xs text-muted-foreground">{copy.leftAlone}</p>
+				)}
 			</div>
 
 			{copy.showProgress && matched > 0 && (

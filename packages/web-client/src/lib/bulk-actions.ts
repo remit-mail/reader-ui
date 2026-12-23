@@ -35,6 +35,8 @@
  * supplies predicate paging and its React state.
  */
 
+import { mayHaveHappened } from "./error-classifier";
+
 export const BULK_ACTION_CHUNK_SIZE = 100;
 
 /**
@@ -46,18 +48,16 @@ export type EscalatedAction =
 	| {
 			kind: "delete";
 			/**
-			 * The Trash a predicate run was confirmed to erase from. A run over
-			 * targets says it per row instead (`BulkActionTarget.permanent`).
+			 * The account of plain ids whose delete failed but may have worked. A target
+			 * says it per row instead (`BulkActionTarget.isRetry`).
 			 */
-			erasedFrom?: string;
+			retriedIn?: string;
 	  }
 	| {
 			kind: "move";
 			destinationMailboxId: string;
-			/** The folder the mail has to be in still. The server leaves the rest alone. */
-			expectedMailboxId?: string;
 	  }
-	| { kind: "markRead"; isRead?: boolean };
+	| { kind: "markRead" };
 
 /**
  * The mailboxes whose cached listings a bulk run affects: the mailbox it ran
@@ -115,7 +115,19 @@ export interface BulkActionTarget {
 	 * the row alone if it is not in `mailboxId` any more.
 	 */
 	permanent?: boolean;
+	/** An earlier delete or move of this row failed, but may have moved it after all. */
+	isRetry?: true;
 }
+
+/**
+ * A row of a failed delete or move, to be sent again. It names the folder the row
+ * was in, and erases only what the user agreed to erase.
+ */
+export const asRetry = (target: BulkActionTarget): BulkActionTarget => ({
+	...target,
+	permanent: target.permanent ?? false,
+	isRetry: true,
+});
 
 /**
  * The body of one delete call. Every row in a batch shares its folder and
@@ -123,7 +135,8 @@ export interface BulkActionTarget {
  */
 export const deleteBody = (
 	messageIds: string[],
-	row?: Pick<BulkActionTarget, "mailboxId" | "permanent">,
+	row?: Pick<BulkActionTarget, "permanent"> &
+		Partial<Pick<BulkActionTarget, "mailboxId">>,
 ) =>
 	row?.permanent === undefined
 		? { messageIds }
@@ -222,6 +235,8 @@ export interface BulkActionOutcome {
 	/** Set when a batch call threw — an infrastructure failure, not a
 	 *  per-item failure. The run stops at the point it was raised. */
 	error?: unknown;
+	/** The batch that threw may have been applied all the same. */
+	unconfirmed?: boolean;
 }
 
 /**
@@ -243,8 +258,6 @@ export const runChunkedAction = async (
 	applyBatch: ApplyBatch,
 	onProgress: (progress: BulkActionProgress) => void,
 	signal: AbortSignal,
-	/** Ends the run at the next boundary, without aborting the call on the wire. */
-	isOvertaken: () => boolean = () => false,
 ): Promise<BulkActionOutcome> => {
 	const chunks = chunkTargets(targets);
 	const total = targets.length;
@@ -253,7 +266,7 @@ export const runChunkedAction = async (
 	const failedIds: string[] = [];
 
 	for (let i = 0; i < chunks.length; i++) {
-		if (signal.aborted || isOvertaken()) {
+		if (signal.aborted) {
 			failedIds.push(...chunks.slice(i).flat());
 			return { done, failedIds, refused, cancelled: true };
 		}
@@ -269,6 +282,7 @@ export const runChunkedAction = async (
 				refused,
 				cancelled: false,
 				error: attempted.error,
+				unconfirmed: mayHaveHappened(attempted.error),
 			};
 		}
 		refused += attempted.value?.failureCount ?? 0;
@@ -290,8 +304,9 @@ export const runChunkedAction = async (
  * made, so every caller is covered by construction rather than by remembering.
  *
  * Each chunk is a full mutation of its own, so it keeps that hook's optimistic
- * patch, rollback and error banner. The run stops at the first rejected chunk
- * and reports nothing itself: the hook that owns the call has already raised it.
+ * patch and rollback. The run stops at the first rejected chunk and reports
+ * nothing itself. It hands back what it didn't reach, for a hook whose error
+ * names all of it.
  *
  * Targets retain their account for the shared runner's account splitting.
  * Plain ids are for selections already scoped to one account.
@@ -302,18 +317,9 @@ export const runChunkedAction = async (
  */
 export const runChunkedMutation = async (
 	ids: readonly (string | BulkActionTarget)[],
-	send: (chunk: string[]) => Promise<unknown>,
-): Promise<void> => {
-	await runChunkedAction(
-		ids,
-		async (chunk) => {
-			await send(chunk);
-			return { successCount: chunk.length, failureCount: 0 };
-		},
-		() => {},
-		NEVER_ABORTED,
-	);
-};
+	send: (chunk: string[]) => Promise<BatchResult>,
+): Promise<BulkActionOutcome> =>
+	runChunkedAction(ids, send, () => {}, NEVER_ABORTED);
 
 export interface FetchIdsPageResult {
 	ids: string[];
@@ -328,6 +334,9 @@ export type FetchIdsPage = (
 
 /**
  * Escalated case: the selection is a predicate (D2), not a materialized list.
+ * It never erases: it reaches mail that came in after the user confirmed, so a
+ * permanent delete runs over targets, read before it was confirmed.
+ *
  * Each page is fetched immediately before the chunk it feeds is acted on — a
  * page IS a chunk, sized to the same 100-id cap the write side enforces — so
  * ids are never held in memory beyond the batch in flight.
@@ -380,6 +389,7 @@ export const runPredicateAction = async (
 					refused,
 					cancelled: false,
 					error: attempted.error,
+					unconfirmed: mayHaveHappened(attempted.error),
 				};
 			}
 			refused += attempted.value?.failureCount ?? 0;
@@ -424,6 +434,8 @@ export interface BulkRunOutcome {
 	refused: number;
 	cancelled: boolean;
 	error?: unknown;
+	/** The batch that threw may have been applied all the same. */
+	unconfirmed?: boolean;
 }
 
 /**
@@ -433,6 +445,5 @@ export interface BulkRunOutcome {
  * going is answered with what is going rather than with a run that replaces it.
  */
 export type BulkRunStart =
-	/** `mailAction` is the run's place among the actions on mail, for its undo. */
-	| { kind: "ran"; outcome: BulkRunOutcome; mailAction: symbol }
+	| { kind: "ran"; outcome: BulkRunOutcome }
 	| { kind: "refused"; reason: string };

@@ -21,7 +21,7 @@ const SwipeBetweenMessages = () => {
 		return subject === undefined
 			? undefined
 			: {
-					from: "Ada Lovelace",
+					from: "Ada Fennimore",
 					subject,
 					snippet: "The numbers are ready.",
 					onOpen: () => setIndex(at),

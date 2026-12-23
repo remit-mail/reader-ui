@@ -8,7 +8,12 @@ import { z } from "zod";
  * independent of in-memory data, so a cold load of the URL reproduces it
  * exactly.
  */
-const panelFragmentSchema = z.enum(["intelligence", "nav", "shortcuts"]);
+const panelFragmentSchema = z.enum([
+	"intelligence",
+	"nav",
+	"shortcuts",
+	"add-calendar",
+]);
 
 export type PanelFragment = z.infer<typeof panelFragmentSchema>;
 

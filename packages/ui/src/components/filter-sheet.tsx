@@ -56,10 +56,12 @@ export interface FilterSheetProps {
 	onExpandedChange?: (expanded: boolean) => void;
 	/**
 	 * Drop the filter row and its panel, keeping the shell and the children
-	 * exactly where they are. A search narrows the same list by the same intent
-	 * and takes the filter's place, and swapping the children's parent for a
-	 * plain container instead would remount everything under it — including a
-	 * search field being typed into.
+	 * exactly where they are. A search takes the filter's place, and swapping the
+	 * children's parent for a plain container instead would remount everything
+	 * under it — including a search field being typed into.
+	 *
+	 * On a phone a filter that is on keeps its row and its drawer, because it
+	 * still limits the search.
 	 */
 	hideChrome?: boolean;
 	/**
@@ -75,7 +77,7 @@ type FilterConfig = Omit<FilterSheetProps, "children">;
 const activeCategory = ({ categories, selectedCategory }: FilterConfig) =>
 	categories.slice(1).find((c) => c.id === selectedCategory);
 
-const isNarrowing = (filter: FilterConfig): boolean =>
+export const isNarrowing = (filter: FilterConfig): boolean =>
 	activeCategory(filter) !== undefined || filter.activeFilters.size > 0;
 
 function ChevronDown({ className }: { className?: string }) {
@@ -113,6 +115,7 @@ interface FilterPanelState {
 	setOpen: (open: boolean) => void;
 	/** The filter of the sheet that is mounted, if one is. */
 	filter: FilterConfig | undefined;
+	searching: boolean;
 }
 
 const FilterPanelCtx = createContext<FilterPanelState | null>(null);
@@ -130,6 +133,9 @@ const FilterPanelCtx = createContext<FilterPanelState | null>(null);
  * would otherwise inherit a caret over nothing by saying nothing. Compute it
  * from what the body renders, in the same pass that renders it.
  *
+ * While `searching` the caret stands down too, and `FilterSummary` says at every
+ * width which filter limits the search.
+ *
  * `open`/`onOpenChange` hand the panel's state to the host, for a view whose
  * second surface — the phone search takeover — replaces this provider while it
  * is up. Omit both and the provider keeps the state itself.
@@ -137,11 +143,13 @@ const FilterPanelCtx = createContext<FilterPanelState | null>(null);
 export function FilterPanelProvider({
 	children,
 	filter,
+	searching = false,
 	open: openProp,
 	onOpenChange,
 }: {
 	children?: ReactNode;
 	filter: FilterConfig | undefined;
+	searching?: boolean;
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
 }) {
@@ -155,8 +163,8 @@ export function FilterPanelProvider({
 		[openProp, onOpenChange],
 	);
 	const value = useMemo(
-		() => ({ open, setOpen, filter }),
-		[open, setOpen, filter],
+		() => ({ open, setOpen, filter, searching }),
+		[open, setOpen, filter, searching],
 	);
 	return (
 		<FilterPanelCtx.Provider value={value}>{children}</FilterPanelCtx.Provider>
@@ -181,12 +189,12 @@ export function FilterPanelBoundary({ children }: { children: ReactNode }) {
  * sheet, inline above the rows. On a phone it is a button that opens a drawer.
  *
  * Renders nothing outside a `FilterPanelProvider`, and nothing while that
- * provider reports no sheet — there is no panel to open.
+ * provider reports no sheet or a search — there is no panel to open.
  */
 export function FilterToggle() {
 	const panel = useContext(FilterPanelCtx);
 	const phone = useMatchMedia(PHONE_MEDIA_QUERY);
-	if (!panel?.filter) return null;
+	if (!panel?.filter || panel.searching) return null;
 	const { open, setOpen } = panel;
 	const active = isNarrowing(panel.filter);
 	if (phone)
@@ -214,10 +222,10 @@ export function FilterToggle() {
 			aria-label={open ? "Collapse filters" : "Expand filters"}
 			title="Filters"
 			className={cn(
-				"aria-expanded:bg-transparent",
+				"aria-expanded:not-hover:bg-transparent",
 				active
-					? "text-link aria-expanded:text-link"
-					: "text-faint aria-expanded:text-faint",
+					? "text-link aria-expanded:not-hover:text-link"
+					: "text-faint aria-expanded:not-hover:text-faint",
 			)}
 		>
 			<ChevronDown
@@ -363,15 +371,37 @@ function PhoneFilterRow({
 }
 
 /**
- * The filter that is on, for a phone's list header to render under its title:
- * the drawer is closed, so the header is where a reader sees and clears it.
+ * The filter that is on, for a list header to render under its title. On a phone
+ * the drawer is closed, so the header is where a reader sees and clears it. On a
+ * wider screen that is the caret's job, until a search takes the caret away.
  */
 export function FilterSummary() {
 	const panel = useContext(FilterPanelCtx);
 	const phone = useMatchMedia(PHONE_MEDIA_QUERY);
-	if (!phone || !panel?.filter || !isNarrowing(panel.filter)) return null;
+	if (!panel?.filter || !isNarrowing(panel.filter)) return null;
+	if (phone)
+		return (
+			<PhoneFilterRow
+				filter={panel.filter}
+				onOpen={() => panel.setOpen(true)}
+			/>
+		);
+	if (!panel.searching) return null;
 	return (
-		<PhoneFilterRow filter={panel.filter} onOpen={() => panel.setOpen(true)} />
+		<div className="flex shrink-0 items-center gap-1.5 px-4 pb-1.5">
+			<div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+				<span className="sr-only">Filter, on:</span>
+				<ActiveChips filter={panel.filter} />
+			</div>
+			<Button
+				variant="ghost"
+				size="sm"
+				aria-label="Clear filters"
+				onClick={panel.filter.onClear}
+			>
+				Clear
+			</Button>
+		</div>
 	);
 }
 
@@ -478,7 +508,7 @@ export function FilterSheet({
 
 	const phoneChrome = (
 		<>
-			{!panel && (
+			{!panel && (!hideChrome || hasActive) && (
 				<PhoneFilterRow filter={filter} onOpen={() => setOpen(true)} />
 			)}
 			<SidePanel
@@ -506,7 +536,7 @@ export function FilterSheet({
 
 	return (
 		<div className="flex h-full w-full flex-col overflow-hidden">
-			{phone && !hideChrome && phoneChrome}
+			{phone && phoneChrome}
 			{/* The toggle is a div-button (not a real <button>) so the Clear
 			    control can be a real nested <button> without invalid
 			    button-in-button nesting. */}

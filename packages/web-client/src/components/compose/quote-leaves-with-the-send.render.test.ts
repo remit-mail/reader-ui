@@ -118,6 +118,7 @@ interface MountOptions {
 	mode: ComposeMode;
 	/** Hold the quoted body's fetch open, so Send is pressed without it. */
 	gateBody?: boolean;
+	original?: string;
 }
 
 const mount = async (
@@ -133,7 +134,7 @@ const mount = async (
 	http = mockFetch(async (call) => {
 		if (call.path === BODY_URL) {
 			await bodyGate;
-			return new Response(ORIGINAL, {
+			return new Response(options.original ?? ORIGINAL, {
 				status: 200,
 				headers: { "content-type": "text/plain" },
 			});
@@ -167,10 +168,14 @@ const sendButton = (): HTMLElement => {
 	return button;
 };
 
-const addRecipient = (email: string): void => {
+const toField = (): HTMLInputElement => {
 	const field = harness?.query<HTMLInputElement>("#address-field-To");
 	if (!field) throw new Error("the To field is not mounted");
-	harness?.type(field, email);
+	return field;
+};
+
+const addRecipient = (email: string): void => {
+	harness?.type(toField(), email);
 };
 
 const written = (): Record<string, unknown> => {
@@ -231,5 +236,67 @@ describe("the message a reply and a forward leave with (#845.5)", () => {
 		releaseBody();
 		await harness?.flush();
 		await harness?.wait(50);
+		// Nothing was sent, so its autosave would land in a later test.
+		if (harness) harness.click(harness.byLabel("Discard"));
+	});
+
+	/** More than the limit of the app holds. */
+	const tooLarge = "All the best.\n".repeat(600_000);
+
+	const writeText = async (text: string): Promise<void> => {
+		if (!harness) throw new Error("nothing is mounted");
+		const dom = harness;
+		await dom.waitFor(
+			() => dom.query("[contenteditable]") !== null,
+			"the formatted text is on screen",
+			10_000,
+		);
+		dom.click(dom.query('button[title="Plain text"]') as HTMLElement);
+		await dom.waitFor(() => dom.query("textarea") !== null);
+		dom.type(dom.query("textarea") as HTMLTextAreaElement, text);
+	};
+
+	it("sends a reply without a message that is too large to quote", async () => {
+		await mount({ mode: "reply", original: tooLarge });
+		assert.match(harness?.text() ?? "", /This message is too large to quote/);
+
+		await writeText("Thursday works.");
+		harness?.click(sendButton());
+		await harness?.flush();
+		await harness?.wait(100);
+
+		const body = written();
+		assert.equal(body.textBody, "Thursday works.");
+		assert.equal(body.inReplyTo, "<m1@example.com>");
+	});
+
+	it("refuses a forward of a message that is too large, and saves what was written", async () => {
+		await mount({ mode: "forward", original: tooLarge });
+
+		addRecipient("bob@example.com");
+		harness?.dispatch(
+			toField(),
+			new (
+				harness.window as unknown as { KeyboardEvent: typeof KeyboardEvent }
+			).KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+		);
+		await harness?.flush();
+		await writeText("Have a look.");
+		harness?.click(sendButton());
+		await harness?.flush();
+		assert.match(harness?.text() ?? "", /This message is too large to forward/);
+
+		await harness?.waitFor(
+			() => (http?.calls ?? []).some((call) => call.method === "POST"),
+			"the draft is saved",
+			10_000,
+		);
+		const body = written();
+		assert.equal(body.textBody, "Have a look.");
+		assert.deepEqual(body.toAddresses, ["bob@example.com"]);
+		assert.equal(
+			(http?.calls ?? []).filter((call) => call.path.endsWith("/send")).length,
+			0,
+		);
 	});
 });

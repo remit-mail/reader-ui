@@ -19,7 +19,6 @@ import {
 } from "@remit/ui";
 import { BadgeCheck, EllipsisVertical, Paperclip, Star } from "@remit/ui/icons";
 import { useQuery } from "@tanstack/react-query";
-import { useJunkMailboxIds } from "../../hooks/useJunkMailboxIds";
 import { toDisplayCategory } from "../../lib/display-category";
 import { formatDatePreset } from "../../lib/format";
 import {
@@ -204,7 +203,6 @@ const ExpandedCard = ({
 	onMore?: () => void;
 }) => {
 	const checkAgain = useCheckAgain();
-	const junkMailboxIds = useJunkMailboxIds();
 	const date = formatDatePreset(threadMessage.sentDate, "long");
 	const isUnread = !threadMessage.isRead;
 	const isTrusted =
@@ -300,12 +298,7 @@ const ExpandedCard = ({
 							checkAgain
 								? () =>
 										checkAgain.checkAgain(
-											[
-												checkAgainRequestOfThread(
-													threadMessage,
-													junkMailboxIds,
-												),
-											],
+											[checkAgainRequestOfThread(threadMessage)],
 											{ panel: false },
 										)
 								: undefined

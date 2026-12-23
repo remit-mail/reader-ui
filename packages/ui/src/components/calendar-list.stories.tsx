@@ -243,3 +243,24 @@ export const SubscriptionFailed: Story = {
 		).toBeVisible();
 	},
 };
+
+/** Opened on a calendar further down, such as the one just added. */
+export const Reveal: Story = {
+	render: () => (
+		<div data-testid="list" className="h-24 overflow-y-auto">
+			<CalendarList
+				calendars={calendars}
+				visible={new Set(calendars.map((c) => c.id))}
+				reveal="c5"
+				onToggle={() => {}}
+			/>
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const list = canvas.getByTestId("list").getBoundingClientRect();
+		const row = canvas.getByText("Travel").getBoundingClientRect();
+		await expect(row.top).toBeGreaterThanOrEqual(list.top);
+		await expect(row.bottom).toBeLessThanOrEqual(list.bottom);
+	},
+};

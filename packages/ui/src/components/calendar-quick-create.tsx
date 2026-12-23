@@ -1,4 +1,4 @@
-import type { PointerEvent, Ref } from "react";
+import type { PointerEvent, ReactNode, Ref } from "react";
 import { GripHorizontal, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { type GuestEntry, invalidGuest } from "../lib/guest-list.js";
@@ -58,8 +58,8 @@ export interface CalendarQuickCreateCardProps {
 	failure?: CalendarFailure;
 	failureRef?: Ref<HTMLDivElement>;
 	titleRef?: Ref<HTMLInputElement>;
-	/** Where the calendar settings live, for when no calendar accepts writes. */
-	settingsHref: string;
+	/** The way to the calendar settings, for when no calendar accepts writes. */
+	settingsLink: ReactNode;
 	/** The header drag, from the popover around the card. */
 	dragHandle?: { onPointerDown: (event: PointerEvent<HTMLElement>) => void };
 	/** A bottom sheet on a phone: thumb-sized controls, no drag header. */
@@ -99,7 +99,7 @@ export function CalendarQuickCreateCard({
 	failure,
 	failureRef,
 	titleRef,
-	settingsHref,
+	settingsLink,
 	dragHandle,
 	touch = false,
 }: CalendarQuickCreateCardProps) {
@@ -266,13 +266,7 @@ export function CalendarQuickCreateCard({
 						tabIndex={-1}
 						className="text-dense text-muted-foreground"
 					>
-						None of your calendars accepts new events.{" "}
-						<a
-							href={settingsHref}
-							className="font-medium text-primary hover:underline"
-						>
-							Calendar settings
-						</a>
+						None of your calendars accepts new events. {settingsLink}
 					</p>
 				) : (
 					<CalendarPicker

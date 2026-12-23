@@ -113,7 +113,7 @@ export const CollapsedExpandsOnPress: Story = {
 		<Harness
 			collapsed
 			initialTo={[
-				{ email: "ada@northwind.example", displayName: "Ada Lovelace" },
+				{ email: "ada@northwind.example", displayName: "Ada Fennimore" },
 			]}
 			initialSubject="Re: Q3 planning"
 		/>

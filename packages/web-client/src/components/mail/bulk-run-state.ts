@@ -14,6 +14,8 @@ export interface BulkRunReading {
 	failureReason: string | undefined;
 	/** Ids covered so far, read off the progress bar while the run is going. */
 	progressDone: number;
+	/** The run follows a rule that saved, so one that reached nothing is no failed commit. */
+	ruleSaved: boolean;
 }
 
 export interface BulkRunReport {
@@ -24,6 +26,8 @@ export interface BulkRunReport {
 	/** Ids the run leaves unconfirmed; the screen resolves them to rows. */
 	failedIds: readonly string[];
 	failureReason?: string;
+	/** The call that failed may have worked. */
+	unconfirmed?: boolean;
 }
 
 const NOTHING_STARTED = {
@@ -42,13 +46,14 @@ const NOTHING_STARTED = {
  * server has most likely applied all of them, and answering that with
  * "Couldn't start deleting / Nothing has changed" is both alarming and wrong.
  * Only a run that errored before anything landed has nothing to report but the
- * failure.
+ * failure, and whether that failure can be trusted.
  */
 export const bulkRunReport = ({
 	matched,
 	outcome,
 	failureReason,
 	progressDone,
+	ruleSaved,
 }: BulkRunReading): BulkRunReport => {
 	// Nothing was sent, and nothing about sending it again resolves what was
 	// missing — so the screen carries why rather than the generic ending (#522).
@@ -77,8 +82,13 @@ export const bulkRunReport = ({
 			failedIds: [],
 		};
 	}
-	if (!outcome.cancelled && outcome.done === 0) {
-		return { ...NOTHING_STARTED, state: "commitFailed" };
+	if (!outcome.cancelled && outcome.done === 0 && !ruleSaved) {
+		return {
+			...NOTHING_STARTED,
+			matched: outcome.unconfirmed ? matched : 0,
+			state: "commitFailed",
+			unconfirmed: outcome.unconfirmed,
+		};
 	}
 	// The run stopped part-way. Nothing here was rejected: a returned bulk call
 	// accepts every id in it, so the only failure this layer sees is a call that
@@ -96,5 +106,6 @@ export const bulkRunReport = ({
 		applied,
 		failed: unreached,
 		failedIds: outcome.failedIds,
+		unconfirmed: outcome.unconfirmed,
 	};
 };

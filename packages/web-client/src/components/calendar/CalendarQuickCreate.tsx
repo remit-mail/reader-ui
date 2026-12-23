@@ -12,6 +12,8 @@ import {
 import {
 	type Dispatch,
 	type PointerEvent,
+	type RefObject,
+	useCallback,
 	useEffect,
 	useId,
 	useRef,
@@ -36,10 +38,16 @@ import type {
 	SessionDraft,
 } from "../../hooks/calendar/draft-session";
 import { calendarEventReportHref } from "../../lib/calendar-report";
-import { useBackCloses } from "../../routing";
+import {
+	inlineLink,
+	NavLink,
+	useBackCloses,
+	useOpenPanel,
+} from "../../routing";
 import { useCalendarSession } from "./CalendarSession";
 
-export const SETTINGS_HREF = "/settings/calendars";
+/** What stays free between a new event's block and the sheet, in pixels. */
+const BLOCK_GAP = 16;
 
 /** The session's draft as the editor and the write read it. */
 export function eventDraftOf(draft: SessionDraft): EventDraft {
@@ -64,6 +72,7 @@ export interface CalendarQuickCreateProps {
 	/** Carries the label of the field that had focus, so the sidebar can keep it. */
 	onMoreOptions: (focusedLabel: string) => void;
 	onSaved: (calendarObjectId: string) => void;
+	titleRef: RefObject<HTMLInputElement | null>;
 	/** On a phone the card sits in a sheet along the bottom. */
 	touch?: boolean;
 }
@@ -77,10 +86,10 @@ export function CalendarQuickCreate({
 	dispatch,
 	onMoreOptions,
 	onSaved,
+	titleRef,
 	touch = false,
 }: CalendarQuickCreateProps) {
 	const headingId = useId();
-	const titleRef = useRef<HTMLInputElement>(null);
 	const failureRef = useRef<HTMLDivElement>(null);
 	const [problem, setProblem] = useState("");
 	const {
@@ -136,10 +145,6 @@ export function CalendarQuickCreate({
 		"";
 
 	useEffect(() => {
-		titleRef.current?.focus();
-	}, []);
-
-	useEffect(() => {
 		if (draft.calendarId !== "" || fallbackCalendar === "") return;
 		dispatch({
 			type: "change",
@@ -153,38 +158,60 @@ export function CalendarQuickCreate({
 
 	const lastFocused = useRef<HTMLElement | null>(null);
 	const sheetRef = useRef<HTMLDivElement>(null);
-	useBackCloses(touch, () => {
-		dispatch({ type: "outside" });
+	// Add calendar opens over this sheet, and Back closes what is on top.
+	const isCovered = useOpenPanel() === "add-calendar";
+	useBackCloses(touch && !isCovered, () => {
+		dispatch({ type: "cancel" });
 		return true;
 	});
 	const rangeKey = `${draft.range.date}T${draft.range.startTime}/${draft.range.endDate}T${draft.range.endTime}`;
 	const block = useCalendarChip(DRAFT_ID);
+	const grid =
+		block?.closest<HTMLElement>("[data-slot='scroll-area-viewport']") ?? null;
+	// The grid ends at midnight, so the evening clears the sheet only with room
+	// below it, as much as the sheet covers.
 	useEffect(() => {
 		const sheet = sheetRef.current;
-		if (rangeKey === "") return;
-		const grid = block?.closest("[data-slot='scroll-area-viewport']");
-		if (!sheet || !block || !grid) return;
+		if (!sheet || !grid) return;
+		const makeRoom = () => {
+			const covered =
+				grid.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top;
+			grid.style.paddingBottom = `${Math.max(0, covered + BLOCK_GAP)}px`;
+		};
+		makeRoom();
+		const resized = new ResizeObserver(makeRoom);
+		resized.observe(sheet);
+		return () => {
+			resized.disconnect();
+			grid.style.paddingBottom = "";
+		};
+	}, [grid]);
+	useEffect(() => {
+		const sheet = sheetRef.current;
+		if (rangeKey === "" || !sheet || !block || !grid) return;
 		const { top, bottom } = block.getBoundingClientRect();
-		const under = bottom + 16 - sheet.getBoundingClientRect().top;
-		const above = top - 16 - grid.getBoundingClientRect().top;
+		const under = bottom + BLOCK_GAP - sheet.getBoundingClientRect().top;
+		const above = top - BLOCK_GAP - grid.getBoundingClientRect().top;
 		if (under > 0) grid.scrollTop += under;
 		else if (above < 0) grid.scrollTop += above;
-	}, [rangeKey, block]);
-	const cardRef = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		const card = cardRef.current;
-		if (!card) return;
-		const remember = (event: FocusEvent) => {
-			if (
-				event.target instanceof HTMLElement &&
-				(event.target instanceof HTMLInputElement ||
-					isSelectTarget(event.target))
-			)
-				lastFocused.current = event.target;
-		};
-		card.addEventListener("focusin", remember);
-		return () => card.removeEventListener("focusin", remember);
-	}, []);
+	}, [rangeKey, block, grid]);
+	// A ref, because the popover mounts the card after this component's effects.
+	const cardRef = useCallback(
+		(card: HTMLDivElement) => {
+			const remember = (event: FocusEvent) => {
+				if (
+					event.target instanceof HTMLElement &&
+					(event.target instanceof HTMLInputElement ||
+						isSelectTarget(event.target))
+				)
+					lastFocused.current = event.target;
+			};
+			card.addEventListener("focusin", remember);
+			titleRef.current?.focus();
+			return () => card.removeEventListener("focusin", remember);
+		},
+		[titleRef],
+	);
 	useEffect(() => {
 		const field = lastFocused.current;
 		if (rangeKey === "" || !field || document.activeElement === field) return;
@@ -264,7 +291,7 @@ export function CalendarQuickCreate({
 	const card = (dragHandle?: {
 		onPointerDown: (event: PointerEvent<HTMLElement>) => void;
 	}) => (
-		<div ref={cardRef}>
+		<div ref={cardRef} onInput={() => dispatch({ type: "typed" })}>
 			<CalendarQuickCreateCard
 				headingId={headingId}
 				mode={mode}
@@ -282,7 +309,7 @@ export function CalendarQuickCreate({
 				onMoreOptions={() =>
 					onMoreOptions(lastFocused.current?.getAttribute("aria-label") ?? "")
 				}
-				onClose={() => dispatch({ type: "outside" })}
+				onClose={() => dispatch({ type: "cancel" })}
 				saving={session.status === "saving"}
 				problem={problem}
 				failure={
@@ -296,7 +323,11 @@ export function CalendarQuickCreate({
 				}
 				failureRef={failureRef}
 				titleRef={titleRef}
-				settingsHref={SETTINGS_HREF}
+				settingsLink={
+					<NavLink to="/settings/calendars" className={inlineLink}>
+						Calendar settings
+					</NavLink>
+				}
 				dragHandle={dragHandle}
 				touch={touch}
 			/>
@@ -308,7 +339,7 @@ export function CalendarQuickCreate({
 		return createPortal(
 			<CalendarSheet
 				labelledBy={headingId}
-				onDismiss={() => dispatch({ type: "outside" })}
+				onDismiss={() => dispatch({ type: "cancel" })}
 				sheetRef={sheetRef}
 			>
 				{card()}

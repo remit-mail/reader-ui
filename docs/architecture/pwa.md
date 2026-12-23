@@ -1,7 +1,8 @@
 # Opt-in app shell
 
 A host enables the shell with `webClientPreset({ entry, runtimeConfig, commit,
-pwa: { enabled: true, manifestOverrides: { name: "My mail" } } })`. The preset
+pwa: { enabled: true, manifestOverrides: { name: "My mail" } } })`. Such a host
+also installs `vite-plugin-pwa`, an optional peer dependency. The preset
 keeps its plugins, public directory, installation icons and credentialed manifest
 link. Manifest id, start URL and scope stay `/`; the Vite base must be `/`.
 `updateMode: "managed"` still disables the self-host updater UI.
@@ -194,6 +195,8 @@ The offline boundary renders the app immediately and starts the runtime in an
 effect after the render commits. Interactive sign-in and reset routes use the provider's
 `SessionGate`. The path alone selects those routes; `reauth=1` does not. A bound reading GET waits for the local partition only. Saves
 and synchronization continue in the background.
+The page banner sits above the boundary, so a session check that fails at
+startup shows there while downloaded mail stays readable.
 
 Successful protected API and `/content/*` responses must carry the
 server-derived `X-Remit-Partition` value. The worker returns cached reading

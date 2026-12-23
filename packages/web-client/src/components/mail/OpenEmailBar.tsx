@@ -19,7 +19,6 @@ import { formatDatePreset } from "../../lib/format";
 import { useMailContext } from "../../lib/mail-context";
 import { buildMoveOptions, folderDelimiter } from "../../lib/move-options";
 import type { ReplyMode } from "../../routing";
-import { useUndoLine } from "./UndoNotice";
 
 type Email = RemitImapThreadMessageResponse;
 
@@ -73,7 +72,6 @@ export function OpenEmailBar({
 	onToggleRaw,
 	onDetails,
 }: OpenEmailBarProps) {
-	const notice = useUndoLine();
 	const { accounts } = useMailContext();
 	const isBarsOwn = about.messageId === email.messageId;
 
@@ -113,7 +111,6 @@ export function OpenEmailBar({
 			actsOn={
 				saysWhich ? { from: senderOf(email), at: timeOf(email) } : undefined
 			}
-			notice={notice}
 			onTrash={bar.trash}
 			inTrash={bar.inTrash}
 			onArchive={bar.archive}

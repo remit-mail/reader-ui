@@ -4,7 +4,7 @@
  * The wizard reads the list's live selection, and the list drops a row from it
  * the moment a refresh no longer holds that row. Before the commit that decides
  * what is sent. Neither that nor the emptied selection after it may change how
- * far Done rewinds.
+ * far the wizard rewinds when it closes itself.
  */
 
 import "../../test-support/client-router";
@@ -128,7 +128,11 @@ const pressInWizard = async (
  * The list with one message per folder given, `m0` on, all of them ticked, and
  * the wizard open on Delete.
  */
-const openDelete = async (folders: readonly string[], opensOn: string) => {
+const openDelete = async (
+	folders: readonly string[],
+	opensOn: string,
+	losesAnswer = false,
+) => {
 	const mail = {
 		listed: folders.map((mailboxId, index) =>
 			makeThreadMessage({
@@ -158,9 +162,16 @@ const openDelete = async (folders: readonly string[], opensOn: string) => {
 			]);
 		if (call.path.endsWith("/mailboxes/inbox/threads"))
 			return { items: mail.listed };
+		if (/\/messages\/m\d$/.test(call.path)) return new Promise(() => {});
+		if (call.path.endsWith("/organize/preview"))
+			return {
+				matchedCount: mail.listed.length,
+				messageIds: mail.listed.map(({ messageId }) => messageId),
+			};
 		if (call.path.endsWith("/messages/delete")) {
 			const successCount = mail.listed.length;
 			mail.listed = [];
+			if (losesAnswer) throw new TypeError("Failed to fetch");
 			return { successCount, failureCount: 0 };
 		}
 		return { items: [] };
@@ -193,7 +204,7 @@ const openDelete = async (folders: readonly string[], opensOn: string) => {
 	return { mounted, router, requests, moveAway };
 };
 
-const deleteAndPressDone = async (
+const deleteAndReturn = async (
 	mounted: DomHarness,
 	router: AnyRouter,
 ): Promise<void> => {
@@ -202,25 +213,24 @@ const deleteAndPressDone = async (
 		() => mounted.text().includes("No messages in Inbox"),
 		"the deleted rows to leave the list",
 	);
-	await pressInWizard(mounted, "Done");
 	await mounted.waitFor(
 		() => router.state.location.search.wizard === undefined,
 		"the wizard to close",
 	);
 };
 
-it("returns to the list on Done after the deleted rows left it", async () => {
+it("closes itself on the list after the deleted rows left it", async () => {
 	const { mounted, router } = await openDelete(
 		["inbox", "inbox"],
 		"Step 1 of 2",
 	);
 
-	await deleteAndPressDone(mounted, router);
+	await deleteAndReturn(mounted, router);
 
 	assert.equal(router.state.location.href, LIST_PATH);
 });
 
-it("returns to the list on Done when the row in Trash left it during Review", async () => {
+it("closes itself on the list when the row in Trash left it during Review", async () => {
 	const { mounted, router, moveAway } = await openDelete(
 		["inbox", "trash"],
 		"Step 1 of 3",
@@ -232,7 +242,7 @@ it("returns to the list on Done when the row in Trash left it during Review", as
 	);
 
 	await moveAway("m1");
-	await deleteAndPressDone(mounted, router);
+	await deleteAndReturn(mounted, router);
 
 	assert.equal(router.state.location.href, LIST_PATH);
 });
@@ -251,4 +261,65 @@ it("deletes only the ticked rows still in the list at the commit", async () => {
 	);
 
 	assert.deepEqual(requests.to("/messages/delete")[0].body?.messageIds, ["m1"]);
+});
+
+it("isn't sure about a delete whose answer is lost, and ends well on Try again", async () => {
+	const { mounted, router, requests } = await openDelete(
+		["inbox", "inbox"],
+		"Step 1 of 2",
+		true,
+	);
+	const listed = () =>
+		requests.calls.filter(({ path }) => path.endsWith("/inbox/threads")).length;
+	const before = listed();
+	await pressInWizard(mounted, "Delete");
+	await mounted.waitFor(
+		() => mounted.text().includes("some mail may be deleted already"),
+		"the wizard to say that it isn't sure",
+	);
+	assert.doesNotMatch(
+		mounted.text(),
+		/Nothing has changed|Couldn't|may not have been/,
+	);
+	await mounted.waitFor(() => listed() > before, "the list to be read again");
+
+	await pressInWizard(mounted, "Try again");
+	await mounted.waitFor(
+		() => router.state.location.search.wizard === undefined,
+		"the wizard to close",
+	);
+	assert.equal(requests.to("/messages/delete").length, 1);
+	assert.deepEqual(requests.to("/messages/move")[0]?.body, {
+		messageIds: ["m0", "m1"],
+		destinationMailboxId: "trash",
+		expectedMailboxId: "inbox",
+	});
+	assert.equal(router.state.location.href, LIST_PATH);
+});
+
+it("knows mail in Trash again when it was picked by its properties", async () => {
+	const { mounted, router, requests } = await openDelete(
+		["inbox"],
+		"Step 1 of 2",
+		true,
+	);
+	const door = mounted
+		.queryAll("button")
+		.find(({ textContent }) => textContent?.includes("Its properties"));
+	mounted.click(door as HTMLElement);
+	await pressInWizard(mounted, "Continue");
+	await mounted.waitFor(() => requests.to("/organize/preview").length > 0);
+	await pressInWizard(mounted, "Continue");
+	await mounted.waitFor(() => mounted.text().includes("Step 3 of 4"));
+	await pressInWizard(mounted, "Delete");
+	await pressInWizard(mounted, "Try again");
+	await mounted.waitFor(
+		() => router.state.location.search.wizard === undefined,
+		"the wizard to close",
+	);
+	assert.equal(requests.to("/messages/delete").length, 1);
+	assert.deepEqual(requests.to("/messages/move")[0]?.body, {
+		messageIds: ["m0"],
+		destinationMailboxId: "trash",
+	});
 });
