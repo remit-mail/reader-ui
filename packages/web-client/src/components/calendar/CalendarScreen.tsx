@@ -36,6 +36,7 @@ import {
 	useSendsFollowUp,
 } from "../../hooks/calendar";
 import { holdsTyped } from "../../hooks/calendar/draft-session";
+import { useCalendarRefresh } from "../../hooks/calendar/useCalendarRefresh";
 import { useDraftSession } from "../../hooks/calendar/useDraftSession";
 import { useCalendarData } from "../../hooks/useCalendarData";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
@@ -116,6 +117,7 @@ export interface CalendarScreenProps {
  * with the grid taking the whole width the panes leave.
  */
 export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
+	useCalendarRefresh();
 	const { view, date, calendarIds } = useCalendarAddress();
 	const {
 		events: storedEvents,

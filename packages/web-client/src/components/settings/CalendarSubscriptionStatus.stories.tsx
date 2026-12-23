@@ -1,6 +1,7 @@
 import { Card, CardContent } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, within } from "storybook/test";
+import "../../lib/i18n";
 import { CalendarSubscriptionStatus } from "./CalendarSubscriptionStatus";
 
 /**
