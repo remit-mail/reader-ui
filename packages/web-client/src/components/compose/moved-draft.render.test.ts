@@ -1,0 +1,236 @@
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
+import { BroadcastChannel } from "node:worker_threads";
+import { outboxDetailOperationsGetOutboxMessageOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
+import {
+	type AnyRouter,
+	createMemoryHistory,
+	createRootRoute,
+	createRouter,
+	RouterContextProvider,
+} from "@tanstack/react-router";
+import { indexedDB } from "fake-indexeddb";
+import { createElement, useState } from "react";
+import { installSession } from "../../lib/session";
+import { createDomHarness, type DomHarness } from "../../test-support/dom";
+import { type HttpMock, mockFetch } from "../../test-support/http";
+import { ComposeForm } from "./ComposeForm";
+import { ComposeProvider } from "./ComposeProvider";
+import "../../lib/client";
+
+(globalThis as { self?: typeof globalThis }).self ??= globalThis;
+Object.defineProperty(globalThis, "sessionStorage", {
+	configurable: true,
+	value: window.sessionStorage,
+});
+Object.assign(globalThis, { indexedDB });
+const originalChannel = globalThis.BroadcastChannel;
+globalThis.BroadcastChannel = class extends BroadcastChannel {
+	constructor(name: string) {
+		super(name);
+		this.unref();
+	}
+} as unknown as typeof globalThis.BroadcastChannel;
+installSession({
+	getToken: async () => null,
+	signOut: () => {},
+	signInUrl: "/",
+	stop: () => {},
+	sessionUrl: "/api/session",
+});
+globalThis.BroadcastChannel = originalChannel;
+
+const account = {
+	accountId: "acc-1",
+	email: "me@example.com",
+	smtpEnabled: true,
+} as unknown as RemitImapAccountResponse;
+const saved = {
+	outboxMessageId: "draft-a",
+	accountId: "acc-1",
+	fromAddress: account.email,
+	toAddresses: ["friend@example.com"],
+	ccAddresses: [],
+	bccAddresses: [],
+	references: [],
+	attachments: [],
+	subject: "Saved",
+	textBody: "Saved body.",
+	status: "draft",
+};
+const gone = () =>
+	new Response(
+		JSON.stringify({
+			statusCode: 404,
+			message: "OutboxMessage not found: draft-a",
+		}),
+		{ status: 404, headers: { "content-type": "application/json" } },
+	);
+
+let harness: DomHarness;
+let http: HttpMock;
+let closed = 0;
+let moved = false;
+let goneAtSend = false;
+
+afterEach(() => {
+	harness.close();
+	http.restore();
+	window.sessionStorage.clear();
+});
+
+function Composer() {
+	const [open, setOpen] = useState(true);
+	return open
+		? createElement(ComposeForm, {
+				mode: "new",
+				account,
+				outboxMessageId: "draft-a",
+				onDraftCreated: () => undefined,
+				onClose: () => {
+					closed += 1;
+					setOpen(false);
+				},
+			})
+		: null;
+}
+const mount = () => {
+	http = mockFetch((call) => {
+		if (call.path === "/api/session")
+			return new Response(JSON.stringify({ partitionKey: "P" }), {
+				headers: { "content-type": "application/json" },
+			});
+		if (call.path.endsWith("/config")) return { accounts: [account] };
+		if (!call.path.includes("/draft-a")) return {};
+		if (goneAtSend && call.path.endsWith("/send")) return gone();
+		return moved ? gone() : saved;
+	});
+	harness = createDomHarness();
+	harness.renderApp(
+		createElement(RouterContextProvider, {
+			router: createRouter({
+				routeTree: createRootRoute(),
+				history: createMemoryHistory({ initialEntries: ["/"] }),
+			}) as unknown as AnyRouter,
+			// biome-ignore lint/correctness/noChildrenProp: RouterContextProvider types `children` as a required prop, which createElement's rest-argument form does not satisfy
+			children: createElement(ComposeProvider, null, createElement(Composer)),
+		}),
+	);
+};
+const subject = () =>
+	harness.query<HTMLInputElement>("input[data-subject-field]")?.value;
+const open = async () => {
+	closed = 0;
+	moved = false;
+	goneAtSend = false;
+	mount();
+	await harness.waitFor(() => subject() === "Saved", "open");
+	await harness.wait(100);
+};
+const type = (text: string) => {
+	const field = harness.query<HTMLInputElement>("input[data-subject-field]");
+	assert.ok(field);
+	harness.type(field, text);
+};
+const TYPED = "Typed after the move";
+const notice = () =>
+	harness.query('[data-testid="compose-draft-gone"]')?.textContent ?? "";
+const requests = (method: string) =>
+	http.calls.filter((call) => call.method === method).length;
+
+const reopen = async () => {
+	harness.close();
+	http.restore();
+	mount();
+	await harness.wait(500);
+};
+
+/** Typing first, so the draft is known to hold unsaved text when it goes. */
+const typeOnGoneDraft = async () => {
+	await open();
+	moved = true;
+	type(TYPED);
+};
+
+const assertKept = () => {
+	assert.equal(closed, 0);
+	assert.equal(subject(), TYPED);
+	assert.match(notice(), /This draft is no longer here/);
+	assert.doesNotMatch(harness.text(), /OutboxMessage not found/);
+};
+
+const pressSend = async () => {
+	harness.click(harness.byText("button", "Send"));
+	await harness.wait(300);
+};
+
+describe("typed text on a draft the server no longer has", () => {
+	it("stays when the autosave finds out, and after a reload", async () => {
+		await typeOnGoneDraft();
+		await harness.waitFor(() => notice() !== "", "the notice", 4000);
+		assertKept();
+
+		await reopen();
+		assertKept();
+		await pressSend();
+		assertKept();
+		assert.equal(requests("POST"), 0);
+	});
+
+	it("stays when an inline image asks for a new link", async () => {
+		await typeOnGoneDraft();
+		await harness.queryClient
+			.fetchQuery({
+				...outboxDetailOperationsGetOutboxMessageOptions({
+					path: { outboxMessageId: "draft-a" },
+				}),
+				staleTime: 0,
+				retry: false,
+			})
+			.catch(() => {});
+		await harness.wait(100);
+		assertKept();
+	});
+
+	it("stays when Send finds out, and nothing is sent", async () => {
+		await typeOnGoneDraft();
+		await pressSend();
+		assertKept();
+		assert.equal(requests("POST"), 0);
+	});
+
+	it("stays when the draft goes between the save and the send", async () => {
+		await open();
+		goneAtSend = true;
+		type(TYPED);
+		await pressSend();
+		assertKept();
+		assert.equal(requests("POST"), 1);
+	});
+
+	it("goes with a discard, which has nothing left to delete", async () => {
+		await typeOnGoneDraft();
+		await pressSend();
+		harness.click(harness.byLabel("Discard"));
+		await harness.wait(100);
+		assert.equal(closed, 1);
+		assert.equal(requests("DELETE"), 0);
+
+		await reopen();
+		assert.equal(closed, 2);
+	});
+});
+
+it("closes on a sent draft that is opened again, as before", async () => {
+	await open();
+	type(TYPED);
+	await pressSend();
+	assert.equal(requests("POST"), 1);
+	assert.equal(closed, 1);
+	moved = true;
+
+	await reopen();
+	assert.equal(closed, 2);
+	assert.equal(notice(), "");
+});

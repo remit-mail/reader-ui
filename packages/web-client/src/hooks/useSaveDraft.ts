@@ -90,6 +90,10 @@ export const takeUnsavedEdits = (
 	return undefined;
 };
 
+/** The reader threw this draft away, so its kept edits must not come back. */
+export const dropUnsavedEdits = (draft: string | undefined): void =>
+	sessionStore()?.removeItem(unsavedKey(draft));
+
 interface UseSaveDraftOptions {
 	partitionKey?: string | null;
 	outboxMessageId?: string;

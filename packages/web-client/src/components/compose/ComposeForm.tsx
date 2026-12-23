@@ -53,6 +53,7 @@ import {
 import { useInlineImages } from "../../hooks/useInlineImages";
 import { useMessageBodyContent } from "../../hooks/useMessageBodyContent";
 import {
+	dropUnsavedEdits,
 	hasUnsavedEdits,
 	takeUnsavedEdits,
 	useSaveDraft,
@@ -253,6 +254,9 @@ const NO_TO_ADDRESS_MESSAGE = "Add a To address before sending.";
  * this refusal exists to make impossible rather than merely unlikely (#845.5).
  */
 const QUOTE_LOADING_MESSAGE = "Loading the message you're quoting.";
+
+const DRAFT_GONE_MESSAGE =
+	"This draft is no longer here. It was moved to another account, sent or deleted somewhere else. What you typed is still below, but it is not saved. Look in Drafts and Sent first. To go on with this text, copy it into a new message.";
 
 /**
  * The quoted original could not be fetched. A forward without it is an empty
@@ -645,15 +649,11 @@ export const ComposeForm = ({
 		retry: (failureCount, error) => !isNotFound(error) && failureCount < 1,
 	});
 
-	// The draft id is a path segment, so Back after a send — or a restored tab —
-	// reopens the composer on a row the send already filed and deleted. There is
-	// no document left to reopen and nothing failed, so the surface closes the way
-	// it closes on Send. Only the 404 is read this way; a lapsed session still
-	// escalates.
-	useEffect(() => {
-		if (!isNotFound(draftError)) return;
-		onClose();
-	}, [draftError, onClose]);
+	// The draft the server no longer has under this id: moved to another account,
+	// sent or deleted from somewhere else while it was open here.
+	const [goneDraftId, setGoneDraftId] = useState<string | undefined>();
+	const draftIsGone =
+		outboxMessageId !== undefined && goneDraftId === outboxMessageId;
 
 	// Unacknowledged edits are kept under the same draft and tenant across renewal.
 	const [draftPartitionKey, setDraftPartitionKey] = useState<string | null>();
@@ -669,7 +669,8 @@ export const ComposeForm = ({
 		if (draftPartitionKey === undefined && hasUnsavedEdits(outboxMessageId))
 			return;
 		const keptEdits = takeUnsavedEdits(draftPartitionKey, outboxMessageId);
-		if (outboxMessageId !== undefined ? !draftData : !keptEdits) return;
+		if (!keptEdits && (outboxMessageId === undefined || !draftData)) return;
+		if (outboxMessageId !== undefined && !draftData && !draftIsGone) return;
 		// Kept edits were never acknowledged, so they win over the stored draft,
 		// and the next autosave writes them.
 		const draft = { toAddresses: [], ...draftData, ...keptEdits };
@@ -721,7 +722,7 @@ export const ComposeForm = ({
 		if (draftData) setSelectedAccountId(draftData.accountId);
 		setDraftLoaded(true);
 		captureLoadedPayloadRef.current = !keptEdits;
-	}, [draftData, draftLoaded, draftPartitionKey, outboxMessageId]);
+	}, [draftData, draftIsGone, draftLoaded, draftPartitionKey, outboxMessageId]);
 
 	useEffect(() => {
 		if (!sourceMessage) return;
@@ -852,6 +853,24 @@ export const ComposeForm = ({
 			outboxMessageId,
 			onDraftCreated: adoptCreatedDraft,
 		});
+
+	// The draft id is a path segment, so Back after a send — or a restored tab —
+	// reopens the composer on a row the send already filed and deleted. There is
+	// no document left to reopen and nothing failed, so the surface closes the way
+	// it closes on Send. Text that was typed here has nowhere else to be, so then
+	// it stays open and says so. Only the 404 is read this way; a lapsed session
+	// still escalates.
+	const hasTyped = saveState.status !== "idle";
+	useEffect(() => {
+		if (!isNotFound(draftError)) return;
+		if (draftPartitionKey === undefined && hasUnsavedEdits(outboxMessageId))
+			return;
+		if (hasTyped || takeUnsavedEdits(draftPartitionKey, outboxMessageId)) {
+			setGoneDraftId(outboxMessageId);
+			return;
+		}
+		onClose();
+	}, [draftError, draftPartitionKey, hasTyped, onClose, outboxMessageId]);
 
 	const draftPayload = useCallback(
 		(
@@ -1001,12 +1020,16 @@ export const ComposeForm = ({
 
 	useEffect(() => {
 		if (!saveError) return;
+		if (outboxMessageId && isNotFound(saveError)) {
+			setGoneDraftId(outboxMessageId);
+			return;
+		}
 		pushError({
 			title: "Couldn't save draft",
 			detail: formatErrorDetail(saveError) ?? "Saving the draft failed.",
 			error: saveError,
 		});
-	}, [saveError, pushError]);
+	}, [saveError, pushError, outboxMessageId]);
 
 	const sendMutation = useMutation({
 		...outboxDetailOperationsSendOutboxMessageMutation(),
@@ -1072,6 +1095,7 @@ export const ComposeForm = ({
 	const readinessFor = useCallback(
 		(toCount: number, unparsed: UnparsedField | undefined): SendReadiness => {
 			if (isSending) return { status: "sending" };
+			if (draftIsGone) return { status: "blocked", reason: DRAFT_GONE_MESSAGE };
 			if (!selectedAccountId) {
 				return { status: "blocked", reason: "Choose an account to send from." };
 			}
@@ -1107,6 +1131,7 @@ export const ComposeForm = ({
 		},
 		[
 			isSending,
+			draftIsGone,
 			selectedAccountId,
 			selectedAccountMailOffReason,
 			selectedAccountMissingSmtp,
@@ -1223,6 +1248,10 @@ export const ComposeForm = ({
 				const flushed = await saveImmediately(payload);
 
 				if (flushed.outcome === "failed") {
+					if (outboxMessageId && isNotFound(flushed.error)) {
+						setGoneDraftId(outboxMessageId);
+						return;
+					}
 					pushError({
 						title: "Couldn't send message",
 						detail:
@@ -1240,6 +1269,10 @@ export const ComposeForm = ({
 						path: { outboxMessageId: messageId },
 					})
 					.catch((error: unknown) => {
+						if (isNotFound(error)) {
+							setGoneDraftId(messageId);
+							return null;
+						}
 						const reason = mailSyncOffReason(error);
 						if (reason) setMailOffRefusal({ accountId, reason });
 						pushError({
@@ -1277,13 +1310,14 @@ export const ComposeForm = ({
 
 	const handleDiscard = useCallback(() => {
 		stopAutoSave(outboxMessageId);
-		if (outboxMessageId) {
+		dropUnsavedEdits(outboxMessageId);
+		if (outboxMessageId && !draftIsGone) {
 			deleteMutation.mutate({
 				path: { outboxMessageId },
 			});
 		}
 		onClose();
-	}, [stopAutoSave, outboxMessageId, deleteMutation, onClose]);
+	}, [stopAutoSave, outboxMessageId, draftIsGone, deleteMutation, onClose]);
 
 	// The refusal is announced first and moved to second. Focus alone carried
 	// nothing to a screen reader — the banner above was already on screen, so
@@ -1362,6 +1396,15 @@ export const ComposeForm = ({
 			}}
 			banner={
 				<>
+					{draftIsGone ? (
+						<Alert
+							data-testid="compose-draft-gone"
+							className="mx-2 my-2 w-auto *:[svg]:text-warning"
+						>
+							<TriangleAlert aria-hidden="true" />
+							<AlertDescription>{DRAFT_GONE_MESSAGE}</AlertDescription>
+						</Alert>
+					) : null}
 					{selectedAccount && selectedAccountMissingSmtp ? (
 						<ComposeSmtpAlert
 							onConfigure={() => configureSmtp(selectedAccount.accountId)}
