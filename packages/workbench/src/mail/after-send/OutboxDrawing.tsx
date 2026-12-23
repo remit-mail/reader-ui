@@ -1,44 +1,25 @@
 import {
-	AppShell,
-	AppSidebar,
 	Badge,
 	type BadgeProps,
 	Button,
 	ConfirmPrompt,
 	cn,
 	DESKTOP_MEDIA_QUERY,
-	Empty,
-	EmptyHeader,
-	EmptyMedia,
-	EmptyTitle,
 	MessageBodyView,
-	type NavAccount,
-	NavSidebar,
-	PhoneBar,
-	PhoneDrawer,
-	RowActions,
-	SearchBar,
-	SidebarItem,
-	ThreeColumn,
 	useMatchMedia,
 } from "@remit/ui";
 import {
 	ArrowLeft,
-	CalendarDays,
 	CircleAlert,
 	CircleCheckBig,
-	Folder,
-	MailOpen,
 	Pencil,
 	RotateCcw,
-	Search,
-	Settings,
-	SquarePen,
 	Trash,
 	TriangleAlert,
 } from "@remit/ui/icons";
 import { useState } from "react";
 import { type Mail, recipientsOf, type WordId, wordIdOf } from "./mails";
+import { Shell } from "./Shell";
 
 interface Word {
 	label: string;
@@ -47,10 +28,11 @@ interface Word {
 	row?: string;
 	/** It counts in the number beside Outbox. */
 	toCheck?: boolean;
+	/** The row says why. Every opened mail does. */
+	rowReason?: boolean;
 	sendAgain?: boolean;
 	edit?: boolean;
-	/** The question before Delete. Without one there is no Delete. */
-	deleteQuestion?: string;
+	remove?: boolean;
 }
 
 /** The words a mail gets after Send, and what a person can do with each. */
@@ -62,9 +44,10 @@ const WORDS: Record<WordId, Word> = {
 		badge: "destructive-light",
 		row: "tint [--c:var(--fabric-bad)]",
 		toCheck: true,
+		rowReason: true,
 		sendAgain: true,
 		edit: true,
-		deleteQuestion: "Delete this message?",
+		remove: true,
 	},
 	mayHaveBeenSent: {
 		label: "May have been sent",
@@ -73,39 +56,23 @@ const WORDS: Record<WordId, Word> = {
 		row: "bg-warning/10",
 		toCheck: true,
 		edit: true,
-		deleteQuestion: "Delete the only copy?",
+		remove: true,
 	},
 	sentNotFiled: {
 		label: "Sent, not filed",
-		icon: TriangleAlert,
-		badge: "warning-light",
-		row: "bg-warning/10",
-		deleteQuestion: "Delete the only copy?",
+		icon: CircleCheckBig,
+		badge: "success-light",
+		remove: true,
 	},
 };
 
 const wordOf = (mail: Mail): Word => WORDS[wordIdOf(mail)];
 
-const noop = () => undefined;
+const PHONE_BUTTON = "h-11 desktop:h-8";
 
-const NAV_FOLDERS: NavAccount["mailboxes"] = [
-	{ id: "inbox-folder", name: "Inbox", role: "inbox" },
-	{ id: "drafts", name: "Drafts", role: "drafts" },
-	{ id: "sent", name: "Sent", role: "sent" },
-	{ id: "archive", name: "Archive", role: "archive" },
-	{ id: "junk", name: "Spam", role: "junk" },
-	{ id: "trash", name: "Trash", role: "trash" },
-];
-
-const navAccounts = (toCheck: number): NavAccount[] =>
-	["alice@example.com", "alice.tan@acme.example"].map((email) => ({
-		id: email,
-		label: email,
-		email,
-		hierarchyDelimiter: "/",
-		mailboxes: NAV_FOLDERS,
-		outboxPending: toCheck,
-	}));
+/** The number beside Outbox. */
+export const toCheckOf = (mails: Mail[]): number =>
+	mails.filter((mail) => wordOf(mail).toCheck).length;
 
 function WordBadge({ mail }: { mail: Mail }) {
 	const { icon: Icon, badge, label } = wordOf(mail);
@@ -117,93 +84,80 @@ function WordBadge({ mail }: { mail: Mail }) {
 	);
 }
 
-interface MailActions {
-	onSendAgain: (mail: Mail) => void;
-	onDelete: (mail: Mail) => void;
-}
-
-/** A row has buttons on a desktop only. On a phone a tap opens the mail. */
+/** A row has no buttons. A press opens the mail. */
 function Row({
 	mail,
 	selected,
-	hasButtons,
 	onOpen,
-	onSendAgain,
-	onDelete,
-}: MailActions & {
+}: {
 	mail: Mail;
 	selected: boolean;
-	hasButtons: boolean;
 	onOpen: () => void;
 }) {
-	const { row, sendAgain, edit, deleteQuestion } = wordOf(mail);
+	const { row, rowReason } = wordOf(mail);
 	return (
-		<div
+		<button
+			type="button"
 			className={cn(
-				"flex items-start gap-3 border-b border-border px-4 py-3 hover:bg-muted",
+				"block w-full border-b border-border px-4 py-3 text-left hover:bg-muted",
 				selected ? "tint [--c:var(--fabric-accent)]" : row,
 			)}
+			onClick={onOpen}
 		>
-			<button
-				type="button"
-				className="min-w-0 flex-1 text-left"
-				onClick={onOpen}
-			>
-				<span className="flex items-center justify-between gap-2">
-					<span className="truncate text-dense font-medium">
-						{recipientsOf(mail)}
+			<span className="flex items-center justify-between gap-2">
+				<span className="truncate text-dense font-medium">
+					{recipientsOf(mail)}
+				</span>
+				<span className="shrink-0 text-xs text-muted-foreground">
+					{new Date(mail.updatedAt).toLocaleTimeString(undefined, {
+						hour: "numeric",
+						minute: "2-digit",
+					})}
+				</span>
+			</span>
+			<span className="block truncate text-dense">
+				{mail.subject || "No subject"}
+			</span>
+			<span className="mt-1 flex items-center gap-2">
+				<WordBadge mail={mail} />
+				{rowReason && (
+					<span className="truncate text-xs text-muted-foreground">
+						{mail.lastError}
 					</span>
-					<span className="shrink-0 text-xs text-muted-foreground">
-						{new Date(mail.updatedAt).toLocaleTimeString(undefined, {
-							hour: "numeric",
-							minute: "2-digit",
-						})}
-					</span>
+				)}
+			</span>
+		</button>
+	);
+}
+
+/** With two or more mails that weren't sent, one button sends them all again. */
+function ListHeader({
+	mails,
+	onSendAgain,
+}: {
+	mails: Mail[];
+	onSendAgain: (again: Mail[]) => void;
+}) {
+	const notSent = mails.filter((mail) => wordOf(mail).sendAgain);
+	const count = "text-xs text-faint";
+	return (
+		<div className="flex min-h-10 shrink-0 items-center gap-3 px-4">
+			<h1 className="flex-1 text-sm font-label">Outbox</h1>
+			{notSent.length > 1 ? (
+				<>
+					<span className={count}>{notSent.length} not sent</span>
+					<Button
+						className={cn(PHONE_BUTTON, "my-1")}
+						onClick={() => onSendAgain(notSent)}
+					>
+						<RotateCcw />
+						Send again
+					</Button>
+				</>
+			) : (
+				<span className={count}>
+					{mails.length} {mails.length === 1 ? "message" : "messages"}
 				</span>
-				<span className="block truncate text-dense">
-					{mail.subject || "No subject"}
-				</span>
-				<span className="mt-1 flex items-center gap-2">
-					<WordBadge mail={mail} />
-					{mail.lastError && (
-						<span className="truncate text-xs text-muted-foreground">
-							— {mail.lastError}
-						</span>
-					)}
-				</span>
-			</button>
-			{hasButtons && deleteQuestion && (
-				<RowActions
-					className="shrink-0 gap-0"
-					actions={[
-						...(sendAgain
-							? [
-									{
-										label: "Send again",
-										iconOnly: true,
-										icon: <RotateCcw />,
-										onClick: () => onSendAgain(mail),
-									},
-								]
-							: []),
-						...(edit
-							? [
-									{
-										label: "Edit as draft",
-										iconOnly: true,
-										icon: <Pencil />,
-										onClick: noop,
-									},
-								]
-							: []),
-					]}
-					destructive={{
-						label: "Delete",
-						iconOnly: true,
-						icon: <Trash />,
-						onClick: () => onDelete(mail),
-					}}
-				/>
 			)}
 		</div>
 	);
@@ -214,9 +168,13 @@ function OpenedMail({
 	onBack,
 	onSendAgain,
 	onDelete,
-}: MailActions & { mail: Mail; onBack?: () => void }) {
-	const { sendAgain, edit, deleteQuestion } = wordOf(mail);
-	const button = "h-11 desktop:h-8";
+}: {
+	mail: Mail;
+	onBack?: () => void;
+	onSendAgain: () => void;
+	onDelete: () => void;
+}) {
+	const { sendAgain, edit, remove } = wordOf(mail);
 	return (
 		<div className="h-full overflow-y-auto pb-[var(--app-tab-bar,0px)]">
 			<div className="border-b border-border p-4">
@@ -260,24 +218,24 @@ function OpenedMail({
 						<p className="max-w-prose text-dense">{mail.lastError}</p>
 					)}
 				</div>
-				{deleteQuestion && (
+				{remove && (
 					<div className="mt-3 flex flex-wrap gap-2">
 						{sendAgain && (
-							<Button className={button} onClick={() => onSendAgain(mail)}>
+							<Button className={PHONE_BUTTON} onClick={onSendAgain}>
 								<RotateCcw />
 								Send again
 							</Button>
 						)}
 						{edit && (
-							<Button variant="secondary" className={button}>
+							<Button variant="secondary" className={PHONE_BUTTON}>
 								<Pencil />
 								Edit as draft
 							</Button>
 						)}
 						<Button
 							variant="destructive"
-							className={button}
-							onClick={() => onDelete(mail)}
+							className={PHONE_BUTTON}
+							onClick={onDelete}
 						>
 							<Trash />
 							Delete
@@ -300,172 +258,65 @@ export interface OutboxDrawingProps {
 	foldersOpen?: boolean;
 }
 
-/** The Outbox after Send, on the shell the app has. Edit as draft does nothing here. */
+/** The Outbox after Send. Edit as draft does nothing here. */
 export function OutboxDrawing({
 	mails: initialMails,
 	openId: initialOpenId,
-	foldersOpen = false,
+	foldersOpen,
 }: OutboxDrawingProps) {
 	const isDesktop = useMatchMedia(DESKTOP_MEDIA_QUERY);
 	const [mails, setMails] = useState(initialMails);
 	const [openId, setOpenId] = useState(initialOpenId);
 	const [deleting, setDeleting] = useState<Mail>();
-	const [drawerOpen, setDrawerOpen] = useState(foldersOpen);
 	const opened = mails.find(
 		({ outboxMessageId }) => outboxMessageId === openId,
 	);
-
-	const nav = {
-		accounts: navAccounts(mails.filter((mail) => wordOf(mail).toCheck).length),
-		labels: [],
-		inboxUnseen: 5,
-		selectedNavId: "outbox",
-	};
-	const actions: MailActions = {
-		onSendAgain: (again) =>
-			setMails((current) =>
-				current.map((mail) =>
-					mail === again
-						? { ...mail, status: "queued", lastError: undefined }
-						: mail,
-				),
+	const close = () => setOpenId(undefined);
+	const sendAgain = (again: Mail[]) =>
+		setMails((current) =>
+			current.map((mail) =>
+				again.includes(mail)
+					? { ...mail, status: "queued", lastError: undefined }
+					: mail,
 			),
-		onDelete: setDeleting,
-	};
-
-	const list = (
-		<div className="flex h-full flex-col">
-			<div className="flex h-10 shrink-0 items-center gap-2 px-4">
-				<h1 className="flex-1 text-sm font-label">Outbox</h1>
-				<span className="text-xs text-faint">
-					{mails.length} {mails.length === 1 ? "message" : "messages"}
-				</span>
-			</div>
-			<div className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)]">
-				{mails.map((mail) => (
-					<Row
-						key={mail.outboxMessageId}
-						mail={mail}
-						selected={mail === opened}
-						hasButtons={isDesktop}
-						onOpen={() => setOpenId(mail.outboxMessageId)}
-						{...actions}
-					/>
-				))}
-			</div>
-		</div>
-	);
+		);
 
 	return (
-		<div className="h-dvh">
-			<AppShell
-				sidebar={
-					isDesktop && (
-						<AppSidebar
-							items={[
-								{ id: "mail", label: "Mail", href: "#mail" },
-								{ id: "calendar", label: "Calendar", href: "#calendar" },
-							]}
-							active="mail"
-							onNavigate={noop}
-							places={<NavSidebar {...nav} />}
-							footer={
-								<SidebarItem
-									icon={<Settings aria-hidden="true" />}
-									label="Settings"
-									render={<button type="button" />}
+		<>
+			<Shell
+				place="outbox"
+				toCheck={toCheckOf(mails)}
+				onOpenOutbox={close}
+				foldersOpen={foldersOpen}
+				list={
+					<div className="flex h-full flex-col">
+						<ListHeader mails={mails} onSendAgain={sendAgain} />
+						<div className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)]">
+							{mails.map((mail) => (
+								<Row
+									key={mail.outboxMessageId}
+									mail={mail}
+									selected={mail === opened}
+									onOpen={() => setOpenId(mail.outboxMessageId)}
 								/>
-							}
-						/>
-					)
-				}
-				topBar={
-					isDesktop && (
-						<>
-							<SearchBar
-								value=""
-								onChange={noop}
-								onClear={noop}
-								placeholder="Search mail"
-								className="max-w-md flex-1"
-							/>
-							<Button className="ml-auto">
-								<SquarePen />
-								Compose
-							</Button>
-						</>
-					)
-				}
-				tabBar={
-					!isDesktop && (
-						<PhoneBar
-							label="Main"
-							tabs={[
-								{ label: "Mail", icon: Folder, current: true, opens: true },
-								{ label: "Calendar", icon: CalendarDays, onClick: noop },
-								{ label: "Search", icon: Search, onClick: noop },
-							]}
-							action={{ label: "New message", icon: SquarePen, onClick: noop }}
-							drawer={{
-								title: "Folders",
-								open: drawerOpen,
-								onOpenChange: setDrawerOpen,
-								children: (
-									<PhoneDrawer
-										{...nav}
-										onSelectNav={() => setDrawerOpen(false)}
-									/>
-								),
-							}}
-						/>
-					)
-				}
-			>
-				{isDesktop ? (
-					<ThreeColumn
-						listTitle="Messages"
-						name="after-send-list"
-						defaultListWidth={384}
-						minListWidth={280}
-						list={list}
-						item={
-							opened ? (
-								<OpenedMail mail={opened} {...actions} />
-							) : (
-								<Empty className="h-full">
-									<EmptyHeader>
-										<EmptyMedia variant="icon">
-											<MailOpen />
-										</EmptyMedia>
-										<EmptyTitle>Select a message to read</EmptyTitle>
-									</EmptyHeader>
-								</Empty>
-							)
-						}
-						empty={null}
-					/>
-				) : (
-					<div
-						className={cn(
-							"safe-area-frame h-full overflow-hidden pb-0",
-							opened ? "bg-card" : "bg-background",
-						)}
-					>
-						{opened ? (
-							<OpenedMail
-								mail={opened}
-								onBack={() => setOpenId(undefined)}
-								{...actions}
-							/>
-						) : (
-							list
-						)}
+							))}
+						</div>
 					</div>
-				)}
-			</AppShell>
+				}
+				item={
+					opened && (
+						<OpenedMail
+							mail={opened}
+							onBack={isDesktop ? undefined : close}
+							onSendAgain={() => sendAgain([opened])}
+							onDelete={() => setDeleting(opened)}
+						/>
+					)
+				}
+			/>
 			<ConfirmPrompt
 				isOpen={deleting !== undefined}
-				title={(deleting && wordOf(deleting).deleteQuestion) ?? ""}
+				title="Delete the only copy?"
 				confirmLabel="Delete"
 				destructive
 				onCancel={() => setDeleting(undefined)}
@@ -474,6 +325,6 @@ export function OutboxDrawing({
 					setDeleting(undefined);
 				}}
 			/>
-		</div>
+		</>
 	);
 }

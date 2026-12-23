@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 import {
+	invitations,
 	mayHaveBeenSent,
 	notSent,
 	oneOfEach,
@@ -23,14 +24,10 @@ type Story = StoryObj<typeof meta>;
 
 const page = () => within(document.body);
 
-const pressDelete = async () => {
-	const buttons = await page().findAllByRole("button", { name: "Delete" });
-	const last = buttons.at(-1);
-	if (!last) throw new Error("no Delete on the opened mail");
-	await userEvent.click(last);
-};
-
 export const List: Story = {};
+
+/** One press sends them all again. */
+export const SevenNotSent: Story = { args: { mails: invitations(notSent, 7) } };
 
 export const Sent: Story = { args: { openId: sent.outboxMessageId } };
 
@@ -45,19 +42,11 @@ export const SentNotFiled: Story = {
 };
 
 export const DeleteAsks: Story = {
-	args: { openId: notSent.outboxMessageId },
-	play: async () => {
-		await pressDelete();
-		await expect(
-			await page().findByRole("dialog", { name: "Delete this message?" }),
-		).toBeVisible();
-	},
-};
-
-export const DeleteAsksForTheOnlyCopy: Story = {
 	args: { openId: mayHaveBeenSent.outboxMessageId },
 	play: async () => {
-		await pressDelete();
+		await userEvent.click(
+			await page().findByRole("button", { name: "Delete" }),
+		);
 		await expect(
 			await page().findByRole("dialog", { name: "Delete the only copy?" }),
 		).toBeVisible();
@@ -68,9 +57,4 @@ export const DeleteAsksForTheOnlyCopy: Story = {
 export const PhoneFolders: Story = {
 	args: { foldersOpen: true },
 	globals: { viewport: { value: "mobile", isRotated: false } },
-	play: async () => {
-		const outbox = await page().findByRole("button", { name: /^Outbox, 2/ });
-		outbox.scrollIntoView({ block: "center" });
-		await expect(outbox).toBeVisible();
-	},
 };

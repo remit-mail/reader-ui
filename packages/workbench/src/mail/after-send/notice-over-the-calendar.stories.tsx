@@ -1,8 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import {
-	calendarStoryData,
-	STORY_WEEK,
-} from "@/mocks/story-frame/calendar-story-fixtures";
+import { calendarStoryData } from "@/mocks/story-frame/calendar-story-fixtures";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
 import { mailWorld } from "@/mocks/story-frame/mail-world";
 import { invitations, type Mail, mayHaveBeenSent, notSent } from "./mails";
@@ -23,7 +20,7 @@ const meta = {
 	title: "Playground/Proposed/After Send/Notice over the calendar",
 	tags: ["proposed"],
 	component: NoticeDrawing,
-	args: { url: STORY_WEEK, mails: [] },
+	args: { over: "calendar", mails: [] },
 	parameters: { layout: "fullscreen" },
 } satisfies Meta<typeof NoticeDrawing>;
 export default meta;

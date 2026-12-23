@@ -1,7 +1,6 @@
 import type { PageBannerEntry } from "@remit/ui";
 import {
 	MINUTE,
-	NOW,
 	outboxMessage,
 	PERSONAL,
 } from "@/mocks/story-frame/mail-world";
@@ -10,8 +9,7 @@ export type Mail = ReturnType<typeof outboxMessage>;
 
 const mail = (
 	seed: Omit<Parameters<typeof outboxMessage>[0], "accountId">,
-	sentAt?: number,
-): Mail => ({ ...outboxMessage({ ...seed, accountId: PERSONAL }), sentAt });
+): Mail => outboxMessage({ ...seed, accountId: PERSONAL });
 
 export type WordId = "sent" | "notSent" | "mayHaveBeenSent" | "sentNotFiled";
 
@@ -22,12 +20,13 @@ export const wordIdOf = ({ status, sentAt }: Mail): WordId => {
 	return sentAt ? "sentNotFiled" : "mayHaveBeenSent";
 };
 
-const TIMED_OUT = "SMTP connection timed out";
-// These two are what remit's workers write, word for word.
+// The reasons as the server is going to write them (task 12 of the issue).
+const UNREACHABLE =
+	"Remit couldn't connect to the mail server. Send this message again later.";
 const STOPPED =
 	"Sending stopped before the result was stored, so this message may already have been delivered. Check with the recipient before sending it again.";
 const NOT_FILED =
-	"Sent, but not filed: this account has no folder appointed to the Sent role and none that a Sent folder could be recognised by. Appoint one in the account's folder settings and later messages will be filed there.";
+	"This message was sent, but remit found no Sent folder in this account for the copy. Choose one in Settings for your next messages.";
 
 export const sent = mail({
 	id: "planning",
@@ -45,7 +44,7 @@ export const notSent = mail({
 	body: "Hi Jonas,\n\nHere are the notes from this morning. The header stays as it is, and we look at the search again next week.\n\nAlice",
 	status: "failed",
 	ago: 58 * MINUTE,
-	lastError: TIMED_OUT,
+	lastError: UNREACHABLE,
 });
 
 export const mayHaveBeenSent = {
@@ -61,18 +60,16 @@ export const mayHaveBeenSent = {
 	ccAddresses: ["mira@example.org"],
 };
 
-export const sentNotFiled = mail(
-	{
-		id: "minutes",
-		to: "ken@example.org",
-		subject: "Minutes",
-		body: "Hi Ken,\n\nThe minutes of Tuesday, as promised.\n\nAlice",
-		status: "unfiled",
-		ago: 89 * MINUTE,
-		lastError: NOT_FILED,
-	},
-	NOW - 89 * MINUTE,
-);
+export const sentNotFiled = mail({
+	id: "minutes",
+	to: "ken@example.org",
+	subject: "Minutes",
+	body: "Hi Ken,\n\nThe minutes of Tuesday, as promised.\n\nAlice",
+	status: "unfiled",
+	ago: 89 * MINUTE,
+	sentAgo: 89 * MINUTE,
+	lastError: NOT_FILED,
+});
 
 export const oneOfEach = [sent, notSent, mayHaveBeenSent, sentNotFiled];
 
@@ -115,8 +112,13 @@ export const invitations = (outcome: Mail, guests: number): Mail[] =>
 		textBody: "Team lunch\nWednesday 10 June 2026, 12:30\nThe canteen",
 	}));
 
-export const recipientsOf = ({ toAddresses }: Mail): string => {
-	const [first = "No recipients", ...others] = toAddresses ?? [];
+/** The first address, and how many more people may have the mail. */
+export const recipientsOf = (mail: Mail): string => {
+	const [first = "No recipients", ...others] = [
+		...(mail.toAddresses ?? []),
+		...(mail.ccAddresses ?? []),
+		...(mail.bccAddresses ?? []),
+	];
 	return others.length > 0 ? `${first} +${others.length}` : first;
 };
 
@@ -130,42 +132,43 @@ const addressesOf = (mails: Mail[]): string => {
 	]);
 };
 
-const oneMail = (mail: Mail): string =>
-	`"${mail.subject || "No subject"}" to ${recipientsOf(mail)}. ${mail.lastError}`;
-
-/** At most one notice of each kind. */
-export const noticesOf = (mails: Mail[]): PageBannerEntry[] => {
-	const failed = mails.filter((mail) => wordIdOf(mail) === "notSent");
-	const unknown = mails.filter((mail) => wordIdOf(mail) === "mayHaveBeenSent");
-	const notices: PageBannerEntry[] = [];
-	if (failed.length > 0)
-		notices.push({
-			id: "not-sent",
-			severity: "error",
-			title:
-				failed.length === 1
-					? "Message not sent"
-					: `${failed.length} messages not sent`,
-			detail:
-				failed.length === 1
-					? failed.map(oneMail).join()
-					: `To ${addressesOf(failed)}. The Outbox says why.`,
-			retryLabel: failed.length === 1 ? "Open message" : "Open Outbox",
-			reportHref: "https://github.com/remit-mail/reader/issues/new",
-		});
-	if (unknown.length > 0)
-		notices.push({
-			id: "may-have-been-sent",
-			severity: "warning",
-			title:
-				unknown.length === 1
-					? "Message may have been sent"
-					: `${unknown.length} messages may have been sent`,
-			detail:
-				unknown.length === 1
-					? unknown.map(oneMail).join()
-					: `To ${addressesOf(unknown)}. Check with them before you send again.`,
-			retryLabel: unknown.length === 1 ? "Open message" : "Open Outbox",
-		});
-	return notices;
+const notice = (
+	mails: Mail[],
+	kind: Pick<PageBannerEntry, "id" | "severity">,
+	one: string,
+	several: string,
+): PageBannerEntry[] => {
+	const [first] = mails;
+	if (!first) return [];
+	return [
+		mails.length === 1
+			? {
+					...kind,
+					title: one,
+					detail: `"${first.subject || "No subject"}" to ${recipientsOf(first)}`,
+					retryLabel: "Open message",
+				}
+			: {
+					...kind,
+					title: `${mails.length} ${several}`,
+					detail: `To ${addressesOf(mails)}`,
+					retryLabel: "Open Outbox",
+				},
+	];
 };
+
+/** What happened and to which mail. At most one notice of each kind. */
+export const noticesOf = (mails: Mail[]): PageBannerEntry[] => [
+	...notice(
+		mails.filter((mail) => wordIdOf(mail) === "notSent"),
+		{ id: "not-sent", severity: "error" },
+		"Message not sent",
+		"messages not sent",
+	),
+	...notice(
+		mails.filter((mail) => wordIdOf(mail) === "mayHaveBeenSent"),
+		{ id: "may-have-been-sent", severity: "warning" },
+		"Message may have been sent",
+		"messages may have been sent",
+	),
+];
