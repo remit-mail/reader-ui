@@ -137,7 +137,7 @@ const openControls = (dom: DomHarness): string[] =>
 		.queryAll<HTMLButtonElement>("button")
 		.filter((button) => !button.disabled)
 		.map((button) => (button.textContent ?? "").trim())
-		.filter((label) => /Exit|File|another file|Import|Retry/.test(label));
+		.filter((label) => /Exit|File|another file|Import|Try the import/.test(label));
 
 describe("ConfigImportWizard — a file that cannot be sent", () => {
 	it("keeps the check disabled and says why, for a file that is not JSON", async () => {
@@ -208,8 +208,8 @@ describe("ConfigImportWizard — retrying an import that stopped part-way", () =
 		dom.click(checkButton(dom));
 		await dom.waitFor(() => /Import 1 changes/.test(dom.text()));
 		dom.click(dom.byText("button", "Import 1 changes"));
-		await dom.waitFor(() => /Retry the rest/.test(dom.text()));
-		dom.click(dom.byText("button", "Retry the rest"));
+		await dom.waitFor(() => /Try the import again/.test(dom.text()));
+		dom.click(dom.byText("button", "Try the import again"));
 		await dom.waitFor(() => /Importing…/.test(dom.text()));
 		return { dom, answer: answered.resolve };
 	};
@@ -248,7 +248,7 @@ describe("ConfigImportWizard — retrying an import that stopped part-way", () =
 		dom.click(checkButton(dom));
 		await dom.waitFor(() => /Import 1 changes/.test(dom.text()));
 		dom.click(dom.byText("button", "Import 1 changes"));
-		await dom.waitFor(() => openControls(dom).includes("Retry the rest"));
+		await dom.waitFor(() => openControls(dom).includes("Try the import again"));
 		dom.click(dom.byText("button", "Choose another file"));
 
 		await pickFile(dom, "second.json", CONFIG);
@@ -263,7 +263,7 @@ describe("ConfigImportWizard — retrying an import that stopped part-way", () =
 		assert.deepEqual(openControls(dom), []);
 
 		answer();
-		await dom.waitFor(() => /Retry the rest/.test(dom.text()));
+		await dom.waitFor(() => /Try the import again/.test(dom.text()));
 		assert.ok(openControls(dom).includes("Exit"));
 		assert.ok(openControls(dom).includes("Choose another file"));
 	});

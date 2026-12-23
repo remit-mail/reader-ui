@@ -274,7 +274,8 @@ export function CalendarQuickCreate({
 				onTaskChange={setTaskFields}
 				calendars={calendars}
 				taskLists={taskLists}
-				guestSuggestions={guestSuggestions}
+				guestSuggestions={guestSuggestions.suggestions}
+				guestSuggestionsPending={guestSuggestions.pending}
 				onGuestQuery={setGuestQuery}
 				onChange={(fields) => dispatch({ type: "change", draft: fields })}
 				onSave={save}

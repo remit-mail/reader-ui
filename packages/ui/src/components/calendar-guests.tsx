@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { Check, CircleQuestionMark, Clock3, Crown, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { type GuestEntry, parseGuest, withGuest } from "../lib/guest-list.js";
@@ -29,6 +29,8 @@ export interface CalendarGuestsFieldProps {
 	onChange: (value: GuestEntry[]) => void;
 	/** Contacts matching what is being typed. */
 	suggestions: readonly GuestSuggestion[];
+	/** The contacts for what is being typed are still on their way. */
+	pending?: boolean;
 	/** What is being typed, so the caller can look contacts up. */
 	onQuery: (query: string) => void;
 	touch?: boolean;
@@ -46,13 +48,12 @@ export function CalendarGuestsField({
 	value,
 	onChange,
 	suggestions,
+	pending,
 	onQuery,
 	touch = false,
 }: CalendarGuestsFieldProps) {
 	const noteId = useId();
 	const [draft, setDraft] = useState("");
-	/** The arrow keys asked for a suggestion since the last letter. */
-	const reached = useRef(false);
 	const guests = value;
 	const invalid = guests.find((guest) => !guest.valid);
 
@@ -108,7 +109,6 @@ export function CalendarGuestsField({
 			<SuggestCombobox
 				value={draft}
 				onValueChange={(text) => {
-					reached.current = false;
 					if (/[,;]$/.test(text)) {
 						commit(text.slice(0, -1));
 						return;
@@ -120,35 +120,29 @@ export function CalendarGuestsField({
 					value: email,
 					...(name === "" ? {} : { label: name, hint: email }),
 				}))}
+				pending={pending}
 				onPick={(suggestion) => commit(suggestion.value)}
 				label="Guest suggestions"
+				isComplete={(text) => parseGuest(text).valid}
+				onEnter={(event) => {
+					if (draft.trim() === "") return;
+					event.preventDefault();
+					commit(draft);
+				}}
 			>
-				<ComboboxInput
-					aria-label="Guests"
-					aria-describedby={invalid ? noteId : undefined}
-					aria-invalid={invalid ? true : undefined}
-					placeholder="Add guests"
-					autoComplete="off"
-					showTrigger={false}
-					onKeyDown={(event) => {
-						if (event.key === "ArrowDown" || event.key === "ArrowUp")
-							reached.current = true;
-						if (event.key !== "Enter" || draft.trim() === "") return;
-						// The list takes Enter for the suggestion it highlights.
-						if (event.currentTarget.hasAttribute("aria-activedescendant"))
-							return;
-						event.preventDefault();
-						// The list was not there yet, or was looking up newer matches.
-						// The text waits for it, rather than becoming a wrong guest.
-						if (reached.current && !parseGuest(draft).valid) {
-							event.preventBaseUIHandler();
-							return;
-						}
-						commit(draft);
-					}}
-					onBlur={() => commit(draft)}
-					className={touch ? "h-11" : ""}
-				/>
+				{(onKeyDown) => (
+					<ComboboxInput
+						aria-label="Guests"
+						aria-describedby={invalid ? noteId : undefined}
+						aria-invalid={invalid ? true : undefined}
+						placeholder="Add guests"
+						autoComplete="off"
+						showTrigger={false}
+						onKeyDown={onKeyDown}
+						onBlur={() => commit(draft)}
+						className={touch ? "h-11" : ""}
+					/>
+				)}
 			</SuggestCombobox>
 			{invalid && (
 				<p id={noteId} role="status" className="text-dense text-destructive">

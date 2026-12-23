@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import { Plus, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import {
@@ -109,6 +108,8 @@ export interface ClauseEditorProps {
 	 * nothing to offer is a plain text box.
 	 */
 	suggestions?: readonly Suggestion[];
+	/** The suggestions for what is typed are still on their way. */
+	suggestionsPending?: boolean;
 	onChangeField?: (field: ClauseField) => void;
 	onChangeValue?: (value: string) => void;
 	onSubmit?: () => void;
@@ -125,14 +126,13 @@ export function ClauseEditor({
 	mode,
 	fields = clauseFieldOrder,
 	suggestions = [],
+	suggestionsPending,
 	onChangeField,
 	onChangeValue,
 	onSubmit,
 	onCancel,
 }: ClauseEditorProps) {
 	const hint = clauseFieldHint(draft.field);
-	/** The arrow keys asked for a suggestion since the last letter or Enter. */
-	const reached = useRef(false);
 	const fieldOptions = fields.map((field) => ({
 		value: field,
 		label: clauseFieldLabel(field),
@@ -158,36 +158,23 @@ export function ClauseEditor({
 				</Select>
 				<SuggestCombobox
 					value={draft.value}
-					onValueChange={(value) => {
-						reached.current = false;
-						onChangeValue?.(value);
-					}}
+					onValueChange={(value) => onChangeValue?.(value)}
 					suggestions={suggestions}
+					pending={suggestionsPending}
 					onPick={(suggestion) => onChangeValue?.(suggestion.value)}
 					label={`${clauseFieldLabel(draft.field)} suggestions`}
+					onEnter={() => onSubmit?.()}
 				>
-					<ComboboxInput
-						aria-label="Clause value"
-						placeholder="value…"
-						autoComplete="off"
-						showTrigger={false}
-						onKeyDown={(e) => {
-							if (e.key === "ArrowDown" || e.key === "ArrowUp")
-								reached.current = true;
-							if (e.key !== "Enter") return;
-							// The list takes Enter for the suggestion it highlights.
-							if (e.currentTarget.hasAttribute("aria-activedescendant")) return;
-							// The suggestion asked for has not loaded. Any text may be a
-							// value, so the next Enter takes it as typed.
-							if (reached.current) {
-								reached.current = false;
-								e.preventBaseUIHandler();
-								return;
-							}
-							onSubmit?.();
-						}}
-						className="min-w-40 flex-1"
-					/>
+					{(onKeyDown) => (
+						<ComboboxInput
+							aria-label="Clause value"
+							placeholder="value…"
+							autoComplete="off"
+							showTrigger={false}
+							onKeyDown={onKeyDown}
+							className="min-w-40 flex-1"
+						/>
+					)}
 				</SuggestCombobox>
 				<Button
 					size="sm"

@@ -75,6 +75,8 @@ export interface FilterRuleEditorProps {
 	 * text box, which is what a surface with nothing to suggest should be.
 	 */
 	clauseSuggestions?: readonly Suggestion[];
+	/** The suggestions for what is typed are still on their way. */
+	clauseSuggestionsPending?: boolean;
 	/** The inline clause form, when adding or editing a clause. */
 	clauseEdit?: ClauseEditState;
 	onStartAddClause?: () => void;
@@ -435,6 +437,7 @@ export function FilterRuleEditor({
 	clauseFields,
 	persisted = false,
 	clauseSuggestions,
+	clauseSuggestionsPending,
 	clauseEdit,
 	onStartAddClause,
 	onStartEditClause,
@@ -499,6 +502,7 @@ export function FilterRuleEditor({
 							mode={clauseEdit.mode}
 							fields={clauseFields}
 							suggestions={clauseSuggestions}
+							suggestionsPending={clauseSuggestionsPending}
 							onChangeField={onChangeDraftField}
 							onChangeValue={onChangeDraftValue}
 							onSubmit={onSubmitClause}

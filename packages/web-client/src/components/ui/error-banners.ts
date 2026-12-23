@@ -1,7 +1,8 @@
-import type {
-	PageBannerAction,
-	PageBannerEntry,
-	PageBannerSeverity,
+import {
+	PAGE_BANNER_SEVERITIES,
+	type PageBannerAction,
+	type PageBannerEntry,
+	type PageBannerSeverity,
 } from "@remit/ui";
 import { codedApiErrorBody } from "../../lib/api";
 export interface PushErrorInput {
@@ -98,7 +99,11 @@ export const appendBanner = (
 	);
 	const next = [...filtered, entry];
 	if (next.length <= MAX_BANNERS) return next;
-	return next.slice(next.length - MAX_BANNERS);
+	const lowest = [...PAGE_BANNER_SEVERITIES]
+		.reverse()
+		.find((severity) => next.some((entry) => entry.severity === severity));
+	const dropped = next.find((entry) => entry.severity === lowest);
+	return next.filter((entry) => entry !== dropped);
 };
 
 export const dismissBanner = (

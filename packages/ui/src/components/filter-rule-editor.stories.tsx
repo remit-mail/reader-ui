@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo, useState } from "react";
+import { expect, screen, userEvent, within } from "storybook/test";
 import { ClauseChip, ClauseEditor } from "./filter-clause-chip.js";
 import { FilterPreviewCount } from "./filter-preview-count.js";
 import {
@@ -46,6 +47,9 @@ const READY = (count: number, stale?: boolean): PreviewCount => ({
 	stale,
 });
 
+/** Answers the lookup that is out, in the story that holds it back. */
+let answer = () => {};
+
 /**
  * A fully wired editor so every affordance is live in the story — add, edit and
  * remove clauses, toggle the operator and scope, watch the count follow. The
@@ -60,8 +64,11 @@ function LiveEditor({
 	delimiter,
 	onCreateFolder,
 	onCreateLabel,
+	holdsLookup = false,
 }: {
 	initialRule: FilterRule;
+	/** Known senders come only when the story calls `answer`. */
+	holdsLookup?: boolean;
 	folders?: FolderTreeNode[];
 	/** The provider's hierarchy separator; `""` is a flat namespace. */
 	delimiter?: string;
@@ -79,6 +86,11 @@ function LiveEditor({
 	const [clauseEdit, setClauseEdit] = useState<ClauseEditState | undefined>(
 		initialClauseEdit,
 	);
+
+	const typed = clauseEdit?.draft.value ?? "";
+	const [answered, setAnswered] = useState("");
+	answer = () => setAnswered(typed);
+	const pending = holdsLookup && typed !== answered;
 
 	const preview = useMemo<PreviewCount>(
 		() => READY(rule.clauses.length * 23),
@@ -152,8 +164,9 @@ function LiveEditor({
 			labels={labels}
 			preview={preview}
 			clauseEdit={clauseEdit}
+			clauseSuggestionsPending={pending}
 			clauseSuggestions={
-				clauseEdit
+				clauseEdit && !pending
 					? demoClauseSuggestions(
 							clauseEdit.draft.field,
 							clauseEdit.draft.value,
@@ -212,6 +225,37 @@ export const ClauseValueSuggestions: Story = {
 };
 
 /**
+ * An arrow and Enter before the known senders are there leave the form open. The
+ * pick then fills the value, and the next Enter saves the clause.
+ */
+export const ClauseValueStillLoading: Story = {
+	tags: ["!dev"],
+	render: () => (
+		<LiveEditor
+			initialRule={{ ...demoRule, clauses: [] }}
+			initialClauseEdit={{ mode: "add", draft: { field: "From", value: "" } }}
+			holdsLookup
+		/>
+	),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const input = canvas.getByRole("combobox", { name: "Clause value" });
+		await userEvent.type(input, "github{ArrowDown}{Enter}");
+		await expect(input).toBeVisible();
+		await expect(input).toHaveValue("github");
+
+		answer();
+		await screen.findByRole("option", { name: /GitHub/ });
+		await userEvent.keyboard("{ArrowDown}{Enter}");
+		await expect(input).toHaveValue("billing@github.com");
+
+		await userEvent.keyboard("{Enter}");
+		await expect(input).not.toBeInTheDocument();
+		await expect(canvas.getByText("billing@github.com")).toBeVisible();
+	},
+};
+
+/**
  * The same field on a `Domain` clause: the addresses collapse to registrable
  * domains, so the value offered is exactly the string the matcher compares.
  */
@@ -258,6 +302,13 @@ export const SubjectClauseStaysFreeText: Story = {
 			}}
 		/>
 	),
+	play: async ({ canvasElement }) => {
+		const input = within(canvasElement).getByRole("combobox", {
+			name: "Clause value",
+		});
+		await userEvent.type(input, "s{ArrowDown}{Enter}");
+		await expect(input).not.toBeInTheDocument();
+	},
 };
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 60));

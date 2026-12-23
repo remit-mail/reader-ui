@@ -705,12 +705,7 @@ export function StepPartialImport({
 						? "It did not say how far it got, so check Settings before importing again."
 						: `${landed} of ${results.length} sections landed.`
 			}
-			actions={
-				<ApplyActions
-					label={nothingLanded ? "Try the import again" : "Retry the rest"}
-					{...apply}
-				/>
-			}
+			actions={<ApplyActions label="Try the import again" {...apply} />}
 		>
 			<div className="space-y-4">
 				<FailureAlert title={message} />

@@ -258,7 +258,9 @@ export const PhoneNewEventAtNight: Story = {
 	beforeEach: clockAt(`${STORY_DATE}T03:00:00+02:00`),
 	play: async () => {
 		const sheet = await openNewEvent();
-		const block = document.querySelector("[data-slot='event-calendar-event']");
+		const block = document.querySelector(
+			"[data-slot='event-calendar-event']:has([data-draft-block])",
+		);
 		const grid = block?.closest("[data-slot='scroll-area-viewport']");
 		if (!block || !grid) throw new Error("the new event has no block");
 		await waitFor(() => {

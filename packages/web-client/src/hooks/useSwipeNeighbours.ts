@@ -110,15 +110,17 @@ export const useSwipeNeighbours = (
 	const isOnline = useSyncExternalStore(onlineManager.subscribe, () =>
 		onlineManager.isOnline(),
 	);
+	// Offline, the page may still come from the saved mail, so it is asked for. One
+	// that fails is asked for again once the network is back.
 	const pastLast = !hasMore
 		? undefined
-		: loadMoreFailed
-			? "Couldn't load more mail"
-			: isLoadingMore || (needsPage && isOnline)
-				? "Loading more mail"
-				: needsPage
-					? "More mail loads when you're online"
-					: "Go back to the list for more mail";
+		: !needsPage && !isLoadingMore && !loadMoreFailed
+			? "Go back to the list for more mail"
+			: !isOnline
+				? "More mail loads when you're online"
+				: loadMoreFailed
+					? "Couldn't load more mail"
+					: "Loading more mail";
 
 	// Both neighbours are on their way before a finger asks for them. Fetching a
 	// mail does not mark it read.

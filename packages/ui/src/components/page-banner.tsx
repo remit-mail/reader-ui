@@ -31,7 +31,12 @@ export interface PageBannerProps {
 	onDismiss: (id: string) => void;
 }
 
-const SEVERITY_ORDER: PageBannerSeverity[] = ["error", "warning", "info"];
+/** Most urgent first. */
+export const PAGE_BANNER_SEVERITIES: readonly PageBannerSeverity[] = [
+	"error",
+	"warning",
+	"info",
+];
 
 function BannerAction({ action }: { action: PageBannerAction }) {
 	if (action.kind === "button")
@@ -63,7 +68,7 @@ function BannerAction({ action }: { action: PageBannerAction }) {
  * the negative margin tucks that padding under the banner.
  */
 export function PageBanner({ entries, onDismiss }: PageBannerProps) {
-	const [entry] = SEVERITY_ORDER.flatMap((kind) =>
+	const [entry] = PAGE_BANNER_SEVERITIES.flatMap((kind) =>
 		entries.filter(({ severity }) => severity === kind).reverse(),
 	);
 	if (!entry) return null;
