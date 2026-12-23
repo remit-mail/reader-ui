@@ -107,11 +107,8 @@ export interface MovedMessage {
 	id: string;
 	/** The folder an undo puts it back in. */
 	originalMailboxId: string;
-	/**
-	 * The folder the action put it in. An undo leaves it alone anywhere else.
-	 * Absent for a delete by an account whose Trash is not loaded.
-	 */
-	mailboxId?: string;
+	/** The folder the action put it in. An undo leaves it alone anywhere else. */
+	mailboxId: string;
 }
 
 export type MailUndo =
@@ -298,7 +295,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 			// Mail that goes back to one folder left it in one action, for one folder.
 			const groups = new Map<
 				string,
-				{ ids: string[]; expectedMailboxId?: string }
+				{ ids: string[]; expectedMailboxId: string }
 			>();
 			for (const target of inverse.targets) {
 				if ("isRead" in target && target.isRead) continue;

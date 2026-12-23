@@ -248,7 +248,10 @@ export const useDeleteMessages = ({
 				if (data.failureCount > 0) return;
 				for (const target of chunk) {
 					const trash = trashByAccount.get(target.accountId)?.mailboxId;
-					if (target.permanent || target.mailboxId === trash) continue;
+					// Without the folder the mail went to, an undo could take it out of
+					// one it was moved to later.
+					if (!trash || target.permanent || target.mailboxId === trash)
+						continue;
 					originals.push({
 						id: target.id,
 						originalMailboxId: target.mailboxId,
