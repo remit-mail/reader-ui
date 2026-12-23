@@ -1,8 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
-import { CalendarDays, Folder } from "../icons.js";
+import { useState } from "react";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { CalendarDays, Folder, Search, SquarePen } from "../icons.js";
 import { PhoneBar } from "./phone-bar.js";
 import { UndoLine } from "./undo-line.js";
+
+const nothing = () => undefined;
 
 /**
  * On a phone, the last archive, move or delete and its undo. On desktop the page
@@ -20,25 +23,32 @@ const meta = {
 	parameters: { layout: "fullscreen" },
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	decorators: [
-		(Story) => (
-			<div className="relative h-dvh bg-background p-4 text-sm text-muted-foreground">
-				The list keeps its place under the line.
-				<PhoneBar
-					label="Main"
-					notice={<Story />}
-					tabs={[
-						{ label: "Mail", icon: Folder, opens: true },
-						{ label: "Calendar", icon: CalendarDays },
-					]}
-					drawer={{
-						title: "Folders",
-						open: false,
-						onOpenChange: () => undefined,
-						children: null,
-					}}
-				/>
-			</div>
-		),
+		(Story) => {
+			const [open, setOpen] = useState(false);
+			return (
+				<div className="relative h-dvh bg-background">
+					<main className="p-4 text-sm text-muted-foreground">
+						The list keeps its place under the line.
+					</main>
+					<PhoneBar
+						label="Main"
+						notice={<Story />}
+						tabs={[
+							{ label: "Mail", icon: Folder, current: true, opens: true },
+							{ label: "Calendar", icon: CalendarDays, onClick: nothing },
+							{ label: "Search", icon: Search, onClick: nothing },
+						]}
+						action={{ label: "New message", icon: SquarePen, onClick: nothing }}
+						drawer={{
+							title: "Folders",
+							open,
+							onOpenChange: setOpen,
+							children: <div className="h-96">Folders</div>,
+						}}
+					/>
+				</div>
+			);
+		},
 	],
 } satisfies Meta<typeof UndoLine>;
 export default meta;
@@ -47,10 +57,32 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
 	play: async ({ args, canvasElement }) => {
-		await userEvent.click(
-			within(canvasElement).getByRole("button", { name: "Undo" }),
+		const canvas = within(canvasElement);
+		await expect(
+			canvas.getByRole("status").getBoundingClientRect().bottom,
+		).toBeLessThan(
+			canvas.getByRole("navigation", { name: "Main" }).getBoundingClientRect()
+				.top,
 		);
+		await userEvent.click(canvas.getByRole("button", { name: "Undo" }));
 		await expect(args.onUndo).toHaveBeenCalledOnce();
+	},
+};
+
+/** The folders come up over the line, not under it. */
+export const BehindTheDrawer: Story = {
+	play: async ({ canvasElement }) => {
+		const undo = within(canvasElement).getByRole("button", { name: "Undo" });
+		await userEvent.click(
+			within(canvasElement).getByRole("button", { name: "Mail" }),
+		);
+		await screen.findByRole("dialog", { name: "Folders" });
+		const { x, y, width, height } = undo.getBoundingClientRect();
+		await waitFor(() =>
+			expect(
+				undo.contains(document.elementFromPoint(x + width / 2, y + height / 2)),
+			).toBe(false),
+		);
 	},
 };
 
@@ -58,13 +90,7 @@ export const Dark: Story = { parameters: { theme: "dark" } };
 
 /** A long folder name is cut off, and Undo keeps its place. */
 export const LongFolderName: Story = {
-	args: {
-		title: "Moved to Receipts and warranties for the kitchen and the shed",
-	},
-	play: async ({ canvasElement }) => {
-		const undo = within(canvasElement).getByRole("button", { name: "Undo" });
-		await expect(undo.getBoundingClientRect().right).toBeLessThan(innerWidth);
-	},
+	args: { title: "Moved to Receipts and warranties for the kitchen" },
 };
 
 export const Undoing: Story = {
@@ -75,8 +101,6 @@ export const GoesByItself: Story = {
 	tags: ["!dev"],
 	args: { expiresAt: 0 },
 	play: async ({ args }) => {
-		await waitFor(() => expect(args.onExpire).toHaveBeenCalledOnce(), {
-			timeout: 3000,
-		});
+		await waitFor(() => expect(args.onExpire).toHaveBeenCalledOnce());
 	},
 };

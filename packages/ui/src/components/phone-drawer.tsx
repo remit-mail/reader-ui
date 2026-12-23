@@ -9,11 +9,6 @@ import {
 	Star,
 } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import {
-	collapseFolderTree,
-	type FolderTreeNode,
-	orderFolderNodes,
-} from "../lib/folder-tree.js";
 import { isLabelColorValue, labelDotClass } from "../lib/label-color.js";
 import type {
 	NavAccount,
@@ -23,7 +18,7 @@ import type {
 } from "./app-shell-types.js";
 import { DrawerRow } from "./drawer-row.js";
 import { FailureAlert } from "./failure-alert.js";
-import { ROLE_ORDER, roleIcon } from "./nav-sidebar.js";
+import { roleIcon, splitMailboxes } from "./nav-sidebar.js";
 
 export interface PhoneDrawerProps {
 	accounts: NavAccount[];
@@ -76,7 +71,7 @@ function MailboxRow({
 
 /** Every folder of one account, nested as on the server. Its Inbox is above. */
 function AccountFolders({ account, ...goTo }: GoTo & { account: NavAccount }) {
-	const { status = "ready", mailboxes, hierarchyDelimiter } = account;
+	const { status = "ready" } = account;
 	if (status === "loading")
 		return (
 			<p className="px-3 py-3 text-sm text-muted-foreground">
@@ -91,32 +86,15 @@ function AccountFolders({ account, ...goTo }: GoTo & { account: NavAccount }) {
 				onRetry={account.onRetry}
 			/>
 		);
-	const byId = new Map(mailboxes.map((mailbox) => [mailbox.id, mailbox]));
-	const system = mailboxes
-		.flatMap((mailbox) =>
-			mailbox.role && !isInbox(mailbox)
-				? [{ ...mailbox, role: mailbox.role }]
-				: [],
-		)
-		.sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
-	const nodes: FolderTreeNode[] = mailboxes
-		.filter((mailbox) => !mailbox.role)
-		.map(({ id, name, fullPath }) => ({
-			id,
-			label: name,
-			path: fullPath ?? name,
-		}));
-	const everyPath = new Set(nodes.map((node) => node.path));
-	const rows = collapseFolderTree(
-		orderFolderNodes(nodes, hierarchyDelimiter),
-		everyPath,
-		hierarchyDelimiter,
-	);
+	const { system, nodes, treeRows } = splitMailboxes(account);
+	const everyPath = new Set(nodes.map(({ path }) => path));
 	return (
 		<>
-			{system.map((mailbox) => (
-				<MailboxRow key={mailbox.id} mailbox={mailbox} {...goTo} />
-			))}
+			{system
+				.filter((mailbox) => !isInbox(mailbox))
+				.map((mailbox) => (
+					<MailboxRow key={mailbox.id} mailbox={mailbox} {...goTo} />
+				))}
 			{account.outboxPending !== undefined && (
 				<DrawerRow
 					icon={<Clock />}
@@ -128,19 +106,14 @@ function AccountFolders({ account, ...goTo }: GoTo & { account: NavAccount }) {
 					onClick={() => goTo.onSelectNav?.("outbox")}
 				/>
 			)}
-			{rows.map(({ folder, depth }) => {
-				const mailbox = byId.get(folder.id);
-				return (
-					mailbox && (
-						<MailboxRow
-							key={folder.id}
-							mailbox={mailbox}
-							depth={depth}
-							{...goTo}
-						/>
-					)
-				);
-			})}
+			{treeRows(everyPath).map(({ mailbox, depth }) => (
+				<MailboxRow
+					key={mailbox.id}
+					mailbox={mailbox}
+					depth={depth}
+					{...goTo}
+				/>
+			))}
 		</>
 	);
 }

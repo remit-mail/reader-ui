@@ -16,7 +16,7 @@ import type {
 } from "@remit/ui";
 import { NavSidebar, PhoneDrawer } from "@remit/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useCallback, useMemo } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCollectionUnreadCount } from "../../hooks/useCollectionThreads";
 import { useFoldersByAccount } from "../../hooks/useSidebar";
@@ -31,10 +31,12 @@ import { withoutLabelFolders } from "../../lib/label-folders";
 import { readLastAccount, writeLastAccount } from "../../lib/last-account";
 import { useMailContext } from "../../lib/mail-context";
 import { isOutboxListRow } from "../../lib/outbox-status";
+import { isPlainClick } from "../../lib/plain-click";
 import {
 	labelIdOfNavId,
 	labelNavId,
 	NavLink,
+	useLeavePanel,
 	useSelectedNavId,
 } from "../../routing";
 
@@ -134,7 +136,11 @@ function toNavLabels(labels: RemitImapSidebarLabelRow[]): NavLabel[] {
  * router anchor via the kit's `linkComponent` render-prop. Replaces the retired
  * local MailSidebar (#898). The sidebar and the phone's drawer both read it.
  */
-function useMailNav(accounts: RemitImapAccountResponse[]) {
+/** `leavePanel` closes the panel these links are in, where they are in one. */
+function useMailNav(
+	accounts: RemitImapAccountResponse[],
+	leavePanel?: () => void,
+) {
 	const queryClient = useQueryClient();
 	const selectedNavId = useSelectedNavId();
 	const { onSearchChange, onCloseSearch } = useMailContext();
@@ -224,82 +230,49 @@ function useMailNav(accounts: RemitImapAccountResponse[]) {
 		children,
 		onClick,
 	}) => {
-		if (navId === "inbox") {
+		const link = {
+			className,
+			"aria-label": ariaLabel,
+			title,
+			children,
+			onClick: (event: MouseEvent) => {
+				if (!isPlainClick(event)) return;
+				leavePanel?.();
+				onClick?.();
+			},
+		};
+		// Every link drops a stale search; the list route is above the open
+		// conversation, so it leaves nothing behind.
+		if (navId === "inbox")
 			return (
 				<NavLink
+					{...link}
 					to="/mail/inbox"
 					search={{ q: undefined }}
 					activeOptions={{ includeSearch: false }}
-					onClick={() => onClick?.()}
-					className={className}
-					aria-label={ariaLabel}
-					title={title}
-				>
-					{children}
-				</NavLink>
+				/>
 			);
-		}
-		if (navId === "outbox") {
-			return (
-				<NavLink
-					to="/mail/outbox"
-					search={{ q: undefined }}
-					onClick={() => onClick?.()}
-					className={className}
-					aria-label={ariaLabel}
-					title={title}
-				>
-					{children}
-				</NavLink>
-			);
-		}
-		if (navId === "flagged") {
-			return (
-				<NavLink
-					to="/mail/flagged"
-					search={{ q: undefined }}
-					onClick={() => onClick?.()}
-					className={className}
-					aria-label={ariaLabel}
-					title={title}
-				>
-					{children}
-				</NavLink>
-			);
-		}
+		if (navId === "outbox")
+			return <NavLink {...link} to="/mail/outbox" search={{ q: undefined }} />;
+		if (navId === "flagged")
+			return <NavLink {...link} to="/mail/flagged" search={{ q: undefined }} />;
 		const labelId = labelIdOfNavId(navId);
-		if (labelId) {
+		if (labelId)
 			return (
 				<NavLink
+					{...link}
 					to="/mail/label/$labelId"
 					params={{ labelId }}
 					search={{ q: undefined }}
-					onClick={() => onClick?.()}
-					className={className}
-					aria-label={ariaLabel}
-					title={title}
-				>
-					{children}
-				</NavLink>
+				/>
 			);
-		}
 		return (
 			<NavLink
+				{...link}
 				to="/mail/$mailboxId"
 				params={{ mailboxId: navId }}
-				// Drop any stale search query when switching mailbox; the list route
-				// is above the open conversation, so it leaves nothing behind.
 				search={{ q: undefined }}
-				onClick={() => {
-					invalidateMailboxThreads(navId);
-					onClick?.();
-				}}
-				className={className}
-				aria-label={ariaLabel}
-				title={title}
-			>
-				{children}
-			</NavLink>
+			/>
 		);
 	};
 
@@ -319,7 +292,9 @@ function useMailNav(accounts: RemitImapAccountResponse[]) {
 		const account = navAccounts.find(({ mailboxes }) =>
 			mailboxes.some(({ id }) => id === navId),
 		);
-		if (account) writeLastAccount(account.id);
+		if (!account) return;
+		writeLastAccount(account.id);
+		invalidateMailboxThreads(navId);
 	};
 
 	return {
@@ -346,7 +321,7 @@ export function MailDrawerAdapter({
 	accounts,
 	footer,
 }: MailSidebarAdapterProps & { footer: ReactNode }) {
-	const nav = useMailNav(accounts);
+	const nav = useMailNav(accounts, useLeavePanel());
 	const lastAccountId = readLastAccount();
 	return (
 		<PhoneDrawer

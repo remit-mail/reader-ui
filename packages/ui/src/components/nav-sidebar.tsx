@@ -222,7 +222,7 @@ function NavItem({
    detection result computed by the web-client adapter — the kit never parses
    raw IMAP SPECIAL-USE strings. Order matches the adapter's canonical priority
    (Inbox, Flagged, Drafts, Sent, Archive, All, Junk, Trash). */
-export const ROLE_ORDER: Record<NavMailboxRole, number> = {
+const ROLE_ORDER: Record<NavMailboxRole, number> = {
 	inbox: 0,
 	flagged: 1,
 	drafts: 2,
@@ -267,6 +267,36 @@ function labelIcon(color: string): ReactNode {
 
 const hasRole = (mb: NavMailbox): mb is NavMailbox & { role: NavMailboxRole } =>
 	mb.role != null;
+
+/**
+ * One account's folders: those with a role in their fixed order, and the rest as
+ * a tree, whose rows show the children of the paths that are expanded.
+ */
+export function splitMailboxes({
+	mailboxes,
+	hierarchyDelimiter,
+}: Pick<NavAccount, "mailboxes" | "hierarchyDelimiter">) {
+	const system = mailboxes
+		.filter(hasRole)
+		.sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
+	const folders = mailboxes.filter((mb) => !hasRole(mb));
+	const folderById = new Map(folders.map((mb) => [mb.id, mb]));
+	const nodes: FolderTreeNode[] = folders.map((mb) => ({
+		id: mb.id,
+		label: mb.name,
+		path: mb.fullPath ?? mb.name,
+	}));
+	const treeRows = (expanded: ReadonlySet<string>) =>
+		collapseFolderTree(
+			orderFolderNodes(nodes, hierarchyDelimiter),
+			expanded,
+			hierarchyDelimiter,
+		).flatMap((row) => {
+			const mailbox = folderById.get(row.folder.id);
+			return mailbox ? [{ ...row, mailbox }] : [];
+		});
+	return { system, nodes, treeRows };
+}
 
 const FOLDER_COLLAPSE_THRESHOLD = 8;
 
@@ -353,17 +383,8 @@ function AccountNav({
 		});
 	};
 
-	const system = account.mailboxes
-		.filter(hasRole)
-		.sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
-	const folders = account.mailboxes.filter((mb) => !hasRole(mb));
 	const delimiter = account.hierarchyDelimiter;
-	const folderById = new Map(folders.map((mb) => [mb.id, mb]));
-	const nodes: FolderTreeNode[] = folders.map((mb) => ({
-		id: mb.id,
-		label: mb.name,
-		path: mb.fullPath ?? mb.name,
-	}));
+	const { system, nodes, treeRows } = splitMailboxes(account);
 	const present = new Set(nodes.map((node) => node.path));
 	const parents = new Set(
 		nodes.flatMap((node) =>
@@ -381,14 +402,7 @@ function AccountNav({
 			)
 			.map((node) => node.path),
 	);
-	const rows = collapseFolderTree(
-		orderFolderNodes(nodes, delimiter),
-		expanded,
-		delimiter,
-	).flatMap((row) => {
-		const mailbox = folderById.get(row.folder.id);
-		return mailbox ? [{ ...row, mailbox }] : [];
-	});
+	const rows = treeRows(expanded);
 	const visibleRows =
 		showAllFolders || rows.length <= FOLDER_COLLAPSE_THRESHOLD
 			? rows
@@ -400,7 +414,7 @@ function AccountNav({
 		account.syncedServices !== undefined &&
 		!account.syncedServices.includes("Mail");
 	const isEmpty =
-		status === "ready" && system.length === 0 && folders.length === 0;
+		status === "ready" && system.length === 0 && nodes.length === 0;
 
 	return (
 		<div className="mt-3">
@@ -495,7 +509,7 @@ function AccountNav({
 								/>
 							)}
 
-							{folders.length > 0 && (
+							{nodes.length > 0 && (
 								<>
 									<button
 										type="button"
@@ -513,7 +527,7 @@ function AccountNav({
 										)}
 										<span className="flex-1">Folders</span>
 										<span className="tabular-nums opacity-70">
-											{folders.length}
+											{nodes.length}
 										</span>
 									</button>
 									{foldersOpen && (
