@@ -535,7 +535,7 @@ export function ThreadListSelectionBar({
 			title={chrome.title || title}
 			titleMeta={chrome.titleMeta}
 			searchField={chrome.searchField}
-			idleSlot={chrome.makeFilterSlot}
+			idleSlot={chrome.idleSlot}
 			count={selectedCount}
 			onCancel={exitSelection}
 			onDelete={() => startSelectionVerb("delete")}
