@@ -38,15 +38,11 @@ interface MailViewChromeProps {
 	onClearFilters: () => void;
 	/** The list body (sections / virtualized rows) rendered inside the expando. */
 	children: ReactNode;
-	/** Pinned below the scrollable list (e.g. the keyboard hint bar). */
-	footer?: ReactNode;
 	/** Literal/instant results — the "Top matches" section. */
 	searchResults?: SearchResult[];
 	searchLoading?: boolean;
 	searchFailure?: SearchFailure;
 	onSelectSearchResult?: (result: SearchResult) => void;
-	/** Section heading; see `MailListHeader`. */
-	searchResultsLabel?: string;
 	/**
 	 * The body renders the committed search as a selectable list itself; see
 	 * `MailListHeader`. The mailbox route sets this so a committed search yields
@@ -72,12 +68,10 @@ export function MailViewChrome({
 	onToggleFilter,
 	onClearFilters,
 	children,
-	footer,
 	searchResults,
 	searchLoading,
 	searchFailure,
 	onSelectSearchResult,
-	searchResultsLabel,
 	searchResultsInBody,
 	refreshControl,
 	loadMore,
@@ -105,13 +99,11 @@ export function MailViewChrome({
 			<MailListHeader
 				title={title}
 				unreadCount={unreadCount}
-				footer={footer}
 				searchFilter={filterConfig}
 				searchResults={searchResults}
 				searchLoading={searchLoading}
 				searchFailure={searchFailure}
 				onSelectSearchResult={onSelectSearchResult}
-				searchResultsLabel={searchResultsLabel}
 				searchResultsInBody={searchResultsInBody}
 				refreshControl={refreshControl}
 				loadMore={loadMore}

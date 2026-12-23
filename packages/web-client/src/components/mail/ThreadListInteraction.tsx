@@ -174,7 +174,6 @@ interface ThreadListInteractionProps {
 	 * second unreviewed route to the same verb.
 	 */
 	onSelectionVerb: (verb: Verb) => void;
-	isDeleting?: boolean;
 	commandsRef?: RefObject<MessageListCommands | null>;
 	onTriageContextChange?: (context: TriageContextUpdate) => void;
 	children?: ReactNode;
@@ -186,7 +185,6 @@ export function ThreadListInteraction({
 	onOpen,
 	onDeleteMessages,
 	onSelectionVerb,
-	isDeleting = false,
 	commandsRef,
 	onTriageContextChange,
 	children,
@@ -491,7 +489,6 @@ export function ThreadListInteraction({
 				accountId={pendingDelete?.[0]?.accountId}
 				staleFolderLabel={staleFolderLabel}
 				guessedMailboxId={guessedMailboxId}
-				isDeleting={isDeleting}
 				onConfirm={confirmDelete}
 				onCancel={cancelDelete}
 			/>
@@ -502,7 +499,6 @@ export function ThreadListInteraction({
 interface ThreadListSelectionBarProps {
 	/** The view's own name, used until the enclosing header supplies one. */
 	title: string;
-	isDeleting?: boolean;
 }
 
 /**
@@ -515,10 +511,7 @@ interface ThreadListSelectionBarProps {
  * move picker needs one account and one source folder to be honest about where
  * the messages go. Delete and mark-read carry no such scope.
  */
-export function ThreadListSelectionBar({
-	title,
-	isDeleting,
-}: ThreadListSelectionBarProps) {
+export function ThreadListSelectionBar({ title }: ThreadListSelectionBarProps) {
 	const chrome = useListHeaderChrome();
 	const {
 		selectedCount,
@@ -541,7 +534,6 @@ export function ThreadListSelectionBar({
 			onDelete={() => startSelectionVerb("delete")}
 			onMarkRead={() => startSelectionVerb("markRead")}
 			onCheckAgain={checkAgainSelection}
-			isBusy={isDeleting}
 			selectAll={{
 				checked: allSelected,
 				indeterminate: selectedCount > 0 && !allSelected,
