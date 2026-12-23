@@ -25,7 +25,9 @@ import type {
 	OrganizeOperationsPreviewOrganizeResponse,
 	OutboxOperationsListOutboxMessagesResponse,
 	PeopleOperationsListPeopleErrors,
+	RemitImapCalendarResponse,
 	RemitImapConfigDescriptionResponse,
+	RemitImapCreateCalendarInput,
 	RemitImapCreateOutboxMessageInput,
 	RemitImapDescribeMessageResponse,
 	RemitImapOutboxMessageResponse,
@@ -45,6 +47,7 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import { type HttpHandler, HttpResponse, http } from "msw";
 import { makeConfig, makeSidebar } from "../../test-support/fixtures";
+import { subscribedCalendar } from "./calendar-story-fixtures";
 import { instancesWithin } from "./calendar-window";
 import type { MailWorld } from "./mail-world";
 
@@ -61,7 +64,9 @@ export interface MailHandlerOptions {
 	config?: "answers" | "holds";
 	/** The calendar reads: answered, lost on the network, or never answered. */
 	calendarEvents?: "answers" | "fails" | "holds";
-	calendars?: "answers" | "fails";
+	calendars?: "answers" | "fails" | "holds";
+	/** Adding a calendar by its address: read, not readable, or never answered. */
+	subscribe?: "reads" | "refused" | "holds";
 	/** Deleted and moved mail stays gone from its folder, and an undo shows. */
 	remembersMoves?: boolean;
 }
@@ -219,6 +224,8 @@ export const mailHandlers = (
 	options: MailHandlerOptions = {},
 ): HttpHandler[] => {
 	const world = { ...seed, threads: seed.threads.map((row) => ({ ...row })) };
+	const calendars = [...seed.calendars];
+	const calendarEvents = [...seed.calendarEvents];
 	const byMessageId = new Map(world.threads.map((row) => [row.messageId, row]));
 	const inboxIds = new Set(
 		world.accounts.flatMap((account) =>
@@ -626,13 +633,39 @@ export const mailHandlers = (
 			outbox.delete(String(params.outboxMessageId));
 			return new HttpResponse(null, { status: 204 });
 		}),
-		http.get(`${API}/calendars`, () =>
-			options.calendars === "fails"
+		http.get(`${API}/calendars`, () => {
+			if (options.calendars === "holds") return pending();
+			return options.calendars === "fails"
 				? HttpResponse.error()
 				: HttpResponse.json<CalendarOperationsListCalendarsResponse>({
-						items: world.calendars,
-					}),
-		),
+						items: calendars,
+					});
+		}),
+		http.post(`${API}/calendars`, async ({ request }) => {
+			if (options.subscribe === "holds") return pending();
+			if (options.subscribe === "refused")
+				return HttpResponse.json(
+					{
+						code: "subscription_unreachable",
+						message: "the calendar was not created: the feed answered HTTP 404",
+					},
+					{ status: 400 },
+				);
+			const added = subscribedCalendar(
+				(await request.json()) as RemitImapCreateCalendarInput,
+				calendars.length,
+			);
+			calendars.push(added);
+			calendarEvents.push(
+				...world.feedEvents.map((event) => ({
+					...event,
+					calendarId: added.calendarId,
+				})),
+			);
+			return HttpResponse.json<RemitImapCalendarResponse>(added, {
+				status: 201,
+			});
+		}),
 		http.get(`${API}/calendar-events`, ({ request }) => {
 			if (options.calendarEvents === "holds") return pending();
 			return options.calendarEvents === "fails"
@@ -640,7 +673,7 @@ export const mailHandlers = (
 				: HttpResponse.json<CalendarEventOperationsListCalendarEventsResponse>({
 						items: instancesWithin(
 							new URL(request.url),
-							world.calendarEvents,
+							calendarEvents,
 							({ start }) => start,
 						),
 					});
@@ -650,7 +683,7 @@ export const mailHandlers = (
 				{
 					items: instancesWithin(
 						new URL(request.url),
-						world.calendarEvents,
+						calendarEvents,
 						({ start }) => start,
 					).map(({ start, end }) => ({ start, end })),
 				},

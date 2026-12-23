@@ -12,6 +12,7 @@ import { type ComponentProps, useState } from "react";
 import { selectCalendarIds, useCalendars } from "../../hooks/calendar";
 import { isoDate } from "../../lib/calendar-route";
 import { useCalendarAddress, useCalendarNavigation } from "../../routing";
+import { AddCalendarItem } from "./AddCalendar";
 import { CalendarLoadFailed } from "./CalendarLoadFailed";
 
 const instant = (date: string): Date => new Date(`${date}T00:00:00`);
@@ -74,7 +75,7 @@ export function CalendarNavPane() {
 		);
 	};
 
-	if (collapsed) return null;
+	if (collapsed) return <AddCalendarItem />;
 	return (
 		<CalendarSidePane
 			month={
@@ -88,33 +89,36 @@ export function CalendarNavPane() {
 				/>
 			}
 			calendars={
-				error !== null && calendars.length === 0 ? (
-					<CalendarLoadFailed
-						title="Couldn't load your calendars"
-						error={error}
-						onRetry={retry}
-						compact
-					/>
-				) : (
-					<CalendarList
-						calendars={calendars}
-						visible={visible}
-						onToggle={toggle}
-						onToggleAccount={(accountId, nextVisible) => {
-							const inAccount = new Set(
-								calendars
-									.filter((calendar) => calendar.accountId === accountId)
-									.map((calendar) => calendar.id),
-							);
-							const next = calendars
-								.map((calendar) => calendar.id)
-								.filter((id) =>
-									inAccount.has(id) ? nextVisible : visible.has(id),
+				<>
+					{error !== null && calendars.length === 0 ? (
+						<CalendarLoadFailed
+							title="Couldn't load your calendars"
+							error={error}
+							onRetry={retry}
+							compact
+						/>
+					) : (
+						<CalendarList
+							calendars={calendars}
+							visible={visible}
+							onToggle={toggle}
+							onToggleAccount={(accountId, nextVisible) => {
+								const inAccount = new Set(
+									calendars
+										.filter((calendar) => calendar.accountId === accountId)
+										.map((calendar) => calendar.id),
 								);
-							setCalendarIds(next.length === calendars.length ? [] : next);
-						}}
-					/>
-				)
+								const next = calendars
+									.map((calendar) => calendar.id)
+									.filter((id) =>
+										inAccount.has(id) ? nextVisible : visible.has(id),
+									);
+								setCalendarIds(next.length === calendars.length ? [] : next);
+							}}
+						/>
+					)}
+					<AddCalendarItem />
+				</>
 			}
 		/>
 	);

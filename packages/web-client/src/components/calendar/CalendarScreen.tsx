@@ -62,6 +62,7 @@ import {
 	useSetOpenPanel,
 } from "../../routing";
 import { usePageAction } from "../layout/page-action";
+import { AddCalendarButton, AddCalendarPanel } from "./AddCalendar";
 import { CalendarLoadFailed } from "./CalendarLoadFailed";
 import { CalendarNavPane } from "./CalendarNavPane";
 import { CalendarQuickCreate } from "./CalendarQuickCreate";
@@ -375,14 +376,17 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 								}
 					}
 					trailing={
-						!isPhone && (shown === "week" || shown === "day") ? (
-							<Tabs value={density} onValueChange={changeDensity}>
-								<TabsList aria-label="Calendar density">
-									<TabsTrigger value="comfortable">Detail</TabsTrigger>
-									<TabsTrigger value="compact">Glance</TabsTrigger>
-								</TabsList>
-							</Tabs>
-						) : undefined
+						<>
+							{!isDesktop && <AddCalendarButton isPhone={isPhone} />}
+							{!isPhone && (shown === "week" || shown === "day") && (
+								<Tabs value={density} onValueChange={changeDensity}>
+									<TabsList aria-label="Calendar density">
+										<TabsTrigger value="comfortable">Detail</TabsTrigger>
+										<TabsTrigger value="compact">Glance</TabsTrigger>
+									</TabsList>
+								</Tabs>
+							)}
+						</>
 					}
 				/>
 				<div className="relative flex min-h-0 flex-1">
@@ -468,6 +472,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			>
 				<CalendarNavPane />
 			</SidePanel>
+			<AddCalendarPanel />
 		</CalendarSessionContext.Provider>
 	);
 }

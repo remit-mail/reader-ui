@@ -46,6 +46,8 @@ export interface MailWorld {
 	calendarResources: RemitImapCalendarEventResponse[];
 	calendarTasks: RemitImapCalendarTaskResponse[];
 	calendarSuggestions: RemitImapCalendarSuggestionResponse[];
+	/** What the feed of any calendar added in the story holds. */
+	feedEvents: RemitImapCalendarEventInstance[];
 	userSettings: RemitImapUserSettingsResponse;
 	classifierStats: RemitImapClassifierStats;
 }
@@ -514,6 +516,7 @@ export const mailWorld = (overrides: Partial<MailWorld> = {}): MailWorld => ({
 	calendarResources: [],
 	calendarTasks: [],
 	calendarSuggestions: [],
+	feedEvents: [],
 	userSettings: makeUserSettings(),
 	classifierStats: {
 		since: new Date(NOW - 29 * DAY).toISOString(),

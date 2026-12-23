@@ -12,6 +12,10 @@ import {
 	calendarOperationsCreateCalendarMutation,
 	calendarOperationsListCalendarsQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import type {
+	RemitImapCalendarColor,
+	RemitImapCalendarResponse,
+} from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useInvalidateCalendarReads } from "./useCalendarWrites";
@@ -22,7 +26,11 @@ export interface CalendarSubscribeRequest {
 }
 
 export interface CalendarSubscriptionControls {
-	subscribe: (request: CalendarSubscribeRequest, onDone: () => void) => void;
+	/** `onDone` gets the new calendar's id once the list of calendars holds it. */
+	subscribe: (
+		request: CalendarSubscribeRequest,
+		onDone: (calendarId: string) => void,
+	) => void;
 	isSubscribing: boolean;
 	subscribeError: unknown;
 	setEnabled: (calendarId: string, enabled: boolean) => void;
@@ -31,17 +39,30 @@ export interface CalendarSubscriptionControls {
 	toggleFailure: { calendarId: string; error: unknown };
 }
 
-const urlSegmentFor = (): string =>
-	`subscribed-${crypto.randomUUID().slice(0, 8)}`;
+const COLORS: readonly RemitImapCalendarColor[] = [
+	"Cal1",
+	"Cal2",
+	"Cal3",
+	"Cal4",
+	"Cal5",
+	"Cal6",
+];
+
+/** A colour no calendar has yet, so the new events stand out from the old ones. */
+const nextColor = (
+	calendars: readonly RemitImapCalendarResponse[],
+): RemitImapCalendarColor =>
+	COLORS.find((color) => calendars.every((held) => held.color !== color)) ??
+	COLORS[calendars.length % COLORS.length];
 
 export function useCalendarSubscriptions(): CalendarSubscriptionControls {
 	const queryClient = useQueryClient();
 	const invalidateReads = useInvalidateCalendarReads();
 	const invalidate = () => {
-		void queryClient.invalidateQueries({
+		invalidateReads();
+		return queryClient.invalidateQueries({
 			queryKey: calendarOperationsListCalendarsQueryKey(),
 		});
-		invalidateReads();
 	};
 
 	const create = useMutation({
@@ -56,19 +77,26 @@ export function useCalendarSubscriptions(): CalendarSubscriptionControls {
 
 	const { mutate: createCalendar } = create;
 	const subscribe = useCallback(
-		(request: CalendarSubscribeRequest, onDone: () => void) => {
+		(
+			request: CalendarSubscribeRequest,
+			onDone: (calendarId: string) => void,
+		) => {
+			const listed = queryClient.getQueryData<{
+				items: RemitImapCalendarResponse[];
+			}>(calendarOperationsListCalendarsQueryKey());
 			createCalendar(
 				{
 					body: {
-						urlSegment: urlSegmentFor(),
+						urlSegment: `subscribed-${Date.now().toString(36)}`,
 						displayName: request.displayName.trim(),
 						subscriptionUrl: request.url.trim(),
+						color: nextColor(listed?.items ?? []),
 					},
 				},
-				{ onSuccess: onDone },
+				{ onSuccess: ({ calendarId }) => onDone(calendarId) },
 			);
 		},
-		[createCalendar],
+		[createCalendar, queryClient],
 	);
 
 	const { mutate: updateCalendar } = toggle;
