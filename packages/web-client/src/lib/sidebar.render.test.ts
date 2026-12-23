@@ -51,10 +51,8 @@ globalThis.__REMIT_CONFIG__ = {
 };
 const { createAppRouter } = await import("../router");
 
-/** The status read that `server.openStatus` keeps open. */
-const OPEN_STATUS = syncOperationsGetSyncStatusOptions({
-	path: { accountId: "acc-2" },
-});
+const statusKey = (accountId: string) =>
+	syncOperationsGetSyncStatusOptions({ path: { accountId } }).queryKey;
 
 const openMail = async (
 	t: TestContext,
@@ -113,8 +111,8 @@ const openMail = async (
 		folderPhase: "complete",
 		/** Set to hold one round's stamp, as a retry does. */
 		requestedAt: undefined as number | undefined,
-		/** Set to keep the second account's status answer open. */
-		openStatus: undefined as Promise<void> | undefined,
+		/** The accounts whose status answer is kept open, each until its promise ends. */
+		openStatus: new Map<string, Promise<void>>(),
 	};
 	const status = (accountId: string) => {
 		const own = server.folders.filter(
@@ -152,9 +150,11 @@ const openMail = async (
 					)
 				: { ...makeSidebar([], labels), continuationToken: "folders" };
 		}
-		if (path === "/accounts/acc-2/sync/status" && server.openStatus)
-			return server.openStatus.then(() => status("acc-2"));
-		if (path.endsWith("/sync/status")) return status(path.split("/")[2] ?? "");
+		if (path.endsWith("/sync/status")) {
+			const accountId = path.split("/")[2] ?? "";
+			const open = server.openStatus.get(accountId);
+			return open ? open.then(() => status(accountId)) : status(accountId);
+		}
 		if (path.endsWith("/sync"))
 			return { triggered: true, requestedAt: Date.now() };
 		if (server.failingCount && url.includes("results=false"))
@@ -216,7 +216,9 @@ const openMail = async (
 			const open = queryClient.isFetching({
 				predicate: ({ state, queryHash }) =>
 					state.fetchFailureCount === 0 &&
-					!(server.openStatus && queryHash === hashKey(OPEN_STATUS.queryKey)),
+					![...server.openStatus.keys()].some(
+						(accountId) => queryHash === hashKey(statusKey(accountId)),
+					),
 			});
 			idleTurns = open === 0 && http.calls.length === sent ? idleTurns + 1 : 0;
 		}
@@ -673,7 +675,7 @@ const openAnswer = async (t: TestContext) => {
 		);
 	};
 	const { promise, resolve, reject } = Promise.withResolvers<void>();
-	server.openStatus = promise;
+	server.openStatus.set("acc-2", promise);
 	mailIn("inbox-1", "inbox-2");
 	await round();
 	const answeredAt =
@@ -684,7 +686,7 @@ const openAnswer = async (t: TestContext) => {
 	assert.deepEqual(since(), NOTHING, "one answer is still open");
 	/** Ends the open answer by `end`, and lets what follows from it finish. */
 	const finish = async (end: () => unknown) => {
-		server.openStatus = undefined;
+		server.openStatus.clear();
 		await act(async () => {
 			await end();
 		});
@@ -725,7 +727,9 @@ test("an open answer that fails lets the other account's new mail through", asyn
 
 test("an open answer that is cancelled lets the other account's new mail through", async (t) => {
 	const { queryClient, since, finish } = await openAnswer(t);
-	await finish(() => queryClient.cancelQueries(OPEN_STATUS));
+	await finish(() =>
+		queryClient.cancelQueries({ queryKey: statusKey("acc-2") }),
+	);
 	assert.deepEqual(since(), ONCE);
 });
 
@@ -754,6 +758,20 @@ test("an answer that hangs holds new mail back until the next poll at most", asy
 		{ lists: 2, threads: 2, sidebars: 2, counts: 2 },
 		"what a later poll reports",
 	);
+});
+
+test("a next poll that hangs too still asks for the new mail held before it", async (t) => {
+	const { accounts, queryClient, server, since, advance } = await openAnswer(t);
+	// Only the two accounts that hang, so no other answer can end the wait.
+	act(() => {
+		queryClient.setQueryData(
+			configOptions().queryKey,
+			makeConfig(accounts.filter(({ accountId }) => accountId !== "mail-off")),
+		);
+	});
+	server.openStatus.set("acc-1", new Promise(() => {}));
+	await advance(FRESHNESS_POLL_MS);
+	assert.deepEqual(since(), ONCE);
 });
 
 test("leaving the mail view with an answer open still asks for the new mail", async (t) => {

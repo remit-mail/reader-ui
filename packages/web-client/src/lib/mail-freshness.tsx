@@ -284,7 +284,7 @@ export function MailFreshnessProvider({
 	const comparedRef = useRef(new Map<string, ComparedAnswer>());
 	const [newMail, setNewMail] = useState<ReadonlySet<string>>(new Set());
 
-	const { readings, answeredAt, answering } = useQueries({
+	const { readings, reads } = useQueries({
 		queries: accounts.map(({ accountId }) => ({
 			...syncOperationsGetSyncStatusOptions({ path: { accountId } }),
 			refetchInterval: () =>
@@ -293,12 +293,14 @@ export function MailFreshnessProvider({
 		})),
 		combine: (results) => ({
 			readings: results.map(({ data }) => data),
-			answeredAt: results.map(({ dataUpdatedAt }) => dataUpdatedAt),
-			answering: results.some(({ isFetching }) => isFetching),
+			reads: results.map(({ isFetching, dataUpdatedAt, errorUpdatedAt }) => ({
+				open: isFetching,
+				endedAt: Math.max(dataUpdatedAt, errorUpdatedAt),
+			})),
 		}),
 	});
-	/** Each account's answer from before the wait, and its first one during it. */
-	const waitRef = useRef({ before: answeredAt, first: [] as number[] });
+	/** The status reads as they were before the wait, and whether the wait is over. */
+	const waitRef = useRef({ before: reads, over: false });
 	const heldRef = useRef(nothingHeld());
 	const refreshHeld = useCallback(() => {
 		const { arrivedIn, thread, sidebar } = heldRef.current;
@@ -428,16 +430,17 @@ export function MailFreshnessProvider({
 	}, [accountIdsKey, readings, tracker]);
 
 	useEffect(() => {
-		const { before, first } = waitRef.current;
-		// A second answer from one account is a whole poll later than the open one.
-		const overdue = answeredAt.some((at, index) => {
-			if (at === before[index]) return false;
-			first[index] ??= at;
-			return at !== first[index];
-		});
-		if (!answering) waitRef.current = { before: answeredAt, first: [] };
-		if (!answering || overdue || isHotSyncWindowActive()) refreshHeld();
-	}, [answering, answeredAt, refreshHeld]);
+		const wait = waitRef.current;
+		// An account that answered or failed during the wait and is asked again has
+		// started its next poll. One asked for the first time only joins the wait.
+		wait.over ||= reads.some(
+			({ open, endedAt }, index) =>
+				open && endedAt !== wait.before[index]?.endedAt,
+		);
+		const answering = reads.some(({ open }) => open);
+		if (!answering || wait.over || isHotSyncWindowActive()) refreshHeld();
+		if (!answering) waitRef.current = { before: reads, over: false };
+	}, [reads, refreshHeld]);
 	useEffect(() => {
 		const unsubscribe = subscribeHotSyncWindow(refreshHeld);
 		return () => {
