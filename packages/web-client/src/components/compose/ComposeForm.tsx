@@ -491,6 +491,12 @@ export const ComposeForm = ({
 	 */
 	const loadedPayloadRef = useRef<string | undefined>(undefined);
 	const captureLoadedPayloadRef = useRef(false);
+	// A loaded rich draft comes back from the editor in the editor's own markup,
+	// with the draft's language. That first report is not an edit, so it becomes
+	// what an edit is measured against, unless something was already changed. A
+	// plain draft has no such report: its first change is the reader typing.
+	const awaitsEditorReportRef = useRef(false);
+	const editorReportRef = useRef<RichTextValue | undefined>(undefined);
 	const smtpConfigureRef = useRef<HTMLButtonElement>(null);
 	const prevOutboxMessageIdRef = useRef<string | undefined>(outboxMessageId);
 	/**
@@ -600,6 +606,7 @@ export const ComposeForm = ({
 		setDraftLoaded(false);
 		loadedPayloadRef.current = undefined;
 		captureLoadedPayloadRef.current = false;
+		awaitsEditorReportRef.current = false;
 		setOpenDocumentId(outboxMessageId);
 	}, [outboxMessageId, clearPendingFields]);
 
@@ -747,6 +754,7 @@ export const ComposeForm = ({
 		if (draftData) setSelectedAccountId(draftData.accountId);
 		setDraftLoaded(true);
 		captureLoadedPayloadRef.current = !keptEdits;
+		awaitsEditorReportRef.current = modeOfDraft(draft.htmlBody) === "rich";
 	}, [draftData, draftIsGone, draftLoaded, draftPartitionKey, outboxMessageId]);
 
 	useEffect(() => {
@@ -942,6 +950,12 @@ export const ComposeForm = ({
 		const payload = draftIsGone ? draftPayload() : undefined;
 		if (payload) keepEdits(payload);
 	}, [draftIsGone, draftPayload, keepEdits]);
+
+	const handleBodyChange = useCallback((value: RichTextValue) => {
+		if (awaitsEditorReportRef.current) editorReportRef.current = value;
+		awaitsEditorReportRef.current = false;
+		setBody(value);
+	}, []);
 
 	const draftIsUnchanged = useCallback(
 		(payload: unknown) => loadedPayloadRef.current === JSON.stringify(payload),
@@ -1179,8 +1193,12 @@ export const ComposeForm = ({
 			return;
 		const payload = draftPayload();
 		if (!payload) return;
-		if (captureLoadedPayloadRef.current) {
+		const isEditorReport =
+			editorReportRef.current === body &&
+			loadedPayloadRef.current !== undefined;
+		if (captureLoadedPayloadRef.current || isEditorReport) {
 			captureLoadedPayloadRef.current = false;
+			if (isEditorReport) editorReportRef.current = undefined;
 			loadedPayloadRef.current = JSON.stringify(payload);
 			return;
 		}
@@ -1519,7 +1537,7 @@ export const ComposeForm = ({
 					onModeChange={setBodyMode}
 					initialHtml={initialHtml}
 					initialText={initialText}
-					onChange={setBody}
+					onChange={handleBodyChange}
 					onSubmit={attemptSend}
 					initialCaret={mode === "new" ? "start" : undefined}
 					onConversionError={pushError}

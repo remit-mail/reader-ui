@@ -71,6 +71,9 @@ afterEach(() => {
 });
 
 (globalThis as { self?: typeof globalThis }).self ??= globalThis;
+// The rich editor measures its caret, which jsdom does not do.
+Range.prototype.getBoundingClientRect = () =>
+	document.body.getBoundingClientRect();
 
 const rootRoute = createRootRoute();
 const mailboxRoute = createRoute({
@@ -103,10 +106,10 @@ const writes = () =>
 		(call) => call.method === "PATCH" || call.method === "POST",
 	);
 
-const mount = async (): Promise<void> => {
+const mount = async (entry: object = failedEntry): Promise<void> => {
 	http = mockFetch(async (call) => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
-		return failedEntry;
+		return entry;
 	});
 
 	harness = createDomHarness();
@@ -140,6 +143,22 @@ describe("a message reopened in the composer", () => {
 			[],
 			"reopening a message must not change it",
 		);
+	});
+
+	it("writes nothing for a formatted draft in another language, until an edit", async () => {
+		await mount({
+			...failedEntry,
+			textBody: "Tot morgen.\n\n> Lukt het?",
+			htmlBody:
+				'<div lang="nl"><p>Tot morgen.</p><blockquote type="cite"><p>Lukt <b>het</b>?</p></blockquote></div>',
+		});
+		await harness?.wait(AUTOSAVE_DEBOUNCE_MS + 200);
+		assert.deepEqual(writes(), []);
+
+		harness?.type(subjectField(), "Invoice, corrected");
+		await harness?.wait(AUTOSAVE_DEBOUNCE_MS + 200);
+		assert.equal(writes().at(-1)?.body?.subject, "Invoice, corrected");
+		assert.match(String(writes().at(-1)?.body?.htmlBody), /lang="nl"/);
 	});
 
 	it("writes the first real edit", async () => {
