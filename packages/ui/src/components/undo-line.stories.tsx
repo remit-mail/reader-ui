@@ -58,11 +58,12 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
 	play: async ({ args, canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(
-			canvas.getByRole("status").getBoundingClientRect().bottom,
-		).toBeLessThan(
-			canvas.getByRole("navigation", { name: "Main" }).getBoundingClientRect()
-				.top,
+		const bar = canvas.getByRole("navigation", { name: "Main" });
+		// The line slides up into its place.
+		await waitFor(() =>
+			expect(
+				canvas.getByRole("status").getBoundingClientRect().bottom,
+			).toBeLessThan(bar.getBoundingClientRect().top),
 		);
 		await userEvent.click(canvas.getByRole("button", { name: "Undo" }));
 		await expect(args.onUndo).toHaveBeenCalledOnce();
