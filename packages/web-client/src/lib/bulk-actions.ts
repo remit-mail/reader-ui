@@ -105,8 +105,8 @@ export interface BulkActionTarget {
 	mailboxId: string;
 	accountId: string;
 	/**
-	 * Set once the user has confirmed a permanent delete: true erases a row that
-	 * was in Trash, false moves any other row there. Either way the server leaves
+	 * Set once the user has confirmed a permanent delete, and by a swipe: true erases
+	 * a row that was in Trash, false moves any other row there. Either way the server leaves
 	 * the row alone if it is not in `mailboxId` any more.
 	 */
 	permanent?: boolean;
