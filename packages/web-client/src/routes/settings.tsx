@@ -11,6 +11,7 @@ import {
 	Funnel,
 	Inbox,
 	Palette,
+	Puzzle,
 	ShieldAlert,
 	Sparkles,
 	Tag,
@@ -63,6 +64,11 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
 		id: "calendars",
 		label: "Calendars",
 		icon: <CalendarDays className="size-4" />,
+	},
+	{
+		id: "connected-apps",
+		label: "Connected apps",
+		icon: <Puzzle className="size-4" />,
 	},
 	{
 		id: "appearance",
