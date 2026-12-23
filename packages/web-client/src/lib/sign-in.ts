@@ -77,8 +77,8 @@ export const mailSignInOf = (
 export const hasMail = (
 	account: SignedInAccount & Pick<RemitImapAccountResponse, "syncedServices">,
 ): boolean =>
-	account.syncedServices.includes("Mail") ||
 	!mailSignInOf(account) ||
+	account.syncedServices.includes("Mail") ||
 	Boolean(signInOf(account)?.grantedServices.includes("Mail"));
 
 /** The accounts the mail screens show. */

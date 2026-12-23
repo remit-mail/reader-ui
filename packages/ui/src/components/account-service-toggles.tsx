@@ -100,7 +100,7 @@ export function AccountServiceToggles({
 								onClick={() => onRequestChange(row.id, "on")}
 							>
 								{row.id === "Calendar" ? <CalendarPlus /> : <Plus />}
-								Add {providerName} {row.label}
+								{`Add ${providerName} ${row.label}`}
 							</Button>
 						)}
 						{on && row.id === "Calendar" && calendarActions}
