@@ -31,11 +31,15 @@ export function useOpenPanel(): PanelFragment | undefined {
  * to go: Back belongs to the message the reader came from. The fragment names a
  * panel and never an element, so it is not an anchor to scroll to either.
  */
-export function useSetOpenPanel(): (panel: PanelFragment | undefined) => void {
+export function useSetOpenPanel(): (
+	panel: PanelFragment | undefined,
+	options?: { ignoreBlocker: boolean },
+) => void {
 	const navigate = useNavigate();
 	return useCallback(
-		(panel: PanelFragment | undefined) => {
+		(panel, options) => {
 			navigate({
+				...options,
 				search: true,
 				hash: panel,
 				replace: true,
@@ -54,15 +58,10 @@ export function useSetOpenPanel(): (panel: PanelFragment | undefined) => void {
  * Ctrl-click leaves nothing, and must not call this.
  */
 export function useLeavePanel(): () => void {
-	const { history, navigate } = useRouter();
+	const { history } = useRouter();
+	const setOpenPanel = useSetOpenPanel();
 	return useCallback(() => {
-		navigate({
-			to: ".",
-			search: true,
-			hash: "",
-			replace: true,
-			ignoreBlocker: true,
-		});
+		setOpenPanel(undefined, { ignoreBlocker: true });
 		history.flush();
-	}, [history, navigate]);
+	}, [history, setOpenPanel]);
 }
