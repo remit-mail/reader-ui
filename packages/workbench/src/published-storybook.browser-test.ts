@@ -720,8 +720,8 @@ describe("the Storybook build published under a path prefix", () => {
 			await swipe(
 				(from) => (part) =>
 					part < 0.2
-						? { x: from.x + 45 * part, y: from.y }
-						: { x: from.x + 9, y: from.y + (dy * (part - 0.2)) / 0.8 },
+						? { x: from.x + 30 * part, y: from.y }
+						: { x: from.x + 6, y: from.y + (dy * (part - 0.2)) / 0.8 },
 			);
 			const scrolled = (await top()) - before;
 			assert.ok(scrolled / dy > 0.5, `${dy}px scrolled ${scrolled}px`);
