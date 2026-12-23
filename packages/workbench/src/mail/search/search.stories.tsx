@@ -210,7 +210,8 @@ export const PhoneTakeover: Story = {
 	globals: phone,
 	play: async () => {
 		await openPhoneSearch();
-		await userEvent.type(page().getByLabelText("Search mail"), "invoice");
+		await expect(page().getByLabelText("Search mail")).toHaveFocus();
+		await userEvent.keyboard("invoice");
 		await expect(await shown("Invoice #1042")).toBeVisible();
 		await expect(
 			page().getByRole("button", { name: "Clear and close search" }),
@@ -396,21 +397,6 @@ export const PhoneLeavesASearchWithoutMatches: Story = {
 };
 
 /** What is typed after Search goes into the field, not to the list's shortcuts. */
-export const PhoneTypesRightAfterSearch: Story = {
-	tags: ["!dev"],
-	args: { url: "/mail/inbox" },
-	globals: phone,
-	play: async () => {
-		await openPhoneSearch();
-		await expect(page().getByLabelText("Search mail")).toHaveFocus();
-		await userEvent.keyboard("lunch");
-		await expect(page().getByLabelText("Search mail")).toHaveValue("lunch");
-		await expect(
-			page().queryByRole("dialog", { name: "New Message" }),
-		).toBeNull();
-	},
-};
-
 export const TabletTypesRightAfterSearch: Story = {
 	tags: ["!dev"],
 	args: { url: `/mail/${inbox}` },
@@ -430,7 +416,10 @@ export const TabletTypesOnInAnOpenSearch: Story = {
 	globals: tablet,
 	play: async () => {
 		await shown("Invoice #1042");
-		await userEvent.click(page().getByRole("button", { name: "Search" }));
+		const search = page().getByRole("button", { name: "Search" });
+		await userEvent.click(search);
+		await userEvent.keyboard("{Home}");
+		await userEvent.click(search);
 		await userEvent.keyboard(" 1042");
 		await expect(page().getByLabelText("Search mail")).toHaveValue(
 			"invoice 1042",

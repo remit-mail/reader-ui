@@ -39,7 +39,12 @@ export interface SearchChip {
  */
 export interface SearchCaretRequest {
 	cursor: number;
+	/** Take the focus too, which a request otherwise never does. */
+	focus?: boolean;
 }
+
+/** Applied requests, so a field that mounts later does not apply one again. */
+const appliedCarets = new WeakSet<SearchCaretRequest>();
 
 /**
  * The completion wiring a search field carries when its host offers suggestions
@@ -58,10 +63,8 @@ export interface SearchFieldSuggest {
 	onCaretChange: (cursor: number) => void;
 	/** Focus left or entered the field; an unfocused field offers nothing. */
 	onFocusChange?: (focused: boolean) => void;
-	/** Where to put the caret after the host applied a suggestion. */
+	/** Where to put the caret after the host opened the field or applied a suggestion. */
 	caret?: SearchCaretRequest;
-	/** The host opened the field to type in. A new object is a new request. */
-	focus?: object;
 }
 
 export interface SearchChipInputProps {
@@ -216,33 +219,24 @@ export const SearchChipInput = ({
 		chipRefs.current[target]?.focus();
 	});
 
-	/** The caret request already honoured; a new object is a new request. */
-	const appliedCaret = useRef<SearchCaretRequest | undefined>(undefined);
-	useEffect(() => {
-		const request = suggest?.caret;
-		if (!request || request === appliedCaret.current) return;
-		appliedCaret.current = request;
-		const input = inputRef.current;
-		// Only while the field holds focus — applying a suggestion never takes the
-		// caret away from wherever the user has since gone.
-		if (!input || input.ownerDocument.activeElement !== input) return;
-		input.setSelectionRange(request.cursor, request.cursor);
-		suggest?.onCaretChange(request.cursor);
-	});
-
-	// A layout effect, so a host that opens the field with `flushSync` focuses it
-	// within the tap itself, which is what brings up a phone's keyboard.
-	const focusRequest = suggest?.focus;
-	useLayoutEffect(() => {
-		const input = inputRef.current;
-		if (!focusRequest || !input) return;
-		input.focus();
-		input.setSelectionRange(input.value.length, input.value.length);
-	}, [focusRequest]);
-
 	const reportCaret = (input: HTMLInputElement) => {
 		suggest?.onCaretChange(input.selectionStart ?? input.value.length);
 	};
+
+	// A layout effect, so a host that opens the field with `flushSync` focuses it
+	// within the tap itself, which is what brings up a phone's keyboard.
+	useLayoutEffect(() => {
+		const request = suggest?.caret;
+		const input = inputRef.current;
+		if (!request || !input || appliedCarets.has(request)) return;
+		appliedCarets.add(request);
+		if (request.focus) input.focus();
+		// Only while the field holds focus — applying a suggestion never takes the
+		// caret away from wherever the user has since gone.
+		if (input.ownerDocument.activeElement !== input) return;
+		input.setSelectionRange(request.cursor, request.cursor);
+		reportCaret(input);
+	});
 
 	const moveFocus = useCallback((target: ChipFocusTarget) => {
 		setFocusedChip(target);

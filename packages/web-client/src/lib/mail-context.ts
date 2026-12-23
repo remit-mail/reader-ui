@@ -1,4 +1,5 @@
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
+import type { SearchCaretRequest } from "@remit/ui";
 import { createContext, useContext } from "react";
 import {
 	EMPTY_RESULT_FOLDER_INDEX,
@@ -38,10 +39,9 @@ export interface MailContextValue {
 	/**
 	 * How search is open on this view: Search in the phone's bar opened its
 	 * screen, or the user typed in the field above the list, which then stays when
-	 * they empty it. Every press of Search is a new object, which puts the cursor
-	 * in the field.
+	 * they empty it. A press of Search asks for the cursor with `caret`.
 	 */
-	searchOpen: { as: "screen" | "field" } | false;
+	searchOpen: { as: "screen" | "field"; caret?: SearchCaretRequest } | false;
 	onCloseSearch: () => void;
 	onSearchChange: (query: string) => void;
 	/** Full clear (X button): drops the query and any selected thread (#538). */

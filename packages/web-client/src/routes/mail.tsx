@@ -1,6 +1,7 @@
 import {
 	FailureAlert,
 	KeyboardShortcutsPanel,
+	type SearchCaretRequest,
 	useTriageKeyboard,
 } from "@remit/ui";
 import { Search, SquarePen } from "@remit/ui/icons";
@@ -151,6 +152,7 @@ function MailLayout() {
 	const [openedSearch, setOpenedSearch] = useState<{
 		view: string;
 		as: "screen" | "field";
+		caret?: SearchCaretRequest;
 	}>();
 	const [searchView, setSearchView] = useState(viewKey);
 	if (searchView !== viewKey) {
@@ -182,16 +184,17 @@ function MailLayout() {
 	const goToSection = useGoToSection();
 	const browsed = useBrowsedList();
 	const openSearch = () => {
+		const caret = { cursor: searchInput.length, focus: true };
 		const isDrafts =
 			browsed.mailboxId !== undefined &&
 			resultFolderIndex.get(browsed.mailboxId)?.role === "drafts";
 		// These two lists have no search of their own on a phone.
 		if (!isDrafts && browsed.list !== "outbox") {
 			// Within the tap, or a phone does not bring up its keyboard.
-			flushSync(() => setOpenedSearch({ view: viewKey, as: "screen" }));
+			flushSync(() => setOpenedSearch({ view: viewKey, as: "screen", caret }));
 			return;
 		}
-		setOpenedSearch({ view: MAIL_INBOX_ROUTE_ID, as: "screen" });
+		setOpenedSearch({ view: MAIL_INBOX_ROUTE_ID, as: "screen", caret });
 		goToSection("inbox");
 	};
 
