@@ -225,6 +225,59 @@ export const NewEvent: Story = {
 	},
 };
 
+/** Drags one hour down from a slot, as a mouse does. */
+const dragHour = async (dayIndex: number, hour: number) => {
+	const grid = await page().findByRole("application", { name: "Time grid" });
+	const { left, top, width, height } = grid.getBoundingClientRect();
+	const clientX = left + (width * (dayIndex + 0.5)) / 7;
+	const at = (hours: number) => ({
+		clientX,
+		clientY: top + (height * hours) / 24 + 2,
+	});
+	const from = at(hour);
+	const target = document.elementFromPoint(from.clientX, from.clientY);
+	if (!target) throw new Error("the slot is out of view");
+	await userEvent.pointer([
+		{ keys: "[MouseLeft>]", target, coords: from },
+		{ target, coords: at(hour + 0.5) },
+		{ target, coords: at(hour + 1) },
+		{ keys: "[/MouseLeft]", target, coords: at(hour + 1) },
+	]);
+	return page().findByRole("dialog", { name: "New event" });
+};
+
+/** The cursor starts in the title, and stays in its field when the event moves. */
+export const DraggedEvent: Story = {
+	name: "Dragged event",
+	tags: ["!dev"],
+	play: async () => {
+		const first = await dragHour(4, 10);
+		await userEvent.keyboard("Night train");
+		await expect(
+			within(first).getByRole("textbox", { name: "Title" }),
+		).toHaveValue("Night train");
+		await userEvent.keyboard("{Escape}");
+		await expect(
+			page().getByRole("application", { name: "Time grid" }),
+		).toHaveFocus();
+
+		const second = await dragHour(1, 10);
+		const location = within(second).getByRole("textbox", { name: "Location" });
+		await userEvent.click(location);
+		await dragHour(5, 11);
+		await expect(location).toHaveFocus();
+		await userEvent.click(
+			within(second).getByRole("button", { name: "More options" }),
+		);
+		const sidebar = await page().findByRole("complementary", { name: "Event" });
+		await waitFor(() =>
+			expect(
+				within(sidebar).getByRole("textbox", { name: "Location" }),
+			).toHaveFocus(),
+		);
+	},
+};
+
 /** What was typed outlives every press beside the card. Only Mail asks first. */
 export const TypedEvent: Story = {
 	name: "Typed event",
