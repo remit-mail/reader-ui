@@ -1,4 +1,5 @@
 import {
+	outboxDetailOperationsGetOutboxMessageOptions,
 	outboxDetailOperationsUpdateOutboxMessageMutation,
 	outboxOperationsCreateOutboxMessageMutation,
 	outboxOperationsListOutboxMessagesOptions,
@@ -39,6 +40,22 @@ export type UnsavedEdits = Pick<
 	| "textBody"
 	| "htmlBody"
 >;
+
+const editsOf = ({
+	toAddresses,
+	ccAddresses,
+	bccAddresses,
+	subject,
+	textBody,
+	htmlBody,
+}: DraftData): UnsavedEdits => ({
+	toAddresses,
+	ccAddresses,
+	bccAddresses,
+	subject,
+	textBody,
+	htmlBody,
+});
 
 const UNSAVED = "remit:unsaved-draft:";
 const composerPath = () => `${location.pathname}${location.search}`;
@@ -199,22 +216,7 @@ export const useSaveDraft = ({
 		(data: DraftData) => {
 			if (!partitionKey) return;
 			const key = unsavedKey(targetIdRef.current);
-			const {
-				toAddresses,
-				ccAddresses,
-				bccAddresses,
-				subject,
-				textBody,
-				htmlBody,
-			} = data;
-			return keepUnsavedEdits(key, partitionKey, {
-				toAddresses,
-				ccAddresses,
-				bccAddresses,
-				subject,
-				textBody,
-				htmlBody,
-			});
+			return keepUnsavedEdits(key, partitionKey, editsOf(data));
 		},
 		[partitionKey],
 	);
@@ -238,6 +240,14 @@ export const useSaveDraft = ({
 						references: data.references,
 					},
 				});
+				// A composer opens the draft from this copy, so an old one brings back
+				// what was changed.
+				queryClient.setQueryData(
+					outboxDetailOperationsGetOutboxMessageOptions({
+						path: { outboxMessageId: targetId },
+					}).queryKey,
+					(stored) => stored && { ...stored, ...editsOf(data) },
+				);
 				acknowledge?.();
 				setSaveState(SAVED);
 				return result;

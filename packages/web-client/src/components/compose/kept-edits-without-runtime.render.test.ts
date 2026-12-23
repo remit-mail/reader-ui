@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
 import { BroadcastChannel } from "node:worker_threads";
 import { outboxDetailOperationsGetOutboxMessageOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
+import type {
+	RemitImapAccountResponse,
+	RemitImapDescribeMessageResponse,
+} from "@remit/api-http-client/types.gen.ts";
 import {
 	type AnyRouter,
 	createMemoryHistory,
@@ -96,12 +99,19 @@ function Composer() {
 	});
 }
 
-const mount = (answer: (path: string) => unknown) => {
+const mount = (
+	answer: (path: string) => unknown,
+	composer = createElement(Composer),
+	session: Promise<void> = Promise.resolve(),
+) => {
 	http = mockFetch((call) =>
 		call.path === "/api/session"
-			? new Response(JSON.stringify({ partitionKey: "P" }), {
-					headers: { "content-type": "application/json" },
-				})
+			? session.then(
+					() =>
+						new Response(JSON.stringify({ partitionKey: "P" }), {
+							headers: { "content-type": "application/json" },
+						}),
+				)
 			: call.path.endsWith("/config")
 				? { accounts: [account] }
 				: answer(call.path),
@@ -114,7 +124,7 @@ const mount = (answer: (path: string) => unknown) => {
 				history: createMemoryHistory({ initialEntries: ["/"] }),
 			}) as unknown as AnyRouter,
 			// biome-ignore lint/correctness/noChildrenProp: RouterContextProvider types `children` as a required prop, which createElement's rest-argument form does not satisfy
-			children: createElement(ComposeProvider, null, createElement(Composer)),
+			children: createElement(ComposeProvider, null, composer),
 		}),
 	);
 };
@@ -147,4 +157,43 @@ it("gives another draft its own text when the first one's edits were taken", asy
 		[],
 	);
 	assert.ok(window.sessionStorage.getItem("remit:unsaved-draft:draft-a"));
+});
+
+it("does not fill a reply from the original while its kept edits are on their way", async () => {
+	keep(`${location.pathname}${location.search}`, "Kept for the reply");
+	let answerSession = (): void => undefined;
+	mount(
+		() => ({}),
+		createElement(ComposeForm, {
+			mode: "reply",
+			account,
+			sourceMessage: {
+				message: { messageId: "msg-1" },
+				envelope: {
+					subject: "Lunch",
+					from: [{ normalizedEmail: "sender@example.com" }],
+					replyTo: [],
+					to: [],
+					cc: [],
+				},
+				references: [],
+				bodyParts: [],
+			} as unknown as RemitImapDescribeMessageResponse,
+			onDraftCreated: () => undefined,
+			onClose: () => undefined,
+		}),
+		new Promise((resolve) => {
+			answerSession = resolve;
+		}),
+	);
+	await harness?.wait(50);
+	assert.equal(subject(), "");
+
+	answerSession();
+	await harness?.waitFor(() => subject() !== "", "the kept edits are back");
+	assert.equal(subject(), "Kept for the reply");
+	assert.equal(
+		harness?.query('[aria-label="Remove sender@example.com"]'),
+		null,
+	);
 });
