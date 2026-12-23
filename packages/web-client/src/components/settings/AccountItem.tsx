@@ -5,9 +5,11 @@ import type {
 import {
 	AccountHealthCard,
 	type AccountService,
+	Button,
 	FailureAlert,
 	type RowAction,
 	RowActions,
+	SeverityAlert,
 } from "@remit/ui";
 import { Trash } from "@remit/ui/icons";
 import { formatRelativeTime } from "../../lib/format";
@@ -77,10 +79,6 @@ const errorDetailOf = (
 	// disabled" is a tenant setting — so the stored reason outranks the generic one.
 	if (account.connectionState === "reauth_required")
 		return account.lastError ?? "Re-authentication required";
-	// The account arrived from a config file, which never carries a password
-	// (#1021). The import wizard's "Finish later" leaves exactly these behind.
-	if (account.connectionState === "credentials_missing")
-		return "Imported from a config file, which carries no password. Enter one to bring in its mail.";
 	return account.lastError;
 };
 
@@ -127,7 +125,10 @@ export function AccountItem({
 	const ended = account.signIn?.state === "Ended" ? account.signIn : undefined;
 	// The alert below the card says it, in place of the server's own words.
 	const mailEnded = Boolean(ended && mailSignIn);
-	const errorDetail = mailEnded ? undefined : errorDetailOf(account);
+	// An import leaves it like this. Nothing is broken, so it has no error.
+	const waitsForPassword = account.connectionState === "credentials_missing";
+	const errorDetail =
+		mailEnded || waitsForPassword ? undefined : errorDetailOf(account);
 
 	const primaryAction = (): RowAction | undefined => {
 		if (!hasMail(account)) return undefined;
@@ -140,8 +141,6 @@ export function AccountItem({
 				busyLabel: "Redirecting…",
 				onClick: isOldMicrosoft(account) ? onReconnect : signInAgain,
 			};
-		if (account.connectionState === "credentials_missing")
-			return { label: "Enter password", variant: "secondary", onClick: onEdit };
 		if (errorDetail)
 			return { label: "Reconnect", variant: "secondary", onClick: onEdit };
 		return { label: "Manage", onClick: onEdit };
@@ -184,6 +183,22 @@ export function AccountItem({
 					onRetry={signInAgain}
 					retryLabel="Sign in again"
 				/>
+			)}
+			{waitsForPassword && (
+				<SeverityAlert
+					severity="warning"
+					title="This account needs its password."
+					error="A config file carries no passwords. Enter it here to get new mail. The mail Remit already has stays."
+				>
+					<Button
+						size="sm"
+						variant="secondary"
+						className="min-h-11 desktop:min-h-7"
+						onClick={onEdit}
+					>
+						Enter password
+					</Button>
+				</SeverityAlert>
 			)}
 			<SpecialFolderPrompt account={account} />
 			{mailSignIn && offered.length > 1 ? (

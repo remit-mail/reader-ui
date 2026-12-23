@@ -189,6 +189,8 @@ function AccountsSettings() {
 	);
 	const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
 	const [focusSmtp, setFocusSmtp] = useState(false);
+	/** Accounts that got the password they waited for, on this page. */
+	const [passwordSavedFor, setPasswordSavedFor] = useState<string[]>([]);
 	const [deletingAccountId, setDeletingAccountId] = useState<string | null>(
 		null,
 	);
@@ -369,13 +371,19 @@ function AccountsSettings() {
 		},
 	});
 
+	// The server says that an account waits for its password until it connected.
+	const accounts = config?.accounts.map((account) =>
+		account.connectionState === "credentials_missing" &&
+		passwordSavedFor.includes(account.accountId)
+			? { ...account, connectionState: "not_authenticated" as const }
+			: account,
+	);
+
 	const accountToDelete = config?.accounts.find(
 		(a) => a.accountId === deletingAccountId,
 	);
 
-	const accountToEdit = config?.accounts.find(
-		(a) => a.accountId === editingAccountId,
-	);
+	const accountToEdit = accounts?.find((a) => a.accountId === editingAccountId);
 
 	const calendarsOf = (accountId: string | undefined) =>
 		collections.filter((calendar) => calendar.accountId === accountId);
@@ -443,7 +451,7 @@ function AccountsSettings() {
 				</div>
 			) : (
 				<div className="space-y-3">
-					{config.accounts.map((account) => (
+					{accounts?.map((account) => (
 						<AccountItem
 							key={account.accountId}
 							account={account}
@@ -502,9 +510,13 @@ function AccountsSettings() {
 
 			{/* Add/Edit Form Panel */}
 			<AccountFormPanel
+				key={accountToEdit?.accountId}
 				isOpen={showForm || !!editingAccountId}
 				account={accountToEdit}
 				focusSmtp={focusSmtp}
+				onPasswordSaved={(accountId) =>
+					setPasswordSavedFor((saved) => [...saved, accountId])
+				}
 				onClose={handleClosePanel}
 			/>
 

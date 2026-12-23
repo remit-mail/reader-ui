@@ -563,7 +563,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 					sections={groupReportSections(report?.items ?? [])}
 					fileName={file?.name ?? "the config file"}
 					warnings={[
-						"This preview merges into the configuration already here. Existing accounts get the file's server settings and keep their stored passwords. Nothing changes until you apply.",
+						"This preview merges into the configuration already here. Existing accounts get the file's server settings, and an account whose server changes may need its password again. Nothing changes until you apply.",
 						...(report?.warnings ?? []).map((warning) => warning.message),
 					]}
 					applying={applying}

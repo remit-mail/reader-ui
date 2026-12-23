@@ -14,7 +14,9 @@ import {
 	Badge,
 	Button,
 	CheckRow,
+	cn,
 	FailureAlert,
+	SeverityAlert,
 	type WizardStep,
 } from "@remit/ui";
 import {
@@ -379,7 +381,7 @@ function credentialBadge(state: CredentialState): ReactNode {
 	if (state === "entered") return <Badge variant="success-light">ready</Badge>;
 	if (state === "failed")
 		return <Badge variant="destructive-light">sign-in failed</Badge>;
-	return <Badge variant="destructive-light">credentials needed</Badge>;
+	return <Badge variant="warning-light">credentials needed</Badge>;
 }
 
 export function AccountCredentialsList({
@@ -397,11 +399,12 @@ export function AccountCredentialsList({
 			{accounts.map((account) => (
 				<li
 					key={account.accountId}
-					className={
-						account.state === "entered"
-							? "flex flex-wrap items-start justify-between gap-3 py-3"
-							: "flex flex-wrap items-start justify-between gap-3 border-l-2 border-destructive tint [--c:var(--fabric-bad)] py-3 pl-3"
-					}
+					className={cn(
+						"flex flex-wrap items-start justify-between gap-3 py-3",
+						account.state === "needed" && "border-l-2 border-l-warning pl-3",
+						account.state === "failed" &&
+							"border-l-2 border-l-destructive tint [--c:var(--fabric-bad)] pl-3",
+					)}
 				>
 					<div className="min-w-0">
 						<div className="flex flex-wrap items-center gap-2">
@@ -415,7 +418,14 @@ export function AccountCredentialsList({
 							{account.server && ` · ${account.server}`}
 						</p>
 						{account.state !== "entered" && (
-							<p className="mt-1 text-xs text-destructive">
+							<p
+								className={cn(
+									"mt-1 text-xs",
+									account.state === "failed"
+										? "text-destructive"
+										: "text-muted-foreground",
+								)}
+							>
 								{account.failure ??
 									(account.provider
 										? `Config files never carry a sign-in. Sign in with ${account.provider} again to use this account.`
@@ -488,9 +498,10 @@ export function StepCredentialsOverview({
 			<div className="space-y-4">
 				{error && <FailureAlert title={error} />}
 				{outstanding > 0 && (
-					<FailureAlert
+					<SeverityAlert
+						severity="warning"
 						title={`${outstanding} of ${accounts.length} accounts cannot sync yet.`}
-						error="They stay listed in Settings, marked like this, until you sign in — no mail arrives for them in the meantime."
+						error="Settings asks for them until you sign in. No new mail arrives for them in the meantime."
 					/>
 				)}
 				<AccountCredentialsList
@@ -709,7 +720,8 @@ export function StepPartialImport({
 				<FailureAlert title={message} />
 				<p className="text-dense text-muted-foreground">
 					Retrying merges the whole file again. It writes the file's values over
-					what landed, and keeps the passwords stored here.
+					what landed. An account whose server changes may need its password
+					again.
 				</p>
 				<div className="divide-y divide-border">
 					{results.map((result) => (

@@ -1,3 +1,5 @@
+import { codedApiErrorBody } from "../../lib/api";
+
 /**
  * Default SMTP defaults applied when auto-filling from IMAP at save time.
  *
@@ -102,4 +104,64 @@ export const accountIsMissingSmtp = (account: {
 	smtpEnabled?: boolean;
 }): boolean => {
 	return account.smtpEnabled !== true;
+};
+
+interface ServerFields {
+	imapHost: string;
+	imapPort: number;
+	imapTls: boolean;
+	imapStartTls: boolean;
+	smtpHost?: string;
+	smtpPort?: number;
+	smtpTls?: boolean;
+	smtpStartTls?: boolean;
+}
+
+/**
+ * The servers a person changed since the form opened, each with all its
+ * settings. Port and security say nothing without an SMTP server.
+ */
+export const changedServers = (
+	{
+		imapHost,
+		imapPort,
+		imapTls,
+		imapStartTls,
+		smtpHost,
+		smtpPort,
+		smtpTls,
+		smtpStartTls,
+	}: ServerFields,
+	opened: Partial<ServerFields> = {},
+): Partial<ServerFields> => {
+	const imap = { imapHost, imapPort, imapTls, imapStartTls };
+	const smtp = smtpHost
+		? { smtpHost, smtpPort, smtpTls, smtpStartTls }
+		: { smtpHost };
+	const isChanged = (server: Partial<ServerFields>) =>
+		Object.entries(server).some(
+			([field, value]) => value !== opened[field as keyof ServerFields],
+		);
+	return {
+		...(isChanged(imap) && imap),
+		...(isChanged(smtp) && smtp),
+	};
+};
+
+export const isPasswordRequiredRefusal = (error: unknown): boolean =>
+	codedApiErrorBody(error)?.code === "account_password_required";
+
+/** The field to open when the server asks for the password. */
+export const passwordToAskFor = (
+	servers: Partial<ServerFields>,
+	values: {
+		password?: string;
+		smtpPassword?: string;
+		useDifferentSmtpCreds?: boolean;
+	},
+): "password" | "smtpPassword" => {
+	const sendsWithItsOwn =
+		values.useDifferentSmtpCreds && servers.smtpHost && !values.smtpPassword;
+	const imapIsSettled = values.password || servers.imapHost === undefined;
+	return sendsWithItsOwn && imapIsSettled ? "smtpPassword" : "password";
 };

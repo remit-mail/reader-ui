@@ -169,7 +169,7 @@ describe("ConfigImportWizard — an instance that is not empty", () => {
 		await dom.flush();
 		assert.match(
 			dom.text(),
-			/Existing accounts get the file's server settings and keep their stored passwords/,
+			/an account whose server changes may need its password again/,
 		);
 		assert.doesNotMatch(dom.text(), /Stop, keep this instance/);
 		assert.deepEqual(done, []);

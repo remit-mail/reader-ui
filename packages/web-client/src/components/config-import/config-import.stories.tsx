@@ -319,7 +319,7 @@ export const AlreadyConfigured: Story = {
 			sections={dryRunSections}
 			fileName={CONFIG_FILE_NAME}
 			warnings={[
-				"This preview merges into the configuration already here. Existing accounts get the file's server settings and keep their stored passwords. Nothing changes until you apply.",
+				"This preview merges into the configuration already here. Existing accounts get the file's server settings, and an account whose server changes may need its password again. Nothing changes until you apply.",
 			]}
 		/>
 	),

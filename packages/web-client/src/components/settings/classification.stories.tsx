@@ -225,7 +225,7 @@ const settingsHandlers = (
 			) {
 				return HttpResponse.json(
 					{
-						code: "ClassificationApiKeyRequired",
+						code: "classification_api_key_required",
 						message:
 							"classificationApiKey is required for Mistral: no key is saved, and the deployment's key only applies to its own preset and base URL",
 					},

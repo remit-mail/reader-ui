@@ -3,9 +3,11 @@ import { describe, test } from "node:test";
 import {
 	accountIsMissingSmtp,
 	appendAppPasswordHint,
+	changedServers,
 	computeSmtpAutoFill,
 	deriveSmtpHostFromImap,
 	isAuthError,
+	passwordToAskFor,
 } from "./account-form-helpers.js";
 
 describe("deriveSmtpHostFromImap", () => {
@@ -168,5 +170,83 @@ describe("appendAppPasswordHint", () => {
 
 	test("returns undefined when there is no message", () => {
 		assert.equal(appendAppPasswordHint(undefined, hint), undefined);
+	});
+});
+
+describe("changedServers", () => {
+	const imap = {
+		imapHost: "imap.example.com",
+		imapPort: 993,
+		imapTls: true,
+		imapStartTls: false,
+	};
+	const smtp = {
+		smtpHost: "smtp.example.com",
+		smtpPort: 465,
+		smtpTls: true,
+		smtpStartTls: false,
+	};
+
+	test("is empty for the servers the form opened with", () => {
+		assert.deepEqual(
+			changedServers({ ...imap, ...smtp }, { ...imap, ...smtp }),
+			{},
+		);
+	});
+
+	test("holds the changed server with its settings, and not the other", () => {
+		assert.deepEqual(
+			changedServers(
+				{ ...imap, ...smtp, imapHost: "mail.example.net" },
+				{ ...imap, ...smtp },
+			),
+			{ ...imap, imapHost: "mail.example.net" },
+		);
+	});
+
+	test("sends the port and security the form proposed with a new SMTP server", () => {
+		const proposed = { ...imap, ...smtp, smtpHost: "" };
+		assert.deepEqual(changedServers({ ...imap, ...smtp }, proposed), smtp);
+	});
+
+	test("holds only the empty SMTP server when a person takes it out", () => {
+		assert.deepEqual(
+			changedServers({ ...imap, ...smtp, smtpHost: "" }, { ...imap, ...smtp }),
+			{ smtpHost: "" },
+		);
+	});
+});
+
+describe("passwordToAskFor", () => {
+	const own = { useDifferentSmtpCreds: true };
+
+	test("asks for the SMTP password when only that server has its own", () => {
+		assert.equal(
+			passwordToAskFor({ smtpHost: "smtp.example.net" }, own),
+			"smtpPassword",
+		);
+		assert.equal(
+			passwordToAskFor({ smtpHost: "smtp.example.net" }, {}),
+			"password",
+		);
+	});
+
+	test("asks for the account's password first when both servers changed", () => {
+		const both = { imapHost: "imap.example.net", smtpHost: "smtp.example.net" };
+		assert.equal(passwordToAskFor(both, own), "password");
+		assert.equal(
+			passwordToAskFor(both, { ...own, password: "new-app-password" }),
+			"smtpPassword",
+		);
+	});
+
+	test("asks for the account's password when the SMTP password was given", () => {
+		assert.equal(
+			passwordToAskFor(
+				{ smtpHost: "smtp.example.net" },
+				{ ...own, smtpPassword: "new-app-password" },
+			),
+			"password",
+		);
 	});
 });
