@@ -2,11 +2,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PluginOption } from "vite";
-import type { ManifestOptions } from "vite-plugin-pwa";
 
 export interface PwaOptions {
 	enabled: boolean;
-	manifestOverrides?: Partial<ManifestOptions>;
+	/** Web app manifest members, written over the default manifest. */
+	manifestOverrides?: Record<string, unknown>;
 	/** Host-owned paths excluded from shell navigation, including descendants. */
 	navigationDenylist?: readonly string[];
 	/** Stage required host assets before the precache is generated. */

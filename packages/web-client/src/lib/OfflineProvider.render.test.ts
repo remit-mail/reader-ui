@@ -70,8 +70,11 @@ test("a session check that fails at startup opens the banner above the app", asy
 		http.restore();
 	});
 
-	dom.render(offlineApp(installOfflineRuntime(options)!));
+	const runtime = installOfflineRuntime(options)!;
+	runtime.report(new Error("Reported before the page"));
+	dom.render(offlineApp(runtime));
 
 	await dom.waitFor(() => dom.text().includes("Session check failed: 503"));
+	assert.match(dom.text(), /1 more after this one/);
 	assert.match(dom.text(), /Downloads could not be updated.*the app/s);
 });

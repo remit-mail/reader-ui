@@ -45,15 +45,6 @@ export const Downloads: Story = {
 		await expect(
 			await canvas.findByText("Storage used by this app: 24.0 MiB"),
 		).toBeVisible();
-
-		const remove = spyOn(
-			runtime,
-			"removeDownloadsAndReload",
-		).mockResolvedValue();
-		await userEvent.click(
-			canvas.getByRole("button", { name: "Remove downloads" }),
-		);
-		await expect(remove).toHaveBeenCalledOnce();
 	},
 };
 

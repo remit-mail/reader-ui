@@ -35,15 +35,17 @@ function checkOfflineFormat(partition: Partition | undefined): void {
 
 export class OfflineRuntime {
 	state: OfflineState = {};
-	/** Opens the page banner. `OfflineProvider` sets it before `start()`. */
-	report!: (error: unknown) => void;
+	private reporter?: (error: unknown) => void;
+	private unreported: unknown[] = [];
+	private disposal = new AbortController();
+	private signal = AbortSignal.any([sessionSignal, this.disposal.signal]);
+	private releaseUpdates = registerUpdateBlocker(() => this.pending > 0);
 	private listeners = new Set<() => void>();
 	private pending = 0;
 	private partitionRead?: Promise<Partition | undefined>;
 	private persistenceRequested = false;
 
 	constructor(readonly options: OfflineOptions) {
-		registerUpdateBlocker(() => this.pending > 0);
 		navigator.serviceWorker?.addEventListener(
 			"message",
 			(event) => {
@@ -54,8 +56,26 @@ export class OfflineRuntime {
 						),
 					);
 			},
-			{ signal: sessionSignal },
+			{ signal: this.signal },
 		);
+	}
+
+	dispose(): void {
+		this.disposal.abort();
+		this.releaseUpdates();
+	}
+
+	/** Errors from before the page has a banner wait for it. */
+	report = (error: unknown): void => {
+		if (this.reporter) this.reporter(error);
+		else this.unreported.push(error);
+	};
+	attachReporter(reporter: (error: unknown) => void): () => void {
+		this.reporter = reporter;
+		for (const error of this.unreported.splice(0)) reporter(error);
+		return () => {
+			this.reporter = undefined;
+		};
 	}
 
 	subscribe = (listener: () => void): (() => void) => {
@@ -85,10 +105,10 @@ export class OfflineRuntime {
 	async start(): Promise<void> {
 		await this.localPartition();
 		window.addEventListener("online", this.refreshSession, {
-			signal: sessionSignal,
+			signal: this.signal,
 		});
 		document.addEventListener("visibilitychange", this.refreshSession, {
-			signal: sessionSignal,
+			signal: this.signal,
 		});
 		void this.bindSession().catch(this.report);
 		await this.storage(window.matchMedia("(display-mode: standalone)").matches);
@@ -206,6 +226,7 @@ export const getOfflineRuntime = (): OfflineRuntime | undefined => runtime;
 export const installOfflineRuntime = (
 	options?: OfflineOptions,
 ): OfflineRuntime | undefined => {
+	runtime?.dispose();
 	runtime = options && new OfflineRuntime(options);
 	return runtime;
 };

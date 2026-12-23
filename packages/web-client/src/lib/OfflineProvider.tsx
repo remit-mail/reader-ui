@@ -19,15 +19,17 @@ export const OfflineProvider = ({
 	const { pushError } = useErrorBanners();
 	const { t } = useTranslation("common", { useSuspense: false });
 	const [startupFailed, setStartupFailed] = useState(false);
-	useEffect(() => {
-		runtime.report = (error) => {
-			pushError({
-				title: t("offlineStorage.failed", "Downloads could not be updated"),
-				detail: formatErrorDetail(error),
-				error,
-			});
-		};
-	}, [runtime, pushError, t]);
+	useEffect(
+		() =>
+			runtime.attachReporter((error) =>
+				pushError({
+					title: t("offlineStorage.failed", "Downloads could not be updated"),
+					detail: formatErrorDetail(error),
+					error,
+				}),
+			),
+		[runtime, pushError, t],
+	);
 	useEffect(() => {
 		void runtime.start().catch(() => setStartupFailed(true));
 	}, [runtime]);

@@ -279,9 +279,10 @@ export const MessageBody = ({
 				allowImages={allowImages}
 				loadExternalImage={proxyUrl ? loadExternalImage : undefined}
 				resolveCid={resolveCid}
-				renderBlockedNotice={(blockedImageCount) => (
+				renderBlockedNotice={(blockedImageCount, canLoadBlockedImages) => (
 					<BlockedImagesNotice
 						blockedImageCount={blockedImageCount}
+						canLoadOnce={canLoadBlockedImages}
 						canAlwaysTrust={canAlwaysTrust}
 						isTrustPending={isTrustPending}
 						isSenderBlocked={isBlocked}

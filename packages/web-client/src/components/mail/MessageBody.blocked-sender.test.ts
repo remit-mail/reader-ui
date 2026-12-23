@@ -88,16 +88,15 @@ const rerender = (
 const frameHtml = (dom: DomHarness): string =>
 	dom.query<HTMLIFrameElement>("iframe")?.getAttribute("srcdoc") ?? "";
 
-// A blocked image keeps its original URL in `data-blocked-src` — only a live
-// `src=` means the browser will fetch it.
 const REMOTE_SRC = /\ssrc="https:\/\/tracker\.example\/hero\.png"/;
+const PLACEHOLDER_SRC = /\ssrc="data:image\/svg\+xml/;
 
 describe("MessageBody image gating — blocked senders (#352)", () => {
 	it("never auto-loads images for a blocked sender", () => {
 		const dom = mount({ isBlocked: true });
 		assert.match(
 			frameHtml(dom),
-			/data-blocked-src/,
+			PLACEHOLDER_SRC,
 			"a blocked sender's remote images must stay placeholders",
 		);
 		assert.doesNotMatch(frameHtml(dom), REMOTE_SRC);
@@ -121,26 +120,19 @@ describe("MessageBody image gating — blocked senders (#352)", () => {
 
 	it("keeps images blocked when the sender is both blocked and trusted", () => {
 		const dom = mount({ isBlocked: true, isTrusted: true });
-		assert.match(frameHtml(dom), /data-blocked-src/);
+		assert.match(frameHtml(dom), PLACEHOLDER_SRC);
 		assert.equal(dom.queryAll("button").length, 0);
 		assert.match(dom.text(), /you blocked this sender/);
 	});
 
 	it("emits no fetchable tracker URL through srcset, picture or poster either", () => {
 		const dom = mount({ isBlocked: true }, { html: MULTI_VECTOR_HTML });
-		// The placeholder swap parks the original `img src` in
-		// `data-blocked-src` for "load once"; anywhere else in the srcdoc, a
-		// tracker URL is a request the frame will make.
-		const live = frameHtml(dom).replace(/data-blocked-src="[^"]*"/g, "");
 		assert.doesNotMatch(
-			live,
+			frameHtml(dom),
 			/tracker\.example/,
 			"blocked means no remote image request, whichever attribute names it",
 		);
-		assert.match(
-			frameHtml(dom),
-			/data-blocked-src="https:\/\/tracker\.example/,
-		);
+		assert.match(frameHtml(dom), PLACEHOLDER_SRC);
 	});
 });
 
@@ -157,7 +149,7 @@ describe("MessageBody load-once is scoped to one message (#352)", () => {
 			REMOTE_SRC,
 			"a load-once decision belongs to the message it was taken on",
 		);
-		assert.match(frameHtml(dom), /data-blocked-src/);
+		assert.match(frameHtml(dom), PLACEHOLDER_SRC);
 		assert.ok(dom.byText("button", "Load once"));
 	});
 
@@ -173,16 +165,27 @@ describe("MessageBody image gating — the states blocking must not change", () 
 	it("auto-loads a trusted sender's images and shows no notice", () => {
 		const dom = mount({ isTrusted: true });
 		assert.match(frameHtml(dom), REMOTE_SRC);
-		assert.doesNotMatch(frameHtml(dom), /data-blocked-src/);
+		assert.doesNotMatch(frameHtml(dom), PLACEHOLDER_SRC);
 		assert.doesNotMatch(dom.text(), /hidden|blocked for privacy/);
 	});
 
 	it("still offers Load once and Always trust to a merely untrusted sender", () => {
 		const dom = mount({});
-		assert.match(frameHtml(dom), /data-blocked-src/);
+		assert.match(frameHtml(dom), PLACEHOLDER_SRC);
 		assert.match(dom.text(), /2 images blocked for privacy/);
 		assert.ok(dom.byText("button", "Load once"));
 		assert.ok(dom.byText("button", "Always trust"));
+	});
+
+	it("counts CSS images but offers no Load once when loading cannot show them", () => {
+		const dom = mount(
+			{},
+			{
+				html: `<div style="background:url('https://tracker.example/hero.png')">Sale</div>`,
+			},
+		);
+		assert.match(dom.text(), /1 image blocked for privacy/);
+		assert.doesNotMatch(dom.text(), /Load once/);
 	});
 
 	it("loads the images once the untrusted sender's Load once is taken", () => {

@@ -185,8 +185,6 @@ const mount = async (flags: RemitImapAddressFlags): Promise<DomHarness> => {
 const frameHtml = (dom: DomHarness): string =>
 	dom.query<HTMLIFrameElement>("iframe")?.getAttribute("srcdoc") ?? "";
 
-// A blocked image keeps its original URL in `data-blocked-src`; only a live
-// `src=` means the browser will fetch it.
 const REMOTE_SRC = /\ssrc="https:\/\/tracker\.example\/hero\.png"/;
 
 const notice = (dom: DomHarness) =>
@@ -202,7 +200,7 @@ describe("MessageCard reads flags.blocked on the render path (#352)", () => {
 		const dom = await mount({ blocked: { value: true, setAt: 1 } });
 
 		assert.doesNotMatch(frameHtml(dom), REMOTE_SRC);
-		assert.match(frameHtml(dom), /data-blocked-src/);
+		assert.match(frameHtml(dom), /\ssrc="data:image\/svg\+xml/);
 		assert.match(notice(dom)?.textContent ?? "", /you blocked this sender/);
 		assert.equal(
 			dom.queryAll('[data-testid="blocked-images-notice"] button').length,

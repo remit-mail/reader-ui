@@ -8,7 +8,14 @@ import {
 	userSettingsOperationsGetUserSettingsQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { createShellQueryClient } from "../shell/query-client";
-import { admitContent, OFFLINE_FORMAT, type Partition } from "./offline-store";
+import { installOfflineRuntime } from "./offline-runtime";
+import {
+	admitContent,
+	OFFLINE_FORMAT,
+	type Partition,
+	SAVE_FAILED,
+} from "./offline-store";
+import { canUpdate } from "./pwa-update";
 
 const partition: Partition = {
 	key: "tenant-a",
@@ -80,4 +87,29 @@ test("the offline shell runs reading queries offline and refetches them on recon
 		userSettingsOperationsGetUserSettingsQueryKey(),
 	])
 		assert.deepEqual({ ...client.getQueryDefaults(key) }, {});
+});
+
+test("a cleared runtime stops listening to the worker and no longer blocks an update", (t) => {
+	const worker = new EventTarget();
+	Object.defineProperty(navigator, "serviceWorker", {
+		value: worker,
+		configurable: true,
+	});
+	t.after(() => Reflect.deleteProperty(navigator, "serviceWorker"));
+	const saveFailed = () =>
+		worker.dispatchEvent(
+			new MessageEvent("message", { data: { type: SAVE_FAILED } }),
+		);
+	const reports: unknown[] = [];
+	const runtime = installOfflineRuntime({ sessionUrl: "/api/session" })!;
+	runtime.attachReporter((error) => reports.push(error));
+	void runtime.write(partition, async () => {}).catch(() => {});
+	saveFailed();
+	assert.equal(reports.length, 1);
+	assert.equal(canUpdate(), false);
+
+	installOfflineRuntime();
+	saveFailed();
+	assert.equal(reports.length, 1);
+	assert.equal(canUpdate(), true);
 });
