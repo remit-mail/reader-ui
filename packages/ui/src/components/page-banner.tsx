@@ -36,13 +36,12 @@ export interface PageBannerProps {
 const SEVERITIES: readonly PageBannerSeverity[] = ["error", "warning"];
 
 /**
- * The page-wide banner, in the flow above the page it belongs to. It is for what
- * went wrong: an action that worked shows in the page itself. Banners never
- * stack: one shows at a time and says how many wait behind it.
+ * The page-wide banner, over the top of the page, so nothing below it moves when
+ * it comes or goes. It is for what went wrong: an action that worked shows in the
+ * page itself. Banners never stack: one shows at a time and says how many wait
+ * behind it.
  *
  * It layers over an open sheet or panel, so a failure raised from one is seen.
- * The page below pads its own top for the notch, and the banner already did, so
- * the negative margin tucks that padding under the banner.
  */
 export function PageBanner({ entries, onDismiss }: PageBannerProps) {
 	const [entry] = SEVERITIES.flatMap((kind) =>
@@ -61,7 +60,7 @@ export function PageBanner({ entries, onDismiss }: PageBannerProps) {
 	return (
 		<section
 			aria-label="Notifications"
-			className="pointer-events-auto relative z-[60] -mb-[env(safe-area-inset-top,0px)] shrink-0 bg-background px-2 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] pb-2"
+			className="pointer-events-none fixed inset-x-0 top-0 z-[60] px-2 pt-[calc(0.5rem+env(safe-area-inset-top,0px))]"
 		>
 			<SeverityAlert
 				key={id}
@@ -72,25 +71,30 @@ export function PageBanner({ entries, onDismiss }: PageBannerProps) {
 				retryLabel={entry.retryLabel ?? "Try again"}
 				reportHref={severity === "error" ? reportHref : undefined}
 				onDismiss={dismiss}
+				className="pointer-events-auto mx-auto max-w-2xl shadow-lg"
 			>
-				{action && (
-					<ButtonLink
-						size="sm"
-						variant="link"
-						className="px-0 text-current"
-						href={action.href}
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						{action.label}
-					</ButtonLink>
+				{(action || waiting > 0) && (
+					<>
+						{action && (
+							<ButtonLink
+								size="sm"
+								variant="link"
+								className="px-0 text-current"
+								href={action.href}
+								target="_blank"
+								rel="noopener noreferrer"
+							>
+								{action.label}
+							</ButtonLink>
+						)}
+						{waiting > 0 && (
+							<span className="text-xs text-muted-foreground">
+								{waiting} more after this one
+							</span>
+						)}
+					</>
 				)}
 			</SeverityAlert>
-			{waiting > 0 && (
-				<p className="px-2 pt-1 text-xs text-muted-foreground">
-					{waiting} more after this one
-				</p>
-			)}
 		</section>
 	);
 }

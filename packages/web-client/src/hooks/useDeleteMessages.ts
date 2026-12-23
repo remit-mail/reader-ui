@@ -210,6 +210,16 @@ export const useDeleteMessages = ({
 						: "Couldn't delete this message",
 				detail: formatErrorDetail(err),
 				error: err,
+				target: vars.map((target) => target.id).join(","),
+				// The failed call may have moved the mail after all, and a plain delete
+				// inside Trash erases. Only mail the user agreed to erase is erased.
+				onRetry: () =>
+					send(
+						vars.map((target) => ({
+							...target,
+							permanent: target.permanent ?? false,
+						})),
+					),
 			});
 		},
 		onSettled: (data, _err, _vars, context) => {

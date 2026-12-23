@@ -183,6 +183,13 @@ export const useMoveMessages = ({
 						: "Couldn't move this message",
 				detail: formatErrorDetail(err),
 				error: err,
+				target: vars.messages.map((message) => message.id).join(","),
+				onRetry: () =>
+					void moveMessages(
+						vars.messages,
+						vars.destinationMailboxId,
+						vars.expectedMailboxId,
+					),
 			});
 		},
 		onSettled: (data, _err, _vars, context) => {

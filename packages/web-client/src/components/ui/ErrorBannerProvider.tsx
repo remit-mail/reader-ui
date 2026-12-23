@@ -20,7 +20,6 @@ import {
 
 let pushed = 0;
 
-/** Renders the banner above its children, so they share a column with it. */
 export const ErrorBannerProvider = ({ children }: { children: ReactNode }) => {
 	const { t } = useTranslation("common", { useSuspense: false });
 	const [errors, setErrors] = useState<BannerEntry[]>([]);

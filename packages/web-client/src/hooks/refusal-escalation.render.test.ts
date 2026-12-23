@@ -224,6 +224,36 @@ describe("a move refused for an unsettled placement", () => {
 	});
 });
 
+describe("trying again after a failure", () => {
+	it("never erases mail nobody agreed to erase", async () => {
+		await mount(responder("/messages/delete", broken));
+		await act(async () => {
+			deleteMessages?.(["msg-1"]);
+		});
+		await settle();
+		harness?.click(harness.byText("button", "Try again"));
+		await settle();
+		assert.deepEqual(http?.to("/messages/delete")[1]?.body, {
+			messageIds: ["msg-1"],
+			permanent: false,
+			expectedMailboxId: INBOX,
+		});
+	});
+
+	it("repeats the same move", async () => {
+		await mount(responder("/messages/move", broken));
+		await act(async () => {
+			moveMessages?.(["msg-1"], ARCHIVE);
+		});
+		await settle();
+		harness?.click(harness.byText("button", "Try again"));
+		await settle();
+		const [first, second] = http?.to("/messages/move") ?? [];
+		assert.ok(second);
+		assert.deepEqual(second.body, first?.body);
+	});
+});
+
 describe("an empty Trash refused for its folder role", () => {
 	it("states the refusal in the pane without taking the screen", async () => {
 		await mount(responder("/trash/empty", refusal));

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { HttpResponse, http } from "msw";
 import { applyRequestHandlers } from "msw-storybook-addon";
 import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
@@ -110,8 +111,8 @@ const closesOnlyTheGap = async (act: () => Promise<void>) => {
 	await expect([...notices.said, ...noticesIn(document.body)]).toEqual([]);
 };
 
-const open = async () => {
-	const row = rows()[1];
+const open = async (index = 1) => {
+	const row = rows()[index];
 	if (!row) throw new Error("the list is empty");
 	await userEvent.click(row);
 };
@@ -156,4 +157,60 @@ export const OnDesktop: Story = {
 		await closesOnlyTheGap(() => moveOnDesktop("Archive"));
 		await closesOnlyTheGap(() => moveOnDesktop("Receipts"));
 	},
+};
+
+const placed = () => ({
+	rows: rows().map((row) => ({ id: row.dataset.messageId, top: top(row) })),
+	bars: bars(),
+});
+
+/** Two deletes fail. The rows come back, and no error moves the page. */
+const errorsMoveNothing = async (trash: (index: number) => Promise<void>) => {
+	await page().findAllByText(/unread$/);
+	await waitFor(() => expect(rows().length).toBeGreaterThan(2));
+	const before = placed();
+	const staysPut = () => waitFor(() => expect(placed()).toEqual(before));
+
+	await trash(1);
+	await page().findByText("Couldn't delete this message");
+	await staysPut();
+	await trash(2);
+	await page().findByText("1 more after this one");
+	await staysPut();
+	for (const name of ["Dismiss", "Dismiss"]) {
+		await press(name);
+		await staysPut();
+	}
+	await expect(page().queryByText("Couldn't delete this message")).toBeNull();
+};
+
+const failingDeletes = () =>
+	applyRequestHandlers([
+		http.post("*/api/messages/delete", () =>
+			HttpResponse.json(
+				{ message: "The mail server is busy." },
+				{ status: 409 },
+			),
+		),
+		...mailHandlers(world),
+	]);
+
+export const ErrorsOnThePhone: Story = {
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	beforeEach: failingDeletes,
+	play: () =>
+		errorsMoveNothing(async (index) => {
+			await open(index);
+			await press("Trash");
+		}),
+};
+
+export const ErrorsOnDesktop: Story = {
+	globals: { viewport: { value: "desktop", isRotated: false } },
+	beforeEach: failingDeletes,
+	play: () =>
+		errorsMoveNothing(async (index) => {
+			rows()[index]?.focus();
+			await userEvent.keyboard("#");
+		}),
 };

@@ -4,9 +4,9 @@ import { expect, userEvent, within } from "storybook/test";
 import { PageBanner, type PageBannerEntry } from "./page-banner.js";
 
 /**
- * The page-wide banner (#55), at the top of the page and in its flow, so it
- * pushes the page down instead of covering it. It names its own severity out
- * loud rather than leaving colour to carry the meaning.
+ * The page-wide banner (#55), over the top of the page, so the page keeps its
+ * place. It names its own severity out loud rather than leaving colour to carry
+ * the meaning.
  *
  * Every error banner carries a prefilled report link, so reporting a failure
  * the user cannot act on is one click instead of a form they have to
@@ -24,7 +24,7 @@ function Page({ entries: initial }: { entries: PageBannerEntry[] }) {
 				}
 			/>
 			<main className="min-h-0 flex-1 border-t border-border p-4 text-sm text-muted-foreground">
-				The page starts under the banner.
+				The page keeps its place under the banner.
 			</main>
 		</div>
 	);
