@@ -89,9 +89,12 @@ export function MessageSettlementAlert({
 
 	const onMoveAgain = useCallback(
 		(destinationMailboxId: string) => {
-			moveMessages([threadMessage.messageId], destinationMailboxId);
+			moveMessages(
+				[{ id: threadMessage.messageId, mailboxId: threadMessage.mailboxId }],
+				destinationMailboxId,
+			);
 		},
-		[moveMessages, threadMessage.messageId],
+		[moveMessages, threadMessage.messageId, threadMessage.mailboxId],
 	);
 
 	const reportHref = useMemo(

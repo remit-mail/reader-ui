@@ -935,6 +935,7 @@ export {
 } from "./components/ui/table.js";
 export { Tabs, TabsList, TabsTrigger } from "./components/ui/tabs.js";
 export { Textarea } from "./components/ui/textarea.js";
+export { UndoLine, type UndoLineProps } from "./components/undo-line.js";
 export {
 	CheckRow,
 	type CheckRowProps,

@@ -119,7 +119,10 @@ export const useThreadActions = ({
 		(destinationMailboxId: string) => {
 			if (!thread) return;
 			moveMessages(
-				threadMessages(thread).map((message) => message.messageId),
+				threadMessages(thread).map((message) => ({
+					id: message.messageId,
+					mailboxId: message.mailboxId,
+				})),
 				destinationMailboxId,
 			);
 		},
