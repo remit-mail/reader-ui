@@ -14,6 +14,8 @@ export interface PushErrorInput {
 	onRetry?: () => void;
 	/** The person closed the banner. Not called when code takes it down. */
 	onDismiss?: () => void;
+	/** The id of a banner this one goes below, while that one is up. */
+	below?: string;
 	/** The error whose detail and stack belong to this banner. */
 	error?: unknown;
 }
@@ -87,6 +89,7 @@ const sameInput = (
 export const appendBanner = (
 	current: PageBannerEntry[],
 	entry: PageBannerEntry,
+	below?: string,
 ): PageBannerEntry[] => {
 	const filtered = current.filter(
 		(existing) =>
@@ -96,7 +99,9 @@ export const appendBanner = (
 				entry.severity,
 			),
 	);
-	const next = [...filtered, entry];
+	const found = filtered.findIndex((existing) => existing.id === below);
+	const at = found < 0 ? filtered.length : found;
+	const next = [...filtered.slice(0, at), entry, ...filtered.slice(at)];
 	if (next.length <= MAX_BANNERS) return next;
 	return next.slice(next.length - MAX_BANNERS);
 };
