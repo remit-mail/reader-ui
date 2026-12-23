@@ -267,7 +267,7 @@ function MailboxPaneProvider({
 		searchQuery,
 		onToggleIntelligence,
 		onOpenIntelligence,
-		onSearchClearQuery,
+		onLeaveSearch,
 	} = useMailContext();
 	const tokenContext = useSearchTokenContext();
 
@@ -431,8 +431,8 @@ function MailboxPaneProvider({
 	// it is a button that leaves the list exactly as narrowed as it found it.
 	const onClearNarrowing = useCallback(() => {
 		onClearFilters();
-		onSearchClearQuery();
-	}, [onClearFilters, onSearchClearQuery]);
+		onLeaveSearch();
+	}, [onClearFilters, onLeaveSearch]);
 
 	// The empty state has to say how much was read, and the reach comes off the
 	// request rather than the call site: the day a chip is answered over a window
