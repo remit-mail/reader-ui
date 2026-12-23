@@ -105,13 +105,9 @@ const readReading = (
 		(reading) => reading && checked(binding, reading.body, reading.type),
 	);
 
-/** A stored description without `body`, the text of the email. */
-const withoutText = (description: string): string =>
-	JSON.stringify({ ...JSON.parse(description), body: undefined });
-
 /**
  * This generation's describe-message records, `/api/messages/<id>`, as one JSON
- * array without the text of each email. A cursor holds one text at a time.
+ * array without `body`, the text of each email. A cursor holds one text at a time.
  */
 const listDownloads = async (binding: Binding): Promise<Response> => {
 	const prefix = `api:${binding.generation}:/api/messages/`;
@@ -124,8 +120,11 @@ const listDownloads = async (binding: Binding): Promise<Response> => {
 			request.onsuccess = () => {
 				const cursor = request.result;
 				if (!cursor) return;
-				if (!String(cursor.key).slice(prefix.length).includes("/"))
-					downloads.push(withoutText((cursor.value as Reading).body));
+				if (!String(cursor.key).slice(prefix.length).includes("/")) {
+					const description = JSON.parse((cursor.value as Reading).body);
+					delete description.body;
+					downloads.push(JSON.stringify(description));
+				}
 				cursor.continue();
 			};
 			return () => downloads;
