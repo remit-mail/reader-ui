@@ -3,7 +3,6 @@
  * grid's gestures, a press outside the popup, Esc, and where focus goes back
  * to. The reducer in `draft-session.ts` decides; this binds it to the page.
  */
-import { calendarChip } from "@remit/ui";
 import {
 	type Dispatch,
 	type MutableRefObject,
@@ -34,8 +33,6 @@ export interface DraftSessionBindings {
 	/** Closes the event popup or the sidebar, back to the view. */
 	closeToView: () => void;
 	closeNav: () => void;
-	/** The events on the grid, so a saved event is focused once it is drawn. */
-	drawnEvents: readonly unknown[];
 }
 
 export interface DraftSessionHandle {
@@ -50,6 +47,9 @@ export interface DraftSessionHandle {
 	carriedFocus: MutableRefObject<string>;
 	/** Focus the saved event once the grid draws it. */
 	focusSaved: (calendarObjectId: string) => void;
+	/** The saved event still to be focused; "" when there is none. */
+	savedEvent: string;
+	savedFocused: () => void;
 }
 
 export function useDraftSession({
@@ -57,7 +57,6 @@ export function useDraftSession({
 	isPhone,
 	closeToView,
 	closeNav,
-	drawnEvents,
 }: DraftSessionBindings): DraftSessionHandle {
 	const [session, dispatch] = useReducer(draftSessionReducer, IDLE);
 	const bound = useRef({ session, layers, isPhone, closeToView, closeNav });
@@ -67,7 +66,7 @@ export function useDraftSession({
 	const carriedFocus = useRef("");
 	const saved = useRef(false);
 	const wasQuick = useRef(false);
-	const [focusAfterSave, setFocusAfterSave] = useState("");
+	const [savedEvent, setSavedEvent] = useState("");
 
 	const takeGesture = useCallback((gesture: SlotGesture) => {
 		const current = bound.current;
@@ -125,14 +124,6 @@ export function useDraftSession({
 		wasQuick.current = isQuick;
 	}, [session.mode]);
 
-	useEffect(() => {
-		if (focusAfterSave === "" || drawnEvents.length === 0) return;
-		const chip = calendarChip(focusAfterSave);
-		if (!chip) return;
-		chip.focus();
-		setFocusAfterSave("");
-	}, [focusAfterSave, drawnEvents]);
-
 	const sidebarOpen = layers.sidebar;
 	useEffect(() => {
 		if (!sidebarOpen) dispatch({ type: "sidebar-closed" });
@@ -144,8 +135,9 @@ export function useDraftSession({
 
 	const focusSaved = useCallback((calendarObjectId: string) => {
 		saved.current = true;
-		setFocusAfterSave(calendarObjectId);
+		setSavedEvent(calendarObjectId);
 	}, []);
+	const savedFocused = useCallback(() => setSavedEvent(""), []);
 
 	return {
 		session,
@@ -155,5 +147,7 @@ export function useDraftSession({
 		requestClose,
 		carriedFocus,
 		focusSaved,
+		savedEvent,
+		savedFocused,
 	};
 }

@@ -150,12 +150,6 @@ function MailLayout() {
 		handlers: composeHandlers,
 	});
 
-	// Clears the search field; the list route's mirror drops `q` from the URL
-	// after the debounce settles.
-	const handleSearchClear = useCallback(() => {
-		setSearchInput("");
-	}, [setSearchInput]);
-
 	const accounts = config?.accounts ?? [];
 	const mailboxNameIndex = useMailboxNameIndex(accounts);
 	const resultFolderIndex = useResultFolderIndex(accounts).index;
@@ -180,9 +174,7 @@ function MailLayout() {
 	if (openedSearch && opensDetail) setOpenedSearch(undefined);
 	const searchOpen = openedSearch?.view === viewKey && openedSearch;
 	const closeSearch = useCallback(() => setOpenedSearch(undefined), []);
-	// Esc in the top bar's field (#489), and the way out of a search without
-	// matches, which goes back to the list and not to an empty field.
-	const handleSearchClearQuery = useCallback(() => {
+	const leaveSearch = useCallback(() => {
 		setSearchInput("");
 		closeSearch();
 	}, [setSearchInput, closeSearch]);
@@ -200,7 +192,12 @@ function MailLayout() {
 	const goToSection = useGoToSection();
 	const browsed = useBrowsedList();
 	const openSearch = () => {
-		const caret = { cursor: searchInput.length, focus: true };
+		const caret = {
+			cursor: searchInput.length,
+			focus: true,
+			onHandled: () =>
+				setOpenedSearch((opened) => opened && { ...opened, caret: undefined }),
+		};
 		const isDrafts =
 			browsed.mailboxId !== undefined &&
 			resultFolderIndex.get(browsed.mailboxId)?.role === "drafts";
@@ -225,9 +222,8 @@ function MailLayout() {
 		searchInput,
 		searchOpen,
 		onCloseSearch: closeSearch,
+		onLeaveSearch: leaveSearch,
 		onSearchChange: changeSearch,
-		onSearchClear: handleSearchClear,
-		onSearchClearQuery: handleSearchClearQuery,
 		intelligenceOpen,
 		onToggleIntelligence: intelligenceOpen ? closePanel : openIntelligence,
 		onOpenIntelligence: openIntelligence,

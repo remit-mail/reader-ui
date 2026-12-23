@@ -3,13 +3,17 @@
 	"version": "0.0.0",
 	"private": true,
 	"type": "module",
-	"description": "Browser globals for the unit-test processes, installed on import.",
+	"description": "Browser globals for the unit-test processes, installed on import, and a clock for the stories.",
 	"exports": {
 		".": {
 			"types": "./dom-env.d.mts",
 			"default": "./dom-env.mjs"
 		},
-		"./css": "./css.mjs"
+		"./css": "./css.mjs",
+		"./clock": {
+			"types": "./clock.d.mts",
+			"default": "./clock.mjs"
+		}
 	},
 	"license": "MIT",
 	"dependencies": {

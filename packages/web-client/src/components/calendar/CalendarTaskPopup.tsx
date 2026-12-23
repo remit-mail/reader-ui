@@ -4,9 +4,9 @@ import {
 	CalendarPopover,
 	type CalendarTaskFields,
 	CalendarTaskPopupCard,
-	calendarChip,
+	useCalendarChip,
 } from "@remit/ui";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
 	deviceTimeZone,
 	isoAtInZone,
@@ -88,12 +88,8 @@ function OpenTask({ task }: { task: RemitImapCalendarTaskResponse }) {
 	const headingId = useId();
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	const [failure, setFailure] = useState<CalendarFailure | undefined>();
-	const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 	const { calendarTaskId } = task;
-
-	useLayoutEffect(() => {
-		setAnchor(calendarChip(calendarTaskId));
-	}, [calendarTaskId]);
+	const anchor = useCalendarChip(calendarTaskId);
 
 	useEffect(() => {
 		headingRef.current?.focus();

@@ -10,6 +10,19 @@ import {
   type Locale,
 } from "date-fns"
 
+/** A date-fns pattern, or a function that writes the day, as with Intl. */
+type EventCalendarDayFormat = string | ((day: Date) => string)
+
+function formatDay(
+  day: Date,
+  dayFormat: EventCalendarDayFormat,
+  opts?: { locale?: Locale }
+): string {
+  return typeof dayFormat === "string"
+    ? format(day, dayFormat, opts)
+    : dayFormat(day)
+}
+
 interface EventCalendarI18nConfig {
   labels: {
     today: string
@@ -71,13 +84,14 @@ interface EventCalendarI18nConfig {
     /** Narrow variant used by the month view below the compact breakpoint. */
     monthDayHeaderNarrow: string
     timeGridDayHeader: string
-    agendaDayHeader: string
+    /** The date at the end of an agenda day's bar. */
+    agendaDayHeader: EventCalendarDayFormat
     /** Agenda date-gutter day number. */
     agendaDayNumber: string
     /** Agenda date-gutter weekday label. */
     agendaWeekday: string
     /** "+N more" popover day header. */
-    moreDayHeader: string
+    moreDayHeader: EventCalendarDayFormat
     /** Month cell aria-label date. */
     monthCellAriaLabel: string
     /** Time-grid day column aria-label date. */
@@ -177,7 +191,7 @@ const DEFAULT_FORMATS: EventCalendarI18nConfig["formats"] = {
   monthDayHeader: "EEE",
   monthDayHeaderNarrow: "EEEEE",
   timeGridDayHeader: "EEE d",
-  agendaDayHeader: "EEEE, MMMM d",
+  agendaDayHeader: "MMMM d, yyyy",
   agendaDayNumber: "d",
   agendaWeekday: "EEE",
   moreDayHeader: "EEEE, MMMM d",
@@ -301,5 +315,5 @@ function mergeEventCalendarI18n(
   }
 }
 
-export { DEFAULT_EVENT_CALENDAR_I18N, mergeEventCalendarI18n }
+export { DEFAULT_EVENT_CALENDAR_I18N, formatDay, mergeEventCalendarI18n }
 export type { EventCalendarI18nConfig, EventCalendarI18nOverrides }

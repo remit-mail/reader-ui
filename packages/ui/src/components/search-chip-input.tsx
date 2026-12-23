@@ -41,10 +41,9 @@ export interface SearchCaretRequest {
 	cursor: number;
 	/** Take the focus too, which a request otherwise never does. */
 	focus?: boolean;
+	/** The owner drops the request, so no later field repeats it. */
+	onHandled: () => void;
 }
-
-/** Applied requests, so a field that mounts later does not apply one again. */
-const appliedCarets = new WeakSet<SearchCaretRequest>();
 
 /**
  * The completion wiring a search field carries when its host offers suggestions
@@ -78,17 +77,8 @@ export interface SearchChipInputProps {
 	/** The free text alongside the chips. */
 	value: string;
 	onChange: (value: string) => void;
-	/**
-	 * Full clear (X button): the consumer resets the query AND any open thread
-	 * so the view returns to the plain list with nothing pre-opened (#538).
-	 */
+	/** The X or Escape: the host empties the query. */
 	onClear: () => void;
-	/**
-	 * Query-only clear (Esc key): resets just the query and leaves any open
-	 * thread untouched — one keypress, one effect (#489). Falls back to
-	 * `onClear` when omitted.
-	 */
-	onClearQuery?: () => void;
 	placeholder?: string;
 	/**
 	 * Bind the global "/" shortcut that focuses the field from anywhere on the
@@ -170,7 +160,6 @@ export const SearchChipInput = ({
 	value,
 	onChange,
 	onClear,
-	onClearQuery,
 	placeholder = "Search mail...",
 	globalFocusKey = true,
 	showClearButton = true,
@@ -189,7 +178,6 @@ export const SearchChipInput = ({
 	const inputRef = useRef<HTMLInputElement>(null);
 	const fieldRef = useRef<HTMLLabelElement>(null);
 	const chipRefs = useRef<(HTMLButtonElement | null)[]>([]);
-	const clearQuery = onClearQuery ?? onClear;
 	/** Which chip holds focus; null means the text input does. */
 	const [focusedChip, setFocusedChip] = useState<ChipFocusTarget>(null);
 	/** Where focus must be moved after the next render, if anywhere. */
@@ -228,8 +216,8 @@ export const SearchChipInput = ({
 	useLayoutEffect(() => {
 		const request = suggest?.caret;
 		const input = inputRef.current;
-		if (!request || !input || appliedCarets.has(request)) return;
-		appliedCarets.add(request);
+		if (!request || !input) return;
+		request.onHandled();
 		if (request.focus) input.focus();
 		// Only while the field holds focus — applying a suggestion never takes the
 		// caret away from wherever the user has since gone.
@@ -289,7 +277,7 @@ export const SearchChipInput = ({
 					moveFocus(action.index);
 					return;
 				case "clearQuery":
-					clearQuery();
+					onClear();
 					return;
 				case "blur":
 					input.blur();
@@ -298,7 +286,7 @@ export const SearchChipInput = ({
 					return;
 			}
 		},
-		[chips.length, value, clearQuery, moveFocus, submitOnEnter],
+		[chips.length, value, onClear, moveFocus, submitOnEnter],
 	);
 
 	const handleChipKeyDown = useCallback(
