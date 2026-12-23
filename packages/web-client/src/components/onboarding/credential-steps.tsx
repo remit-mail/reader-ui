@@ -64,7 +64,6 @@ export interface CredentialsStepProps {
 	/** A refusal from the last attempt, in the server's own words. */
 	error?: string;
 	continueLabel?: string;
-	backLabel?: string;
 	onContinue: () => void;
 	onBack: () => void;
 	onChange: (username: string, password: string) => void;
@@ -80,7 +79,6 @@ export function CredentialsStep({
 	notice,
 	error,
 	continueLabel = "Test connection",
-	backLabel = "Back",
 	onContinue,
 	onBack,
 	onChange,
@@ -115,7 +113,7 @@ export function CredentialsStep({
 			actions={
 				<>
 					<Button variant="secondary" onClick={onBack}>
-						{backLabel}
+						Back
 					</Button>
 					<Button onClick={handleContinue}>{continueLabel}</Button>
 				</>

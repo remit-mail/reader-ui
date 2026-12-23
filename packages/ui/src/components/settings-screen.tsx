@@ -163,8 +163,6 @@ export interface SenderFlagRowProps {
 	email: string;
 	/** Engagement line, e.g. "34 received · you replied 12×". */
 	meta: string;
-	/** Flag provenance, e.g. "muted Mar 2026 — too chatty". */
-	caption?: string;
 	/** Danger ring (blocked senders). */
 	danger?: boolean;
 	trailing?: ReactNode;
@@ -174,7 +172,6 @@ export function SenderFlagRow({
 	name,
 	email,
 	meta,
-	caption,
 	danger,
 	trailing,
 }: SenderFlagRowProps) {
@@ -190,12 +187,7 @@ export function SenderFlagRow({
 					</span>
 					<span className="truncate text-xs text-faint">{email}</span>
 				</div>
-				<div className="text-xs text-faint">
-					{meta}
-					{caption && (
-						<span className="text-muted-foreground"> · {caption}</span>
-					)}
-				</div>
+				<div className="text-xs text-faint">{meta}</div>
 			</div>
 			{trailing && <div className="shrink-0">{trailing}</div>}
 		</div>

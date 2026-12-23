@@ -65,11 +65,6 @@ export interface CalendarInviteCardProps {
 	onRemove?: () => void;
 	/** Wired only when a later message carries a higher SEQUENCE. */
 	onOpenNewer?: () => void;
-	/**
-	 * Replaces the guest tally — a host with a richer guest surface of its own
-	 * passes it here rather than the card growing a second one.
-	 */
-	guests?: ReactNode;
 	/** An answer is on its way to the server; the buttons wait for it. */
 	busy?: boolean;
 	/** Why the last answer did not land, in words the reader can act on. */
@@ -81,7 +76,6 @@ export interface CalendarInviteCardProps {
 	 * it holds Add, Maybe and Remove; the answers that write nothing stay live.
 	 */
 	addBlocked?: ReactNode;
-	touch?: boolean;
 	className?: string;
 }
 
@@ -122,12 +116,10 @@ export function CalendarInviteCard({
 	mute,
 	onRemove,
 	onOpenNewer,
-	guests,
 	busy = false,
 	failure = "",
 	reportHref,
 	addBlocked,
-	touch,
 	className,
 }: CalendarInviteCardProps) {
 	const hue = calendarColorClasses(color);
@@ -190,9 +182,9 @@ export function CalendarInviteCard({
 						{onOpenNewer && (
 							<Button
 								variant="secondary"
-								size={touch ? "default" : "sm"}
+								size="sm"
 								onClick={onOpenNewer}
-								className={cn("mt-2", touch && "min-h-11")}
+								className="mt-2"
 							>
 								Open the newer invitation
 							</Button>
@@ -213,12 +205,11 @@ export function CalendarInviteCard({
 							so.
 						</p>
 						{onRemove && (
-							<div className={cn("mt-2 flex gap-2", touch && "flex-wrap")}>
+							<div className="mt-2 flex gap-2">
 								<Button
-									size={touch ? "default" : "sm"}
+									size="sm"
 									onClick={onRemove}
 									disabled={busy || addBlocked !== undefined}
-									className={cn(touch && "min-h-11 flex-1")}
 								>
 									<Trash />
 									Remove from calendar
@@ -226,10 +217,9 @@ export function CalendarInviteCard({
 								{onReopen && (
 									<Button
 										variant="secondary"
-										size={touch ? "default" : "sm"}
+										size="sm"
 										onClick={onReopen}
 										disabled={busy}
-										className={cn(touch && "min-h-11 flex-1")}
 									>
 										Keep it
 									</Button>
@@ -242,12 +232,11 @@ export function CalendarInviteCard({
 
 			{!stale && <CalendarClashStrip clashes={clashes} />}
 
-			{guests ??
-				(attendees.length > 0 && (
-					<p className="text-xs uppercase tracking-wider text-faint">
-						{attendees.length} guests{tally === "" ? "" : ` · ${tally}`}
-					</p>
-				))}
+			{attendees.length > 0 && (
+				<p className="text-xs uppercase tracking-wider text-faint">
+					{attendees.length} guests{tally === "" ? "" : ` · ${tally}`}
+				</p>
+			)}
 
 			{failure !== "" && (
 				<FailureAlert title={failure} reportHref={reportHref} />
@@ -262,12 +251,11 @@ export function CalendarInviteCard({
 			{!stale &&
 				(rsvp === "noReply" && invite.state !== "dismissed" ? (
 					<div className="flex flex-col gap-2 border-t border-border pt-3">
-						<div className={cn("flex gap-2", touch && "flex-wrap")}>
+						<div className="flex gap-2">
 							<Button
-								size={touch ? "default" : "sm"}
+								size="sm"
 								onClick={onAdd}
 								disabled={busy || addBlocked !== undefined}
-								className={cn(touch && "min-h-11 flex-1")}
 							>
 								<Calendar />
 								Add to calendar
@@ -275,20 +263,18 @@ export function CalendarInviteCard({
 							{onTentative && (
 								<Button
 									variant="secondary"
-									size={touch ? "default" : "sm"}
+									size="sm"
 									onClick={onTentative}
 									disabled={busy || addBlocked !== undefined}
-									className={cn(touch && "min-h-11 flex-1")}
 								>
 									Maybe
 								</Button>
 							)}
 							<Button
 								variant="secondary"
-								size={touch ? "default" : "sm"}
+								size="sm"
 								onClick={onDecline}
 								disabled={busy}
-								className={cn(touch && "min-h-11 flex-1")}
 							>
 								<X />
 								Decline
@@ -296,19 +282,19 @@ export function CalendarInviteCard({
 						</div>
 						<Button
 							variant="ghost"
-							size={touch ? "default" : "sm"}
+							size="sm"
 							onClick={onOfferOtherTimes}
-							className={cn("self-start", touch && "min-h-11 w-full")}
+							className="self-start"
 						>
 							Offer other times
 						</Button>
 						{mute && (
 							<Button
 								variant="ghost"
-								size={touch ? "default" : "sm"}
+								size="sm"
 								onClick={mute.onMute}
 								disabled={busy}
-								className={cn("self-start", touch && "min-h-11 w-full")}
+								className="self-start"
 							>
 								<BellOff />
 								{`Stop offering invitations from ${mute.sender}`}
@@ -329,10 +315,9 @@ export function CalendarInviteCard({
 							{onReopen && (
 								<Button
 									variant="ghost"
-									size={touch ? "default" : "sm"}
+									size="sm"
 									onClick={onReopen}
 									disabled={busy}
-									className={touch ? "min-h-11" : ""}
 								>
 									Change
 								</Button>
@@ -340,9 +325,8 @@ export function CalendarInviteCard({
 							{rsvp === "declined" && (
 								<Button
 									variant="secondary"
-									size={touch ? "default" : "sm"}
+									size="sm"
 									onClick={onOfferOtherTimes}
-									className={touch ? "min-h-11" : ""}
 								>
 									Offer other times
 								</Button>

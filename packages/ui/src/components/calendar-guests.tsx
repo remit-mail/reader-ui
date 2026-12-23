@@ -166,7 +166,6 @@ export interface CalendarSenderFieldProps {
 	value: string;
 	onChange: (accountId: string) => void;
 	disabled?: boolean;
-	touch?: boolean;
 }
 
 /** The account an event's invitations go out from. */
@@ -176,7 +175,6 @@ export function CalendarSenderField({
 	value,
 	onChange,
 	disabled = false,
-	touch = false,
 }: CalendarSenderFieldProps) {
 	const options = senders.map((sender) => ({
 		value: sender.accountId,
@@ -189,10 +187,7 @@ export function CalendarSenderField({
 			disabled={disabled}
 			onValueChange={(next) => next && onChange(next)}
 		>
-			<SelectTrigger
-				aria-label={label}
-				className={cn("w-full", touch && "h-11")}
-			>
+			<SelectTrigger aria-label={label} className="w-full">
 				<SelectValue />
 			</SelectTrigger>
 			<SelectContent>

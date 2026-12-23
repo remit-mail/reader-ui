@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BadgeCheck, ChevronDown, ChevronRight } from "../icons.js";
+import { ChevronDown, ChevronRight } from "../icons.js";
 import { Button } from "./ui/button.js";
 
 /**
@@ -10,80 +10,32 @@ import { Button } from "./ui/button.js";
 export interface EnvelopeAddress {
 	displayName?: string;
 	normalizedEmail: string;
-	flags?: {
-		trusted?: { value: boolean };
-	};
 }
 
-export interface AddressDisplayProps {
-	address: EnvelopeAddress;
-	/**
-	 * When true, render a small "trusted sender" checkmark next to the
-	 * address. Driven by `address.flags?.trusted?.value === true` upstream
-	 * so the check is centralized in the parent that knows the role
-	 * (e.g. only From-addresses get the indicator).
-	 */
-	showTrustedBadge?: boolean;
-}
-
-export const AddressDisplay = ({
-	address,
-	showTrustedBadge = false,
-}: AddressDisplayProps) => {
-	const badge = showTrustedBadge ? (
-		<BadgeCheck
-			className="inline-block size-4 ml-1 -mt-0.5 text-success"
-			aria-label="Trusted sender"
-			data-testid="trusted-sender-badge"
-		/>
-	) : null;
-
-	if (address.displayName) {
-		return (
-			<span>
-				<span className="text-foreground">{address.displayName}</span>
-				<span className="text-muted-foreground">
-					{" "}
-					&lt;{address.normalizedEmail}&gt;
-				</span>
-				{badge}
+const AddressDisplay = ({ address }: { address: EnvelopeAddress }) =>
+	address.displayName ? (
+		<span>
+			<span className="text-foreground">{address.displayName}</span>
+			<span className="text-muted-foreground">
+				{" "}
+				&lt;{address.normalizedEmail}&gt;
 			</span>
-		);
-	}
-	return (
-		<span className="text-foreground">
-			{address.normalizedEmail}
-			{badge}
 		</span>
+	) : (
+		<span className="text-foreground">{address.normalizedEmail}</span>
 	);
-};
 
 export interface AddressListProps {
 	label: string;
 	addresses: EnvelopeAddress[];
-	/**
-	 * When true, addresses with `flags.trusted.value === true` render a
-	 * green checkmark. Only set this for the From row; trusted-status of
-	 * To/Cc senders is irrelevant to the current viewer.
-	 */
-	showTrustedBadge?: boolean;
 }
 
-export const AddressList = ({
-	label,
-	addresses,
-	showTrustedBadge = false,
-}: AddressListProps) => {
+export const AddressList = ({ label, addresses }: AddressListProps) => {
 	const [expanded, setExpanded] = useState(false);
 
 	if (addresses.length === 0) return null;
 
 	const hasMany = addresses.length > 3;
-
-	const renderAddress = (addr: EnvelopeAddress) => {
-		const isTrusted = showTrustedBadge && addr.flags?.trusted?.value === true;
-		return <AddressDisplay address={addr} showTrustedBadge={isTrusted} />;
-	};
 
 	return (
 		<div className="flex gap-2 text-dense">
@@ -94,7 +46,7 @@ export const AddressList = ({
 						{addresses.map((addr, idx) => (
 							// biome-ignore lint/suspicious/noArrayIndexKey: list is static, no stable id
 							<span key={idx}>
-								{renderAddress(addr)}
+								<AddressDisplay address={addr} />
 								{idx < addresses.length - 1 && ", "}
 							</span>
 						))}
@@ -104,7 +56,7 @@ export const AddressList = ({
 						{addresses.map((addr, idx) => (
 							// biome-ignore lint/suspicious/noArrayIndexKey: list is static, no stable id
 							<span key={idx}>
-								{renderAddress(addr)}
+								<AddressDisplay address={addr} />
 								{idx < addresses.length - 1 && ", "}
 							</span>
 						))}

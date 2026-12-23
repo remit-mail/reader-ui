@@ -114,9 +114,15 @@ export const AccountFolded: Story = {
 			visible={new Set(calendars.map((c) => c.id))}
 			onToggle={() => {}}
 			onToggleAccount={() => {}}
-			closedAccountIds={["a2"]}
 		/>
 	),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(canvas.getByRole("button", { name: "Personal" }));
+		await expect(canvas.getAllByRole("checkbox")).toHaveLength(
+			calendars.filter((c) => c.accountId !== "a2").length,
+		);
+	},
 };
 
 /** Everything off: an unticked calendar keeps its swatch outline, so the key survives. */

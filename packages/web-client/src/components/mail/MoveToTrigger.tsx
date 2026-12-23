@@ -25,12 +25,6 @@ interface MoveToTriggerProps {
 	onMove: (destinationMailboxId: string) => void;
 	disabled?: boolean;
 	/**
-	 * When set, replaces the default `Move to folder` label with a hint and
-	 * disables the trigger. Used by the bulk-action toolbar to surface the
-	 * cross-account selection guard inline.
-	 */
-	disabledHint?: string;
-	/**
 	 * Render style for the trigger. `icon-only` renders a 44px icon button
 	 * (mobile selection top bar / per-message overflow), `compact` renders
 	 * a small label+icon button (desktop bulk toolbar).
@@ -66,7 +60,6 @@ export const MoveToTrigger = ({
 	currentMailboxId,
 	onMove,
 	disabled = false,
-	disabledHint,
 	variant = "icon-only",
 	label,
 	defaultOpen = false,
@@ -123,13 +116,10 @@ export const MoveToTrigger = ({
 		answers: { back: close },
 	});
 
-	const isTriggerDisabled = disabled || !!disabledHint;
-
 	const triggerProps: ComponentProps<"button"> = {
 		type: "button",
 		"aria-label": triggerLabel,
-		disabled: isTriggerDisabled,
-		title: disabledHint,
+		disabled,
 		className: variant === "icon-only" ? ICON_TRIGGER : COMPACT_TRIGGER,
 		children: (
 			<>

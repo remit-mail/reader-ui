@@ -6,7 +6,6 @@ import { FilterPreviewCount } from "./filter-preview-count.js";
 import {
 	type ClauseField,
 	clauseFieldLabel,
-	demoClauseSuggestions,
 	demoFolders,
 	demoLabels,
 	demoRule,
@@ -153,14 +152,6 @@ function LiveEditor({
 			labels={labels}
 			preview={preview}
 			clauseEdit={clauseEdit}
-			clauseSuggestions={
-				clauseEdit
-					? demoClauseSuggestions(
-							clauseEdit.draft.field,
-							clauseEdit.draft.value,
-						)
-					: undefined
-			}
 			onCreateFolder={onCreateFolder}
 			onCreateLabel={onCreateLabel}
 			onCommit={() => {}}

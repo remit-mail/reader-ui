@@ -19,10 +19,6 @@ export interface CalendarListProps {
 	onToggle: (calendarId: string) => void;
 	/** Ticks or clears a whole account in one go. */
 	onToggleAccount?: (accountId: string, nextVisible: boolean) => void;
-	/** Grows every row to a thumb target. */
-	touch?: boolean;
-	/** Accounts folded shut on mount. The list owns the state from there. */
-	closedAccountIds?: string[];
 	className?: string;
 }
 
@@ -66,13 +62,9 @@ export function CalendarList({
 	visible,
 	onToggle,
 	onToggleAccount,
-	touch,
-	closedAccountIds,
 	className,
 }: CalendarListProps) {
-	const [closed, setClosed] = useState<ReadonlySet<string>>(
-		() => new Set(closedAccountIds ?? []),
-	);
+	const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
 	const toggleOpen = (accountId: string) =>
 		setClosed((prev) => {
 			const next = new Set(prev);
@@ -92,10 +84,7 @@ export function CalendarList({
 								type="button"
 								onClick={() => toggleOpen(group.accountId)}
 								aria-expanded={open}
-								className={cn(
-									"flex min-w-0 flex-1 items-center gap-1.5 rounded-md text-left text-xs font-label text-faint outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-									touch && "min-h-11",
-								)}
+								className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md text-left text-xs font-label text-faint outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
 							>
 								{open ? (
 									<ChevronDown className="size-3 shrink-0" />
@@ -109,7 +98,7 @@ export function CalendarList({
 									variant="ghost"
 									size="xs"
 									onClick={() => onToggleAccount(group.accountId, !allOn)}
-									className={cn("text-faint", touch && "h-11")}
+									className="text-faint"
 								>
 									{allOn ? "None" : "All"}
 								</Button>
@@ -121,7 +110,6 @@ export function CalendarList({
 									key={calendar.id}
 									calendar={calendar}
 									checked={visible.has(calendar.id)}
-									touch={touch}
 									onToggle={() => onToggle(calendar.id)}
 								/>
 							))}
@@ -135,12 +123,10 @@ export function CalendarList({
 function CalendarListRow({
 	calendar,
 	checked,
-	touch,
 	onToggle,
 }: {
 	calendar: CalendarDescriptor;
 	checked: boolean;
-	touch?: boolean;
 	onToggle: () => void;
 }) {
 	const id = useId();
@@ -150,10 +136,7 @@ function CalendarListRow({
 		<div className="flex flex-col">
 			<label
 				htmlFor={id}
-				className={cn(
-					"flex cursor-pointer items-center gap-2.5 rounded-md px-3 text-sm text-muted-foreground hover:text-foreground",
-					touch ? "min-h-11" : "min-h-8",
-				)}
+				className="flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-3 text-sm text-muted-foreground hover:text-foreground"
 			>
 				<Checkbox
 					id={id}

@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useId, useMemo, useState } from "react";
+import { Fragment, useId, useMemo, useState } from "react";
 import { type FolderTreeNode, folderPathSegments } from "../lib/folder-tree.js";
 import {
 	AddChipButton,
@@ -21,7 +21,6 @@ import {
 } from "./filter-rule.js";
 import { FolderTreePicker } from "./folder-tree-picker.js";
 import { LabelChip } from "./label-chip.js";
-import type { Suggestion } from "./suggest-combobox.js";
 import { Button } from "./ui/button.js";
 import { Field, FieldLabel } from "./ui/field.js";
 import { Input } from "./ui/input.js";
@@ -51,12 +50,6 @@ export interface FilterRuleEditorProps {
 	labels?: LabelOption[];
 	preview: PreviewCount;
 	/**
-	 * Content rendered above the clause chips — the filter-from-search conversion
-	 * notice (RFC 038 D5) uses it to state what the search carried that the rule
-	 * cannot. Absent on the Organize surface, which converts nothing.
-	 */
-	notice?: ReactNode;
-	/**
 	 * The clause fields the add/edit picker offers, in menu order. Defaults to the
 	 * whole vocabulary; a consumer narrows it to the fields its deployment can
 	 * match, so the editor never offers a clause the backend cannot evaluate.
@@ -68,13 +61,6 @@ export interface FilterRuleEditorProps {
 	 * expiry otherwise stay editable.
 	 */
 	persisted?: boolean;
-	/**
-	 * Values worth offering for the clause being edited — the consumer derives
-	 * them from the field and what has been typed so far (known senders for
-	 * `From`, their domains for `FromDomain`). Absent leaves the value a plain
-	 * text box, which is what a surface with nothing to suggest should be.
-	 */
-	clauseSuggestions?: readonly Suggestion[];
 	/** The inline clause form, when adding or editing a clause. */
 	clauseEdit?: ClauseEditState;
 	onStartAddClause?: () => void;
@@ -431,10 +417,8 @@ export function FilterRuleEditor({
 	delimiter,
 	labels = [],
 	preview,
-	notice,
 	clauseFields,
 	persisted = false,
-	clauseSuggestions,
 	clauseEdit,
 	onStartAddClause,
 	onStartEditClause,
@@ -469,8 +453,6 @@ export function FilterRuleEditor({
 	return (
 		<div className="flex min-h-0 flex-col">
 			<div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
-				{notice}
-
 				<section className="space-y-3">
 					<div className="flex flex-wrap items-center gap-1.5">
 						{rule.clauses.map((clause, index) => (
@@ -498,7 +480,6 @@ export function FilterRuleEditor({
 							draft={clauseEdit.draft}
 							mode={clauseEdit.mode}
 							fields={clauseFields}
-							suggestions={clauseSuggestions}
 							onChangeField={onChangeDraftField}
 							onChangeValue={onChangeDraftValue}
 							onSubmit={onSubmitClause}

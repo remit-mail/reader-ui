@@ -114,25 +114,6 @@ export const Cancelled: Story = {
 	},
 };
 
-/** A host with its own guest surface passes it in rather than growing a second. */
-export const WithTheHostsGuestList: Story = {
-	args: {
-		...base,
-		guests: (
-			<ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
-				<li>Priya Natarajan — organiser</li>
-				<li>Marcus Webb — coming</li>
-				<li>Dana Okafor — no reply</li>
-			</ul>
-		),
-	},
-};
-
-/** Thumb-sized targets, wrapped so three answers fit a phone. */
-export const Touch: Story = {
-	args: { ...base, touch: true },
-};
-
 /**
  * The card answering for real, so the review is a click-through. Every answer,
  * dismissing included, offers Change, which asks again.

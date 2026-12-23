@@ -8,15 +8,13 @@ import {
 } from "./keymap-dispatch.js";
 import { overlayIsOpen } from "./overlay-scope.js";
 
+/** How long a `g` waits for its second key. */
+const SEQUENCE_TIMEOUT_MS = 1000;
+
 interface UseTriageKeyboardOptions {
 	handlers: TriageHandlers;
 	/** Disable the whole layer (e.g. a blocking modal owns the keyboard). */
 	enabled?: boolean;
-	/**
-	 * Reset window (ms) for a pending `g …` sequence prefix. After this with no
-	 * second key, the prefix is dropped. ~1s per the spec.
-	 */
-	sequenceTimeoutMs?: number;
 }
 
 /**
@@ -52,7 +50,6 @@ interface UseTriageKeyboardOptions {
 export function useTriageKeyboard({
 	handlers,
 	enabled = true,
-	sequenceTimeoutMs = 1000,
 }: UseTriageKeyboardOptions): void {
 	// Latest handlers without re-subscribing the listener every render.
 	const handlersRef = useRef(handlers);
@@ -102,7 +99,7 @@ export function useTriageKeyboard({
 				prefixTimerRef.current = setTimeout(() => {
 					prefixRef.current = null;
 					prefixTimerRef.current = null;
-				}, sequenceTimeoutMs);
+				}, SEQUENCE_TIMEOUT_MS);
 			}
 
 			if (result.action === null) return;
@@ -122,5 +119,5 @@ export function useTriageKeyboard({
 			clearPrefixTimer();
 			prefixRef.current = null;
 		};
-	}, [enabled, sequenceTimeoutMs]);
+	}, [enabled]);
 }

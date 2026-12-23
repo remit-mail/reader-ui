@@ -1,7 +1,6 @@
 import {
 	type SearchChip,
 	SearchChipInput,
-	type SearchChipInputProps,
 	type SearchFieldSuggest,
 } from "./search-chip-input.js";
 
@@ -30,14 +29,6 @@ export interface SearchBarProps {
 	 * clear-and-close so there is exactly one X (Esc still clears the query).
 	 */
 	showClearButton?: boolean;
-	/** Field scale — `lg` for the global top bar. See `SearchChipInput`. */
-	size?: SearchChipInputProps["size"];
-	/**
-	 * DOM id of the text input. Defaults to a generated, per-instance id; see
-	 * `SearchChipInput`, which explains why a shared default breaks the field's
-	 * enclosing label.
-	 */
-	inputId?: string;
 	/**
 	 * Completions for what is being typed; see `SearchChipInput`.
 	 */
@@ -62,8 +53,6 @@ export const SearchBar = ({
 	placeholder = "Search mail...",
 	globalFocusKey = true,
 	showClearButton = true,
-	size,
-	inputId,
 	suggest,
 	submitOnEnter,
 	className,
@@ -77,8 +66,6 @@ export const SearchBar = ({
 		placeholder={placeholder}
 		globalFocusKey={globalFocusKey}
 		showClearButton={showClearButton}
-		size={size}
-		inputId={inputId}
 		suggest={suggest}
 		submitOnEnter={submitOnEnter}
 		className={className}

@@ -75,8 +75,6 @@ export interface RichTextEditorProps {
 	 * from a mode switch opens at the end, where the writing stopped.
 	 */
 	initialCaret?: ComposeCaret;
-	placeholder?: string;
-	ariaLabel?: string;
 	/** Pinned to the right of the toolbar strip. The mode toggle rides here. */
 	trailing?: React.ReactNode;
 	/**
@@ -977,8 +975,6 @@ export const RichTextEditor = ({
 	onChange,
 	onSubmit,
 	initialCaret,
-	placeholder = "Write your message…",
-	ariaLabel = "Message body",
 	trailing,
 	lang,
 	spellcheck,
@@ -1021,13 +1017,13 @@ export const RichTextEditor = ({
 								   checking exactly while a provider of ours is ready, and
 								   checks again the moment one is not. */
 								spellCheck={spellcheck ? !checkedHere : undefined}
-								aria-label={ariaLabel}
-								aria-placeholder={placeholder}
+								aria-label="Message body"
+								aria-placeholder="Write your message…"
 								data-testid="compose-body"
 								className="min-h-[120px] w-full shrink-0 grow bg-background px-3 py-2 text-dense text-foreground outline-none"
 								placeholder={
 									<div className="pointer-events-none absolute inset-x-0 top-0 px-3 py-2 text-dense text-faint">
-										{placeholder}
+										Write your message…
 									</div>
 								}
 								onKeyDown={(event) => {

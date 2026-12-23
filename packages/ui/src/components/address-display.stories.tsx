@@ -15,17 +15,10 @@ const named = (name: string, email: string): EnvelopeAddress => ({
 	normalizedEmail: email,
 });
 
-const trusted: EnvelopeAddress = {
-	...named("Ada Lovelace", "ada@example.com"),
-	flags: { trusted: { value: true } },
-};
-
-export const SingleFromTrusted: Story = {
-	name: "From — trusted",
+export const OneRecipient: Story = {
 	args: {
-		label: "From",
-		addresses: [trusted],
-		showTrustedBadge: true,
+		label: "To",
+		addresses: [named("Ada Lovelace", "ada@example.com")],
 	},
 };
 

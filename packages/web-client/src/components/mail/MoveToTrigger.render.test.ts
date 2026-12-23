@@ -27,7 +27,6 @@ const mount = (
 	options: {
 		mailboxes?: RemitImapMailboxResponse[];
 		currentMailboxId?: string;
-		disabledHint?: string;
 		onMove?: (destinationMailboxId: string) => void;
 		viewportWidth?: number;
 		orientation?: "portrait" | "landscape";
@@ -53,7 +52,6 @@ const mount = (
 			accountId: ACCOUNT_ID,
 			currentMailboxId: options.currentMailboxId ?? "mbx-inbox",
 			onMove: options.onMove ?? (() => undefined),
-			disabledHint: options.disabledHint,
 		}),
 	);
 	return harness;
@@ -229,16 +227,6 @@ describe("MoveToTrigger", () => {
 			() => dom.document.activeElement === dom.byLabel("Move to folder"),
 			"the trigger to have the focus again",
 		);
-	});
-
-	it("refuses to open, and says why, when the selection spans accounts", () => {
-		const hint = "Select messages from one account to move them";
-		const dom = mount({ mailboxes: FOLDERS, disabledHint: hint });
-		const trigger = dom.byLabel("Move to folder");
-		assert.equal(trigger.getAttribute("title"), hint);
-
-		dom.click(trigger);
-		assert.equal(trigger.getAttribute("aria-expanded"), "false");
 	});
 
 	it("opens a dialog rather than a popover on a phone", () => {

@@ -15,8 +15,8 @@ const planning: CalendarClash = {
 	label: "Sprint planning · 14:00 – 15:00 · Work (work@)",
 };
 
-const render = (clashes: CalendarClash[], clearText?: string) =>
-	renderToString(createElement(CalendarClashStrip, { clashes, clearText }));
+const render = (clashes: CalendarClash[]) =>
+	renderToString(createElement(CalendarClashStrip, { clashes }));
 
 describe("CalendarClashStrip", () => {
 	it("says the span is clear rather than rendering nothing", () => {
