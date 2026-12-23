@@ -200,53 +200,63 @@ export const APP_PASSWORD_URLS: Record<string, string> = {
 		"https://help.zoho.com/portal/en/kb/zoho-mail/client-configuration/imap-access/articles/zoho-mail-app-passwords",
 };
 
+/**
+ * The domain of one email address, or null when the text is anything else, such
+ * as a pasted list. The lookups below send it to other sites, so it must never
+ * hold a part of an address.
+ */
+export function getEmailDomain(email: string): string | null {
+	const match = /^[^\s@,;<>]+@([\p{L}\p{M}\p{N}.-]+)$/u.exec(email);
+	return match ? match[1].toLowerCase() : null;
+}
+
 function parseMozillaAutoconfigXml(xml: string): DiscoveryResult | null {
 	try {
 		const parser = new DOMParser();
 		const doc = parser.parseFromString(xml, "application/xml");
 		if (doc.querySelector("parsererror")) return null;
 
-		const incomingServers = doc.querySelectorAll("incomingServer[type='imap']");
-		const outgoingServers = doc.querySelectorAll("outgoingServer[type='smtp']");
-
-		if (!incomingServers.length || !outgoingServers.length) return null;
-
-		const imap = incomingServers[0];
-		const smtp = outgoingServers[0];
-
-		const imapHost = imap.querySelector("hostname")?.textContent?.trim();
-		const imapPortStr = imap.querySelector("port")?.textContent?.trim();
-		const imapSocketType = imap
-			.querySelector("socketType")
-			?.textContent?.trim()
-			.toUpperCase();
-
-		const smtpHost = smtp.querySelector("hostname")?.textContent?.trim();
-		const smtpPortStr = smtp.querySelector("port")?.textContent?.trim();
-		const smtpSocketType = smtp
-			.querySelector("socketType")
-			?.textContent?.trim()
-			.toUpperCase();
-
-		if (!imapHost || !imapPortStr || !smtpHost || !smtpPortStr) return null;
-
-		const socketToSecurity = (socket: string | undefined): SecurityMode => {
+		const securityOf = (server: Element): SecurityMode => {
+			const socket = server
+				.querySelector("socketType")
+				?.textContent?.trim()
+				.toUpperCase();
 			if (socket === "SSL" || socket === "TLS" || socket === "SSL/TLS")
 				return "tls";
 			if (socket === "STARTTLS") return "starttls";
 			return "none";
 		};
 
+		// People go straight on to their password with what is found here, so it
+		// must keep that password encrypted. Reader does not insist on STARTTLS for
+		// IMAP, so only a server that is encrypted from the start will do there.
+		const imap = [...doc.querySelectorAll("incomingServer[type='imap']")].find(
+			(server) => securityOf(server) === "tls",
+		);
+		const smtp = [...doc.querySelectorAll("outgoingServer[type='smtp']")].find(
+			(server) => securityOf(server) !== "none",
+		);
+
+		if (!imap || !smtp) return null;
+
+		const imapHost = imap.querySelector("hostname")?.textContent?.trim();
+		const imapPortStr = imap.querySelector("port")?.textContent?.trim();
+
+		const smtpHost = smtp.querySelector("hostname")?.textContent?.trim();
+		const smtpPortStr = smtp.querySelector("port")?.textContent?.trim();
+
+		if (!imapHost || !imapPortStr || !smtpHost || !smtpPortStr) return null;
+
 		return {
 			imap: {
 				host: imapHost,
 				port: Number.parseInt(imapPortStr, 10),
-				security: socketToSecurity(imapSocketType),
+				security: securityOf(imap),
 			},
 			smtp: {
 				host: smtpHost,
 				port: Number.parseInt(smtpPortStr, 10),
-				security: socketToSecurity(smtpSocketType),
+				security: securityOf(smtp),
 			},
 			source: "mozilla-autoconfig",
 		};
@@ -311,9 +321,7 @@ export async function discoverSettings(
 	email: string,
 	timeoutMs = 1500,
 ): Promise<DiscoveryResult | null> {
-	const atIdx = email.indexOf("@");
-	if (atIdx === -1) return null;
-	const domain = email.slice(atIdx + 1).toLowerCase();
+	const domain = getEmailDomain(email);
 	if (!domain) return null;
 
 	// 1. Curated table — instant, no network
@@ -339,16 +347,14 @@ export async function discoverSettings(
 
 /** Get a human-readable "looking up …" message shown during autodiscovery */
 export function getDiscoveryStatusMessage(email: string): string {
-	const atIdx = email.indexOf("@");
-	if (atIdx === -1) return "Looking up server settings…";
-	const domain = email.slice(atIdx + 1);
+	const domain = getEmailDomain(email);
+	if (!domain) return "Looking up server settings…";
 	return `Looking up settings for ${domain}…`;
 }
 
 /** Get app-password URL for the email's domain, if known */
 export function getAppPasswordUrl(email: string): string | undefined {
-	const atIdx = email.indexOf("@");
-	if (atIdx === -1) return undefined;
-	const domain = email.slice(atIdx + 1).toLowerCase();
+	const domain = getEmailDomain(email);
+	if (!domain) return undefined;
 	return APP_PASSWORD_URLS[domain];
 }
