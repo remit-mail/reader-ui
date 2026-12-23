@@ -230,10 +230,12 @@ export function useCollectionList(
 				: queryTokens,
 		[collection, queryTokens],
 	);
+	// The search that holds Spam back is the one that reaches past the inboxes.
+	const wholeReach = holdsSpamOut ? "whole-search" : "whole-folder";
 	const listFilter = listNarrowing({
 		chips: { category: selectedCategory, attributes: activeFilters },
 		tokens: narrowingTokens,
-		reach: residualTokens.length > 0 ? "loaded-pages" : "whole-folder",
+		reach: residualTokens.length > 0 ? "loaded-pages" : wholeReach,
 		onClearFilters: clearFilters,
 		onLeaveSearch,
 	});

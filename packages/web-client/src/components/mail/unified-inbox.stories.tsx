@@ -113,6 +113,9 @@ export const SearchUnderAFilter: Story = {
 			),
 		).toBeVisible();
 		await expect(
+			page().getByText("Every message this search covers was checked."),
+		).toBeVisible();
+		await expect(
 			page().getByRole("button", { name: "Clear filters" }),
 		).toBeVisible();
 	},
