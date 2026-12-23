@@ -66,8 +66,8 @@ export interface MailHandlerOptions {
 	/** The calendar reads: answered, lost on the network, or never answered. */
 	calendarEvents?: "answers" | "fails" | "holds";
 	calendars?: "answers" | "fails" | "holds";
-	/** Adding a calendar by its address: read, not readable, or never answered. */
-	subscribe?: "reads" | "refused" | "holds";
+	/** Adding a calendar: read, not readable, not an address, or never answered. */
+	subscribe?: "reads" | "refused" | "invalid" | "holds";
 	/** Deleted and moved mail stays gone from its folder, and an undo shows. */
 	remembersMoves?: boolean;
 }
@@ -652,10 +652,16 @@ export const mailHandlers = (
 					},
 					{ status: 400 },
 				);
-			const added = subscribedCalendar(
-				(await request.json()) as RemitImapCreateCalendarInput,
-				addedCalendars.length,
-			);
+			const input = (await request.json()) as RemitImapCreateCalendarInput;
+			if (options.subscribe === "invalid")
+				return HttpResponse.json(
+					{
+						code: "invalid_subscription_url",
+						message: `not an address: ${input.subscriptionUrl}`,
+					},
+					{ status: 400 },
+				);
+			const added = subscribedCalendar(input, addedCalendars.length);
 			addedCalendars.push(added);
 			addedEvents.push(
 				...world.feedEvents.map((event) => ({

@@ -13,6 +13,7 @@ import {
 	calendarOperationsListCalendarsQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
+	CalendarOperationsListCalendarsResponse,
 	RemitImapCalendarColor,
 	RemitImapCalendarResponse,
 } from "@remit/api-http-client/types.gen.ts";
@@ -26,7 +27,7 @@ export interface CalendarSubscribeRequest {
 }
 
 export interface CalendarSubscriptionControls {
-	/** `onDone` gets the new calendar's id once the list of calendars holds it. */
+	/** `onDone` gets the new calendar's id, and the list of calendars holds it by then. */
 	subscribe: (
 		request: CalendarSubscribeRequest,
 		onDone: (calendarId: string) => void,
@@ -38,6 +39,9 @@ export interface CalendarSubscriptionControls {
 	/** The last pause or resume the server turned down, and whose it was. */
 	toggleFailure: { calendarId: string; error: unknown };
 }
+
+const urlSegmentFor = (): string =>
+	`subscribed-${crypto.randomUUID().slice(0, 8)}`;
 
 const COLORS: readonly RemitImapCalendarColor[] = [
 	"Cal1",
@@ -58,16 +62,26 @@ const nextColor = (
 export function useCalendarSubscriptions(): CalendarSubscriptionControls {
 	const queryClient = useQueryClient();
 	const invalidateReads = useInvalidateCalendarReads();
+	const listKey = calendarOperationsListCalendarsQueryKey();
 	const invalidate = () => {
+		void queryClient.invalidateQueries({ queryKey: listKey });
 		invalidateReads();
-		return queryClient.invalidateQueries({
-			queryKey: calendarOperationsListCalendarsQueryKey(),
-		});
 	};
 
 	const create = useMutation({
 		...calendarOperationsCreateCalendarMutation(),
-		onSuccess: invalidate,
+		onSuccess: async (created) => {
+			// A listing asked for before the create would answer without it.
+			await queryClient.cancelQueries({ queryKey: listKey });
+			// The answer to the create is enough to show it. Were it to wait for the
+			// listing, one that fails or hangs would hide a calendar that exists.
+			// Without a listing yet, that calendar alone would pass for all of them.
+			queryClient.setQueryData<CalendarOperationsListCalendarsResponse>(
+				listKey,
+				(listed) => listed && { ...listed, items: [...listed.items, created] },
+			);
+			invalidate();
+		},
 	});
 
 	const toggle = useMutation({
@@ -81,13 +95,14 @@ export function useCalendarSubscriptions(): CalendarSubscriptionControls {
 			request: CalendarSubscribeRequest,
 			onDone: (calendarId: string) => void,
 		) => {
-			const listed = queryClient.getQueryData<{
-				items: RemitImapCalendarResponse[];
-			}>(calendarOperationsListCalendarsQueryKey());
+			const listed =
+				queryClient.getQueryData<CalendarOperationsListCalendarsResponse>(
+					calendarOperationsListCalendarsQueryKey(),
+				);
 			createCalendar(
 				{
 					body: {
-						urlSegment: `subscribed-${Date.now().toString(36)}`,
+						urlSegment: urlSegmentFor(),
 						displayName: request.displayName.trim(),
 						subscriptionUrl: request.url.trim(),
 						color: nextColor(listed?.items ?? []),

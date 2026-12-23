@@ -18,7 +18,8 @@ import {
 	type CalendarCollectionWrites,
 	useCalendarCollectionWrites,
 } from "./useCalendarCollectionWrites";
-import { useCalendars } from "./useCalendars";
+import { useCalendarSubscriptions } from "./useCalendarSubscriptions";
+import { type CalendarsResult, useCalendars } from "./useCalendars";
 import { useDraftClashes } from "./useDraftClashes";
 
 const WORK = "11111111-1111-4111-8111-111111111111";
@@ -178,6 +179,58 @@ describe("managing a calendar collection", () => {
 			/cannot be removed/,
 		);
 	});
+});
+
+describe("subscribing to a calendar", () => {
+	const added = { ...calendars[0], calendarId: "added", displayName: "Rowing" };
+	const refreshes: Record<string, () => unknown> = {
+		fails: () => httpError(500),
+		"never answers": () => new Promise(() => undefined),
+	};
+
+	for (const [how, answer] of Object.entries(refreshes)) {
+		it(`shows the new calendar when the listing ${how} afterwards`, async () => {
+			let listed: CalendarsResult | undefined;
+			let subscriptions:
+				| ReturnType<typeof useCalendarSubscriptions>
+				| undefined;
+			const Probe = () => {
+				listed = useCalendars();
+				subscriptions = useCalendarSubscriptions();
+				return null;
+			};
+			const names = () => listed?.calendars.map(({ name }) => name) ?? [];
+			let created = false;
+			http = mockFetch((call) => {
+				if (call.method === "POST") {
+					created = true;
+					return added;
+				}
+				return created ? answer() : { items: calendars };
+			});
+			harness = createDomHarness();
+			harness.renderApp(createElement(Probe));
+			await harness.waitFor(() => names().length === 1, "the calendars");
+
+			let done = "";
+			act(() =>
+				subscriptions?.subscribe(
+					{ displayName: "Rowing", url: "https://calendar.example/a.ics" },
+					(calendarId) => {
+						done = calendarId;
+					},
+				),
+			);
+			await harness.waitFor(() => done !== "", "the subscribe to be done");
+			await harness.waitFor(
+				() => listingReads() === 2,
+				"the listing to be asked for again",
+			);
+
+			assert.equal(done, "added");
+			assert.deepEqual(names(), ["Work", "Rowing"]);
+		});
+	}
 });
 
 function ClashProbe({

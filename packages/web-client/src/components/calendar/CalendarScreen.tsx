@@ -122,7 +122,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		freeIds,
 		tasks,
 		storedTasks,
-	} = useCalendarData({ view, date, calendarIds });
+	} = useCalendarData({ view, date, calendarIds, staysCurrent: true });
 	const listed = view === "agenda";
 	const freeTime = useAgendaFreeTime(date, storedEvents, listed);
 	const { updateTask } = useCalendarTaskWrites();

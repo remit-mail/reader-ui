@@ -83,11 +83,13 @@ const instance = (
 function Probe({
 	date,
 	calendarIds,
+	staysCurrent,
 }: {
 	date: string;
 	calendarIds: readonly string[];
+	staysCurrent?: boolean;
 }) {
-	data = useCalendarData({ view: "week", date, calendarIds });
+	data = useCalendarData({ view: "week", date, calendarIds, staysCurrent });
 	return null;
 }
 
@@ -99,6 +101,7 @@ const mount = async (
 		calendar(WORK, "Work"),
 		calendar(HOME, "Home"),
 	],
+	staysCurrent = false,
 ) => {
 	http = mockFetch((call) =>
 		call.path.endsWith("/calendars")
@@ -108,7 +111,7 @@ const mount = async (
 				: { items: instances },
 	);
 	harness = createDomHarness();
-	harness.renderApp(createElement(Probe, { date, calendarIds }));
+	harness.renderApp(createElement(Probe, { date, calendarIds, staysCurrent }));
 	await harness.flush();
 	await harness.wait(20);
 	await harness.flush();
@@ -146,12 +149,10 @@ describe("the window the grid asks for", () => {
 });
 
 describe("a calendar that stays open", () => {
+	const isAsking = () => harness?.queryClient.isFetching() !== 0;
 	const waitOutTheInterval = async () => {
 		await act(async () => mock.timers.tick(CALENDAR_WINDOW_STALE_TIME));
-		await harness?.wait(20);
-		await harness?.flush();
 	};
-
 	afterEach(() => {
 		mock.timers.reset();
 		focusManager.setFocused(undefined);
@@ -159,29 +160,47 @@ describe("a calendar that stays open", () => {
 
 	it("asks for its week again, and for nothing while nobody looks", async () => {
 		mock.timers.enable({ apis: ["setInterval"] });
-		await mount("2026-06-10", []);
+		await mount("2026-06-10", [], [], undefined, true);
 		await waitOutTheInterval();
-		assert.equal(windowsFrom("2026-06-08").length, 2, "asked again by itself");
+		await harness?.waitFor(
+			() => windowsFrom("2026-06-08").length === 2 && !isAsking(),
+			"the week to be read again",
+		);
 		assert.equal(windowsFrom("2026-06-15").length, 1, "only what is on screen");
 		focusManager.setFocused(false);
-		await waitOutTheInterval();
-		assert.equal(
-			windowsFrom("2026-06-08").length,
-			2,
-			"hidden, it asks nothing",
-		);
+		mock.timers.tick(CALENDAR_WINDOW_STALE_TIME);
+		assert.equal(isAsking(), false, "hidden, it asks nothing");
 	});
 
-	it("keeps its events when asking again fails", async () => {
+	it("leaves every other surface asking once", async () => {
 		mock.timers.enable({ apis: ["setInterval"] });
+		await mount("2026-06-10", []);
+		mock.timers.tick(CALENDAR_WINDOW_STALE_TIME);
+		assert.equal(isAsking(), false);
+	});
+
+	it("keeps its events when asking again fails, where others hear of it", async () => {
+		let other: CalendarData | undefined;
+		const week = { view: "week", date: "2026-06-10", calendarIds: [] } as const;
+		const Both = () => {
+			data = useCalendarData({ ...week, staysCurrent: true });
+			other = useCalendarData(week);
+			return null;
+		};
 		await mount("2026-06-10", [], [instance({})]);
+		harness?.renderApp(createElement(Both));
 		http?.restore();
 		http = mockFetch(() => httpError(500));
-		await waitOutTheInterval();
-		assert.equal(
-			windowsFrom("2026-06-08").length,
-			1,
-			"it asked and was refused",
+		await act(async () => {
+			void harness?.queryClient.invalidateQueries({
+				predicate: ({ queryKey }) =>
+					JSON.stringify(queryKey).includes("ListCalendarEvents"),
+			});
+		});
+		// Both draw the same read, so once one shows the refusal both have it.
+		await harness?.waitFor(
+			() => Boolean(other?.error),
+			"the refusal to reach the hooks",
 		);
 		assert.equal(data?.error, null);
 		assert.equal(data?.events.length, 1);

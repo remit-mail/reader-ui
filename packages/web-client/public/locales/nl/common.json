@@ -24,7 +24,8 @@
   },
   "subscribeCalendar": {
     "title": "Abonneren op een agenda",
-    "intro": "Plak het geheime adres van een Google-agenda, of het iCal-adres van een andere agenda. Je ziet de agenda hier alleen-lezen en hij werkt zichzelf bij.",
+    "intro": "Plak het geheime adres van een Google-agenda, of het iCal-adres van een andere agenda. Je ziet de agenda hier alleen-lezen.",
+    "refreshes": "De agenda werkt zichzelf bij.",
     "stepsTitle": "Zo vind je het adres in Google",
     "stepOpen": "Open <a>Google Agenda</a> op een computer.",
     "stepSettings": "Klik rechtsboven op het tandwiel en dan op ‘Instellingen’.",

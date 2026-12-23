@@ -24,7 +24,8 @@
   },
   "subscribeCalendar": {
     "title": "Kalender abonnieren",
-    "intro": "Fügen Sie die Privatadresse eines Google-Kalenders ein oder die iCal-Adresse eines anderen Kalenders. Er erscheint hier schreibgeschützt und aktualisiert sich von selbst.",
+    "intro": "Fügen Sie die Privatadresse eines Google-Kalenders ein oder die iCal-Adresse eines anderen Kalenders. Er erscheint hier schreibgeschützt.",
+    "refreshes": "Er aktualisiert sich von selbst.",
     "stepsTitle": "So finden Sie die Adresse in Google",
     "stepOpen": "Öffnen Sie <a>Google Kalender</a> auf einem Computer.",
     "stepSettings": "Klicken Sie rechts oben auf das Zahnrad und dann auf „Einstellungen“.",

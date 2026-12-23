@@ -107,6 +107,21 @@ export const Refused: Story = {
 	play: expectRefusal,
 };
 
+/**
+ * Not an address the server takes. Its answer repeats what was typed, which is
+ * the password to a calendar, so the form uses words of its own.
+ */
+export const WrongAddress: Story = {
+	name: "Wrong address",
+	parameters: api(some, { subscribe: "invalid" }),
+	play: async () => {
+		const alert = await (await subscribe()).findByRole("alert");
+		await expect(alert).toHaveTextContent("Copy the whole address again.");
+		await expect(alert).not.toHaveTextContent("calendar.example");
+		alert.scrollIntoView({ block: "center" });
+	},
+};
+
 export const Loading: Story = {
 	name: "Calendars loading",
 	parameters: api(some, { calendars: "holds" }),

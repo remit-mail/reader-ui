@@ -34,21 +34,34 @@ import { type CalendarWindow, calendarWindow } from "./window";
 export const CALENDAR_WINDOW_STALE_TIME = 5 * 60_000;
 
 /**
- * An open calendar asks again by itself while it is visible, and on being looked
- * at again. A refresh that fails leaves what was read on screen, and the next one
- * tries again, so only a window that was never read has an error to show.
+ * How a window is kept. One that `staysCurrent`, which is the calendar's own
+ * screen, asks again by itself while it is visible, and on being looked at again.
  */
-export const CALENDAR_WINDOW_FRESHNESS = {
+export const calendarWindowOptions = (staysCurrent: boolean) => ({
 	staleTime: CALENDAR_WINDOW_STALE_TIME,
-	refetchInterval: CALENDAR_WINDOW_STALE_TIME,
-	refetchOnWindowFocus: true,
-} as const;
+	...(staysCurrent && {
+		refetchInterval: CALENDAR_WINDOW_STALE_TIME,
+		refetchOnWindowFocus: true,
+	}),
+});
+
+/**
+ * The error a window has to show. The calendar's own screen keeps drawing what it
+ * read when asking again fails, and the next time it asks makes up for it. Every
+ * other surface answers a question with it, and an old answer is not one.
+ */
+export const calendarWindowError = (
+	{ error, isLoadingError }: { error: unknown; isLoadingError: boolean },
+	staysCurrent: boolean,
+): unknown => (staysCurrent && !isLoadingError ? null : error);
 
 export interface CalendarEventWindowRequest extends CalendarWindow {
 	/** Empty asks about every calendar the account holds. */
 	calendarIds: readonly string[];
 	/** False while the tick list is still being resolved against real calendars. */
 	enabled?: boolean;
+	/** Asked again by itself: see `calendarWindowOptions`. */
+	staysCurrent?: boolean;
 }
 
 export interface CalendarEventWindowResult {
@@ -74,18 +87,19 @@ const requestOptions = ({
 export function useCalendarEventWindow(
 	request: CalendarEventWindowRequest,
 ): CalendarEventWindowResult {
+	const staysCurrent = request.staysCurrent ?? false;
 	const { data, isLoading, isLoadingError, error, refetch } = useQuery({
 		...calendarEventOperationsListCalendarEventsOptions(
 			requestOptions(request),
 		),
-		...CALENDAR_WINDOW_FRESHNESS,
+		...calendarWindowOptions(staysCurrent),
 		enabled: request.enabled ?? true,
 	});
 
 	return {
 		instances: data?.items ?? [],
 		isLoading,
-		error: isLoadingError ? error : null,
+		error: calendarWindowError({ error, isLoadingError }, staysCurrent),
 		refetch: () => {
 			refetch();
 		},
@@ -110,20 +124,24 @@ export function useCalendarEventWeeks(
 	windows: readonly CalendarWindow[],
 	calendarIds: readonly string[],
 	enabled: boolean,
+	staysCurrent: boolean,
 ): CalendarEventWindowResult {
 	return useQueries({
 		queries: windows.map((window) => ({
 			...calendarEventOperationsListCalendarEventsOptions(
 				requestOptions({ ...window, calendarIds }),
 			),
-			...CALENDAR_WINDOW_FRESHNESS,
+			...calendarWindowOptions(staysCurrent),
 			enabled,
 		})),
 		// The library keeps `instances` the same array until an answer changes it.
 		combine: (results) => ({
 			instances: results.flatMap((result) => result.data?.items ?? []),
 			isLoading: results.some((result) => result.isPending),
-			error: results.find((result) => result.isLoadingError)?.error ?? null,
+			error:
+				results
+					.map((result) => calendarWindowError(result, staysCurrent))
+					.find(Boolean) ?? null,
 			refetch: () => {
 				for (const result of results) {
 					if (result.error) result.refetch();
