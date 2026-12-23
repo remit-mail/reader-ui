@@ -202,7 +202,7 @@ function MailLayout() {
 	// The drawer shows it too, because it covers the page that does.
 	const configFailure = isConfigError && (
 		<FailureAlert
-			className="max-w-3xl"
+			className="mb-2 max-w-3xl"
 			title="Couldn't load your account"
 			error={configError}
 			onRetry={() => {
