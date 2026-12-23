@@ -102,7 +102,7 @@ export const OrganizeSendersStillLoading: Story = {
 		senders.answer();
 		// A click, because the list may open on its first option for the early arrow.
 		await userEvent.click(
-			await page().findByRole("option", { name: /Grace Hopper/ }),
+			await page().findByRole("option", { name: /Grace Tollmere/ }),
 		);
 		await expect(input).toHaveValue("grace@example.org");
 
@@ -179,7 +179,7 @@ export const SearchThenSelect: Story = {
 	tags: ["!dev"],
 	args: { url: `${inbox}?q=the` },
 	play: async () => {
-		await page().findByText("Linus mentioned you in #design");
+		await page().findByText("Jonas mentioned you in #design");
 		for (const row of rows()) {
 			const toggle = row.querySelector<HTMLElement>(
 				'[aria-label="Select message"]',

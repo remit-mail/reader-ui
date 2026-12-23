@@ -99,7 +99,7 @@ export const RecipientsStillLoading: Story = {
 	play: async () => {
 		const input = await page().findByLabelText("To:");
 		await userEvent.type(input, "ada");
-		await page().findByRole("option", { name: /Ada Lovelace/ });
+		await page().findByRole("option", { name: /Ada Fennimore/ });
 
 		contacts.hold();
 		await userEvent.type(input, "grace", {
@@ -120,7 +120,7 @@ export const RecipientsStillLoading: Story = {
 
 		contacts.answer();
 		await userEvent.click(
-			await page().findByRole("option", { name: /Ada Lovelace/ }),
+			await page().findByRole("option", { name: /Ada Fennimore/ }),
 		);
 		await expect(
 			page().getByRole("button", { name: "Remove ada@acme.example" }),
@@ -232,7 +232,7 @@ export const Forward: Story = {
 		await waitFor(() => expect(subject).toHaveValue(`Fwd: ${LUNCH_SUBJECT}`));
 		await expect(page().getByLabelText("To:")).toHaveValue("");
 		const quote = await page().findByRole("button", {
-			name: "Ada Lovelace wrote:",
+			name: "Ada Fennimore wrote:",
 		});
 		await expect(quote).toHaveAttribute("aria-expanded", "false");
 		await userEvent.click(quote);

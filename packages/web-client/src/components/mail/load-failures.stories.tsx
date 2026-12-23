@@ -142,7 +142,7 @@ export const ConversationRecovers: Story = {
 	play: retryRecovers("Couldn't load this conversation", async (page) =>
 		within(
 			await page.findByTestId("conversation-messages", {}, routeLoad),
-		).findByText("Ada Lovelace"),
+		).findByText("Ada Fennimore"),
 	),
 };
 
