@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "../lib/cn.js";
 import { Sheet } from "./shell/Sheet.js";
 import { type PrimaryAction, type Tab, TabBar } from "./shell/TabBar.js";
 
@@ -50,7 +51,10 @@ export function PhoneBar({
 					{/* What scrolls behind the bar fades out, so no half line of text shows below it. */}
 					<div
 						aria-hidden="true"
-						className="pointer-events-none absolute -inset-x-4 top-1/2 -bottom-4 bg-linear-to-t from-background from-40% to-transparent"
+						className={cn(
+							"pointer-events-none absolute -inset-x-4 -bottom-4 bg-linear-to-t from-background to-transparent",
+							notice ? "top-4 from-80%" : "top-1/2 from-40%",
+						)}
 					/>
 					{notice}
 					<TabBar
