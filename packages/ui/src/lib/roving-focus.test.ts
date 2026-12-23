@@ -1,7 +1,8 @@
 /**
  * roving-focus — `rovingNextIndex` is pure and exercised directly; the hook is
  * exercised against jsdom-mounted elements: real KeyboardEvents at a real
- * focused node, asserting on the DOM side effects the hook owns (focus, tabIndex), which `renderToString` cannot reach.
+ * focused node, asserting on the DOM side effects the hook owns (focus,
+ * tabIndex), which `renderToString` cannot reach.
  */
 import "@remit/test-dom";
 import assert from "node:assert/strict";
