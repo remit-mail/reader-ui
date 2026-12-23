@@ -16,8 +16,15 @@ import {
 	makeMailbox,
 	makeSidebar,
 } from "../../test-support/fixtures";
-import { type HttpMock, mockFetch } from "../../test-support/http";
+import {
+	type HttpCall,
+	type HttpMock,
+	httpError,
+	mockFetch,
+} from "../../test-support/http";
 import { SelectionWizardHost } from "./SelectionWizardHost";
+
+const isPost = ({ method }: HttpCall) => method === "POST";
 
 let dom: DomHarness | undefined;
 let http: HttpMock | undefined;
@@ -26,9 +33,12 @@ afterEach(() => {
 	http?.restore();
 });
 
-it("waits for the mail outside the inbox after the rule's own job is done", async () => {
+/** Saves a rule from one email in the inbox and one in Work, and follows its run. */
+const saveRule = async (
+	job: (call: HttpCall) => object,
+	move: () => unknown,
+) => {
 	let finished = false;
-	let answerMove: (answer: unknown) => void = () => {};
 	const requests = mockFetch((call) => {
 		if (call.path.endsWith("/config"))
 			return {
@@ -49,18 +59,16 @@ it("waits for the mail outside the inbox after the rule's own job is done", asyn
 			]);
 		if (call.path.endsWith("/filters") && call.method === "POST")
 			return { filterId: "filter", organizeJobId: "job" };
-		if (call.path.endsWith("/organize/job"))
+		if (call.path.includes("/organize") && !call.path.endsWith("/preview"))
 			return {
 				organizeJobId: "job",
 				state: "Complete",
 				matchedCount: 1,
 				appliedCount: 1,
 				failedCount: 0,
+				...job(call),
 			};
-		if (call.path.endsWith("/messages/move"))
-			return new Promise((resolve) => {
-				answerMove = resolve;
-			});
+		if (call.path.endsWith("/messages/move")) return move();
 		if (/\/messages\/m\d$/.test(call.path)) return new Promise(() => {});
 		return { items: [], matchedCount: 1, messageIds: ["m0"] };
 	});
@@ -127,6 +135,18 @@ it("waits for the mail outside the inbox after the rule's own job is done", asyn
 	// Saving waits for the preview, and the sample is asked for after it.
 	await mounted.waitFor(() => requests.to("/messages/m0").length > 0);
 	await press("Save rule");
+	return { mounted, requests, press, finished: () => finished };
+};
+
+it("waits for the mail outside the inbox after the rule's own job is done", async () => {
+	let answerMove: (answer: unknown) => void = () => {};
+	const { mounted, requests, finished } = await saveRule(
+		() => ({}),
+		() =>
+			new Promise((resolve) => {
+				answerMove = resolve;
+			}),
+	);
 	await mounted.waitFor(() => requests.to("/messages/move").length === 1);
 	await mounted.waitFor(() =>
 		mounted.queryClient
@@ -139,7 +159,49 @@ it("waits for the mail outside the inbox after the rule's own job is done", asyn
 	);
 	await mounted.flush();
 	assert.match(mounted.text(), /Moving the mail already in your mailbox/);
-	assert.equal(finished, false, "closed while the move was still out");
+	assert.equal(finished(), false, "closed while the move was still out");
 	answerMove({ successCount: 1, failureCount: 0 });
-	await mounted.waitFor(() => finished);
+	await mounted.waitFor(finished);
+});
+
+it("says the rule is saved when the mail outside the inbox could not be moved", async () => {
+	let broken = true;
+	const { mounted, requests, press, finished } = await saveRule(
+		() => ({}),
+		() =>
+			broken
+				? httpError(500, "The mail server is busy.")
+				: { successCount: 1, failureCount: 0 },
+	);
+	await mounted.waitFor(() => mounted.text().includes("stayed put"));
+	assert.match(mounted.text(), /Rule saved — some mail stayed put/);
+	assert.match(mounted.text(), /1 of 2 organized/);
+	assert.doesNotMatch(mounted.text(), /Nothing has changed|Couldn't save/);
+	broken = false;
+	await press("Retry 1");
+	await mounted.waitFor(finished);
+	assert.equal(requests.to("/filters").filter(isPost).length, 1);
+	assert.equal(requests.to("/organize").filter(isPost).length, 0);
+	assert.deepEqual(
+		requests.to("/messages/move").map(({ body }) => body?.messageIds),
+		[["m1"], ["m1"]],
+	);
+});
+
+it("goes on where a pass ended, and closes once nothing is left", async () => {
+	const { mounted, requests, press, finished } = await saveRule(
+		({ method, path }) =>
+			method === "POST" || path.endsWith("/next")
+				? { organizeJobId: "next" }
+				: { remainingCount: 320, nextPosition: "p500" },
+		() => ({ successCount: 1, failureCount: 0 }),
+	);
+	await mounted.waitFor(() => mounted.text().includes("Up to 320 more"));
+	assert.equal(finished(), false);
+	await press("Continue");
+	await mounted.waitFor(finished);
+	const [pass] = requests.to("/organize").filter(isPost);
+	assert.equal(pass?.body?.filterId, "filter");
+	assert.equal(pass?.body?.startPosition, "p500");
+	assert.equal(requests.to("/messages/move").length, 1);
 });

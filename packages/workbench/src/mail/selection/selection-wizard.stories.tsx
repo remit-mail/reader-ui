@@ -1,11 +1,18 @@
 import { matchDoorLabel } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { HttpResponse, http } from "msw";
 import { applyRequestHandlers } from "msw-storybook-addon";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { heldAddressSearch } from "@/mocks/story-frame/address-search";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
-import { mailboxIdFor, mailWorld, WORK } from "@/mocks/story-frame/mail-world";
+import {
+	fullNav,
+	mailboxIdFor,
+	mailWorld,
+	PERSONAL,
+	WORK,
+} from "@/mocks/story-frame/mail-world";
 import { longPress } from "@/mocks/story-frame/touch";
 
 const inbox = `/mail/${mailboxIdFor(WORK, "Inbox")}`;
@@ -223,5 +230,72 @@ export const Phone: Story = {
 		await expect(
 			await page().findByRole("heading", { name: "Apply to" }),
 		).toBeVisible();
+	},
+};
+
+const RULE_JOB = "job-rule";
+
+/**
+ * A rule made from mail in Archive. Its own pass covers the inbox, and the ticked
+ * mail goes by a move of its own, which the mail server refuses once.
+ */
+export const RuleSavedMoveBrokeOffOnThePhone: Story = {
+	args: { url: `/mail/${mailboxIdFor(PERSONAL, "Archive")}` },
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	beforeEach: () => {
+		let moves = 0;
+		applyRequestHandlers([
+			http.post("*/api/accounts/:accountId/filters", () =>
+				HttpResponse.json({ filterId: "filter", organizeJobId: RULE_JOB }),
+			),
+			http.get(`*/organize/${RULE_JOB}`, () =>
+				HttpResponse.json({
+					organizeJobId: RULE_JOB,
+					state: "Complete",
+					matchedCount: 5,
+					appliedCount: 5,
+					failedCount: 0,
+					remainingCount: 0,
+					nextPosition: "",
+				}),
+			),
+			http.post("*/api/messages/move", () => {
+				moves += 1;
+				if (moves > 1) return;
+				return HttpResponse.json(
+					{ message: "The mail server is busy." },
+					{ status: 500 },
+				);
+			}),
+			...mailHandlers(mailWorld(fullNav()), { remembersMoves: true }),
+		]);
+	},
+	play: async () => {
+		await longPress(await page().findByText("Conference talk outline"));
+		await userEvent.click(
+			await page().findByRole("button", { name: "Organize selected messages" }),
+		);
+		await userEvent.click(
+			await page().findByText(matchDoorLabel("properties", 1)),
+		);
+		await cont();
+		await page().findByRole("heading", { name: "Properties" });
+		await cont();
+		await userEvent.click(
+			await page().findByRole("treeitem", { name: /Receipts/ }),
+		);
+		await cont();
+		await userEvent.click(await page().findByText("Keep doing this"));
+		await cont();
+		await page().findByRole("heading", { name: "Name" });
+		await cont();
+		// The matches have to be in: a press before that is held back with a reason.
+		await page().findByText("Signed lease attached");
+		await userEvent.click(page().getByRole("button", { name: "Save rule" }));
+		await expect(
+			await page().findByText("Rule saved — some mail stayed put"),
+		).toBeVisible();
+		await expect(page().getByText(/^5 of 6 organized/)).toBeVisible();
+		await expect(page().queryByText(/Nothing has changed/)).toBeNull();
 	},
 };
