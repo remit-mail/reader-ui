@@ -12,13 +12,18 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
+	configOperationsGetConfigQueryKey,
 	threadOperationsListThreadsQueryKey,
 	unifiedThreadOperationsListAllThreadsQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { createElement } from "react";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
-import { makeThreadMessage } from "../test-support/fixtures";
+import {
+	makeAccount,
+	makeConfig,
+	makeThreadMessage,
+} from "../test-support/fixtures";
 import { type HttpMock, httpError, mockFetch } from "../test-support/http";
 import { useDeleteMessages } from "./useDeleteMessages";
 import { useToggleReadFor } from "./useMarkAsRead";
@@ -206,6 +211,38 @@ describe("deleting from a listing", () => {
 	});
 });
 
+describe("swiping a message to Trash", () => {
+	it("asks nothing and names the folder, so the server only ever moves it", async () => {
+		http.restore();
+		http = mockFetch(() => ({ successCount: 1, failureCount: 0 }));
+		const hook = mountHook(() => useDeleteMessages({ mailboxId: INBOX }));
+		dom().queryClient.setQueryData(
+			configOperationsGetConfigQueryKey(),
+			makeConfig([
+				makeAccount({
+					accountId: "acc-1",
+					folderAppointments: [
+						{ role: "Trash", source: "Appointed", mailboxId: INBOX },
+					],
+				}),
+			]),
+		);
+
+		hook
+			.current()
+			.deleteMessages([
+				{ id: "msg-1", mailboxId: INBOX, accountId: "acc-1", permanent: false },
+			]);
+		await dom().flush();
+
+		assert.deepEqual(http.calls[0]?.body, {
+			messageIds: ["msg-1"],
+			permanent: false,
+			expectedMailboxId: INBOX,
+		});
+	});
+});
+
 describe("moving between folders", () => {
 	it("takes the row out of the source listing straight away", async () => {
 		const hook = mountHook(() => useMoveMessages({ mailboxId: INBOX }));
@@ -216,6 +253,15 @@ describe("moving between folders", () => {
 		assert.deepEqual(ids(dom(), inboxKey), []);
 		const [moved] = http.calls;
 		assert.equal(moved?.body?.destinationMailboxId, ARCHIVE);
+	});
+
+	it("takes a row out of its own folder, not only the browsed one", async () => {
+		const hook = mountHook(() => useMoveMessages({ mailboxId: INBOX }));
+
+		hook.current().moveMessages([{ id: "msg-2", mailboxId: SENT }], ARCHIVE);
+		await dom().flush();
+
+		assert.deepEqual(ids(dom(), sentKey), []);
 	});
 
 	it("restores the source listing when the move fails", async () => {

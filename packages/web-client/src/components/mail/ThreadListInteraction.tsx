@@ -31,7 +31,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import type { OnDeleteTargets } from "../../hooks/useDeleteMessages";
+import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
 import { useFollowFocusOpen } from "../../hooks/useFollowFocusOpen";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
@@ -166,7 +166,7 @@ interface ThreadListInteractionProps {
 	/** Opens a row — the same navigation a click performs. */
 	onOpen: (messageId: string, options?: OpenMessageOptions) => void;
 	/** Deletes a set of messages. Absent disables the delete key for this list. */
-	onDeleteMessages: OnDeleteTargets;
+	onDeleteMessages: OnDeleteMessages;
 	/**
 	 * Runs a verb over the selection — which means opening the wizard on it, the
 	 * one place a bulk action is reviewed before it reaches the mail server

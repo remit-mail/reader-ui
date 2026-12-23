@@ -158,6 +158,60 @@ const centre = async (page: Page, role: "button" | "heading", name: string) => {
 	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
 
+interface Point {
+	x: number;
+	y: number;
+}
+
+type Path = (part: number) => Point;
+
+const line =
+	(from: Point, to: Point): Path =>
+	(part) => ({
+		x: from.x + (to.x - from.x) * part,
+		y: from.y + (to.y - from.y) * part,
+	});
+
+/** A right thumb scrolling back up: it starts sideways and ends downwards. */
+const arc =
+	(from: Point, [first, last]: readonly [number, number]): Path =>
+	(part) => {
+		const [turn, start] = [first + (last - first) * part, first].map(
+			(degrees) => (degrees * Math.PI) / 180,
+		);
+		return {
+			x: from.x + 330 * (Math.cos(turn) - Math.cos(start)),
+			y: from.y + 330 * (Math.sin(turn) - Math.sin(start)),
+		};
+	};
+
+/** Drags a real finger over the page and answers how to let go of it. */
+const fingerOn = async (page: Page) => {
+	const finger = await page.context().newCDPSession(page);
+	const touch = (type: "touchStart" | "touchMove" | "touchEnd", at?: Point) =>
+		finger.send("Input.dispatchTouchEvent", {
+			type,
+			touchPoints: at ? [at] : [],
+		});
+	return async (path: Path, pressFor = 0) => {
+		await touch("touchStart", path(0));
+		await page.waitForTimeout(pressFor);
+		for (let step = 1; step <= 20; step++) {
+			await touch("touchMove", path(step / 20));
+			await page.waitForTimeout(16);
+		}
+		// Held still, so that it is no flick.
+		await page.waitForTimeout(100);
+		return () => touch("touchEnd");
+	};
+};
+
+const phone = {
+	viewport: { width: 390, height: 844 },
+	hasTouch: true,
+	isMobile: true,
+};
+
 const expectInView = async (row: Locator, inView: boolean): Promise<void> => {
 	const seen = await row.evaluate(
 		(element) =>
@@ -491,42 +545,14 @@ describe("the Storybook build published under a path prefix", () => {
 	});
 
 	it("swipes from mail to mail with a finger on the mail itself", async () => {
-		const context = await browser.newContext({
-			viewport: { width: 390, height: 844 },
-			hasTouch: true,
-			isMobile: true,
-		});
+		const context = await browser.newContext(phone);
 		const page = await context.newPage();
 		await page.goto(
 			`${origin}${prefix}/iframe.html?id=playground-shipped-mail-unified-inbox--phone-swipes-between-mails&viewMode=story`,
 		);
-		const finger = await context.newCDPSession(page);
-		const drag = async (
-			from: { x: number; y: number },
-			to: { x: number; y: number },
-		) => {
-			const at = (step: number) => ({
-				x: from.x + ((to.x - from.x) * step) / 20,
-				y: from.y + ((to.y - from.y) * step) / 20,
-			});
-			await finger.send("Input.dispatchTouchEvent", {
-				type: "touchStart",
-				touchPoints: [from],
-			});
-			for (let step = 1; step <= 20; step++) {
-				await finger.send("Input.dispatchTouchEvent", {
-					type: "touchMove",
-					touchPoints: [at(step)],
-				});
-				await page.waitForTimeout(16);
-			}
-			// Held still, so that it is no flick.
-			await page.waitForTimeout(100);
-			await finger.send("Input.dispatchTouchEvent", {
-				type: "touchEnd",
-				touchPoints: [],
-			});
-		};
+		const hold = await fingerOn(page);
+		const drag = async (from: Point, to: Point) =>
+			(await hold(line(from, to)))();
 		const left = (distance: number) =>
 			drag({ x: 340, y: 400 }, { x: 340 - distance, y: 400 });
 		const title = (issue: number) => `Issue ${issue}: notes from the field`;
@@ -575,6 +601,177 @@ describe("the Storybook build published under a path prefix", () => {
 		await page.getByLabel("Back to messages").tap();
 		await page.getByText(title(4)).waitFor();
 		await context.close();
+	});
+
+	const openList = async (story: string, subject: string) => {
+		const context = await browser.newContext(phone);
+		const page = await context.newPage();
+		await page.goto(
+			`${origin}${prefix}/iframe.html?id=mail-row-swipes-in-a-list--${story}&viewMode=story`,
+		);
+		const hold = await fingerOn(page);
+		const row = page.locator("[data-list-row]", { hasText: subject });
+		const left = async () => {
+			const box = await row.boundingBox();
+			assert.ok(box, `${story} lost its row`);
+			return box.x;
+		};
+		// Answers how far the row was from its place when the finger let go.
+		const swipe = async (
+			by: number | readonly [number, number],
+			pressFor?: number,
+		) => {
+			await row.waitFor();
+			const box = await row.boundingBox();
+			assert.ok(box, `${story} lost its row`);
+			const from = { x: 195, y: box.y + box.height / 2 };
+			const path =
+				typeof by === "number"
+					? line(from, { x: from.x + by, y: from.y })
+					: arc(from, by);
+			const letGo = await hold(path, pressFor);
+			const moved = (await left()) - box.x;
+			await letGo();
+			return { moved, home: box.x };
+		};
+		/** A swipe that does nothing, once the row is back in its place. */
+		const swipeInVain = async (...how: Parameters<typeof swipe>) => {
+			const { moved, home } = await swipe(...how);
+			await page.waitForFunction(
+				([element, x]) => element?.getBoundingClientRect().x === x,
+				[await row.elementHandle(), home] as const,
+			);
+			return moved;
+		};
+		const undo = page.getByRole("button", { name: "Undo" });
+		return {
+			page,
+			row,
+			swipe,
+			swipeInVain,
+			undo,
+			close: () => context.close(),
+		};
+	};
+
+	it("swipes a row to Trash or Archive in every list, with a way back", async () => {
+		const subject = "Q3 planning";
+		for (const [story, archives] of [
+			["unified-inbox", true],
+			["folder", true],
+			["starred", false],
+			["label", false],
+			["search", false],
+		] as const) {
+			const { page, row, swipe, swipeInVain, undo, close } = await openList(
+				story,
+				subject,
+			);
+
+			assert.ok(
+				(await swipeInVain(-80)) < 0,
+				`${story} did not follow the finger`,
+			);
+			assert.equal(
+				(await swipeInVain(80)) > 0,
+				archives,
+				`${story}, to the right`,
+			);
+			assert.equal(await undo.count(), 0, `${story} took a short swipe`);
+
+			for (const [by, folder] of [
+				[-150, "Trash"],
+				[150, "Archive"],
+			] as const) {
+				if (folder === "Archive" && !archives) {
+					assert.equal(await swipeInVain(by), 0);
+					continue;
+				}
+				await swipe(by);
+				await page.getByText(`Moved to ${folder}`).waitFor();
+				await row.waitFor({ state: "detached" });
+				await undo.tap();
+				await row.waitFor();
+			}
+
+			await row.tap();
+			await page.getByRole("heading", { name: subject }).waitFor();
+			await close();
+		}
+	});
+
+	it("moves no row when a thumb scrolls in an arc", async () => {
+		const { page, row, swipeInVain, undo, close } = await openList(
+			"unified-inbox",
+			"Q3 planning",
+		);
+		for (const degrees of [
+			[235, 200],
+			[240, 205],
+		] as const) {
+			await swipeInVain(degrees);
+			assert.equal(await undo.count(), 0, `an arc from ${degrees[0]} degrees`);
+		}
+		await row.tap();
+		await page.getByRole("heading", { name: "Q3 planning" }).waitFor();
+		await close();
+	});
+
+	it("keeps a row in Trash in its place", async () => {
+		const { page, row, swipeInVain, undo, close } = await openList(
+			"trash",
+			"Last month in type systems",
+		);
+		assert.equal(await swipeInVain(-150), 0);
+		assert.equal(await swipeInVain(150), 0);
+		assert.equal(await undo.count(), 0);
+		assert.equal(await page.getByRole("dialog").count(), 0);
+		await row.waitFor();
+		await close();
+	});
+
+	it("ticks only the row a finger rests on, and swipes none after that", async () => {
+		for (const story of ["unified-inbox", "folder"])
+			for (const subject of ["Q3 planning", "Invoice #1042"]) {
+				const { page, row, swipeInVain, undo, close } = await openList(
+					story,
+					subject,
+				);
+				const ticked = page.locator('[aria-description="Deselect message"]');
+
+				assert.equal(await swipeInVain(0, 700), 0);
+				assert.deepEqual(
+					await ticked.evaluateAll((rows) =>
+						rows.map((one) => one.getAttribute("data-message-id")),
+					),
+					[await row.getAttribute("data-message-id")],
+					`${story}, a long press on ${subject}`,
+				);
+				assert.equal(await swipeInVain(150), 0);
+				assert.equal(await undo.count(), 0);
+				await close();
+			}
+	});
+
+	it("ticks a row by a tap on its picture", async () => {
+		for (const story of ["unified-inbox", "folder"]) {
+			const { page, row, close } = await openList(story, "Q3 planning");
+			await row.getByRole("button", { name: "Select message" }).tap();
+			await row.getByRole("button", { name: "Deselect message" }).waitFor();
+			await page.getByRole("button", { name: "Cancel selection" }).waitFor();
+			await close();
+		}
+	});
+
+	it("does not swipe a row with the finger that ticked it", async () => {
+		const { page, swipeInVain, undo, close } = await openList(
+			"unified-inbox",
+			"Q3 planning",
+		);
+		assert.equal(await swipeInVain(-150, 700), 0);
+		await page.getByRole("button", { name: "Cancel selection" }).waitFor();
+		assert.equal(await undo.count(), 0);
+		await close();
 	});
 
 	for (const size of [

@@ -76,7 +76,6 @@ export type {
 	ThreadRowData,
 	ThreadRowSpam,
 	ThreadSection,
-	TouchSeed,
 } from "./components/app-shell-types.js";
 export {
 	type AttachmentDownloadState,
@@ -474,6 +473,10 @@ export {
 	type MailActionToolbarProps,
 } from "./components/mail-action-toolbar.js";
 export {
+	MailRowSwipes,
+	type MailRowSwipesProps,
+} from "./components/mail-row-swipes.js";
+export {
 	type EmailRenderCategory,
 	MessageBodyRegion,
 	MessageBodyView,
@@ -849,11 +852,6 @@ export {
 	type SpamWarningPending,
 } from "./components/spam-warning-banner.js";
 export type { Suggestion } from "./components/suggest-combobox.js";
-export {
-	commitPeek,
-	SwipeableRow,
-	type SwipePeek,
-} from "./components/swipeable-row.js";
 export { syncWarningDemoEntries } from "./components/sync-warning-fixtures.js";
 export {
 	formatSyncWarningReport,
@@ -869,7 +867,6 @@ export {
 	type SyncWarningSectionProps,
 } from "./components/sync-warning-section.js";
 export { TimeZoneCombobox } from "./components/time-zone-combobox.js";
-export { TouchListBody } from "./components/touch-list.js";
 export {
 	Alert,
 	AlertAction,
