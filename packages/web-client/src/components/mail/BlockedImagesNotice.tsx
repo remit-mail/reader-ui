@@ -46,7 +46,11 @@ export const BlockedImagesNotice = ({
 		{!isSenderBlocked && (
 			<div className="flex items-center gap-3">
 				{canLoadOnce && (
-					<Button variant="link" onClick={onLoadOnce} className="h-auto p-0">
+					<Button
+						variant="link"
+						onClick={onLoadOnce}
+						className="h-auto p-0 text-dense font-normal"
+					>
 						Load once
 					</Button>
 				)}
@@ -55,7 +59,7 @@ export const BlockedImagesNotice = ({
 						variant="link"
 						onClick={onAlwaysTrust}
 						aria-busy={isTrustPending}
-						className="h-auto p-0 aria-busy:opacity-50"
+						className="h-auto p-0 text-dense font-normal aria-busy:opacity-50"
 					>
 						{isTrustPending ? "Trusting…" : "Always trust"}
 					</Button>

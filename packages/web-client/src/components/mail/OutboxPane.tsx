@@ -361,7 +361,7 @@ function OutboxMessageDetail({ message, onBack }: OutboxMessageDetailProps) {
 					<Button
 						variant="ghost"
 						onClick={onBack}
-						className="-ml-2.5 mb-3 text-muted-foreground"
+						className="-ml-2.75 mb-3 text-muted-foreground"
 					>
 						<ArrowLeft className="size-4" />
 						<span>Back</span>

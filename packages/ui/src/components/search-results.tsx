@@ -168,7 +168,7 @@ export function MakeFilterAction({
 				}}
 				aria-describedby={blockedReason ? reasonId : undefined}
 				className={cn(
-					"w-full justify-start",
+					"w-full justify-start px-1.75",
 					blockedReason ? "text-faint opacity-55" : "text-primary",
 				)}
 			>

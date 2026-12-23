@@ -39,7 +39,7 @@ const RevealButton = ({
 		variant="ghost"
 		size="xs"
 		onClick={onClick}
-		className="-ml-2 text-muted-foreground"
+		className="-ml-2.25 text-muted-foreground"
 	>
 		{label}
 	</Button>

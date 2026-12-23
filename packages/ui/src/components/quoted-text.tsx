@@ -40,7 +40,7 @@ export const QuotedText = ({
 				size="xs"
 				onClick={() => setIsExpanded(!isExpanded)}
 				aria-expanded={isExpanded}
-				className="-ml-2 text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground"
+				className="-ml-2.25 text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground"
 			>
 				{isExpanded ? (
 					<ChevronDown className="size-3" />
