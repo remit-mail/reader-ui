@@ -277,8 +277,10 @@ export const GuestsStillLoading: Story = {
 		await expect(card.queryByRole("list", { name: "Guests" })).toBeNull();
 
 		contacts.answer();
-		await page().findByRole("option", { name: /Grace Hopper/ });
-		await userEvent.keyboard("{ArrowDown}{Enter}");
+		// A click, because the list may open on its first option for the early arrow.
+		await userEvent.click(
+			await page().findByRole("option", { name: /Grace Hopper/ }),
+		);
 		await expect(card.getByRole("list", { name: "Guests" })).toHaveTextContent(
 			/^Grace Hopper$/,
 		);

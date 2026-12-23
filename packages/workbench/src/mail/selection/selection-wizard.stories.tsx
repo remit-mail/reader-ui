@@ -100,8 +100,10 @@ export const OrganizeSendersStillLoading: Story = {
 		await expect(input).toHaveValue("grace");
 
 		senders.answer();
-		await page().findByRole("option", { name: /Grace Hopper/ });
-		await userEvent.keyboard("{ArrowDown}{Enter}");
+		// A click, because the list may open on its first option for the early arrow.
+		await userEvent.click(
+			await page().findByRole("option", { name: /Grace Hopper/ }),
+		);
 		await expect(input).toHaveValue("grace@example.org");
 
 		await userEvent.keyboard("{Enter}");
