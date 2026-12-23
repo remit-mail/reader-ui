@@ -843,6 +843,11 @@ try {
 		"1",
 		"first control of the matching build needs no reload",
 	);
+	// Chrome runs no worker update until a visible page has come to rest, or for
+	// three minutes after it starts. The release below must not wait for that.
+	await first.evaluate(async () => {
+		await (await navigator.serviceWorker.ready).update();
+	});
 	const second = await context.newPage();
 	await second.goto(origin);
 	await second.waitForFunction(() => "pwaTest" in window);

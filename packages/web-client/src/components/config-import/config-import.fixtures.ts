@@ -26,12 +26,7 @@ export const mixedItems: RemitImapConfigImportItemReport[] = [
 	item("accounts", "reader@example.com", "created"),
 	item("accounts", "work@example.org", "created"),
 	item("accounts", "shop@example.net", "updated"),
-	item(
-		"accounts",
-		"reader@example.net",
-		"skipped",
-		"An account with this address already exists here and its server settings differ. Remove it first, or edit it by hand — importing will not overwrite a working account.",
-	),
+	item("accounts", "reader@example.net", "updated"),
 	item("labels", "Invoices", "created"),
 	item("labels", "Reports", "unchanged"),
 	item("filters", "Receipts", "created"),

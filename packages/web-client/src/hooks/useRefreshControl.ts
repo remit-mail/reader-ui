@@ -1,8 +1,10 @@
 import { syncOperationsTriggerSync } from "@remit/api-http-client/sdk.gen.ts";
 import type { RefreshControlState } from "@remit/ui";
+import { notifyManager, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { startHotSyncWindow } from "../lib/hot-sync-window";
 import { useMailFreshness } from "../lib/mail-freshness";
+import { refreshInboxUnread } from "../lib/sidebar";
 import {
 	SYNC_ROUND_ERROR,
 	type SyncRoundTracker,
@@ -80,6 +82,7 @@ export const useRefreshControl = (
 	accountIds: readonly string[],
 	options: UseRefreshControlOptions = {},
 ): UseRefreshControlResult => {
+	const queryClient = useQueryClient();
 	const telemetry = useTelemetry();
 	const { acknowledge, beginPress } = useMailFreshness();
 	const [state, setState] = useState<RefreshControlState>("idle");
@@ -142,6 +145,10 @@ export const useRefreshControl = (
 				acknowledge(enqueued);
 			}
 			optionsRef.current.reload?.();
+			// The count can fail, or change when no folder does, as when a sender is
+			// muted. No poll sees that, so every press asks once. It waits its turn
+			// behind the answer that ended the press, to join what that asks for.
+			notifyManager.schedule(() => void refreshInboxUnread(queryClient));
 
 			const failures = results.filter((result) => !result.ok);
 			if (failures.length === 0) {
@@ -151,7 +158,7 @@ export const useRefreshControl = (
 				setErrorMessage(failures[0]?.message);
 			}
 		})();
-	}, [acknowledge, beginPress, telemetry]);
+	}, [acknowledge, beginPress, queryClient, telemetry]);
 
 	return { state, errorMessage, refresh };
 };

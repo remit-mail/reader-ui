@@ -10,6 +10,7 @@ import type { SearchChip, SearchFieldSuggest } from "./search-chip-input.js";
 import type { SearchResult } from "./search-result-row.js";
 import {
 	type MakeFilterActionProps,
+	type SearchFailure,
 	type SearchResultSection,
 	SearchResults,
 	type SearchScope,
@@ -39,6 +40,8 @@ export interface MobileSearchViewProps {
 	/** Grouped result sections (e.g. "Top matches"). */
 	sections?: SearchResultSection[];
 	loading?: boolean;
+	/** The search failed; see `SearchResultsProps`. */
+	failure?: SearchFailure;
 	onSelectResult?: (result: SearchResult) => void;
 	/** Active filter-token chips parsed from the query; see `SearchResultsProps`. */
 	tokens?: { label: string; onRemove: () => void }[];
@@ -93,6 +96,7 @@ export function MobileSearchView({
 	onPickRecent,
 	sections,
 	loading,
+	failure,
 	onSelectResult,
 	tokens,
 	chips,
@@ -110,6 +114,7 @@ export function MobileSearchView({
 				onPickRecent={onPickRecent}
 				sections={sections}
 				loading={loading}
+				failure={failure}
 				onSelectResult={onSelectResult}
 				tokens={tokens}
 				scope={scope}
