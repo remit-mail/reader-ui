@@ -13,6 +13,7 @@ import {
 	type Dispatch,
 	type PointerEvent,
 	type RefObject,
+	useCallback,
 	useEffect,
 	useId,
 	useRef,
@@ -144,10 +145,6 @@ export function CalendarQuickCreate({
 		"";
 
 	useEffect(() => {
-		titleRef.current?.focus();
-	}, [titleRef]);
-
-	useEffect(() => {
 		if (draft.calendarId !== "" || fallbackCalendar === "") return;
 		dispatch({
 			type: "change",
@@ -198,21 +195,23 @@ export function CalendarQuickCreate({
 		if (under > 0) grid.scrollTop += under;
 		else if (above < 0) grid.scrollTop += above;
 	}, [rangeKey, block, grid]);
-	const cardRef = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		const card = cardRef.current;
-		if (!card) return;
-		const remember = (event: FocusEvent) => {
-			if (
-				event.target instanceof HTMLElement &&
-				(event.target instanceof HTMLInputElement ||
-					isSelectTarget(event.target))
-			)
-				lastFocused.current = event.target;
-		};
-		card.addEventListener("focusin", remember);
-		return () => card.removeEventListener("focusin", remember);
-	}, []);
+	// A ref, because the popover mounts the card after this component's effects.
+	const cardRef = useCallback(
+		(card: HTMLDivElement) => {
+			const remember = (event: FocusEvent) => {
+				if (
+					event.target instanceof HTMLElement &&
+					(event.target instanceof HTMLInputElement ||
+						isSelectTarget(event.target))
+				)
+					lastFocused.current = event.target;
+			};
+			card.addEventListener("focusin", remember);
+			titleRef.current?.focus();
+			return () => card.removeEventListener("focusin", remember);
+		},
+		[titleRef],
+	);
 	useEffect(() => {
 		const field = lastFocused.current;
 		if (rangeKey === "" || !field || document.activeElement === field) return;
