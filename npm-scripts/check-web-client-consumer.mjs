@@ -159,6 +159,7 @@ try {
 							"react",
 							"react-dom",
 							"vite",
+							"vite-plugin-pwa",
 							"@vitejs/plugin-react",
 							"@tailwindcss/vite",
 							"tailwindcss",

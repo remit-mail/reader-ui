@@ -3,7 +3,6 @@ import {
 	CalendarEventGone,
 	CalendarEventSidebar,
 	type CalendarFailure,
-	ConfirmPrompt,
 	type EventDraft,
 	type RecurrenceScope,
 	RecurrenceScopePrompt,
@@ -43,6 +42,7 @@ import {
 } from "../../routing";
 import { eventDraftOf } from "./CalendarQuickCreate";
 import { useCalendarSession } from "./CalendarSession";
+import { DiscardDraftPrompt } from "./DiscardDraftPrompt";
 
 const CONFLICT =
 	"This calendar changed while you were writing. Close the form and try again.";
@@ -86,12 +86,12 @@ function useFirstFocus(
 		focused.current = true;
 		const label = carriedFocus.current;
 		carriedFocus.current = "";
-		const carried =
-			label === ""
-				? null
-				: document.querySelector<HTMLElement>(
-						`[data-event-sidebar] [aria-label="${CSS.escape(label)}"]`,
-					);
+		const fields = document.querySelectorAll<HTMLElement>(
+			"[data-event-sidebar] [aria-label]",
+		);
+		const carried = Array.from(fields).find(
+			(field) => field.getAttribute("aria-label") === label,
+		);
 		(carried ?? titleRef.current)?.focus();
 	}, [carriedFocus, titleRef, ready]);
 }
@@ -123,19 +123,14 @@ function useSidebarClose(touched: boolean) {
 		};
 	}, [requestClose]);
 	const confirm = (
-		<ConfirmPrompt
+		<DiscardDraftPrompt
 			isOpen={confirming}
-			title="Discard draft?"
-			description="Your event has unsaved changes. Are you sure you want to discard them?"
-			confirmLabel="Discard"
-			cancelLabel="Keep editing"
-			destructive
-			onConfirm={() => {
+			onDiscard={() => {
 				discarding.current = true;
 				setConfirming(false);
 				closeToView();
 			}}
-			onCancel={() => setConfirming(false)}
+			onKeep={() => setConfirming(false)}
 		/>
 	);
 	const leave = () => {

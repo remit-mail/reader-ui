@@ -1,7 +1,7 @@
 import { messageOperationsDescribeMessageQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapDescribeMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
 	type BodyContentKind,
 	type BodyFetchReason,
@@ -282,8 +282,13 @@ export const useMessageBodyContent = ({
 
 	// A newer description can bring a newer text than the query holds.
 	const text = describedText(described(), picked) ?? query.data;
-	const data: MessageBodyContent | undefined =
-		text && picked ? { kind: picked.kind, body: text } : undefined;
+	const kind = picked?.kind;
+	// The same object until the text changes: the composer builds its quote, and
+	// with it the draft it saves, from this one.
+	const data = useMemo<MessageBodyContent | undefined>(
+		() => (text && kind ? { kind, body: text } : undefined),
+		[text, kind],
+	);
 
 	return {
 		picked,

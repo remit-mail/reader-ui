@@ -11,9 +11,8 @@ export interface RunEndingBanner {
 
 /**
  * Wording for the three bulk actions a selection can run (#114). One place
- * per sentence the selection bar, the completion banner and the error banner
- * can say, so a new action is a row in these tables rather than a branch in
- * every caller.
+ * per sentence the selection bar and the error banner can say, so a new action
+ * is a row in these tables rather than a branch in every caller.
  */
 export type BulkActionKind = "delete" | "move" | "markRead";
 
@@ -66,23 +65,6 @@ export const bulkActionProgressLabel = (
 	done: number,
 	total: number,
 ): string => progressPhrase[kind](formatNumber(done), formatNumber(total));
-
-/**
- * Shown once a run finishes with nothing left over. The second sentence is
- * the honest part: the bulk endpoints enqueue the IMAP write, so the mail
- * server is still applying it when this appears.
- *
- * A delete inside Trash expunges rather than moves (#855), so the run that just
- * finished is named by its outcome — telling a reader their mail is "moved to
- * Trash" after it was erased is the same lie the confirmation stopped telling,
- * one screen later.
- */
-export const bulkActionCompletionText = (
-	kind: BulkActionKind,
-	done: number,
-	outcome: DeleteOutcome = "trash",
-): string =>
-	`${formatNumber(done)} ${pastTenseFor(kind, outcome)}. Your mail server is still catching up.`;
 
 /**
  * Shown when a run ended before it covered what it was started against. The
@@ -165,39 +147,10 @@ export const refusedMoveBanner = (
 			: "Something else moved or changed it, so Remit left it where it is now.",
 });
 
-/** Mail an undo left alone, because it is not where the undone action put it. */
-export const refusedUndoBanner = (
-	refused: number,
-	asked: number,
-): RunEndingBanner => ({
-	severity: "warning",
-	title:
-		asked > 1
-			? `Couldn't put back ${formatNumber(refused)} of ${formatNumber(asked)} messages`
-			: "Couldn't put this message back",
-	detail:
-		refused > 1
-			? "They were moved or deleted after that, so Remit left them alone."
-			: "It was moved or deleted after that, so Remit left it alone.",
-});
-
-/** An undo gives way to newer work, which may be about the same mail. */
-export const undoStoppedBanner = (
-	left: readonly string[],
-): RunEndingBanner => ({
-	severity: "warning",
-	title: "Undo stopped",
-	detail: `You changed other mail before it finished, so ${
-		left.length > 1
-			? `${formatNumber(left.length)} messages were left as they are`
-			: "1 message was left as it is"
-	}.`,
-});
-
-const busyPhrase: Record<BulkActionKind, (count: string) => string> = {
-	delete: (count) => `A delete of ${count} messages`,
-	move: (count) => `A move of ${count} messages`,
-	markRead: (count) => `Marking ${count} messages as read`,
+const busyPhrase: Record<BulkActionKind, (messages: string) => string> = {
+	delete: (messages) => `A delete of ${messages}`,
+	move: (messages) => `A move of ${messages}`,
+	markRead: (messages) => `Marking ${messages} as read`,
 };
 
 /** `bulkRunBusyRefusal` without the folder's name, for a public report. */
@@ -214,24 +167,17 @@ export const bulkRunBusyRefusal = (
 	matched: number,
 	mailboxLabel: string | undefined,
 ): string =>
-	`${busyPhrase[kind](formatNumber(matched))}${
+	`${busyPhrase[kind](matched === 1 ? "1 message" : `${formatNumber(matched)} messages`)}${
 		mailboxLabel ? ` in ${mailboxLabel}` : ""
 	} is still running — stop it first.`;
 
 /**
- * How a run that has already ended is announced, or `null` when it announces
- * itself elsewhere.
+ * What the list says about a run that ended after its own screen closed, or
+ * `null` when there is nothing to say.
  *
- * The run screen invites the user to close it and keeps going past that, so by
- * the time a run ends there is often no screen of its own left to say how it
- * went (#521) — the list says it instead. Three endings, and they are not the
- * same news: a run stopped short is a warning, because mail the user asked to
- * be acted on was left untouched; a run that covered everything is a passing
- * note; and a run stopped by a thrown batch already bannered where it threw, so
- * saying it twice is the one wrong answer.
- *
- * Pure, so the severity of each ending is pinned by its result rather than by
- * the shape of the caller that produces it.
+ * Only a run somebody stopped is stated here, because mail they asked to be acted
+ * on was left untouched. A run that covered everything shows in the list, and a
+ * run stopped by a thrown batch already bannered where it threw.
  */
 export const runEndingBanner = (
 	kind: BulkActionKind,
@@ -239,19 +185,11 @@ export const runEndingBanner = (
 	outcome: BulkRunOutcome,
 	deleteOutcome: DeleteOutcome,
 ): RunEndingBanner | null => {
-	if (outcome.error !== undefined) return null;
+	if (!outcome.cancelled || outcome.error !== undefined) return null;
 	const applied = outcome.done - outcome.refused;
-	if (outcome.cancelled) {
-		return {
-			severity: "warning",
-			title: bulkActionStoppedTitle(applied),
-			detail: bulkActionStoppedDetail(kind, applied, matched, deleteOutcome),
-		};
-	}
-	// The refusal has its own banner, and nothing else happened.
-	if (applied === 0 && outcome.refused > 0) return null;
 	return {
-		severity: "info",
-		title: bulkActionCompletionText(kind, applied, deleteOutcome),
+		severity: "warning",
+		title: bulkActionStoppedTitle(applied),
+		detail: bulkActionStoppedDetail(kind, applied, matched, deleteOutcome),
 	};
 };

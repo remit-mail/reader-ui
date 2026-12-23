@@ -1,12 +1,19 @@
 import { McpErrorNotice } from "./mcp-error-notice.js";
-import { McpPage, type McpPageError } from "./mcp-page.js";
+import { McpPage, type McpPageError, type McpPermission } from "./mcp-page.js";
+import { McpPermissionList } from "./mcp-permission-list.js";
 import { Button, buttonVariants } from "./ui/button.js";
 import { Field, FieldLabel } from "./ui/field.js";
 import { Input } from "./ui/input.js";
 
 export type McpDeviceState =
 	| { kind: "enter"; userCode: string; error?: McpPageError }
-	| { kind: "confirm"; userCode: string }
+	| {
+			kind: "confirm";
+			userCode: string;
+			/** The name the device registered with, such as "remit on my-laptop". */
+			clientName?: string;
+			permissions?: readonly McpPermission[];
+	  }
 	| { kind: "approved" }
 	| { kind: "denied" };
 
@@ -48,7 +55,11 @@ function EnterCode({
 	);
 }
 
-function ConfirmCode({ userCode }: { userCode: string }) {
+function ConfirmCode({
+	userCode,
+	clientName,
+	permissions = [],
+}: Extract<McpDeviceState, { kind: "confirm" }>) {
 	return (
 		<McpPage
 			heading="Approve this device?"
@@ -57,6 +68,17 @@ function ConfirmCode({ userCode }: { userCode: string }) {
 			<p className="rounded-md border border-border bg-muted py-3 text-center font-mono text-2xl tracking-widest text-foreground">
 				{userCode}
 			</p>
+			{clientName && (
+				<p className="text-dense wrap-anywhere text-foreground">
+					<bdi className="font-medium">{clientName}</bdi> asks to use your mail.
+				</p>
+			)}
+			{permissions.length > 0 && (
+				<div className="flex flex-col gap-2">
+					<p className="text-dense text-muted-foreground">It may:</p>
+					<McpPermissionList permissions={permissions} />
+				</div>
+			)}
 			<p className="text-dense text-muted-foreground">
 				Approving lets the device use your mail until you disconnect it.
 			</p>
@@ -100,7 +122,6 @@ export function McpDevicePage({ state }: McpDevicePageProps) {
 	if (state.kind === "enter") {
 		return <EnterCode userCode={state.userCode} error={state.error} />;
 	}
-	if (state.kind === "confirm")
-		return <ConfirmCode userCode={state.userCode} />;
+	if (state.kind === "confirm") return <ConfirmCode {...state} />;
 	return <Outcome approved={state.kind === "approved"} />;
 }

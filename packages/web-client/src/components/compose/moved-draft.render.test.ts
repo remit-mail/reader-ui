@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { BroadcastChannel } from "node:worker_threads";
-import { outboxDetailOperationsGetOutboxMessageOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	type AnyRouter,
@@ -12,6 +11,7 @@ import {
 } from "@tanstack/react-router";
 import { indexedDB } from "fake-indexeddb";
 import { createElement, useState } from "react";
+import { hasUnsavedEdits } from "../../hooks/useSaveDraft";
 import { installSession } from "../../lib/session";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
@@ -20,6 +20,9 @@ import { ComposeProvider } from "./ComposeProvider";
 import "../../lib/client";
 
 (globalThis as { self?: typeof globalThis }).self ??= globalThis;
+// The rich editor measures its caret, which jsdom does not do.
+Range.prototype.getBoundingClientRect = () =>
+	document.body.getBoundingClientRect();
 Object.defineProperty(globalThis, "sessionStorage", {
 	configurable: true,
 	value: window.sessionStorage,
@@ -69,32 +72,40 @@ const gone = () =>
 	);
 
 let harness: DomHarness;
+let runs = 0;
+// Its own text per test: a save left over from the one before clears kept text
+// that is the same as its own.
+let typed = "";
 let http: HttpMock;
 let closed = 0;
 let moved = false;
-const closeRequestRef: { current: (() => Promise<boolean>) | null } = {
-	current: null,
-};
+let goneAtSend = false;
+let openDraft: (id: string) => void;
+let goBack: () => void;
+let stored: { textBody?: string; htmlBody?: string } = {};
 
 afterEach(() => {
 	harness.close();
 	http.restore();
 	window.sessionStorage.clear();
+	stored = {};
 });
 
 function Composer() {
 	const [open, setOpen] = useState(true);
+	const [id, setId] = useState("draft-a");
+	openDraft = setId;
+	goBack = () => setOpen(true);
 	return open
 		? createElement(ComposeForm, {
 				mode: "new",
 				account,
-				outboxMessageId: "draft-a",
+				outboxMessageId: id,
 				onDraftCreated: () => undefined,
 				onClose: () => {
 					closed += 1;
 					setOpen(false);
 				},
-				closeRequestRef,
 			})
 		: null;
 }
@@ -105,8 +116,11 @@ const mount = () => {
 				headers: { "content-type": "application/json" },
 			});
 		if (call.path.endsWith("/config")) return { accounts: [account] };
-		if (!call.path.includes("/draft-a")) return {};
-		return moved ? gone() : saved;
+		if (call.path.includes("/draft-b"))
+			return { ...saved, outboxMessageId: "draft-b", subject: "Copy" };
+		if (!call.path.includes("/draft-")) return {};
+		if (goneAtSend && call.path.endsWith("/send")) return gone();
+		return moved ? gone() : { ...saved, ...stored };
 	});
 	harness = createDomHarness();
 	harness.renderApp(
@@ -115,17 +129,19 @@ const mount = () => {
 				routeTree: createRootRoute(),
 				history: createMemoryHistory({ initialEntries: ["/"] }),
 			}) as unknown as AnyRouter,
-			// biome-ignore lint/correctness/noChildrenProp: required prop
+			// biome-ignore lint/correctness/noChildrenProp: RouterContextProvider types `children` as a required prop, which createElement's rest-argument form does not satisfy
 			children: createElement(ComposeProvider, null, createElement(Composer)),
 		}),
 	);
 };
 const subject = () =>
 	harness.query<HTMLInputElement>("input[data-subject-field]")?.value;
-const kept = () => window.sessionStorage.getItem("remit:unsaved-draft:draft-a");
 const open = async () => {
+	runs += 1;
+	typed = `Typed after the move ${runs}`;
 	closed = 0;
 	moved = false;
+	goneAtSend = false;
 	mount();
 	await harness.waitFor(() => subject() === "Saved", "open");
 	await harness.wait(100);
@@ -135,38 +151,145 @@ const type = (text: string) => {
 	assert.ok(field);
 	harness.type(field, text);
 };
-const TYPED = "Typed after the move";
+const notice = () =>
+	harness.query('[data-testid="compose-draft-gone"]')?.textContent ?? "";
+const requests = (method: string) =>
+	http.calls.filter((call) => call.method === method).length;
 
-describe("typed text on a draft that moved to another account", () => {
-	it("is still on screen after a reload", async () => {
-		await open();
-		moved = true;
-		type(TYPED);
-		await harness.wait(2600);
-		assert.ok(kept()?.includes(TYPED));
-		harness.close();
-		http.restore();
-		mount();
-		await harness.wait(1000);
-		assert.equal(closed, 0);
-		assert.equal(subject(), TYPED);
+const reopen = async () => {
+	harness.close();
+	http.restore();
+	mount();
+	await harness.wait(500);
+};
+
+/** Typing first, so the draft is known to hold unsaved text when it goes. */
+const typeOnGoneDraft = async () => {
+	await open();
+	moved = true;
+	type(typed);
+};
+
+const assertKept = () => {
+	assert.equal(closed, 0);
+	assert.equal(subject(), typed);
+	assert.match(notice(), /This draft is no longer here/);
+	assert.doesNotMatch(harness.text(), /OutboxMessage not found/);
+};
+
+const pressSend = async () => {
+	harness.click(harness.byText("button", "Send"));
+	await harness.wait(300);
+};
+
+describe("typed text on a draft the server no longer has", () => {
+	it("stays when the autosave finds out, and after a reload", async () => {
+		await typeOnGoneDraft();
+		await harness.waitFor(() => notice() !== "", "the notice", 4000);
+		assertKept();
+
+		await reopen();
+		assertKept();
+		await pressSend();
+		assertKept();
+		assert.equal(requests("POST"), 0);
 	});
 
-	it("is still on screen after an inline image asked for a new link", async () => {
+	it("stays when Send finds out, and nothing is sent", async () => {
+		await typeOnGoneDraft();
+		await pressSend();
+		assertKept();
+		assert.equal(requests("POST"), 0);
+	});
+
+	it("stays when the draft goes between the save and the send", async () => {
 		await open();
+		goneAtSend = true;
+		type(typed);
+		await pressSend();
+		assertKept();
+		assert.equal(requests("POST"), 1);
+
 		moved = true;
-		type(TYPED);
-		await harness.queryClient
-			.fetchQuery({
-				...outboxDetailOperationsGetOutboxMessageOptions({
-					path: { outboxMessageId: "draft-a" },
-				}),
-				staleTime: 0,
-				retry: false,
-			})
-			.catch(() => {});
-		await harness.wait(300);
-		assert.equal(closed, 0);
-		assert.equal(subject(), TYPED);
+		await reopen();
+		assertKept();
+	});
+
+	it("leaves the next draft that is opened alone", async () => {
+		await typeOnGoneDraft();
+		await harness.waitFor(() => notice() !== "", "the notice", 4000);
+
+		openDraft("draft-b");
+		await harness.waitFor(() => subject() === "Copy", "the next draft");
+		assert.equal(notice(), "");
+		assert.doesNotMatch(harness.text(), /Couldn't save draft/);
+		await pressSend();
+		assert.ok(http.calls.some((call) => call.path.endsWith("/draft-b/send")));
+	});
+
+	it("goes with a discard, which has nothing left to delete", async () => {
+		await typeOnGoneDraft();
+		await pressSend();
+		harness.click(harness.byLabel("Discard"));
+		await harness.wait(100);
+		assert.equal(closed, 1);
+		assert.equal(requests("DELETE"), 0);
+
+		await reopen();
+		assert.equal(closed, 2);
 	});
 });
+
+it("closes on a sent draft that is opened again, as before", async () => {
+	await open();
+	type(typed);
+	await pressSend();
+	assert.equal(requests("POST"), 1);
+	assert.equal(closed, 1);
+	moved = true;
+
+	await reopen();
+	assert.equal(closed, 2);
+	assert.equal(notice(), "");
+});
+
+it("closes on a gone draft that is opened after another one was typed in", async () => {
+	await open();
+	type(typed);
+	await harness.waitFor(() => requests("PATCH") > 0, "the save", 4000);
+	moved = true;
+
+	openDraft("draft-c");
+	await harness.waitFor(() => closed === 1, "the composer to close");
+	assert.equal(notice(), "");
+});
+
+const sentDrafts = {
+	"a plain draft": {},
+	"a draft in another language": {
+		textBody: "Tot morgen.",
+		htmlBody: '<div lang="nl"><p>Tot morgen.</p></div>',
+	},
+	"a draft with a quote": {
+		textBody: "Fine by me.\n\n> Are we still on?",
+		htmlBody:
+			'<div lang="en"><p>Fine by me.</p><blockquote type="cite"><p>Are we <b>still</b> on?</p></blockquote></div>',
+	},
+};
+for (const [name, body] of Object.entries(sentDrafts)) {
+	it(`closes on Back after a send, when ${name} is still in the cache`, async () => {
+		stored = body;
+		await open();
+		type(typed);
+		await pressSend();
+		assert.equal(closed, 1);
+
+		goBack();
+		await harness.waitFor(() => subject() !== undefined, "the form to open");
+		await harness.wait(300);
+		moved = true;
+		await harness.waitFor(() => closed === 2, "the composer to close", 4000);
+		assert.equal(subject(), undefined);
+		assert.equal(hasUnsavedEdits("draft-a"), false);
+	});
+}

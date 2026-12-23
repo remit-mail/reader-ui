@@ -1,11 +1,10 @@
 /**
  * Issue #796: Reply All does nothing on a reply reopened after a reload.
  *
- * The composer mounts holding a draft id, so `resumedDraftRef` starts true —
- * the guard that keeps a saved draft's recipients from being overwritten when
- * it reopens. But that same guard then swallowed every later run of the
- * seeding effect, so switching the mode to Reply All over the same message
- * rewrote nothing: no addresses in Cc, nothing changed on screen. A dead
+ * A composer that mounts on a draft counts its fields as written for the mode
+ * it mounts in, which keeps the saved recipients from being overwritten. That
+ * may hold for that mode only: when it held for every mode, switching to Reply
+ * All over the same message rewrote nothing, and Cc stayed empty. A dead
  * control — the reader cannot tell whether Reply All is broken, misconfigured,
  * or their own mistake.
  *
@@ -235,7 +234,7 @@ describe("Reply All on a resumed reply", () => {
 
 	// The account is looked up from the source's mailbox, so it resolves after
 	// the source. Its address is the only thing that keeps the reader out of the
-	// Cc of their own reply (#819), so a seed made without it is made again.
+	// Cc of their own reply (#819), so it is taken out once the account is known.
 	it("takes the reader out of Cc when the account resolves after the press", async () => {
 		const mounted = await mount({ sourceAtMount: true, accountAtMount: false });
 

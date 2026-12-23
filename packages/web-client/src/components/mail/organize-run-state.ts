@@ -1,12 +1,61 @@
 import type { RunState } from "@remit/ui";
 import type { OrganizeJobFailure } from "../../hooks/useOrganizeJob";
 
+interface RunReading {
+	state: RunState;
+	matched: number;
+	applied: number;
+	failed: number;
+	/** How many messages past the pass may still match. */
+	remaining?: number;
+	/** Why the run never started, when sending it again cannot get past it. */
+	failureReason?: string;
+}
+
+const isUnderway = ({ state }: RunReading): boolean =>
+	state === "saving" || state === "backApplyRunning";
+
+/**
+ * A saved rule files the inbox through its own job, and ticked mail in other
+ * folders through a direct run. The screen waits for both. A direct run that broke
+ * off is counted together with the job, because the rule is saved either way, and
+ * the retry repeats what each of them left. A direct run that was refused has no
+ * retry, so it only adds its reason to how the job goes. It says so at once,
+ * because the wizard can be closed while the job runs.
+ */
+export const savedRuleRun = <T extends RunReading>(
+	job: T,
+	direct: T | undefined,
+): T => {
+	if (!direct) return job;
+	if (direct.failureReason !== undefined)
+		return { ...job, failureReason: direct.failureReason };
+	if (isUnderway(job)) return job;
+	if (isUnderway(direct)) return direct;
+	if (job.state === "statusUnknown") return job;
+	if (direct.state === "backApplyComplete")
+		return job.state === "backApplyComplete" && !job.remaining ? direct : job;
+	return {
+		...direct,
+		matched: job.matched + direct.matched,
+		applied: job.applied + direct.applied,
+		// A job can fail without a count, and the direct run's would say too little.
+		failed:
+			job.state === "backApplyComplete" || job.failed > 0
+				? job.failed + direct.failed
+				: 0,
+		remaining: job.remaining,
+	};
+};
+
 /** What the run screen knows about a back-apply job it is reporting on. */
 export interface OrganizeJobReading {
 	failure: OrganizeJobFailure | undefined;
 	isStarting: boolean;
 	isRunning: boolean;
 	isDone: boolean;
+	/** The job ended as failed, which says nothing about single messages. */
+	isFailed: boolean;
 	failedCount: number;
 	/**
 	 * The pass belongs to a rule that already saved, so a pass that never started
@@ -30,6 +79,7 @@ export const organizeRunState = ({
 	isStarting,
 	isRunning,
 	isDone,
+	isFailed,
 	failedCount,
 	ruleSaved,
 }: OrganizeJobReading): RunState => {
@@ -37,7 +87,10 @@ export const organizeRunState = ({
 	if (failure?.kind === "startFailed") {
 		return ruleSaved ? "backApplyStartFailed" : "commitFailed";
 	}
-	if (isDone) return failedCount > 0 ? "backApplyFailed" : "backApplyComplete";
+	if (isDone)
+		return isFailed || failedCount > 0
+			? "backApplyFailed"
+			: "backApplyComplete";
 	if (failure?.kind === "statusUnreadable") return "statusUnknown";
 	if (isStarting || isRunning) return "backApplyRunning";
 	return "saving";

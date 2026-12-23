@@ -73,15 +73,9 @@ export function SpamBannerSlot({
 			}}
 			onWhy={() => onOpenIntelligence?.()}
 			onCheckAgain={() =>
-				checkAgain?.checkAgain(
-					[
-						checkAgainRequestOfThread(
-							row,
-							junkMailboxId ? new Set([junkMailboxId]) : new Set(),
-						),
-					],
-					{ panel: false },
-				)
+				checkAgain?.checkAgain([checkAgainRequestOfThread(row)], {
+					panel: false,
+				})
 			}
 		/>
 	);

@@ -22,7 +22,7 @@ export interface McpPageProps {
 export function McpPage({ heading, intro, children }: McpPageProps) {
 	return (
 		<AuthCard>
-			<AuthHero wordmark="remit" tagline="Connect your AI assistant" />
+			<AuthHero wordmark="remit" tagline="Connect an app to your mail" />
 			<main className="flex flex-col gap-4 rounded-lg border border-border bg-card p-7 shadow-lg">
 				<div className="flex flex-col gap-1">
 					<h2 className="text-lg font-semibold text-foreground">{heading}</h2>
