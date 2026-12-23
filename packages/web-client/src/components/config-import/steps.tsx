@@ -56,8 +56,6 @@ interface StepNav {
 
 interface ApplyState {
 	applying?: boolean;
-	/** What the server said when it refused to start beside another import. */
-	alreadyRunning?: string;
 }
 
 export function RawError({ children }: { children: string }) {
@@ -282,27 +280,16 @@ function SectionReport({ section }: { section: ReportSection }) {
 
 /**
  * The buttons of a screen that applies the file, closed while the server
- * writes. A refusal sits with them, because they stay in view however far the
- * report has scrolled.
+ * writes.
  */
 function ApplyActions({
 	label,
 	applying = false,
-	alreadyRunning,
 	onBack,
 	onNext,
 }: { label: string } & ApplyState & Omit<StepNav, "flow">) {
 	return (
 		<>
-			{alreadyRunning && (
-				<div className="w-full">
-					<FailureAlert
-						className="max-w-xl"
-						title="Another import is still running"
-						error={alreadyRunning}
-					/>
-				</div>
-			)}
 			<Button variant="secondary" disabled={applying} onClick={onBack}>
 				Choose another file
 			</Button>
