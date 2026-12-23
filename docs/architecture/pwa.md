@@ -11,7 +11,7 @@ root `/sw.js` without imports. Registration is manual in `mountApp`, with scope
 `/` and no plugin reload code. The runtime config is a Rollup asset, emitted
 before precache generation. Hosts that copy runtime assets after building must
 move that work to the awaited `pwa.beforePrecache(outDir)` hook. Every output
-file except source maps, the worker and `spellcheck/` must appear in the
+file except source maps, the worker and the `ON_DEMAND` list in `plugin.ts` must appear in the
 revisioned precache; missing or oversized entries fail the build. The composer
 fetches the spellcheck engine and dictionaries online. The HTML entry is `/`,
 because Cloudflare canonicalizes `/index.html` with a redirect.
@@ -35,6 +35,30 @@ or the fatal overlay. Installation failure after registration resolves is
 detected from the installing worker's state; retiring an installed worker is
 not an installation failure.
 
+# What a release changes
+
+Two builds that differ only in the commit and the build time have the same
+scripts under the same names; only `config.js` and `sw.js` differ. The preset
+ends `config.js` with `window.__REMIT_CONFIG__.build = { commit, time, entry }`,
+where `entry` is the address of the page's own entry script. A host that serves
+its own values adds them to the built `config.js` and keeps that line. Nothing
+else may put the commit or the time in a script: every other script names the
+one that changed, so all of them get a new name.
+
+A page and its `config.js` are two requests, and a release can land between
+them. The page takes the build from `config.js` only when `entry` is the script
+it runs. Otherwise it has no known build, counts as behind, and reloads once.
+Without that check it would take itself for the new release and keep the old
+scripts.
+
+What every page needs from npm sits in a chunk of its own, `libraries`, so a
+change to the app leaves it in place. `aws-rum-web` loads only when `config.js`
+sets `rum.appMonitorId`, and the precache leaves it out.
+
+A new worker asks for every file with `cache: "no-cache"`. The server answers 304
+for a file the browser still holds, so an unchanged script is not downloaded
+again. This needs an `ETag` on static files, which Cloudflare sends.
+
 # Update and U2 contracts
 
 The new worker takes over without asking the tabs, and each tab reloads itself
@@ -55,10 +79,12 @@ surface that keeps writing outside its fields calls `useHoldUpdates()`.
 The browser switches workers once the old one has no request open, which a
 background refresh can delay. Chrome waits at most five minutes. The tabs stay
 usable meanwhile, and a page that loads then still gets the old build.
+Chrome also holds back every worker update until a visible page has come to
+rest, or for three minutes after the browser starts.
 
 A host names its build in an `X-Remit-Build` header on every API answer, with
-the value it passes to the preset as `commit`. The client compares it with its
-own build, so an open tab learns about a release from the requests it already
+the value it passes to the preset as `commit`. The client compares it with the
+build in `config.js`, so an open tab learns about a release from the requests it already
 makes. Without the header the client reads `buildCommit` from a successful
 config response, which an open tab rarely asks for. A tab that is behind
 requests `registration.update()` on such an answer, at most once in ten minutes.
@@ -112,7 +138,8 @@ against the packed build. Firefox checks installation, a rejected installation
 with a usable app and one warning, and the unified inbox's one list and one count
 request across controller changes. Chromium checks offline shell navigation and
 lazy chunk downloads,
-private endpoint exclusion, a deployment to three tabs: one with a mail open,
+private endpoint exclusion, a release that changes no script, which reaches the
+open tabs without sending one script again, a deployment to three tabs: one with a mail open,
 one with an unsaved draft and one suspended with typed text, and at most one
 reload per mismatch at `reauth=1` with working, full and unavailable session
 storage. Unit tests cover typed text, navigation exclusions and version mismatch
@@ -174,7 +201,8 @@ responses when the network fails. It stores successful reads under the captured
 partition and generation, and checks that binding under the storage lock
 before writing. The `/downloads` page lists the stored message descriptors
 through the worker. The list leaves out `body`, the text of an email; the stored
-descriptor keeps it. Config, settings, mutations, drafts, exports and
+descriptor keeps it, also when a later descriptor of the same part comes without
+it. Config, settings, mutations, drafts, exports and
 credentials stay out of the downloads store.
 
 Mail parts use stable same-origin `/content/*` paths. Authorization query
@@ -194,7 +222,8 @@ each run. Settings → Advanced can turn it off for this device.
 
 Each job checks the session and reads the newest Inbox page per account.
 Successful message descriptors and renderable bodies join Downloads, and
-existing Inbox query results stay intact. A 401 ends the job and unregisters
+existing Inbox query results stay intact. A body that came with its descriptor
+is not downloaded again. A 401 ends the job and unregisters
 the tag. The next page checks and renews the session.
 
 

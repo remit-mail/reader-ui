@@ -1,5 +1,5 @@
-import { AwsRum } from "aws-rum-web";
-import { getRuntimeConfig } from "../runtime-config";
+import type { AwsRum } from "aws-rum-web";
+import { getRuntimeConfig, type RumConfig } from "../runtime-config";
 import type { Telemetry } from "./telemetry";
 import { noopTelemetry } from "./telemetry";
 
@@ -28,17 +28,6 @@ function sanitizePath(path: string): string {
 	return scrubIds(path.slice(0, cutAt));
 }
 
-function scrubErrorMessage(error: Error): Error {
-	const scrubbed = scrubIds(error.message);
-	if (scrubbed === error.message) {
-		return error;
-	}
-	const next = new Error(scrubbed);
-	next.name = error.name;
-	next.stack = error.stack;
-	return next;
-}
-
 export function createRumTelemetry(rum: AwsRum): Telemetry {
 	return {
 		recordPageView(path: string): void {
@@ -46,10 +35,14 @@ export function createRumTelemetry(rum: AwsRum): Telemetry {
 		},
 
 		recordError(error: Error, context?: Record<string, string>): void {
-			rum.recordError(scrubErrorMessage(error));
-			if (context) {
-				rum.recordEvent("telemetry.error_context", context);
-			}
+			// `rum.recordError` throws unless the SDK also captures errors itself, and
+			// what it captures is not scrubbed.
+			rum.recordEvent("telemetry.error", {
+				...context,
+				name: error.name,
+				message: scrubIds(error.message),
+				stack: scrubIds(error.stack ?? ""),
+			});
 		},
 
 		recordEvent(name: string, attributes?: Record<string, string>): void {
@@ -89,23 +82,42 @@ function installGlobalErrorHandlers(telemetry: Telemetry): void {
 	);
 }
 
+async function loadRum(config: RumConfig): Promise<Telemetry> {
+	const { AwsRum } = await import("./aws-rum");
+	return createRumTelemetry(
+		new AwsRum(config.appMonitorId, "1.0.0", config.region, {
+			sessionSampleRate: 1,
+			identityPoolId: config.identityPoolId,
+			endpoint: `https://dataplane.rum.${config.region}.amazonaws.com`,
+			telemetries: ["performance"],
+			disableAutoPageView: true,
+			allowCookies: false,
+			enableXRay: false,
+		}),
+	);
+}
+
+/** Only a host that sets a monitor downloads the client. Records wait for it. */
 export function initRum(): Telemetry {
-	const { appMonitorId, identityPoolId, region } = getRuntimeConfig().rum;
-	if (!appMonitorId) {
+	const config = getRuntimeConfig().rum;
+	if (!config.appMonitorId) {
 		return noopTelemetry;
 	}
 
-	const rum = new AwsRum(appMonitorId, "1.0.0", region, {
-		sessionSampleRate: 1,
-		identityPoolId,
-		endpoint: `https://dataplane.rum.${region}.amazonaws.com`,
-		telemetries: ["performance"],
-		disableAutoPageView: true,
-		allowCookies: false,
-		enableXRay: false,
+	const loaded = loadRum(config).catch((error): Telemetry => {
+		console.warn("Monitoring unavailable", error);
+		return noopTelemetry;
 	});
-
-	const telemetry = createRumTelemetry(rum);
+	const telemetry: Telemetry = {
+		recordPageView: (...args) =>
+			void loaded.then((rum) => rum.recordPageView(...args)),
+		recordError: (...args) =>
+			void loaded.then((rum) => rum.recordError(...args)),
+		recordEvent: (...args) =>
+			void loaded.then((rum) => rum.recordEvent(...args)),
+		recordTiming: (...args) =>
+			void loaded.then((rum) => rum.recordTiming(...args)),
+	};
 	installGlobalErrorHandlers(telemetry);
 	return telemetry;
 }

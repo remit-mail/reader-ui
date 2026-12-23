@@ -200,56 +200,69 @@ export const APP_PASSWORD_URLS: Record<string, string> = {
 		"https://help.zoho.com/portal/en/kb/zoho-mail/client-configuration/imap-access/articles/zoho-mail-app-passwords",
 };
 
-function parseMozillaAutoconfigXml(xml: string): DiscoveryResult | null {
+/** Whether the text is a hostname of two or more labels, such as mail.example.com. */
+function isDottedHostname(text: string): boolean {
+	const labels = text.split(".");
+	return (
+		labels.length > 1 &&
+		labels.every((label) =>
+			/^[\p{L}\p{M}\p{N}]+(-+[\p{L}\p{M}\p{N}]+)*$/u.test(label),
+		)
+	);
+}
+
+/**
+ * The domain of one email address, or null when the text is anything else, such
+ * as a pasted list. The lookups below send it to other sites, so it must never
+ * hold a part of an address.
+ */
+export function getEmailDomain(email: string): string | null {
+	const domain = /^[^\s@,;<>]+@([^@]+)$/.exec(email)?.[1].toLowerCase();
+	return domain && isDottedHostname(domain) ? domain : null;
+}
+
+/** Names reserved for private networks, and IP addresses: no other site knows them. */
+const PRIVATE_DOMAIN = /(^|\.)(local|localhost|internal|home\.arpa|\d+)$/;
+
+function parseServer(server: Element): ServerSettings | null {
+	const read = (name: string) =>
+		server.querySelector(name)?.textContent?.trim() ?? "";
+	const host = read("hostname");
+	const port = Number(read("port"));
+	if (!isDottedHostname(host)) return null;
+	if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+
+	const socket = read("socketType").toUpperCase();
+	if (socket === "SSL" || socket === "TLS" || socket === "SSL/TLS")
+		return { host, port, security: "tls" };
+	if (socket === "STARTTLS") return { host, port, security: "starttls" };
+	return { host, port, security: "none" };
+}
+
+function parseMozillaAutoconfigXml(
+	xml: string,
+	domain: string,
+): DiscoveryResult | null {
 	try {
 		const parser = new DOMParser();
-		const doc = parser.parseFromString(xml, "application/xml");
+		const doc = parser.parseFromString(
+			xml.replaceAll("%EMAILDOMAIN%", domain),
+			"application/xml",
+		);
 		if (doc.querySelector("parsererror")) return null;
 
-		const incomingServers = doc.querySelectorAll("incomingServer[type='imap']");
-		const outgoingServers = doc.querySelectorAll("outgoingServer[type='smtp']");
+		// People go straight on to their password with what is found here, so it
+		// must keep that password encrypted. Reader does not insist on STARTTLS for
+		// IMAP, so only a server that is encrypted from the start will do there.
+		const imap = [...doc.querySelectorAll("incomingServer[type='imap']")]
+			.map(parseServer)
+			.find((server) => server?.security === "tls");
+		const smtp = [...doc.querySelectorAll("outgoingServer[type='smtp']")]
+			.map(parseServer)
+			.find((server) => server && server.security !== "none");
+		if (!imap || !smtp) return null;
 
-		if (!incomingServers.length || !outgoingServers.length) return null;
-
-		const imap = incomingServers[0];
-		const smtp = outgoingServers[0];
-
-		const imapHost = imap.querySelector("hostname")?.textContent?.trim();
-		const imapPortStr = imap.querySelector("port")?.textContent?.trim();
-		const imapSocketType = imap
-			.querySelector("socketType")
-			?.textContent?.trim()
-			.toUpperCase();
-
-		const smtpHost = smtp.querySelector("hostname")?.textContent?.trim();
-		const smtpPortStr = smtp.querySelector("port")?.textContent?.trim();
-		const smtpSocketType = smtp
-			.querySelector("socketType")
-			?.textContent?.trim()
-			.toUpperCase();
-
-		if (!imapHost || !imapPortStr || !smtpHost || !smtpPortStr) return null;
-
-		const socketToSecurity = (socket: string | undefined): SecurityMode => {
-			if (socket === "SSL" || socket === "TLS" || socket === "SSL/TLS")
-				return "tls";
-			if (socket === "STARTTLS") return "starttls";
-			return "none";
-		};
-
-		return {
-			imap: {
-				host: imapHost,
-				port: Number.parseInt(imapPortStr, 10),
-				security: socketToSecurity(imapSocketType),
-			},
-			smtp: {
-				host: smtpHost,
-				port: Number.parseInt(smtpPortStr, 10),
-				security: socketToSecurity(smtpSocketType),
-			},
-			source: "mozilla-autoconfig",
-		};
+		return { imap, smtp, source: "mozilla-autoconfig" };
 	} catch {
 		return null;
 	}
@@ -264,7 +277,7 @@ async function fetchMozillaAutoconfig(
 		const res = await fetch(url, { signal });
 		if (!res.ok) return null;
 		const xml = await res.text();
-		const result = parseMozillaAutoconfigXml(xml);
+		const result = parseMozillaAutoconfigXml(xml, domain);
 		if (result) return result;
 		return null;
 	} catch {
@@ -281,7 +294,7 @@ async function fetchDomainAutoconfig(
 		const res = await fetch(url, { signal });
 		if (!res.ok) return null;
 		const xml = await res.text();
-		const result = parseMozillaAutoconfigXml(xml);
+		const result = parseMozillaAutoconfigXml(xml, domain);
 		if (result) return { ...result, source: "domain-autoconfig" };
 		return null;
 	} catch {
@@ -311,14 +324,14 @@ export async function discoverSettings(
 	email: string,
 	timeoutMs = 1500,
 ): Promise<DiscoveryResult | null> {
-	const atIdx = email.indexOf("@");
-	if (atIdx === -1) return null;
-	const domain = email.slice(atIdx + 1).toLowerCase();
+	const domain = getEmailDomain(email);
 	if (!domain) return null;
 
 	// 1. Curated table — instant, no network
 	const tableResult = PROVIDER_TABLE[domain];
 	if (tableResult) return tableResult;
+
+	if (PRIVATE_DOMAIN.test(domain)) return heuristicResult(domain);
 
 	// 2+3. Network lookups with timeout
 	const controller = new AbortController();
@@ -339,16 +352,14 @@ export async function discoverSettings(
 
 /** Get a human-readable "looking up …" message shown during autodiscovery */
 export function getDiscoveryStatusMessage(email: string): string {
-	const atIdx = email.indexOf("@");
-	if (atIdx === -1) return "Looking up server settings…";
-	const domain = email.slice(atIdx + 1);
+	const domain = getEmailDomain(email);
+	if (!domain) return "Looking up server settings…";
 	return `Looking up settings for ${domain}…`;
 }
 
 /** Get app-password URL for the email's domain, if known */
 export function getAppPasswordUrl(email: string): string | undefined {
-	const atIdx = email.indexOf("@");
-	if (atIdx === -1) return undefined;
-	const domain = email.slice(atIdx + 1).toLowerCase();
+	const domain = getEmailDomain(email);
+	if (!domain) return undefined;
 	return APP_PASSWORD_URLS[domain];
 }
