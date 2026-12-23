@@ -5,6 +5,7 @@ import {
 import type { RemitImapOrganizeJobResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
+import { useBulkRun } from "../components/mail/BulkRunProvider";
 import {
 	buildOrganizeInput,
 	buildRunFilterInput,
@@ -61,8 +62,12 @@ const organizeJobFailure = (
 export const useOrganizeJob = (accountId: string | undefined) => {
 	const [organizeJobId, setOrganizeJobId] = useState<string | undefined>();
 
+	const { startMailAction } = useBulkRun();
+
 	const createMutation = useMutation({
 		...organizeOperationsCreateOrganizeJobMutation(),
+		// The pass moves mail, so the last undo no longer fits.
+		onMutate: () => void startMailAction(),
 		onSuccess: (data) => setOrganizeJobId(data.organizeJobId),
 	});
 	const { mutate: createJob } = createMutation;

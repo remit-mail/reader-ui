@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useMemo, useState } from "react";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { sanitizeAdoptedHtml } from "../lib/adopted-html.js";
 import { ComposeLanguageChip } from "./compose-language-chip.js";
 import {
@@ -208,10 +208,8 @@ export const ToolbarInRich: Story = {
 };
 
 /**
- * At 390 the formatting cluster runs out of room. It scrolls inside its own
- * strip and both pinned controls stay at the right edge, rather than the
- * cluster pushing them off the screen — which is what a flex child without
- * `min-w-0` does. Two letters is what makes room for a second pinned item here.
+ * At 390 the formatting buttons narrow to share the width, so none of them is
+ * cut and both pinned controls stay at the right edge.
  */
 export const NarrowToolbar: Story = {
 	tags: ["!dev"],
@@ -243,7 +241,7 @@ export const NarrowToolbar: Story = {
 		if (!frame || !cluster || !toggle || !chip)
 			throw new Error("the toolbar is not mounted");
 
-		await expect(cluster.scrollWidth).toBeGreaterThan(cluster.clientWidth);
+		await expect(cluster.scrollWidth).toBe(cluster.clientWidth);
 		const edge = frame.getBoundingClientRect().right + 1;
 		await expect(toggle.getBoundingClientRect().right).toBeLessThanOrEqual(
 			edge,
@@ -990,8 +988,9 @@ export const SpellcheckOnTouch: Story = {
 			expect(spellNode(canvasElement, "[data-testid=spell-menu]")).toBeTruthy(),
 		);
 		await expect(
-			spellNode(canvasElement, "[aria-label^='Close Corrections for']"),
-		).toBeTruthy();
+			screen.getByRole("dialog", { name: "Corrections for redy" }),
+		).toBeVisible();
+		await expect(screen.getByRole("button", { name: "Close" })).toBeVisible();
 	},
 };
 
@@ -1033,12 +1032,7 @@ export const SpellcheckLeavesAPointerAlone: Story = {
 		tapOn(editable, "redy");
 		await waitFor(() => expect(menu()).toBeTruthy());
 
-		await userEvent.click(
-			spellNode(
-				canvasElement,
-				"[aria-label^='Close Corrections for']",
-			) as HTMLElement,
-		);
+		await userEvent.click(screen.getByRole("button", { name: "Close" }));
 		await waitFor(() => expect(menu()).toBeNull());
 		await waitFor(() => expect(document.activeElement).toBe(editable));
 	},

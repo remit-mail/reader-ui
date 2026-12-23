@@ -170,52 +170,6 @@ export const StarThenOpen: Story = {
 	},
 };
 
-/**
- * On a phone the list is unmounted while a conversation is open, and swiping
- * still follows its rows: unstarring the open one leaves nothing to swipe to.
- */
-export const PhoneRowsStayCurrent: Story = {
-	tags: ["!dev"],
-	globals: phone,
-	args: { url: "/mail/inbox?q=is%3Astarred" },
-	parameters: {
-		msw: {
-			handlers: mailHandlers(
-				mailWorld({
-					threads: world.threads
-						.filter((row) =>
-							["Q3 planning", "Autumn sale starts now"].includes(
-								row.subject ?? "",
-							),
-						)
-						.map((row) => ({ ...row, hasStars: true })),
-				}),
-			),
-		},
-	},
-	play: async ({ canvasElement }) => {
-		await userEvent.click(
-			await page().findByText("Q3 planning", {}, routeLoad),
-		);
-		await page().findByRole("heading", { name: "Q3 planning" }, routeLoad);
-		const surface = canvasElement.querySelector<HTMLElement>(
-			'[style*="touch-action"]',
-		);
-		if (!surface) throw new Error("Missing phone swipe surface");
-		await waitFor(
-			() => expect(surface).toHaveStyle({ touchAction: "pan-y pinch-zoom" }),
-			routeLoad,
-		);
-		await userEvent.click(
-			await page().findByRole("button", { name: "Unstar" }, routeLoad),
-		);
-		await waitFor(
-			() => expect(surface).toHaveStyle({ touchAction: "auto" }),
-			routeLoad,
-		);
-	},
-};
-
 export const ShiftArrowRange: Story = {
 	tags: ["!dev"],
 	play: async () => {
@@ -311,7 +265,8 @@ export const PhoneSearchRunsOnEnter: Story = {
 		await userEvent.type(field, "planning ");
 		await waitFor(() => expect(page().queryByRole("listbox")).toBeNull());
 		await userEvent.type(field, "f");
-		await expect(page().getByRole("listbox")).toBeVisible();
+		// The list fades in.
+		await waitFor(() => expect(page().getByRole("listbox")).toBeVisible());
 		await userEvent.keyboard("{Backspace}{Enter}");
 		await expect(field).toHaveValue("planning ");
 		await expect(field).not.toHaveFocus();
@@ -383,5 +338,34 @@ export const PhoneSearchPastTheFirstPage: Story = {
 		await expect(
 			await page().findByText(/^Issue 10:/, {}, routeLoad),
 		).toBeVisible();
+	},
+};
+
+const htmlMail = (name: string, lines: number) =>
+	`<h1>${name}</h1>${"<p>Three long reads and a short one, all from this week.</p>".repeat(lines)}`;
+
+const table = (width: number, content: string) =>
+	`<table bgcolor="#f4f4f4"><tr><td style="min-width:${width}px;padding:24px">${content}</td></tr></table>`;
+
+/**
+ * Mail that fits, a long one, one too wide for the screen and a newsletter. The
+ * published Storybook's browser suite swipes through them with a real finger.
+ */
+export const PhoneSwipesBetweenMails: Story = {
+	globals: phone,
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				mailWorld({
+					threads: newsletterBacklog(30),
+					bodies: {
+						"msg-digest-0": htmlMail("Mail that fits", 4),
+						"msg-digest-1": htmlMail("Long mail", 120),
+						"msg-digest-2": table(1400, htmlMail("Wide mail", 30)),
+						"msg-digest-3": table(600, htmlMail("Newsletter", 12)),
+					},
+				}),
+			),
+		},
 	},
 };

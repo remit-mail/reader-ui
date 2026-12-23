@@ -8,12 +8,14 @@ import {
 import { useCallback, useMemo, useState } from "react";
 import {
 	collectionCriteria,
+	listReach,
 	type ThreadCollection,
 } from "../lib/collection-criteria";
 import { listNarrowing } from "../lib/list-narrowing";
 import { useMailContext } from "../lib/mail-context";
 import { shouldRequestResultCount } from "../lib/result-count";
 import { junkMailboxIds, resolveResultFolder } from "../lib/result-folder";
+import type { ListReach } from "../lib/row-swipes";
 import { rowToSearchResult } from "../lib/search-result";
 import { parseSearchTokens } from "../lib/search-tokens";
 import { type SpamOffer, spamOfferFromCounts } from "../lib/spam-offer";
@@ -34,6 +36,8 @@ export interface CollectionListData {
 	threads: RemitImapThreadMessageResponse[];
 	/** What the list shows: one row per conversation, spam held out. */
 	rows: ThreadRowData[];
+	/** Which folders the rows come from, so a swipe knows where a row leaves. */
+	reach: ListReach;
 	/** The same rows for the results panel, which holds spam out itself. */
 	searchResults: SearchResult[];
 	spamOffer: SpamOffer | undefined;
@@ -47,6 +51,7 @@ export interface CollectionListData {
 	selectCategory: (id: string) => void;
 	toggleFilter: (id: string) => void;
 	clearFilters: () => void;
+	pageCount: number;
 	isLoading: boolean;
 	isError: boolean;
 	error: unknown;
@@ -54,6 +59,7 @@ export interface CollectionListData {
 	fetchNextPage: () => void;
 	hasNextPage: boolean;
 	isFetchingNextPage: boolean;
+	isFetchNextPageError: boolean;
 }
 
 /**
@@ -237,6 +243,7 @@ export function useCollectionList(
 		...listing,
 		threads,
 		rows,
+		reach: listReach(collection, textCriteria),
 		searchResults,
 		spamOffer,
 		unreadCount,

@@ -1,5 +1,5 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { type ReactNode, type RefObject, useRef } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../lib/cn.js";
 import { DESKTOP_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
@@ -39,8 +39,63 @@ export interface SidePanelProps {
  * the page waits for. It holds the focus and the keyboard while it is open, so
  * it does not collapse, and only one can be in front.
  */
-export function SidePanel({ open, ...panel }: SidePanelProps) {
+export function SidePanel({ open, phone, ...panel }: SidePanelProps) {
+	const desktop = useMatchMedia(DESKTOP_MEDIA_QUERY);
+	if (phone === "sheet" && !desktop)
+		return <PhoneSheet open={open} {...panel} />;
 	return open ? <OpenPanel {...panel} /> : null;
+}
+
+type PhoneSheetProps = Omit<SidePanelProps, "phone">;
+
+/**
+ * A sheet is in the page from its opening until it has slid out. Each opening
+ * mounts it anew, so it lands on top of whatever else is open by then.
+ */
+function PhoneSheet(panel: PhoneSheetProps) {
+	const [present, setPresent] = useState(panel.open);
+	if (panel.open && !present) setPresent(true);
+	return present ? (
+		<PresentSheet {...panel} onClosed={() => setPresent(false)} />
+	) : null;
+}
+
+function PresentSheet({
+	onClosed,
+	...panel
+}: PhoneSheetProps & { onClosed: () => void }) {
+	const { open, onClose, answers } = panel;
+	// The caller may drop the content as it closes the sheet, which still shows
+	// it while it slides out.
+	const shown = useRef(panel);
+	if (open) shown.current = panel;
+	const { title, description, initialFocus, footer, children } = shown.current;
+	useOverlayScope({
+		id: "side-panel",
+		open,
+		answers: { back: onClose, ...answers },
+	});
+
+	return createPortal(
+		<div className="pointer-events-none fixed inset-0 z-50">
+			<Sheet
+				title={title}
+				open={open}
+				onClose={onClose}
+				onClosed={onClosed}
+				initialFocus={initialFocus}
+			>
+				<div className="flex flex-col gap-4 px-2">
+					{description && (
+						<p className="text-sm text-muted-foreground">{description}</p>
+					)}
+					{children}
+					{footer && <div className="flex flex-wrap gap-2">{footer}</div>}
+				</div>
+			</Sheet>
+		</div>,
+		document.body,
+	);
 }
 
 function OpenPanel({
@@ -48,14 +103,12 @@ function OpenPanel({
 	title,
 	description,
 	width,
-	phone = "page",
 	fill = false,
 	initialFocus,
 	answers,
 	footer,
 	children,
-}: Omit<SidePanelProps, "open">) {
-	const desktop = useMatchMedia(DESKTOP_MEDIA_QUERY);
+}: Omit<SidePanelProps, "open" | "phone">) {
 	const contentRef = useRef<HTMLDivElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
 	useOverlayScope({
@@ -63,22 +116,6 @@ function OpenPanel({
 		open: true,
 		answers: { back: onClose, ...answers },
 	});
-
-	if (phone === "sheet" && !desktop)
-		return createPortal(
-			<div className="fixed inset-0 z-50">
-				<Sheet title={title} onClose={onClose} initialFocus={initialFocus}>
-					<div className="flex flex-col gap-4 px-2 pb-[env(safe-area-inset-bottom,0px)]">
-						{description && (
-							<p className="text-sm text-muted-foreground">{description}</p>
-						)}
-						{children}
-						{footer && <div className="flex flex-wrap gap-2">{footer}</div>}
-					</div>
-				</Sheet>
-			</div>,
-			document.body,
-		);
 
 	return (
 		<Dialog.Root open modal="trap-focus" disablePointerDismissal>

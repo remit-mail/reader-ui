@@ -38,6 +38,18 @@ describe("bannerReportHref — no failure banner is a dead end", () => {
 		assert.match(issueBody(href), /Stacktrace/);
 	});
 
+	it("reports the public wording of a detail that names mail", () => {
+		const href = bannerReportHref({
+			title: "Couldn't check this message again",
+			detail: "Tax return 2026: the check timed out.",
+			reportDetail: "The check timed out.",
+		});
+
+		assert.ok(href);
+		assert.match(issueBody(href), /The check timed out/);
+		assert.doesNotMatch(issueBody(href), /Tax return/);
+	});
+
 	it("leaves the way out to the call site that chose one", () => {
 		const href = bannerReportHref({
 			title: "Spellcheck stopped",

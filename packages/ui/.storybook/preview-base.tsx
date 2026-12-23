@@ -7,6 +7,9 @@ import { withTheme } from "./theme.tsx";
  * breakpoints: desktop ≥1024 (sidebar and two panes), tablet 768–1023 and phone (one pane,
  * list or conversation; the phone is an iPhone 14 frame).
  *
+ * `mobileNarrow` is a common Android width, where a row of buttons runs out of
+ * room first.
+ *
  * `mobileShort` is the same phone tier at the smallest height a real device
  * leaves for the page — Android Chrome with its address bar and the system nav
  * showing (411×759, from #405). Anything sized off the viewport height is
@@ -32,6 +35,11 @@ const appViewports = {
 		name: "Mobile",
 		type: "mobile",
 		styles: { width: "390px", height: "844px" },
+	},
+	mobileNarrow: {
+		name: "Mobile (narrow)",
+		type: "mobile",
+		styles: { width: "360px", height: "800px" },
 	},
 	mobileShort: {
 		name: "Mobile (short)",

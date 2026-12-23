@@ -202,7 +202,7 @@ export const PhoneDay: Story = {
 	play: async () => {
 		await expectDayView();
 		await expect(
-			page().getByRole("navigation", { name: "Apps" }),
+			page().getByRole("navigation", { name: "Sections" }),
 		).toBeVisible();
 		await expect(
 			page().getByRole("button", { name: "New event" }),

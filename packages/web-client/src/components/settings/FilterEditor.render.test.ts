@@ -202,7 +202,7 @@ describe("FilterEditor — cosmetic rename (RFC 034 Decision 3.2)", () => {
 
 		dom.type(dom.byLabel("Rule name"), "Invoices");
 		dom.click(primaryButton(dom, "Save rule"));
-		await dom.flush();
+		await dom.waitFor(() => dom.text().includes("Filter updated"));
 
 		const patch = patchCalls();
 		assert.equal(patch.length, 1);
@@ -210,7 +210,6 @@ describe("FilterEditor — cosmetic rename (RFC 034 Decision 3.2)", () => {
 
 		// No predicate field, so the server leaves ruleChangedAt alone — and the
 		// editor never offers to move existing mail.
-		assert.match(dom.text(), /Filter updated/);
 		assert.doesNotMatch(dom.text(), /Move existing mail/);
 	});
 });

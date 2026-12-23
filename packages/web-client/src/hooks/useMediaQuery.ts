@@ -6,8 +6,7 @@ import { DESKTOP_MEDIA_QUERY, useMatchMedia } from "@remit/ui";
  * layout — phones, narrow tablets, and a large tablet in portrait, which is
  * 1024px wide but has no room for the three-pane desktop grid (#682).
  *
- * The CSS-gated mobile chrome (ComposeFab) uses `desktop:hidden`, and the
- * `desktop` variant is declared in `@remit/ui`'s token sheet with the same
+ * The `desktop` variant is declared in `@remit/ui`'s token sheet with the same
  * condition — change `DESKTOP_MEDIA_QUERY` and both move together.
  */
 export const useIsDesktop = (): boolean => useMatchMedia(DESKTOP_MEDIA_QUERY);

@@ -15,10 +15,13 @@ import {
 	useState,
 } from "react";
 import {
+	BULK_RUN_BUSY,
 	bulkActionFailureDetail,
 	bulkActionFailureTitle,
 	bulkRunBusyRefusal,
 	refusedDeleteBanner,
+	refusedMoveBanner,
+	undoStoppedBanner,
 } from "../../lib/bulk-action-copy";
 import {
 	type ApplyBatch,
@@ -42,9 +45,17 @@ import {
 	threadListCacheKeys,
 } from "../../lib/thread-list-cache";
 import { useErrorBanners } from "../ui/error-banner-context";
-import { buildMutationErrorBanner } from "../ui/error-banners";
+import {
+	buildMutationErrorBanner,
+	type PushErrorInput,
+} from "../ui/error-banners";
 import { isFolderRoleRefusal } from "../ui/folder-role-refusal";
+import {
+	isPlacementRefusal,
+	placementRefusalBanner,
+} from "../ui/placement-refusal";
 import { useRoleAppointmentPrompt } from "./RoleAppointmentPromptProvider";
+import { UndoNotice, type UndoOffer } from "./UndoNotice";
 
 const applyBulkAction = (
 	action: EscalatedAction,
@@ -90,11 +101,14 @@ const applyBulkAction = (
 	};
 };
 
+export interface MovedMessage {
+	id: string;
+	/** The folder an undo puts it back in. */
+	originalMailboxId: string;
+}
+
 export type MailUndo =
-	| {
-			kind: "move";
-			targets: readonly (BulkActionTarget & { originalMailboxId: string })[];
-	  }
+	| { kind: "move"; targets: readonly MovedMessage[] }
 	| {
 			kind: "markRead";
 			targets: readonly (BulkActionTarget & { isRead: boolean })[];
@@ -136,8 +150,13 @@ export interface BulkRunRequest {
 	 * already going (#112). Released when that screen goes.
 	 */
 	claimEnding?: (release: () => void) => void;
-	/** Runs what is left again, from the banner that says the run failed. */
-	onRetry?: () => void;
+	/** This run is an undo: of which action, and how to run what is left again. */
+	undoes?: UndoneAction;
+}
+
+interface UndoneAction {
+	mailAction: symbol;
+	retry: () => void;
 }
 
 /** A run in flight, as any screen reads it. */
@@ -164,7 +183,19 @@ interface BulkRunContextValue {
 	 * and reaches nothing.
 	 */
 	stop: (mailboxId: string) => void;
-	offerUndo: (title: string, inverse: MailUndo, mailboxId: string) => void;
+	/**
+	 * Marks a new action on mail and takes down the undo of the one before it.
+	 * Hand the result to `offerUndo`, so an older action that finishes late
+	 * cannot put its undo over a newer one. An action nobody can undo calls this
+	 * and offers nothing.
+	 */
+	startMailAction: () => symbol;
+	offerUndo: (
+		title: string,
+		inverse: MailUndo,
+		mailboxId: string,
+		mailAction: symbol,
+	) => void;
 }
 
 const BulkRunContext = createContext<BulkRunContextValue | undefined>(
@@ -204,6 +235,12 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 	// The runs a screen is reporting on in place, by token — never a count of
 	// claims over runs in general, which any commit could hold against any run.
 	const claimsRef = useRef(new Set<symbol>());
+	const [undoOffer, setUndoOffer] = useState<UndoOffer | undefined>(undefined);
+	const lastMailActionRef = useRef<symbol | undefined>(undefined);
+	// The banner that offers to try a failed undo again.
+	const undoErrorRef = useRef<string | undefined>(undefined);
+	// The undo's own entry in the banner on desktop.
+	const undoBannerRef = useRef<string | undefined>(undefined);
 	const queryClient = useQueryClient();
 	const { pushError, dismissError } = useErrorBanners();
 	const { requestAppointment } = useRoleAppointmentPrompt();
@@ -212,14 +249,128 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 	const startRef = useRef<BulkRunContextValue["start"]>(async () => ({
 		kind: "ran",
 		outcome: { done: 0, failedIds: [], refused: 0, cancelled: false },
+		mailAction: Symbol("mail-action"),
 	}));
+
+	const startMailAction = useCallback(() => {
+		const mailAction = Symbol("mail-action");
+		lastMailActionRef.current = mailAction;
+		setUndoOffer(undefined);
+		if (undoErrorRef.current) dismissError(undoErrorRef.current);
+		return mailAction;
+	}, [dismissError]);
+
+	/** On desktop the undo shares the banner, and an older undo's news goes under it. */
+	const pushUnderUndo = useCallback(
+		(input: PushErrorInput) =>
+			pushError({ ...input, below: undoBannerRef.current }),
+		[pushError],
+	);
+
+	/** A newer action may have moved the same mail, so only the last undo retries. */
+	const pushUndoError = useCallback(
+		(input: PushErrorInput, { mailAction, retry }: UndoneAction) => {
+			if (lastMailActionRef.current !== mailAction) {
+				pushUnderUndo(input);
+				return;
+			}
+			undoErrorRef.current = pushError({ ...input, onRetry: retry });
+		},
+		[pushError, pushUnderUndo],
+	);
+
+	const closeUndo = useCallback(() => setUndoOffer(undefined), []);
+
+	const offerUndo = useCallback(
+		(
+			title: string,
+			inverse: MailUndo,
+			mailboxId: string,
+			mailAction: symbol,
+		) => {
+			const groups = new Map<string, string[]>();
+			for (const target of inverse.targets) {
+				if ("isRead" in target && target.isRead) continue;
+				const folder =
+					"originalMailboxId" in target
+						? target.originalMailboxId
+						: target.mailboxId;
+				const held = groups.get(folder);
+				if (held) held.push(target.id);
+				else groups.set(folder, [target.id]);
+			}
+			const pending = [...groups].map(([folder, ids]) => ({
+				ids,
+				action:
+					inverse.kind === "markRead"
+						? ({ kind: "markRead", isRead: false } as const)
+						: ({ kind: "move", destinationMailboxId: folder } as const),
+			}));
+			if (pending.length === 0) return;
+			const isLast = () => lastMailActionRef.current === mailAction;
+			const show = (offer: UndoOffer | undefined) => {
+				if (isLast()) setUndoOffer(offer);
+			};
+			let running = false;
+			const undo = async () => {
+				if (running || !isLast()) return;
+				running = true;
+				show({ title: "Undoing…" });
+				const stopped = await undoPending();
+				running = false;
+				show(stopped ? { title, undo } : undefined);
+			};
+			const undoes = { mailAction, retry: undo };
+			/** Resolves true when the user stopped it, which leaves the rest to undo. */
+			const undoPending = async (): Promise<boolean> => {
+				while (pending.length > 0) {
+					if (!isLast()) {
+						pushUnderUndo(undoStoppedBanner(pending.flatMap(({ ids }) => ids)));
+						return false;
+					}
+					const next = pending[0];
+					const result = await startRef.current({
+						action: next.action,
+						mailboxId,
+						matched: next.ids.length,
+						source: { kind: "targets", targets: next.ids },
+						undoes,
+					});
+					if (result.kind === "refused") {
+						pushUndoError(
+							{
+								title: "Couldn't undo mail action",
+								detail: result.reason,
+								reportDetail: BULK_RUN_BUSY,
+							},
+							undoes,
+						);
+						return false;
+					}
+					const { outcome } = result;
+					if (outcome.failedIds.length > 0) {
+						next.ids = outcome.failedIds;
+						if (outcome.error) return false;
+						if (isLast()) return true;
+						continue;
+					}
+					// The answer counts the refused ones without naming them, so a retry
+					// could move mail that is already back.
+					pending.shift();
+				}
+				return false;
+			};
+			show({ title, undo });
+		},
+		[pushUnderUndo, pushUndoError],
+	);
 
 	/** The listings a run changed, and the unread counts it moved. */
 	const invalidateAfterRun = useCallback(
 		(request: BulkRunRequest, refused: number) => {
 			invalidateThreadListQueries(
 				queryClient,
-				refused > 0
+				refused > 0 || request.undoes
 					? EVERY_THREAD_LISTING
 					: threadListCacheKeys([
 							...mailboxesTouchedBy(request.action, request.mailboxId),
@@ -248,6 +399,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 					),
 				};
 			}
+			const mailAction = request.undoes?.mailAction ?? startMailAction();
 			const token = Symbol("bulk-run");
 			const controller = new AbortController();
 			controllerRef.current = controller;
@@ -281,6 +433,8 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 							applyBulkAction(request.action, source.targets),
 							onProgress,
 							controller.signal,
+							request.undoes &&
+								(() => lastMailActionRef.current !== mailAction),
 						)
 					: runPredicateAction(
 							source.fetchPage,
@@ -302,10 +456,12 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 			// it is on the single-row path (#887, #876). Left to the banner it
 			// arrives as the API's own sentence — "Appoint one under Settings ›
 			// Folder roles" — which asks the user to reassemble a select-all they
-			// have already made.
-			const refusal = outcome.error
-				? isFolderRoleRefusal(outcome.error)
-				: undefined;
+			// have already made. An undo keeps the banner: its retry ends with the next
+			// action, and a replay from the prompt would not.
+			const refusal =
+				outcome.error && !request.undoes
+					? isFolderRoleRefusal(outcome.error)
+					: undefined;
 			if (refusal) {
 				requestAppointment({
 					accountId: refusal.accountId,
@@ -325,40 +481,50 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 							pushError({
 								title: bulkActionFailureTitle(request.action.kind, 0),
 								detail: replayed.reason,
+								reportDetail: BULK_RUN_BUSY,
 							});
 						}
 					},
 				});
 			} else if (outcome.error) {
-				pushError({
-					...buildMutationErrorBanner(
-						bulkActionFailureTitle(
-							request.action.kind,
-							outcome.done - outcome.refused,
-						),
-						bulkActionFailureDetail(request.action.kind),
-						outcome.error,
-					),
-					onRetry: request.onRetry,
-				});
+				const placement = isPlacementRefusal(outcome.error);
+				const banner = placement
+					? placementRefusalBanner(
+							placement,
+							request.matched - outcome.done,
+							request.action.kind === "delete" ? "delete" : "move",
+						)
+					: buildMutationErrorBanner(
+							bulkActionFailureTitle(
+								request.action.kind,
+								outcome.done - outcome.refused,
+							),
+							bulkActionFailureDetail(request.action.kind),
+							outcome.error,
+						);
+				if (request.undoes) pushUndoError(banner, request.undoes);
+				else pushError(banner);
 			}
 			if (!refusal && outcome.refused > 0) {
 				// One banner for the run, not one per chunk: a select-all is walked a
 				// hundred ids at a time, and a refusal in each would stack banners
 				// until the surface caps them. The count is the run's own total.
 				const { action, source } = request;
-				pushError({
-					...refusedDeleteBanner(
-						outcome.refused,
-						request.matched,
-						(action.kind === "delete" && action.erasedFrom !== undefined) ||
-							(source.kind === "targets" &&
-								source.targets.some(
-									(target) => typeof target !== "string" && target.permanent,
-								)),
-					),
-					onRetry: request.onRetry,
-				});
+				const push = request.undoes ? pushUnderUndo : pushError;
+				push(
+					action.kind === "move"
+						? refusedMoveBanner(outcome.refused, request.matched)
+						: refusedDeleteBanner(
+								outcome.refused,
+								request.matched,
+								(action.kind === "delete" && action.erasedFrom !== undefined) ||
+									(source.kind === "targets" &&
+										source.targets.some(
+											(target) =>
+												typeof target !== "string" && target.permanent,
+										)),
+							),
+				);
 			}
 			// Nobody is left showing this run, so the ending is said where the user
 			// now is. A screen still reporting on it says it in place instead.
@@ -366,85 +532,18 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				request.reportEnding?.(request.action.kind, request.matched, outcome);
 			}
 			if (outcome.done > 0) invalidateAfterRun(request, outcome.refused);
-			return { kind: "ran", outcome };
+			return { kind: "ran", outcome, mailAction };
 		},
-		[invalidateAfterRun, pushError, requestAppointment],
+		[
+			invalidateAfterRun,
+			pushError,
+			pushUndoError,
+			pushUnderUndo,
+			requestAppointment,
+			startMailAction,
+		],
 	);
 	startRef.current = start;
-
-	const offerUndo = useCallback(
-		(title: string, inverse: MailUndo, mailboxId: string) => {
-			const groups = new Map<string, BulkActionTarget[]>();
-			if (inverse.kind === "markRead") {
-				for (const target of inverse.targets) {
-					if (target.isRead) continue;
-					const folder = target.mailboxId;
-					groups.set(folder, [...(groups.get(folder) ?? []), target]);
-				}
-			} else {
-				for (const target of inverse.targets)
-					groups.set(target.originalMailboxId, [
-						...(groups.get(target.originalMailboxId) ?? []),
-						target,
-					]);
-			}
-			const pending = [...groups].map(([folder, targets]) => ({
-				targets,
-				action:
-					inverse.kind === "markRead"
-						? ({ kind: "markRead", isRead: false } as const)
-						: ({ kind: "move", destinationMailboxId: folder } as const),
-			}));
-			if (pending.length === 0) return;
-			let running = false;
-			const undo = async () => {
-				if (running) return;
-				running = true;
-				try {
-					while (pending.length) {
-						const next = pending[0];
-						const result = await startRef.current({
-							action: next.action,
-							mailboxId,
-							matched: next.targets.length,
-							source: { kind: "targets", targets: next.targets },
-							onRetry: undo,
-						});
-						if (result.kind === "refused") {
-							pushError({
-								title: "Couldn't undo mail action",
-								detail: result.reason,
-								onRetry: undo,
-							});
-							return;
-						}
-						const { outcome } = result;
-						if (
-							outcome.refused ||
-							outcome.failedIds.length ||
-							outcome.cancelled
-						) {
-							if (!outcome.refused)
-								next.targets = next.targets.filter((target) =>
-									outcome.failedIds.includes(target.id),
-								);
-							return;
-						}
-						pending.shift();
-					}
-					dismissError(id);
-				} finally {
-					running = false;
-				}
-			};
-			const id = pushError({
-				severity: "info",
-				title,
-				action: { kind: "button", label: "Undo", onClick: undo },
-			});
-		},
-		[pushError, dismissError],
-	);
 
 	const stop = useCallback((mailboxId: string) => {
 		if (liveRequestRef.current?.mailboxId !== mailboxId) return;
@@ -467,12 +566,20 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 	}, []);
 
 	const value = useMemo(
-		() => ({ run, start, stop, offerUndo }),
-		[run, start, stop, offerUndo],
+		() => ({ run, start, stop, startMailAction, offerUndo }),
+		[run, start, stop, startMailAction, offerUndo],
 	);
 
 	return (
-		<BulkRunContext.Provider value={value}>{children}</BulkRunContext.Provider>
+		<BulkRunContext.Provider value={value}>
+			<UndoNotice
+				offer={undoOffer}
+				onClose={closeUndo}
+				bannerRef={undoBannerRef}
+			>
+				{children}
+			</UndoNotice>
+		</BulkRunContext.Provider>
 	);
 };
 

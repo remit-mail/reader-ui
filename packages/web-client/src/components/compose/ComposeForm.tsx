@@ -1290,7 +1290,12 @@ export const ComposeForm = ({
 	// the press read as the button doing nothing.
 	const reportBlocked = useCallback(
 		(reason: string) => {
-			pushError({ title: "Can't send yet", detail: reason });
+			// The reason can quote a recipient as typed or name an attachment.
+			pushError({
+				title: "Can't send yet",
+				detail: reason,
+				reportDetail: "The message is not ready to send.",
+			});
 			if (reason !== SMTP_MISSING_MESSAGE) return;
 			smtpConfigureRef.current?.focus();
 		},

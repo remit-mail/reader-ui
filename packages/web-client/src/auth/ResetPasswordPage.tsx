@@ -38,18 +38,13 @@ type Problem =
 
 const SET_FAILED = "Your password was not set";
 
-/**
- * A report for a reset the server failed. The address carries the reset token,
- * so the report names the page and never the token.
- */
 const resetReportHref = (message: string): string =>
-	buildGitHubIssueUrl({
-		...buildBugReportContext({
+	buildGitHubIssueUrl(
+		buildBugReportContext({
 			title: `Reset password: ${message}`,
 			errorMessage: message,
 		}),
-		href: `${window.location.origin}/reset-password/<token>`,
-	});
+	);
 
 const problemFor = (failure: unknown): Problem => {
 	if (authRefusal(failure) === "signInOff") return { kind: "signInOff" };

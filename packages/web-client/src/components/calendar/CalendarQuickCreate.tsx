@@ -17,6 +17,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { createPortal } from "react-dom";
 import {
 	anchorZoneFor,
 	createInputFromDraft,
@@ -302,14 +303,16 @@ export function CalendarQuickCreate({
 	);
 
 	if (touch)
-		return (
+		// Out of the calendar's own layer, which would keep it under the tab bar.
+		return createPortal(
 			<CalendarSheet
 				labelledBy={headingId}
 				onDismiss={() => dispatch({ type: "outside" })}
 				sheetRef={sheetRef}
 			>
 				{card()}
-			</CalendarSheet>
+			</CalendarSheet>,
+			document.body,
 		);
 
 	return (

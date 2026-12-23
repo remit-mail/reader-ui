@@ -72,6 +72,7 @@ import { useRefreshControl } from "../../hooks/useRefreshControl";
 import { useRescueCandidates } from "../../hooks/useRescueCandidates";
 import { useResultCount } from "../../hooks/useResultCount";
 import { useSearchTokenContext } from "../../hooks/useSearchTokenContext";
+import { useSwipeNeighbours } from "../../hooks/useSwipeNeighbours";
 import { useThreadActions } from "../../hooks/useThreadActions";
 import { useThreadMessages } from "../../hooks/useThreadMessages";
 import { useThreadRow } from "../../hooks/useThreadRow";
@@ -105,7 +106,6 @@ import {
 } from "../../lib/thread-search-tokens";
 import {
 	type OpenThreadPath,
-	type OpenThreadTarget,
 	type ReplyMode,
 	replyToThread,
 	useCloseThread,
@@ -139,7 +139,7 @@ interface MailboxPaneContextValue {
 	/** The conversation the pane shows, or none when the address names no thread. */
 	conversation: ConversationTarget | undefined;
 	/** Opens a conversation in this folder's reading pane. */
-	onOpenThread: (target: OpenThreadTarget) => void;
+	onOpenThread: ReturnType<typeof useOpenThread>;
 	threads: RemitImapThreadMessageResponse[];
 	isLoading: boolean;
 	isError: boolean;
@@ -196,12 +196,15 @@ interface MailboxPaneContextValue {
 	resultCount: ResultCount;
 	// List actions
 	onDeleteMessages: OnDeleteMessages;
-	onMoveMessages: (ids: string[], dest: string) => void;
+	onMoveMessages: ReturnType<typeof useMoveMessages>["moveMessages"];
 	isDeleting: boolean;
 	isMoving: boolean;
 	onLoadMore: () => void;
 	hasMore: boolean;
 	isLoadingMore: boolean;
+	pageCount: number;
+	/** The next page failed. The rows already loaded stand. */
+	loadMoreFailed: boolean;
 	onTriageContextChange: (ctx: {
 		focusedMessageId: string | undefined;
 		selectedIds: string[];
@@ -224,8 +227,6 @@ interface MailboxPaneContextValue {
 	// Phone actions
 	onBack: () => void;
 	/** The rows either side of the open one — the phone's swipe gestures. */
-	nextThread: OpenThreadTarget | undefined;
-	previousThread: OpenThreadTarget | undefined;
 }
 
 /** The server's own default page size (`DEFAULT_THREADS_PAGE_SIZE`), sent so the
@@ -363,6 +364,7 @@ function MailboxPaneProvider({
 		fetchNextPage,
 		hasNextPage,
 		isFetchingNextPage,
+		isFetchNextPageError,
 	} = useInfiniteQuery({
 		queryKey,
 		queryFn: async ({ pageParam }) => {
@@ -648,18 +650,24 @@ function MailboxPaneProvider({
 	const triageMarkJunk = useCallback(() => {
 		if (listCommandsRef.current?.requestVerb("junk")) return;
 		if (!junkDestinationId) return;
-		const ids = triageTargetMessageIds();
-		if (ids.length === 0) return;
+		if (!focusedThread) return;
+		const messages = getThreadMessages(focusedThread);
 		recordRescueSentToJunk(telemetry, {
-			count: ids.length,
-			senderTrust: focusedThread?.senderTrust ?? "unknown",
-			wasRescuable: focusedThread ? isRescueCandidate(focusedThread) : false,
+			count: messages.length,
+			senderTrust: focusedThread.senderTrust ?? "unknown",
+			wasRescuable: isRescueCandidate(focusedThread),
 		});
-		triageMove(ids, junkDestinationId);
+		triageMove(
+			messages.map((message) => ({
+				id: message.messageId,
+				mailboxId: message.mailboxId,
+			})),
+			junkDestinationId,
+		);
 	}, [
 		listCommandsRef,
 		junkDestinationId,
-		triageTargetMessageIds,
+		getThreadMessages,
 		triageMove,
 		telemetry,
 		focusedThread,
@@ -726,9 +734,8 @@ function MailboxPaneProvider({
 		}
 	}, [normalizedSearchQuery, mailboxType, telemetry]);
 
-	const { goBack, nextMessageId, previousMessageId } = useTriageLayer({
+	const { goBack } = useTriageLayer({
 		context: triage,
-		orderedIds: threads.map((t) => t.messageId),
 		selectedMessageId,
 		// The list stays mounted under both writing surfaces, so the triage keys
 		// would otherwise fire at the message behind whatever is being typed — or
@@ -757,17 +764,6 @@ function MailboxPaneProvider({
 		},
 	});
 
-	// The swipe gestures open a whole conversation, so the adjacent row has to
-	// name its thread. This folder's own listing is where that is looked up, so a
-	// row it does not hold offers no gesture rather than a tap that goes nowhere.
-	const adjacentThread = (
-		messageId: string | undefined,
-	): OpenThreadTarget | undefined => {
-		if (!messageId) return undefined;
-		const row = threads.find((t) => t.messageId === messageId);
-		return row ? { threadId: row.threadId, messageId } : undefined;
-	};
-
 	const ctx: MailboxPaneContextValue = {
 		mailboxId,
 		selectedMessageId,
@@ -776,7 +772,7 @@ function MailboxPaneProvider({
 		onOpenThread: openThread,
 		threads,
 		isLoading,
-		isError,
+		isError: isError && !isFetchNextPageError,
 		error,
 		mailboxAccountId,
 		mailboxAccountLoading,
@@ -803,20 +799,15 @@ function MailboxPaneProvider({
 				? searchThreadsQuery
 				: undefined,
 		resultCount,
-		onDeleteMessages: (ids, eraseConfirmed) => {
-			if (!mailboxAccountId)
-				throw new Error("Missing original message account");
-			handleDeleteMessages(
-				ids.map((id) => ({ id, mailboxId, accountId: mailboxAccountId })),
-				eraseConfirmed,
-			);
-		},
+		onDeleteMessages: handleDeleteMessages,
 		onMoveMessages: handleMoveMessages,
 		isDeleting,
 		isMoving,
 		onLoadMore: fetchNextPage,
 		hasMore: hasNextPage,
 		isLoadingMore: isFetchingNextPage,
+		loadMoreFailed: isFetchNextPageError,
+		pageCount: threadsData?.pages.length ?? 0,
 		onTriageContextChange: handleTriageContextChange,
 		listCommandsRef,
 		onRetry: () => refetch(),
@@ -826,8 +817,6 @@ function MailboxPaneProvider({
 		isStarred: toolbarActions.isStarred,
 		onToolbarMove: toolbarActions.moveThread,
 		onBack: goBack,
-		nextThread: adjacentThread(nextMessageId),
-		previousThread: adjacentThread(previousMessageId),
 	};
 
 	return (
@@ -842,7 +831,11 @@ function MailboxPaneProvider({
 /**
  * List pane: MessageList or DraftsView.
  */
-function MailboxList() {
+function MailboxList({
+	returnTo,
+}: {
+	returnTo?: RefObject<string | undefined>;
+}) {
 	const {
 		mailboxId,
 		selectedMessageId,
@@ -857,6 +850,7 @@ function MailboxList() {
 		onLoadMore,
 		hasMore,
 		isLoadingMore,
+		loadMoreFailed,
 		mailboxAccountId,
 		mailboxName,
 		unreadCount,
@@ -974,6 +968,7 @@ function MailboxList() {
 			mailboxId={mailboxId}
 			threads={threads}
 			selectedMessageId={selectedMessageId}
+			returnTo={returnTo}
 			isLoading={isLoading}
 			isError={isError}
 			error={error}
@@ -982,11 +977,13 @@ function MailboxList() {
 			searchPredicate={searchPredicate}
 			resultCount={resultCount}
 			onDeleteMessages={onDeleteMessages}
+			onMoveMessages={onMoveMessages}
 			isDeleting={isDeleting}
 			isMoving={isMoving}
 			onLoadMore={onLoadMore}
 			hasMore={hasMore}
 			isLoadingMore={isLoadingMore}
+			loadMoreFailed={loadMoreFailed}
 			accountId={mailboxAccountId}
 			listTitle={listTitle}
 			listFilter={listFilter}
@@ -1005,42 +1002,6 @@ function MailboxList() {
 		) : (
 			messageList
 		);
-
-	const spamBody =
-		isSpamFolder && rescueCandidates.length > 0 && mailboxAccountId ? (
-			<SpamRescue
-				accountId={mailboxAccountId}
-				currentMailboxId={mailboxId}
-				candidates={rescueCandidates}
-				onMove={onMoveMessages}
-			>
-				{listBody}
-			</SpamRescue>
-		) : (
-			listBody
-		);
-
-	const body = isTrashFolder ? (
-		<EmptyTrashBar
-			key={mailboxId}
-			messageCount={trashMessageCount}
-			isEmptying={emptyTrash.isEmptying}
-			deletedCount={emptyTrash.deletedCount}
-			refusalReason={emptyTrash.refusal?.reason}
-			trashFolderLabel={mailboxName ?? undefined}
-			staleFolderLabel={
-				mailboxAccountId
-					? trashByAccount.get(mailboxAccountId)?.staleFolderPath
-					: undefined
-			}
-			onEmpty={emptyTrash.emptyTrash}
-			onRepair={emptyTrash.repair}
-		>
-			{spamBody}
-		</EmptyTrashBar>
-	) : (
-		spamBody
-	);
 
 	return (
 		<MailViewChrome
@@ -1062,7 +1023,41 @@ function MailboxList() {
 			searchResultsInBody
 			refreshControl={refreshControl}
 		>
-			{body}
+			{/* The banners sit beside the list, never around it: they arrive after it,
+			    and a list that changes parent is rebuilt under the reader's click. */}
+			<div className="relative flex h-full min-h-0 flex-col">
+				{isTrashFolder && (
+					<EmptyTrashBar
+						key={mailboxId}
+						messageCount={trashMessageCount}
+						isEmptying={emptyTrash.isEmptying}
+						deletedCount={emptyTrash.deletedCount}
+						refusalReason={emptyTrash.refusal?.reason}
+						trashFolderLabel={mailboxName ?? undefined}
+						staleFolderLabel={
+							mailboxAccountId
+								? trashByAccount.get(mailboxAccountId)?.staleFolderPath
+								: undefined
+						}
+						onEmpty={emptyTrash.emptyTrash}
+						onRepair={emptyTrash.repair}
+					/>
+				)}
+				{isSpamFolder && rescueCandidates.length > 0 && mailboxAccountId && (
+					<SpamRescue
+						accountId={mailboxAccountId}
+						currentMailboxId={mailboxId}
+						candidates={rescueCandidates}
+						onMove={(ids, destinationMailboxId) =>
+							onMoveMessages(
+								ids.map((id) => ({ id, mailboxId })),
+								destinationMailboxId,
+							)
+						}
+					/>
+				)}
+				<div className="min-h-0 flex-1">{listBody}</div>
+			</div>
 		</MailViewChrome>
 	);
 }
@@ -1158,9 +1153,30 @@ function MailboxIntelligence() {
  * Use this on phones instead of the slot sub-views.
  */
 function MailboxPhone() {
-	const { conversation, onOpenThread, onBack, nextThread, previousThread } =
-		useMailboxPane();
-	const { intelligenceOpen, onToggleIntelligence } = useMailContext();
+	const {
+		conversation,
+		onOpenThread,
+		onBack,
+		threads,
+		pageCount,
+		hasMore,
+		isLoadingMore,
+		loadMoreFailed,
+		onLoadMore,
+	} = useMailboxPane();
+	const { onToggleIntelligence } = useMailContext();
+	const { next, previous, pastLast, returnTo } = useSwipeNeighbours(
+		{
+			rows: threads,
+			pageCount,
+			hasMore,
+			isLoadingMore,
+			loadMoreFailed,
+			onLoadMore,
+			onOpenThread,
+		},
+		conversation,
+	);
 
 	if (conversation) {
 		return (
@@ -1172,16 +1188,14 @@ function MailboxPhone() {
 				spamRow={conversation.row}
 				onBack={onBack}
 				onOpenIntelligence={onToggleIntelligence}
-				onSwipeNext={nextThread ? () => onOpenThread(nextThread) : undefined}
-				onSwipePrevious={
-					previousThread ? () => onOpenThread(previousThread) : undefined
-				}
-				mobileIntelligenceOpen={intelligenceOpen}
+				next={next}
+				previous={previous}
+				pastLast={pastLast}
 			/>
 		);
 	}
 
-	return <MailboxList />;
+	return <MailboxList returnTo={returnTo} />;
 }
 
 /* ------------------------------------------------------------------ */

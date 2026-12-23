@@ -213,7 +213,6 @@ function PaneShell({
 
 	useTriageLayer({
 		context: triage,
-		orderedIds: [MESSAGE_ID, OTHER_MESSAGE_ID],
 		selectedMessageId: MESSAGE_ID,
 		hasOpenThread,
 		onClose: () => undefined,
