@@ -7,9 +7,9 @@ import type {
 	RemitImapThreadMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import { senderLabel, type WizardMessage } from "@remit/ui";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
 import { formatEmailDate } from "../lib/format";
-import type { EscalationSearchQuery } from "./useEscalatedActions";
+import { type EscalationSearchQuery, searchPages } from "./useEscalatedActions";
 
 /**
  * The members of a match, read from the server that matched them.
@@ -74,6 +74,35 @@ export const useSearchMatchSample = (
 		messages: (data?.items ?? []).map(toSearchWizardMessage),
 		isPending: enabled && isLoading,
 	};
+};
+
+/**
+ * Every message a search finds, for a delete that erases them. They are read
+ * before the user is asked, so mail that comes in later is never among them.
+ */
+export const useSearchMatchIds = (
+	mailboxId: string | undefined,
+	query: EscalationSearchQuery | undefined,
+): { ids: readonly string[] | undefined; isError: boolean } => {
+	const { data, isError } = useQuery({
+		queryKey: ["search-match-ids", mailboxId, query],
+		queryFn:
+			mailboxId !== undefined && query !== undefined
+				? async ({ signal }) => {
+						const fetchPage = searchPages(mailboxId, query);
+						const ids: string[] = [];
+						let token: string | undefined;
+						do {
+							const page = await fetchPage(token, signal);
+							ids.push(...page.ids);
+							token = page.continuationToken;
+						} while (token);
+						return ids;
+					}
+				: skipToken,
+		gcTime: 0,
+	});
+	return { ids: data, isError };
 };
 
 const toSearchWizardMessage = (

@@ -86,11 +86,9 @@ const applyBulkAction = (
 		return sendDelete(
 			queryClient,
 			ids,
-			action.erasedFrom !== undefined
-				? { mailboxId: action.erasedFrom, permanent: true }
-				: action.retriedIn !== undefined && !row
-					? { accountId: action.retriedIn, permanent: false, isRetry: true }
-					: row,
+			action.retriedIn !== undefined && !row
+				? { accountId: action.retriedIn, permanent: false, isRetry: true }
+				: row,
 			signal,
 		);
 	};
@@ -364,12 +362,10 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 						: refusedDeleteBanner(
 								outcome.refused,
 								request.matched,
-								(action.kind === "delete" && action.erasedFrom !== undefined) ||
-									(source.kind === "targets" &&
-										source.targets.some(
-											(target) =>
-												typeof target !== "string" && target.permanent,
-										)),
+								source.kind === "targets" &&
+									source.targets.some(
+										(target) => typeof target !== "string" && target.permanent,
+									),
 								source.kind === "targets" &&
 									source.targets.some(
 										(target) => typeof target !== "string" && target.isRetry,

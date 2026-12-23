@@ -35,6 +35,22 @@ export type EscalationSearchQuery = Pick<
  *  reading ids and sending them. */
 const PAGE_SIZE = 100;
 
+/** Reads the messages the predicate matches in one mailbox, page by page. */
+export const searchPages =
+	(mailboxId: string, query: EscalationSearchQuery): FetchIdsPage =>
+	async (continuationToken, signal) => {
+		const { data } = await threadOperationsSearchThreads({
+			path: { mailboxId },
+			query: { ...query, continuationToken, limit: PAGE_SIZE },
+			signal,
+			throwOnError: true,
+		});
+		return {
+			ids: (data.items ?? []).map((item) => item.messageId),
+			continuationToken: data.continuationToken,
+		};
+	};
+
 export type EscalationPhase =
 	| { kind: "idle" }
 	| { kind: "counting" }
@@ -148,23 +164,6 @@ export const useEscalatedActions = ({
 	const searchQueryRef = useRef(searchQuery);
 	searchQueryRef.current = searchQuery;
 
-	const fetchPagesOf = useCallback(
-		(query: EscalationSearchQuery): FetchIdsPage =>
-			async (continuationToken, signal) => {
-				const { data } = await threadOperationsSearchThreads({
-					path: { mailboxId },
-					query: { ...query, continuationToken, limit: PAGE_SIZE },
-					signal,
-					throwOnError: true,
-				});
-				return {
-					ids: (data.items ?? []).map((item) => item.messageId),
-					continuationToken: data.continuationToken,
-				};
-			},
-		[mailboxId],
-	);
-
 	/**
 	 * How many messages the predicate matches, straight from the server that
 	 * resolves it (#509). One count-only request: `limit` is a page size and has
@@ -246,7 +245,7 @@ export const useEscalatedActions = ({
 					? { kind: "targets", targets }
 					: {
 							kind: "predicate",
-							fetchPage: fetchPagesOf(searchQueryRef.current),
+							fetchPage: searchPages(mailboxId, searchQueryRef.current),
 						};
 
 			const started = await start({
@@ -266,7 +265,7 @@ export const useEscalatedActions = ({
 			if (started.kind === "ran") setPhase({ kind: "idle" });
 			return started;
 		},
-		[fetchPagesOf, phase, mailboxId, mailboxLabel, reportEnding, start],
+		[phase, mailboxId, mailboxLabel, reportEnding, start],
 	);
 
 	return {
