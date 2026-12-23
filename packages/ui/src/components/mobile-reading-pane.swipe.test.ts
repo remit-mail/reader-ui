@@ -116,6 +116,17 @@ describe("a swipe on the reading pane", () => {
 		assert.deepEqual(went, []);
 	});
 
+	it("brings the mail back when nothing opened, and swipes again", async () => {
+		mount();
+		const moves = document.getElementById("body")?.parentElement?.parentElement;
+		await drag([300, 200], [100, 200]);
+		assert.notEqual(moves?.style.transform, "");
+		await pause(1050);
+		assert.equal(moves?.style.transform, "");
+		await drag([300, 200], [100, 200]);
+		assert.deepEqual(went, ["next", "next"]);
+	});
+
 	it("keeps the mail while a reply is being written", async () => {
 		mount({ swipes: false });
 		await drag([300, 200], [100, 200]);
