@@ -16,20 +16,23 @@ export const OfflineProvider = ({
 	gate: FC<{ children: ReactNode }>;
 	children: ReactNode;
 }) => {
-	const { pushError } = useErrorBanners();
+	const { pushError, clearAll } = useErrorBanners();
 	const { t } = useTranslation("common", { useSuspense: false });
 	const [startupFailed, setStartupFailed] = useState(false);
-	useEffect(
-		() =>
-			runtime.attachReporter((error) =>
-				pushError({
-					title: t("offlineStorage.failed", "Downloads could not be updated"),
-					detail: formatErrorDetail(error),
-					error,
-				}),
-			),
-		[runtime, pushError, t],
-	);
+	useEffect(() => {
+		if (startupFailed) return;
+		return runtime.attachReporter((error) =>
+			pushError({
+				title: t("offlineStorage.failed", "Downloads could not be updated"),
+				detail: formatErrorDetail(error),
+				error,
+			}),
+		);
+	}, [runtime, startupFailed, pushError, t]);
+	useEffect(() => {
+		// The failure replaces the app, and the banner would cover it.
+		if (startupFailed) clearAll();
+	}, [startupFailed, clearAll]);
 	useEffect(() => {
 		void runtime.start().catch(() => setStartupFailed(true));
 	}, [runtime]);

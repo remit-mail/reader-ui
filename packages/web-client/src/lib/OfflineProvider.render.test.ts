@@ -78,3 +78,25 @@ test("a session check that fails at startup opens the banner above the app", asy
 	assert.match(dom.text(), /1 more after this one/);
 	assert.match(dom.text(), /Downloads could not be updated.*the app/s);
 });
+
+test("a startup that fails is the only notice on the page", async (t) => {
+	const dom = createDomHarness({ viewportWidth: 390 });
+	t.after(() => dom.close());
+	const unreported = [new Error("Session check failed: 503")];
+	dom.render(
+		offlineApp({
+			attachReporter: (report: (error: unknown) => void) => {
+				for (const error of unreported.splice(0)) report(error);
+				return () => {};
+			},
+			start: async () => {
+				throw new Error("The database did not open");
+			},
+		} as unknown as OfflineRuntime),
+	);
+	assert.match(dom.text(), /Session check failed: 503/);
+	await dom.waitFor(() =>
+		dom.text().includes("Downloaded mail could not be opened"),
+	);
+	assert.equal(dom.queryAll('[role="alert"]').length, 1);
+});
