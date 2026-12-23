@@ -29,7 +29,7 @@ afterEach(() => {
 it("waits for the mail outside the inbox after the rule's own job is done", async () => {
 	let finished = false;
 	let answerMove: (answer: unknown) => void = () => {};
-	http = mockFetch((call) => {
+	const requests = mockFetch((call) => {
 		if (call.path.endsWith("/config"))
 			return {
 				accounts: [
@@ -64,6 +64,7 @@ it("waits for the mail outside the inbox after the rule's own job is done", asyn
 		if (/\/messages\/m\d$/.test(call.path)) return new Promise(() => {});
 		return { items: [], matchedCount: 1, messageIds: ["m0"] };
 	});
+	http = requests;
 	const root = createRootRoute({ component: Outlet });
 	const mail = createRoute({
 		getParentRoute: () => root,
@@ -123,9 +124,11 @@ it("waits for the mail outside the inbox after the rule's own job is done", asyn
 	await step("name");
 	await press("Continue");
 	await step("review");
+	// Saving waits for the preview, and the sample is asked for after it.
+	await mounted.waitFor(() => requests.to("/messages/m0").length > 0);
 	await press("Save rule");
-	await mounted.waitFor(() => http?.to("/messages/move").length === 1);
-	await mounted.waitFor(() => http?.to("/organize/job").length > 0);
+	await mounted.waitFor(() => requests.to("/messages/move").length === 1);
+	await mounted.waitFor(() => requests.to("/organize/job").length > 0);
 	await mounted.wait(100);
 	assert.equal(finished, false, "closed while the move was still out");
 	answerMove({ successCount: 1, failureCount: 0 });
