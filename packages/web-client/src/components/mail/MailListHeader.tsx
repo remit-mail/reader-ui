@@ -1,13 +1,14 @@
 /**
  * MailListHeader — the header-only list-pane shell shared by every list view.
  *
- * Renders the hamburger, title, unread count and search, and the `<section>`
+ * Renders the title, unread count and search field, and the `<section>`
  * column shell with an optional pinned footer. It owns no filter surface:
  * `MailViewChrome` slots a `FilterSheet` into the body.
  *
  * Search comes from `MailContext` (one source of truth, mirrored to the URL).
- * On phone the magnifier opens a full-screen `MobileSearchView` takeover instead
- * of expanding over the title; tablet and desktop keep the inline header search
+ * Search in the bar at the bottom opens it: on phone as a full-screen
+ * `MobileSearchView` takeover, on tablet as a field in the title's place; tablet
+ * and desktop keep the inline header search
  * and, once a query is present, swap the list-pane body to the same kit
  * `SearchResults` sections. Consumers feed the filter chrome and query-narrowed
  * results; both tiers render identical rows.
@@ -21,8 +22,7 @@
  * itself so it is there for every search on every view, whichever body is showing
  * the results.
  *
- * Results render as one section; an empty section drops out kit-side. The
- * hamburger opens the folders sheet.
+ * Results render as one section; an empty section drops out kit-side.
  *
  * This is also the one place the route's scope reaches the results list, so both
  * tiers agree on it: a global search labels every row with the folder it came
@@ -46,15 +46,13 @@ import {
 	type SearchScope,
 	type Suggestion,
 } from "@remit/ui";
-import { Search, X } from "@remit/ui/icons";
+import { X } from "@remit/ui/icons";
 import {
 	createContext,
 	type ReactNode,
 	useCallback,
 	useContext,
-	useEffect,
 	useMemo,
-	useRef,
 	useState,
 } from "react";
 import { isSinglePaneTier, useLayoutTier } from "../../hooks/useLayoutTier";
@@ -89,7 +87,6 @@ import {
 	useOpenWizard,
 	useScopeSearchToMailbox,
 } from "../../routing";
-import { NavMenuButton } from "./NavMenuButton";
 
 export interface MailListHeaderProps {
 	title: string;
@@ -221,24 +218,14 @@ export function MailListHeader({
 		searchInput,
 		onSearchChange,
 		onSearchClear,
-		searchViewKey,
+		searchOpen,
+		onCloseSearch,
 	} = useMailContext();
 	const tokenContext = useSearchTokenContext();
 	const scopeSearchToMailbox = useScopeSearchToMailbox();
 	const tier = useLayoutTier();
-	const [searchOpen, setSearchOpen] = useState(false);
 	const [recentSearches, setRecentSearches] = useState(loadRecentSearches);
 	const openWizard = useOpenWizard();
-
-	// Leaving the view ends the search: the shell drops the query, and the chrome
-	// it opened — the phone takeover, the expanded tablet field — closes with it
-	// rather than sitting there empty over the new mailbox (#47).
-	const searchViewRef = useRef(searchViewKey);
-	useEffect(() => {
-		if (searchViewRef.current === searchViewKey) return;
-		searchViewRef.current = searchViewKey;
-		setSearchOpen(false);
-	}, [searchViewKey]);
 
 	// What the box offers for the term being typed. The field says where the
 	// caret is; the caret decides whether the offer is a token name or one
@@ -292,8 +279,8 @@ export function MailListHeader({
 	);
 	const closeSearch = useCallback(() => {
 		onSearchClear();
-		setSearchOpen(false);
-	}, [onSearchClear]);
+		onCloseSearch();
+	}, [onSearchClear, onCloseSearch]);
 	const headerSearch = useMemo<HeaderSearchState>(
 		() => ({
 			suggest: searchSuggest,
@@ -407,9 +394,9 @@ export function MailListHeader({
 	// from stands down rather than sitting under it — and the list underneath,
 	// which hosts the wizard, is mounted again by the time the step lands.
 	const openFilterWizard = useCallback(() => {
-		setSearchOpen(false);
+		onCloseSearch();
 		openWizard("properties", "search");
-	}, [openWizard]);
+	}, [openWizard, onCloseSearch]);
 	// Keyed on the copy the affordance shows, not on the conversion it is derived
 	// from: the conversion is a fresh object for every character typed, while the
 	// reason it yields is the same string for all of them, and this row travels to
@@ -480,17 +467,19 @@ export function MailListHeader({
 	const resultsPane = useMemo(
 		() =>
 			showInlineResults ? (
-				<div className="h-full overflow-y-auto">{results}</div>
+				<div className="h-full overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
+					{results}
+				</div>
 			) : null,
 		[showInlineResults, results],
 	);
 
 	// Desktop mounts the app top bar, which owns search for the whole shell — the
 	// list header shows no field there, so the page never has two search inputs
-	// competing for "/" and for focus. Below desktop the header keeps a compact
-	// magnifier: on phone it opens the full-screen takeover above, on tablet it
-	// expands over the title. `isSinglePaneTier` is the same predicate the shell
-	// gates the top bar on, so the two cannot drift into zero or two fields.
+	// competing for "/" and for focus. Below desktop Search in the bar opens it: on
+	// phone the full-screen takeover above, on tablet a field over the title.
+	// `isSinglePaneTier` is the same predicate the shell gates the top bar on, so
+	// the two cannot drift into zero or two fields.
 	const ownsSearch = isSinglePaneTier(tier);
 	const searchExpanded = ownsSearch && (searchOpen || hasQuery);
 	const chrome = useMemo<ListHeaderChrome>(
@@ -498,7 +487,6 @@ export function MailListHeader({
 			title,
 			searchResults: resultsPane,
 			makeFilterSlot: makeFilterAction,
-			navSlot: <NavMenuButton />,
 			titleMeta: (
 				<>
 					{unreadCount === null ? null : (
@@ -510,23 +498,11 @@ export function MailListHeader({
 					{refreshControl}
 				</>
 			),
-			searchSlot: ownsSearch && !searchExpanded && (
-				<Button
-					variant="ghost"
-					size="icon-lg"
-					onClick={() => setSearchOpen(true)}
-					aria-label="Search"
-					className="size-11 shrink-0"
-				>
-					<Search className="size-5" />
-				</Button>
-			),
 			searchField: searchExpanded && <ListHeaderSearchField />,
 		}),
 		[
 			title,
 			unreadCount,
-			ownsSearch,
 			searchExpanded,
 			resultsPane,
 			makeFilterAction,
@@ -537,7 +513,7 @@ export function MailListHeader({
 	if (tier === "phone" && searchOpen) {
 		const handleSelectResult = (result: SearchResult) => {
 			setRecentSearches(saveRecentSearch(searchInput));
-			setSearchOpen(false);
+			onCloseSearch();
 			onSelectSearchResult?.(result);
 		};
 		return (
@@ -548,10 +524,7 @@ export function MailListHeader({
 							value={searchInput}
 							onChange={onSearchChange}
 							onClear={onSearchClear}
-							onCancel={() => {
-								setSearchOpen(false);
-								onSearchClear();
-							}}
+							onCancel={closeSearch}
 							filter={searchFilter}
 							recentSearches={recentSearches}
 							onPickRecent={onSearchChange}

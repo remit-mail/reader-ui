@@ -91,9 +91,7 @@ export const ComposeOnThePhone: Story = {
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	play: async () => {
 		await page().findByText("Q3 planning");
-		await userEvent.click(
-			page().getByRole("button", { name: "Compose new message" }),
-		);
+		await userEvent.click(page().getByRole("button", { name: "New message" }));
 		const sheet = await page().findByRole("dialog");
 		await expect(within(sheet).getByLabelText("To:")).toBeVisible();
 	},
@@ -115,7 +113,7 @@ export const UndoOnThePhone: Story = {
 			// One line at a time: a second one fails this query.
 			const undo = await page().findByRole("button", { name: "Undo" });
 			const { bottom } = undo.getBoundingClientRect();
-			const bar = page().getByRole("navigation", { name: "Apps" });
+			const bar = page().getByRole("navigation", { name: "Main" });
 			await expect(bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().top);
 			await expect(page().getByText("Moved to Trash")).toBeVisible();
 			await expect(

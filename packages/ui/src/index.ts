@@ -48,10 +48,13 @@ export {
 	type AppPasswordHintProps,
 } from "./components/app-password-hint.js";
 export {
+	type AppId,
 	AppShell,
 	type AppShellProps,
 	AppSidebar,
 	type AppSidebarProps,
+	type AppSwitcherProps,
+	type AppSwitchItem,
 	SidebarItem,
 	type SidebarItemProps,
 	useSidebarCollapsed,
@@ -75,12 +78,6 @@ export type {
 	ThreadSection,
 	TouchSeed,
 } from "./components/app-shell-types.js";
-export {
-	type AppId,
-	type AppSwitcherProps,
-	type AppSwitchItem,
-	AppTabBar,
-} from "./components/app-tab-bar.js";
 export {
 	type AttachmentDownloadState,
 	type AttachmentItem,
@@ -183,8 +180,6 @@ export {
 export {
 	CalendarSidePane,
 	type CalendarSidePaneProps,
-	NewEventSquare,
-	type NewEventSquareProps,
 } from "./components/calendar-side-pane.js";
 export {
 	CalendarSlotOffers,
@@ -270,7 +265,6 @@ export {
 	ComposeAttachments,
 	type ComposeAttachmentsProps,
 } from "./components/compose-attachments.js";
-export { ComposeFab, type ComposeFabProps } from "./components/compose-fab.js";
 export {
 	ComposeFormShell,
 	type ComposeFormShellProps,
@@ -293,6 +287,7 @@ export {
 	ConfirmPrompt,
 	type ConfirmPromptProps,
 } from "./components/confirm-prompt.js";
+export { DrawerRow, type DrawerRowProps } from "./components/drawer-row.js";
 export type {
 	AuthorDeclarations,
 	EmailFrameVariant,
@@ -574,6 +569,10 @@ export {
 	type PhoneBarProps,
 } from "./components/phone-bar.js";
 export {
+	PhoneDrawer,
+	type PhoneDrawerProps,
+} from "./components/phone-drawer.js";
+export {
 	PullToRefresh,
 	type PullToRefreshProps,
 } from "./components/pull-to-refresh.js";
@@ -794,6 +793,11 @@ export {
 	SettingsShell,
 	type SettingsShellProps,
 } from "./components/settings-screen.js";
+export {
+	type PrimaryAction,
+	type Tab,
+	TabBar,
+} from "./components/shell/TabBar.js";
 export { ThreeColumn } from "./components/shell/ThreeColumn.js";
 export { SidePanel, type SidePanelProps } from "./components/side-panel.js";
 export {
@@ -1105,6 +1109,7 @@ export {
 	useOverlayOpen,
 	useOverlayScope,
 } from "./lib/overlay-scope.js";
+export { isPlainClick } from "./lib/plain-click.js";
 export {
 	derivePropertyClauses,
 	normalizeSubject,

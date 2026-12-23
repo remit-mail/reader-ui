@@ -77,7 +77,7 @@ export const IosHint: Story = {
 	beforeEach: browser(mac, 5),
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(await canvas.findByRole("button", { name: "Menu" }));
+		await userEvent.click(await canvas.findByRole("button", { name: "Mail" }));
 		await userEvent.click(
 			await screen.findByRole("button", { name: "Install app" }),
 		);

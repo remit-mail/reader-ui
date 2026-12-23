@@ -533,9 +533,7 @@ export function ThreadListSelectionBar({
 	return (
 		<SelectionTopBar
 			title={chrome.title || title}
-			navSlot={chrome.navSlot}
 			titleMeta={chrome.titleMeta}
-			searchSlot={chrome.searchSlot}
 			searchField={chrome.searchField}
 			idleSlot={chrome.makeFilterSlot}
 			count={selectedCount}
