@@ -5,7 +5,11 @@
 
 import assert from "node:assert/strict";
 import { mock, type TestContext, test } from "node:test";
-import type { RemitImapSyncPhase } from "@remit/api-http-client/types.gen.ts";
+import { syncOperationsGetSyncStatusOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import type {
+	RemitImapAccountSyncStatusResponse,
+	RemitImapSyncPhase,
+} from "@remit/api-http-client/types.gen.ts";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, createElement } from "react";
 import { MARK_READ_DELAY_MS } from "../hooks/useMarkAsRead";
@@ -21,6 +25,8 @@ import {
 	makeUserSettings,
 } from "../test-support/fixtures";
 import { httpError, mockFetch } from "../test-support/http";
+import { configOptions } from "./config-options";
+import { __resetHotSyncWindow } from "./hot-sync-window";
 import { FRESHNESS_POLL_MS } from "./mail-freshness";
 import { noopTelemetry } from "./telemetry";
 
@@ -101,6 +107,8 @@ const openMail = async (
 		folderPhase: "complete",
 		/** Set to hold one round's stamp, as a retry does. */
 		requestedAt: undefined as number | undefined,
+		/** Set to keep the second account's status answer open. */
+		openStatus: undefined as Promise<void> | undefined,
 	};
 	const status = (accountId: string) => {
 		const own = server.folders.filter(
@@ -138,6 +146,8 @@ const openMail = async (
 					)
 				: { ...makeSidebar([], labels), continuationToken: "folders" };
 		}
+		if (path === "/accounts/acc-2/sync/status" && server.openStatus)
+			return server.openStatus.then(() => status("acc-2"));
 		if (path.endsWith("/sync/status")) return status(path.split("/")[2] ?? "");
 		if (path.endsWith("/sync"))
 			return { triggered: true, requestedAt: Date.now() };
@@ -175,6 +185,7 @@ const openMail = async (
 		dom.close();
 		http.restore();
 		mock.timers.reset();
+		__resetHotSyncWindow();
 	});
 	const loads = () =>
 		http.to("/sidebar").filter(({ url }) => !url.includes("continuationToken"))
@@ -199,7 +210,9 @@ const openMail = async (
 			const open = queryClient.isFetching({
 				predicate: ({ state }) => state.fetchFailureCount === 0,
 			});
-			idleTurns = open === 0 && http.calls.length === sent ? idleTurns + 1 : 0;
+			const kept = server.openStatus ? 1 : 0;
+			idleTurns =
+				open <= kept && http.calls.length === sent ? idleTurns + 1 : 0;
 		}
 	};
 	const advance = async (ms: number) => {
@@ -220,6 +233,9 @@ const openMail = async (
 	// The router's pending screen holds the page for a moment.
 	await advance(500);
 	return {
+		accounts,
+		queryClient,
+		router,
 		server,
 		http,
 		dom,
@@ -604,25 +620,149 @@ test("new mail that arrives in batches is counted again once the round completes
 	assert.equal(loads(), before + 2, "the batches after it");
 });
 
-test("new mail in two accounts asks for the unified inbox once", async (t) => {
-	const { server, http, loads, inboxCounts, round } = await openMail(
-		t,
-		"/mail/inbox",
-	);
+/** New mail in both inboxes, while the second account's status answer is open. */
+const openAnswer = async (t: TestContext) => {
+	const mail = await openMail(t, "/mail/inbox/thread-1/message-1");
+	const {
+		queryClient,
+		server,
+		http,
+		loads,
+		inboxCounts,
+		advance,
+		settle,
+		round,
+	} = mail;
+	await advance(MARK_READ_DELAY_MS);
 	const lists = () =>
-		http.calls.filter(({ url }) =>
-			url.endsWith("/threads?muted=false&order=desc"),
-		).length;
-	const before = { lists: lists(), loads: loads(), counts: inboxCounts() };
-
-	server.folders = server.folders.map((folder) => ({
-		...folder,
-		highWaterMarkUid: 1,
-		messageCount: 1,
-	}));
+		http.to("/threads").filter(({ url }) => {
+			const query = new URL(url).searchParams;
+			return query.get("muted") === "false" && query.get("results") !== "false";
+		}).length;
+	const asked = () => ({
+		lists: lists(),
+		threads: http.to("/threads/thread-1/messages").length,
+		sidebars: loads(),
+		counts: inboxCounts(),
+	});
+	const start = asked();
+	const since = () => {
+		const now = asked();
+		return {
+			lists: now.lists - start.lists,
+			threads: now.threads - start.threads,
+			sidebars: now.sidebars - start.sidebars,
+			counts: now.counts - start.counts,
+		};
+	};
+	const mailIn = (...mailboxIds: string[]) => {
+		server.folders = server.folders.map((folder) =>
+			mailboxIds.includes(folder.mailboxId)
+				? {
+						...folder,
+						highWaterMarkUid: folder.highWaterMarkUid + 1,
+						messageCount: folder.messageCount + 1,
+					}
+				: folder,
+		);
+	};
+	const { promise, resolve, reject } = Promise.withResolvers<void>();
+	server.openStatus = promise;
+	mailIn("inbox-1", "inbox-2");
 	await round();
+	const answeredAt =
+		queryClient.getQueryData<RemitImapAccountSyncStatusResponse>(
+			syncOperationsGetSyncStatusOptions({ path: { accountId: "acc-1" } })
+				.queryKey,
+		)?.syncRequestedAt;
+	assert.deepEqual(since(), NOTHING, "one answer is still open");
+	/** Ends the open answer by `end`, and lets what follows from it finish. */
+	const finish = async (end: () => unknown) => {
+		server.openStatus = undefined;
+		await act(async () => {
+			await end();
+		});
+		await settle();
+	};
+	return {
+		...mail,
+		answeredAt,
+		since,
+		mailIn,
+		finish,
+		answer: resolve,
+		fail: reject,
+	};
+};
+const NOTHING = { lists: 0, threads: 0, sidebars: 0, counts: 0 };
+const ONCE = { lists: 1, threads: 1, sidebars: 1, counts: 1 };
 
-	assert.equal(lists(), before.lists + 1);
-	assert.equal(loads(), before.loads + 1);
-	assert.equal(inboxCounts(), before.counts + 1);
+test("new mail in two accounts is asked for once, also when their answers come apart", async (t) => {
+	const { since, mailIn, finish, answer, round } = await openAnswer(t);
+	await finish(answer);
+	assert.deepEqual(since(), ONCE, "answers apart");
+
+	mailIn("inbox-1", "inbox-2");
+	await round();
+	assert.deepEqual(
+		since(),
+		{ lists: 2, threads: 2, sidebars: 2, counts: 2 },
+		"answers together",
+	);
+});
+
+test("an open answer that fails lets the other account's new mail through", async (t) => {
+	const { since, finish, fail } = await openAnswer(t);
+	await finish(() => fail(new Error("offline")));
+	assert.deepEqual(since(), ONCE);
+});
+
+test("an open answer that is cancelled lets the other account's new mail through", async (t) => {
+	const { queryClient, since, finish } = await openAnswer(t);
+	await finish(() =>
+		queryClient.cancelQueries(
+			syncOperationsGetSyncStatusOptions({ path: { accountId: "acc-2" } }),
+		),
+	);
+	assert.deepEqual(since(), ONCE);
+});
+
+test("removing the account of an open answer lets the other's new mail through", async (t) => {
+	const { accounts, queryClient, since, finish } = await openAnswer(t);
+	await finish(() =>
+		queryClient.setQueryData(
+			configOptions().queryKey,
+			makeConfig(accounts.filter(({ accountId }) => accountId !== "acc-2")),
+		),
+	);
+	assert.deepEqual(since(), ONCE);
+});
+
+test("leaving the mail view with an answer open still asks for the new mail", async (t) => {
+	const { dom, router, since, settle } = await openAnswer(t);
+	dom.renderApp(null);
+	await settle();
+	dom.renderApp(createElement(RouterProvider, { router }));
+	await settle();
+	assert.deepEqual(since(), ONCE);
+});
+
+test("a Refresh asks for the new mail at once, with an answer still open", async (t) => {
+	const { server, answeredAt, http, dom, since, mailIn, settle, advance } =
+		await openAnswer(t);
+	const syncs = http.to("/sync").length;
+	// The press reads the first account again and gets the same answer.
+	server.requestedAt = answeredAt;
+	dom.click(dom.query('[aria-label^="Refresh all accounts"]') as Element);
+	await settle();
+	assert.ok(http.to("/sync").length > syncs, "the press asks for a sync");
+	assert.deepEqual(since(), ONCE, "what was known");
+
+	mailIn("inbox-1");
+	await advance(FRESHNESS_POLL_MS);
+	assert.deepEqual(
+		since(),
+		{ lists: 2, threads: 2, sidebars: 2, counts: 2 },
+		"what the next answer reports",
+	);
 });
