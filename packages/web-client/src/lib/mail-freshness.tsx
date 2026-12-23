@@ -222,10 +222,10 @@ interface MailFreshnessProviderProps {
  * nothing — the message is already on our side, so an open list showing it is a
  * cache read, not IMAP work. The dot is still the account-level signal.
  *
- * The sidebar is asked for again, once however many accounts changed, when a
- * folder took new mail or an attempt at a round finished, and its rows are behind
- * the status answer or a folder's mail changed since the answer before. The
- * shell's query client retries a refresh that fails.
+ * The sidebar is asked for again, once however many accounts changed, when new
+ * mail arrived, or when an attempt at a round finished and its rows are behind the
+ * status answer or a folder's mail changed since the answer before. The shell's
+ * query client retries a refresh that fails.
  */
 export function MailFreshnessProvider({
 	accounts,
@@ -278,6 +278,7 @@ export function MailFreshnessProvider({
 	useEffect(() => {
 		let changed = false;
 		let anyFolderGrew = false;
+		let mailArrived = false;
 		let sidebarChanged = false;
 		const sidebar = queryClient.getQueryData(sidebarOptions().queryKey);
 		const next = new Set(newMail);
@@ -306,6 +307,7 @@ export function MailFreshnessProvider({
 			const arrivals = grown.filter((mailboxId) => current.has(mailboxId));
 			if (grown.length > 0) anyFolderGrew = true;
 			if (arrivals.length > 0) {
+				mailArrived = true;
 				invalidateThreadListQueries(queryClient, threadListCacheKeys(arrivals));
 			}
 
@@ -373,9 +375,8 @@ export function MailFreshnessProvider({
 		// A reply in the thread on screen can land in any folder, Sent included.
 		if (anyFolderGrew)
 			void queryClient.invalidateQueries({ queryKey: OPEN_THREAD });
-		// Without rows there was nothing to compare the new mail with.
-		if (sidebarChanged || (!sidebar && anyFolderGrew))
-			void invalidateSidebar(queryClient);
+		// The rows can hold new mail that the count, read a moment earlier, missed.
+		if (sidebarChanged || mailArrived) void invalidateSidebar(queryClient);
 		if (changed) setNewMail(next);
 	}, [accountIdsKey, readings, tracker]);
 

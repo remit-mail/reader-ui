@@ -4,7 +4,7 @@ import { notifyManager, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { startHotSyncWindow } from "../lib/hot-sync-window";
 import { useMailFreshness } from "../lib/mail-freshness";
-import { retryInboxUnread } from "../lib/sidebar";
+import { refreshInboxUnread } from "../lib/sidebar";
 import {
 	SYNC_ROUND_ERROR,
 	type SyncRoundTracker,
@@ -145,10 +145,10 @@ export const useRefreshControl = (
 				acknowledge(enqueued);
 			}
 			optionsRef.current.reload?.();
-			// The polls never repeat a count that failed, so a press does, once. It
-			// waits its turn behind the answer that ended the press: a change in it
-			// already asks for the count.
-			notifyManager.schedule(() => void retryInboxUnread(queryClient));
+			// The count can fail, or change when no folder does, as when a sender is
+			// muted. No poll sees that, so every press asks once. It waits its turn
+			// behind the answer that ended the press, to join what that asks for.
+			notifyManager.schedule(() => void refreshInboxUnread(queryClient));
 
 			const failures = results.filter((result) => !result.ok);
 			if (failures.length === 0) {

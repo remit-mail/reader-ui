@@ -77,14 +77,10 @@ export const invalidateInboxUnread = async (
 	await queryClient.invalidateQueries(inboxUnread);
 };
 
-/** Ask for the unified inbox's unread count again where its last load failed. */
-export const retryInboxUnread = (queryClient: QueryClient): Promise<void> =>
-	queryClient.refetchQueries(
-		{
-			queryKey: inboxUnreadQueryKey(),
-			type: "active",
-			predicate: ({ state }) => state.status === "error",
-		},
+/** Ask for the unified inbox's unread count again, or join a request already open. */
+export const refreshInboxUnread = (queryClient: QueryClient): Promise<void> =>
+	queryClient.invalidateQueries(
+		{ queryKey: inboxUnreadQueryKey() },
 		{ cancelRefetch: false },
 	);
 
