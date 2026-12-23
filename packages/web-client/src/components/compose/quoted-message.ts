@@ -206,7 +206,9 @@ export const outgoingBody = (
 	quoted: QuotedBlock | undefined,
 ): { textBody: string | undefined; htmlBody: string | undefined } => {
 	const text = quoted ? joinText(body.text, quoted.text) : body.text;
-	if (bodyMode === "plain") return { textBody: text, htmlBody: "" };
+	if (bodyMode === "plain")
+		// Absent would keep the text that was cleared, as it would the HTML.
+		return { textBody: text, htmlBody: "" };
 	const html = quoted ? `${body.html}${quoted.html}` : body.html;
 	return {
 		textBody: text,
