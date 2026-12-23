@@ -2,8 +2,7 @@ import { useEffect, useRef } from "react";
 import type { TriageHandlers } from "./keymap.js";
 import {
 	dispatchKey,
-	isControlTarget,
-	isEditableTarget,
+	keyStrokeOf,
 	type SequencePrefix,
 } from "./keymap-dispatch.js";
 import { overlayIsOpen } from "./overlay-scope.js";
@@ -69,18 +68,7 @@ export function useTriageKeyboard({
 		};
 
 		const onKeyDown = (event: KeyboardEvent) => {
-			const result = dispatchKey(
-				{
-					key: event.key,
-					shiftKey: event.shiftKey,
-					metaKey: event.metaKey,
-					ctrlKey: event.ctrlKey,
-					altKey: event.altKey,
-					inEditable: isEditableTarget(event.target),
-					onControl: isControlTarget(event.target),
-				},
-				prefixRef.current,
-			);
+			const result = dispatchKey(keyStrokeOf(event), prefixRef.current);
 
 			// While an overlay is on screen it answers what it serves — through `overlay-scope`'s own listener, which
 			// has already run and swallowed the key — and contains the rest. The

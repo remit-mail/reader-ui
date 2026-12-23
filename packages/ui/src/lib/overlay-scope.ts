@@ -36,11 +36,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import type { TriageAction } from "./keymap.js";
-import {
-	dispatchKey,
-	isControlTarget,
-	isEditableTarget,
-} from "./keymap-dispatch.js";
+import { dispatchKey, keyStrokeOf } from "./keymap-dispatch.js";
 
 /** What an overlay answers, keyed by the action it answers. */
 export type OverlayAnswers = Partial<Record<TriageAction, () => void>>;
@@ -95,18 +91,7 @@ function overlayAction(event: KeyboardEvent): TriageAction | null {
 		}
 		return "back";
 	}
-	return dispatchKey(
-		{
-			key: event.key,
-			shiftKey: event.shiftKey,
-			metaKey: event.metaKey,
-			ctrlKey: event.ctrlKey,
-			altKey: event.altKey,
-			inEditable: isEditableTarget(event.target),
-			onControl: isControlTarget(event.target),
-		},
-		null,
-	).action;
+	return dispatchKey(keyStrokeOf(event), null).action;
 }
 
 function onOverlayKey(event: KeyboardEvent): void {
