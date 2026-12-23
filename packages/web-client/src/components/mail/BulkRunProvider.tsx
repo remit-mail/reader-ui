@@ -259,16 +259,25 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 		return mailAction;
 	}, [dismissError]);
 
+	/** On desktop the undo shares the banner, and an older undo's news goes under it. */
+	const pushUnderUndo = useCallback(
+		(input: PushErrorInput) => {
+			pushError(input);
+			setUndoOffer((offer) => offer && { ...offer });
+		},
+		[pushError],
+	);
+
 	/** A newer action may have moved the same mail, so only the last undo retries. */
 	const pushUndoError = useCallback(
 		(input: PushErrorInput, { mailAction, retry }: UndoneAction) => {
 			if (lastMailActionRef.current !== mailAction) {
-				pushError(input);
+				pushUnderUndo(input);
 				return;
 			}
 			undoErrorRef.current = pushError({ ...input, onRetry: retry });
 		},
-		[pushError],
+		[pushError, pushUnderUndo],
 	);
 
 	const closeUndo = useCallback(() => setUndoOffer(undefined), []);
@@ -319,7 +328,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 			const undoPending = async (): Promise<boolean> => {
 				while (pending.length > 0) {
 					if (lastMailActionRef.current !== mailAction) {
-						pushError(undoStoppedBanner(pending.flatMap(({ ids }) => ids)));
+						pushUnderUndo(undoStoppedBanner(pending.flatMap(({ ids }) => ids)));
 						return false;
 					}
 					const next = pending[0];
@@ -354,7 +363,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 			};
 			show({ title, undo });
 		},
-		[pushError, pushUndoError],
+		[pushUnderUndo, pushUndoError],
 	);
 
 	/** The listings a run changed, and the unread counts it moved. */
@@ -500,7 +509,8 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				// hundred ids at a time, and a refusal in each would stack banners
 				// until the surface caps them. The count is the run's own total.
 				const { action, source } = request;
-				pushError(
+				const push = request.undoes ? pushUnderUndo : pushError;
+				push(
 					action.kind === "move"
 						? refusedMoveBanner(outcome.refused, request.matched)
 						: refusedDeleteBanner(
@@ -527,6 +537,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 			invalidateAfterRun,
 			pushError,
 			pushUndoError,
+			pushUnderUndo,
 			requestAppointment,
 			startMailAction,
 		],

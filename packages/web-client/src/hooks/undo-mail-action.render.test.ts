@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
 import { configOperationsGetConfigQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { createElement } from "react";
+import { act, createElement } from "react";
+import { DEFAULT_VIEWPORT, setViewport } from "../../test-support/dom-env.mjs";
 import { useBulkRun } from "../components/mail/BulkRunProvider";
 import { sidebarOptions } from "../lib/sidebar";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
@@ -335,9 +336,11 @@ it("an undo under way stops before its next request once mail moves again", asyn
 	await dom?.waitFor(() => moves()?.length === 2);
 	await verbs.move([{ id: "m2", mailboxId: "archive" }], "receipts");
 	settleUndo(accepted);
-	await dom?.waitFor(() => dom?.text().includes("Undo stopped") === true);
+	await dom?.waitFor(() => dom?.text().includes("1 more after") === true);
 	assert.deepEqual(moves()?.at(-1), [["m2"], "receipts"]);
 	assert.match(dom?.text() ?? "", /Moved to Receipts/);
+	dom?.click(dom.byLabel("Dismiss information"));
+	assert.match(dom?.text() ?? "", /Undo stopped.*1 message was left as it is/);
 });
 
 it("a move the server partly refused says so and offers no undo", async () => {
@@ -390,4 +393,14 @@ it("shares the one banner with an error on desktop", async () => {
 	await dom?.waitFor(() => dom?.text().includes("Try again") === true);
 	assert.equal(banners(), 1);
 	assert.doesNotMatch(dom?.text() ?? "", /Undoing/);
+});
+
+it("a banner closed on desktop does not come back as the phone's line", async () => {
+	const verbs = mountVerbs(() => accepted, { viewportWidth: 1440 });
+	verbs.move([{ id: "m1", mailboxId: "inbox" }], "archive");
+	await dom?.waitFor(() => undoButtons().length === 1);
+	dom?.click(dom.byLabel("Dismiss information"));
+	act(() => setViewport({ ...DEFAULT_VIEWPORT, width: 390 }));
+	await dom?.flush();
+	assert.equal(undoButtons().length, 0);
 });
