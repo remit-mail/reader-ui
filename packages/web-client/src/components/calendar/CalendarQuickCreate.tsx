@@ -164,11 +164,11 @@ export function CalendarQuickCreate({
 		if (rangeKey === "") return;
 		const grid = block?.closest("[data-slot='scroll-area-viewport']");
 		if (!sheet || !block || !grid) return;
-		const overlap =
-			block.getBoundingClientRect().bottom -
-			sheet.getBoundingClientRect().top +
-			16;
-		if (overlap > 0) grid.scrollTop += overlap;
+		const { top, bottom } = block.getBoundingClientRect();
+		const under = bottom + 16 - sheet.getBoundingClientRect().top;
+		const above = top - 16 - grid.getBoundingClientRect().top;
+		if (under > 0) grid.scrollTop += under;
+		else if (above < 0) grid.scrollTop += above;
 	}, [rangeKey, block]);
 	const cardRef = useRef<HTMLDivElement>(null);
 	useEffect(() => {

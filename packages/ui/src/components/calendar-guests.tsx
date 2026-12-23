@@ -8,7 +8,7 @@ import {
 } from "./calendar-event-popup.js";
 import type { CalendarAttendee, RsvpState } from "./calendar-types.js";
 import { FailureAlert } from "./failure-alert.js";
-import { SuggestCombobox, type Suggestion } from "./suggest-combobox.js";
+import { SuggestCombobox } from "./suggest-combobox.js";
 import { ComboboxInput } from "./ui/combobox.js";
 import {
 	Select,
@@ -51,7 +51,8 @@ export function CalendarGuestsField({
 }: CalendarGuestsFieldProps) {
 	const noteId = useId();
 	const [draft, setDraft] = useState("");
-	const highlighted = useRef<Suggestion | undefined>(undefined);
+	/** The arrow keys asked for a suggestion since the last letter. */
+	const reached = useRef(false);
 	const guests = value;
 	const invalid = guests.find((guest) => !guest.valid);
 
@@ -107,6 +108,7 @@ export function CalendarGuestsField({
 			<SuggestCombobox
 				value={draft}
 				onValueChange={(text) => {
+					reached.current = false;
 					if (/[,;]$/.test(text)) {
 						commit(text.slice(0, -1));
 						return;
@@ -120,9 +122,6 @@ export function CalendarGuestsField({
 				}))}
 				onPick={(suggestion) => commit(suggestion.value)}
 				label="Guest suggestions"
-				onHighlight={(suggestion) => {
-					highlighted.current = suggestion;
-				}}
 			>
 				<ComboboxInput
 					aria-label="Guests"
@@ -132,9 +131,19 @@ export function CalendarGuestsField({
 					autoComplete="off"
 					showTrigger={false}
 					onKeyDown={(event) => {
-						if (event.key !== "Enter" || highlighted.current) return;
-						if (draft.trim() === "") return;
+						if (event.key === "ArrowDown" || event.key === "ArrowUp")
+							reached.current = true;
+						if (event.key !== "Enter" || draft.trim() === "") return;
+						// The list takes Enter for the suggestion it highlights.
+						if (event.currentTarget.hasAttribute("aria-activedescendant"))
+							return;
 						event.preventDefault();
+						// The list was not there yet, or was looking up newer matches.
+						// The text waits for it, rather than becoming a wrong guest.
+						if (reached.current && !parseGuest(draft).valid) {
+							event.preventBaseUIHandler();
+							return;
+						}
 						commit(draft);
 					}}
 					onBlur={() => commit(draft)}

@@ -248,3 +248,23 @@ export const PhoneNewEvent: Story = {
 		);
 	},
 };
+
+/** At three at night the grid opens at the morning, below the block. */
+export const PhoneNewEventAtNight: Story = {
+	name: "Phone new event at night",
+	tags: ["!dev"],
+	args: { url: "/calendar/day/2026-06-11" },
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	beforeEach: clockAt(`${STORY_DATE}T03:00:00+02:00`),
+	play: async () => {
+		const sheet = await openNewEvent();
+		const block = document.querySelector("[data-slot='event-calendar-event']");
+		const grid = block?.closest("[data-slot='scroll-area-viewport']");
+		if (!block || !grid) throw new Error("the new event has no block");
+		await waitFor(() => {
+			const { top, bottom } = block.getBoundingClientRect();
+			expect(top).toBeGreaterThanOrEqual(grid.getBoundingClientRect().top);
+			expect(bottom).toBeLessThanOrEqual(sheet.getBoundingClientRect().top);
+		});
+	},
+};
