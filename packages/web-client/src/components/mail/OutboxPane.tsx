@@ -468,7 +468,10 @@ function OutboxList() {
 	return (
 		<div className="flex h-full flex-col">
 			<OutboxListHeader count={messages.length} />
-			<div ref={listRef} className="flex-1 overflow-y-auto">
+			<div
+				ref={listRef}
+				className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)]"
+			>
 				{messages.map((message) => (
 					<OutboxMessageRow
 						key={message.outboxMessageId}

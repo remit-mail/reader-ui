@@ -41,6 +41,9 @@ export interface MailContextValue {
 	 * query re-seeds from the new URL and any search chrome collapses (#47).
 	 */
 	searchViewKey: string;
+	/** Search in the phone's bar opened the field on this view. */
+	searchOpen: boolean;
+	onCloseSearch: () => void;
 	onSearchChange: (query: string) => void;
 	/** Full clear (X button): drops the query and any selected thread (#538). */
 	onSearchClear: () => void;
@@ -70,6 +73,8 @@ export const useMailContext = (): MailContextValue => {
 			searchQuery: "",
 			searchInput: "",
 			searchViewKey: "",
+			searchOpen: false,
+			onCloseSearch: () => {},
 			onSearchChange: () => {},
 			onSearchClear: () => {},
 			onSearchClearQuery: () => {},

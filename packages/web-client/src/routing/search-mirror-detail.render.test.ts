@@ -52,6 +52,8 @@ const mailContext = (
 	input: string,
 	committed: string,
 	searchViewKey: string,
+	searchOpen: false,
+	onCloseSearch: () => undefined,
 ): MailContextValue => ({
 	accounts: [],
 	mailboxNameIndex: new Map(),

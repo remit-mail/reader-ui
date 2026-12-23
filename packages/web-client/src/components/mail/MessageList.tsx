@@ -1224,9 +1224,7 @@ export const MessageList = ({
 	const activeSelectionBar = (
 		<SelectionTopBar
 			title={listHeaderChrome.title || listTitle}
-			navSlot={listHeaderChrome.navSlot}
 			titleMeta={listHeaderChrome.titleMeta}
-			searchSlot={listHeaderChrome.searchSlot}
 			searchField={listHeaderChrome.searchField}
 			idleSlot={listHeaderChrome.makeFilterSlot}
 			count={selectionCount}
@@ -1283,7 +1281,7 @@ export const MessageList = ({
 				role="listbox"
 				aria-multiselectable
 				aria-label={listTitle}
-				className="flex-1 overflow-y-auto px-2"
+				className="flex-1 overflow-y-auto px-2 pb-[var(--app-tab-bar,0px)]"
 			>
 				{/* Virtualizer scaffolding — presentational so the listbox sees the
 				    rows as its options rather than these positioning wrappers. */}

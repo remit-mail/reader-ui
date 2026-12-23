@@ -309,7 +309,7 @@ export function CollectionList({
 					}
 				/>
 			)}
-			<div className="flex-1 overflow-y-auto">
+			<div className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)]">
 				{isEmpty && (
 					<MessageListEmpty
 						filter={listFilter}

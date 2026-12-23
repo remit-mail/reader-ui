@@ -1,6 +1,5 @@
 import type { MouseEvent, ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Menu } from "../icons.js";
 import { defaultKeyboardHints, keyboardHintsFor } from "../lib/keymap.js";
 import { LIST_ROW_SELECTOR, useRovingFocus } from "../lib/roving-focus.js";
 import { deriveIsMultiSelectMode, modifiersOf } from "../lib/use-selection.js";
@@ -28,7 +27,6 @@ import {
 } from "./message-row.js";
 import type { SwipePeek } from "./swipeable-row.js";
 import { TouchListBody } from "./touch-list.js";
-import { Button } from "./ui/button.js";
 
 const NO_SELECTION: ReadonlySet<string> = new Set();
 
@@ -51,7 +49,6 @@ export function MessageListPane({
 	selectedThreadId,
 	density = "comfortable",
 	onSelectThread,
-	onOpenNav,
 	isDesktop,
 	initialTouchState,
 	selection,
@@ -86,9 +83,6 @@ export function MessageListPane({
 	listFilter?: MessageListFilter;
 	/** Name of the collection, e.g. "Inbox". Passed to the empty state. */
 	listScopeLabel?: string;
-	/** When set, the list header shows a folders/menu button that opens the nav
-	 *  slide-over (list-only widths, where the nav is not a persistent pane). */
-	onOpenNav?: () => void;
 	/** Container-derived ≥1024; below it the touch triage chrome takes over. */
 	isDesktop: boolean;
 	initialTouchState?: TouchSeed;
@@ -249,17 +243,6 @@ export function MessageListPane({
 			{selectionBar ??
 				(hideHeader ? null : (
 					<header className="flex h-10 shrink-0 items-center gap-2 px-4">
-						{onOpenNav && (
-							<Button
-								variant="ghost"
-								size="icon-sm"
-								onClick={onOpenNav}
-								aria-label="Open folders"
-								className="-ml-1 shrink-0"
-							>
-								<Menu />
-							</Button>
-						)}
 						<h1 className="min-w-0 flex-1 truncate text-dense font-semibold text-foreground">
 							{listTitle}
 						</h1>

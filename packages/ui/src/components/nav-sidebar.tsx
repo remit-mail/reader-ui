@@ -40,7 +40,7 @@ import { FailureAlert } from "./failure-alert.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip.js";
 
 /* ------------------------------------------------------------------ */
-/* The mail folders: under Mail in the sidebar, or in the phone sheet  */
+/* The mail folders: under Mail in the sidebar                        */
 /* ------------------------------------------------------------------ */
 
 /** Every interactive row and toggle in the sidebar's arrow-key group. */
@@ -222,7 +222,7 @@ function NavItem({
    detection result computed by the web-client adapter — the kit never parses
    raw IMAP SPECIAL-USE strings. Order matches the adapter's canonical priority
    (Inbox, Flagged, Drafts, Sent, Archive, All, Junk, Trash). */
-const ROLE_ORDER: Record<NavMailboxRole, number> = {
+export const ROLE_ORDER: Record<NavMailboxRole, number> = {
 	inbox: 0,
 	flagged: 1,
 	drafts: 2,
@@ -233,7 +233,7 @@ const ROLE_ORDER: Record<NavMailboxRole, number> = {
 	trash: 7,
 };
 
-function roleIcon(role: NavMailboxRole): ReactNode {
+export function roleIcon(role: NavMailboxRole): ReactNode {
 	switch (role) {
 		case "inbox":
 			return <Inbox className="size-4" />;
@@ -596,8 +596,6 @@ export interface NavSidebarProps {
 	selectedNavId: string;
 	inboxUnseen?: number;
 	onSelectNav?: (id: string) => void;
-	/** "drawer" grows every row to a thumb target, for the phone's sheet. */
-	variant?: "desktop" | "drawer";
 	/**
 	 * Renders each navigation entry as a real anchor (router `<Link>`). Omit to
 	 * fall back to programmatic buttons (static stories).
@@ -619,7 +617,6 @@ export function NavSidebar({
 	selectedNavId,
 	inboxUnseen,
 	onSelectNav,
-	variant = "desktop",
 	linkComponent,
 	labels = [],
 }: NavSidebarProps) {
@@ -632,9 +629,7 @@ export function NavSidebar({
 			ref={containerRef}
 			className={cn(
 				"grid min-w-0 grid-cols-1 gap-0.5",
-				variant === "desktop" && !collapsed && "pl-[2.125rem]",
-				variant === "drawer" &&
-					"[&_a]:h-auto [&_a]:min-h-11 [&_button]:min-h-11",
+				!collapsed && "pl-[2.125rem]",
 			)}
 			aria-label="Mailboxes"
 		>

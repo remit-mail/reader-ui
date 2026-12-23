@@ -14,9 +14,9 @@ import type {
 	NavMailboxNote,
 	NavMailboxRole,
 } from "@remit/ui";
-import { NavSidebar } from "@remit/ui";
+import { NavSidebar, PhoneDrawer } from "@remit/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { type ReactNode, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCollectionUnreadCount } from "../../hooks/useCollectionThreads";
 import { useFoldersByAccount } from "../../hooks/useSidebar";
@@ -28,6 +28,7 @@ import {
 	shouldShowUnreadBadgeForRole,
 } from "../../lib/folder-roles";
 import { withoutLabelFolders } from "../../lib/label-folders";
+import { readLastAccount, writeLastAccount } from "../../lib/last-account";
 import { useMailContext } from "../../lib/mail-context";
 import { isOutboxListRow } from "../../lib/outbox-status";
 import {
@@ -36,12 +37,6 @@ import {
 	NavLink,
 	useSelectedNavId,
 } from "../../routing";
-
-interface MailSidebarAdapterProps {
-	accounts: RemitImapAccountResponse[];
-	/** "drawer" is the phone's folders sheet, with thumb-sized rows. */
-	variant?: "desktop" | "drawer";
-}
 
 type Translator = (key: string, fallback: string) => string;
 
@@ -137,15 +132,12 @@ function toNavLabels(labels: RemitImapSidebarLabelRow[]): NavLabel[] {
  * Data bridge that reads the one sidebar query,
  * maps its rows onto the kit's NavAccount shape, and renders each entry as a real
  * router anchor via the kit's `linkComponent` render-prop. Replaces the retired
- * local MailSidebar (#898).
+ * local MailSidebar (#898). The sidebar and the phone's drawer both read it.
  */
-export function MailSidebarAdapter({
-	accounts,
-	variant = "desktop",
-}: MailSidebarAdapterProps) {
+function useMailNav(accounts: RemitImapAccountResponse[]) {
 	const queryClient = useQueryClient();
 	const selectedNavId = useSelectedNavId();
-	const { onSearchChange } = useMailContext();
+	const { onSearchChange, onCloseSearch } = useMailContext();
 	const { t } = useTranslation("mail", { useSuspense: false });
 	const translator: Translator = useCallback(
 		(key, fallback) => t(key, { defaultValue: fallback }),
@@ -311,7 +303,7 @@ export function MailSidebarAdapter({
 		);
 	};
 
-	const handleSelectNav = () => {
+	const handleSelectNav = (navId: string) => {
 		// Navigation is handled by the router <Link>; this runs the
 		// post-selection side effects.
 		//
@@ -323,17 +315,44 @@ export function MailSidebarAdapter({
 		// entry is an unambiguous "show me this", so it clears here regardless.
 		// It is a user action, not a mirror, so it cannot race in-flight typing.
 		onSearchChange("");
+		onCloseSearch();
+		const account = navAccounts.find(({ mailboxes }) =>
+			mailboxes.some(({ id }) => id === navId),
+		);
+		if (account) writeLastAccount(account.id);
 	};
 
+	return {
+		accounts: navAccounts,
+		labels: navLabels,
+		inboxUnseen,
+		selectedNavId,
+		onSelectNav: handleSelectNav,
+		linkComponent,
+	};
+}
+
+interface MailSidebarAdapterProps {
+	accounts: RemitImapAccountResponse[];
+}
+
+/** The folders under Mail in the desktop sidebar. */
+export function MailSidebarAdapter({ accounts }: MailSidebarAdapterProps) {
+	return <NavSidebar {...useMailNav(accounts)} />;
+}
+
+/** The folders in the drawer a phone's bar pulls up. */
+export function MailDrawerAdapter({
+	accounts,
+	footer,
+}: MailSidebarAdapterProps & { footer: ReactNode }) {
+	const nav = useMailNav(accounts);
+	const lastAccountId = readLastAccount();
 	return (
-		<NavSidebar
-			accounts={navAccounts}
-			labels={navLabels}
-			inboxUnseen={inboxUnseen}
-			selectedNavId={selectedNavId}
-			onSelectNav={handleSelectNav}
-			linkComponent={linkComponent}
-			variant={variant}
+		<PhoneDrawer
+			{...nav}
+			defaultAccountId={nav.accounts.find(({ id }) => id === lastAccountId)?.id}
+			footer={footer}
 		/>
 	);
 }

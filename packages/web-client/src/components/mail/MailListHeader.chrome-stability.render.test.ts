@@ -94,6 +94,8 @@ function Header() {
 			searchQuery: committedQuery ?? query,
 			searchInput: query,
 			searchViewKey: "list",
+			searchOpen: false,
+			onCloseSearch: () => undefined,
 			onSearchChange: setQuery,
 			onSearchClear: clear,
 			onSearchClearQuery: clear,

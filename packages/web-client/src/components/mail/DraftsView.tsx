@@ -202,7 +202,7 @@ export function DraftsView({
 			</ListHeader>
 
 			{/* Scrollable body */}
-			<div className="flex-1 overflow-y-auto">
+			<div className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)]">
 				{isEmpty ? (
 					<div className="flex flex-col items-center justify-center h-full gap-2 text-center px-4">
 						<Inbox className="size-8 text-faint" />

@@ -160,6 +160,8 @@ const context = (): MailContextValue => ({
 	searchQuery: QUERY,
 	searchInput: QUERY,
 	searchViewKey: "inbox",
+	searchOpen: false,
+	onCloseSearch: () => undefined,
 	onSearchChange: () => undefined,
 	onSearchClear: () => undefined,
 	onSearchClearQuery: () => undefined,
