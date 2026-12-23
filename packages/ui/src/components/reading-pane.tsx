@@ -62,7 +62,7 @@ export function CollapsedMessage({
 			</div>
 			<span
 				className={cn(
-					"w-36 shrink-0 truncate text-dense",
+					"w-36 truncate text-dense",
 					isUnread
 						? "font-semibold text-foreground"
 						: "font-medium text-muted-foreground",
