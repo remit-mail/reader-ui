@@ -72,7 +72,10 @@ describe("the text that comes with the description", () => {
 	const messageId = "message-1";
 	const options = { path: { messageId } };
 	const describeKey = messageOperationsDescribeMessageQueryKey(options);
-	const described = (body?: RemitImapMessageBody) => ({
+	const described = (
+		body?: RemitImapMessageBody,
+		contentUrl = "/content/1.1",
+	) => ({
 		message: { messageId },
 		bodyParts: [
 			{
@@ -80,7 +83,7 @@ describe("the text that comes with the description", () => {
 				partPath: "1.1",
 				mediaType: "TEXT",
 				mediaSubtype: "PLAIN",
-				contentUrl: "/content/1.1",
+				contentUrl,
 				isMultipart: false,
 				sizeOctets: 10,
 			},
@@ -111,7 +114,10 @@ describe("the text that comes with the description", () => {
 		try {
 			harness.renderApp(createElement(Body));
 			assert.equal(harness.text(), "described text");
-			harness.queryClient.setQueryData(describeKey, described());
+			harness.queryClient.setQueryData(
+				describeKey,
+				described(undefined, "/content/1.1?sig=renewed"),
+			);
 			await harness.flush();
 			assert.equal(harness.text(), "described text");
 			assert.deepEqual(

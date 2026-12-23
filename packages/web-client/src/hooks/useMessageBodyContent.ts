@@ -168,7 +168,7 @@ export const useMessageBodyContent = ({
 	// is visible to the very next queryFn call instead of racing it.
 	const bodyQueryKeyRef = useRef<string | null>(null);
 	const bodyQueryKey =
-		messageId && picked ? `${messageId}:${picked.contentUrl}` : null;
+		messageId && picked ? `${messageId}:${picked.partPath}` : null;
 	if (bodyQueryKeyRef.current !== bodyQueryKey) {
 		bodyQueryKeyRef.current = bodyQueryKey;
 		pendingDescribeRefetchRef.current = false;
@@ -182,7 +182,8 @@ export const useMessageBodyContent = ({
 
 	const query = useQuery({
 		queryKey: messageId
-			? [...messageKeys.body(messageId), picked?.contentUrl ?? null]
+			? // The part and not its `contentUrl`, which every description can sign anew.
+				[...messageKeys.body(messageId), picked?.partPath ?? null]
 			: ["messages", "body", "noop"],
 		queryFn: async ({ signal }) => {
 			if (!picked) throw new Error("No renderable body part");
