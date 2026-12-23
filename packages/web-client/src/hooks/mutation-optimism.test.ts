@@ -12,17 +12,26 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
+	configOperationsGetConfigQueryKey,
 	threadOperationsListThreadsQueryKey,
 	unifiedThreadOperationsListAllThreadsQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
+import type { ThreadRowData } from "@remit/ui";
 import { createElement } from "react";
+import { MailContext, type MailContextValue } from "../lib/mail-context";
+import { sidebarOptions } from "../lib/sidebar";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
-import { makeThreadMessage } from "../test-support/fixtures";
+import {
+	makeAccount,
+	makeConfig,
+	makeThreadMessage,
+} from "../test-support/fixtures";
 import { type HttpMock, httpError, mockFetch } from "../test-support/http";
 import { useDeleteMessages } from "./useDeleteMessages";
 import { useToggleReadFor } from "./useMarkAsRead";
 import { useMoveMessages } from "./useMoveMessages";
+import { useRowSwipes } from "./useRowSwipes";
 import { useToggleStar } from "./useToggleStar";
 
 const INBOX = "mbx-inbox";
@@ -206,11 +215,96 @@ describe("deleting from a listing", () => {
 	});
 });
 
+describe("swiping a message to Trash", () => {
+	it("asks nothing and names the folder, so the server only ever moves it", async () => {
+		http.restore();
+		http = mockFetch(() => ({ successCount: 1, failureCount: 0 }));
+		const hook = mountHook(() => useDeleteMessages({ mailboxId: INBOX }));
+		dom().queryClient.setQueryData(
+			configOperationsGetConfigQueryKey(),
+			makeConfig([
+				makeAccount({
+					accountId: "acc-1",
+					folderAppointments: [
+						{ role: "Trash", source: "Appointed", mailboxId: INBOX },
+					],
+				}),
+			]),
+		);
+
+		hook
+			.current()
+			.deleteMessages([
+				{ id: "msg-1", mailboxId: INBOX, accountId: "acc-1", permanent: false },
+			]);
+		await dom().flush();
+
+		assert.deepEqual(http.calls[0]?.body, {
+			messageIds: ["msg-1"],
+			permanent: false,
+			expectedMailboxId: INBOX,
+		});
+	});
+});
+
+describe("swiping a message to Archive", () => {
+	it("names the folder, so the server leaves a message alone that has left it", async () => {
+		http.restore();
+		http = mockFetch(() => ({ successCount: 0, failureCount: 1 }));
+		const mail = {
+			accounts: [
+				makeAccount({
+					accountId: "acc-1",
+					folderAppointments: [
+						{ role: "Archive", source: "Appointed", mailboxId: ARCHIVE },
+					],
+				}),
+			],
+		} as unknown as MailContextValue;
+		let swipesFor: ReturnType<typeof useRowSwipes> | undefined;
+		const Probe = () => {
+			swipesFor = useRowSwipes({
+				reach: "folder",
+				onDeleteMessages: () => {},
+				onMoveMessages: useMoveMessages({ mailboxId: INBOX }).moveMessages,
+			});
+			return null;
+		};
+		harness = createDomHarness();
+		harness.queryClient.setQueryData(
+			configOperationsGetConfigQueryKey(),
+			makeConfig(mail.accounts),
+		);
+		harness.queryClient.setQueryData(sidebarOptions().queryKey, {
+			labels: [],
+			folders: [],
+		});
+		harness.renderApp(
+			createElement(
+				MailContext.Provider,
+				{ value: mail },
+				createElement(Probe),
+			),
+		);
+
+		const row = { id: "msg-1", accountId: "acc-1", mailboxId: INBOX };
+		swipesFor?.(row as ThreadRowData).onArchive?.();
+		await dom().flush();
+
+		assert.deepEqual(http.to("/messages/move")[0]?.body, {
+			messageIds: ["msg-1"],
+			destinationMailboxId: ARCHIVE,
+			expectedMailboxId: INBOX,
+		});
+		assert.match(dom().text(), /Remit left it where it is now/);
+	});
+});
+
 describe("moving between folders", () => {
 	it("takes the row out of the source listing straight away", async () => {
 		const hook = mountHook(() => useMoveMessages({ mailboxId: INBOX }));
 
-		hook.current().moveMessages(["msg-1"], ARCHIVE);
+		hook.current().moveMessages([{ id: "msg-1", mailboxId: INBOX }], ARCHIVE);
 		await dom().flush();
 
 		assert.deepEqual(ids(dom(), inboxKey), []);
@@ -218,12 +312,21 @@ describe("moving between folders", () => {
 		assert.equal(moved?.body?.destinationMailboxId, ARCHIVE);
 	});
 
+	it("takes a row out of its own folder, not only the browsed one", async () => {
+		const hook = mountHook(() => useMoveMessages({ mailboxId: INBOX }));
+
+		hook.current().moveMessages([{ id: "msg-2", mailboxId: SENT }], ARCHIVE);
+		await dom().flush();
+
+		assert.deepEqual(ids(dom(), sentKey), []);
+	});
+
 	it("restores the source listing when the move fails", async () => {
 		http.restore();
 		http = mockFetch(() => httpError(409));
 		const hook = mountHook(() => useMoveMessages({ mailboxId: INBOX }));
 
-		hook.current().moveMessages(["msg-1"], ARCHIVE);
+		hook.current().moveMessages([{ id: "msg-1", mailboxId: INBOX }], ARCHIVE);
 		await dom().flush();
 
 		assert.deepEqual(ids(dom(), inboxKey), ["msg-1"]);

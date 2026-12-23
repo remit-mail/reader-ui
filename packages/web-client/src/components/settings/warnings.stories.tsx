@@ -238,8 +238,7 @@ export const DotOnPhone: Story = {
 	parameters: { msw: { handlers: failingWorld() } },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const [menu] = await canvas.findAllByRole("button", { name: "Menu" });
-		await userEvent.click(menu);
+		await userEvent.click(await canvas.findByRole("button", { name: "Mail" }));
 		const page = within(canvasElement.ownerDocument.body);
 		await expect(
 			await page.findByRole("img", { name: "Sync warnings" }),

@@ -135,3 +135,27 @@ for (const [first, second] of [
 		assert.equal(http.to("/config").length, 1);
 	});
 }
+
+for (const [path, asked] of [
+	["/mail/inbox", ["/threads?muted=false&order=desc"]],
+	["/mail/inbox?q=invoice", []],
+] as const) {
+	test(`${path} asks for ${asked.length ? "its rows" : "nothing but its search"} before it draws`, async (t) => {
+		const http = mockFetch(({ path }) =>
+			path === "/config" ? makeConfig([]) : { items: [] },
+		);
+		t.after(() => http.restore());
+		const router = createAppRouter(
+			createShellQueryClient(false),
+			noopTelemetry,
+			createMemoryHistory({ initialEntries: [path] }),
+		);
+
+		await router.load();
+
+		assert.deepEqual(
+			http.to("/threads").map(({ url }) => url.slice(url.indexOf("/threads"))),
+			asked,
+		);
+	});
+}

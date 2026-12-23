@@ -6,10 +6,10 @@ import { mergeProps } from "./merge-props.js";
  * Suppression lives on the document, not on the row.
  *
  * There is one pointer, and the element under it does not survive the press: a
- * long press on a mailbox row enters selection mode, which swaps the swipeable
- * row for the plain one *while the finger is still down*. A handler on the row
- * that armed the press is torn down with it, and Android Chrome then raises its
- * link menu over the selection the press just made. A capture-phase listener on
+ * long press on a mailbox row enters selection mode, and what that changes on the
+ * screen can replace the row *while the finger is still down*. A handler on the
+ * row is torn down with it, and Android Chrome then raises its link menu over the
+ * selection the press just made. A capture-phase listener on
  * the document sees the menu whichever node ends up under the finger.
  *
  * Set while a touch or pen press is down. A press that never delivers its
@@ -70,7 +70,7 @@ function releaseClick(): void {
 	document.removeEventListener("pointerdown", releaseClick, true);
 }
 
-export function swallowReleaseClick(): void {
+function swallowReleaseClick(): void {
 	releaseClick();
 	document.addEventListener("click", swallowClick, true);
 	document.addEventListener("pointerdown", releaseClick, true);
@@ -92,7 +92,7 @@ export interface UseLongPressResult {
 	longPressProps: HTMLAttributes<HTMLElement>;
 }
 
-export const holdConfig = (delayMs: number) =>
+const holdConfig = (delayMs: number) =>
 	({
 		delay: delayMs,
 		threshold: LONG_PRESS_DRIFT_PX,
@@ -100,10 +100,10 @@ export const holdConfig = (delayMs: number) =>
 		pointer: { keys: false },
 	}) as const;
 
-export const isHold = (state: FullGestureState<"drag">): boolean =>
+const isHold = (state: FullGestureState<"drag">): boolean =>
 	state.event.type === "pointerdown" && state.first;
 
-export const touchMenuSuppressionProps = {
+const touchMenuSuppressionProps = {
 	onPointerDown: (event: PointerEvent) => {
 		if (event.pointerType !== "touch" && event.pointerType !== "pen") return;
 		arm();

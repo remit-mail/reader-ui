@@ -48,18 +48,15 @@ afterEach(() => {
 const THREAD_ID = "th-1";
 const MESSAGE_ID = "msg-1";
 
-const mailContext = (
-	input: string,
-	committed: string,
-	searchViewKey: string,
-): MailContextValue => ({
+const mailContext = (input: string, committed: string): MailContextValue => ({
 	accounts: [],
 	mailboxNameIndex: new Map(),
 	accountNameIndex: new Map(),
 	resultFolderIndex: EMPTY_RESULT_FOLDER_INDEX,
 	searchQuery: committed,
 	searchInput: input,
-	searchViewKey,
+	searchOpen: false,
+	onCloseSearch: () => undefined,
 	onSearchChange: () => {},
 	onSearchClear: () => {},
 	onSearchClearQuery: () => {},
@@ -119,7 +116,6 @@ const mount = async (
 	router: AnyRouter,
 	input: string,
 	committed: string,
-	searchViewKey: string,
 ): Promise<DomHarness> => {
 	const created = createDomHarness();
 	harness = created;
@@ -127,7 +123,7 @@ const mount = async (
 	created.renderApp(
 		createElement(
 			MailContext.Provider,
-			{ value: mailContext(input, committed, searchViewKey) },
+			{ value: mailContext(input, committed) },
 			createElement(RouterProvider, { router }),
 		),
 	);
@@ -144,7 +140,7 @@ for (const listPath of LIST_PATHS) {
 	describe(`mirroring a query that goes active (${listPath})`, () => {
 		it("walks up to the list, so no thread stays matched behind the results", async () => {
 			const router = routerAt(listPath, threadHref);
-			await mount(router, "invoice", "invoice", listPath);
+			await mount(router, "invoice", "invoice");
 
 			assert.equal(router.history.location.pathname, listPath);
 			assert.match(router.history.location.search, /q=invoice/);
@@ -152,7 +148,7 @@ for (const listPath of LIST_PATHS) {
 
 		it("closes the pane from a bare thread address too", async () => {
 			const router = routerAt(listPath, `${listPath}/${THREAD_ID}`);
-			await mount(router, "invoice", "invoice", listPath);
+			await mount(router, "invoice", "invoice");
 
 			assert.equal(router.history.location.pathname, listPath);
 		});
@@ -160,7 +156,7 @@ for (const listPath of LIST_PATHS) {
 		it("replaces rather than pushes, so Back is not a search step", async () => {
 			const router = routerAt(listPath, threadHref);
 			const before = router.history.length;
-			await mount(router, "invoice", "invoice", listPath);
+			await mount(router, "invoice", "invoice");
 
 			assert.equal(router.history.length, before);
 		});
@@ -169,7 +165,7 @@ for (const listPath of LIST_PATHS) {
 	describe(`mirroring a cleared query (${listPath})`, () => {
 		it("keeps the conversation open — dropping the search is not closing it", async () => {
 			const router = routerAt(listPath, `${threadHref}?q=invoice`);
-			await mount(router, "", "", listPath);
+			await mount(router, "", "");
 
 			assert.equal(router.history.location.pathname, threadHref);
 			assert.equal(router.history.location.search.includes("q="), false);
@@ -177,7 +173,7 @@ for (const listPath of LIST_PATHS) {
 
 		it("leaves the address alone when there is nothing to write", async () => {
 			const router = routerAt(listPath, `${threadHref}?q=invoice`);
-			await mount(router, "invoice", "invoice", listPath);
+			await mount(router, "invoice", "invoice");
 
 			assert.equal(router.history.location.pathname, threadHref);
 			assert.match(router.history.location.search, /q=invoice/);
@@ -185,7 +181,7 @@ for (const listPath of LIST_PATHS) {
 
 		it("waits for the debounce rather than writing the previous query", async () => {
 			const router = routerAt(listPath, threadHref);
-			await mount(router, "invo", "", listPath);
+			await mount(router, "invo", "");
 
 			assert.equal(router.history.location.pathname, threadHref);
 			assert.equal(router.history.location.search.includes("q="), false);

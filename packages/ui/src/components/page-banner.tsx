@@ -18,6 +18,8 @@ export interface PageBannerEntry {
 	/** A prefilled issue to file about an error. */
 	reportHref?: string;
 	onRetry?: () => void;
+	/** The person closed the banner, rather than trying again. */
+	onDismiss?: () => void;
 }
 
 export interface PageBannerProps {
@@ -80,7 +82,10 @@ export function PageBanner({ entries, onDismiss }: PageBannerProps) {
 				onRetry={retry}
 				retryLabel="Try again"
 				reportHref={severity === "error" ? reportHref : undefined}
-				onDismiss={dismiss}
+				onDismiss={() => {
+					dismiss();
+					entry.onDismiss?.();
+				}}
 			>
 				{action && <BannerAction action={action} />}
 			</SeverityAlert>

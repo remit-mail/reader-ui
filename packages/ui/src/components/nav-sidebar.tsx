@@ -40,7 +40,7 @@ import { FailureAlert } from "./failure-alert.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip.js";
 
 /* ------------------------------------------------------------------ */
-/* The mail folders: under Mail in the sidebar, or in the phone sheet  */
+/* The mail folders: under Mail in the sidebar                        */
 /* ------------------------------------------------------------------ */
 
 /** Every interactive row and toggle in the sidebar's arrow-key group. */
@@ -233,7 +233,7 @@ const ROLE_ORDER: Record<NavMailboxRole, number> = {
 	trash: 7,
 };
 
-function roleIcon(role: NavMailboxRole): ReactNode {
+export function roleIcon(role: NavMailboxRole): ReactNode {
 	switch (role) {
 		case "inbox":
 			return <Inbox className="size-4" />;
@@ -267,6 +267,36 @@ function labelIcon(color: string): ReactNode {
 
 const hasRole = (mb: NavMailbox): mb is NavMailbox & { role: NavMailboxRole } =>
 	mb.role != null;
+
+/**
+ * One account's folders: those with a role in their fixed order, and the rest as
+ * a tree, whose rows show the children of the paths that are expanded.
+ */
+export function splitMailboxes({
+	mailboxes,
+	hierarchyDelimiter,
+}: Pick<NavAccount, "mailboxes" | "hierarchyDelimiter">) {
+	const system = mailboxes
+		.filter(hasRole)
+		.sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
+	const folders = mailboxes.filter((mb) => !hasRole(mb));
+	const folderById = new Map(folders.map((mb) => [mb.id, mb]));
+	const nodes: FolderTreeNode[] = folders.map((mb) => ({
+		id: mb.id,
+		label: mb.name,
+		path: mb.fullPath ?? mb.name,
+	}));
+	const treeRows = (expanded: ReadonlySet<string>) =>
+		collapseFolderTree(
+			orderFolderNodes(nodes, hierarchyDelimiter),
+			expanded,
+			hierarchyDelimiter,
+		).flatMap((row) => {
+			const mailbox = folderById.get(row.folder.id);
+			return mailbox ? [{ ...row, mailbox }] : [];
+		});
+	return { system, nodes, treeRows };
+}
 
 const FOLDER_COLLAPSE_THRESHOLD = 8;
 
@@ -353,17 +383,8 @@ function AccountNav({
 		});
 	};
 
-	const system = account.mailboxes
-		.filter(hasRole)
-		.sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
-	const folders = account.mailboxes.filter((mb) => !hasRole(mb));
 	const delimiter = account.hierarchyDelimiter;
-	const folderById = new Map(folders.map((mb) => [mb.id, mb]));
-	const nodes: FolderTreeNode[] = folders.map((mb) => ({
-		id: mb.id,
-		label: mb.name,
-		path: mb.fullPath ?? mb.name,
-	}));
+	const { system, nodes, treeRows } = splitMailboxes(account);
 	const present = new Set(nodes.map((node) => node.path));
 	const parents = new Set(
 		nodes.flatMap((node) =>
@@ -381,14 +402,7 @@ function AccountNav({
 			)
 			.map((node) => node.path),
 	);
-	const rows = collapseFolderTree(
-		orderFolderNodes(nodes, delimiter),
-		expanded,
-		delimiter,
-	).flatMap((row) => {
-		const mailbox = folderById.get(row.folder.id);
-		return mailbox ? [{ ...row, mailbox }] : [];
-	});
+	const rows = treeRows(expanded);
 	const visibleRows =
 		showAllFolders || rows.length <= FOLDER_COLLAPSE_THRESHOLD
 			? rows
@@ -400,7 +414,7 @@ function AccountNav({
 		account.syncedServices !== undefined &&
 		!account.syncedServices.includes("Mail");
 	const isEmpty =
-		status === "ready" && system.length === 0 && folders.length === 0;
+		status === "ready" && system.length === 0 && nodes.length === 0;
 
 	return (
 		<div className="mt-3">
@@ -495,7 +509,7 @@ function AccountNav({
 								/>
 							)}
 
-							{folders.length > 0 && (
+							{nodes.length > 0 && (
 								<>
 									<button
 										type="button"
@@ -513,7 +527,7 @@ function AccountNav({
 										)}
 										<span className="flex-1">Folders</span>
 										<span className="tabular-nums opacity-70">
-											{folders.length}
+											{nodes.length}
 										</span>
 									</button>
 									{foldersOpen && (
@@ -596,8 +610,6 @@ export interface NavSidebarProps {
 	selectedNavId: string;
 	inboxUnseen?: number;
 	onSelectNav?: (id: string) => void;
-	/** "drawer" grows every row to a thumb target, for the phone's sheet. */
-	variant?: "desktop" | "drawer";
 	/**
 	 * Renders each navigation entry as a real anchor (router `<Link>`). Omit to
 	 * fall back to programmatic buttons (static stories).
@@ -619,7 +631,6 @@ export function NavSidebar({
 	selectedNavId,
 	inboxUnseen,
 	onSelectNav,
-	variant = "desktop",
 	linkComponent,
 	labels = [],
 }: NavSidebarProps) {
@@ -632,9 +643,7 @@ export function NavSidebar({
 			ref={containerRef}
 			className={cn(
 				"grid min-w-0 grid-cols-1 gap-0.5",
-				variant === "desktop" && !collapsed && "pl-[2.125rem]",
-				variant === "drawer" &&
-					"[&_a]:h-auto [&_a]:min-h-11 [&_button]:min-h-11",
+				!collapsed && "pl-[2.125rem]",
 			)}
 			aria-label="Mailboxes"
 		>

@@ -22,6 +22,7 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import {
 	makeAccount,
+	makeLabel,
 	makeMailbox,
 	makeThreadMessage,
 	makeUserSettings,
@@ -113,6 +114,62 @@ const accounts = [
 	accountWithFolders(PERSONAL, "alice@example.com", "Personal"),
 	accountWithFolders(WORK, "alice.tan@acme.example", "Work"),
 ];
+
+const OWN_FOLDERS = [
+	"Allotment",
+	"Bank",
+	"Bikes",
+	"Choir",
+	"Family",
+	"Family/Birthdays",
+	"Family/School",
+	"Garden club",
+	"House",
+	"House/Energy",
+	"House/Repairs",
+	"Insurance",
+	"Newsletters",
+	"Receipts",
+	"Subscriptions",
+	"Tax",
+	"Tax/2025",
+	"Tax/2026",
+	"Travel",
+];
+
+/** Two accounts of 25 folders each, and 13 labels: more than a phone shows at once. */
+export const fullNav = (): Pick<MailWorld, "mailboxes" | "labels"> => ({
+	mailboxes: accounts.flatMap(({ accountId }) => [
+		...foldersOf(accountId),
+		...OWN_FOLDERS.map((fullPath) =>
+			makeMailbox({
+				accountId,
+				mailboxId: `mbx-${accountId}-${fullPath.toLowerCase().replaceAll(/\W/g, "-")}`,
+				fullPath,
+			}),
+		),
+	]),
+	labels: [
+		"To do",
+		"Waiting",
+		"Bills",
+		"Orders",
+		"Tickets",
+		"Read later",
+		"School",
+		"Health",
+		"Volunteering",
+		"Recipes",
+		"Contracts",
+		"Photos",
+		"Neighbourhood",
+	].map((name) =>
+		makeLabel({
+			labelId: `label-${name.toLowerCase().replace(" ", "-")}`,
+			name,
+		}),
+	),
+});
 
 export interface ThreadSeed {
 	id: string;

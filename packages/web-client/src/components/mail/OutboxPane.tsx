@@ -353,7 +353,7 @@ function OutboxMessageDetail({ message, onBack }: OutboxMessageDetailProps) {
 		: formatDateFull(message.updatedAt);
 
 	return (
-		<div className="h-full overflow-y-auto">
+		<div className="h-full overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
 			<div className="border-b border-border p-4">
 				{onBack && (
 					<button
@@ -468,7 +468,10 @@ function OutboxList() {
 	return (
 		<div className="flex h-full flex-col">
 			<OutboxListHeader count={messages.length} />
-			<div ref={listRef} className="flex-1 overflow-y-auto">
+			<div
+				ref={listRef}
+				className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]"
+			>
 				{messages.map((message) => (
 					<OutboxMessageRow
 						key={message.outboxMessageId}

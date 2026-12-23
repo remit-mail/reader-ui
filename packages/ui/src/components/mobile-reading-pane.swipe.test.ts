@@ -26,7 +26,7 @@ const mount = (props: { swipes?: boolean; atEnd?: boolean } = {}) =>
 				MobileReadingPane,
 				{
 					id: "open",
-					thread: { subject: "Subject", messages: [] },
+					subject: "Subject",
 					onBack: () => went.push("back"),
 					next: props.atEnd ? undefined : mail("next"),
 					previous: mail("previous"),

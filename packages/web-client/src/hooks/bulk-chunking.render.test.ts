@@ -136,7 +136,10 @@ describe("the other verbs a selection reaches", () => {
 	it("moves a 200-row selection in chunks, each carrying the destination", async () => {
 		const hook = mountHook(() => useMoveMessages({ mailboxId: INBOX }));
 
-		hook().moveMessages(ids(BULK_ACTION_CHUNK_SIZE * 2), ARCHIVE);
+		hook().moveMessages(
+			ids(BULK_ACTION_CHUNK_SIZE * 2).map((id) => ({ id, mailboxId: INBOX })),
+			ARCHIVE,
+		);
 		await settle();
 
 		assert.deepEqual(sentSizes(), [

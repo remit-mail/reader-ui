@@ -3,7 +3,10 @@ import { messageBulkOperationsDeleteMessages } from "@remit/api-http-client/sdk.
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
-import { useBulkRun } from "../components/mail/BulkRunProvider";
+import {
+	type MovedMessage,
+	useBulkRun,
+} from "../components/mail/BulkRunProvider";
 import { useDeleteConfirm } from "../components/mail/DeleteConfirmProvider";
 import { useRoleAppointmentPrompt } from "../components/mail/RoleAppointmentPromptProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
@@ -35,16 +38,11 @@ import {
 import { readTrashByAccount } from "./useArchiveMailbox";
 
 /**
- * How a list hands its rows over to be deleted. `eraseConfirmed` says its own
- * dialog already asked about erasing them, so they are not asked about again.
+ * How a list hands its rows over to be deleted, each with the folder it was in.
+ * `eraseConfirmed` says its own dialog already asked about erasing them, so they
+ * are not asked about again.
  */
 export type OnDeleteMessages = (
-	messageIds: string[],
-	eraseConfirmed?: boolean,
-) => void;
-
-/** The same for a list over several folders, which says where each row was. */
-export type OnDeleteTargets = (
 	targets: BulkActionTarget[],
 	eraseConfirmed?: boolean,
 ) => void;
@@ -80,7 +78,7 @@ export const useDeleteMessages = ({
 }: UseDeleteMessagesOptions) => {
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
-	const { offerUndo } = useBulkRun();
+	const { startMailAction, offerUndo } = useBulkRun();
 	const { requestAppointment } = useRoleAppointmentPrompt();
 	const { confirmDelete } = useDeleteConfirm();
 
@@ -236,10 +234,10 @@ export const useDeleteMessages = ({
 
 	const runSelection = useCallback(
 		async (targets: BulkActionTarget[]): Promise<void> => {
+			const mailAction = startMailAction();
 			const trashByAccount = readTrashByAccount(queryClient);
 			const byId = new Map(targets.map((target) => [target.id, target]));
-			const originals: (BulkActionTarget & { originalMailboxId: string })[] =
-				[];
+			const originals: MovedMessage[] = [];
 			await runChunkedMutation(targets, async (ids) => {
 				const chunk = ids.map((id) => {
 					const target = byId.get(id);
@@ -250,11 +248,14 @@ export const useDeleteMessages = ({
 				if (data.failureCount > 0) return;
 				for (const target of chunk) {
 					const trash = trashByAccount.get(target.accountId)?.mailboxId;
-					if (target.mailboxId === trash) continue;
+					// Without the folder the mail went to, an undo could take it out of
+					// one it was moved to later.
+					if (!trash || target.permanent || target.mailboxId === trash)
+						continue;
 					originals.push({
-						...target,
+						id: target.id,
 						originalMailboxId: target.mailboxId,
-						mailboxId: trash ?? target.mailboxId,
+						mailboxId: trash,
 					});
 				}
 			});
@@ -263,9 +264,10 @@ export const useDeleteMessages = ({
 				"Moved to Trash",
 				{ kind: "move", targets: originals },
 				mailboxId,
+				mailAction,
 			);
 		},
-		[mutateAsync, queryClient, offerUndo, mailboxId],
+		[mutateAsync, queryClient, startMailAction, offerUndo, mailboxId],
 	);
 
 	useEffect(() => {
@@ -285,6 +287,12 @@ export const useDeleteMessages = ({
 			if (targets.length === 0) return;
 			if (eraseConfirmed) {
 				send(markErased(targets, readTrashByAccount(queryClient)));
+				return;
+			}
+			// A swipe only ever moves mail to Trash. The server leaves a row alone that
+			// is there already, or in another folder by now, so there is nothing to ask.
+			if (targets.every(({ permanent }) => permanent === false)) {
+				send(targets);
 				return;
 			}
 			const trashByAccount = readTrashByAccount(queryClient);

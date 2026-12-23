@@ -1,6 +1,5 @@
 import type { MouseEvent, ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Menu } from "../icons.js";
+import { useCallback, useEffect, useRef } from "react";
 import { defaultKeyboardHints, keyboardHintsFor } from "../lib/keymap.js";
 import { LIST_ROW_SELECTOR, useRovingFocus } from "../lib/roving-focus.js";
 import { deriveIsMultiSelectMode, modifiersOf } from "../lib/use-selection.js";
@@ -10,7 +9,6 @@ import {
 	type MessageListKeyboard,
 	type MessageListSelection,
 	type ThreadSection,
-	type TouchSeed,
 } from "./app-shell-types.js";
 import { KeyboardHintBar } from "./keyboard-hint-bar.js";
 import {
@@ -26,9 +24,6 @@ import {
 	type RowSelection,
 	type RowToggleEvent,
 } from "./message-row.js";
-import type { SwipePeek } from "./swipeable-row.js";
-import { TouchListBody } from "./touch-list.js";
-import { Button } from "./ui/button.js";
 
 const NO_SELECTION: ReadonlySet<string> = new Set();
 
@@ -51,9 +46,7 @@ export function MessageListPane({
 	selectedThreadId,
 	density = "comfortable",
 	onSelectThread,
-	onOpenNav,
 	isDesktop,
-	initialTouchState,
 	selection,
 	keyboard,
 	selectionBar,
@@ -86,12 +79,8 @@ export function MessageListPane({
 	listFilter?: MessageListFilter;
 	/** Name of the collection, e.g. "Inbox". Passed to the empty state. */
 	listScopeLabel?: string;
-	/** When set, the list header shows a folders/menu button that opens the nav
-	 *  slide-over (list-only widths, where the nav is not a persistent pane). */
-	onOpenNav?: () => void;
-	/** Container-derived ≥1024; below it the touch triage chrome takes over. */
+	/** Below the desktop width the pane drops its keyboard hints. */
 	isDesktop: boolean;
-	initialTouchState?: TouchSeed;
 	/**
 	 * The list's selection. The pane draws it — the row checkboxes, and the
 	 * always-visible ones the touch list shows once a row is ticked — and holds
@@ -120,10 +109,8 @@ export function MessageListPane({
 	paneOverlay?: ReactNode;
 	/**
 	 * Overrides the row-rendering section of the list — the whole
-	 * scrollable body including virtualization, swipe-triage and any load-more
-	 * indicator. Wins on every width (desktop and touch): the consumer owns the
-	 * rows, so they stay real `<a href>` anchors and keep their own gestures
-	 * instead of the kit substituting the mock `TouchListBody`. When set, `sections` / `selectedThreadId` / `onSelectThread`
+	 * scrollable body including virtualization, the rows' gestures and any
+	 * load-more indicator. When set, `sections` / `selectedThreadId` / `onSelectThread`
 	 * are still used by the pane chrome; the rows themselves come from this slot.
 	 */
 	listBody?: ReactNode;
@@ -186,20 +173,6 @@ export function MessageListPane({
 		pane.focus({ preventScroll: true });
 	}, [walksRows]);
 
-	const touchTriage = !isDesktop && listState === "ready";
-	const [refreshing, setRefreshing] = useState(false);
-	const initialPeek: SwipePeek | undefined =
-		initialTouchState === "peek-trailing"
-			? "trailing"
-			: initialTouchState === "peek-leading"
-				? "leading"
-				: undefined;
-
-	const refresh = () => {
-		setRefreshing(true);
-		setTimeout(() => setRefreshing(false), 1400);
-	};
-
 	const selectedIds = selection?.selectedIds ?? NO_SELECTION;
 	const toggleSelected = selection?.onToggle;
 	const onRowSelect = selection?.onRowSelect;
@@ -214,6 +187,7 @@ export function MessageListPane({
 			if (!toggleSelected) return undefined;
 			return {
 				checked: selectedIds.has(id),
+				alwaysVisible: selectionMode,
 				onToggle: (event: RowToggleEvent) => {
 					event.preventDefault();
 					event.stopPropagation();
@@ -221,7 +195,7 @@ export function MessageListPane({
 				},
 			};
 		},
-		[selectedIds, toggleSelected],
+		[selectedIds, selectionMode, toggleSelected],
 	);
 
 	// Shift ranges and cmd/ctrl ticks, so a modified click never opens the row it
@@ -249,17 +223,6 @@ export function MessageListPane({
 			{selectionBar ??
 				(hideHeader ? null : (
 					<header className="flex h-10 shrink-0 items-center gap-2 px-4">
-						{onOpenNav && (
-							<Button
-								variant="ghost"
-								size="icon-sm"
-								onClick={onOpenNav}
-								aria-label="Open folders"
-								className="-ml-1 shrink-0"
-							>
-								<Menu />
-							</Button>
-						)}
 						<h1 className="min-w-0 flex-1 truncate text-dense font-semibold text-foreground">
 							{listTitle}
 						</h1>
@@ -289,24 +252,7 @@ export function MessageListPane({
 					onReport={onReportError}
 				/>
 			) : listBody != null ? (
-				/* Consumer-provided body wins on every width — it owns the rows
-				   (real <a href> anchors, virtualization, infinite scroll) and its
-				   own swipe-triage. The built-in TouchListBody below is only the
-				   mock fallback for callers that don't supply a body. */
 				listBody
-			) : touchTriage ? (
-				<TouchListBody
-					sections={sections}
-					selectedThreadId={selectedThreadId}
-					selectionMode={selectionMode}
-					checkedIds={selectedIds}
-					initialPeek={initialPeek}
-					onToggleCheck={(id) => toggleSelected?.(id)}
-					onEnterSelection={(id) => toggleSelected?.(id)}
-					onOpenThread={(id) => onSelectThread?.(id)}
-					onRefresh={refresh}
-					refreshing={refreshing}
-				/>
 			) : (
 				<div ref={flatListRef} className="flex-1 overflow-y-auto">
 					{sections.map((section) => (

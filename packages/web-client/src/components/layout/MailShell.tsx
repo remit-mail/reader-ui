@@ -1,6 +1,6 @@
-import { SidePanel, ThreeColumn } from "@remit/ui";
+import { cn, ThreeColumn } from "@remit/ui";
 import { createContext, type ReactNode, useContext } from "react";
-import { useIsComposing } from "../../routing";
+import { useIsComposing, useOpensDetail } from "../../routing";
 import { FullCompose } from "../compose/FullCompose";
 import { ListRowsSkeleton } from "./AppShellSkeleton";
 
@@ -16,12 +16,6 @@ export interface MailShellChrome {
 	/** Phones and upright tablets show one pane, so a list mounts its phone view. */
 	isSinglePane: boolean;
 	isLoading: boolean;
-	/** The folders sheet, which a single pane has instead of the sidebar. */
-	nav: ReactNode;
-	navOpen: boolean;
-	onCloseNav: () => void;
-	/** Floats over the single pane: the compose button. */
-	overlay: ReactNode;
 }
 
 const MailShellCtx = createContext<MailShellChrome | null>(null);
@@ -60,25 +54,23 @@ export function MailShell({
 }: MailShellProps) {
 	const chrome = useContext(MailShellCtx);
 	const isComposing = useIsComposing();
+	const opensDetail = useOpensDetail();
 	if (!chrome) return <ListRowsSkeleton />;
 
 	if (chrome.isSinglePane)
 		return (
-			<div className="safe-area-frame h-full overflow-hidden bg-card">
+			<div
+				className={cn(
+					"safe-area-frame h-full overflow-hidden",
+					// A list runs on under the bar, to the edge of the screen.
+					opensDetail ? "bg-card" : "bg-background pb-0",
+				)}
+			>
 				{chrome.isLoading ? (
 					<ListRowsSkeleton />
 				) : (
 					<>
 						{isComposing ? <FullCompose /> : phone}
-						<SidePanel
-							open={chrome.navOpen}
-							onClose={chrome.onCloseNav}
-							title="Folders"
-							phone="sheet"
-						>
-							{chrome.nav}
-						</SidePanel>
-						{chrome.overlay}
 						{intelligence}
 					</>
 				)}

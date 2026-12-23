@@ -37,13 +37,15 @@ import {
 	useRef,
 } from "react";
 import type { CollectionListData } from "../../hooks/useCollectionList";
-import type { OnDeleteTargets } from "../../hooks/useDeleteMessages";
+import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import {
 	isSyncingPhase,
 	useInitialSyncProgress,
 } from "../../hooks/useInitialSyncProgress";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
+import type { useMoveMessages } from "../../hooks/useMoveMessages";
 import { useRefreshControl } from "../../hooks/useRefreshControl";
+import { useRowSwipes } from "../../hooks/useRowSwipes";
 import type { TriageContextUpdate } from "../../hooks/useTriageLayer";
 import {
 	buildBugReportContext,
@@ -143,7 +145,8 @@ interface CollectionListProps {
 	commandsRef?: RefObject<MessageListCommands | null>;
 	/** Cursor / selection / display order, reported up to the triage layer. */
 	onTriageContextChange?: (context: TriageContextUpdate) => void;
-	onDeleteMessages: OnDeleteTargets;
+	onDeleteMessages: OnDeleteMessages;
+	onMoveMessages: ReturnType<typeof useMoveMessages>["moveMessages"];
 }
 
 export function CollectionList({
@@ -156,6 +159,7 @@ export function CollectionList({
 	commandsRef,
 	onTriageContextChange,
 	onDeleteMessages,
+	onMoveMessages,
 }: CollectionListProps) {
 	const {
 		rows,
@@ -177,6 +181,7 @@ export function CollectionList({
 		hasNextPage,
 		isFetchingNextPage,
 		isFetchNextPageError,
+		reach,
 	} = list;
 	const { accounts, searchQuery } = useMailContext();
 	const isDesktop = useIsDesktop();
@@ -204,6 +209,11 @@ export function CollectionList({
 	);
 
 	const isUnifiedInbox = "muted" in collection;
+	const swipesFor = useRowSwipes({
+		reach,
+		onDeleteMessages,
+		onMoveMessages,
+	});
 	const preset = useMemo(
 		() => (isUnifiedInbox ? inboxFilterConfig() : flaggedFilterConfig()),
 		[isUnifiedInbox],
@@ -328,7 +338,7 @@ export function CollectionList({
 					}
 				/>
 			)}
-			<div className="flex-1 overflow-y-auto">
+			<div className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
 				{isEmpty && (
 					<MessageListEmpty
 						filter={listFilter}
@@ -348,6 +358,7 @@ export function CollectionList({
 									: undefined
 							}
 							onClick={() => openRow(thread.id)}
+							swipesFor={swipesFor}
 						/>
 					))}
 				</div>

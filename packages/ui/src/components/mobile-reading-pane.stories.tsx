@@ -30,7 +30,7 @@ const SwipeBetweenMessages = () => {
 	return (
 		<div className="h-96 max-w-md">
 			<MobileReadingPane
-				thread={{ subject: subjects[index] ?? "", messages: [] }}
+				subject={subjects[index] ?? ""}
 				onBack={() => undefined}
 				id={String(index)}
 				next={mailAt(index + 1)}

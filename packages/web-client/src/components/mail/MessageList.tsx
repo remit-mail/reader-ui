@@ -33,8 +33,9 @@ import {
 } from "../../hooks/useEscalatedActions";
 import { useFollowFocusOpen } from "../../hooks/useFollowFocusOpen";
 import { useJunkMailboxIds } from "../../hooks/useJunkMailboxIds";
-import { useToggleReadFor } from "../../hooks/useMarkAsRead";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
+import type { useMoveMessages } from "../../hooks/useMoveMessages";
+import { useRowSwipes } from "../../hooks/useRowSwipes";
 import { useSidebar } from "../../hooks/useSidebar";
 import {
 	buildBugReportContext,
@@ -69,11 +70,11 @@ import { useErrorBanners } from "../ui/error-banner-context";
 import { checkAgainRequestOfThread, useCheckAgain } from "./CheckAgainProvider";
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
 import { LabelApplyTrigger } from "./LabelApplyTrigger";
+import { MessageListItem } from "./MessageListItem";
 import {
 	type EscalatedSelection,
 	SelectionWizardHost,
 } from "./SelectionWizardHost";
-import { SwipeableMessageRow } from "./SwipeableMessageRow";
 
 /**
  * The list operations the global keyboard layer drives. The list publishes an
@@ -130,7 +131,8 @@ interface MessageListProps {
 	 * asked for, which renders the header without a number.
 	 */
 	resultCount?: ResultCount;
-	onDeleteMessages?: OnDeleteMessages;
+	onDeleteMessages: OnDeleteMessages;
+	onMoveMessages: ReturnType<typeof useMoveMessages>["moveMessages"];
 	isDeleting?: boolean;
 	isMoving?: boolean;
 	onLoadMore?: () => void;
@@ -243,6 +245,7 @@ export const MessageList = ({
 	searchPredicate,
 	resultCount = { kind: "unknown" },
 	onDeleteMessages,
+	onMoveMessages,
 	isDeleting = false,
 	isMoving = false,
 	onLoadMore,
@@ -301,7 +304,9 @@ export const MessageList = ({
 
 	// Density toggle: comfortable (default) or compact (mutt mode).
 	// Persisted to localStorage so the choice survives reloads.
-	const [density, setDensity] = useState<Density>(readStoredDensity);
+	const [storedDensity, setDensity] = useState<Density>(readStoredDensity);
+	// Its switch is on desktop only.
+	const density = isDesktop ? storedDensity : "comfortable";
 	const toggleDensity = useCallback(() => {
 		setDensity((prev) => {
 			const next: Density = prev === "comfortable" ? "compact" : "comfortable";
@@ -315,7 +320,6 @@ export const MessageList = ({
 	}, []);
 
 	// Swipe-to-read toggle hook
-	const { toggleReadFor } = useToggleReadFor({ mailboxId });
 
 	// The Junk quick action moves the selection to the account's appointed Junk
 	// mailbox — the message-flags API has no `$Junk` field, so "junk" is a move.
@@ -449,6 +453,14 @@ export const MessageList = ({
 		estimateSize: () =>
 			density === "compact" ? COMPACT_ITEM_HEIGHT : COMFORTABLE_ITEM_HEIGHT,
 		overscan: OVERSCAN_COUNT,
+		// By message, so mail that arrives never puts another row under the finger.
+		getItemKey: (index) => threads[index].messageId,
+		scrollPaddingEnd: parentRef.current
+			? // `auto`, where no bar covers the list, is no number.
+				Number.parseFloat(
+					getComputedStyle(parentRef.current).scrollPaddingBottom,
+				) || 0
+			: 0,
 	});
 
 	// Index of the open thread (for scroll-into-view of the reading pane target).
@@ -584,11 +596,11 @@ export const MessageList = ({
 	// delete the dialog still covers.
 	const requestDelete = useCallback(
 		(ids: string[]) => {
-			if (!onDeleteMessages || ids.length === 0) return;
+			if (ids.length === 0) return;
 			focusBeforeConfirmRef.current = focusedMessageId ?? null;
 			setPendingDelete(ids);
 		},
-		[onDeleteMessages, focusedMessageId],
+		[focusedMessageId],
 	);
 
 	// Keyboard shift-arrow range extend: move focus one row in `direction` and
@@ -639,7 +651,7 @@ export const MessageList = ({
 				hasSelection,
 				junkMailboxId,
 				currentMailboxId: mailboxId,
-				deletableMessageId: onDeleteMessages ? focusedMessageId : undefined,
+				deletableMessageId: focusedMessageId,
 			});
 			if (request.kind === "openWizard") {
 				startWizard(verb);
@@ -659,7 +671,6 @@ export const MessageList = ({
 		},
 		[
 			pendingDelete,
-			onDeleteMessages,
 			hasSelection,
 			junkMailboxId,
 			mailboxId,
@@ -739,12 +750,13 @@ export const MessageList = ({
 	// focus to a sensible neighbor (the row after the first deleted one).
 	const handleConfirmDelete = useCallback(
 		(ids: string[]) => {
-			if (ids.length === 0) {
+			const deletedSet = new Set(ids);
+			const deleted = threads.filter((t) => deletedSet.has(t.messageId));
+			if (deleted.length === 0) {
 				setPendingDelete(null);
 				return;
 			}
 
-			const deletedSet = new Set(ids);
 			const firstDeletedIndex = threads.findIndex((t) =>
 				deletedSet.has(t.messageId),
 			);
@@ -766,7 +778,14 @@ export const MessageList = ({
 				}
 			}
 
-			onDeleteMessages?.(ids, deleteExpunges(deleteOutcome));
+			onDeleteMessages(
+				deleted.map(({ messageId, mailboxId, accountId }) => ({
+					id: messageId,
+					mailboxId,
+					accountId,
+				})),
+				deleteExpunges(deleteOutcome),
+			);
 			exitSelection();
 			focusBeforeConfirmRef.current = null;
 			setPendingDelete(null);
@@ -792,7 +811,7 @@ export const MessageList = ({
 			// signal enough. An erase the server has yet to accept is not announced.
 			if (!isDesktop && !deleteExpunges(deleteOutcome)) {
 				setCompletionBanner(
-					bulkActionCompletionText("delete", ids.length, deleteOutcome),
+					bulkActionCompletionText("delete", deleted.length, deleteOutcome),
 				);
 			}
 		},
@@ -844,21 +863,11 @@ export const MessageList = ({
 		startWizard("organize");
 	}, [escalatedSelection, startFromSearch, startWizard]);
 
-	// Swipe-to-delete single message
-	const handleSwipeDelete = useCallback(
-		(messageId: string) => {
-			onDeleteMessages?.([messageId]);
-		},
-		[onDeleteMessages],
-	);
-
-	// Swipe-to-toggle-read single message
-	const handleSwipeToggleRead = useCallback(
-		(messageId: string, currentIsRead: boolean) => {
-			toggleReadFor([messageId], !currentIsRead);
-		},
-		[toggleReadFor],
-	);
+	const swipesFor = useRowSwipes({
+		reach: "folder",
+		onDeleteMessages,
+		onMoveMessages,
+	});
 
 	// Mobile: a long press enters multi-select mode by starting a selection —
 	// the mode follows from the count, there is no flag to set.
@@ -1237,9 +1246,7 @@ export const MessageList = ({
 	const activeSelectionBar = (
 		<SelectionTopBar
 			title={listHeaderChrome.title || listTitle}
-			navSlot={listHeaderChrome.navSlot}
 			titleMeta={listHeaderChrome.titleMeta}
-			searchSlot={listHeaderChrome.searchSlot}
 			searchField={listHeaderChrome.searchField}
 			idleSlot={listHeaderChrome.makeFilterSlot}
 			count={selectionCount}
@@ -1296,7 +1303,7 @@ export const MessageList = ({
 				role="listbox"
 				aria-multiselectable
 				aria-label={listTitle}
-				className="flex-1 overflow-y-auto px-2"
+				className="flex-1 overflow-y-auto px-2 pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]"
 			>
 				{/* Virtualizer scaffolding — presentational so the listbox sees the
 				    rows as its options rather than these positioning wrappers. */}
@@ -1324,7 +1331,7 @@ export const MessageList = ({
 								)}
 								style={{ transform: `translateY(${virtualRow.start}px)` }}
 							>
-								<SwipeableMessageRow
+								<MessageListItem
 									thread={thread}
 									mailboxId={mailboxId}
 									junkMailboxIds={junkMailboxIds}
@@ -1338,8 +1345,7 @@ export const MessageList = ({
 									isMultiSelectMode={isMultiSelectMode}
 									onLongPress={handleLongPress}
 									isDesktop={isDesktop}
-									onDelete={handleSwipeDelete}
-									onToggleRead={handleSwipeToggleRead}
+									swipesFor={swipesFor}
 									density={density}
 								/>
 							</div>

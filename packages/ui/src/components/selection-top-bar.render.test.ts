@@ -47,14 +47,11 @@ describe("SelectionTopBar", () => {
 			createElement(SelectionTopBar, {
 				...handlers,
 				count: 1,
-				navSlot: createElement("button", { type: "button" }, "Menu"),
 				titleMeta: createElement("span", null, "12 unread"),
-				searchSlot: createElement("button", { type: "button" }, "Search"),
 			}),
 		);
 		assert.match(text(html), /1 message selected/);
 		assert.doesNotMatch(text(html), /12 unread/);
-		assert.doesNotMatch(text(html), /Search/);
 	});
 
 	it("carries the make-filter row while nothing is ticked, and drops it once something is", () => {
