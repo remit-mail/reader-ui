@@ -16,7 +16,7 @@ const named = (name: string, email: string): EnvelopeAddress => ({
 });
 
 const trusted: EnvelopeAddress = {
-	...named("Ada Lovelace", "ada@example.com"),
+	...named("Ada Fennimore", "ada@example.com"),
 	flags: { trusted: { value: true } },
 };
 
@@ -33,7 +33,7 @@ export const FewRecipients: Story = {
 	args: {
 		label: "To",
 		addresses: [
-			named("Grace Hopper", "grace@example.com"),
+			named("Grace Tollmere", "grace@example.com"),
 			named("Alan Turing", "alan@example.com"),
 		],
 	},
@@ -44,7 +44,7 @@ export const ManyRecipientsCollapsed: Story = {
 	args: {
 		label: "To",
 		addresses: [
-			named("Grace Hopper", "grace@example.com"),
+			named("Grace Tollmere", "grace@example.com"),
 			named("Alan Turing", "alan@example.com"),
 			named("Katherine Johnson", "katherine@example.com"),
 			named("Dorothy Vaughan", "dorothy@example.com"),
