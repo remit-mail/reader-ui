@@ -90,6 +90,7 @@ const openMail = async (t: TestContext, entry = "/mail/label/label-3") => {
 		inboxUnread: 1,
 		/** Whether the sidebar's second page fails. */
 		failing: false,
+		failingCount: false,
 		/** Whether the server refuses to mark mail as read. */
 		refusingFlags: false,
 		syncPhase: "complete" as RemitImapSyncPhase,
@@ -136,6 +137,8 @@ const openMail = async (t: TestContext, entry = "/mail/label/label-3") => {
 		if (path.endsWith("/sync/status")) return status(path.split("/")[2] ?? "");
 		if (path.endsWith("/sync"))
 			return { triggered: true, requestedAt: Date.now() };
+		if (server.failingCount && url.includes("results=false"))
+			return httpError(500);
 		if (path === "/threads" || path === "/threads/thread-1/messages")
 			return {
 				items: [message],
@@ -342,6 +345,28 @@ test("a refused mark-read asks for the unread count once and keeps the number", 
 	assert.match(dom.text(), /Couldn't mark as read/);
 	assert.equal(inboxCounts(), before + 1);
 	assert.equal(row("inbox"), "Unified inbox1");
+});
+
+test("Refresh asks again for an unread count that failed, also on a quiet round", async (t) => {
+	const { server, dom, loads, row, settle, round } = await openMail(t);
+	server.failingCount = true;
+	await round();
+	server.folders = server.folders.map((folder) => ({
+		...folder,
+		lastMessageSyncAt: 1,
+		unseenCount: 2,
+	}));
+	server.inboxUnread = 2;
+	await round();
+	assert.equal(row("inbox"), "Unified inbox1", "the refresh that failed");
+	const before = loads();
+
+	server.failingCount = false;
+	dom.click(dom.byLabel("Refresh all accounts"));
+	await settle();
+
+	assert.equal(row("inbox"), "Unified inbox2");
+	assert.equal(loads(), before, "the round was quiet");
 });
 
 test("a quiet round that stamps every folder asks for no sidebar", async (t) => {

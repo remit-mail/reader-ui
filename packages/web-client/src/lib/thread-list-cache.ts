@@ -92,8 +92,8 @@ export const EVERY_THREAD_LISTING: ReadonlyArray<readonly unknown[]> = [
 
 /**
  * The listings under a prefix. The unified inbox's unread count is cached under
- * the same operation, but it holds no rows and `invalidateSidebar` asks for it,
- * so refreshing it here as well would ask for it twice.
+ * the same operation, but it holds no rows and `invalidateInboxUnread` asks for
+ * it, so refreshing it here as well would ask for it twice.
  */
 const listingsUnder = (queryKey: readonly unknown[]): QueryFilters => {
 	const inboxUnread = { queryKey: inboxUnreadQueryKey() };

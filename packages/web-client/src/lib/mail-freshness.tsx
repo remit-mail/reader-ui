@@ -23,7 +23,11 @@ import { useStaleAccountSync } from "../hooks/useStaleAccountSync";
 import { isHotSyncWindowActive } from "./hot-sync-window";
 import { useMailContext } from "./mail-context";
 import type { ResultFolderIndex } from "./result-folder";
-import { invalidateSidebar, sidebarOptions } from "./sidebar";
+import {
+	invalidateInboxUnread,
+	invalidateSidebar,
+	sidebarOptions,
+} from "./sidebar";
 import { SYNC_ROUND_ERROR, SyncRoundTracker } from "./sync-round-tracker";
 import {
 	invalidateThreadListQueries,
@@ -374,6 +378,8 @@ export function MailFreshnessProvider({
 		if (anyFolderGrew)
 			void queryClient.invalidateQueries({ queryKey: OPEN_THREAD });
 		if (sidebarChanged) void invalidateSidebar(queryClient);
+		// Without rows nothing was compared, and the count is not one of them.
+		else if (!sidebar && anyFolderGrew) void invalidateInboxUnread(queryClient);
 		if (changed) setNewMail(next);
 	}, [accountIdsKey, readings, tracker]);
 

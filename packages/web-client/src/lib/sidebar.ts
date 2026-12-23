@@ -8,7 +8,11 @@ import type {
 	RemitImapSidebarLabelRow,
 } from "@remit/api-http-client/types.gen.ts";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
-import { collectionUnreadQuery, UNIFIED_INBOX } from "./collection-criteria";
+import {
+	type CollectionCriteria,
+	collectionUnreadQuery,
+	UNIFIED_INBOX,
+} from "./collection-criteria";
 import { listPages } from "./list-pages";
 
 /** Every label and every folder of every account, each with its unread count. */
@@ -51,11 +55,27 @@ export const sidebarOptions = () =>
 		staleTime: Infinity,
 	});
 
-/** Matches the unified inbox's unread count, with and without a filter on. */
-export const inboxUnreadQueryKey = () =>
+/**
+ * Matches the unified inbox's unread count under every filter, or only under
+ * those that carry `criteria`.
+ */
+export const inboxUnreadQueryKey = (criteria: CollectionCriteria = {}) =>
 	unifiedThreadOperationsListAllThreadsQueryKey({
-		query: collectionUnreadQuery(UNIFIED_INBOX),
+		query: collectionUnreadQuery(UNIFIED_INBOX, criteria),
 	});
+
+/**
+ * Ask for the unified inbox's unread count again. A first load is dropped too:
+ * invalidating alone would keep its answer, which can be from before the change.
+ */
+export const invalidateInboxUnread = async (
+	queryClient: QueryClient,
+	criteria?: CollectionCriteria,
+): Promise<void> => {
+	const inboxUnread = { queryKey: inboxUnreadQueryKey(criteria) };
+	await queryClient.cancelQueries(inboxUnread);
+	await queryClient.invalidateQueries(inboxUnread);
+};
 
 /**
  * Ask for the sidebar again, with the unified inbox's unread count, which is a
@@ -64,13 +84,8 @@ export const inboxUnreadQueryKey = () =>
 export const invalidateSidebar = async (
 	queryClient: QueryClient,
 ): Promise<void> => {
-	const inboxUnread = { queryKey: inboxUnreadQueryKey() };
 	await Promise.all([
 		queryClient.invalidateQueries({ queryKey: sidebarOptions().queryKey }),
-		// Invalidating does not restart a first load, which can hold the count from
-		// before the change.
-		queryClient
-			.cancelQueries(inboxUnread)
-			.then(() => queryClient.invalidateQueries(inboxUnread)),
+		invalidateInboxUnread(queryClient),
 	]);
 };

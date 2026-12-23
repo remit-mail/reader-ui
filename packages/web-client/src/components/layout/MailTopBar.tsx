@@ -23,6 +23,7 @@ import { useSearchScope } from "../../hooks/useSearchScope";
 import { openBugReport } from "../../lib/bug-report";
 import { useMailContext } from "../../lib/mail-context";
 import { useMailFreshness } from "../../lib/mail-freshness";
+import { invalidateInboxUnread } from "../../lib/sidebar";
 import {
 	invalidateThreadListQueries,
 	threadListCacheKeys,
@@ -75,11 +76,13 @@ export function MailTopBar({ accounts }: MailTopBarProps) {
 		// never reloaded: the sync landed, the button ticked, and the mail it
 		// fetched stayed off screen until something else invalidated the list.
 		// Every open account's folders, so whichever list is on screen reloads.
-		reload: () =>
+		reload: () => {
 			invalidateThreadListQueries(
 				queryClient,
 				threadListCacheKeys(resultFolderIndex.keys()),
-			),
+			);
+			void invalidateInboxUnread(queryClient);
+		},
 	});
 
 	const composeShortcut = shortcutHintForAction("compose");
