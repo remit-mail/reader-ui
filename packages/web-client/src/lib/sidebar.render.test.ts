@@ -10,6 +10,7 @@ import type {
 	RemitImapAccountSyncStatusResponse,
 	RemitImapSyncPhase,
 } from "@remit/api-http-client/types.gen.ts";
+import { hashKey } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, createElement } from "react";
 import { MARK_READ_DELAY_MS } from "../hooks/useMarkAsRead";
@@ -49,6 +50,11 @@ globalThis.__REMIT_CONFIG__ = {
 	updateMode: "managed",
 };
 const { createAppRouter } = await import("../router");
+
+/** The status read that `server.openStatus` keeps open. */
+const OPEN_STATUS = syncOperationsGetSyncStatusOptions({
+	path: { accountId: "acc-2" },
+});
 
 const openMail = async (
 	t: TestContext,
@@ -208,11 +214,11 @@ const openMail = async (
 				mock.timers.tick(1);
 			});
 			const open = queryClient.isFetching({
-				predicate: ({ state }) => state.fetchFailureCount === 0,
+				predicate: ({ state, queryHash }) =>
+					state.fetchFailureCount === 0 &&
+					!(server.openStatus && queryHash === hashKey(OPEN_STATUS.queryKey)),
 			});
-			const kept = server.openStatus ? 1 : 0;
-			idleTurns =
-				open <= kept && http.calls.length === sent ? idleTurns + 1 : 0;
+			idleTurns = open === 0 && http.calls.length === sent ? idleTurns + 1 : 0;
 		}
 	};
 	const advance = async (ms: number) => {
@@ -719,11 +725,7 @@ test("an open answer that fails lets the other account's new mail through", asyn
 
 test("an open answer that is cancelled lets the other account's new mail through", async (t) => {
 	const { queryClient, since, finish } = await openAnswer(t);
-	await finish(() =>
-		queryClient.cancelQueries(
-			syncOperationsGetSyncStatusOptions({ path: { accountId: "acc-2" } }),
-		),
-	);
+	await finish(() => queryClient.cancelQueries(OPEN_STATUS));
 	assert.deepEqual(since(), ONCE);
 });
 
@@ -736,6 +738,22 @@ test("removing the account of an open answer lets the other's new mail through",
 		),
 	);
 	assert.deepEqual(since(), ONCE);
+});
+
+test("an answer that hangs holds new mail back until the next poll at most", async (t) => {
+	const { server, answeredAt, since, mailIn, advance } = await openAnswer(t);
+	// The first account gives the same answer again.
+	server.requestedAt = answeredAt;
+	await advance(FRESHNESS_POLL_MS);
+	assert.deepEqual(since(), ONCE, "what the poll before reported");
+
+	mailIn("inbox-1");
+	await advance(FRESHNESS_POLL_MS);
+	assert.deepEqual(
+		since(),
+		{ lists: 2, threads: 2, sidebars: 2, counts: 2 },
+		"what a later poll reports",
+	);
 });
 
 test("leaving the mail view with an answer open still asks for the new mail", async (t) => {

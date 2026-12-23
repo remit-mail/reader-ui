@@ -239,7 +239,8 @@ interface MailFreshnessProviderProps {
  * query client retries a refresh that fails.
  *
  * Those refreshes wait until no status answer is open, so accounts that are read
- * together share one. An answer that fails or is given up ends the wait as well.
+ * together share one. An answer that fails or is given up ends the wait as well,
+ * and one that hangs holds the others back until their next poll at most.
  * After a Refresh press nothing waits, and leaving the mail view asks for what is
  * still held.
  *
@@ -283,7 +284,7 @@ export function MailFreshnessProvider({
 	const comparedRef = useRef(new Map<string, ComparedAnswer>());
 	const [newMail, setNewMail] = useState<ReadonlySet<string>>(new Set());
 
-	const { readings, answering } = useQueries({
+	const { readings, answeredAt, answering } = useQueries({
 		queries: accounts.map(({ accountId }) => ({
 			...syncOperationsGetSyncStatusOptions({ path: { accountId } }),
 			refetchInterval: () =>
@@ -292,9 +293,12 @@ export function MailFreshnessProvider({
 		})),
 		combine: (results) => ({
 			readings: results.map(({ data }) => data),
+			answeredAt: results.map(({ dataUpdatedAt }) => dataUpdatedAt),
 			answering: results.some(({ isFetching }) => isFetching),
 		}),
 	});
+	/** Each account's answer from before the wait, and its first one during it. */
+	const waitRef = useRef({ before: answeredAt, first: [] as number[] });
 	const heldRef = useRef(nothingHeld());
 	const refreshHeld = useCallback(() => {
 		const { arrivedIn, thread, sidebar } = heldRef.current;
@@ -423,10 +427,17 @@ export function MailFreshnessProvider({
 		if (changed) setNewMail(next);
 	}, [accountIdsKey, readings, tracker]);
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: readings trigger it, for an answer after a press while another is open.
 	useEffect(() => {
-		if (!answering || isHotSyncWindowActive()) refreshHeld();
-	}, [answering, readings, refreshHeld]);
+		const { before, first } = waitRef.current;
+		// A second answer from one account is a whole poll later than the open one.
+		const overdue = answeredAt.some((at, index) => {
+			if (at === before[index]) return false;
+			first[index] ??= at;
+			return at !== first[index];
+		});
+		if (!answering) waitRef.current = { before: answeredAt, first: [] };
+		if (!answering || overdue || isHotSyncWindowActive()) refreshHeld();
+	}, [answering, answeredAt, refreshHeld]);
 	useEffect(() => {
 		const unsubscribe = subscribeHotSyncWindow(refreshHeld);
 		return () => {
