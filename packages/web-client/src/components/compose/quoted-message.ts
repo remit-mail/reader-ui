@@ -206,11 +206,10 @@ export const outgoingBody = (
 	quoted: QuotedBlock | undefined,
 ): { textBody: string | undefined; htmlBody: string | undefined } => {
 	const text = quoted ? joinText(body.text, quoted.text) : body.text;
-	if (bodyMode === "plain")
-		return { textBody: text || undefined, htmlBody: "" };
+	if (bodyMode === "plain") return { textBody: text, htmlBody: "" };
 	const html = quoted ? `${body.html}${quoted.html}` : body.html;
 	return {
-		textBody: text || undefined,
+		textBody: text,
 		htmlBody: html ? wrapWithLanguage(html, language) : undefined,
 	};
 };

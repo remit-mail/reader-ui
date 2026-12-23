@@ -13,12 +13,16 @@ export type ImmediateSave =
 	| { outcome: "saved"; outboxMessageId: string }
 	| { outcome: "failed"; error: unknown };
 
+/**
+ * An update without a field leaves that field as the server has it, so a field
+ * that was emptied goes out as `[]` or `""`.
+ */
 export interface DraftData {
 	accountId: string;
 	toAddresses: string[];
-	ccAddresses?: string[];
-	bccAddresses?: string[];
-	subject?: string;
+	ccAddresses: string[];
+	bccAddresses: string[];
+	subject: string;
 	textBody?: string;
 	htmlBody?: string;
 	inReplyTo?: string;
