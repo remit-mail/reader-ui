@@ -18,7 +18,7 @@ import {
 	createRouter,
 	RouterContextProvider,
 } from "@tanstack/react-router";
-import { createElement, useState } from "react";
+import { act, createElement, useState } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { ComposeForm } from "./ComposeForm";
@@ -191,7 +191,9 @@ describe("a saved draft with emptied fields", () => {
 			"the formatted text is on screen",
 			10_000,
 		);
-		harness.click(harness.byLabel("Switch to plain text"));
+		const toPlainText = harness.query('button[title="Plain text"]');
+		assert.ok(toPlainText);
+		harness.click(toPlainText);
 		await send();
 
 		assert.equal(sent?.htmlBody, "");
@@ -221,7 +223,9 @@ describe("a saved draft with emptied fields", () => {
 		await emptyAllButTo();
 		remove("sender@example.com");
 
-		assert.equal(await closeRequestRef.current?.(), true);
+		await act(async () => {
+			assert.equal(await closeRequestRef.current?.(), true);
+		});
 		assert.deepEqual(contentOf(stored), EMPTIED);
 		assert.deepEqual(stored.toAddresses, []);
 	});
