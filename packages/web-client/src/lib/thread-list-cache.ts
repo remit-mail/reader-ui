@@ -5,7 +5,12 @@ import {
 	unifiedThreadOperationsListAllThreadsQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import type { QueryClient } from "@tanstack/react-query";
+import {
+	matchQuery,
+	type QueryClient,
+	type QueryFilters,
+} from "@tanstack/react-query";
+import { inboxUnreadQueryKey } from "./sidebar.js";
 import { patchThreadListCache, type ThreadListCache } from "./thread-cache.js";
 
 export interface SnapshotEntry<T> {
@@ -85,12 +90,24 @@ export const EVERY_THREAD_LISTING: ReadonlyArray<readonly unknown[]> = [
 	OPEN_THREAD,
 ];
 
+/**
+ * The listings under a prefix. The unified inbox's unread count is cached under
+ * the same operation, but it holds no rows and `invalidateSidebar` asks for it,
+ * so refreshing it here as well would ask for it twice.
+ */
+const listingsUnder = (queryKey: readonly unknown[]): QueryFilters => {
+	const inboxUnread = { queryKey: inboxUnreadQueryKey() };
+	return { queryKey, predicate: (query) => !matchQuery(inboxUnread, query) };
+};
+
 export const cancelThreadListQueries = (
 	queryClient: QueryClient,
 	prefixes: ReadonlyArray<readonly unknown[]>,
 ): Promise<unknown> =>
 	Promise.all(
-		prefixes.map((queryKey) => queryClient.cancelQueries({ queryKey })),
+		prefixes.map((queryKey) =>
+			queryClient.cancelQueries(listingsUnder(queryKey)),
+		),
 	);
 
 export const snapshotThreadListQueries = (
@@ -99,7 +116,7 @@ export const snapshotThreadListQueries = (
 ): ThreadListSnapshotEntry[] =>
 	prefixes
 		.flatMap((queryKey) =>
-			queryClient.getQueriesData<ThreadListCache>({ queryKey }),
+			queryClient.getQueriesData<ThreadListCache>(listingsUnder(queryKey)),
 		)
 		.filter(
 			(entry): entry is [readonly unknown[], ThreadListCache] =>
@@ -121,7 +138,7 @@ export const patchThreadListQueries = (
 ): void => {
 	const updater = (old: unknown) => patchThreadListCache(old, patchItems);
 	for (const queryKey of prefixes) {
-		queryClient.setQueriesData({ queryKey }, updater);
+		queryClient.setQueriesData(listingsUnder(queryKey), updater);
 	}
 };
 
@@ -139,6 +156,6 @@ export const invalidateThreadListQueries = (
 	prefixes: ReadonlyArray<readonly unknown[]>,
 ): void => {
 	for (const queryKey of prefixes) {
-		queryClient.invalidateQueries({ queryKey });
+		queryClient.invalidateQueries(listingsUnder(queryKey));
 	}
 };

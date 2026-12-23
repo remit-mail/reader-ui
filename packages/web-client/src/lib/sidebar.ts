@@ -51,6 +51,12 @@ export const sidebarOptions = () =>
 		staleTime: Infinity,
 	});
 
+/** Matches the unified inbox's unread count, with and without a filter on. */
+export const inboxUnreadQueryKey = () =>
+	unifiedThreadOperationsListAllThreadsQueryKey({
+		query: collectionUnreadQuery(UNIFIED_INBOX),
+	});
+
 /**
  * Ask for the sidebar again, with the unified inbox's unread count, which is a
  * request of its own. Once per change: a second call restarts the reads.
@@ -58,12 +64,13 @@ export const sidebarOptions = () =>
 export const invalidateSidebar = async (
 	queryClient: QueryClient,
 ): Promise<void> => {
+	const inboxUnread = { queryKey: inboxUnreadQueryKey() };
 	await Promise.all([
 		queryClient.invalidateQueries({ queryKey: sidebarOptions().queryKey }),
-		queryClient.invalidateQueries({
-			queryKey: unifiedThreadOperationsListAllThreadsQueryKey({
-				query: collectionUnreadQuery(UNIFIED_INBOX),
-			}),
-		}),
+		// Invalidating does not restart a first load, which can hold the count from
+		// before the change.
+		queryClient
+			.cancelQueries(inboxUnread)
+			.then(() => queryClient.invalidateQueries(inboxUnread)),
 	]);
 };
