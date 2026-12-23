@@ -5,6 +5,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HttpResponse, http } from "msw";
 import { expect, userEvent, waitFor, within } from "storybook/test";
+import { BulkRunProvider } from "../mail/BulkRunProvider";
+import { RoleAppointmentPromptProvider } from "../mail/RoleAppointmentPromptProvider";
 import { ErrorBannerProvider } from "../ui/ErrorBannerProvider";
 import { FilterEditorSurface } from "./FilterEditorSurface";
 
@@ -80,13 +82,17 @@ function Surface({ filter }: { filter: RemitImapFilterResponse }) {
 	return (
 		<QueryClientProvider client={seededClient()}>
 			<ErrorBannerProvider>
-				<FilterEditorSurface
-					accountId={ACCOUNT_ID}
-					filter={filter}
-					folders={FOLDERS}
-					labels={LABELS}
-					onClose={() => undefined}
-				/>
+				<RoleAppointmentPromptProvider>
+					<BulkRunProvider>
+						<FilterEditorSurface
+							accountId={ACCOUNT_ID}
+							filter={filter}
+							folders={FOLDERS}
+							labels={LABELS}
+							onClose={() => undefined}
+						/>
+					</BulkRunProvider>
+				</RoleAppointmentPromptProvider>
 			</ErrorBannerProvider>
 		</QueryClientProvider>
 	);

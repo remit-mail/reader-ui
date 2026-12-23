@@ -6,6 +6,7 @@ import {
 import type { RemitImapSpamReportBulkResult } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
+import { useBulkRun } from "../components/mail/BulkRunProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { ApiError } from "../lib/api";
@@ -116,6 +117,7 @@ export function useReportSpam({
 }: UseReportSpamOptions) {
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
+	const { startMailAction } = useBulkRun();
 
 	const listPrefixes = threadListCacheKeys([mailboxId]);
 	const threadMessagesPrefix = threadId
@@ -202,31 +204,34 @@ export function useReportSpam({
 	const reportSpam = useCallback(
 		(messageIds: string[]) => {
 			if (messageIds.length === 0) return;
+			startMailAction();
 			void runChunkedMutation(messageIds, (chunk) =>
 				report.mutateAsync({ body: { messageIds: chunk } }),
 			).then(() => invalidateSidebar(queryClient));
 		},
-		[report.mutateAsync, queryClient],
+		[report.mutateAsync, queryClient, startMailAction],
 	);
 
 	const notSpam = useCallback(
 		(messageIds: string[]) => {
 			if (messageIds.length === 0) return;
+			startMailAction();
 			void runChunkedMutation(messageIds, (chunk) =>
 				restore.mutateAsync({ body: { messageIds: chunk } }),
 			).then(() => invalidateSidebar(queryClient));
 		},
-		[restore.mutateAsync, queryClient],
+		[restore.mutateAsync, queryClient, startMailAction],
 	);
 
 	const moveOutOfSpam = useCallback(
 		(messageIds: string[]) => {
 			if (messageIds.length === 0) return;
+			startMailAction();
 			void runChunkedMutation(messageIds, (chunk) =>
 				moveOut.mutateAsync({ body: { messageIds: chunk } }),
 			).then(() => invalidateSidebar(queryClient));
 		},
-		[moveOut.mutateAsync, queryClient],
+		[moveOut.mutateAsync, queryClient, startMailAction],
 	);
 
 	return {

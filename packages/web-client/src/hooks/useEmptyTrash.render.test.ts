@@ -12,6 +12,7 @@ import { afterEach, describe, it } from "node:test";
 import { configOperationsGetConfigQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement } from "react";
+import { BulkRunProvider } from "../components/mail/BulkRunProvider";
 import { RoleAppointmentPromptProvider } from "../components/mail/RoleAppointmentPromptProvider";
 import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
@@ -96,7 +97,11 @@ const tree = (accountId: string, mailboxId: string) =>
 			createElement(
 				RoleAppointmentPromptProvider,
 				null,
-				createElement(Probe, { accountId, mailboxId }),
+				createElement(
+					BulkRunProvider,
+					null,
+					createElement(Probe, { accountId, mailboxId }),
+				),
 			),
 		),
 	);
