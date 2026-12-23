@@ -33,6 +33,8 @@ export interface CalendarDataRequest {
 	date: string;
 	/** The calendars the address has ticked; empty means every one of them. */
 	calendarIds: readonly string[];
+	/** The calendar's own screen: it asks again by itself while it is open. */
+	staysCurrent?: boolean;
 }
 
 export interface CalendarData {
@@ -62,6 +64,7 @@ export function useCalendarData({
 	view,
 	date,
 	calendarIds,
+	staysCurrent = false,
 }: CalendarDataRequest): CalendarData {
 	const {
 		calendars,
@@ -79,11 +82,13 @@ export function useCalendarData({
 		...window,
 		calendarIds: narrowed,
 		enabled: resolved && !listed,
+		staysCurrent,
 	});
 	const weeks = useCalendarEventWeeks(
 		listed ? agendaWindows(date) : [],
 		narrowed,
 		resolved,
+		staysCurrent,
 	);
 	const events = listed ? weeks : single;
 	usePrefetchAdjacentWindows(view, date, narrowed, resolved && !listed);

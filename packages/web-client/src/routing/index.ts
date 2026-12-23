@@ -9,6 +9,7 @@ export {
 	type CalendarNavigation,
 	type OpenCalendarEvent,
 	useBackCloses,
+	useBackClosesPanel,
 	useCalendarAddress,
 	useCalendarNavigation,
 	useChangeSuggestionOnCalendar,

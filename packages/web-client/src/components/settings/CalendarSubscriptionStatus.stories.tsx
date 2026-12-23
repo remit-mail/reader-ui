@@ -37,7 +37,7 @@ export default meta;
 
 type Story = StoryObj<typeof CalendarSubscriptionStatus>;
 
-/** Refreshing on schedule. Only the host is named. */
+/** Only the host of its address is named. */
 export const Live: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
