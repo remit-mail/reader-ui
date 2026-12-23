@@ -41,6 +41,10 @@ export const WithFooter: Story = { args: { footer } };
 /** A page can hold no match while a later one does. */
 export const NothingOnThisPage: Story = { args: { sections: [], footer } };
 
+export const NothingUnderAFilter: Story = {
+	args: { sections: [], onClearFilter: () => undefined },
+};
+
 export const Loading: Story = { args: { loading: true } };
 
 /** A failed refresh hides the matches it still has, as the list does. */

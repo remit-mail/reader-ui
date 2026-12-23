@@ -56,6 +56,7 @@ function ControlledShell({
 	initialExpanded = true,
 	hideChrome = false,
 	underAHeader = false,
+	searching = false,
 }: {
 	initialCategory?: string;
 	initialFilters?: Set<string>;
@@ -63,6 +64,7 @@ function ControlledShell({
 	hideChrome?: boolean;
 	/** The list has a header, which holds the filter's button. */
 	underAHeader?: boolean;
+	searching?: boolean;
 }) {
 	const [category, setCategory] = useState(initialCategory);
 	const [activeFilters, setActiveFilters] =
@@ -90,7 +92,7 @@ function ControlledShell({
 	const sheet = (
 		<FilterSheet
 			{...filter}
-			hideChrome={hideChrome}
+			hideChrome={hideChrome || searching}
 			expanded={expanded}
 			onExpandedChange={setExpanded}
 		>
@@ -101,7 +103,7 @@ function ControlledShell({
 	return (
 		<div className="h-[600px] w-[390px] max-w-full">
 			{underAHeader ? (
-				<FilterPanelProvider filter={filter}>
+				<FilterPanelProvider filter={filter} searching={searching}>
 					<header>
 						<div className="flex h-10 items-center gap-1 px-3">
 							<h1 className="min-w-0 flex-1 truncate px-1 text-sm font-label">
@@ -150,14 +152,25 @@ export const CollapsedEmpty: Story = {
 };
 
 /**
- * The same shell with the filter row dropped, which is what a live search does:
- * a query narrows the same list by the same intent, so the two never share the
- * row. The children stay exactly where they were — swapping their parent for a
+ * The same shell with the filter row dropped, which is what a live search does
+ * while no filter is on. The children stay exactly where they were — swapping their parent for a
  * plain container instead would remount everything under it, including a search
  * field being typed into.
  */
 export const ChromeHidden: Story = {
 	render: () => <ControlledShell hideChrome />,
+};
+
+/** A search takes the caret away, so the header names the filter limiting it. */
+export const SearchingWithAFilterOn: Story = {
+	render: () => (
+		<ControlledShell
+			underAHeader
+			searching
+			initialCategory="personal"
+			initialFilters={new Set(["unread", "attachment"])}
+		/>
+	),
 };
 
 const phone = { viewport: { value: "mobile" } };
