@@ -184,7 +184,7 @@ export function EventSuggestionCard({
 					variant="link"
 					size="xs"
 					onClick={onOpenThread}
-					className="w-full min-w-0 justify-start px-0 text-link"
+					className="h-auto w-full min-w-0 justify-start gap-1.5 border-0 px-0 text-link"
 				>
 					<Mail className="size-3 shrink-0" />
 					<span className="truncate">{mailLine(suggestion)}</span>

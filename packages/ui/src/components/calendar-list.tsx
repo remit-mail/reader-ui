@@ -109,7 +109,7 @@ export function CalendarList({
 									variant="ghost"
 									size="xs"
 									onClick={() => onToggleAccount(group.accountId, !allOn)}
-									className={cn("text-faint", touch && "h-11")}
+									className={cn("-my-1 -mr-2 text-faint", touch && "h-11")}
 								>
 									{allOn ? "None" : "All"}
 								</Button>
