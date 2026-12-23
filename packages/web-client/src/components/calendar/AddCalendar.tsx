@@ -59,7 +59,7 @@ export function AddCalendarButton({ isPhone }: { isPhone: boolean }) {
 			variant="ghost"
 			className={cn(
 				"h-11 min-w-11",
-				isPhone && !iconOnly && "basis-full justify-start",
+				isPhone && (iconOnly ? "-my-2" : "basis-full justify-start"),
 			)}
 			aria-label={iconOnly ? label : undefined}
 			onClick={open}
@@ -98,7 +98,7 @@ function AddCalendarForm() {
 			error={subscribeError}
 			onSubscribe={(request) =>
 				subscribe(request, (calendarId) => {
-					// A calendar that some were ticked off in still shows the new one.
+					// Where only some calendars are ticked, the new one joins them.
 					if (calendarIds.length > 0)
 						setCalendarIds([
 							...selectCalendarIds(calendars, calendarIds),

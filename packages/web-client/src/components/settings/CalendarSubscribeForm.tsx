@@ -45,7 +45,7 @@ function failureText(t: TFunction, error: unknown): string {
 		return t("subscribeCalendar.failedRead", {
 			defaultValue:
 				"Copy the address again and check that it is the secret one: Google's public address only works for a calendar that everyone can see. If it still fails, try again later. The server said: {{reason}}.",
-			reason: error.message,
+			reason: error.message.replace(/^the calendar was not created: /, ""),
 		});
 	return t(
 		"subscribeCalendar.failedOther",

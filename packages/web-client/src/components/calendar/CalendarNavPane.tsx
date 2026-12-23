@@ -10,6 +10,7 @@ import {
 } from "@remit/ui";
 import { type ComponentProps, useState } from "react";
 import { selectCalendarIds, useCalendars } from "../../hooks/calendar";
+import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { isoDate } from "../../lib/calendar-route";
 import { useCalendarAddress, useCalendarNavigation } from "../../routing";
 import { AddCalendarItem } from "./AddCalendar";
@@ -37,6 +38,7 @@ const DayButton = ({
 /** The mini month and My calendars, bound to the address. */
 export function CalendarNavPane() {
 	const collapsed = useSidebarCollapsed();
+	const isDesktop = useIsDesktop();
 	const { view, date, calendarIds } = useCalendarAddress();
 	const { goToDate, setCalendarIds } = useCalendarNavigation();
 	const { calendars, error, retry } = useCalendars();
@@ -101,6 +103,7 @@ export function CalendarNavPane() {
 						<CalendarList
 							calendars={calendars}
 							visible={visible}
+							touch={!isDesktop}
 							onToggle={toggle}
 							onToggleAccount={(accountId, nextVisible) => {
 								const inAccount = new Set(
