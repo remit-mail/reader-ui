@@ -35,11 +35,26 @@ export const normalizeListId = (value: string): string => {
 	return (bracketed ? bracketed[1] : trimmed).trim().toLowerCase();
 };
 
-/** Canonicalize a clause value for its field before it becomes a chip. */
+/** The bare host of a domain, an address or a link, as the backend's `fromDomainHost`. */
+const normalizeDomain = (value: string): string =>
+	value
+		.trim()
+		.toLowerCase()
+		.replace(/^[a-z][a-z0-9+.-]*:\/\//, "")
+		.replace(/\/.*$/s, "")
+		.replace(/^.*@/s, "")
+		.replace(/^\.+|\.+$/g, "");
+
+/** The form the server keeps a clause's value in. */
 export const normalizeClauseValue = (
 	field: ClauseField,
 	value: string,
-): string => (field === "ListId" ? normalizeListId(value) : value.trim());
+): string => {
+	if (field === "ListId") return normalizeListId(value);
+	if (field === "FromDomain") return normalizeDomain(value);
+	if (field === "HasWords") return value.trim().replace(/\s+/g, " ");
+	return value.trim();
+};
 
 const toApiOperator = (operator: MatchOperator): "And" | "Or" =>
 	operator === "all" ? "And" : "Or";

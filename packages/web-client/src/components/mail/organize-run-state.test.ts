@@ -158,6 +158,18 @@ describe("savedRuleRun", () => {
 			);
 	});
 
+	it("says that a direct run may not have worked while the job goes on", () => {
+		const direct = { ...run("runStopped", 2, 0, 2), unconfirmed: true };
+		for (const job of [
+			run("backApplyRunning", 5, 2),
+			run("statusUnknown", 5, 2),
+		])
+			assert.deepEqual(savedRuleRun<typeof direct | typeof job>(job, direct), {
+				...job,
+				tickedUnconfirmed: true,
+			});
+	});
+
 	it("reports the one that fell short, and both as one", () => {
 		const complete = run("backApplyComplete", 5, 5);
 		const stopped = run("runStopped", 2, 1, 1);

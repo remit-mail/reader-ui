@@ -246,6 +246,12 @@ describe("isSameRule", () => {
 			{ matchOperator: "Or" },
 			{ actionMailboxId: "archive" },
 			{ literalClauses: saved.literalClauses.slice(1) },
+			{
+				literalClauses: [
+					{ field: "FromDomain", value: "ample.com" },
+					saved.literalClauses[1],
+				],
+			},
 			{ literalClauses: [...saved.literalClauses].reverse() },
 		] as Partial<RemitImapFilterResponse>[])
 			assert.equal(

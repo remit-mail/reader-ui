@@ -10,6 +10,10 @@ interface RunReading {
 	remaining?: number;
 	/** Why the run never started, when sending it again cannot get past it. */
 	failureReason?: string;
+	/** The call that failed may have worked. */
+	unconfirmed?: boolean;
+	/** The same, for the direct run beside a job that is still going. */
+	tickedUnconfirmed?: boolean;
 }
 
 const isUnderway = ({ state }: RunReading): boolean =>
@@ -20,8 +24,9 @@ const isUnderway = ({ state }: RunReading): boolean =>
  * folders through a direct run. The screen waits for both. A direct run that broke
  * off is counted together with the job, because the rule is saved either way, and
  * the retry repeats what each of them left. A direct run that was refused has no
- * retry, so it only adds its reason to how the job goes. It says so at once,
- * because the wizard can be closed while the job runs.
+ * retry, so it only adds its reason to how the job goes. That, and a direct run
+ * that may not have worked, is said at once, because the wizard can be closed
+ * while the job runs.
  */
 export const savedRuleRun = <T extends RunReading>(
 	job: T,
@@ -30,9 +35,10 @@ export const savedRuleRun = <T extends RunReading>(
 	if (!direct) return job;
 	if (direct.failureReason !== undefined)
 		return { ...job, failureReason: direct.failureReason };
-	if (isUnderway(job)) return job;
+	const going = direct.unconfirmed ? { ...job, tickedUnconfirmed: true } : job;
+	if (isUnderway(job)) return going;
 	if (isUnderway(direct)) return direct;
-	if (job.state === "statusUnknown") return job;
+	if (job.state === "statusUnknown") return going;
 	if (direct.state === "backApplyComplete")
 		return job.state === "backApplyComplete" && !job.remaining ? direct : job;
 	return {

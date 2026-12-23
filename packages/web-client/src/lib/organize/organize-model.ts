@@ -13,6 +13,7 @@ import type {
 	RuleScope,
 } from "@remit/ui";
 import { pickedDateToExpiresAt } from "./filter-status";
+import { normalizeClauseValue } from "./rule-model";
 
 /**
  * The four commit scopes the smart-organize sentence offers (RFC 034 recap):
@@ -173,19 +174,6 @@ export const buildWizardDraft = ({
 		ruleScope === "until" ? pickedDateToExpiresAt(until ?? "") : undefined,
 });
 
-const words = (value: string): string => value.trim().split(/\s+/).join(" ");
-
-/** The server keeps a domain as its bare host, and words with one space between. */
-const isSameClause = (
-	saved: RemitImapFilterClause,
-	sent: RemitImapFilterClause,
-): boolean => {
-	if (saved.field !== sent.field) return false;
-	if (sent.field === "FromDomain")
-		return sent.value.toLowerCase().includes(saved.value);
-	return words(saved.value) === words(sent.value);
-};
-
 /** Whether a rule on the server is the one this create asked for. */
 export const isSameRule = (
 	saved: RemitImapFilterResponse,
@@ -200,8 +188,10 @@ export const isSameRule = (
 	saved.actionLabelId === sent.actionLabelId &&
 	saved.actionMailboxId === sent.actionMailboxId &&
 	saved.literalClauses.length === sent.literalClauses?.length &&
-	sent.literalClauses.every((clause, index) =>
-		isSameClause(saved.literalClauses[index], clause),
+	sent.literalClauses.every(
+		({ field, value }, index) =>
+			saved.literalClauses[index].field === field &&
+			saved.literalClauses[index].value === value,
 	);
 
 /**
@@ -223,7 +213,10 @@ export const buildCreateFilterInput = (
 			? { expiresAt: draft.expiresAt }
 			: {}),
 		matchOperator: draft.matchOperator,
-		literalClauses: draft.literalClauses,
+		literalClauses: draft.literalClauses.map(({ field, value }) => ({
+			field,
+			value: normalizeClauseValue(field, value),
+		})),
 		actionLabelId: draft.labelId ?? NO_ACTION,
 		actionMailboxId: draft.moveMailboxId ?? NO_ACTION,
 	};

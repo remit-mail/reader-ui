@@ -192,6 +192,20 @@ it("says the rule is saved when the mail outside the inbox could not be moved", 
 	);
 });
 
+it("says at once that a move outside the inbox may have failed, while the job runs", async () => {
+	const { mounted } = await saveRule(
+		() => ({ state: "Running" }),
+		() => httpError(500, "The mail server is busy."),
+	);
+	await mounted.waitFor(() =>
+		mounted
+			.text()
+			.includes("isn't sure about the mail you ticked in other folders"),
+	);
+	assert.match(mounted.text(), /Moving the mail already in your mailbox/);
+	assert.doesNotMatch(mounted.text(), /Retry|Try again/);
+});
+
 it("goes on where a pass ended, and closes once nothing is left", async () => {
 	const { mounted, requests, press, finished } = await saveRule(
 		({ method, path }) =>

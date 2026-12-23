@@ -58,6 +58,8 @@ interface WizardEntry {
 	runFailureReason?: string;
 	/** The call that failed may have worked. */
 	runUnconfirmed?: boolean;
+	/** The same, for ticked mail in other folders while the rule's pass goes on. */
+	runTickedUnconfirmed?: boolean;
 	failedBeyondNamed?: number;
 	/** Messages a finished delete was refused for. */
 	leftAlone?: number;
@@ -398,6 +400,7 @@ function WizardDriver({
 					entry.failedBeyondNamed ?? entry.leftAlone ?? failures.length,
 				failureReason: entry.runFailureReason,
 				unconfirmed: entry.runUnconfirmed,
+				tickedUnconfirmed: entry.runTickedUnconfirmed,
 				remaining: entry.remaining,
 				onRetry: () =>
 					setRunState(
@@ -1105,6 +1108,48 @@ export const RunDeleteUnconfirmed: Story = {
 				scope: "once",
 				runState: "commitFailed",
 				runUnconfirmed: true,
+			}}
+		/>
+	),
+};
+
+export const RunDeleteAgainFindsNothing: Story = {
+	name: "Run — mail is gone on the second try",
+	play: shows(
+		["This mail is no longer there", /first try may have deleted it already/],
+		[/Deleted 0/, /left the rest alone/],
+	),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "delete",
+				startAt: "run",
+				scope: "once",
+				runState: "backApplyComplete",
+				runUnconfirmed: true,
+				leftAlone: 3,
+			}}
+		/>
+	),
+};
+
+/** The rule's pass goes on. The move of the ticked mail outside the inbox got no answer. */
+export const RunRulePassGoesOnMoveUnconfirmed: Story = {
+	name: "Run — rule's pass goes on, move not confirmed",
+	play: shows([
+		"Rule saved. Moving the mail already in your mailbox…",
+		/^Remit isn't sure about the mail you ticked in other folders\./,
+	]),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "backApplyRunning",
+				runTickedUnconfirmed: true,
 			}}
 		/>
 	),

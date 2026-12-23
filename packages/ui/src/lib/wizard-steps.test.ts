@@ -729,6 +729,21 @@ describe("runCopy", () => {
 		}
 	});
 
+	it("doesn't call mail left alone that a first try may have erased", () => {
+		const again = (applied: number) =>
+			runCopy({
+				state: "backApplyComplete",
+				verb: "delete",
+				matched: 2,
+				applied,
+				failed: 2 - applied,
+				unconfirmed: true,
+			});
+		assert.equal(again(0).title, "This mail is no longer there");
+		assert.match(again(1).detail, /^1 of 2 deleted\. The rest is no longer/);
+		assert.equal(again(0).retryLabel, undefined);
+	});
+
 	it("says that a retry also goes on with the rest", () => {
 		const { retryLabel } = runCopy({
 			state: "backApplyFailed",

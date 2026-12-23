@@ -826,6 +826,8 @@ export interface RunStepProps {
 	failureReason?: string;
 	/** The call that failed may have worked, so the screen says that it isn't sure. */
 	unconfirmed?: boolean;
+	/** The same, for ticked mail in other folders while a saved rule's pass goes on. */
+	tickedUnconfirmed?: boolean;
 	/** How many messages past this pass may still match. */
 	remaining?: number;
 	onRetry: () => void;
@@ -848,6 +850,7 @@ const runOutcomeOf = (props: RunStepProps): RunOutcome => ({
 	failed: props.failedCount ?? props.failures.length,
 	failureReason: props.failureReason,
 	unconfirmed: props.unconfirmed,
+	tickedUnconfirmed: props.tickedUnconfirmed,
 	remaining: props.remaining,
 });
 

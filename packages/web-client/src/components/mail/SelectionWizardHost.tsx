@@ -250,6 +250,8 @@ interface RunSnapshot {
 	failureReason?: string;
 	/** The call that failed may have worked. */
 	unconfirmed?: boolean;
+	/** The same, for ticked mail in other folders while the rule's pass goes on. */
+	tickedUnconfirmed?: boolean;
 }
 
 const NOT_STARTED: RunSnapshot = {
@@ -623,6 +625,7 @@ function SelectionWizardSession({
 		setClauseEdit((edit) => {
 			if (!edit) return undefined;
 			const value = normalizeClauseValue(edit.draft.field, edit.draft.value);
+			if (value === "") return edit;
 			const next = { ...edit.draft, value };
 			setDraft((held) => ({
 				...held,
@@ -927,7 +930,14 @@ function SelectionWizardSession({
 				.map((id) => rowsById.get(id))
 				.filter((message): message is WizardMessage => message !== undefined),
 			failureReason: report.failureReason,
-			unconfirmed: report.unconfirmed,
+			// An erase that is tried again finds no mail where the first one worked.
+			unconfirmed:
+				report.unconfirmed ||
+				(report.state === "backApplyComplete" &&
+					bulkRun.sent.some(
+						(target) =>
+							typeof target !== "string" && target.isRetry && target.permanent,
+					)),
 		};
 	}, [bulkRun, runProgress, rowsById, ruleSaved]);
 
@@ -1178,6 +1188,7 @@ function SelectionWizardSession({
 					failures: run.failures,
 					failureReason: run.failureReason,
 					unconfirmed: run.unconfirmed,
+					tickedUnconfirmed: run.tickedUnconfirmed,
 					remaining: run.remaining,
 					onRetry: retry,
 					onDismiss: dismiss,

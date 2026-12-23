@@ -449,6 +449,8 @@ export interface RunOutcome {
 	failureReason?: string;
 	/** The call that failed may have worked: no answer came, or an error halfway. */
 	unconfirmed?: boolean;
+	/** The same, for ticked mail in other folders while a saved rule's pass goes on. */
+	tickedUnconfirmed?: boolean;
 	/**
 	 * How many messages past this pass may still match. The mail server takes a
 	 * match in passes, and counts what is left before the rule reads it, so fewer
@@ -497,6 +499,7 @@ export const runCopy = ({
 	failed,
 	failureReason,
 	unconfirmed,
+	tickedUnconfirmed,
 	remaining = 0,
 }: RunOutcome): RunCopy => {
 	const { label, present, past } = verbCopy(verb);
@@ -531,8 +534,9 @@ export const runCopy = ({
 			state === "statusUnknown" ||
 			state === "runStopped",
 		failureListLabel: `Not ${done}`,
-		leftAlone:
-			failureReason === undefined
+		leftAlone: tickedUnconfirmed
+			? "Remit isn't sure about the mail you ticked in other folders. The server didn't confirm its move, so some of it may not have moved. You can try again here when this is done."
+			: failureReason === undefined
 				? undefined
 				: `The mail you ticked in other folders was left alone. ${failureReason} Then tick that mail again to move it.`,
 	};
@@ -570,6 +574,17 @@ export const runCopy = ({
 			tone: "warning",
 			dismissLabel: "Close",
 			retryLabel: "Check again",
+		};
+	}
+	// A second try to erase mail that the first one may have erased.
+	if (state === "backApplyComplete" && unconfirmed) {
+		return {
+			...shared,
+			title:
+				applied > 0 ? `${past} ${applied}` : "This mail is no longer there",
+			detail: `${applied > 0 ? `${applied} of ${matched} ${done}. The rest is no longer there. ` : ""}The first try may have ${done} it already. If it was moved, Remit left it alone.`,
+			tone: "warning",
+			dismissLabel: "Done",
 		};
 	}
 	// A run that covered everything closes the wizard. This one left mail behind:
