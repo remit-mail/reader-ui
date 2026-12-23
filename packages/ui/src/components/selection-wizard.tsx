@@ -395,6 +395,8 @@ export interface PropertiesStepProps {
 	clauseFields?: ClauseField[];
 	/** Values worth offering for the field being edited — never a constraint. */
 	clauseSuggestions?: readonly Suggestion[];
+	/** The suggestions for what is typed are still on their way. */
+	clauseSuggestionsPending?: boolean;
 	/** What converting a search left behind, when a query is what opened this. */
 	conversionNotice?: SearchConversionNotice;
 	sample: SelectionSampleProps;
@@ -418,6 +420,7 @@ export function PropertiesStepBody({
 	onCancelClause,
 	clauseFields,
 	clauseSuggestions,
+	clauseSuggestionsPending,
 	conversionNotice,
 	sample,
 }: PropertiesStepProps) {
@@ -454,6 +457,7 @@ export function PropertiesStepBody({
 					mode={clauseEdit.mode}
 					fields={clauseFields}
 					suggestions={clauseSuggestions}
+					suggestionsPending={clauseSuggestionsPending}
 					onChangeField={(field) =>
 						onChangeDraft({ ...clauseEdit.draft, field })
 					}
@@ -847,13 +851,7 @@ const runIcon = (tone: RunCopy["tone"]): ReactNode => {
 	}
 	if (tone === "warning")
 		return <TriangleAlert className="size-10 text-warning" />;
-	if (tone === "danger")
-		return <TriangleAlert className="size-10 text-destructive" />;
-	return (
-		<span className="flex size-12 items-center justify-center rounded-full tint [--c:var(--fabric-primary)]">
-			<Check className="size-6" />
-		</span>
-	);
+	return <TriangleAlert className="size-10 text-destructive" />;
 };
 
 export function RunStepBody(props: RunStepProps) {

@@ -77,10 +77,6 @@ describe("the screen for an import that stopped", () => {
 			!harness.text().includes("part-way"),
 			"a screen that says nothing landed cannot also say the import got part of the way",
 		);
-		assert.ok(
-			!harness.text().includes("Retry the rest"),
-			'"the rest" claims the file has a part already here',
-		);
 		assert.equal(ticked(harness), 0, "no section may carry a tick");
 	});
 
@@ -89,7 +85,7 @@ describe("the screen for an import that stopped", () => {
 
 		assert.equal(heading(harness), "The import stopped part-way");
 		assert.equal(subtitle(harness), "2 of 5 sections landed.");
-		assert.equal(primaryAction(harness), "Retry the rest");
+		assert.equal(primaryAction(harness), "Try the import again");
 		assert.equal(ticked(harness), 2, "the landed sections keep their ticks");
 	});
 });

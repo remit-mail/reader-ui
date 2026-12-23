@@ -1,7 +1,9 @@
 import { matchDoorLabel } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { applyRequestHandlers } from "msw-storybook-addon";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
+import { heldAddressSearch } from "@/mocks/story-frame/address-search";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
 import { mailboxIdFor, mailWorld, WORK } from "@/mocks/story-frame/mail-world";
 import { longPress } from "@/mocks/story-frame/touch";
@@ -74,6 +76,43 @@ export const OrganizePropertiesDoor: Story = {
 	},
 };
 
+const senders = heldAddressSearch(mailWorld());
+
+/**
+ * An arrow and Enter before the known senders are there leave the form open. The
+ * pick then fills the value, and the next Enter saves the clause.
+ */
+export const OrganizeSendersStillLoading: Story = {
+	tags: ["!dev"],
+	parameters: { msw: { handlers: senders.handlers } },
+	beforeEach: senders.hold,
+	play: async () => {
+		await openWizard(2, "Organize selected messages");
+		await userEvent.click(
+			await page().findByText(matchDoorLabel("properties", 2)),
+		);
+		await cont();
+		await userEvent.click(
+			await page().findByRole("button", { name: "Add clause" }),
+		);
+		const input = page().getByRole("combobox", { name: "Clause value" });
+		await userEvent.type(input, "grace{ArrowDown}{Enter}");
+		await expect(input).toBeVisible();
+		await expect(input).toHaveValue("grace");
+
+		senders.answer();
+		// A click, because the list may open on its first option for the early arrow.
+		await userEvent.click(
+			await page().findByRole("option", { name: /Grace Hopper/ }),
+		);
+		await expect(input).toHaveValue("grace@example.org");
+
+		await userEvent.keyboard("{Enter}");
+		await expect(input).not.toBeInTheDocument();
+		await expect(page().getByText("grace@example.org")).toBeVisible();
+	},
+};
+
 export const JumpBackTwoSteps: Story = {
 	tags: ["!dev"],
 	play: async () => {
@@ -95,15 +134,16 @@ export const JumpBackTwoSteps: Story = {
 	},
 };
 
-export const DeleteWithUndo: Story = {
+/** The wizard closes itself once the mail is gone, and says nothing. */
+export const Delete: Story = {
+	beforeEach: () =>
+		applyRequestHandlers(mailHandlers(mailWorld(), { remembersMoves: true })),
 	play: async () => {
 		await openWizard(2, "Move selected messages to Trash");
 		await page().findByRole("heading", { name: "Apply to" });
 		await userEvent.click(page().getByRole("button", { name: "Delete" }));
-		await expect(
-			await page().findByRole("button", { name: "Undo" }),
-		).toBeVisible();
-		await expect(page().queryByRole("heading", { name: "Review" })).toBeNull();
+		await waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
+		await waitFor(() => expect(page().queryByText("Q3 planning")).toBeNull());
 	},
 };
 

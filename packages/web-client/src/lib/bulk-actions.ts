@@ -54,10 +54,8 @@ export type EscalatedAction =
 	| {
 			kind: "move";
 			destinationMailboxId: string;
-			/** The folder the mail has to be in still. The server leaves the rest alone. */
-			expectedMailboxId?: string;
 	  }
-	| { kind: "markRead"; isRead?: boolean };
+	| { kind: "markRead" };
 
 /**
  * The mailboxes whose cached listings a bulk run affects: the mailbox it ran
@@ -243,8 +241,6 @@ export const runChunkedAction = async (
 	applyBatch: ApplyBatch,
 	onProgress: (progress: BulkActionProgress) => void,
 	signal: AbortSignal,
-	/** Ends the run at the next boundary, without aborting the call on the wire. */
-	isOvertaken: () => boolean = () => false,
 ): Promise<BulkActionOutcome> => {
 	const chunks = chunkTargets(targets);
 	const total = targets.length;
@@ -253,7 +249,7 @@ export const runChunkedAction = async (
 	const failedIds: string[] = [];
 
 	for (let i = 0; i < chunks.length; i++) {
-		if (signal.aborted || isOvertaken()) {
+		if (signal.aborted) {
 			failedIds.push(...chunks.slice(i).flat());
 			return { done, failedIds, refused, cancelled: true };
 		}
@@ -433,6 +429,5 @@ export interface BulkRunOutcome {
  * going is answered with what is going rather than with a run that replaces it.
  */
 export type BulkRunStart =
-	/** `mailAction` is the run's place among the actions on mail, for its undo. */
-	| { kind: "ran"; outcome: BulkRunOutcome; mailAction: symbol }
+	| { kind: "ran"; outcome: BulkRunOutcome }
 	| { kind: "refused"; reason: string };

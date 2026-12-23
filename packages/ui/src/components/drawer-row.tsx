@@ -2,6 +2,15 @@ import type { ReactNode } from "react";
 import { cn } from "../lib/cn.js";
 import type { NavLinkComponent } from "./app-shell-types.js";
 
+/** A choice among several in a phone drawer: 36px to see and, with a gap of 8px, 44px to hit. */
+export const drawerChipClass = (current: boolean) =>
+	cn(
+		"relative inline-flex h-9 max-w-full items-center gap-2 rounded-full px-3 text-sm outline-none after:absolute after:-inset-1 focus-visible:ring-2 focus-visible:ring-ring",
+		current
+			? "tint font-medium [--c:var(--fabric-accent)]"
+			: "bg-secondary text-secondary-foreground active:bg-accent",
+	);
+
 export interface DrawerRowProps {
 	icon: ReactNode;
 	label: string;

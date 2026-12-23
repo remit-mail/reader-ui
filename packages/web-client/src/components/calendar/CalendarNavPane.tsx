@@ -10,9 +10,10 @@ import {
 } from "@remit/ui";
 import { type ComponentProps, useState } from "react";
 import { selectCalendarIds, useCalendars } from "../../hooks/calendar";
+import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { isoDate } from "../../lib/calendar-route";
 import { useCalendarAddress, useCalendarNavigation } from "../../routing";
-import { CalendarLoadFailed } from "./CalendarLoadFailed";
+import { AddCalendarItem } from "./AddCalendar";
 
 const instant = (date: string): Date => new Date(`${date}T00:00:00`);
 
@@ -34,11 +35,12 @@ const DayButton = ({
 );
 
 /** The mini month and My calendars, bound to the address. */
-export function CalendarNavPane() {
+export function CalendarNavPane({ reveal }: { reveal?: string }) {
 	const collapsed = useSidebarCollapsed();
+	const isDesktop = useIsDesktop();
 	const { view, date, calendarIds } = useCalendarAddress();
 	const { goToDate, setCalendarIds } = useCalendarNavigation();
-	const { calendars, error, retry } = useCalendars();
+	const { calendars } = useCalendars();
 	const [shown, setShown] = useState({ for: date, month: date });
 	const month = shown.for === date ? shown.month : date;
 	const days = view === "week" ? datesFrom(weekStart(date), 7) : [date];
@@ -74,7 +76,7 @@ export function CalendarNavPane() {
 		);
 	};
 
-	if (collapsed) return null;
+	if (collapsed) return <AddCalendarItem />;
 	return (
 		<CalendarSidePane
 			month={
@@ -88,17 +90,12 @@ export function CalendarNavPane() {
 				/>
 			}
 			calendars={
-				error !== null && calendars.length === 0 ? (
-					<CalendarLoadFailed
-						title="Couldn't load your calendars"
-						error={error}
-						onRetry={retry}
-						compact
-					/>
-				) : (
+				<>
 					<CalendarList
 						calendars={calendars}
 						visible={visible}
+						touch={!isDesktop}
+						reveal={reveal}
 						onToggle={toggle}
 						onToggleAccount={(accountId, nextVisible) => {
 							const inAccount = new Set(
@@ -114,7 +111,8 @@ export function CalendarNavPane() {
 							setCalendarIds(next.length === calendars.length ? [] : next);
 						}}
 					/>
-				)
+					<AddCalendarItem />
+				</>
 			}
 		/>
 	);

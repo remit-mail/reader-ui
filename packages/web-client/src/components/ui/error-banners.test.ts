@@ -59,18 +59,6 @@ describe("appendBanner", () => {
 		const got = appendBanner([a], b);
 		assert.equal(got.length, 2);
 	});
-
-	test("caps the stack at 5 by dropping the oldest", () => {
-		let stack: PageBannerEntry[] = [];
-		for (let i = 0; i < 7; i++) {
-			stack = appendBanner(stack, make({ id: `${i}`, title: `t${i}` }));
-		}
-		assert.equal(stack.length, 5);
-		assert.deepStrictEqual(
-			stack.map((e) => e.id),
-			["2", "3", "4", "5", "6"],
-		);
-	});
 });
 
 describe("dismissBanner", () => {

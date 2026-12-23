@@ -59,11 +59,6 @@ describe("EmptyTrashBar", () => {
 		assert.match(html, /disabled/);
 	});
 
-	it("reports the service's own count once the run finishes", () => {
-		const html = render({ messageCount: 0, deletedCount: 128 });
-		assert.match(text(html), /128 messages erased from the mail server\./);
-	});
-
 	it("keeps the refusal standing after the folder count drops to zero", () => {
 		const html = render({ messageCount: 0, refusalReason: "none" });
 		assert.match(text(html), /No folder on this account is set as Trash\./);

@@ -62,6 +62,7 @@ export interface CalendarEventSidebarProps {
 	/** Absent where the reader cannot change the guest list: an invitation from someone else. */
 	guests?: {
 		suggestions: readonly GuestSuggestion[];
+		pending?: boolean;
 		onQuery: (query: string) => void;
 		senders: readonly CalendarSender[];
 		sender: string;
@@ -212,6 +213,7 @@ export function CalendarEventSidebar({
 							value={draft.guests}
 							onChange={(value) => onChange({ ...draft, guests: value })}
 							suggestions={guests.suggestions}
+							pending={guests.pending}
 							onQuery={guests.onQuery}
 							touch={touch}
 						/>

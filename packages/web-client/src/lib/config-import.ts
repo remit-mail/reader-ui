@@ -14,7 +14,6 @@ import type {
 	RemitImapConfigImportReport,
 } from "@remit/api-http-client/types.gen.ts";
 import type { BadgeProps } from "@remit/ui";
-import { codedApiErrorBody } from "./api.js";
 import { safeJsonParse } from "./json.js";
 
 export const IMPORT_SECTION_ORDER = [
@@ -240,10 +239,6 @@ export const writeFailure = (
 	report: RemitImapConfigImportReport,
 ): ApiError | undefined =>
 	report.errors.find((it) => it.code === WRITE_FAILURE_CODE);
-
-/** The 409 an apply gets while another import of this configuration writes. */
-export const isImportRunning = (error: unknown): boolean =>
-	codedApiErrorBody(error)?.code === "config_import_running";
 
 export type SectionOutcome =
 	| "landed"

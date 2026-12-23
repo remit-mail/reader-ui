@@ -54,6 +54,8 @@ export interface ComposeAddressFieldProps {
 	placeholder?: string;
 	/** Candidates for what is typed so far. The caller looks them up. */
 	suggestions?: readonly AddressEntry[];
+	/** The candidates for what is typed are still on their way. */
+	suggestionsPending?: boolean;
 	/** The current text, reported so the caller can look candidates up. */
 	onQueryChange?: (query: string) => void;
 	/**
@@ -70,6 +72,7 @@ export const ComposeAddressField = ({
 	onChange,
 	placeholder,
 	suggestions = [],
+	suggestionsPending,
 	onQueryChange,
 	onPendingChange,
 	ref,
@@ -199,6 +202,9 @@ export const ComposeAddressField = ({
 				value={inputValue}
 				onValueChange={setInput}
 				suggestions={options}
+				pending={suggestionsPending}
+				waitsForList
+				tabAccepts
 				onPick={pickOption}
 				label={`${label} suggestions`}
 				anchor={anchor}
@@ -206,25 +212,30 @@ export const ComposeAddressField = ({
 					highlighted.current = suggestion;
 				}}
 			>
-				<ComboboxChips ref={anchor} className="min-w-0 flex-1">
-					{addresses.map((addr, i) => (
-						<AddressTag
-							key={addr.email}
-							email={addr.email}
-							displayName={addr.displayName}
-							onRemove={() => removeAddress(i)}
+				{(waitForList) => (
+					<ComboboxChips ref={anchor} className="min-w-0 flex-1">
+						{addresses.map((addr, i) => (
+							<AddressTag
+								key={addr.email}
+								email={addr.email}
+								displayName={addr.displayName}
+								onRemove={() => removeAddress(i)}
+							/>
+						))}
+						<ComboboxChipsInput
+							ref={inputRef}
+							id={`address-field-${label}`}
+							onKeyDown={(event) => {
+								waitForList(event);
+								if (!event.defaultPrevented) handleKeyDown(event);
+							}}
+							onBlur={commitPending}
+							placeholder={addresses.length === 0 ? placeholder : ""}
+							className="min-w-[120px]"
+							autoComplete="off"
 						/>
-					))}
-					<ComboboxChipsInput
-						ref={inputRef}
-						id={`address-field-${label}`}
-						onKeyDown={handleKeyDown}
-						onBlur={commitPending}
-						placeholder={addresses.length === 0 ? placeholder : ""}
-						className="min-w-[120px]"
-						autoComplete="off"
-					/>
-				</ComboboxChips>
+					</ComboboxChips>
+				)}
 			</SuggestCombobox>
 		</div>
 	);

@@ -133,8 +133,6 @@ export {
 } from "./components/calendar-event-sidebar.js";
 export {
 	type CalendarAnswer,
-	CalendarCancellationsSent,
-	type CalendarCancellationsSentProps,
 	CalendarEventGuests,
 	type CalendarGuestCounts,
 	CalendarGuestsField,
@@ -225,13 +223,10 @@ export {
 	useCalendarChip,
 } from "./components/calendar-view.js";
 export {
-	type CheckAgainFailure,
 	type CheckAgainOutcome,
 	CheckAgainPanel,
 	type CheckAgainPanelProps,
 	CheckAgainResultTag,
-	type CheckAgainSummary,
-	checkAgainSummarySentence,
 } from "./components/check-again-panel.js";
 export {
 	ComposeActionBar,
@@ -369,6 +364,7 @@ export {
 	type FilterSheetCategory,
 	type FilterSheetFilter,
 	type FilterSheetProps,
+	FilterSummary,
 	FilterToggle,
 } from "./components/filter-sheet.js";
 export {
@@ -938,7 +934,6 @@ export {
 export { Tabs, TabsList, TabsTrigger } from "./components/ui/tabs.js";
 export { Textarea } from "./components/ui/textarea.js";
 export { useLongPress } from "./components/ui/use-long-press.js";
-export { UndoLine, type UndoLineProps } from "./components/undo-line.js";
 export {
 	CheckRow,
 	type CheckRowProps,
@@ -1093,6 +1088,7 @@ export {
 export {
 	DESKTOP_MEDIA_QUERY,
 	DESKTOP_MIN_WIDTH,
+	TABLET_MIN_WIDTH,
 } from "./lib/layout-breakpoints.js";
 export { mergeProps } from "./lib/merge-props.js";
 export {

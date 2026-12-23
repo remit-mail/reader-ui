@@ -404,9 +404,8 @@ export const stepBlockedReason = (
 };
 
 /**
- * Where the run step lands. Three of these never reach a job: a filter saved
- * with nothing to back-apply, a back-apply whose request never started, and a
- * create that failed outright.
+ * Where the run step lands. Two of these never reach a job: a back-apply whose
+ * request never started, and a create that failed outright.
  *
  * `backApplyFailed` and `runStopped` are two different endings and must not be
  * confused. A back-apply that failed was run by the server, which reports how
@@ -422,7 +421,6 @@ export type RunState =
 	| "backApplyStartFailed"
 	| "backApplyRestartFailed"
 	| "statusUnknown"
-	| "filterSaved"
 	| "runStopped"
 	| "commitFailed";
 
@@ -445,6 +443,8 @@ export interface RunOutcome {
 	 * past it — no Junk folder appointed, no destination chosen. The ending states
 	 * this in place of the generic one and offers no retry, because the identical
 	 * commit fails identically (#522).
+	 *
+	 * On a saved rule's pass it is why ticked mail in other folders was not sent.
 	 */
 	failureReason?: string;
 }
@@ -454,7 +454,7 @@ export interface RunCopy {
 	screenTitle: string;
 	title: string;
 	detail: string;
-	tone: "progress" | "success" | "warning" | "danger";
+	tone: "progress" | "warning" | "danger";
 	/** The pass over existing mail is under way or finished, so it has a bar. */
 	showProgress: boolean;
 	/** Leaves the wizard. Never absent — there is always a way out. */
@@ -494,6 +494,15 @@ export const runCopy = ({
 		state === "saving" ||
 		state === "backApplyRunning" ||
 		state === "statusUnknown";
+	// A pass can fail as a whole, without naming a message it rejected.
+	const reached =
+		failed > 0
+			? `${applied} of ${matched} ${done} · the mail server rejected ${failed}`
+			: `${applied} ${done} before the run stopped`;
+	const leftAlone = failureReason
+		? ` The mail you ticked in other folders was left alone. ${failureReason}`
+		: "";
+	const retryFailed = failed > 0 ? `Retry ${failed}` : "Try again";
 	const shared = {
 		// A create that failed did not finish, so the header does not say it did.
 		screenTitle: inFlight || state === "commitFailed" ? label : "Done",
@@ -522,7 +531,7 @@ export const runCopy = ({
 			title: standing
 				? "Rule saved. Moving the mail already in your mailbox…"
 				: `${present} ${matched} messages…`,
-			detail: "This keeps running if you close the wizard.",
+			detail: `This keeps running if you close the wizard.${leftAlone}`,
 			tone: "progress",
 			dismissLabel: "Close",
 			cancelLabel: "Stop the run",
@@ -535,27 +544,21 @@ export const runCopy = ({
 				? "Rule saved. Its progress over your existing mail is unknown"
 				: `${present} — progress unknown`,
 			detail: standing
-				? "The connection dropped, so the bar shows the last that was read. The pass runs on the mail server, and the rule keeps working on new mail either way. This keeps checking."
+				? `The connection dropped, so the bar shows the last that was read. The pass runs on the mail server, and the rule keeps working on new mail either way. This keeps checking.${leftAlone}`
 				: "The connection dropped, so the bar shows the last that was read. The run is on the mail server and carries on either way. This keeps checking.",
 			tone: "warning",
 			dismissLabel: "Close",
 			retryLabel: "Check again",
 		};
 	}
+	// A run that covered everything closes the wizard. This one left mail alone that
+	// was not where the request expected it.
 	if (state === "backApplyComplete") {
-		// A delete leaves mail alone that was not where the request expected it.
-		const leftAlone = !standing && failed > 0;
 		return {
 			...shared,
-			title: standing ? "Rule saved and applied" : `${past} ${applied}`,
-			detail: standing
-				? `${applied} of ${matched} already in your mailbox ${done}. New mail follows the rule as it arrives.`
-				: `${
-						leftAlone
-							? `${applied} of ${matched} ${done}. Remit left the rest where they are.`
-							: `Every message the match reached was ${done}.`
-					} Your mail server is still catching up, so the list can lag behind.`,
-			tone: leftAlone ? "warning" : "success",
+			title: `${past} ${applied}`,
+			detail: `${applied} of ${matched} ${done}. Remit left the rest where they are. Your mail server is still catching up, so the list can lag behind.${leftAlone}`,
+			tone: "warning",
 			dismissLabel: "Done",
 		};
 	}
@@ -565,14 +568,14 @@ export const runCopy = ({
 			title: standing
 				? "Rule saved — some mail stayed put"
 				: `Not everything was ${done}`,
-			detail: `${applied} of ${matched} ${done} · the mail server rejected ${failed}.${
+			detail: `${reached}.${
 				standing
 					? " The rule itself is saved and keeps working on new mail."
 					: ""
-			}`,
+			}${leftAlone}`,
 			tone: "warning",
 			dismissLabel: "Close",
-			retryLabel: `Retry ${failed}`,
+			retryLabel: retryFailed,
 		};
 	}
 	if (state === "runStopped") {
@@ -591,11 +594,11 @@ export const runCopy = ({
 			title: standing
 				? "Rule saved — the retry didn't start"
 				: "The retry didn't start",
-			detail: `${applied} of ${matched} ${done} · the mail server rejected ${failed}, which are still where they were.${
+			detail: `${reached}${failed > 0 ? ", which are still where they were" : ""}.${
 				standing
 					? " The rule itself is saved and keeps working on new mail."
 					: ""
-			} Check your connection and try again.`,
+			} Check your connection and try again.${leftAlone}`,
 			tone: "warning",
 			dismissLabel: "Close",
 			retryLabel: `Retry ${failed}`,
@@ -605,21 +608,10 @@ export const runCopy = ({
 		return {
 			...shared,
 			title: "Rule saved",
-			detail:
-				"New mail follows it automatically. The pass over the mail already in your mailbox never started.",
+			detail: `New mail follows it automatically. The pass over the mail already in your mailbox never started.${leftAlone}`,
 			tone: "warning",
 			dismissLabel: "Not now",
 			retryLabel: "Run it over existing mail",
-		};
-	}
-	if (state === "filterSaved") {
-		return {
-			...shared,
-			title: "Filter saved",
-			detail:
-				"There is no mail in your mailbox to apply it to yet. New mail follows it as it arrives. You can see it, and when it expires, under Settings › Filters.",
-			tone: "success",
-			dismissLabel: "Done",
 		};
 	}
 	// A stated reason is a failure the same commit cannot get past, so the way

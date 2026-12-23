@@ -16,14 +16,9 @@ import { describedBy, Field } from "./Field";
 export interface DailyLimitCardProps {
 	settings: RemitImapClassificationConfigured;
 	inputRef: Ref<HTMLInputElement>;
-	onAnnounce: (text: string) => void;
 }
 
-export function DailyLimitCard({
-	settings,
-	inputRef,
-	onAnnounce,
-}: DailyLimitCardProps) {
+export function DailyLimitCard({ settings, inputRef }: DailyLimitCardProps) {
 	const save = useSaveClassification();
 	const [value, setValue] = useState(() => `${settings.dailyLimit}`);
 	const [error, setError] = useState<string | undefined>(undefined);
@@ -44,7 +39,6 @@ export function DailyLimitCard({
 		save.mutate(
 			{ body: { classificationDailyLimit: parsed.limit } },
 			{
-				onSuccess: () => onAnnounce("Saved"),
 				onError: (cause) =>
 					setFailure({ title: "The daily limit was not saved", error: cause }),
 			},
@@ -79,7 +73,6 @@ export function DailyLimitCard({
 					onChange={(event) => {
 						setValue(event.target.value);
 						setError(undefined);
-						onAnnounce("");
 					}}
 					onKeyDown={(event) => {
 						if (event.key === "Enter") onSave();

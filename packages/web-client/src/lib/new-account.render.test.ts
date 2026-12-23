@@ -182,7 +182,7 @@ const openInbox = async (
 const NONE = { archive: false, trash: false };
 const BOTH = { archive: true, trash: true };
 
-test("a new account gets its swipes and Undo as its folders are found", async (t) => {
+test("a new account gets its swipes as its folders are found", async (t) => {
 	const { dom, server, count, poll, idle, swipes, swipeToTrash } =
 		await openInbox(t, { settingsSaw: [], folders: [] });
 	assert.deepEqual(swipes(), NONE);
@@ -203,7 +203,7 @@ test("a new account gets its swipes and Undo as its folders are found", async (t
 	assert.equal(count("/config"), 3);
 
 	swipeToTrash();
-	await dom.waitFor(() => dom.text().includes("Undo"), "Undo");
+	await dom.waitFor(() => count("/messages/delete") === 1, "the delete");
 });
 
 test("settings that knew only the inbox are read again when the first status answer has every folder", async (t) => {

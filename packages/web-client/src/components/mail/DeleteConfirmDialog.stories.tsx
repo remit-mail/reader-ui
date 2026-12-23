@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { HttpResponse, http } from "msw";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { composeWorld, INBOX } from "../../mocks/story-frame/compose-world";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
@@ -45,8 +45,6 @@ export const ReadFailed: Story = {
 		await userEvent.keyboard("j");
 		await userEvent.keyboard("k");
 		await userEvent.keyboard("#");
-		await expect(
-			await page.findByRole("button", { name: "Undo" }),
-		).toBeVisible();
+		await waitFor(() => expect(page.queryByText("Q3 planning")).toBeNull());
 	},
 };

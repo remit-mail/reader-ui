@@ -1,6 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { http } from "msw";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import {
+	expect,
+	fireEvent,
+	fn,
+	userEvent,
+	waitFor,
+	within,
+} from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
 import {
@@ -522,4 +529,44 @@ export const TabletTypesOnInAnOpenSearch: Story = {
 		);
 		await expect(await page().findByLabelText("Search mail")).not.toHaveFocus();
 	},
+};
+
+/** Leaving the field hands the keys to the list, which leaves Backspace to the browser. */
+const typesOnAfter = (leaveTheField: () => Promise<void>): Story => ({
+	tags: ["!dev"],
+	play: async () => {
+		await shown("Invoice #1042");
+		await leaveTheField();
+		await expect(page().getByLabelText("Search mail")).not.toHaveFocus();
+		await userEvent.keyboard("j");
+		const mail = document.activeElement ?? document.body;
+		await expect(mail).toHaveAttribute("data-list-row");
+		// False when a shortcut took the key, before any delete is on its way.
+		await expect(await fireEvent.keyDown(mail, { key: "Backspace" })).toBe(
+			true,
+		);
+	},
+});
+
+export const PhoneTypesOnAfterEnter: Story = {
+	...typesOnAfter(async () => {
+		await userEvent.click(page().getByLabelText("Search mail"));
+		await userEvent.keyboard("{Enter}");
+	}),
+	globals: phone,
+};
+
+const pressEscapeTwice = async () => {
+	await emptyTheField("{Escape}");
+	await userEvent.keyboard("{Escape}");
+};
+
+export const PhoneTypesOnAfterASecondEscape: Story = {
+	...typesOnAfter(pressEscapeTwice),
+	globals: phone,
+};
+
+export const TabletTypesOnAfterASecondEscape: Story = {
+	...typesOnAfter(pressEscapeTwice),
+	globals: tablet,
 };

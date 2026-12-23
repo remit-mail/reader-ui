@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import { createElement } from "react";
+import { onlineManager, type QueryClient } from "@tanstack/react-query";
+import { act, createElement } from "react";
 import { STARRED } from "../lib/collection-criteria";
+import { createShellQueryClient } from "../shell/query-client";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { makeThreadMessage } from "../test-support/fixtures";
 import { type HttpMock, httpError, mockFetch } from "../test-support/http";
@@ -95,6 +97,8 @@ describe("the mail either side of the open one", () => {
 
 describe("the mail after the last loaded one", () => {
 	const last = row("last");
+	const OFFLINE = "More mail loads when you're online";
+	let past: (string | undefined)[] = [];
 
 	/** A listing that hides every row but `last` and `found`. */
 	const Probe = () => {
@@ -111,6 +115,7 @@ describe("the mail after the last loaded one", () => {
 			},
 			last,
 		);
+		past.push(pastLast);
 		return createElement(
 			"p",
 			null,
@@ -118,13 +123,23 @@ describe("the mail after the last loaded one", () => {
 		);
 	};
 
-	const mount = (first: RemitImapThreadMessageResponse[], ...pages: Page[]) => {
-		harness = createDomHarness();
+	const mount = (first: RemitImapThreadMessageResponse[], ...pages: Page[]) =>
+		mountWith(undefined, first, ...pages);
+
+	const mountWith = (
+		queryClient: QueryClient | undefined,
+		first: RemitImapThreadMessageResponse[],
+		...pages: Page[]
+	) => {
+		past = [];
+		harness = createDomHarness({ queryClient });
 		http = mockFetch(({ path, url }) => {
 			if (!path.endsWith("/threads")) return { items: [], bodyParts: [] };
 			const page = Number(
 				new URL(url, "http://localhost").searchParams.get("continuationToken"),
 			);
+			if (page > 0 && !onlineManager.isOnline())
+				throw new TypeError("Failed to fetch");
 			const items = [first, ...pages][page];
 			if (!items) return httpError(500);
 			return {
@@ -157,6 +172,29 @@ describe("the mail after the last loaded one", () => {
 			() => dom.text() === "4 | false |  | Go back to the list for more mail",
 			"the third page",
 		);
+	});
+
+	it("waits for the network without saying that it loads", async (t) => {
+		t.after(() => onlineManager.setOnline(true));
+		const dom = mount([last], [row("found")]);
+		onlineManager.setOnline(false);
+		await dom.waitFor(() => dom.text().startsWith("1 | false"), "page one");
+		assert.equal(dom.text(), `1 | false |  | ${OFFLINE}`);
+
+		act(() => onlineManager.setOnline(true));
+		await dom.waitFor(() => dom.text() === "2 | false | found | ", "found");
+	});
+
+	it("says the same where the offline app asks for the page anyway", async (t) => {
+		t.after(() => onlineManager.setOnline(true));
+		const dom = mountWith(createShellQueryClient(true), [last], [row("found")]);
+		onlineManager.setOnline(false);
+		await dom.waitFor(() => http?.to("/threads").length === 2, "page two");
+		await dom.flush();
+		assert.deepEqual(new Set(past), new Set([undefined, OFFLINE]));
+
+		act(() => onlineManager.setOnline(true));
+		await dom.waitFor(() => dom.text() === "2 | false | found | ", "found");
 	});
 
 	it("keeps the loaded rows when the next page fails", async () => {

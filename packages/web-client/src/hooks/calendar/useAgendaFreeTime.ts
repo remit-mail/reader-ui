@@ -37,6 +37,7 @@ export function useAgendaFreeTime(
 ): AgendaFreeTime {
 	const { spans, isLoading, error, refetch } = useCalendarFreeBusyWeeks(
 		enabled ? agendaWindows(date) : [],
+		true,
 	);
 	const today = isoDate(new Date());
 	const free = useMemo(() => {

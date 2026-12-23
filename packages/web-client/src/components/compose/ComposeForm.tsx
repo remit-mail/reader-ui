@@ -855,15 +855,9 @@ export const ComposeForm = ({
 			return {
 				accountId,
 				toAddresses: recipients.to.map((address) => address.email),
-				ccAddresses:
-					recipients.cc.length > 0
-						? recipients.cc.map((address) => address.email)
-						: undefined,
-				bccAddresses:
-					recipients.bcc.length > 0
-						? recipients.bcc.map((address) => address.email)
-						: undefined,
-				subject: subject || undefined,
+				ccAddresses: recipients.cc.map((address) => address.email),
+				bccAddresses: recipients.bcc.map((address) => address.email),
+				subject,
 				textBody,
 				htmlBody,
 				...(sourceMessage && (mode === "reply" || mode === "reply-all")
@@ -1113,10 +1107,16 @@ export const ComposeForm = ({
 	);
 	const sendState: ComposeSendState = sendReadiness;
 
+	// An empty form is nothing to save, unless it is a saved draft somebody emptied.
+	const savedDraftIsOpen = outboxMessageId !== undefined && draftLoaded;
+
+	// The state, not the ref: an edit made during a send that fails is saved once
+	// the send has settled.
 	useEffect(() => {
 		if (
-			sendInFlightRef.current ||
-			isFormEmpty(toAddresses, ccAddresses, bccAddresses, subject, body)
+			isSending ||
+			(!savedDraftIsOpen &&
+				isFormEmpty(toAddresses, ccAddresses, bccAddresses, subject, body))
 		)
 			return;
 		const payload = draftPayload();
@@ -1130,6 +1130,8 @@ export const ComposeForm = ({
 		loadedPayloadRef.current = undefined;
 		saveDraft(payload);
 	}, [
+		isSending,
+		savedDraftIsOpen,
 		draftPayload,
 		draftIsUnchanged,
 		toAddresses,
@@ -1153,7 +1155,7 @@ export const ComposeForm = ({
 			const cc = committed[1]?.addresses ?? ccAddresses;
 			const bcc = committed[2]?.addresses ?? bccAddresses;
 			if (
-				isFormEmpty(to, cc, bcc, subject, body) ||
+				(!savedDraftIsOpen && isFormEmpty(to, cc, bcc, subject, body)) ||
 				(!outboxMessageId &&
 					!seed &&
 					body.text === initialText &&
@@ -1174,6 +1176,7 @@ export const ComposeForm = ({
 		};
 	}, [
 		closeRequestRef,
+		savedDraftIsOpen,
 		draftPayload,
 		draftIsUnchanged,
 		fieldHandles,

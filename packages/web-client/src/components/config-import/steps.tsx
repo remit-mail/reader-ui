@@ -56,8 +56,6 @@ interface StepNav {
 
 interface ApplyState {
 	applying?: boolean;
-	/** What the server said when it refused to start beside another import. */
-	alreadyRunning?: string;
 }
 
 export function RawError({ children }: { children: string }) {
@@ -202,7 +200,7 @@ export function StepChooseFile({
 									: checking
 										? "checking it against this instance"
 										: ready
-											? "ready to check — nothing has been sent yet"
+											? "ready to check"
 											: "not a configuration this instance can read"}
 							</p>
 						</div>
@@ -282,27 +280,16 @@ function SectionReport({ section }: { section: ReportSection }) {
 
 /**
  * The buttons of a screen that applies the file, closed while the server
- * writes. A refusal sits with them, because they stay in view however far the
- * report has scrolled.
+ * writes.
  */
 function ApplyActions({
 	label,
 	applying = false,
-	alreadyRunning,
 	onBack,
 	onNext,
 }: { label: string } & ApplyState & Omit<StepNav, "flow">) {
 	return (
 		<>
-			{alreadyRunning && (
-				<div className="w-full">
-					<FailureAlert
-						className="max-w-xl"
-						title="Another import is still running"
-						error={alreadyRunning}
-					/>
-				</div>
-			)}
 			<Button variant="secondary" disabled={applying} onClick={onBack}>
 				Choose another file
 			</Button>
@@ -718,18 +705,13 @@ export function StepPartialImport({
 						? "It did not say how far it got, so check Settings before importing again."
 						: `${landed} of ${results.length} sections landed.`
 			}
-			actions={
-				<ApplyActions
-					label={nothingLanded ? "Try the import again" : "Retry the rest"}
-					{...apply}
-				/>
-			}
+			actions={<ApplyActions label="Try the import again" {...apply} />}
 		>
 			<div className="space-y-4">
 				<FailureAlert title={message} />
 				<p className="text-dense text-muted-foreground">
-					Retrying is safe: an import folds into what is already here rather
-					than replacing it, so what landed is recognised and left alone.
+					Retrying merges the whole file again. It writes the file's values over
+					what landed, and keeps the passwords stored here.
 				</p>
 				<div className="divide-y divide-border">
 					{results.map((result) => (

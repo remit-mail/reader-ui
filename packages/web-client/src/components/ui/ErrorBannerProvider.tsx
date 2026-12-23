@@ -1,4 +1,4 @@
-import { PageBanner, type PageBannerEntry } from "@remit/ui";
+import { PageBanner } from "@remit/ui";
 import {
 	type ReactNode,
 	useCallback,
@@ -11,6 +11,7 @@ import { OFFLINE_ERROR_EVENT } from "../../lib/offline-error";
 import { bannerReportHref, ErrorBannerContext } from "./error-banner-context";
 import {
 	appendBanner,
+	type BannerEntry,
 	buildEntry,
 	dismissBanner,
 	formatErrorDetail,
@@ -19,10 +20,9 @@ import {
 
 let pushed = 0;
 
-/** Renders the banner above its children, so they share a column with it. */
 export const ErrorBannerProvider = ({ children }: { children: ReactNode }) => {
 	const { t } = useTranslation("common", { useSuspense: false });
-	const [errors, setErrors] = useState<PageBannerEntry[]>([]);
+	const [errors, setErrors] = useState<BannerEntry[]>([]);
 
 	const pushError = useCallback((input: PushErrorInput): string => {
 		const entry = buildEntry(
@@ -30,7 +30,7 @@ export const ErrorBannerProvider = ({ children }: { children: ReactNode }) => {
 			`banner-${pushed++}`,
 			bannerReportHref(input),
 		);
-		setErrors((current) => appendBanner(current, entry, input.below));
+		setErrors((current) => appendBanner(current, entry));
 		return entry.id;
 	}, []);
 
