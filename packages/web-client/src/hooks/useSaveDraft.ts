@@ -1,10 +1,15 @@
 import {
+	outboxDetailOperationsGetOutboxMessageOptions,
 	outboxDetailOperationsUpdateOutboxMessageMutation,
 	outboxOperationsCreateOutboxMessageMutation,
 	outboxOperationsListOutboxMessagesOptions,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { ComposeSaveState } from "@remit/ui";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+	type QueryClient,
+	useMutation,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isNotFound } from "../lib/error-classifier";
 import { registerUpdateBlocker } from "../lib/pwa-update";
@@ -100,6 +105,27 @@ interface UseSaveDraftOptions {
 	outboxMessageId?: string;
 	onDraftCreated: (id: string) => void;
 }
+
+/**
+ * A write makes the copy that was read out of date, and a composer opens the
+ * draft from that copy. Without one it reads the draft from the server. A read
+ * that is under way starts again, because something is waiting for its answer.
+ */
+export const forgetDraftCopy = (
+	queryClient: QueryClient,
+	outboxMessageId: string,
+): void => {
+	const copy = queryClient.getQueryCache().find({
+		queryKey: outboxDetailOperationsGetOutboxMessageOptions({
+			path: { outboxMessageId },
+		}).queryKey,
+	});
+	if (!copy) return;
+	const isBeingRead = copy.state.fetchStatus !== "idle";
+	copy.reset();
+	// Whoever waits for the read gets its failure from the copy.
+	if (isBeingRead) copy.fetch().catch(() => undefined);
+};
 
 /**
  * A draft with no To address yet has nothing the create endpoint will accept —
@@ -269,6 +295,7 @@ export const useSaveDraft = ({
 						references: data.references,
 					},
 				});
+				forgetDraftCopy(queryClient, targetId);
 				acknowledge?.();
 				setSaveState(SAVED);
 				return result;
