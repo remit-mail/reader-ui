@@ -252,6 +252,7 @@ export const useDeleteMessages = ({
 					originals.push({
 						id: target.id,
 						originalMailboxId: target.mailboxId,
+						mailboxId: trash,
 					});
 				}
 			});

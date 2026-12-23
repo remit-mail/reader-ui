@@ -21,6 +21,7 @@ import {
 	bulkRunBusyRefusal,
 	refusedDeleteBanner,
 	refusedMoveBanner,
+	refusedUndoBanner,
 	undoStoppedBanner,
 } from "../../lib/bulk-action-copy";
 import {
@@ -73,6 +74,7 @@ const applyBulkAction = (
 					body: {
 						messageIds: ids,
 						destinationMailboxId: action.destinationMailboxId,
+						expectedMailboxId: action.expectedMailboxId,
 					},
 					signal,
 					throwOnError: true,
@@ -105,6 +107,11 @@ export interface MovedMessage {
 	id: string;
 	/** The folder an undo puts it back in. */
 	originalMailboxId: string;
+	/**
+	 * The folder the action put it in. An undo leaves it alone anywhere else.
+	 * Absent for a delete by an account whose Trash is not loaded.
+	 */
+	mailboxId?: string;
 }
 
 export type MailUndo =
@@ -288,7 +295,11 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 			mailboxId: string,
 			mailAction: symbol,
 		) => {
-			const groups = new Map<string, string[]>();
+			// Mail that goes back to one folder left it in one action, for one folder.
+			const groups = new Map<
+				string,
+				{ ids: string[]; expectedMailboxId?: string }
+			>();
 			for (const target of inverse.targets) {
 				if ("isRead" in target && target.isRead) continue;
 				const folder =
@@ -296,16 +307,26 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 						? target.originalMailboxId
 						: target.mailboxId;
 				const held = groups.get(folder);
-				if (held) held.push(target.id);
-				else groups.set(folder, [target.id]);
+				if (held) held.ids.push(target.id);
+				else
+					groups.set(folder, {
+						ids: [target.id],
+						expectedMailboxId: target.mailboxId,
+					});
 			}
-			const pending = [...groups].map(([folder, ids]) => ({
-				ids,
-				action:
-					inverse.kind === "markRead"
-						? ({ kind: "markRead", isRead: false } as const)
-						: ({ kind: "move", destinationMailboxId: folder } as const),
-			}));
+			const pending = [...groups].map(
+				([folder, { ids, expectedMailboxId }]) => ({
+					ids,
+					action:
+						inverse.kind === "markRead"
+							? ({ kind: "markRead", isRead: false } as const)
+							: ({
+									kind: "move",
+									destinationMailboxId: folder,
+									expectedMailboxId,
+								} as const),
+				}),
+			);
 			if (pending.length === 0) return;
 			const isLast = () => lastMailActionRef.current === mailAction;
 			const show = (offer: UndoOffer | undefined) => {
@@ -511,9 +532,12 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				// until the surface caps them. The count is the run's own total.
 				const { action, source } = request;
 				const push = request.undoes ? pushUnderUndo : pushError;
+				const refusedMove = request.undoes
+					? refusedUndoBanner
+					: refusedMoveBanner;
 				push(
 					action.kind === "move"
-						? refusedMoveBanner(outcome.refused, request.matched)
+						? refusedMove(outcome.refused, request.matched)
 						: refusedDeleteBanner(
 								outcome.refused,
 								request.matched,

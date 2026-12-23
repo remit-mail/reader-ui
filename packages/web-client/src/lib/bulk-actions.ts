@@ -51,7 +51,12 @@ export type EscalatedAction =
 			 */
 			erasedFrom?: string;
 	  }
-	| { kind: "move"; destinationMailboxId: string }
+	| {
+			kind: "move";
+			destinationMailboxId: string;
+			/** The folder the mail has to be in still. The server leaves the rest alone. */
+			expectedMailboxId?: string;
+	  }
 	| { kind: "markRead"; isRead?: boolean };
 
 /**
