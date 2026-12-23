@@ -6,7 +6,7 @@ import {
 } from "../category-presentation.js";
 import { inboxFilterConfig } from "../filter-presets.js";
 import { FilterSheet } from "./filter-sheet.js";
-import { ComfortableRowBody } from "./message-row.js";
+import { ComfortableRowBody, comfortableRowClass } from "./message-row.js";
 
 const meta: Meta = {
 	title: "Design System/Mail/Category presentation",
@@ -68,18 +68,19 @@ export const RowBadge: Story = {
 	render: () => (
 		<div className="max-w-md border border-border">
 			{CATEGORY_PRESENTATION.map(({ category }) => (
-				<ComfortableRowBody
-					key={category}
-					thread={{
-						id: category,
-						fromName: "Alice Example",
-						subject: "Subject",
-						snippet: "Snippet",
-						timeLabel: "09:00",
-						isRead: true,
-						category,
-					}}
-				/>
+				<div key={category} className={comfortableRowClass({})}>
+					<ComfortableRowBody
+						thread={{
+							id: category,
+							fromName: "Alice Example",
+							subject: "Subject",
+							snippet: "Snippet",
+							timeLabel: "09:00",
+							isRead: true,
+							category,
+						}}
+					/>
+				</div>
 			))}
 		</div>
 	),
