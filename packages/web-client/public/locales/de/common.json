@@ -11,7 +11,7 @@
     "restore": "Installationsoption wieder anzeigen"
   },
   "offlineStorage": {
-    "usage": "Heruntergeladene E-Mails: {{usage}} MiB belegt",
+    "usage": "Von dieser App belegter Speicher: {{usage}} MiB",
     "remove": "Downloads entfernen",
     "startupFailed": "Heruntergeladene E-Mails konnten nicht geöffnet werden. Entfernen Sie die Downloads auf diesem Gerät, um die App erneut zu öffnen.",
     "removeAndReload": "Downloads entfernen und neu laden",
