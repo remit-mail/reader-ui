@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { wrapHttpFailure } from "../../lib/api";
 import type { BulkRunOutcome } from "../../lib/bulk-actions";
 import { bulkRunReport } from "./bulk-run-state";
 
@@ -53,6 +54,24 @@ describe("what the run screen says a bulk run did", () => {
 			assert.equal(failed.state, "commitFailed");
 			assert.equal(failed.unconfirmed, unconfirmed);
 		}
+	});
+
+	it("says why the server refused, and nothing of a call that may have worked", () => {
+		const refusal = (error: unknown, unconfirmed: boolean) =>
+			report({ outcome: ended({ error, unconfirmed }) }).refusal;
+		const readOnly = { status: 403, message: "This folder is read only." };
+		assert.equal(refusal(readOnly, false), "This folder is read only.");
+		assert.equal(refusal(readOnly, true), undefined);
+		// The prompt to choose a Trash folder answers this one.
+		const noTrash = wrapHttpFailure(
+			{
+				message: "Nobody has confirmed which folder is Trash",
+				code: "folder_role_unresolved",
+				details: { reason: "unconfirmed", role: "Trash", accountId: "acc-1" },
+			},
+			409,
+		);
+		assert.equal(refusal(noTrash, false), undefined);
 	});
 
 	it("counts out what a finished delete was refused for", () => {

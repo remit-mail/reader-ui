@@ -1,6 +1,12 @@
 import type { PageBannerSeverity } from "@remit/ui";
-import type { BulkRunOutcome } from "./bulk-actions";
+import {
+	formatErrorDetail,
+	type PushErrorInput,
+} from "../components/ui/error-banners";
+import type { BulkActionTarget, BulkRunOutcome } from "./bulk-actions";
+import { mayHaveHappened } from "./error-classifier";
 import { type DeleteOutcome, deleteExpunges, formatNumber } from "./format";
+import { NetworkError } from "./network-error";
 
 /** A run ending, as the list banners it. */
 export interface RunEndingBanner {
@@ -85,6 +91,21 @@ export const bulkActionStoppedDetail = (
 ): string =>
 	`${formatNumber(done)} of ${formatNumber(total)} ${pastTenseFor(kind, outcome)}. The rest were not sent, apart from the ones already on their way when you stopped — those may still have gone through.`;
 
+/** Why a call failed. A lost answer has only the browser's own words for it. */
+export const callFailureReason = (error: unknown): string | undefined =>
+	error instanceof NetworkError
+		? "Remit got no answer."
+		: formatErrorDetail(error);
+
+/** The banner of a failed call, less its title. It is amber where the call may have worked. */
+export const callFailureBanner = (
+	error: unknown,
+): Pick<PushErrorInput, "severity" | "detail" | "error"> => ({
+	severity: mayHaveHappened(error) ? "warning" : "error",
+	detail: callFailureReason(error),
+	error,
+});
+
 /** Error-banner title for a call that failed but may have worked. */
 export const unconfirmedTitle = (kind: BulkActionKind, count: number): string =>
 	`${count === 1 ? "This message" : `${formatNumber(count)} messages`} may not have been ${participle[kind]}`;
@@ -113,21 +134,30 @@ export const bulkActionFailureDetail = (kind: BulkActionKind): string =>
 export const refusedDeleteBanner = (
 	refused: number,
 	asked: number,
-	erase: boolean,
-	/** A second try, whose first may have erased the mail. */
-	retried = false,
+	/** Plain ids are only ever moved to Trash. */
+	targets: readonly (string | BulkActionTarget)[],
 ): RunEndingBanner => {
+	const isErase = (target: string | BulkActionTarget): boolean =>
+		typeof target !== "string" && target.permanent === true;
+	const erase = targets.some(isErase);
+	/** A second try, whose first may have erased the mail. */
+	const retried = targets.some(
+		(target) => typeof target !== "string" && target.isRetry,
+	);
 	const what =
 		asked > 1
 			? `${formatNumber(refused)} of ${formatNumber(asked)} messages`
 			: "this message";
 	if (erase && retried) {
+		const gone = targets.every(isErase)
+			? "no longer in Trash"
+			: "no longer there";
 		return {
 			severity: "warning",
 			title:
 				asked > 1
-					? `${what} ${refused > 1 ? "are" : "is"} no longer there`
-					: "This message is no longer there",
+					? `${what} ${refused > 1 ? "are" : "is"} ${gone}`
+					: `This message is ${gone}`,
 			detail:
 				refused > 1
 					? "The first try may have deleted them already. If they were moved, Remit left them alone."

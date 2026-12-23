@@ -197,7 +197,7 @@ const openDelete = async (
 		mail.listed = mail.listed.filter((row) => row.messageId !== messageId);
 		await act(() => mounted.queryClient.invalidateQueries());
 		await mounted.waitFor(
-			() => mounted.text().includes("These 1 messages"),
+			() => mounted.text().includes("This message"),
 			"the moved row to leave the selection",
 		);
 	};
