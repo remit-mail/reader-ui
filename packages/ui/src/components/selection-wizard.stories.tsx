@@ -59,6 +59,8 @@ interface WizardEntry {
 	failedBeyondNamed?: number;
 	/** Messages a finished delete was refused for. */
 	leftAlone?: number;
+	/** Messages past the pass that may still match. */
+	remaining?: number;
 	bodyTextClause?: boolean;
 	sampleEmpty?: boolean;
 	sampleLoading?: boolean;
@@ -393,6 +395,7 @@ function WizardDriver({
 				failedCount:
 					entry.failedBeyondNamed ?? entry.leftAlone ?? failures.length,
 				failureReason: entry.runFailureReason,
+				remaining: entry.remaining,
 				onRetry: () =>
 					setRunState(
 						runState === "commitFailed" ? "saving" : "backApplyRunning",
@@ -1017,7 +1020,7 @@ export const RunBackApplyStartFailed: Story = {
 
 export const RunBackApplyRestartFailed: Story = {
 	name: "Run — back-apply restart failed",
-	play: shows(["Rule saved — the retry didn't start"]),
+	play: shows(["Rule saved — couldn't go on with the rest"]),
 	render: () => (
 		<Flow
 			preselected={3}
@@ -1113,7 +1116,7 @@ export const RunBackApplyFailedAndMoveRefused: Story = {
 	name: "Run — back-apply failed, other folders refused",
 	play: shows([
 		"Rule saved — some mail stayed put",
-		/left alone\. A delete of 1,284 messages in Inbox is still running/,
+		/^The mail you ticked in other folders was left alone\. A delete of 1,284 messages in Inbox is still running/,
 		"Retry 2",
 	]),
 	render: () => (
@@ -1126,6 +1129,78 @@ export const RunBackApplyFailedAndMoveRefused: Story = {
 				runState: "backApplyFailed",
 				runFailureReason:
 					"A delete of 1,284 messages in Inbox is still running — stop it first.",
+			}}
+		/>
+	),
+};
+
+/** The inbox is done. Only the mail in other folders waits, so there is no rest. */
+export const RunInboxDoneAndMoveRefused: Story = {
+	name: "Run — inbox done, other folders refused",
+	play: shows(
+		[
+			"Rule saved — some mail stayed put",
+			/^3 organized\./,
+			/^The mail you ticked in other folders was left alone\. A delete of 1 message in Inbox/,
+		],
+		[/the rest/],
+	),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "backApplyComplete",
+				runFailureReason:
+					"A delete of 1 message in Inbox is still running — stop it first.",
+			}}
+		/>
+	),
+};
+
+/** The rule is saved, and the move of the mail in other folders broke off. */
+export const RunRuleSavedMoveBrokeOff: Story = {
+	name: "Run — rule saved, move broke off",
+	play: shows(
+		[
+			"Rule saved — some mail stayed put",
+			/keeps working on new mail/,
+			/^Retry/,
+		],
+		[/Nothing has changed/, /Couldn't save/],
+	),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "runStopped",
+			}}
+		/>
+	),
+};
+
+/** The mail server takes a match in passes. This one ended with more to go. */
+export const RunMoreMayMatch: Story = {
+	name: "Run — more may match",
+	play: shows([
+		"Rule saved — more mail may match",
+		/Up to 320 more may match/,
+		"Continue",
+	]),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "backApplyComplete",
+				remaining: 320,
 			}}
 		/>
 	),

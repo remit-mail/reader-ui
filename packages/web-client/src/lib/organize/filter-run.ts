@@ -7,7 +7,7 @@ import type {
 export type FilterRunStatus =
 	| { kind: "queuing" }
 	| { kind: "running" }
-	| { kind: "done"; matched: number; applied: number }
+	| { kind: "done"; matched: number; applied: number; remaining: number }
 	| { kind: "failed"; error: unknown };
 
 export interface FilterRunReading {
@@ -41,6 +41,7 @@ export const filterRunStatus = (
 			kind: "done",
 			matched: reading.progress.matchedCount,
 			applied: reading.progress.appliedCount,
+			remaining: reading.progress.remainingCount,
 		};
 	}
 	if (reading.isRunning) return { kind: "running" };

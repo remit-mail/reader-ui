@@ -7,6 +7,7 @@ import {
 	bulkActionProgressLabel,
 	bulkActionStoppedDetail,
 	bulkActionStoppedTitle,
+	bulkRunBusyRefusal,
 } from "./bulk-action-copy.js";
 
 const kinds: BulkActionKind[] = ["delete", "move", "markRead"];
@@ -77,6 +78,21 @@ describe("a run that stopped short of its match", () => {
 			/rejected|couldn't/i,
 		);
 	});
+});
+
+test("a run over one message is a run over 1 message", () => {
+	assert.match(
+		bulkRunBusyRefusal("delete", 1, "Inbox"),
+		/^A delete of 1 message in Inbox/,
+	);
+	assert.match(
+		bulkRunBusyRefusal("markRead", 1, undefined),
+		/^Marking 1 message as read/,
+	);
+	assert.match(
+		bulkRunBusyRefusal("move", 1284, undefined),
+		/^A move of 1,284 messages is/,
+	);
 });
 
 describe("every action carries its own wording", () => {

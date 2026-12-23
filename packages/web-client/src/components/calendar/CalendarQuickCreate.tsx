@@ -45,6 +45,9 @@ import {
 } from "../../routing";
 import { useCalendarSession } from "./CalendarSession";
 
+/** What stays free between a new event's block and the sheet, in pixels. */
+const BLOCK_GAP = 16;
+
 /** The session's draft as the editor and the write read it. */
 export function eventDraftOf(draft: SessionDraft): EventDraft {
 	return {
@@ -166,17 +169,35 @@ export function CalendarQuickCreate({
 	});
 	const rangeKey = `${draft.range.date}T${draft.range.startTime}/${draft.range.endDate}T${draft.range.endTime}`;
 	const block = useCalendarChip(DRAFT_ID);
+	const grid =
+		block?.closest<HTMLElement>("[data-slot='scroll-area-viewport']") ?? null;
+	// The grid ends at midnight, so the evening clears the sheet only with room
+	// below it, as much as the sheet covers.
 	useEffect(() => {
 		const sheet = sheetRef.current;
-		if (rangeKey === "") return;
-		const grid = block?.closest("[data-slot='scroll-area-viewport']");
-		if (!sheet || !block || !grid) return;
+		if (!sheet || !grid) return;
+		const makeRoom = () => {
+			const covered =
+				grid.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top;
+			grid.style.paddingBottom = `${Math.max(0, covered + BLOCK_GAP)}px`;
+		};
+		makeRoom();
+		const resized = new ResizeObserver(makeRoom);
+		resized.observe(sheet);
+		return () => {
+			resized.disconnect();
+			grid.style.paddingBottom = "";
+		};
+	}, [grid]);
+	useEffect(() => {
+		const sheet = sheetRef.current;
+		if (rangeKey === "" || !sheet || !block || !grid) return;
 		const { top, bottom } = block.getBoundingClientRect();
-		const under = bottom + 16 - sheet.getBoundingClientRect().top;
-		const above = top - 16 - grid.getBoundingClientRect().top;
+		const under = bottom + BLOCK_GAP - sheet.getBoundingClientRect().top;
+		const above = top - BLOCK_GAP - grid.getBoundingClientRect().top;
 		if (under > 0) grid.scrollTop += under;
 		else if (above < 0) grid.scrollTop += above;
-	}, [rangeKey, block]);
+	}, [rangeKey, block, grid]);
 	const cardRef = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		const card = cardRef.current;

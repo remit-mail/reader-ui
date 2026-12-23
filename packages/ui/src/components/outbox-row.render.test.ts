@@ -52,6 +52,22 @@ describe("OutboxRow", () => {
 		assert.match(html, /aria-label="Edit as draft"/);
 	});
 
+	it("says an unconfirmed row may have been sent, and offers no retry", () => {
+		const html = renderToString(
+			createElement(OutboxRow, {
+				...baseProps,
+				status: "unconfirmed",
+				error: "Sending stopped before the result was stored",
+			}),
+		);
+		assert.match(html, /May have been sent/);
+		assert.doesNotMatch(html, /not filed/);
+		assert.match(html, /Sending stopped before the result was stored/);
+		assert.doesNotMatch(html, /aria-label="Retry sending"/);
+		assert.match(html, /aria-label="Edit as draft"/);
+		assert.match(html, /aria-label="Delete message"/);
+	});
+
 	it("omits retry for a blocked row but keeps edit and delete", () => {
 		const html = renderToString(
 			createElement(OutboxRow, {

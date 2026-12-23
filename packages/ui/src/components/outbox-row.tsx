@@ -11,7 +11,7 @@ export interface OutboxRowProps {
 	/** Pre-formatted timestamp shown at the row's trailing edge. */
 	time: string;
 	status: OutboxStatus;
-	/** Surfaced after the status label for failed, blocked and unfiled rows. */
+	/** Surfaced after the status label for failed, blocked, unfiled and unconfirmed rows. */
 	error?: string;
 	selected?: boolean;
 	onSelect: () => void;
@@ -26,7 +26,8 @@ export interface OutboxRowProps {
 const tintForStatus = (status: OutboxStatus, selected?: boolean): string => {
 	if (selected) return "tint [--c:var(--fabric-accent)]";
 	if (status === "failed") return "tint [--c:var(--fabric-bad)]";
-	if (status === "blocked" || status === "unfiled") return "bg-warning/10";
+	if (status === "blocked" || status === "unfiled" || status === "unconfirmed")
+		return "bg-warning/10";
 	return "";
 };
 
@@ -50,7 +51,10 @@ export function OutboxRow({
 	deleting,
 }: OutboxRowProps) {
 	const showActions =
-		status === "failed" || status === "blocked" || status === "unfiled";
+		status === "failed" ||
+		status === "blocked" ||
+		status === "unfiled" ||
+		status === "unconfirmed";
 
 	return (
 		<div

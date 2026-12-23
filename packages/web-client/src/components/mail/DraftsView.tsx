@@ -38,11 +38,13 @@ import {
 	SenderAvatar,
 	type ThreadRowData,
 	type ThreadSection,
+	useLongPress,
 } from "@remit/ui";
 import { FileText, Inbox, Trash } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 
+import { useLayoutTier } from "../../hooks/useLayoutTier";
 import { groupDraftSections } from "../../lib/drafts";
 import { useComposeDraftId, useEditDraft, useOpenThread } from "../../routing";
 import { ListHeader } from "./ListHeader";
@@ -60,6 +62,13 @@ const SectionHeader = ({ label, count }: { label: string; count: number }) => (
 	</div>
 );
 
+/** Holding a draft on a phone does nothing: it doesn't open, and no menu comes up. */
+const useIgnoredLongPress = (isPhone: boolean) =>
+	useLongPress({ onLongPress: () => undefined, disabled: !isPhone })
+		.longPressProps;
+
+const phoneRowClass = "select-none [-webkit-touch-callout:none]";
+
 // ---------------------------------------------------------------------------
 // Remit-draft row — opens compose for editing
 // ---------------------------------------------------------------------------
@@ -68,8 +77,10 @@ interface RemitDraftRowProps {
 	row: ThreadRowData;
 	isSelected: boolean;
 	onOpen: (outboxMessageId: string) => void;
-	onDelete: (outboxMessageId: string) => void;
+	/** Absent where no pointer hovers, because the button shows only on hover. */
+	onDelete?: (outboxMessageId: string) => void;
 	isDeleting: boolean;
+	isPhone: boolean;
 }
 
 const RemitDraftRow = ({
@@ -78,28 +89,36 @@ const RemitDraftRow = ({
 	onOpen,
 	onDelete,
 	isDeleting,
+	isPhone,
 }: RemitDraftRowProps) => (
 	<button
 		type="button"
+		{...useIgnoredLongPress(isPhone)}
 		onClick={() => onOpen(row.id)}
-		className={cn("group", comfortableRowClass({ active: isSelected }))}
+		className={cn(
+			"group",
+			comfortableRowClass({ active: isSelected }),
+			isPhone && phoneRowClass,
+		)}
 	>
 		<FileText className="size-7 shrink-0 text-muted-foreground mt-0.5" />
 		<ComfortableRowTextContent thread={row} />
-		<div className="flex items-center gap-1 shrink-0">
-			<button
-				type="button"
-				onClick={(e) => {
-					e.stopPropagation();
-					onDelete(row.id);
-				}}
-				disabled={isDeleting}
-				className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
-				title="Delete draft"
-			>
-				<Trash className="size-3.5" />
-			</button>
-		</div>
+		{onDelete && (
+			<div className="flex items-center gap-1 shrink-0">
+				<button
+					type="button"
+					onClick={(e) => {
+						e.stopPropagation();
+						onDelete(row.id);
+					}}
+					disabled={isDeleting}
+					className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+					title="Delete draft"
+				>
+					<Trash className="size-3.5" />
+				</button>
+			</div>
+		)}
 	</button>
 );
 
@@ -111,15 +130,26 @@ interface ImapDraftRowProps {
 	row: ThreadRowData;
 	isSelected: boolean;
 	onOpen: (messageId: string) => void;
+	isPhone: boolean;
 }
 
-const ImapDraftRow = ({ row, isSelected, onOpen }: ImapDraftRowProps) => {
+const ImapDraftRow = ({
+	row,
+	isSelected,
+	onOpen,
+	isPhone,
+}: ImapDraftRowProps) => {
 	const unread = !row.isRead;
 	return (
 		<button
 			type="button"
+			{...useIgnoredLongPress(isPhone)}
 			onClick={() => onOpen(row.id)}
-			className={cn("group", comfortableRowClass({ active: isSelected }))}
+			className={cn(
+				"group",
+				comfortableRowClass({ active: isSelected }),
+				isPhone && phoneRowClass,
+			)}
 		>
 			{unread && (
 				<span className="absolute left-1.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-primary" />
@@ -158,6 +188,9 @@ export function DraftsView({
 	const editDraft = useEditDraft();
 	const openThread = useOpenThread();
 	const queryClient = useQueryClient();
+	const tier = useLayoutTier();
+	const isPhone = tier === "phone";
+	const isDesktop = tier === "desktop";
 
 	// Fetch the full outbox list — both sources are already fetched by the
 	// client; this is a pure client-side composition (issue #505).
@@ -199,7 +232,7 @@ export function DraftsView({
 	return (
 		<section className="flex h-full w-full flex-col">
 			<ListHeader title={title}>
-				{(unreadCount ?? 0) > 0 && (
+				{!isPhone && (unreadCount ?? 0) > 0 && (
 					<span className="shrink-0 text-xs text-faint tabular-nums">
 						{unreadCount} unread
 					</span>
@@ -207,7 +240,15 @@ export function DraftsView({
 			</ListHeader>
 
 			{/* Scrollable body */}
-			<div className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
+			<div
+				className={cn(
+					"flex-1 overflow-y-auto",
+					// Nothing to scroll past the bar, so the message sits as high as in the
+					// other empty folders.
+					!isEmpty &&
+						"pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]",
+				)}
+			>
 				{isEmpty ? (
 					<Empty className="h-full">
 						<EmptyHeader>
@@ -215,9 +256,11 @@ export function DraftsView({
 								<Inbox />
 							</EmptyMedia>
 							<EmptyTitle>No drafts</EmptyTitle>
-							<EmptyDescription>
-								Messages you start composing will appear here.
-							</EmptyDescription>
+							{isDesktop && (
+								<EmptyDescription>
+									Messages you start composing will appear here.
+								</EmptyDescription>
+							)}
 						</EmptyHeader>
 					</Empty>
 				) : (
@@ -238,8 +281,11 @@ export function DraftsView({
 												row={thread}
 												isSelected={thread.id === openDraftId}
 												onOpen={editDraft}
-												onDelete={handleRemitDraftDelete}
+												onDelete={
+													isDesktop ? handleRemitDraftDelete : undefined
+												}
 												isDeleting={deleteMutation.isPending}
+												isPhone={isPhone}
 											/>
 										);
 									}
@@ -249,6 +295,7 @@ export function DraftsView({
 											row={thread}
 											isSelected={thread.id === selectedMessageId}
 											onOpen={handleImapDraftOpen}
+											isPhone={isPhone}
 										/>
 									);
 								})}
