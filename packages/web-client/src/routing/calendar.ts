@@ -390,22 +390,30 @@ export function useHoldDraft(
 		disabled: !active,
 		withResolver: true,
 	});
+	// A question answered twice, as by a double-click, would go back twice.
+	const answered = useRef(held);
 	const stay = () => {
-		if (held.status !== "blocked") return;
+		if (held.status !== "blocked" || answered.current === held) return;
+		answered.current = held;
 		if (held.action === "PUSH" || held.action === "REPLACE") {
 			held.reset();
 			return;
 		}
 		// The browser has already moved. The history library undoes every such move
 		// with one step forward, which is right for Back alone, so go back to the
-		// card's own entry and let the navigation end there.
+		// card's own entry.
 		const steps =
 			historyIndex(history.location.state) - historyIndex(window.history.state);
 		if (steps === 0) {
 			held.proceed();
 			return;
 		}
-		window.addEventListener("popstate", held.proceed, { once: true });
+		// The history reports only a move it let through. One that would close the
+		// card and lands before ours asks again instead, so the draft stays held.
+		const landed = history.subscribe(() => {
+			landed();
+			held.proceed();
+		});
 		window.history.go(steps);
 	};
 	return {

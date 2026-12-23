@@ -68,8 +68,25 @@ const openWeek = async (t: TestContext) => {
 			dom.type(dom.byLabel("Title"), "Night train");
 		},
 		go: (steps: number) => act(() => window.history.go(steps)),
+		visit: (to: "/mail" | "/settings/calendars") =>
+			act(() => router.navigate({ to })),
+		/** Keep editing in the same moment as something else. */
+		keepWith: (other: (keep: () => void) => void) =>
+			act(() => other(() => dom.click(named("Keep editing") as Element))),
 		asks: () =>
 			dom.waitFor(() => named("Keep editing") !== undefined, "the question"),
+		/** The question is gone, and the card is still open on the calendar. */
+		keeps: async () => {
+			await dom.waitFor(
+				() => named("Keep editing") === undefined,
+				"the question to go",
+			);
+			assert.notEqual(
+				dom.query('[role="toolbar"][aria-label="Calendar"]'),
+				null,
+			);
+			assert.equal(title()?.value, "Night train");
+		},
 		arrives: (path: string) =>
 			dom.waitFor(() => window.location.pathname === path, path, 10_000),
 	};
@@ -88,9 +105,9 @@ test("Keep editing after Forward stays on the card's own entry", async (t) => {
 		app.go(1);
 		await app.asks();
 		await app.press("Keep editing");
-		await app.arrives(week);
+		await app.keeps();
+		assert.equal(window.location.pathname, week);
 		assert.equal(step(), entry, `the ${time} time`);
-		assert.equal(app.title()?.value, "Night train");
 	}
 
 	app.go(1);
@@ -98,6 +115,44 @@ test("Keep editing after Forward stays on the card's own entry", async (t) => {
 	await app.press("Discard");
 	await app.arrives("/mail/inbox");
 	await app.dom.waitFor(() => app.title() === null, "the card to go");
+});
+
+test("a move that lands before the way back leaves the draft held", async (t) => {
+	const app = await openWeek(t);
+	const entry = step();
+	await app.visit("/mail");
+	await app.visit("/settings/calendars");
+	app.go(-2);
+	await app.arrives(week);
+	await app.typeEvent();
+
+	app.go(1);
+	await app.asks();
+	app.keepWith((keep) => {
+		window.history.go(1);
+		keep();
+	});
+	await app.arrives(week);
+	await app.keeps();
+	assert.equal(step(), entry);
+});
+
+test("Keep editing pressed twice goes back once", async (t) => {
+	const app = await openWeek(t);
+	await app.visit("/mail");
+	app.go(-1);
+	await app.arrives(week);
+	await app.typeEvent();
+
+	app.go(1);
+	await app.asks();
+	const go = t.mock.method(window.history, "go");
+	app.keepWith((keep) => {
+		keep();
+		keep();
+	});
+	await app.keeps();
+	assert.equal(go.mock.callCount(), 1);
 });
 
 test("Forward to the full form asks before it replaces the card", async (t) => {
@@ -112,8 +167,8 @@ test("Forward to the full form asks before it replaces the card", async (t) => {
 	app.go(1);
 	await app.asks();
 	await app.press("Keep editing");
-	await app.arrives(week);
-	assert.equal(app.title()?.value, "Night train");
+	await app.keeps();
+	assert.equal(window.location.pathname, week);
 
 	await app.press("More options");
 	await app.arrives(`${week}/new`);
