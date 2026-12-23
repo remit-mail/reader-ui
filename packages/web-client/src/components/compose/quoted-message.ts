@@ -1,4 +1,5 @@
 import type { RemitImapDescribeMessageResponse } from "@remit/api-http-client/types.gen.ts";
+import { UnrecoverableBodyError } from "@remit/data-ports/errors";
 import type {
 	QuotedBlock,
 	QuotedSourceBody,
@@ -18,21 +19,36 @@ type QuoteRules = typeof import("@remit/data-ports/quoted-message");
 /** The original, as the message being written will carry it. */
 export type QuotedOriginal = QuotedBlock & Pick<QuoteRules, "textAboveQuote">;
 
+/**
+ * What the rules may count for one quote. Measured in Chrome at this limit: at
+ * most 170 MB more in the tab, and two seconds on a processor slowed down four
+ * times. Twice as much took three seconds, and up to four more for a save.
+ */
+const QUOTE_MEMORY_BYTES = 64 * 1024 * 1024;
+
 /** The original with its date in the reader's own language and time zone. */
 export const quoteOriginal = (
 	rules: QuoteRules,
 	kind: QuoteKind,
 	envelope: RemitImapDescribeMessageResponse["envelope"],
 	body: QuotedSourceBody,
-): QuotedOriginal => ({
-	...rules.buildQuotedBlock(
-		kind,
-		{ ...envelope, date: toDate(envelope.date).getTime() },
-		body,
-		{ locale: getLocale() },
-	),
-	textAboveQuote: rules.textAboveQuote,
-});
+): QuotedOriginal | "too-large" => {
+	try {
+		return {
+			...rules.buildQuotedBlock(
+				kind,
+				{ ...envelope, date: toDate(envelope.date).getTime() },
+				body,
+				{ locale: getLocale() },
+				QUOTE_MEMORY_BYTES,
+			),
+			textAboveQuote: rules.textAboveQuote,
+		};
+	} catch (error) {
+		if (error instanceof UnrecoverableBodyError) return "too-large";
+		throw error;
+	}
+};
 
 /**
  * What the two body columns carry for this mode.

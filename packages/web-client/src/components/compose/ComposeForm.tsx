@@ -32,9 +32,9 @@ import {
 	ComposeSmtpAlert,
 	ComposeSubjectField,
 	composeHeaderSummary,
+	composeQuoteMissingMessage,
 	defaultComposeLanguages,
 	modeOfDraft,
-	NO_QUOTABLE_BODY_FORWARD_MESSAGE,
 	QuotedText,
 	type RichTextValue,
 	Skeleton,
@@ -777,7 +777,6 @@ export const ComposeForm = ({
 	 */
 	const quoteHasNoBody =
 		isQuoting && !documentHoldsQuote && sourceHasNoQuotableBody;
-	const nothingToForward = quoteHasNoBody && quoteMode === "forward";
 
 	/**
 	 * The original as it will be sent, and as it is shown while the answer is
@@ -788,7 +787,7 @@ export const ComposeForm = ({
 	 * the quote already in it, so the editor holds it and appending a second copy
 	 * would send the original twice.
 	 */
-	const quotedOriginal = useMemo<QuotedOriginal | undefined>(() => {
+	const quote = useMemo<QuotedOriginal | "too-large" | undefined>(() => {
 		if (!isQuoting || !sourceMessage || documentHoldsQuote) return undefined;
 		if (!sourceBody || !quoteRules) return undefined;
 		return quoteOriginal(quoteRules, quoteMode, sourceMessage.envelope, {
@@ -803,6 +802,17 @@ export const ComposeForm = ({
 		quoteRules,
 		quoteMode,
 	]);
+	const quotedOriginal = quote === "too-large" ? undefined : quote;
+	const quoteMissing =
+		quote === "too-large"
+			? quote
+			: quoteHasNoBody
+				? "attachments-only"
+				: undefined;
+	const forwardRefusal =
+		quoteMissing && quoteMode === "forward"
+			? composeQuoteMissingMessage(quoteMode, quoteMissing)
+			: undefined;
 
 	const senderName =
 		sourceMessage?.envelope.from[0]?.displayName ??
@@ -1078,11 +1088,8 @@ export const ComposeForm = ({
 			// fix, and this one names something about the message being forwarded
 			// that they cannot. The banner above states it the whole time either
 			// way, so the press is better spent on the fixable thing.
-			if (nothingToForward) {
-				return {
-					status: "blocked",
-					reason: NO_QUOTABLE_BODY_FORWARD_MESSAGE,
-				};
+			if (forwardRefusal) {
+				return { status: "blocked", reason: forwardRefusal };
 			}
 			return { status: "ready", accountId: selectedAccountId };
 		},
@@ -1094,7 +1101,7 @@ export const ComposeForm = ({
 			quoteIsLoading,
 			quoteSourceIsLoading,
 			attachmentBlockingReason,
-			nothingToForward,
+			forwardRefusal,
 		],
 	);
 	const sendReadiness = useMemo<SendReadiness>(
@@ -1352,8 +1359,8 @@ export const ComposeForm = ({
 							configureRef={smtpConfigureRef}
 						/>
 					) : null}
-					{quoteHasNoBody ? (
-						<ComposeQuoteMissingAlert mode={quoteMode} />
+					{quoteMissing ? (
+						<ComposeQuoteMissingAlert mode={quoteMode} reason={quoteMissing} />
 					) : null}
 					{sourceBodyFailed || quoteNeedsReload ? (
 						<Alert

@@ -12,6 +12,12 @@ import * as rules from "@remit/data-ports/quoted-message";
 import type { RichTextValue } from "@remit/ui";
 import { outgoingBody, quoteOriginal } from "./quoted-message";
 
+const quoted = (...args: Parameters<typeof quoteOriginal>) => {
+	const original = quoteOriginal(...args);
+	assert.ok(original !== "too-large");
+	return original;
+};
+
 type Envelope = RemitImapDescribeMessageResponse["envelope"];
 
 const envelope = {
@@ -33,7 +39,7 @@ const written = (text: string, html: string): RichTextValue => ({
 });
 
 describe("the quoted original a reply carries", () => {
-	const block = quoteOriginal(rules, "reply", envelope, {
+	const block = quoted(rules, "reply", envelope, {
 		kind: "text",
 		content: "Are we still on for Thursday?\n\nI can do 12:30.",
 	});
@@ -55,7 +61,7 @@ describe("the quoted original a reply carries", () => {
 });
 
 describe("the quoted original a forward carries", () => {
-	const block = quoteOriginal(
+	const block = quoted(
 		rules,
 		"forward",
 		{
@@ -87,7 +93,7 @@ describe("the quoted original a forward carries", () => {
 
 describe("the two representations of one original", () => {
 	it("reads an HTML original into lines for the text column", () => {
-		const block = quoteOriginal(rules, "reply", envelope, {
+		const block = quoted(rules, "reply", envelope, {
 			kind: "html",
 			content: "<p>First paragraph.</p><p>Second paragraph.</p>",
 		});
@@ -97,7 +103,7 @@ describe("the two representations of one original", () => {
 	});
 
 	it("escapes a plain-text original on its way into the HTML column", () => {
-		const block = quoteOriginal(rules, "reply", envelope, {
+		const block = quoted(rules, "reply", envelope, {
 			kind: "text",
 			content: '5 < 6 & "quoted"',
 		});
@@ -107,7 +113,7 @@ describe("the two representations of one original", () => {
 });
 
 describe("the body a send leaves with", () => {
-	const block = quoteOriginal(rules, "reply", envelope, {
+	const block = quoted(rules, "reply", envelope, {
 		kind: "text",
 		content: "Are we still on for Thursday?",
 	});
