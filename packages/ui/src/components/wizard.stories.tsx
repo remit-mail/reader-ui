@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
-import { AtSign, Inbox, Server } from "../icons.js";
+import { Inbox, Server } from "../icons.js";
 import type { ServerSecurity } from "../lib/server-security.js";
 import { ConnectorTile, ServerFields } from "./wizard.js";
 
@@ -19,7 +19,7 @@ function TileRow({ children }: { children: React.ReactNode }) {
 	);
 }
 
-/** Selectable connectors: one active, one selected, one "soon". */
+/** Selectable connectors: one is selected. */
 export const Connectors: Story = {
 	render: () => {
 		const [selected, setSelected] = useState("imap");
@@ -39,32 +39,9 @@ export const Connectors: Story = {
 					selected={selected === "microsoft"}
 					onSelect={() => setSelected("microsoft")}
 				/>
-				<ConnectorTile
-					name="Gmail"
-					description="Sign in with Google. No app passwords."
-					icon={<AtSign className="size-5" />}
-					comingSoon
-				/>
 			</TileRow>
 		);
 	},
-};
-
-/**
- * A "soon" tile is muted but never disabled: pressing it surfaces a one-line
- * explainer instead of going dead (never-disable tenet, #798).
- */
-export const ComingSoonTilePressable: Story = {
-	render: () => (
-		<TileRow>
-			<ConnectorTile
-				name="Gmail"
-				description="Sign in with Google. No app passwords."
-				icon={<AtSign className="size-5" />}
-				comingSoon
-			/>
-		</TileRow>
-	),
 };
 
 function ServerFieldsDemo() {

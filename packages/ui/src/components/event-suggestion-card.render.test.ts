@@ -33,7 +33,6 @@ const render = (overrides: Partial<EventSuggestion>, zoneChoice?: string) =>
 			onAdd: () => undefined,
 			onReview: () => undefined,
 			onDismiss: () => undefined,
-			onOpenThread: () => undefined,
 		}),
 	);
 

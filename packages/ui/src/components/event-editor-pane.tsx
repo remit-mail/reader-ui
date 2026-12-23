@@ -6,8 +6,6 @@ import { Button } from "./ui/button.js";
 export interface EventEditorPaneProps {
 	/** What the pane is doing: "New event", "Edit event". */
 	title: string;
-	/** The one line of context the title cannot carry — which day, which series. */
-	subtitle?: string;
 	onClose: () => void;
 	children: ReactNode;
 	className?: string;
@@ -22,7 +20,6 @@ export interface EventEditorPaneProps {
  */
 export function EventEditorPane({
 	title,
-	subtitle,
 	onClose,
 	children,
 	className,
@@ -33,11 +30,6 @@ export function EventEditorPane({
 				<h2 className="shrink-0 text-xs font-medium text-foreground">
 					{title}
 				</h2>
-				{subtitle !== undefined && subtitle !== "" && (
-					<span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-						{subtitle}
-					</span>
-				)}
 				<Button
 					variant="ghost"
 					size="icon-sm"

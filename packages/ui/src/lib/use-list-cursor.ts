@@ -27,10 +27,6 @@ interface UseListCursorOptions {
 	isDesktop: boolean;
 	/** Seeds the cursor — normally the open thread. */
 	initialFocusedId?: string;
-	/** Rows ticked on first render, for a surface that opens with a selection. */
-	initialSelectedIds?: readonly string[];
-	/** Extra teardown run before the selection is cleared. */
-	onExitSelection?: () => void;
 }
 
 export interface ListCursor {
@@ -73,8 +69,6 @@ export const useListCursor = ({
 	orderedIds,
 	isDesktop,
 	initialFocusedId,
-	initialSelectedIds,
-	onExitSelection,
 }: UseListCursorOptions): ListCursor => {
 	// The keyboard "where am I" pointer, distinct from the open thread
 	// (the message segment in the path). j/k move this cursor; Enter opens the
@@ -103,11 +97,11 @@ export const useListCursor = ({
 		setFocusedId(id);
 	}, []);
 
-	const selection = useSelection({ initialSelectedIds });
+	const selection = useSelection();
 	const {
 		selectedCount,
 		toggle: toggleCheck,
-		clearSelection,
+		clearSelection: exitSelection,
 		selectRange,
 		setAnchor,
 		selectAll,
@@ -128,11 +122,6 @@ export const useListCursor = ({
 	// the pointer between mousedown and click, so the click lands on empty space
 	// and nothing opens (#85).
 	const cursorMovedByPointerRef = useRef(false);
-
-	const exitSelection = useCallback(() => {
-		onExitSelection?.();
-		clearSelection();
-	}, [clearSelection, onExitSelection]);
 
 	const focusIndex = useMemo(
 		() => (focusedMessageId ? orderedIds.indexOf(focusedMessageId) : -1),

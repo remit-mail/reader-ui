@@ -25,8 +25,6 @@ export interface PlainTextEditorProps {
 	initialCaret?: ComposeCaret;
 	insertion?: ComposeInsertion;
 	onInserted?: (version: number) => void;
-	placeholder?: string;
-	ariaLabel?: string;
 	/** Pinned to the right of the toolbar strip. The mode toggle rides here. */
 	trailing?: ReactNode;
 	/**
@@ -70,8 +68,6 @@ export const PlainTextEditor = ({
 	onChange,
 	onSubmit,
 	initialCaret,
-	placeholder = "Write your message…",
-	ariaLabel = "Message body",
 	trailing,
 	lang,
 	insertion,
@@ -213,8 +209,8 @@ export const PlainTextEditor = ({
 				onKeyDown={handleKeyDown}
 				onPaste={handlePaste}
 				lang={lang}
-				aria-label={ariaLabel}
-				placeholder={placeholder}
+				aria-label="Message body"
+				placeholder="Write your message…"
 				data-testid="compose-body-plain"
 				spellCheck
 				className="w-full shrink-0 grow resize-none whitespace-pre-wrap break-words bg-background px-3 py-2 font-mono text-sm text-foreground outline-none placeholder:text-faint"

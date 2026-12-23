@@ -92,7 +92,6 @@ function List({ initial }: { initial: EventSuggestion[] }) {
 						onAdd={() => drop(suggestion.id)}
 						onReview={() => undefined}
 						onDismiss={() => drop(suggestion.id)}
-						onOpenThread={() => undefined}
 					/>
 				),
 			}))}

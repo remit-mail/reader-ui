@@ -1,8 +1,5 @@
 import { type RefObject, useEffect } from "react";
 
-/** Arrow-key axis a roving-focus group listens on. */
-export type RovingOrientation = "vertical" | "horizontal";
-
 /**
  * Marks the focusable element of a message-list row. Spread it onto the row's
  * own control so the list's arrow-key cursor walks rows and steps over the
@@ -15,22 +12,19 @@ export const LIST_ROW_SELECTOR = "[data-list-row]";
 
 /**
  * Next index for a roving-tabindex group given a keystroke, the current index,
- * and the item count. Clamps at both ends; `Home`/`End` jump regardless of
- * orientation. Returns null when the key is not one the group owns.
+ * and the item count. Clamps at both ends; `Home`/`End` jump.
+ * Returns null when the key is not one the group owns.
  */
 export function rovingNextIndex(
 	key: string,
 	currentIndex: number,
 	itemCount: number,
-	orientation: RovingOrientation = "vertical",
 ): number | null {
 	if (itemCount === 0) return null;
-	const forwardKey = orientation === "vertical" ? "ArrowDown" : "ArrowRight";
-	const backwardKey = orientation === "vertical" ? "ArrowUp" : "ArrowLeft";
-	if (key === forwardKey) {
+	if (key === "ArrowDown") {
 		return currentIndex < 0 ? 0 : Math.min(currentIndex + 1, itemCount - 1);
 	}
-	if (key === backwardKey) {
+	if (key === "ArrowUp") {
 		return currentIndex <= 0 ? 0 : currentIndex - 1;
 	}
 	if (key === "Home") return 0;
@@ -42,12 +36,6 @@ export interface UseRovingFocusOptions {
 	containerRef: RefObject<HTMLElement | null>;
 	/** CSS selector, scoped to the container, matching every roving item. */
 	itemSelector: string;
-	orientation?: RovingOrientation;
-	/**
-	 * Off when a keyboard layer above the group owns the same keys — the hook
-	 * binds nothing and leaves the tabindex to whoever does. Defaults on.
-	 */
-	enabled?: boolean;
 }
 
 function rovingItems(
@@ -59,8 +47,8 @@ function rovingItems(
 
 /**
  * Arrow-key traversal over the focusable items inside a container, with a
- * roving tabindex so Tab reaches the group at one stop and Up/Down (or
- * Left/Right) walk it from there. Pass the container's ref; the hook binds its
+ * roving tabindex so Tab reaches the group at one stop and Up/Down
+ * walk it from there. Pass the container's ref; the hook binds its
  * own listeners to it.
  *
  * Items are discovered by querying the DOM rather than threading an index
@@ -75,13 +63,10 @@ function rovingItems(
 export function useRovingFocus({
 	containerRef,
 	itemSelector,
-	orientation = "vertical",
-	enabled = true,
 }: UseRovingFocusOptions): void {
 	// No dependency array: items appear and disappear as sections expand, rows
 	// load, or filters change, none of which this hook's own inputs describe.
 	useEffect(() => {
-		if (!enabled) return;
 		const container = containerRef.current;
 		if (!container) return;
 
@@ -103,12 +88,7 @@ export function useRovingFocus({
 			}
 			const items = rovingItems(container, itemSelector);
 			const currentIndex = items.indexOf(document.activeElement as HTMLElement);
-			const nextIndex = rovingNextIndex(
-				event.key,
-				currentIndex,
-				items.length,
-				orientation,
-			);
+			const nextIndex = rovingNextIndex(event.key, currentIndex, items.length);
 			if (nextIndex === null || nextIndex === currentIndex) return;
 			event.preventDefault();
 			event.stopPropagation();

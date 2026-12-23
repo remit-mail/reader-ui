@@ -1,9 +1,6 @@
-import type { ReactNode } from "react";
-
 export interface AuthHeroProps {
 	wordmark?: string;
 	tagline?: string;
-	mark?: ReactNode;
 }
 
 const EnvelopeMark = () => (
@@ -27,11 +24,12 @@ const EnvelopeMark = () => (
 export function AuthHero({
 	wordmark = "remit,",
 	tagline = "your email client in the cloud.",
-	mark = <EnvelopeMark />,
 }: AuthHeroProps) {
 	return (
 		<div className="text-center pb-6">
-			<div className="flex items-center justify-center pb-3">{mark}</div>
+			<div className="flex items-center justify-center pb-3">
+				<EnvelopeMark />
+			</div>
 			<h1 className="text-[1.75rem] font-semibold tracking-[-0.01em] text-foreground">
 				{wordmark}
 			</h1>

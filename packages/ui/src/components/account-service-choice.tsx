@@ -34,6 +34,16 @@ export const ACCOUNT_SERVICE_ROWS: AccountServiceRow[] = [
 	},
 ];
 
+/**
+ * How every surface names a service an account has switched off. One wording,
+ * so an account list, a picker and the sidebar say the same thing about the
+ * same account.
+ */
+export const ACCOUNT_SERVICE_OFF_LABEL: Record<AccountService, string> = {
+	Mail: "mail sync off",
+	Calendar: "calendar sync off",
+};
+
 export interface AccountServiceChoiceProps {
 	/** Services this provider has. Under two of them the rows are absent. */
 	offered: AccountService[];

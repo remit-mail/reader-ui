@@ -1,70 +1,13 @@
 import type { ReactElement, ReactNode } from "react";
 import type { ThreadCategory } from "../category-presentation.js";
-import type { TriageHandlers } from "../lib/keymap.js";
-import type { SelectionModifiers } from "../lib/use-selection.js";
 import type { AccountService } from "./account-service-choice.js";
 import type { ResultFolder } from "./folder-role.js";
 import type { SenderTrustLevel } from "./intelligence-panel.js";
 import type { RowSettlement } from "./message-settlement.js";
 
 /**
- * The list's selection, owned by whoever renders the list. The kit holds none
- * of it: a surface that offers multi-select already has the selected set, the
- * range anchor and the verbs the bar runs, and one set of rows can only ever
- * answer to one of them.
- *
- * `useSelection` is the model both the app and the kit's own stories drive this
- * from.
- */
-export interface MessageListSelection {
-	/** The ticked rows. */
-	selectedIds: ReadonlySet<string>;
-	/** Ticks or unticks one row — its checkbox, and a long press on touch. */
-	onToggle: (id: string) => void;
-	/**
-	 * A row click and the modifiers it carried. True when selection took the
-	 * click, in which case the row does not open.
-	 */
-	onRowSelect?: (id: string, modifiers: SelectionModifiers) => boolean;
-}
-
-/**
- * The keyboard layer above the list, owned by whoever mounts it. The handler
- * table is what the pane reads: it offers the keys that table answers, draws
- * the cursor the ones it answers move, and keeps its own arrow-key traversal
- * for the ones it does not. A layer that answers nothing offers nothing, so a
- * host cannot advertise a key it has not wired.
- *
- * `useListKeyboard` builds it; the pane hands `ref` back the element the layer
- * listens on.
- */
-export interface MessageListKeyboard {
-	/** The row the cursor sits on. */
-	focusedId: string | undefined;
-	/** What the layer answers, and therefore what the footer offers. */
-	handlers: TriageHandlers;
-	/** Takes the pane element the layer binds its keys to. */
-	ref: (element: HTMLElement | null) => void;
-}
-
-/**
- * Whether a layer answers the cursor keys, and so walks the rows itself. A list
- * under one stands its own roving-focus group down: both own the arrows, and
- * the group stops the press before the layer above hears it.
- */
-export function keyboardWalksRows(
-	keyboard: MessageListKeyboard | undefined,
-): keyboard is MessageListKeyboard {
-	if (keyboard === undefined) return false;
-	return (
-		keyboard.handlers.focusNext !== undefined &&
-		keyboard.handlers.focusPrevious !== undefined
-	);
-}
-
-/**
  * System-folder role for a sidebar mailbox, resolved by the web-client adapter —
- * the single detection path (see `mailbox-order.ts`). Absent = a custom user
+ * the single detection path (see `folder-roles.ts`). Absent = a custom user
  * folder. The kit pins, orders, and icons system folders purely by this role and
  * never inspects raw IMAP SPECIAL-USE strings itself. "inbox" is included even
  * though INBOX carries no SPECIAL-USE attribute (it is matched by name).
@@ -233,28 +176,9 @@ export interface ThreadSection {
 }
 
 export interface ThreadMessageData {
-	id: string;
 	fromName: string;
 	fromEmail: string;
-	toLabel: string;
-	dateLabel: string;
 	snippet: string;
-	bodyHtml: string;
-	expanded?: boolean;
-	/**
-	 * Designed HTML mail (newsletters/marketing): render the body inside a
-	 * hairline content frame that hugs left. The email keeps its own colors
-	 * inside the frame (never dark-inverted); the frame contains the
-	 * brightness so a white 600px blast doesn't glow to the pane edge.
-	 */
-	framed?: boolean;
-}
-
-export interface ThreadData {
-	subject: string;
-	messages: ThreadMessageData[];
-	/** Danger banner above the body (authenticity verdicts only). */
-	warning?: string;
 }
 
 export type Density = "comfortable" | "compact";

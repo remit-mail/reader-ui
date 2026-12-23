@@ -11,14 +11,11 @@ import type { CalendarClash } from "./calendar-types.js";
 
 export interface CalendarClashStripProps {
 	clashes: CalendarClash[];
-	/** What the clear case says. The caller knows which span was checked. */
-	clearText?: string;
 	className?: string;
 }
 
 export function CalendarClashStrip({
 	clashes,
-	clearText = "Nothing else is booked over it.",
 	className,
 }: CalendarClashStripProps) {
 	if (clashes.length === 0)
@@ -30,7 +27,7 @@ export function CalendarClashStrip({
 				)}
 			>
 				<Check className="size-3.5 shrink-0 text-success" aria-hidden />
-				{clearText}
+				Nothing else is booked over it.
 			</p>
 		);
 

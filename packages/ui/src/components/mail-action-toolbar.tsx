@@ -38,13 +38,6 @@ export interface MailActionToolbarProps {
 	 * unstarred state it does not know yet.
 	 */
 	isStarred?: boolean;
-	/**
-	 * Whether to render the triage cluster (move-to-trash / move / flag).
-	 * Defaults to `true` for the desktop reading-pane toolbar. The mobile pane
-	 * sets it `false` because its management bar already owns triage — rendering
-	 * both would create duplicate accessible names.
-	 */
-	showTriage?: boolean;
 	onReply?: () => void;
 	onReplyAll?: () => void;
 	onForward?: () => void;
@@ -64,8 +57,7 @@ export interface MailActionToolbarProps {
 }
 
 /**
- * The reading-pane action toolbar, shared between the remit-ui AppShell
- * reference and the live client. Buttons are always pressable: where a press
+ * The reading-pane action toolbar, as the app shows it. Buttons are always pressable: where a press
  * cannot act — no thread open, or no handler wired for that verb — it calls
  * `onUnavailable(action)` so the host can explain why, rather than greying out
  * (the never-disable tenet — a `disabled` button gives the user no path to
@@ -77,7 +69,6 @@ export function MailActionToolbar({
 	onUnavailable,
 	unavailableHint,
 	isStarred,
-	showTriage = true,
 	onReply,
 	onReplyAll,
 	onForward,
@@ -140,41 +131,37 @@ export function MailActionToolbar({
 				>
 					<Forward />
 				</Button>
-				{showTriage && (
-					<>
-						<span className="mx-1 h-4 w-px bg-border" aria-hidden />
-						<Button
-							variant="ghost"
-							size="icon-sm"
-							title={deleteTitle}
-							aria-label="Move to Trash"
-							onClick={act("delete", onDelete)}
-						>
-							<Trash />
-						</Button>
-						{moveSlot ?? (
-							<Button
-								variant="ghost"
-								size="icon-sm"
-								title="Move to mailbox"
-								aria-label="Move to mailbox"
-								onClick={act("move", onMove)}
-							>
-								<FolderInput />
-							</Button>
-						)}
-						<Button
-							variant="ghost"
-							size="icon-sm"
-							title={flagTitle}
-							aria-label="Star"
-							aria-pressed={isStarred}
-							onClick={act("flag", onToggleStar)}
-						>
-							<Star className={cn(isStarred && "fill-warning text-warning")} />
-						</Button>
-					</>
+				<span className="mx-1 h-4 w-px bg-border" aria-hidden />
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					title={deleteTitle}
+					aria-label="Move to Trash"
+					onClick={act("delete", onDelete)}
+				>
+					<Trash />
+				</Button>
+				{moveSlot ?? (
+					<Button
+						variant="ghost"
+						size="icon-sm"
+						title="Move to mailbox"
+						aria-label="Move to mailbox"
+						onClick={act("move", onMove)}
+					>
+						<FolderInput />
+					</Button>
 				)}
+				<Button
+					variant="ghost"
+					size="icon-sm"
+					title={flagTitle}
+					aria-label="Star"
+					aria-pressed={isStarred}
+					onClick={act("flag", onToggleStar)}
+				>
+					<Star className={cn(isStarred && "fill-warning text-warning")} />
+				</Button>
 				<div className="flex-1" />
 				{children}
 			</header>
