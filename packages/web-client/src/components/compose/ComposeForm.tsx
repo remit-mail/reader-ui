@@ -1,5 +1,6 @@
 import {
 	configOperationsGetConfigOptions,
+	messageOperationsDescribeMessageOptions,
 	outboxDetailOperationsDeleteOutboxMessageMutation,
 	outboxDetailOperationsGetOutboxMessageOptions,
 	outboxDetailOperationsSendOutboxMessageMutation,
@@ -26,7 +27,6 @@ import {
 	ComposeFormShell,
 	ComposeHeader,
 	ComposeQuoteMissingAlert,
-	type ComposeQuoteMissingReason,
 	type ComposeQuoteMode,
 	type ComposeSendState,
 	type ComposeShellLayout,
@@ -90,7 +90,11 @@ import {
 	quoteOriginal,
 } from "./quoted-message.js";
 import { RecipientEdits, type RecipientField } from "./recipient-edits";
-import { markRefusedForward, readDraftHtml } from "./refused-forward.js";
+import {
+	markWithoutOriginal,
+	readDraftHtml,
+	type WithoutOriginal,
+} from "./refused-forward.js";
 
 const LazyComposeBody = lazy(() =>
 	import("@remit/ui/rich-text").then((m) => ({ default: m.ComposeBody })),
@@ -107,6 +111,8 @@ interface ComposeFormProps {
 	mode: ComposeMode;
 	account?: RemitImapAccountResponse;
 	sourceMessage?: RemitImapDescribeMessageResponse;
+	/** Which message that is, known before it has arrived. */
+	sourceMessageId?: string;
 	/**
 	 * The draft this composer writes to. Absent until there is one, and owned by
 	 * whoever mounted the form — the address for the compose route, the inline
@@ -214,8 +220,8 @@ const QUOTE_FAILED_MESSAGE =
 
 /**
  * The script that writes the quote did not load. The browser keeps that failure
- * until the page reloads, and a saved draft reopens without the quote, so only a
- * new reply on a new page has it.
+ * until the page reloads, and a saved reply reopens without the quote, so only a
+ * new one on a new page has it.
  */
 const quoteNeedsReloadMessage = (mode: ComposeQuoteMode): string =>
 	`${QUOTE_FAILED_MESSAGE} To include it, copy your text, reload the page and start a new ${mode}.`;
@@ -381,6 +387,7 @@ export const ComposeForm = ({
 	mode,
 	account,
 	sourceMessage,
+	sourceMessageId,
 	outboxMessageId,
 	seed,
 	insertion,
@@ -455,14 +462,16 @@ export const ComposeForm = ({
 	/**
 	 * Whether the document on screen already carries the quoted original. True of
 	 * exactly one thing: a draft read back from the server, which was saved with
-	 * the quote in its body, unless it is a refused forward. Held as state because
-	 * the quote is assembled during render.
+	 * the quote in its body, unless it says it has none. Held as state because the
+	 * quote is assembled during render.
 	 */
 	const [documentHoldsQuote, setDocumentHoldsQuote] = useState(
 		outboxMessageId !== undefined,
 	);
-	/** Why the draft on screen was saved as a forward without its original. */
-	const [savedRefusal, setSavedRefusal] = useState<ComposeQuoteMissingReason>();
+	/** Set when the draft on screen was saved as a forward without its original. */
+	const [savedWithout, setSavedWithout] = useState<WithoutOriginal>();
+	/** The person pressed Send on a forward whose original could not be loaded. */
+	const [sentWithout, setSentWithout] = useState(false);
 	/**
 	 * The mode the fields on screen were last written for, so the original fills
 	 * them once per answer however often it loads. A draft that is resumed holds
@@ -530,7 +539,8 @@ export const ComposeForm = ({
 		prevOutboxMessageIdRef.current = outboxMessageId;
 		if (previous === undefined) return;
 		setDocumentHoldsQuote(outboxMessageId !== undefined);
-		setSavedRefusal(undefined);
+		setSavedWithout(undefined);
+		setSentWithout(false);
 		seededModeRef.current =
 			outboxMessageId !== undefined ? modeRef.current : undefined;
 		recipientEdits.clear();
@@ -689,8 +699,8 @@ export const ComposeForm = ({
 		// does not gain a second wrapper on its next autosave. A plain draft has
 		// no HTML to have carried one, and comes back on the account default.
 		const stored = readDraftHtml(draft.htmlBody);
-		setDocumentHoldsQuote(!stored.refusal);
-		setSavedRefusal(stored.refusal);
+		setDocumentHoldsQuote(!stored.withoutOriginal);
+		setSavedWithout(stored.withoutOriginal);
 		const loadedHtml = stored.html;
 		const loadedText = draft.textBody ?? "";
 		setBodyMode(stored.mode);
@@ -768,19 +778,36 @@ export const ComposeForm = ({
 
 	// Quoted reply/forward content lives at the per-part `contentUrl` since
 	// #224 PR 3 — fetch it via the same hook MessageBody uses.
-	const isQuoting =
+	const isAnswering =
 		mode === "reply" || mode === "reply-all" || mode === "forward";
+	// Drafts opens a draft without its original, so a forward that still needs
+	// one asks for it here.
+	const savedOriginalId = isAnswering ? undefined : savedWithout?.originalId;
+	const {
+		data: savedOriginal,
+		isError: savedOriginalFailed,
+		refetch: refetchSavedOriginal,
+	} = useQuery({
+		...messageOperationsDescribeMessageOptions({
+			path: { messageId: savedOriginalId ?? "" },
+		}),
+		enabled: savedOriginalId !== undefined,
+	});
+	const isQuoting = isAnswering || savedOriginalId !== undefined;
+	const original = savedOriginalId ? savedOriginal : sourceMessage;
 	const {
 		data: sourceBody,
 		isLoading: sourceBodyIsLoading,
-		isError: sourceBodyFailed,
+		isError: bodyFailed,
 		hasNoRenderablePart: sourceHasNoQuotableBody,
 		refetch: refetchSourceBody,
 	} = useMessageBodyContent({
-		messageId: sourceMessage?.message.messageId,
-		bodyParts: sourceMessage?.bodyParts,
-		enabled: isQuoting && !!sourceMessage,
+		messageId: original?.message.messageId,
+		bodyParts: original?.bodyParts,
+		enabled: isQuoting && !!original,
 	});
+
+	const sourceBodyFailed = bodyFailed || savedOriginalFailed;
 
 	/**
 	 * The rules bring an HTML parser that only a quote needs, so they load beside
@@ -804,7 +831,7 @@ export const ComposeForm = ({
 	const quoteIsLoading = sourceBodyIsLoading || quoteRulesAreLoading;
 	const quoteNeedsReload = needsQuoteRules && quoteRulesFailed;
 
-	// Drafts opens a refused forward as a new message, which quotes nothing itself.
+	// Of the drafts that open as a new message, only a forward still has a quote to get.
 	const quoteMode: ComposeQuoteMode =
 		mode === "reply" || mode === "reply-all" ? "reply" : "forward";
 
@@ -815,7 +842,7 @@ export const ComposeForm = ({
 	 * refused by nothing, because "no part picked" reads the same here as "this
 	 * message has no part to pick" (#1030).
 	 */
-	const quoteSourceIsLoading = isQuoting && !sourceMessage;
+	const quoteSourceIsLoading = isQuoting && !original && !savedOriginalFailed;
 
 	/**
 	 * The message being answered arrived carrying attachments and no text. A
@@ -840,15 +867,15 @@ export const ComposeForm = ({
 	 * would send the original twice.
 	 */
 	const quote = useMemo<QuotedOriginal | "too-large" | undefined>(() => {
-		if (!isQuoting || !sourceMessage || documentHoldsQuote) return undefined;
+		if (!isQuoting || !original || documentHoldsQuote) return undefined;
 		if (!sourceBody || !quoteRules) return undefined;
-		return quoteOriginal(quoteRules, quoteMode, sourceMessage.envelope, {
+		return quoteOriginal(quoteRules, quoteMode, original.envelope, {
 			kind: sourceBody.kind,
 			content: sourceBody.body,
 		});
 	}, [
 		isQuoting,
-		sourceMessage,
+		original,
 		documentHoldsQuote,
 		sourceBody,
 		quoteRules,
@@ -862,14 +889,24 @@ export const ComposeForm = ({
 				? "attachments-only"
 				: quotedOriginal
 					? undefined
-					: savedRefusal;
+					: savedWithout?.refusal;
 	const refusedForward = quoteMode === "forward" ? quoteMissing : undefined;
 	const forwardRefusal =
 		refusedForward && composeQuoteMissingMessage("forward", refusedForward);
 
+	/** The original a forward still has to get, so its draft can ask for it later. */
+	const missingOriginalId =
+		isQuoting &&
+		quoteMode === "forward" &&
+		!documentHoldsQuote &&
+		!quotedOriginal &&
+		!sentWithout
+			? (savedOriginalId ?? sourceMessageId ?? original?.message.messageId)
+			: undefined;
+
 	const senderName =
-		sourceMessage?.envelope.from[0]?.displayName ??
-		sourceMessage?.envelope.from[0]?.normalizedEmail;
+		original?.envelope.from[0]?.displayName ??
+		original?.envelope.from[0]?.normalizedEmail;
 
 	// The draft id is a path segment, so Back after a send — or a restored tab —
 	// reopens the composer on a row the send already filed and deleted. There is
@@ -909,6 +946,7 @@ export const ComposeForm = ({
 				cc: ccAddresses,
 				bcc: bccAddresses,
 			},
+			isSend = false,
 		) => {
 			if (
 				!accountId ||
@@ -922,6 +960,11 @@ export const ComposeForm = ({
 				composeLanguage,
 				quotedOriginal,
 			);
+			const withoutOriginal: WithoutOriginal | undefined = refusedForward
+				? { refusal: refusedForward }
+				: missingOriginalId && !isSend
+					? { originalId: missingOriginalId }
+					: undefined;
 			return {
 				accountId,
 				toAddresses: recipients.to.map((address) => address.email),
@@ -929,8 +972,8 @@ export const ComposeForm = ({
 				bccAddresses: recipients.bcc.map((address) => address.email),
 				subject,
 				textBody: outgoing.textBody,
-				htmlBody: refusedForward
-					? markRefusedForward(refusedForward, bodyMode, outgoing)
+				htmlBody: withoutOriginal
+					? markWithoutOriginal(withoutOriginal, bodyMode, outgoing)
 					: outgoing.htmlBody,
 				...(sourceMessage && (mode === "reply" || mode === "reply-all")
 					? replyThread(
@@ -953,6 +996,7 @@ export const ComposeForm = ({
 			composeLanguage,
 			quotedOriginal,
 			refusedForward,
+			missingOriginalId,
 			subject,
 			sourceMessage,
 			mode,
@@ -1289,8 +1333,9 @@ export const ComposeForm = ({
 			try {
 				stopAutoSave();
 
-				const payload = draftPayload(accountId, recipients);
+				const payload = draftPayload(accountId, recipients, true);
 				if (!payload) return;
+				setSentWithout(true);
 				const createdThisAttempt = !outboxMessageId;
 				const flushed = await saveImmediately(payload);
 
@@ -1492,7 +1537,8 @@ export const ComposeForm = ({
 										variant="secondary"
 										className="mt-2"
 										onClick={() => {
-											void refetchSourceBody();
+											if (savedOriginalFailed) void refetchSavedOriginal();
+											else void refetchSourceBody();
 										}}
 									>
 										Try again

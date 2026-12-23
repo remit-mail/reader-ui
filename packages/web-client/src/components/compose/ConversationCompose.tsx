@@ -77,6 +77,7 @@ export const ConversationCompose = ({ surface }: { surface: ReplyAddress }) => {
 				mode={surface.mode}
 				account={account}
 				sourceMessage={sourceMessage}
+				sourceMessageId={surface.sourceMessageId}
 				outboxMessageId={surface.outboxMessageId}
 				seed={surface.seed}
 				insertion={insertion}
