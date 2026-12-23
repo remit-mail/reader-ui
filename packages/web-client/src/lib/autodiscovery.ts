@@ -222,7 +222,7 @@ export function getEmailDomain(email: string): string | null {
 }
 
 /** Names reserved for private networks, and IP addresses: no other site knows them. */
-const PRIVATE_DOMAIN = /\.(local|localhost|internal|home\.arpa|\d+)$/;
+const PRIVATE_DOMAIN = /(^|\.)(local|localhost|internal|home\.arpa|\d+)$/;
 
 function parseServer(server: Element): ServerSettings | null {
 	const read = (name: string) =>

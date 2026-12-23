@@ -74,6 +74,7 @@ describe("autodiscovery lookups", () => {
 			"office.local",
 			"mail.localhost",
 			"corp.internal",
+			"home.arpa",
 			"nas.home.arpa",
 			"192.168.1.5",
 		]) {
