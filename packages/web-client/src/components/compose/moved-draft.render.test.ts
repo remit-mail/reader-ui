@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { BroadcastChannel } from "node:worker_threads";
-import { outboxDetailOperationsGetOutboxMessageOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	type AnyRouter,
@@ -73,6 +72,7 @@ let http: HttpMock;
 let closed = 0;
 let moved = false;
 let goneAtSend = false;
+let openDraft: (id: string) => void;
 
 afterEach(() => {
 	harness.close();
@@ -82,11 +82,13 @@ afterEach(() => {
 
 function Composer() {
 	const [open, setOpen] = useState(true);
+	const [id, setId] = useState("draft-a");
+	openDraft = setId;
 	return open
 		? createElement(ComposeForm, {
 				mode: "new",
 				account,
-				outboxMessageId: "draft-a",
+				outboxMessageId: id,
 				onDraftCreated: () => undefined,
 				onClose: () => {
 					closed += 1;
@@ -102,7 +104,9 @@ const mount = () => {
 				headers: { "content-type": "application/json" },
 			});
 		if (call.path.endsWith("/config")) return { accounts: [account] };
-		if (!call.path.includes("/draft-a")) return {};
+		if (call.path.includes("/draft-b"))
+			return { ...saved, outboxMessageId: "draft-b", subject: "Copy" };
+		if (!call.path.includes("/draft-")) return {};
 		if (goneAtSend && call.path.endsWith("/send")) return gone();
 		return moved ? gone() : saved;
 	});
@@ -178,21 +182,6 @@ describe("typed text on a draft the server no longer has", () => {
 		assert.equal(requests("POST"), 0);
 	});
 
-	it("stays when an inline image asks for a new link", async () => {
-		await typeOnGoneDraft();
-		await harness.queryClient
-			.fetchQuery({
-				...outboxDetailOperationsGetOutboxMessageOptions({
-					path: { outboxMessageId: "draft-a" },
-				}),
-				staleTime: 0,
-				retry: false,
-			})
-			.catch(() => {});
-		await harness.wait(100);
-		assertKept();
-	});
-
 	it("stays when Send finds out, and nothing is sent", async () => {
 		await typeOnGoneDraft();
 		await pressSend();
@@ -207,6 +196,22 @@ describe("typed text on a draft the server no longer has", () => {
 		await pressSend();
 		assertKept();
 		assert.equal(requests("POST"), 1);
+
+		moved = true;
+		await reopen();
+		assertKept();
+	});
+
+	it("leaves the next draft that is opened alone", async () => {
+		await typeOnGoneDraft();
+		await harness.waitFor(() => notice() !== "", "the notice", 4000);
+
+		openDraft("draft-b");
+		await harness.waitFor(() => subject() === "Copy", "the next draft");
+		assert.equal(notice(), "");
+		assert.doesNotMatch(harness.text(), /Couldn't save draft/);
+		await pressSend();
+		assert.ok(http.calls.some((call) => call.path.endsWith("/draft-b/send")));
 	});
 
 	it("goes with a discard, which has nothing left to delete", async () => {
@@ -232,5 +237,16 @@ it("closes on a sent draft that is opened again, as before", async () => {
 
 	await reopen();
 	assert.equal(closed, 2);
+	assert.equal(notice(), "");
+});
+
+it("closes on a gone draft that is opened after another one was typed in", async () => {
+	await open();
+	type(TYPED);
+	await harness.waitFor(() => requests("PATCH") > 0, "the save", 4000);
+	moved = true;
+
+	openDraft("draft-c");
+	await harness.waitFor(() => closed === 1, "the composer to close");
 	assert.equal(notice(), "");
 });

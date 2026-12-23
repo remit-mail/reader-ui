@@ -649,12 +649,6 @@ export const ComposeForm = ({
 		retry: (failureCount, error) => !isNotFound(error) && failureCount < 1,
 	});
 
-	// The draft the server no longer has under this id: moved to another account,
-	// sent or deleted from somewhere else while it was open here.
-	const [goneDraftId, setGoneDraftId] = useState<string | undefined>();
-	const draftIsGone =
-		outboxMessageId !== undefined && goneDraftId === outboxMessageId;
-
 	// Unacknowledged edits are kept under the same draft and tenant across renewal.
 	const [draftPartitionKey, setDraftPartitionKey] = useState<string | null>();
 	useEffect(() => {
@@ -663,6 +657,37 @@ export const ComposeForm = ({
 			() => setDraftPartitionKey(null),
 		);
 	}, []);
+
+	// The draft this session just created holds what is already on screen, so
+	// there is nothing to read back — and reading it back would replace the
+	// document under the caret with the server's copy of it.
+	const adoptCreatedDraft = useCallback(
+		(createdId: string) => {
+			setDraftLoaded(true);
+			// What is on screen is what was just written, so the fields belong to
+			// the new draft the moment it exists — before the id has travelled out
+			// through the address and back. Waiting for that would hold the next
+			// autosave, and the last thing typed before a pause would not be saved.
+			setOpenDocumentId(createdId);
+			onDraftCreated(createdId);
+		},
+		[onDraftCreated],
+	);
+
+	const {
+		saveState,
+		saveError,
+		saveDraft,
+		saveImmediately,
+		stopAutoSave,
+		draftIsGone,
+		markDraftGone,
+		keepEdits,
+	} = useSaveDraft({
+		partitionKey: draftPartitionKey,
+		outboxMessageId,
+		onDraftCreated: adoptCreatedDraft,
+	});
 
 	useEffect(() => {
 		if (draftLoaded) return;
@@ -831,46 +856,31 @@ export const ComposeForm = ({
 		sourceMessage?.envelope.from[0]?.displayName ??
 		sourceMessage?.envelope.from[0]?.normalizedEmail;
 
-	// The draft this session just created holds what is already on screen, so
-	// there is nothing to read back — and reading it back would replace the
-	// document under the caret with the server's copy of it.
-	const adoptCreatedDraft = useCallback(
-		(createdId: string) => {
-			setDraftLoaded(true);
-			// What is on screen is what was just written, so the fields belong to
-			// the new draft the moment it exists — before the id has travelled out
-			// through the address and back. Waiting for that would hold the next
-			// autosave, and the last thing typed before a pause would not be saved.
-			setOpenDocumentId(createdId);
-			onDraftCreated(createdId);
-		},
-		[onDraftCreated],
-	);
-
-	const { saveState, saveError, saveDraft, saveImmediately, stopAutoSave } =
-		useSaveDraft({
-			partitionKey: draftPartitionKey,
-			outboxMessageId,
-			onDraftCreated: adoptCreatedDraft,
-		});
-
 	// The draft id is a path segment, so Back after a send — or a restored tab —
 	// reopens the composer on a row the send already filed and deleted. There is
 	// no document left to reopen and nothing failed, so the surface closes the way
-	// it closes on Send. Text that was typed here has nowhere else to be, so then
-	// it stays open and says so. Only the 404 is read this way; a lapsed session
+	// it closes on Send. Text that is on the screen or was kept has nowhere else
+	// to be, so then it stays open and says so. Only the 404 is read this way; a lapsed session
 	// still escalates.
-	const hasTyped = saveState.status !== "idle";
 	useEffect(() => {
 		if (!isNotFound(draftError)) return;
 		if (draftPartitionKey === undefined && hasUnsavedEdits(outboxMessageId))
 			return;
-		if (hasTyped || takeUnsavedEdits(draftPartitionKey, outboxMessageId)) {
-			setGoneDraftId(outboxMessageId);
+		const isOnScreen = draftLoaded && openDocumentId === outboxMessageId;
+		if (isOnScreen || takeUnsavedEdits(draftPartitionKey, outboxMessageId)) {
+			markDraftGone(outboxMessageId);
 			return;
 		}
 		onClose();
-	}, [draftError, draftPartitionKey, hasTyped, onClose, outboxMessageId]);
+	}, [
+		draftError,
+		draftLoaded,
+		draftPartitionKey,
+		markDraftGone,
+		onClose,
+		openDocumentId,
+		outboxMessageId,
+	]);
 
 	const draftPayload = useCallback(
 		(
@@ -923,6 +933,12 @@ export const ComposeForm = ({
 			mode,
 		],
 	);
+	// The save before this one may have gone through, so nothing kept this text.
+	useEffect(() => {
+		const payload = draftIsGone ? draftPayload() : undefined;
+		if (payload) keepEdits(payload);
+	}, [draftIsGone, draftPayload, keepEdits]);
+
 	const draftIsUnchanged = useCallback(
 		(payload: unknown) => loadedPayloadRef.current === JSON.stringify(payload),
 		[],
@@ -1019,17 +1035,13 @@ export const ComposeForm = ({
 	}, [draftData, outboxMessageId, loadAttachments]);
 
 	useEffect(() => {
-		if (!saveError) return;
-		if (outboxMessageId && isNotFound(saveError)) {
-			setGoneDraftId(outboxMessageId);
-			return;
-		}
+		if (!saveError || (draftIsGone && isNotFound(saveError))) return;
 		pushError({
 			title: "Couldn't save draft",
 			detail: formatErrorDetail(saveError) ?? "Saving the draft failed.",
 			error: saveError,
 		});
-	}, [saveError, pushError, outboxMessageId]);
+	}, [saveError, pushError, draftIsGone]);
 
 	const sendMutation = useMutation({
 		...outboxDetailOperationsSendOutboxMessageMutation(),
@@ -1248,10 +1260,7 @@ export const ComposeForm = ({
 				const flushed = await saveImmediately(payload);
 
 				if (flushed.outcome === "failed") {
-					if (outboxMessageId && isNotFound(flushed.error)) {
-						setGoneDraftId(outboxMessageId);
-						return;
-					}
+					if (outboxMessageId && isNotFound(flushed.error)) return;
 					pushError({
 						title: "Couldn't send message",
 						detail:
@@ -1270,7 +1279,7 @@ export const ComposeForm = ({
 					})
 					.catch((error: unknown) => {
 						if (isNotFound(error)) {
-							setGoneDraftId(messageId);
+							markDraftGone(messageId);
 							return null;
 						}
 						const reason = mailSyncOffReason(error);
@@ -1299,6 +1308,7 @@ export const ComposeForm = ({
 		[
 			draftPayload,
 			outboxMessageId,
+			markDraftGone,
 			saveImmediately,
 			sendMutation,
 			stopAutoSave,
