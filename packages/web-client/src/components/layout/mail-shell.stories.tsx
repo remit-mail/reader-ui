@@ -334,7 +334,7 @@ export const PhoneSearchFromTheOutbox: Story = {
 
 /** An open outbox message has the bar and its own Back. */
 export const PhoneOutboxMessage: Story = {
-	args: { url: "/mail/outbox/draft/queued" },
+	args: { url: "/mail/outbox/draft/out-queued" },
 	globals: phone,
 	play: async () => {
 		await expect(
@@ -356,7 +356,7 @@ export const PhoneOutboxMessageGone: Story = {
 			await page().findByRole("navigation", { name: "Main" }),
 		).toBeVisible();
 		await expect(
-			page().getByRole("heading", { level: 1, name: "Outbox" }),
+			await page().findByRole("heading", { level: 1, name: "Outbox" }),
 		).toBeVisible();
 	},
 };
