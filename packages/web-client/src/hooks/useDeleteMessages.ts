@@ -5,13 +5,16 @@ import { useCallback } from "react";
 import { useDeleteConfirm } from "../components/mail/DeleteConfirmProvider";
 import { useRoleAppointmentPrompt } from "../components/mail/RoleAppointmentPromptProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
-import { formatErrorDetail } from "../components/ui/error-banners";
 import { isFolderRoleRefusal } from "../components/ui/folder-role-refusal";
 import {
 	isPlacementRefusal,
 	placementRefusalBanner,
 } from "../components/ui/placement-refusal";
-import { refusedDeleteBanner, unconfirmedTitle } from "../lib/bulk-action-copy";
+import {
+	callFailureBanner,
+	refusedDeleteBanner,
+	unconfirmedTitle,
+} from "../lib/bulk-action-copy";
 import {
 	asRetry,
 	type BulkActionTarget,
@@ -208,13 +211,12 @@ export const useDeleteMessages = ({
 					return;
 				}
 				pushError({
+					...callFailureBanner(error),
 					title: mayHaveHappened(error)
 						? unconfirmedTitle("delete", left.length)
 						: left.length > 1
 							? `Couldn't delete ${formatNumber(left.length)} messages`
 							: "Couldn't delete this message",
-					detail: formatErrorDetail(error),
-					error,
 					target: left.map((target) => target.id).join(","),
 					onRetry: () => void send(left.map(asRetry)),
 				});
@@ -238,14 +240,7 @@ export const useDeleteMessages = ({
 			// (imap-mutations R3). `onSettled` brings them back, and this says why, so
 			// the button doesn't look dead (#1229).
 			if (refused > 0)
-				pushError(
-					refusedDeleteBanner(
-						refused,
-						targets.length,
-						targets.some((target) => target.permanent),
-						targets.some((target) => target.isRetry),
-					),
-				);
+				pushError(refusedDeleteBanner(refused, targets.length, targets));
 			void invalidateSidebar(queryClient);
 		},
 		[mutateAsync, pushError, queryClient, requestAppointment],

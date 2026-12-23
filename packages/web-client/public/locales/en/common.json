@@ -28,6 +28,8 @@
   "subscribeCalendar": {
     "title": "Subscribe to a calendar",
     "intro": "Paste the secret address of a Google calendar, or the iCal address of any other one. It shows here read-only.",
+    "refreshes": "Changes show when you open your calendar, and while it stays open.",
+    "readOnly": "Its events cannot be edited here.",
     "stepsTitle": "Find the address in Google",
     "stepOpen": "On a computer, open <a>Google Calendar</a>.",
     "stepSettings": "At the top right, click the gear, then “Settings”.",

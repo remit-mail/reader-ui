@@ -129,7 +129,7 @@ export const AccountsMissingSyncDate: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(await canvas.findByText(/never synced/)).toBeVisible();
+		await expect(await canvas.findByText(/not checked yet/)).toBeVisible();
 	},
 };
 
@@ -224,20 +224,18 @@ export const AccountsOauthError: Story = {
 };
 
 export const AccountsDeleteConfirm: Story = {
-	name: "Accounts — delete confirm",
+	name: "Accounts — remove an account",
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await canvas.findByText("Work");
-		const remove = canvas.getAllByRole("button", { name: "Delete account" })[1];
+		const remove = canvas.getAllByRole("button", { name: "Remove account" })[1];
 		if (remove) await userEvent.click(remove);
 		const dialog = within(
-			await page.findByRole("dialog", { name: "Delete account" }),
+			await page.findByRole("dialog", { name: "Remove this account?" }),
 		);
-		await expect(dialog.getByText("Are you sure?")).toBeVisible();
+		await expect(dialog.getByText("Its mail goes from Remit.")).toBeVisible();
 		await expect(dialog.getByText("alice@northwind.example")).toBeVisible();
-		await expect(
-			dialog.getByRole("button", { name: "Delete account" }),
-		).toBeEnabled();
+		await expect(dialog.getByRole("button", { name: "Remove" })).toBeEnabled();
 	},
 };
 
@@ -400,7 +398,8 @@ export const StopSyncing: Story = {
 							syncedServices: ["Mail", "Calendar"],
 							grantedScopes: [
 								"https://outlook.office.com/IMAP.AccessAsUser.All",
-								"Calendars.ReadWrite",
+								"https://outlook.office.com/SMTP.Send",
+								"https://graph.microsoft.com/Calendars.Read",
 							],
 						}),
 					],
@@ -409,7 +408,7 @@ export const StopSyncing: Story = {
 		},
 	},
 	play: async () => {
-		const mail = await page.findByRole("switch", { name: "Sync mail" });
+		const mail = await page.findByRole("switch", { name: "Mail" });
 		await userEvent.click(mail);
 		await waitFor(() => expect(mail).not.toBeChecked());
 		await expect(

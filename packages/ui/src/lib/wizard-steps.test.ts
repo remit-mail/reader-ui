@@ -585,7 +585,7 @@ describe("runCopy", () => {
 	it("says a run left mail alone that was not where it was expected", () => {
 		const { title, detail, tone } = outcome("backApplyComplete", "once");
 		assert.equal(title, "Moved 10");
-		assert.match(detail, /10 of 12 moved\. Remit left the rest/);
+		assert.match(detail, /10 of 12 moved\. The rest was .* left it alone/);
 		assert.equal(tone, "warning");
 	});
 
@@ -730,7 +730,7 @@ describe("runCopy", () => {
 	});
 
 	it("doesn't call mail left alone that a first try may have erased", () => {
-		const again = (applied: number) =>
+		const again = (applied: number, wasInTrash?: boolean) =>
 			runCopy({
 				state: "backApplyComplete",
 				verb: "delete",
@@ -738,10 +738,106 @@ describe("runCopy", () => {
 				applied,
 				failed: 2 - applied,
 				unconfirmed: true,
+				wasInTrash,
 			});
 		assert.equal(again(0).title, "This mail is no longer there");
 		assert.match(again(1).detail, /^1 of 2 deleted\. The rest is no longer/);
 		assert.equal(again(0).retryLabel, undefined);
+		assert.equal(again(0, true).title, "This mail is no longer in Trash");
+		assert.match(again(1, true).detail, /The rest is no longer in Trash\./);
+	});
+
+	it("says why a finished delete left mail behind, and what to do about it", () => {
+		const left = (applied: number) =>
+			runCopy({
+				state: "backApplyComplete",
+				verb: "delete",
+				matched: 3,
+				applied,
+				failed: 3 - applied,
+			});
+		assert.equal(left(1).title, "Deleted 1");
+		assert.match(left(1).detail, /^1 of 3 deleted\. The rest was moved or/);
+		assert.equal(left(0).title, "Nothing was deleted");
+		assert.match(left(0).detail, /^The mail was moved .* folder it is in now/);
+	});
+
+	it("gives the server's reason and still offers to try again", () => {
+		const refusal = "This account is read only.";
+		const refused = (state: RunState) =>
+			runCopy({
+				state,
+				verb: "delete",
+				matched: 3,
+				applied: 1,
+				failed: 2,
+				refusal,
+			});
+		assert.equal(
+			refused("commitFailed").detail,
+			`Nothing has changed. ${refusal}`,
+		);
+		assert.equal(refused("commitFailed").retryLabel, "Try again");
+		assert.equal(
+			refused("runStopped").detail,
+			`1 of 3 deleted. The rest stayed where it was. ${refusal}`,
+		);
+		assert.equal(refused("runStopped").failureListLabel, "Not deleted");
+	});
+
+	it("says why ticked mail in other folders wasn't moved, during the rule's pass and after it", () => {
+		const refusal = "That folder is read only.";
+		const rule = (state: RunState) =>
+			runCopy({
+				state,
+				verb: "organize",
+				scope: "standing",
+				matched: 2,
+				applied: 1,
+				failed: 1,
+				refusal,
+			});
+		assert.match(
+			rule("backApplyRunning").leftAlone ?? "",
+			/wasn't moved\. That folder is read only\. You can try again here/,
+		);
+		assert.match(
+			rule("runStopped").detail,
+			/The rest stayed where it was\. That folder is read only\. The rule/,
+		);
+		assert.equal(rule("runStopped").leftAlone, undefined);
+	});
+
+	it("keeps refused mail apart from the rest that may have moved", () => {
+		const { title, detail, failureListLabel } = runCopy({
+			state: "runStopped",
+			verb: "organize",
+			scope: "standing",
+			matched: 2,
+			applied: 0,
+			failed: 0,
+			refusal: "That folder is read only.",
+			unconfirmed: true,
+		});
+		assert.equal(title, "Rule saved — Remit isn't sure about the rest");
+		assert.equal(failureListLabel, "Not organized");
+		assert.match(
+			detail,
+			/The mail below wasn't moved\. That folder is read only\. The rest may have moved too\. The rule/,
+		);
+	});
+
+	it("doesn't list mail as not moved that may have moved", () => {
+		const { failureListLabel } = runCopy({
+			state: "runStopped",
+			verb: "organize",
+			scope: "standing",
+			matched: 2,
+			applied: 1,
+			failed: 1,
+			unconfirmed: true,
+		});
+		assert.equal(failureListLabel, "Not confirmed");
 	});
 
 	it("says that a retry also goes on with the rest", () => {
@@ -795,7 +891,7 @@ describe("runCopy", () => {
 		});
 		assert.equal(
 			copy.leftAlone,
-			`The mail you ticked in other folders was left alone. ${failureReason} Then tick that mail again to move it.`,
+			`Mail you ticked in other folders was left alone. ${failureReason} Then tick that mail again to move it.`,
 		);
 		assert.doesNotMatch(copy.detail, /other folders/);
 		assert.equal(copy.retryLabel, "Retry 2");
@@ -873,6 +969,7 @@ describe("sample and door vocabulary", () => {
 
 	it("names each door and what it does", () => {
 		assert.equal(matchDoorLabel("selected", 3), "These 3 messages");
+		assert.equal(matchDoorLabel("selected", 1), "This message");
 		assert.equal(matchDoorLabel("properties", 3), "Its properties");
 		assert.match(matchDoorHint("selected"), /ticked in the list/);
 		assert.match(matchDoorHint("properties"), /No reading involved/);

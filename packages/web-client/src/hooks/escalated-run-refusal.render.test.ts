@@ -186,6 +186,30 @@ describe("a bulk delete refused for its folder role", () => {
 	});
 });
 
+it("is red about a delete whose search didn't load, because nothing was sent", async () => {
+	await mount((path) => {
+		if (path.endsWith("/config")) return CONFIG;
+		if (path.includes("/search"))
+			return hook?.phase.kind === "escalated"
+				? new Response(JSON.stringify({ status: 503, message: "Busy." }), {
+						status: 503,
+						headers: { "content-type": "application/json" },
+					})
+				: { items: [], count: 230 };
+		return {};
+	});
+	act(() => hook?.escalate());
+	await settle(() => hook?.phase.kind === "escalated");
+	await act(async () => {
+		await hook?.runAction({ kind: "delete" });
+	});
+	await settle();
+
+	assert.match(harness?.text() ?? "", /Couldn't delete these messages/);
+	assert.match(harness?.text() ?? "", /Report an issue/);
+	assert.equal(http?.to("/messages/delete").length, 0);
+});
+
 const MAILBOXES = {
 	items: [
 		{

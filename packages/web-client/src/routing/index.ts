@@ -79,6 +79,7 @@ export {
 	type AppSection,
 	useConfigureAccountSmtp,
 	useGoToSection,
+	useOpenSignedIn,
 } from "./sections";
 export {
 	ownedHistoryEntries,

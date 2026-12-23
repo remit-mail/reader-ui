@@ -170,6 +170,51 @@ describe("savedRuleRun", () => {
 			});
 	});
 
+	it("gives the server's reason for a refused direct run while the job goes on", () => {
+		const refusal = "That folder is read only.";
+		const job = run("backApplyRunning", 5, 2);
+		const direct = { ...run("runStopped", 2, 0, 2), refusal };
+		assert.deepEqual(savedRuleRun<typeof direct | typeof job>(job, direct), {
+			...job,
+			refusal,
+		});
+	});
+
+	it("isn't sure about the rest when the job isn't, and keeps why the direct run was refused", () => {
+		const refusal = "That folder is read only.";
+		const direct = { ...run("runStopped", 2, 0, 2), refusal };
+		for (const state of [
+			"backApplyStartFailed",
+			"backApplyRestartFailed",
+		] as const) {
+			const job = { ...run(state), unconfirmed: true };
+			const said: {
+				state: RunState;
+				unconfirmed?: boolean;
+				refusal?: string;
+			} = savedRuleRun<typeof direct | typeof job>(job, direct);
+			assert.equal(said.state, "runStopped");
+			assert.equal(said.unconfirmed, true);
+			assert.equal(said.refusal, refusal);
+		}
+	});
+
+	it("tells of ticked mail that was elsewhere, however the job went", () => {
+		const direct = run("backApplyComplete", 2, 1, 1);
+		for (const job of [
+			run("backApplyRunning", 5, 2),
+			run("backApplyFailed", 5, 3, 2),
+		]) {
+			const said: { state: RunState; failureReason?: string } = savedRuleRun(
+				job,
+				direct,
+			);
+			assert.equal(said.state, job.state);
+			assert.match(said.failureReason ?? "", /moved or changed/);
+		}
+		assert.equal(savedRuleRun(run("backApplyComplete", 5, 5), direct), direct);
+	});
+
 	it("reports the one that fell short, and both as one", () => {
 		const complete = run("backApplyComplete", 5, 5);
 		const stopped = run("runStopped", 2, 1, 1);
@@ -177,11 +222,13 @@ describe("savedRuleRun", () => {
 		assert.deepEqual(savedRuleRun(complete, stopped), {
 			...run("runStopped", 7, 6, 1),
 			remaining: undefined,
+			unconfirmed: undefined,
 		});
 		assert.equal(savedRuleRun(failed, run("backApplyComplete", 2, 2)), failed);
 		assert.deepEqual(savedRuleRun(failed, stopped), {
 			...run("runStopped", 7, 4, 3),
 			remaining: undefined,
+			unconfirmed: undefined,
 		});
 		// This job failed without saying how much it left.
 		assert.equal(savedRuleRun(run("backApplyFailed"), stopped).failed, 0);
