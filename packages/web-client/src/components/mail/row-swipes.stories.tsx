@@ -60,6 +60,7 @@ export const Starred: Story = { args: { url: "/mail/flagged" } };
 export const Label: Story = {
 	args: { url: `/mail/label/${label.labelId}` },
 };
+export const Search: Story = { args: { url: "/mail/inbox?q=planning" } };
 export const Trash: Story = {
 	args: { url: `/mail/${mailboxIdFor(WORK, "Trash")}` },
 };

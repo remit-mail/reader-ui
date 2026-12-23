@@ -857,7 +857,7 @@ export const MessageList = ({
 	}, [escalatedSelection, startFromSearch, startWizard]);
 
 	const swipesFor = useRowSwipes({
-		archives: true,
+		spansFolders: false,
 		onDeleteMessages: onDeleteTargets,
 		onMoveMessages,
 	});

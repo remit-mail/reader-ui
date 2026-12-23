@@ -181,6 +181,7 @@ export function CollectionList({
 		hasNextPage,
 		isFetchingNextPage,
 		isFetchNextPageError,
+		spansFolders,
 	} = list;
 	const { accounts, searchQuery } = useMailContext();
 	const isDesktop = useIsDesktop();
@@ -209,7 +210,7 @@ export function CollectionList({
 
 	const isUnifiedInbox = "muted" in collection;
 	const swipesFor = useRowSwipes({
-		archives: isUnifiedInbox,
+		spansFolders: !isUnifiedInbox || spansFolders,
 		onDeleteMessages,
 		onMoveMessages,
 	});

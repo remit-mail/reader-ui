@@ -520,11 +520,26 @@ describe("the Storybook build published under a path prefix", () => {
 			const letGo = await hold(from, to, pressFor);
 			const moved = (await left()) - box.x;
 			await letGo();
-			await page.waitForTimeout(300);
+			return { moved, home: box.x };
+		};
+		/** A swipe that does nothing, once the row is back in its place. */
+		const swipeInVain = async (by: number, pressFor?: number) => {
+			const { moved, home } = await swipe(by, pressFor);
+			await page.waitForFunction(
+				([element, x]) => element?.getBoundingClientRect().x === x,
+				[await row.elementHandle(), home] as const,
+			);
 			return moved;
 		};
 		const undo = page.getByRole("button", { name: "Undo" });
-		return { page, row, swipe, undo, close: () => context.close() };
+		return {
+			page,
+			row,
+			swipe,
+			swipeInVain,
+			undo,
+			close: () => context.close(),
+		};
 	};
 
 	it("swipes a row to Trash or Archive in every list, with a way back", async () => {
@@ -534,11 +549,22 @@ describe("the Storybook build published under a path prefix", () => {
 			["folder", true],
 			["starred", false],
 			["label", false],
+			["search", false],
 		] as const) {
-			const { page, row, swipe, undo, close } = await openList(story, subject);
+			const { page, row, swipe, swipeInVain, undo, close } = await openList(
+				story,
+				subject,
+			);
 
-			assert.ok((await swipe(-80)) < 0, `${story} did not follow the finger`);
-			assert.equal((await swipe(80)) > 0, archives, `${story}, to the right`);
+			assert.ok(
+				(await swipeInVain(-80)) < 0,
+				`${story} did not follow the finger`,
+			);
+			assert.equal(
+				(await swipeInVain(80)) > 0,
+				archives,
+				`${story}, to the right`,
+			);
 			assert.equal(await undo.count(), 0, `${story} took a short swipe`);
 
 			for (const [by, folder] of [
@@ -546,7 +572,7 @@ describe("the Storybook build published under a path prefix", () => {
 				[150, "Archive"],
 			] as const) {
 				if (folder === "Archive" && !archives) {
-					assert.equal(await swipe(by), 0);
+					assert.equal(await swipeInVain(by), 0);
 					continue;
 				}
 				await swipe(by);
@@ -563,12 +589,12 @@ describe("the Storybook build published under a path prefix", () => {
 	});
 
 	it("keeps a row in Trash in its place", async () => {
-		const { page, row, swipe, undo, close } = await openList(
+		const { page, row, swipeInVain, undo, close } = await openList(
 			"trash",
 			"Last month in type systems",
 		);
-		assert.equal(await swipe(-150), 0);
-		assert.equal(await swipe(150), 0);
+		assert.equal(await swipeInVain(-150), 0);
+		assert.equal(await swipeInVain(150), 0);
 		assert.equal(await undo.count(), 0);
 		assert.equal(await page.getByRole("dialog").count(), 0);
 		await row.waitFor();
@@ -578,13 +604,13 @@ describe("the Storybook build published under a path prefix", () => {
 	it("ticks only the row a finger rests on, and swipes none after that", async () => {
 		for (const story of ["unified-inbox", "folder"])
 			for (const subject of ["Q3 planning", "Invoice #1042"]) {
-				const { page, row, swipe, undo, close } = await openList(
+				const { page, row, swipeInVain, undo, close } = await openList(
 					story,
 					subject,
 				);
 				const ticked = page.locator('[aria-description="Deselect message"]');
 
-				assert.equal(await swipe(0, 700), 0);
+				assert.equal(await swipeInVain(0, 700), 0);
 				assert.deepEqual(
 					await ticked.evaluateAll((rows) =>
 						rows.map((one) => one.getAttribute("data-message-id")),
@@ -592,7 +618,7 @@ describe("the Storybook build published under a path prefix", () => {
 					[await row.getAttribute("data-message-id")],
 					`${story}, a long press on ${subject}`,
 				);
-				assert.equal(await swipe(150), 0);
+				assert.equal(await swipeInVain(150), 0);
 				assert.equal(await undo.count(), 0);
 				await close();
 			}
@@ -609,11 +635,11 @@ describe("the Storybook build published under a path prefix", () => {
 	});
 
 	it("does not swipe a row with the finger that ticked it", async () => {
-		const { page, swipe, undo, close } = await openList(
+		const { page, swipeInVain, undo, close } = await openList(
 			"unified-inbox",
 			"Q3 planning",
 		);
-		assert.equal(await swipe(-150, 700), 0);
+		assert.equal(await swipeInVain(-150, 700), 0);
 		await page.getByRole("button", { name: "Cancel selection" }).waitFor();
 		assert.equal(await undo.count(), 0);
 		await close();

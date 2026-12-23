@@ -33,7 +33,8 @@ const verdict = (
 	rowSwipeVerdict({
 		row: { accountId: "acc-1", mailboxId },
 		accounts: [makeAccount({ accountId: "acc-1", folderAppointments })],
-		archives: true,
+		folders: [{ mailboxId: "trash", specialUse: ["Trash"] }],
+		spansFolders: false,
 		trashByAccount: new Map([["acc-1", trash]]),
 		hasAppointments: true,
 		isError: false,
@@ -66,7 +67,19 @@ describe("swiping to Trash", () => {
 	});
 
 	it("is off for a draft, whichever list shows it", () => {
-		assert.equal(verdict("drafts", { archives: false }).trashes, false);
+		assert.equal(verdict("drafts", { spansFolders: true }).trashes, false);
+	});
+});
+
+describe("in a list that holds mail from every folder", () => {
+	it("moves to a Trash folder only when the server leaves it out of the list", () => {
+		assert.equal(verdict("inbox", { spansFolders: true }).trashes, true);
+		const folders = [{ mailboxId: "trash" }];
+		assert.equal(
+			verdict("inbox", { spansFolders: true, folders }).trashes,
+			false,
+		);
+		assert.equal(verdict("inbox", { folders }).trashes, true);
 	});
 });
 
@@ -78,9 +91,9 @@ describe("swiping to Archive", () => {
 			assert.equal(verdict(mailboxId).archiveMailboxId, undefined, mailboxId);
 	});
 
-	it("is off in Starred and labels, and without an Archive folder", () => {
+	it("is off in Starred, labels and searches, and without an Archive folder", () => {
 		assert.equal(
-			verdict("inbox", { archives: false }).archiveMailboxId,
+			verdict("inbox", { spansFolders: true }).archiveMailboxId,
 			undefined,
 		);
 		assert.equal(

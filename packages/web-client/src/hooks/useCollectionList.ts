@@ -34,6 +34,8 @@ export interface CollectionListData {
 	threads: RemitImapThreadMessageResponse[];
 	/** What the list shows: one row per conversation, spam held out. */
 	rows: ThreadRowData[];
+	/** The inbox search and its Starred filter reach every folder. */
+	spansFolders: boolean;
 	/** The same rows for the results panel, which holds spam out itself. */
 	searchResults: SearchResult[];
 	spamOffer: SpamOffer | undefined;
@@ -239,6 +241,7 @@ export function useCollectionList(
 		...listing,
 		threads,
 		rows,
+		spansFolders,
 		searchResults,
 		spamOffer,
 		unreadCount,

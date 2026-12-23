@@ -1,4 +1,7 @@
-import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
+import type {
+	RemitImapAccountResponse,
+	RemitImapSidebarFolderRow,
+} from "@remit/api-http-client/types.gen.ts";
 import { type DeleteOutcomeInput, deleteOutcomeFor } from "./format";
 
 export interface SwipedRow {
@@ -9,8 +12,16 @@ export interface SwipedRow {
 export interface RowSwipeInput extends Omit<DeleteOutcomeInput, "targets"> {
 	row: SwipedRow;
 	accounts: readonly RemitImapAccountResponse[];
-	/** Off for Starred and labels, which archiving would not take the row out of. */
-	archives: boolean;
+	folders: readonly Pick<
+		RemitImapSidebarFolderRow,
+		"mailboxId" | "specialUse"
+	>[];
+	/**
+	 * The list holds mail from every folder: Starred, a label or a search. Archived
+	 * mail stays in it, and the server leaves out only a Trash folder that the mail
+	 * server itself marks as one. A row may only swipe where it leaves the list.
+	 */
+	spansFolders: boolean;
 }
 
 export interface RowSwipeVerdict {
@@ -26,7 +37,8 @@ export interface RowSwipeVerdict {
 export const rowSwipeVerdict = ({
 	row,
 	accounts,
-	archives,
+	folders,
+	spansFolders,
 	...trash
 }: RowSwipeInput): RowSwipeVerdict => {
 	const { accountId, mailboxId } = row;
@@ -38,13 +50,20 @@ export const rowSwipeVerdict = ({
 	const roles = appointments
 		.filter((appointment) => appointment.mailboxId === mailboxId)
 		.map(({ role }) => role);
+	const trashId = accountId && trash.trashByAccount.get(accountId)?.mailboxId;
+	const leavesForTrash =
+		!spansFolders ||
+		folders
+			.find((folder) => folder.mailboxId === trashId)
+			?.specialUse?.includes("Trash") === true;
 	return {
 		trashes:
+			leavesForTrash &&
 			!roles.includes("Drafts") &&
 			deleteOutcomeFor({ targets: [{ accountId, mailboxId }], ...trash }) ===
 				"trash",
 		archiveMailboxId:
-			archives && roles.every((role) => role === "Inbox")
+			!spansFolders && roles.every((role) => role === "Inbox")
 				? appointments.find(({ role }) => role === "Archive")?.mailboxId
 				: undefined,
 	};

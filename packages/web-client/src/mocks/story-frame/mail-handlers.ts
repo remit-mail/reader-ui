@@ -228,12 +228,11 @@ export const mailHandlers = (
 		),
 	);
 
+	// The server goes by the mail server's own mark, not by the appointment.
 	const trashIds = new Set(
-		world.accounts.flatMap((account) =>
-			account.folderAppointments
-				.filter((appointment) => appointment.role === "Trash")
-				.map((appointment) => appointment.mailboxId),
-		),
+		world.mailboxes
+			.filter((mailbox) => mailbox.specialUse?.includes("Trash"))
+			.map((mailbox) => mailbox.mailboxId),
 	);
 
 	const mutedAccountIds = new Set(
