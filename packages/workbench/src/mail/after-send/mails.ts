@@ -13,6 +13,15 @@ const mail = (
 	sentAt?: number,
 ): Mail => ({ ...outboxMessage({ ...seed, accountId: PERSONAL }), sentAt });
 
+export type WordId = "sent" | "notSent" | "mayHaveBeenSent" | "sentNotFiled";
+
+/** Which of the four words a mail gets. A notice goes by the same word. */
+export const wordIdOf = ({ status, sentAt }: Mail): WordId => {
+	if (status === "failed" || status === "blocked") return "notSent";
+	if (status !== "unfiled") return "sent";
+	return sentAt ? "sentNotFiled" : "mayHaveBeenSent";
+};
+
 const TIMED_OUT = "SMTP connection timed out";
 // These two are what remit's workers write, word for word.
 const STOPPED =
@@ -39,15 +48,18 @@ export const notSent = mail({
 	lastError: TIMED_OUT,
 });
 
-export const mayHaveBeenSent = mail({
-	id: "lease",
-	to: "amara@example.org",
-	subject: "Signed lease",
-	body: "Hi Amara,\n\nThe lease is signed. The first of the month works for us.\n\nAlice",
-	status: "unfiled",
-	ago: 70 * MINUTE,
-	lastError: STOPPED,
-});
+export const mayHaveBeenSent = {
+	...mail({
+		id: "lease",
+		to: "amara@example.org",
+		subject: "Signed lease",
+		body: "Hi Amara,\n\nThe lease is signed. The first of the month works for us.\n\nAlice",
+		status: "unfiled",
+		ago: 70 * MINUTE,
+		lastError: STOPPED,
+	}),
+	ccAddresses: ["mira@example.org"],
+};
 
 export const sentNotFiled = mail(
 	{
@@ -85,6 +97,7 @@ export const twoMayHaveBeenSent = [
 		...mayHaveBeenSent,
 		outboxMessageId: "out-may-have-been-sent",
 		toAddresses: ["ken@example.org"],
+		ccAddresses: [],
 		subject: "Room for Thursday",
 	},
 ];
@@ -97,6 +110,7 @@ export const invitations = (outcome: Mail, guests: number): Mail[] =>
 		...outcome,
 		outboxMessageId: `out-invitation-${guest}`,
 		toAddresses: [`${guest}@example.org`],
+		ccAddresses: [],
 		subject: "Invitation: Team lunch",
 		textBody: "Team lunch\nWednesday 10 June 2026, 12:30\nThe canteen",
 	}));
@@ -121,10 +135,8 @@ const oneMail = (mail: Mail): string =>
 
 /** At most one notice of each kind. */
 export const noticesOf = (mails: Mail[]): PageBannerEntry[] => {
-	const failed = mails.filter(({ status }) => status === "failed");
-	const unknown = mails.filter(
-		({ status, sentAt }) => status === "unfiled" && !sentAt,
-	);
+	const failed = mails.filter((mail) => wordIdOf(mail) === "notSent");
+	const unknown = mails.filter((mail) => wordIdOf(mail) === "mayHaveBeenSent");
 	const notices: PageBannerEntry[] = [];
 	if (failed.length > 0)
 		notices.push({

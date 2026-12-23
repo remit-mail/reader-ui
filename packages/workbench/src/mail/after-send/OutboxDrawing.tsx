@@ -38,9 +38,7 @@ import {
 	TriangleAlert,
 } from "@remit/ui/icons";
 import { useState } from "react";
-import { type Mail, recipientsOf } from "./mails";
-
-type WordId = "sent" | "notSent" | "mayHaveBeenSent" | "sentNotFiled";
+import { type Mail, recipientsOf, type WordId, wordIdOf } from "./mails";
 
 interface Word {
 	label: string;
@@ -86,11 +84,7 @@ const WORDS: Record<WordId, Word> = {
 	},
 };
 
-const wordOf = ({ status, sentAt }: Mail): Word => {
-	if (status === "failed" || status === "blocked") return WORDS.notSent;
-	if (status !== "unfiled") return WORDS.sent;
-	return sentAt ? WORDS.sentNotFiled : WORDS.mayHaveBeenSent;
-};
+const wordOf = (mail: Mail): Word => WORDS[wordIdOf(mail)];
 
 const noop = () => undefined;
 
@@ -246,6 +240,12 @@ function OpenedMail({
 					</dd>
 					<dt>To:</dt>
 					<dd>{mail.toAddresses?.join(", ")}</dd>
+					{mail.ccAddresses && mail.ccAddresses.length > 0 && (
+						<>
+							<dt>Cc:</dt>
+							<dd>{mail.ccAddresses.join(", ")}</dd>
+						</>
+					)}
 					<dt>Date:</dt>
 					<dd>
 						{new Date(mail.updatedAt).toLocaleString(undefined, {
