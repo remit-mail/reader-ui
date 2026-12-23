@@ -76,18 +76,6 @@ const longerThanAScreen = (name: string) =>
 
 const world = mailWorld({
 	threads,
-	labels: [
-		{
-			labelId: "label-garden",
-			accountConfigId: "cfg-1",
-			name: "Garden",
-			color: "Green",
-			createdAt: 0,
-			updatedAt: 0,
-			filterCount: 0,
-			folders: [],
-		},
-	],
 	bodies: {
 		"msg-poster": "<p>Hung by the door, where people wait.</p>",
 		"msg-seeds": "<p>Bring what you have, and an empty bag.</p>",
@@ -245,13 +233,9 @@ export const TheNewestIsGone: Story = {
 	play: async () => {
 		isNewestErased = false;
 		await press("More");
-		await userEvent.click(
-			await page().findByRole("button", { name: "Apply label" }),
-		);
 		isNewestErased = true;
-		await userEvent.click(
-			await page().findByRole("button", { name: "Garden" }),
-		);
+		// A star reads the conversation again.
+		await userEvent.click(await page().findByRole("button", { name: "Star" }));
 		await waitFor(() =>
 			expect(page().queryByRole("navigation", { name: "Email" })).toBeNull(),
 		);
@@ -291,14 +275,9 @@ export const GoneWhileItsDrawerIsOpen: Story = {
 	play: async () => {
 		isErased = false;
 		await press("More");
-		await userEvent.click(
-			await page().findByRole("button", { name: "Apply label" }),
-		);
 		isErased = true;
-		// A new label reads the conversation again.
-		await userEvent.click(
-			await page().findByRole("button", { name: "Garden" }),
-		);
+		// A star reads the conversation again.
+		await userEvent.click(await page().findByRole("button", { name: "Star" }));
 		await press("Move");
 		await page().findByRole("dialog", { name: /^Move to folder/ });
 		await waitFor(() => expect(page().queryByRole("dialog")).toBeNull(), {

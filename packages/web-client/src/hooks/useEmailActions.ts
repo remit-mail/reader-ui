@@ -1,7 +1,6 @@
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { resolveSpamAction } from "../components/mail/IntelligencePane";
 import { buildMailboxRoleMap } from "../lib/folder-roles";
-import { useApplyLabel } from "./useApplyLabel";
 import { useFolderAppointments } from "./useArchiveMailbox";
 import { useDeleteMessages } from "./useDeleteMessages";
 import { useMailboxAccount } from "./useMailboxAccount";
@@ -38,7 +37,6 @@ export const useEmailActions = (
 	const { moveMessages } = useMoveMessages(placement);
 	const { reportSpam, notSpam, moveOutOfSpam } = useReportSpam(placement);
 	const { toggleReadFor } = useToggleReadFor({ mailboxId, threadId });
-	const { applyLabel } = useApplyLabel({ mailboxId, threadId });
 
 	const move = (destinationId: string) =>
 		moveMessages([{ id: messageId, mailboxId }], destinationId);
@@ -65,6 +63,5 @@ export const useEmailActions = (
 		inSpam: spamAction !== "reportSpam",
 		toggleSpam: () => spam[spamAction]([messageId]),
 		toggleRead: () => toggleReadFor([messageId], !email.isRead),
-		applyLabel: (labelId: string) => applyLabel([messageId], labelId, "Apply"),
 	};
 };

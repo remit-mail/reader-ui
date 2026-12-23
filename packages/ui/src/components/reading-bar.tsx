@@ -4,7 +4,7 @@ import { EmailActions, type EmailActionsProps } from "./email-actions.js";
 import { PhoneBar } from "./phone-bar.js";
 
 /** What the bar's drawer holds. */
-export type ReadingDrawer = "more" | "move" | "label";
+export type ReadingDrawer = "more" | "move";
 
 export interface ReadingBarProps {
 	/** Who wrote the email the drawer is about. The drawer says so in its title. */
@@ -25,8 +25,6 @@ export interface ReadingBarProps {
 	more: EmailActionsProps;
 	/** Where the email can go: a `MoveDrawer`. */
 	move: ReactNode;
-	/** The labels to pick from: a `LabelDrawer`. */
-	labels?: ReactNode;
 	/** The email's account, named over its folders when there is more than one. */
 	account?: string;
 	/** Stays on what the drawer held while it slides away. */
@@ -52,7 +50,6 @@ export function ReadingBar({
 	onReply,
 	more,
 	move,
-	labels,
 	account,
 	drawer,
 	open,
@@ -69,7 +66,6 @@ export function ReadingBar({
 			title: ["Move to folder", account].filter(Boolean).join(" in "),
 			children: move,
 		},
-		label: { title: "Apply label", children: labels },
 	};
 	return (
 		<PhoneBar
