@@ -10,8 +10,6 @@ export interface LabelChipData {
 
 export interface LabelChipProps {
 	label: LabelChipData;
-	/** Renders a remove affordance — the manual "just these" unlabel action. */
-	onRemove?: (labelId: string) => void;
 	className?: string;
 }
 
@@ -21,7 +19,7 @@ export interface LabelChipProps {
  * the literal palette (never a semantic tone): a label's color is a user
  * choice, not a status the design system assigns meaning to.
  */
-export function LabelChip({ label, onRemove, className }: LabelChipProps) {
+export function LabelChip({ label, className }: LabelChipProps) {
 	const dotClass = isLabelColorValue(label.color)
 		? labelDotClass[label.color]
 		: labelDotClass.Default;
@@ -30,16 +28,6 @@ export function LabelChip({ label, onRemove, className }: LabelChipProps) {
 		<Badge variant="secondary" className={className}>
 			<span className={cn("size-1.5 shrink-0 rounded-full", dotClass)} />
 			<span className="truncate">{label.name}</span>
-			{onRemove && (
-				<button
-					type="button"
-					onClick={() => onRemove(label.labelId)}
-					aria-label={`Remove label ${label.name}`}
-					className="ml-0.5 rounded-full text-faint hover:text-foreground"
-				>
-					×
-				</button>
-			)}
 		</Badge>
 	);
 }

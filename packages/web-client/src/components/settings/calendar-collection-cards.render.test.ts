@@ -6,7 +6,7 @@ import { CalendarCreateCard } from "./CalendarCreateCard";
 import { CalendarDetailsForm } from "./CalendarDetailsForm";
 import { CalendarFeedCard } from "./CalendarFeedCard";
 
-// The node test loader transpiles remit-ui's `.tsx` with the classic JSX
+// The node test loader transpiles @remit/ui's `.tsx` with the classic JSX
 // runtime, which references a global `React`.
 (globalThis as { React?: typeof React }).React = React;
 

@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId } from "react";
 import { Check } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import type { ServerSecurity } from "../lib/server-security.js";
@@ -8,73 +8,42 @@ import { Field, FieldLabel } from "./ui/field.js";
 import { Input } from "./ui/input.js";
 
 /* ------------------------------------------------------------------ */
-/* ConnectorTile: connector picker option (IMAP now, OAuth later).    */
+/* ConnectorTile: connector picker option .                            */
 /* ------------------------------------------------------------------ */
 
 export interface ConnectorTileProps {
 	name: string;
 	description: string;
 	icon: ReactNode;
-	/** "coming soon" connectors render muted with a badge — still pressable. */
-	comingSoon?: boolean;
 	selected?: boolean;
 	onSelect?: () => void;
 }
-
-// Per the never-disable tenet a "soon" tile stays pressable: with no handler it
-// surfaces a one-line explainer instead of going dead.
-const COMING_SOON_HINT = "Coming soon — use IMAP for now.";
 
 export function ConnectorTile({
 	name,
 	description,
 	icon,
-	comingSoon,
 	selected,
 	onSelect,
 }: ConnectorTileProps) {
-	const [showHint, setShowHint] = useState(false);
-
-	const handleClick = () => {
-		if (onSelect) {
-			onSelect();
-			return;
-		}
-		if (comingSoon) setShowHint(true);
-	};
-
 	return (
-		<div className="flex flex-col gap-1.5">
-			<button
-				type="button"
-				onClick={handleClick}
-				aria-disabled={comingSoon || undefined}
-				aria-pressed={selected}
-				className={cn(
-					"flex flex-col items-start gap-2 rounded-md border p-3 text-left transition-colors",
-					selected
-						? "border-link tint [--c:var(--fabric-accent)]"
-						: "border-border bg-card hover:border-input",
-					comingSoon && "opacity-55",
-				)}
-			>
-				<span className={cn("text-muted-foreground", selected && "text-link")}>
-					{icon}
-				</span>
-				<span className="flex items-center gap-2">
-					<span className="text-dense font-semibold text-foreground">
-						{name}
-					</span>
-					{comingSoon && (
-						<span className="rounded-full bg-muted px-1.5 py-0.5 text-xs text-faint">
-							soon
-						</span>
-					)}
-				</span>
-				<span className="text-xs text-muted-foreground">{description}</span>
-			</button>
-			{showHint && <p className="text-xs text-faint">{COMING_SOON_HINT}</p>}
-		</div>
+		<button
+			type="button"
+			onClick={onSelect}
+			aria-pressed={selected}
+			className={cn(
+				"flex flex-col items-start gap-2 self-start rounded-md border p-3 text-left transition-colors",
+				selected
+					? "border-link tint [--c:var(--fabric-accent)]"
+					: "border-border bg-card hover:border-input",
+			)}
+		>
+			<span className={cn("text-muted-foreground", selected && "text-link")}>
+				{icon}
+			</span>
+			<span className="text-dense font-semibold text-foreground">{name}</span>
+			<span className="text-xs text-muted-foreground">{description}</span>
+		</button>
 	);
 }
 

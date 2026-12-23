@@ -8,7 +8,7 @@ import { spamRowMark } from "./spam.js";
 
 /**
  * Map a `RemitImapThreadMessageResponse` to the `ThreadRowData` shape used by
- * remit-ui row body components, so a row of a list that spans accounts renders
+ * @remit/ui row body components, so a row of a list that spans accounts renders
  * as the mailbox list's does.
  */
 export function toThreadRowData(

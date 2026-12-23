@@ -41,16 +41,17 @@ import { useDraftSession } from "../../hooks/calendar/useDraftSession";
 import { useCalendarData } from "../../hooks/useCalendarData";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
-import {
-	readCalendarDensity,
-	writeCalendarDensity,
-} from "../../lib/calendar-density";
 import { calendarEventReportHref } from "../../lib/calendar-report";
 import {
 	isoDate,
 	shownCalendarView,
 	stepCalendarDate,
 } from "../../lib/calendar-route";
+import {
+	CALENDAR_DENSITY_KEY,
+	readDensity,
+	writeDensity,
+} from "../../lib/density";
 import { searchFromRange } from "../../lib/new-event-range";
 import {
 	useCalendarAddress,
@@ -189,9 +190,11 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	const openedEvent = editingEvent ? undefined : routedEvent;
 	const openedTask = useOpenCalendarTask();
 	const isWriting = useIsWritingEvent();
-	const [density, setDensity] = useState(readCalendarDensity);
+	const [density, setDensity] = useState(() =>
+		readDensity(CALENDAR_DENSITY_KEY),
+	);
 	const changeDensity = useCallback((next: Density) => {
-		writeCalendarDensity(next);
+		writeDensity(CALENDAR_DENSITY_KEY, next);
 		setDensity(next);
 	}, []);
 

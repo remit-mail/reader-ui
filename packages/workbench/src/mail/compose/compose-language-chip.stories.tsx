@@ -157,6 +157,10 @@ export const EscapeReturnsFocus: Story = {
 	args: { helpText: CHROME_HELP },
 	play: async ({ canvasElement }) => {
 		await openMenu(canvasElement);
+		const menu = await screen.findByTestId("compose-language-menu");
+		await waitFor(() =>
+			expect(menu.contains(document.activeElement)).toBe(true),
+		);
 		await userEvent.keyboard("{Escape}");
 
 		await waitFor(() =>

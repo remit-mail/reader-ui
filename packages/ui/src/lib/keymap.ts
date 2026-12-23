@@ -112,17 +112,6 @@ export const defaultKeyboardHints: KeyboardHint[] = [
 ];
 
 /**
- * The hints a host may advertise: the footer set narrowed to the actions its
- * handler table answers. A surface offers the keys it serves and no others, so
- * the bar under a list describes that list.
- */
-export function keyboardHintsFor(handlers: TriageHandlers): KeyboardHint[] {
-	return defaultKeyboardHints.filter(
-		(hint) => handlers[hint.action] !== undefined,
-	);
-}
-
-/**
  * One displayed binding row in the help overlay. `keys` is the human-readable
  * sequence (e.g. ["g", "b"] or ["⌘", "N"]); `display` overrides the rendered
  * label when a single token reads better (e.g. "Esc", "↵").

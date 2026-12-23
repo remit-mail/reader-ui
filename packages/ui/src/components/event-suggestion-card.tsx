@@ -59,8 +59,6 @@ export interface EventSuggestionCardProps {
 	 */
 	onReview?: (timeZone: string) => void;
 	onDismiss: () => void;
-	/** Wired only where the mail is somewhere else; beside it, it is plain text. */
-	onOpenThread?: () => void;
 	/** An answer is on its way to the server; the buttons wait for it. */
 	busy?: boolean;
 	/** Nothing can be added yet; the host says why beside the card. */
@@ -74,7 +72,6 @@ export interface EventSuggestionCardProps {
 	 * the calendar does not need to.
 	 */
 	addLabel?: string;
-	touch?: boolean;
 	className?: string;
 }
 
@@ -108,13 +105,11 @@ export function EventSuggestionCard({
 	onAdd,
 	onReview,
 	onDismiss,
-	onOpenThread,
 	busy = false,
 	addBlocked = false,
 	zoneChoice,
 	onZoneChoice,
 	addLabel = "Add",
-	touch,
 	className,
 }: EventSuggestionCardProps) {
 	const [ownChoice, setOwnChoice] = useState("");
@@ -166,7 +161,7 @@ export function EventSuggestionCard({
 					aria-label="Dismiss suggestion"
 					onClick={onDismiss}
 					disabled={busy}
-					className={cn("text-faint hover:bg-card", touch && "size-11")}
+					className="text-faint hover:bg-card"
 				>
 					<X className="size-4" />
 				</Button>
@@ -179,22 +174,10 @@ export function EventSuggestionCard({
 				</p>
 			)}
 
-			{onOpenThread ? (
-				<Button
-					variant="link"
-					size="xs"
-					onClick={onOpenThread}
-					className="h-auto w-full min-w-0 justify-start gap-1.5 border-0 px-0 text-link"
-				>
-					<Mail className="size-3 shrink-0" />
-					<span className="truncate">{mailLine(suggestion)}</span>
-				</Button>
-			) : (
-				<p className="flex w-full min-w-0 items-center gap-1.5 text-xs text-faint">
-					<Mail className="size-3 shrink-0" />
-					<span className="truncate">{mailLine(suggestion)}</span>
-				</p>
-			)}
+			<p className="flex w-full min-w-0 items-center gap-1.5 text-xs text-faint">
+				<Mail className="size-3 shrink-0" />
+				<span className="truncate">{mailLine(suggestion)}</span>
+			</p>
 
 			{suggestion.zoneOptions && (
 				<div className="flex flex-col gap-1.5 rounded-md border border-warning/40 p-2">
@@ -210,7 +193,6 @@ export function EventSuggestionCard({
 							onClick={() => pickZone(option.timeZone)}
 							className={cn(
 								"rounded-md border px-2 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
-								touch && "min-h-11",
 								choice === option.timeZone
 									? "border-primary tint [--c:var(--fabric-primary)]"
 									: "border-border bg-card hover:border-input",
@@ -236,14 +218,11 @@ export function EventSuggestionCard({
 
 			<div className="flex items-center gap-2">
 				<Button
-					size={touch ? "default" : "sm"}
+					size="sm"
 					onClick={carryingTheZone(onAdd)}
 					disabled={busy || addBlocked}
 					aria-describedby={settlement.settled ? undefined : reasonId}
-					className={cn(
-						touch && "min-h-11 flex-1",
-						!settlement.settled && "opacity-55",
-					)}
+					className={cn(!settlement.settled && "opacity-55")}
 				>
 					<Plus />
 					{addLabel}
@@ -251,14 +230,11 @@ export function EventSuggestionCard({
 				{onReview && (
 					<Button
 						variant="secondary"
-						size={touch ? "default" : "sm"}
+						size="sm"
 						onClick={carryingTheZone(onReview)}
 						disabled={busy}
 						aria-describedby={settlement.settled ? undefined : reasonId}
-						className={cn(
-							touch && "min-h-11",
-							!settlement.settled && "opacity-55",
-						)}
+						className={cn(!settlement.settled && "opacity-55")}
 					>
 						<SlidersHorizontal />
 						Change first

@@ -19,8 +19,6 @@ import {
 export interface EventFieldProps {
 	draft: EventDraft;
 	onChange: (draft: EventDraft) => void;
-	/** Grows the controls to a thumb target. */
-	touch?: boolean;
 }
 
 const setField = <K extends keyof EventDraft>(
@@ -94,16 +92,13 @@ export function withAllDay(draft: EventDraft, allDay: boolean): EventDraft {
 	return { ...draft, allDay };
 }
 
-export function EventWhenField({ draft, onChange, touch }: EventFieldProps) {
-	const fieldHeight = touch ? "min-h-11" : "";
+export function EventWhenField({ draft, onChange }: EventFieldProps) {
 	const backwards = endsBeforeStart(draft);
 	const messageId = useId();
 	const invalid = {
 		"aria-invalid": backwards,
 		"aria-describedby": backwards ? messageId : undefined,
 	};
-	const dateClass = cn("w-auto", fieldHeight);
-	const timeClass = cn("w-auto", fieldHeight);
 	return (
 		<div className="flex flex-col gap-1.5">
 			<div className="flex flex-wrap items-center gap-2">
@@ -113,7 +108,7 @@ export function EventWhenField({ draft, onChange, touch }: EventFieldProps) {
 					aria-label="Date"
 					{...invalid}
 					onChange={(e) => onChange(withStartDate(draft, e.target.value))}
-					className={dateClass}
+					className="w-auto"
 				/>
 				{!draft.allDay && (
 					<Input
@@ -124,7 +119,7 @@ export function EventWhenField({ draft, onChange, touch }: EventFieldProps) {
 						onChange={(e) =>
 							setField({ draft, onChange }, "startTime", e.target.value)
 						}
-						className={timeClass}
+						className="w-auto"
 					/>
 				)}
 				<span className="text-dense text-faint">to</span>
@@ -137,7 +132,7 @@ export function EventWhenField({ draft, onChange, touch }: EventFieldProps) {
 					onChange={(e) =>
 						setField({ draft, onChange }, "endDate", e.target.value)
 					}
-					className={dateClass}
+					className="w-auto"
 				/>
 				{!draft.allDay && (
 					<Input
@@ -148,7 +143,7 @@ export function EventWhenField({ draft, onChange, touch }: EventFieldProps) {
 						onChange={(e) =>
 							setField({ draft, onChange }, "endTime", e.target.value)
 						}
-						className={timeClass}
+						className="w-auto"
 					/>
 				)}
 				<Label>
@@ -175,7 +170,6 @@ export function EventCalendarField({
 	onChange,
 	calendars,
 	disabled,
-	touch,
 }: EventFieldProps & {
 	calendars: readonly CalendarDescriptor[];
 	disabled?: boolean;
@@ -186,7 +180,6 @@ export function EventCalendarField({
 			value={draft.calendarId}
 			onChange={(id) => setField({ draft, onChange }, "calendarId", id)}
 			disabled={disabled}
-			touch={touch}
 		/>
 	);
 }
@@ -198,7 +191,6 @@ export function EventCalendarField({
 export function EventRepeatField({
 	draft,
 	onChange,
-	touch,
 	repeatEditable = true,
 }: EventFieldProps & {
 	repeatEditable?: boolean;
@@ -216,7 +208,6 @@ export function EventRepeatField({
 			date={draft.date}
 			startTime={draft.startTime}
 			onChange={(next) => setField({ draft, onChange }, "repeat", next)}
-			className={touch ? "min-h-11" : ""}
 		/>
 	);
 }
@@ -231,13 +222,11 @@ function RepeatPicker({
 	date,
 	startTime,
 	onChange,
-	className,
 }: {
 	value: string;
 	date: string;
 	startTime: string;
 	onChange: (repeat: string) => void;
-	className?: string;
 }) {
 	const offered = repeatChoices(date, startTime);
 	const choices =
@@ -255,7 +244,7 @@ function RepeatPicker({
 			value={value}
 			onValueChange={(next) => next !== null && onChange(next)}
 		>
-			<SelectTrigger aria-label="Repeat" className={cn("w-full", className)}>
+			<SelectTrigger aria-label="Repeat" className="w-full">
 				<Repeat className="text-muted-foreground" />
 				<SelectValue />
 			</SelectTrigger>

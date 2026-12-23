@@ -132,8 +132,8 @@ function toNavLabels(labels: RemitImapSidebarLabelRow[]): NavLabel[] {
 /**
  * Data bridge that reads the one sidebar query,
  * maps its rows onto the kit's NavAccount shape, and renders each entry as a real
- * router anchor via the kit's `linkComponent` render-prop. Replaces the retired
- * local MailSidebar (#898). The sidebar and the phone's drawer both read it.
+ * router anchor via the kit's `linkComponent` render-prop. The sidebar and the
+ * phone's drawer both read it.
  */
 /** `leavePanel` closes the panel these links are in, where they are in one. */
 function useMailNav(
@@ -211,7 +211,7 @@ function useMailNav(
 	]);
 
 	// Invalidate a mailbox's thread list on navigation so a re-visit always
-	// fetches fresh data (mirrors the retired MailboxItem behaviour).
+	// fetches fresh data.
 	const invalidateMailboxThreads = (mailboxId: string) => {
 		queryClient.invalidateQueries({
 			queryKey: threadOperationsListThreadsQueryKey({

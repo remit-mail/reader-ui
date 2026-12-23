@@ -69,8 +69,7 @@ interface ConversationViewProps {
 	pastLast?: string;
 	/**
 	 * The message list is on screen beside this conversation, so it — not this
-	 * pane — owns j/k, the arrows and Enter (`shortcut-tree`: those sit at
-	 * `detail` only where no list is visible). Both used to act on the same
+	 * pane — owns j/k, the arrows and Enter. Both used to act on the same
 	 * press, moving two cursors at once (#723). Answering the conversation is
 	 * unaffected: r, R and f are the open thread's at every width.
 	 */
@@ -494,9 +493,9 @@ export const ConversationView = ({
 	const messageCount = messages.length;
 
 	// Message list wrapper — no extra x-padding; each MessageCard handles
-	// its own px-5 inset (matches the AppShell ReadingPane geometry). On mobile
-	// the pane's bar acts on one email, and each open email of a longer
-	// conversation has a More of its own, which opens the bar's drawer for it.
+	// its own px-5 inset. On mobile the pane's bar acts on one email, and each
+	// open email of a longer conversation has a More of its own, which opens the
+	// bar's drawer for it.
 	const renderMessages = (mobile: boolean) => (
 		<div data-testid="conversation-messages">
 			{orderedMessages.map((message, index) => (
@@ -559,9 +558,7 @@ export const ConversationView = ({
 		</div>
 	);
 
-	// Subject block: matches the AppShell ReadingPane reference exactly —
-	// px-5 pt-5 pb-3, text-lg leading-snug, 2xs count. Subject scrolls
-	// with the thread body; no subject in the toolbar chrome.
+	// The subject scrolls with the thread body; the toolbar has none.
 	const header = (
 		<header className="px-5 pt-3 pb-3">
 			<h1 className="max-w-2xl text-lg font-semibold leading-snug text-foreground">

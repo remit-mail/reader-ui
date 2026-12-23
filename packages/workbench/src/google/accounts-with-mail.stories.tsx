@@ -5,34 +5,15 @@ const meta = {
 	title: "Playground/Proposed/Google/Accounts, later with mail",
 	tags: ["proposed"],
 	component: Accounts,
-	args: {
-		mail: "google",
-		signIn: "works",
-		on: ["Mail", "Calendar"],
-		mailOffered: true,
-	},
+	args: { mail: "google", sorter: "no" },
 	parameters: { layout: "fullscreen" },
 } satisfies Meta<typeof Accounts>;
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const CalendarAndMail: Story = { args: { sorter: "no" } };
+export const CalendarAndMail: Story = {};
 
-export const MayAnotherCompanySort: Story = {
-	args: { sorter: "no", asks: "sorter" },
-};
+export const MayAnotherCompanySort: Story = { args: { asks: "sorter" } };
 
-export const CalendarNotAddedYet: Story = { args: { on: ["Mail"] } };
-
-export const CalendarTurnedOff: Story = {
-	args: { on: ["Mail"], shared: ["Mail", "Calendar"] },
-};
-
-export const AppPassword: Story = {
-	args: { mail: "app password", signIn: "none" },
-};
-
-export const SignInEnded: Story = {
-	args: { signIn: "ended", openChanges: 2 },
-};
+export const AppPassword: Story = { args: { mail: "app password" } };

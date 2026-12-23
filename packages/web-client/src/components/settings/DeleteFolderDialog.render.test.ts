@@ -15,7 +15,7 @@ import { RoleAppointmentPromptProvider } from "../mail/RoleAppointmentPromptProv
 import { ErrorBannerProvider } from "../ui/ErrorBannerProvider";
 import { DeleteFolderDialog } from "./DeleteFolderDialog";
 
-// remit-ui's `.tsx` is transpiled with the classic JSX runtime, which
+// @remit/ui's `.tsx` is transpiled with the classic JSX runtime, which
 // references a global `React`; the app uses the automatic runtime, so this
 // shim only exists for the test harness.
 (globalThis as { React?: typeof React }).React = React;

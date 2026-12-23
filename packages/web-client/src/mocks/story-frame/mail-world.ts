@@ -14,6 +14,7 @@ import type {
 	RemitImapOutboxMessageResponse,
 	RemitImapOutboxMessageStatus,
 	RemitImapQuarantineResponse,
+	RemitImapSignInProvider,
 	RemitImapSyncWarningResponse,
 	RemitImapSystemUpdateResponse,
 	RemitImapThreadMessageResponse,
@@ -30,6 +31,8 @@ import {
 
 export interface MailWorld {
 	accounts: RemitImapAccountResponse[];
+	/** The providers a person can sign in with, besides Microsoft's own button. */
+	signInProviders: RemitImapSignInProvider[];
 	mailboxes: RemitImapMailboxResponse[];
 	labels: RemitImapLabelResponse[];
 	threads: RemitImapThreadMessageResponse[];
@@ -509,6 +512,7 @@ export const senderAddress = (
 
 export const mailWorld = (overrides: Partial<MailWorld> = {}): MailWorld => ({
 	accounts,
+	signInProviders: [],
 	mailboxes: (overrides.accounts ?? accounts).flatMap((account) =>
 		foldersOf(account.accountId),
 	),

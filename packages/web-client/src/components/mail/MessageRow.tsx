@@ -19,7 +19,6 @@ import {
 	compactRowClass,
 	type Density,
 	MailRowSwipes,
-	mergeProps,
 	modifiersOf,
 	type RowToggleEvent,
 	type SelectionModifiers,
@@ -190,31 +189,32 @@ const MessageRowComponent = ({
 		onFocusRow?.(messageId);
 	}, [prefetchMessage, onFocusRow, messageId]);
 
-	// Listbox semantics + roving tabindex, shared by both densities. Merged (not
-	// spread) with the mobile long-press props, so the gesture's pointer
-	// handlers chain with the row's own instead of replacing them.
-	const interactionProps = mergeProps(
-		{
-			"data-list-row": "",
-			"data-message-row": true,
-			"data-message-id": messageId,
-			...(inListbox
-				? { role: "option" as const, "aria-selected": isChecked }
-				: {}),
-			tabIndex: isTabStop ? 0 : -1,
-			onClick: handleRowClick,
-			onMouseDown: modifierSelect.onMouseDown,
-			onContextMenu: modifierSelect.onContextMenu,
-			onMouseEnter: prefetchMessage,
-			onFocus: handleRowFocus,
-		},
-		isDesktop || !selection
-			? {}
-			: {
-					...longPressProps,
+	const pressProps = isDesktop || !selection ? undefined : longPressProps;
+
+	// Listbox semantics + roving tabindex, shared by both densities.
+	const interactionProps = {
+		"data-list-row": "",
+		"data-message-row": true,
+		"data-message-id": messageId,
+		...(inListbox
+			? { role: "option" as const, "aria-selected": isChecked }
+			: {}),
+		tabIndex: isTabStop ? 0 : -1,
+		onClick: handleRowClick,
+		onMouseDown: modifierSelect.onMouseDown,
+		onMouseEnter: prefetchMessage,
+		onFocus: handleRowFocus,
+		...pressProps,
+		...(pressProps
+			? {
 					"aria-description": isChecked ? "Deselect message" : "Select message",
-				},
-	);
+				}
+			: {}),
+		onContextMenu: (event: MouseEvent<HTMLElement>) => {
+			modifierSelect.onContextMenu(event);
+			pressProps?.onContextMenu?.(event);
+		},
+	};
 
 	const className = cn(
 		density === "compact"

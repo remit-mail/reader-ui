@@ -995,7 +995,6 @@ function MailboxList({
 			listFilter={listFilter}
 			listSearchText={listSearchText}
 			listScopeLabel={listTitle}
-			hideHeader
 			onTriageContextChange={onTriageContextChange}
 			commandsRef={listCommandsRef}
 		/>
