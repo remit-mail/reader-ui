@@ -41,7 +41,6 @@ import {
 	type ConfigDocument,
 	type FailureCopy,
 	groupReportSections,
-	isImportRunning,
 	type PendingFolder,
 	pendingFolders,
 	readConfigText,
@@ -332,14 +331,24 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 						setStep("folders");
 					},
 					onError: (cause: unknown) => {
-						if (isImportRunning(cause)) return;
-						setReadFailureCopy({
-							title: "The import could not be sent",
-							explanation:
-								"The request to this instance failed before it produced a report, so nothing was written.",
-							fix: "Check your connection and try again.",
-							raw: errorText(cause, "POST /config/import failed"),
-						});
+						const raw = errorText(cause, "POST /config/import failed");
+						setReadFailureCopy(
+							mode === "validate"
+								? {
+										title: "The import could not be sent",
+										explanation:
+											"The request to this instance failed before it produced a report, so nothing was written.",
+										fix: "Check your connection and try again.",
+										raw,
+									}
+								: {
+										title: "The import ended without a report",
+										explanation:
+											"Some or all of the file may have been written. This page can't tell.",
+										fix: "Check your connection, then import the same file again.",
+										raw,
+									},
+						);
 						setStep("file");
 					},
 				},
@@ -478,9 +487,6 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	const applied = report?.applied === true;
 	const applying =
 		importMutation.isPending && importMutation.variables.body.mode === "apply";
-	const alreadyRunning = isImportRunning(importMutation.error)
-		? errorText(importMutation.error, "Try again in a moment.")
-		: undefined;
 	// Until the server answers, nothing here can say what the import wrote or
 	// whether a password was stored.
 	const writing = applying || updateAccount.isPending;
@@ -552,7 +558,6 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 						...(report?.warnings ?? []).map((warning) => warning.message),
 					]}
 					applying={applying}
-					alreadyRunning={alreadyRunning}
 					onBack={goToFile}
 					onNext={() => runImport("apply")}
 				/>
@@ -569,7 +574,6 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 					raw={`${failed?.code ?? WRITE_FAILURE_CODE}: ${failed?.message ?? "no message"}`}
 					nothingLanded={!report.applied}
 					applying={applying}
-					alreadyRunning={alreadyRunning}
 					onBack={goToFile}
 					onNext={() => runImport("apply")}
 				/>
