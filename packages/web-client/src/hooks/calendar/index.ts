@@ -66,7 +66,6 @@ export {
 } from "./useCalendarEvent";
 export {
 	CALENDAR_WINDOW_STALE_TIME,
-	type CalendarEventWeeksResult,
 	type CalendarEventWindowRequest,
 	type CalendarEventWindowResult,
 	useCalendarEventWeeks,

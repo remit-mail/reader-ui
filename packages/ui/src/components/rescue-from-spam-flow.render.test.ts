@@ -16,7 +16,7 @@ const candidates: RescueCandidate[] = [
 	{
 		id: "c1",
 		senderName: "Anna de Vries",
-		senderAddress: "anna@studio-noord.nl",
+		senderAddress: "anna@studio.example",
 		subject: "Re: invoice for the September shoot",
 		snippet: "Final files attached as agreed.",
 		trustReason: "We can verify this sender",
@@ -26,7 +26,7 @@ const candidates: RescueCandidate[] = [
 	{
 		id: "c2",
 		senderName: "Mum",
-		senderAddress: "mum@gmail.com",
+		senderAddress: "mum@family.example",
 		subject: "dinner sunday?",
 		snippet: "Are you coming over?",
 		trustReason: "We can verify this sender",

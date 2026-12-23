@@ -22,6 +22,8 @@ import { createElement } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { type CalendarData, useCalendarData } from "../useCalendarData";
+import { useAgendaFreeTime } from "./useAgendaFreeTime";
+import { useInvalidateCalendarReads } from "./useCalendarWrites";
 
 const WORK = "11111111-1111-4111-8111-111111111111";
 const HOME = "22222222-2222-4222-8222-222222222222";
@@ -263,5 +265,51 @@ describe("what the grid is handed", () => {
 			data?.events.map((event) => event.id),
 			["obj-1"],
 		);
+	});
+});
+
+describe("the agenda after a write", () => {
+	it("lists and books what the weeks answer the second time", async () => {
+		let saved = false;
+		http = mockFetch((call) => {
+			if (call.path.endsWith("/calendars"))
+				return { items: [calendar(WORK, "Work")] };
+			if (!saved || !call.url.includes(encodeURIComponent("2026-06-08")))
+				return { items: [] };
+			return call.path.endsWith("/calendar-free-busy")
+				? {
+						items: [
+							{ start: "2026-06-10T08:00:00Z", end: "2026-06-10T09:30:00Z" },
+						],
+					}
+				: { items: [instance({})] };
+		});
+		let booked: number | undefined;
+		let answered = false;
+		let invalidate = () => {};
+		const Agenda = () => {
+			data = useCalendarData({
+				view: "agenda",
+				date: "2026-06-10",
+				calendarIds: [],
+			});
+			const freeTime = useAgendaFreeTime("2026-06-10", data.events, true);
+			booked = freeTime.booked.get("2026-06-10");
+			answered = !data.isLoading && !freeTime.isLoading;
+			invalidate = useInvalidateCalendarReads();
+			return null;
+		};
+		harness = createDomHarness();
+		harness.renderApp(createElement(Agenda));
+		await harness.waitFor(() => answered, "the first answers");
+		assert.equal(booked, 0);
+
+		saved = true;
+		invalidate();
+		await harness.waitFor(
+			() => booked === 90 && data?.events[0]?.id === "obj-1",
+			"the saved event and its booked minutes",
+		);
+		assert.equal(data?.events.length, 1);
 	});
 });

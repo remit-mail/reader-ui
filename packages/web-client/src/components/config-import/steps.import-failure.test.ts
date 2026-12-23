@@ -19,7 +19,7 @@ import {
 	nothingLandedImportReport,
 	partialImportReport,
 } from "./config-import.fixtures";
-import { StepPartialImport } from "./steps";
+import { IMPORT_STEPS, StepPartialImport } from "./steps";
 
 let harness: DomHarness | undefined;
 
@@ -32,6 +32,12 @@ const renderReport = (report: RemitImapConfigImportReport): DomHarness => {
 	const mounted = createDomHarness();
 	mounted.render(
 		createElement(StepPartialImport, {
+			flow: {
+				title: "Import a config file",
+				steps: IMPORT_STEPS,
+				activeStep: 1,
+				onStepChange: () => undefined,
+			},
 			results: sectionResults(report),
 			message: writeFailure(report)?.message ?? "",
 			raw: `import_write_failed: ${writeFailure(report)?.message ?? ""}`,
@@ -42,13 +48,13 @@ const renderReport = (report: RemitImapConfigImportReport): DomHarness => {
 };
 
 const heading = (mounted: DomHarness): string =>
-	mounted.query("h1")?.textContent ?? "";
+	mounted.query("h2")?.textContent ?? "";
 
 const subtitle = (mounted: DomHarness): string =>
-	mounted.query("h1 + p")?.textContent ?? "";
+	mounted.query("h2 + p")?.textContent ?? "";
 
 const primaryAction = (mounted: DomHarness): string => {
-	const footer = mounted.query("[data-testid=wizard-footer]");
+	const footer = mounted.query("footer");
 	assert.ok(footer, "the step renders a footer");
 	const buttons = [...footer.querySelectorAll("button")];
 	const last = buttons[buttons.length - 1];
@@ -57,9 +63,7 @@ const primaryAction = (mounted: DomHarness): string => {
 };
 
 const ticked = (mounted: DomHarness): number => {
-	const body = mounted.query("[data-testid=wizard-body]");
-	assert.ok(body, "the step renders a report body");
-	return body.querySelectorAll('[class*="bg-success"]').length;
+	return mounted.queryAll('section [class*="bg-success"]').length;
 };
 
 describe("the screen for an import that stopped", () => {
