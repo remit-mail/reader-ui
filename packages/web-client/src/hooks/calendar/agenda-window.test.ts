@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import { freeStretchesFromSpans } from "@remit/ui";
 import {
 	agendaWindows,
+	bookedMinutesByDate,
 	busySpansByDate,
 	freeStretchesByDate,
 } from "./agenda-window.js";
@@ -35,22 +36,27 @@ const ZONES = [
 	{ name: "America/New_York", hourAtNoonUtc: 8 },
 ];
 
-function inEveryZone(body: () => void): void {
+function inZone(name: string, body: () => void): void {
 	const before = process.env.TZ;
 	try {
-		for (const zone of ZONES) {
-			process.env.TZ = zone.name;
+		process.env.TZ = name;
+		body();
+	} finally {
+		if (before === undefined) delete process.env.TZ;
+		else process.env.TZ = before;
+	}
+}
+
+function inEveryZone(body: () => void): void {
+	for (const zone of ZONES)
+		inZone(zone.name, () => {
 			assert.equal(
 				new Date("2026-06-11T12:00:00Z").getHours(),
 				zone.hourAtNoonUtc,
 				`the machine never moved to ${zone.name}`,
 			);
 			body();
-		}
-	} finally {
-		if (before === undefined) delete process.env.TZ;
-		else process.env.TZ = before;
-	}
+		});
 }
 
 describe("the weeks the agenda reads", () => {
@@ -169,6 +175,60 @@ describe("free time, off the spans the server merged", () => {
 			assert.deepEqual(
 				free.get("2026-06-10"),
 				freeStretchesFromSpans("2026-06-10", spans),
+			);
+		});
+	});
+});
+
+describe("the minutes booked on each day", () => {
+	it("splits a night at midnight and counts what two spans share once", () => {
+		inEveryZone(() => {
+			const booked = bookedMinutesByDate(
+				["2026-06-10", "2026-06-11", "2026-06-12"],
+				[
+					{ start: at("2026-06-10", "22:00"), end: at("2026-06-11", "02:00") },
+					{ start: at("2026-06-10", "21:00"), end: at("2026-06-10", "23:00") },
+				],
+			);
+			assert.deepEqual(
+				[...booked],
+				[
+					["2026-06-10", 180],
+					["2026-06-11", 120],
+					["2026-06-12", 0],
+				],
+			);
+		});
+	});
+
+	it("counts the hour the clocks repeat", () => {
+		inZone("Europe/Amsterdam", () => {
+			const booked = bookedMinutesByDate(
+				["2026-10-24", "2026-10-25"],
+				[{ start: "2026-10-25T00:15:00Z", end: "2026-10-25T01:15:00Z" }],
+			);
+			assert.deepEqual(
+				[...booked],
+				[
+					["2026-10-24", 0],
+					["2026-10-25", 60],
+				],
+			);
+		});
+	});
+
+	it("splits a night at a midnight the clocks skip", () => {
+		inZone("America/Santiago", () => {
+			const booked = bookedMinutesByDate(
+				["2026-09-05", "2026-09-06"],
+				[{ start: "2026-09-06T03:00:00Z", end: "2026-09-06T05:00:00Z" }],
+			);
+			assert.deepEqual(
+				[...booked],
+				[
+					["2026-09-05", 60],
+					["2026-09-06", 60],
+				],
 			);
 		});
 	});

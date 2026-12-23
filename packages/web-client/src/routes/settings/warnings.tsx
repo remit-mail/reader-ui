@@ -1,9 +1,6 @@
-import { SettingsShell } from "@remit/ui";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { SettingsPage } from "../../components/settings/SettingsPage";
 import { WarningsPanel } from "../../components/settings/WarningsPanel";
-import { useOpenSettingsSection } from "../../routing/sections";
-import { useSettingsNavItems } from "../settings";
 import { warningsHelp } from "./-shared/help-copy";
 
 export const Route = createFileRoute("/settings/warnings")({
@@ -11,24 +8,14 @@ export const Route = createFileRoute("/settings/warnings")({
 });
 
 function WarningsSettings() {
-	const navigate = useNavigate();
-	const navItems = useSettingsNavItems();
-	const openSettingsSection = useOpenSettingsSection();
-	const [helpOpen, setHelpOpen] = useState(true);
-
 	return (
-		<SettingsShell
-			items={navItems}
+		<SettingsPage
 			activeId="warnings"
 			title="Warnings"
 			description="Messages that failed to sync, and messages set aside."
 			help={warningsHelp}
-			helpOpen={helpOpen}
-			onToggleHelp={() => setHelpOpen((v) => !v)}
-			onSelect={openSettingsSection}
-			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			<WarningsPanel />
-		</SettingsShell>
+		</SettingsPage>
 	);
 }
