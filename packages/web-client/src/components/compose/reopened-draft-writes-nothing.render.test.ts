@@ -16,6 +16,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
+import type { ComposeInsertion } from "@remit/ui/rich-text";
 import {
 	type AnyRouter,
 	createMemoryHistory,
@@ -24,7 +25,7 @@ import {
 	createRouter,
 	RouterContextProvider,
 } from "@tanstack/react-router";
-import { createElement, useState } from "react";
+import { act, createElement, useState } from "react";
 import { canUpdate } from "../../lib/pwa-update";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
@@ -88,13 +89,18 @@ const testRouter = (): AnyRouter =>
 		history: createMemoryHistory({ initialEntries: ["/mail/mbx-1"] }),
 	}) as unknown as AnyRouter;
 
+let insert: (insertion: ComposeInsertion) => void;
+
 const Opened = () => {
 	const [draftId, setDraftId] = useState<string | undefined>(OUTBOX_MESSAGE_ID);
+	const [insertion, setInsertion] = useState<ComposeInsertion>();
+	insert = setInsertion;
 
 	return createElement(ComposeForm, {
 		mode: "new",
 		account,
 		outboxMessageId: draftId,
+		insertion,
 		onDraftCreated: setDraftId,
 		onClose: () => undefined,
 		closeRequestRef,
@@ -159,6 +165,22 @@ describe("a message reopened in the composer", () => {
 		await harness?.wait(AUTOSAVE_DEBOUNCE_MS + 200);
 		assert.equal(writes().at(-1)?.body?.subject, "Invoice, corrected");
 		assert.match(String(writes().at(-1)?.body?.htmlBody), /lang="nl"/);
+	});
+
+	it("writes text that was inserted while a formatted draft was opening", async () => {
+		let arrive!: (entry: object) => void;
+		await mount(
+			new Promise<object>((resolve) => {
+				arrive = resolve;
+			}),
+		);
+		act(() => insert({ version: 1, text: "Tuesday at ten. " }));
+		arrive({
+			...failedEntry,
+			htmlBody: '<div lang="en"><p>Attached.</p></div>',
+		});
+		await harness?.wait(AUTOSAVE_DEBOUNCE_MS + 400);
+		assert.match(String(writes().at(-1)?.body?.textBody), /Tuesday at ten/);
 	});
 
 	it("writes the first real edit", async () => {

@@ -72,6 +72,10 @@ const gone = () =>
 	);
 
 let harness: DomHarness;
+let runs = 0;
+// Its own text per test: a save left over from the one before clears kept text
+// that is the same as its own.
+let typed = "";
 let http: HttpMock;
 let closed = 0;
 let moved = false;
@@ -133,6 +137,8 @@ const mount = () => {
 const subject = () =>
 	harness.query<HTMLInputElement>("input[data-subject-field]")?.value;
 const open = async () => {
+	runs += 1;
+	typed = `Typed after the move ${runs}`;
 	closed = 0;
 	moved = false;
 	goneAtSend = false;
@@ -145,7 +151,6 @@ const type = (text: string) => {
 	assert.ok(field);
 	harness.type(field, text);
 };
-const TYPED = "Typed after the move";
 const notice = () =>
 	harness.query('[data-testid="compose-draft-gone"]')?.textContent ?? "";
 const requests = (method: string) =>
@@ -162,12 +167,12 @@ const reopen = async () => {
 const typeOnGoneDraft = async () => {
 	await open();
 	moved = true;
-	type(TYPED);
+	type(typed);
 };
 
 const assertKept = () => {
 	assert.equal(closed, 0);
-	assert.equal(subject(), TYPED);
+	assert.equal(subject(), typed);
 	assert.match(notice(), /This draft is no longer here/);
 	assert.doesNotMatch(harness.text(), /OutboxMessage not found/);
 };
@@ -200,7 +205,7 @@ describe("typed text on a draft the server no longer has", () => {
 	it("stays when the draft goes between the save and the send", async () => {
 		await open();
 		goneAtSend = true;
-		type(TYPED);
+		type(typed);
 		await pressSend();
 		assertKept();
 		assert.equal(requests("POST"), 1);
@@ -237,7 +242,7 @@ describe("typed text on a draft the server no longer has", () => {
 
 it("closes on a sent draft that is opened again, as before", async () => {
 	await open();
-	type(TYPED);
+	type(typed);
 	await pressSend();
 	assert.equal(requests("POST"), 1);
 	assert.equal(closed, 1);
@@ -250,7 +255,7 @@ it("closes on a sent draft that is opened again, as before", async () => {
 
 it("closes on a gone draft that is opened after another one was typed in", async () => {
 	await open();
-	type(TYPED);
+	type(typed);
 	await harness.waitFor(() => requests("PATCH") > 0, "the save", 4000);
 	moved = true;
 
@@ -275,7 +280,7 @@ for (const [name, body] of Object.entries(sentDrafts)) {
 	it(`closes on Back after a send, when ${name} is still in the cache`, async () => {
 		stored = body;
 		await open();
-		type(TYPED);
+		type(typed);
 		await pressSend();
 		assert.equal(closed, 1);
 
