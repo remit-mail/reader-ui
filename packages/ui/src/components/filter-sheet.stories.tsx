@@ -1,9 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
+import { expect, screen, userEvent, waitFor } from "storybook/test";
 import {
+	FilterPanelProvider,
 	FilterSheet,
 	type FilterSheetCategory,
 	type FilterSheetFilter,
+	FilterSummary,
+	FilterToggle,
 } from "./filter-sheet.js";
 
 const CATEGORIES: FilterSheetCategory[] = [
@@ -51,43 +55,67 @@ function ControlledShell({
 	initialFilters = new Set<string>(),
 	initialExpanded = true,
 	hideChrome = false,
+	underAHeader = false,
 }: {
 	initialCategory?: string;
 	initialFilters?: Set<string>;
 	initialExpanded?: boolean;
 	hideChrome?: boolean;
+	/** The list has a header, which holds the filter's button. */
+	underAHeader?: boolean;
 }) {
 	const [category, setCategory] = useState(initialCategory);
 	const [activeFilters, setActiveFilters] =
 		useState<Set<string>>(initialFilters);
 	const [expanded, setExpanded] = useState(initialExpanded);
 
+	const filter = {
+		categories: CATEGORIES,
+		filters: FILTERS,
+		selectedCategory: category,
+		activeFilters,
+		onSelectCategory: setCategory,
+		onToggleFilter: (id: string) =>
+			setActiveFilters((prev) => {
+				const next = new Set(prev);
+				if (next.has(id)) next.delete(id);
+				else next.add(id);
+				return next;
+			}),
+		onClear: () => {
+			setCategory("all");
+			setActiveFilters(new Set());
+		},
+	};
+	const sheet = (
+		<FilterSheet
+			{...filter}
+			hideChrome={hideChrome}
+			expanded={expanded}
+			onExpandedChange={setExpanded}
+		>
+			<SampleList />
+		</FilterSheet>
+	);
+
 	return (
-		<div className="h-[600px] w-[390px]">
-			<FilterSheet
-				hideChrome={hideChrome}
-				categories={CATEGORIES}
-				filters={FILTERS}
-				selectedCategory={category}
-				activeFilters={activeFilters}
-				expanded={expanded}
-				onSelectCategory={setCategory}
-				onToggleFilter={(id) =>
-					setActiveFilters((prev) => {
-						const next = new Set(prev);
-						if (next.has(id)) next.delete(id);
-						else next.add(id);
-						return next;
-					})
-				}
-				onClear={() => {
-					setCategory("all");
-					setActiveFilters(new Set());
-				}}
-				onExpandedChange={setExpanded}
-			>
-				<SampleList />
-			</FilterSheet>
+		<div className="h-[600px] w-[390px] max-w-full">
+			{underAHeader ? (
+				<FilterPanelProvider filter={filter}>
+					<header>
+						<div className="flex h-10 items-center gap-1 px-3">
+							<h1 className="min-w-0 flex-1 truncate px-1 text-sm font-label">
+								Inbox
+							</h1>
+							<FilterToggle />
+						</div>
+						<FilterSummary />
+					</header>
+					{sheet}
+				</FilterPanelProvider>
+			) : (
+				sheet
+			)}
 		</div>
 	);
 }
@@ -130,4 +158,33 @@ export const CollapsedEmpty: Story = {
  */
 export const ChromeHidden: Story = {
 	render: () => <ControlledShell hideChrome />,
+};
+
+const phone = { viewport: { value: "mobile" } };
+
+/** On a phone the list's header holds the button, and the filter is a drawer. */
+export const Phone: Story = {
+	globals: phone,
+	render: () => <ControlledShell underAHeader />,
+	play: async () => {
+		const opener = screen.getByRole("button", { name: "Filter" });
+		await userEvent.click(opener);
+		const drawer = await screen.findByRole("dialog", { name: "Filter" });
+		await waitFor(() => expect(drawer).toHaveFocus());
+		await userEvent.click(screen.getByRole("button", { name: "Personal" }));
+		await userEvent.click(screen.getByRole("button", { name: "Unread" }));
+		await expect(drawer).toBeVisible();
+	},
+};
+
+/** Closed, a row under the header says which filter is on, and clears it. */
+export const PhoneFilterOn: Story = {
+	globals: phone,
+	render: () => (
+		<ControlledShell
+			underAHeader
+			initialCategory="transactional"
+			initialFilters={new Set(["unread", "attachment", "flagged"])}
+		/>
+	),
 };

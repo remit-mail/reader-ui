@@ -61,6 +61,9 @@ export const FlaggedOnPhone: Story = {
 			sender.getBoundingClientRect().top,
 		);
 		await expect(frame.scrollWidth).toBe(frame.clientWidth);
+		const { left, right } = frame.getBoundingClientRect();
+		await expect(left).toBeGreaterThanOrEqual(0);
+		await expect(right).toBeLessThanOrEqual(window.innerWidth);
 	},
 };
 

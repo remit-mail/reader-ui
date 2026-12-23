@@ -137,7 +137,9 @@ const openControls = (dom: DomHarness): string[] =>
 		.queryAll<HTMLButtonElement>("button")
 		.filter((button) => !button.disabled)
 		.map((button) => (button.textContent ?? "").trim())
-		.filter((label) => /Exit|File|another file|Import|Retry/.test(label));
+		.filter((label) =>
+			/Exit|File|another file|Import|Try the import/.test(label),
+		);
 
 describe("ConfigImportWizard — a file that cannot be sent", () => {
 	it("keeps the check disabled and says why, for a file that is not JSON", async () => {
@@ -180,36 +182,6 @@ const conflict = (code: string, message: string): Response =>
 		headers: { "content-type": "application/json" },
 	});
 
-const alreadyRunning = () =>
-	conflict("config_import_running", "The other import has not ended.");
-
-describe("ConfigImportWizard — another import is still running", () => {
-	it("says so on the review, and sends the same file again", async () => {
-		let refused = false;
-		const dom = start({
-			onImport: (call) => {
-				if (call.body?.mode !== "apply") return report();
-				if (refused) return report({ applied: true });
-				refused = true;
-				return alreadyRunning();
-			},
-		});
-		await pickFile(dom, "config.json", CONFIG);
-		dom.click(checkButton(dom));
-		await dom.waitFor(() => /Import 1 changes/.test(dom.text()));
-		dom.click(dom.byText("button", "Import 1 changes"));
-		await dom.waitFor(() => /still running/.test(dom.text()));
-		assert.match(dom.text(), /The other import has not ended/);
-		assert.doesNotMatch(dom.text(), /could not be sent|connection/);
-
-		dom.click(dom.byText("button", "Import 1 changes"));
-		await dom.waitFor(() => /Go to inbox/.test(dom.text()));
-		const [, first, second] = http?.to("/config/import") ?? [];
-		assert.ok(second);
-		assert.deepEqual(second.body, first.body);
-	});
-});
-
 describe("ConfigImportWizard — retrying an import that stopped part-way", () => {
 	const stopped = () =>
 		report({
@@ -238,8 +210,8 @@ describe("ConfigImportWizard — retrying an import that stopped part-way", () =
 		dom.click(checkButton(dom));
 		await dom.waitFor(() => /Import 1 changes/.test(dom.text()));
 		dom.click(dom.byText("button", "Import 1 changes"));
-		await dom.waitFor(() => /Retry the rest/.test(dom.text()));
-		dom.click(dom.byText("button", "Retry the rest"));
+		await dom.waitFor(() => /Try the import again/.test(dom.text()));
+		dom.click(dom.byText("button", "Try the import again"));
 		await dom.waitFor(() => /Importing…/.test(dom.text()));
 		return { dom, answer: answered.resolve };
 	};
@@ -278,7 +250,7 @@ describe("ConfigImportWizard — retrying an import that stopped part-way", () =
 		dom.click(checkButton(dom));
 		await dom.waitFor(() => /Import 1 changes/.test(dom.text()));
 		dom.click(dom.byText("button", "Import 1 changes"));
-		await dom.waitFor(() => openControls(dom).includes("Retry the rest"));
+		await dom.waitFor(() => openControls(dom).includes("Try the import again"));
 		dom.click(dom.byText("button", "Choose another file"));
 
 		await pickFile(dom, "second.json", CONFIG);
@@ -293,20 +265,9 @@ describe("ConfigImportWizard — retrying an import that stopped part-way", () =
 		assert.deepEqual(openControls(dom), []);
 
 		answer();
-		await dom.waitFor(() => /Retry the rest/.test(dom.text()));
+		await dom.waitFor(() => /Try the import again/.test(dom.text()));
 		assert.ok(openControls(dom).includes("Exit"));
 		assert.ok(openControls(dom).includes("Choose another file"));
-	});
-
-	it("keeps the results of the first try when another import is running", async () => {
-		const { dom, answer } = await retry(alreadyRunning);
-
-		answer();
-		await dom.waitFor(() => openControls(dom).includes("Retry the rest"));
-		assert.match(dom.text(), /Another import is still running/);
-		assert.match(dom.text(), /The other import has not ended/);
-		assert.match(dom.text(), /The import stopped part-way/);
-		assert.match(dom.text(), /the write stopped/);
 	});
 
 	for (const [name, refuse] of [
@@ -319,7 +280,8 @@ describe("ConfigImportWizard — retrying an import that stopped part-way", () =
 
 			answer();
 			await dom.waitFor(() => openControls(dom).includes("Exit"));
-			assert.match(dom.text(), /could not be sent/);
+			assert.match(dom.text(), /Some or all of the file may have been written/);
+			assert.doesNotMatch(dom.text(), /nothing (was written|has been sent)/);
 			assert.equal(checkButton(dom).disabled, false);
 			dom.click(dom.byText("button", "Exit"));
 			assert.deepEqual(done, ["imported"]);

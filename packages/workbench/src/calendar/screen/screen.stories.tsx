@@ -2,6 +2,7 @@ import { clockAt } from "@remit/test-dom/clock";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
+import { heldAddressSearch } from "@/mocks/story-frame/address-search";
 import {
 	calendarStoryData,
 	STORY_DATE,
@@ -246,5 +247,69 @@ export const PhoneNewEvent: Story = {
 				) as HTMLElement,
 			),
 		);
+	},
+};
+
+const contacts = heldAddressSearch(world);
+
+/**
+ * The contacts for the last text go as soon as the text changes, and an arrow
+ * and Enter leave the new text to wait for its own.
+ */
+export const GuestsStillLoading: Story = {
+	name: "Guests still loading",
+	tags: ["!dev"],
+	parameters: { msw: { handlers: contacts.handlers } },
+	beforeEach: contacts.answer,
+	play: async () => {
+		const card = within(await openNewEvent());
+		const input = card.getByRole("combobox", { name: "Guests" });
+		await userEvent.type(input, "ada");
+		await page().findByRole("option", { name: /Ada Lovelace/ });
+
+		contacts.hold();
+		await userEvent.type(input, "grace", {
+			initialSelectionStart: 0,
+			initialSelectionEnd: 3,
+		});
+		await userEvent.keyboard("{ArrowDown}{Enter}{Enter}");
+		await expect(input).toHaveValue("grace");
+		await expect(card.queryByRole("list", { name: "Guests" })).toBeNull();
+
+		// Half an address can read as a whole one, so it waits too.
+		await userEvent.clear(input);
+		await userEvent.type(input, "grace@example.o{ArrowDown}{Enter}{Enter}");
+		await expect(input).toHaveValue("grace@example.o");
+
+		contacts.answer();
+		// A click, because the list may open on its first option for the early arrow.
+		await userEvent.click(
+			await page().findByRole("option", { name: /Grace Hopper/ }),
+		);
+		await expect(card.getByRole("list", { name: "Guests" })).toHaveTextContent(
+			/^Grace Hopper$/,
+		);
+	},
+};
+
+/** At three at night the grid opens at the morning, below the block. */
+export const PhoneNewEventAtNight: Story = {
+	name: "Phone new event at night",
+	tags: ["!dev"],
+	args: { url: "/calendar/day/2026-06-11" },
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	beforeEach: clockAt(`${STORY_DATE}T03:00:00+02:00`),
+	play: async () => {
+		const sheet = await openNewEvent();
+		const block = document.querySelector(
+			"[data-slot='event-calendar-event']:has([data-draft-block])",
+		);
+		const grid = block?.closest("[data-slot='scroll-area-viewport']");
+		if (!block || !grid) throw new Error("the new event has no block");
+		await waitFor(() => {
+			const { top, bottom } = block.getBoundingClientRect();
+			expect(top).toBeGreaterThanOrEqual(grid.getBoundingClientRect().top);
+			expect(bottom).toBeLessThanOrEqual(sheet.getBoundingClientRect().top);
+		});
 	},
 };

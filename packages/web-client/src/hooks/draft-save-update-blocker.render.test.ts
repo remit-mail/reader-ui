@@ -37,6 +37,8 @@ test("a new draft finishes after unmount without reopening the composer", async 
 			save({
 				accountId: "acc-1",
 				toAddresses: ["recipient@example.com"],
+				ccAddresses: [],
+				bccAddresses: [],
 				subject: "Final subject",
 				textBody: "Final bytes",
 			}),

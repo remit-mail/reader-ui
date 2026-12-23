@@ -1,12 +1,15 @@
 import {
+	type ComponentProps,
 	type ReactNode,
 	type RefObject,
 	useLayoutEffect,
+	useRef,
 	useState,
 } from "react";
 import {
 	Combobox,
 	ComboboxContent,
+	type ComboboxInput,
 	ComboboxItem,
 	ComboboxList,
 } from "./ui/combobox.js";
@@ -22,11 +25,17 @@ export interface Suggestion {
 	source?: string;
 }
 
+type InputKeyHandler = NonNullable<
+	ComponentProps<typeof ComboboxInput>["onKeyDown"]
+>;
+
 export interface SuggestComboboxProps {
 	/** What the field holds. */
 	value: string;
 	onValueChange: (value: string) => void;
 	suggestions: readonly Suggestion[];
+	/** A lookup for what the field holds is still on its way. */
+	pending?: boolean;
 	onPick: (suggestion: Suggestion) => void;
 	/** Names the list for screen readers. */
 	label: string;
@@ -36,8 +45,20 @@ export interface SuggestComboboxProps {
 	reopens?: boolean;
 	/** The open list's highlighted option, for a field with accept keys of its own. */
 	onHighlight?: (suggestion: Suggestion | undefined) => void;
-	/** The field, built on one of the combobox inputs. */
-	children: ReactNode;
+	/** Enter took the text as typed. The list takes it for a highlighted option. */
+	onEnter?: InputKeyHandler;
+	/**
+	 * After an arrow key the text waits as long as a list is coming or open, also
+	 * when it already reads as a whole value. Without this, a second Enter takes it.
+	 */
+	waitsForList?: boolean;
+	/** Tab takes the text as Enter does, so it waits as Enter does. */
+	tabAccepts?: boolean;
+	/**
+	 * The field, built on one of the combobox inputs. One that uses `onEnter`
+	 * passes the key handler on to its input.
+	 */
+	children: ReactNode | ((onKeyDown: InputKeyHandler) => ReactNode);
 }
 
 /**
@@ -49,11 +70,15 @@ export function SuggestCombobox({
 	value,
 	onValueChange,
 	suggestions,
+	pending = false,
 	onPick,
 	label,
 	anchor,
 	reopens = false,
 	onHighlight,
+	onEnter,
+	waitsForList = false,
+	tabAccepts = false,
 	children,
 }: SuggestComboboxProps) {
 	const [offered, setOffered] = useState(false);
@@ -63,6 +88,27 @@ export function SuggestCombobox({
 	useLayoutEffect(() => {
 		if (justPicked) setJustPicked(false);
 	}, [justPicked]);
+	const open = offered && suggestions.length > 0;
+	const highlighted = useRef(false);
+	/** The arrow keys asked for a suggestion since the last letter, pick or Enter. */
+	const reached = useRef(false);
+	const onKeyDown: InputKeyHandler = (event) => {
+		if (event.key === "ArrowDown" || event.key === "ArrowUp")
+			reached.current = true;
+		const accepts =
+			event.key === "Enter" || (tabAccepts && event.key === "Tab");
+		// A list on its way out still has its highlight, and no longer takes Enter.
+		if (!accepts || (open && highlighted.current)) return;
+		const waits = reached.current && (pending || open);
+		reached.current = waits && waitsForList;
+		if (!waits) {
+			onEnter?.(event);
+			return;
+		}
+		// The suggestion asked for is not there yet, so the text waits for it.
+		event.preventDefault();
+		event.preventBaseUIHandler();
+	};
 	return (
 		<Combobox
 			items={justPicked ? [] : suggestions}
@@ -70,20 +116,28 @@ export function SuggestCombobox({
 			value={null}
 			onValueChange={(picked: Suggestion | null) => {
 				if (!picked) return;
+				reached.current = false;
 				setJustPicked(true);
 				onPick(picked);
 			}}
 			inputValue={value}
 			onInputValueChange={(next, { reason }) => {
-				if (reason === "input-change") onValueChange(next);
+				if (reason !== "input-change") return;
+				reached.current = false;
+				onValueChange(next);
 			}}
-			open={offered && suggestions.length > 0}
+			open={open}
 			onOpenChange={(next, { reason }) =>
 				setOffered(next || (reopens && reason === "item-press"))
 			}
-			onItemHighlighted={onHighlight}
+			onItemHighlighted={(suggestion, { reason }) => {
+				highlighted.current = Boolean(suggestion);
+				// The arrows went past the end of the list, back to the text.
+				if (!suggestion && reason === "keyboard") reached.current = false;
+				onHighlight?.(suggestion ?? undefined);
+			}}
 		>
-			{children}
+			{typeof children === "function" ? children(onKeyDown) : children}
 			<ComboboxContent anchor={anchor}>
 				<ComboboxList aria-label={label}>
 					{(suggestion: Suggestion) => (

@@ -395,6 +395,8 @@ export interface PropertiesStepProps {
 	clauseFields?: ClauseField[];
 	/** Values worth offering for the field being edited — never a constraint. */
 	clauseSuggestions?: readonly Suggestion[];
+	/** The suggestions for what is typed are still on their way. */
+	clauseSuggestionsPending?: boolean;
 	/** What converting a search left behind, when a query is what opened this. */
 	conversionNotice?: SearchConversionNotice;
 	sample: SelectionSampleProps;
@@ -418,6 +420,7 @@ export function PropertiesStepBody({
 	onCancelClause,
 	clauseFields,
 	clauseSuggestions,
+	clauseSuggestionsPending,
 	conversionNotice,
 	sample,
 }: PropertiesStepProps) {
@@ -454,6 +457,7 @@ export function PropertiesStepBody({
 					mode={clauseEdit.mode}
 					fields={clauseFields}
 					suggestions={clauseSuggestions}
+					suggestionsPending={clauseSuggestionsPending}
 					onChangeField={(field) =>
 						onChangeDraft({ ...clauseEdit.draft, field })
 					}
