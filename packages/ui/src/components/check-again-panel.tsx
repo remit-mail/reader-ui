@@ -32,7 +32,7 @@ export function CheckAgainPanel({
 		<section
 			aria-label="Check again"
 			onKeyDown={stopOnEscape}
-			className="w-full max-w-md space-y-3 rounded-lg border border-border bg-card p-4 text-dense shadow-lift"
+			className="w-full max-w-md space-y-3 rounded-lg border border-border bg-card p-4 text-dense shadow-lg"
 		>
 			<p
 				aria-live="polite"

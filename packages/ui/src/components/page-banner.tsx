@@ -71,7 +71,7 @@ export function PageBanner({ entries, onDismiss }: PageBannerProps) {
 				retryLabel={entry.retryLabel ?? "Try again"}
 				reportHref={severity === "error" ? reportHref : undefined}
 				onDismiss={dismiss}
-				className="pointer-events-auto mx-auto max-w-2xl shadow-lift"
+				className="pointer-events-auto mx-auto max-w-2xl shadow-lg"
 			>
 				{(action || waiting > 0) && (
 					<>

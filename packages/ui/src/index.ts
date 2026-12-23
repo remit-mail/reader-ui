@@ -120,6 +120,7 @@ export {
 	ComposeQuoteMissingAlert,
 	type ComposeQuoteMode,
 	ComposeSmtpAlert,
+	composeQuoteMissingMessage,
 	NO_QUOTABLE_BODY_FORWARD_MESSAGE,
 	SMTP_MISSING_MESSAGE,
 } from "./components/compose-alerts.js";
