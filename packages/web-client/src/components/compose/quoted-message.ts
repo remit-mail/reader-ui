@@ -8,6 +8,7 @@ import type {
 import { type RichTextValue, wrapWithLanguage } from "@remit/ui";
 import type { ComposeBodyMode } from "@remit/ui/rich-text";
 import { getLocale, toDate } from "../../lib/format";
+import { getRuntimeConfig } from "../../runtime-config";
 
 /**
  * The rules every surface that writes mail quotes by. They bring an HTML
@@ -26,6 +27,9 @@ export type QuotedOriginal = QuotedBlock & Pick<QuoteRules, "textAboveQuote">;
  */
 const QUOTE_MEMORY_BYTES = 64 * 1024 * 1024;
 
+const bytesInDraft = ({ text, html }: QuotedBlock): number =>
+	new Blob([JSON.stringify({ textBody: text, htmlBody: html })]).size;
+
 /** The original with its date in the reader's own language and time zone. */
 export const quoteOriginal = (
 	rules: QuoteRules,
@@ -34,16 +38,17 @@ export const quoteOriginal = (
 	body: QuotedSourceBody,
 ): QuotedOriginal | "too-large" => {
 	try {
-		return {
-			...rules.buildQuotedBlock(
-				kind,
-				{ ...envelope, date: toDate(envelope.date).getTime() },
-				body,
-				{ locale: getLocale() },
-				QUOTE_MEMORY_BYTES,
-			),
-			textAboveQuote: rules.textAboveQuote,
-		};
+		const block = rules.buildQuotedBlock(
+			kind,
+			{ ...envelope, date: toDate(envelope.date).getTime() },
+			body,
+			{ locale: getLocale() },
+			QUOTE_MEMORY_BYTES,
+		);
+		const { quoteMaxBytes } = getRuntimeConfig();
+		if (quoteMaxBytes !== undefined && bytesInDraft(block) > quoteMaxBytes)
+			return "too-large";
+		return { ...block, textAboveQuote: rules.textAboveQuote };
 	} catch (error) {
 		if (error instanceof UnrecoverableBodyError) return "too-large";
 		throw error;

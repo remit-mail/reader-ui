@@ -174,3 +174,23 @@ describe("the body a send leaves with", () => {
 		}
 	});
 });
+
+describe("the most a quote may take on this host", () => {
+	const body = { kind: "text" as const, content: "Schöne Grüße\n".repeat(50) };
+	const { text, html } = quoted(rules, "reply", envelope, body);
+	const size = Buffer.byteLength(
+		JSON.stringify({ textBody: text, htmlBody: html }),
+	);
+	const quoteOn = (quoteMaxBytes: number | undefined) => {
+		globalThis.__REMIT_CONFIG__ = { quoteMaxBytes };
+		const quote = quoteOriginal(rules, "reply", envelope, body);
+		globalThis.__REMIT_CONFIG__ = undefined;
+		return quote;
+	};
+
+	it("leaves out a quote over it, and only that", () => {
+		assert.equal(quoteOn(size - 1), "too-large");
+		assert.notEqual(quoteOn(size), "too-large");
+		assert.notEqual(quoteOn(undefined), "too-large");
+	});
+});
