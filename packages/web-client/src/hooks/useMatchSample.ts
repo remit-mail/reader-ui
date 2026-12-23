@@ -2,6 +2,7 @@ import {
 	messageOperationsDescribeMessageOptions,
 	threadOperationsSearchThreadsOptions,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { threadOperationsSearchThreads } from "@remit/api-http-client/sdk.gen.ts";
 import type {
 	RemitImapDescribeMessageResponse,
 	RemitImapThreadMessageResponse,
@@ -9,7 +10,8 @@ import type {
 import { senderLabel, type WizardMessage } from "@remit/ui";
 import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
 import { formatEmailDate } from "../lib/format";
-import { type EscalationSearchQuery, searchPages } from "./useEscalatedActions";
+import { listPages } from "../lib/list-pages";
+import type { EscalationSearchQuery } from "./useEscalatedActions";
 
 /**
  * The members of a match, read from the server that matched them.
@@ -89,14 +91,23 @@ export const useSearchMatchIds = (
 		queryFn:
 			mailboxId !== undefined && query !== undefined
 				? async ({ signal }) => {
-						const fetchPage = searchPages(mailboxId, query);
+						// `listPages` ends quietly on a signal, and a short list must not
+						// pass for the whole match, so only the request gets it.
+						const pages = listPages(async (continuationToken) => {
+							const { data: page } = await threadOperationsSearchThreads({
+								path: { mailboxId },
+								query: { ...query, continuationToken, limit: 500 },
+								signal,
+								throwOnError: true,
+							});
+							return {
+								items: page.items ?? [],
+								continuationToken: page.continuationToken,
+							};
+						});
 						const ids: string[] = [];
-						let token: string | undefined;
-						do {
-							const page = await fetchPage(token, signal);
-							ids.push(...page.ids);
-							token = page.continuationToken;
-						} while (token);
+						for await (const page of pages)
+							ids.push(...page.map((item) => item.messageId));
 						return ids;
 					}
 				: skipToken,
