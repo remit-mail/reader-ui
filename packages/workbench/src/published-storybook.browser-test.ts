@@ -22,7 +22,13 @@ import type { AddressInfo } from "node:net";
 import { extname, join, relative, resolve, sep } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { type Browser, chromium, devices, type Page } from "playwright";
+import {
+	type Browser,
+	chromium,
+	devices,
+	type Locator,
+	type Page,
+} from "playwright";
 
 const workbench = fileURLToPath(new URL("..", import.meta.url));
 const output = join(workbench, "storybook-static");
@@ -152,6 +158,19 @@ const centre = async (page: Page, role: "button" | "heading", name: string) => {
 	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
 
+const expectInView = async (row: Locator, inView: boolean): Promise<void> => {
+	const seen = await row.evaluate(
+		(element) =>
+			new Promise<boolean>((settle) =>
+				new IntersectionObserver(([entry], observer) => {
+					observer.disconnect();
+					settle(entry?.isIntersecting === true);
+				}).observe(element),
+			),
+	);
+	assert.equal(seen, inView);
+};
+
 describe("the Storybook build published under a path prefix", () => {
 	let server: Server;
 	let browser: Browser;
@@ -279,10 +298,13 @@ describe("the Storybook build published under a path prefix", () => {
 		await page.keyboard.press("Escape");
 	};
 
-	const openOnPhone = async (id: string) => {
+	const openOnPhone = async (
+		id: string,
+		viewport = { width: 390, height: 844 },
+	) => {
 		const context = await browser.newContext({
 			...devices["Pixel 7"],
-			viewport: { width: 390, height: 844 },
+			viewport,
 		});
 		const page = await context.newPage();
 		await page.goto(
@@ -342,6 +364,70 @@ describe("the Storybook build published under a path prefix", () => {
 		await gone();
 		await page.context().close();
 	});
+
+	for (const viewport of [
+		{ width: 390, height: 844 },
+		{ width: 360, height: 800 },
+	])
+		it(`goes to a folder by touch at ${viewport.width}x${viewport.height}`, async () => {
+			const page = await openOnPhone(
+				"playground-shipped-mail-shell--phone-folders",
+				viewport,
+			);
+			const drawer = page.getByRole("dialog", { name: "Folders" });
+			const gone = () => drawer.waitFor({ state: "detached" });
+			const pullDown = async () => {
+				await page.waitForTimeout(400);
+				await drag(page, await centre(page, "heading", "Folders"), 250);
+				await gone();
+			};
+			const last = drawer.getByRole("button", { name: "Sign out" });
+			const first = drawer.getByRole("link", { name: /^Unified inbox/ });
+
+			await last.waitFor();
+			await pullDown();
+			for (const button of ["Mail", "Calendar", "Search", "New message"]) {
+				await drag(page, await centre(page, "button", button), -120, {
+					moves: 2,
+				});
+				await drawer.waitFor();
+				await pullDown();
+			}
+
+			await page.getByRole("button", { name: "Mail", exact: true }).tap();
+			await drawer.waitFor();
+			await page.waitForTimeout(400);
+			const list = await drawer.boundingBox();
+			assert.ok(list && list.height <= viewport.height * 0.65 + 1);
+			const cdp = await page.context().newCDPSession(page);
+			await cdp.send("Input.synthesizeScrollGesture", {
+				x: viewport.width / 2,
+				y: list.y + list.height / 2,
+				yDistance: -4000,
+				speed: 8000,
+				gestureSourceType: "touch",
+			});
+			await expectInView(last, true);
+			await expectInView(first, false);
+			await pullDown();
+			await page.getByRole("button", { name: "Mail", exact: true }).tap();
+			await drawer.waitFor();
+			await expectInView(first, true);
+
+			const travel = drawer.getByRole("link", { name: "Travel" });
+			await travel.scrollIntoViewIfNeeded();
+			await travel.tap();
+			await gone();
+			const place = page.getByRole("heading", { level: 1, name: "Travel" });
+			await place.waitFor();
+
+			await page.getByRole("button", { name: "Mail", exact: true }).tap();
+			await drawer.waitFor();
+			await back(page);
+			await gone();
+			await place.waitFor();
+			await page.context().close();
+		});
 
 	it("closes a question on top of a panel by touch, and leaves the panel", async () => {
 		const page = await openOnPhone("overlays-side-panel--phone");
