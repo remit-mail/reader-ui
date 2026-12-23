@@ -1,6 +1,6 @@
 import { clockAt } from "@remit/test-dom/clock";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { heldAddressSearch } from "@/mocks/story-frame/address-search";
 import {
@@ -222,6 +222,65 @@ export const NewEvent: Story = {
 	name: "New event",
 	play: async () => {
 		await openNewEvent();
+	},
+};
+
+/** Drags an hour down from a slot. A press on the grid takes the focus, as a mouse's does. */
+const dragHour = async (dayIndex: number, hour: number) => {
+	const grid = await page().findByRole("application", { name: "Time grid" });
+	const { left, top, width, height } = grid.getBoundingClientRect();
+	const clientX = left + (width * (dayIndex + 0.5)) / 7;
+	const yAt = (hours: number) => top + (height * hours) / 24 + 2;
+	const slot = document.elementFromPoint(clientX, yAt(hour));
+	if (!slot || !grid.contains(slot)) throw new Error("the slot is covered");
+	const send = (type: string, clientY: number) =>
+		fireEvent(
+			slot,
+			new PointerEvent(type, {
+				bubbles: true,
+				clientX,
+				clientY,
+				isPrimary: true,
+				pointerId: 1,
+				pointerType: "mouse",
+			}),
+		);
+	await send("pointerdown", yAt(hour));
+	grid.focus();
+	await send("pointermove", yAt(hour + 1));
+	await send("pointerup", yAt(hour + 1));
+	return page().findByRole("dialog", { name: "New event" });
+};
+
+/** The cursor starts in the title, and stays in its field when the event moves. */
+export const DraggedEvent: Story = {
+	name: "Dragged event",
+	tags: ["!dev"],
+	play: async () => {
+		const first = await dragHour(4, 10);
+		await userEvent.keyboard("Night train");
+		await expect(
+			within(first).getByRole("textbox", { name: "Title" }),
+		).toHaveValue("Night train");
+		await userEvent.keyboard("{Escape}");
+		await expect(
+			page().getByRole("application", { name: "Time grid" }),
+		).toHaveFocus();
+
+		const second = await dragHour(1, 10);
+		const location = within(second).getByRole("textbox", { name: "Location" });
+		await userEvent.click(location);
+		await dragHour(5, 11);
+		await expect(location).toHaveFocus();
+		await userEvent.click(
+			within(second).getByRole("button", { name: "More options" }),
+		);
+		const sidebar = await page().findByRole("complementary", { name: "Event" });
+		await waitFor(() =>
+			expect(
+				within(sidebar).getByRole("textbox", { name: "Location" }),
+			).toHaveFocus(),
+		);
 	},
 };
 

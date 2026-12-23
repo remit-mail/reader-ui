@@ -86,12 +86,12 @@ function useFirstFocus(
 		focused.current = true;
 		const label = carriedFocus.current;
 		carriedFocus.current = "";
-		const carried =
-			label === ""
-				? null
-				: document.querySelector<HTMLElement>(
-						`[data-event-sidebar] [aria-label="${CSS.escape(label)}"]`,
-					);
+		const fields = document.querySelectorAll<HTMLElement>(
+			"[data-event-sidebar] [aria-label]",
+		);
+		const carried = Array.from(fields).find(
+			(field) => field.getAttribute("aria-label") === label,
+		);
 		(carried ?? titleRef.current)?.focus();
 	}, [carriedFocus, titleRef, ready]);
 }
