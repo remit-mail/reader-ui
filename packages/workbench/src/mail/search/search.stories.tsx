@@ -185,7 +185,7 @@ const askedForRows = fn();
 const noteRowsRequest = ({ request }: { request: Request }) => {
 	const { searchParams } = new URL(request.url);
 	if (searchParams.has("query") && searchParams.get("results") !== "false")
-		askedForRows();
+		askedForRows(searchParams.get("query"));
 };
 const heldSearch = {
 	beforeEach: () => {
@@ -214,7 +214,7 @@ export const PhoneLoading: Story = {
 		await expect(page().queryByText("Top matches")).toBeNull();
 		await expect(skeletonRows()).toBeGreaterThan(0);
 
-		await waitFor(() => expect(askedForRows).toHaveBeenCalled());
+		await waitFor(() => expect(askedForRows).toHaveBeenCalledWith("invoice"));
 		await expect(page().queryByText("Top matches")).toBeNull();
 		await expect(skeletonRows()).toBeGreaterThan(0);
 	},
@@ -245,7 +245,7 @@ export const TabletLoading: Story = {
 		await expect(field.getBoundingClientRect().left).toBe(left);
 
 		await userEvent.type(field, "uarter");
-		await waitFor(() => expect(askedForRows).toHaveBeenCalled());
+		await waitFor(() => expect(askedForRows).toHaveBeenCalledWith("quarter"));
 		await expectNothingToTick();
 		await expect(field.getBoundingClientRect().left).toBe(left);
 	},
