@@ -470,8 +470,6 @@ export const ComposeForm = ({
 	);
 	/** Set when the draft on screen was saved as a forward without its original. */
 	const [savedWithout, setSavedWithout] = useState<WithoutOriginal>();
-	/** The person pressed Send on a forward whose original could not be loaded. */
-	const [sentWithout, setSentWithout] = useState(false);
 	/**
 	 * The mode the fields on screen were last written for, so the original fills
 	 * them once per answer however often it loads. A draft that is resumed holds
@@ -540,7 +538,6 @@ export const ComposeForm = ({
 		if (previous === undefined) return;
 		setDocumentHoldsQuote(outboxMessageId !== undefined);
 		setSavedWithout(undefined);
-		setSentWithout(false);
 		seededModeRef.current =
 			outboxMessageId !== undefined ? modeRef.current : undefined;
 		recipientEdits.clear();
@@ -694,10 +691,6 @@ export const ComposeForm = ({
 		// is read off that rather than a field of its own. A rich draft comes back
 		// from its HTML — reading its text into one paragraph, as this did, brought
 		// a formatted message back flattened.
-		// A rich draft carries its language in the `<div lang>` it was stored
-		// under; the editor reopens on what is inside that, so a reopened draft
-		// does not gain a second wrapper on its next autosave. A plain draft has
-		// no HTML to have carried one, and comes back on the account default.
 		const stored = readDraftHtml(draft.htmlBody);
 		setDocumentHoldsQuote(!stored.withoutOriginal);
 		setSavedWithout(stored.withoutOriginal);
@@ -899,8 +892,7 @@ export const ComposeForm = ({
 		isQuoting &&
 		quoteMode === "forward" &&
 		!documentHoldsQuote &&
-		!quotedOriginal &&
-		!sentWithout
+		!quotedOriginal
 			? (savedOriginalId ?? sourceMessageId ?? original?.message.messageId)
 			: undefined;
 
@@ -1335,7 +1327,9 @@ export const ComposeForm = ({
 
 				const payload = draftPayload(accountId, recipients, true);
 				if (!payload) return;
-				setSentWithout(true);
+				// This write takes off the mark that the original is missing. If the mail
+				// doesn't go out, the next autosave has to put it back.
+				if (missingOriginalId) loadedPayloadRef.current = undefined;
 				const createdThisAttempt = !outboxMessageId;
 				const flushed = await saveImmediately(payload);
 
@@ -1387,6 +1381,7 @@ export const ComposeForm = ({
 		},
 		[
 			draftPayload,
+			missingOriginalId,
 			outboxMessageId,
 			markDraftGone,
 			saveImmediately,

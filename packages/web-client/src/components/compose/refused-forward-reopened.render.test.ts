@@ -87,15 +87,15 @@ const testRouter = (): AnyRouter =>
 		history: createMemoryHistory({ initialEntries: ["/mail/mbx-1"] }),
 	}) as unknown as AnyRouter;
 
-type Answer = "arrives" | "never" | "fails";
+type Answer = "arrives" | "never" | "fails" | "refuses";
 
 let harness: DomHarness | undefined;
 let http: HttpMock | undefined;
 /** The draft as the server has it. */
 let stored: Record<string, unknown>;
 let originalText: string;
-/** What the server does with the original: its description, then its text. */
-let answers: { describe: Answer; body: Answer };
+/** What the server does when asked for the original, for its text and for a send. */
+let answers: { describe: Answer; body: Answer; send: Answer };
 
 afterEach(() => {
 	harness?.close();
@@ -112,7 +112,7 @@ const dom = (): DomHarness => {
 
 const serve = (text = ORIGINAL): void => {
 	originalText = text;
-	answers = { describe: "arrives", body: "arrives" };
+	answers = { describe: "arrives", body: "arrives", send: "arrives" };
 	stored = {
 		outboxMessageId: DRAFT_ID,
 		accountId: account.accountId,
@@ -123,7 +123,8 @@ const serve = (text = ORIGINAL): void => {
 	};
 	const answer = (as: Answer, arrived: () => unknown) => {
 		if (as === "never") return new Promise(() => {});
-		return as === "fails" ? httpError(404) : arrived();
+		if (as === "fails") return httpError(404);
+		return as === "refuses" ? httpError(409) : arrived();
 	};
 	http = mockFetch((call) => {
 		if (call.path === BODY_URL)
@@ -136,6 +137,7 @@ const serve = (text = ORIGINAL): void => {
 			);
 		if (call.path.endsWith("/messages/msg-1"))
 			return answer(answers.describe, () => withText);
+		if (call.path.endsWith("/send")) return answer(answers.send, () => stored);
 		if (call.path.endsWith("/config")) return { accounts: [account] };
 		if (call.method === "PATCH" || call.path.endsWith("/outbox"))
 			stored = { ...stored, ...call.body };
@@ -385,7 +387,8 @@ describe("a forward saved before its original had loaded, opened from Drafts", (
 		await dom().wait(AUTOSAVE_MS);
 		assert.deepEqual(writes(), [], "opening the draft changed it");
 
-		answers = { describe: "arrives", body: "arrives" };
+		answers.describe = "arrives";
+		answers.body = "arrives";
 		const again = dom().byText("button", "Try again");
 		assert.ok(again);
 		dom().click(again);
@@ -405,6 +408,22 @@ describe("a forward saved before its original had loaded, opened from Drafts", (
 		await pressSend();
 		assert.equal(sends(), 1);
 		assert.equal(stored.textBody, "Have a look.\n5 < 6");
+		await dom().wait(AUTOSAVE_MS);
 		assert.equal(stored.htmlBody, "", "a plain mail went out with HTML");
+	});
+
+	it("still asks for the original after a send that failed", async () => {
+		await saveEarly("body", "plain");
+		answers = { describe: "fails", body: "arrives", send: "refuses" };
+		await open(FROM_DRAFTS);
+		await pressSend();
+		assert.equal(sends(), 1);
+		await dom().wait(AUTOSAVE_MS);
+
+		answers = { describe: "arrives", body: "arrives", send: "arrives" };
+		await open(FROM_DRAFTS);
+		await pressSend();
+		assert.equal(sends(), 1);
+		assert.equal(copies(), 1);
 	});
 });
