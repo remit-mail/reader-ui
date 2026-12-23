@@ -14,7 +14,12 @@ const nothing = () => undefined;
 const meta = {
 	title: "Design System/Feedback/UndoLine",
 	component: UndoLine,
-	args: { title: "Moved to Archive", onUndo: fn(), onExpire: fn() },
+	args: {
+		title: "Moved to Archive",
+		onUndo: fn(),
+		onExpire: fn(),
+		expiresAt: Number.MAX_SAFE_INTEGER,
+	},
 	parameters: { layout: "fullscreen" },
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	decorators: [
@@ -27,6 +32,7 @@ const meta = {
 					</main>
 					<PhoneBar
 						label="Main"
+						notice={<Story />}
 						tabs={[
 							{ label: "Mail", icon: Folder, current: true, opens: true },
 							{ label: "Calendar", icon: CalendarDays, onClick: nothing },
@@ -40,7 +46,6 @@ const meta = {
 							children: <div className="h-96">Folders</div>,
 						}}
 					/>
-					<Story />
 				</div>
 			);
 		},
@@ -53,11 +58,12 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
 	play: async ({ args, canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(
-			canvas.getByRole("status").getBoundingClientRect().bottom,
-		).toBeLessThan(
-			canvas.getByRole("navigation", { name: "Main" }).getBoundingClientRect()
-				.top,
+		const bar = canvas.getByRole("navigation", { name: "Main" });
+		// The line slides up into its place.
+		await waitFor(() =>
+			expect(
+				canvas.getByRole("status").getBoundingClientRect().bottom,
+			).toBeLessThan(bar.getBoundingClientRect().top),
 		);
 		await userEvent.click(canvas.getByRole("button", { name: "Undo" }));
 		await expect(args.onUndo).toHaveBeenCalledOnce();
@@ -94,7 +100,7 @@ export const Undoing: Story = {
 
 export const GoesByItself: Story = {
 	tags: ["!dev"],
-	args: { durationMs: 200 },
+	args: { expiresAt: 0 },
 	play: async ({ args }) => {
 		await waitFor(() => expect(args.onExpire).toHaveBeenCalledOnce());
 	},

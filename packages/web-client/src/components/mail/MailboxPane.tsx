@@ -1170,7 +1170,7 @@ function MailboxPhone() {
 		loadMoreFailed,
 		onLoadMore,
 	} = useMailboxPane();
-	const { intelligenceOpen, onToggleIntelligence } = useMailContext();
+	const { onToggleIntelligence } = useMailContext();
 	const { next, previous, pastLast, returnTo } = useSwipeNeighbours(
 		{
 			rows: threads,
@@ -1197,7 +1197,6 @@ function MailboxPhone() {
 				next={next}
 				previous={previous}
 				pastLast={pastLast}
-				mobileIntelligenceOpen={intelligenceOpen}
 			/>
 		);
 	}

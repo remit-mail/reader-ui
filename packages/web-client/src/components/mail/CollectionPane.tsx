@@ -419,7 +419,7 @@ function CollectionIntelligence() {
 function CollectionPhone() {
 	const { conversation, onCloseThread, onOpenThread, list } =
 		useCollectionPane();
-	const { intelligenceOpen, onToggleIntelligence } = useMailContext();
+	const { onToggleIntelligence } = useMailContext();
 	const { threads, rows } = list;
 	const listed = useMemo(() => {
 		const byId = new Map(threads.map((row) => [row.messageId, row]));
@@ -451,7 +451,6 @@ function CollectionPhone() {
 				next={next}
 				previous={previous}
 				pastLast={pastLast}
-				mobileIntelligenceOpen={intelligenceOpen}
 			/>
 		);
 	}
