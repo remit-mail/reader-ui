@@ -244,6 +244,7 @@ export {
 } from "./components/compose-address-field.js";
 export {
 	ComposeQuoteMissingAlert,
+	type ComposeQuoteMissingReason,
 	type ComposeQuoteMode,
 	ComposeSmtpAlert,
 	type ComposeSmtpAlertProps,

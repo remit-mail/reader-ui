@@ -26,6 +26,7 @@ import {
 	ComposeFormShell,
 	ComposeHeader,
 	ComposeQuoteMissingAlert,
+	type ComposeQuoteMissingReason,
 	type ComposeQuoteMode,
 	type ComposeSendState,
 	type ComposeShellLayout,
@@ -34,12 +35,10 @@ import {
 	composeHeaderSummary,
 	composeQuoteMissingMessage,
 	defaultComposeLanguages,
-	modeOfDraft,
 	QuotedText,
 	type RichTextValue,
 	Skeleton,
 	SMTP_MISSING_MESSAGE,
-	unwrapLanguage,
 } from "@remit/ui";
 import { TriangleAlert } from "@remit/ui/icons";
 import type { ComposeBodyMode, ComposeInsertion } from "@remit/ui/rich-text";
@@ -91,6 +90,7 @@ import {
 	quoteOriginal,
 } from "./quoted-message.js";
 import { RecipientEdits, type RecipientField } from "./recipient-edits";
+import { markRefusedForward, readDraftHtml } from "./refused-forward.js";
 
 const LazyComposeBody = lazy(() =>
 	import("@remit/ui/rich-text").then((m) => ({ default: m.ComposeBody })),
@@ -455,12 +455,14 @@ export const ComposeForm = ({
 	/**
 	 * Whether the document on screen already carries the quoted original. True of
 	 * exactly one thing: a draft read back from the server, which was saved with
-	 * the quote in its body. Held as state because the quote is assembled during
-	 * render.
+	 * the quote in its body, unless it is a refused forward. Held as state because
+	 * the quote is assembled during render.
 	 */
 	const [documentHoldsQuote, setDocumentHoldsQuote] = useState(
 		outboxMessageId !== undefined,
 	);
+	/** Why the draft on screen was saved as a forward without its original. */
+	const [savedRefusal, setSavedRefusal] = useState<ComposeQuoteMissingReason>();
 	/**
 	 * The mode the fields on screen were last written for, so the original fills
 	 * them once per answer however often it loads. A draft that is resumed holds
@@ -528,6 +530,7 @@ export const ComposeForm = ({
 		prevOutboxMessageIdRef.current = outboxMessageId;
 		if (previous === undefined) return;
 		setDocumentHoldsQuote(outboxMessageId !== undefined);
+		setSavedRefusal(undefined);
 		seededModeRef.current =
 			outboxMessageId !== undefined ? modeRef.current : undefined;
 		recipientEdits.clear();
@@ -653,10 +656,7 @@ export const ComposeForm = ({
 		// Kept edits were never acknowledged, so they win over the stored draft,
 		// and the next autosave writes them.
 		const draft = { toAddresses: [], ...draftData, ...keptEdits };
-		if (keptEdits) {
-			setDocumentHoldsQuote(true);
-			seededModeRef.current = modeRef.current;
-		}
+		if (keptEdits) seededModeRef.current = modeRef.current;
 
 		setToAddresses(
 			draft.toAddresses.map((email) => ({ email, displayName: undefined })),
@@ -688,10 +688,12 @@ export const ComposeForm = ({
 		// under; the editor reopens on what is inside that, so a reopened draft
 		// does not gain a second wrapper on its next autosave. A plain draft has
 		// no HTML to have carried one, and comes back on the account default.
-		const stored = unwrapLanguage(draft.htmlBody ?? "");
+		const stored = readDraftHtml(draft.htmlBody);
+		setDocumentHoldsQuote(!stored.refusal);
+		setSavedRefusal(stored.refusal);
 		const loadedHtml = stored.html;
 		const loadedText = draft.textBody ?? "";
-		setBodyMode(modeOfDraft(draft.htmlBody));
+		setBodyMode(stored.mode);
 		setDraftLanguage(stored.language ?? undefined);
 		setInitialHtml(loadedHtml);
 		setInitialText(loadedText);
@@ -700,7 +702,7 @@ export const ComposeForm = ({
 		if (draftData) setSelectedAccountId(draftData.accountId);
 		setDraftLoaded(true);
 		captureLoadedPayloadRef.current = !keptEdits;
-		awaitsEditorReportRef.current = modeOfDraft(draft.htmlBody) === "rich";
+		awaitsEditorReportRef.current = stored.mode === "rich";
 	}, [draftData, draftIsGone, draftLoaded, draftPartitionKey, outboxMessageId]);
 
 	useEffect(() => {
@@ -802,7 +804,9 @@ export const ComposeForm = ({
 	const quoteIsLoading = sourceBodyIsLoading || quoteRulesAreLoading;
 	const quoteNeedsReload = needsQuoteRules && quoteRulesFailed;
 
-	const quoteMode: ComposeQuoteMode = mode === "forward" ? "forward" : "reply";
+	// Drafts opens a refused forward as a new message, which quotes nothing itself.
+	const quoteMode: ComposeQuoteMode =
+		mode === "reply" || mode === "reply-all" ? "reply" : "forward";
 
 	/**
 	 * The message being answered has not arrived yet, so the quote's own fetch
@@ -856,11 +860,12 @@ export const ComposeForm = ({
 			? quote
 			: quoteHasNoBody
 				? "attachments-only"
-				: undefined;
+				: quotedOriginal
+					? undefined
+					: savedRefusal;
+	const refusedForward = quoteMode === "forward" ? quoteMissing : undefined;
 	const forwardRefusal =
-		quoteMissing && quoteMode === "forward"
-			? composeQuoteMissingMessage(quoteMode, quoteMissing)
-			: undefined;
+		refusedForward && composeQuoteMissingMessage("forward", refusedForward);
 
 	const senderName =
 		sourceMessage?.envelope.from[0]?.displayName ??
@@ -911,7 +916,7 @@ export const ComposeForm = ({
 				(outboxMessageId && !draftLoaded)
 			)
 				return;
-			const { htmlBody, textBody } = outgoingBody(
+			const outgoing = outgoingBody(
 				bodyMode,
 				body,
 				composeLanguage,
@@ -923,8 +928,10 @@ export const ComposeForm = ({
 				ccAddresses: recipients.cc.map((address) => address.email),
 				bccAddresses: recipients.bcc.map((address) => address.email),
 				subject,
-				textBody,
-				htmlBody,
+				textBody: outgoing.textBody,
+				htmlBody: refusedForward
+					? markRefusedForward(refusedForward, bodyMode, outgoing)
+					: outgoing.htmlBody,
 				...(sourceMessage && (mode === "reply" || mode === "reply-all")
 					? replyThread(
 							sourceMessage.envelope.messageIdValue,
@@ -945,6 +952,7 @@ export const ComposeForm = ({
 			body,
 			composeLanguage,
 			quotedOriginal,
+			refusedForward,
 			subject,
 			sourceMessage,
 			mode,
