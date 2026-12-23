@@ -512,14 +512,20 @@ describe("the Storybook build published under a path prefix", () => {
 				);
 			};
 			const row = page.locator("[data-list-row]", { hasText: "Issue 5:" });
-			const rowTop = async () => (await row.boundingBox())?.y;
+			const rowAt = async () => (await centreOf(row)).y;
 
 			await opened();
 			await page.getByRole("button", { name: "Close", exact: true }).tap();
 			await gone();
-			await drag(page, { x: viewport.width / 2, y: 500 }, -200, { rest: true });
-			await page.waitForTimeout(300);
-			const place = await rowTop();
+			const unscrolled = await rowAt();
+			const thumb = { x: viewport.width / 2, y: 500 };
+			await (
+				await (
+					await fingerOn(page)
+				)(line(thumb, { x: thumb.x, y: 300 }))
+			)();
+			const place = await rowAt();
+			assert.ok(unscrolled - place > 150, "the list did not scroll");
 			const closings: Record<string, () => Promise<void>> = {
 				Close: () =>
 					page.getByRole("button", { name: "Close", exact: true }).tap(),
@@ -542,7 +548,7 @@ describe("the Storybook build published under a path prefix", () => {
 				await opened();
 				await close();
 				await gone();
-				assert.equal(await rowTop(), place, `${name} moved the list`);
+				assert.equal(await rowAt(), place, `${name} moved the list`);
 			}
 
 			await opener.tap();

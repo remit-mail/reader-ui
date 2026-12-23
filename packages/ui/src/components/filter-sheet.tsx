@@ -227,34 +227,64 @@ export function FilterToggle() {
 	);
 }
 
-function DrawerChoices({
-	legend,
+/**
+ * One group of choices: chips under a legend in a phone's drawer, and a row
+ * above the list on a wider screen.
+ */
+function FilterChoices<Choice extends FilterSheetFilter>({
+	label,
 	choices,
 	isOn,
 	onPick,
+	drawer,
+	rowClass,
+	chipClass,
+	chip,
+	children,
 }: {
-	legend: string;
-	choices: FilterSheetFilter[];
+	label: string;
+	choices: Choice[];
 	isOn: (id: string) => boolean;
 	onPick: (id: string) => void;
+	drawer: boolean;
+	/** How the row and its chips look outside the drawer. */
+	rowClass: string;
+	chipClass: (on: boolean) => string;
+	chip: (choice: Choice) => ReactNode;
+	/** Stands at the end of the row, outside the drawer. */
+	children?: ReactNode;
 }) {
 	return (
-		<fieldset className="min-w-0">
-			<legend className="pb-2 text-sm text-muted-foreground">{legend}</legend>
-			<div className="flex flex-wrap gap-2">
-				{choices.map(({ id, label }) => (
+		<fieldset
+			aria-label={label}
+			className={cn(
+				"min-w-0 flex flex-wrap items-center",
+				drawer ? "gap-2" : cn("gap-1.5 px-4 pt-1.5", rowClass),
+			)}
+		>
+			{drawer && (
+				<legend className="pb-2 text-sm text-muted-foreground">{label}</legend>
+			)}
+			{choices.map((choice) => {
+				const on = isOn(choice.id);
+				return (
 					<button
-						key={id}
+						key={choice.id}
 						type="button"
-						aria-pressed={isOn(id)}
-						onClick={() => onPick(id)}
-						// A bold label is wider, and could push the next one to a new line.
-						className={cn(drawerChipClass(isOn(id)), "font-normal")}
+						aria-pressed={on}
+						onClick={() => onPick(choice.id)}
+						className={
+							drawer
+								? // A bold label is wider, and could push the next one to a new line.
+									cn(drawerChipClass(on), "font-normal")
+								: chipClass(on)
+						}
 					>
-						{label}
+						{drawer ? choice.label : chip(choice)}
 					</button>
-				))}
-			</div>
+				);
+			})}
+			{!drawer && children}
 		</fieldset>
 	);
 }
@@ -389,68 +419,56 @@ export function FilterSheet({
 		<span className="text-xs text-faint">Filters</span>
 	);
 
-	const categoryRow = (
-		<fieldset
-			aria-label="Categories"
-			className="min-w-0 flex flex-wrap items-center gap-1.5 px-4 pb-1.5 pt-1.5"
-		>
-			{categories.map((cat) => {
-				const selected = selectedCategory === cat.id;
-				return (
+	const choices = (
+		<>
+			<FilterChoices
+				label={phone ? "Category" : "Categories"}
+				choices={categories}
+				isOn={(id) => id === selectedCategory}
+				onPick={onSelectCategory}
+				drawer={phone}
+				rowClass="pb-1.5"
+				chipClass={(on) =>
+					cn(
+						"shrink-0 rounded-full transition-opacity",
+						on
+							? "opacity-100 ring-1 ring-link"
+							: "opacity-60 hover:opacity-100",
+					)
+				}
+				chip={({ variant, label }) => (
+					<Badge variant={variant ?? "secondary"}>{label}</Badge>
+				)}
+			/>
+			<FilterChoices
+				label={phone ? "Show only" : "Attributes"}
+				choices={filters}
+				isOn={(id) => activeFilters.has(id)}
+				onPick={onToggleFilter}
+				drawer={phone}
+				rowClass="pb-2"
+				chipClass={(on) =>
+					cn(
+						"shrink-0 rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+						on
+							? "border-link tint [--c:var(--fabric-accent)] font-medium"
+							: "border-border text-muted-foreground hover:border-input",
+					)
+				}
+				chip={({ label }) => label}
+			>
+				{hasActive && (
 					<button
-						key={cat.id}
 						type="button"
-						aria-pressed={selected}
-						onClick={() => onSelectCategory(cat.id)}
-						className={cn(
-							"shrink-0 rounded-full transition-opacity",
-							selected
-								? "opacity-100 ring-1 ring-link"
-								: "opacity-60 hover:opacity-100",
-						)}
+						onClick={onClear}
+						className="ml-auto flex items-center gap-1 px-1 text-xs text-faint hover:text-muted-foreground"
 					>
-						<Badge variant={cat.variant ?? "secondary"}>{cat.label}</Badge>
+						<Close className="size-3" />
+						Clear
 					</button>
-				);
-			})}
-		</fieldset>
-	);
-
-	const filterRow = (
-		<fieldset
-			aria-label="Attributes"
-			className="min-w-0 flex flex-wrap items-center gap-1.5 px-4 pb-2 pt-1.5"
-		>
-			{filters.map((f) => {
-				const on = activeFilters.has(f.id);
-				return (
-					<button
-						key={f.id}
-						type="button"
-						aria-pressed={on}
-						onClick={() => onToggleFilter(f.id)}
-						className={cn(
-							"shrink-0 rounded-full border px-2.5 py-0.5 text-xs transition-colors",
-							on
-								? "border-link tint [--c:var(--fabric-accent)] font-medium"
-								: "border-border text-muted-foreground hover:border-input",
-						)}
-					>
-						{f.label}
-					</button>
-				);
-			})}
-			{hasActive && (
-				<button
-					type="button"
-					onClick={onClear}
-					className="ml-auto flex items-center gap-1 px-1 text-xs text-faint hover:text-muted-foreground"
-				>
-					<Close className="size-3" />
-					Clear
-				</button>
-			)}
-		</fieldset>
+				)}
+			</FilterChoices>
+		</>
 	);
 
 	const phoneChrome = (
@@ -476,18 +494,7 @@ export function FilterSheet({
 					</Button>
 				}
 			>
-				<DrawerChoices
-					legend="Category"
-					choices={categories}
-					isOn={(id) => id === selectedCategory}
-					onPick={onSelectCategory}
-				/>
-				<DrawerChoices
-					legend="Show only"
-					choices={filters}
-					isOn={(id) => activeFilters.has(id)}
-					onPick={onToggleFilter}
-				/>
+				{choices}
 			</SidePanel>
 		</>
 	);
@@ -538,10 +545,7 @@ export function FilterSheet({
 				</div>
 			)}
 			{!phone && open && !hideChrome && (
-				<div className="shrink-0">
-					{categoryRow}
-					{filterRow}
-				</div>
+				<div className="shrink-0">{choices}</div>
 			)}
 			<div className="flex-1 overflow-y-auto">{children}</div>
 		</div>
