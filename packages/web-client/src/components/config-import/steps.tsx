@@ -200,7 +200,7 @@ export function StepChooseFile({
 									: checking
 										? "checking it against this instance"
 										: ready
-											? "ready to check — nothing has been sent yet"
+											? "ready to check"
 											: "not a configuration this instance can read"}
 							</p>
 						</div>
