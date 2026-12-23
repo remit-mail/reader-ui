@@ -70,14 +70,17 @@ export const useEmptyTrash = ({
 	const { data, error, isFetching, refetch } = useQuery({
 		queryKey: trashOperationsGetTrashQueryKey({ path }),
 		queryFn: async ({ signal }) => {
-			// The answer names no folder, so read which one it is about.
-			const [{ data: contents }] = await Promise.all([
-				trashOperationsGetTrash({ path, signal, throwOnError: true }),
-				queryClient.fetchQuery({
-					...configOperationsGetConfigOptions(),
-					staleTime: 0,
-				}),
-			]);
+			const { data: contents } = await trashOperationsGetTrash({
+				path,
+				signal,
+				throwOnError: true,
+			});
+			// The answer names no folder. Read after it, the roles tell whether it
+			// was about this one.
+			await queryClient.fetchQuery({
+				...configOperationsGetConfigOptions(),
+				staleTime: 0,
+			});
 			// Without one the server erases everything, whatever was asked.
 			if (!contents.confirmation)
 				throw new Error("The server gave no confirmation for Trash");

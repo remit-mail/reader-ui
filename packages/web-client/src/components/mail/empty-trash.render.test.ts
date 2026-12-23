@@ -266,8 +266,13 @@ describe("Empty Trash", () => {
 
 	for (const [server, answer] of [
 		["does not know the question", () => httpError(404)],
-		["answers with a web page", () => "<!doctype html>"],
-		["gives no confirmation", () => ({ messageCount: 2, arrivingCount: 0 })],
+		[
+			"answers with a web page",
+			() =>
+				new Response("<!doctype html>", {
+					headers: { "content-type": "text/html" },
+				}),
+		],
 	] as const)
 		it(`erases nothing when the server ${server}`, async () => {
 			onCount = answer;

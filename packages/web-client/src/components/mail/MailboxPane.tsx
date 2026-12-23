@@ -888,10 +888,6 @@ function MailboxList({
 		? { message: formatErrorMessage(error), onRetry }
 		: undefined;
 
-	// Empty Trash, on the same test the Spam rescue strip uses: the open mailbox
-	// is the one this account appoints to the role. Whether it may be emptied is
-	// never decided here — the press goes to the server and the 409 answers it.
-
 	// The account owning this folder — undefined for the instant before
 	// `useMailboxAccount` resolves it, which simply means there is nothing to
 	// refresh yet.
