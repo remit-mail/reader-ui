@@ -1,4 +1,8 @@
+export const TABLET_MIN_WIDTH = 768;
 export const DESKTOP_MIN_WIDTH = 1024;
+
+/** Below the tablet tier, whatever the screen's posture or pointer. */
+export const PHONE_MEDIA_QUERY = `(not (min-width: ${TABLET_MIN_WIDTH}px))`;
 
 /**
  * The desktop gate. Width alone is not enough: a large tablet in portrait is
