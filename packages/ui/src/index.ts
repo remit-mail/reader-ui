@@ -568,10 +568,6 @@ export {
 	type PhoneDrawerProps,
 } from "./components/phone-drawer.js";
 export {
-	PullToRefresh,
-	type PullToRefreshProps,
-} from "./components/pull-to-refresh.js";
-export {
 	QuarantineEntryRow,
 	type QuarantineEntryRowProps,
 } from "./components/quarantine-entry-row.js";
@@ -919,6 +915,7 @@ export {
 	PopoverContent,
 	PopoverTrigger,
 } from "./components/ui/popover.js";
+export { PullToRefresh } from "./components/ui/pull-to-refresh.js";
 export {
 	Select,
 	SelectContent,
@@ -940,6 +937,7 @@ export {
 } from "./components/ui/table.js";
 export { Tabs, TabsList, TabsTrigger } from "./components/ui/tabs.js";
 export { Textarea } from "./components/ui/textarea.js";
+export { useLongPress } from "./components/ui/use-long-press.js";
 export { UndoLine, type UndoLineProps } from "./components/undo-line.js";
 export {
 	CheckRow,
@@ -1169,11 +1167,6 @@ export {
 	type UseListKeyboardOptions,
 	useListKeyboard,
 } from "./lib/use-list-keyboard.js";
-export {
-	type UseLongPressOptions,
-	type UseLongPressResult,
-	useLongPress,
-} from "./lib/use-long-press.js";
 export { useMatchMedia } from "./lib/use-match-media.js";
 export { useModalFocus } from "./lib/use-modal-focus.js";
 export {
