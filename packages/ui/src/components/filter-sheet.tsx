@@ -206,15 +206,18 @@ export function FilterToggle() {
 			</Button>
 		);
 	return (
-		<button
-			type="button"
+		<Button
+			variant="ghost"
+			size="icon-xs"
 			onClick={() => setOpen(!open)}
 			aria-expanded={open}
 			aria-label={open ? "Collapse filters" : "Expand filters"}
 			title="Filters"
 			className={cn(
-				"flex size-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-muted",
-				active ? "text-link" : "text-faint hover:text-muted-foreground",
+				"aria-expanded:bg-transparent",
+				active
+					? "text-link aria-expanded:text-link"
+					: "text-faint aria-expanded:text-faint",
 			)}
 		>
 			<ChevronDown
@@ -223,7 +226,7 @@ export function FilterToggle() {
 					open ? "rotate-180" : "rotate-0",
 				)}
 			/>
-		</button>
+		</Button>
 	);
 }
 
@@ -323,11 +326,11 @@ function PhoneFilterRow({
 	const on = isNarrowing(filter);
 	return (
 		<div className="flex shrink-0 items-center px-2">
-			<button
-				type="button"
+			<Button
+				variant="ghost"
 				aria-haspopup="dialog"
 				onClick={onOpen}
-				className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-md px-2 py-1 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+				className="h-auto min-h-11 min-w-0 flex-1 border-0 flex-wrap justify-start px-2 py-1 font-normal"
 			>
 				{on ? (
 					<>
@@ -343,7 +346,7 @@ function PhoneFilterRow({
 						Filter
 					</>
 				)}
-			</button>
+			</Button>
 			{on && (
 				<Button
 					variant="ghost"
@@ -458,14 +461,15 @@ export function FilterSheet({
 				chip={({ label }) => label}
 			>
 				{hasActive && (
-					<button
-						type="button"
+					<Button
+						variant="ghost"
+						size="xs"
 						onClick={onClear}
-						className="ml-auto flex items-center gap-1 px-1 text-xs text-faint hover:text-muted-foreground"
+						className="ml-auto h-auto border-0 px-1 font-normal text-faint"
 					>
 						<Close className="size-3" />
 						Clear
-					</button>
+					</Button>
 				)}
 			</FilterChoices>
 		</>
@@ -524,17 +528,18 @@ export function FilterSheet({
 				>
 					{summaryChips}
 					{hasActive && (
-						<button
-							type="button"
+						<Button
+							variant="ghost"
+							size="icon-xs"
 							aria-label="Clear filters"
 							onClick={(e) => {
 								e.stopPropagation();
 								onClear();
 							}}
-							className="flex size-6 items-center justify-center text-faint hover:text-muted-foreground"
+							className="text-faint"
 						>
 							<Close className="size-3" />
-						</button>
+						</Button>
 					)}
 					<ChevronDown
 						className={cn(
