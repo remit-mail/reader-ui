@@ -32,6 +32,7 @@ export type MessagePlacement = Pick<BulkActionTarget, "id" | "mailboxId">;
 interface Move {
 	messages: readonly MessagePlacement[];
 	destinationMailboxId: string;
+	expectedMailboxId?: string;
 }
 
 interface UseMoveMessagesOptions {
@@ -70,12 +71,17 @@ export const useMoveMessages = ({
 	const movedTitle = useMovedTitle();
 
 	const { mutateAsync, isPending, isError } = useMutation({
-		mutationFn: async ({ messages, destinationMailboxId }: Move) =>
+		mutationFn: async ({
+			messages,
+			destinationMailboxId,
+			expectedMailboxId,
+		}: Move) =>
 			(
 				await messageBulkOperationsMoveMessages({
 					body: {
 						messageIds: messages.map((message) => message.id),
 						destinationMailboxId,
+						expectedMailboxId,
 					},
 					throwOnError: true,
 				})
@@ -203,6 +209,8 @@ export const useMoveMessages = ({
 		async (
 			messages: readonly MessagePlacement[],
 			destinationMailboxId: string,
+			/** Set when the server has to leave mail alone that is in another folder. */
+			expectedMailboxId?: string,
 		) => {
 			if (messages.length === 0) return;
 			const mailAction = startMailAction();
@@ -214,6 +222,7 @@ export const useMoveMessages = ({
 					const { failureCount } = await mutateAsync({
 						messages: chunk,
 						destinationMailboxId,
+						expectedMailboxId,
 					});
 					// It counts the refused ones without naming them.
 					if (failureCount > 0) return;
@@ -230,6 +239,7 @@ export const useMoveMessages = ({
 						.map((message) => ({
 							id: message.id,
 							originalMailboxId: message.mailboxId,
+							mailboxId: destinationMailboxId,
 						})),
 				},
 				mailboxId,

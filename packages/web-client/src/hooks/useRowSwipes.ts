@@ -45,7 +45,8 @@ export const useRowSwipes = ({
 							onDeleteMessages([{ id, accountId, mailboxId, permanent: false }])
 					: undefined,
 				onArchive: archiveMailboxId
-					? () => onMoveMessages([{ id, mailboxId }], archiveMailboxId)
+					? () =>
+							onMoveMessages([{ id, mailboxId }], archiveMailboxId, mailboxId)
 					: undefined,
 			};
 		},

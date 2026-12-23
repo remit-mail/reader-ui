@@ -165,6 +165,22 @@ export const refusedMoveBanner = (
 			: "Something else moved or changed it, so Remit left it where it is now.",
 });
 
+/** Mail an undo left alone, because it is not where the undone action put it. */
+export const refusedUndoBanner = (
+	refused: number,
+	asked: number,
+): RunEndingBanner => ({
+	severity: "warning",
+	title:
+		asked > 1
+			? `Couldn't put back ${formatNumber(refused)} of ${formatNumber(asked)} messages`
+			: "Couldn't put this message back",
+	detail:
+		refused > 1
+			? "They were moved or deleted after that, so Remit left them alone."
+			: "It was moved or deleted after that, so Remit left it alone.",
+});
+
 /** An undo gives way to newer work, which may be about the same mail. */
 export const undoStoppedBanner = (
 	left: readonly string[],
