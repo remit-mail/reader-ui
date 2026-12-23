@@ -952,10 +952,7 @@ export {
 	flaggedFilterConfig,
 	inboxFilterConfig,
 } from "./filter-presets.js";
-export {
-	sanitizeAdoptedHtml,
-	sanitizeQuotedHtml,
-} from "./lib/adopted-html.js";
+export { sanitizeAdoptedHtml } from "./lib/adopted-html.js";
 export {
 	addDays,
 	type BusySpan,
