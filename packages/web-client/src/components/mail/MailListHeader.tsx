@@ -329,8 +329,11 @@ export function MailListHeader({
 				: [],
 		[hasQuery, searchResultsLabel, topMatches],
 	);
-	// Skeleton only while nothing is in yet.
-	const resultsLoading = topMatches.length === 0 && searchLoading === true;
+	// Skeleton only while nothing is in yet. Until the query commits, the rows are
+	// the list without a search, and those are no matches.
+	const resultsLoading =
+		searchQuery.trim() === "" ||
+		(topMatches.length === 0 && searchLoading === true);
 
 	// The mailbox's appointed role is what lets a search scoped to Spam show its
 	// rows rather than drop them.

@@ -179,6 +179,22 @@ export const Loading: Story = {
 	},
 };
 
+/** Mail that no search has looked through is never shown as a match. */
+export const PhoneLoading: Story = {
+	tags: ["!dev"],
+	args: { url: "/mail/inbox" },
+	globals: phone,
+	parameters: {
+		msw: { handlers: mailHandlers(world, { search: "holds" }) },
+	},
+	play: async () => {
+		await openPhoneSearch();
+		await userEvent.keyboard("i");
+		await expect(page().queryByText("Top matches")).toBeNull();
+		await expect(skeletonRows()).toBeGreaterThan(0);
+	},
+};
+
 export const NoMatches: Story = {
 	args: { url: "/mail/inbox?q=hedgehog" },
 	play: async () => {
