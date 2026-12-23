@@ -257,9 +257,9 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		[session],
 	);
 	const shown = shownCalendarView(view, isPhone);
-	// The month draws a draft for the small card beside it, not for the form.
+	// The month still draws the event being edited, so its draft would be a second block.
 	const hidesDraft =
-		listed || (shown === "month" && session.mode === "sidebar");
+		listed || (shown === "month" && editingEvent !== undefined);
 	const pickRange = useCallback(
 		(range: CalendarSlotPick) =>
 			takeGesture({ type: "range", range: isPhone ? heldRange(range) : range }),

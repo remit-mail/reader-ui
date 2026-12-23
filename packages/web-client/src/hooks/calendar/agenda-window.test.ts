@@ -36,22 +36,27 @@ const ZONES = [
 	{ name: "America/New_York", hourAtNoonUtc: 8 },
 ];
 
-function inEveryZone(body: () => void): void {
+function inZone(name: string, body: () => void): void {
 	const before = process.env.TZ;
 	try {
-		for (const zone of ZONES) {
-			process.env.TZ = zone.name;
+		process.env.TZ = name;
+		body();
+	} finally {
+		if (before === undefined) delete process.env.TZ;
+		else process.env.TZ = before;
+	}
+}
+
+function inEveryZone(body: () => void): void {
+	for (const zone of ZONES)
+		inZone(zone.name, () => {
 			assert.equal(
 				new Date("2026-06-11T12:00:00Z").getHours(),
 				zone.hourAtNoonUtc,
 				`the machine never moved to ${zone.name}`,
 			);
 			body();
-		}
-	} finally {
-		if (before === undefined) delete process.env.TZ;
-		else process.env.TZ = before;
-	}
+		});
 }
 
 describe("the weeks the agenda reads", () => {
@@ -197,14 +202,33 @@ describe("the minutes booked on each day", () => {
 	});
 
 	it("counts the hour the clocks repeat", () => {
-		inEveryZone(() => {
+		inZone("Europe/Amsterdam", () => {
 			const booked = bookedMinutesByDate(
 				["2026-10-24", "2026-10-25"],
 				[{ start: "2026-10-25T00:15:00Z", end: "2026-10-25T01:15:00Z" }],
 			);
-			assert.equal(
-				[...booked.values()].reduce((total, minutes) => total + minutes),
-				60,
+			assert.deepEqual(
+				[...booked],
+				[
+					["2026-10-24", 0],
+					["2026-10-25", 60],
+				],
+			);
+		});
+	});
+
+	it("splits a night at a midnight the clocks skip", () => {
+		inZone("America/Santiago", () => {
+			const booked = bookedMinutesByDate(
+				["2026-09-05", "2026-09-06"],
+				[{ start: "2026-09-06T03:00:00Z", end: "2026-09-06T05:00:00Z" }],
+			);
+			assert.deepEqual(
+				[...booked],
+				[
+					["2026-09-05", 60],
+					["2026-09-06", 60],
+				],
 			);
 		});
 	});

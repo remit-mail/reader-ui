@@ -8,12 +8,7 @@ import {
 	mergeBusySpans,
 } from "@remit/ui";
 import { isoDate } from "../../lib/calendar-route";
-import {
-	addDays,
-	type CalendarWindow,
-	calendarWindow,
-	startOfDay,
-} from "./window";
+import { addDays, type CalendarWindow, calendarWindow } from "./window";
 
 /**
  * The weeks the agenda's days fall in, in order.
@@ -101,7 +96,8 @@ export function freeStretchesByDate(
 
 /**
  * How many minutes of each day are booked. Measured between instants, because
- * an hour the clocks repeat starts and ends on the same minute of the day.
+ * an hour the clocks repeat starts and ends on the same minute of the day. A day
+ * whose midnight the clocks skip starts at its first instant.
  */
 export function bookedMinutesByDate(
 	dates: readonly string[],
@@ -115,8 +111,8 @@ export function bookedMinutesByDate(
 	);
 	return new Map(
 		dates.map((date) => {
-			const from = Date.parse(startOfDay(date));
-			const to = Date.parse(startOfDay(addDays(date, 1)));
+			const from = Date.parse(`${date}T00:00`);
+			const to = Date.parse(`${addDays(date, 1)}T00:00`);
 			const booked = busy.reduce(
 				(total, span) =>
 					total +

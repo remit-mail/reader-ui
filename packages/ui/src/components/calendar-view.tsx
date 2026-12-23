@@ -263,7 +263,7 @@ function EntryContent({
 					)}
 				/>
 			)}
-			{entry.kind === "draft" && entry.inForm && (
+			{inTimeGrid && entry.kind === "draft" && entry.inForm && (
 				<span className="shrink-0 font-semibold text-primary">Draft</span>
 			)}
 			<span

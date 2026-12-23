@@ -308,7 +308,29 @@ export const EditInMonth: Story = {
 	},
 };
 
-const shelf = { events: calendarStoryData.calendarEvents };
+/** The month keeps showing where a new event will land once the form is open. */
+export const NewInMonth: Story = {
+	name: "New in the month",
+	tags: ["!dev"],
+	args: { url: `/calendar/month/${STORY_DATE}` },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "New event" }),
+		);
+		const card = within(
+			await screen.findByRole("dialog", { name: "New event" }),
+		);
+		await userEvent.click(card.getByRole("button", { name: "More options" }));
+		await canvas.findByRole("form", { name: "New event" });
+		await expect(
+			canvas.getByRole("button", { name: /New event,/ }),
+		).toBeVisible();
+	},
+};
+
+/** The save adds to it, so the calendar reads the event back. */
+const savedEvents = [...calendarStoryData.calendarEvents];
 
 /** A new event has the focus once the calendar draws it. */
 export const SavedEventFocused: Story = {
@@ -316,22 +338,21 @@ export const SavedEventFocused: Story = {
 	tags: ["!dev"],
 	args: { url: STORY_WEEK },
 	beforeEach: () => {
-		shelf.events = calendarStoryData.calendarEvents;
+		savedEvents.length = calendarStoryData.calendarEvents.length;
 	},
 	parameters: {
 		msw: {
 			handlers: [
 				http.post("/api/calendar-events", () => {
-					shelf.events = [...shelf.events, nightTrain];
+					savedEvents.push(nightTrain);
 					return HttpResponse.json({
 						calendarObjectId: nightTrain.calendarObjectId,
 						sends: [],
 					});
 				}),
-				http.get("/api/calendar-events", () =>
-					HttpResponse.json({ items: shelf.events }),
+				...mailHandlers(
+					mailWorld({ ...calendarStoryData, calendarEvents: savedEvents }),
 				),
-				...mailHandlers(mailWorld(calendarStoryData)),
 			],
 		},
 	},

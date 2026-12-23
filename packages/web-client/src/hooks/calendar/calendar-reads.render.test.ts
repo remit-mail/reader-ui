@@ -285,6 +285,7 @@ describe("the agenda after a write", () => {
 				: { items: [instance({})] };
 		});
 		let booked: number | undefined;
+		let answered = false;
 		let invalidate = () => {};
 		const Agenda = () => {
 			data = useCalendarData({
@@ -292,26 +293,23 @@ describe("the agenda after a write", () => {
 				date: "2026-06-10",
 				calendarIds: [],
 			});
-			booked = useAgendaFreeTime("2026-06-10", data.events, true).booked.get(
-				"2026-06-10",
-			);
+			const freeTime = useAgendaFreeTime("2026-06-10", data.events, true);
+			booked = freeTime.booked.get("2026-06-10");
+			answered = !data.isLoading && !freeTime.isLoading;
 			invalidate = useInvalidateCalendarReads();
 			return null;
 		};
 		harness = createDomHarness();
 		harness.renderApp(createElement(Agenda));
-		await harness.wait(20);
-		await harness.flush();
+		await harness.waitFor(() => answered, "the first answers");
 		assert.equal(booked, 0);
 
 		saved = true;
 		invalidate();
-		await harness.wait(20);
-		await harness.flush();
-		assert.deepEqual(
-			data?.events.map((event) => event.id),
-			["obj-1"],
+		await harness.waitFor(
+			() => booked === 90 && data?.events[0]?.id === "obj-1",
+			"the saved event and its booked minutes",
 		);
-		assert.equal(booked, 90);
+		assert.equal(data?.events.length, 1);
 	});
 });
