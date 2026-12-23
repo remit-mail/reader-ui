@@ -1,3 +1,4 @@
+import { Drawer } from "@base-ui/react/drawer"
 import { ChevronUpIcon } from "#fabric-icons"
 import type { ComponentType } from "react"
 
@@ -10,7 +11,7 @@ export type Tab = {
   disabled?: boolean
   href?: string
   onClick?: () => void
-  /** The tab opens the sheet the bar pulls up, and shows an up arrow. */
+  /** The tab opens the `Sheet` the bar pulls up, and shows an up arrow. It needs no `onClick`. */
   opens?: boolean
 }
 
@@ -59,22 +60,22 @@ export function TabBar({
             </span>
           </>
         )
+        const TabButton = tab.opens && !tab.disabled ? Drawer.Trigger : "button"
         return tab.href ? (
           <a key={tab.label} href={tab.href} className={tabClass}>
             {body}
           </a>
         ) : (
-          <button
+          <TabButton
             key={tab.label}
             type="button"
             aria-current={tab.current ? "page" : undefined}
             aria-disabled={tab.disabled || undefined}
-            aria-haspopup={tab.opens ? "dialog" : undefined}
-            onClick={tab.onClick}
+            onClick={tab.disabled ? undefined : tab.onClick}
             className={tabClass}
           >
             {body}
-          </button>
+          </TabButton>
         )
       })}
       {action && (

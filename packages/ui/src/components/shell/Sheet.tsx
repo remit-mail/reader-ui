@@ -1,9 +1,13 @@
 import { Drawer } from "@base-ui/react/drawer"
 import { cn } from "#lib/cn"
 import { XIcon } from "#fabric-icons"
-import { type ReactElement, type ReactNode, type RefObject, useRef, useState } from "react"
+import { type ReactElement, type ReactNode, type RefObject, type TouchEvent, useRef, useState } from "react"
 
 import { Button } from "#components/ui/button"
+
+// The finger that lifted came down after one that is still on the screen.
+const isLaterFinger = ({ touches, changedTouches }: TouchEvent) =>
+  touches.length > 0 && changedTouches[0].identifier > touches[0].identifier
 
 // A phone sheet that follows the finger, as tall as its content. A tap opens it, and so
 // does a swipe up on `pull`. A swipe down, a tap on the page behind, Close, Escape or
@@ -51,26 +55,35 @@ export function Sheet({
       onOpenChange={(next) => (next ? onOpen?.() : onClose())}
       onOpenChangeComplete={(isOpen) => !isOpen && onClosed?.()}
     >
-      {/* Base UI hides the swipe area from screen readers; here it holds real controls. */}
+      {/* A swipe that starts on any button in `pull` must bring the sheet up. Base UI starts none
+          over a button and has no option for it. It looks up what is under the finger as the
+          touch starts, so for the length of that one event the bar's own buttons step aside. */}
       {pull && (
-        <Drawer.SwipeArea
-          aria-hidden={undefined}
-          role={undefined}
-          // Base UI starts no swipe while the finger is over a button or a scrolling list, and
-          // `pull` is a bar of buttons under a list. While a finger is down an empty layer
-          // covers both, so the swipe starts with the touch and a quick flick counts. It is
-          // gone before the browser sends the tap, so a tap still reaches its button.
-          onTouchStartCapture={(event) => event.currentTarget.setAttribute("data-touched", "")}
-          onTouchEndCapture={(event) => event.currentTarget.removeAttribute("data-touched")}
-          onTouchCancelCapture={(event) => event.currentTarget.removeAttribute("data-touched")}
-          className="data-touched:after:fixed data-touched:after:inset-0 data-touched:after:z-20"
+        <div
+          onTouchStartCapture={(event) => event.currentTarget.setAttribute("data-touch-start", "")}
+          onTouchStart={(event) => event.currentTarget.removeAttribute("data-touch-start")}
+          className="data-touch-start:[&_:is(a,button)]:pointer-events-none"
         >
-          {pull}
-        </Drawer.SwipeArea>
+          {/* Base UI hides the swipe area from screen readers; here it holds real controls. A mouse
+              only clicks them, and a second finger leaves the swipe to the first. */}
+          <Drawer.SwipeArea
+            aria-hidden={undefined}
+            role={undefined}
+            onPointerDown={(event) => event.preventBaseUIHandler()}
+            onTouchStart={(event) => event.touches.length > 1 && event.preventBaseUIHandler()}
+            onTouchEnd={(event) => isLaterFinger(event) && event.preventBaseUIHandler()}
+          >
+            {pull}
+          </Drawer.SwipeArea>
+        </div>
       )}
       <div ref={setFrame} className="pointer-events-none absolute inset-0 z-30 overflow-clip">
         <Drawer.Portal container={frame}>
-          <Drawer.Backdrop className="pointer-events-auto absolute inset-0 bg-scrim opacity-[calc(1-var(--drawer-swipe-progress))] transition-opacity duration-300 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
+          {/* It also covers the page under a dialog, and catches a second tap while the sheet slides out. */}
+          <Drawer.Backdrop
+            forceRender
+            className="pointer-events-auto! absolute inset-0 bg-scrim opacity-[calc(1-var(--drawer-swipe-progress))] transition-opacity duration-300 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
+          />
           <Drawer.VirtualKeyboardProvider>
             <Drawer.Viewport className="absolute inset-0 flex items-end pb-[var(--drawer-keyboard-inset,0px)]">
               {/* The slide in and out sits in `translate`, apart from the finger's movement in
@@ -80,6 +93,7 @@ export function Sheet({
                 ref={sheet}
                 initialFocus={initialFocus ?? sheet}
                 aria-modal="true"
+                inert={!open}
                 className={cn(
                   "pointer-events-auto flex w-full flex-col rounded-t-xl bg-card pb-[env(safe-area-inset-bottom,0px)] shadow-float outline-none",
                   pull ? "max-h-[65%]" : "max-h-[calc(100%-1rem)]",
@@ -95,8 +109,8 @@ export function Sheet({
                     <XIcon />
                   </Drawer.Close>
                 </div>
-                {/* The foot fades, so a list that goes on never looks finished. */}
-                <Drawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain mask-b-from-[calc(100%-3rem)] px-3 pb-12">
+                {/* The foot fades, so a list that goes on never looks finished. It clears for the keyboard's focus. */}
+                <Drawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-12 not-has-[:focus-visible]:mask-b-from-[calc(100%-3rem)]">
                   {children}
                 </Drawer.Content>
               </Drawer.Popup>

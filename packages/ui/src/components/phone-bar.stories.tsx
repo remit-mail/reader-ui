@@ -65,9 +65,6 @@ function Demo({
 			</ul>
 			<PhoneBar
 				{...bar}
-				tabs={bar.tabs.map((tab) =>
-					tab.opens ? { ...tab, onClick: () => setOpen(true) } : tab,
-				)}
 				notice={notice}
 				drawer={{
 					title,

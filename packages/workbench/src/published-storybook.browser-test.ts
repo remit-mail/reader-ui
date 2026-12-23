@@ -117,9 +117,10 @@ const storiesToLoad = async (): Promise<readonly string[]> => {
 };
 
 /**
- * A finger, through the browser's own input: Base UI follows touch events, and
- * its Android Back needs an Android user agent. `rest` lifts the finger only
- * after it has stopped, so the distance alone decides.
+ * A finger, through the browser's own input: Base UI follows touch events. They
+ * carry their own clock, so a slow machine doesn't turn a flick into a slow
+ * drag. `rest` lifts the finger only after it has stopped, so the distance alone
+ * decides.
  */
 const drag = async (
 	page: Page,
@@ -128,17 +129,19 @@ const drag = async (
 	{ moves = 10, rest = false } = {},
 ): Promise<void> => {
 	const cdp = await page.context().newCDPSession(page);
+	let timestamp = Date.now() / 1000;
 	const send = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
 		cdp.send("Input.dispatchTouchEvent", {
 			type,
 			touchPoints: y === undefined ? [] : [{ x: from.x, y }],
+			timestamp,
 		});
 	await send("touchStart", from.y);
 	for (let move = 1; move <= moves; move++) {
+		timestamp += 0.008;
 		await send("touchMove", from.y + (dy * move) / moves);
-		await page.waitForTimeout(8);
 	}
-	if (rest) await page.waitForTimeout(150);
+	if (rest) timestamp += 0.15;
 	await send("touchEnd");
 	await cdp.detach();
 };
@@ -260,15 +263,27 @@ describe("the Storybook build published under a path prefix", () => {
 		await context.close();
 	});
 
+	/**
+	 * Android's Back reaches a page as a close request for its newest watcher, and
+	 * so does Escape on a desktop. No key handler sees the key here, so only that
+	 * request can close anything.
+	 */
+	const back = async (page: Page) => {
+		await page.evaluate(() =>
+			window.addEventListener(
+				"keydown",
+				(event) => event.stopImmediatePropagation(),
+				{ capture: true, once: true },
+			),
+		);
+		await page.keyboard.press("Escape");
+	};
+
 	const openOnPhone = async (id: string) => {
 		const context = await browser.newContext({
 			...devices["Pixel 7"],
 			viewport: { width: 390, height: 844 },
 		});
-		// Android's Back reaches a page as a close request to its newest watcher.
-		await context.addInitScript(`window.CloseWatcher = class extends CloseWatcher {
-			constructor() { super(); window.back = () => this.requestClose(); }
-		}`);
 		const page = await context.newPage();
 		await page.goto(
 			`${origin}${prefix}/iframe.html?id=${id}&viewMode=story&globals=viewport:mobile`,
@@ -284,16 +299,18 @@ describe("the Storybook build published under a path prefix", () => {
 		await page.getByRole("button", { name: "Close", exact: true }).tap();
 		await gone();
 
-		const folders = await centre(page, "button", "Folders");
 		// A quick thumb sends few touch moves, far apart.
-		for (const moves of [2, 4, 12]) {
-			await drag(page, folders, -120, { moves });
+		for (const button of ["Folders", "Calendar", "Search", "New message"]) {
+			await drag(page, await centre(page, "button", button), -120, {
+				moves: 2,
+			});
 			await drawer.waitFor();
 			await page.waitForTimeout(400);
 			await drag(page, await centre(page, "heading", "Folders"), 250);
 			await gone();
 		}
 
+		const folders = await centre(page, "button", "Folders");
 		await drag(page, folders, -80, { rest: true });
 		await gone();
 
@@ -301,7 +318,22 @@ describe("the Storybook build published under a path prefix", () => {
 		await drawer.waitFor();
 		const { height } = (await drawer.boundingBox()) ?? { height: 0 };
 		assert.ok(height > 0 && height <= 844 * 0.65 + 1, `${height}px tall`);
-		await page.evaluate("back()");
+
+		// A second tap on a row while the drawer slides out reaches nothing.
+		await page.waitForTimeout(400);
+		const row = await centre(page, "button", "Folder 2");
+		await page.touchscreen.tap(row.x, row.y);
+		const control = await page.evaluate(
+			({ x, y }) =>
+				document.elementFromPoint(x, y)?.closest("button, li")?.textContent,
+			row,
+		);
+		assert.equal(control, undefined);
+		await gone();
+
+		await page.getByRole("button", { name: "Folders", exact: true }).tap();
+		await drawer.waitFor();
+		await back(page);
 		await gone();
 		await page.context().close();
 	});
@@ -330,7 +362,7 @@ describe("the Storybook build published under a path prefix", () => {
 
 		await discard.tap();
 		await question.waitFor();
-		await page.evaluate("back()");
+		await back(page);
 		await gone();
 		await page.getByRole("dialog", { name: "Edit calendar" }).waitFor();
 		await page.context().close();

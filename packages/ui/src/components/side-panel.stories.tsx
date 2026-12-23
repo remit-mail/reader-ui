@@ -20,12 +20,28 @@ const phone = { globals: { viewport: { value: "mobile" } } } as const;
 function Demo({
 	initialOpen = true,
 	sheet,
+	asksInside,
 }: {
 	initialOpen?: boolean;
 	sheet?: boolean;
+	/** The question is part of the panel, as the spelling corrections are of compose. */
+	asksInside?: boolean;
 }) {
 	const [open, setOpen] = useState(initialOpen);
 	const [asking, setAsking] = useState(false);
+	const question = (
+		<ConfirmPrompt
+			isOpen={asking}
+			title="Discard your changes?"
+			confirmLabel="Discard changes"
+			destructive
+			onConfirm={() => {
+				setAsking(false);
+				setOpen(false);
+			}}
+			onCancel={() => setAsking(false)}
+		/>
+	);
 	return (
 		<div className="h-dvh p-6">
 			<Button variant="secondary" onClick={() => setOpen(true)}>
@@ -47,18 +63,9 @@ function Demo({
 				}
 			>
 				<Input aria-label="Name" placeholder="Name" />
+				{asksInside && question}
 			</SidePanel>
-			<ConfirmPrompt
-				isOpen={asking}
-				title="Discard your changes?"
-				confirmLabel="Discard changes"
-				destructive
-				onConfirm={() => {
-					setAsking(false);
-					setOpen(false);
-				}}
-				onCancel={() => setAsking(false)}
-			/>
+			{!asksInside && question}
 		</div>
 	);
 }
@@ -125,9 +132,11 @@ export const AsksOverThePanel: Story = {
 		const cancel = await screen.findByRole("button", { name: "Cancel" });
 		await waitFor(() => expect(cancel).toHaveFocus());
 		await userEvent.keyboard("{Escape}");
-		await expect(
-			screen.queryByRole("dialog", { name: "Discard your changes?" }),
-		).toBeNull();
+		await waitFor(() =>
+			expect(
+				screen.queryByRole("dialog", { name: "Discard your changes?" }),
+			).toBeNull(),
+		);
 		await expect(
 			screen.getByRole("dialog", { name: "Edit calendar" }),
 		).toBeVisible();
@@ -135,3 +144,25 @@ export const AsksOverThePanel: Story = {
 	},
 };
 export const AsksOverThePanelPhone: Story = { ...phone, ...AsksOverThePanel };
+
+/** A sheet opened from inside a panel covers it too: a tap beside it only closes the sheet. */
+export const AsksInsideThePanelPhone: Story = {
+	...phone,
+	render: () => <Demo asksInside />,
+	play: async () => {
+		await userEvent.click(
+			await screen.findByRole("button", { name: "Discard" }),
+		);
+		const question = () =>
+			screen.queryByRole("dialog", { name: "Discard your changes?" });
+		await waitFor(() => expect(question()).toBeVisible());
+		const field = screen.getByLabelText("Name").getBoundingClientRect();
+		const hit = document.elementFromPoint(field.x + 20, field.y + 10);
+		await expect(hit).toHaveAttribute("role", "presentation");
+		await userEvent.click(hit as Element);
+		await waitFor(() => expect(question()).toBeNull());
+		await expect(
+			screen.getByRole("dialog", { name: "Edit calendar" }),
+		).toBeVisible();
+	},
+};

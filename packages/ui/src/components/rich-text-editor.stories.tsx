@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useMemo, useState } from "react";
-import { expect, userEvent, waitFor } from "storybook/test";
+import { expect, screen, userEvent, waitFor } from "storybook/test";
 import { sanitizeAdoptedHtml } from "../lib/adopted-html.js";
 import { ComposeLanguageChip } from "./compose-language-chip.js";
 import {
@@ -990,8 +990,9 @@ export const SpellcheckOnTouch: Story = {
 			expect(spellNode(canvasElement, "[data-testid=spell-menu]")).toBeTruthy(),
 		);
 		await expect(
-			spellNode(canvasElement, "[aria-label^='Close Corrections for']"),
-		).toBeTruthy();
+			screen.getByRole("dialog", { name: "Corrections for redy" }),
+		).toBeVisible();
+		await expect(screen.getByRole("button", { name: "Close" })).toBeVisible();
 	},
 };
 
@@ -1033,12 +1034,7 @@ export const SpellcheckLeavesAPointerAlone: Story = {
 		tapOn(editable, "redy");
 		await waitFor(() => expect(menu()).toBeTruthy());
 
-		await userEvent.click(
-			spellNode(
-				canvasElement,
-				"[aria-label^='Close Corrections for']",
-			) as HTMLElement,
-		);
+		await userEvent.click(screen.getByRole("button", { name: "Close" }));
 		await waitFor(() => expect(menu()).toBeNull());
 		await waitFor(() => expect(document.activeElement).toBe(editable));
 	},
