@@ -35,6 +35,8 @@
  * supplies predicate paging and its React state.
  */
 
+import { mayHaveHappened } from "./error-classifier";
+
 export const BULK_ACTION_CHUNK_SIZE = 100;
 
 /**
@@ -46,10 +48,10 @@ export type EscalatedAction =
 	| {
 			kind: "delete";
 			/**
-			 * The Trash a predicate run was confirmed to erase from. A run over
-			 * targets says it per row instead (`BulkActionTarget.permanent`).
+			 * The account of plain ids whose delete failed but may have worked. A target
+			 * says it per row instead (`BulkActionTarget.isRetry`).
 			 */
-			erasedFrom?: string;
+			retriedIn?: string;
 	  }
 	| {
 			kind: "move";
@@ -113,13 +115,13 @@ export interface BulkActionTarget {
 	 * the row alone if it is not in `mailboxId` any more.
 	 */
 	permanent?: boolean;
-	/** An earlier delete of this row failed, but may have moved it after all. */
+	/** An earlier delete or move of this row failed, but may have moved it after all. */
 	isRetry?: true;
 }
 
 /**
- * A row of a failed delete, to be sent again. It names the folder the row was in,
- * and erases only what the user agreed to erase.
+ * A row of a failed delete or move, to be sent again. It names the folder the row
+ * was in, and erases only what the user agreed to erase.
  */
 export const asRetry = (target: BulkActionTarget): BulkActionTarget => ({
 	...target,
@@ -133,7 +135,8 @@ export const asRetry = (target: BulkActionTarget): BulkActionTarget => ({
  */
 export const deleteBody = (
 	messageIds: string[],
-	row?: Pick<BulkActionTarget, "mailboxId" | "permanent">,
+	row?: Pick<BulkActionTarget, "permanent"> &
+		Partial<Pick<BulkActionTarget, "mailboxId">>,
 ) =>
 	row?.permanent === undefined
 		? { messageIds }
@@ -232,6 +235,8 @@ export interface BulkActionOutcome {
 	/** Set when a batch call threw — an infrastructure failure, not a
 	 *  per-item failure. The run stops at the point it was raised. */
 	error?: unknown;
+	/** The batch that threw may have been applied all the same. */
+	unconfirmed?: boolean;
 }
 
 /**
@@ -277,6 +282,7 @@ export const runChunkedAction = async (
 				refused,
 				cancelled: false,
 				error: attempted.error,
+				unconfirmed: mayHaveHappened(attempted.error),
 			};
 		}
 		refused += attempted.value?.failureCount ?? 0;
@@ -328,6 +334,9 @@ export type FetchIdsPage = (
 
 /**
  * Escalated case: the selection is a predicate (D2), not a materialized list.
+ * It never erases: it reaches mail that came in after the user confirmed, so a
+ * permanent delete runs over targets, read before it was confirmed.
+ *
  * Each page is fetched immediately before the chunk it feeds is acted on — a
  * page IS a chunk, sized to the same 100-id cap the write side enforces — so
  * ids are never held in memory beyond the batch in flight.
@@ -380,6 +389,7 @@ export const runPredicateAction = async (
 					refused,
 					cancelled: false,
 					error: attempted.error,
+					unconfirmed: mayHaveHappened(attempted.error),
 				};
 			}
 			refused += attempted.value?.failureCount ?? 0;
@@ -424,6 +434,8 @@ export interface BulkRunOutcome {
 	refused: number;
 	cancelled: boolean;
 	error?: unknown;
+	/** The batch that threw may have been applied all the same. */
+	unconfirmed?: boolean;
 }
 
 /**

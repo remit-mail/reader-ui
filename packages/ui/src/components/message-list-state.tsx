@@ -196,7 +196,12 @@ export function MessageListError({
 			onRetry={onRetry}
 		>
 			{onReport && (
-				<Button variant="ghost" size="sm" onClick={onReport}>
+				<Button
+					variant="ghost"
+					size="sm"
+					className="min-h-11 desktop:min-h-7"
+					onClick={onReport}
+				>
 					Report a problem
 				</Button>
 			)}

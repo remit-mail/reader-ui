@@ -728,8 +728,8 @@ export const MessageList = ({
 					scope: describeSearchScope(searchPredicate ?? {}),
 					total: escalation.phase.total,
 					searchQuery: searchPredicate ?? {},
-					run: (action, claimEnding) =>
-						escalation.runAction(action, undefined, claimEnding),
+					run: (action, claimEnding, targets) =>
+						escalation.runAction(action, targets, claimEnding),
 					stop: escalation.stop,
 				}
 			: undefined;
