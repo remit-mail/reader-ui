@@ -8,12 +8,9 @@
  * pressing `j` once walked the list underneath it and the conversation on top
  * of it at the same time.
  *
- * Each key is settled where `shortcut-tree` already declares it, rather than
- * handing the open thread everything: `focusNext`/`focusPrevious` sit at
- * `detail` only where no list is visible, so a list on screen keeps the cursor
- * keys and `ConversationView` stands down from them; `reply`/`replyAll`/
- * `forward` sit at `detail` on `threadOpen` alone, so the open thread answers
- * at every width and the layer drops all three.
+ * A list on screen keeps the cursor keys and `ConversationView` stands down
+ * from them. The open thread answers reply, reply all and forward at every
+ * width, and the layer drops all three.
  *
  * The first half stands the list in with a stub `MessageListCommands` — the
  * same seam `MailboxPane` wires the real list through (`listCommandsRef`), so

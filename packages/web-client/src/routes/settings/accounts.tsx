@@ -2,22 +2,18 @@ import {
 	accountDetailOperationsDeleteAccountMutation,
 	configOperationsGetConfigOptions,
 	configOperationsGetConfigQueryKey,
-	microsoftOAuthOperationsMicrosoftOAuthStartMutation,
+	oAuthOperationsOauthStartMutation,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	ACCOUNT_SERVICE_ROWS,
-	AccountHealthCard,
 	Badge,
 	Button,
-	ConfirmPrompt,
 	FailureAlert,
-	type RowAction,
-	RowActions,
 	Skeleton,
 	WizardOverlay,
 } from "@remit/ui";
-import { Plus, Trash } from "@remit/ui/icons";
+import { Plus } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -27,17 +23,26 @@ import {
 	OnboardingWizard,
 } from "../../components/onboarding/OnboardingWizard";
 import { AccountFormPanel } from "../../components/settings/AccountFormPanel";
-import { AccountServices } from "../../components/settings/AccountServices";
+import { AccountItem } from "../../components/settings/AccountItem";
 import { DangerZone } from "../../components/settings/DangerZone";
+import { RemoveAccountPrompt } from "../../components/settings/RemoveAccountPrompt";
 import { SettingsPage } from "../../components/settings/SettingsPage";
-import { SpecialFolderPrompt } from "../../components/settings/SpecialFolderPrompt";
+import { AccountSignIn } from "../../components/sign-in/AccountSignIn";
+import { failedSignInTask } from "../../components/sign-in/failed-sign-in";
+import { useCalendars } from "../../hooks/calendar/useCalendars";
 import {
-	REDIRECT_STALL_MESSAGE,
+	redirectStallMessage,
 	useRedirectEnded,
 } from "../../hooks/useRedirectEnded";
 import { useReturnFromRedirect } from "../../hooks/useReturnFromRedirect";
-import { formatRelativeTime } from "../../lib/format";
 import { invalidateSidebar } from "../../lib/sidebar";
+import {
+	isOldMicrosoft,
+	MICROSOFT,
+	type SignInTask,
+	signInProvidersOf,
+} from "../../lib/sign-in";
+import { useGoToSection, useOpenSignedIn } from "../../routing";
 import { accountsHelp } from "./-shared/help-copy";
 
 const accountsSearchSchema = z.object({
@@ -49,6 +54,10 @@ const accountsSearchSchema = z.object({
 	oauthError: z.string().optional(),
 	oauthEmail: z.string().optional(),
 	missingServices: z.string().optional(),
+	/** The provider that sent the browser back. An older server leaves it out. */
+	provider: z.string().optional(),
+	/** The account that was meant, when another mailbox came back */
+	accountId: z.string().optional(),
 });
 
 export const Route = createFileRoute("/settings/accounts")({
@@ -103,7 +112,7 @@ export function scopeRefusalReturn(
 	refusal: { oauthEmail?: string; missingServices?: string },
 	accounts: Pick<
 		RemitImapAccountResponse,
-		"email" | "authType" | "syncedServices"
+		"email" | "authType" | "signIn" | "syncedServices"
 	>[],
 ): MicrosoftReturn {
 	const named = (refusal.missingServices ?? "").split(",");
@@ -112,7 +121,7 @@ export function scopeRefusalReturn(
 	const existing = email
 		? accounts.find(
 				(account) =>
-					account.authType === "oauthMicrosoft" &&
+					isOldMicrosoft(account) &&
 					account.email.toLowerCase() === email.toLowerCase(),
 			)
 		: undefined;
@@ -131,60 +140,9 @@ export function scopeRefusalReturn(
 	return { kind: "refused", message, email, services, reconnect: !!existing };
 }
 
-/**
- * Derive a friendly primary label from the email's local part so
- * AccountHealthCard doesn't print the same address twice (label primary, email
- * secondary). Falls back to the full email if the local part is empty.
- */
-function deriveLabel(email: string): string {
-	const local = email.split("@")[0] ?? "";
-	if (!local) return email;
-	return local
-		.split(/[._-]+/)
-		.filter(Boolean)
-		.map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-		.join(" ");
-}
-
-/**
- * The user-chosen display name when set, otherwise a label derived from the
- * email address.
- */
-function accountLabel(account: RemitImapAccountResponse): string {
-	const name = account.displayName?.trim();
-	if (name) return name;
-	return deriveLabel(account.email);
-}
-
-function deriveSyncLabel(account: RemitImapAccountResponse): string {
-	if (!account.lastSyncAt) return "never synced";
-	const relative = formatRelativeTime(account.lastSyncAt);
-	return relative ? `synced ${relative}` : "never synced";
-}
-
-function deriveState(
-	account: RemitImapAccountResponse,
-): "healthy" | "error" | "muted" {
-	if (account.muted?.value) return "muted";
-	if (account.lastError) return "error";
-	if (account.connectionState === "authenticated") return "healthy";
-	return "error";
-}
-
 /** True when the account needs re-authentication via the OAuth flow. */
 function needsReauth(account: RemitImapAccountResponse): boolean {
 	return account.connectionState === "reauth_required";
-}
-
-/**
- * The account arrived from a config file, which never carries a password, so it
- * has none yet (#1021). It cannot sync until someone enters one, and the import
- * wizard's "Finish later" leaves exactly these rows behind — so this screen has
- * to offer the same way in, or the account is stranded with a red dot and no
- * control that fixes it.
- */
-function needsPassword(account: RemitImapAccountResponse): boolean {
-	return account.connectionState === "credentials_missing";
 }
 
 /* ------------------------------------------------------------------ */
@@ -225,6 +183,10 @@ function AccountsSettings() {
 	const [microsoftReturn, setMicrosoftReturn] = useState<
 		MicrosoftReturn | undefined
 	>(undefined);
+	/** A provider's sign-in that a person does again, or for an account here. */
+	const [signInTask, setSignInTask] = useState<SignInTask | undefined>(
+		undefined,
+	);
 	const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
 	const [focusSmtp, setFocusSmtp] = useState(false);
 	const [deletingAccountId, setDeletingAccountId] = useState<string | null>(
@@ -240,6 +202,9 @@ function AccountsSettings() {
 	>(null);
 
 	const queryClient = useQueryClient();
+	const goToSection = useGoToSection();
+	const openSignedIn = useOpenSignedIn();
+	const { collections } = useCalendars();
 
 	const {
 		data: config,
@@ -249,6 +214,12 @@ function AccountsSettings() {
 		refetch,
 	} = useQuery(configOperationsGetConfigOptions());
 
+	const providers = signInProvidersOf(config);
+	const returnedFrom = providers.find(({ key }) => key === search.provider);
+	// The address stays as it is until the accounts are read, also when that has
+	// to be tried again.
+	const awaitsProvider = Boolean(search.provider && !config);
+
 	// Handle ?editAccountId deep-link
 	useEffect(() => {
 		if (!search.editAccountId) return;
@@ -256,28 +227,22 @@ function AccountsSettings() {
 		setFocusSmtp(!!search.focusSmtp);
 		navigate({
 			search: {
+				...search,
 				editAccountId: undefined,
 				focusSmtp: undefined,
-				connected: search.connected,
-				oauthError: search.oauthError,
-				oauthEmail: search.oauthEmail,
-				missingServices: search.missingServices,
 			},
 			replace: true,
 		});
-	}, [
-		search.editAccountId,
-		search.focusSmtp,
-		navigate,
-		search.connected,
-		search.oauthError,
-		search.oauthEmail,
-		search.missingServices,
-	]);
+	}, [search, navigate]);
 
-	// Handle ?connected — show what Microsoft granted, clear param
+	// Handle ?connected — open what the provider shared. Microsoft's own button
+	// shows what Microsoft granted and clears the param
 	useEffect(() => {
-		if (!search.connected) return;
+		if (!search.connected || awaitsProvider) return;
+		if (returnedFrom) {
+			void openSignedIn(search.connected);
+			return;
+		}
 		setMicrosoftReturn({ kind: "connected", accountId: search.connected });
 		setShowAddWizard(true);
 		queryClient.invalidateQueries({
@@ -292,15 +257,30 @@ function AccountsSettings() {
 			},
 			replace: true,
 		});
-	}, [search.connected, navigate, queryClient]);
+	}, [
+		search.connected,
+		awaitsProvider,
+		returnedFrom,
+		openSignedIn,
+		navigate,
+		queryClient,
+	]);
 
 	// Handle ?oauthError — show human-readable error, clear param
 	useEffect(() => {
-		if (!search.oauthError) return;
+		if (!search.oauthError || awaitsProvider) return;
 		const refusedScope = search.oauthError === "scope_not_granted";
 		if (refusedScope && !config && !isError) return;
 		setReconnectingAccountId(null);
-		if (refusedScope) {
+		if (returnedFrom) {
+			setSignInTask(
+				failedSignInTask(
+					returnedFrom,
+					{ ...search, oauthError: search.oauthError },
+					config?.accounts ?? [],
+				),
+			);
+		} else if (refusedScope) {
 			setMicrosoftReturn(
 				scopeRefusalReturn(
 					{
@@ -323,14 +303,7 @@ function AccountsSettings() {
 			},
 			replace: true,
 		});
-	}, [
-		search.oauthError,
-		search.oauthEmail,
-		search.missingServices,
-		config,
-		isError,
-		navigate,
-	]);
+	}, [search, awaitsProvider, returnedFrom, config, isError, navigate]);
 
 	// Microsoft may hand the finished sign-in back to a different window than the
 	// one that started it, so a reconnect can complete without this page ever
@@ -367,11 +340,12 @@ function AccountsSettings() {
 	// rather than handing back a button that looks like nothing happened.
 	const markReconnectStarted = useRedirectEnded((end) => {
 		setReconnectingAccountId(null);
-		if (end === "stalled") setOauthErrorMessage(REDIRECT_STALL_MESSAGE);
+		if (end === "stalled")
+			setOauthErrorMessage(redirectStallMessage(MICROSOFT.name));
 	});
 
 	const reconnectMutation = useMutation({
-		...microsoftOAuthOperationsMicrosoftOAuthStartMutation(),
+		...oAuthOperationsOauthStartMutation(),
 		onSuccess: (data) => {
 			markReconnectStarted();
 			window.location.assign(data.authorizationUrl);
@@ -403,6 +377,15 @@ function AccountsSettings() {
 		(a) => a.accountId === editingAccountId,
 	);
 
+	const calendarsOf = (accountId: string | undefined) =>
+		collections.filter((calendar) => calendar.accountId === accountId);
+
+	const closeSignIn = () => {
+		setShowAddWizard(false);
+		setSignInTask(undefined);
+		setMicrosoftReturn(undefined);
+	};
+
 	const handleClosePanel = () => {
 		setShowForm(false);
 		setShowAddWizard(false);
@@ -414,7 +397,7 @@ function AccountsSettings() {
 		<SettingsPage
 			activeId="accounts"
 			title="Accounts"
-			description="Every account keeps syncing — muted ones just stay out of unified views."
+			description="Remit checks every account. Muted ones just stay out of unified views."
 			help={accountsHelp}
 		>
 			{oauthErrorMessage && (
@@ -460,114 +443,59 @@ function AccountsSettings() {
 				</div>
 			) : (
 				<div className="space-y-3">
-					{config.accounts.map((account) => {
-						const isReauth = needsReauth(account);
-						const isMissingPassword = needsPassword(account);
-						const isOAuthAccount = account.authType === "oauthMicrosoft";
-						// The mutation settling does not mean the window has gone anywhere:
-						// `assign` leaves the page here while the browser fetches Microsoft's
-						// page. The busy state rides the latch instead, which only clears on
-						// evidence — the server saying the account no longer needs re-auth,
-						// or the start call failing.
-						const isReconnecting = reconnectingAccountId === account.accountId;
-
-						const primaryAction: RowAction =
-							isReauth && isOAuthAccount
-								? {
-										label: "Reconnect",
-										variant: "secondary",
-										busy: isReconnecting,
-										busyLabel: "Redirecting…",
-										onClick: () => {
-											setReconnectingAccountId(account.accountId);
-											reconnectMutation.mutate({
-												body: {
-													email: account.email,
-													services: account.syncedServices,
-												},
-											});
-										},
-									}
-								: isMissingPassword
-									? {
-											label: "Enter password",
-											variant: "secondary",
-											onClick: () => setEditingAccountId(account.accountId),
-										}
-									: deriveState(account) === "error"
-										? {
-												label: "Reconnect",
-												variant: "secondary",
-												onClick: () => setEditingAccountId(account.accountId),
-											}
-										: {
-												label: "Manage",
-												variant: "ghost",
-												onClick: () => setEditingAccountId(account.accountId),
-											};
-
-						const trailingButton = (
-							<RowActions
-								actions={[primaryAction]}
-								destructive={{
-									label: "Delete account",
-									iconOnly: true,
-									icon: <Trash className="size-3.5" />,
-									onClick: () => setDeletingAccountId(account.accountId),
-								}}
-							/>
-						);
-
-						return (
-							<div key={account.accountId} className="space-y-2">
-								<AccountHealthCard
-									label={accountLabel(account)}
-									email={account.email}
-									connector={isOAuthAccount ? "Microsoft 365" : "IMAP"}
-									syncLabel={deriveSyncLabel(account)}
-									state={deriveState(account)}
-									// What the mail server said, when it said anything. Not every
-									// refusal that fences an account is one the Reconnect button
-									// clears — "SmtpClientAuthentication is disabled" is a tenant
-									// setting — so the stored reason outranks the generic prompt.
-									errorDetail={
-										isReauth
-											? (account.lastError ?? "Re-authentication required")
-											: isMissingPassword
-												? "Imported from a config file, which carries no password. Enter one to start syncing."
-												: account.lastError
-									}
-									trailing={trailingButton}
-								/>
-								<SpecialFolderPrompt account={account} />
-								<AccountServices
-									account={account}
-									onRemoveAccount={() =>
-										setDeletingAccountId(account.accountId)
-									}
-								/>
-							</div>
-						);
-					})}
+					{config.accounts.map((account) => (
+						<AccountItem
+							key={account.accountId}
+							account={account}
+							providers={providers}
+							calendars={calendarsOf(account.accountId)}
+							// The mutation settling does not mean the window has gone anywhere:
+							// `assign` leaves the page here while the browser fetches Microsoft's
+							// page. The busy state rides the latch instead, which only clears on
+							// evidence — the server saying the account no longer needs re-auth,
+							// or the start call failing.
+							reconnecting={reconnectingAccountId === account.accountId}
+							onReconnect={() => {
+								setReconnectingAccountId(account.accountId);
+								reconnectMutation.mutate({
+									path: { provider: MICROSOFT.key },
+									body: {
+										email: account.email,
+										services: account.syncedServices,
+									},
+								});
+							}}
+							onSignIn={setSignInTask}
+							onEdit={() => setEditingAccountId(account.accountId)}
+							onChooseCalendars={() => goToSection("calendars")}
+							onRemove={() => setDeletingAccountId(account.accountId)}
+						/>
+					))}
 				</div>
 			)}
 
-			{showAddWizard && (
+			{signInTask?.account && (
+				<AccountSignIn
+					task={signInTask}
+					onClose={closeSignIn}
+					onConnected={openSignedIn}
+				/>
+			)}
+
+			{(showAddWizard || (signInTask && !signInTask.account)) && (
 				<WizardOverlay label="Add an account">
 					<OnboardingWizard
 						skipWelcome
+						signInTask={signInTask}
+						onSignedIn={openSignedIn}
 						microsoftReturn={microsoftReturn}
 						onComplete={() => {
-							setShowAddWizard(false);
-							setMicrosoftReturn(undefined);
+							closeSignIn();
 							queryClient.invalidateQueries({
 								queryKey: configOperationsGetConfigQueryKey(),
 							});
 						}}
-						onCancel={() => {
-							setShowAddWizard(false);
-							setMicrosoftReturn(undefined);
-						}}
+						onCancel={closeSignIn}
 					/>
 				</WizardOverlay>
 			)}
@@ -580,28 +508,16 @@ function AccountsSettings() {
 				onClose={handleClosePanel}
 			/>
 
-			<ConfirmPrompt
-				isOpen={!!deletingAccountId}
-				title="Delete account"
-				description="Are you sure?"
-				confirmLabel={deleteMutation.isPending ? "Deleting…" : "Delete account"}
-				destructive
+			<RemoveAccountPrompt
+				account={accountToDelete}
+				hasCalendars={calendarsOf(accountToDelete?.accountId).length > 0}
 				isBusy={deleteMutation.isPending}
 				onConfirm={() => {
 					if (!deletingAccountId) return;
 					deleteMutation.mutate({ path: { accountId: deletingAccountId } });
 				}}
 				onCancel={() => setDeletingAccountId(null)}
-			>
-				{accountToDelete && (
-					<p className="text-sm font-medium">{accountToDelete.email}</p>
-				)}
-				<ul className="list-inside list-disc space-y-1 text-sm text-muted-foreground">
-					<li>Remove the account from your settings</li>
-					<li>Stop syncing mail for this account</li>
-					<li>Delete all associated data (within 24 hours)</li>
-				</ul>
-			</ConfirmPrompt>
+			/>
 
 			<DangerZone />
 		</SettingsPage>

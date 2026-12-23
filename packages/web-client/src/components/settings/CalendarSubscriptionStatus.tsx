@@ -15,6 +15,7 @@ import {
 	FailureAlert,
 } from "@remit/ui";
 import { Pause, Play, TriangleAlert } from "@remit/ui/icons";
+import { useTranslation } from "react-i18next";
 import { subscriptionHostOf } from "../../lib/calendar-subscription";
 import { formatDatePreset } from "../../lib/format";
 
@@ -40,6 +41,7 @@ export function CalendarSubscriptionStatus({
 	actionError,
 	onSetEnabled,
 }: CalendarSubscriptionStatusProps) {
+	const { t } = useTranslation("common", { useSuspense: false });
 	return (
 		<div className="mb-4 space-y-2">
 			<div className="flex flex-wrap items-center gap-2">
@@ -64,7 +66,7 @@ export function CalendarSubscriptionStatus({
 			)}
 			<p className="text-dense text-muted-foreground">
 				{enabled
-					? "Its events cannot be edited here."
+					? `${t("subscribeCalendar.readOnly", "Its events cannot be edited here.")} ${t("subscribeCalendar.refreshes", "Changes show when you open your calendar, and while it stays open.")}`
 					: "Updates are paused. The events already here stay until you resume or remove the calendar."}
 			</p>
 			<Button

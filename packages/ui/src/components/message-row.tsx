@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode, SyntheticEvent } from "react";
+import type { ReactNode, SyntheticEvent } from "react";
 import { categoryVariant, getCategoryLabel } from "../category-presentation.js";
 import {
 	Check,
@@ -8,8 +8,6 @@ import {
 	TriangleAlert,
 } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { ROW_ATTRIBUTE } from "../lib/keymap-dispatch.js";
-import { LIST_ROW_ATTRIBUTE } from "../lib/roving-focus.js";
 import type { ThreadRowData } from "./app-shell-types.js";
 import { provenanceFolderLabel, type ResultFolder } from "./folder-role.js";
 import { LabelChip } from "./label-chip.js";
@@ -288,7 +286,7 @@ export type RowToggleEvent = Pick<
 	"preventDefault" | "stopPropagation"
 >;
 
-export interface RowSelection {
+interface RowSelection {
 	checked: boolean;
 	/** Keep the checkbox visible instead of revealing it on hover. */
 	alwaysVisible?: boolean;
@@ -301,7 +299,7 @@ export interface RowSelection {
  * finger taps the avatar. Fixed at the avatar's 32px so the row never reflows as
  * the checkbox appears.
  */
-export function ComfortableRowLeading({
+function ComfortableRowLeading({
 	thread,
 	selection,
 }: {
@@ -385,72 +383,5 @@ export function ComfortableRowBody({
 				highlightQuery={highlightQuery}
 			/>
 		</>
-	);
-}
-
-/**
- * What marks a row as a row: the roving-focus marker, the message-list marker
- * the keyboard layer reads to leave Enter and Space with the list rather than
- * with the button under focus, and the id the cursor finds it by. The app's own
- * row carries the same three (`MessageRow`), so a key pressed on a kit row does
- * what it does on an app row.
- */
-const rowMarkers = (thread: ThreadRowData) => ({
-	...LIST_ROW_ATTRIBUTE,
-	[ROW_ATTRIBUTE]: "",
-	"data-message-id": thread.id,
-});
-
-export function CompactRow({
-	thread,
-	active,
-	focused,
-	tabIndex,
-	onClick,
-}: {
-	thread: ThreadRowData;
-	active?: boolean;
-	focused?: boolean;
-	tabIndex?: number;
-	onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
-}) {
-	return (
-		<button
-			type="button"
-			{...rowMarkers(thread)}
-			tabIndex={tabIndex}
-			onClick={onClick}
-			className={compactRowClass({ active, focused })}
-		>
-			<CompactRowBody thread={thread} />
-		</button>
-	);
-}
-
-export function ComfortableRow({
-	thread,
-	active,
-	focused,
-	tabIndex,
-	selection,
-	onClick,
-}: {
-	thread: ThreadRowData;
-	active?: boolean;
-	focused?: boolean;
-	tabIndex?: number;
-	selection?: RowSelection;
-	onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
-}) {
-	return (
-		<button
-			type="button"
-			{...rowMarkers(thread)}
-			tabIndex={tabIndex}
-			onClick={onClick}
-			className={cn("group", comfortableRowClass({ active, focused }))}
-		>
-			<ComfortableRowBody thread={thread} selection={selection} />
-		</button>
 	);
 }

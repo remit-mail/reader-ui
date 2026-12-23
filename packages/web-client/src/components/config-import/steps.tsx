@@ -367,7 +367,8 @@ export interface ImportedAccount {
 	accountId: string;
 	address: string;
 	displayName: string;
-	connector: "imap" | "microsoft";
+	/** The provider it signs in with. Absent when it has a password. */
+	provider?: string;
 	server: string;
 	state: CredentialState;
 	/** What went wrong on the last attempt, and the likely fix. */
@@ -410,17 +411,14 @@ export function AccountCredentialsList({
 							{credentialBadge(account.state)}
 						</div>
 						<p className="mt-0.5 text-xs text-faint">
-							{account.displayName} ·{" "}
-							{account.connector === "microsoft"
-								? "Microsoft 365"
-								: "IMAP / SMTP"}{" "}
-							· {account.server}
+							{account.displayName} · {account.provider ?? "IMAP / SMTP"}
+							{account.server && ` · ${account.server}`}
 						</p>
 						{account.state !== "entered" && (
 							<p className="mt-1 text-xs text-destructive">
 								{account.failure ??
-									(account.connector === "microsoft"
-										? "Config files never carry OAuth tokens. Reconnect with Microsoft to start syncing this account."
+									(account.provider
+										? `Config files never carry a sign-in. Sign in with ${account.provider} again to use this account.`
 										: "Config files never carry passwords. Enter this mailbox's password to start syncing.")}
 							</p>
 						)}
@@ -433,14 +431,14 @@ export function AccountCredentialsList({
 						>
 							{busyAccountId === account.accountId ? (
 								<LoaderCircle className="size-3.5 animate-spin" />
-							) : account.connector === "microsoft" ? (
+							) : account.provider ? (
 								<Inbox className="size-3.5" />
 							) : (
 								<KeyRound className="size-3.5" />
 							)}
 							{busyAccountId === account.accountId
 								? "Redirecting…"
-								: account.connector === "microsoft"
+								: account.provider
 									? "Reconnect"
 									: account.state === "failed"
 										? "Try again"
@@ -473,7 +471,7 @@ export function StepCredentialsOverview({
 		<FlowStep
 			flow={flow}
 			title="These accounts need credentials"
-			subtitle="The config file carries servers and settings. Passwords and Microsoft sign-ins it deliberately leaves out."
+			subtitle="The config file carries servers and settings. Passwords and sign-ins it deliberately leaves out."
 			actions={
 				<>
 					<Button onClick={onNext}>

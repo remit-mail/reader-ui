@@ -26,15 +26,14 @@
 		"build": "npm run generate:routes && tsc -b && vite build",
 		"preview": "vite preview",
 		"test:typecheck": "npm run generate:routes && tsgo --noEmit && tsgo --noEmit -p tsconfig.node.json",
-		"test:run": "TSX_TSCONFIG_PATH=./tsconfig.test.json node $NODE_TEST_FLAGS --import tsx --import ./test-support/register.mjs --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='src/**/*.test.ts' --test-coverage-exclude='src/**/*.test.tsx' --test-coverage-exclude='src/test-support/**' --test-coverage-lines=86 --test 'src/**/*.test.ts' 'spellcheck/**/*.test.ts' 'harness/**/*.test.ts'",
+		"test:run": "TSX_TSCONFIG_PATH=./tsconfig.test.json node --import tsx --import ./test-support/register.mjs --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='src/**/*.test.ts' --test-coverage-exclude='src/**/*.test.tsx' --test-coverage-exclude='src/test-support/**' --test-coverage-lines=86 --test 'src/**/*.test.ts' 'spellcheck/**/*.test.ts' 'harness/**/*.test.ts'",
 		"test": "npm run test:typecheck && npm run test:run",
 		"postpack": "node ../../npm-scripts/pack-dist.mjs postpack"
 	},
 	"peerDependencies": {
-		"@remit/api-http-client": ">=0.0.146",
+		"@remit/api-http-client": ">=0.0.147",
 		"@remit/data-ports": ">=5.0.0",
 		"@remit/domain-enums": "*",
-		"@remit/mail-oauth-service": "*",
 		"@tailwindcss/vite": "^4",
 		"@types/react-dom": "^19",
 		"@vitejs/plugin-react": "^4",

@@ -10,7 +10,7 @@
 		"build-storybook": "npm run generate:routes -w @remit/web-client && storybook build",
 		"test": "npm run test:typecheck && npm run test:run",
 		"test:typecheck": "tsgo --noEmit",
-		"test:run": "TZ=Europe/Amsterdam node $NODE_TEST_FLAGS --import tsx --import @remit/test-dom/css --test 'src/**/*.test.ts'",
+		"test:run": "TZ=Europe/Amsterdam node --import tsx --import @remit/test-dom/css --test 'src/**/*.test.ts'",
 		"test:stories": "vitest run && npm run test:published",
 		"test:published": "node --test-timeout=900000 --import tsx --test 'src/**/*.browser-test.ts'"
 	},
@@ -25,7 +25,6 @@
 		"@tailwindcss/vite": "4.3.3",
 		"@types/react": "19.2.17",
 		"@types/react-dom": "19.2.3",
-		"@vitejs/plugin-react": "4.7.0",
 		"@vitest/browser-playwright": "4.1.12",
 		"msw": "2.15.0",
 		"msw-storybook-addon": "2.0.7",

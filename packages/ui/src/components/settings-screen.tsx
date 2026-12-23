@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { ChevronLeft, Info, Menu } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import { Badge, type BadgeProps } from "./reui/badge.js";
+import { Badge } from "./reui/badge.js";
 import { SenderAvatar } from "./sender-avatar.js";
 import { SidePanel } from "./side-panel.js";
 import { Button } from "./ui/button.js";
@@ -164,8 +164,6 @@ export interface SenderFlagRowProps {
 	email: string;
 	/** Engagement line, e.g. "34 received · you replied 12×". */
 	meta: string;
-	/** Flag provenance, e.g. "muted Mar 2026 — too chatty". */
-	caption?: string;
 	/** Danger ring (blocked senders). */
 	danger?: boolean;
 	trailing?: ReactNode;
@@ -175,7 +173,6 @@ export function SenderFlagRow({
 	name,
 	email,
 	meta,
-	caption,
 	danger,
 	trailing,
 }: SenderFlagRowProps) {
@@ -191,12 +188,7 @@ export function SenderFlagRow({
 					</span>
 					<span className="truncate text-xs text-faint">{email}</span>
 				</div>
-				<div className="text-xs text-faint">
-					{meta}
-					{caption && (
-						<span className="text-muted-foreground"> · {caption}</span>
-					)}
-				</div>
+				<div className="text-xs text-faint">{meta}</div>
 			</div>
 			{trailing && <div className="shrink-0">{trailing}</div>}
 		</div>
@@ -204,66 +196,61 @@ export function SenderFlagRow({
 }
 
 /* ------------------------------------------------------------------ */
-/* AccountHealthCard: account row with sync status + health chips.    */
+/* AccountHealthCard: an account, when it was checked, and what is     */
+/* wrong with it. An account that works has no mark.                   */
 /* ------------------------------------------------------------------ */
 
 export interface AccountHealthCardProps {
 	label: string;
 	email: string;
 	connector: string;
-	syncLabel: string;
-	state: "healthy" | "error" | "muted";
-	/** lastError summary when state = error. */
+	/** When it was last looked at, e.g. "checked 2 minutes ago". */
+	checkedLabel: string;
+	muted?: boolean;
+	/** What is wrong, when something is. */
 	errorDetail?: string;
 	trailing?: ReactNode;
 }
-
-const stateBadge: Record<
-	AccountHealthCardProps["state"],
-	{ variant: BadgeProps["variant"]; label: string }
-> = {
-	healthy: { variant: "success-light", label: "healthy" },
-	error: { variant: "destructive-light", label: "error" },
-	muted: { variant: "secondary", label: "muted" },
-};
 
 export function AccountHealthCard({
 	label,
 	email,
 	connector,
-	syncLabel,
-	state,
+	checkedLabel,
+	muted = false,
 	errorDetail,
 	trailing,
 }: AccountHealthCardProps) {
-	const badge = stateBadge[state];
 	return (
 		<div
 			className={cn(
 				"rounded-md border border-border bg-card",
-				state === "muted" && "opacity-65",
+				muted && "opacity-65",
 			)}
 		>
-			<div className="flex flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center">
-				<div className="flex min-w-0 flex-1 items-center gap-3">
+			{/* A phone has no room for a long address beside two buttons, so they
+			    go under it. A lone button stays beside it. */}
+			<div className="flex flex-wrap items-center gap-3 px-3 py-3">
+				<div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
 					<SenderAvatar name={label} />
-					<div className="min-w-0 flex-1">
+					<div className="min-w-0 flex-1 text-xs text-muted-foreground">
 						<div className="flex items-center gap-2">
 							<span className="truncate text-dense font-semibold text-foreground">
 								{label}
 							</span>
-							<Badge variant={badge.variant}>{badge.label}</Badge>
+							{muted && <Badge variant="secondary">muted</Badge>}
 						</div>
-						<div className="truncate text-xs text-faint">
-							{email} · {connector} · {syncLabel}
-						</div>
+						<p className="wrap-anywhere">{email}</p>
+						<p>
+							{connector} · {checkedLabel}
+						</p>
 					</div>
 				</div>
 				{trailing && <div className="shrink-0">{trailing}</div>}
 			</div>
 			{errorDetail && (
 				<div className="border-t border-border px-3 py-2">
-					<code className="block rounded-md tint [--c:var(--fabric-bad)] px-2 py-1 text-xs">
+					<code className="block rounded-md tint [--c:var(--fabric-bad)] px-2 py-1 text-xs wrap-anywhere">
 						{errorDetail}
 					</code>
 				</div>

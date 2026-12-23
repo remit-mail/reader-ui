@@ -12,9 +12,6 @@ export interface CalendarSlotOffersProps {
 	/** Start clocks already ticked. */
 	picked: ReadonlySet<string>;
 	onToggle: (slot: CalendarSlotPick) => void;
-	/** What to say when the day has nothing at this length. */
-	emptyText?: string;
-	touch?: boolean;
 	/** Lays the chips out in a scrolling row rather than a wrapping block. */
 	scroll?: boolean;
 	className?: string;
@@ -24,15 +21,13 @@ export function CalendarSlotOffers({
 	slots,
 	picked,
 	onToggle,
-	emptyText = "Nothing free that day at this length.",
-	touch,
 	scroll,
 	className,
 }: CalendarSlotOffersProps) {
 	if (slots.length === 0)
 		return (
 			<p className={cn("text-xs text-muted-foreground", className)}>
-				{emptyText}
+				Nothing free that day at this length.
 			</p>
 		);
 
@@ -54,7 +49,7 @@ export function CalendarSlotOffers({
 						onClick={() => onToggle(slot)}
 						className={cn(
 							"shrink-0 rounded-md border px-2 text-xs tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-							touch ? "min-h-11 px-3" : "h-7",
+							"h-7",
 							on
 								? "border-primary tint [--c:var(--fabric-primary)] font-semibold"
 								: "border-border bg-card text-muted-foreground hover:border-input hover:text-foreground",

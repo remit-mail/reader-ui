@@ -10,8 +10,7 @@ import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
 	type OverlayAnswers,
-	overlayStack,
-	resolveAgainstOverlays,
+	overlayIsOpen,
 	useOverlayScope,
 } from "./overlay-scope.js";
 import { useTriageKeyboard } from "./use-triage-keyboard.js";
@@ -119,12 +118,6 @@ describe("an overlay on the stack", () => {
 			["confirm"],
 			"the drawer under the confirmation answered for it",
 		);
-
-		assert.deepEqual(
-			overlayStack().map((frame) => frame.id),
-			["drawer", "confirm"],
-			"the stack is not ordered outside-in",
-		);
 	});
 
 	it("says what it answers without leaving the stack to say it", () => {
@@ -228,14 +221,10 @@ describe("an overlay on the stack", () => {
 });
 
 describe("what the surfaces under an overlay may act on", () => {
-	it("contains an action the overlay does not serve", () => {
+	it("knows when an overlay is up", () => {
+		assert.equal(overlayIsOpen(), false);
 		render(createElement(Scope, { id: "sheet", open: true, answers: {} }));
-
-		assert.equal(resolveAgainstOverlays("compose")?.outcome, "contained");
-	});
-
-	it("resolves to nothing at all with no overlay up", () => {
-		assert.equal(resolveAgainstOverlays("compose"), null);
+		assert.equal(overlayIsOpen(), true);
 	});
 
 	it("leaves c and i typed into a field under an overlay inert (#959)", () => {

@@ -16,8 +16,7 @@
     "startupFailed": "Gedownloade e-mail kon niet worden geopend. Verwijder de downloads op dit apparaat om de app opnieuw te openen.",
     "removeAndReload": "Downloads verwijderen en opnieuw laden",
     "failed": "Downloads konden niet worden bijgewerkt",
-    "removeFailed": "Downloads konden niet worden verwijderd. Probeer het opnieuw.",
-    "continueReading": "Gedownloade e-mail blijven lezen"
+    "removeFailed": "Downloads konden niet worden verwijderd. Probeer het opnieuw."
   },
   "addCalendar": {
     "title": "Agenda toevoegen",
@@ -26,6 +25,8 @@
   "subscribeCalendar": {
     "title": "Abonneren op een agenda",
     "intro": "Plak het geheime adres van een Google-agenda, of het iCal-adres van een andere agenda. Je ziet de agenda hier alleen-lezen.",
+    "refreshes": "Wijzigingen zie je als je je agenda opent, en zolang die open staat.",
+    "readOnly": "Je kunt de afspraken hier niet wijzigen.",
     "stepsTitle": "Zo vind je het adres in Google",
     "stepOpen": "Open <a>Google Agenda</a> op een computer.",
     "stepSettings": "Klik rechtsboven op het tandwiel en dan op ‘Instellingen’.",

@@ -20,6 +20,7 @@ import type { CalendarViewId } from "@remit/ui";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { stepCalendarDate } from "../../lib/calendar-route";
+import { CALENDAR_REFRESH_INTERVAL } from "./useCalendarRefresh";
 import { type CalendarWindow, calendarWindow } from "./window";
 
 /**
@@ -28,19 +29,24 @@ import { type CalendarWindow, calendarWindow } from "./window";
  * Explicit rather than inherited, because prefetching is the whole point: a
  * warmed week that is already stale by the time the reader steps onto it is
  * fetched twice and the step waits anyway. A write here invalidates the windows
- * it touched, so this is about changes made elsewhere: a subscribed calendar's
- * feed, which the server reads again every 15 to 20 minutes.
+ * it touched, and a subscribed calendar that changed all of them, so this is
+ * about changes made on another device.
  */
 export const CALENDAR_WINDOW_STALE_TIME = 5 * 60_000;
 
 /**
  * How a window is kept. One that `staysCurrent`, which is the calendar's own
  * screen, asks again by itself while it is visible, and on being looked at again.
+ * After an answer that failed it asks sooner, because what it draws is known to
+ * be old.
  */
 export const calendarWindowOptions = (staysCurrent: boolean) => ({
 	staleTime: CALENDAR_WINDOW_STALE_TIME,
 	...(staysCurrent && {
-		refetchInterval: CALENDAR_WINDOW_STALE_TIME,
+		refetchInterval: ({ state }: { state: { isInvalidated: boolean } }) =>
+			state.isInvalidated
+				? CALENDAR_REFRESH_INTERVAL
+				: CALENDAR_WINDOW_STALE_TIME,
 		refetchOnWindowFocus: true,
 	}),
 });

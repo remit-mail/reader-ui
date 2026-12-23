@@ -12,8 +12,8 @@ import type {
 
 /**
  * The calendar screen's one draft, handed to the sidebar the route mounts
- * below it. A context outside the route files, for the reason
- * `CalendarShell` gave: the generated tree imports routes relatively.
+ * below it. A context outside the route files, because the generated
+ * tree imports routes relatively.
  */
 export interface CalendarSessionValue {
 	session: DraftSession;

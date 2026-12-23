@@ -20,10 +20,9 @@
  * of its own dialogs is up and every other layer on the page suspends with it.
  *
  * While a thread is open, `ConversationView` binds its own window listener for
- * the messages inside it, and both used to act on one press (#723). The split
- * is the one `shortcut-tree` already declares: the cursor keys belong to
- * whichever surface has a list on screen, and answering a thread belongs to
- * the open thread — so `hasOpenThread` hands r, a and f over, and the list
+ * the messages inside it, and both used to act on one press (#723). The cursor
+ * keys belong to whichever surface has a list on screen, and answering a thread
+ * belongs to the open thread — so `hasOpenThread` hands r, a and f over, and the list
  * keeps j/k, Home/End and Enter for as long as it is mounted.
  */
 import { type TriageHandlers, useTriageKeyboard } from "@remit/ui";

@@ -26,7 +26,7 @@ import {
 } from "../lib/folder-tree.js";
 import { isLabelColorValue, labelDotClass } from "../lib/label-color.js";
 import { useRovingFocus } from "../lib/roving-focus.js";
-import { ACCOUNT_SERVICE_OFF_LABEL } from "./account-service-status.js";
+import { ACCOUNT_SERVICE_OFF_LABEL } from "./account-service-choice.js";
 import { useSidebarCollapsed } from "./app-shell.js";
 import type {
 	NavAccount,
@@ -335,8 +335,6 @@ export function writeOpen(prefix: string, id: string, open: boolean): void {
 		// Without storage the choice lasts until the page reloads.
 	}
 }
-
-export const NAV_FOLDER_OPEN_KEY = FOLDER_OPEN_KEY;
 
 function AccountNav({
 	account,
@@ -680,7 +678,7 @@ export function NavSidebar({
 
 			{!collapsed && accounts.length === 0 && (
 				<div className="px-3 py-1.5 text-sm text-muted-foreground">
-					No accounts configured
+					No mail accounts configured
 				</div>
 			)}
 			{!collapsed &&

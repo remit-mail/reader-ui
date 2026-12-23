@@ -4,6 +4,7 @@ import {
 	AccountServiceToggles,
 	FailureAlert,
 } from "@remit/ui";
+import type { ReactNode } from "react";
 import {
 	buildBugReportContext,
 	buildGitHubIssueUrl,
@@ -20,8 +21,10 @@ export interface AccountServicesCardProps {
 	offered: AccountService[];
 	enabled: AccountService[];
 	consented: AccountService[];
+	notes?: Partial<Record<AccountService, string>>;
 	disabled: boolean;
 	refusal: AccountServiceRefusal | null;
+	calendarActions?: ReactNode;
 	onRequestChange: (
 		service: AccountService,
 		intent: AccountServiceIntent,
@@ -44,12 +47,12 @@ export function AccountServicesCard({
 	offered,
 	enabled,
 	consented,
+	notes,
 	disabled,
 	refusal,
+	calendarActions,
 	onRequestChange,
 }: AccountServicesCardProps) {
-	if (offered.length < 2) return null;
-
 	return (
 		<section className="space-y-2 rounded-md border border-border bg-card px-3 py-3">
 			<AccountServiceToggles
@@ -57,7 +60,9 @@ export function AccountServicesCard({
 				offered={offered}
 				enabled={enabled}
 				consented={consented}
+				notes={notes}
 				disabled={disabled}
+				calendarActions={calendarActions}
 				onRequestChange={onRequestChange}
 			/>
 			{refusal && (

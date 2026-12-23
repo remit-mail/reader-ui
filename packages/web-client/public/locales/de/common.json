@@ -16,8 +16,7 @@
     "startupFailed": "Heruntergeladene E-Mails konnten nicht geöffnet werden. Entfernen Sie die Downloads auf diesem Gerät, um die App erneut zu öffnen.",
     "removeAndReload": "Downloads entfernen und neu laden",
     "failed": "Downloads konnten nicht aktualisiert werden",
-    "removeFailed": "Downloads konnten nicht entfernt werden. Versuchen Sie es erneut.",
-    "continueReading": "Heruntergeladene E-Mails weiterlesen"
+    "removeFailed": "Downloads konnten nicht entfernt werden. Versuchen Sie es erneut."
   },
   "addCalendar": {
     "title": "Kalender hinzufügen",
@@ -26,6 +25,8 @@
   "subscribeCalendar": {
     "title": "Kalender abonnieren",
     "intro": "Fügen Sie die Privatadresse eines Google-Kalenders ein oder die iCal-Adresse eines anderen Kalenders. Er erscheint hier schreibgeschützt.",
+    "refreshes": "Änderungen sehen Sie, wenn Sie Ihren Kalender öffnen und solange er geöffnet ist.",
+    "readOnly": "Die Termine lassen sich hier nicht bearbeiten.",
     "stepsTitle": "So finden Sie die Adresse in Google",
     "stepOpen": "Öffnen Sie <a>Google Kalender</a> auf einem Computer.",
     "stepSettings": "Klicken Sie rechts oben auf das Zahnrad und dann auf „Einstellungen“.",

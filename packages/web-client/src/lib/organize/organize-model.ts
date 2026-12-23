@@ -73,15 +73,6 @@ export interface OrganizeDraft {
 }
 
 /**
- * Whether the draft carries a committable action — a move destination and/or
- * a label (issue #26), either satisfies this. A draft with neither has
- * nothing to commit; the caller disables the CTA and says why (ux.md).
- */
-export const hasCommittableAction = (draft: OrganizeDraft): boolean =>
-	(draft.moveMailboxId !== undefined && draft.moveMailboxId !== NO_ACTION) ||
-	(draft.labelId !== undefined && draft.labelId !== NO_ACTION);
-
-/**
  * Ask for a saved filter's pass over the inbox. The server reads the filter's
  * own rule and action when the job runs and ignores the predicate fields,
  * which the request shape still requires.
