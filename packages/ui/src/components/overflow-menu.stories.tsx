@@ -62,10 +62,15 @@ export const EscapeLeavesSubmenuFirst: Story = {
 		const trigger = screen.getByRole("button", { name: "More actions" });
 		await userEvent.click(trigger);
 		const label = await screen.findByRole("menuitem", { name: "Apply label" });
+		// The menu takes the focus after it opens; a key before that is lost.
 		await waitFor(() =>
-			expect(trigger).toHaveAttribute("aria-expanded", "true"),
+			expect(screen.getByRole("menu")).toContainElement(
+				document.activeElement as HTMLElement,
+			),
 		);
-		await userEvent.keyboard("{End}{ArrowRight}");
+		await userEvent.keyboard("{End}");
+		await waitFor(() => expect(label).toHaveFocus());
+		await userEvent.keyboard("{ArrowRight}");
 		const work = await screen.findByRole("menuitem", { name: "Work" });
 		await waitFor(() => expect(work).toHaveFocus());
 

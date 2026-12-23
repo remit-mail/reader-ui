@@ -11,8 +11,8 @@
  * and never the query string — a search's `?q=` carries the user's query text,
  * a message fetch's params can carry a subject. `requestPath` strips the query
  * and hash precisely so none of that can reach the report even when the fetch
- * layer has the full URL in hand. Opaque path ids (a message id in the path)
- * are acceptable: they already appear in the report's URL section.
+ * layer has the full URL in hand. The path keeps its ids here; the report takes
+ * them out (`report-redaction.ts`).
  *
  * Capture is cheap by construction — a fixed-size array of small records, no
  * serialization until a report is assembled.
