@@ -157,6 +157,8 @@ export const EscapeReturnsFocus: Story = {
 	args: { helpText: CHROME_HELP },
 	play: async ({ canvasElement }) => {
 		await openMenu(canvasElement);
+		// The menu opens a frame after the press. Before that Escape closes nothing.
+		await screen.findByTestId("compose-language-menu");
 		await userEvent.keyboard("{Escape}");
 
 		await waitFor(() =>
