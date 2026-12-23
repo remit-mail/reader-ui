@@ -231,8 +231,12 @@ describe("subscribing to a calendar", () => {
 				"the listing to be asked for again",
 			);
 
+			await harness.waitFor(
+				() => names().join() === "Work,Rowing",
+				"the calendars to be Work and Rowing",
+			);
+
 			assert.equal(done, "added");
-			assert.deepEqual(names(), ["Work", "Rowing"]);
 		});
 	}
 
