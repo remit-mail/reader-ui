@@ -146,6 +146,7 @@ export const PICNIC = event(
 export const WEEK: CalendarEventData[] = [
 	event("bike", "own", "Bike repair", at(9, "09:30", "10:30")),
 	event("dentist", "mine", "Dentist", at(11, "11:00", "12:00")),
+	event("classroom", "school", "Open classroom", at(10, "16:30", "17:30")),
 	event("parents", "school", "Parents' evening", at(11, "13:30", "15:00")),
 	event("sports", "school", "Sports day", at(12, "09:00", "12:00")),
 	event("market", "family", "Market with Mira", at(13, "10:00", "11:30")),

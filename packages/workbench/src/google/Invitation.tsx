@@ -3,13 +3,14 @@ import {
 	AlertDescription,
 	AlertTitle,
 	Button,
+	CalendarClashStrip,
 	calendarColorClasses,
 	cn,
 	RsvpBadge,
 	type RsvpState,
 	SidePanel,
 } from "@remit/ui";
-import { Clock, MapPin, TriangleAlert } from "@remit/ui/icons";
+import { BellOff, Clock, MapPin, TriangleAlert } from "@remit/ui/icons";
 import { type ReactNode, useRef, useState } from "react";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { dayOf, hoursOf, PICNIC, TOUCH } from "./family";
@@ -50,7 +51,11 @@ const Notice = ({
 	</Alert>
 );
 
-/** The app's invitation card, for a calendar where Google passes the answer on. */
+/**
+ * The app's `CalendarInviteCard` for a calendar where Google passes the answer
+ * on. Only the answer and the lines about telling the organiser change, and its
+ * other parts stay. Drawn apart, because those words are fixed in the card.
+ */
 export function Invitation({
 	answer: first = "noReply",
 	state: start = "sent",
@@ -92,6 +97,7 @@ export function Invitation({
 							{PICNIC.location}
 						</p>
 					</div>
+					{answer === "noReply" && <CalendarClashStrip clashes={[]} />}
 					{state === "not at Google" && (
 						<Notice
 							title="Google doesn't have this invitation"
@@ -127,6 +133,19 @@ export function Invitation({
 									<p className="text-muted-foreground">
 										Google tells Tomas your answer.
 									</p>
+									<Button
+										variant="ghost"
+										className={`${TOUCH} justify-self-start`}
+									>
+										Offer other times
+									</Button>
+									<Button
+										variant="ghost"
+										className={`${TOUCH} justify-self-start`}
+									>
+										<BellOff />
+										Stop offering invitations from Tomas
+									</Button>
 								</>
 							) : (
 								<>

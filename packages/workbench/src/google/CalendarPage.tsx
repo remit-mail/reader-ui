@@ -184,28 +184,29 @@ export function CalendarPage({
 		setChanges([...others, { ...waiting, event }]);
 	};
 
-	const line = ended ? (
-		<div className="flex w-full items-center gap-2 text-sm">
-			<TriangleAlert
-				aria-hidden="true"
-				className="size-4 shrink-0 text-warning"
-			/>
-			<span className="min-w-0 wrap-anywhere flex-1 desktop:flex-none">
-				Google ended the sign-in for {ALICE}.
-			</span>
-			<Button
-				variant="secondary"
-				className={TOUCH}
-				onClick={() => setEnded(false)}
-			>
-				Sign in again
-			</Button>
-		</div>
-	) : (
+	const lines = [
+		ended && (
+			<div className="flex w-full items-center gap-2 text-sm">
+				<TriangleAlert
+					aria-hidden="true"
+					className="size-4 shrink-0 text-warning"
+				/>
+				<span className="min-w-0 flex-1 wrap-anywhere desktop:flex-none">
+					Google ended the sign-in for {ALICE}.
+				</span>
+				<Button
+					variant="secondary"
+					className={TOUCH}
+					onClick={() => setEnded(false)}
+				>
+					Sign in again
+				</Button>
+			</div>
+		),
 		asking.length > 0 && (
 			<Button
 				variant="ghost"
-				className="h-11 w-full justify-start desktop:h-8 desktop:w-auto"
+				className="-mx-2.5 h-11 w-[calc(100%+1.25rem)] justify-start desktop:h-8 desktop:w-auto"
 				onClick={() =>
 					setOpen(
 						asking.length === 1 && asking[0]
@@ -218,8 +219,8 @@ export function CalendarPage({
 				{answers(asking.length)}
 				<ChevronRight className="ml-auto desktop:ml-0" />
 			</Button>
-		)
-	);
+		),
+	].filter(Boolean);
 
 	return (
 		<div className="h-dvh">
@@ -323,9 +324,10 @@ export function CalendarPage({
 							/>
 						)}
 					</CalendarView>
-					{line && (
+					{lines.length > 0 && (
 						<div className="shrink-0 border-t border-border px-3 py-1">
-							{line}
+							{lines[0]}
+							{lines[1]}
 						</div>
 					)}
 				</div>

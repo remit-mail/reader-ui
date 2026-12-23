@@ -119,6 +119,10 @@ export function PickAccount({ offered }: { offered: Service[] }) {
 	);
 }
 
+/**
+ * The rows are the app's `AccountServiceChoice` with plainer words. The words go
+ * into `ACCOUNT_SERVICE_ROWS`, so Microsoft's step reads the same.
+ */
 export function ChooseServices({
 	offered,
 	refused = false,
@@ -285,37 +289,50 @@ export function OtherAccount() {
 	);
 }
 
+export const SORTER_QUESTION = {
+	title: `May ${SORTER.name} help sort your mail?`,
+	says: `${SORTER.name} is another company, at ${SORTER.address}.`,
+	yes: "Yes, send it",
+	no: "No, keep it in Remit",
+};
+
+export const WhatSorterGets = () => (
+	<>
+		<div>
+			<p>It gets this from each new mail:</p>
+			<ul className="mt-1 list-outside list-disc pl-5 text-muted-foreground">
+				<li>who sent it, and who it is for</li>
+				<li>the subject and the date</li>
+				<li>the first 1,500 words</li>
+				<li>if it comes from a mailing list</li>
+				<li>if the sender is who they say they are</li>
+			</ul>
+		</div>
+		<p>If you say no, Remit sorts your mail by itself.</p>
+	</>
+);
+
 /** Asked once, and only where an outside service sorts the mail. */
 export function AskSorter() {
 	return (
 		<Step
 			at={2}
 			steps={["Account", "Google", "Sorting", "Done"]}
-			title={`May ${SORTER.name} help sort your mail?`}
-			says={`${SORTER.name} is another company, at ${SORTER.address}.`}
+			title={SORTER_QUESTION.title}
+			says={SORTER_QUESTION.says}
 			actions={
 				<>
 					<Button variant="secondary" className={TOUCH}>
-						Yes, send it
+						{SORTER_QUESTION.yes}
 					</Button>
 					<Button variant="secondary" className={TOUCH}>
-						No, keep it in Remit
+						{SORTER_QUESTION.no}
 					</Button>
 				</>
 			}
 		>
 			<div className="grid gap-4 text-sm">
-				<div>
-					<p>It gets this from each new mail:</p>
-					<ul className="mt-1 list-inside list-disc text-muted-foreground">
-						<li>who sent it, and who it is for</li>
-						<li>the subject and the date</li>
-						<li>the first 1,500 words</li>
-						<li>if it comes from a mailing list</li>
-						<li>if the sender is who they say they are</li>
-					</ul>
-				</div>
-				<p>If you say no, Remit sorts your mail by itself.</p>
+				<WhatSorterGets />
 				<p className="text-muted-foreground">
 					You can change your answer in Settings › Accounts.
 				</p>

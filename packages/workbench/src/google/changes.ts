@@ -40,11 +40,6 @@ export const waiting: Change = {
 	...again,
 };
 
-export const waitingForSignIn: Change = {
-	...waiting,
-	says: "Your change goes to Google after you sign in again.",
-};
-
 export const bothChanged: Change = {
 	event: { ...SWIMMING, ...at(10, "10:00", "11:00", "East pool") },
 	...twoVersions,

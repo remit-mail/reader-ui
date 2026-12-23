@@ -6,7 +6,7 @@ const meta = {
 	title: "Playground/Proposed/Google/Accounts",
 	tags: ["proposed"],
 	component: Accounts,
-	args: { mail: "google", signIn: "works" },
+	args: { mail: "app password", signIn: "works" },
 	parameters: { layout: "fullscreen" },
 } satisfies Meta<typeof Accounts>;
 export default meta;
@@ -15,34 +15,16 @@ type Story = StoryObj<typeof meta>;
 
 export const CalendarOnly: Story = { args: { mail: "none" } };
 
-export const CalendarAndMail: Story = {
-	args: { on: ["Mail", "Calendar"], sorter: "no" },
-};
+export const AppPassword: Story = { args: { signIn: "none" } };
 
-export const CalendarNotAddedYet: Story = { args: { on: ["Mail"] } };
-
-export const CalendarTurnedOff: Story = {
-	args: { on: ["Mail"], shared: ["Mail", "Calendar"] },
-};
-
-export const AppPassword: Story = {
-	args: { mail: "app password", signIn: "none" },
-};
-
-export const AppPasswordAndCalendar: Story = {
-	args: { mail: "app password" },
-};
+export const AppPasswordAndCalendar: Story = {};
 
 export const SignInEnded: Story = {
-	args: { signIn: "ended", on: ["Mail", "Calendar"], openChanges: 2 },
-};
-
-export const SignInEndedMailStillWorks: Story = {
-	args: { mail: "app password", signIn: "ended", openChanges: 1 },
+	args: { signIn: "ended", openChanges: 1 },
 };
 
 export const StopUsingTheCalendar: Story = {
-	args: { mail: "app password", openChanges: 2 },
+	args: { openChanges: 2 },
 	play: async ({ canvasElement }) => {
 		await userEvent.click(
 			within(canvasElement).getByRole("button", { name: "Stop using it" }),
@@ -51,5 +33,5 @@ export const StopUsingTheCalendar: Story = {
 };
 
 export const RemoveAccount: Story = {
-	args: { on: ["Mail", "Calendar"], openChanges: 3, removing: true },
+	args: { mail: "none", openChanges: 3, asks: "remove" },
 };

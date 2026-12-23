@@ -80,7 +80,10 @@ function ChangeNotice({
 				<p className="flex gap-3 text-muted-foreground">
 					<Clock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
 					<span>
-						{title}. {says}
+						{title}.{" "}
+						{onSignIn
+							? "Your change goes to Google after you sign in again."
+							: says}
 					</span>
 				</p>
 				{onSignIn && (
@@ -165,6 +168,10 @@ export function EventPopup({
 	const { length } = event.attendees;
 	const isDesktop = useMatchMedia(DESKTOP_MEDIA_QUERY);
 	const asks = change !== undefined && needsAnswer(change);
+	const canEdit = !calendar.readOnly && !invited && !asks;
+	// A delete doesn't wait for the answer: it takes the place of the change.
+	const canDelete =
+		!calendar.readOnly && !change?.gone && change?.state !== "refused";
 	const card = (
 		<CalendarEventPopupCard
 			headingId={headingId}
@@ -174,8 +181,8 @@ export function EventPopup({
 			location={event.location}
 			calendarName={calendar.name}
 			availability="Busy"
-			onEdit={invited || asks ? undefined : () => undefined}
-			onDelete={asks ? undefined : () => undefined}
+			onEdit={canEdit ? () => undefined : undefined}
+			onDelete={canDelete ? () => undefined : undefined}
 			onClose={onClose}
 		>
 			{change && (

@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { AddCalendar } from "./AddCalendar";
 import { CalendarPage } from "./CalendarPage";
 import { bothChanged, notReached, refused, waiting } from "./changes";
 import { CHOIR, LUNCH, SWIMMING } from "./family";
@@ -15,21 +14,6 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const AddTheFirst: Story = {
-	args: { connected: false, children: <AddCalendar /> },
-};
-
-export const AddAnother: Story = {
-	args: { children: <AddCalendar connected /> },
-};
-
-export const GoogleEvents: Story = {};
-
-export const PhoneCalendars: Story = {
-	args: { open: "calendars" },
-	globals: { viewport: { value: "mobile", isRotated: false } },
-};
-
 export const ChangeOnItsWay: Story = { args: { changes: [waiting] } };
 
 const three = [
@@ -43,3 +27,7 @@ export const ThreeNeedAnAnswer: Story = { args: { changes: three } };
 export const TheThree: Story = { args: { changes: three, open: "changes" } };
 
 export const SignInEnded: Story = { args: { signInEnded: true } };
+
+export const SignInEndedAndThree: Story = {
+	args: { signInEnded: true, changes: three },
+};
