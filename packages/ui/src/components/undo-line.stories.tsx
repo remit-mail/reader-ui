@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
-import { AppTabBar } from "./app-tab-bar.js";
-import { ComposeFab } from "./compose-fab.js";
+import { CalendarDays, Folder, Search, SquarePen } from "../icons.js";
+import { PhoneBar } from "./phone-bar.js";
 import { UndoLine } from "./undo-line.js";
+
+const nothing = () => undefined;
 
 /**
  * On a phone, the last archive, move or delete and its undo. On desktop the page
@@ -16,21 +18,24 @@ const meta = {
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	decorators: [
 		(Story) => (
-			<div
-				className="flex h-dvh flex-col bg-background"
-				style={{ "--app-tab-bar": "3.5rem" } as React.CSSProperties}
-			>
-				<main className="min-h-0 flex-1 p-4 text-sm text-muted-foreground">
+			<div className="relative h-dvh bg-background">
+				<main className="p-4 text-sm text-muted-foreground">
 					The list keeps its place under the line.
 				</main>
-				<ComposeFab onCompose={() => undefined} />
-				<AppTabBar
-					items={[
-						{ id: "mail", label: "Mail", href: "#mail" },
-						{ id: "calendar", label: "Calendar", href: "#calendar" },
+				<PhoneBar
+					label="Main"
+					tabs={[
+						{ label: "Mail", icon: Folder, current: true, opens: true },
+						{ label: "Calendar", icon: CalendarDays, onClick: nothing },
+						{ label: "Search", icon: Search, onClick: nothing },
 					]}
-					active="mail"
-					onNavigate={() => undefined}
+					action={{ label: "New message", icon: SquarePen, onClick: nothing }}
+					drawer={{
+						title: "Folders",
+						open: false,
+						onOpenChange: nothing,
+						children: null,
+					}}
 				/>
 				<Story />
 			</div>
@@ -43,9 +48,14 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
 	play: async ({ args, canvasElement }) => {
-		await userEvent.click(
-			within(canvasElement).getByRole("button", { name: "Undo" }),
+		const canvas = within(canvasElement);
+		await expect(
+			canvas.getByRole("status").getBoundingClientRect().bottom,
+		).toBeLessThan(
+			canvas.getByRole("navigation", { name: "Main" }).getBoundingClientRect()
+				.top,
 		);
+		await userEvent.click(canvas.getByRole("button", { name: "Undo" }));
 		await expect(args.onUndo).toHaveBeenCalledOnce();
 	},
 };

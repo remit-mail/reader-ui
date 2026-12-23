@@ -113,7 +113,7 @@ export const UndoOnThePhone: Story = {
 			// One line at a time: a second one fails this query.
 			const undo = await page().findByRole("button", { name: "Undo" });
 			const { bottom } = undo.getBoundingClientRect();
-			const bar = page().getByRole("navigation", { name: "Apps" });
+			const bar = page().getByRole("navigation", { name: "Main" });
 			await expect(bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().top);
 			await expect(page().getByText("Moved to Trash")).toBeVisible();
 			await expect(
