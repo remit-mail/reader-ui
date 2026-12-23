@@ -6,7 +6,7 @@
  * grid, and names New event as the page's action.
  */
 
-import { Button, FailureAlert, type PrimaryAction } from "@remit/ui";
+import { Button, cn, FailureAlert, type PrimaryAction } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -83,7 +83,13 @@ function CalendarLayout() {
 				<ListRowsSkeleton />
 			) : (
 				<SetPageAction value={setAction}>
-					<div className="h-full overflow-hidden desktop:rounded-tl-xl">
+					<div
+						className={cn(
+							"h-full overflow-hidden desktop:rounded-tl-xl",
+							// The grid ends above the bar that floats over its foot.
+							!isWriting && "bg-background pb-[var(--app-tab-bar,0px)]",
+						)}
+					>
 						<Outlet />
 					</div>
 				</SetPageAction>

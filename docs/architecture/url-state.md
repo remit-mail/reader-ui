@@ -16,7 +16,7 @@ No identity, no payload, no selection, no focus target. A closed literal union: 
 
 The fragment names one panel, because every panel lies over the page and the second would cover the first. Anything else in the fragment opens nothing.
 
-Panels are written by `replace`: a panel over the current view is not a place, so Back belongs to the message the reader came from. A navigation drops the fragment, since going somewhere dismisses what lay over the page left behind. The page left behind loses it too, so Back never reopens a panel; `createAppHistory` in `routing/fragment.ts` does this for every navigation. The search mirror keeps it, because a query does not leave the view.
+Panels are written by `replace`: a panel over the current view is not a place, so Back belongs to the message the reader came from. On Android, Back closes an open sheet first, through the browser's own close request, and adds nothing to the history. A navigation drops the fragment, from the page left behind as well, so Back does not reopen what going somewhere dismissed. The search mirror keeps it, because a query does not leave the view.
 
 How wide a pane is and whether the sidebar is folded are device preferences. They live in local storage and never in the address.
 

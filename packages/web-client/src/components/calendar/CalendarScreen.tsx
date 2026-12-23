@@ -297,7 +297,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	return (
 		<CalendarSessionContext.Provider value={sessionValue}>
 			<CalendarView
-				className="isolate h-full text-foreground desktop:bg-background"
+				className="isolate h-full bg-background text-foreground"
 				view={shown}
 				views={isPhone ? PHONE_VIEWS : undefined}
 				date={date}

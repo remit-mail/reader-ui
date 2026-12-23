@@ -149,6 +149,35 @@ export const refusedDeleteBanner = (
 	};
 };
 
+/** Mail the server left where it was, because it had moved on since the ask. */
+export const refusedMoveBanner = (
+	refused: number,
+	asked: number,
+): RunEndingBanner => ({
+	severity: "warning",
+	title:
+		asked > 1
+			? `Couldn't move ${formatNumber(refused)} of ${formatNumber(asked)} messages`
+			: "Couldn't move this message",
+	detail:
+		refused > 1
+			? "Something else moved or changed them, so Remit left them where they are now."
+			: "Something else moved or changed it, so Remit left it where it is now.",
+});
+
+/** An undo gives way to newer work, which may be about the same mail. */
+export const undoStoppedBanner = (
+	left: readonly string[],
+): RunEndingBanner => ({
+	severity: "warning",
+	title: "Undo stopped",
+	detail: `You changed other mail before it finished, so ${
+		left.length > 1
+			? `${formatNumber(left.length)} messages were left as they are`
+			: "1 message was left as it is"
+	}.`,
+});
+
 const busyPhrase: Record<BulkActionKind, (count: string) => string> = {
 	delete: (count) => `A delete of ${count} messages`,
 	move: (count) => `A move of ${count} messages`,

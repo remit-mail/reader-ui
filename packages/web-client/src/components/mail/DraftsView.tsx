@@ -207,7 +207,7 @@ export function DraftsView({
 			</ListHeader>
 
 			{/* Scrollable body */}
-			<div className="flex-1 overflow-y-auto">
+			<div className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
 				{isEmpty ? (
 					<Empty className="h-full">
 						<EmptyHeader>

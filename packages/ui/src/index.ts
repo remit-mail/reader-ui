@@ -48,7 +48,6 @@ export {
 	type AppPasswordHintProps,
 } from "./components/app-password-hint.js";
 export {
-	APP_ICONS,
 	type AppId,
 	AppShell,
 	type AppShellProps,
@@ -287,6 +286,7 @@ export {
 	ConfirmPrompt,
 	type ConfirmPromptProps,
 } from "./components/confirm-prompt.js";
+export { DrawerRow, type DrawerRowProps } from "./components/drawer-row.js";
 export type {
 	AuthorDeclarations,
 	EmailFrameVariant,
@@ -473,6 +473,10 @@ export {
 	type MailActionToolbarProps,
 } from "./components/mail-action-toolbar.js";
 export {
+	MailRowSwipes,
+	type MailRowSwipesProps,
+} from "./components/mail-row-swipes.js";
+export {
 	type EmailRenderCategory,
 	MessageBodyRegion,
 	MessageBodyView,
@@ -514,12 +518,6 @@ export {
 	type RowSettlement,
 } from "./components/message-settlement.js";
 export {
-	type MobileMessageAction,
-	MobileMessageActionBar,
-	type MobileMessageActionBarProps,
-} from "./components/mobile-message-action-bar.js";
-export {
-	type MobileReadingMessageActions,
 	MobileReadingPane,
 	type MobileReadingPaneProps,
 	type NeighbourMail,
@@ -528,6 +526,11 @@ export {
 	MobileSearchView,
 	type MobileSearchViewProps,
 } from "./components/mobile-search-view.js";
+export {
+	type MoveDestination,
+	MoveDrawer,
+	type MoveDrawerProps,
+} from "./components/move-drawer.js";
 export {
 	NavSidebar,
 	type NavSidebarProps,
@@ -563,6 +566,15 @@ export {
 	type PageBannerSeverity,
 } from "./components/page-banner.js";
 export {
+	PhoneBar,
+	type PhoneBarDrawer,
+	type PhoneBarProps,
+} from "./components/phone-bar.js";
+export {
+	PhoneDrawer,
+	type PhoneDrawerProps,
+} from "./components/phone-drawer.js";
+export {
 	QuarantineEntryRow,
 	type QuarantineEntryRowProps,
 } from "./components/quarantine-entry-row.js";
@@ -587,6 +599,11 @@ export {
 	QuotedText,
 	type QuotedTextProps,
 } from "./components/quoted-text.js";
+export {
+	ReadingBar,
+	type ReadingBarProps,
+	type ReadingDrawer,
+} from "./components/reading-bar.js";
 export {
 	CollapsedMessage,
 	ExpandedMessage,
@@ -803,6 +820,7 @@ export {
 	UNKNOWN_REASON_SENTENCE,
 } from "./components/spam-copy.js";
 export {
+	SpamChartKey,
 	SpamDailyChart,
 	type SpamDailyChartProps,
 	type SpamDay,
@@ -859,6 +877,7 @@ export {
 	CardHeader,
 	CardTitle,
 } from "./components/ui/card.js";
+export { CardTable } from "./components/ui/card-table.js";
 export { Checkbox } from "./components/ui/checkbox.js";
 export { ConfirmAction } from "./components/ui/confirm-action.js";
 export {
@@ -912,14 +931,19 @@ export {
 	SelectValue,
 } from "./components/ui/select.js";
 export { Skeleton } from "./components/ui/skeleton.js";
-export {
-	type SwipeAction,
-	SwipeableRow,
-} from "./components/ui/swipeable-row.js";
 export { Switch } from "./components/ui/switch.js";
+export {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "./components/ui/table.js";
 export { Tabs, TabsList, TabsTrigger } from "./components/ui/tabs.js";
 export { Textarea } from "./components/ui/textarea.js";
 export { useLongPress } from "./components/ui/use-long-press.js";
+export { UndoLine, type UndoLineProps } from "./components/undo-line.js";
 export {
 	CheckRow,
 	type CheckRowProps,
@@ -1084,6 +1108,7 @@ export {
 	useOverlayOpen,
 	useOverlayScope,
 } from "./lib/overlay-scope.js";
+export { isPlainClick } from "./lib/plain-click.js";
 export {
 	derivePropertyClauses,
 	normalizeSubject,

@@ -1,18 +1,23 @@
 import {
-	APP_ICONS,
 	AppShell,
 	AppSidebar,
+	PhoneBar,
+	type PhoneBarDrawer,
+	type PhoneBarProps,
 	type PrimaryAction,
 	SidebarItem,
+	type Tab,
 	TabBar,
+	useOverlayScope,
 	useSidebarCollapsed,
 } from "@remit/ui";
-import { Settings } from "@remit/ui/icons";
+import { CalendarDays, Folder, Settings } from "@remit/ui/icons";
 import type { ReactNode } from "react";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { useWarningsAttention } from "../../hooks/useWarningsAttention";
 import { NavLink, useAppSwitch } from "../../routing";
 import { InstallApp } from "../install/InstallApp";
+import { useUndoLine } from "../mail/UndoNotice";
 import { NavIconBadge } from "../NavIconBadge";
 
 export interface AppFrameProps {
@@ -20,25 +25,39 @@ export interface AppFrameProps {
 	places: ReactNode;
 	/** The desktop top bar's search and actions. */
 	topBar: ReactNode;
-	/** The open app's primary action, which the tab bar holds. */
+	/** The open app's primary action, which the bar holds. */
 	action?: PrimaryAction;
+	/** What the bar pulls up, from a swipe or a tap on the open app's tab. */
+	drawer?: PhoneBarDrawer;
+	/** Stands in the bar after the two apps. */
+	search?: Tab;
 	hideTabBar?: boolean;
 	children: ReactNode;
 }
 
+const TAB_ICONS = { mail: Folder, calendar: CalendarDays };
+
 /**
  * What stays put around both apps: on desktop the sidebar and the top bar, and
- * where one pane fills the screen the tab bar over its bottom edge.
+ * where one pane fills the screen the bar that floats over its foot.
  */
 export function AppFrame({
 	places,
 	topBar,
 	action,
+	drawer,
+	search,
 	hideTabBar = false,
 	children,
 }: AppFrameProps) {
 	const isDesktop = useIsDesktop();
 	const { items, active, switchTo } = useAppSwitch();
+	const hasTabBar = !isDesktop && !hideTabBar;
+	useOverlayScope({
+		id: "phone-drawer",
+		open: hasTabBar && drawer?.open === true,
+		answers: { back: () => drawer?.onOpenChange(false) },
+	});
 
 	return (
 		<AppShell
@@ -55,17 +74,23 @@ export function AppFrame({
 			}
 			topBar={isDesktop && topBar}
 			tabBar={
-				!isDesktop &&
-				!hideTabBar && (
-					<TabBar
-						className="bottom-[max(1rem,env(safe-area-inset-bottom))] desktop:hidden"
-						tabs={items.map(({ id, label }) => ({
-							label,
-							icon: APP_ICONS[id],
-							current: id === active,
-							onClick: () => switchTo(id),
-						}))}
+				hasTabBar && (
+					<FrameBar
 						action={action}
+						drawer={drawer}
+						tabs={[
+							...items.map(
+								({ id, label }): Tab => ({
+									label,
+									icon: TAB_ICONS[id],
+									current: id === active && !search?.current,
+									...(drawer && id === active
+										? { opens: true }
+										: { onClick: () => switchTo(id) }),
+								}),
+							),
+							...(search ? [search] : []),
+						]}
 					/>
 				)
 			}
@@ -73,6 +98,25 @@ export function AppFrame({
 			{children}
 		</AppShell>
 	);
+}
+
+function FrameBar({
+	tabs,
+	action,
+	drawer,
+}: {
+	tabs: Tab[];
+	action: PrimaryAction | undefined;
+	drawer: PhoneBarDrawer | undefined;
+}) {
+	if (!drawer) return <TabBar tabs={tabs} action={action} className="" />;
+	return (
+		<MainPhoneBar label="Main" tabs={tabs} action={action} drawer={drawer} />
+	);
+}
+
+function MainPhoneBar(props: PhoneBarProps) {
+	return <PhoneBar {...props} notice={useUndoLine()} />;
 }
 
 function SidebarFooter() {

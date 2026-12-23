@@ -682,6 +682,7 @@ function SelectionWizardSession({
 								}),
 							},
 					mailboxId ?? "",
+					started.mailAction,
 				);
 			}
 			setBulkRun({

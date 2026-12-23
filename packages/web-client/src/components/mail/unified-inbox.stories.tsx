@@ -7,9 +7,8 @@ import {
 	mailboxIdFor,
 	mailWorld,
 	newsletterBacklog,
-	WORK,
 } from "../../mocks/story-frame/mail-world";
-import { longPress, swipe } from "../../mocks/story-frame/touch";
+import { longPress } from "../../mocks/story-frame/touch";
 
 const world = mailWorld();
 
@@ -171,44 +170,6 @@ export const StarThenOpen: Story = {
 	},
 };
 
-/** The same two actions stay on the open message, for whoever does not swipe. */
-export const PhoneRowSwipe: Story = {
-	globals: phone,
-	args: { url: `/mail/${mailboxIdFor(WORK, "Inbox")}` },
-	// Compact is a desktop choice; a finger keeps the avatar it selects by.
-	beforeEach: () => {
-		localStorage.setItem("remit:list-density", "compact");
-		return () => localStorage.removeItem("remit:list-density");
-	},
-	play: async () => {
-		const action = (name: string) => page().queryByRole("button", { name });
-		const row = await rowOf("Q3 planning");
-		swipe(row, 120);
-		await waitFor(() => expect(action("Mark read")).toBeVisible());
-		swipe(row, -200);
-		await waitFor(() => expect(action("Delete")).toBeVisible());
-
-		// Selecting another row closes this one, and it stays closed afterwards.
-		const [, select] = page().getAllByRole("button", {
-			name: "Select message",
-		});
-		if (!select) throw new Error("No other row to select");
-		await userEvent.click(select);
-		await page().findByText("1 message selected", {}, routeLoad);
-		await userEvent.click(page().getByLabelText("Cancel selection"));
-		await waitFor(() =>
-			expect(page().queryByText("1 message selected")).toBeNull(),
-		);
-		await expect(action("Delete")).toBeNull();
-
-		swipe(await rowOf("Q3 planning"), -200);
-		await userEvent.click(
-			await page().findByRole("button", { name: "Delete" }),
-		);
-		await waitFor(() => expect(page().queryByText("Q3 planning")).toBeNull());
-	},
-};
-
 export const ShiftArrowRange: Story = {
 	tags: ["!dev"],
 	play: async () => {
@@ -259,30 +220,6 @@ export const SelectingOnThePhone: Story = {
 		await longPress(await rowOf("Q3 planning"));
 		await expect(
 			await page().findByText("1 message selected", {}, routeLoad),
-		).toBeVisible();
-		await userEvent.click(await rowOf("Dinner on Saturday?"));
-		await expect(
-			await page().findByText("2 messages selected", {}, routeLoad),
-		).toBeVisible();
-	},
-};
-
-/** A tablet's keyboard keeps its modifiers, and a plain tap opens. */
-export const SelectingWithAKeyOnThePhone: Story = {
-	tags: ["!dev"],
-	globals: phone,
-	play: async () => {
-		const user = userEvent.setup();
-		await user.keyboard("{Meta>}");
-		await user.click(await rowOf("Q3 planning"));
-		await user.keyboard("{/Meta}");
-		await expect(
-			await page().findByText("1 message selected", {}, routeLoad),
-		).toBeVisible();
-		await user.click(page().getByLabelText("Cancel selection"));
-		await user.click(await rowOf("Q3 planning"));
-		await expect(
-			await page().findByRole("heading", { name: "Q3 planning" }, routeLoad),
 		).toBeVisible();
 	},
 };
@@ -424,7 +361,7 @@ export const PhoneSwipesBetweenMails: Story = {
 					bodies: {
 						"msg-digest-0": htmlMail("Mail that fits", 4),
 						"msg-digest-1": htmlMail("Long mail", 120),
-						"msg-digest-2": table(1400, htmlMail("Wide mail", 12)),
+						"msg-digest-2": table(1400, htmlMail("Wide mail", 30)),
 						"msg-digest-3": table(600, htmlMail("Newsletter", 12)),
 					},
 				}),

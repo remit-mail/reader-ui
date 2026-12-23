@@ -1,9 +1,4 @@
-import {
-	createBrowserHistory,
-	type RouterHistory,
-	useLocation,
-	useNavigate,
-} from "@tanstack/react-router";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useCallback } from "react";
 import { z } from "zod";
 
@@ -52,37 +47,22 @@ export function useSetOpenPanel(): (panel: PanelFragment | undefined) => void {
 }
 
 /**
- * The browser's history, on which leaving a page closes the panel over it, so
- * Back shows the page without the panel. Every link and every `navigate` ends up
- * here, and a Ctrl-click, which leaves nothing, never does.
+ * Closes the panel for a link in it to follow, so Back shows the page without the
+ * panel. The history folds the writes of one tick into one entry, so the page
+ * being left is written before the link adds its own. A blocker would delay that
+ * write past the link's, and has no say here: the page itself is not left. A
+ * Ctrl-click leaves nothing, and must not call this.
  */
-export function createAppHistory(): RouterHistory {
-	const history = createBrowserHistory();
-
-	// An accepted push reaches the browser here, while its entry is still the page
-	// being left. The history also patches `replaceState`, to hear of outside
-	// writes; the prototype's own passes that by, since the router has nothing to
-	// load.
-	const { pushState } = window.history;
-	window.history.pushState = (...entry) => {
-		const { pathname, search, hash } = window.location;
-		if (parseOpenPanel(hash.slice(1)))
-			window.History.prototype.replaceState.call(
-				window.history,
-				window.history.state,
-				"",
-				pathname + search,
-			);
-		pushState(...entry);
-	};
-
-	const { push, replace } = history;
-	history.push = (path, state, options) => {
-		const { pathname, search, hash } = history.location;
-		const isSamePage = path === pathname + search;
-		return isSamePage && parseOpenPanel(hash.slice(1))
-			? replace(path, state, options)
-			: push(path, state, options);
-	};
-	return history;
+export function useLeavePanel(): () => void {
+	const { history, navigate } = useRouter();
+	return useCallback(() => {
+		navigate({
+			to: ".",
+			search: true,
+			hash: "",
+			replace: true,
+			ignoreBlocker: true,
+		});
+		history.flush();
+	}, [history, navigate]);
 }

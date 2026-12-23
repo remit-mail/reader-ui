@@ -1,28 +1,26 @@
 /**
  * MessageListItem — the mailbox list's adapter onto the shared `MessageRow`.
  *
- * It maps an API thread to the row's `ThreadRowData` shape and supplies what only
- * the mailbox list has: rows that are links on desktop, and rows that swipe
- * below it. Everything else lives in `MessageRow`, which the unified inbox and
- * Flagged render too.
+ * It maps an API thread to the row's `ThreadRowData` shape and supplies the one
+ * thing only the mailbox list has: rows that are links, on desktop. Everything
+ * visual and interactive lives in `MessageRow`, which the unified inbox and Flagged
+ * render too.
  */
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 
-import {
-	type Density,
-	type SelectionModifiers,
-	type SenderTrustLevel,
-	SwipeableRow,
-	type ThreadRowData,
+import type {
+	Density,
+	SelectionModifiers,
+	SenderTrustLevel,
+	ThreadRowData,
 } from "@remit/ui";
-import { Mail, MailOpen, Trash } from "@remit/ui/icons";
 import { memo } from "react";
 import { toDisplayCategory } from "../../lib/display-category";
 import { formatEmailDate } from "../../lib/format";
 import { rowSettlement } from "../../lib/row-settlement";
 import { spamRowMark } from "../../lib/spam";
 import { useOpenThread } from "../../routing";
-import { MessageRow } from "./MessageRow";
+import { MessageRow, type MessageRowProps } from "./MessageRow";
 
 interface MessageListItemProps {
 	thread: RemitImapThreadMessageResponse;
@@ -39,10 +37,9 @@ interface MessageListItemProps {
 	messageCount?: number;
 	isMultiSelectMode?: boolean;
 	onLongPress?: (messageId: string) => void;
-	onDelete: (messageId: string) => void;
-	onToggleRead: (messageId: string, currentIsRead: boolean) => void;
 	isDesktop: boolean;
 	density?: Density;
+	swipesFor: MessageRowProps["swipesFor"];
 }
 
 /**
@@ -88,23 +85,22 @@ const MessageListItemComponent = ({
 	messageCount,
 	isMultiSelectMode,
 	onLongPress,
-	onDelete,
-	onToggleRead,
 	isDesktop,
 	density,
+	swipesFor,
 }: MessageListItemProps) => {
 	const openThread = useOpenThread();
-	const { messageId, threadId, isRead } = thread;
-
-	const row = (
+	const { threadId, messageId } = thread;
+	return (
 		<MessageRow
 			thread={threadToRowData(thread, junkMailboxIds, messageCount)}
-			// A link would answer a long press with the browser's own menu, so a
-			// finger gets a button.
+			// A long press on a link raises the phone's own menu over the selection, so
+			// below the desktop width the row is a button.
 			link={isDesktop ? { mailboxId, threadId } : undefined}
 			onClick={
 				isDesktop ? undefined : () => openThread({ threadId, messageId })
 			}
+			swipesFor={swipesFor}
 			inListbox
 			active={isSelected}
 			focused={isFocused}
@@ -120,39 +116,6 @@ const MessageListItemComponent = ({
 				onLongPress,
 			}}
 		/>
-	);
-	if (isDesktop) return row;
-
-	return (
-		<SwipeableRow
-			leading={
-				isMultiSelectMode
-					? undefined
-					: {
-							label: isRead ? "Mark unread" : "Mark read",
-							icon: isRead ? Mail : MailOpen,
-							onAct: () => {
-								navigator.vibrate?.(10);
-								onToggleRead(messageId, isRead);
-							},
-						}
-			}
-			trailing={
-				isMultiSelectMode
-					? undefined
-					: {
-							label: "Delete",
-							icon: Trash,
-							destructive: true,
-							onAct: () => {
-								navigator.vibrate?.(10);
-								onDelete(messageId);
-							},
-						}
-			}
-		>
-			{row}
-		</SwipeableRow>
 	);
 };
 

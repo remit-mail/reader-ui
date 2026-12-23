@@ -14,9 +14,9 @@ import type {
 	NavMailboxNote,
 	NavMailboxRole,
 } from "@remit/ui";
-import { NavSidebar } from "@remit/ui";
+import { isPlainClick, NavSidebar, PhoneDrawer } from "@remit/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { type MouseEvent, type ReactNode, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCollectionUnreadCount } from "../../hooks/useCollectionThreads";
 import { useFoldersByAccount } from "../../hooks/useSidebar";
@@ -28,20 +28,16 @@ import {
 	shouldShowUnreadBadgeForRole,
 } from "../../lib/folder-roles";
 import { withoutLabelFolders } from "../../lib/label-folders";
+import { readLastAccount, writeLastAccount } from "../../lib/last-account";
 import { useMailContext } from "../../lib/mail-context";
 import { isOutboxListRow } from "../../lib/outbox-status";
 import {
 	labelIdOfNavId,
 	labelNavId,
 	NavLink,
+	useLeavePanel,
 	useSelectedNavId,
 } from "../../routing";
-
-interface MailSidebarAdapterProps {
-	accounts: RemitImapAccountResponse[];
-	/** "drawer" is the phone's folders sheet, with thumb-sized rows. */
-	variant?: "desktop" | "drawer";
-}
 
 type Translator = (key: string, fallback: string) => string;
 
@@ -137,15 +133,16 @@ function toNavLabels(labels: RemitImapSidebarLabelRow[]): NavLabel[] {
  * Data bridge that reads the one sidebar query,
  * maps its rows onto the kit's NavAccount shape, and renders each entry as a real
  * router anchor via the kit's `linkComponent` render-prop. Replaces the retired
- * local MailSidebar (#898).
+ * local MailSidebar (#898). The sidebar and the phone's drawer both read it.
  */
-export function MailSidebarAdapter({
-	accounts,
-	variant = "desktop",
-}: MailSidebarAdapterProps) {
+/** `leavePanel` closes the panel these links are in, where they are in one. */
+function useMailNav(
+	accounts: RemitImapAccountResponse[],
+	leavePanel?: () => void,
+) {
 	const queryClient = useQueryClient();
 	const selectedNavId = useSelectedNavId();
-	const { onSearchChange } = useMailContext();
+	const { onSearchChange, onCloseSearch } = useMailContext();
 	const { t } = useTranslation("mail", { useSuspense: false });
 	const translator: Translator = useCallback(
 		(key, fallback) => t(key, { defaultValue: fallback }),
@@ -232,86 +229,55 @@ export function MailSidebarAdapter({
 		children,
 		onClick,
 	}) => {
-		if (navId === "inbox") {
+		const link = {
+			className,
+			"aria-label": ariaLabel,
+			title,
+			children,
+			// In the drawer, the list that is already open is no step for Back.
+			replace: leavePanel !== undefined && navId === selectedNavId,
+			onClick: (event: MouseEvent) => {
+				if (!isPlainClick(event)) return;
+				leavePanel?.();
+				onClick?.();
+			},
+		};
+		// Every link drops a stale search; the list route is above the open
+		// conversation, so it leaves nothing behind.
+		if (navId === "inbox")
 			return (
 				<NavLink
+					{...link}
 					to="/mail/inbox"
 					search={{ q: undefined }}
 					activeOptions={{ includeSearch: false }}
-					onClick={() => onClick?.()}
-					className={className}
-					aria-label={ariaLabel}
-					title={title}
-				>
-					{children}
-				</NavLink>
+				/>
 			);
-		}
-		if (navId === "outbox") {
-			return (
-				<NavLink
-					to="/mail/outbox"
-					search={{ q: undefined }}
-					onClick={() => onClick?.()}
-					className={className}
-					aria-label={ariaLabel}
-					title={title}
-				>
-					{children}
-				</NavLink>
-			);
-		}
-		if (navId === "flagged") {
-			return (
-				<NavLink
-					to="/mail/flagged"
-					search={{ q: undefined }}
-					onClick={() => onClick?.()}
-					className={className}
-					aria-label={ariaLabel}
-					title={title}
-				>
-					{children}
-				</NavLink>
-			);
-		}
+		if (navId === "outbox")
+			return <NavLink {...link} to="/mail/outbox" search={{ q: undefined }} />;
+		if (navId === "flagged")
+			return <NavLink {...link} to="/mail/flagged" search={{ q: undefined }} />;
 		const labelId = labelIdOfNavId(navId);
-		if (labelId) {
+		if (labelId)
 			return (
 				<NavLink
+					{...link}
 					to="/mail/label/$labelId"
 					params={{ labelId }}
 					search={{ q: undefined }}
-					onClick={() => onClick?.()}
-					className={className}
-					aria-label={ariaLabel}
-					title={title}
-				>
-					{children}
-				</NavLink>
+				/>
 			);
-		}
 		return (
 			<NavLink
+				{...link}
 				to="/mail/$mailboxId"
 				params={{ mailboxId: navId }}
-				// Drop any stale search query when switching mailbox; the list route
-				// is above the open conversation, so it leaves nothing behind.
 				search={{ q: undefined }}
-				onClick={() => {
-					invalidateMailboxThreads(navId);
-					onClick?.();
-				}}
-				className={className}
-				aria-label={ariaLabel}
-				title={title}
-			>
-				{children}
-			</NavLink>
+			/>
 		);
 	};
 
-	const handleSelectNav = () => {
+	const handleSelectNav = (navId: string) => {
 		// Navigation is handled by the router <Link>; this runs the
 		// post-selection side effects.
 		//
@@ -323,17 +289,46 @@ export function MailSidebarAdapter({
 		// entry is an unambiguous "show me this", so it clears here regardless.
 		// It is a user action, not a mirror, so it cannot race in-flight typing.
 		onSearchChange("");
+		onCloseSearch();
+		const account = navAccounts.find(({ mailboxes }) =>
+			mailboxes.some(({ id }) => id === navId),
+		);
+		if (!account) return;
+		writeLastAccount(account.id);
+		invalidateMailboxThreads(navId);
 	};
 
+	return {
+		accounts: navAccounts,
+		labels: navLabels,
+		inboxUnseen,
+		selectedNavId,
+		onSelectNav: handleSelectNav,
+		linkComponent,
+	};
+}
+
+interface MailSidebarAdapterProps {
+	accounts: RemitImapAccountResponse[];
+}
+
+/** The folders under Mail in the desktop sidebar. */
+export function MailSidebarAdapter({ accounts }: MailSidebarAdapterProps) {
+	return <NavSidebar {...useMailNav(accounts)} />;
+}
+
+/** The folders in the drawer a phone's bar pulls up. */
+export function MailDrawerAdapter({
+	accounts,
+	footer,
+}: MailSidebarAdapterProps & { footer: ReactNode }) {
+	const nav = useMailNav(accounts, useLeavePanel());
+	const lastAccountId = readLastAccount();
 	return (
-		<NavSidebar
-			accounts={navAccounts}
-			labels={navLabels}
-			inboxUnseen={inboxUnseen}
-			selectedNavId={selectedNavId}
-			onSelectNav={handleSelectNav}
-			linkComponent={linkComponent}
-			variant={variant}
+		<PhoneDrawer
+			{...nav}
+			defaultAccountId={nav.accounts.find(({ id }) => id === lastAccountId)?.id}
+			footer={footer}
 		/>
 	);
 }

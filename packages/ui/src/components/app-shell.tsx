@@ -38,10 +38,10 @@ export interface AppSwitcherProps {
 	onNavigate: (id: AppId) => void;
 }
 
-export const APP_ICONS: Record<
-	AppId,
-	ComponentType<SVGProps<SVGSVGElement>>
-> = { mail: Mail, calendar: CalendarDays };
+const APP_ICONS: Record<AppId, ComponentType<SVGProps<SVGSVGElement>>> = {
+	mail: Mail,
+	calendar: CalendarDays,
+};
 
 const NAME = "sidebar";
 
@@ -63,20 +63,26 @@ export interface AppShellProps {
 	sidebar?: ReactNode;
 	/** Desktop only: search first, then the app's own actions. */
 	topBar?: ReactNode;
-	/** Where one pane fills the screen: Fabric's `TabBar`, which floats. */
+	/** Where one pane fills the screen: the `PhoneBar` or `TabBar`, which floats. */
 	tabBar?: ReactNode;
 	children: ReactNode;
 }
 
 /**
  * What stays put around the page, on Fabric's wash: on desktop a sidebar as tall
- * as the window with the top bar beside it, elsewhere the tab bar over the room
- * the page leaves it. The page keeps its place in the tree, so a resize never
+ * as the window with the top bar beside it, elsewhere the tab bar over the foot
+ * of the page. A list under it ends in `--app-tab-bar` of padding, so its last row
+ * clears the bar. The page keeps its place in the tree, so a resize never
  * remounts it.
  */
 export function AppShell({ sidebar, topBar, tabBar, children }: AppShellProps) {
 	return (
-		<div className="wash safe-area-frame flex h-full overflow-hidden font-sans text-foreground">
+		<div
+			className="wash desktop:safe-area-frame relative flex h-full overflow-hidden font-sans text-foreground"
+			style={
+				tabBar ? ({ "--app-tab-bar": "7rem" } as CSSProperties) : undefined
+			}
+		>
 			{sidebar}
 			<div className="flex min-w-0 flex-1 flex-col">
 				{/* It grows when the search field's chips wrap. */}
@@ -85,9 +91,7 @@ export function AppShell({ sidebar, topBar, tabBar, children }: AppShellProps) {
 						{topBar}
 					</header>
 				)}
-				<div className={cn("min-h-0 flex-1", tabBar && "pb-20")}>
-					{children}
-				</div>
+				<div className="min-h-0 flex-1">{children}</div>
 				{tabBar}
 			</div>
 		</div>

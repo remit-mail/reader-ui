@@ -12,7 +12,7 @@
  *
  * The same build carries what needs a real finger: a story's play function
  * dispatches events straight at an element, so it cannot tell that a list is
- * painted behind the surface it opened from.
+ * painted behind the surface it opened from, or where a press puts the caret.
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -22,7 +22,13 @@ import type { AddressInfo } from "node:net";
 import { extname, join, relative, resolve, sep } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { type Browser, chromium } from "playwright";
+import {
+	type Browser,
+	chromium,
+	devices,
+	type Locator,
+	type Page,
+} from "playwright";
 
 const workbench = fileURLToPath(new URL("..", import.meta.url));
 const output = join(workbench, "storybook-static");
@@ -114,6 +120,109 @@ const storiesToLoad = async (): Promise<readonly string[]> => {
 	assert.ok(first, "the built index holds no stories");
 	assert.ok(calendar, "the built index holds no calendar route stories");
 	return [first.id, calendar.id];
+};
+
+/**
+ * A finger, through the browser's own input: Base UI follows touch events. They
+ * carry their own clock, so a slow machine doesn't turn a flick into a slow
+ * drag. `rest` lifts the finger only after it has stopped, so the distance alone
+ * decides.
+ */
+const drag = async (
+	page: Page,
+	from: { x: number; y: number },
+	dy: number,
+	{ moves = 10, rest = false } = {},
+): Promise<void> => {
+	const cdp = await page.context().newCDPSession(page);
+	let timestamp = Date.now() / 1000;
+	const send = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+		cdp.send("Input.dispatchTouchEvent", {
+			type,
+			touchPoints: y === undefined ? [] : [{ x: from.x, y }],
+			timestamp,
+		});
+	await send("touchStart", from.y);
+	for (let move = 1; move <= moves; move++) {
+		timestamp += 0.008;
+		await send("touchMove", from.y + (dy * move) / moves);
+	}
+	if (rest) timestamp += 0.15;
+	await send("touchEnd");
+	await cdp.detach();
+};
+
+const centre = async (page: Page, role: "button" | "heading", name: string) => {
+	const box = await page.getByRole(role, { name, exact: true }).boundingBox();
+	assert.ok(box, `no ${role} ${name} on the page`);
+	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+interface Point {
+	x: number;
+	y: number;
+}
+
+type Path = (part: number) => Point;
+
+const line =
+	(from: Point, to: Point): Path =>
+	(part) => ({
+		x: from.x + (to.x - from.x) * part,
+		y: from.y + (to.y - from.y) * part,
+	});
+
+/** A right thumb scrolling back up: it starts sideways and ends downwards. */
+const arc =
+	(from: Point, [first, last]: readonly [number, number]): Path =>
+	(part) => {
+		const [turn, start] = [first + (last - first) * part, first].map(
+			(degrees) => (degrees * Math.PI) / 180,
+		);
+		return {
+			x: from.x + 330 * (Math.cos(turn) - Math.cos(start)),
+			y: from.y + 330 * (Math.sin(turn) - Math.sin(start)),
+		};
+	};
+
+/** Drags a real finger over the page and answers how to let go of it. */
+const fingerOn = async (page: Page) => {
+	const finger = await page.context().newCDPSession(page);
+	const touch = (type: "touchStart" | "touchMove" | "touchEnd", at?: Point) =>
+		finger.send("Input.dispatchTouchEvent", {
+			type,
+			touchPoints: at ? [at] : [],
+		});
+	return async (path: Path, pressFor = 0) => {
+		await touch("touchStart", path(0));
+		await page.waitForTimeout(pressFor);
+		for (let step = 1; step <= 20; step++) {
+			await touch("touchMove", path(step / 20));
+			await page.waitForTimeout(16);
+		}
+		// Held still, so that it is no flick.
+		await page.waitForTimeout(100);
+		return () => touch("touchEnd");
+	};
+};
+
+const phone = {
+	viewport: { width: 390, height: 844 },
+	hasTouch: true,
+	isMobile: true,
+};
+
+const expectInView = async (row: Locator, inView: boolean): Promise<void> => {
+	const seen = await row.evaluate(
+		(element) =>
+			new Promise<boolean>((settle) =>
+				new IntersectionObserver(([entry], observer) => {
+					observer.disconnect();
+					settle(entry?.isIntersecting === true);
+				}).observe(element),
+			),
+	);
+	assert.equal(seen, inView);
 };
 
 describe("the Storybook build published under a path prefix", () => {
@@ -227,43 +336,223 @@ describe("the Storybook build published under a path prefix", () => {
 		await context.close();
 	});
 
-	it("swipes from mail to mail with a finger on the mail itself", async () => {
+	/**
+	 * Android's Back reaches a page as a close request for its newest watcher, and
+	 * so does Escape on a desktop. No key handler sees the key here, so only that
+	 * request can close anything.
+	 */
+	const back = async (page: Page) => {
+		await page.evaluate(() =>
+			window.addEventListener(
+				"keydown",
+				(event) => event.stopImmediatePropagation(),
+				{ capture: true, once: true },
+			),
+		);
+		await page.keyboard.press("Escape");
+	};
+
+	const openOnPhone = async (
+		id: string,
+		viewport = { width: 390, height: 844 },
+	) => {
 		const context = await browser.newContext({
-			viewport: { width: 390, height: 844 },
-			hasTouch: true,
-			isMobile: true,
+			...devices["Pixel 7"],
+			viewport,
 		});
+		const page = await context.newPage();
+		await page.goto(
+			`${origin}${prefix}/iframe.html?id=${id}&viewMode=story&globals=viewport:mobile`,
+		);
+		return page;
+	};
+
+	it("pulls the drawer up from the phone bar, and closes it again", async () => {
+		const page = await openOnPhone("layout-phone-bar--drawer-open");
+		const drawer = page.getByRole("dialog", { name: "Folders" });
+		const gone = () => drawer.waitFor({ state: "detached" });
+		await drawer.waitFor();
+		await page.getByRole("button", { name: "Close", exact: true }).tap();
+		await gone();
+
+		// A quick thumb sends few touch moves, far apart.
+		for (const button of ["Folders", "Calendar", "Search", "New message"]) {
+			await drag(page, await centre(page, "button", button), -120, {
+				moves: 2,
+			});
+			await drawer.waitFor();
+			await page.waitForTimeout(400);
+			await drag(page, await centre(page, "heading", "Folders"), 250);
+			await gone();
+		}
+
+		const folders = await centre(page, "button", "Folders");
+		await drag(page, folders, -80, { rest: true });
+		await gone();
+
+		await page.getByRole("button", { name: "Folders", exact: true }).tap();
+		await drawer.waitFor();
+		const { height } = (await drawer.boundingBox()) ?? { height: 0 };
+		assert.ok(height > 0 && height <= 844 * 0.65 + 1, `${height}px tall`);
+
+		// A second tap on a row while the drawer slides out does nothing. The slide is
+		// slow here, so that the finger finds the row.
+		await page.waitForTimeout(400);
+		await page.addStyleTag({
+			content: "[role=dialog] { transition-duration: 2s !important }",
+		});
+		await page.evaluate(`window.taps = 0;
+			addEventListener("click", (event) => {
+				if (event.target.textContent === "Folder 2") window.taps++;
+			}, true)`);
+		for (const _ of ["first", "second"]) {
+			const row = await centre(page, "button", "Folder 2");
+			await page.touchscreen.tap(row.x, row.y);
+		}
+		assert.equal(await page.evaluate("taps"), 1);
+		await gone();
+
+		await page.getByRole("button", { name: "Folders", exact: true }).tap();
+		await drawer.waitFor();
+		await back(page);
+		await gone();
+		await page.context().close();
+	});
+
+	for (const viewport of [
+		{ width: 390, height: 844 },
+		{ width: 360, height: 800 },
+	])
+		it(`goes to a folder by touch at ${viewport.width}x${viewport.height}`, async () => {
+			const page = await openOnPhone(
+				"playground-shipped-mail-shell--phone-folders",
+				viewport,
+			);
+			const drawer = page.getByRole("dialog", { name: "Folders" });
+			const gone = () => drawer.waitFor({ state: "detached" });
+			const opened = async () => {
+				await drawer.waitFor();
+				await page.waitForFunction(
+					(sheet) =>
+						sheet && sheet.getBoundingClientRect().bottom <= innerHeight + 1,
+					await drawer.elementHandle(),
+				);
+			};
+			const pullDown = async () => {
+				await opened();
+				await drag(page, await centre(page, "heading", "Folders"), 250);
+				await gone();
+			};
+			const last = drawer.getByRole("button", { name: "Report a bug" });
+			const first = drawer.getByRole("link", { name: /^Unified inbox/ });
+
+			await last.waitFor();
+			await pullDown();
+			for (const button of ["Mail", "Calendar", "Search", "New message"]) {
+				await drag(page, await centre(page, "button", button), -120, {
+					moves: 2,
+				});
+				await pullDown();
+			}
+
+			await page.getByRole("button", { name: "Mail", exact: true }).tap();
+			await opened();
+			const list = await drawer.boundingBox();
+			assert.ok(list && list.height <= viewport.height * 0.65 + 1);
+			const low = { x: viewport.width / 2, y: viewport.height - 100 };
+			for (let swipe = 0; swipe < 10; swipe++) await drag(page, low, -350);
+			await expectInView(last, true);
+			await expectInView(first, false);
+			await pullDown();
+			await page.getByRole("button", { name: "Mail", exact: true }).tap();
+			await opened();
+			await expectInView(first, true);
+
+			const travel = drawer.getByRole("link", { name: "Travel" });
+			await travel.scrollIntoViewIfNeeded();
+			await travel.tap();
+			await gone();
+			const place = page.getByRole("heading", { level: 1, name: "Travel" });
+			await place.waitFor();
+
+			await page.getByRole("button", { name: "Mail", exact: true }).tap();
+			await opened();
+			await back(page);
+			await gone();
+			await place.waitFor();
+			await page.context().close();
+		});
+
+	it("closes a question on top of a panel by touch, and leaves the panel", async () => {
+		const page = await openOnPhone("overlays-side-panel--phone");
+		const question = page.getByRole("dialog", {
+			name: "Discard your changes?",
+		});
+		const discard = page.getByRole("button", { name: "Discard", exact: true });
+		const gone = () => question.waitFor({ state: "detached" });
+
+		await discard.tap();
+		await page.getByRole("button", { name: "Cancel" }).tap();
+		await gone();
+
+		await discard.tap();
+		await question.waitFor();
+		await page.waitForTimeout(400);
+		await drag(
+			page,
+			await centre(page, "heading", "Discard your changes?"),
+			150,
+		);
+		await gone();
+
+		await discard.tap();
+		await question.waitFor();
+		await back(page);
+		await gone();
+		await page.getByRole("dialog", { name: "Edit calendar" }).waitFor();
+		await page.context().close();
+	});
+
+	it("finds a typed city after a click or a tap on the time zone", async () => {
+		for (const press of ["click", "tap"] as const) {
+			const context = await browser.newContext({ hasTouch: press === "tap" });
+			const page = await context.newPage();
+			await page.goto(
+				`${origin}${prefix}/iframe.html?id=primitives-comboboxes--time-zone-chosen&viewMode=story`,
+			);
+			const zone = page.getByLabel("Time zone");
+			// After a tap the list opens a moment later, and typing waits for it.
+			const zones = page.getByRole("option");
+			const london = page.getByRole("option", { name: "Europe/London" });
+
+			await zone[press]();
+			await zones.first().waitFor();
+			await page.keyboard.type("lond");
+			await london.waitFor();
+			await page.keyboard.press("Tab");
+			await london.waitFor({ state: "hidden" });
+			assert.equal(await zone.inputValue(), "Europe/Amsterdam");
+
+			await zone[press]();
+			await zone[press]();
+			await zones.first().waitFor();
+			await page.keyboard.type("lond");
+			await london[press]();
+			await london.waitFor({ state: "hidden" });
+			assert.equal(await zone.inputValue(), "Europe/London");
+			await context.close();
+		}
+	});
+
+	it("swipes from mail to mail with a finger on the mail itself", async () => {
+		const context = await browser.newContext(phone);
 		const page = await context.newPage();
 		await page.goto(
 			`${origin}${prefix}/iframe.html?id=playground-shipped-mail-unified-inbox--phone-swipes-between-mails&viewMode=story`,
 		);
-		const finger = await context.newCDPSession(page);
-		const drag = async (
-			from: { x: number; y: number },
-			to: { x: number; y: number },
-		) => {
-			const at = (step: number) => ({
-				x: from.x + ((to.x - from.x) * step) / 20,
-				y: from.y + ((to.y - from.y) * step) / 20,
-			});
-			await finger.send("Input.dispatchTouchEvent", {
-				type: "touchStart",
-				touchPoints: [from],
-			});
-			for (let step = 1; step <= 20; step++) {
-				await finger.send("Input.dispatchTouchEvent", {
-					type: "touchMove",
-					touchPoints: [at(step)],
-				});
-				await page.waitForTimeout(16);
-			}
-			// Held still, so that it is no flick.
-			await page.waitForTimeout(100);
-			await finger.send("Input.dispatchTouchEvent", {
-				type: "touchEnd",
-				touchPoints: [],
-			});
-		};
+		const hold = await fingerOn(page);
+		const drag = async (from: Point, to: Point) =>
+			(await hold(line(from, to)))();
 		const left = (distance: number) =>
 			drag({ x: 340, y: 400 }, { x: 340 - distance, y: 400 });
 		const title = (issue: number) => `Issue ${issue}: notes from the field`;
@@ -313,4 +602,289 @@ describe("the Storybook build published under a path prefix", () => {
 		await page.getByText(title(4)).waitFor();
 		await context.close();
 	});
+
+	const openList = async (story: string, subject: string) => {
+		const context = await browser.newContext(phone);
+		const page = await context.newPage();
+		await page.goto(
+			`${origin}${prefix}/iframe.html?id=mail-row-swipes-in-a-list--${story}&viewMode=story`,
+		);
+		const hold = await fingerOn(page);
+		const row = page.locator("[data-list-row]", { hasText: subject });
+		const left = async () => {
+			const box = await row.boundingBox();
+			assert.ok(box, `${story} lost its row`);
+			return box.x;
+		};
+		// Answers how far the row was from its place when the finger let go.
+		const swipe = async (
+			by: number | readonly [number, number],
+			pressFor?: number,
+		) => {
+			await row.waitFor();
+			const box = await row.boundingBox();
+			assert.ok(box, `${story} lost its row`);
+			const from = { x: 195, y: box.y + box.height / 2 };
+			const path =
+				typeof by === "number"
+					? line(from, { x: from.x + by, y: from.y })
+					: arc(from, by);
+			const letGo = await hold(path, pressFor);
+			const moved = (await left()) - box.x;
+			await letGo();
+			return { moved, home: box.x };
+		};
+		/** A swipe that does nothing, once the row is back in its place. */
+		const swipeInVain = async (...how: Parameters<typeof swipe>) => {
+			const { moved, home } = await swipe(...how);
+			await page.waitForFunction(
+				([element, x]) => element?.getBoundingClientRect().x === x,
+				[await row.elementHandle(), home] as const,
+			);
+			return moved;
+		};
+		const undo = page.getByRole("button", { name: "Undo" });
+		return {
+			page,
+			row,
+			swipe,
+			swipeInVain,
+			undo,
+			close: () => context.close(),
+		};
+	};
+
+	it("swipes a row to Trash or Archive in every list, with a way back", async () => {
+		const subject = "Q3 planning";
+		for (const [story, archives] of [
+			["unified-inbox", true],
+			["folder", true],
+			["starred", false],
+			["label", false],
+			["search", false],
+		] as const) {
+			const { page, row, swipe, swipeInVain, undo, close } = await openList(
+				story,
+				subject,
+			);
+
+			assert.ok(
+				(await swipeInVain(-80)) < 0,
+				`${story} did not follow the finger`,
+			);
+			assert.equal(
+				(await swipeInVain(80)) > 0,
+				archives,
+				`${story}, to the right`,
+			);
+			assert.equal(await undo.count(), 0, `${story} took a short swipe`);
+
+			for (const [by, folder] of [
+				[-150, "Trash"],
+				[150, "Archive"],
+			] as const) {
+				if (folder === "Archive" && !archives) {
+					assert.equal(await swipeInVain(by), 0);
+					continue;
+				}
+				await swipe(by);
+				await page.getByText(`Moved to ${folder}`).waitFor();
+				await row.waitFor({ state: "detached" });
+				await undo.tap();
+				await row.waitFor();
+			}
+
+			await row.tap();
+			await page.getByRole("heading", { name: subject }).waitFor();
+			await close();
+		}
+	});
+
+	it("moves no row when a thumb scrolls in an arc", async () => {
+		const { page, row, swipeInVain, undo, close } = await openList(
+			"unified-inbox",
+			"Q3 planning",
+		);
+		for (const degrees of [
+			[235, 200],
+			[240, 205],
+		] as const) {
+			await swipeInVain(degrees);
+			assert.equal(await undo.count(), 0, `an arc from ${degrees[0]} degrees`);
+		}
+		await row.tap();
+		await page.getByRole("heading", { name: "Q3 planning" }).waitFor();
+		await close();
+	});
+
+	it("keeps a row in Trash in its place", async () => {
+		const { page, row, swipeInVain, undo, close } = await openList(
+			"trash",
+			"Last month in type systems",
+		);
+		assert.equal(await swipeInVain(-150), 0);
+		assert.equal(await swipeInVain(150), 0);
+		assert.equal(await undo.count(), 0);
+		assert.equal(await page.getByRole("dialog").count(), 0);
+		await row.waitFor();
+		await close();
+	});
+
+	it("ticks only the row a finger rests on, and swipes none after that", async () => {
+		for (const story of ["unified-inbox", "folder"])
+			for (const subject of ["Q3 planning", "Invoice #1042"]) {
+				const { page, row, swipeInVain, undo, close } = await openList(
+					story,
+					subject,
+				);
+				const ticked = page.locator('[aria-description="Deselect message"]');
+
+				assert.equal(await swipeInVain(0, 700), 0);
+				assert.deepEqual(
+					await ticked.evaluateAll((rows) =>
+						rows.map((one) => one.getAttribute("data-message-id")),
+					),
+					[await row.getAttribute("data-message-id")],
+					`${story}, a long press on ${subject}`,
+				);
+				assert.equal(await swipeInVain(150), 0);
+				assert.equal(await undo.count(), 0);
+				await close();
+			}
+	});
+
+	it("ticks a row by a tap on its picture", async () => {
+		for (const story of ["unified-inbox", "folder"]) {
+			const { page, row, close } = await openList(story, "Q3 planning");
+			await row.getByRole("button", { name: "Select message" }).tap();
+			await row.getByRole("button", { name: "Deselect message" }).waitFor();
+			await page.getByRole("button", { name: "Cancel selection" }).waitFor();
+			await close();
+		}
+	});
+
+	it("does not swipe a row with the finger that ticked it", async () => {
+		const { page, swipeInVain, undo, close } = await openList(
+			"unified-inbox",
+			"Q3 planning",
+		);
+		assert.equal(await swipeInVain(-150, 700), 0);
+		await page.getByRole("button", { name: "Cancel selection" }).waitFor();
+		assert.equal(await undo.count(), 0);
+		await close();
+	});
+
+	for (const size of [
+		{ width: 390, height: 844 },
+		{ width: 360, height: 800 },
+	]) {
+		/** An email open on a phone, and what the app asked the server to do. */
+		const openEmail = async (
+			story = "swipes",
+			text = "Bring what you have",
+		) => {
+			const context = await browser.newContext({
+				...devices["Pixel 7"],
+				viewport: size,
+			});
+			const page = await context.newPage();
+			const asked: string[] = [];
+			page.on("request", (request) => {
+				const { pathname } = new URL(request.url());
+				if (request.method() === "POST" && pathname.includes("/messages/"))
+					asked.push(`${pathname} ${request.postDataJSON().messageIds}`);
+			});
+			await page.goto(
+				`${origin}${prefix}/iframe.html?id=mail-email-bar--${story}&viewMode=story&globals=viewport:mobile`,
+			);
+			await page.frameLocator("iframe").getByText(text).waitFor();
+			return { page, asked };
+		};
+
+		/** A quick swipe to the next email, and a tap on the bar right after it. */
+		const swipeThenTap = async (page: Page, action: string) => {
+			const spot = await centre(page, "button", action);
+			const mail = await page.locator("iframe").boundingBox();
+			assert.ok(mail);
+			const finger = await page.context().newCDPSession(page);
+			const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = 0) =>
+				finger.send("Input.dispatchTouchEvent", {
+					type,
+					touchPoints:
+						type === "touchEnd" ? [] : [{ x, y: mail.y + mail.height / 2 }],
+				});
+			await touch("touchStart", size.width - 60);
+			for (let move = 1; move <= 5; move++) {
+				await touch("touchMove", size.width - 60 - move * 40);
+				await page.waitForTimeout(12);
+			}
+			await touch("touchEnd");
+			await page.touchscreen.tap(spot.x, spot.y);
+		};
+
+		it(`acts on the next email with the first tap after a swipe, at ${size.width}px`, async () => {
+			const outcomes: Record<string, (page: Page) => Promise<void>> = {
+				Trash: (page) => page.getByText("Moved to Trash").waitFor(),
+				Archive: (page) => page.getByText("Moved to Archive").waitFor(),
+				Move: async (page) => {
+					const drawer = page.getByRole("dialog", { name: /^Move to folder/ });
+					await drawer.getByRole("button", { name: "Archive" }).tap();
+					await page.getByText("Moved to Archive").waitFor();
+				},
+				Reply: async (page) => {
+					const subject = page.getByPlaceholder("Subject");
+					await subject.waitFor();
+					await page.waitForFunction(
+						() =>
+							document.querySelector<HTMLInputElement>(
+								'input[placeholder="Subject"]',
+							)?.value === "Re: Your booklets are ready",
+					);
+				},
+			};
+			for (const [action, outcome] of Object.entries(outcomes)) {
+				const { page, asked } = await openEmail();
+				await swipeThenTap(page, action);
+				await outcome(page);
+				const expected = {
+					Trash: ["/api/messages/delete msg-booklet"],
+					Archive: ["/api/messages/move msg-booklet"],
+					Move: ["/api/messages/move msg-booklet"],
+					Reply: [],
+				}[action];
+				assert.deepEqual(asked, expected, action);
+				await page.context().close();
+			}
+		});
+
+		it(`archives with that first tap where the button said Archived, at ${size.width}px`, async () => {
+			const { page, asked } = await openEmail(
+				"swipes-from-the-archive",
+				"Hung by the door",
+			);
+			await swipeThenTap(page, "Archived");
+			await page.getByText("Moved to Archive").waitFor();
+			assert.deepEqual(asked, ["/api/messages/move msg-ticket"]);
+			await page.context().close();
+		});
+
+		it(`pulls the email's drawer up, and Back closes only that, at ${size.width}px`, async () => {
+			const { page, asked } = await openEmail();
+			const drawer = page.getByRole("dialog", {
+				name: "Email from Seed library",
+			});
+			for (const button of ["Trash", "Archive", "Move", "More", "Reply"]) {
+				await drag(page, await centre(page, "button", button), -120, {
+					moves: 2,
+				});
+				await drawer.waitFor();
+				await page.waitForTimeout(400);
+				await back(page);
+				await drawer.waitFor({ state: "detached" });
+			}
+			await page.getByRole("heading", { name: "Seed swap" }).waitFor();
+			assert.deepEqual(asked, []);
+			await page.context().close();
+		});
+	}
 });

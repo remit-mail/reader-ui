@@ -136,7 +136,8 @@ export function locationIsOnList(pathname: string, listPath: string): boolean {
 /**
  * Whether the address names something the list has open below it — a thread, a
  * message, the compose surface. A list on its own, and its bare reading pane,
- * do not.
+ * do not. Nor does an outbox message: once it is sent or deleted its address shows
+ * the list, which must keep the bar.
  *
  * Answers what an open thread used to be asked of the query. Anything sharing
  * the single pane with the conversation reads it from here rather than keeping a
@@ -145,6 +146,7 @@ export function locationIsOnList(pathname: string, listPath: string): boolean {
 export function locationOpensDetail(pathname: string): boolean {
 	const segments = pathname.split(/[?#]/)[0].split("/").filter(Boolean);
 	if (segments[0] !== "mail") return false;
+	if (segments[1] === "outbox" && segments[2] === "draft") return false;
 	const listSegments = segments[1] === "label" ? 3 : 2;
 	return segments.length > listSegments;
 }

@@ -112,7 +112,7 @@ export const PhoneSheet: Story = {
 	render: () => (
 		<div className="relative h-dvh p-4">
 			<p>The page behind the sheet.</p>
-			<Sheet title="Filter" onClose={() => {}}>
+			<Sheet title="Filter" open onClose={() => {}}>
 				<p className="px-2 text-sm">Unread only</p>
 			</Sheet>
 		</div>

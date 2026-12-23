@@ -341,7 +341,7 @@ export function ComfortableRowLeading({
 				}}
 				className={cn(
 					// The hit area is 44px, for a finger.
-					"absolute inset-0 flex size-8 items-center justify-center rounded-full border transition-opacity before:absolute before:-inset-1.5",
+					"absolute inset-0 flex size-8 items-center justify-center rounded-full border transition-opacity before:absolute before:-inset-1.5 desktop:before:hidden",
 					checked
 						? "bg-primary border-primary text-primary-foreground opacity-100"
 						: alwaysVisible
