@@ -66,8 +66,16 @@ it("Undo returns each trashed message to its original folder", async () => {
 	assert.deepEqual(
 		http.to("/messages/move").map((call) => call.body),
 		[
-			{ messageIds: ["m1"], destinationMailboxId: "inbox" },
-			{ messageIds: ["m2"], destinationMailboxId: "archive" },
+			{
+				messageIds: ["m1"],
+				destinationMailboxId: "inbox",
+				expectedMailboxId: "trash",
+			},
+			{
+				messageIds: ["m2"],
+				destinationMailboxId: "archive",
+				expectedMailboxId: "trash",
+			},
 		],
 	);
 });
@@ -307,7 +315,10 @@ it("a run that ends late does not take the undo of a newer run", async () => {
 	assert.ok(older.kind === "ran");
 	verbs.offer(
 		"Selection updated",
-		{ kind: "move", targets: [{ id: "m1", originalMailboxId: "inbox" }] },
+		{
+			kind: "move",
+			targets: [{ id: "m1", originalMailboxId: "inbox", mailboxId: "archive" }],
+		},
 		"inbox",
 		older.mailAction,
 	);
@@ -356,7 +367,7 @@ it("an undo in several requests counts every refusal in one warning", async () =
 	await dom?.waitFor(() => undoButtons().length === 1);
 	dom?.click(undoButtons()[0]);
 	await dom?.waitFor(() => !dom?.text().includes("Undoing"));
-	assert.match(dom?.text() ?? "", /Couldn't move 2 of 200 messages/);
+	assert.match(dom?.text() ?? "", /Couldn't put back 2 of 200 messages/);
 });
 
 it("a move the server partly refused says so and offers no undo", async () => {
@@ -373,7 +384,7 @@ it("a move the server partly refused says so and offers no undo", async () => {
 	assert.match(dom?.text() ?? "", /Couldn't move 1 of 2 messages/);
 });
 
-it("a partly refused undo goes on with the other folders and offers no retry", async () => {
+it("an undo names the folder its mail has to be in, and goes on past mail a second tab moved", async () => {
 	const verbs = mountVerbs((call) =>
 		call.body?.destinationMailboxId === "inbox"
 			? { successCount: 1, failureCount: 1 }
@@ -390,11 +401,28 @@ it("a partly refused undo goes on with the other folders and offers no retry", a
 	await dom?.waitFor(() => undoButtons().length === 1);
 	dom?.click(undoButtons()[0]);
 	await dom?.waitFor(() => !dom?.text().includes("Undoing"));
-	assert.deepEqual(moves()?.slice(1), [
-		[["m1", "m2"], "inbox"],
-		[["m3"], "sent"],
-	]);
-	assert.match(dom?.text() ?? "", /Couldn't move 1 of 2 messages/);
+	assert.deepEqual(
+		http
+			?.to("/messages/move")
+			.slice(1)
+			.map((call) => call.body),
+		[
+			{
+				messageIds: ["m1", "m2"],
+				destinationMailboxId: "inbox",
+				expectedMailboxId: "archive",
+			},
+			{
+				messageIds: ["m3"],
+				destinationMailboxId: "sent",
+				expectedMailboxId: "archive",
+			},
+		],
+	);
+	assert.match(
+		dom?.text() ?? "",
+		/Couldn't put back 1 of 2 messages.*moved or deleted after that/,
+	);
 	assert.doesNotMatch(dom?.text() ?? "", /Try again/);
 });
 
@@ -418,5 +446,15 @@ it("a banner closed on desktop does not come back as the phone's line", async ()
 	dom?.click(dom.byLabel("Dismiss information"));
 	act(() => setViewport({ ...DEFAULT_VIEWPORT, width: 390 }));
 	await dom?.flush();
+	assert.equal(undoButtons().length, 0);
+});
+
+it("a delete to a Trash the app doesn't know offers no undo", async () => {
+	http = mockFetch(() => ({ successCount: 2, failureCount: 0 }));
+	dom = createDomHarness();
+	dom.renderApp(createElement(Delete));
+	dom.click(dom.byText("button", "Delete"));
+	await dom.waitFor(() => http?.to("/messages/delete").length === 1);
+	await dom.flush();
 	assert.equal(undoButtons().length, 0);
 });

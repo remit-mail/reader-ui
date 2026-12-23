@@ -24,6 +24,7 @@ import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
 	type Browser,
+	type BrowserContextOptions,
 	chromium,
 	devices,
 	type Locator,
@@ -235,7 +236,8 @@ describe("the Storybook build published under a path prefix", () => {
 		await buildStorybook();
 		server = await servePrefixed();
 		origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-		browser = await chromium.launch();
+		// Android calls a touch a scroll after 8px, and desktop Chromium after 15px.
+		browser = await chromium.launch({ args: ["--touch-slop-distance=8"] });
 	});
 
 	after(async () => {
@@ -604,8 +606,12 @@ describe("the Storybook build published under a path prefix", () => {
 		await context.close();
 	});
 
-	const openList = async (story: string, subject: string) => {
-		const context = await browser.newContext(phone);
+	const openList = async (
+		story: string,
+		subject: string,
+		device: BrowserContextOptions = phone,
+	) => {
+		const context = await browser.newContext(device);
 		const page = await context.newPage();
 		await page.goto(
 			`${origin}${prefix}/iframe.html?id=mail-row-swipes-in-a-list--${story}&viewMode=story`,
@@ -699,6 +705,54 @@ describe("the Storybook build published under a path prefix", () => {
 			await page.getByRole("heading", { name: subject }).waitFor();
 			await close();
 		}
+	});
+
+	it("scrolls the list when a scroll starts a little sideways", async () => {
+		const { page, row, swipe, undo, close } = await openList(
+			"unified-inbox",
+			"Your order has shipped",
+			{ ...phone, viewport: { width: 390, height: 500 } },
+		);
+		const top = async () => (await row.boundingBox())?.y ?? Number.NaN;
+		await row.waitFor();
+		for (const dy of [-200, 200]) {
+			const before = await top();
+			await swipe(
+				(from) => (part) =>
+					part < 0.2
+						? { x: from.x + 30 * part, y: from.y }
+						: { x: from.x + 6, y: from.y + (dy * (part - 0.2)) / 0.8 },
+			);
+			const scrolled = (await top()) - before;
+			assert.ok(scrolled / dy > 0.5, `${dy}px scrolled ${scrolled}px`);
+		}
+		assert.equal(await undo.count(), 0);
+		await row.tap();
+		await page
+			.getByRole("heading", { name: "Your order has shipped" })
+			.waitFor();
+		await close();
+	});
+
+	it("moves no row with a mouse in a narrow window, and still clicks it", async () => {
+		const { page, row, undo, close } = await openList(
+			"unified-inbox",
+			"Q3 planning",
+			{ viewport: { width: 700, height: 844 } },
+		);
+		await row.waitFor();
+		const box = await row.boundingBox();
+		assert.ok(box, "the list lost its row");
+		const y = box.y + box.height / 2;
+		await page.mouse.move(350, y);
+		await page.mouse.down();
+		await page.mouse.move(200, y, { steps: 10 });
+		assert.equal((await row.boundingBox())?.x, box.x);
+		await page.mouse.up();
+		// Let go on the same row, it is a click, as in a wide window.
+		await page.getByRole("heading", { name: "Q3 planning" }).waitFor();
+		assert.equal(await undo.count(), 0);
+		await close();
 	});
 
 	it("moves no row when a thumb scrolls in an arc", async () => {

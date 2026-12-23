@@ -17,7 +17,10 @@ import {
 	unifiedThreadOperationsListAllThreadsQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
+import type { ThreadRowData } from "@remit/ui";
 import { createElement } from "react";
+import { MailContext, type MailContextValue } from "../lib/mail-context";
+import { sidebarOptions } from "../lib/sidebar";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import {
 	makeAccount,
@@ -28,6 +31,7 @@ import { type HttpMock, httpError, mockFetch } from "../test-support/http";
 import { useDeleteMessages } from "./useDeleteMessages";
 import { useToggleReadFor } from "./useMarkAsRead";
 import { useMoveMessages } from "./useMoveMessages";
+import { useRowSwipes } from "./useRowSwipes";
 import { useToggleStar } from "./useToggleStar";
 
 const INBOX = "mbx-inbox";
@@ -240,6 +244,59 @@ describe("swiping a message to Trash", () => {
 			permanent: false,
 			expectedMailboxId: INBOX,
 		});
+	});
+});
+
+describe("swiping a message to Archive", () => {
+	it("names the folder, so the server leaves a message alone that has left it", async () => {
+		http.restore();
+		http = mockFetch(() => ({ successCount: 0, failureCount: 1 }));
+		const mail = {
+			accounts: [
+				makeAccount({
+					accountId: "acc-1",
+					folderAppointments: [
+						{ role: "Archive", source: "Appointed", mailboxId: ARCHIVE },
+					],
+				}),
+			],
+		} as unknown as MailContextValue;
+		let swipesFor: ReturnType<typeof useRowSwipes> | undefined;
+		const Probe = () => {
+			swipesFor = useRowSwipes({
+				reach: "folder",
+				onDeleteMessages: () => {},
+				onMoveMessages: useMoveMessages({ mailboxId: INBOX }).moveMessages,
+			});
+			return null;
+		};
+		harness = createDomHarness();
+		harness.queryClient.setQueryData(
+			configOperationsGetConfigQueryKey(),
+			makeConfig(mail.accounts),
+		);
+		harness.queryClient.setQueryData(sidebarOptions().queryKey, {
+			labels: [],
+			folders: [],
+		});
+		harness.renderApp(
+			createElement(
+				MailContext.Provider,
+				{ value: mail },
+				createElement(Probe),
+			),
+		);
+
+		const row = { id: "msg-1", accountId: "acc-1", mailboxId: INBOX };
+		swipesFor?.(row as ThreadRowData).onArchive?.();
+		await dom().flush();
+
+		assert.deepEqual(http.to("/messages/move")[0]?.body, {
+			messageIds: ["msg-1"],
+			destinationMailboxId: ARCHIVE,
+			expectedMailboxId: INBOX,
+		});
+		assert.match(dom().text(), /Remit left it where it is now/);
 	});
 });
 
