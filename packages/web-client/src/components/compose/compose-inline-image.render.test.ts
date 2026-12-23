@@ -120,6 +120,8 @@ interface Server {
 	linkGeneration: number;
 	expireBefore: number;
 	contentStatus: number;
+	goneAfterRead?: Promise<Response>;
+	goneAnswer?: Promise<Response>;
 }
 
 let server: Server;
@@ -233,7 +235,9 @@ const answer = (call: HttpCall): unknown => {
 		call.method === "GET" &&
 		call.path.endsWith(`/outbox/${OUTBOX_MESSAGE_ID}`)
 	) {
+		if (server.goneAnswer) return server.goneAnswer;
 		server.linkGeneration += 1;
+		server.goneAnswer = server.goneAfterRead;
 	}
 	if (call.method === "PATCH") {
 		if (typeof call.body?.htmlBody === "string") {
@@ -250,11 +254,13 @@ const answer = (call: HttpCall): unknown => {
 };
 
 let objectUrls = 0;
+let closed = 0;
 
 const mount = async (): Promise<DomHarness> => {
 	if (!http) {
 		server = freshServer();
 		objectUrls = 0;
+		closed = 0;
 		mock.method(URL, "createObjectURL", () => {
 			objectUrls += 1;
 			return `blob:object-${objectUrls}`;
@@ -277,7 +283,9 @@ const mount = async (): Promise<DomHarness> => {
 					sourceMessage,
 					outboxMessageId: OUTBOX_MESSAGE_ID,
 					onDraftCreated: () => {},
-					onClose: () => {},
+					onClose: () => {
+						closed += 1;
+					},
 				}),
 			),
 		}),
@@ -425,6 +433,37 @@ describe("a file pasted or dropped into the composer (#1307)", () => {
 			2,
 			"the expired link was not read, then renewed",
 		);
+	});
+
+	it("keeps the text when the draft is gone by the time a link is renewed", async () => {
+		await pasteAndStore(await mount());
+		harness?.close();
+		server.expireBefore = server.linkGeneration + 2;
+		let answerGone = (): void => {};
+		server.goneAfterRead = new Promise((resolve) => {
+			answerGone = () =>
+				resolve(
+					new Response(
+						JSON.stringify({ statusCode: 404, message: "Not found" }),
+						{ status: 404, headers: { "content-type": "application/json" } },
+					),
+				);
+		});
+
+		const reopened = await mount();
+		await reopened.wait(100);
+		const subject = reopened.query<HTMLInputElement>("[data-subject-field]");
+		assert.ok(subject);
+		reopened.type(subject, "Typed before the link");
+		answerGone();
+		await reopened.waitFor(
+			() => reopened.query("[data-testid=compose-draft-gone]") !== null,
+			"the notice that the draft is gone",
+		);
+
+		assert.equal(subject.value, "Typed before the link");
+		assert.match(bodyOf(reopened).textContent ?? "", /Here it is/);
+		assert.equal(closed, 0);
 	});
 
 	it("says the session ended when the picture is refused for authentication", async () => {
