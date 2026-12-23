@@ -184,44 +184,6 @@ export function CalendarPage({
 		setChanges([...others, { ...waiting, event }]);
 	};
 
-	const lines = [
-		ended && (
-			<div className="flex w-full items-center gap-2 text-sm">
-				<TriangleAlert
-					aria-hidden="true"
-					className="size-4 shrink-0 text-warning"
-				/>
-				<span className="min-w-0 flex-1 wrap-anywhere desktop:flex-none">
-					Google ended the sign-in for {ALICE}.
-				</span>
-				<Button
-					variant="secondary"
-					className={TOUCH}
-					onClick={() => setEnded(false)}
-				>
-					Sign in again
-				</Button>
-			</div>
-		),
-		asking.length > 0 && (
-			<Button
-				variant="ghost"
-				className="-mx-2.5 h-11 w-[calc(100%+1.25rem)] justify-start desktop:h-8 desktop:w-auto"
-				onClick={() =>
-					setOpen(
-						asking.length === 1 && asking[0]
-							? { eventId: asking[0].event.id }
-							: "changes",
-					)
-				}
-			>
-				<TriangleAlert className="text-warning" />
-				{answers(asking.length)}
-				<ChevronRight className="ml-auto desktop:ml-0" />
-			</Button>
-		),
-	].filter(Boolean);
-
 	return (
 		<div className="h-dvh">
 			<AppShell
@@ -324,10 +286,43 @@ export function CalendarPage({
 							/>
 						)}
 					</CalendarView>
-					{lines.length > 0 && (
+					{(ended || asking.length > 0) && (
 						<div className="shrink-0 border-t border-border px-3 py-1">
-							{lines[0]}
-							{lines[1]}
+							{ended && (
+								<div className="flex w-full items-center gap-2 text-sm">
+									<TriangleAlert
+										aria-hidden="true"
+										className="size-4 shrink-0 text-warning"
+									/>
+									<span className="min-w-0 flex-1 wrap-anywhere desktop:flex-none">
+										Google ended the sign-in for {ALICE}.
+									</span>
+									<Button
+										variant="secondary"
+										className={TOUCH}
+										onClick={() => setEnded(false)}
+									>
+										Sign in again
+									</Button>
+								</div>
+							)}
+							{asking.length > 0 && (
+								<Button
+									variant="ghost"
+									className="-mx-2.5 h-11 w-[calc(100%+1.25rem)] justify-start desktop:h-8 desktop:w-auto"
+									onClick={() =>
+										setOpen(
+											asking.length === 1 && asking[0]
+												? { eventId: asking[0].event.id }
+												: "changes",
+										)
+									}
+								>
+									<TriangleAlert className="text-warning" />
+									{answers(asking.length)}
+									<ChevronRight className="ml-auto desktop:ml-0" />
+								</Button>
+							)}
 						</div>
 					)}
 				</div>

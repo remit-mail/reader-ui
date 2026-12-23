@@ -21,6 +21,14 @@ const ANSWERS: { rsvp: RsvpState; label: string }[] = [
 	{ rsvp: "declined", label: "Decline" },
 ];
 
+/** The two others come. */
+const GUESTS: Record<RsvpState, string> = {
+	noReply: "3 guests · 2 coming · 1 no reply",
+	accepted: "3 guests · 3 coming",
+	tentative: "3 guests · 2 coming · 1 maybe",
+	declined: "3 guests · 2 coming · 1 not coming",
+};
+
 export interface InvitationProps {
 	answer?: RsvpState;
 	/**
@@ -97,7 +105,10 @@ export function Invitation({
 							{PICNIC.location}
 						</p>
 					</div>
-					{answer === "noReply" && <CalendarClashStrip clashes={[]} />}
+					<CalendarClashStrip clashes={[]} />
+					<p className="text-xs uppercase tracking-wider text-faint">
+						{GUESTS[answer]}
+					</p>
 					{state === "not at Google" && (
 						<Notice
 							title="Google doesn't have this invitation"
@@ -160,6 +171,14 @@ export function Invitation({
 											Change
 										</Button>
 									</div>
+									{answer === "declined" && (
+										<Button
+											variant="secondary"
+											className={`${TOUCH} justify-self-start`}
+										>
+											Offer other times
+										</Button>
+									)}
 									{state === "sending" && (
 										<p className="flex items-center gap-2 text-muted-foreground">
 											<Clock aria-hidden="true" className="size-4" />

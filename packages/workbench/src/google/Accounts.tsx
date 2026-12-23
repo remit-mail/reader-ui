@@ -96,7 +96,8 @@ const CONNECTOR = {
 /**
  * The switches are the app's `AccountServiceToggles` with plainer words and a
  * button under Calendar. Both go into that part, so Microsoft gets them too.
- * Turning a service off removes nothing, so it asks nothing.
+ * Turning a service off removes nothing, so it asks nothing. The last one asks
+ * about removing the account, as the app does now.
  */
 export function Accounts({
 	mail,
@@ -112,6 +113,15 @@ export function Accounts({
 	const [on, setOn] = useState(first);
 	const [sorter, setSorter] = useState(firstAnswer);
 	const ended = signIn === "ended";
+	const turn = (service: Service, turnedOn: boolean) => {
+		// Google's page opens, and the switch moves when the person is back.
+		if (turnedOn && !shared.includes(service)) return;
+		const next = turnedOn
+			? [...on, service]
+			: on.filter((id) => id !== service);
+		if (next.length === 0) return setAsks("remove");
+		setOn(next);
+	};
 	return (
 		<SettingsShell at="accounts">
 			<div className="space-y-2">
@@ -164,13 +174,7 @@ export function Accounts({
 								label={service.id}
 								says={serviceSays(service, { on, shared })}
 								on={on.includes(service.id)}
-								onChange={(turnedOn) =>
-									setOn((now) =>
-										turnedOn
-											? [...now, service.id]
-											: now.filter((id) => id !== service.id),
-									)
-								}
+								onChange={(turnedOn) => turn(service.id, turnedOn)}
 							>
 								{service.id === "Calendar" && <ChooseCalendars />}
 							</SwitchRow>
@@ -237,9 +241,11 @@ export function Accounts({
 				<p className="text-sm font-medium wrap-anywhere">{ALICE}</p>
 				<ul className="list-outside list-disc space-y-1 pl-5 text-sm text-muted-foreground">
 					<li>
-						{mail === "none"
-							? "Its calendars go from Remit."
-							: "Its mail and calendars go from Remit."}
+						{signIn === "none"
+							? "Its mail goes from Remit."
+							: mail === "none"
+								? "Its calendars go from Remit."
+								: "Its mail and calendars go from Remit."}
 					</li>
 					<li>Nothing changes at Google.</li>
 					{openChanges > 0 && (
@@ -248,18 +254,20 @@ export function Accounts({
 						</li>
 					)}
 				</ul>
-				<p className="text-sm text-muted-foreground">
-					Google keeps Remit on{" "}
-					<a
-						href="https://myaccount.google.com/connections"
-						target="_blank"
-						rel="noreferrer"
-						className="text-primary underline underline-offset-4"
-					>
-						its list of apps
-					</a>
-					. You can take it off there.
-				</p>
+				{signIn !== "none" && (
+					<p className="text-sm text-muted-foreground">
+						Google keeps Remit on{" "}
+						<a
+							href="https://myaccount.google.com/connections"
+							target="_blank"
+							rel="noreferrer"
+							className="text-primary underline underline-offset-4"
+						>
+							its list of apps
+						</a>
+						. You can take it off there.
+					</p>
+				)}
 			</ConfirmPrompt>
 			<ConfirmPrompt
 				isOpen={asks === "sorter"}
