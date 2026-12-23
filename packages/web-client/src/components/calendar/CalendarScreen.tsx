@@ -1,8 +1,5 @@
 import type { RemitImapCalendarSchedulingSend } from "@remit/api-http-client/types.gen.ts";
 import {
-	CalendarCancellationsSent,
-	type CalendarFailure,
-	CalendarFailureBlock,
 	CalendarInvitationsNotSent,
 	type CalendarSlotPick,
 	CalendarView,
@@ -27,6 +24,7 @@ import {
 	useCallback,
 	useEffect,
 	useMemo,
+	useRef,
 	useState,
 } from "react";
 import {
@@ -37,6 +35,7 @@ import {
 	useCalendarTaskWrites,
 	useSendsFollowUp,
 } from "../../hooks/calendar";
+import { holdsTyped } from "../../hooks/calendar/draft-session";
 import { useDraftSession } from "../../hooks/calendar/useDraftSession";
 import { useCalendarData } from "../../hooks/useCalendarData";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
@@ -56,6 +55,7 @@ import {
 	useCalendarAddress,
 	useCalendarNavigation,
 	useEditingEvent,
+	useHoldDraft,
 	useIsWritingEvent,
 	useOpenCalendarEvent,
 	useOpenCalendarTask,
@@ -63,6 +63,7 @@ import {
 	useSetOpenPanel,
 } from "../../routing";
 import { usePageAction } from "../layout/page-action";
+import { useErrorBanners } from "../ui/error-banner-context";
 import {
 	AddCalendarButton,
 	AddCalendarLine,
@@ -72,6 +73,7 @@ import { CalendarLoadFailed } from "./CalendarLoadFailed";
 import { CalendarNavPane } from "./CalendarNavPane";
 import { CalendarQuickCreate } from "./CalendarQuickCreate";
 import { CalendarSessionContext } from "./CalendarSession";
+import { DiscardDraftPrompt } from "./DiscardDraftPrompt";
 import { useEventMoves } from "./EventMoves";
 import { PendingSuggestions } from "./PendingSuggestions";
 
@@ -130,7 +132,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	const listed = view === "agenda";
 	const freeTime = useAgendaFreeTime(date, storedEvents, listed);
 	const { updateTask } = useCalendarTaskWrites();
-	const [taskFailure, setTaskFailure] = useState<CalendarFailure | undefined>();
+	const { errors, pushError } = useErrorBanners();
 	const toggleTask = useCallback(
 		function toggle(calendarTaskId: string) {
 			const task = storedTasks.find(
@@ -138,20 +140,22 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			);
 			if (!task)
 				throw new Error(`task ${calendarTaskId} is drawn but was not read`);
-			setTaskFailure(undefined);
 			void updateTask(task, { completed: !task.completed }).then((outcome) => {
 				if (outcome.kind === "written") return;
-				const text = `Couldn't save "${task.summary}": ${outcome.message}`;
-				setTaskFailure({
-					text,
-					reportHref: calendarEventReportHref(
-						`Couldn't save a task: ${outcome.message}`,
-					),
-					onRetry: () => toggle(calendarTaskId),
+				const why = outcome.conflict
+					? "it changed while you were looking at it."
+					: outcome.message;
+				pushError({
+					title: "Couldn't save this task",
+					detail: `${task.summary}: ${why}`,
+					reportDetail: why,
+					target: calendarTaskId,
+					onRetry: outcome.conflict ? retry : () => toggle(calendarTaskId),
+					retryLabel: outcome.conflict ? "Reload the week" : undefined,
 				});
 			});
 		},
-		[storedTasks, updateTask],
+		[storedTasks, updateTask, pushError, retry],
 	);
 	const [sends, setSends] = useState<RemitImapCalendarSchedulingSend[]>([]);
 	const trackSends = useCallback(
@@ -159,9 +163,6 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		[],
 	);
 	const followUp = useSendsFollowUp(sends);
-	const cancelled = sends
-		.filter((send) => send.method === "Cancel")
-		.map((send) => send.email);
 	const moves = useEventMoves(
 		storedEvents,
 		calendars,
@@ -231,6 +232,13 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		closeToView,
 		closeNav,
 	});
+	const titleRef = useRef<HTMLInputElement>(null);
+	const focusTitle = useCallback(() => titleRef.current?.focus(), []);
+	const holdsDraft = holdsTyped(session);
+	const { waiting, proceed, stay } = useHoldDraft(holdsDraft, isPhone);
+	useEffect(() => {
+		if (waiting && session.mode === "idle") proceed();
+	}, [waiting, proceed, session.mode]);
 	useHoldUpdates(isWriting || session.mode !== "idle");
 	const moreOptions = useCallback(
 		(focusedLabel: string) => {
@@ -297,8 +305,13 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	}, [shown, date, openedEvent, closeToView, setOrigin, dispatch]);
 	usePageAction(
 		useMemo(
-			() => ({ label: "New event", icon: Plus, onClick: newEvent }),
-			[newEvent],
+			() => ({
+				label: "New event",
+				icon: Plus,
+				onClick: holdsDraft ? focusTitle : newEvent,
+				onReselect: holdsDraft ? focusTitle : undefined,
+			}),
+			[holdsDraft, focusTitle, newEvent],
 		),
 	);
 	const weekNumber =
@@ -307,6 +320,38 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			: undefined;
 
 	const list = useCalendars();
+	const missedGuests = followUp.missed.map((send) => send.email);
+	// One notice at a time, and the app's banner goes first. The one that can't be
+	// closed comes last, so it holds nothing back.
+	const notice =
+		errors.length > 0 ? null : moves.banner ? (
+			moves.banner
+		) : followUp.missed.length > 0 ? (
+			<div className="p-2">
+				<CalendarInvitationsNotSent
+					missed={missedGuests}
+					onRetry={() => void followUp.retry()}
+					reportHref={calendarEventReportHref(
+						`Invitations not sent to ${missedGuests.join(", ")}`,
+					)}
+					onDismiss={() =>
+						setSends((current) =>
+							current.filter((send) => !followUp.missed.includes(send)),
+						)
+					}
+				/>
+			</div>
+		) : followUp.checkError !== null ? (
+			<div className="p-2">
+				<CalendarLoadFailed
+					title={`Couldn't check whether the messages to ${followUp.unchecked.join(", ")} went out`}
+					error={followUp.checkError}
+					onRetry={followUp.recheck}
+					compact
+				/>
+			</div>
+		) : null;
+
 	const readError = error ?? freeTime.error;
 	const body =
 		list.error !== null && !list.isListed ? (
@@ -416,42 +461,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 								data-calendar-body=""
 								className="flex min-h-0 min-w-0 flex-1 flex-col"
 							>
-								{moves.banner}
-								{cancelled.length > 0 && (
-									<div className="p-2">
-										<CalendarCancellationsSent
-											guests={cancelled}
-											onDismiss={() => setSends([])}
-										/>
-									</div>
-								)}
-								{taskFailure && (
-									<div className="p-2">
-										<CalendarFailureBlock failure={taskFailure} />
-									</div>
-								)}
-								{followUp.checkError !== null && (
-									<div className="p-2">
-										<CalendarLoadFailed
-											title={`Couldn't check whether the messages to ${followUp.unchecked.join(", ")} went out`}
-											error={followUp.checkError}
-											onRetry={followUp.recheck}
-											compact
-										/>
-									</div>
-								)}
-								{followUp.missed.length > 0 && (
-									<div className="p-2">
-										<CalendarInvitationsNotSent
-											missed={followUp.missed}
-											onRetry={() => void followUp.retry()}
-											reportHref={calendarEventReportHref(
-												`Invitations not sent to ${followUp.missed.join(", ")}`,
-											)}
-											onDismiss={() => setSends([])}
-										/>
-									</div>
-								)}
+								{notice}
 								{isPhone && <AddCalendarLine />}
 								{body}
 							</div>
@@ -464,6 +474,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 							dispatch={dispatch}
 							onMoreOptions={moreOptions}
 							onSaved={focusSaved}
+							titleRef={titleRef}
 							touch={isPhone}
 						/>
 					)}
@@ -482,6 +493,11 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				</div>
 			</CalendarView>
 			{moves.prompt}
+			<DiscardDraftPrompt
+				isOpen={waiting}
+				onDiscard={() => dispatch({ type: "cancel" })}
+				onKeep={stay}
+			/>
 			<SidePanel
 				open={navOpen}
 				onClose={closeNav}

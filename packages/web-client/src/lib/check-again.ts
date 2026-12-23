@@ -1,14 +1,8 @@
 import type {
-	RemitImapMessageSpamVerdict,
 	RemitImapRescanFailureCode,
 	RemitImapRescanResult,
 } from "@remit/api-http-client/types.gen.ts";
-import type {
-	CheckAgainFailure,
-	CheckAgainSummary,
-	ThreadRowSpam,
-} from "@remit/ui";
-import { flaggedVerdict } from "./spam";
+import { CHECK_AGAIN_FAILURE_SENTENCES } from "@remit/ui";
 
 /** The most message ids one rescan call accepts. */
 export const RESCAN_BATCH_SIZE = 10;
@@ -19,8 +13,6 @@ export interface CheckAgainTarget {
 	mailboxId: string;
 	threadId: string | undefined;
 	subject: string;
-	/** The row's spam mark before the check, to say what changed. */
-	before: ThreadRowSpam | undefined;
 }
 
 export interface RescanBatch {
@@ -53,59 +45,49 @@ export const rescanBatches = (
 	return batches;
 };
 
-export const EMPTY_SUMMARY: CheckAgainSummary = {
-	nowSpam: 0,
-	nowSuspected: 0,
-	noLongerSuspected: 0,
-	moved: 0,
-};
-
-/** Adds one checked message to the run's summary of what changed. */
-export const tallyOutcome = (
-	summary: CheckAgainSummary,
-	before: ThreadRowSpam | undefined,
-	after: RemitImapMessageSpamVerdict,
-): CheckAgainSummary => {
-	const now = flaggedVerdict(after)?.action;
-	const was = before ? (before.suspected ? "Warn" : "Junk") : undefined;
-	if (now === was) return summary;
-	if (now === "Junk") return { ...summary, nowSpam: summary.nowSpam + 1 };
-	if (now === "Warn")
-		return { ...summary, nowSuspected: summary.nowSuspected + 1 };
-	return { ...summary, noLongerSuspected: summary.noLongerSuspected + 1 };
-};
-
-export interface BatchOutcome {
-	summary: CheckAgainSummary;
-	failures: CheckAgainFailure[];
+export interface CheckAgainFailure {
+	target: CheckAgainTarget;
+	code: RemitImapRescanFailureCode;
+	retryable: boolean;
 }
 
-/** Folds one rescan answer into the run: what changed, and what failed why. */
-export const applyRescanResult = (
-	outcome: BatchOutcome,
+/** The messages one rescan answer left unchecked, and why. */
+export const failuresOf = (
 	batch: RescanBatch,
 	result: RemitImapRescanResult,
-): BatchOutcome => {
-	const byId = new Map(batch.targets.map((t) => [t.messageId, t]));
-	const summary = result.successful.reduce(
-		(sum, success) =>
-			tallyOutcome(
-				{ ...sum, moved: sum.moved + Number(success.moved) },
-				byId.get(success.messageId)?.before,
-				success.verdict,
-			),
-		outcome.summary,
-	);
-	const failures = [
-		...outcome.failures,
-		...result.failed.map((failure) => ({
-			messageId: failure.messageId,
-			subject: byId.get(failure.messageId)?.subject ?? "(No subject)",
-			code: failure.code,
-			retryable: failure.retryable,
-		})),
-	];
-	return { summary, failures };
+): CheckAgainFailure[] =>
+	batch.targets.flatMap((target) => {
+		const failure = result.failed.find(
+			({ messageId }) => messageId === target.messageId,
+		);
+		return failure
+			? [{ target, code: failure.code, retryable: failure.retryable }]
+			: [];
+	});
+
+/** One banner for a whole run, with each cause said once. */
+export const checkAgainFailureBanner = (
+	failures: readonly CheckAgainFailure[],
+	total: number,
+) => {
+	const subjects = new Map<RemitImapRescanFailureCode, string[]>();
+	for (const { target, code } of failures)
+		subjects.set(code, [...(subjects.get(code) ?? []), target.subject]);
+	return {
+		title:
+			total === 1
+				? "Couldn't check this message again"
+				: `Couldn't check ${failures.length} of ${total} messages again`,
+		detail: [...subjects]
+			.map(
+				([code, named]) =>
+					`${named.join(", ")}: ${CHECK_AGAIN_FAILURE_SENTENCES[code]}`,
+			)
+			.join(" "),
+		reportDetail: [...subjects.keys()]
+			.map((code) => CHECK_AGAIN_FAILURE_SENTENCES[code])
+			.join(" "),
+	};
 };
 
 /** A refusal of the whole call, read as the same refusal for every id in it. */

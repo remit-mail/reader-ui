@@ -101,7 +101,7 @@ export function MailViewChrome({
 	};
 
 	return (
-		<FilterPanelProvider hasSheet={!searching}>
+		<FilterPanelProvider filter={searching ? undefined : filterConfig}>
 			<MailListHeader
 				title={title}
 				unreadCount={unreadCount}

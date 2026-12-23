@@ -41,9 +41,9 @@ const leavesOut = (reach: ListReach, trash: Folder | undefined): boolean =>
 	(reach === "search" && trash?.fullPath.toLowerCase() === "[gmail]/trash");
 
 /**
- * What a swipe may do to a row: only what Undo brings back and what takes the
- * row out of the list. So Trash only where the delete moves the mail there without
- * a question. Drafts are not mail to file.
+ * What a swipe may do to a row: only what takes it out of the list, and never
+ * what erases mail for good. So Trash only where the delete moves the mail there
+ * without a question. Drafts are not mail to file.
  */
 export const rowSwipeVerdict = ({
 	row,

@@ -8,9 +8,6 @@ import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.
 import {
 	ACCOUNT_SERVICE_ROWS,
 	AccountHealthCard,
-	Alert,
-	AlertAction,
-	AlertDescription,
 	Badge,
 	Button,
 	ConfirmPrompt,
@@ -20,7 +17,7 @@ import {
 	Skeleton,
 	WizardOverlay,
 } from "@remit/ui";
-import { CircleCheck, Plus, Trash, X } from "@remit/ui/icons";
+import { Plus, Trash } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -233,8 +230,6 @@ function AccountsSettings() {
 	const [deletingAccountId, setDeletingAccountId] = useState<string | null>(
 		null,
 	);
-	/** Success message shown after a successful OAuth callback */
-	const [successMessage, setSuccessMessage] = useState<string | null>(null);
 	/** Error message shown when the OAuth flow returned an error */
 	const [oauthErrorMessage, setOauthErrorMessage] = useState<string | null>(
 		null,
@@ -422,27 +417,6 @@ function AccountsSettings() {
 			description="Every account keeps syncing — muted ones just stay out of unified views."
 			help={accountsHelp}
 		>
-			{successMessage && (
-				<Alert
-					data-testid="oauth-success-banner"
-					role="status"
-					className="*:[svg]:text-success"
-				>
-					<CircleCheck aria-hidden="true" />
-					<AlertDescription>{successMessage}</AlertDescription>
-					<AlertAction>
-						<Button
-							size="icon-sm"
-							variant="ghost"
-							aria-label="Dismiss"
-							onClick={() => setSuccessMessage(null)}
-						>
-							<X />
-						</Button>
-					</AlertAction>
-				</Alert>
-			)}
-
 			{oauthErrorMessage && (
 				<FailureAlert
 					data-testid="oauth-error-banner"
@@ -584,9 +558,6 @@ function AccountsSettings() {
 						skipWelcome
 						microsoftReturn={microsoftReturn}
 						onComplete={() => {
-							if (microsoftReturn?.kind === "connected") {
-								setSuccessMessage("Account connected successfully.");
-							}
 							setShowAddWizard(false);
 							setMicrosoftReturn(undefined);
 							queryClient.invalidateQueries({

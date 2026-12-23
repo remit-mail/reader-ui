@@ -70,7 +70,7 @@ export interface MailHandlerOptions {
 	subscribe?: "reads" | "refused" | "invalid" | "holds";
 	/** How long the address of a calendar takes to read, in milliseconds. */
 	subscribeTakes?: number;
-	/** Deleted and moved mail stays gone from its folder, and an undo shows. */
+	/** Deleted and moved mail stays gone from its folder. */
 	remembersMoves?: boolean;
 }
 

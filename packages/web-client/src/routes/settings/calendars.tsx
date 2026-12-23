@@ -41,7 +41,7 @@ const calendarsHelp = (
 		</p>
 		<p>
 			Subscribing works the other way round: paste another calendar's iCal
-			address and its events show here, read-only, refreshed on a schedule.
+			address and its events show here, read-only.
 		</p>
 	</div>
 );

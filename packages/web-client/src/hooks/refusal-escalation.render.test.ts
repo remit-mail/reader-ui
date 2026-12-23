@@ -36,6 +36,7 @@ const ARCHIVE = "mbx-archive";
 let harness: DomHarness | undefined;
 let http: HttpMock | undefined;
 let deleteMessages: ((messageIds: string[]) => void) | undefined;
+let deleteFrom: ((mailboxIds: string[]) => void) | undefined;
 let moveMessages:
 	| ((messageIds: string[], destinationMailboxId: string) => void)
 	| undefined;
@@ -102,6 +103,14 @@ const Probe = () => {
 	deleteMessages = (ids) =>
 		deletion.deleteMessages(
 			ids.map((id) => ({ id, mailboxId: INBOX, accountId: ACCOUNT })),
+		);
+	deleteFrom = (mailboxIds) =>
+		deletion.deleteMessages(
+			mailboxIds.map((mailboxId) => ({
+				id: `in-${mailboxId}`,
+				mailboxId,
+				accountId: ACCOUNT,
+			})),
 		);
 	const move = useMoveMessages({ mailboxId: INBOX });
 	moveMessages = (ids, destinationMailboxId) =>
@@ -221,6 +230,66 @@ describe("a move refused for an unsettled placement", () => {
 
 		assert.equal(getCurrentFatalError(), null);
 		assert.match(harness?.text() ?? "", /Couldn.t (delete|move)/);
+	});
+});
+
+describe("trying again after a failure", () => {
+	it("never erases mail nobody agreed to erase", async () => {
+		await mount(responder("/messages/delete", broken));
+		await act(async () => {
+			deleteMessages?.(["msg-1"]);
+		});
+		await settle();
+		harness?.click(harness.byText("button", "Try again"));
+		await settle();
+		assert.deepEqual(http?.to("/messages/delete")[1]?.body, {
+			messageIds: ["msg-1"],
+			permanent: false,
+			expectedMailboxId: INBOX,
+		});
+	});
+
+	it("offers every folder of a failed delete again", async () => {
+		await mount(responder("/messages/delete", broken));
+		await act(async () => {
+			deleteFrom?.([INBOX, ARCHIVE]);
+		});
+		await settle();
+		harness?.click(harness.byText("button", "Try again"));
+		await settle();
+		assert.deepEqual(
+			http
+				?.to("/messages/delete")
+				.slice(1)
+				.map(({ body }) => (body as { messageIds: string[] }).messageIds),
+			[[`in-${INBOX}`], [`in-${ARCHIVE}`]],
+		);
+		assert.match(harness?.text() ?? "", /1 more after this one/);
+	});
+
+	it("moves only what is still in the folder it came from", async () => {
+		await mount(responder("/messages/move", broken));
+		await act(async () => {
+			moveMessages?.(["msg-1"], ARCHIVE);
+		});
+		await settle();
+		harness?.click(harness.byText("button", "Try again"));
+		await settle();
+		assert.deepEqual(http?.to("/messages/move")[1]?.body, {
+			messageIds: ["msg-1"],
+			destinationMailboxId: ARCHIVE,
+			expectedMailboxId: INBOX,
+		});
+	});
+
+	it("keeps a failed move of the same mail to each folder", async () => {
+		await mount(responder("/messages/move", broken));
+		await act(async () => {
+			moveMessages?.(["msg-1"], TRASH);
+			moveMessages?.(["msg-1"], ARCHIVE);
+		});
+		await settle();
+		assert.match(harness?.text() ?? "", /1 more after this one/);
 	});
 });
 

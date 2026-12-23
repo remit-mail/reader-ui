@@ -19,6 +19,7 @@ import {
 	useSetOpenPanel,
 } from "../../routing";
 import { CalendarSubscribeForm } from "../settings/CalendarSubscribeForm";
+import { useErrorBanners } from "../ui/error-banner-context";
 
 function useAddCalendar() {
 	const { t } = useTranslation("common", { useSuspense: false });
@@ -128,7 +129,12 @@ export function AddCalendarPanel({
 	};
 	useBackClosesPanel(isOpen && !isDesktop, close);
 
-	const outcome = isBusyElsewhere && !isOpen ? undefined : attempt?.status;
+	// One notice at a time, and the app's banner goes first.
+	const { errors } = useErrorBanners();
+	const waits =
+		!isOpen &&
+		(isBusyElsewhere || (attempt?.status === "error" && errors.length > 0));
+	const outcome = waits ? undefined : attempt?.status;
 	const tell = useEffectEvent(() => {
 		if (outcome === "error" && !asked) setOpenPanel("add-calendar");
 		if (outcome !== "success" || !attempt?.data) return;

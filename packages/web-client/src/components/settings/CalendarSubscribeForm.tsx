@@ -174,8 +174,7 @@ export function CalendarSubscribeForm({
 				{t(
 					"subscribeCalendar.intro",
 					"Paste the secret address of a Google calendar, or the iCal address of any other one. It shows here read-only.",
-				)}{" "}
-				{t("subscribeCalendar.refreshes", "It refreshes on its own.")}
+				)}
 			</p>
 			<GoogleSteps />
 			<Field>

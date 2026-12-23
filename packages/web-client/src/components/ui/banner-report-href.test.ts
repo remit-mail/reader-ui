@@ -63,13 +63,9 @@ describe("bannerReportHref — no failure banner is a dead end", () => {
 		assert.equal(href, undefined);
 	});
 
-	it("offers none on a warning or a statement of fact", () => {
+	it("offers none on a warning", () => {
 		assert.equal(
 			bannerReportHref({ severity: "warning", title: "Draft saved locally" }),
-			undefined,
-		);
-		assert.equal(
-			bannerReportHref({ severity: "info", title: "Sync finished" }),
 			undefined,
 		);
 	});
