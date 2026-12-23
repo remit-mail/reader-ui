@@ -1,6 +1,6 @@
 import { clockAt } from "@remit/test-dom/clock";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	calendarStoryData,
@@ -37,6 +37,16 @@ const expectDayView = async () => {
 	await expect(
 		await page().findByRole("button", { name: /^Roadmap review,/ }),
 	).toBeVisible();
+};
+
+/** The card finds its block through the calendar view, and throws outside it. */
+const openNewEvent = async () => {
+	await userEvent.click(
+		await page().findByRole("button", { name: "New event" }),
+	);
+	const card = await page().findByRole("dialog", { name: "New event" });
+	await waitFor(() => expect(card).toBeVisible());
+	return card;
 };
 
 export const Idle: Story = {
@@ -207,5 +217,34 @@ export const PhoneDay: Story = {
 		await expect(
 			page().getByRole("button", { name: "New event" }),
 		).toBeVisible();
+	},
+};
+
+export const NewEvent: Story = {
+	name: "New event",
+	play: async () => {
+		await openNewEvent();
+	},
+};
+
+/** The sheet lies over the tab bar, which would otherwise cover its Save. */
+export const PhoneNewEvent: Story = {
+	name: "Phone new event",
+	args: { url: dayUrl },
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	play: async () => {
+		const sheet = await openNewEvent();
+		const bar = page()
+			.getByRole("navigation", { name: "Sections" })
+			.getBoundingClientRect();
+		await expect(bar.height).toBeGreaterThan(0);
+		await waitFor(() =>
+			expect(sheet).toContainElement(
+				document.elementFromPoint(
+					bar.x + bar.width / 2,
+					bar.y + bar.height / 2,
+				) as HTMLElement,
+			),
+		);
 	},
 };
