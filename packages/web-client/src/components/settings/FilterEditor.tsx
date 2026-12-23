@@ -270,7 +270,7 @@ export function FilterEditor({
 
 function SavingState() {
 	return (
-		<Empty>
+		<Empty className="flex-none">
 			<EmptyHeader>
 				<EmptyMedia variant="icon">
 					<LoaderCircle className="animate-spin" />
@@ -293,7 +293,7 @@ function ReapplyOffer({
 	onClose: () => void;
 }) {
 	return (
-		<Empty>
+		<Empty className="flex-none">
 			<EmptyHeader>
 				<EmptyMedia variant="icon">
 					<CircleCheck className="text-success" />
@@ -305,10 +305,18 @@ function ReapplyOffer({
 				</EmptyDescription>
 			</EmptyHeader>
 			<EmptyContent className="flex-row justify-center">
-				<Button onClick={onReapply} disabled={blocked}>
+				<Button
+					className="min-h-11 desktop:min-h-8"
+					onClick={onReapply}
+					disabled={blocked}
+				>
 					Move existing mail
 				</Button>
-				<Button variant="ghost" onClick={onClose}>
+				<Button
+					variant="ghost"
+					className="min-h-11 desktop:min-h-8"
+					onClick={onClose}
+				>
 					Not now
 				</Button>
 			</EmptyContent>
@@ -332,7 +340,7 @@ function ReapplyProgress({
 }) {
 	if (!isDone)
 		return (
-			<Empty>
+			<Empty className="flex-none">
 				<EmptyHeader>
 					<EmptyMedia variant="icon">
 						<LoaderCircle className="animate-spin" />
