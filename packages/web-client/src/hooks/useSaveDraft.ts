@@ -25,7 +25,7 @@ export interface DraftData {
 	references?: string[];
 }
 
-/** What the reader typed: kept across a session renewal or a reload. */
+/** What the reader typed: kept across a session renewal, nothing else. */
 export type UnsavedEdits = Pick<
 	DraftData,
 	| "toAddresses"
@@ -34,10 +34,7 @@ export type UnsavedEdits = Pick<
 	| "subject"
 	| "textBody"
 	| "htmlBody"
-> & {
-	/** Only on edits kept by `keepEditsForReload`. */
-	reloadedForQuote?: { accountId: string };
-};
+>;
 
 const UNSAVED = "remit:unsaved-draft:";
 const composerPath = () => `${location.pathname}${location.search}`;
@@ -46,26 +43,9 @@ const unsavedKey = (draft: string | undefined): string =>
 	`${UNSAVED}${draft ?? composerPath()}`;
 
 interface Kept {
-	/** `null` when the host or a failed session check names no partition. */
-	partitionKey: string | null;
+	partitionKey: string;
 	edits: UnsavedEdits;
 }
-
-const editsOf = ({
-	toAddresses,
-	ccAddresses,
-	bccAddresses,
-	subject,
-	textBody,
-	htmlBody,
-}: DraftData): UnsavedEdits => ({
-	toAddresses,
-	ccAddresses,
-	bccAddresses,
-	subject,
-	textBody,
-	htmlBody,
-});
 
 /**
  * Kept in this tab, under this composer path, from the moment a save is issued
@@ -75,7 +55,7 @@ const editsOf = ({
  */
 const keepUnsavedEdits = (
 	key: string,
-	partitionKey: string | null,
+	partitionKey: string,
 	edits: UnsavedEdits,
 ): (() => void) | undefined => {
 	const store = sessionStore();
@@ -90,42 +70,19 @@ const keepUnsavedEdits = (
 export const hasUnsavedEdits = (draft: string | undefined): boolean =>
 	!!sessionStore()?.getItem(unsavedKey(draft));
 
-/**
- * Keeps a composer that lacks the original it quotes through one reload of this
- * tab, also when it has no To address and so no draft on the server. False when
- * the browser has nowhere to keep it.
- */
-export const keepEditsForReload = (
-	partitionKey: string | null,
-	draft: string | undefined,
-	data: DraftData,
-): boolean =>
-	keepUnsavedEdits(unsavedKey(draft), partitionKey, {
-		...editsOf(data),
-		reloadedForQuote: { accountId: data.accountId },
-	}) !== undefined;
-
-/**
- * This draft's kept edits under the verified partition; another identity's are
- * discarded. Edits kept for a reload are given once, because no save clears
- * them, and also when no partition was known: the reload can be what brings the
- * session check back.
- */
+/** This draft's kept edits under the verified partition; another identity's are discarded. */
 export const takeUnsavedEdits = (
 	partitionKey: string | null | undefined,
 	draft: string | undefined,
 ): UnsavedEdits | undefined => {
-	if (partitionKey === undefined) return;
+	if (!partitionKey) return;
 	const store = sessionStore();
 	const key = unsavedKey(draft);
 	const raw = store?.getItem(key);
 	if (!raw) return undefined;
 	const kept: Kept = JSON.parse(raw);
-	if (kept.partitionKey === null || kept.partitionKey === partitionKey) {
-		if (kept.edits.reloadedForQuote) store?.removeItem(key);
-		return kept.edits;
-	}
-	if (partitionKey) store?.removeItem(key);
+	if (kept.partitionKey === partitionKey) return kept.edits;
+	store?.removeItem(key);
 	return undefined;
 };
 
@@ -237,11 +194,23 @@ export const useSaveDraft = ({
 	const stash = useCallback(
 		(data: DraftData) => {
 			if (!partitionKey) return;
-			return keepUnsavedEdits(
-				unsavedKey(targetIdRef.current),
-				partitionKey,
-				editsOf(data),
-			);
+			const key = unsavedKey(targetIdRef.current);
+			const {
+				toAddresses,
+				ccAddresses,
+				bccAddresses,
+				subject,
+				textBody,
+				htmlBody,
+			} = data;
+			return keepUnsavedEdits(key, partitionKey, {
+				toAddresses,
+				ccAddresses,
+				bccAddresses,
+				subject,
+				textBody,
+				htmlBody,
+			});
 		},
 		[partitionKey],
 	);

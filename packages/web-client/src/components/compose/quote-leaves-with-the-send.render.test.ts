@@ -25,7 +25,6 @@ import {
 	RouterContextProvider,
 } from "@tanstack/react-router";
 import { createElement, useState } from "react";
-import { keepEditsForReload } from "../../hooks/useSaveDraft";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { ComposeForm } from "./ComposeForm";
@@ -51,7 +50,7 @@ const sourceMessage = {
 		from: [{ normalizedEmail: "dana@example.com", displayName: "Dana" }],
 		replyTo: [],
 		to: [{ normalizedEmail: "me@example.com" }],
-		cc: [{ normalizedEmail: "sam@example.com" }],
+		cc: [],
 	},
 	references: [],
 	bodyParts: [
@@ -85,14 +84,10 @@ afterEach(() => {
 	harness = undefined;
 	http?.restore();
 	http = undefined;
-	window.sessionStorage.clear();
 });
 
-const Opened = ({
-	mode,
-	openDraftId,
-}: Pick<MountOptions, "mode" | "openDraftId">) => {
-	const [draftId, setDraftId] = useState(openDraftId);
+const Opened = ({ mode }: { mode: ComposeMode }) => {
+	const [draftId, setDraftId] = useState<string | undefined>(undefined);
 
 	return createElement(ComposeForm, {
 		mode,
@@ -105,10 +100,6 @@ const Opened = ({
 };
 
 (globalThis as { self?: typeof globalThis }).self ??= globalThis;
-Object.defineProperty(globalThis, "sessionStorage", {
-	configurable: true,
-	value: window.sessionStorage,
-});
 
 const rootRoute = createRootRoute();
 const mailboxRoute = createRoute({
@@ -127,7 +118,6 @@ interface MountOptions {
 	mode: ComposeMode;
 	/** Hold the quoted body's fetch open, so Send is pressed without it. */
 	gateBody?: boolean;
-	openDraftId?: string;
 }
 
 const mount = async (
@@ -160,7 +150,7 @@ const mount = async (
 			children: createElement(
 				ComposeProvider,
 				null,
-				createElement(Opened, options),
+				createElement(Opened, { mode: options.mode }),
 			),
 		}),
 	);
@@ -191,27 +181,6 @@ const written = (): Record<string, unknown> => {
 	)?.body;
 	if (!body) throw new Error("nothing was written for the send");
 	return body;
-};
-
-const lastWritten = (): Record<string, unknown> => {
-	const body = (http?.calls ?? [])
-		.filter(
-			(call) =>
-				(call.method === "POST" && call.path.endsWith("/outbox")) ||
-				call.method === "PATCH",
-		)
-		.at(-1)?.body;
-	if (!body) throw new Error("nothing was written for the send");
-	return body;
-};
-
-const dispatches = (): number =>
-	(http?.calls ?? []).filter((call) => call.path.endsWith("/send")).length;
-
-const pressSend = async (): Promise<void> => {
-	harness?.click(sendButton());
-	await harness?.flush();
-	await harness?.wait(100);
 };
 
 describe("the message a reply and a forward leave with (#845.5)", () => {
@@ -262,61 +231,5 @@ describe("the message a reply and a forward leave with (#845.5)", () => {
 		releaseBody();
 		await harness?.flush();
 		await harness?.wait(50);
-		// Nothing was sent, so its autosave would land in a later test.
-		if (harness) harness.click(harness.byLabel("Discard"));
-	});
-
-	/** What the composer keeps when the writer reloads to get a missing quote. */
-	const reloaded = (draftId: string | undefined, to: string[]) =>
-		keepEditsForReload(null, draftId, {
-			accountId: ACCOUNT_ID,
-			toAddresses: to,
-			subject: "My own subject",
-			textBody: "12:30 works.",
-			htmlBody: '<div lang="en"><p>12:30 works.</p></div>',
-		});
-
-	const times = (text: unknown, part: string): number =>
-		String(text).split(part).length - 1;
-
-	it("adds the quote to a saved draft that was reloaded without it", async () => {
-		reloaded("ob-845", ["dana@example.com"]);
-		await mount({ mode: "reply", openDraftId: "ob-845" });
-
-		await pressSend();
-		assert.equal(dispatches(), 1, "the reply was not sent");
-		const body = lastWritten();
-		assert.equal(body.subject, "My own subject");
-		assert.equal(times(body.textBody, "12:30 works."), 1);
-		assert.equal(times(body.textBody, "> I can do 12:30."), 1);
-		assert.equal(times(body.htmlBody, "<blockquote"), 1);
-	});
-
-	it("leaves out who was taken out of a reply to all before the reload", async () => {
-		reloaded(undefined, ["eve@example.com"]);
-		await mount({ mode: "reply-all" });
-
-		await pressSend();
-		const body = lastWritten();
-		assert.deepEqual(body.toAddresses, ["eve@example.com"]);
-		assert.equal(body.ccAddresses, undefined);
-	});
-
-	it("gives a forward without a recipient its text back once", async () => {
-		reloaded(undefined, []);
-		await mount({ mode: "forward" });
-
-		const subject = harness?.query<HTMLInputElement>(
-			"input[data-subject-field]",
-		);
-		assert.equal(subject?.value, "My own subject");
-		assert.equal(window.sessionStorage.length, 0);
-
-		addRecipient("bob@example.com");
-		await pressSend();
-		const body = lastWritten();
-		assert.equal(body.accountId, ACCOUNT_ID);
-		assert.equal(times(body.textBody, "12:30 works."), 1);
-		assert.equal(times(body.textBody, "Forwarded message"), 1);
 	});
 });

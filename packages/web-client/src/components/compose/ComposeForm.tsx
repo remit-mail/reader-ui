@@ -62,7 +62,6 @@ import { useInlineImages } from "../../hooks/useInlineImages";
 import { useMessageBodyContent } from "../../hooks/useMessageBodyContent";
 import {
 	hasUnsavedEdits,
-	keepEditsForReload,
 	takeUnsavedEdits,
 	useSaveDraft,
 } from "../../hooks/useSaveDraft";
@@ -210,9 +209,11 @@ const QUOTE_FAILED_MESSAGE =
 
 /**
  * The script that writes the quote did not load. The browser keeps that failure
- * until the page reloads, so asking for it again here would change nothing.
+ * until the page reloads, and a saved draft reopens without the quote, so only a
+ * new reply on a new page has it.
  */
-const QUOTE_NEEDS_RELOAD_MESSAGE = `${QUOTE_FAILED_MESSAGE} Reload the page to include it. What you wrote stays.`;
+const quoteNeedsReloadMessage = (mode: ComposeQuoteMode): string =>
+	`${QUOTE_FAILED_MESSAGE} To include it, copy your text, reload the page and start a new ${mode}.`;
 
 /**
  * A file needs a draft to hang from, and a draft is created against its To
@@ -412,27 +413,6 @@ export const ComposeForm = ({
 		ccFieldRef.current?.clearPending();
 		bccFieldRef.current?.clearPending();
 	}, []);
-	/** Takes what the fields hold but have not committed, in the same tick. */
-	const commitFields = useCallback((): {
-		recipients: Recipients;
-		unparsed: UnparsedField | undefined;
-	} => {
-		const to = fieldHandles.to.current?.commitPending();
-		const cc = fieldHandles.cc.current?.commitPending();
-		const bcc = fieldHandles.bcc.current?.commitPending();
-		return {
-			recipients: {
-				to: to?.addresses ?? toAddresses,
-				cc: cc?.addresses ?? ccAddresses,
-				bcc: bcc?.addresses ?? bccAddresses,
-			},
-			unparsed: firstUnparsed([
-				{ label: "To", text: to?.unparsed ?? "" },
-				{ label: "Cc", text: cc?.unparsed ?? "" },
-				{ label: "Bcc", text: bcc?.unparsed ?? "" },
-			]),
-		};
-	}, [fieldHandles, toAddresses, ccAddresses, bccAddresses]);
 	const [subject, setSubject] = useState("");
 	const [showCc, setShowCc] = useState(false);
 	const [showBcc, setShowBcc] = useState(false);
@@ -638,36 +618,41 @@ export const ComposeForm = ({
 
 	useEffect(() => {
 		if (draftLoaded) return;
-		if (outboxMessageId !== undefined && !draftData) return;
 		if (draftPartitionKey === undefined && hasUnsavedEdits(outboxMessageId))
 			return;
 		const keptEdits = takeUnsavedEdits(draftPartitionKey, outboxMessageId);
-		if (outboxMessageId === undefined && !keptEdits) return;
+		if (outboxMessageId !== undefined ? !draftData : !keptEdits) return;
 		// Kept edits were never acknowledged, so they win over the stored draft,
 		// and the next autosave writes them.
 		const draft = { toAddresses: [], ...draftData, ...keptEdits };
 		if (keptEdits) {
 			resumedDraftRef.current = true;
-			setDocumentHoldsQuote(!keptEdits.reloadedForQuote);
+			setDocumentHoldsQuote(true);
 			seededModeRef.current = modeRef.current;
-			seededMyEmailRef.current = undefined;
 		}
 
 		setToAddresses(
 			draft.toAddresses.map((email) => ({ email, displayName: undefined })),
 		);
-		// Written also when empty: the source can have seeded these fields before
-		// the kept edits were read, and somebody taken out of Cc stays out.
-		const { ccAddresses = [], bccAddresses = [] } = draft;
-		setCcAddresses(
-			ccAddresses.map((email) => ({ email, displayName: undefined })),
-		);
-		if (ccAddresses.length > 0) setShowCc(true);
-		setBccAddresses(
-			bccAddresses.map((email) => ({ email, displayName: undefined })),
-		);
-		if (bccAddresses.length > 0) setShowBcc(true);
-		setSubject(draft.subject ?? "");
+		if (draft.ccAddresses && draft.ccAddresses.length > 0) {
+			setCcAddresses(
+				draft.ccAddresses.map((email) => ({
+					email,
+					displayName: undefined,
+				})),
+			);
+			setShowCc(true);
+		}
+		if (draft.bccAddresses && draft.bccAddresses.length > 0) {
+			setBccAddresses(
+				draft.bccAddresses.map((email) => ({
+					email,
+					displayName: undefined,
+				})),
+			);
+			setShowBcc(true);
+		}
+		if (draft.subject) setSubject(draft.subject);
 		// A draft stores what would have been sent, so which surface it reopens in
 		// is read off that rather than a field of its own. A rich draft comes back
 		// from its HTML — reading its text into one paragraph, as this did, brought
@@ -685,9 +670,7 @@ export const ComposeForm = ({
 		setInitialText(loadedText);
 		setBody({ html: loadedHtml, text: loadedText, formatting: [] });
 		setDocumentGeneration((generation) => generation + 1);
-		const accountId =
-			keptEdits?.reloadedForQuote?.accountId ?? draftData?.accountId;
-		if (accountId) setSelectedAccountId(accountId);
+		if (draftData) setSelectedAccountId(draftData.accountId);
 		setDraftLoaded(true);
 		captureLoadedPayloadRef.current = !keptEdits;
 	}, [draftData, draftLoaded, draftPartitionKey, outboxMessageId]);
@@ -1160,9 +1143,15 @@ export const ComposeForm = ({
 	useEffect(() => {
 		if (!closeRequestRef) return;
 		closeRequestRef.current = async () => {
-			const { recipients, unparsed } = commitFields();
-			if (unparsed) return false;
-			const { to, cc, bcc } = recipients;
+			const committed = [
+				fieldHandles.to.current?.commitPending(),
+				fieldHandles.cc.current?.commitPending(),
+				fieldHandles.bcc.current?.commitPending(),
+			];
+			if (committed.some((field) => field?.unparsed)) return false;
+			const to = committed[0]?.addresses ?? toAddresses;
+			const cc = committed[1]?.addresses ?? ccAddresses;
+			const bcc = committed[2]?.addresses ?? bccAddresses;
 			if (
 				isFormEmpty(to, cc, bcc, subject, body) ||
 				(!outboxMessageId &&
@@ -1174,7 +1163,7 @@ export const ComposeForm = ({
 				return true;
 			if (!selectedAccountId || (!outboxMessageId && to.length === 0))
 				return false;
-			const payload = draftPayload(selectedAccountId, recipients);
+			const payload = draftPayload(selectedAccountId, { to, cc, bcc });
 			if (!payload) return false;
 			if (draftIsUnchanged(payload)) return true;
 			const result = await saveImmediately(payload);
@@ -1187,11 +1176,14 @@ export const ComposeForm = ({
 		closeRequestRef,
 		draftPayload,
 		draftIsUnchanged,
-		commitFields,
+		fieldHandles,
 		initialText,
 		seed,
 		selectedAccountId,
 		outboxMessageId,
+		toAddresses,
+		ccAddresses,
+		bccAddresses,
 		subject,
 		body,
 		saveImmediately,
@@ -1301,8 +1293,23 @@ export const ComposeForm = ({
 	const attemptSend = useCallback(() => {
 		if (sendReadiness.status === "sending") return;
 
-		const { recipients, unparsed } = commitFields();
-		const readiness = readinessFor(recipients.to.length, unparsed);
+		const to = fieldHandles.to.current?.commitPending();
+		const cc = fieldHandles.cc.current?.commitPending();
+		const bcc = fieldHandles.bcc.current?.commitPending();
+		const recipients: Recipients = {
+			to: to?.addresses ?? toAddresses,
+			cc: cc?.addresses ?? ccAddresses,
+			bcc: bcc?.addresses ?? bccAddresses,
+		};
+
+		const readiness = readinessFor(
+			recipients.to.length,
+			firstUnparsed([
+				{ label: "To", text: to?.unparsed ?? "" },
+				{ label: "Cc", text: cc?.unparsed ?? "" },
+				{ label: "Bcc", text: bcc?.unparsed ?? "" },
+			]),
+		);
 		if (readiness.status === "sending") return;
 		if (readiness.status === "blocked") {
 			reportBlocked(readiness.reason);
@@ -1311,40 +1318,14 @@ export const ComposeForm = ({
 		void handleSend(readiness.accountId, recipients);
 	}, [
 		sendReadiness.status,
-		commitFields,
+		fieldHandles,
+		toAddresses,
+		ccAddresses,
+		bccAddresses,
 		readinessFor,
 		reportBlocked,
 		handleSend,
 	]);
-
-	const reloadForQuote = () => {
-		const { recipients, unparsed } = commitFields();
-		const payload = draftPayload(selectedAccountId, recipients);
-		const lost = unparsed
-			? unparsedRefusal(unparsed)
-			: (attachmentBlockingReason ??
-				(payload ? undefined : "Choose an account to send from."));
-		if (lost || !payload) {
-			pushError({
-				title: "Can't reload yet",
-				detail: lost,
-				reportDetail: "A reload would lose part of the message.",
-			});
-			return;
-		}
-		stopAutoSave();
-		if (
-			!keepEditsForReload(draftPartitionKey ?? null, outboxMessageId, payload)
-		) {
-			pushError({
-				title: "Can't keep your text",
-				detail:
-					"This browser doesn't let the page store it. Copy it before you reload.",
-			});
-			return;
-		}
-		window.location.reload();
-	};
 
 	const handleAccountChange = useCallback(
 		(acct: RemitImapAccountResponse) => {
@@ -1380,24 +1361,10 @@ export const ComposeForm = ({
 							<AlertDescription>
 								<div>
 									{quoteNeedsReload
-										? QUOTE_NEEDS_RELOAD_MESSAGE
+										? quoteNeedsReloadMessage(quoteMode)
 										: QUOTE_FAILED_MESSAGE}
 								</div>
-								{quoteNeedsReload ? (
-									<Button
-										size="sm"
-										variant="secondary"
-										className="mt-2"
-										// A draft that is being created has no address to come back to.
-										disabled={
-											saveState.status === "saving" ||
-											openDocumentId !== outboxMessageId
-										}
-										onClick={reloadForQuote}
-									>
-										Reload page
-									</Button>
-								) : (
+								{quoteNeedsReload ? null : (
 									<Button
 										size="sm"
 										variant="secondary"

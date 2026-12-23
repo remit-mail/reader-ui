@@ -364,41 +364,29 @@ describe("the Storybook build published under a path prefix", () => {
 			await page.context().close();
 		});
 
-		it("brings the quote back with a reload, and keeps what was written", async () => {
+		it("says how to get the quote when the script fails, and keeps what was written", async () => {
 			answerQuoteScript = async () => false;
 			const { page, saved } = await openCompose("forward");
 
 			const missing = page.getByTestId("compose-quote-failed");
-			await missing.waitFor();
+			await missing
+				.getByText("reload the page and start a new forward")
+				.waitFor();
+			assert.equal(await missing.getByRole("button").count(), 0);
+
 			await page.getByTestId("compose-body").click();
 			await page.keyboard.type(written);
-			await page.getByPlaceholder("Subject").fill("My own subject");
-
-			// The script can be had again, but not by a page that saw it fail.
-			answerQuoteScript = async () => true;
-			const reloaded = page.waitForEvent("load");
-			await missing.getByRole("button", { name: "Reload page" }).click();
-			await reloaded;
-
-			await quote(page).waitFor();
-			assert.equal(await missing.count(), 0);
-			await page
-				.getByTestId("compose-body")
-				.filter({ hasText: written })
-				.waitFor();
-			assert.equal(
-				await page.getByPlaceholder("Subject").inputValue(),
-				"My own subject",
-			);
-
 			const leaves = sending(page);
 			await page.getByLabel("To:").fill("grace@acme.example");
 			await pressSend(page);
 			await leaves;
-			const { textBody, htmlBody } = saved.at(-1) ?? {};
-			assert.equal(times(textBody, written), 1);
-			assert.equal(times(textBody, "Forwarded message"), 1);
-			assert.equal(times(htmlBody, "Forwarded message"), 1);
+			assert.equal(times(saved.at(-1)?.textBody, written), 1);
+
+			// The script can be had again, by a new page and a new forward.
+			answerQuoteScript = async () => true;
+			await page.reload();
+			await quote(page).waitFor();
+			assert.equal(await missing.count(), 0);
 			await page.context().close();
 		});
 	});
