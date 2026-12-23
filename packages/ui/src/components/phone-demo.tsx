@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
 	Bug,
 	CalendarDays,
@@ -15,8 +15,10 @@ import type {
 	ThreadMessageData,
 	ThreadRowData,
 } from "./app-shell-types.js";
+import { ConfirmPrompt } from "./confirm-prompt.js";
 import { DrawerRow } from "./drawer-row.js";
 import type { EmailActionsProps } from "./email-actions.js";
+import { MailRowSwipes } from "./mail-row-swipes.js";
 import { ComfortableRow } from "./message-row.js";
 import { PhoneBar } from "./phone-bar.js";
 import { PhoneDrawer } from "./phone-drawer.js";
@@ -31,6 +33,7 @@ import { PhoneReadingHeader } from "./phone-reading-header.js";
 import { ReadingBar } from "./reading-bar.js";
 import { CollapsedMessage, ExpandedMessage } from "./reading-pane.js";
 import { Button } from "./ui/button.js";
+import { UndoLine } from "./undo-line.js";
 
 const nothing = () => undefined;
 
@@ -46,6 +49,20 @@ const listOf = (navId: string): { title: string; unread: number } => {
 	const place =
 		phoneLabels.find((label) => label.id === navId) ?? mailboxOf(navId);
 	return { title: place?.name ?? "", unread: place?.unseen ?? 0 };
+};
+
+const unreadIn = (threads: ThreadRowData[]) =>
+	threads.filter((thread) => !thread.isRead).length;
+
+/** Which swipes a list has. Drafts, Outbox and Trash have none. */
+const swipesOf = (navId: string): { trash: boolean; archive: boolean } => {
+	const role = mailboxOf(navId)?.role;
+	return {
+		trash: navId !== "outbox" && role !== "drafts" && role !== "trash",
+		archive:
+			navId === "inbox" ||
+			(mailboxOf(navId) !== undefined && (!role || role === "inbox")),
+	};
 };
 
 export interface PhoneDemoProps {
@@ -70,12 +87,27 @@ export function PhoneDemo({
 	const [foldersOpen, setFoldersOpen] = useState(drawerOpen && !mailId);
 	const [threads, setThreads] = useState(phoneThreads);
 	const [openId, setOpenId] = useState(mailId);
+	const [done, setDone] = useState<{
+		id: string;
+		title: string;
+		undo: () => void;
+	}>();
 	const { title, unread } = listOf(navId);
 	const open = threads.find((thread) => thread.id === openId);
 
-	const takeAway = (id: string) => {
-		setThreads((all) => all.filter((thread) => thread.id !== id));
+	const swipes = swipesOf(navId);
+	const forget = useCallback(() => setDone(undefined), []);
+	const moveTo = (id: string, folder: string) => {
+		setThreads(threads.filter((thread) => thread.id !== id));
 		setOpenId(undefined);
+		setDone({
+			id,
+			title: `Moved to ${folder}`,
+			undo: () => {
+				setThreads(threads);
+				setDone(undefined);
+			},
+		});
 	};
 
 	return (
@@ -84,21 +116,42 @@ export function PhoneDemo({
 			<div className="flex h-full flex-col" inert={open !== undefined}>
 				<PhoneListHeader
 					title={title}
-					unreadCount={unread}
+					unreadCount={unread - (unreadIn(phoneThreads) - unreadIn(threads))}
 					onOpenFilter={nothing}
 				/>
 				<ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-28">
 					{threads.map((thread) => (
 						<li key={thread.id}>
-							<ComfortableRow
-								thread={thread}
-								onClick={() => setOpenId(thread.id)}
-							/>
+							<MailRowSwipes
+								onTrash={
+									swipes.trash ? () => moveTo(thread.id, "Trash") : undefined
+								}
+								onArchive={
+									swipes.archive
+										? () => moveTo(thread.id, "Archive")
+										: undefined
+								}
+							>
+								<ComfortableRow
+									thread={thread}
+									onClick={() => setOpenId(thread.id)}
+								/>
+							</MailRowSwipes>
 						</li>
 					))}
 				</ul>
 				<PhoneBar
 					label="Mail"
+					notice={
+						done && (
+							<UndoLine
+								key={done.id}
+								title={done.title}
+								onUndo={done.undo}
+								onExpire={forget}
+							/>
+						)
+					}
 					tabs={[
 						{
 							label: "Folders",
@@ -155,7 +208,11 @@ export function PhoneDemo({
 					role={mailboxOf(navId)?.role}
 					moreOpen={drawerOpen}
 					onBack={() => setOpenId(undefined)}
-					onTakeAway={() => takeAway(open.id)}
+					onMoveTo={(folder) => moveTo(open.id, folder)}
+					onErase={() => {
+						setThreads(threads.filter((thread) => thread.id !== open.id));
+						setOpenId(undefined);
+					}}
 				/>
 			)}
 		</div>
@@ -168,14 +225,16 @@ function OpenEmail({
 	role,
 	moreOpen: startMoreOpen,
 	onBack,
-	onTakeAway,
+	onMoveTo,
+	onErase,
 }: {
 	row: ThreadRowData;
 	thread: ThreadData;
 	role?: string;
 	moreOpen: boolean;
 	onBack: () => void;
-	onTakeAway: () => void;
+	onMoveTo: (folder: string) => void;
+	onErase: () => void;
 }) {
 	const newest = thread.messages.at(-1) as ThreadMessageData;
 	const [expanded, setExpanded] = useState(
@@ -189,6 +248,8 @@ function OpenEmail({
 	const [starred, setStarred] = useState(row.starred ?? false);
 	const [moreOpen, setMoreOpen] = useState(startMoreOpen);
 	const [about, setAbout] = useState(newest);
+	const [asking, setAsking] = useState(false);
+	const inTrash = role === "trash";
 	const openMore = (message: ThreadMessageData) => {
 		setAbout(message);
 		setMoreOpen(true);
@@ -246,11 +307,11 @@ function OpenEmail({
 			</div>
 			<ReadingBar
 				from={about.fromName}
-				onTrash={onTakeAway}
-				inTrash={role === "trash"}
-				onArchive={onTakeAway}
+				onTrash={() => (inTrash ? setAsking(true) : onMoveTo("Trash"))}
+				inTrash={inTrash}
+				onArchive={() => onMoveTo("Archive")}
 				archiveOff={role === "archive" ? "Archived" : undefined}
-				onMove={onTakeAway}
+				onMove={nothing}
 				onReply={nothing}
 				moreOpen={moreOpen}
 				onMoreOpenChange={(next) => (next ? openMore(newest) : close())}
@@ -267,11 +328,20 @@ function OpenEmail({
 					onToggleRead: onBack,
 					onLabel: close,
 					inSpam: role === "junk",
-					onToggleSpam: onTakeAway,
+					onToggleSpam: () => onMoveTo("Spam"),
 					onDetails: close,
 					onToggleTrusted: close,
 					onToggleRaw: close,
 				}}
+			/>
+			<ConfirmPrompt
+				isOpen={asking}
+				title="Delete this message for good?"
+				description="This cannot be undone."
+				confirmLabel="Delete"
+				destructive
+				onConfirm={onErase}
+				onCancel={() => setAsking(false)}
 			/>
 		</article>
 	);
