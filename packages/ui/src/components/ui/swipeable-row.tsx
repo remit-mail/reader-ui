@@ -46,27 +46,32 @@ export function SwipeableRow({
   const offset = within(drag ?? rest)
   // An action that goes away, such as in selection mode, closes the row over it for good.
   if (rest !== within(rest)) setRest(within(rest))
-  // The pointer that can still move the row, and whether it did. A drag ends in a click on
+  // The finger that can still move the row, and whether it did. A drag ends in a click on
   // the row; that click must not open it.
   const mover = useRef<number | null>(null)
   const dragged = useRef(false)
+  // Whether the row took the touch from the browser, which then can't scroll with it any more.
+  const held = useRef(false)
   const zoomed = useSyncExternalStore(subscribeToZoom, isZoomed, () => false)
 
   const row = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const element = row.current!
     // Any other pointer, wherever it lands, ends the drag. A new touch has a new id, so the
-    // finger of an ended drag can't move the row again.
+    // finger of an ended drag can't move the row again. A mouse never moves it.
     const down = (event: PointerEvent) => {
-      mover.current = event.isPrimary ? event.pointerId : null
+      mover.current = event.isPrimary && event.pointerType === "touch" ? event.pointerId : null
       dragged.current = false
+      held.current = false
       setDrag(null)
     }
     // Chromium takes a row let go at speed for a fling, and the next tap within a second then
     // only stops that fling. So a drag cancels the browser's own handling of the touch.
-    // React's touch listeners are passive and can't.
+    // React's touch listeners are passive and can't. The browser first asks after about 15px:
+    // a finger that has turned up or down by then scrolls the list.
     const move = (event: TouchEvent) => {
-      if (dragged.current && event.cancelable) event.preventDefault()
+      if (dragged.current && mover.current !== null) held.current = true
+      if (held.current && event.cancelable) event.preventDefault()
     }
     window.addEventListener("pointerdown", down, true)
     element.addEventListener("touchmove", move, { passive: false })
@@ -91,9 +96,9 @@ export function SwipeableRow({
       // From the event itself: useDrag's own values stay at the last move on release.
       const dx = clientX - x0
       dragged.current = true
-      // A thumb that scrolls draws an arc, which can start sideways. Once it went further up
-      // or down than sideways it is no swipe, and this touch can't move the row again.
-      if (Math.abs(clientY - y0) > Math.abs(dx)) {
+      // A thumb that scrolls draws an arc, which can start sideways. Once it went as far up
+      // or down as sideways it is no swipe, and this touch can't move the row again.
+      if (Math.abs(clientY - y0) >= Math.abs(dx)) {
         mover.current = null
         setDrag(null)
         return
