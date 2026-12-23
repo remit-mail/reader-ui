@@ -66,8 +66,8 @@ export interface MailHandlerOptions {
 	/** The calendar reads: answered, lost on the network, or never answered. */
 	calendarEvents?: "answers" | "fails" | "holds";
 	calendars?: "answers" | "fails" | "holds";
-	/** Adding a calendar: read, not readable, not an address, or never answered. */
-	subscribe?: "reads" | "refused" | "invalid" | "holds";
+	/** Adding a calendar: read, or refused for one of three reasons, or never answered. */
+	subscribe?: "reads" | "refused" | "tooLarge" | "invalid" | "holds";
 	/** How long the address of a calendar takes to read, in milliseconds. */
 	subscribeTakes?: number;
 	/** Deleted and moved mail stays gone from its folder. */
@@ -652,6 +652,16 @@ export const mailHandlers = (
 					{
 						code: "subscription_unreachable",
 						message: "the calendar was not created: the feed answered HTTP 404",
+					},
+					{ status: 400 },
+				);
+			if (options.subscribe === "tooLarge")
+				return HttpResponse.json(
+					{
+						code: "subscription_too_large",
+						message:
+							"the calendar was not created: the feed is larger than 2.5 MB",
+						details: { maxMegabytes: "2.5" },
 					},
 					{ status: 400 },
 				);
