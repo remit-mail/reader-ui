@@ -12,12 +12,18 @@ import {
 	calendarOperationsCreateCalendarMutation,
 	calendarOperationsListCalendarsQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import type { Options } from "@remit/api-http-client/sdk.gen.ts";
 import type {
+	CalendarOperationsCreateCalendarData,
 	CalendarOperationsListCalendarsResponse,
 	RemitImapCalendarColor,
 	RemitImapCalendarResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+	type UseMutationOptions,
+	useMutation,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useInvalidateCalendarReads } from "./useCalendarWrites";
 
@@ -25,6 +31,9 @@ export interface CalendarSubscribeRequest {
 	displayName: string;
 	url: string;
 }
+
+export type CreateCalendarVariables =
+	Options<CalendarOperationsCreateCalendarData>;
 
 export interface CalendarSubscriptionControls {
 	/** `onDone` gets the new calendar's id, and the list of calendars holds it by then. */
@@ -59,7 +68,10 @@ const nextColor = (
 	COLORS.find((color) => calendars.every((held) => held.color !== color)) ??
 	COLORS[calendars.length % COLORS.length];
 
-export function useCalendarSubscriptions(): CalendarSubscriptionControls {
+/** `kept` is how the subscribe is found again once this has unmounted. */
+export function useCalendarSubscriptions(
+	kept?: Pick<UseMutationOptions, "mutationKey" | "gcTime">,
+): CalendarSubscriptionControls {
 	const queryClient = useQueryClient();
 	const invalidateReads = useInvalidateCalendarReads();
 	const listKey = calendarOperationsListCalendarsQueryKey();
@@ -70,6 +82,7 @@ export function useCalendarSubscriptions(): CalendarSubscriptionControls {
 
 	const create = useMutation({
 		...calendarOperationsCreateCalendarMutation(),
+		...kept,
 		onSuccess: async (created) => {
 			// A listing asked for before the create would answer without it.
 			await queryClient.cancelQueries({ queryKey: listKey });

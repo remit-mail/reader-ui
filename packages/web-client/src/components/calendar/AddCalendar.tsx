@@ -5,11 +5,18 @@
  */
 import { Button, cn, SidebarItem, SidePanel } from "@remit/ui";
 import { CalendarPlus } from "@remit/ui/icons";
+import { useEffect, useEffectEvent, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { selectCalendarIds, useCalendars } from "../../hooks/calendar";
-import { useCalendarSubscriptions } from "../../hooks/calendar/useCalendarSubscriptions";
+import { useAddCalendarAttempt } from "../../hooks/calendar/useAddCalendarAttempt";
+import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import {
+	readCalendarAdded,
+	writeCalendarAdded,
+} from "../../lib/calendar-added";
+import {
+	useBackClosesPanel,
 	useCalendarAddress,
 	useCalendarNavigation,
 	useOpenPanel,
@@ -50,10 +57,15 @@ export function AddCalendarItem() {
  */
 export function AddCalendarButton({ isPhone }: { isPhone: boolean }) {
 	const { label, open } = useAddCalendar();
-	const { collections, isLoading } = useCalendars();
-	if (isLoading) return null;
-	const iconOnly =
-		isPhone && collections.some(({ source }) => source === "Subscribed");
+	const { collections } = useCalendars();
+	const isLoaded = collections.length > 0;
+	const hasAdded = isLoaded
+		? collections.some(({ source }) => source === "Subscribed")
+		: readCalendarAdded();
+	useEffect(() => {
+		if (isLoaded) writeCalendarAdded(hasAdded);
+	}, [isLoaded, hasAdded]);
+	const iconOnly = isPhone && hasAdded;
 	return (
 		<Button
 			variant="ghost"
@@ -70,44 +82,81 @@ export function AddCalendarButton({ isPhone }: { isPhone: boolean }) {
 	);
 }
 
-export function AddCalendarPanel() {
-	const { label } = useAddCalendar();
-	const setOpenPanel = useSetOpenPanel();
-	return (
-		<SidePanel
-			open={useOpenPanel() === "add-calendar"}
-			onClose={() => setOpenPanel(undefined)}
-			title={label}
-		>
-			<AddCalendarForm />
-		</SidePanel>
-	);
+export interface AddCalendarPanelProps {
+	/** Something else is open that an outcome would interrupt. */
+	isBusyElsewhere: boolean;
+	/** Without a sidebar, the sheet with the calendars shows this one. */
+	onAdded: (calendarId: string) => void;
 }
 
-function AddCalendarForm() {
+/**
+ * The form in its panel. It can be closed while the address is still being
+ * read: a refusal then opens it again, and a new calendar is ticked all the same.
+ */
+export function AddCalendarPanel({
+	isBusyElsewhere,
+	onAdded,
+}: AddCalendarPanelProps) {
+	const { t } = useTranslation("common", { useSuspense: false });
+	const { label } = useAddCalendar();
 	const isDesktop = useIsDesktop();
+	const isOpen = useOpenPanel() === "add-calendar";
+	const setOpenPanel = useSetOpenPanel();
 	const { calendarIds } = useCalendarAddress();
 	const { setCalendarIds } = useCalendarNavigation();
-	const setOpenPanel = useSetOpenPanel();
 	const { calendars } = useCalendars();
-	const { subscribe, isSubscribing, subscribeError } =
-		useCalendarSubscriptions();
+	const { subscribe, attempt, forget } = useAddCalendarAttempt();
+	const topRef = useRef<HTMLDivElement>(null);
+	const addressRef = useRef<HTMLInputElement>(null);
+	useHoldUpdates(attempt !== undefined);
+
+	const close = () => {
+		if (attempt?.status !== "pending") forget();
+		setOpenPanel(undefined);
+	};
+	useBackClosesPanel(isOpen && !isDesktop, close);
+
+	const outcome = isBusyElsewhere && !isOpen ? undefined : attempt?.status;
+	const tell = useEffectEvent(() => {
+		if (outcome === "error" && !isOpen) setOpenPanel("add-calendar");
+		if (outcome !== "success" || !attempt?.data) return;
+		const { calendarId } = attempt.data;
+		forget();
+		// Where only some calendars are ticked, the new one joins them.
+		if (calendarIds.length > 0)
+			setCalendarIds([
+				...selectCalendarIds(calendars, calendarIds),
+				calendarId,
+			]);
+		if (!isOpen) return;
+		onAdded(calendarId);
+		// Without a sidebar the list of calendars is a sheet.
+		setOpenPanel(isDesktop ? undefined : "nav");
+	});
+	// biome-ignore lint/correctness/useExhaustiveDependencies: an outcome is told once, when it comes
+	useEffect(() => tell(), [outcome]);
+
+	// A field that takes the focus raises a phone's keyboard, so there the form
+	// itself does. With a keyboard, a refusal starts at the address.
+	const refused = attempt?.status === "error" ? addressRef : undefined;
 	return (
-		<CalendarSubscribeForm
-			isBusy={isSubscribing}
-			error={subscribeError}
-			onSubscribe={(request) =>
-				subscribe(request, (calendarId) => {
-					// Where only some calendars are ticked, the new one joins them.
-					if (calendarIds.length > 0)
-						setCalendarIds([
-							...selectCalendarIds(calendars, calendarIds),
-							calendarId,
-						]);
-					// Without a sidebar the list of calendars is a sheet.
-					setOpenPanel(isDesktop ? undefined : "nav");
-				})
-			}
-		/>
+		<SidePanel
+			open={isOpen}
+			onClose={close}
+			title={label}
+			initialFocus={isDesktop ? refused : topRef}
+		>
+			<div ref={topRef} tabIndex={-1} className="outline-none">
+				<CalendarSubscribeForm
+					addressRef={addressRef}
+					typed={attempt?.variables?.body}
+					isBusy={attempt?.status === "pending"}
+					error={attempt?.error}
+					submitLabel={label}
+					busyLabel={t("addCalendar.busy", "Adding…")}
+					onSubscribe={subscribe}
+				/>
+			</div>
+		</SidePanel>
 	);
 }

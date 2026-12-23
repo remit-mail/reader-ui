@@ -17,9 +17,17 @@ import {
 } from "@remit/ui";
 import { CalendarPlus } from "@remit/ui/icons";
 import type { TFunction } from "i18next";
-import { type FormEvent, useId, useState } from "react";
+import {
+	type FormEvent,
+	type RefObject,
+	useEffect,
+	useId,
+	useRef,
+	useState,
+} from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
+import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { ApiError, codedApiErrorBody } from "../../lib/api";
 import { inlineLink } from "../../routing";
 
@@ -27,10 +35,37 @@ export interface CalendarSubscribeFormProps {
 	isBusy: boolean;
 	/** The subscribe the server turned down. */
 	error: unknown;
+	/** What the form opens with: the request it was closed on. */
+	typed?: { displayName: string; subscriptionUrl?: string };
+	addressRef?: RefObject<HTMLInputElement | null>;
+	submitLabel: string;
+	busyLabel: string;
 	onSubscribe: (
 		request: { displayName: string; url: string },
 		onDone: () => void,
 	) => void;
+}
+
+/** The server's reason, with words for what it only gives a code for. */
+function readFailure(t: TFunction, message: string): string {
+	const reason = message.replace(/^the calendar was not created: /, "");
+	if (reason.startsWith("the feed could not be reached"))
+		return t(
+			"subscribeCalendar.reasonUnreached",
+			"the calendar's website can't be reached",
+		);
+	const status = /HTTP (\d+)$/.exec(reason)?.[1];
+	if (status === undefined) return reason;
+	return status === "404" || status === "410"
+		? t("subscribeCalendar.reasonGone", {
+				defaultValue: "there is no calendar at this address (HTTP {{status}})",
+				status,
+			})
+		: t("subscribeCalendar.reasonStatus", {
+				defaultValue:
+					"the calendar's website answered with an error (HTTP {{status}})",
+				status,
+			});
 }
 
 /** What went wrong and what to do next. */
@@ -45,7 +80,7 @@ function failureText(t: TFunction, error: unknown): string {
 		return t("subscribeCalendar.failedRead", {
 			defaultValue:
 				"Copy the address again and check that it is the secret one: Google's public address only works for a calendar that everyone can see. If it still fails, try again later. The server said: {{reason}}.",
-			reason: error.message.replace(/^the calendar was not created: /, ""),
+			reason: readFailure(t, error.message),
 		});
 	return t(
 		"subscribeCalendar.failedOther",
@@ -55,6 +90,7 @@ function failureText(t: TFunction, error: unknown): string {
 
 function GoogleSteps() {
 	const { t } = useTranslation("common", { useSuspense: false });
+	const isDesktop = useIsDesktop();
 	const titleId = useId();
 	return (
 		<section aria-labelledby={titleId} className="space-y-2 text-dense">
@@ -68,7 +104,8 @@ function GoogleSteps() {
 						i18nKey="subscribeCalendar.stepOpen"
 						defaults="On a computer, open <a>Google Calendar</a>."
 						components={{
-							a: (
+							// The steps need a computer, and a phone may open Google's app.
+							a: isDesktop ? (
 								// biome-ignore lint/a11y/useAnchorContent: Trans puts the text in
 								<a
 									href="https://calendar.google.com/"
@@ -76,6 +113,8 @@ function GoogleSteps() {
 									rel="noreferrer"
 									className={inlineLink}
 								/>
+							) : (
+								<span />
 							),
 						}}
 					/>
@@ -121,14 +160,29 @@ function GoogleSteps() {
 export function CalendarSubscribeForm({
 	isBusy,
 	error,
+	typed,
+	addressRef,
+	submitLabel,
+	busyLabel,
 	onSubscribe,
 }: CalendarSubscribeFormProps) {
 	const { t } = useTranslation("common", { useSuspense: false });
 	const nameId = useId();
 	const urlId = useId();
-	const [displayName, setDisplayName] = useState("");
-	const [url, setUrl] = useState("");
+	const isDesktop = useIsDesktop();
+	const formAddress = useRef<HTMLInputElement>(null);
+	const address = addressRef ?? formAddress;
+	const refusal = useRef<HTMLDivElement>(null);
+	const [displayName, setDisplayName] = useState(typed?.displayName ?? "");
+	const [url, setUrl] = useState(typed?.subscriptionUrl ?? "");
 	useHoldUpdates(displayName !== "" || url !== "");
+
+	useEffect(() => {
+		if (!error) return;
+		// On a phone the keyboard would come up over the refusal.
+		if (isDesktop) address.current?.focus({ preventScroll: true });
+		refusal.current?.scrollIntoView({ block: "nearest" });
+	}, [error, isDesktop, address]);
 
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
@@ -153,6 +207,7 @@ export function CalendarSubscribeForm({
 					{t("subscribeCalendar.address", "Calendar address")}
 				</FieldLabel>
 				<Input
+					ref={address}
 					id={urlId}
 					type="url"
 					required
@@ -191,6 +246,8 @@ export function CalendarSubscribeForm({
 			</Field>
 			{error !== undefined && error !== null && (
 				<FailureAlert
+					ref={refusal}
+					className="scroll-my-4"
 					title={t("subscribeCalendar.failed", "The calendar was not added.")}
 					error={failureText(t, error)}
 				/>
@@ -202,9 +259,7 @@ export function CalendarSubscribeForm({
 				aria-busy={isBusy}
 			>
 				<CalendarPlus />
-				{isBusy
-					? t("subscribeCalendar.busy", "Subscribing…")
-					: t("subscribeCalendar.submit", "Subscribe")}
+				{isBusy ? busyLabel : submitLabel}
 			</Button>
 		</form>
 	);

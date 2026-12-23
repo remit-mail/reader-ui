@@ -36,7 +36,7 @@ const DayButton = ({
 );
 
 /** The mini month and My calendars, bound to the address. */
-export function CalendarNavPane() {
+export function CalendarNavPane({ reveal }: { reveal?: string }) {
 	const collapsed = useSidebarCollapsed();
 	const isDesktop = useIsDesktop();
 	const { view, date, calendarIds } = useCalendarAddress();
@@ -104,6 +104,7 @@ export function CalendarNavPane() {
 							calendars={calendars}
 							visible={visible}
 							touch={!isDesktop}
+							reveal={reveal}
 							onToggle={toggle}
 							onToggleAccount={(accountId, nextVisible) => {
 								const inAccount = new Set(

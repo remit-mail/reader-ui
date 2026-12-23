@@ -20,7 +20,8 @@
     "continueReading": "Gedownloade e-mail blijven lezen"
   },
   "addCalendar": {
-    "title": "Agenda toevoegen"
+    "title": "Agenda toevoegen",
+    "busy": "Bezig met toevoegen…"
   },
   "subscribeCalendar": {
     "title": "Abonneren op een agenda",
@@ -43,6 +44,9 @@
     "failed": "De agenda is niet toegevoegd.",
     "failedAddress": "Dit is niet het webadres van een agenda. Kopieer het hele adres opnieuw. Het begint met https:// en dat van Google eindigt op .ics.",
     "failedRead": "Kopieer het adres opnieuw en controleer of het het geheime adres is: het openbare adres van Google werkt alleen voor een agenda die iedereen mag zien. Lukt het nog niet, probeer het dan later opnieuw. De server meldde: {{reason}}.",
+    "reasonUnreached": "de website van de agenda is niet bereikbaar",
+    "reasonGone": "op dit adres staat geen agenda (HTTP {{status}})",
+    "reasonStatus": "de website van de agenda gaf een fout (HTTP {{status}})",
     "failedOther": "Dat lukte Remit nu niet. Controleer je verbinding en probeer het opnieuw."
   }
 }

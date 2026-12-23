@@ -23,7 +23,8 @@
     "continueReading": "Continue reading downloaded mail"
   },
   "addCalendar": {
-    "title": "Add calendar"
+    "title": "Add calendar",
+    "busy": "Adding…"
   },
   "subscribeCalendar": {
     "title": "Subscribe to a calendar",
@@ -46,6 +47,9 @@
     "failed": "The calendar was not added.",
     "failedAddress": "That isn't the web address of a calendar. Copy the whole address again. It starts with https:// and Google's ends in .ics.",
     "failedRead": "Copy the address again and check that it is the secret one: Google's public address only works for a calendar that everyone can see. If it still fails, try again later. The server said: {{reason}}.",
+    "reasonUnreached": "the calendar's website can't be reached",
+    "reasonGone": "there is no calendar at this address (HTTP {{status}})",
+    "reasonStatus": "the calendar's website answered with an error (HTTP {{status}})",
     "failedOther": "Remit couldn't do this right now. Check your connection and try again."
   }
 }

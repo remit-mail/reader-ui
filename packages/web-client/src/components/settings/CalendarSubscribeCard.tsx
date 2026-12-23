@@ -7,7 +7,9 @@ import {
 	type CalendarSubscribeFormProps,
 } from "./CalendarSubscribeForm";
 
-export function CalendarSubscribeCard(props: CalendarSubscribeFormProps) {
+export function CalendarSubscribeCard(
+	props: Pick<CalendarSubscribeFormProps, "isBusy" | "error" | "onSubscribe">,
+) {
 	const { t } = useTranslation("common", { useSuspense: false });
 	const titleId = useId();
 	return (
@@ -20,7 +22,11 @@ export function CalendarSubscribeCard(props: CalendarSubscribeFormProps) {
 				</CardTitle>
 			</CardHeader>
 			<CardContent>
-				<CalendarSubscribeForm {...props} />
+				<CalendarSubscribeForm
+					{...props}
+					submitLabel={t("subscribeCalendar.submit", "Subscribe")}
+					busyLabel={t("subscribeCalendar.busy", "Subscribing…")}
+				/>
 			</CardContent>
 		</Card>
 	);

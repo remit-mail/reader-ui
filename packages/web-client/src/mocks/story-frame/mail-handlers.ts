@@ -46,7 +46,7 @@ import type {
 	ThreadDetailOperationsListThreadMessagesResponse,
 	ThreadOperationsListThreadsResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import { type HttpHandler, HttpResponse, http } from "msw";
+import { delay, type HttpHandler, HttpResponse, http } from "msw";
 import { makeConfig, makeSidebar } from "../../test-support/fixtures";
 import { subscribedCalendar } from "./calendar-story-fixtures";
 import { instancesWithin } from "./calendar-window";
@@ -68,6 +68,8 @@ export interface MailHandlerOptions {
 	calendars?: "answers" | "fails" | "holds";
 	/** Adding a calendar: read, not readable, not an address, or never answered. */
 	subscribe?: "reads" | "refused" | "invalid" | "holds";
+	/** How long the address of a calendar takes to read, in milliseconds. */
+	subscribeTakes?: number;
 	/** Deleted and moved mail stays gone from its folder, and an undo shows. */
 	remembersMoves?: boolean;
 }
@@ -644,6 +646,7 @@ export const mailHandlers = (
 		}),
 		http.post(`${API}/calendars`, async ({ request }) => {
 			if (options.subscribe === "holds") return pending();
+			await delay(options.subscribeTakes ?? 0);
 			if (options.subscribe === "refused")
 				return HttpResponse.json(
 					{

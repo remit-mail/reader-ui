@@ -20,7 +20,8 @@
     "continueReading": "Continuer à lire le courrier téléchargé"
   },
   "addCalendar": {
-    "title": "Ajouter un agenda"
+    "title": "Ajouter un agenda",
+    "busy": "Ajout en cours…"
   },
   "subscribeCalendar": {
     "title": "S’abonner à un agenda",
@@ -43,6 +44,9 @@
     "failed": "L’agenda n’a pas été ajouté.",
     "failedAddress": "Ce n’est pas l’adresse web d’un agenda. Copiez à nouveau l’adresse entière. Elle commence par https:// et celle de Google se termine par .ics.",
     "failedRead": "Copiez à nouveau l’adresse et vérifiez qu’il s’agit bien de l’adresse secrète : l’adresse publique de Google ne fonctionne que pour un agenda visible par tous. Si cela échoue encore, réessayez plus tard. Réponse du serveur : {{reason}}.",
+    "reasonUnreached": "le site de l’agenda est injoignable",
+    "reasonGone": "il n’y a pas d’agenda à cette adresse (HTTP {{status}})",
+    "reasonStatus": "le site de l’agenda a renvoyé une erreur (HTTP {{status}})",
     "failedOther": "Remit n’a pas pu le faire pour l’instant. Vérifiez votre connexion et réessayez."
   }
 }

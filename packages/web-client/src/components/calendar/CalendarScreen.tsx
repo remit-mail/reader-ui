@@ -202,7 +202,11 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	const isDesktop = useIsDesktop();
 	const navOpen = useOpenPanel() === "nav" && !isDesktop;
 	const setOpenPanel = useSetOpenPanel();
-	const closeNav = () => setOpenPanel(undefined);
+	const [added, setAdded] = useState("");
+	const closeNav = () => {
+		setAdded("");
+		setOpenPanel(undefined);
+	};
 	const {
 		session,
 		dispatch,
@@ -480,9 +484,17 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				title="Calendars"
 				phone="sheet"
 			>
-				<CalendarNavPane />
+				<CalendarNavPane reveal={added} />
 			</SidePanel>
-			<AddCalendarPanel />
+			<AddCalendarPanel
+				isBusyElsewhere={
+					isWriting ||
+					session.mode !== "idle" ||
+					openedEvent !== undefined ||
+					openedTask !== undefined
+				}
+				onAdded={setAdded}
+			/>
 		</CalendarSessionContext.Provider>
 	);
 }

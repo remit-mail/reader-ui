@@ -64,7 +64,7 @@ const subscribe = async () => {
 		"https://calendar.example/family/basic.ics",
 	);
 	await userEvent.type(form.getByLabelText("Calendar name"), "Family");
-	await userEvent.click(form.getByRole("button", { name: "Subscribe" }));
+	await userEvent.click(form.getByRole("button", { name: "Add calendar" }));
 	return form;
 };
 
@@ -73,13 +73,47 @@ const expectFormGone = () =>
 		expect(page().queryByRole("dialog", { name: "Add calendar" })).toBeNull(),
 	);
 
-const expectRefusal = async () => {
-	const form = await subscribe();
-	const alert = await form.findByRole("alert");
+/** The form that a late refusal opens again. */
+const reopened = async () =>
+	within(
+		await page().findByRole(
+			"dialog",
+			{ name: "Add calendar" },
+			{ timeout: 5000 },
+		),
+	);
+
+const expectInView = (element: HTMLElement) =>
+	waitFor(() => {
+		const { top, bottom } = element.getBoundingClientRect();
+		expect(top).toBeGreaterThanOrEqual(0);
+		expect(bottom).toBeLessThanOrEqual(window.innerHeight);
+	});
+
+const expectRefused = async (form: ReturnType<typeof within>) => {
+	const alert = await form.findByRole("alert", {}, { timeout: 5000 });
 	await expect(alert).toHaveTextContent("The calendar was not added.");
-	await expect(alert).toHaveTextContent("HTTP 404");
+	await expect(alert).toHaveTextContent(
+		"there is no calendar at this address (HTTP 404)",
+	);
 	await expect(form.getByLabelText("Calendar name")).toHaveValue("Family");
-	alert.scrollIntoView({ block: "center" });
+	await expect(page().getAllByRole("alert")).toHaveLength(1);
+	await expectInView(alert);
+};
+
+/** With a keyboard the cursor is back in the address, to correct it. */
+const expectAddressFocused = (form: ReturnType<typeof within>) =>
+	waitFor(() => expect(form.getByLabelText("Calendar address")).toHaveFocus());
+
+/** A field with the focus would raise the keyboard over the form. */
+const expectNoFieldFocused = () =>
+	expect(document.activeElement?.tagName).not.toBe("INPUT");
+
+/** Closes the form while the address is still being read. */
+const closeEarly = async (form: ReturnType<typeof within>) => {
+	await form.findByRole("button", { name: "Adding…" });
+	await userEvent.click(form.getByRole("button", { name: "Close" }));
+	await expectFormGone();
 };
 
 export const NoCalendars: Story = {
@@ -96,7 +130,7 @@ export const Reading: Story = {
 	play: async () => {
 		const form = await subscribe();
 		await expect(
-			await form.findByRole("button", { name: "Subscribing…" }),
+			await form.findByRole("button", { name: "Adding…" }),
 		).toBeDisabled();
 	},
 };
@@ -104,7 +138,23 @@ export const Reading: Story = {
 /** The address can't be read. What was typed stays, to correct it. */
 export const Refused: Story = {
 	parameters: api(some, { subscribe: "refused" }),
-	play: expectRefusal,
+	play: async () => {
+		const form = await subscribe();
+		await expectRefused(form);
+		await expectAddressFocused(form);
+	},
+};
+
+/** Whoever closed the form early gets it back, with what they typed. */
+export const RefusedAfterClosing: Story = {
+	name: "Refused after closing the form",
+	parameters: api(some, { subscribe: "refused", subscribeTakes: 2500 }),
+	play: async () => {
+		await closeEarly(await subscribe());
+		const form = await reopened();
+		await expectRefused(form);
+		await expectAddressFocused(form);
+	},
 };
 
 /**
@@ -118,7 +168,7 @@ export const WrongAddress: Story = {
 		const alert = await (await subscribe()).findByRole("alert");
 		await expect(alert).toHaveTextContent("Copy the whole address again.");
 		await expect(alert).not.toHaveTextContent("calendar.example");
-		alert.scrollIntoView({ block: "center" });
+		await expectInView(alert);
 	},
 };
 
@@ -158,6 +208,24 @@ export const PhoneReading: Story = {
 export const PhoneRefused: Story = {
 	...Refused,
 	name: "Phone, refused",
+	globals: phone,
+	play: async () => {
+		await openForm();
+		await expectNoFieldFocused();
+		await userEvent.click(page().getByRole("button", { name: "Close" }));
+		await expectFormGone();
+		await expectRefused(await subscribe());
+	},
+};
+
+export const PhoneRefusedAfterClosing: Story = {
+	...RefusedAfterClosing,
+	name: "Phone, refused after closing the form",
+	play: async () => {
+		await closeEarly(await subscribe());
+		await expectRefused(await reopened());
+		await expectNoFieldFocused();
+	},
 	globals: phone,
 };
 
@@ -203,6 +271,29 @@ export const AddedBesideTicked: Story = {
 			page().getByRole("checkbox", { name: "Rowing club" }),
 		).not.toBeChecked();
 		await expect(await page().findByText("Swimming lesson")).toBeVisible();
+	},
+};
+
+/** Closing the form early doesn't stop the adding, and it isn't sent twice. */
+export const AddedAfterClosing: Story = {
+	name: "Added after closing the form",
+	tags: ["!dev"],
+	args: { url: `${STORY_WEEK}?calendarId=${WORK_CALENDAR}` },
+	parameters: api(some, { subscribeTakes: 2500 }),
+	play: async () => {
+		await closeEarly(await subscribe());
+		const form = await openForm();
+		await expect(form.getByLabelText("Calendar name")).toHaveValue("Family");
+		await closeEarly(form);
+		await expect(
+			await page().findByRole(
+				"checkbox",
+				{ name: "Family" },
+				{ timeout: 5000 },
+			),
+		).toBeChecked();
+		await expect(await page().findByText("Swimming lesson")).toBeVisible();
+		await expectFormGone();
 	},
 };
 
