@@ -1,13 +1,13 @@
 /**
- * Pick the renderable body part from a `describeMessage` BodyPartResponse list
- * and fetch its content via CloudFront. The legacy inlined `bodyText` /
- * `bodyHtml` fields were removed in #224 PR 3 — body content lives at the
- * per-part `contentUrl`, JWT-authorized at the edge.
+ * Pick the renderable body part from a `describeMessage` BodyPartResponse list.
+ * Its text comes with the description in `body`, or else from the part's
+ * `contentUrl`, JWT-authorized at the edge.
  *
  * Pure helpers (no React) so they can be unit-tested against the generated
  * type without standing up jsdom or DOMPurify.
  */
 
+import type { RemitImapDescribeMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { ownParts } from "@remit/data-ports/message-parts";
 
 export type BodyContentKind = "html" | "text";
@@ -23,6 +23,7 @@ export interface RenderableBodyPart {
 
 export interface PickedBodyPart {
 	kind: BodyContentKind;
+	partPath: string;
 	contentUrl: string;
 }
 
@@ -44,11 +45,34 @@ export const pickRenderablePart = (
 			p.contentUrl.length > 0,
 	);
 	const html = renderable.find((p) => p.mediaSubtype.toUpperCase() === "HTML");
-	if (html) return { kind: "html", contentUrl: html.contentUrl };
+	if (html)
+		return {
+			kind: "html",
+			partPath: html.partPath,
+			contentUrl: html.contentUrl,
+		};
 	const text = renderable.find((p) => p.mediaSubtype.toUpperCase() === "PLAIN");
-	if (text) return { kind: "text", contentUrl: text.contentUrl };
+	if (text)
+		return {
+			kind: "text",
+			partPath: text.partPath,
+			contentUrl: text.contentUrl,
+		};
 	return null;
 };
+
+/**
+ * The text of the picked part, when the description brought it along. Undefined
+ * for every other answer, also one from a server or a device's storage that
+ * knows no `body`: the part's `contentUrl` has the text then.
+ */
+export const describedText = (
+	message: Pick<RemitImapDescribeMessageResponse, "body"> | undefined,
+	picked: PickedBodyPart | null,
+): string | undefined =>
+	message?.body?.state === "Ready" && message.body.partPath === picked?.partPath
+		? message.body.content
+		: undefined;
 
 /**
  * Discriminated reason for a body-fetch failure. The SPA uses this to render

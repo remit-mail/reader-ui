@@ -150,9 +150,10 @@ export function useCollectionUnreadCount(
 	const query = collectionUnreadQuery(collection, criteria);
 	const { data } = useQuery({
 		queryKey: unifiedThreadOperationsListAllThreadsQueryKey({ query }),
-		queryFn: async () => {
+		queryFn: async ({ signal }) => {
 			const { data: page } = await unifiedThreadOperationsListAllThreads({
 				query,
+				signal,
 				throwOnError: true,
 			});
 			return page;
