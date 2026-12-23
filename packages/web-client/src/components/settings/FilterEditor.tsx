@@ -17,6 +17,7 @@ import {
 	type MatchOperator,
 	previewCountSummary,
 	type RuleScope,
+	SeverityAlert,
 } from "@remit/ui";
 import { CircleCheck, LoaderCircle } from "@remit/ui/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -352,7 +353,10 @@ function ReapplyProgress({
 		.join("");
 	return (
 		<div className="p-6">
-			<FailureAlert
+			<SeverityAlert
+				severity={
+					failed || notStarted || progress.failedCount > 0 ? "error" : "warning"
+				}
 				title={
 					failed
 						? "Move failed"
@@ -385,7 +389,7 @@ function ReapplyProgress({
 				>
 					Done
 				</Button>
-			</FailureAlert>
+			</SeverityAlert>
 		</div>
 	);
 }

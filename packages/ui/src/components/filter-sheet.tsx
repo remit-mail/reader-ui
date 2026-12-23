@@ -222,10 +222,10 @@ export function FilterToggle() {
 			aria-label={open ? "Collapse filters" : "Expand filters"}
 			title="Filters"
 			className={cn(
-				"aria-expanded:bg-transparent",
+				"aria-expanded:not-hover:bg-transparent",
 				active
-					? "text-link aria-expanded:text-link"
-					: "text-faint aria-expanded:text-faint",
+					? "text-link aria-expanded:not-hover:text-link"
+					: "text-faint aria-expanded:not-hover:text-faint",
 			)}
 		>
 			<ChevronDown

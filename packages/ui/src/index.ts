@@ -144,7 +144,7 @@ export { DrawerRow } from "./components/drawer-row.js";
 export { withAllDay, withStartDate } from "./components/event-editor.js";
 export { EventEditorPane } from "./components/event-editor-pane.js";
 export { EventSuggestionCard } from "./components/event-suggestion-card.js";
-export { FailureAlert } from "./components/failure-alert.js";
+export { FailureAlert, SeverityAlert } from "./components/failure-alert.js";
 export type { ClauseDraft } from "./components/filter-clause-chip.js";
 export {
 	type ClauseField,
