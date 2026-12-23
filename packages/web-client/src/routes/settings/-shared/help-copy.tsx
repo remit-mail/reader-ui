@@ -43,7 +43,7 @@ export const accountsHelp = (
 
 export const appearanceHelp = (
 	<div className="space-y-3">
-		<p>
+		<p className="hidden desktop:block">
 			<strong className="text-foreground">Density</strong> sets the spacing of
 			message rows in a folder on a wide screen. Compact fits more rows;
 			Comfortable gives each row more room.

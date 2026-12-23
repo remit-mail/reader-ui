@@ -76,6 +76,7 @@ export interface CalendarInviteCardProps {
 	 * it holds Add, Maybe and Remove; the answers that write nothing stay live.
 	 */
 	addBlocked?: ReactNode;
+	touch?: boolean;
 	className?: string;
 }
 
@@ -120,6 +121,7 @@ export function CalendarInviteCard({
 	failure = "",
 	reportHref,
 	addBlocked,
+	touch,
 	className,
 }: CalendarInviteCardProps) {
 	const hue = calendarColorClasses(color);
@@ -182,9 +184,9 @@ export function CalendarInviteCard({
 						{onOpenNewer && (
 							<Button
 								variant="secondary"
-								size="sm"
+								size={touch ? "default" : "sm"}
 								onClick={onOpenNewer}
-								className="mt-2"
+								className={cn("mt-2", touch && "min-h-11")}
 							>
 								Open the newer invitation
 							</Button>
@@ -205,11 +207,12 @@ export function CalendarInviteCard({
 							so.
 						</p>
 						{onRemove && (
-							<div className="mt-2 flex gap-2">
+							<div className={cn("mt-2 flex gap-2", touch && "flex-wrap")}>
 								<Button
-									size="sm"
+									size={touch ? "default" : "sm"}
 									onClick={onRemove}
 									disabled={busy || addBlocked !== undefined}
+									className={cn(touch && "min-h-11 flex-1")}
 								>
 									<Trash />
 									Remove from calendar
@@ -217,9 +220,10 @@ export function CalendarInviteCard({
 								{onReopen && (
 									<Button
 										variant="secondary"
-										size="sm"
+										size={touch ? "default" : "sm"}
 										onClick={onReopen}
 										disabled={busy}
+										className={cn(touch && "min-h-11 flex-1")}
 									>
 										Keep it
 									</Button>
@@ -251,11 +255,12 @@ export function CalendarInviteCard({
 			{!stale &&
 				(rsvp === "noReply" && invite.state !== "dismissed" ? (
 					<div className="flex flex-col gap-2 border-t border-border pt-3">
-						<div className="flex gap-2">
+						<div className={cn("flex gap-2", touch && "flex-wrap")}>
 							<Button
-								size="sm"
+								size={touch ? "default" : "sm"}
 								onClick={onAdd}
 								disabled={busy || addBlocked !== undefined}
+								className={cn(touch && "min-h-11 flex-1")}
 							>
 								<Calendar />
 								Add to calendar
@@ -263,18 +268,20 @@ export function CalendarInviteCard({
 							{onTentative && (
 								<Button
 									variant="secondary"
-									size="sm"
+									size={touch ? "default" : "sm"}
 									onClick={onTentative}
 									disabled={busy || addBlocked !== undefined}
+									className={cn(touch && "min-h-11 flex-1")}
 								>
 									Maybe
 								</Button>
 							)}
 							<Button
 								variant="secondary"
-								size="sm"
+								size={touch ? "default" : "sm"}
 								onClick={onDecline}
 								disabled={busy}
+								className={cn(touch && "min-h-11 flex-1")}
 							>
 								<X />
 								Decline
@@ -282,19 +289,19 @@ export function CalendarInviteCard({
 						</div>
 						<Button
 							variant="ghost"
-							size="sm"
+							size={touch ? "default" : "sm"}
 							onClick={onOfferOtherTimes}
-							className="self-start"
+							className={cn("self-start", touch && "min-h-11 w-full")}
 						>
 							Offer other times
 						</Button>
 						{mute && (
 							<Button
 								variant="ghost"
-								size="sm"
+								size={touch ? "default" : "sm"}
 								onClick={mute.onMute}
 								disabled={busy}
-								className="self-start"
+								className={cn("self-start", touch && "min-h-11 w-full")}
 							>
 								<BellOff />
 								{`Stop offering invitations from ${mute.sender}`}
@@ -315,9 +322,10 @@ export function CalendarInviteCard({
 							{onReopen && (
 								<Button
 									variant="ghost"
-									size="sm"
+									size={touch ? "default" : "sm"}
 									onClick={onReopen}
 									disabled={busy}
+									className={touch ? "min-h-11" : ""}
 								>
 									Change
 								</Button>
@@ -325,8 +333,9 @@ export function CalendarInviteCard({
 							{rsvp === "declined" && (
 								<Button
 									variant="secondary"
-									size="sm"
+									size={touch ? "default" : "sm"}
 									onClick={onOfferOtherTimes}
+									className={touch ? "min-h-11" : ""}
 								>
 									Offer other times
 								</Button>

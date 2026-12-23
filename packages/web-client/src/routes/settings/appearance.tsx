@@ -59,7 +59,7 @@ function AppearanceSettings() {
 						</Tabs>
 						<p className="text-xs text-faint">
 							Sets the spacing of message rows in a folder. Unified inbox,
-							Starred and Drafts keep their comfortable rows.
+							Starred, labels, Drafts and Outbox keep their comfortable rows.
 						</p>
 					</div>
 				)}

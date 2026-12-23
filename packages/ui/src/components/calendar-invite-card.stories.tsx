@@ -114,6 +114,11 @@ export const Cancelled: Story = {
 	},
 };
 
+/** Thumb-sized targets, wrapped so three answers fit a phone. */
+export const Touch: Story = {
+	args: { ...base, touch: true },
+};
+
 /**
  * The card answering for real, so the review is a click-through. Every answer,
  * dismissing included, offers Change, which asks again.

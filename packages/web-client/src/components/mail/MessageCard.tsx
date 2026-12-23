@@ -76,7 +76,7 @@ const StarButton = ({
 		disabled={isStarPending}
 		aria-label={isStarred ? "Remove star" : "Add star"}
 		className={cn(
-			"size-4.5 hover:text-warning",
+			"size-4.5 hover:text-warning disabled:pointer-events-auto",
 			isStarred
 				? "text-warning"
 				: cn(

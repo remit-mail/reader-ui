@@ -85,8 +85,6 @@ export const ChosenByHand: Story = {
 	},
 };
 
-const focused = () => document.activeElement as HTMLElement;
-
 const openMenu = async (canvasElement: HTMLElement): Promise<void> => {
 	await userEvent.click(
 		within(canvasElement).getByRole("button", {
@@ -160,7 +158,9 @@ export const EscapeReturnsFocus: Story = {
 	play: async ({ canvasElement }) => {
 		await openMenu(canvasElement);
 		const menu = await screen.findByTestId("compose-language-menu");
-		await waitFor(() => expect(menu).toContainElement(focused()));
+		await waitFor(() =>
+			expect(menu.contains(document.activeElement)).toBe(true),
+		);
 		await userEvent.keyboard("{Escape}");
 
 		await waitFor(() =>

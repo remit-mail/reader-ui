@@ -117,7 +117,7 @@ const RemitDraftRow = ({
 					onDelete(row.id);
 				}}
 				disabled={isDeleting}
-				className="text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-destructive focus:opacity-100"
+				className="text-muted-foreground opacity-0 transition-colors group-hover:opacity-100 hover:text-destructive focus:opacity-100 disabled:pointer-events-auto disabled:opacity-0 group-hover:disabled:opacity-50"
 				title="Delete draft"
 			>
 				<Trash className="size-3.5" />
