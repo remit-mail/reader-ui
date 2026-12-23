@@ -96,13 +96,6 @@ export function useCollectionList(
 		setActiveFilters(new Set());
 	}, []);
 
-	// The empty state's way out has to clear everything its headline names, or
-	// it is a button that leaves the list exactly as narrowed as it found it.
-	const clearNarrowing = useCallback(() => {
-		clearFilters();
-		onLeaveSearch();
-	}, [clearFilters, onLeaveSearch]);
-
 	const { freeText: sq, tokens: queryTokens } = useMemo(
 		() =>
 			parseSearchTokens(searchQuery.trim().toLowerCase(), {
@@ -237,11 +230,14 @@ export function useCollectionList(
 				: queryTokens,
 		[collection, queryTokens],
 	);
+	// The search that holds Spam back is the one that reaches past the inboxes.
+	const wholeReach = holdsSpamOut ? "whole-search" : "whole-folder";
 	const listFilter = listNarrowing({
 		chips: { category: selectedCategory, attributes: activeFilters },
 		tokens: narrowingTokens,
-		reach: residualTokens.length > 0 ? "loaded-pages" : "whole-folder",
-		onClear: clearNarrowing,
+		reach: residualTokens.length > 0 ? "loaded-pages" : wholeReach,
+		onClearFilters: clearFilters,
+		onLeaveSearch,
 	});
 
 	return {
