@@ -12,7 +12,7 @@ export const describedMessage = {
 		from: [
 			{
 				addressId: "addr-1",
-				name: "Mondial Relay",
+				name: "Northwind Parcels",
 				email: "delivery.notice@gmail.example",
 			},
 		],

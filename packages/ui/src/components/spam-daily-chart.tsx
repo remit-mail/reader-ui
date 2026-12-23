@@ -18,6 +18,20 @@ const TONES = {
 	danger: { moved: "bg-destructive", warned: "bg-destructive/35" },
 };
 
+/** The key to one verdict: its colour in the spam and in the phishing chart. */
+export function SpamChartKey({ verdict }: { verdict: "moved" | "warned" }) {
+	return (
+		<span aria-hidden="true" className="flex gap-0.5">
+			{Object.values(TONES).map((tone) => (
+				<span
+					key={tone[verdict]}
+					className={cn("size-2 rounded-full", tone[verdict])}
+				/>
+			))}
+		</span>
+	);
+}
+
 export const spamDayDescription = (day: SpamDay): string =>
 	`${day.date}: ${day.moved} moved, ${day.warned} warned`;
 
