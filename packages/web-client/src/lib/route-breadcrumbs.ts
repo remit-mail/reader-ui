@@ -5,32 +5,29 @@
  * the reporter leaves the template blank.
  *
  * PRIVACY — like request breadcrumbs, this is METADATA ONLY and the tracker is
- * public. A route entry is the resolved PATHNAME and a timestamp. The query
- * string is dropped: a search route's `?q=` carries the user's query text.
- * Opaque path ids (a message id in the path) are acceptable — they already
- * appear in the report's URL section.
+ * public. A route entry is the id of the route the router matched, such as
+ * `/mail/$mailboxId/$threadId/`, and a timestamp. The concrete path stays here.
  */
 
 export interface RouteBreadcrumb {
-	/** Resolved pathname only — never the query string (see file header). */
-	path: string;
+	/** The matched route's id, or undefined where no route matched. */
+	route: string | undefined;
 	timestamp: string;
 }
 
 const MAX_ENTRIES = 8;
 
 const ring: RouteBreadcrumb[] = [];
+let lastPathname: string | undefined;
 
 /**
- * Record a navigation. `path` is expected to be a pathname; any query or hash
- * is stripped defensively so a caller passing a full location cannot leak query
- * text into a breadcrumb.
+ * Record a navigation. The pathname only tells one place from the next, so that
+ * opening a second thread is a step and a changed query is not.
  */
-export function recordRoute(path: string): void {
-	const clean = path.split(/[?#]/)[0];
-	const last = ring[ring.length - 1];
-	if (last && last.path === clean) return;
-	ring.push({ path: clean, timestamp: new Date().toISOString() });
+export function recordRoute(pathname: string, route: string | undefined): void {
+	if (pathname === lastPathname) return;
+	lastPathname = pathname;
+	ring.push({ route, timestamp: new Date().toISOString() });
 	if (ring.length > MAX_ENTRIES) ring.shift();
 }
 
@@ -42,4 +39,5 @@ export function getRecentRoutes(): readonly RouteBreadcrumb[] {
 /** Test-only: clear the ring. */
 export function __resetRouteBreadcrumbs(): void {
 	ring.length = 0;
+	lastPathname = undefined;
 }
