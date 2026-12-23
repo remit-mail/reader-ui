@@ -180,11 +180,9 @@ describe("savedRuleRun", () => {
 		});
 	});
 
-	it("isn't sure about the rest when the job isn't, though the direct run was refused", () => {
-		const direct = {
-			...run("runStopped", 2, 0, 2),
-			refusal: "That folder is read only.",
-		};
+	it("isn't sure about the rest when the job isn't, and keeps why the direct run was refused", () => {
+		const refusal = "That folder is read only.";
+		const direct = { ...run("runStopped", 2, 0, 2), refusal };
 		for (const state of [
 			"backApplyStartFailed",
 			"backApplyRestartFailed",
@@ -197,7 +195,7 @@ describe("savedRuleRun", () => {
 			} = savedRuleRun<typeof direct | typeof job>(job, direct);
 			assert.equal(said.state, "runStopped");
 			assert.equal(said.unconfirmed, true);
-			assert.equal(said.refusal, undefined);
+			assert.equal(said.refusal, refusal);
 		}
 	});
 
@@ -224,11 +222,13 @@ describe("savedRuleRun", () => {
 		assert.deepEqual(savedRuleRun(complete, stopped), {
 			...run("runStopped", 7, 6, 1),
 			remaining: undefined,
+			unconfirmed: undefined,
 		});
 		assert.equal(savedRuleRun(failed, run("backApplyComplete", 2, 2)), failed);
 		assert.deepEqual(savedRuleRun(failed, stopped), {
 			...run("runStopped", 7, 4, 3),
 			remaining: undefined,
+			unconfirmed: undefined,
 		});
 		// This job failed without saying how much it left.
 		assert.equal(savedRuleRun(run("backApplyFailed"), stopped).failed, 0);

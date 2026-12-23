@@ -808,6 +808,25 @@ describe("runCopy", () => {
 		assert.equal(rule("runStopped").leftAlone, undefined);
 	});
 
+	it("keeps refused mail apart from the rest that may have moved", () => {
+		const { title, detail, failureListLabel } = runCopy({
+			state: "runStopped",
+			verb: "organize",
+			scope: "standing",
+			matched: 2,
+			applied: 0,
+			failed: 0,
+			refusal: "That folder is read only.",
+			unconfirmed: true,
+		});
+		assert.equal(title, "Rule saved — Remit isn't sure about the rest");
+		assert.equal(failureListLabel, "Not organized");
+		assert.match(
+			detail,
+			/The mail below wasn't moved\. That folder is read only\. The rest may have moved too\. The rule/,
+		);
+	});
+
 	it("doesn't list mail as not moved that may have moved", () => {
 		const { failureListLabel } = runCopy({
 			state: "runStopped",

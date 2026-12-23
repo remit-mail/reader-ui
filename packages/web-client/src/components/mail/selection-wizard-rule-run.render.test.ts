@@ -221,6 +221,26 @@ it("says at once that a move outside the inbox was refused, while the job runs",
 	assert.equal(mounted.query('[aria-label="Notifications"]'), null);
 });
 
+it("keeps refused mail apart from the rest when the next pass gets no answer", async () => {
+	const { mounted, press } = await saveRule(
+		({ method }) => {
+			if (method === "POST") throw new TypeError("Failed to fetch");
+			return { remainingCount: 320, nextPosition: "p500" };
+		},
+		() => httpError(403, "That folder is read only."),
+	);
+	await press("Retry 1");
+	await mounted.waitFor(() =>
+		mounted.text().includes("Remit isn't sure about the rest"),
+	);
+	assert.match(
+		mounted.text(),
+		/The mail below wasn't moved\. That folder is read only\. The rest may have moved too\./,
+	);
+	assert.match(mounted.text(), /Not organizedAlice/);
+	assert.doesNotMatch(mounted.text(), /Not confirmed/);
+});
+
 it("goes on where a pass ended, and closes once nothing is left", async () => {
 	const { mounted, requests, press, finished } = await saveRule(
 		({ method, path }) =>

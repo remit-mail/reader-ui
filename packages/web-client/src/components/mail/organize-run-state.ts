@@ -48,7 +48,7 @@ export const savedRuleRun = <T extends RunReading>(
 	if (isUnderway(direct)) return direct;
 	if (job.state === "statusUnknown") return going;
 	if (direct.state === "backApplyComplete") return isJobCovered ? direct : job;
-	const both = {
+	return {
 		...direct,
 		matched: job.matched + direct.matched,
 		applied: job.applied + direct.applied,
@@ -58,11 +58,9 @@ export const savedRuleRun = <T extends RunReading>(
 				? job.failed + direct.failed
 				: 0,
 		remaining: job.remaining,
+		// A refusal speaks for the ticked mail only. The job may be moving the rest.
+		unconfirmed: direct.unconfirmed || job.unconfirmed,
 	};
-	// A refusal speaks for the ticked mail only. The job may be moving the rest.
-	return job.unconfirmed
-		? { ...both, unconfirmed: true, refusal: undefined }
-		: both;
 };
 
 /** What the run screen knows about a back-apply job it is reporting on. */

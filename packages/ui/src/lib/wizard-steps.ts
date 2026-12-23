@@ -646,6 +646,14 @@ export const runCopy = ({
 		};
 	}
 	if (state === "runStopped") {
+		const inDoubt = unconfirmed
+			? "The rest may have moved too."
+			: "The rest stayed where it was, apart from any mail already on its way when the run stopped.";
+		// Only a saved rule can have both: its ticked mail was refused, and the pass
+		// over the rest may have started.
+		const refused = unconfirmed
+			? `The mail below wasn't moved. ${refusal} ${inDoubt}`
+			: `The rest stayed where it was. ${refusal}`;
 		return {
 			...shared,
 			title: !standing
@@ -654,8 +662,8 @@ export const runCopy = ({
 					? "Rule saved — Remit isn't sure about the rest"
 					: "Rule saved — some mail stayed put",
 			detail: standing
-				? `${failed > 0 ? `${applied} of ${matched}` : applied} ${done}. ${refusal === undefined ? `The rest ${unconfirmed ? "may have moved too" : "stayed where it was, apart from any mail already on its way when the run stopped"}.` : `The rest stayed where it was. ${refusal}`}${more}${ruleStands}`
-				: `${applied} of ${matched} ${done}. ${refusal === undefined ? "The rest were not sent, apart from the ones already on their way when the run stopped — those may still have gone through." : `The rest stayed where it was. ${refusal}`}`,
+				? `${failed > 0 ? `${applied} of ${matched}` : applied} ${done}. ${refusal === undefined ? inDoubt : refused}${more}${ruleStands}`
+				: `${applied} of ${matched} ${done}. ${refusal === undefined ? "The rest were not sent, apart from the ones already on their way when the run stopped — those may still have gone through." : refused}`,
 			tone: "warning",
 			dismissLabel: "Close",
 			retryLabel: retryFailed,
