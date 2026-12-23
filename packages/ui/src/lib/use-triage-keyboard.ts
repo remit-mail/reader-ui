@@ -2,11 +2,9 @@ import { useEffect, useRef } from "react";
 import type { TriageHandlers } from "./keymap.js";
 import {
 	dispatchKey,
-	isControlTarget,
-	isEditableTarget,
+	keyStrokeOf,
 	type SequencePrefix,
 } from "./keymap-dispatch.js";
-import { DESKTOP_MEDIA_QUERY } from "./layout-breakpoints.js";
 import { overlayStack, resolveAgainstOverlays } from "./overlay-scope.js";
 
 interface UseTriageKeyboardOptions {
@@ -85,18 +83,7 @@ export function useTriageKeyboard({
 		};
 
 		const onKeyDown = (event: KeyboardEvent) => {
-			const result = dispatchKey(
-				{
-					key: event.key,
-					shiftKey: event.shiftKey,
-					metaKey: event.metaKey,
-					ctrlKey: event.ctrlKey,
-					altKey: event.altKey,
-					inEditable: isEditableTarget(event.target),
-					onControl: isControlTarget(event.target),
-				},
-				prefixRef.current,
-			);
+			const result = dispatchKey(keyStrokeOf(event), prefixRef.current);
 
 			// An overlay is the leaf of the shortcut tree: while one is on screen it
 			// answers what it serves — through `overlay-scope`'s own listener, which
@@ -120,14 +107,6 @@ export function useTriageKeyboard({
 			}
 
 			if (result.action === null) return;
-
-			// Typing on after leaving the search field must not delete mail. On the
-			// desktop layout Backspace stays, because it is a Mac laptop's delete key.
-			if (
-				event.key === "Backspace" &&
-				!window.matchMedia(DESKTOP_MEDIA_QUERY).matches
-			)
-				return;
 
 			if (event.defaultPrevented) return;
 

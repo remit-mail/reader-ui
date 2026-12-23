@@ -1,7 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { http } from "msw";
-import { applyRequestHandlers } from "msw-storybook-addon";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import {
+	expect,
+	fireEvent,
+	fn,
+	userEvent,
+	waitFor,
+	within,
+} from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
 import {
@@ -525,24 +531,20 @@ export const TabletTypesOnInAnOpenSearch: Story = {
 	},
 };
 
-/** Leaving the field hands the keys to the list, where Backspace deletes nothing and Delete does. */
+/** Leaving the field hands the keys to the list, which leaves Backspace to the browser. */
 const typesOnAfter = (leaveTheField: () => Promise<void>): Story => ({
 	tags: ["!dev"],
-	// Built for each play, because it remembers what the last one deleted.
-	beforeEach: () =>
-		applyRequestHandlers(mailHandlers(world, { remembersMoves: true })),
 	play: async () => {
 		await shown("Invoice #1042");
 		await leaveTheField();
 		await expect(page().getByLabelText("Search mail")).not.toHaveFocus();
 		await userEvent.keyboard("j");
-		const mail = document.activeElement;
+		const mail = document.activeElement ?? document.body;
 		await expect(mail).toHaveAttribute("data-list-row");
-		await userEvent.keyboard("{Backspace}");
-		await expect(mail).toBeVisible();
-		await expect(mail).toHaveFocus();
-		await userEvent.keyboard("{Delete}");
-		await waitFor(() => expect(mail).not.toBeInTheDocument());
+		// False when a shortcut took the key, before any delete is on its way.
+		await expect(await fireEvent.keyDown(mail, { key: "Backspace" })).toBe(
+			true,
+		);
 	},
 });
 

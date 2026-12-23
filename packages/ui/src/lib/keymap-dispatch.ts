@@ -1,4 +1,5 @@
 import type { TriageAction } from "./keymap.js";
+import { DESKTOP_MEDIA_QUERY } from "./layout-breakpoints.js";
 
 /**
  * Pure dispatch core for the global triage keyboard layer (#429).
@@ -28,6 +29,8 @@ export interface KeyStroke {
 	 * be activated from the keyboard.
 	 */
 	onControl: boolean;
+	/** Whether the desktop layout is on screen. */
+	isDesktop: boolean;
 }
 
 /** Pending sequence-prefix state. `"g"` means a `g` was pressed recently. */
@@ -66,6 +69,8 @@ const GO_TO_SEQUENCE: Record<string, TriageAction> = {
 interface PlainBinding {
 	action: TriageAction;
 	requireShift?: boolean;
+	/** The phone and tablet layouts leave the key alone. */
+	desktopOnly?: boolean;
 }
 
 /**
@@ -84,8 +89,9 @@ const PLAIN_BINDINGS: Record<string, PlainBinding> = {
 	enter: { action: "openFocused" },
 	" ": { action: "toggleSelect" },
 	delete: { action: "delete" },
-	// Desktop layout only: `useTriageKeyboard` drops it on the others.
-	backspace: { action: "delete" },
+	// A Mac laptop's delete key. Elsewhere, typing on after leaving the search
+	// field must not delete mail.
+	backspace: { action: "delete", desktopOnly: true },
 	u: { action: "toggleRead" },
 	x: { action: "toggleSelect" },
 	r: { action: "reply" },
@@ -191,6 +197,7 @@ export function dispatchKey(
 	// Plain single-key bindings.
 	const binding = PLAIN_BINDINGS[lower];
 	if (binding) {
+		if (binding.desktopOnly && !stroke.isDesktop) return NONE;
 		const needsShift = binding.requireShift === true;
 		// `?`, `#`, `!` are produced with Shift on most layouts; their entries
 		// are keyed by the produced character so we don't gate on shift here.
@@ -255,4 +262,18 @@ export function isControlTarget(target: EventTarget | null): boolean {
 	// but the list owns Enter/Space on its rows; a control nested *inside* a row
 	// (the select checkbox) is a control like any other and keeps its own keys.
 	return !control.hasAttribute(ROW_ATTRIBUTE);
+}
+
+/** The keystroke a DOM event stands for, read once for every keyboard layer. */
+export function keyStrokeOf(event: KeyboardEvent): KeyStroke {
+	return {
+		key: event.key,
+		shiftKey: event.shiftKey,
+		metaKey: event.metaKey,
+		ctrlKey: event.ctrlKey,
+		altKey: event.altKey,
+		inEditable: isEditableTarget(event.target),
+		onControl: isControlTarget(event.target),
+		isDesktop: window.matchMedia(DESKTOP_MEDIA_QUERY).matches,
+	};
 }
