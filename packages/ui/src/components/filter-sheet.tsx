@@ -3,7 +3,6 @@ import {
 	type ReactNode,
 	useCallback,
 	useContext,
-	useEffect,
 	useMemo,
 	useState,
 } from "react";
@@ -71,6 +70,14 @@ export interface FilterSheetProps {
 	children?: React.ReactNode;
 }
 
+type FilterConfig = Omit<FilterSheetProps, "children">;
+
+const activeCategory = ({ categories, selectedCategory }: FilterConfig) =>
+	categories.slice(1).find((c) => c.id === selectedCategory);
+
+const isNarrowing = (filter: FilterConfig): boolean =>
+	activeCategory(filter) !== undefined || filter.activeFilters.size > 0;
+
 function ChevronDown({ className }: { className?: string }) {
 	return (
 		<svg
@@ -104,11 +111,8 @@ function Close({ className }: { className?: string }) {
 interface FilterPanelState {
 	open: boolean;
 	setOpen: (open: boolean) => void;
-	/** Whether the sheet under this provider is narrowing the list right now. */
-	active: boolean;
-	setActive: (active: boolean) => void;
-	/** Whether a sheet is mounted for the caret to open. */
-	hasSheet: boolean;
+	/** The filter of the sheet that is mounted, if one is. */
+	filter: FilterConfig | undefined;
 }
 
 const FilterPanelCtx = createContext<FilterPanelState | null>(null);
@@ -119,8 +123,9 @@ const FilterPanelCtx = createContext<FilterPanelState | null>(null);
  * `FilterToggle`, the sheet drops its own trigger row, and the sheet keeps its
  * filter state exactly where it already lives.
  *
- * `hasSheet` states whether a sheet is mounted right now, and the caret stands
- * down for as long as there is no panel behind it. It is required: a view whose
+ * `filter` is the mounted sheet's own filter, or `undefined` while no sheet is
+ * mounted, and the caret stands down for as long as there is no panel behind
+ * it. It is required: a view whose
  * body is sometimes something else — a skeleton, an empty state, an error —
  * would otherwise inherit a caret over nothing by saying nothing. Compute it
  * from what the body renders, in the same pass that renders it.
@@ -131,17 +136,16 @@ const FilterPanelCtx = createContext<FilterPanelState | null>(null);
  */
 export function FilterPanelProvider({
 	children,
-	hasSheet,
+	filter,
 	open: openProp,
 	onOpenChange,
 }: {
 	children?: ReactNode;
-	hasSheet: boolean;
+	filter: FilterConfig | undefined;
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
 }) {
 	const [internalOpen, setInternalOpen] = useState(false);
-	const [active, setActive] = useState(false);
 	const open = openProp ?? internalOpen;
 	const setOpen = useCallback(
 		(next: boolean) => {
@@ -151,8 +155,8 @@ export function FilterPanelProvider({
 		[openProp, onOpenChange],
 	);
 	const value = useMemo(
-		() => ({ open, setOpen, active, setActive, hasSheet }),
-		[open, setOpen, active, hasSheet],
+		() => ({ open, setOpen, filter }),
+		[open, setOpen, filter],
 	);
 	return (
 		<FilterPanelCtx.Provider value={value}>{children}</FilterPanelCtx.Provider>
@@ -182,8 +186,9 @@ export function FilterPanelBoundary({ children }: { children: ReactNode }) {
 export function FilterToggle() {
 	const panel = useContext(FilterPanelCtx);
 	const phone = useMatchMedia(PHONE_MEDIA_QUERY);
-	if (!panel?.hasSheet) return null;
-	const { open, active, setOpen } = panel;
+	if (!panel?.filter) return null;
+	const { open, setOpen } = panel;
+	const active = isNarrowing(panel.filter);
 	if (phone)
 		return (
 			<Button
@@ -243,13 +248,96 @@ function DrawerChoices({
 						type="button"
 						aria-pressed={isOn(id)}
 						onClick={() => onPick(id)}
-						className={drawerChipClass(isOn(id))}
+						// A bold label is wider, and could push the next one to a new line.
+						className={cn(drawerChipClass(isOn(id)), "font-normal")}
 					>
 						{label}
 					</button>
 				))}
 			</div>
 		</fieldset>
+	);
+}
+
+function ActiveChips({ filter }: { filter: FilterConfig }) {
+	const category = activeCategory(filter);
+	return (
+		<>
+			{category && (
+				<Badge variant={category.variant ?? "secondary"}>
+					{category.label}
+				</Badge>
+			)}
+			{filter.filters
+				.filter((f) => filter.activeFilters.has(f.id))
+				.map((f) => (
+					<span
+						key={f.id}
+						className="inline-flex items-center rounded-full border border-link tint [--c:var(--fabric-accent)] px-2 py-0.5 text-xs font-medium"
+					>
+						{f.label}
+					</span>
+				))}
+		</>
+	);
+}
+
+/** Which filter is on, a tap from its drawer, and the way to clear it. */
+function PhoneFilterRow({
+	filter,
+	onOpen,
+}: {
+	filter: FilterConfig;
+	onOpen: () => void;
+}) {
+	const on = isNarrowing(filter);
+	return (
+		<div className="flex shrink-0 items-center px-2">
+			<button
+				type="button"
+				aria-haspopup="dialog"
+				onClick={onOpen}
+				className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-md px-2 py-1 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+			>
+				{on ? (
+					<>
+						<span className="sr-only">Filter, on:</span>
+						<ActiveChips filter={filter} />
+					</>
+				) : (
+					<>
+						<Funnel
+							className="size-4 text-muted-foreground"
+							aria-hidden="true"
+						/>
+						Filter
+					</>
+				)}
+			</button>
+			{on && (
+				<Button
+					variant="ghost"
+					aria-label="Clear filters"
+					onClick={filter.onClear}
+					className="h-11"
+				>
+					Clear
+				</Button>
+			)}
+		</div>
+	);
+}
+
+/**
+ * The filter that is on, for a phone's list header to render under its title:
+ * the drawer is closed, so the header is where a reader sees and clears it.
+ */
+export function FilterSummary() {
+	const panel = useContext(FilterPanelCtx);
+	const phone = useMatchMedia(PHONE_MEDIA_QUERY);
+	if (!phone || !panel?.filter || !isNarrowing(panel.filter)) return null;
+	return (
+		<PhoneFilterRow filter={panel.filter} onOpen={() => panel.setOpen(true)} />
 	);
 }
 
@@ -284,39 +372,19 @@ export function FilterSheet({
 		[isControlled, onExpandedChange, panel],
 	);
 
-	const defaultCategory = categories[0];
-	const isDefault =
-		defaultCategory !== undefined && selectedCategory === defaultCategory.id;
-
-	const hasActive = !isDefault || activeFilters.size > 0;
-
-	const setPanelActive = panel?.setActive;
-	useEffect(() => {
-		if (!setPanelActive) return;
-		setPanelActive(hasActive);
-		return () => setPanelActive(false);
-	}, [hasActive, setPanelActive]);
-
-	const activeCategory = categories.find((c) => c.id === selectedCategory);
+	const filter: FilterConfig = {
+		categories,
+		filters,
+		selectedCategory,
+		activeFilters,
+		onSelectCategory,
+		onToggleFilter,
+		onClear,
+	};
+	const hasActive = isNarrowing(filter);
 
 	const summaryChips = hasActive ? (
-		<>
-			{!isDefault && activeCategory && (
-				<Badge variant={activeCategory.variant ?? "secondary"}>
-					{activeCategory.label}
-				</Badge>
-			)}
-			{filters
-				.filter((f) => activeFilters.has(f.id))
-				.map((f) => (
-					<span
-						key={f.id}
-						className="inline-flex items-center rounded-full border border-link tint [--c:var(--fabric-accent)] px-2 py-0.5 text-xs font-medium"
-					>
-						{f.label}
-					</span>
-				))}
-		</>
+		<ActiveChips filter={filter} />
 	) : (
 		<span className="text-xs text-faint">Filters</span>
 	);
@@ -385,44 +453,10 @@ export function FilterSheet({
 		</fieldset>
 	);
 
-	const activeLabels = [
-		...(!isDefault && activeCategory ? [activeCategory] : []),
-		...filters.filter((f) => activeFilters.has(f.id)),
-	].map(({ label }) => label);
-
 	const phoneChrome = (
 		<>
-			{/* The header's button only says that a filter is on; this row says which. */}
-			{(hasActive || !panel) && (
-				<div className="flex shrink-0 items-center px-2">
-					<button
-						type="button"
-						aria-haspopup="dialog"
-						aria-label={
-							hasActive ? `Filter, on: ${activeLabels.join(", ")}` : "Filter"
-						}
-						onClick={() => setOpen(true)}
-						className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-md px-2 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-					>
-						{!panel && (
-							<Funnel
-								className="size-4 shrink-0 text-muted-foreground"
-								aria-hidden="true"
-							/>
-						)}
-						{summaryChips}
-					</button>
-					{hasActive && (
-						<Button
-							variant="ghost"
-							aria-label="Clear filters"
-							onClick={onClear}
-							className="h-11"
-						>
-							Clear
-						</Button>
-					)}
-				</div>
+			{!panel && (
+				<PhoneFilterRow filter={filter} onOpen={() => setOpen(true)} />
 			)}
 			<SidePanel
 				open={open}

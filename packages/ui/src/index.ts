@@ -369,6 +369,7 @@ export {
 	type FilterSheetCategory,
 	type FilterSheetFilter,
 	type FilterSheetProps,
+	FilterSummary,
 	FilterToggle,
 } from "./components/filter-sheet.js";
 export {

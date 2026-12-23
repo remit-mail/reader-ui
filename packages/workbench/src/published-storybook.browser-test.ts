@@ -153,11 +153,14 @@ const drag = async (
 	await cdp.detach();
 };
 
-const centre = async (page: Page, role: "button" | "heading", name: string) => {
-	const box = await page.getByRole(role, { name, exact: true }).boundingBox();
-	assert.ok(box, `no ${role} ${name} on the page`);
+const centreOf = async (element: Locator) => {
+	const box = await element.boundingBox();
+	assert.ok(box, `no ${element} on the page`);
 	return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
+
+const centre = (page: Page, role: "button" | "heading", name: string) =>
+	centreOf(page.getByRole(role, { name, exact: true }));
 
 interface Point {
 	x: number;
@@ -503,7 +506,8 @@ describe("the Storybook build published under a path prefix", () => {
 				await drawer.waitFor();
 				await page.waitForFunction(
 					(sheet) =>
-						sheet && sheet.getBoundingClientRect().bottom <= innerHeight + 1,
+						// Still, to the pixel.
+						sheet && sheet.getBoundingClientRect().bottom <= innerHeight,
 					await drawer.elementHandle(),
 				);
 			};
@@ -523,10 +527,11 @@ describe("the Storybook build published under a path prefix", () => {
 					const from = await centre(page, "heading", "Filter");
 					const start = await top();
 					const letGo = await (await fingerOn(page))(
-						line(from, { x: from.x, y: from.y + 200 }),
+						line(from, { x: from.x, y: from.y + 300 }),
 					);
-					const lag = 200 - ((await top()) - start);
-					assert.ok(lag >= 0 && lag <= 10, `${lag}px behind the finger`);
+					// The first few pixels tell a drag from a tap.
+					const lag = 300 - ((await top()) - start);
+					assert.ok(lag >= 0 && lag <= 20, `${lag}px behind the finger`);
 					await letGo();
 				},
 				"a tap behind it": () => page.touchscreen.tap(viewport.width / 2, 120),
@@ -542,18 +547,20 @@ describe("the Storybook build published under a path prefix", () => {
 
 			await opener.tap();
 			await opened();
-			const height = async () => (await drawer.boundingBox())?.height;
-			const before = await height();
-			for (const choice of ["Personal", "Unread"])
+			// A choice moves nothing: the chips stay under the thumb.
+			const unread = drawer.getByRole("button", { name: "Unread" });
+			const spot = await unread.boundingBox();
+			for (const choice of ["Marketing", "Personal", "Unread"]) {
 				await drawer.getByRole("button", { name: choice, exact: true }).tap();
-			assert.equal(await height(), before, "the drawer moved under the thumb");
+				assert.deepEqual(await unread.boundingBox(), spot, choice);
+			}
 			await back(page);
 			await gone();
-			const on = page.getByRole("button", {
-				name: "Filter, on: Personal, Unread",
-			});
-			await on.waitFor();
+			const on = page.getByRole("button", { name: /^Filter, on:/ });
+			assert.equal(await on.innerText(), "Filter, on:\nPersonal\nUnread");
 			await row.waitFor({ state: "detached" });
+			const title = await centre(page, "heading", "Unified inbox");
+			assert.ok(title.y < (await centreOf(on)).y, "the title moved down");
 			for (const button of [
 				opener,
 				on,
