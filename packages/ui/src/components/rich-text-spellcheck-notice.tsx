@@ -115,7 +115,7 @@ export function RichTextSpellcheckNotice({
 						The {languageLabel(status.language)} dictionary did not load.
 					</p>
 					<p
-						className="mt-0.5 text-muted-foreground"
+						className="mt-0.5 text-muted-foreground wrap-anywhere"
 						data-testid="spellcheck-detail"
 					>
 						{status.detail}. The browser is still checking your spelling.
