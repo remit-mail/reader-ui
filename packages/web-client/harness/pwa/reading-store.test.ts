@@ -216,3 +216,44 @@ test("the list of downloads leaves out the text that a stored email keeps offlin
 	await wipeDownloads();
 	mock.restoreAll();
 });
+
+test("a saved text outlives a later description of the same part without it", async () => {
+	await bind(tenantA);
+	const at = `${origin}/api/messages/m-1`;
+	const text = { state: "Ready", partPath: "1", content: "<p>Text</p>" };
+	const description = (contentUrl: string, partPath = "1") => ({
+		bodyParts: [
+			{ partPath, mediaType: "TEXT", mediaSubtype: "HTML", contentUrl },
+		],
+	});
+	const answers = [
+		{ sent: { ...description("/1?sig=a"), body: text }, body: text },
+		{ sent: description("/1?sig=b"), body: text },
+		{
+			sent: {
+				...description("/1?sig=c"),
+				body: { state: "Pending", partPath: "1" },
+			},
+			body: text,
+		},
+		{ sent: description("/2?sig=d", "2"), body: undefined },
+	];
+	for (const { sent, body } of answers) {
+		mock.method(globalThis, "fetch", async () =>
+			json("a", JSON.stringify(sent)),
+		);
+		const online = await respond(tenantA, undefined, at);
+		assert.deepEqual(await online.response.json(), sent);
+		await online.saved;
+		mock.method(globalThis, "fetch", async () => {
+			throw new TypeError("Failed to fetch");
+		});
+		const offline = await respond(tenantA, undefined, at);
+		assert.deepEqual(await offline.response.json(), {
+			bodyParts: sent.bodyParts,
+			...(body && { body }),
+		});
+	}
+	await wipeDownloads();
+	mock.restoreAll();
+});
