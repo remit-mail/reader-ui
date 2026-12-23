@@ -1,5 +1,4 @@
 import type { ComponentProps } from "react";
-import type { Alert } from "./components/ui/alert.js";
 import type { Input } from "./components/ui/input.js";
 
 export { AuthCard, type AuthCardProps } from "./components/auth-card.js";
@@ -10,7 +9,7 @@ export {
 	type SidePanelProps as DialogProps,
 } from "./components/side-panel.js";
 export {
-	Alert as Banner,
+	Alert,
 	AlertDescription,
 	AlertTitle,
 } from "./components/ui/alert.js";
@@ -30,4 +29,3 @@ export {
 } from "./components/ui/password-input.js";
 
 export type InputProps = ComponentProps<typeof Input>;
-export type BannerTone = NonNullable<ComponentProps<typeof Alert>["variant"]>;

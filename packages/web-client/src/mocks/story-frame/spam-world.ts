@@ -92,7 +92,7 @@ export const PARCEL_ROW: RemitImapThreadMessageResponse = {
 	...threadRow({
 		id: "parcel",
 		accountId: PERSONAL,
-		fromName: "Mondial Relay",
+		fromName: "Northwind Parcels",
 		fromEmail: "delivery.notice@gmail.example",
 		subject: "Your parcel could not be delivered",
 		snippet: "Pay the outstanding redelivery fee within 24 hours.",

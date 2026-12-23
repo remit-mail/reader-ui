@@ -10,13 +10,21 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import {
 	buttonVariants,
+	CardTable,
 	cn,
 	FailureAlert,
 	formatErrorMessage,
 	formatSpamScore,
 	LabelChip,
 	Skeleton,
+	SpamChartKey,
 	SpamDailyChart,
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
 	Tabs,
 	TabsList,
 	TabsTrigger,
@@ -150,17 +158,11 @@ function OverviewSection() {
 			</div>
 			<ul className="flex list-none flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
 				<li className="flex items-center gap-1.5">
-					<span
-						className="size-2 rounded-md bg-muted-foreground"
-						aria-hidden="true"
-					/>
+					<SpamChartKey verdict="moved" />
 					Reached the Move to Spam threshold
 				</li>
 				<li className="flex items-center gap-1.5">
-					<span
-						className="size-2 rounded-md bg-muted-foreground/35"
-						aria-hidden="true"
-					/>
+					<SpamChartKey verdict="warned" />
 					Warned
 				</li>
 			</ul>
@@ -261,60 +263,72 @@ function LatestSection() {
 				</span>
 			}
 		>
-			<div className="overflow-x-auto rounded-md border border-border">
-				<table className="w-full text-left text-dense">
-					<thead className="border-b border-border text-xs uppercase tracking-wide text-faint">
-						<tr>
-							<th className="px-3 py-2 font-medium">Sender</th>
-							<th className="px-3 py-2 font-medium">Subject and top reason</th>
-							<th className="px-3 py-2 font-medium">Date</th>
-							<th className="px-3 py-2 font-medium">Label</th>
-							<th className="px-3 py-2 font-medium">Action</th>
-						</tr>
-					</thead>
-					<tbody className="divide-y divide-border">
+			<CardTable>
+				<Table className="text-dense">
+					<TableHeader>
+						<TableRow>
+							<TableHead>Sender</TableHead>
+							<TableHead>Subject and top reason</TableHead>
+							<TableHead>Date</TableHead>
+							<TableHead>Label</TableHead>
+							<TableHead>Action</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
 						{latest.data.map((row) => {
 							const label = remitSpamLabel(row.labels);
 							if (!label) return null;
 							const verdict = flaggedVerdict(row.spamVerdict);
 							return (
-								<tr key={row.messageId} className="hover:bg-muted">
-									<td className="px-3 py-2 align-top text-foreground">
+								<TableRow key={row.messageId}>
+									<TableCell data-label="Sender">
 										{row.fromName ?? row.fromEmail ?? "Unknown"}
-									</td>
-									<td className="px-3 py-2 align-top">
-										<NavLink
-											to="/mail/label/$labelId/$threadId/$messageId"
-											params={{
-												labelId: label.labelId,
-												threadId: row.threadId,
-												messageId: row.messageId,
-											}}
-											className={cn(inlineLink, "text-foreground")}
-										>
-											{row.subject ?? "(No subject)"}
-										</NavLink>
-										{verdict && (
-											<p className="text-xs text-muted-foreground">
-												{topSpamReasonSentence(verdict.reasons)}
-											</p>
-										)}
-									</td>
-									<td className="whitespace-nowrap px-3 py-2 align-top text-muted-foreground tabular-nums">
+									</TableCell>
+									<TableCell
+										data-label="Subject and top reason"
+										data-phone="primary"
+										className="whitespace-normal"
+									>
+										<div>
+											<NavLink
+												to="/mail/label/$labelId/$threadId/$messageId"
+												params={{
+													labelId: label.labelId,
+													threadId: row.threadId,
+													messageId: row.messageId,
+												}}
+												className={cn(inlineLink, "text-foreground")}
+											>
+												{row.subject ?? "(No subject)"}
+											</NavLink>
+											{verdict && (
+												<p className="text-xs font-normal text-muted-foreground">
+													{topSpamReasonSentence(verdict.reasons)}
+												</p>
+											)}
+										</div>
+									</TableCell>
+									<TableCell
+										data-label="Date"
+										className="text-muted-foreground tabular-nums"
+									>
 										{formatEmailDate(row.sentDate)}
-									</td>
-									<td className="px-3 py-2 align-top">
+									</TableCell>
+									<TableCell data-label="Label" data-phone="summary">
 										<LabelChip label={label} />
-									</td>
-									<td className="px-3 py-2 align-top text-muted-foreground">
+									</TableCell>
+									<TableCell
+										data-label="Action"
+										className="text-muted-foreground"
+									>
 										{junkMailboxIds.has(row.mailboxId) ? "Moved" : "Warned"}
-									</td>
-								</tr>
+									</TableCell>
+								</TableRow>
 							);
 						})}
-					</tbody>
-				</table>
-			</div>
+					</TableBody>
+				</Table>
+			</CardTable>
 		</Section>
 	);
 }
@@ -394,7 +408,11 @@ function PlacementSection({ spam }: { spam: RemitImapSpamSettings }) {
 						>
 							<TabsList aria-label={`${row.label} label`}>
 								{PLACEMENT_OPTIONS.map((option) => (
-									<TabsTrigger key={option.value} value={option.value}>
+									<TabsTrigger
+										key={option.value}
+										value={option.value}
+										className="text-dense"
+									>
 										{option.label}
 									</TabsTrigger>
 								))}

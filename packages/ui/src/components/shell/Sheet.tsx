@@ -43,10 +43,10 @@ export function Sheet({
 }) {
   const [frame, setFrame] = useState<HTMLDivElement | null>(null)
   const sheet = useRef<HTMLDivElement>(null)
-  // Base UI follows whichever touch comes first in the list and ends the swipe with any that lifts.
-  // The finger that starts a swipe keeps it.
+  // Base UI follows whichever touch comes first in the list, and any that moves or lifts
+  // counts. The finger that starts a swipe keeps it.
   const finger = useRef<number>(undefined)
-  const endOwnTouch = (event: BaseUIEvent<TouchEvent>) => {
+  const ownFingerOnly = (event: BaseUIEvent<TouchEvent>) => {
     if (!Array.from(event.changedTouches).some((touch) => touch.identifier === finger.current)) event.preventBaseUIHandler()
   }
 
@@ -77,9 +77,12 @@ export function Sheet({
               if (event.touches.length > 1) event.preventBaseUIHandler()
               else finger.current = event.touches[0].identifier
             }}
-            onTouchMove={(event) => event.touches[0].identifier !== finger.current && event.preventBaseUIHandler()}
-            onTouchEnd={endOwnTouch}
-            onTouchCancel={endOwnTouch}
+            onTouchMove={(event) => {
+              ownFingerOnly(event)
+              if (event.touches[0].identifier !== finger.current) event.preventBaseUIHandler()
+            }}
+            onTouchEnd={ownFingerOnly}
+            onTouchCancel={ownFingerOnly}
           >
             {pull}
           </Drawer.SwipeArea>
@@ -117,8 +120,9 @@ export function Sheet({
                     <XIcon />
                   </Drawer.Close>
                 </div>
-                {/* The foot fades, so a list that goes on never looks finished. It clears for the keyboard's focus. */}
-                <Drawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-12 not-has-[:focus-visible]:mask-b-from-[calc(100%-3rem)]">
+                {/* The foot fades, so a list that goes on never looks finished. It clears for the keyboard's focus.
+                    A new title brings new content, which starts at its top. */}
+                <Drawer.Content key={title} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-12 not-has-[:focus-visible]:mask-b-from-[calc(100%-3rem)]">
                   {children}
                 </Drawer.Content>
               </Drawer.Popup>
