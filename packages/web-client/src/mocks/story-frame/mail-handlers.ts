@@ -74,6 +74,7 @@ const attachmentOnly = (row: RemitImapThreadMessageResponse): boolean =>
 
 const bodyPartsOf = (
 	row: RemitImapThreadMessageResponse,
+	body: string | undefined,
 ): RemitImapDescribeMessageResponse["bodyParts"] =>
 	attachmentOnly(row)
 		? [
@@ -94,7 +95,7 @@ const bodyPartsOf = (
 					bodyPartId: `part-${row.messageId}`,
 					partPath: "1",
 					mediaType: "TEXT",
-					mediaSubtype: "plain",
+					mediaSubtype: body?.startsWith("<") ? "html" : "plain",
 					sizeOctets: (row.snippet ?? "").length,
 					isMultipart: false,
 					contentUrl: contentPath(row),
@@ -103,6 +104,7 @@ const bodyPartsOf = (
 
 const describe = (
 	row: RemitImapThreadMessageResponse,
+	body: string | undefined,
 ): RemitImapDescribeMessageResponse => ({
 	message: {
 		messageId: row.messageId,
@@ -137,7 +139,7 @@ const describe = (
 		senderTrust: row.senderTrust,
 	},
 	flags: row.isRead ? ["\\Seen"] : [],
-	bodyParts: bodyPartsOf(row),
+	bodyParts: bodyPartsOf(row, body),
 	references: [],
 });
 
@@ -406,7 +408,9 @@ export const mailHandlers = (
 					{ status: 404, message: "Message not found" },
 					{ status: 404 },
 				);
-			return HttpResponse.json<RemitImapDescribeMessageResponse>(describe(row));
+			return HttpResponse.json<RemitImapDescribeMessageResponse>(
+				describe(row, world.bodies[row.messageId]),
+			);
 		}),
 		http.patch(
 			`${API}/messages/:messageId/flags`,

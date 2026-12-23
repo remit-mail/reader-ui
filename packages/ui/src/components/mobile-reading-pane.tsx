@@ -1,10 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { ArrowLeft, Info } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import {
-	SwipeSurface,
-	useSwipeNavigation,
-} from "../lib/use-swipe-navigation.js";
 import type { ThreadData } from "./app-shell-types.js";
 import {
 	type IntelligenceData,
@@ -14,6 +10,11 @@ import { MobileMessageActionBar } from "./mobile-message-action-bar.js";
 import { CollapsedMessage, ExpandedMessage } from "./reading-pane.js";
 import { SidePanel } from "./side-panel.js";
 import { Button } from "./ui/button.js";
+import {
+	SWIPE,
+	type SwipeSide,
+	useSwipeNavigation,
+} from "./ui/use-swipe-navigation.js";
 
 /**
  * What the host answers for a message. A verb left out is not offered on the
@@ -33,6 +34,8 @@ export interface MobileReadingMessageActions {
 }
 
 export interface MobileReadingPaneProps {
+	/** Names the open conversation. The reading area starts afresh on another one. */
+	id: string;
 	thread: ThreadData;
 	/** Back to the message list. */
 	onBack: () => void;
@@ -53,10 +56,59 @@ export interface MobileReadingPaneProps {
 	 * still drives the top bar.
 	 */
 	children?: ReactNode;
-	/** Swipe left on the reading area: open the next message. */
-	onSwipeNext?: () => void;
-	/** Swipe right on the reading area: open the previous message. */
-	onSwipePrevious?: () => void;
+	/** The mail a swipe brings in from either side. Omit it where there is none. */
+	next?: NeighbourMail;
+	previous?: NeighbourMail;
+	/** What a swipe past the last mail says, while the list may hold more. */
+	pastLast?: string;
+	/** Off while the reader writes: a swipe would leave what they are writing. */
+	swipes?: boolean;
+}
+
+export interface NeighbourMail {
+	from: string;
+	subject: string;
+	snippet: string;
+	onOpen: () => void;
+}
+
+const NO_MORE = "No more mail";
+
+/** What comes in beside the open mail while a finger moves it aside. */
+function MailComingIn({
+	side,
+	mail,
+	nothing,
+}: {
+	side: SwipeSide;
+	mail: NeighbourMail | undefined;
+	nothing: string;
+}) {
+	const fromRight = (side === "next") === (SWIPE.next === "left");
+	return (
+		<div
+			aria-hidden="true"
+			className={cn(
+				"absolute inset-y-0 flex w-full",
+				fromRight ? "left-full" : "right-full justify-end",
+			)}
+			style={{ [fromRight ? "marginLeft" : "marginRight"]: SWIPE.gap }}
+		>
+			{mail ? (
+				<div className="grid flex-1 content-start gap-4 p-5">
+					<div>
+						<p className="font-semibold">{mail.subject}</p>
+						<p className="text-dense text-muted-foreground">{mail.from}</p>
+					</div>
+					<p className="text-dense">{mail.snippet}</p>
+				</div>
+			) : (
+				<p className="w-20 self-center text-center text-dense text-muted-foreground">
+					{nothing}
+				</p>
+			)}
+		</div>
+	);
 }
 
 /**
@@ -77,12 +129,17 @@ export function MobileReadingPane({
 	onToggleIntelligence,
 	actions,
 	children,
-	onSwipeNext,
-	onSwipePrevious,
+	id,
+	next,
+	previous,
+	pastLast = NO_MORE,
+	swipes = true,
 }: MobileReadingPaneProps) {
 	const swipe = useSwipeNavigation({
-		onSwipeLeft: onSwipeNext,
-		onSwipeRight: onSwipePrevious,
+		item: id,
+		onNext: next?.onOpen,
+		onPrevious: previous?.onOpen,
+		enabled: swipes,
 	});
 	const [localIntelligenceOpen, setLocalIntelligenceOpen] = useState(false);
 	const controlled = onToggleIntelligence !== undefined;
@@ -142,52 +199,56 @@ export function MobileReadingPane({
 				)}
 			</header>
 
-			<SwipeSurface.Provider value={swipe.enabled}>
-				<div
-					ref={swipe.ref}
-					className="flex-1 overflow-y-auto"
-					style={{ touchAction: swipe.touchAction }}
-					{...swipe.bind()}
-				>
-					{/* Newest first, as on the wide pane. */}
-					{children ??
-						[...thread.messages].reverse().map((message) => {
-							const bind = (handler?: (id: string) => void) =>
-								handler ? () => handler(message.id) : undefined;
+			<div className="min-h-0 flex-1 overflow-hidden">
+				<div ref={swipe.moves} className="relative h-full">
+					{swipe.side && (
+						<MailComingIn
+							side={swipe.side}
+							mail={swipe.side === "next" ? next : previous}
+							nothing={swipe.side === "next" ? pastLast : NO_MORE}
+						/>
+					)}
+					<div key={id} className="h-full overflow-y-auto" {...swipe.bind()}>
+						{/* Newest first, as on the wide pane. */}
+						{children ??
+							[...thread.messages].reverse().map((message) => {
+								const bind = (handler?: (id: string) => void) =>
+									handler ? () => handler(message.id) : undefined;
 
-							if (!message.expanded) {
+								if (!message.expanded) {
+									return (
+										<CollapsedMessage
+											key={message.id}
+											message={message}
+											onClick={bind(actions?.onToggleExpand)}
+										/>
+									);
+								}
+
 								return (
-									<CollapsedMessage
+									<ExpandedMessage
 										key={message.id}
 										message={message}
-										onClick={bind(actions?.onToggleExpand)}
+										warning={thread.warning}
+										onHeaderClick={bind(actions?.onToggleExpand)}
+										actionBar={
+											<MobileMessageActionBar
+												hasThread
+												onReply={bind(actions?.onReply)}
+												onReplyAll={bind(actions?.onReplyAll)}
+												onForward={bind(actions?.onForward)}
+												onToggleStar={bind(actions?.onToggleStar)}
+												onDelete={bind(actions?.onDelete)}
+												onToggleRead={bind(actions?.onToggleRead)}
+												moveSlot={actions?.moveSlot?.(message.id)}
+											/>
+										}
 									/>
 								);
-							}
-
-							return (
-								<ExpandedMessage
-									key={message.id}
-									message={message}
-									warning={thread.warning}
-									onHeaderClick={bind(actions?.onToggleExpand)}
-									actionBar={
-										<MobileMessageActionBar
-											hasThread
-											onReply={bind(actions?.onReply)}
-											onReplyAll={bind(actions?.onReplyAll)}
-											onForward={bind(actions?.onForward)}
-											onToggleStar={bind(actions?.onToggleStar)}
-											onDelete={bind(actions?.onDelete)}
-											onToggleRead={bind(actions?.onToggleRead)}
-											moveSlot={actions?.moveSlot?.(message.id)}
-										/>
-									}
-								/>
-							);
-						})}
+							})}
+					</div>
 				</div>
-			</SwipeSurface.Provider>
+			</div>
 
 			{intelligence && !controlled && (
 				<SidePanel
