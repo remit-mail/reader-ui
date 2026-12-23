@@ -432,13 +432,6 @@ function MailboxPaneProvider({
 		setFilterAttributes(new Set());
 	}, []);
 
-	// The empty state's way out has to clear everything its headline names, or
-	// it is a button that leaves the list exactly as narrowed as it found it.
-	const onClearNarrowing = useCallback(() => {
-		onClearFilters();
-		onLeaveSearch();
-	}, [onClearFilters, onLeaveSearch]);
-
 	// The empty state has to say how much was read, and the reach comes off the
 	// request rather than the call site: the day a chip is answered over a window
 	// instead of the whole mailbox, the sentence changes with it.
@@ -449,7 +442,8 @@ function MailboxPaneProvider({
 			residualTokens.length > 0
 				? "loaded-pages"
 				: filterReach(searchThreadsQuery),
-		onClear: onClearNarrowing,
+		onClearFilters,
+		onLeaveSearch,
 	});
 
 	// The row this folder itself lists, preferred because a mutation patches it in
