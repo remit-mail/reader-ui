@@ -2,6 +2,7 @@ import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tansta
 import { ConfirmPrompt, FailureAlert, SidePanel } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
+import { dropUnsavedEdits } from "../../hooks/useSaveDraft";
 import {
 	useAdoptComposeDraft,
 	useCloseCompose,
@@ -41,8 +42,9 @@ export const MobileComposeSheet = () => {
 
 	const handleConfirmDiscard = useCallback(() => {
 		setShowConfirm(false);
+		dropUnsavedEdits(outboxMessageId);
 		closeCompose();
-	}, [closeCompose]);
+	}, [closeCompose, outboxMessageId]);
 
 	const handleCancelDiscard = useCallback(() => {
 		setShowConfirm(false);

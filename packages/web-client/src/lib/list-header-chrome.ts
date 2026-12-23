@@ -31,8 +31,8 @@ export interface ListHeaderChrome {
 	 */
 	searchResults: ReactNode;
 	/**
-	 * The row under the title, up only while nothing is ticked: a search's
-	 * make-this-a-filter, or on a phone the filter that is on.
+	 * What stands under the title, up only while nothing is ticked: the filter
+	 * that is on, and a search's make-this-a-filter.
 	 */
 	idleSlot: ReactNode;
 }
