@@ -271,8 +271,10 @@ it("isn't sure about a delete whose answer is lost, and ends well on Try again",
 		() => mounted.text().includes("some mail may be deleted already"),
 		"the wizard to say that it isn't sure",
 	);
-	assert.match(mounted.text(), /2 messages may not have been deleted/);
-	assert.doesNotMatch(mounted.text(), /Nothing has changed|Couldn't/);
+	assert.doesNotMatch(
+		mounted.text(),
+		/Nothing has changed|Couldn't|may not have been/,
+	);
 	await mounted.waitFor(() => listed() > before, "the list to be read again");
 
 	await pressInWizard(mounted, "Try again");

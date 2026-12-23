@@ -325,7 +325,12 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 						}
 					},
 				});
-			} else if (outcome.error) {
+			} else if (
+				outcome.error &&
+				// The screen says that it isn't sure, and its retry finds out. An error
+				// beside it would still stand after that.
+				!(outcome.unconfirmed && reportedInPlace)
+			) {
 				const placement = isPlacementRefusal(outcome.error);
 				pushError(
 					placement

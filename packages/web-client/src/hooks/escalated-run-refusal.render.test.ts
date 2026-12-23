@@ -152,7 +152,7 @@ describe("a bulk delete refused for its folder role", () => {
 
 		const text = harness?.text() ?? "";
 		assert.match(text, /Confirm this account's Trash folder/);
-		assert.doesNotMatch(text, /Couldn't delete these messages/);
+		assert.doesNotMatch(text, /Couldn't delete this message/);
 		assert.doesNotMatch(
 			text,
 			/Settings › Folder roles/,
@@ -181,7 +181,7 @@ describe("a bulk delete refused for its folder role", () => {
 		await runDelete();
 
 		const text = harness?.text() ?? "";
-		assert.match(text, /Couldn't delete these messages/);
+		assert.match(text, /Couldn't delete this message/);
 		assert.doesNotMatch(text, /Confirm this account's Trash folder/);
 	});
 });
@@ -363,7 +363,7 @@ describe("the run replayed once the folder is appointed", () => {
 		await settle(() => (harness?.text() ?? "").includes("still running"));
 
 		const text = harness?.text() ?? "";
-		assert.match(text, /Couldn't delete these messages/);
+		assert.match(text, /Couldn't delete this message/);
 		assert.match(
 			text,
 			/still running/,

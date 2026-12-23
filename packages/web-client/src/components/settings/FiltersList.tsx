@@ -109,7 +109,7 @@ export function FiltersList({
 				return (
 					<li
 						key={filter.filterId}
-						className="flex flex-wrap items-start gap-3 px-3 py-2.5 desktop:flex-nowrap"
+						className="flex flex-wrap items-start gap-x-3 px-3 py-2.5 desktop:flex-nowrap"
 					>
 						<button
 							type="button"

@@ -367,24 +367,24 @@ export const DeleteAnswerLostOnThePhone: Story = {
 	args: { url: "/mail/inbox" },
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	beforeEach: () => {
-		const world = mailWorld(fullNav());
+		let deletes = 0;
 		applyRequestHandlers([
 			http.post("*/api/messages/delete", async ({ request }) => {
-				const { messageIds } = (await request.json()) as {
-					messageIds: string[];
-				};
-				for (const row of world.threads)
-					if (messageIds.includes(row.messageId))
-						row.mailboxId = mailboxIdFor(row.accountId, "Trash");
+				deletes += 1;
+				// The one sent from here goes on to the mail world, which moves the mail.
+				if (deletes > 1) return;
+				await fetch(request.clone());
 				return HttpResponse.error();
 			}),
-			...mailHandlers(world, { remembersMoves: true }),
+			...mailHandlers(mailWorld(fullNav()), { remembersMoves: true }),
 		]);
 	},
 	play: async () => {
 		await longPress(await page().findByText("Q3 planning"));
 		await userEvent.click(
-			await page().findByRole("button", { name: /^Delete/ }),
+			await page().findByRole("button", {
+				name: "Move selected messages to Trash",
+			}),
 		);
 		await page().findByRole("heading", { name: "Apply to" });
 		await userEvent.click(page().getByRole("button", { name: "Delete" }));
@@ -392,8 +392,7 @@ export const DeleteAnswerLostOnThePhone: Story = {
 			await page().findByText("Remit isn't sure this worked"),
 		).toBeVisible();
 		await expect(
-			page().getByText("This message may not have been deleted"),
-		).toBeVisible();
-		await expect(page().queryByText(/Nothing has changed|Couldn't/)).toBeNull();
+			page().queryByText(/Nothing has changed|Couldn't|may not have been/),
+		).toBeNull();
 	},
 };
