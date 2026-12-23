@@ -6,6 +6,7 @@ import {
 	isEditableTarget,
 	type SequencePrefix,
 } from "./keymap-dispatch.js";
+import { DESKTOP_MEDIA_QUERY } from "./layout-breakpoints.js";
 import { overlayStack, resolveAgainstOverlays } from "./overlay-scope.js";
 
 interface UseTriageKeyboardOptions {
@@ -119,6 +120,14 @@ export function useTriageKeyboard({
 			}
 
 			if (result.action === null) return;
+
+			// Typing on after leaving the search field must not delete mail. On the
+			// desktop layout Backspace stays, because it is a Mac laptop's delete key.
+			if (
+				event.key === "Backspace" &&
+				!window.matchMedia(DESKTOP_MEDIA_QUERY).matches
+			)
+				return;
 
 			if (event.defaultPrevented) return;
 

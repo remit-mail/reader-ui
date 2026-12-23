@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { http } from "msw";
+import { applyRequestHandlers } from "msw-storybook-addon";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
@@ -522,4 +523,48 @@ export const TabletTypesOnInAnOpenSearch: Story = {
 		);
 		await expect(await page().findByLabelText("Search mail")).not.toHaveFocus();
 	},
+};
+
+/** Leaving the field hands the keys to the list, where Backspace deletes nothing and Delete does. */
+const typesOnAfter = (leaveTheField: () => Promise<void>): Story => ({
+	tags: ["!dev"],
+	// Built for each play, because it remembers what the last one deleted.
+	beforeEach: () =>
+		applyRequestHandlers(mailHandlers(world, { remembersMoves: true })),
+	play: async () => {
+		await shown("Invoice #1042");
+		await leaveTheField();
+		await expect(page().getByLabelText("Search mail")).not.toHaveFocus();
+		await userEvent.keyboard("j");
+		const mail = document.activeElement;
+		await expect(mail).toHaveAttribute("data-list-row");
+		await userEvent.keyboard("{Backspace}");
+		await expect(mail).toBeVisible();
+		await expect(mail).toHaveFocus();
+		await userEvent.keyboard("{Delete}");
+		await waitFor(() => expect(mail).not.toBeInTheDocument());
+	},
+});
+
+export const PhoneTypesOnAfterEnter: Story = {
+	...typesOnAfter(async () => {
+		await userEvent.click(page().getByLabelText("Search mail"));
+		await userEvent.keyboard("{Enter}");
+	}),
+	globals: phone,
+};
+
+const pressEscapeTwice = async () => {
+	await emptyTheField("{Escape}");
+	await userEvent.keyboard("{Escape}");
+};
+
+export const PhoneTypesOnAfterASecondEscape: Story = {
+	...typesOnAfter(pressEscapeTwice),
+	globals: phone,
+};
+
+export const TabletTypesOnAfterASecondEscape: Story = {
+	...typesOnAfter(pressEscapeTwice),
+	globals: tablet,
 };

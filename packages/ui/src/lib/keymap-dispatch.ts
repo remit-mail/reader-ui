@@ -84,6 +84,7 @@ const PLAIN_BINDINGS: Record<string, PlainBinding> = {
 	enter: { action: "openFocused" },
 	" ": { action: "toggleSelect" },
 	delete: { action: "delete" },
+	// Desktop layout only: `useTriageKeyboard` drops it on the others.
 	backspace: { action: "delete" },
 	u: { action: "toggleRead" },
 	x: { action: "toggleSelect" },
