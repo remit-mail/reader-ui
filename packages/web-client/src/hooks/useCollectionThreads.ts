@@ -36,6 +36,7 @@ import {
 	collectionUnreadQuery,
 	type ThreadCollection,
 } from "../lib/collection-criteria";
+import { afterRows, ROWS_FIRST } from "../lib/sidebar";
 import { useSidebar } from "./useSidebar";
 
 export const collectionThreadsQueryKey = (
@@ -52,18 +53,21 @@ export const collectionThreadsOptions = (
 ) =>
 	infiniteQueryOptions({
 		queryKey: collectionThreadsQueryKey(collection, criteria),
-		queryFn: async ({ pageParam }) => {
+		// The signal ends the request of a list that is left before it answers.
+		queryFn: async ({ pageParam, signal }) => {
 			const { data: page } = await unifiedThreadOperationsListAllThreads({
 				query: {
 					...collectionQuery(collection, criteria),
 					continuationToken: pageParam,
 				},
+				signal,
 				throwOnError: true,
 			});
 			return page;
 		},
 		initialPageParam: undefined as string | undefined,
 		getNextPageParam: (lastPage) => lastPage.continuationToken,
+		meta: "starred" in collection ? undefined : ROWS_FIRST,
 		staleTime: 60_000,
 	});
 
@@ -150,14 +154,15 @@ export function useCollectionUnreadCount(
 	const query = collectionUnreadQuery(collection, criteria);
 	const { data } = useQuery({
 		queryKey: unifiedThreadOperationsListAllThreadsQueryKey({ query }),
-		queryFn: async ({ signal }) => {
-			const { data: page } = await unifiedThreadOperationsListAllThreads({
-				query,
-				signal,
-				throwOnError: true,
-			});
-			return page;
-		},
+		queryFn: (context) =>
+			afterRows(context, async () => {
+				const { data: page } = await unifiedThreadOperationsListAllThreads({
+					query,
+					signal: context.signal,
+					throwOnError: true,
+				});
+				return page;
+			}),
 		enabled: enabled && labelId === undefined,
 		staleTime: 60_000,
 	});
