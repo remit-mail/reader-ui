@@ -252,8 +252,7 @@ export function DraftsView({
 			</ListHeader>
 
 			{/* Scrollable body */}
-			<KeptResults
-				stale={stale}
+			<div
 				className={cn(
 					"flex-1 overflow-y-auto",
 					// Nothing to scroll past the bar, so the message sits as high as in the
@@ -262,61 +261,65 @@ export function DraftsView({
 						"pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]",
 				)}
 			>
-				{isLoading ? (
-					<MessageListLoading />
-				) : isEmpty ? (
-					<Empty className="h-full">
-						<EmptyHeader>
-							<EmptyMedia variant="icon">
-								<Inbox />
-							</EmptyMedia>
-							<EmptyTitle>No drafts</EmptyTitle>
-							{isDesktop && (
-								<EmptyDescription>
-									Messages you start composing will appear here.
-								</EmptyDescription>
-							)}
-						</EmptyHeader>
-					</Empty>
-				) : (
-					sections.map((section) => (
-						<div key={section.id}>
-							{section.label && (
-								<SectionHeader
-									label={section.label}
-									count={section.threads.length}
-								/>
-							)}
-							<div className="divide-y divide-border">
-								{section.threads.map((thread) => {
-									if (section.id === "remit-drafts") {
-										return (
-											<RemitDraftRow
-												key={thread.id}
-												row={thread}
-												isSelected={thread.id === openDraftId}
-												onOpen={editDraft}
-												onDelete={handleRemitDraftDelete}
-												isDeleting={deleteMutation.isPending}
-												isPhone={isPhone}
-											/>
-										);
-									}
+				{isEmpty && !isLoading && (
+					<KeptResults stale={stale} className="h-full">
+						<Empty className="h-full">
+							<EmptyHeader>
+								<EmptyMedia variant="icon">
+									<Inbox />
+								</EmptyMedia>
+								<EmptyTitle>No drafts</EmptyTitle>
+								{isDesktop && (
+									<EmptyDescription>
+										Messages you start composing will appear here.
+									</EmptyDescription>
+								)}
+							</EmptyHeader>
+						</Empty>
+					</KeptResults>
+				)}
+				{sections.map((section) => (
+					<KeptResults
+						key={section.id}
+						// The search leaves the drafts written here as they are.
+						stale={stale && section.id === "imap-drafts"}
+					>
+						{section.label && (
+							<SectionHeader
+								label={section.label}
+								count={section.threads.length}
+							/>
+						)}
+						<div className="divide-y divide-border">
+							{section.threads.map((thread) => {
+								if (section.id === "remit-drafts") {
 									return (
-										<ImapDraftRow
+										<RemitDraftRow
 											key={thread.id}
 											row={thread}
-											isSelected={thread.id === selectedMessageId}
-											onOpen={handleImapDraftOpen}
+											isSelected={thread.id === openDraftId}
+											onOpen={editDraft}
+											onDelete={handleRemitDraftDelete}
+											isDeleting={deleteMutation.isPending}
 											isPhone={isPhone}
 										/>
 									);
-								})}
-							</div>
+								}
+								return (
+									<ImapDraftRow
+										key={thread.id}
+										row={thread}
+										isSelected={thread.id === selectedMessageId}
+										onOpen={handleImapDraftOpen}
+										isPhone={isPhone}
+									/>
+								);
+							})}
 						</div>
-					))
-				)}
-			</KeptResults>
+					</KeptResults>
+				))}
+				{isLoading && <MessageListLoading />}
+			</div>
 		</section>
 	);
 }

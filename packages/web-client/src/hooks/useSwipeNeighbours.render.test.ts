@@ -8,8 +8,9 @@ import { createShellQueryClient } from "../shell/query-client";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { makeThreadMessage } from "../test-support/fixtures";
 import { type HttpMock, httpError, mockFetch } from "../test-support/http";
-import { useCollectionThreads } from "./useCollectionThreads";
+import { collectionThreadsOptions } from "./useCollectionThreads";
 import { useSwipeNeighbours } from "./useSwipeNeighbours";
+import { useThreadListing } from "./useThreadListing";
 
 let harness: DomHarness | undefined;
 let http: HttpMock | undefined;
@@ -102,7 +103,9 @@ describe("the mail after the last loaded one", () => {
 
 	/** A listing that hides every row but `last` and `found`. */
 	const Probe = () => {
-		const { threads, isError, ...listing } = useCollectionThreads(STARRED);
+		const { threads, isError, ...listing } = useThreadListing(
+			collectionThreadsOptions(STARRED),
+		);
 		const { next, pastLast } = useSwipeNeighbours(
 			{
 				rows: threads.filter((thread) => thread.subject !== "hidden"),

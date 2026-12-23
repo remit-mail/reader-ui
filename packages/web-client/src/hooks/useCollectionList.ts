@@ -22,7 +22,7 @@ import { type SpamOffer, spamOfferFromCounts } from "../lib/spam-offer";
 import { dedupeByThread } from "../lib/starred-rows";
 import { matchesSearchTokens, toThreadRowData } from "../lib/thread-rows";
 import {
-	useCollectionThreads,
+	collectionThreadsOptions,
 	useCollectionUnreadCount,
 } from "./useCollectionThreads";
 import { useJunkMailboxIds } from "./useJunkMailboxIds";
@@ -31,15 +31,6 @@ import { type ShownSearch, useShownSearch } from "./useShownSearch";
 import { useSpamMatchCounts } from "./useSpamMatchCounts";
 
 const NO_FOLDERS: readonly string[] = [];
-
-/** The listing while its rows answer another search than the one typed. */
-const NO_ANSWER = {
-	threads: [],
-	pageCount: 0,
-	isLoading: true,
-	isError: false,
-	hasNextPage: false,
-};
 
 export interface CollectionListData {
 	/** Every message the listing holds; what a verb reads a row's placement off. */
@@ -86,7 +77,7 @@ export interface CollectionListData {
 export function useCollectionList(
 	collection: ThreadCollection,
 ): CollectionListData {
-	const { searchQuery, resultFolderIndex, onLeaveSearch } = useMailContext();
+	const { resultFolderIndex, onLeaveSearch } = useMailContext();
 	const { mailboxesByName, accountsByName } = useSearchTokenContext();
 
 	const [selectedCategory, selectCategory] = useState("all");
@@ -144,25 +135,16 @@ export function useCollectionList(
 			accountsByName,
 		],
 	);
-	const asked = useCollectionThreads(
-		collection,
-		requestFor(searchQuery).textCriteria,
+	const {
+		shownSearch,
+		listing: { threads, ...listing },
+	} = useShownSearch((query) =>
+		collectionThreadsOptions(collection, requestFor(query).textCriteria),
 	);
-	const shownSearch = useShownSearch(asked.pageCount > 0 || asked.isError);
 	const { sq, queryTokens, textCriteria, residualTokens, searchText } = useMemo(
 		() => requestFor(shownSearch.query),
 		[requestFor, shownSearch.query],
 	);
-	// Only `asked` asks. This reads the answer that is already there.
-	const kept = useCollectionThreads(collection, textCriteria, false);
-	const isKept = shownSearch.query !== searchQuery;
-	const isWaiting =
-		shownSearch.answer === "waiting" ||
-		(isKept && kept.pageCount === 0 && !kept.isError);
-	const shown = isKept ? kept : asked;
-	const { threads, ...listing } = isWaiting
-		? { ...shown, ...NO_ANSWER }
-		: shown;
 	// The server answers a mailbox's requests one at a time, and a search asks at
 	// every pause in the typing. Counts wait for their rows, so text the reader
 	// has typed past never queues any ahead of the search they are waiting for.

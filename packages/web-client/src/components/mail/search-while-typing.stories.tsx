@@ -6,6 +6,7 @@ import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import {
 	mailboxIdFor,
 	mailWorld,
+	PERSONAL,
 	WORK,
 } from "../../mocks/story-frame/mail-world";
 
@@ -147,4 +148,22 @@ export const WordReplacedOnADesktop: Story = {
 	args: { url: folder },
 	globals: desktop,
 	play: wordReplaced,
+};
+
+/** The search doesn't touch the drafts written in remit, so they stay. */
+export const WordReplacedInDrafts: Story = {
+	tags: ["!dev"],
+	args: { url: `/mail/${mailboxIdFor(PERSONAL, "Drafts")}` },
+	globals: desktop,
+	play: async () => {
+		await page().findByText("Re: Conference talk outline", {}, routeLoad);
+		const written = await page().findByText("Re: Q3 planning");
+		await userEvent.type(field(), "talk");
+		await answersTo("Re: Conference talk outline");
+		hold();
+		await userEvent.type(field(), "{Control>}a{/Control}invoice");
+		await expect(shown()).not.toContain("Re: Conference talk outline");
+		await expect(page().getByLabelText("Loading messages")).toBeVisible();
+		await expect(written).toBeVisible();
+	},
 };

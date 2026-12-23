@@ -37,7 +37,7 @@ import {
 	type ResultCount,
 	type SearchResult,
 } from "@remit/ui";
-import { infiniteQueryOptions, useInfiniteQuery } from "@tanstack/react-query";
+import { infiniteQueryOptions } from "@tanstack/react-query";
 import {
 	createContext,
 	type ReactNode,
@@ -281,6 +281,14 @@ const folderListing = (
 		},
 		initialPageParam: undefined as string | undefined,
 		getNextPageParam: (lastPage) => lastPage.continuationToken,
+		// Previous rows while another folder's first page is in flight, but only
+		// under the filter that fetched them — a chip change restarts the list on
+		// the skeleton rather than showing the old predicate's mail under the new
+		// chip for one round trip. What a search keeps is `useShownSearch`'s call.
+		placeholderData: (previousData, previousQuery) =>
+			sameInboxFilter(previousQuery?.queryKey, search ?? {})
+				? previousData
+				: undefined,
 	});
 
 /* ------------------------------------------------------------------ */
@@ -388,20 +396,8 @@ function MailboxPaneProvider({
 		};
 	};
 
-	const asking = requestFor(searchQuery);
-	const asked = useInfiniteQuery({
-		...asking.listing,
-		// Previous rows while another folder's first page is in flight, but only
-		// under the filter that fetched them — a chip change restarts the list on
-		// the skeleton rather than showing the old predicate's mail under the new
-		// chip for one round trip. What a search keeps is `useShownSearch`'s call.
-		placeholderData: (previousData, previousQuery) =>
-			sameInboxFilter(previousQuery?.queryKey, asking.searchThreadsQuery)
-				? previousData
-				: undefined,
-	});
-	const shownSearch = useShownSearch(
-		(asked.data !== undefined && !asked.isPlaceholderData) || asked.isError,
+	const { shownSearch, listing } = useShownSearch(
+		(query) => requestFor(query).listing,
 	);
 	const {
 		hasSearchQuery,
@@ -411,36 +407,15 @@ function MailboxPaneProvider({
 		searchCriteria,
 		searchThreadsQuery,
 		typedFreeText,
-		listing,
 	} = requestFor(shownSearch.query);
-
-	// Only `asked` asks. This reads the answer that is already there.
-	const kept = useInfiniteQuery({ ...listing, enabled: false });
-	const isKept = shownSearch.query !== searchQuery;
-	const isWaiting =
-		shownSearch.answer === "waiting" || (isKept && kept.isPending);
-	const {
-		data: listedData,
-		isLoading: isListingLoading,
-		isPlaceholderData,
-		isError,
-		error,
-		refetch,
-		fetchNextPage,
-		hasNextPage,
-		isFetchingNextPage,
-		isFetchNextPageError,
-	} = isKept ? kept : asked;
-	const threadsData = isWaiting ? undefined : listedData;
-	const isLoading = isListingLoading || isWaiting;
 
 	const resultCount = useResultCount({
 		mailboxId,
 		criteria: searchCriteria,
 		// After the rows, as in `useCollectionList`.
 		enabled:
-			threadsData !== undefined &&
-			!isPlaceholderData &&
+			listing.pageCount > 0 &&
+			!listing.isPlaceholderData &&
 			shouldRequestResultCount({
 				hasSearchQuery,
 				freeText,
@@ -453,9 +428,7 @@ function MailboxPaneProvider({
 	const mailboxName = useCurrentMailboxName({ accounts });
 
 	const threads = applyResidualTokens(
-		dedupeThreadMessages(
-			threadsData?.pages.flatMap((page) => page.items ?? []) ?? [],
-		),
+		dedupeThreadMessages(listing.threads),
 		residualTokens,
 		mailboxAccountId,
 	);
@@ -805,9 +778,9 @@ function MailboxPaneProvider({
 		conversation,
 		onOpenThread: openThread,
 		threads,
-		isLoading,
-		isError: isError && !isFetchNextPageError && !isWaiting,
-		error,
+		isLoading: listing.isLoading,
+		isError: listing.isError,
+		error: listing.error,
 		mailboxAccountId,
 		mailboxAccountLoading,
 		mailboxName,
@@ -840,14 +813,14 @@ function MailboxPaneProvider({
 		onMoveMessages: handleMoveMessages,
 		isDeleting,
 		isMoving,
-		onLoadMore: fetchNextPage,
-		hasMore: hasNextPage && !isWaiting,
-		isLoadingMore: isFetchingNextPage,
-		loadMoreFailed: isFetchNextPageError,
-		pageCount: threadsData?.pages.length ?? 0,
+		onLoadMore: listing.fetchNextPage,
+		hasMore: listing.hasNextPage,
+		isLoadingMore: listing.isFetchingNextPage,
+		loadMoreFailed: listing.isFetchNextPageError,
+		pageCount: listing.pageCount,
 		onTriageContextChange: handleTriageContextChange,
 		listCommandsRef,
-		onRetry: () => refetch(),
+		onRetry: () => listing.refetch(),
 		onReply: replyToOpenThread,
 		onToolbarDelete: toolbarActions.deleteThread,
 		onToolbarStar: toolbarActions.toggleStar,
