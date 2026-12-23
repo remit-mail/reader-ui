@@ -176,15 +176,31 @@ export const PhoneRowSwipe: Story = {
 	globals: phone,
 	args: { url: `/mail/${mailboxIdFor(WORK, "Inbox")}` },
 	play: async () => {
+		const action = (name: string) => page().queryByRole("button", { name });
 		const row = await rowOf("Q3 planning");
 		swipe(row, 120);
-		await expect(
-			await page().findByRole("button", { name: "Mark read" }),
-		).toBeVisible();
+		await waitFor(() => expect(action("Mark read")).toBeVisible());
 		swipe(row, -200);
-		await expect(
+		await waitFor(() => expect(action("Delete")).toBeVisible());
+
+		// Selecting another row closes this one, and it stays closed afterwards.
+		const [, select] = page().getAllByRole("button", {
+			name: "Select message",
+		});
+		if (!select) throw new Error("No other row to select");
+		await userEvent.click(select);
+		await page().findByText("1 message selected", {}, routeLoad);
+		await userEvent.click(page().getByLabelText("Cancel selection"));
+		await waitFor(() =>
+			expect(page().queryByText("1 message selected")).toBeNull(),
+		);
+		await expect(action("Delete")).toBeNull();
+
+		swipe(await rowOf("Q3 planning"), -200);
+		await userEvent.click(
 			await page().findByRole("button", { name: "Delete" }),
-		).toBeVisible();
+		);
+		await waitFor(() => expect(page().queryByText("Q3 planning")).toBeNull());
 	},
 };
 
@@ -238,6 +254,30 @@ export const SelectingOnThePhone: Story = {
 		await longPress(await rowOf("Q3 planning"));
 		await expect(
 			await page().findByText("1 message selected", {}, routeLoad),
+		).toBeVisible();
+		await userEvent.click(await rowOf("Dinner on Saturday?"));
+		await expect(
+			await page().findByText("2 messages selected", {}, routeLoad),
+		).toBeVisible();
+	},
+};
+
+/** A tablet's keyboard keeps its modifiers, and a plain tap opens. */
+export const SelectingWithAKeyOnThePhone: Story = {
+	tags: ["!dev"],
+	globals: phone,
+	play: async () => {
+		const user = userEvent.setup();
+		await user.keyboard("{Meta>}");
+		await user.click(await rowOf("Q3 planning"));
+		await user.keyboard("{/Meta}");
+		await expect(
+			await page().findByText("1 message selected", {}, routeLoad),
+		).toBeVisible();
+		await user.click(page().getByLabelText("Cancel selection"));
+		await user.click(await rowOf("Q3 planning"));
+		await expect(
+			await page().findByRole("heading", { name: "Q3 planning" }, routeLoad),
 		).toBeVisible();
 	},
 };

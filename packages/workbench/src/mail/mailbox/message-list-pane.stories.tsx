@@ -129,10 +129,10 @@ export const ErrorState: Story = {
 	decorators: [desktopFrame],
 	// The shortcuts stay at the bottom of the pane, whatever stands over them.
 	play: async ({ canvasElement }) => {
-		const hints = canvasElement.querySelector("footer");
-		const pane = hints?.closest("section");
-		await expect(hints?.getBoundingClientRect().bottom).toBe(
-			pane?.getBoundingClientRect().bottom,
+		const hints = canvasElement.querySelector("section footer");
+		if (!hints) throw new Error("The shortcuts are gone");
+		await expect(hints.getBoundingClientRect().bottom).toBe(
+			hints.closest("section")?.getBoundingClientRect().bottom,
 		);
 	},
 };

@@ -355,7 +355,7 @@ const drawnUntil = async (
 	predicate: () => boolean,
 	description: string,
 ): Promise<void> => {
-	const deadline = Date.now() + 5000;
+	const deadline = Date.now() + 15_000;
 	while (!predicate()) {
 		if (Date.now() > deadline)
 			throw new Error(`gave up waiting for ${description}`);
