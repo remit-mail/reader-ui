@@ -75,7 +75,7 @@ const nextColor = (
 
 /**
  * `kept` is how the subscribe is found again once this has unmounted. Without
- * it a request leaves the memory as soon as this lets go of it, because its
+ * it a request leaves the memory a second after this lets go of it, because its
  * address is a password.
  */
 export function useCalendarSubscriptions(
@@ -91,7 +91,8 @@ export function useCalendarSubscriptions(
 
 	const create = useMutation({
 		...calendarOperationsCreateCalendarMutation(),
-		gcTime: 0,
+		// Zero would check again nonstop for as long as an address is being read.
+		gcTime: 1_000,
 		...kept,
 		onSuccess: async (created) => {
 			// A listing asked for before the create would answer without it.
