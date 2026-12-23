@@ -477,8 +477,9 @@ export function MailListHeader({
 	// Desktop mounts the app top bar, which owns search for the whole shell — the
 	// list header shows no field there, so the page never has two search inputs
 	// competing for "/" and for focus. Below desktop Search in the bar opens it: on
-	// phone the full-screen takeover above, on tablet a field over the title. `isSinglePaneTier` is the same predicate the shell
-	// gates the top bar on, so the two cannot drift into zero or two fields.
+	// phone the full-screen takeover above, on tablet a field over the title.
+	// `isSinglePaneTier` is the same predicate the shell gates the top bar on, so
+	// the two cannot drift into zero or two fields.
 	const ownsSearch = isSinglePaneTier(tier);
 	const searchExpanded = ownsSearch && (searchOpen || hasQuery);
 	const chrome = useMemo<ListHeaderChrome>(

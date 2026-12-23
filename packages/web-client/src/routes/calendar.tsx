@@ -87,7 +87,7 @@ function CalendarLayout() {
 						className={cn(
 							"h-full overflow-hidden desktop:rounded-tl-xl",
 							// The grid ends above the bar that floats over its foot.
-							!isWriting && "pb-20 desktop:pb-0",
+							!isWriting && "bg-background pb-20 desktop:pb-0",
 						)}
 					>
 						<Outlet />

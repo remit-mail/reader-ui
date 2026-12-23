@@ -61,9 +61,9 @@ export function MailShell({
 		return (
 			<div
 				className={cn(
-					"safe-area-frame h-full overflow-hidden bg-card",
+					"safe-area-frame h-full overflow-hidden",
 					// A list runs on under the bar, to the edge of the screen.
-					!opensDetail && "pb-0",
+					opensDetail ? "bg-card" : "bg-background pb-0",
 				)}
 			>
 				{chrome.isLoading ? (

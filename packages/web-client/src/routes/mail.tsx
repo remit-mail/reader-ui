@@ -153,6 +153,11 @@ function MailLayout() {
 
 	// Search belongs to the view it was opened on, so leaving that view closes it.
 	const [searchOpenOn, setSearchOpenOn] = useState<string>();
+	const [searchView, setSearchView] = useState(viewKey);
+	if (searchView !== viewKey) {
+		setSearchView(viewKey);
+		if (searchOpenOn !== viewKey) setSearchOpenOn(undefined);
+	}
 	const searchOpen = searchOpenOn === viewKey;
 	const closeSearch = useCallback(() => setSearchOpenOn(undefined), []);
 	const goToSection = useGoToSection();

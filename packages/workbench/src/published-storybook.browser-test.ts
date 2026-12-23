@@ -399,14 +399,8 @@ describe("the Storybook build published under a path prefix", () => {
 			await page.waitForTimeout(400);
 			const list = await drawer.boundingBox();
 			assert.ok(list && list.height <= viewport.height * 0.65 + 1);
-			const cdp = await page.context().newCDPSession(page);
-			await cdp.send("Input.synthesizeScrollGesture", {
-				x: viewport.width / 2,
-				y: list.y + list.height / 2,
-				yDistance: -4000,
-				speed: 8000,
-				gestureSourceType: "touch",
-			});
+			const low = { x: viewport.width / 2, y: viewport.height - 100 };
+			for (let swipe = 0; swipe < 6; swipe++) await drag(page, low, -350);
 			await expectInView(last, true);
 			await expectInView(first, false);
 			await pullDown();

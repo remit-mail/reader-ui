@@ -138,7 +138,7 @@ export function SwipeableRow({
 
 	const interactiveClassName = cn(
 		// opaque bg so the row occludes the action behind it until peeked
-		"relative touch-pan-y bg-card",
+		"relative touch-pan-y bg-background",
 		// This row's long press enters selection mode; without this, the hold
 		// starts a native text selection across the row's subject and snippet.
 		"select-none",

@@ -75,6 +75,8 @@ afterEach(() => {
 // `window`.
 (globalThis as { self?: typeof globalThis }).self ??= globalThis;
 
+const keepSearch = () => undefined;
+
 /** Stands in for the list: it takes the chrome and renders the field slot. */
 function ChromeProbe() {
 	const chrome = useListHeaderChrome();
@@ -95,7 +97,7 @@ function Header() {
 			searchInput: query,
 			searchViewKey: "list",
 			searchOpen: false,
-			onCloseSearch: () => undefined,
+			onCloseSearch: keepSearch,
 			onSearchChange: setQuery,
 			onSearchClear: clear,
 			onSearchClearQuery: clear,
