@@ -69,3 +69,11 @@ export const DeletingWithProgress: Story = {
 		},
 	},
 };
+
+/** Nothing in the list to tick: "Select all" keeps its place, dimmed. */
+export const NothingToTick: Story = {
+	args: {
+		count: 0,
+		selectAll: { checked: false, disabled: true, onChange: () => undefined },
+	},
+};

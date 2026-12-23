@@ -241,8 +241,8 @@ const GesturesDemo = () => {
 							Swipe or hold this row
 						</button>
 					</SwipeableRow>
-					<div className="overflow-hidden">
-						<div ref={moves} {...bind()} className="rounded-md bg-card p-8">
+					<div {...bind()} className="overflow-hidden">
+						<div ref={moves} className="rounded-md bg-card p-8">
 							Message {message}. Swipe to the next one
 						</div>
 					</div>

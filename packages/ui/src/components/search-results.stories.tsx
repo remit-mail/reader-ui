@@ -39,3 +39,5 @@ export const WithFooter: Story = { args: { footer } };
 
 /** A page can hold no match while a later one does. */
 export const NothingOnThisPage: Story = { args: { sections: [], footer } };
+
+export const Loading: Story = { args: { loading: true } };
