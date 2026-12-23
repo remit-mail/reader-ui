@@ -13,11 +13,16 @@ import {
 	mockFetch,
 } from "../../test-support/http";
 import { AccountServices } from "./AccountServices";
-import { MICROSOFT_PERMISSIONS } from "./microsoft-permissions";
 
 const CONSENT_URL = "http://localhost/#microsoft-consent";
-const MAIL_SCOPES = MICROSOFT_PERMISSIONS.Mail;
-const BOTH_SCOPES = [...MAIL_SCOPES, ...MICROSOFT_PERMISSIONS.Calendar];
+const MAIL_SCOPES = [
+	"https://outlook.office.com/IMAP.AccessAsUser.All",
+	"https://outlook.office.com/SMTP.Send",
+];
+const BOTH_SCOPES = [
+	...MAIL_SCOPES,
+	"https://graph.microsoft.com/Calendars.Read",
+];
 const REFUSAL = "The mail server refused the change. Try again later.";
 
 let harness: DomHarness | undefined;
@@ -130,6 +135,17 @@ describe("AccountServices", () => {
 		});
 		assert.equal(checked(mounted, "calendar"), "true");
 		assert.equal(held(mounted, "calendar"), false);
+	});
+
+	it("saves mail on without a new sign-in when Microsoft already allows it", async () => {
+		const mounted = await mount(outlook({ syncedServices: ["Calendar"] }));
+
+		mounted.click(switchFor(mounted, "mail"));
+		await mounted.waitFor(() => patches().length === 1, "the save");
+
+		assert.deepEqual(patches()[0]?.body, {
+			syncedServices: ["Mail", "Calendar"],
+		});
 	});
 
 	it("holds both switches still while a save is in flight", async () => {

@@ -5,7 +5,7 @@ import type { AccountService } from "@remit/ui";
  * has them on the server. This goes once the API fills `signIn.grantedServices`
  * (remit-mail/reader#1817, task 27).
  */
-export const MICROSOFT_PERMISSIONS: Record<AccountService, string[]> = {
+const MICROSOFT_PERMISSIONS: Record<AccountService, string[]> = {
 	Mail: [
 		"https://outlook.office.com/IMAP.AccessAsUser.All",
 		"https://outlook.office.com/SMTP.Send",
