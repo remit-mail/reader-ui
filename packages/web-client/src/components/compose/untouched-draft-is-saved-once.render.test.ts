@@ -164,18 +164,17 @@ const draft = (subject: string): DraftData => ({
 });
 
 let save: (data: DraftData) => void;
-let stopAutoSave: (outboxMessageId: string) => void;
+let close: () => void;
 const Saver = () => {
 	const [outboxMessageId, onDraftCreated] = useState<string>();
 	const hook = useSaveDraft({
 		partitionKey: "tenant-1",
 		outboxMessageId,
-		savedAccountIdRef: { current: account.accountId },
 		onDraftCreated,
 		onDraftSaved: () => undefined,
 	});
-	save = hook.saveDraft;
-	stopAutoSave = hook.stopAutoSave;
+	save = (data) => hook.saveDraft(hook.openDraft, data);
+	close = () => hook.closeDraft(hook.openDraft);
 	return null;
 };
 
@@ -251,7 +250,7 @@ it("keeps no copy of a message that was sent", async () => {
 
 	save(draft("Lunch"));
 	await harness.wait(AUTOSAVE_MS);
-	stopAutoSave("draft-1");
+	close();
 	// The composer asks again when the send settles.
 	save(draft("Lunch"));
 

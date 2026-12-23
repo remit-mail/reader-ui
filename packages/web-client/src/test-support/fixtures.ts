@@ -141,6 +141,7 @@ export const makeConfig = (
 	},
 	accounts,
 	buildCommit: "dev",
+	signInProviders: [],
 	...overrides,
 });
 
