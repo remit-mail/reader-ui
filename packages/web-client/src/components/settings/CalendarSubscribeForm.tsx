@@ -28,6 +28,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { codedApiErrorBody } from "../../lib/api";
+import { formatNumber } from "../../lib/format";
 import { inlineLink } from "../../routing";
 
 export interface CalendarSubscribeFormProps {
@@ -47,7 +48,7 @@ export interface CalendarSubscribeFormProps {
 
 /** What went wrong and what to do next. */
 function failureText(t: TFunction, error: unknown): string {
-	const code = codedApiErrorBody(error)?.code;
+	const { code, details } = codedApiErrorBody(error) ?? {};
 	if (code === "invalid_subscription_url")
 		return t(
 			"subscribeCalendar.failedAddress",
@@ -58,6 +59,20 @@ function failureText(t: TFunction, error: unknown): string {
 			"subscribeCalendar.failedRead",
 			"Remit couldn't read a calendar at this address. Copy it again and check that it is the secret one: Google's public address only works for a calendar that everyone can see. If it still fails, try again later.",
 		);
+	if (code === "subscription_too_large") {
+		const tooLarge = t(
+			"subscribeCalendar.failedTooLarge",
+			"This calendar is too large for Remit. Add a smaller one: in Google you can make a new calendar, copy only the events you need to it, and add that one.",
+		);
+		// Every host sets its own limit, so the server says what it is.
+		const limit = Number(details?.maxMegabytes);
+		if (!(limit > 0)) return tooLarge;
+		return `${tooLarge} ${t(
+			"subscribeCalendar.largest",
+			"A calendar can be at most {{limit}} MB.",
+			{ limit: formatNumber(limit) },
+		)}`;
+	}
 	return t(
 		"subscribeCalendar.failedOther",
 		"Remit couldn't do this right now. Check your connection and try again.",

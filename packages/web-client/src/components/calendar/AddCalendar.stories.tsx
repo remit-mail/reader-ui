@@ -157,6 +157,20 @@ export const RefusedAfterClosing: Story = {
 	},
 };
 
+/** Larger than the server takes. The server says how large it may be. */
+export const TooLarge: Story = {
+	name: "Too large",
+	parameters: api(some, { subscribe: "tooLarge" }),
+	play: async () => {
+		const alert = await (await subscribe()).findByRole("alert");
+		await expect(alert).toHaveTextContent(
+			"This calendar is too large for Remit.",
+		);
+		await expect(alert).toHaveTextContent("at most 2.5 MB.");
+		await expectInView(alert);
+	},
+};
+
 /**
  * Not an address the server takes. Its answer repeats what was typed, which is
  * the password to a calendar, so the form uses words of its own.
