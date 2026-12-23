@@ -16,6 +16,7 @@ import {
 	replySubject,
 	replyThread,
 } from "@remit/data-ports/reply-envelope";
+import { textToHtml } from "@remit/data-ports/text-html";
 import {
 	Alert,
 	AlertDescription,
@@ -126,23 +127,6 @@ interface ComposeFormProps {
 	 */
 	layout?: ComposeShellLayout;
 }
-
-const escapeHtml = (text: string): string =>
-	text
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;");
-
-/**
- * For a signature or a seed. The shared rules have one too, but it comes with
- * the parser a quote needs, and a new message has to open without that.
- */
-const textToHtml = (text: string): string =>
-	text
-		.split("\n")
-		.map((line) => `<p>${escapeHtml(line)}</p>`)
-		.join("");
 
 const buildInitialHtml = (signaturePlainText: string): string => {
 	if (!signaturePlainText) return "";
