@@ -89,7 +89,7 @@ export interface SearchResultsProps {
 	/** Grouped result sections (e.g. "Top matches"). */
 	sections?: SearchResultSection[];
 	loading?: boolean;
-	/** Set when the search failed. It stands where "No matches" would. */
+	/** The search failed. It takes the place of any matches, as in the list. */
 	failure?: SearchFailure;
 	onSelectResult?: (result: SearchResult) => void;
 	/**
@@ -325,12 +325,12 @@ export function SearchResults({
 	);
 	const filterAction = makeFilter && <MakeFilterAction {...makeFilter} />;
 
-	if (loading) {
+	if (loading || failure) {
 		return (
 			<div className="flex flex-col">
 				{filterAction}
 				{chips}
-				<MessageListLoading />
+				{loading ? <MessageListLoading /> : <MessageListError {...failure} />}
 			</div>
 		);
 	}
@@ -388,18 +388,14 @@ export function SearchResults({
 				{filterAction}
 				{chips}
 				{spamOffer}
-				{failure ? (
-					<MessageListError {...failure} />
-				) : (
-					<div className="px-3 py-10 text-center">
-						<p className="text-dense font-medium text-foreground">
-							No matches for &ldquo;{value}&rdquo;
-						</p>
-						<p className="mt-1 text-xs text-faint">
-							Try a different word, or adjust the filters above.
-						</p>
-					</div>
-				)}
+				<div className="px-3 py-10 text-center">
+					<p className="text-dense font-medium text-foreground">
+						No matches for &ldquo;{value}&rdquo;
+					</p>
+					<p className="mt-1 text-xs text-faint">
+						Try a different word, or adjust the filters above.
+					</p>
+				</div>
 				{footer}
 			</div>
 		);

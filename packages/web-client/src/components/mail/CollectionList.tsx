@@ -295,7 +295,7 @@ export function CollectionList({
 				? "empty"
 				: "ready";
 
-	const searchFailure = isError
+	const failure = isError
 		? { message: formatErrorMessage(error), onRetry: refetch }
 		: undefined;
 
@@ -383,7 +383,7 @@ export function CollectionList({
 			onClearFilters={clearFilters}
 			searchResults={searchResults}
 			searchLoading={isLoading}
-			searchFailure={searchFailure}
+			searchFailure={failure}
 			onSelectSearchResult={openResult}
 			// A committed search renders in this view's own rows (`rows` already
 			// narrows to the query above), so the multi-select toolbar stays
@@ -416,8 +416,8 @@ export function CollectionList({
 					// The typed tokens narrow the list too, but `listFilter` already
 					// names them, and a headline saying one narrowing twice reads as two.
 					searchQuery={searchText || undefined}
-					errorMessage={isError ? formatErrorMessage(error) : undefined}
-					onRetry={() => refetch()}
+					errorMessage={failure?.message}
+					onRetry={failure?.onRetry}
 					onReportError={handleReportError}
 					selectedThreadId={selectedMessageId}
 					onSelectThread={openRow}
