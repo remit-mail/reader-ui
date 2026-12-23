@@ -201,3 +201,26 @@ export const DismissShowsTheNext: Story = {
 		await expect(canvas.getByText("Draft saved locally")).toBeVisible();
 	},
 };
+
+/** A reason that names many emails scrolls, and the way out stays on the screen. */
+export const LongReason: Story = {
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	args: banner({
+		severity: "error",
+		title: "Couldn't check 120 of 120 messages again",
+		detail: Array.from(
+			{ length: 120 },
+			(_, index) => `Quarterly report ${index + 1}`,
+		).join(", "),
+		reportHref: REPORT_URL,
+		onRetry: () => undefined,
+	}),
+	play: async ({ canvasElement }) => {
+		const retry = within(canvasElement).getByRole("button", {
+			name: "Try again",
+		});
+		await expect(retry.getBoundingClientRect().bottom).toBeLessThan(
+			window.innerHeight / 2,
+		);
+	},
+};
