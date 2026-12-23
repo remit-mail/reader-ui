@@ -20,6 +20,7 @@ import {
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { buildMutationErrorBanner } from "../components/ui/error-banners";
 import { useStaleAccountSync } from "../hooks/useStaleAccountSync";
+import { configOptions } from "./config-options";
 import { isHotSyncWindowActive } from "./hot-sync-window";
 import { useMailContext } from "./mail-context";
 import type { ResultFolderIndex } from "./result-folder";
@@ -226,6 +227,10 @@ interface MailFreshnessProviderProps {
  * folder took new mail or an attempt at a round finished, and its rows are behind
  * the status answer or a folder's mail changed since the answer before. The
  * shell's query client retries a refresh that fails.
+ *
+ * The settings are asked for again when an account's list of folders changed. They
+ * name its Trash and Archive among the folders known when they were read, which
+ * for a new account is before all of them are found.
  */
 export function MailFreshnessProvider({
 	accounts,
@@ -279,9 +284,11 @@ export function MailFreshnessProvider({
 		let changed = false;
 		let anyFolderGrew = false;
 		let sidebarChanged = false;
+		let foldersChanged = false;
 		const sidebar = queryClient.getQueryData(sidebarOptions().queryKey);
 		const next = new Set(newMail);
-		accounts.forEach(({ accountId, syncedServices }, index) => {
+		accounts.forEach((account, index) => {
+			const { accountId, syncedServices, lastSyncAt } = account;
 			const data = readings[index];
 			if (!data) return;
 			tracker.observe(accountId, data);
@@ -302,6 +309,16 @@ export function MailFreshnessProvider({
 				]),
 			);
 			previousMarksRef.current.set(accountId, everyFolder);
+			// Not the sidebar's rows: other reloads can bring those up to date first.
+			// Settings without `lastSyncAt` were read before the first look for folders
+			// was done, so they can miss some that this first answer has.
+			if (
+				previous
+					? previous.size !== everyFolder.size ||
+						[...everyFolder.keys()].some((id) => !previous.has(id))
+					: everyFolder.size > 0 && lastSyncAt === undefined
+			)
+				foldersChanged = true;
 			const grown = previous ? grownMailboxIds(previous, everyFolder) : [];
 			const arrivals = grown.filter((mailboxId) => current.has(mailboxId));
 			if (grown.length > 0) anyFolderGrew = true;
@@ -374,6 +391,10 @@ export function MailFreshnessProvider({
 		if (anyFolderGrew)
 			void queryClient.invalidateQueries({ queryKey: OPEN_THREAD });
 		if (sidebarChanged) void invalidateSidebar(queryClient);
+		if (foldersChanged)
+			void queryClient.invalidateQueries({
+				queryKey: configOptions().queryKey,
+			});
 		if (changed) setNewMail(next);
 	}, [accountIdsKey, readings, tracker]);
 
