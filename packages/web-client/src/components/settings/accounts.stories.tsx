@@ -206,7 +206,9 @@ export const AccountsOauthSuccess: Story = {
 		await userEvent.click(
 			canvas.getByRole("button", { name: /Go to inbox|Continue/ }),
 		);
-		await waitFor(() => expect(canvas.queryByText(/Access granted/)).toBeNull());
+		await waitFor(() =>
+			expect(canvas.queryByText(/Access granted/)).toBeNull(),
+		);
 	},
 };
 

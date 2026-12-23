@@ -50,8 +50,9 @@ it("moves the messages it checks and says nothing when all went well", async (t)
 		createElement(CheckAgainProvider, null, createElement(Trigger)),
 	);
 	dom.click(dom.byText("button", "Check again"));
-	await dom.waitFor(() => dom.text().includes("Checking"));
-	await dom.waitFor(() => dom.text() === "Check again");
+	await dom.waitFor(() => requests.length === 1);
+	await dom.flush();
+	assert.equal(dom.text(), "Check again");
 	assert.equal(requests.length, 1);
 	const request = requests[0];
 	assert.ok(request);

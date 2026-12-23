@@ -1,3 +1,4 @@
+import "../../test-support/client-router";
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
 import {
@@ -17,8 +18,6 @@ import {
 } from "../../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { SelectionWizardHost } from "./SelectionWizardHost";
-
-(globalThis as { self?: typeof globalThis }).self ??= globalThis;
 
 let dom: DomHarness | undefined;
 let http: HttpMock | undefined;

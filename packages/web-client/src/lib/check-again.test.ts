@@ -6,10 +6,7 @@ import {
 	rescanBatches,
 } from "./check-again.js";
 
-const target = (
-	messageId: string,
-	accountId: string,
-): CheckAgainTarget => ({
+const target = (messageId: string, accountId: string): CheckAgainTarget => ({
 	messageId,
 	accountId,
 	mailboxId: `inbox-${accountId}`,

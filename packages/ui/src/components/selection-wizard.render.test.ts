@@ -604,7 +604,6 @@ describe("RunStepBody", () => {
 		assert.doesNotMatch(html, /Nothing has changed/);
 		assert.doesNotMatch(html, /never started/);
 	});
-
 });
 
 describe("RunFooter", () => {
