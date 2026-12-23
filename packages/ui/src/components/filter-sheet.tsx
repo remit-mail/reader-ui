@@ -271,20 +271,21 @@ function FilterChoices<Choice extends FilterSheetFilter>({
 			{choices.map((choice) => {
 				const on = isOn(choice.id);
 				return (
-					<button
+					<Button
 						key={choice.id}
-						type="button"
+						variant={null}
+						size={null}
 						aria-pressed={on}
 						onClick={() => onPick(choice.id)}
 						className={
 							drawer
 								? // A bold label is wider, and could push the next one to a new line.
-									cn(drawerChipClass(on), "font-normal")
-								: chipClass(on)
+									cn(drawerChipClass(on), "border-0 font-normal")
+								: cn("rounded-full", chipClass(on))
 						}
 					>
 						{drawer ? choice.label : chip(choice)}
-					</button>
+					</Button>
 				);
 			})}
 			{!drawer && children}
@@ -433,7 +434,7 @@ export function FilterSheet({
 				rowClass="pb-1.5"
 				chipClass={(on) =>
 					cn(
-						"shrink-0 rounded-full transition-opacity",
+						"border-0",
 						on
 							? "opacity-100 ring-1 ring-link"
 							: "opacity-60 hover:opacity-100",
@@ -452,10 +453,10 @@ export function FilterSheet({
 				rowClass="pb-2"
 				chipClass={(on) =>
 					cn(
-						"shrink-0 rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+						"px-2.5 py-0.5 text-xs",
 						on
-							? "border-link tint [--c:var(--fabric-accent)] font-medium"
-							: "border-border text-muted-foreground hover:border-input",
+							? "border-link tint [--c:var(--fabric-accent)]"
+							: "border-border font-normal text-muted-foreground hover:border-input",
 					)
 				}
 				chip={({ label }) => label}
