@@ -42,6 +42,7 @@
     "failed": "Der Kalender wurde nicht hinzugefügt.",
     "failedAddress": "Das ist nicht die Webadresse eines Kalenders. Kopieren Sie die ganze Adresse noch einmal. Sie beginnt mit https:// und endet bei Google mit .ics.",
     "failedRead": "Remit konnte unter dieser Adresse keinen Kalender lesen. Kopieren Sie sie noch einmal und prüfen Sie, ob es die Privatadresse ist: Die öffentliche Adresse von Google funktioniert nur bei einem Kalender, den alle sehen dürfen. Klappt es noch nicht, versuchen Sie es später erneut.",
+    "failedTooLarge": "Dieser Kalender ist zu groß für Remit: Ein Kalender darf höchstens {{limit}} MB groß sein. Fügen Sie einen kleineren hinzu: In Google können Sie einen neuen Kalender anlegen, nur die benötigten Termine dorthin kopieren und diesen Kalender hinzufügen.",
     "failedOther": "Das ging gerade nicht. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
   }
 }

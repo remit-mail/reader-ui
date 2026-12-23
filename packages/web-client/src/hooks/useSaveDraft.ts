@@ -4,6 +4,7 @@ import {
 	outboxOperationsCreateOutboxMessageMutation,
 	outboxOperationsListOutboxMessagesOptions,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import type { RemitImapOutboxMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import type { ComposeSaveState } from "@remit/ui";
 import {
 	type QueryClient,
@@ -11,12 +12,12 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isNotFound } from "../lib/error-classifier";
+import { getErrorStatus, isNotFound } from "../lib/error-classifier";
 import { registerUpdateBlocker } from "../lib/pwa-update";
 import { sessionStore } from "../lib/session-storage";
 
 export type ImmediateSave =
-	| { outcome: "saved"; outboxMessageId: string }
+	| ({ outcome: "saved" } & SavedDraft)
 	| { outcome: "failed"; error: unknown };
 
 /**
@@ -35,9 +36,10 @@ export interface DraftData {
 	references?: string[];
 }
 
-/** What the reader typed: kept across a session renewal, nothing else. */
+/** What the reader typed and chose: kept across a session renewal, nothing else. */
 export type UnsavedEdits = Pick<
 	DraftData,
+	| "accountId"
 	| "toAddresses"
 	| "ccAddresses"
 	| "bccAddresses"
@@ -52,13 +54,16 @@ const composerPath = () => `${location.pathname}${location.search}`;
 const unsavedKey = (draft: string | undefined): string =>
 	`${UNSAVED}${draft ?? composerPath()}`;
 
+/** Drops the kept copy once it is saved, also when the draft has another id by then. */
+type Acknowledge = (draft: string) => void;
+
 interface Kept {
 	partitionKey: string;
 	edits: UnsavedEdits;
 }
 
 /**
- * Kept in this tab, under this composer path, from the moment a save is issued
+ * Kept in this tab, under its draft or this composer path, from the moment a save is issued
  * until the server acknowledges it. A refused save can renew the session by
  * leaving the document; the renewal returns to this path, and the edits come
  * back only under the same verified partition.
@@ -67,7 +72,7 @@ const keepUnsavedEdits = (
 	key: string,
 	partitionKey: string,
 	edits: UnsavedEdits,
-): (() => void) | undefined => {
+): Acknowledge | undefined => {
 	const store = sessionStore();
 	if (!store) return;
 	const value = JSON.stringify({ partitionKey, edits } satisfies Kept);
@@ -80,9 +85,22 @@ const keepUnsavedEdits = (
 		if ((error as Error).name === "QuotaExceededError") return;
 		throw error;
 	}
-	return () => {
-		if (store.getItem(key) === value) store.removeItem(key);
+	return (draft) => {
+		for (const held of [key, unsavedKey(draft)])
+			if (store.getItem(held) === value) store.removeItem(held);
 	};
+};
+
+/**
+ * Text typed while a draft moved goes to its new id. Only from an id: an address
+ * can be another composer's by the time a first save is answered.
+ */
+const moveUnsavedEdits = (from: string, to: string): void => {
+	const store = sessionStore();
+	const value = store?.getItem(unsavedKey(from));
+	if (!store || !value) return;
+	store.removeItem(unsavedKey(from));
+	store.setItem(unsavedKey(to), value);
 };
 
 export const hasUnsavedEdits = (draft: string | undefined): boolean =>
@@ -111,8 +129,24 @@ export const dropUnsavedEdits = (draft: string | undefined): void =>
 interface UseSaveDraftOptions {
 	partitionKey?: string | null;
 	outboxMessageId?: string;
+	/** The account the server has the draft on, as far as the composer knows. */
+	savedAccountIdRef: { readonly current: string | undefined };
 	onDraftCreated: (id: string) => void;
+	/** Runs before the next write starts, so that write goes to the right draft. */
+	onDraftSaved: (saved: SavedDraft) => void;
 }
+
+export interface SavedDraft {
+	draft: RemitImapOutboxMessageResponse;
+	/** The account in From when the save went out. */
+	chosenAccountId: string;
+	/** Why the server kept the draft on its own account, when it said so. */
+	refusal?: unknown;
+}
+
+/** The answers that can be about the account in From instead of the draft. */
+const mayRefuseAccount = (error: unknown): boolean =>
+	[403, 404, 409].includes(getErrorStatus(error) ?? 0);
 
 /**
  * A write makes the copy that was read out of date, and a composer opens the
@@ -182,7 +216,9 @@ const settled = (promise: Promise<unknown>): Promise<void> =>
 export const useSaveDraft = ({
 	partitionKey,
 	outboxMessageId,
+	savedAccountIdRef,
 	onDraftCreated,
+	onDraftSaved,
 }: UseSaveDraftOptions) => {
 	const [saveState, setSaveState] = useState<ComposeSaveState>(IDLE);
 	const [saveError, setSaveError] = useState<unknown>(null);
@@ -198,6 +234,8 @@ export const useSaveDraft = ({
 	}, []);
 	const onDraftCreatedRef = useRef(onDraftCreated);
 	onDraftCreatedRef.current = onDraftCreated;
+	const onDraftSavedRef = useRef(onDraftSaved);
+	onDraftSavedRef.current = onDraftSaved;
 	/**
 	 * What the last write carries, from the moment it is scheduled. The composer
 	 * asks for a save on every render that may hold an edit, and the same content
@@ -217,10 +255,10 @@ export const useSaveDraft = ({
 	const closedIdsRef = useRef<Set<string | undefined>>(new Set());
 	const queryClient = useQueryClient();
 
-	// The entry a save writes to. That is the prop, except between a save
-	// creating the draft and the id arriving back as the prop — reading the prop
+	// The entry a save writes to. That is the prop, except between a save giving
+	// the draft its id and that id arriving back as the prop — reading the prop
 	// in that window creates the same draft a second time and strands one of the
-	// two in the outbox.
+	// two in the outbox, or writes to an id that a From change has just ended.
 	const propIdRef = useRef(outboxMessageId);
 	const targetIdRef = useRef(outboxMessageId);
 	if (propIdRef.current !== outboxMessageId) {
@@ -233,7 +271,9 @@ export const useSaveDraft = ({
 		// Adoption is the exception, as it is everywhere: the id arriving is this
 		// session's own draft coming back, and a save scheduled while it was in
 		// flight is still the right content for it.
-		const leavingADocument = propIdRef.current !== undefined;
+		const leavingADocument =
+			propIdRef.current !== undefined &&
+			targetIdRef.current !== outboxMessageId;
 		propIdRef.current = outboxMessageId;
 		targetIdRef.current = outboxMessageId;
 		if (leavingADocument) {
@@ -247,9 +287,6 @@ export const useSaveDraft = ({
 	});
 	const updateMutation = useMutation({
 		...outboxDetailOperationsUpdateOutboxMessageMutation(),
-		onError: (error, { path }) => {
-			if (isNotFound(error)) setGoneDraftId(path.outboxMessageId);
-		},
 	});
 
 	const stash = useCallback(
@@ -257,6 +294,7 @@ export const useSaveDraft = ({
 			if (!partitionKey) return;
 			const key = unsavedKey(targetIdRef.current);
 			const {
+				accountId,
 				toAddresses,
 				ccAddresses,
 				bccAddresses,
@@ -265,6 +303,7 @@ export const useSaveDraft = ({
 				htmlBody,
 			} = data;
 			return keepUnsavedEdits(key, partitionKey, {
+				accountId,
 				toAddresses,
 				ccAddresses,
 				bccAddresses,
@@ -284,29 +323,80 @@ export const useSaveDraft = ({
 		[partitionKey],
 	);
 
+	/** The first save gives the draft its id, and a From change a new one. */
+	const adoptId = useCallback(
+		(outboxMessageId: string, data: DraftData) => {
+			const left = targetIdRef.current;
+			if (left === outboxMessageId) return;
+			// Text typed since asks for a save again once the id arrives. Where its
+			// first write is queued already, the same text goes out twice, which does
+			// no harm.
+			const isNewest = writtenRef.current === contentOf(data);
+			targetIdRef.current = outboxMessageId;
+			if (isNewest) writtenRef.current = contentOf(data);
+			// Persist after close, but do not navigate back into the closed form.
+			if (mounted.current) onDraftCreatedRef.current(outboxMessageId);
+		},
+		[contentOf],
+	);
+
+	const readListAgain = useCallback(
+		() =>
+			queryClient.invalidateQueries({
+				queryKey: outboxOperationsListOutboxMessagesOptions().queryKey,
+			}),
+		[queryClient],
+	);
+
 	const executeSave = useCallback(
-		async (data: DraftData, acknowledge?: () => void) => {
+		async (data: DraftData, acknowledge?: Acknowledge) => {
 			setSaveState(SAVING);
 			setSaveError(null);
 			const targetId = targetIdRef.current;
 			if (targetId) {
-				const result = await updateMutation.mutateAsync({
-					path: { outboxMessageId: targetId },
-					body: {
-						toAddresses: data.toAddresses,
-						ccAddresses: data.ccAddresses,
-						bccAddresses: data.bccAddresses,
-						subject: data.subject,
-						textBody: data.textBody,
-						htmlBody: data.htmlBody,
-						inReplyTo: data.inReplyTo,
-						references: data.references,
-					},
-				});
+				const update = (accountId?: string) =>
+					updateMutation.mutateAsync({
+						path: { outboxMessageId: targetId },
+						body: {
+							accountId,
+							toAddresses: data.toAddresses,
+							ccAddresses: data.ccAddresses,
+							bccAddresses: data.bccAddresses,
+							subject: data.subject,
+							textBody: data.textBody,
+							htmlBody: data.htmlBody,
+							inReplyTo: data.inReplyTo,
+							references: data.references,
+						},
+					});
+				// A refused From refuses the whole save, and what was typed is worth
+				// keeping under the account the draft has.
+				let refusal: unknown;
+				const changesFrom = data.accountId !== savedAccountIdRef.current;
+				const draft = await update(changesFrom ? data.accountId : undefined)
+					.catch((error: unknown) => {
+						if (!changesFrom || !mayRefuseAccount(error)) throw error;
+						refusal = error;
+						return update();
+					})
+					.catch((error: unknown) => {
+						if (isNotFound(error)) setGoneDraftId(targetId);
+						throw error;
+					});
 				forgetDraftCopy(queryClient, targetId);
-				acknowledge?.();
+				acknowledge?.(draft.outboxMessageId);
 				setSaveState(SAVED);
-				return result;
+				// Also when the composer is on another draft by now.
+				if (draft.outboxMessageId !== targetId) {
+					moveUnsavedEdits(targetId, draft.outboxMessageId);
+					readListAgain();
+				}
+				const saved = { draft, chosenAccountId: data.accountId, refusal };
+				if (targetIdRef.current === targetId) {
+					adoptId(draft.outboxMessageId, data);
+					onDraftSavedRef.current(saved);
+				}
+				return saved;
 			}
 
 			const result = await createMutation.mutateAsync({
@@ -315,25 +405,20 @@ export const useSaveDraft = ({
 					sendImmediately: false,
 				},
 			});
-			acknowledge?.();
-			// Text typed since is kept under the address, and the save it asks for
-			// once the id arrives moves it to the draft. Where its first write is
-			// queued already, the same text goes out twice, which does no harm.
-			const isNewest = writtenRef.current === contentOf(data);
-			targetIdRef.current = result.outboxMessageId;
-			if (isNewest) writtenRef.current = contentOf(data);
-			// Persist after close, but do not navigate back into the closed form.
-			if (mounted.current) onDraftCreatedRef.current(result.outboxMessageId);
+			acknowledge?.(result.outboxMessageId);
+			adoptId(result.outboxMessageId, data);
+			readListAgain();
+			const saved = { draft: result, chosenAccountId: data.accountId };
+			onDraftSavedRef.current(saved);
 			setSaveState(SAVED);
-			queryClient.invalidateQueries({
-				queryKey: outboxOperationsListOutboxMessagesOptions().queryKey,
-			});
-			return result;
+			return saved;
 		},
 		[
 			createMutation.mutateAsync,
 			updateMutation.mutateAsync,
-			contentOf,
+			adoptId,
+			readListAgain,
+			savedAccountIdRef,
 			queryClient,
 		],
 	);
@@ -343,7 +428,7 @@ export const useSaveDraft = ({
 	// them racing while the draft has no id yet each create one.
 	const writesRef = useRef<Promise<void>>(Promise.resolve());
 	const enqueueSave = useCallback(
-		(data: DraftData, acknowledge?: () => void) => {
+		(data: DraftData, acknowledge?: Acknowledge) => {
 			const release = registerUpdateBlocker(() => true);
 			const written = writtenRef.current;
 			const write = writesRef.current
@@ -413,18 +498,20 @@ export const useSaveDraft = ({
 			cancelScheduledSave();
 			writtenRef.current = contentOf(data);
 			return enqueueSave(data, stash(data))
-				.then(
-					(result): ImmediateSave => ({
-						outcome: "saved",
-						outboxMessageId: result.outboxMessageId,
-					}),
-				)
+				.then((saved): ImmediateSave => ({ outcome: "saved", ...saved }))
 				.catch((error: unknown): ImmediateSave => {
 					setSaveState(SAVE_FAILED);
 					return { outcome: "failed", error };
 				});
 		},
 		[enqueueSave, cancelScheduledSave, contentOf, stash],
+	);
+
+	/** The draft's id once the writes under way are done, for whoever acts on it next. */
+	const settledDraftId = useCallback(
+		(): Promise<string | undefined> =>
+			writesRef.current.then(() => targetIdRef.current),
+		[],
 	);
 
 	// Called with an id, the entry is closed to autosave for good. Sending and
@@ -446,6 +533,7 @@ export const useSaveDraft = ({
 		saveError,
 		saveDraft,
 		saveImmediately,
+		settledDraftId,
 		stopAutoSave,
 		draftIsGone:
 			outboxMessageId !== undefined && goneDraftId === outboxMessageId,

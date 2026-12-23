@@ -65,6 +65,7 @@ export {
 	CalendarSenderField,
 	type GuestSuggestion,
 } from "./components/calendar-guests.js";
+export { CalendarInviteCard } from "./components/calendar-invite-card.js";
 export { CalendarList } from "./components/calendar-list.js";
 export { CalendarPopover } from "./components/calendar-popover.js";
 export {
@@ -301,6 +302,7 @@ export {
 	RoleAppointmentPrompt,
 } from "./components/role-appointment-prompt.js";
 export { type RowAction, RowActions } from "./components/row-actions.js";
+export { RsvpBadge } from "./components/rsvp-badge.js";
 export { SearchBar } from "./components/search-bar.js";
 export {
 	type SearchCaretRequest,
@@ -474,6 +476,7 @@ export {
 	mergeBusySpans,
 } from "./lib/agenda-time.js";
 export { sanitizeAttachmentFilename } from "./lib/attachment-file.js";
+export { calendarColorClasses } from "./lib/calendar-color.js";
 export { DRAFT_ID } from "./lib/calendar-entries.js";
 export { calendarLocale } from "./lib/calendar-locale.js";
 export {

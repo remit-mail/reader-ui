@@ -22,9 +22,11 @@ test("a new draft finishes after unmount without reopening the composer", async 
 	});
 	function Probe() {
 		save = useSaveDraft({
+			savedAccountIdRef: { current: "acc-1" },
 			onDraftCreated: () => {
 				navigations++;
 			},
+			onDraftSaved: () => undefined,
 		}).saveDraft;
 		return null;
 	}
@@ -76,9 +78,11 @@ test("a draft larger than the tab may keep is still saved, and leaves no older c
 	let save!: ReturnType<typeof useSaveDraft>["saveDraft"];
 	function Probe() {
 		save = useSaveDraft({
+			savedAccountIdRef: { current: "acc-1" },
 			partitionKey: "P",
 			outboxMessageId: "draft-1",
 			onDraftCreated: () => undefined,
+			onDraftSaved: () => undefined,
 		}).saveDraft;
 		return null;
 	}
