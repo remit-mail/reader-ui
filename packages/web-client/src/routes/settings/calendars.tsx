@@ -1,6 +1,7 @@
 import { Skeleton } from "@remit/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { CalendarLoadFailed } from "../../components/calendar/CalendarLoadFailed";
 import { CalendarCreateCard } from "../../components/settings/CalendarCreateCard";
 import { CalendarDefaultSenderCard } from "../../components/settings/CalendarDefaultSenderCard";
 import { CalendarSettingsPanel } from "../../components/settings/CalendarSettingsPanel";
@@ -46,8 +47,15 @@ const calendarsHelp = (
 );
 
 function CalendarsSettings() {
-	const { calendars, collections, timeZoneByCalendarId, isLoading } =
-		useCalendars();
+	const {
+		calendars,
+		collections,
+		timeZoneByCalendarId,
+		isLoading,
+		isListed,
+		error,
+		retry,
+	} = useCalendars();
 	const subscriptions = useCalendarSubscriptions();
 	const { createCalendar, isWriting } = useCalendarCollectionWrites();
 	const [createProblem, setCreateProblem] = useState("");
@@ -64,6 +72,13 @@ function CalendarsSettings() {
 					className="h-24"
 					aria-busy="true"
 					aria-label="Loading calendars"
+				/>
+			) : !isListed ? (
+				<CalendarLoadFailed
+					title="Couldn't load your calendars"
+					error={error}
+					onRetry={retry}
+					compact
 				/>
 			) : (
 				<div className="space-y-4">

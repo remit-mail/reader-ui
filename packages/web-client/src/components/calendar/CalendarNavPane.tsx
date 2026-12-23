@@ -14,7 +14,6 @@ import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { isoDate } from "../../lib/calendar-route";
 import { useCalendarAddress, useCalendarNavigation } from "../../routing";
 import { AddCalendarItem } from "./AddCalendar";
-import { CalendarLoadFailed } from "./CalendarLoadFailed";
 
 const instant = (date: string): Date => new Date(`${date}T00:00:00`);
 
@@ -41,7 +40,7 @@ export function CalendarNavPane({ reveal }: { reveal?: string }) {
 	const isDesktop = useIsDesktop();
 	const { view, date, calendarIds } = useCalendarAddress();
 	const { goToDate, setCalendarIds } = useCalendarNavigation();
-	const { calendars, error, retry } = useCalendars();
+	const { calendars } = useCalendars();
 	const [shown, setShown] = useState({ for: date, month: date });
 	const month = shown.for === date ? shown.month : date;
 	const days = view === "week" ? datesFrom(weekStart(date), 7) : [date];
@@ -92,35 +91,26 @@ export function CalendarNavPane({ reveal }: { reveal?: string }) {
 			}
 			calendars={
 				<>
-					{error !== null && calendars.length === 0 ? (
-						<CalendarLoadFailed
-							title="Couldn't load your calendars"
-							error={error}
-							onRetry={retry}
-							compact
-						/>
-					) : (
-						<CalendarList
-							calendars={calendars}
-							visible={visible}
-							touch={!isDesktop}
-							reveal={reveal}
-							onToggle={toggle}
-							onToggleAccount={(accountId, nextVisible) => {
-								const inAccount = new Set(
-									calendars
-										.filter((calendar) => calendar.accountId === accountId)
-										.map((calendar) => calendar.id),
+					<CalendarList
+						calendars={calendars}
+						visible={visible}
+						touch={!isDesktop}
+						reveal={reveal}
+						onToggle={toggle}
+						onToggleAccount={(accountId, nextVisible) => {
+							const inAccount = new Set(
+								calendars
+									.filter((calendar) => calendar.accountId === accountId)
+									.map((calendar) => calendar.id),
+							);
+							const next = calendars
+								.map((calendar) => calendar.id)
+								.filter((id) =>
+									inAccount.has(id) ? nextVisible : visible.has(id),
 								);
-								const next = calendars
-									.map((calendar) => calendar.id)
-									.filter((id) =>
-										inAccount.has(id) ? nextVisible : visible.has(id),
-									);
-								setCalendarIds(next.length === calendars.length ? [] : next);
-							}}
-						/>
-					)}
+							setCalendarIds(next.length === calendars.length ? [] : next);
+						}}
+					/>
 					<AddCalendarItem />
 				</>
 			}

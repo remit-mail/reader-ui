@@ -12,10 +12,6 @@ import { useAddCalendarAttempt } from "../../hooks/calendar/useAddCalendarAttemp
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import {
-	readCalendarAdded,
-	writeCalendarAdded,
-} from "../../lib/calendar-added";
-import {
 	useBackClosesPanel,
 	useCalendarAddress,
 	useCalendarNavigation,
@@ -27,15 +23,19 @@ import { CalendarSubscribeForm } from "../settings/CalendarSubscribeForm";
 function useAddCalendar() {
 	const { t } = useTranslation("common", { useSuspense: false });
 	const setOpenPanel = useSetOpenPanel();
+	const { isListed, collections } = useCalendars();
 	return {
 		label: t("addCalendar.title", "Add calendar"),
+		/** A new calendar joins the list, so the list comes first. */
+		isListed,
+		hasAdded: collections.some(({ source }) => source === "Subscribed"),
 		open: () => setOpenPanel("add-calendar"),
 	};
 }
 
 /** Under the list of calendars, and an icon in the folded sidebar. */
 export function AddCalendarItem() {
-	const { label, open } = useAddCalendar();
+	const { label, isListed, open } = useAddCalendar();
 	return (
 		<SidebarItem
 			icon={<CalendarPlus aria-hidden="true" />}
@@ -43,7 +43,8 @@ export function AddCalendarItem() {
 			render={
 				<button
 					type="button"
-					className="min-h-11 desktop:min-h-0"
+					className="min-h-11 disabled:opacity-50 desktop:min-h-0"
+					disabled={!isListed}
 					onClick={open}
 				/>
 			}
@@ -52,32 +53,42 @@ export function AddCalendarItem() {
 }
 
 /**
- * In the toolbar where no sidebar shows the calendars. On a phone it takes a
- * line in words until a calendar was added, and is an icon from then on.
+ * In the toolbar where no sidebar shows the calendars. On a phone it is an icon
+ * once a calendar was added. Its place is there from the start, so the calendar
+ * under the toolbar doesn't move.
  */
 export function AddCalendarButton({ isPhone }: { isPhone: boolean }) {
-	const { label, open } = useAddCalendar();
-	const { collections } = useCalendars();
-	const isLoaded = collections.length > 0;
-	const hasAdded = isLoaded
-		? collections.some(({ source }) => source === "Subscribed")
-		: readCalendarAdded();
-	useEffect(() => {
-		if (isLoaded) writeCalendarAdded(hasAdded);
-	}, [isLoaded, hasAdded]);
-	const iconOnly = isPhone && hasAdded;
+	const { label, isListed, hasAdded, open } = useAddCalendar();
 	return (
 		<Button
 			variant="ghost"
 			className={cn(
 				"h-11 min-w-11",
-				isPhone && (iconOnly ? "-my-2" : "basis-full justify-start"),
+				isPhone && "-my-2",
+				isPhone && !hasAdded && "invisible",
 			)}
-			aria-label={iconOnly ? label : undefined}
+			aria-label={isPhone ? label : undefined}
+			disabled={!isListed}
 			onClick={open}
 		>
 			<CalendarPlus />
-			{!iconOnly && label}
+			{!isPhone && label}
+		</Button>
+	);
+}
+
+/** On a phone, in words above the calendar until one was added. */
+export function AddCalendarLine() {
+	const { label, isListed, hasAdded, open } = useAddCalendar();
+	if (!isListed || hasAdded) return null;
+	return (
+		<Button
+			variant="ghost"
+			className="mx-2 h-11 shrink-0 justify-start"
+			onClick={open}
+		>
+			<CalendarPlus />
+			{label}
 		</Button>
 	);
 }
@@ -100,11 +111,12 @@ export function AddCalendarPanel({
 	const { t } = useTranslation("common", { useSuspense: false });
 	const { label } = useAddCalendar();
 	const isDesktop = useIsDesktop();
-	const isOpen = useOpenPanel() === "add-calendar";
+	const asked = useOpenPanel() === "add-calendar";
 	const setOpenPanel = useSetOpenPanel();
 	const { calendarIds } = useCalendarAddress();
 	const { setCalendarIds } = useCalendarNavigation();
-	const { calendars } = useCalendars();
+	const { calendars, isListed } = useCalendars();
+	const isOpen = asked && isListed;
 	const { subscribe, attempt, forget } = useAddCalendarAttempt();
 	const topRef = useRef<HTMLDivElement>(null);
 	const addressRef = useRef<HTMLInputElement>(null);
@@ -118,7 +130,7 @@ export function AddCalendarPanel({
 
 	const outcome = isBusyElsewhere && !isOpen ? undefined : attempt?.status;
 	const tell = useEffectEvent(() => {
-		if (outcome === "error" && !isOpen) setOpenPanel("add-calendar");
+		if (outcome === "error" && !asked) setOpenPanel("add-calendar");
 		if (outcome !== "success" || !attempt?.data) return;
 		const { calendarId } = attempt.data;
 		forget();

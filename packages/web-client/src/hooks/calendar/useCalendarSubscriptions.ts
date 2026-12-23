@@ -36,13 +36,18 @@ export type CreateCalendarVariables =
 	Options<CalendarOperationsCreateCalendarData>;
 
 export interface CalendarSubscriptionControls {
-	/** `onDone` gets the new calendar's id, and the list of calendars holds it by then. */
+	/**
+	 * Needs the list of calendars to have loaded. `onDone` gets the new calendar's
+	 * id, and the list holds it by then.
+	 */
 	subscribe: (
 		request: CalendarSubscribeRequest,
 		onDone: (calendarId: string) => void,
 	) => void;
 	isSubscribing: boolean;
 	subscribeError: unknown;
+	/** Lets go of a refused request, which holds the calendar's secret address. */
+	forgetSubscribe: () => void;
 	setEnabled: (calendarId: string, enabled: boolean) => void;
 	togglingCalendarId: string;
 	/** The last pause or resume the server turned down, and whose it was. */
@@ -68,7 +73,11 @@ const nextColor = (
 	COLORS.find((color) => calendars.every((held) => held.color !== color)) ??
 	COLORS[calendars.length % COLORS.length];
 
-/** `kept` is how the subscribe is found again once this has unmounted. */
+/**
+ * `kept` is how the subscribe is found again once this has unmounted. Without
+ * it a request leaves the memory as soon as this lets go of it, because its
+ * address is a password.
+ */
 export function useCalendarSubscriptions(
 	kept?: Pick<UseMutationOptions, "mutationKey" | "gcTime">,
 ): CalendarSubscriptionControls {
@@ -82,16 +91,21 @@ export function useCalendarSubscriptions(
 
 	const create = useMutation({
 		...calendarOperationsCreateCalendarMutation(),
+		gcTime: 0,
 		...kept,
 		onSuccess: async (created) => {
 			// A listing asked for before the create would answer without it.
 			await queryClient.cancelQueries({ queryKey: listKey });
 			// The answer to the create is enough to show it. Were it to wait for the
 			// listing, one that fails or hangs would hide a calendar that exists.
-			// Without a listing yet, that calendar alone would pass for all of them.
+			// A listing answered in between can hold it already.
 			queryClient.setQueryData<CalendarOperationsListCalendarsResponse>(
 				listKey,
-				(listed) => listed && { ...listed, items: [...listed.items, created] },
+				(listed) =>
+					!listed ||
+					listed.items.some((item) => item.calendarId === created.calendarId)
+						? listed
+						: { ...listed, items: [...listed.items, created] },
 			);
 			invalidate();
 		},
@@ -102,7 +116,7 @@ export function useCalendarSubscriptions(
 		onSuccess: invalidate,
 	});
 
-	const { mutate: createCalendar } = create;
+	const { mutate: createCalendar, reset: forgetSubscribe } = create;
 	const subscribe = useCallback(
 		(
 			request: CalendarSubscribeRequest,
@@ -121,10 +135,15 @@ export function useCalendarSubscriptions(
 						color: nextColor(listed?.items ?? []),
 					},
 				},
-				{ onSuccess: ({ calendarId }) => onDone(calendarId) },
+				{
+					onSuccess: ({ calendarId }) => {
+						forgetSubscribe();
+						onDone(calendarId);
+					},
+				},
 			);
 		},
-		[createCalendar, queryClient],
+		[createCalendar, forgetSubscribe, queryClient],
 	);
 
 	const { mutate: updateCalendar } = toggle;
@@ -142,6 +161,7 @@ export function useCalendarSubscriptions(
 		subscribe,
 		isSubscribing: create.isPending,
 		subscribeError: create.error,
+		forgetSubscribe,
 		setEnabled,
 		togglingCalendarId: toggle.isPending
 			? (toggle.variables?.path.calendarId ?? "")

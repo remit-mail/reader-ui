@@ -4,8 +4,7 @@
  *
  * The server reads the feed before it creates anything, so a refusal here means
  * nothing was added. The address is the password to the calendar, so a refusal
- * is told in this form's own words. The one reason taken from the server is why
- * the feed couldn't be read, which by its contract never repeats the address.
+ * is told in this form's own words, by its code.
  */
 import {
 	Button,
@@ -28,7 +27,7 @@ import {
 import { Trans, useTranslation } from "react-i18next";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
-import { ApiError, codedApiErrorBody } from "../../lib/api";
+import { codedApiErrorBody } from "../../lib/api";
 import { inlineLink } from "../../routing";
 
 export interface CalendarSubscribeFormProps {
@@ -46,28 +45,6 @@ export interface CalendarSubscribeFormProps {
 	) => void;
 }
 
-/** The server's reason, with words for what it only gives a code for. */
-function readFailure(t: TFunction, message: string): string {
-	const reason = message.replace(/^the calendar was not created: /, "");
-	if (reason.startsWith("the feed could not be reached"))
-		return t(
-			"subscribeCalendar.reasonUnreached",
-			"the calendar's website can't be reached",
-		);
-	const status = /HTTP (\d+)$/.exec(reason)?.[1];
-	if (status === undefined) return reason;
-	return status === "404" || status === "410"
-		? t("subscribeCalendar.reasonGone", {
-				defaultValue: "there is no calendar at this address (HTTP {{status}})",
-				status,
-			})
-		: t("subscribeCalendar.reasonStatus", {
-				defaultValue:
-					"the calendar's website answered with an error (HTTP {{status}})",
-				status,
-			});
-}
-
 /** What went wrong and what to do next. */
 function failureText(t: TFunction, error: unknown): string {
 	const code = codedApiErrorBody(error)?.code;
@@ -76,12 +53,11 @@ function failureText(t: TFunction, error: unknown): string {
 			"subscribeCalendar.failedAddress",
 			"That isn't the web address of a calendar. Copy the whole address again. It starts with https:// and Google's ends in .ics.",
 		);
-	if (code === "subscription_unreachable" && error instanceof ApiError)
-		return t("subscribeCalendar.failedRead", {
-			defaultValue:
-				"Copy the address again and check that it is the secret one: Google's public address only works for a calendar that everyone can see. If it still fails, try again later. The server said: {{reason}}.",
-			reason: readFailure(t, error.message),
-		});
+	if (code === "subscription_unreachable")
+		return t(
+			"subscribeCalendar.failedRead",
+			"Remit couldn't read a calendar at this address. Copy it again and check that it is the secret one: Google's public address only works for a calendar that everyone can see. If it still fails, try again later.",
+		);
 	return t(
 		"subscribeCalendar.failedOther",
 		"Remit couldn't do this right now. Check your connection and try again.",

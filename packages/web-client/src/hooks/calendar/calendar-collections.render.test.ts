@@ -13,12 +13,16 @@ import {
 	httpError,
 	mockFetch,
 } from "../../test-support/http";
+import { useAddCalendarAttempt } from "./useAddCalendarAttempt";
 import {
 	type CalendarCollectionOutcome,
 	type CalendarCollectionWrites,
 	useCalendarCollectionWrites,
 } from "./useCalendarCollectionWrites";
-import { useCalendarSubscriptions } from "./useCalendarSubscriptions";
+import {
+	type CreateCalendarVariables,
+	useCalendarSubscriptions,
+} from "./useCalendarSubscriptions";
 import { type CalendarsResult, useCalendars } from "./useCalendars";
 import { useDraftClashes } from "./useDraftClashes";
 
@@ -231,6 +235,70 @@ describe("subscribing to a calendar", () => {
 			assert.deepEqual(names(), ["Work", "Rowing"]);
 		});
 	}
+
+	it("shows it once when the listing had it before the create answered", async () => {
+		let listed: CalendarsResult | undefined;
+		let subscriptions: ReturnType<typeof useCalendarSubscriptions> | undefined;
+		const Probe = () => {
+			listed = useCalendars();
+			subscriptions = useCalendarSubscriptions();
+			return null;
+		};
+		http = mockFetch((call) => {
+			if (call.method === "POST") return added;
+			return listingReads() === 1
+				? { items: [...calendars, added] }
+				: httpError(500);
+		});
+		harness = createDomHarness();
+		harness.renderApp(createElement(Probe));
+		await harness.waitFor(() => listed?.isListed === true, "the calendars");
+
+		act(() =>
+			subscriptions?.subscribe(
+				{ displayName: "Rowing", url: "https://calendar.example/a.ics" },
+				() => undefined,
+			),
+		);
+		await harness.waitFor(() => listed?.error !== null, "the failed listing");
+		assert.deepEqual(
+			listed?.calendars.map(({ name }) => name),
+			["Work", "Rowing"],
+		);
+	});
+
+	it("keeps the secret address of the current attempt only", async () => {
+		let adding: ReturnType<typeof useAddCalendarAttempt> | undefined;
+		const Probe = () => {
+			adding = useAddCalendarAttempt();
+			return null;
+		};
+		http = mockFetch(() => httpError(400));
+		harness = createDomHarness();
+		harness.renderApp(createElement(Probe));
+		const { queryClient } = harness;
+		const held = () =>
+			queryClient
+				.getMutationCache()
+				.getAll()
+				.map(
+					({ state }) =>
+						(state.variables as CreateCalendarVariables).body.subscriptionUrl,
+				);
+		const addresses = ["first", "second"].map(
+			(name) => `https://calendar.example/${name}.ics`,
+		);
+		for (const url of addresses) {
+			act(() => adding?.subscribe({ displayName: "Rowing", url }, () => {}));
+			assert.deepEqual(held(), [url]);
+			await harness.waitFor(
+				() => adding?.attempt?.status === "error",
+				"the refusal",
+			);
+		}
+		act(() => adding?.forget());
+		assert.deepEqual(held(), []);
+	});
 });
 
 function ClashProbe({

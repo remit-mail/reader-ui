@@ -2,7 +2,8 @@
  * The calendar being added from the calendar screen. Reading its address can
  * take half a minute, so it is kept with the app's other writes and not in the
  * form: whoever closes the form, or leaves the calendar, still finds out how it
- * ended when they are back. It is held in memory only.
+ * ended when they are back. It is held in memory only, and only the current
+ * attempt is, because it holds the secret address.
  */
 import type { RemitImapCalendarResponse } from "@remit/api-http-client/types.gen.ts";
 import {
@@ -21,7 +22,7 @@ const ATTEMPT = {
 };
 
 export function useAddCalendarAttempt() {
-	const { subscribe } = useCalendarSubscriptions(ATTEMPT);
+	const { subscribe, forgetSubscribe } = useCalendarSubscriptions(ATTEMPT);
 	const mutations = useQueryClient().getMutationCache();
 	const ours = { mutationKey: ATTEMPT.mutationKey };
 	const attempt = useMutationState({
@@ -33,13 +34,18 @@ export function useAddCalendarAttempt() {
 				CreateCalendarVariables
 			>,
 	}).at(-1);
+	const forget = () => {
+		forgetSubscribe();
+		for (const mutation of mutations.findAll(ours)) mutations.remove(mutation);
+	};
+	const retry: typeof subscribe = (request, onDone) => {
+		forget();
+		subscribe(request, onDone);
+	};
 	return {
-		subscribe,
+		subscribe: retry,
 		attempt,
 		/** Its outcome has been told. */
-		forget: () => {
-			for (const mutation of mutations.findAll(ours))
-				mutations.remove(mutation);
-		},
+		forget,
 	};
 }

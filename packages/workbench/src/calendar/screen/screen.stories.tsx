@@ -190,10 +190,7 @@ export const CalendarListFailed: Story = {
 		msw: { handlers: mailHandlers(world, { calendars: "fails" }) },
 	},
 	play: async () => {
-		const side = await page().findByRole("region", {
-			name: "Calendar side pane",
-		});
-		const alert = await within(side).findByRole("alert");
+		const alert = await page().findByRole("alert");
 		await expect(
 			within(alert).getByText("Couldn't load your calendars"),
 		).toBeVisible();

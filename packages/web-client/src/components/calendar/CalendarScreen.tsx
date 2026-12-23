@@ -63,7 +63,11 @@ import {
 	useSetOpenPanel,
 } from "../../routing";
 import { usePageAction } from "../layout/page-action";
-import { AddCalendarButton, AddCalendarPanel } from "./AddCalendar";
+import {
+	AddCalendarButton,
+	AddCalendarLine,
+	AddCalendarPanel,
+} from "./AddCalendar";
 import { CalendarLoadFailed } from "./CalendarLoadFailed";
 import { CalendarNavPane } from "./CalendarNavPane";
 import { CalendarQuickCreate } from "./CalendarQuickCreate";
@@ -304,9 +308,8 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 
 	const list = useCalendars();
 	const readError = error ?? freeTime.error;
-	// The sidebar says so itself. Without one, an empty day would hide it.
 	const body =
-		!isDesktop && list.error !== null && calendars.length === 0 ? (
+		list.error !== null && !list.isListed ? (
 			<CalendarLoadFailed
 				title="Couldn't load your calendars"
 				error={list.error}
@@ -449,6 +452,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 										/>
 									</div>
 								)}
+								{isPhone && <AddCalendarLine />}
 								{body}
 							</div>
 						</>

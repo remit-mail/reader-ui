@@ -43,10 +43,7 @@
     "busy": "Wird abonniert…",
     "failed": "Der Kalender wurde nicht hinzugefügt.",
     "failedAddress": "Das ist nicht die Webadresse eines Kalenders. Kopieren Sie die ganze Adresse noch einmal. Sie beginnt mit https:// und endet bei Google mit .ics.",
-    "failedRead": "Kopieren Sie die Adresse noch einmal und prüfen Sie, ob es die Privatadresse ist: Die öffentliche Adresse von Google funktioniert nur bei einem Kalender, den alle sehen dürfen. Klappt es noch nicht, versuchen Sie es später erneut. Der Server meldete: {{reason}}.",
-    "reasonUnreached": "Die Website des Kalenders ist nicht erreichbar",
-    "reasonGone": "Unter dieser Adresse gibt es keinen Kalender (HTTP {{status}})",
-    "reasonStatus": "Die Website des Kalenders hat einen Fehler gemeldet (HTTP {{status}})",
+    "failedRead": "Remit konnte unter dieser Adresse keinen Kalender lesen. Kopieren Sie sie noch einmal und prüfen Sie, ob es die Privatadresse ist: Die öffentliche Adresse von Google funktioniert nur bei einem Kalender, den alle sehen dürfen. Klappt es noch nicht, versuchen Sie es später erneut.",
     "failedOther": "Das ging gerade nicht. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
   }
 }

@@ -51,9 +51,9 @@ const phone = { viewport: { value: "mobile", isRotated: false } };
 const page = () => within(document.body);
 
 const openForm = async () => {
-	await userEvent.click(
-		await page().findByRole("button", { name: "Add calendar" }),
-	);
+	const button = await page().findByRole("button", { name: "Add calendar" });
+	await waitFor(() => expect(button).toBeEnabled());
+	await userEvent.click(button);
 	return within(await page().findByRole("dialog", { name: "Add calendar" }));
 };
 
@@ -94,7 +94,7 @@ const expectRefused = async (form: ReturnType<typeof within>) => {
 	const alert = await form.findByRole("alert", {}, { timeout: 5000 });
 	await expect(alert).toHaveTextContent("The calendar was not added.");
 	await expect(alert).toHaveTextContent(
-		"there is no calendar at this address (HTTP 404)",
+		"Remit couldn't read a calendar at this address.",
 	);
 	await expect(form.getByLabelText("Calendar name")).toHaveValue("Family");
 	await expect(page().getAllByRole("alert")).toHaveLength(1);
@@ -175,6 +175,11 @@ export const WrongAddress: Story = {
 export const Loading: Story = {
 	name: "Calendars loading",
 	parameters: api(some, { calendars: "holds" }),
+	play: async () => {
+		await expect(
+			await page().findByRole("button", { name: "Add calendar" }),
+		).toBeDisabled();
+	},
 };
 
 export const ListFailed: Story = {
@@ -185,6 +190,7 @@ export const ListFailed: Story = {
 			await page().findByText("Couldn't load your calendars"),
 		).toBeVisible();
 		await expect(page().getAllByRole("alert")).toHaveLength(1);
+		await expect(page().getByRole("button", { name: "Retry" })).toBeVisible();
 	},
 };
 
@@ -231,6 +237,7 @@ export const PhoneRefusedAfterClosing: Story = {
 
 export const PhoneLoading: Story = {
 	...Loading,
+	play: undefined,
 	name: "Phone, calendars loading",
 	globals: phone,
 };
