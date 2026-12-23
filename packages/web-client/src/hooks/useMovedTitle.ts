@@ -2,7 +2,7 @@ import { configOperationsGetConfigQueryKey } from "@remit/api-http-client/@tanst
 import type { RemitImapConfigDescriptionResponse } from "@remit/api-http-client/types.gen.ts";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { buildMailboxRoleMap, labelForMailbox } from "../lib/folder-roles";
+import { labelForMailboxId } from "../lib/folder-roles";
 import { sidebarOptions } from "../lib/sidebar";
 import { useFolderLabelTranslator } from "./useFolderLabelTranslator";
 
@@ -15,18 +15,15 @@ export const useMovedTitle = (): ((mailboxId: string) => string) => {
 	const translator = useFolderLabelTranslator();
 	return useCallback(
 		(mailboxId) => {
-			const folder = queryClient
-				.getQueryData(sidebarOptions().queryKey)
-				?.folders.find((one) => one.mailboxId === mailboxId);
-			if (!folder) return "Moved";
-			const config =
+			const label = labelForMailboxId(
+				mailboxId,
+				queryClient.getQueryData(sidebarOptions().queryKey)?.folders ?? [],
 				queryClient.getQueryData<RemitImapConfigDescriptionResponse>(
 					configOperationsGetConfigQueryKey(),
-				);
-			const role = buildMailboxRoleMap(
-				config?.accounts.flatMap((account) => account.folderAppointments) ?? [],
-			).get(mailboxId);
-			return `Moved to ${labelForMailbox(folder, role, translator)}`;
+				)?.accounts ?? [],
+				translator,
+			);
+			return label ? `Moved to ${label}` : "Moved";
 		},
 		[queryClient, translator],
 	);

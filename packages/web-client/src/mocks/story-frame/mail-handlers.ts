@@ -62,6 +62,8 @@ export interface MailHandlerOptions {
 	/** The calendar reads: answered, lost on the network, or never answered. */
 	calendarEvents?: "answers" | "fails" | "holds";
 	calendars?: "answers" | "fails";
+	/** Deleted and moved mail stays gone from its folder, and an undo shows. */
+	remembersMoves?: boolean;
 }
 
 const contentPath = (row: RemitImapThreadMessageResponse): string =>
@@ -233,6 +235,16 @@ export const mailHandlers = (
 	const outbox = new Map(
 		world.outbox.map((message) => [message.outboxMessageId, message]),
 	);
+	const put = (messageIds: readonly string[], mailboxId?: string) => {
+		if (!options.remembersMoves) return;
+		for (const row of world.threads) {
+			if (!messageIds.includes(row.messageId)) continue;
+			const trash = world.accounts
+				.find((account) => account.accountId === row.accountId)
+				?.folderAppointments.find(({ role }) => role === "Trash")?.mailboxId;
+			row.mailboxId = mailboxId ?? trash ?? row.mailboxId;
+		}
+	};
 	let draftsCreated = 0;
 	let userSettings = world.userSettings;
 	const refuseSave = () =>
@@ -425,14 +437,16 @@ export const mailHandlers = (
 		http.post(`${API}/messages/delete`, async ({ request }) => {
 			const { messageIds } =
 				(await request.json()) as MessageBulkOperationsDeleteMessagesData["body"];
+			put(messageIds);
 			return HttpResponse.json<MessageBulkOperationsDeleteMessagesResponse>({
 				successCount: messageIds.length,
 				failureCount: 0,
 			});
 		}),
 		http.post(`${API}/messages/move`, async ({ request }) => {
-			const { messageIds } =
+			const { messageIds, destinationMailboxId } =
 				(await request.json()) as MessageBulkOperationsMoveMessagesData["body"];
+			put(messageIds, destinationMailboxId);
 			return HttpResponse.json<MessageBulkOperationsMoveMessagesResponse>({
 				successCount: messageIds.length,
 				failureCount: 0,

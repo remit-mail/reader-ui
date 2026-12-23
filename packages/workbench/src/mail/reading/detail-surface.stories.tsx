@@ -102,6 +102,9 @@ export const UndoOnThePhone: Story = {
 	tags: ["!dev"],
 	args: { url: `/mail/${INBOX}` },
 	globals: { viewport: { value: "mobile", isRotated: false } },
+	parameters: {
+		msw: { handlers: mailHandlers(world, { remembersMoves: true }) },
+	},
 	play: async () => {
 		for (const subject of ["Q3 planning", LUNCH_SUBJECT]) {
 			await userEvent.click(await page().findByText(subject));
@@ -122,6 +125,8 @@ export const UndoOnThePhone: Story = {
 		await waitFor(() =>
 			expect(page().queryByText(/Undoing|Moved to Trash/)).toBeNull(),
 		);
+		await expect(await page().findByText(LUNCH_SUBJECT)).toBeVisible();
+		await expect(page().queryByText("Q3 planning")).toBeNull();
 	},
 };
 

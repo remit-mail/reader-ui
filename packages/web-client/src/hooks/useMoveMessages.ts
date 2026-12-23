@@ -183,9 +183,11 @@ export const useMoveMessages = ({
 			await runChunkedMutation(
 				messages.map((message) => message.id),
 				async (chunk) => {
-					await mutateAsync({
+					const { failureCount } = await mutateAsync({
 						body: { messageIds: chunk, destinationMailboxId },
 					});
+					// It counts the refused ones without naming them.
+					if (failureCount > 0) return;
 					for (const id of chunk) movedIds.add(id);
 				},
 			);
