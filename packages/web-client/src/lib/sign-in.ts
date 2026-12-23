@@ -138,6 +138,8 @@ export interface SignInTask {
 	provider: SignInProvider;
 	/** Absent for an account that Remit doesn't have yet. */
 	account?: RemitImapAccountResponse;
+	/** The address that came back, when Remit doesn't have the account. */
+	email?: string;
 	/** The services to ask for. A new account starts with all of them. */
 	services: AccountService[];
 	/** What went wrong the last time. */

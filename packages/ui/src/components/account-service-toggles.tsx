@@ -1,5 +1,5 @@
 import { type ReactNode, useId } from "react";
-import { Plus } from "../icons.js";
+import { CalendarPlus, Plus } from "../icons.js";
 import {
 	ACCOUNT_SERVICE_ROWS,
 	type AccountService,
@@ -99,7 +99,7 @@ export function AccountServiceToggles({
 								disabled={disabled}
 								onClick={() => onRequestChange(row.id, "on")}
 							>
-								<Plus />
+								{row.id === "Calendar" ? <CalendarPlus /> : <Plus />}
 								Add {providerName} {row.label}
 							</Button>
 						)}

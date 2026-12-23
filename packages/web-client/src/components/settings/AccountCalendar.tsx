@@ -82,7 +82,7 @@ export function AccountCalendar({
 	return (
 		<section className="rounded-md border border-border bg-card px-3 py-3">
 			<p className="text-sm font-medium">{signIn.name} Calendar</p>
-			<div className="flex flex-wrap items-start gap-2 *:mt-2 [&>div]:basis-full [&_button]:h-11 desktop:[&_button]:h-8">
+			<div className="flex flex-wrap items-start gap-2 *:mt-2 [&>div]:max-w-none [&>div]:basis-full [&_button]:h-11 desktop:[&_button]:h-8">
 				<ChooseCalendars onClick={onChooseCalendars} />
 				{usesPassword && (
 					<ConfirmAction

@@ -31,6 +31,7 @@ export function ProviderSignInStep({
 	onConnected,
 }: ProviderSignInStepProps) {
 	const { provider, account, wrong } = task;
+	const email = account?.email ?? task.email;
 	const [services, setServices] = useState(task.services);
 	const [nothingTicked, setNothingTicked] = useState(false);
 	const { error, redirecting, start } = useProviderSignIn({
@@ -53,7 +54,7 @@ export function ProviderSignInStep({
 	const submit = () => {
 		setNothingTicked(services.length === 0);
 		if (services.length === 0) return;
-		start({ email: account?.email, services, accountId: account?.accountId });
+		start({ email, services, accountId: account?.accountId });
 	};
 
 	useStepKeys({ onEnter: submit, onEscape: onBack ?? flow.onExit });
@@ -109,7 +110,7 @@ export function ProviderSignInStep({
 					<div className="text-sm text-foreground">
 						<p>At {provider.name}:</p>
 						<ol className="mt-1 list-outside list-decimal space-y-1 pl-5">
-							{pagesOf(provider, services, account?.email).map((page) => (
+							{pagesOf(provider, services, email).map((page) => (
 								<li key={page} className="wrap-anywhere">
 									{page}
 								</li>

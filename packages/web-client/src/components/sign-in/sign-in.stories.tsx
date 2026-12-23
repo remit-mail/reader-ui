@@ -152,7 +152,10 @@ export const BoxWithoutTick: Story = {
 	args: {
 		url: `/settings/accounts?provider=google&oauthError=scope_not_granted&oauthEmail=${encodeURIComponent(ALICE)}&missingServices=Calendar`,
 	},
-	play: wrongIs("Google didn't share your calendar. A box had no tick."),
+	play: async () => {
+		await wrongIs("Google didn't share your calendar. A box had no tick.")();
+		await expect(page.getByText(`Choose ${ALICE}.`)).toBeVisible();
+	},
 };
 
 export const BoxWithoutTickPhone: Story = {

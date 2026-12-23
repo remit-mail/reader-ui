@@ -4,7 +4,7 @@ import type {
 	RemitImapCalendarResponse,
 	RemitImapSignInProvider,
 } from "@remit/api-http-client/types.gen.ts";
-import { accountWithFolders, HOUR, MINUTE, NOW } from "./mail-world";
+import { accountWithFolders, MINUTE } from "./mail-world";
 
 export const ALICE = "alice.tan@gmail.example";
 
@@ -36,7 +36,7 @@ export const ACCOUNT = "acc-alice";
 
 const alice: RemitImapAccountResponse = {
 	...accountWithFolders(ACCOUNT, ALICE, "Alice"),
-	lastSyncAt: NOW - 2 * MINUTE,
+	lastSyncAt: Date.now() - 2 * MINUTE,
 };
 
 /** It never shared its mail, so it has no folders and no mail server. */
@@ -91,8 +91,8 @@ export const GOOGLE_CALENDARS: RemitImapCalendarResponse[] = [
 	timezone: "Europe/Amsterdam",
 	subscriptionUrl: "",
 	subscriptionEnabled: true,
-	subscriptionCheckedAt: NOW - 3 * MINUTE,
-	subscriptionFetchedAt: NOW - HOUR,
+	subscriptionCheckedAt: Date.now() - 3 * MINUTE,
+	subscriptionFetchedAt: Date.now() - 3 * MINUTE,
 	subscriptionError: "",
 	syncSequence: 1,
 	createdAt: 0,

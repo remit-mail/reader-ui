@@ -64,7 +64,13 @@ export const failedSignInTask = (
 			: candidate.email.toLowerCase() === email,
 	);
 	const wrong = wrongOf(provider, failed, account);
-	if (!account) return { provider, services: provider.services, wrong };
+	if (!account)
+		return {
+			provider,
+			email: failed.oauthEmail,
+			services: provider.services,
+			wrong,
+		};
 	const again = signInTask(provider, account, missingOf(failed));
 	// Nothing was on through the sign-in yet, so the calendar was being added.
 	const services: AccountService[] =
