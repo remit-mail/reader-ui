@@ -18,7 +18,7 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import type { CalendarViewId } from "@remit/ui";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { stepCalendarDate } from "../../lib/calendar-route";
 import { type CalendarWindow, calendarWindow } from "./window";
 
@@ -81,15 +81,6 @@ export function useCalendarEventWindow(
 	};
 }
 
-export interface CalendarEventWeeksResult {
-	instances: RemitImapCalendarEventInstance[];
-	/** Windows whose answer has not arrived, by their `from`. */
-	pendingWindows: Set<string>;
-	/** The first refusal any of them met. Null when they all succeeded. */
-	error: unknown;
-	refetch: () => void;
-}
-
 /**
  * Several windows at once, each fetched and cached on its own.
  *
@@ -108,8 +99,8 @@ export function useCalendarEventWeeks(
 	windows: readonly CalendarWindow[],
 	calendarIds: readonly string[],
 	enabled: boolean,
-): CalendarEventWeeksResult {
-	const results = useQueries({
+): CalendarEventWindowResult {
+	return useQueries({
 		queries: windows.map((window) => ({
 			...calendarEventOperationsListCalendarEventsOptions(
 				requestOptions({ ...window, calendarIds }),
@@ -117,38 +108,18 @@ export function useCalendarEventWeeks(
 			staleTime: CALENDAR_WINDOW_STALE_TIME,
 			enabled,
 		})),
+		// The library keeps `instances` the same array until an answer changes it.
+		combine: (results) => ({
+			instances: results.flatMap((result) => result.data?.items ?? []),
+			isLoading: results.some((result) => result.isPending),
+			error: results.find((result) => result.error)?.error ?? null,
+			refetch: () => {
+				for (const result of results) {
+					if (result.error) result.refetch();
+				}
+			},
+		}),
 	});
-
-	const froms = windows.map((window) => window.from).join("|");
-	const settled = results.map((result) => result.data);
-	const pendingKey = results.map((result) => result.isPending).join("|");
-	const firstError = results.find((result) => result.error)?.error ?? null;
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: the joined keys stand for the per-window results, which are a new array every render
-	const instances = useMemo(
-		() => settled.flatMap((data) => data?.items ?? []),
-		[froms, pendingKey],
-	);
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: as above
-	const pendingWindows = useMemo(() => {
-		const pending = new Set<string>();
-		windows.forEach((window, index) => {
-			if (results[index]?.isPending) pending.add(window.from);
-		});
-		return pending;
-	}, [froms, pendingKey]);
-
-	return {
-		instances,
-		pendingWindows,
-		error: firstError,
-		refetch: () => {
-			for (const result of results) {
-				if (result.error) result.refetch();
-			}
-		},
-	};
 }
 
 /**

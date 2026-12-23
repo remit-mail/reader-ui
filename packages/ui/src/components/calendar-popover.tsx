@@ -10,12 +10,9 @@ import { cn } from "../lib/cn.js";
 import { Popover, PopoverContent } from "./ui/popover.js";
 
 export interface CalendarPopoverProps {
-	/**
-	 * What the popover sits beside, or a selector for it; without one it sits in
-	 * the top right corner.
-	 */
-	anchor: HTMLElement | string | null;
-	/** Changes whenever the anchor is drawn anew, so the popover finds it again. */
+	/** What the popover sits beside; without one it sits in the top right corner. */
+	anchor: HTMLElement | null;
+	/** Changes whenever the anchor moves, so the popover brings it into view again. */
 	anchorKey: string;
 	labelledBy: string;
 	children: ReactNode;
@@ -52,19 +49,13 @@ export function CalendarPopover({
 	panelRef,
 	className,
 }: CalendarPopoverProps) {
-	const [beside, setBeside] = useState<HTMLElement | null>(null);
 	const [offset, setOffset] = useState({ key: anchorKey, x: 0, y: 0 });
 	const shift = offset.key === anchorKey ? offset : { x: 0, y: 0 };
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: a new key means the anchor may be another element.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a new key means the anchor moved.
 	useLayoutEffect(() => {
-		const found =
-			typeof anchor === "string"
-				? document.querySelector<HTMLElement>(anchor)
-				: anchor;
 		// Beside a range out of view, the popover would hang off the screen.
-		found?.scrollIntoView({ block: "nearest" });
-		setBeside(found);
+		anchor?.scrollIntoView({ block: "nearest" });
 	}, [anchor, anchorKey]);
 
 	const startDrag = (event: PointerEvent<HTMLElement>) => {
@@ -117,9 +108,9 @@ export function CalendarPopover({
 		>
 			<PopoverContent
 				ref={panelRef}
-				anchor={beside ?? CORNER}
-				side={beside ? "right" : "bottom"}
-				align={beside ? "start" : "end"}
+				anchor={anchor ?? CORNER}
+				side={anchor ? "right" : "bottom"}
+				align={anchor ? "start" : "end"}
 				sideOffset={8}
 				initialFocus={false}
 				finalFocus={false}

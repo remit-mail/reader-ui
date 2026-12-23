@@ -2,10 +2,12 @@ import {
 	CalendarPopover,
 	CalendarQuickCreateCard,
 	CalendarSheet,
-	DRAFT_CHIP,
+	DRAFT_ID,
 	type EventDraft,
+	isSelectTarget,
 	type QuickCreateMode,
 	type QuickTaskFields,
+	useCalendarChip,
 } from "@remit/ui";
 import {
 	type Dispatch,
@@ -15,6 +17,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { createPortal } from "react-dom";
 import {
 	anchorZoneFor,
 	createInputFromDraft,
@@ -155,10 +158,10 @@ export function CalendarQuickCreate({
 		return true;
 	});
 	const rangeKey = `${draft.range.date}T${draft.range.startTime}/${draft.range.endDate}T${draft.range.endTime}`;
+	const block = useCalendarChip(DRAFT_ID);
 	useEffect(() => {
 		const sheet = sheetRef.current;
 		if (rangeKey === "") return;
-		const block = document.querySelector<HTMLElement>(DRAFT_CHIP);
 		const grid = block?.closest("[data-slot='scroll-area-viewport']");
 		if (!sheet || !block || !grid) return;
 		const overlap =
@@ -166,15 +169,16 @@ export function CalendarQuickCreate({
 			sheet.getBoundingClientRect().top +
 			16;
 		if (overlap > 0) grid.scrollTop += overlap;
-	}, [rangeKey]);
+	}, [rangeKey, block]);
 	const cardRef = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		const card = cardRef.current;
 		if (!card) return;
 		const remember = (event: FocusEvent) => {
 			if (
-				event.target instanceof HTMLInputElement ||
-				event.target instanceof HTMLSelectElement
+				event.target instanceof HTMLElement &&
+				(event.target instanceof HTMLInputElement ||
+					isSelectTarget(event.target))
 			)
 				lastFocused.current = event.target;
 		};
@@ -299,19 +303,21 @@ export function CalendarQuickCreate({
 	);
 
 	if (touch)
-		return (
+		// Out of the calendar's own layer, which would keep it under the tab bar.
+		return createPortal(
 			<CalendarSheet
 				labelledBy={headingId}
 				onDismiss={() => dispatch({ type: "outside" })}
 				sheetRef={sheetRef}
 			>
 				{card()}
-			</CalendarSheet>
+			</CalendarSheet>,
+			document.body,
 		);
 
 	return (
 		<CalendarPopover
-			anchor={DRAFT_CHIP}
+			anchor={block}
 			anchorKey={rangeKey}
 			labelledBy={headingId}
 			wrapTab

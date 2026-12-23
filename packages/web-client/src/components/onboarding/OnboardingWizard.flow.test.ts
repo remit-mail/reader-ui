@@ -45,6 +45,10 @@ interface Backend {
 	mailboxCountSynced?: number;
 	accounts?: Record<string, unknown>[];
 	accountsAfterSignIn?: Record<string, unknown>[];
+	/** What the server's answer to an account creation waits for. */
+	creating?: Promise<void>;
+	/** What the lookup of an unknown domain waits for. */
+	lookup?: Promise<void>;
 }
 
 const completed: string[] = [];
@@ -55,12 +59,16 @@ const start = (
 	skipWelcome = false,
 	microsoftReturn?: MicrosoftReturn,
 ): DomHarness => {
-	http = mockFetch((call) => {
+	http = mockFetch(async (call) => {
 		if (call.path === "/accounts/test-connection") return backend.test ?? OK;
 		if (call.path.endsWith("/oauth/microsoft/start")) {
 			return { authorizationUrl: CONSENT_URL };
 		}
-		if (call.path === "/accounts") return { accountId: "acc-new" };
+		if (call.path === "/accounts") {
+			await backend.creating;
+			return { accountId: "acc-new" };
+		}
+		if (call.path.endsWith("config-v1.1.xml")) await backend.lookup;
 		if (call.path === "/config" && backend.accounts) {
 			return { accounts: backend.accounts, mailboxes: [] };
 		}
@@ -275,6 +283,39 @@ describe("OnboardingWizard — the first-run path", () => {
 			assert.deepEqual(completed, ["acc-new"]);
 		});
 	}
+});
+
+describe("OnboardingWizard — leaving a step", () => {
+	const hasExit = (dom: DomHarness) =>
+		dom
+			.queryAll("button")
+			.some((button) => button.textContent?.trim() === "Exit");
+
+	it("drops the lookup of an address the person exited from", async () => {
+		const lookup = Promise.withResolvers<void>();
+		const dom = start({ lookup: lookup.promise });
+		await walkToServers(dom, "alice@unheard-of.example");
+		assert.match(dom.text(), /What's the email address/);
+
+		clickText(dom, "Exit");
+		lookup.resolve();
+		await dom.wait(50);
+		await dom.flush();
+		assert.match(dom.text(), /Welcome to Remit/);
+	});
+
+	it("offers no Exit while the account is being created, then exits to its inbox", async () => {
+		const creating = Promise.withResolvers<void>();
+		const dom = start({ creating: creating.promise });
+		await walkToSync(dom);
+		await dom.waitFor(() => /Creating account/.test(dom.text()));
+		assert.equal(hasExit(dom), false);
+
+		creating.resolve();
+		await dom.waitFor(() => /Go to inbox/.test(dom.text()));
+		clickText(dom, "Exit");
+		assert.deepEqual(completed, ["acc-new"]);
+	});
 });
 
 describe("OnboardingWizard — a connection that does not work", () => {

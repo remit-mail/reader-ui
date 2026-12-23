@@ -1,3 +1,5 @@
+"use client"
+
 import {
   createContext,
   useCallback,
@@ -1594,14 +1596,15 @@ interface EventCalendarViewConfig<TData = unknown> {
   renderResourceHeader?: (props: {
     resource: EventCalendarResource
   }) => ReactNode
-  /** Agenda date gutter (day badge + weekday + collapse toggle). */
+  /** What an agenda day's bar says; default is the weekday and the date. */
   renderAgendaDayHeader?: (props: {
     day: Date
-    collapsed: boolean
-    count: number
-    toggle: () => void
+    isToday: boolean
+    segments: EventCalendarSegment<TData>[]
     defaultContent: ReactNode
   }) => ReactNode
+  /** One agenda row for each run of days without events; default leaves them out. */
+  renderAgendaEmptyDays?: (props: { days: Date[] }) => ReactNode
   /** Collapsed agenda day summary row content. */
   renderAgendaDaySummary?: (props: {
     day: Date
@@ -1722,6 +1725,7 @@ const VIEW_CONFIG_KEYS: Array<keyof EventCalendarViewConfig> = [
   "renderAgendaEventDetails",
   "renderResourceHeader",
   "renderAgendaDayHeader",
+  "renderAgendaEmptyDays",
   "renderAgendaDaySummary",
   "dayCountPresets",
   "navTooltips",
