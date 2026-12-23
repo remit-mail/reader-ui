@@ -15,6 +15,15 @@ import {
 	REDIRECT_STALL_MS,
 	redirectStallMessage,
 } from "../../hooks/useRedirectEnded";
+import type { SignInProvider } from "../../lib/sign-in";
+import {
+	ALICE,
+	appPassword,
+	calendarOnly,
+	GOOGLE,
+	googleSignIn,
+	mailAndCalendar,
+} from "../../mocks/story-frame/sign-in-world";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { mapOauthError, Route } from "./accounts.tsx";
@@ -139,16 +148,21 @@ const pageShow = (persisted: boolean): Event => {
 	return event;
 };
 
+let router: AnyRouter;
+
 /** The real route, mounted the way the generated tree mounts it. */
 const mountAccounts = async (
 	entry = "/settings/accounts",
+	config: { accounts: unknown[]; signInProviders?: SignInProvider[] } = {
+		accounts: [REAUTH_ACCOUNT],
+	},
 ): Promise<DomHarness> => {
 	http = mockFetch((call) => {
-		if (call.path.endsWith("/oauth/microsoft/start")) {
+		if (call.path.startsWith("/accounts/oauth/")) {
 			return { authorizationUrl: CONSENT_URL };
 		}
 		if (call.path.endsWith("/config")) {
-			return { accounts: [REAUTH_ACCOUNT], mailboxes: [] };
+			return { ...config, mailboxes: [] };
 		}
 		return {};
 	});
@@ -164,7 +178,7 @@ const mountAccounts = async (
 	const routeTree = rootRoute.addChildren([
 		accountsRoute,
 	]) as unknown as AnyRoute;
-	const router = createRouter({
+	router = createRouter({
 		routeTree,
 		history: createMemoryHistory({ initialEntries: [entry] }),
 	}) as unknown as AnyRouter;
@@ -336,6 +350,104 @@ describe("the Microsoft callback landing on the accounts page (#1183)", () => {
 		assert.equal(
 			dom.query<HTMLInputElement>("#microsoft-email")?.value,
 			"new@outlook.com",
+		);
+	});
+});
+
+describe("a provider's sign-in on the accounts page (reader#1817)", () => {
+	afterEach(() => {
+		harness?.close();
+		harness = undefined;
+		http?.restore();
+		http = undefined;
+	});
+
+	const withGoogle = (account: { accountId: string }) => ({
+		accounts: [account],
+		signInProviders: [GOOGLE],
+	});
+
+	const pressSignIn = async (dom: DomHarness) => {
+		// The step list names its step the same, so this is the last one.
+		const button = dom
+			.queryAll("button")
+			.filter((node) => node.textContent === "Sign in with Google")
+			.at(-1);
+		assert.ok(button);
+		dom.click(button);
+		await settle(dom);
+	};
+
+	const RETURNS = [
+		{ shared: "its calendar", account: calendarOnly(), opens: "/calendar" },
+		{
+			shared: "mail alone",
+			account: mailAndCalendar({ syncedServices: ["Mail"] }),
+			opens: "/mail/inbox",
+		},
+	];
+	for (const { shared, account, opens } of RETURNS) {
+		test(`an account that shared ${shared} opens ${opens}`, async () => {
+			const dom = await mountAccounts(
+				`/settings/accounts?provider=google&connected=${account.accountId}`,
+				withGoogle(account),
+			);
+			await dom.waitFor(
+				() => router.state.location.pathname === opens,
+				`${opens} to open`,
+			);
+		});
+	}
+
+	test("another mailbox comes back to the account that was meant", async () => {
+		const account = calendarOnly({ state: "Ended" });
+		const dom = await mountAccounts(
+			`/settings/accounts?provider=google&oauthError=other_account&oauthEmail=bob%40example.org&accountId=${account.accountId}`,
+			withGoogle(account),
+		);
+		await dom.waitFor(
+			() =>
+				dom.text().includes(`You chose bob@example.org. Remit needs ${ALICE}.`),
+			"what went wrong",
+		);
+		await pressSignIn(dom);
+		assert.deepEqual(http?.to("/oauth/google/start")[0]?.body, {
+			email: ALICE,
+			services: ["Calendar"],
+			accountId: account.accountId,
+		});
+	});
+
+	test("a Gmail account with an app password adds its calendar, and keeps its mail", async () => {
+		const account = appPassword();
+		const dom = await mountAccounts(undefined, withGoogle(account));
+		dom.click(dom.byText("button", "Add Google Calendar"));
+		await settle(dom);
+		await pressSignIn(dom);
+		assert.deepEqual(http?.to("/oauth/google/start")[0]?.body, {
+			email: ALICE,
+			services: ["Calendar"],
+			accountId: account.accountId,
+		});
+	});
+
+	test("a Gmail account has nothing to add where the server lists no provider", async () => {
+		const dom = await mountAccounts(undefined, { accounts: [appPassword()] });
+		assert.match(dom.text(), /Gmail/);
+		assert.doesNotMatch(dom.text(), /Google/);
+	});
+
+	test("its calendar goes on its own, after a question", async () => {
+		const account = appPassword(googleSignIn({ openChanges: 1 }));
+		const dom = await mountAccounts(undefined, withGoogle(account));
+		dom.click(dom.byText("button", "Stop using it"));
+		assert.match(dom.text(), /1 calendar change may not have reached Google/);
+		assert.deepEqual(http?.to(`/accounts/${account.accountId}/sign-in`), []);
+		dom.click(dom.byText("button", "Stop using it"));
+		await settle(dom);
+		assert.equal(
+			http?.to(`/accounts/${account.accountId}/sign-in`)[0]?.method,
+			"DELETE",
 		);
 	});
 });

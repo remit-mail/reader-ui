@@ -2,8 +2,8 @@ import type { AccountService } from "@remit/ui";
 
 /**
  * The permissions each service needs at Microsoft, as `@remit/provider-microsoft`
- * has them on the server. This goes once the API fills `signIn.grantedServices`
- * (remit-mail/reader#1817, task 27).
+ * has them on the server. Only for an account from a server that doesn't fill
+ * `signIn.grantedServices` yet, so it goes with remit-mail/reader#1817, task 37.
  */
 export const MICROSOFT_PERMISSIONS: Record<AccountService, string[]> = {
 	Mail: [
