@@ -10,17 +10,8 @@ export type { SearchChip };
 export interface SearchBarProps {
 	value: string;
 	onChange: (value: string) => void;
-	/**
-	 * Full clear (X button): the consumer resets the query AND any open thread
-	 * so the view returns to the plain list with nothing pre-opened (#538).
-	 */
+	/** The X or Escape: the host empties the query. */
 	onClear: () => void;
-	/**
-	 * Query-only clear (Esc key): resets just the query and leaves any open
-	 * thread untouched — one keypress, one effect (#489). Falls back to
-	 * `onClear` when omitted.
-	 */
-	onClearQuery?: () => void;
 	/**
 	 * Narrowing terms shown inline ahead of the typed text. Omit for a plain
 	 * text field; see `SearchChipInput` for the expression semantics.
@@ -66,7 +57,6 @@ export const SearchBar = ({
 	value,
 	onChange,
 	onClear,
-	onClearQuery,
 	chips,
 	onRemoveChip,
 	placeholder = "Search mail...",
@@ -82,7 +72,6 @@ export const SearchBar = ({
 		value={value}
 		onChange={onChange}
 		onClear={onClear}
-		onClearQuery={onClearQuery}
 		chips={chips}
 		onRemoveChip={onRemoveChip}
 		placeholder={placeholder}

@@ -198,7 +198,8 @@ server-derived `X-Remit-Partition` value. The worker returns cached reading
 responses when the network fails. It stores successful reads under the captured
 partition and generation, and checks that binding under the storage lock
 before writing. The `/downloads` page lists the stored message descriptors
-through the worker. Config, settings, mutations, drafts, exports and
+through the worker. The list leaves out `body`, the text of an email; the stored
+descriptor keeps it. Config, settings, mutations, drafts, exports and
 credentials stay out of the downloads store.
 
 Mail parts use stable same-origin `/content/*` paths. Authorization query
