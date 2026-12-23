@@ -10,9 +10,10 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { act, createElement } from "react";
 import {
-	REDIRECT_STALL_MESSAGE,
 	REDIRECT_STALL_MS,
+	redirectStallMessage,
 } from "../../hooks/useRedirectEnded";
+import type { SignInProvider, SignInTask } from "../../lib/sign-in";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { makeSidebar } from "../../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../../test-support/http";
@@ -48,6 +49,8 @@ interface Backend {
 	mailboxCountSynced?: number;
 	accounts?: Record<string, unknown>[];
 	accountsAfterSignIn?: Record<string, unknown>[];
+	/** What the server's provider list holds. An older server sends none. */
+	signInProviders?: SignInProvider[];
 	/** What the server's answer to an account creation waits for. */
 	creating?: Promise<void>;
 	/** What the lookup of an unknown domain waits for. */
@@ -55,16 +58,18 @@ interface Backend {
 }
 
 const completed: string[] = [];
+const signedIn: string[] = [];
 const cancelled: string[] = [];
 
 const start = (
 	backend: Backend = {},
 	skipWelcome = false,
 	microsoftReturn?: MicrosoftReturn,
+	signInTask?: SignInTask,
 ): DomHarness => {
 	http = mockFetch(async (call) => {
 		if (call.path === "/accounts/test-connection") return backend.test ?? OK;
-		if (call.path.endsWith("/oauth/microsoft/start")) {
+		if (call.path.startsWith("/accounts/oauth/")) {
 			return { authorizationUrl: CONSENT_URL };
 		}
 		if (call.path === "/accounts") {
@@ -76,12 +81,17 @@ const start = (
 			return new Response(null, { status: 404 });
 		}
 		if (call.path === "/config" && backend.accounts) {
-			return { accounts: backend.accounts, mailboxes: [] };
+			return {
+				accounts: backend.accounts,
+				signInProviders: backend.signInProviders,
+				mailboxes: [],
+			};
 		}
 		if (call.path === "/config" && backend.accountsAfterSignIn) {
-			const signedIn = http.to("/oauth/microsoft/start").length > 0;
+			const isBack = http.calls.some(({ path }) => path.endsWith("/start"));
 			return {
-				accounts: signedIn ? backend.accountsAfterSignIn : [],
+				accounts: isBack ? backend.accountsAfterSignIn : [],
+				signInProviders: backend.signInProviders,
 				mailboxes: [],
 			};
 		}
@@ -118,7 +128,9 @@ const start = (
 			skipWelcome,
 			onComplete: (accountId: string) => completed.push(accountId),
 			onCancel: () => cancelled.push("cancelled"),
+			onSignedIn: (accountId: string) => signedIn.push(accountId),
 			microsoftReturn,
+			signInTask,
 		}),
 	);
 	return harness;
@@ -126,6 +138,7 @@ const start = (
 
 beforeEach(() => {
 	completed.length = 0;
+	signedIn.length = 0;
 	cancelled.length = 0;
 });
 
@@ -477,7 +490,7 @@ describe("OnboardingWizard — the Microsoft redirect and the way back (#646)", 
 		);
 		assert.doesNotMatch(dom.text(), /Redirecting…/);
 		assert.ok(
-			dom.text().includes(REDIRECT_STALL_MESSAGE),
+			dom.text().includes(redirectStallMessage("Microsoft")),
 			"the button went live again without saying what failed",
 		);
 	});
@@ -569,7 +582,7 @@ describe("OnboardingWizard — what a Microsoft account syncs (#1183)", () => {
 		const dom = start();
 		await walkToMicrosoftStep(dom);
 
-		assert.match(dom.text(), /What should Remit sync\?/);
+		assert.match(dom.text(), /What do you want to use in Remit\?/);
 		const { mail, calendar } = serviceBoxes(dom);
 		assert.equal(mail.ariaChecked, "true");
 		assert.equal(calendar.ariaChecked, "true");
@@ -611,7 +624,7 @@ describe("OnboardingWizard — what a Microsoft account syncs (#1183)", () => {
 		clickText(dom, "Sign in with Microsoft");
 		await settle(dom);
 
-		assert.match(dom.text(), /Pick at least one/);
+		assert.match(dom.text(), /Tick Mail, Calendar or both/);
 		assert.deepEqual(startRequests(), []);
 		const button = dom.byText("button", "Sign in with Microsoft");
 		assert.equal(button.getAttribute("disabled"), null);
@@ -665,7 +678,7 @@ describe("OnboardingWizard — what a Microsoft account syncs (#1183)", () => {
 		);
 
 		clickText(dom, "Sign in again");
-		assert.match(dom.text(), /What should Remit sync\?/);
+		assert.match(dom.text(), /What do you want to use in Remit\?/);
 	});
 
 	it("opens on the sign-in with the reason when Microsoft withheld a scope", async () => {
@@ -674,7 +687,7 @@ describe("OnboardingWizard — what a Microsoft account syncs (#1183)", () => {
 		const dom = start({}, true, { kind: "refused", message, reconnect: false });
 
 		assert.ok(dom.text().includes(message));
-		assert.match(dom.text(), /What should Remit sync\?/);
+		assert.match(dom.text(), /What do you want to use in Remit\?/);
 		const button = dom.byText("button", "Sign in with Microsoft");
 		assert.equal(button.getAttribute("disabled"), null);
 	});
@@ -690,7 +703,7 @@ describe("OnboardingWizard — what a Microsoft account syncs (#1183)", () => {
 		clickText(dom, "Continue with Microsoft");
 		await settle(dom);
 
-		assert.match(dom.text(), /What should Remit sync\?/);
+		assert.match(dom.text(), /What do you want to use in Remit\?/);
 		assert.equal(dom.text().includes(message), false);
 	});
 
@@ -737,7 +750,149 @@ describe("OnboardingWizard — what a Microsoft account syncs (#1183)", () => {
 	it("never offers the choice to a password account", async () => {
 		const dom = start();
 		await walkToServers(dom);
-		assert.doesNotMatch(dom.text(), /What should Remit sync/);
+		assert.doesNotMatch(dom.text(), /What do you want to use in Remit/);
 		assert.equal(dom.query('[role="checkbox"]'), null);
+	});
+});
+
+const GOOGLE: SignInProvider = {
+	key: "google",
+	name: "Google",
+	services: ["Calendar"],
+};
+
+/** No screen knows this one, so it has to work on general words alone. */
+const PROTON: SignInProvider = {
+	key: "proton",
+	name: "Proton",
+	services: ["Mail", "Calendar"],
+};
+
+/** The step's own button. The step list names the step the same. */
+const pressSignIn = (dom: DomHarness, name: string): void => {
+	const button = dom
+		.queryAll("button")
+		.filter((node) => node.textContent === `Sign in with ${name}`)
+		.at(-1);
+	assert.ok(button, `expected a button to sign in with ${name}`);
+	dom.click(button);
+};
+
+const comeBack = (dom: DomHarness): void => {
+	setVisibility("hidden");
+	dom.dispatch(dom.document, new Event("visibilitychange"));
+	dom.dispatch(dom.window, new Event("pagehide"));
+	setVisibility("visible");
+	dom.dispatch(dom.document, new Event("visibilitychange"));
+};
+
+describe("OnboardingWizard — the server's provider list (reader#1817)", () => {
+	afterEach(() => {
+		Reflect.deleteProperty(document, "visibilityState");
+	});
+
+	const openPicker = async (
+		signInProviders: SignInProvider[],
+	): Promise<DomHarness> => {
+		const dom = start({ signInProviders, accountsAfterSignIn: [] }, true);
+		await dom.waitFor(
+			() => dom.text().includes("Which account do you want to add?"),
+			"the provider list",
+		);
+		return dom;
+	};
+
+	it("offers every listed provider beside Microsoft's own button and a password", async () => {
+		const dom = await openPicker([GOOGLE, PROTON]);
+		assert.deepEqual(
+			dom
+				.queryAll("button[aria-pressed]")
+				.map((tile) => tile.querySelector("span + span")?.textContent),
+			["Google Calendar", "Proton", "Microsoft", "Another mail account"],
+		);
+	});
+
+	it("draws Microsoft once when the list holds it, and sends it down the shared path", async () => {
+		const dom = await openPicker([
+			{ key: "microsoft", name: "Microsoft", services: ["Mail"] },
+		]);
+		assert.equal(dom.queryAll("button[aria-pressed]").length, 2);
+		clickText(dom, "Continue");
+		await settle(dom);
+		assert.match(dom.text(), /At Microsoft:/);
+		assert.equal(dom.query("#microsoft-email"), null);
+	});
+
+	it("says what comes at the provider, then starts there for its one service", async () => {
+		const dom = await openPicker([GOOGLE]);
+		clickText(dom, "Continue");
+		assert.match(
+			dom.text(),
+			/Tick every box, or Remit can't show your calendar/,
+		);
+		assert.equal(dom.query('[role="checkbox"]'), null);
+
+		pressSignIn(dom, "Google");
+		await settle(dom);
+		const [call] = http.to("/oauth/google/start");
+		assert.deepEqual(call?.body, { services: ["Calendar"] });
+	});
+
+	it("lets a person choose between services, and refuses none", async () => {
+		const dom = await openPicker([PROTON]);
+		clickText(dom, "Continue");
+		const { mail, calendar } = serviceBoxes(dom);
+		dom.click(mail);
+		dom.click(calendar);
+		pressSignIn(dom, "Proton");
+		assert.match(dom.text(), /Tick Mail, Calendar or both/);
+		assert.deepEqual(http.to("/oauth/proton/start"), []);
+
+		dom.click(calendar);
+		pressSignIn(dom, "Proton");
+		await settle(dom);
+		assert.deepEqual(http.to("/oauth/proton/start")[0]?.body, {
+			services: ["Calendar"],
+		});
+	});
+
+	it("opens the account when the sign-in ended in another window", async () => {
+		const dom = start(
+			{
+				signInProviders: [GOOGLE],
+				accountsAfterSignIn: [
+					{ accountId: "acc-google", email: "a@b.example" },
+				],
+			},
+			true,
+		);
+		await dom.waitFor(() => dom.text().includes("Google Calendar"));
+		clickText(dom, "Continue");
+		pressSignIn(dom, "Google");
+		await dom.waitFor(() => http.to("/oauth/google/start").length > 0);
+		await settle(dom);
+		// The list that was read before the window left had no such account.
+		comeBack(dom);
+		await dom.waitFor(() => signedIn.length > 0, "the connected account");
+		assert.deepEqual(signedIn, ["acc-google"]);
+	});
+
+	it("puts a failed sign-in back on the same step, with what went wrong", async () => {
+		const dom = start(
+			{ signInProviders: [GOOGLE], accounts: [] },
+			true,
+			undefined,
+			{
+				provider: GOOGLE,
+				services: ["Calendar"],
+				wrong: "You stopped at Google. Nothing changed in Remit.",
+			},
+		);
+		assert.match(dom.text(), /You stopped at Google/);
+		clickText(dom, "Back");
+		await settle(dom);
+		clickText(dom, "Continue");
+		assert.match(dom.text(), /At Google:/);
+		assert.doesNotMatch(dom.text(), /You stopped at Google/);
 	});
 });

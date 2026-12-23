@@ -30,6 +30,7 @@ import {
 } from "../../lib/bug-report";
 import { toQuarantineEntry } from "../../lib/quarantine-entries";
 import type { ResultFolderIndex } from "../../lib/result-folder";
+import { mailAccountsOf } from "../../lib/sign-in";
 import { toSyncWarningEntry } from "../../lib/sync-warning-entries";
 
 const EMPTY_QUARANTINE: readonly RemitImapQuarantineResponse[] = [];
@@ -166,7 +167,7 @@ function delimiterForMailbox(
 export function WarningsPanel() {
 	const list = useWarningsList();
 	const config = useQuery(configOperationsGetConfigOptions());
-	const accounts = useMemo(() => config.data?.accounts ?? [], [config.data]);
+	const accounts = useMemo(() => mailAccountsOf(config.data), [config.data]);
 	const folders = useResultFolderIndex(accounts);
 
 	const wireQuarantine = list.data?.entries ?? EMPTY_QUARANTINE;

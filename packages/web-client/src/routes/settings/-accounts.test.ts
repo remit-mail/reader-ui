@@ -12,8 +12,8 @@ import {
 } from "@tanstack/react-router";
 import { act, createElement } from "react";
 import {
-	REDIRECT_STALL_MESSAGE,
 	REDIRECT_STALL_MS,
+	redirectStallMessage,
 } from "../../hooks/useRedirectEnded";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
@@ -253,7 +253,7 @@ describe("the Reconnect button and the redirect it starts", () => {
 		);
 		assert.ok(dom.byText("button", "Reconnect"));
 		assert.ok(
-			dom.text().includes(REDIRECT_STALL_MESSAGE),
+			dom.text().includes(redirectStallMessage("Microsoft")),
 			"the button went live again without saying what failed",
 		);
 	});
@@ -312,7 +312,7 @@ describe("the Microsoft callback landing on the accounts page (#1183)", () => {
 		const choice = dom
 			.queryAll("fieldset")
 			.find((fieldset) =>
-				fieldset.textContent?.includes("What should Remit sync?"),
+				fieldset.textContent?.includes("What do you want to use in Remit?"),
 			);
 		assert.ok(choice, "expected the service choice");
 		assert.deepEqual(

@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import {
-	REDIRECT_STALL_MESSAGE,
 	REDIRECT_STALL_MS,
+	redirectStallMessage,
 } from "../../hooks/useRedirectEnded";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
@@ -210,7 +210,9 @@ export const MicrosoftRedirectStalled: Story = {
 		const signIn = await toMicrosoft(canvas);
 		Reflect.set(window, "setTimeout", stallAtOnce);
 		await userEvent.click(signIn);
-		await expect(await canvas.findByText(REDIRECT_STALL_MESSAGE)).toBeVisible();
+		await expect(
+			await canvas.findByText(redirectStallMessage("Microsoft")),
+		).toBeVisible();
 		await expect(
 			canvas.getByRole("button", { name: "Sign in with Microsoft" }),
 		).toBeEnabled();
@@ -498,7 +500,7 @@ export const MicrosoftNothingPicked: Story = {
 		await userEvent.click(canvas.getByRole("checkbox", { name: /^Calendar/ }));
 		await userEvent.click(signIn);
 		await expect(await canvas.findByRole("alert")).toHaveTextContent(
-			"Pick at least one",
+			"Tick Mail, Calendar or both.",
 		);
 		await expect(signIn).toBeEnabled();
 	},

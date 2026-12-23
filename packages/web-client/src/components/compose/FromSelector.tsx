@@ -8,7 +8,8 @@ import {
 	SelectValue,
 } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
+import { mailAccountsOf } from "../../lib/sign-in";
 
 interface FromSelectorProps {
 	selectedAccountId?: string;
@@ -23,7 +24,7 @@ export const FromSelector = ({
 		...configOperationsGetConfigOptions(),
 		staleTime: Infinity,
 	});
-	const accounts = config?.accounts ?? [];
+	const accounts = useMemo(() => mailAccountsOf(config), [config]);
 
 	// Auto-select the only account when none is selected
 	useEffect(() => {
