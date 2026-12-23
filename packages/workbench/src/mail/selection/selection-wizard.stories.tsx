@@ -289,10 +289,9 @@ export const RuleSavedMoveBrokeOffOnThePhone: Story = {
 		await cont();
 		await page().findByRole("heading", { name: "Name" });
 		await cont();
-		await page().findByRole("heading", { name: "Review" });
-		await userEvent.click(
-			await page().findByRole("button", { name: "Save rule" }),
-		);
+		// The matches have to be in: a press before that is held back with a reason.
+		await page().findByText("Signed lease attached");
+		await userEvent.click(page().getByRole("button", { name: "Save rule" }));
 		await expect(
 			await page().findByText("Rule saved — some mail stayed put"),
 		).toBeVisible();
