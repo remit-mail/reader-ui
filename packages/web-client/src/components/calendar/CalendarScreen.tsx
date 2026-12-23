@@ -31,6 +31,7 @@ import {
 	calendarInstanceId,
 	deviceTimeZone,
 	useAgendaFreeTime,
+	useCalendars,
 	useCalendarTaskWrites,
 	useSendsFollowUp,
 } from "../../hooks/calendar";
@@ -63,6 +64,11 @@ import {
 } from "../../routing";
 import { usePageAction } from "../layout/page-action";
 import { useErrorBanners } from "../ui/error-banner-context";
+import {
+	AddCalendarButton,
+	AddCalendarLine,
+	AddCalendarPanel,
+} from "./AddCalendar";
 import { CalendarLoadFailed } from "./CalendarLoadFailed";
 import { CalendarNavPane } from "./CalendarNavPane";
 import { CalendarQuickCreate } from "./CalendarQuickCreate";
@@ -122,7 +128,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		freeIds,
 		tasks,
 		storedTasks,
-	} = useCalendarData({ view, date, calendarIds });
+	} = useCalendarData({ view, date, calendarIds, staysCurrent: true });
 	const listed = view === "agenda";
 	const freeTime = useAgendaFreeTime(date, storedEvents, listed);
 	const { updateTask } = useCalendarTaskWrites();
@@ -201,7 +207,11 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	const isDesktop = useIsDesktop();
 	const navOpen = useOpenPanel() === "nav" && !isDesktop;
 	const setOpenPanel = useSetOpenPanel();
-	const closeNav = () => setOpenPanel(undefined);
+	const [added, setAdded] = useState("");
+	const closeNav = () => {
+		setAdded("");
+		setOpenPanel(undefined);
+	};
 	const {
 		session,
 		dispatch,
@@ -309,6 +319,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			? isoWeek(shown === "week" ? weekStart(date) : date)
 			: undefined;
 
+	const list = useCalendars();
 	const missedGuests = followUp.missed.map((send) => send.email);
 	// One notice at a time, and the app's banner goes first. The one that can't be
 	// closed comes last, so it holds nothing back.
@@ -342,26 +353,33 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		) : null;
 
 	const readError = error ?? freeTime.error;
-	const body = readError ? (
-		<CalendarLoadFailed
-			title={FAILED_TITLE[view]}
-			error={readError}
-			onRetry={() => {
-				retry();
-				freeTime.refetch();
-			}}
-		/>
-	) : isLoading || freeTime.isLoading ? (
-		<div
-			role="status"
-			aria-label="Loading the calendar"
-			className="flex h-full items-center justify-center"
-		>
-			<LoaderCircle className="size-6 animate-spin text-muted-foreground" />
-		</div>
-	) : (
-		<CalendarViewContent />
-	);
+	const body =
+		list.error !== null && !list.isListed ? (
+			<CalendarLoadFailed
+				title="Couldn't load your calendars"
+				error={list.error}
+				onRetry={list.retry}
+			/>
+		) : readError ? (
+			<CalendarLoadFailed
+				title={FAILED_TITLE[view]}
+				error={readError}
+				onRetry={() => {
+					retry();
+					freeTime.refetch();
+				}}
+			/>
+		) : isLoading || freeTime.isLoading ? (
+			<div
+				role="status"
+				aria-label="Loading the calendar"
+				className="flex h-full items-center justify-center"
+			>
+				<LoaderCircle className="size-6 animate-spin text-muted-foreground" />
+			</div>
+		) : (
+			<CalendarViewContent />
+		);
 
 	return (
 		<CalendarSessionContext.Provider value={sessionValue}>
@@ -420,14 +438,17 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 								}
 					}
 					trailing={
-						!isPhone && (shown === "week" || shown === "day") ? (
-							<Tabs value={density} onValueChange={changeDensity}>
-								<TabsList aria-label="Calendar density">
-									<TabsTrigger value="comfortable">Detail</TabsTrigger>
-									<TabsTrigger value="compact">Glance</TabsTrigger>
-								</TabsList>
-							</Tabs>
-						) : undefined
+						<>
+							{!isDesktop && <AddCalendarButton isPhone={isPhone} />}
+							{!isPhone && (shown === "week" || shown === "day") && (
+								<Tabs value={density} onValueChange={changeDensity}>
+									<TabsList aria-label="Calendar density">
+										<TabsTrigger value="comfortable">Detail</TabsTrigger>
+										<TabsTrigger value="compact">Glance</TabsTrigger>
+									</TabsList>
+								</Tabs>
+							)}
+						</>
 					}
 				/>
 				<div className="relative flex min-h-0 flex-1">
@@ -441,6 +462,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 								className="flex min-h-0 min-w-0 flex-1 flex-col"
 							>
 								{notice}
+								{isPhone && <AddCalendarLine />}
 								{body}
 							</div>
 						</>
@@ -482,8 +504,17 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				title="Calendars"
 				phone="sheet"
 			>
-				<CalendarNavPane />
+				<CalendarNavPane reveal={added} />
 			</SidePanel>
+			<AddCalendarPanel
+				isBusyElsewhere={
+					isWriting ||
+					session.mode !== "idle" ||
+					openedEvent !== undefined ||
+					openedTask !== undefined
+				}
+				onAdded={setAdded}
+			/>
 		</CalendarSessionContext.Provider>
 	);
 }

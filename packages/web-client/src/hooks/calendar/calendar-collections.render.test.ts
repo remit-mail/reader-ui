@@ -13,12 +13,17 @@ import {
 	httpError,
 	mockFetch,
 } from "../../test-support/http";
+import { useAddCalendarAttempt } from "./useAddCalendarAttempt";
 import {
 	type CalendarCollectionOutcome,
 	type CalendarCollectionWrites,
 	useCalendarCollectionWrites,
 } from "./useCalendarCollectionWrites";
-import { useCalendars } from "./useCalendars";
+import {
+	type CreateCalendarVariables,
+	useCalendarSubscriptions,
+} from "./useCalendarSubscriptions";
+import { type CalendarsResult, useCalendars } from "./useCalendars";
 import { useDraftClashes } from "./useDraftClashes";
 
 const WORK = "11111111-1111-4111-8111-111111111111";
@@ -177,6 +182,122 @@ describe("managing a calendar collection", () => {
 			outcome.kind === "refused" ? outcome.message : "",
 			/cannot be removed/,
 		);
+	});
+});
+
+describe("subscribing to a calendar", () => {
+	const added = { ...calendars[0], calendarId: "added", displayName: "Rowing" };
+	const refreshes: Record<string, () => unknown> = {
+		fails: () => httpError(500),
+		"never answers": () => new Promise(() => undefined),
+	};
+
+	for (const [how, answer] of Object.entries(refreshes)) {
+		it(`shows the new calendar when the listing ${how} afterwards`, async () => {
+			let listed: CalendarsResult | undefined;
+			let subscriptions:
+				| ReturnType<typeof useCalendarSubscriptions>
+				| undefined;
+			const Probe = () => {
+				listed = useCalendars();
+				subscriptions = useCalendarSubscriptions();
+				return null;
+			};
+			const names = () => listed?.calendars.map(({ name }) => name) ?? [];
+			let created = false;
+			http = mockFetch((call) => {
+				if (call.method === "POST") {
+					created = true;
+					return added;
+				}
+				return created ? answer() : { items: calendars };
+			});
+			harness = createDomHarness();
+			harness.renderApp(createElement(Probe));
+			await harness.waitFor(() => names().length === 1, "the calendars");
+
+			let done = "";
+			act(() =>
+				subscriptions?.subscribe(
+					{ displayName: "Rowing", url: "https://calendar.example/a.ics" },
+					(calendarId) => {
+						done = calendarId;
+					},
+				),
+			);
+			await harness.waitFor(() => done !== "", "the subscribe to be done");
+			await harness.waitFor(
+				() => listingReads() === 2,
+				"the listing to be asked for again",
+			);
+
+			assert.equal(done, "added");
+			assert.deepEqual(names(), ["Work", "Rowing"]);
+		});
+	}
+
+	it("shows it once when the listing had it before the create answered", async () => {
+		let listed: CalendarsResult | undefined;
+		let subscriptions: ReturnType<typeof useCalendarSubscriptions> | undefined;
+		const Probe = () => {
+			listed = useCalendars();
+			subscriptions = useCalendarSubscriptions();
+			return null;
+		};
+		http = mockFetch((call) => {
+			if (call.method === "POST") return added;
+			return listingReads() === 1
+				? { items: [...calendars, added] }
+				: httpError(500);
+		});
+		harness = createDomHarness();
+		harness.renderApp(createElement(Probe));
+		await harness.waitFor(() => listed?.isListed === true, "the calendars");
+
+		act(() =>
+			subscriptions?.subscribe(
+				{ displayName: "Rowing", url: "https://calendar.example/a.ics" },
+				() => undefined,
+			),
+		);
+		await harness.waitFor(() => listed?.error !== null, "the failed listing");
+		assert.deepEqual(
+			listed?.calendars.map(({ name }) => name),
+			["Work", "Rowing"],
+		);
+	});
+
+	it("keeps the secret address of the current attempt only", async () => {
+		let adding: ReturnType<typeof useAddCalendarAttempt> | undefined;
+		const Probe = () => {
+			adding = useAddCalendarAttempt();
+			return null;
+		};
+		http = mockFetch(() => httpError(400));
+		harness = createDomHarness();
+		harness.renderApp(createElement(Probe));
+		const { queryClient } = harness;
+		const held = () =>
+			queryClient
+				.getMutationCache()
+				.getAll()
+				.map(
+					({ state }) =>
+						(state.variables as CreateCalendarVariables).body.subscriptionUrl,
+				);
+		const addresses = ["first", "second"].map(
+			(name) => `https://calendar.example/${name}.ics`,
+		);
+		for (const url of addresses) {
+			act(() => adding?.subscribe({ displayName: "Rowing", url }, () => {}));
+			assert.deepEqual(held(), [url]);
+			await harness.waitFor(
+				() => adding?.attempt?.status === "error",
+				"the refusal",
+			);
+		}
+		act(() => adding?.forget());
+		assert.deepEqual(held(), []);
 	});
 });
 

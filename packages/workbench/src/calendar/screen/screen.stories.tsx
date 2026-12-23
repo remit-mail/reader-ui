@@ -190,10 +190,7 @@ export const CalendarListFailed: Story = {
 		msw: { handlers: mailHandlers(world, { calendars: "fails" }) },
 	},
 	play: async () => {
-		const side = await page().findByRole("region", {
-			name: "Calendar side pane",
-		});
-		const alert = await within(side).findByRole("alert");
+		const alert = await page().findByRole("alert");
 		await expect(
 			within(alert).getByText("Couldn't load your calendars"),
 		).toBeVisible();
@@ -380,11 +377,15 @@ export const PhoneNewEventAtNight: Story = {
 	beforeEach: clockAt(`${STORY_DATE}T03:00:00+02:00`),
 	play: async () => {
 		const sheet = await openNewEvent();
-		const block = document.querySelector(
-			"[data-slot='event-calendar-event']:has([data-draft-block])",
-		);
-		const grid = block?.closest("[data-slot='scroll-area-viewport']");
-		if (!block || !grid) throw new Error("the new event has no block");
+		// The day may still be loading when the sheet opens.
+		const [block, grid] = await waitFor(() => {
+			const drawn = document.querySelector(
+				"[data-slot='event-calendar-event']:has([data-draft-block])",
+			);
+			const around = drawn?.closest("[data-slot='scroll-area-viewport']");
+			if (!drawn || !around) throw new Error("the new event has no block");
+			return [drawn, around];
+		});
 		await waitFor(() => {
 			const { top, bottom } = block.getBoundingClientRect();
 			expect(top).toBeGreaterThanOrEqual(grid.getBoundingClientRect().top);

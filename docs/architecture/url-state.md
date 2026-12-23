@@ -12,11 +12,11 @@ Which list, which thread, which message, which surface. A path matches one thing
 
 ## R3. Fragment: the open panel, nothing else
 
-No identity, no payload, no selection, no focus target. A closed literal union: `intelligence`, `nav` or `shortcuts`.
+No identity, no payload, no selection, no focus target. A closed literal union: `intelligence`, `nav`, `shortcuts` or `add-calendar`.
 
 The fragment names one panel, because every panel lies over the page and the second would cover the first. Anything else in the fragment opens nothing.
 
-Panels are written by `replace`: a panel over the current view is not a place, so Back belongs to the message the reader came from. On Android, Back closes an open sheet first, through the browser's own close request, and adds nothing to the history. A navigation drops the fragment, from the page left behind as well, so Back does not reopen what going somewhere dismissed. The search mirror keeps it, because a query does not leave the view.
+Panels are written by `replace`: a panel over the current view is not a place, so Back belongs to the message the reader came from. On Android, Back closes an open sheet first, through the browser's own close request, and adds nothing to the history. The form that adds a calendar fills a phone's screen like a page, so there Back closes it and shows the calendar. A navigation drops the fragment, from the page left behind as well, so Back does not reopen what going somewhere dismissed. The search mirror keeps it, because a query does not leave the view.
 
 How wide a pane is and whether the sidebar is folded are device preferences. They live in local storage and never in the address.
 
@@ -32,7 +32,7 @@ Anything mutually exclusive is a path segment, because sibling routes cannot bot
 
 A modal carrying a transient selection never goes in the fragment: `#confirm-delete` reloads into "Move 12 messages to Trash" with an empty selection. Test: if the overlay's own copy is computed from in-memory data, it is not URL state at any tier.
 
-Qualifies for the fragment: the message details, the folder or calendar sheet and the shortcuts sheet, which the union names, and the filter sheet's open/closed state (its values are query) once something reads it — a name in the union with no renderer behind it is a panel that opens nothing. Does not qualify: the bulk-delete confirm, the move picker, row action menus, the selection wizard's selection, the self-update overlay, the fatal-error and quarantine dialogs, the delete-account, folder and label confirms, and the compose discard confirm.
+Qualifies for the fragment: the message details, the folder or calendar sheet, the shortcuts sheet and the form that adds a calendar, which the union names, and the filter sheet's open/closed state (its values are query) once something reads it — a name in the union with no renderer behind it is a panel that opens nothing. The form opens empty on a cold load. What is typed in it never reaches the address, because a calendar's address is its password. Does not qualify: the bulk-delete confirm, the move picker, row action menus, the selection wizard's selection, the self-update overlay, the fatal-error and quarantine dialogs, the delete-account, folder and label confirms, and the compose discard confirm.
 
 ## R7. One schema
 
