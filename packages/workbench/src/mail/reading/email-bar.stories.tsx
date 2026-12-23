@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { delay, HttpResponse, http } from "msw";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
 import {
@@ -296,7 +296,7 @@ export const GoneWhileItsDrawerIsOpen: Story = {
  * The mail server makes the new folder only after another email is open. The move
  * was called off with the drawer, so neither email goes anywhere.
  */
-const slow = { isMade: false, moves: 0, polls: 0 };
+let confirmFolder = () => {};
 const garden = {
 	...world.mailboxes[0],
 	mailboxId: "mbx-garden",
@@ -310,22 +310,25 @@ export const ClosedWhileTheFolderIsMade: Story = {
 				http.post("/api/accounts/:accountId/mailboxes", () =>
 					HttpResponse.json({ ...garden, syncStatus: "pending" }),
 				),
-				http.get("/api/accounts/:accountId/mailboxes/mbx-garden", () => {
-					slow.polls += 1;
-					return HttpResponse.json({
-						...garden,
-						syncStatus: slow.isMade ? "synced" : "pending",
+				http.get("/api/accounts/:accountId/mailboxes/mbx-garden", async () => {
+					await new Promise<void>((confirm) => {
+						confirmFolder = confirm;
 					});
-				}),
-				http.post("/api/messages/move", () => {
-					slow.moves += 1;
+					return HttpResponse.json({ ...garden, syncStatus: "synced" });
 				}),
 				...mailHandlers(world),
 			],
 		},
 	},
 	play: async () => {
-		Object.assign(slow, { isMade: false, moves: 0, polls: 0 });
+		const sent = spyOn(window, "fetch");
+		const requestTo = (path: string) =>
+			sent.mock.calls
+				.map(([request]) => request)
+				.find(
+					(request): request is Request =>
+						request instanceof Request && request.url.endsWith(path),
+				);
 		await press("Move");
 		await userEvent.type(
 			await page().findByRole("searchbox", { name: "Find or make a folder" }),
@@ -334,7 +337,7 @@ export const ClosedWhileTheFolderIsMade: Story = {
 		await userEvent.click(
 			page().getByRole("button", { name: "New folder “Garden”" }),
 		);
-		await waitFor(() => expect(slow.polls).toBe(1));
+		await waitFor(() => expect(requestTo("/mbx-garden")).toBeDefined());
 		await userEvent.click(page().getByRole("button", { name: "Close" }));
 		await waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
 		await userEvent.click(
@@ -342,11 +345,9 @@ export const ClosedWhileTheFolderIsMade: Story = {
 		);
 		await userEvent.click(await page().findByText("Your booklets are ready"));
 		await bar();
-		slow.isMade = true;
-		// Longer than the wait between two looks at the folder.
-		await delay(2000);
-		await expect(slow.moves).toBe(0);
-		await expect(await bar()).toBeTruthy();
+		await expect(requestTo("/mbx-garden")?.signal.aborted).toBe(true);
+		confirmFolder();
+		await expect(requestTo("/messages/move")).toBeUndefined();
 	},
 };
 
