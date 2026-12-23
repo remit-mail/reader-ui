@@ -6,6 +6,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { HttpResponse, http } from "msw";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
+import { heldAddressSearch } from "@/mocks/story-frame/address-search";
 import {
 	composeWorld,
 	INBOX,
@@ -85,6 +86,31 @@ export const Blank: Story = {
 		await expect(page().getByLabelText("To:")).toHaveValue("");
 		await expect(page().getByPlaceholderText("Subject")).toHaveValue("");
 		await expect(page().getByRole("button", { name: "Send" })).toBeVisible();
+	},
+};
+
+const contacts = heldAddressSearch(world);
+
+/** The contacts for the last text go as soon as the text changes. */
+export const RecipientsStillLoading: Story = {
+	tags: ["!dev"],
+	parameters: { msw: { handlers: contacts.handlers } },
+	beforeEach: contacts.answer,
+	play: async () => {
+		const input = await page().findByLabelText("To:");
+		await userEvent.type(input, "ada");
+		await page().findByRole("option", { name: /Ada Lovelace/ });
+
+		contacts.hold();
+		await userEvent.type(input, "grace", {
+			initialSelectionStart: 0,
+			initialSelectionEnd: 3,
+		});
+		await userEvent.keyboard("{ArrowDown}{Enter}");
+		await expect(input).toHaveValue("grace");
+		await expect(
+			page().queryByRole("button", { name: /^Remove ada/i }),
+		).toBeNull();
 	},
 };
 

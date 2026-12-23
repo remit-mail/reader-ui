@@ -40,13 +40,15 @@ export const AddressField = ({
 		enabled: debouncedQuery.length >= 2,
 	});
 
+	// The last text's contacts go as soon as the text changes.
+	const items = query === debouncedQuery ? data?.items : undefined;
 	const suggestions = useMemo<AddressEntry[]>(
 		() =>
-			(data?.items ?? []).filter(offerableAsRecipient).map((item) => ({
+			(items ?? []).filter(offerableAsRecipient).map((item) => ({
 				email: item.normalizedEmail,
 				displayName: item.displayName,
 			})),
-		[data],
+		[items],
 	);
 
 	return (

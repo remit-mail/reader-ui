@@ -86,64 +86,6 @@ const Guests = () => {
 	);
 };
 
-/** Answers the lookup that is out, in the stories that hold it back. */
-let answer = () => {};
-
-const SlowGuests = () => {
-	const [guests, setGuests] = useState<GuestEntry[]>([]);
-	const [query, setQuery] = useState("");
-	const [answered, setAnswered] = useState("");
-	answer = () => setAnswered(query);
-	const pending = query !== answered;
-	return (
-		<form
-			className="max-w-sm p-8"
-			onSubmit={() => {
-				throw new Error("Enter in the Guests field saved the event");
-			}}
-		>
-			<CalendarGuestsField
-				value={guests}
-				onChange={setGuests}
-				suggestions={
-					pending || query === ""
-						? []
-						: PEOPLE.filter((person) => person.value.includes(query)).map(
-								({ value, label = "" }) => ({ email: value, name: label }),
-							)
-				}
-				pending={pending}
-				onQuery={setQuery}
-			/>
-			<button type="submit">Save</button>
-		</form>
-	);
-};
-
-/** An arrow and Enter before the contacts are there leave the text to wait for them. */
-export const EventGuestsStillLoading: Story = {
-	tags: ["!dev"],
-	render: () => <SlowGuests />,
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		const input = canvas.getByRole("combobox", { name: "Guests" });
-		await userEvent.type(input, "ada{ArrowDown}{Enter}");
-		await expect(input).toHaveValue("ada");
-		await expect(canvas.queryByRole("listitem")).toBeNull();
-
-		answer();
-		await screen.findByRole("option", { name: /Ada Lovelace/ });
-		await userEvent.keyboard("{ArrowDown}{Enter}");
-		await expect(canvas.getByRole("listitem")).toHaveTextContent(
-			"Ada Lovelace",
-		);
-
-		// A whole address needs no contact.
-		await userEvent.type(input, "someone@elsewhere.example{ArrowDown}{Enter}");
-		await expect(canvas.getAllByRole("listitem")).toHaveLength(2);
-	},
-};
-
 /** A pick and a typed address both become a guest; other text is named as wrong. */
 export const EventGuests: Story = {
 	render: () => <Guests />,

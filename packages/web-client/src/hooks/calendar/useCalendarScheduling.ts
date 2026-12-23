@@ -93,13 +93,15 @@ export function useGuestSuggestions(query: string): {
 		}),
 		enabled: debounced.length >= MIN_QUERY,
 	});
+	// The last text's contacts go as soon as the text changes.
+	const items = typed === debounced ? data?.items : undefined;
 	const suggestions = useMemo(
 		() =>
-			(data?.items ?? []).map((address) => ({
+			(items ?? []).map((address) => ({
 				email: address.normalizedEmail,
 				name: address.displayName ?? "",
 			})),
-		[data?.items],
+		[items],
 	);
 	return {
 		suggestions,

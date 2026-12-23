@@ -47,7 +47,11 @@ export interface SuggestComboboxProps {
 	onHighlight?: (suggestion: Suggestion | undefined) => void;
 	/** Enter took the text as typed. The list takes it for a highlighted option. */
 	onEnter?: InputKeyHandler;
-	/** Text that needs no suggestion, so Enter takes it without waiting for one. */
+	/**
+	 * Text that needs no suggestion, so Enter takes it without waiting for one. Any
+	 * other text waits as long as a list is coming or open. Without this, any text
+	 * will do, and a second Enter takes it.
+	 */
 	isComplete?: (value: string) => boolean;
 	/**
 	 * The field, built on one of the combobox inputs. One that uses `onEnter`
@@ -92,13 +96,12 @@ export function SuggestCombobox({
 		// A list on its way out still has its highlight, and no longer takes Enter.
 		if (event.key !== "Enter" || (open && highlighted.current)) return;
 		const waits = reached.current && (pending || open) && !isComplete?.(value);
-		reached.current = false;
+		reached.current = waits && isComplete !== undefined;
 		if (!waits) {
 			onEnter?.(event);
 			return;
 		}
-		// The suggestion asked for is not there yet. The text waits for it, and the
-		// next Enter takes it as typed.
+		// The suggestion asked for is not there yet, so the text waits for it.
 		event.preventDefault();
 		event.preventBaseUIHandler();
 	};
