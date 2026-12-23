@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
 import { Sparkles } from "../icons.js";
 import { cn } from "../lib/cn.js";
+import {
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+} from "./ui/empty.js";
 
 export interface CalendarSuggestionListItem {
 	id: string;
@@ -19,17 +25,16 @@ export function CalendarSuggestionList({
 }: CalendarSuggestionListProps) {
 	if (items.length === 0)
 		return (
-			<div
-				className={cn(
-					"flex flex-col items-center gap-2 p-6 text-center",
-					className,
-				)}
-			>
-				<Sparkles className="size-6 text-faint" aria-hidden />
-				<p className="text-dense text-muted-foreground">
-					Nothing in your mail is waiting on a decision about time.
-				</p>
-			</div>
+			<Empty className={className}>
+				<EmptyHeader>
+					<EmptyMedia variant="icon">
+						<Sparkles aria-hidden />
+					</EmptyMedia>
+					<EmptyDescription>
+						Nothing in your mail is waiting on a decision about time.
+					</EmptyDescription>
+				</EmptyHeader>
+			</Empty>
 		);
 	return (
 		<ul

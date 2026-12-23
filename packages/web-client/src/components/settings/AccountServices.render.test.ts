@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import { MICROSOFT_SERVICE_SCOPES } from "@remit/mail-oauth-service";
 import { useQuery } from "@tanstack/react-query";
 import { createElement } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
@@ -13,11 +12,17 @@ import {
 	httpError,
 	mockFetch,
 } from "../../test-support/http";
-import { AccountServices } from "./AccountServices";
+import { AccountItem } from "./AccountItem";
 
 const CONSENT_URL = "http://localhost/#microsoft-consent";
-const MAIL_SCOPES = [...MICROSOFT_SERVICE_SCOPES.Mail];
-const BOTH_SCOPES = [...MAIL_SCOPES, ...MICROSOFT_SERVICE_SCOPES.Calendar];
+const MAIL_SCOPES = [
+	"https://outlook.office.com/IMAP.AccessAsUser.All",
+	"https://outlook.office.com/SMTP.Send",
+];
+const BOTH_SCOPES = [
+	...MAIL_SCOPES,
+	"https://graph.microsoft.com/Calendars.Read",
+];
 const REFUSAL = "The mail server refused the change. Try again later.";
 
 let harness: DomHarness | undefined;
@@ -50,7 +55,17 @@ const Screen = ({ onRemoveAccount }: { onRemoveAccount: () => void }) => {
 	const { data } = useQuery(configOperationsGetConfigOptions());
 	const account = data?.accounts[0];
 	if (!account) return null;
-	return createElement(AccountServices, { account, onRemoveAccount });
+	return createElement(AccountItem, {
+		account,
+		providers: [],
+		calendars: [],
+		reconnecting: false,
+		onReconnect: () => {},
+		onSignIn: () => {},
+		onEdit: () => {},
+		onChooseCalendars: () => {},
+		onRemove: onRemoveAccount,
+	});
 };
 
 const mount = async (
@@ -83,14 +98,15 @@ const mount = async (
 	return mounted;
 };
 
-const switchFor = (mounted: DomHarness, name: string): HTMLElement =>
-	(mounted
-		.queryAll<HTMLElement>("[role=switch]")
-		.find(
-			(button) =>
-				button.getAttribute("aria-label") === `Sync ${name}` ||
-				button.getAttribute("aria-label")?.endsWith(`add ${name}`),
-		) ?? mounted.byLabel(`Sync ${name}`)) as HTMLElement;
+const switchFor = (mounted: DomHarness, name: string): HTMLElement => {
+	const row = mounted
+		.queryAll<HTMLLabelElement>("fieldset label")
+		.find((label) => label.textContent?.toLowerCase() === name)
+		?.closest("div")?.parentElement;
+	const found = row?.querySelector<HTMLElement>("[role=switch]");
+	assert.ok(found, `expected a switch for ${name}`);
+	return found;
+};
 
 const checked = (mounted: DomHarness, name: string): string | null =>
 	switchFor(mounted, name).getAttribute("aria-checked");
@@ -115,6 +131,20 @@ describe("AccountServices", () => {
 		assert.equal(checked(mounted, "calendar"), "false");
 	});
 
+	it("says that Microsoft events don't show: on, off and before they are added", async () => {
+		for (const account of [
+			outlook({ syncedServices: ["Mail", "Calendar"] }),
+			outlook(),
+			outlook({ grantedScopes: MAIL_SCOPES }),
+		]) {
+			const mounted = await mount(account);
+			assert.match(mounted.text(), /Remit doesn't show Microsoft events yet\./);
+			assert.doesNotMatch(mounted.text(), /your events/i);
+			mounted.close();
+			http?.restore();
+		}
+	});
+
 	it("saves calendar on and settles on the value the server returns", async () => {
 		const mounted = await mount(outlook(), () => undefined);
 
@@ -130,6 +160,17 @@ describe("AccountServices", () => {
 		});
 		assert.equal(checked(mounted, "calendar"), "true");
 		assert.equal(held(mounted, "calendar"), false);
+	});
+
+	it("saves mail on without a new sign-in when Microsoft already allows it", async () => {
+		const mounted = await mount(outlook({ syncedServices: ["Calendar"] }));
+
+		mounted.click(switchFor(mounted, "mail"));
+		await mounted.waitFor(() => patches().length === 1, "the save");
+
+		assert.deepEqual(patches()[0]?.body, {
+			syncedServices: ["Mail", "Calendar"],
+		});
 	});
 
 	it("holds both switches still while a save is in flight", async () => {
@@ -202,11 +243,10 @@ describe("AccountServices", () => {
 		assert.doesNotMatch(mounted.text(), /Couldn't turn calendar on/);
 	});
 
-	it("sends an ungranted calendar through the Microsoft sign-in, saying so first", async () => {
+	it("sends an ungranted calendar through the Microsoft sign-in, from a button", async () => {
 		const mounted = await mount(outlook({ grantedScopes: MAIL_SCOPES }));
 
-		assert.match(mounted.text(), /signing in with Microsoft again/);
-		mounted.click(switchFor(mounted, "calendar"));
+		mounted.click(mounted.byText("button", "Add Microsoft Calendar"));
 		await mounted.waitFor(
 			() => window.location.hash === "#microsoft-consent",
 			"the redirect to Microsoft",
@@ -218,7 +258,7 @@ describe("AccountServices", () => {
 			services: ["Mail", "Calendar"],
 		});
 		assert.equal(patches().length, 0);
-		assert.equal(held(mounted, "calendar"), true);
+		assert.equal(held(mounted, "mail"), true);
 	});
 
 	it("reflects the granted scopes once the sign-in returns", async () => {
@@ -226,7 +266,7 @@ describe("AccountServices", () => {
 			outlook({ syncedServices: ["Mail", "Calendar"] }),
 		);
 		assert.equal(checked(mounted, "calendar"), "true");
-		assert.doesNotMatch(mounted.text(), /signing in with Microsoft again/);
+		assert.doesNotMatch(mounted.text(), /Add Microsoft Calendar/);
 	});
 
 	it("switches a service off and says nothing about it", async () => {

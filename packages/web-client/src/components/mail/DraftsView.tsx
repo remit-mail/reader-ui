@@ -12,8 +12,7 @@
  *      mailbox. Clicking a row opens the normal reading pane (read-only;
  *      editing IMAP drafts in compose is a known follow-up gap).
  *
- * Reuses the remit-ui ComfortableRow / CompactRow with density, under sticky
- * section headers.
+ * The rows are the mail list's comfortable row, under sticky section headers.
  *
  * Dedup note: Remit draft rows and IMAP \Drafts messages have no shared key
  * today (no IMAP APPEND-as-draft path exists). Both sections render without
@@ -27,6 +26,7 @@ import {
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
+	Button,
 	ComfortableRowTextContent,
 	cn,
 	comfortableRowClass,
@@ -35,6 +35,9 @@ import {
 	EmptyHeader,
 	EmptyMedia,
 	EmptyTitle,
+	KeptResults,
+	MessageListLoading,
+	SearchingStatus,
 	SenderAvatar,
 	type ThreadRowData,
 	type ThreadSection,
@@ -46,6 +49,7 @@ import { useMemo } from "react";
 
 import { useLayoutTier } from "../../hooks/useLayoutTier";
 import { groupDraftSections } from "../../lib/drafts";
+import { useMailContext } from "../../lib/mail-context";
 import { useComposeDraftId, useEditDraft, useOpenThread } from "../../routing";
 import { ListHeader } from "./ListHeader";
 
@@ -105,18 +109,19 @@ const RemitDraftRow = ({
 		{/* It shows on hover, so a finger would hit it unseen. Some Samsung phones
 		    claim to hover, so the pointer has to be fine as well. */}
 		<div className="hidden items-center gap-1 shrink-0 [@media(hover:hover)_and_(pointer:fine)]:flex">
-			<button
-				type="button"
+			<Button
+				variant="ghost"
+				size="icon-xs"
 				onClick={(e) => {
 					e.stopPropagation();
 					onDelete(row.id);
 				}}
 				disabled={isDeleting}
-				className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+				className="text-muted-foreground opacity-0 transition-colors group-hover:opacity-100 hover:text-destructive focus:opacity-100 disabled:pointer-events-auto disabled:opacity-0 group-hover:disabled:opacity-50"
 				title="Delete draft"
 			>
 				<Trash className="size-3.5" />
-			</button>
+			</Button>
 		</div>
 	</button>
 );
@@ -170,6 +175,10 @@ interface DraftsViewProps {
 	selectedMessageId?: string;
 	/** IMAP thread rows already loaded for the \Drafts mailbox. */
 	imapThreads: RemitImapThreadMessageResponse[];
+	/** Those rows are on their way. */
+	isLoading: boolean;
+	/** They answer the search before the one in the field. */
+	stale: boolean;
 	/** Mailbox display name (e.g. "Drafts"). */
 	title: string;
 	/** Total unread count for the header. */
@@ -180,6 +189,8 @@ export function DraftsView({
 	accountId,
 	selectedMessageId,
 	imapThreads,
+	isLoading,
+	stale,
 	title,
 	unreadCount,
 }: DraftsViewProps) {
@@ -227,10 +238,13 @@ export function DraftsView({
 	};
 
 	const isEmpty = sections.length === 0;
+	const { searchInput } = useMailContext();
+	const isSearching = searchInput.trim() !== "" && (stale || isLoading);
 
 	return (
 		<section className="flex h-full w-full flex-col">
 			<ListHeader title={title}>
+				<SearchingStatus searching={isSearching} />
 				{!isPhone && (unreadCount ?? 0) > 0 && (
 					<span className="shrink-0 text-xs text-faint tabular-nums">
 						{unreadCount} unread
@@ -248,58 +262,64 @@ export function DraftsView({
 						"pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]",
 				)}
 			>
-				{isEmpty ? (
-					<Empty className="h-full">
-						<EmptyHeader>
-							<EmptyMedia variant="icon">
-								<Inbox />
-							</EmptyMedia>
-							<EmptyTitle>No drafts</EmptyTitle>
-							{isDesktop && (
-								<EmptyDescription>
-									Messages you start composing will appear here.
-								</EmptyDescription>
-							)}
-						</EmptyHeader>
-					</Empty>
-				) : (
-					sections.map((section) => (
-						<div key={section.id}>
-							{section.label && (
-								<SectionHeader
-									label={section.label}
-									count={section.threads.length}
-								/>
-							)}
-							<div className="divide-y divide-border">
-								{section.threads.map((thread) => {
-									if (section.id === "remit-drafts") {
-										return (
-											<RemitDraftRow
-												key={thread.id}
-												row={thread}
-												isSelected={thread.id === openDraftId}
-												onOpen={editDraft}
-												onDelete={handleRemitDraftDelete}
-												isDeleting={deleteMutation.isPending}
-												isPhone={isPhone}
-											/>
-										);
-									}
+				{isEmpty && !isLoading && (
+					<KeptResults stale={stale} className="h-full">
+						<Empty className="h-full">
+							<EmptyHeader>
+								<EmptyMedia variant="icon">
+									<Inbox />
+								</EmptyMedia>
+								<EmptyTitle>No drafts</EmptyTitle>
+								{isDesktop && (
+									<EmptyDescription>
+										Messages you start composing will appear here.
+									</EmptyDescription>
+								)}
+							</EmptyHeader>
+						</Empty>
+					</KeptResults>
+				)}
+				{sections.map((section) => (
+					<KeptResults
+						key={section.id}
+						// The search leaves the drafts written here as they are.
+						stale={stale && section.id === "imap-drafts"}
+					>
+						{section.label && (
+							<SectionHeader
+								label={section.label}
+								count={section.threads.length}
+							/>
+						)}
+						<div className="divide-y divide-border">
+							{section.threads.map((thread) => {
+								if (section.id === "remit-drafts") {
 									return (
-										<ImapDraftRow
+										<RemitDraftRow
 											key={thread.id}
 											row={thread}
-											isSelected={thread.id === selectedMessageId}
-											onOpen={handleImapDraftOpen}
+											isSelected={thread.id === openDraftId}
+											onOpen={editDraft}
+											onDelete={handleRemitDraftDelete}
+											isDeleting={deleteMutation.isPending}
 											isPhone={isPhone}
 										/>
 									);
-								})}
-							</div>
+								}
+								return (
+									<ImapDraftRow
+										key={thread.id}
+										row={thread}
+										isSelected={thread.id === selectedMessageId}
+										onOpen={handleImapDraftOpen}
+										isPhone={isPhone}
+									/>
+								);
+							})}
 						</div>
-					))
-				)}
+					</KeptResults>
+				))}
+				{isLoading && <MessageListLoading />}
 			</div>
 		</section>
 	);

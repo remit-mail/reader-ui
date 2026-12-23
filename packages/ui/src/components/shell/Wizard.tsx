@@ -107,12 +107,12 @@ export function Wizard({
 
   return (
     <div className="@container relative flex min-h-0 flex-1 flex-col bg-background">
-      <header className="flex items-center gap-3 px-6 py-3">
+      <header className="flex items-center gap-3 px-6 py-1 desktop:py-3">
         <span className="text-sm text-muted-foreground">{title}</span>
         <Button
           variant="ghost"
           size="sm"
-          className="text-muted-foreground @lg:hidden"
+          className="h-11 text-muted-foreground desktop:h-7 @lg:hidden"
           aria-haspopup="dialog"
           onClick={() => setStepsOpen(true)}
         >
@@ -123,7 +123,7 @@ export function Wizard({
           {steps.some(failed) && <AlertCircleIcon className="text-destructive" aria-label="Some steps have errors" />}
         </Button>
         {onExit && (
-          <Button variant="ghost" size="sm" className="ml-auto" onClick={onExit}>
+          <Button variant="ghost" size="sm" className="ml-auto h-11 desktop:h-7" onClick={onExit}>
             <XIcon /> Exit
           </Button>
         )}
@@ -138,7 +138,7 @@ export function Wizard({
             </div>
             {children}
           </div>
-          <footer className="flex shrink-0 flex-wrap items-center gap-3 px-6 py-4">
+          <footer className="flex shrink-0 flex-wrap items-center gap-3 px-6 py-4 **:data-[slot=button]:min-h-11 desktop:**:data-[slot=button]:min-h-0">
             {actions ?? (
               <>
                 {activeStep > 0 && (

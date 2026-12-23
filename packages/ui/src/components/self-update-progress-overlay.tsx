@@ -1,8 +1,8 @@
-import { useRef } from "react";
+import { Dialog } from "@base-ui/react/dialog";
+import { type ReactNode, useRef } from "react";
 import { Check, LoaderCircle, OctagonAlert } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { useOverlayScope } from "../lib/overlay-scope.js";
-import { useModalFocus } from "../lib/use-modal-focus.js";
 import {
 	type UpdatePhase,
 	updatePhaseLabel,
@@ -12,8 +12,36 @@ import { Button } from "./ui/button.js";
 
 const phaseOrder: UpdatePhase[] = ["preparing", "restarting", "reconnecting"];
 
-const overlayShell =
-	"fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-background p-6 text-center outline-none";
+/**
+ * Fills the window over a page whose server is gone. It holds the focus, and
+ * every shortcut stays off the page behind it: there is no way out but its own
+ * controls.
+ */
+function UpdateScreen({
+	role = "dialog",
+	children,
+}: {
+	role?: "dialog" | "alertdialog";
+	children: ReactNode;
+}) {
+	const popup = useRef<HTMLDivElement>(null);
+	useOverlayScope({ id: "self-update", open: true });
+	return (
+		<Dialog.Root open modal="trap-focus" disablePointerDismissal>
+			<Dialog.Portal>
+				<Dialog.Popup
+					ref={popup}
+					role={role}
+					aria-modal="true"
+					initialFocus={popup}
+					className="fixed inset-0 z-50 flex flex-col items-start gap-6 overflow-y-auto bg-background p-6 text-foreground outline-none desktop:p-12"
+				>
+					{children}
+				</Dialog.Popup>
+			</Dialog.Portal>
+		</Dialog.Root>
+	);
+}
 
 export interface SelfUpdateProgressOverlayProps {
 	target: string;
@@ -31,39 +59,21 @@ export function SelfUpdateProgressOverlay({
 	phase,
 	elapsedSeconds,
 }: SelfUpdateProgressOverlayProps) {
-	const ref = useRef<HTMLDivElement>(null);
-	// A screen whose purpose is to stop interaction has to stop it for the
-	// keyboard too: it has nothing to Tab to, so focus rests on the screen itself
-	// and stays there while the server is gone.
-	useModalFocus(ref, true);
-	// Nothing to answer: the update is running and there is no way out of it, so
-	// every shortcut is contained rather than acting on a mailbox that is gone.
-	useOverlayScope({ id: "self-update", open: true });
 	const activeIndex = phaseOrder.indexOf(phase);
 
 	return (
-		<div
-			ref={ref}
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="self-update-progress-title"
-			tabIndex={-1}
-			className={overlayShell}
-		>
+		<UpdateScreen>
 			<div className="max-w-md space-y-2">
-				<h1
-					id="self-update-progress-title"
-					className="text-lg font-semibold text-foreground"
-				>
+				<Dialog.Title className="text-lg font-semibold">
 					Installing Remit {target}
-				</h1>
+				</Dialog.Title>
 				<p className="text-dense text-muted-foreground">
 					Remit is restarting, so this page has no server to talk to for a
 					moment. Leave this open — it reconnects on its own.
 				</p>
 			</div>
 
-			<ol className="w-full max-w-sm space-y-2 text-left">
+			<ol className="w-full max-w-sm space-y-2">
 				{phaseOrder.map((step, index) => {
 					const done = index < activeIndex;
 					const active = index === activeIndex;
@@ -97,7 +107,7 @@ export function SelfUpdateProgressOverlay({
 				<span className="sr-only">{`${updatePhaseLabel(phase)}. `}</span>
 				{updateWaitNote(elapsedSeconds)}
 			</p>
-		</div>
+		</UpdateScreen>
 	);
 }
 
@@ -121,27 +131,15 @@ export function SelfUpdateUnreachableScreen({
 	logsCommand,
 	onRetryConnection,
 }: SelfUpdateUnreachableScreenProps) {
-	const ref = useRef<HTMLDivElement>(null);
-	useModalFocus(ref, true);
 	const minutes = Math.max(1, Math.round(elapsedSeconds / 60));
 
 	return (
-		<div
-			ref={ref}
-			role="alertdialog"
-			aria-modal="true"
-			aria-labelledby="self-update-unreachable-title"
-			tabIndex={-1}
-			className={overlayShell}
-		>
+		<UpdateScreen role="alertdialog">
 			<OctagonAlert className="size-12 shrink-0 text-destructive" aria-hidden />
 			<div className="max-w-lg space-y-3">
-				<h1
-					id="self-update-unreachable-title"
-					className="text-lg font-semibold text-foreground"
-				>
+				<Dialog.Title className="text-lg font-semibold">
 					Remit has not answered since the restart
-				</h1>
+				</Dialog.Title>
 				<p className="text-dense text-muted-foreground">
 					Installing {attemptedVersion} started {minutes} minute
 					{minutes === 1 ? "" : "s"} ago and the server has been silent since.
@@ -152,15 +150,15 @@ export function SelfUpdateUnreachableScreen({
 					fails to start, but this page cannot confirm that from here. Check the
 					server directly:
 				</p>
-				<code className="block rounded-md bg-muted px-3 py-2 text-left text-xs text-muted-foreground">
+				<code className="block rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
 					{logsCommand}
 				</code>
 			</div>
-			<div className="flex flex-wrap items-center justify-center gap-2">
+			<div className="flex flex-wrap gap-2">
 				<Button size="sm" onClick={onRetryConnection}>
 					Try connecting again
 				</Button>
 			</div>
-		</div>
+		</UpdateScreen>
 	);
 }

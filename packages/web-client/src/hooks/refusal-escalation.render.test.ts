@@ -24,8 +24,8 @@ import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
 import { __resetFatalError, getCurrentFatalError } from "../lib/fatal-error";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { type HttpMock, mockFetch } from "../test-support/http";
+import { useTrashByAccount } from "./useArchiveMailbox";
 import { useDeleteMessages } from "./useDeleteMessages";
-import { type EmptyTrashState, useEmptyTrash } from "./useEmptyTrash";
 import { useMoveMessages } from "./useMoveMessages";
 import "../lib/client";
 
@@ -41,7 +41,6 @@ let deleteFrom: ((mailboxIds: string[]) => void) | undefined;
 let moveMessages:
 	| ((messageIds: string[], destinationMailboxId: string) => void)
 	| undefined;
-let trash: EmptyTrashState | undefined;
 
 afterEach(() => {
 	harness?.close();
@@ -50,7 +49,6 @@ afterEach(() => {
 	http = undefined;
 	deleteMessages = undefined;
 	moveMessages = undefined;
-	trash = undefined;
 	__resetFatalError();
 });
 
@@ -98,6 +96,8 @@ const broken = (): Response =>
 	});
 
 const Probe = () => {
+	// A delete needs to know which folder is Trash, as every screen does.
+	useTrashByAccount();
 	const deletion = useDeleteMessages({
 		mailboxId: INBOX,
 	});
@@ -119,7 +119,6 @@ const Probe = () => {
 			ids.map((id) => ({ id, mailboxId: INBOX })),
 			destinationMailboxId,
 		);
-	trash = useEmptyTrash({ accountId: ACCOUNT, mailboxId: TRASH });
 	return null;
 };
 
@@ -138,6 +137,17 @@ const settle = async (): Promise<void> => {
 		await harness.flush();
 		await harness.wait(0);
 	}
+};
+
+const STALE_TRASH = {
+	accounts: [
+		{
+			...CONFIG.accounts[0],
+			folderAppointments: [
+				{ role: "Trash", mailboxId: "mbx-picked", source: "Stale" },
+			],
+		},
+	],
 };
 
 const mount = async (respond: (path: string) => unknown): Promise<void> => {
@@ -199,7 +209,7 @@ describe("a delete refused for its folder role", () => {
 		await settle();
 
 		assert.equal(getCurrentFatalError(), null);
-		assert.match(harness?.text() ?? "", /Couldn.t (delete|move)/);
+		assert.match(harness?.text() ?? "", /may not have been (deleted|moved)/);
 	});
 });
 
@@ -230,7 +240,7 @@ describe("a move refused for an unsettled placement", () => {
 		await settle();
 
 		assert.equal(getCurrentFatalError(), null);
-		assert.match(harness?.text() ?? "", /Couldn.t (delete|move)/);
+		assert.match(harness?.text() ?? "", /may not have been (deleted|moved)/);
 	});
 });
 
@@ -249,6 +259,29 @@ describe("trying again after a failure", () => {
 			destinationMailboxId: TRASH,
 			expectedMailboxId: INBOX,
 		});
+	});
+
+	it("asks for a Trash folder when the chosen one is gone", async () => {
+		let answer = broken;
+		await mount((path) => responder("/messages/delete", answer)(path));
+		await act(async () => {
+			deleteMessages?.(["msg-1"]);
+		});
+		await settle();
+		harness?.queryClient.setQueryData(
+			configOperationsGetConfigQueryKey(),
+			STALE_TRASH as never,
+		);
+		answer = refusal;
+		harness?.click(harness.byText("button", "Try again"));
+		await settle();
+		assert.equal(http?.to("/messages/move").length, 0);
+		assert.deepEqual(http?.to("/messages/delete")[1]?.body, {
+			messageIds: ["msg-1"],
+			permanent: false,
+			expectedMailboxId: INBOX,
+		});
+		assert.match(harness?.text() ?? "", /Confirm this account's Trash folder/);
 	});
 
 	it("offers every folder of a failed delete again", async () => {
@@ -275,8 +308,8 @@ describe("trying again after a failure", () => {
 	it("names all mail a failed delete or move left, not only the first call's", async () => {
 		const many = Array.from({ length: 230 }, (_, index) => `msg-${index}`);
 		for (const [path, send, title] of [
-			["/messages/delete", () => deleteMessages?.(many), "delete"],
-			["/messages/move", () => moveMessages?.(many, ARCHIVE), "move"],
+			["/messages/delete", () => deleteMessages?.(many), "deleted"],
+			["/messages/move", () => moveMessages?.(many, ARCHIVE), "moved"],
 		] as const) {
 			let up = false;
 			await mount((called) =>
@@ -290,7 +323,7 @@ describe("trying again after a failure", () => {
 			await settle();
 			assert.match(
 				harness?.text() ?? "",
-				new RegExp(`Couldn't ${title} 230 messages`),
+				new RegExp(`230 messages may not have been ${title}`),
 			);
 			up = true;
 			http?.calls.splice(0);
@@ -303,7 +336,7 @@ describe("trying again after a failure", () => {
 					.flatMap(({ body }) => (body as { messageIds: string[] }).messageIds),
 				many,
 			);
-			assert.doesNotMatch(harness?.text() ?? "", /Couldn't/);
+			assert.doesNotMatch(harness?.text() ?? "", /may not have been/);
 			harness?.close();
 			http?.restore();
 		}
@@ -368,19 +401,5 @@ describe("trying again after a failure", () => {
 		});
 		await settle();
 		assert.match(harness?.text() ?? "", /1 more after this one/);
-	});
-});
-
-describe("an empty Trash refused for its folder role", () => {
-	it("states the refusal in the pane without taking the screen", async () => {
-		await mount(responder("/trash/empty", refusal));
-
-		await act(async () => {
-			trash?.emptyTrash();
-		});
-		await settle();
-
-		assert.equal(trash?.refusal?.reason, "unconfirmed");
-		assert.equal(getCurrentFatalError(), null);
 	});
 });

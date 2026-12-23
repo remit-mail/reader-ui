@@ -9,7 +9,7 @@
 import { Button, cn, FailureAlert } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AccountMenu } from "../auth/AccountMenu";
 import { CalendarNavPane } from "../components/calendar/CalendarNavPane";
 import { AppFrame } from "../components/layout/AppFrame";
@@ -23,6 +23,7 @@ import {
 } from "../components/layout/page-action";
 import { useOpeningSync } from "../hooks/useStaleAccountSync";
 import { configOptions } from "../lib/config-options";
+import { mailAccountsOf } from "../lib/sign-in";
 import { useIsWritingEvent } from "../routing";
 import "../lib/client";
 
@@ -44,7 +45,11 @@ function CalendarLayout() {
 		error,
 		refetch,
 	} = useQuery(configOptions());
-	useOpeningSync(config?.accounts);
+	const mailAccounts = useMemo(
+		() => config && mailAccountsOf(config),
+		[config],
+	);
+	useOpeningSync(mailAccounts);
 
 	const hasNoAccounts = Boolean(config && (config.accounts?.length ?? 0) === 0);
 	useEffect(() => {

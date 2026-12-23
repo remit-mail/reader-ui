@@ -1,13 +1,9 @@
 /**
- * The live overlay stack — the runtime half of the shortcut tree's leaf.
- *
- * `shortcut-tree` already states the rule: the top overlay frame either answers
- * an action or contains it, and a key pressed over an overlay never reaches the
- * surface behind it. Nothing enforced that at runtime, so every overlay grew its
- * own answer — a capture-phase window listener here, a document-phase
- * `stopPropagation` there, a `blocksKeyboard` flag threaded up through a pane —
- * and the surfaces that grew none let Escape close the conversation underneath
- * (#958) while `c` opened compose out from under a modal (#959).
+ * The overlays on screen, and the one rule for the keyboard over them: the top
+ * overlay either answers a key or contains it, so a key pressed over an overlay
+ * never reaches the surface behind it. Without it, Escape closed the
+ * conversation under a dialog (#958) and `c` opened compose out from under one
+ * (#959).
  *
  * A mounted overlay declares itself here for as long as it is on screen, with
  * what it answers for, and the rest follows from that one declaration:
@@ -18,9 +14,8 @@
  *   Escape for a dismissal, and `i` for the drawer that key opened. A control
  *   inside an overlay with something of its own to close marks itself
  *   `[data-escape-owner]` and keeps Escape while it holds focus.
- * - Everything else is contained rather than swallowed: `useTriageKeyboard`
- *   resolves through {@link resolveAgainstOverlays} and declines to run a handler
- *   the top frame does not serve, so the key is inert instead of racing.
+ * - Everything else is contained rather than swallowed: a listener with keys of
+ *   its own asks {@link overlayIsOpen} and stands down, so the key is inert.
  *
  * An overlay that answers nothing — the selection wizard, which has its own Back
  * and Close and wants Escape to do neither — declares no answers and still
@@ -42,11 +37,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { TriageAction } from "./keymap.js";
 import { dispatchKey, keyStrokeOf } from "./keymap-dispatch.js";
-import {
-	type OverlayFrame,
-	type Resolution,
-	resolveOverlays,
-} from "./shortcut-tree.js";
 
 /** What an overlay answers, keyed by the action it answers. */
 export type OverlayAnswers = Partial<Record<TriageAction, () => void>>;
@@ -68,36 +58,6 @@ let entries: ScopeEntry[] = [];
 let renderedOverlays = 0;
 const nextDepth = (): number => ++renderedOverlays;
 
-/**
- * This surface's position in the React tree, as the stack orders it.
- *
- * Shared with the focus trap, which needs the same ordering for the same
- * reason: registration order puts an inner surface underneath the one
- * containing it, and a sibling raised later underneath the one already up.
- */
-export function useOverlayDepth(): number {
-	const [depth] = useState(nextDepth);
-	return depth;
-}
-
-const byDepth = (a: ScopeEntry, b: ScopeEntry): number => a.depth - b.depth;
-
-/**
- * The frames on screen, root first — the tree's `overlays`.
- *
- * Built on demand rather than stored, so an overlay that gains or loses an
- * answer while it is open says so without leaving the stack and rejoining it at
- * the top.
- */
-export function overlayStack(): readonly OverlayFrame[] {
-	return [...entries].sort(byDepth).map((entry) => ({
-		id: entry.id,
-		handles: Object.entries(entry.run())
-			.filter(([, answer]) => answer)
-			.map(([action]) => action as TriageAction),
-	}));
-}
-
 /** The innermost overlay on screen — the leaf that answers first. */
 function topEntry(): ScopeEntry | undefined {
 	let top: ScopeEntry | undefined;
@@ -108,14 +68,11 @@ function topEntry(): ScopeEntry | undefined {
 }
 
 /**
- * How the open overlays answer this action, or null when none is up. A layer
- * with a window-level keyboard consults this before running a handler of its
- * own: any answer at all means the action belongs to the overlay.
+ * Whether an overlay is on screen. A layer with a window-level keyboard asks
+ * this before it runs a handler of its own.
  */
-export function resolveAgainstOverlays(
-	action: TriageAction,
-): Resolution | null {
-	return resolveOverlays(action, overlayStack());
+export function overlayIsOpen(): boolean {
+	return entries.length > 0;
 }
 
 /**
@@ -191,7 +148,7 @@ export function useOverlayScope({
 
 	// Numbered during the first render, where React is still going parent before
 	// child — the one moment nesting is legible from inside a hook.
-	const depth = useOverlayDepth();
+	const [depth] = useState(nextDepth);
 
 	useEffect(() => {
 		if (!open) return;

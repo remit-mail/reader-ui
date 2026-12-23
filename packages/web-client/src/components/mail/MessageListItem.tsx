@@ -34,7 +34,6 @@ interface MessageListItemProps {
 	isChecked: boolean;
 	onToggleCheck: (id: string) => void;
 	onRowSelect: (messageId: string, modifiers: SelectionModifiers) => boolean;
-	messageCount?: number;
 	isMultiSelectMode?: boolean;
 	onLongPress?: (messageId: string) => void;
 	isDesktop: boolean;
@@ -49,7 +48,6 @@ interface MessageListItemProps {
 export const threadToRowData = (
 	thread: RemitImapThreadMessageResponse,
 	junkMailboxIds: ReadonlySet<string>,
-	messageCount?: number,
 ): ThreadRowData => ({
 	id: thread.messageId,
 	accountId: thread.accountId,
@@ -65,7 +63,6 @@ export const threadToRowData = (
 	starred: thread.hasStars === true,
 	trust: thread.senderTrust as SenderTrustLevel,
 	category: toDisplayCategory(thread.category),
-	messageCount,
 	spam: spamRowMark(thread, junkMailboxIds),
 	labels: thread.labels,
 	...rowSettlement(thread),
@@ -82,7 +79,6 @@ const MessageListItemComponent = ({
 	isChecked,
 	onToggleCheck,
 	onRowSelect,
-	messageCount,
 	isMultiSelectMode,
 	onLongPress,
 	isDesktop,
@@ -93,7 +89,7 @@ const MessageListItemComponent = ({
 	const { threadId, messageId } = thread;
 	return (
 		<MessageRow
-			thread={threadToRowData(thread, junkMailboxIds, messageCount)}
+			thread={threadToRowData(thread, junkMailboxIds)}
 			// A long press on a link raises the phone's own menu over the selection, so
 			// below the desktop width the row is a button.
 			link={isDesktop ? { mailboxId, threadId } : undefined}

@@ -9,6 +9,7 @@ import {
 import type { CalendarAttendee, RsvpState } from "./calendar-types.js";
 import { FailureAlert } from "./failure-alert.js";
 import { SuggestCombobox } from "./suggest-combobox.js";
+import { Button } from "./ui/button.js";
 import { ComboboxInput } from "./ui/combobox.js";
 import {
 	Select,
@@ -94,14 +95,15 @@ export function CalendarGuestsField({
 							<span className="truncate">
 								{guest.valid ? guest.displayName : guest.text}
 							</span>
-							<button
-								type="button"
+							<Button
+								variant="ghost"
+								size="icon-xs"
 								aria-label={`Remove ${guest.valid ? guest.email : guest.text}`}
 								onClick={() => remove(guest)}
-								className="rounded-full p-0.5 hover:bg-card focus-visible:ring-2 focus-visible:ring-ring"
+								className="size-4 rounded-full hover:bg-card"
 							>
 								<X className="size-3" />
-							</button>
+							</Button>
 						</li>
 					))}
 				</ul>
@@ -165,7 +167,6 @@ export interface CalendarSenderFieldProps {
 	value: string;
 	onChange: (accountId: string) => void;
 	disabled?: boolean;
-	touch?: boolean;
 }
 
 /** The account an event's invitations go out from. */
@@ -175,7 +176,6 @@ export function CalendarSenderField({
 	value,
 	onChange,
 	disabled = false,
-	touch = false,
 }: CalendarSenderFieldProps) {
 	const options = senders.map((sender) => ({
 		value: sender.accountId,
@@ -188,10 +188,7 @@ export function CalendarSenderField({
 			disabled={disabled}
 			onValueChange={(next) => next && onChange(next)}
 		>
-			<SelectTrigger
-				aria-label={label}
-				className={cn("w-full", touch && "h-11")}
-			>
+			<SelectTrigger aria-label={label} className="w-full">
 				<SelectValue />
 			</SelectTrigger>
 			<SelectContent>
@@ -313,21 +310,15 @@ export function CalendarReplyRow({
 					Going?
 				</span>
 				{ANSWERS.map(([answer, label]) => (
-					<button
+					<Button
+						variant={current === answer ? "default" : "outline"}
 						key={answer}
-						type="button"
 						aria-pressed={current === answer}
 						disabled={sending}
 						onClick={() => onAnswer(answer)}
-						className={cn(
-							"h-8 rounded-full border px-3 text-dense font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-							current === answer
-								? "border-primary bg-primary text-primary-foreground"
-								: "border-border hover:bg-muted",
-						)}
 					>
 						{label}
-					</button>
+					</Button>
 				))}
 			</fieldset>
 			{failure && <CalendarFailureBlock failure={failure} />}

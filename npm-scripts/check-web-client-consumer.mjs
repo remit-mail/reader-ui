@@ -149,7 +149,6 @@ try {
 							"@remit/api-http-client",
 							"@remit/data-ports",
 							"@remit/domain-enums",
-							"@remit/mail-oauth-service",
 							"@tanstack/react-query",
 						],
 						root,

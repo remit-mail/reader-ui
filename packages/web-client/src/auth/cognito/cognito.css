@@ -14,7 +14,7 @@
 /* ------------------------------------------------------------------ */
 /* Auth page                                                          */
 /* The page frame (radial-gradient bg, centring, card max-width) lives */
-/* in the remit-ui <AuthCard> component. Amplify structural overrides  */
+/* in the @remit/ui <AuthCard> component. Amplify structural overrides */
 /* below are unlayered so they beat both @layer amplify and Tailwind   */
 /* preflight; scoped to [data-auth-page] so nothing else is affected.  */
 /* ------------------------------------------------------------------ */

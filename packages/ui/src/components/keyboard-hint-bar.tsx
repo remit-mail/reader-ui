@@ -4,8 +4,6 @@ import { defaultKeyboardHints, type KeyboardHint } from "../lib/keymap.js";
 import { Kbd } from "./ui/kbd.js";
 
 export interface KeyboardHintBarProps {
-	/** Override the default hint set. */
-	hints?: KeyboardHint[];
 	className?: string;
 }
 
@@ -15,11 +13,7 @@ export interface KeyboardHintBarProps {
  * renders it on desktop only (gating by layout tier, not a CSS breakpoint),
  * since a key-hint footer on a touch device is noise.
  */
-export function KeyboardHintBar({
-	hints = defaultKeyboardHints,
-	className,
-}: KeyboardHintBarProps) {
-	if (hints.length === 0) return null;
+export function KeyboardHintBar({ className }: KeyboardHintBarProps) {
 	return (
 		<footer
 			className={cn(
@@ -27,7 +21,7 @@ export function KeyboardHintBar({
 				className,
 			)}
 		>
-			{hints.map((hint) => (
+			{defaultKeyboardHints.map((hint) => (
 				<HintGroup key={hint.label} hint={hint} />
 			))}
 		</footer>

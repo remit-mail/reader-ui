@@ -5,9 +5,25 @@ import { cn } from "../lib/cn.js";
 import { DESKTOP_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
 import { type OverlayAnswers, useOverlayScope } from "../lib/overlay-scope.js";
 import { useMatchMedia } from "../lib/use-match-media.js";
-import { tabRing } from "../lib/use-modal-focus.js";
 import { RightPanel } from "./shell/RightPanel.js";
 import { Sheet } from "./shell/Sheet.js";
+
+const CONTROLS =
+	'a[href], button, input, select, textarea, iframe, [tabindex], [contenteditable]:not([contenteditable="false"])';
+
+/** The first control inside `container` that Tab would reach. */
+function firstControl(container: HTMLElement): HTMLElement | undefined {
+	return [...container.querySelectorAll<HTMLElement>(CONTROLS)].find(
+		(control) => {
+			if (Number(control.getAttribute("tabindex") ?? 0) < 0) return false;
+			if (control.matches(":disabled")) return false;
+			if (control.closest("[inert], [hidden], [aria-hidden='true']"))
+				return false;
+			const { display, visibility } = getComputedStyle(control);
+			return display !== "none" && visibility !== "hidden";
+		},
+	);
+}
 
 export interface SidePanelProps {
 	open: boolean;
@@ -126,7 +142,7 @@ function OpenPanel({
 					aria-modal="true"
 					initialFocus={() =>
 						initialFocus?.current ??
-						(contentRef.current && tabRing(contentRef.current)[0]) ??
+						(contentRef.current && firstControl(contentRef.current)) ??
 						panelRef.current
 					}
 					className="safe-area-frame fixed inset-0 z-50 flex outline-none max-[28rem]:bg-card"

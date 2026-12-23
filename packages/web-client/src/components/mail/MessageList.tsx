@@ -1,5 +1,6 @@
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
+	Button,
 	cn,
 	type Density,
 	deriveIsMultiSelectMode,
@@ -18,7 +19,14 @@ import {
 import { useBlocker } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { RefObject } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { useJunkMailbox } from "../../hooks/useArchiveMailbox";
 import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
@@ -42,6 +50,7 @@ import {
 	runEndingBanner,
 } from "../../lib/bulk-action-copy";
 import type { BulkRunOutcome } from "../../lib/bulk-actions";
+import { LIST_DENSITY_KEY, readDensity, writeDensity } from "../../lib/density";
 import {
 	describeSearchScope,
 	escalatedStatusLabel,
@@ -108,6 +117,8 @@ interface MessageListProps {
 	/** The row to come back to when the list takes the open mail's place. */
 	returnTo?: RefObject<string | undefined>;
 	isLoading: boolean;
+	/** The rows answer the search before the one in the field. */
+	stale?: boolean;
 	isError?: boolean;
 	error?: unknown;
 	onRetry?: () => void;
@@ -146,10 +157,6 @@ interface MessageListProps {
 	 */
 	listTitle: string;
 	/**
-	 * Optional subtitle (e.g. "3 unread") shown alongside the title.
-	 */
-	listMeta?: string;
-	/**
 	 * What narrows the list, when anything does. The empty state needs it to say
 	 * it is filtered and how much of the collection the request reached; without
 	 * it a narrowed list renders as an empty mailbox, which is the shape #315's
@@ -187,27 +194,11 @@ interface MessageListProps {
 	 * keyboard dispatcher can drive navigation and selection. Cleared on unmount.
 	 */
 	commandsRef?: RefObject<MessageListCommands | null>;
-	/**
-	 * Suppress the pane's built-in title header — the shared `MailListHeader` above
-	 * the list owns it (the inbox renders inside `MailViewChrome`).
-	 */
-	hideHeader?: boolean;
 }
 
 const COMFORTABLE_ITEM_HEIGHT = 72;
 const COMPACT_ITEM_HEIGHT = 32;
 const OVERSCAN_COUNT = 5;
-const DENSITY_STORAGE_KEY = "remit:list-density";
-
-const readStoredDensity = (): Density => {
-	try {
-		const stored = localStorage.getItem(DENSITY_STORAGE_KEY);
-		if (stored === "compact" || stored === "comfortable") return stored;
-	} catch {
-		// localStorage unavailable (SSR, privacy mode) — fall through
-	}
-	return "comfortable";
-};
 
 /**
  * Why Move is withheld from a selection, in the toolbar's own words. Rows from
@@ -232,6 +223,7 @@ export const MessageList = ({
 	selectedMessageId,
 	returnTo,
 	isLoading,
+	stale = false,
 	isError = false,
 	error,
 	onRetry,
@@ -248,13 +240,11 @@ export const MessageList = ({
 	loadMoreFailed = false,
 	accountId,
 	listTitle,
-	listMeta,
 	listFilter,
 	listSearchText,
 	listScopeLabel,
 	onTriageContextChange,
 	commandsRef,
-	hideHeader = false,
 }: MessageListProps) => {
 	const parentRef = useRef<HTMLDivElement>(null);
 	const openThread = useOpenThread();
@@ -297,18 +287,15 @@ export const MessageList = ({
 	}, []);
 
 	// Density toggle: comfortable (default) or compact (mutt mode).
-	// Persisted to localStorage so the choice survives reloads.
-	const [storedDensity, setDensity] = useState<Density>(readStoredDensity);
-	// Its switch is on desktop only.
+	// Settings, Appearance sets the same choice. A phone is always comfortable.
+	const [storedDensity, setDensity] = useState(() =>
+		readDensity(LIST_DENSITY_KEY),
+	);
 	const density = isDesktop ? storedDensity : "comfortable";
 	const toggleDensity = useCallback(() => {
 		setDensity((prev) => {
 			const next: Density = prev === "comfortable" ? "compact" : "comfortable";
-			try {
-				localStorage.setItem(DENSITY_STORAGE_KEY, next);
-			} catch {
-				// ignore
-			}
+			writeDensity(LIST_DENSITY_KEY, next);
 			return next;
 		});
 	}, []);
@@ -727,8 +714,8 @@ export const MessageList = ({
 					scope: describeSearchScope(searchPredicate ?? {}),
 					total: escalation.phase.total,
 					searchQuery: searchPredicate ?? {},
-					run: (action, claimEnding) =>
-						escalation.runAction(action, undefined, claimEnding),
+					run: (action, claimEnding, targets) =>
+						escalation.runAction(action, targets, claimEnding),
 					stop: escalation.stop,
 				}
 			: undefined;
@@ -876,6 +863,12 @@ export const MessageList = ({
 	const handleClearEscalation = useCallback(() => {
 		escalation.clear();
 	}, [escalation]);
+
+	// The answer to another search starts at its top.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a new search is what moves it
+	useLayoutEffect(() => {
+		if (parentRef.current) parentRef.current.scrollTop = 0;
+	}, [searchQuery]);
 
 	// Scroll the roving focus cursor into view as it moves (j/k). Falls back to
 	// the open thread when nothing is focused yet.
@@ -1099,9 +1092,6 @@ export const MessageList = ({
 		const url = buildGitHubIssueUrl(buildBugReportContext());
 		window.open(url, "_blank", "noopener,noreferrer");
 	}, []);
-
-	// Single flat section — the mailbox view doesn't group by date.
-	const sections = [{ id: "inbox", threads: [] }];
 
 	// Tier one of the two-tier select-all (issue #92, following Gmail web):
 	// every loaded row is checked. Computed against actual membership, not a
@@ -1334,13 +1324,13 @@ export const MessageList = ({
 				</div>
 				{isLoadingMore && <MessageListLoadingMore />}
 				{loadMoreFailed && !isLoadingMore && (
-					<button
-						type="button"
-						className="w-full py-3 text-dense text-muted-foreground hover:text-foreground"
+					<Button
+						variant="ghost"
+						className="h-11 w-full text-muted-foreground"
 						onClick={onLoadMore}
 					>
 						Couldn't load more mail. Try again
-					</button>
+					</Button>
 				)}
 			</div>
 		</>
@@ -1349,29 +1339,19 @@ export const MessageList = ({
 	return (
 		<>
 			<MessageListPane
-				listTitle={listTitle}
-				listMeta={listMeta}
-				sections={sections}
-				flatList
 				// The results panel is a body, not a list state: it stands in for the
 				// rows and must not fall behind a skeleton while the query re-keys.
 				listState={listHeaderChrome.searchResults ? "ready" : listState}
+				stale={stale && !listHeaderChrome.searchResults}
 				searchQuery={listSearchText}
 				listFilter={listFilter}
 				listScopeLabel={listScopeLabel}
 				errorMessage={errorMessage}
 				onRetry={onRetry}
 				onReportError={handleReportError}
-				density={density}
-				selectedThreadId={selectedMessageId}
-				onSelectThread={(id) => openRow(id)}
 				isDesktop={isDesktop}
-				hideHeader={hideHeader}
 				selectionBar={activeSelectionBar}
-				listBody={
-					listHeaderChrome.searchResults ??
-					(listState === "ready" ? virtualBody : undefined)
-				}
+				listBody={listHeaderChrome.searchResults ?? virtualBody}
 			/>
 			<DeleteConfirmDialog
 				isOpen={pendingDelete !== null}

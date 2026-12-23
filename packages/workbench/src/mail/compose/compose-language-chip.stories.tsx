@@ -2,7 +2,7 @@ import type { ComposeLanguageSource } from "@remit/ui/rich-text";
 import { ComposeLanguageChip } from "@remit/ui/rich-text";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 const LANGUAGES = ["nl", "en", "de"];
 
@@ -100,7 +100,7 @@ export const MenuOnChrome: Story = {
 	play: async ({ canvasElement }) => {
 		await openMenu(canvasElement);
 		await expect(
-			within(canvasElement).getByTestId("compose-language-help"),
+			await screen.findByTestId("compose-language-help"),
 		).toHaveTextContent(CHROME_HELP);
 	},
 };
@@ -112,7 +112,7 @@ export const MenuOnSafari: Story = {
 	play: async ({ canvasElement }) => {
 		await openMenu(canvasElement);
 		await expect(
-			within(canvasElement).getByTestId("compose-language-help"),
+			await screen.findByTestId("compose-language-help"),
 		).toHaveTextContent(SAFARI_HELP);
 	},
 };
@@ -124,7 +124,7 @@ export const MenuOnFirefox: Story = {
 	play: async ({ canvasElement }) => {
 		await openMenu(canvasElement);
 		await expect(
-			within(canvasElement).getByTestId("compose-language-help"),
+			await screen.findByTestId("compose-language-help"),
 		).toHaveTextContent(FIREFOX_HELP);
 	},
 };
@@ -140,13 +140,12 @@ export const MenuMarksTheCurrentLanguage: Story = {
 	args: { initial: "de", helpText: CHROME_HELP },
 	play: async ({ canvasElement }) => {
 		await openMenu(canvasElement);
-		const canvas = within(canvasElement);
 
 		await expect(
-			canvas.getByRole("menuitemradio", { name: /Deutsch/ }),
+			await screen.findByRole("menuitemradio", { name: /Deutsch/ }),
 		).toHaveAttribute("aria-checked", "true");
 		await expect(
-			canvas.getByRole("menuitemradio", { name: /Nederlands/ }),
+			screen.getByRole("menuitemradio", { name: /Nederlands/ }),
 		).toHaveAttribute("aria-checked", "false");
 	},
 };
@@ -158,15 +157,19 @@ export const EscapeReturnsFocus: Story = {
 	args: { helpText: CHROME_HELP },
 	play: async ({ canvasElement }) => {
 		await openMenu(canvasElement);
+		const menu = await screen.findByTestId("compose-language-menu");
+		await waitFor(() =>
+			expect(menu.contains(document.activeElement)).toBe(true),
+		);
 		await userEvent.keyboard("{Escape}");
 
-		await expect(
-			within(canvasElement).queryByTestId("compose-language-menu"),
-		).toBeNull();
+		await waitFor(() =>
+			expect(screen.queryByTestId("compose-language-menu")).toBeNull(),
+		);
 		const chip = within(canvasElement).getByRole("button", {
 			name: /^Message language:/,
 		});
-		await expect(chip).toHaveFocus();
+		await waitFor(() => expect(chip).toHaveFocus());
 		await expect(chip).toHaveTextContent("NL");
 	},
 };

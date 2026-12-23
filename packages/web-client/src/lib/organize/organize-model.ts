@@ -2,6 +2,7 @@ import type {
 	RemitImapCreateFilterInput,
 	RemitImapFilterClause,
 	RemitImapFilterMatchOperator,
+	RemitImapFilterResponse,
 	RemitImapFilterScope,
 	RemitImapOrganizeInput,
 } from "@remit/api-http-client/types.gen.ts";
@@ -12,6 +13,7 @@ import type {
 	RuleScope,
 } from "@remit/ui";
 import { pickedDateToExpiresAt } from "./filter-status";
+import { normalizeClauseValue } from "./rule-model";
 
 /**
  * The four commit scopes the smart-organize sentence offers (RFC 034 recap):
@@ -69,15 +71,6 @@ export interface OrganizeDraft {
 	 */
 	expiresAt?: string;
 }
-
-/**
- * Whether the draft carries a committable action — a move destination and/or
- * a label (issue #26), either satisfies this. A draft with neither has
- * nothing to commit; the caller disables the CTA and says why (ux.md).
- */
-export const hasCommittableAction = (draft: OrganizeDraft): boolean =>
-	(draft.moveMailboxId !== undefined && draft.moveMailboxId !== NO_ACTION) ||
-	(draft.labelId !== undefined && draft.labelId !== NO_ACTION);
 
 /**
  * Ask for a saved filter's pass over the inbox. The server reads the filter's
@@ -172,6 +165,26 @@ export const buildWizardDraft = ({
 		ruleScope === "until" ? pickedDateToExpiresAt(until ?? "") : undefined,
 });
 
+/** Whether a rule on the server is the one this create asked for. */
+export const isSameRule = (
+	saved: RemitImapFilterResponse,
+	sent: RemitImapCreateFilterInput,
+): boolean =>
+	saved.state === "Active" &&
+	saved.name === sent.name &&
+	saved.scope === sent.scope &&
+	(sent.expiresAt === undefined ||
+		Date.parse(saved.expiresAt ?? "") === Date.parse(sent.expiresAt)) &&
+	saved.matchOperator === sent.matchOperator &&
+	saved.actionLabelId === sent.actionLabelId &&
+	saved.actionMailboxId === sent.actionMailboxId &&
+	saved.literalClauses.length === sent.literalClauses?.length &&
+	sent.literalClauses.every(
+		({ field, value }, index) =>
+			saved.literalClauses[index].field === field &&
+			saved.literalClauses[index].value === value,
+	);
+
 /**
  * Build the `createFilter` body for a standing or temporary filter. `ttl` is
  * derived server-side from `expiresAt`; `expiresAt` is sent only for the
@@ -191,7 +204,10 @@ export const buildCreateFilterInput = (
 			? { expiresAt: draft.expiresAt }
 			: {}),
 		matchOperator: draft.matchOperator,
-		literalClauses: draft.literalClauses,
+		literalClauses: draft.literalClauses.map(({ field, value }) => ({
+			field,
+			value: normalizeClauseValue(field, value),
+		})),
 		actionLabelId: draft.labelId ?? NO_ACTION,
 		actionMailboxId: draft.moveMailboxId ?? NO_ACTION,
 	};

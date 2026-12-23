@@ -1,7 +1,6 @@
 import type {
 	AccountOperationsCreateAccountResponse,
 	AccountOperationsTestConnectionResponse,
-	MicrosoftOAuthOperationsMicrosoftOAuthStartResponse,
 	RemitImapAccountSyncStatusResponse,
 	SyncOperationsGetSyncStatusResponse,
 } from "@remit/api-http-client/types.gen.ts";
@@ -87,11 +86,6 @@ export const onboardingHandlers = ({
 		HttpResponse.json<SyncOperationsGetSyncStatusResponse>({
 			accountId: NEW_ACCOUNT_ID,
 			...sync,
-		}),
-	),
-	http.post(`${API}/accounts/oauth/microsoft/start`, () =>
-		HttpResponse.json<MicrosoftOAuthOperationsMicrosoftOAuthStartResponse>({
-			authorizationUrl: "#microsoft-sign-in",
 		}),
 	),
 ];

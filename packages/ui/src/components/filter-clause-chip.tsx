@@ -52,14 +52,15 @@ export function ClauseChip({ clause, onEdit, onRemove }: ClauseChipProps) {
 				<span className="text-xs text-faint">from sender</span>
 			)}
 			{onRemove && (
-				<button
-					type="button"
+				<Button
+					variant="ghost"
+					size="icon-xs"
 					onClick={onRemove}
 					aria-label={`Remove ${clauseFieldLabel(clause.field)} clause`}
-					className="flex size-4 items-center justify-center rounded-full text-faint hover:bg-muted hover:text-muted-foreground"
+					className="size-4 rounded-full text-faint"
 				>
 					<X className="size-3" />
-				</button>
+				</Button>
 			)}
 		</span>
 	);

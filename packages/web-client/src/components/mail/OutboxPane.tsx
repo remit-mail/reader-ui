@@ -20,6 +20,7 @@ import {
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapOutboxMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
+	Button,
 	cn,
 	Empty,
 	EmptyHeader,
@@ -206,9 +207,11 @@ function OutboxPaneProvider({
 	// The query is parsed the same way every other engine parses it, and only
 	// the free text is used: `Q3 from:billing` still matches on "Q3" rather
 	// than searching the rows for the literal string "from:billing".
-	const { searchQuery } = useMailContext();
+	// It asks nobody, so it follows the field itself: rows for an earlier text
+	// never stand under a newer one.
+	const { searchInput } = useMailContext();
 	const tokenContext = useSearchTokenContext();
-	const normalizedQuery = normalizeSearchQuery(searchQuery);
+	const normalizedQuery = normalizeSearchQuery(searchInput);
 	const parsedQuery = parseSearchTokens(normalizedQuery, tokenContext);
 	const hasQuery = normalizedQuery.length > 0;
 	const unsupportedQuery = outboxQueryIsUnsupported(parsedQuery);
@@ -357,14 +360,14 @@ function OutboxMessageDetail({ message, onBack }: OutboxMessageDetailProps) {
 		<div className="h-full overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
 			<div className="border-b border-border p-4">
 				{onBack && (
-					<button
-						type="button"
+					<Button
+						variant="ghost"
 						onClick={onBack}
-						className="mb-3 inline-flex items-center gap-1 text-dense text-muted-foreground hover:text-foreground"
+						className="-ml-2.75 mb-3 text-muted-foreground"
 					>
 						<ArrowLeft className="size-4" />
 						<span>Back</span>
-					</button>
+					</Button>
 				)}
 				<h1 className="text-xl font-semibold mb-3">
 					{message.subject || "(No subject)"}

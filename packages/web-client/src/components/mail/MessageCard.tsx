@@ -49,15 +49,10 @@ const TrustedSenderBadge = () => (
  */
 const toThreadMessageData = (
 	threadMessage: RemitImapThreadMessageResponse,
-	dateLabel: string,
 ): ThreadMessageData => ({
-	id: threadMessage.messageId,
 	fromName: threadMessage.fromName ?? threadMessage.fromEmail ?? "?",
 	fromEmail: threadMessage.fromEmail ?? "",
-	toLabel: "",
-	dateLabel,
 	snippet: threadMessage.snippet || "",
-	bodyHtml: "",
 });
 
 const StarButton = ({
@@ -71,8 +66,9 @@ const StarButton = ({
 	isStarPending?: boolean;
 	hoverReveal?: boolean;
 }) => (
-	<button
-		type="button"
+	<Button
+		variant="ghost"
+		size="icon-xs"
 		onClick={(e) => {
 			e.stopPropagation();
 			onToggleStar();
@@ -80,19 +76,18 @@ const StarButton = ({
 		disabled={isStarPending}
 		aria-label={isStarred ? "Remove star" : "Add star"}
 		className={cn(
-			"shrink-0 p-0.5 rounded-md transition-colors",
+			"size-4.5 hover:text-warning disabled:pointer-events-auto",
 			isStarred
 				? "text-warning"
 				: cn(
-						"text-faint hover:text-warning",
+						"text-faint",
 						hoverReveal &&
 							"opacity-0 group-hover:opacity-100 focus:opacity-100",
 					),
-			isStarPending && "opacity-50",
 		)}
 	>
 		<Star className={cn("size-3.5", isStarred && "fill-current")} />
-	</button>
+	</Button>
 );
 
 interface MessageCardProps {
@@ -139,7 +134,7 @@ const CollapsedCard = ({
 	isStarPending?: boolean;
 }) => {
 	const date = formatDatePreset(threadMessage.sentDate, "datetime");
-	const message = toThreadMessageData(threadMessage, date);
+	const message = toThreadMessageData(threadMessage);
 
 	return (
 		<CollapsedMessage
@@ -219,7 +214,7 @@ const ExpandedCard = ({
 	const isBlocked =
 		messageData?.envelope.from[0]?.flags?.blocked?.value === true;
 	const fromAddressId = messageData?.envelope.from[0]?.addressId;
-	const message = toThreadMessageData(threadMessage, date);
+	const message = toThreadMessageData(threadMessage);
 
 	const autoMovedNode =
 		threadMessage.autoMoved || threadMessage.spamReport ? (

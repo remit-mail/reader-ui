@@ -7,8 +7,9 @@ import {
 } from "../icons.js";
 import { calendarColorValue } from "../lib/calendar-color.js";
 import { cn } from "../lib/cn.js";
-import { ACCOUNT_SERVICE_OFF_LABEL } from "./account-service-status.js";
+import { ACCOUNT_SERVICE_OFF_LABEL } from "./account-service-choice.js";
 import type { CalendarDescriptor } from "./calendar-types.js";
+import { Button } from "./ui/button.js";
 import { Checkbox } from "./ui/checkbox.js";
 
 export interface CalendarListProps {
@@ -22,8 +23,6 @@ export interface CalendarListProps {
 	touch?: boolean;
 	/** The calendar to scroll into view as the list opens. */
 	reveal?: string;
-	/** Accounts folded shut on mount. The list owns the state from there. */
-	closedAccountIds?: string[];
 	className?: string;
 }
 
@@ -69,12 +68,9 @@ export function CalendarList({
 	onToggleAccount,
 	touch,
 	reveal,
-	closedAccountIds,
 	className,
 }: CalendarListProps) {
-	const [closed, setClosed] = useState<ReadonlySet<string>>(
-		() => new Set(closedAccountIds ?? []),
-	);
+	const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
 	const toggleOpen = (accountId: string) =>
 		setClosed((prev) => {
 			const next = new Set(prev);
@@ -107,13 +103,14 @@ export function CalendarList({
 								<span className="truncate">{group.accountLabel}</span>
 							</button>
 							{onToggleAccount && (
-								<button
-									type="button"
+								<Button
+									variant="ghost"
+									size="xs"
 									onClick={() => onToggleAccount(group.accountId, !allOn)}
-									className="rounded-md text-xs text-faint outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+									className={cn("-my-1 -mr-2 text-faint", touch && "h-11")}
 								>
 									{allOn ? "None" : "All"}
-								</button>
+								</Button>
 							)}
 						</div>
 						{open &&

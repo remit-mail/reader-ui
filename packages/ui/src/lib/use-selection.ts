@@ -47,14 +47,6 @@ export const deriveIsMultiSelectMode = (
 	isDesktop: boolean,
 ): boolean => !isDesktop && selectedCount > 0;
 
-export interface UseSelectionOptions {
-	/**
-	 * Rows ticked on first render, for a surface that opens with a selection
-	 * already made — a story or an SSR'd selection state.
-	 */
-	initialSelectedIds?: readonly string[];
-}
-
 interface UseSelectionReturn {
 	/** Set of currently selected item IDs */
 	selectedIds: Set<string>;
@@ -212,12 +204,8 @@ export const nextFocusId = (
  * Hook for managing selection state in lists.
  * Supports single and multi-select operations.
  */
-export const useSelection = (
-	options?: UseSelectionOptions,
-): UseSelectionReturn => {
-	const [selectedIds, setSelectedIds] = useState<Set<string>>(
-		() => new Set(options?.initialSelectedIds),
-	);
+export const useSelection = (): UseSelectionReturn => {
+	const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 	const [anchorId, setAnchorId] = useState<string | undefined>(undefined);
 
 	const isSelected = useCallback(

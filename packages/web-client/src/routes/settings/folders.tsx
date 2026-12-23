@@ -38,6 +38,7 @@ import {
 	toRoleAppointments,
 } from "../../lib/folder-roles";
 import { invalidateSidebar } from "../../lib/sidebar";
+import { mailAccountsOf } from "../../lib/sign-in";
 
 export const Route = createFileRoute("/settings/folders")({
 	component: FoldersSettings,
@@ -290,13 +291,13 @@ function FoldersSettings() {
 						refetch();
 					}}
 				/>
-			) : config.accounts.length === 0 ? (
+			) : mailAccountsOf(config).length === 0 ? (
 				<p className="py-12 text-dense text-muted-foreground">
-					No accounts configured.
+					No mail accounts configured.
 				</p>
 			) : (
 				<div className="space-y-8">
-					{config.accounts.map((account) => (
+					{mailAccountsOf(config).map((account) => (
 						<AccountFolders key={account.accountId} account={account} />
 					))}
 				</div>

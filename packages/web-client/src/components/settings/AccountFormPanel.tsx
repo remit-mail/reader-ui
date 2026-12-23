@@ -36,23 +36,13 @@ import {
 	type ProviderPreset,
 } from "../../lib/provider-presets.js";
 import { invalidateSidebar } from "../../lib/sidebar";
+import { mailSignInOf } from "../../lib/sign-in";
 import { ProviderSelect } from "../ProviderSelect";
 import {
 	appendAppPasswordHint,
 	computeSmtpAutoFill,
 	deriveSmtpHostFromImap,
 } from "./account-form-helpers.js";
-
-/**
- * True when the account authenticates via Microsoft OAuth — not a
- * password-based IMAP account. Used to hide irrelevant credential /
- * server fields and show a read-only summary instead.
- *
- * Exported for unit tests.
- */
-export const isOAuthMicrosoftAccount = (
-	account: Pick<RemitImapAccountResponse, "authType">,
-): boolean => account.authType === "oauthMicrosoft";
 
 /**
  * Derive the initial state of the "use different SMTP credentials" checkbox
@@ -453,11 +443,11 @@ export const AccountFormPanel = ({
 		</section>
 	);
 
-	const isOAuthAccount = account ? isOAuthMicrosoftAccount(account) : false;
+	const signIn = account && mailSignInOf(account);
 
-	// OAuth Microsoft accounts: show a read-only summary panel instead of
-	// the credential / server configuration form.
-	if (isOAuthAccount && isEditing) {
+	// An account that signs in with a provider has no password or servers to
+	// edit: show a read-only summary instead of the form.
+	if (signIn) {
 		return (
 			<SidePanel
 				open={isOpen}
@@ -472,7 +462,7 @@ export const AccountFormPanel = ({
 				<div className="space-y-6">
 					<section>
 						<h3 className="text-xs font-semibold text-faint uppercase tracking-wider mb-3">
-							Microsoft 365 Account
+							{signIn.name} account
 						</h3>
 						<FieldGroup>
 							<div className="rounded-md border border-border bg-muted px-3 py-2.5 text-dense text-muted-foreground">
@@ -486,12 +476,12 @@ export const AccountFormPanel = ({
 									Authentication
 								</span>
 								<span className="text-foreground">
-									Microsoft OAuth (XOAUTH2)
+									Sign-in with {signIn.name}
 								</span>
 							</div>
 							<p className="text-xs text-muted-foreground">
-								Server settings are managed automatically for Microsoft 365
-								accounts. To update credentials, use the Reconnect button.
+								Remit gets the server settings from {signIn.name}. When the
+								sign-in ends, the account says so and you can sign in again.
 							</p>
 						</FieldGroup>
 					</section>
@@ -602,13 +592,14 @@ export const AccountFormPanel = ({
 							Incoming Mail (IMAP)
 						</h3>
 						{selectedPreset && (
-							<button
-								type="button"
+							<Button
+								variant="ghost"
+								size="xs"
 								onClick={() => setAdvancedOpen((v) => !v)}
-								className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+								className="text-muted-foreground"
 							>
 								{advancedOpen ? "Use preset settings" : "Advanced"}
-							</button>
+							</Button>
 						)}
 					</div>
 					{serversLocked && (
@@ -691,14 +682,15 @@ export const AccountFormPanel = ({
 							Outgoing Mail (SMTP)
 						</h3>
 						{!serversLocked && (
-							<button
-								type="button"
+							<Button
+								variant="ghost"
+								size="xs"
 								onClick={handlePrefillFromImap}
 								disabled={!form.watch("imapHost")}
-								className="text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+								className="text-muted-foreground"
 							>
 								Pre-fill from IMAP
-							</button>
+							</Button>
 						)}
 					</div>
 					<FieldGroup>

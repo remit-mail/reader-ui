@@ -3,6 +3,13 @@ import {
 	Button,
 	type ClauseEditState,
 	type ClauseField,
+	Empty,
+	EmptyContent,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyMedia,
+	EmptyTitle,
+	FailureAlert,
 	type FilterRule,
 	FilterRuleEditor,
 	type FolderTreeNode,
@@ -10,6 +17,7 @@ import {
 	type MatchOperator,
 	previewCountSummary,
 	type RuleScope,
+	SeverityAlert,
 } from "@remit/ui";
 import { CircleCheck, LoaderCircle } from "@remit/ui/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -262,10 +270,14 @@ export function FilterEditor({
 
 function SavingState() {
 	return (
-		<div className="flex flex-col items-center gap-3 px-5 py-10 text-center">
-			<LoaderCircle className="size-8 animate-spin text-link" />
-			<p className="text-dense font-medium text-foreground">Saving changes…</p>
-		</div>
+		<Empty className="flex-none">
+			<EmptyHeader>
+				<EmptyMedia variant="icon">
+					<LoaderCircle className="animate-spin" />
+				</EmptyMedia>
+				<EmptyTitle>Saving changes…</EmptyTitle>
+			</EmptyHeader>
+		</Empty>
 	);
 }
 
@@ -281,22 +293,34 @@ function ReapplyOffer({
 	onClose: () => void;
 }) {
 	return (
-		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
-			<CircleCheck className="size-8 text-success" />
-			<p className="text-dense font-medium text-foreground">Rule saved</p>
-			<p className="max-w-xs text-xs text-muted-foreground">
-				New mail follows the rule automatically. {preview} — move the mail
-				already in your mailbox too?
-			</p>
-			<div className="mt-2 flex gap-2">
-				<Button onClick={onReapply} disabled={blocked}>
+		<Empty className="flex-none">
+			<EmptyHeader>
+				<EmptyMedia variant="icon">
+					<CircleCheck className="text-success" />
+				</EmptyMedia>
+				<EmptyTitle>Rule saved</EmptyTitle>
+				<EmptyDescription>
+					New mail follows the rule automatically. {preview} — move the mail
+					already in your mailbox too?
+				</EmptyDescription>
+			</EmptyHeader>
+			<EmptyContent className="flex-row justify-center">
+				<Button
+					className="min-h-11 desktop:min-h-8"
+					onClick={onReapply}
+					disabled={blocked}
+				>
 					Move existing mail
 				</Button>
-				<Button variant="ghost" onClick={onClose}>
+				<Button
+					variant="ghost"
+					className="min-h-11 desktop:min-h-8"
+					onClick={onClose}
+				>
 					Not now
 				</Button>
-			</div>
-		</div>
+			</EmptyContent>
+		</Empty>
 	);
 }
 
@@ -314,55 +338,66 @@ function ReapplyProgress({
 	onContinue: () => void;
 	onClose: () => void;
 }) {
+	if (!isDone)
+		return (
+			<Empty className="flex-none">
+				<EmptyHeader>
+					<EmptyMedia variant="icon">
+						<LoaderCircle className="animate-spin" />
+					</EmptyMedia>
+					<EmptyTitle>Moving existing mail…</EmptyTitle>
+				</EmptyHeader>
+			</Empty>
+		);
 	const failed = progress.state === "Failed";
 	const remaining = progress.remainingCount;
+	const outcome = [
+		`${progress.appliedCount} of ${progress.matchedCount} moved`,
+		progress.failedCount > 0 && ` · ${progress.failedCount} failed`,
+		".",
+		remaining > 0 && ` Up to ${formatNumber(remaining)} more may match.`,
+	]
+		.filter(Boolean)
+		.join("");
 	return (
-		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
-			{!isDone ? (
-				<LoaderCircle className="size-8 animate-spin text-link" />
-			) : (
-				<span className="text-dense font-semibold text-destructive">
-					{failed
+		<div className="p-6">
+			<SeverityAlert
+				severity={
+					failed || notStarted || progress.failedCount > 0 ? "error" : "warning"
+				}
+				title={
+					failed
 						? "Move failed"
 						: notStarted
 							? "Couldn't go on with the rest"
 							: progress.failedCount > 0
 								? "Some mail stayed put"
-								: "More mail may match"}
-				</span>
-			)}
-
-			{!isDone && (
-				<p className="text-dense font-medium text-foreground">
-					Moving existing mail…
-				</p>
-			)}
-
-			{isDone && !failed && (
-				<p className="text-xs text-muted-foreground">
-					{progress.appliedCount} of {progress.matchedCount} moved
-					{progress.failedCount > 0 && ` · ${progress.failedCount} failed`}.
-					{remaining > 0 && ` Up to ${formatNumber(remaining)} more may match.`}
-				</p>
-			)}
-
-			{isDone && failed && (
-				<p className="max-w-xs text-xs text-muted-foreground">
-					{progress.errorMessage || "Something went wrong. Please try again."}
-				</p>
-			)}
-
-			{isDone && (
-				<div className="mt-2 flex gap-2">
-					{remaining > 0 && <Button onClick={onContinue}>Continue</Button>}
+								: "More mail may match"
+				}
+				error={
+					failed
+						? progress.errorMessage || "Something went wrong. Please try again."
+						: outcome
+				}
+			>
+				{remaining > 0 && (
 					<Button
-						variant={remaining > 0 ? "ghost" : "default"}
-						onClick={onClose}
+						size="sm"
+						className="min-h-11 desktop:min-h-7"
+						onClick={onContinue}
 					>
-						Done
+						Continue
 					</Button>
-				</div>
-			)}
+				)}
+				<Button
+					size="sm"
+					variant={remaining > 0 ? "ghost" : "secondary"}
+					className="min-h-11 desktop:min-h-7"
+					onClick={onClose}
+				>
+					Done
+				</Button>
+			</SeverityAlert>
 		</div>
 	);
 }
@@ -377,20 +412,25 @@ function SaveError({
 	onClose: () => void;
 }) {
 	return (
-		<div className="flex flex-col items-center gap-3 px-5 py-8 text-center">
-			<p className="text-dense font-medium text-destructive">
-				Couldn't save changes
-			</p>
-			<p className="max-w-xs text-xs text-muted-foreground">
-				{formatErrorDetail(error) ??
-					"The filter save failed without an error message."}
-			</p>
-			<div className="mt-2 flex gap-2">
-				<Button onClick={onRetry}>Try again</Button>
-				<Button variant="ghost" onClick={onClose}>
+		<div className="p-6">
+			<FailureAlert
+				title="Couldn't save changes"
+				error={
+					formatErrorDetail(error) ??
+					"The filter save failed without an error message."
+				}
+				onRetry={onRetry}
+				retryLabel="Try again"
+			>
+				<Button
+					size="sm"
+					variant="ghost"
+					className="min-h-11 desktop:min-h-7"
+					onClick={onClose}
+				>
 					Not now
 				</Button>
-			</div>
+			</FailureAlert>
 		</div>
 	);
 }

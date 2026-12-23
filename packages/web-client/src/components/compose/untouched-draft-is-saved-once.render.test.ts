@@ -21,6 +21,7 @@ import { createElement, useState } from "react";
 import {
 	type DraftData,
 	hasUnsavedEdits,
+	takeUnsavedEdits,
 	useSaveDraft,
 } from "../../hooks/useSaveDraft";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
@@ -163,16 +164,17 @@ const draft = (subject: string): DraftData => ({
 });
 
 let save: (data: DraftData) => void;
-let stopAutoSave: (outboxMessageId: string) => void;
+let close: () => void;
 const Saver = () => {
 	const [outboxMessageId, onDraftCreated] = useState<string>();
 	const hook = useSaveDraft({
 		partitionKey: "tenant-1",
 		outboxMessageId,
 		onDraftCreated,
+		onDraftSaved: () => undefined,
 	});
-	save = hook.saveDraft;
-	stopAutoSave = hook.stopAutoSave;
+	save = (data) => hook.saveDraft(hook.openDraft, data);
+	close = () => hook.closeDraft(hook.openDraft);
 	return null;
 };
 
@@ -218,6 +220,29 @@ it("keeps what is typed while the draft is created under that draft until it is 
 	);
 });
 
+it("leaves the text of the next message alone when the one before is created", async () => {
+	http = mockFetch((call) => ({ outboxMessageId: "draft-1", ...call.body }));
+	harness = createDomHarness();
+	const address = window.location.href;
+	const writeAt = (path: string, subject: string) => {
+		window.history.replaceState(null, "", path);
+		harness.renderApp(createElement(Saver, { key: path }));
+		save(draft(subject));
+	};
+	writeAt("/first", "First");
+	await harness.wait(AUTOSAVE_MS / 2);
+	writeAt("/second", "Second");
+	await harness.waitFor(() => writes().length === 1, "the first is created");
+	await harness.wait(50);
+
+	const kept = takeUnsavedEdits("tenant-1", undefined);
+	window.history.replaceState(null, "", address);
+	assert.equal(writes()[0]?.body?.subject, "First");
+	assert.equal(kept?.subject, "Second");
+	assert.equal(hasUnsavedEdits("draft-1"), false);
+	await harness.wait(AUTOSAVE_MS);
+});
+
 it("keeps no copy of a message that was sent", async () => {
 	http = mockFetch((call) => ({ outboxMessageId: "draft-1", ...call.body }));
 	harness = createDomHarness();
@@ -225,7 +250,7 @@ it("keeps no copy of a message that was sent", async () => {
 
 	save(draft("Lunch"));
 	await harness.wait(AUTOSAVE_MS);
-	stopAutoSave("draft-1");
+	close();
 	// The composer asks again when the send settles.
 	save(draft("Lunch"));
 

@@ -1,10 +1,10 @@
 /**
  * MailViewChrome — the shared list-pane chrome for the inbox and flagged views.
  *
- * Wraps `MailListHeader` and slots the `FilterSheet` expando
- * directly into its body, exactly as the kit story does. The caller supplies the
- * filter preset (`inboxFilterConfig` / `flaggedFilterConfig`) and owns the
- * category / attribute / source selection state. The same filter config feeds
+ * Wraps `MailListHeader` and slots the `FilterSheet` expando directly into its
+ * body. The caller supplies the filter preset (`inboxFilterConfig` /
+ * `flaggedFilterConfig`) and owns the category / attribute / source selection
+ * state. The same filter config feeds
  * the phone search takeover (via `MailListHeader`), so filters carry across.
  *
  * An active search takes the sheet's place above the list. Its state survives and
@@ -20,6 +20,7 @@ import {
 	type SearchResult,
 } from "@remit/ui";
 import type { ReactNode } from "react";
+import type { ShownSearch } from "../../hooks/useShownSearch";
 import { useMailContext } from "../../lib/mail-context";
 import type { SpamOffer } from "../../lib/spam-offer";
 import { MailListHeader } from "./MailListHeader";
@@ -36,15 +37,13 @@ interface MailViewChromeProps {
 	onClearFilters: () => void;
 	/** The list body (sections / virtualized rows) rendered inside the expando. */
 	children: ReactNode;
-	/** Pinned below the scrollable list (e.g. the keyboard hint bar). */
-	footer?: ReactNode;
+	/** The search the results answer; see `MailListHeader`. */
+	shownSearch: ShownSearch;
 	/** Literal/instant results — the "Top matches" section. */
 	searchResults?: SearchResult[];
 	searchLoading?: boolean;
 	searchFailure?: SearchFailure;
 	onSelectSearchResult?: (result: SearchResult) => void;
-	/** Section heading; see `MailListHeader`. */
-	searchResultsLabel?: string;
 	/**
 	 * The body renders the committed search as a selectable list itself; see
 	 * `MailListHeader`. The mailbox route sets this so a committed search yields
@@ -70,12 +69,11 @@ export function MailViewChrome({
 	onToggleFilter,
 	onClearFilters,
 	children,
-	footer,
+	shownSearch,
 	searchResults,
 	searchLoading,
 	searchFailure,
 	onSelectSearchResult,
-	searchResultsLabel,
 	searchResultsInBody,
 	refreshControl,
 	loadMore,
@@ -99,13 +97,12 @@ export function MailViewChrome({
 			<MailListHeader
 				title={title}
 				unreadCount={unreadCount}
-				footer={footer}
 				searchFilter={filterConfig}
+				shownSearch={shownSearch}
 				searchResults={searchResults}
 				searchLoading={searchLoading}
 				searchFailure={searchFailure}
 				onSelectSearchResult={onSelectSearchResult}
-				searchResultsLabel={searchResultsLabel}
 				searchResultsInBody={searchResultsInBody}
 				refreshControl={refreshControl}
 				loadMore={loadMore}

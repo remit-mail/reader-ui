@@ -52,21 +52,3 @@ export const LongName: Story = {
 		className: "max-w-40",
 	},
 };
-
-/** The removable variant — the manual "just these" unlabel action. */
-export const Removable: Story = {
-	args: {
-		label: { labelId: "lbl-receipts", name: "Receipts", color: "Blue" },
-		onRemove: () => undefined,
-	},
-};
-
-/** Removable, on the dark theme. */
-export const RemovableDark: Story = {
-	name: "Removable (dark)",
-	parameters: { theme: "dark" },
-	args: {
-		label: { labelId: "lbl-receipts", name: "Receipts", color: "Blue" },
-		onRemove: () => undefined,
-	},
-};

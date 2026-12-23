@@ -233,7 +233,43 @@ export const Phone: Story = {
 	},
 };
 
+const saveRuleFromArchive = async () => {
+	await longPress(await page().findByText("Conference talk outline"));
+	await userEvent.click(
+		await page().findByRole("button", { name: "Organize selected messages" }),
+	);
+	await userEvent.click(
+		await page().findByText(matchDoorLabel("properties", 1)),
+	);
+	await cont();
+	await page().findByRole("heading", { name: "Properties" });
+	await cont();
+	await userEvent.click(
+		await page().findByRole("treeitem", { name: /Receipts/ }),
+	);
+	await cont();
+	await userEvent.click(await page().findByText("Keep doing this"));
+	await cont();
+	await page().findByRole("heading", { name: "Name" });
+	await cont();
+	// The matches have to be in: a press before that is held back with a reason.
+	await page().findByText("Signed lease attached");
+	await userEvent.click(page().getByRole("button", { name: "Save rule" }));
+};
+
 const RULE_JOB = "job-rule";
+
+const ruleJobDone = http.get(`*/organize/${RULE_JOB}`, () =>
+	HttpResponse.json({
+		organizeJobId: RULE_JOB,
+		state: "Complete",
+		matchedCount: 5,
+		appliedCount: 5,
+		failedCount: 0,
+		remainingCount: 0,
+		nextPosition: "",
+	}),
+);
 
 /**
  * A rule made from mail in Archive. Its own pass covers the inbox, and the ticked
@@ -248,54 +284,115 @@ export const RuleSavedMoveBrokeOffOnThePhone: Story = {
 			http.post("*/api/accounts/:accountId/filters", () =>
 				HttpResponse.json({ filterId: "filter", organizeJobId: RULE_JOB }),
 			),
-			http.get(`*/organize/${RULE_JOB}`, () =>
-				HttpResponse.json({
-					organizeJobId: RULE_JOB,
-					state: "Complete",
-					matchedCount: 5,
-					appliedCount: 5,
-					failedCount: 0,
-					remainingCount: 0,
-					nextPosition: "",
-				}),
-			),
+			ruleJobDone,
 			http.post("*/api/messages/move", () => {
 				moves += 1;
 				if (moves > 1) return;
 				return HttpResponse.json(
 					{ message: "The mail server is busy." },
-					{ status: 500 },
+					{ status: 409 },
 				);
 			}),
 			...mailHandlers(mailWorld(fullNav()), { remembersMoves: true }),
 		]);
 	},
 	play: async () => {
-		await longPress(await page().findByText("Conference talk outline"));
-		await userEvent.click(
-			await page().findByRole("button", { name: "Organize selected messages" }),
-		);
-		await userEvent.click(
-			await page().findByText(matchDoorLabel("properties", 1)),
-		);
-		await cont();
-		await page().findByRole("heading", { name: "Properties" });
-		await cont();
-		await userEvent.click(
-			await page().findByRole("treeitem", { name: /Receipts/ }),
-		);
-		await cont();
-		await userEvent.click(await page().findByText("Keep doing this"));
-		await cont();
-		await page().findByRole("heading", { name: "Name" });
-		await cont();
-		// The matches have to be in: a press before that is held back with a reason.
-		await page().findByText("Signed lease attached");
-		await userEvent.click(page().getByRole("button", { name: "Save rule" }));
+		await saveRuleFromArchive();
 		await expect(
 			await page().findByText("Rule saved — some mail stayed put"),
 		).toBeVisible();
 		await expect(page().getByText(/^5 of 6 organized/)).toBeVisible();
 		await expect(page().queryByText(/Nothing has changed/)).toBeNull();
+	},
+};
+
+/** Two answers get lost on their way back. The rule is saved, once. */
+export const RuleAnswerLostOnThePhone: Story = {
+	args: { url: `/mail/${mailboxIdFor(PERSONAL, "Archive")}` },
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	beforeEach: () => {
+		const saved: object[] = [];
+		applyRequestHandlers([
+			http.post("*/api/accounts/:accountId/filters", async ({ request }) => {
+				if (saved.length > 0) throw new Error("the rule was saved twice");
+				saved.push({
+					...((await request.json()) as object),
+					filterId: "filter",
+					state: "Active",
+				});
+				return HttpResponse.error();
+			}),
+			http.get("*/api/accounts/:accountId/filters", () =>
+				HttpResponse.json({ items: saved }),
+			),
+			http.post("*/api/accounts/:accountId/organize", () =>
+				HttpResponse.json({ organizeJobId: RULE_JOB, state: "Pending" }),
+			),
+			ruleJobDone,
+			...mailHandlers(mailWorld(fullNav()), { remembersMoves: true }),
+		]);
+	},
+	play: async () => {
+		await saveRuleFromArchive();
+		await expect(
+			await page().findByText("Remit isn't sure the rule is saved"),
+		).toBeVisible();
+		await expect(page().queryByText(/Nothing has changed/)).toBeNull();
+		const again = page().getByRole("button", { name: "Try again" });
+		for (const button of [
+			again,
+			page().getByRole("button", { name: "Close" }),
+			page().getByRole("button", { name: "Exit" }),
+		])
+			await expect(
+				button.getBoundingClientRect().height,
+			).toBeGreaterThanOrEqual(44);
+	},
+};
+
+export const RuleTriedAgainOnThePhone: Story = {
+	...RuleAnswerLostOnThePhone,
+	tags: ["!dev"],
+	play: async (context) => {
+		await RuleAnswerLostOnThePhone.play?.(context);
+		await userEvent.click(page().getByRole("button", { name: "Try again" }));
+		await waitFor(() =>
+			expect(page().queryByRole("button", { name: "Exit" })).toBeNull(),
+		);
+	},
+};
+
+/** The mail is in Trash, and the answer that says so got lost. */
+export const DeleteAnswerLostOnThePhone: Story = {
+	args: { url: "/mail/inbox" },
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	beforeEach: () => {
+		let deletes = 0;
+		applyRequestHandlers([
+			http.post("*/api/messages/delete", async ({ request }) => {
+				deletes += 1;
+				// The one sent from here goes on to the mail world, which moves the mail.
+				if (deletes > 1) return;
+				await fetch(request.clone());
+				return HttpResponse.error();
+			}),
+			...mailHandlers(mailWorld(fullNav()), { remembersMoves: true }),
+		]);
+	},
+	play: async () => {
+		await longPress(await page().findByText("Q3 planning"));
+		await userEvent.click(
+			await page().findByRole("button", {
+				name: "Move selected messages to Trash",
+			}),
+		);
+		await page().findByRole("heading", { name: "Apply to" });
+		await userEvent.click(page().getByRole("button", { name: "Delete" }));
+		await expect(
+			await page().findByText("Remit isn't sure this worked"),
+		).toBeVisible();
+		await expect(
+			page().queryByText(/Nothing has changed|Couldn't|may not have been/),
+		).toBeNull();
 	},
 };

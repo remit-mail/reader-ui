@@ -25,8 +25,6 @@ export const newEventSearchSchema = calendarSearchSchema.extend({
 	end: bound,
 });
 
-export type NewEventSearch = z.infer<typeof newEventSearchSchema>;
-
 const isCivil = (value: string): boolean => civilDate.safeParse(value).success;
 
 /** The 09:00 to 10:00 a sidebar opens on when the address names no range it can read. */

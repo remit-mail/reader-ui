@@ -13,7 +13,6 @@ export interface RecurrenceScopePromptProps {
 	onCancel: () => void;
 	/** The scopes offered. An answer to an invitation takes this occurrence or all of them. */
 	scopes?: readonly RecurrenceScope[];
-	touch?: boolean;
 	className?: string;
 }
 
@@ -44,7 +43,6 @@ export function RecurrenceScopePrompt({
 	onChoose,
 	onCancel,
 	scopes,
-	touch,
 	className,
 }: RecurrenceScopePromptProps) {
 	return (
@@ -71,10 +69,7 @@ export function RecurrenceScopePrompt({
 							key={choice.scope}
 							type="button"
 							onClick={() => onChoose(choice.scope)}
-							className={cn(
-								"flex flex-col rounded-md border border-border bg-card px-3 py-2 text-left outline-none transition-colors hover:border-input hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
-								touch && "min-h-11 justify-center",
-							)}
+							className="flex flex-col rounded-md border border-border bg-card px-3 py-2 text-left outline-none transition-colors hover:border-input hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 						>
 							<span className="text-dense font-medium text-foreground">
 								{choice.label}
@@ -86,9 +81,9 @@ export function RecurrenceScopePrompt({
 
 			<Button
 				variant="ghost"
-				size={touch ? "default" : "sm"}
+				size="sm"
 				onClick={onCancel}
-				className={cn("self-start", touch && "min-h-11")}
+				className="self-start"
 			>
 				Cancel
 			</Button>
