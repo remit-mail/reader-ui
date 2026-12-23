@@ -9,8 +9,8 @@ import { useRef, useState } from "react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 const KNOWN: AddressEntry[] = [
-	{ email: "ada@northwind.example", displayName: "Ada Lovelace" },
-	{ email: "grace@northwind.example", displayName: "Grace Hopper" },
+	{ email: "ada@northwind.example", displayName: "Ada Fennimore" },
+	{ email: "grace@northwind.example", displayName: "Grace Tollmere" },
 	{ email: "ops@northwind.example" },
 ];
 
@@ -67,10 +67,10 @@ export const SuggestionsOffered: Story = {
 		const input = within(canvasElement).getByLabelText("To:");
 		await userEvent.type(input, "ada");
 		const list = await screen.findByRole("listbox");
-		await expect(within(list).getByText("Ada Lovelace")).toBeVisible();
-		await userEvent.click(within(list).getByText("Ada Lovelace"));
+		await expect(within(list).getByText("Ada Fennimore")).toBeVisible();
+		await userEvent.click(within(list).getByText("Ada Fennimore"));
 		await expect(
-			within(canvasElement).getByText("Ada Lovelace"),
+			within(canvasElement).getByText("Ada Fennimore"),
 		).toBeInTheDocument();
 	},
 };
@@ -303,7 +303,7 @@ export const BackspaceRemovesTheLastChip: Story = {
 	render: () => (
 		<Harness
 			initial={[
-				{ email: "ada@northwind.example", displayName: "Ada Lovelace" },
+				{ email: "ada@northwind.example", displayName: "Ada Fennimore" },
 				{ email: "ops@northwind.example" },
 			]}
 		/>
@@ -318,6 +318,6 @@ export const BackspaceRemovesTheLastChip: Story = {
 				canvas.queryByText("ops@northwind.example"),
 			).not.toBeInTheDocument(),
 		);
-		await expect(canvas.getByText("Ada Lovelace")).toBeVisible();
+		await expect(canvas.getByText("Ada Fennimore")).toBeVisible();
 	},
 };

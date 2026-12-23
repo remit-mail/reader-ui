@@ -1,6 +1,8 @@
 import { Button, ConfirmPrompt, FailureAlert } from "@remit/ui";
 import { type FC, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useErrorBanners } from "../components/ui/error-banner-context";
+import { formatErrorDetail } from "../components/ui/error-banners";
 import type { OfflineChoice } from "./offline-choice";
 import type { OfflineRuntime } from "./offline-runtime";
 import { isAppPath } from "./pwa-protocol";
@@ -14,7 +16,23 @@ export const OfflineProvider = ({
 	gate: FC<{ children: ReactNode }>;
 	children: ReactNode;
 }) => {
+	const { pushError, clearAll } = useErrorBanners();
+	const { t } = useTranslation("common", { useSuspense: false });
 	const [startupFailed, setStartupFailed] = useState(false);
+	useEffect(() => {
+		if (startupFailed) return;
+		return runtime.attachReporter((error) =>
+			pushError({
+				title: t("offlineStorage.failed", "Downloads could not be updated"),
+				detail: formatErrorDetail(error),
+				error,
+			}),
+		);
+	}, [runtime, startupFailed, pushError, t]);
+	useEffect(() => {
+		// The failure replaces the app, and the banner would cover it.
+		if (startupFailed) clearAll();
+	}, [startupFailed, clearAll]);
 	useEffect(() => {
 		void runtime.start().catch(() => setStartupFailed(true));
 	}, [runtime]);

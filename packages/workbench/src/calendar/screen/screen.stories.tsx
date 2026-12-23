@@ -341,7 +341,7 @@ export const GuestsStillLoading: Story = {
 		const card = within(await openNewEvent());
 		const input = card.getByRole("combobox", { name: "Guests" });
 		await userEvent.type(input, "ada");
-		await page().findByRole("option", { name: /Ada Lovelace/ });
+		await page().findByRole("option", { name: /Ada Fennimore/ });
 
 		contacts.hold();
 		await userEvent.type(input, "grace", {
@@ -360,10 +360,10 @@ export const GuestsStillLoading: Story = {
 		contacts.answer();
 		// A click, because the list may open on its first option for the early arrow.
 		await userEvent.click(
-			await page().findByRole("option", { name: /Grace Hopper/ }),
+			await page().findByRole("option", { name: /Grace Tollmere/ }),
 		);
 		await expect(card.getByRole("list", { name: "Guests" })).toHaveTextContent(
-			/^Grace Hopper$/,
+			/^Grace Tollmere$/,
 		);
 	},
 };
