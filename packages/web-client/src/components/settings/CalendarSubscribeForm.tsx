@@ -59,20 +59,13 @@ function failureText(t: TFunction, error: unknown): string {
 			"subscribeCalendar.failedRead",
 			"Remit couldn't read a calendar at this address. Copy it again and check that it is the secret one: Google's public address only works for a calendar that everyone can see. If it still fails, try again later.",
 		);
-	if (code === "subscription_too_large") {
-		const tooLarge = t(
+	// Every host sets its own limit, so the server says what it is.
+	if (code === "subscription_too_large")
+		return t(
 			"subscribeCalendar.failedTooLarge",
-			"This calendar is too large for Remit. Add a smaller one: in Google you can make a new calendar, copy only the events you need to it, and add that one.",
+			"This calendar is too large for Remit: a calendar can be at most {{limit}} MB. Add a smaller one: in Google you can make a new calendar, copy only the events you need to it, and add that one.",
+			{ limit: formatNumber(Number(details?.maxMegabytes)) },
 		);
-		// Every host sets its own limit, so the server says what it is.
-		const limit = Number(details?.maxMegabytes);
-		if (!(limit > 0)) return tooLarge;
-		return `${tooLarge} ${t(
-			"subscribeCalendar.largest",
-			"A calendar can be at most {{limit}} MB.",
-			{ limit: formatNumber(limit) },
-		)}`;
-	}
 	return t(
 		"subscribeCalendar.failedOther",
 		"Remit couldn't do this right now. Check your connection and try again.",

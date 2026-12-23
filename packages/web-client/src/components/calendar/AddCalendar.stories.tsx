@@ -164,9 +164,8 @@ export const TooLarge: Story = {
 	play: async () => {
 		const alert = await (await subscribe()).findByRole("alert");
 		await expect(alert).toHaveTextContent(
-			"This calendar is too large for Remit.",
+			"This calendar is too large for Remit: a calendar can be at most 2.5 MB.",
 		);
-		await expect(alert).toHaveTextContent("at most 2.5 MB.");
 		await expectInView(alert);
 	},
 };

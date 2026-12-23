@@ -43,8 +43,7 @@
     "failed": "De agenda is niet toegevoegd.",
     "failedAddress": "Dit is niet het webadres van een agenda. Kopieer het hele adres opnieuw. Het begint met https:// en dat van Google eindigt op .ics.",
     "failedRead": "Remit kon op dit adres geen agenda lezen. Kopieer het opnieuw en controleer of het het geheime adres is: het openbare adres van Google werkt alleen voor een agenda die iedereen mag zien. Lukt het nog niet, probeer het dan later opnieuw.",
-    "failedTooLarge": "Deze agenda is te groot voor Remit. Voeg een kleinere toe: in Google kun je een nieuwe agenda maken, alleen de afspraken die je nodig hebt ernaartoe kopiëren en die agenda toevoegen.",
-    "largest": "Een agenda mag hoogstens {{limit}} MB groot zijn.",
+    "failedTooLarge": "Deze agenda is te groot voor Remit: een agenda mag hoogstens {{limit}} MB groot zijn. Voeg een kleinere toe: in Google kun je een nieuwe agenda maken, alleen de afspraken die je nodig hebt ernaartoe kopiëren en die agenda toevoegen.",
     "failedOther": "Dat lukte Remit nu niet. Controleer je verbinding en probeer het opnieuw."
   }
 }
