@@ -362,35 +362,3 @@ export function CalendarInvitationsNotSent({
 		/>
 	);
 }
-
-export interface CalendarCancellationsSentProps {
-	/** The guests a deleted event's cancellation is going to. */
-	guests: readonly string[];
-	onDismiss: () => void;
-}
-
-/** The event is deleted; these guests are being told. */
-export function CalendarCancellationsSent({
-	guests,
-	onDismiss,
-}: CalendarCancellationsSentProps) {
-	if (guests.length === 0) return null;
-	return (
-		<div
-			role="status"
-			className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted px-3 py-2 text-dense"
-		>
-			<p className="text-foreground">
-				Deleted. A cancellation is going to {guests.join(", ")}.
-			</p>
-			<button
-				type="button"
-				aria-label="Dismiss"
-				onClick={onDismiss}
-				className="ml-auto rounded-full p-1 text-muted-foreground hover:bg-card focus-visible:ring-2 focus-visible:ring-ring"
-			>
-				<X className="size-4" />
-			</button>
-		</div>
-	);
-}

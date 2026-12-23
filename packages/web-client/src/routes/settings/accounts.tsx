@@ -234,7 +234,6 @@ function AccountsSettings() {
 		null,
 	);
 	/** Success message shown after a successful OAuth callback */
-	const [successMessage, setSuccessMessage] = useState<string | null>(null);
 	/** Error message shown when the OAuth flow returned an error */
 	const [oauthErrorMessage, setOauthErrorMessage] = useState<string | null>(
 		null,
@@ -422,27 +421,6 @@ function AccountsSettings() {
 			description="Every account keeps syncing — muted ones just stay out of unified views."
 			help={accountsHelp}
 		>
-			{successMessage && (
-				<Alert
-					data-testid="oauth-success-banner"
-					role="status"
-					className="*:[svg]:text-success"
-				>
-					<CircleCheck aria-hidden="true" />
-					<AlertDescription>{successMessage}</AlertDescription>
-					<AlertAction>
-						<Button
-							size="icon-sm"
-							variant="ghost"
-							aria-label="Dismiss"
-							onClick={() => setSuccessMessage(null)}
-						>
-							<X />
-						</Button>
-					</AlertAction>
-				</Alert>
-			)}
-
 			{oauthErrorMessage && (
 				<FailureAlert
 					data-testid="oauth-error-banner"
@@ -584,9 +562,6 @@ function AccountsSettings() {
 						skipWelcome
 						microsoftReturn={microsoftReturn}
 						onComplete={() => {
-							if (microsoftReturn?.kind === "connected") {
-								setSuccessMessage("Account connected successfully.");
-							}
 							setShowAddWizard(false);
 							setMicrosoftReturn(undefined);
 							queryClient.invalidateQueries({

@@ -1,8 +1,7 @@
-import {
-	PAGE_BANNER_SEVERITIES,
-	type PageBannerAction,
-	type PageBannerEntry,
-	type PageBannerSeverity,
+import type {
+	PageBannerAction,
+	PageBannerEntry,
+	PageBannerSeverity,
 } from "@remit/ui";
 import { codedApiErrorBody } from "../../lib/api";
 export interface PushErrorInput {
@@ -13,13 +12,9 @@ export interface PushErrorInput {
 	reportDetail?: string;
 	action?: PageBannerAction;
 	onRetry?: () => void;
-	/** The person closed the banner. Not called when code takes it down. */
-	onDismiss?: () => void;
 	/** The error whose detail and stack belong to this banner. */
 	error?: unknown;
 }
-
-const MAX_BANNERS = 5;
 
 /**
  * Build the banner input for a mutation failure: the error's own message when
@@ -85,6 +80,7 @@ const sameInput = (
 	entry.title === input.title &&
 	entry.detail === input.detail;
 
+/** The same banner twice is one banner. */
 export const appendBanner = (
 	current: PageBannerEntry[],
 	entry: PageBannerEntry,
@@ -97,13 +93,7 @@ export const appendBanner = (
 				entry.severity,
 			),
 	);
-	const next = [...filtered, entry];
-	if (next.length <= MAX_BANNERS) return next;
-	const lowest = [...PAGE_BANNER_SEVERITIES]
-		.reverse()
-		.find((severity) => next.some((entry) => entry.severity === severity));
-	const dropped = next.find((entry) => entry.severity === lowest);
-	return next.filter((entry) => entry !== dropped);
+	return [...filtered, entry];
 };
 
 export const dismissBanner = (
@@ -122,6 +112,5 @@ export const buildEntry = (
 	detail: input.detail,
 	action: input.action,
 	onRetry: input.onRetry,
-	onDismiss: input.onDismiss,
 	reportHref,
 });

@@ -1031,7 +1031,6 @@ function MailboxList({
 						key={mailboxId}
 						messageCount={trashMessageCount}
 						isEmptying={emptyTrash.isEmptying}
-						deletedCount={emptyTrash.deletedCount}
 						refusalReason={emptyTrash.refusal?.reason}
 						trashFolderLabel={mailboxName ?? undefined}
 						staleFolderLabel={

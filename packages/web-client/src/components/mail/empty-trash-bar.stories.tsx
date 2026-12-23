@@ -96,18 +96,6 @@ export const Emptying: Story = {
 };
 
 /**
- * What the run reported, straight from the service. A second press re-marks
- * the same rows and honestly reports the same N — never 0 over an expunge.
- */
-export const Emptied: Story = {
-	render: () => (
-		<Frame>
-			<EmptyTrashBar {...base} deletedCount={128} />
-		</Frame>
-	),
-};
-
-/**
  * reader matched the folder by name and nobody confirmed it. The words are
  * `deleteConfirmationCopy`'s, so the dialog and this strip say the same thing.
  */

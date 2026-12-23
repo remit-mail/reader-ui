@@ -3,7 +3,6 @@ import { messageBulkOperationsMoveMessages } from "@remit/api-http-client/sdk.ge
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { useBulkRun } from "../components/mail/BulkRunProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import {
@@ -24,9 +23,8 @@ import {
 	type ThreadMutationContext,
 	threadListCacheKeys,
 } from "../lib/thread-list-cache";
-import { useMovedTitle } from "./useMovedTitle";
 
-/** A message and the folder it is in, which is where an undo puts it back. */
+/** A message and the folder it is in. */
 export type MessagePlacement = Pick<BulkActionTarget, "id" | "mailboxId">;
 
 interface Move {
@@ -67,8 +65,6 @@ export const useMoveMessages = ({
 }: UseMoveMessagesOptions) => {
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
-	const { startMailAction, offerUndo } = useBulkRun();
-	const movedTitle = useMovedTitle();
 
 	const { mutateAsync, isPending, isError } = useMutation({
 		mutationFn: async ({
@@ -213,47 +209,19 @@ export const useMoveMessages = ({
 			expectedMailboxId?: string,
 		) => {
 			if (messages.length === 0) return;
-			const mailAction = startMailAction();
-			const moved: MessagePlacement[] = [];
 			await runChunkedMutation(
 				messages.map((message) => message.id),
 				async (ids) => {
-					const chunk = messages.filter((message) => ids.includes(message.id));
-					const { failureCount } = await mutateAsync({
-						messages: chunk,
+					await mutateAsync({
+						messages: messages.filter((message) => ids.includes(message.id)),
 						destinationMailboxId,
 						expectedMailboxId,
 					});
-					// It counts the refused ones without naming them.
-					if (failureCount > 0) return;
-					moved.push(...chunk);
 				},
 			);
 			void invalidateSidebar(queryClient);
-			offerUndo(
-				movedTitle(destinationMailboxId),
-				{
-					kind: "move",
-					targets: moved
-						.filter((message) => message.mailboxId !== destinationMailboxId)
-						.map((message) => ({
-							id: message.id,
-							originalMailboxId: message.mailboxId,
-							mailboxId: destinationMailboxId,
-						})),
-				},
-				mailboxId,
-				mailAction,
-			);
 		},
-		[
-			mutateAsync,
-			queryClient,
-			startMailAction,
-			offerUndo,
-			movedTitle,
-			mailboxId,
-		],
+		[mutateAsync, queryClient],
 	);
 
 	return { moveMessages, isPending, isError };

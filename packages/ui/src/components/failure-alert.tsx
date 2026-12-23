@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { CircleAlert, Info, TriangleAlert, X } from "../icons.js";
+import { CircleAlert, TriangleAlert, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { formatErrorMessage } from "../lib/error-message.js";
 import { ButtonLink } from "./button-link.js";
@@ -27,7 +27,7 @@ export interface FailureAlertProps
 	children?: ReactNode;
 }
 
-export type AlertSeverity = "error" | "warning" | "info";
+export type AlertSeverity = "error" | "warning";
 
 const SEVERITIES = {
 	error: { icon: CircleAlert, variant: "destructive", dismiss: "Dismiss" },
@@ -37,12 +37,6 @@ const SEVERITIES = {
 		role: "status",
 		className: "*:[svg]:text-warning",
 		dismiss: "Dismiss warning",
-	},
-	info: {
-		icon: Info,
-		variant: "default",
-		role: "status",
-		dismiss: "Dismiss information",
 	},
 } as const;
 

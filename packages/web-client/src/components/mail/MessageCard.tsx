@@ -209,7 +209,6 @@ const ExpandedCard = ({
 	onMore?: () => void;
 }) => {
 	const checkAgain = useCheckAgain();
-	const junkMailboxIds = useJunkMailboxIds();
 	const date = formatDatePreset(threadMessage.sentDate, "long");
 	const isUnread = !threadMessage.isRead;
 	const isTrusted =
@@ -305,12 +304,7 @@ const ExpandedCard = ({
 							checkAgain
 								? () =>
 										checkAgain.checkAgain(
-											[
-												checkAgainRequestOfThread(
-													threadMessage,
-													junkMailboxIds,
-												),
-											],
+											[checkAgainRequestOfThread(threadMessage)],
 											{ panel: false },
 										)
 								: undefined

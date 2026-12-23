@@ -11,21 +11,8 @@ export interface CheckAgainFailure {
 	retryable: boolean;
 }
 
-export interface CheckAgainSummary {
-	nowSpam: number;
-	nowSuspected: number;
-	noLongerSuspected: number;
-	moved: number;
-}
-
 export type CheckAgainPanelProps =
 	| { state: "Running"; checked: number; total: number; onStop: () => void }
-	| {
-			state: "Done";
-			total: number;
-			summary: CheckAgainSummary;
-			onDone: () => void;
-	  }
 	| {
 			state: "PartialFailure";
 			checked: number;
@@ -35,24 +22,6 @@ export type CheckAgainPanelProps =
 			onRetry: () => void;
 			onClose: () => void;
 	  };
-
-export function checkAgainSummarySentence(summary: CheckAgainSummary): string {
-	const parts = [
-		summary.nowSpam > 0 && `${summary.nowSpam} now reach Spam`,
-		summary.nowSuspected > 0 &&
-			`${summary.nowSuspected} ${summary.nowSuspected === 1 ? "is" : "are"} now suspected`,
-		summary.noLongerSuspected > 0 &&
-			`${summary.noLongerSuspected} ${summary.noLongerSuspected === 1 ? "is" : "are"} no longer suspected`,
-	].filter((part): part is string => typeof part === "string");
-	const changed =
-		summary.nowSpam + summary.nowSuspected + summary.noLongerSuspected;
-	const moved =
-		summary.moved > 0
-			? `${summary.moved} ${summary.moved === 1 ? "message moved" : "messages moved"}.`
-			: "Nothing moved.";
-	if (changed === 0) return `No verdicts changed. ${moved}`;
-	return `${changed} changed: ${parts.join(", ")}. ${moved}`;
-}
 
 const onEscape =
 	(action: () => void) => (event: KeyboardEvent<HTMLElement>) => {
@@ -80,7 +49,7 @@ function PanelFrame({
 }
 
 /**
- * Progress and outcome of Check again over a selection or one message. Remit
+ * Progress of Check again, and what it left unchecked, over a selection or one message. Remit
  * sends ten at a time; the run lives in memory and ends with the page.
  */
 export function CheckAgainPanel(props: CheckAgainPanelProps) {
@@ -112,30 +81,6 @@ export function CheckAgainPanel(props: CheckAgainPanelProps) {
 				</p>
 				<Button ref={focusRef} variant="secondary" onClick={props.onStop}>
 					Stop
-				</Button>
-			</PanelFrame>
-		);
-	}
-
-	if (props.state === "Done") {
-		return (
-			<PanelFrame onKeyDown={onEscape(props.onDone)}>
-				<p
-					aria-live="polite"
-					className="font-semibold text-foreground tabular-nums"
-				>
-					{`Checked ${props.total} of ${props.total}`}
-				</p>
-				<Progress
-					value={props.total}
-					max={props.total}
-					aria-label="Messages checked"
-				/>
-				<p className="text-muted-foreground">
-					{checkAgainSummarySentence(props.summary)}
-				</p>
-				<Button ref={focusRef} onClick={props.onDone}>
-					Done
 				</Button>
 			</PanelFrame>
 		);

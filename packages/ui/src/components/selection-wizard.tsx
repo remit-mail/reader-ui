@@ -851,13 +851,7 @@ const runIcon = (tone: RunCopy["tone"]): ReactNode => {
 	}
 	if (tone === "warning")
 		return <TriangleAlert className="size-10 text-warning" />;
-	if (tone === "danger")
-		return <TriangleAlert className="size-10 text-destructive" />;
-	return (
-		<span className="flex size-12 items-center justify-center rounded-full tint [--c:var(--fabric-primary)]">
-			<Check className="size-6" />
-		</span>
-	);
+	return <TriangleAlert className="size-10 text-destructive" />;
 };
 
 export function RunStepBody(props: RunStepProps) {

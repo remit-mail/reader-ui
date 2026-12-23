@@ -3,10 +3,6 @@ import { messageBulkOperationsDeleteMessages } from "@remit/api-http-client/sdk.
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
-import {
-	type MovedMessage,
-	useBulkRun,
-} from "../components/mail/BulkRunProvider";
 import { useDeleteConfirm } from "../components/mail/DeleteConfirmProvider";
 import { useRoleAppointmentPrompt } from "../components/mail/RoleAppointmentPromptProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
@@ -78,7 +74,6 @@ export const useDeleteMessages = ({
 }: UseDeleteMessagesOptions) => {
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
-	const { startMailAction, offerUndo } = useBulkRun();
 	const { requestAppointment } = useRoleAppointmentPrompt();
 	const { confirmDelete } = useDeleteConfirm();
 
@@ -234,40 +229,18 @@ export const useDeleteMessages = ({
 
 	const runSelection = useCallback(
 		async (targets: BulkActionTarget[]): Promise<void> => {
-			const mailAction = startMailAction();
-			const trashByAccount = readTrashByAccount(queryClient);
 			const byId = new Map(targets.map((target) => [target.id, target]));
-			const originals: MovedMessage[] = [];
 			await runChunkedMutation(targets, async (ids) => {
 				const chunk = ids.map((id) => {
 					const target = byId.get(id);
 					if (!target) throw new Error("Missing original delete target");
 					return target;
 				});
-				const data = await mutateAsync(chunk);
-				if (data.failureCount > 0) return;
-				for (const target of chunk) {
-					const trash = trashByAccount.get(target.accountId)?.mailboxId;
-					// Without the folder the mail went to, an undo could take it out of
-					// one it was moved to later.
-					if (!trash || target.permanent || target.mailboxId === trash)
-						continue;
-					originals.push({
-						id: target.id,
-						originalMailboxId: target.mailboxId,
-						mailboxId: trash,
-					});
-				}
+				await mutateAsync(chunk);
 			});
 			void invalidateSidebar(queryClient);
-			offerUndo(
-				"Moved to Trash",
-				{ kind: "move", targets: originals },
-				mailboxId,
-				mailAction,
-			);
 		},
-		[mutateAsync, queryClient, startMailAction, offerUndo, mailboxId],
+		[mutateAsync, queryClient],
 	);
 
 	useEffect(() => {
@@ -304,7 +277,6 @@ export const useDeleteMessages = ({
 					target.mailboxId !== trashByAccount.get(target.accountId)?.mailboxId,
 			);
 			if (rows.length === 0) {
-				pushError({ severity: "info", title: "Already in Trash" });
 				invalidateThreadListQueries(
 					queryClient,
 					threadListCacheKeys([mailboxId]),
@@ -328,7 +300,7 @@ export const useDeleteMessages = ({
 					send(markErased(rows, readTrashByAccount(queryClient))),
 			});
 		},
-		[send, queryClient, mailboxId, pushError, confirmDelete],
+		[send, queryClient, mailboxId, confirmDelete],
 	);
 
 	return { deleteMessages, isPending };

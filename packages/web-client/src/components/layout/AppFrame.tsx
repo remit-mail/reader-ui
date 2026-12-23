@@ -3,7 +3,6 @@ import {
 	AppSidebar,
 	PhoneBar,
 	type PhoneBarDrawer,
-	type PhoneBarProps,
 	type PrimaryAction,
 	SidebarItem,
 	type Tab,
@@ -17,7 +16,6 @@ import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { useWarningsAttention } from "../../hooks/useWarningsAttention";
 import { NavLink, useAppSwitch } from "../../routing";
 import { InstallApp } from "../install/InstallApp";
-import { useUndoLine } from "../mail/UndoNotice";
 import { NavIconBadge } from "../NavIconBadge";
 
 export interface AppFrameProps {
@@ -110,13 +108,7 @@ function FrameBar({
 	drawer: PhoneBarDrawer | undefined;
 }) {
 	if (!drawer) return <TabBar tabs={tabs} action={action} className="" />;
-	return (
-		<MainPhoneBar label="Main" tabs={tabs} action={action} drawer={drawer} />
-	);
-}
-
-function MainPhoneBar(props: PhoneBarProps) {
-	return <PhoneBar {...props} notice={useUndoLine()} />;
+	return <PhoneBar label="Main" tabs={tabs} action={action} drawer={drawer} />;
 }
 
 function SidebarFooter() {
