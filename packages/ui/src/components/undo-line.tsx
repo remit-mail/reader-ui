@@ -24,12 +24,13 @@ export function UndoLine({
 	onExpire,
 	expiresAt,
 }: UndoLineProps) {
-	const [held, setHeld] = useState(false);
+	const [held, setHeld] = useState<boolean>();
 
 	useEffect(() => {
 		if (held || !onUndo) return;
 		// A finger that let go late still gets its tap on Undo.
-		const timer = setTimeout(onExpire, Math.max(expiresAt - Date.now(), 1_000));
+		const least = held === false ? 1_000 : 0;
+		const timer = setTimeout(onExpire, Math.max(expiresAt - Date.now(), least));
 		return () => clearTimeout(timer);
 	}, [held, onUndo, onExpire, expiresAt]);
 

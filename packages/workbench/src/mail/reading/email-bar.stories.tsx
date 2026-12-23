@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { delay, HttpResponse, http } from "msw";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
@@ -227,6 +228,54 @@ export const SwipesFromTheArchive: Story = {
 	parameters: onItsOwnMail(),
 };
 
+let isErased = false;
+/**
+ * Another mail app erases the email while its drawer is open. The drawer closes and
+ * the bar goes, so the next tap doesn't land on the email that is left.
+ */
+export const GoneWhileItsDrawerIsOpen: Story = {
+	args: { url: at("lanterns-1", "lanterns") },
+	parameters: {
+		msw: {
+			handlers: [
+				http.get("/api/threads/thread-lanterns/messages", async () => {
+					if (!isErased) return;
+					await delay(800);
+					return HttpResponse.json({
+						items: threads.filter(
+							({ messageId }) => messageId === "msg-lanterns-3",
+						),
+					});
+				}),
+				...mailHandlers(world),
+			],
+		},
+	},
+	play: async () => {
+		isErased = false;
+		await press("More");
+		await userEvent.click(
+			await page().findByRole("button", { name: "Apply label" }),
+		);
+		isErased = true;
+		// A new label reads the conversation again.
+		await userEvent.click(
+			await page().findByRole("button", { name: "Garden" }),
+		);
+		await press("Move");
+		await page().findByRole("dialog", { name: /^Move to folder/ });
+		await waitFor(() => expect(page().queryByRole("dialog")).toBeNull(), {
+			timeout: 3000,
+		});
+		await expect(
+			page().queryByRole("navigation", { name: "Email" }),
+		).toBeNull();
+		await expect(
+			page().getByRole("button", { name: "Back to messages" }),
+		).toBeVisible();
+	},
+};
+
 /** Each open email of a conversation has a More of its own. */
 export const MoreForAnotherEmail: Story = {
 	args: { url: at("lanterns-1", "lanterns") },
@@ -288,11 +337,26 @@ export const WhileWriting: Story = {
 	parameters: onItsOwnMail(),
 	play: async () => {
 		await press("Reply");
-		await expect(await page().findByPlaceholderText("Subject")).toHaveValue(
-			"Re: Seed swap on Saturday",
+		await waitFor(() =>
+			expect(page().getByPlaceholderText("Subject")).toHaveValue(
+				"Re: Seed swap on Saturday",
+			),
 		);
 		await expect(
 			page().queryByRole("navigation", { name: "Email" }),
 		).toBeNull();
+	},
+};
+
+/** An open email still folds while a reply is open above it. */
+export const FoldsWhileWriting: Story = {
+	args: { url: `${at("lanterns-1", "lanterns")}/reply` },
+	parameters: onItsOwnMail(),
+	play: async () => {
+		const sender = await page().findByText("lanterns-3@example.org");
+		await userEvent.click(sender);
+		await waitFor(() =>
+			expect(page().queryByText("lanterns-3@example.org")).toBeNull(),
+		);
 	},
 };

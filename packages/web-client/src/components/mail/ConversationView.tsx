@@ -361,21 +361,26 @@ export const ConversationView = ({
 		messages[0]?.subject ||
 		(messages.length > 0 ? "(No subject)" : "");
 
-	// The email the phone's bar acts on: the one the address names, else the
-	// newest. `selectedMessageId` can't say which, because it falls back to the
-	// list's row. While the conversation is on its way, the row stands in when it
-	// is the email the address names, so a first tap works. A reply has its own
-	// bar, and a conversation that failed has nothing to act on.
+	// The email the phone's bar acts on: the one the address names, or the newest
+	// when it names none. An email that is gone has no bar, because another email's
+	// would sit under the same thumb. `selectedMessageId` can't say which it is,
+	// because it falls back to the list's row. While the conversation is on its way,
+	// the row stands in when it is the email the address names, so a first tap
+	// works. A reply has its own bar, and a conversation that failed has nothing to
+	// act on.
 	const named = useOpenThreadPath()?.messageId;
-	const barEmail =
-		reply || isError
-			? undefined
-			: isLoading
-				? named !== undefined && spamRow?.messageId === named
-					? spamRow
-					: undefined
-				: (messages.find(({ messageId }) => messageId === named) ??
-					latestMessage);
+	const emailOnScreen = () => {
+		if (!named) return latestMessage;
+		if (isLoading) return spamRow?.messageId === named ? spamRow : undefined;
+		return messages.find(({ messageId }) => messageId === named);
+	};
+	const barEmail = reply || isError ? undefined : emailOnScreen();
+	// The drawer stays with the email it was opened for, and closes when that is gone.
+	const drawerEmail = messages.find(
+		({ messageId }) => messageId === drawer.about?.messageId,
+	);
+	if (drawer.open && !drawerEmail && !isLoading)
+		setDrawer({ ...drawer, open: false });
 	// One open email that the bar also acts on needs no line saying so.
 	const openMessages = messages.filter(({ threadMessageId }) =>
 		expandedIds.has(threadMessageId),
@@ -399,8 +404,8 @@ export const ConversationView = ({
 					<OpenEmailBar
 						email={barEmail}
 						about={
-							messages.find((message) => message.messageId === drawer.about) ??
-							barEmail
+							drawerEmail ??
+							(drawer.about?.threadId === threadId ? drawer.about : barEmail)
 						}
 						saysWhich={saysWhich}
 						drawer={drawer}
@@ -515,7 +520,7 @@ export const ConversationView = ({
 										setDrawer({
 											open: true,
 											shows: "more",
-											about: message.messageId,
+											about: message,
 										})
 								: undefined
 						}

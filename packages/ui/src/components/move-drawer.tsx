@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Folder, Plus, Search } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import {
@@ -57,7 +57,7 @@ export function MoveDrawer({
 	const [creating, setCreating] = useState(false);
 	const [failure, setFailure] = useState<unknown>();
 	const request = useRef<AbortController>(undefined);
-	useEffect(() => {
+	useLayoutEffect(() => {
 		if (open) return () => request.current?.abort();
 	}, [open]);
 	const wanted = name.trim();
