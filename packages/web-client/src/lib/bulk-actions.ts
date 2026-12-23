@@ -35,6 +35,8 @@
  * supplies predicate paging and its React state.
  */
 
+import { mayHaveHappened } from "./error-classifier";
+
 export const BULK_ACTION_CHUNK_SIZE = 100;
 
 /**
@@ -50,6 +52,11 @@ export type EscalatedAction =
 			 * targets says it per row instead (`BulkActionTarget.permanent`).
 			 */
 			erasedFrom?: string;
+			/**
+			 * The account of plain ids whose delete failed but may have worked. A target
+			 * says it per row instead (`BulkActionTarget.isRetry`).
+			 */
+			retriedIn?: string;
 	  }
 	| {
 			kind: "move";
@@ -113,13 +120,13 @@ export interface BulkActionTarget {
 	 * the row alone if it is not in `mailboxId` any more.
 	 */
 	permanent?: boolean;
-	/** An earlier delete of this row failed, but may have moved it after all. */
+	/** An earlier delete or move of this row failed, but may have moved it after all. */
 	isRetry?: true;
 }
 
 /**
- * A row of a failed delete, to be sent again. It names the folder the row was in,
- * and erases only what the user agreed to erase.
+ * A row of a failed delete or move, to be sent again. It names the folder the row
+ * was in, and erases only what the user agreed to erase.
  */
 export const asRetry = (target: BulkActionTarget): BulkActionTarget => ({
 	...target,
@@ -133,7 +140,8 @@ export const asRetry = (target: BulkActionTarget): BulkActionTarget => ({
  */
 export const deleteBody = (
 	messageIds: string[],
-	row?: Pick<BulkActionTarget, "mailboxId" | "permanent">,
+	row?: Pick<BulkActionTarget, "permanent"> &
+		Partial<Pick<BulkActionTarget, "mailboxId">>,
 ) =>
 	row?.permanent === undefined
 		? { messageIds }
@@ -232,6 +240,8 @@ export interface BulkActionOutcome {
 	/** Set when a batch call threw — an infrastructure failure, not a
 	 *  per-item failure. The run stops at the point it was raised. */
 	error?: unknown;
+	/** The batch that threw may have been applied all the same. */
+	unconfirmed?: boolean;
 }
 
 /**
@@ -277,6 +287,7 @@ export const runChunkedAction = async (
 				refused,
 				cancelled: false,
 				error: attempted.error,
+				unconfirmed: mayHaveHappened(attempted.error),
 			};
 		}
 		refused += attempted.value?.failureCount ?? 0;
@@ -380,6 +391,7 @@ export const runPredicateAction = async (
 					refused,
 					cancelled: false,
 					error: attempted.error,
+					unconfirmed: mayHaveHappened(attempted.error),
 				};
 			}
 			refused += attempted.value?.failureCount ?? 0;
@@ -424,6 +436,8 @@ export interface BulkRunOutcome {
 	refused: number;
 	cancelled: boolean;
 	error?: unknown;
+	/** The batch that threw may have been applied all the same. */
+	unconfirmed?: boolean;
 }
 
 /**

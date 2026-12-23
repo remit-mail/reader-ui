@@ -11,13 +11,14 @@ import {
 	isPlacementRefusal,
 	placementRefusalBanner,
 } from "../components/ui/placement-refusal";
-import { refusedDeleteBanner } from "../lib/bulk-action-copy";
+import { refusedDeleteBanner, unconfirmedTitle } from "../lib/bulk-action-copy";
 import {
 	asRetry,
 	type BulkActionTarget,
 	runChunkedMutation,
 } from "../lib/bulk-actions";
 import { sendDelete } from "../lib/delete-call";
+import { mayHaveHappened } from "../lib/error-classifier";
 import {
 	deleteExpunges,
 	deleteOutcomeFor,
@@ -207,8 +208,9 @@ export const useDeleteMessages = ({
 					return;
 				}
 				pushError({
-					title:
-						left.length > 1
+					title: mayHaveHappened(error)
+						? unconfirmedTitle("delete", left.length)
+						: left.length > 1
 							? `Couldn't delete ${formatNumber(left.length)} messages`
 							: "Couldn't delete this message",
 					detail: formatErrorDetail(error),
@@ -241,6 +243,7 @@ export const useDeleteMessages = ({
 						refused,
 						targets.length,
 						targets.some((target) => target.permanent),
+						targets.some((target) => target.isRetry),
 					),
 				);
 			void invalidateSidebar(queryClient);

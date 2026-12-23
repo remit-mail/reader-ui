@@ -181,7 +181,13 @@ describe("FiltersList", () => {
 	it("reports what the run filed once the job is done", () => {
 		const html = render([filter({})], new Map(), {
 			runFilterId: "f-1",
-			runStatus: { kind: "done", matched: 3, applied: 2, remaining: 0 },
+			runStatus: {
+				kind: "done",
+				matched: 3,
+				applied: 2,
+				remaining: 0,
+				isContinued: false,
+			},
 		});
 		assert.match(html, /Filed 2 of 3 matching messages in the inbox/);
 	});
@@ -189,15 +195,41 @@ describe("FiltersList", () => {
 	it("says so when nothing in the inbox matched", () => {
 		const html = render([filter({})], new Map(), {
 			runFilterId: "f-1",
-			runStatus: { kind: "done", matched: 0, applied: 0, remaining: 0 },
+			runStatus: {
+				kind: "done",
+				matched: 0,
+				applied: 0,
+				remaining: 0,
+				isContinued: false,
+			},
 		});
 		assert.match(html, /Nothing in the inbox matched/);
+	});
+
+	it("doesn't deny an earlier pass that did match", () => {
+		const html = render([filter({})], new Map(), {
+			runFilterId: "f-1",
+			runStatus: {
+				kind: "done",
+				matched: 0,
+				applied: 0,
+				remaining: 0,
+				isContinued: true,
+			},
+		});
+		assert.match(html, /Done\. Nothing more matched/);
 	});
 
 	it("says what is left when the first pass matched nothing", () => {
 		const html = render([filter({})], new Map(), {
 			runFilterId: "f-1",
-			runStatus: { kind: "done", matched: 0, applied: 0, remaining: 320 },
+			runStatus: {
+				kind: "done",
+				matched: 0,
+				applied: 0,
+				remaining: 320,
+				isContinued: false,
+			},
 		});
 		assert.match(html, /Nothing has matched yet\. Up to 320 more may match/);
 	});

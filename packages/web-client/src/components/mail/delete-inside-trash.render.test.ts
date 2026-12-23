@@ -45,9 +45,11 @@ let dom: DomHarness | undefined;
 let http: HttpMock | undefined;
 /** Messages the server finds in another folder than the delete names. */
 let elsewhere: string[] = [];
+let losesAnswer = false;
 
 afterEach(() => {
 	elsewhere = [];
+	losesAnswer = false;
 	dom?.close();
 	dom = undefined;
 	http?.restore();
@@ -113,6 +115,7 @@ const mount = (
 			};
 		}
 		if (call.path.endsWith("/messages/delete")) {
+			if (losesAnswer) throw new TypeError("Failed to fetch");
 			const { messageIds } = call.body as { messageIds: string[] };
 			const failureCount = messageIds.filter((id) =>
 				elsewhere.includes(id),
@@ -346,6 +349,27 @@ describe("deleting through the selection wizard", () => {
 		);
 		assert.match(mounted.text(), /1 of 3 deleted\. Remit left the rest/);
 		assert.doesNotMatch(mounted.text(), /Every message the match reached/);
+	});
+
+	it("says that the first try may have erased the mail a second one misses", async () => {
+		losesAnswer = true;
+		const selection = [ticked("m1", TRASH)];
+		const mounted = await mountWizard(() => ({ selection }));
+		await press(mounted, "Continue");
+		await press(mounted, "Delete");
+		await press(mounted, "Delete permanently");
+		await mounted.waitFor(() => mounted.text().includes("isn't sure"));
+
+		losesAnswer = false;
+		elsewhere = ["m1"];
+		await press(mounted, "Try again");
+		await mounted.waitFor(() => mounted.text().includes("no longer there"));
+		assert.match(mounted.text(), /first try may have deleted it already/);
+		assert.doesNotMatch(mounted.text(), /Deleted 0|0 of 1/);
+		assert.deepEqual(await deletes(mounted, 2), [
+			erased("m1", TRASH),
+			erased("m1", TRASH),
+		]);
 	});
 
 	it("has every account's guessed Trash confirmed before it erases", async () => {
