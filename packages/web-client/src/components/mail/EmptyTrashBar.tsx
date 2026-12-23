@@ -199,7 +199,7 @@ export function EmptyTrashBar({
 					)}
 				</div>
 				{refusal && (
-					<Alert className="*:[svg]:text-warning">
+					<Alert className="wrap-anywhere *:[svg]:text-warning">
 						<TriangleAlert aria-hidden="true" />
 						<AlertTitle>{refusal.headline}</AlertTitle>
 						<AlertDescription>
