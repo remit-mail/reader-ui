@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import { MICROSOFT_SERVICE_SCOPES } from "@remit/mail-oauth-service";
 import { useQuery } from "@tanstack/react-query";
 import { createElement } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
@@ -14,10 +13,11 @@ import {
 	mockFetch,
 } from "../../test-support/http";
 import { AccountServices } from "./AccountServices";
+import { MICROSOFT_PERMISSIONS } from "./microsoft-permissions";
 
 const CONSENT_URL = "http://localhost/#microsoft-consent";
-const MAIL_SCOPES = [...MICROSOFT_SERVICE_SCOPES.Mail];
-const BOTH_SCOPES = [...MAIL_SCOPES, ...MICROSOFT_SERVICE_SCOPES.Calendar];
+const MAIL_SCOPES = MICROSOFT_PERMISSIONS.Mail;
+const BOTH_SCOPES = [...MAIL_SCOPES, ...MICROSOFT_PERMISSIONS.Calendar];
 const REFUSAL = "The mail server refused the change. Try again later.";
 
 let harness: DomHarness | undefined;
