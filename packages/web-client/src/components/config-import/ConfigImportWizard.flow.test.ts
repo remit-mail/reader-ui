@@ -137,7 +137,9 @@ const openControls = (dom: DomHarness): string[] =>
 		.queryAll<HTMLButtonElement>("button")
 		.filter((button) => !button.disabled)
 		.map((button) => (button.textContent ?? "").trim())
-		.filter((label) => /Exit|File|another file|Import|Try the import/.test(label));
+		.filter((label) =>
+			/Exit|File|another file|Import|Try the import/.test(label),
+		);
 
 describe("ConfigImportWizard — a file that cannot be sent", () => {
 	it("keeps the check disabled and says why, for a file that is not JSON", async () => {
