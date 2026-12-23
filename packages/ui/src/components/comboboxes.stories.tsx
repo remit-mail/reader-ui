@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, screen, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { GuestEntry } from "../lib/guest-list.js";
 import { CalendarGuestsField } from "./calendar-guests.js";
 import { SuggestCombobox, type Suggestion } from "./suggest-combobox.js";
@@ -96,6 +96,8 @@ export const EventGuests: Story = {
 		await userEvent.click(
 			await screen.findByRole("option", { name: /Grace Hopper/ }),
 		);
+		// The list ignores the arrow keys while the last one fades out.
+		await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
 		await userEvent.type(input, "ada");
 		await screen.findByRole("option", { name: /Ada Lovelace/ });
 		await userEvent.keyboard("{ArrowDown}{Enter}");
@@ -136,6 +138,7 @@ export const TimeZoneChosen: Story = {
 	render: () => <Zones />,
 };
 
+/** A pick takes the whole zone too, so the next city replaces it. */
 export const TimeZones: Story = {
 	render: () => <Zones />,
 	play: async ({ canvasElement }) => {
@@ -146,5 +149,12 @@ export const TimeZones: Story = {
 			await screen.findByRole("option", { name: "Europe/Lisbon" }),
 		);
 		await expect(input).toHaveValue("Europe/Lisbon");
+
+		await userEvent.keyboard("paris");
+		await expect(input).toHaveValue("paris");
+		await userEvent.click(
+			await screen.findByRole("option", { name: "Europe/Paris" }),
+		);
+		await expect(input).toHaveValue("Europe/Paris");
 	},
 };

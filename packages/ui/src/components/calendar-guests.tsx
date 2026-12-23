@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { Check, CircleQuestionMark, Clock3, Crown, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { type GuestEntry, parseGuest, withGuest } from "../lib/guest-list.js";
@@ -8,7 +8,7 @@ import {
 } from "./calendar-event-popup.js";
 import type { CalendarAttendee, RsvpState } from "./calendar-types.js";
 import { FailureAlert } from "./failure-alert.js";
-import { SuggestCombobox, type Suggestion } from "./suggest-combobox.js";
+import { SuggestCombobox } from "./suggest-combobox.js";
 import { Button } from "./ui/button.js";
 import { ComboboxInput } from "./ui/combobox.js";
 import {
@@ -30,6 +30,8 @@ export interface CalendarGuestsFieldProps {
 	onChange: (value: GuestEntry[]) => void;
 	/** Contacts matching what is being typed. */
 	suggestions: readonly GuestSuggestion[];
+	/** The contacts for what is being typed are still on their way. */
+	pending?: boolean;
 	/** What is being typed, so the caller can look contacts up. */
 	onQuery: (query: string) => void;
 	touch?: boolean;
@@ -47,12 +49,12 @@ export function CalendarGuestsField({
 	value,
 	onChange,
 	suggestions,
+	pending,
 	onQuery,
 	touch = false,
 }: CalendarGuestsFieldProps) {
 	const noteId = useId();
 	const [draft, setDraft] = useState("");
-	const highlighted = useRef<Suggestion | undefined>(undefined);
 	const guests = value;
 	const invalid = guests.find((guest) => !guest.valid);
 
@@ -119,28 +121,29 @@ export function CalendarGuestsField({
 					value: email,
 					...(name === "" ? {} : { label: name, hint: email }),
 				}))}
+				pending={pending}
 				onPick={(suggestion) => commit(suggestion.value)}
 				label="Guest suggestions"
-				onHighlight={(suggestion) => {
-					highlighted.current = suggestion;
+				waitsForList
+				onEnter={(event) => {
+					if (draft.trim() === "") return;
+					event.preventDefault();
+					commit(draft);
 				}}
 			>
-				<ComboboxInput
-					aria-label="Guests"
-					aria-describedby={invalid ? noteId : undefined}
-					aria-invalid={invalid ? true : undefined}
-					placeholder="Add guests"
-					autoComplete="off"
-					showTrigger={false}
-					onKeyDown={(event) => {
-						if (event.key !== "Enter" || highlighted.current) return;
-						if (draft.trim() === "") return;
-						event.preventDefault();
-						commit(draft);
-					}}
-					onBlur={() => commit(draft)}
-					className={touch ? "h-11" : ""}
-				/>
+				{(onKeyDown) => (
+					<ComboboxInput
+						aria-label="Guests"
+						aria-describedby={invalid ? noteId : undefined}
+						aria-invalid={invalid ? true : undefined}
+						placeholder="Add guests"
+						autoComplete="off"
+						showTrigger={false}
+						onKeyDown={onKeyDown}
+						onBlur={() => commit(draft)}
+						className={touch ? "h-11" : ""}
+					/>
+				)}
 			</SuggestCombobox>
 			{invalid && (
 				<p id={noteId} role="status" className="text-dense text-destructive">

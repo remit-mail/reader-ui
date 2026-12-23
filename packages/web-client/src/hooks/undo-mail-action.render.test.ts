@@ -348,13 +348,12 @@ it("an undo under way stops before its next request once mail moves again", asyn
 	await dom?.waitFor(() => moves()?.length === sent + 1);
 	await verbs.move([{ id: "m2", mailboxId: "archive" }], "receipts");
 	await dom?.waitFor(() => undoButtons().length === 1);
-	const newerUndo = undoButtons()[0];
 	settleUndo(accepted);
 	await dom?.waitFor(() => dom?.text().includes("1 more after") === true);
 	assert.deepEqual(moves()?.at(-1), [["m2"], "receipts"]);
-	assert.equal(undoButtons()[0], newerUndo);
-	dom?.click(dom.byLabel("Dismiss information"));
 	assert.match(dom?.text() ?? "", /Undo stopped.*2 messages were left/);
+	dom?.click(dom.byLabel("Dismiss warning"));
+	assert.equal(undoButtons().length, 1);
 });
 
 it("an undo in several requests counts every refusal in one warning", async () => {

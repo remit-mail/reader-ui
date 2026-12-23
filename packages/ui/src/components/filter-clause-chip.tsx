@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import { Plus, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import {
@@ -109,6 +108,8 @@ export interface ClauseEditorProps {
 	 * nothing to offer is a plain text box.
 	 */
 	suggestions?: readonly Suggestion[];
+	/** The suggestions for what is typed are still on their way. */
+	suggestionsPending?: boolean;
 	onChangeField?: (field: ClauseField) => void;
 	onChangeValue?: (value: string) => void;
 	onSubmit?: () => void;
@@ -125,13 +126,13 @@ export function ClauseEditor({
 	mode,
 	fields = clauseFieldOrder,
 	suggestions = [],
+	suggestionsPending,
 	onChangeField,
 	onChangeValue,
 	onSubmit,
 	onCancel,
 }: ClauseEditorProps) {
 	const hint = clauseFieldHint(draft.field);
-	const highlighted = useRef<Suggestion | undefined>(undefined);
 	const fieldOptions = fields.map((field) => ({
 		value: field,
 		label: clauseFieldLabel(field),
@@ -159,22 +160,21 @@ export function ClauseEditor({
 					value={draft.value}
 					onValueChange={(value) => onChangeValue?.(value)}
 					suggestions={suggestions}
+					pending={suggestionsPending}
 					onPick={(suggestion) => onChangeValue?.(suggestion.value)}
 					label={`${clauseFieldLabel(draft.field)} suggestions`}
-					onHighlight={(suggestion) => {
-						highlighted.current = suggestion;
-					}}
+					onEnter={() => onSubmit?.()}
 				>
-					<ComboboxInput
-						aria-label="Clause value"
-						placeholder="value…"
-						autoComplete="off"
-						showTrigger={false}
-						onKeyDown={(e) => {
-							if (e.key === "Enter" && !highlighted.current) onSubmit?.();
-						}}
-						className="min-w-40 flex-1"
-					/>
+					{(onKeyDown) => (
+						<ComboboxInput
+							aria-label="Clause value"
+							placeholder="value…"
+							autoComplete="off"
+							showTrigger={false}
+							onKeyDown={onKeyDown}
+							className="min-w-40 flex-1"
+						/>
+					)}
 				</SuggestCombobox>
 				<Button
 					size="sm"

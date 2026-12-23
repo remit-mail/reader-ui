@@ -186,7 +186,7 @@ export const Undo: Story = {
 	}),
 };
 
-/** Banners never stack: the newest shows, and dismissing it shows the next. */
+/** Banners never stack. The error shows before the newer warning. */
 export const Several: Story = {
 	args: {
 		entries: [
@@ -213,9 +213,8 @@ export const DismissShowsTheNext: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(canvas.getByText("1 more after this one")).toBeVisible();
-		await userEvent.click(
-			canvas.getByRole("button", { name: "Dismiss warning" }),
-		);
 		await expect(canvas.getByText("Couldn't move message")).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "Dismiss" }));
+		await expect(canvas.getByText("Draft saved locally")).toBeVisible();
 	},
 };

@@ -253,6 +253,7 @@ export { NoThreadSelected } from "./components/no-thread-selected.js";
 export { OutboxRow } from "./components/outbox-row.js";
 export { OverflowMenu } from "./components/overflow-menu.js";
 export {
+	PAGE_BANNER_SEVERITIES,
 	PageBanner,
 	type PageBannerAction,
 	type PageBannerEntry,

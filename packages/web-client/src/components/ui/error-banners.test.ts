@@ -71,6 +71,18 @@ describe("appendBanner", () => {
 			["2", "3", "4", "5", "6"],
 		);
 	});
+
+	test("drops the oldest of the least urgent kind first", () => {
+		const severities = ["error", "info", "warning", "info", "error"] as const;
+		const full = severities.map((severity, i) =>
+			make({ id: `${i}`, title: `t${i}`, severity }),
+		);
+		const next = make({ id: "5", title: "t5", severity: "warning" });
+		assert.deepStrictEqual(
+			appendBanner(full, next).map((e) => e.id),
+			["0", "2", "3", "4", "5"],
+		);
+	});
 });
 
 describe("dismissBanner", () => {
