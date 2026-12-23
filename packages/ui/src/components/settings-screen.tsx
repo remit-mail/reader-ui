@@ -235,19 +235,23 @@ export function AccountHealthCard({
 				muted && "opacity-65",
 			)}
 		>
-			<div className="flex items-center gap-3 px-3 py-3">
-				<SenderAvatar name={label} />
-				<div className="min-w-0 flex-1 text-xs text-muted-foreground">
-					<div className="flex items-center gap-2">
-						<span className="truncate text-dense font-semibold text-foreground">
-							{label}
-						</span>
-						{muted && <Badge variant="secondary">muted</Badge>}
+			{/* A phone has no room for a long address beside two buttons, so they
+			    go under it. A lone button stays beside it. */}
+			<div className="flex flex-wrap items-center gap-3 px-3 py-3">
+				<div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
+					<SenderAvatar name={label} />
+					<div className="min-w-0 flex-1 text-xs text-muted-foreground">
+						<div className="flex items-center gap-2">
+							<span className="truncate text-dense font-semibold text-foreground">
+								{label}
+							</span>
+							{muted && <Badge variant="secondary">muted</Badge>}
+						</div>
+						<p className="wrap-anywhere">{email}</p>
+						<p>
+							{connector} · {checkedLabel}
+						</p>
 					</div>
-					<p className="wrap-anywhere">{email}</p>
-					<p>
-						{connector} · {checkedLabel}
-					</p>
 				</div>
 				{trailing && <div className="shrink-0">{trailing}</div>}
 			</div>
