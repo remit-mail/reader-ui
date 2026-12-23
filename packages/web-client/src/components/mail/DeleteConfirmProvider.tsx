@@ -16,10 +16,8 @@ import {
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
 
 export interface DeleteConfirmRequest {
-	/** Where the rows are filed, which is what words the question. */
+	/** The rows to delete. Where they are filed is what words the question. */
 	targets: readonly DeleteTarget[];
-	/** How many messages the delete covers; a search matches more than its rows. */
-	count: number;
 	/** Sends the delete. Not called when the user turns it down. */
 	onConfirm: () => void;
 }
@@ -63,7 +61,7 @@ const RequestedDelete = ({
 		<DeleteConfirmDialog
 			isOpen
 			messageIds={[]}
-			count={request.count}
+			count={request.targets.length}
 			outcome={outcome}
 			accountId={
 				request.targets.find((target) => target.mailboxId === guessedMailboxId)
@@ -75,6 +73,7 @@ const RequestedDelete = ({
 				// can also pick a folder that already holds some of them. Any row that
 				// would be erased without having been asked about is asked about now.
 				const trashNow = readTrashByAccount(queryClient);
+				const settled = new Set(agreed);
 				const remaining = deleteOutcomeFor({
 					targets: request.targets,
 					trashByAccount: trashNow,
@@ -85,7 +84,7 @@ const RequestedDelete = ({
 					remaining === "unconfirmed" ||
 					request.targets.some(
 						(target) =>
-							isInConfirmedTrash(target, trashNow) && !agreed.includes(target),
+							isInConfirmedTrash(target, trashNow) && !settled.has(target),
 					)
 				) {
 					onAskAgain(agreed);

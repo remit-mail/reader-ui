@@ -20,7 +20,7 @@
  *
  * Cancellation is an `AbortSignal` the caller owns, handed to every call the run
  * makes (#113). Aborting ends the request in flight rather than waiting for it,
- * so at most the batch already on the wire is at stake instead of a whole page;
+ * so at most the batch already on the wire is at stake;
  * the run then stops before the next request leaves. A rejection raised while
  * the signal is aborted is that abort, so it reports `cancelled` rather than an
  * error — the user asked for it.
@@ -31,8 +31,7 @@
  * an error banner for a run they ended themselves is the wrong answer.
  *
  * Pure, framework-agnostic, and independently testable — no React, no fetch.
- * `BulkRunProvider` supplies SDK batch dispatch; `useEscalatedActions`
- * supplies predicate paging and its React state.
+ * `BulkRunProvider` supplies SDK batch dispatch.
  */
 
 import { mayHaveHappened } from "./error-classifier";
@@ -110,9 +109,10 @@ export interface BulkActionTarget {
 	mailboxId: string;
 	accountId: string;
 	/**
-	 * Set once the user has confirmed a permanent delete, and by a swipe: true erases
-	 * a row that was in Trash, false moves any other row there. Either way the server leaves
-	 * the row alone if it is not in `mailboxId` any more.
+	 * Set once the user has confirmed a permanent delete, by a swipe, and for every
+	 * message of a selected search: true erases a row that was in Trash, false moves any
+	 * other row. Either way the server leaves the row alone if it is not in `mailboxId`
+	 * any more.
 	 */
 	permanent?: boolean;
 	/** An earlier delete or move of this row failed, but may have moved it after all. */
@@ -202,8 +202,7 @@ export type ApplyBatch = (
 export interface BulkActionProgress {
 	/** Ids the action has been applied to so far. */
 	done: number;
-	/** The total the run was started against (may be an estimate for the
-	 *  predicate case — see `runPredicateAction`). */
+	/** How many the run was started with. */
 	total: number;
 }
 
@@ -212,9 +211,7 @@ export interface BulkActionOutcome {
 	done: number;
 	/**
 	 * Ids the run did not reach, so the action was never applied to them: on
-	 * cancellation or a thrown error, the chunks the bounded run never attempted
-	 * (see `runChunkedAction`). Empty in the predicate case, which re-resolves on
-	 * every run rather than handing back a remainder (see `runPredicateAction`).
+	 * cancellation or a thrown error, the chunks the run never attempted.
 	 * An aborted batch is counted here too: aborting the request does not
 	 * un-send what the server already accepted, so its ids are "may not have
 	 * landed" rather than "did not", and every action here is idempotent.
@@ -240,8 +237,7 @@ export interface BulkActionOutcome {
 }
 
 /**
- * Bounded case: the full id list is known upfront (a materialized selection,
- * or a "select all loaded" that grew past 100 rows). Chunked synchronously, so
+ * Runs the action over a list of messages. Chunked synchronously, so
  * on cancellation or a thrown error every chunk not yet attempted — including
  * the one in flight when an error was thrown — is folded into `failedIds`. The
  * caller always gets back exactly the ids the action never reached, ready to
@@ -321,106 +317,6 @@ export const runChunkedMutation = async (
 ): Promise<BulkActionOutcome> =>
 	runChunkedAction(ids, send, () => {}, NEVER_ABORTED);
 
-export interface FetchIdsPageResult {
-	ids: string[];
-	continuationToken?: string;
-}
-
-/** Fetches one page of matching message ids for the active predicate. */
-export type FetchIdsPage = (
-	continuationToken: string | undefined,
-	signal: AbortSignal,
-) => Promise<FetchIdsPageResult>;
-
-/**
- * Escalated case: the selection is a predicate (D2), not a materialized list.
- * It never erases: it reaches mail that came in after the user confirmed, so a
- * permanent delete runs over targets, read before it was confirmed.
- *
- * Each page is fetched immediately before the chunk it feeds is acted on — a
- * page IS a chunk, sized to the same 100-id cap the write side enforces — so
- * ids are never held in memory beyond the batch in flight.
- *
- * Cancelling or a thrown error simply stops paging: nothing is added to
- * `failedIds` for the unreached remainder, because those ids were never
- * fetched — there is nothing to hand back. A predicate resolves fresh on
- * every run (D2), so resuming is re-invoking this same function with the same
- * predicate. Aborting also ends the page or batch on the wire, so the run gives
- * up at most the one request rather than the whole page it was mid-way through.
- */
-export const runPredicateAction = async (
-	fetchIdsPage: FetchIdsPage,
-	total: number,
-	applyBatch: ApplyBatch,
-	onProgress: (progress: BulkActionProgress) => void,
-	signal: AbortSignal,
-): Promise<BulkActionOutcome> => {
-	let done = 0;
-	let refused = 0;
-	const failedIds: string[] = [];
-	let token: string | undefined;
-
-	do {
-		if (signal.aborted) {
-			return { done, failedIds, refused, cancelled: true };
-		}
-
-		const fetched = await attempt(fetchIdsPage(token, signal));
-		if (!fetched.ok) {
-			if (signal.aborted) return { done, failedIds, refused, cancelled: true };
-			return {
-				done,
-				failedIds,
-				refused,
-				cancelled: false,
-				error: fetched.error,
-			};
-		}
-		const page = fetched.value;
-
-		if (page.ids.length > 0) {
-			const attempted = await attempt(applyBatch(page.ids, signal));
-			if (!attempted.ok) {
-				if (signal.aborted)
-					return { done, failedIds, refused, cancelled: true };
-				return {
-					done,
-					failedIds,
-					refused,
-					cancelled: false,
-					error: attempted.error,
-					unconfirmed: mayHaveHappened(attempted.error),
-				};
-			}
-			refused += attempted.value?.failureCount ?? 0;
-			done += page.ids.length;
-			onProgress({ done, total });
-		}
-
-		token = page.continuationToken;
-	} while (token);
-
-	return { done, failedIds, refused, cancelled: false };
-};
-
-/**
- * Corrects a progress reading so its `total` can never read as less than
- * `done` (#109). `runPredicateAction`'s `total` is the count the server gave
- * before the run resolved the same predicate a second, independent time; if
- * more matches arrived in between, `done` can overtake it mid-run and a raw
- * "Deleting 1,340 of 1,284" would follow. Widening the denominator to match
- * keeps the bar's ratio sane (never past 100%) without claiming the original
- * count was exact — the honest fix is admitting the reading grew, not taking a
- * second count to reconcile it (the result set is live; a count taken any
- * later is no less stale than the first).
- */
-export const honestProgress = (
-	progress: BulkActionProgress,
-): BulkActionProgress => ({
-	done: progress.done,
-	total: Math.max(progress.total, progress.done),
-});
-
 export interface BulkRunOutcome {
 	done: number;
 	failedIds: string[];
@@ -440,7 +336,7 @@ export interface BulkRunOutcome {
 
 /**
  * What asking for a run got: the run itself, or the reason there is none. One
- * run at a time is the design — a second one would page a second predicate
+ * run at a time is the design — a second one would page
  * behind the same bar and the same Stop — so a commit pressed while one is
  * going is answered with what is going rather than with a run that replaces it.
  */

@@ -5,6 +5,7 @@ import {
 import type { RemitImapOrganizeJobResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
+import { mayHaveHappened } from "../lib/error-classifier";
 import {
 	buildOrganizeInput,
 	buildRunFilterInput,
@@ -35,20 +36,30 @@ export interface OrganizeJobProgress {
 export interface OrganizeJobFailure {
 	kind: "startFailed" | "restartFailed" | "statusUnreadable";
 	error: unknown;
+	/** The pass may have started: this create got no answer, or one before it. */
+	unconfirmed: boolean;
 }
 
 const organizeJobFailure = (
 	createError: unknown,
 	statusError: unknown,
 	passAlreadyRun: boolean,
+	unconfirmed: boolean,
 ): OrganizeJobFailure | undefined => {
 	if (createError) {
 		return {
 			kind: passAlreadyRun ? "restartFailed" : "startFailed",
 			error: createError,
+			unconfirmed,
 		};
 	}
-	if (statusError) return { kind: "statusUnreadable", error: statusError };
+	// Reading the status changes nothing, so a failed read leaves nothing unsure.
+	if (statusError)
+		return {
+			kind: "statusUnreadable",
+			error: statusError,
+			unconfirmed: false,
+		};
 	return undefined;
 };
 
@@ -63,9 +74,17 @@ const organizeJobFailure = (
 export const useOrganizeJob = (accountId: string | undefined) => {
 	const [organizeJobId, setOrganizeJobId] = useState<string | undefined>();
 
+	const [unconfirmed, setUnconfirmed] = useState(false);
+
 	const createMutation = useMutation({
 		...organizeOperationsCreateOrganizeJobMutation(),
-		onSuccess: (data) => setOrganizeJobId(data.organizeJobId),
+		// A refusal says nothing about an earlier create that got no answer.
+		onError: (error) =>
+			setUnconfirmed((held) => held || mayHaveHappened(error)),
+		onSuccess: (data) => {
+			setUnconfirmed(false);
+			setOrganizeJobId(data.organizeJobId);
+		},
 	});
 	const { mutate: createJob } = createMutation;
 
@@ -154,6 +173,7 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 			createMutation.error,
 			jobQuery.error,
 			!!lastPass,
+			unconfirmed,
 		),
 	};
 };

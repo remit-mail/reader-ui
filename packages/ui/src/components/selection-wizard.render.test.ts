@@ -274,7 +274,12 @@ describe("MatchStepBody with no single account", () => {
 		assert.deepEqual([...matchDoorsFor(undefined)], ["selected"]);
 		// The only door left is its own count, so nothing about the match is still
 		// settling by the time the review is reached.
-		const blockedReason = stepBlockedReason("review", draft(), counted(2));
+		const blockedReason = stepBlockedReason(
+			"review",
+			draft(),
+			counted(2),
+			"delete",
+		);
 		assert.equal(blockedReason, undefined);
 		const html = text(
 			renderToString(
@@ -461,8 +466,7 @@ describe("ReviewStepBody", () => {
 			text(html),
 			/Delete<\/span> all 1,284 messages matching &quot;npm&quot;/,
 		);
-		// The count is one reading of a live predicate, and the run takes another.
-		assert.match(html, /anything else matching by the time it runs/);
+		assert.doesNotMatch(html, /by the time it runs/);
 	});
 
 	it("names the rule and its stop date once the scope persists", () => {
@@ -579,7 +583,7 @@ describe("RunStepBody", () => {
 				failedCount: 84,
 			}),
 		);
-		assert.match(html, /1200 of 1284 moved/);
+		assert.match(html, /1,200 of 1,284 moved/);
 		assert.match(html, /rejected 84/);
 		assert.match(html, /role="progressbar"/);
 		assert.doesNotMatch(html, /Nothing has changed/);

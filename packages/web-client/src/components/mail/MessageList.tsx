@@ -52,6 +52,7 @@ import {
 import type { BulkRunOutcome } from "../../lib/bulk-actions";
 import { LIST_DENSITY_KEY, readDensity, writeDensity } from "../../lib/density";
 import {
+	countingLabel,
 	describeSearchScope,
 	escalatedStatusLabel,
 	escalationActionLabel,
@@ -370,7 +371,7 @@ export const MessageList = ({
 		[pushError, deleteOutcome],
 	);
 
-	const escalationEnabled = isSearching && !!searchPredicate;
+	const escalationEnabled = isSearching && !!searchPredicate && !!accountId;
 	const predicateKey = `${mailboxId}|${JSON.stringify(searchPredicate ?? {})}`;
 	const escalation = useEscalatedActions({
 		mailboxId,
@@ -705,20 +706,35 @@ export const MessageList = ({
 		open: followFocusOpen,
 	});
 
-	// The escalated selection as the wizard walks it (#508): the words the bar
-	// already names the predicate with, the count it was escalated to, and the
-	// chunked runner that re-resolves it.
-	const escalatedSelection: EscalatedSelection | undefined =
-		escalation.phase.kind === "escalated"
-			? {
-					scope: describeSearchScope(searchPredicate ?? {}),
-					total: escalation.phase.total,
-					searchQuery: searchPredicate ?? {},
-					run: (action, claimEnding, targets) =>
-						escalation.runAction(action, targets, claimEnding),
-					stop: escalation.stop,
-				}
-			: undefined;
+	// The whole search as the wizard walks it (#508): the words the bar already
+	// names it with, the messages it found, and the runner that owns the run. The
+	// server leaves a message alone once it has left this folder: the list does not
+	// drop it from the selection, as it does a ticked row.
+	const { phase: escalationPhase, runAction, stop: stopRun } = escalation;
+	const escalatedSelection = useMemo<EscalatedSelection | undefined>(
+		() =>
+			escalationPhase.kind === "escalated" && accountId
+				? {
+						scope: describeSearchScope(searchPredicate ?? {}),
+						messages: escalationPhase.messages.map((message) => ({
+							...message,
+							accountId,
+							mailboxId,
+							permanent: false,
+						})),
+						run: runAction,
+						stop: stopRun,
+					}
+				: undefined,
+		[
+			escalationPhase,
+			accountId,
+			mailboxId,
+			searchPredicate,
+			runAction,
+			stopRun,
+		],
+	);
 
 	// Confirm handler: run the actual delete, then clear selection and move
 	// focus to a sensible neighbor (the row after the first deleted one).
@@ -1121,7 +1137,7 @@ export const MessageList = ({
 	// mail that is still being deleted (#112).
 	const selectionCount =
 		escalation.phase.kind === "escalated"
-			? escalation.phase.total
+			? escalation.phase.messages.length
 			: escalation.progress
 				? escalation.progress.total
 				: selectedCount;
@@ -1137,9 +1153,9 @@ export const MessageList = ({
 				escalation.progress?.total ?? selectionCount,
 			)
 		: escalation.phase.kind === "counting"
-			? "Counting matches…"
+			? countingLabel(escalation.phase.found)
 			: escalation.phase.kind === "escalated"
-				? escalatedStatusLabel(searchPredicate ?? {}, escalation.phase.total)
+				? escalatedStatusLabel(searchPredicate ?? {}, selectionCount)
 				: undefined;
 
 	// The select-all-loaded control. The mobile sheet carries it for any bounded
@@ -1266,7 +1282,16 @@ export const MessageList = ({
 	const virtualBody = (
 		<>
 			{isSearching && searchQuery && (
-				<ListResultHeader query={searchQuery} count={resultCount} />
+				<ListResultHeader
+					query={searchQuery}
+					count={
+						// The server stops counting a text search at 1,000. A search that
+						// was read whole knows better.
+						escalation.phase.kind === "escalated"
+							? { kind: "exact", value: selectionCount }
+							: resultCount
+					}
+				/>
 			)}
 			<div
 				ref={parentRef}

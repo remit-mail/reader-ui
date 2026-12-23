@@ -14,7 +14,6 @@ import {
 	crossFolderDestinationReason,
 	crossFolderRuleReason,
 	ESCALATED_MATCH_HINT,
-	ESCALATED_REVIEW_WARNING,
 	escalatedMatchLabel,
 	escalatedRuleReason,
 	type MatchCount,
@@ -29,7 +28,7 @@ import {
 	runCopy,
 	SAMPLE_EMPTY_COPY,
 	type StepId,
-	stepBlockedReason,
+	stepBlockedReason as stepBlockedReasonFor,
 	stepIndex,
 	stepLabel,
 	stepsFor,
@@ -49,6 +48,13 @@ const SCOPES: (RuleScope | undefined)[] = [
 	"standing",
 	"until",
 ];
+
+const stepBlockedReason = (
+	step: StepId,
+	draft: WizardDraft,
+	count: MatchCount,
+	verb: Verb = "organize",
+) => stepBlockedReasonFor(step, draft, count, verb);
 
 const clause = (
 	field: RuleClause["field"],
@@ -375,7 +381,11 @@ describe("stepBlockedReason", () => {
 	it("holds the commit until the server's count has settled", () => {
 		assert.equal(
 			stepBlockedReason("review", draft(), { status: "loading" }),
-			ruleBlockedCopy.counting,
+			"Counting matches. You can save when the count is done.",
+		);
+		assert.equal(
+			stepBlockedReason("review", draft(), { status: "loading" }, "delete"),
+			"Counting matches. You can delete when the count is done.",
 		);
 		assert.equal(
 			stepBlockedReason("review", draft(), {
@@ -383,7 +393,7 @@ describe("stepBlockedReason", () => {
 				count: 4,
 				stale: true,
 			}),
-			ruleBlockedCopy.recounting,
+			"Recounting matches. You can save when the count is done.",
 		);
 		assert.equal(
 			stepBlockedReason("review", draft(), { status: "ready", count: 4 }),
@@ -408,7 +418,7 @@ describe("stepBlockedReason", () => {
 				count: 0,
 				stale: true,
 			}),
-			ruleBlockedCopy.recounting,
+			"Recounting matches. You can save when the count is done.",
 		);
 	});
 
@@ -955,7 +965,6 @@ describe("sample and door vocabulary", () => {
 			'Every message matching "npm"',
 		);
 		assert.match(ESCALATED_MATCH_HINT, /nothing to widen/);
-		assert.match(ESCALATED_REVIEW_WARNING, /by the time it runs/);
 	});
 
 	it("withholds the properties door where there is no single account", () => {

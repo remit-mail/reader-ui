@@ -38,16 +38,14 @@ export const savedRuleRun = <T extends RunReading>(
 	if (!direct) return job;
 	if (direct.failureReason !== undefined)
 		return { ...job, failureReason: direct.failureReason };
-	const isJobCovered = job.state === "backApplyComplete" && !job.remaining;
-	if (direct.state === "backApplyComplete" && direct.failed > 0)
-		return isJobCovered ? direct : { ...job, failureReason: MOVED_MEANWHILE };
+	if (direct.state === "backApplyComplete")
+		return direct.failed > 0 ? { ...job, failureReason: MOVED_MEANWHILE } : job;
 	const { refusal } = direct;
 	const refused = refusal === undefined ? job : { ...job, refusal };
 	const going = direct.unconfirmed ? { ...job, unconfirmed: true } : refused;
 	if (isUnderway(job)) return going;
 	if (isUnderway(direct)) return direct;
 	if (job.state === "statusUnknown") return going;
-	if (direct.state === "backApplyComplete") return isJobCovered ? direct : job;
 	return {
 		...direct,
 		matched: job.matched + direct.matched,
