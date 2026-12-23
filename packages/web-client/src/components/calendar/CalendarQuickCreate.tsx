@@ -45,6 +45,9 @@ import {
 } from "../../routing";
 import { useCalendarSession } from "./CalendarSession";
 
+/** What stays free between a new event's block and the sheet, in pixels. */
+const BLOCK_GAP = 16;
+
 /** The session's draft as the editor and the write read it. */
 export function eventDraftOf(draft: SessionDraft): EventDraft {
 	return {
@@ -176,7 +179,7 @@ export function CalendarQuickCreate({
 		const makeRoom = () => {
 			const covered =
 				grid.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top;
-			grid.style.paddingBottom = `${Math.max(0, covered)}px`;
+			grid.style.paddingBottom = `${Math.max(0, covered + BLOCK_GAP)}px`;
 		};
 		makeRoom();
 		const resized = new ResizeObserver(makeRoom);
@@ -190,8 +193,8 @@ export function CalendarQuickCreate({
 		const sheet = sheetRef.current;
 		if (rangeKey === "" || !sheet || !block || !grid) return;
 		const { top, bottom } = block.getBoundingClientRect();
-		const under = bottom + 16 - sheet.getBoundingClientRect().top;
-		const above = top - 16 - grid.getBoundingClientRect().top;
+		const under = bottom + BLOCK_GAP - sheet.getBoundingClientRect().top;
+		const above = top - BLOCK_GAP - grid.getBoundingClientRect().top;
 		if (under > 0) grid.scrollTop += under;
 		else if (above < 0) grid.scrollTop += above;
 	}, [rangeKey, block, grid]);
