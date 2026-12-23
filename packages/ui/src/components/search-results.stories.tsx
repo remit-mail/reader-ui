@@ -41,3 +41,11 @@ export const WithFooter: Story = { args: { footer } };
 export const NothingOnThisPage: Story = { args: { sections: [], footer } };
 
 export const Loading: Story = { args: { loading: true } };
+
+/** A search that failed says so, and never that nothing matched. */
+export const Failed: Story = {
+	args: {
+		sections: [],
+		failure: { message: "The server is not answering", onRetry: () => {} },
+	},
+};

@@ -295,6 +295,10 @@ export function CollectionList({
 				? "empty"
 				: "ready";
 
+	const searchFailure = isError
+		? { message: formatErrorMessage(error), onRetry: refetch }
+		: undefined;
+
 	const handleReportError = useCallback(() => {
 		const url = buildGitHubIssueUrl(buildBugReportContext());
 		window.open(url, "_blank", "noopener,noreferrer");
@@ -379,6 +383,7 @@ export function CollectionList({
 			onClearFilters={clearFilters}
 			searchResults={searchResults}
 			searchLoading={isLoading}
+			searchFailure={searchFailure}
 			onSelectSearchResult={openResult}
 			// A committed search renders in this view's own rows (`rows` already
 			// narrows to the query above), so the multi-select toolbar stays

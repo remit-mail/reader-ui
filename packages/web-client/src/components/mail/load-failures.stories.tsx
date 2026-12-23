@@ -66,6 +66,28 @@ export const ListRecovers: Story = {
 	),
 };
 
+const failsToSearch = http.get("/api/threads", ({ request }) =>
+	new URL(request.url).searchParams.has("query") && !reachable
+		? new HttpResponse(null, { status: 500 })
+		: undefined,
+);
+
+export const PhoneSearchRecovers: Story = {
+	tags: ["!dev"],
+	args: { url: "/mail/inbox" },
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	parameters: { msw: { handlers: [failsToSearch, ...mailHandlers(world)] } },
+	play: async (context) => {
+		const page = within(context.canvasElement);
+		await page.findByText("Q3 planning", {}, routeLoad);
+		await userEvent.click(page.getByRole("button", { name: "Search" }));
+		await userEvent.type(page.getByLabelText("Search mail"), "planning");
+		await retryRecovers("Couldn't load messages", () =>
+			page.findByText("Top matches", {}, routeLoad),
+		)?.(context);
+	},
+};
+
 export const Conversation: Story = {
 	args: { url: messageUrl("q3-planning") },
 	parameters: {
