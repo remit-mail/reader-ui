@@ -434,7 +434,7 @@ export function FilterSheet({
 				rowClass="pb-1.5"
 				chipClass={(on) =>
 					cn(
-						"border-0",
+						"h-[25.5px] border-0",
 						on
 							? "opacity-100 ring-1 ring-link"
 							: "opacity-60 hover:opacity-100",
