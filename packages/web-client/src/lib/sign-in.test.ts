@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { RemitImapAccountSignIn } from "@remit/api-http-client/types.gen.ts";
 import { makeAccount } from "../test-support/fixtures";
-import { MICROSOFT_PERMISSIONS } from "./microsoft-permissions";
 import {
 	addedServicesOf,
 	hasMail,
@@ -31,7 +30,10 @@ const signIn: RemitImapAccountSignIn = {
 const oldMicrosoft = makeAccount({
 	accountId: "acc-old",
 	authType: "oauthMicrosoft",
-	grantedScopes: MICROSOFT_PERMISSIONS.Mail,
+	grantedScopes: [
+		"https://outlook.office.com/IMAP.AccessAsUser.All",
+		"https://outlook.office.com/SMTP.Send",
+	],
 });
 const calendarOnly = makeAccount({
 	accountId: "acc-calendar",

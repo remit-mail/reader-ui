@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { HttpResponse, http } from "msw";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { MICROSOFT_PERMISSIONS } from "../../lib/microsoft-permissions";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld, NOW } from "../../mocks/story-frame/mail-world";
@@ -398,8 +397,9 @@ export const StopSyncing: Story = {
 							authType: "oauthMicrosoft",
 							syncedServices: ["Mail", "Calendar"],
 							grantedScopes: [
-								...MICROSOFT_PERMISSIONS.Mail,
-								...MICROSOFT_PERMISSIONS.Calendar,
+								"https://outlook.office.com/IMAP.AccessAsUser.All",
+								"https://outlook.office.com/SMTP.Send",
+								"https://graph.microsoft.com/Calendars.Read",
 							],
 						}),
 					],
