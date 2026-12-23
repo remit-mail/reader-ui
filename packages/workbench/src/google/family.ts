@@ -12,8 +12,8 @@ export const TOUCH = "h-11 desktop:h-8";
 export type Service = "Mail" | "Calendar";
 
 export const SERVICES: { id: Service; says: string }[] = [
-	{ id: "Mail", says: "Read and send your Gmail here." },
-	{ id: "Calendar", says: "See and change your Google events here." },
+	{ id: "Mail", says: "Read and send your mail here." },
+	{ id: "Calendar", says: "See and change your events here." },
 ];
 
 export const DAY = "2026-06-10";
@@ -133,13 +133,16 @@ export const CHOIR = event(
 	{ recurrenceRule: "Every Wednesday", seriesId: "choir" },
 );
 
+/** The person who invites to the picnic. */
+export const HOST = "Tomas";
+
 export const PICNIC = event(
 	"picnic",
 	"mine",
 	"Picnic",
 	at(10, "12:30", "14:00", "River park"),
 	{
-		attendees: [guest("Tomas", "organizer"), guest("Mira"), guest("Alice")],
+		attendees: [guest(HOST, "organizer"), guest("Mira"), guest("Alice")],
 	},
 );
 
@@ -163,6 +166,10 @@ const clock = (moment: string): string => moment.slice(11, 16);
 
 export const dayOf = ({ start }: Version): string =>
 	dayText.format(new Date(start));
+
+/** The list of changes gets no end time from the server. */
+export const startOf = (version: Version): string =>
+	`${dayOf(version)}, ${clock(version.start)}`;
 
 export const hoursOf = ({ start, end }: Version): string =>
 	`${clock(start)} – ${clock(end)}`;

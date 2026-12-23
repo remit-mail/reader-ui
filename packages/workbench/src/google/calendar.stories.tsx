@@ -14,6 +14,8 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+export const ComingIn: Story = { args: { comingIn: true } };
+
 export const ChangeOnItsWay: Story = { args: { changes: [waiting] } };
 
 const three = [

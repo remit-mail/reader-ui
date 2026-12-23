@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { screen, userEvent } from "storybook/test";
 import { CalendarPage } from "./CalendarPage";
 import { waiting } from "./changes";
 import { CHOIR, LUNCH, PICNIC, SWIMMING } from "./family";
@@ -23,6 +24,15 @@ export const WaitsForSignIn: Story = {
 
 export const SomebodyElsesEvent: Story = {
 	args: { events: [SWIMMING, PICNIC], open: { eventId: "picnic" } },
+};
+
+export const DeleteSomebodyElsesEvent: Story = {
+	args: SomebodyElsesEvent.args,
+	play: async () => {
+		await userEvent.click(
+			await screen.findByRole("button", { name: "Delete" }),
+		);
+	},
 };
 
 export const CalendarToLookAt: Story = {

@@ -1,17 +1,22 @@
 import {
-	AccountHealthCard,
 	Button,
 	ConfirmAction,
 	ConfirmPrompt,
 	FailureAlert,
 	RowActions,
+	SenderAvatar,
 	Switch,
 } from "@remit/ui";
-import { CalendarDays, CalendarOff, Trash } from "@remit/ui/icons";
+import {
+	CalendarDays,
+	CalendarOff,
+	CalendarPlus,
+	Trash,
+} from "@remit/ui/icons";
 import { type ReactNode, useId, useState } from "react";
 import { ALICE, SERVICES, type Service, SORTER, TOUCH } from "./family";
 import { SettingsShell } from "./SettingsShell";
-import { SORTER_QUESTION, WhatSorterGets } from "./SignIn";
+import { BeforeGoogle, SORTER_QUESTION, WhatSorterGets } from "./SignIn";
 
 const waiting = (changes: number): string =>
 	changes === 1 ? "1 calendar change" : `${changes} calendar changes`;
@@ -76,14 +81,20 @@ const ChooseCalendars = () => (
 	</Button>
 );
 
+const AddGoogleCalendar = ({ onClick }: { onClick: () => void }) => (
+	<Button variant="secondary" className={`${TOUCH} mt-2`} onClick={onClick}>
+		<CalendarPlus />
+		Add Google Calendar
+	</Button>
+);
+
 const serviceSays = (
 	{ id, says }: (typeof SERVICES)[number],
-	{ on, shared }: { on: Service[]; shared: Service[] },
+	on: Service[],
 ): string => {
 	if (on.includes(id)) return says;
-	if (!shared.includes(id)) return `${says} You sign in with Google first.`;
 	return id === "Calendar"
-		? "Off. Your events stay here, and nothing new comes in."
+		? "Off. Your events are kept, but they don't show."
 		: "Off. Your mail stays here, and nothing new comes in.";
 };
 
@@ -94,91 +105,151 @@ const CONNECTOR = {
 };
 
 /**
+ * The app's `AccountHealthCard` without its marks. On a phone the address has a
+ * line of its own.
+ */
+function AccountCard({
+	connector,
+	checked,
+	manage,
+	onRemove,
+}: {
+	connector: string;
+	checked: string;
+	manage: boolean;
+	onRemove: () => void;
+}) {
+	return (
+		<div className="flex items-center gap-3 rounded-md border border-border bg-card px-3 py-3">
+			<SenderAvatar name="Alice" />
+			<div className="min-w-0 flex-1 text-xs text-muted-foreground">
+				<p className="text-dense font-semibold text-foreground">Alice</p>
+				<p className="wrap-anywhere">{ALICE}</p>
+				<p>
+					{connector} · {checked}
+				</p>
+			</div>
+			<RowActions
+				actions={manage ? [{ label: "Manage", onClick: () => undefined }] : []}
+				destructive={{
+					label: "Remove account",
+					iconOnly: true,
+					icon: <Trash className="size-3.5" />,
+					onClick: onRemove,
+				}}
+			/>
+		</div>
+	);
+}
+
+/**
  * The switches are the app's `AccountServiceToggles` with plainer words and a
  * button under Calendar. Both go into that part, so Microsoft gets them too.
+ * A service that Google hasn't shared yet has a button and no switch.
  * Turning a service off removes nothing, so it asks nothing. The last one asks
  * about removing the account, as the app does now.
  */
 export function Accounts({
-	mail,
-	signIn,
+	mail: firstMail,
+	signIn: firstSignIn,
 	on: first = [],
-	shared = first,
+	shared: firstShared = first,
 	openChanges = 0,
 	sorter: firstAnswer,
 	mailOffered = false,
 	asks: opened,
 }: AccountsProps) {
 	const [asks, setAsks] = useState(opened);
+	const [mail, setMail] = useState(firstMail);
 	const [on, setOn] = useState(first);
 	const [sorter, setSorter] = useState(firstAnswer);
+	const [signIn, setSignIn] = useState(firstSignIn);
+	const [shared, setShared] = useState(firstShared);
+	const [atGoogle, setAtGoogle] = useState<
+		"Sign in again" | "Add Google Calendar"
+	>();
 	const ended = signIn === "ended";
 	const turn = (service: Service, turnedOn: boolean) => {
-		// Google's page opens, and the switch moves when the person is back.
-		if (turnedOn && !shared.includes(service)) return;
 		const next = turnedOn
 			? [...on, service]
 			: on.filter((id) => id !== service);
 		if (next.length === 0) return setAsks("remove");
 		setOn(next);
 	};
+	if (atGoogle)
+		return (
+			<BeforeGoogle
+				task={atGoogle}
+				account={ALICE}
+				offered={
+					mail === "google" || mailOffered ? ["Mail", "Calendar"] : ["Calendar"]
+				}
+				choose={mail === "app password" && mailOffered}
+				onExit={() => setAtGoogle(undefined)}
+				onGoogle={(services) => {
+					if (atGoogle === "Add Google Calendar") {
+						setShared(services);
+						setOn(services);
+					}
+					if (services.includes("Mail")) setMail("google");
+					setSignIn("works");
+					setAtGoogle(undefined);
+				}}
+			/>
+		);
+	const hasCalendar =
+		mail === "google" ? shared.includes("Calendar") : signIn !== "none";
 	return (
 		<SettingsShell at="accounts">
 			<div className="space-y-2">
-				<AccountHealthCard
-					label="Alice"
-					email={ALICE}
+				<AccountCard
 					connector={CONNECTOR[mail]}
-					syncLabel={
+					checked={
 						ended && mail !== "app password"
 							? "last checked yesterday"
 							: "checked 2 minutes ago"
 					}
-					state={ended ? "error" : "healthy"}
-					trailing={
-						<RowActions
-							actions={[{ label: "Manage", onClick: () => undefined }]}
-							destructive={{
-								label: "Remove account",
-								iconOnly: true,
-								icon: <Trash className="size-3.5" />,
-								onClick: () => setAsks("remove"),
-							}}
-						/>
-					}
+					manage={mail !== "none"}
+					onRemove={() => setAsks("remove")}
 				/>
 				{ended && (
 					<FailureAlert
-						title={
-							mail === "app password"
-								? "Google ended the sign-in for your calendar."
-								: "Google ended the sign-in."
-						}
+						title="Google ended the sign-in."
 						error={[
-							"This happens after a new Google password. Sign in again to go on.",
+							"Sign in again to go on.",
+							mail === "google" && "This happens after a new Google password.",
+							openChanges > 0 && "Your changes are kept until then.",
 							mail === "app password" && "Your mail still works.",
-							openChanges > 0 &&
-								`${waiting(openChanges)} ${openChanges === 1 ? "goes" : "go"} to Google after that.`,
 						]
 							.filter(Boolean)
 							.join(" ")}
-						onRetry={() => undefined}
+						onRetry={() => setAtGoogle("Sign in again")}
 						retryLabel="Sign in again"
 					/>
 				)}
 				{mail === "google" && (
 					<Card>
-						{SERVICES.map((service) => (
-							<SwitchRow
-								key={service.id}
-								label={service.id}
-								says={serviceSays(service, { on, shared })}
-								on={on.includes(service.id)}
-								onChange={(turnedOn) => turn(service.id, turnedOn)}
-							>
-								{service.id === "Calendar" && <ChooseCalendars />}
-							</SwitchRow>
-						))}
+						{SERVICES.map((service) =>
+							shared.includes(service.id) ? (
+								<SwitchRow
+									key={service.id}
+									label={service.id}
+									says={serviceSays(service, on)}
+									on={on.includes(service.id)}
+									onChange={(turnedOn) => turn(service.id, turnedOn)}
+								>
+									{service.id === "Calendar" && <ChooseCalendars />}
+								</SwitchRow>
+							) : (
+								<div key={service.id} className="py-3 text-sm last:pb-0">
+									<p className="font-medium">{service.id}</p>
+									<p className="text-muted-foreground">{service.says}</p>
+									<AddGoogleCalendar
+										onClick={() => setAtGoogle("Add Google Calendar")}
+									/>
+								</div>
+							),
+						)}
 						{sorter && (
 							<SwitchRow
 								label={`${SORTER.name} helps sort this mail`}
@@ -210,7 +281,7 @@ export function Accounts({
 											.join(" ")}
 										confirmLabel="Stop using it"
 										destructive
-										onConfirm={() => undefined}
+										onConfirm={() => setSignIn("none")}
 									/>
 								)}
 							</div>
@@ -219,13 +290,18 @@ export function Accounts({
 				)}
 				{signIn === "none" && (
 					<Card>
-						<div className="space-y-2">
-							<p className="text-sm">
-								Sign in with Google to see your calendar here too.
-								{mailOffered &&
-									" Then this account doesn't need its app password any more."}
-							</p>
-							<Button className={TOUCH}>Sign in with Google</Button>
+						<div>
+							{mailOffered && (
+								<p className="text-sm">
+									Sign in with Google to see your calendar here too. Then this
+									account doesn't need its app password any more.
+								</p>
+							)}
+							<div className={mailOffered ? "" : "[&>button]:mt-0"}>
+								<AddGoogleCalendar
+									onClick={() => setAtGoogle("Add Google Calendar")}
+								/>
+							</div>
 						</div>
 					</Card>
 				)}
@@ -241,7 +317,7 @@ export function Accounts({
 				<p className="text-sm font-medium wrap-anywhere">{ALICE}</p>
 				<ul className="list-outside list-disc space-y-1 pl-5 text-sm text-muted-foreground">
 					<li>
-						{signIn === "none"
+						{!hasCalendar
 							? "Its mail goes from Remit."
 							: mail === "none"
 								? "Its calendars go from Remit."

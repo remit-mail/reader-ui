@@ -24,8 +24,10 @@ export const AnswerOnItsWay: Story = {
 
 export const Answered: Story = { args: { answer: "accepted" } };
 
-export const NotAtGoogle: Story = {
-	args: { answer: "accepted", state: "not at Google" },
+export const DidNotReachGoogle: Story = {
+	args: { answer: "accepted", state: "not reached" },
 };
+
+export const NotAtGoogle: Story = { args: { state: "not at Google" } };
 
 export const AnotherChangeFirst: Story = { args: { state: "held" } };

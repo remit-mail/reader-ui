@@ -2,7 +2,7 @@ import { Button, SidePanel } from "@remit/ui";
 import { CalendarPlus } from "@remit/ui/icons";
 import { type ReactNode, useRef } from "react";
 import { ALICE, TOUCH } from "./family";
-import { tickEveryBox } from "./SignIn";
+import { AtGoogle, GoogleButton } from "./ToGoogle";
 
 function Way({
 	title,
@@ -52,22 +52,14 @@ export function AddCalendar({
 				)}
 				<Way
 					title={connected ? "Another Google account" : "Google Calendar"}
-					action={
-						<Button
-							variant={connected ? "secondary" : "default"}
-							className={TOUCH}
-						>
-							Sign in with Google
-						</Button>
-					}
+					action={<GoogleButton />}
 				>
 					{!connected && (
 						<p>
-							All your calendars show here, and you can change your events. You
-							do this once.
+							Your Google calendars show here, and you can change your events.
 						</p>
 					)}
-					<p>{tickEveryBox(["Calendar"])}</p>
+					<AtGoogle />
 				</Way>
 				<Way
 					title="Any other calendar"

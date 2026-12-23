@@ -1,11 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import {
-	Added,
-	AskSorter,
-	BoxLeftOpen,
-	ChooseServices,
-	PickAccount,
-} from "./SignIn";
+import { ALICE } from "./family";
+import { AskSorter, BeforeGoogle, PickAccount } from "./SignIn";
 
 const meta = {
 	title: "Playground/Proposed/Google/Sign in, later with mail",
@@ -22,13 +17,13 @@ export const Account: Story = {
 };
 
 export const Google: Story = {
-	name: "2 Sign in",
-	render: () => <ChooseServices offered={["Mail", "Calendar"]} />,
+	name: "2 Before Google",
+	render: () => <BeforeGoogle offered={["Mail", "Calendar"]} />,
 };
 
 export const NothingTicked: Story = {
 	name: "2 Nothing ticked",
-	render: () => <ChooseServices offered={["Mail", "Calendar"]} refused />,
+	render: () => <BeforeGoogle offered={["Mail", "Calendar"]} refused />,
 };
 
 export const Sorter: Story = {
@@ -36,12 +31,13 @@ export const Sorter: Story = {
 	render: () => <AskSorter />,
 };
 
-export const Done: Story = {
-	name: "4 Added",
-	render: () => <Added services={["Mail", "Calendar"]} />,
-};
-
-export const NoCalendar: Story = {
-	name: "A box at Google left open",
-	render: () => <BoxLeftOpen mailCameIn />,
+export const BoxWithoutTick: Story = {
+	name: "Back: a box without a tick",
+	render: () => (
+		<BeforeGoogle
+			offered={["Mail", "Calendar"]}
+			account={ALICE}
+			wrong="Google didn't share your calendar. A box had no tick."
+		/>
+	),
 };

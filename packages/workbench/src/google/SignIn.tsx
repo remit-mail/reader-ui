@@ -1,7 +1,6 @@
 import {
 	Button,
 	Checkbox,
-	CheckRow,
 	ConnectorTile,
 	FailureAlert,
 	Field,
@@ -12,24 +11,16 @@ import {
 } from "@remit/ui";
 import { CalendarDays, Inbox, Mail } from "@remit/ui/icons";
 import { type ReactNode, useState } from "react";
-import {
-	ALICE,
-	ALICE_WORK,
-	SERVICES,
-	type Service,
-	SORTER,
-	TOUCH,
-} from "./family";
+import { SERVICES, type Service, SORTER, TOUCH } from "./family";
+import { AtGoogle, GoogleButton } from "./ToGoogle";
 
-/** What Google's page needs from the person, said before they get there. */
-export const tickEveryBox = (services: Service[]): string =>
-	`Google's page opens next. Tick every box there, or Remit can't show your ${services.map((service) => service.toLowerCase()).join(" and ")}.`;
-
-const STEPS = ["Account", "Google", "Done"];
+const STEPS = ["Account", "Google"];
 
 function Step({
 	at,
 	steps = STEPS,
+	wizard = "Add an account",
+	onExit = () => undefined,
 	title,
 	says,
 	actions,
@@ -37,6 +28,8 @@ function Step({
 }: {
 	at: number;
 	steps?: string[];
+	wizard?: string;
+	onExit?: () => void;
 	title: string;
 	says: string;
 	actions: ReactNode;
@@ -45,10 +38,10 @@ function Step({
 	return (
 		<div className="flex h-dvh flex-col font-sans text-foreground">
 			<Wizard
-				title="Add an account"
+				title={wizard}
 				activeStep={at}
 				onStepChange={() => undefined}
-				onExit={() => undefined}
+				onExit={onExit}
 				steps={steps.map((step, index) => {
 					if (index === at) return { title, description: says };
 					return index < at
@@ -67,16 +60,16 @@ function Step({
 	);
 }
 
-/** Without a Mail offer, Gmail still goes in with an app password. */
+/** Without a Mail offer, Gmail still goes in as another mail account. */
 export function PickAccount({ offered }: { offered: Service[] }) {
-	const [picked, setPicked] = useState("Google");
 	const mail = offered.includes("Mail");
+	const [picked, setPicked] = useState(mail ? "Google" : "Google Calendar");
 	const kinds = [
 		{
-			name: "Google",
+			name: mail ? "Google" : "Google Calendar",
 			description: mail
 				? "Gmail and Google Calendar. You sign in with Google."
-				: "Google Calendar. You sign in with Google.",
+				: "You sign in with Google.",
 			icon: <CalendarDays className="size-5" />,
 		},
 		{
@@ -97,13 +90,7 @@ export function PickAccount({ offered }: { offered: Service[] }) {
 			at={0}
 			title="Which account do you want to add?"
 			says="Choose where your mail or calendar is."
-			actions={
-				<Button className={TOUCH}>
-					{picked === "Another mail account"
-						? "Continue"
-						: `Continue with ${picked}`}
-				</Button>
-			}
+			actions={<Button className={TOUCH}>Continue</Button>}
 		>
 			<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
 				{kinds.map((kind) => (
@@ -120,44 +107,68 @@ export function PickAccount({ offered }: { offered: Service[] }) {
 }
 
 /**
- * The rows are the app's `AccountServiceChoice` with plainer words. The words go
- * into `ACCOUNT_SERVICE_ROWS`, so Microsoft's step reads the same.
+ * The step before Google, and the place where a person lands when it didn't
+ * work. "Sign in again" opens it too. The rows are the app's
+ * `AccountServiceChoice` with plainer words. The words go into
+ * `ACCOUNT_SERVICE_ROWS`, so Microsoft's step reads the same.
  */
-export function ChooseServices({
-	offered,
+export function BeforeGoogle({
+	offered = ["Calendar"],
+	account,
+	task,
+	choose = offered.length > 1 && !task,
+	wrong,
 	refused = false,
+	onExit,
+	onGoogle,
 }: {
-	offered: Service[];
+	offered?: Service[];
+	/** The address to choose, when Remit knows it. */
+	account?: string;
+	/** What the person does with an account that Remit has already. */
+	task?: "Sign in again" | "Add Google Calendar";
+	/** The person picks the services. */
+	choose?: boolean;
+	/** What went wrong at Google. */
+	wrong?: string;
 	/** The button was pressed with nothing ticked. */
 	refused?: boolean;
+	onExit?: () => void;
+	/** With the services that the person asked for. */
+	onGoogle?: (services: Service[]) => void;
 }) {
 	const [picked, setPicked] = useState(refused ? [] : offered);
 	const [nothing, setNothing] = useState(refused);
-	const choice = offered.length > 1;
 	return (
 		<Step
-			at={1}
+			at={task ? 0 : 1}
+			steps={task ? ["Google"] : STEPS}
+			wizard={task}
+			onExit={onExit}
 			title="Sign in with Google"
 			says={
-				choice
+				choose
 					? "Choose what you want to use in Remit."
 					: "See and change your Google events in Remit."
 			}
 			actions={
 				<>
-					<Button variant="secondary" className={TOUCH}>
-						Back
-					</Button>
-					<Button
-						className={TOUCH}
-						onClick={() => setNothing(picked.length === 0)}
-					>
-						Sign in with Google
-					</Button>
+					{!task && (
+						<Button variant="secondary" className={TOUCH}>
+							Back
+						</Button>
+					)}
+					<GoogleButton
+						onClick={() => {
+							setNothing(picked.length === 0);
+							if (picked.length > 0) onGoogle?.(picked);
+						}}
+					/>
 				</>
 			}
 		>
-			{choice && (
+			{wrong && <FailureAlert className="mb-4" title={wrong} />}
+			{choose && (
 				<div className="mb-4 divide-y divide-border">
 					{SERVICES.map(({ id, says }) => (
 						<Field key={id} orientation="horizontal" className="py-2.5">
@@ -167,7 +178,9 @@ export function ChooseServices({
 								onCheckedChange={(checked) => {
 									setNothing(false);
 									setPicked((now) =>
-										checked ? [...now, id] : now.filter((one) => one !== id),
+										SERVICES.map((service) => service.id).filter((one) =>
+											one === id ? checked : now.includes(one),
+										),
 									);
 								}}
 							/>
@@ -182,109 +195,11 @@ export function ChooseServices({
 			{nothing ? (
 				<FailureAlert title="Tick Mail, Calendar or both." />
 			) : (
-				<p className="text-sm text-muted-foreground">
-					{tickEveryBox(picked.length > 0 ? picked : offered)}
-				</p>
-			)}
-		</Step>
-	);
-}
-
-export function Added({ services }: { services: Service[] }) {
-	const [first, ...others] = [...services].reverse();
-	const open = (service: Service) =>
-		service === "Mail" ? "Open mail" : "Open calendar";
-	return (
-		<Step
-			at={2}
-			title="Your Google account is added"
-			says="You don't have to wait here."
-			actions={
-				<>
-					{first && <Button className={TOUCH}>{open(first)}</Button>}
-					{others.map((service) => (
-						<Button key={service} variant="secondary" className={TOUCH}>
-							{open(service)}
-						</Button>
-					))}
-				</>
-			}
-		>
-			<p className="mb-2 text-sm font-medium wrap-anywhere">{ALICE}</p>
-			{services.includes("Mail") && (
-				<CheckRow
-					label="Mail"
-					detail="Coming in now, the newest first."
-					state="running"
+				<AtGoogle
+					account={account}
+					services={picked.length > 0 ? picked : offered}
 				/>
 			)}
-			<CheckRow
-				label="Calendar"
-				detail="Your calendars and their events are coming in now."
-				state="running"
-			/>
-		</Step>
-	);
-}
-
-/** Google lets a person leave a box open. What did get a tick comes in. */
-export function BoxLeftOpen({ mailCameIn }: { mailCameIn: boolean }) {
-	return (
-		<Step
-			at={2}
-			title="Google didn't share your calendar"
-			says="A box on Google's page had no tick."
-			actions={
-				<>
-					<Button className={TOUCH}>Sign in again</Button>
-					<Button variant="secondary" className={TOUCH}>
-						{mailCameIn ? "Go on without it" : "Stop"}
-					</Button>
-				</>
-			}
-		>
-			{mailCameIn && (
-				<CheckRow
-					label="Mail"
-					detail="Coming in now, the newest first."
-					state="running"
-				/>
-			)}
-			<CheckRow
-				label="Calendar"
-				detail="Sign in again and tick every box on Google's page."
-				state="failed"
-			/>
-		</Step>
-	);
-}
-
-/** The person signed in for one account and picked another at Google. */
-export function OtherAccount() {
-	return (
-		<Step
-			at={2}
-			title="That's another Google account"
-			says="Nothing changed in Remit."
-			actions={
-				<>
-					<Button className={TOUCH}>Sign in again</Button>
-					<Button variant="secondary" className={TOUCH}>
-						Stop
-					</Button>
-				</>
-			}
-		>
-			<dl className="grid gap-3 text-sm">
-				<div>
-					<dt className="text-muted-foreground">You chose at Google</dt>
-					<dd className="font-medium wrap-anywhere">{ALICE_WORK}</dd>
-				</div>
-				<div>
-					<dt className="text-muted-foreground">Remit needs</dt>
-					<dd className="font-medium wrap-anywhere">{ALICE}</dd>
-				</div>
-			</dl>
 		</Step>
 	);
 }
@@ -317,7 +232,7 @@ export function AskSorter() {
 	return (
 		<Step
 			at={2}
-			steps={["Account", "Google", "Sorting", "Done"]}
+			steps={[...STEPS, "Sorting"]}
 			title={SORTER_QUESTION.title}
 			says={SORTER_QUESTION.says}
 			actions={

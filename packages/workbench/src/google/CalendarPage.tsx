@@ -32,18 +32,18 @@ import {
 } from "@remit/ui/icons";
 import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
-import { type Change, needsAnswer, shortly, waiting } from "./changes";
+import { type Change, needsAnswer, waiting } from "./changes";
 import { EventPopup } from "./EventPopup";
 import {
 	ALICE,
 	DAY,
-	dayOf,
 	GOOGLE_CALENDARS,
-	hoursOf,
 	OWN,
+	startOf,
 	TOUCH,
 	WEEK,
 } from "./family";
+import { BeforeGoogle } from "./SignIn";
 
 const noop = () => undefined;
 
@@ -60,7 +60,7 @@ function Mark({ change }: { change: Change }) {
 	const Icon = needsAnswer(change) ? TriangleAlert : Clock;
 	return createPortal(
 		<Icon
-			aria-label={shortly(change)}
+			aria-label={change.title}
 			className={cn(
 				"absolute end-1 top-1 size-3.5",
 				needsAnswer(change) ? "text-warning" : "text-muted-foreground",
@@ -135,6 +135,8 @@ export interface CalendarPageProps {
 	connected?: boolean;
 	/** Google ended the sign-in, so nothing comes in or goes out. */
 	signInEnded?: boolean;
+	/** The person just came back from Google, and the first read isn't done. */
+	comingIn?: boolean;
 	/** What is open over the calendar. */
 	open?: "calendars" | "changes" | { eventId: string };
 	children?: ReactNode;
@@ -151,6 +153,7 @@ export function CalendarPage({
 	changes: first = [],
 	connected = true,
 	signInEnded = false,
+	comingIn = false,
 	open: opened,
 	children,
 }: CalendarPageProps) {
@@ -164,6 +167,7 @@ export function CalendarPage({
 	]);
 	const [open, setOpen] = useState(opened);
 	const [ended, setEnded] = useState(signInEnded);
+	const [atGoogle, setAtGoogle] = useState(false);
 
 	const asking = changes.filter(needsAnswer);
 	const openId = typeof open === "object" ? open.eventId : "";
@@ -171,7 +175,7 @@ export function CalendarPage({
 	const openChange = changes.find(({ event }) => event.id === openId);
 
 	const answer = (change: Change, given: "keep" | "drop") => {
-		const { mine, gone } = change;
+		const { wanted, gone } = change;
 		const id = change.event.id;
 		const others = changes.filter((one) => one !== change);
 		if (gone === given) {
@@ -179,10 +183,23 @@ export function CalendarPage({
 			setOpen(undefined);
 		}
 		if (gone === given || given === "drop") return setChanges(others);
-		const event = { ...change.event, ...mine };
+		const event = { ...change.event, ...wanted };
 		setEvents((now) => now.map((one) => (one.id === id ? event : one)));
 		setChanges([...others, { ...waiting, event }]);
 	};
+
+	if (atGoogle)
+		return (
+			<BeforeGoogle
+				account={ALICE}
+				task="Sign in again"
+				onExit={() => setAtGoogle(false)}
+				onGoogle={() => {
+					setAtGoogle(false);
+					setEnded(false);
+				}}
+			/>
+		);
 
 	return (
 		<div className="h-dvh">
@@ -235,7 +252,9 @@ export function CalendarPage({
 						date={DAY}
 						timeZone="Europe/Amsterdam"
 						events={events.filter(({ calendarId }) =>
-							calendars.some(({ id }) => id === calendarId),
+							comingIn
+								? calendarId === OWN.id
+								: calendars.some(({ id }) => id === calendarId),
 						)}
 						colorByCalendarId={COLORS}
 						calendars={calendars}
@@ -280,13 +299,18 @@ export function CalendarPage({
 									CALENDARS.find(({ id }) => id === openEvent.calendarId) ?? OWN
 								}
 								change={openChange}
+								onDelete={() => {
+									setEvents((now) => now.filter(({ id }) => id !== openId));
+									setChanges((now) => now.filter((one) => one !== openChange));
+									setOpen(undefined);
+								}}
 								onAnswer={(given) => openChange && answer(openChange, given)}
-								onSignIn={ended ? () => setEnded(false) : undefined}
+								onSignIn={ended ? () => setAtGoogle(true) : undefined}
 								onClose={() => setOpen(undefined)}
 							/>
 						)}
 					</CalendarView>
-					{(ended || asking.length > 0) && (
+					{(ended || comingIn || asking.length > 0) && (
 						<div className="shrink-0 border-t border-border px-3 py-1">
 							{ended && (
 								<div className="flex w-full items-center gap-2 text-sm">
@@ -300,11 +324,20 @@ export function CalendarPage({
 									<Button
 										variant="secondary"
 										className={TOUCH}
-										onClick={() => setEnded(false)}
+										onClick={() => setAtGoogle(true)}
 									>
 										Sign in again
 									</Button>
 								</div>
+							)}
+							{comingIn && (
+								<p className="flex min-h-11 items-center gap-2 text-sm desktop:min-h-8">
+									<Clock
+										aria-hidden="true"
+										className="size-4 shrink-0 text-muted-foreground"
+									/>
+									Your Google events are coming in.
+								</p>
 							)}
 							{asking.length > 0 && (
 								<Button
@@ -354,10 +387,10 @@ export function CalendarPage({
 										{change.event.title}
 									</span>
 									<span className="block text-muted-foreground">
-										{dayOf(change.event)}, {hoursOf(change.event)}
+										{startOf(change.event)}
 									</span>
 									<span className="block text-muted-foreground">
-										{shortly(change)}
+										{change.title}
 									</span>
 								</span>
 								<ChevronRight className="size-4 shrink-0 text-muted-foreground" />

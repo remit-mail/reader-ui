@@ -1,6 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { CalendarPage } from "./CalendarPage";
-import { newNotReached, notReached, refused } from "./changes";
+import {
+	deleteNotReached,
+	newNotReached,
+	notReached,
+	refused,
+} from "./changes";
 import { CHOIR, LUNCH, SWIMMING } from "./family";
 import { opened } from "./opened";
 
@@ -20,3 +25,5 @@ export const GoogleRefused: Story = opened(refused);
 export const NotReached: Story = opened(notReached);
 
 export const NewEventNotReached: Story = opened(newNotReached);
+
+export const DeleteNotReached: Story = opened(deleteNotReached);

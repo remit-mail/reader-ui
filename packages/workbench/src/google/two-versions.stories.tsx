@@ -6,6 +6,7 @@ import {
 	deletedAtGoogle,
 	deletedHere,
 	repeating,
+	titleAndNotes,
 } from "./changes";
 import { CHOIR, LUNCH, SWIMMING } from "./family";
 import { opened } from "./opened";
@@ -24,6 +25,8 @@ type Story = StoryObj<typeof meta>;
 export const BothChanged: Story = opened(bothChanged);
 
 export const CannotTell: Story = opened(cantTell);
+
+export const TitleAndNotes: Story = opened(titleAndNotes);
 
 export const RepeatingBothChanged: Story = opened(repeating);
 

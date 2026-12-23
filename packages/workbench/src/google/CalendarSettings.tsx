@@ -12,6 +12,7 @@ import {
 import { useId, useState } from "react";
 import { ALICE, GOOGLE_CALENDARS, HIDDEN_AT_GOOGLE } from "./family";
 import { SettingsShell } from "./SettingsShell";
+import { BeforeGoogle } from "./SignIn";
 
 function CalendarRow({
 	calendar,
@@ -56,6 +57,20 @@ export function CalendarSettings({
 	/** The calendar that Google wouldn't let Remit read. */
 	unreadable?: string;
 }) {
+	const [atGoogle, setAtGoogle] = useState(false);
+	const [ended, setEnded] = useState(signInEnded);
+	if (atGoogle)
+		return (
+			<BeforeGoogle
+				account={ALICE}
+				task="Sign in again"
+				onExit={() => setAtGoogle(false)}
+				onGoogle={() => {
+					setAtGoogle(false);
+					setEnded(false);
+				}}
+			/>
+		);
 	return (
 		<SettingsShell at="calendars">
 			<Card>
@@ -66,12 +81,12 @@ export function CalendarSettings({
 					<p className="text-sm text-muted-foreground wrap-anywhere">{ALICE}</p>
 				</CardHeader>
 				<CardContent>
-					{signInEnded && (
+					{ended && (
 						<FailureAlert
 							className="mb-3"
 							title="Google ended the sign-in."
-							error="This happens after a new Google password. Sign in again to go on."
-							onRetry={() => undefined}
+							error="Sign in again to go on."
+							onRetry={() => setAtGoogle(true)}
 							retryLabel="Sign in again"
 						/>
 					)}

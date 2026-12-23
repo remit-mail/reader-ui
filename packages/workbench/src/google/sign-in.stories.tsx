@@ -1,11 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import {
-	Added,
-	BoxLeftOpen,
-	ChooseServices,
-	OtherAccount,
-	PickAccount,
-} from "./SignIn";
+import { ALICE, ALICE_WORK } from "./family";
+import { BeforeGoogle, PickAccount } from "./SignIn";
 
 const meta = {
 	title: "Playground/Proposed/Google/Sign in",
@@ -22,21 +17,39 @@ export const Account: Story = {
 };
 
 export const Google: Story = {
-	name: "2 Sign in",
-	render: () => <ChooseServices offered={["Calendar"]} />,
+	name: "2 Before Google",
+	render: () => <BeforeGoogle />,
 };
 
-export const Done: Story = {
-	name: "3 Added",
-	render: () => <Added services={["Calendar"]} />,
+export const Again: Story = {
+	name: "Sign in again",
+	render: () => <BeforeGoogle task="Sign in again" account={ALICE} />,
 };
 
-export const NothingShared: Story = {
-	name: "A box at Google left open",
-	render: () => <BoxLeftOpen mailCameIn={false} />,
+export const BoxWithoutTick: Story = {
+	name: "Back: a box without a tick",
+	render: () => (
+		<BeforeGoogle
+			account={ALICE}
+			wrong="Google didn't share your calendar. A box had no tick."
+		/>
+	),
 };
 
-export const Other: Story = {
-	name: "Another account picked at Google",
-	render: () => <OtherAccount />,
+export const OtherAccount: Story = {
+	name: "Back: another account",
+	render: () => (
+		<BeforeGoogle
+			task="Sign in again"
+			account={ALICE}
+			wrong={`You chose ${ALICE_WORK}. Remit needs ${ALICE}.`}
+		/>
+	),
+};
+
+export const Stopped: Story = {
+	name: "Back: stopped at Google",
+	render: () => (
+		<BeforeGoogle wrong="You stopped at Google. Nothing changed in Remit." />
+	),
 };
