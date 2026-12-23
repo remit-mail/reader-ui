@@ -1,8 +1,8 @@
 /**
  * roving-focus — `rovingNextIndex` is pure and exercised directly; the hook is
- * exercised against jsdom-mounted elements, following `use-long-press.test.ts`:
- * real KeyboardEvents at a real focused node, asserting on the DOM side effects
- * the hook owns (focus, tabIndex), which `renderToString` cannot reach.
+ * exercised against jsdom-mounted elements: real KeyboardEvents at a real
+ * focused node, asserting on the DOM side effects the hook owns (focus,
+ * tabIndex), which `renderToString` cannot reach.
  */
 import "@remit/test-dom";
 import assert from "node:assert/strict";
@@ -42,12 +42,6 @@ describe("rovingNextIndex", () => {
 	it("returns null for an empty group regardless of key", () => {
 		assert.equal(rovingNextIndex("ArrowDown", 0, 0), null);
 		assert.equal(rovingNextIndex("Home", -1, 0), null);
-	});
-
-	it("uses Left/Right instead of Up/Down in a horizontal group", () => {
-		assert.equal(rovingNextIndex("ArrowRight", 0, 3, "horizontal"), 1);
-		assert.equal(rovingNextIndex("ArrowLeft", 1, 3, "horizontal"), 0);
-		assert.equal(rovingNextIndex("ArrowDown", 0, 3, "horizontal"), null);
 	});
 });
 

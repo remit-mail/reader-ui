@@ -12,8 +12,7 @@
  *      mailbox. Clicking a row opens the normal reading pane (read-only;
  *      editing IMAP drafts in compose is a known follow-up gap).
  *
- * Reuses the remit-ui ComfortableRow / CompactRow with density, under sticky
- * section headers.
+ * The rows are the mail list's comfortable row, under sticky section headers.
  *
  * Dedup note: Remit draft rows and IMAP \Drafts messages have no shared key
  * today (no IMAP APPEND-as-draft path exists). Both sections render without
@@ -27,6 +26,7 @@ import {
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
+	Button,
 	ComfortableRowTextContent,
 	cn,
 	comfortableRowClass,
@@ -109,18 +109,19 @@ const RemitDraftRow = ({
 		{/* It shows on hover, so a finger would hit it unseen. Some Samsung phones
 		    claim to hover, so the pointer has to be fine as well. */}
 		<div className="hidden items-center gap-1 shrink-0 [@media(hover:hover)_and_(pointer:fine)]:flex">
-			<button
-				type="button"
+			<Button
+				variant="ghost"
+				size="icon-xs"
 				onClick={(e) => {
 					e.stopPropagation();
 					onDelete(row.id);
 				}}
 				disabled={isDeleting}
-				className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+				className="text-muted-foreground opacity-0 transition-colors group-hover:opacity-100 hover:text-destructive focus:opacity-100 disabled:pointer-events-auto disabled:opacity-0 group-hover:disabled:opacity-50"
 				title="Delete draft"
 			>
 				<Trash className="size-3.5" />
-			</button>
+			</Button>
 		</div>
 	</button>
 );

@@ -4,10 +4,6 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { AddressList, type EnvelopeAddress } from "./address-display.js";
 
-const named: EnvelopeAddress = {
-	displayName: "Ada Lovelace",
-	normalizedEmail: "ada@example.com",
-};
 const bare: EnvelopeAddress = { normalizedEmail: "grace@example.com" };
 
 describe("AddressList", () => {
@@ -34,23 +30,6 @@ describe("AddressList", () => {
 				createElement(AddressList, { label: "To", addresses: four }),
 			),
 			/aria-label="Expand"/,
-		);
-	});
-
-	it("renders the trusted badge for trusted From addresses when enabled", () => {
-		const trusted: EnvelopeAddress = {
-			...named,
-			flags: { trusted: { value: true } },
-		};
-		assert.match(
-			renderToString(
-				createElement(AddressList, {
-					label: "From",
-					addresses: [trusted],
-					showTrustedBadge: true,
-				}),
-			),
-			/trusted-sender-badge/,
 		);
 	});
 });

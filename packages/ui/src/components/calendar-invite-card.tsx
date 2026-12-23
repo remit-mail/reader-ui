@@ -65,11 +65,6 @@ export interface CalendarInviteCardProps {
 	onRemove?: () => void;
 	/** Wired only when a later message carries a higher SEQUENCE. */
 	onOpenNewer?: () => void;
-	/**
-	 * Replaces the guest tally — a host with a richer guest surface of its own
-	 * passes it here rather than the card growing a second one.
-	 */
-	guests?: ReactNode;
 	/** An answer is on its way to the server; the buttons wait for it. */
 	busy?: boolean;
 	/** Why the last answer did not land, in words the reader can act on. */
@@ -122,7 +117,6 @@ export function CalendarInviteCard({
 	mute,
 	onRemove,
 	onOpenNewer,
-	guests,
 	busy = false,
 	failure = "",
 	reportHref,
@@ -242,12 +236,11 @@ export function CalendarInviteCard({
 
 			{!stale && <CalendarClashStrip clashes={clashes} />}
 
-			{guests ??
-				(attendees.length > 0 && (
-					<p className="text-xs uppercase tracking-wider text-faint">
-						{attendees.length} guests{tally === "" ? "" : ` · ${tally}`}
-					</p>
-				))}
+			{attendees.length > 0 && (
+				<p className="text-xs uppercase tracking-wider text-faint">
+					{attendees.length} guests{tally === "" ? "" : ` · ${tally}`}
+				</p>
+			)}
 
 			{failure !== "" && (
 				<FailureAlert title={failure} reportHref={reportHref} />

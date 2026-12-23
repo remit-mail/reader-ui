@@ -46,11 +46,3 @@ export const OneClash: Story = {
 export const SeveralClashes: Story = {
 	args: { clashes: [dentist, standup] },
 };
-
-/** The caller knows which span was checked, so it words the clear case. */
-export const ClearWithItsOwnWords: Story = {
-	args: {
-		clashes: [],
-		clearText: "Thursday afternoon is empty from 15:15.",
-	},
-};

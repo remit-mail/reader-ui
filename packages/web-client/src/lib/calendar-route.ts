@@ -165,7 +165,7 @@ export function readCalendarIds(value: unknown): string[] {
  * everything is a calendar the query has nothing to say about.
  *
  * Density is absent on purpose: it is how much of a day this device fits on
- * screen, which is a preference the device holds (`lib/calendar-density.ts`)
+ * screen, which is a preference the device holds (`lib/density.ts`)
  * rather than a fact about the view, so it belongs to no tier of the address.
  */
 export const calendarSearchSchema = z.object({

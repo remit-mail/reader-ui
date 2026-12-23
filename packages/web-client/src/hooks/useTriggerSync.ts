@@ -3,17 +3,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useTelemetry } from "../lib/telemetry-context";
 
 interface UseTriggerSyncResult {
-	trigger: (accountId: string) => void;
 	triggerAsync: (accountId: string) => Promise<unknown>;
 	isPending: boolean;
-	// TanStack types this as the generated wire body now that the operation
-	// declares its failures; by the time it arrives, `client.ts`'s error
-	// interceptor has re-wrapped it as an `ApiError` and `taggedFetch` a
-	// transport failure as a `NetworkError`. `unknown` is what the declared type
-	// and the real one agree on, and every reader goes through
-	// `formatErrorMessage`.
-	error: unknown;
-	reset: () => void;
 }
 
 /**
@@ -36,12 +27,7 @@ export const useTriggerSync = (): UseTriggerSyncResult => {
 	});
 
 	return {
-		trigger: (accountId) => {
-			mutation.mutate({ path: { accountId } });
-		},
 		triggerAsync: (accountId) => mutation.mutateAsync({ path: { accountId } }),
 		isPending: mutation.isPending,
-		error: mutation.error,
-		reset: mutation.reset,
 	};
 };

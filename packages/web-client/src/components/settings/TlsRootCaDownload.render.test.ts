@@ -10,7 +10,7 @@ import React, { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { TlsRootCaDownload } from "./TlsRootCaDownload";
 
-// See MessageToolbar.render.test.ts: the SSR test loader transpiles remit-ui
+// See MessageToolbar.render.test.ts: the SSR test loader transpiles @remit/ui
 // `.tsx` (its icon, here) with the classic JSX runtime, which needs a
 // global `React`.
 (globalThis as { React?: typeof React }).React = React;

@@ -5,7 +5,7 @@
  * route. The previous version called `useAuthenticator` at the top of render,
  * which throws `USE_AUTHENTICATOR_ERROR` when no `Authenticator.Provider` is
  * in scope. In local-dev / e2e / the visual harness (`isCognitoConfigured()`
- * === false) `AuthShell` mounts NO provider, so the whole settings/accounts
+ * === false) `CognitoShell` mounts NO provider, so the whole settings/accounts
  * route crashed into the fatal-error escalate page (#745 surfaced this, #741).
  *
  * The fix gates the hook-using inner component behind `isCognitoConfigured()`.
@@ -37,7 +37,7 @@ const renderDialog = (open: boolean): string =>
 describe("DeleteAccountDialog renders without an Authenticator.Provider in scope (#741)", () => {
 	it("mounts WITHOUT calling `useAuthenticator` outside `Authenticator.Provider` — the hook would throw and crash the settings/accounts route into the fatal-error escalate page", () => {
 		// Default test env: `isCognitoConfigured()` returns false — same shape as
-		// `AuthShell` running without the provider. The dialog's hooks
+		// `CognitoShell` running without the provider. The dialog's hooks
 		// (`useAuthenticator`, `useState`, `useMutation`) all run on mount,
 		// before the `open` gate, so rendering it closed still exercises the
 		// gated path. Pre-fix, `useAuthenticator` ran unconditionally here and

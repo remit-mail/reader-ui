@@ -36,7 +36,7 @@ const thursday: CalendarSlotPick[] = [
 	slot("16:00", "16:30"),
 ];
 
-function Offering({ touch, scroll }: { touch?: boolean; scroll?: boolean }) {
+function Offering({ scroll }: { scroll?: boolean }) {
 	const [picked, setPicked] = useState<string[]>(["11:30"]);
 	return (
 		<div className="max-w-sm">
@@ -50,7 +50,6 @@ function Offering({ touch, scroll }: { touch?: boolean; scroll?: boolean }) {
 							: [...prev, slotPick.startTime],
 					)
 				}
-				touch={touch}
 				scroll={scroll}
 			/>
 			<p className="mt-2 text-xs text-faint">
@@ -68,11 +67,6 @@ export const Wrapping: Story = {
 /** A scrolling rail instead, for a panel too narrow to wrap into. */
 export const Scrolling: Story = {
 	render: () => <Offering scroll />,
-};
-
-/** Thumb-sized targets, which is the only difference touch makes. */
-export const Touch: Story = {
-	render: () => <Offering touch />,
 };
 
 /** A day with no gap at this length says so rather than drawing an empty row. */

@@ -5,7 +5,7 @@ import { renderToString } from "react-dom/server";
 import type { CalendarFeedState } from "../../hooks/calendar/useCalendarFeed";
 import { CalendarFeedCard } from "./CalendarFeedCard";
 
-// The node test loader transpiles remit-ui's `.tsx` with the classic JSX
+// The node test loader transpiles @remit/ui's `.tsx` with the classic JSX
 // runtime, which references a global `React`. Vite uses the automatic runtime,
 // so this shim only exists for the SSR test harness.
 (globalThis as { React?: typeof React }).React = React;

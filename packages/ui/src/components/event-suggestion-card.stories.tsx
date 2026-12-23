@@ -46,7 +46,6 @@ const handlers = {
 	onAdd: () => {},
 	onReview: () => {},
 	onDismiss: () => {},
-	onOpenThread: () => {},
 };
 
 /** A booking mail that gave every field it needed to. */
@@ -124,7 +123,6 @@ function GatedCall({ picked }: { picked: string }) {
 				onAdd={(timeZone) => setCarried(`Added on ${timeZone}`)}
 				onReview={(timeZone) => setCarried(`Editor opened on ${timeZone}`)}
 				onDismiss={() => {}}
-				onOpenThread={() => {}}
 			/>
 			<p className="text-xs text-faint">
 				{carried === "" ? "Nothing has left the card yet." : carried}
@@ -151,16 +149,4 @@ export const ZoneWeCannotDetermine: Story = {
 export const ZonePicked: Story = {
 	name: "The clock is picked",
 	render: () => <GatedCall picked="Europe/Lisbon" />,
-};
-
-/** The same card sized for a phone sheet. */
-export const Touch: Story = {
-	render: () => (
-		<EventSuggestionCard
-			suggestion={base}
-			whenText="Friday 19 June – Monday 22 June"
-			touch
-			{...handlers}
-		/>
-	),
 };

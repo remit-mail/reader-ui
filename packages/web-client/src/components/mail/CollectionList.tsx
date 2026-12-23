@@ -412,10 +412,6 @@ export function CollectionList({
 				onTriageContextChange={onTriageContextChange}
 			>
 				<CollectionMessageListPane
-					listTitle={title}
-					sections={[{ id: "collection", threads: rows }]}
-					flatList
-					hideHeader
 					listState={listState}
 					stale={shownSearch.answer === "kept"}
 					listFilter={listFilter}
@@ -428,8 +424,6 @@ export function CollectionList({
 					errorMessage={failure?.message}
 					onRetry={failure?.onRetry}
 					onReportError={handleReportError}
-					selectedThreadId={selectedMessageId}
-					onSelectThread={openRow}
 					isDesktop={isDesktop}
 					selectionBar={<ThreadListSelectionBar title={title} />}
 					listBody={isFirstSync ? <ListSyncing sync={sync} /> : listBody}

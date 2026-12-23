@@ -142,10 +142,6 @@ export interface IntelligencePanelProps {
 	/** The tab showing. Omit to let the panel hold the choice itself. */
 	tab?: IntelligenceTabId;
 	onTabChange?: (tab: IntelligenceTabId) => void;
-	/** Which tab a panel holding its own choice opens on. */
-	defaultTab?: IntelligenceTabId;
-	/** Larger hit targets, for the drawer host on a touch screen. */
-	touch?: boolean;
 	/** The Spam check section, under Sender. */
 	spamCheck?: ReactNode;
 }
@@ -242,14 +238,12 @@ export function IntelligencePanel({
 	calendar,
 	tab,
 	onTabChange,
-	defaultTab = "sender",
-	touch,
 	spamCheck,
 }: IntelligencePanelProps) {
 	const { sender, category, flags = {}, placement, spamAction } = data;
 	const notSpamPendingLabel =
 		spamAction === "undoSpamReport" ? "Undoing…" : "Moving…";
-	const [ownTab, setOwnTab] = useState<IntelligenceTabId>(defaultTab);
+	const [ownTab, setOwnTab] = useState<IntelligenceTabId>("sender");
 	const activeTab = tab ?? ownTab;
 	const calendarTab =
 		calendar !== undefined && activeTab === "calendar" ? calendar : undefined;
@@ -281,7 +275,6 @@ export function IntelligencePanel({
 					data={calendarTab.data}
 					actions={calendarTab.actions}
 					selectedEventId={calendarTab.selectedEventId}
-					touch={touch}
 				/>
 			)}
 

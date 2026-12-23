@@ -47,12 +47,10 @@ function PanelDemo({
 	sender,
 	calendar,
 	initialTab = "calendar",
-	touch,
 }: {
 	sender: IntelligenceData;
 	calendar: IntelligenceCalendarData;
 	initialTab?: IntelligenceTabId;
-	touch?: boolean;
 }) {
 	const [tab, setTab] = useState<IntelligenceTabId>(initialTab);
 	const [rsvp, setRsvp] = useState<RsvpState>(
@@ -146,7 +144,6 @@ function PanelDemo({
 				}}
 				tab={tab}
 				onTabChange={setTab}
-				touch={touch}
 			/>
 			{lastAction !== "" && (
 				<p className="shrink-0 border-t border-border bg-muted px-3 py-2 text-xs text-faint">
