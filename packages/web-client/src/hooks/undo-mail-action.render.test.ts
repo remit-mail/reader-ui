@@ -66,8 +66,16 @@ it("Undo returns each trashed message to its original folder", async () => {
 	assert.deepEqual(
 		http.to("/messages/move").map((call) => call.body),
 		[
-			{ messageIds: ["m1"], destinationMailboxId: "inbox" },
-			{ messageIds: ["m2"], destinationMailboxId: "archive" },
+			{
+				messageIds: ["m1"],
+				destinationMailboxId: "inbox",
+				expectedMailboxId: "trash",
+			},
+			{
+				messageIds: ["m2"],
+				destinationMailboxId: "archive",
+				expectedMailboxId: "trash",
+			},
 		],
 	);
 });
@@ -356,7 +364,7 @@ it("an undo in several requests counts every refusal in one warning", async () =
 	await dom?.waitFor(() => undoButtons().length === 1);
 	dom?.click(undoButtons()[0]);
 	await dom?.waitFor(() => !dom?.text().includes("Undoing"));
-	assert.match(dom?.text() ?? "", /Couldn't move 2 of 200 messages/);
+	assert.match(dom?.text() ?? "", /Couldn't put back 2 of 200 messages/);
 });
 
 it("a move the server partly refused says so and offers no undo", async () => {
@@ -371,6 +379,47 @@ it("a move the server partly refused says so and offers no undo", async () => {
 	await dom?.flush();
 	assert.equal(undoButtons().length, 0);
 	assert.match(dom?.text() ?? "", /Couldn't move 1 of 2 messages/);
+});
+
+it("an undo leaves mail alone that a second tab has moved since", async () => {
+	const folderOf = new Map([
+		["m1", "inbox"],
+		["m2", "inbox"],
+	]);
+	const verbs = mountVerbs((call) => {
+		if (!call.path.endsWith("/messages/move")) return accepted;
+		const { messageIds, destinationMailboxId, expectedMailboxId } =
+			call.body as {
+				messageIds: string[];
+				destinationMailboxId: string;
+				expectedMailboxId?: string;
+			};
+		const stayed = messageIds.filter(
+			(id) => !expectedMailboxId || folderOf.get(id) === expectedMailboxId,
+		);
+		for (const id of stayed) folderOf.set(id, destinationMailboxId);
+		return {
+			successCount: stayed.length,
+			failureCount: messageIds.length - stayed.length,
+		};
+	});
+	verbs.move(
+		[
+			{ id: "m1", mailboxId: "inbox" },
+			{ id: "m2", mailboxId: "inbox" },
+		],
+		"archive",
+	);
+	await dom?.waitFor(() => undoButtons().length === 1);
+	folderOf.set("m1", "trash");
+	dom?.click(undoButtons()[0]);
+	await dom?.waitFor(() => moves()?.length === 2);
+	await dom?.waitFor(() => !dom?.text().includes("Undoing"));
+	assert.deepEqual(Object.fromEntries(folderOf), { m1: "trash", m2: "inbox" });
+	assert.match(
+		dom?.text() ?? "",
+		/Couldn't put back 1 of 2 messages.*moved or deleted after that/,
+	);
 });
 
 it("a partly refused undo goes on with the other folders and offers no retry", async () => {
@@ -394,7 +443,7 @@ it("a partly refused undo goes on with the other folders and offers no retry", a
 		[["m1", "m2"], "inbox"],
 		[["m3"], "sent"],
 	]);
-	assert.match(dom?.text() ?? "", /Couldn't move 1 of 2 messages/);
+	assert.match(dom?.text() ?? "", /Couldn't put back 1 of 2 messages/);
 	assert.doesNotMatch(dom?.text() ?? "", /Try again/);
 });
 
