@@ -13,16 +13,18 @@
  */
 
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { afterEach, describe, it, mock } from "node:test";
 import type {
 	RemitImapCalendarEventInstance,
 	RemitImapCalendarResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import { createElement } from "react";
+import { focusManager } from "@tanstack/react-query";
+import { act, createElement } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
-import { type HttpMock, mockFetch } from "../../test-support/http";
+import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 import { type CalendarData, useCalendarData } from "../useCalendarData";
 import { useAgendaFreeTime } from "./useAgendaFreeTime";
+import { CALENDAR_WINDOW_STALE_TIME } from "./useCalendarEvents";
 import { useInvalidateCalendarReads } from "./useCalendarWrites";
 
 const WORK = "11111111-1111-4111-8111-111111111111";
@@ -81,11 +83,13 @@ const instance = (
 function Probe({
 	date,
 	calendarIds,
+	staysCurrent,
 }: {
 	date: string;
 	calendarIds: readonly string[];
+	staysCurrent?: boolean;
 }) {
-	data = useCalendarData({ view: "week", date, calendarIds });
+	data = useCalendarData({ view: "week", date, calendarIds, staysCurrent });
 	return null;
 }
 
@@ -97,6 +101,7 @@ const mount = async (
 		calendar(WORK, "Work"),
 		calendar(HOME, "Home"),
 	],
+	staysCurrent = false,
 ) => {
 	http = mockFetch((call) =>
 		call.path.endsWith("/calendars")
@@ -106,7 +111,7 @@ const mount = async (
 				: { items: instances },
 	);
 	harness = createDomHarness();
-	harness.renderApp(createElement(Probe, { date, calendarIds }));
+	harness.renderApp(createElement(Probe, { date, calendarIds, staysCurrent }));
 	await harness.flush();
 	await harness.wait(20);
 	await harness.flush();
@@ -140,6 +145,65 @@ describe("the window the grid asks for", () => {
 		await mount("2026-06-10", []);
 		assert.equal(windowsFrom("2026-06-01").length, 1);
 		assert.equal(windowsFrom("2026-06-15").length, 1);
+	});
+});
+
+describe("a calendar that stays open", () => {
+	const isAsking = () => harness?.queryClient.isFetching() !== 0;
+	const waitOutTheInterval = async () => {
+		await act(async () => mock.timers.tick(CALENDAR_WINDOW_STALE_TIME));
+	};
+	afterEach(() => {
+		mock.timers.reset();
+		focusManager.setFocused(undefined);
+	});
+
+	it("asks for its week again, and for nothing while nobody looks", async () => {
+		mock.timers.enable({ apis: ["setInterval"] });
+		await mount("2026-06-10", [], [], undefined, true);
+		await waitOutTheInterval();
+		await harness?.waitFor(
+			() => windowsFrom("2026-06-08").length === 2 && !isAsking(),
+			"the week to be read again",
+		);
+		assert.equal(windowsFrom("2026-06-15").length, 1, "only what is on screen");
+		focusManager.setFocused(false);
+		mock.timers.tick(CALENDAR_WINDOW_STALE_TIME);
+		assert.equal(isAsking(), false, "hidden, it asks nothing");
+	});
+
+	it("leaves every other surface asking once", async () => {
+		mock.timers.enable({ apis: ["setInterval"] });
+		await mount("2026-06-10", []);
+		mock.timers.tick(CALENDAR_WINDOW_STALE_TIME);
+		assert.equal(isAsking(), false);
+	});
+
+	it("keeps its events when asking again fails, where others hear of it", async () => {
+		let other: CalendarData | undefined;
+		const week = { view: "week", date: "2026-06-10", calendarIds: [] } as const;
+		const Both = () => {
+			data = useCalendarData({ ...week, staysCurrent: true });
+			other = useCalendarData(week);
+			return null;
+		};
+		await mount("2026-06-10", [], [instance({})]);
+		harness?.renderApp(createElement(Both));
+		http?.restore();
+		http = mockFetch(() => httpError(500));
+		await act(async () => {
+			void harness?.queryClient.invalidateQueries({
+				predicate: ({ queryKey }) =>
+					JSON.stringify(queryKey).includes("ListCalendarEvents"),
+			});
+		});
+		// Both draw the same read, so once one shows the refusal both have it.
+		await harness?.waitFor(
+			() => Boolean(other?.error),
+			"the refusal to reach the hooks",
+		);
+		assert.equal(data?.error, null);
+		assert.equal(data?.events.length, 1);
 	});
 });
 
