@@ -46,17 +46,25 @@ export function Sheet({
   // Base UI follows whichever touch comes first in the list, and any that moves or lifts
   // counts. The finger that starts a swipe keeps it.
   const finger = useRef<number>(undefined)
-  const isOwnFinger = (event: TouchEvent) => Array.from(event.changedTouches).some((touch) => touch.identifier === finger.current)
   const ownFingerOnly = (event: BaseUIEvent<TouchEvent>) => {
-    if (!isOwnFinger(event)) event.preventBaseUIHandler()
+    if (!Array.from(event.changedTouches).some((touch) => touch.identifier === finger.current)) event.preventBaseUIHandler()
   }
   // The first move of a swipe up opens the sheet, and Base UI puts it under the finger only at
-  // the next one. A finger that rests in between would see it slide all the way up and drop back.
-  // So it waits below the edge.
-  const [pulling, setPulling] = useState(false)
-  const release = (event: BaseUIEvent<TouchEvent>) => {
-    ownFingerOnly(event)
-    if (isOwnFinger(event)) setPulling(false)
+  // the next one. A finger that rests in between would see it slide all the way up and drop
+  // back, so while the finger is down the sheet waits for it below the edge. The lift is heard
+  // on what the finger touched: React hears none once that has left the page.
+  const [held, setHeld] = useState(false)
+  const hold = ({ target, touches }: TouchEvent) => {
+    const { identifier } = touches[0]
+    finger.current = identifier
+    setHeld(true)
+    const lifted = new AbortController()
+    const lift = (event: Event) => {
+      if (!Array.from((event as globalThis.TouchEvent).changedTouches).some((touch) => touch.identifier === identifier)) return
+      lifted.abort()
+      setHeld(false)
+    }
+    for (const type of ["touchend", "touchcancel"]) target.addEventListener(type, lift, { signal: lifted.signal })
   }
 
   return (
@@ -64,11 +72,7 @@ export function Sheet({
       // It opens once its frame is there, so a sheet that mounts open slides in too.
       open={open && frame !== null}
       modal="trap-focus"
-      onOpenChange={(next, { reason }) => {
-        setPulling(next && reason === "swipe")
-        if (next) onOpen?.()
-        else onClose()
-      }}
+      onOpenChange={(next) => (next ? onOpen?.() : onClose())}
       onOpenChangeComplete={(isOpen) => !isOpen && onClosed?.()}
     >
       {/* A swipe that starts on any button in `pull` must bring the sheet up. Base UI starts none
@@ -88,14 +92,14 @@ export function Sheet({
             onPointerDown={(event) => event.preventBaseUIHandler()}
             onTouchStart={(event) => {
               if (event.touches.length > 1) event.preventBaseUIHandler()
-              else finger.current = event.touches[0].identifier
+              else hold(event)
             }}
             onTouchMove={(event) => {
               ownFingerOnly(event)
               if (event.touches[0].identifier !== finger.current) event.preventBaseUIHandler()
             }}
-            onTouchEnd={release}
-            onTouchCancel={release}
+            onTouchEnd={ownFingerOnly}
+            onTouchCancel={ownFingerOnly}
           >
             {pull}
           </Drawer.SwipeArea>
@@ -108,7 +112,7 @@ export function Sheet({
             forceRender
             className={cn(
               "pointer-events-auto! absolute inset-0 bg-scrim opacity-[calc(1-var(--drawer-swipe-progress))] transition-opacity duration-300 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
-              pulling && "not-data-swiping:opacity-0 not-data-swiping:transition-none"
+              held && "not-data-swiping:opacity-0 not-data-swiping:transition-none"
             )}
           />
           <Drawer.VirtualKeyboardProvider>
@@ -126,7 +130,7 @@ export function Sheet({
                   pull ? "max-h-[65%]" : "max-h-[calc(100%-1rem)]",
                   "[transform:translateY(var(--drawer-swipe-movement-y))] transition-[translate,transform] duration-300 ease-[ease] motion-reduce:transition-none",
                   "data-starting-style:[translate:0_100%] data-ending-style:[translate:0_100%] data-ending-style:duration-[calc(var(--drawer-swipe-strength)*300ms)]",
-                  pulling && "not-data-swiping:[translate:0_100%] not-data-swiping:transition-none"
+                  held && "not-data-swiping:[translate:0_100%] not-data-swiping:transition-none"
                 )}
               >
                 <div className="relative flex shrink-0 touch-none items-center gap-1 pt-4 pr-2 pb-1 pl-5 select-none">
