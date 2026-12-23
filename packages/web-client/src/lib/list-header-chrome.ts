@@ -30,8 +30,11 @@ export interface ListHeaderChrome {
 	 * out from above, because the header is inside it.
 	 */
 	searchResults: ReactNode;
-	/** The search's make-this-a-filter row, up only while nothing is ticked. */
-	makeFilterSlot: ReactNode;
+	/**
+	 * The row under the title, up only while nothing is ticked: a search's
+	 * make-this-a-filter, or on a phone the filter that is on.
+	 */
+	idleSlot: ReactNode;
 }
 
 const NO_CHROME: ListHeaderChrome = {
@@ -39,7 +42,7 @@ const NO_CHROME: ListHeaderChrome = {
 	titleMeta: null,
 	searchField: null,
 	searchResults: null,
-	makeFilterSlot: null,
+	idleSlot: null,
 };
 
 export const ListHeaderChromeContext =
