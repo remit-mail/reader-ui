@@ -368,6 +368,24 @@ export const GuestsStillLoading: Story = {
 	},
 };
 
+const expectBlockAboveSheet = async () => {
+	const sheet = await openNewEvent();
+	// The day may still be loading when the sheet opens.
+	const [block, grid] = await waitFor(() => {
+		const drawn = document.querySelector(
+			"[data-slot='event-calendar-event']:has([data-draft-block])",
+		);
+		const around = drawn?.closest("[data-slot='scroll-area-viewport']");
+		if (!drawn || !around) throw new Error("the new event has no block");
+		return [drawn, around];
+	});
+	await waitFor(() => {
+		const { top, bottom } = block.getBoundingClientRect();
+		expect(top).toBeGreaterThanOrEqual(grid.getBoundingClientRect().top);
+		expect(bottom).toBeLessThanOrEqual(sheet.getBoundingClientRect().top);
+	});
+};
+
 /** At three at night the grid opens at the morning, below the block. */
 export const PhoneNewEventAtNight: Story = {
 	name: "Phone new event at night",
@@ -375,21 +393,13 @@ export const PhoneNewEventAtNight: Story = {
 	args: { url: "/calendar/day/2026-06-11" },
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	beforeEach: clockAt(`${STORY_DATE}T03:00:00+02:00`),
-	play: async () => {
-		const sheet = await openNewEvent();
-		// The day may still be loading when the sheet opens.
-		const [block, grid] = await waitFor(() => {
-			const drawn = document.querySelector(
-				"[data-slot='event-calendar-event']:has([data-draft-block])",
-			);
-			const around = drawn?.closest("[data-slot='scroll-area-viewport']");
-			if (!drawn || !around) throw new Error("the new event has no block");
-			return [drawn, around];
-		});
-		await waitFor(() => {
-			const { top, bottom } = block.getBoundingClientRect();
-			expect(top).toBeGreaterThanOrEqual(grid.getBoundingClientRect().top);
-			expect(bottom).toBeLessThanOrEqual(sheet.getBoundingClientRect().top);
-		});
-	},
+	play: expectBlockAboveSheet,
+};
+
+/** The grid ends at midnight, so without room below it the sheet hides the evening. */
+export const PhoneNewEventInTheEvening: Story = {
+	...PhoneNewEventAtNight,
+	name: "Phone new event in the evening",
+	tags: [],
+	beforeEach: clockAt(`${STORY_DATE}T23:10:00+02:00`),
 };

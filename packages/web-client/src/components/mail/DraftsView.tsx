@@ -12,8 +12,8 @@
  *      mailbox. Clicking a row opens the normal reading pane (read-only;
  *      editing IMAP drafts in compose is a known follow-up gap).
  *
- * Reuses the remit-ui ComfortableRow / CompactRow with density, under sticky
- * section headers.
+ * On a phone a long press ticks a draft, as in the other folders. Nothing acts on
+ * ticked drafts yet: a delete would have to reach both the outbox and the folder.
  *
  * Dedup note: Remit draft rows and IMAP \Drafts messages have no shared key
  * today (no IMAP APPEND-as-draft path exists). Both sections render without
@@ -27,7 +27,7 @@ import {
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
-	ComfortableRowTextContent,
+	ComfortableRowBody,
 	cn,
 	comfortableRowClass,
 	Empty,
@@ -35,16 +35,24 @@ import {
 	EmptyHeader,
 	EmptyMedia,
 	EmptyTitle,
-	SenderAvatar,
+	SelectionTopBar,
 	type ThreadRowData,
 	type ThreadSection,
+	useLongPress,
+	useSelection,
 } from "@remit/ui";
 import { FileText, Inbox, Trash } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 
+import { useLayoutTier } from "../../hooks/useLayoutTier";
 import { groupDraftSections } from "../../lib/drafts";
-import { useComposeDraftId, useEditDraft, useOpenThread } from "../../routing";
+import {
+	useBackCloses,
+	useComposeDraftId,
+	useEditDraft,
+	useOpenThread,
+} from "../../routing";
 import { ListHeader } from "./ListHeader";
 
 // ---------------------------------------------------------------------------
@@ -61,71 +69,72 @@ const SectionHeader = ({ label, count }: { label: string; count: number }) => (
 );
 
 // ---------------------------------------------------------------------------
-// Remit-draft row — opens compose for editing
+// Row — opens the draft, or ticks it while drafts are being ticked
 // ---------------------------------------------------------------------------
 
-interface RemitDraftRowProps {
-	row: ThreadRowData;
-	isSelected: boolean;
-	onOpen: (outboxMessageId: string) => void;
-	onDelete: (outboxMessageId: string) => void;
-	isDeleting: boolean;
+interface DraftTicks {
+	isActive: boolean;
+	isTicked: (id: string) => boolean;
+	tick: (id: string) => void;
+	toggle: (id: string) => void;
 }
 
-const RemitDraftRow = ({
+interface DraftRowProps {
+	row: ThreadRowData;
+	isOpen: boolean;
+	onOpen: (id: string) => void;
+	/** Stands in for the sender's avatar. */
+	icon?: ReactNode;
+	/** Absent where drafts can't be ticked, above a phone's width. */
+	ticks?: DraftTicks;
+	children?: ReactNode;
+}
+
+const DraftRow = ({
 	row,
-	isSelected,
+	isOpen,
 	onOpen,
-	onDelete,
-	isDeleting,
-}: RemitDraftRowProps) => (
-	<button
-		type="button"
-		onClick={() => onOpen(row.id)}
-		className={cn("group", comfortableRowClass({ active: isSelected }))}
-	>
-		<FileText className="size-7 shrink-0 text-muted-foreground mt-0.5" />
-		<ComfortableRowTextContent thread={row} />
-		<div className="flex items-center gap-1 shrink-0">
-			<button
-				type="button"
-				onClick={(e) => {
-					e.stopPropagation();
-					onDelete(row.id);
-				}}
-				disabled={isDeleting}
-				className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
-				title="Delete draft"
-			>
-				<Trash className="size-3.5" />
-			</button>
-		</div>
-	</button>
-);
-
-// ---------------------------------------------------------------------------
-// IMAP-draft row — opens reading pane (read-only)
-// ---------------------------------------------------------------------------
-
-interface ImapDraftRowProps {
-	row: ThreadRowData;
-	isSelected: boolean;
-	onOpen: (messageId: string) => void;
-}
-
-const ImapDraftRow = ({ row, isSelected, onOpen }: ImapDraftRowProps) => {
-	const unread = !row.isRead;
+	icon,
+	ticks,
+	children,
+}: DraftRowProps) => {
+	const { longPressProps } = useLongPress({
+		onLongPress: () => ticks?.tick(row.id),
+		disabled: !ticks,
+	});
+	const isTicked = ticks?.isTicked(row.id) ?? false;
 	return (
 		<button
 			type="button"
-			onClick={() => onOpen(row.id)}
-			className={cn("group", comfortableRowClass({ active: isSelected }))}
-		>
-			{unread && (
-				<span className="absolute left-1.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-primary" />
+			{...longPressProps}
+			aria-description={
+				ticks && (isTicked ? "Deselect message" : "Select message")
+			}
+			onClick={() => (ticks?.isActive ? ticks.toggle(row.id) : onOpen(row.id))}
+			className={cn(
+				"group",
+				comfortableRowClass({ active: isOpen }),
+				isTicked && "tint [--c:var(--fabric-primary)]",
+				// The phone's own menu and text selection would take the press.
+				ticks && "select-none [-webkit-touch-callout:none]",
 			)}
-			<SenderAvatar name={row.fromName} />
-			<ComfortableRowTextContent thread={row} />
+		>
+			<ComfortableRowBody
+				thread={row}
+				icon={icon}
+				selection={
+					ticks && {
+						checked: isTicked,
+						alwaysVisible: ticks.isActive,
+						onToggle: (event) => {
+							event.preventDefault();
+							event.stopPropagation();
+							ticks.toggle(row.id);
+						},
+					}
+				}
+			/>
+			{children}
 		</button>
 	);
 };
@@ -158,6 +167,7 @@ export function DraftsView({
 	const editDraft = useEditDraft();
 	const openThread = useOpenThread();
 	const queryClient = useQueryClient();
+	const isPhone = useLayoutTier() === "phone";
 
 	// Fetch the full outbox list — both sources are already fetched by the
 	// client; this is a pure client-side composition (issue #505).
@@ -196,18 +206,56 @@ export function DraftsView({
 
 	const isEmpty = sections.length === 0;
 
+	const {
+		selectedCount,
+		isSelected,
+		select,
+		toggle,
+		clearSelection,
+		intersectWith,
+	} = useSelection();
+	const isTicking = isPhone && selectedCount > 0;
+	const ticks = isPhone
+		? { isActive: isTicking, isTicked: isSelected, tick: select, toggle }
+		: undefined;
+	useEffect(() => {
+		intersectWith(
+			sections.flatMap((section) => section.threads.map(({ id }) => id)),
+		);
+	}, [sections, intersectWith]);
+	useBackCloses(isTicking, () => {
+		clearSelection();
+		return true;
+	});
+
 	return (
 		<section className="flex h-full w-full flex-col">
-			<ListHeader title={title}>
-				{(unreadCount ?? 0) > 0 && (
-					<span className="shrink-0 text-xs text-faint tabular-nums">
-						{unreadCount} unread
-					</span>
-				)}
-			</ListHeader>
+			{isTicking ? (
+				<SelectionTopBar
+					title={title}
+					count={selectedCount}
+					onCancel={clearSelection}
+				/>
+			) : (
+				<ListHeader title={title}>
+					{!isPhone && (unreadCount ?? 0) > 0 && (
+						<span className="shrink-0 text-xs text-faint tabular-nums">
+							{unreadCount} unread
+						</span>
+					)}
+				</ListHeader>
+			)}
 
 			{/* Scrollable body */}
-			<div className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
+			<div
+				className={cn(
+					"flex-1 overflow-y-auto",
+					// Nothing to scroll past the bar, so the message sits as high as in the
+					// other empty folders.
+					!(isPhone && isEmpty) &&
+						"pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]",
+				)}
+			>
 				{isEmpty ? (
 					<Empty className="h-full">
 						<EmptyHeader>
@@ -215,9 +263,11 @@ export function DraftsView({
 								<Inbox />
 							</EmptyMedia>
 							<EmptyTitle>No drafts</EmptyTitle>
-							<EmptyDescription>
-								Messages you start composing will appear here.
-							</EmptyDescription>
+							{!isPhone && (
+								<EmptyDescription>
+									Messages you start composing will appear here.
+								</EmptyDescription>
+							)}
 						</EmptyHeader>
 					</Empty>
 				) : (
@@ -233,22 +283,43 @@ export function DraftsView({
 								{section.threads.map((thread) => {
 									if (section.id === "remit-drafts") {
 										return (
-											<RemitDraftRow
+											<DraftRow
 												key={thread.id}
 												row={thread}
-												isSelected={thread.id === openDraftId}
+												isOpen={thread.id === openDraftId}
 												onOpen={editDraft}
-												onDelete={handleRemitDraftDelete}
-												isDeleting={deleteMutation.isPending}
-											/>
+												icon={
+													<FileText className="size-7 shrink-0 text-muted-foreground mt-0.5" />
+												}
+												ticks={ticks}
+											>
+												{/* It shows on hover, so a finger would hit it unseen. */}
+												{!isPhone && (
+													<div className="flex items-center gap-1 shrink-0">
+														<button
+															type="button"
+															onClick={(e) => {
+																e.stopPropagation();
+																handleRemitDraftDelete(thread.id);
+															}}
+															disabled={deleteMutation.isPending}
+															className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+															title="Delete draft"
+														>
+															<Trash className="size-3.5" />
+														</button>
+													</div>
+												)}
+											</DraftRow>
 										);
 									}
 									return (
-										<ImapDraftRow
+										<DraftRow
 											key={thread.id}
 											row={thread}
-											isSelected={thread.id === selectedMessageId}
+											isOpen={thread.id === selectedMessageId}
 											onOpen={handleImapDraftOpen}
+											ticks={ticks}
 										/>
 									);
 								})}
