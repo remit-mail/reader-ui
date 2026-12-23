@@ -664,20 +664,26 @@ export const ComposeForm = ({
 		[onDraftCreated],
 	);
 
+	const reportRefusal = useCallback(
+		(title: string, saved: SavedDraft) => {
+			// The reason can name an account or an attachment.
+			refusalBannerRef.current = pushError({
+				title,
+				detail: fromRefusedMessage(saved),
+				reportDetail: "The draft can't go out from the chosen account.",
+			});
+		},
+		[pushError],
+	);
+
 	const handleDraftSaved = (saved: SavedDraft) => {
 		const { draft, chosenAccountId } = saved;
 		moveAttachments(draft.outboxMessageId, draft.attachments);
 		savedAccountIdRef.current = draft.accountId;
 		if (draft.accountId === chosenAccountId) return;
 		setRefusedAccountId(chosenAccountId);
-		// The reason can name an account or an attachment.
-		refusalBannerRef.current = pushError({
-			title: sendInFlightRef.current
-				? "Couldn't send message"
-				: "Couldn't change From",
-			detail: fromRefusedMessage(saved),
-			reportDetail: "The draft can't go out from the chosen account.",
-		});
+		// Send reports its own: this can be an older save, of a choice changed since.
+		if (!sendInFlightRef.current) reportRefusal("Couldn't change From", saved);
 	};
 
 	const {
@@ -1047,7 +1053,10 @@ export const ComposeForm = ({
 					reason: `The draft could not be saved, so the file was not attached: ${formatErrorDetail(saved.error) ?? "the request failed"}.`,
 				};
 			}
-			return { outcome: "ready", outboxMessageId: saved.outboxMessageId };
+			return {
+				outcome: "ready",
+				outboxMessageId: saved.draft.outboxMessageId,
+			};
 		}, [
 			settledDraftId,
 			selectedAccountId,
@@ -1371,10 +1380,13 @@ export const ComposeForm = ({
 					return;
 				}
 
-				// The save said why, and it kept the text.
-				if (flushed.accountId !== accountId) return;
+				// Said here, because another draft can be open by now.
+				if (flushed.draft.accountId !== accountId) {
+					reportRefusal("Couldn't send message", flushed);
+					return;
+				}
 
-				const messageId = flushed.outboxMessageId;
+				const messageId = flushed.draft.outboxMessageId;
 
 				const sent = await sendMutation
 					.mutateAsync({
@@ -1418,6 +1430,7 @@ export const ComposeForm = ({
 			startSendPolling,
 			pushError,
 			dismissRefusal,
+			reportRefusal,
 			onClose,
 		],
 	);

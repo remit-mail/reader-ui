@@ -17,7 +17,7 @@ import { registerUpdateBlocker } from "../lib/pwa-update";
 import { sessionStore } from "../lib/session-storage";
 
 export type ImmediateSave =
-	| { outcome: "saved"; outboxMessageId: string; accountId: string }
+	| ({ outcome: "saved" } & SavedDraft)
 	| { outcome: "failed"; error: unknown };
 
 /**
@@ -391,15 +391,12 @@ export const useSaveDraft = ({
 					moveUnsavedEdits(targetId, draft.outboxMessageId);
 					readListAgain();
 				}
+				const saved = { draft, chosenAccountId: data.accountId, refusal };
 				if (targetIdRef.current === targetId) {
 					adoptId(draft.outboxMessageId, data);
-					onDraftSavedRef.current({
-						draft,
-						chosenAccountId: data.accountId,
-						refusal,
-					});
+					onDraftSavedRef.current(saved);
 				}
-				return draft;
+				return saved;
 			}
 
 			const result = await createMutation.mutateAsync({
@@ -411,12 +408,10 @@ export const useSaveDraft = ({
 			acknowledge?.(result.outboxMessageId);
 			adoptId(result.outboxMessageId, data);
 			readListAgain();
-			onDraftSavedRef.current({
-				draft: result,
-				chosenAccountId: data.accountId,
-			});
+			const saved = { draft: result, chosenAccountId: data.accountId };
+			onDraftSavedRef.current(saved);
 			setSaveState(SAVED);
-			return result;
+			return saved;
 		},
 		[
 			createMutation.mutateAsync,
@@ -503,13 +498,7 @@ export const useSaveDraft = ({
 			cancelScheduledSave();
 			writtenRef.current = contentOf(data);
 			return enqueueSave(data, stash(data))
-				.then(
-					(result): ImmediateSave => ({
-						outcome: "saved",
-						outboxMessageId: result.outboxMessageId,
-						accountId: result.accountId,
-					}),
-				)
+				.then((saved): ImmediateSave => ({ outcome: "saved", ...saved }))
 				.catch((error: unknown): ImmediateSave => {
 					setSaveState(SAVE_FAILED);
 					return { outcome: "failed", error };

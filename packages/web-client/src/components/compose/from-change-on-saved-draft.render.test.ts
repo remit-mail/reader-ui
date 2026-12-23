@@ -438,6 +438,44 @@ describe("a From change that the server refuses", () => {
 		);
 	});
 
+	/** The refusal comes once the returned function is called. */
+	const refuseLater = () => {
+		let release = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		onUpdate = async (call) => {
+			await held;
+			return refuse(409, reason)(call);
+		};
+		return release;
+	};
+
+	it("says that Send was refused when another draft is open by then", async () => {
+		await open();
+		const release = refuseLater();
+		chooseFrom(second);
+		await pressSend();
+		openDraft("draft-other");
+		release();
+		await harness.wait(300);
+		assert.deepEqual(sent, []);
+		assert.match(harness.text(), /Couldn't send message/);
+	});
+
+	it("says nothing about an older choice once the mail is sent", async () => {
+		await open();
+		const release = refuseLater();
+		chooseFrom(second);
+		await harness.waitFor(() => updates().length === 1, "the save", 4000);
+		chooseFrom(first);
+		harness.click(harness.byText("button", "Send"));
+		release();
+		await harness.wait(300);
+		assert.equal(sent.length, 1);
+		assert.doesNotMatch(harness.text(), /Couldn't/);
+	});
+
 	const refusals = {
 		"a mail that was sent before": {
 			draft: { status: "failed", lastError: "550 refused" },
