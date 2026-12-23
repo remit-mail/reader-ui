@@ -3,7 +3,7 @@
  *
  * The wizard host wires routing, history and several data hooks together, so
  * the decision is taken out of it and asserted by its result — the same move
- * `runEndingBanner` made for the completion banner. What the run screen then
+ * `runEndingBanner` made for the list's own notice. What the run screen then
  * shows for each state is `@remit/ui`'s `selection-wizard.render.test.ts`, and
  * the poll a refresh re-issues is `../../hooks/useOrganizeJob.render.test.ts`.
  */

@@ -223,7 +223,7 @@ describe("deleting one message or conversation", () => {
 		assert.deepEqual(await deletes(mounted, 1), [{ messageIds: ["m1"] }]);
 	});
 
-	it("says so when another client already moved the message to Trash", async () => {
+	it("sends nothing for a message another client already moved to Trash", async () => {
 		const mounted = mount(
 			createElement(DeleteButton, {
 				mailboxId: INBOX,
@@ -233,7 +233,7 @@ describe("deleting one message or conversation", () => {
 
 		await press(mounted, "Delete");
 
-		assert.match(mounted.text(), /Already in Trash/);
+		assert.equal(http?.to("/messages/delete").length, 0);
 	});
 
 	it("has a guessed Trash confirmed before it erases there", async () => {

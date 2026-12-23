@@ -121,10 +121,6 @@ const listHolds = async (gone: string, kept: string) => {
 	await waitFor(() => expect(page().queryByText(gone)).toBeNull());
 };
 
-/** The line fades in. */
-const undoSays = (title: string) =>
-	waitFor(() => expect(page().getByText(title)).toBeVisible());
-
 /** Where the browser suite swipes from email to email and presses the bar. */
 export const Swipes: Story = { parameters: onItsOwnMail() };
 
@@ -132,11 +128,6 @@ export const ShortEmail: Story = {
 	play: async () => {
 		await press("Archive");
 		await listHolds("Seed swap on Saturday", "Your booklets are ready");
-		await undoSays("Moved to Archive");
-		await userEvent.click(page().getByRole("button", { name: "Undo" }));
-		await expect(
-			await page().findByText("Seed swap on Saturday"),
-		).toBeVisible();
 	},
 };
 
@@ -146,7 +137,6 @@ export const LongEmail: Story = {
 	play: async () => {
 		await press("Trash");
 		await listHolds("Your booklets are ready", "Seed swap on Saturday");
-		await undoSays("Moved to Trash");
 	},
 };
 
@@ -182,7 +172,6 @@ export const AnOlderEmailFromTheList: Story = {
 			within(folders).getByRole("button", { name: "Trash" }),
 		);
 		await listIsBack();
-		await undoSays("Moved to Trash");
 		await waitFor(() =>
 			expect(page().queryByText("Lantern route, in short.")).toBeNull(),
 		);
@@ -205,7 +194,6 @@ export const TheAddressNamesNoEmail: Story = {
 		).toBeVisible();
 		await press("Trash");
 		await listIsBack();
-		await undoSays("Moved to Trash");
 		await expect(page().getByText("Open day, in short.")).toBeVisible();
 	},
 };
@@ -381,7 +369,7 @@ export const MoreForAnotherEmail: Story = {
 	},
 };
 
-/** Trash erases, so it asks first and offers no undo. */
+/** Trash erases, so it asks first. */
 export const InTrash: Story = {
 	args: { url: at("old", "old", mailboxIdFor(PERSONAL, "Trash")) },
 	parameters: onItsOwnMail(),

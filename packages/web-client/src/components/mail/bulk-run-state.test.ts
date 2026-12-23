@@ -38,7 +38,7 @@ describe("what the run screen says a bulk run did", () => {
 		assert.equal(going.matched, 1340);
 	});
 
-	it("ends a run that covered its match on the success screen", () => {
+	it("ends a run that covered its match as complete", () => {
 		const covered = report({ outcome: ended({ done: 100 }) });
 		assert.equal(covered.state, "backApplyComplete");
 		assert.equal(covered.applied, 100);
