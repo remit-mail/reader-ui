@@ -90,7 +90,10 @@ export function CalendarList({
 								type="button"
 								onClick={() => toggleOpen(group.accountId)}
 								aria-expanded={open}
-								className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md text-left text-xs font-label text-faint outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+								className={cn(
+									"flex min-w-0 flex-1 items-center gap-1.5 rounded-md text-left text-xs font-label text-faint outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+									touch && "min-h-11",
+								)}
 							>
 								{open ? (
 									<ChevronDown className="size-3 shrink-0" />
@@ -104,7 +107,7 @@ export function CalendarList({
 									variant="ghost"
 									size="xs"
 									onClick={() => onToggleAccount(group.accountId, !allOn)}
-									className="-my-1 -mr-2 text-faint"
+									className={cn("-my-1 -mr-2 text-faint", touch && "h-11")}
 								>
 									{allOn ? "None" : "All"}
 								</Button>

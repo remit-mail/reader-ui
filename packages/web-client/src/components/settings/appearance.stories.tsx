@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
+import { LIST_DENSITY_KEY } from "../../lib/density";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import { mailWorld } from "../../mocks/story-frame/mail-world";
@@ -30,6 +31,23 @@ export const Appearance: Story = {
 		await expect(
 			canvas.getByText(/System default follows your OS preference/),
 		).toBeVisible();
+	},
+};
+
+/** The choice reaches the list: a folder's rows are 32px high, not 72px. */
+export const CompactInAFolder: Story = {
+	globals: { viewport: { value: "desktop", isRotated: false } },
+	beforeEach: () => () => localStorage.removeItem(LIST_DENSITY_KEY),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(await canvas.findByRole("tab", { name: "Compact" }));
+		await userEvent.click(canvas.getByRole("button", { name: "Back to mail" }));
+		const [inbox] = await canvas.findAllByRole("link", { name: /^Inbox/ });
+		await userEvent.click(inbox);
+		await waitFor(() => {
+			const rows = canvasElement.querySelectorAll("[data-list-row]");
+			expect(rows[0]?.getBoundingClientRect().height).toBe(32);
+		});
 	},
 };
 
