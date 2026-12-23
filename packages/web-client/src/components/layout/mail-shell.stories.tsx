@@ -338,7 +338,9 @@ export const PhoneEmailHidesTheBar: Story = {
 	args: { url: openInInbox },
 	globals: phone,
 	play: async () => {
-		await expect(await conversation()).toBeVisible();
+		await expect(
+			await page().findByText("Q3 planning", {}, { timeout: 5000 }),
+		).toBeVisible();
 		await expect(page().queryByRole("navigation", { name: "Main" })).toBeNull();
 	},
 };
