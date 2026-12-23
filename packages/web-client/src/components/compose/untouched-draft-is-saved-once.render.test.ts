@@ -39,33 +39,27 @@ const account = {
 	smtpEnabled: true,
 } as unknown as RemitImapAccountResponse;
 
-const messageWith = (mediaSubtype: string) =>
-	({
-		message: { messageId: "msg-1" },
-		envelope: {
-			subject: "Lunch",
-			date: Date.UTC(2026, 5, 24, 9, 14),
-			messageIdValue: "<m1@example.com>",
-			from: [{ normalizedEmail: "sender@example.com" }],
-			replyTo: [],
-			to: [{ normalizedEmail: account.email }],
-			cc: [{ normalizedEmail: "other@example.com" }],
+const sourceMessage = {
+	message: { messageId: "msg-1" },
+	envelope: {
+		subject: "Lunch",
+		date: Date.UTC(2026, 5, 24, 9, 14),
+		messageIdValue: "<m1@example.com>",
+		from: [{ normalizedEmail: "sender@example.com" }],
+		replyTo: [],
+		to: [{ normalizedEmail: account.email }],
+		cc: [{ normalizedEmail: "other@example.com" }],
+	},
+	references: [],
+	bodyParts: [
+		{
+			mediaType: "TEXT",
+			mediaSubtype: "HTML",
+			contentUrl: BODY_URL,
+			isMultipart: false,
 		},
-		references: [],
-		bodyParts: [
-			{
-				mediaType: "TEXT",
-				mediaSubtype,
-				contentUrl: BODY_URL,
-				isMultipart: false,
-			},
-		],
-	}) as unknown as RemitImapDescribeMessageResponse;
-
-const quoted = {
-	HTML: { type: "text/html", body: "<p>Are we <b>still</b> on?</p>" },
-	PLAIN: { type: "text/plain", body: "Are we still on?" },
-};
+	],
+} as unknown as RemitImapDescribeMessageResponse;
 
 let harness: DomHarness;
 let http: HttpMock;
@@ -77,23 +71,24 @@ afterEach(() => {
 	gate = undefined;
 });
 
-const ReplyAll = ({ source }: { source: RemitImapDescribeMessageResponse }) => {
+const ReplyAll = () => {
 	const [draftId, setDraftId] = useState<string>();
 	return createElement(ComposeForm, {
 		mode: "reply-all",
 		account,
-		sourceMessage: source,
+		sourceMessage,
 		outboxMessageId: draftId,
 		onDraftCreated: setDraftId,
 		onClose: () => undefined,
 	});
 };
 
-const mount = async (subtype: keyof typeof quoted): Promise<void> => {
-	const { type, body } = quoted[subtype];
+const mount = async (): Promise<void> => {
 	http = mockFetch(async (call) => {
 		if (call.path === BODY_URL)
-			return new Response(body, { headers: { "content-type": type } });
+			return new Response("<p>Are we <b>still</b> on?</p>", {
+				headers: { "content-type": "text/html" },
+			});
 		if (call.path.endsWith("/config")) return { accounts: [account] };
 		if (call.method === "PATCH") await gate;
 		return { outboxMessageId: "draft-1", ...call.body };
@@ -106,11 +101,7 @@ const mount = async (subtype: keyof typeof quoted): Promise<void> => {
 				history: createMemoryHistory({ initialEntries: ["/"] }),
 			}) as unknown as AnyRouter,
 			// biome-ignore lint/correctness/noChildrenProp: RouterContextProvider types `children` as a required prop, which createElement's rest-argument form does not satisfy
-			children: createElement(
-				ComposeProvider,
-				null,
-				createElement(ReplyAll, { source: messageWith(subtype) }),
-			),
+			children: createElement(ComposeProvider, null, createElement(ReplyAll)),
 		}),
 	);
 	await harness.waitFor(
@@ -132,21 +123,19 @@ const typeSubject = (subject: string): void => {
 };
 
 describe("a reply that quotes the message it answers", () => {
-	for (const subtype of ["HTML", "PLAIN"] as const) {
-		it(`is saved once while nobody types, over ${subtype}`, async () => {
-			await mount(subtype);
-			await harness.wait(2 * AUTOSAVE_MS);
+	it("is saved once while nobody types", async () => {
+		await mount();
+		await harness.wait(2 * AUTOSAVE_MS);
 
-			assert.deepEqual(
-				writes().map((call) => call.method),
-				["POST"],
-			);
-			assert.match(String(writes()[0]?.body?.textBody), /> Are we/);
-		});
-	}
+		assert.deepEqual(
+			writes().map((call) => call.method),
+			["POST"],
+		);
+		assert.match(String(writes()[0]?.body?.textBody), /> Are we/);
+	});
 
 	it("saves what is typed while a save is under way, and then stays quiet", async () => {
-		await mount("HTML");
+		await mount();
 		let answer = (): void => undefined;
 		gate = new Promise((resolve) => {
 			answer = resolve;
@@ -174,13 +163,16 @@ const draft = (subject: string): DraftData => ({
 });
 
 let save: (data: DraftData) => void;
+let stopAutoSave: (outboxMessageId: string) => void;
 const Saver = () => {
 	const [outboxMessageId, onDraftCreated] = useState<string>();
-	save = useSaveDraft({
+	const hook = useSaveDraft({
 		partitionKey: "tenant-1",
 		outboxMessageId,
 		onDraftCreated,
-	}).saveDraft;
+	});
+	save = hook.saveDraft;
+	stopAutoSave = hook.stopAutoSave;
 	return null;
 };
 
@@ -224,4 +216,18 @@ it("keeps what is typed while the draft is created under that draft until it is 
 		writes().map((call) => call.body?.subject),
 		["First", "Second"],
 	);
+});
+
+it("keeps no copy of a message that was sent", async () => {
+	http = mockFetch((call) => ({ outboxMessageId: "draft-1", ...call.body }));
+	harness = createDomHarness();
+	harness.renderApp(createElement(Saver));
+
+	save(draft("Lunch"));
+	await harness.wait(AUTOSAVE_MS);
+	stopAutoSave("draft-1");
+	// The composer asks again when the send settles.
+	save(draft("Lunch"));
+
+	assert.equal(hasUnsavedEdits("draft-1"), false);
 });

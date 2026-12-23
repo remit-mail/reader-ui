@@ -1129,9 +1129,11 @@ export const ComposeForm = ({
 	// An empty form is nothing to save, unless it is a saved draft somebody emptied.
 	const savedDraftIsOpen = outboxMessageId !== undefined && draftLoaded;
 
+	// The state, not the ref: an edit made during a send that fails is saved once
+	// the send has settled.
 	useEffect(() => {
 		if (
-			sendInFlightRef.current ||
+			isSending ||
 			(!savedDraftIsOpen &&
 				isFormEmpty(toAddresses, ccAddresses, bccAddresses, subject, body))
 		)
@@ -1147,6 +1149,7 @@ export const ComposeForm = ({
 		loadedPayloadRef.current = undefined;
 		saveDraft(payload);
 	}, [
+		isSending,
 		savedDraftIsOpen,
 		draftPayload,
 		draftIsUnchanged,

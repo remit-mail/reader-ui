@@ -172,7 +172,7 @@ export const useSaveDraft = ({
 		scheduledBlocker.current = undefined;
 		writtenRef.current = undefined;
 	}, []);
-	const closedIdsRef = useRef<Set<string>>(new Set());
+	const closedIdsRef = useRef<Set<string | undefined>>(new Set());
 	const queryClient = useQueryClient();
 
 	// The entry a save writes to. That is the prop, except between a save
@@ -268,7 +268,8 @@ export const useSaveDraft = ({
 			});
 			acknowledge?.();
 			// Text typed since is kept under the address, and the save it asks for
-			// once the id arrives moves it to the draft.
+			// once the id arrives moves it to the draft. Where its first write is
+			// queued already, the same text goes out twice, which does no harm.
 			const isNewest = writtenRef.current === contentOf(data);
 			targetIdRef.current = result.outboxMessageId;
 			if (isNewest) writtenRef.current = contentOf(data);
@@ -314,6 +315,8 @@ export const useSaveDraft = ({
 			const content = contentOf(data);
 			if (writtenRef.current === content) return;
 			cancelScheduledSave();
+			// Sent or discarded: a copy kept in this tab would come back as unsaved.
+			if (closedIdsRef.current.has(targetIdRef.current)) return;
 			// Said now rather than two seconds from now: the composer is holding
 			// text nothing is going to persist, and the moment it starts holding it
 			// is the moment the user has to be able to see that.
@@ -335,8 +338,7 @@ export const useSaveDraft = ({
 				cancelPending.current = undefined;
 				const release = scheduledBlocker.current;
 				scheduledBlocker.current = undefined;
-				const targetId = targetIdRef.current;
-				if (targetId && closedIdsRef.current.has(targetId)) {
+				if (closedIdsRef.current.has(targetIdRef.current)) {
 					release?.();
 					return;
 				}
