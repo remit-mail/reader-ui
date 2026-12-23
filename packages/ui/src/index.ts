@@ -222,8 +222,7 @@ export {
 	type CalendarViewProps,
 	CalendarViewToolbar,
 	type CalendarViewToolbarProps,
-	calendarChip,
-	DRAFT_CHIP,
+	useCalendarChip,
 } from "./components/calendar-view.js";
 export {
 	type CheckAgainFailure,
@@ -869,7 +868,7 @@ export {
 	AlertTitle,
 } from "./components/ui/alert.js";
 export { Button, buttonVariants } from "./components/ui/button.js";
-export { Calendar } from "./components/ui/calendar.js";
+export { Calendar, CalendarDayButton } from "./components/ui/calendar.js";
 export {
 	Card,
 	CardContent,
@@ -990,7 +989,7 @@ export {
 	type CalendarColorClasses,
 	calendarColorClasses,
 } from "./lib/calendar-color.js";
-export type { CalendarDraft } from "./lib/calendar-entries.js";
+export { type CalendarDraft, DRAFT_ID } from "./lib/calendar-entries.js";
 export {
 	type CalendarEventShell,
 	calendarEventBodyClasses,

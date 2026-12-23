@@ -93,3 +93,33 @@ export function freeStretchesByDate(
 		]),
 	);
 }
+
+/**
+ * How many minutes of each day are booked. Measured between instants, because
+ * an hour the clocks repeat starts and ends on the same minute of the day. A day
+ * whose midnight the clocks skip starts at its first instant.
+ */
+export function bookedMinutesByDate(
+	dates: readonly string[],
+	spans: readonly { start: string; end: string }[],
+): Map<string, number> {
+	const busy = mergeBusySpans(
+		spans.map(({ start, end }) => ({
+			from: Date.parse(start),
+			to: Date.parse(end),
+		})),
+	);
+	return new Map(
+		dates.map((date) => {
+			const from = Date.parse(`${date}T00:00`);
+			const to = Date.parse(`${addDays(date, 1)}T00:00`);
+			const booked = busy.reduce(
+				(total, span) =>
+					total +
+					Math.max(0, Math.min(span.to, to) - Math.max(span.from, from)),
+				0,
+			);
+			return [date, booked / 60_000];
+		}),
+	);
+}

@@ -1,3 +1,5 @@
+"use client"
+
 import { useEffect, useMemo, useRef, type CSSProperties } from "react"
 import {
   EventCalendarViewContext,
@@ -658,11 +660,12 @@ function EventCalendarResourceColumn({
         )
         const clamped = Math.min(
           Math.max(minutes, boundsStartMin),
-          boundsEndMin - settings.slotDuration
+          boundsEndMin - settings.snapDuration
         )
         const { start, end } = rangeFromDayMinutes(
           clamped,
-          clamped + settings.slotDuration,
+          // the last slot of the day is cut short, not moved up
+          Math.min(clamped + settings.slotDuration, boundsEndMin),
           dayStart,
           timeZone
         )
