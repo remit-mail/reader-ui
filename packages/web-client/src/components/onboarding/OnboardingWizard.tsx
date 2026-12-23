@@ -655,7 +655,7 @@ function StepAddress({
 
 	const handleSubmit = useCallback(async () => {
 		const trimmed = email.trim();
-		if (!getEmailDomain(trimmed) || !trimmed.includes(".")) {
+		if (!getEmailDomain(trimmed)) {
 			setError("Enter a valid email address.");
 			return;
 		}

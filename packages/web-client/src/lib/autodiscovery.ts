@@ -200,66 +200,66 @@ export const APP_PASSWORD_URLS: Record<string, string> = {
 		"https://help.zoho.com/portal/en/kb/zoho-mail/client-configuration/imap-access/articles/zoho-mail-app-passwords",
 };
 
+/** Whether the text is a hostname of two or more labels, such as mail.example.com. */
+function isDottedHostname(text: string): boolean {
+	const labels = text.split(".");
+	return (
+		labels.length > 1 &&
+		labels.every((label) =>
+			/^[\p{L}\p{M}\p{N}]+(-+[\p{L}\p{M}\p{N}]+)*$/u.test(label),
+		)
+	);
+}
+
 /**
  * The domain of one email address, or null when the text is anything else, such
  * as a pasted list. The lookups below send it to other sites, so it must never
- * hold a part of an address.
+ * hold a part of an address or the name of a machine on a local network.
  */
 export function getEmailDomain(email: string): string | null {
-	const match = /^[^\s@,;<>]+@([\p{L}\p{M}\p{N}.-]+)$/u.exec(email);
-	return match ? match[1].toLowerCase() : null;
+	const domain = /^[^\s@,;<>]+@([^@]+)$/.exec(email)?.[1].toLowerCase();
+	return domain && isDottedHostname(domain) ? domain : null;
 }
 
-function parseMozillaAutoconfigXml(xml: string): DiscoveryResult | null {
+function parseServer(server: Element): ServerSettings | null {
+	const read = (name: string) =>
+		server.querySelector(name)?.textContent?.trim() ?? "";
+	const host = read("hostname");
+	const port = Number(read("port"));
+	if (!isDottedHostname(host)) return null;
+	if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+
+	const socket = read("socketType").toUpperCase();
+	if (socket === "SSL" || socket === "TLS" || socket === "SSL/TLS")
+		return { host, port, security: "tls" };
+	if (socket === "STARTTLS") return { host, port, security: "starttls" };
+	return { host, port, security: "none" };
+}
+
+function parseMozillaAutoconfigXml(
+	xml: string,
+	domain: string,
+): DiscoveryResult | null {
 	try {
 		const parser = new DOMParser();
-		const doc = parser.parseFromString(xml, "application/xml");
+		const doc = parser.parseFromString(
+			xml.replaceAll("%EMAILDOMAIN%", domain),
+			"application/xml",
+		);
 		if (doc.querySelector("parsererror")) return null;
-
-		const securityOf = (server: Element): SecurityMode => {
-			const socket = server
-				.querySelector("socketType")
-				?.textContent?.trim()
-				.toUpperCase();
-			if (socket === "SSL" || socket === "TLS" || socket === "SSL/TLS")
-				return "tls";
-			if (socket === "STARTTLS") return "starttls";
-			return "none";
-		};
 
 		// People go straight on to their password with what is found here, so it
 		// must keep that password encrypted. Reader does not insist on STARTTLS for
 		// IMAP, so only a server that is encrypted from the start will do there.
-		const imap = [...doc.querySelectorAll("incomingServer[type='imap']")].find(
-			(server) => securityOf(server) === "tls",
-		);
-		const smtp = [...doc.querySelectorAll("outgoingServer[type='smtp']")].find(
-			(server) => securityOf(server) !== "none",
-		);
-
+		const imap = [...doc.querySelectorAll("incomingServer[type='imap']")]
+			.map(parseServer)
+			.find((server) => server?.security === "tls");
+		const smtp = [...doc.querySelectorAll("outgoingServer[type='smtp']")]
+			.map(parseServer)
+			.find((server) => server && server.security !== "none");
 		if (!imap || !smtp) return null;
 
-		const imapHost = imap.querySelector("hostname")?.textContent?.trim();
-		const imapPortStr = imap.querySelector("port")?.textContent?.trim();
-
-		const smtpHost = smtp.querySelector("hostname")?.textContent?.trim();
-		const smtpPortStr = smtp.querySelector("port")?.textContent?.trim();
-
-		if (!imapHost || !imapPortStr || !smtpHost || !smtpPortStr) return null;
-
-		return {
-			imap: {
-				host: imapHost,
-				port: Number.parseInt(imapPortStr, 10),
-				security: securityOf(imap),
-			},
-			smtp: {
-				host: smtpHost,
-				port: Number.parseInt(smtpPortStr, 10),
-				security: securityOf(smtp),
-			},
-			source: "mozilla-autoconfig",
-		};
+		return { imap, smtp, source: "mozilla-autoconfig" };
 	} catch {
 		return null;
 	}
@@ -274,7 +274,7 @@ async function fetchMozillaAutoconfig(
 		const res = await fetch(url, { signal });
 		if (!res.ok) return null;
 		const xml = await res.text();
-		const result = parseMozillaAutoconfigXml(xml);
+		const result = parseMozillaAutoconfigXml(xml, domain);
 		if (result) return result;
 		return null;
 	} catch {
@@ -291,7 +291,7 @@ async function fetchDomainAutoconfig(
 		const res = await fetch(url, { signal });
 		if (!res.ok) return null;
 		const xml = await res.text();
-		const result = parseMozillaAutoconfigXml(xml);
+		const result = parseMozillaAutoconfigXml(xml, domain);
 		if (result) return { ...result, source: "domain-autoconfig" };
 		return null;
 	} catch {

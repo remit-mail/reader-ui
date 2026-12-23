@@ -33,14 +33,6 @@ describe("autodiscovery lookups", () => {
 	const answerWith = (body: string) =>
 		mock.method(globalThis, "fetch", async () => new Response(body));
 
-	const config = (...servers: [kind: string, host: string, socket: string][]) =>
-		`<clientConfig><emailProvider>${servers
-			.map(([kind, host, socket]) => {
-				const tag = kind === "imap" ? "incomingServer" : "outgoingServer";
-				return `<${tag} type="${kind}"><hostname>${host}</hostname><port>1</port><socketType>${socket}</socketType></${tag}>`;
-			})
-			.join("")}</emailProvider></clientConfig>`;
-
 	it("sends the domain and no other part of the address", async () => {
 		const lookup = answerWith("");
 		await discoverSettings("someone@Provider.test");
@@ -64,40 +56,103 @@ describe("autodiscovery lookups", () => {
 			"a@one.test/b",
 			"a@b@one.test",
 			"a@",
+			"a.b@localhost",
+			"a@one..test",
+			"a@.one.test",
+			"a@one.test.",
+			"a@-one.test",
+			"a@one-.test",
 		]) {
 			assert.equal(await discoverSettings(text), null, text);
 		}
 		assert.equal(lookup.mock.callCount(), 0);
 	});
 
-	it("takes the first servers that keep the password encrypted", async () => {
-		answerWith(
-			config(
-				["imap", "plain.test", "plain"],
-				["imap", "upgrade.test", "STARTTLS"],
-				["imap", "imap.test", "SSL"],
-				["smtp", "plain.test", "plain"],
-				["smtp", "smtp.test", "STARTTLS"],
-			),
-		);
+	it("takes the first usable servers that keep the password encrypted", async () => {
+		answerWith(`<?xml version="1.0"?>
+<clientConfig version="1.1">
+  <emailProvider id="provider.test">
+    <incomingServer type="imap">
+      <hostname>plain.provider.test</hostname>
+      <port>143</port>
+      <socketType>plain</socketType>
+    </incomingServer>
+    <incomingServer type="imap">
+      <hostname>upgrade.provider.test</hostname>
+      <port>143</port>
+      <socketType>STARTTLS</socketType>
+    </incomingServer>
+    <incomingServer type="imap">
+      <hostname>no-port.provider.test</hostname>
+      <port>none</port>
+      <socketType>SSL</socketType>
+    </incomingServer>
+    <incomingServer type="imap">
+      <port>993</port>
+      <socketType>SSL</socketType>
+    </incomingServer>
+    <incomingServer type="imap">
+      <hostname>imap.provider.test</hostname>
+      <port>993</port>
+      <socketType>SSL</socketType>
+    </incomingServer>
+    <outgoingServer type="smtp">
+      <hostname>plain.provider.test</hostname>
+      <port>25</port>
+      <socketType>plain</socketType>
+    </outgoingServer>
+    <outgoingServer type="smtp">
+      <hostname>smtp.%EMAILDOMAIN%</hostname>
+      <port>587</port>
+      <socketType>STARTTLS</socketType>
+    </outgoingServer>
+  </emailProvider>
+</clientConfig>`);
 		assert.deepEqual(await discoverSettings("someone@provider.test"), {
-			imap: { host: "imap.test", port: 1, security: "tls" },
-			smtp: { host: "smtp.test", port: 1, security: "starttls" },
+			imap: { host: "imap.provider.test", port: 993, security: "tls" },
+			smtp: { host: "smtp.provider.test", port: 587, security: "starttls" },
 			source: "mozilla-autoconfig",
 		});
 	});
 
-	it("leaves the servers to the user when a published one is not encrypted", async () => {
-		for (const servers of [
-			config(["imap", "h.test", "plain"], ["smtp", "h.test", "SSL"]),
-			config(["imap", "h.test", "STARTTLS"], ["smtp", "h.test", "SSL"]),
-			config(["imap", "h.test", "SSL"], ["smtp", "h.test", "plain"]),
-		]) {
-			answerWith(servers);
-			const result = await discoverSettings("someone@provider.test");
-			assert.equal(result?.source, "heuristic");
-			mock.restoreAll();
-		}
+	it("leaves the servers to the user when IMAP is not encrypted from the start", async () => {
+		answerWith(`<?xml version="1.0"?>
+<clientConfig version="1.1">
+  <emailProvider id="provider.test">
+    <incomingServer type="imap">
+      <hostname>imap.provider.test</hostname>
+      <port>143</port>
+      <socketType>STARTTLS</socketType>
+    </incomingServer>
+    <outgoingServer type="smtp">
+      <hostname>smtp.provider.test</hostname>
+      <port>465</port>
+      <socketType>SSL</socketType>
+    </outgoingServer>
+  </emailProvider>
+</clientConfig>`);
+		const result = await discoverSettings("someone@provider.test");
+		assert.equal(result?.source, "heuristic");
+	});
+
+	it("leaves the servers to the user when outgoing mail is not encrypted", async () => {
+		answerWith(`<?xml version="1.0"?>
+<clientConfig version="1.1">
+  <emailProvider id="provider.test">
+    <incomingServer type="imap">
+      <hostname>imap.provider.test</hostname>
+      <port>993</port>
+      <socketType>SSL</socketType>
+    </incomingServer>
+    <outgoingServer type="smtp">
+      <hostname>smtp.provider.test</hostname>
+      <port>25</port>
+      <socketType>plain</socketType>
+    </outgoingServer>
+  </emailProvider>
+</clientConfig>`);
+		const result = await discoverSettings("someone@provider.test");
+		assert.equal(result?.source, "heuristic");
 	});
 });
 
