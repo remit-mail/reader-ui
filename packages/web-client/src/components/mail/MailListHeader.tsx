@@ -245,6 +245,12 @@ export function MailListHeader({
 	const [caretRequest, setCaretRequest] = useState<
 		SearchCaretRequest | undefined
 	>(undefined);
+	const pressedCaret = searchOpen ? searchOpen.caret : undefined;
+	const [seenPress, setSeenPress] = useState<SearchCaretRequest>();
+	if (seenPress !== pressedCaret) {
+		setSeenPress(pressedCaret);
+		if (pressedCaret) setCaretRequest(pressedCaret);
+	}
 	const suggestions = useSearchSuggestions({
 		query: searchInput,
 		cursor: caretPosition,
@@ -511,7 +517,7 @@ export function MailListHeader({
 		],
 	);
 
-	if (tier === "phone" && searchOpen === "screen") {
+	if (tier === "phone" && searchOpen && searchOpen.as === "screen") {
 		const handleSelectResult = (result: SearchResult) => {
 			setRecentSearches(saveRecentSearch(searchInput));
 			onCloseSearch();
