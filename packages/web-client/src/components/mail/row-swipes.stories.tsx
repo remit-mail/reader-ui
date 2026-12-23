@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { applyRequestHandlers } from "msw-storybook-addon";
-import { AppStory } from "@/mocks/story-frame/AppStory";
-import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
+import { AppStory } from "../../mocks/story-frame/AppStory";
+import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import {
 	HOUR,
 	mailboxIdFor,
 	mailWorld,
 	threadRow,
 	WORK,
-} from "@/mocks/story-frame/mail-world";
-import { makeLabel } from "@/test-support/fixtures";
+} from "../../mocks/story-frame/mail-world";
+import { makeLabel } from "../../test-support/fixtures";
 
 const label = makeLabel({ labelId: "label-offsite", name: "Offsite" });
 
