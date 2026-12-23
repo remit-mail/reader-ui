@@ -45,6 +45,7 @@
     "failed": "L’agenda n’a pas été ajouté.",
     "failedAddress": "Ce n’est pas l’adresse web d’un agenda. Copiez à nouveau l’adresse entière. Elle commence par https:// et celle de Google se termine par .ics.",
     "failedRead": "Remit n’a pas pu lire d’agenda à cette adresse. Copiez-la à nouveau et vérifiez qu’il s’agit bien de l’adresse secrète : l’adresse publique de Google ne fonctionne que pour un agenda visible par tous. Si cela échoue encore, réessayez plus tard.",
+    "failedTooLarge": "Cet agenda est trop volumineux pour Remit : un agenda peut faire au maximum {{limit}} Mo. Ajoutez-en un plus petit : dans Google, vous pouvez créer un nouvel agenda, y copier seulement les événements dont vous avez besoin, puis ajouter celui-là.",
     "failedOther": "Remit n’a pas pu le faire pour l’instant. Vérifiez votre connexion et réessayez."
   }
 }

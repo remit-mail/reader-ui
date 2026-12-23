@@ -46,6 +46,8 @@ import type {
 	SystemOperationsGetSystemUpdateResponse,
 	ThreadDetailOperationsListThreadMessagesResponse,
 	ThreadOperationsListThreadsResponse,
+	TrashOperationsEmptyTrashResponse,
+	TrashOperationsGetTrashResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import { delay, type HttpHandler, HttpResponse, http } from "msw";
 import { makeConfig, makeSidebar } from "../../test-support/fixtures";
@@ -67,8 +69,8 @@ export interface MailHandlerOptions {
 	/** The calendar reads: answered, lost on the network, or never answered. */
 	calendarEvents?: "answers" | "fails" | "holds";
 	calendars?: "answers" | "fails" | "holds";
-	/** Adding a calendar: read, not readable, not an address, or never answered. */
-	subscribe?: "reads" | "refused" | "invalid" | "holds";
+	/** Adding a calendar: read, or refused for one of three reasons, or never answered. */
+	subscribe?: "reads" | "refused" | "tooLarge" | "invalid" | "holds";
 	/** How long the address of a calendar takes to read, in milliseconds. */
 	subscribeTakes?: number;
 	/** What reading the subscribed calendars again finds: the same, or `feedEvents`. */
@@ -229,7 +231,11 @@ export const mailHandlers = (
 	seed: MailWorld,
 	options: MailHandlerOptions = {},
 ): HttpHandler[] => {
-	const world = { ...seed, threads: seed.threads.map((row) => ({ ...row })) };
+	const world = {
+		...seed,
+		threads: seed.threads.map((row) => ({ ...row })),
+		mailboxes: seed.mailboxes.map((mailbox) => ({ ...mailbox })),
+	};
 	const addedCalendars: RemitImapCalendarResponse[] = [];
 	const addedEvents: RemitImapCalendarEventInstance[] = [];
 	let feedsReadAt = 0;
@@ -286,6 +292,12 @@ export const mailHandlers = (
 			row.mailboxId = mailboxId ?? trash ?? row.mailboxId;
 		}
 	};
+	const trashOf = (accountId: unknown) =>
+		world.mailboxes.find(
+			(mailbox) =>
+				mailbox.accountId === accountId &&
+				mailbox.specialUse?.includes("Trash"),
+		);
 	let draftsCreated = 0;
 	let userSettings = world.userSettings;
 	const refuseSave = () =>
@@ -424,6 +436,26 @@ export const mailHandlers = (
 					})),
 			}),
 		),
+		http.get(`${API}/accounts/:accountId/trash`, ({ params }) => {
+			const messageCount = trashOf(params.accountId)?.messageCount ?? 0;
+			return HttpResponse.json<TrashOperationsGetTrashResponse>({
+				messageCount,
+				arrivingCount: 0,
+				confirmation: `${messageCount}-counted`,
+			});
+		}),
+		http.post(`${API}/accounts/:accountId/trash/empty`, async ({ params }) => {
+			await delay(400);
+			const trash = trashOf(params.accountId);
+			const deletedCount = trash?.messageCount ?? 0;
+			if (trash) trash.messageCount = 0;
+			world.threads = world.threads.filter(
+				(row) => row.mailboxId !== trash?.mailboxId,
+			);
+			return HttpResponse.json<TrashOperationsEmptyTrashResponse>({
+				deletedCount,
+			});
+		}),
 		http.get(`${API}/accounts/:accountId/labels`, () =>
 			HttpResponse.json<LabelOperationsListLabelsResponse>({
 				items: world.labels,
@@ -687,6 +719,16 @@ export const mailHandlers = (
 					{
 						code: "subscription_unreachable",
 						message: "the calendar was not created: the feed answered HTTP 404",
+					},
+					{ status: 400 },
+				);
+			if (options.subscribe === "tooLarge")
+				return HttpResponse.json(
+					{
+						code: "subscription_too_large",
+						message:
+							"the calendar was not created: the feed is larger than 2.5 MB",
+						details: { maxMegabytes: "2.5" },
 					},
 					{ status: 400 },
 				);

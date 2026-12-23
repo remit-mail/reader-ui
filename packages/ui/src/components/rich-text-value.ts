@@ -27,9 +27,3 @@ export interface ComposeInsertion {
 	version: number;
 	text: string;
 }
-
-export const EMPTY_RICH_TEXT: RichTextValue = {
-	html: "",
-	text: "",
-	formatting: [],
-};

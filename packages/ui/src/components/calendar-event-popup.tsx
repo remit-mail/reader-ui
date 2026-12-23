@@ -4,6 +4,7 @@ import { calendarColorClasses } from "../lib/calendar-color.js";
 import { cn } from "../lib/cn.js";
 import type { CalendarColorId } from "./calendar-types.js";
 import { FailureAlert } from "./failure-alert.js";
+import { Button } from "./ui/button.js";
 
 export interface CalendarFailure {
 	text: string;
@@ -33,9 +34,6 @@ export function CalendarFailureBlock({
 		/>
 	);
 }
-
-const iconButton =
-	"flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40";
 
 export interface CalendarEventPopupCardProps {
 	headingId: string;
@@ -82,34 +80,37 @@ export function CalendarEventPopupCard({
 		<div className="flex flex-col gap-3 p-3">
 			<div className="flex justify-end gap-1">
 				{onEdit && (
-					<button
-						type="button"
+					<Button
+						variant="ghost"
+						size="icon-lg"
 						aria-label="Edit"
 						onClick={onEdit}
-						className={iconButton}
+						className="text-muted-foreground"
 					>
 						<Pencil className="size-4" />
-					</button>
+					</Button>
 				)}
 				{onDelete && (
-					<button
-						type="button"
+					<Button
+						variant="ghost"
+						size="icon-lg"
 						aria-label="Delete"
 						onClick={onDelete}
 						disabled={deleting}
-						className={iconButton}
+						className="text-muted-foreground"
 					>
 						<Trash className="size-4" />
-					</button>
+					</Button>
 				)}
-				<button
-					type="button"
+				<Button
+					variant="ghost"
+					size="icon-lg"
 					aria-label="Close"
 					onClick={onClose}
-					className={iconButton}
+					className="text-muted-foreground"
 				>
 					<X className="size-4" />
-				</button>
+				</Button>
 			</div>
 			<div className="flex gap-3 px-2">
 				<span
@@ -169,14 +170,14 @@ export function CalendarEventGone({
 			<h2 id={headingId} className="text-sm font-medium text-foreground">
 				This event was deleted or moved
 			</h2>
-			<button
+			<Button
+				variant="outline"
 				ref={closeRef}
-				type="button"
 				onClick={onClose}
-				className="self-end rounded-md border border-border px-3 py-1.5 text-dense font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+				className="self-end"
 			>
 				Close
-			</button>
+			</Button>
 		</div>
 	);
 }

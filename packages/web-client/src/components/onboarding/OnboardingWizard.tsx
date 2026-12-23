@@ -852,13 +852,13 @@ export function StepServers({
 							{locked ? (
 								<>
 									Server settings are pre-filled for {preset.label} and locked.{" "}
-									<button
-										type="button"
-										className="text-primary underline"
+									<Button
+										variant="link"
+										className="h-auto p-0 underline"
 										onClick={() => setAdvanced(true)}
 									>
 										Advanced
-									</button>{" "}
+									</Button>{" "}
 									lets you edit them by hand.
 								</>
 							) : (
@@ -1214,9 +1214,9 @@ function StepSync({
 						<div className="mt-2 space-y-2">
 							<p className="text-xs text-destructive">
 								Sync stalled. The account is still active —{" "}
-								<button
-									type="button"
-									className="underline"
+								<Button
+									variant="link"
+									className="h-auto p-0 text-xs text-current underline"
 									onClick={() => {
 										queryClient.invalidateQueries({
 											queryKey: syncOperationsGetSyncStatusOptions({
@@ -1226,7 +1226,7 @@ function StepSync({
 									}}
 								>
 									retry
-								</button>
+								</Button>
 							</p>
 							{syncLastError && (
 								<code className="block rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground">

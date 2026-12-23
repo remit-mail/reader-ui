@@ -1,6 +1,7 @@
 import { CircleAlert, LoaderCircle, Paperclip, X } from "../icons.js";
 import { formatByteSize } from "../lib/attachment-file.js";
 import { cn } from "../lib/cn.js";
+import { Button } from "./ui/button.js";
 
 /**
  * Where one file on a draft stands. A refusal cannot be built without the
@@ -90,22 +91,23 @@ export function ComposeAttachments({
 							</span>
 						</span>
 						{item.state.status === "failed" && item.state.retryable && (
-							<button
-								type="button"
+							<Button
+								variant="link"
+								size="xs"
 								onClick={() => onRetry(item.key)}
-								className="text-xs font-medium text-primary hover:underline"
 							>
 								Try again
-							</button>
+							</Button>
 						)}
-						<button
-							type="button"
+						<Button
+							variant="ghost"
+							size="icon"
 							aria-label={`Remove ${item.filename}`}
 							onClick={() => onRemove(item.key)}
-							className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+							className="text-muted-foreground"
 						>
 							<X className="size-4" aria-hidden />
-						</button>
+						</Button>
 					</div>
 					{item.state.status === "failed" && (
 						<p

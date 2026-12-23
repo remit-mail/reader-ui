@@ -147,7 +147,7 @@ describe("the update poll across the restart it asked for (#468)", () => {
 				surface.section.phase,
 			"reconnecting",
 		);
-		assert.match(dom().html(), /Installing Remit 0\.9\.4/);
+		assert.match(dom().text(), /Installing Remit 0\.9\.4/);
 	});
 
 	test("a connection refused inside the window stays soft, as any transport failure does", async () => {
@@ -161,7 +161,7 @@ describe("the update poll across the restart it asked for (#468)", () => {
 		restarting = true;
 		await repoll();
 
-		assert.match(dom().html(), /Installing Remit 0\.9\.4/);
+		assert.match(dom().text(), /Installing Remit 0\.9\.4/);
 	});
 
 	test("a 502 past the apply budget gives up loudly, still not fatally", async () => {
@@ -175,9 +175,9 @@ describe("the update poll across the restart it asked for (#468)", () => {
 		try {
 			await repoll();
 
-			assert.match(dom().html(), /has not answered since the restart/);
-			assert.match(dom().html(), /remit logs/);
-			assert.doesNotMatch(dom().html(), /Installing Remit 0\.9\.4/);
+			assert.match(dom().text(), /has not answered since the restart/);
+			assert.match(dom().text(), /remit logs/);
+			assert.doesNotMatch(dom().text(), /Installing Remit 0\.9\.4/);
 		} finally {
 			Date.now = realNow;
 		}
@@ -193,12 +193,12 @@ describe("a tab that never pressed install (#468)", () => {
 	test("holds the applying overlay across a 502", async () => {
 		let restarting = false;
 		await mount(() => (restarting ? httpError(502) : reportedRunning()));
-		assert.match(dom().html(), /Installing Remit 0\.9\.4/);
+		assert.match(dom().text(), /Installing Remit 0\.9\.4/);
 
 		restarting = true;
 		await repoll();
 
-		assert.match(dom().html(), /Installing Remit 0\.9\.4/);
+		assert.match(dom().text(), /Installing Remit 0\.9\.4/);
 	});
 
 	test("gives up loudly past the same apply budget, and names the run's own log command", async () => {
@@ -211,9 +211,9 @@ describe("a tab that never pressed install (#468)", () => {
 		try {
 			await repoll();
 
-			assert.match(dom().html(), /has not answered since the restart/);
-			assert.match(dom().html(), /remit logs --since 10m/);
-			assert.doesNotMatch(dom().html(), /Installing Remit 0\.9\.4/);
+			assert.match(dom().text(), /has not answered since the restart/);
+			assert.match(dom().text(), /remit logs --since 10m/);
+			assert.doesNotMatch(dom().text(), /Installing Remit 0\.9\.4/);
 		} finally {
 			Date.now = realNow;
 		}
@@ -235,8 +235,8 @@ describe("a tab that never pressed install (#468)", () => {
 		restarting = true;
 		await repoll();
 
-		assert.match(dom().html(), /Installing Remit 0\.9\.4/);
-		assert.doesNotMatch(dom().html(), /has not answered since the restart/);
+		assert.match(dom().text(), /Installing Remit 0\.9\.4/);
+		assert.doesNotMatch(dom().text(), /has not answered since the restart/);
 
 		// The wait is this tab's, so it still runs out — on this tab's clock.
 		const realNow = Date.now;
@@ -244,7 +244,7 @@ describe("a tab that never pressed install (#468)", () => {
 		try {
 			await repoll();
 
-			assert.match(dom().html(), /has not answered since the restart/);
+			assert.match(dom().text(), /has not answered since the restart/);
 		} finally {
 			Date.now = realNow;
 		}

@@ -1,5 +1,4 @@
 import { type KeyboardEvent, useEffect, useRef } from "react";
-import { formatSpamScore } from "./spam-copy.js";
 import { Button } from "./ui/button.js";
 import { Progress } from "./ui/progress.js";
 
@@ -55,33 +54,5 @@ export function CheckAgainPanel({
 				Stop
 			</Button>
 		</section>
-	);
-}
-
-export type CheckAgainOutcome =
-	| "NowSpam"
-	| "NowSuspected"
-	| "NowClean"
-	| "Unchanged";
-
-const OUTCOME_LABELS: Record<CheckAgainOutcome, string> = {
-	NowSpam: "Now: Spam",
-	NowSuspected: "Now: suspected",
-	NowClean: "Now: clean",
-	Unchanged: "Unchanged",
-};
-
-/** The dashed tag a row carries once its Check again batch lands. */
-export function CheckAgainResultTag({
-	outcome,
-	score,
-}: {
-	outcome: CheckAgainOutcome;
-	score: number;
-}) {
-	return (
-		<span className="inline-flex shrink-0 items-center rounded-md border border-dashed border-input px-1.5 text-xs font-medium leading-4 text-muted-foreground tabular-nums">
-			{`${OUTCOME_LABELS[outcome]} ${formatSpamScore(score)}`}
-		</span>
 	);
 }

@@ -33,7 +33,7 @@ export function SwipeableRow({
 }: {
   leading?: SwipeAction
   trailing?: SwipeAction
-  /** One movement, no second tap. Only for actions the user can undo. */
+  /** One movement, no second tap. Only for an action whose item the user can still find where it went, such as Archive or Trash. */
   actOnRelease?: boolean
   children: ReactNode
 }) {

@@ -6,6 +6,7 @@ import {
 	ComposeAttachmentController,
 	type MintedAttachment,
 } from "./compose-attachment-controller";
+import { newOpenDraft } from "./open-draft";
 
 const DRAFT = "draft-1";
 
@@ -125,9 +126,11 @@ const file = (name: string) => new File(["bytes"], name);
 
 const setup = () => {
 	const server = createServer();
+	const draft = newOpenDraft(DRAFT);
 	const controller = new ComposeAttachmentController({
 		transport: () => server.transport,
 		ensureDraft: async () => ({ outcome: "ready", outboxMessageId: DRAFT }),
+		openDraft: () => draft,
 	});
 	return { server, controller };
 };
@@ -158,7 +161,7 @@ describe("ComposeAttachmentController", () => {
 		await settle();
 		server.answerMint("report.pdf", "att-1");
 		await settle();
-		controller.load(DRAFT, [
+		controller.load([
 			{
 				outboxAttachmentId: "att-1",
 				outboxMessageId: DRAFT,
@@ -451,7 +454,7 @@ describe("ComposeAttachmentController", () => {
 
 		const attaching = controller.attach([file("minutes.pdf")]);
 		await settle();
-		controller.load(DRAFT, [
+		controller.load([
 			{
 				outboxAttachmentId: "att-earlier",
 				outboxMessageId: DRAFT,
@@ -586,6 +589,53 @@ describe("ComposeAttachmentController", () => {
 
 		server.answerMint("minutes.docx", "att-minutes");
 		await attaching;
+		assert.equal(controller.blockingReason(), undefined);
+	});
+
+	it("keeps a file attached after the draft was opened again while a removal waits", async () => {
+		const server = createServer();
+		const first = newOpenDraft(DRAFT);
+		let open = first;
+		const controller = new ComposeAttachmentController({
+			transport: () => server.transport,
+			ensureDraft: async () => ({
+				outcome: "ready",
+				outboxMessageId: open.id ?? "",
+			}),
+			openDraft: () => open,
+		});
+		const onServer = ["kept", "dropped"].map((id) => ({
+			outboxAttachmentId: id,
+			outboxMessageId: DRAFT,
+			filename: `${id}.pdf`,
+			contentType: "application/pdf",
+			sizeBytes: 5,
+			contentId: `${id}@test`,
+			contentUrl: "",
+			state: "Stored" as const,
+		}));
+		controller.load(onServer);
+		const givenUp = controller.attach([file("slow.pdf")]);
+		await settle();
+		const removing = controller.remove("dropped");
+
+		open = newOpenDraft("draft-2");
+		controller.reset();
+		assert.deepEqual(controller.getSnapshot(), []);
+		open = first;
+		controller.reset();
+		controller.load(onServer);
+		const attaching = controller.attach([file("late.pdf")]);
+		await settle();
+		server.answerMint("late.pdf", "att-late");
+		server.answerMint("slow.pdf", "att-slow");
+		await Promise.all([givenUp, removing, attaching]);
+
+		assert.deepEqual(server.keeps, [["kept", "att-late"]]);
+		assert.deepEqual(
+			controller.getSnapshot().map(({ filename }) => filename),
+			["kept.pdf", "late.pdf"],
+		);
 		assert.equal(controller.blockingReason(), undefined);
 	});
 });

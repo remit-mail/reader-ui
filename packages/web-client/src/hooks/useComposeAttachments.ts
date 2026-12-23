@@ -13,6 +13,7 @@ import {
 	type DraftForAttachment,
 } from "../lib/compose-attachment-controller";
 
+import type { OpenDraft } from "../lib/open-draft";
 import { sessionFetch } from "../lib/session";
 import { forgetDraftCopy } from "./useSaveDraft";
 
@@ -39,11 +40,13 @@ const putFile = (
 
 interface UseComposeAttachmentsOptions {
 	ensureDraft: () => Promise<DraftForAttachment>;
+	openDraft: OpenDraft;
 }
 
 /** The composer's side of `ComposeAttachmentController`, over the app's API. */
 export const useComposeAttachments = ({
 	ensureDraft,
+	openDraft,
 }: UseComposeAttachmentsOptions) => {
 	const queryClient = useQueryClient();
 	const onSuccess = (
@@ -97,6 +100,8 @@ export const useComposeAttachments = ({
 	};
 	const ensureDraftRef = useRef(ensureDraft);
 	ensureDraftRef.current = ensureDraft;
+	const openDraftRef = useRef(openDraft);
+	openDraftRef.current = openDraft;
 
 	const [controller] = useState(
 		() =>
@@ -107,6 +112,7 @@ export const useComposeAttachments = ({
 					return transport;
 				},
 				ensureDraft: () => ensureDraftRef.current(),
+				openDraft: () => openDraftRef.current,
 			}),
 	);
 
@@ -128,6 +134,7 @@ export const useComposeAttachments = ({
 		refreshLinks: controller.refreshLinks,
 		storedContent: controller.storedContent,
 		onRemoved: controller.onRemoved,
+		isBusy: controller.isBusy(),
 		blockingReason: controller.blockingReason(),
 	};
 };
