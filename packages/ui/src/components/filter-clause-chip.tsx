@@ -131,7 +131,8 @@ export function ClauseEditor({
 	onCancel,
 }: ClauseEditorProps) {
 	const hint = clauseFieldHint(draft.field);
-	const highlighted = useRef<Suggestion | undefined>(undefined);
+	/** The arrow keys asked for a suggestion since the last letter or Enter. */
+	const reached = useRef(false);
 	const fieldOptions = fields.map((field) => ({
 		value: field,
 		label: clauseFieldLabel(field),
@@ -157,13 +158,13 @@ export function ClauseEditor({
 				</Select>
 				<SuggestCombobox
 					value={draft.value}
-					onValueChange={(value) => onChangeValue?.(value)}
+					onValueChange={(value) => {
+						reached.current = false;
+						onChangeValue?.(value);
+					}}
 					suggestions={suggestions}
 					onPick={(suggestion) => onChangeValue?.(suggestion.value)}
 					label={`${clauseFieldLabel(draft.field)} suggestions`}
-					onHighlight={(suggestion) => {
-						highlighted.current = suggestion;
-					}}
 				>
 					<ComboboxInput
 						aria-label="Clause value"
@@ -171,7 +172,19 @@ export function ClauseEditor({
 						autoComplete="off"
 						showTrigger={false}
 						onKeyDown={(e) => {
-							if (e.key === "Enter" && !highlighted.current) onSubmit?.();
+							if (e.key === "ArrowDown" || e.key === "ArrowUp")
+								reached.current = true;
+							if (e.key !== "Enter") return;
+							// The list takes Enter for the suggestion it highlights.
+							if (e.currentTarget.hasAttribute("aria-activedescendant")) return;
+							// The suggestion asked for has not loaded. Any text may be a
+							// value, so the next Enter takes it as typed.
+							if (reached.current) {
+								reached.current = false;
+								e.preventBaseUIHandler();
+								return;
+							}
+							onSubmit?.();
 						}}
 						className="min-w-40 flex-1"
 					/>
