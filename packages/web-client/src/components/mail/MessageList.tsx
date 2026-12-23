@@ -1178,10 +1178,12 @@ export const MessageList = ({
 	// selection; the desktop toolbar only wires it while searching (below), where
 	// escalating past the loaded page is possible.
 	const selectionSelectAll =
-		escalation.phase.kind !== "escalated" && orderedIds.length > 0
+		escalation.phase.kind !== "escalated"
 			? {
 					checked: allLoadedSelected,
 					indeterminate: selectedCount > 0 && !allLoadedSelected,
+					disabled:
+						listState !== "ready" || listHeaderChrome.searchResults !== null,
 					onChange: () => toggleAll(orderedIds),
 				}
 			: undefined;
