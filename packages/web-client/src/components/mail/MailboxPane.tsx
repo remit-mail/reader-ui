@@ -349,7 +349,6 @@ function MailboxPaneProvider({
 	const {
 		data: threadsData,
 		isLoading,
-		isSuccess,
 		isPlaceholderData,
 		isError,
 		error,
@@ -397,7 +396,7 @@ function MailboxPaneProvider({
 		criteria: searchCriteria,
 		// After the rows, as in `useCollectionList`.
 		enabled:
-			isSuccess &&
+			threadsData !== undefined &&
 			!isPlaceholderData &&
 			shouldRequestResultCount({
 				hasSearchQuery,

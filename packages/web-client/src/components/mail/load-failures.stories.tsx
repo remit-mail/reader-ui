@@ -7,6 +7,12 @@ import {
 	messageUrl,
 } from "../../mocks/story-frame/compose-world";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
+import {
+	mailboxIdFor,
+	mailWorld,
+	newsletterBacklog,
+	PERSONAL,
+} from "../../mocks/story-frame/mail-world";
 
 const world = composeWorld();
 const routeLoad = { timeout: 5000 };
@@ -85,6 +91,36 @@ export const PhoneSearchRecovers: Story = {
 		await retryRecovers("Couldn't load messages", () =>
 			page.findByText("Top matches", {}, routeLoad),
 		)?.(context);
+	},
+};
+
+const losesNextPage = http.get(
+	"/api/mailboxes/:mailboxId/threads/search",
+	({ request }) =>
+		new URL(request.url).searchParams.has("continuationToken")
+			? HttpResponse.error()
+			: undefined,
+);
+
+export const SearchKeepsItsTotal: Story = {
+	tags: ["!dev"],
+	args: { url: `/mail/${mailboxIdFor(PERSONAL, "Inbox")}?q=notes` },
+	parameters: {
+		msw: {
+			handlers: [
+				losesNextPage,
+				...mailHandlers(mailWorld({ threads: newsletterBacklog(14) }), {
+					pageSize: 5,
+				}),
+			],
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const page = within(canvasElement);
+		await page.findByText(/Couldn't load more mail/, {}, routeLoad);
+		await expect(
+			await page.findByText(/^14 results for/, {}, routeLoad),
+		).toBeVisible();
 	},
 };
 

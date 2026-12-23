@@ -152,6 +152,17 @@ const searchRowsRequest = (): HttpCall | undefined =>
 			paramsOf(call).get("query") !== null,
 	);
 
+/** The request that counts the search's unread mail for the header. */
+const searchUnreadRequest = (): HttpCall | undefined =>
+	threadCalls().find((call) => {
+		const params = paramsOf(call);
+		return (
+			params.get("count") === "true" &&
+			params.get("unread") === "true" &&
+			params.get("query") === QUERY
+		);
+	});
+
 const context = (): MailContextValue => ({
 	accounts,
 	mailboxNameIndex: new Map(),
@@ -355,7 +366,11 @@ describe("the Spam offer's count comes from the server (#313)", () => {
 		answerRows();
 		await mounted.waitFor(
 			() => mounted.text().includes(`${SPAM_IN_A} results from Spam`),
-			"the counts to follow the rows",
+			"the Spam count to follow the rows",
+		);
+		await mounted.waitFor(
+			() => searchUnreadRequest() !== undefined,
+			"the unread count to follow the rows",
 		);
 	});
 
