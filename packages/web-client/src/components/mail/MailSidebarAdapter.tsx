@@ -229,16 +229,18 @@ function useMailNav(
 		children,
 		onClick,
 	}) => {
+		// In the drawer, the list that is already open is no step for Back: its link
+		// takes the place of the entry, and the drawer goes with it.
+		const isOpenInDrawer = leavePanel !== undefined && navId === selectedNavId;
 		const link = {
 			className,
 			"aria-label": ariaLabel,
 			title,
 			children,
-			// In the drawer, the list that is already open is no step for Back.
-			replace: leavePanel !== undefined && navId === selectedNavId,
+			replace: isOpenInDrawer,
 			onClick: (event: MouseEvent) => {
 				if (!isPlainClick(event)) return;
-				leavePanel?.();
+				if (!isOpenInDrawer) leavePanel?.();
 				onClick?.();
 			},
 		};
