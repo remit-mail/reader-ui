@@ -259,7 +259,11 @@ export const mailHandlers = (
 					),
 				),
 		);
-		return world.threads.filter((row) => folderIds.has(row.mailboxId));
+		return world.threads.filter(
+			(row) =>
+				folderIds.has(row.mailboxId) ||
+				row.labels?.some((label) => label.labelId === labelId),
+		);
 	};
 
 	return [
