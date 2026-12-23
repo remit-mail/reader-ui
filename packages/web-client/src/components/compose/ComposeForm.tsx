@@ -63,7 +63,6 @@ import { useMessageBodyContent } from "../../hooks/useMessageBodyContent";
 import {
 	dropUnsavedEdits,
 	hasUnsavedEdits,
-	type OpenDraft,
 	type SavedDraft,
 	takeUnsavedEdits,
 	useSaveDraft,
@@ -71,6 +70,7 @@ import {
 import { useSignature } from "../../hooks/useSignature.js";
 import { getErrorStatus, isNotFound } from "../../lib/error-classifier";
 import type { ComposeSeed } from "../../lib/mail-search";
+import { type OpenDraft, settledDraftId } from "../../lib/open-draft";
 import { checkSession } from "../../lib/session";
 import { useConfigureAccountSmtp } from "../../routing";
 import { accountIsMissingSmtp } from "../settings/account-form-helpers.js";
@@ -636,7 +636,6 @@ export const ComposeForm = ({
 		saveError,
 		saveDraft,
 		saveImmediately,
-		settledDraftId,
 		openDraft,
 		isOpen,
 		closeDraft,
@@ -1031,8 +1030,8 @@ export const ComposeForm = ({
 	// The save before this one may have gone through, so nothing kept this text.
 	useEffect(() => {
 		const payload = draftIsGone ? draftPayload() : undefined;
-		if (payload) keepEdits(payload);
-	}, [draftIsGone, draftPayload, keepEdits]);
+		if (payload) keepEdits(openDraft, payload);
+	}, [draftIsGone, draftPayload, keepEdits, openDraft]);
 
 	const handleBodyChange = useCallback((value: RichTextValue) => {
 		if (awaitsEditorReportRef.current) editorReportRef.current = value;
@@ -1043,6 +1042,16 @@ export const ComposeForm = ({
 	const draftIsUnchanged = useCallback(
 		(payload: unknown) => loadedPayloadRef.current === JSON.stringify(payload),
 		[],
+	);
+
+	const reportSaveFailure = useCallback(
+		(error: unknown) =>
+			pushError({
+				title: "Couldn't save draft",
+				detail: formatErrorDetail(error) ?? "Saving the draft failed.",
+				error,
+			}),
+		[pushError],
 	);
 
 	const ensureDraftForAttachment =
@@ -1064,8 +1073,10 @@ export const ComposeForm = ({
 			const payload = draftPayload();
 			if (!payload)
 				return { outcome: "refused", reason: "The draft is still loading." };
-			const saved = await saveImmediately(payload);
+			const saved = await saveImmediately(openDraft, payload);
 			if (saved.outcome === "failed") {
+				// The reason goes to the file, which is off the screen by then.
+				if (!isOpen(openDraft)) reportSaveFailure(saved.error);
 				return {
 					outcome: "refused",
 					reason: `The draft could not be saved, so the file was not attached: ${formatErrorDetail(saved.error) ?? "the request failed"}.`,
@@ -1076,13 +1087,13 @@ export const ComposeForm = ({
 				outboxMessageId: saved.draft.outboxMessageId,
 			};
 		}, [
-			settledDraftId,
 			openDraft,
 			isOpen,
 			selectedAccountId,
 			toAddresses.length,
 			draftPayload,
 			saveImmediately,
+			reportSaveFailure,
 		]);
 
 	const {
@@ -1101,7 +1112,7 @@ export const ComposeForm = ({
 		blockingReason: attachmentBlockingReason,
 	} = useComposeAttachments({
 		ensureDraft: ensureDraftForAttachment,
-		draftSettled: () => settledDraftId(openDraft),
+		openDraft,
 	});
 
 	const queryClient = useQueryClient();
@@ -1129,12 +1140,9 @@ export const ComposeForm = ({
 		pushError,
 	});
 
-	const attachmentsDraftRef = useRef(openDraft);
 	useEffect(() => {
-		if (attachmentsDraftRef.current === openDraft) return;
-		attachmentsDraftRef.current = openDraft;
-		resetAttachments();
-	}, [openDraft, resetAttachments]);
+		if (fieldsDraft !== openDraft) resetAttachments();
+	}, [fieldsDraft, openDraft, resetAttachments]);
 
 	useEffect(() => {
 		if (!draftData || draftData.outboxMessageId !== outboxMessageId) return;
@@ -1145,12 +1153,8 @@ export const ComposeForm = ({
 
 	useEffect(() => {
 		if (!saveError || (draftIsGone && isNotFound(saveError))) return;
-		pushError({
-			title: "Couldn't save draft",
-			detail: formatErrorDetail(saveError) ?? "Saving the draft failed.",
-			error: saveError,
-		});
-	}, [saveError, pushError, draftIsGone]);
+		reportSaveFailure(saveError);
+	}, [saveError, reportSaveFailure, draftIsGone]);
 
 	const sendMutation = useMutation({
 		...outboxDetailOperationsSendOutboxMessageMutation(),
@@ -1311,7 +1315,7 @@ export const ComposeForm = ({
 		}
 		if (draftIsUnchanged(payload)) return;
 		loadedPayloadRef.current = undefined;
-		saveDraft(payload);
+		saveDraft(openDraft, payload);
 	}, [
 		isSending,
 		openDraft,
@@ -1355,8 +1359,11 @@ export const ComposeForm = ({
 			const payload = draftPayload(selectedAccountId, { to, cc, bcc });
 			if (!payload) return false;
 			if (draftIsUnchanged(payload)) return true;
-			const result = await saveImmediately(payload);
-			if (!isOpen(openDraft)) return undefined;
+			const result = await saveImmediately(openDraft, payload);
+			if (!isOpen(openDraft)) {
+				if (result.outcome === "failed") reportSaveFailure(result.error);
+				return undefined;
+			}
 			return result.outcome === "saved";
 		};
 		return () => {
@@ -1378,6 +1385,7 @@ export const ComposeForm = ({
 		subject,
 		body,
 		saveImmediately,
+		reportSaveFailure,
 		openDraft,
 		isOpen,
 	]);
@@ -1392,7 +1400,7 @@ export const ComposeForm = ({
 				const payload = draftPayload(accountId, recipients);
 				if (!payload) return;
 				const createdThisAttempt = !outboxMessageId;
-				const flushed = await saveImmediately(payload);
+				const flushed = await saveImmediately(openDraft, payload);
 
 				if (flushed.outcome === "failed") {
 					if (outboxMessageId && isNotFound(flushed.error)) {
@@ -1483,7 +1491,6 @@ export const ComposeForm = ({
 		openDraft,
 		outboxMessageId,
 		draftIsGone,
-		settledDraftId,
 		deleteMutation,
 		onClose,
 	]);

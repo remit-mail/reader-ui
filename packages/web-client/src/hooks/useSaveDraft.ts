@@ -11,8 +11,15 @@ import {
 	useMutation,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	type SetStateAction,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { getErrorStatus, isNotFound } from "../lib/error-classifier";
+import { newOpenDraft, type OpenDraft } from "../lib/open-draft";
 import { registerUpdateBlocker } from "../lib/pwa-update";
 import { sessionStore } from "../lib/session-storage";
 
@@ -48,41 +55,6 @@ export type UnsavedEdits = Pick<
 	| "htmlBody"
 >;
 
-/**
- * One message in the composer, from the moment it is opened. A new message gets
- * its id from its first save and a From change gives it another one, so whoever
- * asks for something holds this and reads the id when the request goes out.
- */
-export interface OpenDraft {
-	id: string | undefined;
-	/** The account the server has it on, as far as the composer knows. */
-	accountId: string | undefined;
-	/**
-	 * What the last write carries, from the moment it is scheduled. The composer
-	 * asks for a save on every render that may hold an edit, and the same content
-	 * again is none. A write that was dropped or failed leaves nothing here.
-	 */
-	written: string | undefined;
-	/** Drops the write that waits out the debounce. */
-	cancelScheduled: (() => void) | undefined;
-	/** The writes that were asked for and have no answer yet. */
-	unanswered: number;
-	/** Another draft is open in its composer now. */
-	isLeft: boolean;
-	/** Sent or discarded, so nothing is saved to it any more. */
-	isClosed: boolean;
-}
-
-const newOpenDraft = (id: string | undefined): OpenDraft => ({
-	id,
-	accountId: undefined,
-	written: undefined,
-	cancelScheduled: undefined,
-	unanswered: 0,
-	isLeft: false,
-	isClosed: false,
-});
-
 const UNSAVED = "remit:unsaved-draft:";
 const composerPath = () => `${location.pathname}${location.search}`;
 /** Kept per draft, so one draft's edits never land under another's address. */
@@ -94,7 +66,8 @@ type Acknowledge = (draft: string) => void;
 
 /**
  * Which new message a copy under a composer path is of. The next new message
- * has the same path, and starts empty while the one before is still being saved.
+ * has the same path. It starts empty while the one before is still being saved,
+ * and leaves that one's copy alone, in case the save fails.
  */
 const keptNewMessages = new Map<string, OpenDraft>();
 const isLeftWhileSaved = (draft: OpenDraft | undefined): boolean =>
@@ -147,6 +120,19 @@ const moveUnsavedEdits = (from: string, to: string): void => {
 	store.setItem(unsavedKey(to), value);
 };
 
+/** The same for a new message that has its id now, unless the copy is another one's. */
+const moveNewMessageEdits = (draft: OpenDraft, to: string): void => {
+	const store = sessionStore();
+	for (const [key, owner] of keptNewMessages) {
+		if (owner !== draft) continue;
+		keptNewMessages.delete(key);
+		const value = store?.getItem(key);
+		if (!store || !value) continue;
+		store.removeItem(key);
+		store.setItem(unsavedKey(to), value);
+	}
+};
+
 export const hasUnsavedEdits = (draft: string | undefined): boolean =>
 	!!sessionStore()?.getItem(unsavedKey(draft));
 
@@ -161,6 +147,8 @@ export const takeUnsavedEdits = (
 	if (!draft && isLeftWhileSaved(keptNewMessages.get(key))) return;
 	const raw = store?.getItem(key);
 	if (!raw) return undefined;
+	// From here on the copy is of the message that takes it.
+	if (!draft) keptNewMessages.delete(key);
 	const kept: Kept = JSON.parse(raw);
 	if (kept.partitionKey === partitionKey) return kept.edits;
 	store?.removeItem(key);
@@ -168,8 +156,11 @@ export const takeUnsavedEdits = (
 };
 
 /** The reader threw this draft away, so its kept edits must not come back. */
-export const dropUnsavedEdits = (draft: string | undefined): void =>
-	sessionStore()?.removeItem(unsavedKey(draft));
+export const dropUnsavedEdits = (draft: string | undefined): void => {
+	const key = unsavedKey(draft);
+	if (!draft && keptNewMessages.get(key)?.isLeft) return;
+	sessionStore()?.removeItem(key);
+};
 
 interface UseSaveDraftOptions {
 	partitionKey?: string | null;
@@ -319,7 +310,7 @@ export const useSaveDraft = ({
 	);
 	/** The state beside Send is about the draft on screen. */
 	const showSaveState = useCallback(
-		(draft: OpenDraft, state: ComposeSaveState) => {
+		(draft: OpenDraft, state: SetStateAction<ComposeSaveState>) => {
 			if (openDraftRef.current === draft) setSaveState(state);
 		},
 		[],
@@ -337,9 +328,7 @@ export const useSaveDraft = ({
 			if (!partitionKey) return;
 			const key = unsavedKey(draft.id);
 			if (!draft.id) {
-				// The copy of a message that is still being saved stays, in case that
-				// save fails. This one is saved all the same.
-				if (isLeftWhileSaved(keptNewMessages.get(key))) return;
+				if (keptNewMessages.get(key)?.isLeft) return;
 				keptNewMessages.set(key, draft);
 			}
 			const {
@@ -458,6 +447,7 @@ export const useSaveDraft = ({
 				},
 			});
 			acknowledge?.(result.outboxMessageId);
+			moveNewMessageEdits(target, result.outboxMessageId);
 			target.accountId = result.accountId;
 			adoptId(target, result.outboxMessageId, data);
 			readListAgain();
@@ -476,16 +466,12 @@ export const useSaveDraft = ({
 		],
 	);
 
-	// One entry takes one write at a time. Overlapping writes settle in whatever
-	// order the network gives them, so an older body can land last — and two of
-	// them racing while the draft has no id yet each create one.
-	const writesRef = useRef<Promise<void>>(Promise.resolve());
 	const enqueueSave = useCallback(
 		(draft: OpenDraft, data: DraftData, acknowledge?: Acknowledge) => {
 			const release = registerUpdateBlocker(() => true);
 			const { written } = draft;
 			draft.unanswered += 1;
-			const write = writesRef.current
+			const write = draft.writes
 				.then(() => executeSave(draft, data, acknowledge))
 				.catch((error: unknown) => {
 					if (draft.written === written) draft.written = undefined;
@@ -495,15 +481,14 @@ export const useSaveDraft = ({
 					draft.unanswered -= 1;
 					release();
 				});
-			writesRef.current = settled(write);
+			draft.writes = settled(write);
 			return write;
 		},
 		[executeSave],
 	);
 
 	const saveDraft = useCallback(
-		(data: DraftData) => {
-			const draft = openDraftRef.current;
+		(draft: OpenDraft, data: DraftData) => {
 			const content = contentOf(draft, data);
 			if (draft.written === content) return;
 			cancelScheduledSave(draft);
@@ -513,14 +498,14 @@ export const useSaveDraft = ({
 			// text nothing is going to persist, and the moment it starts holding it
 			// is the moment the user has to be able to see that.
 			if (nothingToCreateYet(draft.id, data)) {
-				setSaveState(NOT_SAVED_WITHOUT_A_TO_ADDRESS);
+				showSaveState(draft, NOT_SAVED_WITHOUT_A_TO_ADDRESS);
 				return;
 			}
 			// The sentence goes the moment its reason does, rather than standing
 			// for the two seconds until the write it is no longer true about
 			// lands. Only that sentence is cleared: a "Draft saved" from the
 			// previous write is still the truth about this document.
-			setSaveState((current) =>
+			showSaveState(draft, (current) =>
 				current.status === "unsaved" ? IDLE : current,
 			);
 			draft.written = content;
@@ -549,8 +534,7 @@ export const useSaveDraft = ({
 	// left alone — the caller's own message is the accurate one, and setting
 	// `saveError` would raise a second "Couldn't save draft" banner beside it.
 	const saveImmediately = useCallback(
-		(data: DraftData): Promise<ImmediateSave> => {
-			const draft = openDraftRef.current;
+		(draft: OpenDraft, data: DraftData): Promise<ImmediateSave> => {
 			cancelScheduledSave(draft);
 			draft.written = contentOf(draft, data);
 			return enqueueSave(draft, data, stash(draft, data))
@@ -561,13 +545,6 @@ export const useSaveDraft = ({
 				});
 		},
 		[enqueueSave, cancelScheduledSave, contentOf, stash, showSaveState],
-	);
-
-	/** The draft's id once the writes under way are done, for whoever acts on it next. */
-	const settledDraftId = useCallback(
-		(draft: OpenDraft): Promise<string | undefined> =>
-			writesRef.current.then(() => draft.id),
-		[],
 	);
 
 	// Sending and discarding both take the entry out of draft, and the compose
@@ -582,25 +559,17 @@ export const useSaveDraft = ({
 		[cancelScheduledSave],
 	);
 
-	const keepEdits = useCallback(
-		(data: DraftData) => {
-			stash(openDraftRef.current, data);
-		},
-		[stash],
-	);
-
 	return {
 		saveState,
 		saveError,
 		saveDraft,
 		saveImmediately,
-		settledDraftId,
 		openDraft,
 		isOpen,
 		closeDraft,
 		draftIsGone:
 			outboxMessageId !== undefined && goneDraftId === outboxMessageId,
 		markDraftGone: setGoneDraftId,
-		keepEdits,
+		keepEdits: stash,
 	};
 };

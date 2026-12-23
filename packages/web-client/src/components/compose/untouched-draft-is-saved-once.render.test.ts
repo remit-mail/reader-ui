@@ -173,7 +173,7 @@ const Saver = () => {
 		onDraftCreated,
 		onDraftSaved: () => undefined,
 	});
-	save = hook.saveDraft;
+	save = (data) => hook.saveDraft(hook.openDraft, data);
 	close = () => hook.closeDraft(hook.openDraft);
 	return null;
 };

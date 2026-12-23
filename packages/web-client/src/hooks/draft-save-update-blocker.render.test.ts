@@ -5,7 +5,7 @@ import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
 import { canUpdate } from "../lib/pwa-update";
 import { createDomHarness } from "../test-support/dom";
 import { mockFetch } from "../test-support/http";
-import { useSaveDraft } from "./useSaveDraft";
+import { type DraftData, useSaveDraft } from "./useSaveDraft";
 import "../lib/client";
 
 test("a new draft finishes after unmount without reopening the composer", async () => {
@@ -15,18 +15,19 @@ test("a new draft finishes after unmount without reopening the composer", async 
 		finish = resolve;
 	});
 	let navigations = 0;
-	let save!: ReturnType<typeof useSaveDraft>["saveDraft"];
+	let save!: (data: DraftData) => void;
 	const http = mockFetch(async () => {
 		await saving;
 		return { outboxMessageId: "new-draft" };
 	});
 	function Probe() {
-		save = useSaveDraft({
+		const hook = useSaveDraft({
 			onDraftCreated: () => {
 				navigations++;
 			},
 			onDraftSaved: () => undefined,
-		}).saveDraft;
+		});
+		save = (data) => hook.saveDraft(hook.openDraft, data);
 		return null;
 	}
 	try {
@@ -74,14 +75,15 @@ test("a draft larger than the tab may keep is still saved, and leaves no older c
 	});
 	const harness = createDomHarness();
 	const http = mockFetch(() => ({ outboxMessageId: "draft-1" }));
-	let save!: ReturnType<typeof useSaveDraft>["saveDraft"];
+	let save!: (data: DraftData) => void;
 	function Probe() {
-		save = useSaveDraft({
+		const hook = useSaveDraft({
 			partitionKey: "P",
 			outboxMessageId: "draft-1",
 			onDraftCreated: () => undefined,
 			onDraftSaved: () => undefined,
-		}).saveDraft;
+		});
+		save = (data) => hook.saveDraft(hook.openDraft, data);
 		return null;
 	}
 	const draft = (textBody: string) => ({

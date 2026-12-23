@@ -6,6 +6,7 @@ import type { ComposeAttachmentItem, ComposeAttachmentState } from "@remit/ui";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { ApiError } from "./api";
 import { getErrorStatus } from "./error-classifier";
+import { type OpenDraft, settledDraftId } from "./open-draft";
 
 export type DraftForAttachment =
 	| { outcome: "ready"; outboxMessageId: string }
@@ -55,11 +56,7 @@ export interface AttachmentTransport {
 export interface ComposeAttachmentControllerDeps {
 	transport: () => AttachmentTransport;
 	ensureDraft: () => Promise<DraftForAttachment>;
-	/**
-	 * For the draft that is open now: waits until no save is under way, which can
-	 * give it another id, and answers the id it has then.
-	 */
-	openDraftSettled: () => () => Promise<string | undefined>;
+	openDraft: () => OpenDraft;
 }
 
 interface Entry extends ComposeAttachmentItem {
@@ -71,10 +68,15 @@ interface Entry extends ComposeAttachmentItem {
 	contentUrl: string | null;
 }
 
-/** The files of one draft. A request about them goes to that draft. */
+/**
+ * The files of one draft. A request about them goes to that draft, and one that
+ * is opened again has the same files, so what is still under way counts them.
+ */
 interface DraftFiles {
+	draft: OpenDraft;
 	entries: Entry[];
-	settledId: () => Promise<string | undefined>;
+	/** Off the screen, and on the draft until the server has dropped them. */
+	removing: Map<string, Entry>;
 }
 
 interface AttachmentRejection {
@@ -160,6 +162,7 @@ const fromServer = (attachment: RemitImapOutboxAttachmentResponse): Entry => ({
  * leave the upload to finish and the file to go out unseen.
  */
 export class ComposeAttachmentController {
+	private readonly filesOf = new WeakMap<OpenDraft, DraftFiles>();
 	private open: DraftFiles;
 	private snapshot: ComposeAttachmentItem[] = [];
 	private readonly listeners = new Set<() => void>();
@@ -167,12 +170,22 @@ export class ComposeAttachmentController {
 	private readonly reservationsInFlight = new Set<Promise<void>>();
 	private readonly inFlight = new Map<string, AbortController>();
 	private readonly mintedAfterRemoval = new Map<string, string>();
-	private readonly removing = new Map<string, string>();
 	private readonly removedListeners = new Set<(contentId: string) => void>();
 	private loaded = false;
 
 	constructor(private readonly deps: ComposeAttachmentControllerDeps) {
-		this.open = { entries: [], settledId: deps.openDraftSettled() };
+		this.open = this.filesOfOpenDraft();
+	}
+
+	private filesOfOpenDraft(): DraftFiles {
+		const draft = this.deps.openDraft();
+		const files = this.filesOf.get(draft) ?? {
+			draft,
+			entries: [],
+			removing: new Map(),
+		};
+		this.filesOf.set(draft, files);
+		return files;
 	}
 
 	private get entries(): Entry[] {
@@ -229,12 +242,12 @@ export class ComposeAttachmentController {
 
 	/** A request that names the draft by its id is under way or about to start. */
 	isBusy = (): boolean =>
-		this.removing.size > 0 ||
+		this.open.removing.size > 0 ||
 		this.entries.some((entry) => entry.state.status === "uploading");
 
 	blockingReason = (): string | undefined => {
-		const [removing] = this.removing.values();
-		if (removing !== undefined) return `Removing "${removing}"…`;
+		const [removing] = this.open.removing.values();
+		if (removing) return `Removing "${removing.filename}"…`;
 		const uploading = this.entries.find(
 			(entry) => entry.state.status === "uploading",
 		);
@@ -458,7 +471,7 @@ export class ComposeAttachmentController {
 		while (this.reservationsInFlight.size > 0) {
 			await Promise.all([...this.reservationsInFlight]);
 		}
-		const outboxMessageId = await draft.settledId();
+		const outboxMessageId = await settledDraftId(draft.draft);
 		if (outboxMessageId === undefined) return null;
 		return this.deps
 			.transport()
@@ -564,10 +577,10 @@ export class ComposeAttachmentController {
 
 		// Until the server has dropped it the file is still on the draft, and a
 		// Send pressed in that window would carry it.
-		this.removing.set(key, entry.filename);
+		owner.removing.set(key, entry);
 		this.set(this.entries);
 		const failure = await this.syncKept(owner);
-		this.removing.delete(key);
+		owner.removing.delete(key);
 		this.set(this.entries);
 		const serverId = entry.serverId ?? this.mintedAfterRemoval.get(key) ?? null;
 		this.mintedAfterRemoval.delete(key);
@@ -594,8 +607,16 @@ export class ComposeAttachmentController {
 
 	load = (attachments: readonly RemitImapOutboxAttachmentResponse[]): void => {
 		this.loaded = true;
+		const removing = new Set(
+			[...this.open.removing].map(
+				([key, entry]) => entry.serverId ?? this.mintedAfterRemoval.get(key),
+			),
+		);
+		const kept = attachments.filter(
+			(attachment) => !removing.has(attachment.outboxAttachmentId),
+		);
 		const listed = new Set(
-			attachments.map((attachment) => attachment.outboxAttachmentId),
+			kept.map((attachment) => attachment.outboxAttachmentId),
 		);
 		const attachedHere = this.entries.filter(
 			(entry) =>
@@ -603,7 +624,7 @@ export class ComposeAttachmentController {
 				(entry.serverId === null || !listed.has(entry.serverId)),
 		);
 		this.set([
-			...attachments.map(
+			...kept.map(
 				(attachment) =>
 					this.entries.find(
 						(entry) =>
@@ -615,14 +636,18 @@ export class ComposeAttachmentController {
 		]);
 	};
 
-	/** Another draft is open now. */
+	/**
+	 * Another draft is open now. An upload to the one before is given up, and
+	 * what the server has of that one is read again when it is opened.
+	 */
 	reset = (): void => {
 		for (const controller of this.inFlight.values()) controller.abort();
 		this.inFlight.clear();
-		this.mintedAfterRemoval.clear();
-		this.removing.clear();
+		this.open.entries = this.entries
+			.filter((entry) => entry.state.status !== "uploading")
+			.map((entry) => ({ ...entry, file: null }));
 		this.loaded = false;
-		this.open = { entries: [], settledId: this.deps.openDraftSettled() };
-		this.set([]);
+		this.open = this.filesOfOpenDraft();
+		this.set(this.entries);
 	};
 }

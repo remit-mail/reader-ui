@@ -356,6 +356,31 @@ describe("a draft that is left for another one while it is saved", () => {
 		assertTwoIsUntouched();
 	});
 
+	it("says that it was not saved when closing had to wait for that", async () => {
+		await mount("draft-one");
+		const release = holdFirstWrite(httpError(500));
+		harness.type(subject(), "Typed first");
+		void closeRequestRef.current?.();
+		await openTwo();
+		assert.doesNotMatch(harness.text(), /Couldn't/);
+		await release();
+
+		assert.match(harness.text(), /Couldn't save draft/);
+	});
+
+	it("does not hold back the other one while its save is slow", async () => {
+		await mount("draft-one");
+		const release = holdFirstWrite();
+		harness.type(subject(), "Typed first");
+		await harness.waitFor(() => writes().length === 1, "the autosave", 4000);
+		await openTwo();
+		press("Send");
+		await harness.waitFor(() => sent.length === 1, "the second is sent");
+		assert.deepEqual(sent, ["draft-two"]);
+		await release();
+		assert.equal(stored.get("draft-one")?.subject, "Typed first");
+	});
+
 	it("shows its files again when it is opened again", async () => {
 		await mount("draft-one");
 		open(undefined);
@@ -413,6 +438,49 @@ describe("a new message that is left before it has an id", () => {
 		assert.deepEqual(sent, ["draft-new-2"]);
 		assert.deepEqual(subjects(), ["New one", "New two", "one", "two"]);
 		assert.equal(subject().value, "New two");
+	});
+
+	it("has its last text when it is opened again before that is saved", async () => {
+		await mount(undefined);
+		let isUpdateHeld = true;
+		let created = () => {};
+		const creating = new Promise<undefined>((resolve) => {
+			created = () => resolve(undefined);
+		});
+		hold = (call) => {
+			if (!isWrite(call)) return;
+			if (call.method === "POST") return creating;
+			return isUpdateHeld ? new Promise(() => {}) : undefined;
+		};
+		newMessage("New first");
+		await harness.waitFor(() => writes().length === 1, "the autosave", 4000);
+		harness.type(subject(), "New last");
+		await openTwo();
+		created();
+		await harness.waitFor(() => stored.has("draft-new-2"), "the new draft");
+		await harness.wait(50);
+		open("draft-new-2");
+		await harness.waitFor(() => subject().value !== "", "the new message");
+
+		assert.equal(subject().value, "New last");
+		isUpdateHeld = false;
+	});
+
+	it("keeps its text when the next new message is discarded and its save fails", async () => {
+		await mount(undefined);
+		const release = holdFirstWrite(httpError(500));
+		newMessage("New one");
+		await harness.waitFor(() => writes().length === 1, "the autosave", 4000);
+		await openTwo();
+		open(undefined);
+		await harness.wait(50);
+		assert.equal(subject().value, "");
+		harness.click(harness.byLabel("Discard"));
+		await release();
+		assert.match(harness.text(), /Couldn't save draft/);
+		await openTwo();
+		open(undefined);
+		await harness.waitFor(() => subject().value === "New one", "its text");
 	});
 
 	it("is thrown away when Discard was pressed before it had its id", async () => {
