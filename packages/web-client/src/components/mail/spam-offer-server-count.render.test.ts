@@ -159,7 +159,6 @@ const context = (): MailContextValue => ({
 	resultFolderIndex: FOLDERS,
 	searchQuery: QUERY,
 	searchInput: QUERY,
-	searchViewKey: "inbox",
 	searchOpen: false,
 	onCloseSearch: () => undefined,
 	onSearchChange: () => undefined,

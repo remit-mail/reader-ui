@@ -99,7 +99,6 @@ const mailContext = (query: string): MailContextValue => ({
 	resultFolderIndex: EMPTY_RESULT_FOLDER_INDEX,
 	searchQuery: query,
 	searchInput: query,
-	searchViewKey: "list",
 	searchOpen: false,
 	onCloseSearch: () => undefined,
 	onSearchChange: () => undefined,

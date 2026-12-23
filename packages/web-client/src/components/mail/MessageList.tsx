@@ -449,6 +449,12 @@ export const MessageList = ({
 		estimateSize: () =>
 			density === "compact" ? COMPACT_ITEM_HEIGHT : COMFORTABLE_ITEM_HEIGHT,
 		overscan: OVERSCAN_COUNT,
+		scrollPaddingEnd: parentRef.current
+			? // `auto`, where no bar covers the list, is no number.
+				Number.parseFloat(
+					getComputedStyle(parentRef.current).scrollPaddingBottom,
+				) || 0
+			: 0,
 	});
 
 	// Index of the open thread (for scroll-into-view of the reading pane target).
@@ -1294,7 +1300,7 @@ export const MessageList = ({
 				role="listbox"
 				aria-multiselectable
 				aria-label={listTitle}
-				className="flex-1 overflow-y-auto px-2 pb-[var(--app-tab-bar,0px)]"
+				className="flex-1 overflow-y-auto px-2 pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]"
 			>
 				{/* Virtualizer scaffolding — presentational so the listbox sees the
 				    rows as its options rather than these positioning wrappers. */}

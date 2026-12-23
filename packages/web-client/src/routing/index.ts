@@ -50,6 +50,7 @@ export {
 } from "./open-thread";
 export {
 	useCloseOutboxDraft,
+	useLeaveGoneOutboxDraft,
 	useOpenOutboxDraft,
 	useOutboxDraftId,
 } from "./outbox-draft";

@@ -78,8 +78,8 @@ export function createAppHistory(): RouterHistory {
 
 	const { push, replace } = history;
 	history.push = (path, state, options) => {
-		const { pathname, search, hash } = history.location;
-		const isSamePage = path === pathname + search;
+		const { pathname, hash } = history.location;
+		const isSamePage = path.split(/[?#]/)[0] === pathname;
 		return isSamePage && parseOpenPanel(hash.slice(1))
 			? replace(path, state, options)
 			: push(path, state, options);

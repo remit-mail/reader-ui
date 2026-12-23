@@ -35,12 +35,6 @@ export interface MailContextValue {
 	searchQuery: string;
 	/** Live (pre-debounce) search input — the search field binds this. */
 	searchInput: string;
-	/**
-	 * Identity of the view the current search belongs to (`lib/mail-route.ts`).
-	 * It changes when the user leaves that view, which is when search ends: the
-	 * query re-seeds from the new URL and any search chrome collapses (#47).
-	 */
-	searchViewKey: string;
 	/** Search in the phone's bar opened the field on this view. */
 	searchOpen: boolean;
 	onCloseSearch: () => void;
@@ -72,7 +66,6 @@ export const useMailContext = (): MailContextValue => {
 			resultFolderIndex: EMPTY_RESULT_FOLDER_INDEX,
 			searchQuery: "",
 			searchInput: "",
-			searchViewKey: "",
 			searchOpen: false,
 			onCloseSearch: () => {},
 			onSearchChange: () => {},

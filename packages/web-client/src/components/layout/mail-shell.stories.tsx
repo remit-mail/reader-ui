@@ -332,6 +332,65 @@ export const PhoneSearchFromTheOutbox: Story = {
 	},
 };
 
+/** A message that was sent while it was open leaves the reader on the outbox. */
+export const PhoneOutboxMessageGone: Story = {
+	tags: ["!dev"],
+	args: { url: "/mail/outbox/draft/sent-already" },
+	globals: phone,
+	play: async () => {
+		await expect(
+			await page().findByRole("navigation", { name: "Main" }),
+		).toBeVisible();
+		await expect(
+			page().getByRole("heading", { level: 1, name: "Outbox" }),
+		).toBeVisible();
+	},
+};
+
+export const PhoneFoldersFailed: Story = {
+	args: { url: "/mail/inbox#nav" },
+	globals: phone,
+	parameters: {
+		msw: {
+			handlers: [
+				http.get("/api/config", () => HttpResponse.error()),
+				...mailHandlers(world),
+			],
+		},
+	},
+	play: async () => {
+		await expect(
+			await within(await folders()).findByRole(
+				"button",
+				{ name: /Retry|Try again/ },
+				{ timeout: 10_000 },
+			),
+		).toBeVisible();
+	},
+};
+
+/** The keyboard's cursor stays above the bar as it goes down the list. */
+export const PhoneKeyboardClearsTheBar: Story = {
+	tags: ["!dev"],
+	args: { url: inbox },
+	globals: phone,
+	parameters: { msw: { handlers: mailHandlers(fullWorld) } },
+	play: async () => {
+		const first = await page().findByText("Q3 planning");
+		await expect(first).toBeVisible();
+		const bar = page().getByRole("navigation", { name: "Main" });
+		// Enough rows to reach the bar, and not the end of the list.
+		for (let step = 0; step < 10; step++) await userEvent.keyboard("j");
+		await waitFor(() => {
+			const row = document.activeElement as HTMLElement;
+			expect(row).toHaveAttribute("data-message-id", "msg-digest-5");
+			expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+				bar.getBoundingClientRect().top,
+			);
+		});
+	},
+};
+
 /** An open email has the screen to itself. */
 export const PhoneEmailHidesTheBar: Story = {
 	tags: ["!dev"],

@@ -95,7 +95,6 @@ function Header() {
 			resultFolderIndex: EMPTY_RESULT_FOLDER_INDEX,
 			searchQuery: committedQuery ?? query,
 			searchInput: query,
-			searchViewKey: "list",
 			searchOpen: false,
 			onCloseSearch: keepSearch,
 			onSearchChange: setQuery,

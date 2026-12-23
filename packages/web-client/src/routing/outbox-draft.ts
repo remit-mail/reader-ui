@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { withoutComposeSeed } from "../lib/mail-search";
 import { useNavigateToBrowsedList } from "./browsed-list";
 
@@ -38,4 +38,16 @@ export function useOpenOutboxDraft(): (outboxMessageId: string) => void {
 /** Close it again, landing back on the outbox. */
 export function useCloseOutboxDraft(): () => void {
 	return useNavigateToBrowsedList();
+}
+
+/**
+ * Back on the outbox when the open message is no longer in it: it was sent or
+ * deleted. A replace, because Back would only lead here again.
+ */
+export function useLeaveGoneOutboxDraft(isGone: boolean): void {
+	const navigate = useNavigate();
+	useEffect(() => {
+		if (!isGone) return;
+		navigate({ to: "/mail/outbox", search: (prev) => prev, replace: true });
+	}, [isGone, navigate]);
 }

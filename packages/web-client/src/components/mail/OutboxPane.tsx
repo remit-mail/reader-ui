@@ -65,6 +65,7 @@ import { parseSearchTokens } from "../../lib/search-tokens";
 import {
 	useCloseOutboxDraft,
 	useEditDraft,
+	useLeaveGoneOutboxDraft,
 	useOpenOutboxDraft,
 } from "../../routing";
 import { useErrorBanners } from "../ui/error-banner-context";
@@ -470,7 +471,7 @@ function OutboxList() {
 			<OutboxListHeader count={messages.length} />
 			<div
 				ref={listRef}
-				className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)]"
+				className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]"
 			>
 				{messages.map((message) => (
 					<OutboxMessageRow
@@ -523,7 +524,11 @@ function OutboxReading() {
  * Phone view: detail when a message is selected, or the list.
  */
 function OutboxPhone() {
-	const { isLoading, selectedMessage, onCloseMessage } = useOutboxPane();
+	const { isLoading, selectedMessageId, selectedMessage, onCloseMessage } =
+		useOutboxPane();
+	useLeaveGoneOutboxDraft(
+		!isLoading && selectedMessageId !== undefined && !selectedMessage,
+	);
 
 	if (selectedMessage && !isLoading) {
 		return (

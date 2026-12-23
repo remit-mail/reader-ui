@@ -467,7 +467,7 @@ export function MailListHeader({
 	const resultsPane = useMemo(
 		() =>
 			showInlineResults ? (
-				<div className="h-full overflow-y-auto pb-[var(--app-tab-bar,0px)]">
+				<div className="h-full overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
 					{results}
 				</div>
 			) : null,

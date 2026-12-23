@@ -184,7 +184,6 @@ function MailLayout() {
 		// mirrored to the URL for shareable links.
 		searchQuery: committedQuery,
 		searchInput,
-		searchViewKey: viewKey,
 		searchOpen,
 		onCloseSearch: closeSearch,
 		onSearchChange: setSearchInput,
@@ -199,6 +198,18 @@ function MailLayout() {
 		isSinglePane,
 		isLoading: isLoading || hasNoAccounts,
 	};
+
+	// The drawer shows it too, because it covers the page that does.
+	const configFailure = isConfigError && (
+		<FailureAlert
+			className="max-w-3xl"
+			title="Couldn't load your account"
+			error={configError}
+			onRetry={() => {
+				refetchConfig();
+			}}
+		/>
+	);
 
 	return (
 		<MailContext.Provider value={mailContextValue}>
@@ -215,7 +226,12 @@ function MailLayout() {
 						open: openPanel === "nav",
 						onOpenChange: (open) => setOpenPanel(open ? "nav" : undefined),
 						actions: <MailNavSettings />,
-						children: <MailNav accounts={accounts} onClose={closePanel} />,
+						children: (
+							<>
+								{configFailure}
+								<MailNav accounts={accounts} onClose={closePanel} />
+							</>
+						),
 					}}
 					search={{
 						label: "Search",
@@ -231,14 +247,7 @@ function MailLayout() {
 				>
 					{isConfigError ? (
 						<div className="h-full bg-card p-4 desktop:rounded-tl-xl">
-							<FailureAlert
-								className="max-w-3xl"
-								title="Couldn't load your account"
-								error={configError}
-								onRetry={() => {
-									refetchConfig();
-								}}
-							/>
+							{configFailure}
 						</div>
 					) : (
 						// Each list route mounts its own panes.

@@ -1,7 +1,7 @@
 /** Back never reopens the folder drawer after a pick in it. */
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import { act, createElement } from "react";
 import { noopTelemetry } from "../lib/telemetry";
 import {
@@ -22,7 +22,8 @@ const { createAppHistory } = await import("./fragment");
 const page = "/mail/inbox";
 const pick = 'a[href="/mail/flagged"]';
 
-test("a list comes back without the folder drawer that was left", async (t) => {
+/** The app at `url`, on the browser's own history, which folds two writes of one tick. */
+const openApp = async (t: TestContext, url: string) => {
 	const http = mockFetch(({ path }) => {
 		if (path === "/config")
 			return makeConfig([
@@ -32,10 +33,12 @@ test("a list comes back without the folder drawer that was left", async (t) => {
 		if (path === "/sidebar") return makeSidebar([]);
 		return { items: [] };
 	});
-	window.history.replaceState(null, "", `${page}#nav`);
-	// The browser's own history, which folds two writes of one tick.
+	window.history.replaceState(null, "", url);
 	const history = createAppHistory();
-	const dom = createDomHarness({ viewportWidth: 390, pointer: "coarse" });
+	const dom = createDomHarness({
+		viewportWidth: 390,
+		pointer: "coarse",
+	});
 	t.after(() => {
 		dom.close();
 		history.destroy();
@@ -44,6 +47,11 @@ test("a list comes back without the folder drawer that was left", async (t) => {
 	const router = createAppRouter(dom.queryClient, noopTelemetry, history);
 	await router.load();
 	dom.renderApp(createElement(RouterProvider, { router }));
+	return { dom, history };
+};
+
+test("a list comes back without the folder drawer that was left", async (t) => {
+	const { dom, history } = await openApp(t, `${page}#nav`);
 	const picked = () => document.querySelector(pick);
 	await dom.waitFor(() => picked() !== null, "the folder drawer", 10_000);
 
@@ -79,4 +87,18 @@ test("a list comes back without the folder drawer that was left", async (t) => {
 	assert.equal(window.location.hash, "");
 	assert.equal(window.history.state.key, key);
 	assert.equal(picked(), null, "Back reopened the drawer");
+});
+
+test("picking the list that is already open adds no step Back", async (t) => {
+	const { dom, history } = await openApp(t, `${page}?q=#nav`);
+	const inbox = () =>
+		document.querySelector('[role=dialog] a[href="/mail/inbox"]');
+	await dom.waitFor(() => inbox() !== null, "the folder drawer", 10_000);
+
+	const seen: string[] = [];
+	const unsubscribe = history.subscribe(({ action }) => seen.push(action.type));
+	dom.click(inbox() as Element);
+	await dom.waitFor(() => window.location.hash === "", "the drawer to close");
+	unsubscribe();
+	assert.ok(!seen.includes("PUSH"), "the same list was added to the history");
 });
