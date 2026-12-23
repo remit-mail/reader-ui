@@ -19,7 +19,14 @@ import {
 import { useBlocker } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { RefObject } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { useJunkMailbox } from "../../hooks/useArchiveMailbox";
 import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
@@ -109,6 +116,8 @@ interface MessageListProps {
 	/** The row to come back to when the list takes the open mail's place. */
 	returnTo?: RefObject<string | undefined>;
 	isLoading: boolean;
+	/** The rows answer the search before the one in the field. */
+	stale?: boolean;
 	isError?: boolean;
 	error?: unknown;
 	onRetry?: () => void;
@@ -233,6 +242,7 @@ export const MessageList = ({
 	selectedMessageId,
 	returnTo,
 	isLoading,
+	stale = false,
 	isError = false,
 	error,
 	onRetry,
@@ -878,6 +888,12 @@ export const MessageList = ({
 		escalation.clear();
 	}, [escalation]);
 
+	// The answer to another search starts at its top.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a new search is what moves it
+	useLayoutEffect(() => {
+		if (parentRef.current) parentRef.current.scrollTop = 0;
+	}, [searchQuery]);
+
 	// Scroll the roving focus cursor into view as it moves (j/k). Falls back to
 	// the open thread when nothing is focused yet.
 	useEffect(() => {
@@ -1357,6 +1373,7 @@ export const MessageList = ({
 				// The results panel is a body, not a list state: it stands in for the
 				// rows and must not fall behind a skeleton while the query re-keys.
 				listState={listHeaderChrome.searchResults ? "ready" : listState}
+				stale={stale && !listHeaderChrome.searchResults}
 				searchQuery={listSearchText}
 				listFilter={listFilter}
 				listScopeLabel={listScopeLabel}

@@ -201,6 +201,7 @@ export {
 } from "./components/intelligence-panel.js";
 export type { PlacementIntel } from "./components/intelligence-placement.js";
 export { IntelligenceToggle } from "./components/intelligence-toggle.js";
+export { KeptResults, SearchingStatus } from "./components/kept-results.js";
 export { KeyboardShortcutsPanel } from "./components/keyboard-shortcuts-panel.js";
 export { LabelChip } from "./components/label-chip.js";
 export {
@@ -225,6 +226,7 @@ export {
 	type FilterReach,
 	MessageListEmpty,
 	type MessageListFilter,
+	MessageListLoading,
 	MessageListLoadingMore,
 } from "./components/message-list-state.js";
 export { MessageReportPanel } from "./components/message-report-panel.js";
@@ -314,6 +316,7 @@ export { makeFilterBlockedCopy } from "./components/search-conversion.js";
 export type { SearchResult } from "./components/search-result-row.js";
 export {
 	MakeFilterAction,
+	type MakeFilterActionProps,
 	partitionSpamResults,
 	type SearchFailure,
 	type SearchResultSection,

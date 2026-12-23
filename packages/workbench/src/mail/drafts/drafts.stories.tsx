@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { delay, http } from "msw";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
@@ -43,6 +44,25 @@ export const Phone: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(await canvas.findByText("Not yet sent (Remit)")).toBeVisible();
+	},
+};
+
+/** The drafts written in remit don't wait for the ones on the server. */
+export const PhoneServerDraftsOnTheirWay: Story = {
+	name: "Phone, server drafts on their way",
+	globals: phone,
+	parameters: {
+		msw: {
+			handlers: [
+				http.get("/api/mailboxes/:mailboxId/threads", () => delay("infinite")),
+				...mailHandlers(world),
+			],
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(await canvas.findByText("Re: Q3 planning")).toBeVisible();
+		await expect(canvas.getByLabelText("Loading messages")).toBeVisible();
 	},
 };
 

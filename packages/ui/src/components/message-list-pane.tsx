@@ -10,6 +10,7 @@ import {
 	type MessageListSelection,
 	type ThreadSection,
 } from "./app-shell-types.js";
+import { KeptResults } from "./kept-results.js";
 import { KeyboardHintBar } from "./keyboard-hint-bar.js";
 import {
 	type ListState,
@@ -37,6 +38,7 @@ export function MessageListPane({
 	sections,
 	flatList,
 	listState = "ready",
+	stale,
 	searchQuery,
 	listFilter,
 	listScopeLabel,
@@ -61,6 +63,8 @@ export function MessageListPane({
 	flatList?: boolean;
 	/** Which surface stands in for the rows: they are loading, empty or failed. */
 	listState?: ListState;
+	/** The list answers the search before the one in the field. */
+	stale?: boolean;
 	/** The active search, which switches the empty state to its search variant. */
 	searchQuery?: string;
 	/** What failed, shown word for word under the headline. */
@@ -235,60 +239,62 @@ export function MessageListPane({
 			{/* List body. Non-ready states replace the rows entirely (the live
 			    MessageList does the same): skeleton on cold load, empty on a clean
 			    mailbox / search, fail-hard error with a way back + report. */}
-			{listState === "loading" ? (
-				<div className="flex-1 overflow-y-auto">
-					<MessageListLoading />
-				</div>
-			) : listState === "empty" ? (
-				<MessageListEmpty
-					filter={listFilter}
-					scopeLabel={listScopeLabel}
-					searchQuery={searchQuery}
-				/>
-			) : listState === "error" ? (
-				<MessageListError
-					message={errorMessage}
-					onRetry={onRetry}
-					onReport={onReportError}
-				/>
-			) : listBody != null ? (
-				listBody
-			) : (
-				<div ref={flatListRef} className="flex-1 overflow-y-auto">
-					{sections.map((section) => (
-						<div key={section.id}>
-							{/* The plain flat mailbox suppresses section labels — it is one
+			<KeptResults stale={stale} className="flex min-h-0 flex-1 flex-col">
+				{listState === "loading" ? (
+					<div className="flex-1 overflow-y-auto">
+						<MessageListLoading />
+					</div>
+				) : listState === "empty" ? (
+					<MessageListEmpty
+						filter={listFilter}
+						scopeLabel={listScopeLabel}
+						searchQuery={searchQuery}
+					/>
+				) : listState === "error" ? (
+					<MessageListError
+						message={errorMessage}
+						onRetry={onRetry}
+						onReport={onReportError}
+					/>
+				) : listBody != null ? (
+					listBody
+				) : (
+					<div ref={flatListRef} className="flex-1 overflow-y-auto">
+						{sections.map((section) => (
+							<div key={section.id}>
+								{/* The plain flat mailbox suppresses section labels — it is one
 							    continuous list, like the live $mailboxId MessageList. */}
-							{!flatList && section.label && (
-								<div className="sticky top-0 flex h-12 items-center justify-between border-b border-border bg-muted px-3">
-									<span className="text-xs font-semibold uppercase tracking-wider text-faint">
-										{section.label}
-									</span>
-									<span className="text-xs text-faint tabular-nums">
-										{section.threads.length}
-									</span>
+								{!flatList && section.label && (
+									<div className="sticky top-0 flex h-12 items-center justify-between border-b border-border bg-muted px-3">
+										<span className="text-xs font-semibold uppercase tracking-wider text-faint">
+											{section.label}
+										</span>
+										<span className="text-xs text-faint tabular-nums">
+											{section.threads.length}
+										</span>
+									</div>
+								)}
+								<div className="divide-y divide-border">
+									{section.threads.map((thread) => (
+										<Row
+											key={thread.id}
+											thread={thread}
+											active={thread.id === selectedThreadId}
+											focused={thread.id === cursorId}
+											tabIndex={rowTabIndex(thread.id)}
+											selection={rowSelection(thread.id)}
+											onClick={(event) => {
+												if (takeRowSelect(thread.id, event)) return;
+												onSelectThread?.(thread.id);
+											}}
+										/>
+									))}
 								</div>
-							)}
-							<div className="divide-y divide-border">
-								{section.threads.map((thread) => (
-									<Row
-										key={thread.id}
-										thread={thread}
-										active={thread.id === selectedThreadId}
-										focused={thread.id === cursorId}
-										tabIndex={rowTabIndex(thread.id)}
-										selection={rowSelection(thread.id)}
-										onClick={(event) => {
-											if (takeRowSelect(thread.id, event)) return;
-											onSelectThread?.(thread.id);
-										}}
-									/>
-								))}
 							</div>
-						</div>
-					))}
-				</div>
-			)}
+						))}
+					</div>
+				)}
+			</KeptResults>
 
 			{isDesktop && (
 				<KeyboardHintBar

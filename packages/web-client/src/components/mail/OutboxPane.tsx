@@ -207,9 +207,11 @@ function OutboxPaneProvider({
 	// The query is parsed the same way every other engine parses it, and only
 	// the free text is used: `Q3 from:billing` still matches on "Q3" rather
 	// than searching the rows for the literal string "from:billing".
-	const { searchQuery } = useMailContext();
+	// It asks nobody, so it follows the field itself: rows for an earlier text
+	// never stand under a newer one.
+	const { searchInput } = useMailContext();
 	const tokenContext = useSearchTokenContext();
-	const normalizedQuery = normalizeSearchQuery(searchQuery);
+	const normalizedQuery = normalizeSearchQuery(searchInput);
 	const parsedQuery = parseSearchTokens(normalizedQuery, tokenContext);
 	const hasQuery = normalizedQuery.length > 0;
 	const unsupportedQuery = outboxQueryIsUnsupported(parsedQuery);

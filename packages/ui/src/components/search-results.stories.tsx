@@ -57,3 +57,12 @@ export const Failed: Story = {
 		await expect(canvas.queryByText("Top matches")).toBeNull();
 	},
 };
+
+/** The search has changed, and these matches still answer the one before. */
+export const Searching: Story = {
+	args: {
+		value: "invoices",
+		resultsFor: "invoice",
+		makeFilter: { onClick: () => undefined, searching: true },
+	},
+};
