@@ -108,14 +108,16 @@ export const UndoOnThePhone: Story = {
 		for (const subject of ["Q3 planning", LUNCH_SUBJECT]) {
 			await userEvent.click(await page().findByText(subject));
 			await userEvent.click(
-				await page().findByRole("button", { name: "Move to Trash" }),
+				await page().findByRole("button", { name: "Trash" }),
 			);
 			// One line at a time: a second one fails this query.
 			const undo = await page().findByRole("button", { name: "Undo" });
 			const { bottom } = undo.getBoundingClientRect();
 			const bar = page().getByRole("navigation", { name: "Main" });
 			await expect(bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().top);
-			await expect(page().getByText("Moved to Trash")).toBeVisible();
+			await waitFor(() =>
+				expect(page().getByText("Moved to Trash")).toBeVisible(),
+			);
 			await expect(
 				page().queryByRole("button", { name: "Back to messages" }),
 			).toBeNull();

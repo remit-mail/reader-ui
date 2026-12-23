@@ -1,5 +1,15 @@
 import { UndoLine } from "@remit/ui";
-import { type RefObject, useEffect } from "react";
+import {
+	createContext,
+	type ReactNode,
+	type RefObject,
+	useCallback,
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useState,
+} from "react";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { useErrorBanners } from "../ui/error-banner-context";
 
@@ -9,19 +19,42 @@ export interface UndoOffer {
 	undo?: () => void;
 }
 
+interface UndoLineSlot {
+	line: ReactNode;
+	/** A bar takes the line for as long as it is on screen. */
+	claim: () => () => void;
+}
+
+const UndoLineContext = createContext<UndoLineSlot | undefined>(undefined);
+
 /**
- * The one undo notice: a line above the bar where one pane fills the screen,
- * and an entry in the page's banner on desktop.
+ * The undo line for the `notice` of a phone's bar. While a bar has it, the line
+ * shows nowhere else.
+ */
+export const useUndoLine = (): ReactNode => {
+	const slot = useContext(UndoLineContext);
+	if (!slot) throw new Error("useUndoLine must be used within an UndoNotice");
+	const { line, claim } = slot;
+	useLayoutEffect(claim, [claim]);
+	return line;
+};
+
+/**
+ * The one undo notice: a line on the bar where one pane fills the screen, and an
+ * entry in the page's banner on desktop. On a phone screen whose bar doesn't take
+ * the line, it floats just above that bar.
  */
 export const UndoNotice = ({
 	offer,
 	onClose,
 	bannerRef,
+	children,
 }: {
 	offer: UndoOffer | undefined;
 	onClose: () => void;
 	/** Gets the id of the banner entry, for news that belongs below it. */
 	bannerRef: RefObject<string | undefined>;
+	children: ReactNode;
 }) => {
 	const isDesktop = useIsDesktop();
 	const { pushError, dismissError } = useErrorBanners();
@@ -37,9 +70,31 @@ export const UndoNotice = ({
 		bannerRef.current = id;
 		return () => dismissError(id);
 	}, [isDesktop, offer, onClose, bannerRef, pushError, dismissError]);
-	if (isDesktop || !offer) return null;
-	const { title, undo } = offer;
+
+	const [bars, setBars] = useState(0);
+	const claim = useCallback(() => {
+		setBars((held) => held + 1);
+		return () => setBars((held) => held - 1);
+	}, []);
+	// The time belongs to the offer, so the line keeps it from one bar to the next.
+	const expiresAt = useMemo(() => offer && Date.now() + 10_000, [offer]);
+	const line = !isDesktop && offer && expiresAt && (
+		<UndoLine
+			key={offer.title}
+			title={offer.title}
+			onUndo={offer.undo}
+			onExpire={onClose}
+			expiresAt={expiresAt}
+		/>
+	);
 	return (
-		<UndoLine key={title} title={title} onUndo={undo} onExpire={onClose} />
+		<UndoLineContext.Provider value={{ line, claim }}>
+			{line && bars === 0 && (
+				<div className="fixed inset-x-4 bottom-[calc(4.75rem+max(1rem,env(safe-area-inset-bottom,0px)))] z-20">
+					{line}
+				</div>
+			)}
+			{children}
+		</UndoLineContext.Provider>
 	);
 };

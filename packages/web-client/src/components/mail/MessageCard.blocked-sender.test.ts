@@ -136,6 +136,8 @@ const testRouter = (): AnyRouter => {
 				isExpanded: true,
 				onToggle: () => undefined,
 				onToggleStar: () => undefined,
+				showRaw: false,
+				onToggleRaw: () => undefined,
 			}),
 	});
 	const routeTree = rootRoute.addChildren([
