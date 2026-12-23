@@ -54,6 +54,8 @@ let http: HttpMock | undefined;
 let folders: Record<string, string[]> = {};
 /** Mail in Trash that the mail server has not moved there yet. */
 let arriving: string[] = [];
+/** The folder's number, where the server has not counted the folder again. */
+let oldNumber: number | undefined;
 let source: RemitImapFolderAppointment["source"] = "Appointed";
 let trashMailboxId = TRASH;
 /** Answers for the server, where a test wants another answer. */
@@ -62,6 +64,8 @@ let onErase: () => unknown = () => undefined;
 /** Holds the folder roles back after they are read. */
 let onRoles: () => unknown = () => undefined;
 let whileErasing: () => unknown = () => {};
+/** What Trash lists, where that is not what it holds. */
+let onList: () => string[] | undefined | Promise<string[]> = () => undefined;
 
 afterEach(() => {
 	dom?.close();
@@ -70,12 +74,14 @@ afterEach(() => {
 	http = undefined;
 	folders = {};
 	arriving = [];
+	oldNumber = undefined;
 	source = "Appointed";
 	trashMailboxId = TRASH;
 	onCount = () => undefined;
 	onErase = () => undefined;
 	onRoles = () => undefined;
 	whileErasing = () => {};
+	onList = () => undefined;
 });
 
 const confirmationOf = (held: string[]) => `${held.length}-${held.join("+")}`;
@@ -113,7 +119,8 @@ const respond = async ({ path, url, body, method }: HttpCall) => {
 				makeMailbox({
 					mailboxId,
 					fullPath: mailboxId === TRASH ? "Prullenbak" : "Archief",
-					messageCount: held.length,
+					messageCount:
+						mailboxId === TRASH ? (oldNumber ?? held.length) : held.length,
 				}),
 			),
 		);
@@ -139,9 +146,10 @@ const respond = async ({ path, url, body, method }: HttpCall) => {
 		return erase(new URL(url, "http://test").searchParams.get("confirmation"));
 	}
 	const listed = path.match(/\/mailboxes\/([^/]+)\/threads/)?.[1];
-	if (listed)
+	if (listed) {
+		const shown = listed === TRASH ? await onList() : undefined;
 		return {
-			items: (folders[listed] ?? []).map((messageId) =>
+			items: (shown ?? folders[listed] ?? []).map((messageId) =>
 				makeThreadMessage({
 					messageId,
 					threadId: `thread-${messageId}`,
@@ -149,6 +157,7 @@ const respond = async ({ path, url, body, method }: HttpCall) => {
 				}),
 			),
 		};
+	}
 	if (path.includes("/system/")) return httpError(404);
 	return { items: [] };
 };
@@ -240,7 +249,7 @@ describe("Empty Trash", () => {
 		const { promise, answer } = held();
 		onCount = () => promise;
 		const mounted = await openTrash(["m1", "m2", "m3"]);
-		await reads(mounted, "Reading the messages in Trash…");
+		await reads(mounted, "Counting the messages in Trash…");
 		assert.equal(button(mounted, "Empty Trash")?.disabled, true);
 
 		answer(undefined);
@@ -302,16 +311,95 @@ describe("Empty Trash", () => {
 		assert.deepEqual(erases(), ["2-m1+m2"]);
 	});
 
-	it("says so when there is nothing to erase", async () => {
+	it("shows the empty list when Trash was emptied elsewhere", async () => {
+		const mounted = await askAbout(["m1", "m2"]);
+		await press(mounted, "Cancel");
+		oldNumber = 2;
+		folders[TRASH] = [];
+		await press(mounted, "Empty Trash");
+
+		await reads(mounted, "No messages in Prullenbak");
+		await mounted.waitFor(() => button(mounted, "Empty Trash") === undefined);
+		assert.doesNotMatch(mounted.text(), /There are no messages in Trash/);
+
+		folders[TRASH] = ["later"];
+		await mounted.queryClient.invalidateQueries();
+		await mounted.waitFor(() => button(mounted, "Empty Trash") !== undefined);
+		assert.doesNotMatch(mounted.text(), /There are no messages in Trash/);
+	});
+
+	it("shows the empty list when Trash was emptied elsewhere after the question", async () => {
+		const mounted = await askAbout(["m1", "m2"]);
+		oldNumber = 2;
+		folders[TRASH] = [];
+		await press(mounted, "Empty Trash");
+
+		await reads(mounted, "No messages in Prullenbak");
+		await mounted.waitFor(() => button(mounted, "Empty Trash") === undefined);
+		assert.doesNotMatch(mounted.text(), /Nothing was emptied/);
+	});
+
+	it("says so when all the mail is still on its way", async () => {
+		arriving = ["m3"];
 		const mounted = await askAbout(["m1", "m2"]);
 		await press(mounted, "Cancel");
 		folders[TRASH] = [];
+		oldNumber = 1;
+		onList = () => ["m3"];
 		await press(mounted, "Empty Trash");
-		await reads(mounted, "There are no messages in Trash.");
-
-		arriving = ["m3"];
-		await press(mounted, "Check again");
 		await reads(mounted, "The messages in Trash are still being moved there.");
+	});
+
+	it("says how many messages stay because they are still on their way", async () => {
+		arriving = ["m3", "m4", "m5"];
+		const mounted = await askAbout(["m1", "m2"]);
+		await reads(mounted, "3 more are still on their way and stay.");
+	});
+
+	it("offers nothing after the erase, while the server has yet to count", async () => {
+		const mounted = await askAbout(["m1", "m2"]);
+		oldNumber = 2;
+		const { promise, answer } = held();
+		await press(mounted, "Empty Trash");
+		onList = () => promise as Promise<string[]>;
+		await mounted.waitFor(() => folders[TRASH].length === 0, "the erase");
+		await mounted.flush();
+		assert.match(mounted.text(), /Emptying Trash…/);
+
+		answer([]);
+		await reads(mounted, "No messages in Prullenbak");
+		await mounted.waitFor(() => !mounted.text().includes("Emptying Trash…"));
+		assert.equal(button(mounted, "Empty Trash"), undefined);
+	});
+
+	it("reads again on the next press when the folder roles never came", async () => {
+		onCount = () => {
+			onRoles = () => new Promise(() => {});
+			return undefined;
+		};
+		const mounted = await openTrash(["m1", "m2"]);
+		await mounted.waitFor(() => http?.to("/config").length === 2, "the roles");
+		await press(mounted, "Cancel");
+
+		onCount = () => undefined;
+		onRoles = () => undefined;
+		await press(mounted, "Empty Trash");
+		await reads(mounted, "2 messages are erased");
+	});
+
+	it("offers one way to try again when the folder roles can't be read", async () => {
+		const mounted = await askAbout(["m1", "m2"]);
+		await press(mounted, "Cancel");
+		onRoles = () => {
+			throw new TypeError("Failed to fetch");
+		};
+		await press(mounted, "Empty Trash");
+
+		await reads(mounted, "Couldn't read which messages are in Trash.");
+		assert.doesNotMatch(mounted.text(), /Couldn't load your account/);
+		onRoles = () => undefined;
+		await press(mounted, "Try again");
+		await reads(mounted, "2 messages are erased");
 	});
 
 	it("still says how it goes after the folder was left", async () => {
@@ -323,12 +411,12 @@ describe("Empty Trash", () => {
 		const mounted = await askAbout(["m1", "m2"]);
 		onErase = () => promise;
 		await press(mounted, "Empty Trash");
-		await reads(mounted, "Emptying…");
+		await reads(mounted, "Emptying Trash… You can leave this folder.");
 
 		await visit(ARCHIVE);
-		assert.doesNotMatch(mounted.text(), /Emptying…/);
+		assert.doesNotMatch(mounted.text(), /Emptying Trash…/);
 		await visit(TRASH);
-		await reads(mounted, "Emptying…");
+		await reads(mounted, "Emptying Trash… You can leave this folder.");
 
 		await visit(ARCHIVE);
 		answer(conflict({ code: "trash_changed" }));
@@ -344,7 +432,10 @@ describe("Empty Trash on a folder that nobody confirmed", () => {
 	const refuse = async () => {
 		source = "Proposed";
 		const mounted = await openTrash(["m1", "m2"]);
-		await reads(mounted, "nobody confirmed it");
+		await reads(
+			mounted,
+			"Remit files this account's deleted mail in Prullenbak because of its name",
+		);
 		assert.doesNotMatch(mounted.text(), /2 messages are erased/);
 		await press(mounted, "Confirm the folder");
 		return mounted;

@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { LoaderCircle } from "../icons.js";
 import type { FolderTreeNode } from "../lib/folder-tree.js";
+import { DESKTOP_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
+import { useMatchMedia } from "../lib/use-match-media.js";
 import { FailureAlert } from "./failure-alert.js";
 import {
 	FolderTreePicker,
@@ -83,7 +85,7 @@ export const roleAppointmentPromptCopy = (
 	if (reason === "none") {
 		return {
 			title: "No folder is set as Trash",
-			description: `${stopped} reader files deleted mail in the folder you set as Trash, and this account has none.`,
+			description: `${stopped} Remit files deleted mail in the folder you set as Trash, and this account has none.`,
 			pickerPrompt: "Which folder does this account use for deleted mail?",
 			confirmLabel: confirmLabelFor(action),
 			cancelLabel: "Cancel",
@@ -96,7 +98,7 @@ export const roleAppointmentPromptCopy = (
 			description: staleFolderLabel
 				? `${stopped} You set ${staleFolderLabel} as this account's Trash and it is no longer on the mail server — another mail app may have renamed or removed it.`
 				: `${stopped} The folder you set as this account's Trash is no longer on the mail server — another mail app may have renamed or removed it.`,
-			pickerPrompt: "Which folder should reader use instead?",
+			pickerPrompt: "Which folder should Remit use instead?",
 			confirmLabel: confirmLabelFor(action),
 			cancelLabel: "Cancel",
 		};
@@ -109,8 +111,8 @@ export const roleAppointmentPromptCopy = (
 	return {
 		title: "Confirm this account's Trash folder",
 		description: trashFolderLabel
-			? `${stopped} reader files this account's deleted mail in ${trashFolderLabel} as ${trashRoleLabel} because of its name — you never chose it, and the mail server doesn't mark it as Trash. ${irreversible}`
-			: `${stopped} reader files this account's deleted mail in a folder it matched by name — you never chose it, and the mail server doesn't mark it as Trash. ${irreversible}`,
+			? `${stopped} Remit files this account's deleted mail in ${trashFolderLabel} as ${trashRoleLabel} because of its name — you never chose it, and the mail server doesn't mark it as Trash. ${irreversible}`
+			: `${stopped} Remit files this account's deleted mail in a folder it matched by name — you never chose it, and the mail server doesn't mark it as Trash. ${irreversible}`,
 		pickerPrompt: trashFolderLabel
 			? `Confirm ${trashFolderLabel}, or pick the folder this account really uses.`
 			: "Pick the folder this account really uses for deleted mail.",
@@ -216,6 +218,8 @@ export const RoleAppointmentPrompt = ({
 	onCancel,
 }: RoleAppointmentPromptProps) => {
 	const pendingRef = useRef<HTMLDivElement>(null);
+	const questionRef = useRef<HTMLParagraphElement>(null);
+	const desktop = useMatchMedia(DESKTOP_MEDIA_QUERY);
 	const pending = phase.kind === "appointing" || phase.kind === "acting";
 
 	// Escape must not unmount a panel whose write has already left. The panel
@@ -268,6 +272,8 @@ export const RoleAppointmentPrompt = ({
 			onClose={onCancel}
 			title={copy.title}
 			description={copy.description}
+			// In the filter, a phone would bring up its keyboard.
+			initialFocus={desktop ? undefined : questionRef}
 			fill
 		>
 			<div className="flex flex-col gap-3 px-6 pb-3">
@@ -275,10 +281,12 @@ export const RoleAppointmentPrompt = ({
 				{phase.kind === "appoint-failed" && (
 					<FailureAlert title={phase.message} />
 				)}
-				<p className="text-sm">{copy.pickerPrompt}</p>
+				<p ref={questionRef} tabIndex={-1} className="text-sm outline-none">
+					{copy.pickerPrompt}
+				</p>
 			</div>
-			{/* The picker's filter comes first, so the focus starts there and never
-			    on a confirm that erases mail. */}
+			{/* The picker's filter comes first, so the desktop's focus starts there and
+			    never on a confirm that erases mail. */}
 			<div className="flex min-h-0 flex-1 overflow-hidden px-3">
 				<FolderTreePicker
 					folders={folders}
@@ -298,7 +306,7 @@ export const RoleAppointmentPrompt = ({
 					}}
 				/>
 			</div>
-			<div className="flex flex-wrap gap-2 px-6 py-4">
+			<div className="flex flex-wrap gap-2 px-6 py-4 [&_button]:min-h-11 desktop:[&_button]:min-h-0">
 				<Button variant="secondary" onClick={onCancel}>
 					{copy.cancelLabel}
 				</Button>

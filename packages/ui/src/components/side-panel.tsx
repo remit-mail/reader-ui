@@ -131,7 +131,8 @@ function OpenPanel({
 					}
 					className="safe-area-frame fixed inset-0 z-50 flex outline-none max-[28rem]:bg-card"
 				>
-					<div className="@container relative flex-1">
+					{/* Close takes a thumb on a phone, and looks the same. */}
+					<div className="@container relative flex-1 [&_aside>header>button]:-m-1.5 [&_aside>header>button]:size-11 desktop:[&_aside>header>button]:m-0 desktop:[&_aside>header>button]:size-8">
 						<RightPanel
 							title={title}
 							description={description}

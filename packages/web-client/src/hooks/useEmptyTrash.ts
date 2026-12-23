@@ -8,10 +8,11 @@
  * that nobody confirmed, and the strip offers the way out.
  */
 import {
-	configOperationsGetConfigOptions,
+	configOperationsGetConfigQueryKey,
 	trashOperationsGetTrashQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import {
+	configOperationsGetConfig,
 	trashOperationsEmptyTrash,
 	trashOperationsGetTrash,
 } from "@remit/api-http-client/sdk.gen.ts";
@@ -53,11 +54,14 @@ interface UseEmptyTrashOptions {
 	accountId: string;
 	/** The open folder. A caller shows another one under another key. */
 	mailboxId: string;
+	/** What the folder still shows. The server can count erased mail for a while. */
+	messageCount: number;
 }
 
 export const useEmptyTrash = ({
 	accountId,
 	mailboxId,
+	messageCount,
 }: UseEmptyTrashOptions) => {
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
@@ -66,9 +70,20 @@ export const useEmptyTrash = ({
 	const trash = trashByAccount.get(accountId);
 	const [asked, setAsked] = useState(false);
 	const path = { accountId };
+	const queryKey = trashOperationsGetTrashQueryKey({ path });
+
+	/** Resolves once the list on screen is new. */
+	const refreshFolder = () => {
+		const listed = invalidateThreadListQueries(
+			queryClient,
+			threadListCacheKeys([mailboxId]),
+		);
+		void invalidateSidebar(queryClient);
+		return listed;
+	};
 
 	const { data, error, isFetching, refetch } = useQuery({
-		queryKey: trashOperationsGetTrashQueryKey({ path }),
+		queryKey,
 		queryFn: async ({ signal }) => {
 			const { data: contents } = await trashOperationsGetTrash({
 				path,
@@ -76,13 +91,23 @@ export const useEmptyTrash = ({
 				throwOnError: true,
 			});
 			// The answer names no folder. Read after it, the roles tell whether it
-			// was about this one. A read that began before it would be too old.
-			const roles = configOperationsGetConfigOptions();
-			await queryClient.cancelQueries({ queryKey: roles.queryKey });
-			await queryClient.fetchQuery({ ...roles, staleTime: 0 });
+			// was about this one. A read that began before it would be too old. This
+			// one is the question's own: it stops with it, and fails only here.
+			const roles = { queryKey: configOperationsGetConfigQueryKey() };
+			await queryClient.cancelQueries(roles);
+			const { data: config } = await configOperationsGetConfig({
+				signal,
+				throwOnError: true,
+			});
+			queryClient.setQueryData(roles.queryKey, config);
 			// Without one the server erases everything, whatever was asked.
 			if (!contents.confirmation)
 				throw new Error("The server gave no confirmation for Trash");
+			// Emptied elsewhere, so the list and the folder's number are old too.
+			if (contents.messageCount === 0) {
+				forgetAttempt();
+				await refreshFolder();
+			}
 			return contents;
 		},
 		// Read on a press only, so the number is never older than its question.
@@ -126,12 +151,10 @@ export const useEmptyTrash = ({
 				onRetry: () => send(confirmation),
 			});
 		},
-		onSettled: () => {
-			invalidateThreadListQueries(
-				queryClient,
-				threadListCacheKeys([mailboxId]),
-			);
-			void invalidateSidebar(queryClient);
+		onSettled: (_, failure) => {
+			const listed = refreshFolder();
+			// Erased mail leaves the list before the strip says it is done.
+			return failure ? undefined : listed;
 		},
 	});
 
@@ -157,6 +180,8 @@ export const useEmptyTrash = ({
 	const cancel = () => {
 		forgetAttempt();
 		setAsked(false);
+		// A press would otherwise wait for a read that never answers.
+		void queryClient.cancelQueries({ queryKey });
 	};
 
 	const hasChanged = isTrashChanged(attempt?.error);
@@ -173,6 +198,8 @@ export const useEmptyTrash = ({
 		return data.arrivingCount > 0 ? "arriving" : "empty";
 	};
 	const stop = stopReason();
+	// The empty list says it. Kept, it would stand over mail that comes in later.
+	if (stop === "empty" && messageCount < 1) setAsked(false);
 	/** What the question is about, once it is read. */
 	const counted = asked && !isFetching && !error ? data : undefined;
 
@@ -183,6 +210,7 @@ export const useEmptyTrash = ({
 		staleFolderLabel: trash?.staleFolderPath,
 		isAsking: asked && stop === undefined,
 		countedMessages: counted?.messageCount,
+		arrivingMessages: counted?.arrivingCount,
 		/** The question is asked again, about other messages than the last time. */
 		hasChanged,
 		stop,
