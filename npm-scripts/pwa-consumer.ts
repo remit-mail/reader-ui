@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { dirname, extname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import { promisify } from "node:util";
 import type { QueryClient } from "@tanstack/react-query";
 import { chromium, firefox, type Page } from "playwright";
@@ -35,7 +36,10 @@ declare global {
 			heldSave?: { started: boolean; fail(): void };
 			openedBody?: string;
 			slowImageSave?: Promise<string>;
+			/** The build that `config.js` names. */
 			version: string;
+			/** The scripts this document runs: one build changes them, one does not. */
+			scripts: string;
 			restored?: boolean;
 			loadProbe: () => Promise<unknown>;
 		};
@@ -60,9 +64,9 @@ assert.equal(
 	JSON.parse(readFileSync(join(dist, "manifest.webmanifest"), "utf8")).name,
 	"Consumer Mail",
 );
-const assets = readdirSync(join(dist, "assets")).map(
-	(file) => `assets/${file}`,
-);
+const assets = readdirSync(join(dist, "assets"))
+	.map((file) => `assets/${file}`)
+	.filter((file) => !file.startsWith("assets/aws-rum-"));
 for (const file of [...assets, "config.js", "manifest.webmanifest"]) {
 	assert.ok(worker.includes(file), `precache missing ${file}`);
 }
@@ -82,6 +86,7 @@ let serving = dist;
 let failInstall = false;
 /** Served as `/sw.js` in place of the deployed build's own worker. */
 let heldWorker: string | undefined;
+let heldConfig: string | undefined;
 let inboxProbe = true;
 const oldCategoryRow = makeThreadMessage({
 	messageId: "old-category-mail",
@@ -96,8 +101,36 @@ let namesBuild = false;
 // A request that reaches the old worker as it stops restarts it. Chrome then
 // waits five minutes before it lets the new worker take over.
 const takeover = { timeout: 330_000 };
-const buildOf = () =>
-	serving === dist ? "consumer-pwa-v1" : "consumer-pwa-v2";
+/** A release that changes scripts, and one that changes none. */
+const next = join(dirname(dist), "dist-next");
+const unchanged = join(dirname(dist), "dist-unchanged");
+const builds = new Map([
+	[dist, "consumer-pwa-v1"],
+	[unchanged, "consumer-pwa-v1-again"],
+	[next, "consumer-pwa-v2"],
+]);
+const buildOf = () => builds.get(serving);
+const build = (outDir: string, scripts: string) =>
+	promisify(execFile)(
+		process.execPath,
+		[
+			join(dirname(dist), "node_modules/vite/bin/vite.js"),
+			"build",
+			"--outDir",
+			basename(outDir),
+		],
+		{
+			cwd: dirname(dist),
+			env: {
+				...process.env,
+				REMIT_TEST_COMMIT: builds.get(outDir),
+				VITE_SCRIPTS: scripts,
+			},
+			maxBuffer: 4 * 1024 * 1024,
+		},
+	);
+/** Scripts sent with their bytes, not answered with a 304. */
+const sentScripts: string[] = [];
 /** Waits until the tab, asked by its own check, decides whether to reload. */
 const recoveryDecided = async (page: Page) => {
 	await page.evaluate(() => {
@@ -549,6 +582,9 @@ const server = createServer(async (request, response) => {
 	} else if (path === "/sw.js" && heldWorker !== undefined) {
 		response.setHeader("Content-Type", "application/javascript");
 		response.end(heldWorker);
+	} else if (path === "/config.js" && heldConfig !== undefined) {
+		response.setHeader("Content-Type", "application/javascript");
+		response.end(heldConfig);
 	} else if (path === "/sw.js" && failInstall) {
 		response.setHeader("Content-Type", "application/javascript");
 		response.end(
@@ -559,7 +595,15 @@ const server = createServer(async (request, response) => {
 			"Content-Type",
 			types[extname(file)] ?? "application/octet-stream",
 		);
-		response.end(readFileSync(file));
+		const body = readFileSync(file);
+		const etag = `"${createHash("sha256").update(body).digest("hex")}"`;
+		response.setHeader("ETag", etag);
+		if (request.headers["if-none-match"] === etag) {
+			response.writeHead(304).end();
+			return;
+		}
+		if (/^\/assets\/.*\.js$/.test(path)) sentScripts.push(path);
+		response.end(body);
 	} else if (extname(file)) {
 		missingStatic.add(path);
 		response.setHeader("Content-Type", "text/plain");
@@ -736,6 +780,54 @@ const browser = await chromium.launch({
 	ignoreDefaultArgs: ["--disable-back-forward-cache"],
 });
 try {
+	// One at a time: two builds at once run a 4 GB box out of memory.
+	await build(next, "two");
+	await build(unchanged, "one");
+	const scriptsOf = (outDir: string) =>
+		readdirSync(join(outDir, "assets")).filter((name) => name.endsWith(".js"));
+	assert.deepEqual(
+		scriptsOf(unchanged),
+		scriptsOf(dist),
+		"a build that differs only in its commit and time keeps every script name",
+	);
+	assert.notDeepEqual(scriptsOf(next), scriptsOf(dist));
+
+	// A release that changes no script still reaches the tabs that are open, one
+	// with typed text only once that text is gone, and no script is sent again.
+	const quiet = await browser.newContext();
+	const reading = await quiet.newPage();
+	await reading.goto(origin);
+	await reading.waitForFunction(() => !!navigator.serviceWorker.controller);
+	const typing = await quiet.newPage();
+	await typing.goto(`${origin}/settings/labels`);
+	const typed = typing.getByRole("textbox", { name: "Label name" });
+	await typed.fill("Typed during the release");
+	assert.match(
+		scriptsOf(dist)
+			.filter((name) => !sentScripts.includes(`/assets/${name}`))
+			.join(),
+		/^aws-rum-[^,]+$/,
+		"without a monitor the page and the worker leave only its client out",
+	);
+	serving = unchanged;
+	sentScripts.length = 0;
+	namesBuild = true;
+	await reading.evaluate(() => window.dispatchEvent(new Event("online")));
+	await reading.waitForFunction(
+		() => window.pwaTest?.version === "consumer-pwa-v1-again",
+		null,
+		takeover,
+	);
+	namesBuild = false;
+	await recoveryDecided(typing);
+	assert.equal(await typed.inputValue(), "Typed during the release");
+	await typed.fill("");
+	await typing.waitForFunction(
+		() => window.pwaTest?.version === "consumer-pwa-v1-again",
+	);
+	assert.deepEqual(sentScripts, [], "no script is downloaded again");
+	await quiet.close();
+	serving = dist;
 	await testBackgroundRefresh(origin, (...messageIds) => {
 		refreshMessages = messageIds;
 	});
@@ -856,21 +948,7 @@ try {
 		reloadsSecond++;
 	});
 	// A second deployment has its own shell cache and a different worker script.
-	await promisify(execFile)(
-		process.execPath,
-		[
-			join(dirname(dist), "node_modules/vite/bin/vite.js"),
-			"build",
-			"--outDir",
-			"dist-next",
-		],
-		{
-			cwd: dirname(dist),
-			env: { ...process.env, REMIT_TEST_COMMIT: "consumer-pwa-v2" },
-			maxBuffer: 4 * 1024 * 1024,
-		},
-	);
-	serving = join(dirname(dist), "dist-next");
+	serving = next;
 	await second
 		.locator("[data-subject-field]")
 		.fill("The edit just before closing");
@@ -956,7 +1034,7 @@ try {
 	await stale.evaluate(() => {
 		window.pwaTest.dirty = true;
 	});
-	serving = join(dirname(dist), "dist-next");
+	serving = next;
 	await stale.evaluate(() => window.allowPwaRegistration?.());
 	await stale.waitForFunction(() => !!navigator.serviceWorker.controller);
 	assert.equal(
@@ -1019,7 +1097,7 @@ try {
 	// Keep the old worker in use without a second coordinator's polling: only the
 	// restored document can ask the new worker to take over.
 	await other.goto(`${origin}/auth/bfcache-away`);
-	serving = join(dirname(dist), "dist-next");
+	serving = next;
 	await other.evaluate(async () => {
 		window.pwaRegistration = await navigator.serviceWorker.getRegistration();
 		await window.pwaRegistration?.update();
@@ -1066,7 +1144,8 @@ try {
 
 	// The network serves `reauth=1`, so a reload cannot cure a mismatch with the
 	// worker in place. Each mismatch gets one reload, and none without a stored claim.
-	const deployed = join(dirname(dist), "dist-next");
+	// The older worker also answers `config.js`, so that page runs one build's scripts
+	// with the other build's name, and must not take that name for its own.
 	heldWorker = worker;
 	const tabs = await Promise.all(
 		["working", "full", "unavailable"].map(async (storage) => {
@@ -1126,11 +1205,11 @@ try {
 					assert.equal(loads, expected, `${storage} storage, ${message}`);
 					assert.deepEqual(
 						await page.evaluate(() => ({
-							version: window.pwaTest.version,
+							scripts: window.pwaTest.scripts,
 							inert: document.documentElement.inert,
 						})),
 						{
-							version: "consumer-pwa-v2",
+							scripts: "two",
 							inert: false,
 						},
 						`${storage} storage, ${message}`,
@@ -1157,7 +1236,7 @@ try {
 			);
 		}),
 	);
-	serving = deployed;
+	serving = next;
 	await Promise.all(
 		tabs.map(async ({ storage, page, settle }) => {
 			const stored = storage === "working";
@@ -1171,9 +1250,12 @@ try {
 			await settle(stored ? 3 : 2, "consumer-pwa-v1", "reloaded by hand");
 		}),
 	);
-	heldWorker = readFileSync(join(deployed, "sw.js"), "utf8").replaceAll(
-		"consumer-pwa-v2",
-		"consumer-pwa-v3",
+	// A release that changes no script: only its worker and its `config.js` differ.
+	[heldWorker, heldConfig] = ["sw.js", "config.js"].map((file) =>
+		readFileSync(join(next, file), "utf8").replaceAll(
+			"consumer-pwa-v2",
+			"consumer-pwa-v3",
+		),
 	);
 	await Promise.all(
 		tabs.map(async ({ storage, context, page, settle }) => {
@@ -1189,13 +1271,14 @@ try {
 		}),
 	);
 	heldWorker = undefined;
+	heldConfig = undefined;
 	await testOfflineChoice(browser, origin, {
 		signIn: (value) => {
 			signedIn = value;
 		},
 		signOuts: () => signOuts,
-		serveNext: (next) => {
-			serving = next ? join(dirname(dist), "dist-next") : dist;
+		serveNext: (upgraded) => {
+			serving = upgraded ? next : dist;
 		},
 	});
 	await testOfflineReading(origin, {

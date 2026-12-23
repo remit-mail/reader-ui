@@ -1,19 +1,26 @@
 /**
- * Build-time constants injected by vite.config.ts via `define`.
- * __APP_SHA__ is the full git SHA (or "dev" in local builds without git).
- * __APP_BUILD_TIME__ is an ISO timestamp.
- *
- * Read through `typeof` because not every host that renders this app's
- * components applies the `define` — Storybook's test runner mounts them
- * without it — and a bare reference is a ReferenceError at module scope that
- * takes the importing story down with it. An unknown build is the same
- * "dev" the git-less local build already resolves to.
+ * The build this document runs, as `config.js` names it, so that a release which
+ * changes no script leaves every script its name.
  */
 
-export const APP_SHA: string =
-	typeof __APP_SHA__ === "undefined" ? "dev" : __APP_SHA__;
-export const APP_BUILD_TIME: string =
-	typeof __APP_BUILD_TIME__ === "undefined" ? "unknown" : __APP_BUILD_TIME__;
+/** The page's own entry script. Its name is a hash over every script it can reach. */
+export const entryScript = (): string | undefined =>
+	globalThis.document
+		?.querySelector<HTMLScriptElement>('script[type="module"][src]')
+		?.getAttribute("src") ?? undefined;
+
+/**
+ * An update can land between the page and its `config.js`, and the page then
+ * reads the name of a build whose scripts it does not run. Such a page has no
+ * known build, so it counts as behind and moves on.
+ */
+const build = globalThis.__REMIT_CONFIG__?.build;
+const own = build?.entry === entryScript() ? build : undefined;
+
+/** The full git SHA, or "dev" for a page that `config.js` names no build for. */
+export const APP_SHA: string = own?.commit ?? "dev";
+/** An ISO timestamp. */
+export const APP_BUILD_TIME: string = own?.time ?? "unknown";
 
 /** First 7 characters of the SHA, matching git's default short form. */
 export const APP_SHORT_SHA: string = APP_SHA.slice(0, 7);
