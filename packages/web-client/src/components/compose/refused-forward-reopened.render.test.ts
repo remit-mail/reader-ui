@@ -2,7 +2,8 @@
  * Issue #248: a forward that is refused because nothing of the original is in
  * it is still saved. Its draft opened again without the refusal, so Send let it
  * go out without the original. So did a forward that was saved before its
- * original had loaded.
+ * original had loaded. The draft now holds which mail it misses, and the server
+ * refuses to send it until the original is in it or the person leaves it out.
  */
 
 import assert from "node:assert/strict";
@@ -11,10 +12,8 @@ import type {
 	RemitImapAccountResponse,
 	RemitImapDescribeMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import {
-	type ComposeQuoteMissingReason,
-	composeQuoteMissingMessage,
-} from "@remit/ui";
+import { composeQuoteMissingMessage } from "@remit/ui";
+import { onlineManager } from "@tanstack/react-query";
 import {
 	type AnyRouter,
 	createMemoryHistory,
@@ -23,7 +22,7 @@ import {
 	createRouter,
 	RouterContextProvider,
 } from "@tanstack/react-router";
-import { createElement, useState } from "react";
+import { act, createElement, useState } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 import { ComposeForm } from "./ComposeForm";
@@ -41,7 +40,7 @@ const account = {
 	smtpEnabled: true,
 } as unknown as RemitImapAccountResponse;
 
-const original = (part: object) =>
+const mailWith = (part: object) =>
 	({
 		message: { messageId: "msg-1" },
 		envelope: {
@@ -57,12 +56,12 @@ const original = (part: object) =>
 		bodyParts: [{ isMultipart: false, ...part }],
 	}) as unknown as RemitImapDescribeMessageResponse;
 
-const withText = original({
+const withText = mailWith({
 	mediaType: "TEXT",
 	mediaSubtype: "PLAIN",
 	contentUrl: BODY_URL,
 });
-const withoutText = original({
+const withoutText = mailWith({
 	mediaType: "IMAGE",
 	mediaSubtype: "JPEG",
 	disposition: "attachment",
@@ -93,7 +92,9 @@ let harness: DomHarness | undefined;
 let http: HttpMock | undefined;
 /** The draft as the server has it. */
 let stored: Record<string, unknown>;
-let originalText: string;
+let original: { message: RemitImapDescribeMessageResponse; text: string };
+/** The drafts the server took for sending, as they were. */
+let sent: Record<string, unknown>[] = [];
 /** What the server does when asked for the original, for its text and for a send. */
 let answers: { describe: Answer; body: Answer; send: Answer };
 
@@ -103,6 +104,7 @@ afterEach(() => {
 	http?.restore();
 	http = undefined;
 	globalThis.__REMIT_CONFIG__ = undefined;
+	onlineManager.setOnline(true);
 });
 
 const dom = (): DomHarness => {
@@ -110,8 +112,8 @@ const dom = (): DomHarness => {
 	return harness;
 };
 
-const serve = (text = ORIGINAL): void => {
-	originalText = text;
+const serve = (message = withText, text = ORIGINAL): void => {
+	original = { message, text };
 	answers = { describe: "arrives", body: "arrives", send: "arrives" };
 	stored = {
 		outboxMessageId: DRAFT_ID,
@@ -131,16 +133,34 @@ const serve = (text = ORIGINAL): void => {
 			return answer(
 				answers.body,
 				() =>
-					new Response(originalText, {
+					new Response(original.text, {
 						headers: { "content-type": "text/plain" },
 					}),
 			);
 		if (call.path.endsWith("/messages/msg-1"))
-			return answer(answers.describe, () => withText);
-		if (call.path.endsWith("/send")) return answer(answers.send, () => stored);
+			return answer(answers.describe, () => original.message);
+		if (call.path.endsWith("/send")) {
+			const goesWithout = call.url.includes("withoutOriginal=true");
+			if (stored.missingOriginalId && !goesWithout)
+				return Response.json(
+					{ code: "forward_original_missing", message: "Not sent." },
+					{ status: 400 },
+				);
+			return answer(answers.send, () => {
+				sent.push(stored);
+				return stored;
+			});
+		}
 		if (call.path.endsWith("/config")) return { accounts: [account] };
 		if (call.method === "PATCH" || call.path.endsWith("/outbox"))
-			stored = { ...stored, ...call.body };
+			stored = {
+				...stored,
+				...call.body,
+				missingOriginalId:
+					call.body?.missingOriginalId === undefined
+						? stored.missingOriginalId
+						: (call.body.missingOriginalId ?? undefined),
+			};
 		return stored;
 	});
 };
@@ -155,10 +175,15 @@ interface Opening {
 /** Drafts opens a draft as a message of its own: it knows no original. */
 const FROM_DRAFTS: Opening = { mode: "new", outboxMessageId: DRAFT_ID };
 
-const Opened = ({ outboxMessageId, ...opening }: Opening) => {
+let changeMode: (mode: ComposeMode) => void;
+
+const Opened = ({ outboxMessageId, mode: opensAs, ...opening }: Opening) => {
 	const [draftId, setDraftId] = useState(outboxMessageId);
+	const [mode, setMode] = useState(opensAs);
+	changeMode = setMode;
 	return createElement(ComposeForm, {
 		...opening,
+		mode,
 		account,
 		outboxMessageId: draftId,
 		onDraftCreated: setDraftId,
@@ -169,6 +194,7 @@ const Opened = ({ outboxMessageId, ...opening }: Opening) => {
 const open = async (opening: Opening): Promise<void> => {
 	harness?.close();
 	if (http) http.calls.length = 0;
+	sent = [];
 	harness = createDomHarness();
 	harness.renderApp(
 		createElement(RouterContextProvider, {
@@ -235,7 +261,7 @@ const pressSend = async (): Promise<void> => {
 };
 
 const assertRefused = async (
-	reason: ComposeQuoteMissingReason,
+	reason: "attachments-only" | "too-large",
 ): Promise<void> => {
 	const words = composeQuoteMissingMessage("forward", reason);
 	assert.equal(
@@ -249,6 +275,13 @@ const assertRefused = async (
 		2,
 		"Send did not refuse with the words of the alert",
 	);
+};
+
+/** How often the original is in the one mail that went out. */
+const copiesSent = (column: "textBody" | "htmlBody" = "textBody"): number => {
+	assert.equal(sent.length, 1, "no mail went out");
+	assert.equal(sent[0].missingOriginalId, undefined, "it still misses one");
+	return String(sent[0][column]).split(ORIGINAL).length - 1;
 };
 
 const subject = () =>
@@ -265,7 +298,7 @@ const REFUSED = [
 describe("a refused forward opened again (#248)", () => {
 	for (const [reason, sourceMessage, text] of REFUSED) {
 		it(`stays refused from Drafts, as it was saved: ${reason}`, async () => {
-			serve(text);
+			serve(sourceMessage, text);
 			await open({ mode: "forward", sourceMessage });
 			await write("plain");
 			await assertRefused(reason);
@@ -284,7 +317,7 @@ describe("a refused forward opened again (#248)", () => {
 	}
 
 	it("stays refused after an edit, with formatted text", async () => {
-		serve();
+		serve(withoutText);
 		await open({ mode: "forward", sourceMessage: withoutText });
 		await write("rich");
 
@@ -298,24 +331,46 @@ describe("a refused forward opened again (#248)", () => {
 		await assertRefused("attachments-only");
 	});
 
-	it("takes the original in where it fits now, and goes out with it", async () => {
-		globalThis.__REMIT_CONFIG__ = { quoteMaxBytes: 10 };
-		serve();
-		const forward: Opening = { mode: "forward", sourceMessage: withText };
-		await open(forward);
+	for (const [place, opening] of [
+		["from Drafts", FROM_DRAFTS],
+		[
+			"next to its original",
+			{ mode: "forward", sourceMessage: withText, outboxMessageId: DRAFT_ID },
+		],
+	] as const) {
+		it(`takes the original in where it fits now, ${place}`, async () => {
+			globalThis.__REMIT_CONFIG__ = { quoteMaxBytes: 10 };
+			serve();
+			await open({ mode: "forward", sourceMessage: withText });
+			await write("plain");
+
+			await open(opening);
+			await assertRefused("too-large");
+
+			globalThis.__REMIT_CONFIG__ = undefined;
+			await open(opening);
+			await pressSend();
+			assert.equal(copiesSent(), 1);
+			assert.match(String(sent[0].textBody), /^Have a look\./);
+			assert.equal(sent[0].htmlBody, "", "a plain mail went out with HTML");
+		});
+	}
+
+	it("goes out as a reply once the person makes it one", async () => {
+		serve(withoutText);
+		await open({ mode: "forward", sourceMessage: withoutText });
 		await write("plain");
 
-		const again: Opening = { ...forward, outboxMessageId: DRAFT_ID };
-		await open(again);
-		await assertRefused("too-large");
-
-		globalThis.__REMIT_CONFIG__ = undefined;
-		await open(again);
+		await open({
+			mode: "forward",
+			sourceMessage: withoutText,
+			outboxMessageId: DRAFT_ID,
+		});
+		act(() => changeMode("reply"));
 		await pressSend();
-		assert.equal(sends(), 1);
-		assert.equal(String(stored.textBody).split(ORIGINAL).length - 1, 1);
-		assert.match(String(stored.textBody), /^Have a look\./);
-		assert.equal(stored.htmlBody, "", "a plain mail went out with HTML");
+		assert.equal(sent.length, 1);
+		assert.equal(sent[0].missingOriginalId, undefined);
+		assert.match(String(sent[0].textBody), /^Have a look\./);
 	});
 
 	it("sends a saved forward that holds the original, with one copy of it", async () => {
@@ -331,15 +386,13 @@ describe("a refused forward opened again (#248)", () => {
 			await open(opening);
 			assert.equal(dom().query("[data-testid=compose-quote-missing]"), null);
 			await pressSend();
-			assert.equal(sends(), 1);
-			assert.equal(String(stored.textBody).split(ORIGINAL).length - 1, 1);
-			assert.equal(String(stored.htmlBody).split(ORIGINAL).length - 1, 1);
+			assert.equal(copiesSent(), 1);
+			assert.equal(copiesSent("htmlBody"), 1);
 		}
 	});
 });
 
 describe("a forward saved before its original had loaded, opened from Drafts", () => {
-	const copies = () => String(stored.textBody).split(ORIGINAL).length - 1;
 	const saveEarly = async (
 		waitingFor: "describe" | "body",
 		mode: "rich" | "plain",
@@ -352,7 +405,7 @@ describe("a forward saved before its original had loaded, opened from Drafts", (
 			sourceMessage: waitingFor === "body" ? withText : undefined,
 		});
 		await write(mode);
-		assert.equal(copies(), 0);
+		assert.doesNotMatch(String(stored.textBody), /Thursday/);
 	};
 
 	for (const [waitingFor, mode] of [
@@ -371,9 +424,7 @@ describe("a forward saved before its original had loaded, opened from Drafts", (
 			await open(FROM_DRAFTS);
 			assert.match(dom().text(), /bob@example\.com/);
 			await pressSend();
-			assert.equal(sends(), 1);
-			assert.equal(copies(), 1);
-			assert.doesNotMatch(String(stored.htmlBody), /data-forward-of/);
+			assert.equal(copiesSent(), 1);
 		});
 	}
 
@@ -397,8 +448,7 @@ describe("a forward saved before its original had loaded, opened from Drafts", (
 		);
 		await dom().wait(100);
 		await pressSend();
-		assert.equal(sends(), 1);
-		assert.equal(copies(), 1);
+		assert.equal(copiesSent(), 1);
 	});
 
 	it("goes out as written when the person sends it without the original", async () => {
@@ -406,10 +456,39 @@ describe("a forward saved before its original had loaded, opened from Drafts", (
 		answers.describe = "fails";
 		await open(FROM_DRAFTS);
 		await pressSend();
-		assert.equal(sends(), 1);
-		assert.equal(stored.textBody, "Have a look.\n5 < 6");
-		await dom().wait(AUTOSAVE_MS);
-		assert.equal(stored.htmlBody, "", "a plain mail went out with HTML");
+		assert.equal(sent.length, 1);
+		assert.equal(sent[0].missingOriginalId, "msg-1");
+		assert.equal(sent[0].textBody, "Have a look.\n5 < 6");
+		assert.equal(sent[0].htmlBody, "", "a plain mail went out with HTML");
+		assert.deepEqual(sent[0].toAddresses, ["bob@example.com"]);
+	});
+
+	it("waits for the original while the tab is offline", async () => {
+		await saveEarly("body", "plain");
+		answers.body = "arrives";
+		onlineManager.setOnline(false);
+		await open({
+			mode: "forward",
+			sourceMessage: withText,
+			sourceMessageId: "msg-1",
+		});
+		const to = dom().query<HTMLInputElement>("#address-field-To");
+		assert.ok(to);
+		dom().type(to, "bob@example.com");
+		await pressSend();
+		assert.match(dom().text(), /Loading the message you're quoting/);
+		onlineManager.setOnline(true);
+		await dom().wait(200);
+		assert.equal(sent.length, 0, "it left once the tab was online again");
+	});
+
+	it("passes on who wrote it and when for a mail without any text", async () => {
+		serve(withText, "");
+		await open({ mode: "forward", sourceMessage: withText });
+		await write("plain");
+		await pressSend();
+		assert.equal(sent.length, 1);
+		assert.match(String(sent[0].textBody), /^From: Dana <dana@example\.com>$/m);
 	});
 
 	it("still asks for the original after a send that failed", async () => {
@@ -418,12 +497,11 @@ describe("a forward saved before its original had loaded, opened from Drafts", (
 		await open(FROM_DRAFTS);
 		await pressSend();
 		assert.equal(sends(), 1);
-		await dom().wait(AUTOSAVE_MS);
+		assert.equal(sent.length, 0);
 
 		answers = { describe: "arrives", body: "arrives", send: "arrives" };
 		await open(FROM_DRAFTS);
 		await pressSend();
-		assert.equal(sends(), 1);
-		assert.equal(copies(), 1);
+		assert.equal(copiesSent(), 1);
 	});
 });

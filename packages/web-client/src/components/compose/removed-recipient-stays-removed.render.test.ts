@@ -110,6 +110,10 @@ const open = async (
 	sent = undefined;
 	http = mockFetch((call) => {
 		if (call.path.endsWith("/config")) return { accounts };
+		// An autosave outlives its composer, so one of an earlier test can still
+		// arrive here. It creates a draft of its own.
+		if (opened.draftId && call.path.endsWith("/outbox"))
+			return { ...call.body, outboxMessageId: "draft-of-earlier-test" };
 		if (call.path.endsWith("/send")) sent = stored;
 		else if (call.method === "POST" || call.method === "PATCH")
 			stored = { ...stored, ...call.body };
