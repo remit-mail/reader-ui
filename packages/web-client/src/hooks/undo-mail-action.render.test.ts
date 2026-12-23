@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
 import { configOperationsGetConfigQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { createElement } from "react";
+import { act, createElement } from "react";
+import { DEFAULT_VIEWPORT, setViewport } from "../../test-support/dom-env.mjs";
 import { useBulkRun } from "../components/mail/BulkRunProvider";
 import { sidebarOptions } from "../lib/sidebar";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
@@ -292,25 +293,57 @@ it("a new action takes down the retry of an older undo", async () => {
 	assert.doesNotMatch(dom?.text() ?? "", /Try again/);
 });
 
-it("a run that ends late does not take the undo of a newer move", async () => {
+it("a run that ends late does not take the undo of a newer run", async () => {
 	const verbs = mountVerbs(() => accepted);
-	await verbs.run({
-		action: { kind: "move", destinationMailboxId: "archive" },
-		mailboxId: "inbox",
-		matched: 1,
-		source: { kind: "targets", targets: ["m1"] },
-	});
-	await verbs.move([{ id: "m2", mailboxId: "inbox" }], "receipts");
+	const run = (id: string) =>
+		verbs.run({
+			action: { kind: "move", destinationMailboxId: "archive" },
+			mailboxId: "inbox",
+			matched: 1,
+			source: { kind: "targets", targets: [id] },
+		});
+	const older = await run("m1");
+	await run("m2");
+	assert.ok(older.kind === "ran");
 	verbs.offer(
 		"Selection updated",
 		{ kind: "move", targets: [{ id: "m1", originalMailboxId: "inbox" }] },
 		"inbox",
+		older.mailAction,
 	);
-	await dom?.waitFor(() => undoButtons().length === 1);
-	assert.match(dom?.text() ?? "", /Moved to Receipts/);
+	await dom?.flush();
+	assert.equal(undoButtons().length, 0);
 });
 
-it("a move the server partly refused offers no undo", async () => {
+it("an undo under way stops before its next request once mail moves again", async () => {
+	let settleUndo: (answer: unknown) => void = () => {};
+	const verbs = mountVerbs((call) =>
+		call.body?.destinationMailboxId === "inbox"
+			? new Promise((resolve) => {
+					settleUndo = resolve;
+				})
+			: accepted,
+	);
+	verbs.move(
+		[
+			{ id: "m1", mailboxId: "inbox" },
+			{ id: "m2", mailboxId: "sent" },
+		],
+		"archive",
+	);
+	await dom?.waitFor(() => undoButtons().length === 1);
+	dom?.click(undoButtons()[0]);
+	await dom?.waitFor(() => moves()?.length === 2);
+	await verbs.move([{ id: "m2", mailboxId: "archive" }], "receipts");
+	settleUndo(accepted);
+	await dom?.waitFor(() => dom?.text().includes("1 more after") === true);
+	assert.deepEqual(moves()?.at(-1), [["m2"], "receipts"]);
+	assert.match(dom?.text() ?? "", /Moved to Receipts/);
+	dom?.click(dom.byLabel("Dismiss information"));
+	assert.match(dom?.text() ?? "", /Undo stopped.*1 message was left as it is/);
+});
+
+it("a move the server partly refused says so and offers no undo", async () => {
 	const verbs = mountVerbs(() => ({ successCount: 1, failureCount: 1 }));
 	await verbs.move(
 		[
@@ -321,6 +354,7 @@ it("a move the server partly refused offers no undo", async () => {
 	);
 	await dom?.flush();
 	assert.equal(undoButtons().length, 0);
+	assert.match(dom?.text() ?? "", /Couldn't move 1 of 2 messages/);
 });
 
 it("a partly refused undo goes on with the other folders and offers no retry", async () => {
@@ -359,4 +393,14 @@ it("shares the one banner with an error on desktop", async () => {
 	await dom?.waitFor(() => dom?.text().includes("Try again") === true);
 	assert.equal(banners(), 1);
 	assert.doesNotMatch(dom?.text() ?? "", /Undoing/);
+});
+
+it("a banner closed on desktop does not come back as the phone's line", async () => {
+	const verbs = mountVerbs(() => accepted, { viewportWidth: 1440 });
+	verbs.move([{ id: "m1", mailboxId: "inbox" }], "archive");
+	await dom?.waitFor(() => undoButtons().length === 1);
+	dom?.click(dom.byLabel("Dismiss information"));
+	act(() => setViewport({ ...DEFAULT_VIEWPORT, width: 390 }));
+	await dom?.flush();
+	assert.equal(undoButtons().length, 0);
 });

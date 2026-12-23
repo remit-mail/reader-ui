@@ -165,6 +165,19 @@ export const refusedMoveBanner = (
 			: "Something else moved or changed it, so Remit left it where it is now.",
 });
 
+/** An undo gives way to newer work, which may be about the same mail. */
+export const undoStoppedBanner = (
+	left: readonly string[],
+): RunEndingBanner => ({
+	severity: "warning",
+	title: "Undo stopped",
+	detail: `You changed other mail before it finished, so ${
+		left.length > 1
+			? `${formatNumber(left.length)} messages were left as they are`
+			: "1 message was left as it is"
+	}.`,
+});
+
 const busyPhrase: Record<BulkActionKind, (count: string) => string> = {
 	delete: (count) => `A delete of ${count} messages`,
 	move: (count) => `A move of ${count} messages`,

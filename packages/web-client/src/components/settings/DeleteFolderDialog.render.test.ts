@@ -10,6 +10,9 @@ import React, { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { I18nextProvider, initReactI18next } from "react-i18next";
 import { canUpdate } from "../../lib/pwa-update";
+import { BulkRunProvider } from "../mail/BulkRunProvider";
+import { RoleAppointmentPromptProvider } from "../mail/RoleAppointmentPromptProvider";
+import { ErrorBannerProvider } from "../ui/ErrorBannerProvider";
 import { DeleteFolderDialog } from "./DeleteFolderDialog";
 
 // remit-ui's `.tsx` is transpiled with the classic JSX runtime, which
@@ -160,14 +163,26 @@ const render = (props: {
 				createElement(
 					QueryClientProvider,
 					{ client: queryClient },
-					createElement(DeleteFolderDialog, {
-						open: props.open,
-						accountId: "acc-1",
-						folder: props.folder,
-						mailboxes: props.allMailboxes ?? mailboxes,
-						appointments: props.folderAppointments ?? appointments,
-						onClose: props.onClose ?? (() => undefined),
-					}),
+					createElement(
+						ErrorBannerProvider,
+						null,
+						createElement(
+							RoleAppointmentPromptProvider,
+							null,
+							createElement(
+								BulkRunProvider,
+								null,
+								createElement(DeleteFolderDialog, {
+									open: props.open,
+									accountId: "acc-1",
+									folder: props.folder,
+									mailboxes: props.allMailboxes ?? mailboxes,
+									appointments: props.folderAppointments ?? appointments,
+									onClose: props.onClose ?? (() => undefined),
+								}),
+							),
+						),
+					),
 				),
 			) as never,
 		);

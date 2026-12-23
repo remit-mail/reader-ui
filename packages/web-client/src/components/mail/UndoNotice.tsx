@@ -60,9 +60,10 @@ export const UndoNotice = ({
 			severity: "info",
 			title,
 			action: undo && { kind: "button", label: "Undo", onClick: undo },
+			onDismiss: onClose,
 		});
 		return () => dismissError(id);
-	}, [isDesktop, offer, pushError, dismissError]);
+	}, [isDesktop, offer, onClose, pushError, dismissError]);
 
 	const [bars, setBars] = useState(0);
 	const claim = useCallback(() => {

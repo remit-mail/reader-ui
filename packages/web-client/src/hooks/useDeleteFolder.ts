@@ -11,6 +11,7 @@ import {
 } from "@remit/api-http-client/sdk.gen.ts";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
+import { useBulkRun } from "../components/mail/BulkRunProvider";
 import {
 	advanceMove,
 	beginMove,
@@ -126,6 +127,7 @@ export function useDeleteFolder({
 	onDeleted,
 }: UseDeleteFolderOptions) {
 	const queryClient = useQueryClient();
+	const { startMailAction } = useBulkRun();
 	const [phase, setPhase] = useState<DeleteFolderPhase>("idle");
 	const [progress, setProgress] = useState<MoveProgress | null>(null);
 	const [errorMessage, setErrorMessage] = useState<string>();
@@ -141,6 +143,7 @@ export function useDeleteFolder({
 
 	const settleDelete = useCallback(
 		async (request: Promise<unknown>) => {
+			startMailAction();
 			setPhase("deleting");
 			const outcome = await attempt(request);
 			if (!outcome.ok) {
@@ -152,7 +155,7 @@ export function useDeleteFolder({
 			setPhase("done");
 			onDeleted();
 		},
-		[invalidate, onDeleted],
+		[invalidate, onDeleted, startMailAction],
 	);
 
 	/** Delete the folder as empty: the server keeps it if it still holds mail. */
@@ -270,6 +273,7 @@ export function useDeleteFolder({
 			const { signal } = controller;
 			setPhase("moving");
 			setErrorMessage(undefined);
+			startMailAction();
 
 			const counted = await attempt(remainingCount());
 			if (signal.aborted) return;
@@ -340,7 +344,7 @@ export function useDeleteFolder({
 
 			await deleteMailbox();
 		},
-		[mailboxId, remainingCount, deleteMailbox, invalidate],
+		[mailboxId, remainingCount, deleteMailbox, invalidate, startMailAction],
 	);
 
 	const reset = useCallback(() => {
