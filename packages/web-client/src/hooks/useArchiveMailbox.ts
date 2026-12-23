@@ -143,6 +143,9 @@ export const readTrashByAccount = (
  * paused and reports neither loading nor error while `data` is still
  * undefined — which read as "no Trash anywhere", and promised a reversible
  * move over an expunge that would replay on reconnect.
+ *
+ * `isError` is a read that left nothing to go by. A failed refresh keeps the
+ * appointments it had, which are the ones a delete is sent from.
  */
 export const useTrashByAccount = (): {
 	trashByAccount: ReadonlyMap<string, TrashResolution>;
@@ -156,7 +159,12 @@ export const useTrashByAccount = (): {
 
 	const trashByAccount = useMemo(() => trashByAccountOf(config), [config]);
 
-	return { trashByAccount, hasAppointments: config !== undefined, isError };
+	const hasAppointments = config !== undefined;
+	return {
+		trashByAccount,
+		hasAppointments,
+		isError: isError && !hasAppointments,
+	};
 };
 
 /**

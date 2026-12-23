@@ -39,6 +39,7 @@ import {
 	makeFilterBlockedCopy,
 	SearchBar,
 	type SearchCaretRequest,
+	type SearchFailure,
 	type SearchFieldSuggest,
 	type SearchResult,
 	type SearchResultSection,
@@ -106,6 +107,7 @@ export interface MailListHeaderProps {
 	/** Literal/instant results — the "Top matches" section. */
 	searchResults?: SearchResult[];
 	searchLoading?: boolean;
+	searchFailure?: SearchFailure;
 	onSelectSearchResult?: (result: SearchResult) => void;
 	/** The results section heading. */
 	searchResultsLabel?: string;
@@ -205,6 +207,7 @@ export function MailListHeader({
 	searchFilter,
 	searchResults,
 	searchLoading,
+	searchFailure,
 	onSelectSearchResult,
 	searchResultsLabel = "Top matches",
 	searchResultsInBody = false,
@@ -535,6 +538,7 @@ export function MailListHeader({
 							makeFilter={makeFilter}
 							sections={sections}
 							loading={resultsLoading}
+							failure={searchFailure}
 							onSelectResult={handleSelectResult}
 							tokens={tokenChips}
 							scope={resultsScope}

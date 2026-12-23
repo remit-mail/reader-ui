@@ -690,6 +690,7 @@ export {
 	MakeFilterAction,
 	type MakeFilterActionProps,
 	partitionSpamResults,
+	type SearchFailure,
 	type SearchResultSection,
 	SearchResults,
 	type SearchResultsProps,

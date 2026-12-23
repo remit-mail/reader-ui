@@ -18,6 +18,7 @@ import {
 	type FilterPreset,
 	FilterSheet,
 	type FilterSheetProps,
+	type SearchFailure,
 	type SearchResult,
 } from "@remit/ui";
 import type { ReactNode } from "react";
@@ -42,6 +43,7 @@ interface MailViewChromeProps {
 	/** Literal/instant results — the "Top matches" section. */
 	searchResults?: SearchResult[];
 	searchLoading?: boolean;
+	searchFailure?: SearchFailure;
 	onSelectSearchResult?: (result: SearchResult) => void;
 	/** Section heading; see `MailListHeader`. */
 	searchResultsLabel?: string;
@@ -73,6 +75,7 @@ export function MailViewChrome({
 	footer,
 	searchResults,
 	searchLoading,
+	searchFailure,
 	onSelectSearchResult,
 	searchResultsLabel,
 	searchResultsInBody,
@@ -106,6 +109,7 @@ export function MailViewChrome({
 				searchFilter={filterConfig}
 				searchResults={searchResults}
 				searchLoading={searchLoading}
+				searchFailure={searchFailure}
 				onSelectSearchResult={onSelectSearchResult}
 				searchResultsLabel={searchResultsLabel}
 				searchResultsInBody={searchResultsInBody}
