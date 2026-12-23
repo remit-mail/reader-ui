@@ -6,6 +6,7 @@ import {
 import type { ComposeSaveState } from "@remit/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isNotFound } from "../lib/error-classifier";
 import { registerUpdateBlocker } from "../lib/pwa-update";
 import { sessionStore } from "../lib/session-storage";
 
@@ -90,6 +91,10 @@ export const takeUnsavedEdits = (
 	return undefined;
 };
 
+/** The reader threw this draft away, so its kept edits must not come back. */
+export const dropUnsavedEdits = (draft: string | undefined): void =>
+	sessionStore()?.removeItem(unsavedKey(draft));
+
 interface UseSaveDraftOptions {
 	partitionKey?: string | null;
 	outboxMessageId?: string;
@@ -147,6 +152,9 @@ export const useSaveDraft = ({
 }: UseSaveDraftOptions) => {
 	const [saveState, setSaveState] = useState<ComposeSaveState>(IDLE);
 	const [saveError, setSaveError] = useState<unknown>(null);
+	// The draft the server no longer has under this id: moved to another account,
+	// sent or deleted from somewhere else while it was open here.
+	const [goneDraftId, setGoneDraftId] = useState<string>();
 	const mounted = useRef(true);
 	useEffect(() => {
 		mounted.current = true;
@@ -194,7 +202,10 @@ export const useSaveDraft = ({
 		const leavingADocument = propIdRef.current !== undefined;
 		propIdRef.current = outboxMessageId;
 		targetIdRef.current = outboxMessageId;
-		if (leavingADocument) cancelScheduledSave();
+		if (leavingADocument) {
+			cancelScheduledSave();
+			setSaveError(null);
+		}
 	}
 
 	const createMutation = useMutation({
@@ -202,6 +213,9 @@ export const useSaveDraft = ({
 	});
 	const updateMutation = useMutation({
 		...outboxDetailOperationsUpdateOutboxMessageMutation(),
+		onError: (error, { path }) => {
+			if (isNotFound(error)) setGoneDraftId(path.outboxMessageId);
+		},
 	});
 
 	const stash = useCallback(
@@ -392,5 +406,15 @@ export const useSaveDraft = ({
 		[cancelScheduledSave],
 	);
 
-	return { saveState, saveError, saveDraft, saveImmediately, stopAutoSave };
+	return {
+		saveState,
+		saveError,
+		saveDraft,
+		saveImmediately,
+		stopAutoSave,
+		draftIsGone:
+			outboxMessageId !== undefined && goneDraftId === outboxMessageId,
+		markDraftGone: setGoneDraftId,
+		keepEdits: stash,
+	};
 };
