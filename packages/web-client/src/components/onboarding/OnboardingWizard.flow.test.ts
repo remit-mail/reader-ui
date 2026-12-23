@@ -37,6 +37,9 @@ const OK: TestConnectionResult = { imapSuccess: true, smtpSuccess: true };
  */
 const CONSENT_URL = "http://localhost/#microsoft-consent";
 
+/** The last request of a lookup; the provider table and Mozilla come first. */
+const DOMAIN_LOOKUP = "config-v1.1.xml";
+
 interface Backend {
 	test?: TestConnectionResult;
 	syncPhase?: string;
@@ -68,7 +71,10 @@ const start = (
 			await backend.creating;
 			return { accountId: "acc-new" };
 		}
-		if (call.path.endsWith("config-v1.1.xml")) await backend.lookup;
+		if (call.path.endsWith(DOMAIN_LOOKUP)) {
+			await backend.lookup;
+			return new Response(null, { status: 404 });
+		}
 		if (call.path === "/config" && backend.accounts) {
 			return { accounts: backend.accounts, mailboxes: [] };
 		}
@@ -295,12 +301,14 @@ describe("OnboardingWizard — leaving a step", () => {
 		const lookup = Promise.withResolvers<void>();
 		const dom = start({ lookup: lookup.promise });
 		await walkToServers(dom, "alice@unheard-of.example");
+		await dom.waitFor(() => http.to(DOMAIN_LOOKUP).length > 0);
 		assert.match(dom.text(), /What's the email address/);
 
 		clickText(dom, "Exit");
 		lookup.resolve();
-		await dom.wait(50);
-		await dom.flush();
+		// A 404 has no body to read, so only promise callbacks are left, and all
+		// of them run before the next timer.
+		await dom.wait(0);
 		assert.match(dom.text(), /Welcome to Remit/);
 	});
 

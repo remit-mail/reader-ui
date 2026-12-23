@@ -8,6 +8,7 @@ import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
 	type HttpCall,
 	type HttpMock,
+	httpError,
 	mockFetch,
 } from "../../test-support/http";
 import { StepWelcome } from "../onboarding/OnboardingWizard";
@@ -25,6 +26,7 @@ afterEach(() => {
 });
 
 const ACCOUNT_ID = "acct-imported";
+const RETRIED_ACCOUNT_ID = "acct-retried";
 
 const escalatingClient = (): QueryClient =>
 	new QueryClient({
@@ -47,11 +49,14 @@ const report = (overrides: Record<string, unknown> = {}) => ({
 	...overrides,
 });
 
-const importedAccount = (): Record<string, unknown> => ({
-	accountId: ACCOUNT_ID,
+const importedAccount = (
+	accountId = ACCOUNT_ID,
+	email = "a@example.test",
+): Record<string, unknown> => ({
+	accountId,
 	accountConfigId: "cfg-1",
-	username: "a@example.test",
-	email: "a@example.test",
+	username: email,
+	email,
 	authType: "password",
 	imapHost: "imap.example.test",
 	imapPort: 993,
@@ -126,6 +131,14 @@ const CONFIG = JSON.stringify({ kind: "reader.config", schemaVersion: 1 });
 const checkButton = (dom: DomHarness): HTMLButtonElement =>
 	dom.byText("button", "Check the file") as HTMLButtonElement;
 
+/** Every way off the screen, and every button that would write again. */
+const openControls = (dom: DomHarness): string[] =>
+	dom
+		.queryAll<HTMLButtonElement>("button")
+		.filter((button) => !button.disabled)
+		.map((button) => (button.textContent ?? "").trim())
+		.filter((label) => /Exit|File|another file|Import|Retry/.test(label));
+
 describe("ConfigImportWizard — a file that cannot be sent", () => {
 	it("keeps the check disabled and says why, for a file that is not JSON", async () => {
 		const dom = start();
@@ -152,10 +165,166 @@ describe("ConfigImportWizard — an instance that is not empty", () => {
 		await pickFile(dom, "config.json", CONFIG);
 		dom.click(checkButton(dom));
 		await dom.flush();
-		assert.match(dom.text(), /Existing accounts keep their server settings/);
+		assert.match(
+			dom.text(),
+			/Existing accounts get the file's server settings and keep their stored passwords/,
+		);
 		assert.doesNotMatch(dom.text(), /Stop, keep this instance/);
 		assert.deepEqual(done, []);
 	});
+});
+
+const conflict = (code: string, message: string): Response =>
+	new Response(JSON.stringify({ code, message }), {
+		status: 409,
+		headers: { "content-type": "application/json" },
+	});
+
+const alreadyRunning = () =>
+	conflict("config_import_running", "The other import has not ended.");
+
+describe("ConfigImportWizard — another import is still running", () => {
+	it("says so on the review, and sends the same file again", async () => {
+		let refused = false;
+		const dom = start({
+			onImport: (call) => {
+				if (call.body?.mode !== "apply") return report();
+				if (refused) return report({ applied: true });
+				refused = true;
+				return alreadyRunning();
+			},
+		});
+		await pickFile(dom, "config.json", CONFIG);
+		dom.click(checkButton(dom));
+		await dom.waitFor(() => /Import 1 changes/.test(dom.text()));
+		dom.click(dom.byText("button", "Import 1 changes"));
+		await dom.waitFor(() => /still running/.test(dom.text()));
+		assert.match(dom.text(), /The other import has not ended/);
+		assert.doesNotMatch(dom.text(), /could not be sent|connection/);
+
+		dom.click(dom.byText("button", "Import 1 changes"));
+		await dom.waitFor(() => /Go to inbox/.test(dom.text()));
+		const [, first, second] = http?.to("/config/import") ?? [];
+		assert.ok(second);
+		assert.deepEqual(second.body, first.body);
+	});
+});
+
+describe("ConfigImportWizard — retrying an import that stopped part-way", () => {
+	const stopped = () =>
+		report({
+			applied: true,
+			errors: [{ code: "import_write_failed", message: "the write stopped" }],
+			accountsNeedingCredentials: [ACCOUNT_ID],
+		});
+
+	const retry = async (
+		answer: () => unknown,
+		accounts: Backend["accounts"] = [],
+	) => {
+		const answered = Promise.withResolvers<void>();
+		let applies = 0;
+		const dom = start({
+			onImport: async (call) => {
+				if (call.body?.mode !== "apply") return report();
+				applies += 1;
+				if (applies === 1) return stopped();
+				await answered.promise;
+				return answer();
+			},
+			accounts,
+		});
+		await pickFile(dom, "config.json", CONFIG);
+		dom.click(checkButton(dom));
+		await dom.waitFor(() => /Import 1 changes/.test(dom.text()));
+		dom.click(dom.byText("button", "Import 1 changes"));
+		await dom.waitFor(() => /Retry the rest/.test(dom.text()));
+		dom.click(dom.byText("button", "Retry the rest"));
+		await dom.waitFor(() => /Importing…/.test(dom.text()));
+		return { dom, answer: answered.resolve };
+	};
+
+	it("holds every control until the server answers, then lists the accounts of both tries", async () => {
+		const { dom, answer } = await retry(
+			() =>
+				report({
+					applied: true,
+					accountsNeedingCredentials: [RETRIED_ACCOUNT_ID],
+				}),
+			[
+				importedAccount(),
+				importedAccount(RETRIED_ACCOUNT_ID, "b@example.test"),
+			],
+		);
+		assert.deepEqual(openControls(dom), []);
+
+		answer();
+		await dom.waitFor(() => openControls(dom).includes("Exit"));
+		await dom.waitFor(() => /credentials needed/.test(dom.text()));
+		assert.match(dom.text(), /a@example\.test/);
+		assert.match(dom.text(), /b@example\.test/);
+	});
+
+	it("drops the first file's accounts once another file is picked", async () => {
+		let applies = 0;
+		const dom = start({
+			onImport: (call) => {
+				if (call.body?.mode !== "apply") return report();
+				applies += 1;
+				return applies === 1 ? stopped() : report({ applied: true });
+			},
+		});
+		await pickFile(dom, "first.json", CONFIG);
+		dom.click(checkButton(dom));
+		await dom.waitFor(() => /Import 1 changes/.test(dom.text()));
+		dom.click(dom.byText("button", "Import 1 changes"));
+		await dom.waitFor(() => openControls(dom).includes("Retry the rest"));
+		dom.click(dom.byText("button", "Choose another file"));
+
+		await pickFile(dom, "second.json", CONFIG);
+		dom.click(checkButton(dom));
+		await dom.waitFor(() => /Import 1 changes/.test(dom.text()));
+		dom.click(dom.byText("button", "Import 1 changes"));
+		await dom.waitFor(() => /Go to inbox/.test(dom.text()));
+	});
+
+	it("gives the controls back when the retry stops part-way too", async () => {
+		const { dom, answer } = await retry(stopped);
+		assert.deepEqual(openControls(dom), []);
+
+		answer();
+		await dom.waitFor(() => /Retry the rest/.test(dom.text()));
+		assert.ok(openControls(dom).includes("Exit"));
+		assert.ok(openControls(dom).includes("Choose another file"));
+	});
+
+	it("keeps the results of the first try when another import is running", async () => {
+		const { dom, answer } = await retry(alreadyRunning);
+
+		answer();
+		await dom.waitFor(() => openControls(dom).includes("Retry the rest"));
+		assert.match(dom.text(), /Another import is still running/);
+		assert.match(dom.text(), /The other import has not ended/);
+		assert.match(dom.text(), /The import stopped part-way/);
+		assert.match(dom.text(), /the write stopped/);
+	});
+
+	for (const [name, refuse] of [
+		["an error", () => httpError(500)],
+		["another conflict", () => conflict("config_not_empty", "not empty")],
+	] as const) {
+		it(`gives the controls back when the server answers with ${name}`, async () => {
+			const { dom, answer } = await retry(refuse);
+			assert.deepEqual(openControls(dom), []);
+
+			answer();
+			await dom.waitFor(() => openControls(dom).includes("Exit"));
+			assert.match(dom.text(), /could not be sent/);
+			assert.equal(checkButton(dom).disabled, false);
+			dom.click(dom.byText("button", "Exit"));
+			assert.deepEqual(done, ["imported"]);
+		});
+	}
 });
 
 describe("ConfigImportWizard — the credentials the file does not carry", () => {
@@ -189,14 +358,7 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 		dom.click(dom.byText("button", "Import 1 changes"));
 		await dom.waitFor(() => /Importing…/.test(dom.text()));
 
-		const open = dom
-			.queryAll<HTMLButtonElement>("button")
-			.filter((button) => !button.disabled)
-			.map((button) => button.textContent ?? "");
-		assert.deepEqual(
-			open.filter((label) => /Exit|another file|File/.test(label)),
-			[],
-		);
+		assert.deepEqual(openControls(dom), []);
 
 		written.resolve();
 		await dom.waitFor(() => /These accounts need credentials/.test(dom.text()));
