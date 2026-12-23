@@ -603,3 +603,26 @@ test("new mail that arrives in batches is counted again once the round completes
 	await round();
 	assert.equal(loads(), before + 2, "the batches after it");
 });
+
+test("new mail in two accounts asks for the unified inbox once", async (t) => {
+	const { server, http, loads, inboxCounts, round } = await openMail(
+		t,
+		"/mail/inbox",
+	);
+	const lists = () =>
+		http.calls.filter(({ url }) =>
+			url.endsWith("/threads?muted=false&order=desc"),
+		).length;
+	const before = { lists: lists(), loads: loads(), counts: inboxCounts() };
+
+	server.folders = server.folders.map((folder) => ({
+		...folder,
+		highWaterMarkUid: 1,
+		messageCount: 1,
+	}));
+	await round();
+
+	assert.equal(lists(), before.lists + 1);
+	assert.equal(loads(), before.loads + 1);
+	assert.equal(inboxCounts(), before.counts + 1);
+});

@@ -283,7 +283,7 @@ export function MailFreshnessProvider({
 	useEffect(() => {
 		let changed = false;
 		let anyFolderGrew = false;
-		let mailArrived = false;
+		const arrivedIn: string[] = [];
 		let sidebarChanged = false;
 		let foldersChanged = false;
 		const sidebar = queryClient.getQueryData(sidebarOptions().queryKey);
@@ -323,10 +323,7 @@ export function MailFreshnessProvider({
 			const grown = previous ? grownMailboxIds(previous, everyFolder) : [];
 			const arrivals = grown.filter((mailboxId) => current.has(mailboxId));
 			if (grown.length > 0) anyFolderGrew = true;
-			if (arrivals.length > 0) {
-				mailArrived = true;
-				invalidateThreadListQueries(queryClient, threadListCacheKeys(arrivals));
-			}
+			arrivedIn.push(...arrivals);
 
 			// Without rows the load on its way brings what this answer says.
 			const mail: FolderMail = new Map(
@@ -389,11 +386,15 @@ export function MailFreshnessProvider({
 				changed = true;
 			}
 		});
+		// Once for all accounts: each one's mail is also in the unified listing.
+		if (arrivedIn.length > 0)
+			invalidateThreadListQueries(queryClient, threadListCacheKeys(arrivedIn));
 		// A reply in the thread on screen can land in any folder, Sent included.
 		if (anyFolderGrew)
 			void queryClient.invalidateQueries({ queryKey: OPEN_THREAD });
 		// The rows can hold new mail that the count, read a moment earlier, missed.
-		if (sidebarChanged || mailArrived) void invalidateSidebar(queryClient);
+		if (sidebarChanged || arrivedIn.length > 0)
+			void invalidateSidebar(queryClient);
 		if (foldersChanged)
 			void queryClient.invalidateQueries({
 				queryKey: configOptions().queryKey,
