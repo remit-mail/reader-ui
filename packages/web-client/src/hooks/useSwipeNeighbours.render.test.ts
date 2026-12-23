@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import { createElement } from "react";
+import { onlineManager } from "@tanstack/react-query";
+import { act, createElement } from "react";
 import { STARRED } from "../lib/collection-criteria";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { makeThreadMessage } from "../test-support/fixtures";
@@ -157,6 +158,20 @@ describe("the mail after the last loaded one", () => {
 			() => dom.text() === "4 | false |  | Go back to the list for more mail",
 			"the third page",
 		);
+	});
+
+	it("waits for the network without saying that it loads", async (t) => {
+		t.after(() => onlineManager.setOnline(true));
+		const dom = mount([last], [row("found")]);
+		onlineManager.setOnline(false);
+		await dom.waitFor(() => dom.text().startsWith("1 | false"), "page one");
+		assert.equal(
+			dom.text(),
+			"1 | false |  | More mail loads when you're online",
+		);
+
+		act(() => onlineManager.setOnline(true));
+		await dom.waitFor(() => dom.text() === "2 | false | found | ", "found");
 	});
 
 	it("keeps the loaded rows when the next page fails", async () => {

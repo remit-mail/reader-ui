@@ -4,8 +4,14 @@ import {
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import type { NeighbourMail } from "@remit/ui";
-import { useQueryClient } from "@tanstack/react-query";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { onlineManager, useQueryClient } from "@tanstack/react-query";
+import {
+	type RefObject,
+	useEffect,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
 
 /** With fewer conversations than this after the open one, a page is asked for. */
 const LOAD_AHEAD = 5;
@@ -101,13 +107,18 @@ export const useSwipeNeighbours = (
 	useEffect(() => {
 		if (needsPage) onLoadMore();
 	}, [needsPage, onLoadMore]);
+	const isOnline = useSyncExternalStore(onlineManager.subscribe, () =>
+		onlineManager.isOnline(),
+	);
 	const pastLast = !hasMore
 		? undefined
 		: loadMoreFailed
 			? "Couldn't load more mail"
-			: isLoadingMore || needsPage
+			: isLoadingMore || (needsPage && isOnline)
 				? "Loading more mail"
-				: "Go back to the list for more mail";
+				: needsPage
+					? "More mail loads when you're online"
+					: "Go back to the list for more mail";
 
 	// Both neighbours are on their way before a finger asks for them. Fetching a
 	// mail does not mark it read.
