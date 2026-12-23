@@ -32,6 +32,7 @@
 import {
 	Button,
 	type FilterSheetProps,
+	FilterSummary,
 	FilterToggle,
 	isConvertible,
 	MakeFilterAction,
@@ -493,7 +494,7 @@ export function MailListHeader({
 		() => ({
 			title,
 			searchResults: resultsPane,
-			makeFilterSlot: makeFilterAction,
+			idleSlot: makeFilterAction ?? <FilterSummary />,
 			titleMeta: (
 				<>
 					{unreadCount === null ? null : (
