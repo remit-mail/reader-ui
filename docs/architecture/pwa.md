@@ -11,7 +11,7 @@ root `/sw.js` without imports. Registration is manual in `mountApp`, with scope
 `/` and no plugin reload code. The runtime config is a Rollup asset, emitted
 before precache generation. Hosts that copy runtime assets after building must
 move that work to the awaited `pwa.beforePrecache(outDir)` hook. Every output
-file except source maps, the worker and `spellcheck/` must appear in the
+file except source maps, the worker and the `ON_DEMAND` list in `plugin.ts` must appear in the
 revisioned precache; missing or oversized entries fail the build. The composer
 fetches the spellcheck engine and dictionaries online. The HTML entry is `/`,
 because Cloudflare canonicalizes `/index.html` with a redirect.
@@ -53,7 +53,7 @@ scripts.
 
 What every page needs from npm sits in a chunk of its own, `libraries`, so a
 change to the app leaves it in place. `aws-rum-web` loads only when `config.js`
-sets `rum.appMonitorId`.
+sets `rum.appMonitorId`, and the precache leaves it out.
 
 A new worker asks for every file with `cache: "no-cache"`. The server answers 304
 for a file the browser still holds, so an unchanged script is not downloaded

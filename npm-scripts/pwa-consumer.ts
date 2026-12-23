@@ -64,9 +64,9 @@ assert.equal(
 	JSON.parse(readFileSync(join(dist, "manifest.webmanifest"), "utf8")).name,
 	"Consumer Mail",
 );
-const assets = readdirSync(join(dist, "assets")).map(
-	(file) => `assets/${file}`,
-);
+const assets = readdirSync(join(dist, "assets"))
+	.map((file) => `assets/${file}`)
+	.filter((file) => !file.startsWith("assets/aws-rum-"));
 for (const file of [...assets, "config.js", "manifest.webmanifest"]) {
 	assert.ok(worker.includes(file), `precache missing ${file}`);
 }
@@ -86,7 +86,6 @@ let serving = dist;
 let failInstall = false;
 /** Served as `/sw.js` in place of the deployed build's own worker. */
 let heldWorker: string | undefined;
-let heldConfig: string | undefined;
 let inboxProbe = true;
 const oldCategoryRow = makeThreadMessage({
 	messageId: "old-category-mail",
@@ -582,9 +581,6 @@ const server = createServer(async (request, response) => {
 	} else if (path === "/sw.js" && heldWorker !== undefined) {
 		response.setHeader("Content-Type", "application/javascript");
 		response.end(heldWorker);
-	} else if (path === "/config.js" && heldConfig !== undefined) {
-		response.setHeader("Content-Type", "application/javascript");
-		response.end(heldConfig);
 	} else if (path === "/sw.js" && failInstall) {
 		response.setHeader("Content-Type", "application/javascript");
 		response.end(
@@ -800,6 +796,13 @@ try {
 	await typing.goto(`${origin}/settings/labels`);
 	const typed = typing.getByRole("textbox", { name: "Label name" });
 	await typed.fill("Typed during the release");
+	assert.match(
+		scriptsOf(dist)
+			.filter((name) => !sentScripts.includes(`/assets/${name}`))
+			.join(),
+		/^aws-rum-[^,]+$/,
+		"without a monitor the page and the worker leave only its client out",
+	);
 	serving = unchanged;
 	sentScripts.length = 0;
 	namesBuild = true;
@@ -1130,6 +1133,8 @@ try {
 
 	// The network serves `reauth=1`, so a reload cannot cure a mismatch with the
 	// worker in place. Each mismatch gets one reload, and none without a stored claim.
+	// The older worker also answers `config.js`, so that page runs one build's scripts
+	// with the other build's name, and must not take that name for its own.
 	heldWorker = worker;
 	const tabs = await Promise.all(
 		["working", "full", "unavailable"].map(async (storage) => {
@@ -1234,11 +1239,9 @@ try {
 			await settle(stored ? 3 : 2, "consumer-pwa-v1", "reloaded by hand");
 		}),
 	);
-	[heldWorker, heldConfig] = ["sw.js", "config.js"].map((file) =>
-		readFileSync(join(next, file), "utf8").replaceAll(
-			"consumer-pwa-v2",
-			"consumer-pwa-v3",
-		),
+	heldWorker = readFileSync(join(next, "sw.js"), "utf8").replaceAll(
+		"consumer-pwa-v2",
+		"consumer-pwa-v3",
 	);
 	await Promise.all(
 		tabs.map(async ({ storage, context, page, settle }) => {
@@ -1254,7 +1257,6 @@ try {
 		}),
 	);
 	heldWorker = undefined;
-	heldConfig = undefined;
 	await testOfflineChoice(browser, origin, {
 		signIn: (value) => {
 			signedIn = value;

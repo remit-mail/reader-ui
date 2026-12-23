@@ -28,17 +28,6 @@ function sanitizePath(path: string): string {
 	return scrubIds(path.slice(0, cutAt));
 }
 
-function scrubErrorMessage(error: Error): Error {
-	const scrubbed = scrubIds(error.message);
-	if (scrubbed === error.message) {
-		return error;
-	}
-	const next = new Error(scrubbed);
-	next.name = error.name;
-	next.stack = error.stack;
-	return next;
-}
-
 export function createRumTelemetry(rum: AwsRum): Telemetry {
 	return {
 		recordPageView(path: string): void {
@@ -46,10 +35,14 @@ export function createRumTelemetry(rum: AwsRum): Telemetry {
 		},
 
 		recordError(error: Error, context?: Record<string, string>): void {
-			rum.recordError(scrubErrorMessage(error));
-			if (context) {
-				rum.recordEvent("telemetry.error_context", context);
-			}
+			// `rum.recordError` throws unless the SDK also captures errors itself, and
+			// what it captures is not scrubbed.
+			rum.recordEvent("telemetry.error", {
+				...context,
+				name: error.name,
+				message: scrubIds(error.message),
+				stack: scrubIds(error.stack ?? ""),
+			});
 		},
 
 		recordEvent(name: string, attributes?: Record<string, string>): void {
@@ -90,7 +83,7 @@ function installGlobalErrorHandlers(telemetry: Telemetry): void {
 }
 
 async function loadRum(config: RumConfig): Promise<Telemetry> {
-	const { AwsRum } = await import("aws-rum-web");
+	const { AwsRum } = await import("./aws-rum");
 	return createRumTelemetry(
 		new AwsRum(config.appMonitorId, "1.0.0", config.region, {
 			sessionSampleRate: 1,
