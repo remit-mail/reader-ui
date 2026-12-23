@@ -1,43 +1,23 @@
 import {
 	Button,
-	ConfirmAction,
 	ConfirmPrompt,
-	FailureAlert,
 	RowActions,
 	SenderAvatar,
 	Switch,
 } from "@remit/ui";
-import {
-	CalendarDays,
-	CalendarOff,
-	CalendarPlus,
-	Trash,
-} from "@remit/ui/icons";
+import { CalendarDays, CalendarPlus, Trash } from "@remit/ui/icons";
 import { type ReactNode, useId, useState } from "react";
 import { ALICE, SERVICES, type Service, SORTER, TOUCH } from "./family";
 import { SettingsShell } from "./SettingsShell";
 import { BeforeGoogle, SORTER_QUESTION, WhatSorterGets } from "./SignIn";
 
-const waiting = (changes: number): string =>
-	changes === 1 ? "1 calendar change" : `${changes} calendar changes`;
-
 export interface AccountsProps {
-	/** How its mail comes in, if it does. */
-	mail: "google" | "app password" | "none";
-	/** It has a sign-in with Google, which works or which Google ended. */
-	signIn: "none" | "works" | "ended";
-	/** Services that are on. */
-	on?: Service[];
-	/** Services Google was asked for at the last sign-in. */
-	shared?: Service[];
-	/** Calendar changes that Google doesn't have yet. */
-	openChanges?: number;
+	/** How its mail comes in. */
+	mail: "google" | "app password";
 	/** Another company sorts mail here, and this was the answer about it. */
 	sorter?: "yes" | "no";
-	/** Google takes over the mail too, so the app password can go. */
-	mailOffered?: boolean;
 	/** The question that is open. */
-	asks?: "remove" | "sorter";
+	asks?: "sorter";
 }
 
 function SwitchRow({
@@ -81,13 +61,6 @@ const ChooseCalendars = () => (
 	</Button>
 );
 
-const AddGoogleCalendar = ({ onClick }: { onClick: () => void }) => (
-	<Button variant="secondary" className={`${TOUCH} mt-2`} onClick={onClick}>
-		<CalendarPlus />
-		Add Google Calendar
-	</Button>
-);
-
 const serviceSays = (
 	{ id, says }: (typeof SERVICES)[number],
 	on: Service[],
@@ -101,41 +74,24 @@ const serviceSays = (
 const CONNECTOR = {
 	google: "Google",
 	"app password": "Gmail",
-	none: "Google Calendar",
 };
 
-/**
- * The app's `AccountHealthCard` without its marks. On a phone the address has a
- * line of its own.
- */
-function AccountCard({
-	connector,
-	checked,
-	manage,
-	onRemove,
-}: {
-	connector: string;
-	checked: string;
-	manage: boolean;
-	onRemove: () => void;
-}) {
+function AccountCard({ connector }: { connector: string }) {
 	return (
 		<div className="flex items-center gap-3 rounded-md border border-border bg-card px-3 py-3">
 			<SenderAvatar name="Alice" />
 			<div className="min-w-0 flex-1 text-xs text-muted-foreground">
 				<p className="text-dense font-semibold text-foreground">Alice</p>
 				<p className="wrap-anywhere">{ALICE}</p>
-				<p>
-					{connector} · {checked}
-				</p>
+				<p>{connector} · checked 2 minutes ago</p>
 			</div>
 			<RowActions
-				actions={manage ? [{ label: "Manage", onClick: () => undefined }] : []}
+				actions={[{ label: "Manage", onClick: () => undefined }]}
 				destructive={{
 					label: "Remove account",
 					iconOnly: true,
 					icon: <Trash className="size-3.5" />,
-					onClick: onRemove,
+					onClick: () => undefined,
 				}}
 			/>
 		</div>
@@ -143,113 +99,59 @@ function AccountCard({
 }
 
 /**
- * The switches are the app's `AccountServiceToggles` with plainer words and a
- * button under Calendar. Both go into that part, so Microsoft gets them too.
- * A service that Google hasn't shared yet has a button and no switch.
- * Turning a service off removes nothing, so it asks nothing. The last one asks
- * about removing the account, as the app does now.
+ * What comes after the app's own account settings: Google brings the mail too,
+ * so the app password can go, and another company may help to sort that mail.
  */
 export function Accounts({
 	mail: firstMail,
-	signIn: firstSignIn,
-	on: first = [],
-	shared: firstShared = first,
-	openChanges = 0,
 	sorter: firstAnswer,
-	mailOffered = false,
 	asks: opened,
 }: AccountsProps) {
 	const [asks, setAsks] = useState(opened);
 	const [mail, setMail] = useState(firstMail);
-	const [on, setOn] = useState(first);
+	const [on, setOn] = useState<Service[]>(
+		firstMail === "google" ? ["Mail", "Calendar"] : [],
+	);
 	const [sorter, setSorter] = useState(firstAnswer);
-	const [signIn, setSignIn] = useState(firstSignIn);
-	const [shared, setShared] = useState(firstShared);
-	const [atGoogle, setAtGoogle] = useState<
-		"Sign in again" | "Add Google Calendar"
-	>();
-	const ended = signIn === "ended";
-	const turn = (service: Service, turnedOn: boolean) => {
-		const next = turnedOn
-			? [...on, service]
-			: on.filter((id) => id !== service);
-		if (next.length === 0) return setAsks("remove");
-		setOn(next);
-	};
+	const [atGoogle, setAtGoogle] = useState(false);
 	if (atGoogle)
 		return (
 			<BeforeGoogle
-				task={atGoogle}
+				task="Add Google Calendar"
 				account={ALICE}
-				offered={
-					mail === "google" || mailOffered ? ["Mail", "Calendar"] : ["Calendar"]
-				}
-				choose={mail === "app password" && mailOffered}
-				onExit={() => setAtGoogle(undefined)}
+				offered={["Mail", "Calendar"]}
+				choose
+				onExit={() => setAtGoogle(false)}
 				onGoogle={(services) => {
-					if (atGoogle === "Add Google Calendar") {
-						setShared(services);
-						setOn(services);
-					}
+					setOn(services);
 					if (services.includes("Mail")) setMail("google");
-					setSignIn("works");
-					setAtGoogle(undefined);
+					setAtGoogle(false);
 				}}
 			/>
 		);
-	const hasCalendar =
-		mail === "google" ? shared.includes("Calendar") : signIn !== "none";
 	return (
 		<SettingsShell at="accounts">
 			<div className="space-y-2">
-				<AccountCard
-					connector={CONNECTOR[mail]}
-					checked={
-						ended && mail !== "app password"
-							? "last checked yesterday"
-							: "checked 2 minutes ago"
-					}
-					manage={mail !== "none"}
-					onRemove={() => setAsks("remove")}
-				/>
-				{ended && (
-					<FailureAlert
-						title="Google ended the sign-in."
-						error={[
-							"Sign in again to go on.",
-							mail === "google" && "This happens after a new Google password.",
-							openChanges > 0 && "Your changes are kept until then.",
-							mail === "app password" && "Your mail still works.",
-						]
-							.filter(Boolean)
-							.join(" ")}
-						onRetry={() => setAtGoogle("Sign in again")}
-						retryLabel="Sign in again"
-					/>
-				)}
+				<AccountCard connector={CONNECTOR[mail]} />
 				{mail === "google" && (
 					<Card>
-						{SERVICES.map((service) =>
-							shared.includes(service.id) ? (
-								<SwitchRow
-									key={service.id}
-									label={service.id}
-									says={serviceSays(service, on)}
-									on={on.includes(service.id)}
-									onChange={(turnedOn) => turn(service.id, turnedOn)}
-								>
-									{service.id === "Calendar" && <ChooseCalendars />}
-								</SwitchRow>
-							) : (
-								<div key={service.id} className="py-3 text-sm last:pb-0">
-									<p className="font-medium">{service.id}</p>
-									<p className="text-muted-foreground">{service.says}</p>
-									<AddGoogleCalendar
-										onClick={() => setAtGoogle("Add Google Calendar")}
-									/>
-								</div>
-							),
-						)}
+						{SERVICES.map((service) => (
+							<SwitchRow
+								key={service.id}
+								label={service.id}
+								says={serviceSays(service, on)}
+								on={on.includes(service.id)}
+								onChange={(turnedOn) =>
+									setOn((now) =>
+										turnedOn
+											? [...now, service.id]
+											: now.filter((id) => id !== service.id),
+									)
+								}
+							>
+								{service.id === "Calendar" && <ChooseCalendars />}
+							</SwitchRow>
+						))}
 						{sorter && (
 							<SwitchRow
 								label={`${SORTER.name} helps sort this mail`}
@@ -262,89 +164,32 @@ export function Accounts({
 						)}
 					</Card>
 				)}
-				{mail !== "google" && signIn !== "none" && (
+				{mail === "app password" && (
 					<Card>
-						<div className="space-y-2">
-							<p className="text-sm font-medium">Google Calendar</p>
-							<div className="flex flex-wrap items-start gap-2 [&_button]:h-11 desktop:[&_button]:h-8 [&>*]:mt-0 [&>div]:max-w-none [&>div]:basis-full">
+						{on.includes("Calendar") ? (
+							<>
+								<p className="text-sm font-medium">Google Calendar</p>
 								<ChooseCalendars />
-								{mail === "app password" && (
-									<ConfirmAction
-										label="Stop using it"
-										icon={<CalendarOff />}
-										description={[
-											"Your Google calendars go from Remit. Your mail stays, and nothing changes at Google.",
-											openChanges > 0 &&
-												`${waiting(openChanges)} may not have reached Google.`,
-										]
-											.filter(Boolean)
-											.join(" ")}
-										confirmLabel="Stop using it"
-										destructive
-										onConfirm={() => setSignIn("none")}
-									/>
-								)}
-							</div>
-						</div>
-					</Card>
-				)}
-				{signIn === "none" && (
-					<Card>
-						<div>
-							{mailOffered && (
+							</>
+						) : (
+							<div>
 								<p className="text-sm">
 									Sign in with Google to see your calendar here too. Then this
 									account doesn't need its app password any more.
 								</p>
-							)}
-							<div className={mailOffered ? "" : "[&>button]:mt-0"}>
-								<AddGoogleCalendar
-									onClick={() => setAtGoogle("Add Google Calendar")}
-								/>
+								<Button
+									variant="secondary"
+									className={`${TOUCH} mt-2`}
+									onClick={() => setAtGoogle(true)}
+								>
+									<CalendarPlus />
+									Add Google Calendar
+								</Button>
 							</div>
-						</div>
+						)}
 					</Card>
 				)}
 			</div>
-			<ConfirmPrompt
-				isOpen={asks === "remove"}
-				title="Remove this account?"
-				confirmLabel="Remove"
-				destructive
-				onConfirm={() => setAsks(undefined)}
-				onCancel={() => setAsks(undefined)}
-			>
-				<p className="text-sm font-medium wrap-anywhere">{ALICE}</p>
-				<ul className="list-outside list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-					<li>
-						{!hasCalendar
-							? "Its mail goes from Remit."
-							: mail === "none"
-								? "Its calendars go from Remit."
-								: "Its mail and calendars go from Remit."}
-					</li>
-					<li>Nothing changes at Google.</li>
-					{openChanges > 0 && (
-						<li className="font-medium text-foreground">
-							{waiting(openChanges)} may not have reached Google.
-						</li>
-					)}
-				</ul>
-				{signIn !== "none" && (
-					<p className="text-sm text-muted-foreground">
-						Google keeps Remit on{" "}
-						<a
-							href="https://myaccount.google.com/connections"
-							target="_blank"
-							rel="noreferrer"
-							className="text-primary underline underline-offset-4"
-						>
-							its list of apps
-						</a>
-						. You can take it off there.
-					</p>
-				)}
-			</ConfirmPrompt>
 			<ConfirmPrompt
 				isOpen={asks === "sorter"}
 				title={SORTER_QUESTION.title}

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
+import { lookOf } from "../sign-in/provider-looks";
 import { AccountServicesCard } from "./AccountServicesCard";
 
 const meta: Meta<typeof AccountServicesCard> = {
@@ -11,6 +12,7 @@ const meta: Meta<typeof AccountServicesCard> = {
 		offered: ["Mail", "Calendar"],
 		enabled: ["Mail"],
 		consented: ["Mail", "Calendar"],
+		notes: lookOf("microsoft").notes,
 		disabled: false,
 		refusal: null,
 		onRequestChange: () => {},
@@ -29,9 +31,7 @@ export const CalendarNeedsSignIn: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			canvas.getByRole("switch", {
-				name: "Sign in with Microsoft to add calendar",
-			}),
+			canvas.getByRole("button", { name: "Add Microsoft Calendar" }),
 		).toBeVisible();
 	},
 };
@@ -41,7 +41,7 @@ export const Saving: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			canvas.getByRole("switch", { name: "Sync calendar" }),
+			canvas.getByRole("switch", { name: "Calendar" }),
 		).toHaveAttribute("aria-disabled", "true");
 	},
 };
@@ -58,7 +58,7 @@ export const CalendarRefused: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(
-			canvas.getByRole("switch", { name: "Sync calendar" }),
+			canvas.getByRole("switch", { name: "Calendar" }),
 		).not.toBeChecked();
 		await expect(canvas.getByText("Couldn't turn calendar on")).toBeVisible();
 		await expect(

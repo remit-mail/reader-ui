@@ -32,6 +32,7 @@ import { MailFreshnessProvider } from "../lib/mail-freshness";
 import { MAIL_INBOX_ROUTE_ID, mailListRoute } from "../lib/mail-route";
 import { mailSearchSchema } from "../lib/mail-search";
 import { buildAccountNameIndex } from "../lib/search-token-index";
+import { mailAccountsOf } from "../lib/sign-in";
 import {
 	useBrowsedList,
 	useGoToSection,
@@ -150,7 +151,7 @@ function MailLayout() {
 		handlers: composeHandlers,
 	});
 
-	const accounts = config?.accounts ?? [];
+	const accounts = useMemo(() => mailAccountsOf(config), [config]);
 	const mailboxNameIndex = useMailboxNameIndex(accounts);
 	const resultFolderIndex = useResultFolderIndex(accounts).index;
 	const accountNameIndex = useMemo(

@@ -26,17 +26,16 @@ export const sendersHelp = (
 export const accountsHelp = (
 	<div className="space-y-3">
 		<p>
-			<strong className="text-foreground">Sync health</strong> shows the IMAP
-			connection state and the last successful sync per account.
+			Each account says when Remit last checked it. An account that works has no
+			mark. When something is wrong, the message under it says what.
 		</p>
 		<p>
-			<strong className="text-foreground">Error</strong> means the last
-			connection attempt failed — the raw server response is shown on the card.
-			Reconnect re-runs the connection test from the add-account wizard.
+			<strong className="text-foreground">Reconnect</strong> opens what fixes an
+			account: its password, its servers or its sign-in.
 		</p>
 		<p>
-			<strong className="text-foreground">Muted</strong> accounts keep syncing
-			but stay out of the unified inbox and unified counts.
+			<strong className="text-foreground">Muted</strong> accounts are checked
+			too, but stay out of the unified inbox and unified counts.
 		</p>
 	</div>
 );
