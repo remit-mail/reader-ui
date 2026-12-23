@@ -246,7 +246,7 @@ describe("isSameRule", () => {
 			{ matchOperator: "Or" },
 			{ actionMailboxId: "archive" },
 			{ literalClauses: saved.literalClauses.slice(1) },
-			{ literalClauses: saved.literalClauses.toReversed() },
+			{ literalClauses: [...saved.literalClauses].reverse() },
 		] as Partial<RemitImapFilterResponse>[])
 			assert.equal(
 				isSameRule({ ...saved, ...other }, sent),
