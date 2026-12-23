@@ -247,8 +247,12 @@ interface RunSnapshot {
 	 * (#522).
 	 */
 	failureReason?: string;
+	/** What the server said when it refused a call. */
+	refusal?: string;
 	/** The call that failed may have worked. */
 	unconfirmed?: boolean;
+	/** All mail of a second try to erase was in Trash. */
+	wasInTrash?: boolean;
 }
 
 const NOT_STARTED: RunSnapshot = {
@@ -951,6 +955,10 @@ function SelectionWizardSession({
 				.map((id) => rowsById.get(id))
 				.filter((message): message is WizardMessage => message !== undefined),
 			failureReason: report.failureReason,
+			refusal: report.refusal,
+			wasInTrash: bulkRun.sent.every(
+				(target) => typeof target !== "string" && target.permanent,
+			),
 			// An erase that is tried again finds no mail where the first one worked.
 			unconfirmed:
 				report.unconfirmed ||
@@ -1210,7 +1218,9 @@ function SelectionWizardSession({
 					failedCount: run.failed,
 					failures: run.failures,
 					failureReason: run.failureReason,
+					refusal: run.refusal,
 					unconfirmed: run.unconfirmed,
+					wasInTrash: run.wasInTrash,
 					remaining: run.remaining,
 					onRetry: retry,
 					onDismiss: dismiss,

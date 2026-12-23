@@ -28,7 +28,7 @@ import {
 	makeSidebar,
 	makeThreadMessage,
 } from "../../test-support/fixtures";
-import { type HttpMock, mockFetch } from "../../test-support/http";
+import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 import {
 	SelectionWizardHost,
 	type SelectionWizardHostProps,
@@ -49,14 +49,14 @@ let losesAnswer = false;
 let losesSearch = false;
 /** What the search finds in Trash, one message a page. */
 let found: string[] = [];
-let onDelete = () => {};
+let onDelete: () => Response | undefined = () => undefined;
 
 afterEach(() => {
 	elsewhere = [];
 	losesAnswer = false;
 	losesSearch = false;
 	found = [];
-	onDelete = () => {};
+	onDelete = () => undefined;
 	dom?.close();
 	dom = undefined;
 	http?.restore();
@@ -125,7 +125,8 @@ const mount = (
 			};
 		}
 		if (call.path.endsWith("/messages/delete")) {
-			onDelete();
+			const refused = onDelete();
+			if (refused) return refused;
 			if (losesAnswer) throw new TypeError("Failed to fetch");
 			const { messageIds } = call.body as { messageIds: string[] };
 			const failureCount = messageIds.filter((id) =>
@@ -155,6 +156,9 @@ const press = async (mounted: DomHarness, label: string): Promise<void> => {
 	assert.ok(button);
 	mounted.click(button);
 };
+
+const banner = (mounted: DomHarness): Element | null =>
+	mounted.query('[aria-label="Notifications"]');
 
 const pickArchive = async (mounted: DomHarness): Promise<void> => {
 	const archive = '[aria-label="Set Archief, 0 messages, as Trash"]';
@@ -355,11 +359,14 @@ describe("deleting through the selection wizard", () => {
 			moved("moved-in", INBOX),
 		]);
 		await mounted.waitFor(
-			() => mounted.text().includes("Couldn't delete 2 of 3 messages"),
-			"the refusal",
+			() => mounted.text().includes("1 of 3 deleted."),
+			"the count",
 		);
-		assert.match(mounted.text(), /1 of 3 deleted\. Remit left the rest/);
-		assert.doesNotMatch(mounted.text(), /Every message the match reached/);
+		assert.match(
+			mounted.text(),
+			/The rest was moved or changed in the meantime, so Remit left it alone/,
+		);
+		assert.equal(banner(mounted), null, "the wizard says it already");
 	});
 
 	it("says that the first try may have erased the mail a second one misses", async () => {
@@ -374,13 +381,31 @@ describe("deleting through the selection wizard", () => {
 		losesAnswer = false;
 		elsewhere = ["m1"];
 		await press(mounted, "Try again");
-		await mounted.waitFor(() => mounted.text().includes("no longer there"));
+		await mounted.waitFor(() =>
+			mounted.text().includes("This mail is no longer in Trash"),
+		);
 		assert.match(mounted.text(), /first try may have deleted it already/);
+		assert.equal(banner(mounted), null, "the wizard says it already");
 		assert.doesNotMatch(mounted.text(), /Deleted 0|0 of 1/);
 		assert.deepEqual(await deletes(mounted, 2), [
 			erased("m1", TRASH),
 			erased("m1", TRASH),
 		]);
+	});
+
+	it("says why the server refused a delete, without a banner over Exit", async () => {
+		onDelete = () => httpError(403, "This account is read only.");
+		const selection = [ticked("m1", INBOX)];
+		const mounted = await mountWizard(() => ({ selection }));
+		await press(mounted, "Delete");
+		await mounted.waitFor(() =>
+			mounted.text().includes("Couldn't start delete"),
+		);
+		assert.match(
+			mounted.text(),
+			/Nothing has changed\. This account is read only\./,
+		);
+		assert.equal(banner(mounted), null, "the wizard says it already");
 	});
 
 	it("has every account's guessed Trash confirmed before it erases", async () => {
@@ -503,6 +528,7 @@ describe("deleting through the selection wizard", () => {
 		const mounted = await askAboutSearch();
 		onDelete = () => {
 			if (!found.includes("late")) found.push("late");
+			return undefined;
 		};
 		await press(mounted, "Delete permanently");
 
