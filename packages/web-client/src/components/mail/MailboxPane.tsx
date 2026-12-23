@@ -951,7 +951,7 @@ function MailboxList({
 	// Drafts keep their own dedicated view (and header); they don't carry the
 	// inbox category/attribute filter.
 	if (isDraftsMailbox && mailboxAccountId) {
-		return (
+		const drafts = (
 			<DraftsView
 				accountId={mailboxAccountId}
 				selectedMessageId={selectedMessageId}
@@ -959,6 +959,11 @@ function MailboxList({
 				title={mailboxName ?? "Drafts"}
 				unreadCount={unreadCount ?? undefined}
 			/>
+		);
+		return tier === "phone" ? (
+			<PullToRefresh accountId={mailboxAccountId}>{drafts}</PullToRefresh>
+		) : (
+			drafts
 		);
 	}
 

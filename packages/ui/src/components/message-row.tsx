@@ -303,24 +303,29 @@ export interface RowSelection {
  */
 export function ComfortableRowLeading({
 	thread,
+	icon,
 	selection,
 }: {
 	thread: RowContent;
+	/** Stands in for the avatar. */
+	icon?: ReactNode;
 	selection?: RowSelection;
 }) {
 	if (!selection) {
-		return <SenderAvatar name={thread.fromName} />;
+		return icon ?? <SenderAvatar name={thread.fromName} />;
 	}
 	const { checked, alwaysVisible } = selection;
+	const leading = cn(
+		"absolute inset-0 transition-opacity group-hover:opacity-0",
+		(checked || alwaysVisible) && "opacity-0",
+	);
 	return (
 		<span className="relative size-8 shrink-0">
-			<SenderAvatar
-				name={thread.fromName}
-				className={cn(
-					"absolute inset-0 transition-opacity group-hover:opacity-0",
-					(checked || alwaysVisible) && "opacity-0",
-				)}
-			/>
+			{icon ? (
+				<span className={leading}>{icon}</span>
+			) : (
+				<SenderAvatar name={thread.fromName} className={leading} />
+			)}
 			{/* A span, not a <button>: the row itself is a button (the
 			    cross-account lists) or a link (the mailbox list), and neither may nest an
 			    interactive element. The button role and label are what the user and
@@ -362,11 +367,14 @@ export function ComfortableRowLeading({
  */
 export function ComfortableRowBody({
 	thread,
+	icon,
 	selection,
 	badge,
 	highlightQuery,
 }: {
 	thread: RowContent;
+	/** Stands in for the avatar. */
+	icon?: ReactNode;
 	selection?: RowSelection;
 	badge?: ReactNode;
 	/** Bold this term where it occurs literally in the subject and snippet. */
@@ -378,7 +386,11 @@ export function ComfortableRowBody({
 			{unread && (
 				<span className="absolute left-1.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-primary" />
 			)}
-			<ComfortableRowLeading thread={thread} selection={selection} />
+			<ComfortableRowLeading
+				thread={thread}
+				icon={icon}
+				selection={selection}
+			/>
 			<ComfortableRowTextContent
 				thread={thread}
 				badge={badge}
