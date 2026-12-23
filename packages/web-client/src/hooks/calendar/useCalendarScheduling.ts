@@ -80,22 +80,33 @@ export function useCalendarSenders(): CalendarSenders {
 const MIN_QUERY = 2;
 
 /** Contacts matching what is typed in a Guests field, as the composer finds them. */
-export function useGuestSuggestions(query: string): GuestSuggestion[] {
-	const debounced = useDebouncedValue(query.trim(), 200);
-	const { data } = useQuery({
+export function useGuestSuggestions(query: string): {
+	suggestions: GuestSuggestion[];
+	/** The answer for what is typed is still on its way. */
+	pending: boolean;
+} {
+	const typed = query.trim();
+	const debounced = useDebouncedValue(typed, 200);
+	const { data, isLoading } = useQuery({
 		...addressOperationsSearchAddressesOptions({
 			query: { q: debounced, limit: 8 },
 		}),
 		enabled: debounced.length >= MIN_QUERY,
 	});
-	return useMemo(
+	// The last text's contacts go as soon as the text changes.
+	const items = typed === debounced ? data?.items : undefined;
+	const suggestions = useMemo(
 		() =>
-			(data?.items ?? []).map((address) => ({
+			(items ?? []).map((address) => ({
 				email: address.normalizedEmail,
 				name: address.displayName ?? "",
 			})),
-		[data?.items],
+		[items],
 	);
+	return {
+		suggestions,
+		pending: typed.length >= MIN_QUERY && (typed !== debounced || isLoading),
+	};
 }
 
 const SETTLED: readonly RemitImapOutboxMessageStatus[] = [

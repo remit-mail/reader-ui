@@ -1123,7 +1123,8 @@ function SelectionWizardSession({
 					onSubmitClause: submitClause,
 					onCancelClause: () => setClauseEdit(undefined),
 					clauseFields: SUPPORTED_CLAUSE_FIELDS,
-					clauseSuggestions,
+					clauseSuggestions: clauseSuggestions.suggestions,
+					clauseSuggestionsPending: clauseSuggestions.pending,
 					conversionNotice: conversion
 						? searchConversionNotice(conversion)
 						: undefined,

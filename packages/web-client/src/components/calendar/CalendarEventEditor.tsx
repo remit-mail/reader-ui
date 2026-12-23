@@ -308,7 +308,7 @@ export function CalendarNewEventSidebar() {
 				busy={extras.busy}
 				onBusy={(busy) => setExtras((current) => ({ ...current, busy }))}
 				guests={{
-					suggestions: guestSuggestions,
+					...guestSuggestions,
 					onQuery: setGuestQuery,
 					senders,
 					sender: senderId,
@@ -534,7 +534,7 @@ export function CalendarEditEventSidebar({
 				guests={
 					guestsEditable
 						? {
-								suggestions: guestSuggestions,
+								...guestSuggestions,
 								onQuery: setGuestQuery,
 								senders,
 								sender: senderId,

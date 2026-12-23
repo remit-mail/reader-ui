@@ -552,6 +552,7 @@ export {
 	type OverflowMenuProps,
 } from "./components/overflow-menu.js";
 export {
+	PAGE_BANNER_SEVERITIES,
 	PageBanner,
 	type PageBannerAction,
 	type PageBannerEntry,
