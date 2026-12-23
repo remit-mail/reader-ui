@@ -1,24 +1,22 @@
-import { PullToRefresh as KitPullToRefresh } from "@remit/ui";
-import type { ReactElement } from "react";
+import { PullToRefresh as FabricPullToRefresh } from "@remit/ui";
+import type { ReactNode } from "react";
 
 import { useTriggerSync } from "../../hooks/useTriggerSync";
 
 interface PullToRefreshProps {
 	accountId: string;
-	children: ReactElement;
+	children: ReactNode;
 }
 
-/**
- * Binds the kit pull-to-refresh gesture to a mailbox sync for the active
- * account: a pull triggers the sync and the in-flight state suspends the
- * gesture until it settles.
- */
+/** A pull syncs the account; while a sync runs, another pull starts none. */
 export const PullToRefresh = ({ accountId, children }: PullToRefreshProps) => {
 	const { triggerAsync, isPending } = useTriggerSync(accountId);
 
 	return (
-		<KitPullToRefresh onRefresh={triggerAsync} isRefreshing={isPending}>
+		<FabricPullToRefresh
+			onRefresh={() => (isPending ? Promise.resolve() : triggerAsync())}
+		>
 			{children}
-		</KitPullToRefresh>
+		</FabricPullToRefresh>
 	);
 };

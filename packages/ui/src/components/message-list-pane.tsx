@@ -292,6 +292,7 @@ export function MessageListPane({
 
 			{isDesktop && (
 				<KeyboardHintBar
+					className="mt-auto"
 					hints={
 						keyboard
 							? keyboardHintsFor(keyboard.handlers)
