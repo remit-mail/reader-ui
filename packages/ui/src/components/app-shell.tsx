@@ -1,17 +1,19 @@
 import {
+	type ComponentType,
 	type CSSProperties,
 	createContext,
 	type ReactElement,
 	type ReactNode,
+	type SVGProps,
 	useContext,
 	useEffect,
 	useRef,
 	useState,
 } from "react";
 import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "#fabric-icons";
+import { CalendarDays, Mail } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { isPlainClick } from "../lib/plain-click.js";
-import { APP_ICONS, type AppSwitcherProps } from "./app-tab-bar.js";
 import {
 	resizable,
 	storeCollapsed,
@@ -20,6 +22,26 @@ import {
 } from "./shell/pane.js";
 import { Button } from "./ui/button.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip.js";
+
+export type AppId = "mail" | "calendar";
+
+export interface AppSwitchItem {
+	id: AppId;
+	label: string;
+	href: string;
+}
+
+export interface AppSwitcherProps {
+	items: readonly AppSwitchItem[];
+	active: AppId;
+	/** Runs on a plain click; a modified click follows the link natively. */
+	onNavigate: (id: AppId) => void;
+}
+
+const APP_ICONS: Record<AppId, ComponentType<SVGProps<SVGSVGElement>>> = {
+	mail: Mail,
+	calendar: CalendarDays,
+};
 
 const NAME = "sidebar";
 
@@ -41,22 +63,24 @@ export interface AppShellProps {
 	sidebar?: ReactNode;
 	/** Desktop only: search first, then the app's own actions. */
 	topBar?: ReactNode;
-	/** Where one pane fills the screen: the `AppTabBar`. */
+	/** Where one pane fills the screen: the `PhoneBar` or `TabBar`, which floats. */
 	tabBar?: ReactNode;
 	children: ReactNode;
 }
 
 /**
  * What stays put around the page, on Fabric's wash: on desktop a sidebar as tall
- * as the window with the top bar beside it, elsewhere the tab bar under it. The
- * page keeps its place in the tree, so a resize never remounts it.
+ * as the window with the top bar beside it, elsewhere the tab bar over the foot
+ * of the page. A list under it ends in `--app-tab-bar` of padding, so its last row
+ * clears the bar. The page keeps its place in the tree, so a resize never
+ * remounts it.
  */
 export function AppShell({ sidebar, topBar, tabBar, children }: AppShellProps) {
 	return (
 		<div
-			className="wash desktop:safe-area-frame flex h-full overflow-hidden font-sans text-foreground"
+			className="wash desktop:safe-area-frame relative flex h-full overflow-hidden font-sans text-foreground"
 			style={
-				tabBar ? ({ "--app-tab-bar": "3.5rem" } as CSSProperties) : undefined
+				tabBar ? ({ "--app-tab-bar": "7rem" } as CSSProperties) : undefined
 			}
 		>
 			{sidebar}

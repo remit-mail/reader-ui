@@ -31,6 +31,7 @@ export {
 export {
 	type PanelFragment,
 	parseOpenPanel,
+	useLeavePanel,
 	useOpenPanel,
 	useSetOpenPanel,
 } from "./fragment";

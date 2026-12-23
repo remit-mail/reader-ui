@@ -455,6 +455,12 @@ export const MessageList = ({
 		overscan: OVERSCAN_COUNT,
 		// By message, so mail that arrives never puts another row under the finger.
 		getItemKey: (index) => threads[index].messageId,
+		scrollPaddingEnd: parentRef.current
+			? // `auto`, where no bar covers the list, is no number.
+				Number.parseFloat(
+					getComputedStyle(parentRef.current).scrollPaddingBottom,
+				) || 0
+			: 0,
 	});
 
 	// Index of the open thread (for scroll-into-view of the reading pane target).
@@ -1240,9 +1246,7 @@ export const MessageList = ({
 	const activeSelectionBar = (
 		<SelectionTopBar
 			title={listHeaderChrome.title || listTitle}
-			navSlot={listHeaderChrome.navSlot}
 			titleMeta={listHeaderChrome.titleMeta}
-			searchSlot={listHeaderChrome.searchSlot}
 			searchField={listHeaderChrome.searchField}
 			idleSlot={listHeaderChrome.makeFilterSlot}
 			count={selectionCount}
@@ -1299,7 +1303,7 @@ export const MessageList = ({
 				role="listbox"
 				aria-multiselectable
 				aria-label={listTitle}
-				className="flex-1 overflow-y-auto px-2"
+				className="flex-1 overflow-y-auto px-2 pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]"
 			>
 				{/* Virtualizer scaffolding — presentational so the listbox sees the
 				    rows as its options rather than these positioning wrappers. */}

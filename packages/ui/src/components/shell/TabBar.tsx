@@ -50,7 +50,8 @@ export function TabBar({
       {handle && (
         <span className="absolute top-1 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-muted-foreground/40" aria-hidden="true" />
       )}
-      {tabs.map((tab) => {
+      {/* Keyed by place, so a tab that changes its word under a finger stays the same button. */}
+      {tabs.map((tab, place) => {
         const body = (
           <>
             <tab.icon className="size-5" aria-hidden="true" />
@@ -62,12 +63,12 @@ export function TabBar({
         )
         const TabButton = tab.opens && !tab.disabled ? Drawer.Trigger : "button"
         return tab.href && !tab.disabled ? (
-          <a key={tab.label} href={tab.href} className={tabClass}>
+          <a key={place} href={tab.href} className={tabClass}>
             {body}
           </a>
         ) : (
           <TabButton
-            key={tab.label}
+            key={place}
             type="button"
             aria-current={tab.current ? "page" : undefined}
             aria-disabled={tab.disabled || undefined}

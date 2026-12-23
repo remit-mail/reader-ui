@@ -22,7 +22,13 @@ import type { AddressInfo } from "node:net";
 import { extname, join, relative, resolve, sep } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { type Browser, chromium, devices, type Page } from "playwright";
+import {
+	type Browser,
+	chromium,
+	devices,
+	type Locator,
+	type Page,
+} from "playwright";
 
 const workbench = fileURLToPath(new URL("..", import.meta.url));
 const output = join(workbench, "storybook-static");
@@ -157,7 +163,6 @@ interface Point {
 	y: number;
 }
 
-/** Drags a real finger over the page and answers how to let go of it. */
 type Path = (part: number) => Point;
 
 const line =
@@ -180,6 +185,7 @@ const arc =
 		};
 	};
 
+/** Drags a real finger over the page and answers how to let go of it. */
 const fingerOn = async (page: Page) => {
 	const finger = await page.context().newCDPSession(page);
 	const touch = (type: "touchStart" | "touchMove" | "touchEnd", at?: Point) =>
@@ -204,6 +210,19 @@ const phone = {
 	viewport: { width: 390, height: 844 },
 	hasTouch: true,
 	isMobile: true,
+};
+
+const expectInView = async (row: Locator, inView: boolean): Promise<void> => {
+	const seen = await row.evaluate(
+		(element) =>
+			new Promise<boolean>((settle) =>
+				new IntersectionObserver(([entry], observer) => {
+					observer.disconnect();
+					settle(entry?.isIntersecting === true);
+				}).observe(element),
+			),
+	);
+	assert.equal(seen, inView);
 };
 
 describe("the Storybook build published under a path prefix", () => {
@@ -333,10 +352,13 @@ describe("the Storybook build published under a path prefix", () => {
 		await page.keyboard.press("Escape");
 	};
 
-	const openOnPhone = async (id: string) => {
+	const openOnPhone = async (
+		id: string,
+		viewport = { width: 390, height: 844 },
+	) => {
 		const context = await browser.newContext({
 			...devices["Pixel 7"],
-			viewport: { width: 390, height: 844 },
+			viewport,
 		});
 		const page = await context.newPage();
 		await page.goto(
@@ -396,6 +418,70 @@ describe("the Storybook build published under a path prefix", () => {
 		await gone();
 		await page.context().close();
 	});
+
+	for (const viewport of [
+		{ width: 390, height: 844 },
+		{ width: 360, height: 800 },
+	])
+		it(`goes to a folder by touch at ${viewport.width}x${viewport.height}`, async () => {
+			const page = await openOnPhone(
+				"playground-shipped-mail-shell--phone-folders",
+				viewport,
+			);
+			const drawer = page.getByRole("dialog", { name: "Folders" });
+			const gone = () => drawer.waitFor({ state: "detached" });
+			const opened = async () => {
+				await drawer.waitFor();
+				await page.waitForFunction(
+					(sheet) =>
+						sheet && sheet.getBoundingClientRect().bottom <= innerHeight + 1,
+					await drawer.elementHandle(),
+				);
+			};
+			const pullDown = async () => {
+				await opened();
+				await drag(page, await centre(page, "heading", "Folders"), 250);
+				await gone();
+			};
+			const last = drawer.getByRole("button", { name: "Report a bug" });
+			const first = drawer.getByRole("link", { name: /^Unified inbox/ });
+
+			await last.waitFor();
+			await pullDown();
+			for (const button of ["Mail", "Calendar", "Search", "New message"]) {
+				await drag(page, await centre(page, "button", button), -120, {
+					moves: 2,
+				});
+				await pullDown();
+			}
+
+			await page.getByRole("button", { name: "Mail", exact: true }).tap();
+			await opened();
+			const list = await drawer.boundingBox();
+			assert.ok(list && list.height <= viewport.height * 0.65 + 1);
+			const low = { x: viewport.width / 2, y: viewport.height - 100 };
+			for (let swipe = 0; swipe < 10; swipe++) await drag(page, low, -350);
+			await expectInView(last, true);
+			await expectInView(first, false);
+			await pullDown();
+			await page.getByRole("button", { name: "Mail", exact: true }).tap();
+			await opened();
+			await expectInView(first, true);
+
+			const travel = drawer.getByRole("link", { name: "Travel" });
+			await travel.scrollIntoViewIfNeeded();
+			await travel.tap();
+			await gone();
+			const place = page.getByRole("heading", { level: 1, name: "Travel" });
+			await place.waitFor();
+
+			await page.getByRole("button", { name: "Mail", exact: true }).tap();
+			await opened();
+			await back(page);
+			await gone();
+			await place.waitFor();
+			await page.context().close();
+		});
 
 	it("closes a question on top of a panel by touch, and leaves the panel", async () => {
 		const page = await openOnPhone("overlays-side-panel--phone");
@@ -687,4 +773,118 @@ describe("the Storybook build published under a path prefix", () => {
 		assert.equal(await undo.count(), 0);
 		await close();
 	});
+
+	for (const size of [
+		{ width: 390, height: 844 },
+		{ width: 360, height: 800 },
+	]) {
+		/** An email open on a phone, and what the app asked the server to do. */
+		const openEmail = async (
+			story = "swipes",
+			text = "Bring what you have",
+		) => {
+			const context = await browser.newContext({
+				...devices["Pixel 7"],
+				viewport: size,
+			});
+			const page = await context.newPage();
+			const asked: string[] = [];
+			page.on("request", (request) => {
+				const { pathname } = new URL(request.url());
+				if (request.method() === "POST" && pathname.includes("/messages/"))
+					asked.push(`${pathname} ${request.postDataJSON().messageIds}`);
+			});
+			await page.goto(
+				`${origin}${prefix}/iframe.html?id=mail-email-bar--${story}&viewMode=story&globals=viewport:mobile`,
+			);
+			await page.frameLocator("iframe").getByText(text).waitFor();
+			return { page, asked };
+		};
+
+		/** A quick swipe to the next email, and a tap on the bar right after it. */
+		const swipeThenTap = async (page: Page, action: string) => {
+			const spot = await centre(page, "button", action);
+			const mail = await page.locator("iframe").boundingBox();
+			assert.ok(mail);
+			const finger = await page.context().newCDPSession(page);
+			const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = 0) =>
+				finger.send("Input.dispatchTouchEvent", {
+					type,
+					touchPoints:
+						type === "touchEnd" ? [] : [{ x, y: mail.y + mail.height / 2 }],
+				});
+			await touch("touchStart", size.width - 60);
+			for (let move = 1; move <= 5; move++) {
+				await touch("touchMove", size.width - 60 - move * 40);
+				await page.waitForTimeout(12);
+			}
+			await touch("touchEnd");
+			await page.touchscreen.tap(spot.x, spot.y);
+		};
+
+		it(`acts on the next email with the first tap after a swipe, at ${size.width}px`, async () => {
+			const outcomes: Record<string, (page: Page) => Promise<void>> = {
+				Trash: (page) => page.getByText("Moved to Trash").waitFor(),
+				Archive: (page) => page.getByText("Moved to Archive").waitFor(),
+				Move: async (page) => {
+					const drawer = page.getByRole("dialog", { name: /^Move to folder/ });
+					await drawer.getByRole("button", { name: "Archive" }).tap();
+					await page.getByText("Moved to Archive").waitFor();
+				},
+				Reply: async (page) => {
+					const subject = page.getByPlaceholder("Subject");
+					await subject.waitFor();
+					await page.waitForFunction(
+						() =>
+							document.querySelector<HTMLInputElement>(
+								'input[placeholder="Subject"]',
+							)?.value === "Re: Your booklets are ready",
+					);
+				},
+			};
+			for (const [action, outcome] of Object.entries(outcomes)) {
+				const { page, asked } = await openEmail();
+				await swipeThenTap(page, action);
+				await outcome(page);
+				const expected = {
+					Trash: ["/api/messages/delete msg-booklet"],
+					Archive: ["/api/messages/move msg-booklet"],
+					Move: ["/api/messages/move msg-booklet"],
+					Reply: [],
+				}[action];
+				assert.deepEqual(asked, expected, action);
+				await page.context().close();
+			}
+		});
+
+		it(`archives with that first tap where the button said Archived, at ${size.width}px`, async () => {
+			const { page, asked } = await openEmail(
+				"swipes-from-the-archive",
+				"Hung by the door",
+			);
+			await swipeThenTap(page, "Archived");
+			await page.getByText("Moved to Archive").waitFor();
+			assert.deepEqual(asked, ["/api/messages/move msg-ticket"]);
+			await page.context().close();
+		});
+
+		it(`pulls the email's drawer up, and Back closes only that, at ${size.width}px`, async () => {
+			const { page, asked } = await openEmail();
+			const drawer = page.getByRole("dialog", {
+				name: "Email from Seed library",
+			});
+			for (const button of ["Trash", "Archive", "Move", "More", "Reply"]) {
+				await drag(page, await centre(page, "button", button), -120, {
+					moves: 2,
+				});
+				await drawer.waitFor();
+				await page.waitForTimeout(400);
+				await back(page);
+				await drawer.waitFor({ state: "detached" });
+			}
+			await page.getByRole("heading", { name: "Seed swap" }).waitFor();
+			assert.deepEqual(asked, []);
+			await page.context().close();
+		});
+	}
 });

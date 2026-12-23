@@ -236,6 +236,11 @@ describe("locationOpensDetail", () => {
 		assert.equal(locationOpensDetail("/mail"), false);
 	});
 
+	it("is false for an outbox message, whose address outlives it", () => {
+		assert.equal(locationOpensDetail("/mail/outbox/draft/ob-1"), false);
+		assert.equal(locationOpensDetail("/mail/outbox/compose"), true);
+	});
+
 	it("is false outside the mail shell", () => {
 		assert.equal(locationOpensDetail("/settings/accounts"), false);
 		assert.equal(locationOpensDetail("/onboarding"), false);

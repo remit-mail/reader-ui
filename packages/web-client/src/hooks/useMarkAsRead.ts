@@ -267,6 +267,8 @@ export const useMarkAsRead = ({
  */
 export const useToggleReadFor = (options: {
 	mailboxId: string;
+	/** The open conversation, whose own copy of the messages then refreshes too. */
+	threadId?: string;
 	/**
 	 * The threads the ids may come from, when the caller has them. A selection in
 	 * the unified inbox or Flagged spans mailboxes, so the listings to invalidate
@@ -274,7 +276,7 @@ export const useToggleReadFor = (options: {
 	 */
 	messages?: RemitImapThreadMessageResponse[];
 }) => {
-	const { mailboxId, messages } = options;
+	const { mailboxId, threadId, messages } = options;
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
 
@@ -289,6 +291,12 @@ export const useToggleReadFor = (options: {
 			});
 		},
 		onSettled: (_data, _error, variables) => {
+			if (threadId)
+				queryClient.invalidateQueries({
+					queryKey: threadDetailOperationsListThreadMessagesQueryKey({
+						path: { threadId },
+					}),
+				});
 			invalidateThreadListQueries(
 				queryClient,
 				threadListCacheKeys(

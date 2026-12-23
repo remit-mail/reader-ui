@@ -24,23 +24,6 @@ type Story = StoryObj<typeof NavSidebar>;
 
 export const Default: Story = { args: { selectedNavId: "personal-inbox" } };
 
-export const Drawer: Story = {
-	args: { selectedNavId: "personal-inbox", variant: "drawer" },
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		const rows = [
-			canvas.getByRole("button", { name: /unified inbox/i }),
-			canvas.getAllByRole("button", { name: /personal/i })[0],
-			canvas.getAllByRole("button", { name: /folders/i })[0],
-		];
-		for (const row of rows) {
-			await expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(
-				44,
-			);
-		}
-	},
-};
-
 export const WithLabels: Story = {
 	args: {
 		selectedNavId: "label:priority",

@@ -249,6 +249,15 @@ const forwardTouches = (iframe: HTMLIFrameElement, doc: Document) => {
 	};
 
 	for (const type of TOUCH_EVENTS) doc.addEventListener(type, onTouch);
+	// Chromium flings after a quick sideways finger, and the next tap anywhere on
+	// the page then only stops that fling. Neither owner needs the browser's move.
+	doc.addEventListener(
+		"touchmove",
+		(event) => {
+			if (owner && !isZoomed() && event.cancelable) event.preventDefault();
+		},
+		{ passive: false },
+	);
 };
 
 /**
