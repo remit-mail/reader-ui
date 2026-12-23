@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { CircleAlert, Info, TriangleAlert, X } from "../icons.js";
+import { CircleAlert, TriangleAlert, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { formatErrorMessage } from "../lib/error-message.js";
 import { ButtonLink } from "./button-link.js";
@@ -27,7 +27,7 @@ export interface FailureAlertProps
 	children?: ReactNode;
 }
 
-export type AlertSeverity = "error" | "warning" | "info";
+export type AlertSeverity = "error" | "warning";
 
 const SEVERITIES = {
 	error: { icon: CircleAlert, variant: "destructive", dismiss: "Dismiss" },
@@ -37,12 +37,6 @@ const SEVERITIES = {
 		role: "status",
 		className: "*:[svg]:text-warning",
 		dismiss: "Dismiss warning",
-	},
-	info: {
-		icon: Info,
-		variant: "default",
-		role: "status",
-		dismiss: "Dismiss information",
 	},
 } as const;
 
@@ -71,7 +65,12 @@ export function SeverityAlert({
 			<AlertTitle className="min-w-0 wrap-anywhere">{title}</AlertTitle>
 			{(error !== undefined || hasWayOut) && (
 				<AlertDescription className="min-w-0 wrap-anywhere">
-					{error !== undefined && <div>{formatErrorMessage(error)}</div>}
+					{error !== undefined && (
+						// A long reason scrolls, so the way out stays on the screen.
+						<div className="max-h-[30dvh] overflow-y-auto">
+							{formatErrorMessage(error)}
+						</div>
+					)}
 					{hasWayOut && (
 						<div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
 							{onRetry && (

@@ -17,7 +17,6 @@ import {
 	useRedirectEnded,
 } from "../../hooks/useRedirectEnded";
 import { invalidateSidebar } from "../../lib/sidebar";
-import { useErrorBanners } from "../ui/error-banner-context";
 import {
 	type AccountServiceRefusal,
 	AccountServicesCard,
@@ -47,7 +46,6 @@ export function AccountServices({
 	onRemoveAccount,
 }: AccountServicesProps) {
 	const queryClient = useQueryClient();
-	const { pushError, dismissError } = useErrorBanners();
 	const [refusal, setRefusal] = useState<AccountServiceRefusal | null>(null);
 	const [redirecting, setRedirecting] = useState<AccountService | null>(null);
 
@@ -86,7 +84,6 @@ export function AccountServices({
 		service: AccountService,
 		intent: AccountServiceIntent,
 	) => {
-		const previous = [...enabled];
 		setRefusal(null);
 		save.mutate(
 			{
@@ -94,21 +91,6 @@ export function AccountServices({
 				body: { syncedServices: services },
 			},
 			{
-				onSuccess: () => {
-					if (intent !== "off") return;
-					const id = pushError({
-						severity: "info",
-						title: `Stopped syncing ${service.toLowerCase()}`,
-						action: {
-							kind: "button",
-							label: "Undo",
-							onClick: () => {
-								dismissError(id);
-								commit(previous, service, "on");
-							},
-						},
-					});
-				},
 				onError: (error) =>
 					setRefusal({ service, intent, message: formatErrorMessage(error) }),
 			},

@@ -84,6 +84,7 @@ export function SpamRescue({
 				toInbox: destinationId === inboxMailboxId,
 			});
 			onMove(messageIds, destinationId);
+			setOpen(false);
 		},
 		[telemetry, candidates.length, inboxMailboxId, onMove],
 	);

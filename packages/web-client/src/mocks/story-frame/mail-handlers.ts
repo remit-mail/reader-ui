@@ -62,7 +62,7 @@ export interface MailHandlerOptions {
 	/** The calendar reads: answered, lost on the network, or never answered. */
 	calendarEvents?: "answers" | "fails" | "holds";
 	calendars?: "answers" | "fails";
-	/** Deleted and moved mail stays gone from its folder, and an undo shows. */
+	/** Deleted and moved mail stays gone from its folder. */
 	remembersMoves?: boolean;
 }
 

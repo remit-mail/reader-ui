@@ -117,6 +117,7 @@ const backend = (
 const mount = (
 	filter: RemitImapFilterResponse,
 	responder?: Responder,
+	onClose = () => {},
 ): DomHarness => {
 	http = mockFetch(responder ?? backend(filter));
 	harness = createDomHarness();
@@ -126,7 +127,7 @@ const mount = (
 			filter,
 			folders: FOLDERS,
 			labels: [],
-			onClose: () => undefined,
+			onClose,
 		}),
 	);
 	return harness;
@@ -196,13 +197,16 @@ describe("FilterEditor — open, edit, save round trip", () => {
 });
 
 describe("FilterEditor — cosmetic rename (RFC 034 Decision 3.2)", () => {
-	it("patches the name alone and offers no re-apply", async () => {
-		const dom = mount(filterFixture());
+	it("patches the name alone, then closes without a word", async () => {
+		let closed = false;
+		const dom = mount(filterFixture(), undefined, () => {
+			closed = true;
+		});
 		await settlePreview(dom);
 
 		dom.type(dom.byLabel("Rule name"), "Invoices");
 		dom.click(primaryButton(dom, "Save rule"));
-		await dom.waitFor(() => dom.text().includes("Filter updated"));
+		await dom.waitFor(() => closed);
 
 		const patch = patchCalls();
 		assert.equal(patch.length, 1);

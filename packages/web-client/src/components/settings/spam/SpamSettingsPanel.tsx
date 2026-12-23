@@ -376,7 +376,6 @@ const PLACEMENT_OPTIONS: {
 
 function PlacementSection({ spam }: { spam: RemitImapSpamSettings }) {
 	const save = useSaveClassification();
-	const [announcement, setAnnouncement] = useState("");
 	const rows = [
 		{
 			field: "spamPlacementSpam",
@@ -399,11 +398,7 @@ function PlacementSection({ spam }: { spam: RemitImapSpamSettings }) {
 						<Tabs
 							value={row.value}
 							onValueChange={(placement: RemitImapSpamLabelPlacement) => {
-								setAnnouncement("");
-								save.mutate(
-									{ body: { [row.field]: placement } },
-									{ onSuccess: () => setAnnouncement("Saved") },
-								);
+								save.mutate({ body: { [row.field]: placement } });
 							}}
 						>
 							<TabsList aria-label={`${row.label} label`}>
@@ -435,9 +430,6 @@ function PlacementSection({ spam }: { spam: RemitImapSpamSettings }) {
 					onRetry={() => save.variables && save.mutate(save.variables)}
 				/>
 			)}
-			<p aria-live="polite" className="text-xs text-success">
-				{announcement}
-			</p>
 		</Section>
 	);
 }

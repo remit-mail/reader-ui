@@ -1,5 +1,6 @@
 import { matchDoorLabel } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { applyRequestHandlers } from "msw-storybook-addon";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { heldAddressSearch } from "@/mocks/story-frame/address-search";
@@ -133,15 +134,16 @@ export const JumpBackTwoSteps: Story = {
 	},
 };
 
-export const DeleteWithUndo: Story = {
+/** The wizard closes itself once the mail is gone, and says nothing. */
+export const Delete: Story = {
+	beforeEach: () =>
+		applyRequestHandlers(mailHandlers(mailWorld(), { remembersMoves: true })),
 	play: async () => {
 		await openWizard(2, "Move selected messages to Trash");
 		await page().findByRole("heading", { name: "Apply to" });
 		await userEvent.click(page().getByRole("button", { name: "Delete" }));
-		await expect(
-			await page().findByRole("button", { name: "Undo" }),
-		).toBeVisible();
-		await expect(page().queryByRole("heading", { name: "Review" })).toBeNull();
+		await waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
+		await waitFor(() => expect(page().queryByText("Q3 planning")).toBeNull());
 	},
 };
 

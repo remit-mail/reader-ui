@@ -14,6 +14,7 @@ export {
 	useChangeSuggestionOnCalendar,
 	useChangingSuggestionId,
 	useEditingEvent,
+	useHoldDraft,
 	useIsWritingEvent,
 	useNewEventBounds,
 	useOpenCalendarEvent,
