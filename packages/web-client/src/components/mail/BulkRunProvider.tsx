@@ -15,6 +15,7 @@ import {
 	useState,
 } from "react";
 import {
+	BULK_RUN_BUSY,
 	bulkActionFailureDetail,
 	bulkActionFailureTitle,
 	bulkRunBusyRefusal,
@@ -331,7 +332,11 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 					});
 					if (result.kind === "refused") {
 						pushUndoError(
-							{ title: "Couldn't undo mail action", detail: result.reason },
+							{
+								title: "Couldn't undo mail action",
+								detail: result.reason,
+								reportDetail: BULK_RUN_BUSY,
+							},
 							undoes,
 						);
 						return false;
@@ -466,6 +471,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 							pushError({
 								title: bulkActionFailureTitle(request.action.kind, 0),
 								detail: replayed.reason,
+								reportDetail: BULK_RUN_BUSY,
 							});
 						}
 					},

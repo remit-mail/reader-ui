@@ -8,6 +8,8 @@ export interface PushErrorInput {
 	severity?: PageBannerSeverity;
 	title: string;
 	detail?: string;
+	/** What the public report says in place of a detail that names mail or a folder. */
+	reportDetail?: string;
 	action?: PageBannerAction;
 	onRetry?: () => void;
 	/** The person closed the banner. Not called when code takes it down. */
