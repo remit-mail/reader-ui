@@ -336,3 +336,33 @@ export const FollowsChange: Story = {
 		await expect(page().queryByRole("alert")).toBeNull();
 	},
 };
+
+const setVisibility = (state: DocumentVisibilityState) => {
+	Object.defineProperty(document, "visibilityState", {
+		configurable: true,
+		get: () => state,
+	});
+	document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+};
+
+/** Opened in a tab nobody looks at, it waits for the first look. */
+export const FollowsOnceLookedAt: Story = {
+	name: "Follows a change once it is looked at",
+	tags: ["!dev"],
+	parameters: api(some, { refresh: "changed" }),
+	beforeEach: () => {
+		setVisibility("hidden");
+		return () => {
+			Reflect.deleteProperty(document, "visibilityState");
+		};
+	},
+	play: async () => {
+		await expect(await page().findByText("Roadmap review")).toBeVisible();
+		await new Promise((resolve) => setTimeout(resolve, 3000));
+		await expect(page().queryByText("Swimming lesson")).toBeNull();
+		setVisibility("visible");
+		await expect(
+			await page().findByText("Swimming lesson", {}, { timeout: 5000 }),
+		).toBeVisible();
+	},
+};

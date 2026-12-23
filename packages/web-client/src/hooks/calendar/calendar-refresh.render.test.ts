@@ -9,6 +9,7 @@ import { type HttpMock, mockFetch } from "../../test-support/http";
 import { type CalendarData, useCalendarData } from "../useCalendarData";
 import {
 	CALENDAR_READ_POLL_INTERVAL,
+	CALENDAR_READ_WAIT,
 	CALENDAR_REFRESH_INTERVAL,
 	useCalendarRefresh,
 } from "./useCalendarRefresh";
@@ -21,6 +22,7 @@ let data: CalendarData | undefined;
 let club: Partial<RemitImapCalendarResponse>;
 let title: string;
 let answerEvents: () => Promise<void> | void;
+let answerRefresh: () => { requestedAt: number };
 
 function Screen() {
 	useCalendarRefresh();
@@ -65,8 +67,9 @@ beforeEach(() => {
 	};
 	title = "Training";
 	answerEvents = () => {};
+	answerRefresh = () => ({ requestedAt: 100 });
 	http = mockFetch(async ({ path }) => {
-		if (path.endsWith("/calendars/refresh")) return { requestedAt: 100 };
+		if (path.endsWith("/calendars/refresh")) return answerRefresh();
 		if (path.endsWith("/calendars"))
 			return {
 				items: [
@@ -139,6 +142,34 @@ describe("a calendar somebody looks at", () => {
 		await pass(CALENDAR_REFRESH_INTERVAL);
 		await settled("the second request", 2);
 		assert.equal(weeks(), 1);
+	});
+
+	// The clock of `waitFor` stands still here, so the test needs an end of its own.
+	it("stops waiting for a read that was cut off, until it asks again", {
+		timeout: 10_000,
+	}, async () => {
+		mock.timers.reset();
+		mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
+		let requestedAt = 100;
+		answerRefresh = () => ({ requestedAt: requestedAt++ });
+		await open();
+		await settled("the calendar to open", 1);
+		const poll = async (times: number, asked: number) => {
+			for (let i = 0; i < times; i++) {
+				await pass(CALENDAR_READ_POLL_INTERVAL);
+				await settled("a look at the listing", asked);
+			}
+		};
+		await poll(CALENDAR_READ_WAIT / CALENDAR_READ_POLL_INTERVAL, 1);
+		const waited = listings();
+		await poll(3, 1);
+		assert.equal(listings(), waited);
+
+		await pass(CALENDAR_REFRESH_INTERVAL);
+		await settled("the second request", 2);
+		const asked = listings();
+		await poll(1, 2);
+		assert.equal(listings(), asked + 1);
 	});
 
 	it("doesn't settle for a first answer from before the change", async () => {
