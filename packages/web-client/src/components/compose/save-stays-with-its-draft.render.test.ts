@@ -338,7 +338,7 @@ describe("a draft that is left for another one while it is saved", () => {
 		await release();
 
 		assert.deepEqual(sent, []);
-		assert.match(harness.text(), /That draft is no longer here/);
+		assert.match(harness.text(), /"one" is no longer here/);
 		assert.doesNotMatch(harness.text(), /not found/);
 		assert.equal(subject().value, "two");
 	});

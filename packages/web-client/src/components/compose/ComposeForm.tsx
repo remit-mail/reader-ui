@@ -78,6 +78,7 @@ import { useErrorBanners } from "../ui/error-banner-context";
 import {
 	buildMutationErrorBanner,
 	formatErrorDetail,
+	type PushErrorInput,
 } from "../ui/error-banners.js";
 import type {
 	AddressEntry,
@@ -209,12 +210,15 @@ const QUOTE_LOADING_MESSAGE = "Loading the message you're quoting.";
 const DRAFT_GONE_MESSAGE =
 	"This draft is no longer here. It was moved to another account, sent or deleted somewhere else. What you typed is still below, but it is not saved. Look in Drafts and Sent first. To go on with this text, copy it into a new message.";
 
+const quotedSubject = (subject: string | undefined): string =>
+	`"${subject || "(No subject)"}"`;
+
 /** The composer says it itself, unless another draft is open by then. */
-const SENT_DRAFT_GONE = {
+const sentDraftGone = (subject: string): PushErrorInput => ({
 	title: "Couldn't send message",
-	detail:
-		"That draft is no longer here, so nothing was sent. Look in Drafts and Sent first.",
-};
+	detail: `${quotedSubject(subject)} is no longer here, so nothing was sent. Look in Drafts and Sent first.`,
+	reportDetail: "The draft was gone when it was sent.",
+});
 
 /**
  * Why From can't be the account that was chosen. The server's own sentence goes
@@ -607,10 +611,10 @@ export const ComposeForm = ({
 
 	const reportRefusal = useCallback(
 		(title: string, saved: SavedDraft) => {
-			// The reason can name an account or an attachment.
+			// Another draft can be open by now, so it says which one this is about.
 			refusalBannerRef.current = pushError({
 				title,
-				detail: fromRefusedMessage(saved),
+				detail: `${quotedSubject(saved.draft.subject)} is still in Drafts. ${fromRefusedMessage(saved)}`,
 				reportDetail: "The draft can't go out from the chosen account.",
 			});
 		},
@@ -1392,7 +1396,7 @@ export const ComposeForm = ({
 
 				if (flushed.outcome === "failed") {
 					if (outboxMessageId && isNotFound(flushed.error)) {
-						if (!isOpen(openDraft)) pushError(SENT_DRAFT_GONE);
+						if (!isOpen(openDraft)) pushError(sentDraftGone(payload.subject));
 						return;
 					}
 					pushError({
@@ -1420,7 +1424,7 @@ export const ComposeForm = ({
 					.catch((error: unknown) => {
 						if (isNotFound(error)) {
 							markDraftGone(messageId);
-							if (!isOpen(openDraft)) pushError(SENT_DRAFT_GONE);
+							if (!isOpen(openDraft)) pushError(sentDraftGone(payload.subject));
 							return null;
 						}
 						const reason = mailSyncOffReason(error);
