@@ -860,8 +860,7 @@ function MailboxList({
 		searchPredicate,
 		resultCount,
 	} = useMailboxPane();
-	const { searchQuery, searchInput, accounts, resultFolderIndex } =
-		useMailContext();
+	const { searchQuery, searchInput, resultFolderIndex } = useMailContext();
 	const tier = useLayoutTier();
 	const openThread = useOpenThread();
 
@@ -945,7 +944,7 @@ function MailboxList({
 	// Drafts keep their own dedicated view (and header); they don't carry the
 	// inbox category/attribute filter.
 	if (isDraftsMailbox && mailboxAccountId) {
-		return (
+		const drafts = (
 			<DraftsView
 				accountId={mailboxAccountId}
 				selectedMessageId={selectedMessageId}
@@ -953,6 +952,11 @@ function MailboxList({
 				title={mailboxName ?? "Drafts"}
 				unreadCount={unreadCount ?? undefined}
 			/>
+		);
+		return tier === "phone" ? (
+			<PullToRefresh accountId={mailboxAccountId}>{drafts}</PullToRefresh>
+		) : (
+			drafts
 		);
 	}
 
@@ -988,10 +992,9 @@ function MailboxList({
 		/>
 	);
 
-	const phoneAccountId = accounts[0]?.accountId;
 	const listBody =
-		tier === "phone" && phoneAccountId ? (
-			<PullToRefresh accountId={phoneAccountId}>{messageList}</PullToRefresh>
+		tier === "phone" ? (
+			<PullToRefresh accountId={mailboxAccountId}>{messageList}</PullToRefresh>
 		) : (
 			messageList
 		);
