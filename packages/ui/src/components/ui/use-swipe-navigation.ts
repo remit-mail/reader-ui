@@ -38,10 +38,11 @@ export const subscribeToZoom = (notify: () => void) => {
   return () => window.visualViewport?.removeEventListener("resize", notify)
 }
 
-// Swipes on an open item, to the next one and to the previous one. Put `bind()` on the element that scrolls and `moves` on the one that follows
-// the finger, inside a parent that clips it. While `side` is set, show what comes in on
-// that side of it. `item` names the open item: once it changes, the new one stands in
-// place. Vertical moves and pinches stay with the browser.
+// Swipes on an open item, to the next one and to the previous one. Put `bind()` on the
+// element that scrolls and `moves` on the one that follows the finger, inside a parent
+// that clips it. While `side` is set, show what comes in on that side of it. `item`
+// names the open item: once it changes, the new one stands in place. Vertical moves and
+// pinches stay with the browser.
 export function useSwipeNavigation({
   item,
   onNext,
