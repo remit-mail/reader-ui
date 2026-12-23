@@ -62,12 +62,14 @@ const applyBulkAction = (
 		),
 	);
 	return async (ids, signal) => {
+		const row = rows.get(ids[0]);
 		if (action.kind === "move")
 			return (
 				await messageBulkOperationsMoveMessages({
 					body: {
 						messageIds: ids,
 						destinationMailboxId: action.destinationMailboxId,
+						expectedMailboxId: row?.isRetry && row.mailboxId,
 					},
 					signal,
 					throwOnError: true,
@@ -84,9 +86,9 @@ const applyBulkAction = (
 		return sendDelete(
 			queryClient,
 			ids,
-			action.erasedFrom === undefined
-				? rows.get(ids[0])
-				: { mailboxId: action.erasedFrom, permanent: true },
+			action.retriedIn !== undefined && !row
+				? { accountId: action.retriedIn, permanent: false, isRetry: true }
+				: row,
 			signal,
 		);
 	};
@@ -312,14 +314,23 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 						});
 						if (replayed.kind === "refused") {
 							pushError({
-								title: bulkActionFailureTitle(request.action.kind, 0),
+								title: bulkActionFailureTitle(
+									request.action.kind,
+									0,
+									request.matched,
+								),
 								detail: replayed.reason,
 								reportDetail: BULK_RUN_BUSY,
 							});
 						}
 					},
 				});
-			} else if (outcome.error) {
+			} else if (
+				outcome.error &&
+				// The screen says that it isn't sure, and its retry finds out. An error
+				// beside it would still stand after that.
+				!(outcome.unconfirmed && reportedInPlace)
+			) {
 				const placement = isPlacementRefusal(outcome.error);
 				pushError(
 					placement
@@ -332,6 +343,8 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 								bulkActionFailureTitle(
 									request.action.kind,
 									outcome.done - outcome.refused,
+									request.matched,
+									outcome.unconfirmed,
 								),
 								bulkActionFailureDetail(request.action.kind),
 								outcome.error,
@@ -349,12 +362,14 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 						: refusedDeleteBanner(
 								outcome.refused,
 								request.matched,
-								(action.kind === "delete" && action.erasedFrom !== undefined) ||
-									(source.kind === "targets" &&
-										source.targets.some(
-											(target) =>
-												typeof target !== "string" && target.permanent,
-										)),
+								source.kind === "targets" &&
+									source.targets.some(
+										(target) => typeof target !== "string" && target.permanent,
+									),
+								source.kind === "targets" &&
+									source.targets.some(
+										(target) => typeof target !== "string" && target.isRetry,
+									),
 							),
 				);
 			}
@@ -363,7 +378,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 			if (!reportedInPlace) {
 				request.reportEnding?.(request.action.kind, request.matched, outcome);
 			}
-			if (outcome.done > 0) invalidateAfterRun(request, outcome.refused);
+			invalidateAfterRun(request, outcome.refused);
 			return { kind: "ran", outcome };
 		},
 		[invalidateAfterRun, pushError, queryClient, requestAppointment],

@@ -1,15 +1,23 @@
 import {
 	filterDetailOperationsDeleteFilterMutation,
 	filterDetailOperationsUpdateFilterMutation,
-	filterOperationsCreateFilterMutation,
 	filterOperationsListFiltersOptions,
 	filterOperationsListFiltersQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import type { RemitImapCreateFilterResponse } from "@remit/api-http-client/types.gen.ts";
+import {
+	filterOperationsCreateFilter,
+	filterOperationsListFilters,
+} from "@remit/api-http-client/sdk.gen.ts";
+import type {
+	RemitImapCreateFilterInput,
+	RemitImapFilterResponse,
+} from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
+import { mayHaveHappened } from "../lib/error-classifier";
 import {
 	buildCreateFilterInput,
+	isSameRule,
 	type OrganizeDraft,
 	type OrganizeScope,
 } from "../lib/organize/organize-model";
@@ -45,15 +53,53 @@ export const useFilterList = (accountId: string | undefined) => {
 	};
 };
 
+/** A saved rule. One that a retry found on the server comes without its job. */
+type SavedFilter = RemitImapFilterResponse & { organizeJobId?: string };
+
+interface CreateFilterRequest {
+	path: { accountId: string };
+	body: RemitImapCreateFilterInput;
+}
+
+const findSavedRule = async ({
+	path,
+	body,
+}: CreateFilterRequest): Promise<SavedFilter | undefined> => {
+	let continuationToken: string | undefined;
+	do {
+		const { data } = await filterOperationsListFilters({
+			path,
+			query: { continuationToken },
+			throwOnError: true,
+		});
+		const saved = data.items.find((filter) => isSameRule(filter, body));
+		if (saved) return saved;
+		continuationToken = data.continuationToken;
+	} while (continuationToken);
+	return undefined;
+};
+
 /**
  * Create the standing (`"these and new mail like this"`) or temporary
  * (`"until <date>"`) filter for an organize draft. The two one-time scopes
  * never create a filter (RFC 034 recap) and are not handled here.
+ *
+ * The server saves every create as a rule of its own. So once a create may have
+ * worked, the next one looks for its rule first.
  */
 export const useCreateFilter = (accountId: string | undefined) => {
 	const queryClient = useQueryClient();
+	const [unconfirmed, setUnconfirmed] = useState(false);
 	const mutation = useMutation({
-		...filterOperationsCreateFilterMutation(),
+		mutationFn: async (request: CreateFilterRequest): Promise<SavedFilter> => {
+			const saved = unconfirmed ? await findSavedRule(request) : undefined;
+			if (saved) return saved;
+			return (
+				await filterOperationsCreateFilter({ ...request, throwOnError: true })
+			).data;
+		},
+		onError: (error) =>
+			setUnconfirmed((held) => held || mayHaveHappened(error)),
 		onSuccess: () => {
 			if (!accountId) return;
 			queryClient.invalidateQueries({
@@ -93,7 +139,7 @@ export const useCreateFilter = (accountId: string | undefined) => {
 			draft: OrganizeDraft,
 			scope: Extract<OrganizeScope, "standing" | "temporary">,
 			name: string,
-		): Promise<RemitImapCreateFilterResponse | undefined> => {
+		): Promise<SavedFilter | undefined> => {
 			if (!accountId) return undefined;
 			return mutateAsync({
 				path: { accountId },
@@ -113,6 +159,8 @@ export const useCreateFilter = (accountId: string | undefined) => {
 		isPending: mutation.isPending,
 		isSuccess: mutation.isSuccess,
 		isError: mutation.isError,
+		/** The create failed, but the rule may be saved. */
+		unconfirmed,
 		error: mutation.error,
 		reset: mutation.reset,
 	};

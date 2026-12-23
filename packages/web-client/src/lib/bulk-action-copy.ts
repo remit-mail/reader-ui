@@ -41,16 +41,16 @@ const pastTenseFor = (kind: BulkActionKind, outcome: DeleteOutcome): string =>
 		? "permanently deleted"
 		: pastTense[kind];
 
-const negated: Record<BulkActionKind, string> = {
-	delete: "couldn't be deleted",
-	move: "couldn't be moved",
-	markRead: "couldn't be marked as read",
+const participle: Record<BulkActionKind, string> = {
+	delete: "deleted",
+	move: "moved",
+	markRead: "marked as read",
 };
 
-const failureTitle: Record<BulkActionKind, string> = {
-	delete: "Couldn't delete these messages",
-	move: "Couldn't move these messages",
-	markRead: "Couldn't mark these messages as read",
+const failureTitle: Record<BulkActionKind, (messages: string) => string> = {
+	delete: (messages) => `Couldn't delete ${messages}`,
+	move: (messages) => `Couldn't move ${messages}`,
+	markRead: (messages) => `Couldn't mark ${messages} as read`,
 };
 
 const failureDetail: Record<BulkActionKind, string> = {
@@ -85,14 +85,22 @@ export const bulkActionStoppedDetail = (
 ): string =>
 	`${formatNumber(done)} of ${formatNumber(total)} ${pastTenseFor(kind, outcome)}. The rest were not sent, apart from the ones already on their way when you stopped — those may still have gone through.`;
 
+/** Error-banner title for a call that failed but may have worked. */
+export const unconfirmedTitle = (kind: BulkActionKind, count: number): string =>
+	`${count === 1 ? "This message" : `${formatNumber(count)} messages`} may not have been ${participle[kind]}`;
+
 /** Error-banner title for a run stopped by an infrastructure failure. */
 export const bulkActionFailureTitle = (
 	kind: BulkActionKind,
 	done: number,
-): string =>
-	done > 0
-		? `Stopped after ${formatNumber(done)} — some messages ${negated[kind]}`
-		: failureTitle[kind];
+	matched: number,
+	unconfirmed = false,
+): string => {
+	if (done > 0)
+		return `Stopped after ${formatNumber(done)} — some messages ${unconfirmed ? "may not have been" : "couldn't be"} ${participle[kind]}`;
+	if (unconfirmed) return unconfirmedTitle(kind, matched);
+	return failureTitle[kind](matched === 1 ? "this message" : "these messages");
+};
 
 export const bulkActionFailureDetail = (kind: BulkActionKind): string =>
 	failureDetail[kind];
@@ -106,11 +114,26 @@ export const refusedDeleteBanner = (
 	refused: number,
 	asked: number,
 	erase: boolean,
+	/** A second try, whose first may have erased the mail. */
+	retried = false,
 ): RunEndingBanner => {
 	const what =
 		asked > 1
 			? `${formatNumber(refused)} of ${formatNumber(asked)} messages`
 			: "this message";
+	if (erase && retried) {
+		return {
+			severity: "warning",
+			title:
+				asked > 1
+					? `${what} ${refused > 1 ? "are" : "is"} no longer there`
+					: "This message is no longer there",
+			detail:
+				refused > 1
+					? "The first try may have deleted them already. If they were moved, Remit left them alone."
+					: "The first try may have deleted it already. If it was moved, Remit left it alone.",
+		};
+	}
 	if (erase) {
 		return {
 			severity: "warning",

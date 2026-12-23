@@ -41,6 +41,8 @@ export interface MobileSearchViewProps {
 	/** Grouped result sections (e.g. "Top matches"). */
 	sections?: SearchResultSection[];
 	loading?: boolean;
+	/** The query the results answer; see `SearchResultsProps`. */
+	resultsFor?: string;
 	/** The search failed; see `SearchResultsProps`. */
 	failure?: SearchFailure;
 	onSelectResult?: (result: SearchResult) => void;
@@ -96,6 +98,7 @@ export function MobileSearchView({
 	onPickRecent,
 	sections,
 	loading,
+	resultsFor,
 	failure,
 	onSelectResult,
 	tokens,
@@ -115,6 +118,7 @@ export function MobileSearchView({
 				onPickRecent={onPickRecent}
 				sections={sections}
 				loading={loading}
+				resultsFor={resultsFor}
 				failure={failure}
 				onSelectResult={onSelectResult}
 				tokens={tokens}
