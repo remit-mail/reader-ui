@@ -4,17 +4,21 @@
 // public registry is the single source of truth for versions —
 // there are no changeset files and no committed version bumps.
 //
-// Per package each run: build a deterministic content hash of the freshly packed
-// output and compare it against the version currently on the registry. Identical
-// -> skip. Different -> publish a patch bump over the registry's latest. Absent
-// -> seed 0.0.1. The hash normalizes the version field and hashes file contents,
-// so tarball timestamps and the version string never trigger a spurious
-// republish; `*` inter-package ranges keep an upstream bump from cascading into a
-// dependent's content. Idempotent and safe on every run.
+// Per package each run: pack the output under the version currently on the
+// registry and compare the two. Identical -> skip. Different -> publish a patch
+// bump over the registry's latest. Absent -> seed 0.0.1.
 //
-// Version bumps are written into the working-tree manifest only when actually
-// publishing (never in dry-run) and are never committed — CI runs on an ephemeral
-// checkout.
+// npm packs the same content to the same bytes, so a tarball whose integrity is
+// the one the registry lists is identical, and nothing is downloaded. The
+// registry lists a version minutes before it serves the tarball, and a dry run
+// must pass in that time, so it reads any other integrity as a change. Another
+// npm or zlib can also pack the same content to other bytes, so a publish then
+// compares a hash of the file contents, and stops when it cannot have the
+// published tarball. Idempotent and safe on every run.
+//
+// Versions are written into the working-tree manifests and are never committed —
+// CI runs on an ephemeral checkout. A dry run puts the manifests back when it
+// ends, also when it fails.
 //
 // Usage: publish-packages.mjs [--dry-run]
 //   --dry-run  compute and print each decision, pack-check, never publish.
@@ -132,25 +136,36 @@ const withTempDir = (fn) => {
 	}
 };
 
+const tarballIn = (tempDir) =>
+	join(
+		tempDir,
+		readdirSync(tempDir).find((f) => f.endsWith(".tgz")),
+	);
+
 const extractedTarballDir = (tempDir) => {
-	const tarball = readdirSync(tempDir).find((f) => f.endsWith(".tgz"));
-	run("tar", ["-xzf", join(tempDir, tarball), "-C", tempDir]);
+	run("tar", ["-xzf", tarballIn(tempDir), "-C", tempDir]);
 	return join(tempDir, "package");
 };
 
-const freshContentHash = (pkgDir) =>
+const packFresh = (pkgDir) =>
 	withTempDir((tempDir) => {
 		run("npm", ["pack", "--pack-destination", tempDir, "--loglevel=error"], {
 			cwd: join(repoRoot, pkgDir),
 		});
-		return hashPackageDir(extractedTarballDir(tempDir));
+		const digest = createHash("sha512")
+			.update(readFileSync(tarballIn(tempDir)))
+			.digest("base64");
+		return {
+			integrity: `sha512-${digest}`,
+			contentHash: hashPackageDir(extractedTarballDir(tempDir)),
+		};
 	});
 
 // The version this compares against was read from the packument a moment ago,
-// which is ahead of the replicas: a publish on main and a pull request's dry run
-// raced, and the run died on a tarball the registry had accepted but not yet
-// served. The pack is retried while that is what ETARGET means, and the last
-// attempt's failure ends the run as before.
+// which is ahead of the replicas. The pack is retried while that is what ETARGET
+// means, and the last attempt's failure ends the run. A listed version whose
+// tarball is not served yet is an E404 on the .tgz: that takes minutes, so it
+// ends the run at once.
 const publishedContentHash = (name, version) =>
 	withTempDir((tempDir) => {
 		withVersionPropagation(() =>
@@ -173,14 +188,31 @@ const publishedContentHash = (name, version) =>
 
 const registryLatest = (name) => {
 	try {
-		return run("npm", ["view", name, "version", "--loglevel=error"], {
-			cwd: repoRoot,
-			stdio: ["ignore", "pipe", "pipe"],
-		}).trim();
+		const listed = JSON.parse(
+			run(
+				"npm",
+				[
+					"view",
+					name,
+					"version",
+					"dist.integrity",
+					"--json",
+					"--loglevel=error",
+				],
+				{ cwd: repoRoot, stdio: ["ignore", "pipe", "pipe"] },
+			),
+		);
+		return { version: listed.version, integrity: listed["dist.integrity"] };
 	} catch (error) {
 		if (isMissingPackage(error)) return null;
 		throw error;
 	}
+};
+
+const isPublished = (name, latest, fresh) => {
+	if (fresh.integrity === latest.integrity) return true;
+	if (dryRun) return false;
+	return publishedContentHash(name, latest.version) === fresh.contentHash;
 };
 
 const patchBump = (version) => {
@@ -295,6 +327,10 @@ const summary = [];
 const failures = [];
 const resolved = new Map();
 const restores = [];
+if (dryRun)
+	process.on("exit", () => {
+		for (const restore of restores) restore();
+	});
 const workspaceNames = new Set(workspacePackages().map((pkg) => pkg.name));
 
 for (const pkg of packages) {
@@ -317,8 +353,9 @@ for (const pkg of packages) {
 		synthesizeManifest(pkg);
 		stampGeneratedMetadata(pkg);
 	}
-	const fresh = freshContentHash(pkg.dir);
 	const latest = registryLatest(pkg.name);
+	if (latest !== null) setVersion(pkg.dir, latest.version);
+	const fresh = packFresh(pkg.dir);
 
 	let target;
 	if (latest === null) {
@@ -327,15 +364,18 @@ for (const pkg of packages) {
 			name: pkg.name,
 			decision: `seed ${target} (not on registry)`,
 		});
-	} else if (publishedContentHash(pkg.name, latest) === fresh) {
-		summary.push({ name: pkg.name, decision: `skip (identical to ${latest})` });
-		resolved.set(pkg.name, latest);
-		continue;
-	} else {
-		target = patchBump(latest);
+	} else if (isPublished(pkg.name, latest, fresh)) {
 		summary.push({
 			name: pkg.name,
-			decision: `publish ${latest} -> ${target}`,
+			decision: `skip (identical to ${latest.version})`,
+		});
+		resolved.set(pkg.name, latest.version);
+		continue;
+	} else {
+		target = patchBump(latest.version);
+		summary.push({
+			name: pkg.name,
+			decision: `publish ${latest.version} -> ${target}`,
 		});
 	}
 
@@ -351,8 +391,6 @@ for (const pkg of packages) {
 		resolved.set(pkg.name, target);
 	} else failures.push({ name: pkg.name, version: target, error });
 }
-
-if (dryRun) for (const restore of restores) restore();
 
 console.log(`\n${dryRun ? "Dry run" : "Publish"} decisions:`);
 for (const { name, decision } of summary) console.log(`  ${name}: ${decision}`);
