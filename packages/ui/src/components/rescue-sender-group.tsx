@@ -148,7 +148,7 @@ export function RescueSenderGroupRow({
 					size="xs"
 					onClick={() => setExpanded((v) => !v)}
 					aria-expanded={expanded}
-					className="text-muted-foreground"
+					className="text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground"
 				>
 					{`${count} ${plural(count)}`}
 					<Chevron className="size-3.5" aria-hidden />
