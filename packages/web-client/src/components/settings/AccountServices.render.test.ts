@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import { MICROSOFT_SERVICE_SCOPES } from "@remit/mail-oauth-service";
 import { useQuery } from "@tanstack/react-query";
 import { createElement } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
@@ -16,8 +15,14 @@ import {
 import { AccountServices } from "./AccountServices";
 
 const CONSENT_URL = "http://localhost/#microsoft-consent";
-const MAIL_SCOPES = [...MICROSOFT_SERVICE_SCOPES.Mail];
-const BOTH_SCOPES = [...MAIL_SCOPES, ...MICROSOFT_SERVICE_SCOPES.Calendar];
+const MAIL_SCOPES = [
+	"https://outlook.office.com/IMAP.AccessAsUser.All",
+	"https://outlook.office.com/SMTP.Send",
+];
+const BOTH_SCOPES = [
+	...MAIL_SCOPES,
+	"https://graph.microsoft.com/Calendars.Read",
+];
 const REFUSAL = "The mail server refused the change. Try again later.";
 
 let harness: DomHarness | undefined;
@@ -130,6 +135,17 @@ describe("AccountServices", () => {
 		});
 		assert.equal(checked(mounted, "calendar"), "true");
 		assert.equal(held(mounted, "calendar"), false);
+	});
+
+	it("saves mail on without a new sign-in when Microsoft already allows it", async () => {
+		const mounted = await mount(outlook({ syncedServices: ["Calendar"] }));
+
+		mounted.click(switchFor(mounted, "mail"));
+		await mounted.waitFor(() => patches().length === 1, "the save");
+
+		assert.deepEqual(patches()[0]?.body, {
+			syncedServices: ["Mail", "Calendar"],
+		});
 	});
 
 	it("holds both switches still while a save is in flight", async () => {

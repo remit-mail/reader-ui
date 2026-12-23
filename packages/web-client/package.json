@@ -34,7 +34,6 @@
 		"@remit/api-http-client": ">=0.0.146",
 		"@remit/data-ports": ">=5.0.0",
 		"@remit/domain-enums": "*",
-		"@remit/mail-oauth-service": "*",
 		"@tailwindcss/vite": "^4",
 		"@types/react-dom": "^19",
 		"@vitejs/plugin-react": "^4",
