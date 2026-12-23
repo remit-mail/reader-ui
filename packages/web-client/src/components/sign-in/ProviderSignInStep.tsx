@@ -7,7 +7,7 @@ import {
 } from "@remit/ui";
 import { LoaderCircle } from "@remit/ui/icons";
 import { useState } from "react";
-import { type SignInTask, signInOf } from "../../lib/sign-in";
+import { mailSignInOf, type SignInTask, signInOf } from "../../lib/sign-in";
 import { type Flow, FlowStep, useStepKeys } from "../onboarding/FlowStep";
 import { lookOf, pagesOf, servicesText } from "./provider-looks";
 import { useProviderSignIn } from "./useProviderSignIn";
@@ -45,7 +45,7 @@ export function ProviderSignInStep({
 				signIn?.state === "Active" &&
 				// The mail server can refuse an account whose sign-in still works.
 				!(
-					services.includes("Mail") &&
+					mailSignInOf(candidate) &&
 					candidate.connectionState === "reauth_required"
 				) &&
 				services.every((service) => signIn.grantedServices.includes(service))

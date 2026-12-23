@@ -423,18 +423,23 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 		});
 	});
 
-	test("coming back empty-handed from a mail server's refusal opens nothing", async () => {
-		const account = mailAndCalendar({ connectionState: "reauth_required" });
-		const dom = await mountAccounts(undefined, withGoogle(account));
-		dom.click(dom.byText("button", "Reconnect"));
-		await settle(dom);
-		await pressSignIn(dom);
-		assert.equal(http?.to("/oauth/google/start").length, 1);
-		dom.dispatch(dom.window, pageShow(true));
-		await settle(dom);
-		assert.equal(router.state.location.pathname, "/settings/accounts");
-		assert.match(dom.text(), /At Google:/);
-	});
+	for (const syncedServices of [["Mail", "Calendar"], ["Calendar"]] as const) {
+		test(`coming back empty-handed with ${syncedServices.join(" and ")} on opens nothing while the mail server refuses`, async () => {
+			const account = mailAndCalendar({
+				connectionState: "reauth_required",
+				syncedServices: [...syncedServices],
+			});
+			const dom = await mountAccounts(undefined, withGoogle(account));
+			dom.click(dom.byText("button", "Reconnect"));
+			await settle(dom);
+			await pressSignIn(dom);
+			assert.equal(http?.to("/oauth/google/start").length, 1);
+			dom.dispatch(dom.window, pageShow(true));
+			await settle(dom);
+			assert.equal(router.state.location.pathname, "/settings/accounts");
+			assert.match(dom.text(), /At Google:/);
+		});
+	}
 
 	test("a Gmail account with an app password adds its calendar, and keeps its mail", async () => {
 		const account = appPassword();
