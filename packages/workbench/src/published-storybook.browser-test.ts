@@ -486,6 +486,121 @@ describe("the Storybook build published under a path prefix", () => {
 			await page.context().close();
 		});
 
+	for (const viewport of [
+		{ width: 390, height: 844 },
+		{ width: 360, height: 800 },
+	])
+		it(`filters a list in a drawer by touch at ${viewport.width}x${viewport.height}`, async () => {
+			const page = await openOnPhone(
+				"playground-shipped-mail-unified-inbox--phone-filter",
+				viewport,
+			);
+			const drawer = page.getByRole("dialog", { name: "Filter" });
+			const opener = page.getByRole("button", { name: /^Filter(, on)?$/ });
+			const gone = () => drawer.waitFor({ state: "detached" });
+			const top = async () => (await drawer.boundingBox())?.y ?? Number.NaN;
+			const opened = async () => {
+				await drawer.waitFor();
+				await page.waitForFunction(
+					(sheet) =>
+						sheet && sheet.getBoundingClientRect().bottom <= innerHeight + 1,
+					await drawer.elementHandle(),
+				);
+			};
+			const row = page.locator("[data-list-row]", { hasText: "Issue 5:" });
+			const rowTop = async () => (await row.boundingBox())?.y;
+
+			await opened();
+			await page.getByRole("button", { name: "Close", exact: true }).tap();
+			await gone();
+			await drag(page, { x: viewport.width / 2, y: 500 }, -200, { rest: true });
+			await page.waitForTimeout(300);
+			const place = await rowTop();
+			const closings: Record<string, () => Promise<void>> = {
+				Close: () =>
+					page.getByRole("button", { name: "Close", exact: true }).tap(),
+				"a pull down": async () => {
+					const from = await centre(page, "heading", "Filter");
+					const start = await top();
+					const letGo = await (await fingerOn(page))(
+						line(from, { x: from.x, y: from.y + 200 }),
+					);
+					const lag = 200 - ((await top()) - start);
+					assert.ok(lag >= 0 && lag <= 10, `${lag}px behind the finger`);
+					await letGo();
+				},
+				"a tap behind it": () => page.touchscreen.tap(viewport.width / 2, 120),
+				Back: () => back(page),
+			};
+			for (const [name, close] of Object.entries(closings)) {
+				await opener.tap();
+				await opened();
+				await close();
+				await gone();
+				assert.equal(await rowTop(), place, `${name} moved the list`);
+			}
+
+			await opener.tap();
+			await opened();
+			const height = async () => (await drawer.boundingBox())?.height;
+			const before = await height();
+			for (const choice of ["Personal", "Unread"])
+				await drawer.getByRole("button", { name: choice, exact: true }).tap();
+			assert.equal(await height(), before, "the drawer moved under the thumb");
+			await back(page);
+			await gone();
+			const on = page.getByRole("button", {
+				name: "Filter, on: Personal, Unread",
+			});
+			await on.waitFor();
+			await row.waitFor({ state: "detached" });
+			for (const button of [
+				opener,
+				on,
+				page.getByRole("button", { name: "Clear filters" }),
+			]) {
+				const box = await button.boundingBox();
+				assert.ok(box && box.width >= 44 && box.height >= 44);
+				assert.ok(box.x >= 0 && box.x + box.width <= viewport.width);
+			}
+			await on.tap();
+			await opened();
+			await back(page);
+			await gone();
+			await page.getByRole("button", { name: "Clear filters" }).tap();
+			await row.waitFor();
+			await on.waitFor({ state: "detached" });
+			await page.context().close();
+		});
+
+	it("opens the filter as a drawer in every list on a phone, and unfolds it on a wider screen", async () => {
+		for (const [story, device] of [
+			["unified-inbox", phone],
+			["folder", phone],
+			["starred", phone],
+			["label", phone],
+			["folder", { ...phone, viewport: { width: 834, height: 1112 } }],
+			["folder", { viewport: { width: 1440, height: 900 } }],
+		] as const) {
+			const { page, row, close } = await openList(story, "Q3 planning", device);
+			const drawer = page.getByRole("dialog", { name: "Filter" });
+			const choice = page.getByRole("button", { name: "Has attachment" });
+			await row.waitFor();
+			if (device === phone) {
+				await page.getByRole("button", { name: "Filter", exact: true }).tap();
+				await drawer.waitFor();
+				await choice.waitFor();
+			} else {
+				const home = (await row.boundingBox())?.y ?? Number.NaN;
+				await page.getByRole("button", { name: "Expand filters" }).click();
+				await choice.waitFor();
+				assert.equal(await drawer.count(), 0);
+				assert.ok(((await row.boundingBox())?.y ?? 0) > home);
+			}
+			await close();
+		}
+	});
+
 	it("closes a question on top of a panel by touch, and leaves the panel", async () => {
 		const page = await openOnPhone("overlays-side-panel--phone");
 		const question = page.getByRole("dialog", {

@@ -7,9 +7,15 @@ import {
 	useMemo,
 	useState,
 } from "react";
+import { Funnel } from "../icons.js";
 import { cn } from "../lib/cn.js";
+import { PHONE_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
 import { isSelfRowActivation } from "../lib/row-keyboard.js";
+import { useMatchMedia } from "../lib/use-match-media.js";
+import { drawerChipClass } from "./drawer-row.js";
 import { Badge, type BadgeProps } from "./reui/badge.js";
+import { SidePanel } from "./side-panel.js";
+import { Button } from "./ui/button.js";
 
 export type CategoryVariant = NonNullable<BadgeProps["variant"]>;
 
@@ -59,7 +65,8 @@ export interface FilterSheetProps {
 	hideChrome?: boolean;
 	/**
 	 * The list rendered below the filter. The expanded panel is inline: it pushes
-	 * this content down (the list reflows), it does not overlay it.
+	 * this content down (the list reflows), it does not overlay it. On a phone it
+	 * comes up over the list as a drawer.
 	 */
 	children?: React.ReactNode;
 }
@@ -167,15 +174,32 @@ export function FilterPanelBoundary({ children }: { children: ReactNode }) {
 /**
  * The filter caret, for a list header to render beside its unread count. It is
  * the view's whole filter affordance; the panel it opens still belongs to the
- * sheet, inline above the rows.
+ * sheet, inline above the rows. On a phone it is a button that opens a drawer.
  *
  * Renders nothing outside a `FilterPanelProvider`, and nothing while that
  * provider reports no sheet — there is no panel to open.
  */
 export function FilterToggle() {
 	const panel = useContext(FilterPanelCtx);
+	const phone = useMatchMedia(PHONE_MEDIA_QUERY);
 	if (!panel?.hasSheet) return null;
 	const { open, active, setOpen } = panel;
+	if (phone)
+		return (
+			<Button
+				variant="ghost"
+				size="icon"
+				aria-label={active ? "Filter, on" : "Filter"}
+				aria-haspopup="dialog"
+				onClick={() => setOpen(true)}
+				className={cn(
+					"size-11 [&_svg]:size-5",
+					active && "tint [--c:var(--fabric-accent)]",
+				)}
+			>
+				<Funnel />
+			</Button>
+		);
 	return (
 		<button
 			type="button"
@@ -198,6 +222,37 @@ export function FilterToggle() {
 	);
 }
 
+function DrawerChoices({
+	legend,
+	choices,
+	isOn,
+	onPick,
+}: {
+	legend: string;
+	choices: FilterSheetFilter[];
+	isOn: (id: string) => boolean;
+	onPick: (id: string) => void;
+}) {
+	return (
+		<fieldset className="min-w-0">
+			<legend className="pb-2 text-sm text-muted-foreground">{legend}</legend>
+			<div className="flex flex-wrap gap-2">
+				{choices.map(({ id, label }) => (
+					<button
+						key={id}
+						type="button"
+						aria-pressed={isOn(id)}
+						onClick={() => onPick(id)}
+						className={drawerChipClass(isOn(id))}
+					>
+						{label}
+					</button>
+				))}
+			</div>
+		</fieldset>
+	);
+}
+
 export function FilterSheet({
 	categories,
 	filters,
@@ -212,6 +267,7 @@ export function FilterSheet({
 	children,
 }: FilterSheetProps) {
 	const panel = useContext(FilterPanelCtx);
+	const phone = useMatchMedia(PHONE_MEDIA_QUERY);
 	const isControlled = expandedProp !== undefined;
 	const [internalOpen, setInternalOpen] = useState(false);
 
@@ -329,14 +385,88 @@ export function FilterSheet({
 		</fieldset>
 	);
 
+	const activeLabels = [
+		...(!isDefault && activeCategory ? [activeCategory] : []),
+		...filters.filter((f) => activeFilters.has(f.id)),
+	].map(({ label }) => label);
+
+	const phoneChrome = (
+		<>
+			{/* The header's button only says that a filter is on; this row says which. */}
+			{(hasActive || !panel) && (
+				<div className="flex shrink-0 items-center px-2">
+					<button
+						type="button"
+						aria-haspopup="dialog"
+						aria-label={
+							hasActive ? `Filter, on: ${activeLabels.join(", ")}` : "Filter"
+						}
+						onClick={() => setOpen(true)}
+						className="flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-md px-2 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+					>
+						{!panel && (
+							<Funnel
+								className="size-4 shrink-0 text-muted-foreground"
+								aria-hidden="true"
+							/>
+						)}
+						{summaryChips}
+					</button>
+					{hasActive && (
+						<Button
+							variant="ghost"
+							aria-label="Clear filters"
+							onClick={onClear}
+							className="h-11"
+						>
+							Clear
+						</Button>
+					)}
+				</div>
+			)}
+			<SidePanel
+				open={open}
+				onClose={() => setOpen(false)}
+				title="Filter"
+				phone="sheet"
+				footer={
+					// It keeps its place, so nothing moves under the thumb.
+					<Button
+						variant="secondary"
+						disabled={!hasActive}
+						focusableWhenDisabled
+						onClick={onClear}
+						className="h-11 w-full aria-disabled:opacity-50"
+					>
+						Clear filters
+					</Button>
+				}
+			>
+				<DrawerChoices
+					legend="Category"
+					choices={categories}
+					isOn={(id) => id === selectedCategory}
+					onPick={onSelectCategory}
+				/>
+				<DrawerChoices
+					legend="Show only"
+					choices={filters}
+					isOn={(id) => activeFilters.has(id)}
+					onPick={onToggleFilter}
+				/>
+			</SidePanel>
+		</>
+	);
+
 	return (
 		<div className="flex h-full w-full flex-col overflow-hidden">
+			{phone && !hideChrome && phoneChrome}
 			{/* The toggle is a div-button (not a real <button>) so the Clear
 			    control can be a real nested <button> without invalid
 			    button-in-button nesting. */}
 			{/* A `FilterPanelProvider` means the list header carries the caret, so
 			    the sheet spends no row of its own on one. */}
-			{!hideChrome && !panel && (
+			{!phone && !hideChrome && !panel && (
 				// biome-ignore lint/a11y/useSemanticElements: nested <button> inside would be invalid button-in-button
 				<div
 					role="button"
@@ -373,7 +503,7 @@ export function FilterSheet({
 					/>
 				</div>
 			)}
-			{open && !hideChrome && (
+			{!phone && open && !hideChrome && (
 				<div className="shrink-0">
 					{categoryRow}
 					{filterRow}

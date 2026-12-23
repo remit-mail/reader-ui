@@ -1,9 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
+import { expect, screen, userEvent, waitFor } from "storybook/test";
 import {
+	FilterPanelProvider,
 	FilterSheet,
 	type FilterSheetCategory,
 	type FilterSheetFilter,
+	FilterToggle,
 } from "./filter-sheet.js";
 
 const CATEGORIES: FilterSheetCategory[] = [
@@ -63,7 +66,7 @@ function ControlledShell({
 	const [expanded, setExpanded] = useState(initialExpanded);
 
 	return (
-		<div className="h-[600px] w-[390px]">
+		<div className="h-[600px] w-[390px] max-w-full">
 			<FilterSheet
 				hideChrome={hideChrome}
 				categories={CATEGORIES}
@@ -130,4 +133,52 @@ export const CollapsedEmpty: Story = {
  */
 export const ChromeHidden: Story = {
 	render: () => <ControlledShell hideChrome />,
+};
+
+function UnderAHeader({ children }: { children: ReactNode }) {
+	return (
+		<FilterPanelProvider hasSheet>
+			<header className="flex h-10 items-center gap-1 px-3">
+				<h1 className="min-w-0 flex-1 truncate px-1 text-sm font-label">
+					Inbox
+				</h1>
+				<FilterToggle />
+			</header>
+			{children}
+		</FilterPanelProvider>
+	);
+}
+
+const phone = { viewport: { value: "mobile" } };
+
+/** On a phone the list's header holds the button, and the filter is a drawer. */
+export const Phone: Story = {
+	globals: phone,
+	render: () => (
+		<UnderAHeader>
+			<ControlledShell />
+		</UnderAHeader>
+	),
+	play: async () => {
+		const opener = screen.getByRole("button", { name: "Filter" });
+		await userEvent.click(opener);
+		const drawer = await screen.findByRole("dialog", { name: "Filter" });
+		await waitFor(() => expect(drawer).toHaveFocus());
+		await userEvent.click(screen.getByRole("button", { name: "Personal" }));
+		await userEvent.click(screen.getByRole("button", { name: "Unread" }));
+		await expect(drawer).toBeVisible();
+	},
+};
+
+/** Closed, a row under the header says which filter is on, and clears it. */
+export const PhoneFilterOn: Story = {
+	globals: phone,
+	render: () => (
+		<UnderAHeader>
+			<ControlledShell
+				initialCategory="transactional"
+				initialFilters={new Set(["unread", "attachment", "flagged"])}
+			/>
+		</UnderAHeader>
+	),
 };
