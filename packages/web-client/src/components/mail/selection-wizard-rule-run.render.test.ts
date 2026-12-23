@@ -176,8 +176,9 @@ it("says the rule is saved when the mail outside the inbox could not be moved", 
 				? httpError(500, "The mail server is busy.")
 				: { successCount: 1, failureCount: 0 },
 	);
-	await mounted.waitFor(() => mounted.text().includes("stayed put"));
-	assert.match(mounted.text(), /Rule saved — some mail stayed put/);
+	await mounted.waitFor(() => mounted.text().includes("Rule saved —"));
+	assert.match(mounted.text(), /Remit isn't sure about the rest/);
+	assert.doesNotMatch(mounted.text(), /stayed/);
 	assert.match(mounted.text(), /1 of 2 organized/);
 	assert.doesNotMatch(mounted.text(), /Nothing has changed|Couldn't save/);
 	broken = false;

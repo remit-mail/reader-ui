@@ -52,6 +52,11 @@ export type EscalatedAction =
 			 * targets says it per row instead (`BulkActionTarget.permanent`).
 			 */
 			erasedFrom?: string;
+			/**
+			 * The account of plain ids whose delete failed but may have worked. A target
+			 * says it per row instead (`BulkActionTarget.isRetry`).
+			 */
+			retriedIn?: string;
 	  }
 	| {
 			kind: "move";
@@ -135,7 +140,8 @@ export const asRetry = (target: BulkActionTarget): BulkActionTarget => ({
  */
 export const deleteBody = (
 	messageIds: string[],
-	row?: Pick<BulkActionTarget, "mailboxId" | "permanent">,
+	row?: Pick<BulkActionTarget, "permanent"> &
+		Partial<Pick<BulkActionTarget, "mailboxId">>,
 ) =>
 	row?.permanent === undefined
 		? { messageIds }

@@ -106,5 +106,6 @@ export const bulkRunReport = ({
 		applied,
 		failed: unreached,
 		failedIds: outcome.failedIds,
+		unconfirmed: outcome.unconfirmed,
 	};
 };

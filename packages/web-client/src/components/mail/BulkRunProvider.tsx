@@ -86,9 +86,11 @@ const applyBulkAction = (
 		return sendDelete(
 			queryClient,
 			ids,
-			action.erasedFrom === undefined
-				? row
-				: { mailboxId: action.erasedFrom, permanent: true },
+			action.erasedFrom !== undefined
+				? { mailboxId: action.erasedFrom, permanent: true }
+				: action.retriedIn !== undefined && !row
+					? { accountId: action.retriedIn, permanent: false, isRetry: true }
+					: row,
 			signal,
 		);
 	};

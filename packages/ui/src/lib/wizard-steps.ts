@@ -606,11 +606,13 @@ export const runCopy = ({
 	if (state === "runStopped") {
 		return {
 			...shared,
-			title: standing
-				? "Rule saved — some mail stayed put"
-				: `Stopped after ${applied}`,
+			title: !standing
+				? `Stopped after ${applied}`
+				: unconfirmed
+					? "Rule saved — Remit isn't sure about the rest"
+					: "Rule saved — some mail stayed put",
 			detail: standing
-				? `${failed > 0 ? `${applied} of ${matched}` : applied} ${done}. The rest stayed where it was, apart from any mail already on its way when the run stopped.${more}${ruleStands}`
+				? `${failed > 0 ? `${applied} of ${matched}` : applied} ${done}. The rest ${unconfirmed ? "may have moved too" : "stayed where it was, apart from any mail already on its way when the run stopped"}.${more}${ruleStands}`
 				: `${applied} of ${matched} ${done}. The rest were not sent, apart from the ones already on their way when the run stopped — those may still have gone through.`,
 			tone: "warning",
 			dismissLabel: "Close",

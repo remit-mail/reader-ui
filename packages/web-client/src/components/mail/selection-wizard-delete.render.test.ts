@@ -162,6 +162,12 @@ const openDelete = async (
 			]);
 		if (call.path.endsWith("/mailboxes/inbox/threads"))
 			return { items: mail.listed };
+		if (/\/messages\/m\d$/.test(call.path)) return new Promise(() => {});
+		if (call.path.endsWith("/organize/preview"))
+			return {
+				matchedCount: mail.listed.length,
+				messageIds: mail.listed.map(({ messageId }) => messageId),
+			};
 		if (call.path.endsWith("/messages/delete")) {
 			const successCount = mail.listed.length;
 			mail.listed = [];
@@ -289,4 +295,31 @@ it("isn't sure about a delete whose answer is lost, and ends well on Try again",
 		expectedMailboxId: "inbox",
 	});
 	assert.equal(router.state.location.href, LIST_PATH);
+});
+
+it("knows mail in Trash again when it was picked by its properties", async () => {
+	const { mounted, router, requests } = await openDelete(
+		["inbox"],
+		"Step 1 of 2",
+		true,
+	);
+	const door = mounted
+		.queryAll("button")
+		.find(({ textContent }) => textContent?.includes("Its properties"));
+	mounted.click(door as HTMLElement);
+	await pressInWizard(mounted, "Continue");
+	await mounted.waitFor(() => requests.to("/organize/preview").length > 0);
+	await pressInWizard(mounted, "Continue");
+	await mounted.waitFor(() => mounted.text().includes("Step 3 of 4"));
+	await pressInWizard(mounted, "Delete");
+	await pressInWizard(mounted, "Try again");
+	await mounted.waitFor(
+		() => router.state.location.search.wizard === undefined,
+		"the wizard to close",
+	);
+	assert.equal(requests.to("/messages/delete").length, 1);
+	assert.deepEqual(requests.to("/messages/move")[0]?.body, {
+		messageIds: ["m0"],
+		destinationMailboxId: "trash",
+	});
 });

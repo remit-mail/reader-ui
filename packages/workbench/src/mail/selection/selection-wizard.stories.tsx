@@ -290,7 +290,7 @@ export const RuleSavedMoveBrokeOffOnThePhone: Story = {
 				if (moves > 1) return;
 				return HttpResponse.json(
 					{ message: "The mail server is busy." },
-					{ status: 500 },
+					{ status: 409 },
 				);
 			}),
 			...mailHandlers(mailWorld(fullNav()), { remembersMoves: true }),

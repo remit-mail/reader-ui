@@ -637,7 +637,10 @@ function SelectionWizardSession({
 	}, []);
 
 	const runBulk = useCallback(
-		async (targets: readonly (string | BulkActionTarget)[]) => {
+		async (
+			targets: readonly (string | BulkActionTarget)[],
+			retriedIn?: string,
+		) => {
 			const action = bulkActionFor(verb, named.moveMailboxId, junkMailboxId);
 			if (!action) {
 				setBulkRun({
@@ -648,7 +651,11 @@ function SelectionWizardSession({
 				return;
 			}
 			setBulkRun({ matched: targets.length, sent: targets });
-			const started = await runAction(action, targets, claimEnding);
+			const started = await runAction(
+				action.kind === "delete" ? { ...action, retriedIn } : action,
+				targets,
+				claimEnding,
+			);
 			setBulkRun({
 				matched: targets.length,
 				sent: targets,
@@ -957,6 +964,7 @@ function SelectionWizardSession({
 				targets.map((target) =>
 					typeof target === "string" ? target : asRetry(target),
 				),
+				accountId,
 			);
 		// The direct run and the job each have their own way on. One that was refused
 		// names no ids, and is not sent again.
