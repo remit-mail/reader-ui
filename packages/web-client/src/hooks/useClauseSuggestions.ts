@@ -29,7 +29,11 @@ export const useClauseSuggestions = (
 	field: ClauseField | undefined,
 	value: string,
 	selectionSenders: readonly string[],
-): Suggestion[] => {
+): {
+	suggestions: Suggestion[];
+	/** The answer for what is typed is still on its way. */
+	pending: boolean;
+} => {
 	const query = value.trim();
 	const debouncedQuery = useDebouncedValue(
 		query,
@@ -38,14 +42,15 @@ export const useClauseSuggestions = (
 	const offersAddresses =
 		field !== undefined && fieldTakesAddressSuggestions(field);
 
-	const { data } = useQuery({
+	const { data, isLoading } = useQuery({
 		...addressOperationsSearchAddressesOptions({
 			query: { q: debouncedQuery, limit: CLAUSE_SUGGESTION_LIMIT },
 		}),
 		enabled: offersAddresses && debouncedQuery.length >= MIN_QUERY_LENGTH,
 	});
 
-	if (!offersAddresses || field === undefined) return [];
+	if (!offersAddresses || field === undefined)
+		return { suggestions: [], pending: false };
 	const addresses: KnownAddress[] = [
 		...selectionSenders.map((email) => ({ email, fromSelection: true })),
 		...(data?.items ?? []).map((address) => ({
@@ -53,5 +58,10 @@ export const useClauseSuggestions = (
 			...(address.displayName ? { displayName: address.displayName } : {}),
 		})),
 	];
-	return buildClauseSuggestions(field, query, addresses);
+	return {
+		suggestions: buildClauseSuggestions(field, query, addresses),
+		pending:
+			query.length >= MIN_QUERY_LENGTH &&
+			(query !== debouncedQuery || isLoading),
+	};
 };

@@ -33,20 +33,22 @@ export const AddressField = ({
 	const [query, setQuery] = useState("");
 	const debouncedQuery = useDebouncedValue(query, 200);
 
-	const { data } = useQuery({
+	const { data, isLoading } = useQuery({
 		...addressOperationsSearchAddressesOptions({
 			query: { q: debouncedQuery, limit: 8 },
 		}),
 		enabled: debouncedQuery.length >= 2,
 	});
 
+	// The last text's contacts go as soon as the text changes.
+	const items = query === debouncedQuery ? data?.items : undefined;
 	const suggestions = useMemo<AddressEntry[]>(
 		() =>
-			(data?.items ?? []).filter(offerableAsRecipient).map((item) => ({
+			(items ?? []).filter(offerableAsRecipient).map((item) => ({
 				email: item.normalizedEmail,
 				displayName: item.displayName,
 			})),
-		[data],
+		[items],
 	);
 
 	return (
@@ -56,6 +58,9 @@ export const AddressField = ({
 			onChange={onChange}
 			placeholder={placeholder}
 			suggestions={suggestions}
+			suggestionsPending={
+				query.length >= 2 && (query !== debouncedQuery || isLoading)
+			}
 			onQueryChange={setQuery}
 			onPendingChange={onPendingChange}
 			ref={ref}

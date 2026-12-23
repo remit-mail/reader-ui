@@ -45,6 +45,7 @@ export interface CalendarQuickCreateCardProps {
 	/** The lists a task can go into. */
 	taskLists: readonly CalendarDescriptor[];
 	guestSuggestions: readonly GuestSuggestion[];
+	guestSuggestionsPending?: boolean;
 	onGuestQuery: (query: string) => void;
 	onChange: (fields: QuickCreateFields) => void;
 	onSave: () => void;
@@ -86,6 +87,7 @@ export function CalendarQuickCreateCard({
 	calendars,
 	taskLists,
 	guestSuggestions,
+	guestSuggestionsPending,
 	onGuestQuery,
 	onChange,
 	onSave,
@@ -231,6 +233,7 @@ export function CalendarQuickCreateCard({
 						value={fields.guests}
 						onChange={(guests) => onChange({ ...fields, guests })}
 						suggestions={guestSuggestions}
+						pending={guestSuggestionsPending}
 						onQuery={onGuestQuery}
 						touch={touch}
 					/>

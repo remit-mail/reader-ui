@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo, useState } from "react";
+import { expect, userEvent, within } from "storybook/test";
 import { ClauseChip, ClauseEditor } from "./filter-clause-chip.js";
 import { FilterPreviewCount } from "./filter-preview-count.js";
 import {
@@ -258,6 +259,13 @@ export const SubjectClauseStaysFreeText: Story = {
 			}}
 		/>
 	),
+	play: async ({ canvasElement }) => {
+		const input = within(canvasElement).getByRole("combobox", {
+			name: "Clause value",
+		});
+		await userEvent.type(input, "s{ArrowDown}{Enter}");
+		await expect(input).not.toBeInTheDocument();
+	},
 };
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 60));
