@@ -10,7 +10,7 @@ import type {
 	RemitImapAccountSyncStatusResponse,
 	RemitImapSyncPhase,
 } from "@remit/api-http-client/types.gen.ts";
-import { hashKey } from "@tanstack/react-query";
+import { hashKey, onlineManager } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, createElement } from "react";
 import { MARK_READ_DELAY_MS } from "../hooks/useMarkAsRead";
@@ -51,13 +51,26 @@ globalThis.__REMIT_CONFIG__ = {
 };
 const { createAppRouter } = await import("../router");
 
+/** A request for the rows of the unified inbox or of a label. */
+const isList = ({ path, url }: { path: string; url: string }) =>
+	path === "/threads" &&
+	/muted=false|labelId=/.test(url) &&
+	!url.includes("results=false");
+
 const statusKey = (accountId: string) =>
 	syncOperationsGetSyncStatusOptions({ path: { accountId } }).queryKey;
+
+interface OpenMailOptions {
+	/** Whether this browser keeps mail for reading offline. */
+	offline?: boolean;
+	failing?: boolean;
+	openList?: Promise<void>;
+}
 
 const openMail = async (
 	t: TestContext,
 	entry = "/mail/label/label-3",
-	failing = false,
+	{ offline = false, ...answers }: OpenMailOptions = {},
 ) => {
 	mock.timers.enable({
 		apis: ["setTimeout", "setInterval", "Date"],
@@ -103,7 +116,7 @@ const openMail = async (
 		folders,
 		inboxUnread: 1,
 		/** Whether the sidebar's second page fails. */
-		failing,
+		failing: false,
 		failingCount: false,
 		/** Whether the server refuses to mark mail as read. */
 		refusingFlags: false,
@@ -113,6 +126,9 @@ const openMail = async (
 		requestedAt: undefined as number | undefined,
 		/** The accounts whose status answer is kept open, each until its promise ends. */
 		openStatus: new Map<string, Promise<void>>(),
+		/** Set to keep the list's answer open until the promise ends. */
+		openList: undefined as Promise<void> | undefined,
+		...answers,
 	};
 	const status = (accountId: string) => {
 		const own = server.folders.filter(
@@ -159,11 +175,15 @@ const openMail = async (
 			return { triggered: true, requestedAt: Date.now() };
 		if (server.failingCount && url.includes("results=false"))
 			return httpError(500);
-		if (path === "/threads" || path === "/threads/thread-1/messages")
-			return {
+		if (path === "/threads" || path === "/threads/thread-1/messages") {
+			const page = {
 				items: [message],
 				count: url.includes("muted=false") ? server.inboxUnread : 1,
 			};
+			return server.openList && isList({ path, url })
+				? server.openList.then(() => page)
+				: page;
+		}
 		if (path === "/messages/message-1")
 			return {
 				message: { messageId: "message-1", mailboxId: "inbox-1" },
@@ -178,7 +198,7 @@ const openMail = async (
 		return { items: [] };
 	});
 
-	const queryClient = createShellQueryClient(false);
+	const queryClient = createShellQueryClient(offline);
 	const router = createAppRouter(
 		queryClient,
 		noopTelemetry,
@@ -215,6 +235,7 @@ const openMail = async (
 			});
 			const open = queryClient.isFetching({
 				predicate: ({ state, queryHash }) =>
+					server.openList === undefined &&
 					state.fetchFailureCount === 0 &&
 					![...server.openStatus.keys()].some(
 						(accountId) => queryHash === hashKey(statusKey(accountId)),
@@ -466,7 +487,7 @@ test("new mail is counted while the sidebar could not load", async (t) => {
 	const { server, inboxCounts, row, round } = await openMail(
 		t,
 		"/mail/label/label-3",
-		true,
+		{ failing: true },
 	);
 	await round();
 	const before = inboxCounts();
@@ -642,11 +663,7 @@ const openAnswer = async (t: TestContext) => {
 		round,
 	} = mail;
 	await advance(MARK_READ_DELAY_MS);
-	const lists = () =>
-		http.to("/threads").filter(({ url }) => {
-			const query = new URL(url).searchParams;
-			return query.get("muted") === "false" && query.get("results") !== "false";
-		}).length;
+	const lists = () => http.calls.filter(isList).length;
 	const asked = () => ({
 		lists: lists(),
 		threads: http.to("/threads/thread-1/messages").length,
@@ -802,3 +819,88 @@ test("a Refresh asks for the new mail at once, with an answer still open", async
 		"what the next answer reports",
 	);
 });
+
+/** The rows, the sidebar and the unread count asked for since the last call. */
+const askedSince = ({
+	http,
+	loads,
+	inboxCounts,
+}: Awaited<ReturnType<typeof openMail>>) => {
+	const asked = () => [
+		http.calls.filter(isList).length,
+		loads(),
+		inboxCounts(),
+	];
+	let before = [0, 0, 0];
+	return () => {
+		const now = asked();
+		const [lists, sidebars, counts] = now.map((n, i) => n - before[i]);
+		before = now;
+		return { lists, sidebars, counts };
+	};
+};
+const ONLY_THE_LIST = { lists: 1, sidebars: 0, counts: 0 };
+const ONLY_THE_REST = { lists: 0, sidebars: 1, counts: 1 };
+
+for (const entry of ["/mail/inbox", "/mail/label/label-3"]) {
+	for (const outcome of ["answers", "fails", "answers offline"]) {
+		test(`${entry} asks for its rows first, and for the sidebar and the count when the list ${outcome}`, async (t) => {
+			const offline = outcome === "answers offline";
+			t.after(() => onlineManager.setOnline(true));
+			const list = Promise.withResolvers<void>();
+			const mail = await openMail(t, entry, {
+				offline,
+				openList: list.promise,
+			});
+			const asked = askedSince(mail);
+			assert.deepEqual(asked(), ONLY_THE_LIST, "the list is open");
+			// Mail this browser keeps is answered without a connection.
+			act(() => onlineManager.setOnline(!offline));
+
+			mail.server.openList = undefined;
+			await act(async () => {
+				if (outcome === "fails") list.reject(new Error("refused"));
+				else list.resolve();
+			});
+			await mail.settle();
+			assert.deepEqual(asked(), ONLY_THE_REST, `the list ${outcome}`);
+			assert.equal(mail.row("work-1"), "Work5");
+			assert.equal(mail.row("inbox"), "Unified inbox1");
+		});
+	}
+
+	test(`${entry} asks for its rows first after new mail, and after a lost connection`, async (t) => {
+		t.after(() => onlineManager.setOnline(true));
+		const mail = await openMail(t, entry, { offline: true });
+		await mail.round();
+		const asked = askedSince(mail);
+		asked();
+		/** Keeps the list open through `change`, then lets it answer. */
+		const holding = async (change: () => Promise<void>) => {
+			const list = Promise.withResolvers<void>();
+			mail.server.openList = list.promise;
+			await change();
+			assert.deepEqual(asked(), ONLY_THE_LIST, "the list is open");
+			mail.server.openList = undefined;
+			await act(async () => list.resolve());
+			await mail.settle();
+			assert.deepEqual(asked(), ONLY_THE_REST, "the list answered");
+		};
+
+		await holding(async () => {
+			mail.server.folders = mail.server.folders.map((folder) =>
+				folder.mailboxId === "inbox-1"
+					? { ...folder, highWaterMarkUid: 1, messageCount: 1 }
+					: folder,
+			);
+			await mail.round();
+		});
+		await mail.round();
+		await mail.round();
+		await holding(async () => {
+			act(() => onlineManager.setOnline(false));
+			act(() => onlineManager.setOnline(true));
+			await mail.settle();
+		});
+	});
+}
