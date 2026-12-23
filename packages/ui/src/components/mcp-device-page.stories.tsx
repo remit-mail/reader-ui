@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 import { McpDevicePage } from "./mcp-device-page.js";
-import { mcpErrorFixture } from "./mcp-fixtures.js";
+import { mcpErrorFixture, mcpPermissionsFixture } from "./mcp-fixtures.js";
 
 const meta: Meta<typeof McpDevicePage> = {
 	title: "Playground/Shipped/MCP/McpDevicePage",
@@ -44,6 +44,22 @@ export const Confirm: Story = {
 		await expect(canvas.getByText("ABCD-EFGH")).toBeVisible();
 		await expect(canvas.getByRole("button", { name: "Approve" })).toBeVisible();
 		await expect(canvas.getByRole("button", { name: "Deny" })).toBeVisible();
+	},
+};
+
+export const ConfirmNamedDevice: Story = {
+	args: {
+		state: {
+			kind: "confirm",
+			userCode: "ABCD-EFGH",
+			clientName: "remit on studio-laptop",
+			permissions: mcpPermissionsFixture,
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(canvas.getByText("remit on studio-laptop")).toBeVisible();
+		await expect(canvas.getByText("Read your mail")).toBeVisible();
 	},
 };
 
