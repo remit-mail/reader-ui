@@ -66,22 +66,45 @@ export const NO_QUOTABLE_BODY_FORWARD_MESSAGE =
 export const NO_QUOTABLE_BODY_REPLY_MESSAGE =
 	"This message is attachments only, so there's nothing to quote and your reply goes out without the original.";
 
-export const composeQuoteMissingMessage = (mode: ComposeQuoteMode): string =>
-	mode === "forward"
-		? NO_QUOTABLE_BODY_FORWARD_MESSAGE
-		: NO_QUOTABLE_BODY_REPLY_MESSAGE;
+/** Why a source that did load cannot be quoted. */
+export type ComposeQuoteMissingReason = "attachments-only" | "too-large";
 
-/** Shown above the compose form when the source has no body to quote. */
+const QUOTE_MISSING_MESSAGES: Record<
+	ComposeQuoteMissingReason,
+	Record<ComposeQuoteMode, string>
+> = {
+	"attachments-only": {
+		reply: NO_QUOTABLE_BODY_REPLY_MESSAGE,
+		forward: NO_QUOTABLE_BODY_FORWARD_MESSAGE,
+	},
+	"too-large": {
+		reply:
+			"This message is too large to quote, so your reply goes out without the original.",
+		forward:
+			"This message is too large to forward — a forward would arrive with nothing of the original in it.",
+	},
+};
+
+export const composeQuoteMissingMessage = (
+	mode: ComposeQuoteMode,
+	reason: ComposeQuoteMissingReason,
+): string => QUOTE_MISSING_MESSAGES[reason][mode];
+
+/** Shown above the compose form when the source cannot be quoted. */
 export const ComposeQuoteMissingAlert = ({
 	mode,
+	reason,
 }: {
 	mode: ComposeQuoteMode;
+	reason: ComposeQuoteMissingReason;
 }) => (
 	<Alert
 		data-testid="compose-quote-missing"
 		className="mx-2 my-2 w-auto *:[svg]:text-warning"
 	>
 		<TriangleAlert aria-hidden="true" />
-		<AlertDescription>{composeQuoteMissingMessage(mode)}</AlertDescription>
+		<AlertDescription>
+			{composeQuoteMissingMessage(mode, reason)}
+		</AlertDescription>
 	</Alert>
 );
