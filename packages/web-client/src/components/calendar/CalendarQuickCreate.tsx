@@ -12,6 +12,7 @@ import {
 import {
 	type Dispatch,
 	type PointerEvent,
+	type RefObject,
 	useEffect,
 	useId,
 	useRef,
@@ -64,6 +65,7 @@ export interface CalendarQuickCreateProps {
 	/** Carries the label of the field that had focus, so the sidebar can keep it. */
 	onMoreOptions: (focusedLabel: string) => void;
 	onSaved: (calendarObjectId: string) => void;
+	titleRef: RefObject<HTMLInputElement | null>;
 	/** On a phone the card sits in a sheet along the bottom. */
 	touch?: boolean;
 }
@@ -77,10 +79,10 @@ export function CalendarQuickCreate({
 	dispatch,
 	onMoreOptions,
 	onSaved,
+	titleRef,
 	touch = false,
 }: CalendarQuickCreateProps) {
 	const headingId = useId();
-	const titleRef = useRef<HTMLInputElement>(null);
 	const failureRef = useRef<HTMLDivElement>(null);
 	const [problem, setProblem] = useState("");
 	const {
@@ -137,7 +139,7 @@ export function CalendarQuickCreate({
 
 	useEffect(() => {
 		titleRef.current?.focus();
-	}, []);
+	}, [titleRef]);
 
 	useEffect(() => {
 		if (draft.calendarId !== "" || fallbackCalendar === "") return;
@@ -154,7 +156,7 @@ export function CalendarQuickCreate({
 	const lastFocused = useRef<HTMLElement | null>(null);
 	const sheetRef = useRef<HTMLDivElement>(null);
 	useBackCloses(touch, () => {
-		dispatch({ type: "outside" });
+		dispatch({ type: "cancel" });
 		return true;
 	});
 	const rangeKey = `${draft.range.date}T${draft.range.startTime}/${draft.range.endDate}T${draft.range.endTime}`;
@@ -264,7 +266,7 @@ export function CalendarQuickCreate({
 	const card = (dragHandle?: {
 		onPointerDown: (event: PointerEvent<HTMLElement>) => void;
 	}) => (
-		<div ref={cardRef}>
+		<div ref={cardRef} onInput={() => dispatch({ type: "typed" })}>
 			<CalendarQuickCreateCard
 				headingId={headingId}
 				mode={mode}
@@ -282,7 +284,7 @@ export function CalendarQuickCreate({
 				onMoreOptions={() =>
 					onMoreOptions(lastFocused.current?.getAttribute("aria-label") ?? "")
 				}
-				onClose={() => dispatch({ type: "outside" })}
+				onClose={() => dispatch({ type: "cancel" })}
 				saving={session.status === "saving"}
 				problem={problem}
 				failure={
@@ -308,7 +310,7 @@ export function CalendarQuickCreate({
 		return createPortal(
 			<CalendarSheet
 				labelledBy={headingId}
-				onDismiss={() => dispatch({ type: "outside" })}
+				onDismiss={() => dispatch({ type: "cancel" })}
 				sheetRef={sheetRef}
 			>
 				{card()}

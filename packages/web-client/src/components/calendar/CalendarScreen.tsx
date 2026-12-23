@@ -27,6 +27,7 @@ import {
 	useCallback,
 	useEffect,
 	useMemo,
+	useRef,
 	useState,
 } from "react";
 import {
@@ -55,6 +56,7 @@ import {
 	useCalendarAddress,
 	useCalendarNavigation,
 	useEditingEvent,
+	useHoldDraft,
 	useIsWritingEvent,
 	useOpenCalendarEvent,
 	useOpenCalendarTask,
@@ -66,6 +68,7 @@ import { CalendarLoadFailed } from "./CalendarLoadFailed";
 import { CalendarNavPane } from "./CalendarNavPane";
 import { CalendarQuickCreate } from "./CalendarQuickCreate";
 import { CalendarSessionContext } from "./CalendarSession";
+import { DiscardDraftPrompt } from "./DiscardDraftPrompt";
 import { useEventMoves } from "./EventMoves";
 import { PendingSuggestions } from "./PendingSuggestions";
 
@@ -201,6 +204,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 	const navOpen = useOpenPanel() === "nav" && !isDesktop;
 	const setOpenPanel = useSetOpenPanel();
 	const closeNav = () => setOpenPanel(undefined);
+	const keepsTyped = !isPhone && !isDesktop;
 	const {
 		session,
 		dispatch,
@@ -218,9 +222,17 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			nav: navOpen,
 		},
 		isPhone,
+		keepsTyped,
 		closeToView,
 		closeNav,
 	});
+	const titleRef = useRef<HTMLInputElement>(null);
+	const focusTitle = useCallback(() => titleRef.current?.focus(), []);
+	const holdsDraft = keepsTyped && session.mode === "quick" && session.typed;
+	const held = useHoldDraft(holdsDraft, focusTitle);
+	useEffect(() => {
+		if (session.mode === "idle") held.proceed?.();
+	}, [session.mode, held]);
 	useHoldUpdates(isWriting || session.mode !== "idle");
 	const moreOptions = useCallback(
 		(focusedLabel: string) => {
@@ -270,6 +282,10 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			)
 		: "";
 	const newEvent = useCallback(() => {
+		if (holdsDraft) {
+			focusTitle();
+			return;
+		}
 		const now = new Date();
 		const today = isoDate(now);
 		const days = shown === "week" ? datesFrom(weekStart(date), 7) : [date];
@@ -284,7 +300,16 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 			type: "new-event",
 			range: clickRange(day, now.getHours() * 60),
 		});
-	}, [shown, date, openedEvent, closeToView, setOrigin, dispatch]);
+	}, [
+		holdsDraft,
+		focusTitle,
+		shown,
+		date,
+		openedEvent,
+		closeToView,
+		setOrigin,
+		dispatch,
+	]);
 	usePageAction(
 		useMemo(
 			() => ({ label: "New event", icon: Plus, onClick: newEvent }),
@@ -442,6 +467,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 							dispatch={dispatch}
 							onMoreOptions={moreOptions}
 							onSaved={focusSaved}
+							titleRef={titleRef}
 							touch={isPhone}
 						/>
 					)}
@@ -460,6 +486,11 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				</div>
 			</CalendarView>
 			{moves.prompt}
+			<DiscardDraftPrompt
+				isOpen={held.status === "blocked"}
+				onDiscard={() => dispatch({ type: "cancel" })}
+				onKeep={() => held.reset?.()}
+			/>
 			<SidePanel
 				open={navOpen}
 				onClose={closeNav}

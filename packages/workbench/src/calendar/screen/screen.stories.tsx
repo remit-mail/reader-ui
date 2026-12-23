@@ -228,6 +228,49 @@ export const NewEvent: Story = {
 	},
 };
 
+/** What was typed outlives every press beside the card. Only Mail asks first. */
+export const TabletTypedEvent: Story = {
+	name: "Tablet typed event",
+	globals: { viewport: { value: "tablet", isRotated: false } },
+	beforeEach: clockAt("2026-06-24T09:00:00+02:00"),
+	play: async () => {
+		const card = await openNewEvent();
+		const title = within(card).getByRole("textbox", { name: "Title" });
+		await userEvent.type(title, "Night train");
+		const press = (name: string) =>
+			userEvent.click(page().getByRole("button", { name }));
+
+		for (const name of ["New event", "Calendar"]) {
+			await press(name);
+			await expect(title).toHaveFocus();
+			await expect(page().getByText("Week 24")).toBeVisible();
+		}
+		await press("Next week");
+		await expect(await page().findByText("Week 25")).toBeVisible();
+		await press("Today");
+		await expect(await page().findByText("Week 26")).toBeVisible();
+
+		await press("Mail");
+		await userEvent.click(
+			await page().findByRole("button", { name: "Keep editing" }),
+		);
+		await waitFor(() =>
+			expect(
+				page().queryByRole("dialog", { name: "Discard draft?" }),
+			).toBeNull(),
+		);
+		await expect(title).toHaveValue("Night train");
+
+		await press("Mail");
+		await userEvent.click(
+			await page().findByRole("button", { name: "Discard" }),
+		);
+		await waitFor(() =>
+			expect(page().queryByRole("toolbar", { name: "Calendar" })).toBeNull(),
+		);
+	},
+};
+
 /** The sheet lies over the tab bar, which would otherwise cover its Save. */
 export const PhoneNewEvent: Story = {
 	name: "Phone new event",

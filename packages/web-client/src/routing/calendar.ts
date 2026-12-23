@@ -356,6 +356,33 @@ export function useChangeSuggestionOnCalendar(): (
 }
 
 /**
+ * Holds a navigation that would close the New event card on what someone typed:
+ * out of the calendar, or into the form of another event. Another day or view
+ * keeps the card, so it passes. `/calendar` names the screen that is already
+ * open: it goes nowhere, and `onStay` answers it.
+ */
+export function useHoldDraft(active: boolean, onStay: () => void) {
+	useBlocker({
+		shouldBlockFn: ({ next }) => {
+			if (next.routeId !== "/calendar/") return false;
+			onStay();
+			return true;
+		},
+		enableBeforeUnload: false,
+		disabled: !active,
+	});
+	return useBlocker({
+		shouldBlockFn: ({ next }) =>
+			!next.routeId.startsWith(VIEW_ROUTE) ||
+			next.routeId.endsWith("/edit") ||
+			next.routeId === SUGGESTION_ROUTE,
+		enableBeforeUnload: false,
+		disabled: !active,
+		withResolver: true,
+	});
+}
+
+/**
  * Back answered by a layer that holds no address of its own: the phone's
  * quick-create sheet, or an editor that asks before a touched draft goes.
  * Only Back is caught, and only while `onBack` says it answered it; a
