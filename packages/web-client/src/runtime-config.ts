@@ -52,6 +52,8 @@ export interface RemitRuntimeConfig {
 	tlsMode: TlsMode;
 	issuesUrl: string;
 	updateMode: UpdateMode;
+	/** The most a quote may take on this host, its text and HTML together as JSON. */
+	quoteMaxBytes?: number;
 }
 
 export interface RawRuntimeConfig {
@@ -68,6 +70,7 @@ export interface RawRuntimeConfig {
 	tlsMode?: string;
 	issuesUrl?: string;
 	updateMode?: string;
+	quoteMaxBytes?: number;
 }
 
 declare global {
@@ -107,6 +110,7 @@ export const getRuntimeConfig = (): RemitRuntimeConfig => {
 		tlsMode: oneOf(TLS_MODES, raw.tlsMode, "off"),
 		issuesUrl: raw.issuesUrl ?? DEFAULT_ISSUES_URL,
 		updateMode: oneOf(UPDATE_MODES, raw.updateMode, "self"),
+		quoteMaxBytes: raw.quoteMaxBytes,
 	};
 };
 

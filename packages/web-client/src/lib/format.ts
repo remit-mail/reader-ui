@@ -7,7 +7,7 @@ import {
  * Get the user's preferred locale from browser settings.
  * Falls back to 'en-US' if unavailable.
  */
-const getLocale = (): string => {
+export const getLocale = (): string => {
 	if (typeof navigator !== "undefined") {
 		return navigator.language || navigator.languages?.[0] || "en-US";
 	}

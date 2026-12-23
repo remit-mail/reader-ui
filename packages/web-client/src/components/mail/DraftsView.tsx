@@ -77,8 +77,7 @@ interface RemitDraftRowProps {
 	row: ThreadRowData;
 	isSelected: boolean;
 	onOpen: (outboxMessageId: string) => void;
-	/** Absent where no pointer hovers, because the button shows only on hover. */
-	onDelete?: (outboxMessageId: string) => void;
+	onDelete: (outboxMessageId: string) => void;
 	isDeleting: boolean;
 	isPhone: boolean;
 }
@@ -103,22 +102,22 @@ const RemitDraftRow = ({
 	>
 		<FileText className="size-7 shrink-0 text-muted-foreground mt-0.5" />
 		<ComfortableRowTextContent thread={row} />
-		{onDelete && (
-			<div className="flex items-center gap-1 shrink-0">
-				<button
-					type="button"
-					onClick={(e) => {
-						e.stopPropagation();
-						onDelete(row.id);
-					}}
-					disabled={isDeleting}
-					className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
-					title="Delete draft"
-				>
-					<Trash className="size-3.5" />
-				</button>
-			</div>
-		)}
+		{/* It shows on hover, so a finger would hit it unseen. Some Samsung phones
+		    claim to hover, so the pointer has to be fine as well. */}
+		<div className="hidden items-center gap-1 shrink-0 [@media(hover:hover)_and_(pointer:fine)]:flex">
+			<button
+				type="button"
+				onClick={(e) => {
+					e.stopPropagation();
+					onDelete(row.id);
+				}}
+				disabled={isDeleting}
+				className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-muted transition-colors opacity-0 group-hover:opacity-100 focus:opacity-100"
+				title="Delete draft"
+			>
+				<Trash className="size-3.5" />
+			</button>
+		</div>
 	</button>
 );
 
@@ -281,9 +280,7 @@ export function DraftsView({
 												row={thread}
 												isSelected={thread.id === openDraftId}
 												onOpen={editDraft}
-												onDelete={
-													isDesktop ? handleRemitDraftDelete : undefined
-												}
+												onDelete={handleRemitDraftDelete}
 												isDeleting={deleteMutation.isPending}
 												isPhone={isPhone}
 											/>

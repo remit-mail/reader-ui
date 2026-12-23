@@ -66,11 +66,22 @@ const buildStorybook = (): Promise<void> =>
 	});
 
 /**
+ * The script with the rules for a quote, which the composer asks for when there
+ * is something to quote. A test holds its request or refuses it.
+ */
+const quoteScript = /\/assets\/quoted-message-[^/]+\.js$/;
+let answerQuoteScript = async (): Promise<boolean> => true;
+
+/**
  * Pages, near enough: the build under a prefix, and nothing outside it.
  */
 const servePrefixed = (): Promise<Server> => {
-	const server = createServer((request, response) => {
+	const server = createServer(async (request, response) => {
 		const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
+		if (quoteScript.test(path) && !(await answerQuoteScript())) {
+			response.writeHead(503).end("not now");
+			return;
+		}
 		if (path !== prefix && !path.startsWith(`${prefix}/`)) {
 			response.writeHead(404).end("outside the deploy prefix");
 			return;
@@ -297,6 +308,90 @@ describe("the Storybook build published under a path prefix", () => {
 
 			await context.close();
 		}
+	});
+
+	describe("a reply or a forward whose quote script is late or missing", () => {
+		const written = "Please read this one first.";
+
+		const openCompose = async (story: "reply" | "forward") => {
+			const context = await browser.newContext();
+			const page = await context.newPage();
+			const saved: { textBody?: string; htmlBody?: string }[] = [];
+			const dispatched: string[] = [];
+			page.on("request", (request) => {
+				const path = new URL(request.url()).pathname;
+				if (request.method() === "GET" || !path.includes("/api/outbox")) return;
+				if (path.endsWith("/send")) dispatched.push(path);
+				else saved.push(request.postDataJSON());
+			});
+			await page.goto(
+				`${origin}${prefix}/iframe.html?id=mail-compose--${story}&viewMode=story`,
+			);
+			return { page, saved, dispatched };
+		};
+		const quote = (page: Page) =>
+			page.getByRole("button", { name: "Ada Fennimore wrote:" });
+		const pressSend = (page: Page) =>
+			page.getByRole("button", { name: "Send", exact: true }).click();
+		const sending = (page: Page) =>
+			page.waitForRequest((request) => request.url().endsWith("/send"));
+		const times = (text: string | undefined, part: string) =>
+			(text ?? "").split(part).length - 1;
+
+		it("holds Send until the script is there", async () => {
+			let release = () => {};
+			const gate = new Promise<boolean>((settle) => {
+				release = () => settle(true);
+			});
+			answerQuoteScript = () => gate;
+			const { page, saved, dispatched } = await openCompose("reply");
+
+			await page
+				.getByRole("button", { name: "Remove ada@acme.example" })
+				.waitFor();
+			await page.getByTestId("compose-body").waitFor();
+			await pressSend(page);
+			await page
+				.getByText("Loading the message you're quoting.")
+				.first()
+				.waitFor();
+			assert.deepEqual(dispatched, []);
+			assert.equal(await quote(page).count(), 0);
+
+			release();
+			await quote(page).waitFor();
+			const leaves = sending(page);
+			await pressSend(page);
+			await leaves;
+			assert.match(saved.at(-1)?.textBody ?? "", /wrote:\n> /);
+			await page.context().close();
+		});
+
+		it("says how to get the quote when the script fails, and keeps what was written", async () => {
+			answerQuoteScript = async () => false;
+			const { page, saved } = await openCompose("forward");
+
+			const missing = page.getByTestId("compose-quote-failed");
+			await missing
+				.getByText("reload the page and start a new forward")
+				.waitFor();
+			assert.equal(await missing.getByRole("button").count(), 0);
+
+			await page.getByTestId("compose-body").click();
+			await page.keyboard.type(written);
+			const leaves = sending(page);
+			await page.getByLabel("To:").fill("grace@acme.example");
+			await pressSend(page);
+			await leaves;
+			assert.equal(times(saved.at(-1)?.textBody, written), 1);
+
+			// The script can be had again, by a new page and a new forward.
+			answerQuoteScript = async () => true;
+			await page.reload();
+			await quote(page).waitFor();
+			assert.equal(await missing.count(), 0);
+			await page.context().close();
+		});
 	});
 
 	it("picks by touch in phone compose, and Escape closes the list first", async () => {
@@ -980,6 +1075,88 @@ describe("the Storybook build published under a path prefix", () => {
 		assert.deepEqual(asked, []);
 		await close();
 	});
+
+	const openDrafts = async (device: BrowserContextOptions, from = browser) => {
+		const context = await from.newContext(device);
+		const page = await context.newPage();
+		const deleted: string[] = [];
+		page.on("request", (request) => {
+			if (request.method() === "DELETE") deleted.push(request.url());
+		});
+		await page.goto(
+			`${origin}${prefix}/iframe.html?id=mail-drafts--segmented&viewMode=story`,
+		);
+		const row = page.getByRole("button", { name: /Q3 planning/ });
+		await row.waitFor();
+		return { page, row, deleted, close: () => context.close() };
+	};
+
+	for (const viewport of [
+		{ width: 1194, height: 834 },
+		{ width: 834, height: 1112 },
+	])
+		it(`opens a draft by a tap at the end of its row, at ${viewport.width}px`, async () => {
+			const { page, row, deleted, close } = await openDrafts({
+				...phone,
+				viewport,
+			});
+			const box = await row.boundingBox();
+			assert.ok(box, "Drafts lost its row");
+			await page.touchscreen.tap(
+				box.x + box.width - 25,
+				box.y + box.height / 2,
+			);
+			await page.getByPlaceholder("Subject").waitFor();
+			assert.deepEqual(deleted, []);
+			await close();
+		});
+
+	it("opens a draft by that tap on a touch screen that claims to hover", async (t) => {
+		// Samsung phones do, before Chromium 149. `hasTouch` would undo the claim.
+		const samsung = await chromium.launch({
+			args: [
+				"--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=2,availablePointerTypes=2",
+			],
+		});
+		t.after(() => samsung.close());
+		const { page, row, deleted } = await openDrafts(
+			{ viewport: phone.viewport },
+			samsung,
+		);
+		assert.ok(
+			await page.evaluate(
+				() => matchMedia("(hover: hover) and (pointer: coarse)").matches,
+			),
+		);
+		const box = await row.boundingBox();
+		assert.ok(box, "Drafts lost its row");
+		await drag(
+			page,
+			{ x: box.x + box.width - 25, y: box.y + box.height / 2 },
+			0,
+			{ moves: 0 },
+		);
+		await page.getByPlaceholder("Subject").waitFor();
+		assert.deepEqual(deleted, []);
+	});
+
+	for (const width of [800, 1440])
+		it(`shows a draft's delete button under a mouse, at ${width}px`, async () => {
+			const { page, row, deleted, close } = await openDrafts({
+				viewport: { width, height: 900 },
+			});
+			const button = row.getByTitle("Delete draft");
+			const opacity = () =>
+				button.evaluate((element) => getComputedStyle(element).opacity);
+			await page.mouse.move(0, 0);
+			assert.equal(await opacity(), "0");
+			await row.hover();
+			assert.equal(await opacity(), "1");
+			await button.click();
+			await row.waitFor({ state: "detached" });
+			assert.equal(deleted.length, 1);
+			await close();
+		});
 
 	for (const size of [
 		{ width: 390, height: 844 },

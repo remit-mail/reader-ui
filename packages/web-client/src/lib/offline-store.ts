@@ -49,7 +49,16 @@ export const closeOfflineConnections = (): void => {
 /** Only a write creates the database; a read of a browser without one finds nothing. */
 export function database(create: true): Promise<IDBDatabase>;
 export function database(create: false): Promise<IDBDatabase | undefined>;
-export function database(create: boolean): Promise<IDBDatabase | undefined> {
+export async function database(
+	create: boolean,
+): Promise<IDBDatabase | undefined> {
+	// Opening a missing database starts to create it. Chrome can keep a page for
+	// the Back button halfway through that, and every other tab then waits for it.
+	if (
+		!create &&
+		!(await indexedDB.databases()).some(({ name }) => name === OFFLINE_DATABASE)
+	)
+		return undefined;
 	return new Promise((resolve, reject) => {
 		sessionSignal.throwIfAborted();
 		let absent = false;
