@@ -278,7 +278,8 @@ describe("ConfigImportWizard — retrying an import that stopped part-way", () =
 
 			answer();
 			await dom.waitFor(() => openControls(dom).includes("Exit"));
-			assert.match(dom.text(), /could not be sent/);
+			assert.match(dom.text(), /Some or all of the file may have been written/);
+			assert.doesNotMatch(dom.text(), /nothing was written/);
 			assert.equal(checkButton(dom).disabled, false);
 			dom.click(dom.byText("button", "Exit"));
 			assert.deepEqual(done, ["imported"]);

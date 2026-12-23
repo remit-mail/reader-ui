@@ -715,8 +715,8 @@ export function StepPartialImport({
 			<div className="space-y-4">
 				<FailureAlert title={message} />
 				<p className="text-dense text-muted-foreground">
-					Retrying is safe: an import folds into what is already here rather
-					than replacing it, so what landed is recognised and left alone.
+					Retrying merges the whole file again. It writes the file's values over
+					what landed, and keeps the passwords stored here.
 				</p>
 				<div className="divide-y divide-border">
 					{results.map((result) => (

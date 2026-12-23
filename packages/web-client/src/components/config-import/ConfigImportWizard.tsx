@@ -331,13 +331,24 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 						setStep("folders");
 					},
 					onError: (cause: unknown) => {
-						setReadFailureCopy({
-							title: "The import could not be sent",
-							explanation:
-								"The request to this instance failed before it produced a report, so nothing was written.",
-							fix: "Check your connection and try again.",
-							raw: errorText(cause, "POST /config/import failed"),
-						});
+						const raw = errorText(cause, "POST /config/import failed");
+						setReadFailureCopy(
+							mode === "validate"
+								? {
+										title: "The file could not be checked",
+										explanation:
+											"The request to this instance failed before it produced a report, so nothing was written.",
+										fix: "Check your connection and try again.",
+										raw,
+									}
+								: {
+										title: "The import ended without a report",
+										explanation:
+											"Some or all of the file may have been written. This page can't tell.",
+										fix: "Check your connection, then import the same file again.",
+										raw,
+									},
+						);
 						setStep("file");
 					},
 				},
