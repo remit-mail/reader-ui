@@ -85,7 +85,6 @@ import {
 	filterReach,
 	hasInboxFilter,
 	type InboxFilterCriteria,
-	type InboxFilterParams,
 	inboxFilterParams,
 	sameInboxFilter,
 } from "../../lib/inbox-filters";
@@ -335,15 +334,6 @@ function MailboxPaneProvider({
 		// so switching paths without it multiplies the page size by ten.
 		limit: THREADS_PAGE_SIZE,
 	};
-	// What the request actually narrows by, whoever set it. `placeholderData`
-	// keeps the previous rows only under the same predicate, and a token
-	// narrowing the list is as much that predicate as a chip is.
-	const activeFilterParams: InboxFilterParams = {
-		category: searchThreadsQuery.category,
-		unread: searchThreadsQuery.unread,
-		starred: searchThreadsQuery.starred,
-		attachments: searchThreadsQuery.attachments,
-	};
 
 	const queryKey = hasServerFilter
 		? threadOperationsSearchThreadsQueryKey({
@@ -391,9 +381,10 @@ function MailboxPaneProvider({
 		// Previous rows while the next page is in flight, but only under the
 		// filter that fetched them — a chip change restarts the list on the
 		// skeleton rather than showing the old predicate's mail under the new
-		// chip for one round trip.
+		// chip for one round trip, and so does the first query. A token narrowing
+		// the list counts as much as a chip, so this reads the request itself.
 		placeholderData: (previousData, previousQuery) =>
-			sameInboxFilter(previousQuery?.queryKey, activeFilterParams)
+			sameInboxFilter(previousQuery?.queryKey, searchThreadsQuery)
 				? previousData
 				: undefined,
 	});

@@ -1,9 +1,6 @@
-import { SettingsShell } from "@remit/ui";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
 import { ClassificationPanel } from "../../components/settings/classification/ClassificationPanel";
-import { useOpenSettingsSection } from "../../routing/sections";
-import { useSettingsNavItems } from "../settings";
+import { SettingsPage } from "../../components/settings/SettingsPage";
 
 export const Route = createFileRoute("/settings/classification")({
 	component: ClassificationSettings,
@@ -25,24 +22,14 @@ const classificationHelp = (
 );
 
 function ClassificationSettings() {
-	const navigate = useNavigate();
-	const navItems = useSettingsNavItems();
-	const openSettingsSection = useOpenSettingsSection();
-	const [helpOpen, setHelpOpen] = useState(true);
-
 	return (
-		<SettingsShell
-			items={navItems}
+		<SettingsPage
 			activeId="classification"
 			title="Mail classification"
 			description="Label new mail with a model. Mail already in your folders keeps its labels."
 			help={classificationHelp}
-			helpOpen={helpOpen}
-			onToggleHelp={() => setHelpOpen((open) => !open)}
-			onSelect={openSettingsSection}
-			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			<ClassificationPanel />
-		</SettingsShell>
+		</SettingsPage>
 	);
 }

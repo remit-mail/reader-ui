@@ -1,5 +1,6 @@
 import {
 	Calendar,
+	CalendarDayButton,
 	CalendarList,
 	CalendarSidePane,
 	calendarLocale,
@@ -7,13 +8,30 @@ import {
 	useSidebarCollapsed,
 	weekStart,
 } from "@remit/ui";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { selectCalendarIds, useCalendars } from "../../hooks/calendar";
 import { isoDate } from "../../lib/calendar-route";
 import { useCalendarAddress, useCalendarNavigation } from "../../routing";
 import { CalendarLoadFailed } from "./CalendarLoadFailed";
 
 const instant = (date: string): Date => new Date(`${date}T00:00:00`);
+
+/** Today is filled, and the days on screen are shaded alike. */
+const DayButton = ({
+	modifiers,
+	...props
+}: ComponentProps<typeof CalendarDayButton>) => (
+	<CalendarDayButton
+		{...props}
+		modifiers={{
+			...modifiers,
+			selected: modifiers.today,
+			range_start: false,
+			range_end: false,
+			range_middle: modifiers.selected && !modifiers.today,
+		}}
+	/>
+);
 
 /** The mini month and My calendars, bound to the address. */
 export function CalendarNavPane() {
@@ -23,7 +41,7 @@ export function CalendarNavPane() {
 	const { calendars, error, retry } = useCalendars();
 	const [shown, setShown] = useState({ for: date, month: date });
 	const month = shown.for === date ? shown.month : date;
-	const week = datesFrom(weekStart(date), 7);
+	const days = view === "week" ? datesFrom(weekStart(date), 7) : [date];
 	const picker = {
 		className: "w-full bg-transparent p-0",
 		classNames: {
@@ -32,6 +50,7 @@ export function CalendarNavPane() {
 			week_number:
 				"flex items-center text-[0.8rem] text-muted-foreground select-none",
 		},
+		components: { DayButton },
 		locale: calendarLocale,
 		ISOWeek: true,
 		showWeekNumber: true,
@@ -59,15 +78,14 @@ export function CalendarNavPane() {
 	return (
 		<CalendarSidePane
 			month={
-				view === "week" ? (
-					<Calendar
-						{...picker}
-						mode="range"
-						selected={{ from: instant(week[0]), to: instant(week[6]) }}
-					/>
-				) : (
-					<Calendar {...picker} mode="single" selected={instant(date)} />
-				)
+				<Calendar
+					{...picker}
+					mode="range"
+					selected={{
+						from: instant(days[0]),
+						to: instant(days[days.length - 1]),
+					}}
+				/>
 			}
 			calendars={
 				error !== null && calendars.length === 0 ? (

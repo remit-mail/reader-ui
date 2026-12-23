@@ -31,6 +31,7 @@ import {
   EVENT_CALENDAR_SLOT_DRAFT,
   EventCalendarEvent,
 } from "#components/reui/event-calendar/event-calendar-event"
+import { formatDay } from "#components/reui/event-calendar/event-calendar-i18n"
 import {
   getDayKey,
   getRangeKey,
@@ -1186,7 +1187,7 @@ function EventCalendarMoreIndicator({
         aria-labelledby={viewConfig.renderMoreContent ? undefined : headerId}
         aria-label={
           viewConfig.renderMoreContent
-            ? format(
+            ? formatDay(
                 toZoned(day, settings.timeZone),
                 settings.i18n.formats.moreDayHeader,
                 { locale: settings.locale }
@@ -1243,7 +1244,7 @@ function EventCalendarMoreDefaultContent({
           viewConfig.classNames?.morePopoverHeader
         )}
       >
-        {format(
+        {formatDay(
           toZoned(day, settings.timeZone),
           settings.i18n.formats.moreDayHeader,
           { locale: settings.locale }

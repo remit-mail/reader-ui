@@ -85,9 +85,7 @@ export function useCalendarData({
 		narrowed,
 		resolved,
 	);
-	const events = listed
-		? { ...weeks, isLoading: weeks.pendingWindows.size > 0 }
-		: single;
+	const events = listed ? weeks : single;
 	usePrefetchAdjacentWindows(view, date, narrowed, resolved && !listed);
 
 	const drawnEvents = useDrawnEvents(

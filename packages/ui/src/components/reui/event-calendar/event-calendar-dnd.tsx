@@ -1,3 +1,5 @@
+"use client"
+
 import { useCallback, useEffect, useMemo } from "react"
 import {
   useEventCalendar,
@@ -72,7 +74,7 @@ interface Surface {
   scrollTop: number
 }
 
-/** The click the browser sent for a drag that had ended. */
+/** The click the browser sent for a drag, or a press on a control, that had ended. */
 let dragClick: Event | null = null
 
 /**
@@ -527,7 +529,10 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
       }
       const anchorMin = createAnchorMin
       const curMin = snapMinutes(pointerMinutes(surface, col, e.clientY), snap)
-      const lo = Math.max(col.boundsStartMin, Math.min(anchorMin, curMin))
+      const lo = Math.max(
+        col.boundsStartMin,
+        Math.min(anchorMin, curMin, col.boundsEndMin - snap)
+      )
       const hi = Math.min(
         col.boundsEndMin,
         Math.max(anchorMin, curMin, lo + snap)
@@ -1088,6 +1093,7 @@ export {
   cancelActiveEventCalendarGestures,
   endsDrag,
   markChipPress,
+  markDragEnd,
   useEventCalendarGestures,
   wasRecentChipPress,
 }

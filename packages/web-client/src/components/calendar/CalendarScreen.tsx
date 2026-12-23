@@ -18,10 +18,17 @@ import {
 	Tabs,
 	TabsList,
 	TabsTrigger,
+	useCalendarChip,
 	weekStart,
 } from "@remit/ui";
 import { LoaderCircle, Plus } from "@remit/ui/icons";
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useMemo,
+	useState,
+} from "react";
 import {
 	calendarInstanceId,
 	deviceTimeZone,
@@ -72,6 +79,23 @@ const FAILED_TITLE = {
 	agenda: "Couldn't load these days",
 } as const;
 
+/** Focuses a saved event as soon as the calendar draws it. */
+function SavedEventFocus({
+	calendarObjectId,
+	onFocused,
+}: {
+	calendarObjectId: string;
+	onFocused: () => void;
+}) {
+	const chip = useCalendarChip(calendarObjectId);
+	useEffect(() => {
+		if (!chip) return;
+		chip.focus();
+		onFocused();
+	}, [chip, onFocused]);
+	return null;
+}
+
 export interface CalendarScreenProps {
 	isPhone: boolean;
 	/** What the route below the view has open: an event, the editor. */
@@ -93,6 +117,7 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		error,
 		retry,
 		instanceOf,
+		freeIds,
 		tasks,
 		storedTasks,
 	} = useCalendarData({ view, date, calendarIds });
@@ -184,6 +209,8 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		requestClose,
 		carriedFocus,
 		focusSaved,
+		savedEvent,
+		savedFocused,
 	} = useDraftSession({
 		layers: {
 			eventPopup: openedEvent !== undefined || openedTask !== undefined,
@@ -193,7 +220,6 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 		isPhone,
 		closeToView,
 		closeNav,
-		drawnEvents: events,
 	});
 	useHoldUpdates(isWriting || session.mode !== "idle");
 	const moreOptions = useCallback(
@@ -224,10 +250,14 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 						range: session.draft.range,
 						title: session.draft.title,
 						unsaved: session.mode === "quick" && session.status === "failed",
+						inForm: session.mode === "sidebar",
 					},
 		[session],
 	);
 	const shown = shownCalendarView(view, isPhone);
+	// The month still draws the event being edited, so its draft would be a second block.
+	const hidesDraft =
+		listed || (shown === "month" && editingEvent !== undefined);
 	const pickRange = useCallback(
 		(range: CalendarSlotPick) =>
 			takeGesture({ type: "range", range: isPhone ? heldRange(range) : range }),
@@ -300,8 +330,11 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				events={events}
 				tasks={tasks}
 				free={freeTime.free}
-				draft={listed ? undefined : draft}
+				booked={freeTime.booked}
+				freeIds={freeIds}
+				draft={hidesDraft ? undefined : draft}
 				colorByCalendarId={colorByCalendarId}
+				calendars={calendars}
 				selectedId={openedTask ?? selectedEventId}
 				canMove={moves.canMove}
 				onMoveEvent={moves.onMoveEvent}
@@ -321,6 +354,12 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				onChangeView={goToView}
 				dayHref={dayHref}
 			>
+				{savedEvent !== "" && (
+					<SavedEventFocus
+						calendarObjectId={savedEvent}
+						onFocused={savedFocused}
+					/>
+				)}
 				<CalendarViewToolbar
 					weekNumber={weekNumber}
 					onPrev={() => goToDate(stepCalendarDate(date, shown, -1))}
@@ -397,6 +436,15 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 						</>
 					)}
 					{!hasDetail && detail}
+					{session.mode === "quick" && (
+						<CalendarQuickCreate
+							session={session}
+							dispatch={dispatch}
+							onMoreOptions={moreOptions}
+							onSaved={focusSaved}
+							touch={isPhone}
+						/>
+					)}
 					{hasDetail && (
 						<aside
 							aria-label="Event"
@@ -412,16 +460,6 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				</div>
 			</CalendarView>
 			{moves.prompt}
-			{/* Outside the view, whose own layer would keep it under the tab bar. */}
-			{session.mode === "quick" && (
-				<CalendarQuickCreate
-					session={session}
-					dispatch={dispatch}
-					onMoreOptions={moreOptions}
-					onSaved={focusSaved}
-					touch={isPhone}
-				/>
-			)}
 			<SidePanel
 				open={navOpen}
 				onClose={closeNav}
