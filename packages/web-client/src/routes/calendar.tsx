@@ -3,10 +3,10 @@
  *
  * The layout owns the first-run guard and nothing else: a reader with no
  * account belongs in onboarding. The view below it draws the toolbar and the
- * grid, and puts its New event button in the top bar.
+ * grid, and names New event as the page's action.
  */
 
-import { FailureAlert } from "@remit/ui";
+import { Button, cn, FailureAlert, type PrimaryAction } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Outlet, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -17,7 +17,7 @@ import {
 	AppShellSkeleton,
 	ListRowsSkeleton,
 } from "../components/layout/AppShellSkeleton";
-import { TopBarActionSlot } from "../components/layout/TopBarAction";
+import { SetPageAction } from "../components/layout/page-action";
 import { useOpeningSync } from "../hooks/useStaleAccountSync";
 import { configOptions } from "../lib/config-options";
 import { useIsWritingEvent } from "../routing";
@@ -49,15 +49,21 @@ function CalendarLayout() {
 		navigate({ to: "/onboarding", replace: true });
 	}, [hasNoAccounts, navigate]);
 
-	const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null);
+	const [action, setAction] = useState<PrimaryAction>();
 
 	return (
 		<AppFrame
+			action={action}
 			hideTabBar={isWriting}
 			places={!isLoading && !isError && <CalendarNavPane />}
 			topBar={
 				<div className="ml-auto flex items-center gap-2">
-					<div ref={setActionSlot} className="contents" />
+					{action && (
+						<Button onClick={action.onClick}>
+							<action.icon />
+							{action.label}
+						</Button>
+					)}
 					<AccountMenu />
 				</div>
 			}
@@ -76,11 +82,17 @@ function CalendarLayout() {
 			) : isLoading || hasNoAccounts ? (
 				<ListRowsSkeleton />
 			) : (
-				<TopBarActionSlot value={actionSlot}>
-					<div className="h-full overflow-hidden desktop:rounded-tl-xl">
+				<SetPageAction value={setAction}>
+					<div
+						className={cn(
+							"h-full overflow-hidden desktop:rounded-tl-xl",
+							// The grid ends above the bar that floats over its foot.
+							!isWriting && "bg-background pb-[var(--app-tab-bar,0px)]",
+						)}
+					>
 						<Outlet />
 					</div>
-				</TopBarActionSlot>
+				</SetPageAction>
 			)}
 		</AppFrame>
 	);

@@ -90,8 +90,7 @@ export const UndoNotice = ({
 	return (
 		<UndoLineContext.Provider value={{ line, claim }}>
 			{line && bars === 0 && (
-				// The right side leaves room for the round Compose button.
-				<div className="fixed right-22 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] left-4 z-40">
+				<div className="fixed inset-x-4 bottom-[calc(4.75rem+max(1rem,env(safe-area-inset-bottom,0px)))] z-40">
 					{line}
 				</div>
 			)}

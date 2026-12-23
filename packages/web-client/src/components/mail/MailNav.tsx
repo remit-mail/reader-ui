@@ -1,68 +1,72 @@
 /**
- * The folders sheet, where one pane fills the screen. Under the folders it
- * carries what the desktop's sidebar and top bar hold there: Settings, the bug
- * report and signing out.
+ * What the bar pulls up on a phone's mail list: every folder and label, and what
+ * the desktop's sidebar and top bar hold there: Settings, the install offer, the
+ * bug report and signing out.
  */
 
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import { buttonVariants, cn } from "@remit/ui";
-import { LogOut, Settings } from "@remit/ui/icons";
+import { buttonVariants, cn, DrawerRow } from "@remit/ui";
+import { Bug, LogOut, Settings } from "@remit/ui/icons";
 import { useAuthProvider } from "../../auth/provider";
 import { useWarningsAttention } from "../../hooks/useWarningsAttention";
+import { openBugReport } from "../../lib/bug-report";
 import { NavLink } from "../../routing";
-import { InstallApp } from "../install/InstallApp";
+import { InstallAppRow } from "../install/InstallApp";
 import { NavIconBadge } from "../NavIconBadge";
-import { BugReportButton } from "../ui/BugReportButton";
-import { MailSidebarAdapter } from "./MailSidebarAdapter";
+import { MailDrawerAdapter } from "./MailSidebarAdapter";
 
 interface MailNavProps {
 	accounts: RemitImapAccountResponse[];
-	/** For the actions that stay on the page; a link closes the sheet by leaving. */
+	/** For the actions that stay on the page; a link closes the drawer by leaving. */
 	onClose: () => void;
 }
 
 export function MailNav({ accounts, onClose }: MailNavProps) {
 	const { Account } = useAuthProvider();
-	const settingsAttention = useWarningsAttention();
-
 	return (
-		<div className="flex flex-col gap-3">
-			<MailSidebarAdapter accounts={accounts} variant="drawer" />
-			<div className="grid border-t border-border pt-3">
-				<NavLink
-					to="/settings/accounts"
-					className={cn(
-						buttonVariants({ variant: "ghost" }),
-						"min-h-11 justify-start",
-					)}
-				>
-					<NavIconBadge label={settingsAttention}>
-						<Settings />
-					</NavIconBadge>
-					Settings
-				</NavLink>
-				<InstallApp onInstall={onClose} />
-				<BugReportButton />
-				<Account>
-					{({ signOut }) => (
-						<button
-							type="button"
-							onClick={() => {
-								onClose();
-								signOut();
-							}}
-							className={cn(
-								buttonVariants({ variant: "ghost" }),
-								"min-h-11 justify-start",
-							)}
-							data-testid="sign-out-button"
-						>
-							<LogOut />
-							Sign out
-						</button>
-					)}
-				</Account>
-			</div>
-		</div>
+		<MailDrawerAdapter
+			accounts={accounts}
+			footer={
+				<>
+					<InstallAppRow onInstall={onClose} />
+					<DrawerRow
+						icon={<Bug />}
+						label="Report a bug"
+						onClick={openBugReport}
+					/>
+					<Account>
+						{({ signOut }) => (
+							<DrawerRow
+								icon={<LogOut />}
+								label="Sign out"
+								onClick={() => {
+									onClose();
+									signOut();
+								}}
+							/>
+						)}
+					</Account>
+				</>
+			}
+		/>
+	);
+}
+
+/** Settings, in the drawer's title row. */
+export function MailNavSettings() {
+	const attention = useWarningsAttention();
+	return (
+		<NavLink
+			to="/settings/accounts"
+			aria-label={attention ? `Settings — ${attention}` : "Settings"}
+			className={cn(
+				buttonVariants({ variant: "ghost", size: "icon" }),
+				"size-11 [&_svg]:size-5",
+			)}
+		>
+			<NavIconBadge label={attention}>
+				<Settings />
+			</NavIconBadge>
+		</NavLink>
 	);
 }

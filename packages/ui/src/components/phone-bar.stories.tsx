@@ -98,7 +98,6 @@ const actions = ["Reply all", "Forward", "Star", "Mark as unread"];
 const meta: Meta<typeof PhoneBar> = {
 	title: "Layout/Phone bar",
 	component: PhoneBar,
-	tags: ["proposed"],
 	parameters: { layout: "fullscreen" },
 	globals: { viewport: { value: "mobile" } },
 };

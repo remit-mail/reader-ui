@@ -1,4 +1,9 @@
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import {
+	createBrowserHistory,
+	type RouterHistory,
+	useLocation,
+	useNavigate,
+} from "@tanstack/react-router";
 import { useCallback } from "react";
 import { z } from "zod";
 
@@ -44,4 +49,40 @@ export function useSetOpenPanel(): (panel: PanelFragment | undefined) => void {
 		},
 		[navigate],
 	);
+}
+
+/**
+ * The browser's history, on which leaving a page closes the panel over it, so
+ * Back shows the page without the panel. Every link and every `navigate` ends up
+ * here, and a Ctrl-click, which leaves nothing, never does.
+ */
+export function createAppHistory(): RouterHistory {
+	const history = createBrowserHistory();
+
+	// An accepted push reaches the browser here, while its entry is still the page
+	// being left. The history also patches `replaceState`, to hear of outside
+	// writes; the prototype's own passes that by, since the router has nothing to
+	// load.
+	const { pushState } = window.history;
+	window.history.pushState = (...entry) => {
+		const { pathname, search, hash } = window.location;
+		if (parseOpenPanel(hash.slice(1)))
+			window.History.prototype.replaceState.call(
+				window.history,
+				window.history.state,
+				"",
+				pathname + search,
+			);
+		pushState(...entry);
+	};
+
+	const { push, replace } = history;
+	history.push = (path, state, options) => {
+		const { pathname, hash } = history.location;
+		const isSamePage = path.split(/[?#]/)[0] === pathname;
+		return isSamePage && parseOpenPanel(hash.slice(1))
+			? replace(path, state, options)
+			: push(path, state, options);
+	};
+	return history;
 }
