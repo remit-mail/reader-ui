@@ -5,12 +5,11 @@
  */
 
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import { buttonVariants, cn, DrawerRow } from "@remit/ui";
+import { buttonVariants, cn, DrawerRow, isPlainClick } from "@remit/ui";
 import { Bug, LogOut, Settings } from "@remit/ui/icons";
 import { useAuthProvider } from "../../auth/provider";
 import { useWarningsAttention } from "../../hooks/useWarningsAttention";
 import { openBugReport } from "../../lib/bug-report";
-import { isPlainClick } from "../../lib/plain-click";
 import { NavLink, useLeavePanel } from "../../routing";
 import { InstallAppRow } from "../install/InstallApp";
 import { NavIconBadge } from "../NavIconBadge";

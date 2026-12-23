@@ -14,7 +14,7 @@ import type {
 	NavMailboxNote,
 	NavMailboxRole,
 } from "@remit/ui";
-import { NavSidebar, PhoneDrawer } from "@remit/ui";
+import { isPlainClick, NavSidebar, PhoneDrawer } from "@remit/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type MouseEvent, type ReactNode, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -31,7 +31,6 @@ import { withoutLabelFolders } from "../../lib/label-folders";
 import { readLastAccount, writeLastAccount } from "../../lib/last-account";
 import { useMailContext } from "../../lib/mail-context";
 import { isOutboxListRow } from "../../lib/outbox-status";
-import { isPlainClick } from "../../lib/plain-click";
 import {
 	labelIdOfNavId,
 	labelNavId,
@@ -235,6 +234,8 @@ function useMailNav(
 			"aria-label": ariaLabel,
 			title,
 			children,
+			// In the drawer, the list that is already open is no step for Back.
+			replace: leavePanel !== undefined && navId === selectedNavId,
 			onClick: (event: MouseEvent) => {
 				if (!isPlainClick(event)) return;
 				leavePanel?.();

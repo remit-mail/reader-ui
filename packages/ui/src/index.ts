@@ -1109,6 +1109,7 @@ export {
 	useOverlayOpen,
 	useOverlayScope,
 } from "./lib/overlay-scope.js";
+export { isPlainClick } from "./lib/plain-click.js";
 export {
 	derivePropertyClauses,
 	normalizeSubject,

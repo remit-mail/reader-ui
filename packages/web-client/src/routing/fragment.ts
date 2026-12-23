@@ -49,14 +49,20 @@ export function useSetOpenPanel(): (panel: PanelFragment | undefined) => void {
 /**
  * Closes the panel for a link in it to follow, so Back shows the page without the
  * panel. The history folds the writes of one tick into one entry, so the page
- * being left is written before the link adds its own. A Ctrl-click leaves nothing,
- * and must not call this.
+ * being left is written before the link adds its own. A blocker would delay that
+ * write past the link's, and has no say here: the page itself is not left. A
+ * Ctrl-click leaves nothing, and must not call this.
  */
 export function useLeavePanel(): () => void {
-	const { history } = useRouter();
-	const setOpenPanel = useSetOpenPanel();
+	const { history, navigate } = useRouter();
 	return useCallback(() => {
-		setOpenPanel(undefined);
+		navigate({
+			to: ".",
+			search: true,
+			hash: "",
+			replace: true,
+			ignoreBlocker: true,
+		});
 		history.flush();
-	}, [history, setOpenPanel]);
+	}, [history, navigate]);
 }
