@@ -86,6 +86,7 @@ let serving = dist;
 let failInstall = false;
 /** Served as `/sw.js` in place of the deployed build's own worker. */
 let heldWorker: string | undefined;
+let heldConfig: string | undefined;
 let inboxProbe = true;
 const oldCategoryRow = makeThreadMessage({
 	messageId: "old-category-mail",
@@ -581,6 +582,9 @@ const server = createServer(async (request, response) => {
 	} else if (path === "/sw.js" && heldWorker !== undefined) {
 		response.setHeader("Content-Type", "application/javascript");
 		response.end(heldWorker);
+	} else if (path === "/config.js" && heldConfig !== undefined) {
+		response.setHeader("Content-Type", "application/javascript");
+		response.end(heldConfig);
 	} else if (path === "/sw.js" && failInstall) {
 		response.setHeader("Content-Type", "application/javascript");
 		response.end(
@@ -776,7 +780,9 @@ const browser = await chromium.launch({
 	ignoreDefaultArgs: ["--disable-back-forward-cache"],
 });
 try {
-	await Promise.all([build(next, "two"), build(unchanged, "one")]);
+	// One at a time: two builds at once run a 4 GB box out of memory.
+	await build(next, "two");
+	await build(unchanged, "one");
 	const scriptsOf = (outDir: string) =>
 		readdirSync(join(outDir, "assets")).filter((name) => name.endsWith(".js"));
 	assert.deepEqual(
@@ -1239,9 +1245,12 @@ try {
 			await settle(stored ? 3 : 2, "consumer-pwa-v1", "reloaded by hand");
 		}),
 	);
-	heldWorker = readFileSync(join(next, "sw.js"), "utf8").replaceAll(
-		"consumer-pwa-v2",
-		"consumer-pwa-v3",
+	// A release that changes no script: only its worker and its `config.js` differ.
+	[heldWorker, heldConfig] = ["sw.js", "config.js"].map((file) =>
+		readFileSync(join(next, file), "utf8").replaceAll(
+			"consumer-pwa-v2",
+			"consumer-pwa-v3",
+		),
 	);
 	await Promise.all(
 		tabs.map(async ({ storage, context, page, settle }) => {
@@ -1257,6 +1266,7 @@ try {
 		}),
 	);
 	heldWorker = undefined;
+	heldConfig = undefined;
 	await testOfflineChoice(browser, origin, {
 		signIn: (value) => {
 			signedIn = value;
