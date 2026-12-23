@@ -83,7 +83,7 @@ function Demo() {
 				candidates={CANDIDATES}
 				defaultDestinationId="inbox"
 				availableFolders={FOLDERS}
-				onConfirmMove={() => {}}
+				onConfirmMove={() => setOpen(false)}
 				onCancel={() => setOpen(false)}
 			/>
 		</div>

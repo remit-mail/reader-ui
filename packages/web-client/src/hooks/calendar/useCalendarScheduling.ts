@@ -119,8 +119,8 @@ const SETTLED: readonly RemitImapOutboxMessageStatus[] = [
 const MISSED: readonly RemitImapOutboxMessageStatus[] = ["failed", "blocked"];
 
 export interface SendsFollowUp {
-	/** The guests a message has not reached, once its row settled as failed. */
-	missed: string[];
+	/** The messages that reached nobody, once their row settled as failed. */
+	missed: RemitImapCalendarSchedulingSend[];
 	/** Sends every failed message again. */
 	retry: () => Promise<void>;
 	/** Why the state of a queued message could not be read; null when every read answered. */
@@ -184,7 +184,7 @@ export function useSendsFollowUp(
 		}
 	}, [missed, resend, queryClient]);
 	return {
-		missed: missed.map((send) => send.email),
+		missed,
 		retry,
 		checkError: unreadable[0]?.error ?? null,
 		unchecked: unreadable.map((entry) => entry.send.email),

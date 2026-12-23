@@ -13,7 +13,6 @@ import {
 	Trash,
 } from "../icons.js";
 import { PhoneBar, type PhoneBarProps } from "./phone-bar.js";
-import { Button } from "./ui/button.js";
 
 const nothing = () => undefined;
 
@@ -132,20 +131,17 @@ export const OnAnEmail: Story = {
 	render: () => <Demo bar={emailBar} title="More" rows={actions} initialOpen />,
 };
 
-/** One line on top of the bar, such as Undo. */
+/** One line on top of the bar, such as which email it acts on. */
 export const WithNotice: Story = {
 	render: () => (
 		<Demo
-			bar={listBar}
-			title="Folders"
-			rows={folders}
+			bar={emailBar}
+			title="More"
+			rows={actions}
 			notice={
-				<div className="relative flex items-center rounded-lg bg-card pl-4 text-sm shadow-float">
-					<span className="flex-1">Moved to Archive</span>
-					<Button variant="ghost" className="h-11">
-						Undo
-					</Button>
-				</div>
+				<p className="rounded-lg bg-card px-4 py-2 text-sm shadow-float">
+					Print shop, 08:55
+				</p>
 			}
 		/>
 	),

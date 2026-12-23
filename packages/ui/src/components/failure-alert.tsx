@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { CircleAlert, Info, TriangleAlert, X } from "../icons.js";
+import { CircleAlert, TriangleAlert, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { formatErrorMessage } from "../lib/error-message.js";
 import { ButtonLink } from "./button-link.js";
@@ -27,7 +27,7 @@ export interface FailureAlertProps
 	children?: ReactNode;
 }
 
-export type AlertSeverity = "error" | "warning" | "info";
+export type AlertSeverity = "error" | "warning";
 
 const SEVERITIES = {
 	error: { icon: CircleAlert, variant: "destructive", dismiss: "Dismiss" },
@@ -37,12 +37,6 @@ const SEVERITIES = {
 		role: "status",
 		className: "*:[svg]:text-warning",
 		dismiss: "Dismiss warning",
-	},
-	info: {
-		icon: Info,
-		variant: "default",
-		role: "status",
-		dismiss: "Dismiss information",
 	},
 } as const;
 
@@ -64,18 +58,32 @@ export function SeverityAlert({
 	return (
 		<Alert
 			{...look}
-			className={cn("className" in look && look.className, className)}
+			className={cn(
+				"className" in look && look.className,
+				onDismiss && "min-h-13 desktop:min-h-0",
+				className,
+			)}
 			{...props}
 		>
 			<Icon aria-hidden="true" />
 			<AlertTitle className="min-w-0 wrap-anywhere">{title}</AlertTitle>
 			{(error !== undefined || hasWayOut) && (
 				<AlertDescription className="min-w-0 wrap-anywhere">
-					{error !== undefined && <div>{formatErrorMessage(error)}</div>}
+					{error !== undefined && (
+						// A long reason scrolls, so the way out stays on the screen.
+						<div className="max-h-[30dvh] overflow-y-auto">
+							{formatErrorMessage(error)}
+						</div>
+					)}
 					{hasWayOut && (
 						<div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
 							{onRetry && (
-								<Button size="sm" variant="secondary" onClick={onRetry}>
+								<Button
+									size="sm"
+									variant="secondary"
+									className="min-h-11 desktop:min-h-7"
+									onClick={onRetry}
+								>
 									{retryLabel}
 								</Button>
 							)}
@@ -84,7 +92,7 @@ export function SeverityAlert({
 								<ButtonLink
 									size="sm"
 									variant="link"
-									className="px-0 text-current"
+									className="min-h-11 px-0 text-current desktop:min-h-7"
 									href={reportHref}
 									target="_blank"
 									rel="noopener noreferrer"
@@ -97,10 +105,11 @@ export function SeverityAlert({
 				</AlertDescription>
 			)}
 			{onDismiss && (
-				<AlertAction>
+				<AlertAction className="top-1 right-1 desktop:top-2 desktop:right-2">
 					<Button
 						size="icon-sm"
 						variant="ghost"
+						className="size-11 desktop:size-7"
 						aria-label={dismiss}
 						onClick={onDismiss}
 					>

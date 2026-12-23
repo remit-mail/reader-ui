@@ -28,7 +28,7 @@ export interface MoveDrawerProps {
 	delimiter?: string;
 	/** The drawer is up. Closing it calls off the move into a folder still being made. */
 	open: boolean;
-	/** One tap moves, because Undo brings it back. */
+	/** One tap moves. */
 	onMove: (folderId: string) => void;
 	/** Makes a folder at the top level. The email then moves into it. */
 	onCreateFolder?: (

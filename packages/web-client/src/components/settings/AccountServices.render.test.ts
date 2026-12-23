@@ -98,9 +98,6 @@ const checked = (mounted: DomHarness, name: string): string | null =>
 const held = (mounted: DomHarness, name: string): boolean =>
 	switchFor(mounted, name).getAttribute("aria-disabled") === "true";
 
-const press = (mounted: DomHarness, text: string): void =>
-	mounted.click(mounted.byText("button", text));
-
 const patches = (): HttpCall[] =>
 	(http?.calls ?? []).filter((call) => call.method === "PATCH");
 
@@ -232,16 +229,14 @@ describe("AccountServices", () => {
 		assert.doesNotMatch(mounted.text(), /signing in with Microsoft again/);
 	});
 
-	it("offers Undo after switching a service off", async () => {
+	it("switches a service off and says nothing about it", async () => {
 		const mounted = await mount(
 			outlook({ syncedServices: ["Mail", "Calendar"] }),
 			() => undefined,
 		);
 		mounted.click(switchFor(mounted, "mail"));
-		await mounted.waitFor(() => mounted.text().includes("Undo"));
-		assert.equal(checked(mounted, "mail"), "false");
-		press(mounted, "Undo");
-		await mounted.waitFor(() => checked(mounted, "mail") === "true");
+		await mounted.waitFor(() => checked(mounted, "mail") === "false");
+		assert.doesNotMatch(mounted.text(), /Undo|Stopped syncing/);
 	});
 
 	it("routes switching off the last service to removing the account", async () => {

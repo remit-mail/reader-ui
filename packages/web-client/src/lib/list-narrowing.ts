@@ -14,7 +14,11 @@
  */
 
 import type { FilterReach, MessageListFilter } from "@remit/ui";
-import { categoryLabel, type InboxFilterCriteria } from "./inbox-filters.js";
+import {
+	categoryLabel,
+	hasInboxFilter,
+	type InboxFilterCriteria,
+} from "./inbox-filters.js";
 import type { SearchToken } from "./search-tokens.js";
 
 /**
@@ -154,19 +158,28 @@ export interface ListNarrowing {
 	tokens: readonly SearchToken[];
 	/** How much of the collection the request reached, read off the request. */
 	reach: FilterReach;
-	/** Drops every narrowing the label names — the chips and the query alike. */
-	onClear: () => void;
+	onClearFilters: () => void;
+	onLeaveSearch: () => void;
 }
 
-/** The filter a narrowed list hands its empty state, or `undefined` when it is
- *  not narrowed at all. */
+/**
+ * The filter a narrowed list hands its empty state, or `undefined` when it is
+ * not narrowed at all. The way out drops the chips and keeps the search, so the
+ * reader gets the same search without the filter. With no chip on, only the
+ * query is left to drop.
+ */
 export const listNarrowing = ({
 	chips,
 	tokens,
 	reach,
-	onClear,
+	onClearFilters,
+	onLeaveSearch,
 }: ListNarrowing): MessageListFilter | undefined => {
 	const label = narrowingLabel(chips, tokens);
 	if (!label) return undefined;
-	return { label, reach, onClear };
+	return {
+		label,
+		reach,
+		onClear: hasInboxFilter(chips) ? onClearFilters : onLeaveSearch,
+	};
 };

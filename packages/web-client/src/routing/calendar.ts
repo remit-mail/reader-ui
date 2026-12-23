@@ -273,6 +273,8 @@ export function useCalendarNavigation(): CalendarNavigation {
 					search: (previous: CalendarSearch) => ({ ...previous, ...bounds }),
 					replace: popupOpen,
 					state: { openedFromView: true },
+					// The form takes the card's draft along.
+					ignoreBlocker: true,
 				}),
 			setNewEventBounds: (bounds: { start: string; end: string }) =>
 				navigate({
@@ -355,6 +357,72 @@ export function useChangeSuggestionOnCalendar(): (
 	);
 }
 
+/** What closes the New event card: leaving the calendar, or the full form. */
+const closesCard = (routeId: string): boolean =>
+	!(routeId === "/calendar/" || routeId.startsWith(VIEW_ROUTE)) ||
+	routeId.endsWith("/new") ||
+	routeId.endsWith("/edit") ||
+	routeId === SUGGESTION_ROUTE;
+
+const historyIndex = (state: { __TSR_index: number }) => state.__TSR_index;
+
+export interface HeldNavigation {
+	/** A navigation waits for an answer. */
+	waiting: boolean;
+	proceed: () => void;
+	stay: () => void;
+}
+
+/**
+ * Holds a navigation that would close the New event card on what someone typed.
+ * Another day or view keeps the card, so it passes. On a phone, Back closes the
+ * card itself (`useBackCloses`).
+ */
+export function useHoldDraft(
+	active: boolean,
+	backCloses: boolean,
+): HeldNavigation {
+	const { history } = useRouter();
+	const held = useBlocker({
+		shouldBlockFn: ({ next, action }) =>
+			closesCard(next.routeId) && !(backCloses && action === "BACK"),
+		enableBeforeUnload: false,
+		disabled: !active,
+		withResolver: true,
+	});
+	// A question answered twice, as by a double-click, would go back twice.
+	const answered = useRef(held);
+	const stay = () => {
+		if (held.status !== "blocked" || answered.current === held) return;
+		answered.current = held;
+		if (held.action === "PUSH" || held.action === "REPLACE") {
+			held.reset();
+			return;
+		}
+		// The browser has already moved. The history library undoes every such move
+		// with one step forward, which is right for Back alone, so go back to the
+		// card's own entry.
+		const steps =
+			historyIndex(history.location.state) - historyIndex(window.history.state);
+		if (steps === 0) {
+			held.proceed();
+			return;
+		}
+		// The history reports only a move it let through. One that would close the
+		// card and lands before ours asks again instead, so the draft stays held.
+		const landed = history.subscribe(() => {
+			landed();
+			held.proceed();
+		});
+		window.history.go(steps);
+	};
+	return {
+		waiting: held.status === "blocked",
+		proceed: () => held.proceed?.(),
+		stay,
+	};
+}
+
 /**
  * Back answered by a layer that holds no address of its own: the phone's
  * quick-create sheet, or an editor that asks before a touched draft goes.
@@ -371,5 +439,17 @@ export function useBackCloses(active: boolean, onBack: () => boolean): void {
 		},
 		enableBeforeUnload: false,
 		disabled: !active,
+	});
+}
+
+/**
+ * Back answered by a panel that fills a phone's screen like a page. The browser
+ * has already stepped back when it asks, so the panel leaves the address only
+ * once the browser has returned to it.
+ */
+export function useBackClosesPanel(active: boolean, onClose: () => void): void {
+	useBackCloses(active, () => {
+		window.addEventListener("popstate", onClose, { once: true });
+		return true;
 	});
 }

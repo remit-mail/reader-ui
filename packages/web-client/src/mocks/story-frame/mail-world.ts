@@ -46,6 +46,8 @@ export interface MailWorld {
 	calendarResources: RemitImapCalendarEventResponse[];
 	calendarTasks: RemitImapCalendarTaskResponse[];
 	calendarSuggestions: RemitImapCalendarSuggestionResponse[];
+	/** What the feed of any calendar added in the story holds. */
+	feedEvents: RemitImapCalendarEventInstance[];
 	userSettings: RemitImapUserSettingsResponse;
 	classifierStats: RemitImapClassifierStats;
 }
@@ -343,6 +345,8 @@ interface OutboxSeed {
 	body: string;
 	status: RemitImapOutboxMessageStatus;
 	ago: number;
+	/** When it went out, for a message that did. */
+	sentAgo?: number;
 	lastError?: string;
 }
 
@@ -363,7 +367,7 @@ export const outboxMessage = (
 		textBody: seed.body,
 		status: seed.status,
 		lastError: seed.lastError,
-		sentAt: seed.status === "sent" ? NOW - seed.ago : undefined,
+		sentAt: seed.sentAgo === undefined ? undefined : NOW - seed.sentAgo,
 		createdAt: NOW - seed.ago,
 		updatedAt: NOW - seed.ago,
 		attachments: [],
@@ -418,6 +422,7 @@ export const outboxInEveryStatus: RemitImapOutboxMessageResponse[] = [
 		body: "Paid, thanks.",
 		status: "sent",
 		ago: 16 * MINUTE,
+		sentAgo: 16 * MINUTE,
 	}),
 	outboxMessage({
 		id: "unfiled",
@@ -427,7 +432,19 @@ export const outboxInEveryStatus: RemitImapOutboxMessageResponse[] = [
 		body: "Signed and attached.",
 		status: "unfiled",
 		ago: 22 * MINUTE,
+		sentAgo: 22 * MINUTE,
 		lastError: "Sent, but not filed: this account has no Sent folder",
+	}),
+	outboxMessage({
+		id: "unconfirmed",
+		accountId: PERSONAL,
+		to: "amara@example.org",
+		subject: "Moving date",
+		body: "The first of the month works for us.",
+		status: "unfiled",
+		ago: 28 * MINUTE,
+		lastError:
+			"Sending stopped before the result was stored, so this message may already have been delivered. Check with the recipient before sending it again.",
 	}),
 	outboxMessage({
 		id: "failed",
@@ -514,6 +531,7 @@ export const mailWorld = (overrides: Partial<MailWorld> = {}): MailWorld => ({
 	calendarResources: [],
 	calendarTasks: [],
 	calendarSuggestions: [],
+	feedEvents: [],
 	userSettings: makeUserSettings(),
 	classifierStats: {
 		since: new Date(NOW - 29 * DAY).toISOString(),

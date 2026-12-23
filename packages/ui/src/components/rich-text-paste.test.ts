@@ -11,6 +11,7 @@ import { describe, it } from "node:test";
 import {
 	$getRoot,
 	$insertNodes,
+	$selectAll,
 	createEditor,
 	type LexicalEditor,
 } from "lexical";
@@ -36,8 +37,8 @@ const PASTED = [
 	"<script>alert(1)</script>",
 ].join("");
 
-const adoptAndSerialize = (html: string) => {
-	const editor: LexicalEditor = createEditor({
+const adopt = (html: string): LexicalEditor => {
+	const editor = createEditor({
 		namespace: "test",
 		nodes: [...RICH_TEXT_NODES],
 		onError: (error) => {
@@ -53,8 +54,14 @@ const adoptAndSerialize = (html: string) => {
 		},
 		{ discrete: true },
 	);
+	return editor;
+};
+
+const adoptAndSerialize = (html: string) => {
+	const editor = adopt(html);
 	return editor.read(() => $readRichText(editor));
 };
+
 describe("adopting pasted HTML", () => {
 	it("keeps the heading, the list and the table", () => {
 		const { html } = adoptAndSerialize(PASTED);
@@ -139,4 +146,17 @@ describe("adopting a pasted image", () => {
 
 		assert.equal(html.includes("<img"), false);
 	});
+});
+
+describe("clearing the whole document", () => {
+	for (const html of ["<p>Old text</p>", "<hr>", "<hr><hr>"]) {
+		it(`reads ${html} as an empty paragraph afterwards`, () => {
+			const editor = adopt(html);
+			editor.update(() => $selectAll().removeText(), { discrete: true });
+
+			const cleared = editor.read(() => $readRichText(editor));
+			assert.equal(cleared.html, "<p><br></p>");
+			assert.equal(cleared.text, "");
+		});
+	}
 });

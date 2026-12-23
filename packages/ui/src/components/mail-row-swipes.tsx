@@ -5,7 +5,7 @@ import { SwipeableRow } from "./ui/swipeable-row.js";
 export interface MailRowSwipesProps {
 	/**
 	 * Left. Leave it out where deleting would erase the email or ask first: a
-	 * swipe only does what Undo can bring back.
+	 * swipe never erases mail for good.
 	 */
 	onTrash?: () => void;
 	/** Right. Leave it out where there is nothing to archive, or no Archive folder. */

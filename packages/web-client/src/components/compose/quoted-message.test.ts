@@ -155,4 +155,14 @@ describe("the body a send leaves with", () => {
 		assert.equal(body.textBody, "A new message.");
 		assert.equal(body.htmlBody, '<div lang="en"><p>A new message.</p></div>');
 	});
+
+	it("writes an emptied message as empty text", () => {
+		for (const [mode, html] of [
+			["rich", "<p><br></p>"],
+			["plain", ""],
+		] as const) {
+			const body = outgoingBody(mode, written("", html), "en", undefined);
+			assert.equal(body.textBody, "");
+		}
+	});
 });

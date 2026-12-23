@@ -26,8 +26,8 @@ export const ErrorBannerContext = createContext<
  * user to describe it, and it carries the same breadcrumbs — failing request,
  * navigation, console — the fatal report does.
  *
- * A caller that already has a better way out keeps it, and a warning or an
- * informational banner gets none: those are not failures to report.
+ * A caller that already has a better way out keeps it, and a warning gets none:
+ * it is not a failure to report.
  */
 export const bannerReportHref = (input: PushErrorInput): string | undefined => {
 	if (input.action || (input.severity ?? "error") !== "error") return undefined;

@@ -1,27 +1,19 @@
 import assert from "node:assert";
 import { describe, test } from "node:test";
-import type { RemitImapMessageSpamVerdict } from "@remit/api-http-client/types.gen.ts";
 import {
-	applyRescanResult,
 	type CheckAgainTarget,
-	EMPTY_SUMMARY,
+	checkAgainFailureBanner,
+	failuresOf,
 	rescanBatches,
 } from "./check-again.js";
 
-const target = (
-	messageId: string,
-	accountId: string,
-	before?: CheckAgainTarget["before"],
-): CheckAgainTarget => ({
+const target = (messageId: string, accountId: string): CheckAgainTarget => ({
 	messageId,
 	accountId,
 	mailboxId: `inbox-${accountId}`,
 	threadId: undefined,
 	subject: `Subject ${messageId}`,
-	before,
 });
-
-const spamLabel = { labelId: "label-spam", name: "Spam", color: "Orange" };
 
 describe("rescanBatches", () => {
 	test("splits by account, then into tens, keeping the selection order", () => {
@@ -47,66 +39,29 @@ describe("rescanBatches", () => {
 	});
 });
 
-describe("applyRescanResult", () => {
-	test("counts what changed and names each failure by subject", () => {
+describe("checkAgainFailureBanner", () => {
+	test("names each message left unchecked, and each cause once", () => {
 		const [batch] = rescanBatches([
 			target("m1", "acct"),
-			target("m2", "acct", { label: spamLabel, suspected: true }),
-			target("m3", "acct", { label: spamLabel, suspected: true }),
+			target("m2", "acct"),
+			target("m3", "acct"),
 			target("m4", "acct"),
 		]);
 		assert.ok(batch);
-		const checked = (
-			action: "None" | "Warn" | "Junk",
-		): RemitImapMessageSpamVerdict => ({
-			state: "Checked",
-			score: 0.5,
-			action,
-			kind: "Spam",
-			reasons: [],
-			modelOutcome: "OutOfBand",
-			decidedBy: "Rspamd",
+		const failures = failuresOf(batch, {
+			successful: [],
+			failed: [
+				{ messageId: "m2", code: "RateLimited", retryable: true },
+				{ messageId: "m3", code: "NotFound", retryable: false },
+				{ messageId: "m4", code: "RateLimited", retryable: true },
+			],
 		});
-		const outcome = applyRescanResult(
-			{ summary: EMPTY_SUMMARY, failures: [] },
-			batch,
-			{
-				successful: [
-					{
-						messageId: "m1",
-						verdict: checked("Junk"),
-						labels: [],
-						moved: false,
-					},
-					{
-						messageId: "m2",
-						verdict: checked("None"),
-						labels: [],
-						moved: true,
-					},
-					{
-						messageId: "m3",
-						verdict: checked("Warn"),
-						labels: [],
-						moved: false,
-					},
-				],
-				failed: [{ messageId: "m4", code: "RateLimited", retryable: true }],
-			},
+		const banner = checkAgainFailureBanner(failures, 4);
+		assert.equal(banner.title, "Couldn't check 3 of 4 messages again");
+		assert.equal(
+			banner.detail,
+			"Subject m2, Subject m4: try again in a minute. Subject m3: the message is gone from the server. No retry for this one.",
 		);
-		assert.deepStrictEqual(outcome.summary, {
-			nowSpam: 1,
-			nowSuspected: 0,
-			noLongerSuspected: 1,
-			moved: 1,
-		});
-		assert.deepStrictEqual(outcome.failures, [
-			{
-				messageId: "m4",
-				subject: "Subject m4",
-				code: "RateLimited",
-				retryable: true,
-			},
-		]);
+		assert.doesNotMatch(banner.reportDetail, /Subject/);
 	});
 });

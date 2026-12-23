@@ -1,12 +1,7 @@
 import { threadDetailOperationsListThreadMessagesQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { messageBulkOperationsDeleteMessages } from "@remit/api-http-client/sdk.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef } from "react";
-import {
-	type MovedMessage,
-	useBulkRun,
-} from "../components/mail/BulkRunProvider";
+import { useCallback } from "react";
 import { useDeleteConfirm } from "../components/mail/DeleteConfirmProvider";
 import { useRoleAppointmentPrompt } from "../components/mail/RoleAppointmentPromptProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
@@ -18,11 +13,17 @@ import {
 } from "../components/ui/placement-refusal";
 import { refusedDeleteBanner } from "../lib/bulk-action-copy";
 import {
+	asRetry,
 	type BulkActionTarget,
-	deleteBody,
 	runChunkedMutation,
 } from "../lib/bulk-actions";
-import { deleteExpunges, deleteOutcomeFor, markErased } from "../lib/format";
+import { sendDelete } from "../lib/delete-call";
+import {
+	deleteExpunges,
+	deleteOutcomeFor,
+	formatNumber,
+	markErased,
+} from "../lib/format";
 import { invalidateSidebar } from "../lib/sidebar";
 import {
 	cancelThreadListQueries,
@@ -78,28 +79,16 @@ export const useDeleteMessages = ({
 }: UseDeleteMessagesOptions) => {
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
-	const { startMailAction, offerUndo } = useBulkRun();
 	const { requestAppointment } = useRoleAppointmentPrompt();
 	const { confirmDelete } = useDeleteConfirm();
 
-	// The refused chunk is not what the user asked for. The whole selection is
-	// held here so the appointment's confirm replays all of it (#887).
-	const selectionRef = useRef<BulkActionTarget[]>([]);
-	const runRef = useRef<(targets: BulkActionTarget[]) => Promise<void>>(
-		async () => {},
-	);
-
 	const { mutateAsync, isPending } = useMutation({
-		mutationFn: async (targets: BulkActionTarget[]) =>
-			(
-				await messageBulkOperationsDeleteMessages({
-					body: deleteBody(
-						targets.map((target) => target.id),
-						targets[0],
-					),
-					throwOnError: true,
-				})
-			).data,
+		mutationFn: (targets: BulkActionTarget[]) =>
+			sendDelete(
+				queryClient,
+				targets.map((target) => target.id),
+				targets[0],
+			),
 		onMutate: async (variables): Promise<ThreadMutationContext> => {
 			const messageIds = new Set(variables.map((target) => target.id));
 
@@ -164,58 +153,12 @@ export const useDeleteMessages = ({
 				previousThreadsList,
 			};
 		},
-		// A batch that partly applied answers 200 with a non-zero `failureCount`:
-		// the rows whose placement changed under it were never claimed
-		// (imap-mutations R3). `onSettled` invalidates, so those rows come back on
-		// their own — this is what stops them coming back unexplained, which is
-		// the dead-button failure wearing a different face (#1229).
-		onSuccess: (data, vars) => {
-			const refused = data?.failureCount ?? 0;
-			if (refused === 0) return;
-			pushError(
-				refusedDeleteBanner(
-					refused,
-					vars.length,
-					vars.some((target) => target.permanent),
-				),
-			);
-		},
-		onError: (err, vars, context) => {
-			if (context) {
-				for (const entry of context.previousThreadMessages) {
-					queryClient.setQueryData(entry.queryKey, entry.data);
-				}
-				restoreThreadListQueries(queryClient, context.previousThreadsList);
+		onError: (_err, _vars, context) => {
+			if (!context) return;
+			for (const entry of context.previousThreadMessages) {
+				queryClient.setQueryData(entry.queryKey, entry.data);
 			}
-			// A provenance refusal is answered by the prompt, not by a banner: the
-			// generic banner is suppressed for this one error, and every other
-			// failure keeps today's.
-			const refusal = isFolderRoleRefusal(err);
-			if (refusal) {
-				const replay = selectionRef.current;
-				requestAppointment({
-					accountId: refusal.accountId,
-					role: refusal.role,
-					reason: refusal.reason,
-					action: { kind: "delete", count: replay.length },
-					onAppointed: () => runRef.current(replay),
-				});
-				return;
-			}
-			const count = vars.length;
-			const placement = isPlacementRefusal(err);
-			if (placement) {
-				pushError(placementRefusalBanner(placement, count, "delete"));
-				return;
-			}
-			pushError({
-				title:
-					count > 1
-						? `Couldn't delete ${count} messages`
-						: "Couldn't delete this message",
-				detail: formatErrorDetail(err),
-				error: err,
-			});
+			restoreThreadListQueries(queryClient, context.previousThreadsList);
 		},
 		onSettled: (data, _err, _vars, context) => {
 			if (!context) return;
@@ -232,67 +175,90 @@ export const useDeleteMessages = ({
 		},
 	});
 
-	const runSelection = useCallback(
-		async (targets: BulkActionTarget[]): Promise<void> => {
-			const mailAction = startMailAction();
-			const trashByAccount = readTrashByAccount(queryClient);
+	const send = useCallback(
+		async function send(targets: BulkActionTarget[]): Promise<void> {
 			const byId = new Map(targets.map((target) => [target.id, target]));
-			const originals: MovedMessage[] = [];
-			await runChunkedMutation(targets, async (ids) => {
-				const chunk = ids.map((id) => {
+			const rowsOf = (ids: string[]) =>
+				ids.map((id) => {
 					const target = byId.get(id);
 					if (!target) throw new Error("Missing original delete target");
 					return target;
 				});
-				const data = await mutateAsync(chunk);
-				if (data.failureCount > 0) return;
-				for (const target of chunk) {
-					const trash = trashByAccount.get(target.accountId)?.mailboxId;
-					// Without the folder the mail went to, an undo could take it out of
-					// one it was moved to later.
-					if (!trash || target.permanent || target.mailboxId === trash)
-						continue;
-					originals.push({
-						id: target.id,
-						originalMailboxId: target.mailboxId,
-						mailboxId: trash,
+			/** Names all the run didn't reach, not only the call that failed. */
+			const reportFailure = (error: unknown, left: BulkActionTarget[]) => {
+				// A provenance refusal is answered by the prompt, not by a banner: the
+				// generic banner is suppressed for this one error, and every other
+				// failure keeps today's. The refused chunk is not what the user asked
+				// for, so the appointment's confirm replays the whole selection (#887).
+				const refusal = isFolderRoleRefusal(error);
+				if (refusal) {
+					requestAppointment({
+						accountId: refusal.accountId,
+						role: refusal.role,
+						reason: refusal.reason,
+						action: { kind: "delete", count: targets.length },
+						onAppointed: () => send(targets),
 					});
+					return;
 				}
-			});
+				const placement = isPlacementRefusal(error);
+				if (placement) {
+					pushError(placementRefusalBanner(placement, left.length, "delete"));
+					return;
+				}
+				pushError({
+					title:
+						left.length > 1
+							? `Couldn't delete ${formatNumber(left.length)} messages`
+							: "Couldn't delete this message",
+					detail: formatErrorDetail(error),
+					error,
+					target: left.map((target) => target.id).join(","),
+					onRetry: () => void send(left.map(asRetry)),
+				});
+			};
+
+			let refused = 0;
+			// A run stops at its first failed call. Calls go per folder once
+			// `permanent` is set, so each folder has its own run.
+			const folderOf = ({ permanent, mailboxId }: BulkActionTarget) =>
+				permanent === undefined ? undefined : mailboxId;
+			for (const folder of new Set(targets.map(folderOf))) {
+				const outcome = await runChunkedMutation(
+					targets.filter((target) => folderOf(target) === folder),
+					(ids) => mutateAsync(rowsOf(ids)),
+				);
+				refused += outcome.refused;
+				if (outcome.error !== undefined)
+					reportFailure(outcome.error, rowsOf(outcome.failedIds));
+			}
+			// Rows whose placement changed under the delete were never claimed
+			// (imap-mutations R3). `onSettled` brings them back, and this says why, so
+			// the button doesn't look dead (#1229).
+			if (refused > 0)
+				pushError(
+					refusedDeleteBanner(
+						refused,
+						targets.length,
+						targets.some((target) => target.permanent),
+					),
+				);
 			void invalidateSidebar(queryClient);
-			offerUndo(
-				"Moved to Trash",
-				{ kind: "move", targets: originals },
-				mailboxId,
-				mailAction,
-			);
 		},
-		[mutateAsync, queryClient, startMailAction, offerUndo, mailboxId],
-	);
-
-	useEffect(() => {
-		runRef.current = runSelection;
-	}, [runSelection]);
-
-	const send = useCallback(
-		(targets: BulkActionTarget[]) => {
-			selectionRef.current = targets;
-			void runSelection(targets);
-		},
-		[runSelection],
+		[mutateAsync, pushError, queryClient, requestAppointment],
 	);
 
 	const deleteMessages = useCallback(
 		(targets: BulkActionTarget[], eraseConfirmed = false) => {
 			if (targets.length === 0) return;
 			if (eraseConfirmed) {
-				send(markErased(targets, readTrashByAccount(queryClient)));
+				void send(markErased(targets, readTrashByAccount(queryClient)));
 				return;
 			}
 			// A swipe only ever moves mail to Trash. The server leaves a row alone that
 			// is there already, or in another folder by now, so there is nothing to ask.
 			if (targets.every(({ permanent }) => permanent === false)) {
-				send(targets);
+				void send(targets);
 				return;
 			}
 			const trashByAccount = readTrashByAccount(queryClient);
@@ -304,7 +270,6 @@ export const useDeleteMessages = ({
 					target.mailboxId !== trashByAccount.get(target.accountId)?.mailboxId,
 			);
 			if (rows.length === 0) {
-				pushError({ severity: "info", title: "Already in Trash" });
 				invalidateThreadListQueries(
 					queryClient,
 					threadListCacheKeys([mailboxId]),
@@ -318,17 +283,17 @@ export const useDeleteMessages = ({
 				isError: false,
 			});
 			if (!deleteExpunges(outcome)) {
-				send(rows);
+				void send(rows);
 				return;
 			}
 			confirmDelete({
 				targets: rows,
 				count: rows.length,
 				onConfirm: () =>
-					send(markErased(rows, readTrashByAccount(queryClient))),
+					void send(markErased(rows, readTrashByAccount(queryClient))),
 			});
 		},
-		[send, queryClient, mailboxId, pushError, confirmDelete],
+		[send, queryClient, mailboxId, confirmDelete],
 	);
 
 	return { deleteMessages, isPending };

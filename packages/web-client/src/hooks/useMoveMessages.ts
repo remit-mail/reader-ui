@@ -1,9 +1,14 @@
-import { threadDetailOperationsListThreadMessagesQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import {
+	configOperationsGetConfigQueryKey,
+	threadDetailOperationsListThreadMessagesQueryKey,
+} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { messageBulkOperationsMoveMessages } from "@remit/api-http-client/sdk.gen.ts";
-import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
+import type {
+	RemitImapConfigDescriptionResponse,
+	RemitImapThreadMessageResponse,
+} from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { useBulkRun } from "../components/mail/BulkRunProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import {
@@ -12,7 +17,9 @@ import {
 } from "../components/ui/placement-refusal";
 import { refusedMoveBanner } from "../lib/bulk-action-copy";
 import { type BulkActionTarget, runChunkedMutation } from "../lib/bulk-actions";
-import { invalidateSidebar } from "../lib/sidebar";
+import { labelForMailboxId } from "../lib/folder-roles";
+import { formatNumber } from "../lib/format";
+import { invalidateSidebar, sidebarOptions } from "../lib/sidebar";
 import {
 	cancelThreadListQueries,
 	EVERY_THREAD_LISTING,
@@ -24,9 +31,9 @@ import {
 	type ThreadMutationContext,
 	threadListCacheKeys,
 } from "../lib/thread-list-cache";
-import { useMovedTitle } from "./useMovedTitle";
+import { useFolderLabelTranslator } from "./useFolderLabelTranslator";
 
-/** A message and the folder it is in, which is where an undo puts it back. */
+/** A message and the folder it is in. */
 export type MessagePlacement = Pick<BulkActionTarget, "id" | "mailboxId">;
 
 interface Move {
@@ -67,8 +74,7 @@ export const useMoveMessages = ({
 }: UseMoveMessagesOptions) => {
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
-	const { startMailAction, offerUndo } = useBulkRun();
-	const movedTitle = useMovedTitle();
+	const translator = useFolderLabelTranslator();
 
 	const { mutateAsync, isPending, isError } = useMutation({
 		mutationFn: async ({
@@ -161,33 +167,12 @@ export const useMoveMessages = ({
 				previousThreadsList,
 			};
 		},
-		onSuccess: ({ failureCount }, vars) => {
-			if (failureCount === 0) return;
-			pushError(refusedMoveBanner(failureCount, vars.messages.length));
-		},
-		onError: (err, vars, context) => {
-			if (context) {
-				for (const entry of context.previousThreadMessages) {
-					queryClient.setQueryData(entry.queryKey, entry.data);
-				}
-				restoreThreadListQueries(queryClient, context.previousThreadsList);
+		onError: (_err, _vars, context) => {
+			if (!context) return;
+			for (const entry of context.previousThreadMessages) {
+				queryClient.setQueryData(entry.queryKey, entry.data);
 			}
-			const count = vars.messages.length;
-			// A placement refusal is a wait or a resync, not a failure to report as
-			// one: the move was never made, and the banner says which.
-			const placement = isPlacementRefusal(err);
-			if (placement) {
-				pushError(placementRefusalBanner(placement, count, "move"));
-				return;
-			}
-			pushError({
-				title:
-					count > 1
-						? `Couldn't move ${count} messages`
-						: "Couldn't move this message",
-				detail: formatErrorDetail(err),
-				error: err,
-			});
+			restoreThreadListQueries(queryClient, context.previousThreadsList);
 		},
 		onSettled: (data, _err, _vars, context) => {
 			if (!context) return;
@@ -206,54 +191,88 @@ export const useMoveMessages = ({
 	});
 
 	const moveMessages = useCallback(
-		async (
+		async function moveMessages(
 			messages: readonly MessagePlacement[],
 			destinationMailboxId: string,
 			/** Set when the server has to leave mail alone that is in another folder. */
 			expectedMailboxId?: string,
-		) => {
+		): Promise<void> {
 			if (messages.length === 0) return;
-			const mailAction = startMailAction();
-			const moved: MessagePlacement[] = [];
-			await runChunkedMutation(
+			const among = (ids: string[]) => {
+				const held = new Set(ids);
+				return messages.filter((message) => held.has(message.id));
+			};
+			/** Names all the run didn't reach, not only the call that failed. */
+			const reportFailure = (error: unknown, left: MessagePlacement[]) => {
+				const count = left.length;
+				// A placement refusal is a wait or a resync, not a failure to report as
+				// one: the move was never made, and the banner says which.
+				const placement = isPlacementRefusal(error);
+				if (placement) {
+					pushError(placementRefusalBanner(placement, count, "move"));
+					return;
+				}
+				const reason = formatErrorDetail(error);
+				const folder = labelForMailboxId(
+					destinationMailboxId,
+					queryClient.getQueryData(sidebarOptions().queryKey)?.folders ?? [],
+					queryClient.getQueryData<RemitImapConfigDescriptionResponse>(
+						configOperationsGetConfigQueryKey(),
+					)?.accounts ?? [],
+					translator,
+				);
+				pushError({
+					title:
+						count > 1
+							? `Couldn't move ${formatNumber(count)} messages`
+							: "Couldn't move this message",
+					detail: [
+						folder &&
+							`${count > 1 ? "They were" : "It was"} going to ${folder}.`,
+						reason,
+					]
+						.filter(Boolean)
+						.join(" "),
+					reportDetail: reason,
+					error,
+					target: [destinationMailboxId, ...left.map(({ id }) => id)].join(","),
+					onRetry: () => void moveAgain(left),
+				});
+			};
+			/**
+			 * The failed call may have moved the mail after all, and since then it can
+			 * have gone elsewhere. So it only moves what is still in the folder it came
+			 * from.
+			 */
+			const moveAgain = async (left: MessagePlacement[]) => {
+				const sourceOf = (message: MessagePlacement) =>
+					expectedMailboxId ?? message.mailboxId;
+				for (const source of new Set(left.map(sourceOf)))
+					await moveMessages(
+						left.filter((message) => sourceOf(message) === source),
+						destinationMailboxId,
+						source,
+					);
+			};
+
+			const { error, failedIds, refused } = await runChunkedMutation(
 				messages.map((message) => message.id),
-				async (ids) => {
-					const chunk = messages.filter((message) => ids.includes(message.id));
-					const { failureCount } = await mutateAsync({
-						messages: chunk,
+				(ids) =>
+					mutateAsync({
+						messages: among(ids),
 						destinationMailboxId,
 						expectedMailboxId,
-					});
-					// It counts the refused ones without naming them.
-					if (failureCount > 0) return;
-					moved.push(...chunk);
-				},
+					}),
 			);
+			if (error !== undefined) reportFailure(error, among(failedIds));
+			if (refused > 0)
+				pushError({
+					...refusedMoveBanner(refused, messages.length),
+					target: messages.map(({ id }) => id).join(","),
+				});
 			void invalidateSidebar(queryClient);
-			offerUndo(
-				movedTitle(destinationMailboxId),
-				{
-					kind: "move",
-					targets: moved
-						.filter((message) => message.mailboxId !== destinationMailboxId)
-						.map((message) => ({
-							id: message.id,
-							originalMailboxId: message.mailboxId,
-							mailboxId: destinationMailboxId,
-						})),
-				},
-				mailboxId,
-				mailAction,
-			);
 		},
-		[
-			mutateAsync,
-			queryClient,
-			startMailAction,
-			offerUndo,
-			movedTitle,
-			mailboxId,
-		],
+		[mutateAsync, pushError, queryClient, translator],
 	);
 
 	return { moveMessages, isPending, isError };

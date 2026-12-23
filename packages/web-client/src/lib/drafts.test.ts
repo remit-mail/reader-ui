@@ -215,4 +215,19 @@ describe("groupDraftSections", () => {
 		});
 		assert.strictEqual(sections[0].threads[0].id, "msg-xyz");
 	});
+
+	test("a draft without a subject says so", () => {
+		const [section] = groupDraftSections({
+			outboxMessages: [
+				outboxMessage({
+					outboxMessageId: "ob1",
+					accountId: "acc1",
+					subject: "",
+				}),
+			],
+			accountId: "acc1",
+			imapThreads: [],
+		});
+		assert.strictEqual(section?.threads[0]?.subject, "(No subject)");
+	});
 });
