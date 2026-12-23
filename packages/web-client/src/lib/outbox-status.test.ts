@@ -1,42 +1,41 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
-	describeOutboxStatus,
 	isOutboxListRow,
+	outboxDisplayStatus,
 	showsLastError,
 } from "./outbox-status.js";
 
-describe("describeOutboxStatus", () => {
+describe("outboxDisplayStatus", () => {
 	test("returns null for draft", () => {
-		assert.equal(describeOutboxStatus("draft"), null);
+		assert.equal(outboxDisplayStatus({ status: "draft" }), null);
 	});
 
-	test("blocked is rendered with a warning tone, not success", () => {
-		const desc = describeOutboxStatus("blocked");
-		assert.ok(desc);
-		assert.equal(desc.tone, "warning");
-		assert.equal(desc.label, "Blocked");
+	test("an unfiled message that went out stays unfiled", () => {
+		assert.equal(
+			outboxDisplayStatus({ status: "unfiled", sentAt: 1_750_000_000_000 }),
+			"unfiled",
+		);
 	});
 
-	test("sent is success tone", () => {
-		const desc = describeOutboxStatus("sent");
-		assert.ok(desc);
-		assert.equal(desc.tone, "success");
-		assert.equal(desc.label, "Sent");
+	test("an unfiled message without a sent time is unconfirmed", () => {
+		assert.equal(outboxDisplayStatus({ status: "unfiled" }), "unconfirmed");
 	});
 
-	test("unfiled says the message was sent but not filed", () => {
-		const desc = describeOutboxStatus("unfiled");
-		assert.ok(desc);
-		assert.equal(desc.tone, "warning");
-		assert.match(desc.label, /not filed/);
-	});
-
-	test("failed is error tone (distinct from blocked)", () => {
-		const desc = describeOutboxStatus("failed");
-		assert.ok(desc);
-		assert.equal(desc.tone, "error");
-		assert.notEqual(desc.tone, describeOutboxStatus("blocked")?.tone);
+	test("every other status shows as it is, with or without a sent time", () => {
+		for (const status of [
+			"queued",
+			"sending",
+			"sent",
+			"failed",
+			"blocked",
+		] as const) {
+			assert.equal(outboxDisplayStatus({ status }), status);
+			assert.equal(
+				outboxDisplayStatus({ status, sentAt: 1_750_000_000_000 }),
+				status,
+			);
+		}
 	});
 });
 
