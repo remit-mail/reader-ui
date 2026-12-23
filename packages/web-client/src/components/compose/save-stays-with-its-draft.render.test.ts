@@ -442,15 +442,17 @@ describe("a new message that is left before it has an id", () => {
 
 	it("has its last text when it is opened again before that is saved", async () => {
 		await mount(undefined);
-		let isUpdateHeld = true;
 		let created = () => {};
 		const creating = new Promise<undefined>((resolve) => {
 			created = () => resolve(undefined);
 		});
+		let updated = () => {};
+		const updating = new Promise<undefined>((resolve) => {
+			updated = () => resolve(undefined);
+		});
 		hold = (call) => {
 			if (!isWrite(call)) return;
-			if (call.method === "POST") return creating;
-			return isUpdateHeld ? new Promise(() => {}) : undefined;
+			return call.method === "POST" ? creating : updating;
 		};
 		newMessage("New first");
 		await harness.waitFor(() => writes().length === 1, "the autosave", 4000);
@@ -463,7 +465,9 @@ describe("a new message that is left before it has an id", () => {
 		await harness.waitFor(() => subject().value !== "", "the new message");
 
 		assert.equal(subject().value, "New last");
-		isUpdateHeld = false;
+		updated();
+		await harness.wait(AUTOSAVE_MS);
+		assert.deepEqual(subjects(), ["New last", "one", "two"]);
 	});
 
 	it("keeps its text when the next new message is discarded and its save fails", async () => {
@@ -481,6 +485,8 @@ describe("a new message that is left before it has an id", () => {
 		await openTwo();
 		open(undefined);
 		await harness.waitFor(() => subject().value === "New one", "its text");
+		await harness.wait(AUTOSAVE_MS);
+		assert.deepEqual(subjects(), ["New one", "one", "two"]);
 	});
 
 	it("is thrown away when Discard was pressed before it had its id", async () => {
