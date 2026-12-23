@@ -91,9 +91,10 @@ const mountMessage = async (options: DomOptions) => {
 	return { mounted, router };
 };
 
+/** Sent from where the focus is: a field in the panel would keep the letter. */
 const press = async (mounted: DomHarness, key: string): Promise<void> => {
 	mounted.dispatch(
-		mounted.window,
+		mounted.window.document.activeElement ?? mounted.window,
 		new mounted.window.KeyboardEvent("keydown", { key, bubbles: true }),
 	);
 	await settle(mounted);
@@ -115,7 +116,7 @@ describe("the intelligence keys", () => {
 			assert.equal(router.state.location.hash, "intelligence");
 
 			await press(mounted, "i");
-			assert.equal(intelligenceDrawer(mounted), null, "it stayed up");
+			assert.ok(!intelligenceDrawer(mounted), "a second i left it open");
 			assert.equal(router.state.location.hash, "");
 		});
 
