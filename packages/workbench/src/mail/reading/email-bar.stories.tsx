@@ -68,8 +68,12 @@ const world = mailWorld({
 	labels: [
 		{
 			labelId: "label-garden",
+			accountConfigId: "cfg-1",
 			name: "Garden",
 			color: "Green",
+			createdAt: 0,
+			updatedAt: 0,
+			filterCount: 0,
 			folders: [],
 		},
 	],
