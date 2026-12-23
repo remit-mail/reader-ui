@@ -1,6 +1,7 @@
 import type { RunState } from "@remit/ui";
 import { callFailureReason } from "../../lib/bulk-action-copy";
 import type { BulkRunOutcome } from "../../lib/bulk-actions";
+import { isFolderRoleRefusal } from "../ui/folder-role-refusal";
 import { isPlacementRefusal, PLACEMENT_WAIT } from "../ui/placement-refusal";
 
 /** What the run screen knows about a chunked bulk run it is reporting on. */
@@ -46,6 +47,8 @@ const refusalOf = ({
 	unconfirmed,
 }: BulkRunOutcome): string | undefined => {
 	if (error === undefined || unconfirmed) return undefined;
+	// The appointment prompt answers that one.
+	if (isFolderRoleRefusal(error)) return undefined;
 	return isPlacementRefusal(error) ? PLACEMENT_WAIT : callFailureReason(error);
 };
 

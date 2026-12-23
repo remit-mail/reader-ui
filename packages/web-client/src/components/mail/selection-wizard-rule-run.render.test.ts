@@ -216,8 +216,9 @@ it("says at once that a move outside the inbox was refused, while the job runs",
 	await mounted.waitFor(() =>
 		mounted.text().includes("That folder is read only."),
 	);
-	assert.match(mounted.text(), /Couldn't move this message/);
+	assert.match(mounted.text(), /Mail you ticked in other folders wasn't moved/);
 	assert.match(mounted.text(), /Moving the mail already in your mailbox/);
+	assert.equal(mounted.query('[aria-label="Notifications"]'), null);
 });
 
 it("goes on where a pass ended, and closes once nothing is left", async () => {

@@ -669,7 +669,6 @@ function SelectionWizardSession({
 		});
 	}, []);
 
-	const isStandingRule = named.scope === "standing" || named.scope === "until";
 	const runBulk = useCallback(
 		async (
 			targets: readonly (string | BulkActionTarget)[],
@@ -685,12 +684,7 @@ function SelectionWizardSession({
 				return;
 			}
 			setBulkRun({ matched: targets.length, sent: targets });
-			const sent: EscalatedAction =
-				action.kind === "delete"
-					? { ...action, retriedIn }
-					: action.kind === "move" && isStandingRule
-						? { ...action, besideRuleJob: true }
-						: action;
+			const sent = action.kind === "delete" ? { ...action, retriedIn } : action;
 			// The list's own runner also ends the selection it escalated.
 			const started = await (escalated
 				? escalated.run(sent, claimEnding, targets)
@@ -707,7 +701,6 @@ function SelectionWizardSession({
 			verb,
 			named.moveMailboxId,
 			junkMailboxId,
-			isStandingRule,
 			runAction,
 			claimEnding,
 		],

@@ -1187,6 +1187,27 @@ export const RunRulePassGoesOnMoveUnconfirmed: Story = {
 	),
 };
 
+/** The rule's pass goes on. The server refused the move of the ticked mail outside the inbox. */
+export const RunRulePassGoesOnMoveRefused: Story = {
+	name: "Run — rule's pass goes on, move refused",
+	play: shows([
+		"Rule saved. Moving the mail already in your mailbox…",
+		/^Mail you ticked in other folders wasn't moved\. That folder is read only\./,
+	]),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "backApplyRunning",
+				runRefusal: "That folder is read only.",
+			}}
+		/>
+	),
+};
+
 export const RunNoDestination: Story = {
 	name: "Run — nowhere to file into",
 	play: shows(
@@ -1234,7 +1255,7 @@ export const RunBackApplyFailedAndMoveRefused: Story = {
 	name: "Run — back-apply failed, other folders refused",
 	play: shows([
 		"Rule saved — some mail stayed put",
-		/^The mail you ticked in other folders was left alone\. A delete of 1,284 messages in Inbox is still running/,
+		/^Mail you ticked in other folders was left alone\. A delete of 1,284 messages in Inbox is still running/,
 		"Retry 2",
 	]),
 	render: () => (
@@ -1259,7 +1280,7 @@ export const RunInboxDoneAndMoveRefused: Story = {
 		[
 			"Rule saved — some mail stayed put",
 			/^3 organized\./,
-			/^The mail you ticked in other folders was left alone\. A delete of 1 message in Inbox/,
+			/^Mail you ticked in other folders was left alone\. A delete of 1 message in Inbox/,
 		],
 		[/the rest/],
 	),

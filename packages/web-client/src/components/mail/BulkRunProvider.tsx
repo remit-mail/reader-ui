@@ -289,14 +289,6 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				setRun(undefined);
 			}
 
-			// The screen says how the run ended and why. A banner would say it twice,
-			// and on a phone it lies over the way out. While a rule's own job goes on,
-			// the screen is about that, so a refused move beside it needs the banner.
-			const isBesideRuleJob =
-				request.action.kind === "move" && request.action.besideRuleJob;
-			const saidInPlace =
-				reportedInPlace && (outcome.unconfirmed || !isBesideRuleJob);
-
 			// A provenance refusal is answered by the appointment prompt exactly as
 			// it is on the single-row path (#887, #876). Left to the banner it
 			// arrives as the API's own sentence — "Appoint one under Settings ›
@@ -333,7 +325,9 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 						}
 					},
 				});
-			} else if (outcome.error && !saidInPlace) {
+			} else if (outcome.error && !reportedInPlace) {
+				// A screen that shows the run says how it ended and why. A banner would
+				// say it twice, and on a phone it lies over the way out.
 				const placement = isPlacementRefusal(outcome.error);
 				const failure = callFailureBanner(outcome.error);
 				pushError(
@@ -345,6 +339,8 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 							)
 						: {
 								...failure,
+								// Nothing was sent for a page of the search that didn't load.
+								severity: outcome.unconfirmed ? "warning" : "error",
 								detail:
 									failure.detail ??
 									bulkActionFailureDetail(request.action.kind),
@@ -358,7 +354,8 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				);
 			}
 			// A screen of a run that broke off tells only of the mail it didn't reach.
-			const isRefusalSaid = saidInPlace && !outcome.error && !outcome.cancelled;
+			const isRefusalSaid =
+				reportedInPlace && !outcome.error && !outcome.cancelled;
 			if (!refusal && outcome.refused > 0 && !isRefusalSaid) {
 				// One banner for the run, not one per chunk: a select-all is walked a
 				// hundred ids at a time, and a refusal in each would stack banners

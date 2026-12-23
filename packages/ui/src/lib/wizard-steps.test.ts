@@ -785,6 +785,29 @@ describe("runCopy", () => {
 		assert.equal(refused("runStopped").failureListLabel, "Not deleted");
 	});
 
+	it("says why ticked mail in other folders wasn't moved, during the rule's pass and after it", () => {
+		const refusal = "That folder is read only.";
+		const rule = (state: RunState) =>
+			runCopy({
+				state,
+				verb: "organize",
+				scope: "standing",
+				matched: 2,
+				applied: 1,
+				failed: 1,
+				refusal,
+			});
+		assert.match(
+			rule("backApplyRunning").leftAlone ?? "",
+			/wasn't moved\. That folder is read only\. You can try again here/,
+		);
+		assert.match(
+			rule("runStopped").detail,
+			/The rest stayed where it was\. That folder is read only\. The rule/,
+		);
+		assert.equal(rule("runStopped").leftAlone, undefined);
+	});
+
 	it("doesn't list mail as not moved that may have moved", () => {
 		const { failureListLabel } = runCopy({
 			state: "runStopped",
@@ -849,7 +872,7 @@ describe("runCopy", () => {
 		});
 		assert.equal(
 			copy.leftAlone,
-			`The mail you ticked in other folders was left alone. ${failureReason} Then tick that mail again to move it.`,
+			`Mail you ticked in other folders was left alone. ${failureReason} Then tick that mail again to move it.`,
 		);
 		assert.doesNotMatch(copy.detail, /other folders/);
 		assert.equal(copy.retryLabel, "Retry 2");

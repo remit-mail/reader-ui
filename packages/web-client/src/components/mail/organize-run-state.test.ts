@@ -170,6 +170,32 @@ describe("savedRuleRun", () => {
 			});
 	});
 
+	it("gives the server's reason for a refused direct run while the job goes on", () => {
+		const refusal = "That folder is read only.";
+		const job = run("backApplyRunning", 5, 2);
+		const direct = { ...run("runStopped", 2, 0, 2), refusal };
+		assert.deepEqual(savedRuleRun<typeof direct | typeof job>(job, direct), {
+			...job,
+			refusal,
+		});
+	});
+
+	it("tells of ticked mail that was elsewhere, however the job went", () => {
+		const direct = run("backApplyComplete", 2, 1, 1);
+		for (const job of [
+			run("backApplyRunning", 5, 2),
+			run("backApplyFailed", 5, 3, 2),
+		]) {
+			const said: { state: RunState; failureReason?: string } = savedRuleRun(
+				job,
+				direct,
+			);
+			assert.equal(said.state, job.state);
+			assert.match(said.failureReason ?? "", /moved or changed/);
+		}
+		assert.equal(savedRuleRun(run("backApplyComplete", 5, 5), direct), direct);
+	});
+
 	it("reports the one that fell short, and both as one", () => {
 		const complete = run("backApplyComplete", 5, 5);
 		const stopped = run("runStopped", 2, 1, 1);

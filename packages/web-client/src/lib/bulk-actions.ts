@@ -56,8 +56,6 @@ export type EscalatedAction =
 	| {
 			kind: "move";
 			destinationMailboxId: string;
-			/** The move of a new rule's ticked mail, which goes on beside the rule's own job. */
-			besideRuleJob?: true;
 	  }
 	| { kind: "markRead" };
 

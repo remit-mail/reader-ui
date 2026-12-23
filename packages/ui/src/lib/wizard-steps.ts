@@ -447,7 +447,10 @@ export interface RunOutcome {
 	 * On a saved rule's pass it is why ticked mail in other folders was not sent.
 	 */
 	failureReason?: string;
-	/** What the server said when it refused a call. The same commit can work later. */
+	/**
+	 * What the server said when it refused a call. The same commit can work later.
+	 * While a saved rule's pass goes on, it is about ticked mail in other folders.
+	 */
 	refusal?: string;
 	/**
 	 * The call that failed may have worked: no answer came, or an error halfway.
@@ -529,6 +532,14 @@ export const runCopy = ({
 		failed > 0
 			? `Retry ${failed}${remaining > 0 ? " and continue" : ""}`
 			: "Try again";
+	const leftAlone = (): string | undefined => {
+		if (inFlight && refusal !== undefined)
+			return `Mail you ticked in other folders wasn't moved. ${refusal} You can try again here when this is done.`;
+		if (inFlight && unconfirmed)
+			return "Remit isn't sure about the mail you ticked in other folders. The server didn't confirm its move, so some of it may not have moved. You can try again here when this is done.";
+		if (failureReason === undefined) return undefined;
+		return `Mail you ticked in other folders was left alone. ${failureReason} Then tick that mail again to move it.`;
+	};
 	const shared = {
 		// A create that failed did not finish, so the header does not say it did.
 		screenTitle: inFlight || state === "commitFailed" ? label : "Done",
@@ -545,12 +556,7 @@ export const runCopy = ({
 			state === "runStopped" && refusal === undefined
 				? "Not confirmed"
 				: `Not ${done}`,
-		leftAlone:
-			inFlight && unconfirmed
-				? "Remit isn't sure about the mail you ticked in other folders. The server didn't confirm its move, so some of it may not have moved. You can try again here when this is done."
-				: failureReason === undefined
-					? undefined
-					: `The mail you ticked in other folders was left alone. ${failureReason} Then tick that mail again to move it.`,
+		leftAlone: leftAlone(),
 	};
 
 	if (state === "saving") {
@@ -648,7 +654,7 @@ export const runCopy = ({
 					? "Rule saved — Remit isn't sure about the rest"
 					: "Rule saved — some mail stayed put",
 			detail: standing
-				? `${failed > 0 ? `${applied} of ${matched}` : applied} ${done}. The rest ${unconfirmed ? "may have moved too" : "stayed where it was, apart from any mail already on its way when the run stopped"}.${more}${ruleStands}`
+				? `${failed > 0 ? `${applied} of ${matched}` : applied} ${done}. ${refusal === undefined ? `The rest ${unconfirmed ? "may have moved too" : "stayed where it was, apart from any mail already on its way when the run stopped"}.` : `The rest stayed where it was. ${refusal}`}${more}${ruleStands}`
 				: `${applied} of ${matched} ${done}. ${refusal === undefined ? "The rest were not sent, apart from the ones already on their way when the run stopped — those may still have gone through." : `The rest stayed where it was. ${refusal}`}`,
 			tone: "warning",
 			dismissLabel: "Close",
