@@ -433,6 +433,7 @@ export {
 	type IsolatedEmailFrameProps,
 	measureContentAxis,
 } from "./components/isolated-email-frame.js";
+export { KeptResults, SearchingStatus } from "./components/kept-results.js";
 export {
 	KeyboardHintBar,
 	type KeyboardHintBarProps,

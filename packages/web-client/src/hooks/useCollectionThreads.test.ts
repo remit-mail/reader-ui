@@ -1,5 +1,5 @@
 /**
- * useCollectionThreads — regression cover for issue #70.
+ * The threads of a collection — regression cover for issue #70.
  *
  * The Starred pane rendered its rows from `GET /threads?starred=true` but
  * resolved the open thread from the unfiltered (INBOX-scoped) listing. Rows for
@@ -21,10 +21,11 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { STARRED } from "../lib/collection-criteria.js";
 import {
+	collectionThreadsOptions,
 	collectionThreadsQueryKey,
-	useCollectionThreads,
 	useCollectionUnreadCount,
 } from "./useCollectionThreads.js";
+import { useThreadListing } from "./useThreadListing.js";
 
 interface Page {
 	items: RemitImapThreadMessageResponse[];
@@ -82,7 +83,7 @@ function renderHook(
 	let captured: RemitImapThreadMessageResponse[] = [];
 
 	function Capture() {
-		captured = useCollectionThreads(STARRED).threads;
+		captured = useThreadListing(collectionThreadsOptions(STARRED)).threads;
 		return null;
 	}
 
@@ -97,7 +98,7 @@ function renderHook(
 	return captured;
 }
 
-describe("useCollectionThreads", () => {
+describe("the threads of a collection", () => {
 	test("returns no threads when the listing is empty", () => {
 		assert.deepEqual(renderHook([{ items: [] }]), []);
 	});
