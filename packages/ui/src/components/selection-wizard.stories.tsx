@@ -56,6 +56,8 @@ interface WizardEntry {
 	restriction?: SelectionRestriction;
 	runState?: RunState;
 	runFailureReason?: string;
+	/** The call that failed may have worked. */
+	runUnconfirmed?: boolean;
 	failedBeyondNamed?: number;
 	/** Messages a finished delete was refused for. */
 	leftAlone?: number;
@@ -395,6 +397,7 @@ function WizardDriver({
 				failedCount:
 					entry.failedBeyondNamed ?? entry.leftAlone ?? failures.length,
 				failureReason: entry.runFailureReason,
+				unconfirmed: entry.runUnconfirmed,
 				remaining: entry.remaining,
 				onRetry: () =>
 					setRunState(
@@ -644,10 +647,7 @@ export const DeleteReviewProperties: Story = {
 
 export const DeleteLeftSomeAlone: Story = {
 	name: "Delete — some mail left alone",
-	play: shows([
-		"Deleted 2",
-		/2 of 3 deleted\. Remit left the rest where they are\./,
-	]),
+	play: shows(["Deleted 2", /2 of 3 deleted\. Remit left the rest alone\./]),
 	render: () => (
 		<Flow
 			preselected={3}
@@ -1064,6 +1064,47 @@ export const RunCommitFailed: Story = {
 				startAt: "run",
 				scope: "standing",
 				runState: "commitFailed",
+			}}
+		/>
+	),
+};
+
+/** No answer came, so the rule may be on the server. */
+export const RunRuleUnconfirmed: Story = {
+	name: "Run — rule may be saved",
+	play: shows(
+		["Remit isn't sure the rule is saved", /looks for the rule first/],
+		[/Nothing has changed/],
+	),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "commitFailed",
+				runUnconfirmed: true,
+			}}
+		/>
+	),
+};
+
+export const RunDeleteUnconfirmed: Story = {
+	name: "Run — mail may be deleted",
+	play: shows(
+		["Remit isn't sure this worked", /some mail may be deleted already/],
+		[/Nothing has changed/],
+	),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "delete",
+				startAt: "run",
+				scope: "once",
+				runState: "commitFailed",
+				runUnconfirmed: true,
 			}}
 		/>
 	),

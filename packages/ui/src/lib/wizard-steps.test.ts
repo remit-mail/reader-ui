@@ -691,6 +691,57 @@ describe("runCopy", () => {
 		assert.equal(outcome("commitFailed", "once").title, "Couldn't start move");
 	});
 
+	it("claims nothing about a call that may have worked", () => {
+		const unsure = (over: Partial<Parameters<typeof runCopy>[0]>) =>
+			runCopy({
+				state: "commitFailed",
+				verb: "delete",
+				matched: 2,
+				applied: 0,
+				failed: 0,
+				unconfirmed: true,
+				...over,
+			});
+		assert.match(unsure({}).detail, /some mail may be deleted already/);
+		assert.match(
+			unsure({ matched: 1, verb: "move" }).detail,
+			/the email may be moved already/,
+		);
+		assert.match(
+			unsure({ scope: "standing" }).detail,
+			/looks for the rule first/,
+		);
+		for (const state of [
+			"commitFailed",
+			"backApplyStartFailed",
+			"backApplyRestartFailed",
+		] as const) {
+			const { title, detail, retryLabel } = unsure({
+				state,
+				scope: "standing",
+				failed: 2,
+			});
+			assert.doesNotMatch(
+				`${title} ${detail}`,
+				/Nothing has changed|Couldn't|never started|still where they were/,
+			);
+			assert.ok(retryLabel);
+		}
+	});
+
+	it("says that a retry also goes on with the rest", () => {
+		const { retryLabel } = runCopy({
+			state: "backApplyFailed",
+			verb: "organize",
+			scope: "standing",
+			matched: 500,
+			applied: 499,
+			failed: 1,
+			remaining: 320,
+		});
+		assert.equal(retryLabel, "Retry 1 and continue");
+	});
+
 	// #522: a commit that resolved no destination fails the same way every time
 	// it is sent. Stating "Nothing has changed" over a Try again leaves the user
 	// pressing a control that can never work, with nothing naming the setting

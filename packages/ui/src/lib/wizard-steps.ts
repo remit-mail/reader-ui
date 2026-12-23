@@ -447,6 +447,8 @@ export interface RunOutcome {
 	 * On a saved rule's pass it is why ticked mail in other folders was not sent.
 	 */
 	failureReason?: string;
+	/** The call that failed may have worked: no answer came, or an error halfway. */
+	unconfirmed?: boolean;
 	/**
 	 * How many messages past this pass may still match. The mail server takes a
 	 * match in passes, and counts what is left before the rule reads it, so fewer
@@ -494,6 +496,7 @@ export const runCopy = ({
 	applied,
 	failed,
 	failureReason,
+	unconfirmed,
 	remaining = 0,
 }: RunOutcome): RunCopy => {
 	const { label, present, past } = verbCopy(verb);
@@ -513,7 +516,10 @@ export const runCopy = ({
 	const ruleStands = standing
 		? " The rule itself is saved and keeps working on new mail."
 		: "";
-	const retryFailed = failed > 0 ? `Retry ${failed}` : "Try again";
+	const retryFailed =
+		failed > 0
+			? `Retry ${failed}${remaining > 0 ? " and continue" : ""}`
+			: "Try again";
 	const shared = {
 		// A create that failed did not finish, so the header does not say it did.
 		screenTitle: inFlight || state === "commitFailed" ? label : "Done",
@@ -577,7 +583,7 @@ export const runCopy = ({
 				: `${past} ${applied}`,
 			detail: `${
 				applied < matched
-					? `${applied} of ${matched} ${done}. Remit left the rest where they are.`
+					? `${applied} of ${matched} ${done}. Remit left the rest alone.`
 					: `${applied} ${done}.`
 			}${more} Your mail server is still catching up, so the list can lag behind.`,
 			tone: "warning",
@@ -605,7 +611,7 @@ export const runCopy = ({
 				: `Stopped after ${applied}`,
 			detail: standing
 				? `${failed > 0 ? `${applied} of ${matched}` : applied} ${done}. The rest stayed where it was, apart from any mail already on its way when the run stopped.${more}${ruleStands}`
-				: `${applied} of ${matched} ${done}. The rest were not sent, apart from the ones already on their way when you stopped — those may still have gone through.`,
+				: `${applied} of ${matched} ${done}. The rest were not sent, apart from the ones already on their way when the run stopped — those may still have gone through.`,
 			tone: "warning",
 			dismissLabel: "Close",
 			retryLabel: retryFailed,
@@ -614,10 +620,12 @@ export const runCopy = ({
 	if (state === "backApplyRestartFailed") {
 		return {
 			...shared,
-			title: standing
-				? "Rule saved — couldn't go on with the rest"
-				: "Couldn't go on with the rest",
-			detail: `${reached}${failed > 0 ? ", which are still where they were" : ""}.${more}${ruleStands} Check your connection and try again.`,
+			title: unconfirmed
+				? `${standing ? "Rule saved — " : ""}Remit isn't sure about the rest`
+				: standing
+					? "Rule saved — couldn't go on with the rest"
+					: "Couldn't go on with the rest",
+			detail: `${reached}${failed > 0 && !unconfirmed ? ", which are still where they were" : ""}.${more}${ruleStands}${unconfirmed ? " The server didn't confirm the next pass." : ""} Check your connection and try again.`,
 			tone: "warning",
 			dismissLabel: "Close",
 			retryLabel: retryFailed,
@@ -627,11 +635,28 @@ export const runCopy = ({
 		return {
 			...shared,
 			title: "Rule saved",
-			detail:
-				"New mail follows it automatically. The pass over the mail already in your mailbox never started.",
+			detail: `New mail follows it automatically. ${
+				unconfirmed
+					? "Remit isn't sure the pass over the mail already in your mailbox started."
+					: "The pass over the mail already in your mailbox never started."
+			}`,
 			tone: "warning",
 			dismissLabel: "Not now",
 			retryLabel: "Run it over existing mail",
+		};
+	}
+	if (unconfirmed) {
+		return {
+			...shared,
+			title: standing
+				? "Remit isn't sure the rule is saved"
+				: "Remit isn't sure this worked",
+			detail: standing
+				? "The server didn't confirm it. Try again looks for the rule first, and saves it only if it isn't there."
+				: `The server didn't confirm it, so ${matched === 1 ? "the email" : "some mail"} may be ${done} already. Try again does only what is left.`,
+			tone: "warning",
+			dismissLabel: "Close",
+			retryLabel: "Try again",
 		};
 	}
 	// A stated reason is a failure the same commit cannot get past, so the way

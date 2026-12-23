@@ -128,7 +128,11 @@ const pressInWizard = async (
  * The list with one message per folder given, `m0` on, all of them ticked, and
  * the wizard open on Delete.
  */
-const openDelete = async (folders: readonly string[], opensOn: string) => {
+const openDelete = async (
+	folders: readonly string[],
+	opensOn: string,
+	losesAnswer = false,
+) => {
 	const mail = {
 		listed: folders.map((mailboxId, index) =>
 			makeThreadMessage({
@@ -161,6 +165,7 @@ const openDelete = async (folders: readonly string[], opensOn: string) => {
 		if (call.path.endsWith("/messages/delete")) {
 			const successCount = mail.listed.length;
 			mail.listed = [];
+			if (losesAnswer) throw new TypeError("Failed to fetch");
 			return { successCount, failureCount: 0 };
 		}
 		return { items: [] };
@@ -250,4 +255,36 @@ it("deletes only the ticked rows still in the list at the commit", async () => {
 	);
 
 	assert.deepEqual(requests.to("/messages/delete")[0].body?.messageIds, ["m1"]);
+});
+
+it("isn't sure about a delete whose answer is lost, and ends well on Try again", async () => {
+	const { mounted, router, requests } = await openDelete(
+		["inbox", "inbox"],
+		"Step 1 of 2",
+		true,
+	);
+	const listed = () =>
+		requests.calls.filter(({ path }) => path.endsWith("/inbox/threads")).length;
+	const before = listed();
+	await pressInWizard(mounted, "Delete");
+	await mounted.waitFor(
+		() => mounted.text().includes("some mail may be deleted already"),
+		"the wizard to say that it isn't sure",
+	);
+	assert.match(mounted.text(), /2 messages may not have been deleted/);
+	assert.doesNotMatch(mounted.text(), /Nothing has changed|Couldn't/);
+	await mounted.waitFor(() => listed() > before, "the list to be read again");
+
+	await pressInWizard(mounted, "Try again");
+	await mounted.waitFor(
+		() => router.state.location.search.wizard === undefined,
+		"the wizard to close",
+	);
+	assert.equal(requests.to("/messages/delete").length, 1);
+	assert.deepEqual(requests.to("/messages/move")[0]?.body, {
+		messageIds: ["m0", "m1"],
+		destinationMailboxId: "trash",
+		expectedMailboxId: "inbox",
+	});
+	assert.equal(router.state.location.href, LIST_PATH);
 });

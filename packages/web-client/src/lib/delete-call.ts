@@ -27,14 +27,16 @@ export const sendDelete = async (
 ): Promise<BatchResult> => {
 	const trash =
 		row?.isRetry && row.permanent === false && row.accountId
-			? readTrashByAccount(queryClient).get(row.accountId)?.mailboxId
+			? readTrashByAccount(queryClient).get(row.accountId)
 			: undefined;
-	if (row && trash)
+	// Where the chosen Trash is gone, the server refuses the delete below, and the
+	// app asks for a new one.
+	if (row && trash?.mailboxId && trash.source !== "Stale")
 		return (
 			await messageBulkOperationsMoveMessages({
 				body: {
 					messageIds,
-					destinationMailboxId: trash,
+					destinationMailboxId: trash.mailboxId,
 					expectedMailboxId: row.mailboxId,
 				},
 				signal,

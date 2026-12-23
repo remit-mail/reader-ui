@@ -2,6 +2,7 @@ import type {
 	RemitImapCreateFilterInput,
 	RemitImapFilterClause,
 	RemitImapFilterMatchOperator,
+	RemitImapFilterResponse,
 	RemitImapFilterScope,
 	RemitImapOrganizeInput,
 } from "@remit/api-http-client/types.gen.ts";
@@ -171,6 +172,37 @@ export const buildWizardDraft = ({
 	expiresAt:
 		ruleScope === "until" ? pickedDateToExpiresAt(until ?? "") : undefined,
 });
+
+const words = (value: string): string => value.trim().split(/\s+/).join(" ");
+
+/** The server keeps a domain as its bare host, and words with one space between. */
+const isSameClause = (
+	saved: RemitImapFilterClause,
+	sent: RemitImapFilterClause,
+): boolean => {
+	if (saved.field !== sent.field) return false;
+	if (sent.field === "FromDomain")
+		return sent.value.toLowerCase().includes(saved.value);
+	return words(saved.value) === words(sent.value);
+};
+
+/** Whether a rule on the server is the one this create asked for. */
+export const isSameRule = (
+	saved: RemitImapFilterResponse,
+	sent: RemitImapCreateFilterInput,
+): boolean =>
+	saved.state === "Active" &&
+	saved.name === sent.name &&
+	saved.scope === sent.scope &&
+	(sent.expiresAt === undefined ||
+		Date.parse(saved.expiresAt ?? "") === Date.parse(sent.expiresAt)) &&
+	saved.matchOperator === sent.matchOperator &&
+	saved.actionLabelId === sent.actionLabelId &&
+	saved.actionMailboxId === sent.actionMailboxId &&
+	saved.literalClauses.length === sent.literalClauses?.length &&
+	sent.literalClauses.every((clause, index) =>
+		isSameClause(saved.literalClauses[index], clause),
+	);
 
 /**
  * Build the `createFilter` body for a standing or temporary filter. `ttl` is

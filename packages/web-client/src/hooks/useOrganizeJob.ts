@@ -145,6 +145,8 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 		progress,
 		/** Where the next pass over the same match starts. */
 		resumeFrom,
+		/** The last pass went on where an earlier one ended. */
+		isContinued: createMutation.variables?.body.startPosition !== undefined,
 		isStarting: createMutation.isPending,
 		isRunning: !!organizeJobId && !isDone,
 		isDone,

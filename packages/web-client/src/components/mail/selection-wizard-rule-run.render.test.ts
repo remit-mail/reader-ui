@@ -37,6 +37,10 @@ afterEach(() => {
 const saveRule = async (
 	job: (call: HttpCall) => object,
 	move: () => unknown,
+	filters: (call: HttpCall) => unknown = () => ({
+		filterId: "filter",
+		organizeJobId: "job",
+	}),
 ) => {
 	let finished = false;
 	const requests = mockFetch((call) => {
@@ -57,8 +61,7 @@ const saveRule = async (
 				makeMailbox({ mailboxId: "work", fullPath: "Work" }),
 				makeMailbox({ mailboxId: "receipts", fullPath: "Receipts" }),
 			]);
-		if (call.path.endsWith("/filters") && call.method === "POST")
-			return { filterId: "filter", organizeJobId: "job" };
+		if (call.path.endsWith("/filters")) return filters(call);
 		if (call.path.includes("/organize") && !call.path.endsWith("/preview"))
 			return {
 				organizeJobId: "job",
@@ -204,4 +207,76 @@ it("goes on where a pass ended, and closes once nothing is left", async () => {
 	assert.equal(pass?.body?.filterId, "filter");
 	assert.equal(pass?.body?.startPosition, "p500");
 	assert.equal(requests.to("/messages/move").length, 1);
+});
+
+it("saves a rule once when the answer to the first try is lost", async () => {
+	const saved: object[] = [];
+	let reachable = false;
+	const { mounted, requests, press, finished } = await saveRule(
+		() => ({}),
+		() => ({ successCount: 1, failureCount: 0 }),
+		({ method, body, url }) => {
+			if (method === "POST") {
+				saved.push({ ...body, filterId: "filter", state: "Active" });
+				throw new TypeError("Failed to fetch");
+			}
+			if (!reachable) return httpError(503);
+			return url.includes("continuationToken")
+				? { items: saved }
+				: { items: [], continuationToken: "page-2" };
+		},
+	);
+	const unsure = "Remit isn't sure the rule is saved";
+	await mounted.waitFor(() => mounted.text().includes(unsure));
+	assert.doesNotMatch(mounted.text(), /Nothing has changed|Couldn't save/);
+
+	await press("Try again");
+	await mounted.waitFor(
+		() => requests.to("/filters").filter((call) => !isPost(call)).length === 1,
+	);
+	await mounted.waitFor(() => mounted.text().includes(unsure));
+
+	reachable = true;
+	await press("Try again");
+	await mounted.waitFor(finished);
+	assert.equal(saved.length, 1);
+	assert.deepEqual(
+		requests
+			.to("/organize")
+			.filter(isPost)
+			.map(({ body }) => body?.filterId),
+		["filter"],
+	);
+	assert.equal(requests.to("/messages/move").length, 1);
+});
+
+it("saves the rule on Try again when it isn't on the server", async () => {
+	let creates = 0;
+	const { mounted, press, finished } = await saveRule(
+		() => ({}),
+		() => ({ successCount: 1, failureCount: 0 }),
+		({ method }) => {
+			if (method !== "POST") return { items: [] };
+			creates += 1;
+			return creates === 1
+				? httpError(503)
+				: { filterId: "filter", organizeJobId: "job" };
+		},
+	);
+	await mounted.waitFor(() => mounted.text().includes("Remit isn't sure"));
+	await press("Try again");
+	await mounted.waitFor(finished);
+	assert.equal(creates, 2);
+});
+
+it("says nothing has changed when the server refused the rule", async () => {
+	const { mounted } = await saveRule(
+		() => ({}),
+		() => ({ successCount: 1, failureCount: 0 }),
+		() => httpError(400, "That folder is gone."),
+	);
+	await mounted.waitFor(() =>
+		mounted.text().includes("Couldn't save the rule"),
+	);
+	assert.match(mounted.text(), /Nothing has changed\./);
 });
