@@ -1,23 +1,26 @@
-import { Button, DrawerRow } from "@remit/ui";
+import { Button, cn, DrawerRow } from "@remit/ui";
 import { Download, X } from "@remit/ui/icons";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useInstall } from "./InstallProvider";
 
-/** The offer as the last rows of the phone's folder drawer show it. */
-export function InstallAppRow({ onInstall }: { onInstall: () => void }) {
+/** The offer to install, with its dismiss button. */
+function InstallOffer({
+	className,
+	children,
+}: {
+	className?: string;
+	children: (offer: { title: string; install: () => void }) => ReactNode;
+}) {
 	const state = useInstall();
 	const { t } = useTranslation("common", { useSuspense: false });
 	if (!state?.available || state.dismissed) return null;
 	return (
-		<div className="flex items-center">
-			<DrawerRow
-				icon={<Download />}
-				label={t("install.title", "Install app")}
-				onClick={() => {
-					state.install();
-					onInstall();
-				}}
-			/>
+		<div className={cn("flex items-center", className)}>
+			{children({
+				title: t("install.title", "Install app"),
+				install: state.install,
+			})}
 			<Button
 				variant="ghost"
 				size="icon-lg"
@@ -31,30 +34,38 @@ export function InstallAppRow({ onInstall }: { onInstall: () => void }) {
 	);
 }
 
-export function InstallApp() {
-	const state = useInstall();
-	const { t } = useTranslation("common", { useSuspense: false });
-	if (!state?.available || state.dismissed) return null;
+/** The offer as the last rows of the phone's folder drawer show it. */
+export function InstallAppRow({ onInstall }: { onInstall: () => void }) {
 	return (
-		<div className="flex items-center px-2 py-1">
-			<Button
-				variant="ghost"
-				className="min-h-11 flex-1 justify-start"
-				onClick={state.install}
-			>
-				<Download />
-				{t("install.title", "Install app")}
-			</Button>
-			<Button
-				variant="ghost"
-				size="icon-lg"
-				className="size-11"
-				aria-label={t("install.dismiss", "Dismiss install option")}
-				onClick={state.dismiss}
-			>
-				<X />
-			</Button>
-		</div>
+		<InstallOffer>
+			{({ title, install }) => (
+				<DrawerRow
+					icon={<Download />}
+					label={title}
+					onClick={() => {
+						install();
+						onInstall();
+					}}
+				/>
+			)}
+		</InstallOffer>
+	);
+}
+
+export function InstallApp() {
+	return (
+		<InstallOffer className="px-2 py-1">
+			{({ title, install }) => (
+				<Button
+					variant="ghost"
+					className="min-h-11 flex-1 justify-start"
+					onClick={install}
+				>
+					<Download />
+					{title}
+				</Button>
+			)}
+		</InstallOffer>
 	);
 }
 

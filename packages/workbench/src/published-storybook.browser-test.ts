@@ -376,8 +376,16 @@ describe("the Storybook build published under a path prefix", () => {
 			);
 			const drawer = page.getByRole("dialog", { name: "Folders" });
 			const gone = () => drawer.waitFor({ state: "detached" });
+			const opened = async () => {
+				await drawer.waitFor();
+				await page.waitForFunction(
+					(sheet) =>
+						sheet && sheet.getBoundingClientRect().bottom <= innerHeight + 1,
+					await drawer.elementHandle(),
+				);
+			};
 			const pullDown = async () => {
-				await page.waitForTimeout(400);
+				await opened();
 				await drag(page, await centre(page, "heading", "Folders"), 250);
 				await gone();
 			};
@@ -390,13 +398,11 @@ describe("the Storybook build published under a path prefix", () => {
 				await drag(page, await centre(page, "button", button), -120, {
 					moves: 2,
 				});
-				await drawer.waitFor();
 				await pullDown();
 			}
 
 			await page.getByRole("button", { name: "Mail", exact: true }).tap();
-			await drawer.waitFor();
-			await page.waitForTimeout(400);
+			await opened();
 			const list = await drawer.boundingBox();
 			assert.ok(list && list.height <= viewport.height * 0.65 + 1);
 			const low = { x: viewport.width / 2, y: viewport.height - 100 };
@@ -405,7 +411,7 @@ describe("the Storybook build published under a path prefix", () => {
 			await expectInView(first, false);
 			await pullDown();
 			await page.getByRole("button", { name: "Mail", exact: true }).tap();
-			await drawer.waitFor();
+			await opened();
 			await expectInView(first, true);
 
 			const travel = drawer.getByRole("link", { name: "Travel" });
@@ -416,7 +422,7 @@ describe("the Storybook build published under a path prefix", () => {
 			await place.waitFor();
 
 			await page.getByRole("button", { name: "Mail", exact: true }).tap();
-			await drawer.waitFor();
+			await opened();
 			await back(page);
 			await gone();
 			await place.waitFor();

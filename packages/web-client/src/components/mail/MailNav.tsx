@@ -10,7 +10,8 @@ import { Bug, LogOut, Settings } from "@remit/ui/icons";
 import { useAuthProvider } from "../../auth/provider";
 import { useWarningsAttention } from "../../hooks/useWarningsAttention";
 import { openBugReport } from "../../lib/bug-report";
-import { NavLink } from "../../routing";
+import { isPlainClick } from "../../lib/plain-click";
+import { NavLink, useLeavePanel } from "../../routing";
 import { InstallAppRow } from "../install/InstallApp";
 import { NavIconBadge } from "../NavIconBadge";
 import { MailDrawerAdapter } from "./MailSidebarAdapter";
@@ -55,9 +56,13 @@ export function MailNav({ accounts, onClose }: MailNavProps) {
 /** Settings, in the drawer's title row. */
 export function MailNavSettings() {
 	const attention = useWarningsAttention();
+	const leavePanel = useLeavePanel();
 	return (
 		<NavLink
 			to="/settings/accounts"
+			onClick={(event) => {
+				if (isPlainClick(event)) leavePanel();
+			}}
 			aria-label={attention ? `Settings — ${attention}` : "Settings"}
 			className={cn(
 				buttonVariants({ variant: "ghost", size: "icon" }),
