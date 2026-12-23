@@ -2,9 +2,9 @@ import { type ReactNode, useState } from "react";
 import {
 	ChevronDown,
 	ChevronRight,
+	Clock,
 	Folder,
 	Inbox,
-	Send,
 	Star,
 } from "../icons.js";
 import { cn } from "../lib/cn.js";
@@ -117,7 +117,7 @@ function AccountFolders({ account, ...goTo }: GoTo & { account: NavAccount }) {
 			))}
 			{account.outboxPending !== undefined && (
 				<DrawerRow
-					icon={<Send />}
+					icon={<Clock />}
 					label="Outbox"
 					count={account.outboxPending}
 					current={goTo.selectedNavId === "outbox"}
@@ -237,8 +237,8 @@ function LabelChips({
 /**
  * Every mail list a reader can open, as the phone's bottom drawer shows it. What
  * is opened most comes first: the unified inbox, each account's Inbox, Starred
- * and the labels. Then come the accounts. The one the reader is in is open and
- * lists every folder; the others are one row each, and opening one closes it.
+ * and the labels. Then come the accounts: one row each, and last the one the
+ * reader is in, open with every folder. Opening another closes it.
  */
 export function PhoneDrawer({
 	accounts,
@@ -257,6 +257,12 @@ export function PhoneDrawer({
 	const [openAccountId, setOpenAccountId] = useState<string | undefined>(
 		current?.id ?? defaultAccountId ?? accounts[0]?.id,
 	);
+	// The open account comes last, so the other names stay together above its long
+	// list, and opening another one hardly moves the name that was tapped.
+	const ordered = [
+		...accounts.filter((account) => account.id !== openAccountId),
+		...accounts.filter((account) => account.id === openAccountId),
+	];
 	return (
 		<nav aria-label="Folders and labels">
 			<DrawerRow
@@ -289,7 +295,7 @@ export function PhoneDrawer({
 				onClick={() => onSelectNav?.("flagged")}
 			/>
 			{labels.length > 0 && <LabelChips labels={labels} {...goTo} />}
-			{accounts.map((account) => (
+			{ordered.map((account) => (
 				<Account
 					key={account.id}
 					account={account}

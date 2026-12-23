@@ -105,6 +105,11 @@ export interface SearchResultsProps {
 	 * empty page keeps it, because a later page can still hold a match.
 	 */
 	footer?: ReactNode;
+	/**
+	 * One list without headings or a "Show more", as on a phone, where the page
+	 * itself scrolls. Defaults to false.
+	 */
+	plain?: boolean;
 }
 
 export interface MakeFilterActionProps {
@@ -278,6 +283,7 @@ export function SearchResults({
 	scope = GLOBAL_SCOPE,
 	makeFilter,
 	footer,
+	plain = false,
 }: SearchResultsProps) {
 	const hasQuery = value.trim().length > 0;
 
@@ -407,15 +413,29 @@ export function SearchResults({
 			{spamOffer}
 			{visibleSections
 				.filter((section) => section.results.length > 0)
-				.map((section) => (
-					<CollapsibleResultSection
-						key={section.id}
-						section={section}
-						query={value}
-						showFolder={spansFolders}
-						onSelectResult={onSelectResult}
-					/>
-				))}
+				.map((section) =>
+					plain ? (
+						<div key={section.id} className="*:border-b-0">
+							{section.results.map((result) => (
+								<SearchResultRow
+									key={result.id}
+									result={result}
+									query={value}
+									showFolder={spansFolders}
+									onClick={() => onSelectResult?.(result)}
+								/>
+							))}
+						</div>
+					) : (
+						<CollapsibleResultSection
+							key={section.id}
+							section={section}
+							query={value}
+							showFolder={spansFolders}
+							onSelectResult={onSelectResult}
+						/>
+					),
+				)}
 			{footer}
 		</div>
 	);

@@ -92,7 +92,7 @@ export function DrawerSheet({
                     <XIcon />
                   </Drawer.Close>
                 </div>
-                <Drawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain mask-b-from-[calc(100%-3rem)] px-3 pb-12">{children}</Drawer.Content>
+                <Drawer.Content key={title} className="min-h-0 flex-1 overflow-y-auto overscroll-contain mask-b-from-[calc(100%-3rem)] px-3 pb-12">{children}</Drawer.Content>
               </Drawer.Popup>
             </Drawer.Viewport>
           </Drawer.VirtualKeyboardProvider>

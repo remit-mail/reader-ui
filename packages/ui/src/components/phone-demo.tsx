@@ -11,6 +11,7 @@ import {
 	SquarePen,
 } from "../icons.js";
 import type {
+	NavAccount,
 	ThreadData,
 	ThreadMessageData,
 	ThreadRowData,
@@ -20,6 +21,7 @@ import { DrawerRow } from "./drawer-row.js";
 import type { EmailActionsProps } from "./email-actions.js";
 import { MailRowSwipes } from "./mail-row-swipes.js";
 import { ComfortableRow } from "./message-row.js";
+import type { MoveDestination } from "./move-drawer.js";
 import { PhoneBar } from "./phone-bar.js";
 import { PhoneDrawer } from "./phone-drawer.js";
 import {
@@ -30,6 +32,7 @@ import {
 } from "./phone-fixtures.js";
 import { PhoneListHeader } from "./phone-list-header.js";
 import { PhoneReadingHeader } from "./phone-reading-header.js";
+import { PhoneSearch } from "./phone-search.js";
 import { ReadingBar } from "./reading-bar.js";
 import { CollapsedMessage, ExpandedMessage } from "./reading-pane.js";
 import { Button } from "./ui/button.js";
@@ -51,6 +54,42 @@ const listOf = (navId: string): { title: string; unread: number } => {
 	return { title: place?.name ?? "", unread: place?.unseen ?? 0 };
 };
 
+/** The account's folders, without the two that only hold what the user wrote. */
+const destinationsOf = (
+	accountId: string | undefined,
+	navId: string,
+): MoveDestination[] =>
+	(phoneAccounts.find((account) => account.id === accountId)?.mailboxes ?? [])
+		.filter(({ role }) => role !== "drafts" && role !== "sent")
+		.map(({ id, name, role, fullPath }) => ({
+			id,
+			label: name,
+			path: fullPath ?? name,
+			role,
+			isCurrent: id === navId || (navId === "inbox" && role === "inbox"),
+		}));
+
+const found = (threads: ThreadRowData[], query: string) => ({
+	id: "found",
+	label: "Emails",
+	results: threads
+		.filter((thread) =>
+			`${thread.fromName} ${thread.subject} ${thread.snippet}`
+				.toLowerCase()
+				.includes(query.trim().toLowerCase()),
+		)
+		.map((thread) => ({
+			id: thread.id,
+			sender: thread.fromName,
+			subject: thread.subject,
+			snippet: thread.snippet,
+			date: thread.timeLabel,
+			unread: !thread.isRead,
+			flagged: thread.starred,
+			folder: { name: "Inbox", role: "inbox" as const },
+		})),
+});
+
 const unreadIn = (threads: ThreadRowData[]) =>
 	threads.filter((thread) => !thread.isRead).length;
 
@@ -68,6 +107,12 @@ const swipesOf = (navId: string): { trash: boolean; archive: boolean } => {
 export interface PhoneDemoProps {
 	/** Starts with the drawer open: the folders, or an open email's actions. */
 	drawerOpen?: boolean;
+	/** The folders have not arrived, or could not be read. */
+	folders?: NavAccount["status"];
+	/** Starts with the open email's folders to move to. */
+	moving?: boolean;
+	/** Starts in search, with this typed. */
+	query?: string;
 	/** Starts in this list. */
 	navId?: string;
 	/** Starts with this email open. */
@@ -80,6 +125,9 @@ export interface PhoneDemoProps {
  */
 export function PhoneDemo({
 	drawerOpen = false,
+	folders,
+	moving = false,
+	query: startQuery,
 	navId: startNavId = "inbox",
 	mailId,
 }: PhoneDemoProps) {
@@ -87,6 +135,7 @@ export function PhoneDemo({
 	const [foldersOpen, setFoldersOpen] = useState(drawerOpen && !mailId);
 	const [threads, setThreads] = useState(phoneThreads);
 	const [openId, setOpenId] = useState(mailId);
+	const [query, setQuery] = useState(startQuery);
 	const [done, setDone] = useState<{
 		id: string;
 		title: string;
@@ -96,6 +145,14 @@ export function PhoneDemo({
 	const open = threads.find((thread) => thread.id === openId);
 
 	const swipes = swipesOf(navId);
+	const accounts = folders
+		? phoneAccounts.map((account) => ({
+				...account,
+				status: folders,
+				mailboxes: [],
+				onRetry: nothing,
+			}))
+		: phoneAccounts;
 	const forget = useCallback(() => setDone(undefined), []);
 	const moveTo = (id: string, folder: string) => {
 		setThreads(threads.filter((thread) => thread.id !== id));
@@ -110,10 +167,81 @@ export function PhoneDemo({
 		});
 	};
 
+	const bar = (
+		<PhoneBar
+			label="Main"
+			notice={
+				done && (
+					<UndoLine
+						key={done.id}
+						title={done.title}
+						onUndo={done.undo}
+						onExpire={forget}
+					/>
+				)
+			}
+			tabs={[
+				{
+					label: "Mail",
+					icon: Folder,
+					current: query === undefined,
+					opens: true,
+					onClick: () => setFoldersOpen(true),
+				},
+				{ label: "Calendar", icon: CalendarDays, onClick: nothing },
+				{
+					label: "Search",
+					icon: Search,
+					current: query !== undefined,
+					onClick: () => setQuery(query ?? ""),
+				},
+			]}
+			action={{ label: "New message", icon: SquarePen, onClick: nothing }}
+			drawer={{
+				title: "Folders",
+				open: foldersOpen,
+				onOpenChange: setFoldersOpen,
+				actions: (
+					<Button
+						variant="ghost"
+						size="icon"
+						aria-label="Settings"
+						className="size-11 [&_svg]:size-5"
+					>
+						<Settings />
+					</Button>
+				),
+				children: (
+					<PhoneDrawer
+						accounts={accounts}
+						labels={phoneLabels}
+						selectedNavId={navId}
+						inboxUnseen={13}
+						onSelectNav={(id) => {
+							setNavId(id);
+							setQuery(undefined);
+							setFoldersOpen(false);
+						}}
+						footer={
+							<>
+								<DrawerRow icon={<Download />} label="Install remit" />
+								<DrawerRow icon={<Bug />} label="Report a bug" />
+								<DrawerRow icon={<LogOut />} label="Sign out" />
+							</>
+						}
+					/>
+				),
+			}}
+		/>
+	);
+
 	return (
 		<div className="relative h-dvh overflow-hidden bg-background">
 			{/* The list stays under an open email, so Back finds it where it was. */}
-			<div className="flex h-full flex-col" inert={open !== undefined}>
+			<div
+				className="flex h-full flex-col"
+				inert={open !== undefined || query !== undefined}
+			>
 				<PhoneListHeader
 					title={title}
 					unreadCount={unread - (unreadIn(phoneThreads) - unreadIn(threads))}
@@ -140,73 +268,31 @@ export function PhoneDemo({
 						</li>
 					))}
 				</ul>
-				<PhoneBar
-					label="Mail"
-					notice={
-						done && (
-							<UndoLine
-								key={done.id}
-								title={done.title}
-								onUndo={done.undo}
-								onExpire={forget}
-							/>
-						)
-					}
-					tabs={[
-						{
-							label: "Folders",
-							icon: Folder,
-							current: true,
-							opens: true,
-							onClick: () => setFoldersOpen(true),
-						},
-						{ label: "Calendar", icon: CalendarDays, onClick: nothing },
-						{ label: "Search", icon: Search, onClick: nothing },
-					]}
-					action={{ label: "New message", icon: SquarePen, onClick: nothing }}
-					drawer={{
-						title: "Folders",
-						open: foldersOpen,
-						onOpenChange: setFoldersOpen,
-						actions: (
-							<Button
-								variant="ghost"
-								size="icon"
-								aria-label="Settings"
-								className="size-11 [&_svg]:size-5"
-							>
-								<Settings />
-							</Button>
-						),
-						children: (
-							<PhoneDrawer
-								accounts={phoneAccounts}
-								labels={phoneLabels}
-								selectedNavId={navId}
-								inboxUnseen={13}
-								onSelectNav={(id) => {
-									setNavId(id);
-									setFoldersOpen(false);
-								}}
-								footer={
-									<>
-										<DrawerRow icon={<Download />} label="Install remit" />
-										<DrawerRow icon={<Bug />} label="Report a bug" />
-										<DrawerRow icon={<LogOut />} label="Sign out" />
-									</>
-								}
-							/>
-						),
-					}}
-				/>
+				{query === undefined && bar}
 			</div>
+			{query !== undefined && (
+				<div className="absolute inset-0 z-20" inert={open !== undefined}>
+					<PhoneSearch
+						value={query}
+						onChange={setQuery}
+						onBack={() => setQuery(undefined)}
+						recentSearches={["seed swap", "from: Print shop", "booklet"]}
+						onPickRecent={setQuery}
+						sections={[found(threads, query)]}
+						onSelectResult={(result) => setOpenId(result.id)}
+					>
+						{bar}
+					</PhoneSearch>
+				</div>
+			)}
 			{open && (
 				<OpenEmail
 					key={open.id}
 					row={open}
 					thread={phoneThread(open)}
 					role={mailboxOf(navId)?.role}
-					moreOpen={drawerOpen}
+					startDrawer={moving ? "move" : drawerOpen ? "more" : undefined}
+					folders={destinationsOf(open.accountId, navId)}
 					onBack={() => setOpenId(undefined)}
 					onMoveTo={(folder) => moveTo(open.id, folder)}
 					onErase={() => {
@@ -223,7 +309,8 @@ function OpenEmail({
 	row,
 	thread,
 	role,
-	moreOpen: startMoreOpen,
+	startDrawer,
+	folders,
 	onBack,
 	onMoveTo,
 	onErase,
@@ -231,7 +318,8 @@ function OpenEmail({
 	row: ThreadRowData;
 	thread: ThreadData;
 	role?: string;
-	moreOpen: boolean;
+	startDrawer?: "more" | "move";
+	folders: MoveDestination[];
 	onBack: () => void;
 	onMoveTo: (folder: string) => void;
 	onErase: () => void;
@@ -246,13 +334,13 @@ function OpenEmail({
 			),
 	);
 	const [starred, setStarred] = useState(row.starred ?? false);
-	const [moreOpen, setMoreOpen] = useState(startMoreOpen);
+	const [drawer, setDrawer] = useState(startDrawer);
 	const [about, setAbout] = useState(newest);
 	const [asking, setAsking] = useState(false);
 	const inTrash = role === "trash";
 	const openMore = (message: ThreadMessageData) => {
 		setAbout(message);
-		setMoreOpen(true);
+		setDrawer("more");
 	};
 	const toggle = (id: string) =>
 		setExpanded((all) => {
@@ -260,12 +348,13 @@ function OpenEmail({
 			if (!next.delete(id)) next.add(id);
 			return next;
 		});
-	const close = () => setMoreOpen(false);
+	const close = () => setDrawer(undefined);
+	const move = () => setDrawer("move");
 	// The bar already holds these four for the newest email.
 	const own: EmailActionsProps =
 		about.id === newest.id
 			? {}
-			: { onReply: close, onArchive: close, onMove: close, onTrash: close };
+			: { onReply: close, onArchive: close, onMove: move, onTrash: close };
 
 	return (
 		<article className="absolute inset-0 z-20 flex flex-col bg-background">
@@ -311,10 +400,23 @@ function OpenEmail({
 				inTrash={inTrash}
 				onArchive={() => onMoveTo("Archive")}
 				archiveOff={role === "archive" ? "Archived" : undefined}
-				onMove={nothing}
 				onReply={nothing}
-				moreOpen={moreOpen}
-				onMoreOpenChange={(next) => (next ? openMore(newest) : close())}
+				drawer={drawer}
+				account={phoneAccounts.find(({ id }) => id === row.accountId)?.label}
+				onDrawerChange={(next) => {
+					setAbout(newest);
+					setDrawer(next);
+				}}
+				move={{
+					folders,
+					onMove: (id) =>
+						onMoveTo(folders.find((folder) => folder.id === id)?.label ?? id),
+					onCreateFolder: async (name) => ({
+						id: name,
+						label: name,
+						path: name,
+					}),
+				}}
 				more={{
 					...own,
 					onReplyAll: close,

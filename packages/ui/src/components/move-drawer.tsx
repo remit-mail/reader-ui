@@ -1,0 +1,134 @@
+import { useState } from "react";
+import { Folder, Plus, Search } from "../icons.js";
+import {
+	type FolderTreeNode,
+	filterFolderTree,
+	orderFolderNodes,
+} from "../lib/folder-tree.js";
+import type { NavMailboxRole } from "./app-shell-types.js";
+import { DrawerRow } from "./drawer-row.js";
+import { FailureAlert } from "./failure-alert.js";
+import { roleIcon } from "./nav-sidebar.js";
+import {
+	InputGroup,
+	InputGroupAddon,
+	InputGroupInput,
+} from "./ui/input-group.js";
+
+export interface MoveDestination extends FolderTreeNode {
+	role?: NavMailboxRole;
+}
+
+export interface MoveDrawerProps {
+	/** The account's folders an email can go to, in the order they show. */
+	folders: readonly MoveDestination[];
+	/** The provider's hierarchy separator. */
+	delimiter?: string;
+	/** One tap moves, because Undo brings it back. */
+	onMove: (folderId: string) => void;
+	/** Makes a folder at the top level. The email then moves into it. */
+	onCreateFolder?: (name: string) => Promise<FolderTreeNode>;
+}
+
+// The user's own folders come before Archive, Spam and Trash, which have a button
+// of their own. The Inbox comes first when the email isn't in it.
+const rank = ({ role, isCurrent }: MoveDestination) =>
+	role === undefined ? 1 : role === "inbox" && !isCurrent ? 0 : 2;
+
+/**
+ * Where to move the email, as the phone's drawer shows it: every folder of the
+ * account, nested as on the server. The field at the top narrows them down, and
+ * offers a new folder for a name that isn't there yet.
+ */
+export function MoveDrawer({
+	folders,
+	delimiter = "/",
+	onMove,
+	onCreateFolder,
+}: MoveDrawerProps) {
+	const [name, setName] = useState("");
+	const [creating, setCreating] = useState(false);
+	const [failure, setFailure] = useState<unknown>();
+	const wanted = name.trim();
+	const rows = filterFolderTree(
+		orderFolderNodes(
+			[...folders].sort((a, b) => rank(a) - rank(b)),
+			delimiter,
+		),
+		wanted.toLowerCase(),
+		delimiter,
+	);
+	const roles = new Map(folders.map(({ id, role }) => [id, role]));
+	const isNew =
+		wanted !== "" &&
+		!folders.some(({ path }) => path.toLowerCase() === wanted.toLowerCase());
+	const create = () => {
+		if (!onCreateFolder || creating) return;
+		setCreating(true);
+		setFailure(undefined);
+		onCreateFolder(wanted)
+			.then((folder) => onMove(folder.id))
+			.catch(setFailure)
+			.finally(() => setCreating(false));
+	};
+	return (
+		// As tall as the drawer gets, so the field stays put while the list narrows.
+		<div className="min-h-[calc(65dvh-7rem)]">
+			<InputGroup className="my-1 h-11">
+				<InputGroupAddon>
+					<Search aria-hidden="true" />
+				</InputGroupAddon>
+				<InputGroupInput
+					type="search"
+					value={name}
+					onChange={(event) => {
+						setName(event.target.value);
+						setFailure(undefined);
+					}}
+					placeholder={
+						onCreateFolder ? "Find or make a folder" : "Find a folder"
+					}
+					aria-label={
+						onCreateFolder ? "Find or make a folder" : "Find a folder"
+					}
+				/>
+			</InputGroup>
+			<ul aria-label="Folders">
+				{rows.map(({ folder, depth }) => {
+					const role = roles.get(folder.id);
+					return (
+						<li key={folder.id}>
+							<DrawerRow
+								icon={role ? roleIcon(role) : <Folder />}
+								label={folder.label}
+								depth={depth}
+								unavailable={folder.isCurrent ? "It is here now" : undefined}
+								onClick={() => onMove(folder.id)}
+							/>
+						</li>
+					);
+				})}
+			</ul>
+			{isNew && onCreateFolder && (
+				<DrawerRow
+					icon={<Plus />}
+					label={creating ? `Making “${wanted}”…` : `New folder “${wanted}”`}
+					onClick={create}
+				/>
+			)}
+			{isNew && !onCreateFolder && rows.length === 0 && (
+				<p className="px-3 py-3 text-sm text-muted-foreground" role="status">
+					No folder is called “{wanted}”.
+				</p>
+			)}
+			{failure !== undefined && (
+				<FailureAlert
+					title="Couldn't make that folder"
+					error={failure}
+					onRetry={create}
+					className="my-2"
+				/>
+			)}
+		</div>
+	);
+}

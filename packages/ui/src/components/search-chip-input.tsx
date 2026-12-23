@@ -445,7 +445,7 @@ export const SearchChipInput = ({
 				<button
 					type="button"
 					onClick={handleClear}
-					className="shrink-0 rounded-md p-0.5 hover:bg-muted transition-colors"
+					className="relative shrink-0 rounded-md p-0.5 transition-colors after:absolute after:-inset-2.5 hover:bg-muted"
 					aria-label="Clear search"
 				>
 					<X

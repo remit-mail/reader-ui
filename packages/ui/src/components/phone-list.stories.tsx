@@ -11,7 +11,7 @@ const meta: Meta<typeof PhoneDemo> = {
 export default meta;
 type Story = StoryObj<typeof PhoneDemo>;
 
-/** The bar on a list. Swipe up on the bar, or tap Folders. */
+/** The bar on a list. Swipe up on the bar, or tap Mail. */
 export const Closed: Story = {};
 
 /** At most 65% of the screen, and always at the top of its list. */
@@ -30,7 +30,7 @@ export const OpenScrolled: Story = {
 	},
 };
 
-/** The other account opens in place, and this one becomes its one row. */
+/** The other account opens, and its name stays under the finger. */
 export const OtherAccount: Story = {
 	args: { drawerOpen: true },
 	play: async ({ canvasElement }) => {
@@ -44,4 +44,14 @@ export const OtherAccount: Story = {
 		).toHaveAttribute("aria-expanded", "false");
 		within(drawer).getByRole("button", { name: "Personal" }).scrollIntoView();
 	},
+};
+
+/** The folders are still on their way. Everything else already works. */
+export const FoldersLoading: Story = {
+	args: { drawerOpen: true, folders: "loading" },
+};
+
+/** The folders could not be read. */
+export const FoldersFailed: Story = {
+	args: { drawerOpen: true, folders: "error" },
 };

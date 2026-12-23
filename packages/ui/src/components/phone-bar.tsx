@@ -1,9 +1,12 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { cn } from "../lib/cn.js";
 import { DrawerSheet } from "./shell/DrawerSheet.js";
 import { type PrimaryAction, type Tab, TabBar } from "./shell/TabBar.js";
 
-/** What comes up from the bar: the folders on a list, the actions on an email. */
+/**
+ * What comes up from the bar: the folders on a list, the actions on an email, or
+ * what one of the bar's buttons asks for, such as the folder to move to.
+ */
 export interface PhoneBarDrawer {
 	title: string;
 	open: boolean;
@@ -39,13 +42,17 @@ export function PhoneBar({
 	drawer,
 	notice,
 }: PhoneBarProps) {
+	// What the drawer held stays in it while it slides away.
+	const [last, setLast] = useState(drawer);
+	if (drawer.open && drawer !== last) setLast(drawer);
+	const { title, actions, children } = drawer.open ? drawer : last;
 	return (
 		<DrawerSheet
-			title={drawer.title}
+			title={title}
 			open={drawer.open}
 			onOpen={() => drawer.onOpenChange(true)}
 			onClose={() => drawer.onOpenChange(false)}
-			actions={drawer.actions}
+			actions={actions}
 			pull={
 				<div className="absolute inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom,0px))] z-10 grid gap-2">
 					{/* What scrolls behind the bar fades out, so no half line of text shows below it. */}
@@ -67,7 +74,7 @@ export function PhoneBar({
 				</div>
 			}
 		>
-			{drawer.children}
+			{children}
 		</DrawerSheet>
 	);
 }
