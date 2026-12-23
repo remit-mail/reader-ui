@@ -84,8 +84,14 @@ export function ReadingBar({
 				)
 			}
 			tabs={[
-				{ label: inTrash ? "Delete" : "Trash", icon: Trash, onClick: onTrash },
 				{
+					id: "trash",
+					label: inTrash ? "Delete" : "Trash",
+					icon: Trash,
+					onClick: onTrash,
+				},
+				{
+					id: "archive",
 					label: archiveOff ?? "Archive",
 					icon: Archive,
 					disabled: archiveOff !== undefined,
