@@ -228,6 +228,14 @@ export const mailHandlers = (
 		),
 	);
 
+	const trashIds = new Set(
+		world.accounts.flatMap((account) =>
+			account.folderAppointments
+				.filter((appointment) => appointment.role === "Trash")
+				.map((appointment) => appointment.mailboxId),
+		),
+	);
+
 	const mutedAccountIds = new Set(
 		world.accounts
 			.filter((account) => account.muted?.value)
@@ -496,7 +504,10 @@ export const mailHandlers = (
 								params.get("starred") === "true" ||
 								inboxIds.has(row.mailboxId),
 						)
-			).filter((row) => !mutedAccountIds.has(row.accountId));
+			).filter(
+				(row) =>
+					!mutedAccountIds.has(row.accountId) && !trashIds.has(row.mailboxId),
+			);
 			if (options.holdLaterPages && params.has("continuationToken"))
 				return pending();
 			if (searching && options.search === "holds") return pending();
