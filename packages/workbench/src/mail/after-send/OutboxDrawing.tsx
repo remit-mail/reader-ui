@@ -99,7 +99,7 @@ const NAV_FOLDERS: NavAccount["mailboxes"] = [
 	{ id: "drafts", name: "Drafts", role: "drafts" },
 	{ id: "sent", name: "Sent", role: "sent" },
 	{ id: "archive", name: "Archive", role: "archive" },
-	{ id: "junk", name: "Junk", role: "junk" },
+	{ id: "junk", name: "Spam", role: "junk" },
 	{ id: "trash", name: "Trash", role: "trash" },
 ];
 
