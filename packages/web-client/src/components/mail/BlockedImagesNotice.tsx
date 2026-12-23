@@ -1,5 +1,7 @@
 interface BlockedImagesNoticeProps {
 	blockedImageCount: number;
+	/** False when loading would show none of the blocked images. */
+	canLoadOnce: boolean;
 	canAlwaysTrust: boolean;
 	isTrustPending: boolean;
 	/**
@@ -25,6 +27,7 @@ const noticeCopy = (
 
 export const BlockedImagesNotice = ({
 	blockedImageCount,
+	canLoadOnce,
 	canAlwaysTrust,
 	isTrustPending,
 	isSenderBlocked,
@@ -40,13 +43,15 @@ export const BlockedImagesNotice = ({
 		</span>
 		{!isSenderBlocked && (
 			<div className="flex items-center gap-3">
-				<button
-					type="button"
-					onClick={onLoadOnce}
-					className="text-primary hover:underline"
-				>
-					Load once
-				</button>
+				{canLoadOnce && (
+					<button
+						type="button"
+						onClick={onLoadOnce}
+						className="text-primary hover:underline"
+					>
+						Load once
+					</button>
+				)}
 				{canAlwaysTrust && (
 					<button
 						type="button"

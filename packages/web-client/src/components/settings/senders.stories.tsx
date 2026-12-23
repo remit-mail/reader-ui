@@ -50,9 +50,9 @@ const flagged = (
 
 const world = mailWorld({
 	vipSuggestions: [
-		suggestion("addr-ada", "Ada Lovelace", "ada@acme.example", 48, 21),
-		suggestion("addr-grace", "Grace Hopper", "grace@example.org", 12, 4),
-		suggestion("addr-linus", "Linus", "linus@example.org", 7, 0),
+		suggestion("addr-ada", "Ada Fennimore", "ada@acme.example", 48, 21),
+		suggestion("addr-grace", "Grace Tollmere", "grace@example.org", 12, 4),
+		suggestion("addr-jonas", "Jonas", "jonas@example.org", 7, 0),
 	],
 	addresses: [
 		flagged("addr-weekly", "The Weekly", "digest@weekly.example", {
@@ -106,7 +106,7 @@ export const SendersAndRules: Story = {
 export const NeverInSpam: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await canvas.findByText("Ada Lovelace");
+		await canvas.findByText("Ada Fennimore");
 		await userEvent.click(canvas.getByRole("tab", { name: /^Never in Spam/ }));
 		await expect(await canvas.findByText("Example Bank")).toBeVisible();
 		await expect(canvas.queryByText("Prize Desk")).toBeNull();
@@ -119,7 +119,7 @@ export const NeverInSpam: Story = {
 export const BlockedWithoutSearching: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await canvas.findByText("Ada Lovelace");
+		await canvas.findByText("Ada Fennimore");
 		await userEvent.click(canvas.getByRole("tab", { name: /^Blocked/ }));
 		await expect(await canvas.findByText("Prize Desk")).toBeVisible();
 		await expect(canvas.queryByText("Example Bank")).toBeNull();
@@ -129,7 +129,7 @@ export const BlockedWithoutSearching: Story = {
 export const FilteredVips: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await canvas.findByText("Ada Lovelace");
+		await canvas.findByText("Ada Fennimore");
 		await userEvent.type(
 			canvas.getByPlaceholderText("Filter vips by name or address"),
 			"grace",
@@ -137,14 +137,14 @@ export const FilteredVips: Story = {
 		await expect(
 			await canvas.findByText(/No VIP senders matching/),
 		).toBeVisible();
-		await expect(canvas.queryByText("Ada Lovelace")).toBeNull();
+		await expect(canvas.queryByText("Ada Fennimore")).toBeNull();
 	},
 };
 
 export const MutedSearch: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await canvas.findByText("Ada Lovelace");
+		await canvas.findByText("Ada Fennimore");
 		await userEvent.click(canvas.getByRole("tab", { name: /^Muted/ }));
 		await expect(
 			canvas.getByText(/Type 2\+ characters to search muted senders/),
@@ -178,7 +178,7 @@ export const Phone: Story = {
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await expect(await canvas.findByText("Ada Lovelace")).toBeVisible();
+		await expect(await canvas.findByText("Ada Fennimore")).toBeVisible();
 		await expect(canvas.getByRole("tab", { name: /^VIPs/ })).toBeVisible();
 	},
 };

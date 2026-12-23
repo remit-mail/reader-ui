@@ -31,6 +31,7 @@ const render = (
 	renderToString(
 		createElement(BlockedImagesNotice, {
 			blockedImageCount: 3,
+			canLoadOnce: true,
 			canAlwaysTrust: true,
 			isTrustPending: false,
 			isSenderBlocked: false,

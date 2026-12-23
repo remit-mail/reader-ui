@@ -147,10 +147,10 @@ export const refusedMoveBanner = (
 			: "Something else moved or changed it, so Remit left it where it is now.",
 });
 
-const busyPhrase: Record<BulkActionKind, (count: string) => string> = {
-	delete: (count) => `A delete of ${count} messages`,
-	move: (count) => `A move of ${count} messages`,
-	markRead: (count) => `Marking ${count} messages as read`,
+const busyPhrase: Record<BulkActionKind, (messages: string) => string> = {
+	delete: (messages) => `A delete of ${messages}`,
+	move: (messages) => `A move of ${messages}`,
+	markRead: (messages) => `Marking ${messages} as read`,
 };
 
 /** `bulkRunBusyRefusal` without the folder's name, for a public report. */
@@ -167,7 +167,7 @@ export const bulkRunBusyRefusal = (
 	matched: number,
 	mailboxLabel: string | undefined,
 ): string =>
-	`${busyPhrase[kind](formatNumber(matched))}${
+	`${busyPhrase[kind](matched === 1 ? "1 message" : `${formatNumber(matched)} messages`)}${
 		mailboxLabel ? ` in ${mailboxLabel}` : ""
 	} is still running — stop it first.`;
 

@@ -16,12 +16,12 @@ type Story = StoryObj;
 const PEOPLE: Suggestion[] = [
 	{
 		value: "ada@northwind.example",
-		label: "Ada Lovelace",
+		label: "Ada Fennimore",
 		hint: "ada@northwind.example",
 	},
 	{
 		value: "grace@northwind.example",
-		label: "Grace Hopper",
+		label: "Grace Tollmere",
 		hint: "grace@northwind.example",
 	},
 	{ value: "ops@northwind.example", source: "selected" },
@@ -63,7 +63,7 @@ export const Suggestions: Story = {
 
 		await userEvent.clear(input);
 		await userEvent.type(input, "gra");
-		await screen.findByRole("option", { name: /Grace Hopper/ });
+		await screen.findByRole("option", { name: /Grace Tollmere/ });
 		await userEvent.keyboard("{ArrowDown}{Enter}");
 		await expect(input).toHaveValue("grace@northwind.example");
 	},
@@ -94,20 +94,20 @@ export const EventGuests: Story = {
 		const input = canvas.getByRole("combobox", { name: "Guests" });
 		await userEvent.type(input, "grace");
 		await userEvent.click(
-			await screen.findByRole("option", { name: /Grace Hopper/ }),
+			await screen.findByRole("option", { name: /Grace Tollmere/ }),
 		);
 		// The list ignores the arrow keys while the last one fades out.
 		await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
 		await userEvent.type(input, "ada");
-		await screen.findByRole("option", { name: /Ada Lovelace/ });
+		await screen.findByRole("option", { name: /Ada Fennimore/ });
 		await userEvent.keyboard("{ArrowDown}{Enter}");
 		await userEvent.type(input, "someone@elsewhere.example{Enter}");
 		await userEvent.type(input, "nobody,");
 		await expect(
 			canvas.getAllByRole("listitem").map((guest) => guest.textContent),
 		).toEqual([
-			"Grace Hopper",
-			"Ada Lovelace",
+			"Grace Tollmere",
+			"Ada Fennimore",
 			"someone@elsewhere.example",
 			"nobody",
 		]);

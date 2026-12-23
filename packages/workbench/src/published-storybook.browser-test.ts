@@ -418,7 +418,7 @@ describe("the Storybook build published under a path prefix", () => {
 		await from.filter({ hasText: "alice.tan@acme.example" }).waitFor();
 
 		const to = page.getByLabel("To:");
-		const ada = page.getByRole("option", { name: "Ada Lovelace" });
+		const ada = page.getByRole("option", { name: "Ada Fennimore" });
 		await to.tap();
 		await page.keyboard.type("ad");
 		await ada.waitFor();

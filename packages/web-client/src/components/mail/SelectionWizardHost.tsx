@@ -56,12 +56,13 @@ import { useOrganizeJob } from "../../hooks/useOrganizeJob";
 import { useRulePreview } from "../../hooks/useRulePreview";
 import { useSelectedSubjects } from "../../hooks/useSelectedSubjects";
 import { useAccountFolders } from "../../hooks/useSidebar";
-import type {
-	BulkActionProgress,
-	BulkActionTarget,
-	BulkRunOutcome,
-	BulkRunStart,
-	EscalatedAction,
+import {
+	asRetry,
+	type BulkActionProgress,
+	type BulkActionTarget,
+	type BulkRunOutcome,
+	type BulkRunStart,
+	type EscalatedAction,
 } from "../../lib/bulk-actions";
 import {
 	deleteExpunges,
@@ -238,6 +239,8 @@ interface RunSnapshot {
 	applied: number;
 	failed: number;
 	failures: readonly WizardMessage[];
+	/** How many messages past a server-side pass may still match. */
+	remaining?: number;
 	/**
 	 * Why a commit never started, when the reason is one the same commit cannot
 	 * get past. Carried to the run screen, which states it and offers no retry
@@ -702,7 +705,7 @@ function SelectionWizardSession({
 		queryClient,
 	]);
 
-	const { start: startJob, watch: watchJob } = organizeJob;
+	const { start: startJob, watch: watchJob, resumeFrom } = organizeJob;
 	const { createFilterAsync } = createFilter;
 
 	const sendCommit = useCallback(() => {
@@ -741,7 +744,7 @@ function SelectionWizardSession({
 			return;
 		}
 		if (scope === "all-like-these" && widenedRunsAsJob(verb)) {
-			startJob(organizeDraft);
+			startJob(organizeDraft, resumeFrom);
 			return;
 		}
 		// A widened match is resolved by the account's own preview, so every id it
@@ -764,6 +767,7 @@ function SelectionWizardSession({
 		watchJob,
 		outsideInbox,
 		startJob,
+		resumeFrom,
 		runBulk,
 	]);
 
@@ -859,6 +863,7 @@ function SelectionWizardSession({
 						? progress.failedCount
 						: 0,
 				failures: [],
+				remaining: progress.remainingCount,
 			};
 		},
 		[organizeJob],
@@ -880,6 +885,8 @@ function SelectionWizardSession({
 
 	const runProgress = escalated ? escalatedProgress : bulk.progress;
 
+	const ruleSaved = createFilter.isSuccess;
+
 	const bulkSnapshot = useCallback((): RunSnapshot => {
 		if (!bulkRun) return NOT_STARTED;
 		const report = bulkRunReport({
@@ -887,6 +894,7 @@ function SelectionWizardSession({
 			outcome: bulkRun.outcome,
 			failureReason: bulkRun.failureReason,
 			progressDone: runProgress?.done ?? 0,
+			ruleSaved,
 		});
 		return {
 			state: report.state,
@@ -898,7 +906,7 @@ function SelectionWizardSession({
 				.filter((message): message is WizardMessage => message !== undefined),
 			failureReason: report.failureReason,
 		};
-	}, [bulkRun, runProgress, rowsById]);
+	}, [bulkRun, runProgress, rowsById, ruleSaved]);
 
 	const createdFilter = createFilter.data;
 	const runSnapshot = (): RunSnapshot => {
@@ -924,8 +932,6 @@ function SelectionWizardSession({
 	// walking back to Review, which would push an entry the wizard does not own
 	// and leave Cancel rewinding to a step instead of out.
 	const retry = (): void => {
-		const ruleSaved =
-			committedScope === "standing" || committedScope === "temporary";
 		// The direct run and the job each have their own way on. One that was refused
 		// names no ids, and is not sent again.
 		const unreached = new Set(bulkRun?.outcome?.failedIds ?? []);
@@ -940,7 +946,8 @@ function SelectionWizardSession({
 					unreached.has(typeof target === "string" ? target : target.id),
 				),
 			);
-			if (jobSnapshot(true).state === "backApplyComplete") return;
+			const job = jobSnapshot(true);
+			if (job.state === "backApplyComplete" && !job.remaining) return;
 		}
 		const intent = retryIntent({
 			runState: run.state,
@@ -967,12 +974,22 @@ function SelectionWizardSession({
 				sendCommit();
 				return;
 			case "startBackApply":
-				if (createdFilter) organizeJob.startForFilter(createdFilter.filterId);
+				if (createdFilter)
+					organizeJob.startForFilter(
+						createdFilter.filterId,
+						organizeJob.resumeFrom,
+					);
 				return;
 			case "waitOnJob":
 				return;
 			case "rerunBulk":
-				void runBulk(intent.targets);
+				void runBulk(
+					verb === "delete"
+						? intent.targets.map((target) =>
+								typeof target === "string" ? target : asRetry(target),
+							)
+						: intent.targets,
+				);
 				return;
 		}
 	};
@@ -1001,6 +1018,7 @@ function SelectionWizardSession({
 		current === "run" &&
 		run.state === "backApplyComplete" &&
 		run.failed === 0 &&
+		!run.remaining &&
 		run.failureReason === undefined;
 	useEffect(() => {
 		if (finished) dismiss();
@@ -1131,6 +1149,7 @@ function SelectionWizardSession({
 					failedCount: run.failed,
 					failures: run.failures,
 					failureReason: run.failureReason,
+					remaining: run.remaining,
 					onRetry: retry,
 					onDismiss: dismiss,
 					onCancelRun: runIsInFlight(bulkRun) ? stopRun : undefined,
