@@ -6,6 +6,7 @@ import { recordRoute } from "./lib/route-breadcrumbs";
 import { stringifySearch } from "./lib/search-params";
 import type { Telemetry } from "./lib/telemetry";
 import { routeTree } from "./routeTree.gen";
+import { createAppHistory } from "./routing/fragment";
 
 export interface RouterContext {
 	queryClient: QueryClient;
@@ -14,7 +15,7 @@ export interface RouterContext {
 export const createAppRouter = (
 	queryClient: QueryClient,
 	telemetry: Telemetry,
-	history?: RouterHistory,
+	history: RouterHistory = createAppHistory(),
 ) => {
 	const router = createRouter({
 		routeTree,
