@@ -66,7 +66,7 @@ export function SwipeableRow({
     // only stops that fling. So a drag cancels the browser's own handling of the touch.
     // React's touch listeners are passive and can't.
     const move = (event: TouchEvent) => {
-      if (mover.current !== null && dragged.current && event.cancelable) event.preventDefault()
+      if (dragged.current && event.cancelable) event.preventDefault()
     }
     window.addEventListener("pointerdown", down, true)
     element.addEventListener("touchmove", move, { passive: false })
@@ -85,9 +85,16 @@ export function SwipeableRow({
   }, [canLead, canTrail])
 
   const bind = useDrag(
-    ({ active, tap, event, movement: [mx] }) => {
+    ({ active, tap, event, movement: [mx], xy: [x1, y1], initial: [x0, y0] }) => {
       if (tap || (event as PointerEvent).pointerId !== mover.current) return
       dragged.current = true
+      // A thumb that scrolls draws an arc, which can start sideways. Once it went further up
+      // or down than sideways it is no swipe, and this touch can't move the row again.
+      if (Math.abs(y1 - y0) > Math.abs(x1 - x0)) {
+        mover.current = null
+        setDrag(null)
+        return
+      }
       const x = within(rest + mx)
       setDrag(active ? x : null)
       // The browser or the phone takes some touches over, such as for a pinch or Android's

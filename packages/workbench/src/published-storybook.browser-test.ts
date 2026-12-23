@@ -158,6 +158,28 @@ interface Point {
 }
 
 /** Drags a real finger over the page and answers how to let go of it. */
+type Path = (part: number) => Point;
+
+const line =
+	(from: Point, to: Point): Path =>
+	(part) => ({
+		x: from.x + (to.x - from.x) * part,
+		y: from.y + (to.y - from.y) * part,
+	});
+
+/** A right thumb scrolling back up: it starts sideways and ends downwards. */
+const arc =
+	(from: Point, [first, last]: readonly [number, number]): Path =>
+	(part) => {
+		const [turn, start] = [first + (last - first) * part, first].map(
+			(degrees) => (degrees * Math.PI) / 180,
+		);
+		return {
+			x: from.x + 330 * (Math.cos(turn) - Math.cos(start)),
+			y: from.y + 330 * (Math.sin(turn) - Math.sin(start)),
+		};
+	};
+
 const fingerOn = async (page: Page) => {
 	const finger = await page.context().newCDPSession(page);
 	const touch = (type: "touchStart" | "touchMove" | "touchEnd", at?: Point) =>
@@ -165,14 +187,11 @@ const fingerOn = async (page: Page) => {
 			type,
 			touchPoints: at ? [at] : [],
 		});
-	return async (from: Point, to: Point, pressFor = 0) => {
-		await touch("touchStart", from);
+	return async (path: Path, pressFor = 0) => {
+		await touch("touchStart", path(0));
 		await page.waitForTimeout(pressFor);
 		for (let step = 1; step <= 20; step++) {
-			await touch("touchMove", {
-				x: from.x + ((to.x - from.x) * step) / 20,
-				y: from.y + ((to.y - from.y) * step) / 20,
-			});
+			await touch("touchMove", path(step / 20));
 			await page.waitForTimeout(16);
 		}
 		// Held still, so that it is no flick.
@@ -446,7 +465,8 @@ describe("the Storybook build published under a path prefix", () => {
 			`${origin}${prefix}/iframe.html?id=playground-shipped-mail-unified-inbox--phone-swipes-between-mails&viewMode=story`,
 		);
 		const hold = await fingerOn(page);
-		const drag = async (from: Point, to: Point) => (await hold(from, to))();
+		const drag = async (from: Point, to: Point) =>
+			(await hold(line(from, to)))();
 		const left = (distance: number) =>
 			drag({ x: 340, y: 400 }, { x: 340 - distance, y: 400 });
 		const title = (issue: number) => `Issue ${issue}: notes from the field`;
@@ -511,20 +531,26 @@ describe("the Storybook build published under a path prefix", () => {
 			return box.x;
 		};
 		// Answers how far the row was from its place when the finger let go.
-		const swipe = async (by: number, pressFor?: number) => {
+		const swipe = async (
+			by: number | readonly [number, number],
+			pressFor?: number,
+		) => {
 			await row.waitFor();
 			const box = await row.boundingBox();
 			assert.ok(box, `${story} lost its row`);
 			const from = { x: 195, y: box.y + box.height / 2 };
-			const to = { x: from.x + by, y: from.y };
-			const letGo = await hold(from, to, pressFor);
+			const path =
+				typeof by === "number"
+					? line(from, { x: from.x + by, y: from.y })
+					: arc(from, by);
+			const letGo = await hold(path, pressFor);
 			const moved = (await left()) - box.x;
 			await letGo();
 			return { moved, home: box.x };
 		};
 		/** A swipe that does nothing, once the row is back in its place. */
-		const swipeInVain = async (by: number, pressFor?: number) => {
-			const { moved, home } = await swipe(by, pressFor);
+		const swipeInVain = async (...how: Parameters<typeof swipe>) => {
+			const { moved, home } = await swipe(...how);
 			await page.waitForFunction(
 				([element, x]) => element?.getBoundingClientRect().x === x,
 				[await row.elementHandle(), home] as const,
@@ -586,6 +612,23 @@ describe("the Storybook build published under a path prefix", () => {
 			await page.getByRole("heading", { name: subject }).waitFor();
 			await close();
 		}
+	});
+
+	it("moves no row when a thumb scrolls in an arc", async () => {
+		const { page, row, swipeInVain, undo, close } = await openList(
+			"unified-inbox",
+			"Q3 planning",
+		);
+		for (const degrees of [
+			[235, 200],
+			[240, 205],
+		] as const) {
+			await swipeInVain(degrees);
+			assert.equal(await undo.count(), 0, `an arc from ${degrees[0]} degrees`);
+		}
+		await row.tap();
+		await page.getByRole("heading", { name: "Q3 planning" }).waitFor();
+		await close();
 	});
 
 	it("keeps a row in Trash in its place", async () => {
