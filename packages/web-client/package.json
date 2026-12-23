@@ -32,7 +32,7 @@
 	},
 	"peerDependencies": {
 		"@remit/api-http-client": "*",
-		"@remit/data-ports": "*",
+		"@remit/data-ports": ">=3.1.0",
 		"@remit/domain-enums": "*",
 		"@remit/mail-oauth-service": "*",
 		"@tailwindcss/vite": "^4",

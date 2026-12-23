@@ -11,7 +11,6 @@
  */
 
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
 import { afterEach, describe, it } from "node:test";
 import type {
 	RemitImapAccountResponse,
@@ -26,6 +25,7 @@ import {
 	RouterContextProvider,
 } from "@tanstack/react-router";
 import { createElement, useState } from "react";
+import { keepEditsForReload } from "../../hooks/useSaveDraft";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { ComposeForm } from "./ComposeForm";
@@ -51,7 +51,7 @@ const sourceMessage = {
 		from: [{ normalizedEmail: "dana@example.com", displayName: "Dana" }],
 		replyTo: [],
 		to: [{ normalizedEmail: "me@example.com" }],
-		cc: [],
+		cc: [{ normalizedEmail: "sam@example.com" }],
 	},
 	references: [],
 	bodyParts: [
@@ -77,27 +77,6 @@ const outboxEntry = () => ({
 	status: "draft",
 });
 
-/**
- * The quote rules are a script of their own. Each test names what its first
- * load runs into; a module is loaded once, so every variant has its own URL.
- */
-let quoteRulesPrelude: string | undefined;
-registerHooks({
-	resolve(specifier, context, nextResolve) {
-		const resolved = nextResolve(specifier, context);
-		if (
-			specifier !== "@remit/data-ports/quoted-message" ||
-			quoteRulesPrelude === undefined
-		)
-			return resolved;
-		const source = `${quoteRulesPrelude}; export * from ${JSON.stringify(resolved.url)};`;
-		return {
-			url: `data:text/javascript,${encodeURIComponent(source)}`,
-			shortCircuit: true,
-		};
-	},
-});
-
 let harness: DomHarness | undefined;
 let http: HttpMock | undefined;
 
@@ -106,11 +85,14 @@ afterEach(() => {
 	harness = undefined;
 	http?.restore();
 	http = undefined;
-	quoteRulesPrelude = undefined;
+	window.sessionStorage.clear();
 });
 
-const Opened = ({ mode }: { mode: ComposeMode }) => {
-	const [draftId, setDraftId] = useState<string | undefined>(undefined);
+const Opened = ({
+	mode,
+	openDraftId,
+}: Pick<MountOptions, "mode" | "openDraftId">) => {
+	const [draftId, setDraftId] = useState(openDraftId);
 
 	return createElement(ComposeForm, {
 		mode,
@@ -123,6 +105,10 @@ const Opened = ({ mode }: { mode: ComposeMode }) => {
 };
 
 (globalThis as { self?: typeof globalThis }).self ??= globalThis;
+Object.defineProperty(globalThis, "sessionStorage", {
+	configurable: true,
+	value: window.sessionStorage,
+});
 
 const rootRoute = createRootRoute();
 const mailboxRoute = createRoute({
@@ -141,6 +127,7 @@ interface MountOptions {
 	mode: ComposeMode;
 	/** Hold the quoted body's fetch open, so Send is pressed without it. */
 	gateBody?: boolean;
+	openDraftId?: string;
 }
 
 const mount = async (
@@ -173,7 +160,7 @@ const mount = async (
 			children: createElement(
 				ComposeProvider,
 				null,
-				createElement(Opened, { mode: options.mode }),
+				createElement(Opened, options),
 			),
 		}),
 	);
@@ -275,43 +262,61 @@ describe("the message a reply and a forward leave with (#845.5)", () => {
 		releaseBody();
 		await harness?.flush();
 		await harness?.wait(50);
+		// Nothing was sent, so its autosave would land in a later test.
+		if (harness) harness.click(harness.byLabel("Discard"));
 	});
 
-	it("refuses to send while the rules for the quote are still loading", async () => {
-		let release = (): void => {};
-		Object.assign(globalThis, {
-			quoteRulesGate: new Promise<void>((resolve) => {
-				release = resolve;
-			}),
+	/** What the composer keeps when the writer reloads to get a missing quote. */
+	const reloaded = (draftId: string | undefined, to: string[]) =>
+		keepEditsForReload(null, draftId, {
+			accountId: ACCOUNT_ID,
+			toAddresses: to,
+			subject: "My own subject",
+			textBody: "12:30 works.",
+			htmlBody: '<div lang="en"><p>12:30 works.</p></div>',
 		});
-		quoteRulesPrelude = "await globalThis.quoteRulesGate";
-		await mount({ mode: "reply" });
 
-		await pressSend();
-		assert.equal(dispatches(), 0, "the reply left without its quote");
-		assert.match(harness?.text() ?? "", /Loading the message you're quoting/);
+	const times = (text: unknown, part: string): number =>
+		String(text).split(part).length - 1;
 
-		release();
-		await harness?.wait(100);
+	it("adds the quote to a saved draft that was reloaded without it", async () => {
+		reloaded("ob-845", ["dana@example.com"]);
+		await mount({ mode: "reply", openDraftId: "ob-845" });
+
 		await pressSend();
 		assert.equal(dispatches(), 1, "the reply was not sent");
-		assert.match(String(lastWritten().textBody), /^> I can do 12:30\.$/m);
+		const body = lastWritten();
+		assert.equal(body.subject, "My own subject");
+		assert.equal(times(body.textBody, "12:30 works."), 1);
+		assert.equal(times(body.textBody, "> I can do 12:30."), 1);
+		assert.equal(times(body.htmlBody, "<blockquote"), 1);
 	});
 
-	it("says the quote is missing when its rules don't load, and tries again", async () => {
-		quoteRulesPrelude = 'throw new Error("no such script")';
-		await mount({ mode: "reply" });
+	it("leaves out who was taken out of a reply to all before the reload", async () => {
+		reloaded(undefined, ["eve@example.com"]);
+		await mount({ mode: "reply-all" });
 
-		assert.ok(harness?.query("[data-testid=compose-quote-failed]"));
-
-		quoteRulesPrelude = undefined;
-		const again = harness?.byText("button", "Try again");
-		assert.ok(again, "nothing offers to load the quote again");
-		harness?.click(again);
-		await harness?.wait(100);
-
-		assert.equal(harness?.query("[data-testid=compose-quote-failed]"), null);
 		await pressSend();
-		assert.match(String(lastWritten().textBody), /^> I can do 12:30\.$/m);
+		const body = lastWritten();
+		assert.deepEqual(body.toAddresses, ["eve@example.com"]);
+		assert.equal(body.ccAddresses, undefined);
+	});
+
+	it("gives a forward without a recipient its text back once", async () => {
+		reloaded(undefined, []);
+		await mount({ mode: "forward" });
+
+		const subject = harness?.query<HTMLInputElement>(
+			"input[data-subject-field]",
+		);
+		assert.equal(subject?.value, "My own subject");
+		assert.equal(window.sessionStorage.length, 0);
+
+		addRecipient("bob@example.com");
+		await pressSend();
+		const body = lastWritten();
+		assert.equal(body.accountId, ACCOUNT_ID);
+		assert.equal(times(body.textBody, "12:30 works."), 1);
+		assert.equal(times(body.textBody, "Forwarded message"), 1);
 	});
 });

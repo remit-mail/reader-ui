@@ -66,11 +66,22 @@ const buildStorybook = (): Promise<void> =>
 	});
 
 /**
+ * The script with the rules for a quote, which the composer asks for when there
+ * is something to quote. A test holds its request or refuses it.
+ */
+const quoteScript = /\/assets\/quoted-message-[^/]+\.js$/;
+let answerQuoteScript = async (): Promise<boolean> => true;
+
+/**
  * Pages, near enough: the build under a prefix, and nothing outside it.
  */
 const servePrefixed = (): Promise<Server> => {
-	const server = createServer((request, response) => {
+	const server = createServer(async (request, response) => {
 		const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
+		if (quoteScript.test(path) && !(await answerQuoteScript())) {
+			response.writeHead(503).end("not now");
+			return;
+		}
 		if (path !== prefix && !path.startsWith(`${prefix}/`)) {
 			response.writeHead(404).end("outside the deploy prefix");
 			return;
@@ -294,6 +305,102 @@ describe("the Storybook build published under a path prefix", () => {
 
 			await context.close();
 		}
+	});
+
+	describe("a reply or a forward whose quote script is late or missing", () => {
+		const written = "Please read this one first.";
+
+		const openCompose = async (story: "reply" | "forward") => {
+			const context = await browser.newContext();
+			const page = await context.newPage();
+			const saved: { textBody?: string; htmlBody?: string }[] = [];
+			const dispatched: string[] = [];
+			page.on("request", (request) => {
+				const path = new URL(request.url()).pathname;
+				if (request.method() === "GET" || !path.includes("/api/outbox")) return;
+				if (path.endsWith("/send")) dispatched.push(path);
+				else saved.push(request.postDataJSON());
+			});
+			await page.goto(
+				`${origin}${prefix}/iframe.html?id=mail-compose--${story}&viewMode=story`,
+			);
+			return { page, saved, dispatched };
+		};
+		const quote = (page: Page) =>
+			page.getByRole("button", { name: "Ada Lovelace wrote:" });
+		const pressSend = (page: Page) =>
+			page.getByRole("button", { name: "Send", exact: true }).click();
+		const sending = (page: Page) =>
+			page.waitForRequest((request) => request.url().endsWith("/send"));
+		const times = (text: string | undefined, part: string) =>
+			(text ?? "").split(part).length - 1;
+
+		it("holds Send until the script is there", async () => {
+			let release = () => {};
+			const gate = new Promise<boolean>((settle) => {
+				release = () => settle(true);
+			});
+			answerQuoteScript = () => gate;
+			const { page, saved, dispatched } = await openCompose("reply");
+
+			await page
+				.getByRole("button", { name: "Remove ada@acme.example" })
+				.waitFor();
+			await page.getByTestId("compose-body").waitFor();
+			await pressSend(page);
+			await page
+				.getByText("Loading the message you're quoting.")
+				.first()
+				.waitFor();
+			assert.deepEqual(dispatched, []);
+			assert.equal(await quote(page).count(), 0);
+
+			release();
+			await quote(page).waitFor();
+			const leaves = sending(page);
+			await pressSend(page);
+			await leaves;
+			assert.match(saved.at(-1)?.textBody ?? "", /wrote:\n> /);
+			await page.context().close();
+		});
+
+		it("brings the quote back with a reload, and keeps what was written", async () => {
+			answerQuoteScript = async () => false;
+			const { page, saved } = await openCompose("forward");
+
+			const missing = page.getByTestId("compose-quote-failed");
+			await missing.waitFor();
+			await page.getByTestId("compose-body").click();
+			await page.keyboard.type(written);
+			await page.getByPlaceholder("Subject").fill("My own subject");
+
+			// The script can be had again, but not by a page that saw it fail.
+			answerQuoteScript = async () => true;
+			const reloaded = page.waitForEvent("load");
+			await missing.getByRole("button", { name: "Reload page" }).click();
+			await reloaded;
+
+			await quote(page).waitFor();
+			assert.equal(await missing.count(), 0);
+			await page
+				.getByTestId("compose-body")
+				.filter({ hasText: written })
+				.waitFor();
+			assert.equal(
+				await page.getByPlaceholder("Subject").inputValue(),
+				"My own subject",
+			);
+
+			const leaves = sending(page);
+			await page.getByLabel("To:").fill("grace@acme.example");
+			await pressSend(page);
+			await leaves;
+			const { textBody, htmlBody } = saved.at(-1) ?? {};
+			assert.equal(times(textBody, written), 1);
+			assert.equal(times(textBody, "Forwarded message"), 1);
+			assert.equal(times(htmlBody, "Forwarded message"), 1);
+			await page.context().close();
+		});
 	});
 
 	it("picks by touch in phone compose, and Escape closes the list first", async () => {
