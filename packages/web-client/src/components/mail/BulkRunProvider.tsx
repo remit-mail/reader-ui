@@ -29,7 +29,6 @@ import {
 	type BulkActionTarget,
 	type BulkRunOutcome,
 	type BulkRunStart,
-	chunkIds,
 	deleteBody,
 	type EscalatedAction,
 	type FetchIdsPage,
@@ -240,6 +239,8 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 	const lastMailActionRef = useRef<symbol | undefined>(undefined);
 	// The banner that offers to try a failed undo again.
 	const undoErrorRef = useRef<string | undefined>(undefined);
+	// The undo's own entry in the banner on desktop.
+	const undoBannerRef = useRef<string | undefined>(undefined);
 	const queryClient = useQueryClient();
 	const { pushError, dismissError } = useErrorBanners();
 	const { requestAppointment } = useRoleAppointmentPrompt();
@@ -261,10 +262,8 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 
 	/** On desktop the undo shares the banner, and an older undo's news goes under it. */
 	const pushUnderUndo = useCallback(
-		(input: PushErrorInput) => {
-			pushError(input);
-			setUndoOffer((offer) => offer && { ...offer });
-		},
+		(input: PushErrorInput) =>
+			pushError({ ...input, below: undoBannerRef.current }),
 		[pushError],
 	);
 
@@ -300,23 +299,21 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				if (held) held.push(target.id);
 				else groups.set(folder, [target.id]);
 			}
-			// One request each, so a newer action is seen before the next one leaves.
-			const pending = [...groups].flatMap(([folder, held]) =>
-				chunkIds(held).map((ids) => ({
-					ids,
-					action:
-						inverse.kind === "markRead"
-							? ({ kind: "markRead", isRead: false } as const)
-							: ({ kind: "move", destinationMailboxId: folder } as const),
-				})),
-			);
+			const pending = [...groups].map(([folder, ids]) => ({
+				ids,
+				action:
+					inverse.kind === "markRead"
+						? ({ kind: "markRead", isRead: false } as const)
+						: ({ kind: "move", destinationMailboxId: folder } as const),
+			}));
 			if (pending.length === 0) return;
+			const isLast = () => lastMailActionRef.current === mailAction;
 			const show = (offer: UndoOffer | undefined) => {
-				if (lastMailActionRef.current === mailAction) setUndoOffer(offer);
+				if (isLast()) setUndoOffer(offer);
 			};
 			let running = false;
 			const undo = async () => {
-				if (running || lastMailActionRef.current !== mailAction) return;
+				if (running || !isLast()) return;
 				running = true;
 				show({ title: "Undoing…" });
 				const stopped = await undoPending();
@@ -327,7 +324,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 			/** Resolves true when the user stopped it, which leaves the rest to undo. */
 			const undoPending = async (): Promise<boolean> => {
 				while (pending.length > 0) {
-					if (lastMailActionRef.current !== mailAction) {
+					if (!isLast()) {
 						pushUnderUndo(undoStoppedBanner(pending.flatMap(({ ids }) => ids)));
 						return false;
 					}
@@ -353,7 +350,9 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 					const { outcome } = result;
 					if (outcome.failedIds.length > 0) {
 						next.ids = outcome.failedIds;
-						return outcome.cancelled;
+						if (outcome.error) return false;
+						if (isLast()) return true;
+						continue;
 					}
 					// The answer counts the refused ones without naming them, so a retry
 					// could move mail that is already back.
@@ -434,6 +433,8 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 							applyBulkAction(request.action, source.targets),
 							onProgress,
 							controller.signal,
+							request.undoes &&
+								(() => lastMailActionRef.current !== mailAction),
 						)
 					: runPredicateAction(
 							source.fetchPage,
@@ -571,7 +572,11 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 
 	return (
 		<BulkRunContext.Provider value={value}>
-			<UndoNotice offer={undoOffer} onClose={closeUndo}>
+			<UndoNotice
+				offer={undoOffer}
+				onClose={closeUndo}
+				bannerRef={undoBannerRef}
+			>
 				{children}
 			</UndoNotice>
 		</BulkRunContext.Provider>

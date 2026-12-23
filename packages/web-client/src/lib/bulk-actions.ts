@@ -238,6 +238,8 @@ export const runChunkedAction = async (
 	applyBatch: ApplyBatch,
 	onProgress: (progress: BulkActionProgress) => void,
 	signal: AbortSignal,
+	/** Ends the run at the next boundary, without aborting the call on the wire. */
+	isOvertaken: () => boolean = () => false,
 ): Promise<BulkActionOutcome> => {
 	const chunks = chunkTargets(targets);
 	const total = targets.length;
@@ -246,7 +248,7 @@ export const runChunkedAction = async (
 	const failedIds: string[] = [];
 
 	for (let i = 0; i < chunks.length; i++) {
-		if (signal.aborted) {
+		if (signal.aborted || isOvertaken()) {
 			failedIds.push(...chunks.slice(i).flat());
 			return { done, failedIds, refused, cancelled: true };
 		}

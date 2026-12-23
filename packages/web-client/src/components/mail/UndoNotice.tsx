@@ -2,6 +2,7 @@ import { UndoLine } from "@remit/ui";
 import {
 	createContext,
 	type ReactNode,
+	type RefObject,
 	useCallback,
 	useContext,
 	useEffect,
@@ -45,10 +46,13 @@ export const useUndoLine = (): ReactNode => {
 export const UndoNotice = ({
 	offer,
 	onClose,
+	bannerRef,
 	children,
 }: {
 	offer: UndoOffer | undefined;
 	onClose: () => void;
+	/** Gets the id of the banner entry, for news that belongs below it. */
+	bannerRef: RefObject<string | undefined>;
 	children: ReactNode;
 }) => {
 	const isDesktop = useIsDesktop();
@@ -62,8 +66,9 @@ export const UndoNotice = ({
 			action: undo && { kind: "button", label: "Undo", onClick: undo },
 			onDismiss: onClose,
 		});
+		bannerRef.current = id;
 		return () => dismissError(id);
-	}, [isDesktop, offer, onClose, pushError, dismissError]);
+	}, [isDesktop, offer, onClose, bannerRef, pushError, dismissError]);
 
 	const [bars, setBars] = useState(0);
 	const claim = useCallback(() => {
