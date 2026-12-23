@@ -41,6 +41,7 @@ import {
 	type ConfigDocument,
 	type FailureCopy,
 	groupReportSections,
+	isImportRunning,
 	type PendingFolder,
 	pendingFolders,
 	readConfigText,
@@ -197,7 +198,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 
 	const { data: config } = useQuery({
 		...configOperationsGetConfigOptions(),
-		enabled: needingCredentials.length > 0 || step === "folders",
+		enabled: STEP_INDEX[step] >= STEP_INDEX.credentials,
 	});
 
 	const accountsById = useMemo(() => {
@@ -267,6 +268,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		setFile({ name: picked.name, size: picked.size });
 		setReadFailureCopy(undefined);
 		setDocument(undefined);
+		setNeedingCredentials([]);
 		picked
 			.text()
 			.then((text) => readConfigText(picked.name, picked.size, text))
@@ -301,12 +303,21 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 							setStep("rejected");
 							return;
 						}
-						if (writeFailure(answer)) {
-							setStep("partial");
-							return;
-						}
 						if (mode === "validate") {
 							setStep("review");
+							return;
+						}
+						// An import names only the accounts it made itself, so a retry
+						// leaves out the ones the stopped import already made.
+						const needing = [
+							...new Set([
+								...needingCredentials,
+								...answer.accountsNeedingCredentials,
+							]),
+						];
+						setNeedingCredentials(needing);
+						if (writeFailure(answer)) {
+							setStep("partial");
 							return;
 						}
 						setImportedFolders(pendingFolders(answer));
@@ -314,14 +325,14 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 							queryKey: configOperationsGetConfigQueryKey(),
 						});
 						void invalidateSidebar(queryClient);
-						if (answer.accountsNeedingCredentials.length > 0) {
-							setNeedingCredentials([...answer.accountsNeedingCredentials]);
+						if (needing.length > 0) {
 							setStep("credentials");
 							return;
 						}
 						setStep("folders");
 					},
 					onError: (cause: unknown) => {
+						if (isImportRunning(cause)) return;
 						setReadFailureCopy({
 							title: "The import could not be sent",
 							explanation:
@@ -334,7 +345,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 				},
 			);
 		},
-		[document, importMutation, queryClient],
+		[document, importMutation, needingCredentials, queryClient],
 	);
 
 	const openAccount = useCallback(
@@ -465,10 +476,14 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 
 	const activeStep = STEP_INDEX[step];
 	const applied = report?.applied === true;
+	const applying =
+		importMutation.isPending && importMutation.variables.body.mode === "apply";
+	const alreadyRunning = isImportRunning(importMutation.error)
+		? errorText(importMutation.error, "Try again in a moment.")
+		: undefined;
 	// Until the server answers, nothing here can say what the import wrote or
 	// whether a password was stored.
-	const writing =
-		(step === "review" && importMutation.isPending) || updateAccount.isPending;
+	const writing = applying || updateAccount.isPending;
 	const flow: Flow = {
 		title: "Import a config file",
 		steps: stepsAround(
@@ -533,10 +548,11 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 					sections={groupReportSections(report?.items ?? [])}
 					fileName={file?.name ?? "the config file"}
 					warnings={[
-						"This preview merges into the configuration already here. Existing accounts keep their server settings. Nothing changes until you apply.",
+						"This preview merges into the configuration already here. Existing accounts get the file's server settings and keep their stored passwords. Nothing changes until you apply.",
 						...(report?.warnings ?? []).map((warning) => warning.message),
 					]}
-					applying={importMutation.isPending}
+					applying={applying}
+					alreadyRunning={alreadyRunning}
 					onBack={goToFile}
 					onNext={() => runImport("apply")}
 				/>
@@ -552,6 +568,8 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 					message={failed?.message ?? "The import stopped before it finished."}
 					raw={`${failed?.code ?? WRITE_FAILURE_CODE}: ${failed?.message ?? "no message"}`}
 					nothingLanded={!report.applied}
+					applying={applying}
+					alreadyRunning={alreadyRunning}
 					onBack={goToFile}
 					onNext={() => runImport("apply")}
 				/>
