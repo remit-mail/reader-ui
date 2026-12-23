@@ -169,6 +169,7 @@ const Saver = () => {
 	const hook = useSaveDraft({
 		partitionKey: "tenant-1",
 		outboxMessageId,
+		savedAccountIdRef: { current: account.accountId },
 		onDraftCreated,
 		onDraftSaved: () => undefined,
 	});

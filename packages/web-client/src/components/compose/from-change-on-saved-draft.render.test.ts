@@ -9,6 +9,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it, mock } from "node:test";
 import { BroadcastChannel } from "node:worker_threads";
+import { outboxOperationsListOutboxMessagesQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	type AnyRouter,
@@ -18,7 +19,8 @@ import {
 	RouterContextProvider,
 } from "@tanstack/react-router";
 import { indexedDB } from "fake-indexeddb";
-import { createElement, useState } from "react";
+import { act, createElement, useState } from "react";
+import { hasUnsavedEdits } from "../../hooks/useSaveDraft";
 import { installSession } from "../../lib/session";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
@@ -94,6 +96,7 @@ let http: HttpMock;
 let stored: Stored;
 let sent: Stored[];
 let openId: string | undefined;
+let openDraft: (id: string | undefined) => void;
 /** Answers a request in place of the server, or holds it back. */
 let onUpdate: (call: HttpCall) => unknown;
 let onUpload: () => Promise<void>;
@@ -134,6 +137,8 @@ const answer = async (call: HttpCall): Promise<unknown> => {
 	if (call.path.endsWith("/config")) return { accounts };
 	if (call.url.startsWith("https://upload.test")) return onUpload();
 	const [, id] = /\/(draft-[^/]+)/.exec(call.path) ?? [];
+	if (id === "draft-other")
+		return { ...savedDraft, outboxMessageId: id, subject: "Other" };
 	if (id !== stored.outboxMessageId) {
 		return httpError(404, `OutboxMessage not found: ${id}`);
 	}
@@ -153,16 +158,16 @@ const answer = async (call: HttpCall): Promise<unknown> => {
 };
 
 const Composer = () => {
-	const [id, setId] = useState("draft-1");
-	const [isOpen, setOpen] = useState(true);
-	openId = isOpen ? id : undefined;
-	if (!isOpen) return null;
+	const [id, setId] = useState<string | undefined>("draft-1");
+	openId = id;
+	openDraft = (next) => act(() => setId(next));
+	if (!id) return null;
 	return createElement(ComposeForm, {
 		mode: "new",
 		account: first,
 		outboxMessageId: id,
 		onDraftCreated: setId,
-		onClose: () => setOpen(false),
+		onClose: () => setId(undefined),
 	});
 };
 
@@ -267,6 +272,51 @@ describe("a saved draft whose From is changed", () => {
 			sent.map(({ accountId, subject: text }) => [accountId, text]),
 			[[second.accountId, "Typed meanwhile"]],
 		);
+	});
+
+	/** Text typed while the draft moves, by someone who then leaves for `next`. */
+	const leaveDuringTheMove = async (next: string | undefined) => {
+		await open();
+		const list = outboxOperationsListOutboxMessagesQueryKey();
+		harness.queryClient.setQueryData(list, {
+			items: [],
+			continuationToken: undefined,
+		});
+		let release = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		onUpdate = () => held;
+		chooseFrom(second);
+		await harness.waitFor(() => updates().length === 1, "the save", 4000);
+		harness.type(subject(), "Typed meanwhile");
+		openDraft(next);
+		release();
+		await harness.wait(300);
+		assert.equal(stored.outboxMessageId, "draft-1-moved");
+		assert.equal(harness.queryClient.getQueryState(list)?.isInvalidated, true);
+		assert.equal(hasUnsavedEdits("draft-1"), false);
+	};
+
+	it("keeps what was typed meanwhile when another draft is opened", async () => {
+		await leaveDuringTheMove("draft-other");
+		assert.equal(openId, "draft-other");
+		assert.equal(subject().value, "Other");
+
+		openDraft("draft-1-moved");
+		await harness.waitFor(
+			() => subject().value === "Typed meanwhile",
+			"the text comes back",
+		);
+		await harness.wait(AUTOSAVE_MS);
+		assert.equal(stored.subject, "Typed meanwhile");
+	});
+
+	it("saves what was typed meanwhile when the composer is closed", async () => {
+		await leaveDuringTheMove(undefined);
+		await harness.wait(AUTOSAVE_MS);
+		assert.equal(stored.subject, "Typed meanwhile");
+		assert.equal(hasUnsavedEdits("draft-1-moved"), false);
 	});
 
 	it("is sent from the last choice, made while the one before is saved", async () => {

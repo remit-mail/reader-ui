@@ -54,13 +54,16 @@ const composerPath = () => `${location.pathname}${location.search}`;
 const unsavedKey = (draft: string | undefined): string =>
 	`${UNSAVED}${draft ?? composerPath()}`;
 
+/** Drops the kept copy once it is saved, also when the draft has another id by then. */
+type Acknowledge = (draft: string) => void;
+
 interface Kept {
 	partitionKey: string;
 	edits: UnsavedEdits;
 }
 
 /**
- * Kept in this tab, under this composer path, from the moment a save is issued
+ * Kept in this tab, under its draft or this composer path, from the moment a save is issued
  * until the server acknowledges it. A refused save can renew the session by
  * leaving the document; the renewal returns to this path, and the edits come
  * back only under the same verified partition.
@@ -69,7 +72,7 @@ const keepUnsavedEdits = (
 	key: string,
 	partitionKey: string,
 	edits: UnsavedEdits,
-): (() => void) | undefined => {
+): Acknowledge | undefined => {
 	const store = sessionStore();
 	if (!store) return;
 	const value = JSON.stringify({ partitionKey, edits } satisfies Kept);
@@ -82,9 +85,19 @@ const keepUnsavedEdits = (
 		if ((error as Error).name === "QuotaExceededError") return;
 		throw error;
 	}
-	return () => {
-		if (store.getItem(key) === value) store.removeItem(key);
+	return (draft) => {
+		for (const held of [key, unsavedKey(draft)])
+			if (store.getItem(held) === value) store.removeItem(held);
 	};
+};
+
+/** Text typed during a save that gave the draft another id goes to that id. */
+const moveUnsavedEdits = (key: string, draft: string): void => {
+	const store = sessionStore();
+	const value = store?.getItem(key);
+	if (!store || !value) return;
+	store.removeItem(key);
+	store.setItem(unsavedKey(draft), value);
 };
 
 export const hasUnsavedEdits = (draft: string | undefined): boolean =>
@@ -114,7 +127,7 @@ interface UseSaveDraftOptions {
 	partitionKey?: string | null;
 	outboxMessageId?: string;
 	/** The account the server has the draft on, as far as the composer knows. */
-	savedAccountIdRef?: { readonly current: string | undefined };
+	savedAccountIdRef: { readonly current: string | undefined };
 	onDraftCreated: (id: string) => void;
 	/** Runs before the next write starts, so that write goes to the right draft. */
 	onDraftSaved: (saved: SavedDraft) => void;
@@ -312,27 +325,35 @@ export const useSaveDraft = ({
 		(outboxMessageId: string, data: DraftData) => {
 			const left = targetIdRef.current;
 			if (left === outboxMessageId) return;
-			// Text typed since is kept under the address or the id that is left, and
-			// the save it asks for once the id arrives moves it to the draft. Where
-			// its first write is queued already, the same text goes out twice, which
-			// does no harm.
+			// Text typed since asks for a save again once the id arrives. Where its
+			// first write is queued already, the same text goes out twice, which does
+			// no harm.
 			const isNewest = writtenRef.current === contentOf(data);
 			targetIdRef.current = outboxMessageId;
 			if (isNewest) writtenRef.current = contentOf(data);
 			// Persist after close, but do not navigate back into the closed form.
 			if (mounted.current) onDraftCreatedRef.current(outboxMessageId);
+		},
+		[contentOf],
+	);
+
+	/** Also when the composer is on another draft by the time the answer comes. */
+	const leaveOldId = useCallback(
+		(key: string, outboxMessageId: string) => {
+			moveUnsavedEdits(key, outboxMessageId);
 			queryClient.invalidateQueries({
 				queryKey: outboxOperationsListOutboxMessagesOptions().queryKey,
 			});
 		},
-		[contentOf, queryClient],
+		[queryClient],
 	);
 
 	const executeSave = useCallback(
-		async (data: DraftData, acknowledge?: () => void) => {
+		async (data: DraftData, acknowledge?: Acknowledge) => {
 			setSaveState(SAVING);
 			setSaveError(null);
 			const targetId = targetIdRef.current;
+			const keptUnder = unsavedKey(targetId);
 			if (targetId) {
 				const update = (accountId?: string) =>
 					updateMutation.mutateAsync({
@@ -352,7 +373,7 @@ export const useSaveDraft = ({
 				// A refused From refuses the whole save, and what was typed is worth
 				// keeping under the account the draft has.
 				let refusal: unknown;
-				const changesFrom = data.accountId !== savedAccountIdRef?.current;
+				const changesFrom = data.accountId !== savedAccountIdRef.current;
 				const draft = await update(changesFrom ? data.accountId : undefined)
 					.catch((error: unknown) => {
 						if (!changesFrom || !mayRefuseAccount(error)) throw error;
@@ -364,8 +385,10 @@ export const useSaveDraft = ({
 						throw error;
 					});
 				forgetDraftCopy(queryClient, targetId);
-				acknowledge?.();
+				acknowledge?.(draft.outboxMessageId);
 				setSaveState(SAVED);
+				if (draft.outboxMessageId !== targetId)
+					leaveOldId(keptUnder, draft.outboxMessageId);
 				if (targetIdRef.current === targetId) {
 					adoptId(draft.outboxMessageId, data);
 					onDraftSavedRef.current({
@@ -383,7 +406,8 @@ export const useSaveDraft = ({
 					sendImmediately: false,
 				},
 			});
-			acknowledge?.();
+			acknowledge?.(result.outboxMessageId);
+			leaveOldId(keptUnder, result.outboxMessageId);
 			adoptId(result.outboxMessageId, data);
 			onDraftSavedRef.current({
 				draft: result,
@@ -396,6 +420,7 @@ export const useSaveDraft = ({
 			createMutation.mutateAsync,
 			updateMutation.mutateAsync,
 			adoptId,
+			leaveOldId,
 			savedAccountIdRef,
 			queryClient,
 		],
@@ -406,7 +431,7 @@ export const useSaveDraft = ({
 	// them racing while the draft has no id yet each create one.
 	const writesRef = useRef<Promise<void>>(Promise.resolve());
 	const enqueueSave = useCallback(
-		(data: DraftData, acknowledge?: () => void) => {
+		(data: DraftData, acknowledge?: Acknowledge) => {
 			const release = registerUpdateBlocker(() => true);
 			const written = writtenRef.current;
 			const write = writesRef.current
