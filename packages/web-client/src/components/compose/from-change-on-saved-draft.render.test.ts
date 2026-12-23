@@ -269,6 +269,26 @@ describe("a saved draft whose From is changed", () => {
 		);
 	});
 
+	it("is sent from the last choice, made while the one before is saved", async () => {
+		await open();
+		let release = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		onUpdate = () => held;
+		chooseFrom(second);
+		await harness.waitFor(() => updates().length === 1, "the save", 4000);
+		chooseFrom(first);
+		harness.click(harness.byText("button", "Send"));
+		release();
+		await harness.wait(300);
+
+		assert.deepEqual(
+			sent.map(({ accountId }) => accountId),
+			[first.accountId],
+		);
+	});
+
 	it("waits for a file that is still uploading, and a file can go after it", async () => {
 		await open();
 		let finish = () => {};
@@ -370,7 +390,7 @@ describe("a From change that the server refuses", () => {
 		"a mail that was sent before": {
 			draft: { status: "failed", lastError: "550 refused" },
 			respond: refuse(409, "already handed to a send"),
-			says: /An earlier try to send this message from first@example\.com may still arrive/,
+			says: /You already tried to send this message from first@example\.com/,
 		},
 		"an account that is being removed": {
 			draft: {},

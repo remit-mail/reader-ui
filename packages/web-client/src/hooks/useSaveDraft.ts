@@ -114,7 +114,7 @@ interface UseSaveDraftOptions {
 	partitionKey?: string | null;
 	outboxMessageId?: string;
 	/** The account the server has the draft on, as far as the composer knows. */
-	savedAccountId?: string;
+	savedAccountIdRef?: { readonly current: string | undefined };
 	onDraftCreated: (id: string) => void;
 	/** Runs before the next write starts, so that write goes to the right draft. */
 	onDraftSaved: (saved: SavedDraft) => void;
@@ -200,7 +200,7 @@ const settled = (promise: Promise<unknown>): Promise<void> =>
 export const useSaveDraft = ({
 	partitionKey,
 	outboxMessageId,
-	savedAccountId,
+	savedAccountIdRef,
 	onDraftCreated,
 	onDraftSaved,
 }: UseSaveDraftOptions) => {
@@ -218,8 +218,6 @@ export const useSaveDraft = ({
 	}, []);
 	const onDraftCreatedRef = useRef(onDraftCreated);
 	onDraftCreatedRef.current = onDraftCreated;
-	const savedAccountIdRef = useRef(savedAccountId);
-	savedAccountIdRef.current = savedAccountId;
 	const onDraftSavedRef = useRef(onDraftSaved);
 	onDraftSavedRef.current = onDraftSaved;
 	/**
@@ -354,7 +352,7 @@ export const useSaveDraft = ({
 				// A refused From refuses the whole save, and what was typed is worth
 				// keeping under the account the draft has.
 				let refusal: unknown;
-				const changesFrom = data.accountId !== savedAccountIdRef.current;
+				const changesFrom = data.accountId !== savedAccountIdRef?.current;
 				const draft = await update(changesFrom ? data.accountId : undefined)
 					.catch((error: unknown) => {
 						if (!changesFrom || !mayRefuseAccount(error)) throw error;
@@ -398,6 +396,7 @@ export const useSaveDraft = ({
 			createMutation.mutateAsync,
 			updateMutation.mutateAsync,
 			adoptId,
+			savedAccountIdRef,
 			queryClient,
 		],
 	);

@@ -213,7 +213,7 @@ const DRAFT_GONE_MESSAGE =
  */
 const fromRefusedMessage = ({ draft, refusal }: SavedDraft): string => {
 	if (draft.lastError) {
-		return `An earlier try to send this message from ${draft.fromAddress} may still arrive, so it can only go out from that account. Choose it in From again.`;
+		return `You already tried to send this message from ${draft.fromAddress}, so it can only go out from that account. Choose it in From again. To use another account, copy your text into a new message.`;
 	}
 	if (getErrorStatus(refusal) === 409) {
 		const reason = formatErrorDetail(refusal);
@@ -446,8 +446,11 @@ export const ComposeForm = ({
 	const [selectedAccountId, setSelectedAccountId] = useState(
 		account?.accountId,
 	);
-	/** The account the server has the draft on. */
-	const [savedAccountId, setSavedAccountId] = useState<string>();
+	/**
+	 * The account the server has the draft on. A ref, because the next save can
+	 * start before the answer of this one has been rendered.
+	 */
+	const savedAccountIdRef = useRef<string>(undefined);
 	/** The account in From that the server refused for this draft. */
 	const [refusedAccountId, setRefusedAccountId] = useState<string>();
 	const [draftLoaded, setDraftLoaded] = useState(false);
@@ -580,7 +583,7 @@ export const ComposeForm = ({
 		loadedPayloadRef.current = undefined;
 		captureLoadedPayloadRef.current = false;
 		awaitsEditorReportRef.current = false;
-		setSavedAccountId(undefined);
+		savedAccountIdRef.current = undefined;
 		setRefusedAccountId(undefined);
 		setOpenDocumentId(outboxMessageId);
 	}, [outboxMessageId, openDocumentId, clearPendingFields, recipientEdits]);
@@ -659,7 +662,7 @@ export const ComposeForm = ({
 	const handleDraftSaved = (saved: SavedDraft) => {
 		const { draft, chosenAccountId } = saved;
 		moveAttachments(draft.outboxMessageId, draft.attachments);
-		setSavedAccountId(draft.accountId);
+		savedAccountIdRef.current = draft.accountId;
 		if (draft.accountId === chosenAccountId) return;
 		setRefusedAccountId(chosenAccountId);
 		// The reason can name an account or an attachment.
@@ -685,7 +688,7 @@ export const ComposeForm = ({
 	} = useSaveDraft({
 		partitionKey: draftPartitionKey,
 		outboxMessageId,
-		savedAccountId,
+		savedAccountIdRef,
 		onDraftCreated: adoptSavedDraft,
 		onDraftSaved: handleDraftSaved,
 	});
@@ -744,7 +747,7 @@ export const ComposeForm = ({
 		setInitialText(loadedText);
 		setBody({ html: loadedHtml, text: loadedText, formatting: [] });
 		setDocumentGeneration((generation) => generation + 1);
-		setSavedAccountId(draftData?.accountId);
+		savedAccountIdRef.current = draftData?.accountId;
 		const accountId = keptEdits?.accountId ?? draftData?.accountId;
 		if (accountId) setSelectedAccountId(accountId);
 		setDraftLoaded(true);
@@ -1253,7 +1256,9 @@ export const ComposeForm = ({
 		const keepsAccount =
 			attachmentsAreBusy || selectedAccountId === refusedAccountId;
 		const payload = draftPayload(
-			keepsAccount ? (savedAccountId ?? selectedAccountId) : selectedAccountId,
+			keepsAccount
+				? (savedAccountIdRef.current ?? selectedAccountId)
+				: selectedAccountId,
 		);
 		if (!payload) return;
 		const isEditorReport =
@@ -1273,7 +1278,6 @@ export const ComposeForm = ({
 		savedDraftIsOpen,
 		attachmentsAreBusy,
 		selectedAccountId,
-		savedAccountId,
 		refusedAccountId,
 		draftPayload,
 		draftIsUnchanged,
