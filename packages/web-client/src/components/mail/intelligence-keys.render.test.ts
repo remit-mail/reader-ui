@@ -112,7 +112,12 @@ describe("the intelligence keys", () => {
 			const { mounted, router } = await mountMessage(options);
 
 			await press(mounted, "i");
-			assert.ok(intelligenceDrawer(mounted), "pressing i opened nothing");
+			const panel = intelligenceDrawer(mounted);
+			assert.ok(panel, "pressing i opened nothing");
+			assert.ok(
+				panel.contains(mounted.window.document.activeElement),
+				"the panel did not take the focus",
+			);
 			assert.equal(router.state.location.hash, "intelligence");
 
 			await press(mounted, "i");
