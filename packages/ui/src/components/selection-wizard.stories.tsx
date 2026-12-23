@@ -1108,6 +1108,29 @@ export const RunAnotherIsGoing: Story = {
 	),
 };
 
+/** The rule's pass can run again. The mail in other folders waits for the other run. */
+export const RunBackApplyFailedAndMoveRefused: Story = {
+	name: "Run — back-apply failed, other folders refused",
+	play: shows([
+		"Rule saved — some mail stayed put",
+		/left alone\. A delete of 1,284 messages in Inbox is still running/,
+		"Retry 2",
+	]),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "backApplyFailed",
+				runFailureReason:
+					"A delete of 1,284 messages in Inbox is still running — stop it first.",
+			}}
+		/>
+	),
+};
+
 export const CrossAccountDestination: Story = {
 	name: "Folder — selection spans accounts",
 	play: shows([/A destination only works within one account/]),
