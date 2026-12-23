@@ -18,6 +18,7 @@ const make = (
 	spamVerdict: { state: "NotChecked" },
 	spamCleared: false,
 	accountId: "acc-1",
+	link: "/message/m1",
 	category: "uncategorized",
 	threadId: "t1",
 	threadMessageId: `tm-${messageId}`,

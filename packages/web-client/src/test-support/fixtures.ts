@@ -104,6 +104,7 @@ export const makeThreadMessage = (
 	accountConfigId: "cfg-1",
 	mailboxId: "mbx-inbox",
 	accountId: "acc-1",
+	link: `/message/${overrides.messageId}`,
 	subject: "Quarterly report",
 	fromName: "Alice",
 	fromEmail: "alice@example.com",
