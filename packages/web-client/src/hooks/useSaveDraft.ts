@@ -133,6 +133,18 @@ const moveNewMessageEdits = (draft: OpenDraft, to: string): void => {
 	}
 };
 
+/**
+ * A search or Reply All changes the address under a new message. Its copy under
+ * the address before is older, and would come back over what is saved.
+ */
+const dropOlderCopies = (draft: OpenDraft, key: string): void => {
+	for (const [held, owner] of keptNewMessages) {
+		if (owner !== draft || held === key) continue;
+		keptNewMessages.delete(held);
+		sessionStore()?.removeItem(held);
+	}
+};
+
 export const hasUnsavedEdits = (draft: string | undefined): boolean =>
 	!!sessionStore()?.getItem(unsavedKey(draft));
 
@@ -332,6 +344,7 @@ export const useSaveDraft = ({
 			if (!partitionKey) return;
 			const key = unsavedKey(draft.id);
 			if (!draft.id) {
+				dropOlderCopies(draft, key);
 				if (keptNewMessages.get(key)?.isLeft) return;
 				keptNewMessages.set(key, draft);
 			}

@@ -516,6 +516,20 @@ describe("a new message that is left before it has an id", () => {
 		assert.deepEqual(subjects(), ["New last", "one", "two"]);
 	});
 
+	it("has its last text when a search changed the address while it was written", async () => {
+		await mount(undefined);
+		newMessage("New first");
+		window.history.replaceState(null, "", "/?q=invoice");
+		harness.type(subject(), "New last");
+		await harness.waitFor(() => stored.has("draft-new-2"), "the save", 4000);
+		await openTwo();
+		open("draft-new-2");
+		await harness.waitFor(() => /^New/.test(subject().value), "the message");
+		window.history.replaceState(null, "", "/");
+
+		assert.equal(subject().value, "New last");
+	});
+
 	it("keeps its text when the next new message is discarded and its save fails", async () => {
 		await mount(undefined);
 		const release = holdFirstWrite(httpError(500));
