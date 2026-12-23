@@ -46,6 +46,7 @@ describe("MobileReadingPane", () => {
 	it("shows exactly one per-message action bar — the expanded message's", () => {
 		const html = renderToString(
 			createElement(MobileReadingPane, {
+				id: "open",
 				thread,
 				onBack: () => undefined,
 				// A wired host, as the app is: an unhandled verb is not offered.
@@ -68,6 +69,7 @@ describe("MobileReadingPane", () => {
 		// bar titles are plain "Reply". Assert the footer affordance is absent.
 		const html = renderToString(
 			createElement(MobileReadingPane, {
+				id: "open",
 				thread,
 				onBack: () => undefined,
 				actions: { onReply: () => undefined },
