@@ -369,6 +369,41 @@ test("Refresh asks again for an unread count that failed, also on a quiet round"
 	assert.equal(loads(), before, "the round was quiet");
 });
 
+test("Refresh asks for the unread count once when it brings in mail, and not at all when it does not", async (t) => {
+	const { server, dom, inboxCounts, row, settle, advance, round } =
+		await openMail(t);
+	await round();
+	const before = inboxCounts();
+	const refresh = async () => {
+		dom.click(dom.byLabel("Refresh all accounts"));
+		await settle();
+		await advance(5000);
+	};
+
+	await refresh();
+	assert.equal(inboxCounts(), before, "a quiet round");
+
+	// The first account's inbox is current before the rest of its folders are.
+	server.requestedAt = Date.now() + 10_000;
+	server.syncPhase = "syncing_others";
+	server.folders = server.folders.map((folder) => ({
+		...folder,
+		lastMessageSyncAt: Date.now() + 10_000,
+		...(folder.mailboxId === "inbox-1" && {
+			highWaterMarkUid: 1,
+			messageCount: 1,
+			unseenCount: 1,
+		}),
+	}));
+	server.inboxUnread = 2;
+	await refresh();
+	server.syncPhase = "complete";
+	await advance(5000);
+
+	assert.equal(row("inbox"), "Unified inbox2");
+	assert.equal(inboxCounts(), before + 1, "a round that brought in mail");
+});
+
 test("a quiet round that stamps every folder asks for no sidebar", async (t) => {
 	const { server, loads, round } = await openMail(t);
 	await round();
