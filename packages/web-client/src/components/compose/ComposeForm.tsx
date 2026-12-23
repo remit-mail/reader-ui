@@ -84,6 +84,7 @@ import {
 	type QuotedSourceBody,
 	textToHtml,
 } from "./quoted-message.js";
+import { RecipientEdits, type RecipientField } from "./recipient-edits";
 
 const LazyComposeBody = lazy(() =>
 	import("@remit/ui/rich-text").then((m) => ({ default: m.ComposeBody })),
@@ -500,27 +501,20 @@ export const ComposeForm = ({
 	const smtpConfigureRef = useRef<HTMLButtonElement>(null);
 	const prevOutboxMessageIdRef = useRef<string | undefined>(outboxMessageId);
 	/**
-	 * Whether the document on screen came from a draft the server already held.
-	 * A reply carries the message it answers whether it is being started or being
-	 * resumed, so this is what separates the two: the source seeds a reply that
-	 * has nothing behind it, and leaves a saved one holding the recipients and
-	 * the subject the reader edited.
-	 */
-	const resumedDraftRef = useRef(outboxMessageId !== undefined);
-	/**
 	 * Whether the document on screen already carries the quoted original. True of
 	 * exactly one thing: a draft read back from the server, which was saved with
-	 * the quote in its body. Held as state rather than read off `resumedDraftRef`
-	 * because the quote is assembled during render.
+	 * the quote in its body. Held as state because the quote is assembled during
+	 * render.
 	 */
 	const [documentHoldsQuote, setDocumentHoldsQuote] = useState(
 		outboxMessageId !== undefined,
 	);
 	/**
-	 * The mode the fields on screen were last written for. A draft that is
-	 * resumed holds what its reader saved and must not be overwritten when it
-	 * mounts — but a switch of mode over the same message asks for different
-	 * recipients, which is how Reply All reaches the Cc field (#796).
+	 * The mode the fields on screen were last written for, so the original fills
+	 * them once per answer however often it loads. A draft that is resumed holds
+	 * what its reader saved and must not be overwritten when it mounts — but a
+	 * switch of mode over the same message asks for different recipients, which
+	 * is how Reply All reaches the Cc field (#796).
 	 *
 	 * Taken at mount rather than on the first run that has a source: the source
 	 * is fetched fresh after a reload, so a reader who presses Reply All before
@@ -531,34 +525,35 @@ export const ComposeForm = ({
 		outboxMessageId !== undefined ? mode : undefined,
 	);
 	/**
-	 * The reader's own address the recipients were last written against, absent
-	 * until something has been written. The account resolves from the source's
-	 * mailbox, so it lands after the source: a seed made before it arrived kept
-	 * the reader in their own Cc (#819), and is redone once it does.
+	 * What the reader changed since they asked for this answer. An original that
+	 * lands later fills the fields around it.
 	 */
-	const seededMyEmailRef = useRef<{ myEmail: string | undefined } | undefined>(
-		undefined,
-	);
+	const [recipientEdits] = useState(() => new RecipientEdits());
+	const subjectEditedRef = useRef(false);
+	/** The Cc entries that came from the original rather than from the reader. */
+	const seededCcRef = useRef<AddressEntry[]>([]);
 	// Read where a mode change must not itself be the trigger.
 	const modeRef = useRef(mode);
 	modeRef.current = mode;
-	/**
-	 * The identity this form has already taken from the surface that mounted it.
-	 * A reply learns which account the message reached only once the mailbox it
-	 * was delivered to resolves, which lands after the first render — so From
-	 * follows the prop instead of only its initial value. Applied once per
-	 * identity, so a reader who then picks another one keeps it.
-	 */
-	const appliedAccountIdRef = useRef(account?.accountId);
+	const askedModeRef = useRef(mode);
 
+	// Another answer is asked for, so what was changed or half typed belongs to
+	// the one being left behind. Without this the blur timer commits the typed
+	// text into the new one 150 ms later.
+	useEffect(() => {
+		if (askedModeRef.current === mode) return;
+		askedModeRef.current = mode;
+		recipientEdits.clear();
+		subjectEditedRef.current = false;
+		clearPendingFields();
+	}, [mode, clearPendingFields, recipientEdits]);
+
+	// A reply learns which account the message reached only once the mailbox it
+	// was delivered to resolves, which lands after the first render. A saved draft
+	// or the reader may have named one by then.
 	useEffect(() => {
 		const accountId = account?.accountId;
-		if (!accountId || appliedAccountIdRef.current === accountId) return;
-		appliedAccountIdRef.current = accountId;
-		// A saved draft carries the account it was written from; that is the one
-		// it reopens on.
-		if (resumedDraftRef.current) return;
-		setSelectedAccountId(accountId);
+		if (accountId) setSelectedAccountId((current) => current ?? accountId);
 	}, [account?.accountId]);
 
 	// The document this form is on changed under it, so it starts again: another
@@ -580,11 +575,11 @@ export const ComposeForm = ({
 		if (previous === outboxMessageId) return;
 		prevOutboxMessageIdRef.current = outboxMessageId;
 		if (previous === undefined) return;
-		resumedDraftRef.current = outboxMessageId !== undefined;
 		setDocumentHoldsQuote(outboxMessageId !== undefined);
 		seededModeRef.current =
 			outboxMessageId !== undefined ? modeRef.current : undefined;
-		seededMyEmailRef.current = undefined;
+		recipientEdits.clear();
+		subjectEditedRef.current = false;
 		// A draft brings its own body along in a moment; a new message opens on
 		// the signature, the same document a fresh mount would have started on.
 		const opening = outboxMessageId
@@ -608,7 +603,7 @@ export const ComposeForm = ({
 		captureLoadedPayloadRef.current = false;
 		awaitsEditorReportRef.current = false;
 		setOpenDocumentId(outboxMessageId);
-	}, [outboxMessageId, clearPendingFields]);
+	}, [outboxMessageId, clearPendingFields, recipientEdits]);
 
 	const { signature } = useSignature(selectedAccountId);
 	// Read when a new message starts, never depended on: a signature arriving is
@@ -707,7 +702,6 @@ export const ComposeForm = ({
 		// and the next autosave writes them.
 		const draft = { toAddresses: [], ...draftData, ...keptEdits };
 		if (keptEdits) {
-			resumedDraftRef.current = true;
 			setDocumentHoldsQuote(true);
 			seededModeRef.current = modeRef.current;
 		}
@@ -758,30 +752,23 @@ export const ComposeForm = ({
 	}, [draftData, draftIsGone, draftLoaded, draftPartitionKey, outboxMessageId]);
 
 	useEffect(() => {
-		if (!sourceMessage) return;
 		// A draft the reader came back to holds what they saved, so mounting over
 		// it seeds nothing — but a switch of mode over the same message asks for
-		// a different answer, and rewrites the fields for it (#796). A rewrite
-		// made before the account resolved is redone when its address arrives,
-		// which is what takes the reader back out of their own Cc (#819).
-		if (resumedDraftRef.current && seededModeRef.current === mode) {
-			const seeded = seededMyEmailRef.current;
-			if (!seeded || seeded.myEmail === account?.email) return;
-		}
+		// a different answer, and rewrites the fields for it (#796).
+		if (!sourceMessage || seededModeRef.current === mode) return;
+		// Edits kept from before a session renewal are about to fill the fields.
+		if (draftPartitionKey === undefined && hasUnsavedEdits(outboxMessageId))
+			return;
 		seededModeRef.current = mode;
-		seededMyEmailRef.current = { myEmail: account?.email };
-
-		// The fields are being rewritten for a different answer, so what was typed
-		// into one and left there belongs to the answer being left behind. Without
-		// this the blur timer commits it into the new one 150 ms later.
-		clearPendingFields();
 
 		if (mode === "reply" || mode === "reply-all") {
 			const { to, cc } = getReplyAddresses(sourceMessage, mode, account?.email);
-			setToAddresses(to);
-			setCcAddresses(cc);
+			seededCcRef.current = cc;
+			setToAddresses(recipientEdits.fill("to", to));
+			setCcAddresses(recipientEdits.fill("cc", cc));
 			if (cc.length > 0) setShowCc(true);
-			setSubject(buildReplySubject(sourceMessage.envelope.subject));
+			if (!subjectEditedRef.current)
+				setSubject(buildReplySubject(sourceMessage.envelope.subject));
 		}
 
 		// A forward is addressed to nobody, so it writes the address fields the
@@ -789,12 +776,33 @@ export const ComposeForm = ({
 		// already there", which sent the forward to the person being answered
 		// (#797).
 		if (mode === "forward") {
-			setToAddresses([]);
-			setCcAddresses([]);
-			setBccAddresses([]);
-			setSubject(buildForwardSubject(sourceMessage.envelope.subject));
+			setToAddresses(recipientEdits.fill("to", []));
+			setCcAddresses(recipientEdits.fill("cc", []));
+			setBccAddresses(recipientEdits.fill("bcc", []));
+			if (!subjectEditedRef.current)
+				setSubject(buildForwardSubject(sourceMessage.envelope.subject));
 		}
-	}, [mode, sourceMessage, account?.email, clearPendingFields]);
+	}, [
+		mode,
+		sourceMessage,
+		account?.email,
+		draftPartitionKey,
+		outboxMessageId,
+		recipientEdits,
+	]);
+
+	// The account resolves from the original's mailbox, so it can land after the
+	// fields are filled. The reader then leaves their own Cc (#819), unless they
+	// put themselves there.
+	useEffect(() => {
+		const myEmail = account?.email.toLowerCase();
+		const isMe = (entry: AddressEntry) =>
+			entry.email.toLowerCase() === myEmail &&
+			seededCcRef.current.includes(entry);
+		setCcAddresses((cc) =>
+			cc.some(isMe) ? cc.filter((entry) => !isMe(entry)) : cc,
+		);
+	}, [account?.email]);
 
 	// Quoted reply/forward content lives at the per-part `contentUrl` since
 	// #224 PR 3 — fetch it via the same hook MessageBody uses.
@@ -1415,6 +1423,21 @@ export const ComposeForm = ({
 		handleSend,
 	]);
 
+	const editRecipients =
+		(
+			field: RecipientField,
+			before: AddressEntry[],
+			set: (after: AddressEntry[]) => void,
+		) =>
+		(after: AddressEntry[]) => {
+			recipientEdits.record(field, before, after);
+			set(after);
+		};
+	const editSubject = (value: string) => {
+		subjectEditedRef.current = true;
+		setSubject(value);
+	};
+
 	const handleAccountChange = useCallback(
 		(acct: RemitImapAccountResponse) => {
 			setSelectedAccountId(acct.accountId);
@@ -1478,17 +1501,17 @@ export const ComposeForm = ({
 					selectedAccountId={selectedAccountId}
 					onAccountChange={handleAccountChange}
 					toAddresses={toAddresses}
-					setToAddresses={setToAddresses}
+					setToAddresses={editRecipients("to", toAddresses, setToAddresses)}
 					ccAddresses={ccAddresses}
-					setCcAddresses={setCcAddresses}
+					setCcAddresses={editRecipients("cc", ccAddresses, setCcAddresses)}
 					bccAddresses={bccAddresses}
-					setBccAddresses={setBccAddresses}
+					setBccAddresses={editRecipients("bcc", bccAddresses, setBccAddresses)}
 					showCc={showCc}
 					setShowCc={setShowCc}
 					showBcc={showBcc}
 					setShowBcc={setShowBcc}
 					subject={subject}
-					setSubject={setSubject}
+					setSubject={editSubject}
 					fieldHandles={fieldHandles}
 					onToPendingChange={setPendingTo}
 				/>

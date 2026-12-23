@@ -17,6 +17,15 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+const expectRowLabel = async (
+	canvas: ReturnType<typeof within>,
+	subject: RegExp,
+	label: string,
+) => {
+	const row = await canvas.findByRole("button", { name: subject });
+	await expect(within(row).getByText(label)).toBeVisible();
+};
+
 export const AllStatuses: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -25,18 +34,22 @@ export const AllStatuses: Story = {
 			"Re: Q3 planning",
 			"Weekly update",
 			"Signed lease",
+			"Moving date",
 			"Re: contract",
 		]) {
 			await expect(canvas.getByText(subject)).toBeVisible();
 		}
 		for (const error of [
 			"Sent, but not filed: this account has no Sent folder",
+			"Sending stopped before the result was stored",
 			"SMTP connection timed out",
 			"No SMTP server configured for this account",
 		]) {
 			await expect(canvas.getByText(error, { exact: false })).toBeVisible();
 		}
 		await expect(canvas.queryByText("Invoice #1042")).toBeNull();
+		await expectRowLabel(canvas, /Signed lease/, "Sent, not filed");
+		await expectRowLabel(canvas, /Moving date/, "May have been sent");
 
 		const row = canvas.getByRole("button", {
 			name: /Signed lease/,
@@ -61,6 +74,26 @@ export const Phone: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(await canvas.findByText("Design review notes")).toBeVisible();
+		await expectRowLabel(canvas, /Signed lease/, "Sent, not filed");
+		await expectRowLabel(canvas, /Moving date/, "May have been sent");
+	},
+};
+
+/** The opened message says the same as its row, with the whole reason. */
+export const PhoneMayHaveBeenSent: Story = {
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: /Moving date/ }),
+		);
+		await expect(
+			await canvas.findByRole("heading", { name: "Moving date" }),
+		).toBeVisible();
+		await expect(canvas.getByText("May have been sent")).toBeVisible();
+		await expect(
+			canvas.getByText("Check with the recipient", { exact: false }),
+		).toBeVisible();
 	},
 };
 
