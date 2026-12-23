@@ -35,6 +35,7 @@ import {
 	useOpenCompose,
 	useOpenPanel,
 	useOpensDetail,
+	useOutboxDraftId,
 	useSearchField,
 	useSetOpenPanel,
 } from "../routing";
@@ -120,6 +121,7 @@ function MailLayout() {
 	const openCompose = useOpenCompose();
 	const isComposing = useIsComposing();
 	const opensDetail = useOpensDetail();
+	const outboxDraftId = useOutboxDraftId();
 	const onMailbox = useRouterState({
 		select: (s) => mailListRoute(s.matches)?.list === "mailbox",
 	});
@@ -220,7 +222,8 @@ function MailLayout() {
 						!isConfigError && <MailSidebarAdapter accounts={accounts} />
 					}
 					topBar={<MailTopBar accounts={accounts} />}
-					hideTabBar={opensDetail}
+					// The outbox shows its list in place of a message that is gone.
+					hideTabBar={opensDetail && !outboxDraftId}
 					drawer={{
 						title: "Folders",
 						open: openPanel === "nav",

@@ -65,7 +65,6 @@ import { parseSearchTokens } from "../../lib/search-tokens";
 import {
 	useCloseOutboxDraft,
 	useEditDraft,
-	useLeaveGoneOutboxDraft,
 	useOpenOutboxDraft,
 } from "../../routing";
 import { useErrorBanners } from "../ui/error-banner-context";
@@ -354,7 +353,7 @@ function OutboxMessageDetail({ message, onBack }: OutboxMessageDetailProps) {
 		: formatDateFull(message.updatedAt);
 
 	return (
-		<div className="h-full overflow-y-auto">
+		<div className="h-full overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
 			<div className="border-b border-border p-4">
 				{onBack && (
 					<button
@@ -524,11 +523,7 @@ function OutboxReading() {
  * Phone view: detail when a message is selected, or the list.
  */
 function OutboxPhone() {
-	const { isLoading, selectedMessageId, selectedMessage, onCloseMessage } =
-		useOutboxPane();
-	useLeaveGoneOutboxDraft(
-		!isLoading && selectedMessageId !== undefined && !selectedMessage,
-	);
+	const { isLoading, selectedMessage, onCloseMessage } = useOutboxPane();
 
 	if (selectedMessage && !isLoading) {
 		return (

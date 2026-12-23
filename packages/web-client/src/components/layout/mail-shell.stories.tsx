@@ -332,7 +332,21 @@ export const PhoneSearchFromTheOutbox: Story = {
 	},
 };
 
-/** A message that was sent while it was open leaves the reader on the outbox. */
+/** An open outbox message has the bar and its own Back. */
+export const PhoneOutboxMessage: Story = {
+	args: { url: "/mail/outbox/draft/queued" },
+	globals: phone,
+	play: async () => {
+		await expect(
+			await page().findByRole("button", { name: "Back" }),
+		).toBeVisible();
+		await expect(
+			page().getByRole("navigation", { name: "Main" }),
+		).toBeVisible();
+	},
+};
+
+/** The outbox keeps the bar when the message at its address is gone. */
 export const PhoneOutboxMessageGone: Story = {
 	tags: ["!dev"],
 	args: { url: "/mail/outbox/draft/sent-already" },
