@@ -180,6 +180,8 @@ it("says the rule is saved when the mail outside the inbox could not be moved", 
 	assert.match(mounted.text(), /Remit isn't sure about the rest/);
 	assert.doesNotMatch(mounted.text(), /stayed/);
 	assert.match(mounted.text(), /1 of 2 organized/);
+	assert.match(mounted.text(), /Not confirmedAlice/);
+	assert.doesNotMatch(mounted.text(), /Not organized/);
 	assert.doesNotMatch(mounted.text(), /Nothing has changed|Couldn't save/);
 	broken = false;
 	await press("Retry 1");
@@ -204,6 +206,18 @@ it("says at once that a move outside the inbox may have failed, while the job ru
 	);
 	assert.match(mounted.text(), /Moving the mail already in your mailbox/);
 	assert.doesNotMatch(mounted.text(), /Retry|Try again/);
+});
+
+it("says at once that a move outside the inbox was refused, while the job runs", async () => {
+	const { mounted } = await saveRule(
+		() => ({ state: "Running" }),
+		() => httpError(403, "That folder is read only."),
+	);
+	await mounted.waitFor(() =>
+		mounted.text().includes("That folder is read only."),
+	);
+	assert.match(mounted.text(), /Couldn't move this message/);
+	assert.match(mounted.text(), /Moving the mail already in your mailbox/);
 });
 
 it("goes on where a pass ended, and closes once nothing is left", async () => {

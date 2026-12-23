@@ -57,8 +57,11 @@ interface WizardEntry {
 	restriction?: SelectionRestriction;
 	runState?: RunState;
 	runFailureReason?: string;
+	/** What the server said when it refused a call. */
+	runRefusal?: string;
 	/** The call that failed may have worked. */
 	runUnconfirmed?: boolean;
+	runWasInTrash?: boolean;
 	failedBeyondNamed?: number;
 	/** Messages a finished delete was refused for. */
 	leftAlone?: number;
@@ -399,7 +402,9 @@ function WizardDriver({
 				failedCount:
 					entry.failedBeyondNamed ?? entry.leftAlone ?? failures.length,
 				failureReason: entry.runFailureReason,
+				refusal: entry.runRefusal,
 				unconfirmed: entry.runUnconfirmed,
+				wasInTrash: entry.runWasInTrash,
 				remaining: entry.remaining,
 				onRetry: () =>
 					setRunState(
@@ -649,7 +654,10 @@ export const DeleteReviewProperties: Story = {
 
 export const DeleteLeftSomeAlone: Story = {
 	name: "Delete — some mail left alone",
-	play: shows(["Deleted 2", /2 of 3 deleted\. Remit left the rest alone\./]),
+	play: shows([
+		"Deleted 2",
+		/2 of 3 deleted\. The rest was moved or changed in the meantime/,
+	]),
 	render: () => (
 		<Flow
 			preselected={3}
@@ -1115,7 +1123,10 @@ export const RunDeleteUnconfirmed: Story = {
 export const RunDeleteAgainFindsNothing: Story = {
 	name: "Run — mail is gone on the second try",
 	play: shows(
-		["This mail is no longer there", /first try may have deleted it already/],
+		[
+			"This mail is no longer in Trash",
+			/first try may have deleted it already/,
+		],
 		[/Deleted 0/, /left the rest alone/],
 	),
 	render: () => (
@@ -1127,7 +1138,29 @@ export const RunDeleteAgainFindsNothing: Story = {
 				scope: "once",
 				runState: "backApplyComplete",
 				runUnconfirmed: true,
+				runWasInTrash: true,
 				leftAlone: 3,
+			}}
+		/>
+	),
+};
+
+export const RunDeleteRefused: Story = {
+	name: "Run — the server refused the delete",
+	play: shows([
+		"Couldn't start delete",
+		"Nothing has changed. This account is read only.",
+		"Try again",
+	]),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "delete",
+				startAt: "run",
+				scope: "once",
+				runState: "commitFailed",
+				runRefusal: "This account is read only.",
 			}}
 		/>
 	),
@@ -1254,7 +1287,7 @@ export const RunRuleSavedMoveBrokeOff: Story = {
 			/keeps working on new mail/,
 			/^Retry/,
 		],
-		[/Nothing has changed/, /Couldn't save/],
+		[/Nothing has changed/, /Couldn't save/, /Not organized/],
 	),
 	render: () => (
 		<Flow

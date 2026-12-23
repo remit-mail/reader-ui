@@ -447,11 +447,15 @@ export interface RunOutcome {
 	 * On a saved rule's pass it is why ticked mail in other folders was not sent.
 	 */
 	failureReason?: string;
+	/** What the server said when it refused a call. The same commit can work later. */
+	refusal?: string;
 	/**
 	 * The call that failed may have worked: no answer came, or an error halfway.
 	 * While a saved rule's pass goes on, it is the move of ticked mail in other folders.
 	 */
 	unconfirmed?: boolean;
+	/** All mail of a second try to erase was in Trash, so that is where it is gone from. */
+	wasInTrash?: boolean;
 	/**
 	 * How many messages past this pass may still match. The mail server takes a
 	 * match in passes, and counts what is left before the rule reads it, so fewer
@@ -499,7 +503,9 @@ export const runCopy = ({
 	applied,
 	failed,
 	failureReason,
+	refusal,
 	unconfirmed,
+	wasInTrash,
 	remaining = 0,
 }: RunOutcome): RunCopy => {
 	const { label, present, past } = verbCopy(verb);
@@ -533,7 +539,12 @@ export const runCopy = ({
 			state === "backApplyRestartFailed" ||
 			state === "statusUnknown" ||
 			state === "runStopped",
-		failureListLabel: `Not ${done}`,
+		// Mail on its way when the run stopped may have gone through, unless the
+		// server refused it.
+		failureListLabel:
+			state === "runStopped" && refusal === undefined
+				? "Not confirmed"
+				: `Not ${done}`,
 		leftAlone:
 			inFlight && unconfirmed
 				? "Remit isn't sure about the mail you ticked in other folders. The server didn't confirm its move, so some of it may not have moved. You can try again here when this is done."
@@ -556,7 +567,7 @@ export const runCopy = ({
 			...shared,
 			title: standing
 				? "Rule saved. Moving the mail already in your mailbox…"
-				: `${present} ${matched} messages…`,
+				: `${present} ${countedMessages(matched)}…`,
 			detail: "This keeps running if you close the wizard.",
 			tone: "progress",
 			dismissLabel: "Close",
@@ -579,11 +590,20 @@ export const runCopy = ({
 	}
 	// A second try to erase mail that the first one may have erased.
 	if (state === "backApplyComplete" && unconfirmed) {
+		const gone = wasInTrash ? "no longer in Trash" : "no longer there";
 		return {
 			...shared,
-			title:
-				applied > 0 ? `${past} ${applied}` : "This mail is no longer there",
-			detail: `${applied > 0 ? `${applied} of ${matched} ${done}. The rest is no longer there. ` : ""}The first try may have ${done} it already. If it was moved, Remit left it alone.`,
+			title: applied > 0 ? `${past} ${applied}` : `This mail is ${gone}`,
+			detail: `${applied > 0 ? `${applied} of ${matched} ${done}. The rest is ${gone}. ` : ""}The first try may have ${done} it already. If it was moved, Remit left it alone.`,
+			tone: "warning",
+			dismissLabel: "Done",
+		};
+	}
+	if (state === "backApplyComplete" && failed > 0 && !standing) {
+		return {
+			...shared,
+			title: applied > 0 ? `${past} ${applied}` : `Nothing was ${done}`,
+			detail: `${applied > 0 ? `${applied} of ${matched} ${done}. The rest` : "The mail"} was moved or changed in the meantime, so Remit left it alone. If you still want to, do it again from the folder it is in now.`,
 			tone: "warning",
 			dismissLabel: "Done",
 		};
@@ -629,7 +649,7 @@ export const runCopy = ({
 					: "Rule saved — some mail stayed put",
 			detail: standing
 				? `${failed > 0 ? `${applied} of ${matched}` : applied} ${done}. The rest ${unconfirmed ? "may have moved too" : "stayed where it was, apart from any mail already on its way when the run stopped"}.${more}${ruleStands}`
-				: `${applied} of ${matched} ${done}. The rest were not sent, apart from the ones already on their way when the run stopped — those may still have gone through.`,
+				: `${applied} of ${matched} ${done}. ${refusal === undefined ? "The rest were not sent, apart from the ones already on their way when the run stopped — those may still have gone through." : `The rest stayed where it was. ${refusal}`}`,
 			tone: "warning",
 			dismissLabel: "Close",
 			retryLabel: retryFailed,
@@ -685,7 +705,9 @@ export const runCopy = ({
 		title: standing
 			? "Couldn't save the rule"
 			: `Couldn't start ${label.toLowerCase()}`,
-		detail: failureReason ?? "Nothing has changed.",
+		detail:
+			failureReason ??
+			["Nothing has changed.", refusal].filter(Boolean).join(" "),
 		tone: "danger",
 		dismissLabel: failureReason === undefined ? "Not now" : "Close",
 		retryLabel: failureReason === undefined ? "Try again" : undefined,
@@ -702,17 +724,24 @@ export const clauseSentence = (
 	operator: MatchOperator,
 ): string => clauses.map(clauseWords).join(` ${matchJoinWord(operator)} `);
 
+const countedMessages = (count: number): string =>
+	`${count} ${count === 1 ? "message" : "messages"}`;
+
 /** What a match door is called, with the ticked count. */
 export const matchDoorLabel = (
 	mode: MatchDoor,
 	selectedCount: number,
-): string =>
-	mode === "selected" ? `These ${selectedCount} messages` : "Its properties";
+): string => {
+	if (mode === "properties") return "Its properties";
+	return selectedCount === 1
+		? "This message"
+		: `These ${countedMessages(selectedCount)}`;
+};
 
 /** One line saying what a match door actually does, so the choice is never a guess. */
 export const matchDoorHint = (mode: MatchDoor): string =>
 	mode === "selected"
-		? "Only the messages ticked in the list."
+		? "Only what you ticked in the list."
 		: PROPERTIES_MATCH_HINT;
 
 /**
@@ -779,9 +808,10 @@ export const matchPhrase = ({
 	escalatedScope,
 	escalatedCount,
 }: MatchDescription): string => {
-	if (mode === "selected") return `${selectedCount} messages`;
+	if (mode === "selected") return countedMessages(selectedCount);
 	if (mode === "escalated") {
 		const scope = escalatedScope ?? ESCALATED_SCOPE_FALLBACK;
+		if (escalatedCount === 1) return `the one message ${scope}`;
 		return escalatedCount === undefined
 			? `every message ${scope}`
 			: `all ${escalatedCount.toLocaleString()} messages ${scope}`;
