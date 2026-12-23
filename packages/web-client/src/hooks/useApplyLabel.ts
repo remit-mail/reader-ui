@@ -1,7 +1,4 @@
-import {
-	messageBulkOperationsUpdateMessageLabelsMutation,
-	threadDetailOperationsListThreadMessagesQueryKey,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { messageBulkOperationsUpdateMessageLabelsMutation } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapLabelAction,
 	RemitImapThreadMessageResponse,
@@ -27,12 +24,10 @@ import { resolveMailboxesForMessages } from "./useMarkAsRead";
  */
 export const useApplyLabel = (options: {
 	mailboxId: string;
-	/** The open conversation, whose own copy of the messages then refreshes too. */
-	threadId?: string;
 	/** The threads the selection may span, for resolving which mailbox lists to invalidate. */
 	messages?: RemitImapThreadMessageResponse[];
 }) => {
-	const { mailboxId, threadId, messages } = options;
+	const { mailboxId, messages } = options;
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
 
@@ -49,12 +44,6 @@ export const useApplyLabel = (options: {
 			});
 		},
 		onSettled: (_data, _error, variables) => {
-			if (threadId)
-				queryClient.invalidateQueries({
-					queryKey: threadDetailOperationsListThreadMessagesQueryKey({
-						path: { threadId },
-					}),
-				});
 			invalidateThreadListQueries(
 				queryClient,
 				threadListCacheKeys(

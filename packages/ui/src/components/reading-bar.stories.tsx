@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { LabelDrawer } from "./label-drawer.js";
 import { MobileReadingPane } from "./mobile-reading-pane.js";
 import { MoveDrawer } from "./move-drawer.js";
 import {
@@ -56,22 +55,12 @@ function Demo({
 						}}
 						onClose={close}
 						move={<MoveDrawer folders={folders} open={open} onMove={close} />}
-						labels={
-							<LabelDrawer
-								labels={[
-									{ id: "a", name: "Garden", color: "Green", applied: true },
-									{ id: "b", name: "To pay", color: "Red", applied: false },
-								]}
-								onPick={close}
-							/>
-						}
 						more={{
 							onReplyAll: close,
 							onForward: close,
 							onToggleStar: close,
 							read: true,
 							onToggleRead: close,
-							onLabel: () => setDrawer("label"),
 							onToggleSpam: close,
 							onDetails: close,
 							onToggleTrusted: close,
@@ -111,11 +100,7 @@ export const OneEmail: Story = {
 		const page = within(canvasElement);
 		await userEvent.click(page.getByRole("button", { name: "More" }));
 		await page.findByRole("dialog", { name: "Email from Print shop" });
-		await userEvent.click(page.getByRole("button", { name: "Apply label" }));
-		const labels = await page.findByRole("dialog", { name: "Apply label" });
-		await userEvent.click(
-			within(labels).getByRole("button", { name: "To pay" }),
-		);
+		await userEvent.click(page.getByRole("button", { name: "Forward" }));
 		await waitFor(() => expect(page.queryByRole("dialog")).toBeNull());
 	},
 };
@@ -169,8 +154,6 @@ export const More: Story = { args: { starts: "more" } };
 export const Move: Story = {
 	args: { starts: "move", account: "alice@example.org" },
 };
-
-export const Label: Story = { args: { starts: "label" } };
 
 export const Dark: Story = {
 	args: { ...SaysWhichEmailWithUndo.args },

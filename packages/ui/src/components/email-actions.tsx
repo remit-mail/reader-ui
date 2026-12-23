@@ -13,7 +13,6 @@ import {
 	ReplyAll,
 	ShieldCheck,
 	Star,
-	Tag,
 	Trash,
 } from "../icons.js";
 import { cn } from "../lib/cn.js";
@@ -34,7 +33,6 @@ export interface EmailActionsProps {
 	onToggleStar?: () => void;
 	read?: boolean;
 	onToggleRead?: () => void;
-	onLabel?: () => void;
 	/** The email sits in Spam, so the action takes it out. */
 	inSpam?: boolean;
 	onToggleSpam?: () => void;
@@ -91,7 +89,6 @@ export function EmailActions(props: EmailActionsProps) {
 		...action(props.onArchive, "Archive", Archive),
 		...action(props.onMove, "Move to folder", FolderInput),
 		...action(props.onTrash, inTrash ? "Delete" : "Move to Trash", Trash),
-		...action(props.onLabel, "Apply label", Tag),
 		...action(
 			props.onToggleSpam,
 			inSpam ? "Not spam" : "Report spam",

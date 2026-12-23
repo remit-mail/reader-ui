@@ -459,10 +459,6 @@ export {
 	type LabelChipProps,
 } from "./components/label-chip.js";
 export {
-	LabelDrawer,
-	type LabelDrawerProps,
-} from "./components/label-drawer.js";
-export {
 	ListResultHeader,
 	type ListResultHeaderProps,
 	type ResultCount,

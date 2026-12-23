@@ -2,7 +2,6 @@ import { messageOperationsDescribeMessageOptions } from "@remit/api-http-client/
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	FailureAlert,
-	LabelDrawer,
 	MoveDrawer,
 	ReadingBar,
 	type ReadingDrawer,
@@ -13,7 +12,7 @@ import { useFolderAppointments } from "../../hooks/useArchiveMailbox";
 import { useCreateMailbox } from "../../hooks/useCreateMailbox";
 import { useEmailActions } from "../../hooks/useEmailActions";
 import { useFolderLabelTranslator } from "../../hooks/useFolderLabelTranslator";
-import { useAccountFolders, useSidebar } from "../../hooks/useSidebar";
+import { useAccountFolders } from "../../hooks/useSidebar";
 import { useToggleTrusted } from "../../hooks/useToggleTrusted";
 import { buildMailboxRoleMap } from "../../lib/folder-roles";
 import { formatDatePreset } from "../../lib/format";
@@ -76,7 +75,6 @@ export function OpenEmailBar({
 }: OpenEmailBarProps) {
 	const notice = useUndoLine();
 	const { accounts } = useMailContext();
-	const { labels } = useSidebar();
 	const isBarsOwn = about.messageId === email.messageId;
 
 	const onRemoved = (messageIds: string[]) => {
@@ -141,18 +139,6 @@ export function OpenEmailBar({
 					/>
 				)
 			}
-			labels={
-				<LabelDrawer
-					labels={labels.map(({ labelId, name, color }) => ({
-						id: labelId,
-						name,
-						color,
-						applied:
-							about.labels?.some((label) => label.labelId === labelId) ?? false,
-					}))}
-					onPick={(labelId) => closeAnd(() => own.applyLabel(labelId))()}
-				/>
-			}
 			more={{
 				// The bar already holds these four for its own email.
 				...(isBarsOwn
@@ -174,7 +160,6 @@ export function OpenEmailBar({
 					own.toggleRead();
 					if (about.isRead) onBack();
 				}),
-				onLabel: labels.length > 0 ? () => show("label", about) : undefined,
 				inSpam: own.inSpam,
 				onToggleSpam: closeAnd(own.toggleSpam),
 				onDetails: isBarsOwn && onDetails ? closeAnd(onDetails) : undefined,

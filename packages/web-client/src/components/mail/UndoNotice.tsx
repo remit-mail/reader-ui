@@ -90,7 +90,7 @@ export const UndoNotice = ({
 	return (
 		<UndoLineContext.Provider value={{ line, claim }}>
 			{line && bars === 0 && (
-				<div className="fixed inset-x-4 bottom-[calc(4.75rem+max(1rem,env(safe-area-inset-bottom,0px)))] z-40">
+				<div className="fixed inset-x-4 bottom-[calc(4.75rem+max(1rem,env(safe-area-inset-bottom,0px)))] z-20">
 					{line}
 				</div>
 			)}
