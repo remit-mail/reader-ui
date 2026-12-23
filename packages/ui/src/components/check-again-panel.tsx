@@ -72,7 +72,7 @@ function PanelFrame({
 		<section
 			aria-label="Check again"
 			onKeyDown={onKeyDown}
-			className="w-full max-w-md space-y-3 rounded-lg border border-border bg-card p-4 text-dense shadow-lg"
+			className="w-full max-w-md space-y-3 rounded-lg border border-border bg-card p-4 text-dense shadow-lift"
 		>
 			{children}
 		</section>

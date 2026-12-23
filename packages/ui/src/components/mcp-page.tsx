@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AuthCard } from "./auth-card.js";
 import { AuthHero } from "./auth-hero.js";
+import { Card, CardContent } from "./ui/card.js";
 
 export interface McpPermission {
 	scope: string;
@@ -23,12 +24,20 @@ export function McpPage({ heading, intro, children }: McpPageProps) {
 	return (
 		<AuthCard>
 			<AuthHero wordmark="remit" tagline="Connect your AI assistant" />
-			<main className="flex flex-col gap-4 rounded-lg border border-border bg-card p-7 shadow-lg">
-				<div className="flex flex-col gap-1">
-					<h2 className="text-lg font-semibold text-foreground">{heading}</h2>
-					{intro && <p className="text-dense text-muted-foreground">{intro}</p>}
-				</div>
-				{children}
+			<main>
+				<Card>
+					<CardContent className="flex flex-col gap-4">
+						<div className="flex flex-col gap-1">
+							<h2 className="text-lg font-semibold text-foreground">
+								{heading}
+							</h2>
+							{intro && (
+								<p className="text-dense text-muted-foreground">{intro}</p>
+							)}
+						</div>
+						{children}
+					</CardContent>
+				</Card>
 			</main>
 		</AuthCard>
 	);

@@ -49,7 +49,7 @@ export function EventEditorPane({
 				</Button>
 			</header>
 			<div className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
-				<div className="mx-auto w-full max-w-2xl">{children}</div>
+				<div className="w-full max-w-2xl">{children}</div>
 			</div>
 		</section>
 	);

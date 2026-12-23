@@ -6,6 +6,8 @@ import {
 	AuthFooter,
 	AuthHero,
 	Button,
+	Card,
+	CardContent,
 	FailureAlert,
 	Field,
 	FieldLabel,
@@ -162,91 +164,94 @@ export const SignInForm = ({ notice: initialNotice }: SignInFormProps) => {
 			<FatalErrorOverlay />
 			<AuthCard>
 				<AuthHero />
-				<form
-					onSubmit={submit}
-					className="mt-6 flex flex-col gap-4 rounded-lg border border-border bg-card p-7 shadow-lg"
-				>
-					{notice && <NoticeBanner key={notice} notice={notice} />}
+				<Card className="mt-6">
+					<CardContent>
+						<form onSubmit={submit} className="flex flex-col gap-4">
+							{notice && <NoticeBanner key={notice} notice={notice} />}
 
-					{signInOff ? null : signUpClosed ? (
-						<Alert role="status">
-							<Info aria-hidden="true" />
-							<AlertDescription>
-								New signups are currently closed. Sign in with an existing
-								account, or contact your administrator for access.
-							</AlertDescription>
-						</Alert>
-					) : (
-						<div className="flex gap-1">
-							<Button
-								size="sm"
-								variant={activeMode === "signIn" ? "secondary" : "ghost"}
-								aria-pressed={activeMode === "signIn"}
-								onClick={() => setMode("signIn")}
-							>
-								Sign in
+							{signInOff ? null : signUpClosed ? (
+								<Alert role="status">
+									<Info aria-hidden="true" />
+									<AlertDescription>
+										New signups are currently closed. Sign in with an existing
+										account, or contact your administrator for access.
+									</AlertDescription>
+								</Alert>
+							) : (
+								<div className="flex gap-1">
+									<Button
+										size="sm"
+										variant={activeMode === "signIn" ? "secondary" : "ghost"}
+										aria-pressed={activeMode === "signIn"}
+										onClick={() => setMode("signIn")}
+									>
+										Sign in
+									</Button>
+									<Button
+										size="sm"
+										variant={activeMode === "signUp" ? "secondary" : "ghost"}
+										aria-pressed={activeMode === "signUp"}
+										onClick={() => setMode("signUp")}
+									>
+										Create account
+									</Button>
+								</div>
+							)}
+
+							{error && <FailureAlert title={error} />}
+
+							{activeMode === "signUp" && (
+								<Field>
+									<FieldLabel htmlFor="ba-name">Name</FieldLabel>
+									<Input
+										id="ba-name"
+										type="text"
+										autoComplete="name"
+										value={name}
+										onChange={(e) => setName(e.target.value)}
+										placeholder="Your name"
+										required
+									/>
+								</Field>
+							)}
+
+							<Field>
+								<FieldLabel htmlFor="ba-email">Email</FieldLabel>
+								<Input
+									id="ba-email"
+									type="email"
+									autoComplete="email"
+									value={email}
+									onChange={(e) => setEmail(e.target.value)}
+									placeholder="you@example.com"
+									required
+									disabled={signInOff}
+								/>
+							</Field>
+
+							<Field>
+								<FieldLabel htmlFor="ba-password">Password</FieldLabel>
+								<PasswordInput
+									id="ba-password"
+									autoComplete={
+										activeMode === "signUp"
+											? "new-password"
+											: "current-password"
+									}
+									value={password}
+									onChange={(e) => setPassword(e.target.value)}
+									placeholder="Your password"
+									required
+									disabled={signInOff}
+								/>
+							</Field>
+
+							<Button type="submit" disabled={signInOff}>
+								{activeMode === "signUp" ? "Create account" : "Sign in"}
 							</Button>
-							<Button
-								size="sm"
-								variant={activeMode === "signUp" ? "secondary" : "ghost"}
-								aria-pressed={activeMode === "signUp"}
-								onClick={() => setMode("signUp")}
-							>
-								Create account
-							</Button>
-						</div>
-					)}
-
-					{error && <FailureAlert title={error} />}
-
-					{activeMode === "signUp" && (
-						<Field>
-							<FieldLabel htmlFor="ba-name">Name</FieldLabel>
-							<Input
-								id="ba-name"
-								type="text"
-								autoComplete="name"
-								value={name}
-								onChange={(e) => setName(e.target.value)}
-								placeholder="Your name"
-								required
-							/>
-						</Field>
-					)}
-
-					<Field>
-						<FieldLabel htmlFor="ba-email">Email</FieldLabel>
-						<Input
-							id="ba-email"
-							type="email"
-							autoComplete="email"
-							value={email}
-							onChange={(e) => setEmail(e.target.value)}
-							placeholder="you@example.com"
-							required
-							disabled={signInOff}
-						/>
-					</Field>
-
-					<Field>
-						<FieldLabel htmlFor="ba-password">Password</FieldLabel>
-						<PasswordInput
-							id="ba-password"
-							autoComplete={
-								activeMode === "signUp" ? "new-password" : "current-password"
-							}
-							value={password}
-							onChange={(e) => setPassword(e.target.value)}
-							placeholder="Your password"
-							required
-							disabled={signInOff}
-						/>
-					</Field>
-
-					<Button type="submit" disabled={signInOff}>
-						{activeMode === "signUp" ? "Create account" : "Sign in"}
-					</Button>
-				</form>
+						</form>
+					</CardContent>
+				</Card>
 				<AuthFooter
 					note={authFooterNote({
 						betterAuthEnabled: isBetterAuthEnabled(),

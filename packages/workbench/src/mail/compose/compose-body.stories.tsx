@@ -519,7 +519,7 @@ export const ChipFromTheKeyboard: Story = {
 		await userEvent.keyboard("{Enter}");
 		await waitFor(async () => {
 			await expect(
-				canvasElement.querySelector("[data-testid=compose-language-menu]"),
+				document.querySelector("[data-testid=compose-language-menu]"),
 			).not.toBeNull();
 		});
 		await userEvent.keyboard("{ArrowDown}{Enter}");
