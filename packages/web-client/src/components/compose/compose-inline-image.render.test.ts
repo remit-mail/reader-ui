@@ -120,8 +120,8 @@ interface Server {
 	linkGeneration: number;
 	expireBefore: number;
 	contentStatus: number;
-	draftIsGone: boolean;
-	goneAfterRead: boolean;
+	goneAfterRead?: Promise<Response>;
+	goneAnswer?: Promise<Response>;
 }
 
 let server: Server;
@@ -135,8 +135,6 @@ const freshServer = (): Server => ({
 	linkGeneration: 0,
 	expireBefore: 0,
 	contentStatus: 200,
-	draftIsGone: false,
-	goneAfterRead: false,
 });
 
 afterEach(() => {
@@ -237,14 +235,9 @@ const answer = (call: HttpCall): unknown => {
 		call.method === "GET" &&
 		call.path.endsWith(`/outbox/${OUTBOX_MESSAGE_ID}`)
 	) {
-		if (server.draftIsGone) {
-			return new Response(
-				JSON.stringify({ statusCode: 404, message: "Not found" }),
-				{ status: 404, headers: { "content-type": "application/json" } },
-			);
-		}
+		if (server.goneAnswer) return server.goneAnswer;
 		server.linkGeneration += 1;
-		server.draftIsGone = server.goneAfterRead;
+		server.goneAnswer = server.goneAfterRead;
 	}
 	if (call.method === "PATCH") {
 		if (typeof call.body?.htmlBody === "string") {
@@ -446,14 +439,29 @@ describe("a file pasted or dropped into the composer (#1307)", () => {
 		await pasteAndStore(await mount());
 		harness?.close();
 		server.expireBefore = server.linkGeneration + 2;
-		server.goneAfterRead = true;
+		let answerGone = (): void => {};
+		server.goneAfterRead = new Promise((resolve) => {
+			answerGone = () =>
+				resolve(
+					new Response(
+						JSON.stringify({ statusCode: 404, message: "Not found" }),
+						{ status: 404, headers: { "content-type": "application/json" } },
+					),
+				);
+		});
 
 		const reopened = await mount();
+		await reopened.wait(100);
+		const subject = reopened.query<HTMLInputElement>("[data-subject-field]");
+		assert.ok(subject);
+		reopened.type(subject, "Typed before the link");
+		answerGone();
 		await reopened.waitFor(
 			() => reopened.query("[data-testid=compose-draft-gone]") !== null,
 			"the notice that the draft is gone",
 		);
 
+		assert.equal(subject.value, "Typed before the link");
 		assert.match(bodyOf(reopened).textContent ?? "", /Here it is/);
 		assert.equal(closed, 0);
 	});

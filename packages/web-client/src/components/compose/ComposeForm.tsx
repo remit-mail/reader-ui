@@ -859,15 +859,19 @@ export const ComposeForm = ({
 	// The draft id is a path segment, so Back after a send — or a restored tab —
 	// reopens the composer on a row the send already filed and deleted. There is
 	// no document left to reopen and nothing failed, so the surface closes the way
-	// it closes on Send. Text that is on the screen or was kept has nowhere else
-	// to be, so then it stays open and says so. Only the 404 is read this way; a lapsed session
-	// still escalates.
+	// it closes on Send, also when the cached copy of that row is on the screen.
+	// Text that was changed here or was kept has nowhere else to be, so then it
+	// stays open and says so. Only the 404 is read this way; a lapsed session still
+	// escalates.
 	useEffect(() => {
 		if (!isNotFound(draftError)) return;
 		if (draftPartitionKey === undefined && hasUnsavedEdits(outboxMessageId))
 			return;
-		const isOnScreen = draftLoaded && openDocumentId === outboxMessageId;
-		if (isOnScreen || takeUnsavedEdits(draftPartitionKey, outboxMessageId)) {
+		const isUntouched =
+			captureLoadedPayloadRef.current || loadedPayloadRef.current !== undefined;
+		const isEdited =
+			draftLoaded && openDocumentId === outboxMessageId && !isUntouched;
+		if (isEdited || takeUnsavedEdits(draftPartitionKey, outboxMessageId)) {
 			markDraftGone(outboxMessageId);
 			return;
 		}

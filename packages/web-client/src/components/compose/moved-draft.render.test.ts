@@ -11,6 +11,7 @@ import {
 } from "@tanstack/react-router";
 import { indexedDB } from "fake-indexeddb";
 import { createElement, useState } from "react";
+import { hasUnsavedEdits } from "../../hooks/useSaveDraft";
 import { installSession } from "../../lib/session";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
@@ -73,6 +74,7 @@ let closed = 0;
 let moved = false;
 let goneAtSend = false;
 let openDraft: (id: string) => void;
+let goBack: () => void;
 
 afterEach(() => {
 	harness.close();
@@ -84,6 +86,7 @@ function Composer() {
 	const [open, setOpen] = useState(true);
 	const [id, setId] = useState("draft-a");
 	openDraft = setId;
+	goBack = () => setOpen(true);
 	return open
 		? createElement(ComposeForm, {
 				mode: "new",
@@ -249,4 +252,18 @@ it("closes on a gone draft that is opened after another one was typed in", async
 	openDraft("draft-c");
 	await harness.waitFor(() => closed === 1, "the composer to close");
 	assert.equal(notice(), "");
+});
+
+it("closes on Back after a send, when the draft is still in the cache", async () => {
+	await open();
+	type(TYPED);
+	await pressSend();
+	assert.equal(closed, 1);
+	moved = true;
+
+	goBack();
+	await harness.waitFor(() => subject() !== undefined, "the form to open");
+	await harness.waitFor(() => closed === 2, "the composer to close", 4000);
+	assert.equal(subject(), undefined);
+	assert.equal(hasUnsavedEdits("draft-a"), false);
 });
