@@ -13,8 +13,8 @@ import { calendarOperationsRefreshCalendars } from "@remit/api-http-client/sdk.g
 import { focusManager, useQuery } from "@tanstack/react-query";
 import { calendarListOptions, useCalendars } from "./useCalendars";
 
-/** As often as an open mailbox asks for its mail. */
-export const CALENDAR_REFRESH_INTERVAL = 30_000;
+/** Each request downloads and compares every subscribed calendar whole. */
+export const CALENDAR_REFRESH_INTERVAL = 60_000;
 export const CALENDAR_READ_POLL_INTERVAL = 2_000;
 export const CALENDAR_READ_WAIT = 10_000;
 
