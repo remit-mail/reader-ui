@@ -222,6 +222,43 @@ export const TheAddressNamesNoEmail: Story = {
 	},
 };
 
+let isNewestErased = false;
+/** Another mail app erases that newest email. The bar goes, and doesn't take the older one. */
+export const TheNewestIsGone: Story = {
+	args: { url: `/mail/${INBOX}/thread-tram` },
+	parameters: {
+		msw: {
+			handlers: [
+				http.get("/api/threads/thread-tram/messages", () =>
+					isNewestErased
+						? HttpResponse.json({
+								items: threads.filter(
+									({ messageId }) => messageId === "msg-tram-1",
+								),
+							})
+						: undefined,
+				),
+				...mailHandlers(world),
+			],
+		},
+	},
+	play: async () => {
+		isNewestErased = false;
+		await press("More");
+		await userEvent.click(
+			await page().findByRole("button", { name: "Apply label" }),
+		);
+		isNewestErased = true;
+		await userEvent.click(
+			await page().findByRole("button", { name: "Garden" }),
+		);
+		await waitFor(() =>
+			expect(page().queryByRole("navigation", { name: "Email" })).toBeNull(),
+		);
+		await expect(page().getByText("tram-1@example.org")).toBeVisible();
+	},
+};
+
 /** The next email is in the Inbox, so Archived becomes Archive after a swipe. */
 export const SwipesFromTheArchive: Story = {
 	args: { url: "/mail/flagged/thread-poster/msg-poster" },
@@ -273,6 +310,64 @@ export const GoneWhileItsDrawerIsOpen: Story = {
 		await expect(
 			page().getByRole("button", { name: "Back to messages" }),
 		).toBeVisible();
+	},
+};
+
+/**
+ * The mail server makes the new folder only after another email is open. The move
+ * was called off with the drawer, so neither email goes anywhere.
+ */
+const slow = { isMade: false, moves: 0, polls: 0 };
+const garden = {
+	...world.mailboxes[0],
+	mailboxId: "mbx-garden",
+	accountId: PERSONAL,
+	fullPath: "Garden",
+};
+export const ClosedWhileTheFolderIsMade: Story = {
+	parameters: {
+		msw: {
+			handlers: [
+				http.post("/api/accounts/:accountId/mailboxes", () =>
+					HttpResponse.json({ ...garden, syncStatus: "pending" }),
+				),
+				http.get("/api/accounts/:accountId/mailboxes/mbx-garden", () => {
+					slow.polls += 1;
+					return HttpResponse.json({
+						...garden,
+						syncStatus: slow.isMade ? "synced" : "pending",
+					});
+				}),
+				http.post("/api/messages/move", () => {
+					slow.moves += 1;
+				}),
+				...mailHandlers(world),
+			],
+		},
+	},
+	play: async () => {
+		Object.assign(slow, { isMade: false, moves: 0, polls: 0 });
+		await press("Move");
+		await userEvent.type(
+			await page().findByRole("searchbox", { name: "Find or make a folder" }),
+			"Garden",
+		);
+		await userEvent.click(
+			page().getByRole("button", { name: "New folder “Garden”" }),
+		);
+		await waitFor(() => expect(slow.polls).toBe(1));
+		await userEvent.click(page().getByRole("button", { name: "Close" }));
+		await waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
+		await userEvent.click(
+			page().getByRole("button", { name: "Back to messages" }),
+		);
+		await userEvent.click(await page().findByText("Your booklets are ready"));
+		await bar();
+		slow.isMade = true;
+		// Longer than the wait between two looks at the folder.
+		await delay(2000);
+		await expect(slow.moves).toBe(0);
+		await expect(await bar()).toBeTruthy();
 	},
 };
 

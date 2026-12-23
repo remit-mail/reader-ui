@@ -131,6 +131,8 @@ export const ConversationView = ({
 	// By default, the latest message is expanded
 	const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 	const [currentThreadId, setCurrentThreadId] = useState<string | null>(null);
+	// The newest email as the conversation opened, for an address that names none.
+	const [newestId, setNewestId] = useState<string>();
 	const [focusedIndex, setFocusedIndex] = useState(0);
 	const [rawIds, setRawIds] = useState<ReadonlySet<string>>(new Set());
 	const [drawer, setDrawer] = useState<EmailDrawer>({
@@ -144,6 +146,7 @@ export const ConversationView = ({
 	useEffect(() => {
 		if (messages.length > 0 && threadId !== currentThreadId) {
 			setCurrentThreadId(threadId);
+			setNewestId(messages[messages.length - 1].messageId);
 			const initialExpanded = new Set([
 				messages[messages.length - 1].threadMessageId,
 			]);
@@ -362,24 +365,28 @@ export const ConversationView = ({
 		(messages.length > 0 ? "(No subject)" : "");
 
 	// The email the phone's bar acts on: the one the address names, or the newest
-	// when it names none. An email that is gone has no bar, because another email's
-	// would sit under the same thumb. `selectedMessageId` can't say which it is,
+	// when it names none. It stays that email for as long as the conversation is
+	// open. When it is gone there is no bar, because another email's would sit under
+	// the same thumb. `selectedMessageId` can't say which it is,
 	// because it falls back to the list's row. While the conversation is on its way,
 	// the row stands in when it is the email the address names, so a first tap
 	// works. A reply has its own bar, and a conversation that failed has nothing to
 	// act on.
 	const named = useOpenThreadPath()?.messageId;
 	const emailOnScreen = () => {
-		if (!named) return latestMessage;
-		if (isLoading) return spamRow?.messageId === named ? spamRow : undefined;
-		return messages.find(({ messageId }) => messageId === named);
+		if (isLoading)
+			return named && spamRow?.messageId === named ? spamRow : undefined;
+		const actsOn = named ?? (threadId === currentThreadId && newestId);
+		return messages.find(({ messageId }) => messageId === actsOn);
 	};
 	const barEmail = reply || isError ? undefined : emailOnScreen();
-	// The drawer stays with the email it was opened for, and closes when that is gone.
+	// The drawer stays with the email it was opened for. It closes when that is gone,
+	// and when another conversation opens.
 	const drawerEmail = messages.find(
 		({ messageId }) => messageId === drawer.about?.messageId,
 	);
-	if (drawer.open && !drawerEmail && !isLoading)
+	const isDrawersThread = drawer.about?.threadId === threadId;
+	if (drawer.open && !(isDrawersThread && (drawerEmail || isLoading)))
 		setDrawer({ ...drawer, open: false });
 	// One open email that the bar also acts on needs no line saying so.
 	const openMessages = messages.filter(({ threadMessageId }) =>
@@ -404,8 +411,7 @@ export const ConversationView = ({
 					<OpenEmailBar
 						email={barEmail}
 						about={
-							drawerEmail ??
-							(drawer.about?.threadId === threadId ? drawer.about : barEmail)
+							drawerEmail ?? ((isDrawersThread && drawer.about) || barEmail)
 						}
 						saysWhich={saysWhich}
 						drawer={drawer}

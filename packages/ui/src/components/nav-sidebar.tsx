@@ -222,7 +222,7 @@ function NavItem({
    detection result computed by the web-client adapter — the kit never parses
    raw IMAP SPECIAL-USE strings. Order matches the adapter's canonical priority
    (Inbox, Flagged, Drafts, Sent, Archive, All, Junk, Trash). */
-export const ROLE_ORDER: Record<NavMailboxRole, number> = {
+const ROLE_ORDER: Record<NavMailboxRole, number> = {
 	inbox: 0,
 	flagged: 1,
 	drafts: 2,

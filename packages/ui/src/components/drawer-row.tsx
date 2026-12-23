@@ -13,8 +13,8 @@ export interface DrawerRowProps {
 	current?: boolean;
 	/** How many folders this one sits inside. */
 	depth?: number;
-	/** Why the row can't be used now. It stays visible and says so. */
-	unavailable?: string;
+	/** The row can't be used now. It stays visible, and says why when given a reason. */
+	unavailable?: string | boolean;
 	/** Renders the row as a link to this place. */
 	navId?: string;
 	linkComponent?: NavLinkComponent;
@@ -63,7 +63,7 @@ export function DrawerRow({
 						</span>
 					)}
 				</span>
-				{unavailable && (
+				{typeof unavailable === "string" && (
 					<span className="text-xs text-muted-foreground">{unavailable}</span>
 				)}
 			</span>

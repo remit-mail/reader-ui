@@ -6,6 +6,7 @@ import {
 	filterFolderTree,
 	orderFolderNodes,
 } from "../lib/folder-tree.js";
+import { isSelectable } from "../lib/folder-tree-focus.js";
 import type { NavMailboxRole } from "./app-shell-types.js";
 import { DrawerRow } from "./drawer-row.js";
 import { FailureAlert } from "./failure-alert.js";
@@ -70,6 +71,18 @@ export function MoveDrawer({
 		delimiter,
 	);
 	const roles = new Map(folders.map(({ id, role }) => [id, role]));
+	// Two folders that read the same, such as an old Trash beside the real one, say
+	// where they are and how much they hold.
+	const detail = ({ id, label, path, messageCount }: FolderTreeNode) => {
+		const isAlone = !folders.some(
+			(other) =>
+				other.id !== id && other.label.toLowerCase() === label.toLowerCase(),
+		);
+		if (isAlone) return undefined;
+		if (messageCount === undefined) return path;
+		const emails = messageCount === 1 ? "email" : "emails";
+		return `${path}, ${messageCount.toLocaleString()} ${emails}`;
+	};
 	const isNew =
 		wanted !== "" &&
 		!folders.some(({ path }) => path.toLowerCase() === wanted.toLowerCase());
@@ -118,7 +131,8 @@ export function MoveDrawer({
 				inert={creating}
 				className={cn(creating && "opacity-50")}
 			>
-				{rows.map(({ folder, depth }) => {
+				{rows.map((row) => {
+					const { folder, depth } = row;
 					const role = roles.get(folder.id);
 					return (
 						<li key={folder.id}>
@@ -126,7 +140,10 @@ export function MoveDrawer({
 								icon={role ? roleIcon(role) : <Folder />}
 								label={folder.label}
 								depth={depth}
-								unavailable={folder.isCurrent ? "It is here now" : undefined}
+								detail={detail(folder)}
+								unavailable={
+									folder.isCurrent ? "It is here now" : !isSelectable(row)
+								}
 								onClick={() => onMove(folder.id)}
 							/>
 						</li>
