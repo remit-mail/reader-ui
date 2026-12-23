@@ -22,7 +22,7 @@ export function RescueBanner({ count, onReview }: RescueBannerProps) {
 			<AlertDescription>
 				<div>They're from senders we can verify.</div>
 				<Button size="sm" onClick={onReview} className="mt-2">
-					{"Review & rescue"}
+					Review &amp; rescue
 				</Button>
 			</AlertDescription>
 		</Alert>

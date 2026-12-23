@@ -493,9 +493,9 @@ export const ConversationView = ({
 	const messageCount = messages.length;
 
 	// Message list wrapper — no extra x-padding; each MessageCard handles
-	// its own px-5 inset. On mobile
-	// the pane's bar acts on one email, and each open email of a longer
-	// conversation has a More of its own, which opens the bar's drawer for it.
+	// its own px-5 inset. On mobile the pane's bar acts on one email, and each
+	// open email of a longer conversation has a More of its own, which opens the
+	// bar's drawer for it.
 	const renderMessages = (mobile: boolean) => (
 		<div data-testid="conversation-messages">
 			{orderedMessages.map((message, index) => (

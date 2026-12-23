@@ -1,10 +1,10 @@
 /**
  * MailViewChrome — the shared list-pane chrome for the inbox and flagged views.
  *
- * Wraps `MailListHeader` and slots the `FilterSheet` expando
- * directly into its body. The caller supplies the
- * filter preset (`inboxFilterConfig` / `flaggedFilterConfig`) and owns the
- * category / attribute / source selection state. The same filter config feeds
+ * Wraps `MailListHeader` and slots the `FilterSheet` expando directly into its
+ * body. The caller supplies the filter preset (`inboxFilterConfig` /
+ * `flaggedFilterConfig`) and owns the category / attribute / source selection
+ * state. The same filter config feeds
  * the phone search takeover (via `MailListHeader`), so filters carry across.
  *
  * An active search takes the sheet down. Filtering and searching narrow the same

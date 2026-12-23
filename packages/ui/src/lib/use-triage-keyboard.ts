@@ -70,9 +70,9 @@ export function useTriageKeyboard({
 		const onKeyDown = (event: KeyboardEvent) => {
 			const result = dispatchKey(keyStrokeOf(event), prefixRef.current);
 
-			// While an overlay is on screen it answers what it serves — through `overlay-scope`'s own listener, which
-			// has already run and swallowed the key — and contains the rest. The
-			// pending prefix is contained with it: a `g` pressed over a modal must
+			// While an overlay is on screen it answers what it serves — through
+			// `overlay-scope`'s own listener, which has already run and swallowed
+			// the key — and contains the rest. The pending prefix is contained with it: a `g` pressed over a modal must
 			// not arm a sequence whose second key lands on the surface behind it.
 			if (overlayIsOpen()) {
 				clearPrefixTimer();
