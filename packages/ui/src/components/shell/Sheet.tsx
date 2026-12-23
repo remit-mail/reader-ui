@@ -46,8 +46,17 @@ export function Sheet({
   // Base UI follows whichever touch comes first in the list, and any that moves or lifts
   // counts. The finger that starts a swipe keeps it.
   const finger = useRef<number>(undefined)
+  const isOwnFinger = (event: TouchEvent) => Array.from(event.changedTouches).some((touch) => touch.identifier === finger.current)
   const ownFingerOnly = (event: BaseUIEvent<TouchEvent>) => {
-    if (!Array.from(event.changedTouches).some((touch) => touch.identifier === finger.current)) event.preventBaseUIHandler()
+    if (!isOwnFinger(event)) event.preventBaseUIHandler()
+  }
+  // The first move of a swipe up opens the sheet, and Base UI puts it under the finger only at
+  // the next one. A finger that rests in between would see it slide all the way up and drop back.
+  // So it waits below the edge.
+  const [pulling, setPulling] = useState(false)
+  const release = (event: BaseUIEvent<TouchEvent>) => {
+    ownFingerOnly(event)
+    if (isOwnFinger(event)) setPulling(false)
   }
 
   return (
@@ -55,7 +64,11 @@ export function Sheet({
       // It opens once its frame is there, so a sheet that mounts open slides in too.
       open={open && frame !== null}
       modal="trap-focus"
-      onOpenChange={(next) => (next ? onOpen?.() : onClose())}
+      onOpenChange={(next, { reason }) => {
+        setPulling(next && reason === "swipe")
+        if (next) onOpen?.()
+        else onClose()
+      }}
       onOpenChangeComplete={(isOpen) => !isOpen && onClosed?.()}
     >
       {/* A swipe that starts on any button in `pull` must bring the sheet up. Base UI starts none
@@ -81,8 +94,8 @@ export function Sheet({
               ownFingerOnly(event)
               if (event.touches[0].identifier !== finger.current) event.preventBaseUIHandler()
             }}
-            onTouchEnd={ownFingerOnly}
-            onTouchCancel={ownFingerOnly}
+            onTouchEnd={release}
+            onTouchCancel={release}
           >
             {pull}
           </Drawer.SwipeArea>
@@ -93,7 +106,10 @@ export function Sheet({
           {/* It also covers the page under a dialog, and catches a second tap while the sheet slides out. */}
           <Drawer.Backdrop
             forceRender
-            className="pointer-events-auto! absolute inset-0 bg-scrim opacity-[calc(1-var(--drawer-swipe-progress))] transition-opacity duration-300 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
+            className={cn(
+              "pointer-events-auto! absolute inset-0 bg-scrim opacity-[calc(1-var(--drawer-swipe-progress))] transition-opacity duration-300 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
+              pulling && "not-data-swiping:opacity-0 not-data-swiping:transition-none"
+            )}
           />
           <Drawer.VirtualKeyboardProvider>
             <Drawer.Viewport className="absolute inset-0 flex items-end pb-[var(--drawer-keyboard-inset,0px)]">
@@ -109,7 +125,8 @@ export function Sheet({
                   "pointer-events-auto flex w-full flex-col rounded-t-xl bg-card pb-[env(safe-area-inset-bottom,0px)] shadow-float outline-none",
                   pull ? "max-h-[65%]" : "max-h-[calc(100%-1rem)]",
                   "[transform:translateY(var(--drawer-swipe-movement-y))] transition-[translate,transform] duration-300 ease-[ease] motion-reduce:transition-none",
-                  "data-starting-style:[translate:0_100%] data-ending-style:[translate:0_100%] data-ending-style:duration-[calc(var(--drawer-swipe-strength)*300ms)]"
+                  "data-starting-style:[translate:0_100%] data-ending-style:[translate:0_100%] data-ending-style:duration-[calc(var(--drawer-swipe-strength)*300ms)]",
+                  pulling && "not-data-swiping:[translate:0_100%] not-data-swiping:transition-none"
                 )}
               >
                 <div className="relative flex shrink-0 touch-none items-center gap-1 pt-4 pr-2 pb-1 pl-5 select-none">
