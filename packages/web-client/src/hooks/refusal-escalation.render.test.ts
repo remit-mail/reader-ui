@@ -24,8 +24,8 @@ import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
 import { __resetFatalError, getCurrentFatalError } from "../lib/fatal-error";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { type HttpMock, mockFetch } from "../test-support/http";
+import { useTrashByAccount } from "./useArchiveMailbox";
 import { useDeleteMessages } from "./useDeleteMessages";
-import { type EmptyTrashState, useEmptyTrash } from "./useEmptyTrash";
 import { useMoveMessages } from "./useMoveMessages";
 import "../lib/client";
 
@@ -41,7 +41,6 @@ let deleteFrom: ((mailboxIds: string[]) => void) | undefined;
 let moveMessages:
 	| ((messageIds: string[], destinationMailboxId: string) => void)
 	| undefined;
-let trash: EmptyTrashState | undefined;
 
 afterEach(() => {
 	harness?.close();
@@ -50,7 +49,6 @@ afterEach(() => {
 	http = undefined;
 	deleteMessages = undefined;
 	moveMessages = undefined;
-	trash = undefined;
 	__resetFatalError();
 });
 
@@ -98,6 +96,8 @@ const broken = (): Response =>
 	});
 
 const Probe = () => {
+	// A delete needs to know which folder is Trash, as every screen does.
+	useTrashByAccount();
 	const deletion = useDeleteMessages({
 		mailboxId: INBOX,
 	});
@@ -119,7 +119,6 @@ const Probe = () => {
 			ids.map((id) => ({ id, mailboxId: INBOX })),
 			destinationMailboxId,
 		);
-	trash = useEmptyTrash({ accountId: ACCOUNT, mailboxId: TRASH });
 	return null;
 };
 
@@ -402,19 +401,5 @@ describe("trying again after a failure", () => {
 		});
 		await settle();
 		assert.match(harness?.text() ?? "", /1 more after this one/);
-	});
-});
-
-describe("an empty Trash refused for its folder role", () => {
-	it("states the refusal in the pane without taking the screen", async () => {
-		await mount(responder("/trash/empty", refusal));
-
-		await act(async () => {
-			trash?.emptyTrash();
-		});
-		await settle();
-
-		assert.equal(trash?.refusal?.reason, "unconfirmed");
-		assert.equal(getCurrentFatalError(), null);
 	});
 });

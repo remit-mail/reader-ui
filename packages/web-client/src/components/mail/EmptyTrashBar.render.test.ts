@@ -1,7 +1,6 @@
 /**
  * The Empty Trash strip and its three refusals (#847). Rendered as the app
- * renders it — no providers, because every fact it shows arrives as a prop and
- * the 409 is what decides which one.
+ * renders it — no providers, because every fact it shows arrives as a prop.
  */
 
 import assert from "node:assert/strict";
@@ -23,7 +22,10 @@ const propsFor = (
 	overrides: Partial<EmptyTrashBarProps>,
 ): EmptyTrashBarProps => ({
 	messageCount: 128,
+	isAsking: false,
 	isEmptying: false,
+	onAsk: noop,
+	onCancel: noop,
 	onEmpty: noop,
 	onRepair: noop,
 	...overrides,
@@ -53,9 +55,9 @@ describe("EmptyTrashBar", () => {
 		assert.doesNotMatch(text(html), /Empty Trash/);
 	});
 
-	it("disables the button while the empty is in flight", () => {
+	it("disables the button while Trash is being emptied", () => {
 		const html = render({ isEmptying: true });
-		assert.match(text(html), /Emptying/);
+		assert.match(text(html), /Emptying…/);
 		assert.match(html, /disabled/);
 	});
 
