@@ -8,6 +8,13 @@ import { MessageListError, MessageListLoading } from "./message-list-state.js";
 import { type SearchResult, SearchResultRow } from "./search-result-row.js";
 import { SearchTokenChips } from "./search-token-chip.js";
 import { SpamResultsOffer } from "./spam-results-offer.js";
+import { Button } from "./ui/button.js";
+import {
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyTitle,
+} from "./ui/empty.js";
 
 /** Rows shown before the "Show N more" expander kicks in. */
 const SECTION_ROW_CAP = 6;
@@ -108,6 +115,11 @@ export interface SearchResultsProps {
 	 * search of only non-clause facets has nothing to convert).
 	 */
 	makeFilter?: MakeFilterActionProps;
+	/**
+	 * Clears the filter that limits this search, offered when nothing matches.
+	 * Omit while no filter is on.
+	 */
+	onClearFilter?: () => void;
 	/**
 	 * Stands under the results, such as the control that fetches the next page. An
 	 * empty page keeps it, because a later page can still hold a match.
@@ -286,6 +298,7 @@ export function SearchResults({
 	tokens,
 	scope = GLOBAL_SCOPE,
 	makeFilter,
+	onClearFilter,
 	footer,
 }: SearchResultsProps) {
 	const hasQuery = value.trim().length > 0;
@@ -381,6 +394,28 @@ export function SearchResults({
 	const hasResults = visibleSections.some(
 		(section) => section.results.length > 0,
 	);
+
+	if (!hasResults && onClearFilter) {
+		return (
+			<div className="flex flex-col">
+				{filterAction}
+				{chips}
+				{spamOffer}
+				<Empty>
+					<EmptyHeader>
+						<EmptyTitle>No matches for &ldquo;{value}&rdquo;</EmptyTitle>
+						<EmptyDescription>
+							The filter above limits this search.
+						</EmptyDescription>
+					</EmptyHeader>
+					<Button variant="secondary" onClick={onClearFilter} className="h-11">
+						Clear filter
+					</Button>
+				</Empty>
+				{footer}
+			</div>
+		);
+	}
 
 	if (!hasResults) {
 		return (

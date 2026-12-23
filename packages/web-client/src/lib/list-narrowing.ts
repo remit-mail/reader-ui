@@ -154,19 +154,25 @@ export interface ListNarrowing {
 	tokens: readonly SearchToken[];
 	/** How much of the collection the request reached, read off the request. */
 	reach: FilterReach;
-	/** Drops every narrowing the label names — the chips and the query alike. */
-	onClear: () => void;
+	onClearFilters: () => void;
+	onLeaveSearch: () => void;
 }
 
-/** The filter a narrowed list hands its empty state, or `undefined` when it is
- *  not narrowed at all. */
+/**
+ * The filter a narrowed list hands its empty state, or `undefined` when it is
+ * not narrowed at all. The way out drops the chips and keeps the search, so the
+ * reader gets the same search without the filter. With no chip on, only the
+ * query is left to drop.
+ */
 export const listNarrowing = ({
 	chips,
 	tokens,
 	reach,
-	onClear,
+	onClearFilters,
+	onLeaveSearch,
 }: ListNarrowing): MessageListFilter | undefined => {
 	const label = narrowingLabel(chips, tokens);
 	if (!label) return undefined;
-	return { label, reach, onClear };
+	const chipsOn = narrowingLabel(chips, []) !== undefined;
+	return { label, reach, onClear: chipsOn ? onClearFilters : onLeaveSearch };
 };

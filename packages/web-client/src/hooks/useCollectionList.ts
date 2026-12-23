@@ -96,13 +96,6 @@ export function useCollectionList(
 		setActiveFilters(new Set());
 	}, []);
 
-	// The empty state's way out has to clear everything its headline names, or
-	// it is a button that leaves the list exactly as narrowed as it found it.
-	const clearNarrowing = useCallback(() => {
-		clearFilters();
-		onLeaveSearch();
-	}, [clearFilters, onLeaveSearch]);
-
 	const { freeText: sq, tokens: queryTokens } = useMemo(
 		() =>
 			parseSearchTokens(searchQuery.trim().toLowerCase(), {
@@ -241,7 +234,8 @@ export function useCollectionList(
 		chips: { category: selectedCategory, attributes: activeFilters },
 		tokens: narrowingTokens,
 		reach: residualTokens.length > 0 ? "loaded-pages" : "whole-folder",
-		onClear: clearNarrowing,
+		onClearFilters: clearFilters,
+		onLeaveSearch,
 	});
 
 	return {
