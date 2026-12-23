@@ -9,6 +9,7 @@ export { default as BookPlus } from "lucide-react/icons/book-plus";
 export { default as Bug } from "lucide-react/icons/bug";
 export { default as Calendar } from "lucide-react/icons/calendar";
 export { default as CalendarDays } from "lucide-react/icons/calendar-days";
+export { default as CalendarOff } from "lucide-react/icons/calendar-off";
 export { default as CalendarPlus } from "lucide-react/icons/calendar-plus";
 export { default as Check } from "lucide-react/icons/check";
 export { default as ChevronDown } from "lucide-react/icons/chevron-down";

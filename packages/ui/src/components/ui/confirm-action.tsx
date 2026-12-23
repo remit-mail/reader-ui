@@ -20,6 +20,8 @@ export function ConfirmAction({
   destructive = false,
   pending = false,
   error,
+  open,
+  onOpenChange,
   onConfirm,
 }: {
   /** The button that starts it, such as "Delete project". */
@@ -36,10 +38,18 @@ export function ConfirmAction({
   pending?: boolean
   /** The server's refusal, shown in place under the buttons. */
   error?: string
+  /** Shows the question while true, for a caller that has to know. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   onConfirm: () => void
 }) {
   const id = useId()
-  const [confirming, setConfirming] = useState(false)
+  const [opened, setOpened] = useState(false)
+  const confirming = open ?? opened
+  const setConfirming = (next: boolean) => {
+    setOpened(next)
+    onOpenChange?.(next)
+  }
   const [cancelled, setCancelled] = useState(false)
   const [typed, setTyped] = useState("")
 

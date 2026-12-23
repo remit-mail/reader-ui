@@ -78,7 +78,7 @@ describe("roleAppointmentPromptCopy", () => {
 		const copy = roleAppointmentPromptCopy("none", { kind: "emptyTrash" });
 		assert.match(copy.description, /^Nothing has been emptied\./);
 		assert.match(copy.description, /and this account has none\.$/);
-		assert.equal(copy.confirmLabel, "Set as Trash and empty it");
+		assert.equal(copy.confirmLabel, "Set as Trash");
 	});
 
 	it("names the folder that vanished", () => {
@@ -99,7 +99,7 @@ describe("roleAppointmentPromptCopy", () => {
 		const copy = roleAppointmentPromptCopy(
 			"unconfirmed",
 			{ kind: "emptyTrash" },
-			{ trashFolderLabel: "Deleted Messages", selectedCount: 512 },
+			{ trashFolderLabel: "Deleted Messages" },
 		);
 		assert.equal(copy.title, "Confirm this account's Trash folder");
 		assert.equal(
@@ -110,7 +110,7 @@ describe("roleAppointmentPromptCopy", () => {
 			copy.pickerPrompt,
 			"Confirm Deleted Messages, or pick the folder this account really uses.",
 		);
-		assert.equal(copy.confirmLabel, "Set as Trash and empty 512 messages");
+		assert.equal(copy.confirmLabel, "Set as Trash");
 	});
 
 	it("words the irreversibility as a delete of these rows, not a folder emptying (#876)", () => {
@@ -188,7 +188,7 @@ describe("RoleAppointmentPrompt", () => {
 				action: { kind: "emptyTrash" },
 				phase: { kind: "acting" },
 			}),
-			/Emptying Prullenbak…/,
+			/Setting the Trash folder…/,
 		);
 	});
 
