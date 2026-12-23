@@ -195,12 +195,12 @@ const fingerOn = async (page: Page) => {
 			type,
 			touchPoints: at ? [at] : [],
 		});
-	return async (path: Path, pressFor = 0) => {
+	return async (path: Path, pressFor = 0, every = 16) => {
 		await touch("touchStart", path(0));
 		await page.waitForTimeout(pressFor);
 		for (let step = 1; step <= 20; step++) {
 			await touch("touchMove", path(step / 20));
-			await page.waitForTimeout(16);
+			await page.waitForTimeout(every);
 		}
 		// Held still, so that it is no flick.
 		await page.waitForTimeout(100);
@@ -626,7 +626,7 @@ describe("the Storybook build published under a path prefix", () => {
 		// Answers how far the row was from its place when the finger let go.
 		const swipe = async (
 			by: number | ((from: Point) => Path),
-			pressFor?: number,
+			...pace: [pressFor?: number, every?: number]
 		) => {
 			await row.waitFor();
 			const box = await row.boundingBox();
@@ -636,7 +636,7 @@ describe("the Storybook build published under a path prefix", () => {
 				typeof by === "number"
 					? line(from, { x: from.x + by, y: from.y })
 					: by(from);
-			const letGo = await hold(path, pressFor);
+			const letGo = await hold(path, ...pace);
 			const moved = (await left()) - box.x;
 			await letGo();
 			return { moved, home: box.x };
@@ -769,6 +769,22 @@ describe("the Storybook build published under a path prefix", () => {
 		}
 		await row.tap();
 		await page.getByRole("heading", { name: "Q3 planning" }).waitFor();
+		await close();
+	});
+
+	it("moves a row, and ticks none, when a swipe starts slowly", async () => {
+		const { page, row, swipe, close } = await openList(
+			"unified-inbox",
+			"Q3 planning",
+		);
+		// About 1.2 seconds, and still under 36px after half a second.
+		await swipe(
+			(from) => (part) => ({ x: from.x - 200 * part ** 2, y: from.y }),
+			0,
+			60,
+		);
+		await page.getByText("Moved to Trash").waitFor();
+		await row.waitFor({ state: "detached" });
 		await close();
 	});
 
