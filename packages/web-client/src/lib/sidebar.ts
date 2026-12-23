@@ -7,7 +7,11 @@ import type {
 	RemitImapSidebarFolderRow,
 	RemitImapSidebarLabelRow,
 } from "@remit/api-http-client/types.gen.ts";
-import { type QueryClient, queryOptions } from "@tanstack/react-query";
+import {
+	type QueryClient,
+	type QueryFunctionContext,
+	queryOptions,
+} from "@tanstack/react-query";
 import {
 	type CollectionCriteria,
 	collectionUnreadQuery,
@@ -21,6 +25,56 @@ export interface Sidebar {
 	folders: RemitImapSidebarFolderRow[];
 }
 
+/** Marks a list whose rows are asked for ahead of the sidebar and the unread count. */
+export const ROWS_FIRST = { rowsFirst: true };
+
+/**
+ * Asks once no `ROWS_FIRST` list is being asked for, whether it answered, failed
+ * or was left. The server answers one request at a time, and the sidebar and the
+ * unread count each take it several times as long as a list.
+ */
+export const afterRows = async <T>(
+	{ client, signal }: Pick<QueryFunctionContext, "client" | "signal">,
+	ask: () => Promise<T>,
+): Promise<T> => {
+	const lists = () =>
+		client
+			.getQueryCache()
+			.findAll({ predicate: ({ meta }) => meta?.rowsFirst === true });
+	if (lists().length > 0) {
+		// Requests that start together start in any order.
+		await Promise.resolve();
+		const openList = () =>
+			lists().find(({ state }) => state.fetchStatus !== "idle");
+		for (let list = openList(); list; list = openList())
+			await list.promise?.catch(() => {});
+		signal.throwIfAborted();
+	}
+	return ask();
+};
+
+const loadSidebar = async (signal: AbortSignal): Promise<Sidebar> => {
+	const sidebar: Sidebar = { labels: [], folders: [] };
+	const pages = listPages(async (continuationToken) => {
+		const { data } = await sidebarOperationsListSidebar({
+			query: { continuationToken },
+			signal,
+			throwOnError: true,
+		});
+		return data;
+	});
+	for await (const rows of pages) {
+		for (const row of rows) {
+			if (row.kind === "Label") sidebar.labels.push(row);
+			else sidebar.folders.push(row);
+		}
+	}
+	// The pages come in id and path order; the lists show the oldest first.
+	sidebar.labels.sort((a, b) => a.createdAt - b.createdAt);
+	sidebar.folders.sort((a, b) => a.createdAt - b.createdAt);
+	return sidebar;
+};
+
 /**
  * The one read behind the sidebar and every screen that names a folder or a
  * label. It follows the pages to the end, so a load is whole or it fails.
@@ -31,27 +85,7 @@ export interface Sidebar {
 export const sidebarOptions = () =>
 	queryOptions({
 		queryKey: sidebarOperationsListSidebarQueryKey(),
-		queryFn: async ({ signal }): Promise<Sidebar> => {
-			const sidebar: Sidebar = { labels: [], folders: [] };
-			const pages = listPages(async (continuationToken) => {
-				const { data } = await sidebarOperationsListSidebar({
-					query: { continuationToken },
-					signal,
-					throwOnError: true,
-				});
-				return data;
-			});
-			for await (const rows of pages) {
-				for (const row of rows) {
-					if (row.kind === "Label") sidebar.labels.push(row);
-					else sidebar.folders.push(row);
-				}
-			}
-			// The pages come in id and path order; the lists show the oldest first.
-			sidebar.labels.sort((a, b) => a.createdAt - b.createdAt);
-			sidebar.folders.sort((a, b) => a.createdAt - b.createdAt);
-			return sidebar;
-		},
+		queryFn: (context) => afterRows(context, () => loadSidebar(context.signal)),
 		staleTime: Infinity,
 	});
 
