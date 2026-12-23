@@ -35,8 +35,12 @@ export interface MailContextValue {
 	searchQuery: string;
 	/** Live (pre-debounce) search input — the search field binds this. */
 	searchInput: string;
-	/** Search in the phone's bar opened the field on this view. */
-	searchOpen: boolean;
+	/**
+	 * How search is open on this view: Search in the phone's bar opened its
+	 * screen, or the user typed in the field above the list, which then stays when
+	 * they empty it.
+	 */
+	searchOpen: "screen" | "field" | false;
 	onCloseSearch: () => void;
 	onSearchChange: (query: string) => void;
 	/** Full clear (X button): drops the query and any selected thread (#538). */

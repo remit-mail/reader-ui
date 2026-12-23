@@ -302,3 +302,94 @@ export const PhoneRecentSearches: Story = {
 		await expect(await shown("Invoice #1042")).toBeVisible();
 	},
 };
+
+/** Emptying the field above the list keeps the user in it, away from the list's shortcuts. */
+const emptyTheField = async (keys = "{Backspace>7/}") => {
+	const field = await page().findByLabelText("Search mail");
+	await userEvent.click(field);
+	await userEvent.keyboard(keys);
+	await expect(field).toHaveValue("");
+	await expect(await page().findByText("Q3 planning")).toBeVisible();
+	await expect(field).toHaveFocus();
+	return field;
+};
+
+export const PhoneEmptiesTheField: Story = {
+	tags: ["!dev"],
+	globals: phone,
+	play: async () => {
+		await shown("Invoice #1042");
+		const field = await emptyTheField();
+		await userEvent.keyboard("lunch");
+		await expect(field).toHaveValue("lunch");
+		await expect(
+			page().queryByRole("dialog", { name: "New Message" }),
+		).toBeNull();
+		await userEvent.click(page().getByRole("button", { name: "Close search" }));
+		await expect(await page().findByText("Q3 planning")).toBeVisible();
+		await expect(page().queryByLabelText("Search mail")).toBeNull();
+	},
+};
+
+export const PhoneEscapeEmptiesTheField: Story = {
+	tags: ["!dev"],
+	globals: phone,
+	play: async () => {
+		await shown("Invoice #1042");
+		const field = await emptyTheField("{Escape}");
+		await userEvent.keyboard("lunch");
+		await expect(field).toHaveValue("lunch");
+		await expect(
+			page().queryByRole("dialog", { name: "New Message" }),
+		).toBeNull();
+	},
+};
+
+export const PhoneEmptiesTheFieldAfterAResult: Story = {
+	tags: ["!dev"],
+	args: { url: "/mail/inbox" },
+	globals: phone,
+	play: async () => {
+		await openPhoneSearch();
+		await userEvent.type(page().getByLabelText("Search mail"), "invoice");
+		await userEvent.click(await shown("Invoice #1042"));
+		await userEvent.click(
+			await page().findByRole("button", { name: "Back to messages" }),
+		);
+		const field = await emptyTheField();
+		await userEvent.keyboard("lunch");
+		await expect(field).toHaveValue("lunch");
+		await expect(
+			page().queryByRole("dialog", { name: "New Message" }),
+		).toBeNull();
+	},
+};
+
+export const PhoneOpensAnEmailFromTheEmptiedField: Story = {
+	tags: ["!dev"],
+	globals: phone,
+	play: async () => {
+		await shown("Invoice #1042");
+		await emptyTheField();
+		await userEvent.click(page().getByText("Q3 planning"));
+		await userEvent.click(
+			await page().findByRole("button", { name: "Back to messages" }),
+		);
+		await expect(await page().findByText("Q3 planning")).toBeVisible();
+		await expect(page().queryByLabelText("Search mail")).toBeNull();
+	},
+};
+
+export const PhoneLeavesASearchWithoutMatches: Story = {
+	tags: ["!dev"],
+	globals: phone,
+	play: async () => {
+		await shown("Invoice #1042");
+		await userEvent.type(page().getByLabelText("Search mail"), " from:nobody");
+		await userEvent.click(
+			await page().findByRole("button", { name: "Clear filter" }),
+		);
+		await expect(await page().findByText("Q3 planning")).toBeVisible();
+		await expect(page().queryByLabelText("Search mail")).toBeNull();
+	},
+};
