@@ -152,14 +152,26 @@ function MailLayout() {
 	);
 
 	// Search belongs to the view it was opened on, so leaving that view closes it.
-	const [searchOpenOn, setSearchOpenOn] = useState<string>();
+	const [openedSearch, setOpenedSearch] = useState<{
+		view: string;
+		as: "screen" | "field";
+	}>();
 	const [searchView, setSearchView] = useState(viewKey);
 	if (searchView !== viewKey) {
 		setSearchView(viewKey);
-		if (searchOpenOn !== viewKey) setSearchOpenOn(undefined);
+		if (openedSearch?.view !== viewKey) setOpenedSearch(undefined);
 	}
-	const searchOpen = searchOpenOn === viewKey;
-	const closeSearch = useCallback(() => setSearchOpenOn(undefined), []);
+	const searchOpen = openedSearch?.view === viewKey && openedSearch.as;
+	const closeSearch = useCallback(() => setOpenedSearch(undefined), []);
+	// The field would otherwise go with the last letter of a query it was shown
+	// for, and the next letters would run the list's shortcuts.
+	const changeSearch = useCallback(
+		(query: string) => {
+			setSearchInput(query);
+			setOpenedSearch((opened) => opened ?? { view: viewKey, as: "field" });
+		},
+		[setSearchInput, viewKey],
+	);
 	const goToSection = useGoToSection();
 	const browsed = useBrowsedList();
 	const openSearch = () => {
@@ -168,10 +180,10 @@ function MailLayout() {
 			resultFolderIndex.get(browsed.mailboxId)?.role === "drafts";
 		// These two lists have no search of their own on a phone.
 		if (!isDrafts && browsed.list !== "outbox") {
-			setSearchOpenOn(viewKey);
+			setOpenedSearch({ view: viewKey, as: "screen" });
 			return;
 		}
-		setSearchOpenOn(MAIL_INBOX_ROUTE_ID);
+		setOpenedSearch({ view: MAIL_INBOX_ROUTE_ID, as: "screen" });
 		goToSection("inbox");
 	};
 
@@ -186,7 +198,7 @@ function MailLayout() {
 		searchInput,
 		searchOpen,
 		onCloseSearch: closeSearch,
-		onSearchChange: setSearchInput,
+		onSearchChange: changeSearch,
 		onSearchClear: handleSearchClear,
 		onSearchClearQuery: handleSearchClearQuery,
 		intelligenceOpen,
@@ -236,7 +248,7 @@ function MailLayout() {
 					search={{
 						label: "Search",
 						icon: Search,
-						current: searchOpen,
+						current: searchOpen === "screen",
 						onClick: openSearch,
 					}}
 					action={{

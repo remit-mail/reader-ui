@@ -481,7 +481,7 @@ export function MailListHeader({
 	// `isSinglePaneTier` is the same predicate the shell gates the top bar on, so
 	// the two cannot drift into zero or two fields.
 	const ownsSearch = isSinglePaneTier(tier);
-	const searchExpanded = ownsSearch && (searchOpen || hasQuery);
+	const searchExpanded = ownsSearch && (searchOpen !== false || hasQuery);
 	const chrome = useMemo<ListHeaderChrome>(
 		() => ({
 			title,
@@ -510,7 +510,7 @@ export function MailListHeader({
 		],
 	);
 
-	if (tier === "phone" && searchOpen) {
+	if (tier === "phone" && searchOpen === "screen") {
 		const handleSelectResult = (result: SearchResult) => {
 			setRecentSearches(saveRecentSearch(searchInput));
 			onCloseSearch();
