@@ -348,6 +348,8 @@ function MailboxPaneProvider({
 	const {
 		data: threadsData,
 		isLoading,
+		isSuccess,
+		isPlaceholderData,
 		isError,
 		error,
 		refetch,
@@ -392,11 +394,15 @@ function MailboxPaneProvider({
 	const resultCount = useResultCount({
 		mailboxId,
 		criteria: searchCriteria,
-		enabled: shouldRequestResultCount({
-			hasSearchQuery,
-			freeText,
-			residualTokenCount: residualTokens.length,
-		}),
+		// After the rows, as in `useCollectionList`.
+		enabled:
+			isSuccess &&
+			!isPlaceholderData &&
+			shouldRequestResultCount({
+				hasSearchQuery,
+				freeText,
+				residualTokenCount: residualTokens.length,
+			}),
 	});
 
 	const { accountId: mailboxAccountId, isLoading: mailboxAccountLoading } =

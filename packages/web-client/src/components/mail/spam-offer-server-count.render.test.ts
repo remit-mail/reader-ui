@@ -235,8 +235,11 @@ const testRouter = (): AnyRouter => {
 /** What each junk folder answers `count: true` with; `undefined` counts nothing. */
 type JunkCounts = Record<string, number | undefined>;
 
-const mount = async (junk: JunkCounts): Promise<DomHarness> => {
-	http = mockFetch((call) => {
+const mount = async (
+	junk: JunkCounts,
+	rowsArrive?: Promise<void>,
+): Promise<DomHarness> => {
+	http = mockFetch(async (call) => {
 		const url = new URL(call.url, "http://localhost");
 		if (url.pathname.endsWith("/config")) return { accounts };
 		if (url.pathname !== "/threads") return { items: [] };
@@ -257,7 +260,10 @@ const mount = async (junk: JunkCounts): Promise<DomHarness> => {
 		}
 		// The search answers with the page above. Its Spam matches are older than
 		// every row in it, so no junk row reaches the client.
-		if (params.get("query")) return { items: PAGE };
+		if (params.get("query")) {
+			await rowsArrive;
+			return { items: PAGE };
+		}
 		return { items: [] };
 	});
 
@@ -269,6 +275,7 @@ const mount = async (junk: JunkCounts): Promise<DomHarness> => {
 	await dom.flush();
 	await dom.wait(20);
 	await dom.flush();
+	if (rowsArrive) return dom;
 	await dom.waitFor(
 		() => dom.text().includes("from Spam") || dom.text().includes("Invoice 0"),
 		"the unified inbox to render its matches",
@@ -325,6 +332,30 @@ describe("the Spam offer's count comes from the server (#313)", () => {
 			mounted.text(),
 			new RegExp(`${SPAM_IN_A + SPAM_IN_B}\\s*results from Spam`),
 			"the offer stated one account's share instead of the total",
+		);
+	});
+
+	// One mailbox's requests queue behind each other, so a count sent beside its
+	// rows holds up the next search the reader types.
+	it("asks for no count until the search has its rows", async () => {
+		let answerRows = () => {};
+		const rowsArrive = new Promise<void>((resolve) => {
+			answerRows = resolve;
+		});
+		const mounted = await mount(
+			{ [JUNK_A]: SPAM_IN_A, [JUNK_B]: 0 },
+			rowsArrive,
+		);
+		assert.ok(searchRowsRequest(), "the search never asked for its rows");
+		assert.deepEqual(
+			threadCalls().filter((call) => paramsOf(call).has("count")),
+			[],
+		);
+
+		answerRows();
+		await mounted.waitFor(
+			() => mounted.text().includes(`${SPAM_IN_A} results from Spam`),
+			"the counts to follow the rows",
 		);
 	});
 
