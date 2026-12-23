@@ -67,5 +67,11 @@ export const OneMayHaveBeenSent: Story = over([mayHaveBeenSent]);
 
 export const SeveralMayHaveBeenSent: Story = over(twoMayHaveBeenSent);
 
-/** Not sent comes first, and the other one waits behind it. */
-export const BothKinds: Story = over([notSent, mayHaveBeenSent]);
+/** Not sent comes first, here to three people, and the other one waits behind it. */
+export const BothKinds: Story = over([
+	{
+		...notSent,
+		toAddresses: ["jonas@example.org", "ada@example.com", "ken@example.org"],
+	},
+	mayHaveBeenSent,
+]);

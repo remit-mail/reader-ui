@@ -13,8 +13,8 @@ const mail = (
 	sentAt?: number,
 ): Mail => ({ ...outboxMessage({ ...seed, accountId: PERSONAL }), sentAt });
 
-// The reasons are what remit's send worker writes, word for word.
 const TIMED_OUT = "SMTP connection timed out";
+// These two are what remit's workers write, word for word.
 const STOPPED =
 	"Sending stopped before the result was stored, so this message may already have been delivered. Check with the recipient before sending it again.";
 const NOT_FILED =

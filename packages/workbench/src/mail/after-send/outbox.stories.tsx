@@ -68,4 +68,9 @@ export const DeleteAsksForTheOnlyCopy: Story = {
 export const PhoneFolders: Story = {
 	args: { foldersOpen: true },
 	globals: { viewport: { value: "mobile", isRotated: false } },
+	play: async () => {
+		const outbox = await page().findByRole("button", { name: /^Outbox, 2/ });
+		outbox.scrollIntoView({ block: "center" });
+		await expect(outbox).toBeVisible();
+	},
 };
