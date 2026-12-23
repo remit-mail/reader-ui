@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { HttpResponse, http } from "msw";
 import { expect, userEvent, waitFor, within } from "storybook/test";
+import { __resetStaleAccountSyncGuard } from "@/hooks/useStaleAccountSync";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
 import {
@@ -85,6 +86,11 @@ export const PhonePulledDown: Story = {
 	name: "Phone pulled down",
 	tags: ["!dev"],
 	globals: phone,
+	// The app syncs every account when it opens, once for all stories on a page.
+	beforeEach: () => {
+		__resetStaleAccountSyncGuard();
+		synced.length = 0;
+	},
 	parameters: {
 		msw: {
 			handlers: [
@@ -98,7 +104,6 @@ export const PhonePulledDown: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const heading = await within(canvasElement).findByText("On the server");
-		// The app syncs every account once when it opens.
 		await waitFor(() => expect(synced).toHaveLength(world.accounts.length));
 		synced.length = 0;
 		pullDown(heading);
