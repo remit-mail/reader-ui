@@ -50,6 +50,7 @@ import {
 	runEndingBanner,
 } from "../../lib/bulk-action-copy";
 import type { BulkRunOutcome } from "../../lib/bulk-actions";
+import { LIST_DENSITY_KEY, readDensity, writeDensity } from "../../lib/density";
 import {
 	describeSearchScope,
 	escalatedStatusLabel,
@@ -198,17 +199,6 @@ interface MessageListProps {
 const COMFORTABLE_ITEM_HEIGHT = 72;
 const COMPACT_ITEM_HEIGHT = 32;
 const OVERSCAN_COUNT = 5;
-const DENSITY_STORAGE_KEY = "remit:list-density";
-
-const readStoredDensity = (): Density => {
-	try {
-		const stored = localStorage.getItem(DENSITY_STORAGE_KEY);
-		if (stored === "compact" || stored === "comfortable") return stored;
-	} catch {
-		// localStorage unavailable (SSR, privacy mode) — fall through
-	}
-	return "comfortable";
-};
 
 /**
  * Why Move is withheld from a selection, in the toolbar's own words. Rows from
@@ -297,18 +287,15 @@ export const MessageList = ({
 	}, []);
 
 	// Density toggle: comfortable (default) or compact (mutt mode).
-	// Persisted to localStorage so the choice survives reloads.
-	const [storedDensity, setDensity] = useState<Density>(readStoredDensity);
-	// Its switch is on desktop only.
+	// Settings, Appearance sets the same choice. A phone is always comfortable.
+	const [storedDensity, setDensity] = useState(() =>
+		readDensity(LIST_DENSITY_KEY),
+	);
 	const density = isDesktop ? storedDensity : "comfortable";
 	const toggleDensity = useCallback(() => {
 		setDensity((prev) => {
 			const next: Density = prev === "comfortable" ? "compact" : "comfortable";
-			try {
-				localStorage.setItem(DENSITY_STORAGE_KEY, next);
-			} catch {
-				// ignore
-			}
+			writeDensity(LIST_DENSITY_KEY, next);
 			return next;
 		});
 	}, []);

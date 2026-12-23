@@ -44,9 +44,9 @@ export const accountsHelp = (
 export const appearanceHelp = (
 	<div className="space-y-3">
 		<p>
-			<strong className="text-foreground">Density</strong> controls how much
-			information fits on screen. Compact is great on smaller displays;
-			Comfortable gives each item more breathing room.
+			<strong className="text-foreground">Density</strong> sets the spacing of
+			message rows in a folder on a wide screen. Compact fits more rows;
+			Comfortable gives each row more room.
 		</p>
 		<p>
 			<strong className="text-foreground">Theme</strong> switches between light,
