@@ -8,6 +8,13 @@ import { MessageListError, MessageListLoading } from "./message-list-state.js";
 import { type SearchResult, SearchResultRow } from "./search-result-row.js";
 import { SearchTokenChips } from "./search-token-chip.js";
 import { SpamResultsOffer } from "./spam-results-offer.js";
+import { Button } from "./ui/button.js";
+import {
+	Empty,
+	EmptyDescription,
+	EmptyHeader,
+	EmptyTitle,
+} from "./ui/empty.js";
 
 /** Rows shown before the "Show N more" expander kicks in. */
 const SECTION_ROW_CAP = 6;
@@ -108,6 +115,11 @@ export interface SearchResultsProps {
 	 * search of only non-clause facets has nothing to convert).
 	 */
 	makeFilter?: MakeFilterActionProps;
+	/**
+	 * Clears the filter that limits this search, offered when nothing matches.
+	 * Omit while no filter is on.
+	 */
+	onClearFilter?: () => void;
 	/**
 	 * Stands under the results, such as the control that fetches the next page. An
 	 * empty page keeps it, because a later page can still hold a match.
@@ -286,6 +298,7 @@ export function SearchResults({
 	tokens,
 	scope = GLOBAL_SCOPE,
 	makeFilter,
+	onClearFilter,
 	footer,
 }: SearchResultsProps) {
 	const hasQuery = value.trim().length > 0;
@@ -388,14 +401,25 @@ export function SearchResults({
 				{filterAction}
 				{chips}
 				{spamOffer}
-				<div className="px-3 py-10 text-center">
-					<p className="text-dense font-medium text-foreground">
-						No matches for &ldquo;{value}&rdquo;
-					</p>
-					<p className="mt-1 text-xs text-faint">
-						Try a different word, or adjust the filters above.
-					</p>
-				</div>
+				<Empty>
+					<EmptyHeader>
+						<EmptyTitle>No matches for &ldquo;{value}&rdquo;</EmptyTitle>
+						<EmptyDescription>
+							{onClearFilter
+								? "The filter above limits this search."
+								: "Try a different word."}
+						</EmptyDescription>
+					</EmptyHeader>
+					{onClearFilter && (
+						<Button
+							variant="secondary"
+							onClick={onClearFilter}
+							className="h-11"
+						>
+							Clear filter
+						</Button>
+					)}
+				</Empty>
 				{footer}
 			</div>
 		);

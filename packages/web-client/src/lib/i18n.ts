@@ -21,7 +21,7 @@ i18n
 		},
 
 		detection: {
-			order: ["navigator", "htmlTag"],
+			order: ["navigator"],
 			caches: [],
 		},
 

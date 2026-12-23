@@ -1064,8 +1064,8 @@ export const RichTextEditor = ({
 			<PastePlugin inlineImages={inlineRef} owns={owns} />
 			<InlineImagePlugin inlineImages={inlineRef} />
 			<AutoFocus caret={initialCaret} />
-			<InsertionPlugin insertion={insertion} onInserted={onInserted} />
 			{onChange && <ChangePlugin onChange={onChange} owns={owns} />}
+			<InsertionPlugin insertion={insertion} onInserted={onInserted} />
 		</LexicalComposer>
 	);
 };

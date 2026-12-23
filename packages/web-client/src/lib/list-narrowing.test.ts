@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { narrowingLabel } from "./list-narrowing.js";
+import { listNarrowing, narrowingLabel } from "./list-narrowing.js";
 import { parseSearchTokens, type SearchToken } from "./search-tokens.js";
 
 const chips = (
@@ -13,6 +13,28 @@ const chips = (
 
 const tokensOf = (query: string): SearchToken[] =>
 	parseSearchTokens(query).tokens;
+
+describe("listNarrowing", () => {
+	const wayOut = (category: string, query: string): string[] => {
+		const called: string[] = [];
+		listNarrowing({
+			chips: chips(category),
+			tokens: tokensOf(query),
+			reach: "whole-folder",
+			onClearFilters: () => called.push("filters"),
+			onLeaveSearch: () => called.push("search"),
+		})?.onClear();
+		return called;
+	};
+
+	it("keeps the search when a chip limits it", () => {
+		assert.deepEqual(wayOut("personal", "invoice is:unread"), ["filters"]);
+	});
+
+	it("drops the search when only the search narrows the list", () => {
+		assert.deepEqual(wayOut("all", "is:unread"), ["search"]);
+	});
+});
 
 describe("narrowingLabel", () => {
 	it("says nothing when nothing narrows the list", () => {

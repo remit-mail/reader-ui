@@ -1,106 +1,32 @@
-/**
- * Settings › Calendars: subscribe a new calendar to a read-only iCalendar
- * address (issue #1261).
- *
- * Presentational. The server reads the feed before it creates anything, so a
- * refusal here means nothing was added, and the banner says so in those words.
- */
+/** Settings › Calendars: the subscribe form in a card of its own (issue #1261). */
+import { Card, CardContent, CardHeader, CardTitle } from "@remit/ui";
+import { useId } from "react";
+import { useTranslation } from "react-i18next";
 import {
-	Button,
-	Card,
-	CardContent,
-	CardHeader,
-	CardTitle,
-	FailureAlert,
-	Field,
-	FieldDescription,
-	FieldLabel,
-	Input,
-} from "@remit/ui";
-import { CalendarPlus } from "@remit/ui/icons";
-import { type FormEvent, useId, useState } from "react";
+	CalendarSubscribeForm,
+	type CalendarSubscribeFormProps,
+} from "./CalendarSubscribeForm";
 
-export interface CalendarSubscribeCardProps {
-	isBusy: boolean;
-	/** The subscribe the server turned down. */
-	error: unknown;
-	onSubscribe: (
-		request: { displayName: string; url: string },
-		onDone: () => void,
-	) => void;
-}
-
-export const SUBSCRIBE_TITLE = "Subscribe to a calendar";
-
-export function CalendarSubscribeCard({
-	isBusy,
-	error,
-	onSubscribe,
-}: CalendarSubscribeCardProps) {
+export function CalendarSubscribeCard(
+	props: Pick<CalendarSubscribeFormProps, "isBusy" | "error" | "onSubscribe">,
+) {
+	const { t } = useTranslation("common", { useSuspense: false });
 	const titleId = useId();
-	const nameId = useId();
-	const urlId = useId();
-	const [displayName, setDisplayName] = useState("");
-	const [url, setUrl] = useState("");
-	const ready = displayName.trim() !== "" && url.trim() !== "";
-
-	const submit = (event: FormEvent) => {
-		event.preventDefault();
-		if (!ready) return;
-		onSubscribe({ displayName, url }, () => {
-			setDisplayName("");
-			setUrl("");
-		});
-	};
-
 	return (
 		<Card role="region" aria-labelledby={titleId}>
 			<CardHeader>
 				<CardTitle>
-					<h3 id={titleId}>{SUBSCRIBE_TITLE}</h3>
+					<h3 id={titleId}>
+						{t("subscribeCalendar.title", "Subscribe to a calendar")}
+					</h3>
 				</CardTitle>
 			</CardHeader>
 			<CardContent>
-				<form className="space-y-3" onSubmit={submit}>
-					<p className="text-dense text-muted-foreground">
-						Paste the secret iCal address from Google Calendar, a published
-						Outlook calendar or any other feed. It shows here read-only and
-						refreshes on its own.
-					</p>
-					<Field>
-						<FieldLabel htmlFor={nameId}>Calendar name</FieldLabel>
-						<Input
-							id={nameId}
-							value={displayName}
-							onChange={(event) => setDisplayName(event.target.value)}
-							placeholder="Team rota"
-							autoComplete="off"
-						/>
-					</Field>
-					<Field>
-						<FieldLabel htmlFor={urlId}>Calendar address</FieldLabel>
-						<Input
-							id={urlId}
-							value={url}
-							onChange={(event) => setUrl(event.target.value)}
-							placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"
-							autoComplete="off"
-							spellCheck={false}
-							inputMode="url"
-						/>
-						<FieldDescription>
-							For Google Calendar the address is the password to the calendar.
-							Reader never shows it in full again.
-						</FieldDescription>
-					</Field>
-					<Button type="submit" size="sm" disabled={!ready || isBusy}>
-						<CalendarPlus />
-						{isBusy ? "Subscribing…" : "Subscribe"}
-					</Button>
-					{error !== undefined && error !== null && (
-						<FailureAlert title="The calendar was not added." error={error} />
-					)}
-				</form>
+				<CalendarSubscribeForm
+					{...props}
+					submitLabel={t("subscribeCalendar.submit", "Subscribe")}
+					busyLabel={t("subscribeCalendar.busy", "Subscribing…")}
+				/>
 			</CardContent>
 		</Card>
 	);
