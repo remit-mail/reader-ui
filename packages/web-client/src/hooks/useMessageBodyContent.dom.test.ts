@@ -155,6 +155,38 @@ describe("the text that comes with the description", () => {
 		});
 	}
 
+	it("loads a failed text from a renewed URL, and then keeps it", async () => {
+		const harness = createDomHarness();
+		const http = mockFetch(({ path }) =>
+			path === "/content/renewed"
+				? new Response("fetched text")
+				: new Response(null, { status: 404 }),
+		);
+		harness.queryClient.setQueryData(describeKey, described());
+		try {
+			harness.renderApp(createElement(Body));
+			await harness.waitFor(() => harness.text() === "");
+			harness.queryClient.setQueryData(
+				describeKey,
+				described(undefined, "/content/renewed"),
+			);
+			await harness.waitFor(() => harness.text() === "fetched text");
+			harness.queryClient.setQueryData(
+				describeKey,
+				described(undefined, "/content/renewed-again"),
+			);
+			await harness.flush();
+			assert.equal(harness.text(), "fetched text");
+			assert.deepEqual(
+				http.calls.map((call) => call.path),
+				["/content/1.1", "/content/renewed"],
+			);
+		} finally {
+			harness.close();
+			http.restore();
+		}
+	});
+
 	it("ends the wait for a text that is not stored yet once a description brings it", async () => {
 		const harness = createDomHarness();
 		const http = mockFetch(({ path }) =>

@@ -168,7 +168,7 @@ export const useMessageBodyContent = ({
 	// is visible to the very next queryFn call instead of racing it.
 	const bodyQueryKeyRef = useRef<string | null>(null);
 	const bodyQueryKey =
-		messageId && picked ? `${messageId}:${picked.partPath}` : null;
+		messageId && picked ? `${messageId}:${picked.contentUrl}` : null;
 	if (bodyQueryKeyRef.current !== bodyQueryKey) {
 		bodyQueryKeyRef.current = bodyQueryKey;
 		pendingDescribeRefetchRef.current = false;
@@ -180,11 +180,18 @@ export const useMessageBodyContent = ({
 	const described = () =>
 		queryClient.getQueryData<RemitImapDescribeMessageResponse>(describeKey);
 
+	const partKey = [
+		...messageKeys.body(messageId ?? ""),
+		picked?.partPath ?? null,
+	];
+	/** A description can sign the same part's URL anew; its text stays the same. */
+	const loadedText = () =>
+		queryClient
+			.getQueriesData<string>({ queryKey: partKey })
+			.find(([, text]) => text !== undefined)?.[1];
+
 	const query = useQuery({
-		queryKey: messageId
-			? // The part and not its `contentUrl`, which every description can sign anew.
-				[...messageKeys.body(messageId), picked?.partPath ?? null]
-			: ["messages", "body", "noop"],
+		queryKey: [...partKey, picked?.contentUrl ?? null],
 		queryFn: async ({ signal }) => {
 			if (!picked) throw new Error("No renderable body part");
 			if (!messageId) throw new Error("No messageId");
@@ -219,7 +226,7 @@ export const useMessageBodyContent = ({
 			}
 		},
 		// There on the first render, and kept when a later description leaves it out.
-		initialData: () => describedText(described(), picked),
+		initialData: () => describedText(described(), picked) ?? loadedText(),
 		enabled: enabled && !!messageId && !!picked,
 		networkMode: getOfflineRuntime() ? "always" : "online",
 		staleTime: 5 * 60 * 1000,
