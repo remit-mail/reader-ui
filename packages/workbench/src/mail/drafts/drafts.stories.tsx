@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
 import {
@@ -45,35 +45,29 @@ export const Phone: Story = {
 	},
 };
 
-/** A finger held on a draft ticks it. The next taps tick, and none opens a draft. */
-export const PhoneTicked: Story = {
-	name: "Phone ticked",
+/** A finger held on a draft does nothing. A tap still opens it. */
+export const PhoneHeld: Story = {
+	name: "Phone held",
+	tags: ["!dev"],
 	globals: phone,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const row = async (subject: string) =>
-			canvas.findByRole("button", { name: new RegExp(subject) });
-		const ticked = () =>
-			canvas
-				.queryAllByRole("button", { name: "Deselect message" })
-				.map((box) => box.closest("[aria-description]"));
-
-		const first = await row("Q3 planning");
-		await longPress(first);
-		await expect(ticked()).toEqual([first]);
-		await expect(canvas.getByText("1 message selected")).toBeVisible();
-
-		const second = await row("Conference talk outline");
-		await userEvent.click(second);
-		await expect(ticked()).toEqual([first, second]);
-
-		await userEvent.click(
-			canvas.getByRole("button", { name: "Cancel selection" }),
-		);
-		await expect(ticked()).toEqual([]);
-
-		await longPress(second);
-		await expect(ticked()).toEqual([second]);
+		const rows = [/Q3 planning/, /Conference talk outline/];
+		await canvas.findByRole("button", { name: rows[0] });
+		const list = canvasElement.innerHTML;
+		for (const name of rows) {
+			const row = canvas.getByRole("button", { name });
+			await longPress(row);
+			await expect(canvasElement.innerHTML).toBe(list);
+			const menu = new MouseEvent("contextmenu", {
+				bubbles: true,
+				cancelable: true,
+			});
+			row.dispatchEvent(menu);
+			await expect(menu.defaultPrevented).toBe(true);
+		}
+		await userEvent.click(canvas.getByRole("button", { name: rows[0] }));
+		await waitFor(() => expect(canvas.queryByText("On the server")).toBeNull());
 	},
 };
 

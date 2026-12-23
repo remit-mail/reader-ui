@@ -44,8 +44,7 @@ export interface SelectionTopBarProps {
 	count: number;
 	/** Leaves selection, from the back arrow at the head of the bar. */
 	onCancel: () => void;
-	/** Omitted where nothing can delete the selection. */
-	onDelete?: () => void;
+	onDelete: () => void;
 	/**
 	 * Opens the wizard on Move. Omitted where a destination cannot be resolved —
 	 * a selection spanning accounts, or a surface with no owning mailbox.
@@ -270,22 +269,20 @@ export function SelectionTopBar({
 				)}
 				{selecting && !isCounting && (
 					<>
-						{onDelete && (
-							<Button
-								variant="ghost"
-								size="icon-lg"
-								onClick={isBusy ? undefined : onDelete}
-								aria-label="Move selected messages to Trash"
-								aria-busy={isBusy || undefined}
-								className="size-11 shrink-0"
-							>
-								{isBusy ? (
-									<LoaderCircle className="size-5 animate-spin" />
-								) : (
-									<Trash className="size-5 text-destructive" />
-								)}
-							</Button>
-						)}
+						<Button
+							variant="ghost"
+							size="icon-lg"
+							onClick={isBusy ? undefined : onDelete}
+							aria-label="Move selected messages to Trash"
+							aria-busy={isBusy || undefined}
+							className="size-11 shrink-0"
+						>
+							{isBusy ? (
+								<LoaderCircle className="size-5 animate-spin" />
+							) : (
+								<Trash className="size-5 text-destructive" />
+							)}
+						</Button>
 						{!isBusy && onMove && (
 							<Button
 								variant="ghost"

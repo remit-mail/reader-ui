@@ -8,6 +8,7 @@ import {
 	mailboxIdFor,
 	mailWorld,
 	PERSONAL,
+	WORK,
 } from "../../mocks/story-frame/mail-world";
 import { pullDown } from "../../mocks/story-frame/touch";
 
@@ -15,9 +16,8 @@ const world = mailWorld();
 const synced: string[] = [];
 
 const meta = {
-	title: "Mail/Drafts pulled down",
+	title: "Mail/Pull to refresh",
 	component: AppStory,
-	args: { url: `/mail/${mailboxIdFor(PERSONAL, "Drafts")}` },
 	parameters: {
 		layout: "fullscreen",
 		msw: {
@@ -39,13 +39,26 @@ const meta = {
 } satisfies Meta<typeof AppStory>;
 export default meta;
 
-/** The pull syncs the account the drafts are in. */
-export const Phone: StoryObj<typeof meta> = {
-	play: async ({ canvasElement }) => {
-		const heading = await within(canvasElement).findByText("On the server");
+type Story = StoryObj<typeof meta>;
+
+const pulls =
+	(text: string, accountId: string): Story["play"] =>
+	async ({ canvasElement }) => {
+		const inList = await within(canvasElement).findByText(text);
 		await waitFor(() => expect(synced).toHaveLength(world.accounts.length));
 		synced.length = 0;
-		pullDown(heading);
-		await waitFor(() => expect(synced).toEqual([PERSONAL]));
-	},
+		pullDown(inList);
+		await waitFor(() => expect(synced).toEqual([accountId]));
+	};
+
+export const Drafts: Story = {
+	args: { url: `/mail/${mailboxIdFor(PERSONAL, "Drafts")}` },
+	play: pulls("On the server", PERSONAL),
+};
+
+/** A pull syncs the account the folder is in, not the first one. */
+export const SecondAccount: Story = {
+	name: "Second account",
+	args: { url: `/mail/${mailboxIdFor(WORK, "Inbox")}` },
+	play: pulls("Q3 planning", WORK),
 };

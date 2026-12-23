@@ -860,8 +860,7 @@ function MailboxList({
 		searchPredicate,
 		resultCount,
 	} = useMailboxPane();
-	const { searchQuery, searchInput, accounts, resultFolderIndex } =
-		useMailContext();
+	const { searchQuery, searchInput, resultFolderIndex } = useMailContext();
 	const tier = useLayoutTier();
 	const openThread = useOpenThread();
 
@@ -993,10 +992,9 @@ function MailboxList({
 		/>
 	);
 
-	const phoneAccountId = accounts[0]?.accountId;
 	const listBody =
-		tier === "phone" && phoneAccountId ? (
-			<PullToRefresh accountId={phoneAccountId}>{messageList}</PullToRefresh>
+		tier === "phone" ? (
+			<PullToRefresh accountId={mailboxAccountId}>{messageList}</PullToRefresh>
 		) : (
 			messageList
 		);
