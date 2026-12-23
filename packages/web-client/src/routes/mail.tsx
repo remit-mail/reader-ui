@@ -158,12 +158,6 @@ function MailLayout() {
 	if (openedSearch && opensDetail) setOpenedSearch(undefined);
 	const searchOpen = openedSearch?.view === viewKey && openedSearch;
 	const closeSearch = useCallback(() => setOpenedSearch(undefined), []);
-	const dropSearchCaret = useCallback(
-		() =>
-			setOpenedSearch((opened) => opened && { ...opened, caret: undefined }),
-		[],
-	);
-	// The list route's mirror drops `q` from the URL after the debounce settles.
 	const leaveSearch = useCallback(() => {
 		setSearchInput("");
 		closeSearch();
@@ -182,7 +176,12 @@ function MailLayout() {
 	const goToSection = useGoToSection();
 	const browsed = useBrowsedList();
 	const openSearch = () => {
-		const caret = { cursor: searchInput.length, focus: true };
+		const caret = {
+			cursor: searchInput.length,
+			focus: true,
+			onHandled: () =>
+				setOpenedSearch((opened) => opened && { ...opened, caret: undefined }),
+		};
 		const isDrafts =
 			browsed.mailboxId !== undefined &&
 			resultFolderIndex.get(browsed.mailboxId)?.role === "drafts";
@@ -206,7 +205,6 @@ function MailLayout() {
 		searchQuery: committedQuery,
 		searchInput,
 		searchOpen,
-		onSearchCaretHandled: dropSearchCaret,
 		onCloseSearch: closeSearch,
 		onLeaveSearch: leaveSearch,
 		onSearchChange: changeSearch,

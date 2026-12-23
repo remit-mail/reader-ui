@@ -58,7 +58,6 @@ const mailContext = (input: string, committed: string): MailContextValue => ({
 	searchQuery: committed,
 	searchInput: input,
 	searchOpen: false,
-	onSearchCaretHandled: () => undefined,
 	onCloseSearch: () => undefined,
 	onSearchChange: () => {},
 	onLeaveSearch: () => {},

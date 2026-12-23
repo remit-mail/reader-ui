@@ -96,7 +96,6 @@ function Header() {
 			searchQuery: committedQuery ?? query,
 			searchInput: query,
 			searchOpen: false,
-			onSearchCaretHandled: () => undefined,
 			onCloseSearch: keepSearch,
 			onSearchChange: setQuery,
 			onLeaveSearch: clear,

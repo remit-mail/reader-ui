@@ -42,8 +42,6 @@ export interface MailContextValue {
 	 * they empty it. A press of Search asks for the cursor with `caret`.
 	 */
 	searchOpen: { as: "screen" | "field"; caret?: SearchCaretRequest } | false;
-	/** The field put the cursor where `searchOpen` asked for it. */
-	onSearchCaretHandled: () => void;
 	/** Puts search away and keeps the query. */
 	onCloseSearch: () => void;
 	/** Puts search away and drops the query. */
@@ -73,7 +71,6 @@ export const useMailContext = (): MailContextValue => {
 			searchQuery: "",
 			searchInput: "",
 			searchOpen: false,
-			onSearchCaretHandled: () => {},
 			onCloseSearch: () => {},
 			onLeaveSearch: () => {},
 			onSearchChange: () => {},

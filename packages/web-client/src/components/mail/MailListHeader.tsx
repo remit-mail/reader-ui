@@ -219,7 +219,6 @@ export function MailListHeader({
 		searchInput,
 		onSearchChange,
 		searchOpen,
-		onSearchCaretHandled,
 		onCloseSearch,
 		onLeaveSearch,
 	} = useMailContext();
@@ -264,7 +263,10 @@ export function MailListHeader({
 				suggestion,
 			);
 			onSearchChange(applied.query);
-			setCaretRequest({ cursor: applied.cursor });
+			setCaretRequest({
+				cursor: applied.cursor,
+				onHandled: () => setCaretRequest(undefined),
+			});
 		},
 		[searchInput, caretPosition, onSearchChange],
 	);
@@ -277,12 +279,8 @@ export function MailListHeader({
 			onCaretChange: setCaretPosition,
 			onFocusChange: setFieldFocused,
 			...(caret ? { caret } : {}),
-			onCaretHandled: () => {
-				setCaretRequest(undefined);
-				onSearchCaretHandled();
-			},
 		}),
-		[suggestions, applySuggestion, caret, onSearchCaretHandled],
+		[suggestions, applySuggestion, caret],
 	);
 	const headerSearch = useMemo<HeaderSearchState>(
 		() => ({

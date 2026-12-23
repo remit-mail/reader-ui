@@ -41,6 +41,8 @@ export interface SearchCaretRequest {
 	cursor: number;
 	/** Take the focus too, which a request otherwise never does. */
 	focus?: boolean;
+	/** The owner drops the request, so no later field repeats it. */
+	onHandled: () => void;
 }
 
 /**
@@ -62,8 +64,6 @@ export interface SearchFieldSuggest {
 	onFocusChange?: (focused: boolean) => void;
 	/** Where to put the caret after the host opened the field or applied a suggestion. */
 	caret?: SearchCaretRequest;
-	/** The field handled `caret`: the host drops it, so no later field repeats it. */
-	onCaretHandled: () => void;
 }
 
 export interface SearchChipInputProps {
@@ -216,8 +216,8 @@ export const SearchChipInput = ({
 	useLayoutEffect(() => {
 		const request = suggest?.caret;
 		const input = inputRef.current;
-		if (!suggest || !request || !input) return;
-		suggest.onCaretHandled();
+		if (!request || !input) return;
+		request.onHandled();
 		if (request.focus) input.focus();
 		// Only while the field holds focus — applying a suggestion never takes the
 		// caret away from wherever the user has since gone.
