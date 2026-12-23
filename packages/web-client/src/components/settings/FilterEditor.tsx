@@ -27,6 +27,7 @@ import { useCreateLabel } from "../../hooks/useLabels";
 import { useOrganizeJob } from "../../hooks/useOrganizeJob";
 import { useRulePreview } from "../../hooks/useRulePreview";
 import { useUpdateFilter } from "../../hooks/useUpdateFilter";
+import { mayHaveHappened } from "../../lib/error-classifier";
 import { formatNumber } from "../../lib/format";
 import {
 	buildUpdateFilterInput,
@@ -183,13 +184,14 @@ export function FilterEditor({
 			onClose();
 			return;
 		}
-		setOfferReapply(rulesChanged);
+		const nothingMatches = preview.status === "ready" && preview.count === 0;
+		setOfferReapply(rulesChanged && !nothingMatches);
 		update.updateFilter(body);
 	};
 
 	const reapply = () => organizeJob.start(ruleToDraft(rule));
 
-	const { progress } = organizeJob;
+	const { progress, failure } = organizeJob;
 	const finished =
 		(update.isSuccess && !offerReapply) ||
 		(organizeJob.isDone &&
@@ -205,10 +207,22 @@ export function FilterEditor({
 			<ReapplyProgress
 				progress={progress}
 				isDone={organizeJob.isDone && !finished}
-				notStarted={organizeJob.failure?.kind === "restartFailed"}
+				restartError={
+					failure?.kind === "restartFailed" ? failure.error : undefined
+				}
 				onContinue={() =>
 					organizeJob.start(ruleToDraft(rule), organizeJob.resumeFrom)
 				}
+				onClose={onClose}
+			/>
+		);
+	}
+
+	if (failure?.kind === "startFailed") {
+		return (
+			<MoveNotStarted
+				error={failure.error}
+				onRetry={reapply}
 				onClose={onClose}
 			/>
 		);
@@ -324,17 +338,51 @@ function ReapplyOffer({
 	);
 }
 
+/** The rule is saved, and the pass over existing mail was refused or got no answer. */
+function MoveNotStarted({
+	error,
+	onRetry,
+	onClose,
+}: {
+	error: unknown;
+	onRetry: () => void;
+	onClose: () => void;
+}) {
+	const unconfirmed = mayHaveHappened(error);
+	return (
+		<div className="p-6">
+			<SeverityAlert
+				severity={unconfirmed ? "warning" : "error"}
+				title={
+					unconfirmed
+						? "Rule saved — Remit isn't sure the move started"
+						: "Rule saved — the move didn't start"
+				}
+				error={
+					unconfirmed
+						? "New mail follows the rule. The server didn't confirm the move of the mail you already have, so some of it may be moving. Try again does only what is left."
+						: `New mail follows the rule. The mail you already have is where it was. ${formatErrorDetail(error) ?? ""}`
+				}
+				onRetry={onRetry}
+				retryLabel="Try again"
+			>
+				<LeaveButton label="Not now" onClick={onClose} />
+			</SeverityAlert>
+		</div>
+	);
+}
+
 function ReapplyProgress({
 	progress,
 	isDone,
-	notStarted,
+	restartError,
 	onContinue,
 	onClose,
 }: {
 	progress: ReturnType<typeof useOrganizeJob>["progress"];
 	isDone: boolean;
-	/** Continue was pressed, and its pass could not be started. */
-	notStarted: boolean;
+	/** Why the next pass could not be started. The counts are of the one before. */
+	restartError: unknown;
 	onContinue: () => void;
 	onClose: () => void;
 }) {
@@ -359,46 +407,80 @@ function ReapplyProgress({
 	]
 		.filter(Boolean)
 		.join("");
+	const ending = (): { title: string; reason?: string; isWarning?: true } => {
+		if (restartError !== undefined)
+			return mayHaveHappened(restartError)
+				? {
+						title: "Remit isn't sure about the rest",
+						reason: "The server didn't confirm the next pass.",
+						isWarning: true,
+					}
+				: {
+						title: "Couldn't go on with the rest",
+						reason: formatErrorDetail(restartError),
+					};
+		if (failed)
+			return {
+				title: "Move failed",
+				reason: progress.errorMessage || "Something went wrong.",
+			};
+		if (progress.failedCount > 0) return { title: "Some mail stayed put" };
+		return { title: "More mail may match", isWarning: true };
+	};
+	const { title, reason, isWarning } = ending();
+	const canGoOn = failed || remaining > 0;
 	return (
 		<div className="p-6">
 			<SeverityAlert
-				severity={
-					failed || notStarted || progress.failedCount > 0 ? "error" : "warning"
-				}
-				title={
-					failed
-						? "Move failed"
-						: notStarted
-							? "Couldn't go on with the rest"
-							: progress.failedCount > 0
-								? "Some mail stayed put"
-								: "More mail may match"
-				}
-				error={
-					failed
-						? progress.errorMessage || "Something went wrong. Please try again."
-						: outcome
-				}
+				severity={isWarning ? "warning" : "error"}
+				title={title}
+				error={[progress.matchedCount > 0 && outcome, reason]
+					.filter(Boolean)
+					.join(" ")}
 			>
-				{remaining > 0 && (
+				{canGoOn && (
 					<Button
 						size="sm"
 						className="min-h-11 desktop:min-h-7"
 						onClick={onContinue}
 					>
-						Continue
+						{failed ? "Try again" : "Continue"}
 					</Button>
 				)}
-				<Button
-					size="sm"
-					variant={remaining > 0 ? "ghost" : "secondary"}
-					className="min-h-11 desktop:min-h-7"
-					onClick={onClose}
-				>
-					Done
-				</Button>
+				{canGoOn ? (
+					<LeaveButton label="Done" onClick={onClose} />
+				) : (
+					<Button
+						size="sm"
+						variant="secondary"
+						className="min-h-11 desktop:min-h-7"
+						onClick={onClose}
+					>
+						Done
+					</Button>
+				)}
 			</SeverityAlert>
 		</div>
+	);
+}
+
+/** Leaves an alert beside its other button. A ghost button takes the alert's red without a colour of its own. */
+function LeaveButton({
+	label,
+	onClick,
+}: {
+	label: string;
+	onClick: () => void;
+}) {
+	return (
+		<Button
+			size="sm"
+			variant="ghost"
+			className="min-h-11 text-foreground desktop:min-h-7"
+			onClick={onClick}
+		>
+			{label}
+		</Button>
 	);
 }
 
@@ -422,14 +504,7 @@ function SaveError({
 				onRetry={onRetry}
 				retryLabel="Try again"
 			>
-				<Button
-					size="sm"
-					variant="ghost"
-					className="min-h-11 desktop:min-h-7"
-					onClick={onClose}
-				>
-					Not now
-				</Button>
+				<LeaveButton label="Not now" onClick={onClose} />
 			</FailureAlert>
 		</div>
 	);

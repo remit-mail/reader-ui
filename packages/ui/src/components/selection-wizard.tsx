@@ -827,8 +827,12 @@ export interface RunStepProps {
 	 * of the retry that would fail identically (#522).
 	 */
 	failureReason?: string;
+	/** What the server said when it refused a call. The same commit can work later. */
+	refusal?: string;
 	/** The call that failed may have worked, so the screen says that it isn't sure. */
 	unconfirmed?: boolean;
+	/** All mail of a second try to erase was in Trash. */
+	wasInTrash?: boolean;
 	/** How many messages past this pass may still match. */
 	remaining?: number;
 	onRetry: () => void;
@@ -850,7 +854,9 @@ const runOutcomeOf = (props: RunStepProps): RunOutcome => ({
 	applied: props.applied,
 	failed: props.failedCount ?? props.failures.length,
 	failureReason: props.failureReason,
+	refusal: props.refusal,
 	unconfirmed: props.unconfirmed,
+	wasInTrash: props.wasInTrash,
 	remaining: props.remaining,
 });
 

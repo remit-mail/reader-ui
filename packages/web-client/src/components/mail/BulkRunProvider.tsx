@@ -18,6 +18,7 @@ import {
 	bulkActionFailureDetail,
 	bulkActionFailureTitle,
 	bulkRunBusyRefusal,
+	callFailureBanner,
 	refusedDeleteBanner,
 	refusedMoveBanner,
 } from "../../lib/bulk-action-copy";
@@ -43,7 +44,6 @@ import {
 	threadListCacheKeys,
 } from "../../lib/thread-list-cache";
 import { useErrorBanners } from "../ui/error-banner-context";
-import { buildMutationErrorBanner } from "../ui/error-banners";
 import { isFolderRoleRefusal } from "../ui/folder-role-refusal";
 import {
 	isPlacementRefusal,
@@ -289,6 +289,14 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				setRun(undefined);
 			}
 
+			// The screen says how the run ended and why. A banner would say it twice,
+			// and on a phone it lies over the way out. While a rule's own job goes on,
+			// the screen is about that, so a refused move beside it needs the banner.
+			const isBesideRuleJob =
+				request.action.kind === "move" && request.action.besideRuleJob;
+			const saidInPlace =
+				reportedInPlace && (outcome.unconfirmed || !isBesideRuleJob);
+
 			// A provenance refusal is answered by the appointment prompt exactly as
 			// it is on the single-row path (#887, #876). Left to the banner it
 			// arrives as the API's own sentence — "Appoint one under Settings ›
@@ -325,13 +333,9 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 						}
 					},
 				});
-			} else if (
-				outcome.error &&
-				// The screen says that it isn't sure, and its retry finds out. An error
-				// beside it would still stand after that.
-				!(outcome.unconfirmed && reportedInPlace)
-			) {
+			} else if (outcome.error && !saidInPlace) {
 				const placement = isPlacementRefusal(outcome.error);
+				const failure = callFailureBanner(outcome.error);
 				pushError(
 					placement
 						? placementRefusalBanner(
@@ -339,19 +343,23 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 								request.matched - outcome.done,
 								request.action.kind === "delete" ? "delete" : "move",
 							)
-						: buildMutationErrorBanner(
-								bulkActionFailureTitle(
+						: {
+								...failure,
+								detail:
+									failure.detail ??
+									bulkActionFailureDetail(request.action.kind),
+								title: bulkActionFailureTitle(
 									request.action.kind,
 									outcome.done - outcome.refused,
 									request.matched,
 									outcome.unconfirmed,
 								),
-								bulkActionFailureDetail(request.action.kind),
-								outcome.error,
-							),
+							},
 				);
 			}
-			if (!refusal && outcome.refused > 0) {
+			// A screen of a run that broke off tells only of the mail it didn't reach.
+			const isRefusalSaid = saidInPlace && !outcome.error && !outcome.cancelled;
+			if (!refusal && outcome.refused > 0 && !isRefusalSaid) {
 				// One banner for the run, not one per chunk: a select-all is walked a
 				// hundred ids at a time, and a refusal in each would stack banners
 				// until the surface caps them. The count is the run's own total.
@@ -362,14 +370,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 						: refusedDeleteBanner(
 								outcome.refused,
 								request.matched,
-								source.kind === "targets" &&
-									source.targets.some(
-										(target) => typeof target !== "string" && target.permanent,
-									),
-								source.kind === "targets" &&
-									source.targets.some(
-										(target) => typeof target !== "string" && target.isRetry,
-									),
+								source.kind === "targets" ? source.targets : [],
 							),
 				);
 			}

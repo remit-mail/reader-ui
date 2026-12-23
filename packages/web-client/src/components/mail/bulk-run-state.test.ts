@@ -55,6 +55,14 @@ describe("what the run screen says a bulk run did", () => {
 		}
 	});
 
+	it("says why the server refused, and nothing of a call that may have worked", () => {
+		const refusal = (error: unknown, unconfirmed: boolean) =>
+			report({ outcome: ended({ error, unconfirmed }) }).refusal;
+		const readOnly = { status: 403, message: "This folder is read only." };
+		assert.equal(refusal(readOnly, false), "This folder is read only.");
+		assert.equal(refusal(readOnly, true), undefined);
+	});
+
 	it("counts out what a finished delete was refused for", () => {
 		const partly = report({ outcome: ended({ done: 100, refused: 3 }) });
 		assert.equal(partly.state, "backApplyComplete");

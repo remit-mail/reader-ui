@@ -1,5 +1,7 @@
 import type { RunState } from "@remit/ui";
+import { callFailureReason } from "../../lib/bulk-action-copy";
 import type { BulkRunOutcome } from "../../lib/bulk-actions";
+import { isPlacementRefusal, PLACEMENT_WAIT } from "../ui/placement-refusal";
 
 /** What the run screen knows about a chunked bulk run it is reporting on. */
 export interface BulkRunReading {
@@ -26,6 +28,8 @@ export interface BulkRunReport {
 	/** Ids the run leaves unconfirmed; the screen resolves them to rows. */
 	failedIds: readonly string[];
 	failureReason?: string;
+	/** What the server said when it refused a call. */
+	refusal?: string;
 	/** The call that failed may have worked. */
 	unconfirmed?: boolean;
 }
@@ -35,6 +39,14 @@ const NOTHING_STARTED = {
 	applied: 0,
 	failed: 0,
 	failedIds: [] as readonly string[],
+};
+
+const refusalOf = ({
+	error,
+	unconfirmed,
+}: BulkRunOutcome): string | undefined => {
+	if (error === undefined || unconfirmed) return undefined;
+	return isPlacementRefusal(error) ? PLACEMENT_WAIT : callFailureReason(error);
 };
 
 /**
@@ -87,6 +99,7 @@ export const bulkRunReport = ({
 			...NOTHING_STARTED,
 			matched: outcome.unconfirmed ? matched : 0,
 			state: "commitFailed",
+			refusal: refusalOf(outcome),
 			unconfirmed: outcome.unconfirmed,
 		};
 	}
@@ -106,6 +119,7 @@ export const bulkRunReport = ({
 		applied,
 		failed: unreached,
 		failedIds: outcome.failedIds,
+		refusal: refusalOf(outcome),
 		unconfirmed: outcome.unconfirmed,
 	};
 };
