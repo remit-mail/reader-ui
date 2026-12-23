@@ -661,6 +661,7 @@ export function StepPartialImport({
 	message,
 	raw,
 	nothingLanded,
+	applying = false,
 	onBack,
 	onNext,
 }: {
@@ -670,6 +671,7 @@ export function StepPartialImport({
 	raw: string;
 	/** No section of the file was written — not that the instance is unchanged. */
 	nothingLanded: boolean;
+	applying?: boolean;
 } & StepNav) {
 	const landed = results.filter((result) => result.state === "landed").length;
 	const unknown = results.some((result) => result.state === "unknown");
@@ -690,11 +692,16 @@ export function StepPartialImport({
 			}
 			actions={
 				<>
-					<Button variant="secondary" onClick={onBack}>
+					<Button variant="secondary" disabled={applying} onClick={onBack}>
 						Choose another file
 					</Button>
-					<Button onClick={onNext}>
-						{nothingLanded ? "Try the import again" : "Retry the rest"}
+					<Button disabled={applying} onClick={onNext}>
+						{applying && <LoaderCircle className="size-3.5 animate-spin" />}
+						{applying
+							? "Importing…"
+							: nothingLanded
+								? "Try the import again"
+								: "Retry the rest"}
 					</Button>
 				</>
 			}

@@ -529,6 +529,20 @@ export const PartiallyLandedImport: Story = {
 	),
 };
 
+/** The retry is in flight; both buttons wait for the server. */
+export const PartiallyLandedImportRetrying: Story = {
+	render: () => (
+		<StepPartialImport
+			flow={importFlow(1)}
+			results={sectionResults(partialImportReport)}
+			message={writeFailure(partialImportReport)?.message ?? ""}
+			raw={`import_write_failed: ${writeFailure(partialImportReport)?.message ?? ""}`}
+			nothingLanded={!partialImportReport.applied}
+			applying
+		/>
+	),
+};
+
 /**
  * The same stop with no section written — the first write was the one that
  * failed. No section may carry a

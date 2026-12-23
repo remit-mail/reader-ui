@@ -465,10 +465,11 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 
 	const activeStep = STEP_INDEX[step];
 	const applied = report?.applied === true;
+	const applying =
+		importMutation.isPending && importMutation.variables.body.mode === "apply";
 	// Until the server answers, nothing here can say what the import wrote or
 	// whether a password was stored.
-	const writing =
-		(step === "review" && importMutation.isPending) || updateAccount.isPending;
+	const writing = applying || updateAccount.isPending;
 	const flow: Flow = {
 		title: "Import a config file",
 		steps: stepsAround(
@@ -536,7 +537,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 						"This preview merges into the configuration already here. Existing accounts keep their server settings. Nothing changes until you apply.",
 						...(report?.warnings ?? []).map((warning) => warning.message),
 					]}
-					applying={importMutation.isPending}
+					applying={applying}
 					onBack={goToFile}
 					onNext={() => runImport("apply")}
 				/>
@@ -552,6 +553,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 					message={failed?.message ?? "The import stopped before it finished."}
 					raw={`${failed?.code ?? WRITE_FAILURE_CODE}: ${failed?.message ?? "no message"}`}
 					nothingLanded={!report.applied}
+					applying={applying}
 					onBack={goToFile}
 					onNext={() => runImport("apply")}
 				/>

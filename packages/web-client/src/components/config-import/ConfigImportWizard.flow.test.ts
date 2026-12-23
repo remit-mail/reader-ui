@@ -8,6 +8,7 @@ import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
 	type HttpCall,
 	type HttpMock,
+	httpError,
 	mockFetch,
 } from "../../test-support/http";
 import { StepWelcome } from "../onboarding/OnboardingWizard";
@@ -126,6 +127,14 @@ const CONFIG = JSON.stringify({ kind: "reader.config", schemaVersion: 1 });
 const checkButton = (dom: DomHarness): HTMLButtonElement =>
 	dom.byText("button", "Check the file") as HTMLButtonElement;
 
+/** Every way off the screen, and every button that would write again. */
+const openControls = (dom: DomHarness): string[] =>
+	dom
+		.queryAll<HTMLButtonElement>("button")
+		.filter((button) => !button.disabled)
+		.map((button) => (button.textContent ?? "").trim())
+		.filter((label) => /Exit|File|another file|Import|Retry/.test(label));
+
 describe("ConfigImportWizard — a file that cannot be sent", () => {
 	it("keeps the check disabled and says why, for a file that is not JSON", async () => {
 		const dom = start();
@@ -155,6 +164,70 @@ describe("ConfigImportWizard — an instance that is not empty", () => {
 		assert.match(dom.text(), /Existing accounts keep their server settings/);
 		assert.doesNotMatch(dom.text(), /Stop, keep this instance/);
 		assert.deepEqual(done, []);
+	});
+});
+
+describe("ConfigImportWizard — retrying an import that stopped part-way", () => {
+	const stopped = () =>
+		report({
+			applied: true,
+			errors: [{ code: "import_write_failed", message: "the write stopped" }],
+		});
+
+	const retry = async (answer: () => unknown) => {
+		const answered = Promise.withResolvers<void>();
+		let applies = 0;
+		const dom = start({
+			onImport: async (call) => {
+				if (call.body?.mode !== "apply") return report();
+				applies += 1;
+				if (applies === 1) return stopped();
+				await answered.promise;
+				return answer();
+			},
+			accounts: [importedAccount()],
+		});
+		await pickFile(dom, "config.json", CONFIG);
+		dom.click(checkButton(dom));
+		await dom.waitFor(() => /Import 1 changes/.test(dom.text()));
+		dom.click(dom.byText("button", "Import 1 changes"));
+		await dom.waitFor(() => /Retry the rest/.test(dom.text()));
+		dom.click(dom.byText("button", "Retry the rest"));
+		await dom.waitFor(() => /Importing…/.test(dom.text()));
+		return { dom, answer: answered.resolve };
+	};
+
+	it("holds every control until the server answers, then shows the accounts", async () => {
+		const { dom, answer } = await retry(() =>
+			report({ applied: true, accountsNeedingCredentials: [ACCOUNT_ID] }),
+		);
+		assert.deepEqual(openControls(dom), []);
+
+		answer();
+		await dom.waitFor(() => openControls(dom).includes("Exit"));
+		assert.match(dom.text(), /These accounts need credentials/);
+	});
+
+	it("gives the controls back when the retry stops part-way too", async () => {
+		const { dom, answer } = await retry(stopped);
+		assert.deepEqual(openControls(dom), []);
+
+		answer();
+		await dom.waitFor(() => /Retry the rest/.test(dom.text()));
+		assert.ok(openControls(dom).includes("Exit"));
+		assert.ok(openControls(dom).includes("Choose another file"));
+	});
+
+	it("gives the controls back when the server answers with an error", async () => {
+		const { dom, answer } = await retry(() => httpError(500));
+		assert.deepEqual(openControls(dom), []);
+
+		answer();
+		await dom.waitFor(() => openControls(dom).includes("Exit"));
+		assert.match(dom.text(), /could not be sent/);
+		assert.equal(checkButton(dom).disabled, false);
+		dom.click(dom.byText("button", "Exit"));
+		assert.deepEqual(done, ["imported"]);
 	});
 });
 
@@ -189,14 +262,7 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 		dom.click(dom.byText("button", "Import 1 changes"));
 		await dom.waitFor(() => /Importing…/.test(dom.text()));
 
-		const open = dom
-			.queryAll<HTMLButtonElement>("button")
-			.filter((button) => !button.disabled)
-			.map((button) => button.textContent ?? "");
-		assert.deepEqual(
-			open.filter((label) => /Exit|another file|File/.test(label)),
-			[],
-		);
+		assert.deepEqual(openControls(dom), []);
 
 		written.resolve();
 		await dom.waitFor(() => /These accounts need credentials/.test(dom.text()));
