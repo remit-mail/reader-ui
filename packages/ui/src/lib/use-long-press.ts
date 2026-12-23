@@ -61,7 +61,16 @@ function arm(): void {
 
 let clickTimer: ReturnType<typeof setTimeout> | undefined;
 
+/**
+ * Whose click is swallowed: the finger's or the mouse's. The other one may be busy
+ * at the same time. Not every browser gives a click a pointer type.
+ */
+let clickBy: string;
+const isOther = (event: Event): boolean =>
+	((event as globalThis.PointerEvent).pointerType ?? clickBy) !== clickBy;
+
 function swallowClick(event: Event): void {
+	if (isOther(event)) return;
 	event.preventDefault();
 	event.stopPropagation();
 	releaseClick();
@@ -72,13 +81,18 @@ function releaseClick(): void {
 	clearTimeout(clickTimer);
 	clickTimer = undefined;
 	document.removeEventListener("click", swallowClick, true);
-	document.removeEventListener("pointerdown", releaseClick, true);
+	document.removeEventListener("pointerdown", nextPress, true);
 }
 
-function swallowReleaseClick(): void {
+function nextPress(event: Event): void {
+	if (!isOther(event)) releaseClick();
+}
+
+function swallowReleaseClick(pointerType: string): void {
 	releaseClick();
+	clickBy = pointerType;
 	document.addEventListener("click", swallowClick, true);
-	document.addEventListener("pointerdown", releaseClick, true);
+	document.addEventListener("pointerdown", nextPress, true);
 	clickTimer = setTimeout(releaseClick, MAX_ARMED_MS);
 }
 
@@ -89,7 +103,8 @@ export const LONG_PRESS_DRIFT_PX = 36;
 
 /**
  * A swipe can start slower than that. So the press starts over each time the
- * finger gets this much further, and only a finger that came to rest completes it.
+ * finger gets this much further from where it began. A hand that shakes doesn't
+ * get further.
  */
 const REST_PX = 10;
 
@@ -125,23 +140,24 @@ export function useLongPress({
 	useEffect(() => () => clearTimeout(press.current), []);
 
 	const bind = useDrag(
-		({ event, intentional, xy: [x, y], memo: rest }) => {
+		({ event, intentional, xy: [x, y], initial: [x0, y0], memo: reached }) => {
 			const moved = event.type === "pointermove";
+			const distance = Math.hypot(x - x0, y - y0);
 			if (moved) {
 				if (press.current === undefined) return;
-				const atRest = Math.hypot(x - rest[0], y - rest[1]) <= REST_PX;
-				if (!intentional && atRest) return;
+				if (!intentional && distance <= reached + REST_PX) return;
 			}
 			end();
 			// `intentional` says that the finger went past the drift. Not `down`: that
 			// stays true while a second finger is on the row.
 			if (intentional || !(moved || event.type === "pointerdown")) return;
+			const { pointerType } = event as globalThis.PointerEvent;
 			press.current = setTimeout(() => {
 				end();
-				swallowReleaseClick();
+				swallowReleaseClick(pointerType);
 				onLongPress();
 			}, delayMs);
-			return [x, y];
+			return distance;
 		},
 		{
 			threshold: LONG_PRESS_DRIFT_PX,
