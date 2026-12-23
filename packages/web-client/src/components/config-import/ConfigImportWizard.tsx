@@ -335,7 +335,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 						setReadFailureCopy(
 							mode === "validate"
 								? {
-										title: "The file could not be checked",
+										title: "The import could not be sent",
 										explanation:
 											"The request to this instance failed before it produced a report, so nothing was written.",
 										fix: "Check your connection and try again.",
