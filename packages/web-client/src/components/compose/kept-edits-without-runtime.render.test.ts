@@ -14,7 +14,7 @@ import {
 	RouterContextProvider,
 } from "@tanstack/react-router";
 import { indexedDB } from "fake-indexeddb";
-import { createElement, useState } from "react";
+import { createElement, type ReactNode, useState } from "react";
 import { installSession } from "../../lib/session";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
@@ -101,7 +101,7 @@ function Composer() {
 
 const mount = (
 	answer: (path: string) => unknown,
-	composer = createElement(Composer),
+	composer: ReactNode = createElement(Composer),
 	session: Promise<void> = Promise.resolve(),
 ) => {
 	http = mockFetch((call) =>
