@@ -55,6 +55,8 @@ export interface AttachmentTransport {
 export interface ComposeAttachmentControllerDeps {
 	transport: () => AttachmentTransport;
 	ensureDraft: () => Promise<DraftForAttachment>;
+	/** Resolves once no save is under way, which can give the draft another id. */
+	draftSettled: () => Promise<unknown>;
 }
 
 interface Entry extends ComposeAttachmentItem {
@@ -210,6 +212,20 @@ export class ComposeAttachmentController {
 	onRemoved = (listener: (contentId: string) => void): (() => void) => {
 		this.removedListeners.add(listener);
 		return () => this.removedListeners.delete(listener);
+	};
+
+	/** A request that names the draft by its id is under way or about to start. */
+	isBusy = (): boolean =>
+		this.removing.size > 0 ||
+		this.entries.some((entry) => entry.state.status === "uploading");
+
+	/** The same draft under another id, with the links its files have there. */
+	moveTo = (
+		outboxMessageId: string,
+		attachments: readonly RemitImapOutboxAttachmentResponse[],
+	): void => {
+		this.draftId = outboxMessageId;
+		this.refreshLinks(attachments);
 	};
 
 	blockingReason = (): string | undefined => {
@@ -438,6 +454,7 @@ export class ComposeAttachmentController {
 		while (this.reservationsInFlight.size > 0) {
 			await Promise.all([...this.reservationsInFlight]);
 		}
+		await this.deps.draftSettled();
 		const outboxMessageId = this.draftId;
 		if (generation !== this.generation || outboxMessageId === undefined) {
 			return null;

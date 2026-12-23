@@ -128,6 +128,7 @@ const setup = () => {
 	const controller = new ComposeAttachmentController({
 		transport: () => server.transport,
 		ensureDraft: async () => ({ outcome: "ready", outboxMessageId: DRAFT }),
+		draftSettled: async () => {},
 	});
 	return { server, controller };
 };
