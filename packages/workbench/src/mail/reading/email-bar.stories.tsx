@@ -117,6 +117,10 @@ const listHolds = async (gone: string, kept: string) => {
 	await waitFor(() => expect(page().queryByText(gone)).toBeNull());
 };
 
+/** The line fades in. */
+const undoSays = (title: string) =>
+	waitFor(() => expect(page().getByText(title)).toBeVisible());
+
 /** Where the browser suite swipes from email to email and presses the bar. */
 export const Swipes: Story = { parameters: onItsOwnMail() };
 
@@ -124,7 +128,7 @@ export const ShortEmail: Story = {
 	play: async () => {
 		await press("Archive");
 		await listHolds("Seed swap on Saturday", "Your booklets are ready");
-		await expect(page().getByText("Moved to Archive")).toBeVisible();
+		await undoSays("Moved to Archive");
 		await userEvent.click(page().getByRole("button", { name: "Undo" }));
 		await expect(
 			await page().findByText("Seed swap on Saturday"),
@@ -138,7 +142,7 @@ export const LongEmail: Story = {
 	play: async () => {
 		await press("Trash");
 		await listHolds("Your booklets are ready", "Seed swap on Saturday");
-		await expect(page().getByText("Moved to Trash")).toBeVisible();
+		await undoSays("Moved to Trash");
 	},
 };
 
@@ -174,7 +178,7 @@ export const AnOlderEmailFromTheList: Story = {
 			within(folders).getByRole("button", { name: "Trash" }),
 		);
 		await listIsBack();
-		await expect(await page().findByText("Moved to Trash")).toBeVisible();
+		await undoSays("Moved to Trash");
 		await waitFor(() =>
 			expect(page().queryByText("Lantern route, in short.")).toBeNull(),
 		);

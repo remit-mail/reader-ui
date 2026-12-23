@@ -56,7 +56,10 @@ export function PhoneBar({
 							notice ? "top-4 from-80%" : "top-1/2 from-40%",
 						)}
 					/>
-					{notice}
+					{/* Above the fade, and never wider than the bar. */}
+					{notice && (
+						<div className="relative flex min-w-0 flex-col gap-2">{notice}</div>
+					)}
 					<TabBar
 						label={label}
 						tabs={tabs}

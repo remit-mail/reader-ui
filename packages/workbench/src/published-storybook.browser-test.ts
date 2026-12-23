@@ -490,4 +490,107 @@ describe("the Storybook build published under a path prefix", () => {
 		await page.getByText(title(4)).waitFor();
 		await context.close();
 	});
+
+	for (const size of [
+		{ width: 390, height: 844 },
+		{ width: 360, height: 800 },
+	]) {
+		/** An email open on a phone, and what the app asked the server to do. */
+		const openEmail = async () => {
+			const context = await browser.newContext({
+				...devices["Pixel 7"],
+				viewport: size,
+			});
+			const page = await context.newPage();
+			const asked: string[] = [];
+			page.on("request", (request) => {
+				const { pathname } = new URL(request.url());
+				if (request.method() === "POST" && pathname.includes("/messages/"))
+					asked.push(`${pathname} ${request.postDataJSON().messageIds}`);
+			});
+			await page.goto(
+				`${origin}${prefix}/iframe.html?id=mail-email-bar--swipes&viewMode=story&globals=viewport:mobile`,
+			);
+			await page
+				.frameLocator("iframe")
+				.getByText("Bring what you have")
+				.waitFor();
+			return { page, asked };
+		};
+
+		/** A quick swipe to the next email, and a tap on the bar right after it. */
+		const swipeThenTap = async (page: Page, action: string) => {
+			const spot = await centre(page, "button", action);
+			const mail = await page.locator("iframe").boundingBox();
+			assert.ok(mail);
+			const finger = await page.context().newCDPSession(page);
+			const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = 0) =>
+				finger.send("Input.dispatchTouchEvent", {
+					type,
+					touchPoints:
+						type === "touchEnd" ? [] : [{ x, y: mail.y + mail.height / 2 }],
+				});
+			await touch("touchStart", size.width - 60);
+			for (let move = 1; move <= 5; move++) {
+				await touch("touchMove", size.width - 60 - move * 40);
+				await page.waitForTimeout(12);
+			}
+			await touch("touchEnd");
+			await page.touchscreen.tap(spot.x, spot.y);
+		};
+
+		it(`acts on the next email with the first tap after a swipe, at ${size.width}px`, async () => {
+			const outcomes: Record<string, (page: Page) => Promise<void>> = {
+				Trash: (page) => page.getByText("Moved to Trash").waitFor(),
+				Archive: (page) => page.getByText("Moved to Archive").waitFor(),
+				Move: async (page) => {
+					const drawer = page.getByRole("dialog", { name: /^Move to folder/ });
+					await drawer.getByRole("button", { name: "Archive" }).tap();
+					await page.getByText("Moved to Archive").waitFor();
+				},
+				Reply: async (page) => {
+					const subject = page.getByPlaceholder("Subject");
+					await subject.waitFor();
+					await page.waitForFunction(
+						() =>
+							document.querySelector<HTMLInputElement>(
+								'input[placeholder="Subject"]',
+							)?.value === "Re: Your booklets are ready",
+					);
+				},
+			};
+			for (const [action, outcome] of Object.entries(outcomes)) {
+				const { page, asked } = await openEmail();
+				await swipeThenTap(page, action);
+				await outcome(page);
+				const expected = {
+					Trash: ["/api/messages/delete msg-booklet"],
+					Archive: ["/api/messages/move msg-booklet"],
+					Move: ["/api/messages/move msg-booklet"],
+					Reply: [],
+				}[action];
+				assert.deepEqual(asked, expected, action);
+				await page.context().close();
+			}
+		});
+
+		it(`pulls the email's drawer up, and Back closes only that, at ${size.width}px`, async () => {
+			const { page, asked } = await openEmail();
+			const drawer = page.getByRole("dialog", {
+				name: "Email from Seed library",
+			});
+			for (const button of ["Trash", "Archive", "Move", "More", "Reply"]) {
+				await drag(page, await centre(page, "button", button), -120, {
+					moves: 2,
+				});
+				await drawer.waitFor();
+				await page.waitForTimeout(400);
+				await back(page);
+				await drawer.waitFor({ state: "detached" });
+			}
+			await page.getByRole("heading", { name: "Seed swap" }).waitFor();
+			assert.deepEqual(asked, []);
+			await page.context().close();
+		});
+	}
 });

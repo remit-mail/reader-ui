@@ -41,7 +41,7 @@ export function UndoLine({
 			onPointerCancel={() => setHeld(false)}
 			onFocus={() => setHeld(true)}
 			onBlur={() => setHeld(false)}
-			className="relative flex min-h-12 items-center gap-2 rounded-lg bg-foreground pr-1 pl-4 text-sm text-background shadow-float transition-[translate,opacity] duration-200 motion-reduce:transition-none starting:translate-y-2 starting:opacity-0"
+			className="flex min-h-12 items-center gap-2 rounded-lg bg-foreground pr-1 pl-4 text-sm text-background shadow-float transition-[translate,opacity] duration-200 motion-reduce:transition-none starting:translate-y-2 starting:opacity-0"
 		>
 			<span className="min-w-0 flex-1 truncate">{title}</span>
 			{onUndo && (

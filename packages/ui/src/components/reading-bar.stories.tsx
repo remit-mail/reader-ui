@@ -142,6 +142,14 @@ export const SaysWhichEmailWithUndo: Story = {
 export const Narrow: Story = {
 	globals: { viewport: { value: "mobileNarrow" } },
 	args: SaysWhichEmailWithUndo.args,
+	play: async ({ canvasElement }) => {
+		for (const name of ["Undo", "Reply"]) {
+			const button = within(canvasElement).getByRole("button", { name });
+			await expect(button.getBoundingClientRect().right).toBeLessThan(
+				innerWidth,
+			);
+		}
+	},
 };
 
 /** Trash erases, after a question, so its button says Delete. */

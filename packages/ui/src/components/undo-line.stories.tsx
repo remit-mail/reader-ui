@@ -53,7 +53,13 @@ export const Dark: Story = { parameters: { theme: "dark" } };
 
 /** A long folder name is cut off, and Undo keeps its place. */
 export const LongFolderName: Story = {
-	args: { title: "Moved to Receipts and warranties for the kitchen" },
+	args: {
+		title: "Moved to Receipts and warranties for the kitchen and the shed",
+	},
+	play: async ({ canvasElement }) => {
+		const undo = within(canvasElement).getByRole("button", { name: "Undo" });
+		await expect(undo.getBoundingClientRect().right).toBeLessThan(innerWidth);
+	},
 };
 
 export const Undoing: Story = {
