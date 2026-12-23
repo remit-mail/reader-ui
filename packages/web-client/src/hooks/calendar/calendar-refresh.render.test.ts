@@ -41,8 +41,14 @@ const weeks = () =>
 		.filter(({ url }) => url.includes("from=2026-06-08")).length;
 const drawn = () => data?.events.map((event) => event.title);
 const pass = (ms: number) => act(async () => mock.timers.tick(ms));
-const settled = (what: string) =>
-	harness.waitFor(() => harness.queryClient.isFetching() === 0, what);
+/** Every answer is in and drawn, the one to the last request for a read included. */
+const settled = async (what: string, asked: number) => {
+	await harness.waitFor(
+		() => asks() === asked && harness.queryClient.isFetching() === 0,
+		what,
+	);
+	await harness.wait(10);
+};
 
 const open = async () => {
 	harness.renderApp(createElement(Screen));
@@ -105,12 +111,11 @@ afterEach(() => {
 describe("a calendar somebody looks at", () => {
 	it("shows a change once the calendar was read, and then stops looking for it", async () => {
 		await open();
-		await settled("the calendar to open");
-		assert.equal(asks(), 1);
+		await settled("the calendar to open", 1);
 		assert.deepEqual(drawn(), ["Training"]);
 
 		await pass(CALENDAR_READ_POLL_INTERVAL);
-		await settled("a look before it was read");
+		await settled("a look before it was read", 1);
 		assert.equal(weeks(), 1, "nothing changed yet");
 
 		title = "Training, moved";
@@ -120,6 +125,7 @@ describe("a calendar somebody looks at", () => {
 			() => drawn()?.[0] === "Training, moved",
 			"the change to show",
 		);
+		await settled("the read to end", 1);
 
 		const looked = listings();
 		await pass(CALENDAR_READ_POLL_INTERVAL);
@@ -129,10 +135,9 @@ describe("a calendar somebody looks at", () => {
 	it("asks again while it is visible, and leaves its events when nothing changed", async () => {
 		club = { ...club, subscriptionCheckedAt: 100 };
 		await open();
-		await settled("the calendar to open");
+		await settled("the calendar to open", 1);
 		await pass(CALENDAR_REFRESH_INTERVAL);
-		await settled("the second request");
-		assert.equal(asks(), 2);
+		await settled("the second request", 2);
 		assert.equal(weeks(), 1);
 	});
 
@@ -143,8 +148,12 @@ describe("a calendar somebody looks at", () => {
 				letGo = resolve;
 			});
 		await open();
-		await harness.waitFor(() => asks() === 1, "the calendar to be read");
-		await harness.flush();
+		await harness.waitFor(
+			() =>
+				harness.queryClient.getQueryData(["refresh-calendars"]) !== undefined,
+			"the answer to the request for a read",
+		);
+		await harness.wait(10);
 		const answerLate = letGo;
 		answerEvents = () => {};
 		title = "Training, moved";
@@ -164,13 +173,12 @@ describe("a calendar that needs no reading", () => {
 	it("asks for nothing while it is hidden, and at once when it is looked at", async () => {
 		focusManager.setFocused(false);
 		await open();
-		await settled("the calendar to open");
+		await settled("the calendar to open", 0);
 		await pass(CALENDAR_REFRESH_INTERVAL);
 		assert.equal(asks(), 0, "opened out of sight");
 
 		await act(async () => focusManager.setFocused(true));
-		await settled("the first look");
-		assert.equal(asks(), 1);
+		await settled("the first look", 1);
 
 		await act(async () => focusManager.setFocused(false));
 		const looked = listings();
@@ -186,7 +194,7 @@ describe("a calendar that needs no reading", () => {
 		it(`asks for nothing for somebody ${who}`, async () => {
 			club = { syncSequence: 1, ...calendar };
 			await open();
-			await settled("the calendar to open");
+			await settled("the calendar to open", 0);
 			await pass(CALENDAR_REFRESH_INTERVAL);
 			assert.equal(asks(), 0);
 		});
