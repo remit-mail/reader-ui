@@ -19,6 +19,7 @@ const report = (
 		outcome: undefined,
 		failureReason: undefined,
 		progressDone: 0,
+		ruleSaved: false,
 		...over,
 	});
 

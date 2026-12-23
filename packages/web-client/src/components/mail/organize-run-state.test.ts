@@ -162,17 +162,17 @@ describe("savedRuleRun", () => {
 		const complete = run("backApplyComplete", 5, 5);
 		const stopped = run("runStopped", 2, 1, 1);
 		const failed = run("backApplyFailed", 5, 3, 2);
-		const counted = (job: ReturnType<typeof run>) => {
-			const { remaining: _, ...both } = savedRuleRun<
-				ReturnType<typeof run> & { remaining?: number }
-			>(job, stopped);
-			return both;
-		};
-		assert.deepEqual(counted(complete), run("runStopped", 7, 6, 1));
+		assert.deepEqual(savedRuleRun(complete, stopped), {
+			...run("runStopped", 7, 6, 1),
+			remaining: undefined,
+		});
 		assert.equal(savedRuleRun(failed, run("backApplyComplete", 2, 2)), failed);
-		assert.deepEqual(counted(failed), run("runStopped", 7, 4, 3));
+		assert.deepEqual(savedRuleRun(failed, stopped), {
+			...run("runStopped", 7, 4, 3),
+			remaining: undefined,
+		});
 		// This job failed without saying how much it left.
-		assert.equal(counted(run("backApplyFailed")).failed, 0);
+		assert.equal(savedRuleRun(run("backApplyFailed"), stopped).failed, 0);
 	});
 
 	it("keeps what is left past the job, whatever became of the direct run", () => {

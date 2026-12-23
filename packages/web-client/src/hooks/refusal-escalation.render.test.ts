@@ -243,15 +243,20 @@ describe("trying again after a failure", () => {
 		await settle();
 		harness?.click(harness.byText("button", "Try again"));
 		await settle();
-		assert.deepEqual(http?.to("/messages/delete")[1]?.body, {
+		assert.equal(http?.to("/messages/delete").length, 1);
+		assert.deepEqual(http?.to("/messages/move")[0]?.body, {
 			messageIds: ["msg-1"],
-			permanent: false,
+			destinationMailboxId: TRASH,
 			expectedMailboxId: INBOX,
 		});
 	});
 
 	it("offers every folder of a failed delete again", async () => {
-		await mount(responder("/messages/delete", broken));
+		await mount((path) =>
+			path.includes("/messages/")
+				? broken()
+				: responder("/messages/delete", broken)(path),
+		);
 		await act(async () => {
 			deleteFrom?.([INBOX, ARCHIVE]);
 		});
@@ -260,8 +265,7 @@ describe("trying again after a failure", () => {
 		await settle();
 		assert.deepEqual(
 			http
-				?.to("/messages/delete")
-				.slice(1)
+				?.to("/messages/move")
 				.map(({ body }) => (body as { messageIds: string[] }).messageIds),
 			[[`in-${INBOX}`], [`in-${ARCHIVE}`]],
 		);
@@ -276,7 +280,7 @@ describe("trying again after a failure", () => {
 		] as const) {
 			let up = false;
 			await mount((called) =>
-				up && called.endsWith(path)
+				up && called.endsWith("/messages/move")
 					? { successCount: 100, failureCount: 0 }
 					: responder(path, broken)(called),
 			);
@@ -289,12 +293,13 @@ describe("trying again after a failure", () => {
 				new RegExp(`Couldn't ${title} 230 messages`),
 			);
 			up = true;
+			http?.calls.splice(0);
 			harness?.click(harness.byText("button", "Try again"));
 			await settle();
 			assert.deepEqual(
+				// Trash is known here, so the delete is sent again as a move.
 				http
-					?.to(path)
-					.slice(1)
+					?.to("/messages/move")
 					.flatMap(({ body }) => (body as { messageIds: string[] }).messageIds),
 				many,
 			);
@@ -309,16 +314,12 @@ describe("trying again after a failure", () => {
 			[true, /^(?!.*Couldn't)/s],
 			[false, /Couldn't delete this message yet/],
 		] as const) {
-			let tries = 0;
 			await mount((path) => {
 				if (path.endsWith("/messages/move"))
 					return inTrash
 						? { successCount: 1, failureCount: 0 }
 						: { successCount: 0, failureCount: 1 };
-				if (!path.endsWith("/messages/delete"))
-					return responder("", broken)("/config");
-				tries += 1;
-				return tries === 1 ? broken() : { successCount: 0, failureCount: 1 };
+				return responder("/messages/delete", broken)(path);
 			});
 			harness?.queryClient.setQueryData(
 				configOperationsGetConfigQueryKey(),
@@ -331,6 +332,8 @@ describe("trying again after a failure", () => {
 			assert.equal(http?.to("/messages/move").length, 0);
 			harness?.click(harness.byText("button", "Try again"));
 			await settle();
+			// Sent again as a move: a delete refuses mail that is in Trash already.
+			assert.equal(http?.to("/messages/delete").length, 1);
 			assert.deepEqual(http?.to("/messages/move")[0]?.body, {
 				messageIds: ["msg-1"],
 				destinationMailboxId: TRASH,

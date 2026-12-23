@@ -194,6 +194,14 @@ describe("FiltersList", () => {
 		assert.match(html, /Nothing in the inbox matched/);
 	});
 
+	it("says what is left when the first pass matched nothing", () => {
+		const html = render([filter({})], new Map(), {
+			runFilterId: "f-1",
+			runStatus: { kind: "done", matched: 0, applied: 0, remaining: 320 },
+		});
+		assert.match(html, /Nothing has matched yet\. Up to 320 more may match/);
+	});
+
 	it("puts no stale status on the row when the run failed", () => {
 		const html = render([filter({})], new Map(), {
 			runFilterId: "f-1",

@@ -119,9 +119,6 @@ const mount = (
 			).length;
 			return { successCount: messageIds.length - failureCount, failureCount };
 		}
-		// A move to Trash counts mail that is there already as moved.
-		if (call.path.endsWith("/messages/move"))
-			return { successCount: 1, failureCount: 0 };
 		return { items: [] };
 	});
 	const mounted = createDomHarness();
@@ -344,10 +341,10 @@ describe("deleting through the selection wizard", () => {
 			moved("moved-in", INBOX),
 		]);
 		await mounted.waitFor(
-			() => mounted.text().includes("Couldn't delete 1 of 3 messages"),
+			() => mounted.text().includes("Couldn't delete 2 of 3 messages"),
 			"the refusal",
 		);
-		assert.match(mounted.text(), /2 of 3 deleted\. Remit left the rest/);
+		assert.match(mounted.text(), /1 of 3 deleted\. Remit left the rest/);
 		assert.doesNotMatch(mounted.text(), /Every message the match reached/);
 	});
 

@@ -113,16 +113,18 @@ export interface BulkActionTarget {
 	 * the row alone if it is not in `mailboxId` any more.
 	 */
 	permanent?: boolean;
+	/** An earlier delete of this row failed, but may have moved it after all. */
+	isRetry?: true;
 }
 
 /**
- * A row of a failed delete, to be sent again. The delete may have moved it after
- * all, so this names the folder it was in, and erases only what the user agreed to
- * erase.
+ * A row of a failed delete, to be sent again. It names the folder the row was in,
+ * and erases only what the user agreed to erase.
  */
 export const asRetry = (target: BulkActionTarget): BulkActionTarget => ({
 	...target,
 	permanent: target.permanent ?? false,
+	isRetry: true,
 });
 
 /**

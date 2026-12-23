@@ -15,7 +15,7 @@ export interface BulkRunReading {
 	/** Ids covered so far, read off the progress bar while the run is going. */
 	progressDone: number;
 	/** The run follows a rule that saved, so one that reached nothing is no failed commit. */
-	ruleSaved?: boolean;
+	ruleSaved: boolean;
 }
 
 export interface BulkRunReport {
@@ -51,7 +51,7 @@ export const bulkRunReport = ({
 	outcome,
 	failureReason,
 	progressDone,
-	ruleSaved = false,
+	ruleSaved,
 }: BulkRunReading): BulkRunReport => {
 	// Nothing was sent, and nothing about sending it again resolves what was
 	// missing — so the screen carries why rather than the generic ending (#522).

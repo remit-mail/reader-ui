@@ -83,6 +83,12 @@ export function AccountFilters({
 		openFilterId,
 	);
 
+	const edit = useCallback((filterId: string) => {
+		// Where the run stopped says nothing about the rule once it has changed.
+		setRunFilterId((held) => (held === filterId ? undefined : held));
+		setEditingFilterId(filterId);
+	}, []);
+
 	const { folders: mailboxes, labels: labelItems } =
 		useAccountFolders(accountId);
 
@@ -192,7 +198,7 @@ export function AccountFilters({
 						filters={filters}
 						mailboxName={mailboxName}
 						labelById={labelById}
-						onEdit={setEditingFilterId}
+						onEdit={edit}
 						onDelete={deleteFilter}
 						deletingFilterId={deletingFilterId}
 						onToggle={toggle.toggleFilter}
