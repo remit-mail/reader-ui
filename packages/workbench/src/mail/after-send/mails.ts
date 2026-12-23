@@ -119,7 +119,7 @@ export const recipientsOf = (mail: Mail): string => {
 		...(mail.ccAddresses ?? []),
 		...(mail.bccAddresses ?? []),
 	];
-	return others.length > 0 ? `${first} +${others.length}` : first;
+	return others.length > 0 ? `${first}\u00a0+${others.length}` : first;
 };
 
 /** Three addresses at most, each of them once. */

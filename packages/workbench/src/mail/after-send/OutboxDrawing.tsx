@@ -163,6 +163,22 @@ function ListHeader({
 	);
 }
 
+function Addresses({
+	label,
+	addresses = [],
+}: {
+	label: string;
+	addresses?: string[];
+}) {
+	if (addresses.length === 0) return null;
+	return (
+		<>
+			<dt>{label}</dt>
+			<dd>{addresses.join(", ")}</dd>
+		</>
+	);
+}
+
 function OpenedMail({
 	mail,
 	onBack,
@@ -196,14 +212,9 @@ function OpenedMail({
 					<dd>
 						{mail.fromName} &lt;{mail.fromAddress}&gt;
 					</dd>
-					<dt>To:</dt>
-					<dd>{mail.toAddresses?.join(", ")}</dd>
-					{mail.ccAddresses && mail.ccAddresses.length > 0 && (
-						<>
-							<dt>Cc:</dt>
-							<dd>{mail.ccAddresses.join(", ")}</dd>
-						</>
-					)}
+					<Addresses label="To:" addresses={mail.toAddresses} />
+					<Addresses label="Cc:" addresses={mail.ccAddresses} />
+					<Addresses label="Bcc:" addresses={mail.bccAddresses} />
 					<dt>Date:</dt>
 					<dd>
 						{new Date(mail.updatedAt).toLocaleString(undefined, {
