@@ -13,9 +13,8 @@ export interface SenderGroupSwitchProps<T extends string> {
 }
 
 /**
- * VIP / Muted / Blocked selector for Senders & Rules. A vertical rail on
- * desktop; a horizontal tab strip below it so the dense table can own the
- * full width on phone and tablet.
+ * VIP / Muted / Blocked selector for Senders & Rules. It wraps where
+ * the row runs out of room.
  */
 export function SenderGroupSwitch<T extends string>({
 	options,
@@ -23,13 +22,7 @@ export function SenderGroupSwitch<T extends string>({
 	onSelect,
 }: SenderGroupSwitchProps<T>) {
 	return (
-		<div
-			role="tablist"
-			className={cn(
-				"flex shrink-0 gap-1 overflow-x-auto border-b border-border p-2",
-				"desktop:w-44 desktop:flex-col desktop:gap-0 desktop:overflow-visible desktop:border-r desktop:border-b-0 desktop:py-2 desktop:pr-2 desktop:pl-3",
-			)}
-		>
+		<div role="tablist" className="flex flex-wrap gap-1">
 			{options.map((option) => {
 				const selected = option.id === active;
 				return (
@@ -40,19 +33,14 @@ export function SenderGroupSwitch<T extends string>({
 						aria-selected={selected}
 						onClick={() => onSelect(option.id)}
 						className={cn(
-							"flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-left text-dense transition-colors desktop:min-h-0 desktop:px-2 desktop:py-1",
+							"flex min-h-11 shrink-0 items-center gap-2 rounded-md px-3 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 desktop:min-h-8",
 							selected
-								? "tint [--c:var(--fabric-accent)] font-medium"
-								: "text-muted-foreground hover:bg-muted hover:text-foreground",
+								? "bg-card shadow-xs"
+								: "text-muted-foreground hover:bg-card/70 hover:text-foreground",
 						)}
 					>
 						<span className="flex-1 truncate">{option.label}</span>
-						<span
-							className={cn(
-								"text-xs tabular-nums",
-								selected ? "text-link" : "text-faint",
-							)}
-						>
+						<span className="text-xs text-faint tabular-nums">
 							{option.count ?? "—"}
 						</span>
 					</button>

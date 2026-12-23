@@ -23,7 +23,7 @@ function thread(
 		createdAt: 1_000_000,
 		updatedAt: 1_000_000,
 		fromName: "Anna de Vries",
-		fromEmail: "anna@studio-noord.nl",
+		fromEmail: "anna@studio.example",
 		subject: "Re: invoice",
 		snippet: "Final files attached.",
 		...overrides,

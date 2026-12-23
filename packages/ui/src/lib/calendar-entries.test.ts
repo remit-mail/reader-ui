@@ -119,6 +119,7 @@ describe("calendarEntries", () => {
 				range: slotRange("2026-06-10", 9 * 60, 10 * 60),
 				title: "",
 				unsaved: false,
+				inForm: false,
 			},
 		});
 		assert.equal(entry.title, "New event");

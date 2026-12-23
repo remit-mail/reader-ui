@@ -49,6 +49,23 @@ export function Sheet({
   const ownFingerOnly = (event: BaseUIEvent<TouchEvent>) => {
     if (!Array.from(event.changedTouches).some((touch) => touch.identifier === finger.current)) event.preventBaseUIHandler()
   }
+  // The first move of a swipe up opens the sheet, and Base UI puts it under the finger only at
+  // the next one. A finger that rests in between would see it slide all the way up and drop
+  // back, so while the finger is down the sheet waits for it below the edge. The lift is heard
+  // on what the finger touched: React hears none once that has left the page.
+  const [held, setHeld] = useState(false)
+  const hold = ({ target, touches }: TouchEvent) => {
+    const { identifier } = touches[0]
+    finger.current = identifier
+    setHeld(true)
+    const lifted = new AbortController()
+    const lift = (event: Event) => {
+      if (!Array.from((event as globalThis.TouchEvent).changedTouches).some((touch) => touch.identifier === identifier)) return
+      lifted.abort()
+      setHeld(false)
+    }
+    for (const type of ["touchend", "touchcancel"]) target.addEventListener(type, lift, { signal: lifted.signal })
+  }
 
   return (
     <Drawer.Root
@@ -75,7 +92,7 @@ export function Sheet({
             onPointerDown={(event) => event.preventBaseUIHandler()}
             onTouchStart={(event) => {
               if (event.touches.length > 1) event.preventBaseUIHandler()
-              else finger.current = event.touches[0].identifier
+              else hold(event)
             }}
             onTouchMove={(event) => {
               ownFingerOnly(event)
@@ -93,7 +110,10 @@ export function Sheet({
           {/* It also covers the page under a dialog, and catches a second tap while the sheet slides out. */}
           <Drawer.Backdrop
             forceRender
-            className="pointer-events-auto! absolute inset-0 bg-scrim opacity-[calc(1-var(--drawer-swipe-progress))] transition-opacity duration-300 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none"
+            className={cn(
+              "pointer-events-auto! absolute inset-0 bg-scrim opacity-[calc(1-var(--drawer-swipe-progress))] transition-opacity duration-300 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",
+              held && "not-data-swiping:opacity-0 not-data-swiping:transition-none"
+            )}
           />
           <Drawer.VirtualKeyboardProvider>
             <Drawer.Viewport className="absolute inset-0 flex items-end pb-[var(--drawer-keyboard-inset,0px)]">
@@ -109,7 +129,8 @@ export function Sheet({
                   "pointer-events-auto flex w-full flex-col rounded-t-xl bg-card pb-[env(safe-area-inset-bottom,0px)] shadow-float outline-none",
                   pull ? "max-h-[65%]" : "max-h-[calc(100%-1rem)]",
                   "[transform:translateY(var(--drawer-swipe-movement-y))] transition-[translate,transform] duration-300 ease-[ease] motion-reduce:transition-none",
-                  "data-starting-style:[translate:0_100%] data-ending-style:[translate:0_100%] data-ending-style:duration-[calc(var(--drawer-swipe-strength)*300ms)]"
+                  "data-starting-style:[translate:0_100%] data-ending-style:[translate:0_100%] data-ending-style:duration-[calc(var(--drawer-swipe-strength)*300ms)]",
+                  held && "not-data-swiping:[translate:0_100%] not-data-swiping:transition-none"
                 )}
               >
                 <div className="relative flex shrink-0 touch-none items-center gap-1 pt-4 pr-2 pb-1 pl-5 select-none">

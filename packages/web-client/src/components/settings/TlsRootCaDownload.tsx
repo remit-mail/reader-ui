@@ -12,7 +12,7 @@ export function TlsRootCaDownload() {
 	if (getRuntimeConfig().tlsMode !== "internal") return null;
 
 	return (
-		<div className="border-t border-border pt-4 mt-4">
+		<div>
 			<p className="text-dense font-medium text-foreground mb-1">
 				TLS root certificate
 			</p>

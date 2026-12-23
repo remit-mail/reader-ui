@@ -1,3 +1,4 @@
+import { stepsAround } from "@remit/ui";
 import { Server } from "@remit/ui/icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
@@ -9,6 +10,7 @@ import {
 	writeFailure,
 } from "../../lib/config-import";
 import { CredentialsStep } from "../onboarding/credential-steps";
+import type { Flow } from "../onboarding/FlowStep";
 import { StepWelcome } from "../onboarding/OnboardingWizard";
 import { ConfigExportCard } from "../settings/ConfigExportCard";
 import {
@@ -38,10 +40,32 @@ import {
 const meta: Meta = {
 	title: "Playground/Shipped/Import/Config import",
 	parameters: { layout: "fullscreen" },
+	decorators: [
+		(Story) => (
+			<div className="flex h-dvh flex-col bg-background font-sans text-foreground">
+				<Story />
+			</div>
+		),
+	],
 };
 export default meta;
 
 type Story = StoryObj;
+
+const importFlow = (activeStep: number): Flow => ({
+	title: "Import a config file",
+	steps: stepsAround(IMPORT_STEPS, activeStep, activeStep > 1),
+	activeStep,
+	onStepChange: () => undefined,
+	onExit: () => undefined,
+});
+
+const welcomeFlow: Flow = {
+	title: "Set up Remit",
+	steps: [{ title: "Welcome", description: "What Remit does." }],
+	activeStep: 0,
+	onStepChange: () => undefined,
+};
 
 const rejectionFor = (key: keyof typeof rejectedReports) => {
 	const failure = readFailure(rejectedReports[key]);
@@ -62,17 +86,20 @@ function ConfigImportWalkthrough() {
 
 	const screens = [
 		<StepWelcome
+			flow={welcomeFlow}
 			key="entry"
 			onStart={() => undefined}
 			onImportConfig={() => setIndex(1)}
 		/>,
 		<StepChooseFile
+			flow={importFlow(0)}
 			key="file"
 			file={{ name: CONFIG_FILE_NAME, size: 18_432 }}
 			ready
 			onNext={() => setIndex(2)}
 		/>,
 		<StepDryRunReport
+			flow={importFlow(1)}
 			key="report"
 			sections={dryRunSections}
 			fileName={CONFIG_FILE_NAME}
@@ -80,11 +107,13 @@ function ConfigImportWalkthrough() {
 			onNext={() => setIndex(3)}
 		/>,
 		<StepCredentialsOverview
+			flow={importFlow(2)}
 			key="credentials"
 			accounts={importedAccounts}
 			onNext={() => setIndex(4)}
 		/>,
 		<StepPendingFolders
+			flow={importFlow(3)}
 			key="folders"
 			folders={pendingFolders(dryRunReport)}
 			onNext={() => setIndex(0)}
@@ -102,32 +131,44 @@ export const Walkthrough: Story = {
 /** Onboarding: importing sits beside adding the first account, not under it. */
 export const OnboardingEntry: Story = {
 	render: () => (
-		<StepWelcome onStart={() => undefined} onImportConfig={() => undefined} />
+		<StepWelcome
+			flow={welcomeFlow}
+			onStart={() => undefined}
+			onImportConfig={() => undefined}
+		/>
 	),
 };
 
-/** Same entry at phone width — both CTAs share one footer row. */
+/** Same entry at phone width. */
 export const OnboardingEntryPhone: Story = {
 	globals: { viewport: { value: "mobile" } },
 	render: () => (
-		<StepWelcome onStart={() => undefined} onImportConfig={() => undefined} />
+		<StepWelcome
+			flow={welcomeFlow}
+			onStart={() => undefined}
+			onImportConfig={() => undefined}
+		/>
 	),
 };
 
 /** Drop target at rest. */
 export const ChooseFile: Story = {
-	render: () => <StepChooseFile />,
+	render: () => <StepChooseFile flow={importFlow(0)} />,
 };
 
 /** A file is over the drop target. */
 export const ChooseFileDragging: Story = {
-	render: () => <StepChooseFile state="dragging" />,
+	render: () => <StepChooseFile flow={importFlow(0)} state="dragging" />,
 };
 
 /** A file is chosen and parsed; the check is armed, nothing has been sent. */
 export const ChooseFileChosen: Story = {
 	render: () => (
-		<StepChooseFile file={{ name: CONFIG_FILE_NAME, size: 18_432 }} ready />
+		<StepChooseFile
+			flow={importFlow(0)}
+			file={{ name: CONFIG_FILE_NAME, size: 18_432 }}
+			ready
+		/>
 	),
 };
 
@@ -135,6 +176,7 @@ export const ChooseFileChosen: Story = {
 export const ChooseFileReading: Story = {
 	render: () => (
 		<StepChooseFile
+			flow={importFlow(0)}
 			state="reading"
 			file={{ name: CONFIG_FILE_NAME, size: 18_432 }}
 		/>
@@ -145,6 +187,7 @@ export const ChooseFileReading: Story = {
 export const ChooseFileChecking: Story = {
 	render: () => (
 		<StepChooseFile
+			flow={importFlow(0)}
 			state="checking"
 			file={{ name: CONFIG_FILE_NAME, size: 18_432 }}
 			ready
@@ -156,6 +199,7 @@ export const ChooseFileChecking: Story = {
 export const ChooseFileNotJson: Story = {
 	render: () => (
 		<StepChooseFile
+			flow={importFlow(0)}
 			file={{ name: "vakantiefotos.zip", size: 4_194_304 }}
 			failure={{
 				title: "That file is not JSON",
@@ -175,6 +219,7 @@ export const ChooseFileNotJson: Story = {
 export const DryRunReport: Story = {
 	render: () => (
 		<StepDryRunReport
+			flow={importFlow(1)}
 			sections={dryRunSections}
 			fileName={CONFIG_FILE_NAME}
 			warnings={dryRunReport.warnings.map((warning) => warning.message)}
@@ -186,6 +231,7 @@ export const DryRunReport: Story = {
 export const DryRunReportCleanInstance: Story = {
 	render: () => (
 		<StepDryRunReport
+			flow={importFlow(1)}
 			sections={groupReportSections(cleanRunReport.items)}
 			fileName={CONFIG_FILE_NAME}
 		/>
@@ -196,6 +242,7 @@ export const DryRunReportCleanInstance: Story = {
 export const DryRunReportApplying: Story = {
 	render: () => (
 		<StepDryRunReport
+			flow={importFlow(1)}
 			sections={dryRunSections}
 			fileName={CONFIG_FILE_NAME}
 			applying
@@ -212,6 +259,7 @@ export const DryRunReportApplying: Story = {
 export const DryRunReportUnknownSection: Story = {
 	render: () => (
 		<StepDryRunReport
+			flow={importFlow(1)}
 			sections={groupReportSections([
 				...dryRunReport.items,
 				{
@@ -229,7 +277,11 @@ export const DryRunReportUnknownSection: Story = {
 export const DryRunReportPhone: Story = {
 	globals: { viewport: { value: "mobile" } },
 	render: () => (
-		<StepDryRunReport sections={dryRunSections} fileName={CONFIG_FILE_NAME} />
+		<StepDryRunReport
+			flow={importFlow(1)}
+			sections={dryRunSections}
+			fileName={CONFIG_FILE_NAME}
+		/>
 	),
 };
 
@@ -243,6 +295,7 @@ export const DryRunReportLongShortViewport: Story = {
 	globals: { viewport: { value: "laptopShort" } },
 	render: () => (
 		<StepDryRunReport
+			flow={importFlow(1)}
 			sections={groupReportSections(
 				Array.from({ length: 6 }, () => dryRunReport.items).flat(),
 			)}
@@ -255,6 +308,7 @@ export const DryRunReportLongShortViewport: Story = {
 export const AlreadyConfigured: Story = {
 	render: () => (
 		<StepDryRunReport
+			flow={importFlow(1)}
 			sections={dryRunSections}
 			fileName={CONFIG_FILE_NAME}
 			warnings={[
@@ -266,32 +320,50 @@ export const AlreadyConfigured: Story = {
 
 /** Two of three accounts cannot sync until someone signs in. */
 export const CredentialsOverview: Story = {
-	render: () => <StepCredentialsOverview accounts={importedAccounts} />,
+	render: () => (
+		<StepCredentialsOverview flow={importFlow(2)} accounts={importedAccounts} />
+	),
 };
 
 /** Straight after the import: no account has credentials yet. */
 export const CredentialsOverviewAllPending: Story = {
-	render: () => <StepCredentialsOverview accounts={accountsAllPending} />,
+	render: () => (
+		<StepCredentialsOverview
+			flow={importFlow(2)}
+			accounts={accountsAllPending}
+		/>
+	),
 };
 
 /** A password was entered and the server refused it — the row says why. */
 export const CredentialsOverviewSignInFailed: Story = {
-	render: () => <StepCredentialsOverview accounts={accountsOneFailed} />,
+	render: () => (
+		<StepCredentialsOverview
+			flow={importFlow(2)}
+			accounts={accountsOneFailed}
+		/>
+	),
 };
 
 /** A Microsoft reconnect is in flight; its row is busy, the rest are live. */
 export const CredentialsOverviewRedirecting: Story = {
 	render: () => (
 		<StepCredentialsOverview
+			flow={importFlow(2)}
 			accounts={importedAccounts}
-			busyAccountId="acct-amstelveen"
+			busyAccountId="acct-work"
 		/>
 	),
 };
 
 /** Every account connected — the step is finally satisfiable. */
 export const CredentialsOverviewComplete: Story = {
-	render: () => <StepCredentialsOverview accounts={accountsAllConnected} />,
+	render: () => (
+		<StepCredentialsOverview
+			flow={importFlow(2)}
+			accounts={accountsAllConnected}
+		/>
+	),
 };
 
 /** The same account rows as they read in Settings, outside the wizard. */
@@ -306,12 +378,10 @@ export const AccountsNeedingCredentialsInSettings: Story = {
 };
 
 const passwordStepProps = {
-	steps: IMPORT_STEPS,
-	activeStep: 2,
-	title: "Sign in to post@vanhenten-advies.nl",
-	subtitle: "Account 2 of 3 · mail.antagonist.nl:993",
-	email: "post@vanhenten-advies.nl",
-	username: "post@vanhenten-advies.nl",
+	title: "Sign in to shop@example.net",
+	subtitle: "Account 2 of 3 · mail.example.net:993",
+	email: "shop@example.net",
+	username: "shop@example.net",
 	password: "",
 	continueLabel: "Test and continue",
 	notice: (
@@ -328,15 +398,16 @@ const passwordStepProps = {
 
 /** Password entry for one imported IMAP account. */
 export const AccountPassword: Story = {
-	render: () => <CredentialsStep {...passwordStepProps} />,
+	render: () => <CredentialsStep flow={importFlow(2)} {...passwordStepProps} />,
 };
 
 /** Retry after a refused password: the server's own words, then the fix. */
 export const AccountPasswordRejected: Story = {
 	render: () => (
 		<CredentialsStep
+			flow={importFlow(2)}
 			{...passwordStepProps}
-			error="535 5.7.8 Authentication credentials invalid. Antagonist wants the mailbox password, not your control-panel login."
+			error="535 5.7.8 Authentication credentials invalid. this server wants the mailbox password, not your control-panel login."
 		/>
 	),
 };
@@ -345,6 +416,7 @@ export const AccountPasswordRejected: Story = {
 export const AccountReconnectMicrosoft: Story = {
 	render: () => (
 		<StepAccountReconnectMicrosoft
+			flow={importFlow(2)}
 			account={importedAccounts[2]}
 			position={3}
 			total={3}
@@ -356,6 +428,7 @@ export const AccountReconnectMicrosoft: Story = {
 export const AccountReconnectMicrosoftBlocked: Story = {
 	render: () => (
 		<StepAccountReconnectMicrosoft
+			flow={importFlow(2)}
 			account={importedAccounts[2]}
 			position={3}
 			total={3}
@@ -366,32 +439,57 @@ export const AccountReconnectMicrosoftBlocked: Story = {
 
 /** Imported settings that name folders discovery has not produced yet. */
 export const PendingFolders: Story = {
-	render: () => <StepPendingFolders folders={pendingFolders(dryRunReport)} />,
+	render: () => (
+		<StepPendingFolders
+			flow={importFlow(3)}
+			folders={pendingFolders(dryRunReport)}
+		/>
+	),
 };
 
 /** Nothing left waiting: every folder the file named already resolved. */
 export const PendingFoldersNone: Story = {
-	render: () => <StepPendingFolders folders={[]} />,
+	render: () => <StepPendingFolders flow={importFlow(3)} folders={[]} />,
 };
 
 /** Not a Reader config file at all. */
 export const RejectedWrongFileKind: Story = {
-	render: () => <StepFileRejected failure={rejectionFor("wrongKind")} />,
+	render: () => (
+		<StepFileRejected
+			flow={importFlow(0)}
+			failure={rejectionFor("wrongKind")}
+		/>
+	),
 };
 
 /** Written by a newer Reader — update before importing. */
 export const RejectedNewerSchema: Story = {
-	render: () => <StepFileRejected failure={rejectionFor("newerSchema")} />,
+	render: () => (
+		<StepFileRejected
+			flow={importFlow(0)}
+			failure={rejectionFor("newerSchema")}
+		/>
+	),
 };
 
 /** Keys this version does not know: refused rather than silently ignored. */
 export const RejectedUnknownKey: Story = {
-	render: () => <StepFileRejected failure={rejectionFor("unknownKey")} />,
+	render: () => (
+		<StepFileRejected
+			flow={importFlow(0)}
+			failure={rejectionFor("unknownKey")}
+		/>
+	),
 };
 
 /** The file carries a password: rejected outright, never quietly stripped. */
 export const RejectedCredentialField: Story = {
-	render: () => <StepFileRejected failure={rejectionFor("credentialField")} />,
+	render: () => (
+		<StepFileRejected
+			flow={importFlow(0)}
+			failure={rejectionFor("credentialField")}
+		/>
+	),
 };
 
 /**
@@ -408,6 +506,7 @@ export const PartiallyLandedImportUnnamed: Story = {
 		};
 		return (
 			<StepPartialImport
+				flow={importFlow(1)}
 				results={sectionResults(report)}
 				message={writeFailure(report)?.message ?? ""}
 				raw="import_write_failed: the store refused the write"
@@ -421,6 +520,7 @@ export const PartiallyLandedImportUnnamed: Story = {
 export const PartiallyLandedImport: Story = {
 	render: () => (
 		<StepPartialImport
+			flow={importFlow(1)}
 			results={sectionResults(partialImportReport)}
 			message={writeFailure(partialImportReport)?.message ?? ""}
 			raw={`import_write_failed: ${writeFailure(partialImportReport)?.message ?? ""}`}
@@ -437,6 +537,7 @@ export const PartiallyLandedImport: Story = {
 export const NothingLandedImport: Story = {
 	render: () => (
 		<StepPartialImport
+			flow={importFlow(1)}
 			results={sectionResults(nothingLandedImportReport)}
 			message={writeFailure(nothingLandedImportReport)?.message ?? ""}
 			raw={`import_write_failed: ${writeFailure(nothingLandedImportReport)?.message ?? ""}`}

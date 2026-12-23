@@ -1,23 +1,10 @@
 import { type ReactNode, useState } from "react";
-import { ChevronLeft, CircleQuestionMark, Menu, X } from "../icons.js";
+import { ChevronLeft, Info, Menu } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { Badge, type BadgeProps } from "./reui/badge.js";
 import { SenderAvatar } from "./sender-avatar.js";
+import { SidePanel } from "./side-panel.js";
 import { Button } from "./ui/button.js";
-
-/* ------------------------------------------------------------------ */
-/* Settings shell: shallow IA (Accounts / Senders & Rules /           */
-/* Appearance / Advanced) with the same density discipline as mail.   */
-/* Content is left-aligned against the nav (whitespace goes right).   */
-/* The optional help rail mirrors the app IA: right rail = context    */
-/* (intelligence in mail, tips & tricks in settings). All pane        */
-/* headers share one 40px height.                                    */
-/*                                                                    */
-/* Below desktop the rigid three columns collapse: the nav rail       */
-/* becomes a drawer reached from a header menu button, the active     */
-/* pane owns the full width, and the tips rail folds into a header    */
-/* disclosure so it never crowds the pane the user came for.          */
-/* ------------------------------------------------------------------ */
 
 export interface SettingsNavItem {
 	id: string;
@@ -27,236 +14,140 @@ export interface SettingsNavItem {
 	href?: string;
 }
 
-export interface SettingsShellProps {
+export interface SettingsLayoutProps {
 	items: SettingsNavItem[];
 	activeId: string;
 	title: string;
 	description?: string;
 	children: ReactNode;
-	/** Contextual tips & tricks rail content; quiet, collapsible. */
+	/** What the page's (i) button opens beside it. */
 	help?: ReactNode;
-	/** Help rail visible on desktop (defaults to true when help is provided). */
-	helpOpen?: boolean;
-	/**
-	 * Flush pages (e.g. the senders table) own the full content area and
-	 * its scrolling; non-flush pages get a padded, left-aligned column.
-	 */
-	flush?: boolean;
-	onSelect?: (id: string) => void;
-	onToggleHelp?: () => void;
-	/** Navigate back to the mail area (the "Back to mail" header button). */
-	onBackToMail?: () => void;
+	onSelect: (id: string) => void;
+	onBackToMail: () => void;
 }
 
-export function SettingsShell({
+/**
+ * Fabric's settings layout: the categories on the left and the open one on the
+ * right, from the left edge. Where one pane fills the screen the categories
+ * open in a sheet.
+ */
+export function SettingsLayout({
 	items,
 	activeId,
 	title,
 	description,
 	children,
 	help,
-	helpOpen = true,
-	flush,
 	onSelect,
-	onToggleHelp,
 	onBackToMail,
-}: SettingsShellProps) {
-	const [navOpen, setNavOpen] = useState(false);
-	const [mobileHelpOpen, setMobileHelpOpen] = useState(false);
-	const showHelp = Boolean(help) && helpOpen;
+}: SettingsLayoutProps) {
+	const [menuOpen, setMenuOpen] = useState(false);
+	const [helpOpen, setHelpOpen] = useState(false);
 
-	const nav = (
-		<>
-			<div className="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-faint">
-				Settings
-			</div>
-			<nav className="flex-1 overflow-y-auto px-2 py-1">
-				{items.map((item) => {
-					const Item = item.href ? "a" : "button";
-					return (
-						<Item
-							key={item.id}
-							href={item.href}
-							type={item.href ? undefined : "button"}
-							onClick={() => {
-								if (!item.href) onSelect?.(item.id);
-								setNavOpen(false);
-							}}
-							className={cn(
-								"flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-dense transition-colors desktop:min-h-0",
-								item.id === activeId
-									? "tint [--c:var(--fabric-accent)] font-medium"
-									: "text-muted-foreground hover:bg-card hover:text-foreground",
-							)}
-						>
-							{item.icon && (
-								<span
-									className={cn(
-										"shrink-0",
-										item.id === activeId ? "text-link" : "text-faint",
-									)}
-								>
-									{item.icon}
-								</span>
-							)}
-							{item.label}
-						</Item>
-					);
-				})}
-			</nav>
-		</>
+	const categories = (
+		<nav aria-label="Settings" className="grid gap-1">
+			{items.map((item) => {
+				const Item = item.href ? "a" : "button";
+				return (
+					<Item
+						key={item.id}
+						href={item.href}
+						type={item.href ? undefined : "button"}
+						aria-current={item.id === activeId ? "page" : undefined}
+						onClick={() => {
+							if (!item.href) onSelect(item.id);
+							setMenuOpen(false);
+						}}
+						className="flex h-11 w-full items-center gap-3 rounded-md px-3 text-left text-sm text-muted-foreground outline-none hover:bg-card/70 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-xs desktop:h-9"
+					>
+						{item.icon}
+						{item.label}
+					</Item>
+				);
+			})}
+		</nav>
 	);
 
 	return (
-		<div className="safe-area-frame flex h-dvh max-h-full w-full overflow-hidden bg-background font-sans text-foreground">
-			{/* Desktop nav rail */}
-			<aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-muted desktop:flex">
-				<div className="flex h-10 shrink-0 items-center border-b border-border px-2">
-					<button
-						type="button"
-						onClick={onBackToMail}
-						className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-dense text-muted-foreground hover:bg-card hover:text-foreground"
-					>
-						<ChevronLeft className="size-4 text-faint" />
-						Back to mail
-					</button>
-				</div>
-				{nav}
+		<div className="wash safe-area-frame flex h-dvh w-full overflow-hidden font-sans text-foreground">
+			<aside className="hidden w-62 shrink-0 flex-col gap-4 overflow-y-auto px-3 py-4 desktop:flex">
+				<Button
+					variant="ghost"
+					className="justify-start"
+					onClick={onBackToMail}
+				>
+					<ChevronLeft />
+					Back to mail
+				</Button>
+				{categories}
 			</aside>
 
-			{/* Below-desktop nav drawer */}
-			{navOpen && (
-				<div className="fixed inset-0 z-50 flex desktop:hidden">
-					<button
-						type="button"
-						aria-label="Close menu"
-						className="absolute inset-0 bg-background/60"
-						onClick={() => setNavOpen(false)}
-					/>
-					<aside className="safe-area-frame relative flex w-72 max-w-[85%] flex-col border-r border-border bg-muted">
-						<div className="flex h-10 shrink-0 items-center justify-between border-b border-border px-2">
-							<button
-								type="button"
-								onClick={() => {
-									onBackToMail?.();
-									setNavOpen(false);
-								}}
-								className="flex items-center gap-2 rounded-md px-2 py-1 text-left text-dense text-muted-foreground hover:bg-card hover:text-foreground"
-							>
-								<ChevronLeft className="size-4 text-faint" />
-								Back to mail
-							</button>
-							<Button
-								variant="ghost"
-								size="icon-sm"
-								onClick={() => setNavOpen(false)}
-								aria-label="Close menu"
-							>
-								<X />
-							</Button>
-						</div>
-						{nav}
-					</aside>
-				</div>
-			)}
-
 			<main className="flex min-w-0 flex-1 flex-col">
-				{/* shared 40px header height: title row, hairline at the shared y */}
-				<header className="flex h-10 shrink-0 items-center gap-3 border-b border-border px-3 desktop:px-5">
-					{/* Below desktop this is the only way out of settings that is on
-					    screen: the rail carrying "Back to mail" is a drawer here, and an
-					    app launched from a home screen has no browser back button. */}
-					{onBackToMail && (
-						<Button
-							variant="ghost"
-							size="icon-sm"
-							className="-ml-1 desktop:hidden"
-							onClick={onBackToMail}
-							aria-label="Back to mail"
-						>
-							<ChevronLeft />
-						</Button>
-					)}
+				<header className="flex h-14 shrink-0 items-center gap-1 px-2 desktop:h-auto desktop:items-start desktop:px-8 desktop:pt-6 desktop:pb-2">
 					<Button
 						variant="ghost"
-						size="icon-sm"
+						size="icon"
 						className="desktop:hidden"
-						onClick={() => setNavOpen(true)}
+						onClick={onBackToMail}
+						aria-label="Back to mail"
+					>
+						<ChevronLeft />
+					</Button>
+					<Button
+						variant="ghost"
+						size="icon"
+						className="desktop:hidden"
+						onClick={() => setMenuOpen(true)}
 						aria-label="Open settings menu"
+						aria-haspopup="dialog"
 					>
 						<Menu />
 					</Button>
-					<h1 className="text-body font-semibold text-foreground">{title}</h1>
-					{description && (
-						<p className="hidden min-w-0 truncate text-xs text-faint desktop:block">
-							{description}
-						</p>
-					)}
-					{help && (
-						<Button
-							variant="ghost"
-							size="icon-sm"
-							className="ml-auto desktop:hidden"
-							onClick={() => setMobileHelpOpen((v) => !v)}
-							aria-label="Tips"
-							aria-expanded={mobileHelpOpen}
-						>
-							<CircleQuestionMark />
-						</Button>
-					)}
-					{help && !showHelp && (
-						<Button
-							variant="ghost"
-							size="icon-sm"
-							className="hidden ml-auto desktop:inline-flex"
-							onClick={onToggleHelp}
-							aria-label="Show tips"
-						>
-							<CircleQuestionMark />
-						</Button>
-					)}
+					<div className="min-w-0 pl-1 desktop:pl-0">
+						<div className="flex items-center gap-1">
+							<h1 className="truncate font-title desktop:text-xl">{title}</h1>
+							{help && (
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									onClick={() => setHelpOpen(true)}
+									aria-label={`About ${title}`}
+									aria-haspopup="dialog"
+								>
+									<Info />
+								</Button>
+							)}
+						</div>
+						{description && (
+							<p className="hidden text-sm text-muted-foreground desktop:block">
+								{description}
+							</p>
+						)}
+					</div>
 				</header>
 
-				{/* Below-desktop tips disclosure */}
-				{help && mobileHelpOpen && (
-					<div className="border-b border-border bg-muted px-3 py-3 text-xs leading-relaxed text-muted-foreground desktop:hidden">
-						{help}
+				<div className="min-h-0 flex-1 overflow-y-auto">
+					<div className="flex max-w-2xl flex-col gap-6 px-4 py-4 pb-10 desktop:box-content desktop:px-8">
+						{children}
 					</div>
-				)}
-
-				{flush ? (
-					<div className="flex min-h-0 flex-1 flex-col">{children}</div>
-				) : (
-					<div className="min-h-0 flex-1 overflow-y-auto">
-						{/* left-aligned content column; whitespace goes right */}
-						<div className="max-w-2xl px-3 py-5 desktop:px-5">
-							<div className="space-y-5">{children}</div>
-						</div>
-					</div>
-				)}
+				</div>
 			</main>
 
-			{showHelp && (
-				<aside className="hidden w-64 shrink-0 flex-col border-l border-border bg-muted desktop:flex">
-					{/* shared 40px header height */}
-					<header className="flex h-10 shrink-0 items-center justify-between border-b border-border px-3">
-						<span className="text-xs font-semibold uppercase tracking-wider text-faint">
-							Tips & tricks
-						</span>
-						<Button
-							variant="ghost"
-							size="icon-sm"
-							onClick={onToggleHelp}
-							aria-label="Collapse tips"
-						>
-							<X />
-						</Button>
-					</header>
-					<div className="flex-1 overflow-y-auto px-3 py-3 text-xs leading-relaxed text-muted-foreground">
-						{help}
-					</div>
-				</aside>
-			)}
+			<SidePanel
+				open={menuOpen}
+				phone="sheet"
+				title="Settings"
+				onClose={() => setMenuOpen(false)}
+			>
+				{categories}
+			</SidePanel>
+			<SidePanel
+				open={helpOpen}
+				title={`About ${title}`}
+				onClose={() => setHelpOpen(false)}
+			>
+				<div className="text-sm text-muted-foreground">{help}</div>
+			</SidePanel>
 		</div>
 	);
 }

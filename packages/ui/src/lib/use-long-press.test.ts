@@ -43,13 +43,13 @@ function mount(props: {
 	return row;
 }
 
-function pointerDown(row: Element, pointerType = "touch") {
+function pointerDown(row: Element, pointerType = "touch", pointerId = 1) {
 	row.dispatchEvent(
 		new PointerEvent("pointerdown", {
 			bubbles: true,
 			buttons: 1,
 			pointerType,
-			pointerId: 1,
+			pointerId,
 			clientX: 10,
 			clientY: 10,
 		}),
@@ -102,12 +102,12 @@ function pointerUpOn(row: Element) {
 	);
 }
 
-function pointerCancel(row: Element) {
+function pointerCancel(row: Element, pointerId = 1) {
 	row.dispatchEvent(
 		new PointerEvent("pointercancel", {
 			bubbles: true,
 			pointerType: "touch",
-			pointerId: 1,
+			pointerId,
 		}),
 	);
 }
@@ -166,6 +166,19 @@ describe("useLongPress", () => {
 		assert.equal(fired, 0);
 	});
 
+	it("does not fire when released while a second finger stays down", async () => {
+		let fired = 0;
+		const row = mount({ onLongPress: () => fired++ });
+
+		pointerDown(row);
+		pointerDown(row, "touch", 2);
+		pointerUpOn(row);
+		await advance(THRESHOLD);
+
+		assert.equal(fired, 0);
+		pointerCancel(row, 2);
+	});
+
 	it("does not fire when cancelled via a pointercancel before the threshold", async () => {
 		let fired = 0;
 		const row = mount({ onLongPress: () => fired++ });
@@ -198,6 +211,36 @@ describe("useLongPress", () => {
 		await advance(THRESHOLD);
 
 		assert.equal(fired, 0);
+	});
+
+	it("starts over while the finger is on its way, and fires once it rests", async () => {
+		let fired = 0;
+		const row = mount({ onLongPress: () => fired++ });
+
+		pointerDown(row);
+		await advance(THRESHOLD - 1);
+		pointerMove(row, 25, 12);
+		await advance(THRESHOLD - 1);
+		assert.equal(fired, 0, "a finger on its way ticked the row");
+		await advance(1);
+		assert.equal(fired, 1);
+
+		pointerMove(row, 40, 12);
+		await advance(THRESHOLD);
+		assert.equal(fired, 1, "one press fired twice");
+	});
+
+	it("fires for a hand that shakes back and forth", async () => {
+		let fired = 0;
+		const row = mount({ onLongPress: () => fired++ });
+
+		pointerDown(row);
+		for (const x of [24, 10, 24, 10]) {
+			await advance(THRESHOLD / 2);
+			pointerMove(row, x, 10);
+		}
+
+		assert.equal(fired, 1);
 	});
 
 	it("does not fire while isDisabled", async () => {

@@ -44,7 +44,7 @@ export function ConfigExportCard({
 }: ConfigExportCardProps) {
 	const downloading = state === "downloading";
 	return (
-		<Card className="max-w-xl">
+		<Card>
 			<CardHeader>
 				<CardTitle>
 					<h3>Configuration file</h3>

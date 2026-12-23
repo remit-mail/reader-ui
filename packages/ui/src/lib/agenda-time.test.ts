@@ -13,6 +13,7 @@ import {
 	formatMinute,
 	formatSpan,
 	freeStretchesFromSpans,
+	nextStart,
 	wallSpanOn,
 } from "./agenda-time.js";
 
@@ -298,5 +299,27 @@ describe("labels and arithmetic", () => {
 			"2026-07-01",
 			"2026-07-02",
 		]);
+	});
+});
+
+describe("nextStart", () => {
+	const now = new Date(`${TODAY}T10:40:00${OFFSET}`);
+
+	it("passes over what is running, declined or on all day", () => {
+		const events = [
+			event("later", TODAY, "16:00", "17:00"),
+			event("running", TODAY, "10:00", "11:30"),
+			event("no", TODAY, "11:00", "12:00", { myRsvp: "declined" }),
+			event("next", TODAY, "14:00", "15:00"),
+			banner("fair", "2026-06-11", "2026-06-12"),
+		];
+		assert.equal(
+			nextStart(events, now),
+			Date.parse(`${TODAY}T14:00:00${OFFSET}`),
+		);
+	});
+
+	it("is never when nothing follows", () => {
+		assert.equal(nextStart([], now), Number.POSITIVE_INFINITY);
 	});
 });

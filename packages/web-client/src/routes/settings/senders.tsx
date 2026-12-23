@@ -25,7 +25,6 @@ import {
 	Kbd,
 	SenderFlagRow,
 	SenderGroupSwitch,
-	SettingsShell,
 	Skeleton,
 } from "@remit/ui";
 import { Search, Star, X } from "@remit/ui/icons";
@@ -33,10 +32,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
+import { SettingsPage } from "../../components/settings/SettingsPage";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { formatDate } from "../../lib/format";
-import { useOpenSettingsSection } from "../../routing/sections";
-import { useSettingsNavItems } from "../settings";
 import { sendersHelp } from "./-shared/help-copy";
 
 const SENDER_GROUPS = ["vip", "muted", "blocked", "neverSpam"] as const;
@@ -369,8 +367,6 @@ export function SearchGroupPane({
 
 function SendersSettings() {
 	const navigate = useNavigate();
-	const navItems = useSettingsNavItems();
-	const openSettingsSection = useOpenSettingsSection();
 	const group = Route.useSearch({ select: (search) => search.group ?? "vip" });
 	const setGroup = (next: SenderGroup) =>
 		void navigate({
@@ -379,7 +375,6 @@ function SendersSettings() {
 			replace: true,
 		});
 	const [query, setQuery] = useState("");
-	const [helpOpen, setHelpOpen] = useState(true);
 
 	const [matched, setMatched] = useState(0);
 	const [groupCounts, setGroupCounts] = useState<
@@ -397,68 +392,55 @@ function SendersSettings() {
 	const total = groupCounts[group];
 
 	return (
-		<SettingsShell
-			items={navItems}
+		<SettingsPage
 			activeId="senders"
 			title="Senders & Rules"
 			description="Per-sender preferences — set with one key from any message, managed here."
-			flush
 			help={sendersHelp}
-			helpOpen={helpOpen}
-			onToggleHelp={() => setHelpOpen((v) => !v)}
-			onSelect={openSettingsSection}
-			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
-			<div className="flex min-h-0 flex-1 flex-col desktop:flex-row">
-				<SenderGroupSwitch<SenderGroup>
-					active={group}
-					onSelect={(g) => {
-						setGroup(g);
-						setQuery("");
-					}}
-					options={SENDER_GROUPS.map((g) => ({
-						id: g,
-						label: groupLabels[g],
-						count: groupCounts[g],
-					}))}
+			<SenderGroupSwitch<SenderGroup>
+				active={group}
+				onSelect={(g) => {
+					setGroup(g);
+					setQuery("");
+				}}
+				options={SENDER_GROUPS.map((g) => ({
+					id: g,
+					label: groupLabels[g],
+					count: groupCounts[g],
+				}))}
+			/>
+
+			<InputGroup>
+				<InputGroupAddon>
+					<Search />
+				</InputGroupAddon>
+				<InputGroupInput
+					placeholder={`Filter ${groupLabels[group].toLowerCase()} by name or address`}
+					value={query}
+					onChange={(e) => setQuery(e.target.value)}
 				/>
+			</InputGroup>
 
-				{/* Dense filterable sender table */}
-				<div className="flex min-w-0 flex-1 flex-col">
-					<div className="border-b border-border px-3 py-2">
-						<InputGroup className="max-w-sm">
-							<InputGroupAddon>
-								<Search />
-							</InputGroupAddon>
-							<InputGroupInput
-								placeholder={`Filter ${groupLabels[group].toLowerCase()} by name or address`}
-								value={query}
-								onChange={(e) => setQuery(e.target.value)}
-							/>
-						</InputGroup>
-					</div>
-
-					<div className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
-						<SearchGroupPane
-							group={group}
-							query={query}
-							onCount={handleSearchCount}
-						/>
-						{group === "vip" && <VipGroupPane query={query} />}
-					</div>
-
-					<footer className="flex items-center justify-between border-t border-border px-3 py-1 text-xs text-faint">
-						<span>
-							{total != null
-								? `${matched} of ${total} flagged senders`
-								: `${matched} flagged senders`}
-						</span>
-						<span>
-							<Kbd>j</Kbd> <Kbd>k</Kbd> navigate · <Kbd>⌫</Kbd> remove flag
-						</span>
-					</footer>
-				</div>
+			<div className="divide-y divide-border overflow-hidden rounded-lg bg-card shadow-soft">
+				<SearchGroupPane
+					group={group}
+					query={query}
+					onCount={handleSearchCount}
+				/>
+				{group === "vip" && <VipGroupPane query={query} />}
 			</div>
-		</SettingsShell>
+
+			<footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+				<span>
+					{total != null
+						? `${matched} of ${total} flagged senders`
+						: `${matched} flagged senders`}
+				</span>
+				<span>
+					<Kbd>j</Kbd> <Kbd>k</Kbd> navigate · <Kbd>⌫</Kbd> remove flag
+				</span>
+			</footer>
+		</SettingsPage>
 	);
 }
