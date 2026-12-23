@@ -1,171 +1,215 @@
 /**
- * Emptying an account's Trash, and the refusal the server answers it with.
+ * Emptying the open Trash folder. Nobody can bring that mail back, so a press
+ * first asks the server how many messages it would erase. The answer carries a
+ * confirmation that stands for exactly those messages, and only they are erased.
+ * Mail that comes in later stays, on Try again too.
  *
- * The press always reaches the server (#847): the client's `/config` is a read
- * that can be stale, so a folder-role refusal is the server's to make, and the
- * 409 is the only authority the surface listens to. On that refusal the strip
- * states it in place and the repair opens the appointment prompt, which replays
- * the empty once a folder is confirmed (#887 D16 item 1).
+ * The server also decides whether the folder is Trash at all: it refuses one
+ * that nobody confirmed, and the strip offers the way out.
  */
 import {
-	configOperationsGetConfigQueryKey,
-	trashOperationsEmptyTrashMutation,
+	configOperationsGetConfigOptions,
+	trashOperationsGetTrashQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import type { ConfigOperationsGetConfigResponse } from "@remit/api-http-client/types.gen.ts";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import {
+	trashOperationsEmptyTrash,
+	trashOperationsGetTrash,
+} from "@remit/api-http-client/sdk.gen.ts";
+import {
+	useMutation,
+	useMutationState,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
+import { useState } from "react";
 import { useRoleAppointmentPrompt } from "../components/mail/RoleAppointmentPromptProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
-import { formatErrorDetail } from "../components/ui/error-banners";
 import {
-	type FolderRoleRefusal,
+	type FolderRoleRefusalReason,
 	isFolderRoleRefusal,
 } from "../components/ui/folder-role-refusal";
+import { codedApiErrorBody } from "../lib/api";
+import { mayHaveHappened } from "../lib/error-classifier";
 import { invalidateSidebar } from "../lib/sidebar";
 import {
 	invalidateThreadListQueries,
 	threadListCacheKeys,
 } from "../lib/thread-list-cache";
-import { useTrashByAccount } from "./useArchiveMailbox";
+import { readTrashByAccount, useTrashByAccount } from "./useArchiveMailbox";
+
+/** Why there is no question to answer. */
+export type EmptyTrashStop =
+	| FolderRoleRefusalReason
+	| "unread"
+	| "empty"
+	| "arriving"
+	| "changed";
+
+/** Trash holds other messages than the ones asked about, and nothing was erased. */
+const isTrashChanged = (error: unknown): boolean =>
+	codedApiErrorBody(error)?.code === "trash_changed";
 
 interface UseEmptyTrashOptions {
-	accountId: string | undefined;
-	/** The open mailbox the strip is mounted over. */
+	accountId: string;
+	/** The open folder. A caller shows another one under another key. */
 	mailboxId: string;
-}
-
-export interface EmptyTrashState {
-	emptyTrash: () => void;
-	isEmptying: boolean;
-	refusal: FolderRoleRefusal | undefined;
-	repair: () => void;
-}
-
-/**
- * What a refusal is about. It is a fact about one account's Trash as it
- * resolved at the time, so it may not survive the mailbox or the
- * account changing under a pane that never remounts — nor a resolution
- * repaired elsewhere, which is the "or the resolution changes" the refusal
- * persists until.
- */
-const scopeOf = (
-	accountId: string | undefined,
-	mailboxId: string,
-	trashMailboxId: string | undefined,
-	source: string | undefined,
-): string =>
-	`${accountId ?? ""}|${mailboxId}|${trashMailboxId ?? ""}|${source ?? ""}`;
-
-interface EmptyTrashRun {
-	scope: string;
-	refusal?: FolderRoleRefusal;
-}
-
-interface EmptyTrashContext {
-	scope: string;
-	/** The folder the empty was issued against, whose listing it invalidates. */
-	listMailboxId: string;
 }
 
 export const useEmptyTrash = ({
 	accountId,
 	mailboxId,
-}: UseEmptyTrashOptions): EmptyTrashState => {
+}: UseEmptyTrashOptions) => {
 	const queryClient = useQueryClient();
 	const { pushError } = useErrorBanners();
 	const { requestAppointment } = useRoleAppointmentPrompt();
 	const { trashByAccount } = useTrashByAccount();
+	const trash = trashByAccount.get(accountId);
+	const [asked, setAsked] = useState(false);
+	const path = { accountId };
 
-	const trash = accountId ? trashByAccount.get(accountId) : undefined;
-	const scope = scopeOf(accountId, mailboxId, trash?.mailboxId, trash?.source);
-
-	const [run, setRun] = useState<EmptyTrashRun>({ scope });
-	if (run.scope !== scope) setRun({ scope });
-	const current = run.scope === scope ? run : undefined;
-
-	/**
-	 * The Trash as `/config` reads *now*, straight from the cache. After a
-	 * repair the appointment names a different folder, and the replay must
-	 * invalidate that folder's listing rather than the one this pane opened —
-	 * a render has not necessarily flushed by the time the replay is called.
-	 */
-	const listMailboxIdNow = useCallback((): string => {
-		const config = queryClient.getQueryData<ConfigOperationsGetConfigResponse>(
-			configOperationsGetConfigQueryKey(),
-		);
-		const account = config?.accounts.find((one) => one.accountId === accountId);
-		const appointed = account?.folderAppointments.find(
-			(one) => one.role === "Trash",
-		)?.mailboxId;
-		return appointed ?? mailboxId;
-	}, [queryClient, accountId, mailboxId]);
-
-	// What the run in flight is about, for the same reason: a press on one
-	// folder must not read as a press on the next one the pane opens.
-	const inFlight = useRef<string>(undefined);
-
-	const { mutateAsync, isPending } = useMutation({
-		...trashOperationsEmptyTrashMutation(),
-		onMutate: (): EmptyTrashContext => {
-			inFlight.current = scope;
-			return { scope, listMailboxId: listMailboxIdNow() };
+	const { data, error, isFetching, refetch } = useQuery({
+		queryKey: trashOperationsGetTrashQueryKey({ path }),
+		queryFn: async ({ signal }) => {
+			// The answer names no folder, so read which one it is about.
+			const [{ data: contents }] = await Promise.all([
+				trashOperationsGetTrash({ path, signal, throwOnError: true }),
+				queryClient.fetchQuery({
+					...configOperationsGetConfigOptions(),
+					staleTime: 0,
+				}),
+			]);
+			// Without one the server erases everything, whatever was asked.
+			if (!contents.confirmation)
+				throw new Error("The server gave no confirmation for Trash");
+			return contents;
 		},
-		onError: (error, _variables, context) => {
-			const refused = isFolderRoleRefusal(error);
-			if (!refused) {
-				pushError({
-					title: "Couldn't empty Trash",
-					detail: formatErrorDetail(error),
-					error,
-				});
-				return;
-			}
-			// A refusal that outlived what it was about states somebody else's
-			// problem over this folder.
-			if (context?.scope !== scope) return;
-			setRun({ scope, refusal: refused });
+		// Read on a press only, so the number is never older than its question.
+		enabled: false,
+		gcTime: 0,
+		networkMode: "always",
+	});
+
+	// An erase can take a minute. It is kept with the app's other writes, so
+	// whoever leaves the folder still finds out how it goes when they are back.
+	const mutationKey = ["empty-trash", accountId, mailboxId];
+	const attempt = useMutationState({
+		filters: { mutationKey },
+		select: ({ state }) => state,
+	}).at(-1);
+	const forgetAttempt = () => {
+		const mutations = queryClient.getMutationCache();
+		for (const one of mutations.findAll({ mutationKey })) mutations.remove(one);
+	};
+
+	const { mutate } = useMutation({
+		mutationKey,
+		mutationFn: (confirmation: string) =>
+			trashOperationsEmptyTrash({
+				path,
+				query: { confirmation },
+				throwOnError: true,
+			}),
+		networkMode: "always",
+		onError: (failure, confirmation) => {
+			if (isTrashChanged(failure) || isFolderRoleRefusal(failure)) return;
+			const unsure = mayHaveHappened(failure);
+			pushError({
+				title: unsure
+					? "Trash may not have been emptied"
+					: "Couldn't empty Trash",
+				detail: unsure
+					? "Some messages may be erased already. Trying again erases only the same messages."
+					: "Nothing was erased.",
+				error: failure,
+				onRetry: () => send(confirmation),
+			});
 		},
-		onSettled: (_data, _error, _variables, context) => {
-			if (inFlight.current === context?.scope) inFlight.current = undefined;
+		onSettled: () => {
 			invalidateThreadListQueries(
 				queryClient,
-				threadListCacheKeys([context?.listMailboxId ?? mailboxId]),
+				threadListCacheKeys([mailboxId]),
 			);
 			void invalidateSidebar(queryClient);
 		},
 	});
 
-	// `onError` above has already stated the failure; the rejection reaching the
-	// caller would only report it a second time.
-	const issue = useCallback((): Promise<void> => {
-		if (!accountId) return Promise.resolve();
-		setRun({ scope });
-		return mutateAsync({ path: { accountId } }).then(
-			() => {},
-			() => {},
-		);
-	}, [accountId, scope, mutateAsync]);
+	const read = () => {
+		setAsked(true);
+		void refetch();
+	};
 
-	const emptyTrash = useCallback(() => {
-		void issue();
-	}, [issue]);
-
-	const repair = useCallback(() => {
-		const refusal = current?.refusal;
-		if (!refusal) return;
-		requestAppointment({
-			accountId: refusal.accountId,
-			role: refusal.role,
-			reason: refusal.reason,
-			action: { kind: "emptyTrash" },
-			onAppointed: issue,
+	/** The one place that erases. */
+	const send = (confirmation: string) =>
+		mutate(confirmation, {
+			// Runs only while the folder is open: there is someone to ask.
+			onError: (failure) => {
+				if (isTrashChanged(failure)) read();
+			},
 		});
-	}, [current, requestAppointment, issue]);
+
+	const ask = () => {
+		forgetAttempt();
+		read();
+	};
+
+	const cancel = () => {
+		forgetAttempt();
+		setAsked(false);
+	};
+
+	const hasChanged = isTrashChanged(attempt?.error);
+
+	const stopReason = (): EmptyTrashStop | undefined => {
+		if (!asked)
+			return (
+				isFolderRoleRefusal(attempt?.error)?.reason ??
+				(hasChanged ? "changed" : undefined)
+			);
+		if (isFetching) return undefined;
+		if (error) return isFolderRoleRefusal(error)?.reason ?? "unread";
+		if (data?.messageCount !== 0) return undefined;
+		return data.arrivingCount > 0 ? "arriving" : "empty";
+	};
+	const stop = stopReason();
+	/** What the question is about, once it is read. */
+	const counted = asked && !isFetching && !error ? data : undefined;
 
 	return {
-		emptyTrash,
-		isEmptying: isPending && inFlight.current === scope,
-		refusal: current?.refusal,
-		repair,
+		/** The open folder is the account's Trash, or was when a press was refused. */
+		isTrash: trash?.mailboxId === mailboxId || stop !== undefined,
+		/** The folder the user chose, where it is gone. */
+		staleFolderLabel: trash?.staleFolderPath,
+		isAsking: asked && stop === undefined,
+		countedMessages: counted?.messageCount,
+		/** The question is asked again, about other messages than the last time. */
+		hasChanged,
+		stop,
+		isEmptying: attempt?.status === "pending",
+		ask,
+		cancel,
+		empty: () => {
+			if (!counted) return;
+			setAsked(false);
+			send(counted.confirmation);
+		},
+		/** The way out of `stop`. */
+		resolve: () => {
+			if (stop !== "none" && stop !== "stale" && stop !== "unconfirmed") {
+				ask();
+				return;
+			}
+			requestAppointment({
+				accountId,
+				role: "Trash",
+				reason: stop,
+				action: { kind: "emptyTrash" },
+				// The question follows, unless another folder was picked.
+				onAppointed: async () => {
+					const appointed = readTrashByAccount(queryClient).get(accountId);
+					if (appointed?.mailboxId === mailboxId) ask();
+					else cancel();
+				},
+			});
+		},
 	};
 };
