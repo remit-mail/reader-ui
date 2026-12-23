@@ -68,6 +68,21 @@ describe("autodiscovery lookups", () => {
 		assert.equal(lookup.mock.callCount(), 0);
 	});
 
+	it("asks nobody about a private network, and leaves the servers to the user", async () => {
+		const lookup = answerWith("");
+		for (const domain of [
+			"office.local",
+			"mail.localhost",
+			"corp.internal",
+			"nas.home.arpa",
+			"192.168.1.5",
+		]) {
+			const result = await discoverSettings(`someone@${domain}`);
+			assert.equal(result?.source, "heuristic", domain);
+		}
+		assert.equal(lookup.mock.callCount(), 0);
+	});
+
 	it("takes the first usable servers that keep the password encrypted", async () => {
 		answerWith(`<?xml version="1.0"?>
 <clientConfig version="1.1">

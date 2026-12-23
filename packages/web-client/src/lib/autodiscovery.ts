@@ -214,12 +214,15 @@ function isDottedHostname(text: string): boolean {
 /**
  * The domain of one email address, or null when the text is anything else, such
  * as a pasted list. The lookups below send it to other sites, so it must never
- * hold a part of an address or the name of a machine on a local network.
+ * hold a part of an address.
  */
 export function getEmailDomain(email: string): string | null {
 	const domain = /^[^\s@,;<>]+@([^@]+)$/.exec(email)?.[1].toLowerCase();
 	return domain && isDottedHostname(domain) ? domain : null;
 }
+
+/** Names reserved for private networks, and IP addresses: no other site knows them. */
+const PRIVATE_DOMAIN = /\.(local|localhost|internal|home\.arpa|\d+)$/;
 
 function parseServer(server: Element): ServerSettings | null {
 	const read = (name: string) =>
@@ -327,6 +330,8 @@ export async function discoverSettings(
 	// 1. Curated table — instant, no network
 	const tableResult = PROVIDER_TABLE[domain];
 	if (tableResult) return tableResult;
+
+	if (PRIVATE_DOMAIN.test(domain)) return heuristicResult(domain);
 
 	// 2+3. Network lookups with timeout
 	const controller = new AbortController();
