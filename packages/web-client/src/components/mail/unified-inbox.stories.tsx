@@ -68,6 +68,25 @@ export const Phone: Story = {
 	},
 };
 
+/** The filter comes up from the bottom, over a list that stays where it was. */
+export const PhoneFilter: Story = {
+	globals: phone,
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				mailWorld({ threads: [...world.threads, ...newsletterBacklog(14)] }),
+			),
+		},
+	},
+	play: async () => {
+		await rowOf("Q3 planning");
+		await userEvent.click(page().getByRole("button", { name: "Filter" }));
+		await expect(
+			await page().findByRole("dialog", { name: "Filter" }),
+		).toBeVisible();
+	},
+};
+
 export const FilteredToUnread: Story = {
 	play: async () => {
 		await rowOf("Dinner on Saturday?");

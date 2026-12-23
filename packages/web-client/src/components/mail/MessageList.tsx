@@ -1236,7 +1236,7 @@ export const MessageList = ({
 			title={listHeaderChrome.title || listTitle}
 			titleMeta={listHeaderChrome.titleMeta}
 			searchField={listHeaderChrome.searchField}
-			idleSlot={listHeaderChrome.makeFilterSlot}
+			idleSlot={listHeaderChrome.idleSlot}
 			count={selectionCount}
 			onCancel={handleSelectionCancel}
 			onDelete={() => startWizard("delete")}

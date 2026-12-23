@@ -1,6 +1,7 @@
 import {
 	DESKTOP_MEDIA_QUERY,
 	DESKTOP_MIN_WIDTH,
+	TABLET_MIN_WIDTH,
 	useMatchMedia,
 } from "@remit/ui";
 
@@ -13,8 +14,6 @@ import {
  *                                sidebar, list and open message.
  */
 export type LayoutTier = "phone" | "tablet" | "desktop";
-
-export const TABLET_MIN_WIDTH = 768;
 
 export interface ViewportProfile {
 	width: number;
