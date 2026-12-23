@@ -46,7 +46,12 @@ export function CheckAgainPanel({
 				Remit sends ten at a time and waits for each answer. Keep this page open
 				until it finishes.
 			</p>
-			<Button ref={stopRef} variant="secondary" onClick={onStop}>
+			<Button
+				ref={stopRef}
+				variant="secondary"
+				className="min-h-11 desktop:min-h-8"
+				onClick={onStop}
+			>
 				Stop
 			</Button>
 		</section>
