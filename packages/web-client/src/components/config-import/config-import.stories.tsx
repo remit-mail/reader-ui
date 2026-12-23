@@ -60,6 +60,16 @@ const importFlow = (activeStep: number): Flow => ({
 	onExit: () => undefined,
 });
 
+/** While the server writes, the earlier step and Exit are closed. */
+const writingFlow: Flow = {
+	...importFlow(1),
+	steps: stepsAround(IMPORT_STEPS, 1, true),
+	onExit: undefined,
+};
+
+const ALREADY_RUNNING =
+	"Another import of this configuration is still running, so this one wrote nothing. Wait a moment, then import the file again. If the other import was cut off, the next try takes over from it.";
+
 const welcomeFlow: Flow = {
 	title: "Set up Remit",
 	steps: [{ title: "Welcome", description: "What Remit does." }],
@@ -242,10 +252,22 @@ export const DryRunReportCleanInstance: Story = {
 export const DryRunReportApplying: Story = {
 	render: () => (
 		<StepDryRunReport
-			flow={importFlow(1)}
+			flow={writingFlow}
 			sections={dryRunSections}
 			fileName={CONFIG_FILE_NAME}
 			applying
+		/>
+	),
+};
+
+/** Refused beside another import: the file stays chosen, so it can go again. */
+export const DryRunReportAlreadyRunning: Story = {
+	render: () => (
+		<StepDryRunReport
+			flow={importFlow(1)}
+			sections={dryRunSections}
+			fileName={CONFIG_FILE_NAME}
+			alreadyRunning={ALREADY_RUNNING}
 		/>
 	),
 };
@@ -312,7 +334,7 @@ export const AlreadyConfigured: Story = {
 			sections={dryRunSections}
 			fileName={CONFIG_FILE_NAME}
 			warnings={[
-				"This preview merges into the configuration already here. Existing accounts keep their server settings. Nothing changes until you apply.",
+				"This preview merges into the configuration already here. Existing accounts get the file's server settings and keep their stored passwords. Nothing changes until you apply.",
 			]}
 		/>
 	),
@@ -525,6 +547,35 @@ export const PartiallyLandedImport: Story = {
 			message={writeFailure(partialImportReport)?.message ?? ""}
 			raw={`import_write_failed: ${writeFailure(partialImportReport)?.message ?? ""}`}
 			nothingLanded={!partialImportReport.applied}
+		/>
+	),
+};
+
+/** The retry is in flight; both buttons wait for the server. */
+export const PartiallyLandedImportRetrying: Story = {
+	render: () => (
+		<StepPartialImport
+			flow={writingFlow}
+			results={sectionResults(partialImportReport)}
+			message={writeFailure(partialImportReport)?.message ?? ""}
+			raw={`import_write_failed: ${writeFailure(partialImportReport)?.message ?? ""}`}
+			nothingLanded={!partialImportReport.applied}
+			applying
+		/>
+	),
+};
+
+/** The retry was refused; what the first try wrote stays on the screen. */
+export const PartiallyLandedImportAlreadyRunning: Story = {
+	globals: { viewport: { value: "mobile" } },
+	render: () => (
+		<StepPartialImport
+			flow={importFlow(1)}
+			results={sectionResults(partialImportReport)}
+			message={writeFailure(partialImportReport)?.message ?? ""}
+			raw={`import_write_failed: ${writeFailure(partialImportReport)?.message ?? ""}`}
+			nothingLanded={!partialImportReport.applied}
+			alreadyRunning={ALREADY_RUNNING}
 		/>
 	),
 };
