@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { delay, http } from "msw";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
 import {
@@ -179,17 +180,31 @@ export const Loading: Story = {
 	},
 };
 
+const searched = fn();
+
 /** Mail that no search has looked through is never shown as a match. */
 export const PhoneLoading: Story = {
 	tags: ["!dev"],
-	args: { url: "/mail/inbox" },
+	args: { url: `/mail/${inbox}` },
 	globals: phone,
 	parameters: {
-		msw: { handlers: mailHandlers(world, { search: "holds" }) },
+		msw: {
+			handlers: [
+				http.get("*/mailboxes/:mailboxId/threads/search", async () => {
+					searched();
+					await delay("infinite");
+				}),
+				...mailHandlers(world),
+			],
+		},
 	},
 	play: async () => {
 		await openPhoneSearch();
-		await userEvent.keyboard("i");
+		await userEvent.keyboard("invoice");
+		await expect(page().queryByText("Top matches")).toBeNull();
+		await expect(skeletonRows()).toBeGreaterThan(0);
+
+		await waitFor(() => expect(searched).toHaveBeenCalled());
 		await expect(page().queryByText("Top matches")).toBeNull();
 		await expect(skeletonRows()).toBeGreaterThan(0);
 	},
