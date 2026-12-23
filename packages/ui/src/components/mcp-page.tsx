@@ -23,7 +23,7 @@ export interface McpPageProps {
 export function McpPage({ heading, intro, children }: McpPageProps) {
 	return (
 		<AuthCard>
-			<AuthHero wordmark="remit" tagline="Connect your AI assistant" />
+			<AuthHero wordmark="remit" tagline="Connect an app to your mail" />
 			<main>
 				<Card>
 					<CardContent className="flex flex-col gap-4">
