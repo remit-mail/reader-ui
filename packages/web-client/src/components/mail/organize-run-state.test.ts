@@ -144,6 +144,8 @@ describe("savedRuleRun", () => {
 		const failureReason = "A delete of 9 messages is still running.";
 		const refused = { ...run("commitFailed"), failureReason };
 		for (const job of [
+			run("backApplyRunning", 5, 2),
+			run("statusUnknown", 5, 2),
 			run("backApplyComplete", 5, 5),
 			run("backApplyFailed", 5, 3, 2),
 		])

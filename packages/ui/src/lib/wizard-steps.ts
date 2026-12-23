@@ -531,7 +531,7 @@ export const runCopy = ({
 			title: standing
 				? "Rule saved. Moving the mail already in your mailbox…"
 				: `${present} ${matched} messages…`,
-			detail: "This keeps running if you close the wizard.",
+			detail: `This keeps running if you close the wizard.${leftAlone}`,
 			tone: "progress",
 			dismissLabel: "Close",
 			cancelLabel: "Stop the run",
@@ -544,7 +544,7 @@ export const runCopy = ({
 				? "Rule saved. Its progress over your existing mail is unknown"
 				: `${present} — progress unknown`,
 			detail: standing
-				? "The connection dropped, so the bar shows the last that was read. The pass runs on the mail server, and the rule keeps working on new mail either way. This keeps checking."
+				? `The connection dropped, so the bar shows the last that was read. The pass runs on the mail server, and the rule keeps working on new mail either way. This keeps checking.${leftAlone}`
 				: "The connection dropped, so the bar shows the last that was read. The run is on the mail server and carries on either way. This keeps checking.",
 			tone: "warning",
 			dismissLabel: "Close",

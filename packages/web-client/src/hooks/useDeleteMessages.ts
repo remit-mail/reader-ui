@@ -240,14 +240,23 @@ export const useDeleteMessages = ({
 	const runSelection = useCallback(
 		async (targets: BulkActionTarget[]): Promise<void> => {
 			const byId = new Map(targets.map((target) => [target.id, target]));
-			await runChunkedMutation(targets, async (ids) => {
+			const deleteChunk = async (ids: string[]) => {
 				const chunk = ids.map((id) => {
 					const target = byId.get(id);
 					if (!target) throw new Error("Missing original delete target");
 					return target;
 				});
 				await mutateAsync(chunk);
-			});
+			};
+			// A run stops at its first failed call, whose banner names that call alone.
+			// Calls go per folder once `permanent` is set, so each folder has its own run.
+			const folderOf = ({ permanent, mailboxId }: BulkActionTarget) =>
+				permanent === undefined ? undefined : mailboxId;
+			for (const folder of new Set(targets.map(folderOf)))
+				await runChunkedMutation(
+					targets.filter((target) => folderOf(target) === folder),
+					deleteChunk,
+				);
 			void invalidateSidebar(queryClient);
 		},
 		[mutateAsync, queryClient],

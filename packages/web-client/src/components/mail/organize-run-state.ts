@@ -17,17 +17,19 @@ const isUnderway = ({ state }: RunReading): boolean =>
  * A saved rule files the inbox through its own job, and ticked mail in other
  * folders through a direct run. The screen waits for both, and when both fell
  * short it reports them as one, whose retry repeats both. A direct run that was
- * refused has no retry, so it only adds its reason to how the job went.
+ * refused has no retry, so it only adds its reason to how the job goes. It says so
+ * at once, because the wizard can be closed while the job runs.
  */
 export const savedRuleRun = <T extends RunReading>(
 	job: T,
 	direct: T | undefined,
 ): T => {
-	if (!direct || isUnderway(job)) return job;
-	if (isUnderway(direct)) return direct;
-	if (job.state === "statusUnknown") return job;
+	if (!direct) return job;
 	if (direct.failureReason !== undefined)
 		return { ...job, failureReason: direct.failureReason };
+	if (isUnderway(job)) return job;
+	if (isUnderway(direct)) return direct;
+	if (job.state === "statusUnknown") return job;
 	if (job.state === "backApplyComplete") return direct;
 	if (direct.state === "backApplyComplete") return job;
 	return {
