@@ -2,7 +2,7 @@ import type {
 	RemitImapRescanFailureCode,
 	RemitImapRescanResult,
 } from "@remit/api-http-client/types.gen.ts";
-import type { CheckAgainFailure } from "@remit/ui";
+import { CHECK_AGAIN_FAILURE_SENTENCES } from "@remit/ui";
 
 /** The most message ids one rescan call accepts. */
 export const RESCAN_BATCH_SIZE = 10;
@@ -45,18 +45,49 @@ export const rescanBatches = (
 	return batches;
 };
 
+export interface CheckAgainFailure {
+	target: CheckAgainTarget;
+	code: RemitImapRescanFailureCode;
+	retryable: boolean;
+}
+
 /** The messages one rescan answer left unchecked, and why. */
 export const failuresOf = (
 	batch: RescanBatch,
 	result: RemitImapRescanResult,
-): CheckAgainFailure[] => {
-	const byId = new Map(batch.targets.map((t) => [t.messageId, t]));
-	return result.failed.map((failure) => ({
-		messageId: failure.messageId,
-		subject: byId.get(failure.messageId)?.subject ?? "(No subject)",
-		code: failure.code,
-		retryable: failure.retryable,
-	}));
+): CheckAgainFailure[] =>
+	batch.targets.flatMap((target) => {
+		const failure = result.failed.find(
+			({ messageId }) => messageId === target.messageId,
+		);
+		return failure
+			? [{ target, code: failure.code, retryable: failure.retryable }]
+			: [];
+	});
+
+/** One banner for a whole run, with each cause said once. */
+export const checkAgainFailureBanner = (
+	failures: readonly CheckAgainFailure[],
+	total: number,
+) => {
+	const subjects = new Map<RemitImapRescanFailureCode, string[]>();
+	for (const { target, code } of failures)
+		subjects.set(code, [...(subjects.get(code) ?? []), target.subject]);
+	return {
+		title:
+			total === 1
+				? "Couldn't check this message again"
+				: `Couldn't check ${failures.length} of ${total} messages again`,
+		detail: [...subjects]
+			.map(
+				([code, named]) =>
+					`${named.join(", ")}: ${CHECK_AGAIN_FAILURE_SENTENCES[code]}`,
+			)
+			.join(" "),
+		reportDetail: [...subjects.keys()]
+			.map((code) => CHECK_AGAIN_FAILURE_SENTENCES[code])
+			.join(" "),
+	};
 };
 
 /** A refusal of the whole call, read as the same refusal for every id in it. */

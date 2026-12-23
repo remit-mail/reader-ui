@@ -74,15 +74,19 @@ export function useCalendarTask(calendarTaskId: string): CalendarTaskRead {
 
 export type TaskWriteOutcome =
 	| { kind: "written" }
-	| { kind: "refused"; message: string };
+	/** On a conflict the task changed elsewhere, so the same write fails again. */
+	| { kind: "refused"; message: string; conflict: boolean };
 
-const refused = (error: unknown): TaskWriteOutcome => ({
-	kind: "refused",
-	message:
-		getErrorStatus(error) === 412
+const refused = (error: unknown): TaskWriteOutcome => {
+	const conflict = getErrorStatus(error) === 412;
+	return {
+		kind: "refused",
+		conflict,
+		message: conflict
 			? "This task changed while you were looking at it. Close it and open it again."
 			: formatErrorMessage(error),
-});
+	};
+};
 
 type TaskRef = Pick<
 	RemitImapCalendarTaskResponse,

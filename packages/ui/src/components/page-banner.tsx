@@ -19,6 +19,8 @@ export interface PageBannerEntry {
 	/** A prefilled issue to file about an error. */
 	reportHref?: string;
 	onRetry?: () => void;
+	/** "Try again" unless the way forward is something else. */
+	retryLabel?: string;
 }
 
 export interface PageBannerProps {
@@ -32,21 +34,6 @@ export interface PageBannerProps {
 
 /** Most urgent first. */
 const SEVERITIES: readonly PageBannerSeverity[] = ["error", "warning"];
-
-function BannerAction({ action }: { action: PageBannerAction }) {
-	return (
-		<ButtonLink
-			size="sm"
-			variant="link"
-			className="px-0 text-current"
-			href={action.href}
-			target="_blank"
-			rel="noopener noreferrer"
-		>
-			{action.label}
-		</ButtonLink>
-	);
-}
 
 /**
  * The page-wide banner, in the flow above the page it belongs to. It is for what
@@ -82,11 +69,22 @@ export function PageBanner({ entries, onDismiss }: PageBannerProps) {
 				title={title}
 				error={detail}
 				onRetry={retry}
-				retryLabel="Try again"
+				retryLabel={entry.retryLabel ?? "Try again"}
 				reportHref={severity === "error" ? reportHref : undefined}
 				onDismiss={dismiss}
 			>
-				{action && <BannerAction action={action} />}
+				{action && (
+					<ButtonLink
+						size="sm"
+						variant="link"
+						className="px-0 text-current"
+						href={action.href}
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						{action.label}
+					</ButtonLink>
+				)}
 			</SeverityAlert>
 			{waiting > 0 && (
 				<p className="px-2 pt-1 text-xs text-muted-foreground">

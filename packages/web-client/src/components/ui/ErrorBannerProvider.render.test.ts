@@ -5,16 +5,24 @@ import { createDomHarness } from "../../test-support/dom";
 import { useErrorBanners } from "./error-banner-context";
 import type { PushErrorInput } from "./error-banners";
 
-it("shows errors one at a time, the same one once, and each with its retry", (t) => {
+it("shows errors one at a time, the same failure once, and each with its retry", (t) => {
 	const dom = createDomHarness({ viewportWidth: 390 });
 	t.after(() => dom.close());
 	const retried: string[] = [];
-	const errors: PushErrorInput[] = ["1", "2", "3", "1", "4", "5", "6", "7"].map(
-		(name) => ({
-			title: `Error ${name}`,
-			onRetry: () => retried.push(name),
-		}),
-	);
+	// Error 3 is about two emails with the same subject, and error 1 comes twice.
+	const errors: PushErrorInput[] = [
+		["1", "a"],
+		["2", "a"],
+		["3", "a"],
+		["3", "b"],
+		["1", "a"],
+		["4", "a"],
+		["5", "a"],
+	].map(([name, target]) => ({
+		title: `Error ${name}`,
+		target,
+		onRetry: () => retried.push(`${name}${target}`),
+	}));
 	const Raise = () => {
 		const { pushError } = useErrorBanners();
 		return createElement(
@@ -33,10 +41,9 @@ it("shows errors one at a time, the same one once, and each with its retry", (t)
 		shown.push(...titles);
 		dom.click(dom.byText("button", "Try again"));
 	}
-	const newestFirst = ["7", "6", "5", "4", "1", "3", "2"];
 	assert.deepEqual(
 		shown,
-		newestFirst.map((name) => `Error ${name}`),
+		["5", "4", "1", "3", "3", "2"].map((name) => `Error ${name}`),
 	);
-	assert.deepEqual(retried, newestFirst);
+	assert.deepEqual(retried, ["5a", "4a", "1a", "3b", "3a", "2a"]);
 });

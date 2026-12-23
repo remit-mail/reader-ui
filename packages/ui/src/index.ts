@@ -223,7 +223,6 @@ export {
 	useCalendarChip,
 } from "./components/calendar-view.js";
 export {
-	type CheckAgainFailure,
 	type CheckAgainOutcome,
 	CheckAgainPanel,
 	type CheckAgainPanelProps,

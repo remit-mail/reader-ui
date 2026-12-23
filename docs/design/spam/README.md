@@ -36,7 +36,6 @@ Placeholder data only: a sender name, an example.com email, a subject line, and 
 | 26 | `spam-settings-signed-out.svg` | `Playground/Proposed/Spam settings` `SignedOut` | N1.8 |
 | 27 | `spam-label-list.svg` | `Playground/Proposed/Spam check again` `Selecting` | S9.3, S9.4 |
 | 28 | `spam-check-again-running.svg` | `Playground/Proposed/Spam check again` `Running` | S10.1 |
-| 30 | `spam-check-again-partial-failure.svg` | `Playground/Proposed/Spam check again` `PartialFailure` | N1.4, N1.5 |
 | 31 | `spam-check-again-signed-out.svg` | `Playground/Proposed/Spam check again` `SignedOut` | N1.8 |
 | 32 | `spam-label-list-empty.svg` | `Playground/Proposed/Spam check again` `Empty` | S9.2 |
 | 33 | `spam-senders-never-in-spam.svg` | `Playground/Proposed/Spam senders` `NeverInSpam` | S5, S4.1 |
@@ -225,7 +224,7 @@ The Remit labels `Spam` and `Phishing` sit in the sidebar under Unified inbox, l
 - URL: the path only. The picks live in memory (R6).
 - Error: a failed Not spam or Delete uses the page banner, "Couldn't mark 3 messages as not spam", with Try again for the failed ids.
 
-Check again sits in the bulk action bar of every list, and in the message action menu (state 34). One new `packages/ui` component, `CheckAgainPanel`, draws states 28, 30 and 31 in every list.
+Check again sits in the bulk action bar of every list, and in the message action menu (state 34). One new `packages/ui` component, `CheckAgainPanel`, draws state 28 in every list.
 
 ### 28. Running
 
@@ -237,7 +236,7 @@ Check again sits in the bulk action bar of every list, and in the message action
 
 ### 30. Partial failure
 
-The panel names each failed message by subject and cause (N1.4, N1.5). Rate-limited ones read "wait a minute". Ones past the daily cap read "wait until tomorrow". `NotFound` and `NotPermitted` name the cause, offer no retry, and link to report an issue. Try again for N sends only the retryable ids. The failed messages stay selected. Focus lands on Try again, or on Close when nothing is retryable.
+The panel closes and the page banner says how many messages failed. It names each one by subject and each cause once (N1.4, N1.5). Try again sends only the retryable ids, and is absent when nothing is retryable.
 
 ### 31. Signed out
 

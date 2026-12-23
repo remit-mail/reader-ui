@@ -839,6 +839,7 @@ function SelectionWizardSession({
 				isStarting: organizeJob.isStarting,
 				isRunning: organizeJob.isRunning,
 				isDone: organizeJob.isDone,
+				isFailed: progress.state === "Failed",
 				failedCount: progress.failedCount,
 				ruleSaved,
 			});
@@ -915,7 +916,11 @@ function SelectionWizardSession({
 				return { ...NOT_STARTED, state: "commitFailed" };
 			if (!createFilter.isSuccess) return NOT_STARTED;
 			if (bulkFellShort) return bulkSnapshot();
-			return jobSnapshot(true);
+			const job = jobSnapshot(true);
+			// The rows outside the inbox can still be on their way when the job is done.
+			return bulkRun && job.state === "backApplyComplete"
+				? bulkSnapshot()
+				: job;
 		}
 		if (committedScope === "all-like-these" && widenedRunsAsJob(verb)) {
 			return jobSnapshot(false);

@@ -18,6 +18,7 @@ const reading = (
 	isStarting: false,
 	isRunning: false,
 	isDone: false,
+	isFailed: false,
 	failedCount: 0,
 	ruleSaved: false,
 	...over,
@@ -55,6 +56,13 @@ describe("organizeRunState", () => {
 					failure: { kind: "statusUnreadable", error: new Error("offline") },
 				}),
 			),
+			"backApplyFailed",
+		);
+	});
+
+	it("does not call a failed job done when it names no failed message", () => {
+		assert.equal(
+			organizeRunState(reading({ isDone: true, isFailed: true })),
 			"backApplyFailed",
 		);
 	});

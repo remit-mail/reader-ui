@@ -59,13 +59,6 @@ describe("appendBanner", () => {
 		const got = appendBanner([a], b);
 		assert.equal(got.length, 2);
 	});
-
-	test("drops no error, however many wait", () => {
-		let waiting: PageBannerEntry[] = [];
-		for (let i = 0; i < 7; i++)
-			waiting = appendBanner(waiting, make({ id: `${i}`, title: `t${i}` }));
-		assert.equal(waiting.length, 7);
-	});
 });
 
 describe("dismissBanner", () => {

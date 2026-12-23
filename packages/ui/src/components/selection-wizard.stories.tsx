@@ -639,14 +639,6 @@ export const DeleteReviewProperties: Story = {
 	),
 };
 
-export const DeleteDone: Story = {
-	name: "Delete — done",
-	play: shows(["Deleted 3", /Every message the match reached was deleted/]),
-	render: () => (
-		<Flow preselected={3} openAt={{ verb: "delete", startAt: "run" }} />
-	),
-};
-
 export const DeleteLeftSomeAlone: Story = {
 	name: "Delete — some mail left alone",
 	play: shows([

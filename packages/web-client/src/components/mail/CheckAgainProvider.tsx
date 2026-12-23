@@ -5,13 +5,7 @@ import type {
 	RemitImapRescanResult,
 	RemitImapThreadMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import {
-	CHECK_AGAIN_FAILURE_SENTENCES,
-	type CheckAgainFailure,
-	CheckAgainPanel,
-	type CheckAgainPanelProps,
-	type ThreadRowData,
-} from "@remit/ui";
+import { CheckAgainPanel, type ThreadRowData } from "@remit/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
@@ -24,19 +18,21 @@ import {
 } from "react";
 import { ApiError } from "../../lib/api";
 import {
+	type CheckAgainFailure,
 	type CheckAgainTarget,
+	checkAgainFailureBanner,
 	failuresOf,
 	type RescanBatch,
 	refusedBatch,
 	rescanBatches,
 } from "../../lib/check-again";
 import { invalidateSidebar } from "../../lib/sidebar";
-import { spamReportHref } from "../../lib/spam";
 import {
 	invalidateThreadListQueries,
 	threadListCacheKeys,
 } from "../../lib/thread-list-cache";
 import { useErrorBanners } from "../ui/error-banner-context";
+import { buildMutationErrorBanner } from "../ui/error-banners";
 
 export type CheckAgainRequest = CheckAgainTarget;
 
@@ -63,15 +59,8 @@ const CheckAgainContext = createContext<CheckAgainContextValue | undefined>(
 export const useCheckAgain = (): CheckAgainContextValue | undefined =>
 	useContext(CheckAgainContext);
 
-type PanelRun =
-	| { state: "Running"; checked: number; total: number }
-	| {
-			state: "PartialFailure";
-			checked: number;
-			total: number;
-			failures: CheckAgainFailure[];
-			retry: CheckAgainTarget[];
-	  };
+const idsOf = (targets: readonly CheckAgainTarget[]): string =>
+	targets.map(({ messageId }) => messageId).join(",");
 
 const sendBatch = async (
 	batch: RescanBatch,
@@ -102,8 +91,10 @@ const sendBatch = async (
  */
 export function CheckAgainProvider({ children }: { children: ReactNode }) {
 	const queryClient = useQueryClient();
-	const { errors, pushError } = useErrorBanners();
-	const [panel, setPanel] = useState<PanelRun | undefined>(undefined);
+	const { pushError } = useErrorBanners();
+	const [panel, setPanel] = useState<
+		{ checked: number; total: number } | undefined
+	>(undefined);
 	const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
 	const [failures, setFailures] = useState<
 		ReadonlyMap<string, RemitImapRescanFailureCode>
@@ -138,7 +129,7 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 			const total = targets.length;
 			const failed: CheckAgainFailure[] = [];
 			let checked = 0;
-			if (showPanel) setPanel({ state: "Running", checked, total });
+			if (showPanel) setPanel({ checked, total });
 			for (const batch of rescanBatches(targets)) {
 				if (stopRef.current) break;
 				setPendingIds(new Set(batch.targets.map((t) => t.messageId)));
@@ -155,42 +146,22 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 					}
 					return next;
 				});
-				if (showPanel) setPanel({ state: "Running", checked, total });
+				if (showPanel) setPanel({ checked, total });
 			}
 			setPendingIds(new Set());
 			settle(targets);
-			if (stopRef.current) {
-				setPanel(undefined);
-				return;
-			}
-			if (!showPanel) {
-				for (const failure of failed) {
-					const retryTarget = failure.retryable
-						? targets.find((target) => target.messageId === failure.messageId)
-						: undefined;
-					pushError({
-						title: "Couldn't check this message again",
-						detail: `${failure.subject}: ${CHECK_AGAIN_FAILURE_SENTENCES[failure.code]}`,
-						reportDetail: CHECK_AGAIN_FAILURE_SENTENCES[failure.code],
-						onRetry:
-							retryTarget && (() => startRef.current?.([retryTarget], false)),
-					});
-				}
-				return;
-			}
-			if (failed.length === 0) {
-				setPanel(undefined);
-				return;
-			}
-			const retryIds = new Set(
-				failed.filter((f) => f.retryable).map((f) => f.messageId),
-			);
-			setPanel({
-				state: "PartialFailure",
-				checked,
-				total,
-				failures: failed,
-				retry: targets.filter((target) => retryIds.has(target.messageId)),
+			setPanel(undefined);
+			if (failed.length === 0) return;
+			const retryable = failed
+				.filter((failure) => failure.retryable)
+				.map(({ target }) => target);
+			pushError({
+				...checkAgainFailureBanner(failed, total),
+				target: idsOf(failed.map(({ target }) => target)),
+				onRetry:
+					retryable.length > 0
+						? () => startRef.current?.(retryable, showPanel)
+						: undefined,
 			});
 		},
 		[pushError, settle],
@@ -204,15 +175,26 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 					severity: "warning",
 					title: "Check again is already running",
 					detail: "Wait for the run in progress to finish, or stop it.",
+					target: idsOf(targets),
+					onRetry: () => startRef.current?.(targets, showPanel),
 				});
 				return;
 			}
 			runningRef.current = true;
 			stopRef.current = false;
 			void run(targets, showPanel)
-				.catch(() => {
+				.catch((error) => {
 					setPendingIds(new Set());
 					setPanel(undefined);
+					pushError({
+						...buildMutationErrorBanner(
+							"Couldn't check again",
+							"The check didn't finish.",
+							error,
+						),
+						target: idsOf(targets),
+						onRetry: () => startRef.current?.(targets, showPanel),
+					});
 				})
 				.finally(() => {
 					runningRef.current = false;
@@ -235,40 +217,18 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 		[checkAgain, pendingIds, failures],
 	);
 
-	const panelProps = ((): CheckAgainPanelProps | undefined => {
-		if (!panel) return undefined;
-		if (panel.state === "Running") {
-			return {
-				...panel,
-				onStop: () => {
-					stopRef.current = true;
-				},
-			};
-		}
-		return {
-			state: "PartialFailure",
-			checked: panel.checked,
-			total: panel.total,
-			failures: panel.failures,
-			reportIssueHref: spamReportHref(
-				"Check again left messages unchecked",
-				panel.failures
-					.map((failure) => `${failure.messageId}: ${failure.code}`)
-					.join(", "),
-			),
-			onRetry: () => start(panel.retry, true),
-			onClose: () => setPanel(undefined),
-		};
-	})();
-
 	return (
 		<CheckAgainContext.Provider value={value}>
 			{children}
-			{/* One notice at a time: it waits for the banner. */}
-			{panelProps && errors.length === 0 && (
+			{panel && (
 				<div className="pointer-events-none fixed inset-x-3 bottom-3 z-40 flex justify-center">
 					<div className="pointer-events-auto w-full max-w-md">
-						<CheckAgainPanel {...panelProps} />
+						<CheckAgainPanel
+							{...panel}
+							onStop={() => {
+								stopRef.current = true;
+							}}
+						/>
 					</div>
 				</div>
 			)}

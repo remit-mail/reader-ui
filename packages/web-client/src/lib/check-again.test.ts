@@ -2,6 +2,7 @@ import assert from "node:assert";
 import { describe, test } from "node:test";
 import {
 	type CheckAgainTarget,
+	checkAgainFailureBanner,
 	failuresOf,
 	rescanBatches,
 } from "./check-again.js";
@@ -38,23 +39,29 @@ describe("rescanBatches", () => {
 	});
 });
 
-describe("failuresOf", () => {
-	test("names each message left unchecked by its subject", () => {
-		const [batch] = rescanBatches([target("m1", "acct"), target("m2", "acct")]);
+describe("checkAgainFailureBanner", () => {
+	test("names each message left unchecked, and each cause once", () => {
+		const [batch] = rescanBatches([
+			target("m1", "acct"),
+			target("m2", "acct"),
+			target("m3", "acct"),
+			target("m4", "acct"),
+		]);
 		assert.ok(batch);
-		assert.deepStrictEqual(
-			failuresOf(batch, {
-				successful: [],
-				failed: [{ messageId: "m2", code: "RateLimited", retryable: true }],
-			}),
-			[
-				{
-					messageId: "m2",
-					subject: "Subject m2",
-					code: "RateLimited",
-					retryable: true,
-				},
+		const failures = failuresOf(batch, {
+			successful: [],
+			failed: [
+				{ messageId: "m2", code: "RateLimited", retryable: true },
+				{ messageId: "m3", code: "NotFound", retryable: false },
+				{ messageId: "m4", code: "RateLimited", retryable: true },
 			],
+		});
+		const banner = checkAgainFailureBanner(failures, 4);
+		assert.equal(banner.title, "Couldn't check 3 of 4 messages again");
+		assert.equal(
+			banner.detail,
+			"Subject m2, Subject m4: try again in a minute. Subject m3: the message is gone from the server. No retry for this one.",
 		);
+		assert.doesNotMatch(banner.reportDetail, /Subject/);
 	});
 });

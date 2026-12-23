@@ -3,9 +3,9 @@ import { applyRequestHandlers } from "msw-storybook-addon";
 import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
-import { mailWorld } from "@/mocks/story-frame/mail-world";
+import { fullNav, mailWorld } from "@/mocks/story-frame/mail-world";
 
-const world = mailWorld();
+const world = mailWorld(fullNav());
 
 /** What a delete, an archive and a move leave on the screen: the list, one row shorter. */
 const meta = {
@@ -29,79 +29,109 @@ const rows = () =>
 	Array.from(document.querySelectorAll<HTMLElement>("[data-list-row]"));
 const top = (element: Element) => element.getBoundingClientRect().top;
 
-/**
- * Where each row stands, and in the list's column where each bar stands and every
- * word outside the rows. The next email may open beside it.
- */
-const screen = () => {
-	const [first] = rows();
-	if (!first) throw new Error("no list on the screen");
-	const column = first.getBoundingClientRect();
-	const inColumn = (element: Element) => {
-		const { left, right } = element.getBoundingClientRect();
-		return left < column.right && right > column.left;
-	};
-	const words = new Set<string>();
-	const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-	while (texts.nextNode()) {
-		const parent = texts.currentNode.parentElement;
-		const said = texts.currentNode.textContent?.replace(/\d+/g, "").trim();
-		if (said && parent?.checkVisibility() && inColumn(parent))
-			if (!parent.closest("[data-list-row]")) words.add(said);
-	}
-	return {
-		rows: rows().map((row) => ({ id: row.dataset.messageId, top: top(row) })),
-		bars: Array.from(document.querySelectorAll("header, nav, main"))
-			.filter(inColumn)
-			.map(top),
-		words,
-	};
+/** What the app says in a notice. What an open email says about itself is not one. */
+const noticesIn = (root: Element) =>
+	[root, ...root.querySelectorAll("*")]
+		.filter(
+			(element) =>
+				element.matches(
+					"[role='status'], [role='alert'], [aria-label='Notifications']",
+				) && !element.closest("[data-testid='conversation-messages']"),
+		)
+		.flatMap(({ textContent }) => textContent || []);
+
+/** The bars above and below the list. On desktop an email can open beside it. */
+const bars = () => {
+	const column = rows()[0]?.getBoundingClientRect();
+	if (!column) throw new Error("no list on the screen");
+	return Array.from(document.querySelectorAll("header, nav, main"))
+		.filter((bar) => {
+			const { left, right } = bar.getBoundingClientRect();
+			return left < column.right && right > column.left;
+		})
+		.map(top);
+};
+
+/** Every notice that comes up from now on, also one that goes again by itself. */
+const watchNotices = () => {
+	const said: string[] = [];
+	const watcher = new MutationObserver((changes) => {
+		for (const { addedNodes } of changes)
+			for (const node of addedNodes)
+				if (node instanceof Element) said.push(...noticesIn(node));
+	});
+	watcher.observe(document.body, { childList: true, subtree: true });
+	return { said, stop: () => watcher.disconnect() };
 };
 
 /** Acts on the second row, and holds the screen to what it was. */
 const closesOnlyTheGap = async (act: () => Promise<void>) => {
 	await page().findAllByText(/unread$/);
 	await waitFor(() => expect(rows().length).toBeGreaterThan(2));
-	const before = screen();
-	const [, gone, next] = before.rows;
-	const row = rows()[1];
-	if (!gone || !next || !row) throw new Error("the list is too short");
+	const before = rows().map((row) => ({
+		id: row.dataset.messageId,
+		top: top(row),
+	}));
+	const barsBefore = bars();
+	const [, gone, next] = before;
+	if (!gone || !next) throw new Error("the list is too short");
 
 	const sent = spyOn(window, "fetch");
-	const answers = () =>
-		sent.mock.calls.flatMap(([request], call) =>
-			request instanceof Request &&
-			/\/messages\/(move|delete)$/.test(request.url)
-				? [sent.mock.results[call]?.value]
-				: [],
+	const asked = () =>
+		sent.mock.calls.map(([request]) =>
+			request instanceof Request ? new URL(request.url).pathname : "",
 		);
-	row.focus();
+	const notices = watchNotices();
+	rows()[1]?.focus();
 	await act();
-	await waitFor(() => expect(answers()).toHaveLength(1));
-	await Promise.all(answers());
+	// The action is done once the counts are read again after its answer.
+	await waitFor(() => {
+		const action = asked().findIndex((path) =>
+			/\/messages\/(move|delete)$/.test(path),
+		);
+		expect(action).toBeGreaterThan(-1);
+		expect(asked().lastIndexOf("/api/sidebar")).toBeGreaterThan(action);
+	});
 	sent.mockRestore();
 
-	const expected = before.rows
+	const expected = before
 		.filter(({ id }) => id !== gone.id)
 		.map(({ id, top }) => ({
 			id,
 			top: top > gone.top ? top - (next.top - gone.top) : top,
 		}));
-	await waitFor(() => expect(screen().rows).toEqual(expected));
-	// Long enough for a notice to come up.
-	await new Promise((resolve) => setTimeout(resolve, 300));
-	const after = screen();
-	await expect(after.rows).toEqual(expected);
-	await expect(after.bars).toEqual(before.bars);
-	await expect(
-		[...after.words].filter((said) => !before.words.has(said)),
-	).toEqual([]);
+	await waitFor(() =>
+		expect(
+			rows().map((row) => ({ id: row.dataset.messageId, top: top(row) })),
+		).toEqual(expected),
+	);
+	await expect(bars()).toEqual(barsBefore);
+	notices.stop();
+	await expect([...notices.said, ...noticesIn(document.body)]).toEqual([]);
 };
 
 const open = async () => {
 	const row = rows()[1];
 	if (!row) throw new Error("the list is empty");
 	await userEvent.click(row);
+};
+
+const moveOnThePhone = async (folder: string) => {
+	await open();
+	await press("Move");
+	const drawer = await page().findByRole("dialog", { name: /^Move to folder/ });
+	await userEvent.click(
+		await within(drawer).findByRole("button", { name: folder }),
+	);
+};
+
+const moveOnDesktop = async (folder: string) => {
+	await open();
+	await press("Move to mailbox");
+	await userEvent.click(
+		await page().findByRole("treeitem", { name: new RegExp(folder) }),
+	);
+	await press(`Move to ${folder}`);
 };
 
 export const OnThePhone: Story = {
@@ -112,32 +142,18 @@ export const OnThePhone: Story = {
 				await open();
 				await press(action);
 			});
-		await closesOnlyTheGap(async () => {
-			await open();
-			await press("Move");
-			const drawer = await page().findByRole("dialog", {
-				name: /^Move to folder/,
-			});
-			await userEvent.click(
-				within(drawer).getByRole("button", { name: "Archive" }),
-			);
-		});
+		await closesOnlyTheGap(() => moveOnThePhone("Receipts"));
 	},
 };
 
+/** The desktop has no Archive button, so mail is archived by a move to Archive. */
 export const OnDesktop: Story = {
 	globals: { viewport: { value: "desktop", isRotated: false } },
 	play: async () => {
 		await closesOnlyTheGap(async () => {
 			await userEvent.keyboard("#");
 		});
-		await closesOnlyTheGap(async () => {
-			await open();
-			await press("Move to mailbox");
-			await userEvent.click(
-				await page().findByRole("treeitem", { name: /Archive/ }),
-			);
-			await press("Move to Archive");
-		});
+		await closesOnlyTheGap(() => moveOnDesktop("Archive"));
+		await closesOnlyTheGap(() => moveOnDesktop("Receipts"));
 	},
 };

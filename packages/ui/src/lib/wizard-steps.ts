@@ -492,6 +492,12 @@ export const runCopy = ({
 		state === "saving" ||
 		state === "backApplyRunning" ||
 		state === "statusUnknown";
+	// A pass can fail as a whole, without naming a message it rejected.
+	const reached =
+		failed > 0
+			? `${applied} of ${matched} ${done} · the mail server rejected ${failed}`
+			: `${applied} ${done} before the run stopped`;
+	const retryFailed = failed > 0 ? `Retry ${failed}` : "Try again";
 	const shared = {
 		// A create that failed did not finish, so the header does not say it did.
 		screenTitle: inFlight || state === "commitFailed" ? label : "Done",
@@ -557,14 +563,14 @@ export const runCopy = ({
 			title: standing
 				? "Rule saved — some mail stayed put"
 				: `Not everything was ${done}`,
-			detail: `${applied} of ${matched} ${done} · the mail server rejected ${failed}.${
+			detail: `${reached}.${
 				standing
 					? " The rule itself is saved and keeps working on new mail."
 					: ""
 			}`,
 			tone: "warning",
 			dismissLabel: "Close",
-			retryLabel: `Retry ${failed}`,
+			retryLabel: retryFailed,
 		};
 	}
 	if (state === "runStopped") {
@@ -583,7 +589,7 @@ export const runCopy = ({
 			title: standing
 				? "Rule saved — the retry didn't start"
 				: "The retry didn't start",
-			detail: `${applied} of ${matched} ${done} · the mail server rejected ${failed}, which are still where they were.${
+			detail: `${reached}${failed > 0 ? ", which are still where they were" : ""}.${
 				standing
 					? " The rule itself is saved and keeps working on new mail."
 					: ""

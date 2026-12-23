@@ -549,6 +549,19 @@ describe("runCopy", () => {
 		assert.doesNotMatch(once.detail, /rule/);
 	});
 
+	it("offers another try when a pass failed without naming a message", () => {
+		const failed = runCopy({
+			state: "backApplyFailed",
+			verb: "move",
+			scope: "once",
+			matched: 12,
+			applied: 4,
+			failed: 0,
+		});
+		assert.equal(failed.detail, "4 moved before the run stopped.");
+		assert.equal(failed.retryLabel, "Try again");
+	});
+
 	it("separates a run that stopped from a pass the server rejected", () => {
 		// The bulk endpoints accept every id in a call that returns, so the only
 		// failure the chunked runner can observe is a call that threw or was
