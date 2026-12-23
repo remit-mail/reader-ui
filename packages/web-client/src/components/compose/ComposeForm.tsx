@@ -7,7 +7,16 @@ import {
 import type {
 	RemitImapAccountResponse,
 	RemitImapDescribeMessageResponse,
+	RemitImapEnvelopeAddressResponse,
 } from "@remit/api-http-client/types.gen.ts";
+import {
+	forwardSubject,
+	replyAllCopies,
+	replyRecipients,
+	replySubject,
+	replyThread,
+} from "@remit/data-ports/reply-envelope";
+import { textToHtml } from "@remit/data-ports/text-html";
 import {
 	Alert,
 	AlertDescription,
@@ -23,14 +32,13 @@ import {
 	ComposeSmtpAlert,
 	ComposeSubjectField,
 	composeHeaderSummary,
+	composeQuoteMissingMessage,
 	defaultComposeLanguages,
 	modeOfDraft,
-	NO_QUOTABLE_BODY_FORWARD_MESSAGE,
 	QuotedText,
 	type RichTextValue,
 	Skeleton,
 	SMTP_MISSING_MESSAGE,
-	sanitizeQuotedHtml,
 	unwrapLanguage,
 } from "@remit/ui";
 import { TriangleAlert } from "@remit/ui/icons";
@@ -78,11 +86,9 @@ import { AddressField } from "./AddressField";
 import { composeSpellcheck } from "./compose-spellcheck.js";
 import { mailSyncOffReason } from "./mail-sync-off-refusal.js";
 import {
-	buildQuotedBlock,
 	outgoingBody,
-	type QuotedBlock,
-	type QuotedSourceBody,
-	textToHtml,
+	type QuotedOriginal,
+	quoteOriginal,
 } from "./quoted-message.js";
 import { RecipientEdits, type RecipientField } from "./recipient-edits";
 
@@ -149,75 +155,13 @@ const freshDocument = (
 	};
 };
 
-const buildReplySubject = (subject?: string): string => {
-	if (!subject) return "Re: ";
-	if (/^re:\s/i.test(subject)) return subject;
-	return `Re: ${subject}`;
-};
-
-const buildForwardSubject = (subject?: string): string => {
-	if (!subject) return "Fwd: ";
-	if (/^fwd?:\s/i.test(subject)) return subject;
-	return `Fwd: ${subject}`;
-};
-
-const getReplyAddresses = (
-	msg: RemitImapDescribeMessageResponse,
-	mode: ComposeMode,
-	myEmail?: string,
-): { to: AddressEntry[]; cc: AddressEntry[] } => {
-	const { envelope } = msg;
-	const replyTo =
-		envelope.replyTo.length > 0 ? envelope.replyTo : envelope.from;
-
-	const to: AddressEntry[] = replyTo.map((a) => ({
-		email: a.normalizedEmail,
-		displayName: a.displayName,
-	}));
-
-	if (mode !== "reply-all") return { to, cc: [] };
-
-	const myEmailLower = myEmail?.toLowerCase();
-	const toEmails = new Set(to.map((a) => a.email.toLowerCase()));
-
-	const cc: AddressEntry[] = [...envelope.to, ...envelope.cc]
-		.filter(
-			(a) =>
-				a.normalizedEmail.toLowerCase() !== myEmailLower &&
-				!toEmails.has(a.normalizedEmail.toLowerCase()),
-		)
-		.map((a) => ({
-			email: a.normalizedEmail,
-			displayName: a.displayName,
-		}));
-
-	return { to, cc };
-};
-
-const getReferences = (
-	msg: RemitImapDescribeMessageResponse,
-): { inReplyTo?: string; references: string[] } => {
-	const messageIdValue = msg.envelope.messageIdValue;
-	const ofType = (
-		type: RemitImapDescribeMessageResponse["references"][number]["referenceType"],
-	): string[] =>
-		msg.references
-			.filter((r) => r.referenceType === type)
-			.sort((a, b) => a.referenceOrder - b.referenceOrder)
-			.map((r) => r.messageIdValue);
-	const existingRefs = ofType("references");
-
-	const references =
-		existingRefs.length > 0 ? [...existingRefs] : ofType("in_reply_to");
-	if (messageIdValue && !references.includes(messageIdValue)) {
-		references.push(messageIdValue);
-	}
-
-	return {
-		inReplyTo: messageIdValue,
-		references,
-	};
-};
+const toAddressEntry = ({
+	normalizedEmail,
+	displayName,
+}: RemitImapEnvelopeAddressResponse): AddressEntry => ({
+	email: normalizedEmail,
+	displayName,
+});
 
 type SendReadiness =
 	| { status: "sending" }
@@ -267,6 +211,14 @@ const DRAFT_GONE_MESSAGE =
  */
 const QUOTE_FAILED_MESSAGE =
 	"The message you're quoting couldn't be loaded, so it won't be included.";
+
+/**
+ * The script that writes the quote did not load. The browser keeps that failure
+ * until the page reloads, and a saved draft reopens without the quote, so only a
+ * new reply on a new page has it.
+ */
+const quoteNeedsReloadMessage = (mode: ComposeQuoteMode): string =>
+	`${QUOTE_FAILED_MESSAGE} To include it, copy your text, reload the page and start a new ${mode}.`;
 
 /**
  * A file needs a draft to hang from, and a draft is created against its To
@@ -762,13 +714,21 @@ export const ComposeForm = ({
 		seededModeRef.current = mode;
 
 		if (mode === "reply" || mode === "reply-all") {
-			const { to, cc } = getReplyAddresses(sourceMessage, mode, account?.email);
+			const { envelope } = sourceMessage;
+			const cc =
+				mode === "reply-all"
+					? replyAllCopies(envelope, account?.email).map(toAddressEntry)
+					: [];
 			seededCcRef.current = cc;
-			setToAddresses(recipientEdits.fill("to", to));
+			setToAddresses(
+				recipientEdits.fill(
+					"to",
+					replyRecipients(envelope).map(toAddressEntry),
+				),
+			);
 			setCcAddresses(recipientEdits.fill("cc", cc));
 			if (cc.length > 0) setShowCc(true);
-			if (!subjectEditedRef.current)
-				setSubject(buildReplySubject(sourceMessage.envelope.subject));
+			if (!subjectEditedRef.current) setSubject(replySubject(envelope.subject));
 		}
 
 		// A forward is addressed to nobody, so it writes the address fields the
@@ -780,7 +740,7 @@ export const ComposeForm = ({
 			setCcAddresses(recipientEdits.fill("cc", []));
 			setBccAddresses(recipientEdits.fill("bcc", []));
 			if (!subjectEditedRef.current)
-				setSubject(buildForwardSubject(sourceMessage.envelope.subject));
+				setSubject(forwardSubject(sourceMessage.envelope.subject));
 		}
 	}, [
 		mode,
@@ -810,15 +770,37 @@ export const ComposeForm = ({
 		mode === "reply" || mode === "reply-all" || mode === "forward";
 	const {
 		data: sourceBody,
-		isLoading: quoteIsLoading,
-		isError: quoteFailed,
+		isLoading: sourceBodyIsLoading,
+		isError: sourceBodyFailed,
 		hasNoRenderablePart: sourceHasNoQuotableBody,
-		refetch: refetchQuote,
+		refetch: refetchSourceBody,
 	} = useMessageBodyContent({
 		messageId: sourceMessage?.message.messageId,
 		bodyParts: sourceMessage?.bodyParts,
 		enabled: isQuoting && !!sourceMessage,
 	});
+
+	/**
+	 * The rules bring an HTML parser that only a quote needs, so they load beside
+	 * the original instead of with the composer. A script that fails to load can
+	 * come back as `undefined`, which React Query reports as an error.
+	 */
+	const needsQuoteRules =
+		isQuoting && !documentHoldsQuote && !sourceHasNoQuotableBody;
+	const {
+		data: quoteRules,
+		isLoading: quoteRulesAreLoading,
+		isError: quoteRulesFailed,
+	} = useQuery({
+		queryKey: ["compose", "quote-rules"],
+		queryFn: () => import("@remit/data-ports/quoted-message"),
+		enabled: needsQuoteRules,
+		// An installed app holds the script, so being offline is no reason to wait.
+		networkMode: "always",
+		staleTime: Infinity,
+	});
+	const quoteIsLoading = sourceBodyIsLoading || quoteRulesAreLoading;
+	const quoteNeedsReload = needsQuoteRules && quoteRulesFailed;
 
 	const quoteMode: ComposeQuoteMode = mode === "forward" ? "forward" : "reply";
 
@@ -843,7 +825,6 @@ export const ComposeForm = ({
 	 */
 	const quoteHasNoBody =
 		isQuoting && !documentHoldsQuote && sourceHasNoQuotableBody;
-	const nothingToForward = quoteHasNoBody && quoteMode === "forward";
 
 	/**
 	 * The original as it will be sent, and as it is shown while the answer is
@@ -854,19 +835,32 @@ export const ComposeForm = ({
 	 * the quote already in it, so the editor holds it and appending a second copy
 	 * would send the original twice.
 	 */
-	const quotedBlock = useMemo<QuotedBlock | undefined>(() => {
+	const quote = useMemo<QuotedOriginal | "too-large" | undefined>(() => {
 		if (!isQuoting || !sourceMessage || documentHoldsQuote) return undefined;
-		if (!sourceBody) return undefined;
-		const body: QuotedSourceBody =
-			sourceBody.kind === "html"
-				? { kind: "html", content: sanitizeQuotedHtml(sourceBody.body) }
-				: { kind: "text", content: sourceBody.body };
-		return buildQuotedBlock(
-			mode === "forward" ? "forward" : "reply",
-			sourceMessage.envelope,
-			body,
-		);
-	}, [isQuoting, sourceMessage, documentHoldsQuote, sourceBody, mode]);
+		if (!sourceBody || !quoteRules) return undefined;
+		return quoteOriginal(quoteRules, quoteMode, sourceMessage.envelope, {
+			kind: sourceBody.kind,
+			content: sourceBody.body,
+		});
+	}, [
+		isQuoting,
+		sourceMessage,
+		documentHoldsQuote,
+		sourceBody,
+		quoteRules,
+		quoteMode,
+	]);
+	const quotedOriginal = quote === "too-large" ? undefined : quote;
+	const quoteMissing =
+		quote === "too-large"
+			? quote
+			: quoteHasNoBody
+				? "attachments-only"
+				: undefined;
+	const forwardRefusal =
+		quoteMissing && quoteMode === "forward"
+			? composeQuoteMissingMessage(quoteMode, quoteMissing)
+			: undefined;
 
 	const senderName =
 		sourceMessage?.envelope.from[0]?.displayName ??
@@ -921,7 +915,7 @@ export const ComposeForm = ({
 				bodyMode,
 				body,
 				composeLanguage,
-				quotedBlock,
+				quotedOriginal,
 			);
 			return {
 				accountId,
@@ -932,7 +926,10 @@ export const ComposeForm = ({
 				textBody,
 				htmlBody,
 				...(sourceMessage && (mode === "reply" || mode === "reply-all")
-					? getReferences(sourceMessage)
+					? replyThread(
+							sourceMessage.envelope.messageIdValue,
+							sourceMessage.references,
+						)
 					: {}),
 			};
 		},
@@ -947,7 +944,7 @@ export const ComposeForm = ({
 			bodyMode,
 			body,
 			composeLanguage,
-			quotedBlock,
+			quotedOriginal,
 			subject,
 			sourceMessage,
 			mode,
@@ -1159,11 +1156,8 @@ export const ComposeForm = ({
 			// fix, and this one names something about the message being forwarded
 			// that they cannot. The banner above states it the whole time either
 			// way, so the press is better spent on the fixable thing.
-			if (nothingToForward) {
-				return {
-					status: "blocked",
-					reason: NO_QUOTABLE_BODY_FORWARD_MESSAGE,
-				};
+			if (forwardRefusal) {
+				return { status: "blocked", reason: forwardRefusal };
 			}
 			return { status: "ready", accountId: selectedAccountId };
 		},
@@ -1176,7 +1170,7 @@ export const ComposeForm = ({
 			quoteIsLoading,
 			quoteSourceIsLoading,
 			attachmentBlockingReason,
-			nothingToForward,
+			forwardRefusal,
 		],
 	);
 	const sendReadiness = useMemo<SendReadiness>(
@@ -1469,27 +1463,33 @@ export const ComposeForm = ({
 							configureRef={smtpConfigureRef}
 						/>
 					) : null}
-					{quoteHasNoBody ? (
-						<ComposeQuoteMissingAlert mode={quoteMode} />
+					{quoteMissing ? (
+						<ComposeQuoteMissingAlert mode={quoteMode} reason={quoteMissing} />
 					) : null}
-					{quoteFailed ? (
+					{sourceBodyFailed || quoteNeedsReload ? (
 						<Alert
 							data-testid="compose-quote-failed"
 							className="mx-2 my-2 w-auto *:[svg]:text-warning"
 						>
 							<TriangleAlert aria-hidden="true" />
 							<AlertDescription>
-								<div>{QUOTE_FAILED_MESSAGE}</div>
-								<Button
-									size="sm"
-									variant="secondary"
-									className="mt-2"
-									onClick={() => {
-										void refetchQuote();
-									}}
-								>
-									Try again
-								</Button>
+								<div>
+									{quoteNeedsReload
+										? quoteNeedsReloadMessage(quoteMode)
+										: QUOTE_FAILED_MESSAGE}
+								</div>
+								{quoteNeedsReload ? null : (
+									<Button
+										size="sm"
+										variant="secondary"
+										className="mt-2"
+										onClick={() => {
+											void refetchSourceBody();
+										}}
+									>
+										Try again
+									</Button>
+								)}
 							</AlertDescription>
 						</Alert>
 					) : null}
@@ -1517,10 +1517,10 @@ export const ComposeForm = ({
 				/>
 			}
 			quoted={
-				quotedBlock ? (
+				quotedOriginal ? (
 					<QuotedText
-						text={quotedBlock.text}
-						html={quotedBlock.html}
+						text={quotedOriginal.text}
+						html={quotedOriginal.html}
 						senderName={senderName}
 					/>
 				) : undefined
