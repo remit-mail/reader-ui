@@ -41,15 +41,15 @@ export interface MessageBodyPart {
 interface MessageBodyProps {
 	/**
 	 * Body parts from `describeMessage`. The component picks the first
-	 * `text/html` part (fallback `text/plain`) and fetches its `contentUrl`
-	 * from CloudFront. `cid:CONTENT_ID` references in HTML resolve to other
-	 * parts' `contentUrl` via the same list (#224 PR 3).
+	 * `text/html` part (fallback `text/plain`) and shows the text that came with
+	 * the description, or fetches its `contentUrl`. `cid:CONTENT_ID` references
+	 * in HTML resolve to other parts' `contentUrl` via the same list (#224 PR 3).
 	 */
 	bodyParts?: readonly MessageBodyPart[];
 	/**
 	 * Local-render fallback for callers that don't have BodyParts (Outbox
 	 * drafts, Compose preview). When `bodyParts` is provided, these are
-	 * ignored — the component fetches via CloudFront instead.
+	 * ignored.
 	 */
 	html?: string;
 	text?: string;

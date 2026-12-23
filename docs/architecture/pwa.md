@@ -194,7 +194,8 @@ each run. Settings → Advanced can turn it off for this device.
 
 Each job checks the session and reads the newest Inbox page per account.
 Successful message descriptors and renderable bodies join Downloads, and
-existing Inbox query results stay intact. A 401 ends the job and unregisters
+existing Inbox query results stay intact. A body that came with its descriptor
+is not downloaded again. A 401 ends the job and unregisters
 the tag. The next page checks and renews the session.
 
 

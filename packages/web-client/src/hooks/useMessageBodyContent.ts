@@ -6,6 +6,7 @@ import {
 	type BodyContentKind,
 	type BodyFetchReason,
 	classifyBodyFetchFailure,
+	describedText,
 	pickRenderablePart,
 	type RenderableBodyPart,
 } from "../lib/message-body-source";
@@ -142,8 +143,9 @@ interface UseMessageBodyContentOptions {
 
 /**
  * React-query wrapper that picks the renderable body part for a message and
- * fetches it. Returns `picked = null` (no error) when the message has no
- * renderable text/html part — e.g. an attachment-only message — so the
+ * reads its text: from the cached description when that carries it, else from
+ * the part's `contentUrl`. Returns `picked = null` (no error) when the message
+ * has no renderable text/html part — e.g. an attachment-only message — so the
  * caller can render an empty-state affordance without surfacing an error.
  */
 export const useMessageBodyContent = ({
@@ -172,6 +174,12 @@ export const useMessageBodyContent = ({
 		pendingDescribeRefetchRef.current = false;
 	}
 
+	const describeKey = messageOperationsDescribeMessageQueryKey({
+		path: { messageId: messageId ?? "" },
+	});
+	const described = () =>
+		queryClient.getQueryData<RemitImapDescribeMessageResponse>(describeKey);
+
 	const query = useQuery({
 		queryKey: messageId
 			? [...messageKeys.body(messageId), picked?.contentUrl ?? null]
@@ -179,9 +187,6 @@ export const useMessageBodyContent = ({
 		queryFn: async ({ signal }) => {
 			if (!picked) throw new Error("No renderable body part");
 			if (!messageId) throw new Error("No messageId");
-			const describeKey = messageOperationsDescribeMessageQueryKey({
-				path: { messageId },
-			});
 			const refetchDescribe = () =>
 				queryClient.refetchQueries(
 					{ queryKey: describeKey },
@@ -191,7 +196,10 @@ export const useMessageBodyContent = ({
 			pendingDescribeRefetchRef.current = false;
 			if (retryAfterNotReady) await refetchDescribe();
 			try {
-				return await fetchBodyContent(picked.contentUrl, picked.kind, signal);
+				return (
+					describedText(described(), picked) ??
+					(await fetchBodyContent(picked.contentUrl, picked.kind, signal))
+				);
 			} catch (error) {
 				if (
 					!(error instanceof BodyFetchError) ||
@@ -199,20 +207,18 @@ export const useMessageBodyContent = ({
 				)
 					throw error;
 				await refetchDescribe();
-				const refreshed =
-					queryClient.getQueryData<RemitImapDescribeMessageResponse>(
-						describeKey,
-					);
-				const original = bodyParts?.find(
-					(part) => part.contentUrl === picked.contentUrl,
-				);
-				const renewed = refreshed?.bodyParts.find(
-					(part) => part.partPath === original?.partPath,
+				const renewed = described()?.bodyParts.find(
+					(part) => part.partPath === picked.partPath,
 				);
 				if (!renewed) throw error;
-				return fetchBodyContent(renewed.contentUrl, picked.kind, signal);
+				return (
+					describedText(described(), picked) ??
+					fetchBodyContent(renewed.contentUrl, picked.kind, signal)
+				);
 			}
 		},
+		// There on the first render, and kept when a later description leaves it out.
+		initialData: () => describedText(described(), picked),
 		enabled: enabled && !!messageId && !!picked,
 		networkMode: getOfflineRuntime() ? "always" : "online",
 		staleTime: 5 * 60 * 1000,
