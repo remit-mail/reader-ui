@@ -647,6 +647,41 @@ describe("runCopy", () => {
 		assert.doesNotMatch(detail, /the rest/);
 	});
 
+	it("gives the server's reason for a pass that it refused to start", () => {
+		const refusal = "Another move is still running.";
+		for (const state of [
+			"backApplyStartFailed",
+			"backApplyRestartFailed",
+		] as const) {
+			const { detail } = runCopy({
+				state,
+				verb: "move",
+				scope: "standing",
+				matched: 1284,
+				applied: 1200,
+				failed: 84,
+				refusal,
+			});
+			assert.ok(detail.includes(refusal), detail);
+			assert.doesNotMatch(detail, /Check your connection/);
+		}
+	});
+
+	it("says how much a try after a lost answer can cover", () => {
+		const { detail } = runCopy({
+			state: "commitFailed",
+			verb: "delete",
+			matched: 3412,
+			applied: 0,
+			failed: 0,
+			unconfirmed: true,
+		});
+		assert.match(
+			detail,
+			/Try again does only what is left of these 3,412 messages\./,
+		);
+	});
+
 	it("separates a back-apply that never started from one that failed", () => {
 		const started = outcome("backApplyStartFailed", "standing");
 		assert.equal(started.title, "Rule saved");

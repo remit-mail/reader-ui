@@ -148,9 +148,9 @@ export const useEscalatedActions = ({
 
 	// A different search (or leaving search/desktop) makes any in-flight
 	// escalation meaningless — it would otherwise keep counting or offering to
-	// act on a predicate the visible list no longer reflects. The selection goes;
-	// a run already going does not. It pages the predicate it was started
-	// against and reports what it reached, wherever the list moved on to.
+	// act on a search the visible list no longer reflects. The selection goes; a
+	// run already going does not. It covers the messages it was started with, and
+	// reports what it reached, wherever the list moved on to.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: enabled/predicateKey are trigger-only — the reset itself reads neither.
 	useEffect(() => {
 		countAbortRef.current?.abort();

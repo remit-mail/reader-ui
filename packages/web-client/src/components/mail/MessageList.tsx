@@ -125,9 +125,8 @@ interface MessageListProps {
 	onRetry?: () => void;
 	searchQuery?: string;
 	/**
-	 * The active search predicate (undefined when not searching). Re-issued
-	 * with fresh continuation tokens to page past what's loaded — the
-	 * escalated select-all flow (issue #92) — since `searchQuery` above is
+	 * The active search predicate (undefined when not searching). Read again from
+	 * its first page to select the whole search (issue #92), since `searchQuery` above is
 	 * only the display string.
 	 */
 	searchPredicate?: EscalationSearchQuery;
@@ -615,9 +614,8 @@ export const MessageList = ({
 	// shortcut. Over a selection every verb opens the wizard (#477 1.4), whatever
 	// the selection is: the ticked rows, a selection spanning accounts — the
 	// wizard is where that restriction is stated, on the step that needs one
-	// account (#477 5.5) — or the predicate the list escalated to, which the
-	// wizard names on its match step and counts on its review screen before
-	// anything is sent (#508).
+	// account (#477 5.5) — or the whole search, which the wizard names on its
+	// match step and counts on its review screen before anything is sent (#508).
 	const requestVerb = useCallback(
 		(verb: Verb): boolean => {
 			const request = listVerbRequest({
@@ -973,7 +971,7 @@ export const MessageList = ({
 	// rows on an ordinary refresh.
 	// Skipped while an escalated run is active: `selectedIds` there is a stale
 	// loaded-rows snapshot from the moment escalation started (the real
-	// selection is the predicate, D2), not something a background refetch
+	// selection is the whole search, D2), not something a background refetch
 	// reshuffling `threads` should be allowed to narrow out from under a count
 	// or a run in progress — that would silently exit selection mode mid-run.
 	useEffect(() => {
@@ -1227,7 +1225,7 @@ export const MessageList = ({
 	// header. With nothing ticked it names the mailbox and carries the header's
 	// own chrome; from the first ticked row the count and the verbs take that
 	// title's place, and the escalation states (issue #212) — the offer,
-	// counting, the escalated predicate, a chunked run's progress — ride on the
+	// counting, the whole search, a chunked run's progress — ride on the
 	// same bar rather than a second one.
 	const activeSelectionBar = (
 		<SelectionTopBar

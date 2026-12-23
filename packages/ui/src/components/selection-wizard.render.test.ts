@@ -522,12 +522,18 @@ describe("RunStepBody", () => {
 				...runProps,
 				state: "runStopped",
 				scope: "once",
-				matched: 4,
+				matched: 1284,
 				applied: 2,
+				failedCount: 1282,
 				failures: messages,
 			}),
 		);
 		assert.match(html, /Stopped after 2/);
+		assert.ok(
+			text(html).includes(
+				`and ${(1282 - messages.length).toLocaleString()} more`,
+			),
+		);
 		assert.match(html, /The rest were not sent/);
 		assert.match(html, /Not confirmed/);
 		assert.doesNotMatch(html, /Server rejected/);

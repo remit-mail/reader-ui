@@ -334,6 +334,45 @@ describe("FilterEditor — what became of the move of existing mail", () => {
 		await dom.waitFor(() => passes().length === 2);
 	});
 
+	it("gives the reason when some mail stayed put, and offers it again", async () => {
+		const dom = await moveExisting(() => ({
+			organizeJobId: "job-1",
+			state: "Complete",
+			matchedCount: 1284,
+			appliedCount: 1200,
+			failedCount: 84,
+			errorMessage: "The mail server closed the connection.",
+		}));
+		await dom.waitFor(() => dom.text().includes("Some mail stayed put"));
+		assert.match(dom.text(), /1,200 of 1,284 moved · 84 failed\./);
+		assert.match(dom.text(), /The mail server closed the connection\./);
+		dom.click(primaryButton(dom, "Try again"));
+		await dom.waitFor(() => passes().length === 2);
+	});
+
+	it("says that it can't read how far the move is, and looks again", async () => {
+		let isReadable = false;
+		const dom = await moveExisting(({ method }) => {
+			if (method === "POST")
+				return { organizeJobId: "job-1", state: "Running" };
+			return isReadable
+				? {
+						organizeJobId: "job-1",
+						state: "Running",
+						matchedCount: 8,
+						appliedCount: 3,
+						failedCount: 0,
+					}
+				: httpError(503);
+		});
+		await dom.waitFor(() => dom.text().includes("its progress over"));
+		assert.match(dom.text(), /Rule saved/);
+		isReadable = true;
+		dom.click(primaryButton(dom, "Check again"));
+		await dom.waitFor(() => dom.text().includes("Moving existing mail"));
+		assert.equal(passes().length, 1);
+	});
+
 	it("isn't sure about the rest when the answer to Continue is lost", async () => {
 		const dom = await moveExisting(({ method }) => {
 			if (method === "POST" && passes().length > 1)
@@ -370,6 +409,21 @@ describe("FilterEditor — what became of the move of existing mail", () => {
 		assert.equal(patchCalls().length, 1);
 		assert.doesNotMatch(dom.text(), /Move existing mail|No mail matches yet —/);
 	});
+});
+
+it("offers no move for a rule on words, which the move can't read", async () => {
+	let closed = false;
+	const filter = filterFixture();
+	const dom = mount(filter, undefined, () => {
+		closed = true;
+	});
+	await settlePreview(dom);
+	addClause(dom, "Has the words", "invoice");
+	await settlePreview(dom);
+	dom.click(primaryButton(dom, "Save rule"));
+	await dom.waitFor(() => closed);
+	assert.equal(patchCalls().length, 1);
+	assert.doesNotMatch(dom.text(), /Move existing mail/);
 });
 
 describe("FilterEditor — scope and expiry are editable (reader #266)", () => {
