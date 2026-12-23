@@ -4,6 +4,7 @@ import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	composeWorld,
 	INBOX,
+	LUNCH_SUBJECT,
 	messageUrl,
 } from "@/mocks/story-frame/compose-world";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
@@ -94,6 +95,38 @@ export const ComposeOnThePhone: Story = {
 		);
 		const sheet = await page().findByRole("dialog");
 		await expect(within(sheet).getByLabelText("To:")).toBeVisible();
+	},
+};
+
+export const UndoOnThePhone: Story = {
+	tags: ["!dev"],
+	args: { url: `/mail/${INBOX}` },
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	parameters: {
+		msw: { handlers: mailHandlers(world, { remembersMoves: true }) },
+	},
+	play: async () => {
+		for (const subject of ["Q3 planning", LUNCH_SUBJECT]) {
+			await userEvent.click(await page().findByText(subject));
+			await userEvent.click(
+				await page().findByRole("button", { name: "Move to Trash" }),
+			);
+			// One line at a time: a second one fails this query.
+			const undo = await page().findByRole("button", { name: "Undo" });
+			const { bottom } = undo.getBoundingClientRect();
+			const bar = page().getByRole("navigation", { name: "Apps" });
+			await expect(bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().top);
+			await expect(page().getByText("Moved to Trash")).toBeVisible();
+			await expect(
+				page().queryByRole("button", { name: "Back to messages" }),
+			).toBeNull();
+		}
+		await userEvent.click(page().getByRole("button", { name: "Undo" }));
+		await waitFor(() =>
+			expect(page().queryByText(/Undoing|Moved to Trash/)).toBeNull(),
+		);
+		await expect(await page().findByText(LUNCH_SUBJECT)).toBeVisible();
+		await expect(page().queryByText("Q3 planning")).toBeNull();
 	},
 };
 

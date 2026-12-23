@@ -1,6 +1,8 @@
 import type {
+	RemitImapAccountResponse,
 	RemitImapCanonicalMailboxRole,
 	RemitImapFolderAppointment,
+	RemitImapSidebarFolderRow,
 } from "@remit/api-http-client/types.gen.ts";
 import {
 	type MailboxPath,
@@ -124,3 +126,17 @@ export function toRoleAppointments(
 	}
 	return result;
 }
+
+/** A folder's label under the roles of the account that holds it. */
+export const labelForMailboxId = (
+	mailboxId: string,
+	folders: readonly RemitImapSidebarFolderRow[],
+	accounts: readonly RemitImapAccountResponse[],
+	translator: Translator,
+): string | null => {
+	const folder = folders.find((one) => one.mailboxId === mailboxId);
+	const account = accounts.find((one) => one.accountId === folder?.accountId);
+	if (!folder || !account) return null;
+	const role = buildMailboxRoleMap(account.folderAppointments).get(mailboxId);
+	return labelForMailbox(folder, role, translator);
+};

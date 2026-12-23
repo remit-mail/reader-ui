@@ -930,6 +930,7 @@ export { Skeleton } from "./components/ui/skeleton.js";
 export { Switch } from "./components/ui/switch.js";
 export { Tabs, TabsList, TabsTrigger } from "./components/ui/tabs.js";
 export { Textarea } from "./components/ui/textarea.js";
+export { UndoLine, type UndoLineProps } from "./components/undo-line.js";
 export {
 	CheckRow,
 	type CheckRowProps,
