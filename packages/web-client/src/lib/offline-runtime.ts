@@ -14,7 +14,7 @@ import {
 	storageLock,
 	writeOfflineRecords,
 } from "./offline-store";
-import { isUpdatePrepared, registerUpdateBlocker } from "./pwa-update";
+import { holdUpdates, isUpdatePrepared } from "./pwa-update";
 import { checkSession, sessionSignal } from "./session";
 
 export interface OfflineOptions {
@@ -39,9 +39,7 @@ export class OfflineRuntime {
 	private unreported: unknown[] = [];
 	private disposal = new AbortController();
 	private signal = AbortSignal.any([sessionSignal, this.disposal.signal]);
-	private releaseUpdates = registerUpdateBlocker(() => this.pending > 0);
 	private listeners = new Set<() => void>();
-	private pending = 0;
 	private partitionRead?: Promise<Partition | undefined>;
 	private persistenceRequested = false;
 
@@ -62,7 +60,6 @@ export class OfflineRuntime {
 
 	dispose(): void {
 		this.disposal.abort();
-		this.releaseUpdates();
 	}
 
 	/** Errors from before the page has a banner wait for it. */
@@ -162,14 +159,9 @@ export class OfflineRuntime {
 			throw new OfflineUnavailableError(
 				"App update in progress; download was not saved",
 			);
-		this.pending++;
-		try {
-			const result = await commitOffline(partition, work);
-			void this.storage(!this.persistenceRequested).catch(this.report);
-			return result;
-		} finally {
-			this.pending--;
-		}
+		const result = await holdUpdates(() => commitOffline(partition, work));
+		void this.storage(!this.persistenceRequested).catch(this.report);
+		return result;
 	}
 	async content(
 		url: string,

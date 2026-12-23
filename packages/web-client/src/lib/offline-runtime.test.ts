@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { locks } from "node:worker_threads";
 import {
 	configOperationsGetConfigQueryKey,
 	messageOperationsDescribeMessageQueryKey,
@@ -7,6 +8,7 @@ import {
 	unifiedThreadOperationsListAllThreadsQueryKey,
 	userSettingsOperationsGetUserSettingsQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { indexedDB } from "fake-indexeddb";
 import { createShellQueryClient } from "../shell/query-client";
 import { installOfflineRuntime } from "./offline-runtime";
 import {
@@ -14,6 +16,7 @@ import {
 	OFFLINE_FORMAT,
 	type Partition,
 	SAVE_FAILED,
+	writeOfflineRecords,
 } from "./offline-store";
 import { canUpdate } from "./pwa-update";
 
@@ -89,13 +92,21 @@ test("the offline shell runs reading queries offline and refetches them on recon
 		assert.deepEqual({ ...client.getQueryDefaults(key) }, {});
 });
 
-test("a cleared runtime stops listening to the worker and no longer blocks an update", (t) => {
+test("clearing the runtime detaches the worker at once, and a started write blocks an update until it settles", async (t) => {
 	const worker = new EventTarget();
-	Object.defineProperty(navigator, "serviceWorker", {
-		value: worker,
-		configurable: true,
+	Object.defineProperties(navigator, {
+		serviceWorker: { value: worker, configurable: true },
+		locks: { value: locks },
+		storage: {
+			value: {
+				persist: async () => true,
+				estimate: async () => ({ usage: 0 }),
+			},
+		},
 	});
 	t.after(() => Reflect.deleteProperty(navigator, "serviceWorker"));
+	Object.assign(globalThis, { indexedDB });
+	await writeOfflineRecords({ partition });
 	const saveFailed = () =>
 		worker.dispatchEvent(
 			new MessageEvent("message", { data: { type: SAVE_FAILED } }),
@@ -103,13 +114,25 @@ test("a cleared runtime stops listening to the worker and no longer blocks an up
 	const reports: unknown[] = [];
 	const runtime = installOfflineRuntime({ sessionUrl: "/api/session" })!;
 	runtime.attachReporter((error) => reports.push(error));
-	void runtime.write(partition, async () => {}).catch(() => {});
+	let finish!: (value: string) => void;
+	let write!: Promise<string>;
+	await new Promise<void>((started) => {
+		write = runtime.write(partition, () => {
+			started();
+			return new Promise((resolve) => {
+				finish = resolve;
+			});
+		});
+	});
 	saveFailed();
 	assert.equal(reports.length, 1);
-	assert.equal(canUpdate(), false);
 
 	installOfflineRuntime();
 	saveFailed();
 	assert.equal(reports.length, 1);
+	assert.equal(canUpdate(), false);
+
+	finish("saved");
+	assert.equal(await write, "saved");
 	assert.equal(canUpdate(), true);
 });
