@@ -143,6 +143,10 @@ export function useCollectionList(
 		collection,
 		textCriteria,
 	);
+	// The server answers a mailbox's requests one at a time, and a search asks at
+	// every pause in the typing. Counts wait for their rows, so text the reader
+	// has typed past never queues any ahead of the search they are waiting for.
+	const rowsAnswered = listing.pageCount > 0;
 
 	// The unified inbox is the one collection the server widens: free text and the
 	// Starred filter both reach every folder. A row then says which folder it is
@@ -188,11 +192,13 @@ export function useCollectionList(
 	const spamCounts = useSpamMatchCounts({
 		criteria: spamCriteria,
 		junkMailboxIds: junkIds,
-		enabled: shouldRequestResultCount({
-			hasSearchQuery: holdsSpamOut,
-			freeText: sq,
-			residualTokenCount: residualTokens.length,
-		}),
+		enabled:
+			rowsAnswered &&
+			shouldRequestResultCount({
+				hasSearchQuery: holdsSpamOut,
+				freeText: sq,
+				residualTokenCount: residualTokens.length,
+			}),
 	});
 	const { rows, spamOffer } = useMemo(() => {
 		if (!holdsSpamOut) return { rows: matches, spamOffer: undefined };
@@ -215,7 +221,7 @@ export function useCollectionList(
 	// `null` while the count is in flight and when it cannot be had, and the
 	// header then shows no number — never a page length dressed as a total.
 	const unreadCount =
-		useCollectionUnreadCount(collection, textCriteria) ?? null;
+		useCollectionUnreadCount(collection, textCriteria, rowsAnswered) ?? null;
 
 	// An empty list has to say how much was looked at, and the answer comes off
 	// the request. Every chip, the free text and every carried token is a field

@@ -73,6 +73,7 @@ import {
 	discoverSettings,
 	getAppPasswordUrl,
 	getDiscoveryStatusMessage,
+	getEmailDomain,
 } from "../../lib/autodiscovery.js";
 import { getPresetById, presetIdForEmail } from "../../lib/provider-presets.js";
 import { invalidateSidebar } from "../../lib/sidebar";
@@ -654,7 +655,7 @@ function StepAddress({
 
 	const handleSubmit = useCallback(async () => {
 		const trimmed = email.trim();
-		if (!trimmed.includes("@") || !trimmed.includes(".")) {
+		if (!getEmailDomain(trimmed)) {
 			setError("Enter a valid email address.");
 			return;
 		}

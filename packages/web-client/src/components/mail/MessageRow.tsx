@@ -175,7 +175,6 @@ const MessageRowComponent = ({
 
 	const { longPressProps } = useLongPress({
 		onLongPress: handleLongPress,
-		accessibilityDescription: isChecked ? "Deselect message" : "Select message",
 	});
 
 	// Intent-based prefetch: by the time the user clicks, the body is in
@@ -209,7 +208,12 @@ const MessageRowComponent = ({
 			onMouseEnter: prefetchMessage,
 			onFocus: handleRowFocus,
 		},
-		isDesktop || !selection ? {} : longPressProps,
+		isDesktop || !selection
+			? {}
+			: {
+					...longPressProps,
+					"aria-description": isChecked ? "Deselect message" : "Select message",
+				},
 	);
 
 	const className = cn(

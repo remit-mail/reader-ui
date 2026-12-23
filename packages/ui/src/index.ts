@@ -267,7 +267,6 @@ export {
 	type PhoneBarProps,
 } from "./components/phone-bar.js";
 export { PhoneDrawer } from "./components/phone-drawer.js";
-export { PullToRefresh } from "./components/pull-to-refresh.js";
 export { quarantineDemoEntries } from "./components/quarantine-fixtures.js";
 export {
 	formatQuarantineReport,
@@ -320,6 +319,7 @@ export type { SearchResult } from "./components/search-result-row.js";
 export {
 	MakeFilterAction,
 	partitionSpamResults,
+	type SearchFailure,
 	type SearchResultSection,
 	SearchResults,
 	type SearchScope,
@@ -438,6 +438,7 @@ export {
 	PopoverContent,
 	PopoverTrigger,
 } from "./components/ui/popover.js";
+export { PullToRefresh } from "./components/ui/pull-to-refresh.js";
 export {
 	Select,
 	SelectContent,
@@ -459,6 +460,7 @@ export {
 } from "./components/ui/table.js";
 export { Tabs, TabsList, TabsTrigger } from "./components/ui/tabs.js";
 export { Textarea } from "./components/ui/textarea.js";
+export { useLongPress } from "./components/ui/use-long-press.js";
 export { UndoLine } from "./components/undo-line.js";
 export { CheckRow, ConnectorTile, ServerFields } from "./components/wizard.js";
 export { WizardOverlay } from "./components/wizard-overlay.js";
@@ -556,7 +558,6 @@ export {
 } from "./lib/server-security.js";
 export { useListCursor } from "./lib/use-list-cursor.js";
 export { useListKeyboard } from "./lib/use-list-keyboard.js";
-export { useLongPress } from "./lib/use-long-press.js";
 export { useMatchMedia } from "./lib/use-match-media.js";
 export {
 	deriveIsMultiSelectMode,

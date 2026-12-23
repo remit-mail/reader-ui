@@ -55,6 +55,8 @@ export interface RemitRuntimeConfig {
 }
 
 export interface RawRuntimeConfig {
+	/** The build that wrote this file; the vite preset adds it. */
+	build?: { commit: string; time: string; entry: string };
 	apiUrl?: string;
 	externalImageProxyUrl?: string;
 	appOrigin?: string;
