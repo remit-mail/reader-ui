@@ -45,6 +45,7 @@ export const collectionThreadsQueryKey = (
 interface CollectionThreads {
 	/** Every matching thread across the pages loaded so far, newest first. */
 	threads: RemitImapThreadMessageResponse[];
+	pageCount: number;
 	isLoading: boolean;
 	isError: boolean;
 	error: unknown;
@@ -52,6 +53,8 @@ interface CollectionThreads {
 	fetchNextPage: () => void;
 	hasNextPage: boolean;
 	isFetchingNextPage: boolean;
+	/** The next page failed. The rows already loaded stand. */
+	isFetchNextPageError: boolean;
 }
 
 export function useCollectionThreads(
@@ -67,6 +70,7 @@ export function useCollectionThreads(
 		fetchNextPage,
 		hasNextPage,
 		isFetchingNextPage,
+		isFetchNextPageError,
 	} = useInfiniteQuery({
 		queryKey: collectionThreadsQueryKey(collection, criteria),
 		queryFn: async ({ pageParam }) => {
@@ -91,13 +95,15 @@ export function useCollectionThreads(
 
 	return {
 		threads,
+		pageCount: data?.pages.length ?? 0,
 		isLoading,
-		isError,
+		isError: isError && !isFetchNextPageError,
 		error,
 		refetch,
 		fetchNextPage,
 		hasNextPage,
 		isFetchingNextPage,
+		isFetchNextPageError,
 	};
 }
 
