@@ -22,13 +22,15 @@ export interface CalendarDraft {
 	title: string;
 	/** The last save failed. */
 	unsaved: boolean;
+	/** The form is open on it, rather than the small card. */
+	inForm: boolean;
 }
 
 /** What one block on the calendar stands for. */
 export type CalendarEntry =
 	| { kind: "event"; event: CalendarEventData }
 	| { kind: "task"; task: CalendarTaskData }
-	| { kind: "draft"; unsaved: boolean }
+	| { kind: "draft"; title: string; unsaved: boolean; inForm: boolean }
 	| { kind: "free"; range: CalendarSlotPick; text: string };
 
 export const DRAFT_ID = "draft";
@@ -152,15 +154,22 @@ export function calendarEntries({
 		});
 	}
 
-	if (draft)
+	if (draft) {
+		const title = draft.title === "" ? "New event" : draft.title;
 		entries.push({
 			id: DRAFT_ID,
-			title: draft.title === "" ? "New event" : draft.title,
+			title: draft.inForm ? `Draft: ${title}` : title,
 			...rangeInstants(draft.range, timeZone),
 			allDay: draft.range.allDay,
 			priority: 1,
-			data: { kind: "draft", unsaved: draft.unsaved },
+			data: {
+				kind: "draft",
+				title,
+				unsaved: draft.unsaved,
+				inForm: draft.inForm,
+			},
 		});
+	}
 
 	return entries;
 }

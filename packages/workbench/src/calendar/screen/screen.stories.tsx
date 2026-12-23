@@ -1,5 +1,6 @@
+import { clockAt } from "@remit/test-dom/clock";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	calendarStoryData,
@@ -36,6 +37,16 @@ const expectDayView = async () => {
 	await expect(
 		await page().findByRole("button", { name: /^Roadmap review,/ }),
 	).toBeVisible();
+};
+
+/** The card finds its block through the calendar view, and throws outside it. */
+const openNewEvent = async () => {
+	await userEvent.click(
+		await page().findByRole("button", { name: "New event" }),
+	);
+	const card = await page().findByRole("dialog", { name: "New event" });
+	await waitFor(() => expect(card).toBeVisible());
+	return card;
 };
 
 export const Idle: Story = {
@@ -139,6 +150,38 @@ export const WeekPicked: Story = {
 	},
 };
 
+/** Today is filled in the small month, also when another week is on screen. */
+export const TodayInAnotherWeek: Story = {
+	name: "Today beside another week",
+	tags: ["!dev"],
+	args: { url: "/calendar/week/2026-06-17" },
+	beforeEach: clockAt(`${STORY_DATE}T09:00:00+02:00`),
+	play: async () => {
+		const side = await page().findByRole("region", {
+			name: "Calendar side pane",
+		});
+		const days = (state: string) =>
+			within(side)
+				.getAllByRole("button")
+				.filter((day) => day.matches(state))
+				.map((day) => day.textContent);
+		await expect(
+			days(
+				"[data-selected-single=true], [data-range-start=true], [data-range-end=true]",
+			),
+		).toEqual(["10"]);
+		await expect(days("[data-range-middle=true]")).toEqual([
+			"15",
+			"16",
+			"17",
+			"18",
+			"19",
+			"20",
+			"21",
+		]);
+	},
+};
+
 export const CalendarListFailed: Story = {
 	name: "Calendar list failed",
 	tags: ["!dev"],
@@ -174,5 +217,34 @@ export const PhoneDay: Story = {
 		await expect(
 			page().getByRole("button", { name: "New event" }),
 		).toBeVisible();
+	},
+};
+
+export const NewEvent: Story = {
+	name: "New event",
+	play: async () => {
+		await openNewEvent();
+	},
+};
+
+/** The sheet lies over the tab bar, which would otherwise cover its Save. */
+export const PhoneNewEvent: Story = {
+	name: "Phone new event",
+	args: { url: dayUrl },
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	play: async () => {
+		const sheet = await openNewEvent();
+		const bar = page()
+			.getByRole("navigation", { name: "Sections" })
+			.getBoundingClientRect();
+		await expect(bar.height).toBeGreaterThan(0);
+		await waitFor(() =>
+			expect(sheet).toContainElement(
+				document.elementFromPoint(
+					bar.x + bar.width / 2,
+					bar.y + bar.height / 2,
+				) as HTMLElement,
+			),
+		);
 	},
 };

@@ -1,5 +1,14 @@
+import { clockAt } from "@remit/test-dom/clock";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { HttpResponse, http } from "msw";
+import {
+	expect,
+	fireEvent,
+	screen,
+	userEvent,
+	waitFor,
+	within,
+} from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
 	billingSuggestion,
@@ -71,6 +80,155 @@ export const New: Story = {
 	},
 };
 
+const nightTrain = {
+	...calendarStoryData.calendarEvents[1],
+	calendarObjectId: "ffffffff-ffff-4fff-8fff-ffffffffffff",
+	icalUid: "uid-night-train",
+	summary: "Night train",
+	start: `${STORY_DATE}T23:00:00+02:00`,
+	end: `${STORY_DATE}T23:45:00+02:00`,
+};
+/** An hour each, so the night train is below the fold in the agenda too. */
+const earlierTrains = Array.from({ length: 22 }, (_, index) => {
+	const hour = String(index).padStart(2, "0");
+	return {
+		...nightTrain,
+		calendarObjectId: `ffffffff-ffff-4fff-8fff-0000000000${hour}`,
+		icalUid: `uid-train-${hour}`,
+		summary: `Train of ${hour}`,
+		start: `${STORY_DATE}T${hour}:00:00+02:00`,
+		end: `${STORY_DATE}T${hour}:45:00+02:00`,
+	};
+});
+const trainHandlers = mailHandlers(
+	mailWorld({
+		...calendarStoryData,
+		calendarEvents: [...earlierTrains, nightTrain],
+		calendarResources: [
+			{
+				...calendarStoryData.calendarResources[0],
+				calendarObjectId: nightTrain.calendarObjectId,
+				summary: nightTrain.summary,
+				dtStart: nightTrain.start,
+				dtEnd: nightTrain.end,
+			},
+		],
+	}),
+);
+
+/** Holds an answer back until the popup is on screen. */
+const afterThePopup = (path: string) =>
+	http.get(path, async () => {
+		await screen.findByRole("dialog", {}, { timeout: 10_000 });
+		return undefined;
+	});
+
+/** The block is in view, with the popup beside it. */
+const expectBeside = (popup: HTMLElement, block: () => HTMLElement) =>
+	waitFor(() => {
+		const drawn = block();
+		const body = drawn.closest("[data-calendar-body]");
+		if (!body) throw new Error("the block is drawn outside the calendar");
+		const at = drawn.getBoundingClientRect();
+		const fold = body.getBoundingClientRect();
+		const card = popup.getBoundingClientRect();
+		expect(at.top).toBeGreaterThanOrEqual(fold.top);
+		expect(at.bottom).toBeLessThanOrEqual(fold.bottom + 1);
+		expect(card.top - at.bottom).toBeLessThan(10);
+		expect(at.top - card.bottom).toBeLessThan(10);
+		expect(card.left - at.right).toBeLessThan(10);
+		expect(at.left - card.right).toBeLessThan(10);
+	});
+
+const besideItsBlock =
+	(title: string): Story["play"] =>
+	async ({ canvasElement }) => {
+		const popup = await screen.findByRole("dialog", { name: title });
+		await expectBeside(popup, () =>
+			within(canvasElement).getByRole("button", { name: new RegExp(title) }),
+		);
+	};
+
+/** An event opened from its address is in view, with its popup beside it. */
+export const Linked: Story = {
+	args: { url: `${STORY_WEEK}/${nightTrain.calendarObjectId}` },
+	parameters: { msw: { handlers: trainHandlers } },
+	play: besideItsBlock(nightTrain.summary),
+};
+
+export const LinkedOnPhone: Story = {
+	...Linked,
+	name: "Linked on a phone",
+	globals: { viewport: { value: "mobile", isRotated: false } },
+};
+
+/** The agenda is drawn once the free time answers, after the popup. */
+export const LinkedInAgenda: Story = {
+	name: "Linked in the agenda",
+	args: {
+		url: `/calendar/agenda/${STORY_DATE}/${nightTrain.calendarObjectId}`,
+	},
+	parameters: {
+		msw: {
+			handlers: [afterThePopup("/api/calendar-free-busy"), ...trainHandlers],
+		},
+	},
+	play: besideItsBlock(nightTrain.summary),
+};
+
+export const LinkedInAgendaOnPhone: Story = {
+	...LinkedInAgenda,
+	name: "Linked in the agenda on a phone",
+	globals: { viewport: { value: "mobile", isRotated: false } },
+};
+
+/** Times typed below the fold bring the range, and the card beside it, into view. */
+export const LateEventTyped: Story = {
+	name: "Late event typed",
+	tags: ["!dev"],
+	args: { url: STORY_WEEK },
+	beforeEach: clockAt(`${STORY_DATE}T09:00:00+02:00`),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "New event" }),
+		);
+		const dialog = await screen.findByRole("dialog", { name: "New event" });
+		const card = within(dialog);
+		await fireEvent.change(card.getByLabelText("Start time"), {
+			target: { value: "22:30" },
+		});
+		await fireEvent.change(card.getByLabelText("End time"), {
+			target: { value: "23:15" },
+		});
+		await expectBeside(dialog, () =>
+			canvas.getByRole("button", { name: / 22:30 - 23:15/ }),
+		);
+		const save = card
+			.getByRole("button", { name: "Save" })
+			.getBoundingClientRect();
+		await expect(save.top).toBeGreaterThanOrEqual(0);
+		await expect(save.bottom).toBeLessThanOrEqual(window.innerHeight);
+	},
+};
+
+/** The week answers once the times are typed, so the card is on screen before the grid. */
+export const LateEventTypedFirst: Story = {
+	...LateEventTyped,
+	name: "Late event typed before the week is drawn",
+	parameters: {
+		msw: {
+			handlers: [
+				http.get("/api/calendar-events", async () => {
+					await screen.findByDisplayValue("23:15", {}, { timeout: 10_000 });
+					return undefined;
+				}),
+				...mailHandlers(mailWorld(calendarStoryData)),
+			],
+		},
+	},
+};
+
 /** The calendar closes its card on an Escape pressed inside it. */
 export const EscapeClosesCard: Story = {
 	args: { url: `/calendar/week/${STORY_DATE}` },
@@ -84,6 +242,9 @@ export const EscapeClosesCard: Story = {
 		within(card).getByRole("button", { name: "Close" }).focus();
 		await userEvent.keyboard("{Escape}");
 		await waitFor(() => expect(card).not.toBeInTheDocument());
+		await expect(
+			canvas.getByRole("button", { name: /^Roadmap review,/ }),
+		).toHaveFocus();
 
 		grid.focus();
 		await userEvent.keyboard("{Enter}");
@@ -120,6 +281,99 @@ export const Edit: Story = {
 		await expect(
 			editor.getByRole("combobox", { name: "Calendar" }),
 		).toBeDisabled();
+	},
+};
+
+/** The month shows the event being edited once, without a block for the form. */
+export const EditInMonth: Story = {
+	name: "Edit in the month",
+	tags: ["!dev"],
+	args: { url: `/calendar/month/${STORY_DATE}` },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: /^Roadmap review,/ }),
+		);
+		const popup = within(
+			await screen.findByRole("dialog", { name: "Roadmap review" }),
+		);
+		await userEvent.click(await popup.findByRole("button", { name: "Edit" }));
+		await canvas.findByRole("form", { name: "Edit event" });
+		await expect(
+			canvas.getByRole("button", { name: /^Roadmap review,/ }),
+		).toBeVisible();
+		await expect(
+			canvas.queryByRole("button", { name: /New event,/ }),
+		).toBeNull();
+	},
+};
+
+/** The month keeps showing where a new event will land once the form is open. */
+export const NewInMonth: Story = {
+	name: "New in the month",
+	tags: ["!dev"],
+	args: { url: `/calendar/month/${STORY_DATE}` },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "New event" }),
+		);
+		const card = within(
+			await screen.findByRole("dialog", { name: "New event" }),
+		);
+		await userEvent.click(card.getByRole("button", { name: "More options" }));
+		await canvas.findByRole("form", { name: "New event" });
+		await expect(
+			canvas.getByRole("button", { name: /New event,/ }),
+		).toBeVisible();
+	},
+};
+
+/** The save adds to it, so the calendar reads the event back. */
+const savedEvents = [...calendarStoryData.calendarEvents];
+
+/** A new event has the focus once the calendar draws it. */
+export const SavedEventFocused: Story = {
+	name: "Saved event focused",
+	tags: ["!dev"],
+	args: { url: STORY_WEEK },
+	beforeEach: () => {
+		savedEvents.length = calendarStoryData.calendarEvents.length;
+	},
+	parameters: {
+		msw: {
+			handlers: [
+				http.post("/api/calendar-events", () => {
+					savedEvents.push(nightTrain);
+					return HttpResponse.json({
+						calendarObjectId: nightTrain.calendarObjectId,
+						sends: [],
+					});
+				}),
+				...mailHandlers(
+					mailWorld({ ...calendarStoryData, calendarEvents: savedEvents }),
+				),
+			],
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "New event" }),
+		);
+		const card = within(
+			await screen.findByRole("dialog", { name: "New event" }),
+		);
+		await userEvent.type(
+			card.getByRole("textbox", { name: "Title" }),
+			nightTrain.summary,
+		);
+		await userEvent.click(card.getByRole("button", { name: "Save" }));
+		await waitFor(() =>
+			expect(
+				canvas.getByRole("button", { name: /^Night train,/ }),
+			).toHaveFocus(),
+		);
 	},
 };
 
@@ -168,19 +422,17 @@ export const RecurrenceEdit: Story = {
 	},
 };
 
+const taskHandlers = mailHandlers(
+	mailWorld({
+		...calendarStoryData,
+		calendars: [...calendarStoryData.calendars, taskList],
+		calendarTasks: [staffingTask],
+	}),
+);
+
 export const Task: Story = {
 	args: { url: `${STORY_WEEK}/task/${staffingTask.calendarTaskId}` },
-	parameters: {
-		msw: {
-			handlers: mailHandlers(
-				mailWorld({
-					...calendarStoryData,
-					calendars: [...calendarStoryData.calendars, taskList],
-					calendarTasks: [staffingTask],
-				}),
-			),
-		},
-	},
+	parameters: { msw: { handlers: taskHandlers } },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const popup = await screen.findByRole("dialog", {
@@ -199,6 +451,18 @@ export const Task: Story = {
 			}),
 		).toBeVisible();
 	},
+};
+
+/** The week is drawn before its tasks answer, and the popup before both. */
+export const LinkedTask: Story = {
+	...Task,
+	name: "Linked task",
+	parameters: {
+		msw: {
+			handlers: [afterThePopup("/api/calendar-tasks"), ...taskHandlers],
+		},
+	},
+	play: besideItsBlock(staffingTask.summary),
 };
 
 export const Suggestion: Story = {

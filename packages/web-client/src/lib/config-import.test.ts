@@ -194,17 +194,17 @@ test("a pending folder names the setting waiting on it, and repeats are folded",
 				{
 					code: "folder_not_found_yet",
 					message: "not here yet",
-					details: { filter: "Waternet", folderPath: "Projecten/Waternet" },
+					details: { filter: "Garden", folderPath: "Projects/Garden" },
 				},
 				{
 					code: "folder_not_found_yet",
 					message: "not here yet",
-					details: { filter: "Waternet", folderPath: "Projecten/Waternet" },
+					details: { filter: "Garden", folderPath: "Projects/Garden" },
 				},
 				{
 					code: "folder_not_found_yet",
 					message: "not here yet",
-					details: { folderPath: "Raadsstukken", accountId: "acct-1" },
+					details: { folderPath: "Reports", accountId: "acct-1" },
 				},
 			],
 		}),
@@ -212,9 +212,9 @@ test("a pending folder names the setting waiting on it, and repeats are folded",
 
 	assert.deepEqual(
 		folders.map((folder) => folder.path),
-		["Projecten/Waternet", "Raadsstukken"],
+		["Projects/Garden", "Reports"],
 	);
-	assert.equal(folders[0].waitingFor, "Rule “Waternet”");
+	assert.equal(folders[0].waitingFor, "Rule “Garden”");
 	assert.equal(folders[1].accountId, "acct-1");
 });
 

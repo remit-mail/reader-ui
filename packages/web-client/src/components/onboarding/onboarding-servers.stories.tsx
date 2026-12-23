@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { getPresetById } from "../../lib/provider-presets";
 import { StepServers } from "./OnboardingWizard";
 
@@ -10,7 +10,21 @@ const meta: Meta<typeof StepServers> = {
 	title: "Playground/Shipped/Onboarding/Servers",
 	component: StepServers,
 	parameters: { layout: "fullscreen" },
+	decorators: [
+		(Story) => (
+			<div className="flex h-dvh flex-col bg-background font-sans text-foreground">
+				<Story />
+			</div>
+		),
+	],
 	args: {
+		flow: {
+			title: "Add an account",
+			steps: [{ title: "Servers", description: "Where the mail lives." }],
+			activeStep: 0,
+			onStepChange: () => {},
+			onExit: () => {},
+		},
 		email: "alice@gmail.com",
 		imapConfig: gmail.imap,
 		smtpConfig: gmail.smtp,
@@ -44,17 +58,22 @@ export const GmailPreset: Story = {
 	},
 };
 
-/** Enter on the provider opens its list; it does not submit the step. */
+/** Enter opens the provider's list and Escape closes it; neither moves the step. */
 export const ProviderByKeyboard: Story = {
 	tags: ["!dev"],
-	args: { onContinue: fn() },
+	args: { onContinue: fn(), onBack: fn() },
 	play: async ({ args, canvasElement }) => {
 		within(canvasElement).getByLabelText("Provider").focus();
 		await userEvent.keyboard("{Enter}");
 		await expect(
 			await screen.findByRole("option", { name: /Gmail/ }),
 		).toBeVisible();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(screen.queryByRole("option", { name: /Gmail/ })).toBeNull(),
+		);
 		await expect(args.onContinue).not.toHaveBeenCalled();
+		await expect(args.onBack).not.toHaveBeenCalled();
 	},
 };
 

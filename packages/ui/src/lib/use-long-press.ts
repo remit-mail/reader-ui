@@ -1,5 +1,10 @@
-import { type FullGestureState, useDrag } from "@use-gesture/react";
-import type { HTMLAttributes, PointerEvent } from "react";
+import { useDrag } from "@use-gesture/react";
+import {
+	type HTMLAttributes,
+	type PointerEvent,
+	useEffect,
+	useRef,
+} from "react";
 import { mergeProps } from "./merge-props.js";
 
 /**
@@ -79,7 +84,15 @@ function swallowReleaseClick(): void {
 
 export const LONG_PRESS_DELAY_MS = 500;
 
+/** A finger that holds still drifts more than 10px, and less than a swipe goes. */
 export const LONG_PRESS_DRIFT_PX = 36;
+
+/**
+ * A swipe can start slower than that. So the press starts over each time the
+ * finger gets this much further from where it began. A hand that shakes doesn't
+ * get further.
+ */
+const REST_PX = 10;
 
 export interface UseLongPressOptions {
 	onLongPress: () => void;
@@ -91,17 +104,6 @@ export interface UseLongPressOptions {
 export interface UseLongPressResult {
 	longPressProps: HTMLAttributes<HTMLElement>;
 }
-
-const holdConfig = (delayMs: number) =>
-	({
-		delay: delayMs,
-		threshold: LONG_PRESS_DRIFT_PX,
-		triggerAllEvents: true,
-		pointer: { keys: false },
-	}) as const;
-
-const isHold = (state: FullGestureState<"drag">): boolean =>
-	state.event.type === "pointerdown" && state.first;
 
 const touchMenuSuppressionProps = {
 	onPointerDown: (event: PointerEvent) => {
@@ -116,13 +118,38 @@ export function useLongPress({
 	delayMs = LONG_PRESS_DELAY_MS,
 	accessibilityDescription,
 }: UseLongPressOptions): UseLongPressResult {
+	const press = useRef<ReturnType<typeof setTimeout>>(undefined);
+	const end = () => {
+		clearTimeout(press.current);
+		press.current = undefined;
+	};
+	useEffect(() => () => clearTimeout(press.current), []);
+
 	const bind = useDrag(
-		(state) => {
-			if (!isHold(state)) return;
-			swallowReleaseClick();
-			onLongPress();
+		({ event, intentional, xy: [x, y], initial: [x0, y0], memo: reached }) => {
+			const moved = event.type === "pointermove";
+			const distance = Math.hypot(x - x0, y - y0);
+			if (moved) {
+				if (press.current === undefined) return;
+				if (!intentional && distance <= reached + REST_PX) return;
+			}
+			end();
+			// `intentional` says that the finger went past the drift. Not `down`: that
+			// stays true while a second finger is on the row.
+			if (intentional || !(moved || event.type === "pointerdown")) return;
+			press.current = setTimeout(() => {
+				end();
+				swallowReleaseClick();
+				onLongPress();
+			}, delayMs);
+			return distance;
 		},
-		{ ...holdConfig(delayMs), enabled: !isDisabled },
+		{
+			threshold: LONG_PRESS_DRIFT_PX,
+			triggerAllEvents: true,
+			pointer: { keys: false },
+			enabled: !isDisabled,
+		},
 	);
 
 	return {

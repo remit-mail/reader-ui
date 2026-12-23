@@ -51,7 +51,7 @@ export const OrganizeTickedRows: Story = {
 	play: async () => {
 		await openWizard(3, "Organize selected messages");
 		await expect(
-			await page().findByText("What should this apply to?"),
+			await page().findByRole("heading", { name: "Apply to" }),
 		).toBeVisible();
 		await expect(page().getByText(matchDoorLabel("selected", 3))).toBeVisible();
 		await expect(
@@ -69,20 +69,41 @@ export const OrganizePropertiesDoor: Story = {
 		);
 		await cont();
 		await expect(
-			await page().findByText("Which properties have to match?"),
+			await page().findByRole("heading", { name: "Properties" }),
 		).toBeVisible();
+	},
+};
+
+export const JumpBackTwoSteps: Story = {
+	tags: ["!dev"],
+	play: async () => {
+		await openWizard(3, "Organize selected messages");
+		await userEvent.click(
+			await page().findByText(matchDoorLabel("properties", 3)),
+		);
+		await cont();
+		await page().findByRole("heading", { name: "Properties" });
+		await cont();
+		await page().findByRole("heading", { name: "Folder" });
+		await userEvent.click(
+			page().getByRole("button", { name: /^Step 1: Apply to/ }),
+		);
+		await page().findByRole("heading", { name: "Apply to" });
+		await expect(window.__TSR_ROUTER__?.state.location.search).toMatchObject({
+			wizard: "match",
+		});
 	},
 };
 
 export const DeleteWithUndo: Story = {
 	play: async () => {
 		await openWizard(2, "Move selected messages to Trash");
-		await page().findByText("What should this apply to?");
+		await page().findByRole("heading", { name: "Apply to" });
 		await userEvent.click(page().getByRole("button", { name: "Delete" }));
 		await expect(
 			await page().findByRole("button", { name: "Undo" }),
 		).toBeVisible();
-		await expect(page().queryByText("Check before it runs")).toBeNull();
+		await expect(page().queryByRole("heading", { name: "Review" })).toBeNull();
 	},
 };
 
@@ -90,9 +111,11 @@ export const MoveFolder: Story = {
 	tags: ["!dev"],
 	play: async () => {
 		await openWizard(2, "Move selected messages");
-		await page().findByText("What should this apply to?");
+		await page().findByRole("heading", { name: "Apply to" });
 		await cont();
-		await expect(await page().findByText("Pick a destination")).toBeVisible();
+		await expect(
+			await page().findByRole("heading", { name: "Folder" }),
+		).toBeVisible();
 		await expect(
 			await page().findByRole("treeitem", { name: /Archive/ }),
 		).toBeVisible();
@@ -106,7 +129,7 @@ export const MakeThisAFilter: Story = {
 			await page().findByRole("button", { name: "Make this a filter" }),
 		);
 		await expect(
-			await page().findByText("Which properties have to match?"),
+			await page().findByRole("heading", { name: "Properties" }),
 		).toBeVisible();
 		await waitFor(() =>
 			expect(page().getAllByText(/invoice/i).length).toBeGreaterThan(0),
@@ -130,7 +153,7 @@ export const SearchThenSelect: Story = {
 			page().getByRole("button", { name: "Organize selected messages" }),
 		);
 		await expect(
-			await page().findByText("What should this apply to?"),
+			await page().findByRole("heading", { name: "Apply to" }),
 		).toBeVisible();
 		await expect(page().getByText(matchDoorLabel("selected", 2))).toBeVisible();
 	},
@@ -144,7 +167,7 @@ export const MakeThisAFilterFromStarred: Story = {
 			await page().findByRole("button", { name: "Make this a filter" }),
 		);
 		await expect(
-			await page().findByText("Which properties have to match?"),
+			await page().findByRole("heading", { name: "Properties" }),
 		).toBeVisible();
 	},
 };
@@ -158,7 +181,7 @@ export const Phone: Story = {
 			page().getByRole("button", { name: "Organize selected messages" }),
 		);
 		await expect(
-			await page().findByText("What should this apply to?"),
+			await page().findByRole("heading", { name: "Apply to" }),
 		).toBeVisible();
 	},
 };

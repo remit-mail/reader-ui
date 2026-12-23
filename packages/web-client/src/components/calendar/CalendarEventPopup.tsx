@@ -12,12 +12,12 @@ import {
 	CalendarPopover,
 	CalendarReplyRow,
 	ConfirmPrompt,
-	calendarChip,
 	type RecurrenceScope,
 	RecurrenceScopePrompt,
+	useCalendarChip,
 } from "@remit/ui";
 import { Navigate } from "@tanstack/react-router";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
 	type CalendarWriteOutcome,
 	calendarInstanceId,
@@ -106,9 +106,9 @@ export function CalendarEventPopup({
 	const [failure, setFailure] = useState<CalendarFailure | undefined>(
 		undefined,
 	);
-	const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 
 	const instanceId = calendarInstanceId(calendarObjectId, recurrenceId ?? "");
+	const anchor = useCalendarChip(instanceId);
 	const event = events.find((candidate) => candidate.id === instanceId);
 	const seriesOnly = recurrenceId === undefined && event === undefined;
 	const occurrence = seriesOnly
@@ -130,10 +130,6 @@ export function CalendarEventPopup({
 		event !== undefined && resource !== undefined && !calendar?.readOnly;
 	const repeats = event !== undefined && event.seriesId !== "";
 
-	useLayoutEffect(() => {
-		setAnchor(event ? calendarChip(event.id) : null);
-	}, [event]);
-
 	const gone = search.kind === "Deleted" || search.kind === "NoOccurrenceFound";
 
 	useEffect(() => {
@@ -145,9 +141,9 @@ export function CalendarEventPopup({
 		if (failure) failureRef.current?.focus();
 	}, [failure]);
 
-	useEffect(() => {
-		return () => calendarChip(instanceId)?.focus();
-	}, [instanceId]);
+	const opener = useRef(anchor);
+	opener.current = anchor;
+	useEffect(() => () => opener.current?.focus(), []);
 
 	const write = (scope: RecurrenceScope | undefined): ScopedWrite => ({
 		calendarObjectId,

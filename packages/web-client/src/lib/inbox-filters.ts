@@ -94,12 +94,12 @@ export const filterReach = (query: ThreadSearchQuery): FilterReach =>
  * reads them. The chips, plus the two scopes a view sets for itself: the
  * account the pills name, and whether muted senders are in.
  *
- * The text parameters are deliberately absent, `from` and `subject` with the
- * free text: all three are typed in one field, and a query being refined is the
- * one change that may keep the previous answer on screen while the next is in
- * flight.
+ * Of the text parameters, `from` and `subject` with the free text, only whether
+ * there is one counts: all three are typed in one field, and a query being
+ * refined is the one change that may keep the previous answer on screen while
+ * the next is in flight. The list without a search answers no query at all.
  */
-export type ListFilterParams = InboxFilterParams & {
+export type ListFilterParams = ThreadSearchQuery & {
 	accountId?: string;
 	muted?: boolean;
 };
@@ -113,8 +113,13 @@ const FILTER_PARAM_NAMES = [
 	"muted",
 ] as const;
 
-const filterIdentity = (query: Record<string, unknown> | undefined): string =>
-	JSON.stringify(FILTER_PARAM_NAMES.map((name) => query?.[name] ?? null));
+const TEXT_PARAM_NAMES = ["query", "from", "subject"] as const;
+
+const filterIdentity = (query: Record<string, unknown>): string =>
+	JSON.stringify([
+		TEXT_PARAM_NAMES.some((name) => query[name] !== undefined),
+		...FILTER_PARAM_NAMES.map((name) => query[name] ?? null),
+	]);
 
 const queryOf = (queryKey: unknown): Record<string, unknown> | undefined => {
 	if (!Array.isArray(queryKey)) return undefined;
