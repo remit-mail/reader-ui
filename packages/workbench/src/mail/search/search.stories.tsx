@@ -304,13 +304,18 @@ export const PhoneRecentSearches: Story = {
 };
 
 /** Emptying the field above the list keeps the user in it, away from the list's shortcuts. */
-const emptyAndTypeOn = async () => {
+const emptyTheField = async () => {
 	const field = await page().findByLabelText("Search mail");
 	await userEvent.click(field);
 	await userEvent.keyboard("{Backspace>7/}");
 	await expect(field).toHaveValue("");
 	await expect(await page().findByText("Q3 planning")).toBeVisible();
 	await expect(field).toHaveFocus();
+	return field;
+};
+
+const emptyAndTypeOn = async () => {
+	const field = await emptyTheField();
 	await userEvent.keyboard("lunch");
 	await expect(field).toHaveValue("lunch");
 	await expect(
@@ -342,5 +347,20 @@ export const PhoneEmptiesTheFieldAfterAResult: Story = {
 			await page().findByRole("button", { name: "Back to messages" }),
 		);
 		await emptyAndTypeOn();
+	},
+};
+
+export const PhoneOpensAnEmailFromTheEmptiedField: Story = {
+	tags: ["!dev"],
+	globals: phone,
+	play: async () => {
+		await shown("Invoice #1042");
+		await emptyTheField();
+		await userEvent.click(page().getByText("Q3 planning"));
+		await userEvent.click(
+			await page().findByRole("button", { name: "Back to messages" }),
+		);
+		await expect(await page().findByText("Q3 planning")).toBeVisible();
+		await expect(page().queryByLabelText("Search mail")).toBeNull();
 	},
 };

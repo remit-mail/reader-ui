@@ -161,6 +161,9 @@ function MailLayout() {
 		setSearchView(viewKey);
 		if (openedSearch?.view !== viewKey) setOpenedSearch(undefined);
 	}
+	// An email covers the field, and Back from it goes to the list, not to an
+	// empty field.
+	if (openedSearch?.as === "field" && opensDetail) setOpenedSearch(undefined);
 	const searchOpen = openedSearch?.view === viewKey && openedSearch.as;
 	const closeSearch = useCallback(() => setOpenedSearch(undefined), []);
 	// The field would otherwise go with the last letter of a query it was shown
