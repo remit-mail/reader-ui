@@ -12,8 +12,6 @@ interface RunReading {
 	failureReason?: string;
 	/** The call that failed may have worked. */
 	unconfirmed?: boolean;
-	/** The same, for the direct run beside a job that is still going. */
-	tickedUnconfirmed?: boolean;
 }
 
 const isUnderway = ({ state }: RunReading): boolean =>
@@ -35,7 +33,7 @@ export const savedRuleRun = <T extends RunReading>(
 	if (!direct) return job;
 	if (direct.failureReason !== undefined)
 		return { ...job, failureReason: direct.failureReason };
-	const going = direct.unconfirmed ? { ...job, tickedUnconfirmed: true } : job;
+	const going = direct.unconfirmed ? { ...job, unconfirmed: true } : job;
 	if (isUnderway(job)) return going;
 	if (isUnderway(direct)) return direct;
 	if (job.state === "statusUnknown") return going;

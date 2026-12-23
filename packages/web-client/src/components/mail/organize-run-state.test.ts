@@ -166,7 +166,7 @@ describe("savedRuleRun", () => {
 		])
 			assert.deepEqual(savedRuleRun<typeof direct | typeof job>(job, direct), {
 				...job,
-				tickedUnconfirmed: true,
+				unconfirmed: true,
 			});
 	});
 

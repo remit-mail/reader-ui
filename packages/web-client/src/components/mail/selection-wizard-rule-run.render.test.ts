@@ -224,6 +224,34 @@ it("goes on where a pass ended, and closes once nothing is left", async () => {
 	assert.equal(requests.to("/messages/move").length, 1);
 });
 
+it("still offers to go on when the status of a finished pass can't be read again", async () => {
+	let offline = false;
+	const { mounted } = await saveRule(
+		() => {
+			if (offline) throw new TypeError("Failed to fetch");
+			return { remainingCount: 320, nextPosition: "p500" };
+		},
+		() => ({ successCount: 1, failureCount: 0 }),
+	);
+	await mounted.waitFor(() => mounted.text().includes("Up to 320 more"));
+	offline = true;
+	void mounted.queryClient.invalidateQueries();
+	await mounted.waitFor(() =>
+		mounted.queryClient
+			.getQueryCache()
+			.getAll()
+			.some(
+				({ state }) =>
+					state.status === "error" &&
+					(state.data as { state?: string } | undefined)?.state === "Complete",
+			),
+	);
+	await mounted.flush();
+	assert.match(mounted.text(), /Up to 320 more/);
+	assert.match(mounted.text(), /Continue/);
+	assert.doesNotMatch(mounted.text(), /no longer there|first try/);
+});
+
 it("saves a rule once when the answer to the first try is lost", async () => {
 	const saved: object[] = [];
 	let reachable = false;

@@ -250,8 +250,6 @@ interface RunSnapshot {
 	failureReason?: string;
 	/** The call that failed may have worked. */
 	unconfirmed?: boolean;
-	/** The same, for ticked mail in other folders while the rule's pass goes on. */
-	tickedUnconfirmed?: boolean;
 }
 
 const NOT_STARTED: RunSnapshot = {
@@ -860,8 +858,11 @@ function SelectionWizardSession({
 	const jobSnapshot = useCallback(
 		(ruleSaved: boolean): RunSnapshot => {
 			const { progress, failure } = organizeJob;
+			// Reading the status changes nothing, so a failed read leaves nothing unsure.
 			const unconfirmed =
-				failure !== undefined && mayHaveHappened(failure.error);
+				failure !== undefined &&
+				failure.kind !== "statusUnreadable" &&
+				mayHaveHappened(failure.error);
 			const state = organizeRunState({
 				failure,
 				isStarting: organizeJob.isStarting,
@@ -1188,7 +1189,6 @@ function SelectionWizardSession({
 					failures: run.failures,
 					failureReason: run.failureReason,
 					unconfirmed: run.unconfirmed,
-					tickedUnconfirmed: run.tickedUnconfirmed,
 					remaining: run.remaining,
 					onRetry: retry,
 					onDismiss: dismiss,

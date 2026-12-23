@@ -58,8 +58,6 @@ interface WizardEntry {
 	runFailureReason?: string;
 	/** The call that failed may have worked. */
 	runUnconfirmed?: boolean;
-	/** The same, for ticked mail in other folders while the rule's pass goes on. */
-	runTickedUnconfirmed?: boolean;
 	failedBeyondNamed?: number;
 	/** Messages a finished delete was refused for. */
 	leftAlone?: number;
@@ -400,7 +398,6 @@ function WizardDriver({
 					entry.failedBeyondNamed ?? entry.leftAlone ?? failures.length,
 				failureReason: entry.runFailureReason,
 				unconfirmed: entry.runUnconfirmed,
-				tickedUnconfirmed: entry.runTickedUnconfirmed,
 				remaining: entry.remaining,
 				onRetry: () =>
 					setRunState(
@@ -1149,7 +1146,7 @@ export const RunRulePassGoesOnMoveUnconfirmed: Story = {
 				startAt: "run",
 				scope: "standing",
 				runState: "backApplyRunning",
-				runTickedUnconfirmed: true,
+				runUnconfirmed: true,
 			}}
 		/>
 	),

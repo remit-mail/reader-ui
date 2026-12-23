@@ -447,10 +447,11 @@ export interface RunOutcome {
 	 * On a saved rule's pass it is why ticked mail in other folders was not sent.
 	 */
 	failureReason?: string;
-	/** The call that failed may have worked: no answer came, or an error halfway. */
+	/**
+	 * The call that failed may have worked: no answer came, or an error halfway.
+	 * While a saved rule's pass goes on, it is the move of ticked mail in other folders.
+	 */
 	unconfirmed?: boolean;
-	/** The same, for ticked mail in other folders while a saved rule's pass goes on. */
-	tickedUnconfirmed?: boolean;
 	/**
 	 * How many messages past this pass may still match. The mail server takes a
 	 * match in passes, and counts what is left before the rule reads it, so fewer
@@ -499,7 +500,6 @@ export const runCopy = ({
 	failed,
 	failureReason,
 	unconfirmed,
-	tickedUnconfirmed,
 	remaining = 0,
 }: RunOutcome): RunCopy => {
 	const { label, present, past } = verbCopy(verb);
@@ -534,11 +534,12 @@ export const runCopy = ({
 			state === "statusUnknown" ||
 			state === "runStopped",
 		failureListLabel: `Not ${done}`,
-		leftAlone: tickedUnconfirmed
-			? "Remit isn't sure about the mail you ticked in other folders. The server didn't confirm its move, so some of it may not have moved. You can try again here when this is done."
-			: failureReason === undefined
-				? undefined
-				: `The mail you ticked in other folders was left alone. ${failureReason} Then tick that mail again to move it.`,
+		leftAlone:
+			inFlight && unconfirmed
+				? "Remit isn't sure about the mail you ticked in other folders. The server didn't confirm its move, so some of it may not have moved. You can try again here when this is done."
+				: failureReason === undefined
+					? undefined
+					: `The mail you ticked in other folders was left alone. ${failureReason} Then tick that mail again to move it.`,
 	};
 
 	if (state === "saving") {
