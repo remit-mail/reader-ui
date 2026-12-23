@@ -89,6 +89,7 @@ interface CollectionThreads {
 export function useCollectionThreads(
 	collection: ThreadCollection,
 	criteria: CollectionCriteria = {},
+	enabled = true,
 ): CollectionThreads {
 	const {
 		data,
@@ -100,7 +101,10 @@ export function useCollectionThreads(
 		hasNextPage,
 		isFetchingNextPage,
 		isFetchNextPageError,
-	} = useInfiniteQuery(collectionThreadsOptions(collection, criteria));
+	} = useInfiniteQuery({
+		...collectionThreadsOptions(collection, criteria),
+		enabled,
+	});
 
 	const threads = useMemo(
 		() => (data?.pages ?? []).flatMap((page) => page.items ?? []),

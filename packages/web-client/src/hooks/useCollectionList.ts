@@ -27,9 +27,19 @@ import {
 } from "./useCollectionThreads";
 import { useJunkMailboxIds } from "./useJunkMailboxIds";
 import { useSearchTokenContext } from "./useSearchTokenContext";
+import { type ShownSearch, useShownSearch } from "./useShownSearch";
 import { useSpamMatchCounts } from "./useSpamMatchCounts";
 
 const NO_FOLDERS: readonly string[] = [];
+
+/** The listing while its rows answer another search than the one typed. */
+const NO_ANSWER = {
+	threads: [],
+	pageCount: 0,
+	isLoading: true,
+	isError: false,
+	hasNextPage: false,
+};
 
 export interface CollectionListData {
 	/** Every message the listing holds; what a verb reads a row's placement off. */
@@ -42,7 +52,9 @@ export interface CollectionListData {
 	searchResults: SearchResult[];
 	spamOffer: SpamOffer | undefined;
 	unreadCount: number | null;
-	/** The free text as the reader typed it. */
+	/** The search the rows answer, and how it relates to the text in the field. */
+	shownSearch: ShownSearch;
+	/** The free text of that search, as the reader typed it. */
 	searchText: string;
 	/** What narrows the list, or none. */
 	listFilter: MessageListFilter | undefined;
@@ -96,46 +108,61 @@ export function useCollectionList(
 		setActiveFilters(new Set());
 	}, []);
 
-	const { freeText: sq, tokens: queryTokens } = useMemo(
-		() =>
-			parseSearchTokens(searchQuery.trim().toLowerCase(), {
-				mailboxesByName,
-				accountsByName,
-			}),
-		[searchQuery, mailboxesByName, accountsByName],
-	);
-	// The same free text in the reader's own casing. The request's copy is folded
-	// to lowercase so equivalent searches share a cache entry; a sentence quoting
-	// the query back to the reader must not be.
-	const { freeText: searchText } = parseSearchTokens(searchQuery.trim(), {
-		mailboxesByName,
-		accountsByName,
-	});
-
 	// The chips and the tokens together, as query parameters: a category typed as
-	// `category:personal` narrows the request exactly as the chip does.
-	const { criteria, residual: residualTokens } = useMemo(
-		() =>
-			collectionCriteria(
+	// `category:personal` narrows the request exactly as the chip does. Free text
+	// is a parameter like every other criterion, so a search is this listing
+	// narrowed rather than a second query beside it, with the same error state,
+	// pagination and loading state.
+	const requestFor = useCallback(
+		(query: string) => {
+			const names = { mailboxesByName, accountsByName };
+			const { freeText, tokens } = parseSearchTokens(
+				query.trim().toLowerCase(),
+				names,
+			);
+			const { criteria, residual } = collectionCriteria(
 				collection,
 				{ category: selectedCategory, attributes: activeFilters },
-				queryTokens,
-			),
-		[collection, selectedCategory, activeFilters, queryTokens],
+				tokens,
+			);
+			return {
+				sq: freeText,
+				queryTokens: tokens,
+				textCriteria: freeText ? { ...criteria, query: freeText } : criteria,
+				residualTokens: residual,
+				// In the reader's own casing. The request's copy is folded to lowercase
+				// so equivalent searches share a cache entry; a sentence quoting the
+				// query back to the reader must not be.
+				searchText: parseSearchTokens(query.trim(), names).freeText,
+			};
+		},
+		[
+			collection,
+			selectedCategory,
+			activeFilters,
+			mailboxesByName,
+			accountsByName,
+		],
 	);
-	const textCriteria = useMemo(
-		() => (sq ? { ...criteria, query: sq } : criteria),
-		[criteria, sq],
-	);
-
-	// One request, free text included. The text is a parameter like every other
-	// criterion, so a search is this listing narrowed rather than a second query
-	// beside it — which is what gives a search the same error state, the same
-	// pagination and the same loading state as the unsearched list.
-	const { threads, ...listing } = useCollectionThreads(
+	const asked = useCollectionThreads(
 		collection,
-		textCriteria,
+		requestFor(searchQuery).textCriteria,
 	);
+	const shownSearch = useShownSearch(asked.pageCount > 0 || asked.isError);
+	const { sq, queryTokens, textCriteria, residualTokens, searchText } = useMemo(
+		() => requestFor(shownSearch.query),
+		[requestFor, shownSearch.query],
+	);
+	// Only `asked` asks. This reads the answer that is already there.
+	const kept = useCollectionThreads(collection, textCriteria, false);
+	const isKept = shownSearch.query !== searchQuery;
+	const isWaiting =
+		shownSearch.answer === "waiting" ||
+		(isKept && kept.pageCount === 0 && !kept.isError);
+	const shown = isKept ? kept : asked;
+	const { threads, ...listing } = isWaiting
+		? { ...shown, ...NO_ANSWER }
+		: shown;
 	// The server answers a mailbox's requests one at a time, and a search asks at
 	// every pause in the typing. Counts wait for their rows, so text the reader
 	// has typed past never queues any ahead of the search they are waiting for.
@@ -212,9 +239,15 @@ export function useCollectionList(
 	}, [holdsSpamOut, matches, searchResults, spamCounts]);
 
 	// `null` while the count is in flight and when it cannot be had, and the
-	// header then shows no number — never a page length dressed as a total.
+	// header then shows no number — never a page length dressed as a total, nor
+	// the count of an older search.
+	const countedUnread = useCollectionUnreadCount(
+		collection,
+		textCriteria,
+		rowsAnswered,
+	);
 	const unreadCount =
-		useCollectionUnreadCount(collection, textCriteria, rowsAnswered) ?? null;
+		shownSearch.answer === "answered" ? (countedUnread ?? null) : null;
 
 	// An empty list has to say how much was looked at, and the answer comes off
 	// the request. Every chip, the free text and every carried token is a field
@@ -248,6 +281,7 @@ export function useCollectionList(
 		searchResults,
 		spamOffer,
 		unreadCount,
+		shownSearch,
 		searchText,
 		listFilter,
 		selectedCategory,

@@ -20,6 +20,7 @@ import {
 	type SearchResult,
 } from "@remit/ui";
 import type { ReactNode } from "react";
+import type { ShownSearch } from "../../hooks/useShownSearch";
 import { useMailContext } from "../../lib/mail-context";
 import type { SpamOffer } from "../../lib/spam-offer";
 import { MailListHeader } from "./MailListHeader";
@@ -38,6 +39,8 @@ interface MailViewChromeProps {
 	children: ReactNode;
 	/** Pinned below the scrollable list (e.g. the keyboard hint bar). */
 	footer?: ReactNode;
+	/** The search the results answer; see `MailListHeader`. */
+	shownSearch: ShownSearch;
 	/** Literal/instant results — the "Top matches" section. */
 	searchResults?: SearchResult[];
 	searchLoading?: boolean;
@@ -71,6 +74,7 @@ export function MailViewChrome({
 	onClearFilters,
 	children,
 	footer,
+	shownSearch,
 	searchResults,
 	searchLoading,
 	searchFailure,
@@ -101,6 +105,7 @@ export function MailViewChrome({
 				unreadCount={unreadCount}
 				footer={footer}
 				searchFilter={filterConfig}
+				shownSearch={shownSearch}
 				searchResults={searchResults}
 				searchLoading={searchLoading}
 				searchFailure={searchFailure}

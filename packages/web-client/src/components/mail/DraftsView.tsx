@@ -35,6 +35,9 @@ import {
 	EmptyHeader,
 	EmptyMedia,
 	EmptyTitle,
+	KeptResults,
+	MessageListLoading,
+	SearchingStatus,
 	SenderAvatar,
 	type ThreadRowData,
 	type ThreadSection,
@@ -46,6 +49,7 @@ import { useMemo } from "react";
 
 import { useLayoutTier } from "../../hooks/useLayoutTier";
 import { groupDraftSections } from "../../lib/drafts";
+import { useMailContext } from "../../lib/mail-context";
 import { useComposeDraftId, useEditDraft, useOpenThread } from "../../routing";
 import { ListHeader } from "./ListHeader";
 
@@ -170,6 +174,10 @@ interface DraftsViewProps {
 	selectedMessageId?: string;
 	/** IMAP thread rows already loaded for the \Drafts mailbox. */
 	imapThreads: RemitImapThreadMessageResponse[];
+	/** Those rows are on their way. */
+	isLoading: boolean;
+	/** They answer the search before the one in the field. */
+	stale: boolean;
 	/** Mailbox display name (e.g. "Drafts"). */
 	title: string;
 	/** Total unread count for the header. */
@@ -180,6 +188,8 @@ export function DraftsView({
 	accountId,
 	selectedMessageId,
 	imapThreads,
+	isLoading,
+	stale,
 	title,
 	unreadCount,
 }: DraftsViewProps) {
@@ -227,10 +237,13 @@ export function DraftsView({
 	};
 
 	const isEmpty = sections.length === 0;
+	const { searchInput } = useMailContext();
+	const isSearching = searchInput.trim() !== "" && (stale || isLoading);
 
 	return (
 		<section className="flex h-full w-full flex-col">
 			<ListHeader title={title}>
+				<SearchingStatus searching={isSearching} />
 				{!isPhone && (unreadCount ?? 0) > 0 && (
 					<span className="shrink-0 text-xs text-faint tabular-nums">
 						{unreadCount} unread
@@ -239,7 +252,8 @@ export function DraftsView({
 			</ListHeader>
 
 			{/* Scrollable body */}
-			<div
+			<KeptResults
+				stale={stale}
 				className={cn(
 					"flex-1 overflow-y-auto",
 					// Nothing to scroll past the bar, so the message sits as high as in the
@@ -248,7 +262,9 @@ export function DraftsView({
 						"pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]",
 				)}
 			>
-				{isEmpty ? (
+				{isLoading ? (
+					<MessageListLoading />
+				) : isEmpty ? (
 					<Empty className="h-full">
 						<EmptyHeader>
 							<EmptyMedia variant="icon">
@@ -300,7 +316,7 @@ export function DraftsView({
 						</div>
 					))
 				)}
-			</div>
+			</KeptResults>
 		</section>
 	);
 }
