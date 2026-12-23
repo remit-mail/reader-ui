@@ -252,3 +252,20 @@ test("a failed read of the new settings keeps the mail on screen and can be trie
 	await dom.waitFor(() => swipes().trash, "the swipes");
 	assert.doesNotMatch(dom.text(), /Couldn't load your account/);
 });
+
+test("a failed refresh of the settings leaves a known account its swipes", async (t) => {
+	const { dom, server, poll, swipes } = await openInbox(t, {
+		settingsSaw: ROLES,
+		folders: ROLES,
+		lastSyncAt: Date.now(),
+	});
+	await poll();
+	server.folders = [...ROLES, "Work"];
+	server.settingsFail = true;
+	await poll();
+	await dom.waitFor(
+		() => dom.text().includes("Couldn't load your account"),
+		"the failure",
+	);
+	assert.deepEqual(swipes(), BOTH);
+});
