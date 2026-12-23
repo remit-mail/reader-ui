@@ -2,11 +2,13 @@
  * The composer let the person pick another From account on a saved draft and
  * never told the server, so the mail left from the first account.
  *
- * The stub keeps a draft the way the server does and records what a send takes.
+ * The stub keeps a draft the way the server does: another account gives it
+ * another id, the old id is gone, and a send takes what is stored.
  */
 
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { afterEach, describe, it, mock } from "node:test";
+import { BroadcastChannel } from "node:worker_threads";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	type AnyRouter,
@@ -15,15 +17,44 @@ import {
 	createRouter,
 	RouterContextProvider,
 } from "@tanstack/react-router";
-import { createElement } from "react";
+import { indexedDB } from "fake-indexeddb";
+import { createElement, useState } from "react";
+import { installSession } from "../../lib/session";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
-import { type HttpMock, mockFetch } from "../../test-support/http";
+import {
+	type HttpCall,
+	type HttpMock,
+	httpError,
+	mockFetch,
+} from "../../test-support/http";
+import { ErrorBannerProvider } from "../ui/ErrorBannerProvider";
 import { ComposeForm } from "./ComposeForm";
 import { ComposeProvider } from "./ComposeProvider";
+import "../../lib/client";
 
 (globalThis as { self?: typeof globalThis }).self ??= globalThis;
+Object.defineProperty(globalThis, "sessionStorage", {
+	configurable: true,
+	value: window.sessionStorage,
+});
+Object.assign(globalThis, { indexedDB });
+const originalChannel = globalThis.BroadcastChannel;
+globalThis.BroadcastChannel = class extends BroadcastChannel {
+	constructor(name: string) {
+		super(name);
+		this.unref();
+	}
+} as unknown as typeof globalThis.BroadcastChannel;
+installSession({
+	getToken: async () => null,
+	signOut: () => {},
+	signInUrl: "/",
+	stop: () => {},
+	sessionUrl: "/api/session",
+});
+globalThis.BroadcastChannel = originalChannel;
 
-const DRAFT_ID = "draft-1";
+const AUTOSAVE_MS = 2300;
 
 const accounts = ["first", "second"].map((name) => ({
 	accountId: `acc-${name}`,
@@ -31,40 +62,112 @@ const accounts = ["first", "second"].map((name) => ({
 	smtpEnabled: true,
 })) as unknown as RemitImapAccountResponse[];
 const [first, second] = accounts;
+assert.ok(first && second);
 
+const csv = {
+	outboxAttachmentId: "file-1",
+	filename: "numbers.csv",
+	contentId: "file-1@remit",
+	contentType: "text/csv",
+	contentUrl: "https://content.test/file-1",
+	sizeBytes: 5,
+	state: "Stored",
+};
 const savedDraft = {
-	outboxMessageId: DRAFT_ID,
+	outboxMessageId: "draft-1",
 	accountId: first.accountId,
 	fromAddress: first.email,
-	toAddresses: ["recipient@example.com"],
+	toAddresses: ["friend@example.com"],
 	ccAddresses: [],
 	bccAddresses: [],
-	subject: "Subject",
-	textBody: "Text",
+	subject: "Numbers",
+	textBody: "See you Thursday.",
 	htmlBody: "",
 	references: [],
-	attachments: [],
+	attachments: [csv],
 	status: "draft",
 };
+type Stored = typeof savedDraft & { lastError?: string };
 
 let harness: DomHarness;
 let http: HttpMock;
-let sent: Record<string, unknown> | undefined;
+let stored: Stored;
+let sent: Stored[];
+let openId: string | undefined;
+/** Answers a request in place of the server, or holds it back. */
+let onUpdate: (call: HttpCall) => unknown;
+let onUpload: () => Promise<void>;
 
 afterEach(() => {
 	harness.close();
 	http.restore();
+	window.sessionStorage.clear();
+	mock.restoreAll();
 });
 
-const mount = async (status: string): Promise<void> => {
-	let stored: Record<string, unknown> = { ...savedDraft, status };
-	sent = undefined;
-	http = mockFetch((call) => {
-		if (call.path.endsWith("/config")) return { accounts };
-		if (call.path.endsWith("/send")) sent = stored;
-		else if (call.method === "PATCH") stored = { ...stored, ...call.body };
-		return stored;
+const update = ({ body = {} }: HttpCall): Stored => {
+	const { accountId, attachmentIds, ...edit } = body;
+	const kept = (attachmentIds as string[] | undefined) ?? [
+		csv.outboxAttachmentId,
+	];
+	stored = {
+		...stored,
+		...edit,
+		attachments: stored.attachments.filter((file) =>
+			kept.includes(file.outboxAttachmentId),
+		),
+	};
+	const chosen = accounts.find((account) => account.accountId === accountId);
+	if (chosen && chosen.accountId !== stored.accountId) {
+		stored = {
+			...stored,
+			outboxMessageId: `${stored.outboxMessageId}-moved`,
+			accountId: chosen.accountId,
+			fromAddress: chosen.email,
+		};
+	}
+	return stored;
+};
+
+const answer = async (call: HttpCall): Promise<unknown> => {
+	if (call.path === "/api/session") return { partitionKey: "P" };
+	if (call.path.endsWith("/config")) return { accounts };
+	if (call.url.startsWith("https://upload.test")) return onUpload();
+	const [, id] = /\/(draft-[^/]+)/.exec(call.path) ?? [];
+	if (id !== stored.outboxMessageId) {
+		return httpError(404, `OutboxMessage not found: ${id}`);
+	}
+	if (call.path.endsWith("/send")) sent.push(stored);
+	if (call.path.endsWith("/attachments")) {
+		return {
+			...csv,
+			outboxAttachmentId: "file-2",
+			filename: "late.csv",
+			uploadUrl: "https://upload.test/file-2",
+			uploadExpiresAt: Date.now() / 1000 + 900,
+		};
+	}
+	if (call.path.endsWith("/complete")) return csv;
+	if (call.method !== "PATCH") return stored;
+	return (await onUpdate(call)) ?? update(call);
+};
+
+const Composer = () => {
+	const [id, setId] = useState("draft-1");
+	const [isOpen, setOpen] = useState(true);
+	openId = isOpen ? id : undefined;
+	if (!isOpen) return null;
+	return createElement(ComposeForm, {
+		mode: "new",
+		account: first,
+		outboxMessageId: id,
+		onDraftCreated: setId,
+		onClose: () => setOpen(false),
 	});
+};
+
+const mount = async (): Promise<void> => {
+	http = mockFetch(answer);
 	harness = createDomHarness();
 	harness.renderApp(
 		createElement(RouterContextProvider, {
@@ -74,43 +177,225 @@ const mount = async (status: string): Promise<void> => {
 			}) as unknown as AnyRouter,
 			// biome-ignore lint/correctness/noChildrenProp: RouterContextProvider types `children` as a required prop, which createElement's rest-argument form does not satisfy
 			children: createElement(
-				ComposeProvider,
+				ErrorBannerProvider,
 				null,
-				createElement(ComposeForm, {
-					mode: "new",
-					account: first,
-					outboxMessageId: DRAFT_ID,
-					onDraftCreated: () => undefined,
-					onClose: () => undefined,
-				}),
+				createElement(ComposeProvider, null, createElement(Composer)),
 			),
 		}),
 	);
-	await harness.waitFor(
-		() =>
-			harness.query('[aria-label="Remove recipient@example.com"]') !== null,
-		"the draft is on screen",
-	);
+	await harness.waitFor(() => subject().value !== "", "the draft is on screen");
+	await harness.wait(50);
 };
 
+const open = async (draft: Partial<Stored> = {}): Promise<void> => {
+	stored = { ...savedDraft, ...draft };
+	sent = [];
+	onUpdate = () => undefined;
+	onUpload = async () => {};
+	await mount();
+};
+
+const subject = (): HTMLInputElement => {
+	const field = harness.query<HTMLInputElement>("input[data-subject-field]");
+	assert.ok(field);
+	return field;
+};
 const from = () => {
 	const picker = harness.query("#from-account-selector");
 	assert.ok(picker);
 	return picker;
 };
+const chooseFrom = (account: RemitImapAccountResponse) => {
+	harness.select(from(), account.email);
+	assert.equal(harness.selected(from()), account.email);
+};
+const updates = () => http.calls.filter((call) => call.method === "PATCH");
+const pressSend = async () => {
+	harness.click(harness.byText("button", "Send"));
+	await harness.wait(300);
+};
+
+/** Nothing went out, what was typed is stored, and From still shows the choice. */
+const assertKeptOnFirst = (typed: string) => {
+	assert.deepEqual(sent, []);
+	assert.equal(openId, "draft-1");
+	assert.equal(stored.subject, typed);
+	assert.equal(stored.accountId, first.accountId);
+	assert.equal(subject().value, typed);
+	assert.equal(harness.selected(from()), second.email);
+};
 
 describe("a saved draft whose From is changed", () => {
-	for (const status of ["draft", "failed"]) {
-		it(`is sent from the account on screen, opened as ${status}`, async () => {
-			await mount(status);
-			harness.select(from(), second.email);
-			assert.equal(harness.selected(from()), second.email);
+	it("is sent from the account on screen, with its text and its file", async () => {
+		await open();
+		harness.type(subject(), "Typed before Send");
+		chooseFrom(second);
+		await pressSend();
 
-			harness.click(harness.byText("button", "Send"));
-			await harness.waitFor(() => sent !== undefined, "the send went out");
+		assert.deepEqual(sent, [
+			{
+				...savedDraft,
+				outboxMessageId: "draft-1-moved",
+				accountId: second.accountId,
+				fromAddress: second.email,
+				subject: "Typed before Send",
+			},
+		]);
+		assert.equal(openId, undefined);
+	});
 
-			const update = http.calls.filter((call) => call.method === "PATCH").at(-1);
-			assert.equal(sent?.accountId, second.accountId);
+	it("is saved under its new id, and what is typed meanwhile follows", async () => {
+		await open();
+		let release = () => {};
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		onUpdate = () => held;
+		chooseFrom(second);
+		await harness.waitFor(() => updates().length === 1, "the save", 4000);
+		harness.type(subject(), "Typed meanwhile");
+		release();
+		await harness.waitFor(() => openId === "draft-1-moved", "the new id");
+		assert.equal(subject().value, "Typed meanwhile");
+		assert.match(harness.text(), /numbers\.csv/);
+
+		await harness.wait(AUTOSAVE_MS);
+		assert.equal(stored.subject, "Typed meanwhile");
+		assert.equal(updates().length, 2);
+		await pressSend();
+		assert.deepEqual(
+			sent.map(({ accountId, subject: text }) => [accountId, text]),
+			[[second.accountId, "Typed meanwhile"]],
+		);
+	});
+
+	it("waits for a file that is still uploading, and a file can go after it", async () => {
+		await open();
+		let finish = () => {};
+		onUpload = () =>
+			new Promise((resolve) => {
+				finish = resolve;
+			});
+		const input = harness.query<HTMLInputElement>('input[type="file"]');
+		assert.ok(input);
+		Object.defineProperty(input, "files", {
+			configurable: true,
+			value: [new File(["1,2"], "late.csv")],
+		});
+		harness.dispatch(input, new window.Event("change", { bubbles: true }));
+		chooseFrom(second);
+		await harness.wait(AUTOSAVE_MS);
+		assert.equal(openId, "draft-1");
+		assert.equal(harness.selected(from()), second.email);
+
+		finish();
+		await harness.waitFor(() => openId === "draft-1-moved", "the move", 4000);
+		harness.click(harness.byLabel("Remove numbers.csv"));
+		await harness.wait(100);
+		assert.deepEqual(stored.attachments, []);
+		assert.doesNotMatch(harness.text(), /could not be removed/);
+	});
+
+	it("is discarded under its new id when that lands after the press", async () => {
+		await open();
+		let release = () => {};
+		onUpdate = () =>
+			new Promise<void>((resolve) => {
+				release = resolve;
+			});
+		chooseFrom(second);
+		await harness.waitFor(() => updates().length === 1, "the save", 4000);
+		harness.click(harness.byLabel("Discard"));
+		release();
+		await harness.wait(100);
+
+		assert.deepEqual(
+			http.calls
+				.filter((call) => call.method === "DELETE")
+				.map((call) => call.path.split("/").at(-1)),
+			["draft-1-moved"],
+		);
+	});
+
+	it("keeps the choice when the save fails and the page reloads", async () => {
+		await open();
+		onUpdate = () => httpError(500);
+		harness.type(subject(), "Typed before the reload");
+		chooseFrom(second);
+		await harness.wait(AUTOSAVE_MS);
+
+		harness.close();
+		http.restore();
+		onUpdate = () => undefined;
+		await mount();
+		assert.equal(harness.selected(from()), second.email);
+		assert.equal(subject().value, "Typed before the reload");
+		await harness.waitFor(() => openId === "draft-1-moved", "the move", 4000);
+	});
+});
+
+describe("a From change that the server refuses", () => {
+	const reason = "This is a calendar message. Choose that account again.";
+	const refuse = (status: number, message: string) => (call: HttpCall) =>
+		call.body?.accountId ? httpError(status, message) : undefined;
+
+	it("keeps the text and says why, and Send asks again", async () => {
+		await open();
+		onUpdate = refuse(409, reason);
+		chooseFrom(second);
+		harness.type(subject(), "Typed first");
+		await harness.wait(AUTOSAVE_MS);
+		assertKeptOnFirst("Typed first");
+		assert.match(harness.text(), /Couldn't change From/);
+		assert.ok(harness.text().includes(reason));
+
+		harness.type(subject(), "Typed later");
+		await harness.wait(AUTOSAVE_MS);
+		assertKeptOnFirst("Typed later");
+		assert.equal(updates().length, 3);
+
+		await pressSend();
+		assertKeptOnFirst("Typed later");
+		assert.match(harness.text(), /Couldn't send message/);
+
+		chooseFrom(first);
+		await pressSend();
+		assert.deepEqual(
+			sent.map(({ accountId }) => accountId),
+			[first.accountId],
+		);
+	});
+
+	const refusals = {
+		"a mail that was sent before": {
+			draft: { status: "failed", lastError: "550 refused" },
+			respond: refuse(409, "already handed to a send"),
+			says: /An earlier try to send this message from first@example\.com may still arrive/,
+		},
+		"an account that is being removed": {
+			draft: {},
+			respond: refuse(404, "Account not found: acc-second"),
+			says: /The account you chose in From is no longer here/,
+		},
+		"a server that doesn't know the field": {
+			draft: {},
+			respond: (call: HttpCall) => {
+				delete call.body?.accountId;
+			},
+			says: /This server can't change From on a saved draft yet/,
+		},
+	};
+	for (const [name, { draft, respond, says }] of Object.entries(refusals)) {
+		it(`sends nothing for ${name}`, async () => {
+			await open(draft);
+			onUpdate = respond;
+			harness.type(subject(), "Typed first");
+			chooseFrom(second);
+			await pressSend();
+
+			assertKeptOnFirst("Typed first");
+			assert.match(harness.text(), says);
+			assert.doesNotMatch(harness.text(), /not found|This draft is no longer/);
 		});
 	}
 });

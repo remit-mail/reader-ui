@@ -548,13 +548,11 @@ export const ComposeForm = ({
 	// The one change that is not a different document is a save giving this one
 	// its id. That is this session's own content coming back, and blanking the
 	// form there would throw away what is being typed.
-	const adoptedIdRef = useRef<string>(undefined);
 	useEffect(() => {
 		const previous = prevOutboxMessageIdRef.current;
 		if (previous === outboxMessageId) return;
 		prevOutboxMessageIdRef.current = outboxMessageId;
-		if (previous === undefined || adoptedIdRef.current === outboxMessageId)
-			return;
+		if (previous === undefined || openDocumentId === outboxMessageId) return;
 		setDocumentHoldsQuote(outboxMessageId !== undefined);
 		seededModeRef.current =
 			outboxMessageId !== undefined ? modeRef.current : undefined;
@@ -585,7 +583,7 @@ export const ComposeForm = ({
 		setSavedAccountId(undefined);
 		setRefusedAccountId(undefined);
 		setOpenDocumentId(outboxMessageId);
-	}, [outboxMessageId, clearPendingFields, recipientEdits]);
+	}, [outboxMessageId, openDocumentId, clearPendingFields, recipientEdits]);
 
 	const { signature } = useSignature(selectedAccountId);
 	// Read when a new message starts, never depended on: a signature arriving is
@@ -647,7 +645,6 @@ export const ComposeForm = ({
 	// under the caret with the server's copy of it.
 	const adoptSavedDraft = useCallback(
 		(savedId: string) => {
-			adoptedIdRef.current = savedId;
 			setDraftLoaded(true);
 			// What is on screen is what was just written, so the fields belong to
 			// the new draft the moment it exists — before the id has travelled out
@@ -688,6 +685,7 @@ export const ComposeForm = ({
 	} = useSaveDraft({
 		partitionKey: draftPartitionKey,
 		outboxMessageId,
+		savedAccountId,
 		onDraftCreated: adoptSavedDraft,
 		onDraftSaved: handleDraftSaved,
 	});
@@ -1100,10 +1098,9 @@ export const ComposeForm = ({
 		const previous = attachmentDocumentRef.current;
 		if (previous === outboxMessageId) return;
 		attachmentDocumentRef.current = outboxMessageId;
-		if (previous === undefined || adoptedIdRef.current === outboxMessageId)
-			return;
+		if (previous === undefined || openDocumentId === outboxMessageId) return;
 		resetAttachments(outboxMessageId);
-	}, [outboxMessageId, resetAttachments]);
+	}, [outboxMessageId, openDocumentId, resetAttachments]);
 
 	const attachmentsLoadedForRef = useRef<string | undefined>(undefined);
 	useEffect(() => {
