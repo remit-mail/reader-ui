@@ -91,13 +91,16 @@ const keepUnsavedEdits = (
 	};
 };
 
-/** Text typed during a save that gave the draft another id goes to that id. */
-const moveUnsavedEdits = (key: string, draft: string): void => {
+/**
+ * Text typed while a draft moved goes to its new id. Only from an id: an address
+ * can be another composer's by the time a first save is answered.
+ */
+const moveUnsavedEdits = (from: string, to: string): void => {
 	const store = sessionStore();
-	const value = store?.getItem(key);
+	const value = store?.getItem(unsavedKey(from));
 	if (!store || !value) return;
-	store.removeItem(key);
-	store.setItem(unsavedKey(draft), value);
+	store.removeItem(unsavedKey(from));
+	store.setItem(unsavedKey(to), value);
 };
 
 export const hasUnsavedEdits = (draft: string | undefined): boolean =>
@@ -337,14 +340,11 @@ export const useSaveDraft = ({
 		[contentOf],
 	);
 
-	/** Also when the composer is on another draft by the time the answer comes. */
-	const leaveOldId = useCallback(
-		(key: string, outboxMessageId: string) => {
-			moveUnsavedEdits(key, outboxMessageId);
+	const readListAgain = useCallback(
+		() =>
 			queryClient.invalidateQueries({
 				queryKey: outboxOperationsListOutboxMessagesOptions().queryKey,
-			});
-		},
+			}),
 		[queryClient],
 	);
 
@@ -353,7 +353,6 @@ export const useSaveDraft = ({
 			setSaveState(SAVING);
 			setSaveError(null);
 			const targetId = targetIdRef.current;
-			const keptUnder = unsavedKey(targetId);
 			if (targetId) {
 				const update = (accountId?: string) =>
 					updateMutation.mutateAsync({
@@ -387,8 +386,11 @@ export const useSaveDraft = ({
 				forgetDraftCopy(queryClient, targetId);
 				acknowledge?.(draft.outboxMessageId);
 				setSaveState(SAVED);
-				if (draft.outboxMessageId !== targetId)
-					leaveOldId(keptUnder, draft.outboxMessageId);
+				// Also when the composer is on another draft by now.
+				if (draft.outboxMessageId !== targetId) {
+					moveUnsavedEdits(targetId, draft.outboxMessageId);
+					readListAgain();
+				}
 				if (targetIdRef.current === targetId) {
 					adoptId(draft.outboxMessageId, data);
 					onDraftSavedRef.current({
@@ -407,8 +409,8 @@ export const useSaveDraft = ({
 				},
 			});
 			acknowledge?.(result.outboxMessageId);
-			leaveOldId(keptUnder, result.outboxMessageId);
 			adoptId(result.outboxMessageId, data);
+			readListAgain();
 			onDraftSavedRef.current({
 				draft: result,
 				chosenAccountId: data.accountId,
@@ -420,7 +422,7 @@ export const useSaveDraft = ({
 			createMutation.mutateAsync,
 			updateMutation.mutateAsync,
 			adoptId,
-			leaveOldId,
+			readListAgain,
 			savedAccountIdRef,
 			queryClient,
 		],

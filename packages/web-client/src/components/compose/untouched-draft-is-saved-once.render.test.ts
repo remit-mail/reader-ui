@@ -21,6 +21,7 @@ import { createElement, useState } from "react";
 import {
 	type DraftData,
 	hasUnsavedEdits,
+	takeUnsavedEdits,
 	useSaveDraft,
 } from "../../hooks/useSaveDraft";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
@@ -218,6 +219,29 @@ it("keeps what is typed while the draft is created under that draft until it is 
 		writes().map((call) => call.body?.subject),
 		["First", "Second"],
 	);
+});
+
+it("leaves the text of the next message alone when the one before is created", async () => {
+	http = mockFetch((call) => ({ outboxMessageId: "draft-1", ...call.body }));
+	harness = createDomHarness();
+	const address = window.location.href;
+	const writeAt = (path: string, subject: string) => {
+		window.history.replaceState(null, "", path);
+		harness.renderApp(createElement(Saver, { key: path }));
+		save(draft(subject));
+	};
+	writeAt("/first", "First");
+	await harness.wait(AUTOSAVE_MS / 2);
+	writeAt("/second", "Second");
+	await harness.waitFor(() => writes().length === 1, "the first is created");
+	await harness.wait(50);
+
+	const kept = takeUnsavedEdits("tenant-1", undefined);
+	window.history.replaceState(null, "", address);
+	assert.equal(writes()[0]?.body?.subject, "First");
+	assert.equal(kept?.subject, "Second");
+	assert.equal(hasUnsavedEdits("draft-1"), false);
+	await harness.wait(AUTOSAVE_MS);
 });
 
 it("keeps no copy of a message that was sent", async () => {
