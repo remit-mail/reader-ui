@@ -381,7 +381,7 @@ describe("the Storybook build published under a path prefix", () => {
 				await drag(page, await centre(page, "heading", "Folders"), 250);
 				await gone();
 			};
-			const last = drawer.getByRole("button", { name: "Sign out" });
+			const last = drawer.getByRole("button", { name: "Report a bug" });
 			const first = drawer.getByRole("link", { name: /^Unified inbox/ });
 
 			await last.waitFor();
