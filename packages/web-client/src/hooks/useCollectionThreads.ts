@@ -24,7 +24,11 @@
 import { unifiedThreadOperationsListAllThreadsQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { unifiedThreadOperationsListAllThreads } from "@remit/api-http-client/sdk.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+	infiniteQueryOptions,
+	useInfiniteQuery,
+	useQuery,
+} from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
 	type CollectionCriteria,
@@ -40,6 +44,27 @@ export const collectionThreadsQueryKey = (
 ) =>
 	unifiedThreadOperationsListAllThreadsQueryKey({
 		query: collectionQuery(collection, criteria),
+	});
+
+export const collectionThreadsOptions = (
+	collection: ThreadCollection,
+	criteria: CollectionCriteria = {},
+) =>
+	infiniteQueryOptions({
+		queryKey: collectionThreadsQueryKey(collection, criteria),
+		queryFn: async ({ pageParam }) => {
+			const { data: page } = await unifiedThreadOperationsListAllThreads({
+				query: {
+					...collectionQuery(collection, criteria),
+					continuationToken: pageParam,
+				},
+				throwOnError: true,
+			});
+			return page;
+		},
+		initialPageParam: undefined as string | undefined,
+		getNextPageParam: (lastPage) => lastPage.continuationToken,
+		staleTime: 60_000,
 	});
 
 interface CollectionThreads {
@@ -71,22 +96,7 @@ export function useCollectionThreads(
 		hasNextPage,
 		isFetchingNextPage,
 		isFetchNextPageError,
-	} = useInfiniteQuery({
-		queryKey: collectionThreadsQueryKey(collection, criteria),
-		queryFn: async ({ pageParam }) => {
-			const { data: page } = await unifiedThreadOperationsListAllThreads({
-				query: {
-					...collectionQuery(collection, criteria),
-					continuationToken: pageParam,
-				},
-				throwOnError: true,
-			});
-			return page;
-		},
-		initialPageParam: undefined as string | undefined,
-		getNextPageParam: (lastPage) => lastPage.continuationToken,
-		staleTime: 60_000,
-	});
+	} = useInfiniteQuery(collectionThreadsOptions(collection, criteria));
 
 	const threads = useMemo(
 		() => (data?.pages ?? []).flatMap((page) => page.items ?? []),
