@@ -230,7 +230,6 @@ function AccountsSettings() {
 	const [deletingAccountId, setDeletingAccountId] = useState<string | null>(
 		null,
 	);
-	/** Success message shown after a successful OAuth callback */
 	/** Error message shown when the OAuth flow returned an error */
 	const [oauthErrorMessage, setOauthErrorMessage] = useState<string | null>(
 		null,
