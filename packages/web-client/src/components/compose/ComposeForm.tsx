@@ -83,6 +83,7 @@ import {
 	type QuotedSourceBody,
 	textToHtml,
 } from "./quoted-message.js";
+import { RecipientEdits, type RecipientField } from "./recipient-edits";
 
 const LazyComposeBody = lazy(() =>
 	import("@remit/ui/rich-text").then((m) => ({ default: m.ComposeBody })),
@@ -228,9 +229,6 @@ interface Recipients {
 	cc: AddressEntry[];
 	bcc: AddressEntry[];
 }
-
-/** The fields the original fills. */
-type SeededField = "to" | "cc" | "bcc" | "subject";
 
 /** The fields a send takes its recipients from, in the order they are read. */
 interface AddressFieldHandles {
@@ -518,9 +516,10 @@ export const ComposeForm = ({
 	);
 	/**
 	 * What the reader changed since they asked for this answer. An original that
-	 * lands later leaves these as they are.
+	 * lands later fills the fields around it.
 	 */
-	const editedFieldsRef = useRef(new Set<SeededField>());
+	const [recipientEdits] = useState(() => new RecipientEdits());
+	const subjectEditedRef = useRef(false);
 	/** The Cc entries that came from the original rather than from the reader. */
 	const seededCcRef = useRef<AddressEntry[]>([]);
 	// Read where a mode change must not itself be the trigger.
@@ -534,9 +533,10 @@ export const ComposeForm = ({
 	useEffect(() => {
 		if (askedModeRef.current === mode) return;
 		askedModeRef.current = mode;
-		editedFieldsRef.current.clear();
+		recipientEdits.clear();
+		subjectEditedRef.current = false;
 		clearPendingFields();
-	}, [mode, clearPendingFields]);
+	}, [mode, clearPendingFields, recipientEdits]);
 
 	// A reply learns which account the message reached only once the mailbox it
 	// was delivered to resolves, which lands after the first render. A saved draft
@@ -568,7 +568,8 @@ export const ComposeForm = ({
 		setDocumentHoldsQuote(outboxMessageId !== undefined);
 		seededModeRef.current =
 			outboxMessageId !== undefined ? modeRef.current : undefined;
-		editedFieldsRef.current.clear();
+		recipientEdits.clear();
+		subjectEditedRef.current = false;
 		// A draft brings its own body along in a moment; a new message opens on
 		// the signature, the same document a fresh mount would have started on.
 		const opening = outboxMessageId
@@ -591,7 +592,7 @@ export const ComposeForm = ({
 		loadedPayloadRef.current = undefined;
 		captureLoadedPayloadRef.current = false;
 		setOpenDocumentId(outboxMessageId);
-	}, [outboxMessageId, clearPendingFields]);
+	}, [outboxMessageId, clearPendingFields, recipientEdits]);
 
 	const { signature } = useSignature(selectedAccountId);
 	// Read when a new message starts, never depended on: a signature arriving is
@@ -725,18 +726,14 @@ export const ComposeForm = ({
 		if (draftPartitionKey === undefined && hasUnsavedEdits(outboxMessageId))
 			return;
 		seededModeRef.current = mode;
-		const isUntouched = (field: SeededField) =>
-			!editedFieldsRef.current.has(field);
 
 		if (mode === "reply" || mode === "reply-all") {
 			const { to, cc } = getReplyAddresses(sourceMessage, mode, account?.email);
-			if (isUntouched("to")) setToAddresses(to);
-			if (isUntouched("cc")) {
-				seededCcRef.current = cc;
-				setCcAddresses(cc);
-				if (cc.length > 0) setShowCc(true);
-			}
-			if (isUntouched("subject"))
+			seededCcRef.current = cc;
+			setToAddresses(recipientEdits.fill("to", to));
+			setCcAddresses(recipientEdits.fill("cc", cc));
+			if (cc.length > 0) setShowCc(true);
+			if (!subjectEditedRef.current)
 				setSubject(buildReplySubject(sourceMessage.envelope.subject));
 		}
 
@@ -745,13 +742,20 @@ export const ComposeForm = ({
 		// already there", which sent the forward to the person being answered
 		// (#797).
 		if (mode === "forward") {
-			if (isUntouched("to")) setToAddresses([]);
-			if (isUntouched("cc")) setCcAddresses([]);
-			if (isUntouched("bcc")) setBccAddresses([]);
-			if (isUntouched("subject"))
+			setToAddresses(recipientEdits.fill("to", []));
+			setCcAddresses(recipientEdits.fill("cc", []));
+			setBccAddresses(recipientEdits.fill("bcc", []));
+			if (!subjectEditedRef.current)
 				setSubject(buildForwardSubject(sourceMessage.envelope.subject));
 		}
-	}, [mode, sourceMessage, account?.email, draftPartitionKey, outboxMessageId]);
+	}, [
+		mode,
+		sourceMessage,
+		account?.email,
+		draftPartitionKey,
+		outboxMessageId,
+		recipientEdits,
+	]);
 
 	// The account resolves from the original's mailbox, so it can land after the
 	// fields are filled. The reader then leaves their own Cc (#819), unless they
@@ -1350,12 +1354,20 @@ export const ComposeForm = ({
 		handleSend,
 	]);
 
-	const editing =
-		<T,>(field: SeededField, set: (value: T) => void) =>
-		(value: T) => {
-			editedFieldsRef.current.add(field);
-			set(value);
+	const editRecipients =
+		(
+			field: RecipientField,
+			before: AddressEntry[],
+			set: (after: AddressEntry[]) => void,
+		) =>
+		(after: AddressEntry[]) => {
+			recipientEdits.record(field, before, after);
+			set(after);
 		};
+	const editSubject = (value: string) => {
+		subjectEditedRef.current = true;
+		setSubject(value);
+	};
 
 	const handleAccountChange = useCallback(
 		(acct: RemitImapAccountResponse) => {
@@ -1411,17 +1423,17 @@ export const ComposeForm = ({
 					selectedAccountId={selectedAccountId}
 					onAccountChange={handleAccountChange}
 					toAddresses={toAddresses}
-					setToAddresses={editing("to", setToAddresses)}
+					setToAddresses={editRecipients("to", toAddresses, setToAddresses)}
 					ccAddresses={ccAddresses}
-					setCcAddresses={editing("cc", setCcAddresses)}
+					setCcAddresses={editRecipients("cc", ccAddresses, setCcAddresses)}
 					bccAddresses={bccAddresses}
-					setBccAddresses={editing("bcc", setBccAddresses)}
+					setBccAddresses={editRecipients("bcc", bccAddresses, setBccAddresses)}
 					showCc={showCc}
 					setShowCc={setShowCc}
 					showBcc={showBcc}
 					setShowBcc={setShowBcc}
 					subject={subject}
-					setSubject={editing("subject", setSubject)}
+					setSubject={editSubject}
 					fieldHandles={fieldHandles}
 					onToPendingChange={setPendingTo}
 				/>

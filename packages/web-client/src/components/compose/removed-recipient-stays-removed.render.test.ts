@@ -269,6 +269,60 @@ describe("what a person changed before something loaded", () => {
 		assert.deepEqual(addressesIn("To"), ["sender@example.com"]);
 	});
 
+	it("adds to the people of the original in a reply to all", async () => {
+		await open({ source: undefined });
+		await add("To", "extra@example.com");
+		await add("Cc", "copied@example.com");
+		await add("Cc", "removed@example.com");
+		remove("removed@example.com");
+
+		await loadAgain();
+
+		assert.deepEqual(addressesIn("To"), [
+			"sender@example.com",
+			"extra@example.com",
+		]);
+		assert.deepEqual(addressesIn("Cc"), [
+			"kept@example.com",
+			"copied@example.com",
+		]);
+	});
+
+	it("adds to the sender in a reply", async () => {
+		await open({ mode: "reply", source: undefined });
+		await add("To", "extra@example.com");
+		await add("Cc", "copied@example.com");
+
+		await loadAgain();
+
+		assert.deepEqual(addressesIn("To"), [
+			"sender@example.com",
+			"extra@example.com",
+		]);
+		assert.deepEqual(addressesIn("Cc"), ["copied@example.com"]);
+	});
+
+	it("stays in a forward, which has nobody of its own", async () => {
+		await open({ mode: "forward", source: undefined });
+		await add("To", "extra@example.com");
+		await add("Bcc", "hidden@example.com");
+
+		await loadAgain();
+
+		assert.deepEqual(addressesIn("To"), ["extra@example.com"]);
+		assert.deepEqual(addressesIn("Bcc"), ["hidden@example.com"]);
+	});
+
+	it("does not show in Cc who was put in Bcc", async () => {
+		await open({ source: undefined });
+		await add("Bcc", "kept@example.com");
+
+		await loadAgain();
+
+		assert.deepEqual(addressesIn("Bcc"), ["kept@example.com"]);
+		assert.deepEqual(addressesIn("Cc"), ["removed@example.com"]);
+	});
+
 	it("stays when the original arrives after a press on Reply all", async () => {
 		await open({ mode: "reply", draftId: "draft-1", source: undefined });
 		load({ mode: "reply-all" });

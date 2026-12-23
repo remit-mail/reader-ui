@@ -5,7 +5,11 @@ import {
 	outboxOperationsListOutboxMessagesOptions,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { ComposeSaveState } from "@remit/ui";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+	type QueryClient,
+	useMutation,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { registerUpdateBlocker } from "../lib/pwa-update";
 import { sessionStore } from "../lib/session-storage";
@@ -40,22 +44,6 @@ export type UnsavedEdits = Pick<
 	| "textBody"
 	| "htmlBody"
 >;
-
-const editsOf = ({
-	toAddresses,
-	ccAddresses,
-	bccAddresses,
-	subject,
-	textBody,
-	htmlBody,
-}: DraftData): UnsavedEdits => ({
-	toAddresses,
-	ccAddresses,
-	bccAddresses,
-	subject,
-	textBody,
-	htmlBody,
-});
 
 const UNSAVED = "remit:unsaved-draft:";
 const composerPath = () => `${location.pathname}${location.search}`;
@@ -112,6 +100,20 @@ interface UseSaveDraftOptions {
 	outboxMessageId?: string;
 	onDraftCreated: (id: string) => void;
 }
+
+/**
+ * A write makes the copy that was read out of date, and a composer opens the
+ * draft from that copy. Without one it reads the draft from the server.
+ */
+export const forgetDraftCopy = (
+	queryClient: QueryClient,
+	outboxMessageId: string,
+): void =>
+	queryClient.removeQueries({
+		queryKey: outboxDetailOperationsGetOutboxMessageOptions({
+			path: { outboxMessageId },
+		}).queryKey,
+	});
 
 /**
  * A draft with no To address yet has nothing the create endpoint will accept —
@@ -216,7 +218,22 @@ export const useSaveDraft = ({
 		(data: DraftData) => {
 			if (!partitionKey) return;
 			const key = unsavedKey(targetIdRef.current);
-			return keepUnsavedEdits(key, partitionKey, editsOf(data));
+			const {
+				toAddresses,
+				ccAddresses,
+				bccAddresses,
+				subject,
+				textBody,
+				htmlBody,
+			} = data;
+			return keepUnsavedEdits(key, partitionKey, {
+				toAddresses,
+				ccAddresses,
+				bccAddresses,
+				subject,
+				textBody,
+				htmlBody,
+			});
 		},
 		[partitionKey],
 	);
@@ -240,14 +257,7 @@ export const useSaveDraft = ({
 						references: data.references,
 					},
 				});
-				// A composer opens the draft from this copy, so an old one brings back
-				// what was changed.
-				queryClient.setQueryData(
-					outboxDetailOperationsGetOutboxMessageOptions({
-						path: { outboxMessageId: targetId },
-					}).queryKey,
-					(stored) => stored && { ...stored, ...editsOf(data) },
-				);
+				forgetDraftCopy(queryClient, targetId);
 				acknowledge?.();
 				setSaveState(SAVED);
 				return result;
