@@ -165,7 +165,7 @@ export const EscapeReturnsFocus: Story = {
 		const chip = within(canvasElement).getByRole("button", {
 			name: /^Message language:/,
 		});
-		await expect(chip).toHaveFocus();
+		await waitFor(() => expect(chip).toHaveFocus());
 		await expect(chip).toHaveTextContent("NL");
 	},
 };

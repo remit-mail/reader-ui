@@ -3,7 +3,7 @@ import type { RichTextValue } from "@remit/ui/rich-text";
 import { ComposeBody, type ConversionFailure } from "@remit/ui/rich-text";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 const RICH_DOCUMENT = [
 	"<h2>Quarterly numbers</h2>",
@@ -481,7 +481,7 @@ export const ManualPickSticks: Story = {
 
 		await userEvent.click(chipOf(canvasElement));
 		await userEvent.click(
-			within(canvasElement).getByRole("menuitemradio", { name: /English/ }),
+			await screen.findByRole("menuitemradio", { name: /English/ }),
 		);
 		await expect(chipOf(canvasElement)).toHaveTextContent("EN");
 
@@ -517,15 +517,15 @@ export const ChipFromTheKeyboard: Story = {
 		await expect(chipOf(canvasElement)).toHaveFocus();
 
 		await userEvent.keyboard("{Enter}");
-		await waitFor(async () => {
-			await expect(
-				document.querySelector("[data-testid=compose-language-menu]"),
-			).not.toBeNull();
-		});
+		await waitFor(() =>
+			expect(
+				screen.getByRole("menuitemradio", { name: /Nederlands/ }),
+			).toHaveFocus(),
+		);
 		await userEvent.keyboard("{ArrowDown}{Enter}");
 
 		await expect(chipOf(canvasElement)).toHaveTextContent("EN");
-		await expect(chipOf(canvasElement)).toHaveFocus();
+		await waitFor(() => expect(chipOf(canvasElement)).toHaveFocus());
 		await expect(editable).toHaveAttribute("lang", "en");
 	},
 };
