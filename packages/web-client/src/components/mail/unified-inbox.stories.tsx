@@ -172,8 +172,9 @@ export const PhoneSearchWithTheFilterCleared: Story = {
 		await userEvent.click(
 			await page().findByRole("button", { name: "Clear filter" }, routeLoad),
 		);
+		// The match itself is bold, in an element of its own.
 		await expect(
-			await page().findByText("Dinner on Saturday?", {}, routeLoad),
+			await page().findByText("on Saturday?", {}, routeLoad),
 		).toBeVisible();
 		await expect(page().getByLabelText("Search mail")).toHaveValue("Dinner");
 		await expect(page().queryByRole("button", { name: /^Filter/ })).toBeNull();
