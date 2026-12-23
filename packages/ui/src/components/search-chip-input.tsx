@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useId,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import { Search, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { isEditableTarget } from "../lib/keymap-dispatch.js";
@@ -53,6 +60,8 @@ export interface SearchFieldSuggest {
 	onFocusChange?: (focused: boolean) => void;
 	/** Where to put the caret after the host applied a suggestion. */
 	caret?: SearchCaretRequest;
+	/** The host opened the field to type in. A new object is a new request. */
+	focus?: object;
 }
 
 export interface SearchChipInputProps {
@@ -220,6 +229,16 @@ export const SearchChipInput = ({
 		input.setSelectionRange(request.cursor, request.cursor);
 		suggest?.onCaretChange(request.cursor);
 	});
+
+	// A layout effect, so a host that opens the field with `flushSync` focuses it
+	// within the tap itself, which is what brings up a phone's keyboard.
+	const focusRequest = suggest?.focus;
+	useLayoutEffect(() => {
+		const input = inputRef.current;
+		if (!focusRequest || !input) return;
+		input.focus();
+		input.setSelectionRange(input.value.length, input.value.length);
+	}, [focusRequest]);
 
 	const reportCaret = (input: HTMLInputElement) => {
 		suggest?.onCaretChange(input.selectionStart ?? input.value.length);

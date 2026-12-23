@@ -12,6 +12,7 @@ import {
 	useRouterState,
 } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import { AppFrame } from "../components/layout/AppFrame";
 import { AppShellSkeleton } from "../components/layout/AppShellSkeleton";
 import { MailShellProvider } from "../components/layout/MailShell";
@@ -158,8 +159,8 @@ function MailLayout() {
 	}
 	// An email covers the field, and Back from it goes to the list, not to an
 	// empty field.
-	if (openedSearch?.as === "field" && opensDetail) setOpenedSearch(undefined);
-	const searchOpen = openedSearch?.view === viewKey && openedSearch.as;
+	if (openedSearch && opensDetail) setOpenedSearch(undefined);
+	const searchOpen = openedSearch?.view === viewKey && openedSearch;
 	const closeSearch = useCallback(() => setOpenedSearch(undefined), []);
 	// Esc in the top bar's field (#489), and the way out of a search without
 	// matches, which goes back to the list and not to an empty field.
@@ -186,7 +187,8 @@ function MailLayout() {
 			resultFolderIndex.get(browsed.mailboxId)?.role === "drafts";
 		// These two lists have no search of their own on a phone.
 		if (!isDrafts && browsed.list !== "outbox") {
-			setOpenedSearch({ view: viewKey, as: "screen" });
+			// Within the tap, or a phone does not bring up its keyboard.
+			flushSync(() => setOpenedSearch({ view: viewKey, as: "screen" }));
 			return;
 		}
 		setOpenedSearch({ view: MAIL_INBOX_ROUTE_ID, as: "screen" });
@@ -254,7 +256,7 @@ function MailLayout() {
 					search={{
 						label: "Search",
 						icon: Search,
-						current: searchOpen === "screen",
+						current: searchOpen && searchOpen.as === "screen",
 						onClick: openSearch,
 					}}
 					action={{

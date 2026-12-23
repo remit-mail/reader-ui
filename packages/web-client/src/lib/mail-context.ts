@@ -38,9 +38,10 @@ export interface MailContextValue {
 	/**
 	 * How search is open on this view: Search in the phone's bar opened its
 	 * screen, or the user typed in the field above the list, which then stays when
-	 * they empty it.
+	 * they empty it. Every press of Search is a new object, which puts the cursor
+	 * in the field.
 	 */
-	searchOpen: "screen" | "field" | false;
+	searchOpen: { as: "screen" | "field" } | false;
 	onCloseSearch: () => void;
 	onSearchChange: (query: string) => void;
 	/** Full clear (X button): drops the query and any selected thread (#538). */

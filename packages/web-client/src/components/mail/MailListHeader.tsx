@@ -268,6 +268,8 @@ export function MailListHeader({
 	);
 	// Its own context rather than the chrome: a new offer repaints the field and
 	// leaves the list under it alone.
+	const pressedSearch =
+		searchOpen && searchOpen.as === "screen" ? searchOpen : undefined;
 	const searchSuggest = useMemo<SearchFieldSuggest>(
 		() => ({
 			suggestions,
@@ -275,8 +277,9 @@ export function MailListHeader({
 			onCaretChange: setCaretPosition,
 			onFocusChange: setFieldFocused,
 			...(caretRequest ? { caret: caretRequest } : {}),
+			...(pressedSearch ? { focus: pressedSearch } : {}),
 		}),
-		[suggestions, applySuggestion, caretRequest],
+		[suggestions, applySuggestion, caretRequest, pressedSearch],
 	);
 	const closeSearch = useCallback(() => {
 		onSearchClear();
@@ -511,7 +514,7 @@ export function MailListHeader({
 		],
 	);
 
-	if (tier === "phone" && searchOpen === "screen") {
+	if (tier === "phone" && pressedSearch) {
 		const handleSelectResult = (result: SearchResult) => {
 			setRecentSearches(saveRecentSearch(searchInput));
 			onCloseSearch();

@@ -43,6 +43,7 @@ const world = {
 const inbox = mailboxIdFor(WORK, "Inbox");
 const junk = mailboxIdFor(PERSONAL, "Junk");
 const phone = { viewport: { value: "mobile", isRotated: false } };
+const tablet = { viewport: { value: "tablet", isRotated: false } };
 const widePhone = { viewport: { value: "mobileShort", isRotated: false } };
 
 const meta = {
@@ -391,5 +392,53 @@ export const PhoneLeavesASearchWithoutMatches: Story = {
 		);
 		await expect(await page().findByText("Q3 planning")).toBeVisible();
 		await expect(page().queryByLabelText("Search mail")).toBeNull();
+	},
+};
+
+/** What is typed after Search goes into the field, not to the list's shortcuts. */
+export const PhoneTypesRightAfterSearch: Story = {
+	tags: ["!dev"],
+	args: { url: "/mail/inbox" },
+	globals: phone,
+	play: async () => {
+		await openPhoneSearch();
+		await expect(page().getByLabelText("Search mail")).toHaveFocus();
+		await userEvent.keyboard("lunch");
+		await expect(page().getByLabelText("Search mail")).toHaveValue("lunch");
+		await expect(
+			page().queryByRole("dialog", { name: "New Message" }),
+		).toBeNull();
+	},
+};
+
+export const TabletTypesRightAfterSearch: Story = {
+	tags: ["!dev"],
+	args: { url: `/mail/${inbox}` },
+	globals: tablet,
+	play: async () => {
+		await openPhoneSearch();
+		await expect(page().getByLabelText("Search mail")).toHaveFocus();
+		await userEvent.keyboard("john{Backspace}");
+		await expect(page().getByLabelText("Search mail")).toHaveValue("joh");
+		await expect(page().queryByText("Moved to Trash")).toBeNull();
+	},
+};
+
+/** The field is there already, so Search only moves the cursor to its end. */
+export const TabletTypesOnInAnOpenSearch: Story = {
+	tags: ["!dev"],
+	globals: tablet,
+	play: async () => {
+		await shown("Invoice #1042");
+		await userEvent.click(page().getByRole("button", { name: "Search" }));
+		await userEvent.keyboard(" 1042");
+		await expect(page().getByLabelText("Search mail")).toHaveValue(
+			"invoice 1042",
+		);
+		await userEvent.click(await shown("Invoice #1042"));
+		await userEvent.click(
+			await page().findByRole("button", { name: "Back to messages" }),
+		);
+		await expect(await page().findByLabelText("Search mail")).not.toHaveFocus();
 	},
 };
