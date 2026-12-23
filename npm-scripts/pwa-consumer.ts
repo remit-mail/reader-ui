@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { dirname, extname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import { promisify } from "node:util";
 import type { QueryClient } from "@tanstack/react-query";
 import { chromium, firefox, type Page } from "playwright";
@@ -117,7 +117,7 @@ const build = (outDir: string, scripts: string) =>
 			join(dirname(dist), "node_modules/vite/bin/vite.js"),
 			"build",
 			"--outDir",
-			outDir,
+			basename(outDir),
 		],
 		{
 			cwd: dirname(dist),

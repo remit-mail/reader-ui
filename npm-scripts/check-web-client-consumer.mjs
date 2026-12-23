@@ -173,6 +173,9 @@ try {
 			2,
 		),
 	);
+	// Tailwind reads the class names of every file git does not ignore, and an
+	// earlier build is full of them.
+	writeFileSync(join(consumer, ".gitignore"), "dist*\n");
 	writeFileSync(
 		join(consumer, "src", "main.tsx"),
 		[
