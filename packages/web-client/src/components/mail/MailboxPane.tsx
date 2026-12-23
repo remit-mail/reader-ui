@@ -25,6 +25,7 @@ import {
 } from "@remit/api-http-client/sdk.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
+	formatErrorMessage,
 	inboxFilterConfig,
 	type MessageListFilter,
 	NoThreadSelected,
@@ -347,6 +348,7 @@ function MailboxPaneProvider({
 	const {
 		data: threadsData,
 		isLoading,
+		isPlaceholderData,
 		isError,
 		error,
 		refetch,
@@ -391,11 +393,15 @@ function MailboxPaneProvider({
 	const resultCount = useResultCount({
 		mailboxId,
 		criteria: searchCriteria,
-		enabled: shouldRequestResultCount({
-			hasSearchQuery,
-			freeText,
-			residualTokenCount: residualTokens.length,
-		}),
+		// After the rows, as in `useCollectionList`.
+		enabled:
+			threadsData !== undefined &&
+			!isPlaceholderData &&
+			shouldRequestResultCount({
+				hasSearchQuery,
+				freeText,
+				residualTokenCount: residualTokens.length,
+			}),
 	});
 
 	const { accountId: mailboxAccountId, isLoading: mailboxAccountLoading } =
@@ -867,6 +873,9 @@ function MailboxList({
 
 	const listTitle = mailboxName ?? "Inbox";
 	const preset = useMemo(() => inboxFilterConfig(), []);
+	const searchFailure = isError
+		? { message: formatErrorMessage(error), onRetry }
+		: undefined;
 
 	// Empty Trash, on the same test the Spam rescue strip uses: the open mailbox
 	// is the one this account appoints to the role. Whether it may be emptied is
@@ -1005,6 +1014,7 @@ function MailboxList({
 			onClearFilters={onClearFilters}
 			searchResults={searchResults}
 			searchLoading={isLoading}
+			searchFailure={searchFailure}
 			onSelectSearchResult={handleSelectSearchResult}
 			// A committed mailbox search renders in the body's own `MessageList`
 			// (its threads filter to the results), so the multi-select toolbar and
