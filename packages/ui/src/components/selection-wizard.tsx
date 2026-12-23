@@ -827,8 +827,12 @@ export interface RunStepProps {
 	 * of the retry that would fail identically (#522).
 	 */
 	failureReason?: string;
+	/** What the server said when it refused a call. The same commit can work later. */
+	refusal?: string;
 	/** The call that failed may have worked, so the screen says that it isn't sure. */
 	unconfirmed?: boolean;
+	/** All mail of a second try to erase was in Trash. */
+	wasInTrash?: boolean;
 	/** How many messages past this pass may still match. */
 	remaining?: number;
 	onRetry: () => void;
@@ -850,7 +854,9 @@ const runOutcomeOf = (props: RunStepProps): RunOutcome => ({
 	applied: props.applied,
 	failed: props.failedCount ?? props.failures.length,
 	failureReason: props.failureReason,
+	refusal: props.refusal,
 	unconfirmed: props.unconfirmed,
+	wasInTrash: props.wasInTrash,
 	remaining: props.remaining,
 });
 
@@ -869,9 +875,11 @@ export function RunStepBody(props: RunStepProps) {
 	const copy = runCopy(outcome);
 	// A stopped run confirmed none of these: most were never sent, and the ones
 	// on their way when the stop landed may have gone through anyway. Neither is
-	// a rejection, so neither can be badged as one.
+	// a rejection, so neither can be badged as one. A refusal is in the text above.
+	const stoppedBadge =
+		props.refusal === undefined ? "Not confirmed" : undefined;
 	const failureBadge =
-		props.state === "runStopped" ? "Not confirmed" : "Server rejected";
+		props.state === "runStopped" ? stoppedBadge : "Server rejected";
 
 	return (
 		<div className="space-y-4 pt-2">
@@ -900,9 +908,11 @@ export function RunStepBody(props: RunStepProps) {
 								<p className="truncate text-xs text-muted-foreground">
 									{message.subject}
 								</p>
-								<Badge className="mt-1" variant="warning-light">
-									{failureBadge}
-								</Badge>
+								{failureBadge && (
+									<Badge className="mt-1" variant="warning-light">
+										{failureBadge}
+									</Badge>
+								)}
 							</li>
 						))}
 					</ul>

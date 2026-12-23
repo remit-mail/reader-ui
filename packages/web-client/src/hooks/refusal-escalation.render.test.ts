@@ -244,6 +244,30 @@ describe("a move refused for an unsettled placement", () => {
 	});
 });
 
+it("says in its own words that a delete or a move got no answer", async () => {
+	for (const [path, send] of [
+		["/messages/delete", () => deleteMessages?.(["msg-1"])],
+		["/messages/move", () => moveMessages?.(["msg-1"], ARCHIVE)],
+	] as const) {
+		await mount(
+			responder(path, () => {
+				throw new TypeError("Failed to fetch");
+			}),
+		);
+		await act(async () => {
+			send();
+		});
+		await settle();
+		const text = harness?.text() ?? "";
+		assert.match(text, /This message may not have been (deleted|moved)/);
+		assert.match(text, /Remit got no answer\./);
+		assert.doesNotMatch(text, /Failed to fetch/);
+		assert.ok(harness?.query('[role="status"][data-slot="alert"]'), "amber");
+		harness?.close();
+		http?.restore();
+	}
+});
+
 describe("trying again after a failure", () => {
 	it("never erases mail nobody agreed to erase", async () => {
 		await mount(responder("/messages/delete", broken));

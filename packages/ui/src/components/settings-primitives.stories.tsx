@@ -62,6 +62,12 @@ export const LayoutPhone: Story = {
 	globals: { viewport: { value: "mobile" } },
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
+		for (const name of ["Back to mail", "Open settings menu", /^About/]) {
+			const { width, height } = canvas
+				.getByRole("button", { name })
+				.getBoundingClientRect();
+			await expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+		}
 		await userEvent.click(
 			canvas.getByRole("button", { name: "Open settings menu" }),
 		);
