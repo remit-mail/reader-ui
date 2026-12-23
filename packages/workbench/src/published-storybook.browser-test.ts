@@ -981,8 +981,8 @@ describe("the Storybook build published under a path prefix", () => {
 		await close();
 	});
 
-	const openDrafts = async (device: BrowserContextOptions) => {
-		const context = await browser.newContext(device);
+	const openDrafts = async (device: BrowserContextOptions, from = browser) => {
+		const context = await from.newContext(device);
 		const page = await context.newPage();
 		const deleted: string[] = [];
 		page.on("request", (request) => {
@@ -1015,6 +1015,35 @@ describe("the Storybook build published under a path prefix", () => {
 			assert.deepEqual(deleted, []);
 			await close();
 		});
+
+	it("opens a draft by that tap on a touch screen that claims to hover", async (t) => {
+		// Samsung phones do, before Chromium 149. `hasTouch` would undo the claim.
+		const samsung = await chromium.launch({
+			args: [
+				"--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=2,availablePointerTypes=2",
+			],
+		});
+		t.after(() => samsung.close());
+		const { page, row, deleted } = await openDrafts(
+			{ viewport: phone.viewport },
+			samsung,
+		);
+		assert.ok(
+			await page.evaluate(
+				() => matchMedia("(hover: hover) and (pointer: coarse)").matches,
+			),
+		);
+		const box = await row.boundingBox();
+		assert.ok(box, "Drafts lost its row");
+		await drag(
+			page,
+			{ x: box.x + box.width - 25, y: box.y + box.height / 2 },
+			0,
+			{ moves: 0 },
+		);
+		await page.getByPlaceholder("Subject").waitFor();
+		assert.deepEqual(deleted, []);
+	});
 
 	for (const width of [800, 1440])
 		it(`shows a draft's delete button under a mouse, at ${width}px`, async () => {

@@ -102,8 +102,9 @@ const RemitDraftRow = ({
 	>
 		<FileText className="size-7 shrink-0 text-muted-foreground mt-0.5" />
 		<ComfortableRowTextContent thread={row} />
-		{/* It shows on hover, so where nothing hovers a tap would hit it unseen. */}
-		<div className="hidden items-center gap-1 shrink-0 [@media(hover:hover)]:flex">
+		{/* It shows on hover, so a finger would hit it unseen. Some Samsung phones
+		    claim to hover, so the pointer has to be fine as well. */}
+		<div className="hidden items-center gap-1 shrink-0 [@media(hover:hover)_and_(pointer:fine)]:flex">
 			<button
 				type="button"
 				onClick={(e) => {
