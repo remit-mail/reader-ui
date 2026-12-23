@@ -111,6 +111,20 @@ export const RecipientsStillLoading: Story = {
 		await expect(
 			page().queryByRole("button", { name: /^Remove ada/i }),
 		).toBeNull();
+
+		// Half an address can read as a whole one, so it waits too.
+		await userEvent.clear(input);
+		await userEvent.type(input, "ada@acme.exampl{ArrowDown}{Enter}{Enter}");
+		await userEvent.tab();
+		await expect(input).toHaveValue("ada@acme.exampl");
+
+		contacts.answer();
+		await userEvent.click(
+			await page().findByRole("option", { name: /Ada Lovelace/ }),
+		);
+		await expect(
+			page().getByRole("button", { name: "Remove ada@acme.example" }),
+		).toBeVisible();
 	},
 };
 

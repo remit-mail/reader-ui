@@ -276,6 +276,11 @@ export const GuestsStillLoading: Story = {
 		await expect(input).toHaveValue("grace");
 		await expect(card.queryByRole("list", { name: "Guests" })).toBeNull();
 
+		// Half an address can read as a whole one, so it waits too.
+		await userEvent.clear(input);
+		await userEvent.type(input, "grace@example.o{ArrowDown}{Enter}{Enter}");
+		await expect(input).toHaveValue("grace@example.o");
+
 		contacts.answer();
 		// A click, because the list may open on its first option for the early arrow.
 		await userEvent.click(

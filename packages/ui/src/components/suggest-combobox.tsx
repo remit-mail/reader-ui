@@ -48,11 +48,12 @@ export interface SuggestComboboxProps {
 	/** Enter took the text as typed. The list takes it for a highlighted option. */
 	onEnter?: InputKeyHandler;
 	/**
-	 * Text that needs no suggestion, so Enter takes it without waiting for one. Any
-	 * other text waits as long as a list is coming or open. Without this, any text
-	 * will do, and a second Enter takes it.
+	 * After an arrow key the text waits as long as a list is coming or open, also
+	 * when it already reads as a whole value. Without this, a second Enter takes it.
 	 */
-	isComplete?: (value: string) => boolean;
+	waitsForList?: boolean;
+	/** Tab takes the text as Enter does, so it waits as Enter does. */
+	tabAccepts?: boolean;
 	/**
 	 * The field, built on one of the combobox inputs. One that uses `onEnter`
 	 * passes the key handler on to its input.
@@ -76,7 +77,8 @@ export function SuggestCombobox({
 	reopens = false,
 	onHighlight,
 	onEnter,
-	isComplete,
+	waitsForList = false,
+	tabAccepts = false,
 	children,
 }: SuggestComboboxProps) {
 	const [offered, setOffered] = useState(false);
@@ -93,10 +95,12 @@ export function SuggestCombobox({
 	const onKeyDown: InputKeyHandler = (event) => {
 		if (event.key === "ArrowDown" || event.key === "ArrowUp")
 			reached.current = true;
+		const accepts =
+			event.key === "Enter" || (tabAccepts && event.key === "Tab");
 		// A list on its way out still has its highlight, and no longer takes Enter.
-		if (event.key !== "Enter" || (open && highlighted.current)) return;
-		const waits = reached.current && (pending || open) && !isComplete?.(value);
-		reached.current = waits && isComplete !== undefined;
+		if (!accepts || (open && highlighted.current)) return;
+		const waits = reached.current && (pending || open);
+		reached.current = waits && waitsForList;
 		if (!waits) {
 			onEnter?.(event);
 			return;

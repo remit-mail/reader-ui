@@ -123,7 +123,7 @@ export function CalendarGuestsField({
 				pending={pending}
 				onPick={(suggestion) => commit(suggestion.value)}
 				label="Guest suggestions"
-				isComplete={(text) => parseGuest(text).valid}
+				waitsForList
 				onEnter={(event) => {
 					if (draft.trim() === "") return;
 					event.preventDefault();

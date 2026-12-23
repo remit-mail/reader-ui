@@ -33,7 +33,7 @@ export const AddressField = ({
 	const [query, setQuery] = useState("");
 	const debouncedQuery = useDebouncedValue(query, 200);
 
-	const { data } = useQuery({
+	const { data, isLoading } = useQuery({
 		...addressOperationsSearchAddressesOptions({
 			query: { q: debouncedQuery, limit: 8 },
 		}),
@@ -58,6 +58,9 @@ export const AddressField = ({
 			onChange={onChange}
 			placeholder={placeholder}
 			suggestions={suggestions}
+			suggestionsPending={
+				query.length >= 2 && (query !== debouncedQuery || isLoading)
+			}
 			onQueryChange={setQuery}
 			onPendingChange={onPendingChange}
 			ref={ref}
