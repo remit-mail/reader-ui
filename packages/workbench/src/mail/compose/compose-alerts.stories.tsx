@@ -20,11 +20,23 @@ type Story = StoryObj<typeof ComposeSmtpAlert>;
 export const NoSmtp: Story = {};
 
 export const NothingToForward: Story = {
-	render: () => <ComposeQuoteMissingAlert mode="forward" />,
+	render: () => (
+		<ComposeQuoteMissingAlert mode="forward" reason="attachments-only" />
+	),
 };
 
 export const NothingToQuote: Story = {
-	render: () => <ComposeQuoteMissingAlert mode="reply" />,
+	render: () => (
+		<ComposeQuoteMissingAlert mode="reply" reason="attachments-only" />
+	),
+};
+
+export const TooLargeToForward: Story = {
+	render: () => <ComposeQuoteMissingAlert mode="forward" reason="too-large" />,
+};
+
+export const TooLargeToQuote: Story = {
+	render: () => <ComposeQuoteMissingAlert mode="reply" reason="too-large" />,
 };
 
 export const TheWayOutIsReachable: Story = {

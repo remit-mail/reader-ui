@@ -6,7 +6,7 @@ export interface QuotedTextProps {
 	/** Plain-text quote, used when no `html` is supplied. */
 	text: string;
 	/**
-	 * Sanitized quoted HTML. Must already be DOMPurify'd by the caller — this
+	 * Quoted HTML, already cleaned by the caller — this
 	 * component renders it via `dangerouslySetInnerHTML` and never sanitizes.
 	 * Never pass raw, untrusted HTML here.
 	 */
@@ -52,7 +52,7 @@ export const QuotedText = ({
 			{isExpanded && (
 				<blockquote className="mt-2 pl-3 border-l-2 border-faint/30 text-dense text-muted-foreground [&_a]:text-primary [&_a]:underline [&_blockquote]:pl-3 [&_blockquote]:border-l-2 [&_blockquote]:border-faint/30">
 					{html ? (
-						// biome-ignore lint/security/noDangerouslySetInnerHtml: rendering sanitized HTML via email-sanitizer
+						// biome-ignore lint/security/noDangerouslySetInnerHtml: the caller passes cleaned HTML only
 						<div dangerouslySetInnerHTML={{ __html: html }} />
 					) : (
 						text.split("\n").map((line, i) => (

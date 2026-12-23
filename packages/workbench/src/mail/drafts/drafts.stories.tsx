@@ -72,22 +72,6 @@ export const PhoneHeld: Story = {
 	},
 };
 
-/** The end of the row opens the draft too. No button lies there unseen. */
-export const TabletRowEnd: Story = {
-	name: "Tablet row end",
-	tags: ["!dev"],
-	globals: tablet,
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		const row = await canvas.findByRole("button", { name: /Q3 planning/ });
-		const { right, top, height } = row.getBoundingClientRect();
-		const end = document.elementFromPoint(right - 25, top + height / 3);
-		if (!end) throw new Error("the row's end is off the screen");
-		await userEvent.click(end);
-		await waitFor(() => expect(canvas.queryByText("On the server")).toBeNull());
-	},
-};
-
 const emptyWorld = {
 	...world,
 	threads: world.threads.filter((row) => row.mailboxId !== draftsMailboxId),

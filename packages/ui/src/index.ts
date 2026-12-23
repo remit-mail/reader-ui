@@ -464,7 +464,6 @@ export {
 	flaggedFilterConfig,
 	inboxFilterConfig,
 } from "./filter-presets.js";
-export { sanitizeQuotedHtml } from "./lib/adopted-html.js";
 export {
 	type BusySpan,
 	clashesWith,
