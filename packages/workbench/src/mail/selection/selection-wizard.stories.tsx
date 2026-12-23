@@ -133,15 +133,14 @@ export const JumpBackTwoSteps: Story = {
 	},
 };
 
-export const DeleteWithUndo: Story = {
+/** The wizard closes itself once the mail is gone, and says nothing. */
+export const Delete: Story = {
 	play: async () => {
 		await openWizard(2, "Move selected messages to Trash");
 		await page().findByRole("heading", { name: "Apply to" });
 		await userEvent.click(page().getByRole("button", { name: "Delete" }));
-		await expect(
-			await page().findByRole("button", { name: "Undo" }),
-		).toBeVisible();
-		await expect(page().queryByRole("heading", { name: "Review" })).toBeNull();
+		await waitFor(() => expect(page().queryByRole("dialog")).toBeNull());
+		await expect(page().queryByText("Q3 planning")).toBeNull();
 	},
 };
 

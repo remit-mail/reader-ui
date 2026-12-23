@@ -8,7 +8,6 @@ import {
 	type ReadingBarProps,
 	type ReadingDrawer,
 } from "./reading-bar.js";
-import { UndoLine } from "./undo-line.js";
 
 const nothing = () => undefined;
 
@@ -111,34 +110,22 @@ export const SaysWhichEmail: Story = {
 };
 
 /** A long name is cut off, and the time keeps its place. */
-export const SaysWhichEmailWithUndo: Story = {
+export const SaysWhichEmailByALongName: Story = {
 	args: {
 		actsOn: {
 			from: "The neighbourhood lantern festival committee",
 			at: "14 Sep, 08:55",
 		},
-		notice: (
-			<UndoLine
-				title="Moved to Archive"
-				onUndo={nothing}
-				onExpire={nothing}
-				expiresAt={Number.MAX_SAFE_INTEGER}
-			/>
-		),
 	},
 };
 
 /** The narrowest common phone. */
 export const Narrow: Story = {
 	globals: { viewport: { value: "mobileNarrow" } },
-	args: SaysWhichEmailWithUndo.args,
+	args: SaysWhichEmailByALongName.args,
 	play: async ({ canvasElement }) => {
-		for (const name of ["Undo", "Reply"]) {
-			const button = within(canvasElement).getByRole("button", { name });
-			await expect(button.getBoundingClientRect().right).toBeLessThan(
-				innerWidth,
-			);
-		}
+		const reply = within(canvasElement).getByRole("button", { name: "Reply" });
+		await expect(reply.getBoundingClientRect().right).toBeLessThan(innerWidth);
 	},
 };
 
@@ -150,12 +137,12 @@ export const InArchive: Story = { args: { archiveOff: "Archived" } };
 
 export const More: Story = { args: { starts: "more" } };
 
-/** One tap moves, because Undo brings it back. */
+/** One tap moves. */
 export const Move: Story = {
 	args: { starts: "move", account: "alice@example.org" },
 };
 
 export const Dark: Story = {
-	args: { ...SaysWhichEmailWithUndo.args },
+	args: SaysWhichEmailByALongName.args,
 	parameters: { theme: "dark" },
 };

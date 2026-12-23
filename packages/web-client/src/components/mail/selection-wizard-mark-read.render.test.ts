@@ -27,7 +27,8 @@ afterEach(() => {
 	http?.restore();
 });
 
-it("marks a bounded selection immediately and Undo preserves messages already read", async () => {
+it("marks a selection as read, then closes itself and says nothing", async () => {
+	let finished = false;
 	http = mockFetch((call) => {
 		if (call.path.endsWith("/config"))
 			return { accounts: [makeAccount({ accountId: "acc-1" })] };
@@ -47,7 +48,9 @@ it("marks a bounded selection immediately and Undo preserves messages already re
 				verb: "markRead",
 				accountId: "acc-1",
 				mailboxId: "inbox",
-				onFinished: () => {},
+				onFinished: () => {
+					finished = true;
+				},
 				selection: [false, true].map((isRead, index) => ({
 					id: `m${index}`,
 					accountId: "acc-1",
@@ -71,15 +74,10 @@ it("marks a bounded selection immediately and Undo preserves messages already re
 	await dom.wait(20);
 	await dom.waitFor(() => dom?.text().includes("Mark read") === true);
 	dom.click(dom.byText("button", "Mark read"));
-	await dom.waitFor(() => dom?.text().includes("Undo") === true);
-	assert.equal(http.to("/messages/flags").length, 1);
-	dom.click(dom.byText("button", "Undo"));
-	await dom.waitFor(() => http?.to("/messages/flags").length === 2);
+	await dom.waitFor(() => finished);
 	assert.deepEqual(
 		http.to("/messages/flags").map((call) => call.body),
-		[
-			{ messageIds: ["m0", "m1"], isRead: true },
-			{ messageIds: ["m0"], isRead: false },
-		],
+		[{ messageIds: ["m0", "m1"], isRead: true }],
 	);
+	assert.equal(dom.query('[aria-label="Notifications"]'), null);
 });

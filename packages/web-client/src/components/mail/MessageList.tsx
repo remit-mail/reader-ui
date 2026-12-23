@@ -1,6 +1,5 @@
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
-	Button,
 	cn,
 	type Density,
 	deriveIsMultiSelectMode,

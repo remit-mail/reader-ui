@@ -8,9 +8,6 @@ import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.
 import {
 	ACCOUNT_SERVICE_ROWS,
 	AccountHealthCard,
-	Alert,
-	AlertAction,
-	AlertDescription,
 	Badge,
 	Button,
 	ConfirmPrompt,
@@ -20,7 +17,7 @@ import {
 	Skeleton,
 	WizardOverlay,
 } from "@remit/ui";
-import { CircleCheck, Plus, Trash, X } from "@remit/ui/icons";
+import { Plus, Trash } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";

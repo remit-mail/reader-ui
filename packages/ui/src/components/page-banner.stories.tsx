@@ -120,15 +120,6 @@ export const Warning: Story = {
 	}),
 };
 
-/** A statement of fact, not a problem. */
-export const Info: Story = {
-	args: banner({
-		severity: "info",
-		title: "Sync finished",
-		detail: "1,204 messages are up to date.",
-	}),
-};
-
 /**
  * The spellchecker stopping (#707): the writer cannot fix this one, so the
  * banner says what stopped, what is happening instead, and offers the report
@@ -176,14 +167,6 @@ export const WithActionLinkDark: Story = {
 	name: "With Action Link (dark)",
 	parameters: { theme: "dark" },
 	args: WithActionLink.args,
-};
-
-export const Undo: Story = {
-	args: banner({
-		severity: "info",
-		title: "Moved to Trash",
-		action: { kind: "button", label: "Undo", onClick: () => undefined },
-	}),
 };
 
 /** Banners never stack. The error shows before the newer warning. */

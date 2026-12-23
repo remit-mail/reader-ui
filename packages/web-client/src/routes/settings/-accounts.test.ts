@@ -282,7 +282,7 @@ describe("the Microsoft callback landing on the accounts page (#1183)", () => {
 		http = undefined;
 	});
 
-	test("a reconnect that comes back connected ends on the granted screen", async () => {
+	test("a reconnect that comes back connected ends on the granted screen, then on the list", async () => {
 		const dom = await mountAccounts("/settings/accounts?connected=acc-1");
 		await dom.waitFor(
 			() => dom.text().includes("Connected reader@example.com"),
@@ -292,7 +292,7 @@ describe("the Microsoft callback landing on the accounts page (#1183)", () => {
 		assert.match(dom.text(), /Access granted/);
 		dom.click(dom.byText("button", "Continue"));
 		await settle(dom);
-		assert.match(dom.text(), /Account connected successfully\./);
+		assert.doesNotMatch(dom.text(), /Access granted|successfully/);
 	});
 
 	test("a reconnect Microsoft refused a service reopens that account, address filled", async () => {

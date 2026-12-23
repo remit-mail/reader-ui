@@ -170,7 +170,7 @@ function WizardDriver({
 	const [nudged, setNudged] = useState(false);
 	const [clauseSeq, setClauseSeq] = useState(0);
 	const [runState, setRunState] = useState<RunState>(
-		entry.runState ?? "backApplyComplete",
+		entry.runState ?? "backApplyRunning",
 	);
 	const [step, setStep] = useState<StepId>(
 		entry.startAt ?? (fromSearch ? "properties" : "match"),
@@ -656,7 +656,12 @@ export const DeleteLeftSomeAlone: Story = {
 	render: () => (
 		<Flow
 			preselected={3}
-			openAt={{ verb: "delete", startAt: "run", leftAlone: 1 }}
+			openAt={{
+				verb: "delete",
+				startAt: "run",
+				runState: "backApplyComplete",
+				leftAlone: 1,
+			}}
 		/>
 	),
 };
@@ -983,22 +988,6 @@ export const RunBackApplyInFlight: Story = {
 	),
 };
 
-export const RunBackApplyDone: Story = {
-	name: "Run — back-apply done",
-	play: shows(["Rule saved and applied"]),
-	render: () => (
-		<Flow
-			preselected={3}
-			openAt={{
-				verb: "organize",
-				startAt: "run",
-				scope: "standing",
-				runState: "backApplyComplete",
-			}}
-		/>
-	),
-};
-
 export const RunBackApplyFailed: Story = {
 	name: "Run — back-apply failed",
 	play: shows([
@@ -1069,22 +1058,6 @@ export const RunStatusUnknown: Story = {
 	),
 };
 
-export const RunFilterSaved: Story = {
-	name: "Run — filter saved",
-	play: shows(["Filter saved"]),
-	render: () => (
-		<Flow
-			preselected={3}
-			openAt={{
-				verb: "organize",
-				startAt: "run",
-				scope: "standing",
-				runState: "filterSaved",
-			}}
-		/>
-	),
-};
-
 export const RunCommitFailed: Story = {
 	name: "Run — commit failed",
 	play: shows(["Couldn't save the rule", "Nothing has changed.", "Try again"]),
@@ -1138,22 +1111,6 @@ export const RunAnotherIsGoing: Story = {
 				runState: "commitFailed",
 				runFailureReason:
 					"A delete of 1,284 messages in Inbox is still running — stop it first.",
-			}}
-		/>
-	),
-};
-
-export const RunOnceDone: Story = {
-	name: "Run — one-off done",
-	play: shows(["Organized 3"]),
-	render: () => (
-		<Flow
-			preselected={3}
-			openAt={{
-				verb: "organize",
-				startAt: "run",
-				scope: "once",
-				runState: "backApplyComplete",
 			}}
 		/>
 	),

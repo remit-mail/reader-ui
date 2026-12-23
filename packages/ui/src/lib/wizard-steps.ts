@@ -404,9 +404,8 @@ export const stepBlockedReason = (
 };
 
 /**
- * Where the run step lands. Three of these never reach a job: a filter saved
- * with nothing to back-apply, a back-apply whose request never started, and a
- * create that failed outright.
+ * Where the run step lands. Two of these never reach a job: a back-apply whose
+ * request never started, and a create that failed outright.
  *
  * `backApplyFailed` and `runStopped` are two different endings and must not be
  * confused. A back-apply that failed was run by the server, which reports how

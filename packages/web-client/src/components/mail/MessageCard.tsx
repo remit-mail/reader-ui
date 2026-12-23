@@ -19,7 +19,6 @@ import {
 } from "@remit/ui";
 import { BadgeCheck, EllipsisVertical, Paperclip, Star } from "@remit/ui/icons";
 import { useQuery } from "@tanstack/react-query";
-import { useJunkMailboxIds } from "../../hooks/useJunkMailboxIds";
 import { toDisplayCategory } from "../../lib/display-category";
 import { formatDatePreset } from "../../lib/format";
 import {

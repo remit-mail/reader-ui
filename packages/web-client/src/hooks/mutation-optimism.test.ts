@@ -321,6 +321,23 @@ describe("moving between folders", () => {
 		assert.deepEqual(ids(dom(), sentKey), []);
 	});
 
+	it("says how many messages the server left where they were", async () => {
+		http.restore();
+		http = mockFetch(() => ({ successCount: 1, failureCount: 1 }));
+		const hook = mountHook(() => useMoveMessages({ mailboxId: INBOX }));
+
+		hook.current().moveMessages(
+			[
+				{ id: "msg-1", mailboxId: INBOX },
+				{ id: "msg-3", mailboxId: INBOX },
+			],
+			ARCHIVE,
+		);
+		await dom().flush();
+
+		assert.match(dom().text(), /Couldn't move 1 of 2 messages/);
+	});
+
 	it("restores the source listing when the move fails", async () => {
 		http.restore();
 		http = mockFetch(() => httpError(409));

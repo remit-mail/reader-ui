@@ -605,17 +605,6 @@ describe("RunStepBody", () => {
 		assert.doesNotMatch(html, /never started/);
 	});
 
-	it("says a filter saved with nothing to back-apply is live", () => {
-		const html = renderToString(
-			createElement(RunStepBody, {
-				...runProps,
-				state: "filterSaved",
-				scope: "standing",
-			}),
-		);
-		assert.match(html, /Filter saved/);
-		assert.doesNotMatch(html, /role="progressbar"/);
-	});
 });
 
 describe("RunFooter", () => {

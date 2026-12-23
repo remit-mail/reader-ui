@@ -524,7 +524,6 @@ describe("runCopy", () => {
 			"backApplyStartFailed",
 			"backApplyRestartFailed",
 			"statusUnknown",
-			"filterSaved",
 			"runStopped",
 			"commitFailed",
 		];
@@ -570,16 +569,11 @@ describe("runCopy", () => {
 		assert.match(outcome("backApplyFailed", "once").detail, /rejected/);
 	});
 
-	it("ends a one-off run on its own count and a saved rule on the rule", () => {
-		assert.equal(outcome("backApplyComplete", "once").title, "Moved 10");
-		assert.equal(
-			outcome("backApplyComplete", "standing").title,
-			"Rule saved and applied",
-		);
-		assert.match(
-			outcome("backApplyComplete", "standing").detail,
-			/New mail follows the rule as it arrives/,
-		);
+	it("says a run left mail alone that was not where it was expected", () => {
+		const { title, detail, tone } = outcome("backApplyComplete", "once");
+		assert.equal(title, "Moved 10");
+		assert.match(detail, /10 of 12 moved\. Remit left the rest/);
+		assert.equal(tone, "warning");
 	});
 
 	it("separates a back-apply that never started from one that failed", () => {
@@ -626,13 +620,6 @@ describe("runCopy", () => {
 		assert.doesNotMatch(standing.detail, /never started/);
 		assert.match(standing.detail, /keeps working on new mail/);
 		assert.equal(standing.retryLabel, "Check again");
-	});
-
-	it("says a filter saved with nothing to back-apply is still live", () => {
-		const saved = outcome("filterSaved", "standing");
-		assert.equal(saved.title, "Filter saved");
-		assert.match(saved.detail, /New mail follows it as it arrives/);
-		assert.equal(saved.retryLabel, undefined);
 	});
 
 	it("says nothing changed when the create itself failed", () => {
@@ -709,7 +696,6 @@ describe("runCopy", () => {
 			"backApplyComplete",
 			"backApplyFailed",
 			"backApplyStartFailed",
-			"filterSaved",
 		] as RunState[]) {
 			assert.equal(outcome(state, "standing").screenTitle, "Done", state);
 		}

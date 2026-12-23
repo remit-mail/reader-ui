@@ -11,8 +11,8 @@ export interface RunEndingBanner {
 
 /**
  * Wording for the three bulk actions a selection can run (#114). One place
- * per sentence the selection bar and the error banner can say, so a new action is a row in these tables rather than a branch in
- * every caller.
+ * per sentence the selection bar and the error banner can say, so a new action
+ * is a row in these tables rather than a branch in every caller.
  */
 export type BulkActionKind = "delete" | "move" | "markRead";
 
