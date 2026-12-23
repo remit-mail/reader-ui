@@ -71,6 +71,7 @@ interface Mounted {
 	cursor: () => string | undefined;
 	releaseOpen: (messageId: string) => void;
 	arrive: (messageId: string) => void;
+	fail: () => void;
 }
 
 const mount = async (viewportWidth = 1440): Promise<Mounted> => {
@@ -85,12 +86,15 @@ const mount = async (viewportWidth = 1440): Promise<Mounted> => {
 	let cursor: string | undefined;
 	let setSelected: ((messageId: string | undefined) => void) | undefined;
 	let arrive: (messageId: string) => void = () => undefined;
+	let fail: () => void = () => undefined;
 
 	const Host = () => {
 		const [selected, set] = useState<string | undefined>(undefined);
 		setSelected = set;
 		const [rows, setRows] = useState(threads);
 		arrive = (messageId) => setRows([thread(messageId), ...rows]);
+		const [isError, setIsError] = useState(false);
+		fail = () => setIsError(true);
 		return createElement(
 			"div",
 			null,
@@ -100,6 +104,7 @@ const mount = async (viewportWidth = 1440): Promise<Mounted> => {
 				threads: rows,
 				selectedMessageId: selected,
 				isLoading: false,
+				isError,
 				listTitle: "Inbox",
 				onDeleteMessages: () => undefined,
 				onMoveMessages: async () => undefined,
@@ -168,6 +173,7 @@ const mount = async (viewportWidth = 1440): Promise<Mounted> => {
 		cursor: () => cursor,
 		releaseOpen: (messageId) => act(() => setSelected?.(messageId)),
 		arrive: (messageId) => act(() => arrive(messageId)),
+		fail: () => act(() => fail()),
 	};
 };
 
@@ -219,4 +225,14 @@ it("keeps a row's element when mail arrives above it", async () => {
 	arrive("msg-new");
 	assert.ok(row("msg-new"));
 	assert.ok(row("msg-a") === before, "the row was given another message");
+});
+
+// A failed refresh keeps the rows it had, under an error that hides them.
+it("ticks no rows that an error hides", async () => {
+	const { mounted, fail } = await mount();
+	const selectAll = () =>
+		mounted.query('[data-selection-bar] [role="checkbox"]');
+	assert.equal(selectAll()?.getAttribute("aria-disabled"), null);
+	fail();
+	assert.equal(selectAll()?.getAttribute("aria-disabled"), "true");
 });
