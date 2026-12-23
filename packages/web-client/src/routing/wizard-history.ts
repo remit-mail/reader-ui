@@ -13,7 +13,7 @@
  *
  * Which steps Back leaves the wizard from is `backExits` in the step model, and
  * the shell reads it to route Back to exit rather than to a step. These are the
- * two movements it routes between: `goBack` pops one entry, `closeWizard`
+ * two movements it routes between: `goBack` pops one entry per step, `closeWizard`
  * rewinds every entry the wizard owns.
  */
 
@@ -132,7 +132,7 @@ export const useSelectionWizard = (): SelectionWizardControl => {
 export interface WizardStepNavigation {
 	step: StepId | undefined;
 	goToStep: (step: StepId) => void;
-	goBack: () => void;
+	goBack: (count: number) => void;
 	closeWizard: (steps: readonly StepId[], step: StepId) => void;
 }
 
@@ -192,9 +192,12 @@ export const useWizardStep = (openingStep: StepId): WizardStepNavigation => {
 		[navigate, step],
 	);
 
-	const goBack = useCallback(() => {
-		router.history.back();
-	}, [router]);
+	const goBack = useCallback(
+		(count: number) => {
+			router.history.go(-count);
+		},
+		[router],
+	);
 
 	const closeWizard = useCallback(
 		(steps: readonly StepId[], current: StepId) => {

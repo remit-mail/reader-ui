@@ -173,6 +173,35 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 		};
 	};
 
+	it("offers no way out while the import is being written", async () => {
+		const written = Promise.withResolvers<void>();
+		const answer = applied();
+		const dom = start({
+			onImport: async (call) => {
+				if (call.body?.mode === "apply") await written.promise;
+				return answer();
+			},
+			accounts: [importedAccount()],
+		});
+		await pickFile(dom, "config.json", CONFIG);
+		dom.click(checkButton(dom));
+		await dom.waitFor(() => /Import 1 changes/.test(dom.text()));
+		dom.click(dom.byText("button", "Import 1 changes"));
+		await dom.waitFor(() => /Importing…/.test(dom.text()));
+
+		const open = dom
+			.queryAll<HTMLButtonElement>("button")
+			.filter((button) => !button.disabled)
+			.map((button) => button.textContent ?? "");
+		assert.deepEqual(
+			open.filter((label) => /Exit|another file|File/.test(label)),
+			[],
+		);
+
+		written.resolve();
+		await dom.waitFor(() => /These accounts need credentials/.test(dom.text()));
+	});
+
 	it("marks the account ready once its password is verified and stored", async () => {
 		const dom = start({
 			onImport: applied(),
@@ -215,11 +244,19 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 });
 
 describe("The onboarding welcome step", () => {
+	const flow = {
+		title: "Set up Remit",
+		steps: [{ title: "Welcome", description: "What Remit does." }],
+		activeStep: 0,
+		onStepChange: () => undefined,
+	};
+
 	it("offers the import beside adding an account, where /onboarding mounts it", () => {
 		harness = createDomHarness();
 		const imported: string[] = [];
 		harness.renderApp(
 			createElement(StepWelcome, {
+				flow,
 				onStart: () => undefined,
 				onImportConfig: () => imported.push("import"),
 			}),
@@ -232,7 +269,9 @@ describe("The onboarding welcome step", () => {
 
 	it("offers no import where the wizard is embedded to add an account", () => {
 		harness = createDomHarness();
-		harness.renderApp(createElement(StepWelcome, { onStart: () => undefined }));
+		harness.renderApp(
+			createElement(StepWelcome, { flow, onStart: () => undefined }),
+		);
 
 		assert.match(harness.text(), /Add your first account/);
 		assert.equal(

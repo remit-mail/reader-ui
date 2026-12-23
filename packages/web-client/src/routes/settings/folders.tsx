@@ -17,13 +17,13 @@ import {
 	FolderRolesHelp,
 	type ManagedFolder,
 	RoleAppointmentList,
-	SettingsShell,
 	Skeleton,
 } from "@remit/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { DeleteFolderDialog } from "../../components/settings/DeleteFolderDialog";
+import { SettingsPage } from "../../components/settings/SettingsPage";
 import { formatErrorDetail } from "../../components/ui/error-banners";
 import { isMailboxNotSettledRefusal } from "../../components/ui/folder-role-refusal";
 import { useCreateMailbox } from "../../hooks/useCreateMailbox";
@@ -38,8 +38,6 @@ import {
 	toRoleAppointments,
 } from "../../lib/folder-roles";
 import { invalidateSidebar } from "../../lib/sidebar";
-import { useOpenSettingsSection } from "../../routing/sections";
-import { useSettingsNavItems } from "../settings";
 
 export const Route = createFileRoute("/settings/folders")({
 	component: FoldersSettings,
@@ -263,11 +261,6 @@ function AccountFolders({ account }: { account: RemitImapAccountResponse }) {
 }
 
 function FoldersSettings() {
-	const navigate = useNavigate();
-	const navItems = useSettingsNavItems();
-	const openSettingsSection = useOpenSettingsSection();
-	const [helpOpen, setHelpOpen] = useState(true);
-
 	const {
 		data: config,
 		isPending,
@@ -277,16 +270,11 @@ function FoldersSettings() {
 	} = useQuery(configOperationsGetConfigOptions());
 
 	return (
-		<SettingsShell
-			items={navItems}
+		<SettingsPage
 			activeId="folders"
 			title="Folder roles"
 			description="Appoint which real folder fills each canonical role, per account."
 			help={<FolderRolesHelp />}
-			helpOpen={helpOpen}
-			onToggleHelp={() => setHelpOpen((v) => !v)}
-			onSelect={openSettingsSection}
-			onBackToMail={() => void navigate({ to: "/mail" })}
 		>
 			{isPending ? (
 				<Skeleton
@@ -313,6 +301,6 @@ function FoldersSettings() {
 					))}
 				</div>
 			)}
-		</SettingsShell>
+		</SettingsPage>
 	);
 }

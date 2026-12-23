@@ -25,7 +25,7 @@ describe("groupRescueCandidatesBySender", () => {
 	it("collapses a queue into one entry per sender", () => {
 		const groups = groupRescueCandidatesBySender([
 			candidate("a", "news@shop.com"),
-			candidate("b", "mum@gmail.com"),
+			candidate("b", "mum@family.example"),
 			candidate("c", "news@shop.com"),
 			candidate("d", "news@shop.com"),
 		]);
@@ -34,7 +34,7 @@ describe("groupRescueCandidatesBySender", () => {
 			groups.map((g) => [g.senderAddress, g.messages.length]),
 			[
 				["news@shop.com", 3],
-				["mum@gmail.com", 1],
+				["mum@family.example", 1],
 			],
 			"biggest sender first — that is where the review time goes",
 		);

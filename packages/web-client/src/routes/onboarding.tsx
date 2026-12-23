@@ -38,10 +38,12 @@ function OnboardingPage() {
 	);
 
 	return (
-		<OnboardingWizard
-			skipWelcome={false}
-			onComplete={handleComplete}
-			onImportConfig={() => void navigate({ to: "/import" })}
-		/>
+		<div className="safe-area-frame flex h-dvh flex-col bg-background font-sans text-foreground">
+			<OnboardingWizard
+				skipWelcome={false}
+				onComplete={handleComplete}
+				onImportConfig={() => void navigate({ to: "/import" })}
+			/>
+		</div>
 	);
 }

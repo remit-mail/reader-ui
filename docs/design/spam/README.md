@@ -167,7 +167,7 @@ A row Remit moved to Spam shows the label chip alone (S2.3).
 
 ## The spam settings page
 
-A new settings page, "Spam & phishing", at the path `/settings/spam` (N3.1). It sits after Mail classification in the settings nav and renders inside `SettingsShell`. The page holds five sections: Last 30 days, Latest flagged, Thresholds, Per label, and Senders. Every section loads and fails on its own. The URL holds the path alone. The threshold draft, the preview and the save state are in memory.
+A new settings page, "Spam & phishing", at the path `/settings/spam` (N3.1). It sits after Mail classification in the settings nav and renders inside `SettingsLayout`. The page holds five sections: Last 30 days, Latest flagged, Thresholds, Per label, and Senders. Every section loads and fails on its own. The URL holds the path alone. The threshold draft, the preview and the save state are in memory.
 
 ### 19. Default
 

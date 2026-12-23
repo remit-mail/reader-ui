@@ -372,12 +372,6 @@ export {
 	FilterToggle,
 } from "./components/filter-sheet.js";
 export {
-	FlowScreen,
-	type FlowScreenProps,
-	FlowStepRail,
-	type FlowStepRailProps,
-} from "./components/flow-screen.js";
-export {
 	FolderManageActions,
 	type FolderManageActionsProps,
 } from "./components/folder-manage-actions.js";
@@ -795,9 +789,9 @@ export {
 	type AccountHealthCardProps,
 	SenderFlagRow,
 	type SenderFlagRowProps,
+	SettingsLayout,
+	type SettingsLayoutProps,
 	type SettingsNavItem,
-	SettingsShell,
-	type SettingsShellProps,
 } from "./components/settings-screen.js";
 export {
 	type PrimaryAction,
@@ -805,6 +799,7 @@ export {
 	TabBar,
 } from "./components/shell/TabBar.js";
 export { ThreeColumn } from "./components/shell/ThreeColumn.js";
+export { Wizard, type WizardStep } from "./components/shell/Wizard.js";
 export { SidePanel, type SidePanelProps } from "./components/side-panel.js";
 export {
 	BASIC_CHECKS_ONLY,
@@ -952,9 +947,11 @@ export {
 	type ConnectorTileProps,
 	ServerFields,
 	type ServerFieldsProps,
-	WizardShell,
-	type WizardShellProps,
 } from "./components/wizard.js";
+export {
+	WizardOverlay,
+	type WizardOverlayProps,
+} from "./components/wizard-overlay.js";
 export {
 	type FilterPreset,
 	flaggedFilterConfig,
@@ -1039,6 +1036,7 @@ export {
 } from "./lib/email-sanitizer.js";
 export { formatErrorMessage } from "./lib/error-message.js";
 export { addMinutesToClock } from "./lib/event-phrase.js";
+export { stepsAround } from "./lib/flow-steps.js";
 export {
 	collapseFolderTree,
 	filterFolderTree,
