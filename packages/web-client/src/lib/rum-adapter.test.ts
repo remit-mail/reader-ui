@@ -126,19 +126,31 @@ function getRumConfig(
 	return (instance as unknown as { config: { telemetries: string[] } }).config;
 }
 
+/** The client loads on demand; the import above already holds it. */
+const loaded = () => new Promise((resolve) => setImmediate(resolve));
+
 describe("initRum", () => {
 	afterEach(() => {
 		delete globalThis.__REMIT_CONFIG__;
 		delete (globalThis as unknown as { window?: unknown }).window;
 	});
 
-	it("does not enable leaky auto-telemetries", () => {
+	it("loads nothing for a host without a monitor", async () => {
+		resetInstances();
+		installWindowStub();
+		initRum().recordPageView("/inbox");
+		await loaded();
+		assert.throws(getLastInstance, /Expected an AwsRum instance/);
+	});
+
+	it("does not enable leaky auto-telemetries", async () => {
 		resetInstances();
 		installWindowStub();
 		globalThis.__REMIT_CONFIG__ = {
 			rum: { appMonitorId: "test-monitor-id" },
 		};
 		initRum();
+		await loaded();
 		const config = getRumConfig(getLastInstance());
 		assert.ok(
 			!config.telemetries.includes("errors"),
@@ -150,18 +162,19 @@ describe("initRum", () => {
 		);
 	});
 
-	it("disables auto page view so paths are recorded via the sanitizing adapter", () => {
+	it("disables auto page view so paths are recorded via the sanitizing adapter", async () => {
 		resetInstances();
 		installWindowStub();
 		globalThis.__REMIT_CONFIG__ = {
 			rum: { appMonitorId: "test-monitor-id" },
 		};
 		initRum();
+		await loaded();
 		const config = getRumConfig(getLastInstance());
 		assert.equal(config.disableAutoPageView, true);
 	});
 
-	it("scrubs uncaught errors before recording them through RUM", () => {
+	it("scrubs uncaught errors before recording them through RUM", async () => {
 		resetInstances();
 		const win = installWindowStub();
 		globalThis.__REMIT_CONFIG__ = {
@@ -174,6 +187,7 @@ describe("initRum", () => {
 			error: new Error("failed to load /messages/msg_abc123def456"),
 			message: "failed to load /messages/msg_abc123def456",
 		});
+		await loaded();
 		const recorded = stubCalls(getLastInstance() as unknown as AwsRum)
 			.recordError[0] as Error;
 		assert.ok(
@@ -182,7 +196,7 @@ describe("initRum", () => {
 		);
 	});
 
-	it("scrubs unhandled rejections before recording them through RUM", () => {
+	it("scrubs unhandled rejections before recording them through RUM", async () => {
 		resetInstances();
 		const win = installWindowStub();
 		globalThis.__REMIT_CONFIG__ = {
@@ -194,6 +208,7 @@ describe("initRum", () => {
 		handler({
 			reason: new Error("rejected loading /messages/msg_xyz789"),
 		});
+		await loaded();
 		const recorded = stubCalls(getLastInstance() as unknown as AwsRum)
 			.recordError[0] as Error;
 		assert.ok(

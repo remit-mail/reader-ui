@@ -23,8 +23,6 @@ const inWebClient = (url, sub) =>
 	url.includes(`/remit-web-client/${sub}`) ||
 	url.includes(`/web-client/${sub}`);
 
-const isAppInfoSource = (url) => inWebClient(url, "src/lib/app-info.");
-
 // `amplify-config` snapshots the runtime config at module load, so a test that
 // re-imports the token module per case cannot flip "configured" through the real
 // module. The stub reads `__AMPLIFY_CONFIG_MOCKS__.configured` fresh, so route
@@ -45,32 +43,4 @@ export const resolve = async (specifier, context, nextResolve) => {
 	}
 
 	return nextResolve(specifier, context);
-};
-
-export const load = async (url, context, nextLoad) => {
-	const result = await nextLoad(url, context);
-	if (result.format !== "module") return result;
-	if (
-		typeof result.source !== "string" &&
-		!(result.source instanceof Uint8Array)
-	) {
-		return result;
-	}
-	const raw =
-		typeof result.source === "string"
-			? result.source
-			: new TextDecoder().decode(result.source);
-
-	let transformed = raw;
-
-	if (isAppInfoSource(url)) {
-		// Replace Vite define constants with test-time fallbacks so the module
-		// can be imported in Node test runs (outside a Vite build context).
-		transformed = transformed
-			.replaceAll("__APP_SHA__", '"dev"')
-			.replaceAll("__APP_BUILD_TIME__", '"1970-01-01T00:00:00.000Z"');
-	}
-
-	if (transformed === raw) return result;
-	return { ...result, source: transformed };
 };
