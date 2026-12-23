@@ -7,6 +7,7 @@ import {
 } from "@remit/api-http-client/sdk.gen.ts";
 import { REFRESH_TAG } from "../../src/lib/background-refresh";
 import {
+	describedText,
 	type PickedBodyPart,
 	pickRenderablePart,
 } from "../../src/lib/message-body-source";
@@ -84,7 +85,7 @@ export async function refreshInBackground() {
 				path: { messageId },
 			});
 			const body = pickRenderablePart(data.bodyParts);
-			if (body) bodies.push(body);
+			if (body && describedText(data, body) === undefined) bodies.push(body);
 		}
 	}
 	const write = <T>(partition: Partition, work: () => Promise<T>) =>
