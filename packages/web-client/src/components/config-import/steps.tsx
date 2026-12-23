@@ -280,7 +280,13 @@ function SectionReport({ section }: { section: ReportSection }) {
  */
 function AlreadyRunning({ message }: { message: string }) {
 	return (
-		<FailureAlert title="Another import is still running" error={message} />
+		<div className="w-full">
+			<FailureAlert
+				className="max-w-xl"
+				title="Another import is still running"
+				error={message}
+			/>
+		</div>
 	);
 }
 
