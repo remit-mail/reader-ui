@@ -33,6 +33,8 @@ export interface SelectionTopBarNotice {
 export interface SelectionTopBarSelectAll {
 	checked: boolean;
 	indeterminate?: boolean;
+	/** The rows are still loading: the control keeps its place, with nothing to tick. */
+	disabled?: boolean;
 	onChange: () => void;
 }
 
@@ -137,10 +139,17 @@ function SelectAllToggle({
 	className: string;
 }) {
 	return (
-		<Label className={cn("min-h-11 cursor-pointer text-primary", className)}>
+		<Label
+			className={cn(
+				"min-h-11 text-primary",
+				selectAll.disabled ? "opacity-50" : "cursor-pointer",
+				className,
+			)}
+		>
 			<Checkbox
 				checked={selectAll.checked}
 				indeterminate={selectAll.indeterminate}
+				disabled={selectAll.disabled}
 				onCheckedChange={selectAll.onChange}
 			/>
 			<span className="sr-only @xs:not-sr-only">

@@ -75,7 +75,7 @@ const shown = async (text: string): Promise<HTMLElement> => {
 const skeletonRows = (): number =>
 	document.querySelectorAll(".animate-pulse").length;
 
-const openPhoneSearch = async () => {
+const openSearch = async () => {
 	await page().findByText("Q3 planning");
 	await userEvent.click(page().getByRole("button", { name: "Search" }));
 };
@@ -181,12 +181,10 @@ export const Loading: Story = {
 };
 
 const askedForRows = fn();
-
-/** Mail that no search has looked through is never shown as a match. */
-export const PhoneLoading: Story = {
-	tags: ["!dev"],
-	args: { url: `/mail/${inbox}` },
-	globals: phone,
+const heldSearch = {
+	beforeEach: () => {
+		askedForRows.mockClear();
+	},
 	parameters: {
 		msw: {
 			handlers: [
@@ -199,8 +197,16 @@ export const PhoneLoading: Story = {
 			],
 		},
 	},
+};
+
+/** Mail that no search has looked through is never shown as a match. */
+export const PhoneLoading: Story = {
+	tags: ["!dev"],
+	args: { url: `/mail/${inbox}` },
+	globals: phone,
+	...heldSearch,
 	play: async () => {
-		await openPhoneSearch();
+		await openSearch();
 		await userEvent.keyboard("invoice");
 		await expect(page().queryByText("Top matches")).toBeNull();
 		await expect(skeletonRows()).toBeGreaterThan(0);
@@ -208,6 +214,33 @@ export const PhoneLoading: Story = {
 		await waitFor(() => expect(askedForRows).toHaveBeenCalled());
 		await expect(page().queryByText("Top matches")).toBeNull();
 		await expect(skeletonRows()).toBeGreaterThan(0);
+	},
+};
+
+/** Nothing moves between the first letter and the answer. */
+export const TabletLoading: Story = {
+	tags: ["!dev"],
+	args: { url: `/mail/${inbox}` },
+	globals: tablet,
+	...heldSearch,
+	play: async () => {
+		await openSearch();
+		const field = page().getByLabelText("Search mail");
+		await userEvent.type(field, "invoice");
+		const placeholders = await page().findByRole("status", {
+			name: "Loading messages",
+		});
+		const fieldAt = field.getBoundingClientRect();
+		const placeholdersAt = placeholders.getBoundingClientRect();
+
+		await waitFor(() => expect(askedForRows).toHaveBeenCalled());
+		await waitFor(() => expect(placeholders).not.toBeInTheDocument());
+		await expect(field.getBoundingClientRect()).toEqual(fieldAt);
+		await expect(
+			page()
+				.getByRole("status", { name: "Loading messages" })
+				.getBoundingClientRect(),
+		).toEqual(placeholdersAt);
 	},
 };
 
@@ -241,7 +274,7 @@ export const PhoneTakeover: Story = {
 	args: { url: `/mail/${inbox}` },
 	globals: phone,
 	play: async () => {
-		await openPhoneSearch();
+		await openSearch();
 		await expect(page().getByLabelText("Search mail")).toHaveFocus();
 		await userEvent.keyboard("invoice");
 		await expect(await shown("Invoice #1042")).toBeVisible();
@@ -255,7 +288,7 @@ export const PhoneWithFilterTokens: Story = {
 	args: { url: "/mail/inbox" },
 	globals: phone,
 	play: async () => {
-		await openPhoneSearch();
+		await openSearch();
 		await userEvent.type(
 			page().getByLabelText("Search mail"),
 			"from:billing invoice",
@@ -272,7 +305,7 @@ export const PhoneInboxTakeover: Story = {
 	args: { url: "/mail/inbox" },
 	globals: widePhone,
 	play: async () => {
-		await openPhoneSearch();
+		await openSearch();
 		await userEvent.type(page().getByLabelText("Search mail"), "invoice");
 		await expect(await shown("Invoice #1042")).toBeVisible();
 		await expect(
@@ -286,7 +319,7 @@ export const PhoneNamingSpam: Story = {
 	args: { url: "/mail/inbox" },
 	globals: widePhone,
 	play: async () => {
-		await openPhoneSearch();
+		await openSearch();
 		await userEvent.click(page().getByLabelText("Search mail"));
 		await userEvent.paste("invoice in:junk");
 		await expect(await shown("Overdue invoice, act now")).toBeVisible();
@@ -298,7 +331,7 @@ export const PhoneFolderTakeover: Story = {
 	args: { url: `/mail/${inbox}` },
 	globals: widePhone,
 	play: async () => {
-		await openPhoneSearch();
+		await openSearch();
 		await userEvent.type(page().getByLabelText("Search mail"), "invoice");
 		await expect(await shown("Invoice #1042")).toBeVisible();
 		await expect(
@@ -312,7 +345,7 @@ export const PhoneSuggestingFolders: Story = {
 	args: { url: "/mail/inbox" },
 	globals: widePhone,
 	play: async () => {
-		await openPhoneSearch();
+		await openSearch();
 		await userEvent.type(page().getByLabelText("Search mail"), "in:");
 		const suggestions = await page().findByRole("listbox", {
 			name: "Search suggestions",
@@ -329,7 +362,7 @@ export const PhoneRecentSearches: Story = {
 	args: { url: `/mail/${inbox}` },
 	globals: phone,
 	play: async () => {
-		await openPhoneSearch();
+		await openSearch();
 		await expect(await page().findByText("from:ada")).toBeVisible();
 		await userEvent.click(page().getByText("invoice"));
 		await expect(page().getByLabelText("Search mail")).toHaveValue("invoice");
@@ -384,7 +417,7 @@ export const PhoneEmptiesTheFieldAfterAResult: Story = {
 	args: { url: "/mail/inbox" },
 	globals: phone,
 	play: async () => {
-		await openPhoneSearch();
+		await openSearch();
 		await userEvent.type(page().getByLabelText("Search mail"), "invoice");
 		await userEvent.click(await shown("Invoice #1042"));
 		await userEvent.click(
@@ -434,7 +467,7 @@ export const TabletTypesRightAfterSearch: Story = {
 	args: { url: `/mail/${inbox}` },
 	globals: tablet,
 	play: async () => {
-		await openPhoneSearch();
+		await openSearch();
 		await expect(page().getByLabelText("Search mail")).toHaveFocus();
 		await userEvent.keyboard("john{Backspace}");
 		await expect(page().getByLabelText("Search mail")).toHaveValue("joh");

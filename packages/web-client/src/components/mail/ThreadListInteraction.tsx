@@ -502,6 +502,7 @@ export function ThreadListInteraction({
 interface ThreadListSelectionBarProps {
 	/** The view's own name, used until the enclosing header supplies one. */
 	title: string;
+	isLoading: boolean;
 	isDeleting?: boolean;
 }
 
@@ -517,6 +518,7 @@ interface ThreadListSelectionBarProps {
  */
 export function ThreadListSelectionBar({
 	title,
+	isLoading,
 	isDeleting,
 }: ThreadListSelectionBarProps) {
 	const chrome = useListHeaderChrome();
@@ -543,10 +545,11 @@ export function ThreadListSelectionBar({
 			onCheckAgain={checkAgainSelection}
 			isBusy={isDeleting}
 			selectAll={
-				orderedIds.length > 0
+				isLoading || orderedIds.length > 0
 					? {
 							checked: allSelected,
 							indeterminate: selectedCount > 0 && !allSelected,
+							disabled: isLoading,
 							onChange: toggleAllLoaded,
 						}
 					: undefined
