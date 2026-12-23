@@ -59,7 +59,10 @@ export function SpamBannerSlot({
 			onReport={() => reportSpam([row.messageId])}
 			onMove={() => {
 				if (junkMailboxId) {
-					moveMessages([row.messageId], junkMailboxId);
+					moveMessages(
+						[{ id: row.messageId, mailboxId: row.mailboxId }],
+						junkMailboxId,
+					);
 					return;
 				}
 				pushError({

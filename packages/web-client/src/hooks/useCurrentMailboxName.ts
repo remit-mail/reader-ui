@@ -1,7 +1,7 @@
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { buildMailboxRoleMap, labelForMailbox } from "../lib/folder-roles";
+import { labelForMailboxId } from "../lib/folder-roles";
 import { useBrowsedList } from "../routing";
 import { useSidebar } from "./useSidebar";
 
@@ -36,11 +36,7 @@ export const useCurrentMailboxName = ({
 		return labels.find((label) => label.labelId === labelId)?.name ?? null;
 	if (!mailboxId) return null;
 
-	const folder = folders.find((one) => one.mailboxId === mailboxId);
-	const account = accounts.find((one) => one.accountId === folder?.accountId);
-	if (!folder || !account) return null;
-	const roleMap = buildMailboxRoleMap(account.folderAppointments);
-	return labelForMailbox(folder, roleMap.get(mailboxId), translator);
+	return labelForMailboxId(mailboxId, folders, accounts, translator);
 };
 
 /** The folder being browsed, or undefined while it is unresolvable. */

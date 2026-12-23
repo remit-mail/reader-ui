@@ -30,7 +30,7 @@ export const ErrorBannerProvider = ({ children }: { children: ReactNode }) => {
 			`banner-${pushed++}`,
 			bannerReportHref(input),
 		);
-		setErrors((current) => appendBanner(current, entry));
+		setErrors((current) => appendBanner(current, entry, input.below));
 		return entry.id;
 	}, []);
 

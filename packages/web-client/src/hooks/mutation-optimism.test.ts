@@ -210,7 +210,7 @@ describe("moving between folders", () => {
 	it("takes the row out of the source listing straight away", async () => {
 		const hook = mountHook(() => useMoveMessages({ mailboxId: INBOX }));
 
-		hook.current().moveMessages(["msg-1"], ARCHIVE);
+		hook.current().moveMessages([{ id: "msg-1", mailboxId: INBOX }], ARCHIVE);
 		await dom().flush();
 
 		assert.deepEqual(ids(dom(), inboxKey), []);
@@ -223,7 +223,7 @@ describe("moving between folders", () => {
 		http = mockFetch(() => httpError(409));
 		const hook = mountHook(() => useMoveMessages({ mailboxId: INBOX }));
 
-		hook.current().moveMessages(["msg-1"], ARCHIVE);
+		hook.current().moveMessages([{ id: "msg-1", mailboxId: INBOX }], ARCHIVE);
 		await dom().flush();
 
 		assert.deepEqual(ids(dom(), inboxKey), ["msg-1"]);

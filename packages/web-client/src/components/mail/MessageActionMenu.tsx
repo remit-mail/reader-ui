@@ -19,6 +19,7 @@ import {
 } from "@remit/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
+import { useCloseRemovedThread } from "../../hooks/useCloseRemovedThread";
 import { useDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { setReadOnItems } from "../../hooks/useMarkAsRead";
@@ -35,7 +36,6 @@ import {
 	type ThreadMutationContext,
 	threadListCacheKeys,
 } from "../../lib/thread-list-cache";
-import { useCloseThread, useOpenThreadPath } from "../../routing";
 import { useErrorBanners } from "../ui/error-banner-context";
 import { formatErrorDetail } from "../ui/error-banners";
 import { MoveToTrigger } from "./MoveToTrigger";
@@ -90,9 +90,7 @@ export const MessageActionMenu = ({
 	onCheckAgain,
 }: MessageActionMenuProps) => {
 	const queryClient = useQueryClient();
-	const closeThread = useCloseThread();
 	const { pushError } = useErrorBanners();
-	const selectedMessageId = useOpenThreadPath()?.messageId;
 
 	const { mutate: updateFlags, isPending: isUpdatingFlags } = useMutation({
 		...messageBulkOperationsUpdateFlagsMutation(),
@@ -170,18 +168,7 @@ export const MessageActionMenu = ({
 		},
 	});
 
-	// Close the conversation before the server response arrives if the message
-	// being deleted is the one currently routed to. Mirrors the bulk-delete
-	// flow on the mailbox route — without this, the address keeps naming a
-	// message after the row vanishes from the list.
-	const handleAfterOptimisticRemove = useCallback(
-		(removedIds: string[]) => {
-			if (!selectedMessageId) return;
-			if (!removedIds.includes(selectedMessageId)) return;
-			closeThread();
-		},
-		[selectedMessageId, closeThread],
-	);
+	const closeIfRemoved = useCloseRemovedThread();
 
 	const { accountId: mailboxAccountId } = useMailboxAccount(
 		accountId ? undefined : mailboxId,
@@ -189,13 +176,13 @@ export const MessageActionMenu = ({
 	const { deleteMessages, isPending: isDeleting } = useDeleteMessages({
 		mailboxId,
 		threadId,
-		onAfterOptimisticRemove: handleAfterOptimisticRemove,
+		onAfterOptimisticRemove: closeIfRemoved,
 	});
 
 	const { moveMessages, isPending: isMoving } = useMoveMessages({
 		mailboxId,
 		threadId,
-		onAfterOptimisticRemove: handleAfterOptimisticRemove,
+		onAfterOptimisticRemove: closeIfRemoved,
 	});
 
 	const {
@@ -231,9 +218,9 @@ export const MessageActionMenu = ({
 
 	const handleMove = useCallback(
 		(destinationMailboxId: string) => {
-			moveMessages([messageId], destinationMailboxId);
+			moveMessages([{ id: messageId, mailboxId }], destinationMailboxId);
 		},
-		[moveMessages, messageId],
+		[moveMessages, messageId, mailboxId],
 	);
 	const trustedItemTitle = !fromAddressId
 		? "Sender has no parseable address"

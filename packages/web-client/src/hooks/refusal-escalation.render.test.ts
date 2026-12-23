@@ -103,9 +103,12 @@ const Probe = () => {
 		deletion.deleteMessages(
 			ids.map((id) => ({ id, mailboxId: INBOX, accountId: ACCOUNT })),
 		);
-	moveMessages = useMoveMessages({
-		mailboxId: INBOX,
-	}).moveMessages;
+	const move = useMoveMessages({ mailboxId: INBOX });
+	moveMessages = (ids, destinationMailboxId) =>
+		move.moveMessages(
+			ids.map((id) => ({ id, mailboxId: INBOX })),
+			destinationMailboxId,
+		);
 	trash = useEmptyTrash({ accountId: ACCOUNT, mailboxId: TRASH });
 	return null;
 };

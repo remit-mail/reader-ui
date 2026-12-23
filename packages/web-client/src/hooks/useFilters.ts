@@ -8,6 +8,7 @@ import {
 import type { RemitImapCreateFilterResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
+import { useBulkRun } from "../components/mail/BulkRunProvider";
 import {
 	buildCreateFilterInput,
 	type OrganizeDraft,
@@ -52,8 +53,11 @@ export const useFilterList = (accountId: string | undefined) => {
  */
 export const useCreateFilter = (accountId: string | undefined) => {
 	const queryClient = useQueryClient();
+	const { startMailAction } = useBulkRun();
 	const mutation = useMutation({
 		...filterOperationsCreateFilterMutation(),
+		// The server runs a new filter over the inbox, which moves mail.
+		onMutate: () => void startMailAction(),
 		onSuccess: () => {
 			if (!accountId) return;
 			queryClient.invalidateQueries({
