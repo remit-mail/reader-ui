@@ -120,7 +120,7 @@ describe("NavSidebar", () => {
 				onSelectNav: () => undefined,
 			}),
 		);
-		assert.match(html, /No accounts configured/);
+		assert.match(html, /No mail accounts configured/);
 	});
 
 	it("shows a per-account loading placeholder", () => {

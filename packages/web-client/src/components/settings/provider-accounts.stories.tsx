@@ -36,6 +36,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+const desktop = { viewport: { value: "desktop", isRotated: false } };
 const phone = { viewport: { value: "mobile", isRotated: false } };
 
 const page = within(document.body);
@@ -53,6 +54,37 @@ export const CalendarOnly: Story = {
 };
 
 export const CalendarOnlyPhone: Story = { ...CalendarOnly, globals: phone };
+
+/** The folder list and the senders leave it out. */
+export const CalendarOnlyInMail: Story = {
+	name: "Calendar only, in the mail screens",
+	args: { url: "/mail/inbox/compose" },
+	parameters: having({
+		accounts: [...mailWorld().accounts, calendarOnly()],
+		mailboxes: mailWorld().mailboxes,
+	}),
+	play: async () => {
+		await userEvent.click(await page.findByRole("combobox", { name: /^From/ }));
+		await expect(await page.findAllByRole("option")).toHaveLength(2);
+		await expect(page.queryByText(ALICE)).toBeNull();
+	},
+};
+
+export const CalendarOnlyWithoutMail: Story = {
+	globals: desktop,
+	args: { url: "/mail/inbox" },
+	parameters: having({
+		accounts: [calendarOnly()],
+		mailboxes: [],
+		threads: [],
+		outbox: [],
+	}),
+	play: async () => {
+		await expect(
+			await page.findByText("No mail accounts configured"),
+		).toBeInTheDocument();
+	},
+};
 
 export const AppPassword: Story = {
 	parameters: having({ accounts: [appPassword()], calendars: [] }),

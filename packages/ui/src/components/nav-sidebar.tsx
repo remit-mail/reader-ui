@@ -680,7 +680,7 @@ export function NavSidebar({
 
 			{!collapsed && accounts.length === 0 && (
 				<div className="px-3 py-1.5 text-sm text-muted-foreground">
-					No accounts configured
+					No mail accounts configured
 				</div>
 			)}
 			{!collapsed &&
