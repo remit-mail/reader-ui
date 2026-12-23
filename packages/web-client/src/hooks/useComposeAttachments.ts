@@ -39,7 +39,7 @@ const putFile = (
 
 interface UseComposeAttachmentsOptions {
 	ensureDraft: () => Promise<DraftForAttachment>;
-	draftSettled: () => Promise<unknown>;
+	draftSettled: () => Promise<string | undefined>;
 }
 
 /** The composer's side of `ComposeAttachmentController`, over the app's API. */
@@ -99,6 +99,8 @@ export const useComposeAttachments = ({
 	};
 	const ensureDraftRef = useRef(ensureDraft);
 	ensureDraftRef.current = ensureDraft;
+	const draftSettledRef = useRef(draftSettled);
+	draftSettledRef.current = draftSettled;
 
 	const [controller] = useState(
 		() =>
@@ -109,7 +111,7 @@ export const useComposeAttachments = ({
 					return transport;
 				},
 				ensureDraft: () => ensureDraftRef.current(),
-				draftSettled,
+				openDraftSettled: () => draftSettledRef.current,
 			}),
 	);
 
@@ -129,7 +131,6 @@ export const useComposeAttachments = ({
 		owns: controller.owns,
 		isLoaded: controller.isLoaded,
 		refreshLinks: controller.refreshLinks,
-		moveTo: controller.moveTo,
 		storedContent: controller.storedContent,
 		onRemoved: controller.onRemoved,
 		isBusy: controller.isBusy(),

@@ -128,7 +128,7 @@ const setup = () => {
 	const controller = new ComposeAttachmentController({
 		transport: () => server.transport,
 		ensureDraft: async () => ({ outcome: "ready", outboxMessageId: DRAFT }),
-		draftSettled: async () => {},
+		openDraftSettled: () => async () => DRAFT,
 	});
 	return { server, controller };
 };
@@ -159,7 +159,7 @@ describe("ComposeAttachmentController", () => {
 		await settle();
 		server.answerMint("report.pdf", "att-1");
 		await settle();
-		controller.load(DRAFT, [
+		controller.load([
 			{
 				outboxAttachmentId: "att-1",
 				outboxMessageId: DRAFT,
@@ -452,7 +452,7 @@ describe("ComposeAttachmentController", () => {
 
 		const attaching = controller.attach([file("minutes.pdf")]);
 		await settle();
-		controller.load(DRAFT, [
+		controller.load([
 			{
 				outboxAttachmentId: "att-earlier",
 				outboxMessageId: DRAFT,
