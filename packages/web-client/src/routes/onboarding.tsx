@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { OnboardingWizard } from "../components/onboarding/OnboardingWizard";
 import { completeOnboarding } from "../lib/onboarding-completion";
 import { useTelemetry } from "../lib/telemetry-context";
+import { useOpenSignedIn } from "../routing";
 
 /**
  * /onboarding — full-screen wizard for first-run users (zero accounts).
@@ -19,6 +20,7 @@ function OnboardingPage() {
 	const telemetry = useTelemetry();
 	const queryClient = useQueryClient();
 	const navigate = useNavigate();
+	const openSignedIn = useOpenSignedIn();
 
 	// A client-side navigation carries the query cache with it, and the /mail
 	// first-run guard reads config from that cache — a stale zero-account entry
@@ -42,6 +44,7 @@ function OnboardingPage() {
 			<OnboardingWizard
 				skipWelcome={false}
 				onComplete={handleComplete}
+				onSignedIn={openSignedIn}
 				onImportConfig={() => void navigate({ to: "/import" })}
 			/>
 		</div>

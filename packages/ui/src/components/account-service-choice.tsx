@@ -8,12 +8,11 @@ import {
 	FieldLabel,
 } from "./ui/field.js";
 
-/** One service an account syncs. Mirrors the set the account endpoints take. */
+/** One service an account can use. Mirrors the set the account endpoints take. */
 export type AccountService = "Mail" | "Calendar";
 
-/** Refusal for the empty set: no stored account ever syncs nothing. */
-export const ACCOUNT_SERVICE_EMPTY_MESSAGE =
-	"Pick at least one. An account has to sync something.";
+/** Refusal for the empty set: every account uses something. */
+export const ACCOUNT_SERVICE_EMPTY_MESSAGE = "Tick Mail, Calendar or both.";
 
 /** One service as every surface names it: the same label and the same line. */
 export interface AccountServiceRow {
@@ -26,12 +25,12 @@ export const ACCOUNT_SERVICE_ROWS: AccountServiceRow[] = [
 	{
 		id: "Mail",
 		label: "Mail",
-		description: "Messages, folders and sending.",
+		description: "Read and send your mail here.",
 	},
 	{
 		id: "Calendar",
 		label: "Calendar",
-		description: "This account's provider calendar, read into Remit.",
+		description: "See and change your events here.",
 	},
 ];
 
@@ -46,24 +45,24 @@ export const ACCOUNT_SERVICE_OFF_LABEL: Record<AccountService, string> = {
 };
 
 export interface AccountServiceChoiceProps {
-	/** Provider named in the re-consent line, e.g. "Microsoft". */
-	providerName: string;
-	/** Services this provider syncs. Under two of them the rows are absent. */
+	/** Services this provider has. Under two of them the rows are absent. */
 	offered: AccountService[];
 	selected: AccountService[];
 	onChange: (next: AccountService[]) => void;
+	/** What a service does at this provider, where the usual line isn't true. */
+	notes?: Partial<Record<AccountService, string>>;
 	/** Refusal shown under the rows, e.g. ACCOUNT_SERVICE_EMPTY_MESSAGE. */
 	error?: string;
 }
 
 export function AccountServiceChoice({
-	providerName,
 	offered,
 	selected,
 	onChange,
+	notes,
 	error,
 }: AccountServiceChoiceProps) {
-	const noteId = useId();
+	const groupId = useId();
 	const rows = ACCOUNT_SERVICE_ROWS.filter((row) => offered.includes(row.id));
 
 	const refusal = error ? (
@@ -87,33 +86,28 @@ export function AccountServiceChoice({
 	};
 
 	return (
-		<fieldset aria-describedby={noteId}>
-			<legend className="text-dense font-semibold text-foreground">
-				What should Remit sync?
-			</legend>
-			<div className="mt-1 divide-y divide-border">
+		<fieldset>
+			<legend className="sr-only">What do you want to use in Remit?</legend>
+			<div className="divide-y divide-border">
 				{rows.map((row) => (
 					<Field key={row.id} orientation="horizontal" className="py-2.5">
 						<Checkbox
-							id={`${noteId}-${row.id}`}
-							aria-describedby={`${noteId}-${row.id}-note`}
+							id={`${groupId}-${row.id}`}
+							aria-describedby={`${groupId}-${row.id}-note`}
 							checked={selected.includes(row.id)}
 							onCheckedChange={(checked) => toggle(row.id, checked)}
 						/>
 						<FieldContent>
-							<FieldLabel htmlFor={`${noteId}-${row.id}`}>
+							<FieldLabel htmlFor={`${groupId}-${row.id}`}>
 								{row.label}
 							</FieldLabel>
-							<FieldDescription id={`${noteId}-${row.id}-note`}>
-								{row.description}
+							<FieldDescription id={`${groupId}-${row.id}-note`}>
+								{notes?.[row.id] ?? row.description}
 							</FieldDescription>
 						</FieldContent>
 					</Field>
 				))}
 			</div>
-			<p id={noteId} className="mt-1.5 text-xs text-faint">
-				{`Adding a service later means signing in with ${providerName} again.`}
-			</p>
 			{refusal}
 		</fieldset>
 	);

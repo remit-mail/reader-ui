@@ -133,10 +133,12 @@ export function CalendarEventPopup({
 
 	const gone = search.kind === "Deleted" || search.kind === "NoOccurrenceFound";
 
+	// By its id: the event is drawn anew each time the calendars were read again.
+	const shownId = event?.id;
 	useEffect(() => {
 		if (gone) closeRef.current?.focus();
-		else if (event) headingRef.current?.focus();
-	}, [gone, event]);
+		else if (shownId) headingRef.current?.focus();
+	}, [gone, shownId]);
 
 	useEffect(() => {
 		if (failure) failureRef.current?.focus();

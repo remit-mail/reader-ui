@@ -1,7 +1,6 @@
 import {
 	Button,
 	Checkbox,
-	ConnectorTile,
 	FailureAlert,
 	Field,
 	FieldContent,
@@ -9,7 +8,6 @@ import {
 	FieldLabel,
 	Wizard,
 } from "@remit/ui";
-import { CalendarDays, Inbox, Mail } from "@remit/ui/icons";
 import { type ReactNode, useState } from "react";
 import { SERVICES, type Service, SORTER, TOUCH } from "./family";
 import { AtGoogle, GoogleButton } from "./ToGoogle";
@@ -60,52 +58,6 @@ function Step({
 	);
 }
 
-/** Without a Mail offer, Gmail still goes in as another mail account. */
-export function PickAccount({ offered }: { offered: Service[] }) {
-	const mail = offered.includes("Mail");
-	const [picked, setPicked] = useState(mail ? "Google" : "Google Calendar");
-	const kinds = [
-		{
-			name: mail ? "Google" : "Google Calendar",
-			description: mail
-				? "Gmail and Google Calendar. You sign in with Google."
-				: "You sign in with Google.",
-			icon: <CalendarDays className="size-5" />,
-		},
-		{
-			name: "Microsoft",
-			description: "Outlook.com and Microsoft 365. You sign in with Microsoft.",
-			icon: <Inbox className="size-5" />,
-		},
-		{
-			name: "Another mail account",
-			description: mail
-				? "Such as iCloud, Fastmail or your own."
-				: "Such as Gmail, iCloud, Fastmail or your own.",
-			icon: <Mail className="size-5" />,
-		},
-	];
-	return (
-		<Step
-			at={0}
-			title="Which account do you want to add?"
-			says="Choose where your mail or calendar is."
-			actions={<Button className={TOUCH}>Continue</Button>}
-		>
-			<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-				{kinds.map((kind) => (
-					<ConnectorTile
-						key={kind.name}
-						{...kind}
-						selected={picked === kind.name}
-						onSelect={() => setPicked(kind.name)}
-					/>
-				))}
-			</div>
-		</Step>
-	);
-}
-
 /**
  * The step before Google, and the place where a person lands when it didn't
  * work. "Sign in again" opens it too. The rows are the app's
@@ -118,7 +70,6 @@ export function BeforeGoogle({
 	task,
 	choose = offered.length > 1 && !task,
 	wrong,
-	refused = false,
 	onExit,
 	onGoogle,
 }: {
@@ -131,14 +82,12 @@ export function BeforeGoogle({
 	choose?: boolean;
 	/** What went wrong at Google. */
 	wrong?: string;
-	/** The button was pressed with nothing ticked. */
-	refused?: boolean;
 	onExit?: () => void;
 	/** With the services that the person asked for. */
 	onGoogle?: (services: Service[]) => void;
 }) {
-	const [picked, setPicked] = useState(refused ? [] : offered);
-	const [nothing, setNothing] = useState(refused);
+	const [picked, setPicked] = useState(offered);
+	const [nothing, setNothing] = useState(false);
 	return (
 		<Step
 			at={task ? 0 : 1}

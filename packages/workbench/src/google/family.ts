@@ -1,7 +1,6 @@
 import type { CalendarDescriptor, CalendarEventData } from "@remit/ui";
 
 export const ALICE = "alice.tan@gmail.example";
-export const ALICE_WORK = "alice@acme.example";
 
 /** The operator's own service that sorts mail. */
 export const SORTER = { name: "Sortwell", address: "sortwell.example" };

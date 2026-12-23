@@ -24,6 +24,7 @@ import {
 import { buildMailboxRoleMap, labelForMailbox } from "../../lib/folder-roles";
 import { buildMoveOptions, folderDelimiter } from "../../lib/move-options";
 import { filterRunStatus } from "../../lib/organize/filter-run";
+import { mailAccountsOf } from "../../lib/sign-in";
 
 const filtersSearchSchema = z.object({
 	/** A filter to open on arrival, as the Spam check links to it. */
@@ -245,13 +246,13 @@ function FiltersSettings() {
 						refetch();
 					}}
 				/>
-			) : config.accounts.length === 0 ? (
+			) : mailAccountsOf(config).length === 0 ? (
 				<p className="py-12 text-dense text-muted-foreground">
-					No accounts configured.
+					No mail accounts configured.
 				</p>
 			) : (
 				<div className="space-y-8">
-					{config.accounts.map((account) => (
+					{mailAccountsOf(config).map((account) => (
 						<AccountFilters
 							key={account.accountId}
 							account={account}
