@@ -170,6 +170,7 @@ export {
 	FilterPanelProvider,
 	FilterSheet,
 	type FilterSheetProps,
+	FilterSummary,
 	FilterToggle,
 } from "./components/filter-sheet.js";
 export {
@@ -522,6 +523,7 @@ export {
 export {
 	DESKTOP_MEDIA_QUERY,
 	DESKTOP_MIN_WIDTH,
+	TABLET_MIN_WIDTH,
 } from "./lib/layout-breakpoints.js";
 export { mergeProps } from "./lib/merge-props.js";
 export {
