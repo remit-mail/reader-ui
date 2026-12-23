@@ -32,7 +32,9 @@ import {
 	type ComponentProps,
 	type RefObject,
 	useCallback,
+	useEffect,
 	useMemo,
+	useRef,
 } from "react";
 import type { CollectionListData } from "../../hooks/useCollectionList";
 import type { OnDeleteTargets } from "../../hooks/useDeleteMessages";
@@ -135,6 +137,8 @@ interface CollectionListProps {
 		target: OpenThreadTarget,
 		options?: OpenMessageOptions,
 	) => void;
+	/** The row to come back to when the list takes the open mail's place. */
+	returnTo?: RefObject<string | undefined>;
 	/** Where the list publishes the commands the keyboard layer drives. */
 	commandsRef?: RefObject<MessageListCommands | null>;
 	/** Cursor / selection / display order, reported up to the triage layer. */
@@ -148,6 +152,7 @@ export function CollectionList({
 	list,
 	selectedMessageId,
 	onOpenThread,
+	returnTo,
 	commandsRef,
 	onTriageContextChange,
 	onDeleteMessages,
@@ -171,6 +176,7 @@ export function CollectionList({
 		fetchNextPage,
 		hasNextPage,
 		isFetchingNextPage,
+		isFetchNextPageError,
 	} = list;
 	const { accounts, searchQuery } = useMailContext();
 	const isDesktop = useIsDesktop();
@@ -293,11 +299,24 @@ export function CollectionList({
 					onClick={() => fetchNextPage()}
 					disabled={isFetchingNextPage}
 				>
-					{isFetchingNextPage ? "Loading…" : "Load more"}
+					{isFetchingNextPage
+						? "Loading…"
+						: isFetchNextPageError
+							? "Couldn't load more mail. Try again"
+							: "Load more"}
 				</button>
 			) : undefined,
-		[hasNextPage, fetchNextPage, isFetchingNextPage],
+		[hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError],
 	);
+
+	const rowsRef = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (!returnTo?.current) return;
+		rowsRef.current
+			?.querySelector(`[data-message-id="${returnTo.current}"]`)
+			?.scrollIntoView({ block: "center" });
+		returnTo.current = undefined;
+	}, [returnTo]);
 
 	const listBody = (
 		<div className="flex h-full min-h-0 flex-col">
@@ -317,7 +336,7 @@ export function CollectionList({
 						searchQuery={searchText || undefined}
 					/>
 				)}
-				<div className="grid gap-0.5 px-2">
+				<div ref={rowsRef} className="grid gap-0.5 px-2">
 					{rows.map((thread) => (
 						<MessageRow
 							key={thread.id}

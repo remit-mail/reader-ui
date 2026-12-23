@@ -1,13 +1,10 @@
 import { Drawer } from "@base-ui/react/drawer"
+import type { BaseUIEvent } from "@base-ui/react/types"
 import { cn } from "#lib/cn"
 import { XIcon } from "#fabric-icons"
 import { type ReactElement, type ReactNode, type RefObject, type TouchEvent, useRef, useState } from "react"
 
 import { Button } from "#components/ui/button"
-
-// The finger that lifted came down after one that is still on the screen.
-const isLaterFinger = ({ touches, changedTouches }: TouchEvent) =>
-  touches.length > 0 && changedTouches[0].identifier > touches[0].identifier
 
 // A phone sheet that follows the finger, as tall as its content. A tap opens it, and so
 // does a swipe up on `pull`. A swipe down, a tap on the page behind, Close, Escape or
@@ -46,6 +43,12 @@ export function Sheet({
 }) {
   const [frame, setFrame] = useState<HTMLDivElement | null>(null)
   const sheet = useRef<HTMLDivElement>(null)
+  // Base UI follows whichever touch comes first in the list and ends the swipe with any that lifts.
+  // The finger that starts a swipe keeps it.
+  const finger = useRef<number>(undefined)
+  const endOwnTouch = (event: BaseUIEvent<TouchEvent>) => {
+    if (!Array.from(event.changedTouches).some((touch) => touch.identifier === finger.current)) event.preventBaseUIHandler()
+  }
 
   return (
     <Drawer.Root
@@ -64,14 +67,19 @@ export function Sheet({
           onTouchStart={(event) => event.currentTarget.removeAttribute("data-touch-start")}
           className="data-touch-start:[&_:is(a,button)]:pointer-events-none"
         >
-          {/* Base UI hides the swipe area from screen readers; here it holds real controls. A mouse
-              only clicks them, and a second finger leaves the swipe to the first. */}
+          {/* Base UI hides the swipe area from screen readers; here it holds real controls,
+              and a mouse only clicks them. */}
           <Drawer.SwipeArea
             aria-hidden={undefined}
             role={undefined}
             onPointerDown={(event) => event.preventBaseUIHandler()}
-            onTouchStart={(event) => event.touches.length > 1 && event.preventBaseUIHandler()}
-            onTouchEnd={(event) => isLaterFinger(event) && event.preventBaseUIHandler()}
+            onTouchStart={(event) => {
+              if (event.touches.length > 1) event.preventBaseUIHandler()
+              else finger.current = event.touches[0].identifier
+            }}
+            onTouchMove={(event) => event.touches[0].identifier !== finger.current && event.preventBaseUIHandler()}
+            onTouchEnd={endOwnTouch}
+            onTouchCancel={endOwnTouch}
           >
             {pull}
           </Drawer.SwipeArea>

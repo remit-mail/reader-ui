@@ -148,9 +148,11 @@ const GesturesDemo = () => {
 	const { longPressProps } = useLongPress({
 		onLongPress: () => setLast("Held"),
 	});
-	const { ref, bind } = useSwipeNavigation({
-		onNext: () => setLast("Next message"),
-		onPrevious: () => setLast("Previous message"),
+	const [message, setMessage] = useState(1);
+	const { moves, bind } = useSwipeNavigation({
+		item: String(message),
+		onNext: () => setMessage(message + 1),
+		onPrevious: message > 1 ? () => setMessage(message - 1) : undefined,
 	});
 	return (
 		<div className="h-dvh">
@@ -178,8 +180,10 @@ const GesturesDemo = () => {
 							Swipe or hold this row
 						</button>
 					</SwipeableRow>
-					<div ref={ref} {...bind()} className="rounded-md bg-card p-8">
-						Swipe to the next message
+					<div className="overflow-hidden">
+						<div ref={moves} {...bind()} className="rounded-md bg-card p-8">
+							Message {message}. Swipe to the next one
+						</div>
 					</div>
 				</div>
 			</PullToRefresh>

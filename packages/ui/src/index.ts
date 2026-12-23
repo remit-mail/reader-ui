@@ -523,6 +523,7 @@ export {
 	type MobileReadingMessageActions,
 	MobileReadingPane,
 	type MobileReadingPaneProps,
+	type NeighbourMail,
 } from "./components/mobile-reading-pane.js";
 export {
 	MobileSearchView,
