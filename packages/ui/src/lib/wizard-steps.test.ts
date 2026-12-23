@@ -589,6 +589,54 @@ describe("runCopy", () => {
 		assert.equal(tone, "warning");
 	});
 
+	it("says the rule is saved when only the mail in other folders broke off", () => {
+		const stopped = outcome("runStopped", "standing");
+		assert.equal(stopped.title, "Rule saved — some mail stayed put");
+		assert.match(
+			stopped.detail,
+			/10 of 12 moved\. The rest stayed where it was/,
+		);
+		assert.match(stopped.detail, /keeps working on new mail/);
+		assert.doesNotMatch(stopped.detail, /Nothing has changed/);
+		assert.equal(stopped.retryLabel, "Retry 2");
+	});
+
+	it("says how many may be left past a pass, and offers to go on", () => {
+		const pass = (scope: RuleScope) =>
+			runCopy({
+				state: "backApplyComplete",
+				verb: "organize",
+				scope,
+				matched: 500,
+				applied: 500,
+				failed: 0,
+				remaining: 320,
+			});
+		// The server counts what is left before the rule reads it.
+		assert.equal(pass("standing").title, "Rule saved — more mail may match");
+		assert.equal(pass("once").title, "Organized 500");
+		assert.match(
+			pass("once").detail,
+			/^500 organized\. Up to 320 more may match\./,
+		);
+		assert.equal(pass("once").retryLabel, "Continue");
+		assert.equal(outcome("backApplyComplete", "once").retryLabel, undefined);
+	});
+
+	it("speaks of a rest only where mail was left", () => {
+		const { title, detail } = runCopy({
+			state: "backApplyComplete",
+			verb: "organize",
+			scope: "standing",
+			matched: 5,
+			applied: 5,
+			failed: 0,
+			failureReason: "A delete of 9 messages is still running.",
+		});
+		assert.equal(title, "Rule saved — some mail stayed put");
+		assert.doesNotMatch(detail, /the rest/);
+	});
+
 	it("separates a back-apply that never started from one that failed", () => {
 		const started = outcome("backApplyStartFailed", "standing");
 		assert.equal(started.title, "Rule saved");
@@ -600,7 +648,7 @@ describe("runCopy", () => {
 		// #552: the retry is a second pass over the same mail, so a retry that
 		// failed leaves the first pass's ending exactly where it was.
 		const once = outcome("backApplyRestartFailed", "once");
-		assert.equal(once.title, "The retry didn't start");
+		assert.equal(once.title, "Couldn't go on with the rest");
 		assert.match(once.detail, /10 of 12 moved/);
 		assert.match(once.detail, /rejected 2/);
 		assert.match(once.detail, /Check your connection/);
@@ -679,7 +727,11 @@ describe("runCopy", () => {
 			failed: 2,
 			failureReason,
 		});
-		assert.ok(copy.detail.endsWith(`was left alone. ${failureReason}`));
+		assert.equal(
+			copy.leftAlone,
+			`The mail you ticked in other folders was left alone. ${failureReason} Then tick that mail again to move it.`,
+		);
+		assert.doesNotMatch(copy.detail, /other folders/);
 		assert.equal(copy.retryLabel, "Retry 2");
 	});
 
