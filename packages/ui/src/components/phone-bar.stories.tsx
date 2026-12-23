@@ -10,7 +10,7 @@ import {
 	Reply,
 	Search,
 	SquarePen,
-	Trash2,
+	Trash,
 } from "../icons.js";
 import { PhoneBar, type PhoneBarProps } from "./phone-bar.js";
 import { Button } from "./ui/button.js";
@@ -32,7 +32,7 @@ const listBar: Bar = {
 const emailBar: Bar = {
 	label: "Email",
 	tabs: [
-		{ label: "Trash", icon: Trash2, onClick: nothing },
+		{ label: "Trash", icon: Trash, onClick: nothing },
 		{ label: "Archive", icon: Archive, onClick: nothing },
 		{ label: "Move", icon: FolderInput, onClick: nothing },
 		{ label: "More", icon: EllipsisVertical, opens: true },
@@ -57,9 +57,9 @@ function Demo({
 	return (
 		<div className="relative h-dvh overflow-hidden bg-background">
 			<ul className="h-full overflow-y-auto pb-28">
-				{Array.from({ length: 20 }, (_, index) => (
-					<li key={index} className="px-4 py-3 text-sm">
-						Email {index + 1}
+				{emails.map((email) => (
+					<li key={email} className="px-4 py-3 text-sm">
+						{email}
 					</li>
 				))}
 			</ul>
@@ -94,6 +94,7 @@ function Demo({
 	);
 }
 
+const emails = Array.from({ length: 20 }, (_, index) => `Email ${index + 1}`);
 const folders = Array.from({ length: 30 }, (_, index) => `Folder ${index + 1}`);
 const actions = ["Reply all", "Forward", "Star", "Mark as unread"];
 
