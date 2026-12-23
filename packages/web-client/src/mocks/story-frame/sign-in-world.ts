@@ -58,7 +58,7 @@ export const appPassword = (
 	...alice,
 	imapHost: "imap.gmail.com",
 	smtpHost: "smtp.gmail.com",
-	syncedServices: signIn ? ["Mail", "Calendar"] : ["Mail"],
+	syncedServices: ["Mail"],
 	signIn,
 });
 

@@ -1,5 +1,4 @@
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
-import type { AccountService } from "@remit/ui";
 import {
 	SERVICES,
 	type SignInProvider,
@@ -71,9 +70,5 @@ export const failedSignInTask = (
 			services: provider.services,
 			wrong,
 		};
-	const again = signInTask(provider, account, missingOf(failed));
-	// Nothing was on through the sign-in yet, so the calendar was being added.
-	const services: AccountService[] =
-		again.services.length > 0 ? again.services : ["Calendar"];
-	return { ...again, services, wrong };
+	return { ...signInTask(provider, account, missingOf(failed)), wrong };
 };

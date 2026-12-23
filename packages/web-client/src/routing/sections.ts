@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback } from "react";
 import { configOptions } from "../lib/config-options";
+import { signedInServicesOf } from "../lib/sign-in";
 
 /**
  * A top-level destination, as the sidebar and the keyboard name it. These are
@@ -89,9 +90,10 @@ export function useOpenSignedIn(): (accountId: string) => Promise<void> {
 				.getQueryData(queryKey)
 				?.accounts.find((candidate) => candidate.accountId === accountId);
 			await navigate({
-				to: account?.syncedServices.includes("Calendar")
-					? "/calendar"
-					: "/mail/inbox",
+				to:
+					account && signedInServicesOf(account).includes("Calendar")
+						? "/calendar"
+						: "/mail/inbox",
 				replace: true,
 			});
 		},

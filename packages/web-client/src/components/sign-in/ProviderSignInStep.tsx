@@ -43,6 +43,11 @@ export function ProviderSignInStep({
 			return (
 				candidate.accountId === account.accountId &&
 				signIn?.state === "Active" &&
+				// The mail server can refuse an account whose sign-in still works.
+				!(
+					services.includes("Mail") &&
+					candidate.connectionState === "reauth_required"
+				) &&
 				services.every((service) => signIn.grantedServices.includes(service))
 			);
 		},

@@ -381,6 +381,11 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 	const RETURNS = [
 		{ shared: "its calendar", account: calendarOnly(), opens: "/calendar" },
 		{
+			shared: "its calendar beside a password",
+			account: appPassword(googleSignIn()),
+			opens: "/calendar",
+		},
+		{
 			shared: "mail alone",
 			account: mailAndCalendar({ syncedServices: ["Mail"] }),
 			opens: "/mail/inbox",
@@ -416,6 +421,19 @@ describe("a provider's sign-in on the accounts page (reader#1817)", () => {
 			services: ["Calendar"],
 			accountId: account.accountId,
 		});
+	});
+
+	test("coming back empty-handed from a mail server's refusal opens nothing", async () => {
+		const account = mailAndCalendar({ connectionState: "reauth_required" });
+		const dom = await mountAccounts(undefined, withGoogle(account));
+		dom.click(dom.byText("button", "Reconnect"));
+		await settle(dom);
+		await pressSignIn(dom);
+		assert.equal(http?.to("/oauth/google/start").length, 1);
+		dom.dispatch(dom.window, pageShow(true));
+		await settle(dom);
+		assert.equal(router.state.location.pathname, "/settings/accounts");
+		assert.match(dom.text(), /At Google:/);
 	});
 
 	test("a Gmail account with an app password adds its calendar, and keeps its mail", async () => {

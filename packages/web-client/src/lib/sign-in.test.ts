@@ -44,7 +44,7 @@ const calendarOnly = makeAccount({
 const password = makeAccount({ accountId: "acc-password" });
 const passwordAndCalendar = makeAccount({
 	accountId: "acc-both",
-	syncedServices: ["Mail", "Calendar"],
+	syncedServices: ["Mail"],
 	signIn,
 });
 
@@ -87,6 +87,7 @@ describe("signInTask", () => {
 			"Calendar",
 		]);
 		assert.deepEqual(signInTask(GOOGLE, oldMicrosoft).services, ["Mail"]);
+		assert.deepEqual(signInTask(GOOGLE, password).services, ["Calendar"]);
 	});
 
 	it("adds a service to what is on, and knows which one is new", () => {

@@ -86,13 +86,16 @@ export const mailAccountsOf = (
 	config: Pick<RemitImapConfigDescriptionResponse, "accounts"> | undefined,
 ): RemitImapAccountResponse[] => (config?.accounts ?? []).filter(hasMail);
 
-/** The services that are on through the sign-in. A password brings mail alone. */
+/**
+ * The services that are on through the sign-in. A password account lists its mail
+ * alone, so what its sign-in brings is what the provider shares.
+ */
 export const signedInServicesOf = (
 	account: SignedInAccount & Pick<RemitImapAccountResponse, "syncedServices">,
 ): AccountService[] =>
 	mailSignInOf(account)
 		? account.syncedServices
-		: account.syncedServices.filter((service) => service !== "Mail");
+		: (account.signIn?.grantedServices ?? []);
 
 /** The provider that signed an account in, also when its button is gone. */
 export const providerOf = (
@@ -146,19 +149,23 @@ export interface SignInTask {
 	wrong?: string;
 }
 
-/** Signs in for the services that are on, and for one more when it is given. */
+/**
+ * Signs in for the services that are on, and for one more when it is given. An
+ * account with none on through a sign-in was adding its calendar.
+ */
 export const signInTask = (
 	provider: SignInProvider,
 	account: RemitImapAccountResponse,
 	added: AccountService[] = [],
 ): SignInTask => {
-	const on = signedInServicesOf(account);
+	const asked = [...signedInServicesOf(account), ...added];
 	return {
 		provider,
 		account,
-		services: SERVICES.filter(
-			(service) => on.includes(service) || added.includes(service),
-		),
+		services:
+			asked.length > 0
+				? SERVICES.filter((service) => asked.includes(service))
+				: ["Calendar"],
 	};
 };
 
