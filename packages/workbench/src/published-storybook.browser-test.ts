@@ -24,6 +24,7 @@ import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
 	type Browser,
+	type BrowserContextOptions,
 	chromium,
 	devices,
 	type Locator,
@@ -174,7 +175,8 @@ const line =
 
 /** A right thumb scrolling back up: it starts sideways and ends downwards. */
 const arc =
-	(from: Point, [first, last]: readonly [number, number]): Path =>
+	(first: number, last: number) =>
+	(from: Point): Path =>
 	(part) => {
 		const [turn, start] = [first + (last - first) * part, first].map(
 			(degrees) => (degrees * Math.PI) / 180,
@@ -234,7 +236,8 @@ describe("the Storybook build published under a path prefix", () => {
 		await buildStorybook();
 		server = await servePrefixed();
 		origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-		browser = await chromium.launch();
+		// Android calls a touch a scroll after 8px, and desktop Chromium after 15px.
+		browser = await chromium.launch({ args: ["--touch-slop-distance=8"] });
 	});
 
 	after(async () => {
@@ -603,8 +606,12 @@ describe("the Storybook build published under a path prefix", () => {
 		await context.close();
 	});
 
-	const openList = async (story: string, subject: string) => {
-		const context = await browser.newContext(phone);
+	const openList = async (
+		story: string,
+		subject: string,
+		device: BrowserContextOptions = phone,
+	) => {
+		const context = await browser.newContext(device);
 		const page = await context.newPage();
 		await page.goto(
 			`${origin}${prefix}/iframe.html?id=mail-row-swipes-in-a-list--${story}&viewMode=story`,
@@ -618,7 +625,7 @@ describe("the Storybook build published under a path prefix", () => {
 		};
 		// Answers how far the row was from its place when the finger let go.
 		const swipe = async (
-			by: number | readonly [number, number],
+			by: number | ((from: Point) => Path),
 			pressFor?: number,
 		) => {
 			await row.waitFor();
@@ -628,7 +635,7 @@ describe("the Storybook build published under a path prefix", () => {
 			const path =
 				typeof by === "number"
 					? line(from, { x: from.x + by, y: from.y })
-					: arc(from, by);
+					: by(from);
 			const letGo = await hold(path, pressFor);
 			const moved = (await left()) - box.x;
 			await letGo();
@@ -700,17 +707,65 @@ describe("the Storybook build published under a path prefix", () => {
 		}
 	});
 
+	it("scrolls the list when a scroll starts a little sideways", async () => {
+		const { page, row, swipe, undo, close } = await openList(
+			"unified-inbox",
+			"Your order has shipped",
+			{ ...phone, viewport: { width: 390, height: 500 } },
+		);
+		const top = async () => (await row.boundingBox())?.y ?? Number.NaN;
+		await row.waitFor();
+		for (const dy of [-200, 200]) {
+			const before = await top();
+			await swipe(
+				(from) => (part) =>
+					part < 0.2
+						? { x: from.x + 30 * part, y: from.y }
+						: { x: from.x + 6, y: from.y + (dy * (part - 0.2)) / 0.8 },
+			);
+			const scrolled = (await top()) - before;
+			assert.ok(scrolled / dy > 0.5, `${dy}px scrolled ${scrolled}px`);
+		}
+		assert.equal(await undo.count(), 0);
+		await row.tap();
+		await page
+			.getByRole("heading", { name: "Your order has shipped" })
+			.waitFor();
+		await close();
+	});
+
+	it("moves no row with a mouse in a narrow window, and still clicks it", async () => {
+		const { page, row, undo, close } = await openList(
+			"unified-inbox",
+			"Q3 planning",
+			{ viewport: { width: 700, height: 844 } },
+		);
+		await row.waitFor();
+		const box = await row.boundingBox();
+		assert.ok(box, "the list lost its row");
+		const y = box.y + box.height / 2;
+		await page.mouse.move(350, y);
+		await page.mouse.down();
+		await page.mouse.move(200, y, { steps: 10 });
+		assert.equal((await row.boundingBox())?.x, box.x);
+		await page.mouse.up();
+		// Let go on the same row, it is a click, as in a wide window.
+		await page.getByRole("heading", { name: "Q3 planning" }).waitFor();
+		assert.equal(await undo.count(), 0);
+		await close();
+	});
+
 	it("moves no row when a thumb scrolls in an arc", async () => {
 		const { page, row, swipeInVain, undo, close } = await openList(
 			"unified-inbox",
 			"Q3 planning",
 		);
-		for (const degrees of [
+		for (const [first, last] of [
 			[235, 200],
 			[240, 205],
 		] as const) {
-			await swipeInVain(degrees);
-			assert.equal(await undo.count(), 0, `an arc from ${degrees[0]} degrees`);
+			await swipeInVain(arc(first, last));
+			assert.equal(await undo.count(), 0, `an arc from ${first} degrees`);
 		}
 		await row.tap();
 		await page.getByRole("heading", { name: "Q3 planning" }).waitFor();
