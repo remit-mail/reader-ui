@@ -23,7 +23,7 @@ import { useStaleAccountSync } from "../hooks/useStaleAccountSync";
 import { isHotSyncWindowActive } from "./hot-sync-window";
 import { useMailContext } from "./mail-context";
 import type { ResultFolderIndex } from "./result-folder";
-import { invalidateSidebar, retryInboxUnread, sidebarOptions } from "./sidebar";
+import { invalidateSidebar, sidebarOptions } from "./sidebar";
 import { SYNC_ROUND_ERROR, SyncRoundTracker } from "./sync-round-tracker";
 import {
 	invalidateThreadListQueries,
@@ -225,9 +225,7 @@ interface MailFreshnessProviderProps {
  * The sidebar is asked for again, once however many accounts changed, when a
  * folder took new mail or an attempt at a round finished, and its rows are behind
  * the status answer or a folder's mail changed since the answer before. The
- * shell's query client retries a refresh that fails. The unified inbox's unread
- * count comes with it; a finished round that changed nothing asks for that count
- * only when its last load failed.
+ * shell's query client retries a refresh that fails.
  */
 export function MailFreshnessProvider({
 	accounts,
@@ -280,7 +278,6 @@ export function MailFreshnessProvider({
 	useEffect(() => {
 		let changed = false;
 		let anyFolderGrew = false;
-		let anyAttemptEnded = false;
 		let sidebarChanged = false;
 		const sidebar = queryClient.getQueryData(sidebarOptions().queryKey);
 		const next = new Set(newMail);
@@ -325,7 +322,6 @@ export function MailFreshnessProvider({
 			const completed = data.syncPhase === "complete";
 			const attemptEnded =
 				(completed || data.syncPhase === "error") && data !== compared.answer;
-			if (attemptEnded) anyAttemptEnded = true;
 			// The sidebar leaves out an account whose Mail is off; the answer does not.
 			if (
 				sidebar &&
@@ -380,7 +376,6 @@ export function MailFreshnessProvider({
 		// Without rows there was nothing to compare the new mail with.
 		if (sidebarChanged || (!sidebar && anyFolderGrew))
 			void invalidateSidebar(queryClient);
-		else if (anyAttemptEnded) void retryInboxUnread(queryClient);
 		if (changed) setNewMail(next);
 	}, [accountIdsKey, readings, tracker]);
 

@@ -1,8 +1,10 @@
 import { syncOperationsTriggerSync } from "@remit/api-http-client/sdk.gen.ts";
 import type { RefreshControlState } from "@remit/ui";
+import { notifyManager, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { startHotSyncWindow } from "../lib/hot-sync-window";
 import { useMailFreshness } from "../lib/mail-freshness";
+import { retryInboxUnread } from "../lib/sidebar";
 import {
 	SYNC_ROUND_ERROR,
 	type SyncRoundTracker,
@@ -80,6 +82,7 @@ export const useRefreshControl = (
 	accountIds: readonly string[],
 	options: UseRefreshControlOptions = {},
 ): UseRefreshControlResult => {
+	const queryClient = useQueryClient();
 	const telemetry = useTelemetry();
 	const { acknowledge, beginPress } = useMailFreshness();
 	const [state, setState] = useState<RefreshControlState>("idle");
@@ -142,6 +145,10 @@ export const useRefreshControl = (
 				acknowledge(enqueued);
 			}
 			optionsRef.current.reload?.();
+			// The polls never repeat a count that failed, so a press does, once. It
+			// waits its turn behind the answer that ended the press: a change in it
+			// already asks for the count.
+			notifyManager.schedule(() => void retryInboxUnread(queryClient));
 
 			const failures = results.filter((result) => !result.ok);
 			if (failures.length === 0) {
@@ -151,7 +158,7 @@ export const useRefreshControl = (
 				setErrorMessage(failures[0]?.message);
 			}
 		})();
-	}, [acknowledge, beginPress, telemetry]);
+	}, [acknowledge, beginPress, queryClient, telemetry]);
 
 	return { state, errorMessage, refresh };
 };

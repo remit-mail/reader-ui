@@ -44,7 +44,11 @@ globalThis.__REMIT_CONFIG__ = {
 };
 const { createAppRouter } = await import("../router");
 
-const openMail = async (t: TestContext, entry = "/mail/label/label-3") => {
+const openMail = async (
+	t: TestContext,
+	entry = "/mail/label/label-3",
+	failing = false,
+) => {
 	mock.timers.enable({
 		apis: ["setTimeout", "setInterval", "Date"],
 		now: 1e12,
@@ -89,7 +93,7 @@ const openMail = async (t: TestContext, entry = "/mail/label/label-3") => {
 		folders,
 		inboxUnread: 1,
 		/** Whether the sidebar's second page fails. */
-		failing: false,
+		failing,
 		failingCount: false,
 		/** Whether the server refuses to mark mail as read. */
 		refusingFlags: false,
@@ -347,26 +351,73 @@ test("a refused mark-read asks for the unread count once and keeps the number", 
 	assert.equal(row("inbox"), "Unified inbox1");
 });
 
-test("Refresh asks again for an unread count that failed, also on a quiet round", async (t) => {
-	const { server, dom, loads, row, settle, round } = await openMail(t);
-	server.failingCount = true;
+test("an unread count that failed is asked for again by a Refresh, once, and by no poll", async (t) => {
+	const { server, dom, loads, inboxCounts, row, settle, round } =
+		await openMail(t);
 	await round();
-	server.folders = server.folders.map((folder) => ({
-		...folder,
-		lastMessageSyncAt: 1,
-		unseenCount: 2,
-	}));
-	server.inboxUnread = 2;
+	const changeUnread = (unseenCount: number) => {
+		server.inboxUnread = unseenCount;
+		server.folders = server.folders.map((folder) => ({
+			...folder,
+			unseenCount,
+			lastMessageSyncAt: unseenCount,
+		}));
+	};
+	server.failingCount = true;
+	changeUnread(2);
 	await round();
 	assert.equal(row("inbox"), "Unified inbox1", "the refresh that failed");
-	const before = loads();
+	const before = inboxCounts();
+	const quietLoads = loads();
+
+	// Every answer carries a new stamp, also for the account whose Mail is off.
+	for (let quiet = 0; quiet < 4; quiet += 1)
+		await round(quiet % 2 ? "complete" : "syncing_others");
+	assert.equal(inboxCounts(), before, "status updates while the count fails");
+
+	const refresh = async () => {
+		dom.click(dom.byLabel("Refresh all accounts"));
+		await settle();
+	};
+	await refresh();
+	assert.equal(inboxCounts(), before + 1, "a quiet refresh that fails again");
+	await round();
+	assert.equal(inboxCounts(), before + 1, "a status update after it");
 
 	server.failingCount = false;
-	dom.click(dom.byLabel("Refresh all accounts"));
-	await settle();
-
+	await refresh();
+	assert.equal(inboxCounts(), before + 2, "a quiet refresh that succeeds");
 	assert.equal(row("inbox"), "Unified inbox2");
-	assert.equal(loads(), before, "the round was quiet");
+	assert.equal(loads(), quietLoads, "every round was quiet");
+
+	server.failingCount = true;
+	changeUnread(3);
+	await round();
+	server.failingCount = false;
+	changeUnread(4);
+	const failed = inboxCounts();
+	await refresh();
+	assert.equal(inboxCounts(), failed + 1, "a refresh that finds a change");
+	assert.equal(row("inbox"), "Unified inbox4");
+});
+
+test("new mail is counted while the sidebar could not load", async (t) => {
+	const { server, inboxCounts, row, round } = await openMail(
+		t,
+		"/mail/label/label-3",
+		true,
+	);
+	await round();
+	const before = inboxCounts();
+
+	server.inboxUnread = 2;
+	server.folders = server.folders.map((folder, index) =>
+		index === 0 ? { ...folder, highWaterMarkUid: 1 } : folder,
+	);
+	await round();
+	assert.equal(row("inbox"), "Unified inbox2");
+	await round();
+	assert.equal(inboxCounts(), before + 1);
 });
 
 test("Refresh asks for the unread count once when it brings in mail, and not at all when it does not", async (t) => {
