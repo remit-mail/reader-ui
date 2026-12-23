@@ -160,11 +160,9 @@ export function Wizard({
           </footer>
         </section>
       </div>
-      {stepsOpen && (
-        <Sheet title="Steps" onClose={() => setStepsOpen(false)}>
-          <ol className="flex flex-col gap-1">{stepList(true)}</ol>
-        </Sheet>
-      )}
+      <Sheet title="Steps" open={stepsOpen} onClose={() => setStepsOpen(false)}>
+        <ol className="flex flex-col gap-1">{stepList(true)}</ol>
+      </Sheet>
     </div>
   )
 }

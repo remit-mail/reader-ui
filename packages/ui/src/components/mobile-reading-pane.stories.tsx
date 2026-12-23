@@ -16,15 +16,25 @@ type Story = StoryObj<typeof MobileReadingPane>;
 
 const SwipeBetweenMessages = () => {
 	const [index, setIndex] = useState(1);
+	const mailAt = (at: number) => {
+		const subject = subjects[at];
+		return subject === undefined
+			? undefined
+			: {
+					from: "Ada Lovelace",
+					subject,
+					snippet: "The numbers are ready.",
+					onOpen: () => setIndex(at),
+				};
+	};
 	return (
 		<div className="h-96 max-w-md">
 			<MobileReadingPane
-				thread={{ subject: subjects[index] ?? "", messages: [] }}
+				subject={subjects[index] ?? ""}
 				onBack={() => undefined}
-				onSwipeNext={
-					index < subjects.length - 1 ? () => setIndex(index + 1) : undefined
-				}
-				onSwipePrevious={index > 0 ? () => setIndex(index - 1) : undefined}
+				id={String(index)}
+				next={mailAt(index + 1)}
+				previous={mailAt(index - 1)}
 			>
 				<p className="p-4">Swipe the body left or right.</p>
 			</MobileReadingPane>
@@ -32,9 +42,10 @@ const SwipeBetweenMessages = () => {
 	);
 };
 
-const swipe = (area: Element, fromX: number, toX: number) => {
+const swipe = (fromX: number, toX: number) => {
+	const mail = within(document.body).getByText("Swipe the body left or right.");
 	const touch = (type: string, x: number) =>
-		area.dispatchEvent(
+		mail.dispatchEvent(
 			new PointerEvent(type, {
 				bubbles: true,
 				buttons: type === "pointerup" ? 0 : 1,
@@ -55,22 +66,20 @@ export const SwipeToOpenNextAndPrevious: Story = {
 	render: () => <SwipeBetweenMessages />,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const area = canvasElement.querySelector("article > div.overflow-y-auto");
-		if (!area) throw new Error("reading area did not render");
 		await expect(canvas.getByRole("heading")).toHaveTextContent(
 			"Second message",
 		);
 
-		swipe(area, 300, 100);
+		swipe(300, 100);
 		await waitFor(() =>
 			expect(canvas.getByRole("heading")).toHaveTextContent("Third message"),
 		);
 
-		swipe(area, 100, 300);
+		swipe(100, 300);
 		await waitFor(() =>
 			expect(canvas.getByRole("heading")).toHaveTextContent("Second message"),
 		);
-		swipe(area, 100, 300);
+		swipe(100, 300);
 		await waitFor(() =>
 			expect(canvas.getByRole("heading")).toHaveTextContent("First message"),
 		);

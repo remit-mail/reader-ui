@@ -178,6 +178,7 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 					pushError({
 						title: "Couldn't check this message again",
 						detail: `${failure.subject}: ${CHECK_AGAIN_FAILURE_SENTENCES[failure.code]}`,
+						reportDetail: CHECK_AGAIN_FAILURE_SENTENCES[failure.code],
 						onRetry:
 							retryTarget && (() => startRef.current?.([retryTarget], false)),
 					});

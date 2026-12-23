@@ -24,8 +24,7 @@ globalThis.__REMIT_CONFIG__ = {
 	updateMode: "managed",
 };
 
-export const { createMemoryHistory, RouterProvider } = await import(
-	"@tanstack/react-router"
-);
+export const { createBrowserHistory, createMemoryHistory, RouterProvider } =
+	await import("@tanstack/react-router");
 export const { createAppRouter } = await import("../router");
 export const { createDomHarness } = await import("./dom");

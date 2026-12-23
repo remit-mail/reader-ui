@@ -73,7 +73,8 @@ export function useEventMoves(
 	);
 	const [asking, setAsking] = useState<Drop | undefined>();
 	const [failure, setFailure] = useState<
-		{ text: string; retry: () => void; conflict: boolean } | undefined
+		| { text: string; report: string; retry: () => void; conflict: boolean }
+		| undefined
 	>();
 	const failureRef = useRef<HTMLDivElement>(null);
 	const readOnly = useMemo(
@@ -108,6 +109,10 @@ export function useEventMoves(
 						outcome.kind === "conflict"
 							? CONFLICT
 							: `Couldn't move ${drop.event.title}: ${outcome.message}`,
+					report:
+						outcome.kind === "conflict"
+							? CONFLICT
+							: `Couldn't move an event: ${outcome.message}`,
 					retry: () => run(drop, scope),
 					conflict: outcome.kind === "conflict",
 				});
@@ -157,7 +162,7 @@ export function useEventMoves(
 					focusRef={failureRef}
 					failure={{
 						text: failure.text,
-						reportHref: calendarEventReportHref(failure.text),
+						reportHref: calendarEventReportHref(failure.report),
 						onRetry: failure.conflict
 							? () => {
 									setFailure(undefined);

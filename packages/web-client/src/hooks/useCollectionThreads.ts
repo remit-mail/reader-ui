@@ -24,7 +24,11 @@
 import { unifiedThreadOperationsListAllThreadsQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import { unifiedThreadOperationsListAllThreads } from "@remit/api-http-client/sdk.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+	infiniteQueryOptions,
+	useInfiniteQuery,
+	useQuery,
+} from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
 	type CollectionCriteria,
@@ -42,32 +46,11 @@ export const collectionThreadsQueryKey = (
 		query: collectionQuery(collection, criteria),
 	});
 
-interface CollectionThreads {
-	/** Every matching thread across the pages loaded so far, newest first. */
-	threads: RemitImapThreadMessageResponse[];
-	isLoading: boolean;
-	isError: boolean;
-	error: unknown;
-	refetch: () => void;
-	fetchNextPage: () => void;
-	hasNextPage: boolean;
-	isFetchingNextPage: boolean;
-}
-
-export function useCollectionThreads(
+export const collectionThreadsOptions = (
 	collection: ThreadCollection,
 	criteria: CollectionCriteria = {},
-): CollectionThreads {
-	const {
-		data,
-		isLoading,
-		isError,
-		error,
-		refetch,
-		fetchNextPage,
-		hasNextPage,
-		isFetchingNextPage,
-	} = useInfiniteQuery({
+) =>
+	infiniteQueryOptions({
 		queryKey: collectionThreadsQueryKey(collection, criteria),
 		queryFn: async ({ pageParam }) => {
 			const { data: page } = await unifiedThreadOperationsListAllThreads({
@@ -84,13 +67,27 @@ export function useCollectionThreads(
 		staleTime: 60_000,
 	});
 
-	const threads = useMemo(
-		() => (data?.pages ?? []).flatMap((page) => page.items ?? []),
-		[data],
-	);
+interface CollectionThreads {
+	/** Every matching thread across the pages loaded so far, newest first. */
+	threads: RemitImapThreadMessageResponse[];
+	pageCount: number;
+	isLoading: boolean;
+	isError: boolean;
+	error: unknown;
+	refetch: () => void;
+	fetchNextPage: () => void;
+	hasNextPage: boolean;
+	isFetchingNextPage: boolean;
+	/** The next page failed. The rows already loaded stand. */
+	isFetchNextPageError: boolean;
+}
 
-	return {
-		threads,
+export function useCollectionThreads(
+	collection: ThreadCollection,
+	criteria: CollectionCriteria = {},
+): CollectionThreads {
+	const {
+		data,
 		isLoading,
 		isError,
 		error,
@@ -98,6 +95,25 @@ export function useCollectionThreads(
 		fetchNextPage,
 		hasNextPage,
 		isFetchingNextPage,
+		isFetchNextPageError,
+	} = useInfiniteQuery(collectionThreadsOptions(collection, criteria));
+
+	const threads = useMemo(
+		() => (data?.pages ?? []).flatMap((page) => page.items ?? []),
+		[data],
+	);
+
+	return {
+		threads,
+		pageCount: data?.pages.length ?? 0,
+		isLoading,
+		isError: isError && !isFetchNextPageError,
+		error,
+		refetch,
+		fetchNextPage,
+		hasNextPage,
+		isFetchingNextPage,
+		isFetchNextPageError,
 	};
 }
 

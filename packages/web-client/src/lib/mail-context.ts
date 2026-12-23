@@ -1,4 +1,5 @@
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
+import type { SearchCaretRequest } from "@remit/ui";
 import { createContext, useContext } from "react";
 import {
 	EMPTY_RESULT_FOLDER_INDEX,
@@ -36,11 +37,12 @@ export interface MailContextValue {
 	/** Live (pre-debounce) search input — the search field binds this. */
 	searchInput: string;
 	/**
-	 * Identity of the view the current search belongs to (`lib/mail-route.ts`).
-	 * It changes when the user leaves that view, which is when search ends: the
-	 * query re-seeds from the new URL and any search chrome collapses (#47).
+	 * How search is open on this view: Search in the phone's bar opened its
+	 * screen, or the user typed in the field above the list, which then stays when
+	 * they empty it. A press of Search asks for the cursor with `caret`.
 	 */
-	searchViewKey: string;
+	searchOpen: { as: "screen" | "field"; caret?: SearchCaretRequest } | false;
+	onCloseSearch: () => void;
 	onSearchChange: (query: string) => void;
 	/** Full clear (X button): drops the query and any selected thread (#538). */
 	onSearchClear: () => void;
@@ -69,7 +71,8 @@ export const useMailContext = (): MailContextValue => {
 			resultFolderIndex: EMPTY_RESULT_FOLDER_INDEX,
 			searchQuery: "",
 			searchInput: "",
-			searchViewKey: "",
+			searchOpen: false,
+			onCloseSearch: () => {},
 			onSearchChange: () => {},
 			onSearchClear: () => {},
 			onSearchClearQuery: () => {},

@@ -48,14 +48,13 @@ function navItems(): HTMLElement[] {
 	);
 }
 
-function mount(variant?: "desktop" | "drawer") {
+function mount() {
 	act(() => {
 		root.render(
 			createElement(NavSidebar, {
 				accounts,
 				selectedNavId: "personal-inbox",
 				onSelectNav: () => undefined,
-				variant,
 			}),
 		);
 	});

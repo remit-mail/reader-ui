@@ -103,18 +103,20 @@ export function MobileSearchView({
 	suggest,
 }: MobileSearchViewProps) {
 	const body = (
-		<SearchResults
-			value={value}
-			recentSearches={recentSearches}
-			onPickRecent={onPickRecent}
-			sections={sections}
-			loading={loading}
-			onSelectResult={onSelectResult}
-			tokens={tokens}
-			scope={scope}
-			makeFilter={makeFilter}
-			footer={footer}
-		/>
+		<div className="pb-[var(--app-tab-bar,0px)]">
+			<SearchResults
+				value={value}
+				recentSearches={recentSearches}
+				onPickRecent={onPickRecent}
+				sections={sections}
+				loading={loading}
+				onSelectResult={onSelectResult}
+				tokens={tokens}
+				scope={scope}
+				makeFilter={makeFilter}
+				footer={footer}
+			/>
+		</div>
 	);
 
 	return (

@@ -101,8 +101,8 @@ export const useAutoMovedBadge = ({
 
 	const handleUndoMove = useCallback(() => {
 		if (!undoTargetMailboxId) return;
-		moveMessages([messageId], undoTargetMailboxId);
-	}, [moveMessages, messageId, undoTargetMailboxId]);
+		moveMessages([{ id: messageId, mailboxId }], undoTargetMailboxId);
+	}, [moveMessages, messageId, mailboxId, undoTargetMailboxId]);
 
 	const handleUndoReport = useCallback(() => {
 		notSpam([messageId]);

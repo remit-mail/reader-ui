@@ -60,13 +60,11 @@ export interface SelectionTopBarProps {
 	onCheckAgain?: () => void;
 	/**
 	 * The list header's own chrome, rendered only while nothing is ticked: the
-	 * nav button, the unread count beside the title, and the search affordance.
+	 * unread count beside the title, the filter and the refresh button.
 	 * The bar is the list header, so these live here rather than on a second
 	 * row above it.
 	 */
-	navSlot?: ReactNode;
 	titleMeta?: ReactNode;
-	searchSlot?: ReactNode;
 	/**
 	 * The expanded search field, which owns the title's place for as long as it
 	 * is up. Idle only — a ticked row hands the row back to the count.
@@ -174,9 +172,7 @@ export function SelectionTopBar({
 	onJunk,
 	onMarkRead,
 	onCheckAgain,
-	navSlot,
 	titleMeta,
-	searchSlot,
 	searchField,
 	idleSlot,
 	overflowSlot,
@@ -223,7 +219,7 @@ export function SelectionTopBar({
 				data-selection-bar-row="actions"
 				className="flex h-10 items-center gap-1 px-3 md:px-4"
 			>
-				{selecting ? (
+				{selecting && (
 					<Button
 						variant="ghost"
 						size="icon-lg"
@@ -233,8 +229,6 @@ export function SelectionTopBar({
 					>
 						<ArrowLeft className="size-5" />
 					</Button>
-				) : (
-					navSlot
 				)}
 				{selectAll && (
 					<SelectAllToggle
@@ -262,7 +256,6 @@ export function SelectionTopBar({
 							{title}
 						</h1>
 						{titleMeta}
-						{searchSlot}
 					</>
 				)}
 				{selecting && !isCounting && (

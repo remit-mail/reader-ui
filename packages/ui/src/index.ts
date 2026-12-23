@@ -48,10 +48,13 @@ export {
 	type AppPasswordHintProps,
 } from "./components/app-password-hint.js";
 export {
+	type AppId,
 	AppShell,
 	type AppShellProps,
 	AppSidebar,
 	type AppSidebarProps,
+	type AppSwitcherProps,
+	type AppSwitchItem,
 	SidebarItem,
 	type SidebarItemProps,
 	useSidebarCollapsed,
@@ -73,14 +76,7 @@ export type {
 	ThreadRowData,
 	ThreadRowSpam,
 	ThreadSection,
-	TouchSeed,
 } from "./components/app-shell-types.js";
-export {
-	type AppId,
-	type AppSwitcherProps,
-	type AppSwitchItem,
-	AppTabBar,
-} from "./components/app-tab-bar.js";
 export {
 	type AttachmentDownloadState,
 	type AttachmentItem,
@@ -183,8 +179,6 @@ export {
 export {
 	CalendarSidePane,
 	type CalendarSidePaneProps,
-	NewEventSquare,
-	type NewEventSquareProps,
 } from "./components/calendar-side-pane.js";
 export {
 	CalendarSlotOffers,
@@ -270,7 +264,6 @@ export {
 	ComposeAttachments,
 	type ComposeAttachmentsProps,
 } from "./components/compose-attachments.js";
-export { ComposeFab, type ComposeFabProps } from "./components/compose-fab.js";
 export {
 	ComposeFormShell,
 	type ComposeFormShellProps,
@@ -293,6 +286,7 @@ export {
 	ConfirmPrompt,
 	type ConfirmPromptProps,
 } from "./components/confirm-prompt.js";
+export { DrawerRow, type DrawerRowProps } from "./components/drawer-row.js";
 export type {
 	AuthorDeclarations,
 	EmailFrameVariant,
@@ -473,6 +467,10 @@ export {
 	type MailActionToolbarProps,
 } from "./components/mail-action-toolbar.js";
 export {
+	MailRowSwipes,
+	type MailRowSwipesProps,
+} from "./components/mail-row-swipes.js";
+export {
 	type EmailRenderCategory,
 	MessageBodyRegion,
 	MessageBodyView,
@@ -514,19 +512,19 @@ export {
 	type RowSettlement,
 } from "./components/message-settlement.js";
 export {
-	type MobileMessageAction,
-	MobileMessageActionBar,
-	type MobileMessageActionBarProps,
-} from "./components/mobile-message-action-bar.js";
-export {
-	type MobileReadingMessageActions,
 	MobileReadingPane,
 	type MobileReadingPaneProps,
+	type NeighbourMail,
 } from "./components/mobile-reading-pane.js";
 export {
 	MobileSearchView,
 	type MobileSearchViewProps,
 } from "./components/mobile-search-view.js";
+export {
+	type MoveDestination,
+	MoveDrawer,
+	type MoveDrawerProps,
+} from "./components/move-drawer.js";
 export {
 	NavSidebar,
 	type NavSidebarProps,
@@ -562,6 +560,15 @@ export {
 	type PageBannerSeverity,
 } from "./components/page-banner.js";
 export {
+	PhoneBar,
+	type PhoneBarDrawer,
+	type PhoneBarProps,
+} from "./components/phone-bar.js";
+export {
+	PhoneDrawer,
+	type PhoneDrawerProps,
+} from "./components/phone-drawer.js";
+export {
 	PullToRefresh,
 	type PullToRefreshProps,
 } from "./components/pull-to-refresh.js";
@@ -590,6 +597,11 @@ export {
 	QuotedText,
 	type QuotedTextProps,
 } from "./components/quoted-text.js";
+export {
+	ReadingBar,
+	type ReadingBarProps,
+	type ReadingDrawer,
+} from "./components/reading-bar.js";
 export {
 	CollapsedMessage,
 	ExpandedMessage,
@@ -782,6 +794,11 @@ export {
 	type SettingsLayoutProps,
 	type SettingsNavItem,
 } from "./components/settings-screen.js";
+export {
+	type PrimaryAction,
+	type Tab,
+	TabBar,
+} from "./components/shell/TabBar.js";
 export { ThreeColumn } from "./components/shell/ThreeColumn.js";
 export { Wizard, type WizardStep } from "./components/shell/Wizard.js";
 export { SidePanel, type SidePanelProps } from "./components/side-panel.js";
@@ -802,6 +819,7 @@ export {
 	UNKNOWN_REASON_SENTENCE,
 } from "./components/spam-copy.js";
 export {
+	SpamChartKey,
 	SpamDailyChart,
 	type SpamDailyChartProps,
 	type SpamDay,
@@ -829,11 +847,6 @@ export {
 	type SpamWarningPending,
 } from "./components/spam-warning-banner.js";
 export type { Suggestion } from "./components/suggest-combobox.js";
-export {
-	commitPeek,
-	SwipeableRow,
-	type SwipePeek,
-} from "./components/swipeable-row.js";
 export { syncWarningDemoEntries } from "./components/sync-warning-fixtures.js";
 export {
 	formatSyncWarningReport,
@@ -849,7 +862,6 @@ export {
 	type SyncWarningSectionProps,
 } from "./components/sync-warning-section.js";
 export { TimeZoneCombobox } from "./components/time-zone-combobox.js";
-export { TouchListBody } from "./components/touch-list.js";
 export {
 	Alert,
 	AlertAction,
@@ -928,6 +940,7 @@ export {
 } from "./components/ui/table.js";
 export { Tabs, TabsList, TabsTrigger } from "./components/ui/tabs.js";
 export { Textarea } from "./components/ui/textarea.js";
+export { UndoLine, type UndoLineProps } from "./components/undo-line.js";
 export {
 	CheckRow,
 	type CheckRowProps,
@@ -1095,6 +1108,7 @@ export {
 	useOverlayOpen,
 	useOverlayScope,
 } from "./lib/overlay-scope.js";
+export { isPlainClick } from "./lib/plain-click.js";
 export {
 	derivePropertyClauses,
 	normalizeSubject,

@@ -62,6 +62,8 @@ export interface MailHandlerOptions {
 	/** The calendar reads: answered, lost on the network, or never answered. */
 	calendarEvents?: "answers" | "fails" | "holds";
 	calendars?: "answers" | "fails";
+	/** Deleted and moved mail stays gone from its folder, and an undo shows. */
+	remembersMoves?: boolean;
 }
 
 const contentPath = (row: RemitImapThreadMessageResponse): string =>
@@ -72,6 +74,7 @@ const attachmentOnly = (row: RemitImapThreadMessageResponse): boolean =>
 
 const bodyPartsOf = (
 	row: RemitImapThreadMessageResponse,
+	body: string | undefined,
 ): RemitImapDescribeMessageResponse["bodyParts"] =>
 	attachmentOnly(row)
 		? [
@@ -92,7 +95,7 @@ const bodyPartsOf = (
 					bodyPartId: `part-${row.messageId}`,
 					partPath: "1",
 					mediaType: "TEXT",
-					mediaSubtype: "plain",
+					mediaSubtype: body?.startsWith("<") ? "html" : "plain",
 					sizeOctets: (row.snippet ?? "").length,
 					isMultipart: false,
 					contentUrl: contentPath(row),
@@ -101,6 +104,7 @@ const bodyPartsOf = (
 
 const describe = (
 	row: RemitImapThreadMessageResponse,
+	body: string | undefined,
 ): RemitImapDescribeMessageResponse => ({
 	message: {
 		messageId: row.messageId,
@@ -135,7 +139,7 @@ const describe = (
 		senderTrust: row.senderTrust,
 	},
 	flags: row.isRead ? ["\\Seen"] : [],
-	bodyParts: bodyPartsOf(row),
+	bodyParts: bodyPartsOf(row, body),
 	references: [],
 });
 
@@ -224,6 +228,19 @@ export const mailHandlers = (
 		),
 	);
 
+	// The server goes by the mail server's own mark, not by the appointment, and
+	// outside Starred by the path of Gmail's Trash as well.
+	const leftOutIds = (starred: boolean) =>
+		new Set(
+			world.mailboxes
+				.filter(
+					({ specialUse, fullPath }) =>
+						specialUse?.includes("Trash") ||
+						(!starred && fullPath.toLowerCase() === "[gmail]/trash"),
+				)
+				.map((mailbox) => mailbox.mailboxId),
+		);
+
 	const mutedAccountIds = new Set(
 		world.accounts
 			.filter((account) => account.muted?.value)
@@ -233,6 +250,16 @@ export const mailHandlers = (
 	const outbox = new Map(
 		world.outbox.map((message) => [message.outboxMessageId, message]),
 	);
+	const put = (messageIds: readonly string[], mailboxId?: string) => {
+		if (!options.remembersMoves) return;
+		for (const row of world.threads) {
+			if (!messageIds.includes(row.messageId)) continue;
+			const trash = world.accounts
+				.find((account) => account.accountId === row.accountId)
+				?.folderAppointments.find(({ role }) => role === "Trash")?.mailboxId;
+			row.mailboxId = mailboxId ?? trash ?? row.mailboxId;
+		}
+	};
 	let draftsCreated = 0;
 	let userSettings = world.userSettings;
 	const refuseSave = () =>
@@ -257,7 +284,11 @@ export const mailHandlers = (
 					),
 				),
 		);
-		return world.threads.filter((row) => folderIds.has(row.mailboxId));
+		return world.threads.filter(
+			(row) =>
+				folderIds.has(row.mailboxId) ||
+				row.labels?.some((label) => label.labelId === labelId),
+		);
 	};
 
 	return [
@@ -394,7 +425,9 @@ export const mailHandlers = (
 					{ status: 404, message: "Message not found" },
 					{ status: 404 },
 				);
-			return HttpResponse.json<RemitImapDescribeMessageResponse>(describe(row));
+			return HttpResponse.json<RemitImapDescribeMessageResponse>(
+				describe(row, world.bodies[row.messageId]),
+			);
 		}),
 		http.patch(
 			`${API}/messages/:messageId/flags`,
@@ -425,14 +458,16 @@ export const mailHandlers = (
 		http.post(`${API}/messages/delete`, async ({ request }) => {
 			const { messageIds } =
 				(await request.json()) as MessageBulkOperationsDeleteMessagesData["body"];
+			put(messageIds);
 			return HttpResponse.json<MessageBulkOperationsDeleteMessagesResponse>({
 				successCount: messageIds.length,
 				failureCount: 0,
 			});
 		}),
 		http.post(`${API}/messages/move`, async ({ request }) => {
-			const { messageIds } =
+			const { messageIds, destinationMailboxId } =
 				(await request.json()) as MessageBulkOperationsMoveMessagesData["body"];
+			put(messageIds, destinationMailboxId);
 			return HttpResponse.json<MessageBulkOperationsMoveMessagesResponse>({
 				successCount: messageIds.length,
 				failureCount: 0,
@@ -465,16 +500,18 @@ export const mailHandlers = (
 			const params = new URL(request.url).searchParams;
 			const searching = params.has("query");
 			const labelId = params.get("labelId");
+			const starred = params.get("starred") === "true";
+			const leftOut = leftOutIds(starred);
 			const scope = (
 				labelId
 					? threadsOfLabel(labelId)
 					: world.threads.filter(
-							(row) =>
-								searching ||
-								params.get("starred") === "true" ||
-								inboxIds.has(row.mailboxId),
+							(row) => searching || starred || inboxIds.has(row.mailboxId),
 						)
-			).filter((row) => !mutedAccountIds.has(row.accountId));
+			).filter(
+				(row) =>
+					!mutedAccountIds.has(row.accountId) && !leftOut.has(row.mailboxId),
+			);
 			if (options.holdLaterPages && params.has("continuationToken"))
 				return pending();
 			if (searching && options.search === "holds") return pending();

@@ -4,14 +4,7 @@ import {
 	type RescueCandidate,
 	RescueFromSpamFlow,
 } from "@remit/ui";
-import {
-	type ReactNode,
-	useCallback,
-	useEffect,
-	useMemo,
-	useRef,
-	useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	useFolderAppointments,
 	useInboxMailbox,
@@ -31,21 +24,19 @@ interface SpamRescueProps {
 	currentMailboxId: string;
 	candidates: RescueCandidate[];
 	onMove: (messageIds: string[], destinationId: string) => void;
-	children: ReactNode;
 }
 
 /**
- * Wraps the Spam folder list with the Rescue-from-Spam call-to-action and flow.
- * Renders the banner above the list and the review sheet over it; the kit flow
- * stays presentational, this component supplies the real folders, destination
- * and move. Only mount it on the Spam folder when candidates exist.
+ * The Rescue-from-Spam call-to-action above the Spam folder list, and the
+ * review sheet over it; the kit flow stays presentational, this component
+ * supplies the real folders, destination and move. Only mount it on the Spam
+ * folder when candidates exist.
  */
 export function SpamRescue({
 	accountId,
 	currentMailboxId,
 	candidates,
 	onMove,
-	children,
 }: SpamRescueProps) {
 	const [open, setOpen] = useState(false);
 	const telemetry = useTelemetry();
@@ -98,11 +89,10 @@ export function SpamRescue({
 	);
 
 	return (
-		<div className="relative flex h-full min-h-0 flex-col">
+		<>
 			<div className="shrink-0 px-3 pt-2">
 				<RescueBanner count={candidates.length} onReview={handleReview} />
 			</div>
-			<div className="min-h-0 flex-1">{children}</div>
 			<RescueFromSpamFlow
 				open={open}
 				candidates={candidates}
@@ -112,6 +102,6 @@ export function SpamRescue({
 				onConfirmMove={handleConfirmMove}
 				onCancel={() => setOpen(false)}
 			/>
-		</div>
+		</>
 	);
 }

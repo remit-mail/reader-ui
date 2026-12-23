@@ -32,16 +32,20 @@ import {
 	type ComponentProps,
 	type RefObject,
 	useCallback,
+	useEffect,
 	useMemo,
+	useRef,
 } from "react";
 import type { CollectionListData } from "../../hooks/useCollectionList";
-import type { OnDeleteTargets } from "../../hooks/useDeleteMessages";
+import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import {
 	isSyncingPhase,
 	useInitialSyncProgress,
 } from "../../hooks/useInitialSyncProgress";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
+import type { useMoveMessages } from "../../hooks/useMoveMessages";
 import { useRefreshControl } from "../../hooks/useRefreshControl";
+import { useRowSwipes } from "../../hooks/useRowSwipes";
 import type { TriageContextUpdate } from "../../hooks/useTriageLayer";
 import {
 	buildBugReportContext,
@@ -135,11 +139,14 @@ interface CollectionListProps {
 		target: OpenThreadTarget,
 		options?: OpenMessageOptions,
 	) => void;
+	/** The row to come back to when the list takes the open mail's place. */
+	returnTo?: RefObject<string | undefined>;
 	/** Where the list publishes the commands the keyboard layer drives. */
 	commandsRef?: RefObject<MessageListCommands | null>;
 	/** Cursor / selection / display order, reported up to the triage layer. */
 	onTriageContextChange?: (context: TriageContextUpdate) => void;
-	onDeleteMessages: OnDeleteTargets;
+	onDeleteMessages: OnDeleteMessages;
+	onMoveMessages: ReturnType<typeof useMoveMessages>["moveMessages"];
 }
 
 export function CollectionList({
@@ -148,9 +155,11 @@ export function CollectionList({
 	list,
 	selectedMessageId,
 	onOpenThread,
+	returnTo,
 	commandsRef,
 	onTriageContextChange,
 	onDeleteMessages,
+	onMoveMessages,
 }: CollectionListProps) {
 	const {
 		rows,
@@ -171,6 +180,8 @@ export function CollectionList({
 		fetchNextPage,
 		hasNextPage,
 		isFetchingNextPage,
+		isFetchNextPageError,
+		reach,
 	} = list;
 	const { accounts, searchQuery } = useMailContext();
 	const isDesktop = useIsDesktop();
@@ -198,6 +209,11 @@ export function CollectionList({
 	);
 
 	const isUnifiedInbox = "muted" in collection;
+	const swipesFor = useRowSwipes({
+		reach,
+		onDeleteMessages,
+		onMoveMessages,
+	});
 	const preset = useMemo(
 		() => (isUnifiedInbox ? inboxFilterConfig() : flaggedFilterConfig()),
 		[isUnifiedInbox],
@@ -293,11 +309,24 @@ export function CollectionList({
 					onClick={() => fetchNextPage()}
 					disabled={isFetchingNextPage}
 				>
-					{isFetchingNextPage ? "Loading…" : "Load more"}
+					{isFetchingNextPage
+						? "Loading…"
+						: isFetchNextPageError
+							? "Couldn't load more mail. Try again"
+							: "Load more"}
 				</button>
 			) : undefined,
-		[hasNextPage, fetchNextPage, isFetchingNextPage],
+		[hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError],
 	);
+
+	const rowsRef = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (!returnTo?.current) return;
+		rowsRef.current
+			?.querySelector(`[data-message-id="${returnTo.current}"]`)
+			?.scrollIntoView({ block: "center" });
+		returnTo.current = undefined;
+	}, [returnTo]);
 
 	const listBody = (
 		<div className="flex h-full min-h-0 flex-col">
@@ -309,7 +338,7 @@ export function CollectionList({
 					}
 				/>
 			)}
-			<div className="flex-1 overflow-y-auto">
+			<div className="flex-1 overflow-y-auto pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]">
 				{isEmpty && (
 					<MessageListEmpty
 						filter={listFilter}
@@ -317,7 +346,7 @@ export function CollectionList({
 						searchQuery={searchText || undefined}
 					/>
 				)}
-				<div className="grid gap-0.5 px-2">
+				<div ref={rowsRef} className="grid gap-0.5 px-2">
 					{rows.map((thread) => (
 						<MessageRow
 							key={thread.id}
@@ -329,6 +358,7 @@ export function CollectionList({
 									: undefined
 							}
 							onClick={() => openRow(thread.id)}
+							swipesFor={swipesFor}
 						/>
 					))}
 				</div>

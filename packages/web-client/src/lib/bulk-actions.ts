@@ -105,8 +105,8 @@ export interface BulkActionTarget {
 	mailboxId: string;
 	accountId: string;
 	/**
-	 * Set once the user has confirmed a permanent delete: true erases a row that
-	 * was in Trash, false moves any other row there. Either way the server leaves
+	 * Set once the user has confirmed a permanent delete, and by a swipe: true erases
+	 * a row that was in Trash, false moves any other row there. Either way the server leaves
 	 * the row alone if it is not in `mailboxId` any more.
 	 */
 	permanent?: boolean;
@@ -238,6 +238,8 @@ export const runChunkedAction = async (
 	applyBatch: ApplyBatch,
 	onProgress: (progress: BulkActionProgress) => void,
 	signal: AbortSignal,
+	/** Ends the run at the next boundary, without aborting the call on the wire. */
+	isOvertaken: () => boolean = () => false,
 ): Promise<BulkActionOutcome> => {
 	const chunks = chunkTargets(targets);
 	const total = targets.length;
@@ -246,7 +248,7 @@ export const runChunkedAction = async (
 	const failedIds: string[] = [];
 
 	for (let i = 0; i < chunks.length; i++) {
-		if (signal.aborted) {
+		if (signal.aborted || isOvertaken()) {
 			failedIds.push(...chunks.slice(i).flat());
 			return { done, failedIds, refused, cancelled: true };
 		}
@@ -426,5 +428,6 @@ export interface BulkRunOutcome {
  * going is answered with what is going rather than with a run that replaces it.
  */
 export type BulkRunStart =
-	| { kind: "ran"; outcome: BulkRunOutcome }
+	/** `mailAction` is the run's place among the actions on mail, for its undo. */
+	| { kind: "ran"; outcome: BulkRunOutcome; mailAction: symbol }
 	| { kind: "refused"; reason: string };
