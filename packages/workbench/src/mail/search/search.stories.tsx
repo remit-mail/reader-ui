@@ -43,6 +43,7 @@ const world = {
 const inbox = mailboxIdFor(WORK, "Inbox");
 const junk = mailboxIdFor(PERSONAL, "Junk");
 const phone = { viewport: { value: "mobile", isRotated: false } };
+const tablet = { viewport: { value: "tablet", isRotated: false } };
 const widePhone = { viewport: { value: "mobileShort", isRotated: false } };
 
 const meta = {
@@ -209,7 +210,8 @@ export const PhoneTakeover: Story = {
 	globals: phone,
 	play: async () => {
 		await openPhoneSearch();
-		await userEvent.type(page().getByLabelText("Search mail"), "invoice");
+		await expect(page().getByLabelText("Search mail")).toHaveFocus();
+		await userEvent.keyboard("invoice");
 		await expect(await shown("Invoice #1042")).toBeVisible();
 		await expect(
 			page().getByRole("button", { name: "Clear and close search" }),
@@ -391,5 +393,41 @@ export const PhoneLeavesASearchWithoutMatches: Story = {
 		);
 		await expect(await page().findByText("Q3 planning")).toBeVisible();
 		await expect(page().queryByLabelText("Search mail")).toBeNull();
+	},
+};
+
+/** What is typed after Search goes into the field, not to the list's shortcuts. */
+export const TabletTypesRightAfterSearch: Story = {
+	tags: ["!dev"],
+	args: { url: `/mail/${inbox}` },
+	globals: tablet,
+	play: async () => {
+		await openPhoneSearch();
+		await expect(page().getByLabelText("Search mail")).toHaveFocus();
+		await userEvent.keyboard("john{Backspace}");
+		await expect(page().getByLabelText("Search mail")).toHaveValue("joh");
+		await expect(page().queryByText("Moved to Trash")).toBeNull();
+	},
+};
+
+/** The field is there already, so Search only moves the cursor to its end. */
+export const TabletTypesOnInAnOpenSearch: Story = {
+	tags: ["!dev"],
+	globals: tablet,
+	play: async () => {
+		await shown("Invoice #1042");
+		const search = page().getByRole("button", { name: "Search" });
+		await userEvent.click(search);
+		await userEvent.keyboard("{Home}");
+		await userEvent.click(search);
+		await userEvent.keyboard(" 1042");
+		await expect(page().getByLabelText("Search mail")).toHaveValue(
+			"invoice 1042",
+		);
+		await userEvent.click(await shown("Invoice #1042"));
+		await userEvent.click(
+			await page().findByRole("button", { name: "Back to messages" }),
+		);
+		await expect(await page().findByLabelText("Search mail")).not.toHaveFocus();
 	},
 };

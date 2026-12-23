@@ -324,10 +324,10 @@ export const PhoneSearchFromTheOutbox: Story = {
 	play: async () => {
 		await page().findByRole("heading", { level: 1, name: "Outbox" });
 		await userEvent.click(page().getByRole("button", { name: "Search" }));
-		await userEvent.type(
-			await page().findByLabelText("Search mail"),
-			"planning",
+		await waitFor(() =>
+			expect(page().getByLabelText("Search mail")).toHaveFocus(),
 		);
+		await userEvent.keyboard("planning");
 		await expect(await page().findByText(/Q3/)).toBeVisible();
 	},
 };
