@@ -24,33 +24,33 @@ const item = (
 
 export const mixedItems: RemitImapConfigImportItemReport[] = [
 	item("accounts", "reader@example.com", "created"),
-	item("accounts", "m.vanhenten@gemeente-amstelveen.nl", "created"),
-	item("accounts", "post@vanhenten-advies.nl", "updated"),
+	item("accounts", "work@example.org", "created"),
+	item("accounts", "shop@example.net", "updated"),
 	item(
 		"accounts",
 		"reader@example.net",
 		"skipped",
 		"An account with this address already exists here and its server settings differ. Remove it first, or edit it by hand — importing will not overwrite a working account.",
 	),
-	item("labels", "Facturen", "created"),
-	item("labels", "Raadsstukken", "unchanged"),
-	item("filters", "Bonnetjes", "created"),
-	item("filters", "Nieuwsbrieven dempen", "created"),
+	item("labels", "Invoices", "created"),
+	item("labels", "Reports", "unchanged"),
+	item("filters", "Receipts", "created"),
+	item("filters", "Mute newsletters", "created"),
 	item(
 		"filters",
-		"Waternet",
+		"Garden",
 		"skipped",
-		"The folder this rule files into is not here yet. The rule is imported switched off and turns itself on once Projecten/Waternet appears.",
+		"The folder this rule files into is not here yet. The rule is imported switched off and turns itself on once Projects/Garden appears.",
 	),
-	item("filters", "Raadsstukken markeren", "updated"),
+	item("filters", "Mark reports", "updated"),
 	item(
 		"filters",
-		"Oude spamregel",
+		"Old spam rule",
 		"rejected",
 		"This rule uses an action this version does not have (moveToServerRule). Nothing was imported for it. Rebuild the rule in Settings › Filters.",
 	),
-	item("addressFlags", "anouk@waternet.nl", "created"),
-	item("addressFlags", "nieuwsbrief@bol.com", "created"),
+	item("addressFlags", "colleague@example.org", "created"),
+	item("addressFlags", "newsletter@example.net", "created"),
 	item("addressFlags", "no-reply@promo.example", "unchanged"),
 	item("settings", "Density", "updated"),
 	item("settings", "Theme", "unchanged"),
@@ -76,18 +76,18 @@ const warning = (
 export const folderWarnings: ApiError[] = [
 	warning(
 		"folder_not_found_yet",
-		'Filter "Waternet" files mail into "Projecten/Waternet", which this account does not hold yet. It is bound once the folder list has been read.',
-		{ filter: "Waternet", folderPath: "Projecten/Waternet" },
+		'Filter "Garden" files mail into "Projects/Garden", which this account does not hold yet. It is bound once the folder list has been read.',
+		{ filter: "Garden", folderPath: "Projects/Garden" },
 	),
 	warning(
 		"folder_not_found_yet",
-		'Filter "Aangifte bewaren" files mail into "Archief/Belasting 2025", which this account does not hold yet. It is bound once the folder list has been read.',
-		{ filter: "Aangifte bewaren", folderPath: "Archief/Belasting 2025" },
+		'Filter "Keep statements" files mail into "Archive/Statements", which this account does not hold yet. It is bound once the folder list has been read.',
+		{ filter: "Keep statements", folderPath: "Archive/Statements" },
 	),
 	warning(
 		"folder_not_found_yet",
-		'"Raadsstukken" is not a folder this account holds yet. It is bound once the folder list has been read.',
-		{ folderPath: "Raadsstukken", accountId: "acct-amstelveen" },
+		'"Reports" is not a folder this account holds yet. It is bound once the folder list has been read.',
+		{ folderPath: "Reports", accountId: "acct-work" },
 	),
 ];
 
@@ -165,7 +165,7 @@ export const partialImportReport: RemitImapConfigImportReport = report({
 		),
 		item(
 			"filters",
-			"Bonnetjes",
+			"Receipts",
 			"rejected",
 			"the filter store refused the write",
 		),
@@ -175,7 +175,7 @@ export const partialImportReport: RemitImapConfigImportReport = report({
 			code: "import_write_failed",
 			message:
 				"the filter store refused the write The items above it were written and remain; import the same file again with merge to finish.",
-			details: { section: "filters", key: "Bonnetjes" },
+			details: { section: "filters", key: "Receipts" },
 		},
 	],
 	warnings: folderWarnings,
@@ -216,17 +216,17 @@ export const importedAccounts: ImportedAccount[] = [
 		state: "entered",
 	},
 	{
-		accountId: "acct-advies",
-		address: "post@vanhenten-advies.nl",
-		displayName: "Van Henten Advies",
+		accountId: "acct-shop",
+		address: "shop@example.net",
+		displayName: "Shop Example",
 		connector: "imap",
-		server: "mail.antagonist.nl:993",
+		server: "mail.example.net:993",
 		state: "needed",
 	},
 	{
-		accountId: "acct-amstelveen",
-		address: "m.vanhenten@gemeente-amstelveen.nl",
-		displayName: "M. van Henten (Gemeente Amstelveen)",
+		accountId: "acct-work",
+		address: "work@example.org",
+		displayName: "Work Example",
 		connector: "microsoft",
 		server: "outlook.office365.com",
 		state: "needed",
@@ -243,12 +243,12 @@ export const accountsAllConnected: ImportedAccount[] = importedAccounts.map(
 
 export const accountsOneFailed: ImportedAccount[] = importedAccounts.map(
 	(account) =>
-		account.accountId === "acct-advies"
+		account.accountId === "acct-shop"
 			? {
 					...account,
 					state: "failed" as const,
 					failure:
-						"535 5.7.8 Authentication credentials invalid — Antagonist wants the mailbox password, not your control-panel login.",
+						"535 5.7.8 Authentication credentials invalid — this server wants the mailbox password, not your control-panel login.",
 				}
 			: account,
 );

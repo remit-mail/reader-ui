@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { CircleCheck, CircleQuestionMark, Info } from "../icons.js";
+import { stepsAround } from "../lib/flow-steps.js";
+import { useOverlayScope } from "../lib/overlay-scope.js";
 import { type FolderTreeNode, FolderTreePicker } from "./folder-tree-picker.js";
 import type { RescueCandidate } from "./rescue-candidate-row.js";
 import {
@@ -7,11 +9,25 @@ import {
 	type RescueSenderGroup,
 	RescueSenderGroupRow,
 } from "./rescue-sender-group.js";
-import { SidePanel } from "./side-panel.js";
+import { Wizard, type WizardStep } from "./shell/Wizard.js";
 import { Alert, AlertDescription } from "./ui/alert.js";
 import { Button } from "./ui/button.js";
+import { WizardOverlay } from "./wizard-overlay.js";
 
 type Step = "review" | "destination" | "done";
+
+const STEPS: Record<Step, WizardStep> = {
+	review: {
+		title: "Messages",
+		description: "These look safe: we can verify who sent them.",
+	},
+	destination: {
+		title: "Destination",
+		description: "Pick a folder, then we move them out of Spam.",
+	},
+	done: { title: "Done", description: "Where the messages went." },
+};
+const STEP_ORDER: readonly Step[] = ["review", "destination", "done"];
 
 export interface RescueFromSpamFlowProps {
 	open: boolean;
@@ -25,7 +41,7 @@ export interface RescueFromSpamFlowProps {
 	delimiter?: string;
 	/** Run the move. The flow shows the done state right after. */
 	onConfirmMove: (messageIds: string[], destinationId: string) => void;
-	/** Close the sheet without moving anything. */
+	/** Close the flow without moving anything. */
 	onCancel: () => void;
 }
 
@@ -65,8 +81,6 @@ function ReviewStep({
 	onToggleGroup,
 	onSelectAll,
 	onSelectNone,
-	onContinue,
-	onCancel,
 }: {
 	candidates: RescueCandidate[];
 	selected: Set<string>;
@@ -74,33 +88,29 @@ function ReviewStep({
 	onToggleGroup: (group: RescueSenderGroup, nextSelected: boolean) => void;
 	onSelectAll: () => void;
 	onSelectNone: () => void;
-	onContinue: () => void;
-	onCancel: () => void;
 }) {
 	const [showWhy, setShowWhy] = useState(false);
-	const count = selected.size;
 	const groups = useMemo(
 		() => groupRescueCandidatesBySender(candidates),
 		[candidates],
 	);
 	return (
-		<div className="flex min-h-0 flex-col">
-			<div className="px-3 pb-2 pt-1">
-				<div className="flex items-start justify-between gap-2">
-					<p className="text-xs text-faint">
-						These look safe — from senders we can verify. Uncheck any sender
-						that belongs in Spam, or open a sender to pick individual messages.
-					</p>
-					<Button
-						variant="ghost"
-						size="sm"
-						onClick={() => setShowWhy((v) => !v)}
-						className="-mr-1.5 -mt-0.5"
-					>
-						<CircleQuestionMark />
-						Why these?
-					</Button>
-				</div>
+		<>
+			<div>
+				<p className="text-sm">
+					Uncheck any sender that belongs in Spam, or open a sender to pick
+					individual messages.
+				</p>
+				<Button
+					variant="ghost"
+					size="sm"
+					aria-expanded={showWhy}
+					onClick={() => setShowWhy((v) => !v)}
+					className="mt-2 -ml-2.5"
+				>
+					<CircleQuestionMark />
+					Why these?
+				</Button>
 				{showWhy && (
 					<div className="mt-2">
 						<ExplainWhy />
@@ -108,41 +118,33 @@ function ReviewStep({
 				)}
 			</div>
 
-			<div className="flex items-center justify-between px-3 pb-1.5">
-				<span className="text-xs font-medium text-muted-foreground">
-					{`${count} of ${candidates.length} selected · ${groups.length} ${groups.length === 1 ? "sender" : "senders"}`}
-				</span>
-				<span className="flex gap-1">
-					<Button variant="ghost" size="sm" onClick={onSelectAll}>
-						Select all
-					</Button>
-					<Button variant="ghost" size="sm" onClick={onSelectNone}>
-						Select none
-					</Button>
-				</span>
+			<div>
+				<div className="flex flex-wrap items-center justify-between gap-x-3 pb-1.5">
+					<span className="text-xs font-medium text-muted-foreground">
+						{`${selected.size} of ${candidates.length} selected · ${groups.length} ${groups.length === 1 ? "sender" : "senders"}`}
+					</span>
+					<span className="flex gap-1">
+						<Button variant="ghost" size="sm" onClick={onSelectAll}>
+							Select all
+						</Button>
+						<Button variant="ghost" size="sm" onClick={onSelectNone}>
+							Select none
+						</Button>
+					</span>
+				</div>
+				<div className="divide-y divide-border overflow-hidden rounded-lg bg-card shadow-soft">
+					{groups.map((group) => (
+						<RescueSenderGroupRow
+							key={group.key}
+							group={group}
+							selected={selected}
+							onToggleGroup={onToggleGroup}
+							onToggleMessage={onToggle}
+						/>
+					))}
+				</div>
 			</div>
-
-			<div className="min-h-0 flex-1 divide-y divide-border overflow-y-auto border-y border-border">
-				{groups.map((group) => (
-					<RescueSenderGroupRow
-						key={group.key}
-						group={group}
-						selected={selected}
-						onToggleGroup={onToggleGroup}
-						onToggleMessage={onToggle}
-					/>
-				))}
-			</div>
-
-			<div className="space-y-2 border-t border-border bg-card px-3 py-3">
-				<Button onClick={onContinue} className="h-11 w-full font-semibold">
-					{`Continue with ${count} ${plural(count)}`}
-				</Button>
-				<Button variant="ghost" onClick={onCancel} className="h-11 w-full">
-					Cancel
-				</Button>
-			</div>
-		</div>
+		</>
 	);
 }
 
@@ -152,101 +154,70 @@ function DestinationStep({
 	delimiter,
 	destination,
 	onPick,
-	onMove,
-	onBack,
 }: {
 	count: number;
 	folders: FolderTreeNode[];
 	delimiter?: string;
 	destination: string;
 	onPick: (id: string) => void;
-	onMove: () => void;
-	onBack: () => void;
 }) {
 	const [picking, setPicking] = useState(false);
 
 	return (
-		<div className="flex min-h-0 flex-col">
-			<div className="px-3 pb-2 pt-1">
-				<h2 className="text-dense font-semibold text-foreground">
-					Where should they go?
-				</h2>
-				<p className="mt-1 text-xs text-faint">
-					Pick a folder, then we move them out of Spam.
-				</p>
-			</div>
-
-			<div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2">
-				{picking ? (
-					<div className="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-card">
-						{/* Picking a folder also opens it, so the tree stays up: closing
-						    on the first tap would put anything nested out of reach. The
-						    consequence line below states the destination as it changes. */}
-						<FolderTreePicker
-							folders={folders}
-							selectedId={destination}
-							delimiter={delimiter}
-							onSelect={onPick}
-							onCancel={() => setPicking(false)}
-						/>
-					</div>
-				) : (
-					<div className="rounded-xl border border-border bg-muted p-3">
-						<p className="text-xs text-faint">Destination</p>
-						<p className="mt-0.5 text-dense font-medium text-foreground">
-							{folderLabel(folders, destination)}
-						</p>
-						<Button
-							variant="ghost"
-							size="sm"
-							onClick={() => setPicking(true)}
-							className="mt-2 px-0"
-						>
-							Move to a different folder
-						</Button>
-					</div>
-				)}
-			</div>
-
-			<div className="space-y-2 border-t border-border bg-card px-3 py-3">
-				<p className="text-xs text-faint">
-					{rescueMoveConsequence(count, folderLabel(folders, destination))}
-				</p>
-				<Button onClick={onMove} className="h-11 w-full font-semibold">
-					{`Move ${count} out of Spam`}
-				</Button>
-				<Button variant="ghost" onClick={onBack} className="h-11 w-full">
-					Back
-				</Button>
-			</div>
-		</div>
+		<>
+			{picking ? (
+				<div className="flex overflow-hidden rounded-lg border border-border bg-card">
+					{/* Picking a folder also opens it, so the tree stays up: closing
+					    on the first tap would put anything nested out of reach. The
+					    consequence line below states the destination as it changes. */}
+					<FolderTreePicker
+						folders={folders}
+						selectedId={destination}
+						delimiter={delimiter}
+						onSelect={onPick}
+						onCancel={() => setPicking(false)}
+					/>
+				</div>
+			) : (
+				<div>
+					<p className="text-xs text-muted-foreground">Destination</p>
+					<p className="mt-0.5 text-sm font-medium">
+						{folderLabel(folders, destination)}
+					</p>
+					<Button
+						variant="secondary"
+						size="sm"
+						onClick={() => setPicking(true)}
+						className="mt-3"
+					>
+						Move to a different folder
+					</Button>
+				</div>
+			)}
+			<p className="text-sm text-muted-foreground">
+				{rescueMoveConsequence(count, folderLabel(folders, destination))}
+			</p>
+		</>
 	);
 }
 
 function DoneStep({
 	count,
 	destinationLabel,
-	onClose,
 }: {
 	count: number;
 	destinationLabel: string;
-	onClose: () => void;
 }) {
 	return (
-		<div className="flex min-h-0 flex-col">
-			<div className="flex flex-1 flex-col items-center justify-center gap-3 px-3 py-10 text-center">
-				<CircleCheck className="size-10 text-success" aria-hidden />
-				<p className="text-sm font-semibold text-foreground">
+		<div className="flex items-start gap-3">
+			<CircleCheck className="size-6 shrink-0 text-success" aria-hidden />
+			<div>
+				<p className="text-sm font-medium">
 					{`Moved ${count} ${plural(count)} out of Spam.`}
 				</p>
-				<p className="text-xs text-faint">
+				<p className="text-sm text-muted-foreground">
 					{`You'll find them in ${destinationLabel}.`}
 				</p>
-			</div>
-			<div className="border-t border-border bg-card px-3 py-3">
-				<Button onClick={onClose} className="h-11 w-full font-semibold">
-					Done
-				</Button>
 			</div>
 		</div>
 	);
@@ -255,7 +226,7 @@ function DoneStep({
 /**
  * Review-and-rescue flow for messages that landed in Spam but come from senders
  * we can verify. Presentational and fully driven: the app supplies candidates,
- * folders and the move callback; the sheet owns only selection and step state.
+ * folders and the move callback; the wizard owns only selection and step state.
  *
  * Pre-selects every candidate, supports select-all / none, explains "why these"
  * on demand, states the move's scope as a one-off consequence, and always
@@ -317,38 +288,72 @@ export function RescueFromSpamFlow({
 		setStep("done");
 	};
 
+	useOverlayScope({ id: "rescue-from-spam", open });
+
+	if (!open) return null;
+
+	const activeStep = STEP_ORDER.indexOf(step);
+	const actions: Record<Step, ReactNode> = {
+		review: (
+			<Button
+				onClick={() => setStep("destination")}
+			>{`Continue with ${selectedCount} ${plural(selectedCount)}`}</Button>
+		),
+		destination: (
+			<>
+				<Button variant="secondary" onClick={() => setStep("review")}>
+					Back
+				</Button>
+				<Button onClick={move}>{`Move ${selectedCount} out of Spam`}</Button>
+			</>
+		),
+		done: <Button onClick={onCancel}>Done</Button>,
+	};
+
 	return (
-		<SidePanel open={open} onClose={onCancel} title="Rescue from Spam" fill>
-			{step === "review" && (
-				<ReviewStep
-					candidates={candidates}
-					selected={selected}
-					onToggle={toggle}
-					onToggleGroup={toggleGroup}
-					onSelectAll={() => setSelected(new Set(candidates.map((c) => c.id)))}
-					onSelectNone={() => setSelected(new Set())}
-					onContinue={() => setStep("destination")}
-					onCancel={onCancel}
-				/>
-			)}
-			{step === "destination" && (
-				<DestinationStep
-					count={selectedCount}
-					folders={availableFolders}
-					delimiter={delimiter}
-					destination={destination}
-					onPick={setDestination}
-					onMove={move}
-					onBack={() => setStep("review")}
-				/>
-			)}
-			{step === "done" && (
-				<DoneStep
-					count={movedCount}
-					destinationLabel={folderLabel(availableFolders, destination)}
-					onClose={onCancel}
-				/>
-			)}
-		</SidePanel>
+		<WizardOverlay label="Rescue from Spam" onEscape={onCancel}>
+			<Wizard
+				title="Rescue from Spam"
+				steps={stepsAround(
+					STEP_ORDER.map((id) => STEPS[id]),
+					activeStep,
+					step === "done",
+				)}
+				activeStep={activeStep}
+				onStepChange={(index) => setStep(STEP_ORDER[index])}
+				onExit={onCancel}
+				actions={actions[step]}
+			>
+				<div className="flex max-w-xl flex-col gap-4">
+					{step === "review" && (
+						<ReviewStep
+							candidates={candidates}
+							selected={selected}
+							onToggle={toggle}
+							onToggleGroup={toggleGroup}
+							onSelectAll={() =>
+								setSelected(new Set(candidates.map((c) => c.id)))
+							}
+							onSelectNone={() => setSelected(new Set())}
+						/>
+					)}
+					{step === "destination" && (
+						<DestinationStep
+							count={selectedCount}
+							folders={availableFolders}
+							delimiter={delimiter}
+							destination={destination}
+							onPick={setDestination}
+						/>
+					)}
+					{step === "done" && (
+						<DoneStep
+							count={movedCount}
+							destinationLabel={folderLabel(availableFolders, destination)}
+						/>
+					)}
+				</div>
+			</Wizard>
+		</WizardOverlay>
 	);
 }

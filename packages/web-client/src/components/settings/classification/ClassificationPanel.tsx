@@ -310,7 +310,7 @@ export function ClassificationPanel() {
 
 	const { classification, classificationPresets } = query.data;
 	return (
-		<div className="max-w-xl space-y-8">
+		<div className="space-y-8">
 			<StatusCard
 				settings={classification}
 				presets={classificationPresets}

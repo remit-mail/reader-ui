@@ -23,8 +23,10 @@ import {
 	suggestRuleName,
 	useOverlayScope,
 	type Verb,
+	verbCopy,
 	type WizardDraft,
 	type WizardMessage,
+	WizardOverlay,
 	wizardScopeFor,
 } from "@remit/ui";
 import { useQueryClient } from "@tanstack/react-query";
@@ -101,7 +103,7 @@ interface SelectionWizardSessionProps extends SelectionWizardHostProps {
 	/** The step the URL holds. The session is mounted only while there is one. */
 	step: StepId;
 	goToStep: (step: StepId) => void;
-	goBack: () => void;
+	goBack: (count: number) => void;
 	closeWizard: (steps: readonly StepId[], step: StepId) => void;
 	/**
 	 * The wizard was entered by converting a search rather than by ticking rows
@@ -1086,93 +1088,95 @@ function SelectionWizardSession({
 	};
 
 	return (
-		<SelectionWizard
-			verb={verb}
-			steps={steps}
-			step={current}
-			blockedReason={blockedReason}
-			nudged={nudgedStep === current}
-			onBack={goBack}
-			// Every exit from the run screen is the same movement: the header's X,
-			// the header arrow, the footer and hardware Back all leave a run that
-			// has already been sent, and all of them drop the selection with it.
-			onExit={wizardExit(current, { dismiss, cancel })}
-			onContinue={advance}
-			onCommit={commit}
-			match={{
-				selectedCount: selection.length,
-				mode,
-				accountId: wizardScope.accountId,
-				onModeChange: changeMode,
-				escalatedScope: escalated?.scope,
-				sample,
-			}}
-			properties={{
-				clauses: named.clauses,
-				matchOperator: named.matchOperator,
-				onMatchOperatorChange: (matchOperator) =>
-					setDraft((held) => ({ ...held, matchOperator })),
-				clauseEdit,
-				onStartAddClause: startAddClause,
-				onStartEditClause: startEditClause,
-				onRemoveClause: removeClause,
-				onChangeDraft: changeClauseDraft,
-				onSubmitClause: submitClause,
-				onCancelClause: () => setClauseEdit(undefined),
-				clauseFields: SUPPORTED_CLAUSE_FIELDS,
-				clauseSuggestions,
-				conversionNotice: conversion
-					? searchConversionNotice(conversion)
-					: undefined,
-				sample: { ...sample, label: "What this matches" },
-			}}
-			folder={{
-				folders: mailboxes,
-				mailboxId: named.moveMailboxId,
-				delimiter: folderDelimiter(accountFolders),
-				onSelect: (moveMailboxId) =>
-					setDraft((held) => ({ ...held, moveMailboxId })),
-				onCreateFolder: accountId ? createFolderIn : undefined,
-				restriction: wizardScope.destination,
-			}}
-			rule={{
-				draft: named,
-				onScopeChange: (scope) => setDraft((held) => ({ ...held, scope })),
-				onUntilChange: (until) => setDraft((held) => ({ ...held, until })),
-				restriction: ruleRestriction,
-			}}
-			name={{
-				name: named.name ?? "",
-				onNameChange: (name) => setDraft((held) => ({ ...held, name })),
-				nudged: nudgedStep === current,
-			}}
-			review={{
-				verb,
-				mode,
-				selectedCount: selection.length,
-				clauses: named.clauses,
-				matchOperator: named.matchOperator,
-				folder: folderLabel,
-				scope: named.scope,
-				until: named.until,
-				ruleName: steps.includes("name") ? named.name : undefined,
-				escalatedScope: escalated?.scope,
-				sample,
-			}}
-			run={{
-				state: run.state,
-				verb,
-				scope: named.scope,
-				matched: run.matched,
-				applied: run.applied,
-				failedCount: run.failed,
-				failures: run.failures,
-				failureReason: run.failureReason,
-				onRetry: retry,
-				onDismiss: dismiss,
-				onCancelRun: runIsInFlight(bulkRun) ? stopRun : undefined,
-			}}
-		/>
+		<WizardOverlay label={verbCopy(verb).label}>
+			<SelectionWizard
+				verb={verb}
+				steps={steps}
+				step={current}
+				blockedReason={blockedReason}
+				nudged={nudgedStep === current}
+				onBack={goBack}
+				// Every exit from the run screen is the same movement: the header's X,
+				// the header arrow, the footer and hardware Back all leave a run that
+				// has already been sent, and all of them drop the selection with it.
+				onExit={wizardExit(current, { dismiss, cancel })}
+				onContinue={advance}
+				onCommit={commit}
+				match={{
+					selectedCount: selection.length,
+					mode,
+					accountId: wizardScope.accountId,
+					onModeChange: changeMode,
+					escalatedScope: escalated?.scope,
+					sample,
+				}}
+				properties={{
+					clauses: named.clauses,
+					matchOperator: named.matchOperator,
+					onMatchOperatorChange: (matchOperator) =>
+						setDraft((held) => ({ ...held, matchOperator })),
+					clauseEdit,
+					onStartAddClause: startAddClause,
+					onStartEditClause: startEditClause,
+					onRemoveClause: removeClause,
+					onChangeDraft: changeClauseDraft,
+					onSubmitClause: submitClause,
+					onCancelClause: () => setClauseEdit(undefined),
+					clauseFields: SUPPORTED_CLAUSE_FIELDS,
+					clauseSuggestions,
+					conversionNotice: conversion
+						? searchConversionNotice(conversion)
+						: undefined,
+					sample: { ...sample, label: "What this matches" },
+				}}
+				folder={{
+					folders: mailboxes,
+					mailboxId: named.moveMailboxId,
+					delimiter: folderDelimiter(accountFolders),
+					onSelect: (moveMailboxId) =>
+						setDraft((held) => ({ ...held, moveMailboxId })),
+					onCreateFolder: accountId ? createFolderIn : undefined,
+					restriction: wizardScope.destination,
+				}}
+				rule={{
+					draft: named,
+					onScopeChange: (scope) => setDraft((held) => ({ ...held, scope })),
+					onUntilChange: (until) => setDraft((held) => ({ ...held, until })),
+					restriction: ruleRestriction,
+				}}
+				name={{
+					name: named.name ?? "",
+					onNameChange: (name) => setDraft((held) => ({ ...held, name })),
+					nudged: nudgedStep === current,
+				}}
+				review={{
+					verb,
+					mode,
+					selectedCount: selection.length,
+					clauses: named.clauses,
+					matchOperator: named.matchOperator,
+					folder: folderLabel,
+					scope: named.scope,
+					until: named.until,
+					ruleName: steps.includes("name") ? named.name : undefined,
+					escalatedScope: escalated?.scope,
+					sample,
+				}}
+				run={{
+					state: run.state,
+					verb,
+					scope: named.scope,
+					matched: run.matched,
+					applied: run.applied,
+					failedCount: run.failed,
+					failures: run.failures,
+					failureReason: run.failureReason,
+					onRetry: retry,
+					onDismiss: dismiss,
+					onCancelRun: runIsInFlight(bulkRun) ? stopRun : undefined,
+				}}
+			/>
+		</WizardOverlay>
 	);
 }
 
