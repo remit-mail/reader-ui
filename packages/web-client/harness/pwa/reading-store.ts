@@ -105,27 +105,32 @@ const readReading = (
 		(reading) => reading && checked(binding, reading.body, reading.type),
 	);
 
-/** This generation's describe-message records, `/api/messages/<id>`, as one JSON array. */
+/**
+ * This generation's describe-message records, `/api/messages/<id>`, as one JSON
+ * array without `body`, the text of each email. A cursor holds one text at a time.
+ */
 const listDownloads = async (binding: Binding): Promise<Response> => {
 	const prefix = `api:${binding.generation}:/api/messages/`;
 	const range = IDBKeyRange.bound(prefix, `${prefix}\uffff`);
 	const response = await readStored(
 		binding,
 		(store) => {
-			const keys = store.getAllKeys(range);
-			const readings: IDBRequest<Reading[]> = store.getAll(range);
-			return () =>
-				readings.result.filter(
-					(_, index) =>
-						!String(keys.result[index]).slice(prefix.length).includes("/"),
-				);
+			const downloads: string[] = [];
+			const request = store.openCursor(range);
+			request.onsuccess = () => {
+				const cursor = request.result;
+				if (!cursor) return;
+				if (!String(cursor.key).slice(prefix.length).includes("/")) {
+					const description = JSON.parse((cursor.value as Reading).body);
+					delete description.body;
+					downloads.push(JSON.stringify(description));
+				}
+				cursor.continue();
+			};
+			return () => downloads;
 		},
-		(readings) =>
-			checked(
-				binding,
-				`[${readings.map(({ body }) => body).join(",")}]`,
-				"application/json",
-			),
+		(downloads) =>
+			checked(binding, `[${downloads.join(",")}]`, "application/json"),
 	);
 	return response ?? stale();
 };
