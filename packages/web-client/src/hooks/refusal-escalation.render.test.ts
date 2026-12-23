@@ -140,6 +140,17 @@ const settle = async (): Promise<void> => {
 	}
 };
 
+const STALE_TRASH = {
+	accounts: [
+		{
+			...CONFIG.accounts[0],
+			folderAppointments: [
+				{ role: "Trash", mailboxId: "mbx-picked", source: "Stale" },
+			],
+		},
+	],
+};
+
 const mount = async (respond: (path: string) => unknown): Promise<void> => {
 	http = mockFetch((call) => respond(call.path));
 	harness = createDomHarness({ queryClient: appQueryClient() });
@@ -199,7 +210,7 @@ describe("a delete refused for its folder role", () => {
 		await settle();
 
 		assert.equal(getCurrentFatalError(), null);
-		assert.match(harness?.text() ?? "", /Couldn.t (delete|move)/);
+		assert.match(harness?.text() ?? "", /may not have been (deleted|moved)/);
 	});
 });
 
@@ -230,7 +241,7 @@ describe("a move refused for an unsettled placement", () => {
 		await settle();
 
 		assert.equal(getCurrentFatalError(), null);
-		assert.match(harness?.text() ?? "", /Couldn.t (delete|move)/);
+		assert.match(harness?.text() ?? "", /may not have been (deleted|moved)/);
 	});
 });
 
@@ -249,6 +260,29 @@ describe("trying again after a failure", () => {
 			destinationMailboxId: TRASH,
 			expectedMailboxId: INBOX,
 		});
+	});
+
+	it("asks for a Trash folder when the chosen one is gone", async () => {
+		let answer = broken;
+		await mount((path) => responder("/messages/delete", answer)(path));
+		await act(async () => {
+			deleteMessages?.(["msg-1"]);
+		});
+		await settle();
+		harness?.queryClient.setQueryData(
+			configOperationsGetConfigQueryKey(),
+			STALE_TRASH as never,
+		);
+		answer = refusal;
+		harness?.click(harness.byText("button", "Try again"));
+		await settle();
+		assert.equal(http?.to("/messages/move").length, 0);
+		assert.deepEqual(http?.to("/messages/delete")[1]?.body, {
+			messageIds: ["msg-1"],
+			permanent: false,
+			expectedMailboxId: INBOX,
+		});
+		assert.match(harness?.text() ?? "", /Confirm this account's Trash folder/);
 	});
 
 	it("offers every folder of a failed delete again", async () => {
@@ -275,8 +309,8 @@ describe("trying again after a failure", () => {
 	it("names all mail a failed delete or move left, not only the first call's", async () => {
 		const many = Array.from({ length: 230 }, (_, index) => `msg-${index}`);
 		for (const [path, send, title] of [
-			["/messages/delete", () => deleteMessages?.(many), "delete"],
-			["/messages/move", () => moveMessages?.(many, ARCHIVE), "move"],
+			["/messages/delete", () => deleteMessages?.(many), "deleted"],
+			["/messages/move", () => moveMessages?.(many, ARCHIVE), "moved"],
 		] as const) {
 			let up = false;
 			await mount((called) =>
@@ -290,7 +324,7 @@ describe("trying again after a failure", () => {
 			await settle();
 			assert.match(
 				harness?.text() ?? "",
-				new RegExp(`Couldn't ${title} 230 messages`),
+				new RegExp(`230 messages may not have been ${title}`),
 			);
 			up = true;
 			http?.calls.splice(0);
@@ -303,7 +337,7 @@ describe("trying again after a failure", () => {
 					.flatMap(({ body }) => (body as { messageIds: string[] }).messageIds),
 				many,
 			);
-			assert.doesNotMatch(harness?.text() ?? "", /Couldn't/);
+			assert.doesNotMatch(harness?.text() ?? "", /may not have been/);
 			harness?.close();
 			http?.restore();
 		}

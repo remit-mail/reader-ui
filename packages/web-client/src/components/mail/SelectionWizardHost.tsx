@@ -64,6 +64,7 @@ import {
 	type BulkRunStart,
 	type EscalatedAction,
 } from "../../lib/bulk-actions";
+import { mayHaveHappened } from "../../lib/error-classifier";
 import {
 	deleteExpunges,
 	isInConfirmedTrash,
@@ -247,6 +248,8 @@ interface RunSnapshot {
 	 * (#522).
 	 */
 	failureReason?: string;
+	/** The call that failed may have worked. */
+	unconfirmed?: boolean;
 }
 
 const NOT_STARTED: RunSnapshot = {
@@ -620,6 +623,7 @@ function SelectionWizardSession({
 		setClauseEdit((edit) => {
 			if (!edit) return undefined;
 			const value = normalizeClauseValue(edit.draft.field, edit.draft.value);
+			if (value === "") return edit;
 			const next = { ...edit.draft, value };
 			setDraft((held) => ({
 				...held,
@@ -634,7 +638,10 @@ function SelectionWizardSession({
 	}, []);
 
 	const runBulk = useCallback(
-		async (targets: readonly (string | BulkActionTarget)[]) => {
+		async (
+			targets: readonly (string | BulkActionTarget)[],
+			retriedIn?: string,
+		) => {
 			const action = bulkActionFor(verb, named.moveMailboxId, junkMailboxId);
 			if (!action) {
 				setBulkRun({
@@ -645,7 +652,11 @@ function SelectionWizardSession({
 				return;
 			}
 			setBulkRun({ matched: targets.length, sent: targets });
-			const started = await runAction(action, targets, claimEnding);
+			const started = await runAction(
+				action.kind === "delete" ? { ...action, retriedIn } : action,
+				targets,
+				claimEnding,
+			);
 			setBulkRun({
 				matched: targets.length,
 				sent: targets,
@@ -705,7 +716,12 @@ function SelectionWizardSession({
 		queryClient,
 	]);
 
-	const { start: startJob, watch: watchJob, resumeFrom } = organizeJob;
+	const {
+		start: startJob,
+		startForFilter,
+		watch: watchJob,
+		resumeFrom,
+	} = organizeJob;
 	const { createFilterAsync } = createFilter;
 
 	const sendCommit = useCallback(() => {
@@ -738,7 +754,10 @@ function SelectionWizardSession({
 				(named.name ?? "").trim(),
 			).then((created) => {
 				if (!created) return;
-				watchJob(created.organizeJobId);
+				// A rule that a retry found comes without its job. Running it again is
+				// safe: a pass files only what is still in the inbox.
+				if (created.organizeJobId) watchJob(created.organizeJobId);
+				else startForFilter(created.filterId);
 				if (outsideInbox.length > 0) void runBulk(outsideInbox);
 			});
 			return;
@@ -765,6 +784,7 @@ function SelectionWizardSession({
 		matchedIds,
 		createFilterAsync,
 		watchJob,
+		startForFilter,
 		outsideInbox,
 		startJob,
 		resumeFrom,
@@ -837,9 +857,14 @@ function SelectionWizardSession({
 
 	const jobSnapshot = useCallback(
 		(ruleSaved: boolean): RunSnapshot => {
-			const progress = organizeJob.progress;
+			const { progress, failure } = organizeJob;
+			// Reading the status changes nothing, so a failed read leaves nothing unsure.
+			const unconfirmed =
+				failure !== undefined &&
+				failure.kind !== "statusUnreadable" &&
+				mayHaveHappened(failure.error);
 			const state = organizeRunState({
-				failure: organizeJob.failure,
+				failure,
 				isStarting: organizeJob.isStarting,
 				isRunning: organizeJob.isRunning,
 				isDone: organizeJob.isDone,
@@ -852,7 +877,7 @@ function SelectionWizardSession({
 				state === "commitFailed" ||
 				state === "backApplyStartFailed"
 			) {
-				return { ...NOT_STARTED, state };
+				return { ...NOT_STARTED, state, unconfirmed };
 			}
 			return {
 				state,
@@ -864,6 +889,7 @@ function SelectionWizardSession({
 						: 0,
 				failures: [],
 				remaining: progress.remainingCount,
+				unconfirmed,
 			};
 		},
 		[organizeJob],
@@ -905,6 +931,14 @@ function SelectionWizardSession({
 				.map((id) => rowsById.get(id))
 				.filter((message): message is WizardMessage => message !== undefined),
 			failureReason: report.failureReason,
+			// An erase that is tried again finds no mail where the first one worked.
+			unconfirmed:
+				report.unconfirmed ||
+				(report.state === "backApplyComplete" &&
+					bulkRun.sent.some(
+						(target) =>
+							typeof target !== "string" && target.isRetry && target.permanent,
+					)),
 		};
 	}, [bulkRun, runProgress, rowsById, ruleSaved]);
 
@@ -913,7 +947,11 @@ function SelectionWizardSession({
 		if (escalated) return bulkSnapshot();
 		if (committedScope === "standing" || committedScope === "temporary") {
 			if (createFilter.isError)
-				return { ...NOT_STARTED, state: "commitFailed" };
+				return {
+					...NOT_STARTED,
+					state: "commitFailed",
+					unconfirmed: createFilter.unconfirmed,
+				};
 			if (!createFilter.isSuccess) return NOT_STARTED;
 			return savedRuleRun(
 				jobSnapshot(true),
@@ -932,6 +970,13 @@ function SelectionWizardSession({
 	// walking back to Review, which would push an entry the wizard does not own
 	// and leave Cancel rewinding to a step instead of out.
 	const retry = (): void => {
+		const again = (targets: readonly (string | BulkActionTarget)[]) =>
+			void runBulk(
+				targets.map((target) =>
+					typeof target === "string" ? target : asRetry(target),
+				),
+				accountId,
+			);
 		// The direct run and the job each have their own way on. One that was refused
 		// names no ids, and is not sent again.
 		const unreached = new Set(bulkRun?.outcome?.failedIds ?? []);
@@ -941,7 +986,7 @@ function SelectionWizardSession({
 			unreached.size > 0 &&
 			run.state !== "statusUnknown"
 		) {
-			void runBulk(
+			again(
 				bulkRun.sent.filter((target) =>
 					unreached.has(typeof target === "string" ? target : target.id),
 				),
@@ -983,13 +1028,7 @@ function SelectionWizardSession({
 			case "waitOnJob":
 				return;
 			case "rerunBulk":
-				void runBulk(
-					verb === "delete"
-						? intent.targets.map((target) =>
-								typeof target === "string" ? target : asRetry(target),
-							)
-						: intent.targets,
-				);
+				again(intent.targets);
 				return;
 		}
 	};
@@ -1149,6 +1188,7 @@ function SelectionWizardSession({
 					failedCount: run.failed,
 					failures: run.failures,
 					failureReason: run.failureReason,
+					unconfirmed: run.unconfirmed,
 					remaining: run.remaining,
 					onRetry: retry,
 					onDismiss: dismiss,

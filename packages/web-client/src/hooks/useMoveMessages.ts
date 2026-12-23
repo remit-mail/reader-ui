@@ -15,8 +15,9 @@ import {
 	isPlacementRefusal,
 	placementRefusalBanner,
 } from "../components/ui/placement-refusal";
-import { refusedMoveBanner } from "../lib/bulk-action-copy";
+import { refusedMoveBanner, unconfirmedTitle } from "../lib/bulk-action-copy";
 import { type BulkActionTarget, runChunkedMutation } from "../lib/bulk-actions";
+import { mayHaveHappened } from "../lib/error-classifier";
 import { labelForMailboxId } from "../lib/folder-roles";
 import { formatNumber } from "../lib/format";
 import { invalidateSidebar, sidebarOptions } from "../lib/sidebar";
@@ -222,8 +223,9 @@ export const useMoveMessages = ({
 					translator,
 				);
 				pushError({
-					title:
-						count > 1
+					title: mayHaveHappened(error)
+						? unconfirmedTitle("move", count)
+						: count > 1
 							? `Couldn't move ${formatNumber(count)} messages`
 							: "Couldn't move this message",
 					detail: [

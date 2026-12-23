@@ -45,6 +45,16 @@ describe("what the run screen says a bulk run did", () => {
 		assert.equal(covered.applied, 100);
 	});
 
+	it("knows a failed call that may have worked from one that was refused", () => {
+		for (const unconfirmed of [true, false]) {
+			const failed = report({
+				outcome: ended({ error: new Error("boom"), unconfirmed }),
+			});
+			assert.equal(failed.state, "commitFailed");
+			assert.equal(failed.unconfirmed, unconfirmed);
+		}
+	});
+
 	it("counts out what a finished delete was refused for", () => {
 		const partly = report({ outcome: ended({ done: 100, refused: 3 }) });
 		assert.equal(partly.state, "backApplyComplete");

@@ -321,7 +321,13 @@ function ReapplyProgress({
 			{!isDone ? (
 				<LoaderCircle className="size-8 animate-spin text-link" />
 			) : (
-				<span className="text-dense font-semibold text-destructive">
+				<span
+					className={`text-dense font-semibold ${
+						failed || notStarted || progress.failedCount > 0
+							? "text-destructive"
+							: "text-warning"
+					}`}
+				>
 					{failed
 						? "Move failed"
 						: notStarted

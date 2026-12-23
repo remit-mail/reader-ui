@@ -15,6 +15,7 @@ const reading = (over: Partial<FilterRunReading> = {}): FilterRunReading => ({
 	isStarting: false,
 	isRunning: false,
 	isDone: false,
+	isContinued: false,
 	...over,
 });
 
@@ -76,7 +77,13 @@ describe("filterRunStatus (#1354)", () => {
 					},
 				}),
 			),
-			{ kind: "done", matched: 4, applied: 3, remaining: 320 },
+			{
+				kind: "done",
+				matched: 4,
+				applied: 3,
+				remaining: 320,
+				isContinued: false,
+			},
 		);
 	});
 });
