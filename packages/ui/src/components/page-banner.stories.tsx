@@ -202,6 +202,22 @@ export const DismissShowsTheNext: Story = {
 	},
 };
 
+/** On a phone the cross and Try again are 44px, and one line keeps the cross inside. */
+export const OnThePhone: Story = {
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	args: banner({
+		severity: "error",
+		title: "Couldn't delete 230 messages",
+		detail: "The mail server did not answer.",
+		onRetry: () => undefined,
+	}),
+};
+
+export const OneLineOnThePhone: Story = {
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	args: banner({ severity: "warning", title: "Draft saved locally" }),
+};
+
 /** A reason that names many emails scrolls, and the way out stays on the screen. */
 export const LongReason: Story = {
 	globals: { viewport: { value: "mobile", isRotated: false } },

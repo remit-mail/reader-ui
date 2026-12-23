@@ -1,9 +1,8 @@
 import {
-	messageBulkOperationsDeleteMessages,
 	messageBulkOperationsMoveMessages,
 	messageBulkOperationsUpdateFlags,
 } from "@remit/api-http-client/sdk.gen.ts";
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
 	type ReactNode,
@@ -28,7 +27,6 @@ import {
 	type BulkActionTarget,
 	type BulkRunOutcome,
 	type BulkRunStart,
-	deleteBody,
 	type EscalatedAction,
 	type FetchIdsPage,
 	honestProgress,
@@ -36,6 +34,7 @@ import {
 	runChunkedAction,
 	runPredicateAction,
 } from "../../lib/bulk-actions";
+import { sendDelete } from "../../lib/delete-call";
 import { holdUpdates } from "../../lib/pwa-update";
 import { invalidateSidebar } from "../../lib/sidebar";
 import {
@@ -53,6 +52,7 @@ import {
 import { useRoleAppointmentPrompt } from "./RoleAppointmentPromptProvider";
 
 const applyBulkAction = (
+	queryClient: QueryClient,
 	action: EscalatedAction,
 	targets: readonly (string | BulkActionTarget)[] = [],
 ): ApplyBatch => {
@@ -81,18 +81,14 @@ const applyBulkAction = (
 					throwOnError: true,
 				})
 			).data;
-		return (
-			await messageBulkOperationsDeleteMessages({
-				body: deleteBody(
-					ids,
-					action.erasedFrom === undefined
-						? rows.get(ids[0])
-						: { mailboxId: action.erasedFrom, permanent: true },
-				),
-				signal,
-				throwOnError: true,
-			})
-		).data;
+		return sendDelete(
+			queryClient,
+			ids,
+			action.erasedFrom === undefined
+				? rows.get(ids[0])
+				: { mailboxId: action.erasedFrom, permanent: true },
+			signal,
+		);
 	};
 };
 
@@ -271,14 +267,14 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				source.kind === "targets"
 					? runChunkedAction(
 							source.targets,
-							applyBulkAction(request.action, source.targets),
+							applyBulkAction(queryClient, request.action, source.targets),
 							onProgress,
 							controller.signal,
 						)
 					: runPredicateAction(
 							source.fetchPage,
 							request.matched,
-							applyBulkAction(request.action),
+							applyBulkAction(queryClient, request.action),
 							onProgress,
 							controller.signal,
 						),
@@ -370,7 +366,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 			if (outcome.done > 0) invalidateAfterRun(request, outcome.refused);
 			return { kind: "ran", outcome };
 		},
-		[invalidateAfterRun, pushError, requestAppointment],
+		[invalidateAfterRun, pushError, queryClient, requestAppointment],
 	);
 	startRef.current = start;
 
