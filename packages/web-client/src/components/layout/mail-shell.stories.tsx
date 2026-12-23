@@ -225,14 +225,12 @@ export const Phone: Story = {
 		).toEqual(["Mail", "Calendar", "Search", "New message"]);
 		await expect(page().queryByRole("button", { name: "Menu" })).toBeNull();
 
-		const last = rows().at(-1);
-		if (!last) throw new Error("the list is empty");
-		const list = scrollerOf(last);
+		const list = scrollerOf(page().getByText("Q3 planning"));
 		list.scrollTop = list.scrollHeight;
-		await waitFor(() =>
-			expect(rows().at(-1)?.getBoundingClientRect().bottom).toBeLessThan(
-				bar.getBoundingClientRect().top,
-			),
+		const last = await page().findByText(/^Issue 14:/);
+		list.scrollTop = list.scrollHeight;
+		await expect(last.getBoundingClientRect().bottom).toBeLessThan(
+			bar.getBoundingClientRect().top,
 		);
 	},
 };

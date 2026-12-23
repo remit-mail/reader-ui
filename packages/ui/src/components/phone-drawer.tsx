@@ -262,9 +262,12 @@ export function PhoneDrawer({
 	const current = accounts.find((account) =>
 		account.mailboxes.some((mailbox) => mailbox.id === selectedNavId),
 	);
-	const [openAccountId, setOpenAccountId] = useState<string | undefined>(
-		current?.id ?? defaultAccountId ?? accounts[0]?.id,
-	);
+	// Until the reader opens or closes one it follows the list they are in, which a
+	// reload names before its accounts and folders have arrived.
+	const [picked, setPicked] = useState<{ id: string | undefined }>();
+	const openAccountId = picked
+		? picked.id
+		: (current?.id ?? defaultAccountId ?? accounts[0]?.id);
 	// The open account comes last, so the other names stay together above its long
 	// list, and opening another one hardly moves the name that was tapped.
 	const ordered = [
@@ -309,9 +312,9 @@ export function PhoneDrawer({
 					account={account}
 					open={account.id === openAccountId}
 					onToggle={() =>
-						setOpenAccountId((id) =>
-							id === account.id ? undefined : account.id,
-						)
+						setPicked({
+							id: account.id === openAccountId ? undefined : account.id,
+						})
 					}
 					{...goTo}
 				/>
