@@ -37,7 +37,12 @@ import type {
 	SessionDraft,
 } from "../../hooks/calendar/draft-session";
 import { calendarEventReportHref } from "../../lib/calendar-report";
-import { inlineLink, NavLink, useBackCloses } from "../../routing";
+import {
+	inlineLink,
+	NavLink,
+	useBackCloses,
+	useOpenPanel,
+} from "../../routing";
 import { useCalendarSession } from "./CalendarSession";
 
 /** The session's draft as the editor and the write read it. */
@@ -153,7 +158,9 @@ export function CalendarQuickCreate({
 
 	const lastFocused = useRef<HTMLElement | null>(null);
 	const sheetRef = useRef<HTMLDivElement>(null);
-	useBackCloses(touch, () => {
+	// Add calendar opens over this sheet, and Back closes what is on top.
+	const isCovered = useOpenPanel() === "add-calendar";
+	useBackCloses(touch && !isCovered, () => {
 		dispatch({ type: "cancel" });
 		return true;
 	});

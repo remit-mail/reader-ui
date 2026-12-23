@@ -1,7 +1,7 @@
 /** On a phone, Back closes the form that adds a calendar and shows the calendar. */
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import { act, createElement } from "react";
 import { noopTelemetry } from "../../lib/telemetry";
 import {
@@ -18,7 +18,11 @@ import {
 } from "../../test-support/fixtures";
 import { mockFetch } from "../../test-support/http";
 
-test("Back closes the form, and a second Back leaves the calendar", async (t) => {
+const calendar = "/calendar/day/2026-06-10";
+const before = "/settings/appearance";
+
+/** The calendar on a phone, on the browser's own history. */
+const openCalendar = async (t: TestContext, panel = "") => {
 	const http = mockFetch(({ path }) => {
 		if (path === "/config")
 			return makeConfig([makeAccount({ accountId: "acc-1" })]);
@@ -26,8 +30,7 @@ test("Back closes the form, and a second Back leaves the calendar", async (t) =>
 		if (path === "/sidebar") return makeSidebar([]);
 		return { items: [] };
 	});
-	const calendar = "/calendar/day/2026-06-10";
-	window.history.replaceState(null, "", "/settings/appearance");
+	window.history.replaceState(null, "", before);
 	const history = createBrowserHistory();
 	const dom = createDomHarness({ viewportWidth: 390, pointer: "coarse" });
 	t.after(() => {
@@ -38,18 +41,55 @@ test("Back closes the form, and a second Back leaves the calendar", async (t) =>
 	const router = createAppRouter(dom.queryClient, noopTelemetry, history);
 	await router.load();
 	dom.renderApp(createElement(RouterProvider, { router }));
-	const form = () => document.querySelector('[role="dialog"] input[type=url]');
-	await act(() => router.navigate({ href: `${calendar}#add-calendar` }));
-	await dom.waitFor(() => form() !== null, "the form", 10_000);
+	await act(() => router.navigate({ href: `${calendar}${panel}` }));
 
-	act(() => window.history.back());
-	await dom.waitFor(() => form() === null, "the form to close");
-	await dom.waitFor(() => window.location.hash === "", "the address to follow");
-	assert.equal(window.location.pathname, calendar);
+	const form = () => document.querySelector('[role="dialog"] input[type=url]');
+	const button = (name: string) =>
+		[...document.querySelectorAll<HTMLButtonElement>("button:enabled")].find(
+			(candidate) => candidate.textContent?.trim() === name,
+		);
+	return {
+		dom,
+		formOpens: () => dom.waitFor(() => form() !== null, "the form", 10_000),
+		press: async (name: string) => {
+			await dom.waitFor(() => button(name) !== undefined, name, 10_000);
+			dom.click(button(name) as Element);
+			await dom.flush();
+		},
+		backClosesForm: async () => {
+			act(() => window.history.back());
+			await dom.waitFor(() => form() === null, "the form to close");
+			await dom.waitFor(() => window.location.hash === "", "the address");
+			assert.equal(window.location.pathname, calendar);
+		},
+	};
+};
+
+test("Back closes the form, and a second Back leaves the calendar", async (t) => {
+	const { dom, formOpens, backClosesForm } = await openCalendar(
+		t,
+		"#add-calendar",
+	);
+	await formOpens();
+	await backClosesForm();
 
 	act(() => window.history.back());
 	await dom.waitFor(
-		() => window.location.pathname === "/settings/appearance",
+		() => window.location.pathname === before,
 		"the page before the calendar",
+	);
+});
+
+test("Back closes the form over a typed event and leaves the event", async (t) => {
+	const { dom, press, formOpens, backClosesForm } = await openCalendar(t);
+	await press("New event");
+	dom.type(dom.byLabel("Title"), "Night train");
+	await press("Add calendar");
+	await formOpens();
+	await backClosesForm();
+
+	assert.equal(
+		dom.query<HTMLInputElement>('input[aria-label="Title"]')?.value,
+		"Night train",
 	);
 });
