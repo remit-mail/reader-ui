@@ -55,6 +55,8 @@ surface that keeps writing outside its fields calls `useHoldUpdates()`.
 The browser switches workers once the old one has no request open, which a
 background refresh can delay. Chrome waits at most five minutes. The tabs stay
 usable meanwhile, and a page that loads then still gets the old build.
+Chrome also holds back every worker update until a visible page has come to
+rest, or for three minutes after the browser starts.
 
 A host names its build in an `X-Remit-Build` header on every API answer, with
 the value it passes to the preset as `commit`. The client compares it with its
