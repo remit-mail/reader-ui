@@ -18,7 +18,7 @@ const meta = {
 	// Built for each play, because it remembers what the last one moved.
 	beforeEach: () =>
 		applyRequestHandlers([
-			...heldActions,
+			heldAction,
 			...mailHandlers(world, { remembersMoves: true }),
 		]),
 } satisfies Meta<typeof AppStory>;
@@ -64,21 +64,36 @@ const placed = () => ({
 
 /** The move or delete the app waits on, until a play lets it through. */
 let held: (() => void) | undefined;
-let sidebarReads = 0;
 
-/** Both answer nothing, so the request goes on to the mail world's own handler. */
-const heldActions = [
-	http.post(
-		/\/api\/messages\/(move|delete)$/,
-		() =>
-			new Promise<void>((resolve) => {
-				held = resolve;
-			}),
-	),
-	http.get("*/api/sidebar", () => {
-		sidebarReads += 1;
-	}),
-];
+/** It answers nothing, so the request goes on to the mail world's own handler. */
+const heldAction = http.post(
+	/\/api\/messages\/(move|delete)$/,
+	() =>
+		new Promise<void>((resolve) => {
+			held = resolve;
+		}),
+);
+
+/** The last email the list shows as unread. */
+const lastUnread = () => {
+	const row = rows()
+		.filter((row) => row.querySelector("span.rounded-full.bg-primary"))
+		.at(-1);
+	if (!row?.dataset.messageId) throw new Error("the list has no unread email");
+	return row.dataset.messageId;
+};
+
+const showsUnread = (messageId: string) =>
+	document.querySelector(
+		`[data-message-id="${messageId}"] span.rounded-full.bg-primary`,
+	) !== null;
+
+/** Another device reads the email. The list shows it once it is fetched again. */
+const readElsewhere = (messageId: string) =>
+	fetch(`/api/messages/${messageId}/flags`, {
+		method: "PATCH",
+		body: JSON.stringify({ isRead: true }),
+	});
 
 /** Acts on the second row, and holds the screen to what it was. */
 const closesOnlyTheGap = async (act: () => Promise<void>) => {
@@ -111,10 +126,11 @@ const closesOnlyTheGap = async (act: () => Promise<void>) => {
 		return held;
 	});
 	await onlyTheGapClosed();
-	// The app reads its counts again once the answer is in.
-	const readsBefore = sidebarReads;
+	const other = lastUnread();
+	await readElsewhere(other);
+	await expect(showsUnread(other)).toBe(true);
 	letThrough();
-	await waitFor(() => expect(sidebarReads).toBeGreaterThan(readsBefore));
+	await waitFor(() => expect(showsUnread(other)).toBe(false));
 	await onlyTheGapClosed();
 };
 

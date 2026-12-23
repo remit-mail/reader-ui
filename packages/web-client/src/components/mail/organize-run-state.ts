@@ -6,6 +6,8 @@ interface RunReading {
 	matched: number;
 	applied: number;
 	failed: number;
+	/** Why the run never started, when sending it again cannot get past it. */
+	failureReason?: string;
 }
 
 const isUnderway = ({ state }: RunReading): boolean =>
@@ -14,7 +16,8 @@ const isUnderway = ({ state }: RunReading): boolean =>
 /**
  * A saved rule files the inbox through its own job, and ticked mail in other
  * folders through a direct run. The screen waits for both, and when both fell
- * short it reports them as one, whose retry repeats both.
+ * short it reports them as one, whose retry repeats both. A direct run that was
+ * refused has no retry, so it only adds its reason to how the job went.
  */
 export const savedRuleRun = <T extends RunReading>(
 	job: T,
@@ -23,6 +26,8 @@ export const savedRuleRun = <T extends RunReading>(
 	if (!direct || isUnderway(job)) return job;
 	if (isUnderway(direct)) return direct;
 	if (job.state === "statusUnknown") return job;
+	if (direct.failureReason !== undefined)
+		return { ...job, failureReason: direct.failureReason };
 	if (job.state === "backApplyComplete") return direct;
 	if (direct.state === "backApplyComplete") return job;
 	return {

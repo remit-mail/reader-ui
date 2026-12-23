@@ -443,6 +443,8 @@ export interface RunOutcome {
 	 * past it — no Junk folder appointed, no destination chosen. The ending states
 	 * this in place of the generic one and offers no retry, because the identical
 	 * commit fails identically (#522).
+	 *
+	 * On a saved rule's pass it is why ticked mail in other folders was not sent.
 	 */
 	failureReason?: string;
 }
@@ -497,6 +499,9 @@ export const runCopy = ({
 		failed > 0
 			? `${applied} of ${matched} ${done} · the mail server rejected ${failed}`
 			: `${applied} ${done} before the run stopped`;
+	const leftAlone = failureReason
+		? ` The mail you ticked in other folders was left alone. ${failureReason}`
+		: "";
 	const retryFailed = failed > 0 ? `Retry ${failed}` : "Try again";
 	const shared = {
 		// A create that failed did not finish, so the header does not say it did.
@@ -552,7 +557,7 @@ export const runCopy = ({
 		return {
 			...shared,
 			title: `${past} ${applied}`,
-			detail: `${applied} of ${matched} ${done}. Remit left the rest where they are. Your mail server is still catching up, so the list can lag behind.`,
+			detail: `${applied} of ${matched} ${done}. Remit left the rest where they are. Your mail server is still catching up, so the list can lag behind.${leftAlone}`,
 			tone: "warning",
 			dismissLabel: "Done",
 		};
@@ -567,7 +572,7 @@ export const runCopy = ({
 				standing
 					? " The rule itself is saved and keeps working on new mail."
 					: ""
-			}`,
+			}${leftAlone}`,
 			tone: "warning",
 			dismissLabel: "Close",
 			retryLabel: retryFailed,
@@ -593,7 +598,7 @@ export const runCopy = ({
 				standing
 					? " The rule itself is saved and keeps working on new mail."
 					: ""
-			} Check your connection and try again.`,
+			} Check your connection and try again.${leftAlone}`,
 			tone: "warning",
 			dismissLabel: "Close",
 			retryLabel: `Retry ${failed}`,
@@ -603,8 +608,7 @@ export const runCopy = ({
 		return {
 			...shared,
 			title: "Rule saved",
-			detail:
-				"New mail follows it automatically. The pass over the mail already in your mailbox never started.",
+			detail: `New mail follows it automatically. The pass over the mail already in your mailbox never started.${leftAlone}`,
 			tone: "warning",
 			dismissLabel: "Not now",
 			retryLabel: "Run it over existing mail",

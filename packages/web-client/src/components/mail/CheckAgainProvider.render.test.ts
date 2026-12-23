@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { threadOperationsListThreadsOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapRescanResult } from "@remit/api-http-client/types.gen.ts";
+import { useQuery } from "@tanstack/react-query";
 import { createElement } from "react";
 import { createDomHarness } from "../../test-support/dom";
+import { makeThreadMessage } from "../../test-support/fixtures";
 import { CheckAgainProvider, useCheckAgain } from "./CheckAgainProvider";
 
 it("moves the messages it checks and says nothing when all went well", async (t) => {
@@ -118,25 +121,50 @@ it("names what a run could not check in one banner and tries only that again", a
 	assert.deepEqual(asked[1], ["busy"]);
 });
 
-it("checks only what is left after a call that broke off, and reads the lists again", async (t) => {
+it("checks only what is left after a call that broke off, and shows what already moved", async (t) => {
 	const dom = createDomHarness();
 	t.after(() => dom.close());
-	const invalidate = t.mock.method(dom.queryClient, "invalidateQueries");
 	const ids = Array.from({ length: 12 }, (_, index) => `m${index}`);
+	const inJunk = new Set(ids);
 	const asked: string[][] = [];
 	t.mock.method(globalThis, "fetch", async (request: Request) => {
-		const { messageIds } = await request.json();
+		if (request.method === "GET")
+			return Response.json({
+				items: [...inJunk].map((messageId) => makeThreadMessage({ messageId })),
+			});
+		const { messageIds }: { messageIds: string[] } = await request.json();
 		asked.push(messageIds);
 		if (asked.length === 2)
 			return Response.json({ message: "boom" }, { status: 500 });
+		const moved = messageIds.filter((id) => asked.length > 1 || id !== "m3");
+		for (const id of moved) inJunk.delete(id);
 		return Response.json({
-			successful: [],
-			failed:
-				asked.length === 1
-					? [{ messageId: "m3", code: "NotSettled", retryable: true }]
-					: [],
+			successful: moved.map((messageId) => ({
+				messageId,
+				verdict: { state: "ScreenedOut", screen: { rule: "Newsletter" } },
+				labels: [],
+				moved: true,
+			})),
+			failed: messageIds
+				.filter((id) => !moved.includes(id))
+				.map((messageId) => ({
+					messageId,
+					code: "NotSettled",
+					retryable: true,
+				})),
 		} satisfies RemitImapRescanResult);
 	});
+	function Junk() {
+		const { data } = useQuery(
+			threadOperationsListThreadsOptions({ path: { mailboxId: "junk" } }),
+		);
+		return createElement(
+			"output",
+			null,
+			data?.items.map(({ messageId }) => messageId).join(" "),
+		);
+	}
+	const listed = () => dom.query("output")?.textContent;
 	function Trigger() {
 		const checkAgain = useCheckAgain();
 		return createElement(
@@ -159,11 +187,17 @@ it("checks only what is left after a call that broke off, and reads the lists ag
 		);
 	}
 	dom.renderApp(
-		createElement(CheckAgainProvider, null, createElement(Trigger)),
+		createElement(
+			CheckAgainProvider,
+			null,
+			createElement(Trigger),
+			createElement(Junk),
+		),
 	);
+	await dom.waitFor(() => listed() === ids.join(" "));
 	dom.click(dom.byText("button", "Check again"));
 	await dom.waitFor(() => dom.text().includes("Couldn't check 2 of 12"));
-	assert.ok(invalidate.mock.callCount() > 0, "the lists were not read again");
+	await dom.waitFor(() => listed() === "m3 m10 m11");
 	dom.click(dom.byText("button", "Try again"));
 	await dom.waitFor(() => asked.length === 3);
 	assert.deepEqual(asked[2], ["m10", "m11"]);

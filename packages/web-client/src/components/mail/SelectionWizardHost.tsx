@@ -901,13 +901,6 @@ function SelectionWizardSession({
 	}, [bulkRun, runProgress, rowsById]);
 
 	const createdFilter = createFilter.data;
-	// The direct action on ticked rows outside the inbox fell short. They are mail
-	// the user picked, and the job will never reach them.
-	const bulkFellShort =
-		bulkRun !== undefined &&
-		(bulkRun.failureReason !== undefined ||
-			(bulkRun.outcome?.failedIds.length ?? 0) > 0);
-
 	const runSnapshot = (): RunSnapshot => {
 		if (escalated) return bulkSnapshot();
 		if (committedScope === "standing" || committedScope === "temporary") {
@@ -933,19 +926,19 @@ function SelectionWizardSession({
 	const retry = (): void => {
 		const ruleSaved =
 			committedScope === "standing" || committedScope === "temporary";
+		// The direct run and the job each have their own way on. One that was refused
+		// names no ids, and is not sent again.
+		const unreached = new Set(bulkRun?.outcome?.failedIds ?? []);
 		if (
 			ruleSaved &&
-			bulkFellShort &&
 			bulkRun &&
+			unreached.size > 0 &&
 			run.state !== "statusUnknown"
 		) {
-			const failed = new Set(bulkRun.outcome?.failedIds ?? []);
 			void runBulk(
-				failed.size > 0
-					? bulkRun.sent.filter((target) =>
-							failed.has(typeof target === "string" ? target : target.id),
-						)
-					: bulkRun.sent,
+				bulkRun.sent.filter((target) =>
+					unreached.has(typeof target === "string" ? target : target.id),
+				),
 			);
 			if (jobSnapshot(true).state === "backApplyComplete") return;
 		}
@@ -1005,7 +998,10 @@ function SelectionWizardSession({
 
 	// A run that covered everything has nothing to say: the mail left the list.
 	const finished =
-		current === "run" && run.state === "backApplyComplete" && run.failed === 0;
+		current === "run" &&
+		run.state === "backApplyComplete" &&
+		run.failed === 0 &&
+		run.failureReason === undefined;
 	useEffect(() => {
 		if (finished) dismiss();
 	}, [finished, dismiss]);

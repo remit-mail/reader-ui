@@ -668,6 +668,21 @@ describe("runCopy", () => {
 		assert.match(blocked.title, /^Couldn't start/);
 	});
 
+	it("says why ticked mail in other folders was not sent, and retries only the pass", () => {
+		const failureReason = "A delete of 9 messages is still running.";
+		const copy = runCopy({
+			state: "backApplyFailed",
+			verb: "organize",
+			scope: "standing",
+			matched: 5,
+			applied: 3,
+			failed: 2,
+			failureReason,
+		});
+		assert.ok(copy.detail.endsWith(`was left alone. ${failureReason}`));
+		assert.equal(copy.retryLabel, "Retry 2");
+	});
+
 	it("shows progress only while a pass over existing mail is under way or finished", () => {
 		assert.equal(outcome("saving", "standing").showProgress, false);
 		assert.equal(outcome("backApplyRunning", "standing").showProgress, true);

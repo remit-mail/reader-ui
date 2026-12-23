@@ -140,6 +140,22 @@ describe("savedRuleRun", () => {
 		assert.equal(savedRuleRun(failed, running), running);
 	});
 
+	it("keeps how the job went, and adds why a direct run was refused", () => {
+		const failureReason = "A delete of 9 messages is still running.";
+		const refused = { ...run("commitFailed"), failureReason };
+		for (const job of [
+			run("backApplyComplete", 5, 5),
+			run("backApplyFailed", 5, 3, 2),
+		])
+			assert.deepEqual(
+				savedRuleRun<typeof refused | typeof job>(job, refused),
+				{
+					...job,
+					failureReason,
+				},
+			);
+	});
+
 	it("reports the one that fell short, and both as one", () => {
 		const complete = run("backApplyComplete", 5, 5);
 		const stopped = run("runStopped", 2, 1, 1);
