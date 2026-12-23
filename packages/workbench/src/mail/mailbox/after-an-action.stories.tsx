@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { HttpResponse, http } from "msw";
+import { delay, HttpResponse, http } from "msw";
 import { applyRequestHandlers } from "msw-storybook-addon";
 import { expect, spyOn, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
 import { fullNav, mailWorld } from "@/mocks/story-frame/mail-world";
+import { longPress } from "@/mocks/story-frame/touch";
 
 const world = mailWorld(fullNav());
 
@@ -186,6 +187,9 @@ const errorsMoveNothing = async (trash: (index: number) => Promise<void>) => {
 
 const failingDeletes = () =>
 	applyRequestHandlers([
+		http.post("*/messages/rescan", async () => {
+			await delay("infinite");
+		}),
 		http.post("*/api/messages/delete", () =>
 			HttpResponse.json(
 				{ message: "The mail server is busy." },
@@ -213,4 +217,31 @@ export const ErrorsOnDesktop: Story = {
 			rows()[index]?.focus();
 			await userEvent.keyboard("#");
 		}),
+};
+
+/** The bar and Stop both answer a tap while a check runs, also after an error. */
+export const CheckAgainOnThePhone: Story = {
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	beforeEach: failingDeletes,
+	play: async () => {
+		const answersATap = async (control: HTMLElement) => {
+			const { left, top, width, height } = control.getBoundingClientRect();
+			const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+			await expect(control.contains(hit)).toBe(true);
+		};
+		await page().findAllByText(/unread$/);
+		await waitFor(() => expect(rows().length).toBeGreaterThan(2));
+		await longPress(rows()[1] as HTMLElement);
+		await press("More actions");
+		await userEvent.click(await page().findByText("Check again"));
+		await answersATap(await page().findByRole("button", { name: "Stop" }));
+		await press(/^(Clear|Cancel|Exit|Close)/);
+		await open(2);
+		await press("Trash");
+		await page().findByText("Couldn't delete this message");
+		await answersATap(page().getByRole("button", { name: "Stop" }));
+		const bar = await page().findByRole("navigation", { name: "Main" });
+		for (const button of within(bar).getAllByRole("button"))
+			await answersATap(button);
+	},
 };

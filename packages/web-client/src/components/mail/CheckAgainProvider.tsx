@@ -221,7 +221,8 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 		<CheckAgainContext.Provider value={value}>
 			{children}
 			{panel && (
-				<div className="pointer-events-none fixed inset-x-3 bottom-3 z-40 flex justify-center">
+				// Above the phone's bar, which is 4rem high.
+				<div className="pointer-events-none fixed inset-x-3 bottom-[calc(max(1rem,env(safe-area-inset-bottom,0px))+4.75rem)] z-40 flex justify-center desktop:bottom-3">
 					<div className="pointer-events-auto w-full max-w-md">
 						<CheckAgainPanel
 							{...panel}
