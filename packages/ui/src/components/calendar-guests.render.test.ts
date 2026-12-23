@@ -3,9 +3,10 @@
  * They arrive after a wait and a request, and each new letter empties the list
  * until the next ones do.
  */
-import { window } from "@remit/test-dom";
+
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { window } from "@remit/test-dom";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { GuestEntry } from "../lib/guest-list.js";
@@ -61,7 +62,10 @@ const type = (text: string) =>
 			"value",
 		)?.set?.call(field(), text);
 		field().dispatchEvent(
-			new window.InputEvent("input", { bubbles: true, inputType: "insertText" }),
+			new window.InputEvent("input", {
+				bubbles: true,
+				inputType: "insertText",
+			}),
 		);
 	});
 
@@ -69,7 +73,11 @@ const type = (text: string) =>
 const press = (key: string) =>
 	act(async () => {
 		const passed = field().dispatchEvent(
-			new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+			new window.KeyboardEvent("keydown", {
+				key,
+				bubbles: true,
+				cancelable: true,
+			}),
 		);
 		if (key === "Enter" && passed) field().form?.requestSubmit();
 	});
