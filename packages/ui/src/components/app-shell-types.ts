@@ -7,7 +7,7 @@ import type { RowSettlement } from "./message-settlement.js";
 
 /**
  * System-folder role for a sidebar mailbox, resolved by the web-client adapter —
- * the single detection path (see `mailbox-order.ts`). Absent = a custom user
+ * the single detection path (see `folder-roles.ts`). Absent = a custom user
  * folder. The kit pins, orders, and icons system folders purely by this role and
  * never inspects raw IMAP SPECIAL-USE strings itself. "inbox" is included even
  * though INBOX carries no SPECIAL-USE attribute (it is matched by name).
