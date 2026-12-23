@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { Inbox, Palette, Tag } from "../icons.js";
 import { SenderGroupSwitch } from "./sender-group-switch.js";
+import { SettingsLayout } from "./settings-screen.js";
 
 const meta: Meta = {
 	title: "Layout/Settings layout",
@@ -8,6 +11,68 @@ const meta: Meta = {
 export default meta;
 
 type Story = StoryObj;
+
+const CATEGORIES = [
+	{ id: "accounts", label: "Accounts", icon: <Inbox className="size-4" /> },
+	{ id: "labels", label: "Labels", icon: <Tag className="size-4" /> },
+	{
+		id: "appearance",
+		label: "Appearance",
+		icon: <Palette className="size-4" />,
+	},
+];
+
+export const Layout: Story = {
+	parameters: { layout: "fullscreen" },
+	globals: { viewport: { value: "desktop" } },
+	render: () => {
+		const [active, setActive] = useState("accounts");
+		const title = CATEGORIES.find(({ id }) => id === active)?.label ?? "";
+		return (
+			<SettingsLayout
+				items={CATEGORIES}
+				activeId={active}
+				title={title}
+				description="What this category sets."
+				help="Longer help stays closed until someone asks for it."
+				onSelect={setActive}
+				onBackToMail={() => undefined}
+			>
+				<p className="text-sm">The settings of {title}.</p>
+			</SettingsLayout>
+		);
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(canvas.getByRole("button", { name: "Labels" }));
+		await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent(
+			"Labels",
+		);
+		const about = canvas.getByRole("button", { name: "About Labels" });
+		await userEvent.click(about);
+		await screen.findByRole("dialog", { name: "About Labels" });
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(about).toHaveFocus());
+		await expect(screen.queryByRole("dialog")).toBeNull();
+	},
+};
+
+export const LayoutPhone: Story = {
+	...Layout,
+	globals: { viewport: { value: "mobile" } },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Open settings menu" }),
+		);
+		const menu = within(await screen.findByRole("dialog"));
+		await userEvent.click(menu.getByRole("button", { name: "Appearance" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent(
+			"Appearance",
+		);
+	},
+};
 
 export const SenderGroupSwitchRail: Story = {
 	render: () => {

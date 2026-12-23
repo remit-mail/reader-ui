@@ -55,7 +55,7 @@ export function CalendarCreateCard({
 	const ready = displayName.trim() !== "" && urlSegment.trim() !== "";
 
 	return (
-		<Card className="max-w-xl" role="region" aria-labelledby={titleId}>
+		<Card role="region" aria-labelledby={titleId}>
 			<CardHeader>
 				<CardTitle>
 					<h3 id={titleId}>New calendar</h3>
