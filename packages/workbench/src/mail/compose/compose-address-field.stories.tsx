@@ -67,7 +67,9 @@ export const SuggestionsOffered: Story = {
 		const input = within(canvasElement).getByLabelText("To:");
 		await userEvent.type(input, "ada");
 		const list = await screen.findByRole("listbox");
-		await expect(within(list).getByText("Ada Fennimore")).toBeVisible();
+		await waitFor(() =>
+			expect(within(list).getByText("Ada Fennimore")).toBeVisible(),
+		);
 		await userEvent.click(within(list).getByText("Ada Fennimore"));
 		await expect(
 			within(canvasElement).getByText("Ada Fennimore"),

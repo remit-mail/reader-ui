@@ -120,6 +120,7 @@ interface ComposeFormProps {
 	onDraftCreated: (outboxMessageId: string) => void;
 	onClose: () => void;
 	closeRequestRef?: { current: (() => Promise<boolean>) | null };
+	onAccountChange?: (account: RemitImapAccountResponse) => void;
 	/**
 	 * How the surface takes its height. A window in its own pane fills that
 	 * pane; one opened as a block of the conversation grows with what is written
@@ -386,6 +387,7 @@ export const ComposeForm = ({
 	onDraftCreated,
 	onClose,
 	closeRequestRef,
+	onAccountChange,
 	layout = "fill",
 }: ComposeFormProps) => {
 	// Keep the whole composition session stable, including debounced autosaves.
@@ -1430,9 +1432,13 @@ export const ComposeForm = ({
 		setSubject(value);
 	};
 
-	const handleAccountChange = useCallback((acct: RemitImapAccountResponse) => {
-		setSelectedAccountId(acct.accountId);
-	}, []);
+	const handleAccountChange = useCallback(
+		(acct: RemitImapAccountResponse) => {
+			setSelectedAccountId(acct.accountId);
+			onAccountChange?.(acct);
+		},
+		[onAccountChange],
+	);
 
 	return (
 		<ComposeFormShell
