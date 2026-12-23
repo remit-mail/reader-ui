@@ -1,4 +1,5 @@
 import {
+	createBrowserHistory,
 	type RouterHistory,
 	useLocation,
 	useNavigate,
@@ -51,26 +52,29 @@ export function useSetOpenPanel(): (panel: PanelFragment | undefined) => void {
 }
 
 /**
- * Makes leaving a page close the panel over it, so Back shows the page without
- * the panel. It sits on the history, where every link and every `navigate` ends
- * up, and a Ctrl-click, which leaves nothing, never does.
- *
- * The history announces a push it accepted and writes it at the end of the tick.
- * In between, the page being left is still the browser's entry, so its fragment
- * goes there. The history patches `window.history` to hear of outside writes;
- * the prototype's method passes that by, since the router has nothing to load.
+ * The browser's history, on which leaving a page closes the panel over it, so
+ * Back shows the page without the panel. Every link and every `navigate` ends up
+ * here, and a Ctrl-click, which leaves nothing, never does.
  */
-export function withoutPanelsBehind(history: RouterHistory): RouterHistory {
-	history.subscribe(({ action }) => {
+export function createAppHistory(): RouterHistory {
+	const history = createBrowserHistory();
+
+	// An accepted push reaches the browser here, while its entry is still the page
+	// being left. The history also patches `replaceState`, to hear of outside
+	// writes; the prototype's own passes that by, since the router has nothing to
+	// load.
+	const { pushState } = window.history;
+	window.history.pushState = (...entry) => {
 		const { pathname, search, hash } = window.location;
-		if (action.type !== "PUSH" || !parseOpenPanel(hash.slice(1))) return;
-		window.History.prototype.replaceState.call(
-			window.history,
-			window.history.state,
-			"",
-			pathname + search,
-		);
-	});
+		if (parseOpenPanel(hash.slice(1)))
+			window.History.prototype.replaceState.call(
+				window.history,
+				window.history.state,
+				"",
+				pathname + search,
+			);
+		pushState(...entry);
+	};
 
 	const { push, replace } = history;
 	history.push = (path, state, options) => {

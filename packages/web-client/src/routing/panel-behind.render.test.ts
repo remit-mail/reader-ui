@@ -17,7 +17,7 @@ import {
 } from "../test-support/fixtures";
 import { mockFetch } from "../test-support/http";
 
-const { createBrowserHistory } = await import("@tanstack/react-router");
+const { createAppHistory } = await import("./fragment");
 
 for (const { path, sheet, pick } of [
 	{ path: "/mail/inbox", sheet: "Folders", pick: 'a[href="/mail/flagged"]' },
@@ -39,7 +39,7 @@ for (const { path, sheet, pick } of [
 		});
 		window.history.replaceState(null, "", `${path}#nav`);
 		// The browser's own history, which folds two writes of one tick.
-		const history = createBrowserHistory();
+		const history = createAppHistory();
 		const dom = createDomHarness({ viewportWidth: 390, pointer: "coarse" });
 		t.after(() => {
 			dom.close();
