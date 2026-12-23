@@ -597,6 +597,12 @@ describe("the Storybook build published under a path prefix", () => {
 				await page.getByRole("button", { name: "Filter", exact: true }).tap();
 				await drawer.waitFor();
 				await choice.waitFor();
+				await back(page);
+				await drawer.waitFor({ state: "detached" });
+				await page.getByRole("button", { name: "Search", exact: true }).tap();
+				await page.getByLabel("Search mail").waitFor();
+				await page.getByRole("button", { name: "Filter", exact: true }).tap();
+				await drawer.waitFor();
 			} else {
 				const home = (await row.boundingBox())?.y ?? Number.NaN;
 				await page.getByRole("button", { name: "Expand filters" }).click();
