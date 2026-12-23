@@ -26,8 +26,7 @@ import type {
 	RemitImapAccountResponse,
 	RemitImapConfigImportReport,
 } from "@remit/api-http-client/types.gen.ts";
-import { FailureAlert } from "@remit/ui";
-
+import { FailureAlert, stepsAround } from "@remit/ui";
 import { Server } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
@@ -56,6 +55,7 @@ import {
 	CredentialsStep,
 	type ServerConfig,
 } from "../onboarding/credential-steps";
+import type { Flow } from "../onboarding/FlowStep";
 import {
 	type ChosenFile,
 	IMPORT_STEPS,
@@ -79,6 +79,19 @@ type Step =
 	| "account-test"
 	| "account-oauth"
 	| "folders";
+
+/** The entry of the step list each screen belongs to. */
+const STEP_INDEX: Record<Step, number> = {
+	file: 0,
+	rejected: 0,
+	review: 1,
+	partial: 1,
+	credentials: 2,
+	"account-password": 2,
+	"account-test": 2,
+	"account-oauth": 2,
+	folders: 3,
+};
 
 const securityOf = (tls: boolean, startTls: boolean): SecurityMode =>
 	tls ? "tls" : startTls ? "starttls" : "none";
@@ -445,10 +458,39 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		setStep("file");
 	}, []);
 
+	const backToAccounts = () => {
+		setActiveAccountId(null);
+		setStep("credentials");
+	};
+
+	const activeStep = STEP_INDEX[step];
+	const applied = report?.applied === true;
+	// Until the server answers, nothing here can say what the import wrote or
+	// whether a password was stored.
+	const writing =
+		(step === "review" && importMutation.isPending) || updateAccount.isPending;
+	const flow: Flow = {
+		title: "Import a config file",
+		steps: stepsAround(
+			IMPORT_STEPS,
+			activeStep,
+			writing || (applied && activeStep > 1),
+		),
+		activeStep,
+		onStepChange: (index) => {
+			if (index === 0) goToFile();
+			if (index === 2 && !writing) backToAccounts();
+		},
+		onExit: writing
+			? undefined
+			: () => onDone(applied ? "imported" : "abandoned"),
+	};
+
 	switch (step) {
 		case "file":
 			return (
 				<StepChooseFile
+					flow={flow}
 					state={
 						readingFile
 							? "reading"
@@ -470,6 +512,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		case "rejected":
 			return (
 				<StepFileRejected
+					flow={flow}
 					failure={
 						(report && readFailure(report)) ??
 						readFailureCopy ?? {
@@ -486,6 +529,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		case "review":
 			return (
 				<StepDryRunReport
+					flow={flow}
 					sections={groupReportSections(report?.items ?? [])}
 					fileName={file?.name ?? "the config file"}
 					warnings={[
@@ -503,6 +547,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 			const failed = writeFailure(report);
 			return (
 				<StepPartialImport
+					flow={flow}
 					results={sectionResults(report)}
 					message={failed?.message ?? "The import stopped before it finished."}
 					raw={`${failed?.code ?? WRITE_FAILURE_CODE}: ${failed?.message ?? "no message"}`}
@@ -516,6 +561,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		case "credentials":
 			return (
 				<StepCredentialsOverview
+					flow={flow}
 					accounts={accounts}
 					busyAccountId={reconnectingAccountId ?? undefined}
 					error={overviewError}
@@ -533,8 +579,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 			}
 			return (
 				<CredentialsStep
-					steps={IMPORT_STEPS}
-					activeStep={2}
+					flow={flow}
 					title={`Sign in to ${activeAccount.email}`}
 					subtitle={`Account ${activePosition} of ${needingCredentials.length} · ${activeAccount.imapHost}:${activeAccount.imapPort}`}
 					email={activeAccount.email}
@@ -550,10 +595,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 						</div>
 					}
 					onContinue={() => setStep("account-test")}
-					onBack={() => {
-						setActiveAccountId(null);
-						setStep("credentials");
-					}}
+					onBack={backToAccounts}
 					onChange={handleChangeCredentials}
 				/>
 			);
@@ -564,8 +606,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 			}
 			return (
 				<ConnectionTestStep
-					steps={IMPORT_STEPS}
-					activeStep={2}
+					flow={flow}
 					email={activeAccount.email}
 					imapConfig={serverOf(activeAccount)}
 					smtpConfig={smtpOf(activeAccount)}
@@ -586,6 +627,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 			}
 			return (
 				<StepAccountReconnectMicrosoft
+					flow={flow}
 					account={asImportedAccount(
 						activeAccount,
 						accountFailures[activeAccount.accountId],
@@ -595,10 +637,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 					total={needingCredentials.length}
 					error={accountFailures[activeAccount.accountId]}
 					busy={reconnectingAccountId === activeAccount.accountId}
-					onBack={() => {
-						setActiveAccountId(null);
-						setStep("credentials");
-					}}
+					onBack={backToAccounts}
 					onNext={startReconnect}
 				/>
 			);
@@ -606,6 +645,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		case "folders":
 			return (
 				<StepPendingFolders
+					flow={flow}
 					folders={foldersStillPending}
 					onNext={() => onDone("imported")}
 				/>
@@ -623,7 +663,7 @@ function DeadEnd({
 	onBack: () => void;
 }) {
 	return (
-		<div className="mx-auto max-w-lg p-6">
+		<div className="max-w-lg p-6">
 			<FailureAlert title={children} />
 			<button
 				type="button"
