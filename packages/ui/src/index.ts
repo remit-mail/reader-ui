@@ -817,6 +817,7 @@ export {
 	UNKNOWN_REASON_SENTENCE,
 } from "./components/spam-copy.js";
 export {
+	SpamChartKey,
 	SpamDailyChart,
 	type SpamDailyChartProps,
 	type SpamDay,
@@ -879,6 +880,7 @@ export {
 	CardHeader,
 	CardTitle,
 } from "./components/ui/card.js";
+export { CardTable } from "./components/ui/card-table.js";
 export { Checkbox } from "./components/ui/checkbox.js";
 export { ConfirmAction } from "./components/ui/confirm-action.js";
 export {
@@ -932,6 +934,14 @@ export {
 } from "./components/ui/select.js";
 export { Skeleton } from "./components/ui/skeleton.js";
 export { Switch } from "./components/ui/switch.js";
+export {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "./components/ui/table.js";
 export { Tabs, TabsList, TabsTrigger } from "./components/ui/tabs.js";
 export { Textarea } from "./components/ui/textarea.js";
 export {

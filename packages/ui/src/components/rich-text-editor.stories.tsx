@@ -208,10 +208,8 @@ export const ToolbarInRich: Story = {
 };
 
 /**
- * At 390 the formatting cluster runs out of room. It scrolls inside its own
- * strip and both pinned controls stay at the right edge, rather than the
- * cluster pushing them off the screen — which is what a flex child without
- * `min-w-0` does. Two letters is what makes room for a second pinned item here.
+ * At 390 the formatting buttons narrow to share the width, so none of them is
+ * cut and both pinned controls stay at the right edge.
  */
 export const NarrowToolbar: Story = {
 	tags: ["!dev"],
@@ -243,7 +241,7 @@ export const NarrowToolbar: Story = {
 		if (!frame || !cluster || !toggle || !chip)
 			throw new Error("the toolbar is not mounted");
 
-		await expect(cluster.scrollWidth).toBeGreaterThan(cluster.clientWidth);
+		await expect(cluster.scrollWidth).toBe(cluster.clientWidth);
 		const edge = frame.getBoundingClientRect().right + 1;
 		await expect(toggle.getBoundingClientRect().right).toBeLessThanOrEqual(
 			edge,

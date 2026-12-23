@@ -130,6 +130,12 @@ const Zones = () => {
 	);
 };
 
+/** A press on the field takes the whole zone, so what is typed replaces it. */
+export const TimeZoneChosen: Story = {
+	tags: ["!dev"],
+	render: () => <Zones />,
+};
+
 export const TimeZones: Story = {
 	render: () => <Zones />,
 	play: async ({ canvasElement }) => {

@@ -40,7 +40,7 @@ const row = makeThreadMessage({
 	threadId: THREAD_ID,
 	mailboxId: MAILBOX_ID,
 	subject: "Your parcel could not be delivered",
-	fromName: "Mondial Relay",
+	fromName: "Northwind Parcels",
 	fromEmail: "delivery.notice@gmail.example",
 	isRead: true,
 });
