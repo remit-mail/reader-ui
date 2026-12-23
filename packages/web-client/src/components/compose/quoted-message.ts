@@ -207,10 +207,11 @@ export const outgoingBody = (
 ): { textBody: string | undefined; htmlBody: string | undefined } => {
 	const text = quoted ? joinText(body.text, quoted.text) : body.text;
 	if (bodyMode === "plain")
-		return { textBody: text || undefined, htmlBody: "" };
+		// Absent would keep the text that was cleared, as it would the HTML.
+		return { textBody: text, htmlBody: "" };
 	const html = quoted ? `${body.html}${quoted.html}` : body.html;
 	return {
-		textBody: text || undefined,
+		textBody: text,
 		htmlBody: html ? wrapWithLanguage(html, language) : undefined,
 	};
 };
