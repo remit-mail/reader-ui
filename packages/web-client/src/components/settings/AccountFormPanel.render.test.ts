@@ -271,7 +271,10 @@ describe("AccountFormPanel — editing an account", () => {
 	});
 
 	it("opens the password with the server's sentence when it asks for it", async () => {
-		refuse("account_password_required", "Enter the password.");
+		refuse(
+			"account_password_required",
+			"Enter the password. Nothing was saved.",
+		);
 		const dom = mount({ account });
 		dom.type(field(dom, "imap-host"), "mail.example.net");
 
@@ -280,17 +283,12 @@ describe("AccountFormPanel — editing an account", () => {
 		const password = field(dom, "account-password");
 		assert.equal(dom.document.activeElement, password);
 		assert.equal(password.getAttribute("aria-invalid"), "true");
-		assert.equal(
-			dom.text().split("Nothing was saved. Enter the password.").length,
-			2,
-		);
+		assert.equal(dom.text().split("Nothing was saved.").length, 2);
 	});
 
 	it("switches an imported account on and syncs it once it has its password", async () => {
-		const savedFor: string[] = [];
 		const dom = mount({
 			account: { ...account, connectionState: "credentials_missing" },
-			onPasswordSaved: (accountId) => savedFor.push(accountId),
 		});
 		const password = field(dom, "account-password");
 		assert.equal(password.placeholder, "");
@@ -300,7 +298,6 @@ describe("AccountFormPanel — editing an account", () => {
 
 		assert.equal(body(saved()).isActive, true);
 		assert.equal(http.to("/accounts/acc-1/sync").length, 1);
-		assert.deepEqual(savedFor, ["acc-1"]);
 	});
 
 	it("reveals the password the user types, not a mask", () => {

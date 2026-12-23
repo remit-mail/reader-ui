@@ -324,13 +324,13 @@ export const AccountEditAsksForPassword: Story = {
 	globals: desktop,
 	parameters: refusedWith(
 		"account_password_required",
-		"Enter the password of this account to use another server.",
+		"Enter the password of this account to use another server. Nothing was saved.",
 	),
 	play: async ({ canvasElement }) => {
 		const panel = await changeServerAndSave(canvasElement);
 		await expect(
 			await panel.findByText(
-				"Nothing was saved. Enter the password of this account to use another server.",
+				"Enter the password of this account to use another server. Nothing was saved.",
 			),
 		).toBeVisible();
 		await expect(panel.getByLabelText("Password")).toHaveFocus();
@@ -360,18 +360,16 @@ export const AccountEditRefusedPhone: Story = {
 	globals: phone,
 };
 
+const waitingAccount = makeAccount({
+	accountId: "acc-personal",
+	email: "alice.tan@gmail.example",
+	displayName: "Personal",
+	lastSyncAt: NOW,
+	connectionState: "credentials_missing",
+});
+
 const waiting = {
-	msw: {
-		handlers: mailHandlers(
-			mailWorld({
-				accounts: accounts.map((account) =>
-					account.accountId === "acc-personal"
-						? { ...account, connectionState: "credentials_missing" }
-						: account,
-				),
-			}),
-		),
-	},
+	msw: { handlers: mailHandlers(mailWorld({ accounts: [waitingAccount] })) },
 };
 
 export const AccountWaitsForPassword: Story = {
@@ -398,7 +396,20 @@ export const AccountWaitsForPasswordPhone: Story = {
 export const AccountPasswordEntered: Story = {
 	name: "Accounts — gets its password, phone",
 	globals: phone,
-	parameters: waiting,
+	beforeEach: () => {
+		waitingAccount.connectionState = "credentials_missing";
+	},
+	parameters: {
+		msw: {
+			handlers: [
+				http.patch("/api/accounts/:accountId", () => {
+					waitingAccount.connectionState = "not_authenticated";
+					return HttpResponse.json(waitingAccount);
+				}),
+				...waiting.msw.handlers,
+			],
+		},
+	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await userEvent.click(

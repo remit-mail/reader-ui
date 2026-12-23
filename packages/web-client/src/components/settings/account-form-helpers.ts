@@ -151,17 +151,14 @@ export const changedServers = (
 export const isPasswordRequiredRefusal = (error: unknown): boolean =>
 	codedApiErrorBody(error)?.code === "account_password_required";
 
-/** The field to open when the server asks for the password. */
+/**
+ * The field to open when the server asks for the password. The account's own
+ * will do for both servers, so the SMTP password is only for that server alone.
+ */
 export const passwordToAskFor = (
 	servers: Partial<ServerFields>,
-	values: {
-		password?: string;
-		smtpPassword?: string;
-		useDifferentSmtpCreds?: boolean;
-	},
-): "password" | "smtpPassword" => {
-	const sendsWithItsOwn =
-		values.useDifferentSmtpCreds && servers.smtpHost && !values.smtpPassword;
-	const imapIsSettled = values.password || servers.imapHost === undefined;
-	return sendsWithItsOwn && imapIsSettled ? "smtpPassword" : "password";
-};
+	useDifferentSmtpCreds: boolean | undefined,
+): "password" | "smtpPassword" =>
+	useDifferentSmtpCreds && servers.imapHost === undefined
+		? "smtpPassword"
+		: "password";

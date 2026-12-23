@@ -125,10 +125,9 @@ export function AccountItem({
 	const ended = account.signIn?.state === "Ended" ? account.signIn : undefined;
 	// The alert below the card says it, in place of the server's own words.
 	const mailEnded = Boolean(ended && mailSignIn);
-	// An import leaves it like this. Nothing is broken, so it has no error.
+	// An import leaves it like this. It has an error only after a password failed.
 	const waitsForPassword = account.connectionState === "credentials_missing";
-	const errorDetail =
-		mailEnded || waitsForPassword ? undefined : errorDetailOf(account);
+	const errorDetail = mailEnded ? undefined : errorDetailOf(account);
 
 	const primaryAction = (): RowAction | undefined => {
 		if (!hasMail(account)) return undefined;

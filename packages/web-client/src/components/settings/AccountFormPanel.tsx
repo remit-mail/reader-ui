@@ -141,8 +141,6 @@ interface AccountFormPanelProps {
 	/** The form keeps what it opened with, so another account needs another `key`. */
 	account?: RemitImapAccountResponse;
 	focusSmtp?: boolean;
-	/** The server took a password for an account that was waiting for one. */
-	onPasswordSaved?: (accountId: string) => void;
 }
 
 export const AccountFormPanel = ({
@@ -150,7 +148,6 @@ export const AccountFormPanel = ({
 	onClose,
 	account,
 	focusSmtp,
-	onPasswordSaved,
 }: AccountFormPanelProps) => {
 	const queryClient = useQueryClient();
 	const isEditing = !!account;
@@ -194,10 +191,8 @@ export const AccountFormPanel = ({
 	const updateMutation = useMutation({
 		...accountDetailOperationsUpdateAccountMutation(),
 		onSuccess: (_saved, { path: { accountId }, body }) => {
-			if (waitsForPassword && body.password) {
-				onPasswordSaved?.(accountId);
+			if (waitsForPassword && body.password)
 				triggerSync.mutate({ path: { accountId } });
-			}
 			queryClient.invalidateQueries({
 				queryKey: configOperationsGetConfigQueryKey(),
 			});
@@ -286,8 +281,8 @@ export const AccountFormPanel = ({
 					onError: (error) => {
 						if (!isPasswordRequiredRefusal(error)) return;
 						form.setError(
-							passwordToAskFor(servers, values),
-							{ message: `Nothing was saved. ${formatErrorMessage(error)}` },
+							passwordToAskFor(servers, values.useDifferentSmtpCreds),
+							{ message: formatErrorMessage(error) },
 							{ shouldFocus: true },
 						);
 					},

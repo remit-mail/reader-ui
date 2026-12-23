@@ -218,35 +218,12 @@ describe("changedServers", () => {
 });
 
 describe("passwordToAskFor", () => {
-	const own = { useDifferentSmtpCreds: true };
+	const imapHost = "imap.example.net";
+	const smtpHost = "smtp.example.net";
 
-	test("asks for the SMTP password when only that server has its own", () => {
-		assert.equal(
-			passwordToAskFor({ smtpHost: "smtp.example.net" }, own),
-			"smtpPassword",
-		);
-		assert.equal(
-			passwordToAskFor({ smtpHost: "smtp.example.net" }, {}),
-			"password",
-		);
-	});
-
-	test("asks for the account's password first when both servers changed", () => {
-		const both = { imapHost: "imap.example.net", smtpHost: "smtp.example.net" };
-		assert.equal(passwordToAskFor(both, own), "password");
-		assert.equal(
-			passwordToAskFor(both, { ...own, password: "new-app-password" }),
-			"smtpPassword",
-		);
-	});
-
-	test("asks for the account's password when the SMTP password was given", () => {
-		assert.equal(
-			passwordToAskFor(
-				{ smtpHost: "smtp.example.net" },
-				{ ...own, smtpPassword: "new-app-password" },
-			),
-			"password",
-		);
+	test("asks for the SMTP password when only that server changed and has its own", () => {
+		assert.equal(passwordToAskFor({ smtpHost }, true), "smtpPassword");
+		assert.equal(passwordToAskFor({ smtpHost }, false), "password");
+		assert.equal(passwordToAskFor({ imapHost, smtpHost }, true), "password");
 	});
 });
