@@ -8,7 +8,10 @@ import {
 	bulkActionStoppedDetail,
 	bulkActionStoppedTitle,
 	bulkRunBusyRefusal,
+	callFailureBanner,
+	refusedDeleteBanner,
 } from "./bulk-action-copy.js";
+import { NetworkError } from "./network-error.js";
 
 const kinds: BulkActionKind[] = ["delete", "move", "markRead"];
 
@@ -62,6 +65,41 @@ describe("bulkActionFailureTitle", () => {
 			"Stopped after 100 — some messages may not have been moved",
 		);
 	});
+});
+
+test("a lost answer is amber, in remit's words", () => {
+	const lost = callFailureBanner(
+		new NetworkError(new TypeError("Failed to fetch")),
+	);
+	assert.equal(lost.severity, "warning");
+	assert.equal(lost.detail, "Remit got no answer.");
+
+	const refused = callFailureBanner({ status: 403, message: "Read only." });
+	assert.equal(refused.severity, "error");
+	assert.equal(refused.detail, "Read only.");
+});
+
+test("mail a second try to erase misses is no longer in Trash", () => {
+	const again = (permanent: boolean) => ({
+		id: "m",
+		accountId: "a",
+		mailboxId: "f",
+		isRetry: true as const,
+		permanent,
+	});
+	assert.equal(
+		refusedDeleteBanner(1, 1, [again(true)]).title,
+		"This message is no longer in Trash",
+	);
+	assert.equal(
+		refusedDeleteBanner(2, 3, [again(true), again(true), again(true)]).title,
+		"2 of 3 messages are no longer in Trash",
+	);
+	// The first try moved the other one there.
+	assert.equal(
+		refusedDeleteBanner(1, 2, [again(true), again(false)]).title,
+		"1 of 2 messages is no longer there",
+	);
 });
 
 describe("a run that stopped short of its match", () => {

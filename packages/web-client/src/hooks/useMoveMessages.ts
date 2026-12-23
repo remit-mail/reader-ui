@@ -10,12 +10,15 @@ import type {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
-import { formatErrorDetail } from "../components/ui/error-banners";
 import {
 	isPlacementRefusal,
 	placementRefusalBanner,
 } from "../components/ui/placement-refusal";
-import { refusedMoveBanner, unconfirmedTitle } from "../lib/bulk-action-copy";
+import {
+	callFailureBanner,
+	refusedMoveBanner,
+	unconfirmedTitle,
+} from "../lib/bulk-action-copy";
 import { type BulkActionTarget, runChunkedMutation } from "../lib/bulk-actions";
 import { mayHaveHappened } from "../lib/error-classifier";
 import { labelForMailboxId } from "../lib/folder-roles";
@@ -213,7 +216,7 @@ export const useMoveMessages = ({
 					pushError(placementRefusalBanner(placement, count, "move"));
 					return;
 				}
-				const reason = formatErrorDetail(error);
+				const failure = callFailureBanner(error);
 				const folder = labelForMailboxId(
 					destinationMailboxId,
 					queryClient.getQueryData(sidebarOptions().queryKey)?.folders ?? [],
@@ -223,6 +226,7 @@ export const useMoveMessages = ({
 					translator,
 				);
 				pushError({
+					...failure,
 					title: mayHaveHappened(error)
 						? unconfirmedTitle("move", count)
 						: count > 1
@@ -231,12 +235,11 @@ export const useMoveMessages = ({
 					detail: [
 						folder &&
 							`${count > 1 ? "They were" : "It was"} going to ${folder}.`,
-						reason,
+						failure.detail,
 					]
 						.filter(Boolean)
 						.join(" "),
-					reportDetail: reason,
-					error,
+					reportDetail: failure.detail,
 					target: [destinationMailboxId, ...left.map(({ id }) => id)].join(","),
 					onRetry: () => void moveAgain(left),
 				});
