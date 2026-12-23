@@ -46,7 +46,7 @@ export function SwipeableRow({
   const offset = within(drag ?? rest)
   // An action that goes away, such as in selection mode, closes the row over it for good.
   if (rest !== within(rest)) setRest(within(rest))
-  // The pointer that can still move the row, and whether it did. A drag ends in a click on
+  // The finger that can still move the row, and whether it did. A drag ends in a click on
   // the row; that click must not open it.
   const mover = useRef<number | null>(null)
   const dragged = useRef(false)
@@ -56,17 +56,19 @@ export function SwipeableRow({
   useEffect(() => {
     const element = row.current!
     // Any other pointer, wherever it lands, ends the drag. A new touch has a new id, so the
-    // finger of an ended drag can't move the row again.
+    // finger of an ended drag can't move the row again. A mouse never moves it.
     const down = (event: PointerEvent) => {
-      mover.current = event.isPrimary ? event.pointerId : null
+      mover.current = event.isPrimary && event.pointerType === "touch" ? event.pointerId : null
       dragged.current = false
       setDrag(null)
     }
     // Chromium takes a row let go at speed for a fling, and the next tap within a second then
     // only stops that fling. So a drag cancels the browser's own handling of the touch.
-    // React's touch listeners are passive and can't.
+    // React's touch listeners are passive and can't. A drag that turns up or down gives the
+    // touch back, so the list still scrolls. For that the row sets no `touch-action`: with
+    // `pan-y` the browser never scrolls in a touch that started sideways.
     const move = (event: TouchEvent) => {
-      if (dragged.current && event.cancelable) event.preventDefault()
+      if (dragged.current && mover.current !== null && event.cancelable) event.preventDefault()
     }
     window.addEventListener("pointerdown", down, true)
     element.addEventListener("touchmove", move, { passive: false })
@@ -139,7 +141,7 @@ export function SwipeableRow({
       <div
         {...bind()}
         ref={row}
-        style={{ transform: `translateX(${offset}px)`, touchAction: zoomed ? "auto" : "pan-y pinch-zoom" }}
+        style={{ transform: `translateX(${offset}px)` }}
         className={cn(drag === null && "transition-transform duration-200 motion-reduce:transition-none")}
         onClickCapture={(event) => {
           if (!dragged.current && offset === 0) return
