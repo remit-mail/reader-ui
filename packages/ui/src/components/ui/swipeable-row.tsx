@@ -29,9 +29,10 @@ export function SwipeableRow({
   children: ReactNode
 }) {
   const [swiped, setSwiped] = useState(0)
-  // An action that goes away, such as in selection mode, closes the row over it.
   const within = (x: number) => Math.min(leading ? ACTION_PX : 0, Math.max(trailing ? -ACTION_PX : 0, x))
   const offset = within(swiped)
+  // An action that goes away, such as in selection mode, closes the row over it for good.
+  if (swiped !== offset) setSwiped(offset)
   const [dragging, setDragging] = useState(false)
   // A drag ends in a click on the row; that click must not open it.
   const dragged = useRef(false)

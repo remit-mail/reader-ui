@@ -54,19 +54,31 @@ export function useSetOpenPanel(): (panel: PanelFragment | undefined) => void {
  * Makes leaving a page close the panel over it, so Back shows the page without
  * the panel. It sits on the history, where every link and every `navigate` ends
  * up, and a Ctrl-click, which leaves nothing, never does.
+ *
+ * The history announces a push it accepted and writes it at the end of the tick.
+ * In between, the page being left is still the browser's entry, so its fragment
+ * goes there. The history patches `window.history` to hear of outside writes;
+ * the prototype's method passes that by, since the router has nothing to load.
  */
 export function withoutPanelsBehind(history: RouterHistory): RouterHistory {
+	history.subscribe(({ action }) => {
+		const { pathname, search, hash } = window.location;
+		if (action.type !== "PUSH" || !parseOpenPanel(hash.slice(1))) return;
+		window.History.prototype.replaceState.call(
+			window.history,
+			window.history.state,
+			"",
+			pathname + search,
+		);
+	});
+
 	const { push, replace } = history;
 	history.push = (path, state, options) => {
-		const { pathname, search, hash, state: leftState } = history.location;
-		if (!parseOpenPanel(hash.slice(1))) return push(path, state, options);
-
-		const left = pathname + search;
-		if (path === left) return replace(path, state, options);
-		replace(left, leftState, { ignoreBlocker: true });
-		// The browser history writes once per tick, and would fold the two into one.
-		history.flush();
-		push(path, state, options);
+		const { pathname, search, hash } = history.location;
+		const isSamePage = path === pathname + search;
+		return isSamePage && parseOpenPanel(hash.slice(1))
+			? replace(path, state, options)
+			: push(path, state, options);
 	};
 	return history;
 }

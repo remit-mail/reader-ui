@@ -70,12 +70,19 @@ for (const { path, sheet, pick } of [
 			assert.equal(window.location.hash, "#nav", "a new tab closed the sheet");
 		}
 
+		const seen: string[] = [];
+		const { key } = window.history.state;
+		const unsubscribe = history.subscribe(({ action }) =>
+			seen.push(action.type),
+		);
 		dom.click(picked() as Element);
 		await dom.waitFor(
 			() => window.location.pathname !== path,
 			"the page that was picked",
 		);
+		unsubscribe();
 		assert.equal(picked(), null, "the sheet stayed open");
+		assert.deepEqual(seen, ["PUSH"], "the page that was left loaded again");
 
 		act(() => window.history.back());
 		await dom.waitFor(
@@ -84,6 +91,7 @@ for (const { path, sheet, pick } of [
 		);
 		await dom.flush();
 		assert.equal(window.location.hash, "");
+		assert.equal(window.history.state.key, key);
 		assert.equal(picked(), null, "Back reopened the sheet");
 	});
 }

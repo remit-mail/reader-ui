@@ -395,15 +395,6 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 						</>
 					)}
 					{!hasDetail && detail}
-					{session.mode === "quick" && (
-						<CalendarQuickCreate
-							session={session}
-							dispatch={dispatch}
-							onMoreOptions={moreOptions}
-							onSaved={focusSaved}
-							touch={isPhone}
-						/>
-					)}
 					{hasDetail && (
 						<aside
 							aria-label="Event"
@@ -419,6 +410,16 @@ export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
 				</div>
 			</CalendarView>
 			{moves.prompt}
+			{/* Outside the view, whose own layer would keep it under the tab bar. */}
+			{session.mode === "quick" && (
+				<CalendarQuickCreate
+					session={session}
+					dispatch={dispatch}
+					onMoreOptions={moreOptions}
+					onSaved={focusSaved}
+					touch={isPhone}
+				/>
+			)}
 			<SidePanel
 				open={navOpen}
 				onClose={closeNav}
