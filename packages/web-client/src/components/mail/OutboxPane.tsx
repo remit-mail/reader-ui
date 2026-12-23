@@ -397,7 +397,7 @@ function OutboxMessageDetail({ message, onBack }: OutboxMessageDetailProps) {
 						<span className="text-foreground">{sentLabel}</span>
 					</div>
 					{config && (
-						<div className="flex items-center gap-2 pt-2">
+						<div className="flex flex-wrap items-center gap-2 pt-2">
 							<StatusIcon
 								className={cn(
 									"size-4",
