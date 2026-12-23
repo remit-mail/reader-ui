@@ -97,8 +97,7 @@ const mailContext = (query: string, typed: string): MailContextValue => ({
 	searchOpen: false,
 	onCloseSearch: () => undefined,
 	onSearchChange: () => undefined,
-	onSearchClear: () => undefined,
-	onSearchClearQuery: () => undefined,
+	onLeaveSearch: () => undefined,
 	intelligenceOpen: false,
 	onToggleIntelligence: () => undefined,
 	onOpenIntelligence: () => undefined,
@@ -267,16 +266,18 @@ describe("a Starred search reaches the whole collection (#1128, #1135)", () => {
 		);
 	});
 
-	it("answers a query still being typed with the results panel", async () => {
+	// Until the query commits, the rows are the collection without a search.
+	it("shows no mail as a match while the query is still being typed", async () => {
 		const mounted = await mount(
 			() => ({ items: FIRST_PAGE.slice(0, 2) }),
 			"",
 			QUERY,
 		);
 		await mounted.waitFor(
-			() => mounted.text().includes("Top matches"),
-			"the results panel",
+			() => mounted.query(".animate-pulse") !== null,
+			"the results panel's placeholders",
 		);
+		assert.doesNotMatch(mounted.text(), /Top matches|Parcel 0/);
 	});
 
 	// One request answers the rows under a query, so the free text travels with

@@ -44,13 +44,8 @@ interface MailTopBarProps {
 }
 
 export function MailTopBar({ accounts }: MailTopBarProps) {
-	const {
-		searchInput,
-		onSearchChange,
-		onSearchClear,
-		onSearchClearQuery,
-		resultFolderIndex,
-	} = useMailContext();
+	const { searchInput, onSearchChange, onLeaveSearch, resultFolderIndex } =
+		useMailContext();
 	const queryClient = useQueryClient();
 	const compose = useOpenCompose();
 	const { scope, clearScope } = useSearchScope(accounts);
@@ -89,8 +84,7 @@ export function MailTopBar({ accounts }: MailTopBarProps) {
 			<SearchBar
 				value={searchInput}
 				onChange={onSearchChange}
-				onClear={onSearchClear}
-				onClearQuery={onSearchClearQuery}
+				onClear={onLeaveSearch}
 				chips={chips}
 				onRemoveChip={clearScope}
 				placeholder={SEARCH_PLACEHOLDER[scope.kind]}
