@@ -268,6 +268,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		setFile({ name: picked.name, size: picked.size });
 		setReadFailureCopy(undefined);
 		setDocument(undefined);
+		setNeedingCredentials([]);
 		picked
 			.text()
 			.then((text) => readConfigText(picked.name, picked.size, text))

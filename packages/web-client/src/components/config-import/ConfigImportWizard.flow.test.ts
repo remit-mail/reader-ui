@@ -185,12 +185,14 @@ const alreadyRunning = () =>
 
 describe("ConfigImportWizard — another import is still running", () => {
 	it("says so on the review, and sends the same file again", async () => {
-		let applies = 0;
+		const applies: HttpCall["body"][] = [];
 		const dom = start({
 			onImport: (call) => {
 				if (call.body?.mode !== "apply") return report();
-				applies += 1;
-				return applies === 1 ? alreadyRunning() : report({ applied: true });
+				applies.push(call.body);
+				return applies.length === 1
+					? alreadyRunning()
+					: report({ applied: true });
 			},
 		});
 		await pickFile(dom, "config.json", CONFIG);
@@ -203,7 +205,8 @@ describe("ConfigImportWizard — another import is still running", () => {
 
 		dom.click(dom.byText("button", "Import 1 changes"));
 		await dom.waitFor(() => /Go to inbox/.test(dom.text()));
-		assert.equal(applies, 2);
+		assert.equal(applies.length, 2);
+		assert.deepEqual(applies[1], applies[0]);
 	});
 });
 
@@ -215,7 +218,10 @@ describe("ConfigImportWizard — retrying an import that stopped part-way", () =
 			accountsNeedingCredentials: [ACCOUNT_ID],
 		});
 
-	const retry = async (answer: () => unknown) => {
+	const retry = async (
+		answer: () => unknown,
+		accounts: Backend["accounts"] = [],
+	) => {
 		const answered = Promise.withResolvers<void>();
 		let applies = 0;
 		const dom = start({
@@ -226,10 +232,7 @@ describe("ConfigImportWizard — retrying an import that stopped part-way", () =
 				await answered.promise;
 				return answer();
 			},
-			accounts: [
-				importedAccount(),
-				importedAccount(RETRIED_ACCOUNT_ID, "b@example.test"),
-			],
+			accounts,
 		});
 		await pickFile(dom, "config.json", CONFIG);
 		dom.click(checkButton(dom));
@@ -242,11 +245,16 @@ describe("ConfigImportWizard — retrying an import that stopped part-way", () =
 	};
 
 	it("holds every control until the server answers, then lists the accounts of both tries", async () => {
-		const { dom, answer } = await retry(() =>
-			report({
-				applied: true,
-				accountsNeedingCredentials: [RETRIED_ACCOUNT_ID],
-			}),
+		const { dom, answer } = await retry(
+			() =>
+				report({
+					applied: true,
+					accountsNeedingCredentials: [RETRIED_ACCOUNT_ID],
+				}),
+			[
+				importedAccount(),
+				importedAccount(RETRIED_ACCOUNT_ID, "b@example.test"),
+			],
 		);
 		assert.deepEqual(openControls(dom), []);
 
@@ -255,6 +263,25 @@ describe("ConfigImportWizard — retrying an import that stopped part-way", () =
 		await dom.waitFor(() => /credentials needed/.test(dom.text()));
 		assert.match(dom.text(), /a@example\.test/);
 		assert.match(dom.text(), /b@example\.test/);
+	});
+
+	it("drops the first file's accounts once another file is picked", async () => {
+		const { dom, answer } = await retry(stopped, [importedAccount()]);
+		answer();
+		await dom.waitFor(() => openControls(dom).includes("Choose another file"));
+		dom.click(dom.byText("button", "Choose another file"));
+		http?.restore();
+		http = mockFetch((call) =>
+			call.path === "/config/import"
+				? report({ applied: call.body?.mode === "apply" })
+				: { accounts: [importedAccount()], mailboxes: [] },
+		);
+		await pickFile(dom, "other.json", CONFIG);
+		dom.click(checkButton(dom));
+		await dom.waitFor(() => /Import 1 changes/.test(dom.text()));
+		dom.click(dom.byText("button", "Import 1 changes"));
+		await dom.waitFor(() => /Go to inbox/.test(dom.text()));
+		assert.doesNotMatch(dom.text(), /These accounts need credentials/);
 	});
 
 	it("gives the controls back when the retry stops part-way too", async () => {

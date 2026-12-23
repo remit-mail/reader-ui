@@ -54,6 +54,12 @@ interface StepNav {
 	onNext?: () => void;
 }
 
+interface ApplyState {
+	applying?: boolean;
+	/** What the server said when it refused to start beside another import. */
+	alreadyRunning?: string;
+}
+
 export function RawError({ children }: { children: string }) {
 	return (
 		<code className="block rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground">
@@ -275,18 +281,36 @@ function SectionReport({ section }: { section: ReportSection }) {
 }
 
 /**
- * The server refused to start a second import. It sits with the buttons, which
- * stay in view however far the report has scrolled.
+ * The buttons of a screen that applies the file, closed while the server
+ * writes. A refusal sits with them, because they stay in view however far the
+ * report has scrolled.
  */
-function AlreadyRunning({ message }: { message: string }) {
+function ApplyActions({
+	label,
+	applying = false,
+	alreadyRunning,
+	onBack,
+	onNext,
+}: { label: string } & ApplyState & Omit<StepNav, "flow">) {
 	return (
-		<div className="w-full">
-			<FailureAlert
-				className="max-w-xl"
-				title="Another import is still running"
-				error={message}
-			/>
-		</div>
+		<>
+			{alreadyRunning && (
+				<div className="w-full">
+					<FailureAlert
+						className="max-w-xl"
+						title="Another import is still running"
+						error={alreadyRunning}
+					/>
+				</div>
+			)}
+			<Button variant="secondary" disabled={applying} onClick={onBack}>
+				Choose another file
+			</Button>
+			<Button disabled={applying} onClick={onNext}>
+				{applying && <LoaderCircle className="size-3.5 animate-spin" />}
+				{applying ? "Importing…" : label}
+			</Button>
+		</>
 	);
 }
 
@@ -295,19 +319,14 @@ export function StepDryRunReport({
 	sections,
 	fileName,
 	warnings = [],
-	applying = false,
-	alreadyRunning,
-	onBack,
-	onNext,
+	...apply
 }: {
 	sections: ReportSection[];
 	fileName: string;
 	/** Non-blocking notes worth reading before the write, e.g. a missing folder. */
 	warnings?: string[];
-	applying?: boolean;
-	/** What the server said when it refused to start beside another import. */
-	alreadyRunning?: string;
-} & StepNav) {
+} & ApplyState &
+	StepNav) {
 	const counts = countVerdicts(
 		sections.flatMap((section) =>
 			section.entries.map((entry) => ({
@@ -325,16 +344,7 @@ export function StepDryRunReport({
 			title="What this file will change"
 			subtitle={`${fileName} · nothing has been written yet.`}
 			actions={
-				<>
-					{alreadyRunning && <AlreadyRunning message={alreadyRunning} />}
-					<Button variant="secondary" disabled={applying} onClick={onBack}>
-						Choose another file
-					</Button>
-					<Button disabled={applying} onClick={onNext}>
-						{applying && <LoaderCircle className="size-3.5 animate-spin" />}
-						{applying ? "Importing…" : `Import ${willWrite} changes`}
-					</Button>
-				</>
+				<ApplyActions label={`Import ${willWrite} changes`} {...apply} />
 			}
 		>
 			<div className="space-y-5">
@@ -681,10 +691,7 @@ export function StepPartialImport({
 	message,
 	raw,
 	nothingLanded,
-	applying = false,
-	alreadyRunning,
-	onBack,
-	onNext,
+	...apply
 }: {
 	results: SectionResult[];
 	/** The server's own account of what survived, which only it knows. */
@@ -692,10 +699,8 @@ export function StepPartialImport({
 	raw: string;
 	/** No section of the file was written — not that the instance is unchanged. */
 	nothingLanded: boolean;
-	applying?: boolean;
-	/** What the server said when it refused to start beside another import. */
-	alreadyRunning?: string;
-} & StepNav) {
+} & ApplyState &
+	StepNav) {
 	const landed = results.filter((result) => result.state === "landed").length;
 	const unknown = results.some((result) => result.state === "unknown");
 	return (
@@ -714,20 +719,10 @@ export function StepPartialImport({
 						: `${landed} of ${results.length} sections landed.`
 			}
 			actions={
-				<>
-					{alreadyRunning && <AlreadyRunning message={alreadyRunning} />}
-					<Button variant="secondary" disabled={applying} onClick={onBack}>
-						Choose another file
-					</Button>
-					<Button disabled={applying} onClick={onNext}>
-						{applying && <LoaderCircle className="size-3.5 animate-spin" />}
-						{applying
-							? "Importing…"
-							: nothingLanded
-								? "Try the import again"
-								: "Retry the rest"}
-					</Button>
-				</>
+				<ApplyActions
+					label={nothingLanded ? "Try the import again" : "Retry the rest"}
+					{...apply}
+				/>
 			}
 		>
 			<div className="space-y-4">
