@@ -139,19 +139,15 @@ describe("failure extraction", () => {
 
 describe("attachmentReportUrl", () => {
 	it("offers a prefilled issue for a failure the user cannot fix", () => {
-		const url = attachmentReportUrl("missing", "report.pdf", "gone");
+		const url = attachmentReportUrl("missing", "gone");
 		assert.ok(url, "a reportable failure must carry an issue URL");
 		assert.ok(
 			url.startsWith("https://github.com/remit-mail/reader/issues/new?"),
 		);
-		assert.match(decodeURIComponent(url), /report\.pdf/);
 	});
 
 	it("offers none for an expired session, which is not a bug", () => {
-		assert.equal(
-			attachmentReportUrl("auth", "report.pdf", "denied"),
-			undefined,
-		);
+		assert.equal(attachmentReportUrl("auth", "denied"), undefined);
 	});
 });
 
