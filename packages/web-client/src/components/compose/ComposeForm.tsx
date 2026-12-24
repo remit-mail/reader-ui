@@ -87,7 +87,7 @@ import {
 	waitsForSession,
 } from "../../hooks/useSaveDraft";
 import { useSignature } from "../../hooks/useSignature.js";
-import { editsIn, type OtherText, textIdOf } from "../../lib/draft-text";
+import { editsIn, textIdOf } from "../../lib/draft-text";
 import {
 	getErrorStatus,
 	isNotFound,
@@ -915,7 +915,11 @@ export const ComposeForm = ({
 			cancelScheduledSave(openDraft);
 			setOtherTexts(openDraft, [
 				...openDraft.others,
-				{ edits: keptEdits, isTypedHere: true },
+				{
+					edits: keptEdits,
+					isTypedHere: true,
+					draftSubject: draftData.subject ?? "",
+				},
 			]);
 			dropUnsavedEdits(openDraft);
 		}
@@ -1173,31 +1177,24 @@ export const ComposeForm = ({
 		}),
 		[mode],
 	);
-	/** Nothing opens this draft again, so each text becomes a message of its own. */
-	const keepApart = useCallback(
-		(
-			others: readonly OtherText[],
-			title: string,
-			detail: (left: LeftMessage) => string,
-			subject?: string,
-		) => {
-			for (const { edits } of others) {
-				const apart = keepAsNewMessage(edits);
-				notify(apart, "save", {
-					severity: "warning",
-					title,
-					detail: detail(asLeft(apart, subject ?? edits.subject)),
-				});
-			}
-		},
-		[keepAsNewMessage, notify, asLeft],
-	);
+	/** Nobody opens a draft that is gone, so its other texts become new messages. */
 	const moveOthersOut = useCallback(() => {
 		const { others } = openDraft;
-		if (others.length === 0) return;
+		const last = others.at(-1);
+		if (!last) return;
 		setOtherTexts(openDraft, []);
-		keepApart(others, "Your other text is kept", goneWithoutOtherDetail);
-	}, [openDraft, setOtherTexts, keepApart]);
+		// The last one is the first to come back, and the notice is about typed text.
+		const apart = [...others]
+			.sort((a, b) => Number(a.isTypedHere) - Number(b.isTypedHere))
+			.map(({ edits }) => keepAsNewMessage(edits))
+			.at(-1);
+		if (!apart) return;
+		notify(apart, "save", {
+			severity: "warning",
+			title: "This draft is no longer here",
+			detail: goneWithoutOtherDetail(asLeft(apart, last.draftSubject)),
+		});
+	}, [openDraft, setOtherTexts, keepAsNewMessage, notify, asLeft]);
 
 	// The draft id is a path segment, so Back after a send — or a restored tab —
 	// reopens the composer on a row the send already filed and deleted. There is
@@ -1891,12 +1888,15 @@ export const ComposeForm = ({
 							title: "Your last changes weren't sent",
 							detail: sentWithoutDetail(asLeft(next, payload.subject)),
 						});
-					keepApart(
-						openDraft.others.filter(({ isTypedHere }) => isTypedHere),
-						"Your other text wasn't sent",
-						sentWithoutOtherDetail,
-						payload.subject,
-					);
+					for (const { edits, isTypedHere } of openDraft.others) {
+						if (!isTypedHere) continue;
+						const apart = keepAsNewMessage(edits);
+						notify(apart, "save", {
+							severity: "warning",
+							title: "Your other text wasn't sent",
+							detail: sentWithoutOtherDetail(asLeft(apart, payload.subject)),
+						});
+					}
 					closeDraft(openDraft);
 					startSendPolling(messageId);
 					if (!isOpen(openDraft)) return;
@@ -2015,7 +2015,6 @@ export const ComposeForm = ({
 			draftPayload,
 			keepEdits,
 			keepAsNewMessage,
-			keepApart,
 			filesToBring,
 			addAllFiles,
 			asLeft,
@@ -2160,7 +2159,7 @@ export const ComposeForm = ({
 	/** What is thrown away once the person says yes. */
 	const [asks, setAsks] = useState<"draft" | "other text">();
 	const other = newer
-		? { edits: editsIn(newer), isTypedHere: false }
+		? { edits: editsIn(newer), isTypedHere: false, draftSubject: subject }
 		: others.at(-1);
 	/** What is on the screen, as the draft would have it. */
 	const shownText = other && typedContent(undefined, undefined, filesAreIn);
@@ -2170,7 +2169,11 @@ export const ComposeForm = ({
 		dropUnsavedEdits(openDraft);
 		setOtherTexts(openDraft, [
 			...(newer ? others : others.slice(0, -1)),
-			{ edits: shownText, isTypedHere: !other.isTypedHere },
+			{
+				edits: shownText,
+				isTypedHere: !other.isTypedHere,
+				draftSubject: other.edits.subject,
+			},
 		]);
 		dismissRefusal();
 		if (newer) takeRemitText(openDraft, newer);

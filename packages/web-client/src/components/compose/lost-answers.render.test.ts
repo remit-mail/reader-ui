@@ -1090,6 +1090,7 @@ describe("a draft that was changed somewhere else", () => {
 		const read = await typeOnAndHoldRead();
 		press("Show other text");
 		press("Use this text");
+		assert.equal(subject().value, "Invoice from the phone");
 		await read.answer();
 
 		assert.equal(there(), "Invoice from the phone");
@@ -1174,7 +1175,15 @@ describe("a draft that was changed somewhere else", () => {
 			await reopen();
 			assert.match(harness.text(), /What you typed here isn't in it/);
 		};
-		const KEPT = /"Invoice 2" was sent, deleted or moved.*start a new message/;
+		const isSaidOnce = (draft: string) =>
+			assert.equal(
+				harness
+					.text()
+					.split(
+						`This draft is no longer here"${draft}" was moved, sent or deleted somewhere else. To go on with what you typed here, start a new message.`,
+					).length - 1,
+				1,
+			);
 		const isANewMessage = async (text = "Invoice 2") => {
 			leave();
 			await compose();
@@ -1192,7 +1201,7 @@ describe("a draft that was changed somewhere else", () => {
 				show({ isOpen: true, id: saved });
 				await harness.waitFor(() => closed === 1, "the composer to close");
 
-				assert.match(harness.text(), KEPT);
+				isSaidOnce("Invoice from the phone");
 				await isANewMessage();
 			});
 
@@ -1204,7 +1213,7 @@ describe("a draft that was changed somewhere else", () => {
 
 			assert.equal(subject().value, "Invoice 3");
 			assert.match(harness.text(), /This draft is no longer here/);
-			assert.match(harness.text(), KEPT);
+			isSaidOnce("Invoice from the phone");
 			assert.doesNotMatch(harness.text(), CHANGED);
 			await isANewMessage();
 		});
@@ -1219,7 +1228,30 @@ describe("a draft that was changed somewhere else", () => {
 			stored.delete(saved);
 			show({ isOpen: true, id: saved });
 			await harness.waitFor(() => closed === 1, "the composer to close");
+			isSaidOnce("Invoice 2");
 			await isANewMessage("Invoice from the phone");
+		});
+
+		it("says it once when there are more texts, and has each of them", async () => {
+			await putAside();
+			changeElsewhere("Invoice from the tablet");
+			harness.type(subject(), "Invoice 3");
+			await harness.wait(AUTOSAVE_MS);
+			await reopen();
+			assert.equal(subject().value, "Invoice from the tablet");
+			show({ isOpen: false });
+			stored.delete(saved);
+			show({ isOpen: true, id: saved });
+			await harness.waitFor(() => closed === 1, "the composer to close");
+
+			isSaidOnce("Invoice from the tablet");
+			for (const text of ["Invoice 3", "Invoice 2"]) {
+				leave();
+				await compose();
+				assert.equal(subject().value, text);
+				await harness.wait(AUTOSAVE_MS);
+			}
+			assert.deepEqual(drafts(), ["Invoice 3", "Invoice 2"]);
 		});
 	});
 });

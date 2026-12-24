@@ -100,4 +100,4 @@ export const sentWithoutOtherDetail = (left: LeftMessage): string =>
 
 /** The draft of that text was gone by the time somebody came back to it. */
 export const goneWithoutOtherDetail = (left: LeftMessage): string =>
-	`${quotedSubject(left.subject)} was sent, deleted or moved to another account. To go on with your other text, ${opensAgain(left)}.`;
+	`${quotedSubject(left.subject)} was moved, sent or deleted somewhere else. To go on with what you typed here, ${opensAgain(left)}.`;

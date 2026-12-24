@@ -7,6 +7,8 @@ export interface OtherText {
 	edits: UnsavedEdits;
 	/** Otherwise it came from another device or tab. */
 	isTypedHere: boolean;
+	/** What the draft was called then, for when it is gone. */
+	draftSubject: string;
 }
 
 const NAMESPACE = "3f0c1f0e-6f0b-4c52-9d5a-5b7f6f1f8d11";
