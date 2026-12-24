@@ -635,6 +635,7 @@ export const mailHandlers = (
 				textBody: input.textBody,
 				htmlBody: input.htmlBody,
 				references: input.references ?? [],
+				missingOriginalId: input.missingOriginalId,
 				status: "draft",
 				createdAt: Date.UTC(2026, 8, 24, 13, 0),
 				updatedAt: Date.UTC(2026, 8, 24, 13, 0),
@@ -665,10 +666,15 @@ export const mailHandlers = (
 					);
 				const input =
 					(await request.json()) as RemitImapUpdateOutboxMessageInput;
-				const { attachmentIds: _attachmentIds, ...fields } = input;
+				const {
+					attachmentIds: _attachmentIds,
+					missingOriginalId = current.missingOriginalId,
+					...fields
+				} = input;
 				const updated: RemitImapOutboxMessageResponse = {
 					...current,
 					...fields,
+					missingOriginalId: missingOriginalId ?? undefined,
 					status: "draft",
 				};
 				outbox.set(id, updated);

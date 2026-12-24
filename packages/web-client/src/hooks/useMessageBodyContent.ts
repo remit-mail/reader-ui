@@ -293,6 +293,8 @@ export const useMessageBodyContent = ({
 	return {
 		picked,
 		data,
+		/** The text is here, and there is nothing in it. */
+		isEmpty: text === "",
 		isLoading,
 		hasNoRenderablePart,
 		isError: query.isError,
