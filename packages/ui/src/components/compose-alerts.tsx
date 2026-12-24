@@ -135,6 +135,20 @@ export const ComposeLeftBehindAlert = ({
 	</Alert>
 );
 
+/** Shown on a forward that was saved before files came along by themselves. */
+export const ComposeMayMissFilesAlert = () => (
+	<Alert
+		data-testid="compose-may-miss-files"
+		className="mx-2 my-2 w-auto *:[svg]:text-warning"
+	>
+		<TriangleAlert aria-hidden="true" />
+		<AlertDescription className="text-foreground">
+			Files and pictures of the original message only go along if they are
+			attached here.
+		</AlertDescription>
+	</Alert>
+);
+
 /**
  * Stands above the files of a forward, which say why themselves. A refusal comes
  * while the person writes, so it takes no room above the text.

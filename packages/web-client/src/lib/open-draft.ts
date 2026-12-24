@@ -1,3 +1,5 @@
+import { readTakenOut } from "./taken-out";
+
 /**
  * One message in the composer, from the moment it is opened. A new message gets
  * its id from its first save and a From change gives it another one, so whoever
@@ -60,7 +62,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		sent: undefined,
 		mayBeSent: false,
 		isBeingSent: false,
-		takenOut: new Set(),
+		takenOut: new Set(readTakenOut(id)),
 		shownIn: 0,
 		isLeft: false,
 		isClosed: false,

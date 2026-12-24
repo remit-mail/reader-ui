@@ -8,6 +8,7 @@ import { ApiError, codedApiErrorBody } from "./api";
 import { copiedAttachmentId } from "./copied-attachment-id";
 import { getErrorStatus, plainReason } from "./error-classifier";
 import { type OpenDraft, settledDraftId } from "./open-draft";
+import { writeTakenOut } from "./taken-out";
 
 export type DraftForAttachment =
 	| { outcome: "ready"; outboxMessageId: string }
@@ -100,7 +101,8 @@ interface DraftFiles {
 	entries: Entry[];
 	/** Off the screen, and on the draft until the server has dropped them. */
 	removing: Map<string, Entry>;
-	/** The run that adds the files of the original. */
+	/** The copy that has no answer yet, and the run it belongs to. */
+	copying: { key: string; answered: Promise<void> } | undefined;
 	copies: Promise<void> | undefined;
 	/** Done once the server has answered to the last removal. */
 	dropped: Promise<unknown>;
@@ -262,6 +264,7 @@ export class ComposeAttachmentController {
 			draft,
 			entries: [],
 			removing: new Map(),
+			copying: undefined,
 			copies: undefined,
 			dropped: Promise.resolve(),
 		};
@@ -465,13 +468,22 @@ export class ComposeAttachmentController {
 					entry.state.status === "waiting" && !isTakenOut(owner, entry),
 			);
 			if (!next?.origin) return;
+			// Also what was taken out before there was a draft.
+			if (draft.takenOut.size > 0)
+				writeTakenOut(outboxMessageId, draft.takenOut);
 			const copy = this.copy(owner, next.key, next.origin, outboxMessageId);
+			owner.copying = {
+				key: next.key,
+				answered: copy.then(() => undefined),
+			};
 			copiesAnswered.set(
 				outboxMessageId,
 				Promise.all([copiesAnswered.get(outboxMessageId), copy]),
 			);
+			const isAnswered = await copy;
+			owner.copying = undefined;
 			// The next one would get no answer either.
-			if (!(await copy)) return;
+			if (!isAnswered) return;
 		}
 	};
 
@@ -543,7 +555,16 @@ export class ComposeAttachmentController {
 				(entry.state.status === "failed" ||
 					(entry.origin && entry.state.status !== "attached")),
 		);
-		if (!missing) return undefined;
+		if (!missing) {
+			// A copy that was asked for before the draft was closed can land after its
+			// file was taken out. A mail that may be sent is not written to.
+			if (draft.takenOut.size === 0 || draft.mayBeSent) return undefined;
+			await copiesAnswered.get(draft.id ?? "");
+			const failure = await this.syncKept(owner);
+			return failure
+				? { reason: plainReason(failure), asksAgain: true }
+				: undefined;
+		}
 		return {
 			reason:
 				missing.state.status === "failed"
@@ -748,7 +769,10 @@ export class ComposeAttachmentController {
 			.transport()
 			.keep(
 				outboxMessageId,
-				draft.entries.flatMap(({ serverId, origin }) => {
+				draft.entries.flatMap((entry) => {
+					const { serverId, origin } = entry;
+					// Another composer of this draft took it out.
+					if (isTakenOut(draft, entry)) return [];
 					// Its copy can be under way, or come before this is answered.
 					if (serverId === null && origin)
 						return copiedAttachmentId(
@@ -861,25 +885,25 @@ export class ComposeAttachmentController {
 	private takeOff = async (owner: DraftFiles, key: string): Promise<void> => {
 		const entry = this.entries.find((candidate) => candidate.key === key);
 		if (!entry) return;
-		if (entry.origin) owner.draft.takenOut.add(entry.origin.partPath);
+		if (entry.origin) {
+			const { id, takenOut } = owner.draft;
+			takenOut.add(entry.origin.partPath);
+			if (id) writeTakenOut(id, takenOut);
+		}
 		const uploading = this.inFlight.get(key);
 		this.set(this.entries.filter((candidate) => candidate.key !== key));
 		if (uploading) {
 			this.inFlight.delete(key);
 			uploading.abort();
 		}
-		// A composer that was closed can have asked for a file that waits here.
-		const mayBeCopied =
-			entry.origin !== null &&
-			(entry.serverId !== null || entry.state.status === "waiting");
-		if (entry.serverId === null && !uploading && !mayBeCopied) return;
+		if (entry.serverId === null && !uploading) return;
 
 		// Until the server has dropped it the file is still on the draft, and a
 		// Send pressed in that window would carry it.
 		owner.removing.set(key, entry);
 		this.set(this.entries);
 		// A copy that lands after the list went out would be back on the draft.
-		if (mayBeCopied) await copiesAnswered.get(owner.draft.id ?? "");
+		if (owner.copying?.key === key) await owner.copying.answered;
 		const failure = await this.syncKept(owner);
 		owner.removing.delete(key);
 		this.set(this.entries);

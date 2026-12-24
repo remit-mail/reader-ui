@@ -27,6 +27,7 @@ import {
 	ComposeFormShell,
 	ComposeHeader,
 	ComposeLeftBehindAlert,
+	ComposeMayMissFilesAlert,
 	ComposeQuoteMissingAlert,
 	type ComposeQuoteMode,
 	ComposeRefusedFiles,
@@ -111,7 +112,11 @@ import {
 	saveFailedDetail,
 	sendFailedDetail,
 } from "./draft-failure-copy.js";
-import { forwardedFiles, picturesLeftBehind } from "./left-behind.js";
+import {
+	forwardedFiles,
+	mayMissFiles,
+	picturesLeftBehind,
+} from "./left-behind.js";
 import { mailSyncOffReason } from "./mail-sync-off-refusal.js";
 import {
 	outgoingBody,
@@ -1314,6 +1319,15 @@ export const ComposeForm = ({
 		filesAreIn || !openDraft.accountId
 			? selectedAccountId
 			: openDraft.accountId;
+	/**
+	 * Nothing in its text says which files its original had. Text that was kept
+	 * for a new message has no date, and its files are not on it either.
+	 */
+	const isWithoutItsFiles =
+		!isQuoting &&
+		documentHoldsQuote &&
+		!draftData?.inReplyTo &&
+		mayMissFiles(draftData?.createdAt ?? 0, body.text);
 
 	// The save before this one may have gone through, so nothing kept this text.
 	useEffect(() => {
@@ -1725,7 +1739,7 @@ export const ComposeForm = ({
 						: undefined;
 				if (missing) {
 					openDraft.sent = sentBefore;
-					pushError({
+					refusalBannerRef.current = pushError({
 						title: "Couldn't send message",
 						detail: openDraft.shownIn
 							? `${missing.reason} ${missing.asksAgain ? "Press Send again." : "Nothing was sent."}`
@@ -1865,8 +1879,9 @@ export const ComposeForm = ({
 	// the press read as the button doing nothing.
 	const reportBlocked = useCallback(
 		(reason: string) => {
+			dismissRefusal();
 			// The reason can quote a recipient as typed or name an attachment.
-			pushError({
+			refusalBannerRef.current = pushError({
 				title: "Can't send yet",
 				detail: reason,
 				reportDetail: "The message is not ready to send.",
@@ -1874,7 +1889,7 @@ export const ComposeForm = ({
 			if (reason === SMTP_MISSING_MESSAGE) smtpConfigureRef.current?.focus();
 			if (reason === attachmentBlockingReason) leaveOutRef.current?.focus();
 		},
-		[pushError, attachmentBlockingReason],
+		[pushError, dismissRefusal, attachmentBlockingReason],
 	);
 
 	/**
@@ -1976,6 +1991,8 @@ export const ComposeForm = ({
 						/>
 					) : picturesLeftOut.length > 0 ? (
 						<ComposeLeftBehindAlert pictures={picturesLeftOut} />
+					) : isWithoutItsFiles ? (
+						<ComposeMayMissFilesAlert />
 					) : null}
 					{sourceBodyFailed || quoteNeedsReload ? (
 						<Alert

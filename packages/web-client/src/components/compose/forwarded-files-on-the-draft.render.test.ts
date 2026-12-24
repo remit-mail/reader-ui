@@ -322,6 +322,7 @@ beforeEach(() => {
 	onCall = () => undefined;
 });
 afterEach(() => {
+	localStorage.clear();
 	harness.close();
 	http.restore();
 });
@@ -414,6 +415,7 @@ describe("a file that can't come along", () => {
 		assert.deepEqual(refused(), []);
 		press("Send");
 		await goesOut();
+		assert.doesNotMatch(harness.text(), /Can't send yet|Couldn't send/);
 		assertSent("plan.pdf", "map.png");
 	});
 
@@ -466,6 +468,55 @@ describe("a file that the person takes out", () => {
 		await goesOut();
 		assertSent("film.mp4");
 	});
+
+	it("stays out when the draft is closed before all files are in", async () => {
+		await mount(PLAN, FILM, MAP);
+		takeOut("map.png");
+		onCall = (call) => (isPart(call, FILM) ? tooLarge("film.mp4") : undefined);
+		addressed();
+		await until(() => refused().length > 0, "the refusal");
+		takeOut("plan.pdf");
+		await until(
+			() => filesOf(drafts.get("draft-1"))?.length === 0,
+			"the removal",
+		);
+		show({ isOpen: false });
+		show({ isOpen: true, mode: "new", id: "draft-1" });
+		await until(() => refused().length > 0, "the refusal, once more");
+		assert.deepEqual(rows(), [["film.mp4", "failed"]]);
+		press("Go on without it");
+		press("Send");
+		await goesOut();
+		assertSent();
+	});
+
+	it("stays out when it was still being added as the draft was closed", async () => {
+		await mount(PLAN, FILM);
+		const arrive = waitsFor(
+			(call) => isPart(call, PLAN) && asked().length === 1,
+		);
+		addressed();
+		await until(() => asked().length === 1, "the first file");
+		show({ isOpen: false });
+		show({ isOpen: true, mode: "new", id: "draft-1" });
+		await until(
+			() => rows().length === 2 && rows()[0][1] === "attached",
+			"the file, added again",
+		);
+		takeOut("plan.pdf");
+		await until(
+			() => !filesOf(drafts.get("draft-1"))?.includes("plan.pdf"),
+			"the removal",
+		);
+		arrive();
+		await until(
+			() => filesOf(drafts.get("draft-1"))?.includes("plan.pdf") === true,
+			"the late copy",
+		);
+		press("Send");
+		await goesOut();
+		assertSent("film.mp4");
+	});
 });
 
 describe("a forward that is closed while its first file is added, and opened again", () => {
@@ -504,10 +555,9 @@ describe("a forward that is closed while its first file is added, and opened aga
 		onCall = () => undefined;
 		await until(() => rows()[1]?.[1] === "attached", "the files");
 		takeOut("plan.pdf");
+		press("Send");
 		await allAnswered();
 		arrive();
-		await allAnswered();
-		press("Send");
 		await goesOut();
 		assertSent("film.mp4");
 	});
@@ -550,6 +600,7 @@ describe("a connection that is lost halfway", () => {
 		press("Send");
 		await goesOut();
 		assertSent("plan.pdf", "film.mp4", "map.png");
+		assert.doesNotMatch(harness.text(), /Couldn't send message/);
 	});
 
 	it("is completed from Drafts, with each file once", async () => {

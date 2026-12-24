@@ -117,6 +117,7 @@ export {
 } from "./components/compose-address-field.js";
 export {
 	ComposeLeftBehindAlert,
+	ComposeMayMissFilesAlert,
 	ComposeQuoteMissingAlert,
 	type ComposeQuoteMode,
 	ComposeRefusedFiles,

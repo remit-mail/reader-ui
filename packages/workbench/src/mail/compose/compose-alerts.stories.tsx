@@ -1,5 +1,6 @@
 import {
 	ComposeLeftBehindAlert,
+	ComposeMayMissFilesAlert,
 	ComposeQuoteMissingAlert,
 	ComposeRefusedFiles,
 	ComposeSmtpAlert,
@@ -36,6 +37,10 @@ export const NothingToForward: Story = {
 
 export const PicturesLeftBehind: Story = {
 	render: () => <ComposeLeftBehindAlert pictures={["pictures from the web"]} />,
+};
+
+export const OlderForward: Story = {
+	render: () => <ComposeMayMissFilesAlert />,
 };
 
 export const FileRefused: Story = {
