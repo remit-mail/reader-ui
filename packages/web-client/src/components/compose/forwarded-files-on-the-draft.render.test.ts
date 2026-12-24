@@ -1,0 +1,578 @@
+/**
+ * What can go wrong between Forward and Send while the files of the original are
+ * added to the draft (remit-mail/reader#1910). Asserted on the mail that the
+ * server has when it is sent, because that is what the receiver gets: every file
+ * once, unless the person knew that it stays behind and took it out.
+ */
+
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import type {
+	RemitImapAccountResponse,
+	RemitImapDescribeMessageResponse,
+	RemitImapOutboxAttachmentResponse,
+} from "@remit/api-http-client/types.gen.ts";
+import {
+	type AnyRouter,
+	createMemoryHistory,
+	createRootRoute,
+	createRoute,
+	createRouter,
+	RouterContextProvider,
+} from "@tanstack/react-router";
+import { act, createElement, useState } from "react";
+import "../../lib/client";
+import { copiedAttachmentId } from "../../lib/copied-attachment-id";
+import { createDomHarness, type DomHarness } from "../../test-support/dom";
+import {
+	type HttpCall,
+	type HttpMock,
+	httpError,
+	mockFetch,
+} from "../../test-support/http";
+import { ErrorBannerProvider } from "../ui/ErrorBannerProvider";
+import { ComposeForm } from "./ComposeForm";
+import { type ComposeMode, ComposeProvider } from "./ComposeProvider";
+
+const ORIGINAL = "The plans are in the files.";
+const AUTOSAVE_MS = 2300;
+
+const accounts = ["me@example.com", "club@example.com"].map((email, index) => ({
+	accountId: `acc-${index + 1}`,
+	email,
+	smtpEnabled: true,
+	smtpHost: "smtp.example.com",
+	syncedServices: ["Mail"],
+})) as unknown as RemitImapAccountResponse[];
+
+const part = (partPath: string, type: string, filename?: string) => {
+	const [mediaType, mediaSubtype] = type.split("/");
+	return {
+		partPath,
+		mediaType,
+		mediaSubtype,
+		isMultipart: false,
+		contentUrl: `/content/msg-1/${partPath}`,
+		sizeOctets: 1200,
+		...(filename && {
+			disposition: "attachment",
+			dispositionFilename: filename,
+		}),
+	};
+};
+const HTML = part("1", "TEXT/HTML");
+const PLAN = part("2", "APPLICATION/PDF", "plan.pdf");
+const FILM = part("3", "VIDEO/MP4", "film.mp4");
+const MAP = part("4", "IMAGE/PNG", "map.png");
+
+interface Draft {
+	outboxMessageId: string;
+	accountId: string;
+	subject: string;
+	textBody?: string;
+	missingOriginalId?: string;
+	attachments: RemitImapOutboxAttachmentResponse[];
+	status: string;
+}
+
+let harness: DomHarness;
+let http: HttpMock;
+let parts: ReturnType<typeof part>[];
+let content: string;
+let drafts: Map<string, Draft>;
+let sent: Draft[];
+let made: number;
+/** What happens to a call instead of, or before, its answer. */
+let onCall: (call: HttpCall) => unknown;
+let show: (what: Partial<Shown>) => void;
+
+const isCopy = ({ path }: HttpCall) => path.endsWith("/from-message");
+const asked = () =>
+	http.calls.filter(isCopy).map(({ body }) => String(body?.partPath));
+const isPart = (call: HttpCall, { partPath }: { partPath: string }) =>
+	isCopy(call) && call.body?.partPath === partPath;
+const lost = (): never => {
+	throw new TypeError("Failed to fetch");
+};
+const tooLarge = (filename: string) =>
+	Response.json(
+		{
+			code: "attachment_rejected",
+			reason: "FileTooLarge",
+			message: `"${filename}" is over the 25.0 MB a message can carry.`,
+			limitBytes: 1,
+			usedBytes: 0,
+		},
+		{ status: 413 },
+	);
+/** The calls that match wait until the function it gives is called. */
+const waitsFor = (
+	matches: (call: HttpCall) => boolean,
+	then: () => unknown = () => undefined,
+) => {
+	let release = () => {};
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	onCall = (call) => (matches(call) ? held.then(then) : undefined);
+	return () => release();
+};
+
+const describeOriginal = (): RemitImapDescribeMessageResponse =>
+	({
+		message: { messageId: "msg-1" },
+		envelope: {
+			subject: "Plans",
+			date: Date.UTC(2026, 5, 24, 9, 14),
+			messageIdValue: "<m1@example.com>",
+			from: [{ normalizedEmail: "dana@example.com", displayName: "Dana" }],
+			replyTo: [],
+			to: [{ normalizedEmail: "me@example.com" }],
+			cc: [],
+		},
+		references: [],
+		bodyParts: parts,
+	}) as unknown as RemitImapDescribeMessageResponse;
+
+/** As reader's server does it: the id of a copy, a whole keep list, a move. */
+const answer = (call: HttpCall): unknown => {
+	if (call.path.endsWith("/config")) return { accounts };
+	if (call.path === "/content/msg-1/1")
+		return new Response(content, { headers: { "content-type": "text/html" } });
+	if (call.path.endsWith("/messages/msg-1")) return describeOriginal();
+	if (call.method === "POST" && call.path.endsWith("/outbox")) {
+		made += 1;
+		const id = `draft-${made}`;
+		drafts.set(id, {
+			attachments: [],
+			status: "draft",
+			...call.body,
+			outboxMessageId: id,
+		} as unknown as Draft);
+		return structuredClone(drafts.get(id));
+	}
+	const [, id = ""] = /\/outbox\/([^/]+)/.exec(call.path) ?? [];
+	const draft = drafts.get(id);
+	if (!draft) return id ? httpError(404, `No draft ${id}`) : {};
+	if (isCopy(call)) {
+		const { messageId, partPath } = call.body as Record<string, string>;
+		const copyId = copiedAttachmentId(id, messageId, partPath);
+		const held = draft.attachments.find(
+			({ outboxAttachmentId }) => outboxAttachmentId === copyId,
+		);
+		if (held) return held;
+		const file = parts.find((candidate) => candidate.partPath === partPath);
+		const copy = {
+			outboxAttachmentId: copyId,
+			outboxMessageId: id,
+			filename: file?.dispositionFilename ?? "picture.png",
+			contentType: "application/octet-stream",
+			sizeBytes: 900,
+			state: "Stored",
+			contentId: `${copyId}@remit`,
+			contentUrl: `/files/${copyId}`,
+		} as RemitImapOutboxAttachmentResponse;
+		draft.attachments.push(copy);
+		return copy;
+	}
+	if (call.path.endsWith("/send")) {
+		const goesWithout = call.url.includes("withoutOriginal=true");
+		if (draft.missingOriginalId && !goesWithout)
+			return httpError(400, "The original is missing.");
+		draft.status = "queued";
+		sent.push(structuredClone(draft));
+	}
+	if (call.method === "PATCH") {
+		const { attachmentIds, missingOriginalId, ...fields } =
+			call.body as Partial<Draft> & { attachmentIds?: string[] };
+		const { accountId = draft.accountId } = fields;
+		const isMove = accountId !== draft.accountId;
+		Object.assign(draft, JSON.parse(JSON.stringify(fields)), { accountId });
+		if (missingOriginalId !== undefined)
+			draft.missingOriginalId = missingOriginalId ?? undefined;
+		if (attachmentIds)
+			draft.attachments = draft.attachments.filter(({ outboxAttachmentId }) =>
+				attachmentIds.includes(outboxAttachmentId),
+			);
+		if (isMove) {
+			drafts.delete(id);
+			draft.outboxMessageId = `${id}-moved`;
+			drafts.set(draft.outboxMessageId, draft);
+		}
+	}
+	return structuredClone(draft);
+};
+
+interface Shown {
+	isOpen: boolean;
+	mode: ComposeMode;
+	id: string | undefined;
+}
+
+const Composer = () => {
+	const [shown, setShown] = useState<Shown>({
+		isOpen: true,
+		mode: "forward",
+		id: undefined,
+	});
+	show = (what) => act(() => setShown((before) => ({ ...before, ...what })));
+	if (!shown.isOpen) return null;
+	const close = () => setShown((before) => ({ ...before, isOpen: false }));
+	return createElement(ComposeForm, {
+		mode: shown.mode,
+		account: accounts[0],
+		...(shown.mode === "forward" && {
+			sourceMessage: original,
+			sourceMessageId: "msg-1",
+		}),
+		outboxMessageId: shown.id,
+		onDraftCreated: (id) => setShown((before) => ({ ...before, id })),
+		onClose: close,
+	});
+};
+
+let original: RemitImapDescribeMessageResponse;
+
+(globalThis as { self?: typeof globalThis }).self ??= globalThis;
+Range.prototype.getBoundingClientRect = () =>
+	document.body.getBoundingClientRect();
+
+const mount = async (...files: ReturnType<typeof part>[]): Promise<void> => {
+	parts = [HTML, ...files];
+	original = describeOriginal();
+	const root = createRootRoute();
+	const mailbox = createRoute({
+		getParentRoute: () => root,
+		path: "/mail/$mailboxId",
+	});
+	http = mockFetch(async (call) => (await onCall(call)) ?? answer(call));
+	harness = createDomHarness();
+	harness.renderApp(
+		createElement(RouterContextProvider, {
+			router: createRouter({
+				routeTree: root.addChildren([mailbox]),
+				history: createMemoryHistory({ initialEntries: ["/mail/mbx-1"] }),
+			}) as unknown as AnyRouter,
+			// biome-ignore lint/correctness/noChildrenProp: RouterContextProvider types `children` as a required prop, which createElement's rest-argument form does not satisfy
+			children: createElement(
+				ErrorBannerProvider,
+				null,
+				createElement(ComposeProvider, null, createElement(Composer)),
+			),
+		}),
+	);
+	await harness.waitFor(() => /Dana wrote/.test(harness.text()), "the quote");
+};
+
+const addressed = (): void => {
+	const to = harness.query<HTMLInputElement>("#address-field-To");
+	assert.ok(to);
+	harness.type(to, "bob@example.com");
+	harness.dispatch(
+		to,
+		new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+	);
+};
+const press = (label: string) => {
+	const button = harness.byText("button", label);
+	assert.ok(button, `there is no ${label}`);
+	harness.click(button);
+};
+const takeOut = (filename: string) => {
+	const button = harness.query(`[aria-label="Remove ${filename}"]`);
+	assert.ok(button, `${filename} is not listed`);
+	harness.click(button as HTMLElement);
+};
+const rows = () =>
+	[...document.querySelectorAll("[data-testid=compose-attachment]")].map(
+		(row) => [
+			row.querySelector("bdi")?.textContent,
+			row.getAttribute("data-state"),
+		],
+	);
+const notice = () =>
+	harness.query("[data-testid=compose-left-behind]")?.textContent ?? "";
+const goesOut = () => harness.waitFor(() => sent.length > 0, "the send", 5000);
+const until = (what: () => boolean, name: string) =>
+	harness.waitFor(what, name, 5000);
+const filesOf = (draft: Draft | undefined) =>
+	draft?.attachments.map(({ filename }) => filename);
+/** The one mail that went out: whole, and these files each once. */
+const assertSent = (...files: string[]) => {
+	assert.equal(sent.length, 1);
+	assert.deepEqual(filesOf(sent[0]), files);
+	assert.equal(sent[0].missingOriginalId, undefined);
+	assert.equal(String(sent[0].textBody).split(ORIGINAL).length - 1, 1);
+};
+
+beforeEach(() => {
+	content = `<p>${ORIGINAL}</p>`;
+	drafts = new Map();
+	sent = [];
+	made = 0;
+	onCall = () => undefined;
+});
+afterEach(() => {
+	harness.close();
+	http.restore();
+});
+
+describe("a forward that brings its files", () => {
+	it("lists them at once and adds them when the draft is there", async () => {
+		await mount(PLAN, FILM);
+		assert.deepEqual(rows(), [
+			["plan.pdf", "waiting"],
+			["film.mp4", "waiting"],
+		]);
+		assert.deepEqual(asked(), []);
+
+		addressed();
+		await until(
+			() => drafts.get("draft-1")?.textBody?.includes(ORIGINAL) === true,
+			"the whole draft",
+		);
+		assert.deepEqual(asked(), ["2", "3"]);
+		assert.equal(drafts.get("draft-1")?.missingOriginalId, undefined);
+		press("Send");
+		await goesOut();
+		assertSent("plan.pdf", "film.mp4");
+	});
+
+	it("saves what is typed while a file is still coming, and says it isn't whole", async () => {
+		await mount(PLAN);
+		const arrive = waitsFor(isCopy);
+		addressed();
+		await until(() => asked().length === 1, "the first file");
+		harness.type(
+			harness.query("input[data-subject-field]") as HTMLInputElement,
+			"The plans",
+		);
+		await until(
+			() => drafts.get("draft-1")?.subject === "The plans",
+			"the save",
+		);
+		assert.equal(drafts.get("draft-1")?.missingOriginalId, "msg-1");
+		assert.doesNotMatch(
+			String(drafts.get("draft-1")?.textBody),
+			/The plans are/,
+		);
+		arrive();
+		press("Send");
+		await goesOut();
+		assertSent("plan.pdf");
+		assert.equal(sent[0].subject, "The plans");
+	});
+
+	it("goes out once on two presses while the files are coming", async () => {
+		await mount(PLAN, FILM);
+		const arrive = waitsFor(isCopy);
+		addressed();
+		press("Send");
+		await until(() => asked().length === 1, "the first file");
+		press("Send");
+		arrive();
+		await goesOut();
+		await harness.wait(100);
+		assertSent("plan.pdf", "film.mp4");
+	});
+});
+
+describe("a file that can't come along", () => {
+	it("is named with the reason, and Send waits until it is out", async () => {
+		await mount(PLAN, FILM, MAP);
+		onCall = (call) => (isPart(call, FILM) ? tooLarge("film.mp4") : undefined);
+		addressed();
+		press("Send");
+		await until(() => notice() !== "", "the notice");
+		await harness.wait(50);
+		assert.match(notice(), /film\.mp4"film\.mp4" is over the 25\.0 MB/);
+		assert.match(harness.text(), /Couldn't send message/);
+		assert.deepEqual(rows(), [
+			["plan.pdf", "attached"],
+			["film.mp4", "failed"],
+			["map.png", "attached"],
+		]);
+		press("Send");
+		await harness.wait(100);
+		assert.equal(sent.length, 0);
+		assert.match(harness.text(), /"film\.mp4" can't come along/);
+
+		press("Go on without it");
+		assert.equal(notice(), "");
+		press("Send");
+		await goesOut();
+		assertSent("plan.pdf", "map.png");
+	});
+
+	it("is every file on a server that doesn't know the call yet", async () => {
+		await mount(PLAN, FILM);
+		onCall = (call) =>
+			isCopy(call)
+				? Response.json(
+						{ code: "not_found", message: "Not found" },
+						{ status: 404 },
+					)
+				: undefined;
+		addressed();
+		press("Send");
+		await until(() => /film/.test(notice()), "the notice");
+		await harness.wait(100);
+		assert.match(notice(), /plan\.pdf and film\.mp4This server can't add/);
+		assert.equal(sent.length, 0);
+		assert.equal(drafts.get("draft-1")?.missingOriginalId, "msg-1");
+
+		press("Go on without them");
+		press("Send");
+		await goesOut();
+		assertSent();
+	});
+
+	it("is said about a picture that is written into the text", async () => {
+		content = `<p>${ORIGINAL}</p><img src="data:image/png;base64,iVBORw0KGgo=">`;
+		await mount(PLAN);
+		assert.equal(
+			notice(),
+			"Not included in this forwarda picture in the message",
+		);
+		addressed();
+		press("Send");
+		await goesOut();
+		assertSent("plan.pdf");
+	});
+});
+
+describe("a file that the person takes out", () => {
+	it("stays out, before there is a draft", async () => {
+		await mount(PLAN, FILM);
+		takeOut("film.mp4");
+		addressed();
+		press("Send");
+		await goesOut();
+		assertSent("plan.pdf");
+		assert.deepEqual(asked(), ["2"]);
+	});
+
+	it("stays out while it is being added, and the next one still comes", async () => {
+		await mount(PLAN, FILM);
+		const arrive = waitsFor((call) => isPart(call, PLAN));
+		addressed();
+		await until(() => asked().length === 1, "the first file");
+		takeOut("plan.pdf");
+		arrive();
+		press("Send");
+		await goesOut();
+		assertSent("film.mp4");
+	});
+
+	it("stays out when its answer got lost and the server has it", async () => {
+		await mount(PLAN, FILM);
+		onCall = (call) => {
+			if (!isPart(call, PLAN)) return undefined;
+			answer(call);
+			return lost();
+		};
+		addressed();
+		await until(() => rows()[0][1] === "failed", "the lost answer");
+		assert.deepEqual(filesOf(drafts.get("draft-1")), ["plan.pdf"]);
+		takeOut("plan.pdf");
+		press("Send");
+		await goesOut();
+		assertSent("film.mp4");
+	});
+});
+
+describe("a connection that is lost halfway", () => {
+	const losesFilm = () => {
+		onCall = (call) => {
+			if (!isPart(call, FILM)) return undefined;
+			answer(call);
+			return lost();
+		};
+	};
+
+	it("stops there, and Send goes on with it", async () => {
+		await mount(PLAN, FILM, MAP);
+		losesFilm();
+		addressed();
+		press("Send");
+		await until(() => rows()[1][1] === "failed", "the lost answer");
+		await harness.wait(100);
+		assert.equal(sent.length, 0);
+		assert.equal(notice(), "", "nothing is wrong with the file");
+		assert.match(harness.text(), /Remit didn't answer\. Press Send again\./);
+		assert.ok(!asked().includes("4"));
+
+		onCall = () => undefined;
+		press("Send");
+		await goesOut();
+		assertSent("plan.pdf", "film.mp4", "map.png");
+	});
+
+	it("is completed from Drafts, with each file once", async () => {
+		await mount(PLAN, FILM, MAP);
+		losesFilm();
+		addressed();
+		await until(() => rows()[1][1] === "failed", "the lost answer");
+		show({ isOpen: false });
+		onCall = () => undefined;
+		show({ isOpen: true, mode: "new", id: "draft-1" });
+		await until(
+			() =>
+				rows().length === 3 &&
+				rows().every(([, state]) => state === "attached"),
+			"the files",
+		);
+		press("Send");
+		await goesOut();
+		assertSent("plan.pdf", "film.mp4", "map.png");
+		assert.deepEqual(asked(), ["2", "3", "4"]);
+	});
+
+	it("is said about a Send whose composer was closed", async () => {
+		await mount(PLAN);
+		const drop = waitsFor(isCopy, lost);
+		addressed();
+		press("Send");
+		await until(() => asked().length === 1, "the first file");
+		show({ isOpen: false });
+		drop();
+		await until(
+			() => /"Fwd: Plans" wasn't sent\./.test(harness.text()),
+			"what happened to it",
+		);
+		assert.match(harness.text(), /Open it again from Drafts/);
+		assert.equal(sent.length, 0);
+	});
+
+	it("sends the whole message after the composer was closed", async () => {
+		await mount(PLAN, FILM);
+		const arrive = waitsFor(isCopy);
+		addressed();
+		press("Send");
+		await until(() => asked().length === 1, "the first file");
+		show({ isOpen: false });
+		arrive();
+		await goesOut();
+		assertSent("plan.pdf", "film.mp4");
+	});
+});
+
+describe("another account in From", () => {
+	it("is used once the files are in, and no file comes twice", async () => {
+		await mount(PLAN, FILM);
+		const arrive = waitsFor((call) => isPart(call, FILM));
+		addressed();
+		await until(() => asked().length === 2, "the second file");
+		const from = harness.query("#from-account-selector");
+		assert.ok(from);
+		harness.select(from, "club@example.com");
+		await harness.wait(AUTOSAVE_MS);
+		assert.deepEqual([...drafts.keys()], ["draft-1"]);
+		arrive();
+		press("Send");
+		await goesOut();
+		assertSent("plan.pdf", "film.mp4");
+		assert.equal(sent[0].accountId, "acc-2");
+		assert.deepEqual(asked(), ["2", "3"]);
+	});
+});

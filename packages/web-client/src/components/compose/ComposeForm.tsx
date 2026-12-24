@@ -1670,9 +1670,10 @@ export const ComposeForm = ({
 			if (openDraft.isBeingSent) return;
 			const payload = draftPayload(accountId, recipients, true);
 			if (!payload) return;
-			const halfway = filesAreIn
-				? undefined
-				: draftPayload(accountId, recipients, false);
+			const halfway =
+				filesToBring.length > 0
+					? draftPayload(accountId, recipients, false)
+					: undefined;
 
 			const sentBefore = openDraft.sent;
 			openDraft.sent = JSON.stringify(payload);
@@ -1802,7 +1803,7 @@ export const ComposeForm = ({
 		},
 		[
 			draftPayload,
-			filesAreIn,
+			filesToBring,
 			addAllFiles,
 			mode,
 			markDraftGone,

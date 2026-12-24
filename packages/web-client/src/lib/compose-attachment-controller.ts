@@ -336,9 +336,11 @@ export class ComposeAttachmentController {
 			({ state }) => state.status === "uploading" || state.status === "adding",
 		);
 
-	/** What Send can't solve by itself: it adds what is still to come from the original. */
+	/** What Send can't solve by itself. It waits for the files of the original. */
 	blockingReason = (): string | undefined => {
-		const [removing] = this.open.removing.values();
+		const removing = [...this.open.removing.values()].find(
+			({ origin }) => !origin,
+		);
 		if (removing) return `Removing "${removing.filename}"…`;
 		const uploading = this.entries.find(
 			(entry) => entry.state.status === "uploading",
