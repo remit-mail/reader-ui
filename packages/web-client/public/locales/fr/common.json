@@ -25,6 +25,8 @@
   "subscribeCalendar": {
     "title": "S’abonner à un agenda",
     "intro": "Collez l’adresse secrète d’un agenda Google, ou l’adresse iCal d’un autre agenda. Il s’affiche ici en lecture seule.",
+    "refreshes": "Les modifications s’affichent quand vous ouvrez votre agenda, et tant qu’il reste ouvert.",
+    "readOnly": "Ses événements ne peuvent pas être modifiés ici.",
     "stepsTitle": "Trouver l’adresse dans Google",
     "stepOpen": "Sur un ordinateur, ouvrez <a>Google Agenda</a>.",
     "stepSettings": "En haut à droite, cliquez sur la roue dentée, puis sur « Paramètres ».",

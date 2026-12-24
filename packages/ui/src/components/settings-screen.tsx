@@ -87,7 +87,7 @@ export function SettingsLayout({
 					<Button
 						variant="ghost"
 						size="icon"
-						className="desktop:hidden"
+						className="size-11 desktop:hidden"
 						onClick={onBackToMail}
 						aria-label="Back to mail"
 					>
@@ -96,7 +96,7 @@ export function SettingsLayout({
 					<Button
 						variant="ghost"
 						size="icon"
-						className="desktop:hidden"
+						className="size-11 desktop:hidden"
 						onClick={() => setMenuOpen(true)}
 						aria-label="Open settings menu"
 						aria-haspopup="dialog"
@@ -110,6 +110,7 @@ export function SettingsLayout({
 								<Button
 									variant="ghost"
 									size="icon-sm"
+									className="size-11 desktop:size-7"
 									onClick={() => setHelpOpen(true)}
 									aria-label={`About ${title}`}
 									aria-haspopup="dialog"

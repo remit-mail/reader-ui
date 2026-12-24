@@ -10,9 +10,14 @@ interface RunReading {
 	remaining?: number;
 	/** Why the run never started, when sending it again cannot get past it. */
 	failureReason?: string;
+	/** What the server said when it refused a call. */
+	refusal?: string;
 	/** The call that failed may have worked. */
 	unconfirmed?: boolean;
 }
+
+const MOVED_MEANWHILE =
+	"It was moved or changed in the meantime. Find it in the folder it is in now.";
 
 const isUnderway = ({ state }: RunReading): boolean =>
 	state === "saving" || state === "backApplyRunning";
@@ -23,8 +28,8 @@ const isUnderway = ({ state }: RunReading): boolean =>
  * off is counted together with the job, because the rule is saved either way, and
  * the retry repeats what each of them left. A direct run that was refused has no
  * retry, so it only adds its reason to how the job goes. That, and a direct run
- * that may not have worked, is said at once, because the wizard can be closed
- * while the job runs.
+ * that failed or may not have worked, is said at once, because the wizard can be
+ * closed while the job runs.
  */
 export const savedRuleRun = <T extends RunReading>(
 	job: T,
@@ -33,12 +38,16 @@ export const savedRuleRun = <T extends RunReading>(
 	if (!direct) return job;
 	if (direct.failureReason !== undefined)
 		return { ...job, failureReason: direct.failureReason };
-	const going = direct.unconfirmed ? { ...job, unconfirmed: true } : job;
+	const isJobCovered = job.state === "backApplyComplete" && !job.remaining;
+	if (direct.state === "backApplyComplete" && direct.failed > 0)
+		return isJobCovered ? direct : { ...job, failureReason: MOVED_MEANWHILE };
+	const { refusal } = direct;
+	const refused = refusal === undefined ? job : { ...job, refusal };
+	const going = direct.unconfirmed ? { ...job, unconfirmed: true } : refused;
 	if (isUnderway(job)) return going;
 	if (isUnderway(direct)) return direct;
 	if (job.state === "statusUnknown") return going;
-	if (direct.state === "backApplyComplete")
-		return job.state === "backApplyComplete" && !job.remaining ? direct : job;
+	if (direct.state === "backApplyComplete") return isJobCovered ? direct : job;
 	return {
 		...direct,
 		matched: job.matched + direct.matched,
@@ -49,6 +58,8 @@ export const savedRuleRun = <T extends RunReading>(
 				? job.failed + direct.failed
 				: 0,
 		remaining: job.remaining,
+		// A refusal speaks for the ticked mail only. The job may be moving the rest.
+		unconfirmed: direct.unconfirmed || job.unconfirmed,
 	};
 };
 

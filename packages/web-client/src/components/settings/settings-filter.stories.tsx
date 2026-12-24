@@ -3,7 +3,7 @@ import type { RemitImapFilterResponse } from "@remit/api-http-client/types.gen.t
 import type { FolderTreeNode, LabelOption } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { HttpResponse, http } from "msw";
+import { delay, HttpResponse, type HttpResponseResolver, http } from "msw";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { BulkRunProvider } from "../mail/BulkRunProvider";
 import { RoleAppointmentPromptProvider } from "../mail/RoleAppointmentPromptProvider";
@@ -126,14 +126,20 @@ export const EditUntilADate: Story = {
 	),
 };
 
+const preview = http.post("/api/accounts/:accountId/organize/preview", () =>
+	HttpResponse.json({ matchedCount: 8, messageIds: [] }),
+);
+
+const saved = http.patch("/api/accounts/:accountId/filters/:filterId", () =>
+	HttpResponse.json(makeFilter()),
+);
+
 export const SaveRefused: Story = {
 	...EditStandingRule,
 	parameters: {
 		msw: {
 			handlers: [
-				http.post("/api/accounts/:accountId/organize/preview", () =>
-					HttpResponse.json({ matchedCount: 8, messageIds: [] }),
-				),
+				preview,
 				http.patch("/api/accounts/:accountId/filters/:filterId", () =>
 					HttpResponse.json(
 						{ message: "A filter with that name already exists." },
@@ -153,5 +159,184 @@ export const SaveRefused: Story = {
 		await expect(
 			await canvas.findByText("A filter with that name already exists."),
 		).toBeVisible();
+	},
+};
+
+/** Takes the subject out of the rule and saves it. */
+const saveChange = async () => {
+	const page = within(document.body);
+	await userEvent.click(
+		page.getByRole("button", { name: "Remove Subject clause" }),
+	);
+	const save = page.getByRole("button", { name: "Save rule" });
+	await waitFor(() => expect(save).toBeEnabled());
+	await userEvent.click(save);
+	return page;
+};
+
+const moveExisting = async () => {
+	const page = await saveChange();
+	await userEvent.click(
+		await page.findByRole("button", { name: "Move existing mail" }),
+	);
+	return page;
+};
+
+/** The move of existing mail, as the server answers it. */
+const afterMove = (
+	start: HttpResponseResolver,
+	job: object = {},
+): Story["parameters"] => ({
+	msw: {
+		handlers: [
+			preview,
+			saved,
+			http.post("/api/accounts/:accountId/organize", start),
+			http.get("/api/accounts/:accountId/organize/:organizeJobId", () =>
+				HttpResponse.json({
+					organizeJobId: "job-1",
+					state: "Complete",
+					matchedCount: 8,
+					appliedCount: 8,
+					failedCount: 0,
+					...job,
+				}),
+			),
+		],
+	},
+});
+
+const starts: HttpResponseResolver = () =>
+	HttpResponse.json({ organizeJobId: "job-1", state: "Running" });
+
+const refuses: HttpResponseResolver = () =>
+	HttpResponse.json(
+		{ message: "Another move is still running." },
+		{ status: 409 },
+	);
+
+const PHONE = { viewport: { value: "mobile", isRotated: false } };
+
+/** In a red alert only what went wrong is red. */
+const expectOwnColor = async (button: HTMLElement) =>
+	expect(getComputedStyle(button).color).toBe(
+		getComputedStyle(document.body).color,
+	);
+
+export const Saving: Story = {
+	...EditStandingRule,
+	parameters: {
+		msw: {
+			handlers: [
+				preview,
+				http.patch("/api/accounts/:accountId/filters/:filterId", () =>
+					delay("infinite"),
+				),
+			],
+		},
+	},
+	play: async () => {
+		const page = await saveChange();
+		await expect(await page.findByText("Saving changes…")).toBeVisible();
+	},
+};
+
+export const MoveOffered: Story = {
+	...EditStandingRule,
+	parameters: afterMove(starts),
+	play: async () => {
+		const page = await saveChange();
+		await expect(await page.findByText("Rule saved")).toBeVisible();
+		await expect(page.getByText(/8 messages match/)).toBeVisible();
+	},
+};
+
+export const Moving: Story = {
+	...EditStandingRule,
+	parameters: afterMove(starts, { state: "Running", appliedCount: 3 }),
+	play: async () => {
+		const page = await moveExisting();
+		await expect(await page.findByText("Moving existing mail…")).toBeVisible();
+	},
+};
+
+/** The rule is saved, and the server refused the move. */
+export const MoveRefused: Story = {
+	...EditStandingRule,
+	parameters: afterMove(refuses),
+	play: async () => {
+		const page = await moveExisting();
+		await expect(
+			await page.findByText("Rule saved — the move didn't start"),
+		).toBeVisible();
+		await expect(page.getByText(/Another move is still running/)).toBeVisible();
+		await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+		await expectOwnColor(page.getByRole("button", { name: "Not now" }));
+	},
+};
+
+export const MoveRefusedOnThePhone: Story = {
+	...MoveRefused,
+	globals: PHONE,
+};
+
+export const MoveNotConfirmed: Story = {
+	...EditStandingRule,
+	parameters: afterMove(() => HttpResponse.error()),
+	play: async () => {
+		const page = await moveExisting();
+		await expect(
+			await page.findByText("Rule saved — Remit isn't sure the move started"),
+		).toBeVisible();
+	},
+};
+
+export const MoveNotConfirmedOnThePhone: Story = {
+	...MoveNotConfirmed,
+	globals: PHONE,
+};
+
+export const MoveFailed: Story = {
+	...EditStandingRule,
+	parameters: afterMove(starts, {
+		state: "Failed",
+		appliedCount: 3,
+		errorMessage: "The mail server closed the connection.",
+	}),
+	play: async () => {
+		const page = await moveExisting();
+		await expect(await page.findByText("Move failed")).toBeVisible();
+		await expect(page.getByText(/^3 of 8 moved\./)).toBeVisible();
+		await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+		await expectOwnColor(page.getByRole("button", { name: "Done" }));
+	},
+};
+
+export const MoveFailedOnThePhone: Story = {
+	...MoveFailed,
+	globals: PHONE,
+};
+
+export const MoveLeftMailBehind: Story = {
+	...EditStandingRule,
+	parameters: afterMove(starts, { appliedCount: 6, failedCount: 2 }),
+	play: async () => {
+		const page = await moveExisting();
+		await expect(await page.findByText("Some mail stayed put")).toBeVisible();
+	},
+};
+
+export const MoreMayMatch: Story = {
+	...EditStandingRule,
+	parameters: afterMove(starts, {
+		matchedCount: 500,
+		appliedCount: 500,
+		remainingCount: 320,
+		nextPosition: "p500",
+	}),
+	play: async () => {
+		const page = await moveExisting();
+		await expect(await page.findByText("More mail may match")).toBeVisible();
+		await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
 	},
 };
