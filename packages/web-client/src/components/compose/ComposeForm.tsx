@@ -28,6 +28,7 @@ import {
 	ComposeHeader,
 	ComposeLeftBehindAlert,
 	ComposeMayMissFilesAlert,
+	ComposeOtherTextAlert,
 	ComposeQuoteMissingAlert,
 	type ComposeQuoteMode,
 	ComposeRefusedFiles,
@@ -68,17 +69,21 @@ import {
 	type DraftData,
 	dropUnsavedEdits,
 	hasUnsavedEdits,
+	isChangedElsewhere,
 	isDraftGone,
 	isWhatWasSent,
 	markMayBeSent,
 	type NewMessagePlace,
 	noticesAbout,
 	type SavedDraft,
+	takeOtherTexts,
 	takeUnsavedEdits,
+	type UnsavedEdits,
 	useSaveDraft,
 	waitsForSession,
 } from "../../hooks/useSaveDraft";
 import { useSignature } from "../../hooks/useSignature.js";
+import { editsIn, textIdOf } from "../../lib/draft-text";
 import {
 	getErrorStatus,
 	isNotFound,
@@ -114,6 +119,7 @@ import {
 	saveFailedDetail,
 	sendFailedDetail,
 	sentWithoutDetail,
+	sentWithoutOtherDetail,
 } from "./draft-failure-copy.js";
 import {
 	forwardedFiles,
@@ -250,6 +256,9 @@ const QUOTE_LOADING_MESSAGE = "Loading the message you're quoting.";
 
 const DRAFT_GONE_MESSAGE =
 	"This draft is no longer here. It was moved to another account, sent or deleted somewhere else. What you typed is still below, but it is not saved. Look in Drafts and Sent first. To go on with this text, copy it into a new message.";
+
+const CHANGED_ELSEWHERE_MESSAGE =
+	"This draft was changed somewhere else. Look at the other text, then use it or keep yours.";
 
 /** The mail went out while somebody typed on, so only this screen has the rest. */
 const SENT_WITHOUT_LAST_CHANGES_MESSAGE =
@@ -554,6 +563,7 @@ export const ComposeForm = ({
 	const awaitsEditorReportRef = useRef(false);
 	const editorReportRef = useRef<RichTextValue | undefined>(undefined);
 	const smtpConfigureRef = useRef<HTMLButtonElement>(null);
+	const otherTextRef = useRef<HTMLButtonElement>(null);
 	const leaveOutRef = useRef<HTMLButtonElement>(null);
 	/**
 	 * Whether the document on screen already carries the quoted original. True of
@@ -651,11 +661,19 @@ export const ComposeForm = ({
 			? insertion
 			: undefined;
 
-	const { data: draftData, error: draftError } = useQuery({
+	// Read again each time it is opened: the copy in the browser can be older than
+	// what another device saved since.
+	const {
+		data: draftData,
+		error: draftError,
+		isFetching: draftIsBeingRead,
+	} = useQuery({
 		...outboxDetailOperationsGetOutboxMessageOptions({
 			path: { outboxMessageId: outboxMessageId ?? "" },
 		}),
 		enabled: !!outboxMessageId && !draftLoaded,
+		staleTime: 0,
+		networkMode: "always",
 		retry: (failureCount, error) => !isNotFound(error) && failureCount < 1,
 	});
 
@@ -720,8 +738,8 @@ export const ComposeForm = ({
 		{ subject }: DraftData,
 	) => {
 		if (draft.shownIn === 0) reportLeftSaveFailure(error, draft, subject);
-		// The composer says itself that the draft is gone.
-		else if (!isDraftGone(error))
+		// The composer says itself that the draft is gone, or has newer text.
+		else if (!isDraftGone(error) && !isChangedElsewhere(error))
 			notify(draft, "save", {
 				title: "Couldn't save draft",
 				detail: saveFailedDetail(error),
@@ -744,6 +762,10 @@ export const ComposeForm = ({
 		draftIsGone,
 		markDraftGone,
 		keepEdits,
+		cancelScheduledSave,
+		newer,
+		others,
+		setOtherTexts,
 		keepAsNewMessage,
 	} = useSaveDraft({
 		partitionKey: draftPartitionKey,
@@ -817,51 +839,18 @@ export const ComposeForm = ({
 		recipientEdits,
 	]);
 
-	/** The new message that has looked: what is kept from then on is its own. */
-	const lookedForTextRef = useRef<OpenDraft>(undefined);
-	useEffect(() => {
-		if (draftLoaded) return;
-		if (waitsForSession(draftPartitionKey, openDraft, placeRef.current)) return;
-		if (outboxMessageId === undefined) {
-			if (lookedForTextRef.current === openDraft) return;
-			lookedForTextRef.current = openDraft;
-		}
-		const keptEdits = takeUnsavedEdits(
-			draftPartitionKey,
-			openDraft,
-			placeRef.current,
-		);
-		if (!keptEdits && (outboxMessageId === undefined || !draftData)) return;
-		if (outboxMessageId !== undefined && !draftData && !draftIsGone) return;
-		// Kept edits were never acknowledged, so they win over the stored draft,
-		// and the next autosave writes them.
-		const draft = { toAddresses: [], ...draftData, ...keptEdits };
-		if (keptEdits) seededModeRef.current = modeRef.current;
-		setDocumentHoldsQuote(!draft.missingOriginalId);
-		setSavedMissingId(draft.missingOriginalId);
-
-		setToAddresses(
-			draft.toAddresses.map((email) => ({ email, displayName: undefined })),
-		);
-		if (draft.ccAddresses && draft.ccAddresses.length > 0) {
-			setCcAddresses(
-				draft.ccAddresses.map((email) => ({
-					email,
-					displayName: undefined,
-				})),
-			);
-			setShowCc(true);
-		}
-		if (draft.bccAddresses && draft.bccAddresses.length > 0) {
-			setBccAddresses(
-				draft.bccAddresses.map((email) => ({
-					email,
-					displayName: undefined,
-				})),
-			);
-			setShowBcc(true);
-		}
-		if (draft.subject) setSubject(draft.subject);
+	/** Puts a text in the fields. One that is not saved yet is written by autosave. */
+	const fillFields = useCallback((edits: UnsavedEdits, isSaved: boolean) => {
+		const asEntries = (emails: string[] = []): AddressEntry[] =>
+			emails.map((email) => ({ email, displayName: undefined }));
+		setDocumentHoldsQuote(!edits.missingOriginalId);
+		setSavedMissingId(edits.missingOriginalId);
+		setToAddresses(asEntries(edits.toAddresses));
+		setCcAddresses(asEntries(edits.ccAddresses));
+		setShowCc(!!edits.ccAddresses?.length);
+		setBccAddresses(asEntries(edits.bccAddresses));
+		setShowBcc(!!edits.bccAddresses?.length);
+		setSubject(edits.subject ?? "");
 		// A draft stores what would have been sent, so which surface it reopens in
 		// is read off that rather than a field of its own. A rich draft comes back
 		// from its HTML — reading its text into one paragraph, as this did, brought
@@ -870,28 +859,72 @@ export const ComposeForm = ({
 		// under; the editor reopens on what is inside that, so a reopened draft
 		// does not gain a second wrapper on its next autosave. A plain draft has
 		// no HTML to have carried one, and comes back on the account default.
-		const stored = unwrapLanguage(draft.htmlBody ?? "");
-		const loadedHtml = stored.html;
-		const loadedText = draft.textBody ?? "";
-		setBodyMode(modeOfDraft(draft.htmlBody));
+		const stored = unwrapLanguage(edits.htmlBody ?? "");
+		const loadedText = edits.textBody ?? "";
+		setBodyMode(modeOfDraft(edits.htmlBody));
 		setDraftLanguage(stored.language ?? undefined);
-		setInitialHtml(loadedHtml);
+		setInitialHtml(stored.html);
 		setInitialText(loadedText);
-		setBody({ html: loadedHtml, text: loadedText, formatting: [] });
+		setBody({ html: stored.html, text: loadedText, formatting: [] });
 		setDocumentGeneration((generation) => generation + 1);
+		if (edits.accountId) setSelectedAccountId(edits.accountId);
+		loadedContentRef.current = undefined;
+		captureLoadedContentRef.current = isSaved;
+		awaitsEditorReportRef.current = modeOfDraft(edits.htmlBody) === "rich";
+	}, []);
+
+	/** The new message that has looked: what is kept from then on is its own. */
+	const lookedForTextRef = useRef<OpenDraft>(undefined);
+	useEffect(() => {
+		if (draftLoaded) return;
+		if (waitsForSession(draftPartitionKey, openDraft, placeRef.current)) return;
+		if (outboxMessageId === undefined) {
+			if (lookedForTextRef.current === openDraft) return;
+			lookedForTextRef.current = openDraft;
+		} else if (draftIsBeingRead || (!draftData && !draftIsGone && !draftError))
+			return;
+		takeOtherTexts(draftPartitionKey, openDraft);
+		const keptEdits = takeUnsavedEdits(
+			draftPartitionKey,
+			openDraft,
+			placeRef.current,
+		);
+		// Kept edits were never acknowledged, so they win over the stored draft,
+		// and the next autosave writes them. Over text from somewhere else they
+		// don't: that is what the draft says now, and they are offered beside it.
+		const isNewer =
+			!!draftData &&
+			!draftError &&
+			!openDraft.known.includes(textIdOf(draftData));
+		if (keptEdits && isNewer) {
+			cancelScheduledSave(openDraft);
+			setOtherTexts(openDraft, [
+				...openDraft.others,
+				{ edits: keptEdits, isTypedHere: true },
+			]);
+			dropUnsavedEdits(openDraft);
+		}
+		if (draftData && (!keptEdits || isNewer))
+			openDraft.known = [textIdOf(draftData)];
+		const unsaved = isNewer ? undefined : keptEdits;
+		const shown = unsaved ?? (draftData && editsIn(draftData));
+		if (!shown) return;
+		if (unsaved) seededModeRef.current = modeRef.current;
 		openDraft.accountId ??= draftData?.accountId;
-		const accountId = keptEdits?.accountId ?? draftData?.accountId;
-		if (accountId) setSelectedAccountId(accountId);
+		fillFields(shown, !unsaved);
 		setDraftLoaded(true);
-		captureLoadedContentRef.current = !keptEdits;
-		awaitsEditorReportRef.current = modeOfDraft(draft.htmlBody) === "rich";
 	}, [
 		draftData,
+		draftError,
+		draftIsBeingRead,
 		draftIsGone,
 		draftLoaded,
 		draftPartitionKey,
 		openDraft,
 		outboxMessageId,
+		cancelScheduledSave,
+		setOtherTexts,
+		fillFields,
 	]);
 
 	useEffect(() => {
@@ -1506,6 +1539,8 @@ export const ComposeForm = ({
 		(toCount: number, unparsed: UnparsedField | undefined): SendReadiness => {
 			if (isSending) return { status: "sending" };
 			if (draftIsGone) return { status: "blocked", reason: DRAFT_GONE_MESSAGE };
+			if (newer)
+				return { status: "blocked", reason: CHANGED_ELSEWHERE_MESSAGE };
 			if (!selectedAccountId) {
 				return { status: "blocked", reason: "Choose an account to send from." };
 			}
@@ -1539,6 +1574,7 @@ export const ComposeForm = ({
 		[
 			isSending,
 			draftIsGone,
+			newer,
 			selectedAccountId,
 			selectedAccountMailOffReason,
 			selectedAccountMissingSmtp,
@@ -1810,6 +1846,15 @@ export const ComposeForm = ({
 							title: "Your last changes weren't sent",
 							detail: sentWithoutDetail(asLeft(next, payload.subject)),
 						});
+					for (const { edits, isTypedHere } of openDraft.others) {
+						if (!isTypedHere) continue;
+						const apart = keepAsNewMessage(edits);
+						notify(apart, "save", {
+							severity: "warning",
+							title: "Your other text wasn't sent",
+							detail: sentWithoutOtherDetail(asLeft(apart, payload.subject)),
+						});
+					}
 					closeDraft(openDraft);
 					startSendPolling(messageId);
 					if (!isOpen(openDraft)) return;
@@ -1852,6 +1897,8 @@ export const ComposeForm = ({
 				if (flushed.outcome === "failed") {
 					const { error } = flushed;
 					openDraft.sent = sentBefore;
+					// The composer says it itself, right above Send.
+					if (openDraft.shownIn && isChangedElsewhere(error)) return;
 					if (!openDraft.id || !isDraftGone(error))
 						reportSendFailure(error, openDraft.mayBeSent);
 					else if (!isNotFound(error) && isWhatWasSent(openDraft, payload))
@@ -1989,6 +2036,7 @@ export const ComposeForm = ({
 				reportDetail: "The message is not ready to send.",
 			});
 			if (reason === SMTP_MISSING_MESSAGE) smtpConfigureRef.current?.focus();
+			if (reason === CHANGED_ELSEWHERE_MESSAGE) otherTextRef.current?.focus();
 			if (reason === attachmentBlockingReason) leaveOutRef.current?.focus();
 		},
 		[pushError, dismissRefusal, attachmentBlockingReason],
@@ -2061,6 +2109,53 @@ export const ComposeForm = ({
 		},
 		[dismissRefusal],
 	);
+
+	const other = newer
+		? { edits: editsIn(newer), isTypedHere: false }
+		: others.at(-1);
+	/** What is on the screen, as the draft would have it. */
+	const shownText = other && typedContent(undefined, undefined, filesAreIn);
+	const putOtherInDraft = () => {
+		if (!other || !shownText) return;
+		cancelScheduledSave(openDraft);
+		dropUnsavedEdits(openDraft);
+		setOtherTexts(openDraft, [
+			...(newer ? others : others.slice(0, -1)),
+			{ edits: shownText, isTypedHere: !other.isTypedHere },
+		]);
+		takeNewer();
+		fillFields(other.edits, !!newer);
+	};
+	const keepMine = () => {
+		if (!other || !shownText) return;
+		setOtherTexts(openDraft, [...others, other]);
+		takeNewer();
+		saveDraft(openDraft, shownText);
+	};
+	/** Somebody chose, so what remit has now may be written over. */
+	const takeNewer = () => {
+		dismissRefusal();
+		if (!newer) return;
+		openDraft.known = [textIdOf(newer)];
+		updateOpenDraft(openDraft, { newer: undefined });
+	};
+	const otherFields = other
+		? (
+				[
+					["To", "toAddresses"],
+					["Cc", "ccAddresses"],
+					["Bcc", "bccAddresses"],
+					["Subject", "subject"],
+				] as const
+			)
+				.map(([label, field]) => [
+					label,
+					String(other.edits[field] ?? ""),
+					String(shownText?.[field] ?? ""),
+				])
+				.filter(([, value, shown]) => value !== shown)
+				.map(([label, value]) => [label, value] as const)
+		: [];
 
 	return (
 		<ComposeFormShell
@@ -2183,16 +2278,39 @@ export const ComposeForm = ({
 				</>
 			}
 			actionBar={
-				<ComposeActionBar
-					send={sendState}
-					onSend={attemptSend}
-					onBlocked={reportBlocked}
-					onDiscard={handleDiscard}
-					save={openDraft.isClosed ? undefined : saveState}
-					onAttach={(files) => {
-						void attach(files);
-					}}
-				/>
+				<>
+					{other ? (
+						<ComposeOtherTextAlert
+							reason={
+								newer
+									? "not-saved"
+									: other.isTypedHere
+										? "not-in-draft"
+										: "replaced"
+							}
+							fields={otherFields}
+							text={other.edits.textBody ?? ""}
+							onUse={putOtherInDraft}
+							onKeepMine={newer ? keepMine : undefined}
+							onDelete={
+								newer
+									? undefined
+									: () => setOtherTexts(openDraft, others.slice(0, -1))
+							}
+							showRef={otherTextRef}
+						/>
+					) : null}
+					<ComposeActionBar
+						send={sendState}
+						onSend={attemptSend}
+						onBlocked={reportBlocked}
+						onDiscard={handleDiscard}
+						save={openDraft.isClosed ? undefined : saveState}
+						onAttach={(files) => {
+							void attach(files);
+						}}
+					/>
+				</>
 			}
 		>
 			<Suspense

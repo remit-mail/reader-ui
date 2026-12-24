@@ -4,6 +4,7 @@ import {
 	outboxOperationsCreateOutboxMessageMutation,
 	outboxOperationsListOutboxMessagesOptions,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { outboxDetailOperationsGetOutboxMessage } from "@remit/api-http-client/sdk.gen.ts";
 import type { RemitImapOutboxMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import type { ComposeSaveState } from "@remit/ui";
 import {
@@ -19,6 +20,8 @@ import {
 	useState,
 	useSyncExternalStore,
 } from "react";
+import { ApiError } from "../lib/api";
+import { type OtherText, textIdOf } from "../lib/draft-text";
 import { getErrorStatus, isNotFound } from "../lib/error-classifier";
 import {
 	draftUnderWay,
@@ -87,7 +90,16 @@ interface Kept {
 	seed?: string;
 	/** As the draft has it, so the next save reads the mail first after a reload too. */
 	mayBeSent?: boolean;
+	/** As the draft has it. A copy from an older app has none. */
+	known?: string[];
 	edits: UnsavedEdits;
+}
+
+const OTHER_TEXTS = "remit:other-draft-texts:";
+
+interface KeptOthers {
+	partitionKey: string | null;
+	others: readonly OtherText[];
 }
 
 /** For a host without a session to check, and for more text than a tab may keep. */
@@ -107,7 +119,7 @@ const removeKept = (key: string): void => {
 	sessionStore()?.removeItem(key);
 };
 const writeKept = (key: string, value: string): void => {
-	const { partitionKey }: Kept = JSON.parse(value);
+	const { partitionKey }: Pick<Kept, "partitionKey"> = JSON.parse(value);
 	const store = sessionStore();
 	if (partitionKey === null || !store) {
 		inThisPage.set(key, value);
@@ -175,6 +187,7 @@ const keepUnsavedEdits = (
 		partitionKey: partitionKey ?? checkedHere.get(keptUnder) ?? null,
 		seed: place.seed,
 		mayBeSent: draft.mayBeSent,
+		known: draft.known,
 		edits,
 	} satisfies Kept);
 	writeKept(keptUnder, value);
@@ -217,21 +230,21 @@ export const waitsForSession = (
 	draft: OpenDraft,
 	place: NewMessagePlace,
 ): boolean => {
-	const key = keptKey(draft, place);
-	return partitionKey === undefined && !!key && !isKnownHere(key);
+	if (partitionKey !== undefined) return false;
+	const others = `${OTHER_TEXTS}${draft.id}`;
+	return [keptKey(draft, place), readKept(others) && others].some(
+		(key) => !!key && !isKnownHere(key),
+	);
 };
 
-/** This draft's kept edits under the verified partition; another identity's are discarded. */
-export const takeUnsavedEdits = (
+/** What is kept there under the verified partition; another identity's is discarded. */
+const readChecked = <T extends Pick<Kept, "partitionKey">>(
 	partitionKey: string | null | undefined,
-	draft: OpenDraft,
-	place: NewMessagePlace,
-): UnsavedEdits | undefined => {
-	const key = keptKey(draft, place);
-	const raw = key && readKept(key);
-	if (!key || !raw) return undefined;
-	const kept: Kept = JSON.parse(raw);
-	if (!partitionKey && !isKnownHere(key)) return undefined;
+	key: string,
+): T | undefined => {
+	const raw = readKept(key);
+	if (!raw || (!partitionKey && !isKnownHere(key))) return undefined;
+	const kept: T = JSON.parse(raw);
 	if (
 		partitionKey &&
 		kept.partitionKey !== null &&
@@ -241,9 +254,53 @@ export const takeUnsavedEdits = (
 		return undefined;
 	}
 	if (kept.partitionKey) checkedHere.set(key, kept.partitionKey);
+	return kept;
+};
+
+/** This draft's kept edits, which also say what remit can have of this tab. */
+export const takeUnsavedEdits = (
+	partitionKey: string | null | undefined,
+	draft: OpenDraft,
+	place: NewMessagePlace,
+): UnsavedEdits | undefined => {
+	const key = keptKey(draft, place);
+	const kept = key && readChecked<Kept>(partitionKey, key);
+	if (!kept) return undefined;
 	if (kept.mayBeSent) draft.mayBeSent = true;
 	draft.keptUnder = key;
+	draft.known = [...(kept.known ?? []), ...draft.known, textIdOf(kept.edits)];
 	return kept.edits;
+};
+
+/** The texts that were kept apart from this draft. */
+export const takeOtherTexts = (
+	partitionKey: string | null | undefined,
+	draft: OpenDraft,
+): void => {
+	if (!draft.id) return;
+	const kept = readChecked<KeptOthers>(
+		partitionKey,
+		`${OTHER_TEXTS}${draft.id}`,
+	);
+	updateOpenDraft(draft, { others: kept?.others ?? [] });
+};
+
+const keepOtherTexts = (
+	draft: OpenDraft,
+	partitionKey: string | null | undefined,
+	others: readonly OtherText[],
+): void => {
+	const key = `${OTHER_TEXTS}${draft.id}`;
+	if (others.length === 0) removeKept(key);
+	else
+		writeKept(
+			key,
+			JSON.stringify({
+				partitionKey: partitionKey ?? checkedHere.get(key) ?? null,
+				others,
+			} satisfies KeptOthers),
+		);
+	updateOpenDraft(draft, { others });
 };
 
 /** From the moment a Send goes out, until remit says that it didn't send the mail. */
@@ -267,6 +324,17 @@ export const dropUnsavedEdits = (draft: OpenDraft): void => {
 
 /** Remit has the mail already, so nothing is written to it. */
 class AlreadySentError extends Error {}
+
+/** Remit has a text that was typed somewhere else, and nothing was saved over it. */
+class ChangedElsewhereError extends ApiError {
+	constructor() {
+		const message = "It was changed somewhere else.";
+		super(message, 412, { message });
+	}
+}
+
+export const isChangedElsewhere = (error: unknown): boolean =>
+	error instanceof ChangedElsewhereError;
 
 /** Whether this is what the last Send carries. */
 export const isWhatWasSent = (draft: OpenDraft, data: DraftData): boolean =>
@@ -379,6 +447,7 @@ const openDraftFor = (
 	known.written = undefined;
 	known.isLeft = false;
 	known.isGone = false;
+	known.newer = undefined;
 	return known;
 };
 
@@ -387,6 +456,15 @@ const settled = (promise: Promise<unknown>): Promise<void> =>
 		() => undefined,
 		() => undefined,
 	);
+
+/** Past the copy in the browser, which the composer shows. */
+const readMail = (
+	outboxMessageId: string,
+): Promise<RemitImapOutboxMessageResponse> =>
+	outboxDetailOperationsGetOutboxMessage({
+		path: { outboxMessageId },
+		throwOnError: true,
+	}).then(({ data }) => data);
 
 export const useSaveDraft = ({
 	partitionKey,
@@ -466,9 +544,12 @@ export const useSaveDraft = ({
 		() => openDraft.isGone,
 	);
 	const markDraftGone = useCallback(
-		(draft: OpenDraft) => updateOpenDraft(draft, { isGone: true }),
+		(draft: OpenDraft) =>
+			updateOpenDraft(draft, { isGone: true, newer: undefined }),
 		[],
 	);
+	const newer = useSyncExternalStore(watchOpenDrafts, () => openDraft.newer);
+	const others = useSyncExternalStore(watchOpenDrafts, () => openDraft.others);
 	const closedHereRef = useRef(new WeakSet<OpenDraft>());
 	/** The state beside Send is about the draft on screen. */
 	const showSaveState = useCallback(
@@ -489,7 +570,7 @@ export const useSaveDraft = ({
 	});
 
 	const stash = useCallback(
-		(draft: OpenDraft, data: DraftData) => {
+		(draft: OpenDraft, data: UnsavedEdits) => {
 			// Sent or discarded, so the text must not come back, except what was
 			// typed here while another composer sent it.
 			if (draft.isClosed && !draft.isGone) return () => undefined;
@@ -517,9 +598,15 @@ export const useSaveDraft = ({
 		[partitionKey, place],
 	);
 
-	/** Text typed after Send is not in the mail that went out, so it is a new message. */
+	const setOtherTexts = useCallback(
+		(draft: OpenDraft, others: readonly OtherText[]) =>
+			keepOtherTexts(draft, partitionKey, others),
+		[partitionKey],
+	);
+
+	/** Text that is not in the mail that went out is a new message. */
 	const keepAsNewMessage = useCallback(
-		(data: DraftData): OpenDraft => {
+		(data: UnsavedEdits): OpenDraft => {
 			const next = newOpenDraft(undefined);
 			next.isLeft = true;
 			stash(next, data);
@@ -544,7 +631,12 @@ export const useSaveDraft = ({
 			// first write is queued already, the same text goes out twice, which does
 			// no harm.
 			const isNewest = draft.written === contentOf(draft, data);
+			const others = `${OTHER_TEXTS}${draft.id}`;
 			draft.id = outboxMessageId;
+			if (draft.others.length > 0) {
+				removeKept(others);
+				setOtherTexts(draft, draft.others);
+			}
 			// Another composer can have looked for it under the old id.
 			updateOpenDraft(draft, { isGone: false });
 			// Text typed since is kept under the id from here on.
@@ -554,7 +646,7 @@ export const useSaveDraft = ({
 			if (isOpen(draft) && !draft.isClosed)
 				onDraftCreatedRef.current(outboxMessageId);
 		},
-		[contentOf, isOpen],
+		[contentOf, isOpen, setOtherTexts],
 	);
 
 	const readListAgain = useCallback(
@@ -565,27 +657,21 @@ export const useSaveDraft = ({
 		[queryClient],
 	);
 
-	const readMail = useCallback(
-		(outboxMessageId: string) =>
-			queryClient.fetchQuery({
-				...outboxDetailOperationsGetOutboxMessageOptions({
-					path: { outboxMessageId },
-				}),
-				networkMode: "always",
-				retry: false,
-				staleTime: 0,
-			}),
-		[queryClient],
-	);
-
-	/** An edit makes a draft of a mail that may have been sent, and it would go out again. */
-	const refuseIfSent = useCallback(
+	/**
+	 * Remit takes every write, so the mail is read first. An edit makes a draft of
+	 * a mail that may have been sent, and it would go out again. And a text from
+	 * somewhere else would be gone.
+	 */
+	const readBeforeWrite = useCallback(
 		async (draft: OpenDraft, outboxMessageId: string): Promise<void> => {
-			if (!draft.mayBeSent) return;
-			const { status } = await readMail(outboxMessageId);
-			if (remitHasMail(status)) throw new AlreadySentError(status);
+			const mail = await readMail(outboxMessageId);
+			if (draft.mayBeSent && remitHasMail(mail.status))
+				throw new AlreadySentError(mail.status);
+			const isOurs = draft.known.includes(textIdOf(mail));
+			updateOpenDraft(draft, { newer: isOurs ? undefined : mail });
+			if (!isOurs) throw new ChangedElsewhereError();
 		},
-		[readMail],
+		[],
 	);
 
 	/** The mail as remit has it after a Send without an answer, if it says. */
@@ -596,7 +682,7 @@ export const useSaveDraft = ({
 			readMail(outboxMessageId).catch((error: unknown) =>
 				isNotFound(error) ? "gone" : undefined,
 			),
-		[readMail],
+		[],
 	);
 
 	const executeSave = useCallback(
@@ -628,12 +714,12 @@ export const useSaveDraft = ({
 				// keeping under the account the draft has.
 				let refusal: unknown;
 				const changesFrom = data.accountId !== target.accountId;
-				const draft = await refuseIfSent(target, targetId)
+				const draft = await readBeforeWrite(target, targetId)
 					.then(() => update(changesFrom ? data.accountId : undefined))
 					.catch(async (error: unknown) => {
 						// That Send can arrive between the read and the write.
 						if (getErrorStatus(error) === 409)
-							await refuseIfSent(target, targetId);
+							await readBeforeWrite(target, targetId);
 						throw error;
 					})
 					.catch((error: unknown) => {
@@ -680,7 +766,7 @@ export const useSaveDraft = ({
 			updateMutation.mutateAsync,
 			adoptId,
 			readListAgain,
-			refuseIfSent,
+			readBeforeWrite,
 			markDraftGone,
 			showSaveState,
 			queryClient,
@@ -691,9 +777,15 @@ export const useSaveDraft = ({
 		(draft: OpenDraft, data: DraftData, acknowledge: () => void) => {
 			const release = registerUpdateBlocker(() => true);
 			const { written } = draft;
+			const text = textIdOf(data);
+			draft.known.push(text);
+			const answered = () => {
+				draft.known = draft.known.slice(draft.known.lastIndexOf(text));
+				acknowledge();
+			};
 			draft.unanswered += 1;
 			const write = draft.writes
-				.then(() => executeSave(draft, data, acknowledge))
+				.then(() => executeSave(draft, data, answered))
 				.catch((error: unknown) => {
 					if (draft.written === written) draft.written = undefined;
 					throw error;
@@ -778,8 +870,9 @@ export const useSaveDraft = ({
 			closedHereRef.current.add(draft);
 			updateOpenDraft(draft, { isClosed: true, isGone: false });
 			dropUnsavedEdits(draft);
+			if (draft.others.length > 0) setOtherTexts(draft, []);
 		},
-		[cancelScheduledSave],
+		[cancelScheduledSave, setOtherTexts],
 	);
 
 	const isSaved = useCallback(
@@ -803,6 +896,10 @@ export const useSaveDraft = ({
 		draftIsGone,
 		markDraftGone,
 		keepEdits: stash,
+		cancelScheduledSave,
+		newer,
+		others,
+		setOtherTexts,
 		keepAsNewMessage,
 	};
 };

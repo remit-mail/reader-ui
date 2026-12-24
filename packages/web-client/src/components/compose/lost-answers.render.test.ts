@@ -32,6 +32,7 @@ import { ErrorBannerProvider } from "../ui/ErrorBannerProvider";
 import { type CloseAnswer, ComposeForm } from "./ComposeForm";
 import { ComposeProvider } from "./ComposeProvider";
 import "../../lib/client";
+import { textIdOf } from "../../lib/draft-text";
 import { installSession } from "../../lib/session";
 
 (globalThis as { self?: typeof globalThis }).self ??= globalThis;
@@ -99,6 +100,17 @@ const isRead = ({ method, path }: HttpCall) =>
 	method === "GET" && path.includes("/outbox/");
 const lost = (): never => {
 	throw new TypeError("Failed to fetch");
+};
+/** The connection goes with the Send, so nothing can be read after it either. */
+const loseFromSendOn = (onSend: (call: HttpCall) => unknown) => {
+	let isAway = false;
+	return async (call: HttpCall) => {
+		if (isSend(call)) {
+			isAway = true;
+			await onSend(call);
+		}
+		if (isSend(call) || (isAway && isRead(call))) lost();
+	};
 };
 
 const change = (call: HttpCall): unknown => {
@@ -483,10 +495,7 @@ describe("a Send whose answer is lost", () => {
 
 	it("reads the mail before the next Send, so it goes out once", async () => {
 		await mount(saved);
-		onCall = (call) => {
-			if (isSend(call)) change(call);
-			if (isSend(call) || isRead(call)) lost();
-		};
+		onCall = loseFromSendOn(change);
 		press("Send");
 		await harness.waitFor(
 			() => /Remit didn't answer\. Press Send again\./.test(harness.text()),
@@ -509,10 +518,7 @@ describe("a Send whose answer is lost", () => {
 
 	it("keeps what was typed after it when remit has the mail", async () => {
 		await mount(saved);
-		onCall = (call) => {
-			if (isSend(call)) change(call);
-			if (isSend(call) || isRead(call)) lost();
-		};
+		onCall = loseFromSendOn(change);
 		press("Send");
 		await harness.waitFor(() => /didn't answer/.test(harness.text()), "banner");
 		const mail = stored.get(saved);
@@ -642,10 +648,10 @@ describe("a Send whose answer is lost", () => {
 
 	it("goes on under the new id when the layout changes while the draft moves", async () => {
 		await mount(saved);
-		const answer = hold(isWrite);
-		harness.type(subject(), "Invoice, corrected");
-		await harness.waitFor(() => http.calls.some(isWrite), "the save");
 		const moved = { ...message(`${saved}-moved`, "Invoice, corrected") };
+		const answer = hold(isWrite, () => moved);
+		harness.type(subject(), "Invoice, corrected");
+		await harness.waitFor(() => http.calls.some(isWrite), "the save", 4000);
 		stored.delete(saved);
 		show({ isOpen: false });
 		show({ isOpen: true, id: saved });
@@ -653,7 +659,6 @@ describe("a Send whose answer is lost", () => {
 			harness.query('[data-testid="compose-draft-gone"]') !== null;
 		await harness.waitFor(isGone, "the notice");
 		stored.set(moved.outboxMessageId, moved);
-		onCall = (call) => (isWrite(call) ? moved : undefined);
 		answer();
 		await harness.waitFor(() => !isGone(), "the notice to go");
 		assert.equal(subject().value, "Invoice, corrected");
@@ -661,10 +666,7 @@ describe("a Send whose answer is lost", () => {
 
 	it("leaves nothing behind that changes the mail when it is opened later", async () => {
 		await mount(saved);
-		onCall = (call) => {
-			if (isSend(call)) change(call);
-			if (isSend(call) || isRead(call)) lost();
-		};
+		onCall = loseFromSendOn(change);
 		press("Send");
 		await harness.waitFor(() => /Press Send again/.test(harness.text()), "it");
 		const mail = stored.get(saved);
@@ -687,6 +689,7 @@ describe("a Send whose answer is lost", () => {
 			JSON.stringify({
 				partitionKey: "tenant",
 				mayBeSent: true,
+				known: [textIdOf(message(saved, "Invoice"))],
 				edits: { ...message(saved, "Invoice, corrected") },
 			}),
 		);
@@ -826,10 +829,7 @@ describe("a Send whose answer is lost", () => {
 		const held = new Promise<void>((resolve) => {
 			answer = resolve;
 		});
-		onCall = (call) => {
-			if (isRead(call)) lost();
-			if (isSend(call)) return held.then(lost);
-		};
+		onCall = loseFromSendOn(() => held);
 		press("Send");
 		await harness.waitFor(() => http.calls.some(isSend), "the send");
 		harness.type(subject(), "Invoice, typed later");

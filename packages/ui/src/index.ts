@@ -118,6 +118,8 @@ export {
 export {
 	ComposeLeftBehindAlert,
 	ComposeMayMissFilesAlert,
+	ComposeOtherTextAlert,
+	type ComposeOtherTextReason,
 	ComposeQuoteMissingAlert,
 	type ComposeQuoteMode,
 	ComposeRefusedFiles,

@@ -1,3 +1,5 @@
+import type { RemitImapOutboxMessageResponse } from "@remit/api-http-client/types.gen.ts";
+import type { OtherText } from "./draft-text";
 import { readTakenOut } from "./taken-out";
 
 /**
@@ -50,6 +52,16 @@ export interface OpenDraft {
 	isClosed: boolean;
 	/** The server no longer has it: moved, sent or deleted somewhere else. */
 	isGone: boolean;
+	/**
+	 * The texts remit can have that came from here: the last one it gave or took,
+	 * and each one sent since without an answer. Any other text was typed
+	 * somewhere else.
+	 */
+	known: string[];
+	/** What remit has when that is such a text, so nothing here is saved over it. */
+	newer: RemitImapOutboxMessageResponse | undefined;
+	/** Texts of this draft that are not in it. The last one is offered first. */
+	others: readonly OtherText[];
 }
 
 const opened = new Set<OpenDraft>();
@@ -73,6 +85,9 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		isLeft: false,
 		isClosed: false,
 		isGone: false,
+		known: [],
+		newer: undefined,
+		others: [],
 	};
 	opened.add(draft);
 	return draft;
@@ -80,7 +95,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 
 const watchers = new Set<() => void>();
 
-/** Calls back when a draft is being sent, was closed or is gone. */
+/** Calls back when something about a draft changes that a composer shows. */
 export const watchOpenDrafts = (onChange: () => void): (() => void) => {
 	watchers.add(onChange);
 	return () => {
@@ -90,7 +105,9 @@ export const watchOpenDrafts = (onChange: () => void): (() => void) => {
 
 export const updateOpenDraft = (
 	draft: OpenDraft,
-	change: Partial<Pick<OpenDraft, "isBeingSent" | "isClosed" | "isGone">>,
+	change: Partial<
+		Pick<OpenDraft, "isBeingSent" | "isClosed" | "isGone" | "newer" | "others">
+	>,
 ): void => {
 	Object.assign(draft, change);
 	for (const onChange of watchers) onChange();

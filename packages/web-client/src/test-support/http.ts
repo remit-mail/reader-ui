@@ -72,6 +72,19 @@ export const mockFetch = (responder: Responder = () => ({})): HttpMock => {
 	};
 };
 
+/** The same for one draft: what was saved to it is in it when it is read again. */
+export const mockDraftFetch = (responder: Responder): HttpMock => {
+	let saved: HttpCall["body"];
+	return mockFetch(async (call) => {
+		const answer = await responder(call);
+		const isDraft = /\/outbox(\/[^/]+)?$/.test(call.path);
+		if (!isDraft || answer instanceof Response) return answer;
+		if (call.method === "GET") return { ...(answer as object), ...saved };
+		saved = { ...saved, ...call.body };
+		return answer;
+	});
+};
+
 /**
  * A failed request. The status travels in the body as well as on the response:
  * the generated client throws the parsed body, which the error interceptor
