@@ -237,7 +237,8 @@ export function CalendarInviteCard({
 
 			{!stale &&
 				(asking ? (
-					<CalendarClashStrip clashes={clashes} steady />
+					// Until an answer is in, the busy time can already hold this event.
+					<CalendarClashStrip clashes={busy ? "reading" : clashes} steady />
 				) : (
 					<p className="flex min-h-18 items-center gap-2 rounded-md border border-border bg-muted p-2 text-xs text-muted-foreground">
 						<Check className="size-3.5 shrink-0" aria-hidden />
@@ -345,7 +346,7 @@ export function CalendarInviteCard({
 					</div>
 				))}
 
-			{addBlocked !== undefined && (stale || busy || clashes !== "reading") && (
+			{addBlocked !== undefined && (stale || clashes !== "reading") && (
 				<div className="rounded-md border border-warning/40 tint [--c:var(--fabric-warn)] p-2 text-xs text-foreground">
 					{addBlocked}
 				</div>
