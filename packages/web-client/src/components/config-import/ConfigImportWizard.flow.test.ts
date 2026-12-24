@@ -82,6 +82,8 @@ interface Backend {
 	accounts?: Array<Record<string, unknown>>;
 	/** What is there until the import is applied. */
 	accountsBefore?: Array<Record<string, unknown>>;
+	/** Stands in for the first read after the import. */
+	onReread?: () => Promise<Response>;
 	onSave?: (call: HttpCall) => unknown;
 }
 
@@ -90,12 +92,18 @@ const done: string[] = [];
 const start = (backend: Backend = {}): DomHarness => {
 	done.length = 0;
 	let applied = false;
+	let { onReread } = backend;
 	http = mockFetch((call) => {
 		if (call.path === "/config/import") {
 			applied ||= call.body?.mode === "apply";
 			return backend.onImport?.(call) ?? report();
 		}
 		if (call.path === "/config") {
+			if (applied && onReread) {
+				const answer = onReread();
+				onReread = undefined;
+				return answer;
+			}
 			const accounts = applied ? backend.accounts : backend.accountsBefore;
 			return { accounts: accounts ?? [], mailboxes: [] };
 		}
@@ -377,6 +385,26 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 		assert.match(dom.text(), /These accounts need credentials/);
 		assert.match(dom.text(), /ready/);
 		assert.doesNotMatch(dom.text(), /credentials needed/);
+	});
+
+	it("calls no account connected until they are read, and reads them again on request", async () => {
+		const read = Promise.withResolvers<Response>();
+		const dom = start({
+			onImport: applied(),
+			accounts: [importedAccount()],
+			onReread: () => read.promise,
+		});
+		await landAccounts(dom);
+		assert.match(dom.text(), /Loading the accounts…/);
+		assert.match(dom.text(), /Finish later/);
+		assert.doesNotMatch(dom.text(), /All accounts connected|can sync\./);
+
+		read.reject(new TypeError("Failed to fetch"));
+		await dom.waitFor(() => /Couldn't load accounts/.test(dom.text()));
+		assert.doesNotMatch(dom.text(), /All accounts connected|can sync\./);
+
+		dom.click(dom.byText("button", "Retry"));
+		await dom.waitFor(() => /credentials needed/.test(dom.text()));
 	});
 
 	const sender = {

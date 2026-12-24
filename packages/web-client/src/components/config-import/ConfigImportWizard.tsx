@@ -239,7 +239,11 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		RemitImapAccountResponse[] | undefined
 	>(undefined);
 
-	const { data: config } = useQuery(configOperationsGetConfigOptions());
+	const {
+		data: config,
+		error: configError,
+		refetch: readConfigAgain,
+	} = useQuery(configOperationsGetConfigOptions());
 
 	const accountsById = useMemo(() => {
 		const index = new Map<string, RemitImapAccountResponse>();
@@ -656,7 +660,12 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 			return (
 				<StepCredentialsOverview
 					flow={flow}
-					accounts={accounts}
+					accounts={config && accounts}
+					readFailure={
+						configError
+							? { error: configError, onRetry: () => void readConfigAgain() }
+							: undefined
+					}
 					busyAccountId={reconnectingAccountId ?? undefined}
 					error={overviewError}
 					onOpen={openAccount}
