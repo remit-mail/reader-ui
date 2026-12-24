@@ -112,6 +112,7 @@ function VipSuggestionRow({
 					<Button
 						variant="ghost"
 						size="sm"
+						className="min-h-11 desktop:min-h-7"
 						aria-busy={addMutation.isPending}
 						onClick={() => {
 							if (addMutation.isPending) return;
