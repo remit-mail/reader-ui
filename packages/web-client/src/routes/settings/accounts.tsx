@@ -502,6 +502,7 @@ function AccountsSettings() {
 
 			{/* Add/Edit Form Panel */}
 			<AccountFormPanel
+				key={accountToEdit?.accountId}
 				isOpen={showForm || !!editingAccountId}
 				account={accountToEdit}
 				focusSmtp={focusSmtp}
