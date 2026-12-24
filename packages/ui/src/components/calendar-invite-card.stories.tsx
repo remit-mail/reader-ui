@@ -40,6 +40,7 @@ const inert = {
 	onDecline: () => undefined,
 	onReopen: () => undefined,
 	onOfferOtherTimes: () => undefined,
+	onCheckAgain: () => undefined,
 };
 
 const base = {
@@ -143,6 +144,7 @@ export const KeepsItsButtonsInPlace: Story = {
 			canvas
 				.getAllByTestId("card")
 				.flatMap((card) => within(card).getAllByRole("button"))
+				.filter((button) => button.textContent !== "Try again")
 				.map((button) => button.getBoundingClientRect().top);
 		const before = places();
 		for (const name of Object.keys(costs)) {
@@ -165,6 +167,11 @@ export const AnsweredMaybe: Story = {
 /** Declined, with the way back to offering other times still open. */
 export const Declined: Story = {
 	args: { ...base, rsvp: "declined" },
+};
+
+/** Declined, and the calendars couldn't be checked, so no other times yet. */
+export const DeclinedCouldNotCheck: Story = {
+	args: { ...base, rsvp: "declined", clashes: "failed" },
 };
 
 /** Answered, then the organiser's cancellation was answered into the same event, so this one offers no Change. */

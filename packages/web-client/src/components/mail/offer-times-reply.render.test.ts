@@ -381,6 +381,11 @@ const freeSlot = (mounted: DomHarness): HTMLElement | undefined =>
 		);
 
 const pickAndReply = async (mounted: DomHarness): Promise<string> => {
+	await mounted.waitFor(
+		() =>
+			!mounted.byText("button", "Offer other times").hasAttribute("disabled"),
+		"the calendars to be checked",
+	);
 	mounted.click(mounted.byText("button", "Offer other times"));
 	await mounted.waitFor(
 		() => freeSlot(mounted) !== undefined,
