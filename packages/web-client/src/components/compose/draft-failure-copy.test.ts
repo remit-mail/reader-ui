@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { ChangedElsewhereError } from "../../hooks/useSaveDraft";
 import { wrapHttpFailure } from "../../lib/api";
 import { NetworkError } from "../../lib/network-error";
 import {
@@ -34,6 +35,15 @@ describe("what the composer says about a failure", () => {
 			leftSaveFailedDetail(refused, left),
 			/^"Lunch" wasn't saved\./,
 		);
+	});
+
+	it("says that nothing was saved over a draft that was changed elsewhere", () => {
+		const changed = new ChangedElsewhereError();
+		assert.equal(
+			leftSaveFailedDetail(changed, left),
+			`"Lunch" wasn't saved. It was changed somewhere else. Open it again: your text is still there.`,
+		);
+		assert.equal(sendFailedDetail(changed), "It was changed somewhere else.");
 	});
 
 	it("points at Drafts before a first save is done again", () => {

@@ -17,7 +17,7 @@ import {
 import { act, createElement, useState } from "react";
 import { createShellQueryClient } from "../../shell/query-client";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
-import { type HttpMock, mockFetch } from "../../test-support/http";
+import { type HttpMock, mockDraftFetch } from "../../test-support/http";
 import { ComposeForm } from "./ComposeForm";
 import { ComposeProvider } from "./ComposeProvider";
 
@@ -49,7 +49,7 @@ let files: StoredFile[];
 let status: string;
 let htmlBody: string;
 let reads: number;
-/** Holds an answer back until the test lets it go; the first read never waits. */
+/** Holds an answer back until the test lets it go; only the second read waits. */
 let hold: { complete?: Promise<void>; read?: Promise<void> };
 let setOpen: (isOpen: boolean) => void;
 
@@ -98,7 +98,7 @@ const Composer = () => {
 };
 
 const open = async (): Promise<void> => {
-	http = mockFetch(async (call) => {
+	http = mockDraftFetch(async (call) => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
 		if (call.url.startsWith("https://upload.test")) return {};
 		if (call.url.startsWith("https://content.test"))
@@ -136,7 +136,7 @@ const open = async (): Promise<void> => {
 		if (call.method !== "GET") return stored();
 		reads += 1;
 		const answer = stored();
-		if (reads > 1) await hold.read;
+		if (reads === 2) await hold.read;
 		return answer;
 	});
 	harness = createDomHarness({ queryClient: createShellQueryClient(false) });

@@ -1,11 +1,14 @@
 import {
 	ComposeLeftBehindAlert,
 	ComposeMayMissFilesAlert,
+	ComposeOtherTextAlert,
+	type ComposeOtherTextReason,
 	ComposeQuoteMissingAlert,
 	ComposeRefusedFiles,
 	ComposeSmtpAlert,
 } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, fn, userEvent, within } from "storybook/test";
 
 /**
@@ -41,6 +44,41 @@ export const PicturesLeftBehind: Story = {
 
 export const OlderForward: Story = {
 	render: () => <ComposeMayMissFilesAlert />,
+};
+
+const OtherText = ({ reason }: { reason: ComposeOtherTextReason }) => {
+	const [isOpen, setIsOpen] = useState(false);
+	return (
+		<ComposeOtherTextAlert
+			reason={reason}
+			fields={[["Subject", "Lunch on Thursday"]]}
+			text={"Could we start at ten?\n\nThe room is free until noon."}
+			onUse={fn()}
+			onKeepMine={reason === "not-saved" ? fn() : undefined}
+			onDelete={reason === "not-saved" ? undefined : fn()}
+			isOpen={isOpen}
+			onOpenChange={setIsOpen}
+		/>
+	);
+};
+
+/** A draft with two texts, in the three ways it can be left with them. */
+export const OtherTexts: Story = {
+	render: () => (
+		<div className="grid gap-2">
+			<OtherText reason="not-in-draft" />
+			<OtherText reason="not-saved" />
+			<OtherText reason="replaced" />
+		</div>
+	),
+	play: async ({ canvas }) => {
+		await userEvent.click(
+			canvas.getAllByRole("button", { name: "Show other text" })[0],
+		);
+		await expect(
+			canvas.getByRole("region", { name: "Other text" }),
+		).toHaveFocus();
+	},
 };
 
 export const FileRefused: Story = {

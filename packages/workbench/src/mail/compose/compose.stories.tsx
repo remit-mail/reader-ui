@@ -306,22 +306,28 @@ export const PhoneSheet: Story = {
 	},
 };
 
+const raiseKeyboard = () => {
+	const viewport = window.visualViewport;
+	if (!viewport) return;
+	Object.defineProperty(viewport, "height", {
+		configurable: true,
+		get: () => window.innerHeight - 320,
+	});
+	viewport.dispatchEvent(new Event("resize"));
+	return lowerKeyboard;
+};
+
+const lowerKeyboard = () => {
+	const viewport = window.visualViewport;
+	if (!viewport) return;
+	Reflect.deleteProperty(viewport, "height");
+	viewport.dispatchEvent(new Event("resize"));
+};
+
 export const PhoneKeyboardUp: Story = {
 	tags: ["!dev"],
 	globals: phone,
-	beforeEach: () => {
-		const viewport = window.visualViewport;
-		if (!viewport) return;
-		Object.defineProperty(viewport, "height", {
-			configurable: true,
-			get: () => window.innerHeight - 320,
-		});
-		viewport.dispatchEvent(new Event("resize"));
-		return () => {
-			Reflect.deleteProperty(viewport, "height");
-			viewport.dispatchEvent(new Event("resize"));
-		};
-	},
+	beforeEach: raiseKeyboard,
 	play: async () => {
 		const expand = await page().findByRole("button", {
 			name: "Show recipients and subject",
@@ -356,6 +362,96 @@ export const SaveFailed: Story = {
 		await userEvent.type(page().getByLabelText("To:"), "ada@acme.example,");
 		await expect(await page().findByText("Save failed")).toBeVisible();
 		await expect(await page().findByText("Couldn't save draft")).toBeVisible();
+	},
+};
+
+const FROM_THE_PHONE =
+	"Thanks, that works for me. Could we start at ten, though? The room is free until noon.";
+
+/** Each story has its own, because the page keeps the text of the last one. */
+const changedElsewhere = (id: string) => ({
+	args: { url: `/mail/${INBOX}/compose/out-${id}` },
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				{
+					...world,
+					outbox: [
+						outboxMessage({
+							id,
+							accountId: WORK,
+							to: "ada@acme.example",
+							subject: "Re: Offsite",
+							body: PLAIN_DRAFT,
+							status: "draft",
+							ago: 0,
+						}),
+					],
+				},
+				{ changedElsewhere: FROM_THE_PHONE },
+			),
+		},
+	},
+});
+
+/** Nobody's text goes: the one that is typed here isn't saved over the other. */
+export const DraftChangedWhileOpen: Story = {
+	...changedElsewhere("changed-while-open"),
+	play: async () => {
+		const editor = await page().findByTestId("compose-body-plain");
+		await waitFor(() => expect(editor).toHaveValue(PLAIN_DRAFT));
+		await userEvent.type(editor, "See you there.");
+		await page().findByText(
+			/your text here isn't saved/,
+			{},
+			{ timeout: 5000 },
+		);
+		await expect(editor).toHaveFocus();
+	},
+};
+
+/** Opened again, it shows the newest text, with the way to the one typed here. */
+export const DraftChangedElsewhere: Story = {
+	...changedElsewhere("changed-elsewhere"),
+	play: async (context) => {
+		await DraftChangedWhileOpen.play?.(context);
+		await userEvent.click(page().getByRole("button", { name: "Close" }));
+		await userEvent.click(page().getAllByRole("link", { name: /^Drafts/ })[1]);
+		await userEvent.click(await page().findByText("Re: Offsite"));
+		await waitFor(() =>
+			expect(page().getByTestId("compose-body-plain")).toHaveValue(
+				FROM_THE_PHONE,
+			),
+		);
+		await page().findByText(/What you typed here isn't in it/);
+		await userEvent.click(
+			page().getByRole("button", { name: "Show other text" }),
+		);
+		await expect(
+			page().getByRole("region", { name: "Other text" }),
+		).toHaveTextContent(/See you there\./);
+	},
+};
+
+/** The keyboard covers the alert above Send, so the folded header says it. */
+export const PhoneDraftChangedWhileTyping: Story = {
+	...changedElsewhere("changed-while-typing"),
+	globals: { viewport: { value: "mobileNarrow", isRotated: false } },
+	beforeEach: () => lowerKeyboard,
+	play: async (context) => {
+		await userEvent.click(await page().findByTestId("compose-body-plain"));
+		raiseKeyboard();
+		await DraftChangedWhileOpen.play?.(context);
+		const row = await page().findByTestId("compose-not-saved-row");
+		await expect(row.getBoundingClientRect().bottom).toBeLessThan(
+			window.visualViewport?.height ?? 0,
+		);
+		await userEvent.click(
+			within(row).getByRole("button", { name: "Show other text" }),
+		);
+		await expect(
+			page().getByRole("region", { name: "Other text" }),
+		).toHaveFocus();
 	},
 };
 
