@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { delay, http } from "msw";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
 import {
 	mailboxIdFor,
 	mailWorld,
+	outboxMessage,
 	PERSONAL,
 } from "@/mocks/story-frame/mail-world";
 import { longPress } from "@/mocks/story-frame/touch";
@@ -33,6 +34,50 @@ export const Segmented: Story = {
 		await expect(canvas.getByText("On the server")).toBeVisible();
 		await expect(canvas.getByText("Re: Q3 planning")).toBeVisible();
 		await expect(canvas.getByText("Re: Conference talk outline")).toBeVisible();
+	},
+};
+
+const threeDrafts = {
+	...world,
+	outbox: ["First", "Second", "Third"].map((subject, index) =>
+		outboxMessage({
+			id: subject,
+			accountId: PERSONAL,
+			to: "team@example.com",
+			subject,
+			body: "",
+			status: "draft",
+			ago: index,
+		}),
+	),
+};
+
+/** The second click of a double press lands on the draft that moved up, and leaves it. */
+export const DeleteDoublePress: Story = {
+	name: "Delete, double press",
+	tags: ["!dev"],
+	parameters: { msw: { handlers: mailHandlers(threeDrafts) } },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const deleteButton = (subject: string) =>
+			within(
+				canvas.getByRole("button", { name: new RegExp(subject) }),
+			).getByTitle("Delete draft");
+		const gone = (subject: string) =>
+			waitFor(() => expect(canvas.queryByText(subject)).toBeNull());
+
+		await canvas.findByText("First");
+		await fireEvent.click(deleteButton("First"), { detail: 1 });
+		await gone("First");
+		await fireEvent.click(deleteButton("Second"), { detail: 2 });
+
+		deleteButton("Third").focus();
+		await userEvent.keyboard("{Enter}");
+		await gone("Third");
+		await expect(canvas.getByText("Second")).toBeVisible();
+
+		await fireEvent.click(deleteButton("Second"), { detail: 1 });
+		await gone("Second");
 	},
 };
 

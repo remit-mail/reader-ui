@@ -114,6 +114,9 @@ const RemitDraftRow = ({
 				size="icon-xs"
 				onClick={(e) => {
 					e.stopPropagation();
+					// By the second click of a double press the next draft has moved up
+					// under the pointer. A key press counts 0.
+					if (e.detail > 1) return;
 					onDelete(row.id);
 				}}
 				disabled={isDeleting}
