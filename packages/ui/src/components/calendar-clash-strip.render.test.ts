@@ -15,13 +15,19 @@ const planning: CalendarClash = {
 	label: "Sprint planning · 14:00 – 15:00 · Work (work@)",
 };
 
-const render = (clashes: CalendarClash[]) =>
+const render = (clashes: CalendarClash[] | undefined) =>
 	renderToString(createElement(CalendarClashStrip, { clashes }));
 
 describe("CalendarClashStrip", () => {
 	it("says the span is clear rather than rendering nothing", () => {
 		const html = render([]);
 		assert.match(html, /Nothing else is booked over it/);
+	});
+
+	it("claims nothing before the calendars were read", () => {
+		const html = render(undefined);
+		assert.match(html, /Reading your calendars/);
+		assert.doesNotMatch(html, /Nothing else is booked/);
 	});
 
 	it("counts the collisions rather than leaving the tally to the eye", () => {

@@ -198,12 +198,12 @@ export function useIntelligenceCalendar(
 							?.name ?? "Calendar",
 					color: colorByCalendarId[defaultCalendarId] ?? "cal-1",
 					clashes:
-						standing.state === "pending"
-							? clashesOver(
+						gate === "loading" || freeBusy.isLoading
+							? undefined
+							: clashesOver(
 									{ start: invitation.dtStart, end: invitation.dtEnd },
-									freeBusy.spans,
-								)
-							: [],
+									standing.state === "pending" ? freeBusy.spans : [],
+								),
 					rsvp: standing.rsvp,
 					busy: working.answering === invitation.suggestionId,
 					failure: inviteFailure,

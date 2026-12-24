@@ -41,8 +41,11 @@ export interface CalendarInviteCardProps {
 	/** The calendar the event would land on. */
 	calendarName: string;
 	color: CalendarColorId;
-	/** Everything already booked over the proposed span. */
-	clashes: CalendarClash[];
+	/**
+	 * Everything already booked over the proposed span. Undefined while the
+	 * calendars are still being read, which the card then says in its place.
+	 */
+	clashes: CalendarClash[] | undefined;
 	rsvp: RsvpState;
 	onAdd: () => void;
 	/** Wired only where a tentative answer can be stored. */
@@ -234,7 +237,7 @@ export function CalendarInviteCard({
 				</div>
 			)}
 
-			{!stale && <CalendarClashStrip clashes={clashes} />}
+			{!stale && <CalendarClashStrip clashes={clashes} steady />}
 
 			{attendees.length > 0 && (
 				<p className="text-xs uppercase tracking-wider text-faint">
@@ -244,12 +247,6 @@ export function CalendarInviteCard({
 
 			{failure !== "" && (
 				<FailureAlert title={failure} reportHref={reportHref} />
-			)}
-
-			{addBlocked !== undefined && (
-				<div className="rounded-md border border-warning/40 tint [--c:var(--fabric-warn)] p-2 text-xs text-foreground">
-					{addBlocked}
-				</div>
 			)}
 
 			{!stale &&
@@ -347,6 +344,12 @@ export function CalendarInviteCard({
 						</p>
 					</div>
 				))}
+
+			{addBlocked !== undefined && clashes !== undefined && (
+				<div className="rounded-md border border-warning/40 tint [--c:var(--fabric-warn)] p-2 text-xs text-foreground">
+					{addBlocked}
+				</div>
+			)}
 		</section>
 	);
 }

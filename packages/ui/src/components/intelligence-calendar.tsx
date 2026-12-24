@@ -46,7 +46,8 @@ export interface CalendarInviteIntel {
 	/** The calendar the event would land on. */
 	calendarName: string;
 	color: CalendarColorId;
-	clashes: CalendarClash[];
+	/** Undefined while the calendars are still being read. */
+	clashes: CalendarClash[] | undefined;
 	rsvp: RsvpState;
 	/** An answer is on its way to the server. */
 	busy?: boolean;

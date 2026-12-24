@@ -15,8 +15,7 @@ export const CALENDAR_READ_WAIT = 10_000;
 interface CalendarRefreshRequest {
 	/**
 	 * The calendar's own screen asks at every look, and again while it is visible.
-	 * Another surface asks at a look unless that was just done, and again only
-	 * when the last request did not bring an answer.
+	 * Another surface asks at a look, unless that was just done.
 	 */
 	staysCurrent: boolean;
 	/** False while there are no events to look at. */
@@ -34,11 +33,6 @@ export function useCalendarRefresh({
 					source === "Subscribed" && subscriptionEnabled,
 			)
 		: [];
-	const isUnread = (requestedAt: number | undefined) =>
-		requestedAt !== undefined &&
-		subscriptions.some(
-			({ subscriptionCheckedAt }) => subscriptionCheckedAt < requestedAt,
-		);
 	const { data: requestedAt, dataUpdatedAt: answeredAt } = useQuery({
 		queryKey: ["refresh-calendars"],
 		queryFn: async () => {
@@ -50,12 +44,14 @@ export function useCalendarRefresh({
 		// Opened in a tab nobody looks at yet, it waits for the first look.
 		enabled: () => subscriptions.length > 0 && focusManager.isFocused(),
 		staleTime: staysCurrent ? 0 : CALENDAR_REFRESH_INTERVAL,
-		refetchInterval: ({ state }) =>
-			(staysCurrent || state.status === "error" || isUnread(state.data)) &&
-			CALENDAR_REFRESH_INTERVAL,
+		refetchInterval: staysCurrent && CALENDAR_REFRESH_INTERVAL,
 		refetchOnWindowFocus: true,
 	});
-	const isReading = isUnread(requestedAt);
+	const isReading =
+		requestedAt !== undefined &&
+		subscriptions.some(
+			({ subscriptionCheckedAt }) => subscriptionCheckedAt < requestedAt,
+		);
 	useQuery({
 		...calendarListOptions(),
 		refetchInterval: () =>

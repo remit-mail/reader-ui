@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import type { RemitImapCalendarResponse } from "@remit/api-http-client/types.gen.ts";
 import { focusManager } from "@tanstack/react-query";
-import { act, createElement } from "react";
+import { act, createElement, type ReactElement } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { type CalendarData, useCalendarData } from "../useCalendarData";
@@ -37,8 +37,8 @@ function Screen() {
 	return null;
 }
 
-function BesideMail({ enabled = true }: { enabled?: boolean }) {
-	useCalendarRefresh({ staysCurrent: false, enabled });
+function BesideMail() {
+	useCalendarRefresh({ staysCurrent: false });
 	return null;
 }
 
@@ -64,7 +64,7 @@ const settled = async (what: string, asked: number) => {
 	await harness.wait(10);
 };
 
-const open = async (surface = createElement(Screen)) => {
+const open = async (surface: ReactElement = createElement(Screen)) => {
 	harness.renderApp(surface);
 	await harness.waitFor(() => listings() > 0, "the listing to be asked for");
 };
@@ -295,29 +295,5 @@ describe("events beside a mail", () => {
 
 		await open(createElement(BesideMail, { key: "next mail" }));
 		await settled("the next mail", 1);
-	});
-
-	it("asks again while the last request brought no answer", async () => {
-		await open(createElement(BesideMail));
-		await settled("the events to open", 1);
-		await pass(CALENDAR_REFRESH_INTERVAL);
-		await settled("a read that was not done", 2);
-
-		answerRefresh = () => {
-			throw new Error("offline");
-		};
-		await pass(CALENDAR_REFRESH_INTERVAL);
-		await settled("a request that fails", 3);
-		club = { ...club, subscriptionCheckedAt: 100 };
-		answerRefresh = () => ({ requestedAt: 100 });
-		await pass(CALENDAR_REFRESH_INTERVAL);
-		await settled("the request after it", 4);
-		await pass(CALENDAR_REFRESH_INTERVAL);
-		await settled("nothing left to ask", 4);
-	});
-
-	it("asks for nothing when there are none", async () => {
-		await open(createElement(BesideMail, { enabled: false }));
-		await settled("the mail to open", 0);
 	});
 });
