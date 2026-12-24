@@ -452,6 +452,35 @@ describe("a Send whose answer is lost", () => {
 		assert.equal(stored.get(saved)?.subject, "Invoice");
 	});
 
+	for (const again of [false, true])
+		it(`makes a new message of what was typed after Send before it was closed${again ? ", and opened again" : ""}`, async () => {
+			await mount(saved);
+			const answer = hold(isSend);
+			press("Send");
+			await harness.waitFor(() => http.calls.some(isSend), "the send");
+			if (again) {
+				leave();
+				show({ isOpen: true, id: saved });
+				await harness.wait(100);
+			}
+			harness.type(subject(), "Invoice, corrected");
+			assert.equal(await closeRequestRef.current?.(), true);
+			leave();
+			answer();
+			await harness.waitFor(
+				() => /"Invoice" went out without them/.test(harness.text()),
+				"what happened to it",
+			);
+
+			await compose();
+			assert.equal(subject().value, "Invoice, corrected");
+			await harness.wait(AUTOSAVE_MS);
+			assert.deepEqual(drafts(), ["Invoice, corrected"]);
+			assert.doesNotMatch(harness.text(), /went out without them/);
+			assert.deepEqual(delivered, ["Invoice"]);
+			assert.equal(stored.get(saved)?.subject, "Invoice");
+		});
+
 	it("reads the mail before the next Send, so it goes out once", async () => {
 		await mount(saved);
 		onCall = (call) => {

@@ -26,19 +26,18 @@ const OPENS_AGAIN: Record<ComposeMode, string> = {
 	forward: "press Forward on the same mail",
 };
 
+const opensAgain = ({ mode, newIsOpen }: LeftMessage): string =>
+	mode === "new" && newIsOpen
+		? "close this message and start a new one"
+		: OPENS_AGAIN[mode];
+
 /**
  * The way back to the text. A first save without an answer can have made a draft,
  * and the same text saved again makes a second one.
  */
-const wayBack = (
-	{ hasId, mode, newIsOpen }: LeftMessage,
-	error: unknown,
-): string => {
-	if (hasId) return "Open it again: your text is still there.";
-	const again =
-		mode === "new" && newIsOpen
-			? "close this message and start a new one"
-			: OPENS_AGAIN[mode];
+const wayBack = (left: LeftMessage, error: unknown): string => {
+	if (left.hasId) return "Open it again: your text is still there.";
+	const again = opensAgain(left);
 	return mayHaveHappened(error)
 		? `Look in Drafts first. If it isn't there, ${again}: your text is still there.`
 		: `To go on with your text, ${again}.`;
@@ -79,3 +78,7 @@ export const leftSendFailedDetail = (
 		return `${subject} may not have been sent. ${plainReason(error)} Open it again and press Send. ${NOT_TWICE}`;
 	return `${subject} wasn't sent. ${plainReason(error)} ${wayBack(left, error)}`;
 };
+
+/** The message was closed while it was being sent, after somebody typed on. */
+export const sentWithoutDetail = (left: LeftMessage): string =>
+	`${quotedSubject(left.subject)} went out without them. To go on with your text, ${opensAgain(left)}.`;

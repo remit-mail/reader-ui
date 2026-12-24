@@ -259,6 +259,31 @@ export const markMayBeSent = (draft: OpenDraft, mayBeSent: boolean): void => {
 	if (!isKnown) checkedHere.delete(key);
 };
 
+/**
+ * Text typed after Send is not in the mail that went out, so from here on it is
+ * a new message. Nothing when nobody typed after it.
+ */
+export const keepAsNewMessage = (
+	draft: OpenDraft,
+	place: NewMessagePlace,
+	sent: DraftData,
+): OpenDraft | undefined => {
+	const key = draft.keptUnder;
+	const raw = key && readKept(key);
+	if (!key || !raw || !isKnownHere(key)) return undefined;
+	const { partitionKey, edits }: Kept = JSON.parse(raw);
+	if (JSON.stringify({ ...sent, ...edits }) === JSON.stringify(sent))
+		return undefined;
+	const next = newOpenDraft(undefined);
+	next.isLeft = true;
+	next.keptUnder = newMessageKey(next, place);
+	writeKept(
+		next.keptUnder,
+		JSON.stringify({ partitionKey, seed: place.seed, edits } satisfies Kept),
+	);
+	return next;
+};
+
 /** The reader threw this draft away, so its kept edits must not come back. */
 export const dropUnsavedEdits = (draft: OpenDraft): void => {
 	if (draft.keptUnder) removeKept(draft.keptUnder);

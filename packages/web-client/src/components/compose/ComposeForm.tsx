@@ -68,6 +68,7 @@ import {
 	hasUnsavedEdits,
 	isDraftGone,
 	isWhatWasSent,
+	keepAsNewMessage,
 	markMayBeSent,
 	type NewMessagePlace,
 	noticesAbout,
@@ -111,6 +112,7 @@ import {
 	reportedDetail,
 	saveFailedDetail,
 	sendFailedDetail,
+	sentWithoutDetail,
 } from "./draft-failure-copy.js";
 import { isForwardText, leftBehind } from "./left-behind.js";
 import { mailSyncOffReason } from "./mail-sync-off-refusal.js";
@@ -1720,6 +1722,15 @@ export const ComposeForm = ({
 						pushError(leftDraftGone("Couldn't send message", payload.subject));
 				};
 				const finish = (messageId: string) => {
+					const next = openDraft.shownIn
+						? undefined
+						: keepAsNewMessage(openDraft, place, payload);
+					if (next)
+						notify(next, "save", {
+							severity: "warning",
+							title: "Your last changes weren't sent",
+							detail: sentWithoutDetail(asLeft(next, payload.subject)),
+						});
 					closeDraft(openDraft);
 					startSendPolling(messageId);
 					if (!isOpen(openDraft)) return;
@@ -1800,6 +1811,7 @@ export const ComposeForm = ({
 		},
 		[
 			draftPayload,
+			place,
 			asLeft,
 			notify,
 			dropNotices,
