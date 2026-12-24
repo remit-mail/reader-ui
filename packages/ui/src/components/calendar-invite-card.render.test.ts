@@ -163,6 +163,24 @@ describe("CalendarInviteCard", () => {
 		assert.doesNotMatch(before("Stop offering"), /disabled=""/);
 	});
 
+	it("keeps saying there is no calendar while an answer is on its way", () => {
+		const html = render({
+			addBlocked: "You have no calendar yet.",
+			busy: true,
+		});
+		assert.match(html, /You have no calendar yet\./);
+		assert.doesNotMatch(html, /Dentist/);
+	});
+
+	it("says once that the calendars are being read, also during an answer", () => {
+		const html = render({
+			addBlocked: "Reading your calendars…",
+			clashes: "reading",
+			busy: true,
+		});
+		assert.equal(html.split("Reading your calendars").length, 2);
+	});
+
 	it("points at no control that is not there for a superseded one", () => {
 		const html = render({
 			invite: { ...kickoffInvite, state: "superseded", sequence: 1 },
