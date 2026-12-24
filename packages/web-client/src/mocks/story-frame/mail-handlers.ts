@@ -100,6 +100,7 @@ const bodyPartsOf = (
 					sizeOctets: 48_000,
 					isMultipart: false,
 					disposition: "attachment",
+					isAttachment: true,
 					dispositionFilename: "scan.pdf",
 					contentUrl: contentPath(row),
 				},
@@ -112,6 +113,7 @@ const bodyPartsOf = (
 					mediaSubtype: body?.startsWith("<") ? "html" : "plain",
 					sizeOctets: (row.snippet ?? "").length,
 					isMultipart: false,
+					isAttachment: false,
 					contentUrl: contentPath(row),
 				},
 			];
@@ -119,6 +121,7 @@ const bodyPartsOf = (
 const describe = (
 	row: RemitImapThreadMessageResponse,
 	body: string | undefined,
+	files: RemitImapDescribeMessageResponse["bodyParts"] = [],
 ): RemitImapDescribeMessageResponse => ({
 	message: {
 		messageId: row.messageId,
@@ -153,7 +156,7 @@ const describe = (
 		senderTrust: row.senderTrust,
 	},
 	flags: row.isRead ? ["\\Seen"] : [],
-	bodyParts: bodyPartsOf(row, body),
+	bodyParts: [...bodyPartsOf(row, body), ...files],
 	references: [],
 });
 
@@ -496,7 +499,7 @@ export const mailHandlers = (
 					{ status: 404 },
 				);
 			return HttpResponse.json<RemitImapDescribeMessageResponse>(
-				describe(row, world.bodies[row.messageId]),
+				describe(row, world.bodies[row.messageId], world.files[row.messageId]),
 			);
 		}),
 		http.patch(
