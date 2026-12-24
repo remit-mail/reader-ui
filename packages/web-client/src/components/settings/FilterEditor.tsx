@@ -15,6 +15,7 @@ import {
 	type FolderTreeNode,
 	type LabelOption,
 	type MatchOperator,
+	type PreviewCount,
 	previewCountSummary,
 	type RuleScope,
 	SeverityAlert,
@@ -38,6 +39,7 @@ import {
 	ruleChangesScopeOrExpiry,
 } from "../../lib/organize/filter-edit-model";
 import {
+	isEvaluablePredicate,
 	normalizeClauseValue,
 	rulePredicate,
 	ruleToDraft,
@@ -186,19 +188,21 @@ export function FilterEditor({
 			onClose();
 			return;
 		}
-		// Without a count there is nothing to offer: the pass over existing mail
-		// can't read "has the words" either.
-		setOfferReapply(
-			rulesChanged && preview.status === "ready" && preview.count > 0,
-		);
+		// The pass over existing mail can't read "has the words", so there is nothing
+		// to offer.
+		setOfferReapply(rulesChanged && isEvaluablePredicate(rulePredicate(rule)));
 		update.updateFilter(body);
 	};
 
 	const reapply = () => organizeJob.start(ruleToDraft(rule));
 
 	const { progress, failure } = organizeJob;
+	// A count that failed, or that is still on its way, says nothing about the mail
+	// that is there.
+	const nothingToMove =
+		preview.status === "ready" && !preview.stale && preview.count === 0;
 	const finished =
-		(update.isSuccess && !offerReapply) ||
+		(update.isSuccess && (!offerReapply || nothingToMove)) ||
 		(organizeJob.isDone &&
 			progress.state !== "Failed" &&
 			progress.failedCount === 0 &&
@@ -242,11 +246,7 @@ export function FilterEditor({
 
 	if (update.isSuccess) {
 		return (
-			<ReapplyOffer
-				preview={previewCountSummary(preview)}
-				onReapply={reapply}
-				onClose={onClose}
-			/>
+			<ReapplyOffer preview={preview} onReapply={reapply} onClose={onClose} />
 		);
 	}
 
@@ -299,7 +299,7 @@ function ReapplyOffer({
 	onReapply,
 	onClose,
 }: {
-	preview: string;
+	preview: PreviewCount;
 	onReapply: () => void;
 	onClose: () => void;
 }) {
@@ -311,8 +311,10 @@ function ReapplyOffer({
 				</EmptyMedia>
 				<EmptyTitle>Rule saved</EmptyTitle>
 				<EmptyDescription>
-					New mail follows the rule automatically. {preview} — move the mail
-					already in your mailbox too?
+					New mail follows the rule automatically.{" "}
+					{preview.status === "error"
+						? "Remit couldn't count the mail already in your mailbox, so none of it has moved. Move it too?"
+						: `${previewCountSummary(preview)} — move the mail already in your mailbox too?`}
 				</EmptyDescription>
 			</EmptyHeader>
 			<EmptyContent className="flex-row justify-center">

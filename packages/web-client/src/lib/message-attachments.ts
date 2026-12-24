@@ -41,6 +41,12 @@ const fallbackFilenameFor = (mediaSubtype: string): string => {
 	return extension.length > 0 ? `attachment.${extension}` : "attachment";
 };
 
+export const attachmentFilename = (part: RemitImapBodyPartResponse): string =>
+	sanitizeAttachmentFilename(
+		part.dispositionFilename ?? "",
+		fallbackFilenameFor(part.mediaSubtype),
+	);
+
 export const selectMessageAttachments = (
 	parts: readonly RemitImapBodyPartResponse[],
 ): MessageAttachment[] =>
@@ -60,10 +66,7 @@ export const selectMessageAttachments = (
 				bodyPartId: part.bodyPartId,
 				partPath: part.partPath,
 				kind,
-				filename: sanitizeAttachmentFilename(
-					part.dispositionFilename ?? "",
-					fallbackFilenameFor(part.mediaSubtype),
-				),
+				filename: attachmentFilename(part),
 				typeLabel: typeLabelFor(kind, part.mediaSubtype),
 				sizeOctets: part.sizeOctets,
 				contentUrl: part.contentUrl,

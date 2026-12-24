@@ -59,7 +59,7 @@ interface ThreadRowInteraction {
 
 interface ThreadListInteractionValue {
 	rowInteraction: (messageId: string) => ThreadRowInteraction;
-	selectedIds: Set<string>;
+	selectedIds: ReadonlySet<string>;
 	selectedCount: number;
 	exitSelection: () => void;
 	/**

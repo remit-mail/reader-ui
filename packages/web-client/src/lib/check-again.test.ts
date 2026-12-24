@@ -64,4 +64,18 @@ describe("checkAgainFailureBanner", () => {
 		);
 		assert.doesNotMatch(banner.reportDetail, /Subject/);
 	});
+
+	test("names three subjects of a whole search, and counts the rest", () => {
+		const failures = Array.from({ length: 1200 }, (_, index) => ({
+			target: target(`m${index}`, "a"),
+			code: "NotSettled" as const,
+			retryable: true,
+		}));
+		const banner = checkAgainFailureBanner(failures, 3412);
+		assert.equal(banner.title, "Couldn't check 1,200 of 3,412 messages again");
+		assert.match(
+			banner.detail,
+			/^Subject m0, Subject m1, Subject m2 and 1,197 more: /,
+		);
+	});
 });

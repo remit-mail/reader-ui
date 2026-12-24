@@ -14,6 +14,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { act, createElement } from "react";
+import { NetworkError } from "../lib/network-error";
 import { canUpdate } from "../lib/pwa-update";
 import { ranOutcome } from "../test-support/bulk-run";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
@@ -361,6 +362,20 @@ describe("counting a whole search", () => {
 		await settle();
 		assert.equal(selectedIds(hook()).length, TOTAL);
 	});
+});
+
+it("says that a count got no answer, and what to do", async () => {
+	const { hook } = mountEscalation({ query: "npm" });
+	globalThis.fetch = async () => {
+		throw new NetworkError(new TypeError("Failed to fetch"));
+	};
+	press(() => hook().escalate());
+	await settle();
+	assert.deepEqual(hook().phase, { kind: "idle" });
+	assert.match(
+		harness?.text() ?? "",
+		/Couldn't count matching messagesRemit got no answer\. Try again\./,
+	);
 });
 
 it("stops reading a search once its list has gone", async () => {

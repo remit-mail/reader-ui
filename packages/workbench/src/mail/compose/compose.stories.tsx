@@ -437,6 +437,57 @@ export const NothingToForward: Story = {
 	},
 };
 
+const lunchWithFiles = composeWorld({
+	bodies: {
+		"msg-lunch": `<p>${LUNCH_BODY}</p><img src="cid:map@acme.example" alt="Map">`,
+	},
+	files: {
+		"msg-lunch": [
+			{
+				bodyPartId: "part-plan",
+				partPath: "2",
+				mediaType: "APPLICATION",
+				mediaSubtype: "PDF",
+				sizeOctets: 48_000,
+				isMultipart: false,
+				disposition: "attachment",
+				dispositionFilename: "plan.pdf",
+				contentUrl: "/plan.pdf",
+			},
+			{
+				bodyPartId: "part-map",
+				partPath: "3",
+				mediaType: "IMAGE",
+				mediaSubtype: "PNG",
+				contentId: "<map@acme.example>",
+				sizeOctets: 24_000,
+				isMultipart: false,
+				disposition: "inline",
+				dispositionFilename: "image001.png",
+				contentUrl: "/map.png",
+			},
+		],
+	},
+});
+
+/** The mail stays open under the forward, with its file in view. */
+export const ForwardLeavesFilesBehind: Story = {
+	args: { url: `${messageUrl("lunch")}/forward` },
+	parameters: { msw: { handlers: mailHandlers(lunchWithFiles) } },
+	play: async () => {
+		const notice = await page().findByTestId("compose-left-behind");
+		await expect(notice).toBeVisible();
+		await expect(notice).toHaveTextContent(
+			"plan.pdf and a picture in the text",
+		);
+	},
+};
+
+export const PhoneForwardLeavesFilesBehind: Story = {
+	...ForwardLeavesFilesBehind,
+	globals: phone,
+};
+
 export const ReplyWithNothingToQuote: Story = {
 	tags: ["!dev"],
 	args: { url: `${messageUrl("scans")}/reply` },
