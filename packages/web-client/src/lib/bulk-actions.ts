@@ -110,10 +110,10 @@ export interface BulkActionTarget {
 	mailboxId: string;
 	accountId: string;
 	/**
-	 * Set once the user has confirmed a permanent delete, by a swipe, for every message
-	 * of a selected search, and for a move: true erases a row that was in Trash, false
-	 * moves any other row. Either way the server leaves the row alone if it is not in
-	 * `mailboxId` any more.
+	 * Set once the user has confirmed a permanent delete, by a swipe, and for every
+	 * message of a selected search: true erases a row that was in Trash, false moves any
+	 * other row. Either way the server leaves the row alone if it is not in `mailboxId`
+	 * any more.
 	 */
 	permanent?: boolean;
 	/** An earlier delete or move of this row failed, but may have moved it after all. */
@@ -158,8 +158,9 @@ export const deleteBody = (
  * cover whatever was ticked, and this is where that becomes one call per
  * account.
  *
- * Where `permanent` is set, it and the folder are properties of the batch too, so
- * a row to erase and a row to move never share one, and a call names one folder.
+ * Once a permanent delete is confirmed, `permanent` and the folder are
+ * properties of the batch too, so a row to erase and a row to move to Trash
+ * never share one. `perFolder` splits by folder without that, for a move.
  *
  * Plain ids are already scoped to one account.
  *
@@ -168,13 +169,14 @@ export const deleteBody = (
 export const chunkTargets = (
 	targets: readonly (string | BulkActionTarget)[],
 	size = BULK_ACTION_CHUNK_SIZE,
+	perFolder = false,
 ): string[][] => {
 	const batches = new Map<string | undefined, string[]>();
 	for (const target of targets) {
 		const batch =
 			typeof target === "string"
 				? undefined
-				: target.permanent === undefined
+				: target.permanent === undefined && !perFolder
 					? target.accountId
 					: `${target.accountId}|${target.permanent}|${target.mailboxId}`;
 		const id = typeof target === "string" ? target : target.id;
@@ -254,8 +256,9 @@ export const runChunkedAction = async (
 	applyBatch: ApplyBatch,
 	onProgress: (progress: BulkActionProgress) => void,
 	signal: AbortSignal,
+	perFolder = false,
 ): Promise<BulkActionOutcome> => {
-	const chunks = chunkTargets(targets);
+	const chunks = chunkTargets(targets, BULK_ACTION_CHUNK_SIZE, perFolder);
 	const total = targets.length;
 	let done = 0;
 	let refused = 0;

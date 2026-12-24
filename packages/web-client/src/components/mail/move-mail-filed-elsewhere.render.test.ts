@@ -7,6 +7,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
+import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { createElement } from "react";
 import { noopTelemetry } from "../../lib/telemetry";
 import { OPEN_THREAD } from "../../lib/thread-list-cache";
@@ -25,7 +26,7 @@ import {
 	makeThreadMessage,
 	makeUserSettings,
 } from "../../test-support/fixtures";
-import { type HttpMock, mockFetch } from "../../test-support/http";
+import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 import {
 	describedMessage,
 	MESSAGE_ID,
@@ -34,6 +35,7 @@ import {
 } from "../../test-support/intelligence-surface";
 
 const REPLY_ID = "msg-reply";
+const INBOX = "mbx-inbox";
 const DESKTOP: DomOptions = { viewportWidth: 1400 };
 const PHONE: DomOptions = {
 	viewportWidth: 420,
@@ -45,15 +47,16 @@ const account = makeAccount({
 	accountId: "acc-1",
 	lastSyncAt: Date.now(),
 	folderAppointments: [
-		{ role: "Inbox", mailboxId: "inbox", source: "Appointed" },
+		{ role: "Inbox", mailboxId: INBOX, source: "Appointed" },
 		{ role: "Archive", mailboxId: "archive", source: "Appointed" },
+		{ role: "Junk", mailboxId: "junk", source: "Appointed" },
 	],
 });
-const folders = ["inbox", "sent", "archive", "invoices", "projects"].map(
+const folders = [INBOX, "sent", "archive", "junk", "invoices", "projects"].map(
 	(mailboxId) =>
 		makeMailbox({
 			mailboxId,
-			fullPath: mailboxId === "inbox" ? "INBOX" : mailboxId,
+			fullPath: mailboxId === INBOX ? "INBOX" : mailboxId,
 		}),
 );
 
@@ -61,8 +64,14 @@ let harness: DomHarness | undefined;
 let http: HttpMock | undefined;
 /** The folder each mail is in on the server. */
 let folderOf: Map<string, string>;
+/** What the server says of a mail beside its folder. */
+let facts: Record<string, Partial<RemitImapThreadMessageResponse>> = {};
+/** Answers a move in the place of the server. */
+let onMove: (() => Promise<Response>) | undefined;
 
 afterEach(() => {
+	facts = {};
+	onMove = undefined;
 	harness?.close();
 	harness = undefined;
 	http?.restore();
@@ -79,21 +88,30 @@ const rowsWhere = (isListed: (mailboxId: string) => boolean) => ({
 				threadId: THREAD_ID,
 				sentDate: 1_767_225_600_000 + index,
 				isRead: true,
+				...facts[messageId],
 			}),
 		),
 });
 
-/** Opens the mail in the inbox, in a conversation with `others` in Sent. */
+/**
+ * Opens the mail in the inbox, in a conversation with `others` in Sent. On a phone
+ * it opens from the unified inbox, on a desktop from its folder.
+ */
 const openMail = async (options: DomOptions, others: string[] = []) => {
 	folderOf = new Map([
-		[MESSAGE_ID, "inbox"],
+		[MESSAGE_ID, INBOX],
 		...others.map((id) => [id, "sent"] as const),
 	]);
 	http = mockFetch(({ path, body }) => {
 		if (path === "/config") return makeConfig([account]);
 		if (path === "/settings") return makeUserSettings();
 		if (path === "/sidebar") return makeSidebar(folders);
+		if (path === "/messages/report-spam") {
+			folderOf.set(MESSAGE_ID, "junk");
+			return { successCount: 1, failureCount: 0 };
+		}
 		if (path === "/messages/move") {
+			if (onMove) return onMove();
 			const { messageIds, destinationMailboxId, expectedMailboxId } = body as {
 				messageIds: string[];
 				destinationMailboxId: string;
@@ -123,7 +141,9 @@ const openMail = async (options: DomOptions, others: string[] = []) => {
 		mounted.queryClient,
 		noopTelemetry,
 		createMemoryHistory({
-			initialEntries: [`/mail/inbox/${THREAD_ID}/${MESSAGE_ID}`],
+			initialEntries: [
+				`/mail/${options === PHONE ? "inbox" : INBOX}/${THREAD_ID}/${MESSAGE_ID}`,
+			],
 		}),
 	);
 	await router.load();
@@ -202,10 +222,108 @@ describe("mail that was put in another folder after it was opened", () => {
 			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "invoices" });
 			assert.match(mounted.text(), /Couldn't move this message/);
 		});
+
+		it(`stays there when it is marked as junk from the keyboard${when}`, async () => {
+			const { mounted } = await openMail(DESKTOP);
+			await fileElsewhere(mounted);
+
+			mounted.dispatch(
+				mounted.window,
+				new mounted.window.KeyboardEvent("keydown", {
+					key: "!",
+					bubbles: true,
+				}),
+			);
+			await settle(mounted);
+
+			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "invoices" });
+			assert.match(mounted.text(), /Couldn't move this message/);
+		});
 	}
 });
 
+describe("mail that was put in another folder after it was opened, moved again", () => {
+	it("stays there when its move is chosen again after one that failed", async () => {
+		const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+		folderOf.set(REPLY_ID, "invoices");
+		await readConversationAgain(mounted);
+
+		const answer = Promise.withResolvers<Response>();
+		onMove = () => answer.promise;
+		await moveTo(mounted, "Move this message", "projects");
+		// The move takes it off the screen until the answer is there.
+		assert.equal(
+			mounted.queryAll('[aria-label="Move this message"]').length,
+			1,
+		);
+		answer.resolve(httpError(409));
+		await settle(mounted);
+		assert.match(mounted.text(), /Couldn't move this message/);
+		onMove = undefined;
+		await moveTo(mounted, "Move this message", "projects");
+
+		assert.equal(folderOf.get(REPLY_ID), "invoices");
+	});
+});
+
+describe("mail the screen says was moved", () => {
+	it("goes back on the first Undo of what Remit moved", async () => {
+		facts[MESSAGE_ID] = {
+			autoMoved: { fromMailboxId: INBOX, destinationMailboxId: "invoices" },
+		};
+		const { mounted } = await openMail(DESKTOP);
+		folderOf.set(MESSAGE_ID, "invoices");
+		await readConversationAgain(mounted);
+		assert.match(mounted.text(), /Moved from .* by Remit/);
+
+		mounted.click(mounted.byText("button", "Undo"));
+		await settle(mounted);
+
+		assert.deepEqual(inFolders(), { [MESSAGE_ID]: INBOX });
+		assert.doesNotMatch(mounted.text(), /Couldn't/);
+	});
+
+	for (const trigger of ["Move again", "Move this message"])
+		it(`moves on the first try once Remit gave its move up: ${trigger}`, async () => {
+			const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+			await moveTo(mounted, "Move this message", "invoices");
+			assert.equal(folderOf.get(REPLY_ID), "invoices");
+			folderOf.set(REPLY_ID, "sent");
+			facts[REPLY_ID] = { syncStatus: "abandoned", abandonedMutation: "move" };
+			await readConversationAgain(mounted);
+
+			await moveTo(mounted, trigger, "projects");
+
+			assert.equal(folderOf.get(REPLY_ID), "projects");
+			assert.doesNotMatch(mounted.text(), /Couldn't/);
+		});
+});
+
 describe("mail that is where it was opened", () => {
+	it("moves out of Spam after it was reported", async () => {
+		facts[MESSAGE_ID] = {
+			labels: [{ labelId: "label-1", name: "Spam", color: "Default" }],
+			spamVerdict: {
+				state: "Checked",
+				score: 6,
+				action: "Warn",
+				kind: "Spam",
+				reasons: [],
+				modelOutcome: "Answered",
+				decidedBy: "Inline",
+			},
+		};
+		const { mounted } = await openMail(DESKTOP);
+		mounted.click(mounted.byText("button", "Report spam"));
+		await settle(mounted);
+		assert.deepEqual(inFolders(), { [MESSAGE_ID]: "junk" });
+
+		await moveTo(mounted, "Move this message", "projects");
+
+		assert.deepEqual(inFolders(), { [MESSAGE_ID]: "projects" });
+		assert.doesNotMatch(mounted.text(), /Couldn't/);
+	});
+
 	it("is archived on a phone without a word", async () => {
 		const { mounted } = await openMail(PHONE);
 
@@ -243,7 +361,7 @@ describe("mail that is where it was opened", () => {
 
 		assert.deepEqual(inFolders(), {
 			[REPLY_ID]: "projects",
-			[MESSAGE_ID]: "inbox",
+			[MESSAGE_ID]: INBOX,
 		});
 		assert.doesNotMatch(mounted.text(), /Couldn't/);
 	});

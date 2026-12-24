@@ -23,7 +23,6 @@ import { mayHaveHappened } from "../lib/error-classifier";
 import { labelForMailboxId } from "../lib/folder-roles";
 import { formatNumber } from "../lib/format";
 import { sendMove } from "../lib/move-call";
-import { openedFolderOf } from "../lib/opened-folders";
 import { invalidateSidebar, sidebarOptions } from "../lib/sidebar";
 import {
 	cancelThreadListQueries,
@@ -39,7 +38,11 @@ import {
 } from "../lib/thread-list-cache";
 import { useFolderLabelTranslator } from "./useFolderLabelTranslator";
 
-/** A message and the folder it is in. */
+/**
+ * A message and the folder to move it out of. The server leaves it alone when it is
+ * in another one. Where the screen doesn't say that a message went elsewhere, this
+ * is the folder it was opened in (`asOpened`).
+ */
 export type MessagePlacement = Pick<BulkActionTarget, "id" | "mailboxId">;
 
 /** Messages of one folder. */
@@ -228,7 +231,9 @@ export const useMoveMessages = ({
 					onRetry: () => void send(left),
 				});
 			};
-			const send = async (placed: MessagePlacement[]): Promise<void> => {
+			const send = async (
+				placed: readonly MessagePlacement[],
+			): Promise<void> => {
 				let refused = 0;
 				// A call names one folder, and a run stops at its first failed call, so
 				// each folder has its own run. The folder on screen goes first: its row
@@ -266,12 +271,7 @@ export const useMoveMessages = ({
 				void invalidateSidebar(queryClient);
 			};
 
-			await send(
-				messages.map(({ id, mailboxId }) => ({
-					id,
-					mailboxId: openedFolderOf(id) ?? mailboxId,
-				})),
-			);
+			await send(messages);
 		},
 		[mutateAsync, pushError, queryClient, translator, mailboxId],
 	);

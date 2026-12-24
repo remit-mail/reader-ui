@@ -111,6 +111,21 @@ describe("chunkTargets", () => {
 		);
 	});
 
+	test("names one folder per chunk where the caller asks for that", () => {
+		const row = { accountId: "acct-a" };
+		assert.deepEqual(
+			chunkTargets(
+				[
+					{ ...row, id: "a1", mailboxId: "inbox" },
+					{ ...row, id: "a2", mailboxId: "archive" },
+				],
+				100,
+				true,
+			),
+			[["a1"], ["a2"]],
+		);
+	});
+
 	test("chunks each account by size on its own", () => {
 		assert.deepEqual(
 			chunkTargets(
