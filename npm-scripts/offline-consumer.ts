@@ -325,6 +325,21 @@ const remoteImageReady = async (page: Page) =>
 			image.naturalWidth === 1
 		);
 	});
+/**
+ * Waits until the app has had no query under way for 500 ms. One that reaches
+ * the server after the session lapsed renews it before the test has typed.
+ */
+const queriesQuiet = (page: Page) =>
+	page.waitForFunction(() => {
+		const scope = window as Window & { quietSince?: number };
+		if (window.pwaTest.queryClient?.isFetching() !== 0)
+			scope.quietSince = undefined;
+		else scope.quietSince ??= performance.now();
+		return (
+			scope.quietSince !== undefined &&
+			performance.now() - scope.quietSince > 500
+		);
+	});
 const recordOfflineReports = (page: Page) =>
 	page.evaluate(() => {
 		const reports: string[] = [];
@@ -846,6 +861,7 @@ export async function testOfflineReading(
 					: (editor?.textContent ?? "");
 			}, body);
 		await page.evaluate(() => window.pwaTest.checkSession());
+		await queriesQuiet(page);
 		controls.setLapsed(true);
 		await page.locator(body).first().click();
 		await page.keyboard.type(" Typed while the session lapsed.");
@@ -886,6 +902,7 @@ export async function testOfflineReading(
 		);
 		assert.equal(await page.evaluate(() => !!window.pwaTest.offline()), false);
 		await page.evaluate(() => window.pwaTest.checkSession());
+		await queriesQuiet(page);
 		controls.setLapsed(true);
 		await page.locator(body).first().click();
 		await page.keyboard.type(" Typed in a No browser.");
