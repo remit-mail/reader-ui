@@ -111,6 +111,7 @@ function Composer() {
 		: null;
 }
 const mount = () => {
+	window.history.replaceState(null, "", "/mail/inbox/compose/draft-a");
 	http = mockFetch((call) => {
 		if (call.path === "/api/session")
 			return new Response(JSON.stringify({ partitionKey: "P" }), {

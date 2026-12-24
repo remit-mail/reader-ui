@@ -884,7 +884,10 @@ describe("another account in From", () => {
 			"what happened to it",
 		);
 		assert.deepEqual(refused(), []);
-		assert.match(harness.text(), /discard this draft and press Forward/);
+		assert.match(
+			harness.text(),
+			/close this message and press Forward on the same mail\. Its files come along/,
+		);
 		assert.match(harness.text(), /Save failed/);
 		assert.equal(sent.length, 0);
 	});

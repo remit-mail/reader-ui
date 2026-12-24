@@ -106,6 +106,28 @@ export const sentWithoutOtherDetail = (left: LeftMessage): string =>
 export const goneWithoutOtherDetail = (left: LeftMessage): string =>
 	`${quotedSubject(left.subject)} was moved, sent or deleted somewhere else. To go on with the other text, ${opensAgain(left)}.`;
 
-/** The same, while a text of that draft is still on the screen. */
-export const otherComesBackDetail = (left: LeftMessage): string =>
-	`The other text comes back when you ${opensAgain(left)}.`;
+/** The same for the text that was on the screen when somebody left it. */
+export const goneWithoutTextDetail = (left: LeftMessage): string =>
+	`${quotedSubject(left.subject)} was moved, sent or deleted somewhere else. To go on with your text, ${opensAgain(left)}.`;
+
+/** It was left before anybody knew. The mail can have gone out: a Send can have lost its answer. */
+export const leftDraftGoneDetail = (left: LeftMessage): string =>
+	`${quotedSubject(left.subject)} was already sent, deleted or moved to another account. Look in Sent and Drafts before you write it again. To go on with your text, ${opensAgain(left)}.`;
+
+const DRAFT_GONE =
+	"This draft is no longer here. It was moved to another account, sent or deleted somewhere else. What you typed is still below, but it is not saved. Look in Drafts and Sent first.";
+
+/** Said while the text is on the screen. It is a new message once somebody leaves it. */
+export const draftGoneMessage = (
+	mode: ComposeMode,
+	isForwarding: boolean,
+): string =>
+	`${DRAFT_GONE} To go on with this text, close this message and ${OPENS_AGAIN[mode]}.${isForwarding ? " Its files come along." : ""}`;
+
+/** The mail went out while somebody typed on, so only this screen has the rest. */
+export const sentWithoutLastChangesMessage = (mode: ComposeMode): string =>
+	`This message was sent without your last changes. They are still below, but they are not saved. To send them too, close this message and ${OPENS_AGAIN[mode]}.`;
+
+/** After either of these, when another text of that draft waits as well. */
+export const OTHER_COMES_BACK =
+	"The other text comes back when you do that again.";

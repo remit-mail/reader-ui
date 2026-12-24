@@ -1,4 +1,5 @@
 import type { RemitImapOutboxMessageResponse } from "@remit/api-http-client/types.gen.ts";
+import type { DraftData } from "../hooks/useSaveDraft";
 import type { OtherText } from "./draft-text";
 import { readTakenOut } from "./taken-out";
 
@@ -39,6 +40,8 @@ export interface OpenDraft {
 	typedSince: string | undefined;
 	/** The same with the quote, as it is kept for when that Send fails. */
 	typedWhole: string | undefined;
+	/** What was on the screen when it was left, as a new message has it. */
+	leftWith: DraftData | undefined;
 	/** A Send went out and remit didn't say no, so it may have the mail. */
 	mayBeSent: boolean;
 	isBeingSent: boolean;
@@ -84,6 +87,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		sent: undefined,
 		typedSince: undefined,
 		typedWhole: undefined,
+		leftWith: undefined,
 		mayBeSent: false,
 		isBeingSent: false,
 		takenOut: new Set(readTakenOut(id)),
