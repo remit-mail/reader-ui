@@ -1302,7 +1302,13 @@ export const ComposeForm = ({
 		ensureDraft: ensureDraftForAttachment,
 		openDraft,
 	});
-	const filesAreIn = hasAllFiles(filesToBring);
+	/** The files that a halfway forward has already can't be told apart after a move. */
+	const awaitsOriginal =
+		isForwarding &&
+		!documentHoldsQuote &&
+		!original &&
+		attachmentItems.length > 0;
+	const filesAreIn = !awaitsOriginal && hasAllFiles(filesToBring);
 	/** Until it is complete, a forward stays on its account: a move gives it another id. */
 	const savesUnder =
 		filesAreIn || !openDraft.accountId

@@ -34,6 +34,8 @@ export interface OpenDraft {
 	/** A Send went out and remit didn't say no, so it may have the mail. */
 	mayBeSent: boolean;
 	isBeingSent: boolean;
+	/** The parts of the original that the person took out of a forward. They stay out. */
+	takenOut: Set<string>;
 	/** How many composers have it on screen. */
 	shownIn: number;
 	/** Its composer was closed, or has another draft open now. */
@@ -58,6 +60,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		sent: undefined,
 		mayBeSent: false,
 		isBeingSent: false,
+		takenOut: new Set(),
 		shownIn: 0,
 		isLeft: false,
 		isClosed: false,

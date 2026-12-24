@@ -86,6 +86,8 @@ let made: number;
 let onCall: (call: HttpCall) => unknown;
 let show: (what: Partial<Shown>) => void;
 
+const isNew = ({ method, path }: HttpCall) =>
+	method === "POST" && path.endsWith("/outbox");
 const isCopy = ({ path }: HttpCall) => path.endsWith("/from-message");
 const asked = () =>
 	http.calls.filter(isCopy).map(({ body }) => String(body?.partPath));
@@ -140,7 +142,7 @@ const answer = (call: HttpCall): unknown => {
 	if (call.path === "/content/msg-1/1")
 		return new Response(content, { headers: { "content-type": "text/html" } });
 	if (call.path.endsWith("/messages/msg-1")) return describeOriginal();
-	if (call.method === "POST" && call.path.endsWith("/outbox")) {
+	if (isNew(call)) {
 		made += 1;
 		const id = `draft-${made}`;
 		drafts.set(id, {
@@ -415,30 +417,6 @@ describe("a file that can't come along", () => {
 		assertSent("plan.pdf", "map.png");
 	});
 
-	it("is every file on a server that doesn't know the call yet", async () => {
-		await mount(PLAN, FILM);
-		onCall = (call) =>
-			isCopy(call)
-				? Response.json(
-						{ code: "not_found", message: "Not found" },
-						{ status: 404 },
-					)
-				: undefined;
-		addressed();
-		press("Send");
-		await until(() => refused().length === 3, "the refusals");
-		await harness.wait(100);
-		assert.match(refused()[0] ?? "", /^2 files can't come along/);
-		assert.match(refused()[1] ?? "", /^This server can't add it yet/);
-		assert.equal(sent.length, 0);
-		assert.equal(drafts.get("draft-1")?.missingOriginalId, "msg-1");
-
-		press("Go on without them");
-		press("Send");
-		await goesOut();
-		assertSent();
-	});
-
 	it("is said about a picture that is written into the text", async () => {
 		content = `<p>${ORIGINAL}</p><img src="data:image/png;base64,iVBORw0KGgo=">`;
 		await mount(PLAN);
@@ -487,6 +465,63 @@ describe("a file that the person takes out", () => {
 		press("Send");
 		await goesOut();
 		assertSent("film.mp4");
+	});
+});
+
+describe("a forward that is closed while its first file is added, and opened again", () => {
+	const closedAndOpened = async () => {
+		await mount(PLAN, FILM);
+		const arrive = waitsFor(isCopy);
+		addressed();
+		await until(() => asked().length === 1, "the first file");
+		return () => {
+			show({ isOpen: false });
+			show({ isOpen: true, mode: "new", id: "draft-1" });
+			return arrive;
+		};
+	};
+	const listed = () => until(() => rows().length === 2, "the files");
+	/** What the closed composer still does has an answer by then. */
+	const allAnswered = () => harness.wait(100);
+
+	it("leaves out the file that is taken out while it waits", async () => {
+		const openAgain = await closedAndOpened();
+		const arrive = openAgain();
+		await listed();
+		takeOut("film.mp4");
+		arrive();
+		await allAnswered();
+		press("Send");
+		await goesOut();
+		assertSent("plan.pdf");
+		assert.ok(!asked().includes("3"));
+	});
+
+	it("leaves out the file that was on its way", async () => {
+		const openAgain = await closedAndOpened();
+		const arrive = openAgain();
+		// The new composer has its answer before the closed one.
+		onCall = () => undefined;
+		await until(() => rows()[1]?.[1] === "attached", "the files");
+		takeOut("plan.pdf");
+		await allAnswered();
+		arrive();
+		await allAnswered();
+		press("Send");
+		await goesOut();
+		assertSent("film.mp4");
+	});
+
+	it("leaves out a file that is taken out while its Send runs", async () => {
+		const openAgain = await closedAndOpened();
+		press("Send");
+		const arrive = openAgain();
+		await listed();
+		takeOut("film.mp4");
+		arrive();
+		await goesOut();
+		await allAnswered();
+		assertSent("plan.pdf");
 	});
 });
 
@@ -553,17 +588,22 @@ describe("a connection that is lost halfway", () => {
 		assert.equal(sent.length, 0);
 	});
 
-	it("sends the whole message after the composer was closed", async () => {
-		await mount(PLAN, FILM);
-		const arrive = waitsFor(isCopy);
-		addressed();
-		press("Send");
-		await until(() => asked().length === 1, "the first file");
-		show({ isOpen: false });
-		arrive();
-		await goesOut();
-		assertSent("plan.pdf", "film.mp4");
-	});
+	for (const [moment, isHeld] of [
+		["before its first save is answered", isNew],
+		["while its first file is added", isCopy],
+	] as const) {
+		it(`sends the whole message when the composer was closed ${moment}`, async () => {
+			await mount(PLAN, FILM);
+			const arrive = waitsFor(isHeld);
+			addressed();
+			press("Send");
+			await until(() => http.calls.some(isHeld), "the call");
+			show({ isOpen: false });
+			arrive();
+			await goesOut();
+			assertSent("plan.pdf", "film.mp4");
+		});
+	}
 });
 
 describe("another account in From", () => {
@@ -583,5 +623,31 @@ describe("another account in From", () => {
 		assertSent("plan.pdf", "film.mp4");
 		assert.equal(sent[0].accountId, "acc-2");
 		assert.deepEqual(asked(), ["2", "3"]);
+	});
+
+	it("waits for an original that isn't there yet, and no file comes twice", async () => {
+		await mount(PLAN, FILM);
+		onCall = (call) => (isPart(call, FILM) ? lost() : undefined);
+		addressed();
+		await until(() => rows()[1][1] === "failed", "the lost connection");
+		show({ isOpen: false });
+		const load = waitsFor(({ path }) => path.endsWith("/messages/msg-1"));
+		show({ isOpen: true, mode: "new", id: "draft-1" });
+		await until(() => rows().length === 1, "the file it has");
+		const from = harness.query("#from-account-selector");
+		assert.ok(from);
+		harness.select(from, "club@example.com");
+		await harness.wait(AUTOSAVE_MS);
+		load();
+		await until(
+			() =>
+				rows().length === 2 &&
+				rows().every(([, state]) => state === "attached"),
+			"the files",
+		);
+		press("Send");
+		await goesOut();
+		assertSent("plan.pdf", "film.mp4");
+		assert.equal(sent[0].accountId, "acc-2");
 	});
 });

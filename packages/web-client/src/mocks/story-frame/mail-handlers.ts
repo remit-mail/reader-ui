@@ -71,8 +71,8 @@ export interface MailHandlerOptions {
 	draftSave?: "saves" | "refused";
 	draftDiscard?: "discards" | "refused";
 	send?: "sends" | "holds" | "unanswered";
-	/** Adding a file of the original to a forward. An older server doesn't know the call. */
-	forwardFile?: "adds" | "holds" | "unanswered" | "unknown";
+	/** Adding a file of the original to a forward. */
+	forwardFile?: "adds" | "holds" | "unanswered";
 	search?: "answers" | "holds";
 	config?: "answers" | "holds";
 	/** The calendar reads: answered, lost on the network, or never answered. */
@@ -723,7 +723,7 @@ export const mailHandlers = (
 					bodyPartsOf(row, undefined)
 						.concat(world.files[messageId] ?? [])
 						.find((candidate) => candidate.partPath === partPath);
-				if (options.forwardFile === "unknown" || !draft || !part)
+				if (!draft || !part)
 					return HttpResponse.json(
 						{ code: "not_found", message: "Not found" },
 						{ status: 404 },

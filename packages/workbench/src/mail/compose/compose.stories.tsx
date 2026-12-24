@@ -646,28 +646,6 @@ export const ForwardWithoutTheRefusedFile: Story = {
 	},
 };
 
-/** An older server can't add the files, and says so before Send. */
-export const PhoneForwardOnAnOlderServer: Story = {
-	...forwardLunch([plan, map], { forwardFile: "unknown" }),
-	globals: phone,
-	play: async () => {
-		await addRecipient();
-		const notice = await page().findByTestId(
-			"compose-refused-files",
-			undefined,
-			{
-				timeout: 5000,
-			},
-		);
-		await waitFor(() =>
-			expect(notice).toHaveTextContent("2 files can't come along"),
-		);
-		await expect(
-			page().getByRole("button", { name: "Go on without them" }),
-		).toBeVisible();
-	},
-};
-
 /** The connection is gone: the file can be tried again, and Send tries it too. */
 export const PhoneForwardStopsHalfway: Story = {
 	tags: ["!dev"],

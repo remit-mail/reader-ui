@@ -4,7 +4,7 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import type { ComposeAttachmentItem, ComposeAttachmentState } from "@remit/ui";
 import { formatErrorDetail } from "../components/ui/error-banners";
-import { ApiError, codedApiErrorBody, messageIn } from "./api";
+import { ApiError, codedApiErrorBody } from "./api";
 import { copiedAttachmentId } from "./copied-attachment-id";
 import { getErrorStatus, plainReason } from "./error-classifier";
 import { type OpenDraft, settledDraftId } from "./open-draft";
@@ -92,22 +92,25 @@ interface Entry extends ComposeAttachmentItem {
 }
 
 /**
- * The files of one draft. A request about them goes to that draft, and one that
- * is opened again has the same files, so what is still under way counts them.
+ * The files of one draft, as this composer has them. A request about them goes to
+ * that draft. Another composer that opens it reads its files from the server.
  */
 interface DraftFiles {
 	draft: OpenDraft;
 	entries: Entry[];
 	/** Off the screen, and on the draft until the server has dropped them. */
 	removing: Map<string, Entry>;
-	/** The parts of the original that the person took out. They stay out. */
-	takenOut: Set<string>;
-	/** The copy that has no answer yet, and the run it belongs to. */
-	copying: { key: string; answered: Promise<void> } | undefined;
+	/** The run that adds the files of the original. */
 	copies: Promise<void> | undefined;
 	/** Done once the server has answered to the last removal. */
 	dropped: Promise<unknown>;
 }
+
+/** Per draft, the copies that were asked for, also by a composer that was closed since. */
+const copiesAnswered = new Map<string, Promise<unknown>>();
+
+const isTakenOut = ({ draft }: DraftFiles, { origin }: Entry): boolean =>
+	origin !== null && draft.takenOut.has(origin.partPath);
 
 interface AttachmentRejection {
 	code: "attachment_rejected";
@@ -172,11 +175,6 @@ const refusalOf = (
 	);
 };
 
-/** An older server doesn't know the call, and names nothing that is missing. */
-const isUnknownCall = (error: ApiError): boolean =>
-	error.status === 404 &&
-	/^not found$/i.test(messageIn(error.body) ?? "not found");
-
 /**
  * Why a file of the original isn't on the draft. Unless the file itself is
  * refused, there is nothing wrong with it and it is asked for again.
@@ -198,10 +196,6 @@ const copyRefusal = (
 				body.reason === "TooManyAttachments";
 			return refused(body.message, mayFit);
 		}
-		if (isUnknownCall(error))
-			return refused(
-				"This server can't add it yet. Save it from the original message and attach it here.",
-			);
 		if (status === 404 || status === 422)
 			return refused(`Remit can't read "${filename}" in the original message.`);
 	}
@@ -268,8 +262,6 @@ export class ComposeAttachmentController {
 			draft,
 			entries: [],
 			removing: new Map(),
-			takenOut: new Set(),
-			copying: undefined,
 			copies: undefined,
 			dropped: Promise.resolve(),
 		};
@@ -381,7 +373,7 @@ export class ComposeAttachmentController {
 	hasAll = (files: readonly OriginalFile[]): boolean =>
 		files.every(
 			({ partPath }) =>
-				this.open.takenOut.has(partPath) ||
+				this.open.draft.takenOut.has(partPath) ||
 				this.entries.some(
 					({ origin, state }) =>
 						origin?.partPath === partPath && state.status === "attached",
@@ -408,8 +400,10 @@ export class ComposeAttachmentController {
 		messageId: string | undefined,
 		files: readonly OriginalFile[],
 	): void => {
-		const { draft, takenOut } = this.open;
-		const wanted = files.filter(({ partPath }) => !takenOut.has(partPath));
+		const { draft } = this.open;
+		const wanted = files.filter(
+			({ partPath }) => !draft.takenOut.has(partPath),
+		);
 		const listed = this.entries.filter(
 			({ origin, state }) =>
 				state.status !== "waiting" ||
@@ -449,8 +443,9 @@ export class ComposeAttachmentController {
 	};
 
 	/**
-	 * One at a time, so the server holds one file. It goes on after the composer was
-	 * closed: a Send can be waiting for it, and the copies are there next time.
+	 * One at a time, so the server holds one file. Once the composer is closed it goes
+	 * on only for a Send: whoever opens the draft again adds what is still to come,
+	 * and can take a file out that this run would add.
 	 */
 	private addWaiting = (owner: DraftFiles): Promise<void> => {
 		owner.copies ??= this.copyInTurn(owner).finally(() => {
@@ -464,19 +459,19 @@ export class ComposeAttachmentController {
 		for (;;) {
 			const outboxMessageId = await settledDraftId(draft);
 			if (!outboxMessageId || draft.isClosed || draft.isGone) return;
+			if (draft.shownIn === 0 && !draft.isBeingSent) return;
 			const next = owner.entries.find(
-				({ state }) => state.status === "waiting",
+				(entry) =>
+					entry.state.status === "waiting" && !isTakenOut(owner, entry),
 			);
 			if (!next?.origin) return;
 			const copy = this.copy(owner, next.key, next.origin, outboxMessageId);
-			owner.copying = {
-				key: next.key,
-				answered: copy.then(() => undefined),
-			};
-			const isAnswered = await copy;
-			owner.copying = undefined;
+			copiesAnswered.set(
+				outboxMessageId,
+				Promise.all([copiesAnswered.get(outboxMessageId), copy]),
+			);
 			// The next one would get no answer either.
-			if (!isAnswered) return;
+			if (!(await copy)) return;
 		}
 	};
 
@@ -543,8 +538,10 @@ export class ComposeAttachmentController {
 		await this.askAgain(owner, ({ origin }) => origin?.asksAgain === true);
 		while (owner.removing.size > 0) await owner.dropped;
 		const missing = owner.entries.find(
-			({ origin, state }) =>
-				state.status === "failed" || (origin && state.status !== "attached"),
+			(entry) =>
+				!isTakenOut(owner, entry) &&
+				(entry.state.status === "failed" ||
+					(entry.origin && entry.state.status !== "attached")),
 		);
 		if (!missing) return undefined;
 		return {
@@ -864,21 +861,25 @@ export class ComposeAttachmentController {
 	private takeOff = async (owner: DraftFiles, key: string): Promise<void> => {
 		const entry = this.entries.find((candidate) => candidate.key === key);
 		if (!entry) return;
-		if (entry.origin) owner.takenOut.add(entry.origin.partPath);
+		if (entry.origin) owner.draft.takenOut.add(entry.origin.partPath);
 		const uploading = this.inFlight.get(key);
 		this.set(this.entries.filter((candidate) => candidate.key !== key));
 		if (uploading) {
 			this.inFlight.delete(key);
 			uploading.abort();
 		}
-		if (entry.serverId === null && !uploading) return;
+		// A composer that was closed can have asked for a file that waits here.
+		const mayBeCopied =
+			entry.origin !== null &&
+			(entry.serverId !== null || entry.state.status === "waiting");
+		if (entry.serverId === null && !uploading && !mayBeCopied) return;
 
 		// Until the server has dropped it the file is still on the draft, and a
 		// Send pressed in that window would carry it.
 		owner.removing.set(key, entry);
 		this.set(this.entries);
 		// A copy that lands after the list went out would be back on the draft.
-		if (owner.copying?.key === key) await owner.copying.answered;
+		if (mayBeCopied) await copiesAnswered.get(owner.draft.id ?? "");
 		const failure = await this.syncKept(owner);
 		owner.removing.delete(key);
 		this.set(this.entries);

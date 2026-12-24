@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { RemitImapOutboxAttachmentResponse } from "@remit/api-http-client/types.gen.ts";
 import { wrapHttpFailure } from "./api";
 import {
 	type AttachmentTransport,
 	ComposeAttachmentController,
 	type MintedAttachment,
 } from "./compose-attachment-controller";
-import { copiedAttachmentId } from "./copied-attachment-id";
 import { newOpenDraft } from "./open-draft";
 
 const DRAFT = "draft-1";
@@ -28,20 +26,6 @@ const deferred = <T>(): Deferred<T> => {
 	return { promise, resolve, reject };
 };
 
-const stored = (
-	outboxAttachmentId: string,
-	filename: string,
-): RemitImapOutboxAttachmentResponse => ({
-	outboxAttachmentId,
-	outboxMessageId: DRAFT,
-	filename,
-	contentType: "application/octet-stream",
-	sizeBytes: 5,
-	state: "Stored",
-	contentId: `${outboxAttachmentId}@test`,
-	contentUrl: `https://content.test/${outboxAttachmentId}`,
-});
-
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 /**
@@ -58,22 +42,8 @@ const createServer = () => {
 	let keepFailure: Error | null = null;
 	let keepGate: Promise<void> | null = null;
 
-	const copies: { partPath: string; answer: Deferred<string> }[] = [];
-
 	const transport: AttachmentTransport = {
-		copy: (draft, messageId, partPath) => {
-			const answer = deferred<string>();
-			copies.push({ partPath, answer });
-			return answer.promise.then((filename) => {
-				const outboxAttachmentId = copiedAttachmentId(
-					draft,
-					messageId,
-					partPath,
-				);
-				onDraft.add(outboxAttachmentId);
-				return stored(outboxAttachmentId, filename);
-			});
-		},
+		copy: () => assert.fail("nothing is copied here"),
 		mint: (_draft, file) => {
 			const answer = deferred<MintedAttachment>();
 			mints.set(file.name, answer);
@@ -135,7 +105,6 @@ const createServer = () => {
 		transport,
 		answerMint,
 		refuseMint,
-		copies,
 		onDraft,
 		put,
 		completed,
