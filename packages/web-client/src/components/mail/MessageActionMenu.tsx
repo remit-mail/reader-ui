@@ -25,6 +25,7 @@ import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { setReadOnItems } from "../../hooks/useMarkAsRead";
 import { useMoveMessages } from "../../hooks/useMoveMessages";
 import { useToggleTrusted } from "../../hooks/useToggleTrusted";
+import { asOpened } from "../../lib/opened-folders";
 import { invalidateSidebar } from "../../lib/sidebar";
 import type { InfiniteThreadData } from "../../lib/thread-cache";
 import {
@@ -211,7 +212,7 @@ export const MessageActionMenu = ({
 
 	const handleMove = useCallback(
 		(destinationMailboxId: string) => {
-			moveMessages([{ id: messageId, mailboxId }], destinationMailboxId);
+			moveMessages([asOpened({ messageId, mailboxId })], destinationMailboxId);
 		},
 		[moveMessages, messageId, mailboxId],
 	);

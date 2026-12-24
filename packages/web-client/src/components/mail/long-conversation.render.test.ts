@@ -405,9 +405,9 @@ describe("a conversation the server gives in one answer", () => {
 		await settle(mounted);
 		assert.deepEqual(senders(mounted), fromNewest(3, 1));
 		assert.match(mounted.text(), /3 messages/);
+		assert.equal(http?.to(`/threads/${THREAD_ID}/messages`).length, 1);
 
 		await moveConversation(mounted, "projects");
 		assert.equal(inFolder("projects"), 3);
-		assert.equal(http?.to(`/threads/${THREAD_ID}/messages`).length, 2);
 	});
 });

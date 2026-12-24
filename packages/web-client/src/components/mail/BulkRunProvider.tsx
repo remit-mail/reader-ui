@@ -271,22 +271,15 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				setRun((held) => held && { ...held, progress });
 			};
 
-			// A move call names one folder, so its rows go out per folder.
-			const sent =
-				action.kind === "move"
-					? targets.map((target) =>
-							typeof target === "string"
-								? target
-								: { ...target, permanent: false },
-						)
-					: targets;
 			// Its chunks are not mutations, so the run holds the app update itself.
 			const outcome = await holdUpdates(() =>
 				runChunkedAction(
-					sent,
+					targets,
 					applyBulkAction(queryClient, action, targets),
 					onProgress,
 					controller.signal,
+					// A move call names one folder.
+					action.kind === "move",
 				),
 			);
 

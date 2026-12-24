@@ -93,6 +93,7 @@ import { junkDestination } from "../../lib/junk-destination";
 import { listNarrowing } from "../../lib/list-narrowing";
 import { useMailContext } from "../../lib/mail-context";
 import { useMailFreshness } from "../../lib/mail-freshness";
+import { asOpened } from "../../lib/opened-folders";
 import { isRescueCandidate } from "../../lib/rescue-candidates";
 import { recordRescueSentToJunk } from "../../lib/rescue-telemetry";
 import { shouldRequestResultCount } from "../../lib/result-count";
@@ -657,13 +658,7 @@ function MailboxPaneProvider({
 					senderTrust: focusedThread.senderTrust ?? "unknown",
 					wasRescuable: isRescueCandidate(focusedThread),
 				});
-				triageMove(
-					messages.map((message) => ({
-						id: message.messageId,
-						mailboxId: message.mailboxId,
-					})),
-					junkDestinationId,
-				);
+				triageMove(messages.map(asOpened), junkDestinationId);
 			},
 		);
 	}, [

@@ -11,6 +11,7 @@
  */
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useCallback } from "react";
+import { asOpened } from "../lib/opened-folders";
 import { useDeleteMessages } from "./useDeleteMessages";
 import { useMailboxAccount } from "./useMailboxAccount";
 import { useMoveMessages } from "./useMoveMessages";
@@ -127,13 +128,7 @@ export const useThreadActions = ({
 				thread,
 				"Couldn't move this conversation",
 				(messages) =>
-					moveMessages(
-						messages.map((message) => ({
-							id: message.messageId,
-							mailboxId: message.mailboxId,
-						})),
-						destinationMailboxId,
-					),
+					moveMessages(messages.map(asOpened), destinationMailboxId),
 			);
 		},
 		[thread, onConversation, moveMessages],
