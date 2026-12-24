@@ -369,6 +369,17 @@ const FROM_THE_PHONE =
 	"Thanks, that works for me. Could we start at ten, though? The room is free until noon.";
 
 /** Each story has its own, because the page keeps the text of the last one. */
+const offsite = (id: string) =>
+	outboxMessage({
+		id,
+		accountId: WORK,
+		to: "ada@acme.example",
+		subject: "Re: Offsite",
+		body: PLAIN_DRAFT,
+		status: "draft",
+		ago: 0,
+	});
+
 const changedElsewhere = (id: string) => ({
 	args: { url: `/mail/${INBOX}/compose/out-${id}` },
 	parameters: {
@@ -376,17 +387,7 @@ const changedElsewhere = (id: string) => ({
 			handlers: mailHandlers(
 				{
 					...world,
-					outbox: [
-						outboxMessage({
-							id,
-							accountId: WORK,
-							to: "ada@acme.example",
-							subject: "Re: Offsite",
-							body: PLAIN_DRAFT,
-							status: "draft",
-							ago: 0,
-						}),
-					],
+					outbox: [offsite(id)],
 				},
 				{ changedElsewhere: FROM_THE_PHONE },
 			),
@@ -453,6 +454,44 @@ export const PhoneDraftChangedWhileTyping: Story = {
 			page().getByRole("region", { name: "Other text" }),
 		).toHaveFocus();
 	},
+};
+
+const notSaved = (id: string) => ({
+	args: { url: `/mail/${INBOX}/compose/out-${id}` },
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				{ ...world, outbox: [offsite(id)] },
+				{ draftSave: "refused" },
+			),
+		},
+	},
+});
+
+/** What was typed is nowhere else, so Discard asks. */
+export const DiscardNotSaved: Story = {
+	...notSaved("discard-not-saved"),
+	play: async () => {
+		const editor = await page().findByTestId("compose-body-plain");
+		await waitFor(() => expect(editor).toHaveValue(PLAIN_DRAFT));
+		await userEvent.type(editor, "See you there.");
+		await userEvent.click(page().getByRole("button", { name: "Discard" }));
+		const question = await page().findByRole("dialog", {
+			name: "Discard draft?",
+		});
+		await waitFor(() =>
+			expect(
+				within(question).getByRole("button", { name: "Keep editing" }),
+			).toHaveFocus(),
+		);
+		await expect(editor).toHaveValue(`${PLAIN_DRAFT}See you there.`);
+	},
+};
+
+export const PhoneDiscardNotSaved: Story = {
+	...DiscardNotSaved,
+	...notSaved("discard-not-saved-phone"),
+	globals: phone,
 };
 
 export const DiscardFailed: Story = {
