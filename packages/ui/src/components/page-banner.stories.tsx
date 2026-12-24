@@ -248,7 +248,7 @@ export const LongReason: Story = {
 	},
 };
 
-const panel = (phone: "page" | "sheet"): Story => ({
+const panel = (phone: "page" | "sheet", rows = 1): Story => ({
 	globals: { viewport: { value: "mobile", isRotated: false } },
 	args: banner({
 		severity: "error",
@@ -265,7 +265,11 @@ const panel = (phone: "page" | "sheet"): Story => ({
 				phone={phone}
 				footer={<Button>Save</Button>}
 			>
-				<Input aria-label="Name" placeholder="Name" />
+				{Array.from({ length: rows }, (_, row) => `Name ${row + 1}`).map(
+					(name) => (
+						<Input key={name} aria-label={name} placeholder={name} />
+					),
+				)}
 			</SidePanel>
 		</NoticePlaces>
 	),
@@ -289,3 +293,15 @@ export const InAPanelOnThePhone = panel("page");
 
 /** Over the dimmed page, right above the sheet. */
 export const AboveASheetOnThePhone = panel("sheet");
+
+/** A sheet that would fill the screen leaves room for the whole notice. */
+export const AboveATallSheetOnThePhone: Story = {
+	...panel("sheet", 30),
+	play: async () => {
+		const notice = await screen.findByRole("region", { name: "Notifications" });
+		// Heights, because the sheet is still on its way up.
+		await expect(
+			notice.offsetHeight + screen.getByRole("dialog").offsetHeight,
+		).toBeLessThanOrEqual(window.innerHeight);
+	},
+};

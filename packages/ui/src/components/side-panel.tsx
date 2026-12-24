@@ -94,7 +94,8 @@ function PresentSheet({
 	});
 
 	return createPortal(
-		<div className="pointer-events-none fixed inset-0 z-50">
+		// Shorter while it holds a notice, which sits above it.
+		<div className="pointer-events-none fixed inset-0 z-50 has-[[data-notice-place]:not(:empty)]:**:[[role=dialog]]:max-h-[65%]">
 			<Sheet
 				title={title}
 				open={open}

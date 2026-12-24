@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../lib/cn.js";
 import { useKeyboardLift } from "../lib/use-keyboard-lift.js";
@@ -39,6 +40,20 @@ export interface PageBannerProps {
 /** Most urgent first. */
 const SEVERITIES: readonly PageBannerSeverity[] = ["error", "warning"];
 
+/** A second tap on the cross comes within this time. */
+const SECOND_TAP_MS = 400;
+
+/**
+ * The room of a notice stays empty for a moment after it goes. What moves back into
+ * it, such as Discard under a short reply, is not there yet for a second tap.
+ */
+const keepRoom = (notice: HTMLElement) => {
+	const room = document.createElement("div");
+	room.style.height = `${notice.offsetHeight}px`;
+	notice.before(room);
+	setTimeout(() => room.remove(), SECOND_TAP_MS);
+};
+
 /**
  * The page-wide banner. It is for what went wrong: an action that worked shows in
  * the page itself. Banners never stack: one shows at a time and says how many wait
@@ -56,10 +71,15 @@ export function PageBanner({ entries, onDismiss }: PageBannerProps) {
 		entries.filter(({ severity }) => severity === kind).reverse(),
 	);
 	const lift = useKeyboardLift();
+	const card = useRef<HTMLDivElement>(null);
 	if (!entry) return null;
 	const { id, severity, title, detail, action, reportHref, onRetry } = entry;
 	const waiting = entries.length - 1;
-	const dismiss = () => onDismiss(id);
+	const dismiss = () => {
+		const notice = card.current?.closest("section");
+		if (front && notice && waiting === 0) keepRoom(notice);
+		onDismiss(id);
+	};
 	const retry =
 		onRetry &&
 		(() => {
@@ -76,6 +96,7 @@ export function PageBanner({ entries, onDismiss }: PageBannerProps) {
 			)}
 		>
 			<SeverityAlert
+				ref={card}
 				key={id}
 				severity={severity}
 				title={title}

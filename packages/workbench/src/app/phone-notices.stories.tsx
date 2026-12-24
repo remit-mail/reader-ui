@@ -211,22 +211,25 @@ export const ShortReply: Story = {
 const caretBottom = () =>
 	window.getSelection()?.getRangeAt(0).getClientRects()[0]?.bottom ?? 0;
 
+/** A phone's keyboard lies over the foot of the page. */
+const withKeyboard = () => {
+	const viewport = window.visualViewport;
+	if (!viewport) return;
+	Object.defineProperty(viewport, "height", {
+		configurable: true,
+		get: () => window.innerHeight - 320,
+	});
+	return () => {
+		Reflect.deleteProperty(viewport, "height");
+		viewport.dispatchEvent(new Event("resize"));
+	};
+};
+
 /** The notice ends above the keyboard, and the line that is written stays in view. */
 export const WhileTyping: Story = {
 	args: { url: `/mail/${INBOX}/compose/out-long-reply` },
 	parameters: answering({ draftSave: "refused" }),
-	beforeEach: () => {
-		const viewport = window.visualViewport;
-		if (!viewport) return;
-		Object.defineProperty(viewport, "height", {
-			configurable: true,
-			get: () => window.innerHeight - 320,
-		});
-		return () => {
-			Reflect.deleteProperty(viewport, "height");
-			viewport.dispatchEvent(new Event("resize"));
-		};
-	},
+	beforeEach: withKeyboard,
 	play: async () => {
 		const point = await page().findByText(/^Point 4\./);
 		await userEvent.click(point);
@@ -249,6 +252,26 @@ export const WhileTyping: Story = {
 };
 
 export const WhileTypingNarrow: Story = { ...WhileTyping, globals: narrow };
+
+/** Discard sinks back to where the cross was, and a second tap must not reach it. */
+export const SecondTapOnTheCross: Story = {
+	args: { url: `${messageUrl("lunch")}/reply` },
+	globals: narrow,
+	parameters: answering({ draftSave: "refused" }),
+	beforeEach: withKeyboard,
+	play: async () => {
+		await userEvent.type(await page().findByTestId("compose-body"), "Yes.");
+		await page().findByText("Couldn't save draft");
+		const cross = await page().findByRole("button", { name: "Dismiss" });
+		const { left, top, width, height } = cross.getBoundingClientRect();
+		await userEvent.click(cross);
+		await expect(
+			document
+				.elementFromPoint(left + width / 2, top + height / 2)
+				?.closest("button"),
+		).toBeNull();
+	},
+};
 
 /** The notice is still there when a wizard opens. Exit and Delete stay free. */
 export const DeleteWizard: Story = {
