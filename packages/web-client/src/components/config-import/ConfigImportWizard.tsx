@@ -67,7 +67,7 @@ import type { Flow } from "../onboarding/FlowStep";
 import {
 	deriveUseDifferentSmtpCreds,
 	isPasswordRequiredRefusal,
-	whyNotSaved,
+	whyItFailed,
 } from "../settings/account-form-helpers";
 import { ProviderSignInStep } from "../sign-in/ProviderSignInStep";
 import {
@@ -291,6 +291,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	});
 	const updateAccount = useMutation({
 		...accountDetailOperationsUpdateAccountMutation(),
+		networkMode: "always",
 	});
 	const triggerSync = useMutation(syncOperationsTriggerSyncMutation());
 	// No meta: `POST /oauth/microsoft/start` declares no refusal. It answers 5xx
@@ -467,7 +468,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 				onError: (cause: unknown) => {
 					setAccountFailures((failures) => ({
 						...failures,
-						[activeAccountId]: whyNotSaved(cause),
+						[activeAccountId]: whyItFailed(cause),
 					}));
 					// The server has no password for sending to keep.
 					if (keepsSmtpPassword && isPasswordRequiredRefusal(cause))

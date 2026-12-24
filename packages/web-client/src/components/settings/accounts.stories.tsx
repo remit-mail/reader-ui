@@ -369,6 +369,9 @@ export const AccountEditSmtpLoginOff: Story = {
 		await userEvent.click(
 			panel.getByText("Use different credentials for SMTP"),
 		);
+		await expect(
+			panel.getByText(/Saving removes the SMTP username and password/),
+		).toBeVisible();
 		await userEvent.click(panel.getByRole("button", { name: "Save Account" }));
 		await expect(
 			await panel.findByText(/Enter the password of alice@northwind.example/),

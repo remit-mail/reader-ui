@@ -8,6 +8,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { onlineManager } from "@tanstack/react-query";
 import { createElement } from "react";
 import "../../lib/client";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
@@ -317,7 +318,9 @@ describe("AccountFormPanel — editing an account", () => {
 
 	it("saves that sending no longer has its own login, without a password", async () => {
 		const dom = mount({ account: ownSmtpLogin });
+		assert.doesNotMatch(dom.text(), /Saving removes/);
 		dom.click(field(dom, "smtp-different-credentials"));
+		assert.match(dom.text(), /Saving removes the SMTP username and password/);
 
 		await submit(dom);
 
@@ -329,6 +332,7 @@ describe("AccountFormPanel — editing an account", () => {
 
 	it("sends no SMTP login when the box was off and stays off", async () => {
 		const dom = mount({ account });
+		assert.doesNotMatch(dom.text(), /Saving removes/);
 
 		await submit(dom);
 
@@ -366,7 +370,9 @@ describe("AccountFormPanel — editing an account", () => {
 		assert.match(dom.text(), /Enter the password for sending\./);
 	});
 
-	it("says what to do when the connection is lost", async () => {
+	it("says what to do when the connection is lost, also when the browser knows it is offline", async (t) => {
+		onlineManager.setOnline(false);
+		t.after(() => onlineManager.setOnline(true));
 		http.restore();
 		http = mockFetch((call) =>
 			call.method === "PATCH"

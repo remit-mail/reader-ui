@@ -29,6 +29,7 @@ import {
 	getAppPasswordUrl,
 	type SecurityMode,
 } from "../../lib/autodiscovery.js";
+import { whyItFailed } from "../settings/account-form-helpers.js";
 import { type Flow, FlowStep, useStepKeys } from "./FlowStep.js";
 
 export interface ServerConfig {
@@ -169,7 +170,7 @@ export function CredentialsStep({
 							Password for sending mail
 						</FieldLabel>
 						{/* Above the field: below it, the buttons cover it on a phone. */}
-						<FieldDescription>
+						<FieldDescription id="credentials-smtp-password-hint">
 							{smtpLogin.isOff
 								? "Sending is turned off. When you turn it on, mail goes out as "
 								: "This account sends mail as "}
@@ -177,6 +178,7 @@ export function CredentialsStep({
 						</FieldDescription>
 						<PasswordInput
 							id="credentials-smtp-password"
+							aria-describedby="credentials-smtp-password-hint"
 							value={localSmtpPassword}
 							onChange={(e) => {
 								setLocalSmtpPassword(e.target.value);
@@ -240,12 +242,12 @@ export function ConnectionTestStep({
 	});
 	const [attempt, setAttempt] = useState(0);
 	const smtpConfigured = !smtpUntested && smtpConfig.host.trim() !== "";
-	const smtpNotTested = smtpUntested ? "pending" : "ok";
 	const imapTls = securityToApi(imapConfig.security);
 	const smtpTls = securityToApi(smtpConfig.security);
 
 	const testMutation = useMutation({
 		...accountOperationsTestConnectionMutation(),
+		networkMode: "always",
 	});
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: runs on mount and each Retry via `attempt`; the connection inputs are read intentionally and must not re-trigger the test on every render
@@ -287,7 +289,7 @@ export function ConnectionTestStep({
 
 					setTestResult({
 						imapState: imapOk ? "ok" : "failed",
-						smtpState: smtpConfigured ? "running" : smtpNotTested,
+						smtpState: smtpConfigured ? "running" : "pending",
 						imapDetail: imapOk
 							? `Connected — ${imapConfig.host}:${imapConfig.port}`
 							: data.imapError,
@@ -319,7 +321,7 @@ export function ConnectionTestStep({
 							setTestResult({
 								imapState: imapOk ? "ok" : "failed",
 								smtpState: !smtpConfigured
-									? smtpNotTested
+									? "pending"
 									: data.smtpSuccess
 										? "ok"
 										: "failed",
@@ -356,13 +358,11 @@ export function ConnectionTestStep({
 				},
 				onError: (err) => {
 					if (cancelled) return;
-					const msg = err instanceof Error ? err.message : "Connection failed";
+					// Remit didn't get to either server, so neither is marked.
 					setTestResult({
-						imapState: "failed",
-						smtpState: smtpConfigured ? "failed" : smtpNotTested,
-						imapDetail: msg,
-						smtpDetail: msg,
-						rawError: msg,
+						imapState: "pending",
+						smtpState: "pending",
+						rawError: whyItFailed(err),
 						phase: "network-failure",
 					});
 				},

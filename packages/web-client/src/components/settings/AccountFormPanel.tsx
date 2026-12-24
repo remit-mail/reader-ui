@@ -14,6 +14,7 @@ import {
 	cn,
 	FailureAlert,
 	Field,
+	FieldContent,
 	FieldDescription,
 	FieldError,
 	FieldGroup,
@@ -50,7 +51,7 @@ import {
 	deriveUseDifferentSmtpCreds,
 	isPasswordRequiredRefusal,
 	passwordToAskFor,
-	whyNotSaved,
+	whyItFailed,
 } from "./account-form-helpers.js";
 
 const securityOf = (tls?: boolean, startTls?: boolean): ServerSecurity => {
@@ -153,6 +154,10 @@ export const AccountFormPanel = ({
 		defaultValues: account ? formValuesOf(account) : NEW_ACCOUNT,
 	});
 	const passwordField = form.register("password");
+	const useDifferentSmtpCreds = form.watch("useDifferentSmtpCreds");
+	const dropsSmtpLogin =
+		form.formState.defaultValues?.useDifferentSmtpCreds &&
+		!useDifferentSmtpCreds;
 
 	const testMutation = useMutation({
 		...accountOperationsTestConnectionMutation(),
@@ -173,13 +178,18 @@ export const AccountFormPanel = ({
 
 	const updateMutation = useMutation({
 		...accountDetailOperationsUpdateAccountMutation(),
+		// Offline it fails at once. Waiting would save it later, also after Cancel.
+		networkMode: "always",
 		onSuccess: (_saved, { path: { accountId }, body }) => {
 			if (waitsForPassword && body.password)
 				triggerSync.mutate({ path: { accountId } });
+			onClose();
+		},
+		// After a lost answer too: the save may have arrived.
+		onSettled: () => {
 			queryClient.invalidateQueries({
 				queryKey: configOperationsGetConfigQueryKey(),
 			});
-			onClose();
 		},
 	});
 
@@ -247,10 +257,7 @@ export const AccountFormPanel = ({
 
 		if (account) {
 			// Against what the form opened with: the account may be read again since.
-			const opened = form.formState.defaultValues;
-			const servers = changedServers(values, opened);
-			const dropsSmtpLogin =
-				opened?.useDifferentSmtpCreds && !values.useDifferentSmtpCreds;
+			const servers = changedServers(values, form.formState.defaultValues);
 			updateMutation.mutate(
 				{
 					path: { accountId: account.accountId },
@@ -511,7 +518,7 @@ export const AccountFormPanel = ({
 									? "This page can't tell if the account was saved."
 									: "Nothing was saved."
 							}
-							error={whyNotSaved(saveError)}
+							error={whyItFailed(saveError)}
 						/>
 					)}
 					<Button type="button" variant="secondary" onClick={onClose}>
@@ -759,16 +766,31 @@ export const AccountFormPanel = ({
 						<Field orientation="horizontal">
 							<Checkbox
 								id="smtp-different-credentials"
-								checked={form.watch("useDifferentSmtpCreds")}
+								aria-describedby="smtp-different-credentials-hint"
+								checked={useDifferentSmtpCreds}
 								onCheckedChange={(checked) =>
 									form.setValue("useDifferentSmtpCreds", checked)
 								}
 							/>
-							<FieldLabel htmlFor="smtp-different-credentials">
-								Use different credentials for SMTP
-							</FieldLabel>
+							<FieldContent>
+								<FieldLabel
+									htmlFor="smtp-different-credentials"
+									className="w-full"
+								>
+									Use different credentials for SMTP
+								</FieldLabel>
+								{dropsSmtpLogin && (
+									<FieldDescription
+										id="smtp-different-credentials-hint"
+										role="status"
+									>
+										Saving removes the SMTP username and password. Sending then
+										uses the username and password of this account.
+									</FieldDescription>
+								)}
+							</FieldContent>
 						</Field>
-						{form.watch("useDifferentSmtpCreds") && (
+						{useDifferentSmtpCreds && (
 							<>
 								<Field>
 									<FieldLabel htmlFor="smtp-username">SMTP Username</FieldLabel>

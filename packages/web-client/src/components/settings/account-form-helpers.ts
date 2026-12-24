@@ -155,7 +155,7 @@ export const isPasswordRequiredRefusal = (error: unknown): boolean =>
 	codedApiErrorBody(error)?.code === "account_password_required";
 
 /** The browser's own words for a lost connection don't say what to do. */
-export const whyNotSaved = (error: unknown): string =>
+export const whyItFailed = (error: unknown): string =>
 	isNetworkError(error)
 		? "Remit didn't answer. Check your internet connection and try again."
 		: formatErrorMessage(error);
