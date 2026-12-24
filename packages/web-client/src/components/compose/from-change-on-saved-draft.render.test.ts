@@ -368,7 +368,7 @@ describe("a saved draft whose From is changed", () => {
 		onUpdate = ({ body }) => {
 			if (!body?.accountId) return undefined;
 			stored = { ...stored, subject: "From the phone" };
-			return httpError(409, "Not from this account.");
+			return httpError(403, "Not from this account.");
 		};
 		harness.type(subject(), "From here");
 		chooseFrom(second);
