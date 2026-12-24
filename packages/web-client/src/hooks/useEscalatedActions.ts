@@ -6,19 +6,22 @@ import type {
 import type { WizardMessage } from "@remit/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+	type ActiveBulkRun,
 	type BulkRunRequest,
 	useBulkRun,
 } from "../components/mail/BulkRunProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
-import { buildMutationErrorBanner } from "../components/ui/error-banners";
-import type {
-	BulkActionProgress,
-	BulkActionTarget,
-	BulkRunStart,
-	EscalatedAction,
+import { formatErrorDetail } from "../components/ui/error-banners";
+import {
+	BULK_ACTION_CHUNK_SIZE,
+	type BulkActionProgress,
+	type BulkActionTarget,
+	type BulkRunStart,
+	type EscalatedAction,
 } from "../lib/bulk-actions";
 import { formatEmailDate } from "../lib/format";
 import { listPages } from "../lib/list-pages";
+import { NetworkError } from "../lib/network-error";
 
 /** What selecting a whole search asks the server — the same filters the visible
  *  list is searching with, minus pagination/count knobs. */
@@ -50,6 +53,20 @@ const toWizardMessage = (
 	subject: row.subject ?? "(No subject)",
 	date: formatEmailDate(row.sentDate),
 });
+
+/**
+ * A label leaves the mail where it is, and with it the selection, as it does ticked
+ * rows. Applying it again after a failure then covers the same mail.
+ */
+const endsSelectionAfter = ({ kind }: EscalatedAction): boolean =>
+	kind !== "label";
+
+/**
+ * A label on a few ticked rows is one call, with no steps to count and nothing left
+ * to stop. Showing it as a run would move the list down and back within a second.
+ */
+const hasProgress = ({ action, progress }: ActiveBulkRun): boolean =>
+	action.kind !== "label" || progress.total > BULK_ACTION_CHUNK_SIZE;
 
 interface UseEscalatedActionsOptions {
 	mailboxId: string;
@@ -92,14 +109,16 @@ export interface UseEscalatedActionsResult {
 	stop: () => void;
 	/**
 	 * Drop an escalated selection back to bounded without confirming anything.
-	 * A run in flight owns the phase and holds it until it ends, so this is a
-	 * no-op then — the selection the user is leaving and the run they started
-	 * from it are two different things.
+	 * A run in flight goes on, and one that ends the selection owns the phase and
+	 * holds it until then, so this is a no-op under that one — the selection the
+	 * user is leaving and the run they started from it are two different things.
 	 */
 	clear: () => void;
 	/** True while a run over this mailbox is in flight, whichever screen started it. */
 	isRunning: boolean;
-	/** The action currently in flight, for status and progress wording. */
+	/** True while that run is one that ends the selection. A label doesn't. */
+	endsSelection: boolean;
+	/** The action in flight, for status and progress wording. Absent for one call of a label. */
 	runningAction: EscalatedAction | undefined;
 	progress: BulkActionProgress | undefined;
 	/**
@@ -142,9 +161,14 @@ export const useEscalatedActions = ({
 	// so it reports on that mailbox's list — not on whichever list is on screen.
 	const activeRun = run?.mailboxId === mailboxId ? run : undefined;
 	const isRunning = activeRun !== undefined;
+	const shownRun = activeRun && hasProgress(activeRun) ? activeRun : undefined;
+	const endsSelection =
+		activeRun !== undefined && endsSelectionAfter(activeRun.action);
 	// Read by callbacks that must not close over a stale render's answer.
 	const isRunningRef = useRef(false);
 	isRunningRef.current = isRunning;
+	const endsSelectionRef = useRef(false);
+	endsSelectionRef.current = endsSelection;
 
 	// A different search (or leaving the search or the list) makes any in-flight
 	// escalation meaningless — it would otherwise keep counting or offering to
@@ -196,13 +220,14 @@ export const useEscalatedActions = ({
 				// user made, not a failure to report back to them.
 				if (signal.aborted) return;
 				setPhase({ kind: "idle" });
-				pushError(
-					buildMutationErrorBanner(
-						"Couldn't count matching messages",
-						"The count didn't finish.",
-						error,
-					),
-				);
+				pushError({
+					title: "Couldn't count matching messages",
+					detail:
+						error instanceof NetworkError
+							? "Remit got no answer. Try again."
+							: (formatErrorDetail(error) ?? "The count didn't finish."),
+					error,
+				});
 			},
 		);
 	}, [mailboxId, pushError]);
@@ -214,7 +239,7 @@ export const useEscalatedActions = ({
 	}, [stopRun, mailboxId]);
 
 	const clear = useCallback(() => {
-		if (isRunningRef.current) return;
+		if (endsSelectionRef.current) return;
 		countAbortRef.current?.abort();
 		setPhase({ kind: "idle" });
 	}, []);
@@ -234,7 +259,8 @@ export const useEscalatedActions = ({
 			// run has now happened to it. A refused commit leaves it standing: the
 			// selection is still the question, and stopping the other run is what
 			// makes it answerable.
-			if (started.kind === "ran") setPhase({ kind: "idle" });
+			if (started.kind === "ran" && endsSelectionAfter(action))
+				setPhase({ kind: "idle" });
 			return started;
 		},
 		[mailboxId, mailboxLabel, reportEnding, start],
@@ -246,8 +272,9 @@ export const useEscalatedActions = ({
 		stop,
 		clear,
 		isRunning,
-		runningAction: activeRun?.action,
-		progress: activeRun?.progress,
+		endsSelection,
+		runningAction: shownRun?.action,
+		progress: shownRun?.progress,
 		runAction,
 	};
 };

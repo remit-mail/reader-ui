@@ -83,7 +83,7 @@ describe("filter-rule model", () => {
 		);
 		assert.equal(
 			previewCountSummary({ status: "ready", count: 1 }),
-			"1 message match",
+			"1 message matches",
 		);
 		assert.equal(
 			previewCountSummary({ status: "ready", count: 9 }),

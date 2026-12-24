@@ -48,6 +48,11 @@ export const Escalated: Story = {
 	},
 };
 
+export const EscalatedOnThePhone: Story = {
+	...Escalated,
+	globals: { viewport: { value: "mobile", isRotated: false } },
+};
+
 /** The search is being read. The number moves, so a long read doesn't look stuck. */
 export const Counting: Story = {
 	args: {
