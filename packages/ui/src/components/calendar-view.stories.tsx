@@ -249,6 +249,36 @@ const drag = async (from: Element, by: { x: number; y: number }) => {
 	await send(from, "pointerup", end);
 };
 
+/**
+ * The last hour keeps the start it is given and ends at midnight. It stays above
+ * the stories that press or drag: the calendar ignores the click after one, and
+ * remembers it from one story to the next.
+ */
+export const LastHour: Story = {
+	...recorded("week", DAY),
+	beforeEach: clockAt(`${DAY}T21:10:00Z`),
+	play: async ({ canvasElement }) => {
+		const lateEvening = expect.objectContaining({
+			date: DAY,
+			startTime: "23:30",
+			endDate: "2026-06-11",
+			endTime: "00:00",
+		});
+		const canvas = within(canvasElement);
+		const column = canvas.getByRole("group", { name: /10 June/ });
+		const { left, top, width, height } = column.getBoundingClientRect();
+		await send(column, "click", {
+			clientX: left + width / 2,
+			clientY: top + (height * 23.5) / 24,
+		});
+		await expect(calls.onClickSlot.mock.calls).toEqual([[lateEvening]]);
+
+		canvas.getByRole("application", { name: "Time grid" }).focus();
+		await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{Enter}");
+		await expect(calls.onPickRange.mock.calls).toEqual([[lateEvening]]);
+	},
+};
+
 /** The arrows walk the empty slots and Enter picks one, as a drag does. */
 export const SlotPickedByKeyboard: Story = {
 	...recorded("week", DAY),
@@ -419,32 +449,6 @@ export const DayPickedInYear: Story = {
 
 /** 11:41 in Amsterdam: the hours open 12 pixels above the 10:11 line. */
 const beforeNoon = clockAt(`${DAY}T09:41:00Z`);
-
-/** The last hour keeps the start it is given and ends at midnight. */
-export const LastHour: Story = {
-	...recorded("week", DAY),
-	beforeEach: clockAt(`${DAY}T21:10:00Z`),
-	play: async ({ canvasElement }) => {
-		const lateEvening = expect.objectContaining({
-			date: DAY,
-			startTime: "23:30",
-			endDate: "2026-06-11",
-			endTime: "00:00",
-		});
-		const canvas = within(canvasElement);
-		const column = canvas.getByRole("group", { name: /10 June/ });
-		const { left, top, width, height } = column.getBoundingClientRect();
-		await send(column, "click", {
-			clientX: left + width / 2,
-			clientY: top + (height * 23.5) / 24,
-		});
-		await expect(calls.onClickSlot.mock.calls).toEqual([[lateEvening]]);
-
-		canvas.getByRole("application", { name: "Time grid" }).focus();
-		await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{Enter}");
-		await expect(calls.onPickRange.mock.calls).toEqual([[lateEvening]]);
-	},
-};
 
 /** What is on now, what comes next, what clashes, whose it is and what is booked. */
 export const AgendaOfToday: Story = {
