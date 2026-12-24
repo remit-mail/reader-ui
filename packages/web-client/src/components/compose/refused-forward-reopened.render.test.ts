@@ -40,7 +40,7 @@ const account = {
 	smtpEnabled: true,
 } as unknown as RemitImapAccountResponse;
 
-const mailWith = (part: object) =>
+const mailWith = (...parts: object[]) =>
 	({
 		message: { messageId: "msg-1" },
 		envelope: {
@@ -53,7 +53,7 @@ const mailWith = (part: object) =>
 			cc: [],
 		},
 		references: [],
-		bodyParts: [{ isMultipart: false, ...part }],
+		bodyParts: parts.map((part) => ({ isMultipart: false, ...part })),
 	}) as unknown as RemitImapDescribeMessageResponse;
 
 const withText = mailWith({
@@ -268,10 +268,8 @@ const assertRefused = async (
 	reason: "attachments-only" | "too-large",
 ): Promise<void> => {
 	const words = composeQuoteMissingMessage("forward", reason);
-	assert.equal(
-		dom().query("[data-testid=compose-quote-missing]")?.textContent,
-		words,
-	);
+	const alert = dom().query("[data-testid=compose-quote-missing]");
+	assert.equal(alert?.querySelector("p")?.textContent, words);
 	await pressSend();
 	assert.equal(sends(), 0, "the forward left without the original");
 	assert.equal(
@@ -528,5 +526,134 @@ describe("a forward saved before its original had loaded, opened from Drafts", (
 		await open(FROM_DRAFTS);
 		await pressSend();
 		assert.equal(copiesSent(), 1);
+	});
+});
+
+const html = {
+	mediaType: "TEXT",
+	mediaSubtype: "HTML",
+	partPath: "1",
+	contentUrl: BODY_URL,
+};
+const plan = {
+	mediaType: "APPLICATION",
+	mediaSubtype: "PDF",
+	partPath: "2",
+	disposition: "attachment",
+	dispositionFilename: "plan.pdf",
+	contentUrl: "/content/msg-1/2",
+};
+const boat = {
+	mediaType: "IMAGE",
+	mediaSubtype: "PNG",
+	partPath: "3",
+	disposition: "inline",
+	dispositionFilename: "image001.png",
+	contentId: "<boat@example.com>",
+	contentUrl: "/content/msg-1/3",
+};
+const TEXT = `<p>${ORIGINAL}</p>`;
+const PICTURE = '<img src="cid:boat@example.com">';
+
+const leftBehind = () =>
+	dom().query("[data-testid=compose-left-behind]")?.textContent ?? "";
+
+describe("a forward that leaves something of its original behind", () => {
+	for (const [name, sourceMessage, text, words] of [
+		[
+			"a file",
+			mailWith({ ...html, mediaSubtype: "PLAIN" }, plan),
+			ORIGINAL,
+			"plan.pdf",
+		],
+		[
+			"a pasted picture",
+			mailWith(html, boat),
+			TEXT + PICTURE,
+			"a picture in the text",
+		],
+		[
+			"a file and a picture",
+			mailWith(html, plan, boat),
+			TEXT + PICTURE,
+			"plan.pdf and a picture in the text",
+		],
+	] as const) {
+		it(`says so before Send, and once more from Drafts: ${name}`, async () => {
+			serve(sourceMessage, text);
+			const forward: Opening = { mode: "forward", sourceMessage };
+			await open(forward);
+			const says = `Not included in this forward${words}Only the text`;
+			assert.ok(leftBehind().startsWith(says), leftBehind());
+			await write("rich");
+
+			await open({ ...forward, outboxMessageId: DRAFT_ID });
+			assert.ok(leftBehind().startsWith(says), leftBehind());
+
+			await open(FROM_DRAFTS);
+			assert.match(leftBehind(), /only go along if you attach them/);
+			await pressSend();
+			assert.equal(copiesSent(), 1, "the notice stopped Send");
+		});
+	}
+
+	it("no longer lists a file attached by hand, but a pasted picture proves nothing", async () => {
+		const screenshot = {
+			...plan,
+			partPath: "4",
+			dispositionFilename: "image.png",
+		};
+		const sourceMessage = mailWith(html, plan, boat, screenshot);
+		serve(sourceMessage, TEXT + PICTURE);
+		stored.attachments = ["plan.pdf", "image.png"].map((filename) => ({
+			outboxAttachmentId: filename,
+			filename,
+			contentType: "application/octet-stream",
+			sizeBytes: 4,
+			state: "Stored",
+		}));
+		await open({ mode: "forward", sourceMessage, outboxMessageId: DRAFT_ID });
+		assert.match(
+			leftBehind(),
+			/^Not included in this forwardimage\.png and a picture in/,
+		);
+	});
+
+	it("refuses a mail that is only a picture, also from Drafts", async () => {
+		const sourceMessage = mailWith(html, boat);
+		serve(sourceMessage, `<div>&nbsp;${PICTURE}</div>`);
+		await open({ mode: "forward", sourceMessage });
+		await write("plain");
+		for (const opening of [undefined, FROM_DRAFTS]) {
+			if (opening) await open(opening);
+			assert.match(
+				dom().query("[data-testid=compose-quote-missing]")?.textContent ?? "",
+				/Not included: a picture in the text\.$/,
+			);
+			await assertRefused("attachments-only");
+		}
+	});
+
+	it("says nothing about a mail without files", async () => {
+		const sourceMessage = mailWith(html);
+		serve(sourceMessage, TEXT);
+		await open({ mode: "forward", sourceMessage });
+		assert.match(dom().text(), /Dana wrote/);
+		assert.equal(leftBehind(), "");
+	});
+
+	it("says nothing in a reply, also to a forward and from Drafts", async () => {
+		const sourceMessage = mailWith(html, plan, boat);
+		serve(
+			sourceMessage,
+			`<p>---------- Forwarded message ----------</p>${TEXT}${PICTURE}`,
+		);
+		const reply: Opening = { mode: "reply", sourceMessage };
+		await open(reply);
+		assert.equal(leftBehind(), "");
+		await write("rich");
+		assert.match(String(stored.textBody), /Forwarded message/);
+		await open(FROM_DRAFTS);
+		assert.equal(leftBehind(), "");
 	});
 });

@@ -1,4 +1,8 @@
-import { ComposeQuoteMissingAlert, ComposeSmtpAlert } from "@remit/ui";
+import {
+	ComposeLeftBehindAlert,
+	ComposeQuoteMissingAlert,
+	ComposeSmtpAlert,
+} from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 
@@ -21,8 +25,28 @@ export const NoSmtp: Story = {};
 
 export const NothingToForward: Story = {
 	render: () => (
-		<ComposeQuoteMissingAlert mode="forward" reason="attachments-only" />
+		<ComposeQuoteMissingAlert
+			mode="forward"
+			reason="attachments-only"
+			leftBehind={["scan.pdf"]}
+		/>
 	),
+};
+
+export const FilesLeftBehind: Story = {
+	render: () => (
+		<ComposeLeftBehindAlert
+			leftBehind={[
+				"plan.pdf",
+				"minutes-of-the-meeting-about-the-boathouse-and-the-old-mill-final-2.docx",
+				"3 pictures in the text",
+			]}
+		/>
+	),
+};
+
+export const FilesMaybeLeftBehind: Story = {
+	render: () => <ComposeLeftBehindAlert />,
 };
 
 export const NothingToQuote: Story = {
