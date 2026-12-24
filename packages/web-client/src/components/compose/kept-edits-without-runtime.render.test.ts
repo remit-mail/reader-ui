@@ -160,7 +160,7 @@ it("gives another draft its own text when the first one's edits were taken", asy
 });
 
 it("does not fill a reply from the original while its kept edits are on their way", async () => {
-	keep(`${location.pathname}${location.search}`, "Kept for the reply");
+	keep("msg-1/reply#1", "Kept for the reply");
 	let answerSession = (): void => undefined;
 	mount(
 		() => ({}),

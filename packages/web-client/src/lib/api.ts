@@ -36,7 +36,8 @@ export const codedApiErrorBody = (
 	return { code, details: isRecord(details) ? details : undefined };
 };
 
-const failureMessage = (body: unknown, status: number): string => {
+/** What the server's answer to a refused request says, if it says anything. */
+export const messageIn = (body: unknown): string | undefined => {
 	if (isRecord(body) && Array.isArray(body.errors)) {
 		const details = body.errors
 			.filter(
@@ -52,7 +53,7 @@ const failureMessage = (body: unknown, status: number): string => {
 		const message = String(body.message);
 		if (message) return message;
 	}
-	return `Request failed with status ${status}`;
+	return undefined;
 };
 
 /**
@@ -60,4 +61,8 @@ const failureMessage = (body: unknown, status: number): string => {
  * consumer the exact value the error interceptor produces.
  */
 export const wrapHttpFailure = (body: unknown, status: number): ApiError =>
-	new ApiError(failureMessage(body, status), status, body);
+	new ApiError(
+		messageIn(body) ?? `Request failed with status ${status}`,
+		status,
+		body,
+	);

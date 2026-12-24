@@ -21,6 +21,7 @@ import {
 import { indexedDB } from "fake-indexeddb";
 import { act, createElement, useState } from "react";
 import { hasUnsavedEdits } from "../../hooks/useSaveDraft";
+import { newOpenDraft } from "../../lib/open-draft";
 import { installSession } from "../../lib/session";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
@@ -296,7 +297,10 @@ describe("a saved draft whose From is changed", () => {
 		await harness.wait(300);
 		assert.equal(stored.outboxMessageId, "draft-1-moved");
 		assert.equal(harness.queryClient.getQueryState(list)?.isInvalidated, true);
-		assert.equal(hasUnsavedEdits("draft-1"), false);
+		assert.equal(
+			hasUnsavedEdits(newOpenDraft("draft-1"), { name: "compose" }),
+			false,
+		);
 	};
 
 	it("keeps what was typed meanwhile when another draft is opened", async () => {
@@ -317,7 +321,10 @@ describe("a saved draft whose From is changed", () => {
 		await leaveDuringTheMove(undefined);
 		await harness.wait(AUTOSAVE_MS);
 		assert.equal(stored.subject, "Typed meanwhile");
-		assert.equal(hasUnsavedEdits("draft-1-moved"), false);
+		assert.equal(
+			hasUnsavedEdits(newOpenDraft("draft-1-moved"), { name: "compose" }),
+			false,
+		);
 	});
 
 	it("is sent from the last choice, made while the one before is saved", async () => {

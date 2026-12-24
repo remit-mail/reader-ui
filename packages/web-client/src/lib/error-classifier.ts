@@ -1,4 +1,4 @@
-import { ApiError } from "./api";
+import { ApiError, messageIn } from "./api";
 import { NetworkError } from "./network-error";
 
 /**
@@ -91,6 +91,18 @@ export const mayHaveHappened = (error: unknown): boolean => {
 	const status = getErrorStatus(error);
 	return status === undefined || status >= 500;
 };
+
+/**
+ * What went wrong, in words that help a person: the server's own sentence when it
+ * refused, and never the browser's words for a lost answer or a bare status.
+ */
+export const plainReason = (error: unknown): string =>
+	(mayHaveHappened(error)
+		? undefined
+		: messageIn(error instanceof ApiError ? error.body : error)) ??
+	(error instanceof NetworkError
+		? "Remit didn't answer."
+		: "Something went wrong in Remit.");
 
 /** The record is not there. */
 export const isNotFound = (error: unknown): boolean =>

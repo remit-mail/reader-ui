@@ -66,7 +66,7 @@ export interface MailHandlerOptions {
 	holdLaterPages?: boolean;
 	draftSave?: "saves" | "refused";
 	draftDiscard?: "discards" | "refused";
-	send?: "sends" | "holds";
+	send?: "sends" | "holds" | "unanswered";
 	search?: "answers" | "holds";
 	config?: "answers" | "holds";
 	/** The calendar reads: answered, lost on the network, or never answered. */
@@ -698,6 +698,7 @@ export const mailHandlers = (
 		),
 		http.post(`${API}/outbox/:outboxMessageId/send`, ({ params }) => {
 			if (options.send === "holds") return pending();
+			if (options.send === "unanswered") return HttpResponse.error();
 			const id = String(params.outboxMessageId);
 			const current = outbox.get(id);
 			if (!current)
