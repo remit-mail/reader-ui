@@ -233,7 +233,7 @@ export const ComposeOtherTextAlert = ({
 	onUse: () => void;
 	/** Only while the text on the screen isn't saved. */
 	onKeepMine?: () => void;
-	/** Only for a text that is nowhere else. */
+	/** Only for a text that is nowhere else, so the caller asks first. */
 	onDelete?: () => void;
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
@@ -258,6 +258,47 @@ export const ComposeOtherTextAlert = ({
 			<TriangleAlert aria-hidden="true" />
 			<div className="grid gap-2">
 				<p>{OTHER_TEXT_MESSAGES[reason]}</p>
+				{isOpen ? (
+					<>
+						<section
+							ref={textRef}
+							id={textId}
+							aria-label="Other text"
+							aria-live="off"
+							// biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls, so the keyboard has to reach it
+							tabIndex={0}
+							className="max-h-40 overflow-y-auto whitespace-pre-wrap wrap-anywhere rounded-md border border-border px-2 py-1.5"
+						>
+							{fields.map(([label, value]) => (
+								<p key={label} className="text-muted-foreground">
+									{label}: {value || "(empty)"}
+								</p>
+							))}
+							{text}
+						</section>
+						<div className="flex flex-wrap gap-2">
+							<Button
+								size="sm"
+								variant="secondary"
+								className={TOUCH}
+								onClick={choose(onUse)}
+							>
+								Use this text
+							</Button>
+							{onDelete ? (
+								<Button
+									size="sm"
+									variant="ghost"
+									className={TOUCH}
+									onClick={onDelete}
+								>
+									Delete this text
+								</Button>
+							) : null}
+						</div>
+					</>
+				) : null}
+				{/* Last, so a second tap doesn't land on a button that came up in its place. */}
 				<div className="flex flex-wrap gap-2">
 					<Button
 						ref={showRef}
@@ -281,46 +322,6 @@ export const ComposeOtherTextAlert = ({
 						</Button>
 					) : null}
 				</div>
-				{isOpen ? (
-					<>
-						<section
-							ref={textRef}
-							id={textId}
-							aria-label="Other text"
-							aria-live="off"
-							// biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls, so the keyboard has to reach it
-							tabIndex={0}
-							className="max-h-40 overflow-y-auto whitespace-pre-wrap wrap-anywhere rounded-md border border-border px-2 py-1.5 desktop:max-h-64"
-						>
-							{fields.map(([label, value]) => (
-								<p key={label} className="text-muted-foreground">
-									{label}: {value || "(empty)"}
-								</p>
-							))}
-							{text}
-						</section>
-						<div className="flex flex-wrap gap-2">
-							<Button
-								size="sm"
-								variant="secondary"
-								className={TOUCH}
-								onClick={choose(onUse)}
-							>
-								Use this text
-							</Button>
-							{onDelete ? (
-								<Button
-									size="sm"
-									variant="ghost"
-									className={TOUCH}
-									onClick={choose(onDelete)}
-								>
-									Delete this text
-								</Button>
-							) : null}
-						</div>
-					</>
-				) : null}
 			</div>
 		</Alert>
 	);

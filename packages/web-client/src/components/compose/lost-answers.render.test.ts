@@ -956,7 +956,12 @@ describe("a draft that was changed somewhere else", () => {
 			press("Show other text");
 			assert.match(harness.text(), /Subject: Invoice from the phone/);
 			press("Delete this text");
-			assert.doesNotMatch(harness.text(), /other text/i);
+			assert.match(harness.text(), /Subject: Invoice from the phone/);
+			press("Delete it");
+			await harness.waitFor(
+				() => !/other text/i.test(harness.text()),
+				"the text to go",
+			);
 		});
 
 	it("sends nothing until somebody chose a text", async () => {
@@ -981,6 +986,19 @@ describe("a draft that was changed somewhere else", () => {
 		assert.match(harness.text(), /Your other text wasn't sent/);
 		await compose();
 		assert.equal(subject().value, "Invoice 2");
+	});
+
+	it("asks before it throws away a draft with two texts", async () => {
+		await mount(saved);
+		changeElsewhere();
+		harness.type(subject(), "Invoice 2");
+		press("Send");
+		await harness.waitFor(() => CHANGED.test(harness.text()), "the alert");
+		harness.click(harness.byLabel("Discard"));
+		assert.match(harness.text(), /Discard throws that away too/);
+		assert.equal(there(), "Invoice from the phone");
+		press("Discard");
+		await harness.waitFor(() => !stored.has(saved), "the draft to go");
 	});
 
 	it("asks before it closes, and has both texts when it is opened again", async () => {

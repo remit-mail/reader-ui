@@ -38,6 +38,7 @@ import {
 	type ComposeShellLayout,
 	ComposeSmtpAlert,
 	ComposeSubjectField,
+	ConfirmPrompt,
 	composeHeaderSummary,
 	composeQuoteMissingMessage,
 	defaultComposeLanguages,
@@ -2156,6 +2157,8 @@ export const ComposeForm = ({
 	);
 
 	const [otherIsOpen, setOtherIsOpen] = useState(false);
+	/** What is thrown away once the person says yes. */
+	const [asks, setAsks] = useState<"draft" | "other text">();
 	const other = newer
 		? { edits: editsIn(newer), isTypedHere: false }
 		: others.at(-1);
@@ -2291,8 +2294,13 @@ export const ComposeForm = ({
 					fieldHandles={fieldHandles}
 					onToPendingChange={setPendingTo}
 					notice={
-						newer && !otherIsOpen ? (
-							<ComposeNotSavedRow onShow={() => setOtherIsOpen(true)} />
+						newer ? (
+							<ComposeNotSavedRow
+								onShow={() => {
+									setOtherIsOpen(true);
+									otherTextRef.current?.focus();
+								}}
+							/>
 						) : undefined
 					}
 				/>
@@ -2343,11 +2351,7 @@ export const ComposeForm = ({
 								text={other.edits.textBody ?? ""}
 								onUse={putOtherInDraft}
 								onKeepMine={newer ? keepMine : undefined}
-								onDelete={
-									newer
-										? undefined
-										: () => setOtherTexts(openDraft, others.slice(0, -1))
-								}
+								onDelete={newer ? undefined : () => setAsks("other text")}
 								isOpen={otherIsOpen}
 								onOpenChange={setOtherIsOpen}
 								showRef={otherTextRef}
@@ -2358,13 +2362,37 @@ export const ComposeForm = ({
 						send={sendState}
 						onSend={attemptSend}
 						onBlocked={reportBlocked}
-						onDiscard={handleDiscard}
+						onDiscard={other ? () => setAsks("draft") : handleDiscard}
 						save={
 							openDraft.isClosed ? undefined : newer ? NOT_SAVED : saveState
 						}
 						onAttach={(files) => {
 							void attach(files);
 						}}
+					/>
+					<ConfirmPrompt
+						isOpen={asks === "draft"}
+						title="Discard draft?"
+						description="This draft has another text, above Send. Discard throws that away too."
+						confirmLabel="Discard"
+						cancelLabel="Keep editing"
+						destructive
+						onConfirm={handleDiscard}
+						onCancel={() => setAsks(undefined)}
+					/>
+					<ConfirmPrompt
+						isOpen={asks === "other text"}
+						title="Delete the other text?"
+						description="It isn't saved anywhere else."
+						confirmLabel="Delete it"
+						cancelLabel="Keep it"
+						destructive
+						onConfirm={() => {
+							setAsks(undefined);
+							setOtherIsOpen(false);
+							setOtherTexts(openDraft, others.slice(0, -1));
+						}}
+						onCancel={() => setAsks(undefined)}
 					/>
 				</>
 			}
