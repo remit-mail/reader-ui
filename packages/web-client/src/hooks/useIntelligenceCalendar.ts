@@ -197,14 +197,17 @@ export function useIntelligenceCalendar(
 						calendars.find((calendar) => calendar.id === defaultCalendarId)
 							?.name ?? "Calendar",
 					color: colorByCalendarId[defaultCalendarId] ?? "cal-1",
+					// Until an answer is in, the busy time can already hold this event.
 					clashes:
-						gate === "loading" || freeBusy.isLoading
+						gate === "loading" ||
+						freeBusy.isLoading ||
+						working.answering === invitation.suggestionId
 							? ("reading" as const)
 							: freeBusy.error
 								? ("failed" as const)
 								: clashesOver(
 										{ start: invitation.dtStart, end: invitation.dtEnd },
-										standing.state === "pending" ? freeBusy.spans : [],
+										freeBusy.spans,
 									),
 					rsvp: standing.rsvp,
 					busy: working.answering === invitation.suggestionId,

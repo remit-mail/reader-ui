@@ -41,7 +41,7 @@ export interface CalendarInviteCardProps {
 	/** The calendar the event would land on. */
 	calendarName: string;
 	color: CalendarColorId;
-	/** Everything already booked over the proposed span. */
+	/** Everything already booked over the proposed span. Not shown once it is answered. */
 	clashes: CalendarClashCheck;
 	rsvp: RsvpState;
 	onAdd: () => void;
@@ -126,6 +126,7 @@ export function CalendarInviteCard({
 }: CalendarInviteCardProps) {
 	const hue = calendarColorClasses(color);
 	const stale = invite.state === "superseded" || invite.state === "cancelled";
+	const asking = rsvp === "noReply" && invite.state !== "dismissed";
 	const attendees = invite.proposed.attendees;
 	const tally = tallyOrder
 		.map((state) => ({
@@ -234,7 +235,15 @@ export function CalendarInviteCard({
 				</div>
 			)}
 
-			{!stale && <CalendarClashStrip clashes={clashes} steady />}
+			{!stale &&
+				(asking ? (
+					<CalendarClashStrip clashes={clashes} steady />
+				) : (
+					<p className="flex min-h-18 items-center gap-2 rounded-md border border-border bg-muted p-2 text-xs text-muted-foreground">
+						<Check className="size-3.5 shrink-0" aria-hidden />
+						{invite.organizerName} was not notified.
+					</p>
+				))}
 
 			{attendees.length > 0 && (
 				<p className="text-xs uppercase tracking-wider text-faint">
@@ -247,7 +256,7 @@ export function CalendarInviteCard({
 			)}
 
 			{!stale &&
-				(rsvp === "noReply" && invite.state !== "dismissed" ? (
+				(asking ? (
 					<div className="flex flex-col gap-2 border-t border-border pt-3">
 						<div className={cn("flex gap-2", touch && "flex-wrap")}>
 							<Button
@@ -307,38 +316,32 @@ export function CalendarInviteCard({
 						</p>
 					</div>
 				) : (
-					<div className="flex flex-col gap-2 border-t border-border pt-3">
-						<div className="flex flex-wrap items-center gap-3">
-							<span className="flex items-center gap-1.5 text-dense text-foreground">
-								{answeredText(invite.state, rsvp)}
-								{invite.state !== "dismissed" && <RsvpBadge rsvp={rsvp} />}
-							</span>
-							{onReopen && (
-								<Button
-									variant="ghost"
-									size={touch ? "default" : "sm"}
-									onClick={onReopen}
-									disabled={busy}
-									className={touch ? "min-h-11" : ""}
-								>
-									Change
-								</Button>
-							)}
-							{rsvp === "declined" && (
-								<Button
-									variant="secondary"
-									size={touch ? "default" : "sm"}
-									onClick={onOfferOtherTimes}
-									className={touch ? "min-h-11" : ""}
-								>
-									Offer other times
-								</Button>
-							)}
-						</div>
-						<p className="flex items-start gap-1.5 text-xs text-faint">
-							<Check className="mt-0.5 size-3 shrink-0" aria-hidden />
-							{invite.organizerName} was not notified.
-						</p>
+					<div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+						<span className="flex items-center gap-1.5 text-dense text-foreground">
+							{answeredText(invite.state, rsvp)}
+							{invite.state !== "dismissed" && <RsvpBadge rsvp={rsvp} />}
+						</span>
+						{onReopen && (
+							<Button
+								variant="ghost"
+								size={touch ? "default" : "sm"}
+								onClick={onReopen}
+								disabled={busy}
+								className={touch ? "min-h-11" : ""}
+							>
+								Change
+							</Button>
+						)}
+						{rsvp === "declined" && (
+							<Button
+								variant="secondary"
+								size={touch ? "default" : "sm"}
+								onClick={onOfferOtherTimes}
+								className={touch ? "min-h-11" : ""}
+							>
+								Offer other times
+							</Button>
+						)}
 					</div>
 				))}
 
