@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import type { RemitImapCalendarResponse } from "@remit/api-http-client/types.gen.ts";
 import { focusManager } from "@tanstack/react-query";
-import { act, createElement } from "react";
+import { act, createElement, type ReactElement } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { type CalendarData, useCalendarData } from "../useCalendarData";
@@ -27,13 +27,18 @@ let answerEvents: () => Promise<void> | void;
 let answerRefresh: () => { requestedAt: number };
 
 function Screen() {
-	useCalendarRefresh();
+	useCalendarRefresh({ staysCurrent: true });
 	data = useCalendarData({
 		view: "week",
 		date: "2026-06-10",
 		calendarIds: [],
 		staysCurrent: true,
 	});
+	return null;
+}
+
+function BesideMail() {
+	useCalendarRefresh({ staysCurrent: false });
 	return null;
 }
 
@@ -59,8 +64,8 @@ const settled = async (what: string, asked: number) => {
 	await harness.wait(10);
 };
 
-const open = async () => {
-	harness.renderApp(createElement(Screen));
+const open = async (surface: ReactElement = createElement(Screen)) => {
+	harness.renderApp(surface);
 	await harness.waitFor(() => listings() > 0, "the listing to be asked for");
 };
 
@@ -278,4 +283,17 @@ describe("a calendar that needs no reading", () => {
 			await pass(CALENDAR_REFRESH_INTERVAL);
 			assert.equal(asks(), 0);
 		});
+});
+
+describe("events beside a mail", () => {
+	it("asks once for as long as they are looked at", async () => {
+		club = { ...club, subscriptionCheckedAt: 100 };
+		await open(createElement(BesideMail));
+		await settled("the events to open", 1);
+		await pass(CALENDAR_REFRESH_INTERVAL);
+		await settled("a minute", 1);
+
+		await open(createElement(BesideMail, { key: "next mail" }));
+		await settled("the next mail", 1);
+	});
 });

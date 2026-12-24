@@ -6,7 +6,7 @@ import { CalendarInviteCard } from "./calendar-invite-card.js";
 import { CalendarSlotOffers } from "./calendar-slot-offers.js";
 import { CalendarSuggestionList } from "./calendar-suggestion-list.js";
 import type {
-	CalendarClash,
+	CalendarClashCheck,
 	CalendarColorId,
 	CalendarEventData,
 	CalendarInvite,
@@ -46,7 +46,7 @@ export interface CalendarInviteIntel {
 	/** The calendar the event would land on. */
 	calendarName: string;
 	color: CalendarColorId;
-	clashes: CalendarClash[];
+	clashes: CalendarClashCheck;
 	rsvp: RsvpState;
 	/** An answer is on its way to the server. */
 	busy?: boolean;
