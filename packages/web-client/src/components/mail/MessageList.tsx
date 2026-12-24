@@ -393,11 +393,12 @@ export const MessageList = ({
 	}, [clearSelection, clearEscalation, escalationPhaseKind]);
 
 	// The whole search stays selected only while the ticks stay as they were. A row
-	// that is unticked, Escape and Back end it, and its count. A run goes on.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: a changed tick is what ends it
+	// that is unticked, Escape and Back end it, and its count. A run goes on, and
+	// a search that was counted during it ends with it.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a changed tick or the end of a run is what ends it
 	useEffect(() => {
 		if (!escalation.isRunning) clearEscalation();
-	}, [selectedIds]);
+	}, [selectedIds, escalation.isRunning]);
 
 	// Set when a keyboard command moves the roving cursor. Real DOM focus then
 	// follows the cursor onto the row once the virtualizer has rendered it, so
