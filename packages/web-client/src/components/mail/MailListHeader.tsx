@@ -467,6 +467,7 @@ export function MailListHeader({
 				sections={sections}
 				loading={searchLoading}
 				resultsFor={resultsFor}
+				failure={searchFailure}
 				onSelectResult={handleSelectInlineResult}
 				tokens={tokenChips}
 				scope={resultsScope}
@@ -478,6 +479,7 @@ export function MailListHeader({
 			sections,
 			searchLoading,
 			resultsFor,
+			searchFailure,
 			handleSelectInlineResult,
 			tokenChips,
 			resultsScope,

@@ -21,12 +21,18 @@ const NO_ANSWER = {
 	threads: [],
 	pageCount: 0,
 	isLoading: true,
+	isOffline: false,
 	isError: false,
 	hasNextPage: false,
 };
 
-const isAnswered = ({ pageCount, isPlaceholderData, isError }: ThreadListing) =>
-	(pageCount > 0 && !isPlaceholderData) || isError;
+const isAnswered = ({
+	pageCount,
+	isPlaceholderData,
+	isOffline,
+	isError,
+}: ThreadListing) =>
+	(pageCount > 0 && !isPlaceholderData) || isOffline || isError;
 
 /**
  * The search a list shows while the answer to the typed one is on its way, and

@@ -5,6 +5,7 @@ import {
 	EmptyHeader,
 	EmptyTitle,
 	FailureAlert,
+	MessageListOffline,
 	MobileReadingPane,
 	type NeighbourMail,
 	Skeleton,
@@ -22,6 +23,7 @@ import { useKeyboardNavigation } from "../../hooks/useKeyboardNavigation";
 import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { useMarkAsRead } from "../../hooks/useMarkAsRead";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
+import { useNoConnection } from "../../hooks/useNoConnection";
 import { useToggleStar } from "../../hooks/useToggleStar";
 import {
 	type ReplyMode,
@@ -102,6 +104,8 @@ export const ConversationView = ({
 	const {
 		data: messagesResponse,
 		isLoading,
+		isPlaceholderData,
+		isPaused,
 		isError,
 		error,
 		refetch,
@@ -112,6 +116,12 @@ export const ConversationView = ({
 		...threadDetailOperationsListThreadMessagesOptions({
 			path: { threadId },
 		}),
+	});
+	const isOffline = useNoConnection({
+		data: messagesResponse,
+		isPlaceholderData,
+		isPaused,
+		error,
 	});
 
 	const messages = useMemo(
@@ -442,6 +452,11 @@ export const ConversationView = ({
 	if (isLoading) {
 		const loading = <LoadingSkeleton />;
 		return isDesktop ? loading : onPhone(loading);
+	}
+
+	if (isOffline) {
+		const offline = <MessageListOffline />;
+		return isDesktop ? offline : onPhone(offline);
 	}
 
 	// A reply addressed over a conversation that never arrived says why the

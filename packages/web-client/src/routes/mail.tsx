@@ -20,6 +20,7 @@ import { MailShellProvider } from "../components/layout/MailShell";
 import { MailTopBar } from "../components/layout/MailTopBar";
 import { MailNav, MailNavSettings } from "../components/mail/MailNav";
 import { MailSidebarAdapter } from "../components/mail/MailSidebarAdapter";
+import { whyItFailed } from "../components/settings/account-form-helpers";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { useKeyboardNavigation } from "../hooks/useKeyboardNavigation";
@@ -240,7 +241,7 @@ function MailLayout() {
 		<FailureAlert
 			className="mb-2 max-w-3xl"
 			title="Couldn't load your account"
-			error={configError}
+			error={whyItFailed(configError)}
 			onRetry={() => {
 				refetchConfig();
 			}}

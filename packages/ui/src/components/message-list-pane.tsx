@@ -7,6 +7,7 @@ import {
 	MessageListError,
 	type MessageListFilter,
 	MessageListLoading,
+	MessageListOffline,
 } from "./message-list-state.js";
 
 /**
@@ -26,7 +27,7 @@ export function MessageListPane({
 	selectionBar,
 	listBody,
 }: {
-	/** Which surface stands in for the rows: they are loading, empty or failed. */
+	/** Which surface stands in for the rows: they are loading, empty, out of reach or failed. */
 	listState: ListState;
 	/** The list answers the search before the one in the field. */
 	stale?: boolean;
@@ -69,6 +70,8 @@ export function MessageListPane({
 						scopeLabel={listScopeLabel}
 						searchQuery={searchQuery}
 					/>
+				) : listState === "offline" ? (
+					<MessageListOffline />
 				) : listState === "error" ? (
 					<MessageListError
 						message={errorMessage}

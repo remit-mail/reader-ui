@@ -1,3 +1,5 @@
+import { ApiError } from "./api";
+
 let lost = false;
 window.addEventListener("vite:preloadError", () => {
 	lost = true;
@@ -5,7 +7,9 @@ window.addEventListener("vite:preloadError", () => {
 
 /**
  * What an error page says went wrong. A script that did not arrive reaches it as
- * an error of the router, in words for a programmer.
+ * an error of the router, in words for a programmer. The server's own words stay.
  */
 export const pageError = (error: unknown): unknown =>
-	lost ? "Check your connection and try again." : error;
+	lost && !(error instanceof ApiError)
+		? "Check your connection and try again."
+		: error;

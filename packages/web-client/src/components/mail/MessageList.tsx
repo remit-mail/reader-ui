@@ -4,7 +4,6 @@ import {
 	cn,
 	type Density,
 	deriveIsMultiSelectMode,
-	formatErrorMessage,
 	ListResultHeader,
 	type MessageListFilter,
 	MessageListLoadingMore,
@@ -71,6 +70,7 @@ import {
 	useSelectionWizard,
 	useWizardStepValue,
 } from "../../routing";
+import { whyItFailed } from "../settings/account-form-helpers";
 import { useErrorBanners } from "../ui/error-banner-context";
 import { checkAgainRequestOfThread, useCheckAgain } from "./CheckAgainProvider";
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
@@ -121,6 +121,8 @@ interface MessageListProps {
 	isLoading: boolean;
 	/** The rows answer the search before the one in the field. */
 	stale?: boolean;
+	/** No connection, so nothing is known about the list. */
+	isOffline?: boolean;
 	isError?: boolean;
 	error?: unknown;
 	onRetry?: () => void;
@@ -225,6 +227,7 @@ export const MessageList = ({
 	returnTo,
 	isLoading,
 	stale = false,
+	isOffline = false,
 	isError = false,
 	error,
 	onRetry,
@@ -1129,16 +1132,18 @@ export const MessageList = ({
 	// Derive the MessageListPane listState from the loading/error/empty signals.
 	const listState = isLoading
 		? "loading"
-		: isError
-			? "error"
-			: threads.length === 0
-				? "empty"
-				: "ready";
+		: isOffline
+			? "offline"
+			: isError
+				? "error"
+				: threads.length === 0
+					? "empty"
+					: "ready";
 
 	// Fail-loud (ux.md): surface the real failure under the error headline, and
 	// give it a place to go — the same GitHub-issue path the bug-report button
 	// uses, so the report carries app version, console errors and the URL.
-	const errorMessage = isError ? formatErrorMessage(error) : undefined;
+	const errorMessage = isError ? whyItFailed(error) : undefined;
 	const handleReportError = useCallback(() => {
 		const url = buildGitHubIssueUrl(buildBugReportContext());
 		window.open(url, "_blank", "noopener,noreferrer");

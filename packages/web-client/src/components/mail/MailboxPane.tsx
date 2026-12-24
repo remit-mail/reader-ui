@@ -28,7 +28,6 @@ import type {
 	ThreadOperationsSearchThreadsData,
 } from "@remit/api-http-client/types.gen.ts";
 import {
-	formatErrorMessage,
 	inboxFilterConfig,
 	type MessageListFilter,
 	NoThreadSelected,
@@ -117,6 +116,7 @@ import {
 	useOpenThread,
 } from "../../routing";
 import { useReplyWithText } from "../compose/reply-with-times";
+import { whyItFailed } from "../settings/account-form-helpers";
 import { ConversationView } from "./ConversationView";
 import { DraftsView } from "./DraftsView";
 import { EmptyTrash } from "./EmptyTrashBar";
@@ -144,6 +144,7 @@ interface MailboxPaneContextValue {
 	/** The whole folder is listed, and there is nothing in it. */
 	isFolderEmpty: boolean;
 	isLoading: boolean;
+	isOffline: boolean;
 	isError: boolean;
 	error: unknown;
 	mailboxAccountId: string | undefined;
@@ -784,6 +785,7 @@ function MailboxPaneProvider({
 			listing.threads.length === 0 &&
 			!listing.hasNextPage,
 		isLoading: listing.isLoading,
+		isOffline: listing.isOffline,
 		isError: listing.isError,
 		error: listing.error,
 		mailboxAccountId,
@@ -857,6 +859,7 @@ function MailboxList({
 		threads,
 		isFolderEmpty,
 		isLoading,
+		isOffline,
 		isError,
 		error,
 		onDeleteMessages,
@@ -895,7 +898,7 @@ function MailboxList({
 	const listTitle = mailboxName ?? "Inbox";
 	const preset = useMemo(() => inboxFilterConfig(), []);
 	const searchFailure = isError
-		? { message: formatErrorMessage(error), onRetry }
+		? { message: whyItFailed(error), onRetry }
 		: undefined;
 
 	// The account owning this folder — undefined for the instant before
@@ -986,6 +989,7 @@ function MailboxList({
 			returnTo={returnTo}
 			isLoading={isLoading}
 			stale={stale}
+			isOffline={isOffline}
 			isError={isError}
 			error={error}
 			onRetry={onRetry}
@@ -1030,7 +1034,7 @@ function MailboxList({
 			shownSearch={shownSearch}
 			searchResults={searchResults}
 			searchLoading={isLoading}
-			searchFailure={searchFailure}
+			searchFailure={isOffline ? "offline" : searchFailure}
 			onSelectSearchResult={handleSelectSearchResult}
 			// A committed mailbox search renders in the body's own `MessageList`
 			// (its threads filter to the results), so the multi-select toolbar and
