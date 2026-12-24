@@ -17,7 +17,7 @@ import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
 	type HttpCall,
 	type HttpMock,
-	mockFetch,
+	mockDraftFetch,
 } from "../../test-support/http";
 import { ComposeForm } from "./ComposeForm";
 import { ComposeProvider } from "./ComposeProvider";
@@ -266,7 +266,7 @@ const mount = async (): Promise<DomHarness> => {
 			return `blob:object-${objectUrls}`;
 		});
 		mock.method(URL, "revokeObjectURL", () => {});
-		http = mockFetch(answer);
+		http = mockDraftFetch(answer);
 	}
 	const dom = createDomHarness();
 	harness = dom;

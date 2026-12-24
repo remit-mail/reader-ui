@@ -26,7 +26,7 @@ import {
 } from "@tanstack/react-router";
 import { createElement, useState } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
-import { type HttpMock, mockFetch } from "../../test-support/http";
+import { type HttpMock, mockDraftFetch } from "../../test-support/http";
 import { ComposeForm } from "./ComposeForm";
 import type { ComposeMode } from "./ComposeProvider";
 import { ComposeProvider } from "./ComposeProvider";
@@ -134,7 +134,7 @@ const mount = async (options: {
 	/** Left out for the deep link that opened before the source landed. */
 	sourceMessage?: RemitImapDescribeMessageResponse;
 }): Promise<void> => {
-	http = mockFetch(async (call) => {
+	http = mockDraftFetch(async (call) => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
 		if (call.path.endsWith("/from-message"))
 			return {

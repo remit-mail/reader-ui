@@ -15,6 +15,7 @@ import {
 } from "@tanstack/react-router";
 import { indexedDB } from "fake-indexeddb";
 import { createElement, type ReactNode, useState } from "react";
+import { textIdOf } from "../../lib/draft-text";
 import { installSession } from "../../lib/session";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
@@ -53,6 +54,7 @@ const keep = (id: string, subject: string, edits: object = {}) =>
 		`remit:unsaved-draft:${id}`,
 		JSON.stringify({
 			partitionKey: "P",
+			known: [textIdOf(draft(id, subject))],
 			edits: { toAddresses: ["friend@example.com"], subject, ...edits },
 		}),
 	);

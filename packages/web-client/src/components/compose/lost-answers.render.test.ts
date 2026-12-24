@@ -32,6 +32,7 @@ import { ErrorBannerProvider } from "../ui/ErrorBannerProvider";
 import { type CloseAnswer, ComposeForm } from "./ComposeForm";
 import { ComposeProvider } from "./ComposeProvider";
 import "../../lib/client";
+import { textIdOf } from "../../lib/draft-text";
 import { installSession } from "../../lib/session";
 
 (globalThis as { self?: typeof globalThis }).self ??= globalThis;
@@ -99,6 +100,17 @@ const isRead = ({ method, path }: HttpCall) =>
 	method === "GET" && path.includes("/outbox/");
 const lost = (): never => {
 	throw new TypeError("Failed to fetch");
+};
+/** The connection goes with the Send, so nothing can be read after it either. */
+const loseFromSendOn = (onSend: (call: HttpCall) => unknown) => {
+	let isAway = false;
+	return async (call: HttpCall) => {
+		if (isSend(call)) {
+			isAway = true;
+			await onSend(call);
+		}
+		if (isSend(call) || (isAway && isRead(call))) lost();
+	};
 };
 
 const change = (call: HttpCall): unknown => {
@@ -483,10 +495,7 @@ describe("a Send whose answer is lost", () => {
 
 	it("reads the mail before the next Send, so it goes out once", async () => {
 		await mount(saved);
-		onCall = (call) => {
-			if (isSend(call)) change(call);
-			if (isSend(call) || isRead(call)) lost();
-		};
+		onCall = loseFromSendOn(change);
 		press("Send");
 		await harness.waitFor(
 			() => /Remit didn't answer\. Press Send again\./.test(harness.text()),
@@ -509,10 +518,7 @@ describe("a Send whose answer is lost", () => {
 
 	it("keeps what was typed after it when remit has the mail", async () => {
 		await mount(saved);
-		onCall = (call) => {
-			if (isSend(call)) change(call);
-			if (isSend(call) || isRead(call)) lost();
-		};
+		onCall = loseFromSendOn(change);
 		press("Send");
 		await harness.waitFor(() => /didn't answer/.test(harness.text()), "banner");
 		const mail = stored.get(saved);
@@ -642,10 +648,10 @@ describe("a Send whose answer is lost", () => {
 
 	it("goes on under the new id when the layout changes while the draft moves", async () => {
 		await mount(saved);
-		const answer = hold(isWrite);
-		harness.type(subject(), "Invoice, corrected");
-		await harness.waitFor(() => http.calls.some(isWrite), "the save");
 		const moved = { ...message(`${saved}-moved`, "Invoice, corrected") };
+		const answer = hold(isWrite, () => moved);
+		harness.type(subject(), "Invoice, corrected");
+		await harness.waitFor(() => http.calls.some(isWrite), "the save", 4000);
 		stored.delete(saved);
 		show({ isOpen: false });
 		show({ isOpen: true, id: saved });
@@ -653,7 +659,6 @@ describe("a Send whose answer is lost", () => {
 			harness.query('[data-testid="compose-draft-gone"]') !== null;
 		await harness.waitFor(isGone, "the notice");
 		stored.set(moved.outboxMessageId, moved);
-		onCall = (call) => (isWrite(call) ? moved : undefined);
 		answer();
 		await harness.waitFor(() => !isGone(), "the notice to go");
 		assert.equal(subject().value, "Invoice, corrected");
@@ -661,10 +666,7 @@ describe("a Send whose answer is lost", () => {
 
 	it("leaves nothing behind that changes the mail when it is opened later", async () => {
 		await mount(saved);
-		onCall = (call) => {
-			if (isSend(call)) change(call);
-			if (isSend(call) || isRead(call)) lost();
-		};
+		onCall = loseFromSendOn(change);
 		press("Send");
 		await harness.waitFor(() => /Press Send again/.test(harness.text()), "it");
 		const mail = stored.get(saved);
@@ -687,6 +689,7 @@ describe("a Send whose answer is lost", () => {
 			JSON.stringify({
 				partitionKey: "tenant",
 				mayBeSent: true,
+				known: [textIdOf(message(saved, "Invoice"))],
 				edits: { ...message(saved, "Invoice, corrected") },
 			}),
 		);
@@ -826,10 +829,7 @@ describe("a Send whose answer is lost", () => {
 		const held = new Promise<void>((resolve) => {
 			answer = resolve;
 		});
-		onCall = (call) => {
-			if (isRead(call)) lost();
-			if (isSend(call)) return held.then(lost);
-		};
+		onCall = loseFromSendOn(() => held);
 		press("Send");
 		await harness.waitFor(() => http.calls.some(isSend), "the send");
 		harness.type(subject(), "Invoice, typed later");
@@ -859,4 +859,428 @@ it("says what to do next when a save got no answer", async () => {
 		harness.text(),
 		/Remit didn't answer\. Your text is still here\. Change something to save it again\./,
 	);
+});
+
+/**
+ * The same draft is changed on another device. What is typed here and what was
+ * typed there are both somebody's text, so neither replaces the other unasked.
+ */
+describe("a draft that was changed somewhere else", () => {
+	const CHANGED = /This draft was changed somewhere else/;
+	const changeElsewhere = (to = "Invoice from the phone") => {
+		const draft = stored.get(saved);
+		assert.ok(draft);
+		draft.subject = to;
+	};
+	const loseSaves = ({ arrives }: { arrives: boolean }) => {
+		onCall = (call) => {
+			if (!isWrite(call)) return;
+			if (arrives) change(call);
+			lost();
+		};
+	};
+	const reopen = async () => {
+		show({ isOpen: false });
+		await harness.wait(AUTOSAVE_MS);
+		onCall = () => undefined;
+		show({ isOpen: true, id: saved });
+		await harness.waitFor(() => subject().value !== "", "the draft");
+		await harness.wait(50);
+	};
+	const there = () => stored.get(saved)?.subject;
+
+	for (const host of ["with", "without"] as const) {
+		it(`shows the newest text after a save failed here, on a host ${host} a session`, async () => {
+			if (host === "with") session = signedIn();
+			await mount(saved);
+			loseSaves({ arrives: false });
+			harness.type(subject(), "Invoice from the desktop");
+			await harness.wait(AUTOSAVE_MS);
+			changeElsewhere();
+			await reopen();
+			await harness.wait(AUTOSAVE_MS);
+
+			assert.equal(there(), "Invoice from the phone");
+			assert.equal(subject().value, "Invoice from the phone");
+			assert.match(harness.text(), CHANGED);
+
+			press("Show other text");
+			assert.match(harness.text(), /Subject: Invoice from the desktop/);
+			press("Use this text");
+			await harness.wait(AUTOSAVE_MS);
+			assert.equal(subject().value, "Invoice from the desktop");
+			assert.equal(there(), "Invoice from the desktop");
+
+			await reopen();
+			press("Show other text");
+			assert.match(harness.text(), /Subject: Invoice from the phone/);
+		});
+
+		it(`goes on with the text here when only the answer to its save was lost, on a host ${host} a session`, async () => {
+			if (host === "with") session = signedIn();
+			await mount(saved);
+			loseSaves({ arrives: true });
+			harness.type(subject(), "Invoice 2");
+			await harness.wait(AUTOSAVE_MS);
+			assert.equal(there(), "Invoice 2");
+			harness.type(subject(), "Invoice 3");
+			await reopen();
+			assert.equal(there(), "Invoice 3");
+
+			assert.equal(subject().value, "Invoice 3");
+			await harness.wait(AUTOSAVE_MS);
+			assert.doesNotMatch(harness.text(), CHANGED);
+		});
+	}
+
+	for (const before of ["nothing", "a save"])
+		it(`doesn't save over it from a message that stayed open after ${before} failed`, async () => {
+			await mount(saved);
+			if (before === "a save") {
+				loseSaves({ arrives: false });
+				harness.type(subject(), "Invoice 2");
+				await harness.wait(AUTOSAVE_MS);
+				onCall = () => undefined;
+			}
+			changeElsewhere();
+			harness.type(subject(), "Invoice 3");
+			await harness.wait(AUTOSAVE_MS);
+
+			assert.equal(there(), "Invoice from the phone");
+			assert.equal(subject().value, "Invoice 3");
+			assert.match(harness.text(), CHANGED);
+
+			press("Keep mine");
+			await harness.wait(AUTOSAVE_MS);
+			assert.equal(there(), "Invoice 3");
+			press("Show other text");
+			assert.match(harness.text(), /Subject: Invoice from the phone/);
+			press("Delete this text");
+			assert.match(harness.text(), /Subject: Invoice from the phone/);
+			press("Delete it");
+			await harness.waitFor(
+				() => !/other text/i.test(harness.text()),
+				"the text to go",
+			);
+		});
+
+	it("sends nothing until somebody chose a text", async () => {
+		await mount(saved);
+		changeElsewhere();
+		harness.type(subject(), "Invoice 2");
+		press("Send");
+		await harness.waitFor(() => CHANGED.test(harness.text()), "the alert");
+		press("Send");
+		await harness.wait(100);
+		assert.match(harness.text(), /Can't send yet/);
+		assert.deepEqual(delivered, []);
+
+		press("Show other text");
+		press("Use this text");
+		assert.doesNotMatch(harness.text(), /Can't send yet/);
+		assert.equal(subject().value, "Invoice from the phone");
+		press("Send");
+		await harness.waitFor(() => closed === 1, "the composer to close");
+		assert.deepEqual(delivered, ["Invoice from the phone"]);
+
+		assert.match(harness.text(), /Your other text wasn't sent/);
+		await compose();
+		assert.equal(subject().value, "Invoice 2");
+	});
+
+	it("asks before it throws away a draft with two texts", async () => {
+		await mount(saved);
+		changeElsewhere();
+		harness.type(subject(), "Invoice 2");
+		press("Send");
+		await harness.waitFor(() => CHANGED.test(harness.text()), "the alert");
+		harness.click(harness.byLabel("Discard"));
+		assert.match(harness.text(), /Discard throws that away too/);
+		assert.equal(there(), "Invoice from the phone");
+		press("Discard");
+		await harness.waitFor(() => !stored.has(saved), "the draft to go");
+	});
+
+	it("asks before it closes, and has both texts when it is opened again", async () => {
+		await mount(saved);
+		changeElsewhere();
+		harness.type(subject(), "Invoice 2");
+		assert.match(
+			JSON.stringify(await closeRequestRef.current?.()),
+			/changed somewhere else\. Keep editing to choose a text/,
+		);
+		await reopen();
+		assert.equal(subject().value, "Invoice from the phone");
+		press("Show other text");
+		assert.match(harness.text(), /Subject: Invoice 2/);
+	});
+
+	it("looks again before it saves text that came back while remit was away", async () => {
+		await mount(saved);
+		loseSaves({ arrives: false });
+		harness.type(subject(), "Invoice 2");
+		await harness.wait(AUTOSAVE_MS);
+		changeElsewhere();
+		show({ isOpen: false });
+		onCall = (call) => (isWrite(call) || isRead(call) ? lost() : undefined);
+		show({ isOpen: true, id: saved });
+		await harness.waitFor(
+			() => subject().value === "Invoice 2",
+			"the text",
+			4000,
+		);
+		onCall = () => undefined;
+		await harness.wait(2 * AUTOSAVE_MS);
+		harness.type(subject(), "Invoice 3");
+		await harness.wait(AUTOSAVE_MS);
+		assert.equal(there(), "Invoice from the phone");
+		assert.match(harness.text(), CHANGED);
+	});
+
+	it("goes on with a text that remit keeps in its own way", async () => {
+		await mount(saved);
+		onCall = (call) =>
+			isWrite(call)
+				? change({ ...call, body: { ...call.body, htmlBody: "<p>Kept</p>" } })
+				: undefined;
+		for (const text of ["Invoice 2", "Invoice 3"]) {
+			harness.type(subject(), text);
+			await harness.wait(AUTOSAVE_MS);
+			assert.equal(there(), text);
+		}
+		assert.doesNotMatch(harness.text(), CHANGED);
+	});
+
+	/** Holds the first call that matches, answered from what remit has now or later. */
+	const holdFirst = (matches: (call: HttpCall) => boolean, when: string) => {
+		let answer = () => {};
+		const held = new Promise<void>((resolve) => {
+			answer = resolve;
+		});
+		let isHeld = false;
+		onCall = (call) => {
+			if (isHeld || !matches(call)) return;
+			isHeld = true;
+			const early =
+				when === "early" ? { ...(change(call) as object) } : undefined;
+			return held.then(() => early);
+		};
+		return {
+			reached: () => harness.waitFor(() => isHeld, "the call", 4000),
+			answer: async () => {
+				answer();
+				await harness.wait(AUTOSAVE_MS);
+			},
+		};
+	};
+	/** Newer text is there, and a save of what was typed on is being checked. */
+	const typeOnAndHoldRead = async () => {
+		await mount(saved);
+		changeElsewhere();
+		harness.type(subject(), "Invoice 2");
+		await harness.wait(AUTOSAVE_MS);
+		assert.match(harness.text(), CHANGED);
+		const read = holdFirst(isRead, "late");
+		harness.type(subject(), "Invoice 3");
+		await read.reached();
+		return read;
+	};
+
+	it("doesn't save the text that was put aside while its save was being checked", async () => {
+		const read = await typeOnAndHoldRead();
+		press("Show other text");
+		press("Use this text");
+		assert.equal(subject().value, "Invoice from the phone");
+		await read.answer();
+
+		assert.equal(there(), "Invoice from the phone");
+		assert.equal(subject().value, "Invoice from the phone");
+		assert.doesNotMatch(harness.text(), /Couldn't save draft|Save failed/);
+		press("Show other text");
+		assert.match(harness.text(), /Subject: Invoice 3/);
+	});
+
+	it("saves the text that was kept while its save was being checked", async () => {
+		const read = await typeOnAndHoldRead();
+		press("Keep mine");
+		await read.answer();
+
+		assert.equal(there(), "Invoice 3");
+		assert.equal(subject().value, "Invoice 3");
+		press("Show other text");
+		assert.match(harness.text(), /Subject: Invoice from the phone/);
+	});
+
+	for (const [step, matches] of [
+		["check", isRead],
+		["save", isWrite],
+	] as const)
+		for (const when of ["early", "late"])
+			it(`keeps both texts when it is opened again and an older ${step} is answered ${when}`, async () => {
+				await mount(saved);
+				const older = holdFirst(matches, when);
+				harness.type(subject(), "Invoice 2");
+				await older.reached();
+				changeElsewhere();
+				show({ isOpen: false });
+				show({ isOpen: true, id: saved });
+				await harness.waitFor(
+					() => subject().value === "Invoice from the phone",
+					"the newest text",
+				);
+				await older.answer();
+
+				assert.equal(subject().value, "Invoice from the phone");
+				assert.doesNotMatch(harness.text(), /Couldn't save draft/);
+				if (step === "save" && when === "late") {
+					// It was on its way before the newer text was read.
+					assert.match(harness.text(), /your text here isn't saved/);
+					press("Keep mine");
+					await harness.wait(AUTOSAVE_MS);
+				} else assert.doesNotMatch(harness.text(), /isn't saved/);
+				assert.equal(there(), "Invoice from the phone");
+				press("Show other text");
+				assert.match(harness.text(), /Subject: Invoice 2/);
+			});
+
+	it("sends nothing when the newest text took the place of the one that was being sent", async () => {
+		await mount(saved);
+		const save = holdFirst(isWrite, "early");
+		harness.type(subject(), "Invoice 2");
+		press("Send");
+		await save.reached();
+		changeElsewhere();
+		show({ isOpen: false });
+		show({ isOpen: true, id: saved });
+		await harness.waitFor(
+			() => subject().value === "Invoice from the phone",
+			"the newest text",
+		);
+		await save.answer();
+
+		assert.deepEqual(delivered, []);
+		assert.equal(subject().value, "Invoice from the phone");
+		press("Show other text");
+		assert.match(harness.text(), /Subject: Invoice 2/);
+	});
+
+	describe("and is gone by then", () => {
+		/** What was typed here is kept beside the text from the phone. */
+		const putAside = async () => {
+			window.history.replaceState(null, "", `/mail/inbox/compose/${saved}`);
+			await mount(saved);
+			changeElsewhere();
+			harness.type(subject(), "Invoice 2");
+			await harness.wait(AUTOSAVE_MS);
+			await reopen();
+			assert.match(harness.text(), /What you typed here isn't in it/);
+		};
+		const isSaidOnce = (draft: string) =>
+			assert.equal(
+				harness
+					.text()
+					.split(
+						`This draft is no longer here"${draft}" was moved, sent or deleted somewhere else. To go on with the other text, start a new message.`,
+					).length - 1,
+				1,
+			);
+		const isSaidInTheAlert = () => {
+			assert.equal(
+				harness.text().split("This draft is no longer").length - 1,
+				1,
+			);
+			assert.match(
+				harness.text(),
+				/copy it into a new message\. The other text comes back when you start a new message\./,
+			);
+		};
+		const isANewMessage = async (text = "Invoice 2") => {
+			leave();
+			await compose();
+			assert.equal(subject().value, text);
+			await harness.wait(AUTOSAVE_MS);
+			assert.deepEqual(drafts(), [text]);
+		};
+
+		for (const host of ["with", "without"])
+			it(`makes a new message of the other text when it is opened again, on a host ${host} a session`, async () => {
+				if (host === "with") session = signedIn();
+				await putAside();
+				show({ isOpen: false });
+				stored.delete(saved);
+				show({ isOpen: true, id: saved });
+				await harness.waitFor(() => closed === 1, "the composer to close");
+
+				isSaidOnce("Invoice from the phone");
+				await isANewMessage();
+			});
+
+		it("makes one of it while the text on the screen stays", async () => {
+			await putAside();
+			stored.delete(saved);
+			harness.type(subject(), "Invoice 3");
+			await harness.wait(AUTOSAVE_MS);
+
+			assert.equal(subject().value, "Invoice 3");
+			isSaidInTheAlert();
+			assert.doesNotMatch(harness.text(), CHANGED);
+			await isANewMessage();
+		});
+
+		it("makes one of the text from somewhere else that was replaced here", async () => {
+			await putAside();
+			press("Show other text");
+			press("Use this text");
+			await harness.wait(AUTOSAVE_MS);
+			assert.equal(there(), "Invoice 2");
+			show({ isOpen: false });
+			stored.delete(saved);
+			show({ isOpen: true, id: saved });
+			await harness.waitFor(() => closed === 1, "the composer to close");
+			isSaidOnce("Invoice 2");
+			await isANewMessage("Invoice from the phone");
+		});
+
+		it("says so at once when an older save finds it gone", async () => {
+			window.history.replaceState(null, "", `/mail/inbox/compose/${saved}`);
+			await mount(saved);
+			const save = holdFirst(isWrite, "early");
+			harness.type(subject(), "Invoice 2");
+			await save.reached();
+			changeElsewhere();
+			show({ isOpen: false });
+			show({ isOpen: true, id: saved });
+			await harness.waitFor(
+				() => subject().value === "Invoice from the phone",
+				"the newest text",
+			);
+			stored.delete(saved);
+			await save.answer();
+
+			isSaidInTheAlert();
+			await isANewMessage();
+		});
+
+		it("says it once when there are more texts, and has each of them", async () => {
+			await putAside();
+			changeElsewhere("Invoice from the tablet");
+			harness.type(subject(), "Invoice 3");
+			await harness.wait(AUTOSAVE_MS);
+			await reopen();
+			assert.equal(subject().value, "Invoice from the tablet");
+			show({ isOpen: false });
+			stored.delete(saved);
+			show({ isOpen: true, id: saved });
+			await harness.waitFor(() => closed === 1, "the composer to close");
+
+			isSaidOnce("Invoice from the tablet");
+			for (const text of ["Invoice 3", "Invoice 2"]) {
+				leave();
+				await compose();
+				assert.equal(subject().value, text);
+				await harness.wait(AUTOSAVE_MS);
+			}
+			assert.deepEqual(drafts(), ["Invoice 3", "Invoice 2"]);
+		});
+	});
 });

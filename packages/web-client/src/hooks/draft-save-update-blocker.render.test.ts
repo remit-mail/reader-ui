@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { act, createElement } from "react";
 import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
+import { textIdOf } from "../lib/draft-text";
 import { canUpdate } from "../lib/pwa-update";
 import { createDomHarness } from "../test-support/dom";
-import { mockFetch } from "../test-support/http";
+import { mockDraftFetch, mockFetch } from "../test-support/http";
 import { type DraftData, useSaveDraft } from "./useSaveDraft";
 import "../lib/client";
 
@@ -79,7 +80,18 @@ test("a draft larger than the tab may keep is still saved, and leaves no older c
 		value: window.sessionStorage,
 	});
 	const harness = createDomHarness();
-	const http = mockFetch(() => ({ outboxMessageId: "draft-1" }));
+	const draft = (textBody: string) => ({
+		accountId: "acc-1",
+		toAddresses: ["recipient@example.com"],
+		ccAddresses: [],
+		bccAddresses: [],
+		subject: "Subject",
+		textBody,
+	});
+	const http = mockDraftFetch(() => ({
+		outboxMessageId: "draft-1",
+		...draft("Saved before"),
+	}));
 	let save!: (data: DraftData) => void;
 	function Probe() {
 		const hook = useSaveDraft({
@@ -92,16 +104,9 @@ test("a draft larger than the tab may keep is still saved, and leaves no older c
 			place: PLACE,
 		});
 		save = (data) => hook.saveDraft(hook.openDraft, data);
+		hook.openDraft.known = [textIdOf(draft("Saved before"))];
 		return null;
 	}
-	const draft = (textBody: string) => ({
-		accountId: "acc-1",
-		toAddresses: ["recipient@example.com"],
-		ccAddresses: [],
-		bccAddresses: [],
-		subject: "Subject",
-		textBody,
-	});
 	try {
 		harness.renderApp(
 			createElement(ErrorBannerProvider, null, createElement(Probe)),
