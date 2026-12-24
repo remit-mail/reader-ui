@@ -43,6 +43,8 @@ export interface CalendarInviteCardProps {
 	color: CalendarColorId;
 	/** Everything already booked over the proposed span. Not shown once it is answered. */
 	clashes: CalendarClashCheck;
+	/** Reads the calendars again after a check that failed. */
+	onCheckAgain?: () => void;
 	rsvp: RsvpState;
 	onAdd: () => void;
 	/** Wired only where a tentative answer can be stored. */
@@ -108,6 +110,7 @@ export function CalendarInviteCard({
 	calendarName,
 	color,
 	clashes,
+	onCheckAgain,
 	rsvp,
 	onAdd,
 	onTentative,
@@ -127,6 +130,7 @@ export function CalendarInviteCard({
 	const hue = calendarColorClasses(color);
 	const stale = invite.state === "superseded" || invite.state === "cancelled";
 	const asking = rsvp === "noReply" && invite.state !== "dismissed";
+	const unchecked = typeof clashes === "string";
 	const attendees = invite.proposed.attendees;
 	const tally = tallyOrder
 		.map((state) => ({
@@ -235,16 +239,23 @@ export function CalendarInviteCard({
 				</div>
 			)}
 
-			{!stale &&
-				(asking ? (
-					// Until an answer is in, the busy time can already hold this event.
-					<CalendarClashStrip clashes={busy ? "reading" : clashes} steady />
-				) : (
-					<p className="flex min-h-18 items-center gap-2 rounded-md border border-border bg-muted p-2 text-xs text-muted-foreground">
-						<Check className="size-3.5 shrink-0" aria-hidden />
-						{invite.organizerName} was not notified.
-					</p>
-				))}
+			{!stale && (
+				<div role="status">
+					{asking || (unchecked && rsvp === "declined") ? (
+						// Until an answer is in, the busy time can already hold this event.
+						<CalendarClashStrip
+							clashes={busy ? "reading" : clashes}
+							onCheckAgain={onCheckAgain}
+							steady
+						/>
+					) : (
+						<p className="flex min-h-18 items-center gap-2 rounded-md border border-border bg-muted p-2 text-xs text-muted-foreground">
+							<Check className="size-3.5 shrink-0" aria-hidden />
+							{invite.organizerName} was not notified.
+						</p>
+					)}
+				</div>
+			)}
 
 			{attendees.length > 0 && (
 				<p className="text-xs uppercase tracking-wider text-faint">
@@ -295,6 +306,7 @@ export function CalendarInviteCard({
 							variant="ghost"
 							size={touch ? "default" : "sm"}
 							onClick={onOfferOtherTimes}
+							disabled={unchecked}
 							className={cn("self-start", touch && "min-h-11 w-full")}
 						>
 							Offer other times
@@ -338,6 +350,7 @@ export function CalendarInviteCard({
 								variant="secondary"
 								size={touch ? "default" : "sm"}
 								onClick={onOfferOtherTimes}
+								disabled={unchecked}
 								className={touch ? "min-h-11" : ""}
 							>
 								Offer other times

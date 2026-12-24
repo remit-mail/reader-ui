@@ -40,6 +40,7 @@ const inert = {
 	onDecline: () => undefined,
 	onReopen: () => undefined,
 	onOfferOtherTimes: () => undefined,
+	onCheckAgain: () => undefined,
 };
 
 const base = {
@@ -143,6 +144,7 @@ export const KeepsItsButtonsInPlace: Story = {
 			canvas
 				.getAllByTestId("card")
 				.flatMap((card) => within(card).getAllByRole("button"))
+				.filter((button) => button.textContent !== "Try again")
 				.map((button) => button.getBoundingClientRect().top);
 		const before = places();
 		for (const name of Object.keys(costs)) {
