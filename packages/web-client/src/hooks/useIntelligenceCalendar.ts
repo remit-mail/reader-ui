@@ -204,7 +204,7 @@ export function useIntelligenceCalendar(
 								? ("failed" as const)
 								: clashesOver(
 										{ start: invitation.dtStart, end: invitation.dtEnd },
-										standing.state === "pending" ? freeBusy.spans : [],
+										freeBusy.spans,
 									),
 					rsvp: standing.rsvp,
 					busy: working.answering === invitation.suggestionId,
