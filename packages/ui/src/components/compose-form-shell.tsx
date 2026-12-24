@@ -36,8 +36,9 @@ const carriesFiles = (event: DragEvent): boolean =>
  * quote and the action bar leave — a body slot shorter than the region would
  * otherwise leave dead, unclickable canvas under it.
  *
- * There the files take at most a third of the height and scroll, so a message
- * with many of them keeps its address and its text on the screen.
+ * There the files take at most a third of the height and scroll, and give up
+ * their room before the text does, so a message with many of them keeps its
+ * address and its text on the screen, also above a keyboard.
  *
  * In `flow` nothing here scrolls. A composer that is a block of the page it was
  * opened on must not bring a second scroller into that pane: two tracks in one
@@ -103,7 +104,9 @@ export function ComposeFormShell({
 			{header}
 			<div
 				className={
-					fills ? "flex min-h-0 flex-1 flex-col overflow-auto" : "flex flex-col"
+					fills
+						? "flex min-h-0 grow basis-32 flex-col overflow-auto"
+						: "flex flex-col"
 				}
 				data-testid="compose-body-area"
 			>
@@ -112,7 +115,11 @@ export function ComposeFormShell({
 			</div>
 			{attachments && (
 				<div
-					className={fills ? "max-h-1/3 shrink-0 overflow-y-auto" : "shrink-0"}
+					className={
+						fills
+							? "max-h-1/3 min-h-0 shrink-[999] overflow-y-auto"
+							: "shrink-0"
+					}
 				>
 					{attachments}
 				</div>

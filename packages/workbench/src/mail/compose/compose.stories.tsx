@@ -24,7 +24,11 @@ import {
 	type MailHandlerOptions,
 	mailHandlers,
 } from "@/mocks/story-frame/mail-handlers";
-import type { MailWorld } from "@/mocks/story-frame/mail-world";
+import {
+	type MailWorld,
+	outboxMessage,
+	WORK,
+} from "@/mocks/story-frame/mail-world";
 
 const world = composeWorld();
 const phone = { viewport: { value: "mobile", isRotated: false } };
@@ -701,6 +705,50 @@ export const PhoneForwardManyFiles: Story = {
 		await expect(to.top).toBeGreaterThanOrEqual(0);
 		await expect(text.top).toBeGreaterThan(to.bottom);
 		await expect(window.innerHeight - text.top).toBeGreaterThan(120);
+	},
+};
+
+const halfway = lunchWith(...manyFiles);
+
+/** A forward that stopped halfway is completed when it is opened again. */
+export const PhoneForwardOpenedAgain: Story = {
+	args: { url: `/mail/${INBOX}/compose/out-halfway` },
+	parameters: {
+		msw: {
+			handlers: mailHandlers({
+				...halfway,
+				outbox: [
+					{
+						...outboxMessage({
+							id: "halfway",
+							accountId: WORK,
+							to: "ada@acme.example",
+							subject: `Fwd: ${LUNCH_SUBJECT}`,
+							body: "All chapters.",
+							status: "draft",
+							ago: 0,
+						}),
+						missingOriginalId: "msg-lunch",
+					},
+				],
+			}),
+		},
+	},
+	globals: { viewport: { value: "mobileNarrow", isRotated: false } },
+	play: async () => {
+		await writingSurface("All chapters.");
+		await waitFor(
+			() => expect(attachments()).toEqual(manyFiles.map(() => "attached")),
+			{ timeout: 8000 },
+		);
+		const send = page().getByRole("button", { name: "Send" });
+		await expect(send.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+			window.innerHeight,
+		);
+		const text = page()
+			.getByTestId("compose-body-area")
+			.getBoundingClientRect();
+		await expect(text.height).toBeGreaterThan(120);
 	},
 };
 
