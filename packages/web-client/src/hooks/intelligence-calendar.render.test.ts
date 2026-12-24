@@ -297,6 +297,154 @@ describe("the invitation beside the open message", () => {
 		await says("Free, half an hour each");
 	});
 
+	it("takes open times away while they are unchecked, and brings them back with the ticks", async () => {
+		const answering = server(() => "Declined");
+		const reads: ((answer: unknown) => void)[] = [];
+		await mount((call) =>
+			call.path.endsWith("/calendar-free-busy")
+				? new Promise((resolve) => {
+						reads.push(resolve);
+					})
+				: answering(call),
+		);
+		const says = (text: string) =>
+			harness?.waitFor(
+				() => harness?.text().includes(text) === true,
+				`the panel to say "${text}"`,
+			);
+		const listsNoTimes = () =>
+			assert.doesNotMatch(harness?.text() ?? "", /Free, half an hour each/);
+		const ticked = () =>
+			harness
+				?.queryAll('button[aria-pressed="true"]')
+				.map((slot) => slot.textContent);
+
+		await harness?.waitFor(() => reads.length === 1, "the first check");
+		reads[0]({ items: [] });
+		await says("Nothing else is booked over it");
+		press("Offer other times");
+		await says("Free, half an hour each");
+		press("09:00 – 09:30");
+		const before = ticked();
+		assert.equal(before?.length, 1);
+
+		press("Decline");
+		await harness?.waitFor(() => reads.length === 2, "the second check");
+		reads[1](httpError(500));
+		await says("Couldn't check your calendars");
+		listsNoTimes();
+
+		press("Try again");
+		await says("Reading your calendars");
+		listsNoTimes();
+
+		await harness?.waitFor(() => reads.length === 3, "the third check");
+		reads[2]({ items: [] });
+		await says("Free, half an hour each");
+		assert.deepEqual(ticked(), before);
+	});
+
+	it("opens no times for the next invitation until asked, and ticks none of them", async () => {
+		let state: RemitImapCalendarSuggestionResponse["state"] = "Pending";
+		const reads: ((answer: unknown) => void)[] = [];
+		await mount((call) => {
+			if (call.path.endsWith("/calendars")) return { items: calendars };
+			if (call.path.endsWith("/decline")) state = "Declined";
+			if (call.path.endsWith("/calendar-suggestions"))
+				return {
+					items: [
+						invitation(state),
+						{
+							...invitation("Pending"),
+							suggestionId: READING,
+							icalUid: "uid-2",
+							summary: "Planning day",
+							dtStart: "2026-09-08T08:00:00+00:00",
+							dtEnd: "2026-09-08T09:00:00+00:00",
+							endsAtUtc: "2026-09-08T09:00:00Z",
+						},
+					],
+				};
+			if (
+				call.path.endsWith("/calendar-free-busy") &&
+				call.url.includes("2026-09-08")
+			)
+				return new Promise((resolve) => {
+					reads.push(resolve);
+				});
+			return call.path.endsWith("/decline") ? invitation(state) : { items: [] };
+		});
+		await harness?.waitFor(
+			() => harness?.text().includes("Nothing else is booked") === true,
+			"the first day to be checked",
+		);
+		press("Offer other times");
+		press("09:00 – 09:30");
+		press("Decline");
+		await harness?.waitFor(
+			() =>
+				/Attached invitationPlanning day.*Reading your calendars/.test(
+					harness?.text() ?? "",
+				),
+			"the next invitation to be read",
+		);
+		assert.doesNotMatch(harness?.text() ?? "", /Free, half an hour each/);
+
+		await harness?.waitFor(() => reads.length === 1, "that day's check");
+		reads[0]({ items: [] });
+		await harness?.waitFor(
+			() => harness?.text().includes("Nothing else is booked") === true,
+			"that day to be checked",
+		);
+		assert.doesNotMatch(harness?.text() ?? "", /Free, half an hour each/);
+
+		press("Offer other times");
+		await harness?.waitFor(
+			() => harness?.text().includes("Free, half an hour each") === true,
+			"the times of the checked day",
+		);
+		assert.equal(harness?.queryAll('button[aria-pressed="true"]').length, 0);
+	});
+
+	for (const [label, state] of [
+		["Add to calendar", "Accepted"],
+		["Maybe", "Tentative"],
+		["Stop offering invitations from Alice", "Dismissed"],
+	] as const)
+		it(`closes the times on "${label}", and brings them back on Change`, async () => {
+			const answering = server((call) =>
+				call.path.endsWith("/reopen") ? "Pending" : state,
+			);
+			await mount(answering);
+			await harness?.waitFor(
+				() => harness?.text().includes("Nothing else is booked") === true,
+				"the day to be checked",
+			);
+			press("Offer other times");
+			press("09:00 – 09:30");
+
+			press(label);
+			await harness?.waitFor(
+				() =>
+					harness
+						?.queryAll("button")
+						.some((button) => button.textContent === "Change") === true,
+				"the answered card",
+			);
+			assert.doesNotMatch(harness?.text() ?? "", /Free, half an hour each/);
+
+			await harness?.waitFor(
+				() => !harness?.byText("button", "Change").hasAttribute("disabled"),
+				"the answer to land",
+			);
+			press("Change");
+			await harness?.waitFor(
+				() => harness?.text().includes("Free, half an hour each") === true,
+				"the times to come back",
+			);
+			assert.equal(harness?.queryAll('button[aria-pressed="true"]').length, 1);
+		});
+
 	it("doesn't take the event it just added for a clash", async () => {
 		const answering = server(() => "Accepted");
 		let accepted = false;
