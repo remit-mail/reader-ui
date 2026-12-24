@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { createElement } from "react";
+import { openedFolderOf, startOpenedFolders } from "../lib/opened-folders";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { type HttpMock, httpError, mockFetch } from "../test-support/http";
 import { useReportSpam } from "./useReportSpam";
@@ -109,6 +110,15 @@ describe("useReportSpam pending state (#648 review)", () => {
 		const calls = http.to("/messages/report-spam");
 		assert.equal(calls.length, 1);
 		assert.deepEqual(calls[0].body, { messageIds: ["msg-1"] });
+	});
+
+	it("lets the open message be moved from Spam once it was reported", async () => {
+		http = mockFetch(() => ({ successCount: 1, failureCount: 0 }));
+		const hook = mountHook(() => useReportSpam({ mailboxId: "mbx-inbox" }));
+		startOpenedFolders({ messageId: "msg-1", mailboxId: "mbx-inbox" });
+
+		hook().reportSpam(["msg-1"]);
+		await waitFor(() => openedFolderOf("msg-1") === undefined);
 	});
 });
 

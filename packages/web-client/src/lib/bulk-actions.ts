@@ -110,9 +110,9 @@ export interface BulkActionTarget {
 	mailboxId: string;
 	accountId: string;
 	/**
-	 * Set once the user has confirmed a permanent delete, by a swipe, and for every
-	 * message of a selected search: true erases a row that was in Trash, false moves any
-	 * other row. Either way the server leaves the row alone if it is not in `mailboxId`
+	 * Set once the user has confirmed a permanent delete, by a swipe, for every message
+	 * of a selected search, and for a move: true erases a row that was in Trash, false
+	 * moves any other row. Either way the server leaves the row alone if it is not in `mailboxId`
 	 * any more.
 	 */
 	permanent?: boolean;
@@ -158,9 +158,8 @@ export const deleteBody = (
  * cover whatever was ticked, and this is where that becomes one call per
  * account.
  *
- * Once a permanent delete is confirmed, `permanent` and the folder are
- * properties of the batch too, so a row to erase and a row to move to Trash
- * never share one.
+ * Where `permanent` is set, it and the folder are properties of the batch too, so
+ * a row to erase and a row to move never share one, and a call names one folder.
  *
  * Plain ids are already scoped to one account.
  *

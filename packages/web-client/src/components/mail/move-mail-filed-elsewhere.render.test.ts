@@ -143,6 +143,7 @@ const readConversationAgain = async (mounted: DomHarness) => {
 	await settle(mounted);
 };
 
+/** Presses the first Move with this label: the newest mail is on top. */
 const moveTo = async (mounted: DomHarness, trigger: string, folder: string) => {
 	mounted.click(mounted.byLabel(trigger));
 	await settle(mounted);
@@ -229,11 +230,12 @@ describe("mail that is where it was opened", () => {
 	it("moves again after the app itself moved it", async () => {
 		const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
 		const moveReply = async (folder: string) => {
-			const triggers = mounted.queryAll('[aria-label="Move this message"]');
-			assert.equal(triggers.length, 2);
-			// Newest first, so the reply is on top.
-			triggers[0].setAttribute("aria-label", "Move the reply");
-			await moveTo(mounted, "Move the reply", folder);
+			await mounted.waitFor(
+				() => mounted.queryAll('[aria-label="Move this message"]').length === 2,
+				"both mails",
+			);
+			await moveTo(mounted, "Move this message", folder);
+			assert.equal(folderOf.get(REPLY_ID), folder);
 		};
 
 		await moveReply("invoices");

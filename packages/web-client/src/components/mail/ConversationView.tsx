@@ -24,6 +24,10 @@ import { useMarkAsRead } from "../../hooks/useMarkAsRead";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { useToggleStar } from "../../hooks/useToggleStar";
 import {
+	keepOpenedFolders,
+	startOpenedFolders,
+} from "../../lib/opened-folders";
+import {
 	type ReplyMode,
 	useOpenReply,
 	useOpenThreadPath,
@@ -102,6 +106,7 @@ export const ConversationView = ({
 	const {
 		data: messagesResponse,
 		isLoading,
+		isFetching,
 		isError,
 		error,
 		refetch,
@@ -125,6 +130,17 @@ export const ConversationView = ({
 	// that led to it.
 	const orderedMessages = useMemo(() => [...messages].reverse(), [messages]);
 	const messageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+	// A move names the folder a message was in when the person opened it. The row they
+	// opened says so first: the conversation can already know better.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a row that changes later isn't what they opened.
+	useEffect(() => {
+		startOpenedFolders(spamRow);
+		return () => startOpenedFolders();
+	}, [threadId]);
+	useEffect(() => {
+		if (!isFetching) keepOpenedFolders(messages);
+	}, [messages, isFetching]);
 
 	// Track which messages are expanded
 	// By default, the latest message is expanded
