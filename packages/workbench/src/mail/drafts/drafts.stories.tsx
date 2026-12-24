@@ -115,26 +115,23 @@ const goneDraft = (
 	},
 });
 
-/** Somebody types in the draft, and leaves it once it is gone. */
-const leaveGoneDraft = async (canvasElement: HTMLElement) => {
+/** Somebody types in the draft and leaves it once it is gone, and its new row says this. */
+const leaveGoneDraft = async (canvasElement: HTMLElement, says: RegExp) => {
 	const page = within(document.body);
 	const editor = await page.findByTestId("compose-body-plain");
 	await waitFor(() => expect(editor).not.toHaveValue(""));
 	await userEvent.type(editor, " I have two.");
 	await page.findByTestId("compose-draft-gone");
 	await userEvent.click(page.getByRole("button", { name: "Close" }));
-	return within(canvasElement).findByRole("button", { name: /Garden day/ });
+	const row = await within(canvasElement).findByRole("button", { name: says });
+	await expect(row).toHaveTextContent("Garden day");
 };
 
 /** Remit takes no draft without a To address, so the text of a draft that is gone waits. */
 export const NotSavedYet: Story = {
 	...goneDraft("garden"),
-	play: async ({ canvasElement }) => {
-		const row = await leaveGoneDraft(canvasElement);
-		await waitFor(() =>
-			expect(row).toHaveTextContent("Not saved yet. Add a To address."),
-		);
-	},
+	play: ({ canvasElement }) =>
+		leaveGoneDraft(canvasElement, /Not saved yet\. Add a To address\./),
 };
 
 export const PhoneNotSavedYet: Story = {
@@ -147,12 +144,8 @@ export const PhoneNotSavedYet: Story = {
 /** The same text would get the same answer, so the row says why and what to do. */
 export const RefusedByRemit: Story = {
 	...goneDraft("refused", { to: "ada@acme.example", draftSave: "refused" }),
-	play: async ({ canvasElement }) => {
-		const row = await leaveGoneDraft(canvasElement);
-		await waitFor(() =>
-			expect(row).toHaveTextContent("Open it to change or discard it."),
-		);
-	},
+	play: ({ canvasElement }) =>
+		leaveGoneDraft(canvasElement, /Open it to change or discard it\./),
 };
 
 export const PhoneRefusedByRemit: Story = {

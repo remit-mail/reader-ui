@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { BroadcastChannel } from "node:worker_threads";
+import { onlineManager } from "@tanstack/react-query";
 import { indexedDB } from "fake-indexeddb";
 import { act, createElement } from "react";
 import type { DraftData } from "../../hooks/useSaveDraft";
@@ -94,6 +95,7 @@ beforeEach(() => {
 	sessionStorage.clear();
 });
 afterEach(() => {
+	onlineManager.setOnline(true);
 	dom.close();
 	history.destroy();
 	http.restore();
@@ -353,17 +355,21 @@ test("saves no other text in the place of one that was deleted during a save", a
 	assert.match(shown(), /May have been sent/);
 });
 
-test("deletes nothing when it can't tell what the draft holds", async () => {
+test("deletes nothing without a connection, because it can't tell what the draft holds", async () => {
 	keepUnsaved([textIdOf(text("Before a change from somewhere else"))]);
 	await open(DRAFTS);
 	await shows(/To: friend@example\.com/);
 	canBeRead = false;
+	act(() => onlineManager.setOnline(false));
 	deleteRow("Lunch");
 	await shows(/Couldn't delete messageRemit didn't answer\. Try again\./);
 	assert.deepEqual(subjects(), ["Lunch"]);
 	assert.equal(isKept().length, 1);
 
 	canBeRead = true;
+	act(() => onlineManager.setOnline(true));
+	await dom.wait(100);
+	assert.deepEqual(subjects(), ["Lunch"]);
 	deleteRow("Lunch");
 	await dom.waitFor(
 		() => subjects().join() === "Lunch, unsaved",
