@@ -423,6 +423,11 @@ const ofDraft = (key: string): string | undefined =>
 		? undefined
 		: key.slice(key.startsWith(UNSAVED) ? UNSAVED.length : OTHER_TEXTS.length);
 
+/** Whether a Send from here may have taken this draft's text, if it is kept. */
+export const keptMayBeSent = (outboxMessageId: string): boolean =>
+	JSON.parse(readKept(`${UNSAVED}${outboxMessageId}`) ?? "{}").mayBeSent ===
+	true;
+
 /** The drafts that this tab has text of, and that nobody has open here. */
 export const draftsWithKeptText = (): string[] => [
 	...new Set(
@@ -458,17 +463,26 @@ export const freeKeptTexts = (
 			!typed?.known ||
 			typed.known.includes(textIdOf(deleted.mail)));
 	const takenOut = readTakenOut(outboxMessageId);
-	const free = (from: string, owner: string | null, edits: DraftData) => {
+	const free = (
+		from: string,
+		{ partitionKey, mayBeSent }: Pick<Kept, "partitionKey" | "mayBeSent">,
+		edits: DraftData,
+	) => {
 		const key = nextKey(NEW_MESSAGE);
 		const isKnown = isKnownHere(from);
 		writeKept(
 			key,
-			JSON.stringify({ partitionKey: owner, takenOut, edits } satisfies Kept),
+			JSON.stringify({
+				partitionKey,
+				mayBeSent,
+				takenOut,
+				edits,
+			} satisfies Kept),
 		);
 		if (!isKnown) checkedHere.delete(key);
 	};
-	for (const { edits } of others) free(apart, partitionKey, edits);
-	if (typed && !goesWithIt) free(own, typed.partitionKey, typed.edits);
+	for (const { edits } of others) free(apart, { partitionKey }, edits);
+	if (typed && !goesWithIt) free(own, typed, typed.edits);
 	removeKept(own);
 	removeKept(apart);
 	dropTakenOut(outboxMessageId);
@@ -836,7 +850,12 @@ export const useSaveDraft = ({
 		): Promise<void> => {
 			const mail = await readMail(outboxMessageId);
 			if (draft.turn !== turn) throw new ChangedElsewhereError();
-			if (draft.mayBeSent && remitHasMail(mail.status))
+			// One that was unfiled when it was opened can be edited on purpose.
+			const isOpenedUnfiled =
+				mail.status === "unfiled" &&
+				draft.status === "unfiled" &&
+				!draft.mayBeSent;
+			if (remitHasMail(mail.status) && !isOpenedUnfiled)
 				throw new AlreadySentError(mail.status);
 			const isOurs = draft.known.includes(textIdOf(mail));
 			updateOpenDraft(draft, { newer: isOurs ? undefined : mail });
@@ -867,6 +886,7 @@ export const useSaveDraft = ({
 			const before = target.id ? undefined : await findSavedBefore(target);
 			if (before) {
 				target.accountId = before.accountId;
+				target.status = before.status;
 				adoptId(target, before.outboxMessageId, data);
 				readListAgain();
 			}
@@ -922,6 +942,7 @@ export const useSaveDraft = ({
 				if (draft.outboxMessageId !== targetId) readListAgain();
 				const saved = { draft, chosenAccountId: data.accountId, refusal };
 				target.accountId = draft.accountId;
+				target.status = draft.status;
 				adoptId(target, draft.outboxMessageId, data);
 				onDraftSavedRef.current(saved, target);
 				return saved;
@@ -936,6 +957,7 @@ export const useSaveDraft = ({
 			});
 			acknowledge(result);
 			target.accountId = result.accountId;
+			target.status = result.status;
 			adoptId(target, result.outboxMessageId, data);
 			readListAgain();
 			const saved = { draft: result, chosenAccountId: data.accountId };

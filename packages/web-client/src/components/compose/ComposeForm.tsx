@@ -937,6 +937,7 @@ export const ComposeForm = ({
 		if (!shown) return;
 		if (unsaved) seededModeRef.current = modeRef.current;
 		openDraft.accountId ??= draftData?.accountId;
+		openDraft.status ??= draftData?.status;
 		setMayMissFiles(
 			!draftData?.inReplyTo &&
 				!draftData?.attachments.length &&

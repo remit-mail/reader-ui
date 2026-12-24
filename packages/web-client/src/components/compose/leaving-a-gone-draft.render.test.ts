@@ -61,12 +61,17 @@ const answered = {
 /** The app with a draft open at `folder`, in which somebody types once it is gone. */
 const typeInGoneDraft = async (
 	t: TestContext,
-	{ width, folder }: { width: number; folder: string },
+	{
+		width,
+		folder,
+		status,
+	}: { width: number; folder: string; status?: "sending" | "unfiled" },
 ) => {
 	run += 1;
 	const id = `gone-${run}`;
 	const typed = `Typed here ${run}`;
 	const created: unknown[] = [];
+	const written: unknown[] = [];
 	let isGone = false;
 	const draft = {
 		outboxMessageId: id,
@@ -93,8 +98,16 @@ const typeInGoneDraft = async (
 			created.push(body?.subject);
 			return { ...draft, ...body, outboxMessageId: `new-${run}` };
 		}
-		if (path.includes(`/outbox/${id}`))
-			return isGone ? httpError(404, "Not found") : draft;
+		if (path.includes(`/outbox/${id}`)) {
+			if (!isGone) return draft;
+			if (!status) return httpError(404, "Not found");
+			if (method === "GET") return { ...draft, status };
+			// Remit takes an edit of an unfiled mail, and makes a draft of it.
+			written.push(body?.subject);
+			return status === "unfiled"
+				? { ...draft, ...body }
+				: httpError(409, `This message is already ${status}.`);
+		}
 		return { items: [] };
 	});
 	window.history.replaceState(null, "", "/mail/inbox");
@@ -124,7 +137,7 @@ const typeInGoneDraft = async (
 	await dom.wait(50);
 	isGone = true;
 	dom.type(subject() as HTMLInputElement, typed);
-	return { dom, go, subject, shown, isKnown, typed, created };
+	return { dom, go, subject, shown, isKnown, typed, created, written };
 };
 
 for (const width of [1440, 390])
@@ -154,6 +167,34 @@ for (const width of [1440, 390])
 				await dom.wait(AUTOSAVE_MS);
 				assert.equal(subject()?.value, "");
 				assert.deepEqual(created, [typed]);
+			});
+
+for (const width of [1440, 390])
+	for (const wayOut of ["Close", "Back", "another folder"])
+		for (const status of ["sending", "unfiled"] as const)
+			test(`text typed in a draft that another device sent is a new draft after ${wayOut} at ${width} pixels, while that mail is ${status}`, async (t) => {
+				const { dom, go, subject, shown, isKnown, typed, created, written } =
+					await typeInGoneDraft(t, {
+						width,
+						folder: "/mail/inbox/compose",
+						status,
+					});
+				await isKnown();
+				assert.doesNotMatch(shown(), /Couldn't save draft/);
+
+				if (wayOut === "Back") await act(() => window.history.back());
+				else if (wayOut === "Close")
+					dom.click(
+						document.querySelector('button[aria-label="Close"]') as Element,
+					);
+				else await go("/mail/flagged");
+				await dom.waitFor(() => created.length > 0, "the new draft", 4000);
+				await go("/mail/inbox/compose");
+				await dom.wait(AUTOSAVE_MS);
+
+				assert.equal(subject()?.value, "");
+				assert.deepEqual(created, [typed]);
+				assert.deepEqual(written, []);
 			});
 
 test("a reply whose draft is gone goes on as a new draft of that reply", async (t) => {

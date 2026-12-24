@@ -15,6 +15,8 @@ export interface OpenDraft {
 	id: string | undefined;
 	/** The account the server has it on, as far as the composer knows. */
 	accountId: string | undefined;
+	/** What remit last said about it here. */
+	status: RemitImapOutboxMessageResponse["status"] | undefined;
 	/**
 	 * What the last write carries, from the moment it is scheduled. The composer
 	 * asks for a save on every render that may hold an edit, and the same content
@@ -79,6 +81,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 	const draft: OpenDraft = {
 		id,
 		accountId: undefined,
+		status: undefined,
 		written: undefined,
 		cancelScheduled: undefined,
 		writes: Promise.resolve(),

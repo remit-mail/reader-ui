@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { isNotFound } from "../lib/error-classifier";
 import { newOpenDraft } from "../lib/open-draft";
+import { remitHasMail } from "../lib/outbox-status";
 import { checkSession } from "../lib/session";
 import { useDropNotices } from "./useDropNotices";
 import {
@@ -10,6 +11,7 @@ import {
 	draftsWithKeptText,
 	freeKeptTexts,
 	hasKeptTexts,
+	keptMayBeSent,
 	NEW_MESSAGE,
 	readMail,
 	takeUnsavedEdits,
@@ -50,9 +52,12 @@ export const useRescueTexts = (): void => {
 		);
 		checkKeptTexts(partitionKey);
 		for (const id of draftsWithKeptText()) {
-			if (data?.items.some((mail) => mail.outboxMessageId === id)) continue;
+			const mail = data?.items.find((mail) => mail.outboxMessageId === id);
+			// Sent from here, it can still fail, and then that mail has the text.
+			if (mail && (!remitHasMail(mail.status) || keptMayBeSent(id))) continue;
+			if (!mail && !(await isGone(id))) continue;
 			// Somebody can have opened it since.
-			if (!(await isGone(id)) || !draftsWithKeptText().includes(id)) continue;
+			if (!draftsWithKeptText().includes(id)) continue;
 			dropNotices({ id, keptUnder: undefined }, "save", "send");
 			freeKeptTexts(id);
 		}
