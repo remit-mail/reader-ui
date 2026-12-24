@@ -21,7 +21,7 @@ export class SyncRoundTracker {
 	private seenFlagChanges = new Map<string, number>();
 	/**
 	 * Per account, the first round asked for after its last flag change. By the
-	 * end of it the mail server has taken the change, or the server has undone it.
+	 * end of it, as a rule, the mail server has the change or our server undid it.
 	 */
 	private flagRounds = new Map<string, number>();
 
