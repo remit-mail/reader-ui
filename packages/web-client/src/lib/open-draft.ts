@@ -35,6 +35,8 @@ export interface OpenDraft {
 	sent: string | undefined;
 	/** What was typed after it, as a new message has it. */
 	typedSince: string | undefined;
+	/** The same with the quote, as it is kept for when that Send fails. */
+	typedWhole: string | undefined;
 	/** A Send went out and remit didn't say no, so it may have the mail. */
 	mayBeSent: boolean;
 	isBeingSent: boolean;
@@ -63,6 +65,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		keptUnder: undefined,
 		sent: undefined,
 		typedSince: undefined,
+		typedWhole: undefined,
 		mayBeSent: false,
 		isBeingSent: false,
 		takenOut: new Set(readTakenOut(id)),

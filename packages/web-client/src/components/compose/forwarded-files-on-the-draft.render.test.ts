@@ -82,6 +82,8 @@ let content: string;
 let drafts: Map<string, Draft>;
 let sent: Draft[];
 let made: number;
+/** The copies that the server is making. */
+let running: number;
 /** What happens to a call instead of, or before, its answer. */
 let onCall: (call: HttpCall) => unknown;
 let show: (what: Partial<Shown>) => void;
@@ -189,6 +191,8 @@ const answer = (call: HttpCall): unknown => {
 			call.body as Partial<Draft> & { attachmentIds?: string[] };
 		const { accountId = draft.accountId } = fields;
 		const isMove = accountId !== draft.accountId;
+		if (isMove && running > 0)
+			return httpError(409, "This draft changed while From was changed.");
 		Object.assign(draft, JSON.parse(JSON.stringify(fields)), { accountId });
 		if (missingOriginalId !== undefined)
 			draft.missingOriginalId = missingOriginalId ?? undefined;
@@ -247,7 +251,14 @@ const mount = async (...files: ReturnType<typeof part>[]): Promise<void> => {
 		getParentRoute: () => root,
 		path: "/mail/$mailboxId",
 	});
-	http = mockFetch(async (call) => (await onCall(call)) ?? answer(call));
+	http = mockFetch(async (call) => {
+		if (isCopy(call)) running += 1;
+		try {
+			return (await onCall(call)) ?? answer(call);
+		} finally {
+			if (isCopy(call)) running -= 1;
+		}
+	});
 	harness = createDomHarness();
 	harness.renderApp(
 		createElement(RouterContextProvider, {
@@ -319,6 +330,7 @@ beforeEach(() => {
 	drafts = new Map();
 	sent = [];
 	made = 0;
+	running = 0;
 	onCall = () => undefined;
 });
 afterEach(() => {
@@ -417,6 +429,27 @@ describe("a file that can't come along", () => {
 		await goesOut();
 		assert.doesNotMatch(harness.text(), /Can't send yet|Couldn't send/);
 		assertSent("plan.pdf", "map.png");
+	});
+
+	it("keeps Send blocked when the server doesn't find it", async () => {
+		await mount(PLAN, FILM);
+		onCall = (call) =>
+			isPart(call, FILM) ? httpError(404, "Not found") : undefined;
+		addressed();
+		press("Send");
+		await until(() => refused().length > 0, "the refusal");
+		assert.deepEqual(refused(), [
+			'"film.mp4" can\'t come alongGo on without it',
+			'Remit can\'t read "film.mp4" in the original message.',
+		]);
+		press("Send");
+		await harness.wait(100);
+		assert.equal(sent.length, 0);
+
+		press("Go on without it");
+		press("Send");
+		await goesOut();
+		assertSent("plan.pdf");
 	});
 
 	it("is said about a picture that is written into the text", async () => {
@@ -575,6 +608,10 @@ describe("a forward that is closed while its first file is added, and opened aga
 	});
 });
 
+const subject = () =>
+	harness.query("input[data-subject-field]") as HTMLInputElement;
+const isSend = ({ path }: HttpCall) => path.endsWith("/send");
+
 describe("a connection that is lost halfway", () => {
 	const losesFilm = () => {
 		onCall = (call) => {
@@ -679,9 +716,52 @@ describe("a connection that is lost halfway", () => {
 			assert.deepEqual(filesOf(sent[1]), ["plan.pdf"]);
 			assert.equal(String(sent[1].textBody).split(ORIGINAL).length - 1, 1);
 		});
+
+	it("has the text again that was typed while its files were added, when that Send fails", async () => {
+		await mount(PLAN, FILM);
+		const from = harness.query("#from-account-selector");
+		assert.ok(from);
+		harness.select(from, "club@example.com");
+		const arrive = waitsFor(isCopy);
+		addressed();
+		press("Send");
+		await until(() => asked().length === 1, "the first file");
+		harness.type(subject(), "The new plans");
+		show({ isOpen: false });
+		onCall = (call) => (isSend(call) ? httpError(400, "Refused.") : undefined);
+		arrive();
+		await until(() => /Refused\./.test(harness.text()), "the refusal");
+
+		onCall = () => undefined;
+		show({ isOpen: true, mode: "new", id: [...drafts.keys()][0] });
+		await until(() => rows().length === 2, "the files");
+		assert.equal(subject().value, "The new plans");
+		press("Send");
+		await goesOut();
+		assertSent("plan.pdf", "film.mp4");
+		assert.equal(sent[0].subject, "The new plans");
+	});
 });
 
 describe("another account in From", () => {
+	it("waits for a file that is taken out while it is added", async () => {
+		await mount(PLAN);
+		const arrive = waitsFor(isCopy);
+		addressed();
+		await until(() => asked().length === 1, "the file");
+		takeOut("plan.pdf");
+		const from = harness.query("#from-account-selector");
+		assert.ok(from);
+		harness.select(from, "club@example.com");
+		await harness.wait(AUTOSAVE_MS);
+		arrive();
+		press("Send");
+		await goesOut();
+		assertSent();
+		assert.equal(sent[0].accountId, "acc-2");
+		assert.doesNotMatch(harness.text(), /Couldn't/);
+	});
+
 	it("is used once the files are in, and no file comes twice", async () => {
 		await mount(PLAN, FILM);
 		const arrive = waitsFor((call) => isPart(call, FILM));

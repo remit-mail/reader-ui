@@ -1621,6 +1621,7 @@ export const ComposeForm = ({
 			openDraft.typedSince = isChanged
 				? JSON.stringify(typedContent())
 				: undefined;
+			openDraft.typedWhole = isChanged ? JSON.stringify(whole) : undefined;
 			if (isChanged || hasUnsavedEdits(openDraft, placeRef.current))
 				keepEdits(openDraft, payload);
 		}
@@ -1773,6 +1774,7 @@ export const ComposeForm = ({
 			const sentBefore = openDraft.sent;
 			openDraft.sent = JSON.stringify(payload);
 			openDraft.typedSince = undefined;
+			openDraft.typedWhole = undefined;
 			updateOpenDraft(openDraft, { isBeingSent: true });
 			dismissRefusal();
 			dropNotices(openDraft, "save", "send");
@@ -1837,6 +1839,9 @@ export const ComposeForm = ({
 					made?.outcome === "failed"
 						? made
 						: await saveImmediately(openDraft, payload);
+				// That save replaced what was typed while the files were added.
+				if (openDraft.typedWhole && made?.outcome !== "failed")
+					keepEdits(openDraft, JSON.parse(openDraft.typedWhole));
 
 				if (flushed.outcome === "failed") {
 					const { error } = flushed;
@@ -1910,6 +1915,7 @@ export const ComposeForm = ({
 		},
 		[
 			draftPayload,
+			keepEdits,
 			keepAsNewMessage,
 			filesToBring,
 			addAllFiles,
