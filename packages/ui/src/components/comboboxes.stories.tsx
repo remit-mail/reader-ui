@@ -57,8 +57,12 @@ export const Suggestions: Story = {
 	play: async ({ canvasElement }) => {
 		const input = within(canvasElement).getByLabelText("Sender");
 		await userEvent.type(input, "north");
-		await expect(await screen.findByRole("listbox")).toBeVisible();
+		const list = await screen.findByRole("listbox");
+		// The list fades in from nothing.
+		await waitFor(() => expect(list).toBeVisible());
 		await userEvent.keyboard("{Escape}");
+		// The list ignores the arrow keys while the last one fades out.
+		await waitFor(() => expect(list).not.toBeInTheDocument());
 		await expect(input).toHaveValue("north");
 
 		await userEvent.clear(input);

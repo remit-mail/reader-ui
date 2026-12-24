@@ -298,9 +298,12 @@ export const SuggestingTokens: Story = {
 		const suggestions = await page().findByRole("listbox", {
 			name: "Search suggestions",
 		});
-		await expect(
-			within(suggestions).getByRole("option", { name: "Unread" }),
-		).toBeVisible();
+		// The list fades in from nothing.
+		await waitFor(() =>
+			expect(
+				within(suggestions).getByRole("option", { name: "Unread" }),
+			).toBeVisible(),
+		);
 	},
 };
 
@@ -384,9 +387,12 @@ export const PhoneSuggestingFolders: Story = {
 		const suggestions = await page().findByRole("listbox", {
 			name: "Search suggestions",
 		});
-		await expect(
-			within(suggestions).getByRole("option", { name: /Archive/ }),
-		).toBeVisible();
+		// The list fades in from nothing.
+		await waitFor(() =>
+			expect(
+				within(suggestions).getByRole("option", { name: /Archive/ }),
+			).toBeVisible(),
+		);
 	},
 };
 
