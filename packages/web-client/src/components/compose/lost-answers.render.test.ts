@@ -1184,6 +1184,16 @@ describe("a draft that was changed somewhere else", () => {
 					).length - 1,
 				1,
 			);
+		const isSaidInTheAlert = () => {
+			assert.equal(
+				harness.text().split("This draft is no longer").length - 1,
+				1,
+			);
+			assert.match(
+				harness.text(),
+				/copy it into a new message\. The other text comes back when you start a new message\./,
+			);
+		};
 		const isANewMessage = async (text = "Invoice 2") => {
 			leave();
 			await compose();
@@ -1212,14 +1222,7 @@ describe("a draft that was changed somewhere else", () => {
 			await harness.wait(AUTOSAVE_MS);
 
 			assert.equal(subject().value, "Invoice 3");
-			assert.equal(
-				harness.text().split("This draft is no longer").length - 1,
-				1,
-			);
-			assert.match(
-				harness.text(),
-				/copy it into a new message\. The other text comes back when you start a new message\./,
-			);
+			isSaidInTheAlert();
 			assert.doesNotMatch(harness.text(), CHANGED);
 			await isANewMessage();
 		});
@@ -1254,8 +1257,7 @@ describe("a draft that was changed somewhere else", () => {
 			stored.delete(saved);
 			await save.answer();
 
-			assert.match(harness.text(), /What you typed is still below/);
-			isSaidOnce("Invoice from the phone");
+			isSaidInTheAlert();
 			await isANewMessage();
 		});
 
