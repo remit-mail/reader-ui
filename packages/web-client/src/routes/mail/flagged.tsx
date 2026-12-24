@@ -20,13 +20,13 @@ import { STARRED } from "../../lib/collection-criteria";
 import { flaggedSearchSchema } from "../../lib/mail-search";
 import { useOpenThreadPath, useSearchMirror } from "../../routing";
 
-const FlaggedError = ({ error, reset }: ErrorComponentProps) => (
+const FlaggedError = ({ error }: ErrorComponentProps) => (
 	<div className="h-full bg-background p-4">
 		<FailureAlert
 			className="max-w-3xl"
 			title="Couldn't load your starred mail"
 			error={error}
-			onRetry={reset}
+			onRetry={() => window.location.reload()}
 		/>
 	</div>
 );

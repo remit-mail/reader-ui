@@ -13,5 +13,4 @@ import "./query-timers.mjs";
 // is met by pinning the API base to jsdom's own origin.
 globalThis.__REMIT_CONFIG__ = { apiUrl: "http://localhost" };
 
-for (const hooks of ["./loader.mjs", "./router-browser-loader.mjs"])
-	register(hooks, pathToFileURL(`${import.meta.dirname}/`));
+register("./loader.mjs", pathToFileURL(`${import.meta.dirname}/`));
