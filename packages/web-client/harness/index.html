@@ -39,6 +39,28 @@
   <body>
     <div id="root"></div>
     <!--
+      The app's own error page arrives with its scripts. This one is for a script
+      that did not arrive, or that stopped before the first draw. The app's first
+      draw replaces it. Looks as FatalErrorScreen does.
+    -->
+    <script>
+      addEventListener(
+        "error",
+        function (event) {
+          var root = document.getElementById("root");
+          var fromScript = event.target === window || event.target.tagName === "SCRIPT";
+          if (!fromScript || root.firstChild) return;
+          root.innerHTML =
+            '<div role="alert" class="fixed inset-0 flex flex-col items-start gap-6 overflow-y-auto bg-destructive p-6 text-primary-foreground desktop:p-12">' +
+            '<h1 class="text-2xl font-heading">Something broke</h1>' +
+            '<p class="text-sm">Remit could not start. Check your connection and try again.</p>' +
+            '<a class="flex h-11 items-center underline" href="">Retry</a>' +
+            "</div>";
+        },
+        true,
+      );
+    </script>
+    <!--
       Runtime deployment config. A classic (non-module) script so it runs before
       the deferred module bundle: it sets window.__REMIT_CONFIG__, read by the
       runtime-config primitive. Served from the distributor's public dir and

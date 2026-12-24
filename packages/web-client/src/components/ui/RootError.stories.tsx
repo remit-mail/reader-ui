@@ -17,11 +17,14 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** A 401 while the session check runs or renews: the retry stays on screen. */
+/** A 401 while the session check runs or renews: the ways out stay on screen. */
 export const SessionRefused: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(canvas.getByRole("button", { name: "Retry" })).toBeVisible();
+		await expect(
+			canvas.getByRole("link", { name: "Go to inbox" }),
+		).toBeVisible();
 		await expect(canvas.queryByRole("alertdialog")).toBeNull();
 	},
 };
