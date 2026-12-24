@@ -30,6 +30,7 @@ import type { ResultFolderIndex } from "./result-folder";
 import { invalidateSidebar, sidebarOptions } from "./sidebar";
 import { SYNC_ROUND_ERROR, SyncRoundTracker } from "./sync-round-tracker";
 import {
+	EVERY_THREAD_LISTING,
 	invalidateThreadListQueries,
 	OPEN_THREAD,
 	threadListCacheKeys,
@@ -44,6 +45,8 @@ import {
  */
 export const FRESHNESS_POLL_MS = 60_000;
 const REFRESH_POLL_MS = 2000;
+/** While the round that follows a read or star change runs, a few seconds as a rule. */
+const FLAG_ROUND_POLL_MS = 5000;
 
 /**
  * Roles whose own new messages are the user's doing, not an arrival: sending
@@ -189,6 +192,7 @@ export const hasGrown = (
 const nothingHeld = () => ({
 	arrivedIn: [] as string[],
 	thread: false,
+	everyList: false,
 	sidebar: false,
 });
 
@@ -244,6 +248,12 @@ interface MailFreshnessProviderProps {
  * After a Refresh press nothing waits, and leaving the mail view asks for what is
  * still held.
  *
+ * A read or star change that the mail server refuses is undone on our side
+ * without a word, and the status answer looks the same as before. So the first
+ * completed round that was asked for after a change has every list, the open
+ * thread and the sidebar read again. No sooner: until that round, a folder's
+ * count does not include a change that did arrive.
+ *
  * The settings are asked for again when an account's list of folders changed. They
  * name its Trash and Archive among the folders known when they were read, which
  * for a new account is before all of them are found.
@@ -287,8 +297,16 @@ export function MailFreshnessProvider({
 	const { readings, reads } = useQueries({
 		queries: accounts.map(({ accountId }) => ({
 			...syncOperationsGetSyncStatusOptions({ path: { accountId } }),
-			refetchInterval: () =>
-				isHotSyncWindowActive() ? REFRESH_POLL_MS : FRESHNESS_POLL_MS,
+			refetchInterval: ({
+				state,
+			}: {
+				state: { data?: RemitImapAccountSyncStatusResponse };
+			}) => {
+				if (isHotSyncWindowActive()) return REFRESH_POLL_MS;
+				return tracker.awaitsFlagRound(accountId, state.data)
+					? FLAG_ROUND_POLL_MS
+					: FRESHNESS_POLL_MS;
+			},
 			staleTime: FRESHNESS_POLL_MS,
 		})),
 		combine: (results) => ({
@@ -303,11 +321,18 @@ export function MailFreshnessProvider({
 	const waitRef = useRef({ before: reads, over: false });
 	const heldRef = useRef(nothingHeld());
 	const refreshHeld = useCallback(() => {
-		const { arrivedIn, thread, sidebar } = heldRef.current;
+		const { arrivedIn, thread, everyList, sidebar } = heldRef.current;
 		heldRef.current = nothingHeld();
-		if (arrivedIn.length > 0)
-			invalidateThreadListQueries(queryClient, threadListCacheKeys(arrivedIn));
-		if (thread) void queryClient.invalidateQueries({ queryKey: OPEN_THREAD });
+		if (everyList) {
+			invalidateThreadListQueries(queryClient, EVERY_THREAD_LISTING);
+		} else {
+			if (arrivedIn.length > 0)
+				invalidateThreadListQueries(
+					queryClient,
+					threadListCacheKeys(arrivedIn),
+				);
+			if (thread) void queryClient.invalidateQueries({ queryKey: OPEN_THREAD });
+		}
 		if (sidebar) void invalidateSidebar(queryClient);
 	}, [queryClient]);
 	const accountIdsKey = accounts.map(({ accountId }) => accountId).join(",");
@@ -324,6 +349,10 @@ export function MailFreshnessProvider({
 			const data = readings[index];
 			if (!data) return;
 			tracker.observe(accountId, data);
+			if (tracker.endsFlagRound(accountId, data)) {
+				held.everyList = true;
+				held.sidebar = true;
+			}
 			const current = highWaterMarksFrom(
 				data.mailboxes ?? [],
 				resultFolderIndex,

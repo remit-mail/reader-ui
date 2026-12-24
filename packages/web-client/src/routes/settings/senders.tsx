@@ -77,11 +77,14 @@ const flagOf = (address: RemitImapAddressResponse, group: SenderGroup) =>
 /* VIP group: served from suggestions endpoint                        */
 /* ------------------------------------------------------------------ */
 
-function VipGroupPane({ query }: { query: string }) {
-	const { data, isPending, isError, error } = useQuery(
-		meOperationsListVipSuggestionsOptions(),
-	);
+/** Each row sends its own request, so what became of it stays at that row. */
+function VipSuggestionRow({
+	suggestion: s,
+}: {
+	suggestion: RemitImapVipSuggestionEntry;
+}) {
 	const queryClient = useQueryClient();
+	const name = s.displayName ?? s.normalizedEmail;
 
 	const addMutation = useMutation({
 		...addressDetailOperationsUpdateAddressMutation(),
@@ -95,6 +98,54 @@ function VipGroupPane({ query }: { query: string }) {
 		},
 	});
 
+	return (
+		<div>
+			<SenderFlagRow
+				name={name}
+				email={s.normalizedEmail}
+				meta={
+					s.replyCount > 0
+						? `${s.inboundCount} received · you replied ${s.replyCount}×`
+						: `${s.inboundCount} received · you've never replied`
+				}
+				trailing={
+					<Button
+						variant="ghost"
+						size="sm"
+						aria-busy={addMutation.isPending}
+						onClick={() => {
+							if (addMutation.isPending) return;
+							addMutation.mutate({
+								path: { addressId: s.addressId },
+								body: {
+									flags: {
+										vip: { value: true, setAt: Date.now(), setBy: "user" },
+									},
+								},
+							});
+						}}
+					>
+						<Star />
+						Add VIP
+					</Button>
+				}
+			/>
+			{addMutation.isError && (
+				<div className="px-3 pb-3">
+					<FailureAlert
+						title={`Couldn't add ${name} as a VIP`}
+						error={addMutation.error}
+					/>
+				</div>
+			)}
+		</div>
+	);
+}
+
+export function VipGroupPane({ query }: { query: string }) {
+	const { data, isPending, isError, error } = useQuery(
+		meOperationsListVipSuggestionsOptions(),
+	);
 	const suggestions = data?.suggestions ?? [];
 	const q = query.trim().toLowerCase();
 	const filtered = q
@@ -148,38 +199,8 @@ function VipGroupPane({ query }: { query: string }) {
 			<div className="px-3 py-1 text-xs font-semibold uppercase tracking-wider text-faint">
 				Suggested — promote to VIP
 			</div>
-			{filtered.map((s: RemitImapVipSuggestionEntry) => (
-				<SenderFlagRow
-					key={s.addressId}
-					name={s.displayName ?? s.normalizedEmail}
-					email={s.normalizedEmail}
-					meta={
-						s.replyCount > 0
-							? `${s.inboundCount} received · you replied ${s.replyCount}×`
-							: `${s.inboundCount} received · you've never replied`
-					}
-					trailing={
-						<Button
-							variant="ghost"
-							size="sm"
-							aria-busy={addMutation.isPending}
-							onClick={() => {
-								if (addMutation.isPending) return;
-								addMutation.mutate({
-									path: { addressId: s.addressId },
-									body: {
-										flags: {
-											vip: { value: true, setAt: Date.now(), setBy: "user" },
-										},
-									},
-								});
-							}}
-						>
-							<Star />
-							Add VIP
-						</Button>
-					}
-				/>
+			{filtered.map((suggestion) => (
+				<VipSuggestionRow key={suggestion.addressId} suggestion={suggestion} />
 			))}
 		</>
 	);

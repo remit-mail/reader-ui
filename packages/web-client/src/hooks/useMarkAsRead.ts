@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { runChunkedMutation } from "../lib/bulk-actions";
+import { noteFlagChange } from "../lib/flag-changes";
 import { invalidateSidebar } from "../lib/sidebar";
 import {
 	cancelThreadListQueries,
@@ -203,6 +204,7 @@ export const useMarkAsRead = ({
 			});
 		},
 		onSettled: (_data, _err, _vars, context) => {
+			noteFlagChange();
 			if (!context) return;
 			queryClient.invalidateQueries({ queryKey: context.threadMessagesPrefix });
 			invalidateThreadListQueries(queryClient, context.listPrefixes);
@@ -291,6 +293,7 @@ export const useToggleReadFor = (options: {
 			});
 		},
 		onSettled: (_data, _error, variables) => {
+			noteFlagChange();
 			if (threadId)
 				queryClient.invalidateQueries({
 					queryKey: threadDetailOperationsListThreadMessagesQueryKey({

@@ -25,6 +25,7 @@ import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { setReadOnItems } from "../../hooks/useMarkAsRead";
 import { useMoveMessages } from "../../hooks/useMoveMessages";
 import { useToggleTrusted } from "../../hooks/useToggleTrusted";
+import { noteFlagChange } from "../../lib/flag-changes";
 import { invalidateSidebar } from "../../lib/sidebar";
 import {
 	cancelThreadListQueries,
@@ -159,6 +160,7 @@ export const MessageActionMenu = ({
 			});
 		},
 		onSettled: (_data, _err, _vars, context) => {
+			noteFlagChange();
 			if (!context) return;
 			queryClient.invalidateQueries({
 				queryKey: context.threadMessagesPrefix,

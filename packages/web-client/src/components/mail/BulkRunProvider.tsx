@@ -33,6 +33,7 @@ import {
 	runChunkedAction,
 } from "../../lib/bulk-actions";
 import { sendDelete } from "../../lib/delete-call";
+import { noteFlagChange } from "../../lib/flag-changes";
 import { holdUpdates } from "../../lib/pwa-update";
 import { invalidateSidebar } from "../../lib/sidebar";
 import {
@@ -216,6 +217,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 	/** The listings a run changed, and the unread counts it moved. */
 	const invalidateAfterRun = useCallback(
 		(request: BulkRunRequest, refused: number) => {
+			if (request.action.kind === "markRead") noteFlagChange();
 			invalidateThreadListQueries(
 				queryClient,
 				refused > 0

@@ -6,6 +6,7 @@ import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/type
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
+import { noteFlagChange } from "../lib/flag-changes";
 import { invalidateInboxUnread } from "../lib/sidebar";
 import { patchThreadListCache } from "../lib/thread-cache";
 import {
@@ -142,6 +143,7 @@ export const useToggleStar = ({
 			});
 		},
 		onSettled: (_data, _err, _vars, context) => {
+			noteFlagChange();
 			if (!context) return;
 			queryClient.invalidateQueries({ queryKey: context.threadMessagesPrefix });
 			invalidateThreadListQueries(queryClient, context.listPrefixes);
