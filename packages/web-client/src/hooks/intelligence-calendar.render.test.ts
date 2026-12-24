@@ -235,6 +235,20 @@ describe("the invitation beside the open message", () => {
 		);
 	});
 
+	it("doesn't call the time free when the calendars couldn't be checked", async () => {
+		const answering = server(() => "Accepted");
+		await mount((call) =>
+			call.path.endsWith("/calendar-free-busy")
+				? httpError(500)
+				: answering(call),
+		);
+		await harness?.waitFor(
+			() => harness?.text().includes("Couldn't check your calendars") === true,
+			"the failed check to be stated",
+		);
+		assert.doesNotMatch(harness?.text() ?? "", /Nothing else is booked/);
+	});
+
 	it("declines through the API", async () => {
 		await mount(server(() => "Declined"));
 		press("Decline");

@@ -4,6 +4,7 @@ import { expect, userEvent, within } from "storybook/test";
 import { CalendarInviteCard } from "./calendar-invite-card.js";
 import type {
 	CalendarClash,
+	CalendarClashCheck,
 	CalendarInvite,
 	RsvpState,
 } from "./calendar-types.js";
@@ -77,7 +78,12 @@ export const NothingBooked: Story = {
 
 /** The calendars are still being read, so the card can't say yet what it costs. */
 export const ReadingTheCalendars: Story = {
-	args: { ...base, clashes: undefined },
+	args: { ...base, clashes: "reading" },
+};
+
+/** The calendars couldn't be checked, so the card doesn't call the time free. */
+export const CouldNotCheck: Story = {
+	args: { ...base, clashes: "failed" },
 };
 
 const busy = (hours: string): CalendarClash => ({
@@ -97,8 +103,9 @@ export const SeveralClashes: Story = {
 	args: { ...base, clashes: morning },
 };
 
-const costs: Record<string, CalendarClash[] | undefined> = {
-	Reading: undefined,
+const costs: Record<string, CalendarClashCheck> = {
+	Reading: "reading",
+	Failed: "failed",
 	Free: [],
 	One: [busy("14:00 – 15:00")],
 	Several: morning,

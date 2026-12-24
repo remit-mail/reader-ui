@@ -14,7 +14,7 @@ import { cn } from "../lib/cn.js";
 import { CalendarClashStrip } from "./calendar-clash-strip.js";
 import { CalendarParseBadge } from "./calendar-parse-badge.js";
 import type {
-	CalendarClash,
+	CalendarClashCheck,
 	CalendarColorId,
 	CalendarInvite,
 	RsvpState,
@@ -41,11 +41,8 @@ export interface CalendarInviteCardProps {
 	/** The calendar the event would land on. */
 	calendarName: string;
 	color: CalendarColorId;
-	/**
-	 * Everything already booked over the proposed span. Undefined while the
-	 * calendars are still being read, which the card then says in its place.
-	 */
-	clashes: CalendarClash[] | undefined;
+	/** Everything already booked over the proposed span. */
+	clashes: CalendarClashCheck;
 	rsvp: RsvpState;
 	onAdd: () => void;
 	/** Wired only where a tentative answer can be stored. */
@@ -345,7 +342,7 @@ export function CalendarInviteCard({
 					</div>
 				))}
 
-			{addBlocked !== undefined && clashes !== undefined && (
+			{addBlocked !== undefined && (stale || clashes !== "reading") && (
 				<div className="rounded-md border border-warning/40 tint [--c:var(--fabric-warn)] p-2 text-xs text-foreground">
 					{addBlocked}
 				</div>

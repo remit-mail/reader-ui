@@ -76,6 +76,16 @@ describe("CalendarInviteCard", () => {
 		assert.match(html, /Remove from calendar/);
 	});
 
+	it("says why a cancellation can't be taken off yet", () => {
+		const html = render({
+			invite: { ...kickoffInvite, state: "cancelled" },
+			clashes: "reading",
+			addBlocked: "Reading your calendars…",
+			onRemove: () => undefined,
+		});
+		assert.match(html, /Reading your calendars/);
+	});
+
 	it("drops the clash check for an invitation that is no longer the question", () => {
 		assert.doesNotMatch(
 			render({ invite: { ...kickoffInvite, state: "superseded" } }),

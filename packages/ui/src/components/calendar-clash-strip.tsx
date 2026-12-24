@@ -1,18 +1,17 @@
 import { Check, Clock, TriangleAlert } from "../icons.js";
 import { cn } from "../lib/cn.js";
-import type { CalendarClash } from "./calendar-types.js";
+import type { CalendarClashCheck } from "./calendar-types.js";
 
 /**
  * What a span would cost, stated before the answer rather than after it. Every
  * mail client offers Accept; none of them can say what saying yes runs into,
  * because none of them owns the calendar the answer lands in. The clear case is
- * drawn too — silence there would read as "not checked", and so is the moment
- * before the calendars were read.
+ * drawn too — silence there would read as "not checked", and so are the moment
+ * before the calendars were read and a check that failed.
  */
 
 export interface CalendarClashStripProps {
-	/** Undefined while the calendars are still being read. */
-	clashes: CalendarClash[] | undefined;
+	clashes: CalendarClashCheck;
 	/**
 	 * Keeps one height whatever there is to say, for a strip with buttons under
 	 * it: a clash that comes in late must not move them away from a finger.
@@ -26,7 +25,7 @@ export function CalendarClashStrip({
 	steady = false,
 	className,
 }: CalendarClashStripProps) {
-	if (clashes === undefined || clashes.length === 0)
+	if (typeof clashes === "string" || clashes.length === 0)
 		return (
 			<p
 				className={cn(
@@ -35,15 +34,25 @@ export function CalendarClashStrip({
 					className,
 				)}
 			>
-				{clashes ? (
-					<>
-						<Check className="size-3.5 shrink-0 text-success" aria-hidden />
-						Nothing else is booked over it.
-					</>
-				) : (
+				{clashes === "reading" && (
 					<>
 						<Clock className="size-3.5 shrink-0 text-faint" aria-hidden />
 						Reading your calendars…
+					</>
+				)}
+				{clashes === "failed" && (
+					<>
+						<TriangleAlert
+							className="size-3.5 shrink-0 text-warning"
+							aria-hidden
+						/>
+						Couldn't check your calendars.
+					</>
+				)}
+				{typeof clashes !== "string" && (
+					<>
+						<Check className="size-3.5 shrink-0 text-success" aria-hidden />
+						Nothing else is booked over it.
 					</>
 				)}
 			</p>

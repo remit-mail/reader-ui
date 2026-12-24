@@ -11,6 +11,7 @@
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { CalendarAnswerOvertaken } from "@remit/domain-enums";
 import type {
+	CalendarClashCheck,
 	CalendarDayEntry,
 	CalendarSlotPick,
 	CalendarSuggestionIntel,
@@ -184,6 +185,15 @@ export function useIntelligenceCalendar(
 	const otherFailure =
 		working.failure.suggestionId === invitationId ? "" : working.failure.text;
 
+	const clashCheck = (
+		span: { start: string; end: string },
+		pending: boolean,
+	): CalendarClashCheck => {
+		if (gate === "loading" || freeBusy.isLoading) return "reading";
+		if (!pending) return [];
+		return freeBusy.error ? "failed" : clashesOver(span, freeBusy.spans);
+	};
+
 	const standing = invitation ? inviteStanding(invitation) : undefined;
 	const invite =
 		invitation && standing
@@ -197,13 +207,10 @@ export function useIntelligenceCalendar(
 						calendars.find((calendar) => calendar.id === defaultCalendarId)
 							?.name ?? "Calendar",
 					color: colorByCalendarId[defaultCalendarId] ?? "cal-1",
-					clashes:
-						gate === "loading" || freeBusy.isLoading
-							? undefined
-							: clashesOver(
-									{ start: invitation.dtStart, end: invitation.dtEnd },
-									standing.state === "pending" ? freeBusy.spans : [],
-								),
+					clashes: clashCheck(
+						{ start: invitation.dtStart, end: invitation.dtEnd },
+						standing.state === "pending",
+					),
 					rsvp: standing.rsvp,
 					busy: working.answering === invitation.suggestionId,
 					failure: inviteFailure,
