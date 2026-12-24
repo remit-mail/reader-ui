@@ -126,9 +126,13 @@ const smtpOf = (account: RemitImapAccountResponse): ServerConfig => ({
  */
 const smtpLoginOf = (
 	account: RemitImapAccountResponse,
-): { username: string; host: string } | undefined =>
+): { username: string; host: string; isOff: boolean } | undefined =>
 	account.smtpHost.trim() && deriveUseDifferentSmtpCreds(account)
-		? { username: account.smtpUsername, host: account.smtpHost }
+		? {
+				username: account.smtpUsername,
+				host: account.smtpHost,
+				isOff: !account.smtpEnabled,
+			}
 		: undefined;
 
 const hostKey = (host: string): string => host.trim().toLowerCase();
@@ -471,15 +475,12 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 						),
 					}));
 					// The server has no password for sending to keep.
-					if (keepsSmtpPassword && isPasswordRequiredRefusal(cause)) {
+					if (keepsSmtpPassword && isPasswordRequiredRefusal(cause))
 						setAccountsBefore((before) =>
 							before?.filter(({ accountId }) => accountId !== activeAccountId),
 						);
-						setStep("account-password");
-						return;
-					}
-					setActiveAccountId(null);
-					setStep("credentials");
+					// Back to the fields, which still hold what was typed.
+					setStep("account-password");
 				},
 			},
 		);

@@ -61,7 +61,7 @@ export interface CredentialsStepProps {
 	username: string;
 	password: string;
 	/** The login an account sends with, when that is another one. */
-	smtpLogin?: { username: string; host: string };
+	smtpLogin?: { username: string; host: string; isOff?: boolean };
 	smtpPassword?: string;
 	/** Shown above the fields — the import flow says where the servers came from. */
 	notice?: React.ReactNode;
@@ -178,8 +178,10 @@ export function CredentialsStep({
 							autoComplete="off"
 						/>
 						<FieldDescription>
-							This account sends mail as {smtpLogin.username} through{" "}
-							{smtpLogin.host}.
+							{smtpLogin.isOff
+								? "Sending is turned off. When you turn it on, mail goes out as "
+								: "This account sends mail as "}
+							{smtpLogin.username} through {smtpLogin.host}.
 						</FieldDescription>
 					</Field>
 				)}

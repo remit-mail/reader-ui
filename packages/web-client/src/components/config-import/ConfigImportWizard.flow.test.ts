@@ -437,6 +437,8 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 			const dom = await openPassword({
 				accounts: [{ ...sender, smtpEnabled }],
 			});
+			assert.equal(/account sends mail as/.test(dom.text()), smtpEnabled);
+			assert.equal(/Sending is turned off/.test(dom.text()), !smtpEnabled);
 			dom.click(dom.byText("button", "Test and continue"));
 			assert.match(dom.text(), /Enter your username and both passwords/);
 			type(dom, "#credentials-smtp-password", "sending-password");
@@ -454,6 +456,19 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 			});
 		});
 	}
+
+	it("keeps both passwords when they can't be saved", async () => {
+		const dom = await openPassword({
+			accounts: [sender],
+			onSave: () => Promise.reject(new TypeError("Failed to fetch")),
+		});
+		type(dom, "#credentials-smtp-password", "sending-password");
+		dom.click(dom.byText("button", "Test and continue"));
+		await dom.waitFor(() => /Failed to fetch/.test(dom.text()));
+		const typed = (id: string) => dom.query<HTMLInputElement>(id)?.value;
+		assert.equal(typed("#credentials-password"), "mailbox-password");
+		assert.equal(typed("#credentials-smtp-password"), "sending-password");
+	});
 
 	const movedFrom = (before: Record<string, unknown>): Backend => ({
 		accountsBefore: [{ ...sender, imapHost: "old.example.test", ...before }],

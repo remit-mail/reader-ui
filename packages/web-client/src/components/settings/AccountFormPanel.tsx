@@ -794,7 +794,7 @@ export const AccountFormPanel = ({
 									<FieldError errors={[form.formState.errors.smtpPassword]} />
 									{waitsForPassword && (
 										<FieldDescription>
-											This account sends mail with a login of its own.
+											Sending mail has a login of its own.
 										</FieldDescription>
 									)}
 								</Field>
