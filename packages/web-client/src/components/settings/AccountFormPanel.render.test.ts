@@ -241,6 +241,32 @@ describe("AccountFormPanel — editing an account", () => {
 		);
 	});
 
+	const sendingOff = {
+		...account,
+		smtpEnabled: false,
+		smtpHost: "smtp.example.com",
+	};
+
+	it("leaves sending off when only a password is saved", async () => {
+		const dom = mount({ account: sendingOff });
+		dom.type(field(dom, "account-password"), "new-app-password");
+
+		await submit(dom);
+
+		const sent = body(saved());
+		assert.equal(sent.password, "new-app-password");
+		assert.equal(sent.smtpEnabled, undefined);
+		assert.equal(sent.smtpHost, undefined);
+	});
+
+	it("turns sending on for somebody who came to set it up", async () => {
+		const dom = mount({ account: sendingOff, focusSmtp: true });
+
+		await submit(dom);
+
+		assert.equal(body(saved()).smtpEnabled, true);
+	});
+
 	const refuse = (code: string, message: string): void => {
 		http.restore();
 		http = mockFetch((call) =>

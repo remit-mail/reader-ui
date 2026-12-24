@@ -342,6 +342,27 @@ export const CredentialsOverviewAllPending: Story = {
 	),
 };
 
+/** The import is done and the accounts are being read again. */
+export const CredentialsOverviewLoading: Story = {
+	render: () => (
+		<StepCredentialsOverview flow={importFlow(2)} accounts={undefined} />
+	),
+};
+
+/** The accounts could not be read after the import. */
+export const CredentialsOverviewNotRead: Story = {
+	render: () => (
+		<StepCredentialsOverview
+			flow={importFlow(2)}
+			accounts={undefined}
+			readFailure={{
+				error: new Error("The server did not answer."),
+				onRetry: () => undefined,
+			}}
+		/>
+	),
+};
+
 /** A password was entered and the server refused it — the row says why. */
 export const CredentialsOverviewSignInFailed: Story = {
 	render: () => (
