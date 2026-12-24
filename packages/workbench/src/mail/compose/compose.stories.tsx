@@ -808,6 +808,8 @@ export const ForwardWithoutTheRefusedFile: Story = {
 		);
 		await waitFor(() => expect(attachments()).toEqual(["attached"]));
 		await expect(page().queryByTestId("compose-refused-files")).toBeNull();
+		// Its next save would find no draft in the next story, which then gets this text.
+		await userEvent.click(page().getByRole("button", { name: "Discard" }));
 	},
 };
 
