@@ -692,7 +692,7 @@ export const useSaveDraft = ({
 		async (
 			target: OpenDraft,
 			data: DraftData,
-			acknowledge: () => void,
+			acknowledge: (mail: RemitImapOutboxMessageResponse) => void,
 		): Promise<SavedDraft> => {
 			showSaveState(target, SAVING);
 			const targetId = target.id;
@@ -735,7 +735,7 @@ export const useSaveDraft = ({
 						throw error;
 					});
 				forgetDraftCopy(queryClient, targetId);
-				acknowledge();
+				acknowledge(draft);
 				// That Send can still arrive, and then this is what goes out.
 				if (target.mayBeSent) target.sent = JSON.stringify(data);
 				showSaveState(target, SAVED);
@@ -755,7 +755,7 @@ export const useSaveDraft = ({
 					sendImmediately: false,
 				},
 			});
-			acknowledge();
+			acknowledge(result);
 			target.accountId = result.accountId;
 			adoptId(target, result.outboxMessageId, data);
 			readListAgain();
@@ -782,8 +782,10 @@ export const useSaveDraft = ({
 			const { written } = draft;
 			const text = textIdOf(data);
 			draft.known.push(text);
-			const answered = () => {
+			const answered = (mail: RemitImapOutboxMessageResponse) => {
 				draft.known = draft.known.slice(draft.known.lastIndexOf(text));
+				// A field that was left out keeps what remit had.
+				draft.known.push(textIdOf(mail));
 				acknowledge();
 			};
 			draft.unanswered += 1;

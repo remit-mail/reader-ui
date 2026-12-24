@@ -1018,4 +1018,18 @@ describe("a draft that was changed somewhere else", () => {
 		assert.equal(there(), "Invoice from the phone");
 		assert.match(harness.text(), CHANGED);
 	});
+
+	it("goes on with a text that remit keeps in its own way", async () => {
+		await mount(saved);
+		onCall = (call) =>
+			isWrite(call)
+				? change({ ...call, body: { ...call.body, htmlBody: "<p>Kept</p>" } })
+				: undefined;
+		for (const text of ["Invoice 2", "Invoice 3"]) {
+			harness.type(subject(), text);
+			await harness.wait(AUTOSAVE_MS);
+			assert.equal(there(), text);
+		}
+		assert.doesNotMatch(harness.text(), CHANGED);
+	});
 });
