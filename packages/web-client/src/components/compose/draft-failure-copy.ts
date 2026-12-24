@@ -115,19 +115,19 @@ export const leftDraftGoneDetail = (left: LeftMessage): string =>
 	`${quotedSubject(left.subject)} was already sent, deleted or moved to another account. Look in Sent and Drafts before you write it again. To go on with your text, ${opensAgain(left)}.`;
 
 const DRAFT_GONE =
-	"This draft is no longer here. It was moved to another account, sent or deleted somewhere else. What you typed is still below, but it is not saved. Look in Drafts and Sent first.";
+	"This draft is no longer here. It was moved to another account, sent or deleted somewhere else. Look in Drafts and Sent first. What you typed is not saved.";
 
-/** Said while the text is on the screen. It is a new message once somebody leaves it. */
-export const draftGoneMessage = (
-	mode: ComposeMode,
-	isForwarding: boolean,
-): string =>
-	`${DRAFT_GONE} To go on with this text, close this message and ${OPENS_AGAIN[mode]}.${isForwarding ? " Its files come along." : ""}`;
+/** In the alert that says either of the two below. */
+export const KEEP_AS_NEW_DRAFT = "Keep as a new draft";
+
+/** Said while the text is on the screen. */
+export const draftGoneMessage = (isForwarding: boolean): string =>
+	`${DRAFT_GONE} To go on with it, keep it as a new draft.${isForwarding ? " Its files come along." : ""}`;
 
 /** The mail went out while somebody typed on, so only this screen has the rest. */
-export const sentWithoutLastChangesMessage = (mode: ComposeMode): string =>
-	`This message was sent without your last changes. They are still below, but they are not saved. To send them too, close this message and ${OPENS_AGAIN[mode]}.`;
+export const SENT_WITHOUT_LAST_CHANGES =
+	"This message was sent without your last changes. They are not saved. To send them too, keep them as a new draft.";
 
 /** After either of these, when another text of that draft waits as well. */
-export const OTHER_COMES_BACK =
-	"The other text comes back when you do that again.";
+export const otherComesBackMessage = (mode: ComposeMode): string =>
+	`The other text comes back the next time you ${OPENS_AGAIN[mode]}.`;

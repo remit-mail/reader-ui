@@ -927,17 +927,6 @@ export const useSaveDraft = ({
 		[contentOf],
 	);
 
-	/** Autosaves now instead of in two seconds, and says whether remit has it then. */
-	const finishSave = useCallback(
-		async (draft: OpenDraft, data: DraftData): Promise<boolean> => {
-			saveDraft(draft, data);
-			draft.scheduled?.write();
-			await draft.writes;
-			return isSaved(draft, data);
-		},
-		[saveDraft, isSaved],
-	);
-
 	return {
 		saveState,
 		saveDraft,
@@ -946,7 +935,6 @@ export const useSaveDraft = ({
 		isOpen,
 		closeDraft,
 		isSaved,
-		finishSave,
 		findUnansweredSend,
 		isSending,
 		/** Another composer sent it, while it was open here as well. */

@@ -119,17 +119,18 @@ import {
 	draftGoneMessage,
 	goneWithoutOtherDetail,
 	goneWithoutTextDetail,
+	KEEP_AS_NEW_DRAFT,
 	type LeftMessage,
 	leftDraftGoneDetail,
 	leftSaveFailedDetail,
 	leftSendFailedDetail,
-	OTHER_COMES_BACK,
+	otherComesBackMessage,
 	quotedSubject,
 	reportedDetail,
+	SENT_WITHOUT_LAST_CHANGES,
 	saveFailedDetail,
 	sendFailedDetail,
 	sentWithoutDetail,
-	sentWithoutLastChangesMessage,
 	sentWithoutOtherDetail,
 } from "./draft-failure-copy.js";
 import {
@@ -179,9 +180,10 @@ interface ComposeFormProps {
 	insertion?: ComposeInsertion;
 	/**
 	 * The id the draft got, for the owner to record: from the first autosave, or
-	 * from a change of From, which gives a saved draft another one.
+	 * from a change of From, which gives a saved draft another one. Without an id the
+	 * text of a draft that is gone starts again as a new one.
 	 */
-	onDraftCreated: (outboxMessageId: string) => void;
+	onDraftCreated: (outboxMessageId: string | undefined) => void;
 	onClose: () => void;
 	closeRequestRef?: { current: (() => Promise<CloseAnswer>) | null };
 	/** Throws away what was typed since the last save, before the surface closes. */
@@ -264,9 +266,6 @@ const NO_TO_ADDRESS_MESSAGE = "Add a To address before sending.";
  * this refusal exists to make impossible rather than merely unlikely (#845.5).
  */
 const QUOTE_LOADING_MESSAGE = "Loading the message you're quoting.";
-
-/** How long Discard waits for a save before it asks. */
-const DISCARD_WAITS_MS = 1000;
 
 const NOT_SAVED: ComposeSaveState = {
 	status: "unsaved",
@@ -571,7 +570,7 @@ export const ComposeForm = ({
 	const editorReportRef = useRef<RichTextValue | undefined>(undefined);
 	/** The document that was opened, in the editor's own words. */
 	const openedTextRef = useRef<{ generation: number; text: string }>(undefined);
-	/** The fields were filled with text that remit didn't have. */
+	/** The fields were filled with text that remit didn't have, and still doesn't. */
 	const filledUnsavedRef = useRef(false);
 	const smtpConfigureRef = useRef<HTMLButtonElement>(null);
 	const otherTextRef = useRef<HTMLButtonElement>(null);
@@ -728,6 +727,7 @@ export const ComposeForm = ({
 	const handleDraftSaved = (saved: SavedDraft, savedDraft: OpenDraft) => {
 		dropNotices(savedDraft, "save");
 		if (savedDraft !== openDraft) return;
+		filledUnsavedRef.current = false;
 		const { draft, chosenAccountId } = saved;
 		refreshAttachmentLinks(draft.attachments);
 		if (draft.accountId === chosenAccountId) return;
@@ -778,7 +778,6 @@ export const ComposeForm = ({
 		isOpen,
 		closeDraft,
 		isSaved,
-		finishSave,
 		findUnansweredSend,
 		isSending,
 		wasSentElsewhere,
@@ -1620,7 +1619,7 @@ export const ComposeForm = ({
 	// asked for.
 	const spellcheck = useMemo(() => composeSpellcheck(pushError), [pushError]);
 
-	const goneMessage = draftGoneMessage(mode, isForwarding);
+	const goneMessage = draftGoneMessage(isForwarding);
 	const filledDraftRef = useRef<OpenDraft>(undefined);
 	const whenLeft = () => {
 		const isEmpty = isFormEmpty(
@@ -1630,7 +1629,9 @@ export const ComposeForm = ({
 			subject,
 			body,
 		);
-		openDraft.leftWith = isEmpty ? undefined : typedContent();
+		const typed = typedContent();
+		// Left before it has loaded, so the text of the visit before is the last one.
+		if (typed) openDraft.leftWith = isEmpty ? undefined : typed;
 		const { isGone, isClosed } = openDraft;
 		if (!isGone || openDraft.isBeingSent) return;
 		const next = keepLeftText(openDraft);
@@ -2133,7 +2134,9 @@ export const ComposeForm = ({
 				if (!savedId) return;
 				deleteMutation
 					.mutateAsync({ path: { outboxMessageId: savedId } })
-					.catch((error: unknown) =>
+					.catch((error: unknown) => {
+						// Gone already, which is what was asked for.
+						if (isNotFound(error)) return;
 						pushError({
 							title: "Couldn't discard draft",
 							detail: mayHaveHappened(error)
@@ -2141,8 +2144,8 @@ export const ComposeForm = ({
 								: plainReason(error),
 							reportDetail: reportedDetail(error),
 							error,
-						}),
-					);
+						});
+					});
 			});
 		}
 		if (isOpen(openDraft)) onClose();
@@ -2158,59 +2161,39 @@ export const ComposeForm = ({
 		onClose,
 	]);
 
-	const holdsUnsavedText = async (): Promise<boolean> => {
+	/**
+	 * Text that the app knows to be on this screen alone. What waits for its autosave
+	 * goes without a question: Discard deletes the draft it would be saved in.
+	 */
+	const holdsUnsavedText = (): boolean => {
 		if (outboxMessageId && !draftLoaded)
 			return hasUnsavedEdits(openDraft, placeRef.current);
-		if (draftIsGone) return true;
-		const to = fieldHandles.to.current?.commitPending();
-		const cc = fieldHandles.cc.current?.commitPending();
-		const bcc = fieldHandles.bcc.current?.commitPending();
-		if ([to, cc, bcc].some((field) => field?.unparsed.trim())) return true;
-		const recipients: Recipients = {
-			to: to?.addresses ?? toAddresses,
-			cc: cc?.addresses ?? ccAddresses,
-			bcc: bcc?.addresses ?? bccAddresses,
-		};
+		if (isFormEmpty(toAddresses, ccAddresses, bccAddresses, subject, body))
+			return false;
+		if (draftIsGone || filledUnsavedRef.current) return true;
 		const opened = openedTextRef.current;
 		const openedText =
 			opened?.generation === documentGeneration ? opened.text : initialText;
 		// A reply that nobody wrote in has recipients, a subject and a signature.
 		const isTyped =
-			filledUnsavedRef.current ||
 			recipientEdits.hasAdded ||
 			(subjectEditedRef.current && subject.trim() !== "") ||
 			(body.text.trim() !== "" && body.text !== openedText);
 		if (!isTyped) return false;
-		const payload = draftPayload(autosavesUnder, recipients, filesAreIn);
-		if (!payload || (!openDraft.id && recipients.to.length === 0)) return true;
-		if (draftIsUnchanged(payload)) return false;
-		if (saveState.status === "error") return true;
-		return !(await Promise.race([
-			finishSave(openDraft, payload),
-			new Promise<false>((resolve) => {
-				setTimeout(() => resolve(false), DISCARD_WAITS_MS);
-			}),
-		]));
+		const canBeSaved =
+			!!autosavesUnder &&
+			(openDraft.id !== undefined ||
+				toAddresses.length + pendingTo.entries.length > 0);
+		return !canBeSaved || saveState.status === "error";
 	};
-	const isCheckingRef = useRef(false);
-	/**
-	 * Asks first when text would go that nobody saved. Autosave is two seconds
-	 * behind, so what was typed last goes out now instead of asking about it at
-	 * nearly every press.
-	 */
-	const requestDiscard = async () => {
-		if (isCheckingRef.current) return;
-		isCheckingRef.current = true;
-		const asksFirst = other !== undefined || (await holdsUnsavedText());
-		isCheckingRef.current = false;
-		// Send was pressed meanwhile, so the mail is on its way.
-		if (openDraft.isBeingSent) return;
-		if (!asksFirst) handleDiscard();
-		else if (isOpen(openDraft)) {
-			// It would lie over the question on a desktop, and says the same.
-			dropNotices(openDraft, "save");
-			setAsks("draft");
+	const requestDiscard = () => {
+		if (!other && !holdsUnsavedText()) {
+			handleDiscard();
+			return;
 		}
+		// It would lie over the question on a desktop, and says the same.
+		dropNotices(openDraft, "save");
+		setAsks("draft");
 	};
 
 	// The refusal is announced first and moved to second. Focus alone carried
@@ -2367,10 +2350,22 @@ export const ComposeForm = ({
 						>
 							<TriangleAlert aria-hidden="true" />
 							<AlertDescription>
-								{openDraft.isClosed
-									? sentWithoutLastChangesMessage(mode)
-									: goneMessage}
-								{otherWaitsOf === openDraft ? ` ${OTHER_COMES_BACK}` : null}
+								<div>
+									{openDraft.isClosed ? SENT_WITHOUT_LAST_CHANGES : goneMessage}
+									{otherWaitsOf === openDraft
+										? ` ${otherComesBackMessage(mode)}`
+										: null}
+								</div>
+								<Button
+									variant="secondary"
+									className="mt-2 h-11 desktop:h-8"
+									onClick={() => {
+										dismissRefusal();
+										onDraftCreated(undefined);
+									}}
+								>
+									{KEEP_AS_NEW_DRAFT}
+								</Button>
 							</AlertDescription>
 						</Alert>
 					) : null}
@@ -2511,7 +2506,7 @@ export const ComposeForm = ({
 						send={sendState}
 						onSend={attemptSend}
 						onBlocked={reportBlocked}
-						onDiscard={() => void requestDiscard()}
+						onDiscard={requestDiscard}
 						save={
 							openDraft.isClosed
 								? undefined
