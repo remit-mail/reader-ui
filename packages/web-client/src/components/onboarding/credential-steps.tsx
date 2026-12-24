@@ -168,6 +168,13 @@ export function CredentialsStep({
 						<FieldLabel htmlFor="credentials-smtp-password">
 							Password for sending mail
 						</FieldLabel>
+						{/* Above the field: below it, the buttons cover it on a phone. */}
+						<FieldDescription>
+							{smtpLogin.isOff
+								? "Sending is turned off. When you turn it on, mail goes out as "
+								: "This account sends mail as "}
+							{smtpLogin.username} through {smtpLogin.host}.
+						</FieldDescription>
 						<PasswordInput
 							id="credentials-smtp-password"
 							value={localSmtpPassword}
@@ -177,12 +184,6 @@ export function CredentialsStep({
 							}}
 							autoComplete="off"
 						/>
-						<FieldDescription>
-							{smtpLogin.isOff
-								? "Sending is turned off. When you turn it on, mail goes out as "
-								: "This account sends mail as "}
-							{smtpLogin.username} through {smtpLogin.host}.
-						</FieldDescription>
 					</Field>
 				)}
 				<AppPasswordHint url={appPasswordUrl} />
@@ -239,6 +240,7 @@ export function ConnectionTestStep({
 	});
 	const [attempt, setAttempt] = useState(0);
 	const smtpConfigured = !smtpUntested && smtpConfig.host.trim() !== "";
+	const smtpNotTested = smtpUntested ? "pending" : "ok";
 	const imapTls = securityToApi(imapConfig.security);
 	const smtpTls = securityToApi(smtpConfig.security);
 
@@ -285,7 +287,7 @@ export function ConnectionTestStep({
 
 					setTestResult({
 						imapState: imapOk ? "ok" : "failed",
-						smtpState: smtpConfigured ? "running" : "ok",
+						smtpState: smtpConfigured ? "running" : smtpNotTested,
 						imapDetail: imapOk
 							? `Connected — ${imapConfig.host}:${imapConfig.port}`
 							: data.imapError,
@@ -317,7 +319,7 @@ export function ConnectionTestStep({
 							setTestResult({
 								imapState: imapOk ? "ok" : "failed",
 								smtpState: !smtpConfigured
-									? "ok"
+									? smtpNotTested
 									: data.smtpSuccess
 										? "ok"
 										: "failed",
@@ -357,7 +359,7 @@ export function ConnectionTestStep({
 					const msg = err instanceof Error ? err.message : "Connection failed";
 					setTestResult({
 						imapState: "failed",
-						smtpState: "failed",
+						smtpState: smtpConfigured ? "failed" : smtpNotTested,
 						imapDetail: msg,
 						smtpDetail: msg,
 						rawError: msg,

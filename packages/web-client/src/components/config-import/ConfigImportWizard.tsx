@@ -26,6 +26,7 @@ import type {
 	RemitImapAccountResponse,
 	RemitImapConfigImportReport,
 } from "@remit/api-http-client/types.gen.ts";
+import { changedServers, smtpLoginOf } from "@remit/data-ports/account-servers";
 import { Button, FailureAlert, stepsAround } from "@remit/ui";
 import { Server } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -66,6 +67,7 @@ import type { Flow } from "../onboarding/FlowStep";
 import {
 	deriveUseDifferentSmtpCreds,
 	isPasswordRequiredRefusal,
+	whyNotSaved,
 } from "../settings/account-form-helpers";
 import { ProviderSignInStep } from "../sign-in/ProviderSignInStep";
 import {
@@ -124,7 +126,7 @@ const smtpOf = (account: RemitImapAccountResponse): ServerConfig => ({
  * The login an account sends with, when that is another one. With sending
  * turned off too: the server asks for its password all the same.
  */
-const smtpLoginOf = (
+const ownSmtpLoginOf = (
 	account: RemitImapAccountResponse,
 ): { username: string; host: string; isOff: boolean } | undefined =>
 	account.smtpHost.trim() && deriveUseDifferentSmtpCreds(account)
@@ -135,8 +137,6 @@ const smtpLoginOf = (
 			}
 		: undefined;
 
-const hostKey = (host: string): string => host.trim().toLowerCase();
-
 /**
  * Whether an import left the server and the login for sending as they were. The
  * server then keeps the password it has for them.
@@ -146,10 +146,8 @@ const sendsAsBefore = (
 	before: RemitImapAccountResponse | undefined,
 ): boolean =>
 	before !== undefined &&
-	hostKey(before.smtpHost) === hostKey(account.smtpHost) &&
-	before.smtpPort === account.smtpPort &&
-	before.smtpTls === account.smtpTls &&
-	before.smtpUsername.trim() === account.smtpUsername.trim();
+	!changedServers(before, account).smtp &&
+	smtpLoginOf(before) === smtpLoginOf(account);
 
 /**
  * An account the import landed, as the credentials screen reads it.
@@ -275,7 +273,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	const activeAccount = activeAccountId
 		? accountsById.get(activeAccountId)
 		: undefined;
-	const ownSmtpLogin = activeAccount && smtpLoginOf(activeAccount);
+	const ownSmtpLogin = activeAccount && ownSmtpLoginOf(activeAccount);
 	const keepsSmtpPassword =
 		activeAccount !== undefined &&
 		ownSmtpLogin !== undefined &&
@@ -469,10 +467,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 				onError: (cause: unknown) => {
 					setAccountFailures((failures) => ({
 						...failures,
-						[activeAccountId]: errorText(
-							cause,
-							"The password was verified but could not be stored. Try again.",
-						),
+						[activeAccountId]: whyNotSaved(cause),
 					}));
 					// The server has no password for sending to keep.
 					if (keepsSmtpPassword && isPasswordRequiredRefusal(cause))
@@ -718,9 +713,9 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 					smtpConfig={smtpOf(activeAccount)}
 					smtpUntested={
 						activeAccount.smtpHost && !activeAccount.smtpEnabled
-							? "Turned off"
+							? "Not tested: sending is turned off"
 							: keepsSmtpPassword
-								? "Its password stays the same"
+								? "Not tested: its password stays the same"
 								: undefined
 					}
 					username={credentials.username}

@@ -9,6 +9,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { createElement } from "react";
+import "../../lib/client";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { makeAccount } from "../../test-support/fixtures";
 import {
@@ -312,20 +313,73 @@ describe("AccountFormPanel — editing an account", () => {
 		assert.equal(dom.text().split("Nothing was saved.").length, 2);
 	});
 
-	it("brings the SMTP password back when the account still sends with its own login", async () => {
-		refuse("account_password_required", "Enter the password for sending.");
-		const dom = mount({
-			account: { ...account, smtpUsername: "sender@example.com" },
-		});
-		dom.type(field(dom, "account-password"), "new-app-password");
-		dom.type(field(dom, "smtp-host"), "smtp.example.net");
+	const ownSmtpLogin = { ...account, smtpUsername: "sender@example.com" };
+
+	it("saves that sending no longer has its own login, without a password", async () => {
+		const dom = mount({ account: ownSmtpLogin });
 		dom.click(field(dom, "smtp-different-credentials"));
+
+		await submit(dom);
+
+		const sent = body(saved());
+		assert.equal(sent.smtpUsername, "");
+		assert.equal(sent.password, undefined);
+		assert.equal(sent.smtpPassword, undefined);
+	});
+
+	it("sends no SMTP login when the box was off and stays off", async () => {
+		const dom = mount({ account });
+
+		await submit(dom);
+
+		assert.equal(body(saved()).smtpUsername, undefined);
+	});
+
+	it("asks for the account's password once sending no longer has its own login", async () => {
+		refuse("account_password_required", "Enter the password of alice.");
+		const dom = mount({ account: ownSmtpLogin });
+		dom.click(field(dom, "smtp-different-credentials"));
+
+		await submit(dom);
+
+		const password = field(dom, "account-password");
+		assert.equal(dom.document.activeElement, password);
+		assert.match(dom.text(), /Enter the password of alice\./);
 		assert.equal(dom.query("#smtp-password"), null);
+
+		dom.type(password, "app-password");
+		await submit(dom);
+
+		const again = http.calls.filter(({ method }) => method === "PATCH")[1];
+		assert.equal(body(again).smtpUsername, "");
+		assert.equal(body(again).password, "app-password");
+	});
+
+	it("asks for the SMTP password while sending keeps its own login", async () => {
+		refuse("account_password_required", "Enter the password for sending.");
+		const dom = mount({ account: ownSmtpLogin });
+		dom.type(field(dom, "smtp-host"), "smtp.example.net");
 
 		await submit(dom);
 
 		assert.equal(dom.document.activeElement, field(dom, "smtp-password"));
 		assert.match(dom.text(), /Enter the password for sending\./);
+	});
+
+	it("says what to do when the connection is lost", async () => {
+		http.restore();
+		http = mockFetch((call) =>
+			call.method === "PATCH"
+				? Promise.reject(new TypeError("Failed to fetch"))
+				: { accounts: [account], mailboxes: [] },
+		);
+		const dom = mount({ account });
+
+		await submit(dom);
+
+		assert.match(dom.text(), /can't tell if the account was saved/);
+		assert.match(dom.text(), /Check your internet connection and try again/);
+		assert.doesNotMatch(dom.text(), /Failed to fetch/);
 	});
 
 	it("switches an imported account on and syncs it once it has its password", async () => {

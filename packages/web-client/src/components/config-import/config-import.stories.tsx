@@ -1,7 +1,10 @@
 import { stepsAround } from "@remit/ui";
 import { Server } from "@remit/ui/icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
+import { expect, within } from "storybook/test";
+import "../../lib/client";
 import {
 	groupReportSections,
 	pendingFolders,
@@ -9,9 +12,15 @@ import {
 	sectionResults,
 	writeFailure,
 } from "../../lib/config-import";
-import { CredentialsStep } from "../onboarding/credential-steps";
+import { NetworkError } from "../../lib/network-error";
+import { onboardingHandlers } from "../../mocks/story-frame/onboarding-handlers";
+import {
+	ConnectionTestStep,
+	CredentialsStep,
+} from "../onboarding/credential-steps";
 import type { Flow } from "../onboarding/FlowStep";
 import { StepWelcome } from "../onboarding/OnboardingWizard";
+import { whyNotSaved } from "../settings/account-form-helpers";
 import { ConfigExportCard } from "../settings/ConfigExportCard";
 import {
 	accountsAllConnected,
@@ -438,6 +447,80 @@ export const AccountPasswordForSending: Story = {
 			smtpLogin={{ username: "sender@example.net", host: "smtp.example.net" }}
 		/>
 	),
+};
+
+/** A narrow phone with the keyboard open: what the field is for stays readable. */
+export const AccountPasswordForSendingKeyboard: Story = {
+	globals: { viewport: { value: "mobileNarrow", isRotated: false } },
+	render: () => (
+		<div className="flex h-105 flex-col">
+			<CredentialsStep
+				flow={importFlow(2)}
+				{...passwordStepProps}
+				smtpLogin={{
+					username: "sender@example.net",
+					host: "smtp.example.net",
+					isOff: true,
+				}}
+			/>
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		canvas.getByLabelText("Password for sending mail").focus();
+		const sentence = canvas.getByText(/When you turn it on, mail goes out as/);
+		const button = canvas.getByRole("button", { name: "Test and continue" });
+		await expect(sentence.getBoundingClientRect().bottom).toBeLessThan(
+			button.getBoundingClientRect().top,
+		);
+	},
+};
+
+/** The connection was lost while the passwords were saved. */
+export const AccountPasswordNotSaved: Story = {
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	render: () => (
+		<CredentialsStep
+			flow={importFlow(2)}
+			{...passwordStepProps}
+			password="mailbox-password"
+			error={whyNotSaved(new NetworkError(new TypeError("Failed to fetch")))}
+		/>
+	),
+};
+
+/** Sending is turned off, so only the server for reading mail gets a check. */
+export const ConnectionTestSendingOff: Story = {
+	parameters: { msw: { handlers: onboardingHandlers() } },
+	render: () => (
+		<QueryClientProvider client={new QueryClient()}>
+			<ConnectionTestStep
+				flow={importFlow(2)}
+				email="shop@example.net"
+				imapConfig={{ host: "mail.example.net", port: 993, security: "tls" }}
+				smtpConfig={{ host: "smtp.example.net", port: 465, security: "tls" }}
+				smtpUntested="Not tested: sending is turned off"
+				username="shop@example.net"
+				password="mailbox-password"
+				successLabel="Save and continue"
+				onSuccess={() => undefined}
+				onBackToCredentials={() => undefined}
+				onBackToServers={() => undefined}
+			/>
+		</QueryClientProvider>
+	),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(await canvas.findByText("Connection verified")).toBeVisible();
+		await expect(
+			canvas.getByText("Not tested: sending is turned off"),
+		).toBeVisible();
+	},
+};
+
+export const ConnectionTestSendingOffPhone: Story = {
+	...ConnectionTestSendingOff,
+	globals: { viewport: { value: "mobile", isRotated: false } },
 };
 
 /** Retry after a refused password: the server's own words, then the fix. */

@@ -457,6 +457,18 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 		});
 	}
 
+	it("doesn't mark sending as tested while it is turned off", async () => {
+		const dom = await openPassword({
+			accounts: [{ ...sender, smtpEnabled: false }],
+		});
+		type(dom, "#credentials-smtp-password", "sending-password");
+		dom.click(dom.byText("button", "Test and continue"));
+		await dom.waitFor(() => /Connection verified/.test(dom.text()));
+
+		assert.match(dom.text(), /Not tested: sending is turned off/);
+		assert.equal(dom.queryAll(".bg-success").length, 1);
+	});
+
 	it("keeps both passwords when they can't be saved", async () => {
 		const dom = await openPassword({
 			accounts: [sender],
@@ -464,7 +476,10 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 		});
 		type(dom, "#credentials-smtp-password", "sending-password");
 		dom.click(dom.byText("button", "Test and continue"));
-		await dom.waitFor(() => /Failed to fetch/.test(dom.text()));
+		await dom.waitFor(() =>
+			/Check your internet connection and try again/.test(dom.text()),
+		);
+		assert.doesNotMatch(dom.text(), /Failed to fetch/);
 		const typed = (id: string) => dom.query<HTMLInputElement>(id)?.value;
 		assert.equal(typed("#credentials-password"), "mailbox-password");
 		assert.equal(typed("#credentials-smtp-password"), "sending-password");
@@ -479,7 +494,9 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 		const dom = await openPassword(movedFrom({}));
 		assert.equal(dom.query("#credentials-smtp-password"), null);
 		dom.click(dom.byText("button", "Test and continue"));
-		await dom.waitFor(() => /Its password stays the same/.test(dom.text()));
+		await dom.waitFor(() =>
+			/Not tested: its password stays the same/.test(dom.text()),
+		);
 		await dom.waitFor(() => saves().length > 0);
 
 		assert.equal(tests()[0]?.body?.smtpHost, "");

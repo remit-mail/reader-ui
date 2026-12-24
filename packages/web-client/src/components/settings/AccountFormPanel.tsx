@@ -30,7 +30,6 @@ import {
 import { Check, LoaderCircle, X } from "@remit/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { type DefaultValues, useForm } from "react-hook-form";
 import { z } from "zod";
 import { useComposeLanguages } from "../../hooks/useComposeLanguages";
@@ -51,6 +50,7 @@ import {
 	deriveUseDifferentSmtpCreds,
 	isPasswordRequiredRefusal,
 	passwordToAskFor,
+	whyNotSaved,
 } from "./account-form-helpers.js";
 
 const securityOf = (tls?: boolean, startTls?: boolean): ServerSecurity => {
@@ -247,12 +247,16 @@ export const AccountFormPanel = ({
 
 		if (account) {
 			// Against what the form opened with: the account may be read again since.
-			const servers = changedServers(values, form.formState.defaultValues);
+			const opened = form.formState.defaultValues;
+			const servers = changedServers(values, opened);
+			const dropsSmtpLogin =
+				opened?.useDifferentSmtpCreds && !values.useDifferentSmtpCreds;
 			updateMutation.mutate(
 				{
 					path: { accountId: account.accountId },
 					body: {
 						...credentials,
+						...(dropsSmtpLogin && { smtpUsername: "" }),
 						...servers,
 						// Only for somebody who came here to send mail. Another SMTP server
 						// turns it on by itself.
@@ -270,12 +274,8 @@ export const AccountFormPanel = ({
 						const field = passwordToAskFor(
 							servers,
 							values.password,
-							values.useDifferentSmtpCreds ||
-								deriveUseDifferentSmtpCreds(account),
+							!!values.useDifferentSmtpCreds,
 						);
-						// Its field is only there, to take the focus, while the box is ticked.
-						if (field === "smtpPassword")
-							flushSync(() => form.setValue("useDifferentSmtpCreds", true));
 						form.setError(
 							field,
 							{ message: formatErrorMessage(error) },
@@ -511,7 +511,7 @@ export const AccountFormPanel = ({
 									? "This page can't tell if the account was saved."
 									: "Nothing was saved."
 							}
-							error={saveError}
+							error={whyNotSaved(saveError)}
 						/>
 					)}
 					<Button type="button" variant="secondary" onClick={onClose}>
