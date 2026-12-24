@@ -254,8 +254,12 @@ export const AccountFormPanel = ({
 					body: {
 						...credentials,
 						...servers,
+						// Only for somebody who came here to send mail. Another SMTP server
+						// turns it on by itself.
 						smtpEnabled:
-							values.smtpHost && !account.smtpEnabled ? true : undefined,
+							focusSmtp && values.smtpHost && !account.smtpEnabled
+								? true
+								: undefined,
 						// An import leaves the account switched off until it has a password.
 						isActive: waitsForPassword && values.password ? true : undefined,
 					},

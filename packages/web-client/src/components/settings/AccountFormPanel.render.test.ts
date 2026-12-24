@@ -241,6 +241,27 @@ describe("AccountFormPanel — editing an account", () => {
 		);
 	});
 
+	for (const focusSmtp of [false, true]) {
+		it(`${focusSmtp ? "turns sending on for somebody who came to set it up" : "leaves sending off when only a password is saved"}`, async () => {
+			const dom = mount({
+				account: {
+					...account,
+					smtpEnabled: false,
+					smtpHost: "smtp.example.com",
+				},
+				focusSmtp,
+			});
+			dom.type(field(dom, "account-password"), "new-app-password");
+
+			await submit(dom);
+
+			const sent = body(saved());
+			assert.equal(sent.password, "new-app-password");
+			assert.equal(sent.smtpEnabled, focusSmtp || undefined);
+			assert.equal(sent.smtpHost, undefined);
+		});
+	}
+
 	const refuse = (code: string, message: string): void => {
 		http.restore();
 		http = mockFetch((call) =>

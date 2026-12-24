@@ -198,6 +198,8 @@ export interface ConnectionTestStepProps {
 	password: string;
 	/** What it sends with, when that is another login. */
 	smtpCredentials?: { username: string; password: string };
+	/** Why sending is not tested, for an account that has a server for it. */
+	smtpUntested?: string;
 	/** Where Back goes when the server refused the credential. */
 	onBackToCredentials: () => void;
 	/**
@@ -220,6 +222,7 @@ export function ConnectionTestStep({
 	username,
 	password,
 	smtpCredentials,
+	smtpUntested,
 	onSuccess,
 	onBackToCredentials,
 	onBackToServers,
@@ -233,7 +236,7 @@ export function ConnectionTestStep({
 		phase: "running",
 	});
 	const [attempt, setAttempt] = useState(0);
-	const smtpConfigured = smtpConfig.host.trim() !== "";
+	const smtpConfigured = !smtpUntested && smtpConfig.host.trim() !== "";
 	const imapTls = securityToApi(imapConfig.security);
 	const smtpTls = securityToApi(smtpConfig.security);
 
@@ -261,7 +264,7 @@ export function ConnectionTestStep({
 					imapPort: imapConfig.port,
 					imapTls: imapTls.tls,
 					imapStartTls: imapTls.startTls,
-					smtpHost: smtpConfig.host,
+					smtpHost: smtpConfigured ? smtpConfig.host : "",
 					smtpPort: smtpConfig.port,
 					smtpTls: smtpTls.tls,
 					smtpStartTls: smtpTls.startTls,
@@ -425,7 +428,8 @@ export function ConnectionTestStep({
 					detail={
 						smtpConfigured
 							? testResult.smtpDetail
-							: "Not set up — you can add sending later in Settings"
+							: (smtpUntested ??
+								"Not set up — you can add sending later in Settings")
 					}
 					state={testResult.smtpState}
 				/>
