@@ -52,7 +52,6 @@ interface WizardEntry {
 	startMode?: MatchMode;
 	escalatedScope?: string;
 	escalatedTotal?: number;
-	erases?: boolean;
 	scope?: RuleScope;
 	restriction?: SelectionRestriction;
 	runState?: RunState;
@@ -236,7 +235,7 @@ function WizardDriver({
 				? ruleRestriction
 				: undefined;
 	const blockedReason =
-		stepRestriction ?? stepBlockedReason(current, draft, count);
+		stepRestriction ?? stepBlockedReason(current, draft, count, entry.verb);
 
 	const sample = {
 		messages:
@@ -249,10 +248,10 @@ function WizardDriver({
 		runState === "backApplyFailed" || runState === "runStopped"
 			? covered.slice(0, 2)
 			: [];
+	const matched = entry.escalatedTotal ?? covered.length;
+	const failed = entry.failedBeyondNamed ?? entry.leftAlone ?? failures.length;
 	const applied =
-		runState === "backApplyRunning"
-			? 0
-			: covered.length - failures.length - (entry.leftAlone ?? 0);
+		runState === "backApplyRunning" ? 0 : Math.max(0, matched - failed);
 
 	const advance = () => {
 		if (blockedReason) {
@@ -389,18 +388,16 @@ function WizardDriver({
 				until,
 				ruleName: steps.includes("name") ? ruleName : undefined,
 				escalatedScope: escalated,
-				erases: entry.erases,
 				sample,
 			}}
 			run={{
 				state: runState,
 				verb: entry.verb,
 				scope,
-				matched: covered.length,
+				matched,
 				applied,
 				failures,
-				failedCount:
-					entry.failedBeyondNamed ?? entry.leftAlone ?? failures.length,
+				failedCount: failed,
 				failureReason: entry.runFailureReason,
 				refusal: entry.runRefusal,
 				unconfirmed: entry.runUnconfirmed,
@@ -1100,10 +1097,34 @@ export const RunRuleUnconfirmed: Story = {
 	),
 };
 
+export const RunRuleRefused: Story = {
+	name: "Run — the server refused the rule",
+	play: shows([
+		"Couldn't save the rule",
+		"Nothing has changed. This account can't hold more filters.",
+		"Try again",
+	]),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "commitFailed",
+				runRefusal: "This account can't hold more filters.",
+			}}
+		/>
+	),
+};
+
 export const RunDeleteUnconfirmed: Story = {
 	name: "Run — mail may be deleted",
 	play: shows(
-		["Remit isn't sure this worked", /some mail may be deleted already/],
+		[
+			"Remit isn't sure this worked",
+			/some mail may be deleted already\. Try again does only what is left of these 3 messages\./,
+		],
 		[/Nothing has changed/],
 	),
 	render: () => (
@@ -1323,6 +1344,33 @@ export const RunRuleSavedMoveBrokeOff: Story = {
 	),
 };
 
+/** The ticked mail in other folders was refused, and the inbox pass got no answer. */
+export const RunRuleSavedRefusedAndUnsure: Story = {
+	name: "Run — rule saved, move refused, pass not confirmed",
+	play: shows(
+		[
+			"Rule saved — Remit isn't sure about the rest",
+			/The mail below wasn't moved\. That folder is read only\. The rest may have moved too\./,
+			"Not organized",
+			/^Retry/,
+		],
+		["Not confirmed", /stayed where it was/],
+	),
+	render: () => (
+		<Flow
+			preselected={3}
+			openAt={{
+				verb: "organize",
+				startAt: "run",
+				scope: "standing",
+				runState: "runStopped",
+				runRefusal: "That folder is read only.",
+				runUnconfirmed: true,
+			}}
+		/>
+	),
+};
+
 /** The mail server takes a match in passes. This one ended with more to go. */
 export const RunMoreMayMatch: Story = {
 	name: "Run — more may match",
@@ -1507,18 +1555,6 @@ export const EscalatedApplyTo: Story = {
 
 export const EscalatedReview: Story = {
 	name: "Select all matching — review",
-	play: shows(['Delete all 1,284 messages matching "npm".']),
-	render: () => (
-		<Flow
-			messages={SELECTION_SEARCH_SAMPLE}
-			preselected={4}
-			openAt={escalatedEntry("delete", "review")}
-		/>
-	),
-};
-
-export const EscalatedReviewInTrash: Story = {
-	name: "Select all matching — review, in Trash",
 	play: shows([
 		'Delete all 1,284 messages matching "npm".',
 		"This covers messages not shown in the list.",
@@ -1527,7 +1563,7 @@ export const EscalatedReviewInTrash: Story = {
 		<Flow
 			messages={SELECTION_SEARCH_SAMPLE}
 			preselected={4}
-			openAt={{ ...escalatedEntry("delete", "review"), erases: true }}
+			openAt={escalatedEntry("delete", "review")}
 		/>
 	),
 };
@@ -1571,7 +1607,7 @@ export const EscalatedMoveFolder: Story = {
 
 export const EscalatedRunning: Story = {
 	name: "Select all matching — running",
-	play: shows(["Deleting 12 messages…", "Stop the run"]),
+	play: shows(["Deleting 1,284 messages…", "Stop the run"]),
 	render: () => (
 		<Flow
 			messages={SELECTION_SEARCH_SAMPLE}
@@ -1586,7 +1622,12 @@ export const EscalatedRunning: Story = {
 
 export const EscalatedStopped: Story = {
 	name: "Select all matching — stopped part-way",
-	play: shows(["Stopped after 10", /10 of 12 deleted/]),
+	play: shows([
+		"Stopped after 1,043",
+		/1,043 of 1,284 deleted/,
+		"and 239 more",
+		"Retry 241",
+	]),
 	render: () => (
 		<Flow
 			messages={SELECTION_SEARCH_SAMPLE}
@@ -1594,6 +1635,7 @@ export const EscalatedStopped: Story = {
 			openAt={{
 				...escalatedEntry("delete", "run"),
 				runState: "runStopped",
+				failedBeyondNamed: 241,
 			}}
 		/>
 	),

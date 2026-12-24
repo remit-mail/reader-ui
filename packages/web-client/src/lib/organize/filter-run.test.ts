@@ -57,7 +57,11 @@ describe("filterRunStatus (#1354)", () => {
 	it("is a failure when the request itself failed", () => {
 		const error = new Error("offline");
 		assert.deepEqual(
-			filterRunStatus(reading({ failure: { kind: "startFailed", error } })),
+			filterRunStatus(
+				reading({
+					failure: { kind: "startFailed", error, unconfirmed: false },
+				}),
+			),
 			{ kind: "failed", error },
 		);
 	});

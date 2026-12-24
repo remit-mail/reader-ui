@@ -1,17 +1,8 @@
-import {
-	messageOperationsDescribeMessageOptions,
-	threadOperationsSearchThreadsOptions,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { threadOperationsSearchThreads } from "@remit/api-http-client/sdk.gen.ts";
-import type {
-	RemitImapDescribeMessageResponse,
-	RemitImapThreadMessageResponse,
-} from "@remit/api-http-client/types.gen.ts";
+import { messageOperationsDescribeMessageOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import type { RemitImapDescribeMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { senderLabel, type WizardMessage } from "@remit/ui";
-import { skipToken, useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { formatEmailDate } from "../lib/format";
-import { listPages } from "../lib/list-pages";
-import type { EscalationSearchQuery } from "./useEscalatedActions";
 
 /**
  * The members of a match, read from the server that matched them.
@@ -52,78 +43,6 @@ const toWizardMessage = (
 		date: formatEmailDate(envelope.date),
 	};
 };
-
-/**
- * The members of an escalated predicate's match (#508). The predicate is the
- * search the list is showing, so the search endpoint that resolved it is what
- * names its members — one bounded request rather than the browser's own loaded
- * rows, which stop at the page the list happens to have reached.
- */
-export const useSearchMatchSample = (
-	mailboxId: string | undefined,
-	query: EscalationSearchQuery | undefined,
-): MatchSample => {
-	const enabled = mailboxId !== undefined && query !== undefined;
-	const { data, isLoading } = useQuery({
-		...threadOperationsSearchThreadsOptions({
-			path: { mailboxId: mailboxId ?? "" },
-			query: { ...query, limit: SAMPLE_LIMIT },
-		}),
-		enabled,
-		staleTime: 30_000,
-	});
-	return {
-		messages: (data?.items ?? []).map(toSearchWizardMessage),
-		isPending: enabled && isLoading,
-	};
-};
-
-/**
- * Every message a search finds, for a delete that erases them. They are read
- * before the user is asked, so mail that comes in later is never among them.
- */
-export const useSearchMatchIds = (
-	mailboxId: string | undefined,
-	query: EscalationSearchQuery | undefined,
-): { ids: readonly string[] | undefined; isError: boolean } => {
-	const { data, isError } = useQuery({
-		queryKey: ["search-match-ids", mailboxId, query],
-		queryFn:
-			mailboxId !== undefined && query !== undefined
-				? async ({ signal }) => {
-						// `listPages` ends quietly on a signal, and a short list must not
-						// pass for the whole match, so only the request gets it.
-						const pages = listPages(async (continuationToken) => {
-							const { data: page } = await threadOperationsSearchThreads({
-								path: { mailboxId },
-								query: { ...query, continuationToken, limit: 500 },
-								signal,
-								throwOnError: true,
-							});
-							return {
-								items: page.items ?? [],
-								continuationToken: page.continuationToken,
-							};
-						});
-						const ids: string[] = [];
-						for await (const page of pages)
-							ids.push(...page.map((item) => item.messageId));
-						return ids;
-					}
-				: skipToken,
-		gcTime: 0,
-	});
-	return { ids: data, isError };
-};
-
-const toSearchWizardMessage = (
-	row: RemitImapThreadMessageResponse,
-): WizardMessage => ({
-	id: row.messageId,
-	sender: row.fromName || row.fromEmail || "Unknown",
-	subject: row.subject ?? "(No subject)",
-	date: formatEmailDate(row.sentDate),
-});
 
 export const useMatchSample = (messageIds: readonly string[]): MatchSample =>
 	useQueries({

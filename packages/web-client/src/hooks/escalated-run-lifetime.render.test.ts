@@ -38,22 +38,21 @@ interface MailServer {
 	held: () => number;
 	/** Requests the client cancelled while they were held. */
 	aborted: () => number;
-	/** Hold the count request too, so a stop can be pressed during counting. */
-	holdCounts: (on: boolean) => void;
+	/** Hold the search too, so a stop can be pressed while it is read. */
+	holdSearch: () => void;
+	/** Answer everything held, and hold what comes next. */
+	answerHeld: () => void;
 	/** Answer everything held, and stop holding. */
 	release: () => void;
 	restore: () => void;
 }
 
 /**
- * A search that pages `TOTAL` ids at the hook's own page size, keyed by the
- * query, so a run started against one predicate is distinguishable from a run
- * that followed the list onto a later one. A count-only request is answered
- * with the whole match set in one response, as the server answers it.
+ * A search that pages `TOTAL` ids, keyed by the query, so a run started on one
+ * search is distinguishable from a run that followed the list onto a later one.
  */
 const searchPage = (url: URL): unknown => {
 	const query = url.searchParams.get("query") ?? "";
-	if (url.searchParams.get("results") === "false") return { count: TOTAL };
 	const served = Number(url.searchParams.get("continuationToken") ?? "0");
 	const size = Math.min(PAGE_SIZE, Math.max(TOTAL - served, 0));
 	return {
@@ -76,7 +75,7 @@ const startMailServer = (): MailServer => {
 	const deleted: string[] = [];
 	let waiting: Array<() => void> = [];
 	let holding = true;
-	let holdingCounts = false;
+	let holdingSearch = false;
 	let served = 0;
 	let cancelled = 0;
 
@@ -101,9 +100,7 @@ const startMailServer = (): MailServer => {
 		const url = new URL(request ? request.url : String(input), "http://x");
 
 		if (url.pathname.endsWith("/threads/search")) {
-			if (holdingCounts && url.searchParams.get("results") === "false") {
-				await hold(request?.signal);
-			}
+			if (holdingSearch) await hold(request?.signal);
 			return Response.json(searchPage(url));
 		}
 
@@ -118,19 +115,24 @@ const startMailServer = (): MailServer => {
 		return Response.json({ successCount: 0, failureCount: 0 });
 	}) as typeof globalThis.fetch;
 
+	const answerHeld = () => {
+		const queued = waiting;
+		waiting = [];
+		for (const resolve of queued) resolve();
+	};
+
 	return {
 		deleted: () => deleted,
 		held: () => waiting.length,
 		aborted: () => cancelled,
-		holdCounts: (on) => {
-			holdingCounts = on;
+		holdSearch: () => {
+			holdingSearch = true;
 		},
+		answerHeld,
 		release: () => {
 			holding = false;
-			holdingCounts = false;
-			const queued = waiting;
-			waiting = [];
-			for (const resolve of queued) resolve();
+			holdingSearch = false;
+			answerHeld();
 		},
 		restore: () => {
 			globalThis.fetch = original;
@@ -192,12 +194,18 @@ const parkAtBoundary = async (): Promise<void> => {
 	throw new Error("the run never reached a page boundary");
 };
 
+const selectedIds = ({ phase }: UseEscalatedActionsResult): string[] =>
+	phase.kind === "escalated" ? phase.messages.map(({ id }) => id) : [];
+
+const deleteSelected = (hook: () => UseEscalatedActionsResult) =>
+	press(() => hook().runAction({ kind: "delete" }, selectedIds(hook())));
+
 const escalateTo = async (
 	hook: () => UseEscalatedActionsResult,
 ): Promise<void> => {
 	press(() => hook().escalate());
 	await settle();
-	assert.deepEqual(hook().phase, { kind: "escalated", total: TOTAL });
+	assert.equal(selectedIds(hook()).length, TOTAL);
 };
 
 beforeEach(() => {
@@ -217,7 +225,7 @@ describe("an escalated run the user walks away from", () => {
 		const { hook } = mountEscalation({ query: "npm" });
 		await escalateTo(hook);
 
-		const run = press(() => hook().runAction({ kind: "delete" }));
+		const run = deleteSelected(hook);
 		await parkAtBoundary();
 		// What closing the wizard does on the way out: the list drops the escalated
 		// selection. The run is not the selection.
@@ -233,11 +241,11 @@ describe("an escalated run the user walks away from", () => {
 		assert.equal(server?.deleted().length, TOTAL);
 	});
 
-	it("keeps paging the predicate it was started against when the search moves on", async () => {
+	it("keeps to the search it was started from when the list moves on", async () => {
 		const { hook, setQuery } = mountEscalation({ query: "npm" });
 		await escalateTo(hook);
 
-		const run = press(() => hook().runAction({ kind: "delete" }));
+		const run = deleteSelected(hook);
 		await parkAtBoundary();
 		setQuery({ query: "invoices" });
 		press(() => server?.release());
@@ -256,7 +264,7 @@ describe("an escalated run the user walks away from", () => {
 		const { hook } = mountEscalation({ query: "npm" });
 		await escalateTo(hook);
 
-		const run = press(() => hook().runAction({ kind: "delete" }));
+		const run = deleteSelected(hook);
 		await parkAtBoundary();
 		press(() => hook().clear());
 		assert.equal(hook().isRunning, true);
@@ -278,7 +286,7 @@ describe("stopping a run with a delete already on the wire", () => {
 		const { hook } = mountEscalation({ query: "npm" });
 		await escalateTo(hook);
 
-		const run = press(() => hook().runAction({ kind: "delete" }));
+		const run = deleteSelected(hook);
 		await parkAtBoundary();
 		const sentBeforeStop = server?.deleted().length ?? 0;
 		press(() => hook().stop());
@@ -302,7 +310,7 @@ describe("stopping a run with a delete already on the wire", () => {
 	});
 
 	it("cancels a count in flight without raising an error", async () => {
-		server?.holdCounts(true);
+		server?.holdSearch();
 		const { hook } = mountEscalation({ query: "npm" });
 
 		press(() => hook().escalate());
@@ -325,7 +333,7 @@ describe("stopping the run, which is a different press", () => {
 		const { hook } = mountEscalation({ query: "npm" });
 		await escalateTo(hook);
 
-		const run = press(() => hook().runAction({ kind: "delete" }));
+		const run = deleteSelected(hook);
 		await parkAtBoundary();
 		press(() => hook().stop());
 		press(() => server?.release());
@@ -337,6 +345,35 @@ describe("stopping the run, which is a different press", () => {
 		assert.ok(outcome.done < TOTAL, "the run carried on past the stop");
 		assert.equal(server?.deleted().length, outcome.done);
 	});
+});
+
+describe("counting a whole search", () => {
+	it("says how many it has found while it reads on", async () => {
+		server?.holdSearch();
+		const { hook } = mountEscalation({ query: "npm" });
+		press(() => hook().escalate());
+		assert.deepEqual(hook().phase, { kind: "counting", found: 0 });
+		await parkAtBoundary();
+		press(() => server?.answerHeld());
+		await parkAtBoundary();
+		assert.deepEqual(hook().phase, { kind: "counting", found: PAGE_SIZE });
+		press(() => server?.release());
+		await settle();
+		assert.equal(selectedIds(hook()).length, TOTAL);
+	});
+});
+
+it("stops reading a search once its list has gone", async () => {
+	server?.holdSearch();
+	const { hook } = mountEscalation({ query: "npm" });
+	press(() => hook().escalate());
+	await parkAtBoundary();
+	harness?.renderApp(createElement("div", null, "somewhere else"));
+	assert.equal(server?.aborted(), 1);
+	press(() => server?.release());
+	await settle();
+	assert.equal(server?.held(), 0);
+	assert.doesNotMatch(harness?.text() ?? "", /Couldn't count/);
 });
 
 describe("clearing an escalated selection with nothing running", () => {

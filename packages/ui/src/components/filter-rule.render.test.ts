@@ -155,7 +155,7 @@ describe("commitBlockedReason", () => {
 	it("blocks a well-formed rule while the count is still loading", () => {
 		assert.match(
 			commitBlockedReason(base, { status: "loading" }) ?? "",
-			/count settles/,
+			/when the count is done/,
 		);
 	});
 
@@ -163,7 +163,7 @@ describe("commitBlockedReason", () => {
 		assert.match(
 			commitBlockedReason(base, { status: "ready", count: 5, stale: true }) ??
 				"",
-			/count settles/,
+			/when the count is done/,
 		);
 	});
 
@@ -332,7 +332,7 @@ describe("FilterRuleEditor", () => {
 			preview: { status: "ready", count: 47, stale: true },
 		});
 		assert.match(html, /role="status"/);
-		assert.match(html, /count settles/);
+		assert.match(html, /when the count is done/);
 		assert.match(html, /disabled/);
 	});
 

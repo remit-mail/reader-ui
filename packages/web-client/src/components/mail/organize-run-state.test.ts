@@ -31,7 +31,11 @@ describe("organizeRunState", () => {
 		const state = organizeRunState(
 			reading({
 				isRunning: true,
-				failure: { kind: "statusUnreadable", error: new Error("offline") },
+				failure: {
+					kind: "statusUnreadable",
+					error: new Error("offline"),
+					unconfirmed: false,
+				},
 			}),
 		);
 		assert.equal(state, "statusUnknown");
@@ -45,7 +49,11 @@ describe("organizeRunState", () => {
 			organizeRunState(
 				reading({
 					isDone: true,
-					failure: { kind: "statusUnreadable", error: new Error("offline") },
+					failure: {
+						kind: "statusUnreadable",
+						error: new Error("offline"),
+						unconfirmed: false,
+					},
 				}),
 			),
 			"backApplyComplete",
@@ -55,7 +63,11 @@ describe("organizeRunState", () => {
 				reading({
 					isDone: true,
 					failedCount: 3,
-					failure: { kind: "statusUnreadable", error: new Error("offline") },
+					failure: {
+						kind: "statusUnreadable",
+						error: new Error("offline"),
+						unconfirmed: false,
+					},
 				}),
 			),
 			"backApplyFailed",
@@ -79,7 +91,11 @@ describe("organizeRunState", () => {
 						ruleSaved,
 						isDone: true,
 						failedCount: 84,
-						failure: { kind: "restartFailed", error: new Error("offline") },
+						failure: {
+							kind: "restartFailed",
+							error: new Error("offline"),
+							unconfirmed: false,
+						},
 					}),
 				),
 				"backApplyRestartFailed",
@@ -90,7 +106,13 @@ describe("organizeRunState", () => {
 	it("says nothing happened only when the create itself failed", () => {
 		assert.equal(
 			organizeRunState(
-				reading({ failure: { kind: "startFailed", error: new Error("nope") } }),
+				reading({
+					failure: {
+						kind: "startFailed",
+						error: new Error("nope"),
+						unconfirmed: false,
+					},
+				}),
 			),
 			"commitFailed",
 		);
@@ -101,7 +123,11 @@ describe("organizeRunState", () => {
 			organizeRunState(
 				reading({
 					ruleSaved: true,
-					failure: { kind: "startFailed", error: new Error("nope") },
+					failure: {
+						kind: "startFailed",
+						error: new Error("nope"),
+						unconfirmed: false,
+					},
 				}),
 			),
 			"backApplyStartFailed",
@@ -204,6 +230,7 @@ describe("savedRuleRun", () => {
 		for (const job of [
 			run("backApplyRunning", 5, 2),
 			run("backApplyFailed", 5, 3, 2),
+			run("backApplyComplete", 5, 5),
 		]) {
 			const said: { state: RunState; failureReason?: string } = savedRuleRun(
 				job,
@@ -212,7 +239,6 @@ describe("savedRuleRun", () => {
 			assert.equal(said.state, job.state);
 			assert.match(said.failureReason ?? "", /moved or changed/);
 		}
-		assert.equal(savedRuleRun(run("backApplyComplete", 5, 5), direct), direct);
 	});
 
 	it("reports the one that fell short, and both as one", () => {
