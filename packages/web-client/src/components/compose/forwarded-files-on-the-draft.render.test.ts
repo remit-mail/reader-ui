@@ -655,6 +655,30 @@ describe("a connection that is lost halfway", () => {
 			assertSent("plan.pdf", "film.mp4");
 		});
 	}
+	for (const [moment, isMoment] of [
+		["its files are added", isCopy],
+		["the mail goes out", ({ path }: HttpCall) => path.endsWith("/send")],
+	] as const)
+		it(`brings the files along again with what was typed while ${moment}`, async () => {
+			await mount(PLAN);
+			const arrive = waitsFor((call) => isMoment(call) && sent.length === 0);
+			addressed();
+			press("Send");
+			await until(() => http.calls.some(isMoment), moment);
+			const subject = () =>
+				harness.query<HTMLInputElement>("[placeholder=Subject]");
+			harness.type(subject() as HTMLInputElement, "Plans, corrected");
+			show({ isOpen: false });
+			arrive();
+			await until(() => /went out without them/.test(harness.text()), "it");
+			assertSent("plan.pdf");
+			show({ isOpen: true, mode: "forward", id: undefined });
+			await until(() => subject()?.value === "Plans, corrected", "the text");
+			press("Send");
+			await until(() => sent.length === 2, "the second mail");
+			assert.deepEqual(filesOf(sent[1]), ["plan.pdf"]);
+			assert.equal(String(sent[1].textBody).split(ORIGINAL).length - 1, 1);
+		});
 });
 
 describe("another account in From", () => {

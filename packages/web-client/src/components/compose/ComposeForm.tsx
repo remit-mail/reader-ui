@@ -70,7 +70,6 @@ import {
 	hasUnsavedEdits,
 	isDraftGone,
 	isWhatWasSent,
-	keepAsNewMessage,
 	markMayBeSent,
 	type NewMessagePlace,
 	noticesAbout,
@@ -745,6 +744,7 @@ export const ComposeForm = ({
 		draftIsGone,
 		markDraftGone,
 		keepEdits,
+		keepAsNewMessage,
 	} = useSaveDraft({
 		partitionKey: draftPartitionKey,
 		outboxMessageId,
@@ -1616,10 +1616,12 @@ export const ComposeForm = ({
 			const whole = filesAreIn
 				? payload
 				: draftPayload(selectedAccountId, undefined, true);
-			if (
-				(whole && !isWhatWasSent(openDraft, whole)) ||
-				hasUnsavedEdits(openDraft, placeRef.current)
-			)
+			const isChanged = !!whole && !isWhatWasSent(openDraft, whole);
+			// A new forward adds the files and the quote by itself.
+			openDraft.typedSince = isChanged
+				? JSON.stringify(typedContent())
+				: undefined;
+			if (isChanged || hasUnsavedEdits(openDraft, placeRef.current))
 				keepEdits(openDraft, payload);
 		}
 	}, [
@@ -1770,6 +1772,7 @@ export const ComposeForm = ({
 			const sentText = typedTextRef.current(recipients);
 			const sentBefore = openDraft.sent;
 			openDraft.sent = JSON.stringify(payload);
+			openDraft.typedSince = undefined;
 			updateOpenDraft(openDraft, { isBeingSent: true });
 			dismissRefusal();
 			dropNotices(openDraft, "save", "send");
@@ -1794,9 +1797,10 @@ export const ComposeForm = ({
 						pushError(leftDraftGone("Couldn't send message", payload.subject));
 				};
 				const finish = (messageId: string) => {
-					const next = openDraft.shownIn
-						? undefined
-						: keepAsNewMessage(openDraft, place, payload);
+					const next =
+						openDraft.typedSince && !openDraft.shownIn
+							? keepAsNewMessage(JSON.parse(openDraft.typedSince))
+							: undefined;
 					if (next)
 						notify(next, "save", {
 							severity: "warning",
@@ -1906,7 +1910,7 @@ export const ComposeForm = ({
 		},
 		[
 			draftPayload,
-			place,
+			keepAsNewMessage,
 			filesToBring,
 			addAllFiles,
 			asLeft,

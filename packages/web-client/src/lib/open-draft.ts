@@ -33,6 +33,8 @@ export interface OpenDraft {
 	keptUnder: string | undefined;
 	/** What the last Send carries. */
 	sent: string | undefined;
+	/** What was typed after it, as a new message has it. */
+	typedSince: string | undefined;
 	/** A Send went out and remit didn't say no, so it may have the mail. */
 	mayBeSent: boolean;
 	isBeingSent: boolean;
@@ -60,6 +62,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		unanswered: 0,
 		keptUnder: undefined,
 		sent: undefined,
+		typedSince: undefined,
 		mayBeSent: false,
 		isBeingSent: false,
 		takenOut: new Set(readTakenOut(id)),
