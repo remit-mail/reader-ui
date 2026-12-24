@@ -286,7 +286,6 @@ export const useDeleteMessages = ({
 			}
 			confirmDelete({
 				targets: rows,
-				count: rows.length,
 				onConfirm: () =>
 					void send(markErased(rows, readTrashByAccount(queryClient))),
 			});

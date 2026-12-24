@@ -334,7 +334,9 @@ describe("the Storybook build published under a path prefix", () => {
 		const pressSend = (page: Page) =>
 			page.getByRole("button", { name: "Send", exact: true }).click();
 		const sending = (page: Page) =>
-			page.waitForRequest((request) => request.url().endsWith("/send"));
+			page.waitForRequest((request) =>
+				new URL(request.url()).pathname.endsWith("/send"),
+			);
 		const times = (text: string | undefined, part: string) =>
 			(text ?? "").split(part).length - 1;
 

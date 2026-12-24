@@ -4,7 +4,6 @@ import type { OrganizeScope } from "../../lib/organize/organize-model";
 
 export interface RetryContext {
 	runState: RunState;
-	isEscalated: boolean;
 	committedScope: OrganizeScope | undefined;
 	createFilterFailed: boolean;
 	backApplyPending: boolean;
@@ -15,7 +14,6 @@ export interface RetryContext {
 
 export type RetryIntent =
 	| { kind: "refreshStatus" }
-	| { kind: "rerunEscalated" }
 	| { kind: "resetAndResend" }
 	| { kind: "resend" }
 	| { kind: "startBackApply" }
@@ -31,9 +29,6 @@ export type RetryIntent =
  */
 export const retryIntent = (context: RetryContext): RetryIntent => {
 	if (context.runState === "statusUnknown") return { kind: "refreshStatus" };
-	// The predicate is re-resolved, not resumed: every verb it carries is
-	// idempotent, so the messages the first pass already reached are a no-op.
-	if (context.isEscalated) return { kind: "rerunEscalated" };
 	if (
 		context.committedScope === "standing" ||
 		context.committedScope === "temporary"
@@ -75,7 +70,7 @@ export const runIsInFlight = (
 	bulkRun.failureReason === undefined;
 
 /**
- * Ends the run rather than leaving it. An escalated predicate is paged by the
+ * Ends the run rather than leaving it. A whole search is run by the
  * list's own runner and a bounded selection by the wizard's, so the stop has to
  * follow whichever one is paging: a stop that reaches only one of them leaves
  * the other's control on screen doing nothing.

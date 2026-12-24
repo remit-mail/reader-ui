@@ -29,11 +29,8 @@ import {
 	type BulkRunOutcome,
 	type BulkRunStart,
 	type EscalatedAction,
-	type FetchIdsPage,
-	honestProgress,
 	mailboxesTouchedBy,
 	runChunkedAction,
-	runPredicateAction,
 } from "../../lib/bulk-actions";
 import { sendDelete } from "../../lib/delete-call";
 import { holdUpdates } from "../../lib/pwa-update";
@@ -54,7 +51,7 @@ import { useRoleAppointmentPrompt } from "./RoleAppointmentPromptProvider";
 const applyBulkAction = (
 	queryClient: QueryClient,
 	action: EscalatedAction,
-	targets: readonly (string | BulkActionTarget)[] = [],
+	targets: readonly (string | BulkActionTarget)[],
 ): ApplyBatch => {
 	const rows = new Map(
 		targets.flatMap((target) =>
@@ -69,7 +66,8 @@ const applyBulkAction = (
 					body: {
 						messageIds: ids,
 						destinationMailboxId: action.destinationMailboxId,
-						expectedMailboxId: row?.isRetry && row.mailboxId,
+						expectedMailboxId:
+							row?.permanent === undefined ? undefined : row.mailboxId,
 					},
 					signal,
 					throwOnError: true,
@@ -94,24 +92,13 @@ const applyBulkAction = (
 	};
 };
 
-/**
- * What the run pages, which is the one thing a bounded and an escalated run do
- * differently: a ticked selection is a list of ids the surface already holds,
- * an escalated one is a predicate the server re-resolves page by page.
- */
-export type BulkRunSource =
-	| { kind: "targets"; targets: readonly (string | BulkActionTarget)[] }
-	| { kind: "predicate"; fetchPage: FetchIdsPage };
-
 export interface BulkRunRequest {
 	action: EscalatedAction;
 	/** The mailbox the run belongs to — where its progress shows on return. */
 	mailboxId: string;
 	/** That mailbox in the user's words, for a refusal that names this run. */
 	mailboxLabel?: string;
-	/** The count the run was offered against, for the bar and for the ending. */
-	matched: number;
-	source: BulkRunSource;
+	targets: readonly (string | BulkActionTarget)[];
 	/**
 	 * States how the run ended, once no screen is left reporting on it in place.
 	 * Called by the provider rather than by the caller, so an ending that lands
@@ -130,14 +117,22 @@ export interface BulkRunRequest {
 	 * already going (#112). Released when that screen goes.
 	 */
 	claimEnding?: (release: () => void) => void;
+	/**
+	 * Handed the run that takes this one's place once a missing folder is chosen,
+	 * and what it covers, for a screen that is still up to show it.
+	 */
+	onReplay?: (
+		replay: Promise<BulkRunStart>,
+		targets: BulkRunRequest["targets"],
+	) => void;
 }
 
 /** A run in flight, as any screen reads it. */
 export interface ActiveBulkRun {
 	action: EscalatedAction;
 	mailboxId: string;
-	/** Seeded from the count the run was offered against, so the bar has a
-	 *  denominator before the first batch comes back. */
+	/** Seeded with how many the run covers, so the bar has a denominator before
+	 *  the first batch comes back. */
 	progress: BulkActionProgress;
 }
 
@@ -214,11 +209,9 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 					? EVERY_THREAD_LISTING
 					: threadListCacheKeys([
 							...mailboxesTouchedBy(request.action, request.mailboxId),
-							...(request.source.kind === "targets"
-								? request.source.targets.flatMap((target) =>
-										typeof target === "string" ? [] : [target.mailboxId],
-									)
-								: []),
+							...request.targets.flatMap((target) =>
+								typeof target === "string" ? [] : [target.mailboxId],
+							),
 						]),
 			);
 			void invalidateSidebar(queryClient);
@@ -234,52 +227,45 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 					kind: "refused",
 					reason: bulkRunBusyRefusal(
 						inFlight.action.kind,
-						inFlight.matched,
+						inFlight.targets.length,
 						inFlight.mailboxLabel,
 					),
 				};
 			}
+			const { action, targets } = request;
+			const matched = targets.length;
 			const token = Symbol("bulk-run");
 			const controller = new AbortController();
 			controllerRef.current = controller;
 			liveRunRef.current = token;
 			liveRequestRef.current = request;
+			let isShown = false;
 			if (request.claimEnding) {
+				isShown = true;
 				claimsRef.current.add(token);
-				request.claimEnding(() => claimsRef.current.delete(token));
+				request.claimEnding(() => {
+					isShown = false;
+					claimsRef.current.delete(token);
+				});
 			}
 			setRun({
-				action: request.action,
+				action,
 				mailboxId: request.mailboxId,
-				progress: { done: 0, total: request.matched },
+				progress: { done: 0, total: matched },
 			});
-			// `honestProgress` widens `total` if `done` overtakes it (#109) — the
-			// predicate can match more by the time the run pages it than the count
-			// saw, and the bar must never show more done than out of.
-			const onProgress = (next: BulkActionProgress) => {
+			const onProgress = (progress: BulkActionProgress) => {
 				if (liveRunRef.current !== token) return;
-				setRun((held) =>
-					held ? { ...held, progress: honestProgress(next) } : held,
-				);
+				setRun((held) => held && { ...held, progress });
 			};
 
-			const { source } = request;
 			// Its chunks are not mutations, so the run holds the app update itself.
 			const outcome = await holdUpdates(() =>
-				source.kind === "targets"
-					? runChunkedAction(
-							source.targets,
-							applyBulkAction(queryClient, request.action, source.targets),
-							onProgress,
-							controller.signal,
-						)
-					: runPredicateAction(
-							source.fetchPage,
-							request.matched,
-							applyBulkAction(queryClient, request.action),
-							onProgress,
-							controller.signal,
-						),
+				runChunkedAction(
+					targets,
+					applyBulkAction(queryClient, action, targets),
+					onProgress,
+					controller.signal,
+				),
 			);
 
 			const reportedInPlace = claimsRef.current.delete(token);
@@ -298,27 +284,31 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				? isFolderRoleRefusal(outcome.error)
 				: undefined;
 			if (refusal) {
+				// An earlier batch can be done already: a selection spans accounts, and
+				// only one of them may miss its folder.
+				const unreached = new Set(outcome.failedIds);
+				const left = targets.filter((target) =>
+					unreached.has(typeof target === "string" ? target : target.id),
+				);
 				requestAppointment({
 					accountId: refusal.accountId,
 					role: refusal.role,
 					reason: refusal.reason,
-					action: { kind: "delete", count: request.matched },
-					// The replay is a new run, and it claims nothing: the claim the
-					// original was started under belongs to a screen whose release has
-					// already fired or never will for this run, so re-claiming would
-					// leave the replay's ending held back by nobody and never said.
+					action: { kind: "delete", count: left.length },
 					onAppointed: async () => {
-						const replayed = await startRef.current({
+						// A screen that has gone can't hold the ending of the replay back:
+						// nobody would release it, and it would never be said.
+						const follow = isShown ? request.onReplay : undefined;
+						const replay = startRef.current({
 							...request,
-							claimEnding: undefined,
+							targets: left,
+							claimEnding: follow && request.claimEnding,
 						});
-						if (replayed.kind === "refused") {
+						follow?.(replay, left);
+						const replayed = await replay;
+						if (replayed.kind === "refused" && !follow) {
 							pushError({
-								title: bulkActionFailureTitle(
-									request.action.kind,
-									0,
-									request.matched,
-								),
+								title: bulkActionFailureTitle(action.kind, 0, left.length),
 								detail: replayed.reason,
 								reportDetail: BULK_RUN_BUSY,
 							});
@@ -334,20 +324,16 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 					placement
 						? placementRefusalBanner(
 								placement,
-								request.matched - outcome.done,
-								request.action.kind === "delete" ? "delete" : "move",
+								matched - outcome.done,
+								action.kind === "delete" ? "delete" : "move",
 							)
 						: {
 								...failure,
-								// Nothing was sent for a page of the search that didn't load.
-								severity: outcome.unconfirmed ? "warning" : "error",
-								detail:
-									failure.detail ??
-									bulkActionFailureDetail(request.action.kind),
+								detail: failure.detail ?? bulkActionFailureDetail(action.kind),
 								title: bulkActionFailureTitle(
-									request.action.kind,
+									action.kind,
 									outcome.done - outcome.refused,
-									request.matched,
+									matched,
 									outcome.unconfirmed,
 								),
 							},
@@ -360,21 +346,16 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				// One banner for the run, not one per chunk: a select-all is walked a
 				// hundred ids at a time, and a refusal in each would stack banners
 				// until the surface caps them. The count is the run's own total.
-				const { action, source } = request;
 				pushError(
 					action.kind === "move"
-						? refusedMoveBanner(outcome.refused, request.matched)
-						: refusedDeleteBanner(
-								outcome.refused,
-								request.matched,
-								source.kind === "targets" ? source.targets : [],
-							),
+						? refusedMoveBanner(outcome.refused, matched)
+						: refusedDeleteBanner(outcome.refused, matched, targets),
 				);
 			}
 			// Nobody is left showing this run, so the ending is said where the user
 			// now is. A screen still reporting on it says it in place instead.
 			if (!reportedInPlace) {
-				request.reportEnding?.(request.action.kind, request.matched, outcome);
+				request.reportEnding?.(action.kind, matched, outcome);
 			}
 			invalidateAfterRun(request, outcome.refused);
 			return { kind: "ran", outcome };

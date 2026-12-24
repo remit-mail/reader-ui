@@ -346,6 +346,14 @@ export const matchDoorsFor = (
 const EMPTY_MATCH =
 	"This matches no messages, so there is nothing to do. Go back and change what it applies to.";
 
+/** What the review's button does, after "You can". */
+const commitWords = (verb: Verb, scope: RuleScope | undefined): string => {
+	if (verb === "junk") return "mark these as junk";
+	if (verb === "markRead") return "mark these read";
+	if (verb !== "organize") return verb;
+	return scope === "once" ? "apply this" : "save";
+};
+
 /** A clause chip that was added but never filled in. The rule editor has no equivalent — it holds its draft until the value is typed. */
 const INCOMPLETE_CLAUSE = "Fill in every property, or take the empty one off.";
 const NO_DESTINATION = "Pick a destination first.";
@@ -367,6 +375,7 @@ export const stepBlockedReason = (
 	step: StepId,
 	draft: WizardDraft,
 	count: MatchCount,
+	verb: Verb,
 ): string | undefined => {
 	if (step === "properties") {
 		if (draft.clauses.length === 0) return ruleBlockedCopy.noMatch;
@@ -398,7 +407,7 @@ export const stepBlockedReason = (
 		if (count.status === "ready" && count.count === 0 && !count.stale) {
 			return EMPTY_MATCH;
 		}
-		return previewSettledReason(count);
+		return previewSettledReason(count, commitWords(verb, draft.scope));
 	}
 	return undefined;
 };
@@ -512,6 +521,11 @@ export const runCopy = ({
 	remaining = 0,
 }: RunOutcome): RunCopy => {
 	const { label, present, past } = verbCopy(verb);
+	const [appliedCount, matchedCount, failedCount] = [
+		applied,
+		matched,
+		failed,
+	].map((count) => count.toLocaleString());
 	const done = past.toLowerCase();
 	const standing = scope === "standing" || scope === "until";
 	const inFlight =
@@ -521,8 +535,8 @@ export const runCopy = ({
 	// A pass can fail as a whole, without naming a message it rejected.
 	const reached =
 		failed > 0
-			? `${applied} of ${matched} ${done} · the mail server rejected ${failed}`
-			: `${applied} ${done} before the run stopped`;
+			? `${appliedCount} of ${matchedCount} ${done} · the mail server rejected ${failedCount}`
+			: `${appliedCount} ${done} before the run stopped`;
 	const more =
 		remaining > 0 ? ` Up to ${remaining.toLocaleString()} more may match.` : "";
 	const ruleStands = standing
@@ -530,7 +544,7 @@ export const runCopy = ({
 		: "";
 	const retryFailed =
 		failed > 0
-			? `Retry ${failed}${remaining > 0 ? " and continue" : ""}`
+			? `Retry ${failedCount}${remaining > 0 ? " and continue" : ""}`
 			: "Try again";
 	const leftAlone = (): string | undefined => {
 		if (inFlight && refusal !== undefined)
@@ -599,8 +613,8 @@ export const runCopy = ({
 		const gone = wasInTrash ? "no longer in Trash" : "no longer there";
 		return {
 			...shared,
-			title: applied > 0 ? `${past} ${applied}` : `This mail is ${gone}`,
-			detail: `${applied > 0 ? `${applied} of ${matched} ${done}. The rest is ${gone}. ` : ""}The first try may have ${done} it already. If it was moved, Remit left it alone.`,
+			title: applied > 0 ? `${past} ${appliedCount}` : `This mail is ${gone}`,
+			detail: `${applied > 0 ? `${appliedCount} of ${matchedCount} ${done}. The rest is ${gone}. ` : ""}The first try may have ${done} it already. If it was moved, Remit left it alone.`,
 			tone: "warning",
 			dismissLabel: "Done",
 		};
@@ -608,8 +622,8 @@ export const runCopy = ({
 	if (state === "backApplyComplete" && failed > 0 && !standing) {
 		return {
 			...shared,
-			title: applied > 0 ? `${past} ${applied}` : `Nothing was ${done}`,
-			detail: `${applied > 0 ? `${applied} of ${matched} ${done}. The rest` : "The mail"} was moved or changed in the meantime, so Remit left it alone. If you still want to, do it again from the folder it is in now.`,
+			title: applied > 0 ? `${past} ${appliedCount}` : `Nothing was ${done}`,
+			detail: `${applied > 0 ? `${appliedCount} of ${matchedCount} ${done}. The rest` : "The mail"} was moved or changed in the meantime, so Remit left it alone. If you still want to, do it again from the folder it is in now.`,
 			tone: "warning",
 			dismissLabel: "Done",
 		};
@@ -622,11 +636,11 @@ export const runCopy = ({
 			...shared,
 			title: standing
 				? `Rule saved — ${applied < matched || shared.leftAlone ? "some mail stayed put" : "more mail may match"}`
-				: `${past} ${applied}`,
+				: `${past} ${appliedCount}`,
 			detail: `${
 				applied < matched
-					? `${applied} of ${matched} ${done}. Remit left the rest alone.`
-					: `${applied} ${done}.`
+					? `${appliedCount} of ${matchedCount} ${done}. Remit left the rest alone.`
+					: `${appliedCount} ${done}.`
 			}${more} Your mail server is still catching up, so the list can lag behind.`,
 			tone: "warning",
 			dismissLabel: "Done",
@@ -657,13 +671,13 @@ export const runCopy = ({
 		return {
 			...shared,
 			title: !standing
-				? `Stopped after ${applied}`
+				? `Stopped after ${appliedCount}`
 				: unconfirmed
 					? "Rule saved — Remit isn't sure about the rest"
 					: "Rule saved — some mail stayed put",
 			detail: standing
-				? `${failed > 0 ? `${applied} of ${matched}` : applied} ${done}. ${refusal === undefined ? inDoubt : refused}${more}${ruleStands}`
-				: `${applied} of ${matched} ${done}. ${refusal === undefined ? "The rest were not sent, apart from the ones already on their way when the run stopped — those may still have gone through." : refused}`,
+				? `${failed > 0 ? `${appliedCount} of ${matchedCount}` : appliedCount} ${done}. ${refusal === undefined ? inDoubt : refused}${more}${ruleStands}`
+				: `${appliedCount} of ${matchedCount} ${done}. ${refusal === undefined ? "The rest were not sent, apart from the ones already on their way when the run stopped — those may still have gone through." : refused}`,
 			tone: "warning",
 			dismissLabel: "Close",
 			retryLabel: retryFailed,
@@ -677,7 +691,7 @@ export const runCopy = ({
 				: standing
 					? "Rule saved — couldn't go on with the rest"
 					: "Couldn't go on with the rest",
-			detail: `${reached}${failed > 0 && !unconfirmed ? ", which are still where they were" : ""}.${more}${ruleStands}${unconfirmed ? " The server didn't confirm the next pass." : ""} Check your connection and try again.`,
+			detail: `${reached}${failed > 0 && !unconfirmed ? ", which are still where they were" : ""}.${more}${ruleStands}${unconfirmed ? " The server didn't confirm the next pass." : ""} ${refusal ?? "Check your connection and try again."}`,
 			tone: "warning",
 			dismissLabel: "Close",
 			retryLabel: retryFailed,
@@ -690,7 +704,7 @@ export const runCopy = ({
 			detail: `New mail follows it automatically. ${
 				unconfirmed
 					? "Remit isn't sure the pass over the mail already in your mailbox started."
-					: "The pass over the mail already in your mailbox never started."
+					: `The pass over the mail already in your mailbox never started.${refusal === undefined ? "" : ` ${refusal}`}`
 			}`,
 			tone: "warning",
 			dismissLabel: "Not now",
@@ -705,7 +719,7 @@ export const runCopy = ({
 				: "Remit isn't sure this worked",
 			detail: standing
 				? "The server didn't confirm it. Try again looks for the rule first, and saves it only if it isn't there."
-				: `The server didn't confirm it, so ${matched === 1 ? "the email" : "some mail"} may be ${done} already. Try again does only what is left.`,
+				: `The server didn't confirm it, so ${matched === 1 ? "the email" : "some mail"} may be ${done} already. Try again does only what is left${matched > 1 ? ` of these ${countedMessages(matched)}` : ""}.`,
 			tone: "warning",
 			dismissLabel: "Close",
 			retryLabel: "Try again",
@@ -739,7 +753,7 @@ export const clauseSentence = (
 ): string => clauses.map(clauseWords).join(` ${matchJoinWord(operator)} `);
 
 const countedMessages = (count: number): string =>
-	`${count} ${count === 1 ? "message" : "messages"}`;
+	`${count.toLocaleString()} ${count === 1 ? "message" : "messages"}`;
 
 /** What a match door is called, with the ticked count. */
 export const matchDoorLabel = (
@@ -761,7 +775,7 @@ export const matchDoorHint = (mode: MatchDoor): string =>
 /**
  * What an escalated predicate covers, in the words the list already used to
  * escalate it — `matching "npm"`. Named where the doors would be, because a
- * predicate that reaches past the loaded rows has nothing left to widen.
+ * search that reaches past the loaded rows has nothing left to widen.
  */
 export const escalatedMatchLabel = (scope: string): string =>
 	`Every message ${scope}`;
@@ -773,15 +787,6 @@ export const ESCALATED_SCOPE_FALLBACK = "the list is showing";
 export const ESCALATED_MATCH_HINT =
 	"This reaches every match on the mail server, including the ones the list has not loaded. The search is already the match, so there is nothing to widen.";
 
-/**
- * What the count on an escalated review does and does not promise (#109). The
- * predicate is resolved once for the count and again for the run, so the run
- * covers whatever matches at the moment it runs — which can be more than the
- * number beside it.
- */
-export const ESCALATED_REVIEW_WARNING =
-	"This covers messages not shown in the list, and anything else matching by the time it runs.";
-
 export interface MatchDescription {
 	mode: MatchMode;
 	selectedCount: number;
@@ -790,7 +795,7 @@ export interface MatchDescription {
 	/** What an escalated predicate covers, in the list's own words. */
 	escalatedScope?: string;
 	/**
-	 * The server's count of that predicate. Stated with the match rather than
+	 * How many messages that is. Stated with the match rather than
 	 * left to the sample's footer: an escalated selection is the one match whose
 	 * size is the whole reason to look before it runs.
 	 */

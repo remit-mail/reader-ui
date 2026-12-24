@@ -41,6 +41,8 @@ export interface DraftData {
 	htmlBody?: string;
 	inReplyTo?: string;
 	references?: string[];
+	/** The mail this forwards while it is not in the text, and `null` once it is. */
+	missingOriginalId?: string | null;
 }
 
 /** What the reader typed and chose: kept across a session renewal, nothing else. */
@@ -53,6 +55,7 @@ export type UnsavedEdits = Pick<
 	| "subject"
 	| "textBody"
 	| "htmlBody"
+	| "missingOriginalId"
 >;
 
 const UNSAVED = "remit:unsaved-draft:";
@@ -356,6 +359,7 @@ export const useSaveDraft = ({
 				subject,
 				textBody,
 				htmlBody,
+				missingOriginalId,
 			} = data;
 			return keepUnsavedEdits(key, partitionKey, {
 				accountId,
@@ -365,6 +369,7 @@ export const useSaveDraft = ({
 				subject,
 				textBody,
 				htmlBody,
+				missingOriginalId,
 			});
 		},
 		[partitionKey],
@@ -426,6 +431,7 @@ export const useSaveDraft = ({
 							htmlBody: data.htmlBody,
 							inReplyTo: data.inReplyTo,
 							references: data.references,
+							missingOriginalId: data.missingOriginalId,
 						},
 					});
 				// A refused From refuses the whole save, and what was typed is worth
@@ -460,6 +466,7 @@ export const useSaveDraft = ({
 			const result = await createMutation.mutateAsync({
 				body: {
 					...data,
+					missingOriginalId: data.missingOriginalId ?? undefined,
 					sendImmediately: false,
 				},
 			});
