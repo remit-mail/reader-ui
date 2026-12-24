@@ -21,6 +21,7 @@ import { useErrorBanners } from "../components/ui/error-banner-context";
 import { buildMutationErrorBanner } from "../components/ui/error-banners";
 import { useStaleAccountSync } from "../hooks/useStaleAccountSync";
 import { configOptions } from "./config-options";
+import { endsFlagRound, isFlagRoundDue } from "./flag-changes";
 import {
 	isHotSyncWindowActive,
 	subscribeHotSyncWindow,
@@ -250,8 +251,8 @@ interface MailFreshnessProviderProps {
  *
  * A read or star change that the mail server refuses is undone on our side
  * without a word, and the status answer looks the same as before. So the first
- * completed round that was asked for after a change has every list, the open
- * thread and the sidebar read again. No sooner: until that round, a folder's
+ * completed round that its account was asked for after a change has every list,
+ * the open thread and the sidebar read again. No sooner: until that round, a folder's
  * count does not include a change that did arrive.
  *
  * The settings are asked for again when an account's list of folders changed. They
@@ -297,13 +298,9 @@ export function MailFreshnessProvider({
 	const { readings, reads } = useQueries({
 		queries: accounts.map(({ accountId }) => ({
 			...syncOperationsGetSyncStatusOptions({ path: { accountId } }),
-			refetchInterval: ({
-				state,
-			}: {
-				state: { data?: RemitImapAccountSyncStatusResponse };
-			}) => {
+			refetchInterval: () => {
 				if (isHotSyncWindowActive()) return REFRESH_POLL_MS;
-				return tracker.awaitsFlagRound(accountId, state.data)
+				return isFlagRoundDue(accountId)
 					? FLAG_ROUND_POLL_MS
 					: FRESHNESS_POLL_MS;
 			},
@@ -349,7 +346,7 @@ export function MailFreshnessProvider({
 			const data = readings[index];
 			if (!data) return;
 			tracker.observe(accountId, data);
-			if (tracker.endsFlagRound(accountId, data)) {
+			if (endsFlagRound(accountId, data)) {
 				held.everyList = true;
 				held.sidebar = true;
 			}

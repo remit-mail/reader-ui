@@ -217,17 +217,17 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 	/** The listings a run changed, and the unread counts it moved. */
 	const invalidateAfterRun = useCallback(
 		(request: BulkRunRequest, refused: number) => {
-			if (request.action.kind === "markRead") noteFlagChange();
+			const mailboxIds = [
+				...mailboxesTouchedBy(request.action, request.mailboxId),
+				...request.targets.flatMap((target) =>
+					typeof target === "string" ? [] : [target.mailboxId],
+				),
+			];
+			if (request.action.kind === "markRead")
+				noteFlagChange(queryClient, mailboxIds);
 			invalidateThreadListQueries(
 				queryClient,
-				refused > 0
-					? EVERY_THREAD_LISTING
-					: threadListCacheKeys([
-							...mailboxesTouchedBy(request.action, request.mailboxId),
-							...request.targets.flatMap((target) =>
-								typeof target === "string" ? [] : [target.mailboxId],
-							),
-						]),
+				refused > 0 ? EVERY_THREAD_LISTING : threadListCacheKeys(mailboxIds),
 			);
 			void invalidateSidebar(queryClient);
 		},

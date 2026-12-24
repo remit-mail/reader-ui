@@ -2,7 +2,7 @@ import { syncOperationsGetSyncStatusQueryKey } from "@remit/api-http-client/@tan
 import type { RemitImapAccountSyncStatusResponse } from "@remit/api-http-client/types.gen.ts";
 import type { QueryClient } from "@tanstack/react-query";
 import { isSyncingPhase } from "../hooks/useInitialSyncProgress";
-import { flagChangeCount } from "./flag-changes";
+import { awaitFlagRound, unaskedFlagChange } from "./flag-changes";
 
 type Outcome = "complete" | "error";
 
@@ -17,13 +17,6 @@ export const SYNC_ROUND_ERROR = "Sync failed for this account";
 export class SyncRoundTracker {
 	private handledAt = new Map<string, number>();
 	private presses = new Map<string, Set<Press>>();
-	/** The flag changes sent when each account's last round was asked for. */
-	private seenFlagChanges = new Map<string, number>();
-	/**
-	 * Per account, the first round asked for after its last flag change. By the
-	 * end of it, as a rule, the mail server has the change or our server undid it.
-	 */
-	private flagRounds = new Map<string, number>();
 
 	constructor(
 		private readonly queryClient: QueryClient,
@@ -38,18 +31,19 @@ export class SyncRoundTracker {
 		if (status) this.observe(accountId, status);
 	}
 
-	noteRequested(accountId: string, requestedAt: number): void {
+	/** `change` is the account's flag change from before the request went out. */
+	noteRequested(
+		accountId: string,
+		requestedAt: number,
+		change: symbol | undefined,
+	): void {
 		const baseline = requestedAt - 1;
 		if (baseline > (this.handledAt.get(accountId) ?? -Infinity)) {
 			this.handledAt.set(accountId, baseline);
 		}
-		const sent = flagChangeCount();
-		if (sent !== (this.seenFlagChanges.get(accountId) ?? 0)) {
-			this.seenFlagChanges.set(accountId, sent);
-			this.flagRounds.set(accountId, requestedAt);
-			// The answer also moves the poll to the pace of a round that is awaited.
+		// The answer also moves the poll to the pace of a round that is awaited.
+		if (awaitFlagRound(accountId, change, requestedAt))
 			this.readStatus(accountId);
-		}
 		this.observeCached(accountId);
 	}
 
@@ -60,36 +54,6 @@ export class SyncRoundTracker {
 				exact: true,
 			},
 			{ cancelRefetch: false },
-		);
-	}
-
-	/** Whether the round that tells what became of a flag change is still to end. */
-	awaitsFlagRound(
-		accountId: string,
-		status: RemitImapAccountSyncStatusResponse | undefined,
-	): boolean {
-		const round = this.flagRounds.get(accountId);
-		return (
-			round !== undefined &&
-			!(
-				(status?.syncRequestedAt ?? 0) >= round &&
-				(status?.syncPhase === "complete" || status?.syncPhase === "error")
-			)
-		);
-	}
-
-	/**
-	 * Whether this answer completes that round, which it does once. A failed round
-	 * says nothing of the change, so a later one has to.
-	 */
-	endsFlagRound(
-		accountId: string,
-		status: RemitImapAccountSyncStatusResponse,
-	): boolean {
-		return (
-			status.syncPhase === "complete" &&
-			!this.awaitsFlagRound(accountId, status) &&
-			this.flagRounds.delete(accountId)
 		);
 	}
 
@@ -120,12 +84,13 @@ export class SyncRoundTracker {
 		this.observeCached(accountId);
 		this.readStatus(accountId);
 
+		const change = unaskedFlagChange(accountId);
 		return {
 			outcome,
 			cancel: abort,
 			accept: (requestedAt: number) => {
 				press.requestedAt = requestedAt;
-				this.noteRequested(accountId, requestedAt);
+				this.noteRequested(accountId, requestedAt, change);
 			},
 		};
 	}

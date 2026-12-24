@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { buildMutationErrorBanner } from "../components/ui/error-banners";
 import { isAbortError } from "../lib/error-classifier";
+import { unaskedFlagChange } from "../lib/flag-changes";
 import {
 	HOT_POLL_INTERVAL_MS,
 	isHotSyncWindowActive,
@@ -143,13 +144,18 @@ export const handleBackgroundSyncFailure = (
 const requestSyncs = (
 	accountIds: string[],
 	onFailure: (accountId: string, error: unknown) => void,
-	onRequested?: (accountId: string, requestedAt: number) => void,
+	onRequested?: (
+		accountId: string,
+		requestedAt: number,
+		change: symbol | undefined,
+	) => void,
 ): void => {
 	if (!navigator.onLine) return;
 	for (const accountId of selectPollableAccountIds(accountIds, inFlight)) {
 		inFlight.add(accountId);
 		polledAccountIds.add(accountId);
 		void syncQueue(async () => {
+			const change = unaskedFlagChange(accountId);
 			const result = await syncOperationsTriggerSync({
 				path: { accountId },
 				throwOnError: true,
@@ -158,7 +164,7 @@ const requestSyncs = (
 				.catch((error: unknown) => {
 					if (!isAbortError(error)) onFailure(accountId, error);
 				});
-			if (result) onRequested?.(accountId, result.data.requestedAt);
+			if (result) onRequested?.(accountId, result.data.requestedAt, change);
 		});
 	}
 };
@@ -228,8 +234,8 @@ export const useStaleAccountSync = (
 		let timeoutId: ReturnType<typeof setTimeout> | undefined;
 		const runPoll = (accountIds: string[]) => {
 			lastPollAt = Date.now();
-			requestSyncs(accountIds, onFailure, (accountId, requestedAt) =>
-				tracker.noteRequested(accountId, requestedAt),
+			requestSyncs(accountIds, onFailure, (accountId, requestedAt, change) =>
+				tracker.noteRequested(accountId, requestedAt, change),
 			);
 		};
 

@@ -203,8 +203,11 @@ export const useMarkAsRead = ({
 				error,
 			});
 		},
-		onSettled: (_data, _err, _vars, context) => {
-			noteFlagChange();
+		onSettled: (_data, _err, { body }, context) => {
+			noteFlagChange(
+				queryClient,
+				resolveMailboxesForMessages(body.messageIds ?? [], messages, mailboxId),
+			);
 			if (!context) return;
 			queryClient.invalidateQueries({ queryKey: context.threadMessagesPrefix });
 			invalidateThreadListQueries(queryClient, context.listPrefixes);
@@ -293,23 +296,19 @@ export const useToggleReadFor = (options: {
 			});
 		},
 		onSettled: (_data, _error, variables) => {
-			noteFlagChange();
+			const mailboxIds = resolveMailboxesForMessages(
+				variables.body.messageIds ?? [],
+				messages ?? [],
+				mailboxId,
+			);
+			noteFlagChange(queryClient, mailboxIds);
 			if (threadId)
 				queryClient.invalidateQueries({
 					queryKey: threadDetailOperationsListThreadMessagesQueryKey({
 						path: { threadId },
 					}),
 				});
-			invalidateThreadListQueries(
-				queryClient,
-				threadListCacheKeys(
-					resolveMailboxesForMessages(
-						variables.body.messageIds ?? [],
-						messages ?? [],
-						mailboxId,
-					),
-				),
-			);
+			invalidateThreadListQueries(queryClient, threadListCacheKeys(mailboxIds));
 		},
 	});
 

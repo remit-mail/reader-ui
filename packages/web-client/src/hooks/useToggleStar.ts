@@ -142,8 +142,10 @@ export const useToggleStar = ({
 				error: err,
 			});
 		},
-		onSettled: (_data, _err, _vars, context) => {
-			noteFlagChange();
+		onSettled: (_data, _err, { path }, context) => {
+			noteFlagChange(queryClient, [
+				resolveMailboxForMessage(path.messageId, messages, mailboxId),
+			]);
 			if (!context) return;
 			queryClient.invalidateQueries({ queryKey: context.threadMessagesPrefix });
 			invalidateThreadListQueries(queryClient, context.listPrefixes);

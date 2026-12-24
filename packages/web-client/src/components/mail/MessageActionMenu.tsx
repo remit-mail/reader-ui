@@ -160,7 +160,7 @@ export const MessageActionMenu = ({
 			});
 		},
 		onSettled: (_data, _err, _vars, context) => {
-			noteFlagChange();
+			noteFlagChange(queryClient, [mailboxId]);
 			if (!context) return;
 			queryClient.invalidateQueries({
 				queryKey: context.threadMessagesPrefix,
