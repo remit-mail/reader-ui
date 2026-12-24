@@ -40,18 +40,38 @@ export function NoticePlaces({ children }: { children: ReactNode }) {
 	);
 }
 
-/**
- * Where a notice goes on a phone. `front` is in what lies on top, such as the
- * open composer, and a screen reader hears nothing outside that. `page` is in
- * the page itself. There is none on a desktop.
- */
-export const useNoticePlaces = (): {
-	front: HTMLElement | undefined;
-	page: HTMLElement | undefined;
-} => {
-	const { places } = useContext(PlacesContext);
-	return { front: places.at(-1), page: places[0] };
+/** Whether the buttons under this place stand at the foot of what scrolls. */
+const isAtFoot = (place: HTMLElement): boolean => {
+	let scroller = place.parentElement;
+	while (scroller && getComputedStyle(scroller).overflowY === "visible")
+		scroller = scroller.parentElement;
+	const foot = place.parentElement?.getBoundingClientRect().bottom ?? 0;
+	return !scroller || foot >= scroller.getBoundingClientRect().bottom - 1;
 };
+
+/**
+ * Where the notice goes on a phone: in what lies on top, such as the open composer.
+ * A screen reader hears nothing outside that. It is chosen before the notice shows,
+ * because the notice itself moves the foot. There is no such place on a desktop.
+ */
+export const useFrontPlace = (hasNotice: boolean): HTMLElement | undefined => {
+	const { places } = useContext(PlacesContext);
+	return useMemo(
+		() =>
+			hasNotice
+				? places
+						.filter(
+							(place) => !("onlyAtFoot" in place.dataset) || isAtFoot(place),
+						)
+						.at(-1)
+				: undefined,
+		[hasNotice, places],
+	);
+};
+
+/** The place in the page itself, whatever lies over it. */
+export const usePagePlace = (): HTMLElement | undefined =>
+	useContext(PlacesContext).places[0];
 
 /**
  * A sheet covers the page down to its foot, so a notice goes right above it, over
@@ -63,14 +83,17 @@ export const ABOVE_SHEET = "absolute inset-x-0 bottom-full";
  * The room for a notice where one pane fills the screen. It stands between what
  * scrolls and the buttons at the foot, and takes its height from what scrolls. So
  * a notice covers nothing, and every row and button keeps its place. Whatever has
- * buttons at its foot holds one.
+ * buttons at its foot holds one. A place that comes later in the page wins.
  */
 export function NoticePlace({
 	inScroller = false,
+	onlyAtFoot = false,
 	className,
 }: {
 	/** It comes last inside a scroller with Fabric's 1.5rem of padding, and stays in view. */
 	inScroller?: boolean;
+	/** The buttons under it can also stand halfway up the page. A notice then goes elsewhere, or it would push them down. */
+	onlyAtFoot?: boolean;
 	className?: string;
 }) {
 	const { add } = useContext(PlacesContext);
@@ -79,6 +102,7 @@ export function NoticePlace({
 		<div
 			ref={add}
 			data-notice-place=""
+			data-only-at-foot={onlyAtFoot ? "" : undefined}
 			className={cn(
 				"flex shrink-0 flex-col empty:hidden",
 				inScroller && "sticky -bottom-6 z-10 -mx-6 mt-auto -mb-6",

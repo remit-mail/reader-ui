@@ -5,11 +5,7 @@ import type {
 	RemitImapRescanResult,
 	RemitImapThreadMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import {
-	CheckAgainPanel,
-	type ThreadRowData,
-	useNoticePlaces,
-} from "@remit/ui";
+import { CheckAgainPanel, type ThreadRowData, usePagePlace } from "@remit/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
@@ -230,7 +226,7 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 		[checkAgain, pendingIds, failures],
 	);
 
-	const { page } = useNoticePlaces();
+	const page = usePagePlace();
 	const shown = panel && (
 		<CheckAgainPanel
 			{...panel}

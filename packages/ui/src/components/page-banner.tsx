@@ -3,7 +3,7 @@ import { cn } from "../lib/cn.js";
 import { useKeyboardLift } from "../lib/use-keyboard-lift.js";
 import { ButtonLink } from "./button-link.js";
 import { type AlertSeverity, SeverityAlert } from "./failure-alert.js";
-import { useNoticePlaces } from "./notice-place.js";
+import { useFrontPlace } from "./notice-place.js";
 
 export type PageBannerSeverity = AlertSeverity;
 
@@ -51,7 +51,7 @@ const SEVERITIES: readonly PageBannerSeverity[] = ["error", "warning"];
  * seen.
  */
 export function PageBanner({ entries, onDismiss }: PageBannerProps) {
-	const { front } = useNoticePlaces();
+	const front = useFrontPlace(entries.length > 0);
 	const [entry] = SEVERITIES.flatMap((kind) =>
 		entries.filter(({ severity }) => severity === kind).reverse(),
 	);

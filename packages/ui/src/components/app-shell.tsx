@@ -61,7 +61,7 @@ export const useSidebarCollapsed = (): boolean => useContext(CollapsedContext);
 
 /** What the floating bar takes: its own height and the strip below it. */
 const ABOVE_TAB_BAR =
-	"pb-[calc(max(1rem,env(safe-area-inset-bottom,0px))+4rem)]";
+	"px-2 pb-[calc(max(1rem,env(safe-area-inset-bottom,0px))+4rem)]";
 
 export interface AppShellProps {
 	/** Desktop only: the `AppSidebar`. */

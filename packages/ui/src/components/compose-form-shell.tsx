@@ -133,7 +133,7 @@ export function ComposeFormShell({
 				</>
 			) : (
 				<div className="sticky bottom-0 z-10 bg-background">
-					<NoticePlace />
+					<NoticePlace onlyAtFoot />
 					{actionBar}
 				</div>
 			)}

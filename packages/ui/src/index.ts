@@ -258,7 +258,7 @@ export { NoThreadSelected } from "./components/no-thread-selected.js";
 export {
 	NoticePlace,
 	NoticePlaces,
-	useNoticePlaces,
+	usePagePlace,
 } from "./components/notice-place.js";
 export { OutboxRow } from "./components/outbox-row.js";
 export type { OutboxStatus } from "./components/outbox-status-badge.js";

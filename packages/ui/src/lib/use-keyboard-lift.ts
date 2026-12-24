@@ -3,31 +3,73 @@ import { useCallback } from "react";
 /** Less than this is a browser's own bar that slid away, not a keyboard. */
 const KEYBOARD_MIN_HEIGHT = 150;
 
+/** What scrolls the field that has the keyboard. */
+const scrollerOf = (field: Element): HTMLElement | undefined => {
+	for (let box = field.parentElement; box; box = box.parentElement)
+		if (
+			box.scrollHeight > box.clientHeight &&
+			/auto|scroll/.test(getComputedStyle(box).overflowY)
+		)
+			return box;
+};
+
+/** The line somebody writes on, or the field. A text area doesn't tell its line. */
+const writtenLine = (field: Element): DOMRect | undefined => {
+	if (field.matches("input")) return field.getBoundingClientRect();
+	const selection = window.getSelection();
+	if (field.matches("textarea") || !selection?.focusNode) return;
+	if (!field.contains(selection.focusNode)) return;
+	const [caret] = selection.getRangeAt(0).getClientRects();
+	if (caret) return caret;
+	// An empty line has no caret to measure.
+	const { focusNode } = selection;
+	return focusNode instanceof Element
+		? focusNode.getBoundingClientRect()
+		: undefined;
+};
+
 /**
  * Keeps what stands at the foot of the screen in view. A phone's keyboard lies
  * over the page and doesn't shrink it, so the element grows by what the keyboard
- * covers of it.
+ * covers of it. What somebody writes scrolls clear of it, now and as they go on.
  */
 export const useKeyboardLift = () =>
 	useCallback((element: HTMLElement | null) => {
 		const viewport = window.visualViewport;
 		if (!element || !viewport) return;
+		const own = Number.parseFloat(getComputedStyle(element).paddingBottom);
+		let scroller: HTMLElement | undefined;
 		const lift = () => {
 			const { height, scale, offsetTop } = viewport;
-			element.style.paddingBottom = "";
 			// Pinching to zoom makes the viewport smaller too.
-			if (window.innerHeight - height * scale < KEYBOARD_MIN_HEIGHT) return;
-			const { bottom } = element.getBoundingClientRect();
-			const covered = bottom - (offsetTop + height);
-			if (covered <= 0) return;
-			const own = Number.parseFloat(getComputedStyle(element).paddingBottom);
-			element.style.paddingBottom = `${own + covered}px`;
+			const keyboard = window.innerHeight - height * scale;
+			const hidden =
+				element.getBoundingClientRect().bottom - (offsetTop + height);
+			const covered =
+				keyboard < KEYBOARD_MIN_HEIGHT ? 0 : Math.min(hidden, keyboard);
+			element.style.paddingBottom = covered > 0 ? `${own + covered}px` : "";
+			return covered > 0;
 		};
-		lift();
-		viewport.addEventListener("resize", lift);
+		const clearOfIt = () => {
+			if (scroller) scroller.style.scrollPaddingBottom = "";
+			scroller = undefined;
+			const field = document.activeElement;
+			if (!lift() || !field) return;
+			scroller = scrollerOf(field);
+			if (!scroller) return;
+			const { top } = element.getBoundingClientRect();
+			const foot = scroller.getBoundingClientRect().bottom;
+			scroller.style.scrollPaddingBottom = `${Math.max(0, foot - top)}px`;
+			const line = writtenLine(field);
+			if (line && line.bottom > top) scroller.scrollBy(0, line.bottom - top);
+		};
+		clearOfIt();
+		viewport.addEventListener("resize", clearOfIt);
+		// Someone who looks around on the page isn't pulled back to their line.
 		viewport.addEventListener("scroll", lift);
 		return () => {
-			viewport.removeEventListener("resize", lift);
+			if (scroller) scroller.style.scrollPaddingBottom = "";
+			viewport.removeEventListener("resize", clearOfIt);
 			viewport.removeEventListener("scroll", lift);
 		};
 	}, []);
