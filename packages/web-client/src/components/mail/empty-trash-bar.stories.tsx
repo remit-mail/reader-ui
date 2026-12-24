@@ -107,7 +107,21 @@ export const Asks: Story = {
 	},
 };
 
-/** Trash is being emptied: the button says so and refuses a second press. */
+/** Mail that is still being moved into Trash stays, and the question says so. */
+export const AsksWithMailOnItsWay: Story = {
+	render: () => (
+		<Frame>
+			<EmptyTrashBar
+				{...base}
+				isAsking
+				countedMessages={128}
+				arrivingMessages={3}
+			/>
+		</Frame>
+	),
+};
+
+/** Trash is being emptied: words take the button's place, so nobody presses twice. */
 export const Emptying: Story = {
 	render: () => (
 		<Frame>
@@ -117,7 +131,7 @@ export const Emptying: Story = {
 };
 
 /**
- * reader matched the folder by name and nobody confirmed it. The words are
+ * Remit matched the folder by name and nobody confirmed it. The words are
  * `deleteConfirmationCopy`'s, so the dialog and this strip say the same thing.
  */
 export const RefusedUnconfirmed: Story = {
@@ -189,7 +203,7 @@ export const Arriving: Story = {
 	),
 };
 
-/** The sidebar's count was behind: the folder held nothing when it was read. */
+/** Nothing was left when it was read, and a filter hides that the folder is empty. */
 export const AlreadyEmpty: Story = {
 	render: () => (
 		<Frame>
@@ -217,6 +231,15 @@ export const AsksPerFolder: Story = {
 							...folder,
 							messageCount: 12,
 						})),
+					),
+					threads: [PERSONAL, WORK].map((accountId) =>
+						makeThreadMessage({
+							messageId: `binned-${accountId}`,
+							threadId: `binned-thread-${accountId}`,
+							accountId,
+							mailboxId: mailboxIdFor(accountId, "Trash"),
+							sentDate: NOW,
+						}),
 					),
 				}),
 			),

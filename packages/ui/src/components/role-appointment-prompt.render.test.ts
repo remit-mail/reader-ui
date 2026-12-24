@@ -92,7 +92,7 @@ describe("roleAppointmentPromptCopy", () => {
 			copy.description,
 			"Nothing has been deleted. You set Prullenbak as this account's Trash and it is no longer on the mail server — another mail app may have renamed or removed it.",
 		);
-		assert.equal(copy.pickerPrompt, "Which folder should reader use instead?");
+		assert.equal(copy.pickerPrompt, "Which folder should Remit use instead?");
 	});
 
 	it("names the guess and the irreversibility when confirming a guess", () => {
@@ -104,7 +104,7 @@ describe("roleAppointmentPromptCopy", () => {
 		assert.equal(copy.title, "Confirm this account's Trash folder");
 		assert.equal(
 			copy.description,
-			"Nothing has been emptied. reader files this account's deleted mail in Deleted Messages as Trash because of its name — you never chose it, and the mail server doesn't mark it as Trash. Emptying a folder erases everything in it from the mail server, and that cannot be restored.",
+			"Nothing has been emptied. Remit files this account's deleted mail in Deleted Messages as Trash because of its name — you never chose it, and the mail server doesn't mark it as Trash. Emptying a folder erases everything in it from the mail server, and that cannot be restored.",
 		);
 		assert.equal(
 			copy.pickerPrompt,
@@ -121,7 +121,7 @@ describe("roleAppointmentPromptCopy", () => {
 		);
 		assert.equal(
 			copy.description,
-			"Nothing has been deleted. reader files this account's deleted mail in Deleted Messages as Trash because of its name — you never chose it, and the mail server doesn't mark it as Trash. Deleting 3 messages there erases them from the mail server, and that cannot be restored.",
+			"Nothing has been deleted. Remit files this account's deleted mail in Deleted Messages as Trash because of its name — you never chose it, and the mail server doesn't mark it as Trash. Deleting 3 messages there erases them from the mail server, and that cannot be restored.",
 		);
 		assert.equal(copy.confirmLabel, "Set as Trash and delete 3 messages");
 	});

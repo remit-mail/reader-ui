@@ -40,7 +40,7 @@ export const useCurrentMailboxName = ({
 };
 
 /** The folder being browsed, or undefined while it is unresolvable. */
-const useCurrentFolder = () => {
+export const useCurrentFolder = () => {
 	const { mailboxId } = useBrowsedList();
 	const { folders } = useSidebar({ enabled: !!mailboxId });
 	return folders.find((folder) => folder.mailboxId === mailboxId);
@@ -57,11 +57,3 @@ const useCurrentFolder = () => {
  */
 export const useCurrentMailboxUnseenCount = (): number | null =>
 	useCurrentFolder()?.unseenCount ?? null;
-
-/**
- * The current mailbox's total message count. `0` while it is unresolvable, so a
- * surface gated on "holds at least one message" — Empty Trash (#847) — stays
- * down rather than offering a verb over a folder nothing is known about yet.
- */
-export const useCurrentMailboxMessageCount = (): number =>
-	useCurrentFolder()?.messageCount ?? 0;
