@@ -6,11 +6,7 @@ import type {
 	MessageBulkOperationsUpdateFlagsData,
 	RemitImapThreadMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import {
-	matchMutation,
-	useMutation,
-	useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
@@ -33,16 +29,6 @@ interface UseMarkAsReadOptions {
 	threadId: string;
 	mailboxId: string;
 }
-
-/**
- * Marks mail read or unread because a person asked for it. An open conversation
- * listens for this key, so mail marked unread there stays unread. Every control
- * that marks mail unread sends it through this.
- */
-export const markReadByHand = {
-	...messageBulkOperationsUpdateFlagsMutation(),
-	mutationKey: ["mark-read-by-hand"],
-};
 
 /**
  * Dwell before a message the user is viewing is marked read. A glance closed
@@ -141,17 +127,16 @@ export const useMarkAsRead = ({
 	/** The expanded mail, or undefined while the conversation loads. */
 	const openIdsRef = useRef<Set<string> | undefined>(undefined);
 
-	// Taken from the press and not from the messages: the list beside the
-	// conversation changes no message here until the next refetch.
+	// The app itself never marks mail unread, so whatever sends that is a person's
+	// press. The messages can't tell it: a press while they load, or one that
+	// follows a mark as read before the refetch, looks like mail nobody read.
 	useEffect(
 		() =>
 			queryClient.getMutationCache().subscribe((event) => {
 				if (event.type !== "updated" || event.action.type !== "pending") return;
-				const { mutationKey } = markReadByHand;
-				if (!matchMutation({ mutationKey }, event.mutation)) return;
-				const { body }: Pick<MessageBulkOperationsUpdateFlagsData, "body"> =
-					event.action.variables;
-				if (body.isRead !== false) return;
+				const body: MessageBulkOperationsUpdateFlagsData["body"] | undefined =
+					event.action.variables?.body;
+				if (body?.isRead !== false) return;
 				for (const id of body.messageIds) {
 					markedAsReadRef.current.delete(id);
 					if (openIdsRef.current?.has(id) ?? true)
@@ -323,7 +308,7 @@ export const useMarkAsRead = ({
  */
 export const useToggleReadFor = (options: {
 	mailboxId: string;
-	/** The open conversation, whose own copy of the messages then refreshes too. */
+	/** The conversation of the messages, whose own copy of them then refreshes too. */
 	threadId?: string;
 	/**
 	 * The threads the ids may come from, when the caller has them. A selection in
@@ -337,7 +322,7 @@ export const useToggleReadFor = (options: {
 	const { pushError } = useErrorBanners();
 
 	const { mutateAsync, isPending } = useMutation({
-		...markReadByHand,
+		...messageBulkOperationsUpdateFlagsMutation(),
 		onError: (error, variables) => {
 			const isRead = variables.body.isRead ?? true;
 			pushError({
@@ -347,12 +332,6 @@ export const useToggleReadFor = (options: {
 			});
 		},
 		onSettled: (_data, _error, variables) => {
-			if (threadId)
-				queryClient.invalidateQueries({
-					queryKey: threadDetailOperationsListThreadMessagesQueryKey({
-						path: { threadId },
-					}),
-				});
 			invalidateThreadListQueries(
 				queryClient,
 				threadListCacheKeys(
@@ -371,9 +350,19 @@ export const useToggleReadFor = (options: {
 			if (messageIds.length === 0) return;
 			void runChunkedMutation(messageIds, (chunk) =>
 				mutateAsync({ body: { messageIds: chunk, isRead } }),
-			).then(() => invalidateSidebar(queryClient));
+			).then(() => {
+				// Not in `onSettled`: that reads the options of the last render, and by
+				// the time the answer is here the cursor may be on another thread.
+				if (threadId)
+					void queryClient.invalidateQueries({
+						queryKey: threadDetailOperationsListThreadMessagesQueryKey({
+							path: { threadId },
+						}),
+					});
+				return invalidateSidebar(queryClient);
+			});
 		},
-		[mutateAsync, queryClient],
+		[mutateAsync, queryClient, threadId],
 	);
 
 	return { toggleReadFor, isPending };

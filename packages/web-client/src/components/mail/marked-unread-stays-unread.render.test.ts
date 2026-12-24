@@ -50,7 +50,12 @@ interface Mail {
 }
 
 /** Opens the last mail of `mails` in `list`, on a server that keeps its marks. */
-const openMail = async (t: TestContext, list: string, mails: Mail[]) => {
+const openMail = async (
+	t: TestContext,
+	list: string,
+	mails: Mail[],
+	openThread?: Promise<void>,
+) => {
 	mock.timers.enable({
 		apis: ["setTimeout", "setInterval", "Date"],
 		now: 1e12,
@@ -68,8 +73,12 @@ const openMail = async (t: TestContext, list: string, mails: Mail[]) => {
 	const server = {
 		/** Answers a mark instead of keeping it. */
 		refuse: undefined as (() => Response | Promise<Response>) | undefined,
+		/** Keeps the answer to a mark open until it ends. */
+		openMark: undefined as Promise<void> | undefined,
+		/** Keeps every conversation's answer open until it ends. */
+		openThread,
 	};
-	const http = mockFetch(({ path, method, body }) => {
+	const http = mockFetch(async ({ path, method, body }) => {
 		if (path === "/config") return makeConfig([makeAccount()]);
 		if (path === "/settings") return makeUserSettings();
 		if (path === "/sidebar")
@@ -82,11 +91,14 @@ const openMail = async (t: TestContext, list: string, mails: Mail[]) => {
 			for (const message of messages)
 				if (marked.has(message.messageId))
 					message.isRead = body?.isRead === true;
+			await server.openMark;
 			return { successCount: 1, failureCount: 0 };
 		}
 		const [, resource, id, rest] = path.split("/");
-		if (resource === "threads" && rest === "messages")
+		if (resource === "threads" && rest === "messages") {
+			await server.openThread;
 			return { items: messages.filter(({ threadId }) => threadId === id) };
+		}
 		if (path.endsWith("/threads"))
 			return { items: messages, count: messages.length };
 		if (resource === "messages" && id && !rest)
@@ -146,15 +158,19 @@ const openMail = async (t: TestContext, list: string, mails: Mail[]) => {
 	await router.load();
 	dom.renderApp(createElement(RouterProvider, { router }));
 	await advance(500);
-	assert.ok(card(last));
+	if (!openThread) assert.ok(card(last));
 
 	return {
 		server,
 		advance,
 		marks,
-		/** Long enough to read the mail, with the refetch that new mail causes. */
-		keepOpen: async () => {
+		/** The open conversation is asked for again, as after new mail. */
+		refetch: async () => {
 			await act(() => queryClient.invalidateQueries({ queryKey: OPEN_THREAD }));
+			await advance(0);
+		},
+		/** Long enough to read the mail. */
+		keepOpen: async () => {
 			await advance(MARK_READ_DELAY_MS);
 			await advance(MARK_READ_DELAY_MS);
 		},
@@ -198,13 +214,61 @@ for (const list of [UNIFIED, MAILBOX]) {
 
 			await mail.keepOpen();
 			assert.deepEqual(mail.marks(), []);
+			await mail.refetch();
+			await mail.keepOpen();
+			assert.deepEqual(mail.marks(), [], "after new mail");
+		});
+
+		test(`${list}: a mail marked unread ${way} is read when it is opened again`, async (t) => {
+			const mail = await openMail(t, list, [
+				{ id: "m2", isRead: true, threadId: "thread-2" },
+				...READ,
+			]);
+			const reopen = async (how: string, close: () => Promise<void>) => {
+				await mail[way]("m1");
+				await close();
+				await mail.keepOpen();
+				assert.deepEqual(
+					mail.marks(),
+					[
+						[false, ["m1"]],
+						[true, ["m1"]],
+					],
+					how,
+				);
+			};
+			await reopen("collapsed", async () => {
+				await mail.toggle("m1");
+				await mail.toggle("m1");
+			});
+			await reopen("after the list", async () => {
+				await mail.go();
+				await mail.go("m1");
+			});
+			await reopen("after another mail", async () => {
+				await mail.go("m2");
+				await mail.go("m1");
+			});
+			const answer = Promise.withResolvers<void>();
+			mail.server.openMark = answer.promise;
+			await reopen("the answer came while another mail was open", async () => {
+				await mail.go("m2");
+				mail.server.openMark = undefined;
+				answer.resolve();
+				await mail.advance(0);
+				await mail.go("m1");
+			});
 		});
 	}
 
 	test(`${list}: marked read and unread again before the three seconds are over`, async (t) => {
 		const mail = await openMail(t, list, UNREAD);
+		// The conversation is slower than the list, so it never shows the mail read.
+		const slow = Promise.withResolvers<void>();
+		mail.server.openThread = slow.promise;
 		await mail.byKey();
 		await mail.byKey();
+		slow.resolve();
 		assert.deepEqual(mail.marks(), [
 			[true, ["m1"]],
 			[false, ["m1"]],
@@ -226,22 +290,14 @@ test("an unread mail is read after three seconds, and stays unread when marked s
 	assert.deepEqual(mail.marks(), [[false, ["m1"]]]);
 });
 
-test("a mail marked unread is read when it is opened again", async (t) => {
-	const mail = await openMail(t, UNIFIED, [
-		{ id: "m2", isRead: true, threadId: "thread-2" },
-		...READ,
-	]);
-	const reopen = async (by?: string) => {
-		await mail.byMenu("m1");
-		await mail.keepOpen();
-		assert.deepEqual(mail.marks(), [[false, ["m1"]]]);
-		await mail.go(by);
-		await mail.go("m1");
-		await mail.keepOpen();
-		assert.deepEqual(mail.marks(), [[true, ["m1"]]], `by ${by ?? "the list"}`);
-	};
-	await reopen();
-	await reopen("m2");
+test("a mail marked unread while its conversation loads stays unread", async (t) => {
+	const loading = Promise.withResolvers<void>();
+	const mail = await openMail(t, UNIFIED, READ, loading.promise);
+	await mail.byKey();
+	loading.resolve();
+	await mail.advance(0);
+	await mail.keepOpen();
+	assert.deepEqual(mail.marks(), [[false, ["m1"]]]);
 });
 
 test("one mail of a conversation stays unread until it is closed and opened again", async (t) => {
