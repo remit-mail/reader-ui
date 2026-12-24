@@ -67,6 +67,7 @@ import {
 	hasUnsavedEdits,
 	isDraftGone,
 	isWhatWasSent,
+	markMayBeSent,
 	type NewMessagePlace,
 	type SavedDraft,
 	takeUnsavedEdits,
@@ -792,10 +793,6 @@ export const ComposeForm = ({
 		// and the next autosave writes them.
 		const draft = { toAddresses: [], ...draftData, ...keptEdits };
 		if (keptEdits) seededModeRef.current = modeRef.current;
-		// Kept from before a reload: a save would make a draft of a mail that
-		// remit has, and it would go out twice.
-		if (keptEdits && draftData && remitHasMail(draftData.status))
-			openDraft.mayBeSent = true;
 		setDocumentHoldsQuote(!draft.missingOriginalId);
 		setSavedMissingId(draft.missingOriginalId);
 
@@ -1526,6 +1523,7 @@ export const ComposeForm = ({
 			const payload = draftPayload(selectedAccountId, { to, cc, bcc });
 			if (!payload) return false;
 			if (draftIsUnchanged(payload) || isSaved(openDraft, payload)) return true;
+			if (draftIsGone) return false;
 			const result = await saveImmediately(openDraft, payload);
 			if (!isOpen(openDraft)) {
 				if (result.outcome === "failed")
@@ -1539,6 +1537,7 @@ export const ComposeForm = ({
 		};
 	}, [
 		closeRequestRef,
+		draftIsGone,
 		savedDraftIsOpen,
 		draftPayload,
 		draftIsUnchanged,
@@ -1643,6 +1642,8 @@ export const ComposeForm = ({
 				}
 
 				const messageId = flushed.draft.outboxMessageId;
+				const mayBeSentBefore = openDraft.mayBeSent;
+				markMayBeSent(openDraft, true);
 				const failure = await sendMutation
 					.mutateAsync({
 						path: { outboxMessageId: messageId },
@@ -1660,11 +1661,11 @@ export const ComposeForm = ({
 				}
 
 				const { error } = failure;
+				if (!mayHaveHappened(error)) markMayBeSent(openDraft, mayBeSentBefore);
 				// The one before can have arrived late, and then this one is refused.
-				const found =
-					mayHaveHappened(error) || openDraft.mayBeSent
-						? await findUnansweredSend(openDraft, messageId)
-						: undefined;
+				const found = openDraft.mayBeSent
+					? await findUnansweredSend(messageId)
+					: undefined;
 				if (isNotFound(error) || found === "gone") {
 					markDraftGone(openDraft);
 					reportGone();

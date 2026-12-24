@@ -510,9 +510,57 @@ describe("a Send whose answer is lost", () => {
 		answer();
 		await harness.waitFor(() => delivered.length === 1, "the delivery");
 		await harness.wait(AUTOSAVE_MS);
-		assert.equal(subject().value, "Invoice, corrected");
 		assert.ok(harness.query('[data-testid="compose-draft-gone"]'));
-		assert.equal(stored.get(saved)?.subject, "Invoice");
+
+		const mail = stored.get(saved);
+		assert.ok(mail);
+		mail.status = "unfiled";
+		assert.equal(await closeRequestRef.current?.(), false);
+		show({ isOpen: false });
+		show({ isOpen: true, id: saved });
+		await harness.wait(AUTOSAVE_MS);
+		assert.equal(subject().value, "Invoice, corrected");
+		assert.equal(mail.subject, "Invoice");
+		assert.equal(mail.status, "unfiled");
+	});
+
+	for (const by of ["save", "Send"])
+		it(`saves an edit of a mail from the Outbox after its first ${by} was lost`, async () => {
+			const mail = stored.get(saved);
+			assert.ok(mail);
+			mail.status = "unfiled";
+			await mount(saved);
+			const answer = hold(isWrite, lost);
+			harness.type(subject(), "Invoice, corrected");
+			if (by === "Send") press("Send");
+			leave();
+			answer();
+			await harness.waitFor(() => /Couldn't/.test(harness.text()), "banner");
+
+			onCall = () => undefined;
+			show({ isOpen: true, id: saved });
+			await harness.wait(AUTOSAVE_MS);
+			assert.equal(mail.subject, "Invoice, corrected");
+			assert.equal(mail.status, "draft");
+		});
+
+	it("goes on under the new id when the layout changes while the draft moves", async () => {
+		await mount(saved);
+		const answer = hold(isWrite);
+		harness.type(subject(), "Invoice, corrected");
+		await harness.waitFor(() => http.calls.some(isWrite), "the save");
+		const moved = { ...message(`${saved}-moved`, "Invoice, corrected") };
+		stored.delete(saved);
+		show({ isOpen: false });
+		show({ isOpen: true, id: saved });
+		const isGone = () =>
+			harness.query('[data-testid="compose-draft-gone"]') !== null;
+		await harness.waitFor(isGone, "the notice");
+		stored.set(moved.outboxMessageId, moved);
+		onCall = (call) => (isWrite(call) ? moved : undefined);
+		answer();
+		await harness.waitFor(() => !isGone(), "the notice to go");
+		assert.equal(subject().value, "Invoice, corrected");
 	});
 
 	it("leaves nothing behind that changes the mail when it is opened later", async () => {
@@ -542,6 +590,7 @@ describe("a Send whose answer is lost", () => {
 			`remit:unsaved-draft:${saved}`,
 			JSON.stringify({
 				partitionKey: "tenant",
+				mayBeSent: true,
 				edits: { ...message(saved, "Invoice, corrected") },
 			}),
 		);

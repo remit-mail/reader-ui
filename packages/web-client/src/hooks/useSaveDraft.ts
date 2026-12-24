@@ -85,6 +85,8 @@ interface Kept {
 	/** `null` when nobody could check the session: a sign-out leaves this page. */
 	partitionKey: string | null;
 	seed?: string;
+	/** As the draft has it, so the next save reads the mail first after a reload too. */
+	mayBeSent?: boolean;
 	edits: UnsavedEdits;
 }
 
@@ -158,6 +160,7 @@ const keepUnsavedEdits = (
 	const value = JSON.stringify({
 		partitionKey: partitionKey ?? checkedHere.get(keptUnder) ?? null,
 		seed: place.seed,
+		mayBeSent: draft.mayBeSent,
 		edits,
 	} satisfies Kept);
 	writeKept(keptUnder, value);
@@ -224,8 +227,19 @@ export const takeUnsavedEdits = (
 		return undefined;
 	}
 	if (kept.partitionKey) checkedHere.set(key, kept.partitionKey);
+	if (kept.mayBeSent) draft.mayBeSent = true;
 	draft.keptUnder = key;
 	return kept.edits;
+};
+
+/** From the moment a Send goes out, until remit says that it didn't send the mail. */
+export const markMayBeSent = (draft: OpenDraft, mayBeSent: boolean): void => {
+	draft.mayBeSent = mayBeSent;
+	const key = draft.keptUnder;
+	const raw = key && readKept(key);
+	if (!key || !raw) return;
+	const kept: Kept = JSON.parse(raw);
+	writeKept(key, JSON.stringify({ ...kept, mayBeSent } satisfies Kept));
 };
 
 /** The reader threw this draft away, so its kept edits must not come back. */
@@ -458,8 +472,9 @@ export const useSaveDraft = ({
 
 	const stash = useCallback(
 		(draft: OpenDraft, data: DraftData) => {
-			// Sent or discarded, so the text must not come back.
-			if (draft.isClosed) return () => undefined;
+			// Sent or discarded, so the text must not come back, except what was
+			// typed here while another composer sent it.
+			if (draft.isClosed && !draft.isGone) return () => undefined;
 			const {
 				accountId,
 				toAddresses,
@@ -501,6 +516,8 @@ export const useSaveDraft = ({
 			// no harm.
 			const isNewest = draft.written === contentOf(draft, data);
 			draft.id = outboxMessageId;
+			// Another composer can have looked for it under the old id.
+			updateOpenDraft(draft, { isGone: false });
 			// Text typed since is kept under the id from here on.
 			moveKept(draft, `${UNSAVED}${outboxMessageId}`);
 			if (isNewest) draft.written = contentOf(draft, data);
@@ -545,14 +562,11 @@ export const useSaveDraft = ({
 	/** The mail as remit has it after a Send without an answer, if it says. */
 	const findUnansweredSend = useCallback(
 		(
-			draft: OpenDraft,
 			outboxMessageId: string,
-		): Promise<RemitImapOutboxMessageResponse | "gone" | undefined> => {
-			draft.mayBeSent = true;
-			return readMail(outboxMessageId).catch((error: unknown) =>
+		): Promise<RemitImapOutboxMessageResponse | "gone" | undefined> =>
+			readMail(outboxMessageId).catch((error: unknown) =>
 				isNotFound(error) ? "gone" : undefined,
-			);
-		},
+			),
 		[readMail],
 	);
 
@@ -733,7 +747,7 @@ export const useSaveDraft = ({
 		(draft: OpenDraft) => {
 			cancelScheduledSave(draft);
 			closedHereRef.current.add(draft);
-			updateOpenDraft(draft, { isClosed: true });
+			updateOpenDraft(draft, { isClosed: true, isGone: false });
 			dropUnsavedEdits(draft);
 		},
 		[cancelScheduledSave],
