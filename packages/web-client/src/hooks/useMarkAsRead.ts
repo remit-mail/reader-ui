@@ -8,7 +8,6 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { runChunkedMutation } from "../lib/bulk-actions";
-import { noteFlagChange } from "../lib/flag-changes";
 import { invalidateSidebar } from "../lib/sidebar";
 import {
 	cancelThreadListQueries,
@@ -203,11 +202,7 @@ export const useMarkAsRead = ({
 				error,
 			});
 		},
-		onSettled: (_data, _err, { body }, context) => {
-			noteFlagChange(
-				queryClient,
-				resolveMailboxesForMessages(body.messageIds ?? [], messages, mailboxId),
-			);
+		onSettled: (_data, _err, _vars, context) => {
 			if (!context) return;
 			queryClient.invalidateQueries({ queryKey: context.threadMessagesPrefix });
 			invalidateThreadListQueries(queryClient, context.listPrefixes);
@@ -296,19 +291,22 @@ export const useToggleReadFor = (options: {
 			});
 		},
 		onSettled: (_data, _error, variables) => {
-			const mailboxIds = resolveMailboxesForMessages(
-				variables.body.messageIds ?? [],
-				messages ?? [],
-				mailboxId,
-			);
-			noteFlagChange(queryClient, mailboxIds);
 			if (threadId)
 				queryClient.invalidateQueries({
 					queryKey: threadDetailOperationsListThreadMessagesQueryKey({
 						path: { threadId },
 					}),
 				});
-			invalidateThreadListQueries(queryClient, threadListCacheKeys(mailboxIds));
+			invalidateThreadListQueries(
+				queryClient,
+				threadListCacheKeys(
+					resolveMailboxesForMessages(
+						variables.body.messageIds ?? [],
+						messages ?? [],
+						mailboxId,
+					),
+				),
+			);
 		},
 	});
 

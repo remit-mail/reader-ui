@@ -33,7 +33,6 @@ import {
 	runChunkedAction,
 } from "../../lib/bulk-actions";
 import { sendDelete } from "../../lib/delete-call";
-import { noteFlagChange } from "../../lib/flag-changes";
 import { holdUpdates } from "../../lib/pwa-update";
 import { invalidateSidebar } from "../../lib/sidebar";
 import {
@@ -217,17 +216,16 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 	/** The listings a run changed, and the unread counts it moved. */
 	const invalidateAfterRun = useCallback(
 		(request: BulkRunRequest, refused: number) => {
-			const mailboxIds = [
-				...mailboxesTouchedBy(request.action, request.mailboxId),
-				...request.targets.flatMap((target) =>
-					typeof target === "string" ? [] : [target.mailboxId],
-				),
-			];
-			if (request.action.kind === "markRead")
-				noteFlagChange(queryClient, mailboxIds);
 			invalidateThreadListQueries(
 				queryClient,
-				refused > 0 ? EVERY_THREAD_LISTING : threadListCacheKeys(mailboxIds),
+				refused > 0
+					? EVERY_THREAD_LISTING
+					: threadListCacheKeys([
+							...mailboxesTouchedBy(request.action, request.mailboxId),
+							...request.targets.flatMap((target) =>
+								typeof target === "string" ? [] : [target.mailboxId],
+							),
+						]),
 			);
 			void invalidateSidebar(queryClient);
 		},

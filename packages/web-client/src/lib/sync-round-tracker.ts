@@ -2,7 +2,6 @@ import { syncOperationsGetSyncStatusQueryKey } from "@remit/api-http-client/@tan
 import type { RemitImapAccountSyncStatusResponse } from "@remit/api-http-client/types.gen.ts";
 import type { QueryClient } from "@tanstack/react-query";
 import { isSyncingPhase } from "../hooks/useInitialSyncProgress";
-import { awaitFlagRound, unaskedFlagChange } from "./flag-changes";
 
 type Outcome = "complete" | "error";
 
@@ -31,30 +30,12 @@ export class SyncRoundTracker {
 		if (status) this.observe(accountId, status);
 	}
 
-	/** `change` is the account's flag change from before the request went out. */
-	noteRequested(
-		accountId: string,
-		requestedAt: number,
-		change: symbol | undefined,
-	): void {
+	noteRequested(accountId: string, requestedAt: number): void {
 		const baseline = requestedAt - 1;
 		if (baseline > (this.handledAt.get(accountId) ?? -Infinity)) {
 			this.handledAt.set(accountId, baseline);
 		}
-		// The answer also moves the poll to the pace of a round that is awaited.
-		if (awaitFlagRound(accountId, change, requestedAt))
-			this.readStatus(accountId);
 		this.observeCached(accountId);
-	}
-
-	private readStatus(accountId: string): void {
-		void this.queryClient.refetchQueries(
-			{
-				queryKey: syncOperationsGetSyncStatusQueryKey({ path: { accountId } }),
-				exact: true,
-			},
-			{ cancelRefetch: false },
-		);
 	}
 
 	beginPress(accountId: string, onInbox: () => void, signal: AbortSignal) {
@@ -82,15 +63,20 @@ export class SyncRoundTracker {
 		signal.addEventListener("abort", abort, { once: true });
 
 		this.observeCached(accountId);
-		this.readStatus(accountId);
+		void this.queryClient.refetchQueries(
+			{
+				queryKey: syncOperationsGetSyncStatusQueryKey({ path: { accountId } }),
+				exact: true,
+			},
+			{ cancelRefetch: false },
+		);
 
-		const change = unaskedFlagChange(accountId);
 		return {
 			outcome,
 			cancel: abort,
 			accept: (requestedAt: number) => {
 				press.requestedAt = requestedAt;
-				this.noteRequested(accountId, requestedAt, change);
+				this.noteRequested(accountId, requestedAt);
 			},
 		};
 	}

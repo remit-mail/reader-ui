@@ -14,7 +14,6 @@ import { hashKey, onlineManager } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, createElement } from "react";
 import { MARK_READ_DELAY_MS } from "../hooks/useMarkAsRead";
-import { MIN_POLL_INTERVAL_MS } from "../hooks/useStaleAccountSync";
 import { createShellQueryClient } from "../shell/query-client";
 import { createDomHarness } from "../test-support/dom";
 import {
@@ -28,8 +27,7 @@ import {
 } from "../test-support/fixtures";
 import { httpError, mockFetch } from "../test-support/http";
 import { configOptions } from "./config-options";
-import { __resetFlagChanges } from "./flag-changes";
-import { __resetHotSyncWindow, HOT_WINDOW_MS } from "./hot-sync-window";
+import { __resetHotSyncWindow } from "./hot-sync-window";
 import { FRESHNESS_POLL_MS } from "./mail-freshness";
 import { noopTelemetry } from "./telemetry";
 
@@ -94,7 +92,7 @@ const openMail = async (
 			name: `Label ${index}`,
 			createdAt: index,
 		}),
-		unreadCount: 0,
+		unreadCount: index === 3 ? 7 : 0,
 	}));
 	const folders = [
 		makeMailbox({ mailboxId: "inbox-1", fullPath: "INBOX" }),
@@ -116,10 +114,6 @@ const openMail = async (
 	});
 	const server = {
 		folders,
-		message,
-		/** Reads in Work that the mail server has yet to take. Only the sidebar counts them. */
-		waitingReads: 0,
-		labelUnread: 7,
 		inboxUnread: 1,
 		/** Whether the sidebar's second page fails. */
 		failing: false,
@@ -130,10 +124,6 @@ const openMail = async (
 		folderPhase: "complete",
 		/** Set to hold one round's stamp, as a retry does. */
 		requestedAt: undefined as number | undefined,
-		/** Accounts whose round is still running, whatever the phase of the others. */
-		running: new Set<string>(),
-		/** Set to keep the answer to a sync request open until the promise ends. */
-		openSync: undefined as Promise<void> | undefined,
 		/** The accounts whose status answer is kept open, each until its promise ends. */
 		openStatus: new Map<string, Promise<void>>(),
 		/** Set to keep the list's answer open until the promise ends. */
@@ -146,9 +136,7 @@ const openMail = async (
 		);
 		return {
 			accountId,
-			syncPhase: server.running.has(accountId)
-				? ("syncing_others" as const)
-				: server.syncPhase,
+			syncPhase: server.syncPhase,
 			// Every round carries its own stamp, a quiet one included.
 			syncRequestedAt: server.requestedAt ?? Date.now(),
 			mailboxCountTotal: own.filter((folder) => !folder.statusRefused).length,
@@ -174,43 +162,22 @@ const openMail = async (
 				return httpError(500);
 			return url.includes("continuationToken")
 				? makeSidebar(
-						server.folders
-							.filter(({ accountId }) => accountId !== "mail-off")
-							.map((folder) =>
-								folder.mailboxId === "work-1"
-									? {
-											...folder,
-											unseenCount: folder.unseenCount - server.waitingReads,
-										}
-									: folder,
-							),
+						server.folders.filter(({ accountId }) => accountId !== "mail-off"),
 					)
-				: {
-						...makeSidebar(
-							[],
-							labels.map((label) =>
-								label.labelId === "label-3"
-									? { ...label, unreadCount: server.labelUnread }
-									: label,
-							),
-						),
-						continuationToken: "folders",
-					};
+				: { ...makeSidebar([], labels), continuationToken: "folders" };
 		}
 		if (path.endsWith("/sync/status")) {
 			const accountId = path.split("/")[2] ?? "";
 			const open = server.openStatus.get(accountId);
 			return open ? open.then(() => status(accountId)) : status(accountId);
 		}
-		if (path.endsWith("/sync")) {
-			const answer = { triggered: true, requestedAt: Date.now() };
-			return server.openSync ? server.openSync.then(() => answer) : answer;
-		}
+		if (path.endsWith("/sync"))
+			return { triggered: true, requestedAt: Date.now() };
 		if (server.failingCount && url.includes("results=false"))
 			return httpError(500);
 		if (path === "/threads" || path === "/threads/thread-1/messages") {
 			const page = {
-				items: [server.message],
+				items: [message],
 				count: url.includes("muted=false") ? server.inboxUnread : 1,
 			};
 			return server.openList && isList({ path, url })
@@ -245,8 +212,6 @@ const openMail = async (
 		http.restore();
 		mock.timers.reset();
 		__resetHotSyncWindow();
-		__resetFlagChanges();
-		Reflect.deleteProperty(document, "visibilityState");
 	});
 	const loads = () =>
 		http.to("/sidebar").filter(({ url }) => !url.includes("continuationToken"))
@@ -429,179 +394,6 @@ test("a refused mark-read asks for the unread count once and keeps the number", 
 	assert.match(dom.text(), /Couldn't mark as read/);
 	assert.equal(inboxCounts(), before + 1);
 	assert.equal(row("inbox"), "Unified inbox1");
-});
-
-/** The background syncs run only in a tab that somebody looks at. */
-const lookAtTab = () =>
-	Object.defineProperty(document, "visibilityState", {
-		configurable: true,
-		get: () => "visible",
-	});
-
-test("a star that the mail server refused after our server took it goes away by itself", async (t) => {
-	const { server, dom, advance, settle } = await openMail(
-		t,
-		"/mail/label/label-3/thread-1/message-1",
-	);
-	lookAtTab();
-	const mail = { ...server.message, isRead: true };
-	server.message = mail;
-	await advance(MARK_READ_DELAY_MS);
-	const rowStar = () => dom.query("svg.fill-warning");
-
-	server.message = { ...mail, hasStars: true, star: "yellow" };
-	dom.click(dom.byLabel("Add star"));
-	await settle();
-	dom.byLabel("Remove star");
-	assert.ok(rowStar());
-
-	server.message = mail;
-	server.syncPhase = "error";
-	await advance(MIN_POLL_INTERVAL_MS);
-	dom.byLabel("Remove star");
-
-	server.syncPhase = "complete";
-	await advance(FRESHNESS_POLL_MS);
-	dom.byLabel("Add star");
-	assert.equal(rowStar(), null);
-});
-
-test("every count is right again after the mail server refused a mark-read", async (t) => {
-	const { server, http, dom, loads, row, advance } = await openMail(
-		t,
-		"/mail/label/label-3/thread-1/message-1",
-	);
-	lookAtTab();
-	const mail = server.message;
-	const counts = () => [
-		row("work-1"),
-		row("inbox"),
-		dom.query('a[href$="/label/label-3"]')?.textContent,
-		dom.queryAll("span").find((one) => / unread$/.test(one.textContent ?? ""))
-			?.textContent,
-	];
-	const before = ["Work5", "Unified inbox1", "Label 37", "7 unread"];
-	assert.deepEqual(counts(), before);
-
-	server.message = { ...mail, isRead: true };
-	Object.assign(server, { waitingReads: 1, inboxUnread: 0, labelUnread: 6 });
-	await advance(MARK_READ_DELAY_MS);
-	assert.deepEqual(counts(), [
-		"Work4",
-		"Unified inbox",
-		"Label 36",
-		"6 unread",
-	]);
-
-	server.message = mail;
-	Object.assign(server, { waitingReads: 0, inboxUnread: 1, labelUnread: 7 });
-	const read = loads();
-	server.syncPhase = "syncing_others";
-	await advance(MIN_POLL_INTERVAL_MS);
-	assert.equal(
-		loads(),
-		read,
-		"a folder's count can be old until the round ends",
-	);
-
-	server.syncPhase = "complete";
-	await advance(5000);
-	assert.deepEqual(counts(), before);
-	assert.equal(loads(), read + 1);
-
-	await advance(FRESHNESS_POLL_MS);
-	assert.equal(loads(), read + 1, "once per change");
-	assert.equal(http.to("/messages/flags").length, 1, "not asked again");
-});
-
-/** The mail is read, and its star was just taken by the server. */
-const starOpenMail = async (t: TestContext) => {
-	const mail = await openMail(t, "/mail/label/label-3/thread-1/message-1");
-	const { server, dom, advance, settle } = mail;
-	lookAtTab();
-	const unstarred = { ...server.message, isRead: true };
-	server.message = unstarred;
-	await advance(MARK_READ_DELAY_MS);
-	const star = async () => {
-		server.message = { ...unstarred, hasStars: true, star: "yellow" };
-		dom.click(dom.byLabel("Add star"));
-		await settle();
-		server.message = unstarred;
-	};
-	return { ...mail, star };
-};
-
-test("a round from before the star does not count as the one after it", async (t) => {
-	const { server, dom, star, advance, settle } = await starOpenMail(t);
-	await advance(MIN_POLL_INTERVAL_MS);
-	await advance(FRESHNESS_POLL_MS);
-
-	const asked = Promise.withResolvers<void>();
-	server.openSync = asked.promise;
-	await advance(MIN_POLL_INTERVAL_MS);
-	await star();
-	server.openSync = undefined;
-	asked.resolve();
-	await settle();
-	await advance(5000);
-	dom.byLabel("Remove star");
-
-	server.requestedAt = Date.now();
-	await advance(MIN_POLL_INTERVAL_MS);
-	await advance(5000);
-	dom.byLabel("Remove star");
-
-	server.requestedAt = undefined;
-	await advance(5000);
-	dom.byLabel("Add star");
-});
-
-test("a star has only its own account's round read the lists again", async (t) => {
-	const { server, dom, loads, star, advance } = await starOpenMail(t);
-	await advance(MIN_POLL_INTERVAL_MS);
-	await advance(FRESHNESS_POLL_MS);
-	const read = loads();
-
-	await star();
-	server.running.add("acc-2");
-	await advance(MIN_POLL_INTERVAL_MS);
-	await advance(5000);
-	dom.byLabel("Add star");
-	assert.equal(loads(), read + 1);
-
-	server.running.clear();
-	await advance(FRESHNESS_POLL_MS);
-	assert.equal(loads(), read + 1);
-});
-
-test("a round that never ends is asked for at the usual pace after a while", async (t) => {
-	const { server, http, accounts, star, advance } = await starOpenMail(t);
-	await star();
-	server.running.add("acc-1");
-	await advance(MIN_POLL_INTERVAL_MS);
-	for (let waited = 0; waited < HOT_WINDOW_MS; waited += 5000)
-		await advance(5000);
-	await advance(FRESHNESS_POLL_MS);
-
-	const asked = http.to("/sync/status").length;
-	for (let waited = 0; waited < FRESHNESS_POLL_MS; waited += 5000)
-		await advance(5000);
-	assert.equal(http.to("/sync/status").length, asked + accounts.length);
-});
-
-test("somebody who comes back to the mail has nothing read again for an old star", async (t) => {
-	const { dom, router, loads, star, settle, advance } = await starOpenMail(t);
-	await star();
-	await advance(MIN_POLL_INTERVAL_MS);
-	await advance(5000);
-	dom.renderApp(null);
-	await settle();
-	dom.renderApp(createElement(RouterProvider, { router }));
-	await advance(500);
-	const read = loads();
-	await advance(MIN_POLL_INTERVAL_MS);
-	await advance(FRESHNESS_POLL_MS);
-	assert.equal(loads(), read);
 });
 
 test("new mail that landed between the count and the sidebar is counted", async (t) => {
