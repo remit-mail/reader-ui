@@ -1,14 +1,6 @@
 /**
- * The app's own router in jsdom, as a browser runs it: it draws what a
- * navigation leads to.
- *
- * The hook below only reaches imports made after it. A test that imports this
- * must import whatever else loads the router with `await import`.
+ * The app's own router in jsdom: it draws what a navigation leads to.
  */
-
-import { register } from "node:module";
-
-register("../../test-support/router-browser-loader.mjs", import.meta.url);
 
 // The router reads `self` at construction; the shared jsdom globals stop at
 // `window`.

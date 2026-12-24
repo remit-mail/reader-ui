@@ -1,21 +1,24 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createMemoryHistory, createRouter } from "@tanstack/react-router";
-import { stringifySearch } from "../lib/search-params";
-import { routeTree } from "../routeTree.gen";
+import { QueryClient } from "@tanstack/react-query";
+import {
+	createAppRouter,
+	createMemoryHistory,
+} from "../test-support/browser-app";
+import { mockFetch } from "../test-support/http";
 
-// The router reads `self` at construction; the shared globals stop at `window`.
-(globalThis as { self?: typeof globalThis }).self ??= globalThis;
+const { noopTelemetry } = await import("../lib/telemetry");
 
-const sentTo = async (href: string): Promise<string | null | undefined> => {
-	const router = createRouter({
-		routeTree,
-		stringifySearch,
-		history: createMemoryHistory({ initialEntries: [href] }),
-		context: { queryClient: { prefetchQuery: async () => {} } } as never,
-	});
+mockFetch(() => ({ items: [] }));
+
+const sentTo = async (href: string): Promise<string> => {
+	const router = createAppRouter(
+		new QueryClient(),
+		noopTelemetry,
+		createMemoryHistory({ initialEntries: [href] }),
+	);
 	await router.load();
-	return router.state.redirect?.headers.get("Location");
+	return router.history.location.href;
 };
 
 describe("an old link to the daily brief", () => {

@@ -47,7 +47,7 @@ export const createAppRouter = (
 	});
 
 	const routeOf = (pathname: string) =>
-		router.getMatchedRoutes(pathname).foundRoute?.id;
+		router.getMatchedRoutes(pathname)[2]?.id;
 
 	// The error beacon and a bug report name the route by its id, never by the
 	// concrete path, and match the current location even before the provider mounts.

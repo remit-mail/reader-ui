@@ -42,5 +42,13 @@ export const resolve = async (specifier, context, nextResolve) => {
 		return { url: amplifyConfigStubUrl, shortCircuit: true, format: "module" };
 	}
 
+	// The router's public `browser` build. Under Node it resolves to its server
+	// build, which cannot draw in a DOM.
+	if (specifier === "@tanstack/router-core/isServer")
+		return nextResolve(specifier, {
+			...context,
+			conditions: ["browser", ...context.conditions],
+		});
+
 	return nextResolve(specifier, context);
 };

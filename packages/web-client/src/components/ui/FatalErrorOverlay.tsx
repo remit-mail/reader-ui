@@ -17,7 +17,7 @@ import {
  * Safe route to escape a deterministically-crashing page. It names no list, so
  * it redirects on to the unified inbox.
  */
-const SAFE_ROUTE = "/mail";
+export const SAFE_ROUTE = "/mail";
 
 /** The full-screen boundary for render crashes. Request failures stay inline. */
 export const FatalErrorOverlay = () => {
@@ -44,7 +44,7 @@ const seedFromFatal = (fatal: FatalError): BugReportSeed => ({
 
 /**
  * Presentational screen — exported so it can be rendered directly in tests and
- * by the route-level error boundary without going through the subscription.
+ * by the shell when nothing else is left on the page.
  */
 export const FatalErrorScreen = ({ fatal }: FatalErrorScreenProps) => {
 	// Nothing under it is in a state to act, and there is no dismissal to offer:
