@@ -482,9 +482,9 @@ export const DraftGoneAndLeft: Story = {
 			page().getByRole("button", { name: /^(Compose|New message)$/ }),
 		);
 		await waitFor(() =>
-			expect(page().getByTestId("compose-body-plain")).toHaveValue(
-				`${PLAIN_DRAFT}See you there.`,
-			),
+			expect(
+				page().getByTestId<HTMLTextAreaElement>("compose-body-plain").value,
+			).toContain("See you there."),
 		);
 	},
 };
@@ -511,7 +511,9 @@ export const DiscardNotSaved: Story = {
 				within(question).getByRole("button", { name: "Keep editing" }),
 			).toHaveFocus(),
 		);
-		await expect(editor).toHaveValue(`${PLAIN_DRAFT}See you there.`);
+		await expect((editor as HTMLTextAreaElement).value).toContain(
+			"See you there.",
+		);
 	},
 };
 

@@ -421,6 +421,7 @@ describe("Discard", () => {
 		onCall = () => undefined;
 		discard();
 		await asked();
+		assert.doesNotMatch(harness.text(), /Couldn't save draft/);
 		assert.equal(closed, 0);
 		press("Keep editing");
 		assert.equal(subject().value, "Invoice 2");

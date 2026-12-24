@@ -755,8 +755,13 @@ export const ComposeForm = ({
 		{ subject }: DraftData,
 	) => {
 		if (draft.shownIn === 0) reportLeftSaveFailure(error, draft, subject);
-		// The composer says itself that the draft is gone, or has newer text.
-		else if (!isDraftGone(error) && !isChangedElsewhere(error))
+		// The composer says itself that the draft is gone, or has newer text, and
+		// the question from Discard that it isn't saved.
+		else if (
+			!isDraftGone(error) &&
+			!isChangedElsewhere(error) &&
+			asks !== "draft"
+		)
 			notify(draft, "save", {
 				title: "Couldn't save draft",
 				detail: saveFailedDetail(error),
@@ -2201,7 +2206,11 @@ export const ComposeForm = ({
 		// Send was pressed meanwhile, so the mail is on its way.
 		if (openDraft.isBeingSent) return;
 		if (!asksFirst) handleDiscard();
-		else if (isOpen(openDraft)) setAsks("draft");
+		else if (isOpen(openDraft)) {
+			// It would lie over the question on a desktop, and says the same.
+			dropNotices(openDraft, "save");
+			setAsks("draft");
+		}
 	};
 
 	// The refusal is announced first and moved to second. Focus alone carried
