@@ -6,8 +6,8 @@ import type { ComposeAttachmentItem, ComposeAttachmentState } from "@remit/ui";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { ApiError, codedApiErrorBody } from "./api";
 import { copiedAttachmentId } from "./copied-attachment-id";
-import { getErrorStatus, plainReason } from "./error-classifier";
-import { type OpenDraft, settledDraftId } from "./open-draft";
+import { getErrorStatus, isNotFound, plainReason } from "./error-classifier";
+import { type OpenDraft, settledDraftId, updateOpenDraft } from "./open-draft";
 import { writeTakenOut } from "./taken-out";
 
 export type DraftForAttachment =
@@ -72,6 +72,8 @@ export interface ComposeAttachmentControllerDeps {
 	transport: () => AttachmentTransport;
 	ensureDraft: () => Promise<DraftForAttachment>;
 	openDraft: () => OpenDraft;
+	/** Whether the server no longer has it: moved, sent or deleted somewhere else. */
+	isDraftGone: (outboxMessageId: string) => Promise<boolean>;
 }
 
 /** Where a file of the mail that is forwarded comes from. */
@@ -515,7 +517,16 @@ export class ComposeAttachmentController {
 					});
 					return true;
 				},
-				(error: unknown) => {
+				async (error: unknown) => {
+					// Then nothing is wrong with the file.
+					if (
+						isNotFound(error) &&
+						(await this.deps.isDraftGone(outboxMessageId))
+					) {
+						this.patch(owner, key, { state: WAITING });
+						updateOpenDraft(owner.draft, { isGone: true });
+						return false;
+					}
 					const filename =
 						owner.entries.find((entry) => entry.key === key)?.filename ?? "";
 					const { state, asksAgain } = copyRefusal(filename, error);

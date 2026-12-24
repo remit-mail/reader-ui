@@ -1357,6 +1357,7 @@ export const ComposeForm = ({
 	} = useComposeAttachments({
 		ensureDraft: ensureDraftForAttachment,
 		openDraft,
+		isDraftGone: async (id) => (await findUnansweredSend(id)) === "gone",
 	});
 	/** The files that a halfway forward has already can't be told apart after a move. */
 	const awaitsOriginal =
@@ -1824,6 +1825,11 @@ export const ComposeForm = ({
 					halfway && made?.outcome !== "failed"
 						? await addAllFiles(openDraft)
 						: undefined;
+				if (openDraft.isGone) {
+					openDraft.sent = sentBefore;
+					reportGone();
+					return;
+				}
 				if (missing) {
 					openDraft.sent = sentBefore;
 					notify(openDraft, "send", {

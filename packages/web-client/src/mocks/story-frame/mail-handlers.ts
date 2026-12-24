@@ -72,7 +72,7 @@ export interface MailHandlerOptions {
 	draftDiscard?: "discards" | "refused";
 	send?: "sends" | "holds" | "unanswered";
 	/** Adding a file of the original to a forward. */
-	forwardFile?: "adds" | "holds" | "unanswered";
+	forwardFile?: "adds" | "holds" | "unanswered" | "draftIsGone";
 	search?: "answers" | "holds";
 	config?: "answers" | "holds";
 	/** The calendar reads: answered, lost on the network, or never answered. */
@@ -716,6 +716,7 @@ export const mailHandlers = (
 				const { messageId, partPath } =
 					(await request.json()) as RemitImapCopyOutboxAttachmentInput;
 				const id = String(params.outboxMessageId);
+				if (options.forwardFile === "draftIsGone") outbox.delete(id);
 				const draft = outbox.get(id);
 				const row = byMessageId.get(messageId);
 				const part =

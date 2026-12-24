@@ -662,6 +662,22 @@ export const PhoneForwardStopsHalfway: Story = {
 	},
 };
 
+/** Another tab changed From or threw the draft away while the files were added. */
+export const PhoneForwardDraftIsGone: Story = {
+	...forwardLunch([plan, map], { forwardFile: "draftIsGone" }),
+	globals: phone,
+	play: async () => {
+		await addRecipient();
+		await expect(
+			await page().findByTestId("compose-draft-gone", undefined, {
+				timeout: 5000,
+			}),
+		).toBeVisible();
+		await expect(page().queryByTestId("compose-refused-files")).toBeNull();
+		await expect(page().queryByTestId("compose-attachment-error")).toBeNull();
+	},
+};
+
 const manyFiles = Array.from({ length: 14 }, (_, index) =>
 	file(
 		`${index + 2}`,

@@ -46,12 +46,14 @@ const putFile = (
 interface UseComposeAttachmentsOptions {
 	ensureDraft: () => Promise<DraftForAttachment>;
 	openDraft: OpenDraft;
+	isDraftGone: (outboxMessageId: string) => Promise<boolean>;
 }
 
 /** The composer's side of `ComposeAttachmentController`, over the app's API. */
 export const useComposeAttachments = ({
 	ensureDraft,
 	openDraft,
+	isDraftGone,
 }: UseComposeAttachmentsOptions) => {
 	const queryClient = useQueryClient();
 	const onSuccess = (
@@ -124,6 +126,8 @@ export const useComposeAttachments = ({
 	ensureDraftRef.current = ensureDraft;
 	const openDraftRef = useRef(openDraft);
 	openDraftRef.current = openDraft;
+	const isDraftGoneRef = useRef(isDraftGone);
+	isDraftGoneRef.current = isDraftGone;
 
 	const [controller] = useState(
 		() =>
@@ -135,6 +139,7 @@ export const useComposeAttachments = ({
 				},
 				ensureDraft: () => ensureDraftRef.current(),
 				openDraft: () => openDraftRef.current,
+				isDraftGone: (id) => isDraftGoneRef.current(id),
 			}),
 	);
 

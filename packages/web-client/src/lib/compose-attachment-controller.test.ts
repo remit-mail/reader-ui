@@ -132,6 +132,7 @@ const setup = () => {
 		transport: () => server.transport,
 		ensureDraft: async () => ({ outcome: "ready", outboxMessageId: DRAFT }),
 		openDraft: () => draft,
+		isDraftGone: () => assert.fail("nothing is copied here"),
 	});
 	return { server, controller };
 };
@@ -604,6 +605,7 @@ describe("ComposeAttachmentController", () => {
 				outboxMessageId: open.id ?? "",
 			}),
 			openDraft: () => open,
+			isDraftGone: () => assert.fail("nothing is copied here"),
 		});
 		const onServer = ["kept", "dropped"].map((id) => ({
 			outboxAttachmentId: id,

@@ -744,6 +744,25 @@ describe("a connection that is lost halfway", () => {
 });
 
 describe("another account in From", () => {
+	it("says that the draft is gone when another tab moved it", async () => {
+		await mount(PLAN, FILM);
+		onCall = (call) => {
+			const draft = drafts.get("draft-1");
+			if (!isPart(call, FILM) || !draft) return undefined;
+			drafts.delete("draft-1");
+			drafts.set("draft-1-moved", { ...draft, accountId: "acc-2" });
+			return undefined;
+		};
+		addressed();
+		press("Send");
+		await until(
+			() => harness.query("[data-testid=compose-draft-gone]") !== null,
+			"what happened to it",
+		);
+		assert.deepEqual(refused(), []);
+		assert.equal(sent.length, 0);
+	});
+
 	it("waits for a file that is taken out while it is added", async () => {
 		await mount(PLAN);
 		const arrive = waitsFor(isCopy);
