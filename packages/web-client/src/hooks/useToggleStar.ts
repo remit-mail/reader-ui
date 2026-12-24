@@ -7,14 +7,16 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { invalidateInboxUnread } from "../lib/sidebar";
-import { patchThreadListCache } from "../lib/thread-cache";
+import {
+	type InfiniteThreadData,
+	patchThreadListCache,
+} from "../lib/thread-cache";
 import {
 	cancelThreadListQueries,
 	invalidateThreadListQueries,
 	patchThreadListQueries,
 	restoreThreadListQueries,
 	snapshotThreadListQueries,
-	type ThreadMessagesData,
 	type ThreadMutationContext,
 	threadListCacheKeys,
 } from "../lib/thread-list-cache";
@@ -95,9 +97,9 @@ export const useToggleStar = ({
 			]);
 
 			const previousThreadMessages = queryClient
-				.getQueriesData<ThreadMessagesData>({ queryKey: threadMessagesPrefix })
+				.getQueriesData<InfiniteThreadData>({ queryKey: threadMessagesPrefix })
 				.filter(
-					(entry): entry is [readonly unknown[], ThreadMessagesData] =>
+					(entry): entry is [readonly unknown[], InfiniteThreadData] =>
 						entry[1] !== undefined,
 				)
 				.map(([queryKey, data]) => ({ queryKey, data }));

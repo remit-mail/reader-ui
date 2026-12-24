@@ -1,7 +1,4 @@
-import {
-	threadDetailOperationsListThreadMessagesOptions,
-	userSettingsOperationsGetUserSettingsOptions,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { userSettingsOperationsGetUserSettingsOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapMessageSpamVerdict,
 	RemitImapThreadMessageResponse,
@@ -32,6 +29,7 @@ import { useIntelligenceCalendar } from "../../hooks/useIntelligenceCalendar";
 import { useIntelligenceData } from "../../hooks/useIntelligenceData";
 import { useReportSpam } from "../../hooks/useReportSpam";
 import { useUpdateAddressFlags } from "../../hooks/useUpdateAddressFlags";
+import { loadConversation } from "../../lib/conversation";
 import { isRescueCandidate } from "../../lib/rescue-candidates";
 import { recordRescueSentToJunk } from "../../lib/rescue-telemetry";
 import { remitSpamLabel, unknownReasonReportHref } from "../../lib/spam";
@@ -39,6 +37,7 @@ import { useTelemetry } from "../../lib/telemetry-context";
 import type { OpenThreadTarget } from "../../routing";
 import { SpamVerdictLink } from "../../routing/spam-link";
 import type { ReplyWithText } from "../compose/reply-with-times";
+import { useErrorBanners } from "../ui/error-banner-context";
 
 export interface IntelligencePaneProps {
 	/**
@@ -295,6 +294,7 @@ function WiredPanel({
 		senderEmail,
 	});
 
+	const { pushError } = useErrorBanners();
 	const { reportSpam, notSpam, moveOutOfSpam, isReporting, isRestoring } =
 		useReportSpam({
 			mailboxId: thread.mailboxId,
@@ -316,23 +316,26 @@ function WiredPanel({
 			notSpam([thread.messageId]);
 			return;
 		}
-		void queryClient
-			.ensureQueryData(
-				threadDetailOperationsListThreadMessagesOptions({
-					path: { threadId: thread.threadId },
-				}),
-			)
-			.then(({ items }) => {
+		void loadConversation(queryClient, thread.threadId).then(
+			(messages) => {
 				const ids = new Set([thread.messageId]);
-				for (const message of items) {
+				for (const message of messages) {
 					if (message.mailboxId === junkMailboxId) ids.add(message.messageId);
 				}
 				moveOutOfSpam([...ids]);
-			});
+			},
+			(error) =>
+				pushError({
+					title: "Couldn't move this conversation out of Spam",
+					detail: "Its mail didn't load, so nothing has changed.",
+					error,
+				}),
+		);
 	}, [
 		notSpam,
 		moveOutOfSpam,
 		queryClient,
+		pushError,
 		spamAction,
 		thread.messageId,
 		thread.threadId,

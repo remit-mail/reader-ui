@@ -14,7 +14,7 @@ import { useCallback } from "react";
 import { useDeleteMessages } from "./useDeleteMessages";
 import { useMailboxAccount } from "./useMailboxAccount";
 import { useMoveMessages } from "./useMoveMessages";
-import { useThreadMessages } from "./useThreadMessages";
+import { useOnConversation } from "./useOnConversation";
 import { useThreadConversation } from "./useThreadRow";
 import { useToggleStar } from "./useToggleStar";
 
@@ -64,7 +64,7 @@ export const useThreadActions = ({
 		knownAccountId ? undefined : resolvedMailboxId,
 	);
 	const resolvedAccountId = knownAccountId ?? mailboxAccountId;
-	const threadMessages = useThreadMessages();
+	const onConversation = useOnConversation();
 
 	const { deleteMessages } = useDeleteMessages({
 		mailboxId: resolvedMailboxId ?? "",
@@ -81,7 +81,7 @@ export const useThreadActions = ({
 	// The conversation the pane has open, off the entry `ConversationView` and
 	// `useThreadRow` already hold, so the toolbar and the message card answer
 	// from the same row for no extra request.
-	const conversation = useThreadConversation(
+	const { threads: conversation } = useThreadConversation(
 		isOpen ? thread?.threadId : undefined,
 	);
 
@@ -100,16 +100,21 @@ export const useThreadActions = ({
 		if (!thread) return;
 		if (!resolvedAccountId || !resolvedMailboxId)
 			throw new Error("Missing original message placement");
-		deleteMessages(
-			threadMessages(thread).map((message) => ({
-				id: message.messageId,
-				accountId: message.accountId ?? resolvedAccountId,
-				mailboxId: message.mailboxId,
-			})),
+		void onConversation(
+			thread,
+			"Couldn't delete this conversation",
+			(messages) =>
+				deleteMessages(
+					messages.map((message) => ({
+						id: message.messageId,
+						accountId: message.accountId ?? resolvedAccountId,
+						mailboxId: message.mailboxId,
+					})),
+				),
 		);
 	}, [
 		thread,
-		threadMessages,
+		onConversation,
 		deleteMessages,
 		resolvedAccountId,
 		resolvedMailboxId,
@@ -118,15 +123,20 @@ export const useThreadActions = ({
 	const moveThread = useCallback(
 		(destinationMailboxId: string) => {
 			if (!thread) return;
-			moveMessages(
-				threadMessages(thread).map((message) => ({
-					id: message.messageId,
-					mailboxId: message.mailboxId,
-				})),
-				destinationMailboxId,
+			void onConversation(
+				thread,
+				"Couldn't move this conversation",
+				(messages) =>
+					moveMessages(
+						messages.map((message) => ({
+							id: message.messageId,
+							mailboxId: message.mailboxId,
+						})),
+						destinationMailboxId,
+					),
 			);
 		},
-		[thread, threadMessages, moveMessages],
+		[thread, onConversation, moveMessages],
 	);
 
 	const toggleStar = useCallback(() => {

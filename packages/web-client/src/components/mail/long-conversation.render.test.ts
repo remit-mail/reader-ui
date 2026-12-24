@@ -270,7 +270,9 @@ describe("a conversation of 130 mails", () => {
 		assert.deepEqual(
 			http
 				?.to("/messages/delete")
-				.map(({ body }) => (body?.messageIds as string[]).length),
+				.map(
+					({ body }) => (body as { messageIds: string[] }).messageIds.length,
+				),
 			[100, 30],
 		);
 	});
@@ -286,7 +288,11 @@ describe("a conversation of 130 mails", () => {
 		await settle(mounted);
 
 		await moveConversation(mounted, "projects");
-		await mounted.waitFor(() => inFolder("projects") === 129, "the rest", 5_000);
+		await mounted.waitFor(
+			() => inFolder("projects") === 129,
+			"the rest",
+			5_000,
+		);
 
 		assert.equal(folderOf.get(mail(3)), "invoices");
 		await settle(mounted);

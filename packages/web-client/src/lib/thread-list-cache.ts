@@ -11,7 +11,11 @@ import {
 	type QueryFilters,
 } from "@tanstack/react-query";
 import { inboxUnreadQueryKey } from "./sidebar.js";
-import { patchThreadListCache, type ThreadListCache } from "./thread-cache.js";
+import {
+	type InfiniteThreadData,
+	patchThreadListCache,
+	type ThreadListCache,
+} from "./thread-cache.js";
 
 export interface SnapshotEntry<T> {
 	queryKey: readonly unknown[];
@@ -19,12 +23,6 @@ export interface SnapshotEntry<T> {
 }
 
 export type ThreadListSnapshotEntry = SnapshotEntry<ThreadListCache>;
-
-/** A cached page of one thread's messages, as the thread-detail endpoint serves it. */
-export interface ThreadMessagesData {
-	items: RemitImapThreadMessageResponse[];
-	[key: string]: unknown;
-}
 
 /**
  * The rollback state an optimistic thread mutation captures in `onMutate`.
@@ -36,7 +34,7 @@ export interface ThreadMessagesData {
 export interface ThreadMutationContext {
 	threadMessagesPrefix: readonly unknown[];
 	listPrefixes: ReadonlyArray<readonly unknown[]>;
-	previousThreadMessages: SnapshotEntry<ThreadMessagesData>[];
+	previousThreadMessages: SnapshotEntry<InfiniteThreadData>[];
 	previousThreadsList: ThreadListSnapshotEntry[];
 }
 

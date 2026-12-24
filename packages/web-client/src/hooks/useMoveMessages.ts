@@ -25,6 +25,7 @@ import { formatNumber } from "../lib/format";
 import { sendMove } from "../lib/move-call";
 import { openedFolderOf } from "../lib/opened-folders";
 import { invalidateSidebar, sidebarOptions } from "../lib/sidebar";
+import type { InfiniteThreadData } from "../lib/thread-cache";
 import {
 	cancelThreadListQueries,
 	EVERY_THREAD_LISTING,
@@ -33,7 +34,6 @@ import {
 	patchThreadListQueries,
 	restoreThreadListQueries,
 	snapshotThreadListQueries,
-	type ThreadMessagesData,
 	type ThreadMutationContext,
 	threadListCacheKeys,
 } from "../lib/thread-list-cache";
@@ -122,11 +122,11 @@ export const useMoveMessages = ({
 
 			const previousThreadMessages = threadId
 				? queryClient
-						.getQueriesData<ThreadMessagesData>({
+						.getQueriesData<InfiniteThreadData>({
 							queryKey: threadMessagesPrefix,
 						})
 						.filter(
-							(entry): entry is [readonly unknown[], ThreadMessagesData] =>
+							(entry): entry is [readonly unknown[], InfiniteThreadData] =>
 								entry[1] !== undefined,
 						)
 						.map(([queryKey, data]) => ({ queryKey, data }))
@@ -138,15 +138,8 @@ export const useMoveMessages = ({
 			);
 
 			if (threadId) {
-				queryClient.setQueriesData<ThreadMessagesData>(
-					{ queryKey: threadMessagesPrefix },
-					(old) => {
-						if (!old) return old;
-						return {
-							...old,
-							items: removeMovedMessagesFromItems(old.items, messageIds),
-						};
-					},
+				patchThreadListQueries(queryClient, [threadMessagesPrefix], (items) =>
+					removeMovedMessagesFromItems(items, messageIds),
 				);
 			}
 

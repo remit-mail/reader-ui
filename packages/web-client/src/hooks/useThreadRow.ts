@@ -1,28 +1,19 @@
-import { threadDetailOperationsListThreadMessagesOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import { useQuery } from "@tanstack/react-query";
-
-const NO_MESSAGES: RemitImapThreadMessageResponse[] = [];
+import { conversationOptions } from "../lib/conversation";
+import { useThreadListing } from "./useThreadListing";
 
 /**
- * The messages a conversation holds, on the key the reading pane already uses.
+ * The messages of a conversation that are here so far, newest first, on the key
+ * the reading pane already uses.
  *
- * The single owner of `GET /threads/{threadId}/messages` for the client's
- * hooks: everything that needs the conversation resolves off this one cache
- * entry rather than a round trip of its own. A `threadId` of `undefined` asks
- * for nothing.
+ * Everything that needs the conversation resolves off this one cache entry rather
+ * than a round trip of its own. A `threadId` of `undefined` asks for nothing.
  */
-export const useThreadConversation = (
-	threadId: string | undefined,
-): RemitImapThreadMessageResponse[] => {
-	const { data } = useQuery({
-		...threadDetailOperationsListThreadMessagesOptions({
-			path: { threadId: threadId ?? "" },
-		}),
+export const useThreadConversation = (threadId: string | undefined) =>
+	useThreadListing({
+		...conversationOptions(threadId ?? ""),
 		enabled: Boolean(threadId),
 	});
-	return data?.items ?? NO_MESSAGES;
-};
 
 /**
  * A thread's own row for the message the reader pointed at.
@@ -34,16 +25,15 @@ export const useThreadConversation = (
  * mail is filed in some folder.
  *
  * A thread spans folders — the reader's own reply sits in Sent — so `messageId`
- * picks the row they pointed at. With none, the newest message answers.
+ * picks the row they pointed at. With none, the newest message answers. A row that
+ * may still come with the older mail is not answered for by another.
  */
 export const useThreadRow = (
 	threadId: string | undefined,
 	messageId: string | undefined,
 ): RemitImapThreadMessageResponse | undefined => {
-	const items = useThreadConversation(threadId);
-	const pointedAt = messageId
-		? items.find((item) => item.messageId === messageId)
-		: undefined;
-	const newest = items.length > 0 ? items[items.length - 1] : undefined;
-	return pointedAt ?? newest;
+	const { threads, hasNextPage } = useThreadConversation(threadId);
+	const pointedAt = threads.find((item) => item.messageId === messageId);
+	if (messageId && hasNextPage) return pointedAt;
+	return pointedAt ?? threads.at(0);
 };

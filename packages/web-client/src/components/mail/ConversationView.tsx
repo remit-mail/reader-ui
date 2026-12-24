@@ -1,4 +1,3 @@
-import { threadDetailOperationsListThreadMessagesOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	Empty,
@@ -9,12 +8,10 @@ import {
 	type NeighbourMail,
 	Skeleton,
 } from "@remit/ui";
-import { useQuery } from "@tanstack/react-query";
 import {
 	type ReactNode,
 	useCallback,
 	useEffect,
-	useMemo,
 	useRef,
 	useState,
 } from "react";
@@ -22,6 +19,7 @@ import { useKeyboardNavigation } from "../../hooks/useKeyboardNavigation";
 import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { useMarkAsRead } from "../../hooks/useMarkAsRead";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
+import { useThreadConversation } from "../../hooks/useThreadRow";
 import { useToggleStar } from "../../hooks/useToggleStar";
 import {
 	keepOpenedFolders,
@@ -34,6 +32,7 @@ import {
 	useReplySurface,
 } from "../../routing";
 import { ConversationCompose } from "../compose/ConversationCompose";
+import { LoadMore } from "./LoadMore";
 import { MessageCard } from "./MessageCard";
 import { type EmailDrawer, OpenEmailBar } from "./OpenEmailBar";
 import { SpamBannerSlot } from "./SpamBannerSlot";
@@ -103,32 +102,29 @@ export const ConversationView = ({
 }: ConversationViewProps) => {
 	const isDesktop = useIsDesktop();
 	const { accountId: mailboxAccountId } = useMailboxAccount(mailboxId);
-	const {
-		data: messagesResponse,
-		isLoading,
-		isError,
-		error,
-		refetch,
-		isFetching,
-	} = useQuery({
-		// The API reads a conversation oldest first (#81) and no `order` is asked
-		// for: which turn came first is the thread's own fact, and which end of it
-		// the pane puts at the top is the pane's.
-		...threadDetailOperationsListThreadMessagesOptions({
-			path: { threadId },
-		}),
-	});
-
-	const messages = useMemo(
-		() => messagesResponse?.items ?? [],
-		[messagesResponse?.items],
-	);
-	const latestMessage = messages[messages.length - 1];
-
 	// Newest first, under the reply that answers it. The turn a reader came for
 	// is the last one, and reading it should not cost a scroll past everything
 	// that led to it.
-	const orderedMessages = useMemo(() => [...messages].reverse(), [messages]);
+	const {
+		threads: messages,
+		isLoading,
+		isFetching,
+		isError,
+		error,
+		refetch,
+		fetchNextPage,
+		hasNextPage,
+		isFetchingNextPage,
+		isFetchNextPageError,
+	} = useThreadConversation(threadId);
+	const latestMessage = messages.at(0);
+
+	// The older mail follows by itself, below what is on screen, so that an action
+	// on the conversation and the number of its mails cover all of it.
+	useEffect(() => {
+		if (hasNextPage && !isFetching && !isFetchNextPageError) fetchNextPage();
+	}, [hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
+
 	const messageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
 	// A move names the folder a message was in when the person opened it. The row they
@@ -161,30 +157,24 @@ export const ConversationView = ({
 	useEffect(() => {
 		if (messages.length > 0 && threadId !== currentThreadId) {
 			setCurrentThreadId(threadId);
-			setNewestId(messages[messages.length - 1].messageId);
-			const initialExpanded = new Set([
-				messages[messages.length - 1].threadMessageId,
-			]);
-			if (selectedMessageId) {
-				const selected = messages.find(
-					(m) => m.messageId === selectedMessageId,
-				);
-				if (selected) initialExpanded.add(selected.threadMessageId);
-			}
-			setExpandedIds(initialExpanded);
+			setNewestId(messages[0].messageId);
+			// The selected message can still be on its way with the older mail.
+			setExpandedIds(
+				new Set(
+					[messages[0].messageId, selectedMessageId].filter(
+						(id) => id !== undefined,
+					),
+				),
+			);
 			setFocusedIndex(0);
 			setRawIds(new Set());
 		}
 	}, [threadId, messages, currentThreadId, selectedMessageId]);
 
-	const toggleExpanded = useCallback((threadMessageId: string) => {
+	const toggleExpanded = useCallback((messageId: string) => {
 		setExpandedIds((prev) => {
 			const next = new Set(prev);
-			if (next.has(threadMessageId)) {
-				next.delete(threadMessageId);
-			} else {
-				next.add(threadMessageId);
-			}
+			if (!next.delete(messageId)) next.add(messageId);
 			return next;
 		});
 	}, []);
@@ -201,35 +191,35 @@ export const ConversationView = ({
 	// the index they move is over the displayed order, not the fetched one.
 	const scrollToMessage = useCallback(
 		(index: number) => {
-			const message = orderedMessages[index];
+			const message = messages[index];
 			if (!message) return;
 			const element = messageRefs.current.get(message.threadMessageId);
 			element?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 		},
-		[orderedMessages],
+		[messages],
 	);
 
 	// Keyboard navigation handlers
 	const focusNext = useCallback(() => {
-		if (orderedMessages.length === 0) return;
-		const nextIndex = Math.min(focusedIndex + 1, orderedMessages.length - 1);
+		if (messages.length === 0) return;
+		const nextIndex = Math.min(focusedIndex + 1, messages.length - 1);
 		setFocusedIndex(nextIndex);
 		scrollToMessage(nextIndex);
-	}, [orderedMessages.length, focusedIndex, scrollToMessage]);
+	}, [messages.length, focusedIndex, scrollToMessage]);
 
 	const focusPrevious = useCallback(() => {
-		if (orderedMessages.length === 0) return;
+		if (messages.length === 0) return;
 		const prevIndex = Math.max(focusedIndex - 1, 0);
 		setFocusedIndex(prevIndex);
 		scrollToMessage(prevIndex);
-	}, [orderedMessages.length, focusedIndex, scrollToMessage]);
+	}, [messages.length, focusedIndex, scrollToMessage]);
 
 	const toggleFocusedMessage = useCallback(() => {
-		const message = orderedMessages[focusedIndex];
+		const message = messages[focusedIndex];
 		if (message) {
-			toggleExpanded(message.threadMessageId);
+			toggleExpanded(message.messageId);
 		}
-	}, [orderedMessages, focusedIndex, toggleExpanded]);
+	}, [messages, focusedIndex, toggleExpanded]);
 
 	useMarkAsRead({
 		messages,
@@ -376,7 +366,7 @@ export const ConversationView = ({
 
 	const displaySubject =
 		subject ||
-		messages[0]?.subject ||
+		messages.at(-1)?.subject ||
 		(messages.length > 0 ? "(No subject)" : "");
 
 	// The email the phone's bar acts on: the one the address names, or the newest
@@ -388,11 +378,12 @@ export const ConversationView = ({
 	// works. A reply has its own bar, and a conversation that failed has nothing to
 	// act on.
 	const named = useOpenThreadPath()?.messageId;
+	const isComing = isLoading || hasNextPage;
 	const emailOnScreen = () => {
-		if (isLoading)
-			return named && spamRow?.messageId === named ? spamRow : undefined;
 		const actsOn = named ?? (threadId === currentThreadId && newestId);
-		return messages.find(({ messageId }) => messageId === actsOn);
+		const email = messages.find(({ messageId }) => messageId === actsOn);
+		if (email || !isComing) return email;
+		return named && spamRow?.messageId === named ? spamRow : undefined;
 	};
 	const barEmail = reply || isError ? undefined : emailOnScreen();
 	// The drawer stays with the email it was opened for. It closes when that is gone,
@@ -401,11 +392,11 @@ export const ConversationView = ({
 		({ messageId }) => messageId === drawer.about?.messageId,
 	);
 	const isDrawersThread = drawer.about?.threadId === threadId;
-	if (drawer.open && !(isDrawersThread && (drawerEmail || isLoading)))
+	if (drawer.open && !(isDrawersThread && (drawerEmail || isComing)))
 		setDrawer({ ...drawer, open: false });
 	// One open email that the bar also acts on needs no line saying so.
-	const openMessages = messages.filter(({ threadMessageId }) =>
-		expandedIds.has(threadMessageId),
+	const openMessages = messages.filter(({ messageId }) =>
+		expandedIds.has(messageId),
 	);
 	const saysWhich =
 		barEmail !== undefined &&
@@ -514,7 +505,7 @@ export const ConversationView = ({
 	// bar's drawer for it.
 	const renderMessages = (mobile: boolean) => (
 		<div data-testid="conversation-messages">
-			{orderedMessages.map((message, index) => (
+			{messages.map((message, index) => (
 				<div
 					key={message.threadMessageId}
 					ref={(el) => {
@@ -523,9 +514,9 @@ export const ConversationView = ({
 				>
 					<MessageCard
 						threadMessage={message}
-						isExpanded={expandedIds.has(message.threadMessageId)}
+						isExpanded={expandedIds.has(message.messageId)}
 						isFocused={index === focusedIndex}
-						onToggle={() => toggleExpanded(message.threadMessageId)}
+						onToggle={() => toggleExpanded(message.messageId)}
 						onToggleStar={() => toggleStar(message.messageId, message.hasStars)}
 						isStarPending={
 							isStarPending && pendingMessageId === message.messageId
@@ -548,6 +539,13 @@ export const ConversationView = ({
 					/>
 				</div>
 			))}
+			{hasNextPage && (
+				<LoadMore
+					isLoading={isFetchingNextPage}
+					hasFailed={isFetchNextPageError}
+					onLoadMore={fetchNextPage}
+				/>
+			)}
 		</div>
 	);
 
@@ -581,7 +579,8 @@ export const ConversationView = ({
 				{displaySubject}
 			</h1>
 			<p className="mt-1 text-xs text-faint">
-				{messageCount} {messageCount === 1 ? "message" : "messages"}
+				{messageCount}
+				{hasNextPage && "+"} {messageCount === 1 ? "message" : "messages"}
 			</p>
 		</header>
 	);

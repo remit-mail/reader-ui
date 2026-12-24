@@ -29,6 +29,7 @@ import {
 	markErased,
 } from "../lib/format";
 import { invalidateSidebar } from "../lib/sidebar";
+import type { InfiniteThreadData } from "../lib/thread-cache";
 import {
 	cancelThreadListQueries,
 	EVERY_THREAD_LISTING,
@@ -37,7 +38,6 @@ import {
 	patchThreadListQueries,
 	restoreThreadListQueries,
 	snapshotThreadListQueries,
-	type ThreadMessagesData,
 	type ThreadMutationContext,
 	threadListCacheKeys,
 } from "../lib/thread-list-cache";
@@ -117,11 +117,11 @@ export const useDeleteMessages = ({
 
 			const previousThreadMessages = threadId
 				? queryClient
-						.getQueriesData<ThreadMessagesData>({
+						.getQueriesData<InfiniteThreadData>({
 							queryKey: threadMessagesPrefix,
 						})
 						.filter(
-							(entry): entry is [readonly unknown[], ThreadMessagesData] =>
+							(entry): entry is [readonly unknown[], InfiniteThreadData] =>
 								entry[1] !== undefined,
 						)
 						.map(([queryKey, data]) => ({ queryKey, data }))
@@ -133,15 +133,8 @@ export const useDeleteMessages = ({
 			);
 
 			if (threadId) {
-				queryClient.setQueriesData<ThreadMessagesData>(
-					{ queryKey: threadMessagesPrefix },
-					(old) => {
-						if (!old) return old;
-						return {
-							...old,
-							items: removeMessagesFromItems(old.items, messageIds),
-						};
-					},
+				patchThreadListQueries(queryClient, [threadMessagesPrefix], (items) =>
+					removeMessagesFromItems(items, messageIds),
 				);
 			}
 

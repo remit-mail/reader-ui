@@ -26,13 +26,13 @@ import { setReadOnItems } from "../../hooks/useMarkAsRead";
 import { useMoveMessages } from "../../hooks/useMoveMessages";
 import { useToggleTrusted } from "../../hooks/useToggleTrusted";
 import { invalidateSidebar } from "../../lib/sidebar";
+import type { InfiniteThreadData } from "../../lib/thread-cache";
 import {
 	cancelThreadListQueries,
 	invalidateThreadListQueries,
 	patchThreadListQueries,
 	restoreThreadListQueries,
 	snapshotThreadListQueries,
-	type ThreadMessagesData,
 	type ThreadMutationContext,
 	threadListCacheKeys,
 } from "../../lib/thread-list-cache";
@@ -110,9 +110,9 @@ export const MessageActionMenu = ({
 			]);
 
 			const previousThreadMessages = queryClient
-				.getQueriesData<ThreadMessagesData>({ queryKey: threadMessagesPrefix })
+				.getQueriesData<InfiniteThreadData>({ queryKey: threadMessagesPrefix })
 				.filter(
-					(entry): entry is [readonly unknown[], ThreadMessagesData] =>
+					(entry): entry is [readonly unknown[], InfiniteThreadData] =>
 						entry[1] !== undefined,
 				)
 				.map(([queryKey, data]) => ({ queryKey, data }));
@@ -122,15 +122,8 @@ export const MessageActionMenu = ({
 				listPrefixes,
 			);
 
-			queryClient.setQueriesData<ThreadMessagesData>(
-				{ queryKey: threadMessagesPrefix },
-				(old) => {
-					if (!old) return old;
-					return {
-						...old,
-						items: setReadOnItems(old.items, targetIds, isReadNext),
-					};
-				},
+			patchThreadListQueries(queryClient, [threadMessagesPrefix], (items) =>
+				setReadOnItems(items, targetIds, isReadNext),
 			);
 
 			patchThreadListQueries(queryClient, listPrefixes, (items) =>

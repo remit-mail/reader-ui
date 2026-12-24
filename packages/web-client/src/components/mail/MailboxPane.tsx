@@ -68,6 +68,7 @@ import { useLayoutTier } from "../../hooks/useLayoutTier";
 import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { useToggleReadFor } from "../../hooks/useMarkAsRead";
 import { useMoveMessages } from "../../hooks/useMoveMessages";
+import { useOnConversation } from "../../hooks/useOnConversation";
 import { useRefreshControl } from "../../hooks/useRefreshControl";
 import { useRescueCandidates } from "../../hooks/useRescueCandidates";
 import { useResultCount } from "../../hooks/useResultCount";
@@ -75,7 +76,6 @@ import { useSearchTokenContext } from "../../hooks/useSearchTokenContext";
 import { type ShownSearch, useShownSearch } from "../../hooks/useShownSearch";
 import { useSwipeNeighbours } from "../../hooks/useSwipeNeighbours";
 import { useThreadActions } from "../../hooks/useThreadActions";
-import { useThreadMessages } from "../../hooks/useThreadMessages";
 import { useThreadRow } from "../../hooks/useThreadRow";
 import { useToggleStar } from "../../hooks/useToggleStar";
 import { useTriageContext, useTriageLayer } from "../../hooks/useTriageLayer";
@@ -541,7 +541,7 @@ function MailboxPaneProvider({
 
 	const { archiveMailboxId } = useArchiveMailbox(mailboxAccountId);
 
-	const getThreadMessages = useThreadMessages();
+	const onConversation = useOnConversation();
 
 	const openReply = useOpenReply();
 
@@ -567,14 +567,6 @@ function MailboxPaneProvider({
 	const isComposing = useIsComposing();
 	const isReplying = useIsReplying();
 	const openCompose = useOpenCompose();
-
-	const messageIdsForFocusedThread = useCallback(
-		(thread: typeof focusedThread): string[] => {
-			if (!thread) return [];
-			return getThreadMessages(thread).map((message) => message.messageId);
-		},
-		[getThreadMessages],
-	);
 
 	const { toggleStar: focusedToggleStar } = useToggleStar({
 		threadId: focusedThread?.threadId ?? "",
@@ -622,11 +614,6 @@ function MailboxPaneProvider({
 		[replyToFocusedThread],
 	);
 
-	const triageTargetMessageIds = useCallback(
-		(): string[] => messageIdsForFocusedThread(focusedThread),
-		[messageIdsForFocusedThread, focusedThread],
-	);
-
 	// Every verb the list can take, it takes: over a selection it opens the
 	// wizard, which is where a bulk action is reviewed before it reaches the mail
 	// server (#477 1.4, #508). What falls through is aimed at the bare cursor, or
@@ -637,17 +624,22 @@ function MailboxPaneProvider({
 		if (!focusedThread) return;
 		const owner = focusedThread.accountId ?? mailboxAccountId;
 		if (!owner) throw new Error("Missing original message account");
-		triageDelete(
-			getThreadMessages(focusedThread).map((message) => ({
-				id: message.messageId,
-				mailboxId: message.mailboxId,
-				accountId: message.accountId ?? owner,
-			})),
+		void onConversation(
+			focusedThread,
+			"Couldn't delete this conversation",
+			(messages) =>
+				triageDelete(
+					messages.map((message) => ({
+						id: message.messageId,
+						mailboxId: message.mailboxId,
+						accountId: message.accountId ?? owner,
+					})),
+				),
 		);
 	}, [
 		listCommandsRef,
 		focusedThread,
-		getThreadMessages,
+		onConversation,
 		triageDelete,
 		mailboxAccountId,
 	]);
@@ -656,23 +648,28 @@ function MailboxPaneProvider({
 		if (listCommandsRef.current?.requestVerb("junk")) return;
 		if (!junkDestinationId) return;
 		if (!focusedThread) return;
-		const messages = getThreadMessages(focusedThread);
-		recordRescueSentToJunk(telemetry, {
-			count: messages.length,
-			senderTrust: focusedThread.senderTrust ?? "unknown",
-			wasRescuable: isRescueCandidate(focusedThread),
-		});
-		triageMove(
-			messages.map((message) => ({
-				id: message.messageId,
-				mailboxId: message.mailboxId,
-			})),
-			junkDestinationId,
+		void onConversation(
+			focusedThread,
+			"Couldn't move this conversation to Spam",
+			(messages) => {
+				recordRescueSentToJunk(telemetry, {
+					count: messages.length,
+					senderTrust: focusedThread.senderTrust ?? "unknown",
+					wasRescuable: isRescueCandidate(focusedThread),
+				});
+				triageMove(
+					messages.map((message) => ({
+						id: message.messageId,
+						mailboxId: message.mailboxId,
+					})),
+					junkDestinationId,
+				);
+			},
 		);
 	}, [
 		listCommandsRef,
 		junkDestinationId,
-		getThreadMessages,
+		onConversation,
 		triageMove,
 		telemetry,
 		focusedThread,
@@ -699,16 +696,18 @@ function MailboxPaneProvider({
 
 	const triageToggleRead = useCallback(() => {
 		if (listCommandsRef.current?.requestVerb("markRead")) return;
-		const ids = triageTargetMessageIds();
-		if (ids.length === 0) return;
-		const nextRead = !(focusedThread?.isRead ?? false);
-		triageToggleReadFor(ids, nextRead);
-	}, [
-		listCommandsRef,
-		triageTargetMessageIds,
-		focusedThread,
-		triageToggleReadFor,
-	]);
+		if (!focusedThread) return;
+		const nextRead = !focusedThread.isRead;
+		void onConversation(
+			focusedThread,
+			`Couldn't mark this conversation as ${nextRead ? "read" : "unread"}`,
+			(messages) =>
+				triageToggleReadFor(
+					messages.map((message) => message.messageId),
+					nextRead,
+				),
+		);
+	}, [listCommandsRef, onConversation, focusedThread, triageToggleReadFor]);
 
 	const triageMute = useCallback(() => {
 		if (!focusedAddressId) return;

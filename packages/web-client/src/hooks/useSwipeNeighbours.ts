@@ -1,7 +1,4 @@
-import {
-	messageOperationsDescribeMessageOptions,
-	threadDetailOperationsListThreadMessagesOptions,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { messageOperationsDescribeMessageOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import type { NeighbourMail } from "@remit/ui";
 import { onlineManager, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +9,7 @@ import {
 	useState,
 	useSyncExternalStore,
 } from "react";
+import { conversationOptions } from "../lib/conversation";
 
 /** With fewer conversations than this after the open one, a page is asked for. */
 const LOAD_AHEAD = 5;
@@ -130,9 +128,7 @@ export const useSwipeNeighbours = (
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the key names the rows
 	useEffect(() => {
 		for (const { threadId, messageId } of ahead) {
-			queryClient.prefetchQuery(
-				threadDetailOperationsListThreadMessagesOptions({ path: { threadId } }),
-			);
+			queryClient.prefetchInfiniteQuery(conversationOptions(threadId));
 			queryClient.prefetchQuery(
 				messageOperationsDescribeMessageOptions({ path: { messageId } }),
 			);

@@ -9,13 +9,13 @@ import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { runChunkedMutation } from "../lib/bulk-actions";
 import { invalidateSidebar } from "../lib/sidebar";
+import type { InfiniteThreadData } from "../lib/thread-cache";
 import {
 	cancelThreadListQueries,
 	invalidateThreadListQueries,
 	patchThreadListQueries,
 	restoreThreadListQueries,
 	snapshotThreadListQueries,
-	type ThreadMessagesData,
 	type ThreadMutationContext,
 	threadListCacheKeys,
 } from "../lib/thread-list-cache";
@@ -103,7 +103,7 @@ export const selectMessagesToMarkRead = (
 		.filter(
 			(m) =>
 				!m.isRead &&
-				expandedIds.has(m.threadMessageId) &&
+				expandedIds.has(m.messageId) &&
 				!alreadyMarked.has(m.messageId) &&
 				!pending.has(m.messageId),
 		)
@@ -143,9 +143,9 @@ export const useMarkAsRead = ({
 			]);
 
 			const previousThreadMessages = queryClient
-				.getQueriesData<ThreadMessagesData>({ queryKey: threadMessagesPrefix })
+				.getQueriesData<InfiniteThreadData>({ queryKey: threadMessagesPrefix })
 				.filter(
-					(entry): entry is [readonly unknown[], ThreadMessagesData] =>
+					(entry): entry is [readonly unknown[], InfiniteThreadData] =>
 						entry[1] !== undefined,
 				)
 				.map(([queryKey, data]) => ({ queryKey, data }));
@@ -155,15 +155,8 @@ export const useMarkAsRead = ({
 				listPrefixes,
 			);
 
-			queryClient.setQueriesData<ThreadMessagesData>(
-				{ queryKey: threadMessagesPrefix },
-				(old) => {
-					if (!old) return old;
-					return {
-						...old,
-						items: setReadOnItems(old.items, messageIds, isRead),
-					};
-				},
+			patchThreadListQueries(queryClient, [threadMessagesPrefix], (items) =>
+				setReadOnItems(items, messageIds, isRead),
 			);
 
 			patchThreadListQueries(queryClient, listPrefixes, (items) =>
