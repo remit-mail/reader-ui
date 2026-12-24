@@ -58,6 +58,10 @@ export const saveFailedDetail = (error: unknown): string =>
 		? `${plainReason(error)} Your text is still here. Change something to save it again.`
 		: plainReason(error);
 
+/** The question before unsaved text goes, from Discard and from Close on a phone. */
+export const DISCARD_UNSAVED_QUESTION =
+	"Your message has unsaved content. Are you sure you want to discard it?";
+
 /** The question when a message closes and its save failed. */
 export const closeUnsavedDetail = (error: unknown): string =>
 	isChangedElsewhere(error)

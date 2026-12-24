@@ -115,6 +115,7 @@ import { AddressField } from "./AddressField";
 import { composeSpellcheck } from "./compose-spellcheck.js";
 import {
 	closeUnsavedDetail,
+	DISCARD_UNSAVED_QUESTION,
 	goneWithoutOtherDetail,
 	type LeftMessage,
 	leftSaveFailedDetail,
@@ -263,6 +264,9 @@ const QUOTE_LOADING_MESSAGE = "Loading the message you're quoting.";
 const DRAFT_GONE =
 	"This draft is no longer here. It was moved to another account, sent or deleted somewhere else. What you typed is still below, but it is not saved. Look in Drafts and Sent first.";
 const DRAFT_GONE_MESSAGE = `${DRAFT_GONE} To go on with this text, copy it into a new message.`;
+/** How long Discard waits for a save before it asks. */
+const DISCARD_WAITS_MS = 1000;
+
 /** A new message has neither the files nor the quote. */
 const FORWARD_GONE_MESSAGE = `${DRAFT_GONE} To go on, copy this text, discard this draft and press Forward on the same mail again. Its files come along.`;
 
@@ -581,6 +585,10 @@ export const ComposeForm = ({
 	// plain draft has no such report: its first change is the reader typing.
 	const awaitsEditorReportRef = useRef(false);
 	const editorReportRef = useRef<RichTextValue | undefined>(undefined);
+	/** The document that was opened, in the editor's own words. */
+	const openedTextRef = useRef<{ generation: number; text: string }>(undefined);
+	/** The fields were filled with text that remit didn't have. */
+	const filledUnsavedRef = useRef(false);
 	const smtpConfigureRef = useRef<HTMLButtonElement>(null);
 	const otherTextRef = useRef<HTMLButtonElement>(null);
 	const leaveOutRef = useRef<HTMLButtonElement>(null);
@@ -733,9 +741,10 @@ export const ComposeForm = ({
 		[pushError],
 	);
 
-	const handleDraftSaved = (saved: SavedDraft) => {
+	const handleDraftSaved = (saved: SavedDraft, savedDraft: OpenDraft) => {
+		dropNotices(savedDraft, "save");
+		if (savedDraft !== openDraft) return;
 		const { draft, chosenAccountId } = saved;
-		dropNotices(openDraft, "save");
 		refreshAttachmentLinks(draft.attachments);
 		if (draft.accountId === chosenAccountId) return;
 		setRefusedAccountId(chosenAccountId);
@@ -780,6 +789,7 @@ export const ComposeForm = ({
 		isOpen,
 		closeDraft,
 		isSaved,
+		finishSave,
 		findUnansweredSend,
 		isSending,
 		wasSentElsewhere,
@@ -853,6 +863,7 @@ export const ComposeForm = ({
 		loadedContentRef.current = undefined;
 		captureLoadedContentRef.current = false;
 		awaitsEditorReportRef.current = false;
+		filledUnsavedRef.current = false;
 		setRefusedAccountId(undefined);
 		attachmentsLoadedForRef.current = undefined;
 		setFieldsDraft(openDraft);
@@ -895,6 +906,7 @@ export const ComposeForm = ({
 		if (edits.accountId) setSelectedAccountId(edits.accountId);
 		loadedContentRef.current = undefined;
 		captureLoadedContentRef.current = isSaved;
+		filledUnsavedRef.current = !isSaved;
 		awaitsEditorReportRef.current = modeOfDraft(edits.htmlBody) === "rich";
 	}, []);
 
@@ -1340,6 +1352,11 @@ export const ComposeForm = ({
 				bodyMode === "rich" &&
 				openedGenerationRef.current !== documentGeneration;
 			openedGenerationRef.current = documentGeneration;
+			if (isOpening)
+				openedTextRef.current = {
+					generation: documentGeneration,
+					text: value.text,
+				};
 			const isAwaited = awaitsEditorReportRef.current;
 			awaitsEditorReportRef.current = false;
 			// The rich editor first reports what it opened with, in its own words.
@@ -1772,8 +1789,8 @@ export const ComposeForm = ({
 				return false;
 			const payload = draftPayload(savesUnder, { to, cc, bcc }, filesAreIn);
 			if (!payload) return false;
-			if (draftIsUnchanged(payload) || isSaved(openDraft, payload)) return true;
 			if (draftIsGone) return false;
+			if (draftIsUnchanged(payload) || isSaved(openDraft, payload)) return true;
 			const result = await saveImmediately(openDraft, payload);
 			if (!isOpen(openDraft)) {
 				if (result.outcome === "failed")
@@ -2073,17 +2090,69 @@ export const ComposeForm = ({
 					);
 			});
 		}
-		onClose();
+		if (isOpen(openDraft)) onClose();
 	}, [
 		closeDraft,
 		dropNotices,
 		openDraft,
+		isOpen,
 		subject,
 		draftIsGone,
 		deleteMutation,
 		pushError,
 		onClose,
 	]);
+
+	const holdsUnsavedText = async (): Promise<boolean> => {
+		if (outboxMessageId && !draftLoaded)
+			return hasUnsavedEdits(openDraft, placeRef.current);
+		if (draftIsGone) return true;
+		const to = fieldHandles.to.current?.commitPending();
+		const cc = fieldHandles.cc.current?.commitPending();
+		const bcc = fieldHandles.bcc.current?.commitPending();
+		if ([to, cc, bcc].some((field) => field?.unparsed.trim())) return true;
+		const recipients: Recipients = {
+			to: to?.addresses ?? toAddresses,
+			cc: cc?.addresses ?? ccAddresses,
+			bcc: bcc?.addresses ?? bccAddresses,
+		};
+		const opened = openedTextRef.current;
+		const openedText =
+			opened?.generation === documentGeneration ? opened.text : initialText;
+		// A reply that nobody wrote in has recipients, a subject and a signature.
+		const isTyped =
+			filledUnsavedRef.current ||
+			recipientEdits.hasAdded ||
+			(subjectEditedRef.current && subject.trim() !== "") ||
+			(body.text.trim() !== "" && body.text !== openedText);
+		if (!isTyped) return false;
+		const payload = draftPayload(autosavesUnder, recipients, filesAreIn);
+		if (!payload || (!openDraft.id && recipients.to.length === 0)) return true;
+		if (draftIsUnchanged(payload)) return false;
+		if (saveState.status === "error") return true;
+		return !(await Promise.race([
+			finishSave(openDraft, payload),
+			new Promise<false>((resolve) => {
+				setTimeout(() => resolve(false), DISCARD_WAITS_MS);
+			}),
+		]));
+	};
+	const isCheckingRef = useRef(false);
+	/**
+	 * Asks first when text would go that nobody saved. Autosave is two seconds
+	 * behind, so what was typed last goes out now instead of asking about it at
+	 * nearly every press.
+	 */
+	const requestDiscard = async () => {
+		if (isCheckingRef.current) return;
+		isCheckingRef.current = true;
+		const asksFirst = other !== undefined || (await holdsUnsavedText());
+		isCheckingRef.current = false;
+		// Send was pressed meanwhile, so the mail is on its way.
+		if (openDraft.isBeingSent) return;
+		if (!asksFirst) handleDiscard();
+		else if (isOpen(openDraft)) setAsks("draft");
+	};
 
 	// The refusal is announced first and moved to second. Focus alone carried
 	// nothing to a screen reader — the banner above was already on screen, so
@@ -2383,7 +2452,7 @@ export const ComposeForm = ({
 						send={sendState}
 						onSend={attemptSend}
 						onBlocked={reportBlocked}
-						onDiscard={other ? () => setAsks("draft") : handleDiscard}
+						onDiscard={() => void requestDiscard()}
 						save={
 							openDraft.isClosed
 								? undefined
@@ -2400,7 +2469,11 @@ export const ComposeForm = ({
 					<ConfirmPrompt
 						isOpen={asks === "draft"}
 						title="Discard draft?"
-						description="This draft has another text, above Send. Discard throws that away too."
+						description={
+							other
+								? "This draft has another text, above Send. Discard throws that away too."
+								: DISCARD_UNSAVED_QUESTION
+						}
 						confirmLabel="Discard"
 						cancelLabel="Keep editing"
 						destructive

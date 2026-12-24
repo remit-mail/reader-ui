@@ -20,8 +20,8 @@ export interface OpenDraft {
 	 * again is none. A write that was dropped or failed leaves nothing here.
 	 */
 	written: string | undefined;
-	/** Drops the write that waits out the debounce. */
-	cancelScheduled: (() => void) | undefined;
+	/** The write that waits out the debounce. */
+	scheduled: { cancel: () => void; write: () => void } | undefined;
 	/**
 	 * Done once every write that was asked for has its answer. A draft takes one
 	 * write at a time: overlapping ones settle in whatever order the network
@@ -77,7 +77,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		id,
 		accountId: undefined,
 		written: undefined,
-		cancelScheduled: undefined,
+		scheduled: undefined,
 		writes: Promise.resolve(),
 		unanswered: 0,
 		keptUnder: undefined,
@@ -121,7 +121,7 @@ export const updateOpenDraft = (
 };
 
 export const isBeingSaved = (draft: OpenDraft): boolean =>
-	draft.unanswered > 0 || draft.cancelScheduled !== undefined;
+	draft.unanswered > 0 || draft.scheduled !== undefined;
 
 /**
  * The draft that another composer in this page still has something under way for.

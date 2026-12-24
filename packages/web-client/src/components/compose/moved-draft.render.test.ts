@@ -233,6 +233,10 @@ describe("typed text on a draft the server no longer has", () => {
 		await pressSend();
 		harness.click(harness.byLabel("Discard"));
 		await harness.wait(100);
+		assert.match(harness.text(), /Your message has unsaved content/);
+		assert.equal(closed, 0);
+		harness.click(harness.byText("button", "Discard"));
+		await harness.wait(100);
 		assert.equal(closed, 1);
 		assert.equal(requests("DELETE"), 0);
 

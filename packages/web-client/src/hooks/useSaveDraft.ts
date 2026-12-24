@@ -363,8 +363,11 @@ interface UseSaveDraftOptions {
 	onDraftCreated: (id: string) => void;
 	/** Another composer's save gave the draft on screen its id. */
 	onIdFound: (id: string) => void;
-	/** Runs before the next write starts, so that write goes to the right draft. */
-	onDraftSaved: (saved: SavedDraft) => void;
+	/**
+	 * Runs before the next write starts, so that write goes to the right draft. The
+	 * composer can be closed by then, or on another draft.
+	 */
+	onDraftSaved: (saved: SavedDraft, draft: OpenDraft) => void;
 	/** An autosave failed. The composer can be closed by then, or on another draft. */
 	onSaveFailed: (error: unknown, draft: OpenDraft, data: DraftData) => void;
 }
@@ -506,8 +509,8 @@ export const useSaveDraft = ({
 	const onSaveFailedRef = useRef(onSaveFailed);
 	onSaveFailedRef.current = onSaveFailed;
 	const cancelScheduledSave = useCallback((draft: OpenDraft) => {
-		draft.cancelScheduled?.();
-		draft.cancelScheduled = undefined;
+		draft.scheduled?.cancel();
+		draft.scheduled = undefined;
 		draft.written = undefined;
 	}, []);
 	const queryClient = useQueryClient();
@@ -761,7 +764,7 @@ export const useSaveDraft = ({
 				const saved = { draft, chosenAccountId: data.accountId, refusal };
 				target.accountId = draft.accountId;
 				adoptId(target, draft.outboxMessageId, data);
-				if (openDraftRef.current === target) onDraftSavedRef.current(saved);
+				onDraftSavedRef.current(saved, target);
 				return saved;
 			}
 
@@ -777,7 +780,7 @@ export const useSaveDraft = ({
 			adoptId(target, result.outboxMessageId, data);
 			readListAgain();
 			const saved = { draft: result, chosenAccountId: data.accountId };
-			if (openDraftRef.current === target) onDraftSavedRef.current(saved);
+			onDraftSavedRef.current(saved, target);
 			showSaveState(target, SAVED);
 			return saved;
 		},
@@ -856,18 +859,23 @@ export const useSaveDraft = ({
 			const acknowledge = stash(draft, data);
 			const release = registerUpdateBlocker(() => true);
 			// It can outlive the composer, and the draft being the open one.
-			const timer = setTimeout(() => {
-				draft.cancelScheduled = undefined;
+			const write = () => {
+				clearTimeout(timer);
+				draft.scheduled = undefined;
 				const saving = enqueueSave(draft, data, acknowledge);
 				release();
 				saving.catch((error: unknown) => {
 					showSaveState(draft, stateAfter(error));
 					onSaveFailedRef.current(error, draft, data);
 				});
-			}, 2000);
-			draft.cancelScheduled = () => {
-				clearTimeout(timer);
-				release();
+			};
+			const timer = setTimeout(write, 2000);
+			draft.scheduled = {
+				cancel: () => {
+					clearTimeout(timer);
+					release();
+				},
+				write,
 			};
 		},
 		[enqueueSave, cancelScheduledSave, contentOf, stash, showSaveState],
@@ -919,6 +927,17 @@ export const useSaveDraft = ({
 		[contentOf],
 	);
 
+	/** Autosaves now instead of in two seconds, and says whether remit has it then. */
+	const finishSave = useCallback(
+		async (draft: OpenDraft, data: DraftData): Promise<boolean> => {
+			saveDraft(draft, data);
+			draft.scheduled?.write();
+			await draft.writes;
+			return isSaved(draft, data);
+		},
+		[saveDraft, isSaved],
+	);
+
 	return {
 		saveState,
 		saveDraft,
@@ -927,6 +946,7 @@ export const useSaveDraft = ({
 		isOpen,
 		closeDraft,
 		isSaved,
+		finishSave,
 		findUnansweredSend,
 		isSending,
 		/** Another composer sent it, while it was open here as well. */

@@ -418,6 +418,27 @@ describe("a draft that is left for another one while it is saved", () => {
 		});
 	}
 
+	for (const [message, start] of [
+		["saved", "draft-one"],
+		["new", undefined],
+	] as const)
+		it(`takes the notice about a ${message} message away once it is saved`, async () => {
+			await mount(start);
+			hold = (call) =>
+				isWrite(call) ? Promise.resolve(httpError(500)) : undefined;
+			newMessage("Typed first");
+			await harness.wait(AUTOSAVE_MS);
+			assert.match(harness.text(), /Couldn't save draft/);
+			hold = undefined;
+			harness.type(subject(), "Typed last");
+			await openTwo();
+			assert.match(harness.text(), /Couldn't save draft/);
+			await harness.wait(AUTOSAVE_MS);
+
+			assert.ok(subjects().includes("Typed last"));
+			assertTwoIsUntouched();
+		});
+
 	it("does not hold back the other one while its save is slow", async () => {
 		await mount("draft-one");
 		const release = holdFirstWrite();
@@ -597,12 +618,19 @@ describe("a new message that is left before it has an id", () => {
 		harness.click(harness.byLabel("Discard"));
 	});
 
-	it("is thrown away when Discard was pressed before it had its id", async () => {
+	it("is thrown away once somebody says so while its save is slow", async () => {
 		await mount(undefined);
 		const release = holdFirstWrite();
 		newMessage("Not wanted");
 		await harness.waitFor(() => writes().length === 1, "the autosave", 4000);
 		harness.click(harness.byLabel("Discard"));
+		await harness.waitFor(
+			() => /Your message has unsaved content/.test(harness.text()),
+			"the question",
+			2000,
+		);
+		assert.equal(closed, 0);
+		press("Discard");
 		await release();
 
 		assert.deepEqual(subjects(), ["one", "two"]);
