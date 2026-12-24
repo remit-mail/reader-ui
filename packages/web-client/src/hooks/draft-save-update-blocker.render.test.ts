@@ -8,6 +8,8 @@ import { mockFetch } from "../test-support/http";
 import { type DraftData, useSaveDraft } from "./useSaveDraft";
 import "../lib/client";
 
+const PLACE = { name: "compose" };
+
 test("a new draft finishes after unmount without reopening the composer", async () => {
 	const harness = createDomHarness();
 	let finish!: () => void;
@@ -26,6 +28,8 @@ test("a new draft finishes after unmount without reopening the composer", async 
 				navigations++;
 			},
 			onDraftSaved: () => undefined,
+			onSaveFailed: () => undefined,
+			place: PLACE,
 		});
 		save = (data) => hook.saveDraft(hook.openDraft, data);
 		return null;
@@ -82,6 +86,8 @@ test("a draft larger than the tab may keep is still saved, and leaves no older c
 			outboxMessageId: "draft-1",
 			onDraftCreated: () => undefined,
 			onDraftSaved: () => undefined,
+			onSaveFailed: () => undefined,
+			place: PLACE,
 		});
 		save = (data) => hook.saveDraft(hook.openDraft, data);
 		return null;

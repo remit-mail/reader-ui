@@ -24,22 +24,59 @@ export interface OpenDraft {
 	writes: Promise<void>;
 	/** The writes that were asked for and have no answer yet. */
 	unanswered: number;
-	/** Another draft is open in its composer now. */
+	/** Where this tab keeps its text until the server has it. */
+	keptUnder: string | undefined;
+	/** What was sent when the answer to Send got lost: remit may have the mail. */
+	unansweredSend: string | undefined;
+	isBeingSent: boolean;
+	/** Its composer was closed, or has another draft open now. */
 	isLeft: boolean;
 	/** Sent or discarded, so nothing is saved to it any more. */
 	isClosed: boolean;
 }
 
-export const newOpenDraft = (id: string | undefined): OpenDraft => ({
-	id,
-	accountId: undefined,
-	written: undefined,
-	cancelScheduled: undefined,
-	writes: Promise.resolve(),
-	unanswered: 0,
-	isLeft: false,
-	isClosed: false,
-});
+const opened = new Set<OpenDraft>();
+
+export const newOpenDraft = (id: string | undefined): OpenDraft => {
+	const draft: OpenDraft = {
+		id,
+		accountId: undefined,
+		written: undefined,
+		cancelScheduled: undefined,
+		writes: Promise.resolve(),
+		unanswered: 0,
+		keptUnder: undefined,
+		unansweredSend: undefined,
+		isBeingSent: false,
+		isLeft: false,
+		isClosed: false,
+	};
+	opened.add(draft);
+	return draft;
+};
+
+export const isBeingSaved = (draft: OpenDraft): boolean =>
+	draft.unanswered > 0 || draft.cancelScheduled !== undefined;
+
+/**
+ * The draft that another composer in this page still has something under way for.
+ * Whoever opens the same one goes on with it: a second object would save the
+ * same message twice, or would not know that it may have been sent.
+ */
+export const draftUnderWay = (
+	isWanted: (draft: OpenDraft) => boolean,
+): OpenDraft | undefined => {
+	for (const draft of opened) {
+		const isUnderWay =
+			!draft.isClosed &&
+			(isBeingSaved(draft) ||
+				draft.isBeingSent ||
+				draft.unansweredSend !== undefined);
+		if (isUnderWay && isWanted(draft)) return draft;
+		if (!isUnderWay && (draft.isLeft || draft.isClosed)) opened.delete(draft);
+	}
+	return undefined;
+};
 
 /** The draft's id once the writes under way are done, for whoever acts on it next. */
 export const settledDraftId = (draft: OpenDraft): Promise<string | undefined> =>

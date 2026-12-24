@@ -71,6 +71,9 @@ let http: HttpMock;
 let stored: Record<string, unknown>;
 let sent: Record<string, unknown> | undefined;
 let load: (change: Partial<Opened>) => void;
+/** An autosave outlives its composer, so no test opens the draft of another. */
+let drafts = 0;
+const nextDraft = () => `draft-${++drafts}`;
 
 afterEach(() => {
 	harness.close();
@@ -96,7 +99,7 @@ const open = async (
 	accounts = [account],
 ): Promise<void> => {
 	stored = {
-		outboxMessageId: "draft-1",
+		outboxMessageId: opened.draftId ?? nextDraft(),
 		accountId: account.accountId,
 		toAddresses: ["sender@example.com"],
 		ccAddresses: ["removed@example.com", "kept@example.com"],
@@ -231,7 +234,7 @@ describe("what a person changed, once the mail loads again", () => {
 	});
 
 	it("stays in a saved draft", async () => {
-		await open({ draftId: "draft-1" });
+		await open({ draftId: nextDraft() });
 		remove("removed@example.com");
 
 		await loadAgain();
@@ -240,7 +243,7 @@ describe("what a person changed, once the mail loads again", () => {
 	});
 
 	it("stays in a saved draft that is closed and opened again", async () => {
-		await open({ mode: "new", source: undefined, draftId: "draft-1" });
+		await open({ mode: "new", source: undefined, draftId: nextDraft() });
 		remove("removed@example.com");
 		await harness.wait(AUTOSAVE_MS);
 		assert.deepEqual(stored.ccAddresses, ["kept@example.com"]);
@@ -328,7 +331,7 @@ describe("what a person changed before something loaded", () => {
 	});
 
 	it("stays when the original arrives after a press on Reply all", async () => {
-		await open({ mode: "reply", draftId: "draft-1", source: undefined });
+		await open({ mode: "reply", draftId: nextDraft(), source: undefined });
 		load({ mode: "reply-all" });
 		remove("removed@example.com");
 

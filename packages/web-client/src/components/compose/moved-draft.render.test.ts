@@ -12,6 +12,7 @@ import {
 import { indexedDB } from "fake-indexeddb";
 import { createElement, useState } from "react";
 import { hasUnsavedEdits } from "../../hooks/useSaveDraft";
+import { newOpenDraft } from "../../lib/open-draft";
 import { installSession } from "../../lib/session";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, mockFetch } from "../../test-support/http";
@@ -290,6 +291,9 @@ for (const [name, body] of Object.entries(sentDrafts)) {
 		moved = true;
 		await harness.waitFor(() => closed === 2, "the composer to close", 4000);
 		assert.equal(subject(), undefined);
-		assert.equal(hasUnsavedEdits("draft-a"), false);
+		assert.equal(
+			hasUnsavedEdits(newOpenDraft("draft-a"), { name: "compose" }),
+			false,
+		);
 	});
 }

@@ -48,3 +48,7 @@ export const showsLastError = (status: RemitImapOutboxMessageStatus): boolean =>
 export const isOutboxListRow = (
 	status: RemitImapOutboxMessageStatus,
 ): boolean => status !== "draft" && status !== "sent";
+
+/** Remit took the mail over. In every other status it is still the person's to send. */
+export const remitHasMail = (status: RemitImapOutboxMessageStatus): boolean =>
+	status !== "draft" && status !== "failed" && status !== "blocked";
