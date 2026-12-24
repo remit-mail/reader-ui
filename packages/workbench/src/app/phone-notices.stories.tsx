@@ -201,6 +201,7 @@ export const ShortReply: Story = {
 	play: async () => {
 		await page().findByRole("button", { name: "Remove ada@acme.example" });
 		await page().findByText("Ada Fennimore wrote:");
+		await page().findByTestId("compose-body");
 		const before = places();
 		await press("Send");
 		await coversAndMovesNothing("Couldn't send message", before);
