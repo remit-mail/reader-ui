@@ -26,7 +26,12 @@ import {
 } from "../../hooks/useSaveDraft";
 import { newOpenDraft } from "../../lib/open-draft";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
-import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
+import {
+	type HttpMock,
+	httpError,
+	mockDraftFetch,
+	mockFetch,
+} from "../../test-support/http";
 import { ComposeForm } from "./ComposeForm";
 import { ComposeProvider } from "./ComposeProvider";
 
@@ -86,7 +91,7 @@ const ReplyAll = () => {
 };
 
 const mount = async (): Promise<void> => {
-	http = mockFetch(async (call) => {
+	http = mockDraftFetch(async (call) => {
 		if (call.path === BODY_URL)
 			return new Response("<p>Are we <b>still</b> on?</p>", {
 				headers: { "content-type": "text/html" },
@@ -203,7 +208,7 @@ it("keeps what is typed while the draft is created under that draft until it is 
 	const created = new Promise<void>((resolve) => {
 		answer = resolve;
 	});
-	http = mockFetch(async (call) => {
+	http = mockDraftFetch(async (call) => {
 		if (call.method === "POST") await created;
 		return { outboxMessageId: "draft-1", ...call.body };
 	});
@@ -228,7 +233,7 @@ it("keeps what is typed while the draft is created under that draft until it is 
 });
 
 it("leaves the text of the next message alone when the one before is created", async () => {
-	http = mockFetch((call) =>
+	http = mockDraftFetch((call) =>
 		call.body?.subject === "Second"
 			? httpError(500)
 			: { outboxMessageId: "draft-1", ...call.body },
@@ -255,7 +260,10 @@ it("leaves the text of the next message alone when the one before is created", a
 });
 
 it("keeps no copy of a message that was sent", async () => {
-	http = mockFetch((call) => ({ outboxMessageId: "draft-1", ...call.body }));
+	http = mockDraftFetch((call) => ({
+		outboxMessageId: "draft-1",
+		...call.body,
+	}));
 	harness = createDomHarness();
 	harness.renderApp(createElement(Saver));
 

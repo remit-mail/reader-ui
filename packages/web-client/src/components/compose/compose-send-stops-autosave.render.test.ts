@@ -39,7 +39,11 @@ import {
 } from "@tanstack/react-router";
 import { createElement, useState } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
-import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
+import {
+	type HttpMock,
+	httpError,
+	mockDraftFetch,
+} from "../../test-support/http";
 import { ComposeForm } from "./ComposeForm";
 import { ComposeProvider } from "./ComposeProvider";
 
@@ -173,7 +177,7 @@ const mount = async (
 
 	let status = options.outboxMessageId ? "draft" : "absent";
 
-	http = mockFetch(async (call) => {
+	http = mockDraftFetch(async (call) => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
 
 		if (call.method === "POST" && call.path.endsWith("/outbox")) {

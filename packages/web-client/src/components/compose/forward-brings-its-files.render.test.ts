@@ -21,7 +21,7 @@ import {
 } from "@tanstack/react-router";
 import { createElement, useState } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
-import { type HttpMock, mockFetch } from "../../test-support/http";
+import { type HttpMock, mockDraftFetch } from "../../test-support/http";
 import { ComposeForm } from "./ComposeForm";
 import { ComposeProvider } from "./ComposeProvider";
 
@@ -145,7 +145,7 @@ const forward = async (
 	bodyParts: object[],
 	content: string,
 ): Promise<{ http: HttpMock; screen: DomHarness }> => {
-	const mock = mockFetch((call) => {
+	const mock = mockDraftFetch((call) => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
 		if (call.path.startsWith("/content/")) {
 			return new Response(content, {
