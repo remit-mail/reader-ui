@@ -728,6 +728,7 @@ export const PhoneForwardOpenedAgain: Story = {
 							status: "draft",
 							ago: 0,
 						}),
+						htmlBody: "<p>All chapters.</p>",
 						missingOriginalId: "msg-lunch",
 					},
 				],
