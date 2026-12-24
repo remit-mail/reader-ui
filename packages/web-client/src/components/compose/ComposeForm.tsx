@@ -1639,6 +1639,8 @@ export const ComposeForm = ({
 
 	const goneMessage = draftGoneMessage(isForwarding);
 	const filledDraftRef = useRef<OpenDraft>(undefined);
+	/** The save on the way out found it gone, so nobody could read the alert. */
+	const goneOnCloseRef = useRef<OpenDraft>(undefined);
 	const whenLeft = () => {
 		const isEmpty = isFormEmpty(
 			toAddresses,
@@ -1652,6 +1654,13 @@ export const ComposeForm = ({
 		if (typed) openDraft.leftWith = isEmpty ? undefined : typed;
 		const { isGone, isClosed } = openDraft;
 		if (!isGone || openDraft.isBeingSent) return;
+		if (goneOnCloseRef.current === openDraft) {
+			reportLeftGone(openDraft, subject, {
+				severity: "warning",
+				title: DRAFT_GONE_TITLE,
+			});
+			return;
+		}
 		const left = takeLeftText(openDraft);
 		if (!left) return;
 		// A new message that opens in its place goes on with the text.
@@ -1875,6 +1884,7 @@ export const ComposeForm = ({
 					reportLeftSaveFailure(result.error, openDraft, payload.subject);
 				return undefined;
 			}
+			if (openDraft.isGone) goneOnCloseRef.current = openDraft;
 			if (
 				result.outcome === "saved" ||
 				openDraft.isBeingSent ||

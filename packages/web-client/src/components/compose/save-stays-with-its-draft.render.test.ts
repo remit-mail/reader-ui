@@ -106,6 +106,8 @@ const answer = async (call: HttpCall): Promise<unknown> => {
 	if (call.path.endsWith("/config")) return { accounts };
 	const refused = await hold?.(call);
 	if (refused) return refused;
+	if (call.method === "GET" && call.path.endsWith("/outbox"))
+		return { items: [...stored.values()] };
 	if (call.method === "POST" && call.path.endsWith("/outbox")) {
 		const created = {
 			...savedDraft(`draft-new-${stored.size}`, ""),
@@ -342,7 +344,10 @@ describe("a draft that is left for another one while it is saved", () => {
 		await release();
 
 		assert.deepEqual(sent, []);
-		assert.match(harness.text(), /"one" was already sent, deleted or moved/);
+		assert.match(
+			harness.text(),
+			/"one" was moved, sent or deleted somewhere else/,
+		);
 		assert.doesNotMatch(harness.text(), /nothing was sent/);
 		assert.doesNotMatch(harness.text(), /not found/);
 		assert.equal(subject().value, "two");
@@ -401,9 +406,13 @@ describe("a draft that is left for another one while it is saved", () => {
 		assert.match(harness.text(), /Couldn't save draft/);
 	});
 
-	for (const [status, says] of [
-		[500, /"Typed and left" may not have been saved\./],
-		[404, /"Typed and left" was already sent, deleted or moved/],
+	for (const [status, title, says] of [
+		[500, /Couldn't save draft/, /"Typed and left" may not have been saved\./],
+		[
+			404,
+			/This draft is no longer here/,
+			/"Typed and left" was moved, sent or deleted somewhere else/,
+		],
 	] as const) {
 		it(`says which draft was not saved after a ${status}`, async () => {
 			await mount("draft-one");
@@ -413,7 +422,7 @@ describe("a draft that is left for another one while it is saved", () => {
 			await openTwo();
 			await harness.wait(AUTOSAVE_MS);
 
-			assert.match(harness.text(), /Couldn't save draft/);
+			assert.match(harness.text(), title);
 			assert.match(harness.text(), says);
 		});
 	}
