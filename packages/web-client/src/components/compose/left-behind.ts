@@ -50,9 +50,12 @@ export const leftBehind = (
 			if (part.isMultipart || part === text) return false;
 			const cid = `cid:${part.contentId?.replace(/^<|>$/g, "")}`;
 			cids.add(cid);
-			if (isAttachment(part)) pictures.delete(cid);
-			else if (part.mediaType === "TEXT" && !part.dispositionFilename)
-				return false;
+			if (isAttachment(part)) {
+				pictures.delete(cid);
+				return true;
+			}
+			// A nameless part is the mail's own: a signature, or the text again.
+			if (part.mediaType !== "IMAGE" && !part.dispositionFilename) return false;
 			return !pictures.has(cid) && !decorations.has(cid);
 		})
 		.map(attachmentFilename);

@@ -54,6 +54,25 @@ const cases: [string, Parameters<typeof leftBehind>, string[]][] = [
 		["image001.png"],
 	],
 	[
+		"a picture that is attached and shown as an icon",
+		[
+			[html, picture({ disposition: "attachment" })],
+			showing('<img src="cid:boat@example.com" width="24" height="24">'),
+		],
+		["image001.png"],
+	],
+	[
+		"a signature that the mail doesn't call a file",
+		[
+			[
+				plain,
+				part({ mediaType: "APPLICATION", mediaSubtype: "PGP-SIGNATURE" }),
+			],
+			undefined,
+		],
+		[],
+	],
+	[
 		"a file between the text, which the mail doesn't call an attachment",
 		[[plain, part({ ...pdf, disposition: "inline" })], undefined],
 		["report.pdf"],

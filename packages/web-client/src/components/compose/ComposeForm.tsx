@@ -985,7 +985,7 @@ export const ComposeForm = ({
 	/** A saved forward holds the text of its original, and not which mail that was. */
 	const isSavedForward =
 		!isQuoting &&
-		outboxMessageId !== undefined &&
+		documentHoldsQuote &&
 		!draftData?.inReplyTo &&
 		isForwardText(body.text);
 	const forwardRefusal =
