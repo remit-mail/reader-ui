@@ -47,6 +47,10 @@ export class RecipientEdits {
 		];
 	}
 
+	get hasAdded(): boolean {
+		return Object.values(this.added).some((entries) => entries.size > 0);
+	}
+
 	clear(): void {
 		this.removed.clear();
 		for (const entries of Object.values(this.added)) entries.clear();

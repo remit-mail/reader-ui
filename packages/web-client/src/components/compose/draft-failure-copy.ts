@@ -58,6 +58,10 @@ export const saveFailedDetail = (error: unknown): string =>
 		? `${plainReason(error)} Your text is still here. Change something to save it again.`
 		: plainReason(error);
 
+/** The question before unsaved text goes, from Discard and from Close on a phone. */
+export const DISCARD_UNSAVED_QUESTION =
+	"Your message has unsaved content. Are you sure you want to discard it?";
+
 /** The question when a message closes and its save failed. */
 export const closeUnsavedDetail = (error: unknown): string =>
 	isChangedElsewhere(error)
@@ -102,6 +106,28 @@ export const sentWithoutOtherDetail = (left: LeftMessage): string =>
 export const goneWithoutOtherDetail = (left: LeftMessage): string =>
 	`${quotedSubject(left.subject)} was moved, sent or deleted somewhere else. To go on with the other text, ${opensAgain(left)}.`;
 
-/** The same, while a text of that draft is still on the screen. */
-export const otherComesBackDetail = (left: LeftMessage): string =>
-	`The other text comes back when you ${opensAgain(left)}.`;
+/** The same for the text that was on the screen when somebody left it. */
+export const goneWithoutTextDetail = (left: LeftMessage): string =>
+	`${quotedSubject(left.subject)} was moved, sent or deleted somewhere else. To go on with your text, ${opensAgain(left)}.`;
+
+/** It was left before anybody knew. The mail can have gone out: a Send can have lost its answer. */
+export const leftDraftGoneDetail = (left: LeftMessage): string =>
+	`${quotedSubject(left.subject)} was already sent, deleted or moved to another account. Look in Sent and Drafts before you write it again. To go on with your text, ${opensAgain(left)}.`;
+
+const DRAFT_GONE =
+	"This draft is no longer here. It was moved to another account, sent or deleted somewhere else. Look in Drafts and Sent first. What you typed is not saved.";
+
+/** In the alert that says either of the two below. */
+export const KEEP_AS_NEW_DRAFT = "Keep as a new draft";
+
+/** Said while the text is on the screen. */
+export const draftGoneMessage = (isForwarding: boolean): string =>
+	`${DRAFT_GONE} To go on with it, keep it as a new draft.${isForwarding ? " Its files come along." : ""}`;
+
+/** The mail went out while somebody typed on, so only this screen has the rest. */
+export const SENT_WITHOUT_LAST_CHANGES =
+	"This message was sent without your last changes. They are not saved. To send them too, keep them as a new draft.";
+
+/** After either of these, when another text of that draft waits as well. */
+export const otherComesBackMessage = (mode: ComposeMode): string =>
+	`The other text comes back the next time you ${OPENS_AGAIN[mode]}.`;

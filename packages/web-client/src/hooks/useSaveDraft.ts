@@ -218,7 +218,7 @@ const keptKey = (
 			const { seed }: Kept = JSON.parse(readKept(key) ?? "{}");
 			return place.seed === undefined || place.seed === seed;
 		})
-		.sort()
+		.sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
 		.at(-1);
 };
 
@@ -363,8 +363,11 @@ interface UseSaveDraftOptions {
 	onDraftCreated: (id: string) => void;
 	/** Another composer's save gave the draft on screen its id. */
 	onIdFound: (id: string) => void;
-	/** Runs before the next write starts, so that write goes to the right draft. */
-	onDraftSaved: (saved: SavedDraft) => void;
+	/**
+	 * Runs before the next write starts, so that write goes to the right draft. The
+	 * composer can be closed by then, or on another draft.
+	 */
+	onDraftSaved: (saved: SavedDraft, draft: OpenDraft) => void;
 	/** An autosave failed. The composer can be closed by then, or on another draft. */
 	onSaveFailed: (error: unknown, draft: OpenDraft, data: DraftData) => void;
 }
@@ -761,7 +764,7 @@ export const useSaveDraft = ({
 				const saved = { draft, chosenAccountId: data.accountId, refusal };
 				target.accountId = draft.accountId;
 				adoptId(target, draft.outboxMessageId, data);
-				if (openDraftRef.current === target) onDraftSavedRef.current(saved);
+				onDraftSavedRef.current(saved, target);
 				return saved;
 			}
 
@@ -777,7 +780,7 @@ export const useSaveDraft = ({
 			adoptId(target, result.outboxMessageId, data);
 			readListAgain();
 			const saved = { draft: result, chosenAccountId: data.accountId };
-			if (openDraftRef.current === target) onDraftSavedRef.current(saved);
+			onDraftSavedRef.current(saved, target);
 			showSaveState(target, SAVED);
 			return saved;
 		},

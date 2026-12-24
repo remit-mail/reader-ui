@@ -89,7 +89,7 @@ afterEach(() => {
 });
 
 function Composer() {
-	const [id, setId] = useState("draft-a");
+	const [id, setId] = useState<string | undefined>("draft-a");
 	switchTo = setId;
 	return createElement(ComposeForm, {
 		mode: "new",
