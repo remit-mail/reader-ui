@@ -1124,6 +1124,27 @@ describe("a draft that was changed somewhere else", () => {
 				assert.match(harness.text(), /Subject: Invoice 2/);
 			});
 
+	it("sends nothing when the newest text took the place of the one that was being sent", async () => {
+		await mount(saved);
+		const save = holdFirst(isWrite, "early");
+		harness.type(subject(), "Invoice 2");
+		press("Send");
+		await save.reached();
+		changeElsewhere();
+		show({ isOpen: false });
+		show({ isOpen: true, id: saved });
+		await harness.waitFor(
+			() => subject().value === "Invoice from the phone",
+			"the newest text",
+		);
+		await save.answer();
+
+		assert.deepEqual(delivered, []);
+		assert.equal(subject().value, "Invoice from the phone");
+		press("Show other text");
+		assert.match(harness.text(), /Subject: Invoice 2/);
+	});
+
 	describe("and is gone by then", () => {
 		/** What was typed here is kept beside the text from the phone. */
 		const putAside = async () => {

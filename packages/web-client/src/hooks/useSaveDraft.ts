@@ -806,14 +806,11 @@ export const useSaveDraft = ({
 			const write = draft.writes
 				.then(() => executeSave(draft, data, turn, answered))
 				.then(async (saved) => {
+					if (draft.turn === turn) return saved;
 					// It was on its way already, so it can have landed on the newer text.
-					if (draft.turn !== turn)
-						await readBeforeWrite(
-							draft,
-							saved.draft.outboxMessageId,
-							draft.turn,
-						);
-					return saved;
+					const { outboxMessageId } = saved.draft;
+					await readBeforeWrite(draft, outboxMessageId, draft.turn);
+					throw new ChangedElsewhereError();
 				})
 				.catch((error: unknown) => {
 					if (draft.written === written) draft.written = undefined;
