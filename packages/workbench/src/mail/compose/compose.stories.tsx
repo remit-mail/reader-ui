@@ -370,9 +370,10 @@ export const DiscardFailed: Story = {
 	},
 };
 
+/** Its Send never settles, so no story after it opens this draft. */
 export const Sending: Story = {
 	tags: ["!dev"],
-	args: { url: `/mail/${INBOX}/compose/out-misspelt` },
+	args: { url: `/mail/${INBOX}/compose/out-long-reply` },
 	parameters: {
 		msw: { handlers: mailHandlers(world, { send: "holds" }) },
 	},
@@ -383,6 +384,54 @@ export const Sending: Story = {
 		const send = page().getByRole("button", { name: "Send" });
 		await userEvent.click(send);
 		await waitFor(() => expect(send).toHaveAttribute("aria-busy", "true"));
+	},
+};
+
+const sendMisspelt = async () => {
+	await page().findByRole("button", { name: "Remove ada@acme.example" });
+	await userEvent.click(page().getByRole("button", { name: "Send" }));
+};
+
+export const SendUnanswered: Story = {
+	args: { url: `/mail/${INBOX}/compose/out-misspelt` },
+	parameters: {
+		msw: { handlers: mailHandlers(world, { send: "unanswered" }) },
+	},
+	play: async () => {
+		await sendMisspelt();
+		await expect(
+			await page().findByText("Couldn't send message"),
+		).toBeVisible();
+		await expect(
+			page().getByText(
+				"Remit didn't answer. Press Send again. It won't go out twice.",
+			),
+		).toBeVisible();
+		await expect(page().getByRole("button", { name: "Send" })).toBeVisible();
+	},
+};
+
+export const PhoneSendUnanswered: Story = {
+	...SendUnanswered,
+	tags: ["!dev"],
+	globals: phone,
+};
+
+/** The mail is on its way, so there is nothing to ask about. */
+export const PhoneClosesWhileSending: Story = {
+	tags: ["!dev"],
+	globals: phone,
+	args: { url: `/mail/${INBOX}/compose/out-misspelt` },
+	parameters: {
+		msw: { handlers: mailHandlers(world, { send: "holds" }) },
+	},
+	play: async () => {
+		await sendMisspelt();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(page().queryByPlaceholderText("Subject")).toBeNull(),
+		);
+		await expect(page().queryByText("Discard draft?")).toBeNull();
 	},
 };
 

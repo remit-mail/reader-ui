@@ -2,6 +2,9 @@
  * One message in the composer, from the moment it is opened. A new message gets
  * its id from its first save and a From change gives it another one, so whoever
  * asks for something holds this and reads the id when the request goes out.
+ *
+ * Whoever opens a message that still has something under way goes on with the
+ * same object, so there is one truth about whether it is being saved or sent.
  */
 export interface OpenDraft {
 	id: string | undefined;
@@ -24,22 +27,84 @@ export interface OpenDraft {
 	writes: Promise<void>;
 	/** The writes that were asked for and have no answer yet. */
 	unanswered: number;
-	/** Another draft is open in its composer now. */
+	/** Where this tab keeps its text until the server has it. */
+	keptUnder: string | undefined;
+	/** What the last Send carries. */
+	sent: string | undefined;
+	/** A Send went out and remit didn't say no, so it may have the mail. */
+	mayBeSent: boolean;
+	isBeingSent: boolean;
+	/** How many composers have it on screen. */
+	shownIn: number;
+	/** Its composer was closed, or has another draft open now. */
 	isLeft: boolean;
 	/** Sent or discarded, so nothing is saved to it any more. */
 	isClosed: boolean;
+	/** The server no longer has it: moved, sent or deleted somewhere else. */
+	isGone: boolean;
 }
 
-export const newOpenDraft = (id: string | undefined): OpenDraft => ({
-	id,
-	accountId: undefined,
-	written: undefined,
-	cancelScheduled: undefined,
-	writes: Promise.resolve(),
-	unanswered: 0,
-	isLeft: false,
-	isClosed: false,
-});
+const opened = new Set<OpenDraft>();
+
+export const newOpenDraft = (id: string | undefined): OpenDraft => {
+	const draft: OpenDraft = {
+		id,
+		accountId: undefined,
+		written: undefined,
+		cancelScheduled: undefined,
+		writes: Promise.resolve(),
+		unanswered: 0,
+		keptUnder: undefined,
+		sent: undefined,
+		mayBeSent: false,
+		isBeingSent: false,
+		shownIn: 0,
+		isLeft: false,
+		isClosed: false,
+		isGone: false,
+	};
+	opened.add(draft);
+	return draft;
+};
+
+const watchers = new Set<() => void>();
+
+/** Calls back when a draft is being sent, was closed or is gone. */
+export const watchOpenDrafts = (onChange: () => void): (() => void) => {
+	watchers.add(onChange);
+	return () => {
+		watchers.delete(onChange);
+	};
+};
+
+export const updateOpenDraft = (
+	draft: OpenDraft,
+	change: Partial<Pick<OpenDraft, "isBeingSent" | "isClosed" | "isGone">>,
+): void => {
+	Object.assign(draft, change);
+	for (const onChange of watchers) onChange();
+};
+
+export const isBeingSaved = (draft: OpenDraft): boolean =>
+	draft.unanswered > 0 || draft.cancelScheduled !== undefined;
+
+/**
+ * The draft that another composer in this page still has something under way for.
+ * Whoever opens the same one goes on with it: a second object would save the
+ * same message twice, or would not know that it may have been sent.
+ */
+export const draftUnderWay = (
+	isWanted: (draft: OpenDraft) => boolean,
+): OpenDraft | undefined => {
+	for (const draft of opened) {
+		const isUnderWay =
+			!draft.isClosed &&
+			(isBeingSaved(draft) || draft.isBeingSent || draft.mayBeSent);
+		if (isUnderWay && isWanted(draft)) return draft;
+		if (!isUnderWay && (draft.isLeft || draft.isClosed)) opened.delete(draft);
+	}
+	return undefined;
+};
 
 /** The draft's id once the writes under way are done, for whoever acts on it next. */
 export const settledDraftId = (draft: OpenDraft): Promise<string | undefined> =>

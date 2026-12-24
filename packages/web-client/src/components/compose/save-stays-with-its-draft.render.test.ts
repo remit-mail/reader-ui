@@ -348,10 +348,14 @@ describe("a draft that is left for another one while it is saved", () => {
 		assert.equal(subject().value, "two");
 	});
 
-	for (const [step, path] of [
-		["save", "draft-one"],
-		["send", "draft-one/send"],
-	]) {
+	for (const [step, path, says] of [
+		["save", "draft-one", /Couldn't send message"one" wasn't sent\./],
+		[
+			"send",
+			"draft-one/send",
+			/Couldn't send message"one" may not have been sent\./,
+		],
+	] as const) {
 		it(`says which mail was not sent when its ${step} failed`, async () => {
 			await mount("draft-one");
 			let fail = () => {};
@@ -368,7 +372,7 @@ describe("a draft that is left for another one while it is saved", () => {
 			await harness.wait(300);
 
 			assert.deepEqual(sent, []);
-			assert.match(harness.text(), /Couldn't send message"one" wasn't sent\./);
+			assert.match(harness.text(), says);
 		});
 	}
 
@@ -398,7 +402,7 @@ describe("a draft that is left for another one while it is saved", () => {
 	});
 
 	for (const [status, says] of [
-		[500, /"Typed and left" wasn't saved\./],
+		[500, /"Typed and left" may not have been saved\./],
 		[404, /"Typed and left" was already sent, deleted or moved/],
 	] as const) {
 		it(`says which draft was not saved after a ${status}`, async () => {
@@ -564,6 +568,20 @@ describe("a new message that is left before it has an id", () => {
 		assert.deepEqual(sent, ["draft-new-2"]);
 		assert.deepEqual(subjects(), ["On its way", "one", "two"]);
 		assert.equal(subject().value, "");
+	});
+
+	it("is one draft when Compose is pressed after it closed during its first save", async () => {
+		await mount(undefined);
+		const release = holdFirstWrite();
+		newMessage("Closed early");
+		await harness.waitFor(() => writes().length === 1, "the autosave", 4000);
+		close(true);
+		close(false);
+		await harness.wait(AUTOSAVE_MS);
+		await release();
+
+		assert.equal(subject().value, "");
+		assert.deepEqual(subjects(), ["Closed early", "one", "two"]);
 	});
 
 	it("comes back when it could not be sent after the composer was closed", async () => {

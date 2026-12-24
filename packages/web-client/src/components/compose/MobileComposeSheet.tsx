@@ -2,24 +2,23 @@ import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tansta
 import { ConfirmPrompt, FailureAlert, SidePanel } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
-import { dropUnsavedEdits } from "../../hooks/useSaveDraft";
 import {
 	useAdoptComposeDraft,
 	useCloseCompose,
 	useComposeDraftId,
 } from "../../routing";
-import { ComposeForm } from "./ComposeForm";
+import { type CloseAnswer, ComposeForm } from "./ComposeForm";
 import { composeSurfaceTitle } from "./compose-title";
 
 export const MobileComposeSheet = () => {
 	const outboxMessageId = useComposeDraftId();
 	const adoptCreatedDraft = useAdoptComposeDraft();
 	const closeCompose = useCloseCompose();
-	const closeRequestRef = useRef<(() => Promise<boolean | undefined>) | null>(
-		null,
-	);
+	const closeRequestRef = useRef<(() => Promise<CloseAnswer>) | null>(null);
+	const dropEditsRef = useRef<(() => void) | null>(null);
 	const closingRef = useRef(false);
 	const [showConfirm, setShowConfirm] = useState(false);
+	const [saveFailure, setSaveFailure] = useState<string>();
 
 	const {
 		isError: isConfigError,
@@ -35,9 +34,12 @@ export const MobileComposeSheet = () => {
 		closingRef.current = true;
 		try {
 			const request = closeRequestRef.current;
-			const saved = request ? await request() : true;
-			if (saved) closeCompose();
-			else if (saved === false) setShowConfirm(true);
+			const answer = request ? await request() : true;
+			if (answer === true) closeCompose();
+			else if (answer !== undefined) {
+				setSaveFailure(answer ? answer.saveFailed : undefined);
+				setShowConfirm(true);
+			}
 		} finally {
 			closingRef.current = false;
 		}
@@ -45,9 +47,9 @@ export const MobileComposeSheet = () => {
 
 	const handleConfirmDiscard = useCallback(() => {
 		setShowConfirm(false);
-		dropUnsavedEdits(outboxMessageId);
+		dropEditsRef.current?.();
 		closeCompose();
-	}, [closeCompose, outboxMessageId]);
+	}, [closeCompose]);
 
 	const handleCancelDiscard = useCallback(() => {
 		setShowConfirm(false);
@@ -78,6 +80,7 @@ export const MobileComposeSheet = () => {
 						outboxMessageId={outboxMessageId}
 						onDraftCreated={adoptCreatedDraft}
 						closeRequestRef={closeRequestRef}
+						dropEditsRef={dropEditsRef}
 						onClose={closeCompose}
 					/>
 				)}
@@ -85,8 +88,11 @@ export const MobileComposeSheet = () => {
 
 			<ConfirmPrompt
 				isOpen={showConfirm}
-				title="Discard draft?"
-				description="Your message has unsaved content. Are you sure you want to discard it?"
+				title={saveFailure ? "Couldn't save draft" : "Discard draft?"}
+				description={
+					saveFailure ??
+					"Your message has unsaved content. Are you sure you want to discard it?"
+				}
 				confirmLabel="Discard"
 				cancelLabel="Keep editing"
 				destructive

@@ -17,13 +17,14 @@ import {
 	createRouter,
 	RouterContextProvider,
 } from "@tanstack/react-router";
-import { createElement, useState } from "react";
+import { createElement, useMemo, useState } from "react";
 import {
 	type DraftData,
 	hasUnsavedEdits,
 	takeUnsavedEdits,
 	useSaveDraft,
 } from "../../hooks/useSaveDraft";
+import { newOpenDraft } from "../../lib/open-draft";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
 import { ComposeForm } from "./ComposeForm";
@@ -163,15 +164,21 @@ const draft = (subject: string): DraftData => ({
 	subject,
 });
 
+const isKept = (outboxMessageId: string) =>
+	hasUnsavedEdits(newOpenDraft(outboxMessageId), { name: "compose" });
+
 let save: (data: DraftData) => void;
 let close: () => void;
-const Saver = () => {
+const Saver = ({ writes = "compose" }: { writes?: string }) => {
 	const [outboxMessageId, onDraftCreated] = useState<string>();
 	const hook = useSaveDraft({
 		partitionKey: "tenant-1",
 		outboxMessageId,
+		place: useMemo(() => ({ name: writes }), [writes]),
 		onDraftCreated,
 		onDraftSaved: () => undefined,
+		onIdFound: () => undefined,
+		onSaveFailed: () => undefined,
 	});
 	save = (data) => hook.saveDraft(hook.openDraft, data);
 	close = () => hook.closeDraft(hook.openDraft);
@@ -210,10 +217,10 @@ it("keeps what is typed while the draft is created under that draft until it is 
 	await harness.wait(50);
 	// The composer asks again when the id arrives.
 	save(draft("Second"));
-	assert.equal(hasUnsavedEdits("draft-1"), true);
+	assert.equal(isKept("draft-1"), true);
 	await harness.wait(AUTOSAVE_MS);
 
-	assert.equal(hasUnsavedEdits("draft-1"), false);
+	assert.equal(isKept("draft-1"), false);
 	assert.deepEqual(
 		writes().map((call) => call.body?.subject),
 		["First", "Second"],
@@ -221,26 +228,30 @@ it("keeps what is typed while the draft is created under that draft until it is 
 });
 
 it("leaves the text of the next message alone when the one before is created", async () => {
-	http = mockFetch((call) => ({ outboxMessageId: "draft-1", ...call.body }));
+	http = mockFetch((call) =>
+		call.body?.subject === "Second"
+			? httpError(500)
+			: { outboxMessageId: "draft-1", ...call.body },
+	);
 	harness = createDomHarness();
-	const address = window.location.href;
-	const writeAt = (path: string, subject: string) => {
-		window.history.replaceState(null, "", path);
-		harness.renderApp(createElement(Saver, { key: path }));
+	const write = (writes: string, subject: string) => {
+		harness.renderApp(createElement(Saver, { key: writes, writes }));
 		save(draft(subject));
 	};
-	writeAt("/first", "First");
+	write("mail-1/reply", "First");
 	await harness.wait(AUTOSAVE_MS / 2);
-	writeAt("/second", "Second");
-	await harness.waitFor(() => writes().length === 1, "the first is created");
-	await harness.wait(50);
-
-	const kept = takeUnsavedEdits("tenant-1", undefined);
-	window.history.replaceState(null, "", address);
-	assert.equal(writes()[0]?.body?.subject, "First");
-	assert.equal(kept?.subject, "Second");
-	assert.equal(hasUnsavedEdits("draft-1"), false);
+	write("mail-2/reply", "Second");
 	await harness.wait(AUTOSAVE_MS);
+
+	assert.deepEqual(
+		writes().map((call) => call.body?.subject),
+		["First", "Second"],
+	);
+	assert.equal(isKept("draft-1"), false);
+	const kept = takeUnsavedEdits("tenant-1", newOpenDraft(undefined), {
+		name: "mail-2/reply",
+	});
+	assert.equal(kept?.subject, "Second");
 });
 
 it("keeps no copy of a message that was sent", async () => {
@@ -254,5 +265,5 @@ it("keeps no copy of a message that was sent", async () => {
 	// The composer asks again when the send settles.
 	save(draft("Lunch"));
 
-	assert.equal(hasUnsavedEdits("draft-1"), false);
+	assert.equal(isKept("draft-1"), false);
 });
