@@ -344,7 +344,7 @@ describe("the invitation beside the open message", () => {
 		assert.deepEqual(ticked(), before);
 	});
 
-	it("lists no times for the next invitation's day before that day is checked", async () => {
+	it("opens no times for the next invitation until asked, and ticks none of them", async () => {
 		let state: RemitImapCalendarSuggestionResponse["state"] = "Pending";
 		const reads: ((answer: unknown) => void)[] = [];
 		await mount((call) => {
@@ -379,6 +379,7 @@ describe("the invitation beside the open message", () => {
 			"the first day to be checked",
 		);
 		press("Offer other times");
+		press("09:00 – 09:30");
 		press("Decline");
 		await harness?.waitFor(
 			() =>
@@ -392,10 +393,57 @@ describe("the invitation beside the open message", () => {
 		await harness?.waitFor(() => reads.length === 1, "that day's check");
 		reads[0]({ items: [] });
 		await harness?.waitFor(
+			() => harness?.text().includes("Nothing else is booked") === true,
+			"that day to be checked",
+		);
+		assert.doesNotMatch(harness?.text() ?? "", /Free, half an hour each/);
+
+		press("Offer other times");
+		await harness?.waitFor(
 			() => harness?.text().includes("Free, half an hour each") === true,
 			"the times of the checked day",
 		);
+		assert.equal(harness?.queryAll('button[aria-pressed="true"]').length, 0);
 	});
+
+	for (const [label, state] of [
+		["Add to calendar", "Accepted"],
+		["Maybe", "Tentative"],
+		["Stop offering invitations from Alice", "Dismissed"],
+	] as const)
+		it(`closes the times on "${label}", and brings them back on Change`, async () => {
+			const answering = server((call) =>
+				call.path.endsWith("/reopen") ? "Pending" : state,
+			);
+			await mount(answering);
+			await harness?.waitFor(
+				() => harness?.text().includes("Nothing else is booked") === true,
+				"the day to be checked",
+			);
+			press("Offer other times");
+			press("09:00 – 09:30");
+
+			press(label);
+			await harness?.waitFor(
+				() =>
+					harness
+						?.queryAll("button")
+						.some((button) => button.textContent === "Change") === true,
+				"the answered card",
+			);
+			assert.doesNotMatch(harness?.text() ?? "", /Free, half an hour each/);
+
+			await harness?.waitFor(
+				() => !harness?.byText("button", "Change").hasAttribute("disabled"),
+				"the answer to land",
+			);
+			press("Change");
+			await harness?.waitFor(
+				() => harness?.text().includes("Free, half an hour each") === true,
+				"the times to come back",
+			);
+			assert.equal(harness?.queryAll('button[aria-pressed="true"]').length, 1);
+		});
 
 	it("doesn't take the event it just added for a clash", async () => {
 		const answering = server(() => "Accepted");
