@@ -860,3 +860,94 @@ it("says what to do next when a save got no answer", async () => {
 		/Remit didn't answer\. Your text is still here\. Change something to save it again\./,
 	);
 });
+
+/**
+ * The same draft is changed on another device. What is typed here and what was
+ * typed there are both somebody's text, so neither replaces the other unasked.
+ */
+describe("a draft that was changed somewhere else", () => {
+	const CHANGED = /This draft was changed somewhere else/;
+	const changeElsewhere = (to = "Invoice from the phone") => {
+		const draft = stored.get(saved);
+		assert.ok(draft);
+		draft.subject = to;
+	};
+	const loseSaves = ({ arrives }: { arrives: boolean }) => {
+		onCall = (call) => {
+			if (!isWrite(call)) return;
+			if (arrives) change(call);
+			lost();
+		};
+	};
+	const reopen = async () => {
+		show({ isOpen: false });
+		await harness.wait(AUTOSAVE_MS);
+		onCall = () => undefined;
+		show({ isOpen: true, id: saved });
+		await harness.waitFor(() => subject().value !== "", "the draft");
+		await harness.wait(50);
+	};
+	const there = () => stored.get(saved)?.subject;
+
+	for (const host of ["with", "without"] as const) {
+		it(`shows the newest text after a save failed here, on a host ${host} a session`, async () => {
+			if (host === "with") session = signedIn();
+			await mount(saved);
+			loseSaves({ arrives: false });
+			harness.type(subject(), "Invoice from the desktop");
+			await harness.wait(AUTOSAVE_MS);
+			changeElsewhere();
+			await reopen();
+			await harness.wait(AUTOSAVE_MS);
+
+			assert.equal(there(), "Invoice from the phone");
+			assert.equal(subject().value, "Invoice from the phone");
+			assert.match(harness.text(), CHANGED);
+
+			press("Show other text");
+			assert.match(harness.text(), /Subject: Invoice from the desktop/);
+			press("Use this text");
+			await harness.wait(AUTOSAVE_MS);
+			assert.equal(subject().value, "Invoice from the desktop");
+			assert.equal(there(), "Invoice from the desktop");
+
+			await reopen();
+			press("Show other text");
+			assert.match(harness.text(), /Subject: Invoice from the phone/);
+		});
+
+		it(`goes on with the text here when only the answer to its save was lost, on a host ${host} a session`, async () => {
+			if (host === "with") session = signedIn();
+			await mount(saved);
+			loseSaves({ arrives: true });
+			harness.type(subject(), "Invoice 2");
+			await harness.wait(AUTOSAVE_MS);
+			assert.equal(there(), "Invoice 2");
+			harness.type(subject(), "Invoice 3");
+			await reopen();
+			assert.equal(there(), "Invoice 3");
+
+			assert.equal(subject().value, "Invoice 3");
+			await harness.wait(AUTOSAVE_MS);
+			assert.doesNotMatch(harness.text(), CHANGED);
+		});
+	}
+
+	for (const before of ["nothing", "a save"])
+		it(`doesn't save over it from a message that stayed open after ${before} failed`, async () => {
+			await mount(saved);
+			if (before === "a save") {
+				loseSaves({ arrives: false });
+				harness.type(subject(), "Invoice 2");
+				await harness.wait(AUTOSAVE_MS);
+				onCall = () => undefined;
+			}
+			changeElsewhere();
+			harness.type(subject(), "Invoice 3");
+			await harness.wait(AUTOSAVE_MS);
+
+			assert.equal(there(), "Invoice from the phone");
+			assert.equal(subject().value, "Invoice 3");
+			assert.match(harness.text(), CHANGED);
+		});
+});
