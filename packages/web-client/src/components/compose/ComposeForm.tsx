@@ -70,8 +70,10 @@ import {
 	hasUnsavedEdits,
 	isDraftGone,
 	isWhatWasSent,
+	keepAsNewMessage,
 	markMayBeSent,
 	type NewMessagePlace,
+	noticesAbout,
 	type SavedDraft,
 	takeUnsavedEdits,
 	useSaveDraft,
@@ -104,6 +106,7 @@ import type {
 import { AddressField } from "./AddressField";
 import { composeSpellcheck } from "./compose-spellcheck.js";
 import {
+	closeUnsavedDetail,
 	type LeftMessage,
 	leftSaveFailedDetail,
 	leftSendFailedDetail,
@@ -111,6 +114,7 @@ import {
 	reportedDetail,
 	saveFailedDetail,
 	sendFailedDetail,
+	sentWithoutDetail,
 } from "./draft-failure-copy.js";
 import {
 	forwardedFiles,
@@ -136,6 +140,12 @@ import type { ComposeMode } from "./ComposeProvider";
 import { useCompose } from "./ComposeProvider";
 import { FromSelector } from "./FromSelector";
 
+/**
+ * Whether the surface may close: `false` asks first, and so does a save that
+ * failed, with the reason. `undefined` when another message is open by then.
+ */
+export type CloseAnswer = boolean | { saveFailed: string } | undefined;
+
 interface ComposeFormProps {
 	mode: ComposeMode;
 	account?: RemitImapAccountResponse;
@@ -157,8 +167,7 @@ interface ComposeFormProps {
 	 */
 	onDraftCreated: (outboxMessageId: string) => void;
 	onClose: () => void;
-	/** Answers `undefined` when another message is open by then. */
-	closeRequestRef?: { current: (() => Promise<boolean | undefined>) | null };
+	closeRequestRef?: { current: (() => Promise<CloseAnswer>) | null };
 	/** Throws away what was typed since the last save, before the surface closes. */
 	dropEditsRef?: { current: (() => void) | null };
 	/**
@@ -242,6 +251,10 @@ const QUOTE_LOADING_MESSAGE = "Loading the message you're quoting.";
 
 const DRAFT_GONE_MESSAGE =
 	"This draft is no longer here. It was moved to another account, sent or deleted somewhere else. What you typed is still below, but it is not saved. Look in Drafts and Sent first. To go on with this text, copy it into a new message.";
+
+/** The mail went out while somebody typed on, so only this screen has the rest. */
+const SENT_WITHOUT_LAST_CHANGES_MESSAGE =
+	"This message was sent without your last changes. They are still below, but they are not saved. To send them too, copy them into a new message.";
 
 /**
  * The composer says it itself, unless another draft is open by then. The mail
@@ -503,6 +516,24 @@ export const ComposeForm = ({
 	const dismissRefusal = useCallback(() => {
 		if (refusalBannerRef.current) dismissError(refusalBannerRef.current);
 	}, [dismissError]);
+	/** What a notice says is old once the message is saved, sent or thrown away. */
+	const dropNotices = useCallback(
+		(draft: OpenDraft, ...steps: ("save" | "send")[]) => {
+			const about = noticesAbout(draft);
+			for (const step of steps) {
+				if (about[step]) dismissError(about[step]);
+				delete about[step];
+			}
+		},
+		[dismissError],
+	);
+	const notify = useCallback(
+		(draft: OpenDraft, step: "save" | "send", input: PushErrorInput) => {
+			dropNotices(draft, step);
+			noticesAbout(draft)[step] = pushError(input);
+		},
+		[dropNotices, pushError],
+	);
 	const [draftLoaded, setDraftLoaded] = useState(false);
 	/**
 	 * What a person could change in the server's copy of this document, so a draft
@@ -663,6 +694,7 @@ export const ComposeForm = ({
 
 	const handleDraftSaved = (saved: SavedDraft) => {
 		const { draft, chosenAccountId } = saved;
+		dropNotices(openDraft, "save");
 		refreshAttachmentLinks(draft.attachments);
 		if (draft.accountId === chosenAccountId) return;
 		setRefusedAccountId(chosenAccountId);
@@ -691,7 +723,7 @@ export const ComposeForm = ({
 		if (draft.shownIn === 0) reportLeftSaveFailure(error, draft, subject);
 		// The composer says itself that the draft is gone.
 		else if (!isDraftGone(error))
-			pushError({
+			notify(draft, "save", {
 				title: "Couldn't save draft",
 				detail: saveFailedDetail(error),
 				reportDetail: reportedDetail(error),
@@ -1195,11 +1227,23 @@ export const ComposeForm = ({
 		},
 		[typedContent],
 	);
-	const handleBodyChange = useCallback((value: RichTextValue) => {
-		if (awaitsEditorReportRef.current) editorReportRef.current = value;
-		awaitsEditorReportRef.current = false;
-		setBody(value);
-	}, []);
+	const openedGenerationRef = useRef<number>(undefined);
+	const handleBodyChange = useCallback(
+		(value: RichTextValue) => {
+			const isOpening =
+				bodyMode === "rich" &&
+				openedGenerationRef.current !== documentGeneration;
+			openedGenerationRef.current = documentGeneration;
+			const isAwaited = awaitsEditorReportRef.current;
+			awaitsEditorReportRef.current = false;
+			// The rich editor first reports what it opened with, in its own words.
+			// Nobody typed that, so it is no change to a mail that is being sent.
+			if (isOpening && openDraft.isBeingSent) return;
+			if (isAwaited) editorReportRef.current = value;
+			setBody(value);
+		},
+		[bodyMode, documentGeneration, openDraft],
+	);
 
 	/** What a person can change in a draft. Its original arriving is not an edit. */
 	const editableContent = useCallback(
@@ -1220,25 +1264,32 @@ export const ComposeForm = ({
 		[editableContent],
 	);
 
+	const asLeft = useCallback(
+		(draft: OpenDraft, subject: string): LeftMessage => ({
+			subject,
+			hasId: draft.id !== undefined,
+			mode,
+			newIsOpen: location.pathname.endsWith("/compose"),
+		}),
+		[mode],
+	);
 	const reportLeftSaveFailure = useCallback(
 		(error: unknown, draft: OpenDraft, subject: string) => {
+			// Thrown away on purpose, so there is no text to go back to.
+			if (draft.isClosed) return;
 			const title = "Couldn't save draft";
 			if (isDraftGone(error)) {
 				pushError(leftDraftGone(title, subject));
 				return;
 			}
-			pushError({
+			notify(draft, "save", {
 				title,
-				detail: leftSaveFailedDetail(error, {
-					subject,
-					hasId: draft.id !== undefined,
-					mode,
-				}),
+				detail: leftSaveFailedDetail(error, asLeft(draft, subject)),
 				reportDetail: reportedDetail(error),
 				error,
 			});
 		},
-		[pushError, mode],
+		[pushError, notify, asLeft],
 	);
 
 	const ensureDraftForAttachment =
@@ -1630,7 +1681,12 @@ export const ComposeForm = ({
 					reportLeftSaveFailure(result.error, openDraft, payload.subject);
 				return undefined;
 			}
-			return result.outcome === "saved" || openDraft.isBeingSent;
+			if (result.outcome === "saved" || openDraft.isBeingSent) return true;
+			return (
+				!isDraftGone(result.error) && {
+					saveFailed: closeUnsavedDetail(result.error),
+				}
+			);
 		};
 		return () => {
 			closeRequestRef.current = null;
@@ -1662,11 +1718,14 @@ export const ComposeForm = ({
 
 	useEffect(() => {
 		if (!dropEditsRef) return;
-		dropEditsRef.current = () => dropUnsavedEdits(openDraft);
+		dropEditsRef.current = () => {
+			dropNotices(openDraft, "save", "send");
+			dropUnsavedEdits(openDraft);
+		};
 		return () => {
 			dropEditsRef.current = null;
 		};
-	}, [dropEditsRef, openDraft]);
+	}, [dropEditsRef, dropNotices, openDraft]);
 
 	// What was typed here since stays on screen, because nothing else has it.
 	useEffect(() => {
@@ -1685,6 +1744,17 @@ export const ComposeForm = ({
 		onClose,
 	]);
 
+	/** What a person typed, to see whether they went on after Send. */
+	const typedText = (
+		{ to, cc, bcc }: Recipients = {
+			to: toAddresses,
+			cc: ccAddresses,
+			bcc: bccAddresses,
+		},
+	) => JSON.stringify([to, cc, bcc, subject, body.text]);
+	const typedTextRef = useRef(typedText);
+	typedTextRef.current = typedText;
+
 	const handleSend = useCallback(
 		async (accountId: string, recipients: Recipients) => {
 			// The editor's own Cmd+Enter comes here without the action bar, which
@@ -1697,36 +1767,47 @@ export const ComposeForm = ({
 					? draftPayload(accountId, recipients, false)
 					: undefined;
 
+			const sentText = typedTextRef.current(recipients);
 			const sentBefore = openDraft.sent;
 			openDraft.sent = JSON.stringify(payload);
 			updateOpenDraft(openDraft, { isBeingSent: true });
 			dismissRefusal();
+			dropNotices(openDraft, "save", "send");
 			try {
 				// Over another draft it says which mail it is about, and the public
 				// report does not.
-				const reportSendFailure = (error: unknown, mayBeSent: boolean) => {
-					const left: LeftMessage = {
-						subject: payload.subject,
-						hasId: openDraft.id !== undefined,
-						mode,
-					};
-					pushError({
+				const reportSendFailure = (error: unknown, mayBeSent: boolean) =>
+					notify(openDraft, "send", {
 						title: "Couldn't send message",
 						detail: openDraft.shownIn
 							? sendFailedDetail(error)
-							: leftSendFailedDetail(error, left, mayBeSent),
+							: leftSendFailedDetail(
+									error,
+									asLeft(openDraft, payload.subject),
+									mayBeSent,
+								),
 						reportDetail: reportedDetail(error),
 						error,
 					});
-				};
 				const reportGone = () => {
 					if (!openDraft.shownIn)
 						pushError(leftDraftGone("Couldn't send message", payload.subject));
 				};
 				const finish = (messageId: string) => {
+					const next = openDraft.shownIn
+						? undefined
+						: keepAsNewMessage(openDraft, place, payload);
+					if (next)
+						notify(next, "save", {
+							severity: "warning",
+							title: "Your last changes weren't sent",
+							detail: sentWithoutDetail(asLeft(next, payload.subject)),
+						});
 					closeDraft(openDraft);
 					startSendPolling(messageId);
-					if (isOpen(openDraft)) onClose();
+					if (!isOpen(openDraft)) return;
+					if (typedTextRef.current() === sentText) onClose();
+					else markDraftGone(openDraft);
 				};
 				// The files need a draft to go to, and the quote goes in after them.
 				const made =
@@ -1739,7 +1820,7 @@ export const ComposeForm = ({
 						: undefined;
 				if (missing) {
 					openDraft.sent = sentBefore;
-					refusalBannerRef.current = pushError({
+					notify(openDraft, "send", {
 						title: "Couldn't send message",
 						detail: openDraft.shownIn
 							? `${missing.reason} ${missing.asksAgain ? "Press Send again." : "Nothing was sent."}`
@@ -1806,7 +1887,7 @@ export const ComposeForm = ({
 				}
 				if (found && found.status !== "draft" && found.lastError) {
 					// Remit's own sentence says that it wasn't sent, and what to do.
-					pushError({
+					notify(openDraft, "send", {
 						title: "Couldn't send message",
 						detail: openDraft.shownIn
 							? found.lastError
@@ -1817,7 +1898,7 @@ export const ComposeForm = ({
 				} else {
 					const reason = mailSyncOffReason(error);
 					if (reason) setMailOffRefusal({ accountId, reason });
-					reportSendFailure(error, mayHaveHappened(error));
+					reportSendFailure(error, openDraft.mayBeSent);
 				}
 			} finally {
 				updateOpenDraft(openDraft, { isBeingSent: false });
@@ -1825,9 +1906,12 @@ export const ComposeForm = ({
 		},
 		[
 			draftPayload,
+			place,
 			filesToBring,
 			addAllFiles,
-			mode,
+			asLeft,
+			notify,
+			dropNotices,
 			markDraftGone,
 			saveImmediately,
 			findUnansweredSend,
@@ -1844,6 +1928,7 @@ export const ComposeForm = ({
 	);
 
 	const handleDiscard = useCallback(() => {
+		dropNotices(openDraft, "save", "send");
 		closeDraft(openDraft);
 		if (!draftIsGone) {
 			// A new message can be getting its id right now.
@@ -1866,6 +1951,7 @@ export const ComposeForm = ({
 		onClose();
 	}, [
 		closeDraft,
+		dropNotices,
 		openDraft,
 		subject,
 		draftIsGone,
@@ -1974,7 +2060,11 @@ export const ComposeForm = ({
 							className="mx-2 my-2 w-auto *:[svg]:text-warning"
 						>
 							<TriangleAlert aria-hidden="true" />
-							<AlertDescription>{DRAFT_GONE_MESSAGE}</AlertDescription>
+							<AlertDescription>
+								{openDraft.isClosed
+									? SENT_WITHOUT_LAST_CHANGES_MESSAGE
+									: DRAFT_GONE_MESSAGE}
+							</AlertDescription>
 						</Alert>
 					) : null}
 					{selectedAccount && selectedAccountMissingSmtp ? (
@@ -2082,7 +2172,7 @@ export const ComposeForm = ({
 					onSend={attemptSend}
 					onBlocked={reportBlocked}
 					onDiscard={handleDiscard}
-					save={saveState}
+					save={openDraft.isClosed ? undefined : saveState}
 					onAttach={(files) => {
 						void attach(files);
 					}}

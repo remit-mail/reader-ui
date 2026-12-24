@@ -131,10 +131,24 @@ const newMessageKey = (draft: OpenDraft, place: NewMessagePlace): string =>
 		? draft.keptUnder
 		: `${UNSAVED}${place.name}#${Date.now()}-${newMessages++}`;
 
+/** The notices on screen about each message, under the key its text is kept by. */
+const notices = new Map<string, { save?: string; send?: string }>();
+export const noticesAbout = (
+	draft: OpenDraft,
+): { save?: string; send?: string } => {
+	const key = draft.id ? `${UNSAVED}${draft.id}` : (draft.keptUnder ?? "");
+	const about = notices.get(key) ?? {};
+	notices.set(key, about);
+	return about;
+};
+
 const moveKept = (draft: OpenDraft, key: string): void => {
 	const from = draft.keptUnder;
 	draft.keptUnder = key;
 	if (!from || from === key) return;
+	const about = notices.get(from);
+	if (about) notices.set(key, about);
+	notices.delete(from);
 	const value = readKept(from);
 	if (!value) return;
 	removeKept(from);
@@ -239,7 +253,35 @@ export const markMayBeSent = (draft: OpenDraft, mayBeSent: boolean): void => {
 	const raw = key && readKept(key);
 	if (!key || !raw) return;
 	const kept: Kept = JSON.parse(raw);
+	const isKnown = isKnownHere(key);
 	writeKept(key, JSON.stringify({ ...kept, mayBeSent } satisfies Kept));
+	// Older text that nobody could check yet stays off the screen.
+	if (!isKnown) checkedHere.delete(key);
+};
+
+/**
+ * Text typed after Send is not in the mail that went out, so from here on it is
+ * a new message. Nothing when nobody typed after it.
+ */
+export const keepAsNewMessage = (
+	draft: OpenDraft,
+	place: NewMessagePlace,
+	sent: DraftData,
+): OpenDraft | undefined => {
+	const key = draft.keptUnder;
+	const raw = key && readKept(key);
+	if (!key || !raw || !isKnownHere(key)) return undefined;
+	const { partitionKey, edits }: Kept = JSON.parse(raw);
+	if (JSON.stringify({ ...sent, ...edits }) === JSON.stringify(sent))
+		return undefined;
+	const next = newOpenDraft(undefined);
+	next.isLeft = true;
+	next.keptUnder = newMessageKey(next, place);
+	writeKept(
+		next.keptUnder,
+		JSON.stringify({ partitionKey, seed: place.seed, edits } satisfies Kept),
+	);
+	return next;
 };
 
 /** The reader threw this draft away, so its kept edits must not come back. */

@@ -12,7 +12,12 @@ import {
 const lost = new NetworkError(new TypeError("Failed to fetch"));
 const broken = wrapHttpFailure(undefined, 503);
 const refused = wrapHttpFailure({ message: "Choose another account." }, 409);
-const left = { subject: "Lunch", hasId: true, mode: "new" } as const;
+const left = {
+	subject: "Lunch",
+	hasId: true,
+	mode: "new",
+	newIsOpen: false,
+} as const;
 
 describe("what the composer says about a failure", () => {
 	it("gives the next step instead of a status", () => {
@@ -35,6 +40,10 @@ describe("what the composer says about a failure", () => {
 		assert.equal(
 			leftSendFailedDetail(lost, { ...left, hasId: false }, false),
 			`"Lunch" wasn't sent. Remit didn't answer. Look in Drafts first. If it isn't there, start a new message: your text is still there.`,
+		);
+		assert.match(
+			leftSaveFailedDetail(lost, { ...left, hasId: false, newIsOpen: true }),
+			/close this message and start a new one: your text is still there\.$/,
 		);
 	});
 });

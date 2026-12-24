@@ -29,7 +29,7 @@ import {
 	mockFetch,
 } from "../../test-support/http";
 import { ErrorBannerProvider } from "../ui/ErrorBannerProvider";
-import { ComposeForm } from "./ComposeForm";
+import { type CloseAnswer, ComposeForm } from "./ComposeForm";
 import { ComposeProvider } from "./ComposeProvider";
 import "../../lib/client";
 import { installSession } from "../../lib/session";
@@ -71,9 +71,9 @@ let session: Promise<{ partitionKey: string }> | undefined;
 /** What happens to a call before or instead of its answer. */
 let onCall: (call: HttpCall) => unknown;
 let show: (what: { isOpen: boolean; id?: string }) => void;
-const closeRequestRef: {
-	current: (() => Promise<boolean | undefined>) | null;
-} = { current: null };
+const closeRequestRef: { current: (() => Promise<CloseAnswer>) | null } = {
+	current: null,
+};
 
 Object.assign(globalThis, { indexedDB });
 const originalChannel = globalThis.BroadcastChannel;
@@ -255,6 +255,39 @@ describe("closing a message", () => {
 		await harness.waitFor(() => delivered.length === 1, "the delivery");
 	});
 
+	for (const start of ["saved", "new"])
+		it(`says nothing about a ${start} message that was thrown away during a save that fails`, async () => {
+			await mount(start === "saved" ? saved : undefined);
+			const lose = hold(isWrite, lost);
+			if (start === "saved") harness.type(subject(), "Invoice 2");
+			else writeNew("Lunch");
+			await harness.waitFor(() => http.calls.some(isWrite), "the save", 4000);
+			harness.click(harness.byLabel("Discard"));
+			lose();
+			await harness.wait(100);
+
+			assert.doesNotMatch(harness.text(), /Couldn't save draft/);
+		});
+
+	it("says how to get to the text when a new message is open already", async () => {
+		await mount();
+		onCall = (call) => (isWrite(call) ? lost() : undefined);
+		writeNew("Lunch");
+		leave();
+		await compose();
+		await harness.wait(AUTOSAVE_MS);
+		assert.match(harness.text(), /close this message and start a new one/);
+
+		onCall = () => undefined;
+		leave();
+		await compose();
+		assert.equal(subject().value, "Lunch");
+		assert.match(harness.text(), /"Lunch" may not have been saved/);
+		await harness.wait(AUTOSAVE_MS);
+		assert.deepEqual(drafts(), ["Lunch"]);
+		assert.doesNotMatch(harness.text(), /Couldn't save draft/);
+	});
+
 	it("says which message a failed save was about, after the composer closed", async () => {
 		await mount(saved);
 		onCall = (call) => (isWrite(call) ? lost() : undefined);
@@ -366,7 +399,10 @@ describe("offline", () => {
 		onCall = (call) => (isWrite(call) ? lost() : undefined);
 		harness.type(subject(), "Invoice 2");
 
-		assert.equal(await closeRequestRef.current?.(), false);
+		assert.deepEqual(await closeRequestRef.current?.(), {
+			saveFailed:
+				"Remit didn't answer. Keep editing, then close again to save it. Discard throws away what isn't saved.",
+		});
 	});
 });
 
@@ -384,6 +420,66 @@ describe("a Send whose answer is lost", () => {
 		assert.deepEqual(delivered, ["Invoice"]);
 		assert.doesNotMatch(harness.text(), /Couldn't/);
 	});
+
+	it("takes its notice away when the next press sends it", async () => {
+		await mount(saved);
+		onCall = (call) => (isSend(call) ? lost() : undefined);
+		press("Send");
+		await harness.waitFor(() => /Press Send again/.test(harness.text()), "it");
+		harness.type(subject(), "Invoice 2");
+		await harness.wait(AUTOSAVE_MS);
+		assert.match(harness.text(), /Press Send again/);
+		onCall = () => undefined;
+		press("Send");
+		await harness.waitFor(() => closed === 1, "the composer to close");
+		assert.doesNotMatch(harness.text(), /Couldn't send message/);
+	});
+
+	it("keeps what was typed after Send when the mail goes out", async () => {
+		await mount(saved);
+		const answer = hold(isSend);
+		press("Send");
+		await harness.waitFor(() => http.calls.some(isSend), "the send");
+		harness.type(subject(), "Invoice, corrected");
+		answer();
+		await harness.waitFor(
+			() => /sent without your last changes/.test(harness.text()),
+			"what happened to it",
+		);
+		assert.doesNotMatch(harness.text(), /Draft saved/);
+		assert.equal(subject().value, "Invoice, corrected");
+		assert.equal(await closeRequestRef.current?.(), false);
+		assert.equal(stored.get(saved)?.subject, "Invoice");
+	});
+
+	for (const again of [false, true])
+		it(`makes a new message of what was typed after Send before it was closed${again ? ", and opened again" : ""}`, async () => {
+			await mount(saved);
+			const answer = hold(isSend);
+			press("Send");
+			await harness.waitFor(() => http.calls.some(isSend), "the send");
+			if (again) {
+				leave();
+				show({ isOpen: true, id: saved });
+				await harness.wait(100);
+			}
+			harness.type(subject(), "Invoice, corrected");
+			assert.equal(await closeRequestRef.current?.(), true);
+			leave();
+			answer();
+			await harness.waitFor(
+				() => /"Invoice" went out without them/.test(harness.text()),
+				"what happened to it",
+			);
+
+			await compose();
+			assert.equal(subject().value, "Invoice, corrected");
+			await harness.wait(AUTOSAVE_MS);
+			assert.deepEqual(drafts(), ["Invoice, corrected"]);
+			assert.doesNotMatch(harness.text(), /went out without them/);
+			assert.deepEqual(delivered, ["Invoice"]);
+			assert.equal(stored.get(saved)?.subject, "Invoice");
+		});
 
 	it("reads the mail before the next Send, so it goes out once", async () => {
 		await mount(saved);
@@ -641,6 +737,46 @@ describe("a Send whose answer is lost", () => {
 		press("Send");
 		await harness.waitFor(() => closed === 1, "the composer to close");
 		assert.deepEqual(delivered, ["Invoice"]);
+	});
+
+	it("doesn't say that it wasn't sent when an earlier Send got through", async () => {
+		await mount(saved);
+		onCall = (call) => (isSend(call) ? lost() : undefined);
+		press("Send");
+		await harness.waitFor(() => /Press Send again/.test(harness.text()), "it");
+		const refuse = hold(isSend, () => {
+			onCall = (call) => (isRead(call) ? lost() : undefined);
+			return httpError(409, "This message is already queued.");
+		});
+		press("Send");
+		await harness.waitFor(
+			() => http.calls.filter(isSend).length === 2,
+			"the second Send",
+		);
+		leave();
+		refuse();
+		await harness.waitFor(() => /already queued/.test(harness.text()), "it");
+		assert.match(harness.text(), /"Invoice" may not have been sent\./);
+	});
+
+	it("doesn't bring back older text that nobody could check when a Send is refused", async () => {
+		sessionStorage.setItem(
+			`remit:unsaved-draft:${saved}`,
+			JSON.stringify({
+				partitionKey: "tenant",
+				edits: { ...message(saved, "Older") },
+			}),
+		);
+		await mount(saved);
+		harness.type(subject(), "Newer");
+		onCall = (call) => (isSend(call) ? httpError(400, "Refused.") : undefined);
+		press("Send");
+		await harness.waitFor(() => /Refused\./.test(harness.text()), "it");
+		leave();
+		show({ isOpen: true, id: saved });
+		await harness.wait(AUTOSAVE_MS);
+		assert.equal(subject().value, "Newer");
+		assert.equal(stored.get(saved)?.subject, "Newer");
 	});
 
 	it("gives remit's reason when remit could not send it", async () => {

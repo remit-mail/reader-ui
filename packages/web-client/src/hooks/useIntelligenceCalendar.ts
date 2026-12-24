@@ -62,7 +62,8 @@ import { useCalendarRefresh } from "./calendar/useCalendarRefresh";
 interface Working {
 	messageId: string;
 	tab: IntelligenceTabId | undefined;
-	offering: boolean;
+	/** The invitation other times were opened for, and whose half-hours are ticked. */
+	offering: string;
 	picked: string[];
 	answering: string;
 	/** The card the last refusal was about, and what it said. */
@@ -72,7 +73,7 @@ interface Working {
 const fresh = (messageId: string): Working => ({
 	messageId,
 	tab: undefined,
-	offering: false,
+	offering: "",
 	picked: [],
 	answering: "",
 	failure: { suggestionId: "", text: "" },
@@ -184,7 +185,19 @@ export function useIntelligenceCalendar(
 	const otherFailure =
 		working.failure.suggestionId === invitationId ? "" : working.failure.text;
 
+	const unchecked =
+		gate === "loading" || freeBusy.isLoading
+			? ("reading" as const)
+			: freeBusy.error
+				? ("failed" as const)
+				: undefined;
+
 	const standing = invitation ? inviteStanding(invitation) : undefined;
+	// Only while the card has "Offer other times": an answer that keeps the
+	// invitation, or waves it away, closes them.
+	const offering =
+		working.offering === invitationId &&
+		(standing?.state === "pending" || standing?.rsvp === "declined");
 	const invite =
 		invitation && standing
 			? {
@@ -198,14 +211,11 @@ export function useIntelligenceCalendar(
 							?.name ?? "Calendar",
 					color: colorByCalendarId[defaultCalendarId] ?? "cal-1",
 					clashes:
-						gate === "loading" || freeBusy.isLoading
-							? ("reading" as const)
-							: freeBusy.error
-								? ("failed" as const)
-								: clashesOver(
-										{ start: invitation.dtStart, end: invitation.dtEnd },
-										freeBusy.spans,
-									),
+						unchecked ??
+						clashesOver(
+							{ start: invitation.dtStart, end: invitation.dtEnd },
+							freeBusy.spans,
+						),
 					rsvp: standing.rsvp,
 					busy: working.answering === invitation.suggestionId,
 					failure: inviteFailure,
@@ -319,7 +329,11 @@ export function useIntelligenceCalendar(
 							messageId: invitation.supersededByMessageId,
 						})
 				: undefined,
-		onOfferOtherTimes: () => update({ offering: true }),
+		onOfferOtherTimes: () =>
+			update({
+				offering: invitationId,
+				picked: working.offering === invitationId ? working.picked : [],
+			}),
 		onCheckCalendarsAgain: freeBusy.refetch,
 		onToggleSlot: (slot) =>
 			update({
@@ -376,7 +390,7 @@ export function useIntelligenceCalendar(
 			data: {
 				invite,
 				prose:
-					working.offering && date !== ""
+					offering && unchecked === undefined
 						? {
 								dayLabel: formatDayLabel(date),
 								proposals: [],
