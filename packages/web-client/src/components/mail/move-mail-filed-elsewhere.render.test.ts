@@ -50,14 +50,22 @@ const account = makeAccount({
 		{ role: "Inbox", mailboxId: INBOX, source: "Appointed" },
 		{ role: "Archive", mailboxId: "archive", source: "Appointed" },
 		{ role: "Junk", mailboxId: "junk", source: "Appointed" },
+		{ role: "Trash", mailboxId: "trash", source: "Appointed" },
 	],
 });
-const folders = [INBOX, "sent", "archive", "junk", "invoices", "projects"].map(
-	(mailboxId) =>
-		makeMailbox({
-			mailboxId,
-			fullPath: mailboxId === INBOX ? "INBOX" : mailboxId,
-		}),
+const folders = [
+	INBOX,
+	"sent",
+	"archive",
+	"junk",
+	"trash",
+	"invoices",
+	"projects",
+].map((mailboxId) =>
+	makeMailbox({
+		mailboxId,
+		fullPath: mailboxId === INBOX ? "INBOX" : mailboxId,
+	}),
 );
 
 let harness: DomHarness | undefined;
@@ -109,6 +117,11 @@ const openMail = async (options: DomOptions, others: string[] = []) => {
 		if (path === "/messages/report-spam") {
 			folderOf.set(MESSAGE_ID, "junk");
 			return { successCount: 1, failureCount: 0 };
+		}
+		if (path === "/messages/delete") {
+			const { messageIds } = body as { messageIds: string[] };
+			for (const id of messageIds) folderOf.set(id, "trash");
+			return { successCount: messageIds.length, failureCount: 0 };
 		}
 		if (path === "/messages/move") {
 			if (onMove) return onMove();
@@ -297,6 +310,23 @@ describe("mail the screen says was moved", () => {
 			assert.equal(folderOf.get(REPLY_ID), "projects");
 			assert.doesNotMatch(mounted.text(), /Couldn't/);
 		});
+
+	it("moves on the first try once Remit gave its delete up", async () => {
+		const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+		mounted.click(mounted.byLabel("More actions"));
+		await settle(mounted);
+		mounted.click(mounted.byText('[role="menuitem"]', "Delete"));
+		await settle(mounted);
+		assert.equal(folderOf.get(REPLY_ID), "trash");
+		folderOf.set(REPLY_ID, "sent");
+		facts[REPLY_ID] = { syncStatus: "abandoned", abandonedMutation: "delete" };
+		await readConversationAgain(mounted);
+
+		await moveTo(mounted, "Move this message", "projects");
+
+		assert.equal(folderOf.get(REPLY_ID), "projects");
+		assert.doesNotMatch(mounted.text(), /Couldn't/);
+	});
 });
 
 describe("mail that is where it was opened", () => {
