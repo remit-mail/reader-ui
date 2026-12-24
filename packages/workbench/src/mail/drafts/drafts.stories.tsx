@@ -82,6 +82,61 @@ export const DeleteDoublePress: Story = {
 };
 
 const phone = { viewport: { value: "mobile", isRotated: false } };
+
+const goneDraft = (id: string) => ({
+	args: { url: `/mail/${draftsMailboxId}/compose/out-${id}` },
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				{
+					...world,
+					outbox: [
+						...world.outbox,
+						{
+							...outboxMessage({
+								id,
+								accountId: PERSONAL,
+								to: "",
+								subject: "Garden day",
+								body: "Who brings the spades?",
+								status: "draft",
+								ago: 0,
+							}),
+							toAddresses: [],
+						},
+					],
+				},
+				{ deletedElsewhere: true },
+			),
+		},
+	},
+});
+
+/** Remit takes no draft without a To address, so the text of a draft that is gone waits. */
+export const NotSavedYet: Story = {
+	...goneDraft("garden"),
+	play: async ({ canvasElement }) => {
+		const page = within(document.body);
+		const editor = await page.findByTestId("compose-body-plain");
+		await waitFor(() => expect(editor).not.toHaveValue(""));
+		await userEvent.type(editor, " I have two.");
+		await page.findByTestId("compose-draft-gone");
+		await userEvent.click(page.getByRole("button", { name: "Close" }));
+		const row = await within(canvasElement).findByRole("button", {
+			name: /Garden day/,
+		});
+		await waitFor(() =>
+			expect(row).toHaveTextContent("Not saved yet. Add a To address."),
+		);
+	},
+};
+
+export const PhoneNotSavedYet: Story = {
+	...NotSavedYet,
+	...goneDraft("garden-phone"),
+	name: "Phone, not saved yet",
+	globals: phone,
+};
 const tablet = { viewport: { value: "tablet", isRotated: false } };
 
 export const Phone: Story = {

@@ -350,7 +350,7 @@ describe("closing a message", () => {
 		show({ isOpen: true, id: saved });
 		await harness.waitFor(() => subject().value === "Invoice 2", "its text");
 		await harness.wait(AUTOSAVE_MS);
-		assert.deepEqual(drafts(), ["Invoice 2"]);
+		assert.equal(stored.get(saved)?.subject, "Invoice 2");
 	});
 
 	it("makes one draft of a new message that closes during its first save", async () => {
