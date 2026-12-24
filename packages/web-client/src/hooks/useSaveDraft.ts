@@ -509,8 +509,8 @@ export const useSaveDraft = ({
 	const onSaveFailedRef = useRef(onSaveFailed);
 	onSaveFailedRef.current = onSaveFailed;
 	const cancelScheduledSave = useCallback((draft: OpenDraft) => {
-		draft.scheduled?.cancel();
-		draft.scheduled = undefined;
+		draft.cancelScheduled?.();
+		draft.cancelScheduled = undefined;
 		draft.written = undefined;
 	}, []);
 	const queryClient = useQueryClient();
@@ -859,23 +859,18 @@ export const useSaveDraft = ({
 			const acknowledge = stash(draft, data);
 			const release = registerUpdateBlocker(() => true);
 			// It can outlive the composer, and the draft being the open one.
-			const write = () => {
-				clearTimeout(timer);
-				draft.scheduled = undefined;
+			const timer = setTimeout(() => {
+				draft.cancelScheduled = undefined;
 				const saving = enqueueSave(draft, data, acknowledge);
 				release();
 				saving.catch((error: unknown) => {
 					showSaveState(draft, stateAfter(error));
 					onSaveFailedRef.current(error, draft, data);
 				});
-			};
-			const timer = setTimeout(write, 2000);
-			draft.scheduled = {
-				cancel: () => {
-					clearTimeout(timer);
-					release();
-				},
-				write,
+			}, 2000);
+			draft.cancelScheduled = () => {
+				clearTimeout(timer);
+				release();
 			};
 		},
 		[enqueueSave, cancelScheduledSave, contentOf, stash, showSaveState],
