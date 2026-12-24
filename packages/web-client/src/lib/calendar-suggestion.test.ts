@@ -186,4 +186,23 @@ describe("slotOffersOn", () => {
 		]);
 		assert.deepEqual(offers, []);
 	});
+
+	it("keeps a picked half-hour while it is free, whatever changed around it", () => {
+		const early = [
+			{
+				start: new Date("2026-09-01T07:00:00").toISOString(),
+				end: new Date("2026-09-01T08:15:00").toISOString(),
+			},
+		];
+		const starts = (picked: string[]) =>
+			slotOffersOn("2026-09-01", early, picked).map((slot) => slot.startTime);
+		assert.deepEqual(starts(["08:00", "09:00", "15:00"]), [
+			"08:15",
+			"09:00",
+			"09:45",
+			"10:15",
+			"10:45",
+			"15:00",
+		]);
+	});
 });

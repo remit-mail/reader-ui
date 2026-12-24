@@ -218,6 +218,9 @@ export interface CalendarClash {
 	label: string;
 }
 
+/** What a span runs into, or why nobody can say. */
+export type CalendarClashCheck = CalendarClash[] | "reading" | "failed";
+
 /** A time named in prose, already checked against the day it names. */
 export interface CalendarProposal {
 	id: string;

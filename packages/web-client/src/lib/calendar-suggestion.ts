@@ -222,30 +222,49 @@ export function clashesOver(
 		}));
 }
 
-/** Half-hours still open on a day, cut out of the busy time the server merged. */
+const minuteOfClock = (clock: string): number => {
+	const [hours, minutes] = clock.split(":").map(Number);
+	return hours * 60 + minutes;
+};
+
+/**
+ * Half-hours still open on a day, cut out of the busy time the server merged. One
+ * that was picked stays as long as it is free, whatever changed around it.
+ */
 export function slotOffersOn(
 	date: string,
 	busy: readonly RemitImapCalendarFreeBusySpan[],
+	picked: readonly string[] = [],
 ): CalendarSlotPick[] {
 	const spans = busySpansByDate([date], busy).get(date) ?? [];
-	const offers: CalendarSlotPick[] = [];
-	for (const stretch of freeStretchesFromSpans(date, spans, OFFER_MINUTES)) {
+	const stretches = freeStretchesFromSpans(date, spans, OFFER_MINUTES);
+	const kept = picked
+		.map(minuteOfClock)
+		.filter((minute) =>
+			stretches.some(
+				({ startMinute, endMinute }) =>
+					startMinute <= minute && minute + OFFER_MINUTES <= endMinute,
+			),
+		);
+	const others: number[] = [];
+	for (const { startMinute, endMinute } of stretches)
 		for (
-			let minute = stretch.startMinute;
-			minute + OFFER_MINUTES <= stretch.endMinute &&
-			offers.length < OFFER_LIMIT;
+			let minute = startMinute;
+			minute + OFFER_MINUTES <= endMinute;
 			minute += OFFER_MINUTES
-		) {
-			offers.push({
-				date,
-				endDate: date,
-				startTime: formatMinute(minute),
-				endTime: formatMinute(minute + OFFER_MINUTES),
-				allDay: false,
-			});
-		}
-	}
-	return offers;
+		)
+			if (kept.every((other) => Math.abs(other - minute) >= OFFER_MINUTES))
+				others.push(minute);
+	return [...kept, ...others]
+		.slice(0, OFFER_LIMIT)
+		.sort((a, b) => a - b)
+		.map((minute) => ({
+			date,
+			endDate: date,
+			startTime: formatMinute(minute),
+			endTime: formatMinute(minute + OFFER_MINUTES),
+			allDay: false,
+		}));
 }
 
 /** The picked half-hours as a line a reply can carry. */

@@ -1,7 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { expect, userEvent, within } from "storybook/test";
 import { CalendarInviteCard } from "./calendar-invite-card.js";
-import type { CalendarInvite, RsvpState } from "./calendar-types.js";
+import type {
+	CalendarClash,
+	CalendarClashCheck,
+	CalendarInvite,
+	RsvpState,
+} from "./calendar-types.js";
 import {
 	dentistClash,
 	kickoffInvite,
@@ -70,24 +76,100 @@ export const NothingBooked: Story = {
 	args: { ...base, clashes: [] },
 };
 
+/** The calendars are still being read, so the card can't say yet what it costs. */
+export const ReadingTheCalendars: Story = {
+	args: { ...base, clashes: "reading" },
+};
+
+/** The calendars couldn't be checked, so the card doesn't call the time free. */
+export const CouldNotCheck: Story = {
+	args: { ...base, clashes: "failed" },
+};
+
+const busy = (hours: string): CalendarClash => ({
+	id: hours,
+	label: `Busy ${hours}`,
+});
+
+const morning = [
+	"09:00 – 09:30",
+	"10:00 – 10:30",
+	"11:00 – 11:30",
+	"12:00 – 12:30",
+].map(busy);
+
+/** More than a line holds: the sentence counts them, and the day lists them. */
+export const SeveralClashes: Story = {
+	args: { ...base, clashes: morning },
+};
+
+const costs: Record<string, CalendarClashCheck> = {
+	Reading: "reading",
+	Failed: "failed",
+	Free: [],
+	One: [busy("14:00 – 15:00")],
+	Several: morning,
+	"Long title": [
+		busy("14:00 – 15:00, a yearly review with every team of the company"),
+	],
+};
+
+/**
+ * What it costs can come in while somebody is about to answer. Whatever that is,
+ * at a phone's width and in the panel, every button stays where it was.
+ */
+export const KeepsItsButtonsInPlace: Story = {
+	tags: ["!dev"],
+	render: () => {
+		const [cost, setCost] = useState("Reading");
+		return (
+			<>
+				{Object.keys(costs).map((name) => (
+					<button key={name} type="button" onClick={() => setCost(name)}>
+						{name}
+					</button>
+				))}
+				{["w-72", "w-88"].map((width) => (
+					<div key={width} className={width} data-testid="card">
+						<CalendarInviteCard {...base} clashes={costs[cost]} />
+					</div>
+				))}
+			</>
+		);
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const places = () =>
+			canvas
+				.getAllByTestId("card")
+				.flatMap((card) => within(card).getAllByRole("button"))
+				.map((button) => button.getBoundingClientRect().top);
+		const before = places();
+		for (const name of Object.keys(costs)) {
+			await userEvent.click(canvas.getByRole("button", { name }));
+			await expect(places()).toEqual(before);
+		}
+	},
+};
+
 /** Answered. The card keeps saying the organiser was never told. */
 export const AlreadyOnTheCalendar: Story = {
-	args: { ...base, rsvp: "accepted", clashes: [] },
+	args: { ...base, rsvp: "accepted" },
 };
 
 /** Answered maybe. On the calendar as tentative, and the organiser was not told. */
 export const AnsweredMaybe: Story = {
-	args: { ...base, rsvp: "tentative", clashes: [] },
+	args: { ...base, rsvp: "tentative" },
 };
 
 /** Declined, with the way back to offering other times still open. */
 export const Declined: Story = {
-	args: { ...base, rsvp: "declined", clashes: [] },
+	args: { ...base, rsvp: "declined" },
 };
 
 /** Answered, then the organiser's cancellation was answered into the same event, so this one offers no Change. */
 export const AnsweredThenCancelled: Story = {
-	args: { ...base, rsvp: "accepted", clashes: [], onReopen: undefined },
+	args: { ...base, rsvp: "accepted", onReopen: undefined },
 };
 
 /** Dismissed without an answer. Change brings the answers back. */
@@ -95,7 +177,6 @@ export const Dismissed: Story = {
 	args: {
 		...base,
 		invite: { ...kickoffInvite, state: "dismissed" },
-		clashes: [],
 	},
 };
 
@@ -121,7 +202,8 @@ export const Touch: Story = {
 
 /**
  * The card answering for real, so the review is a click-through. Every answer,
- * dismissing included, offers Change, which asks again.
+ * dismissing included, offers Change, which asks again. An answered card says
+ * nothing about the time, and its buttons stand where the others stood.
  */
 export const Answering: Story = {
 	render: () => {
@@ -145,5 +227,23 @@ export const Answering: Story = {
 				}}
 			/>
 		);
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const top = (name: string) =>
+			canvas.getByRole("button", { name }).getBoundingClientRect().top;
+		const answers = top("Add to calendar");
+		for (const answer of [
+			"Add to calendar",
+			"Maybe",
+			"Decline",
+			"Stop offering invitations from Priya Natarajan",
+		]) {
+			await userEvent.click(canvas.getByRole("button", { name: answer }));
+			await expect(canvas.queryByText(/booked|clashes/)).toBeNull();
+			await expect(top("Change")).toBe(answers);
+			await userEvent.click(canvas.getByRole("button", { name: "Change" }));
+			await expect(top("Add to calendar")).toBe(answers);
+		}
 	},
 };
