@@ -227,6 +227,95 @@ describe("AccountFormPanel — editing an account", () => {
 		assert.equal(body(saved()).password, "new-app-password");
 	});
 
+	it("sends no server when only the display name changed", async () => {
+		const dom = mount({ account: { ...account, smtpHost: "", smtpPort: 0 } });
+		dom.type(field(dom, "account-displayName"), "Personal");
+
+		await submit(dom);
+
+		const sent = body(saved());
+		assert.equal(sent.displayName, "Personal");
+		assert.deepEqual(
+			Object.keys(sent).filter((key) => /^(imap|smtp)/.test(key)),
+			[],
+		);
+	});
+
+	const refuse = (code: string, message: string): void => {
+		http.restore();
+		http = mockFetch((call) =>
+			call.method === "PATCH"
+				? new Response(JSON.stringify({ status: 400, code, message }), {
+						status: 400,
+					})
+				: { accounts: [account], mailboxes: [] },
+		);
+	};
+
+	it("shows the server's sentence, whatever its code, and stays open", async () => {
+		refuse("some_code", "This server can't be used.");
+		let closed = false;
+		const dom = mount({
+			account,
+			onClose: () => {
+				closed = true;
+			},
+		});
+		dom.type(field(dom, "imap-host"), "mail.example.net");
+
+		await submit(dom);
+
+		assert.match(dom.text(), /Nothing was saved\.This server can't be used\./);
+		assert.equal(field(dom, "imap-host").value, "mail.example.net");
+		assert.equal(closed, false);
+	});
+
+	it("opens the password with the server's sentence when it asks for it", async () => {
+		refuse(
+			"account_password_required",
+			"Enter the password. Nothing was saved.",
+		);
+		const dom = mount({ account });
+		dom.type(field(dom, "imap-host"), "mail.example.net");
+
+		await submit(dom);
+
+		const password = field(dom, "account-password");
+		assert.equal(dom.document.activeElement, password);
+		assert.equal(password.getAttribute("aria-invalid"), "true");
+		assert.equal(dom.text().split("Nothing was saved.").length, 2);
+	});
+
+	it("brings the SMTP password back when the account still sends with its own login", async () => {
+		refuse("account_password_required", "Enter the password for sending.");
+		const dom = mount({
+			account: { ...account, smtpUsername: "sender@example.com" },
+		});
+		dom.type(field(dom, "account-password"), "new-app-password");
+		dom.type(field(dom, "smtp-host"), "smtp.example.net");
+		dom.click(field(dom, "smtp-different-credentials"));
+		assert.equal(dom.query("#smtp-password"), null);
+
+		await submit(dom);
+
+		assert.equal(dom.document.activeElement, field(dom, "smtp-password"));
+		assert.match(dom.text(), /Enter the password for sending\./);
+	});
+
+	it("switches an imported account on and syncs it once it has its password", async () => {
+		const dom = mount({
+			account: { ...account, connectionState: "credentials_missing" },
+		});
+		const password = field(dom, "account-password");
+		assert.equal(password.placeholder, "");
+		dom.type(password, "new-app-password");
+
+		await submit(dom);
+
+		assert.equal(body(saved()).isActive, true);
+		assert.equal(http.to("/accounts/acc-1/sync").length, 1);
+	});
+
 	it("reveals the password the user types, not a mask", () => {
 		const dom = mount({ account });
 		dom.type(field(dom, "account-password"), "new-app-password");
