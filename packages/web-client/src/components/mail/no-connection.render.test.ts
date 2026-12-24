@@ -140,6 +140,26 @@ describe("without a connection", () => {
 		assert.doesNotMatch(mounted.text(), CLAIMS_EMPTY);
 	});
 
+	it("holds no mail of the folder before this one for a key to act on", async () => {
+		const mounted = open(`/mail/${FOLDER}`, respond, {
+			viewportWidth: DESKTOP,
+		});
+		await reads(mounted, SUBJECT);
+
+		act(() => onlineManager.setOnline(false));
+		const to: string = `/mail/${EMPTY_FOLDER}`;
+		await act(() => router.navigate({ to }));
+		await reads(mounted, "No connection");
+		for (const key of ["j", "Enter"])
+			mounted.dispatch(
+				window,
+				new window.KeyboardEvent("keydown", { key, bubbles: true }),
+			);
+		await mounted.flush();
+
+		assert.equal(router.state.location.pathname, to);
+	});
+
 	it("claims no answer for a search that starts over on a desktop", async () => {
 		const mounted = open("/mail/inbox", respond, { viewportWidth: DESKTOP });
 		await reads(mounted, SUBJECT);
@@ -182,13 +202,117 @@ describe("without a connection", () => {
 	});
 });
 
+describe("an earlier email in a conversation", () => {
+	const TEXTS: Record<string, string> = {
+		earlier: "The first plan is attached.",
+		newest: "The second plan is better.",
+	};
+	const conversation = (call: HttpCall): unknown => {
+		const id = call.path.match(/\/messages\/([^/]+)/)?.[1];
+		if (call.path.endsWith("/raw")) return { raw: `Subject: ${id} raw` };
+		if (id && TEXTS[id])
+			return {
+				message: { messageId: id },
+				envelope: { from: [], to: [] },
+				bodyParts: [
+					{
+						bodyPartId: `part-${id}`,
+						partPath: "1",
+						mediaType: "TEXT",
+						mediaSubtype: "PLAIN",
+						contentUrl: `/content/${id}`,
+						isMultipart: false,
+						sizeOctets: 10,
+					},
+				],
+				body: { state: "Ready", partPath: "1", content: TEXTS[id] },
+			};
+		if (call.path.endsWith("/threads/thread-1/messages"))
+			return {
+				items: Object.keys(TEXTS).map((messageId, index) =>
+					makeThreadMessage({
+						messageId,
+						threadId: "thread-1",
+						mailboxId: FOLDER,
+						snippet: `Snippet of ${messageId}`,
+						sentDate: 1_767_225_600_000 + index,
+					}),
+				),
+			};
+		return respond(call);
+	};
+	const openConversation = async (
+		answer: (call: HttpCall) => unknown,
+		keepsMail = false,
+	) => {
+		const mounted = open(`/mail/${FOLDER}/thread-1`, answer, {
+			keepsMail,
+			viewportWidth: DESKTOP,
+		});
+		await reads(mounted, "Snippet of earlier");
+		await mounted.waitFor(
+			() => mounted.html().includes(TEXTS.newest),
+			"the newest email's text",
+		);
+		return mounted;
+	};
+	const openEarlier = (mounted: DomHarness) =>
+		mounted.click(mounted.byText("p, span", "Snippet of earlier"));
+
+	for (const keepsMail of [false, true])
+		it(`says so in the place of its text, offline mail ${keepsMail ? "on" : "off"}`, async () => {
+			const mounted = await openConversation(
+				(call) => (onlineManager.isOnline() ? conversation(call) : lost()),
+				keepsMail,
+			);
+
+			act(() => onlineManager.setOnline(false));
+			openEarlier(mounted);
+			await reads(mounted, "No connection");
+			assert.doesNotMatch(mounted.text(), /no body content|Couldn't load/);
+			assert.ok(mounted.html().includes(TEXTS.newest));
+
+			act(() => onlineManager.setOnline(true));
+			await mounted.waitFor(
+				() => mounted.html().includes(TEXTS.earlier),
+				"the earlier email's text",
+			);
+			assert.doesNotMatch(mounted.text(), /No connection/);
+		});
+
+	it("says so in the place of its raw view", async () => {
+		const mounted = await openConversation(conversation);
+
+		act(() => onlineManager.setOnline(false));
+		mounted.click(mounted.byLabel("More actions"));
+		mounted.click(mounted.byText("[role=menuitem]", "Show raw email"));
+		await reads(mounted, "No connection");
+		assert.doesNotMatch(mounted.text(), /No raw source available/);
+
+		act(() => onlineManager.setOnline(true));
+		await reads(mounted, "Subject: newest raw");
+		assert.doesNotMatch(mounted.text(), /No connection/);
+	});
+
+	it("says what to do when the request is lost, as the list does", async () => {
+		const mounted = await openConversation((call) =>
+			call.path.endsWith("/messages/earlier") ? lost() : conversation(call),
+		);
+
+		openEarlier(mounted);
+		await reads(mounted, "Check your internet connection and try again.");
+		assert.doesNotMatch(mounted.text(), /Failed to fetch/);
+	});
+});
+
 describe("a connection that is lost while the browser thinks there is one", () => {
-	for (const [what, path] of [
-		["the list", "/threads"],
-		["the account", "/config"],
+	for (const [what, url, path] of [
+		["the list", "/mail/inbox", "/threads"],
+		["the account", "/mail/inbox", "/config"],
+		["an email", `/mail/${FOLDER}/thread-1`, "/thread-1/messages"],
 	])
 		it(`says what to do when it took ${what}`, async () => {
-			const mounted = open("/mail/inbox", (call) =>
+			const mounted = open(url, (call) =>
 				call.path.endsWith(path) ? lost() : respond(call),
 			);
 

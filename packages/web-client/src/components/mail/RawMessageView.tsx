@@ -1,7 +1,8 @@
 import { messageOperationsGetRawMessageOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { FailureAlert, Skeleton } from "@remit/ui";
-
+import { FailureAlert, MessageListOffline, Skeleton } from "@remit/ui";
 import { useQuery } from "@tanstack/react-query";
+import { useNoConnection } from "../../hooks/useNoConnection";
+import { whyItFailed } from "../../lib/error-classifier";
 
 interface RawMessageViewProps {
 	/** The message whose raw RFC822/MIME source to fetch and display. */
@@ -19,14 +20,26 @@ const LoadingSkeleton = () => (
 
 /**
  * Render the raw RFC822/MIME source (headers + body) of a message in a
- * scrollable monospace block. Distinguishes loading / failed / loaded so an
- * empty raw body is never confused with a fetch failure
+ * scrollable monospace block. Distinguishes loading / no connection / failed /
+ * loaded so an empty raw body is never confused with one that wasn't read
  * (memory: feedback_never_hide_failure).
  */
 export const RawMessageView = ({ messageId }: RawMessageViewProps) => {
-	const { data, isLoading, isError, error, refetch } = useQuery(
-		messageOperationsGetRawMessageOptions({ path: { messageId } }),
-	);
+	const {
+		data,
+		isLoading,
+		isPlaceholderData,
+		isPaused,
+		isError,
+		error,
+		refetch,
+	} = useQuery(messageOperationsGetRawMessageOptions({ path: { messageId } }));
+	const isOffline = useNoConnection({
+		data,
+		isPlaceholderData,
+		isPaused,
+		error,
+	});
 
 	if (isLoading) {
 		return (
@@ -36,12 +49,20 @@ export const RawMessageView = ({ messageId }: RawMessageViewProps) => {
 		);
 	}
 
+	if (isOffline) {
+		return (
+			<div className="message-body">
+				<MessageListOffline />
+			</div>
+		);
+	}
+
 	if (isError) {
 		return (
 			<div className="message-body">
 				<FailureAlert
 					title="Couldn't load the raw email"
-					error={error}
+					error={whyItFailed(error)}
 					onRetry={() => refetch()}
 				/>
 			</div>

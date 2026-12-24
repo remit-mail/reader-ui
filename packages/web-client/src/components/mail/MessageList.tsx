@@ -51,6 +51,7 @@ import {
 } from "../../lib/bulk-action-copy";
 import type { BulkRunOutcome } from "../../lib/bulk-actions";
 import { LIST_DENSITY_KEY, readDensity, writeDensity } from "../../lib/density";
+import { whyItFailed } from "../../lib/error-classifier";
 import {
 	countingLabel,
 	describeSearchScope,
@@ -70,7 +71,6 @@ import {
 	useSelectionWizard,
 	useWizardStepValue,
 } from "../../routing";
-import { whyItFailed } from "../settings/account-form-helpers";
 import { useErrorBanners } from "../ui/error-banner-context";
 import { checkAgainRequestOfThread, useCheckAgain } from "./CheckAgainProvider";
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";

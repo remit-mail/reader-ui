@@ -65,14 +65,16 @@ export function useThreadListing<Page extends ThreadPage, Key extends QueryKey>(
 		error,
 	});
 
+	// The rows of the list before this one are not this one's.
+	const pages = isOffline ? undefined : data?.pages;
 	const threads = useMemo(
-		() => (data?.pages ?? []).flatMap((page) => page.items ?? []),
-		[data],
+		() => (pages ?? []).flatMap((page) => page.items ?? []),
+		[pages],
 	);
 
 	return {
 		threads,
-		pageCount: data?.pages.length ?? 0,
+		pageCount: pages?.length ?? 0,
 		isLoading,
 		isPlaceholderData,
 		isOffline,

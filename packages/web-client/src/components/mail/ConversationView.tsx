@@ -25,6 +25,7 @@ import { useMarkAsRead } from "../../hooks/useMarkAsRead";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { useNoConnection } from "../../hooks/useNoConnection";
 import { useToggleStar } from "../../hooks/useToggleStar";
+import { whyItFailed } from "../../lib/error-classifier";
 import {
 	type ReplyMode,
 	useOpenReply,
@@ -473,7 +474,7 @@ export const ConversationView = ({
 							? "Couldn't load this conversation, so there is nothing to answer"
 							: "Couldn't load this conversation"
 					}
-					error={error}
+					error={whyItFailed(error)}
 					onRetry={() => refetch()}
 				/>
 			</div>

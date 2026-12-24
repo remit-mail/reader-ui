@@ -81,6 +81,7 @@ import { useTriageContext, useTriageLayer } from "../../hooks/useTriageLayer";
 import { useUpdateAddressFlags } from "../../hooks/useUpdateAddressFlags";
 import type { ConversationTarget } from "../../lib/conversation-target";
 import { dedupeThreadMessages } from "../../lib/dedupe-thread-messages";
+import { whyItFailed } from "../../lib/error-classifier";
 import {
 	filterReach,
 	hasInboxFilter,
@@ -116,7 +117,6 @@ import {
 	useOpenThread,
 } from "../../routing";
 import { useReplyWithText } from "../compose/reply-with-times";
-import { whyItFailed } from "../settings/account-form-helpers";
 import { ConversationView } from "./ConversationView";
 import { DraftsView } from "./DraftsView";
 import { EmptyTrash } from "./EmptyTrashBar";

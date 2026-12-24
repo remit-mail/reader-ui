@@ -15,11 +15,14 @@ import {
 	EmptyTitle,
 	ExpandedMessage,
 	FailureAlert,
+	MessageListOffline,
 	Skeleton,
 } from "@remit/ui";
 import { BadgeCheck, EllipsisVertical, Paperclip, Star } from "@remit/ui/icons";
 import { useQuery } from "@tanstack/react-query";
+import { useNoConnection } from "../../hooks/useNoConnection";
 import { toDisplayCategory } from "../../lib/display-category";
+import { whyItFailed } from "../../lib/error-classifier";
 import { formatDatePreset } from "../../lib/format";
 import {
 	isMessageGoneFromServerError,
@@ -173,6 +176,7 @@ const ExpandedCard = ({
 	threadMessage,
 	messageData,
 	isLoading,
+	isOffline,
 	isError,
 	error,
 	onRetry,
@@ -189,6 +193,7 @@ const ExpandedCard = ({
 	threadMessage: RemitImapThreadMessageResponse;
 	messageData?: RemitImapDescribeMessageResponse;
 	isLoading: boolean;
+	isOffline: boolean;
 	isError: boolean;
 	error: unknown;
 	onRetry: () => void;
@@ -319,6 +324,10 @@ const ExpandedCard = ({
 							<Skeleton className="h-4 w-3/4" />
 							<Skeleton className="h-4 w-1/2" />
 						</div>
+					) : isOffline ? (
+						<div className="mt-3">
+							<MessageListOffline />
+						</div>
 					) : isError && isMessageGoneFromServerError(error) ? (
 						<Empty className="mt-3">
 							<EmptyHeader>
@@ -340,7 +349,7 @@ const ExpandedCard = ({
 						<div className="mt-3">
 							<FailureAlert
 								title="Couldn't load this message"
-								error={error}
+								error={whyItFailed(error)}
 								onRetry={onRetry}
 							/>
 						</div>
@@ -388,6 +397,8 @@ export const MessageCard = ({
 	const {
 		data: messageData,
 		isLoading,
+		isPlaceholderData,
+		isPaused,
 		isError,
 		error,
 		refetch,
@@ -396,6 +407,12 @@ export const MessageCard = ({
 			path: { messageId: threadMessage.messageId },
 		}),
 		enabled: isExpanded,
+	});
+	const isOffline = useNoConnection({
+		data: messageData,
+		isPlaceholderData,
+		isPaused,
+		error,
 	});
 
 	if (!isExpanded) {
@@ -415,6 +432,7 @@ export const MessageCard = ({
 			threadMessage={threadMessage}
 			messageData={messageData}
 			isLoading={isLoading}
+			isOffline={isOffline}
 			isError={isError}
 			error={error}
 			onRetry={() => refetch()}

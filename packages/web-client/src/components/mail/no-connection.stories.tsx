@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { onlineManager } from "@tanstack/react-query";
-import { expect, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
+import { composeWorld, threadUrl } from "../../mocks/story-frame/compose-world";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import {
 	mailboxIdFor,
@@ -45,6 +46,25 @@ export const Folder: Story = {
 export const Starred: Story = { args: { url: "/mail/flagged" } };
 
 export const Search: Story = { args: { url: "/mail/inbox?q=planning" } };
+
+/** The rest of the conversation stays as it is. */
+export const EarlierEmail: Story = {
+	args: { url: threadUrl("venue", "venue-3") },
+	parameters: { msw: { handlers: mailHandlers(composeWorld()) } },
+	beforeEach: () => onlineManager.setOnline(true),
+	play: async () => {
+		const earlier = await page().findByText(/^The boathouse/, {}, routeLoad);
+		await waitFor(
+			() =>
+				expect(document.querySelector(".message-body iframe")).toBeVisible(),
+			routeLoad,
+		);
+		onlineManager.setOnline(false);
+		await userEvent.click(earlier);
+		await meta.play();
+		await expect(document.querySelector(".message-body iframe")).toBeVisible();
+	},
+};
 
 export const Desktop: Story = {
 	...Inbox,

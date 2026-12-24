@@ -52,6 +52,7 @@ import {
 	buildGitHubIssueUrl,
 } from "../../lib/bug-report";
 import type { ThreadCollection } from "../../lib/collection-criteria";
+import { whyItFailed } from "../../lib/error-classifier";
 import { useListHeaderChrome } from "../../lib/list-header-chrome";
 import { useMailContext } from "../../lib/mail-context";
 import { useMailFreshness } from "../../lib/mail-freshness";
@@ -62,7 +63,6 @@ import {
 	useScopeSearchToMailbox,
 	useSelectionWizard,
 } from "../../routing";
-import { whyItFailed } from "../settings/account-form-helpers";
 import { MailViewChrome } from "./MailViewChrome";
 import type { MessageListCommands } from "./MessageList";
 import { MessageRow } from "./MessageRow";
