@@ -106,10 +106,10 @@ export const ConversationView = ({
 	const {
 		data: messagesResponse,
 		isLoading,
-		isFetching,
 		isError,
 		error,
 		refetch,
+		isFetching,
 	} = useQuery({
 		// The API reads a conversation oldest first (#81) and no `order` is asked
 		// for: which turn came first is the thread's own fact, and which end of it

@@ -112,8 +112,8 @@ export interface BulkActionTarget {
 	/**
 	 * Set once the user has confirmed a permanent delete, by a swipe, for every message
 	 * of a selected search, and for a move: true erases a row that was in Trash, false
-	 * moves any other row. Either way the server leaves the row alone if it is not in `mailboxId`
-	 * any more.
+	 * moves any other row. Either way the server leaves the row alone if it is not in
+	 * `mailboxId` any more.
 	 */
 	permanent?: boolean;
 	/** An earlier delete or move of this row failed, but may have moved it after all. */
