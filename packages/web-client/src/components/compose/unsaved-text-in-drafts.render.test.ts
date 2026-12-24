@@ -156,8 +156,12 @@ const keep = (key: string, value: object) =>
 		`remit:${key}`,
 		JSON.stringify({ partitionKey: "tenant", ...value }),
 	);
-const keepUnsaved = (known = [textIdOf(text("Lunch"))]) =>
-	keep(`unsaved-draft:${id}`, { known, edits: text("Lunch, unsaved") });
+const keepUnsaved = (known = [textIdOf(text("Lunch"))], mayBeSent = false) =>
+	keep(`unsaved-draft:${id}`, {
+		known,
+		mayBeSent,
+		edits: text("Lunch, unsaved"),
+	});
 const keepApart = () =>
 	keep(`other-draft-texts:${id}`, {
 		others: [
@@ -193,6 +197,30 @@ test("leaves the texts of a draft that is still there with that draft", async ()
 	assert.deepEqual(subjects(), ["Lunch"]);
 	assert.equal(isKept().length, 2);
 	assert.doesNotMatch(shown(), /Not saved yet/);
+});
+
+test("saves the text of a draft that another device is sending", async () => {
+	keepUnsaved();
+	stored = new Map([[id, { ...mail(id, "Lunch"), status: "sending" }]]);
+	await open("/mail/inbox");
+	await dom.waitFor(() => stored.size === 2, "the new draft", 5000);
+
+	assert.deepEqual(subjects(), ["Lunch", "Lunch, unsaved"]);
+	assert.deepEqual(isKept(), []);
+});
+
+test("saves no text by itself that a Send from here may have taken", async () => {
+	keepUnsaved(undefined, true);
+	stored = new Map([[id, { ...mail(id, "Lunch"), status: "sending" }]]);
+	await open(DRAFTS);
+	await shows(/No drafts/);
+	await dom.wait(200);
+	assert.deepEqual(isKept(), [`remit:unsaved-draft:${id}`]);
+
+	stored.clear();
+	await act(() => dom.queryClient.invalidateQueries());
+	await shows(/Lunch, unsaved.*May have been sent\. Look in Sent first\./);
+	assert.deepEqual(subjects(), []);
 });
 
 test("makes no second draft of a text that is in Drafts already", async () => {
