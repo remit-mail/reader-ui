@@ -591,11 +591,27 @@ describe("a forward that leaves something of its original behind", () => {
 			assert.ok(leftBehind().startsWith(says), leftBehind());
 
 			await open(FROM_DRAFTS);
-			assert.match(leftBehind(), /can't tell from this draft/);
+			assert.match(leftBehind(), /only go along if you attach them/);
 			await pressSend();
 			assert.equal(copiesSent(), 1, "the notice stopped Send");
 		});
 	}
+
+	it("no longer lists a file that somebody attached by hand", async () => {
+		const sourceMessage = mailWith(html, plan, boat);
+		serve(sourceMessage, TEXT + PICTURE);
+		stored.attachments = [
+			{
+				outboxAttachmentId: "att-1",
+				filename: "plan.pdf",
+				contentType: "application/pdf",
+				sizeBytes: 4,
+				state: "Stored",
+			},
+		];
+		await open({ mode: "forward", sourceMessage, outboxMessageId: DRAFT_ID });
+		assert.match(leftBehind(), /^Not included in this forwarda picture in/);
+	});
 
 	it("refuses a mail that is only a picture, also from Drafts", async () => {
 		const sourceMessage = mailWith(html, boat);

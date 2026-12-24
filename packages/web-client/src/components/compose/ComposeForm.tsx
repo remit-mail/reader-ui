@@ -1209,6 +1209,16 @@ export const ComposeForm = ({
 		openDraft,
 	});
 
+	/** A file that somebody attached again by hand does go along. */
+	const attachedNames = attachmentItems
+		.filter((item) => item.state.status === "attached")
+		.map((item) => item.filename);
+	const stillLeftOut = leftOut.filter((name) => {
+		const at = attachedNames.indexOf(name);
+		if (at !== -1) attachedNames.splice(at, 1);
+		return at === -1;
+	});
+
 	const queryClient = useQueryClient();
 	const inlineImages = useInlineImages({
 		attach,
@@ -1730,9 +1740,9 @@ export const ComposeForm = ({
 							reason={quoteMissing}
 							leftBehind={leftOut}
 						/>
-					) : leftOut.length > 0 || isSavedForward ? (
+					) : stillLeftOut.length > 0 || isSavedForward ? (
 						<ComposeLeftBehindAlert
-							leftBehind={isSavedForward ? undefined : leftOut}
+							leftBehind={isSavedForward ? undefined : stillLeftOut}
 						/>
 					) : null}
 					{sourceBodyFailed || quoteNeedsReload ? (

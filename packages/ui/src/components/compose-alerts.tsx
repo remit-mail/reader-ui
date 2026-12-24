@@ -134,18 +134,22 @@ export const ComposeLeftBehindAlert = ({
 		className="mx-2 my-2 w-auto *:[svg]:text-warning"
 	>
 		<TriangleAlert aria-hidden="true" />
-		<AlertTitle>Not included in this forward</AlertTitle>
-		<AlertDescription className="wrap-anywhere">
-			<p className="text-foreground">
-				{leftBehind
-					? listed(leftBehind)
-					: "Files and pictures of the original message"}
-			</p>
-			<p>
-				{leftBehind
-					? "Only the text of the original message goes along. Attach what you want to send with it."
-					: "Remit can't tell from this draft whether there were any."}
-			</p>
-		</AlertDescription>
+		{leftBehind ? (
+			<>
+				<AlertTitle>Not included in this forward</AlertTitle>
+				<AlertDescription className="wrap-anywhere">
+					<p className="text-foreground">{listed(leftBehind)}</p>
+					<p>
+						Only the text of the original message goes along. Attach what you
+						want to send with it.
+					</p>
+				</AlertDescription>
+			</>
+		) : (
+			<AlertDescription className="text-foreground">
+				Files and pictures of the original message only go along if you attach
+				them.
+			</AlertDescription>
+		)}
 	</Alert>
 );
