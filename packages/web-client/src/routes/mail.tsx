@@ -92,6 +92,11 @@ function MailLayout() {
 	} = useQuery(configOptions());
 	const isConfigError = configError !== null && !config;
 
+	// Opened without a connection, the page shows kept mail or a new message before
+	// there is an account. Loading the account then takes neither away.
+	const [isPageShown, setIsPageShown] = useState(false);
+	if (!isPageShown && !isLoading && !configError) setIsPageShown(true);
+
 	// A failed refresh keeps the mail on screen.
 	const refreshError = config && configError;
 	const { pushError, dismissError } = useErrorBanners();
@@ -233,7 +238,7 @@ function MailLayout() {
 
 	const shellChrome = {
 		isSinglePane,
-		isLoading: isLoading || hasNoAccounts,
+		isLoading: (isLoading && !isPageShown) || hasNoAccounts,
 	};
 
 	// The drawer shows it too, because it covers the page that does.

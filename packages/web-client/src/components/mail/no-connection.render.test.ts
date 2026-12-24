@@ -161,6 +161,25 @@ describe("without a connection", () => {
 		await reads(mounted, SUBJECT);
 		assert.doesNotMatch(mounted.text(), /No connection/);
 	});
+
+	it("keeps that mail on the screen while the account loads", async () => {
+		onlineManager.setOnline(false);
+		let asked = false;
+		const mounted = open(
+			"/mail/inbox",
+			(call) => {
+				if (!call.path.endsWith("/config")) return respond(call);
+				asked = true;
+				return new Promise(() => {});
+			},
+			{ keepsMail: true },
+		);
+		await reads(mounted, SUBJECT);
+
+		act(() => onlineManager.setOnline(true));
+		await mounted.waitFor(() => asked, "the account");
+		assert.match(mounted.text(), new RegExp(SUBJECT));
+	});
 });
 
 describe("a connection that is lost while the browser thinks there is one", () => {
