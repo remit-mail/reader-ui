@@ -616,21 +616,17 @@ describe("a new message that is left before it has an id", () => {
 		close(false);
 		await harness.waitFor(() => subject().value === "Not sent", "its text");
 		harness.click(harness.byLabel("Discard"));
+		press("Discard");
+		assert.equal(closed, 1);
 	});
 
-	it("is thrown away once somebody says so while its save is slow", async () => {
+	it("is thrown away without a question while its save is slow", async () => {
 		await mount(undefined);
 		const release = holdFirstWrite();
 		newMessage("Not wanted");
 		await harness.waitFor(() => writes().length === 1, "the autosave", 4000);
 		harness.click(harness.byLabel("Discard"));
-		await harness.waitFor(
-			() => /Your message has unsaved content/.test(harness.text()),
-			"the question",
-			2000,
-		);
-		assert.equal(closed, 0);
-		press("Discard");
+		assert.equal(closed, 1);
 		await release();
 
 		assert.deepEqual(subjects(), ["one", "two"]);

@@ -495,13 +495,14 @@ export const PhoneDraftGoneAndLeft: Story = {
 	globals: phone,
 };
 
-/** What was typed is nowhere else, so Discard asks. */
+/** Its save was refused, so what was typed is nowhere else and Discard asks. */
 export const DiscardNotSaved: Story = {
 	...offsiteDraft("discard-not-saved", { draftSave: "refused" }),
 	play: async () => {
 		const editor = await page().findByTestId("compose-body-plain");
 		await waitFor(() => expect(editor).toHaveValue(PLAIN_DRAFT));
 		await userEvent.type(editor, "See you there.");
+		await page().findByText("Save failed", {}, { timeout: 5000 });
 		await userEvent.click(page().getByRole("button", { name: "Discard" }));
 		const question = await page().findByRole("dialog", {
 			name: "Discard draft?",

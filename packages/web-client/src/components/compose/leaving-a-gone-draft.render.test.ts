@@ -5,7 +5,8 @@
  */
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
+import type { RemitImapDescribeMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { act, createElement } from "react";
 import { noopTelemetry } from "../../lib/telemetry";
 import {
@@ -18,6 +19,7 @@ import {
 	makeAccount,
 	makeConfig,
 	makeSidebar,
+	makeThreadMessage,
 	makeUserSettings,
 } from "../../test-support/fixtures";
 import { httpError, mockFetch } from "../../test-support/http";
@@ -25,68 +27,113 @@ import { httpError, mockFetch } from "../../test-support/http";
 const AUTOSAVE_MS = 2200;
 let run = 0;
 
+const answered = {
+	message: {
+		messageId: "msg-1",
+		mailboxId: "mbx-inbox",
+		uid: 1,
+		rfc822Size: 512,
+		internalDate: 1_767_225_600_000,
+		status: "active",
+		syncStatus: "pending",
+		abandonedMutation: "none",
+		spamVerdict: { state: "NotChecked" },
+		spamCleared: false,
+	},
+	envelope: {
+		messageId: "msg-1",
+		date: 1_767_225_600_000,
+		subject: "Lunch",
+		messageIdValue: "<lunch-1@example.com>",
+		from: [],
+		to: [],
+		cc: [],
+		bcc: [],
+		replyTo: [],
+		category: "uncategorized",
+		senderTrust: "unknown",
+	},
+	flags: ["\\Seen"],
+	bodyParts: [],
+	references: [],
+} satisfies RemitImapDescribeMessageResponse;
+
+/** The app with a draft open at `folder`, in which somebody types once it is gone. */
+const typeInGoneDraft = async (
+	t: TestContext,
+	{ width, folder }: { width: number; folder: string },
+) => {
+	run += 1;
+	const id = `gone-${run}`;
+	const typed = `Typed here ${run}`;
+	const created: unknown[] = [];
+	let isGone = false;
+	const draft = {
+		outboxMessageId: id,
+		accountId: "acc-1",
+		fromAddress: "alice@example.com",
+		toAddresses: ["friend@example.com"],
+		ccAddresses: [],
+		bccAddresses: [],
+		references: [],
+		attachments: [],
+		subject: "Lunch",
+		textBody: "Body",
+		status: "draft",
+	};
+	const http = mockFetch(({ path, method, body }) => {
+		if (path === "/config")
+			return makeConfig([makeAccount({ accountId: "acc-1" })]);
+		if (path === "/settings") return makeUserSettings();
+		if (path === "/sidebar") return makeSidebar([]);
+		if (path.endsWith("/threads/thread-1/messages"))
+			return { items: [makeThreadMessage({ messageId: "msg-1" })] };
+		if (path.endsWith("/messages/msg-1")) return answered;
+		if (path.endsWith("/outbox") && method === "POST") {
+			created.push(body?.subject);
+			return { ...draft, ...body, outboxMessageId: `new-${run}` };
+		}
+		if (path.includes(`/outbox/${id}`))
+			return isGone ? httpError(404, "Not found") : draft;
+		return { items: [] };
+	});
+	window.history.replaceState(null, "", "/mail/inbox");
+	const history = createBrowserHistory();
+	const dom = createDomHarness({ viewportWidth: width });
+	t.after(() => {
+		dom.close();
+		history.destroy();
+		http.restore();
+	});
+	const router = createAppRouter(dom.queryClient, noopTelemetry, history);
+	await router.load();
+	dom.renderApp(createElement(RouterProvider, { router }));
+	const go = (to: string) => act(() => router.navigate({ to }));
+	const subject = () =>
+		document.querySelector<HTMLInputElement>("input[data-subject-field]");
+	const shown = () => document.body.textContent ?? "";
+	const isKnown = () =>
+		dom.waitFor(
+			() => /This draft is no longer here/.test(shown()),
+			"the alert",
+			4000,
+		);
+
+	await go(`${folder}/${id}`);
+	await dom.waitFor(() => subject()?.value === "Lunch", "it", 10_000);
+	await dom.wait(50);
+	isGone = true;
+	dom.type(subject() as HTMLInputElement, typed);
+	return { dom, go, subject, shown, isKnown, typed, created };
+};
+
 for (const width of [1440, 390])
 	for (const wayOut of ["Close", "Back", "another folder"])
 		for (const known of [true, false])
 			test(`text typed in a draft that is gone comes back after ${wayOut} at ${width} pixels, left ${known ? "after" : "before"} the app knew`, async (t) => {
-				run += 1;
-				const id = `gone-${run}`;
-				const typed = `Typed here ${run}`;
-				const created: unknown[] = [];
-				let isGone = false;
-				const draft = {
-					outboxMessageId: id,
-					accountId: "acc-1",
-					fromAddress: "alice@example.com",
-					toAddresses: ["friend@example.com"],
-					ccAddresses: [],
-					bccAddresses: [],
-					references: [],
-					attachments: [],
-					subject: "Lunch",
-					textBody: "Body",
-					status: "draft",
-				};
-				const http = mockFetch(({ path, method, body }) => {
-					if (path === "/config")
-						return makeConfig([makeAccount({ accountId: "acc-1" })]);
-					if (path === "/settings") return makeUserSettings();
-					if (path === "/sidebar") return makeSidebar([]);
-					if (path.endsWith("/outbox") && method === "POST") {
-						created.push(body?.subject);
-						return { ...draft, ...body, outboxMessageId: `new-${run}` };
-					}
-					if (path.includes(`/outbox/${id}`))
-						return isGone ? httpError(404, "Not found") : draft;
-					return { items: [] };
-				});
-				window.history.replaceState(null, "", "/mail/inbox");
-				const history = createBrowserHistory();
-				const dom = createDomHarness({ viewportWidth: width });
-				t.after(() => {
-					dom.close();
-					history.destroy();
-					http.restore();
-				});
-				const router = createAppRouter(dom.queryClient, noopTelemetry, history);
-				await router.load();
-				dom.renderApp(createElement(RouterProvider, { router }));
-				const go = (to: string) => act(() => router.navigate({ to }));
-				const subject = () =>
-					document.querySelector<HTMLInputElement>("input[data-subject-field]");
-				const shown = () => document.body.textContent ?? "";
-
-				await go(`/mail/inbox/compose/${id}`);
-				await dom.waitFor(() => subject()?.value === "Lunch", "it", 10_000);
-				await dom.wait(50);
-				isGone = true;
-				dom.type(subject() as HTMLInputElement, typed);
-				if (known)
-					await dom.waitFor(
-						() => /This draft is no longer here/.test(shown()),
-						"the alert",
-						4000,
-					);
+				const { dom, go, subject, shown, isKnown, typed, created } =
+					await typeInGoneDraft(t, { width, folder: "/mail/inbox/compose" });
+				if (known) await isKnown();
 
 				if (wayOut === "Back") await act(() => window.history.back());
 				else if (wayOut === "Close")
@@ -108,3 +155,22 @@ for (const width of [1440, 390])
 				assert.deepEqual(created, [typed]);
 				assert.doesNotMatch(shown(), /To go on with your text/);
 			});
+
+test("a reply whose draft is gone goes on as a new draft of that reply", async (t) => {
+	const reply = "/mail/inbox/thread-1/msg-1/reply";
+	const { dom, subject, shown, isKnown, typed, created } =
+		await typeInGoneDraft(t, { width: 1440, folder: reply });
+	await isKnown();
+
+	dom.click(dom.byText("button", "Keep as a new draft"));
+	await dom.waitFor(() => location.pathname === reply, "the reply", 4000);
+	await dom.waitFor(() => subject()?.value === typed, "the text", 4000);
+	assert.doesNotMatch(shown(), /no longer here/);
+	await dom.waitFor(
+		() => location.pathname === `${reply}/new-${run}`,
+		"the new draft",
+		4000,
+	);
+	assert.equal(subject()?.value, typed);
+	assert.deepEqual(created, [typed]);
+});

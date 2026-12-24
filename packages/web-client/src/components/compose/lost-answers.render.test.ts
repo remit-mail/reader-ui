@@ -279,8 +279,7 @@ describe("closing a message", () => {
 			else writeNew("Lunch");
 			await harness.waitFor(() => http.calls.some(isWrite), "the save", 4000);
 			discard();
-			await asked();
-			press("Discard");
+			assert.equal(closed, 1);
 			lose();
 			await harness.wait(100);
 
@@ -436,37 +435,26 @@ describe("Discard", () => {
 	});
 
 	for (const start of ["saved", "new"])
-		it(`saves what was typed last in a ${start} message, and asks only when that is refused`, async () => {
+		it(`saves nothing first when somebody just typed in a ${start} message`, async () => {
 			await mount(start === "saved" ? saved : undefined);
-			const type = (text: string) =>
-				start === "saved" ? harness.type(subject(), text) : writeNew(text);
-			onCall = (call) => (isWrite(call) ? httpError(500) : undefined);
-			type("Lunch");
+			if (start === "saved") harness.type(subject(), "Invoice 2");
+			else writeNew("Lunch");
 			discard();
-			await asked();
-			assert.equal(closed, 0);
-			press("Keep editing");
-
-			onCall = () => undefined;
-			harness.type(subject(), "Lunch on Friday");
-			await harness.wait(AUTOSAVE_MS);
-			harness.type(subject(), "Lunch on Monday");
-			discard();
-			await harness.waitFor(() => closed === 1, "the composer to close");
 			assert.equal(isAsking(), false);
-			await harness.wait(50);
+			assert.equal(closed, 1);
+			await harness.wait(AUTOSAVE_MS);
+			assert.equal(http.calls.filter(isWrite).length, 0);
 			assert.equal(stored.has(saved), start === "new");
-			assert.deepEqual(drafts(), []);
 		});
 
-	it("asks about an address that is only half typed", async () => {
+	it("doesn't ask about an address that is only half typed", async () => {
 		await mount();
 		const to = harness.query<HTMLInputElement>("#address-field-To");
 		assert.ok(to);
 		harness.type(to, "friend@");
 		discard();
-		await asked();
-		assert.equal(closed, 0);
+		assert.equal(isAsking(), false);
+		assert.equal(closed, 1);
 	});
 
 	it("asks about text that came back unsaved, before anything else is typed", async () => {
@@ -481,32 +469,40 @@ describe("Discard", () => {
 		await harness.waitFor(() => closed === 1, "the composer to close");
 	});
 
-	it("goes on when another draft is opened while the last text is saved", async () => {
+	it("asks about text that came back until a save of it has worked", async () => {
+		await mount();
+		onCall = (call) => (isWrite(call) ? httpError(500) : undefined);
+		writeNew("Lunch");
+		leave();
+		await harness.waitFor(() => http.calls.some(isWrite), "the save", 4000);
+		onCall = () => undefined;
+		await compose();
+		assert.equal(subject().value, "Lunch");
+		discard();
+		await asked();
+		press("Keep editing");
+
+		await harness.waitFor(() => drafts().length === 1, "the save", 4000);
+		await harness.wait(50);
+		discard();
+		assert.equal(isAsking(), false);
+		await harness.waitFor(() => drafts().length === 0, "the draft to go");
+	});
+
+	it("goes on when another draft is opened during a save", async () => {
 		await mount(saved);
 		stored.set("other", message("other", "Other"));
 		const answer = hold(isWrite);
 		harness.type(subject(), "Invoice 2");
+		await harness.waitFor(() => http.calls.some(isWrite), "the save", 4000);
 		discard();
-		await harness.waitFor(() => http.calls.some(isWrite), "the save");
 		show({ isOpen: true, id: "other" });
 		await harness.waitFor(() => subject().value === "Other", "the other one");
 		answer();
 		await harness.waitFor(() => !stored.has(saved), "the draft to go");
-		assert.equal(closed, 0);
+		assert.equal(closed, 1);
+		assert.equal(subject().value, "Other");
 		assert.ok(stored.has("other"));
-	});
-
-	it("leaves a message that is sent while its last text is saved", async () => {
-		await mount(saved);
-		const answer = hold(isWrite);
-		harness.type(subject(), "Invoice 2");
-		discard();
-		await harness.waitFor(() => http.calls.some(isWrite), "the save");
-		press("Send");
-		answer();
-		await harness.waitFor(() => delivered.length === 1, "the delivery");
-		await harness.wait(100);
-		assert.ok(!http.calls.some(({ method }) => method === "DELETE"));
 	});
 });
 
@@ -937,6 +933,8 @@ describe("a Send whose answer is lost", () => {
 		await compose();
 		assert.equal(subject().value, "Lunch on Friday");
 		discard();
+		await asked();
+		press("Discard");
 		await harness.waitFor(() => closed === 1, "the composer to close");
 	});
 
@@ -1308,7 +1306,7 @@ describe("a draft that was changed somewhere else", () => {
 			);
 			assert.match(
 				harness.text(),
-				/close this message and start a new message\. The other text comes back when you do that again\./,
+				/keep it as a new draft\. The other text comes back the next time you start a new message\./,
 			);
 		};
 		/** The one from the screen comes first. */
