@@ -36,6 +36,7 @@ const CALENDAR_QUERY_IDS = new Set([
 	"calendarEventOperationsListCalendarEvents",
 	"calendarEventDetailOperationsGetCalendarEvent",
 	"calendarFreeBusyOperationsListCalendarFreeBusy",
+	"calendarChangeOperationsListOpenCalendarChanges",
 	"calendarTaskOperationsListCalendarTasks",
 	"calendarTaskDetailOperationsGetCalendarTask",
 ]);

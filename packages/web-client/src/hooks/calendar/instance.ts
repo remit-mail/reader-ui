@@ -191,6 +191,7 @@ export function toCalendarDescriptor(
 					syncError: calendar.subscriptionError,
 				}
 			: {}),
+		...(calendar.source === "Connected" ? { readOnly: calendar.readOnly } : {}),
 	};
 }
 

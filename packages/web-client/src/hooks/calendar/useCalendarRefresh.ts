@@ -1,12 +1,16 @@
 /**
- * Asks the server to read the subscribed calendars again when somebody looks at
+ * Asks the server to read the subscribed and connected calendars again when somebody looks at
  * events. It answers before it has read anything, so the listing is asked until
- * every subscription was read for this request. A read that was cut off never
+ * every one of them was read for this request. A read that was cut off never
  * reports that it is done, so the wait has an end.
  */
 import { calendarOperationsRefreshCalendars } from "@remit/api-http-client/sdk.gen.ts";
 import { focusManager, useQuery } from "@tanstack/react-query";
-import { calendarListOptions, useCalendars } from "./useCalendars";
+import {
+	calendarListOptions,
+	isReadElsewhere,
+	useCalendars,
+} from "./useCalendars";
 
 export const CALENDAR_REFRESH_INTERVAL = 60_000;
 export const CALENDAR_READ_POLL_INTERVAL = 2_000;
@@ -27,12 +31,7 @@ export function useCalendarRefresh({
 	enabled = true,
 }: CalendarRefreshRequest): void {
 	const { collections } = useCalendars();
-	const subscriptions = enabled
-		? collections.filter(
-				({ source, subscriptionEnabled }) =>
-					source === "Subscribed" && subscriptionEnabled,
-			)
-		: [];
+	const readElsewhere = enabled ? collections.filter(isReadElsewhere) : [];
 	const { data: requestedAt, dataUpdatedAt: answeredAt } = useQuery({
 		queryKey: ["refresh-calendars"],
 		queryFn: async () => {
@@ -42,14 +41,14 @@ export function useCalendarRefresh({
 			return data.requestedAt;
 		},
 		// Opened in a tab nobody looks at yet, it waits for the first look.
-		enabled: () => subscriptions.length > 0 && focusManager.isFocused(),
+		enabled: () => readElsewhere.length > 0 && focusManager.isFocused(),
 		staleTime: staysCurrent ? 0 : CALENDAR_REFRESH_INTERVAL,
 		refetchInterval: staysCurrent && CALENDAR_REFRESH_INTERVAL,
 		refetchOnWindowFocus: true,
 	});
 	const isReading =
 		requestedAt !== undefined &&
-		subscriptions.some(
+		readElsewhere.some(
 			({ subscriptionCheckedAt }) => subscriptionCheckedAt < requestedAt,
 		);
 	useQuery({

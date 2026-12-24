@@ -56,6 +56,13 @@ export {
 } from "./suggestion-draft";
 export { type AgendaFreeTime, useAgendaFreeTime } from "./useAgendaFreeTime";
 export {
+	type CalendarChangeAnswer,
+	type CalendarChangeOutcome,
+	type OpenCalendarChangesResult,
+	useOpenCalendarChanges,
+	useResolveCalendarChange,
+} from "./useCalendarChanges";
+export {
 	type CalendarCollectionOutcome,
 	type CalendarCollectionWrites,
 	useCalendarCollectionWrites,

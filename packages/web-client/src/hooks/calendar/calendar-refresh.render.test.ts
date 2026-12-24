@@ -124,28 +124,30 @@ afterEach(() => {
 });
 
 describe("a calendar somebody looks at", () => {
-	it("shows a change once the calendar was read, and then stops looking for it", async () => {
-		await open();
-		await settled("the calendar to open", 1);
-		assert.deepEqual(drawn(), ["Training"]);
+	for (const source of ["Subscribed", "Connected"] as const)
+		it(`shows a change once the ${source} calendar was read, and then stops looking for it`, async () => {
+			club = { ...club, source };
+			await open();
+			await settled("the calendar to open", 1);
+			assert.deepEqual(drawn(), ["Training"]);
 
-		await pass(CALENDAR_READ_POLL_INTERVAL);
-		await settled("a look before it was read", 1);
-		assert.equal(weeks(), 1, "nothing changed yet");
+			await pass(CALENDAR_READ_POLL_INTERVAL);
+			await settled("a look before it was read", 1);
+			assert.equal(weeks(), 1, "nothing changed yet");
 
-		title = "Training, moved";
-		club = { ...club, subscriptionCheckedAt: 100, syncSequence: 2 };
-		await pass(CALENDAR_READ_POLL_INTERVAL);
-		await harness.waitFor(
-			() => drawn()?.[0] === "Training, moved",
-			"the change to show",
-		);
-		await settled("the read to end", 1);
+			title = "Training, moved";
+			club = { ...club, subscriptionCheckedAt: 100, syncSequence: 2 };
+			await pass(CALENDAR_READ_POLL_INTERVAL);
+			await harness.waitFor(
+				() => drawn()?.[0] === "Training, moved",
+				"the change to show",
+			);
+			await settled("the read to end", 1);
 
-		const looked = listings();
-		await pass(CALENDAR_READ_POLL_INTERVAL);
-		assert.equal(listings(), looked);
-	});
+			const looked = listings();
+			await pass(CALENDAR_READ_POLL_INTERVAL);
+			assert.equal(listings(), looked);
+		});
 
 	it("asks again while it is visible, and leaves its events when nothing changed", async () => {
 		club = { ...club, subscriptionCheckedAt: 100 };
@@ -275,6 +277,10 @@ describe("a calendar that needs no reading", () => {
 	for (const [who, calendar] of Object.entries({
 		"without a subscription": { source: "UserCreated" },
 		"with a paused one": { source: "Subscribed", subscriptionEnabled: false },
+		"with a connected one that is off": {
+			source: "Connected",
+			subscriptionEnabled: false,
+		},
 	} as const))
 		it(`asks for nothing for somebody ${who}`, async () => {
 			club = { syncSequence: 1, ...calendar };

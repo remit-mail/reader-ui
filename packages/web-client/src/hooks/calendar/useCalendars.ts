@@ -14,6 +14,16 @@ import { useMemo } from "react";
 import { toCalendarDescriptor } from "./instance";
 
 /**
+ * A calendar that the server keeps up to date from somewhere else, and that is
+ * on. One that is off isn't read, so it has nothing new to wait for.
+ */
+export const isReadElsewhere = ({
+	source,
+	subscriptionEnabled,
+}: RemitImapCalendarResponse): boolean =>
+	(source === "Subscribed" || source === "Connected") && subscriptionEnabled;
+
+/**
  * Asks again for what is drawn from these calendars. An event is asked for again
  * only when it is in one of them: an open editor of any other keeps the version
  * it was opened on.
@@ -25,6 +35,7 @@ const rereadEvents = async (
 	const reads = [
 		{ _id: "calendarEventOperationsListCalendarEvents" },
 		{ _id: "calendarFreeBusyOperationsListCalendarFreeBusy" },
+		{ _id: "calendarChangeOperationsListOpenCalendarChanges" },
 		...calendarIds.map((calendarId) => ({
 			_id: "calendarEventDetailOperationsGetCalendarEvent",
 			query: { calendarId },
@@ -37,8 +48,8 @@ const rereadEvents = async (
 };
 
 /**
- * The listing of the calendars. It is also what tells that a subscribed calendar
- * has new events, whichever screen asked, so it asks for those itself.
+ * The listing of the calendars. It is also what tells that a subscribed or
+ * connected calendar has new events, whichever screen asked, so it asks for those itself.
  */
 export const calendarListOptions = () => {
 	const options = calendarOperationsListCalendarsOptions();
@@ -55,7 +66,7 @@ export const calendarListOptions = () => {
 				)?.items ?? [];
 			const changed = data.items.filter(
 				({ calendarId, source, syncSequence }) =>
-					source === "Subscribed" &&
+					(source === "Subscribed" || source === "Connected") &&
 					held.some(
 						(before) =>
 							before.calendarId === calendarId &&
