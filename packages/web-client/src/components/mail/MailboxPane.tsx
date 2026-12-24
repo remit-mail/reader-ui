@@ -141,6 +141,8 @@ interface MailboxPaneContextValue {
 	/** Opens a conversation in this folder's reading pane. */
 	onOpenThread: ReturnType<typeof useOpenThread>;
 	threads: RemitImapThreadMessageResponse[];
+	/** The whole folder is listed, and there is nothing in it. */
+	isFolderEmpty: boolean;
 	isLoading: boolean;
 	isError: boolean;
 	error: unknown;
@@ -774,6 +776,13 @@ function MailboxPaneProvider({
 		conversation,
 		onOpenThread: openThread,
 		threads,
+		isFolderEmpty:
+			!hasSearchQuery &&
+			!hasInboxFilter(filterCriteria) &&
+			listing.pageCount > 0 &&
+			!listing.isPlaceholderData &&
+			listing.threads.length === 0 &&
+			!listing.hasNextPage,
 		isLoading: listing.isLoading,
 		isError: listing.isError,
 		error: listing.error,
@@ -846,6 +855,7 @@ function MailboxList({
 		mailboxId,
 		selectedMessageId,
 		threads,
+		isFolderEmpty,
 		isLoading,
 		isError,
 		error,
@@ -1037,7 +1047,7 @@ function MailboxList({
 						key={mailboxId}
 						accountId={mailboxAccountId}
 						mailboxId={mailboxId}
-						mailboxLabel={mailboxName ?? undefined}
+						isListEmpty={isFolderEmpty}
 					/>
 				)}
 				{isSpamFolder && rescueCandidates.length > 0 && mailboxAccountId && (
