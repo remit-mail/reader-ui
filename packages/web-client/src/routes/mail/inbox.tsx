@@ -19,16 +19,17 @@ import { MailShell } from "../../components/layout/MailShell";
 import { CollectionPane } from "../../components/mail/CollectionPane";
 import { collectionThreadsOptions } from "../../hooks/useCollectionThreads";
 import { UNIFIED_INBOX } from "../../lib/collection-criteria";
+import { pageError } from "../../lib/lost-script";
 import { inboxSearchSchema } from "../../lib/mail-search";
 import { useOpenThreadPath, useSearchMirror } from "../../routing";
 
-const InboxError = ({ error, reset }: ErrorComponentProps) => (
+const InboxError = ({ error }: ErrorComponentProps) => (
 	<div className="h-full bg-background p-4">
 		<FailureAlert
 			className="max-w-3xl"
 			title="Couldn't load your unified inbox"
-			error={error}
-			onRetry={reset}
+			error={pageError(error)}
+			onRetry={() => window.location.reload()}
 		/>
 	</div>
 );

@@ -13,6 +13,7 @@
    Tests are excluded: they assert on class strings, and a scanned assertion
    emits the utility it names into the shipped stylesheet. */
 @source "./**/*.{js,ts,tsx}";
+@source "../harness/index.html";
 @source not "./**/*.test.{ts,tsx}";
 @source not "./**/*.d.ts";
 

@@ -2,7 +2,6 @@ import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { RouterProvider } from "@tanstack/react-router";
 import { Fragment, StrictMode, useEffect } from "react";
-import { createRoot } from "react-dom/client";
 import { type AuthProvider, AuthProviderProvider } from "../auth/provider";
 import { InstallProvider } from "../components/install/InstallProvider";
 import { AppPage } from "../components/ui/ErrorBannerProvider";
@@ -24,6 +23,7 @@ import { createAppRouter } from "../router";
 import { getRuntimeConfig } from "../runtime-config";
 import { SettingsProvider, type SettingsSlot } from "../settings-slots";
 import "../lib/i18n";
+import { createAppRoot } from "./app-root";
 import { createShellQueryClient } from "./query-client";
 import "../index.css";
 import { installPwaBuildObservation } from "../lib/client";
@@ -94,7 +94,7 @@ export const mountApp = ({
 	const Gate = authProvider.SessionGate ?? Fragment;
 	const app = <RouterProvider router={router} />;
 
-	const root = createRoot(rootElement);
+	const root = createAppRoot(rootElement);
 	let registration: Promise<void> | undefined;
 	installSession({
 		getToken: authProvider.getToken,
