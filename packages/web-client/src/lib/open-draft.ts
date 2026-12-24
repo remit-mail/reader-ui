@@ -31,7 +31,7 @@ export interface OpenDraft {
 	keptUnder: string | undefined;
 	/** What the last Send carries. */
 	sent: string | undefined;
-	/** The answer to a Send got lost, so remit may have the mail. */
+	/** A Send went out and remit didn't say no, so it may have the mail. */
 	mayBeSent: boolean;
 	isBeingSent: boolean;
 	/** How many composers have it on screen. */
