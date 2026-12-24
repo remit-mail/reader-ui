@@ -89,13 +89,15 @@ export const RichTextToolbar = ({ trailing }: RichTextToolbarProps) => {
 		const anchor = selection.anchor.getNode();
 		const link = $findMatchingParent(anchor, $isLinkNode);
 		const quote = $findMatchingParent(anchor, $isQuoteNode);
-		setState((previous) => ({
-			...previous,
+		// React can run an updater after Lexical has stopped reading, so the nodes
+		// are read here.
+		const read = {
 			bold: selection.hasFormat("bold"),
 			italic: selection.hasFormat("italic"),
 			quote: quote !== null,
 			link: $isLinkNode(link) ? link.getURL() : null,
-		}));
+		};
+		setState((previous) => ({ ...previous, ...read }));
 	}, []);
 
 	useEffect(

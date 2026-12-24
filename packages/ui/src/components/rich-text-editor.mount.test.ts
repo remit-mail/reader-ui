@@ -22,6 +22,12 @@ const DOCUMENT = [
 	"<table><tbody><tr><td>EMEA</td><td>412</td></tr></tbody></table>",
 ].join("");
 
+// Lexical scrolls the caret into view, and the test DOM lays nothing out.
+Object.defineProperty(Range.prototype, "getBoundingClientRect", {
+	configurable: true,
+	value: () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }),
+});
+
 let container: HTMLElement;
 let root: Root;
 
@@ -80,6 +86,33 @@ describe("RichTextEditor", () => {
 		assert.ok(latest, "the editor reported its value");
 		assert.match(latest.html, /<table/);
 		assert.match(latest.text, /## Quarterly numbers/);
+	});
+
+	it("opens a document with the caret in a link at its end", async () => {
+		await act(async () => {
+			root = createRoot(container);
+			root.render(
+				createElement(RichTextEditor, {
+					initialHtml:
+						'<p>The agenda is at <a href="https://example.com">example.com</a></p>',
+					initialCaret: "end",
+				}),
+			);
+		});
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		});
+
+		assert.equal(
+			container.querySelector("[data-testid=compose-body] a")?.textContent,
+			"example.com",
+		);
+		assert.equal(
+			container
+				.querySelector('button[aria-label="Link (Ctrl+K)"]')
+				?.getAttribute("aria-pressed"),
+			"true",
+		);
 	});
 
 	it("asks for an address rather than inserting an empty link", async () => {
