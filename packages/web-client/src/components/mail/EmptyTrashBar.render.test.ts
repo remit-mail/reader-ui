@@ -55,10 +55,10 @@ describe("EmptyTrashBar", () => {
 		assert.doesNotMatch(text(html), /Empty Trash/);
 	});
 
-	it("disables the button while Trash is being emptied", () => {
+	it("offers no button while Trash is being emptied", () => {
 		const html = render({ isEmptying: true });
-		assert.match(text(html), /Emptying…/);
-		assert.match(html, /disabled/);
+		assert.match(text(html), /Emptying Trash… You can leave this folder\./);
+		assert.doesNotMatch(html, /<button/);
 	});
 
 	it("keeps the refusal standing after the folder count drops to zero", () => {
@@ -118,6 +118,10 @@ describe("EmptyTrashBar", () => {
 		assert.equal(
 			emptyTrashConfirmCopy(1).description,
 			"1 message is erased from the mail server and cannot be restored.",
+		);
+		assert.match(
+			emptyTrashConfirmCopy(2, 1).description,
+			/ 1 more is still on its way and stays\.$/,
 		);
 	});
 });

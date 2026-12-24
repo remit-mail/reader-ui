@@ -154,8 +154,9 @@ export const restoreThreadListQueries = (
 export const invalidateThreadListQueries = (
 	queryClient: QueryClient,
 	prefixes: ReadonlyArray<readonly unknown[]>,
-): void => {
-	for (const queryKey of prefixes) {
-		queryClient.invalidateQueries(listingsUnder(queryKey));
-	}
-};
+): Promise<unknown> =>
+	Promise.all(
+		prefixes.map((queryKey) =>
+			queryClient.invalidateQueries(listingsUnder(queryKey)),
+		),
+	);

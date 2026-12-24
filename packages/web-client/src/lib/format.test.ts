@@ -448,7 +448,7 @@ describe("deleteConfirmationCopy — the refusal", () => {
 		assert.strictEqual(copy.title, "Confirm this account's Trash folder");
 		assert.strictEqual(
 			copy.description,
-			"reader files this account's deleted mail in Deleted Messages because of its name — nobody confirmed it. Emptying a folder erases everything in it from the mail server, and that cannot be restored. Nothing has been emptied.",
+			"Remit files this account's deleted mail in Deleted Messages because of its name — nobody confirmed it. Emptying a folder erases everything in it from the mail server, and that cannot be restored. Nothing has been emptied.",
 		);
 		assert.strictEqual(copy.confirmLabel, "Confirm the folder");
 	});
