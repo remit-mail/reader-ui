@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { onlineManager } from "@tanstack/react-query";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { composeWorld, threadUrl } from "../../mocks/story-frame/compose-world";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
@@ -53,16 +53,12 @@ export const EarlierEmail: Story = {
 	parameters: { msw: { handlers: mailHandlers(composeWorld()) } },
 	beforeEach: () => onlineManager.setOnline(true),
 	play: async () => {
-		const earlier = await page().findByText(/^The boathouse/, {}, routeLoad);
-		await waitFor(
-			() =>
-				expect(document.querySelector(".message-body iframe")).toBeVisible(),
-			routeLoad,
-		);
+		const newest = /Shall I book it for the 14th/;
+		await page().findByText(newest, {}, routeLoad);
 		onlineManager.setOnline(false);
-		await userEvent.click(earlier);
+		await userEvent.click(page().getByText(/^The boathouse/));
 		await meta.play();
-		await expect(document.querySelector(".message-body iframe")).toBeVisible();
+		await expect(page().getByText(newest)).toBeVisible();
 	},
 };
 
