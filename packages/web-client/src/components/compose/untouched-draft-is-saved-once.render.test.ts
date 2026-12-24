@@ -177,6 +177,7 @@ const Saver = ({ writes = "compose" }: { writes?: string }) => {
 		place: useMemo(() => ({ name: writes }), [writes]),
 		onDraftCreated,
 		onDraftSaved: () => undefined,
+		onIdFound: () => undefined,
 		onSaveFailed: () => undefined,
 	});
 	save = (data) => hook.saveDraft(hook.openDraft, data);

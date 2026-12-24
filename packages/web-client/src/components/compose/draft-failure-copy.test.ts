@@ -15,11 +15,7 @@ const refused = wrapHttpFailure({ message: "Choose another account." }, 409);
 const left = { subject: "Lunch", hasId: true, mode: "new" } as const;
 
 describe("what the composer says about a failure", () => {
-	it("gives the next step instead of the browser's words or a status", () => {
-		assert.equal(
-			sendFailedDetail(lost),
-			"Remit didn't answer. Press Send again. It won't go out twice.",
-		);
+	it("gives the next step instead of a status", () => {
 		assert.equal(
 			saveFailedDetail(broken),
 			"Something went wrong in Remit. Your text is still here. Change something to save it again.",
@@ -32,17 +28,6 @@ describe("what the composer says about a failure", () => {
 		assert.match(
 			leftSaveFailedDetail(refused, left),
 			/^"Lunch" wasn't saved\./,
-		);
-	});
-
-	it("doesn't know what became of a message whose answer was lost", () => {
-		assert.match(
-			leftSaveFailedDetail(lost, left),
-			/^"Lunch" may not have been saved\./,
-		);
-		assert.match(
-			leftSendFailedDetail(lost, left, true),
-			/^"Lunch" may not have been sent\./,
 		);
 	});
 

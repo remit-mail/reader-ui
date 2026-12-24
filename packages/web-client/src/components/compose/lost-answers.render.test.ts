@@ -9,6 +9,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { BroadcastChannel } from "node:worker_threads";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import { onlineManager } from "@tanstack/react-query";
 import {
@@ -18,6 +19,7 @@ import {
 	createRouter,
 	RouterContextProvider,
 } from "@tanstack/react-router";
+import { indexedDB } from "fake-indexeddb";
 import { act, createElement, useState } from "react";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
@@ -30,6 +32,7 @@ import { ErrorBannerProvider } from "../ui/ErrorBannerProvider";
 import { ComposeForm } from "./ComposeForm";
 import { ComposeProvider } from "./ComposeProvider";
 import "../../lib/client";
+import { installSession } from "../../lib/session";
 
 (globalThis as { self?: typeof globalThis }).self ??= globalThis;
 
@@ -63,12 +66,31 @@ let delivered: string[];
 let closed: number;
 let created = 0;
 let run = 0;
+/** Without it the check of the session fails. */
+let session: Promise<{ partitionKey: string }> | undefined;
 /** What happens to a call before or instead of its answer. */
 let onCall: (call: HttpCall) => unknown;
 let show: (what: { isOpen: boolean; id?: string }) => void;
 const closeRequestRef: {
 	current: (() => Promise<boolean | undefined>) | null;
 } = { current: null };
+
+Object.assign(globalThis, { indexedDB });
+const originalChannel = globalThis.BroadcastChannel;
+globalThis.BroadcastChannel = class extends BroadcastChannel {
+	constructor(name: string) {
+		super(name);
+		this.unref();
+	}
+} as unknown as typeof globalThis.BroadcastChannel;
+installSession({
+	getToken: async () => null,
+	signOut: () => {},
+	signInUrl: "/login",
+	stop: () => {},
+	sessionUrl: "/api/session",
+});
+globalThis.BroadcastChannel = originalChannel;
 
 const isSend = (call: HttpCall) => call.path.endsWith("/send");
 const isWrite = ({ method, path }: HttpCall) =>
@@ -81,6 +103,7 @@ const lost = (): never => {
 
 const change = (call: HttpCall): unknown => {
 	if (call.path.endsWith("/config")) return { accounts: [account] };
+	if (call.path === "/api/session") return session ?? lost();
 	if (call.method === "POST" && call.path.endsWith("/outbox")) {
 		created += 1;
 		const draft = { ...message(`new-${created}`, ""), ...call.body };
@@ -159,6 +182,7 @@ beforeEach(() => {
 	delivered = [];
 	closed = 0;
 	onCall = () => undefined;
+	session = undefined;
 	window.history.replaceState(null, "", "/mail/inbox/compose");
 });
 afterEach(() => {
@@ -193,6 +217,20 @@ const compose = async (at = "/mail/inbox/compose") => {
 	show({ isOpen: true });
 	await harness.wait(50);
 };
+/** The calls that match get their answer when `answer` is called. */
+const hold = (
+	matches: (call: HttpCall) => boolean,
+	instead?: () => unknown,
+) => {
+	let answer = () => {};
+	const held = new Promise<void>((resolve) => {
+		answer = resolve;
+	});
+	onCall = (call) => (matches(call) ? held.then(instead) : undefined);
+	return () => answer();
+};
+const signedIn = () => Promise.resolve({ partitionKey: "tenant" });
+const newId = () => [...stored.keys()].find((id) => id !== saved);
 const drafts = () =>
 	[...stored.values()]
 		.filter(({ outboxMessageId }) => outboxMessageId !== saved)
@@ -253,6 +291,55 @@ describe("closing a message", () => {
 		await harness.wait(2 * AUTOSAVE_MS);
 
 		assert.deepEqual(drafts(), ["Lunch on Friday"]);
+	});
+
+	it("keeps the text when the first save answers before the new layout is ready", async () => {
+		session = signedIn();
+		await mount();
+		writeNew("Lunch");
+		const answer = hold(isWrite);
+		await harness.waitFor(() => http.calls.some(isWrite), "the save", 4000);
+		let checked = () => {};
+		session = new Promise((resolve) => {
+			checked = () => resolve({ partitionKey: "tenant" });
+		});
+		show({ isOpen: false });
+		show({ isOpen: true });
+		answer();
+		await harness.wait(100);
+		checked();
+		await harness.wait(AUTOSAVE_MS);
+
+		assert.equal(subject().value, "Lunch");
+		assert.deepEqual(drafts(), ["Lunch"]);
+		assert.deepEqual([...stored.values()].at(-1)?.toAddresses, [
+			"friend@example.com",
+		]);
+	});
+
+	it("gives the text back while remit is away, and keeps the next edit too", async () => {
+		session = signedIn();
+		await mount(saved);
+		onCall = (call) =>
+			isWrite(call) || call.path === "/api/session" ? lost() : undefined;
+		harness.type(subject(), "Invoice 2");
+		leave();
+		await harness.wait(AUTOSAVE_MS);
+
+		show({ isOpen: true, id: saved });
+		await harness.wait(100);
+		assert.equal(subject().value, "Invoice 2");
+		harness.type(subject(), "Invoice 3");
+		leave();
+		await harness.wait(AUTOSAVE_MS);
+
+		onCall = () => undefined;
+		show({ isOpen: true, id: saved });
+		await harness.wait(100);
+		assert.equal(subject().value, "Invoice 3");
+		await harness.wait(AUTOSAVE_MS);
+		assert.equal(stored.get(saved)?.subject, "Invoice 3");
+		assert.equal(sessionStorage.getItem(`remit:unsaved-draft:${saved}`), null);
 	});
 
 	it("gives a new message without an address back, from any list", async () => {
@@ -348,6 +435,154 @@ describe("a Send whose answer is lost", () => {
 		assert.deepEqual(delivered, ["Invoice"]);
 	});
 
+	for (const edit of [undefined, "Invoice, corrected"])
+		it(`goes out once when it is opened again before the answer is lost${edit ? ", and changed" : ""}`, async () => {
+			await mount(saved);
+			const lose = hold(isSend, lost);
+			press("Send");
+			await harness.waitFor(() => http.calls.some(isSend), "the send");
+			leave();
+			show({ isOpen: true, id: saved });
+			await harness.wait(100);
+			if (edit) harness.type(subject(), edit);
+			await harness.wait(AUTOSAVE_MS);
+			// Remit has it, and says so to nobody.
+			const mail = stored.get(saved);
+			assert.ok(mail);
+			mail.status = "unfiled";
+			onCall = (call) => (isRead(call) ? lost() : undefined);
+			lose();
+			await harness.waitFor(() => /Couldn't/.test(harness.text()), "banner");
+			assert.match(
+				harness.text(),
+				/Press Send again\. It won't go out twice\./,
+			);
+
+			onCall = () => undefined;
+			press("Send");
+			await harness.wait(AUTOSAVE_MS);
+			assert.deepEqual(delivered, []);
+			assert.equal(mail.status, "unfiled");
+			assert.equal(isOpen(), edit !== undefined);
+			if (edit) assert.equal(subject().value, edit);
+		});
+
+	it("closes the message that was opened again when it did go out", async () => {
+		await mount(saved);
+		const answer = hold(isSend);
+		press("Send");
+		await harness.waitFor(() => http.calls.some(isSend), "the send");
+		leave();
+		show({ isOpen: true, id: saved });
+		await harness.wait(100);
+		answer();
+		await harness.waitFor(() => !isOpen(), "the composer to close");
+		assert.deepEqual(delivered, ["Invoice"]);
+	});
+
+	for (const during of ["save", "send"] as const)
+		it(`closes a new message whose layout changes during the ${during} of its Send`, async () => {
+			await mount();
+			writeNew("Lunch");
+			const matches = during === "save" ? isWrite : isSend;
+			const answer = hold(matches);
+			press("Send");
+			await harness.waitFor(() => http.calls.some(matches), "the call");
+			show({ isOpen: false });
+			show({ isOpen: true, id: during === "send" ? newId() : undefined });
+			await harness.wait(100);
+			answer();
+			await harness.waitFor(() => !isOpen(), "the composer to close");
+			assert.deepEqual(delivered, ["Lunch"]);
+			assert.deepEqual(drafts(), ["Lunch"]);
+			assert.doesNotMatch(harness.text(), /Couldn't/);
+		});
+
+	it("keeps what was typed in it when it was opened again and did go out", async () => {
+		await mount(saved);
+		const answer = hold(isSend);
+		press("Send");
+		await harness.waitFor(() => http.calls.some(isSend), "the send");
+		leave();
+		show({ isOpen: true, id: saved });
+		await harness.wait(100);
+		harness.type(subject(), "Invoice, corrected");
+		answer();
+		await harness.waitFor(() => delivered.length === 1, "the delivery");
+		await harness.wait(AUTOSAVE_MS);
+		assert.equal(subject().value, "Invoice, corrected");
+		assert.ok(harness.query('[data-testid="compose-draft-gone"]'));
+		assert.equal(stored.get(saved)?.subject, "Invoice");
+	});
+
+	it("leaves nothing behind that changes the mail when it is opened later", async () => {
+		await mount(saved);
+		onCall = (call) => {
+			if (isSend(call)) change(call);
+			if (isSend(call) || isRead(call)) lost();
+		};
+		press("Send");
+		await harness.waitFor(() => /Press Send again/.test(harness.text()), "it");
+		const mail = stored.get(saved);
+		assert.ok(mail);
+		mail.status = "unfiled";
+		onCall = () => undefined;
+		press("Send");
+		await harness.waitFor(() => closed === 1, "the composer to close");
+
+		show({ isOpen: true, id: saved });
+		await harness.wait(AUTOSAVE_MS);
+		assert.equal(subject().value, "Invoice");
+		assert.equal(mail.status, "unfiled");
+	});
+
+	it("doesn't change a mail that remit has with text kept from before a reload", async () => {
+		session = signedIn();
+		sessionStorage.setItem(
+			`remit:unsaved-draft:${saved}`,
+			JSON.stringify({
+				partitionKey: "tenant",
+				edits: { ...message(saved, "Invoice, corrected") },
+			}),
+		);
+		const mail = stored.get(saved);
+		assert.ok(mail);
+		mail.status = "unfiled";
+		await mount(saved);
+		await harness.wait(AUTOSAVE_MS);
+
+		assert.equal(subject().value, "Invoice, corrected");
+		assert.ok(harness.query('[data-testid="compose-draft-gone"]'));
+		assert.equal(mail.status, "unfiled");
+	});
+
+	for (const [before, matches] of [
+		["save", isWrite],
+		["Send", isSend],
+	] as const)
+		it(`says nothing went wrong when the first Send arrives just before the next ${before}`, async () => {
+			await mount(saved);
+			let late: HttpCall | undefined;
+			onCall = (call) => {
+				if (!isSend(call)) return;
+				late = call;
+				lost();
+			};
+			press("Send");
+			await harness.waitFor(
+				() => /Press Send again/.test(harness.text()),
+				"it",
+			);
+			onCall = (call) => {
+				if (!late || !matches(call)) return;
+				change(late);
+				late = undefined;
+			};
+			press("Send");
+			await harness.waitFor(() => closed === 1, "the composer to close");
+			assert.deepEqual(delivered, ["Invoice"]);
+		});
+
 	it("sends it with the next press when remit never got it", async () => {
 		await mount(saved);
 		onCall = (call) => (isSend(call) ? lost() : undefined);
@@ -419,6 +654,11 @@ describe("a Send whose answer is lost", () => {
 
 		assert.match(harness.text(), /"Invoice" may not have been sent\./);
 		onCall = () => undefined;
+		show({ isOpen: true, id: saved });
+		await harness.waitFor(
+			() => subject().value === "Invoice, typed later",
+			"what was typed after Send",
+		);
 		await harness.wait(AUTOSAVE_MS);
 		assert.equal(stored.get(saved)?.subject, "Invoice, typed later");
 	});

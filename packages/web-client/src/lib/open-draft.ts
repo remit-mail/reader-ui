@@ -2,6 +2,9 @@
  * One message in the composer, from the moment it is opened. A new message gets
  * its id from its first save and a From change gives it another one, so whoever
  * asks for something holds this and reads the id when the request goes out.
+ *
+ * Whoever opens a message that still has something under way goes on with the
+ * same object, so there is one truth about whether it is being saved or sent.
  */
 export interface OpenDraft {
 	id: string | undefined;
@@ -26,13 +29,19 @@ export interface OpenDraft {
 	unanswered: number;
 	/** Where this tab keeps its text until the server has it. */
 	keptUnder: string | undefined;
-	/** What was sent when the answer to Send got lost: remit may have the mail. */
-	unansweredSend: string | undefined;
+	/** What the last Send carries. */
+	sent: string | undefined;
+	/** The answer to a Send got lost, so remit may have the mail. */
+	mayBeSent: boolean;
 	isBeingSent: boolean;
+	/** How many composers have it on screen. */
+	shownIn: number;
 	/** Its composer was closed, or has another draft open now. */
 	isLeft: boolean;
 	/** Sent or discarded, so nothing is saved to it any more. */
 	isClosed: boolean;
+	/** The server no longer has it: moved, sent or deleted somewhere else. */
+	isGone: boolean;
 }
 
 const opened = new Set<OpenDraft>();
@@ -46,13 +55,34 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		writes: Promise.resolve(),
 		unanswered: 0,
 		keptUnder: undefined,
-		unansweredSend: undefined,
+		sent: undefined,
+		mayBeSent: false,
 		isBeingSent: false,
+		shownIn: 0,
 		isLeft: false,
 		isClosed: false,
+		isGone: false,
 	};
 	opened.add(draft);
 	return draft;
+};
+
+const watchers = new Set<() => void>();
+
+/** Calls back when a draft is being sent, was closed or is gone. */
+export const watchOpenDrafts = (onChange: () => void): (() => void) => {
+	watchers.add(onChange);
+	return () => {
+		watchers.delete(onChange);
+	};
+};
+
+export const updateOpenDraft = (
+	draft: OpenDraft,
+	change: Partial<Pick<OpenDraft, "isBeingSent" | "isClosed" | "isGone">>,
+): void => {
+	Object.assign(draft, change);
+	for (const onChange of watchers) onChange();
 };
 
 export const isBeingSaved = (draft: OpenDraft): boolean =>
@@ -69,9 +99,7 @@ export const draftUnderWay = (
 	for (const draft of opened) {
 		const isUnderWay =
 			!draft.isClosed &&
-			(isBeingSaved(draft) ||
-				draft.isBeingSent ||
-				draft.unansweredSend !== undefined);
+			(isBeingSaved(draft) || draft.isBeingSent || draft.mayBeSent);
 		if (isUnderWay && isWanted(draft)) return draft;
 		if (!isUnderWay && (draft.isLeft || draft.isClosed)) opened.delete(draft);
 	}

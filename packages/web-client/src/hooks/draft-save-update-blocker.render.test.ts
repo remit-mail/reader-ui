@@ -28,6 +28,7 @@ test("a new draft finishes after unmount without reopening the composer", async 
 				navigations++;
 			},
 			onDraftSaved: () => undefined,
+			onIdFound: () => undefined,
 			onSaveFailed: () => undefined,
 			place: PLACE,
 		});
@@ -86,6 +87,7 @@ test("a draft larger than the tab may keep is still saved, and leaves no older c
 			outboxMessageId: "draft-1",
 			onDraftCreated: () => undefined,
 			onDraftSaved: () => undefined,
+			onIdFound: () => undefined,
 			onSaveFailed: () => undefined,
 			place: PLACE,
 		});

@@ -370,9 +370,10 @@ export const DiscardFailed: Story = {
 	},
 };
 
+/** Its Send never settles, so no story after it opens this draft. */
 export const Sending: Story = {
 	tags: ["!dev"],
-	args: { url: `/mail/${INBOX}/compose/out-misspelt` },
+	args: { url: `/mail/${INBOX}/compose/out-long-reply` },
 	parameters: {
 		msw: { handlers: mailHandlers(world, { send: "holds" }) },
 	},
