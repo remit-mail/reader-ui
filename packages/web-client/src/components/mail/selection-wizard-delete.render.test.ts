@@ -324,11 +324,8 @@ it("knows mail in Trash again when it was picked by its properties", async () =>
 	});
 });
 
-/**
- * Selects all 1,200 messages of a search the server counts to 1,000, and opens
- * the wizard on Delete.
- */
-const openSearchDelete = async (
+/** Selects all 1,200 messages of a search the server counts to 1,000. */
+const selectWholeSearch = async (
 	respond: (body: { messageIds: string[] }) => object,
 ) => {
 	const matching = Array.from({ length: 1200 }, (_, index) => `m${index}`);
@@ -397,14 +394,34 @@ const openSearchDelete = async (
 		() => mounted.text().includes('All 1,200 matching "npm" selected'),
 		"every match to be read",
 	);
+	return { mounted, router, requests, matching };
+};
+
+/** Selects the whole search, and opens the wizard on Delete. */
+const openSearchDelete = async (
+	respond: (body: { messageIds: string[] }) => object,
+) => {
+	const search = await selectWholeSearch(respond);
+	const { mounted } = search;
 	press(mounted, { key: "Delete" });
 	await pressInWizard(mounted, "Continue");
 	await mounted.waitFor(
 		() => mounted.text().includes('Delete all 1,200 messages matching "npm"'),
 		"the question",
 	);
-	return { mounted, router, requests, matching };
+	return search;
 };
+
+it("ends the whole search once a message in it is unticked", async () => {
+	const { mounted } = await selectWholeSearch(() => ({}));
+	press(mounted, { key: "j" });
+	press(mounted, { key: "x" });
+	await mounted.waitFor(
+		() => mounted.text().includes("messages selected"),
+		"the ticked rows",
+	);
+	assert.doesNotMatch(mounted.text(), /1,200/);
+});
 
 it("asks about every message of a search the server counts to 1,000, and moves those", async () => {
 	const { mounted, router, requests, matching } = await openSearchDelete(

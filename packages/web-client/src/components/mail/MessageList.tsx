@@ -392,6 +392,13 @@ export const MessageList = ({
 		clearSelection();
 	}, [clearSelection, clearEscalation, escalationPhaseKind]);
 
+	// The whole search stays selected only while the ticks stay as they were. A row
+	// that is unticked, Escape and Back end it, and its count. A run goes on.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a changed tick is what ends it
+	useEffect(() => {
+		if (!escalation.isRunning) clearEscalation();
+	}, [selectedIds]);
+
 	// Set when a keyboard command moves the roving cursor. Real DOM focus then
 	// follows the cursor onto the row once the virtualizer has rendered it, so
 	// the browser's own focus — and therefore Tab, Shift+Tab and the focus ring
@@ -1160,7 +1167,7 @@ export const MessageList = ({
 	// selection; the desktop toolbar only wires it while searching (below), where
 	// escalating past the loaded page is possible.
 	const selectionSelectAll =
-		escalation.phase.kind !== "escalated"
+		escalation.phase.kind === "idle"
 			? {
 					checked: allLoadedSelected,
 					indeterminate: selectedCount > 0 && !allLoadedSelected,
