@@ -235,6 +235,25 @@ describe("the invitation beside the open message", () => {
 		);
 	});
 
+	it("doesn't call the time free when the calendars couldn't be checked", async () => {
+		const answering = server(() => "Accepted");
+		await mount((call) =>
+			call.path.endsWith("/calendar-free-busy")
+				? httpError(500)
+				: answering(call),
+		);
+		await harness?.waitFor(
+			() => harness?.text().includes("Couldn't check your calendars") === true,
+			"the failed check to be stated",
+		);
+		press("Add to calendar");
+		await harness?.waitFor(
+			() => harness?.text().includes("On your calendar") === true,
+			"the card to read back the accepted state",
+		);
+		assert.doesNotMatch(harness?.text() ?? "", /Nothing else is booked/);
+	});
+
 	it("declines through the API", async () => {
 		await mount(server(() => "Declined"));
 		press("Decline");
@@ -447,6 +466,64 @@ describe("changing a suggestion beside the message before adding it", () => {
 			"the cancellation to be applied",
 		);
 		assert.equal(router.state.location.pathname, "/mail");
+	});
+});
+
+describe("a subscribed calendar behind the panel", () => {
+	const opened = async (items: RemitImapCalendarSuggestionResponse[]) => {
+		let reads = 0;
+		http = mockFetch(({ path }) => {
+			if (path.endsWith("/calendars/refresh")) {
+				reads += 1;
+				return { requestedAt: 100 };
+			}
+			if (path.endsWith("/calendars"))
+				return {
+					items: [
+						{
+							...calendars[0],
+							source: "Subscribed",
+							subscriptionEnabled: true,
+							subscriptionCheckedAt: reads * 100,
+							syncSequence: 1 + reads,
+						},
+					],
+				};
+			if (path.endsWith("/calendar-suggestions")) return { items };
+			if (path.endsWith("/calendar-free-busy") && reads > 0)
+				return {
+					items: [
+						{ start: "2026-09-01T08:30:00Z", end: "2026-09-01T10:00:00Z" },
+					],
+				};
+			return { items: [] };
+		});
+		harness = createDomHarness();
+		const router = threadRouter(Harness, "/mail/inbox/thread-1/msg-1");
+		await router.load();
+		harness.renderApp(createElement(RouterProvider, { router }));
+	};
+
+	it("is read again, and a new clash shows by itself", async () => {
+		await opened([invitation("Pending")]);
+		await harness?.waitFor(
+			() => harness?.text().includes("This clashes with") === true,
+			"the clash to show",
+			5000,
+		);
+		assert.equal(http?.to("/calendars/refresh").length, 1);
+	});
+
+	it("is left alone for a message that is not about a time", async () => {
+		await opened([]);
+		await harness?.waitFor(
+			() =>
+				http?.to("/calendar-suggestions").length === 1 &&
+				harness?.queryClient.isFetching() === 0,
+			"the panel to be read",
+		);
+		await harness?.wait(10);
+		assert.equal(http?.to("/calendars/refresh").length, 0);
 	});
 });
 

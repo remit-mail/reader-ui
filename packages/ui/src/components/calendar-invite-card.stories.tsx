@@ -1,7 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { expect, userEvent, within } from "storybook/test";
 import { CalendarInviteCard } from "./calendar-invite-card.js";
-import type { CalendarInvite, RsvpState } from "./calendar-types.js";
+import type {
+	CalendarClash,
+	CalendarClashCheck,
+	CalendarInvite,
+	RsvpState,
+} from "./calendar-types.js";
 import {
 	dentistClash,
 	kickoffInvite,
@@ -68,6 +74,82 @@ export const WithAClash: Story = {
 /** The same invitation on an empty afternoon. Silence would read as unchecked. */
 export const NothingBooked: Story = {
 	args: { ...base, clashes: [] },
+};
+
+/** The calendars are still being read, so the card can't say yet what it costs. */
+export const ReadingTheCalendars: Story = {
+	args: { ...base, clashes: "reading" },
+};
+
+/** The calendars couldn't be checked, so the card doesn't call the time free. */
+export const CouldNotCheck: Story = {
+	args: { ...base, clashes: "failed" },
+};
+
+const busy = (hours: string): CalendarClash => ({
+	id: hours,
+	label: `Busy ${hours}`,
+});
+
+const morning = [
+	"09:00 – 09:30",
+	"10:00 – 10:30",
+	"11:00 – 11:30",
+	"12:00 – 12:30",
+].map(busy);
+
+/** More than a line holds: the sentence counts them, and the day lists them. */
+export const SeveralClashes: Story = {
+	args: { ...base, clashes: morning },
+};
+
+const costs: Record<string, CalendarClashCheck> = {
+	Reading: "reading",
+	Failed: "failed",
+	Free: [],
+	One: [busy("14:00 – 15:00")],
+	Several: morning,
+	"Long title": [
+		busy("14:00 – 15:00, a yearly review with every team of the company"),
+	],
+};
+
+/**
+ * What it costs can come in while somebody is about to answer. Whatever that is,
+ * at a phone's width and in the panel, every button stays where it was.
+ */
+export const KeepsItsButtonsInPlace: Story = {
+	tags: ["!dev"],
+	render: () => {
+		const [cost, setCost] = useState("Reading");
+		return (
+			<>
+				{Object.keys(costs).map((name) => (
+					<button key={name} type="button" onClick={() => setCost(name)}>
+						{name}
+					</button>
+				))}
+				{["w-72", "w-88"].map((width) => (
+					<div key={width} className={width} data-testid="card">
+						<CalendarInviteCard {...base} clashes={costs[cost]} />
+					</div>
+				))}
+			</>
+		);
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const places = () =>
+			canvas
+				.getAllByTestId("card")
+				.flatMap((card) => within(card).getAllByRole("button"))
+				.map((button) => button.getBoundingClientRect().top);
+		const before = places();
+		for (const name of Object.keys(costs)) {
+			await userEvent.click(canvas.getByRole("button", { name }));
+			await expect(places()).toEqual(before);
+		}
+	},
 };
 
 /** Answered. The card keeps saying the organiser was never told. */

@@ -14,7 +14,7 @@ import { cn } from "../lib/cn.js";
 import { CalendarClashStrip } from "./calendar-clash-strip.js";
 import { CalendarParseBadge } from "./calendar-parse-badge.js";
 import type {
-	CalendarClash,
+	CalendarClashCheck,
 	CalendarColorId,
 	CalendarInvite,
 	RsvpState,
@@ -42,7 +42,7 @@ export interface CalendarInviteCardProps {
 	calendarName: string;
 	color: CalendarColorId;
 	/** Everything already booked over the proposed span. */
-	clashes: CalendarClash[];
+	clashes: CalendarClashCheck;
 	rsvp: RsvpState;
 	onAdd: () => void;
 	/** Wired only where a tentative answer can be stored. */
@@ -234,7 +234,7 @@ export function CalendarInviteCard({
 				</div>
 			)}
 
-			{!stale && <CalendarClashStrip clashes={clashes} />}
+			{!stale && <CalendarClashStrip clashes={clashes} steady />}
 
 			{attendees.length > 0 && (
 				<p className="text-xs uppercase tracking-wider text-faint">
@@ -244,12 +244,6 @@ export function CalendarInviteCard({
 
 			{failure !== "" && (
 				<FailureAlert title={failure} reportHref={reportHref} />
-			)}
-
-			{addBlocked !== undefined && (
-				<div className="rounded-md border border-warning/40 tint [--c:var(--fabric-warn)] p-2 text-xs text-foreground">
-					{addBlocked}
-				</div>
 			)}
 
 			{!stale &&
@@ -347,6 +341,12 @@ export function CalendarInviteCard({
 						</p>
 					</div>
 				))}
+
+			{addBlocked !== undefined && (stale || clashes !== "reading") && (
+				<div className="rounded-md border border-warning/40 tint [--c:var(--fabric-warn)] p-2 text-xs text-foreground">
+					{addBlocked}
+				</div>
+			)}
 		</section>
 	);
 }
