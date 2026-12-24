@@ -750,10 +750,6 @@ export const useSaveDraft = ({
 						refusal = error;
 						await readBeforeWrite(target, targetId, turn);
 						return update();
-					})
-					.catch((error: unknown) => {
-						if (isDraftGone(error)) markDraftGone(target);
-						throw error;
 					});
 				forgetDraftCopy(queryClient, targetId);
 				acknowledge(draft);
@@ -791,7 +787,6 @@ export const useSaveDraft = ({
 			adoptId,
 			readListAgain,
 			readBeforeWrite,
-			markDraftGone,
 			showSaveState,
 			queryClient,
 		],
@@ -821,6 +816,8 @@ export const useSaveDraft = ({
 					throw new ChangedElsewhereError();
 				})
 				.catch((error: unknown) => {
+					// A refused first save can be a 404 too, and that has no draft yet.
+					if (draft.id && isDraftGone(error)) markDraftGone(draft);
 					if (draft.written === written) draft.written = undefined;
 					throw error;
 				})
@@ -831,7 +828,7 @@ export const useSaveDraft = ({
 			draft.writes = settled(write);
 			return write;
 		},
-		[executeSave, readBeforeWrite],
+		[executeSave, readBeforeWrite, markDraftGone],
 	);
 
 	const saveDraft = useCallback(

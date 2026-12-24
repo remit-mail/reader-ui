@@ -1232,6 +1232,27 @@ describe("a draft that was changed somewhere else", () => {
 			await isANewMessage("Invoice from the phone");
 		});
 
+		it("says so at once when an older save finds it gone", async () => {
+			window.history.replaceState(null, "", `/mail/inbox/compose/${saved}`);
+			await mount(saved);
+			const save = holdFirst(isWrite, "early");
+			harness.type(subject(), "Invoice 2");
+			await save.reached();
+			changeElsewhere();
+			show({ isOpen: false });
+			show({ isOpen: true, id: saved });
+			await harness.waitFor(
+				() => subject().value === "Invoice from the phone",
+				"the newest text",
+			);
+			stored.delete(saved);
+			await save.answer();
+
+			assert.match(harness.text(), /What you typed is still below/);
+			isSaidOnce("Invoice from the phone");
+			await isANewMessage();
+		});
+
 		it("says it once when there are more texts, and has each of them", async () => {
 			await putAside();
 			changeElsewhere("Invoice from the tablet");
