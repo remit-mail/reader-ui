@@ -40,8 +40,9 @@
     <div id="root"></div>
     <!--
       The app's own error page arrives with its scripts. This one is for a script
-      that did not arrive, or that stopped before the first draw. The app's first
-      draw replaces it. Looks as FatalErrorScreen does.
+      that did not arrive, or that stopped before the first draw. Both happen
+      before the page has loaded; later the app may leave the root empty itself.
+      The app's first draw replaces this. Looks as FatalErrorScreen does.
     -->
     <script>
       addEventListener(
@@ -49,7 +50,7 @@
         function (event) {
           var root = document.getElementById("root");
           var fromScript = event.target === window || event.target.tagName === "SCRIPT";
-          if (!fromScript || root.firstChild) return;
+          if (!fromScript || root.firstChild || document.readyState === "complete") return;
           root.innerHTML =
             '<div role="alert" class="fixed inset-0 flex flex-col items-start gap-6 overflow-y-auto bg-destructive p-6 text-primary-foreground desktop:p-12">' +
             '<h1 class="text-2xl font-heading">Something broke</h1>' +

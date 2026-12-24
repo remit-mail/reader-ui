@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { JSDOM } from "jsdom";
@@ -17,10 +18,9 @@ test("a script that does not arrive leaves a page with a way back", () => {
 	assert.equal(document.querySelector("#root a")?.textContent, "Retry");
 });
 
-test("a later error leaves the app on the screen", () => {
-	const { document, Event, dispatchEvent } = page();
-	const root = document.getElementById("root");
-	root?.append("The app");
-	dispatchEvent(new Event("error"));
-	assert.equal(root?.textContent, "The app");
+test("an error after the page has loaded leaves the screen to the app", async () => {
+	const window = page();
+	await once(window, "load");
+	window.dispatchEvent(new window.Event("error"));
+	assert.equal(window.document.getElementById("root")?.childElementCount, 0);
 });
