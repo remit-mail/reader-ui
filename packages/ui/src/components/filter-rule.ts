@@ -172,8 +172,8 @@ export function previewCountSummary(preview: PreviewCount): string {
 	if (preview.status === "loading") return "Counting matches…";
 	if (preview.status === "error") return preview.reason;
 	if (preview.count === 0) return "No mail matches yet";
-	const noun = preview.count === 1 ? "message" : "messages";
-	const base = `${preview.count.toLocaleString()} ${noun} match`;
+	const matches = preview.count === 1 ? "message matches" : "messages match";
+	const base = `${preview.count.toLocaleString()} ${matches}`;
 	return preview.stale ? `${base} — recounting` : base;
 }
 

@@ -2,6 +2,7 @@ import { organizeOperationsPreviewOrganizeMutation } from "@remit/api-http-clien
 import { type PreviewCount, UNCOUNTABLE_PREDICATE_REASON } from "@remit/ui";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { callFailureReason } from "../lib/bulk-action-copy";
 import {
 	buildOrganizeInput,
 	type OrganizeMatchPredicate,
@@ -87,10 +88,7 @@ export const useRulePreview = (
 					if (latestRequested.current !== signature) return;
 					setState((previous) => ({
 						...previous,
-						error:
-							error instanceof Error
-								? error.message
-								: "Couldn't count matches.",
+						error: callFailureReason(error) ?? "Couldn't count matches.",
 						errorSignature: signature,
 					}));
 				});

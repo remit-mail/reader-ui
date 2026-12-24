@@ -1,6 +1,7 @@
 import {
 	messageBulkOperationsMoveMessages,
 	messageBulkOperationsUpdateFlags,
+	messageBulkOperationsUpdateMessageLabels,
 } from "@remit/api-http-client/sdk.gen.ts";
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import {
@@ -14,13 +15,12 @@ import {
 	useState,
 } from "react";
 import {
-	BULK_RUN_BUSY,
 	bulkActionFailureDetail,
 	bulkActionFailureTitle,
 	bulkRunBusyRefusal,
 	callFailureBanner,
-	refusedDeleteBanner,
-	refusedMoveBanner,
+	refusedBanner,
+	runRefusedBanner,
 } from "../../lib/bulk-action-copy";
 import {
 	type ApplyBatch,
@@ -41,6 +41,7 @@ import {
 	threadListCacheKeys,
 } from "../../lib/thread-list-cache";
 import { useErrorBanners } from "../ui/error-banner-context";
+import { isMessageNotFoundError } from "../ui/error-banners";
 import { isFolderRoleRefusal } from "../ui/folder-role-refusal";
 import {
 	isPlacementRefusal,
@@ -77,6 +78,18 @@ const applyBulkAction = (
 			return (
 				await messageBulkOperationsUpdateFlags({
 					body: { messageIds: ids, isRead: true },
+					signal,
+					throwOnError: true,
+				})
+			).data;
+		if (action.kind === "label")
+			return (
+				await messageBulkOperationsUpdateMessageLabels({
+					body: {
+						messageIds: ids,
+						labelId: action.labelId,
+						action: "Apply",
+					},
 					signal,
 					throwOnError: true,
 				})
@@ -295,6 +308,8 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 					role: refusal.role,
 					reason: refusal.reason,
 					action: { kind: "delete", count: left.length },
+					// Not awaited: the wizard or the list's bar shows this run, with its
+					// progress and Stop, and the prompt would cover both.
 					onAppointed: async () => {
 						// A screen that has gone can't hold the ending of the replay back:
 						// nobody would release it, and it would never be said.
@@ -304,15 +319,14 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 							targets: left,
 							claimEnding: follow && request.claimEnding,
 						});
-						follow?.(replay, left);
-						const replayed = await replay;
-						if (replayed.kind === "refused" && !follow) {
-							pushError({
-								title: bulkActionFailureTitle(action.kind, 0, left.length),
-								detail: replayed.reason,
-								reportDetail: BULK_RUN_BUSY,
-							});
+						if (follow) {
+							follow(replay, left);
+							return;
 						}
+						void replay.then((replayed) => {
+							if (replayed.kind === "refused")
+								pushError(runRefusedBanner(action.kind, left.length, replayed));
+						});
 					},
 				});
 			} else if (outcome.error && !reportedInPlace) {
@@ -329,7 +343,11 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 							)
 						: {
 								...failure,
-								detail: failure.detail ?? bulkActionFailureDetail(action.kind),
+								// The server refuses a whole batch for one message that is gone,
+								// and does so again on a second try.
+								detail: isMessageNotFoundError(outcome.error)
+									? "Some of this mail is no longer there. Select the mail again to go on."
+									: (failure.detail ?? bulkActionFailureDetail(action.kind)),
 								title: bulkActionFailureTitle(
 									action.kind,
 									outcome.done - outcome.refused,
@@ -347,9 +365,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				// hundred ids at a time, and a refusal in each would stack banners
 				// until the surface caps them. The count is the run's own total.
 				pushError(
-					action.kind === "move"
-						? refusedMoveBanner(outcome.refused, matched)
-						: refusedDeleteBanner(outcome.refused, matched, targets),
+					refusedBanner(action.kind, outcome.refused, matched, targets),
 				);
 			}
 			// Nobody is left showing this run, so the ending is said where the user

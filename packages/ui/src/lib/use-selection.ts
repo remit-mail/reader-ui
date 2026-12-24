@@ -48,8 +48,10 @@ export const deriveIsMultiSelectMode = (
 ): boolean => !isDesktop && selectedCount > 0;
 
 interface UseSelectionReturn {
-	/** Set of currently selected item IDs */
-	selectedIds: Set<string>;
+	/** Set of currently selected item IDs: `whole` while it is given. */
+	selectedIds: ReadonlySet<string>;
+	/** What the user ticked. Another set after each change to a tick, and only then. */
+	ticks: ReadonlySet<string>;
 	/** Number of selected items */
 	selectedCount: number;
 	/** Whether any items are selected */
@@ -203,63 +205,96 @@ export const nextFocusId = (
 /**
  * Hook for managing selection state in lists.
  * Supports single and multi-select operations.
+ *
+ * `whole` holds the listed rows of a selection that reaches past the list, so
+ * rows that load later are ticked too. A change starts from the ticks on screen,
+ * and the caller then drops `whole`.
  */
-export const useSelection = (): UseSelectionReturn => {
-	const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+export const useSelection = (
+	whole?: ReadonlySet<string>,
+): UseSelectionReturn => {
+	const [ticks, setTicks] = useState<ReadonlySet<string>>(new Set());
 	const [anchorId, setAnchorId] = useState<string | undefined>(undefined);
+	const selectedIds = whole ?? ticks;
+
+	const setSelectedIds = useCallback(
+		(change: (prev: ReadonlySet<string>) => ReadonlySet<string>) => {
+			setTicks((held) => {
+				const prev = whole ?? held;
+				const next = change(prev);
+				return next === prev ? held : next;
+			});
+		},
+		[whole],
+	);
 
 	const isSelected = useCallback(
 		(id: string) => selectedIds.has(id),
 		[selectedIds],
 	);
 
-	const toggle = useCallback((id: string) => {
-		setAnchorId(id);
-		setSelectedIds((prev) => {
-			const next = new Set(prev);
-			if (next.has(id)) {
-				next.delete(id);
-			} else {
+	const toggle = useCallback(
+		(id: string) => {
+			setAnchorId(id);
+			setSelectedIds((prev) => {
+				const next = new Set(prev);
+				if (next.has(id)) {
+					next.delete(id);
+				} else {
+					next.add(id);
+				}
+				return next;
+			});
+		},
+		[setSelectedIds],
+	);
+
+	const select = useCallback(
+		(id: string) => {
+			setAnchorId(id);
+			setSelectedIds((prev) => {
+				if (prev.has(id)) return prev;
+				const next = new Set(prev);
 				next.add(id);
-			}
-			return next;
-		});
-	}, []);
+				return next;
+			});
+		},
+		[setSelectedIds],
+	);
 
-	const select = useCallback((id: string) => {
-		setAnchorId(id);
-		setSelectedIds((prev) => {
-			if (prev.has(id)) return prev;
-			const next = new Set(prev);
-			next.add(id);
-			return next;
-		});
-	}, []);
+	const deselect = useCallback(
+		(id: string) => {
+			setSelectedIds((prev) => {
+				if (!prev.has(id)) return prev;
+				const next = new Set(prev);
+				next.delete(id);
+				return next;
+			});
+		},
+		[setSelectedIds],
+	);
 
-	const deselect = useCallback((id: string) => {
-		setSelectedIds((prev) => {
-			if (!prev.has(id)) return prev;
-			const next = new Set(prev);
-			next.delete(id);
-			return next;
-		});
-	}, []);
-
-	const selectAll = useCallback((ids: string[]) => {
-		setSelectedIds(new Set(ids));
-	}, []);
+	const selectAll = useCallback(
+		(ids: string[]) => {
+			setSelectedIds(() => new Set(ids));
+		},
+		[setSelectedIds],
+	);
 
 	const clearSelection = useCallback(() => {
 		setAnchorId(undefined);
-		setSelectedIds(new Set());
-	}, []);
+		setSelectedIds(() => new Set());
+	}, [setSelectedIds]);
 
-	const toggleAll = useCallback((ids: string[]) => {
-		setSelectedIds((prev) => {
-			const allSelected = ids.every((id) => prev.has(id));
-			return allSelected ? new Set() : new Set(ids);
-		});
-	}, []);
+	const toggleAll = useCallback(
+		(ids: string[]) => {
+			setSelectedIds((prev) => {
+				const allSelected = ids.every((id) => prev.has(id));
+				return allSelected ? new Set() : new Set(ids);
+			});
+		},
+		[setSelectedIds],
+	);
 
 	const setAnchor = useCallback((id: string) => {
 		setAnchorId(id);
@@ -268,13 +303,16 @@ export const useSelection = (): UseSelectionReturn => {
 	// Bails out to the same `prev` reference when nothing was dropped, so a
 	// caller can run this on every list refresh (e.g. an effect keyed on
 	// `threads`) without forcing a render each time.
-	const intersectWith = useCallback((currentIds: readonly string[]) => {
-		setSelectedIds((prev) => {
-			if (prev.size === 0) return prev;
-			const next = intersectSelectedIds(prev, currentIds);
-			return next.size === prev.size ? prev : next;
-		});
-	}, []);
+	const intersectWith = useCallback(
+		(currentIds: readonly string[]) => {
+			setSelectedIds((prev) => {
+				if (prev.size === 0) return prev;
+				const next = intersectSelectedIds(prev, currentIds);
+				return next.size === prev.size ? prev : next;
+			});
+		},
+		[setSelectedIds],
+	);
 
 	const selectRange = useCallback(
 		(orderedIds: string[], targetId: string, fallbackAnchor?: string) => {
@@ -286,7 +324,7 @@ export const useSelection = (): UseSelectionReturn => {
 			);
 			setSelectedIds((prev) => {
 				const range = computeRange(orderedIds, effectiveAnchor, targetId);
-				if (range.length === 0) return prev;
+				if (range.every((id) => prev.has(id))) return prev;
 				const next = new Set(prev);
 				for (const id of range) {
 					next.add(id);
@@ -300,13 +338,14 @@ export const useSelection = (): UseSelectionReturn => {
 			// a filtered/search-narrowed list can build a range within what's visible.
 			setAnchorId(effectiveAnchor);
 		},
-		[anchorId],
+		[anchorId, setSelectedIds],
 	);
 
 	return {
 		selectedIds,
+		ticks,
 		selectedCount: selectedIds.size,
-		hasSelection: selectedIds.size > 0,
+		hasSelection: whole !== undefined || ticks.size > 0,
 		isSelected,
 		toggle,
 		select,

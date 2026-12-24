@@ -16,14 +16,14 @@ let container: HTMLElement;
 let root: Root;
 let api: ReturnType<typeof useSelection>;
 
-function Harness() {
-	api = useSelection();
+function Harness({ whole }: { whole?: ReadonlySet<string> }) {
+	api = useSelection(whole);
 	return createElement("div", { id: "harness" });
 }
 
-const mount = () => {
+const mount = (whole?: ReadonlySet<string>) => {
 	act(() => {
-		root.render(createElement(Harness));
+		root.render(createElement(Harness, { whole }));
 	});
 };
 
@@ -132,5 +132,44 @@ describe("useSelection", () => {
 		const before = api.selectedIds;
 		run(() => api.intersectWith(["a"]));
 		assert.equal(api.selectedIds, before);
+	});
+});
+
+describe("useSelection of more than the list holds", () => {
+	/** "a" and "b" are ticked, and "c" loaded once everything was selected. */
+	const selectWhole = () => {
+		run(() => api.selectAll(["a", "b"]));
+		mount(new Set(["a", "b", "c"]));
+	};
+
+	it("ticks the rows that load later, and unticks one of those", () => {
+		selectWhole();
+		assert.deepEqual(selected(), ["a", "b", "c"]);
+
+		run(() => api.toggle("c"));
+		mount();
+		assert.deepEqual(selected(), ["a", "b"]);
+	});
+
+	it("keeps the other ticks when one is taken away", () => {
+		selectWhole();
+		run(() => api.toggle("a"));
+		mount();
+		assert.deepEqual(selected(), ["b", "c"]);
+	});
+
+	it("doesn't count a range inside the ticks as a change", () => {
+		selectWhole();
+		const { ticks } = api;
+		run(() => api.selectRange(ids, "c", "a"));
+		assert.equal(api.ticks, ticks);
+
+		run(() => api.selectRange(ids, "d", "a"));
+		assert.notEqual(api.ticks, ticks);
+	});
+
+	it("is a selection while none of it is listed", () => {
+		mount(new Set());
+		assert.equal(api.hasSelection, true);
 	});
 });
