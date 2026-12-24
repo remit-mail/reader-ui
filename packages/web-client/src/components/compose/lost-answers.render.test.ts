@@ -209,6 +209,10 @@ const subject = (): HTMLInputElement => {
 };
 const isOpen = () => harness.query("input[data-subject-field]") !== null;
 const press = (label: string) => harness.click(harness.byText("button", label));
+const discard = () => harness.click(harness.byLabel("Discard"));
+const UNSAVED = /Your message has unsaved content/;
+const asked = () =>
+	harness.waitFor(() => UNSAVED.test(harness.text()), "the question", 2000);
 const writeNew = (text: string) => {
 	const to = harness.query<HTMLInputElement>("#address-field-To");
 	assert.ok(to);
@@ -274,7 +278,8 @@ describe("closing a message", () => {
 			if (start === "saved") harness.type(subject(), "Invoice 2");
 			else writeNew("Lunch");
 			await harness.waitFor(() => http.calls.some(isWrite), "the save", 4000);
-			harness.click(harness.byLabel("Discard"));
+			discard();
+			assert.equal(closed, 1);
 			lose();
 			await harness.wait(100);
 
@@ -396,9 +401,108 @@ describe("closing a message", () => {
 			() => subject().value === "Not addressed yet",
 			"its text",
 		);
-		harness.click(harness.byLabel("Discard"));
+		discard();
+		await asked();
+		press("Discard");
 		await compose();
 		assert.equal(subject().value, "");
+	});
+});
+
+describe("Discard", () => {
+	const isAsking = () => UNSAVED.test(harness.text());
+
+	it("asks first when a save was refused, and not when all of it is saved", async () => {
+		await mount(saved);
+		onCall = (call) => (isWrite(call) ? httpError(500) : undefined);
+		harness.type(subject(), "Invoice 2");
+		await harness.wait(AUTOSAVE_MS);
+		onCall = () => undefined;
+		discard();
+		await asked();
+		assert.doesNotMatch(harness.text(), /Couldn't save draft/);
+		assert.equal(closed, 0);
+		press("Keep editing");
+		assert.equal(subject().value, "Invoice 2");
+
+		harness.type(subject(), "Invoice 3");
+		await harness.wait(AUTOSAVE_MS);
+		assert.equal(stored.get(saved)?.subject, "Invoice 3");
+		discard();
+		await harness.waitFor(() => !stored.has(saved), "the draft to go");
+		assert.equal(isAsking(), false);
+		assert.equal(closed, 1);
+	});
+
+	for (const start of ["saved", "new"])
+		it(`saves nothing first when somebody just typed in a ${start} message`, async () => {
+			await mount(start === "saved" ? saved : undefined);
+			if (start === "saved") harness.type(subject(), "Invoice 2");
+			else writeNew("Lunch");
+			discard();
+			assert.equal(isAsking(), false);
+			assert.equal(closed, 1);
+			await harness.wait(AUTOSAVE_MS);
+			assert.equal(http.calls.filter(isWrite).length, 0);
+			assert.equal(stored.has(saved), start === "new");
+		});
+
+	it("doesn't ask about an address that is only half typed", async () => {
+		await mount();
+		const to = harness.query<HTMLInputElement>("#address-field-To");
+		assert.ok(to);
+		harness.type(to, "friend@");
+		discard();
+		assert.equal(isAsking(), false);
+		assert.equal(closed, 1);
+	});
+
+	it("asks about text that came back unsaved, before anything else is typed", async () => {
+		await mount();
+		harness.type(subject(), "Not addressed yet");
+		leave();
+		await compose();
+		assert.equal(subject().value, "Not addressed yet");
+		discard();
+		await asked();
+		press("Discard");
+		await harness.waitFor(() => closed === 1, "the composer to close");
+	});
+
+	it("asks about text that came back until a save of it has worked", async () => {
+		await mount();
+		onCall = (call) => (isWrite(call) ? httpError(500) : undefined);
+		writeNew("Lunch");
+		leave();
+		await harness.waitFor(() => http.calls.some(isWrite), "the save", 4000);
+		onCall = () => undefined;
+		await compose();
+		assert.equal(subject().value, "Lunch");
+		discard();
+		await asked();
+		press("Keep editing");
+
+		await harness.waitFor(() => drafts().length === 1, "the save", 4000);
+		await harness.wait(50);
+		discard();
+		assert.equal(isAsking(), false);
+		await harness.waitFor(() => drafts().length === 0, "the draft to go");
+	});
+
+	it("goes on when another draft is opened during a save", async () => {
+		await mount(saved);
+		stored.set("other", message("other", "Other"));
+		const answer = hold(isWrite);
+		harness.type(subject(), "Invoice 2");
+		await harness.waitFor(() => http.calls.some(isWrite), "the save", 4000);
+		discard();
+		show({ isOpen: true, id: "other" });
+		await harness.waitFor(() => subject().value === "Other", "the other one");
+		answer();
+		await harness.waitFor(() => !stored.has(saved), "the draft to go");
+		assert.equal(closed, 1);
+		assert.equal(subject().value, "Other");
+		assert.ok(stored.has("other"));
 	});
 });
 
@@ -460,8 +564,15 @@ describe("a Send whose answer is lost", () => {
 		);
 		assert.doesNotMatch(harness.text(), /Draft saved/);
 		assert.equal(subject().value, "Invoice, corrected");
-		assert.equal(await closeRequestRef.current?.(), false);
+		assert.equal(await closeRequestRef.current?.(), true);
 		assert.equal(stored.get(saved)?.subject, "Invoice");
+		leave();
+		assert.match(harness.text(), /"Invoice, corrected" went out without them/);
+		await compose();
+		assert.equal(subject().value, "Invoice, corrected");
+		await harness.wait(AUTOSAVE_MS);
+		assert.deepEqual(drafts(), ["Invoice, corrected"]);
+		assert.doesNotMatch(harness.text(), /went out without them/);
 	});
 
 	for (const again of [false, true])
@@ -617,11 +728,12 @@ describe("a Send whose answer is lost", () => {
 		const mail = stored.get(saved);
 		assert.ok(mail);
 		mail.status = "unfiled";
-		assert.equal(await closeRequestRef.current?.(), false);
-		show({ isOpen: false });
-		show({ isOpen: true, id: saved });
-		await harness.wait(AUTOSAVE_MS);
+		assert.equal(await closeRequestRef.current?.(), true);
+		leave();
+		await compose();
 		assert.equal(subject().value, "Invoice, corrected");
+		await harness.wait(AUTOSAVE_MS);
+		assert.deepEqual(drafts(), ["Invoice, corrected"]);
 		assert.equal(mail.subject, "Invoice");
 		assert.equal(mail.status, "unfiled");
 	});
@@ -820,7 +932,10 @@ describe("a Send whose answer is lost", () => {
 		onCall = () => undefined;
 		await compose();
 		assert.equal(subject().value, "Lunch on Friday");
-		harness.click(harness.byLabel("Discard"));
+		discard();
+		await asked();
+		press("Discard");
+		await harness.waitFor(() => closed === 1, "the composer to close");
 	});
 
 	it("doesn't say that a closed message wasn't sent", async () => {
@@ -1191,15 +1306,18 @@ describe("a draft that was changed somewhere else", () => {
 			);
 			assert.match(
 				harness.text(),
-				/copy it into a new message\. The other text comes back when you start a new message\./,
+				/keep it as a new draft\. The other text comes back the next time you start a new message\./,
 			);
 		};
-		const isANewMessage = async (text = "Invoice 2") => {
-			leave();
-			await compose();
-			assert.equal(subject().value, text);
-			await harness.wait(AUTOSAVE_MS);
-			assert.deepEqual(drafts(), [text]);
+		/** The one from the screen comes first. */
+		const areNewMessages = async (...texts: string[]) => {
+			for (const text of texts) {
+				leave();
+				await compose();
+				assert.equal(subject().value, text);
+				await harness.wait(AUTOSAVE_MS);
+			}
+			assert.deepEqual(drafts(), texts);
 		};
 
 		for (const host of ["with", "without"])
@@ -1212,7 +1330,7 @@ describe("a draft that was changed somewhere else", () => {
 				await harness.waitFor(() => closed === 1, "the composer to close");
 
 				isSaidOnce("Invoice from the phone");
-				await isANewMessage();
+				await areNewMessages("Invoice 2");
 			});
 
 		it("makes one of it while the text on the screen stays", async () => {
@@ -1224,7 +1342,7 @@ describe("a draft that was changed somewhere else", () => {
 			assert.equal(subject().value, "Invoice 3");
 			isSaidInTheAlert();
 			assert.doesNotMatch(harness.text(), CHANGED);
-			await isANewMessage();
+			await areNewMessages("Invoice 3", "Invoice 2");
 		});
 
 		it("makes one of the text from somewhere else that was replaced here", async () => {
@@ -1238,7 +1356,7 @@ describe("a draft that was changed somewhere else", () => {
 			show({ isOpen: true, id: saved });
 			await harness.waitFor(() => closed === 1, "the composer to close");
 			isSaidOnce("Invoice 2");
-			await isANewMessage("Invoice from the phone");
+			await areNewMessages("Invoice from the phone");
 		});
 
 		it("says so at once when an older save finds it gone", async () => {
@@ -1258,7 +1376,18 @@ describe("a draft that was changed somewhere else", () => {
 			await save.answer();
 
 			isSaidInTheAlert();
-			await isANewMessage();
+			await areNewMessages("Invoice from the phone", "Invoice 2");
+		});
+
+		it("has both texts when it was left before a save found it gone", async () => {
+			await putAside();
+			stored.delete(saved);
+			harness.type(subject(), "Invoice 3");
+			leave();
+			await harness.wait(AUTOSAVE_MS);
+
+			assert.match(harness.text(), /"Invoice 3" was already sent, deleted/);
+			await areNewMessages("Invoice 3", "Invoice 2");
 		});
 
 		it("says it once when there are more texts, and has each of them", async () => {
@@ -1274,13 +1403,7 @@ describe("a draft that was changed somewhere else", () => {
 			await harness.waitFor(() => closed === 1, "the composer to close");
 
 			isSaidOnce("Invoice from the tablet");
-			for (const text of ["Invoice 3", "Invoice 2"]) {
-				leave();
-				await compose();
-				assert.equal(subject().value, text);
-				await harness.wait(AUTOSAVE_MS);
-			}
-			assert.deepEqual(drafts(), ["Invoice 3", "Invoice 2"]);
+			await areNewMessages("Invoice 3", "Invoice 2");
 		});
 	});
 });

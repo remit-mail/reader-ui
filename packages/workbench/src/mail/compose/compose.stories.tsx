@@ -369,6 +369,17 @@ const FROM_THE_PHONE =
 	"Thanks, that works for me. Could we start at ten, though? The room is free until noon.";
 
 /** Each story has its own, because the page keeps the text of the last one. */
+const offsite = (id: string) =>
+	outboxMessage({
+		id,
+		accountId: WORK,
+		to: "ada@acme.example",
+		subject: "Re: Offsite",
+		body: PLAIN_DRAFT,
+		status: "draft",
+		ago: 0,
+	});
+
 const changedElsewhere = (id: string) => ({
 	args: { url: `/mail/${INBOX}/compose/out-${id}` },
 	parameters: {
@@ -376,17 +387,7 @@ const changedElsewhere = (id: string) => ({
 			handlers: mailHandlers(
 				{
 					...world,
-					outbox: [
-						outboxMessage({
-							id,
-							accountId: WORK,
-							to: "ada@acme.example",
-							subject: "Re: Offsite",
-							body: PLAIN_DRAFT,
-							status: "draft",
-							ago: 0,
-						}),
-					],
+					outbox: [offsite(id)],
 				},
 				{ changedElsewhere: FROM_THE_PHONE },
 			),
@@ -453,6 +454,74 @@ export const PhoneDraftChangedWhileTyping: Story = {
 			page().getByRole("region", { name: "Other text" }),
 		).toHaveFocus();
 	},
+};
+
+const offsiteDraft = (id: string, options: MailHandlerOptions) => ({
+	args: { url: `/mail/${INBOX}/compose/out-${id}` },
+	parameters: {
+		msw: {
+			handlers: mailHandlers({ ...world, outbox: [offsite(id)] }, options),
+		},
+	},
+});
+
+/** What was typed is a new message once somebody leaves it, and a notice says so. */
+export const DraftGoneAndLeft: Story = {
+	...offsiteDraft("gone", { deletedElsewhere: true }),
+	play: async () => {
+		const editor = await page().findByTestId("compose-body-plain");
+		await waitFor(() => expect(editor).toHaveValue(PLAIN_DRAFT));
+		await userEvent.type(editor, "See you there.");
+		await page().findByTestId("compose-draft-gone", {}, { timeout: 5000 });
+		await userEvent.click(page().getByRole("button", { name: "Close" }));
+		await page().findByText(/To go on with your text, start a new message/);
+		await waitFor(() =>
+			expect(page().queryByTestId("compose-body-plain")).toBeNull(),
+		);
+		await userEvent.click(
+			page().getByRole("button", { name: /^(Compose|New message)$/ }),
+		);
+		await waitFor(() =>
+			expect(
+				page().getByTestId<HTMLTextAreaElement>("compose-body-plain").value,
+			).toContain("See you there."),
+		);
+	},
+};
+
+export const PhoneDraftGoneAndLeft: Story = {
+	...DraftGoneAndLeft,
+	...offsiteDraft("gone-phone", { deletedElsewhere: true }),
+	globals: phone,
+};
+
+/** Its save was refused, so what was typed is nowhere else and Discard asks. */
+export const DiscardNotSaved: Story = {
+	...offsiteDraft("discard-not-saved", { draftSave: "refused" }),
+	play: async () => {
+		const editor = await page().findByTestId("compose-body-plain");
+		await waitFor(() => expect(editor).toHaveValue(PLAIN_DRAFT));
+		await userEvent.type(editor, "See you there.");
+		await page().findByText("Save failed", {}, { timeout: 5000 });
+		await userEvent.click(page().getByRole("button", { name: "Discard" }));
+		const question = await page().findByRole("dialog", {
+			name: "Discard draft?",
+		});
+		await waitFor(() =>
+			expect(
+				within(question).getByRole("button", { name: "Keep editing" }),
+			).toHaveFocus(),
+		);
+		await expect((editor as HTMLTextAreaElement).value).toContain(
+			"See you there.",
+		);
+	},
+};
+
+export const PhoneDiscardNotSaved: Story = {
+	...DiscardNotSaved,
+	...offsiteDraft("discard-not-saved-phone", { draftSave: "refused" }),
+	globals: phone,
 };
 
 export const DiscardFailed: Story = {
@@ -739,6 +808,8 @@ export const ForwardWithoutTheRefusedFile: Story = {
 		);
 		await waitFor(() => expect(attachments()).toEqual(["attached"]));
 		await expect(page().queryByTestId("compose-refused-files")).toBeNull();
+		// Its next save would find no draft in the next story, which then gets this text.
+		await userEvent.click(page().getByRole("button", { name: "Discard" }));
 	},
 };
 

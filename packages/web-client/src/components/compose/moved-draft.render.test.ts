@@ -111,6 +111,7 @@ function Composer() {
 		: null;
 }
 const mount = () => {
+	window.history.replaceState(null, "", "/mail/inbox/compose/draft-a");
 	http = mockFetch((call) => {
 		if (call.path === "/api/session")
 			return new Response(JSON.stringify({ partitionKey: "P" }), {
@@ -232,6 +233,10 @@ describe("typed text on a draft the server no longer has", () => {
 		await typeOnGoneDraft();
 		await pressSend();
 		harness.click(harness.byLabel("Discard"));
+		await harness.wait(100);
+		assert.match(harness.text(), /Your message has unsaved content/);
+		assert.equal(closed, 0);
+		harness.click(harness.byText("button", "Discard"));
 		await harness.wait(100);
 		assert.equal(closed, 1);
 		assert.equal(requests("DELETE"), 0);

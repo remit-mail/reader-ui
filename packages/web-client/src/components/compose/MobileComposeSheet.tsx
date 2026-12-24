@@ -9,6 +9,7 @@ import {
 } from "../../routing";
 import { type CloseAnswer, ComposeForm } from "./ComposeForm";
 import { composeSurfaceTitle } from "./compose-title";
+import { DISCARD_UNSAVED_QUESTION } from "./draft-failure-copy";
 
 export const MobileComposeSheet = () => {
 	const outboxMessageId = useComposeDraftId();
@@ -89,10 +90,7 @@ export const MobileComposeSheet = () => {
 			<ConfirmPrompt
 				isOpen={showConfirm}
 				title={saveFailure ? "Couldn't save draft" : "Discard draft?"}
-				description={
-					saveFailure ??
-					"Your message has unsaved content. Are you sure you want to discard it?"
-				}
+				description={saveFailure ?? DISCARD_UNSAVED_QUESTION}
 				confirmLabel="Discard"
 				cancelLabel="Keep editing"
 				destructive

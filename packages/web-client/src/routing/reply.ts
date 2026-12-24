@@ -272,13 +272,15 @@ export function replyToThread(
  * draft arriving under it is neither another step of history nor a move away
  * from what they have open over the conversation.
  */
-export function useAdoptReplyDraft(): (outboxMessageId: string) => void {
+export function useAdoptReplyDraft(): (
+	outboxMessageId: string | undefined,
+) => void {
 	const navigate = useNavigate();
 	const browsed = useBrowsedList();
 	const surface = useReplySurface();
 
 	return useCallback(
-		(outboxMessageId: string) => {
+		(outboxMessageId: string | undefined) => {
 			if (surface?.kind !== "reply") return;
 			navigate({
 				...replyTarget(
