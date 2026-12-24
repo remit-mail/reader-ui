@@ -5,6 +5,7 @@ import { cn } from "../lib/cn.js";
 import { DESKTOP_MEDIA_QUERY } from "../lib/layout-breakpoints.js";
 import { type OverlayAnswers, useOverlayScope } from "../lib/overlay-scope.js";
 import { useMatchMedia } from "../lib/use-match-media.js";
+import { ABOVE_SHEET, NoticePlace } from "./notice-place.js";
 import { RightPanel } from "./shell/RightPanel.js";
 import { Sheet } from "./shell/Sheet.js";
 
@@ -93,13 +94,15 @@ function PresentSheet({
 	});
 
 	return createPortal(
-		<div className="pointer-events-none fixed inset-0 z-50">
+		// Shorter while it holds a notice, which sits above it.
+		<div className="pointer-events-none fixed inset-0 z-50 has-[[data-notice-place]:not(:empty)]:**:[[role=dialog]]:max-h-[65%]">
 			<Sheet
 				title={title}
 				open={open}
 				onClose={onClose}
 				onClosed={onClosed}
 				initialFocus={initialFocus}
+				actions={<NoticePlace className={ABOVE_SHEET} />}
 			>
 				<div className="flex flex-col gap-4 px-2">
 					{description && (
@@ -163,11 +166,16 @@ function OpenPanel({
 									fill ? "-mx-6 -mb-6 min-h-0 overflow-hidden" : "gap-4",
 								)}
 							>
+								{/* First in the page, so a place that the content holds comes before it. */}
+								{fill && <NoticePlace className="order-last" />}
 								{children}
-								{footer && (
+								{footer ? (
 									<div className="sticky -bottom-6 -mx-6 mt-auto -mb-6 flex flex-wrap gap-2 bg-card px-6 py-4">
+										<NoticePlace className="-mx-6 basis-[calc(100%+3rem)]" />
 										{footer}
 									</div>
+								) : (
+									!fill && <NoticePlace inScroller className="bg-card" />
 								)}
 							</div>
 						</RightPanel>

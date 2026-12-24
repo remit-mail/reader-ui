@@ -63,6 +63,7 @@ const sourceMessage = {
 
 interface VisualViewportStub {
 	height: number;
+	scale: number;
 	addEventListener: (type: string, listener: () => void) => void;
 	removeEventListener: (type: string, listener: () => void) => void;
 }
@@ -71,6 +72,7 @@ const listeners = new Set<() => void>();
 
 const viewport: VisualViewportStub = {
 	height: 0,
+	scale: 1,
 	addEventListener: (_type, listener) => {
 		listeners.add(listener);
 	},

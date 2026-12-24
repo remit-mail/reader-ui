@@ -9,6 +9,7 @@ import {
 	FailureAlert,
 	type FolderTreeNode,
 	FolderTreePicker,
+	NoticePlace,
 	SidePanel,
 } from "@remit/ui";
 import {
@@ -334,6 +335,7 @@ export function DeleteFolderDialog({
 						labels={{ filterPlaceholder: "Move emails to…" }}
 					/>
 				</div>
+				<NoticePlace />
 				{/* Tapping a folder both picks it and opens it, so the move and the
 				delete wait for this confirmation — otherwise the first tap on the way
 				to a nested destination would empty the folder and remove it, with no

@@ -255,6 +255,11 @@ export { MobileSearchView } from "./components/mobile-search-view.js";
 export { MoveDrawer } from "./components/move-drawer.js";
 export { NavSidebar } from "./components/nav-sidebar.js";
 export { NoThreadSelected } from "./components/no-thread-selected.js";
+export {
+	NoticePlace,
+	NoticePlaces,
+	usePagePlace,
+} from "./components/notice-place.js";
 export { OutboxRow } from "./components/outbox-row.js";
 export type { OutboxStatus } from "./components/outbox-status-badge.js";
 export { OverflowMenu } from "./components/overflow-menu.js";
@@ -558,6 +563,7 @@ export {
 	type ServerSecurity,
 	securityToApi,
 } from "./lib/server-security.js";
+export { keyboardHeight } from "./lib/use-keyboard-lift.js";
 export { useListCursor } from "./lib/use-list-cursor.js";
 export { useMatchMedia } from "./lib/use-match-media.js";
 export {

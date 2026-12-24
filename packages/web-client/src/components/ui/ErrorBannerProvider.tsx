@@ -1,4 +1,4 @@
-import { PageBanner } from "@remit/ui";
+import { NoticePlaces, PageBanner } from "@remit/ui";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { bannerReportHref, ErrorBannerContext } from "./error-banner-context";
 import {
@@ -39,13 +39,15 @@ export const ErrorBannerProvider = ({ children }: { children: ReactNode }) => {
 
 	return (
 		<ErrorBannerContext.Provider value={value}>
-			<PageBanner entries={errors} onDismiss={dismissError} />
-			{children}
+			<NoticePlaces>
+				<PageBanner entries={errors} onDismiss={dismissError} />
+				{children}
+			</NoticePlaces>
 		</ErrorBannerContext.Provider>
 	);
 };
 
-/** The column that fills the window, with the page banner over its top. */
+/** The column that fills the window, and the page banner. */
 export const AppPage = ({ children }: { children: ReactNode }) => (
 	<div className="flex h-dvh max-h-full flex-col">
 		<ErrorBannerProvider>{children}</ErrorBannerProvider>

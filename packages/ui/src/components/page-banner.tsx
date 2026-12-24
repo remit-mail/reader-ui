@@ -1,5 +1,10 @@
+import { useRef } from "react";
+import { createPortal } from "react-dom";
+import { cn } from "../lib/cn.js";
+import { useKeyboardLift } from "../lib/use-keyboard-lift.js";
 import { ButtonLink } from "./button-link.js";
 import { type AlertSeverity, SeverityAlert } from "./failure-alert.js";
+import { useFrontPlace } from "./notice-place.js";
 
 export type PageBannerSeverity = AlertSeverity;
 
@@ -35,34 +40,63 @@ export interface PageBannerProps {
 /** Most urgent first. */
 const SEVERITIES: readonly PageBannerSeverity[] = ["error", "warning"];
 
+/** A second tap on the cross comes within this time. */
+const SECOND_TAP_MS = 400;
+
 /**
- * The page-wide banner, over the top of the page, so nothing below it moves when
- * it comes or goes. It is for what went wrong: an action that worked shows in the
- * page itself. Banners never stack: one shows at a time and says how many wait
+ * The room of a notice stays empty for a moment after it goes. What moves back into
+ * it, such as Discard under a short reply, is not there yet for a second tap.
+ */
+const keepRoom = (notice: HTMLElement) => {
+	const room = document.createElement("div");
+	room.style.height = `${notice.offsetHeight}px`;
+	notice.before(room);
+	setTimeout(() => room.remove(), SECOND_TAP_MS);
+};
+
+/**
+ * The page-wide banner. It is for what went wrong: an action that worked shows in
+ * the page itself. Banners never stack: one shows at a time and says how many wait
  * behind it.
  *
- * It layers over an open sheet or panel, so a failure raised from one is seen.
+ * On a desktop it lies over the top of the page. A phone has no room to spare
+ * there, so it sits in the `NoticePlace` of what lies on top, or at the foot of the
+ * page around it, and above the keyboard while that is open. Either way nothing
+ * moves when it comes or goes, and a failure raised from an open sheet or panel is
+ * seen.
  */
 export function PageBanner({ entries, onDismiss }: PageBannerProps) {
+	const front = useFrontPlace(entries.length > 0);
 	const [entry] = SEVERITIES.flatMap((kind) =>
 		entries.filter(({ severity }) => severity === kind).reverse(),
 	);
+	const lift = useKeyboardLift();
+	const card = useRef<HTMLDivElement>(null);
 	if (!entry) return null;
 	const { id, severity, title, detail, action, reportHref, onRetry } = entry;
 	const waiting = entries.length - 1;
-	const dismiss = () => onDismiss(id);
+	const dismiss = () => {
+		const notice = card.current?.closest("section");
+		if (front && notice && waiting === 0) keepRoom(notice);
+		onDismiss(id);
+	};
 	const retry =
 		onRetry &&
 		(() => {
 			dismiss();
 			onRetry();
 		});
-	return (
+	const banner = (
 		<section
+			ref={lift}
 			aria-label="Notifications"
-			className="pointer-events-none fixed inset-x-0 top-0 z-[60] px-2 pt-[calc(0.5rem+env(safe-area-inset-top,0px))]"
+			className={cn(
+				"p-2 desktop:pointer-events-none desktop:fixed desktop:inset-x-0 desktop:top-0 desktop:z-[60] desktop:pt-[calc(0.5rem+env(safe-area-inset-top,0px))] desktop:pb-0",
+				!front && "order-last pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]",
+			)}
 		>
 			<SeverityAlert
+				ref={card}
 				key={id}
 				severity={severity}
 				title={title}
@@ -97,4 +131,5 @@ export function PageBanner({ entries, onDismiss }: PageBannerProps) {
 			</SeverityAlert>
 		</section>
 	);
+	return front ? createPortal(banner, front) : banner;
 }
