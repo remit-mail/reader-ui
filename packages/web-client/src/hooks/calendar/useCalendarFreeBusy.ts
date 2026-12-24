@@ -23,7 +23,7 @@ import type { CalendarWindow } from "./window";
 
 export interface CalendarFreeBusyResult {
 	spans: RemitImapCalendarFreeBusySpan[];
-	/** True until every window has answered. */
+	/** True until every window has answered, and while a failed one is asked again. */
 	isLoading: boolean;
 	error: unknown;
 	refetch: () => void;
@@ -49,7 +49,11 @@ export function useCalendarFreeBusyWeeks(
 		// The library keeps `spans` the same array until an answer changes it.
 		combine: (results) => ({
 			spans: results.flatMap((result) => result.data?.items ?? []),
-			isLoading: results.some((result) => result.isPending),
+			isLoading: results.some(
+				(result) =>
+					result.isPending ||
+					(result.isFetching && calendarWindowError(result, staysCurrent)),
+			),
 			error:
 				results
 					.map((result) => calendarWindowError(result, staysCurrent))

@@ -184,6 +184,13 @@ export function useIntelligenceCalendar(
 	const otherFailure =
 		working.failure.suggestionId === invitationId ? "" : working.failure.text;
 
+	const unchecked =
+		gate === "loading" || freeBusy.isLoading
+			? ("reading" as const)
+			: freeBusy.error
+				? ("failed" as const)
+				: undefined;
+
 	const standing = invitation ? inviteStanding(invitation) : undefined;
 	const invite =
 		invitation && standing
@@ -198,14 +205,11 @@ export function useIntelligenceCalendar(
 							?.name ?? "Calendar",
 					color: colorByCalendarId[defaultCalendarId] ?? "cal-1",
 					clashes:
-						gate === "loading" || freeBusy.isLoading
-							? ("reading" as const)
-							: freeBusy.error
-								? ("failed" as const)
-								: clashesOver(
-										{ start: invitation.dtStart, end: invitation.dtEnd },
-										freeBusy.spans,
-									),
+						unchecked ??
+						clashesOver(
+							{ start: invitation.dtStart, end: invitation.dtEnd },
+							freeBusy.spans,
+						),
 					rsvp: standing.rsvp,
 					busy: working.answering === invitation.suggestionId,
 					failure: inviteFailure,
@@ -376,7 +380,7 @@ export function useIntelligenceCalendar(
 			data: {
 				invite,
 				prose:
-					working.offering && date !== ""
+					working.offering && date !== "" && unchecked === undefined
 						? {
 								dayLabel: formatDayLabel(date),
 								proposals: [],
