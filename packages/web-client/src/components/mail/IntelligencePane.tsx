@@ -311,36 +311,40 @@ function WiredPanel({
 		[threadData, spamAction],
 	);
 
-	const handleNotSpam = useCallback(() => {
-		if (spamAction === "undoSpamReport") {
-			notSpam([thread.messageId]);
-			return;
-		}
-		void loadConversation(queryClient, thread.threadId).then(
-			(messages) => {
-				const ids = new Set([thread.messageId]);
-				for (const message of messages) {
-					if (message.mailboxId === junkMailboxId) ids.add(message.messageId);
-				}
-				moveOutOfSpam([...ids]);
-			},
-			(error) =>
-				pushError({
-					title: "Couldn't move this conversation out of Spam",
-					detail: "Its mail didn't load, so nothing has changed.",
-					error,
-				}),
-		);
-	}, [
-		notSpam,
-		moveOutOfSpam,
-		queryClient,
-		pushError,
-		spamAction,
-		thread.messageId,
-		thread.threadId,
-		junkMailboxId,
-	]);
+	const handleNotSpam = useCallback(
+		function moveOut(): void {
+			if (spamAction === "undoSpamReport") {
+				notSpam([thread.messageId]);
+				return;
+			}
+			void loadConversation(queryClient, thread.threadId).then(
+				(messages) => {
+					const ids = new Set([thread.messageId]);
+					for (const message of messages) {
+						if (message.mailboxId === junkMailboxId) ids.add(message.messageId);
+					}
+					moveOutOfSpam([...ids]);
+				},
+				(error) =>
+					pushError({
+						title: "Couldn't move this conversation out of Spam",
+						detail: "Its mail didn't load, so nothing has changed.",
+						error,
+						onRetry: moveOut,
+					}),
+			);
+		},
+		[
+			notSpam,
+			moveOutOfSpam,
+			queryClient,
+			pushError,
+			spamAction,
+			thread.messageId,
+			thread.threadId,
+			junkMailboxId,
+		],
+	);
 
 	const handleReportSpam = useCallback(() => {
 		recordRescueSentToJunk(telemetry, {

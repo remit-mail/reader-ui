@@ -45,9 +45,18 @@ const account = makeAccount({
 	folderAppointments: [
 		{ role: "Inbox", mailboxId: "inbox", source: "Appointed" },
 		{ role: "Trash", mailboxId: "trash", source: "Appointed" },
+		{ role: "Archive", mailboxId: "archive", source: "Appointed" },
+		{ role: "Junk", mailboxId: "junk", source: "Appointed" },
 	],
 });
-const folders = ["inbox", "trash", "invoices", "projects"].map((mailboxId) =>
+const folders = [
+	"inbox",
+	"trash",
+	"archive",
+	"junk",
+	"invoices",
+	"projects",
+].map((mailboxId) =>
 	makeMailbox({
 		mailboxId,
 		fullPath: mailboxId === "inbox" ? "INBOX" : mailboxId,
@@ -88,15 +97,18 @@ interface Conversation {
 	length: number;
 	opened: string;
 	sendsToken?: boolean;
+	/** The folder all of its mail is in, which is also the list it is opened from. */
+	folder?: string;
 }
 
 const openConversation = async (
 	options: DomOptions,
-	{ length, opened, sendsToken = true }: Conversation,
+	{ length, opened, sendsToken = true, folder = "inbox" }: Conversation,
 ) => {
 	folderOf = new Map(
-		Array.from({ length }, (_, index) => [mail(index + 1), "inbox"]),
+		Array.from({ length }, (_, index) => [mail(index + 1), folder]),
 	);
+	const listed = rows().filter(({ messageId }) => messageId === opened);
 	laterPage = () => undefined;
 	http = mockFetch(async ({ path, body, url }) => {
 		if (path === "/config") return makeConfig([account]);
@@ -135,8 +147,10 @@ const openConversation = async (
 				}
 			);
 		}
+		if (messageIds.length > 0)
+			return { successCount: messageIds.length, failureCount: 0 };
 		if (path.includes("/messages/")) return describedMessage;
-		return { items: [] };
+		return { items: path.includes("/threads") ? listed : [] };
 	});
 	const mounted = createDomHarness(options);
 	harness = mounted;
@@ -144,7 +158,7 @@ const openConversation = async (
 		mounted.queryClient,
 		noopTelemetry,
 		createMemoryHistory({
-			initialEntries: [`/mail/inbox/${THREAD_ID}/${opened}`],
+			initialEntries: [`/mail/${folder}/${THREAD_ID}/${opened}`],
 		}),
 	);
 	await router.load();
@@ -182,6 +196,18 @@ const moveConversation = async (mounted: DomHarness, folder: string) => {
 	mounted.click(mounted.byText("button", `Move to ${folder}`));
 	await settle(mounted);
 };
+
+/** How many mails each request took. */
+const batches = (path: string) =>
+	http
+		?.to(path)
+		.map(({ body }) => (body as { messageIds: string[] }).messageIds.length);
+
+const press = (mounted: DomHarness, key: string) =>
+	mounted.dispatch(
+		mounted.window,
+		new mounted.window.KeyboardEvent("keydown", { key, bubbles: true }),
+	);
 
 /** Holds later pages back until the returned function lets them through. */
 const holdLaterPages = () => {
@@ -267,14 +293,7 @@ describe("a conversation of 130 mails", () => {
 			5_000,
 		);
 		await settle(mounted);
-		assert.deepEqual(
-			http
-				?.to("/messages/delete")
-				.map(
-					({ body }) => (body as { messageIds: string[] }).messageIds.length,
-				),
-			[100, 30],
-		);
+		assert.deepEqual(batches("/messages/delete"), [100, 30]);
 	});
 
 	it("leaves an old mail in the folder it was put in after it was opened", async () => {
@@ -297,6 +316,49 @@ describe("a conversation of 130 mails", () => {
 		assert.equal(folderOf.get(mail(3)), "invoices");
 		await settle(mounted);
 		assert.match(mounted.text(), /Couldn't move 1 of 130 messages/);
+	});
+
+	it("leaves an old mail that was moved while its row still said the old folder", async () => {
+		const opening = openConversation(PHONE, { length: 130, opened: mail(7) });
+		folderOf.set(mail(7), "invoices");
+		const mounted = await opening;
+		await shows(mounted, 130);
+		await settle(mounted);
+
+		mounted.click(mounted.byText("button", "Archive"));
+		await settle(mounted);
+
+		assert.equal(folderOf.get(mail(7)), "invoices");
+		assert.match(mounted.text(), /Couldn't move this message/);
+	});
+
+	it("is marked unread whole", async () => {
+		const mounted = await openConversation(DESKTOP, {
+			length: 130,
+			opened: mail(130),
+			folder: "projects",
+		});
+		await shows(mounted, 130);
+
+		press(mounted, "u");
+		await settle(mounted);
+
+		assert.deepEqual(batches("/messages/flags"), [100, 30]);
+	});
+
+	it("is taken out of Spam whole", async () => {
+		const mounted = await openConversation(DESKTOP, {
+			length: 130,
+			opened: mail(130),
+			folder: "junk",
+		});
+		press(mounted, "i");
+		await settle(mounted);
+
+		mounted.click(mounted.byText("button", "Not spam"));
+		await settle(mounted);
+
+		assert.deepEqual(batches("/messages/not-spam"), [100, 30]);
 	});
 
 	it("keeps what is there when the rest fails, and takes nothing until it is all there", async () => {

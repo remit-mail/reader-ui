@@ -135,8 +135,12 @@ export const ConversationView = ({
 		return () => startOpenedFolders();
 	}, [threadId]);
 	useEffect(() => {
-		if (!isFetching) keepOpenedFolders(messages);
-	}, [messages, isFetching]);
+		if (isFetching) return;
+		// That row can still be on its way with the older mail.
+		keepOpenedFolders(
+			hasNextPage && spamRow ? [...messages, spamRow] : messages,
+		);
+	}, [messages, isFetching, hasNextPage, spamRow]);
 
 	// Track which messages are expanded
 	// By default, the latest message is expanded
