@@ -319,7 +319,7 @@ export const AlreadyConfigured: Story = {
 			sections={dryRunSections}
 			fileName={CONFIG_FILE_NAME}
 			warnings={[
-				"This preview merges into the configuration already here. Existing accounts get the file's server settings and keep their stored passwords. Nothing changes until you apply.",
+				"This preview merges into the configuration already here. Existing accounts get the file's server settings, and an account whose server changes may need its password again. Nothing changes until you apply.",
 			]}
 		/>
 	),
@@ -406,6 +406,17 @@ const passwordStepProps = {
 /** Password entry for one imported IMAP account. */
 export const AccountPassword: Story = {
 	render: () => <CredentialsStep flow={importFlow(2)} {...passwordStepProps} />,
+};
+
+/** The account sends with a login of its own, so it needs both passwords. */
+export const AccountPasswordForSending: Story = {
+	render: () => (
+		<CredentialsStep
+			flow={importFlow(2)}
+			{...passwordStepProps}
+			smtpLogin={{ username: "sender@example.net", host: "smtp.example.net" }}
+		/>
+	),
 };
 
 /** Retry after a refused password: the server's own words, then the fix. */
