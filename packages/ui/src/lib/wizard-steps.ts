@@ -785,7 +785,7 @@ export const ESCALATED_SCOPE_FALLBACK = "the list is showing";
 
 /** Why the escalated match step states one thing instead of offering three. */
 export const ESCALATED_MATCH_HINT =
-	"This reaches every match on the mail server, including the ones the list has not loaded. The search is already the match, so there is nothing to widen.";
+	"This covers every match found when you selected them, including the ones the list has not loaded. The search is already the match, so there is nothing to widen.";
 
 export interface MatchDescription {
 	mode: MatchMode;

@@ -19,6 +19,8 @@ import type {
 	MessageBulkOperationsMoveMessagesData,
 	MessageBulkOperationsMoveMessagesResponse,
 	MessageBulkOperationsUpdateFlagsResponse,
+	MessageBulkOperationsUpdateMessageLabelsData,
+	MessageBulkOperationsUpdateMessageLabelsResponse,
 	MessageCalendarSuggestionOperationsListMessageCalendarSuggestionsResponse,
 	MessageOperationsUpdateMessageFlagsData,
 	MessageOperationsUpdateMessageFlagsResponse,
@@ -526,6 +528,18 @@ export const mailHandlers = (
 				failureCount: 0,
 			}),
 		),
+		http.post(`${API}/messages/labels`, async ({ request }) => {
+			const { messageIds, labelId } =
+				(await request.json()) as MessageBulkOperationsUpdateMessageLabelsData["body"];
+			const label = world.labels.find((one) => one.labelId === labelId);
+			for (const messageId of messageIds) {
+				const row = byMessageId.get(messageId);
+				if (row && label) row.labels = [label];
+			}
+			return HttpResponse.json<MessageBulkOperationsUpdateMessageLabelsResponse>(
+				{ successCount: messageIds.length, failureCount: 0 },
+			);
+		}),
 		http.post(`${API}/messages/delete`, async ({ request }) => {
 			const { messageIds } =
 				(await request.json()) as MessageBulkOperationsDeleteMessagesData["body"];

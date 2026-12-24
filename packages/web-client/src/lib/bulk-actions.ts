@@ -39,8 +39,8 @@ import { mayHaveHappened } from "./error-classifier";
 export const BULK_ACTION_CHUNK_SIZE = 100;
 
 /**
- * What a bulk run applies to every batch it reaches (#114). Delete, move and
- * mark-read differ only in the bulk call they issue and the caches that call
+ * What a bulk run applies to every batch it reaches (#114). Delete, move,
+ * mark-read and label differ only in the bulk call they issue and the caches that call
  * invalidates; the paging, chunking, progress and cancellation are the same.
  */
 export type EscalatedAction =
@@ -56,7 +56,8 @@ export type EscalatedAction =
 			kind: "move";
 			destinationMailboxId: string;
 	  }
-	| { kind: "markRead" };
+	| { kind: "markRead" }
+	| { kind: "label"; labelId: string };
 
 /**
  * The mailboxes whose cached listings a bulk run affects: the mailbox it ran
@@ -294,7 +295,7 @@ export const runChunkedAction = async (
  *
  * A selection is not always assembled by a surface that owns a progress bar —
  * a reading pane or a menu hands a raw id list to `useDeleteMessages`,
- * `useMoveMessages`, `useToggleReadFor` and `useApplyLabel`, and select-all over
+ * `useMoveMessages` and `useToggleReadFor`, and select-all over
  * a 200-row search would send all 200 in one call, which the endpoint rejects
  * outright. Splitting the send inside those hooks puts the cap where the call is
  * made, so every caller is covered by construction rather than by remembering.

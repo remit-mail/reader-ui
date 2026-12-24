@@ -254,6 +254,29 @@ export const MoveOffered: Story = {
 	},
 };
 
+/** The rule is saved, and nobody knows how much mail it would move. */
+export const MoveOfferedWithoutACount: Story = {
+	...EditStandingRule,
+	parameters: {
+		msw: {
+			handlers: [
+				http.post("/api/accounts/:accountId/organize/preview", () =>
+					HttpResponse.error(),
+				),
+				saved,
+			],
+		},
+	},
+	play: async () => {
+		const page = await saveChange();
+		await expect(await page.findByText("Rule saved")).toBeVisible();
+		await expect(page.getByText(/none of it has moved/)).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: "Move existing mail" }),
+		).toBeVisible();
+	},
+};
+
 export const Moving: Story = {
 	...EditStandingRule,
 	parameters: afterMove(starts, { state: "Running", appliedCount: 3 }),

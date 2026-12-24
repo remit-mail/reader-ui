@@ -16,11 +16,11 @@ export interface RunEndingBanner {
 }
 
 /**
- * Wording for the three bulk actions a selection can run (#114). One place
+ * Wording for the bulk actions a selection can run (#114). One place
  * per sentence the selection bar and the error banner can say, so a new action
  * is a row in these tables rather than a branch in every caller.
  */
-export type BulkActionKind = "delete" | "move" | "markRead";
+export type BulkActionKind = "delete" | "move" | "markRead" | "label";
 
 const progressPhrase: Record<
 	BulkActionKind,
@@ -29,12 +29,14 @@ const progressPhrase: Record<
 	delete: (done, total) => `Deleting ${done} of ${total}…`,
 	move: (done, total) => `Moving ${done} of ${total}…`,
 	markRead: (done, total) => `Marking ${done} of ${total} as read…`,
+	label: (done, total) => `Labelling ${done} of ${total}…`,
 };
 
 const pastTense: Record<BulkActionKind, string> = {
 	delete: "moved to Trash",
 	move: "moved",
 	markRead: "marked as read",
+	label: "labelled",
 };
 
 /**
@@ -51,18 +53,21 @@ const participle: Record<BulkActionKind, string> = {
 	delete: "deleted",
 	move: "moved",
 	markRead: "marked as read",
+	label: "labelled",
 };
 
 const failureTitle: Record<BulkActionKind, (messages: string) => string> = {
 	delete: (messages) => `Couldn't delete ${messages}`,
 	move: (messages) => `Couldn't move ${messages}`,
 	markRead: (messages) => `Couldn't mark ${messages} as read`,
+	label: (messages) => `Couldn't label ${messages}`,
 };
 
 const failureDetail: Record<BulkActionKind, string> = {
 	delete: "The delete didn't finish.",
 	move: "The move didn't finish.",
 	markRead: "The update didn't finish.",
+	label: "The label didn't reach every message.",
 };
 
 /** Running status while a chunked or escalated run is in flight. */
@@ -200,14 +205,31 @@ export const refusedMoveBanner = (
 			: "Something else moved or changed it, so Remit left it where it is now.",
 });
 
+/** Mail the server left out of a run that otherwise worked. */
+export const refusedBanner = (
+	kind: BulkActionKind,
+	refused: number,
+	asked: number,
+	targets: readonly (string | BulkActionTarget)[],
+): RunEndingBanner => {
+	if (kind === "move") return refusedMoveBanner(refused, asked);
+	if (kind === "delete") return refusedDeleteBanner(refused, asked, targets);
+	return {
+		severity: "warning",
+		title: failureTitle[kind](
+			asked > 1
+				? `${formatNumber(refused)} of ${formatNumber(asked)} messages`
+				: "this message",
+		),
+	};
+};
+
 const busyPhrase: Record<BulkActionKind, (messages: string) => string> = {
 	delete: (messages) => `A delete of ${messages}`,
 	move: (messages) => `A move of ${messages}`,
 	markRead: (messages) => `Marking ${messages} as read`,
+	label: (messages) => `Labelling ${messages}`,
 };
-
-/** `bulkRunBusyRefusal` without the folder's name, for a public report. */
-export const BULK_RUN_BUSY = "Another bulk action is still running.";
 
 /**
  * The commit that could not start, because the one still going owns the bar and
@@ -223,6 +245,18 @@ export const bulkRunBusyRefusal = (
 	`${busyPhrase[kind](matched === 1 ? "1 message" : `${formatNumber(matched)} messages`)}${
 		mailboxLabel ? ` in ${mailboxLabel}` : ""
 	} is still running — stop it first.`;
+
+/** The banner of a run that was refused because another one is going. */
+export const runRefusedBanner = (
+	kind: BulkActionKind,
+	count: number,
+	{ reason }: { reason: string },
+): PushErrorInput => ({
+	title: bulkActionFailureTitle(kind, 0, count),
+	detail: reason,
+	// Without the folder's name, for a public report.
+	reportDetail: "Another bulk action is still running.",
+});
 
 /**
  * What the list says about a run that ended after its own screen closed, or
