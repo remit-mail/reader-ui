@@ -253,7 +253,10 @@ export const markMayBeSent = (draft: OpenDraft, mayBeSent: boolean): void => {
 	const raw = key && readKept(key);
 	if (!key || !raw) return;
 	const kept: Kept = JSON.parse(raw);
+	const isKnown = isKnownHere(key);
 	writeKept(key, JSON.stringify({ ...kept, mayBeSent } satisfies Kept));
+	// Older text that nobody could check yet stays off the screen.
+	if (!isKnown) checkedHere.delete(key);
 };
 
 /** The reader threw this draft away, so its kept edits must not come back. */

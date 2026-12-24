@@ -710,6 +710,46 @@ describe("a Send whose answer is lost", () => {
 		assert.deepEqual(delivered, ["Invoice"]);
 	});
 
+	it("doesn't say that it wasn't sent when an earlier Send got through", async () => {
+		await mount(saved);
+		onCall = (call) => (isSend(call) ? lost() : undefined);
+		press("Send");
+		await harness.waitFor(() => /Press Send again/.test(harness.text()), "it");
+		const refuse = hold(isSend, () => {
+			onCall = (call) => (isRead(call) ? lost() : undefined);
+			return httpError(409, "This message is already queued.");
+		});
+		press("Send");
+		await harness.waitFor(
+			() => http.calls.filter(isSend).length === 2,
+			"the second Send",
+		);
+		leave();
+		refuse();
+		await harness.waitFor(() => /already queued/.test(harness.text()), "it");
+		assert.match(harness.text(), /"Invoice" may not have been sent\./);
+	});
+
+	it("doesn't bring back older text that nobody could check when a Send is refused", async () => {
+		sessionStorage.setItem(
+			`remit:unsaved-draft:${saved}`,
+			JSON.stringify({
+				partitionKey: "tenant",
+				edits: { ...message(saved, "Older") },
+			}),
+		);
+		await mount(saved);
+		harness.type(subject(), "Newer");
+		onCall = (call) => (isSend(call) ? httpError(400, "Refused.") : undefined);
+		press("Send");
+		await harness.waitFor(() => /Refused\./.test(harness.text()), "it");
+		leave();
+		show({ isOpen: true, id: saved });
+		await harness.wait(AUTOSAVE_MS);
+		assert.equal(subject().value, "Newer");
+		assert.equal(stored.get(saved)?.subject, "Newer");
+	});
+
 	it("gives remit's reason when remit could not send it", async () => {
 		await mount(saved);
 		onCall = (call) => {

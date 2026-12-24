@@ -1203,11 +1203,23 @@ export const ComposeForm = ({
 		if (payload) keepEdits(openDraft, payload);
 	}, [draftIsGone, draftPayload, keepEdits, openDraft]);
 
-	const handleBodyChange = useCallback((value: RichTextValue) => {
-		if (awaitsEditorReportRef.current) editorReportRef.current = value;
-		awaitsEditorReportRef.current = false;
-		setBody(value);
-	}, []);
+	const openedGenerationRef = useRef<number>(undefined);
+	const handleBodyChange = useCallback(
+		(value: RichTextValue) => {
+			const isOpening =
+				bodyMode === "rich" &&
+				openedGenerationRef.current !== documentGeneration;
+			openedGenerationRef.current = documentGeneration;
+			const isAwaited = awaitsEditorReportRef.current;
+			awaitsEditorReportRef.current = false;
+			// The rich editor first reports what it opened with, in its own words.
+			// Nobody typed that, so it is no change to a mail that is being sent.
+			if (isOpening && openDraft.isBeingSent) return;
+			if (isAwaited) editorReportRef.current = value;
+			setBody(value);
+		},
+		[bodyMode, documentGeneration, openDraft],
+	);
 
 	/** What a person can change in a draft. Its original arriving is not an edit. */
 	const editableContent = useCallback(
@@ -1780,7 +1792,7 @@ export const ComposeForm = ({
 				} else {
 					const reason = mailSyncOffReason(error);
 					if (reason) setMailOffRefusal({ accountId, reason });
-					reportSendFailure(error, mayHaveHappened(error));
+					reportSendFailure(error, openDraft.mayBeSent);
 				}
 			} finally {
 				updateOpenDraft(openDraft, { isBeingSent: false });
