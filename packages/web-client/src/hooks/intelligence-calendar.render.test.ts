@@ -346,7 +346,7 @@ describe("the invitation beside the open message", () => {
 
 	it("lists no times for the next invitation's day before that day is checked", async () => {
 		let state: RemitImapCalendarSuggestionResponse["state"] = "Pending";
-		const checks: ((answer: unknown) => void)[] = [];
+		const reads: ((answer: unknown) => void)[] = [];
 		await mount((call) => {
 			if (call.path.endsWith("/calendars")) return { items: calendars };
 			if (call.path.endsWith("/decline")) state = "Declined";
@@ -365,9 +365,12 @@ describe("the invitation beside the open message", () => {
 						},
 					],
 				};
-			if (call.path.endsWith("/calendar-free-busy") && state === "Declined")
+			if (
+				call.path.endsWith("/calendar-free-busy") &&
+				call.url.includes("2026-09-08")
+			)
 				return new Promise((resolve) => {
-					checks.push(resolve);
+					reads.push(resolve);
 				});
 			return call.path.endsWith("/decline") ? invitation(state) : { items: [] };
 		});
@@ -386,7 +389,8 @@ describe("the invitation beside the open message", () => {
 		);
 		assert.doesNotMatch(harness?.text() ?? "", /Free, half an hour each/);
 
-		for (const answer of checks) answer({ items: [] });
+		await harness?.waitFor(() => reads.length === 1, "that day's check");
+		reads[0]({ items: [] });
 		await harness?.waitFor(
 			() => harness?.text().includes("Free, half an hour each") === true,
 			"the times of the checked day",
