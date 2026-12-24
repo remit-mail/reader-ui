@@ -317,10 +317,11 @@ export const forgetDraftCopy = (
 		}).queryKey,
 	});
 	if (!copy) return;
-	const isBeingRead = copy.state.fetchStatus !== "idle";
+	// A composer can have the answer and not have filled its fields from it yet.
+	const isWaitedFor = copy.state.fetchStatus !== "idle" || copy.isActive();
 	copy.reset();
 	// Whoever waits for the read gets its failure from the copy.
-	if (isBeingRead) copy.fetch().catch(() => undefined);
+	if (isWaitedFor) copy.fetch().catch(() => undefined);
 };
 
 /**

@@ -225,6 +225,32 @@ it("opens a draft that is written to while it is read", async () => {
 	assert.deepEqual(rows(), [["minutes.pdf", "attached"]]);
 });
 
+it("opens a draft that is written to as its read is answered", async () => {
+	files = [];
+	status = "draft";
+	await open();
+	const complete = held();
+	const read = held();
+	hold = { complete: complete.until, read: read.until };
+	attach();
+	await harness.waitFor(
+		() => http.calls.some((call) => call.path.endsWith("/complete")),
+		"the file is almost stored",
+	);
+
+	await reopen();
+	read.release();
+	complete.release();
+
+	await harness.waitFor(
+		() =>
+			harness.query<HTMLInputElement>("[data-subject-field]")?.value ===
+			"Lunch",
+		"the draft is in the composer",
+	);
+	assert.deepEqual(rows(), [["minutes.pdf", "attached"]]);
+});
+
 it("shows a picture when the draft is saved while its link is renewed", async () => {
 	mock.method(URL, "createObjectURL", () => "blob:picture");
 	mock.method(URL, "revokeObjectURL", () => undefined);
