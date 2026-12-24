@@ -131,10 +131,24 @@ const newMessageKey = (draft: OpenDraft, place: NewMessagePlace): string =>
 		? draft.keptUnder
 		: `${UNSAVED}${place.name}#${Date.now()}-${newMessages++}`;
 
+/** The notices on screen about each message, under the key its text is kept by. */
+const notices = new Map<string, { save?: string; send?: string }>();
+export const noticesAbout = (
+	draft: OpenDraft,
+): { save?: string; send?: string } => {
+	const key = draft.id ? `${UNSAVED}${draft.id}` : (draft.keptUnder ?? "");
+	const about = notices.get(key) ?? {};
+	notices.set(key, about);
+	return about;
+};
+
 const moveKept = (draft: OpenDraft, key: string): void => {
 	const from = draft.keptUnder;
 	draft.keptUnder = key;
 	if (!from || from === key) return;
+	const about = notices.get(from);
+	if (about) notices.set(key, about);
+	notices.delete(from);
 	const value = readKept(from);
 	if (!value) return;
 	removeKept(from);
