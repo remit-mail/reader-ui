@@ -29,9 +29,11 @@ import type {
 	RemitImapCalendarEventInstance,
 	RemitImapCalendarResponse,
 	RemitImapConfigDescriptionResponse,
+	RemitImapCopyOutboxAttachmentInput,
 	RemitImapCreateCalendarInput,
 	RemitImapCreateOutboxMessageInput,
 	RemitImapDescribeMessageResponse,
+	RemitImapOutboxAttachmentResponse,
 	RemitImapOutboxMessageResponse,
 	RemitImapRefreshCalendarsResponse,
 	RemitImapRescanInput,
@@ -51,12 +53,14 @@ import type {
 	TrashOperationsGetTrashResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import { delay, type HttpHandler, HttpResponse, http } from "msw";
+import { copiedAttachmentId } from "../../lib/copied-attachment-id";
 import { makeConfig, makeSidebar } from "../../test-support/fixtures";
 import { subscribedCalendar } from "./calendar-story-fixtures";
 import { instancesWithin } from "./calendar-window";
 import type { MailWorld } from "./mail-world";
 
 const API = "/api";
+const MAX_MESSAGE_BYTES = 25 * 1024 * 1024;
 
 export interface MailHandlerOptions {
 	withholdCounts?: boolean;
@@ -65,6 +69,8 @@ export interface MailHandlerOptions {
 	draftSave?: "saves" | "refused";
 	draftDiscard?: "discards" | "refused";
 	send?: "sends" | "holds" | "unanswered";
+	/** Adding a file of the original to a forward. An older server doesn't know the call. */
+	forwardFile?: "adds" | "holds" | "unanswered" | "unknown";
 	search?: "answers" | "holds";
 	config?: "answers" | "holds";
 	/** The calendar reads: answered, lost on the network, or never answered. */
@@ -670,7 +676,7 @@ export const mailHandlers = (
 				const input =
 					(await request.json()) as RemitImapUpdateOutboxMessageInput;
 				const {
-					attachmentIds: _attachmentIds,
+					attachmentIds,
 					missingOriginalId = current.missingOriginalId,
 					...fields
 				} = input;
@@ -678,10 +684,69 @@ export const mailHandlers = (
 					...current,
 					...fields,
 					missingOriginalId: missingOriginalId ?? undefined,
+					attachments: current.attachments.filter(
+						({ outboxAttachmentId }) =>
+							attachmentIds?.includes(outboxAttachmentId) ?? true,
+					),
 					status: "draft",
 				};
 				outbox.set(id, updated);
 				return HttpResponse.json<RemitImapOutboxMessageResponse>(updated);
+			},
+		),
+		http.post(
+			`${API}/outbox/:outboxMessageId/attachments/from-message`,
+			async ({ params, request }) => {
+				if (options.forwardFile === "holds") return pending();
+				if (options.forwardFile === "unanswered") return HttpResponse.error();
+				const { messageId, partPath } =
+					(await request.json()) as RemitImapCopyOutboxAttachmentInput;
+				const id = String(params.outboxMessageId);
+				const draft = outbox.get(id);
+				const row = byMessageId.get(messageId);
+				const part =
+					row &&
+					bodyPartsOf(row, undefined)
+						.concat(world.files[messageId] ?? [])
+						.find((candidate) => candidate.partPath === partPath);
+				if (options.forwardFile === "unknown" || !draft || !part)
+					return HttpResponse.json(
+						{ code: "not_found", message: "Not found" },
+						{ status: 404 },
+					);
+				const filename = part.dispositionFilename ?? "picture-1.png";
+				if (part.sizeOctets > MAX_MESSAGE_BYTES)
+					return HttpResponse.json(
+						{
+							code: "attachment_rejected",
+							reason: "FileTooLarge",
+							message: `"${filename}" is over the 25.0 MB a message can carry.`,
+							limitBytes: MAX_MESSAGE_BYTES,
+							usedBytes: 0,
+						},
+						{ status: 413 },
+					);
+				const copy: RemitImapOutboxAttachmentResponse = {
+					outboxAttachmentId: copiedAttachmentId(id, messageId, partPath),
+					outboxMessageId: id,
+					filename,
+					contentType: `${part.mediaType}/${part.mediaSubtype}`.toLowerCase(),
+					sizeBytes: part.sizeOctets,
+					contentId: `${partPath}@files.example`,
+					contentUrl: part.contentUrl,
+					state: "Stored",
+				};
+				outbox.set(id, {
+					...draft,
+					attachments: [
+						...draft.attachments.filter(
+							({ outboxAttachmentId }) =>
+								outboxAttachmentId !== copy.outboxAttachmentId,
+						),
+						copy,
+					],
+				});
+				return HttpResponse.json<RemitImapOutboxAttachmentResponse>(copy);
 			},
 		),
 		http.post(`${API}/outbox/:outboxMessageId/send`, ({ params }) => {

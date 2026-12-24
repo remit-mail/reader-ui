@@ -28,25 +28,56 @@ export const NothingToForward: Story = {
 		<ComposeQuoteMissingAlert
 			mode="forward"
 			reason="attachments-only"
-			leftBehind={["scan.pdf"]}
+			leftBehind={["pictures from the web"]}
 		/>
 	),
 };
 
-export const FilesLeftBehind: Story = {
+export const PicturesLeftBehind: Story = {
 	render: () => (
 		<ComposeLeftBehindAlert
-			leftBehind={[
-				"plan.pdf",
-				"minutes-of-the-meeting-about-the-boathouse-and-the-old-mill-final-2.docx",
-				"3 pictures in the text",
-			]}
+			pictures={["pictures from the web"]}
+			files={[]}
+			onLeaveOut={fn()}
 		/>
 	),
 };
 
-export const FilesMaybeLeftBehind: Story = {
-	render: () => <ComposeLeftBehindAlert />,
+export const FileRefused: Story = {
+	render: () => (
+		<ComposeLeftBehindAlert
+			pictures={[]}
+			files={[
+				{
+					filename: "site-survey.mov",
+					reason:
+						'"site-survey.mov" is 31.4 MB, over the 25.0 MB a message can carry.',
+				},
+			]}
+			onLeaveOut={fn()}
+		/>
+	),
+};
+
+const REFUSED_FILES = [
+	"plan.pdf",
+	"minutes-of-the-meeting-about-the-boathouse-and-the-old-mill-final-2.docx",
+	"site-survey.mov",
+	"budget.xlsx",
+	"photos.zip",
+];
+
+export const ManyFilesRefused: Story = {
+	render: () => (
+		<ComposeLeftBehindAlert
+			pictures={["pictures from the web"]}
+			files={REFUSED_FILES.map((filename) => ({
+				filename,
+				reason: `Remit can't read "${filename}" in the original message.`,
+			}))}
+			onLeaveOut={fn()}
+		/>
+	),
 };
 
 export const NothingToQuote: Story = {
