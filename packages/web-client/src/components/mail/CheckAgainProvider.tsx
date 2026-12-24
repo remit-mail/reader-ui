@@ -5,7 +5,11 @@ import type {
 	RemitImapRescanResult,
 	RemitImapThreadMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
-import { CheckAgainPanel, type ThreadRowData } from "@remit/ui";
+import {
+	CheckAgainPanel,
+	type ThreadRowData,
+	useNoticePlaces,
+} from "@remit/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import {
 	createContext,
@@ -16,6 +20,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { ApiError } from "../../lib/api";
 import {
 	type CheckAgainFailure,
@@ -225,22 +230,30 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 		[checkAgain, pendingIds, failures],
 	);
 
+	const { page } = useNoticePlaces();
+	const shown = panel && (
+		<CheckAgainPanel
+			{...panel}
+			onStop={() => {
+				stopRef.current = true;
+			}}
+		/>
+	);
+
 	return (
 		<CheckAgainContext.Provider value={value}>
 			{children}
-			{panel && (
-				// Above the phone's bar, which is 4rem high.
-				<div className="pointer-events-none fixed inset-x-3 bottom-[calc(max(1rem,env(safe-area-inset-bottom,0px))+4.75rem)] z-40 flex justify-center desktop:bottom-3">
-					<div className="pointer-events-auto w-full max-w-md">
-						<CheckAgainPanel
-							{...panel}
-							onStop={() => {
-								stopRef.current = true;
-							}}
-						/>
+			{shown &&
+				(page ? (
+					createPortal(
+						<div className="order-last px-2 pb-2">{shown}</div>,
+						page,
+					)
+				) : (
+					<div className="pointer-events-none fixed inset-x-3 bottom-3 z-40 flex justify-center">
+						<div className="pointer-events-auto w-full max-w-md">{shown}</div>
 					</div>
-				</div>
-			)}
+				))}
 		</CheckAgainContext.Provider>
 	);
 }

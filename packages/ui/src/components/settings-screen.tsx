@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { ChevronLeft, Info, Menu } from "../icons.js";
 import { cn } from "../lib/cn.js";
+import { NoticePlace } from "./notice-place.js";
 import { Badge } from "./reui/badge.js";
 import { SenderAvatar } from "./sender-avatar.js";
 import { SidePanel } from "./side-panel.js";
@@ -132,6 +133,7 @@ export function SettingsLayout({
 						{children}
 					</div>
 				</div>
+				<NoticePlace />
 			</main>
 
 			<SidePanel

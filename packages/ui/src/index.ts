@@ -252,6 +252,11 @@ export { MobileSearchView } from "./components/mobile-search-view.js";
 export { MoveDrawer } from "./components/move-drawer.js";
 export { NavSidebar } from "./components/nav-sidebar.js";
 export { NoThreadSelected } from "./components/no-thread-selected.js";
+export {
+	NoticePlace,
+	NoticePlaces,
+	useNoticePlaces,
+} from "./components/notice-place.js";
 export { OutboxRow } from "./components/outbox-row.js";
 export type { OutboxStatus } from "./components/outbox-status-badge.js";
 export { OverflowMenu } from "./components/overflow-menu.js";

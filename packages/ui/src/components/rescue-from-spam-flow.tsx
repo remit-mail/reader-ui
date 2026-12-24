@@ -3,6 +3,7 @@ import { CircleQuestionMark, Info } from "../icons.js";
 import { stepsAround } from "../lib/flow-steps.js";
 import { useOverlayScope } from "../lib/overlay-scope.js";
 import { type FolderTreeNode, FolderTreePicker } from "./folder-tree-picker.js";
+import { NoticePlace } from "./notice-place.js";
 import type { RescueCandidate } from "./rescue-candidate-row.js";
 import {
 	groupRescueCandidatesBySender,
@@ -315,6 +316,7 @@ export function RescueFromSpamFlow({
 						/>
 					)}
 				</div>
+				<NoticePlace inScroller className="bg-background" />
 			</Wizard>
 		</WizardOverlay>
 	);

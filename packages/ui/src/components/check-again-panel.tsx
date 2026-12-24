@@ -18,9 +18,11 @@ export function CheckAgainPanel({
 	onStop,
 }: CheckAgainPanelProps) {
 	const stopRef = useRef<HTMLButtonElement>(null);
+	// A run that is under way leaves the focus alone when another page takes it over.
+	const starts = checked === 0;
 	useEffect(() => {
-		stopRef.current?.focus();
-	}, []);
+		if (starts) stopRef.current?.focus();
+	}, [starts]);
 
 	const stopOnEscape = (event: KeyboardEvent<HTMLElement>) => {
 		if (event.key !== "Escape") return;

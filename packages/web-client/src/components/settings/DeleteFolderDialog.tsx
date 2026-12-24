@@ -9,6 +9,7 @@ import {
 	FailureAlert,
 	type FolderTreeNode,
 	FolderTreePicker,
+	NoticePlace,
 	SidePanel,
 } from "@remit/ui";
 import {
@@ -338,6 +339,7 @@ export function DeleteFolderDialog({
 				delete wait for this confirmation — otherwise the first tap on the way
 				to a nested destination would empty the folder and remove it, with no
 				undo. */}
+				<NoticePlace />
 				{destination && (
 					<footer className="shrink-0 px-6 py-4">
 						<Button

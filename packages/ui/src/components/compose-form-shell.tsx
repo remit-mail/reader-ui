@@ -1,4 +1,5 @@
 import { type DragEvent, type ReactNode, useState } from "react";
+import { NoticePlace } from "./notice-place.js";
 
 /**
  * How the surface gets its height. `fill` takes the one its container hands it
@@ -30,7 +31,8 @@ const carriesFiles = (event: DragEvent): boolean =>
 	Array.from(event.dataTransfer?.types ?? []).includes("Files");
 
 /**
- * Presentational compose layout: banner / header / body+quote / action bar.
+ * Presentational compose layout: banner / header / body+quote / action bar. A
+ * notice on a phone sits right above the action bar.
  *
  * In `fill` the body region is a column so the editor can claim the space the
  * quote and the action bar leave — a body slot shorter than the region would
@@ -125,9 +127,15 @@ export function ComposeFormShell({
 				</div>
 			)}
 			{fills ? (
-				actionBar
+				<>
+					<NoticePlace />
+					{actionBar}
+				</>
 			) : (
-				<div className="sticky bottom-0 z-10 bg-background">{actionBar}</div>
+				<div className="sticky bottom-0 z-10 bg-background">
+					<NoticePlace />
+					{actionBar}
+				</div>
 			)}
 		</div>
 	);

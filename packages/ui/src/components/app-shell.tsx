@@ -14,6 +14,7 @@ import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "#fabric-icons";
 import { CalendarDays, Mail } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import { isPlainClick } from "../lib/plain-click.js";
+import { NoticePlace } from "./notice-place.js";
 import {
 	resizable,
 	storeCollapsed,
@@ -58,6 +59,10 @@ const CollapsedContext = createContext(false);
 /** Whether the sidebar around this is folded to its strip of icons. */
 export const useSidebarCollapsed = (): boolean => useContext(CollapsedContext);
 
+/** What the floating bar takes: its own height and the strip below it. */
+const ABOVE_TAB_BAR =
+	"pb-[calc(max(1rem,env(safe-area-inset-bottom,0px))+4rem)]";
+
 export interface AppShellProps {
 	/** Desktop only: the `AppSidebar`. */
 	sidebar?: ReactNode;
@@ -91,7 +96,11 @@ export function AppShell({ sidebar, topBar, tabBar, children }: AppShellProps) {
 						{topBar}
 					</header>
 				)}
-				<div className="min-h-0 flex-1">{children}</div>
+				{/* A notice ends above the bar, so the page under it needs no room for that. */}
+				<div className="min-h-0 flex-1 has-[+[data-notice-place]:not(:empty)]:[--app-tab-bar:0px]">
+					{children}
+				</div>
+				{tabBar && <NoticePlace className={ABOVE_TAB_BAR} />}
 				{tabBar}
 			</div>
 		</div>
