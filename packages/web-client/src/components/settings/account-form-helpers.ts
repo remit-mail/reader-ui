@@ -1,7 +1,7 @@
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import { formatErrorMessage } from "@remit/ui";
 import { codedApiErrorBody } from "../../lib/api";
-import { isNetworkError } from "../../lib/error-classifier";
+import { NetworkError } from "../../lib/network-error";
 
 /**
  * Default SMTP defaults applied when auto-filling from IMAP at save time.
@@ -156,7 +156,7 @@ export const isPasswordRequiredRefusal = (error: unknown): boolean =>
 
 /** The browser's own words for a lost connection don't say what to do. */
 export const whyItFailed = (error: unknown): string =>
-	isNetworkError(error)
+	error instanceof NetworkError
 		? "Remit didn't answer. Check your internet connection and try again."
 		: formatErrorMessage(error);
 

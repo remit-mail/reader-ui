@@ -2,8 +2,10 @@ import { onlineManager } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { NetworkError } from "../lib/network-error";
 
+const isOnlineNow = () => onlineManager.isOnline();
+
 export const useIsOnline = (): boolean =>
-	useSyncExternalStore(onlineManager.subscribe, () => onlineManager.isOnline());
+	useSyncExternalStore(onlineManager.subscribe, isOnlineNow, isOnlineNow);
 
 /**
  * Nothing was read, because there is no connection. The query asks by itself
