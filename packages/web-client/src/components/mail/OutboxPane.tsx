@@ -291,15 +291,7 @@ function OutboxMessageRow({
 		},
 	});
 
-	const deleteMutation = useDeleteDraft((error) =>
-		pushError(
-			buildMutationErrorBanner(
-				"Couldn't delete message",
-				"The message wasn't deleted.",
-				error,
-			),
-		),
-	);
+	const deleteMutation = useDeleteDraft();
 
 	const status = outboxDisplayStatus(message);
 	if (!status || !STATUS_CONFIG[status]) return null;
@@ -325,11 +317,7 @@ function OutboxMessageRow({
 			}
 			retrying={retryMutation.isPending}
 			onEdit={() => editDraft(message.outboxMessageId)}
-			onDelete={() =>
-				deleteMutation.mutate({
-					path: { outboxMessageId: message.outboxMessageId },
-				})
-			}
+			onDelete={() => deleteMutation.mutate(message.outboxMessageId)}
 			deleting={deleteMutation.isPending}
 		/>
 	);

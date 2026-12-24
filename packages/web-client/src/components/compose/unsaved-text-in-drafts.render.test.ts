@@ -75,14 +75,22 @@ let stored: Map<string, ReturnType<typeof mail>>;
 let run = 0;
 let id: string;
 let isAway: boolean;
-let isRefused: boolean;
+/** What remit says instead of making a draft. */
+let refusal: Response | undefined;
+let canBeRead: boolean;
+let canBeDeleted: boolean;
+/** Before a new draft is made. */
+let onCreate: () => Promise<void>;
 
 beforeEach(() => {
 	run += 1;
 	id = `draft-${run}`;
 	stored = new Map([[id, mail(id, "Lunch")]]);
 	isAway = false;
-	isRefused = false;
+	refusal = undefined;
+	canBeRead = true;
+	canBeDeleted = true;
+	onCreate = async () => undefined;
 	sessionStorage.clear();
 });
 afterEach(() => {
@@ -92,7 +100,7 @@ afterEach(() => {
 });
 
 const open = async (at: string, width = 1440) => {
-	http = mockFetch(({ path, method, body }) => {
+	http = mockFetch(async ({ path, method, body }) => {
 		if (path === "/api/session")
 			return { partitionKey: "tenant", expiresAt: null };
 		if (path === "/config")
@@ -116,7 +124,8 @@ const open = async (at: string, width = 1440) => {
 			]);
 		if (path.endsWith("/outbox") && method === "POST") {
 			if (isAway) throw new TypeError("Failed to fetch");
-			if (isRefused) return httpError(400, "Refused.");
+			if (refusal) return refusal.clone();
+			await onCreate();
 			const created = {
 				...mail(`new-${run}-${stored.size}`, ""),
 				...body,
@@ -128,7 +137,10 @@ const open = async (at: string, width = 1440) => {
 		if (path.endsWith("/outbox")) return { items: [...stored.values()] };
 		if (!wanted) return { items: [] };
 		const found = stored.get(wanted);
+		if (method === "GET" && !canBeRead) throw new TypeError("Failed to fetch");
 		if (!found) return httpError(404, "Not found");
+		if (method === "DELETE" && !canBeDeleted)
+			return httpError(409, "This message is already sending.");
 		if (method === "DELETE") stored.delete(wanted);
 		if (method === "PATCH") Object.assign(found, body);
 		return found;
@@ -148,6 +160,11 @@ const subject = () =>
 	document.querySelector<HTMLInputElement>("input[data-subject-field]");
 const row = (name: string) => dom.byText("button", name);
 const subjects = () => [...stored.values()].map((draft) => draft.subject);
+const posts = () => http.calls.filter(({ method }) => method === "POST");
+const readListAgain = async () => {
+	await act(() => dom.queryClient.invalidateQueries());
+	await dom.wait(100);
+};
 const isKept = () =>
 	Object.keys(sessionStorage).filter((key) => /draft/.test(key));
 /** What an earlier page in this tab left behind. */
@@ -260,19 +277,109 @@ for (const width of [1440, 390])
 		assert.match(shown(), /Not addressed/);
 	});
 
-test("saves a text once remit answers again, and once only when it refuses", async () => {
+test("sends a text that remit refuses once, says why, and saves it once it is changed", async () => {
 	keep("unsaved-draft:compose#1767225600000-0", { edits: text("Waits") });
-	isRefused = true;
+	refusal = httpError(400, "This address is not valid.");
 	await open(DRAFTS);
-	await shows(/Waits.*Not saved yet\. To: friend@example\.com/);
-	await dom.wait(200);
-	const posts = () => http.calls.filter(({ method }) => method === "POST");
+	await shows(
+		/Waits.*Not saved yet\. This address is not valid\. Open it to change or discard it\./,
+	);
+	for (const _ of [1, 2, 3]) await readListAgain();
+	await dom.wait(2500);
 	assert.equal(posts().length, 1);
 
-	isRefused = false;
-	await act(() => dom.queryClient.invalidateQueries());
+	refusal = undefined;
+	dom.click(row("Waits"));
+	await dom.waitFor(() => subject()?.value === "Waits", "the text", 4000);
+	dom.type(subject() as HTMLInputElement, "Changed");
+	await dom.waitFor(() => subjects().includes("Changed"), "the draft", 4000);
+	assert.equal(posts().length, 2);
+	assert.deepEqual(isKept(), []);
+});
+
+test("saves a text again by itself after a failure that can pass, but not at once", async () => {
+	keep("unsaved-draft:compose#1767225600000-0", { edits: text("Waits") });
+	refusal = httpError(503);
+	await open(DRAFTS);
+	await shows(/Waits.*Not saved yet\. To: friend@example\.com/);
+	for (const _ of [1, 2, 3]) await readListAgain();
+	assert.equal(posts().length, 1);
+
+	refusal = undefined;
 	await dom.waitFor(() => subjects().includes("Waits"), "the draft", 4000);
-	await shows(/WaitsTo: friend@example\.com/);
+	assert.equal(posts().length, 2);
+});
+
+test("stops after ten failures, and then a person can try it again", async () => {
+	const failure = { reason: "", isRefused: false, tries: 9, at: 0 };
+	keep("unsaved-draft:compose#1767225600000-0", {
+		edits: text("Waits"),
+		failure,
+	});
+	refusal = httpError(503);
+	await open(DRAFTS);
+	await shows(
+		/Not saved yet\. Something went wrong in Remit\. Open it to try again\./,
+	);
+	await readListAgain();
+	assert.equal(posts().length, 1);
+
+	refusal = undefined;
+	dom.click(row("Waits"));
+	await dom.waitFor(() => subjects().includes("Waits"), "the draft", 4000);
+});
+
+test("saves no other text in the place of one that was deleted during a save", async () => {
+	keep("unsaved-draft:compose#1767225600000-0", { edits: text("Second") });
+	keep("unsaved-draft:compose#1767225600001-0", { edits: text("First") });
+	keep("unsaved-draft:compose#1767225600002-0", {
+		mayBeSent: true,
+		edits: text("Maybe sent"),
+	});
+	let answer = () => {};
+	onCreate = () =>
+		new Promise((resolve) => {
+			answer = resolve;
+		});
+	await open(DRAFTS);
+	await dom.waitFor(() => posts().length === 1, "the first save", 5000);
+	await shows(/Second/);
+	deleteRow("Second");
+	answer();
+	await dom.waitFor(() => subjects().includes("First"), "the draft", 4000);
+	await dom.wait(200);
+
+	assert.equal(posts().length, 1);
+	assert.match(shown(), /May have been sent/);
+});
+
+test("deletes nothing when it can't tell what the draft holds", async () => {
+	keepUnsaved([textIdOf(text("Before a change from somewhere else"))]);
+	await open(DRAFTS);
+	await shows(/To: friend@example\.com/);
+	canBeRead = false;
+	deleteRow("Lunch");
+	await shows(/Couldn't delete messageRemit didn't answer\. Try again\./);
+	assert.deepEqual(subjects(), ["Lunch"]);
+	assert.equal(isKept().length, 1);
+
+	canBeRead = true;
+	deleteRow("Lunch");
+	await dom.waitFor(
+		() => subjects().join() === "Lunch, unsaved",
+		"the text as its own draft",
+		4000,
+	);
+});
+
+test("says it when remit refuses to delete a draft", async () => {
+	keepUnsaved();
+	canBeDeleted = false;
+	await open(DRAFTS);
+	await shows(/To: friend@example\.com/);
+	deleteRow("Lunch");
+	await shows(/Couldn't delete messageThis message is already sending\./);
+	assert.equal(isKept().length, 1);
 });
 
 test("deletes what opening the draft would have shown with it", async () => {

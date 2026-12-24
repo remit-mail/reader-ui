@@ -19,7 +19,6 @@ import {
 	draftsWithKeptText,
 	dropWaitingText,
 	freeKeptTexts,
-	type WaitingText,
 	waitingTexts,
 } from "../../hooks/useSaveDraft";
 
@@ -48,8 +47,7 @@ const forgetTexts = (): void => {
 		updateOpenDraft(draft, { isClosed: true });
 	}
 	for (const id of draftsWithKeptText()) freeKeptTexts(id);
-	const texts: WaitingText[] = JSON.parse(waitingTexts());
-	for (const { key } of texts) dropWaitingText(key);
+	for (const { key } of waitingTexts()) dropWaitingText(key);
 };
 
 export function AppStory({

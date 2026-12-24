@@ -28,6 +28,7 @@ import {
 	getErrorStatus,
 	isNotFound,
 	mayHaveHappened,
+	plainReason,
 } from "../lib/error-classifier";
 import {
 	draftUnderWay,
@@ -80,6 +81,14 @@ export interface NewMessagePlace {
 	seed?: string;
 }
 
+export interface SaveFailure {
+	reason: string;
+	/** The same text gets the same answer, so only a person tries it again. */
+	isRefused: boolean;
+	tries: number;
+	at: number;
+}
+
 interface Kept {
 	/** `null` when nobody could check the session: a sign-out leaves this page. */
 	partitionKey: string | null;
@@ -93,6 +102,8 @@ interface Kept {
 	known?: string[];
 	/** The files of the original that stay out of a forward without an id. */
 	takenOut?: string[];
+	/** Why these edits are not a draft yet. */
+	failure?: SaveFailure;
 	edits: DraftData;
 }
 
@@ -193,12 +204,15 @@ const keepUnsavedEdits = (
 		draft.id ? `${UNSAVED}${draft.id}` : newMessageKey(draft, place),
 	);
 	const { keptUnder = "" } = draft;
+	const before: Kept | null = JSON.parse(readKept(keptUnder) ?? "null");
+	const isSame = JSON.stringify(before?.edits) === JSON.stringify(edits);
 	const value = JSON.stringify({
 		partitionKey: partitionKey ?? checkedHere.get(keptUnder) ?? null,
 		seed: place.seed,
 		mayBeSent: draft.mayBeSent,
 		known: draft.known,
 		takenOut: [...draft.takenOut],
+		failure: isSame ? before?.failure : undefined,
 		edits,
 	} satisfies Kept);
 	writeKept(keptUnder, value);
@@ -206,6 +220,40 @@ const keepUnsavedEdits = (
 		const key = draft.keptUnder ?? "";
 		if (readKept(key) === value) removeKept(key);
 	};
+};
+
+/** These are about the moment or the session, and not about the text. */
+const MAY_PASS = [401, 408, 429];
+
+const keepFailure = (
+	draft: OpenDraft,
+	edits: DraftData,
+	error: unknown,
+): void => {
+	const key = draft.keptUnder;
+	const raw = key && readKept(key);
+	if (!raw) return;
+	const kept: Kept = JSON.parse(raw);
+	// Typed since, so this answer isn't about it.
+	if (JSON.stringify(kept.edits) !== JSON.stringify(edits)) return;
+	const failure = {
+		reason: plainReason(error),
+		isRefused:
+			!mayHaveHappened(error) && !MAY_PASS.includes(getErrorStatus(error) ?? 0),
+		tries: (kept.failure?.tries ?? 0) + 1,
+		at: Date.now(),
+	};
+	writeKept(key, JSON.stringify({ ...kept, failure } satisfies Kept));
+};
+
+const MAX_TRIES = 10;
+
+/** When a text that couldn't be saved is saved again by itself, if ever. */
+export const nextTryAt = (failure: SaveFailure | undefined): number => {
+	if (!failure) return 0;
+	const { isRefused, tries, at } = failure;
+	if (isRefused || tries >= MAX_TRIES) return Number.POSITIVE_INFINITY;
+	return at + 1000 * 2 ** tries;
 };
 
 const keptKeys = (start: string): string[] =>
@@ -360,6 +408,7 @@ export interface WaitingText {
 	toAddresses: string[];
 	subject: string;
 	mayBeSent: boolean;
+	failure?: SaveFailure;
 	/** A composer shows it. */
 	isOpen: boolean;
 }
@@ -367,44 +416,40 @@ export interface WaitingText {
 const isBusy = (draft: OpenDraft): boolean =>
 	isBeingSaved(draft) || draft.isBeingSent;
 
-/** The newest first. As text, so that a watcher can tell whether anything changed. */
-export const waitingTexts = (): string =>
-	JSON.stringify(
-		keptKeys(UNSAVED)
-			.filter((key) => key.includes("#") && isKnownHere(key))
-			.flatMap((key): WaitingText[] => {
-				const holders = openedDrafts(({ keptUnder }) => keptUnder === key);
-				// It is on its way to Drafts, or shows here when that fails.
-				if (holders.some(isBusy)) return [];
-				const { edits, mayBeSent = false }: Kept = JSON.parse(
-					readKept(key) ?? "",
-				);
-				return [
-					{
-						key,
-						place: key.slice(UNSAVED.length, key.lastIndexOf("#")),
-						keptAt: Number.parseInt(key.slice(key.lastIndexOf("#") + 1), 10),
-						accountId: edits.accountId,
-						toAddresses: edits.toAddresses,
-						subject: edits.subject,
-						mayBeSent,
-						isOpen: holders.some(({ shownIn }) => shownIn > 0),
-					},
-				];
-			})
-			.sort((a, b) => b.keptAt - a.keptAt),
-	);
+/** The newest first. */
+export const waitingTexts = (): WaitingText[] =>
+	keptKeys(UNSAVED)
+		.filter((key) => key.includes("#") && isKnownHere(key))
+		.flatMap((key): WaitingText[] => {
+			const holders = openedDrafts(({ keptUnder }) => keptUnder === key);
+			// It is on its way to Drafts, or shows here when that fails.
+			if (holders.some(isBusy)) return [];
+			const {
+				edits,
+				mayBeSent = false,
+				failure,
+			}: Kept = JSON.parse(readKept(key) ?? "");
+			return [
+				{
+					key,
+					place: key.slice(UNSAVED.length, key.lastIndexOf("#")),
+					keptAt: Number.parseInt(key.slice(key.lastIndexOf("#") + 1), 10),
+					accountId: edits.accountId,
+					toAddresses: edits.toAddresses,
+					subject: edits.subject,
+					mayBeSent,
+					failure,
+					isOpen: holders.some(({ shownIn }) => shownIn > 0),
+				},
+			];
+		})
+		.sort((a, b) => b.keptAt - a.keptAt);
 
 /** The next new message opens with this text. */
 export const openWaitingTextNext = (key: string): void =>
 	moveKept({ keptUnder: key }, nextKey(NEW_MESSAGE));
 
 export const dropWaitingText = (key: string): void => removeKept(key);
-
-export const hasTextOf = (outboxMessageId: string): boolean =>
-	[UNSAVED, OTHER_TEXTS].some(
-		(start) => readKept(`${start}${outboxMessageId}`) !== undefined,
-	);
 
 export const hasKeptTexts = (): boolean =>
 	keptKeys(UNSAVED).length + keptKeys(OTHER_TEXTS).length > 0;
@@ -443,8 +488,9 @@ export const draftsWithKeptText = (): string[] => [
 
 /**
  * Nothing leads to a draft that is gone, so what this tab has of it is a new
- * message from here on. When somebody deleted it here, `deleted` is what it held:
- * the text that opening it would have shown goes with it.
+ * message from here on. When somebody deleted it here, `deleted` is what it held,
+ * without a mail if it was gone by then: the text that opening it would have shown
+ * goes with it.
  */
 export const freeKeptTexts = (
 	outboxMessageId: string,
@@ -1006,6 +1052,7 @@ export const useSaveDraft = ({
 					const last = draft.known.lastIndexOf(text);
 					if (!mayHaveHappened(error))
 						draft.known = draft.known.filter((_, index) => index !== last);
+					if (!draft.id) keepFailure(draft, data, error);
 					if (draft.written === written) draft.written = undefined;
 					throw error;
 				})

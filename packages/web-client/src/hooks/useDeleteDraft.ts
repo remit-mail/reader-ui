@@ -1,32 +1,44 @@
-import {
-	outboxDetailOperationsDeleteOutboxMessageMutation,
-	outboxOperationsListOutboxMessagesQueryKey,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { outboxOperationsListOutboxMessagesQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { outboxDetailOperationsDeleteOutboxMessage } from "@remit/api-http-client/sdk.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { isNotFound } from "../lib/error-classifier";
+import { reportedDetail } from "../components/compose/draft-failure-copy";
+import { useErrorBanners } from "../components/ui/error-banner-context";
+import {
+	isNotFound,
+	mayHaveHappened,
+	plainReason,
+} from "../lib/error-classifier";
 import { openedDrafts, updateOpenDraft } from "../lib/open-draft";
 import { useDropNotices } from "./useDropNotices";
-import { freeKeptTexts, hasTextOf, readMail } from "./useSaveDraft";
+import { freeKeptTexts, readMail } from "./useSaveDraft";
+
+/** Gone already is what was asked for. Any other failure says nothing about it. */
+const whenGone = (error: unknown): undefined => {
+	if (!isNotFound(error)) throw error;
+};
 
 /**
  * Deletes a mail from its row. What opening it would have shown goes with it, also
- * what couldn't be saved. A text that isn't in it gets a row of its own.
+ * what couldn't be saved. A text that isn't in it gets a row of its own, so a mail
+ * that can't be read first isn't deleted.
  */
-export const useDeleteDraft = (onRefused?: (error: unknown) => void) => {
+export const useDeleteDraft = () => {
 	const queryClient = useQueryClient();
+	const { pushError } = useErrorBanners();
 	const dropNotices = useDropNotices();
 	return useMutation({
-		...outboxDetailOperationsDeleteOutboxMessageMutation(),
-		onMutate: ({ path: { outboxMessageId } }) =>
-			hasTextOf(outboxMessageId)
-				? readMail(outboxMessageId).catch(() => undefined)
-				: undefined,
-		onSettled: (_answer, error, { path: { outboxMessageId } }, mail) => {
-			// Gone already, which is what was asked for.
-			if (error && !isNotFound(error)) {
-				onRefused?.(error);
-				return;
-			}
+		// Offline it fails at once and says so, where a paused delete says nothing.
+		networkMode: "always",
+		mutationFn: async (outboxMessageId: string) => {
+			const mail = await readMail(outboxMessageId).catch(whenGone);
+			if (mail)
+				await outboxDetailOperationsDeleteOutboxMessage({
+					path: { outboxMessageId },
+					throwOnError: true,
+				}).catch(whenGone);
+			return mail;
+		},
+		onSuccess: (mail, outboxMessageId) => {
 			dropNotices(
 				{ id: outboxMessageId, keptUnder: undefined },
 				"save",
@@ -41,6 +53,17 @@ export const useDeleteDraft = (onRefused?: (error: unknown) => void) => {
 				updateOpenDraft(draft, { isClosed: true });
 			}
 			freeKeptTexts(outboxMessageId, { mail });
+		},
+		onError: (error) => {
+			const reason = plainReason(error);
+			pushError({
+				title: "Couldn't delete message",
+				detail: mayHaveHappened(error) ? `${reason} Try again.` : reason,
+				reportDetail: reportedDetail(error),
+				error,
+			});
+		},
+		onSettled: () => {
 			void queryClient.invalidateQueries({
 				queryKey: outboxOperationsListOutboxMessagesQueryKey(),
 			});

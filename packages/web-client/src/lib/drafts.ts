@@ -26,7 +26,7 @@ import type {
 	RemitImapThreadMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
 import type { ThreadRowData, ThreadSection } from "@remit/ui";
-import type { WaitingText } from "../hooks/useSaveDraft";
+import { nextTryAt, type WaitingText } from "../hooks/useSaveDraft";
 import { formatEmailDate } from "./format.js";
 import { rowSettlement } from "./row-settlement.js";
 
@@ -50,6 +50,16 @@ export function toDraftRowData(
 	};
 }
 
+/** Why nothing saves this text by itself any more, and what a person can do. */
+export const waitingProblem = ({
+	failure,
+	mayBeSent,
+}: WaitingText): string | undefined => {
+	if (!failure || mayBeSent || nextTryAt(failure) !== Number.POSITIVE_INFINITY)
+		return undefined;
+	return `Not saved yet. ${failure.reason} ${failure.isRefused ? "Open it to change or discard it." : "Open it to try again."}`;
+};
+
 /** What it says about a text that isn't saved is what to do about it. */
 const waitingSnippet = ({
 	accountId,
@@ -70,7 +80,8 @@ export function toWaitingRowData(text: WaitingText): ThreadRowData {
 		fromName: "Me",
 		fromEmail: "",
 		subject: text.subject || "(No subject)",
-		snippet: waitingSnippet(text),
+		// The problem has more lines than a snippet.
+		snippet: waitingProblem(text) ? "" : waitingSnippet(text),
 		timeLabel: formatEmailDate(text.keptAt),
 		isRead: true,
 	};

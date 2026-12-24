@@ -1,8 +1,8 @@
 import { outboxOperationsListOutboxMessagesOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { onlineManager, useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { isNotFound } from "../lib/error-classifier";
-import { newOpenDraft } from "../lib/open-draft";
+import { newOpenDraft, watchOpenDrafts } from "../lib/open-draft";
 import { remitHasMail } from "../lib/outbox-status";
 import { checkSession } from "../lib/session";
 import { useDropNotices } from "./useDropNotices";
@@ -13,6 +13,7 @@ import {
 	hasKeptTexts,
 	keptMayBeSent,
 	NEW_MESSAGE,
+	nextTryAt,
 	readMail,
 	takeUnsavedEdits,
 	useSaveDraft,
@@ -23,11 +24,23 @@ import {
 const isGone = (outboxMessageId: string): Promise<boolean> =>
 	readMail(outboxMessageId).then(() => false, isNotFound);
 
+/** The others wait for a person. */
+const isLeftToSave = ({ isOpen, mayBeSent }: WaitingText): boolean =>
+	!isOpen && !mayBeSent;
+
+const firstRetryAt = (): number =>
+	Math.min(
+		...waitingTexts().flatMap((text) =>
+			text.failure && isLeftToSave(text) ? [nextTryAt(text.failure)] : [],
+		),
+	);
+
 /**
  * Text that only this tab has ends up in Drafts, also when nobody has its message
  * open. A draft can be sent or deleted on another device, and the list of drafts is
  * where this tab sees that. An answer also says that remit can be reached, so a
- * text that couldn't be saved before is saved then.
+ * text that couldn't be saved before is saved then. One that fails is tried again
+ * less and less often, and one that remit refuses waits for a person.
  */
 export const useRescueTexts = (): void => {
 	const dropNotices = useDropNotices();
@@ -61,11 +74,13 @@ export const useRescueTexts = (): void => {
 			dropNotices({ id, keptUnder: undefined }, "save", "send");
 			freeKeptTexts(id);
 		}
-		const texts: WaitingText[] = JSON.parse(waitingTexts());
-		for (const { key, place, isOpen, mayBeSent } of texts) {
+		for (const { key } of waitingTexts()) {
+			// Somebody can have opened or deleted it during the save before.
+			const text = waitingTexts().find((text) => text.key === key);
+			if (!text || !isLeftToSave(text)) continue;
+			if (nextTryAt(text.failure) > Date.now()) continue;
 			// The composer at this address takes it itself.
-			const isAskedFor = location.pathname.endsWith(`/${place}`);
-			if (isOpen || mayBeSent || isAskedFor) continue;
+			if (location.pathname.endsWith(`/${text.place}`)) continue;
 			const draft = newOpenDraft(undefined);
 			draft.isLeft = true;
 			draft.keptUnder = key;
@@ -76,8 +91,19 @@ export const useRescueTexts = (): void => {
 	const rescueRef = useRef(rescue);
 	rescueRef.current = rescue;
 	const lastRef = useRef<Promise<void>>(Promise.resolve());
-	useEffect(() => {
-		if (dataUpdatedAt === 0) return;
+	const runNext = useCallback(() => {
 		lastRef.current = lastRef.current.then(() => rescueRef.current());
-	}, [dataUpdatedAt]);
+	}, []);
+	useEffect(() => {
+		if (dataUpdatedAt > 0) runNext();
+	}, [dataUpdatedAt, runNext]);
+	const retryAt = useSyncExternalStore(watchOpenDrafts, firstRetryAt);
+	const isOnline = useSyncExternalStore(onlineManager.subscribe, () =>
+		onlineManager.isOnline(),
+	);
+	useEffect(() => {
+		if (!isOnline || retryAt === Number.POSITIVE_INFINITY) return;
+		const timer = setTimeout(runNext, retryAt - Date.now());
+		return () => clearTimeout(timer);
+	}, [isOnline, retryAt, runNext]);
 };

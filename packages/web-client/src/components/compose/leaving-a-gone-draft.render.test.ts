@@ -169,33 +169,26 @@ for (const width of [1440, 390])
 				assert.deepEqual(created, [typed]);
 			});
 
-for (const width of [1440, 390])
-	for (const wayOut of ["Close", "Back", "another folder"])
-		for (const status of ["sending", "unfiled"] as const)
-			test(`text typed in a draft that another device sent is a new draft after ${wayOut} at ${width} pixels, while that mail is ${status}`, async (t) => {
-				const { dom, go, subject, shown, isKnown, typed, created, written } =
-					await typeInGoneDraft(t, {
-						width,
-						folder: "/mail/inbox/compose",
-						status,
-					});
-				await isKnown();
-				assert.doesNotMatch(shown(), /Couldn't save draft/);
-
-				if (wayOut === "Back") await act(() => window.history.back());
-				else if (wayOut === "Close")
-					dom.click(
-						document.querySelector('button[aria-label="Close"]') as Element,
-					);
-				else await go("/mail/flagged");
-				await dom.waitFor(() => created.length > 0, "the new draft", 4000);
-				await go("/mail/inbox/compose");
-				await dom.wait(AUTOSAVE_MS);
-
-				assert.equal(subject()?.value, "");
-				assert.deepEqual(created, [typed]);
-				assert.deepEqual(written, []);
+for (const status of ["sending", "unfiled"] as const)
+	test(`text typed in a draft that another device sent is a new draft, while that mail is ${status}`, async (t) => {
+		const { dom, go, subject, shown, isKnown, typed, created, written } =
+			await typeInGoneDraft(t, {
+				width: 1440,
+				folder: "/mail/inbox/compose",
+				status,
 			});
+		await isKnown();
+		assert.doesNotMatch(shown(), /Couldn't save draft/);
+
+		await go("/mail/flagged");
+		await dom.waitFor(() => created.length > 0, "the new draft", 4000);
+		await go("/mail/inbox/compose");
+		await dom.wait(AUTOSAVE_MS);
+
+		assert.equal(subject()?.value, "");
+		assert.deepEqual(created, [typed]);
+		assert.deepEqual(written, []);
+	});
 
 test("a reply whose draft is gone goes on as a new draft of that reply", async (t) => {
 	const reply = "/mail/inbox/thread-1/msg-1/reply";

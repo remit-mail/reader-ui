@@ -53,7 +53,7 @@ import {
 	type WaitingText,
 	waitingTexts,
 } from "../../hooks/useSaveDraft";
-import { groupDraftSections } from "../../lib/drafts";
+import { groupDraftSections, waitingProblem } from "../../lib/drafts";
 import { useMailContext } from "../../lib/mail-context";
 import { watchOpenDrafts } from "../../lib/open-draft";
 import {
@@ -92,6 +92,8 @@ const phoneRowClass = "select-none [-webkit-touch-callout:none]";
 
 interface RemitDraftRowProps {
 	row: ThreadRowData;
+	/** Why it can't be saved, in full: a finger can't hover over a cut-off line. */
+	problem: string | undefined;
 	isSelected: boolean;
 	onOpen: (outboxMessageId: string) => void;
 	onDelete: (outboxMessageId: string) => void;
@@ -101,6 +103,7 @@ interface RemitDraftRowProps {
 
 const RemitDraftRow = ({
 	row,
+	problem,
 	isSelected,
 	onOpen,
 	onDelete,
@@ -118,7 +121,14 @@ const RemitDraftRow = ({
 		)}
 	>
 		<FileText className="size-7 shrink-0 text-muted-foreground mt-0.5" />
-		<ComfortableRowTextContent thread={row} />
+		<span className="flex min-w-0 flex-1 flex-col">
+			<ComfortableRowTextContent thread={row} />
+			{problem && (
+				<span className="text-xs text-muted-foreground wrap-anywhere">
+					{problem}
+				</span>
+			)}
+		</span>
 		{/* It shows on hover, so a finger would hit it unseen. Some Samsung phones
 		    claim to hover, so the pointer has to be fine as well. */}
 		<div className="hidden items-center gap-1 shrink-0 [@media(hover:hover)_and_(pointer:fine)]:flex">
@@ -226,7 +236,9 @@ export function DraftsView({
 		outboxOperationsListOutboxMessagesOptions(),
 	);
 
-	const waitingHere = useSyncExternalStore(watchOpenDrafts, waitingTexts);
+	const waitingHere = useSyncExternalStore(watchOpenDrafts, () =>
+		JSON.stringify(waitingTexts()),
+	);
 	const waiting = useMemo<WaitingText[]>(
 		() => JSON.parse(waitingHere),
 		[waitingHere],
@@ -258,7 +270,7 @@ export function DraftsView({
 		const text = waiting.find(({ key }) => key === id);
 		if (text ? text.isOpen : id === openDraftId) await closeCompose();
 		if (!text) {
-			deleteDraft.mutate({ path: { outboxMessageId: id } });
+			deleteDraft.mutate(id);
 			return;
 		}
 		dropNotices({ id: undefined, keptUnder: id }, "save", "send");
@@ -330,16 +342,13 @@ export function DraftsView({
 						<div className="divide-y divide-border">
 							{section.threads.map((thread) => {
 								if (section.id === "remit-drafts") {
+									const text = waiting.find(({ key }) => key === thread.id);
 									return (
 										<RemitDraftRow
 											key={thread.id}
 											row={thread}
-											isSelected={
-												thread.id === openDraftId ||
-												waiting.some(
-													({ key, isOpen }) => isOpen && key === thread.id,
-												)
-											}
+											problem={text && waitingProblem(text)}
+											isSelected={thread.id === openDraftId || !!text?.isOpen}
 											onOpen={(id) => void handleRemitDraftOpen(id)}
 											onDelete={(id) => void handleRemitDraftDelete(id)}
 											isDeleting={deleteDraft.isPending}

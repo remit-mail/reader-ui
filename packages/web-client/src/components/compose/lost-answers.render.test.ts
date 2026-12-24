@@ -32,11 +32,7 @@ import { ErrorBannerProvider } from "../ui/ErrorBannerProvider";
 import { type CloseAnswer, ComposeForm } from "./ComposeForm";
 import { ComposeProvider } from "./ComposeProvider";
 import "../../lib/client";
-import {
-	dropWaitingText,
-	type WaitingText,
-	waitingTexts,
-} from "../../hooks/useSaveDraft";
+import { dropWaitingText, waitingTexts } from "../../hooks/useSaveDraft";
 import { textIdOf } from "../../lib/draft-text";
 import { installSession } from "../../lib/session";
 
@@ -201,7 +197,7 @@ beforeEach(() => {
 	onCall = () => undefined;
 	session = undefined;
 	sessionStorage.clear();
-	for (const { key } of waiting()) dropWaitingText(key);
+	for (const { key } of waitingTexts()) dropWaitingText(key);
 	window.history.replaceState(null, "", "/mail/inbox/compose");
 });
 afterEach(() => {
@@ -253,7 +249,6 @@ const hold = (
 	return () => answer();
 };
 /** What Drafts shows of texts that aren't saved. */
-const waiting = (): WaitingText[] => JSON.parse(waitingTexts());
 const signedIn = () => Promise.resolve({ partitionKey: "tenant" });
 const newId = () => [...stored.keys()].find((id) => id !== saved);
 const drafts = () =>
@@ -307,7 +302,7 @@ describe("closing a message", () => {
 			/"Lunch" may not have been saved\. .* Open it from Drafts in this tab\./,
 		);
 		assert.deepEqual(
-			waiting().map((text) => text.subject),
+			waitingTexts().map((text) => text.subject),
 			["Lunch"],
 		);
 
