@@ -73,8 +73,9 @@ export interface MobileSearchViewProps {
  * the space. A filter that is on limits the search, so its row stays, and an
  * empty result offers to clear it.
  *
- * Completions for what is being typed sit between the field and the body, so
- * the list takes its own space rather than covering either of them.
+ * Completions for what is being typed float over the body. A list that took its
+ * own space would move the body when it closes, out from under the press that
+ * closes it.
  *
  * Search scope passes straight through, so the phone tier holds spam out,
  * offers it and labels provenance on exactly the same terms as desktop.
