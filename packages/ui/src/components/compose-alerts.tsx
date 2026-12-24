@@ -52,16 +52,13 @@ export const ComposeSmtpAlert = ({
 export type ComposeQuoteMode = "reply" | "forward";
 
 /**
- * The source has no text — it is files or pictures and nothing else.
- *
- * A forward of one has nothing of the original to carry: the composer sends a
- * text body and an html body, and no attachments, so the message would arrive
- * holding only what the sender typed. Send refuses with these words. A reply
- * still carries the answer and the thread it belongs to, so it goes out and
- * these words say the original is not quoted in it. See #1030.
+ * The source has no text. A forward still takes its files along, so it is
+ * refused only when there are none either: it would arrive holding only what the
+ * sender typed. A reply still carries the answer and the thread it belongs to,
+ * so it goes out and these words say the original is not quoted in it. See #1030.
  */
 export const NO_QUOTABLE_BODY_FORWARD_MESSAGE =
-	"This message has no text, and files and pictures aren't forwarded, so nothing of the original would arrive. To pass them on, attach them to a new message.";
+	"This message has no text and no files that can come along, so nothing of it would arrive. To pass something on, attach it to a new message.";
 
 export const NO_QUOTABLE_BODY_REPLY_MESSAGE =
 	"This message is attachments only, so there's nothing to quote and your reply goes out without the original.";
@@ -90,8 +87,8 @@ export const composeQuoteMissingMessage = (
 	reason: ComposeQuoteMissingReason,
 ): string => QUOTE_MISSING_MESSAGES[reason][mode];
 
-const listed = (leftBehind: readonly string[]): string =>
-	new Intl.ListFormat("en-GB").format(leftBehind);
+const listed = (pictures: readonly string[]): string =>
+	new Intl.ListFormat("en-GB").format(pictures);
 
 /** Shown above the compose form when the source cannot be quoted. */
 export const ComposeQuoteMissingAlert = ({
@@ -101,7 +98,7 @@ export const ComposeQuoteMissingAlert = ({
 }: {
 	mode: ComposeQuoteMode;
 	reason: ComposeQuoteMissingReason;
-	/** The files and pictures of the original, where a forward leaves them out. */
+	/** The pictures of the original that can't come along. */
 	leftBehind?: readonly string[];
 }) => (
 	<Alert
@@ -118,38 +115,76 @@ export const ComposeQuoteMissingAlert = ({
 	</Alert>
 );
 
-/**
- * Shown on a forward that goes out without the files and pictures of its
- * original. That mail is often still open beside it, with its files in view, so
- * the title says that they are not in this one.
- */
+/** Shown on a forward whose original has pictures that can't come along. */
 export const ComposeLeftBehindAlert = ({
-	leftBehind,
+	pictures,
 }: {
-	/** Absent for a saved forward, which doesn't say what its original held. */
-	leftBehind?: readonly string[];
+	/** In words: they have no name. */
+	pictures: readonly string[];
 }) => (
 	<Alert
 		data-testid="compose-left-behind"
 		className="mx-2 my-2 w-auto *:[svg]:text-warning"
 	>
 		<TriangleAlert aria-hidden="true" />
-		{leftBehind ? (
-			<>
-				<AlertTitle>Not included in this forward</AlertTitle>
-				<AlertDescription className="wrap-anywhere">
-					<p className="text-foreground">{listed(leftBehind)}</p>
-					<p>
-						Only the text of the original message goes along. Attach what you
-						want to send with it.
-					</p>
-				</AlertDescription>
-			</>
-		) : (
-			<AlertDescription className="text-foreground">
-				Files and pictures of the original message only go along if they are
-				attached here.
-			</AlertDescription>
-		)}
+		<AlertTitle>Not included: {listed(pictures)}</AlertTitle>
+		<AlertDescription>
+			A forward takes the text and the files along. These are not files of the
+			message.
+		</AlertDescription>
 	</Alert>
+);
+
+/** Shown on a forward that was saved before files came along by themselves. */
+export const ComposeMayMissFilesAlert = () => (
+	<Alert
+		data-testid="compose-may-miss-files"
+		className="mx-2 my-2 w-auto *:[svg]:text-warning"
+	>
+		<TriangleAlert aria-hidden="true" />
+		<AlertDescription className="text-foreground">
+			Files and pictures of the original message only go along if they are
+			attached here.
+		</AlertDescription>
+	</Alert>
+);
+
+/**
+ * Stands above the files of a forward, which say why themselves. A refusal comes
+ * while the person writes, so it takes no room above the text.
+ */
+export const ComposeRefusedFiles = ({
+	filenames,
+	onLeaveOut,
+	leaveOutRef,
+}: {
+	filenames: readonly string[];
+	onLeaveOut: () => void;
+	/** The way on, so a blocked Send can put the cursor on it. */
+	leaveOutRef?: Ref<HTMLButtonElement>;
+}) => (
+	<div
+		role="status"
+		data-testid="compose-refused-files"
+		className="flex items-center gap-2 px-3 pt-2 text-dense"
+	>
+		<TriangleAlert
+			className="size-4 shrink-0 text-warning"
+			aria-hidden="true"
+		/>
+		<span className="min-w-0 flex-1 wrap-anywhere">
+			{filenames.length === 1
+				? `"${filenames[0]}" can't come along`
+				: `${filenames.length} files can't come along`}
+		</span>
+		<Button
+			ref={leaveOutRef}
+			size="sm"
+			variant="secondary"
+			className="min-h-11 shrink-0 scroll-mb-20 desktop:min-h-7"
+			onClick={onLeaveOut}
+		>
+			Go on without {filenames.length === 1 ? "it" : "them"}
+		</Button>
+	</div>
 );

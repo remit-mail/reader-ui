@@ -20,7 +20,15 @@ import {
 	threadUrl,
 	withoutSmtp,
 } from "@/mocks/story-frame/compose-world";
-import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
+import {
+	type MailHandlerOptions,
+	mailHandlers,
+} from "@/mocks/story-frame/mail-handlers";
+import {
+	type MailWorld,
+	outboxMessage,
+	WORK,
+} from "@/mocks/story-frame/mail-world";
 
 const world = composeWorld();
 const phone = { viewport: { value: "mobile", isRotated: false } };
@@ -471,12 +479,22 @@ export const SendWithNoRecipient: Story = {
 	},
 };
 
+/** Its only content is a picture that is on the web. */
 export const NothingToForward: Story = {
 	tags: ["!dev"],
-	args: { url: `${messageUrl("scans")}/forward` },
+	args: { url: `${messageUrl("lunch")}/forward` },
+	parameters: {
+		msw: {
+			handlers: mailHandlers(
+				composeWorld({
+					bodies: {
+						"msg-lunch": '<img src="https://pictures.example/menu.png">',
+					},
+				}),
+			),
+		},
+	},
 	play: async () => {
-		const subject = await page().findByPlaceholderText("Subject");
-		await waitFor(() => expect(subject).toHaveValue(`Fwd: ${SCANS_SUBJECT}`));
 		await expect(
 			await page().findByTestId("compose-quote-missing"),
 		).toBeVisible();
@@ -486,55 +504,247 @@ export const NothingToForward: Story = {
 	},
 };
 
-const lunchWithFiles = composeWorld({
-	bodies: {
-		"msg-lunch": `<p>${LUNCH_BODY}</p><img src="cid:map@acme.example" alt="Map">`,
-	},
-	files: {
-		"msg-lunch": [
-			{
-				bodyPartId: "part-plan",
-				partPath: "2",
-				mediaType: "APPLICATION",
-				mediaSubtype: "PDF",
-				sizeOctets: 48_000,
-				isMultipart: false,
-				disposition: "attachment",
-				dispositionFilename: "plan.pdf",
-				contentUrl: "/plan.pdf",
-			},
-			{
-				bodyPartId: "part-map",
-				partPath: "3",
-				mediaType: "IMAGE",
-				mediaSubtype: "PNG",
-				contentId: "<map@acme.example>",
-				sizeOctets: 24_000,
-				isMultipart: false,
-				disposition: "inline",
-				dispositionFilename: "image001.png",
-				contentUrl: "/map.png",
-			},
-		],
-	},
+type BodyPart = MailWorld["files"][string][number];
+
+const MEGABYTE = 1024 * 1024;
+
+const file = (
+	partPath: string,
+	mediaType: BodyPart["mediaType"],
+	mediaSubtype: string,
+	dispositionFilename: string,
+	sizeOctets: number,
+): BodyPart => ({
+	bodyPartId: `part-${partPath}`,
+	partPath,
+	mediaType,
+	mediaSubtype,
+	sizeOctets,
+	isMultipart: false,
+	disposition: "attachment",
+	isAttachment: true,
+	dispositionFilename,
+	contentUrl: `/content/${partPath}`,
 });
 
-/** The mail stays open under the forward, with its file in view. */
-export const ForwardLeavesFilesBehind: Story = {
+const plan = file("2", "APPLICATION", "PDF", "plan.pdf", 48_000);
+const map: BodyPart = {
+	...file("3", "IMAGE", "PNG", "map.png", 24_000),
+	contentId: "<map@acme.example>",
+	disposition: "inline",
+	isAttachment: false,
+};
+const film = file("4", "VIDEO", "MP4", "site-survey.mp4", 31 * MEGABYTE);
+
+const lunchWith = (...files: BodyPart[]) =>
+	composeWorld({
+		bodies: {
+			"msg-lunch": `<p>${LUNCH_BODY}</p><img src="cid:map@acme.example" alt="Map">`,
+		},
+		files: { "msg-lunch": files },
+	});
+
+const forwardLunch = (
+	files: BodyPart[],
+	options?: MailHandlerOptions,
+): Pick<Story, "args" | "parameters"> => ({
 	args: { url: `${messageUrl("lunch")}/forward` },
-	parameters: { msw: { handlers: mailHandlers(lunchWithFiles) } },
+	parameters: { msw: { handlers: mailHandlers(lunchWith(...files), options) } },
+});
+
+const attachments = () =>
+	page()
+		.queryAllByTestId("compose-attachment")
+		.map((row) => row.dataset.state);
+
+const addRecipient = async () => {
+	await userEvent.type(
+		await page().findByLabelText("To:"),
+		"ada@acme.example,",
+	);
+};
+
+/** They are listed at once, and are on the draft as soon as there is one. */
+export const ForwardWithFiles: Story = {
+	...forwardLunch([plan, map]),
 	play: async () => {
-		const notice = await page().findByTestId("compose-left-behind");
-		await expect(notice).toBeVisible();
-		await expect(notice).toHaveTextContent(
-			"plan.pdf and a picture in the text",
+		await waitFor(() => expect(attachments()).toEqual(["waiting", "waiting"]));
+		await expect(page().queryByTestId("compose-refused-files")).toBeNull();
+		await addRecipient();
+		await waitFor(
+			() => expect(attachments()).toEqual(["attached", "attached"]),
+			{ timeout: 5000 },
 		);
 	},
 };
 
-export const PhoneForwardLeavesFilesBehind: Story = {
-	...ForwardLeavesFilesBehind,
+export const PhoneForwardWithFiles: Story = {
+	...ForwardWithFiles,
 	globals: phone,
+};
+
+/** Typing goes on while the files are added. */
+export const ForwardAddsFiles: Story = {
+	tags: ["!dev"],
+	...forwardLunch([plan, map], { forwardFile: "holds" }),
+	play: async () => {
+		await addRecipient();
+		await waitFor(() => expect(attachments()).toEqual(["adding", "waiting"]), {
+			timeout: 5000,
+		});
+		await userEvent.type(await writingSurface(""), "See the plan.");
+		await expect(await writingSurface("See the plan.")).toBeVisible();
+	},
+};
+
+/** The person sees which file stays behind and why, and goes on without it. */
+export const ForwardWithARefusedFile: Story = {
+	...forwardLunch([film, plan]),
+	play: async () => {
+		await addRecipient();
+		const notice = await page().findByTestId(
+			"compose-refused-files",
+			undefined,
+			{
+				timeout: 5000,
+			},
+		);
+		await expect(notice).toHaveTextContent(
+			'"site-survey.mp4" can\'t come along',
+		);
+		await expect(await page().findByRole("alert")).toHaveTextContent(
+			/over the 25/,
+		);
+		await waitFor(() => expect(attachments()).toEqual(["failed", "attached"]));
+		await userEvent.click(page().getByRole("button", { name: "Send" }));
+		await refusal('"site-survey.mp4" can\'t come along.');
+		await expect(
+			page().getByRole("button", { name: "Go on without it" }),
+		).toHaveFocus();
+	},
+};
+
+export const PhoneForwardWithARefusedFile: Story = {
+	...ForwardWithARefusedFile,
+	globals: phone,
+};
+
+export const ForwardWithoutTheRefusedFile: Story = {
+	tags: ["!dev"],
+	...forwardLunch([film, plan]),
+	play: async () => {
+		await addRecipient();
+		await userEvent.click(
+			await page().findByRole(
+				"button",
+				{ name: "Go on without it" },
+				{ timeout: 5000 },
+			),
+		);
+		await waitFor(() => expect(attachments()).toEqual(["attached"]));
+		await expect(page().queryByTestId("compose-refused-files")).toBeNull();
+	},
+};
+
+/** The connection is gone: the file can be tried again, and Send tries it too. */
+export const PhoneForwardStopsHalfway: Story = {
+	tags: ["!dev"],
+	...forwardLunch([plan, map], { forwardFile: "unanswered" }),
+	globals: phone,
+	play: async () => {
+		await addRecipient();
+		await waitFor(() => expect(attachments()).toEqual(["failed", "waiting"]), {
+			timeout: 5000,
+		});
+		await expect(
+			page().getByRole("button", { name: "Try again" }),
+		).toBeVisible();
+	},
+};
+
+/** Another tab changed From or threw the draft away while the files were added. */
+export const PhoneForwardDraftIsGone: Story = {
+	...forwardLunch([plan, map], { forwardFile: "draftIsGone" }),
+	globals: phone,
+	play: async () => {
+		await addRecipient();
+		await expect(
+			await page().findByTestId("compose-draft-gone", undefined, {
+				timeout: 5000,
+			}),
+		).toBeVisible();
+		await expect(page().queryByTestId("compose-refused-files")).toBeNull();
+		await expect(page().queryByTestId("compose-attachment-error")).toBeNull();
+	},
+};
+
+const manyFiles = Array.from({ length: 14 }, (_, index) =>
+	file(
+		`${index + 2}`,
+		"APPLICATION",
+		"PDF",
+		`chapter-${index + 1}.pdf`,
+		90_000,
+	),
+);
+
+/** The address and the text stay in view, whatever the number of files. */
+export const PhoneForwardManyFiles: Story = {
+	...forwardLunch(manyFiles),
+	globals: { viewport: { value: "mobileNarrow", isRotated: false } },
+	play: async () => {
+		await waitFor(() => expect(attachments()).toHaveLength(manyFiles.length));
+		const text = (await writingSurface("")).getBoundingClientRect();
+		const to = page().getByLabelText("To:").getBoundingClientRect();
+		await expect(to.top).toBeGreaterThanOrEqual(0);
+		await expect(text.top).toBeGreaterThan(to.bottom);
+		await expect(window.innerHeight - text.top).toBeGreaterThan(120);
+	},
+};
+
+const halfway = lunchWith(...manyFiles);
+
+/** A forward that stopped halfway is completed when it is opened again. */
+export const PhoneForwardOpenedAgain: Story = {
+	args: { url: `/mail/${INBOX}/compose/out-halfway` },
+	parameters: {
+		msw: {
+			handlers: mailHandlers({
+				...halfway,
+				outbox: [
+					{
+						...outboxMessage({
+							id: "halfway",
+							accountId: WORK,
+							to: "ada@acme.example",
+							subject: `Fwd: ${LUNCH_SUBJECT}`,
+							body: "All chapters.",
+							status: "draft",
+							ago: 0,
+						}),
+						htmlBody: "<p>All chapters.</p>",
+						missingOriginalId: "msg-lunch",
+					},
+				],
+			}),
+		},
+	},
+	globals: { viewport: { value: "mobileNarrow", isRotated: false } },
+	play: async () => {
+		await writingSurface("All chapters.");
+		await waitFor(
+			() => expect(attachments()).toEqual(manyFiles.map(() => "attached")),
+			{ timeout: 8000 },
+		);
+		const send = page().getByRole("button", { name: "Send" });
+		await expect(send.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+			window.innerHeight,
+		);
+		const text = page()
+			.getByTestId("compose-body-area")
+			.getBoundingClientRect();
+		await expect(text.height).toBeGreaterThan(120);
+	},
 };
 
 export const ReplyWithNothingToQuote: Story = {

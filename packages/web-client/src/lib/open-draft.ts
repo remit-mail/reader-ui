@@ -1,3 +1,5 @@
+import { readTakenOut } from "./taken-out";
+
 /**
  * One message in the composer, from the moment it is opened. A new message gets
  * its id from its first save and a From change gives it another one, so whoever
@@ -31,9 +33,15 @@ export interface OpenDraft {
 	keptUnder: string | undefined;
 	/** What the last Send carries. */
 	sent: string | undefined;
+	/** What was typed after it, as a new message has it. */
+	typedSince: string | undefined;
+	/** The same with the quote, as it is kept for when that Send fails. */
+	typedWhole: string | undefined;
 	/** A Send went out and remit didn't say no, so it may have the mail. */
 	mayBeSent: boolean;
 	isBeingSent: boolean;
+	/** The parts of the original that the person took out of a forward. They stay out. */
+	takenOut: Set<string>;
 	/** How many composers have it on screen. */
 	shownIn: number;
 	/** Its composer was closed, or has another draft open now. */
@@ -56,8 +64,11 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		unanswered: 0,
 		keptUnder: undefined,
 		sent: undefined,
+		typedSince: undefined,
+		typedWhole: undefined,
 		mayBeSent: false,
 		isBeingSent: false,
+		takenOut: new Set(readTakenOut(id)),
 		shownIn: 0,
 		isLeft: false,
 		isClosed: false,

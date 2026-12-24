@@ -4,9 +4,11 @@ import type {
 } from "@remit/api-http-client/types.gen.ts";
 import type { ComposeAttachmentItem, ComposeAttachmentState } from "@remit/ui";
 import { formatErrorDetail } from "../components/ui/error-banners";
-import { ApiError } from "./api";
-import { getErrorStatus } from "./error-classifier";
-import { type OpenDraft, settledDraftId } from "./open-draft";
+import { ApiError, codedApiErrorBody } from "./api";
+import { copiedAttachmentId } from "./copied-attachment-id";
+import { getErrorStatus, isNotFound, plainReason } from "./error-classifier";
+import { type OpenDraft, settledDraftId, updateOpenDraft } from "./open-draft";
+import { writeTakenOut } from "./taken-out";
 
 export type DraftForAttachment =
 	| { outcome: "ready"; outboxMessageId: string }
@@ -37,8 +39,21 @@ export interface StoredContent {
 	contentUrl: string;
 }
 
+/** A file of a received mail, before it is on the draft. */
+export interface OriginalFile {
+	partPath: string;
+	filename: string;
+	contentType: string;
+	sizeBytes: number;
+}
+
 /** The requests that place and retain a file on a draft. Each throws on failure. */
 export interface AttachmentTransport {
+	copy: (
+		outboxMessageId: string,
+		messageId: string,
+		partPath: string,
+	) => Promise<RemitImapOutboxAttachmentResponse>;
 	mint: (outboxMessageId: string, file: File) => Promise<MintedAttachment>;
 	renew: (
 		outboxMessageId: string,
@@ -57,9 +72,20 @@ export interface ComposeAttachmentControllerDeps {
 	transport: () => AttachmentTransport;
 	ensureDraft: () => Promise<DraftForAttachment>;
 	openDraft: () => OpenDraft;
+	/** Whether the server no longer has it: moved, sent or deleted somewhere else. */
+	isDraftGone: (outboxMessageId: string) => Promise<boolean>;
+}
+
+/** Where a file of the mail that is forwarded comes from. */
+interface Origin {
+	messageId: string;
+	partPath: string;
+	/** It failed, but not because of the file: Send asks for it again. */
+	asksAgain: boolean;
 }
 
 interface Entry extends ComposeAttachmentItem {
+	origin: Origin | null;
 	serverId: string | null;
 	file: File | null;
 	placement: AttachmentPlacement | null;
@@ -69,15 +95,26 @@ interface Entry extends ComposeAttachmentItem {
 }
 
 /**
- * The files of one draft. A request about them goes to that draft, and one that
- * is opened again has the same files, so what is still under way counts them.
+ * The files of one draft, as this composer has them. A request about them goes to
+ * that draft. Another composer that opens it reads its files from the server.
  */
 interface DraftFiles {
 	draft: OpenDraft;
 	entries: Entry[];
 	/** Off the screen, and on the draft until the server has dropped them. */
 	removing: Map<string, Entry>;
+	/** The copy that has no answer yet, and the run it belongs to. */
+	copying: { key: string; answered: Promise<void> } | undefined;
+	copies: Promise<void> | undefined;
+	/** Done once the server has answered to the last removal. */
+	dropped: Promise<unknown>;
 }
+
+/** Per draft, the copies that were asked for, also by a composer that was closed since. */
+const copiesAnswered = new Map<string, Promise<unknown>>();
+
+const isTakenOut = ({ draft }: DraftFiles, { origin }: Entry): boolean =>
+	origin !== null && draft.takenOut.has(origin.partPath);
 
 interface AttachmentRejection {
 	code: "attachment_rejected";
@@ -105,7 +142,18 @@ const FINAL_REASONS: ReadonlySet<RemitImapOutboxAttachmentRejectionReason> =
 		"TooManyAttachments",
 	]);
 
+/** The file itself can't be on this draft, and the others still can. */
+const CANNOT_COME_ALONG: ReadonlySet<RemitImapOutboxAttachmentRejectionReason> =
+	new Set([
+		"EmptyFile",
+		"FileTooLarge",
+		"MessageTooLarge",
+		"TooManyAttachments",
+	]);
+
 const UPLOADING: ComposeAttachmentState = { status: "uploading" };
+const WAITING: ComposeAttachmentState = { status: "waiting" };
+const ADDING: ComposeAttachmentState = { status: "adding" };
 const ATTACHED: ComposeAttachmentState = { status: "attached" };
 
 const failed = (
@@ -131,9 +179,44 @@ const refusalOf = (
 	);
 };
 
+/**
+ * Why a file of the original isn't on the draft. Unless the file itself is
+ * refused, there is nothing wrong with it and it is asked for again.
+ */
+const copyRefusal = (
+	filename: string,
+	error: unknown,
+): { state: ComposeAttachmentState; asksAgain: boolean } => {
+	const refused = (reason: string, retryable = false) => ({
+		state: failed(reason, retryable),
+		asksAgain: false,
+	});
+	if (error instanceof ApiError) {
+		const { body, status } = error;
+		if (isRejection(body) && CANNOT_COME_ALONG.has(body.reason)) {
+			// There can be room for it once another file is out.
+			const mayFit =
+				body.reason === "MessageTooLarge" ||
+				body.reason === "TooManyAttachments";
+			return refused(body.message, mayFit);
+		}
+		if (status === 404 || status === 422)
+			return refused(`Remit can't read "${filename}" in the original message.`);
+	}
+	const reason =
+		codedApiErrorBody(error)?.code === "message_text_pending"
+			? "Remit is still getting the original message."
+			: plainReason(error);
+	return {
+		state: failed(`"${filename}" isn't added yet. ${reason}`, true),
+		asksAgain: true,
+	};
+};
+
 const fromServer = (attachment: RemitImapOutboxAttachmentResponse): Entry => ({
 	key: attachment.outboxAttachmentId,
 	serverId: attachment.outboxAttachmentId,
+	origin: null,
 	file: null,
 	placement: null,
 	contentId: attachment.contentId,
@@ -183,6 +266,9 @@ export class ComposeAttachmentController {
 			draft,
 			entries: [],
 			removing: new Map(),
+			copying: undefined,
+			copies: undefined,
+			dropped: Promise.resolve(),
 		};
 		this.filesOf.set(draft, files);
 		return files;
@@ -243,18 +329,26 @@ export class ComposeAttachmentController {
 	/** A request that names the draft by its id is under way or about to start. */
 	isBusy = (): boolean =>
 		this.open.removing.size > 0 ||
-		this.entries.some((entry) => entry.state.status === "uploading");
+		this.entries.some(
+			({ state }) => state.status === "uploading" || state.status === "adding",
+		);
 
+	/** What Send can't solve by itself. It waits for the files of the original. */
 	blockingReason = (): string | undefined => {
-		const [removing] = this.open.removing.values();
+		const removing = [...this.open.removing.values()].find(
+			({ origin }) => !origin,
+		);
 		if (removing) return `Removing "${removing.filename}"…`;
 		const uploading = this.entries.find(
 			(entry) => entry.state.status === "uploading",
 		);
 		if (uploading) return `"${uploading.filename}" is still uploading.`;
 		const broken = this.entries.find(
-			(entry) => entry.state.status === "failed",
+			(entry) => entry.state.status === "failed" && !entry.origin?.asksAgain,
 		);
+		if (broken?.origin) {
+			return `"${broken.filename}" can't come along. Remove it before sending.`;
+		}
 		if (broken) {
 			return `"${broken.filename}" is not attached. Try it again or remove it before sending.`;
 		}
@@ -273,14 +367,220 @@ export class ComposeAttachmentController {
 	}
 
 	private patch(owner: DraftFiles, key: string, change: Partial<Entry>): void {
-		if (owner !== this.open) return;
-		if (!this.entries.some((entry) => entry.key === key)) return;
-		this.set(
-			this.entries.map((entry) =>
-				entry.key === key ? { ...entry, ...change } : entry,
-			),
+		if (!owner.entries.some((entry) => entry.key === key)) return;
+		owner.entries = owner.entries.map((entry) =>
+			entry.key === key ? { ...entry, ...change } : entry,
 		);
+		if (owner === this.open) this.set(owner.entries);
 	}
+
+	/** Whether every file of the original is on the draft or was taken out. */
+	hasAll = (files: readonly OriginalFile[]): boolean =>
+		files.every(
+			({ partPath }) =>
+				this.open.draft.takenOut.has(partPath) ||
+				this.entries.some(
+					({ origin, state }) =>
+						origin?.partPath === partPath && state.status === "attached",
+				),
+		);
+
+	/** The files of the original that this draft can't have. */
+	refused = (): ComposeAttachmentItem[] =>
+		this.entries.filter(
+			({ origin, state }) =>
+				origin && !origin.asksAgain && state.status === "failed",
+		);
+
+	leaveOutRefused = (): void => {
+		for (const { key } of this.refused()) void this.remove(key);
+	};
+
+	/**
+	 * Lists the files of the mail that is forwarded, and adds them once there is a
+	 * draft. A draft that is opened again halfway has some of them already: the id
+	 * of a copy says which part it is.
+	 */
+	bring = (
+		messageId: string | undefined,
+		files: readonly OriginalFile[],
+	): void => {
+		const { draft } = this.open;
+		const wanted = files.filter(
+			({ partPath }) => !draft.takenOut.has(partPath),
+		);
+		const listed = this.entries.filter(
+			({ origin, state }) =>
+				state.status !== "waiting" ||
+				wanted.some(({ partPath }) => partPath === origin?.partPath),
+		);
+		if (!messageId || wanted.length === 0) {
+			if (listed.length < this.entries.length) this.set(listed);
+			return;
+		}
+		for (const file of wanted) {
+			const { partPath, ...shown } = file;
+			if (listed.some(({ origin }) => origin?.partPath === partPath)) continue;
+			const origin = { messageId, partPath, asksAgain: false };
+			const copyId =
+				draft.id && copiedAttachmentId(draft.id, messageId, partPath);
+			const at = listed.findIndex(({ serverId }) => serverId === copyId);
+			const held = copyId ? listed[at] : undefined;
+			if (held) {
+				const isThere = held.state.status === "attached";
+				listed[at] = { ...held, origin, state: isThere ? ATTACHED : WAITING };
+				continue;
+			}
+			listed.push({
+				...shown,
+				key: `original-${partPath}`,
+				serverId: null,
+				origin,
+				file: null,
+				placement: null,
+				contentId: null,
+				contentUrl: null,
+				state: WAITING,
+			});
+		}
+		this.set(listed);
+		void this.addWaiting(this.open);
+	};
+
+	/**
+	 * One at a time, so the server holds one file. Once the composer is closed it goes
+	 * on only for a Send: whoever opens the draft again adds what is still to come,
+	 * and can take a file out that this run would add.
+	 */
+	private addWaiting = (owner: DraftFiles): Promise<void> => {
+		owner.copies ??= this.copyInTurn(owner).finally(() => {
+			owner.copies = undefined;
+		});
+		return owner.copies;
+	};
+
+	private copyInTurn = async (owner: DraftFiles): Promise<void> => {
+		const { draft } = owner;
+		for (;;) {
+			const outboxMessageId = await settledDraftId(draft);
+			if (!outboxMessageId || draft.isClosed || draft.isGone) return;
+			if (draft.shownIn === 0 && !draft.isBeingSent) return;
+			const next = owner.entries.find(
+				(entry) =>
+					entry.state.status === "waiting" && !isTakenOut(owner, entry),
+			);
+			if (!next?.origin) return;
+			const copy = this.copy(owner, next.key, next.origin, outboxMessageId);
+			owner.copying = {
+				key: next.key,
+				answered: copy.then(() => undefined),
+			};
+			copiesAnswered.set(
+				outboxMessageId,
+				Promise.all([copiesAnswered.get(outboxMessageId), copy]),
+			);
+			const isAnswered = await copy;
+			owner.copying = undefined;
+			// The next one would get no answer either.
+			if (!isAnswered) return;
+		}
+	};
+
+	private copy = async (
+		owner: DraftFiles,
+		key: string,
+		origin: Origin,
+		outboxMessageId: string,
+	): Promise<boolean> => {
+		const { messageId, partPath } = origin;
+		// An answer that gets lost can leave the file on the draft.
+		this.patch(owner, key, {
+			serverId: copiedAttachmentId(outboxMessageId, messageId, partPath),
+			state: ADDING,
+		});
+		return this.deps
+			.transport()
+			.copy(outboxMessageId, messageId, partPath)
+			.then(
+				(attachment) => {
+					const {
+						key: _key,
+						origin: _origin,
+						...stored
+					} = fromServer(attachment);
+					this.patch(owner, key, {
+						...stored,
+						origin: { ...origin, asksAgain: false },
+					});
+					return true;
+				},
+				async (error: unknown) => {
+					// Then nothing is wrong with the file.
+					if (
+						isNotFound(error) &&
+						(await this.deps.isDraftGone(outboxMessageId))
+					) {
+						this.patch(owner, key, { state: WAITING });
+						updateOpenDraft(owner.draft, { isGone: true });
+						return false;
+					}
+					const filename =
+						owner.entries.find((entry) => entry.key === key)?.filename ?? "";
+					const { state, asksAgain } = copyRefusal(filename, error);
+					this.patch(owner, key, {
+						state,
+						origin: { ...origin, asksAgain },
+						...(!asksAgain && { serverId: null }),
+					});
+					return !asksAgain;
+				},
+			);
+	};
+
+	private askAgain(owner: DraftFiles, isWanted: (entry: Entry) => boolean) {
+		for (const entry of owner.entries) {
+			if (entry.origin && entry.state.status === "failed" && isWanted(entry))
+				this.patch(owner, entry.key, { state: WAITING });
+		}
+		return this.addWaiting(owner);
+	}
+
+	/**
+	 * For Send: adds what is still to come, also what got no answer before. Answers
+	 * with the reason why the message can't go out yet.
+	 */
+	addAll = async (
+		draft: OpenDraft,
+	): Promise<{ reason: string; asksAgain: boolean } | undefined> => {
+		const owner = this.filesOf.get(draft);
+		if (!owner) return undefined;
+		await owner.copies;
+		await this.askAgain(owner, ({ origin }) => origin?.asksAgain === true);
+		while (owner.removing.size > 0) await owner.dropped;
+		const missing = owner.entries.find(
+			(entry) =>
+				!isTakenOut(owner, entry) &&
+				(entry.state.status === "failed" ||
+					(entry.origin && entry.state.status !== "attached")),
+		);
+		if (!missing) {
+			// A copy that was asked for before the draft was closed can land after its
+			// file was taken out. A mail that may be sent is not written to.
+			if (draft.takenOut.size === 0 || draft.mayBeSent) return undefined;
+			await copiesAnswered.get(draft.id ?? "");
+			const failure = await this.syncKept(owner);
+			return failure
+				? { reason: plainReason(failure), asksAgain: true }
+				: undefined;
+		}
+		return {
+			reason:
+				missing.state.status === "failed"
+					? missing.state.reason
+					: `"${missing.filename}" isn't added yet.`,
+			asksAgain: missing.origin?.asksAgain ?? false,
+		};
+	};
 
 	private reserve(
 		outboxMessageId: string,
@@ -477,13 +777,26 @@ export class ComposeAttachmentController {
 			.transport()
 			.keep(
 				outboxMessageId,
-				draft.entries.flatMap((entry) =>
-					entry.serverId === null ? [] : [entry.serverId],
-				),
+				draft.entries.flatMap((entry) => {
+					const { serverId, origin } = entry;
+					// Another composer of this draft took it out.
+					if (isTakenOut(draft, entry)) return [];
+					// Its copy can be under way, or come before this is answered.
+					if (serverId === null && origin)
+						return copiedAttachmentId(
+							outboxMessageId,
+							origin.messageId,
+							origin.partPath,
+						);
+					return serverId ?? [];
+				}),
 			)
 			.then(
 				() => null,
-				(error: unknown) => error ?? new Error("the request failed"),
+				(error: unknown) => {
+					if (isNotFound(error)) updateOpenDraft(draft.draft, { isGone: true });
+					return error ?? new Error("the request failed");
+				},
 			);
 	};
 
@@ -497,6 +810,7 @@ export class ComposeAttachmentController {
 			const entry: Entry = {
 				key: `local-${this.nextKey}`,
 				serverId: null,
+				origin: null,
 				file,
 				placement: placement ?? null,
 				contentId: null,
@@ -534,6 +848,14 @@ export class ComposeAttachmentController {
 
 	retry = async (key: string): Promise<void> => {
 		const entry = this.entries.find((candidate) => candidate.key === key);
+		if (entry?.origin) {
+			const isAsked = entry.origin.asksAgain;
+			await this.askAgain(
+				this.open,
+				(other) => other === entry || (isAsked && !!other.origin?.asksAgain),
+			);
+			return;
+		}
 		if (!entry || entry.file === null || this.inFlight.has(key)) return;
 		const file = entry.file;
 		const owner = this.open;
@@ -563,10 +885,22 @@ export class ComposeAttachmentController {
 		await this.run(owner, key, file, draft.outboxMessageId, controller.signal);
 	};
 
-	remove = async (key: string): Promise<void> => {
+	remove = (key: string): Promise<void> => {
+		const owner = this.open;
+		const removal = this.takeOff(owner, key);
+		owner.dropped = Promise.all([owner.dropped, removal]);
+		// The others waited behind it.
+		return removal.then(() => this.addWaiting(owner));
+	};
+
+	private takeOff = async (owner: DraftFiles, key: string): Promise<void> => {
 		const entry = this.entries.find((candidate) => candidate.key === key);
 		if (!entry) return;
-		const owner = this.open;
+		if (entry.origin) {
+			const { id, takenOut } = owner.draft;
+			takenOut.add(entry.origin.partPath);
+			if (id) writeTakenOut(id, takenOut);
+		}
 		const uploading = this.inFlight.get(key);
 		this.set(this.entries.filter((candidate) => candidate.key !== key));
 		if (uploading) {
@@ -579,6 +913,8 @@ export class ComposeAttachmentController {
 		// Send pressed in that window would carry it.
 		owner.removing.set(key, entry);
 		this.set(this.entries);
+		// A copy that lands after the list went out would be back on the draft.
+		if (owner.copying?.key === key) await owner.copying.answered;
 		const failure = await this.syncKept(owner);
 		owner.removing.delete(key);
 		this.set(this.entries);
@@ -590,12 +926,13 @@ export class ComposeAttachmentController {
 			for (const listener of this.removedListeners) listener(entry.contentId);
 			return;
 		}
-		if (serverId === null) return;
+		if (serverId === null || owner.draft.isGone) return;
 		this.set([
 			...this.entries,
 			{
 				...entry,
 				serverId,
+				origin: null,
 				file: null,
 				state: failed(
 					`"${entry.filename}" could not be removed: ${formatErrorDetail(failure) ?? "the request failed"}. It is still on the draft — remove it again.`,
@@ -620,18 +957,20 @@ export class ComposeAttachmentController {
 		);
 		const attachedHere = this.entries.filter(
 			(entry) =>
-				entry.file !== null &&
+				(entry.file !== null || entry.origin !== null) &&
 				(entry.serverId === null || !listed.has(entry.serverId)),
 		);
 		this.set([
-			...kept.map(
-				(attachment) =>
-					this.entries.find(
-						(entry) =>
-							entry.serverId === attachment.outboxAttachmentId &&
-							entry.file !== null,
-					) ?? fromServer(attachment),
-			),
+			...kept.map((attachment) => {
+				const here = this.entries.find(
+					({ serverId }) => serverId === attachment.outboxAttachmentId,
+				);
+				if (here?.file) return here;
+				const stored = fromServer(attachment);
+				return here?.origin && stored.state === ATTACHED
+					? { ...stored, key: here.key, origin: here.origin }
+					: (here?.origin && here) || stored;
+			}),
 			...attachedHere,
 		]);
 	};

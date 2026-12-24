@@ -1,6 +1,8 @@
 import {
 	ComposeLeftBehindAlert,
+	ComposeMayMissFilesAlert,
 	ComposeQuoteMissingAlert,
+	ComposeRefusedFiles,
 	ComposeSmtpAlert,
 } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -28,25 +30,37 @@ export const NothingToForward: Story = {
 		<ComposeQuoteMissingAlert
 			mode="forward"
 			reason="attachments-only"
-			leftBehind={["scan.pdf"]}
+			leftBehind={["pictures from the web"]}
 		/>
 	),
 };
 
-export const FilesLeftBehind: Story = {
+export const PicturesLeftBehind: Story = {
+	render: () => <ComposeLeftBehindAlert pictures={["pictures from the web"]} />,
+};
+
+export const OlderForward: Story = {
+	render: () => <ComposeMayMissFilesAlert />,
+};
+
+export const FileRefused: Story = {
 	render: () => (
-		<ComposeLeftBehindAlert
-			leftBehind={[
-				"plan.pdf",
+		<ComposeRefusedFiles
+			filenames={[
 				"minutes-of-the-meeting-about-the-boathouse-and-the-old-mill-final-2.docx",
-				"3 pictures in the text",
 			]}
+			onLeaveOut={fn()}
 		/>
 	),
 };
 
-export const FilesMaybeLeftBehind: Story = {
-	render: () => <ComposeLeftBehindAlert />,
+export const FilesRefused: Story = {
+	render: () => (
+		<ComposeRefusedFiles
+			filenames={["plan.pdf", "budget.xlsx"]}
+			onLeaveOut={fn()}
+		/>
+	),
 };
 
 export const NothingToQuote: Story = {
