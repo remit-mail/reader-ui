@@ -22,17 +22,20 @@ import {
 import { act, createElement } from "react";
 import { MailContext, type MailContextValue } from "../../lib/mail-context";
 import { MailFreshnessProvider } from "../../lib/mail-freshness";
+import { NetworkError } from "../../lib/network-error";
 import { EMPTY_RESULT_FOLDER_INDEX } from "../../lib/result-folder";
 import { useOpenThreadPath } from "../../routing";
 import { createDomHarness, type DomHarness } from "../../test-support/dom";
 import {
 	makeAccount,
+	makeLabel,
 	makeMailbox,
 	makeSidebar,
 	makeThreadMessage,
 } from "../../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../../test-support/http";
 import { ComposeProvider } from "../compose/ComposeProvider";
+import { CheckAgainProvider } from "./CheckAgainProvider";
 import { MailboxPane } from "./MailboxPane";
 
 const BEFORE_PATH = "/mail/archive";
@@ -82,7 +85,11 @@ const testRouter = (searchQuery = "", mailboxId = "inbox"): AnyRouter => {
 				children: createElement(
 					MailContext.Provider,
 					{ value: { ...mailContext, searchQuery } },
-					createElement(ComposeProvider, null, createElement(Outlet)),
+					createElement(
+						ComposeProvider,
+						null,
+						createElement(CheckAgainProvider, null, createElement(Outlet)),
+					),
 				),
 			}),
 	});
@@ -328,12 +335,14 @@ it("knows mail in Trash again when it was picked by its properties", async () =>
 
 /**
  * Starts selecting all 1,200 messages of a search the server counts to 1,000.
- * `readOn` holds what comes after the first page.
+ * `readOn` holds what comes after the first page, and `loadMore` the second page of
+ * the list itself, which then never gets a third.
  */
 const countWholeSearch = async (
 	respond: (body: { messageIds: string[] }) => unknown,
 	mailboxId = "inbox",
 	readOn: Promise<void> = Promise.resolve(),
+	loadMore: Promise<void> = new Promise(() => {}),
 ) => {
 	const matching = Array.from({ length: 1200 }, (_, index) => `m${index}`);
 	const requests = mockFetch(async (call) => {
@@ -349,19 +358,21 @@ const countWholeSearch = async (
 				],
 			};
 		if (call.path.endsWith("/sidebar"))
-			return makeSidebar([
-				makeMailbox({ mailboxId: "inbox", fullPath: "INBOX" }),
-				makeMailbox({ mailboxId: "trash", fullPath: "Trash" }),
-				makeMailbox({ mailboxId: "receipts", fullPath: "Receipts" }),
-			]);
+			return makeSidebar(
+				[
+					makeMailbox({ mailboxId: "inbox", fullPath: "INBOX" }),
+					makeMailbox({ mailboxId: "trash", fullPath: "Trash" }),
+					makeMailbox({ mailboxId: "receipts", fullPath: "Receipts" }),
+				],
+				[makeLabel({ labelId: "lbl-1", name: "Projects" })],
+			);
 		if (call.path.endsWith("/threads/search")) {
 			const query = new URL(call.url, "http://test").searchParams;
 			if (query.get("results") === "false") return { count: 1000 };
 			const from = Number(query.get("continuationToken") ?? 0);
 			const limit = Number(query.get("limit"));
-			// The list itself stays at its first page.
-			if (from > 0 && limit < 500) return new Promise(() => {});
-			if (from > 0) await readOn;
+			if (from > 0) await (limit === 500 ? readOn : loadMore);
+			if (from > limit && limit < 500) await new Promise(() => {});
 			const to = from + limit;
 			return {
 				count: 1000,
@@ -376,7 +387,8 @@ const countWholeSearch = async (
 				continuationToken: to < matching.length ? String(to) : undefined,
 			};
 		}
-		if (/\/messages\/(delete|move)$/.test(call.path))
+		if (call.path.endsWith("/rescan")) return new Promise(() => {});
+		if (/\/messages\/(delete|move|labels)$/.test(call.path))
 			return respond(call.body as { messageIds: string[] });
 		return { items: [] };
 	});
@@ -452,52 +464,121 @@ const untickAndPress = async (
 	return search;
 };
 
+/** The messages every call to a bulk endpoint carried, in order. */
+const sentTo = (requests: HttpMock, path: string) =>
+	requests.to(path).flatMap(({ body }) => body?.messageIds);
+
 const TICKED = Array.from({ length: 49 }, (_, index) => `m${index + 1}`);
 const DELETE = "Move selected messages to Trash";
 
-for (const mailboxId of ["inbox", "trash"]) {
-	it(`leaves an unticked message of a whole search out of a delete in ${mailboxId}`, async () => {
-		const { mounted, requests } = await untickAndPress(
-			DELETE,
-			() => ACCEPTED,
-			mailboxId,
-		);
-		if (mailboxId === "trash") await pressInWizard(mounted, "Continue");
-		await pressInWizard(mounted, "Delete");
-		if (mailboxId === "trash") {
-			await mounted.waitFor(() =>
-				mounted.text().includes("Permanently delete 49 messages?"),
-			);
-			mounted.click(mounted.byText("button", "Delete permanently"));
-		}
-		await mounted.waitFor(() => requests.to("/messages/delete").length > 0);
-		assert.deepEqual(
-			requests.to("/messages/delete").flatMap(({ body }) => body?.messageIds),
-			TICKED,
-		);
-	});
+it("leaves an unticked message of a whole search out of a delete in Trash", async () => {
+	const { mounted, requests } = await untickAndPress(
+		DELETE,
+		() => ACCEPTED,
+		"trash",
+	);
+	await pressInWizard(mounted, "Continue");
+	await pressInWizard(mounted, "Delete");
+	await mounted.waitFor(() =>
+		mounted.text().includes("Permanently delete 49 messages?"),
+	);
+	mounted.click(mounted.byText("button", "Delete permanently"));
+	await mounted.waitFor(() => requests.to("/messages/delete").length > 0);
+	assert.deepEqual(sentTo(requests, "/messages/delete"), TICKED);
+});
 
-	it(`leaves an unticked message of a whole search out of a move from ${mailboxId}`, async () => {
-		const { mounted, requests } = await untickAndPress(
-			"Move selected messages",
-			() => ACCEPTED,
-			mailboxId,
-		);
-		await pressInWizard(mounted, "Continue");
-		const receipts = () =>
+it("leaves an unticked message of a whole search out of a move", async () => {
+	const { mounted, requests } = await untickAndPress(
+		"Move selected messages",
+		() => ACCEPTED,
+	);
+	await pressInWizard(mounted, "Continue");
+	const receipts = () =>
+		mounted
+			.queryAll('[role="treeitem"]')
+			.find(({ textContent }) => textContent?.includes("Receipts"));
+	await mounted.waitFor(() => receipts() !== undefined, "the folders");
+	mounted.click(receipts() as HTMLElement);
+	await pressInWizard(mounted, "Move");
+	await mounted.waitFor(() => requests.to("/messages/move").length > 0);
+	assert.deepEqual(sentTo(requests, "/messages/move"), TICKED);
+});
+
+it("takes one message out of a whole search whose later rows loaded since", async () => {
+	let loadMore = () => {};
+	const { mounted, requests } = await selectWholeSearch(
+		() => ACCEPTED,
+		undefined,
+		undefined,
+		new Promise((resolve) => {
+			loadMore = resolve;
+		}),
+	);
+	press(mounted, { key: "a", ctrlKey: true });
+	await act(async () => loadMore());
+	await mounted.waitFor(
+		() =>
+			requests
+				.to("/threads/search")
+				.some(({ url }) => /continuationToken=100\b/.test(url)),
+		"the list to show its second page and ask for a third",
+	);
+	assert.match(mounted.text(), /All 1,200 matching "npm" selected/);
+
+	press(mounted, { key: "j" });
+	press(mounted, { key: "x" });
+	await mounted.waitFor(() => mounted.text().includes("99 messages selected"));
+});
+
+const pressInMenu = async (
+	mounted: DomHarness,
+	...labels: string[]
+): Promise<void> => {
+	mounted.click(mounted.byLabel("More actions"));
+	for (const label of labels) {
+		const item = () =>
 			mounted
-				.queryAll('[role="treeitem"]')
-				.find(({ textContent }) => textContent?.includes("Receipts"));
-		await mounted.waitFor(() => receipts() !== undefined, "the folders");
-		mounted.click(receipts() as HTMLElement);
-		await pressInWizard(mounted, "Move");
-		await mounted.waitFor(() => requests.to("/messages/move").length > 0);
-		assert.deepEqual(
-			requests.to("/messages/move").flatMap(({ body }) => body?.messageIds),
-			TICKED,
-		);
+				.queryAll('[role="menuitem"]')
+				.find(({ textContent }) => textContent === label);
+		await mounted.waitFor(() => item() !== undefined, `the menu's ${label}`);
+		mounted.click(item() as HTMLElement);
+	}
+};
+
+it("labels every message of a whole search, and says so when an answer is lost", async () => {
+	let losesAnswer = true;
+	const { mounted, requests, matching } = await selectWholeSearch(() => {
+		if (losesAnswer && requests.to("/messages/labels").length === 3)
+			throw new NetworkError(new TypeError("Failed to fetch"));
+		return ACCEPTED;
 	});
-}
+	await pressInMenu(mounted, "Apply label", "Projects");
+	await mounted.waitFor(
+		() => mounted.text().includes("Stopped after 200"),
+		"the run to say how far it got",
+	);
+	assert.match(mounted.text(), /some messages may not have been labelled/);
+	assert.match(mounted.text(), /Remit got no answer\./);
+
+	losesAnswer = false;
+	assert.match(mounted.text(), /All 1,200 matching "npm" selected/);
+	await pressInMenu(mounted, "Apply label", "Projects");
+	await mounted.waitFor(() => requests.to("/messages/labels").length === 15);
+	assert.deepEqual(sentTo(requests, "/messages/labels").slice(300), matching);
+	for (const { body } of requests.to("/messages/labels")) {
+		assert.equal(body?.labelId, "lbl-1");
+		assert.equal(body?.action, "Apply");
+	}
+});
+
+it("checks every message of a whole search again", async () => {
+	const { mounted, requests, matching } = await selectWholeSearch(
+		() => ACCEPTED,
+	);
+	await pressInMenu(mounted, "Check again");
+	await mounted.waitFor(() => mounted.text().includes("Checked 0 of 1,200"));
+	assert.deepEqual(sentTo(requests, "/rescan"), matching.slice(0, 10));
+});
 
 it("leaves an unticked message out when a stopped delete goes on", async () => {
 	let abort = () => {};
@@ -516,16 +597,13 @@ it("leaves an unticked message out when a stopped delete goes on", async () => {
 	await act(async () => abort());
 	await pressInWizard(mounted, "Retry 49");
 	await mounted.waitFor(() => requests.to("/messages/move").length > 0);
-	assert.deepEqual(
-		requests.to("/messages/move").flatMap(({ body }) => body?.messageIds),
-		TICKED,
-	);
+	assert.deepEqual(sentTo(requests, "/messages/move"), TICKED);
 });
 
 it("selects nothing when a search is read to its end during a delete of its ticked rows", async () => {
 	let readOn = () => {};
 	let accept = () => {};
-	const { mounted, router } = await countWholeSearch(
+	const { mounted, router, requests } = await countWholeSearch(
 		() =>
 			new Promise((resolve) => {
 				accept = () => resolve(ACCEPTED);
@@ -544,7 +622,13 @@ it("selects nothing when a search is read to its end during a delete of its tick
 		"the wizard to close",
 	);
 	await act(async () => readOn());
-	await mounted.wait(50);
+	await mounted.waitFor(
+		() =>
+			requests
+				.to("/threads/search")
+				.some(({ url }) => url.includes("continuationToken=1000")),
+		"the last page of the search to be asked for",
+	);
 	await act(async () => accept());
 	await mounted.waitFor(() => !mounted.text().includes("Deleting"));
 	assert.doesNotMatch(mounted.text(), /1,200/);

@@ -13,7 +13,7 @@ import {
 } from "./bulk-action-copy.js";
 import { NetworkError } from "./network-error.js";
 
-const kinds: BulkActionKind[] = ["delete", "move", "markRead"];
+const kinds: BulkActionKind[] = ["delete", "move", "markRead", "label"];
 
 describe("bulkActionProgressLabel", () => {
 	test("names the action and both counts", () => {

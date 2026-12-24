@@ -352,18 +352,19 @@ describe("the run replayed once the folder is appointed", () => {
 
 	it("goes to the screen that is still up, with only what was left", async () => {
 		const sent: string[][] = [];
-		let stillRefusing = true;
+		let accept = () => {};
 		await mountApp((call) => {
 			if (call.path.endsWith("/config")) return CONFIG;
 			if (call.path.endsWith("/sidebar")) return MAILBOXES;
 			if (call.path.endsWith("/messages/delete")) {
 				const { messageIds } = call.body as { messageIds: string[] };
 				sent.push(messageIds);
-				if (messageIds.includes("msg-2") && stillRefusing) {
-					stillRefusing = false;
-					return refusal();
-				}
-				return { successCount: 1, failureCount: 0 };
+				if (sent.length === 2) return refusal();
+				const accepted = { successCount: 1, failureCount: 0 };
+				if (sent.length === 1) return accepted;
+				return new Promise((resolve) => {
+					accept = () => resolve(accepted);
+				});
 			}
 			return {};
 		}, screenFor(INBOX));
@@ -389,7 +390,10 @@ describe("the run replayed once the folder is appointed", () => {
 		});
 		await settle(promptIsUp);
 		await pressConfirm();
-		await settle(() => sent.length === 3);
+		await settle(() => sent.length === 3 && !promptIsUp());
+		// The screen shows this run, so the prompt doesn't cover it.
+		assert.equal(promptIsUp(), false);
+		await act(async () => accept());
 
 		assert.deepEqual(sent, [["msg-1"], ["msg-2"], ["msg-2"]]);
 		assert.equal(replays.length, 1);

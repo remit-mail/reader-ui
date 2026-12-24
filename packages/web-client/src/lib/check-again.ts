@@ -3,6 +3,7 @@ import type {
 	RemitImapRescanResult,
 } from "@remit/api-http-client/types.gen.ts";
 import { CHECK_AGAIN_FAILURE_SENTENCES } from "@remit/ui";
+import { formatNumber } from "./format";
 
 /** The most message ids one rescan call accepts. */
 export const RESCAN_BATCH_SIZE = 10;
@@ -65,6 +66,15 @@ export const failuresOf = (
 			: [];
 	});
 
+/** The most subjects a banner names for one cause: a whole search can hold thousands. */
+const NAMED_SUBJECTS = 3;
+
+const namedSubjects = (subjects: readonly string[]): string => {
+	const rest = subjects.length - NAMED_SUBJECTS;
+	const named = subjects.slice(0, NAMED_SUBJECTS).join(", ");
+	return rest > 0 ? `${named} and ${formatNumber(rest)} more` : named;
+};
+
 /** One banner for a whole run, with each cause said once. */
 export const checkAgainFailureBanner = (
 	failures: readonly CheckAgainFailure[],
@@ -77,11 +87,11 @@ export const checkAgainFailureBanner = (
 		title:
 			total === 1
 				? "Couldn't check this message again"
-				: `Couldn't check ${failures.length} of ${total} messages again`,
+				: `Couldn't check ${formatNumber(failures.length)} of ${formatNumber(total)} messages again`,
 		detail: [...subjects]
 			.map(
 				([code, named]) =>
-					`${named.join(", ")}: ${CHECK_AGAIN_FAILURE_SENTENCES[code]}`,
+					`${namedSubjects(named)}: ${CHECK_AGAIN_FAILURE_SENTENCES[code]}`,
 			)
 			.join(" "),
 		reportDetail: [...subjects.keys()]

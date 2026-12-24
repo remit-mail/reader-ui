@@ -39,8 +39,8 @@ import { mayHaveHappened } from "./error-classifier";
 export const BULK_ACTION_CHUNK_SIZE = 100;
 
 /**
- * What a bulk run applies to every batch it reaches (#114). Delete, move and
- * mark-read differ only in the bulk call they issue and the caches that call
+ * What a bulk run applies to every batch it reaches (#114). Delete, move,
+ * mark-read and label differ only in the bulk call they issue and the caches that call
  * invalidates; the paging, chunking, progress and cancellation are the same.
  */
 export type EscalatedAction =
@@ -56,7 +56,8 @@ export type EscalatedAction =
 			kind: "move";
 			destinationMailboxId: string;
 	  }
-	| { kind: "markRead" };
+	| { kind: "markRead" }
+	| { kind: "label"; labelId: string };
 
 /**
  * The mailboxes whose cached listings a bulk run affects: the mailbox it ran

@@ -10,7 +10,7 @@ import {
 	useBulkRun,
 } from "../components/mail/BulkRunProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
-import { buildMutationErrorBanner } from "../components/ui/error-banners";
+import { formatErrorDetail } from "../components/ui/error-banners";
 import type {
 	BulkActionProgress,
 	BulkActionTarget,
@@ -19,6 +19,7 @@ import type {
 } from "../lib/bulk-actions";
 import { formatEmailDate } from "../lib/format";
 import { listPages } from "../lib/list-pages";
+import { NetworkError } from "../lib/network-error";
 
 /** What selecting a whole search asks the server — the same filters the visible
  *  list is searching with, minus pagination/count knobs. */
@@ -40,16 +41,27 @@ const PAGE_SIZE = 500;
 export type EscalationPhase =
 	| { kind: "idle" }
 	| { kind: "counting"; found: number }
-	| { kind: "escalated"; messages: readonly WizardMessage[] };
+	| { kind: "escalated"; messages: readonly FoundMessage[] };
 
-const toWizardMessage = (
-	row: RemitImapThreadMessageResponse,
-): WizardMessage => ({
+/** A message the search found: a row for the wizard, and the conversation it is in. */
+interface FoundMessage extends WizardMessage {
+	threadId: string;
+}
+
+const toFoundMessage = (row: RemitImapThreadMessageResponse): FoundMessage => ({
 	id: row.messageId,
+	threadId: row.threadId,
 	sender: row.fromName || row.fromEmail || "Unknown",
 	subject: row.subject ?? "(No subject)",
 	date: formatEmailDate(row.sentDate),
 });
+
+/**
+ * A label leaves the mail where it is, and with it the selection, as it does ticked
+ * rows. Applying it again after a failure then covers the same mail.
+ */
+const endsSelectionAfter = ({ kind }: EscalatedAction): boolean =>
+	kind !== "label";
 
 interface UseEscalatedActionsOptions {
 	mailboxId: string;
@@ -92,13 +104,15 @@ export interface UseEscalatedActionsResult {
 	stop: () => void;
 	/**
 	 * Drop an escalated selection back to bounded without confirming anything.
-	 * A run in flight owns the phase and holds it until it ends, so this is a
-	 * no-op then — the selection the user is leaving and the run they started
-	 * from it are two different things.
+	 * A run in flight goes on, and one that ends the selection owns the phase and
+	 * holds it until then, so this is a no-op under that one — the selection the
+	 * user is leaving and the run they started from it are two different things.
 	 */
 	clear: () => void;
 	/** True while a run over this mailbox is in flight, whichever screen started it. */
 	isRunning: boolean;
+	/** True while that run is one that ends the selection. A label doesn't. */
+	endsSelection: boolean;
 	/** The action currently in flight, for status and progress wording. */
 	runningAction: EscalatedAction | undefined;
 	progress: BulkActionProgress | undefined;
@@ -142,9 +156,13 @@ export const useEscalatedActions = ({
 	// so it reports on that mailbox's list — not on whichever list is on screen.
 	const activeRun = run?.mailboxId === mailboxId ? run : undefined;
 	const isRunning = activeRun !== undefined;
+	const endsSelection =
+		activeRun !== undefined && endsSelectionAfter(activeRun.action);
 	// Read by callbacks that must not close over a stale render's answer.
 	const isRunningRef = useRef(false);
 	isRunningRef.current = isRunning;
+	const endsSelectionRef = useRef(false);
+	endsSelectionRef.current = endsSelection;
 
 	// A different search (or leaving the search or the list) makes any in-flight
 	// escalation meaningless — it would otherwise keep counting or offering to
@@ -165,7 +183,7 @@ export const useEscalatedActions = ({
 		const { signal } = controller;
 		countAbortRef.current = controller;
 		const query = searchQueryRef.current;
-		const readAll = async (): Promise<WizardMessage[]> => {
+		const readAll = async (): Promise<FoundMessage[]> => {
 			const pages = listPages(async (continuationToken) => {
 				const { data } = await threadOperationsSearchThreads({
 					path: { mailboxId },
@@ -178,9 +196,9 @@ export const useEscalatedActions = ({
 					continuationToken: data.continuationToken,
 				};
 			});
-			const messages: WizardMessage[] = [];
+			const messages: FoundMessage[] = [];
 			for await (const page of pages) {
-				messages.push(...page.map(toWizardMessage));
+				messages.push(...page.map(toFoundMessage));
 				if (!signal.aborted)
 					setPhase({ kind: "counting", found: messages.length });
 			}
@@ -196,13 +214,14 @@ export const useEscalatedActions = ({
 				// user made, not a failure to report back to them.
 				if (signal.aborted) return;
 				setPhase({ kind: "idle" });
-				pushError(
-					buildMutationErrorBanner(
-						"Couldn't count matching messages",
-						"The count didn't finish.",
-						error,
-					),
-				);
+				pushError({
+					title: "Couldn't count matching messages",
+					detail:
+						error instanceof NetworkError
+							? "Remit got no answer. Try again."
+							: (formatErrorDetail(error) ?? "The count didn't finish."),
+					error,
+				});
 			},
 		);
 	}, [mailboxId, pushError]);
@@ -214,7 +233,7 @@ export const useEscalatedActions = ({
 	}, [stopRun, mailboxId]);
 
 	const clear = useCallback(() => {
-		if (isRunningRef.current) return;
+		if (endsSelectionRef.current) return;
 		countAbortRef.current?.abort();
 		setPhase({ kind: "idle" });
 	}, []);
@@ -234,7 +253,8 @@ export const useEscalatedActions = ({
 			// run has now happened to it. A refused commit leaves it standing: the
 			// selection is still the question, and stopping the other run is what
 			// makes it answerable.
-			if (started.kind === "ran") setPhase({ kind: "idle" });
+			if (started.kind === "ran" && endsSelectionAfter(action))
+				setPhase({ kind: "idle" });
 			return started;
 		},
 		[mailboxId, mailboxLabel, reportEnding, start],
@@ -246,6 +266,7 @@ export const useEscalatedActions = ({
 		stop,
 		clear,
 		isRunning,
+		endsSelection,
 		runningAction: activeRun?.action,
 		progress: activeRun?.progress,
 		runAction,

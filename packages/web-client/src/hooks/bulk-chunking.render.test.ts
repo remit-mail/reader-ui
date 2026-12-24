@@ -171,7 +171,7 @@ describe("the other verbs a selection reaches", () => {
 	it("labels 101 messages in chunks, each carrying the label", async () => {
 		const hook = mountHook(() => useApplyLabel({ mailboxId: INBOX }));
 
-		hook().applyLabel(ids(BULK_ACTION_CHUNK_SIZE + 1), "lbl-1", "Apply");
+		void hook()(ids(BULK_ACTION_CHUNK_SIZE + 1), "lbl-1");
 		await settle();
 
 		assert.deepEqual(sentSizes(), [BULK_ACTION_CHUNK_SIZE, 1]);

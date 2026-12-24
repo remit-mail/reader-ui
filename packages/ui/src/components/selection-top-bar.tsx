@@ -348,6 +348,7 @@ export function SelectionTopBar({
 							<Button
 								variant="secondary"
 								size="sm"
+								className="min-h-11 desktop:min-h-7"
 								onClick={notice.action.onClick}
 							>
 								{notice.action.label}
