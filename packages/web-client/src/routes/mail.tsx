@@ -20,6 +20,7 @@ import { MailShellProvider } from "../components/layout/MailShell";
 import { MailTopBar } from "../components/layout/MailTopBar";
 import { MailNav, MailNavSettings } from "../components/mail/MailNav";
 import { MailSidebarAdapter } from "../components/mail/MailSidebarAdapter";
+import { NoMailPage } from "../components/mail/NoMailPage";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { useKeyboardNavigation } from "../hooks/useKeyboardNavigation";
@@ -116,9 +117,13 @@ function MailLayout() {
 		navigate({ to: "/onboarding", replace: true });
 	}, [hasNoAccounts, navigate]);
 
+	const accounts = useMemo(() => mailAccountsOf(config), [config]);
+	const hasNoMail =
+		config !== undefined && !hasNoAccounts && accounts.length === 0;
+
 	// Global keyboard shortcut for help
 	useKeyboardNavigation({
-		enabled: !showShortcuts,
+		enabled: !showShortcuts && !hasNoMail,
 		bindings: [
 			{
 				key: "?",
@@ -147,11 +152,10 @@ function MailLayout() {
 		[openCompose],
 	);
 	useTriageKeyboard({
-		enabled: !onMailbox && !isComposing,
+		enabled: !onMailbox && !isComposing && !hasNoMail,
 		handlers: composeHandlers,
 	});
 
-	const accounts = useMemo(() => mailAccountsOf(config), [config]);
 	const mailboxNameIndex = useMailboxNameIndex(accounts);
 	const resultFolderIndex = useResultFolderIndex(accounts).index;
 	const accountNameIndex = useMemo(
@@ -246,6 +250,8 @@ function MailLayout() {
 			}}
 		/>
 	);
+
+	if (hasNoMail) return <NoMailPage />;
 
 	return (
 		<MailContext.Provider value={mailContextValue}>

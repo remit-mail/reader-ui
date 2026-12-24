@@ -1266,6 +1266,8 @@ export interface OnboardingWizardProps {
 	 * has one — importing a configuration is a first-run move, not an add.
 	 */
 	onImportConfig?: () => void;
+	/** Opens with "Another mail account" picked, for a person who has no mail yet. */
+	startsWithMail?: boolean;
 	/** Opens on a provider's sign-in that has to be done again. */
 	signInTask?: SignInTask;
 	/** A provider's sign-in ended well in another window. */
@@ -1313,6 +1315,7 @@ export function OnboardingWizard({
 	onComplete,
 	onCancel,
 	onImportConfig,
+	startsWithMail = false,
 	signInTask,
 	onSignedIn,
 	microsoftReturn,
@@ -1324,7 +1327,9 @@ export function OnboardingWizard({
 		initialStep(skipWelcome, signInTask, microsoftReturn),
 	);
 	const [picked, setPicked] = useState<ConnectorChoice | undefined>(
-		signInTask?.provider.key ?? (microsoftReturn && MICROSOFT.key),
+		signInTask?.provider.key ??
+			(microsoftReturn && MICROSOFT.key) ??
+			(startsWithMail ? IMAP : undefined),
 	);
 	const connector = picked ?? providers[0]?.key ?? IMAP;
 	const [task, setTask] = useState(signInTask);
