@@ -169,6 +169,11 @@ export const Declined: Story = {
 	args: { ...base, rsvp: "declined" },
 };
 
+/** Declined, and the calendars couldn't be checked, so no other times yet. */
+export const DeclinedCouldNotCheck: Story = {
+	args: { ...base, rsvp: "declined", clashes: "failed" },
+};
+
 /** Answered, then the organiser's cancellation was answered into the same event, so this one offers no Change. */
 export const AnsweredThenCancelled: Story = {
 	args: { ...base, rsvp: "accepted", onReopen: undefined },

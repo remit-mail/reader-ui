@@ -41,7 +41,7 @@ export interface CalendarInviteCardProps {
 	/** The calendar the event would land on. */
 	calendarName: string;
 	color: CalendarColorId;
-	/** Everything already booked over the proposed span. Not shown once it is answered. */
+	/** Everything already booked over the proposed span. */
 	clashes: CalendarClashCheck;
 	/** Reads the calendars again after a check that failed. */
 	onCheckAgain?: () => void;
