@@ -30,6 +30,7 @@ import {
 import { Check, LoaderCircle, X } from "@remit/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { type DefaultValues, useForm } from "react-hook-form";
 import { z } from "zod";
 import { useComposeLanguages } from "../../hooks/useComposeLanguages";
@@ -47,28 +48,10 @@ import {
 	changedServers,
 	computeSmtpAutoFill,
 	deriveSmtpHostFromImap,
+	deriveUseDifferentSmtpCreds,
 	isPasswordRequiredRefusal,
 	passwordToAskFor,
 } from "./account-form-helpers.js";
-
-/**
- * Derive the initial state of the "use different SMTP credentials" checkbox
- * from a persisted account. Returns true when the account stores an SMTP
- * username distinct from the IMAP username (i.e. the user previously opted
- * in to separate SMTP credentials).
- *
- * The API response intentionally omits the SMTP password, so `smtpUsername`
- * is the only available signal.
- */
-export const deriveUseDifferentSmtpCreds = (
-	account: Pick<RemitImapAccountResponse, "username"> & {
-		smtpUsername?: string;
-	},
-): boolean => {
-	const smtpUsername = account.smtpUsername?.trim();
-	if (!smtpUsername) return false;
-	return smtpUsername !== account.username;
-};
 
 const securityOf = (tls?: boolean, startTls?: boolean): ServerSecurity => {
 	if (tls) return "tls";
@@ -280,8 +263,17 @@ export const AccountFormPanel = ({
 				{
 					onError: (error) => {
 						if (!isPasswordRequiredRefusal(error)) return;
+						const field = passwordToAskFor(
+							servers,
+							values.password,
+							values.useDifferentSmtpCreds ||
+								deriveUseDifferentSmtpCreds(account),
+						);
+						// Its field is only there, to take the focus, while the box is ticked.
+						if (field === "smtpPassword")
+							flushSync(() => form.setValue("useDifferentSmtpCreds", true));
 						form.setError(
-							passwordToAskFor(servers, values.useDifferentSmtpCreds),
+							field,
 							{ message: formatErrorMessage(error) },
 							{ shouldFocus: true },
 						);
@@ -798,7 +790,7 @@ export const AccountFormPanel = ({
 									<FieldError errors={[form.formState.errors.smtpPassword]} />
 									{waitsForPassword && (
 										<FieldDescription>
-											Sending mail needs this password too.
+											This account sends mail with a login of its own.
 										</FieldDescription>
 									)}
 								</Field>

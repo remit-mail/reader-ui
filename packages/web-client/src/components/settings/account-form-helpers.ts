@@ -1,3 +1,4 @@
+import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import { codedApiErrorBody } from "../../lib/api";
 
 /**
@@ -152,13 +153,33 @@ export const isPasswordRequiredRefusal = (error: unknown): boolean =>
 	codedApiErrorBody(error)?.code === "account_password_required";
 
 /**
- * The field to open when the server asks for the password. The account's own
- * will do for both servers, so the SMTP password is only for that server alone.
+ * Derive the initial state of the "use different SMTP credentials" checkbox
+ * from a persisted account. Returns true when the account stores an SMTP
+ * username distinct from the IMAP username (i.e. the user previously opted
+ * in to separate SMTP credentials).
+ *
+ * The API response intentionally omits the SMTP password, so `smtpUsername`
+ * is the only available signal.
+ */
+export const deriveUseDifferentSmtpCreds = (
+	account: Pick<RemitImapAccountResponse, "username"> & {
+		smtpUsername?: string;
+	},
+): boolean => {
+	const smtpUsername = account.smtpUsername?.trim();
+	if (!smtpUsername) return false;
+	return smtpUsername !== account.username;
+};
+
+/**
+ * The field to open when the server asks for the password. With a login of its
+ * own for sending, that needs its own password too.
  */
 export const passwordToAskFor = (
 	servers: Partial<ServerFields>,
-	useDifferentSmtpCreds: boolean | undefined,
+	password: string | undefined,
+	hasOwnSmtpLogin: boolean,
 ): "password" | "smtpPassword" =>
-	useDifferentSmtpCreds && servers.imapHost === undefined
+	hasOwnSmtpLogin && (password || servers.imapHost === undefined)
 		? "smtpPassword"
 		: "password";

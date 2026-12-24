@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { describe, test } from "node:test";
-import { deriveUseDifferentSmtpCreds } from "./AccountFormPanel.tsx";
+import { deriveUseDifferentSmtpCreds } from "./account-form-helpers.ts";
 
 describe("deriveUseDifferentSmtpCreds", () => {
 	test("returns true when smtpUsername differs from username", () => {

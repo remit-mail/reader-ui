@@ -63,6 +63,7 @@ import {
 	type ServerConfig,
 } from "../onboarding/credential-steps";
 import type { Flow } from "../onboarding/FlowStep";
+import { deriveUseDifferentSmtpCreds } from "../settings/account-form-helpers";
 import { ProviderSignInStep } from "../sign-in/ProviderSignInStep";
 import {
 	type ChosenFile,
@@ -115,6 +116,16 @@ const smtpOf = (account: RemitImapAccountResponse): ServerConfig => ({
 	port: account.smtpPort,
 	security: securityOf(account.smtpTls, account.smtpStartTls),
 });
+
+/** The login an account sends with, when that is another one. */
+const smtpLoginOf = (
+	account: RemitImapAccountResponse,
+): { username: string; host: string } | undefined => {
+	const { host } = smtpOf(account);
+	return host && deriveUseDifferentSmtpCreds(account)
+		? { username: account.smtpUsername, host }
+		: undefined;
+};
 
 /**
  * An account the import landed, as the credentials screen reads it.
@@ -190,6 +201,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	const [credentials, setCredentials] = useState({
 		username: "",
 		password: "",
+		smtpPassword: "",
 	});
 	const [accountFailures, setAccountFailures] = useState<
 		Record<string, string>
@@ -233,6 +245,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	const activeAccount = activeAccountId
 		? accountsById.get(activeAccountId)
 		: undefined;
+	const smtpLogin = activeAccount && smtpLoginOf(activeAccount);
 	const activePosition = activeAccountId
 		? needingCredentials.indexOf(activeAccountId) + 1
 		: 0;
@@ -375,6 +388,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 			setCredentials({
 				username: stored?.username || account.address,
 				password: "",
+				smtpPassword: "",
 			});
 			setStep("account-password");
 		},
@@ -386,7 +400,11 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		updateAccount.mutate(
 			{
 				path: { accountId: activeAccountId },
-				body: { password: credentials.password, isActive: true },
+				body: {
+					password: credentials.password,
+					smtpPassword: smtpLogin && credentials.smtpPassword,
+					isActive: true,
+				},
 			},
 			{
 				onSuccess: () => {
@@ -402,7 +420,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 					queryClient.invalidateQueries({
 						queryKey: configOperationsGetConfigQueryKey(),
 					});
-					setCredentials({ username: "", password: "" });
+					setCredentials({ username: "", password: "", smtpPassword: "" });
 					setActiveAccountId(null);
 					setStep("credentials");
 				},
@@ -422,6 +440,8 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	}, [
 		activeAccountId,
 		credentials.password,
+		credentials.smtpPassword,
+		smtpLogin,
 		queryClient,
 		triggerSync,
 		updateAccount,
@@ -457,8 +477,8 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	}, [activeAccount, markRedirectStarted, oauthStart]);
 
 	const handleChangeCredentials = useCallback(
-		(username: string, password: string) =>
-			setCredentials({ username, password }),
+		(username: string, password: string, smtpPassword: string) =>
+			setCredentials({ username, password, smtpPassword }),
 		[],
 	);
 
@@ -616,6 +636,8 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 					email={activeAccount.email}
 					username={credentials.username}
 					password={credentials.password}
+					smtpLogin={smtpLogin}
+					smtpPassword={credentials.smtpPassword}
 					error={accountFailures[activeAccount.accountId]}
 					continueLabel="Test and continue"
 					notice={
@@ -643,6 +665,12 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 					smtpConfig={smtpOf(activeAccount)}
 					username={credentials.username}
 					password={credentials.password}
+					smtpCredentials={
+						smtpLogin && {
+							username: smtpLogin.username,
+							password: credentials.smtpPassword,
+						}
+					}
 					credentialsBackLabel="Back to the password"
 					serversBackLabel="Back to the password"
 					successLabel="Save and continue"

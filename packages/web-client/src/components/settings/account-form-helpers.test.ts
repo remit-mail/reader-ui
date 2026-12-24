@@ -222,8 +222,13 @@ describe("passwordToAskFor", () => {
 	const smtpHost = "smtp.example.net";
 
 	test("asks for the SMTP password when only that server changed and has its own", () => {
-		assert.equal(passwordToAskFor({ smtpHost }, true), "smtpPassword");
-		assert.equal(passwordToAskFor({ smtpHost }, false), "password");
-		assert.equal(passwordToAskFor({ imapHost, smtpHost }, true), "password");
+		assert.equal(passwordToAskFor({ smtpHost }, "", true), "smtpPassword");
+		assert.equal(passwordToAskFor({ smtpHost }, "", false), "password");
+	});
+
+	test("asks for the account's password first when both servers changed", () => {
+		const both = { imapHost, smtpHost };
+		assert.equal(passwordToAskFor(both, "", true), "password");
+		assert.equal(passwordToAskFor(both, "typed", true), "smtpPassword");
 	});
 });

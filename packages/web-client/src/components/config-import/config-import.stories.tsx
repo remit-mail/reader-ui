@@ -408,6 +408,17 @@ export const AccountPassword: Story = {
 	render: () => <CredentialsStep flow={importFlow(2)} {...passwordStepProps} />,
 };
 
+/** The account sends with a login of its own, so it needs both passwords. */
+export const AccountPasswordForSending: Story = {
+	render: () => (
+		<CredentialsStep
+			flow={importFlow(2)}
+			{...passwordStepProps}
+			smtpLogin={{ username: "sender@example.net", host: "smtp.example.net" }}
+		/>
+	),
+};
+
 /** Retry after a refused password: the server's own words, then the fix. */
 export const AccountPasswordRejected: Story = {
 	render: () => (

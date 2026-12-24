@@ -326,11 +326,7 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 		await dom.waitFor(() => /These accounts need credentials/.test(dom.text()));
 	});
 
-	it("marks the account ready once its password is verified and stored", async () => {
-		const dom = start({
-			onImport: applied(),
-			accounts: [importedAccount()],
-		});
+	const landAccounts = async (dom: DomHarness): Promise<void> => {
 		await pickFile(dom, "config.json", CONFIG);
 		dom.click(checkButton(dom));
 		await dom.flush();
@@ -338,6 +334,14 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 		await dom.flush();
 		await dom.wait(20);
 		await dom.flush();
+	};
+
+	it("marks the account ready once its password is verified and stored", async () => {
+		const dom = start({
+			onImport: applied(),
+			accounts: [importedAccount()],
+		});
+		await landAccounts(dom);
 
 		assert.match(dom.text(), /These accounts need credentials/);
 		assert.match(dom.text(), /credentials needed/);
@@ -364,6 +368,41 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 		assert.match(dom.text(), /These accounts need credentials/);
 		assert.match(dom.text(), /ready/);
 		assert.doesNotMatch(dom.text(), /credentials needed/);
+	});
+
+	it("asks for the password for sending too, and stores both, when that has its own login", async () => {
+		const dom = start({
+			onImport: applied(),
+			accounts: [
+				{
+					...importedAccount(),
+					smtpEnabled: true,
+					smtpHost: "smtp.example.test",
+					smtpUsername: "sender@example.test",
+				},
+			],
+		});
+		await landAccounts(dom);
+		dom.click(dom.byText("button", "Enter password"));
+		await dom.flush();
+		const type = (id: string, value: string) => {
+			const input = dom.query<HTMLInputElement>(id);
+			assert.ok(input, `expected ${id}`);
+			dom.type(input, value);
+		};
+		type("#credentials-password", "mailbox-password");
+		dom.click(dom.byText("button", "Test and continue"));
+		assert.match(dom.text(), /Enter your username and both passwords/);
+		type("#credentials-smtp-password", "sending-password");
+		dom.click(dom.byText("button", "Test and continue"));
+		const stored = () => http?.to(`/accounts/${ACCOUNT_ID}`)[0]?.body;
+		await dom.waitFor(() => stored() !== undefined);
+
+		const [tested] = http?.to("/accounts/test-connection") ?? [];
+		assert.equal(tested?.body?.smtpUsername, "sender@example.test");
+		assert.equal(tested?.body?.smtpPassword, "sending-password");
+		assert.equal(stored()?.password, "mailbox-password");
+		assert.equal(stored()?.smtpPassword, "sending-password");
 	});
 });
 

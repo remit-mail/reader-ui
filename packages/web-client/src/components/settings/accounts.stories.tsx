@@ -360,16 +360,17 @@ export const AccountEditRefusedPhone: Story = {
 	globals: phone,
 };
 
-const waitingAccount = makeAccount({
-	accountId: "acc-personal",
-	email: "alice.tan@gmail.example",
-	displayName: "Personal",
-	lastSyncAt: NOW,
-	connectionState: "credentials_missing",
-});
+const waitingAccount = () =>
+	makeAccount({
+		accountId: "acc-personal",
+		email: "alice.tan@gmail.example",
+		displayName: "Personal",
+		lastSyncAt: NOW,
+		connectionState: "credentials_missing",
+	});
 
 const waiting = {
-	msw: { handlers: mailHandlers(mailWorld({ accounts: [waitingAccount] })) },
+	msw: { handlers: mailHandlers(mailWorld({ accounts: [waitingAccount()] })) },
 };
 
 export const AccountWaitsForPassword: Story = {
@@ -393,20 +394,23 @@ export const AccountWaitsForPasswordPhone: Story = {
 	globals: phone,
 };
 
+/** Changed by the story that enters its password, so no other story shows it. */
+const enteredAccount = waitingAccount();
+
 export const AccountPasswordEntered: Story = {
 	name: "Accounts — gets its password, phone",
 	globals: phone,
 	beforeEach: () => {
-		waitingAccount.connectionState = "credentials_missing";
+		enteredAccount.connectionState = "credentials_missing";
 	},
 	parameters: {
 		msw: {
 			handlers: [
 				http.patch("/api/accounts/:accountId", () => {
-					waitingAccount.connectionState = "not_authenticated";
-					return HttpResponse.json(waitingAccount);
+					enteredAccount.connectionState = "not_authenticated";
+					return HttpResponse.json(enteredAccount);
 				}),
-				...waiting.msw.handlers,
+				...mailHandlers(mailWorld({ accounts: [enteredAccount] })),
 			],
 		},
 	},

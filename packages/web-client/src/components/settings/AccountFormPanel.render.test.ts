@@ -286,6 +286,22 @@ describe("AccountFormPanel — editing an account", () => {
 		assert.equal(dom.text().split("Nothing was saved.").length, 2);
 	});
 
+	it("brings the SMTP password back when the account still sends with its own login", async () => {
+		refuse("account_password_required", "Enter the password for sending.");
+		const dom = mount({
+			account: { ...account, smtpUsername: "sender@example.com" },
+		});
+		dom.type(field(dom, "account-password"), "new-app-password");
+		dom.type(field(dom, "smtp-host"), "smtp.example.net");
+		dom.click(field(dom, "smtp-different-credentials"));
+		assert.equal(dom.query("#smtp-password"), null);
+
+		await submit(dom);
+
+		assert.equal(dom.document.activeElement, field(dom, "smtp-password"));
+		assert.match(dom.text(), /Enter the password for sending\./);
+	});
+
 	it("switches an imported account on and syncs it once it has its password", async () => {
 		const dom = mount({
 			account: { ...account, connectionState: "credentials_missing" },
