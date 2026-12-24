@@ -63,3 +63,25 @@ test("a refused Add VIP says so at its own row until it works", async (t) => {
 	await dom.waitFor(() => !dom.text().includes("Alex"));
 	assert.deepEqual(alerts(), [robinSays]);
 });
+
+test("the rows and the refusal stay when the lists can't be read again", async (t) => {
+	let serverIsGone = false;
+	const http = mockFetch(() =>
+		serverIsGone
+			? httpError(503, "Try again later.")
+			: { suggestions: [suggestion("alex", "Alex")] },
+	);
+	const dom = createDomHarness();
+	t.after(() => {
+		dom.close();
+		http.restore();
+	});
+	dom.renderApp(createElement(VipGroupPane, { query: "" }));
+	await dom.waitFor(() => dom.text().includes("Alex"));
+
+	serverIsGone = true;
+	dom.click(dom.queryAll("button")[0]);
+	await dom.waitFor(() => http.calls.length === 3);
+	await dom.waitFor(() => dom.text().includes("Couldn't add Alex as a VIP"));
+	assert.equal(dom.text().includes("Couldn't load"), false);
+});

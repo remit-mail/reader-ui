@@ -30,7 +30,7 @@ import {
 import { Search, Star, X } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { SettingsPage } from "../../components/settings/SettingsPage";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
@@ -85,6 +85,7 @@ function VipSuggestionRow({
 }) {
 	const queryClient = useQueryClient();
 	const name = s.displayName ?? s.normalizedEmail;
+	const refusal = useRef<HTMLDivElement>(null);
 
 	const addMutation = useMutation({
 		...addressDetailOperationsUpdateAddressMutation(),
@@ -97,6 +98,11 @@ function VipSuggestionRow({
 			});
 		},
 	});
+
+	useEffect(() => {
+		if (addMutation.isError)
+			refusal.current?.scrollIntoView({ block: "nearest" });
+	}, [addMutation.isError]);
 
 	return (
 		<div>
@@ -134,6 +140,8 @@ function VipSuggestionRow({
 			{addMutation.isError && (
 				<div className="px-3 pb-3">
 					<FailureAlert
+						ref={refusal}
+						className="scroll-my-4"
 						title={`Couldn't add ${name} as a VIP`}
 						error={addMutation.error}
 					/>
@@ -144,7 +152,7 @@ function VipSuggestionRow({
 }
 
 export function VipGroupPane({ query }: { query: string }) {
-	const { data, isPending, isError, error } = useQuery(
+	const { data, isPending, isLoadingError, error } = useQuery(
 		meOperationsListVipSuggestionsOptions(),
 	);
 	const suggestions = data?.suggestions ?? [];
@@ -170,7 +178,7 @@ export function VipGroupPane({ query }: { query: string }) {
 		);
 	}
 
-	if (isError) {
+	if (isLoadingError) {
 		return (
 			<div className="px-3 py-3">
 				<FailureAlert title="Couldn't load VIP suggestions" error={error} />
@@ -235,7 +243,7 @@ export function SearchGroupPane({
 		},
 	});
 
-	const { data, isPending, isError, error } = useQuery({
+	const { data, isPending, isLoadingError, error } = useQuery({
 		...searchOptions,
 		enabled,
 	});
@@ -285,7 +293,7 @@ export function SearchGroupPane({
 		);
 	}
 
-	if (isError) {
+	if (isLoadingError) {
 		return (
 			<div className="px-3 py-3">
 				<FailureAlert title="Search failed" error={error} />
