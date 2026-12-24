@@ -591,7 +591,7 @@ describe("a forward that leaves something of its original behind", () => {
 			assert.ok(leftBehind().startsWith(says), leftBehind());
 
 			await open(FROM_DRAFTS);
-			assert.match(leftBehind(), /only go along if you attach them/);
+			assert.match(leftBehind(), /only go along if they are attached here/);
 			await pressSend();
 			assert.equal(copiesSent(), 1, "the notice stopped Send");
 		});
