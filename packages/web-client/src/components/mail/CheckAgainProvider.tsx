@@ -26,6 +26,7 @@ import {
 	refusedBatch,
 	rescanBatches,
 } from "../../lib/check-again";
+import { formatNumber } from "../../lib/format";
 import { invalidateSidebar } from "../../lib/sidebar";
 import {
 	invalidateThreadListQueries,
@@ -176,7 +177,7 @@ export function CheckAgainProvider({ children }: { children: ReactNode }) {
 					...buildMutationErrorBanner(
 						total === 1
 							? "Couldn't check this message again"
-							: `Couldn't check ${unchecked.length} of ${total} messages again`,
+							: `Couldn't check ${formatNumber(unchecked.length)} of ${formatNumber(total)} messages again`,
 						"The check didn't finish.",
 						error,
 					),

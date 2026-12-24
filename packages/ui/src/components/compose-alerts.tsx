@@ -147,8 +147,8 @@ export const ComposeLeftBehindAlert = ({
 			</>
 		) : (
 			<AlertDescription className="text-foreground">
-				Files and pictures of the original message only go along if you attach
-				them.
+				Files and pictures of the original message only go along if they are
+				attached here.
 			</AlertDescription>
 		)}
 	</Alert>

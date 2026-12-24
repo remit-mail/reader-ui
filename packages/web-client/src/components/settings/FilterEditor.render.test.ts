@@ -286,6 +286,24 @@ const passes = (): HttpCall[] =>
 	(http?.to("/organize") ?? []).filter(({ method }) => method === "POST");
 
 describe("FilterEditor — what became of the move of existing mail", () => {
+	it("says that nothing has moved when the count failed, and offers the move", async () => {
+		const respond = backend(filterFixture());
+		const dom = mount(filterFixture(), (call) =>
+			call.path.endsWith("/organize/preview")
+				? httpError(500, "boom")
+				: respond(call),
+		);
+		await settlePreview(dom);
+		addClause(dom, "Subject", "invoice");
+		await settlePreview(dom);
+		dom.click(primaryButton(dom, "Save rule"));
+		await dom.waitFor(() => dom.text().includes("Move existing mail"));
+		assert.match(
+			dom.text(),
+			/couldn't count the mail already in your mailbox, so none of it has moved/,
+		);
+	});
+
 	it("says that a refused move didn't start, and why, and starts it on Try again", async () => {
 		let refuses = true;
 		const dom = await moveExisting(() =>

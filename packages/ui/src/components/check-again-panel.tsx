@@ -38,7 +38,7 @@ export function CheckAgainPanel({
 				aria-live="polite"
 				className="font-semibold text-foreground tabular-nums"
 			>
-				{`Checked ${checked} of ${total}`}
+				{`Checked ${checked.toLocaleString()} of ${total.toLocaleString()}`}
 			</p>
 			<Progress value={checked} max={total} aria-label="Messages checked" />
 			<p className="text-muted-foreground">
