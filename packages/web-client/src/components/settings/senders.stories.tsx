@@ -3,6 +3,7 @@ import type {
 	RemitImapVipSuggestionEntry,
 } from "@remit/api-http-client/types.gen.ts";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { HttpResponse, http } from "msw";
 import { expect, userEvent, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
@@ -160,6 +161,36 @@ export const MutedSearch: Story = {
 			canvas.getAllByRole("button", { name: "Remove muted flag" }),
 		).toHaveLength(2);
 	},
+};
+
+export const RefusedVip: Story = {
+	parameters: {
+		msw: {
+			handlers: [
+				http.patch("/api/addresses/:addressId", () =>
+					HttpResponse.json(
+						{ message: "The change was not saved. Try again." },
+						{ status: 500 },
+					),
+				),
+				...mailHandlers(world),
+			],
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("Grace Tollmere");
+		const [, grace] = canvas.getAllByRole("button", { name: "Add VIP" });
+		await userEvent.click(grace as HTMLElement);
+		await expect(await canvas.findByRole("alert")).toHaveTextContent(
+			"Couldn't add Grace Tollmere as a VIP",
+		);
+	},
+};
+
+export const RefusedVipPhone: Story = {
+	...RefusedVip,
+	globals: { viewport: { value: "mobile", isRotated: false } },
 };
 
 export const Empty: Story = {

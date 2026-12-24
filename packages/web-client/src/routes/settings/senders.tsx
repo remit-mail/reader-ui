@@ -30,7 +30,7 @@ import {
 import { Search, Star, X } from "@remit/ui/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { SettingsPage } from "../../components/settings/SettingsPage";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
@@ -77,11 +77,15 @@ const flagOf = (address: RemitImapAddressResponse, group: SenderGroup) =>
 /* VIP group: served from suggestions endpoint                        */
 /* ------------------------------------------------------------------ */
 
-function VipGroupPane({ query }: { query: string }) {
-	const { data, isPending, isError, error } = useQuery(
-		meOperationsListVipSuggestionsOptions(),
-	);
+/** Each row sends its own request, so what became of it stays at that row. */
+function VipSuggestionRow({
+	suggestion: s,
+}: {
+	suggestion: RemitImapVipSuggestionEntry;
+}) {
 	const queryClient = useQueryClient();
+	const name = s.displayName ?? s.normalizedEmail;
+	const refusal = useRef<HTMLDivElement>(null);
 
 	const addMutation = useMutation({
 		...addressDetailOperationsUpdateAddressMutation(),
@@ -95,6 +99,62 @@ function VipGroupPane({ query }: { query: string }) {
 		},
 	});
 
+	useEffect(() => {
+		if (addMutation.isError)
+			refusal.current?.scrollIntoView({ block: "nearest" });
+	}, [addMutation.isError]);
+
+	return (
+		<div>
+			<SenderFlagRow
+				name={name}
+				email={s.normalizedEmail}
+				meta={
+					s.replyCount > 0
+						? `${s.inboundCount} received · you replied ${s.replyCount}×`
+						: `${s.inboundCount} received · you've never replied`
+				}
+				trailing={
+					<Button
+						variant="ghost"
+						size="sm"
+						className="min-h-11 desktop:min-h-7"
+						aria-busy={addMutation.isPending}
+						onClick={() => {
+							if (addMutation.isPending) return;
+							addMutation.mutate({
+								path: { addressId: s.addressId },
+								body: {
+									flags: {
+										vip: { value: true, setAt: Date.now(), setBy: "user" },
+									},
+								},
+							});
+						}}
+					>
+						<Star />
+						Add VIP
+					</Button>
+				}
+			/>
+			{addMutation.isError && (
+				<div className="px-3 pb-3">
+					<FailureAlert
+						ref={refusal}
+						className="scroll-my-4"
+						title={`Couldn't add ${name} as a VIP`}
+						error={addMutation.error}
+					/>
+				</div>
+			)}
+		</div>
+	);
+}
+
+export function VipGroupPane({ query }: { query: string }) {
+	const { data, isPending, isLoadingError, error } = useQuery(
+		meOperationsListVipSuggestionsOptions(),
+	);
 	const suggestions = data?.suggestions ?? [];
 	const q = query.trim().toLowerCase();
 	const filtered = q
@@ -118,7 +178,7 @@ function VipGroupPane({ query }: { query: string }) {
 		);
 	}
 
-	if (isError) {
+	if (isLoadingError) {
 		return (
 			<div className="px-3 py-3">
 				<FailureAlert title="Couldn't load VIP suggestions" error={error} />
@@ -148,38 +208,8 @@ function VipGroupPane({ query }: { query: string }) {
 			<div className="px-3 py-1 text-xs font-semibold uppercase tracking-wider text-faint">
 				Suggested — promote to VIP
 			</div>
-			{filtered.map((s: RemitImapVipSuggestionEntry) => (
-				<SenderFlagRow
-					key={s.addressId}
-					name={s.displayName ?? s.normalizedEmail}
-					email={s.normalizedEmail}
-					meta={
-						s.replyCount > 0
-							? `${s.inboundCount} received · you replied ${s.replyCount}×`
-							: `${s.inboundCount} received · you've never replied`
-					}
-					trailing={
-						<Button
-							variant="ghost"
-							size="sm"
-							aria-busy={addMutation.isPending}
-							onClick={() => {
-								if (addMutation.isPending) return;
-								addMutation.mutate({
-									path: { addressId: s.addressId },
-									body: {
-										flags: {
-											vip: { value: true, setAt: Date.now(), setBy: "user" },
-										},
-									},
-								});
-							}}
-						>
-							<Star />
-							Add VIP
-						</Button>
-					}
-				/>
+			{filtered.map((suggestion) => (
+				<VipSuggestionRow key={suggestion.addressId} suggestion={suggestion} />
 			))}
 		</>
 	);
@@ -213,7 +243,7 @@ export function SearchGroupPane({
 		},
 	});
 
-	const { data, isPending, isError, error } = useQuery({
+	const { data, isPending, isLoadingError, error } = useQuery({
 		...searchOptions,
 		enabled,
 	});
@@ -263,7 +293,7 @@ export function SearchGroupPane({
 		);
 	}
 
-	if (isError) {
+	if (isLoadingError) {
 		return (
 			<div className="px-3 py-3">
 				<FailureAlert title="Search failed" error={error} />
