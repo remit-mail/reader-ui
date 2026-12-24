@@ -60,6 +60,7 @@ import {
 } from "./filter-rule.js";
 import type { ClauseEditState } from "./filter-rule-editor.js";
 import { type FolderTreeNode, FolderTreePicker } from "./folder-tree-picker.js";
+import { NoticePlace } from "./notice-place.js";
 import { Badge } from "./reui/badge.js";
 import type { SearchConversionNotice } from "./search-conversion.js";
 import { SearchConversionNoticeView } from "./search-conversion-notice.js";
@@ -1107,6 +1108,7 @@ export function SelectionWizard(props: SelectionWizardProps) {
 			actions={footer()}
 		>
 			<div className="max-w-xl">{body()}</div>
+			<NoticePlace inScroller className="bg-background" />
 		</Wizard>
 	);
 }

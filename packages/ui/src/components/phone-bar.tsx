@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "../lib/cn.js";
+import { ABOVE_SHEET, NoticePlace } from "./notice-place.js";
 import { Sheet } from "./shell/Sheet.js";
 import { type PrimaryAction, type Tab, TabBar } from "./shell/TabBar.js";
 
@@ -45,7 +46,12 @@ export function PhoneBar({
 			open={drawer.open}
 			onOpen={() => drawer.onOpenChange(true)}
 			onClose={() => drawer.onOpenChange(false)}
-			actions={drawer.actions}
+			actions={
+				<>
+					<NoticePlace className={ABOVE_SHEET} />
+					{drawer.actions}
+				</>
+			}
 			pull={
 				<div className="absolute inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom,0px))] z-10 grid gap-2">
 					{/* What scrolls behind the bar fades out, so no half line of text shows below it. */}
@@ -58,7 +64,12 @@ export function PhoneBar({
 					/>
 					{/* Above the fade, and never wider than the bar. */}
 					{notice && (
-						<div className="relative flex min-w-0 flex-col gap-2">{notice}</div>
+						<div
+							data-bar-notice=""
+							className="relative flex min-w-0 flex-col gap-2"
+						>
+							{notice}
+						</div>
 					)}
 					<TabBar
 						label={label}

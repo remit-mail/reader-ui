@@ -8,6 +8,7 @@ import {
 	FolderTreePicker,
 	type FolderTreePickerProps,
 } from "./folder-tree-picker.js";
+import { NoticePlace } from "./notice-place.js";
 import { SidePanel } from "./side-panel.js";
 import { Button } from "./ui/button.js";
 
@@ -306,6 +307,7 @@ export const RoleAppointmentPrompt = ({
 					}}
 				/>
 			</div>
+			<NoticePlace />
 			<div className="flex flex-wrap gap-2 px-6 py-4 [&_button]:min-h-11 desktop:[&_button]:min-h-0">
 				<Button variant="secondary" onClick={onCancel}>
 					{copy.cancelLabel}

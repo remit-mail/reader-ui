@@ -14,11 +14,12 @@ function KeyboardProbe() {
 const mount = (): {
 	dom: DomHarness;
 	fullHeight: number;
-	resize: (height: number) => void;
+	resize: (height: number, scale?: number) => void;
 } => {
 	const fullHeight = window.innerHeight;
 	const viewport = Object.assign(new window.EventTarget(), {
 		height: fullHeight,
+		scale: 1,
 	});
 	Object.defineProperty(window, "visualViewport", {
 		configurable: true,
@@ -30,8 +31,8 @@ const mount = (): {
 	return {
 		dom,
 		fullHeight,
-		resize: (height) => {
-			viewport.height = height;
+		resize: (height, scale = 1) => {
+			Object.assign(viewport, { height, scale });
 			dom.dispatch(viewport, new window.Event("resize"));
 		},
 	};
@@ -58,6 +59,12 @@ describe("the software keyboard", () => {
 	it("stays closed when only the address bar collapses", () => {
 		const { dom, fullHeight, resize } = mount();
 		resize(fullHeight - 50);
+		assert.equal(dom.text(), "closed");
+	});
+
+	it("stays closed when somebody zooms in", () => {
+		const { dom, fullHeight, resize } = mount();
+		resize(fullHeight / 2, 2);
 		assert.equal(dom.text(), "closed");
 	});
 });

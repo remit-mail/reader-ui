@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "../lib/cn.js";
+import { NoticePlace } from "./notice-place.js";
 import { PhoneReadingHeader } from "./phone-reading-header.js";
 import {
 	SWIPE,
@@ -31,6 +32,10 @@ export interface NeighbourMail {
 	snippet: string;
 	onOpen: () => void;
 }
+
+/** What the bar takes: its height, the strip below it and its line about the email. */
+const ABOVE_BAR =
+	"px-2 pb-[calc(max(1rem,env(safe-area-inset-bottom,0px))+4rem)] group-has-data-bar-notice/pane:pb-[calc(max(1rem,env(safe-area-inset-bottom,0px))+6.5rem)]";
 
 const NO_MORE = "No more mail";
 
@@ -94,7 +99,9 @@ export function MobileReadingPane({
 	});
 
 	return (
-		<article className="relative flex h-full w-full min-w-0 flex-col bg-background">
+		<article className="group/pane relative flex h-full w-full min-w-0 flex-col bg-background">
+			{/* First in the page, so the place of a reply that is being written wins. */}
+			<NoticePlace className={cn("order-last", bar && ABOVE_BAR)} />
 			<PhoneReadingHeader subject={subject} onBack={onBack} />
 
 			<div className="min-h-0 flex-1 overflow-hidden">

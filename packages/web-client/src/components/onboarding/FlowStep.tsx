@@ -1,4 +1,4 @@
-import { Wizard } from "@remit/ui";
+import { NoticePlace, Wizard } from "@remit/ui";
 import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
 
 /** Where a step sits: the wizard around it, its place in the list, and the ways out. */
@@ -38,6 +38,7 @@ export function FlowStep({
 			<div data-flow-step="" className="max-w-xl">
 				{children}
 			</div>
+			<NoticePlace inScroller className="bg-background" />
 		</Wizard>
 	);
 }
