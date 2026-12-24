@@ -363,6 +363,19 @@ describe("counting a whole search", () => {
 	});
 });
 
+it("stops reading a search once its list has gone", async () => {
+	server?.holdSearch();
+	const { hook } = mountEscalation({ query: "npm" });
+	press(() => hook().escalate());
+	await parkAtBoundary();
+	harness?.renderApp(createElement("div", null, "somewhere else"));
+	assert.equal(server?.aborted(), 1);
+	press(() => server?.release());
+	await settle();
+	assert.equal(server?.held(), 0);
+	assert.doesNotMatch(harness?.text() ?? "", /Couldn't count/);
+});
+
 describe("clearing an escalated selection with nothing running", () => {
 	it("drops it back to bounded", async () => {
 		const { hook } = mountEscalation({ query: "npm" });

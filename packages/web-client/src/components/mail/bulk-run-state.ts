@@ -19,7 +19,7 @@ export interface BulkRunReading {
 	progressDone: number;
 	/** The run follows a rule that saved, so one that reached nothing is no failed commit. */
 	ruleSaved: boolean;
-	/** An earlier try of its first batch may have worked. */
+	/** An earlier try of this mail may have worked. */
 	isInDoubt: boolean;
 }
 
@@ -52,9 +52,9 @@ const refusalOf = (error: unknown): string | undefined => {
 };
 
 /**
- * Whether the batch a run broke off at may have worked, in this try or in one
- * before it. A refusal says nothing about the earlier try. A retry sends that
- * batch first, so a run that got past it settles the doubt.
+ * Whether mail a run left behind may have been done, in this try or in one before
+ * it. A refusal says nothing about the earlier try. Neither does a batch that
+ * worked: a retry can split the mail differently.
  */
 export const isLeftInDoubt = ({
 	isInDoubt,
@@ -64,9 +64,7 @@ export const isLeftInDoubt = ({
 	outcome?: BulkRunOutcome;
 }): boolean =>
 	outcome !== undefined &&
-	(outcome.unconfirmed === true ||
-		outcome.cancelled ||
-		(isInDoubt && outcome.done === 0));
+	(isInDoubt || outcome.cancelled || outcome.unconfirmed === true);
 
 /**
  * What the run screen says a bulk run did.

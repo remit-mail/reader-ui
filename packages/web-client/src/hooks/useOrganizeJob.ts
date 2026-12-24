@@ -99,7 +99,9 @@ export const useOrganizeJob = (accountId: string | undefined) => {
 		refetchInterval: (query) => {
 			const state = query.state.data?.state;
 			if (isTerminalJobState(state)) return false;
-			return nextPollDelayMs(query.state.dataUpdateCount);
+			return nextPollDelayMs(
+				query.state.dataUpdateCount + query.state.errorUpdateCount,
+			);
 		},
 	});
 

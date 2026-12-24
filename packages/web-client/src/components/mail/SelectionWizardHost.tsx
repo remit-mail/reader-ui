@@ -359,7 +359,7 @@ function SelectionWizardSession({
 				/** What the run was sent, so a retry of what it missed keeps each
 				 *  id's account. */
 				sent: readonly (string | BulkActionTarget)[];
-				/** An earlier try of its first batch may have worked. */
+				/** An earlier try of this mail may have worked. */
 				isInDoubt: boolean;
 				outcome?: BulkRunOutcome;
 				failureReason?: string;
@@ -621,17 +621,24 @@ function SelectionWizardSession({
 			targets: readonly (string | BulkActionTarget)[],
 			retry?: { accountId?: string; isInDoubt: boolean },
 		) => {
-			const held = {
-				matched: targets.length,
-				sent: targets,
+			const holding = (sent: typeof targets) => ({
+				matched: sent.length,
+				sent,
 				isInDoubt: retry?.isInDoubt ?? false,
-			};
+			});
 			const action = bulkActionFor(verb, named.moveMailboxId, junkMailboxId);
 			if (!action) {
-				setBulkRun({ ...held, failureReason: noDestinationReason(verb) });
+				setBulkRun({
+					...holding(targets),
+					failureReason: noDestinationReason(verb),
+				});
 				return;
 			}
-			const follow = async (starting: Promise<BulkRunStart>) => {
+			const follow = async (
+				starting: Promise<BulkRunStart>,
+				sent: typeof targets,
+			) => {
+				const held = holding(sent);
 				setBulkRun(held);
 				const started = await starting;
 				setBulkRun({
@@ -651,6 +658,7 @@ function SelectionWizardSession({
 					targets,
 					{ claimEnding, onReplay: follow },
 				),
+				targets,
 			);
 		},
 		[

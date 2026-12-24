@@ -119,9 +119,12 @@ export interface BulkRunRequest {
 	claimEnding?: (release: () => void) => void;
 	/**
 	 * Handed the run that takes this one's place once a missing folder is chosen,
-	 * for a screen that is still up to show it.
+	 * and what it covers, for a screen that is still up to show it.
 	 */
-	onReplay?: (replay: Promise<BulkRunStart>) => void;
+	onReplay?: (
+		replay: Promise<BulkRunStart>,
+		targets: BulkRunRequest["targets"],
+	) => void;
 }
 
 /** A run in flight, as any screen reads it. */
@@ -301,7 +304,7 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 							targets: left,
 							claimEnding: follow && request.claimEnding,
 						});
-						follow?.(replay);
+						follow?.(replay, left);
 						const replayed = await replay;
 						if (replayed.kind === "refused" && !follow) {
 							pushError({

@@ -14,7 +14,10 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, createElement, type ReactNode, useEffect, useRef } from "react";
-import { BulkRunProvider } from "../components/mail/BulkRunProvider";
+import {
+	BulkRunProvider,
+	type BulkRunRequest,
+} from "../components/mail/BulkRunProvider";
 import { RoleAppointmentPromptProvider } from "../components/mail/RoleAppointmentPromptProvider";
 import { ErrorBannerProvider } from "../components/ui/ErrorBannerProvider";
 import type {
@@ -367,6 +370,7 @@ describe("the run replayed once the folder is appointed", () => {
 
 		const { hook: live, claimEnding } = screen(INBOX);
 		const replays: Promise<BulkRunStart>[] = [];
+		const covered: BulkRunRequest["targets"][] = [];
 		await act(async () => {
 			void live.runAction(
 				{ kind: "delete" },
@@ -374,7 +378,13 @@ describe("the run replayed once the folder is appointed", () => {
 					{ id: "msg-1", accountId: "acc-2", mailboxId: "inbox-2" },
 					{ id: "msg-2", accountId: ACCOUNT, mailboxId: INBOX },
 				],
-				{ claimEnding, onReplay: (replay) => replays.push(replay) },
+				{
+					claimEnding,
+					onReplay: (replay, targets) => {
+						replays.push(replay);
+						covered.push(targets);
+					},
+				},
 			);
 		});
 		await settle(promptIsUp);
@@ -383,6 +393,9 @@ describe("the run replayed once the folder is appointed", () => {
 
 		assert.deepEqual(sent, [["msg-1"], ["msg-2"], ["msg-2"]]);
 		assert.equal(replays.length, 1);
+		assert.deepEqual(covered, [
+			[{ id: "msg-2", accountId: ACCOUNT, mailboxId: INBOX }],
+		]);
 		assert.equal(ranOutcome(await replays[0]).done, 1);
 		assert.equal(endings.length, 0, "the screen says how it ended");
 	});

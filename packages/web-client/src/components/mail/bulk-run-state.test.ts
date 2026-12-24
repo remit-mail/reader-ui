@@ -70,7 +70,7 @@ describe("what the run screen says a bulk run did", () => {
 		assert.equal(refusal(noTrash, false), undefined);
 	});
 
-	it("keeps the doubt of an earlier try until a retry gets past that batch", () => {
+	it("keeps the doubt of an earlier try, however far the retry got", () => {
 		const refused = { status: 403, message: "This folder is read only." };
 		const again = (done: number) =>
 			report({
@@ -78,10 +78,10 @@ describe("what the run screen says a bulk run did", () => {
 				isInDoubt: true,
 				outcome: ended({ done, error: refused }),
 			});
-		assert.equal(again(0).unconfirmed, true);
-		assert.equal(again(0).refusal, undefined);
-		assert.equal(again(100).unconfirmed, false);
-		assert.equal(again(100).refusal, "This folder is read only.");
+		for (const done of [0, 100]) {
+			assert.equal(again(done).unconfirmed, true);
+			assert.equal(again(done).refusal, undefined);
+		}
 	});
 
 	it("counts out what a finished delete was refused for", () => {
