@@ -63,7 +63,10 @@ import {
 	type ServerConfig,
 } from "../onboarding/credential-steps";
 import type { Flow } from "../onboarding/FlowStep";
-import { deriveUseDifferentSmtpCreds } from "../settings/account-form-helpers";
+import {
+	deriveUseDifferentSmtpCreds,
+	isPasswordRequiredRefusal,
+} from "../settings/account-form-helpers";
 import { ProviderSignInStep } from "../sign-in/ProviderSignInStep";
 import {
 	type ChosenFile,
@@ -112,20 +115,41 @@ const serverOf = (account: RemitImapAccountResponse): ServerConfig => ({
 });
 
 const smtpOf = (account: RemitImapAccountResponse): ServerConfig => ({
-	host: account.smtpEnabled ? account.smtpHost : "",
+	host: account.smtpHost,
 	port: account.smtpPort,
 	security: securityOf(account.smtpTls, account.smtpStartTls),
 });
 
-/** The login an account sends with, when that is another one. */
+/**
+ * The login an account sends with, when that is another one. With sending
+ * turned off too: the server asks for its password all the same.
+ */
 const smtpLoginOf = (
 	account: RemitImapAccountResponse,
-): { username: string; host: string } | undefined => {
-	const { host } = smtpOf(account);
-	return host && deriveUseDifferentSmtpCreds(account)
-		? { username: account.smtpUsername, host }
+): { username: string; host: string; isOff: boolean } | undefined =>
+	account.smtpHost.trim() && deriveUseDifferentSmtpCreds(account)
+		? {
+				username: account.smtpUsername,
+				host: account.smtpHost,
+				isOff: !account.smtpEnabled,
+			}
 		: undefined;
-};
+
+const hostKey = (host: string): string => host.trim().toLowerCase();
+
+/**
+ * Whether an import left the server and the login for sending as they were. The
+ * server then keeps the password it has for them.
+ */
+const sendsAsBefore = (
+	account: RemitImapAccountResponse,
+	before: RemitImapAccountResponse | undefined,
+): boolean =>
+	before !== undefined &&
+	hostKey(before.smtpHost) === hostKey(account.smtpHost) &&
+	before.smtpPort === account.smtpPort &&
+	before.smtpTls === account.smtpTls &&
+	before.smtpUsername.trim() === account.smtpUsername.trim();
 
 /**
  * An account the import landed, as the credentials screen reads it.
@@ -214,10 +238,16 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	>(null);
 	const [importedFolders, setImportedFolders] = useState<PendingFolder[]>([]);
 
-	const { data: config } = useQuery({
-		...configOperationsGetConfigOptions(),
-		enabled: STEP_INDEX[step] >= STEP_INDEX.credentials,
-	});
+	/** As they were before the import, to tell what it changed. */
+	const [accountsBefore, setAccountsBefore] = useState<
+		RemitImapAccountResponse[] | undefined
+	>(undefined);
+
+	const {
+		data: config,
+		error: configError,
+		refetch: readConfigAgain,
+	} = useQuery(configOperationsGetConfigOptions());
 
 	const accountsById = useMemo(() => {
 		const index = new Map<string, RemitImapAccountResponse>();
@@ -245,7 +275,15 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	const activeAccount = activeAccountId
 		? accountsById.get(activeAccountId)
 		: undefined;
-	const smtpLogin = activeAccount && smtpLoginOf(activeAccount);
+	const ownSmtpLogin = activeAccount && smtpLoginOf(activeAccount);
+	const keepsSmtpPassword =
+		activeAccount !== undefined &&
+		ownSmtpLogin !== undefined &&
+		sendsAsBefore(
+			activeAccount,
+			accountsBefore?.find(({ accountId }) => accountId === activeAccountId),
+		);
+	const smtpLogin = keepsSmtpPassword ? undefined : ownSmtpLogin;
 	const activePosition = activeAccountId
 		? needingCredentials.indexOf(activeAccountId) + 1
 		: 0;
@@ -312,6 +350,9 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 	const runImport = useCallback(
 		(mode: "validate" | "apply") => {
 			if (!document) return;
+			// A retry compares with what was there before the first try.
+			if (mode === "apply")
+				setAccountsBefore((before) => before ?? config?.accounts);
 			importMutation.mutate(
 				{ body: { mode, onExisting: "merge", document } },
 				{
@@ -339,7 +380,8 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 							return;
 						}
 						setImportedFolders(pendingFolders(answer));
-						queryClient.invalidateQueries({
+						// Not shown until it is read again: it is from before the import.
+						void queryClient.resetQueries({
 							queryKey: configOperationsGetConfigQueryKey(),
 						});
 						void invalidateSidebar(queryClient);
@@ -373,7 +415,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 				},
 			);
 		},
-		[document, importMutation, needingCredentials, queryClient],
+		[config, document, importMutation, needingCredentials, queryClient],
 	);
 
 	const openAccount = useCallback(
@@ -432,8 +474,13 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 							"The password was verified but could not be stored. Try again.",
 						),
 					}));
-					setActiveAccountId(null);
-					setStep("credentials");
+					// The server has no password for sending to keep.
+					if (keepsSmtpPassword && isPasswordRequiredRefusal(cause))
+						setAccountsBefore((before) =>
+							before?.filter(({ accountId }) => accountId !== activeAccountId),
+						);
+					// Back to the fields, which still hold what was typed.
+					setStep("account-password");
 				},
 			},
 		);
@@ -441,6 +488,7 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 		activeAccountId,
 		credentials.password,
 		credentials.smtpPassword,
+		keepsSmtpPassword,
 		smtpLogin,
 		queryClient,
 		triggerSync,
@@ -613,7 +661,12 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 			return (
 				<StepCredentialsOverview
 					flow={flow}
-					accounts={accounts}
+					accounts={config && accounts}
+					readFailure={
+						configError
+							? { error: configError, onRetry: () => void readConfigAgain() }
+							: undefined
+					}
 					busyAccountId={reconnectingAccountId ?? undefined}
 					error={overviewError}
 					onOpen={openAccount}
@@ -663,6 +716,13 @@ export function ConfigImportWizard({ onDone }: ConfigImportWizardProps) {
 					email={activeAccount.email}
 					imapConfig={serverOf(activeAccount)}
 					smtpConfig={smtpOf(activeAccount)}
+					smtpUntested={
+						activeAccount.smtpHost && !activeAccount.smtpEnabled
+							? "Turned off"
+							: keepsSmtpPassword
+								? "Its password stays the same"
+								: undefined
+					}
 					username={credentials.username}
 					password={credentials.password}
 					smtpCredentials={
