@@ -66,7 +66,7 @@ export const failuresOf = (
 			: [];
 	});
 
-/** The most subjects a banner names for one cause: a whole search can hold thousands. */
+/** The most subjects a banner names for one cause. */
 const NAMED_SUBJECTS = 3;
 
 const namedSubjects = (subjects: readonly string[]): string => {

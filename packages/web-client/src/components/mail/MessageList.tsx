@@ -546,23 +546,18 @@ export const MessageList = ({
 	}, [threads, selectedIds, accountId, mailboxId]);
 	const checkAgain = useCheckAgain();
 	const junkMailboxIds = useJunkMailboxIds();
-	const checkAgainSelection = checkAgain
-		? () =>
-				checkAgain.checkAgain(
-					escalationPhase.kind === "escalated" && accountId
-						? escalationPhase.messages.map(({ id, threadId, subject }) => ({
-								messageId: id,
-								accountId,
-								mailboxId,
-								threadId,
-								subject,
-							}))
-						: threads
-								.filter((thread) => selectedIds.has(thread.messageId))
-								.map((thread) => checkAgainRequestOfThread(thread)),
-					{ panel: true },
-				)
-		: undefined;
+	// Not over a whole search: each message can take two of the account's model calls
+	// for the day, and new mail needs those too.
+	const checkAgainSelection =
+		checkAgain && escalationPhase.kind !== "escalated"
+			? () =>
+					checkAgain.checkAgain(
+						threads
+							.filter((thread) => selectedIds.has(thread.messageId))
+							.map((thread) => checkAgainRequestOfThread(thread)),
+						{ panel: true },
+					)
+			: undefined;
 	const labelSelection = async (labelId: string) => {
 		const messages = escalatedSelection?.messages ?? [...selectedIds];
 		const started = await runAction({ kind: "label", labelId }, messages);
@@ -906,7 +901,7 @@ export const MessageList = ({
 	// run both stop at the next page boundary; an escalated-but-idle selection
 	// drops back to bounded on the way out, same as tapping "Clear selection".
 	const handleSelectionCancel = useCallback(() => {
-		if (escalation.isRunning || escalation.phase.kind === "counting") {
+		if (escalation.progress || escalation.phase.kind === "counting") {
 			escalation.stop();
 			return;
 		}
@@ -1166,7 +1161,7 @@ export const MessageList = ({
 		!isDeleting &&
 		!isMoving &&
 		escalation.phase.kind === "idle" &&
-		!escalation.isRunning;
+		!escalation.progress;
 
 	// The escalation-derived surface state — viewport-independent, fed to both
 	// the mobile sheet and the desktop toolbar so the two never diverge (#212).
@@ -1229,7 +1224,7 @@ export const MessageList = ({
 	// the mailbox mid-run finds the progress there, and has to be able to end it
 	// from the same place (#112).
 	const escalationNotice =
-		escalation.isRunning || escalation.phase.kind === "counting"
+		escalation.progress || escalation.phase.kind === "counting"
 			? {
 					tone: "info" as const,
 					text: "",
@@ -1359,7 +1354,7 @@ export const MessageList = ({
 									// #92) — the number in the bar and the rows underneath
 									// have to agree something is happening, and a row mid
 									// -delete must not be openable.
-									escalation.isRunning && "pointer-events-none opacity-50",
+									escalation.progress && "pointer-events-none opacity-50",
 								)}
 								style={{ transform: `translateY(${virtualRow.start}px)` }}
 							>

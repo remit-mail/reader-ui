@@ -534,7 +534,8 @@ const pressInMenu = async (
 	mounted: DomHarness,
 	...labels: string[]
 ): Promise<void> => {
-	mounted.click(mounted.byLabel("More actions"));
+	if (!mounted.query('[role="menu"]'))
+		mounted.click(mounted.byLabel("More actions"));
 	for (const label of labels) {
 		const item = () =>
 			mounted
@@ -547,10 +548,11 @@ const pressInMenu = async (
 
 it("labels every message of a whole search, says so when an answer is lost, and then only the ticked rows", async () => {
 	let losesAnswer = true;
+	let answersLabel: object = ACCEPTED;
 	const { mounted, requests, matching } = await selectWholeSearch(() => {
 		if (losesAnswer && requests.to("/messages/labels").length === 3)
 			throw new NetworkError(new TypeError("Failed to fetch"));
-		return ACCEPTED;
+		return answersLabel;
 	});
 	await pressInMenu(mounted, "Apply label", "Projects");
 	await mounted.waitFor(
@@ -569,8 +571,13 @@ it("labels every message of a whole search, says so when an answer is lost, and 
 	press(mounted, { key: "j" });
 	press(mounted, { key: "x" });
 	await mounted.waitFor(() => mounted.text().includes("49 messages selected"));
+	answersLabel = new Promise(() => {});
 	await pressInMenu(mounted, "Apply label", "Projects");
 	await mounted.waitFor(() => requests.to("/messages/labels").length === 16);
+	assert.doesNotMatch(mounted.text(), /Labelling/);
+	mounted.click(mounted.byLabel("Cancel selection"));
+	await mounted.waitFor(() => !mounted.text().includes("selected"));
+	assert.doesNotMatch(mounted.text(), /Stopped after 0/);
 	assert.deepEqual(sentTo(requests, "/messages/labels").slice(1500), TICKED);
 	for (const { body } of requests.to("/messages/labels")) {
 		assert.equal(body?.labelId, "lbl-1");
@@ -578,13 +585,16 @@ it("labels every message of a whole search, says so when an answer is lost, and 
 	}
 });
 
-it("checks every message of a whole search again", async () => {
-	const { mounted, requests, matching } = await selectWholeSearch(
-		() => ACCEPTED,
-	);
+it("offers Check again for ticked rows, and not for a whole search", async () => {
+	const { mounted } = await selectWholeSearch(() => ACCEPTED);
+	await pressInMenu(mounted, "Apply label");
+	assert.doesNotMatch(mounted.text(), /Check again/);
+	await pressInMenu(mounted, "Projects");
+	await mounted.waitFor(() => !mounted.text().includes("Labelling"));
+	press(mounted, { key: "j" });
+	press(mounted, { key: "x" });
+	await mounted.waitFor(() => mounted.text().includes("49 messages selected"));
 	await pressInMenu(mounted, "Check again");
-	await mounted.waitFor(() => mounted.text().includes("Checked 0 of 1,200"));
-	assert.deepEqual(sentTo(requests, "/rescan"), matching.slice(0, 10));
 });
 
 it("leaves an unticked message out when a stopped delete goes on", async () => {

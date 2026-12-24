@@ -6,16 +6,18 @@ import type {
 import type { WizardMessage } from "@remit/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+	type ActiveBulkRun,
 	type BulkRunRequest,
 	useBulkRun,
 } from "../components/mail/BulkRunProvider";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
-import type {
-	BulkActionProgress,
-	BulkActionTarget,
-	BulkRunStart,
-	EscalatedAction,
+import {
+	BULK_ACTION_CHUNK_SIZE,
+	type BulkActionProgress,
+	type BulkActionTarget,
+	type BulkRunStart,
+	type EscalatedAction,
 } from "../lib/bulk-actions";
 import { formatEmailDate } from "../lib/format";
 import { listPages } from "../lib/list-pages";
@@ -41,16 +43,12 @@ const PAGE_SIZE = 500;
 export type EscalationPhase =
 	| { kind: "idle" }
 	| { kind: "counting"; found: number }
-	| { kind: "escalated"; messages: readonly FoundMessage[] };
+	| { kind: "escalated"; messages: readonly WizardMessage[] };
 
-/** A message the search found: a row for the wizard, and the conversation it is in. */
-interface FoundMessage extends WizardMessage {
-	threadId: string;
-}
-
-const toFoundMessage = (row: RemitImapThreadMessageResponse): FoundMessage => ({
+const toWizardMessage = (
+	row: RemitImapThreadMessageResponse,
+): WizardMessage => ({
 	id: row.messageId,
-	threadId: row.threadId,
 	sender: row.fromName || row.fromEmail || "Unknown",
 	subject: row.subject ?? "(No subject)",
 	date: formatEmailDate(row.sentDate),
@@ -62,6 +60,13 @@ const toFoundMessage = (row: RemitImapThreadMessageResponse): FoundMessage => ({
  */
 const endsSelectionAfter = ({ kind }: EscalatedAction): boolean =>
 	kind !== "label";
+
+/**
+ * A label on a few ticked rows is one call, with no steps to count and nothing left
+ * to stop. Showing it as a run would move the list down and back within a second.
+ */
+const hasProgress = ({ action, progress }: ActiveBulkRun): boolean =>
+	action.kind !== "label" || progress.total > BULK_ACTION_CHUNK_SIZE;
 
 interface UseEscalatedActionsOptions {
 	mailboxId: string;
@@ -113,7 +118,7 @@ export interface UseEscalatedActionsResult {
 	isRunning: boolean;
 	/** True while that run is one that ends the selection. A label doesn't. */
 	endsSelection: boolean;
-	/** The action currently in flight, for status and progress wording. */
+	/** The action in flight, for status and progress wording. Absent for one call of a label. */
 	runningAction: EscalatedAction | undefined;
 	progress: BulkActionProgress | undefined;
 	/**
@@ -156,6 +161,7 @@ export const useEscalatedActions = ({
 	// so it reports on that mailbox's list — not on whichever list is on screen.
 	const activeRun = run?.mailboxId === mailboxId ? run : undefined;
 	const isRunning = activeRun !== undefined;
+	const shownRun = activeRun && hasProgress(activeRun) ? activeRun : undefined;
 	const endsSelection =
 		activeRun !== undefined && endsSelectionAfter(activeRun.action);
 	// Read by callbacks that must not close over a stale render's answer.
@@ -183,7 +189,7 @@ export const useEscalatedActions = ({
 		const { signal } = controller;
 		countAbortRef.current = controller;
 		const query = searchQueryRef.current;
-		const readAll = async (): Promise<FoundMessage[]> => {
+		const readAll = async (): Promise<WizardMessage[]> => {
 			const pages = listPages(async (continuationToken) => {
 				const { data } = await threadOperationsSearchThreads({
 					path: { mailboxId },
@@ -196,9 +202,9 @@ export const useEscalatedActions = ({
 					continuationToken: data.continuationToken,
 				};
 			});
-			const messages: FoundMessage[] = [];
+			const messages: WizardMessage[] = [];
 			for await (const page of pages) {
-				messages.push(...page.map(toFoundMessage));
+				messages.push(...page.map(toWizardMessage));
 				if (!signal.aborted)
 					setPhase({ kind: "counting", found: messages.length });
 			}
@@ -267,8 +273,8 @@ export const useEscalatedActions = ({
 		clear,
 		isRunning,
 		endsSelection,
-		runningAction: activeRun?.action,
-		progress: activeRun?.progress,
+		runningAction: shownRun?.action,
+		progress: shownRun?.progress,
 		runAction,
 	};
 };

@@ -223,7 +223,10 @@ export function SelectionTopBar({
 		});
 	}
 	return (
-		<header data-selection-bar="" className="@container flex shrink-0 flex-col">
+		<header
+			data-selection-bar=""
+			className="@container relative flex shrink-0 flex-col"
+		>
 			<div
 				data-selection-bar-row="actions"
 				className="flex h-10 items-center gap-1 px-3 md:px-4"
@@ -327,7 +330,8 @@ export function SelectionTopBar({
 				</div>
 			)}
 			{progress && progress.max > 0 && (
-				<div className="px-3 pb-2">
+				// In the gap under Stop, so the list doesn't move when a run starts or ends.
+				<div className="absolute inset-x-3 bottom-0.5">
 					<Progress
 						value={progress.value}
 						max={progress.max}
