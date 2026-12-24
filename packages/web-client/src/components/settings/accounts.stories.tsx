@@ -298,6 +298,141 @@ export const AccountEditPhone: Story = {
 	},
 };
 
+const refusedWith = (code: string, message: string) => ({
+	msw: {
+		handlers: [
+			http.patch("/api/accounts/:accountId", () =>
+				HttpResponse.json({ code, message }, { status: 400 }),
+			),
+			...mailHandlers(world),
+		],
+	},
+});
+
+const changeServerAndSave = async (canvasElement: HTMLElement) => {
+	const panel = within(await openEditPanel(canvasElement, 0));
+	const [server] = panel.getAllByLabelText("Server");
+	if (!server) throw new Error("no server field");
+	await userEvent.clear(server);
+	await userEvent.type(server, "mail.northwind.example");
+	await userEvent.click(panel.getByRole("button", { name: "Save Account" }));
+	return panel;
+};
+
+export const AccountEditAsksForPassword: Story = {
+	name: "Accounts — edit, the password is needed",
+	globals: desktop,
+	parameters: refusedWith(
+		"account_password_required",
+		"Enter the password of this account to use another server. Nothing was saved.",
+	),
+	play: async ({ canvasElement }) => {
+		const panel = await changeServerAndSave(canvasElement);
+		await expect(
+			await panel.findByText(
+				"Enter the password of this account to use another server. Nothing was saved.",
+			),
+		).toBeVisible();
+		await expect(panel.getByLabelText("Password")).toHaveFocus();
+	},
+};
+
+export const AccountEditAsksForPasswordPhone: Story = {
+	...AccountEditAsksForPassword,
+	name: "Accounts — edit, the password is needed, phone",
+	globals: phone,
+};
+
+export const AccountEditRefused: Story = {
+	name: "Accounts — edit, not saved",
+	globals: desktop,
+	parameters: refusedWith("invalid_request", "This server can't be used."),
+	play: async ({ canvasElement }) => {
+		const panel = await changeServerAndSave(canvasElement);
+		await expect(await panel.findByText("Nothing was saved.")).toBeVisible();
+		await expect(panel.getByText("This server can't be used.")).toBeVisible();
+	},
+};
+
+export const AccountEditRefusedPhone: Story = {
+	...AccountEditRefused,
+	name: "Accounts — edit, not saved, phone",
+	globals: phone,
+};
+
+const waitingAccount = () =>
+	makeAccount({
+		accountId: "acc-personal",
+		email: "alice.tan@gmail.example",
+		displayName: "Personal",
+		lastSyncAt: NOW,
+		connectionState: "credentials_missing",
+	});
+
+const waiting = {
+	msw: { handlers: mailHandlers(mailWorld({ accounts: [waitingAccount()] })) },
+};
+
+export const AccountWaitsForPassword: Story = {
+	name: "Accounts — waits for its password",
+	globals: desktop,
+	parameters: waiting,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText("This account needs its password."),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole("button", { name: "Enter password" }),
+		).toBeVisible();
+	},
+};
+
+export const AccountWaitsForPasswordPhone: Story = {
+	...AccountWaitsForPassword,
+	name: "Accounts — waits for its password, phone",
+	globals: phone,
+};
+
+/** Changed by the story that enters its password, so no other story shows it. */
+const enteredAccount = waitingAccount();
+
+export const AccountPasswordEntered: Story = {
+	name: "Accounts — gets its password, phone",
+	globals: phone,
+	beforeEach: () => {
+		enteredAccount.connectionState = "credentials_missing";
+	},
+	parameters: {
+		msw: {
+			handlers: [
+				http.patch("/api/accounts/:accountId", () => {
+					enteredAccount.connectionState = "not_authenticated";
+					return HttpResponse.json(enteredAccount);
+				}),
+				...mailHandlers(mailWorld({ accounts: [enteredAccount] })),
+			],
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(
+			await canvas.findByRole("button", { name: "Enter password" }),
+		);
+		const panel = within(
+			await page.findByRole("dialog", { name: "Edit Account" }),
+		);
+		const password = panel.getByLabelText("Password");
+		await waitFor(() => expect(password).toHaveFocus());
+		await userEvent.type(password, "new-app-password");
+		await userEvent.click(panel.getByRole("button", { name: "Save Account" }));
+		await waitFor(() =>
+			expect(canvas.queryByText("This account needs its password.")).toBeNull(),
+		);
+		await expect(canvas.getByText("Personal")).toBeVisible();
+	},
+};
+
 export const AccountEditNoDisplayName: Story = {
 	name: "Accounts — edit, no display name",
 	parameters: {

@@ -7,6 +7,7 @@
  */
 
 import { type CodedApiErrorBody, codedApiErrorBody } from "../../lib/api";
+import { formatNumber } from "../../lib/format";
 import type { PushErrorInput } from "./error-banners";
 
 /**
@@ -69,7 +70,7 @@ export const placementRefusalBanner = (
 	severity: "warning",
 	title:
 		count > 1
-			? `Couldn't ${action} ${count} messages yet`
+			? `Couldn't ${action} ${formatNumber(count)} messages yet`
 			: `Couldn't ${action} this message yet`,
 	detail: PLACEMENT_WAIT,
 });

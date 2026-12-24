@@ -16,6 +16,7 @@ import {
 	CheckRow,
 	FailureAlert,
 	Field,
+	FieldDescription,
 	FieldGroup,
 	FieldLabel,
 	Input,
@@ -59,6 +60,9 @@ export interface CredentialsStepProps {
 	email: string;
 	username: string;
 	password: string;
+	/** The login an account sends with, when that is another one. */
+	smtpLogin?: { username: string; host: string };
+	smtpPassword?: string;
 	/** Shown above the fields — the import flow says where the servers came from. */
 	notice?: React.ReactNode;
 	/** A refusal from the last attempt, in the server's own words. */
@@ -66,7 +70,7 @@ export interface CredentialsStepProps {
 	continueLabel?: string;
 	onContinue: () => void;
 	onBack: () => void;
-	onChange: (username: string, password: string) => void;
+	onChange: (username: string, password: string, smtpPassword: string) => void;
 }
 
 export function CredentialsStep({
@@ -76,6 +80,8 @@ export function CredentialsStep({
 	email,
 	username,
 	password,
+	smtpLogin,
+	smtpPassword = "",
 	notice,
 	error,
 	continueLabel = "Test connection",
@@ -85,23 +91,31 @@ export function CredentialsStep({
 }: CredentialsStepProps) {
 	const [localUsername, setLocalUsername] = useState(username || email);
 	const [localPassword, setLocalPassword] = useState(password);
+	const [localSmtpPassword, setLocalSmtpPassword] = useState(smtpPassword);
 	const [validationError, setValidationError] = useState<string | null>(null);
 
 	const appPasswordUrl = getAppPasswordUrl(email);
-	const isValid = localUsername.trim() !== "" && localPassword.trim() !== "";
+	const isValid =
+		localUsername.trim() !== "" &&
+		localPassword.trim() !== "" &&
+		(!smtpLogin || localSmtpPassword.trim() !== "");
 
 	useEffect(() => {
-		onChange(localUsername, localPassword);
-	}, [localUsername, localPassword, onChange]);
+		onChange(localUsername, localPassword, localSmtpPassword);
+	}, [localUsername, localPassword, localSmtpPassword, onChange]);
 
 	const handleContinue = useCallback(() => {
 		if (!isValid) {
-			setValidationError("Enter your username and password.");
+			setValidationError(
+				smtpLogin
+					? "Enter your username and both passwords."
+					: "Enter your username and password.",
+			);
 			return;
 		}
 		setValidationError(null);
 		onContinue();
-	}, [isValid, onContinue]);
+	}, [isValid, onContinue, smtpLogin]);
 
 	useStepKeys({ onEnter: handleContinue, onEscape: onBack });
 
@@ -149,6 +163,26 @@ export function CredentialsStep({
 						autoComplete="current-password"
 					/>
 				</Field>
+				{smtpLogin && (
+					<Field>
+						<FieldLabel htmlFor="credentials-smtp-password">
+							Password for sending mail
+						</FieldLabel>
+						<PasswordInput
+							id="credentials-smtp-password"
+							value={localSmtpPassword}
+							onChange={(e) => {
+								setLocalSmtpPassword(e.target.value);
+								setValidationError(null);
+							}}
+							autoComplete="off"
+						/>
+						<FieldDescription>
+							This account sends mail as {smtpLogin.username} through{" "}
+							{smtpLogin.host}.
+						</FieldDescription>
+					</Field>
+				)}
 				<AppPasswordHint url={appPasswordUrl} />
 			</FieldGroup>
 		</FlowStep>
@@ -162,6 +196,8 @@ export interface ConnectionTestStepProps {
 	smtpConfig: ServerConfig;
 	username: string;
 	password: string;
+	/** What it sends with, when that is another login. */
+	smtpCredentials?: { username: string; password: string };
 	/** Where Back goes when the server refused the credential. */
 	onBackToCredentials: () => void;
 	/**
@@ -183,6 +219,7 @@ export function ConnectionTestStep({
 	smtpConfig,
 	username,
 	password,
+	smtpCredentials,
 	onSuccess,
 	onBackToCredentials,
 	onBackToServers,
@@ -228,6 +265,8 @@ export function ConnectionTestStep({
 					smtpPort: smtpConfig.port,
 					smtpTls: smtpTls.tls,
 					smtpStartTls: smtpTls.startTls,
+					smtpUsername: smtpCredentials?.username,
+					smtpPassword: smtpCredentials?.password,
 				},
 			},
 			{

@@ -52,6 +52,7 @@ import {
 import type { BulkRunOutcome } from "../../lib/bulk-actions";
 import { LIST_DENSITY_KEY, readDensity, writeDensity } from "../../lib/density";
 import {
+	countingLabel,
 	describeSearchScope,
 	escalatedStatusLabel,
 	escalationActionLabel,
@@ -124,9 +125,8 @@ interface MessageListProps {
 	onRetry?: () => void;
 	searchQuery?: string;
 	/**
-	 * The active search predicate (undefined when not searching). Re-issued
-	 * with fresh continuation tokens to page past what's loaded — the
-	 * escalated select-all flow (issue #92) — since `searchQuery` above is
+	 * The active search predicate (undefined when not searching). Read again from
+	 * its first page to select the whole search (issue #92), since `searchQuery` above is
 	 * only the display string.
 	 */
 	searchPredicate?: EscalationSearchQuery;
@@ -370,7 +370,7 @@ export const MessageList = ({
 		[pushError, deleteOutcome],
 	);
 
-	const escalationEnabled = isSearching && !!searchPredicate;
+	const escalationEnabled = isSearching && !!searchPredicate && !!accountId;
 	const predicateKey = `${mailboxId}|${JSON.stringify(searchPredicate ?? {})}`;
 	const escalation = useEscalatedActions({
 		mailboxId,
@@ -391,6 +391,14 @@ export const MessageList = ({
 		if (escalationPhaseKind === "escalated") clearEscalation();
 		clearSelection();
 	}, [clearSelection, clearEscalation, escalationPhaseKind]);
+
+	// The whole search stays selected only while the ticks stay as they were. A row
+	// that is unticked, Escape and Back end it, and its count. A run goes on, and
+	// a search that was counted during it ends with it.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a changed tick or the end of a run is what ends it
+	useEffect(() => {
+		if (!escalation.isRunning) clearEscalation();
+	}, [selectedIds, escalation.isRunning]);
 
 	// Set when a keyboard command moves the roving cursor. Real DOM focus then
 	// follows the cursor onto the row once the virtualizer has rendered it, so
@@ -614,9 +622,8 @@ export const MessageList = ({
 	// shortcut. Over a selection every verb opens the wizard (#477 1.4), whatever
 	// the selection is: the ticked rows, a selection spanning accounts — the
 	// wizard is where that restriction is stated, on the step that needs one
-	// account (#477 5.5) — or the predicate the list escalated to, which the
-	// wizard names on its match step and counts on its review screen before
-	// anything is sent (#508).
+	// account (#477 5.5) — or the whole search, which the wizard names on its
+	// match step and counts on its review screen before anything is sent (#508).
 	const requestVerb = useCallback(
 		(verb: Verb): boolean => {
 			const request = listVerbRequest({
@@ -705,20 +712,35 @@ export const MessageList = ({
 		open: followFocusOpen,
 	});
 
-	// The escalated selection as the wizard walks it (#508): the words the bar
-	// already names the predicate with, the count it was escalated to, and the
-	// chunked runner that re-resolves it.
-	const escalatedSelection: EscalatedSelection | undefined =
-		escalation.phase.kind === "escalated"
-			? {
-					scope: describeSearchScope(searchPredicate ?? {}),
-					total: escalation.phase.total,
-					searchQuery: searchPredicate ?? {},
-					run: (action, claimEnding, targets) =>
-						escalation.runAction(action, targets, claimEnding),
-					stop: escalation.stop,
-				}
-			: undefined;
+	// The whole search as the wizard walks it (#508): the words the bar already
+	// names it with, the messages it found, and the runner that owns the run. The
+	// server leaves a message alone once it has left this folder: the list does not
+	// drop it from the selection, as it does a ticked row.
+	const { phase: escalationPhase, runAction, stop: stopRun } = escalation;
+	const escalatedSelection = useMemo<EscalatedSelection | undefined>(
+		() =>
+			escalationPhase.kind === "escalated" && accountId
+				? {
+						scope: describeSearchScope(searchPredicate ?? {}),
+						messages: escalationPhase.messages.map((message) => ({
+							...message,
+							accountId,
+							mailboxId,
+							permanent: false,
+						})),
+						run: runAction,
+						stop: stopRun,
+					}
+				: undefined,
+		[
+			escalationPhase,
+			accountId,
+			mailboxId,
+			searchPredicate,
+			runAction,
+			stopRun,
+		],
+	);
 
 	// Confirm handler: run the actual delete, then clear selection and move
 	// focus to a sensible neighbor (the row after the first deleted one).
@@ -957,7 +979,7 @@ export const MessageList = ({
 	// rows on an ordinary refresh.
 	// Skipped while an escalated run is active: `selectedIds` there is a stale
 	// loaded-rows snapshot from the moment escalation started (the real
-	// selection is the predicate, D2), not something a background refetch
+	// selection is the whole search, D2), not something a background refetch
 	// reshuffling `threads` should be allowed to narrow out from under a count
 	// or a run in progress — that would silently exit selection mode mid-run.
 	useEffect(() => {
@@ -1121,7 +1143,7 @@ export const MessageList = ({
 	// mail that is still being deleted (#112).
 	const selectionCount =
 		escalation.phase.kind === "escalated"
-			? escalation.phase.total
+			? escalation.phase.messages.length
 			: escalation.progress
 				? escalation.progress.total
 				: selectedCount;
@@ -1137,16 +1159,16 @@ export const MessageList = ({
 				escalation.progress?.total ?? selectionCount,
 			)
 		: escalation.phase.kind === "counting"
-			? "Counting matches…"
+			? countingLabel(escalation.phase.found)
 			: escalation.phase.kind === "escalated"
-				? escalatedStatusLabel(searchPredicate ?? {}, escalation.phase.total)
+				? escalatedStatusLabel(searchPredicate ?? {}, selectionCount)
 				: undefined;
 
 	// The select-all-loaded control. The mobile sheet carries it for any bounded
 	// selection; the desktop toolbar only wires it while searching (below), where
 	// escalating past the loaded page is possible.
 	const selectionSelectAll =
-		escalation.phase.kind !== "escalated"
+		escalation.phase.kind === "idle"
 			? {
 					checked: allLoadedSelected,
 					indeterminate: selectedCount > 0 && !allLoadedSelected,
@@ -1211,7 +1233,7 @@ export const MessageList = ({
 	// header. With nothing ticked it names the mailbox and carries the header's
 	// own chrome; from the first ticked row the count and the verbs take that
 	// title's place, and the escalation states (issue #212) — the offer,
-	// counting, the escalated predicate, a chunked run's progress — ride on the
+	// counting, the whole search, a chunked run's progress — ride on the
 	// same bar rather than a second one.
 	const activeSelectionBar = (
 		<SelectionTopBar
@@ -1266,7 +1288,16 @@ export const MessageList = ({
 	const virtualBody = (
 		<>
 			{isSearching && searchQuery && (
-				<ListResultHeader query={searchQuery} count={resultCount} />
+				<ListResultHeader
+					query={searchQuery}
+					count={
+						// The server stops counting a text search at 1,000. A search that
+						// was read whole knows better.
+						escalation.phase.kind === "escalated"
+							? { kind: "exact", value: selectionCount }
+							: resultCount
+					}
+				/>
 			)}
 			<div
 				ref={parentRef}

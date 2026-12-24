@@ -6,7 +6,7 @@ import { isPlacementRefusal, PLACEMENT_WAIT } from "../ui/placement-refusal";
 
 /** What the run screen knows about a chunked bulk run it is reporting on. */
 export interface BulkRunReading {
-	/** The count the run was started against. */
+	/** How many the run was started with. */
 	matched: number;
 	/** Set once the run has ended, for any reason. */
 	outcome: BulkRunOutcome | undefined;
@@ -19,6 +19,8 @@ export interface BulkRunReading {
 	progressDone: number;
 	/** The run follows a rule that saved, so one that reached nothing is no failed commit. */
 	ruleSaved: boolean;
+	/** An earlier try of this mail may have worked. */
+	isInDoubt: boolean;
 }
 
 export interface BulkRunReport {
@@ -42,15 +44,27 @@ const NOTHING_STARTED = {
 	failedIds: [] as readonly string[],
 };
 
-const refusalOf = ({
-	error,
-	unconfirmed,
-}: BulkRunOutcome): string | undefined => {
-	if (error === undefined || unconfirmed) return undefined;
+const refusalOf = (error: unknown): string | undefined => {
+	if (error === undefined) return undefined;
 	// The appointment prompt answers that one.
 	if (isFolderRoleRefusal(error)) return undefined;
 	return isPlacementRefusal(error) ? PLACEMENT_WAIT : callFailureReason(error);
 };
+
+/**
+ * Whether mail a run left behind may have been done, in this try or in one before
+ * it. A refusal says nothing about the earlier try. Neither does a batch that
+ * worked: a retry can split the mail differently.
+ */
+export const isLeftInDoubt = ({
+	isInDoubt,
+	outcome,
+}: {
+	isInDoubt: boolean;
+	outcome?: BulkRunOutcome;
+}): boolean =>
+	outcome !== undefined &&
+	(isInDoubt || outcome.cancelled || outcome.unconfirmed === true);
 
 /**
  * What the run screen says a bulk run did.
@@ -69,6 +83,7 @@ export const bulkRunReport = ({
 	failureReason,
 	progressDone,
 	ruleSaved,
+	isInDoubt,
 }: BulkRunReading): BulkRunReport => {
 	// Nothing was sent, and nothing about sending it again resolves what was
 	// missing — so the screen carries why rather than the generic ending (#522).
@@ -76,12 +91,9 @@ export const bulkRunReport = ({
 		return { ...NOTHING_STARTED, state: "commitFailed", failureReason };
 	}
 	if (!outcome) {
-		// A predicate matches more by the time the run re-pages it than the count
-		// saw, so what it has covered can overtake what it was offered against.
-		// The bar never reads more done than out of, and neither does this.
 		return {
 			state: "backApplyRunning",
-			matched: Math.max(matched, progressDone),
+			matched,
 			applied: progressDone,
 			failed: 0,
 			failedIds: [],
@@ -91,38 +103,35 @@ export const bulkRunReport = ({
 	if (!outcome.cancelled && outcome.error === undefined) {
 		return {
 			state: "backApplyComplete",
-			matched: Math.max(matched, outcome.done),
+			matched,
 			applied,
 			failed: outcome.refused,
 			failedIds: [],
 		};
 	}
+	// The words for a stop already leave room for the batch on its way.
+	const unconfirmed =
+		!outcome.cancelled && isLeftInDoubt({ isInDoubt, outcome });
+	const refusal = unconfirmed ? undefined : refusalOf(outcome.error);
 	if (!outcome.cancelled && outcome.done === 0 && !ruleSaved) {
 		return {
 			...NOTHING_STARTED,
-			matched: outcome.unconfirmed ? matched : 0,
+			matched: unconfirmed ? matched : 0,
 			state: "commitFailed",
-			refusal: refusalOf(outcome),
-			unconfirmed: outcome.unconfirmed,
+			refusal,
+			unconfirmed,
 		};
 	}
 	// The run stopped part-way. Nothing here was rejected: a returned bulk call
 	// accepts every id in it, so the only failure this layer sees is a call that
-	// threw or was aborted, and everything after it was never sent. A bounded run
-	// hands back exactly those ids; a predicate run re-resolves its match on every
-	// pass and has no remainder to hand back, so what is left is the difference
-	// between the count and what the run covered.
-	const unreached =
-		outcome.failedIds.length > 0
-			? outcome.failedIds.length
-			: Math.max(matched - outcome.done, 1);
+	// threw or was aborted, and everything after it was never sent.
 	return {
 		state: "runStopped",
-		matched: Math.max(matched, outcome.done),
+		matched,
 		applied,
-		failed: unreached,
+		failed: outcome.failedIds.length,
 		failedIds: outcome.failedIds,
-		refusal: refusalOf(outcome),
-		unconfirmed: outcome.unconfirmed,
+		refusal,
+		unconfirmed,
 	};
 };

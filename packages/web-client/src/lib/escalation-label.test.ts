@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
+	countingLabel,
 	describeSearchScope,
 	escalatedStatusLabel,
 	escalationActionLabel,
@@ -45,5 +46,19 @@ describe("escalatedStatusLabel", () => {
 			escalatedStatusLabel({ query: "npm" }, 3412),
 			'All 3,412 matching "npm" selected',
 		);
+	});
+
+	test('one match is no "all"', () => {
+		assert.equal(
+			escalatedStatusLabel({ query: "npm" }, 1),
+			'1 message matching "npm" selected',
+		);
+	});
+});
+
+describe("countingLabel", () => {
+	test("says how far the count is once it has found some", () => {
+		assert.equal(countingLabel(0), "Counting matches…");
+		assert.equal(countingLabel(1500), "Counting matches… 1,500 so far");
 	});
 });

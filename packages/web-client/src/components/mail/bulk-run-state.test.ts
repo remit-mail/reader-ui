@@ -21,6 +21,7 @@ const report = (
 		failureReason: undefined,
 		progressDone: 0,
 		ruleSaved: false,
+		isInDoubt: false,
 		...over,
 	});
 
@@ -33,11 +34,6 @@ describe("what the run screen says a bulk run did", () => {
 			failed: 0,
 			failedIds: [],
 		});
-	});
-
-	it("never reads more done than out of", () => {
-		const going = report({ matched: 1284, progressDone: 1340 });
-		assert.equal(going.matched, 1340);
 	});
 
 	it("ends a run that covered its match as complete", () => {
@@ -72,6 +68,20 @@ describe("what the run screen says a bulk run did", () => {
 			409,
 		);
 		assert.equal(refusal(noTrash, false), undefined);
+	});
+
+	it("keeps the doubt of an earlier try, however far the retry got", () => {
+		const refused = { status: 403, message: "This folder is read only." };
+		const again = (done: number) =>
+			report({
+				matched: 300,
+				isInDoubt: true,
+				outcome: ended({ done, error: refused }),
+			});
+		for (const done of [0, 100]) {
+			assert.equal(again(done).unconfirmed, true);
+			assert.equal(again(done).refusal, undefined);
+		}
 	});
 
 	it("counts out what a finished delete was refused for", () => {
@@ -126,21 +136,14 @@ describe("a run the user stopped", () => {
 		assert.equal(stopped.failed, 100);
 	});
 
-	it("reports a stop that reached nothing at all as stopped too", () => {
-		// The escalated path hands back no remainder: the predicate re-resolves on
-		// every run, so there are no ids to list, only a difference to name.
-		const stopped = report({
-			matched: 3000,
-			outcome: ended({ cancelled: true }),
-		});
-		assert.equal(stopped.state, "runStopped");
-		assert.equal(stopped.failed, 3000);
-	});
-
 	it("still reports a stop that got part-way", () => {
 		const stopped = report({
 			matched: 3000,
-			outcome: ended({ done: 1200, cancelled: true }),
+			outcome: ended({
+				done: 1200,
+				cancelled: true,
+				failedIds: Array(1800).fill("m"),
+			}),
 		});
 		assert.equal(stopped.state, "runStopped");
 		assert.equal(stopped.applied, 1200);

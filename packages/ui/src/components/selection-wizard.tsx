@@ -16,7 +16,6 @@ import {
 	backExits,
 	crossAccountMatchReason,
 	ESCALATED_MATCH_HINT,
-	ESCALATED_REVIEW_WARNING,
 	ESCALATED_SCOPE_FALLBACK,
 	escalatedMatchLabel,
 	type MatchCount,
@@ -167,12 +166,14 @@ export interface SelectionSampleProps {
 	loading?: boolean;
 }
 
+const andMore = (count: number): string => `and ${count.toLocaleString()} more`;
+
 const sampleFooter = (count: MatchCount, shown: number): string => {
 	if (count.status === "uncounted") {
 		return "The first matches. The total is not known until the run finishes.";
 	}
 	if (count.status === "ready" && count.count > shown && !count.stale) {
-		return `and ${count.count - shown} more`;
+		return andMore(count.count - shown);
 	}
 	return previewCountSummary(count);
 };
@@ -708,8 +709,6 @@ export interface ReviewStepProps {
 	ruleName?: string;
 	/** What the escalated predicate covers, in the list's own words. */
 	escalatedScope?: string;
-	/** An escalated delete that erases covers only the mail it counted. */
-	erases?: boolean;
 	sample: SelectionSampleProps;
 }
 
@@ -724,7 +723,6 @@ export function ReviewStepBody({
 	until,
 	ruleName,
 	escalatedScope,
-	erases,
 	sample,
 }: ReviewStepProps) {
 	const { label } = verbCopy(verb);
@@ -761,9 +759,7 @@ export function ReviewStepBody({
 				{widened && (
 					<p className="mt-2 flex items-start gap-1.5 text-xs text-warning">
 						<TriangleAlert className="mt-px size-3.5 shrink-0" />
-						{mode === "escalated" && !erases
-							? ESCALATED_REVIEW_WARNING
-							: "This covers messages not shown in the list."}
+						This covers messages not shown in the list.
 					</p>
 				)}
 			</div>
@@ -873,6 +869,7 @@ export function RunStepBody(props: RunStepProps) {
 	const { matched, applied, failures } = props;
 	const outcome = runOutcomeOf(props);
 	const copy = runCopy(outcome);
+	const unnamed = outcome.failed - failures.length;
 	// A stopped run confirmed none of these: most were never sent, and the ones
 	// on their way when the stop landed may have gone through anyway. Neither is
 	// a rejection, so neither can be badged as one. A refusal is in the text above.
@@ -916,6 +913,11 @@ export function RunStepBody(props: RunStepProps) {
 							</li>
 						))}
 					</ul>
+					{unnamed > 0 && (
+						<p className="border-t border-border px-3 py-2 text-xs text-faint">
+							{andMore(unnamed)}
+						</p>
+					)}
 				</section>
 			)}
 		</div>

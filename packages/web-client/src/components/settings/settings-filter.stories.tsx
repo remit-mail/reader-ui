@@ -186,6 +186,7 @@ const moveExisting = async () => {
 const afterMove = (
 	start: HttpResponseResolver,
 	job: object = {},
+	readsStatus = true,
 ): Story["parameters"] => ({
 	msw: {
 		handlers: [
@@ -193,14 +194,16 @@ const afterMove = (
 			saved,
 			http.post("/api/accounts/:accountId/organize", start),
 			http.get("/api/accounts/:accountId/organize/:organizeJobId", () =>
-				HttpResponse.json({
-					organizeJobId: "job-1",
-					state: "Complete",
-					matchedCount: 8,
-					appliedCount: 8,
-					failedCount: 0,
-					...job,
-				}),
+				readsStatus
+					? HttpResponse.json({
+							organizeJobId: "job-1",
+							state: "Complete",
+							matchedCount: 8,
+							appliedCount: 8,
+							failedCount: 0,
+							...job,
+						})
+					: HttpResponse.error(),
 			),
 		],
 	},
@@ -319,11 +322,46 @@ export const MoveFailedOnThePhone: Story = {
 
 export const MoveLeftMailBehind: Story = {
 	...EditStandingRule,
-	parameters: afterMove(starts, { appliedCount: 6, failedCount: 2 }),
+	parameters: afterMove(starts, {
+		matchedCount: 1284,
+		appliedCount: 1200,
+		failedCount: 84,
+		errorMessage: "The mail server closed the connection.",
+	}),
 	play: async () => {
 		const page = await moveExisting();
 		await expect(await page.findByText("Some mail stayed put")).toBeVisible();
+		await expect(
+			page.getByText(/^1,200 of 1,284 moved · 84 failed\./),
+		).toBeVisible();
+		await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 	},
+};
+
+export const MoveLeftMailBehindOnThePhone: Story = {
+	...MoveLeftMailBehind,
+	globals: PHONE,
+};
+
+export const MoveProgressUnknown: Story = {
+	...EditStandingRule,
+	parameters: afterMove(starts, {}, false),
+	play: async () => {
+		const page = await moveExisting();
+		await expect(
+			await page.findByText(
+				"Rule saved — its progress over your existing mail is unknown",
+			),
+		).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: "Check again" }),
+		).toBeVisible();
+	},
+};
+
+export const MoveProgressUnknownOnThePhone: Story = {
+	...MoveProgressUnknown,
+	globals: PHONE,
 };
 
 export const MoreMayMatch: Story = {

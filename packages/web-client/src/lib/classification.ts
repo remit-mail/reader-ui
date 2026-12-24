@@ -150,7 +150,7 @@ export type ProviderSave =
 export const PASTE_KEY = "Paste an API key";
 
 export const isKeyRequiredRefusal = (error: unknown): boolean =>
-	codedApiErrorBody(error)?.code === "ClassificationApiKeyRequired";
+	codedApiErrorBody(error)?.code === "classification_api_key_required";
 
 export const BAD_URL = "Enter a URL that starts with http:// or https://";
 

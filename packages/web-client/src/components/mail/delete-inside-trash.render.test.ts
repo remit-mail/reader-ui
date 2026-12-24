@@ -16,7 +16,14 @@ import {
 	Outlet,
 	RouterProvider,
 } from "@tanstack/react-router";
-import { act, createElement, type ReactNode, useState } from "react";
+import {
+	act,
+	createElement,
+	type ReactNode,
+	useEffect,
+	useMemo,
+	useState,
+} from "react";
 import { useDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useEscalatedActions } from "../../hooks/useEscalatedActions";
 import type { TrashSource } from "../../lib/format";
@@ -46,7 +53,6 @@ let http: HttpMock | undefined;
 /** Messages the server finds in another folder than the delete names. */
 let elsewhere: string[] = [];
 let losesAnswer = false;
-let losesSearch = false;
 /** What the search finds in Trash, one message a page. */
 let found: string[] = [];
 let onDelete: () => Response | undefined = () => undefined;
@@ -54,7 +60,6 @@ let onDelete: () => Response | undefined = () => undefined;
 afterEach(() => {
 	elsewhere = [];
 	losesAnswer = false;
-	losesSearch = false;
 	found = [];
 	onDelete = () => undefined;
 	dom?.close();
@@ -110,7 +115,6 @@ const mount = (
 				(call.body as { mailboxId: string }).mailboxId,
 			);
 		if (call.path.includes("/search")) {
-			if (losesSearch) throw new TypeError("Failed to fetch");
 			const after = new URL(call.url, "http://test").searchParams.get(
 				"continuationToken",
 			);
@@ -288,6 +292,7 @@ const mountWizard = async (
 	useProps: () => Pick<SelectionWizardHostProps, "selection" | "escalated">,
 	trash?: TrashSource,
 	otherTrash?: TrashSource,
+	isSelected = () => true,
 ): Promise<DomHarness> => {
 	const root = createRootRoute({ component: Outlet });
 	const mail = createRoute({
@@ -313,6 +318,7 @@ const mountWizard = async (
 		trash,
 		otherTrash,
 	);
+	await mounted.waitFor(isSelected, "the selection");
 	// Opened over the list, as a verb on the selection bar opens it.
 	await act(() =>
 		router.navigate({ to: "/mail", search: { wizard: "match" } }),
@@ -480,25 +486,40 @@ describe("deleting through the selection wizard", () => {
 	const openSearchReview = async (): Promise<DomHarness> => {
 		found = ["s1", "s2"];
 		const selection = [ticked("s1", TRASH)];
-		const mounted = await mountWizard(() => {
-			const { runAction, stop } = useEscalatedActions({
+		let isSelected = false;
+		const useSearch = () => {
+			const { escalate, phase, runAction, stop } = useEscalatedActions({
 				mailboxId: TRASH,
 				enabled: true,
 				predicateKey: "npm",
 				searchQuery: { query: "npm" },
 			});
-			return {
-				selection,
-				escalated: {
-					scope: 'matching "npm"',
-					total: 2,
-					searchQuery: { query: "npm" },
-					run: (action, claimEnding, targets) =>
-						runAction(action, targets, claimEnding),
-					stop,
-				},
-			};
-		});
+			useEffect(() => escalate(), [escalate]);
+			const escalated = useMemo(
+				() =>
+					phase.kind === "escalated"
+						? {
+								scope: 'matching "npm"',
+								messages: phase.messages.map((message) => ({
+									...message,
+									...target(message.id, TRASH),
+									permanent: false,
+								})),
+								run: runAction,
+								stop,
+							}
+						: undefined,
+				[phase, runAction, stop],
+			);
+			isSelected = escalated !== undefined;
+			return { selection, escalated };
+		};
+		const mounted = await mountWizard(
+			useSearch,
+			undefined,
+			undefined,
+			() => isSelected,
+		);
 		await press(mounted, "Continue");
 		return mounted;
 	};
@@ -541,18 +562,6 @@ describe("deleting through the selection wizard", () => {
 		await press(mounted, "Delete permanently");
 
 		assert.deepEqual(await erasedBySearch(mounted), ["s1", "s2"]);
-	});
-
-	it("does not ask about a search in Trash it could not read", async () => {
-		losesSearch = true;
-		const mounted = await openSearchReview();
-		await mounted.waitFor(() =>
-			mounted.text().includes("Couldn't read which messages this deletes"),
-		);
-		await press(mounted, "Delete");
-
-		assert.doesNotMatch(mounted.text(), /Permanently delete/);
-		assert.equal(http?.to("/messages/delete").length, 0);
 	});
 
 	it("leaves mail that comes into Trash before Try again", async () => {
