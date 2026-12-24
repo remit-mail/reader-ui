@@ -292,6 +292,13 @@ const rows = () =>
 	);
 const notice = () =>
 	harness.query("[data-testid=compose-left-behind]")?.textContent ?? "";
+/** Above the files, and why under each of them. */
+const refused = () =>
+	["compose-refused-files", "compose-attachment-error"].flatMap((id) =>
+		[...document.querySelectorAll(`[data-testid=${id}]`)].map(
+			(said) => said.textContent,
+		),
+	);
 const goesOut = () => harness.waitFor(() => sent.length > 0, "the send", 5000);
 const until = (what: () => boolean, name: string) =>
 	harness.waitFor(what, name, 5000);
@@ -383,9 +390,12 @@ describe("a file that can't come along", () => {
 		onCall = (call) => (isPart(call, FILM) ? tooLarge("film.mp4") : undefined);
 		addressed();
 		press("Send");
-		await until(() => notice() !== "", "the notice");
+		await until(() => refused().length > 0, "the refusal");
 		await harness.wait(50);
-		assert.match(notice(), /film\.mp4"film\.mp4" is over the 25\.0 MB/);
+		assert.deepEqual(refused(), [
+			'"film.mp4" can\'t come alongGo on without it',
+			'"film.mp4" is over the 25.0 MB a message can carry.',
+		]);
 		assert.match(harness.text(), /Couldn't send message/);
 		assert.deepEqual(rows(), [
 			["plan.pdf", "attached"],
@@ -395,10 +405,11 @@ describe("a file that can't come along", () => {
 		press("Send");
 		await harness.wait(100);
 		assert.equal(sent.length, 0);
-		assert.match(harness.text(), /"film\.mp4" can't come along/);
+		assert.match(harness.text(), /can't come along\. Remove it before sending/);
+		assert.equal(document.activeElement?.textContent, "Go on without it");
 
 		press("Go on without it");
-		assert.equal(notice(), "");
+		assert.deepEqual(refused(), []);
 		press("Send");
 		await goesOut();
 		assertSent("plan.pdf", "map.png");
@@ -415,9 +426,10 @@ describe("a file that can't come along", () => {
 				: undefined;
 		addressed();
 		press("Send");
-		await until(() => /film/.test(notice()), "the notice");
+		await until(() => refused().length === 3, "the refusals");
 		await harness.wait(100);
-		assert.match(notice(), /plan\.pdf and film\.mp4This server can't add/);
+		assert.match(refused()[0] ?? "", /^2 files can't come along/);
+		assert.match(refused()[1] ?? "", /^This server can't add it yet/);
 		assert.equal(sent.length, 0);
 		assert.equal(drafts.get("draft-1")?.missingOriginalId, "msg-1");
 
@@ -430,10 +442,7 @@ describe("a file that can't come along", () => {
 	it("is said about a picture that is written into the text", async () => {
 		content = `<p>${ORIGINAL}</p><img src="data:image/png;base64,iVBORw0KGgo=">`;
 		await mount(PLAN);
-		assert.equal(
-			notice(),
-			"Not included in this forwarda picture in the message",
-		);
+		assert.match(notice(), /^Not included: a picture in the message/);
 		addressed();
 		press("Send");
 		await goesOut();

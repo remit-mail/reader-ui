@@ -1,6 +1,7 @@
 import {
 	ComposeLeftBehindAlert,
 	ComposeQuoteMissingAlert,
+	ComposeRefusedFiles,
 	ComposeSmtpAlert,
 } from "@remit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -34,47 +35,24 @@ export const NothingToForward: Story = {
 };
 
 export const PicturesLeftBehind: Story = {
-	render: () => (
-		<ComposeLeftBehindAlert
-			pictures={["pictures from the web"]}
-			files={[]}
-			onLeaveOut={fn()}
-		/>
-	),
+	render: () => <ComposeLeftBehindAlert pictures={["pictures from the web"]} />,
 };
 
 export const FileRefused: Story = {
 	render: () => (
-		<ComposeLeftBehindAlert
-			pictures={[]}
-			files={[
-				{
-					filename: "site-survey.mov",
-					reason:
-						'"site-survey.mov" is 31.4 MB, over the 25.0 MB a message can carry.',
-				},
+		<ComposeRefusedFiles
+			filenames={[
+				"minutes-of-the-meeting-about-the-boathouse-and-the-old-mill-final-2.docx",
 			]}
 			onLeaveOut={fn()}
 		/>
 	),
 };
 
-const REFUSED_FILES = [
-	"plan.pdf",
-	"minutes-of-the-meeting-about-the-boathouse-and-the-old-mill-final-2.docx",
-	"site-survey.mov",
-	"budget.xlsx",
-	"photos.zip",
-];
-
-export const ManyFilesRefused: Story = {
+export const FilesRefused: Story = {
 	render: () => (
-		<ComposeLeftBehindAlert
-			pictures={["pictures from the web"]}
-			files={REFUSED_FILES.map((filename) => ({
-				filename,
-				reason: `Remit can't read "${filename}" in the original message.`,
-			}))}
+		<ComposeRefusedFiles
+			filenames={["plan.pdf", "budget.xlsx"]}
 			onLeaveOut={fn()}
 		/>
 	),

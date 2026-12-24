@@ -200,7 +200,7 @@ const copyRefusal = (
 		}
 		if (isUnknownCall(error))
 			return refused(
-				"This server can't add files of the original message yet. Save them from the original and attach them here.",
+				"This server can't add it yet. Save it from the original message and attach it here.",
 			);
 		if (status === 404 || status === 422)
 			return refused(`Remit can't read "${filename}" in the original message.`);
@@ -388,19 +388,15 @@ export class ComposeAttachmentController {
 				),
 		);
 
-	/** The files of the original that this draft can't have, and why. */
-	refused = (): { filename: string; reason: string }[] =>
-		this.entries.flatMap(({ origin, filename, state }) =>
-			origin && !origin.asksAgain && state.status === "failed"
-				? [{ filename, reason: state.reason }]
-				: [],
+	/** The files of the original that this draft can't have. */
+	refused = (): ComposeAttachmentItem[] =>
+		this.entries.filter(
+			({ origin, state }) =>
+				origin && !origin.asksAgain && state.status === "failed",
 		);
 
 	leaveOutRefused = (): void => {
-		for (const { key, origin, state } of this.entries) {
-			if (origin && !origin.asksAgain && state.status === "failed")
-				void this.remove(key);
-		}
+		for (const { key } of this.refused()) void this.remove(key);
 	};
 
 	/**

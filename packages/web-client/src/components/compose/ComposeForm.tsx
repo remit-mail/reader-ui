@@ -29,6 +29,7 @@ import {
 	ComposeLeftBehindAlert,
 	ComposeQuoteMissingAlert,
 	type ComposeQuoteMode,
+	ComposeRefusedFiles,
 	type ComposeSendState,
 	type ComposeShellLayout,
 	ComposeSmtpAlert,
@@ -518,6 +519,7 @@ export const ComposeForm = ({
 	const awaitsEditorReportRef = useRef(false);
 	const editorReportRef = useRef<RichTextValue | undefined>(undefined);
 	const smtpConfigureRef = useRef<HTMLButtonElement>(null);
+	const leaveOutRef = useRef<HTMLButtonElement>(null);
 	/**
 	 * Whether the document on screen already carries the quoted original. True of
 	 * exactly one thing: a draft read back from the server, which was saved with
@@ -1863,10 +1865,10 @@ export const ComposeForm = ({
 				detail: reason,
 				reportDetail: "The message is not ready to send.",
 			});
-			if (reason !== SMTP_MISSING_MESSAGE) return;
-			smtpConfigureRef.current?.focus();
+			if (reason === SMTP_MISSING_MESSAGE) smtpConfigureRef.current?.focus();
+			if (reason === attachmentBlockingReason) leaveOutRef.current?.focus();
 		},
-		[pushError],
+		[pushError, attachmentBlockingReason],
 	);
 
 	/**
@@ -1966,12 +1968,8 @@ export const ComposeForm = ({
 							reason={quoteMissing}
 							leftBehind={isForwarding ? picturesLeftOut : undefined}
 						/>
-					) : picturesLeftOut.length > 0 || refusedFiles.length > 0 ? (
-						<ComposeLeftBehindAlert
-							pictures={picturesLeftOut}
-							files={refusedFiles}
-							onLeaveOut={leaveOutRefusedFiles}
-						/>
+					) : picturesLeftOut.length > 0 ? (
+						<ComposeLeftBehindAlert pictures={picturesLeftOut} />
 					) : null}
 					{sourceBodyFailed || quoteNeedsReload ? (
 						<Alert
@@ -2036,15 +2034,24 @@ export const ComposeForm = ({
 				) : undefined
 			}
 			attachments={
-				<ComposeAttachments
-					items={attachmentItems}
-					onRemove={(key) => {
-						void removeAttachment(key);
-					}}
-					onRetry={(key) => {
-						void retryAttachment(key);
-					}}
-				/>
+				<>
+					{refusedFiles.length > 0 ? (
+						<ComposeRefusedFiles
+							filenames={refusedFiles.map(({ filename }) => filename)}
+							onLeaveOut={leaveOutRefusedFiles}
+							leaveOutRef={leaveOutRef}
+						/>
+					) : null}
+					<ComposeAttachments
+						items={attachmentItems}
+						onRemove={(key) => {
+							void removeAttachment(key);
+						}}
+						onRetry={(key) => {
+							void retryAttachment(key);
+						}}
+					/>
+				</>
 			}
 			actionBar={
 				<ComposeActionBar

@@ -565,7 +565,7 @@ export const ForwardWithFiles: Story = {
 	...forwardLunch([plan, map]),
 	play: async () => {
 		await waitFor(() => expect(attachments()).toEqual(["waiting", "waiting"]));
-		await expect(page().queryByTestId("compose-left-behind")).toBeNull();
+		await expect(page().queryByTestId("compose-refused-files")).toBeNull();
 		await addRecipient();
 		await waitFor(
 			() => expect(attachments()).toEqual(["attached", "attached"]),
@@ -598,13 +598,25 @@ export const ForwardWithARefusedFile: Story = {
 	...forwardLunch([film, plan]),
 	play: async () => {
 		await addRecipient();
-		const notice = await page().findByTestId("compose-left-behind", undefined, {
-			timeout: 5000,
-		});
-		await expect(notice).toHaveTextContent(/site-survey\.mp4.*over the 25/);
+		const notice = await page().findByTestId(
+			"compose-refused-files",
+			undefined,
+			{
+				timeout: 5000,
+			},
+		);
+		await expect(notice).toHaveTextContent(
+			'"site-survey.mp4" can\'t come along',
+		);
+		await expect(await page().findByRole("alert")).toHaveTextContent(
+			/over the 25/,
+		);
 		await waitFor(() => expect(attachments()).toEqual(["failed", "attached"]));
 		await userEvent.click(page().getByRole("button", { name: "Send" }));
 		await refusal('"site-survey.mp4" can\'t come along.');
+		await expect(
+			page().getByRole("button", { name: "Go on without it" }),
+		).toHaveFocus();
 	},
 };
 
@@ -626,7 +638,7 @@ export const ForwardWithoutTheRefusedFile: Story = {
 			),
 		);
 		await waitFor(() => expect(attachments()).toEqual(["attached"]));
-		await expect(page().queryByTestId("compose-left-behind")).toBeNull();
+		await expect(page().queryByTestId("compose-refused-files")).toBeNull();
 	},
 };
 
@@ -636,11 +648,15 @@ export const PhoneForwardOnAnOlderServer: Story = {
 	globals: phone,
 	play: async () => {
 		await addRecipient();
-		const notice = await page().findByTestId("compose-left-behind", undefined, {
-			timeout: 5000,
-		});
+		const notice = await page().findByTestId(
+			"compose-refused-files",
+			undefined,
+			{
+				timeout: 5000,
+			},
+		);
 		await waitFor(() =>
-			expect(notice).toHaveTextContent("plan.pdf and map.png"),
+			expect(notice).toHaveTextContent("2 files can't come along"),
 		);
 		await expect(
 			page().getByRole("button", { name: "Go on without them" }),

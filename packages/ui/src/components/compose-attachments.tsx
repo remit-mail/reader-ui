@@ -85,7 +85,7 @@ export function ComposeAttachments({
 							: "border-border",
 					)}
 				>
-					<div className="flex items-center gap-2 px-2 py-1.5">
+					<div className="flex items-center gap-2 px-2 desktop:py-1.5">
 						<StateIcon state={item.state} />
 						<span className="min-w-0 flex-1">
 							<bdi
@@ -103,6 +103,7 @@ export function ComposeAttachments({
 							<Button
 								variant="link"
 								size="xs"
+								className="min-h-11 desktop:min-h-6"
 								onClick={() => onRetry(item.key)}
 							>
 								Try again
@@ -113,7 +114,7 @@ export function ComposeAttachments({
 							size="icon"
 							aria-label={`Remove ${item.filename}`}
 							onClick={() => onRemove(item.key)}
-							className="text-muted-foreground"
+							className="size-11 text-muted-foreground desktop:size-8"
 						>
 							<X className="size-4" aria-hidden />
 						</Button>

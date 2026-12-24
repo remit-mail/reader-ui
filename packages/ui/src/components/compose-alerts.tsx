@@ -87,17 +87,8 @@ export const composeQuoteMissingMessage = (
 	reason: ComposeQuoteMissingReason,
 ): string => QUOTE_MISSING_MESSAGES[reason][mode];
 
-/** More would push the address off a phone. */
-const MAX_LISTED = 3;
-
-const listed = (leftBehind: readonly string[]): string => {
-	const more = leftBehind.length - MAX_LISTED;
-	return new Intl.ListFormat("en-GB").format(
-		more > 0
-			? [...leftBehind.slice(0, MAX_LISTED), `${more} more`]
-			: leftBehind,
-	);
-};
+const listed = (pictures: readonly string[]): string =>
+	new Intl.ListFormat("en-GB").format(pictures);
 
 /** Shown above the compose form when the source cannot be quoted. */
 export const ComposeQuoteMissingAlert = ({
@@ -124,52 +115,62 @@ export const ComposeQuoteMissingAlert = ({
 	</Alert>
 );
 
-/**
- * Shown on a forward that can't take everything of its original along. Send waits
- * until the person has taken the refused files out, one by one or here.
- */
+/** Shown on a forward whose original has pictures that can't come along. */
 export const ComposeLeftBehindAlert = ({
 	pictures,
-	files,
-	onLeaveOut,
 }: {
-	/** Pictures that are no file of their own, in words. */
+	/** In words: they have no name. */
 	pictures: readonly string[];
-	/** Files that the server refused, and why. */
-	files: readonly { filename: string; reason: string }[];
-	/** Takes the refused files out of the message. */
+}) => (
+	<Alert
+		data-testid="compose-left-behind"
+		className="mx-2 my-2 w-auto *:[svg]:text-warning"
+	>
+		<TriangleAlert aria-hidden="true" />
+		<AlertTitle>Not included: {listed(pictures)}</AlertTitle>
+		<AlertDescription>
+			A forward takes the text and the files along. These are not files of the
+			message.
+		</AlertDescription>
+	</Alert>
+);
+
+/**
+ * Stands above the files of a forward, which say why themselves. A refusal comes
+ * while the person writes, so it takes no room above the text.
+ */
+export const ComposeRefusedFiles = ({
+	filenames,
+	onLeaveOut,
+	leaveOutRef,
+}: {
+	filenames: readonly string[];
 	onLeaveOut: () => void;
-}) => {
-	const reasons = new Set(files.map(({ reason }) => reason));
-	return (
-		<Alert
-			data-testid="compose-left-behind"
-			className="mx-2 my-2 w-auto *:[svg]:text-warning"
+	/** The way on, so a blocked Send can put the cursor on it. */
+	leaveOutRef?: Ref<HTMLButtonElement>;
+}) => (
+	<div
+		role="status"
+		data-testid="compose-refused-files"
+		className="flex items-center gap-2 px-3 pt-2 text-dense"
+	>
+		<TriangleAlert
+			className="size-4 shrink-0 text-warning"
+			aria-hidden="true"
+		/>
+		<span className="min-w-0 flex-1 wrap-anywhere">
+			{filenames.length === 1
+				? `"${filenames[0]}" can't come along`
+				: `${filenames.length} files can't come along`}
+		</span>
+		<Button
+			ref={leaveOutRef}
+			size="sm"
+			variant="secondary"
+			className="min-h-11 shrink-0 scroll-mb-20 desktop:min-h-7"
+			onClick={onLeaveOut}
 		>
-			<TriangleAlert aria-hidden="true" />
-			<AlertTitle>Not included in this forward</AlertTitle>
-			<AlertDescription className="wrap-anywhere">
-				<p className="text-foreground">
-					{listed([...files.map(({ filename }) => filename), ...pictures])}
-				</p>
-				{files.length > 0 ? (
-					<>
-						<p>
-							{reasons.size === 1
-								? files[0]?.reason
-								: "The list of files says why."}
-						</p>
-						<Button
-							size="sm"
-							variant="secondary"
-							className="mt-2 min-h-11 desktop:min-h-7"
-							onClick={onLeaveOut}
-						>
-							Go on without {files.length === 1 ? "it" : "them"}
-						</Button>
-					</>
-				) : null}
-			</AlertDescription>
-		</Alert>
-	);
-};
+			Go on without {filenames.length === 1 ? "it" : "them"}
+		</Button>
+	</div>
+);
