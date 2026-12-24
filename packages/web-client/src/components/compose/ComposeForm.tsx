@@ -119,6 +119,7 @@ import {
 	type LeftMessage,
 	leftSaveFailedDetail,
 	leftSendFailedDetail,
+	otherComesBackDetail,
 	quotedSubject,
 	reportedDetail,
 	saveFailedDetail,
@@ -1191,23 +1192,29 @@ export const ComposeForm = ({
 		}),
 		[mode],
 	);
+	/** Said in the alert that the draft is gone: a notice would cover that alert. */
+	const [comesBack, setComesBack] = useState<{ of: OpenDraft; how: string }>();
 	/** Nobody opens a draft that is gone, so its other texts become new messages. */
 	const moveOthersOut = useCallback(() => {
 		const { others } = openDraft;
 		const last = others.at(-1);
 		if (!last) return;
 		setOtherTexts(openDraft, []);
-		// The last one is the first to come back, and the notice is about typed text.
+		// The last one is the first to come back, and that is a typed text if there is one.
 		const apart = [...others]
 			.sort((a, b) => Number(a.isTypedHere) - Number(b.isTypedHere))
 			.map(({ edits }) => keepAsNewMessage(openDraft, edits))
 			.at(-1);
 		if (!apart) return;
-		notify(apart, "save", {
-			severity: "warning",
-			title: "This draft is no longer here",
-			detail: goneWithoutOtherDetail(asLeft(apart, last.draftSubject)),
-		});
+		const left = asLeft(apart, last.draftSubject);
+		if (openDraft.isGone)
+			setComesBack({ of: openDraft, how: otherComesBackDetail(left) });
+		else
+			notify(apart, "save", {
+				severity: "warning",
+				title: "This draft is no longer here",
+				detail: goneWithoutOtherDetail(left),
+			});
 	}, [openDraft, setOtherTexts, keepAsNewMessage, notify, asLeft]);
 
 	// The draft id is a path segment, so Back after a send — or a restored tab —
@@ -2235,6 +2242,7 @@ export const ComposeForm = ({
 								{openDraft.isClosed
 									? SENT_WITHOUT_LAST_CHANGES_MESSAGE
 									: goneMessage}
+								{comesBack?.of === openDraft ? ` ${comesBack.how}` : null}
 							</AlertDescription>
 						</Alert>
 					) : null}

@@ -1180,7 +1180,7 @@ describe("a draft that was changed somewhere else", () => {
 				harness
 					.text()
 					.split(
-						`This draft is no longer here"${draft}" was moved, sent or deleted somewhere else. To go on with what you typed here, start a new message.`,
+						`This draft is no longer here"${draft}" was moved, sent or deleted somewhere else. To go on with the other text, start a new message.`,
 					).length - 1,
 				1,
 			);
@@ -1212,8 +1212,14 @@ describe("a draft that was changed somewhere else", () => {
 			await harness.wait(AUTOSAVE_MS);
 
 			assert.equal(subject().value, "Invoice 3");
-			assert.match(harness.text(), /This draft is no longer here/);
-			isSaidOnce("Invoice from the phone");
+			assert.equal(
+				harness.text().split("This draft is no longer").length - 1,
+				1,
+			);
+			assert.match(
+				harness.text(),
+				/copy it into a new message\. The other text comes back when you start a new message\./,
+			);
 			assert.doesNotMatch(harness.text(), CHANGED);
 			await isANewMessage();
 		});
