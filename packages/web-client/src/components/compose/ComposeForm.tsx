@@ -26,6 +26,7 @@ import {
 	ComposeAttachments,
 	ComposeFormShell,
 	ComposeHeader,
+	ComposeLeftBehindAlert,
 	ComposeQuoteMissingAlert,
 	type ComposeQuoteMode,
 	type ComposeSendState,
@@ -89,6 +90,7 @@ import type {
 } from "./AddressField";
 import { AddressField } from "./AddressField";
 import { composeSpellcheck } from "./compose-spellcheck.js";
+import { isForwardText, leftBehind } from "./left-behind.js";
 import { mailSyncOffReason } from "./mail-sync-off-refusal.js";
 import {
 	outgoingBody,
@@ -958,23 +960,41 @@ export const ComposeForm = ({
 		quoteRules,
 		quoteMode,
 	]);
-	const quotedOriginal = quote === "too-large" ? undefined : quote;
+	const isForwarding = isQuoting && quoteMode === "forward";
+	const leftOut = useMemo(
+		() =>
+			isForwarding && original && !quoteIsLoading && quote !== "too-large"
+				? leftBehind(original.bodyParts, sourceBody)
+				: [],
+		[isForwarding, original, quoteIsLoading, quote, sourceBody],
+	);
+	// The rules end a forward at the blank line under its header when the original
+	// has no text. One that leaves nothing out was empty to begin with.
+	const nothingWouldArrive =
+		quote !== "too-large" &&
+		leftOut.length > 0 &&
+		quote?.text.endsWith("\n\n") === true;
+	const quotedOriginal =
+		quote === "too-large" || nothingWouldArrive ? undefined : quote;
 	const quoteMissing =
 		quote === "too-large"
 			? quote
-			: quoteHasNoBody
+			: quoteHasNoBody || nothingWouldArrive
 				? "attachments-only"
 				: undefined;
+	/** A saved forward holds the text of its original, and not which mail that was. */
+	const isSavedForward =
+		!isQuoting &&
+		documentHoldsQuote &&
+		!draftData?.inReplyTo &&
+		isForwardText(body.text);
 	const forwardRefusal =
 		quoteMissing && quoteMode === "forward"
 			? composeQuoteMissingMessage(quoteMode, quoteMissing)
 			: undefined;
 
 	const forwardIsIncomplete =
-		isQuoting &&
-		quoteMode === "forward" &&
-		!documentHoldsQuote &&
-		!quotedOriginal;
+		isForwarding && !documentHoldsQuote && !quotedOriginal;
 	/**
 	 * The save that puts the original in the draft says so with `null`, and so does
 	 * an answer that became a reply.
@@ -1187,6 +1207,20 @@ export const ComposeForm = ({
 	} = useComposeAttachments({
 		ensureDraft: ensureDraftForAttachment,
 		openDraft,
+	});
+
+	/**
+	 * A file that somebody attached again by hand does go along. Browsers call
+	 * every pasted picture `image.png`, so that name doesn't say which one it is.
+	 */
+	const attachedNames = attachmentItems
+		.filter((item) => item.state.status === "attached")
+		.map((item) => item.filename)
+		.filter((name) => name !== "image.png");
+	const stillLeftOut = leftOut.filter((name) => {
+		const at = attachedNames.indexOf(name);
+		if (at !== -1) attachedNames.splice(at, 1);
+		return at === -1;
 	});
 
 	const queryClient = useQueryClient();
@@ -1705,7 +1739,15 @@ export const ComposeForm = ({
 						/>
 					) : null}
 					{quoteMissing ? (
-						<ComposeQuoteMissingAlert mode={quoteMode} reason={quoteMissing} />
+						<ComposeQuoteMissingAlert
+							mode={quoteMode}
+							reason={quoteMissing}
+							leftBehind={leftOut}
+						/>
+					) : stillLeftOut.length > 0 || isSavedForward ? (
+						<ComposeLeftBehindAlert
+							leftBehind={isSavedForward ? undefined : stillLeftOut}
+						/>
 					) : null}
 					{sourceBodyFailed || quoteNeedsReload ? (
 						<Alert

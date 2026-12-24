@@ -116,6 +116,7 @@ export {
 	type ParsedAddressInput,
 } from "./components/compose-address-field.js";
 export {
+	ComposeLeftBehindAlert,
 	ComposeQuoteMissingAlert,
 	type ComposeQuoteMode,
 	ComposeSmtpAlert,
