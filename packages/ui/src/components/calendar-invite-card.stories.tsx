@@ -154,22 +154,22 @@ export const KeepsItsButtonsInPlace: Story = {
 
 /** Answered. The card keeps saying the organiser was never told. */
 export const AlreadyOnTheCalendar: Story = {
-	args: { ...base, rsvp: "accepted", clashes: [] },
+	args: { ...base, rsvp: "accepted" },
 };
 
 /** Answered maybe. On the calendar as tentative, and the organiser was not told. */
 export const AnsweredMaybe: Story = {
-	args: { ...base, rsvp: "tentative", clashes: [] },
+	args: { ...base, rsvp: "tentative" },
 };
 
 /** Declined, with the way back to offering other times still open. */
 export const Declined: Story = {
-	args: { ...base, rsvp: "declined", clashes: [] },
+	args: { ...base, rsvp: "declined" },
 };
 
 /** Answered, then the organiser's cancellation was answered into the same event, so this one offers no Change. */
 export const AnsweredThenCancelled: Story = {
-	args: { ...base, rsvp: "accepted", clashes: [], onReopen: undefined },
+	args: { ...base, rsvp: "accepted", onReopen: undefined },
 };
 
 /** Dismissed without an answer. Change brings the answers back. */
@@ -177,7 +177,6 @@ export const Dismissed: Story = {
 	args: {
 		...base,
 		invite: { ...kickoffInvite, state: "dismissed" },
-		clashes: [],
 	},
 };
 
@@ -203,7 +202,8 @@ export const Touch: Story = {
 
 /**
  * The card answering for real, so the review is a click-through. Every answer,
- * dismissing included, offers Change, which asks again.
+ * dismissing included, offers Change, which asks again. An answered card says
+ * nothing about the time, and its buttons stand where the others stood.
  */
 export const Answering: Story = {
 	render: () => {
@@ -227,5 +227,23 @@ export const Answering: Story = {
 				}}
 			/>
 		);
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const top = (name: string) =>
+			canvas.getByRole("button", { name }).getBoundingClientRect().top;
+		const answers = top("Add to calendar");
+		for (const answer of [
+			"Add to calendar",
+			"Maybe",
+			"Decline",
+			"Stop offering invitations from Priya Natarajan",
+		]) {
+			await userEvent.click(canvas.getByRole("button", { name: answer }));
+			await expect(canvas.queryByText(/booked|clashes/)).toBeNull();
+			await expect(top("Change")).toBe(answers);
+			await userEvent.click(canvas.getByRole("button", { name: "Change" }));
+			await expect(top("Add to calendar")).toBe(answers);
+		}
 	},
 };

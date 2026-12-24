@@ -254,6 +254,64 @@ describe("the invitation beside the open message", () => {
 		assert.doesNotMatch(harness?.text() ?? "", /Nothing else is booked/);
 	});
 
+	it("doesn't take the event it just added for a clash", async () => {
+		const answering = server(() => "Accepted");
+		let accepted = false;
+		let showAnswer = () => {};
+		await mount(async (call) => {
+			if (call.path.endsWith("/accept")) accepted = true;
+			if (accepted && call.path.endsWith("/calendar-free-busy"))
+				return {
+					items: [
+						{ start: "2026-09-01T08:00:00Z", end: "2026-09-01T09:00:00Z" },
+					],
+				};
+			if (
+				accepted &&
+				call.path.endsWith("/messages/msg-1/calendar-suggestions")
+			)
+				await new Promise<void>((resolve) => {
+					showAnswer = resolve;
+				});
+			return answering(call);
+		});
+		press("Add to calendar");
+		await harness?.waitFor(
+			() => http?.to("/calendar-free-busy").length === 2,
+			"the busy time to be read again",
+		);
+		await harness?.wait(50);
+		assert.doesNotMatch(harness?.text() ?? "", /This clashes with/);
+		showAnswer();
+		await harness?.waitFor(
+			() => harness?.text().includes("On your calendar") === true,
+			"the card to read back the accepted state",
+		);
+	});
+
+	it("doesn't call the time free once a clash was accepted", async () => {
+		const answering = server(() => "Accepted");
+		await mount((call) =>
+			call.path.endsWith("/calendar-free-busy")
+				? {
+						items: [
+							{ start: "2026-09-01T08:30:00Z", end: "2026-09-01T10:00:00Z" },
+						],
+					}
+				: answering(call),
+		);
+		await harness?.waitFor(
+			() => harness?.text().includes("This clashes with") === true,
+			"the clash to show",
+		);
+		press("Add to calendar");
+		await harness?.waitFor(
+			() => harness?.text().includes("On your calendar") === true,
+			"the card to read back the accepted state",
+		);
+		assert.doesNotMatch(harness?.text() ?? "", /Nothing else is booked/);
+	});
+
 	it("declines through the API", async () => {
 		await mount(server(() => "Declined"));
 		press("Decline");
