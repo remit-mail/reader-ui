@@ -335,11 +335,11 @@ export function DeleteFolderDialog({
 						labels={{ filterPlaceholder: "Move emails to…" }}
 					/>
 				</div>
+				<NoticePlace />
 				{/* Tapping a folder both picks it and opens it, so the move and the
 				delete wait for this confirmation — otherwise the first tap on the way
 				to a nested destination would empty the folder and remove it, with no
 				undo. */}
-				<NoticePlace />
 				{destination && (
 					<footer className="shrink-0 px-6 py-4">
 						<Button

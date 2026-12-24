@@ -563,6 +563,7 @@ export {
 	type ServerSecurity,
 	securityToApi,
 } from "./lib/server-security.js";
+export { keyboardHeight } from "./lib/use-keyboard-lift.js";
 export { useListCursor } from "./lib/use-list-cursor.js";
 export { useMatchMedia } from "./lib/use-match-media.js";
 export {

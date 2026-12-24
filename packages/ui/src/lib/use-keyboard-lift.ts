@@ -3,6 +3,13 @@ import { useCallback } from "react";
 /** Less than this is a browser's own bar that slid away, not a keyboard. */
 const KEYBOARD_MIN_HEIGHT = 150;
 
+/** How much of the page the phone's keyboard covers, or 0 while it is closed. */
+export const keyboardHeight = ({ height, scale }: VisualViewport): number => {
+	// Pinching to zoom makes the viewport smaller too.
+	const covered = window.innerHeight - height * scale;
+	return covered > KEYBOARD_MIN_HEIGHT ? covered : 0;
+};
+
 /** What scrolls the field that has the keyboard. */
 const scrollerOf = (field: Element): HTMLElement | undefined => {
 	for (let box = field.parentElement; box; box = box.parentElement)
@@ -40,13 +47,10 @@ export const useKeyboardLift = () =>
 		const own = Number.parseFloat(getComputedStyle(element).paddingBottom);
 		let scroller: HTMLElement | undefined;
 		const lift = () => {
-			const { height, scale, offsetTop } = viewport;
-			// Pinching to zoom makes the viewport smaller too.
-			const keyboard = window.innerHeight - height * scale;
+			const { height, offsetTop } = viewport;
 			const hidden =
 				element.getBoundingClientRect().bottom - (offsetTop + height);
-			const covered =
-				keyboard < KEYBOARD_MIN_HEIGHT ? 0 : Math.min(hidden, keyboard);
+			const covered = Math.min(hidden, keyboardHeight(viewport));
 			element.style.paddingBottom = covered > 0 ? `${own + covered}px` : "";
 			return covered > 0;
 		};
