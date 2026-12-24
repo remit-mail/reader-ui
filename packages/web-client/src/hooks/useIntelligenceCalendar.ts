@@ -320,6 +320,7 @@ export function useIntelligenceCalendar(
 						})
 				: undefined,
 		onOfferOtherTimes: () => update({ offering: true }),
+		onCheckCalendarsAgain: freeBusy.refetch,
 		onToggleSlot: (slot) =>
 			update({
 				picked: working.picked.includes(slot.startTime)

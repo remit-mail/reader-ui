@@ -464,19 +464,24 @@ export function AccountCredentialsList({
 export function StepCredentialsOverview({
 	flow,
 	accounts,
+	readFailure,
 	busyAccountId,
 	error,
 	onOpen,
 	onNext,
 }: {
-	accounts: ImportedAccount[];
+	/** Nothing until they are read. */
+	accounts: ImportedAccount[] | undefined;
+	/** Why they could not be read. */
+	readFailure?: { error: unknown; onRetry: () => void };
 	busyAccountId?: string;
 	error?: string;
 	onOpen?: (account: ImportedAccount) => void;
 } & StepNav) {
-	const outstanding = accounts.filter(
+	const outstanding = accounts?.filter(
 		(account) => account.state !== "entered",
 	).length;
+	const connected = outstanding === 0;
 	return (
 		<FlowStep
 			flow={flow}
@@ -485,30 +490,39 @@ export function StepCredentialsOverview({
 			actions={
 				<>
 					<Button onClick={onNext}>
-						{outstanding > 0 ? "Finish later" : "All accounts connected"}
+						{connected ? "All accounts connected" : "Finish later"}
 					</Button>
 					<span className="text-xs text-faint">
-						{outstanding > 0
-							? "Settings › Accounts keeps asking until every account is signed in."
-							: "Every account can sync."}
+						{connected
+							? "Every account can sync."
+							: "Settings › Accounts keeps asking until every account is signed in."}
 					</span>
 				</>
 			}
 		>
 			<div className="space-y-4">
 				{error && <FailureAlert title={error} />}
-				{outstanding > 0 && (
+				{accounts && !connected && (
 					<SeverityAlert
 						severity="warning"
 						title={`${outstanding} of ${accounts.length} accounts cannot sync yet.`}
 						error="Settings asks for them until you sign in. No new mail arrives for them in the meantime."
 					/>
 				)}
-				<AccountCredentialsList
-					accounts={accounts}
-					busyAccountId={busyAccountId}
-					onOpen={onOpen}
-				/>
+				{accounts ? (
+					<AccountCredentialsList
+						accounts={accounts}
+						busyAccountId={busyAccountId}
+						onOpen={onOpen}
+					/>
+				) : readFailure ? (
+					<FailureAlert title="Couldn't load accounts" {...readFailure} />
+				) : (
+					<div className="flex items-center gap-2 py-4 text-dense text-muted-foreground">
+						<LoaderCircle className="size-4 animate-spin text-primary" />
+						Loading the accounts…
+					</div>
+				)}
 			</div>
 		</FlowStep>
 	);

@@ -1,6 +1,7 @@
 import type {
 	RemitImapAccountResponse,
 	RemitImapAddressResponse,
+	RemitImapBodyPartResponse,
 	RemitImapCalendarEventInstance,
 	RemitImapCalendarEventResponse,
 	RemitImapCalendarResponse,
@@ -44,6 +45,8 @@ export interface MailWorld {
 	addresses: RemitImapAddressResponse[];
 	systemUpdate: RemitImapSystemUpdateResponse;
 	bodies: Record<string, string>;
+	/** The files and pictures that a mail has beside its text. */
+	files: Record<string, RemitImapBodyPartResponse[]>;
 	calendars: RemitImapCalendarResponse[];
 	calendarEvents: RemitImapCalendarEventInstance[];
 	calendarResources: RemitImapCalendarEventResponse[];
@@ -530,6 +533,7 @@ export const mailWorld = (overrides: Partial<MailWorld> = {}): MailWorld => ({
 		run: null,
 	},
 	bodies: {},
+	files: {},
 	calendars: [],
 	calendarEvents: [],
 	calendarResources: [],
