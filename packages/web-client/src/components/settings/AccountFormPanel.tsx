@@ -14,6 +14,7 @@ import {
 	cn,
 	FailureAlert,
 	Field,
+	FieldContent,
 	FieldDescription,
 	FieldError,
 	FieldGroup,
@@ -30,7 +31,6 @@ import {
 import { Check, LoaderCircle, X } from "@remit/ui/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { type DefaultValues, useForm } from "react-hook-form";
 import { z } from "zod";
 import { useComposeLanguages } from "../../hooks/useComposeLanguages";
@@ -51,6 +51,7 @@ import {
 	deriveUseDifferentSmtpCreds,
 	isPasswordRequiredRefusal,
 	passwordToAskFor,
+	whyItFailed,
 } from "./account-form-helpers.js";
 
 const securityOf = (tls?: boolean, startTls?: boolean): ServerSecurity => {
@@ -153,6 +154,10 @@ export const AccountFormPanel = ({
 		defaultValues: account ? formValuesOf(account) : NEW_ACCOUNT,
 	});
 	const passwordField = form.register("password");
+	const useDifferentSmtpCreds = form.watch("useDifferentSmtpCreds");
+	const dropsSmtpLogin =
+		form.formState.defaultValues?.useDifferentSmtpCreds &&
+		!useDifferentSmtpCreds;
 
 	const testMutation = useMutation({
 		...accountOperationsTestConnectionMutation(),
@@ -173,13 +178,18 @@ export const AccountFormPanel = ({
 
 	const updateMutation = useMutation({
 		...accountDetailOperationsUpdateAccountMutation(),
+		// Offline it fails at once. Waiting would save it later, also after Cancel.
+		networkMode: "always",
 		onSuccess: (_saved, { path: { accountId }, body }) => {
 			if (waitsForPassword && body.password)
 				triggerSync.mutate({ path: { accountId } });
+			onClose();
+		},
+		// After a lost answer too: the save may have arrived.
+		onSettled: () => {
 			queryClient.invalidateQueries({
 				queryKey: configOperationsGetConfigQueryKey(),
 			});
-			onClose();
 		},
 	});
 
@@ -253,6 +263,7 @@ export const AccountFormPanel = ({
 					path: { accountId: account.accountId },
 					body: {
 						...credentials,
+						...(dropsSmtpLogin && { smtpUsername: "" }),
 						...servers,
 						// Only for somebody who came here to send mail. Another SMTP server
 						// turns it on by itself.
@@ -270,12 +281,8 @@ export const AccountFormPanel = ({
 						const field = passwordToAskFor(
 							servers,
 							values.password,
-							values.useDifferentSmtpCreds ||
-								deriveUseDifferentSmtpCreds(account),
+							!!values.useDifferentSmtpCreds,
 						);
-						// Its field is only there, to take the focus, while the box is ticked.
-						if (field === "smtpPassword")
-							flushSync(() => form.setValue("useDifferentSmtpCreds", true));
 						form.setError(
 							field,
 							{ message: formatErrorMessage(error) },
@@ -511,7 +518,7 @@ export const AccountFormPanel = ({
 									? "This page can't tell if the account was saved."
 									: "Nothing was saved."
 							}
-							error={saveError}
+							error={whyItFailed(saveError)}
 						/>
 					)}
 					<Button type="button" variant="secondary" onClick={onClose}>
@@ -759,16 +766,31 @@ export const AccountFormPanel = ({
 						<Field orientation="horizontal">
 							<Checkbox
 								id="smtp-different-credentials"
-								checked={form.watch("useDifferentSmtpCreds")}
+								aria-describedby="smtp-different-credentials-hint"
+								checked={useDifferentSmtpCreds}
 								onCheckedChange={(checked) =>
 									form.setValue("useDifferentSmtpCreds", checked)
 								}
 							/>
-							<FieldLabel htmlFor="smtp-different-credentials">
-								Use different credentials for SMTP
-							</FieldLabel>
+							<FieldContent>
+								<FieldLabel
+									htmlFor="smtp-different-credentials"
+									className="w-full"
+								>
+									Use different credentials for SMTP
+								</FieldLabel>
+								{dropsSmtpLogin && (
+									<FieldDescription
+										id="smtp-different-credentials-hint"
+										role="status"
+									>
+										Saving removes the SMTP username and password. Sending then
+										uses the username and password of this account.
+									</FieldDescription>
+								)}
+							</FieldContent>
 						</Field>
-						{form.watch("useDifferentSmtpCreds") && (
+						{useDifferentSmtpCreds && (
 							<>
 								<Field>
 									<FieldLabel htmlFor="smtp-username">SMTP Username</FieldLabel>

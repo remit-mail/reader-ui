@@ -32,7 +32,7 @@
 	},
 	"peerDependencies": {
 		"@remit/api-http-client": ">=0.0.150",
-		"@remit/data-ports": ">=5.0.0",
+		"@remit/data-ports": ">=8.5.0",
 		"@remit/domain-enums": "*",
 		"@tailwindcss/vite": "^4",
 		"@types/react-dom": "^19",

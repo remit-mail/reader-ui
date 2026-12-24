@@ -298,13 +298,13 @@ export const AccountEditPhone: Story = {
 	},
 };
 
-const refusedWith = (code: string, message: string) => ({
+const refusedWith = (code: string, message: string, from = world) => ({
 	msw: {
 		handlers: [
 			http.patch("/api/accounts/:accountId", () =>
 				HttpResponse.json({ code, message }, { status: 400 }),
 			),
-			...mailHandlers(world),
+			...mailHandlers(from),
 		],
 	},
 });
@@ -340,6 +340,75 @@ export const AccountEditAsksForPassword: Story = {
 export const AccountEditAsksForPasswordPhone: Story = {
 	...AccountEditAsksForPassword,
 	name: "Accounts — edit, the password is needed, phone",
+	globals: phone,
+};
+
+export const AccountEditSmtpLoginOff: Story = {
+	name: "Accounts — edit, sending without its own login",
+	globals: desktop,
+	parameters: refusedWith(
+		"account_password_required",
+		"Enter the password of alice@northwind.example for smtp.northwind.example. Nothing was saved.",
+		mailWorld({
+			accounts: [
+				makeAccount({
+					accountId: "acc-work",
+					email: "alice@northwind.example",
+					username: "alice@northwind.example",
+					displayName: "Work",
+					smtpHost: "smtp.northwind.example",
+					smtpUsername: "sender@northwind.example",
+					lastSyncAt: NOW,
+				}),
+			],
+		}),
+	),
+	play: async ({ canvasElement }) => {
+		const panel = within(await openEditPanel(canvasElement, 0));
+		await expect(panel.getByLabelText("SMTP Password")).toBeInTheDocument();
+		await userEvent.click(
+			panel.getByText("Use different credentials for SMTP"),
+		);
+		await expect(
+			panel.getByText(/Saving removes the SMTP username and password/),
+		).toBeVisible();
+		await userEvent.click(panel.getByRole("button", { name: "Save Account" }));
+		await expect(
+			await panel.findByText(/Enter the password of alice@northwind.example/),
+		).toBeVisible();
+		await expect(panel.getByLabelText("Password")).toHaveFocus();
+		await expect(panel.queryByLabelText("SMTP Password")).toBeNull();
+	},
+};
+
+export const AccountEditSmtpLoginOffPhone: Story = {
+	...AccountEditSmtpLoginOff,
+	name: "Accounts — edit, sending without its own login, phone",
+	globals: phone,
+};
+
+export const AccountEditConnectionLost: Story = {
+	name: "Accounts — edit, connection lost",
+	globals: desktop,
+	parameters: {
+		msw: {
+			handlers: [
+				http.patch("/api/accounts/:accountId", () => HttpResponse.error()),
+				...mailHandlers(world),
+			],
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const panel = await changeServerAndSave(canvasElement);
+		await expect(
+			await panel.findByText(/Check your internet connection and try again/),
+		).toBeVisible();
+	},
+};
+
+export const AccountEditConnectionLostPhone: Story = {
+	...AccountEditConnectionLost,
+	name: "Accounts — edit, connection lost, phone",
 	globals: phone,
 };
 
