@@ -152,7 +152,7 @@ export function OpenEmailBar({
 				starred: about.hasStars,
 				onToggleStar: closeAnd(() => onToggleStar(about)),
 				read: about.isRead,
-				// Unread mail that stays open is marked read again.
+				// Marked unread is for later, so the list comes back.
 				onToggleRead: closeAnd(() => {
 					own.toggleRead();
 					if (about.isRead) onBack();
