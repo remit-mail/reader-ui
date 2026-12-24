@@ -6,7 +6,8 @@
  *
  *   1. "Not yet sent (Remit)" — outbox rows with status === "draft" belonging
  *      to the account that owns the open \Drafts mailbox. Clicking a row names
- *      the draft and navigates to the folder's compose route.
+ *      the draft and navigates to the folder's compose route. Texts that only
+ *      this tab has come first, until they are saved.
  *
  *   2. "On the server" — IMAP \Drafts thread rows already loaded for the
  *      mailbox. Clicking a row opens the normal reading pane (read-only;
@@ -19,11 +20,7 @@
  * client-side dedup; if appending Remit drafts into IMAP \Drafts ships in the
  * future the dedup key would be the RFC822 Message-ID header (issue #505).
  */
-import {
-	outboxDetailOperationsDeleteOutboxMessageMutation,
-	outboxOperationsListOutboxMessagesOptions,
-	outboxOperationsListOutboxMessagesQueryKey,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { outboxOperationsListOutboxMessagesOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	Button,
@@ -44,14 +41,29 @@ import {
 	useLongPress,
 } from "@remit/ui";
 import { FileText, Inbox, Trash } from "@remit/ui/icons";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo, useSyncExternalStore } from "react";
 
+import { useDeleteDraft } from "../../hooks/useDeleteDraft";
+import { useDropNotices } from "../../hooks/useDropNotices";
 import { useLayoutTier } from "../../hooks/useLayoutTier";
+import {
+	dropWaitingText,
+	openWaitingTextNext,
+	type WaitingText,
+	waitingTexts,
+} from "../../hooks/useSaveDraft";
 import { groupDraftSections } from "../../lib/drafts";
 import { useMailContext } from "../../lib/mail-context";
-import { dropTakenOut } from "../../lib/taken-out";
-import { useComposeDraftId, useEditDraft, useOpenThread } from "../../routing";
+import { watchOpenDrafts } from "../../lib/open-draft";
+import {
+	useCloseCompose,
+	useComposeDraftId,
+	useEditDraft,
+	useIsComposing,
+	useOpenCompose,
+	useOpenThread,
+} from "../../routing";
 import { ListHeader } from "./ListHeader";
 
 // ---------------------------------------------------------------------------
@@ -200,8 +212,10 @@ export function DraftsView({
 }: DraftsViewProps) {
 	const openDraftId = useComposeDraftId();
 	const editDraft = useEditDraft();
+	const isComposing = useIsComposing();
+	const openCompose = useOpenCompose();
+	const closeCompose = useCloseCompose();
 	const openThread = useOpenThread();
-	const queryClient = useQueryClient();
 	const tier = useLayoutTier();
 	const isPhone = tier === "phone";
 	const isDesktop = tier === "desktop";
@@ -212,26 +226,43 @@ export function DraftsView({
 		outboxOperationsListOutboxMessagesOptions(),
 	);
 
+	const waitingHere = useSyncExternalStore(watchOpenDrafts, waitingTexts);
+	const waiting = useMemo<WaitingText[]>(
+		() => JSON.parse(waitingHere),
+		[waitingHere],
+	);
+
 	const sections = useMemo<ThreadSection[]>(() => {
 		return groupDraftSections({
 			outboxMessages: outboxResponse?.items ?? [],
+			waitingTexts: waiting,
 			accountId,
 			imapThreads,
 		});
-	}, [outboxResponse?.items, accountId, imapThreads]);
+	}, [outboxResponse?.items, waiting, accountId, imapThreads]);
 
-	const deleteMutation = useMutation({
-		...outboxDetailOperationsDeleteOutboxMessageMutation(),
-		onSuccess: (_answer, { path }) => {
-			dropTakenOut(path.outboxMessageId);
-			queryClient.invalidateQueries({
-				queryKey: outboxOperationsListOutboxMessagesQueryKey(),
-			});
-		},
-	});
+	const deleteDraft = useDeleteDraft();
+	const dropNotices = useDropNotices();
 
-	const handleRemitDraftDelete = (outboxMessageId: string) => {
-		deleteMutation.mutate({ path: { outboxMessageId } });
+	const handleRemitDraftOpen = async (id: string) => {
+		const text = waiting.find(({ key }) => key === id);
+		if (!text) editDraft(id);
+		if (!text || text.isOpen) return;
+		// A new message that is open has the same address, so it goes first.
+		if (isComposing) await closeCompose();
+		openWaitingTextNext(id);
+		openCompose();
+	};
+
+	const handleRemitDraftDelete = async (id: string) => {
+		const text = waiting.find(({ key }) => key === id);
+		if (text ? text.isOpen : id === openDraftId) await closeCompose();
+		if (!text) {
+			deleteDraft.mutate({ path: { outboxMessageId: id } });
+			return;
+		}
+		dropNotices({ id: undefined, keptUnder: id }, "save", "send");
+		dropWaitingText(id);
 	};
 
 	const handleImapDraftOpen = (messageId: string) => {
@@ -303,10 +334,15 @@ export function DraftsView({
 										<RemitDraftRow
 											key={thread.id}
 											row={thread}
-											isSelected={thread.id === openDraftId}
-											onOpen={editDraft}
-											onDelete={handleRemitDraftDelete}
-											isDeleting={deleteMutation.isPending}
+											isSelected={
+												thread.id === openDraftId ||
+												waiting.some(
+													({ key, isOpen }) => isOpen && key === thread.id,
+												)
+											}
+											onOpen={(id) => void handleRemitDraftOpen(id)}
+											onDelete={(id) => void handleRemitDraftDelete(id)}
+											isDeleting={deleteDraft.isPending}
 											isPhone={isPhone}
 										/>
 									);

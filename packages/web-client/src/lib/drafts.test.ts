@@ -49,6 +49,7 @@ function threadMessage(
 describe("groupDraftSections", () => {
 	test("returns empty array when both sources are empty", () => {
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [],
 			accountId: "acc-1",
 			imapThreads: [],
@@ -63,6 +64,7 @@ describe("groupDraftSections", () => {
 			status: "draft",
 		});
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [draft],
 			accountId: "acc-1",
 			imapThreads: [],
@@ -81,6 +83,7 @@ describe("groupDraftSections", () => {
 			accountConfigId: "acc-1",
 		});
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [],
 			accountId: "acc-1",
 			imapThreads: [thread],
@@ -104,6 +107,7 @@ describe("groupDraftSections", () => {
 			accountConfigId: "acc-1",
 		});
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [draft],
 			accountId: "acc-1",
 			imapThreads: [thread],
@@ -127,6 +131,7 @@ describe("groupDraftSections", () => {
 			status: "draft",
 		});
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [draftOwner, draftOther],
 			accountId: "acc-1",
 			imapThreads: [],
@@ -163,6 +168,7 @@ describe("groupDraftSections", () => {
 			status: "sending",
 		});
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [draft, queued, failed, blocked, sending],
 			accountId: "acc-1",
 			imapThreads: [],
@@ -180,6 +186,7 @@ describe("groupDraftSections", () => {
 			status: "queued",
 		});
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [queued],
 			accountId: "acc-1",
 			imapThreads: [],
@@ -194,6 +201,7 @@ describe("groupDraftSections", () => {
 			status: "draft",
 		});
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [draft],
 			accountId: "acc-1",
 			imapThreads: [],
@@ -209,6 +217,7 @@ describe("groupDraftSections", () => {
 			accountConfigId: "acc-1",
 		});
 		const sections = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [],
 			accountId: "acc-1",
 			imapThreads: [thread],
@@ -218,6 +227,7 @@ describe("groupDraftSections", () => {
 
 	test("a draft without a subject says so", () => {
 		const [section] = groupDraftSections({
+			waitingTexts: [],
 			outboxMessages: [
 				outboxMessage({
 					outboxMessageId: "ob1",

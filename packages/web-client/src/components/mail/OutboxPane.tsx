@@ -13,7 +13,6 @@
  * On phone/tablet, use `<OutboxPane.Phone />` instead of the slot sub-views.
  */
 import {
-	outboxDetailOperationsDeleteOutboxMessageMutation,
 	outboxDetailOperationsSendOutboxMessageMutation,
 	outboxOperationsListOutboxMessagesOptions,
 	outboxOperationsListOutboxMessagesQueryKey,
@@ -51,6 +50,7 @@ import {
 	useMemo,
 	useRef,
 } from "react";
+import { useDeleteDraft } from "../../hooks/useDeleteDraft";
 import { useSearchTokenContext } from "../../hooks/useSearchTokenContext";
 import { formatDate as formatLocaleDate, toDate } from "../../lib/format";
 import { useMailContext } from "../../lib/mail-context";
@@ -291,19 +291,15 @@ function OutboxMessageRow({
 		},
 	});
 
-	const deleteMutation = useMutation({
-		...outboxDetailOperationsDeleteOutboxMessageMutation(),
-		onSuccess: invalidateOutbox,
-		onError: (error) => {
-			pushError(
-				buildMutationErrorBanner(
-					"Couldn't delete message",
-					"The message wasn't deleted.",
-					error,
-				),
-			);
-		},
-	});
+	const deleteMutation = useDeleteDraft((error) =>
+		pushError(
+			buildMutationErrorBanner(
+				"Couldn't delete message",
+				"The message wasn't deleted.",
+				error,
+			),
+		),
+	);
 
 	const status = outboxDisplayStatus(message);
 	if (!status || !STATUS_CONFIG[status]) return null;

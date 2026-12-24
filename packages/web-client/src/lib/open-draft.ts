@@ -114,6 +114,10 @@ export const watchOpenDrafts = (onChange: () => void): (() => void) => {
 	};
 };
 
+export const tellWatchers = (): void => {
+	for (const onChange of watchers) onChange();
+};
+
 export const updateOpenDraft = (
 	draft: OpenDraft,
 	change: Partial<
@@ -121,11 +125,15 @@ export const updateOpenDraft = (
 	>,
 ): void => {
 	Object.assign(draft, change);
-	for (const onChange of watchers) onChange();
+	tellWatchers();
 };
 
 export const isBeingSaved = (draft: OpenDraft): boolean =>
 	draft.unanswered > 0 || draft.cancelScheduled !== undefined;
+
+export const openedDrafts = (
+	isWanted: (draft: OpenDraft) => boolean,
+): OpenDraft[] => [...opened].filter(isWanted);
 
 /**
  * The draft that another composer in this page still has something under way for.

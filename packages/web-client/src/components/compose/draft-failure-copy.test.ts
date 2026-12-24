@@ -13,12 +13,7 @@ import {
 const lost = new NetworkError(new TypeError("Failed to fetch"));
 const broken = wrapHttpFailure(undefined, 503);
 const refused = wrapHttpFailure({ message: "Choose another account." }, 409);
-const left = {
-	subject: "Lunch",
-	hasId: true,
-	mode: "new",
-	newIsOpen: false,
-} as const;
+const left = { subject: "Lunch", hasId: true };
 
 describe("what the composer says about a failure", () => {
 	it("gives the next step instead of a status", () => {
@@ -46,14 +41,15 @@ describe("what the composer says about a failure", () => {
 		assert.equal(sendFailedDetail(changed), "It was changed somewhere else.");
 	});
 
-	it("points at Drafts before a first save is done again", () => {
+	it("points at Drafts for a text that isn't saved", () => {
+		const unsaved = { ...left, hasId: false };
 		assert.equal(
-			leftSendFailedDetail(lost, { ...left, hasId: false }, false),
-			`"Lunch" wasn't sent. Remit didn't answer. Look in Drafts first. If it isn't there, start a new message: your text is still there.`,
+			leftSendFailedDetail(lost, unsaved, false),
+			`"Lunch" wasn't sent. Remit didn't answer. Open it from Drafts in this tab.`,
 		);
 		assert.match(
-			leftSaveFailedDetail(lost, { ...left, hasId: false, newIsOpen: true }),
-			/close this message and start a new one: your text is still there\.$/,
+			leftSaveFailedDetail(lost, unsaved),
+			/^"Lunch" may not have been saved\..* Open it from Drafts in this tab\.$/,
 		);
 	});
 });
