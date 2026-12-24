@@ -20,7 +20,6 @@ import {
 	useState,
 	useSyncExternalStore,
 } from "react";
-import { ApiError } from "../lib/api";
 import { type OtherText, textIdOf } from "../lib/draft-text";
 import { getErrorStatus, isNotFound } from "../lib/error-classifier";
 import {
@@ -303,6 +302,18 @@ const keepOtherTexts = (
 	updateOpenDraft(draft, { others });
 };
 
+/** What remit has takes the place of the text here, which is kept apart by then. */
+export const takeRemitText = (
+	draft: OpenDraft,
+	mail: RemitImapOutboxMessageResponse,
+): void => {
+	draft.known = [textIdOf(mail)];
+	draft.turn += 1;
+	draft.typedSince = undefined;
+	draft.typedWhole = undefined;
+	updateOpenDraft(draft, { newer: undefined });
+};
+
 /** From the moment a Send goes out, until remit says that it didn't send the mail. */
 export const markMayBeSent = (draft: OpenDraft, mayBeSent: boolean): void => {
 	draft.mayBeSent = mayBeSent;
@@ -326,12 +337,7 @@ export const dropUnsavedEdits = (draft: OpenDraft): void => {
 class AlreadySentError extends Error {}
 
 /** Remit has a text that was typed somewhere else, and nothing was saved over it. */
-class ChangedElsewhereError extends ApiError {
-	constructor() {
-		const message = "It was changed somewhere else.";
-		super(message, 412, { message });
-	}
-}
+export class ChangedElsewhereError extends Error {}
 
 export const isChangedElsewhere = (error: unknown): boolean =>
 	error instanceof ChangedElsewhereError;
@@ -666,8 +672,13 @@ export const useSaveDraft = ({
 	 * somewhere else would be gone.
 	 */
 	const readBeforeWrite = useCallback(
-		async (draft: OpenDraft, outboxMessageId: string): Promise<void> => {
+		async (
+			draft: OpenDraft,
+			outboxMessageId: string,
+			turn: number,
+		): Promise<void> => {
 			const mail = await readMail(outboxMessageId);
+			if (draft.turn !== turn) throw new ChangedElsewhereError();
 			if (draft.mayBeSent && remitHasMail(mail.status))
 				throw new AlreadySentError(mail.status);
 			const isOurs = draft.known.includes(textIdOf(mail));
@@ -692,6 +703,7 @@ export const useSaveDraft = ({
 		async (
 			target: OpenDraft,
 			data: DraftData,
+			turn: number,
 			acknowledge: (mail: RemitImapOutboxMessageResponse) => void,
 		): Promise<SavedDraft> => {
 			showSaveState(target, SAVING);
@@ -717,17 +729,18 @@ export const useSaveDraft = ({
 				// keeping under the account the draft has.
 				let refusal: unknown;
 				const changesFrom = data.accountId !== target.accountId;
-				const draft = await readBeforeWrite(target, targetId)
+				const draft = await readBeforeWrite(target, targetId, turn)
 					.then(() => update(changesFrom ? data.accountId : undefined))
 					.catch(async (error: unknown) => {
 						// That Send can arrive between the read and the write.
 						if (getErrorStatus(error) === 409)
-							await readBeforeWrite(target, targetId);
+							await readBeforeWrite(target, targetId, turn);
 						throw error;
 					})
-					.catch((error: unknown) => {
+					.catch(async (error: unknown) => {
 						if (!changesFrom || !mayRefuseAccount(error)) throw error;
 						refusal = error;
+						await readBeforeWrite(target, targetId, turn);
 						return update();
 					})
 					.catch((error: unknown) => {
@@ -779,18 +792,29 @@ export const useSaveDraft = ({
 	const enqueueSave = useCallback(
 		(draft: OpenDraft, data: DraftData, acknowledge: () => void) => {
 			const release = registerUpdateBlocker(() => true);
-			const { written } = draft;
+			const { written, turn } = draft;
 			const text = textIdOf(data);
 			draft.known.push(text);
 			const answered = (mail: RemitImapOutboxMessageResponse) => {
+				acknowledge();
+				if (draft.turn !== turn) return;
 				draft.known = draft.known.slice(draft.known.lastIndexOf(text));
 				// A field that was left out keeps what remit had.
 				draft.known.push(textIdOf(mail));
-				acknowledge();
 			};
 			draft.unanswered += 1;
 			const write = draft.writes
-				.then(() => executeSave(draft, data, answered))
+				.then(() => executeSave(draft, data, turn, answered))
+				.then(async (saved) => {
+					// It was on its way already, so it can have landed on the newer text.
+					if (draft.turn !== turn)
+						await readBeforeWrite(
+							draft,
+							saved.draft.outboxMessageId,
+							draft.turn,
+						);
+					return saved;
+				})
 				.catch((error: unknown) => {
 					if (draft.written === written) draft.written = undefined;
 					throw error;
@@ -802,7 +826,7 @@ export const useSaveDraft = ({
 			draft.writes = settled(write);
 			return write;
 		},
-		[executeSave],
+		[executeSave, readBeforeWrite],
 	);
 
 	const saveDraft = useCallback(
@@ -852,7 +876,13 @@ export const useSaveDraft = ({
 	// `onSaveFailed` — the caller's own message is the accurate one, and a second
 	// "Couldn't save draft" banner would stand beside it.
 	const saveImmediately = useCallback(
-		(draft: OpenDraft, data: DraftData): Promise<ImmediateSave> => {
+		async (
+			draft: OpenDraft,
+			data: DraftData,
+			turn = draft.turn,
+		): Promise<ImmediateSave> => {
+			if (draft.turn !== turn)
+				return { outcome: "failed", error: new ChangedElsewhereError() };
 			cancelScheduledSave(draft);
 			draft.written = contentOf(draft, data);
 			return enqueueSave(draft, data, stash(draft, data))

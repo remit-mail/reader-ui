@@ -79,13 +79,14 @@ import {
 	noticesAbout,
 	type SavedDraft,
 	takeOtherTexts,
+	takeRemitText,
 	takeUnsavedEdits,
 	type UnsavedEdits,
 	useSaveDraft,
 	waitsForSession,
 } from "../../hooks/useSaveDraft";
 import { useSignature } from "../../hooks/useSignature.js";
-import { editsIn, textIdOf } from "../../lib/draft-text";
+import { editsIn, type OtherText, textIdOf } from "../../lib/draft-text";
 import {
 	getErrorStatus,
 	isNotFound,
@@ -113,6 +114,7 @@ import { AddressField } from "./AddressField";
 import { composeSpellcheck } from "./compose-spellcheck.js";
 import {
 	closeUnsavedDetail,
+	goneWithoutOtherDetail,
 	type LeftMessage,
 	leftSaveFailedDetail,
 	leftSendFailedDetail,
@@ -916,8 +918,8 @@ export const ComposeForm = ({
 			]);
 			dropUnsavedEdits(openDraft);
 		}
-		if (draftData && (!keptEdits || isNewer))
-			openDraft.known = [textIdOf(draftData)];
+		if (isNewer) takeRemitText(openDraft, draftData);
+		else if (draftData && !keptEdits) openDraft.known = [textIdOf(draftData)];
 		const unsaved = isNewer ? undefined : keptEdits;
 		const shown = unsaved ?? (draftData && editsIn(draftData));
 		if (!shown) return;
@@ -1161,6 +1163,41 @@ export const ComposeForm = ({
 		original?.envelope.from[0]?.displayName ??
 		original?.envelope.from[0]?.normalizedEmail;
 
+	const asLeft = useCallback(
+		(draft: OpenDraft, subject: string): LeftMessage => ({
+			subject,
+			hasId: draft.id !== undefined,
+			mode,
+			newIsOpen: location.pathname.endsWith("/compose"),
+		}),
+		[mode],
+	);
+	/** Nothing opens this draft again, so each text becomes a message of its own. */
+	const keepApart = useCallback(
+		(
+			others: readonly OtherText[],
+			title: string,
+			detail: (left: LeftMessage) => string,
+			subject?: string,
+		) => {
+			for (const { edits } of others) {
+				const apart = keepAsNewMessage(edits);
+				notify(apart, "save", {
+					severity: "warning",
+					title,
+					detail: detail(asLeft(apart, subject ?? edits.subject)),
+				});
+			}
+		},
+		[keepAsNewMessage, notify, asLeft],
+	);
+	const moveOthersOut = useCallback(() => {
+		const { others } = openDraft;
+		if (others.length === 0) return;
+		setOtherTexts(openDraft, []);
+		keepApart(others, "Your other text is kept", goneWithoutOtherDetail);
+	}, [openDraft, setOtherTexts, keepApart]);
+
 	// The draft id is a path segment, so Back after a send — or a restored tab —
 	// reopens the composer on a row the send already filed and deleted. There is
 	// no document left to reopen and nothing failed, so the surface closes the way
@@ -1181,16 +1218,21 @@ export const ComposeForm = ({
 			markDraftGone(openDraft);
 			return;
 		}
+		moveOthersOut();
 		onClose();
 	}, [
 		draftError,
 		draftLoaded,
 		draftPartitionKey,
 		markDraftGone,
+		moveOthersOut,
 		onClose,
 		fieldsDraft,
 		openDraft,
 	]);
+	useEffect(() => {
+		if (draftIsGone) moveOthersOut();
+	}, [draftIsGone, moveOthersOut]);
 
 	/**
 	 * With an empty account when none is chosen yet: such a message is only kept.
@@ -1309,15 +1351,6 @@ export const ComposeForm = ({
 		[editableContent],
 	);
 
-	const asLeft = useCallback(
-		(draft: OpenDraft, subject: string): LeftMessage => ({
-			subject,
-			hasId: draft.id !== undefined,
-			mode,
-			newIsOpen: location.pathname.endsWith("/compose"),
-		}),
-		[mode],
-	);
 	const reportLeftSaveFailure = useCallback(
 		(error: unknown, draft: OpenDraft, subject: string) => {
 			// Thrown away on purpose, so there is no text to go back to.
@@ -1416,6 +1449,15 @@ export const ComposeForm = ({
 		filesAreIn || !openDraft.accountId
 			? selectedAccountId
 			: openDraft.accountId;
+	/**
+	 * A file that is on its way goes to the draft by its id, so From changes after
+	 * it. One the server refused is asked again only by Send.
+	 */
+	const keepsAccount =
+		attachmentsAreBusy || selectedAccountId === refusedAccountId;
+	const autosavesUnder = keepsAccount
+		? (openDraft.accountId ?? selectedAccountId)
+		: savesUnder;
 	/**
 	 * Nothing in its text says which files its original had. Text that was kept
 	 * for a new message has no date, and its files are not on it either.
@@ -1637,15 +1679,7 @@ export const ComposeForm = ({
 			const typed = typedContent(undefined, undefined, filesAreIn);
 			if (typed) keepEdits(openDraft, typed);
 		}
-		// A file that is on its way goes to the draft by its id, so From changes
-		// after it. One the server refused is asked again only by Send.
-		const keepsAccount =
-			attachmentsAreBusy || selectedAccountId === refusedAccountId;
-		const payload = draftPayload(
-			keepsAccount ? (openDraft.accountId ?? selectedAccountId) : savesUnder,
-			undefined,
-			filesAreIn,
-		);
+		const payload = draftPayload(autosavesUnder, undefined, filesAreIn);
 		if (!payload) return;
 		const isEditorReport =
 			editorReportRef.current === body &&
@@ -1677,13 +1711,11 @@ export const ComposeForm = ({
 	}, [
 		isSending,
 		filesAreIn,
-		savesUnder,
+		autosavesUnder,
 		openDraft,
 		fieldsDraft,
 		savedDraftIsOpen,
-		attachmentsAreBusy,
 		selectedAccountId,
-		refusedAccountId,
 		draftPayload,
 		typedContent,
 		keepEdits,
@@ -1820,7 +1852,7 @@ export const ComposeForm = ({
 					: undefined;
 
 			const sentText = typedTextRef.current(recipients);
-			const sentBefore = openDraft.sent;
+			const { sent: sentBefore, turn } = openDraft;
 			openDraft.sent = JSON.stringify(payload);
 			openDraft.typedSince = undefined;
 			openDraft.typedWhole = undefined;
@@ -1858,15 +1890,12 @@ export const ComposeForm = ({
 							title: "Your last changes weren't sent",
 							detail: sentWithoutDetail(asLeft(next, payload.subject)),
 						});
-					for (const { edits, isTypedHere } of openDraft.others) {
-						if (!isTypedHere) continue;
-						const apart = keepAsNewMessage(edits);
-						notify(apart, "save", {
-							severity: "warning",
-							title: "Your other text wasn't sent",
-							detail: sentWithoutOtherDetail(asLeft(apart, payload.subject)),
-						});
-					}
+					keepApart(
+						openDraft.others.filter(({ isTypedHere }) => isTypedHere),
+						"Your other text wasn't sent",
+						sentWithoutOtherDetail,
+						payload.subject,
+					);
 					closeDraft(openDraft);
 					startSendPolling(messageId);
 					if (!isOpen(openDraft)) return;
@@ -1901,7 +1930,7 @@ export const ComposeForm = ({
 				const flushed =
 					made?.outcome === "failed"
 						? made
-						: await saveImmediately(openDraft, payload);
+						: await saveImmediately(openDraft, payload, turn);
 				// That save replaced what was typed while the files were added.
 				if (openDraft.typedWhole && made?.outcome !== "failed")
 					keepEdits(openDraft, JSON.parse(openDraft.typedWhole));
@@ -1910,7 +1939,10 @@ export const ComposeForm = ({
 					const { error } = flushed;
 					openDraft.sent = sentBefore;
 					// The composer says it itself, right above Send.
-					if (openDraft.shownIn && isChangedElsewhere(error)) return;
+					const isSaid =
+						openDraft.shownIn > 0 &&
+						(openDraft.newer !== undefined || openDraft.others.length > 0);
+					if (isSaid && isChangedElsewhere(error)) return;
 					if (!openDraft.id || !isDraftGone(error))
 						reportSendFailure(error, openDraft.mayBeSent);
 					else if (!isNotFound(error) && isWhatWasSent(openDraft, payload))
@@ -1982,6 +2014,7 @@ export const ComposeForm = ({
 			draftPayload,
 			keepEdits,
 			keepAsNewMessage,
+			keepApart,
 			filesToBring,
 			addAllFiles,
 			asLeft,
@@ -2136,21 +2169,19 @@ export const ComposeForm = ({
 			...(newer ? others : others.slice(0, -1)),
 			{ edits: shownText, isTypedHere: !other.isTypedHere },
 		]);
-		takeNewer();
+		dismissRefusal();
+		if (newer) takeRemitText(openDraft, newer);
 		fillFields(other.edits, !!newer);
 	};
 	const keepMine = () => {
-		if (!other || !shownText) return;
+		const mine = draftPayload(autosavesUnder, undefined, filesAreIn);
+		if (!newer || !other || !mine) return;
 		setOtherTexts(openDraft, [...others, other]);
-		takeNewer();
-		saveDraft(openDraft, shownText);
-	};
-	/** Somebody chose, so what remit has now may be written over. */
-	const takeNewer = () => {
 		dismissRefusal();
-		if (!newer) return;
+		// Somebody chose, so this may be written over.
 		openDraft.known = [textIdOf(newer)];
 		updateOpenDraft(openDraft, { newer: undefined });
+		saveDraft(openDraft, mine);
 	};
 	const otherFields = other
 		? (

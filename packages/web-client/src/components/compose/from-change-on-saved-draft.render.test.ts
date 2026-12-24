@@ -347,8 +347,7 @@ describe("a saved draft whose From is changed", () => {
 		);
 	});
 
-	it("waits for a file that is still uploading, and a file can go after it", async () => {
-		await open();
+	const holdUpload = () => {
 		let finish = () => {};
 		onUpload = () =>
 			new Promise((resolve) => {
@@ -361,6 +360,44 @@ describe("a saved draft whose From is changed", () => {
 			value: [new File(["1,2"], "late.csv")],
 		});
 		harness.dispatch(input, new window.Event("change", { bubbles: true }));
+		return () => finish();
+	};
+
+	it("isn't saved over newer text when remit refuses the account", async () => {
+		await open();
+		onUpdate = ({ body }) => {
+			if (!body?.accountId) return undefined;
+			stored = { ...stored, subject: "From the phone" };
+			return httpError(409, "Not from this account.");
+		};
+		harness.type(subject(), "From here");
+		chooseFrom(second);
+		await harness.wait(AUTOSAVE_MS);
+
+		assert.equal(stored.subject, "From the phone");
+		assert.equal(subject().value, "From here");
+		assert.match(harness.text(), /so your text here isn't saved/);
+	});
+
+	it("waits for a file that is still uploading when somebody keeps this text", async () => {
+		await open();
+		const finish = holdUpload();
+		chooseFrom(second);
+		stored = { ...stored, subject: "From the phone" };
+		harness.type(subject(), "From here");
+		await harness.wait(AUTOSAVE_MS);
+		harness.click(harness.byText("button", "Keep mine"));
+		await harness.wait(AUTOSAVE_MS);
+		assert.equal(stored.subject, "From here");
+		assert.equal(openId, "draft-1");
+
+		finish();
+		await harness.waitFor(() => openId === "draft-1-moved", "the move", 4000);
+	});
+
+	it("waits for a file that is still uploading, and a file can go after it", async () => {
+		await open();
+		const finish = holdUpload();
 		chooseFrom(second);
 		await harness.wait(AUTOSAVE_MS);
 		assert.equal(openId, "draft-1");

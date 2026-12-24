@@ -743,6 +743,44 @@ describe("a connection that is lost halfway", () => {
 	});
 });
 
+it("isn't sent over newer text that was chosen while its files were added", async () => {
+	await mount(PLAN);
+	let addFile = () => {};
+	const added = new Promise<void>((resolve) => {
+		addFile = resolve;
+	});
+	let read = () => {};
+	const isReadAgain = new Promise<void>((resolve) => {
+		read = resolve;
+	});
+	const isRead = ({ method, path }: HttpCall) =>
+		method === "GET" && /\/outbox\/[^/]+$/.test(path);
+	onCall = (call) => {
+		if (isCopy(call)) return added.then(() => undefined);
+		if (isRead(call)) return isReadAgain.then(() => undefined);
+	};
+	addressed();
+	await until(() => asked().length === 1, "the file");
+	harness.type(subject(), "Typed here");
+	await until(() => http.calls.some(isRead), "the save");
+	const draft = drafts.get("draft-1");
+	assert.ok(draft);
+	draft.subject = "Typed on the phone";
+	press("Send");
+	read();
+	await until(() => /changed somewhere else/.test(harness.text()), "the alert");
+	press("Show other text");
+	press("Use this text");
+	addFile();
+	await harness.wait(AUTOSAVE_MS);
+
+	assert.equal(sent.length, 0);
+	assert.equal(draft.subject, "Typed on the phone");
+	assert.equal(subject().value, "Typed on the phone");
+	press("Show other text");
+	assert.match(harness.text(), /Subject: Typed here/);
+});
+
 describe("another account in From", () => {
 	it("says that the draft is gone when another tab moved it", async () => {
 		await mount(PLAN, FILM);

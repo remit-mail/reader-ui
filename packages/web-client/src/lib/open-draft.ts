@@ -58,6 +58,12 @@ export interface OpenDraft {
 	 * somewhere else.
 	 */
 	known: string[];
+	/**
+	 * Goes up when a text from somewhere else takes the place of the one here. A
+	 * save or a Send from before that has the text that was put aside, so it
+	 * doesn't go on.
+	 */
+	turn: number;
 	/** What remit has when that is such a text, so nothing here is saved over it. */
 	newer: RemitImapOutboxMessageResponse | undefined;
 	/** Texts of this draft that are not in it. The last one is offered first. */
@@ -86,6 +92,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		isClosed: false,
 		isGone: false,
 		known: [],
+		turn: 0,
 		newer: undefined,
 		others: [],
 	};
