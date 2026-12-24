@@ -1,5 +1,6 @@
 import { ButtonLink, FailureAlert } from "@remit/ui";
 import type { ErrorComponentProps } from "@tanstack/react-router";
+import { pageError } from "../../lib/lost-script";
 import { SAFE_ROUTE } from "./FatalErrorOverlay";
 
 /**
@@ -9,7 +10,7 @@ import { SAFE_ROUTE } from "./FatalErrorOverlay";
 export const RootErrorComponent = ({ error }: ErrorComponentProps) => (
 	<FailureAlert
 		title="Couldn't load this page"
-		error={error}
+		error={pageError(error)}
 		onRetry={() => window.location.reload()}
 	>
 		<ButtonLink

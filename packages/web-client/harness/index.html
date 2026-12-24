@@ -42,20 +42,21 @@
       The app's own error page arrives with its scripts. This one is for a script
       that did not arrive, or that stopped before the first draw. Both happen
       before the page has loaded; later the app may leave the root empty itself.
-      The app's first draw replaces this. Looks as FatalErrorScreen does.
+      The app starts without config.js, so that one doesn't count. The app's first
+      draw replaces this. Looks as the app's own FailureAlert does.
     -->
     <script>
       addEventListener(
         "error",
         function (event) {
           var root = document.getElementById("root");
-          var fromScript = event.target === window || event.target.tagName === "SCRIPT";
+          var fromScript = event.target === window || event.target.type === "module";
           if (!fromScript || root.firstChild || document.readyState === "complete") return;
           root.innerHTML =
-            '<div role="alert" class="fixed inset-0 flex flex-col items-start gap-6 overflow-y-auto bg-destructive p-6 text-primary-foreground desktop:p-12">' +
-            '<h1 class="text-2xl font-heading">Something broke</h1>' +
-            '<p class="text-sm">Remit could not start. Check your connection and try again.</p>' +
-            '<a class="flex h-11 min-w-11 items-center underline" href="">Retry</a>' +
+            '<div role="alert" class="grid gap-0.5 rounded-lg border bg-card px-2.5 py-2 text-sm text-destructive">' +
+            '<h1 class="font-medium">Remit could not start</h1>' +
+            "<p>Check your connection and try again.</p>" +
+            '<a class="mt-2 flex min-h-11 items-center justify-self-start rounded-md bg-secondary px-2.5 font-medium text-secondary-foreground desktop:min-h-7" href="">Retry</a>' +
             "</div>";
         },
         true,

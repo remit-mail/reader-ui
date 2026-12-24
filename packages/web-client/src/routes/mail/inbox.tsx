@@ -19,6 +19,7 @@ import { MailShell } from "../../components/layout/MailShell";
 import { CollectionPane } from "../../components/mail/CollectionPane";
 import { collectionThreadsOptions } from "../../hooks/useCollectionThreads";
 import { UNIFIED_INBOX } from "../../lib/collection-criteria";
+import { pageError } from "../../lib/lost-script";
 import { inboxSearchSchema } from "../../lib/mail-search";
 import { useOpenThreadPath, useSearchMirror } from "../../routing";
 
@@ -27,7 +28,7 @@ const InboxError = ({ error }: ErrorComponentProps) => (
 		<FailureAlert
 			className="max-w-3xl"
 			title="Couldn't load your unified inbox"
-			error={error}
+			error={pageError(error)}
 			onRetry={() => window.location.reload()}
 		/>
 	</div>

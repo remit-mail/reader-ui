@@ -17,6 +17,7 @@ import {
 import { MailShell } from "../../components/layout/MailShell";
 import { CollectionPane } from "../../components/mail/CollectionPane";
 import { STARRED } from "../../lib/collection-criteria";
+import { pageError } from "../../lib/lost-script";
 import { flaggedSearchSchema } from "../../lib/mail-search";
 import { useOpenThreadPath, useSearchMirror } from "../../routing";
 
@@ -25,7 +26,7 @@ const FlaggedError = ({ error }: ErrorComponentProps) => (
 		<FailureAlert
 			className="max-w-3xl"
 			title="Couldn't load your starred mail"
-			error={error}
+			error={pageError(error)}
 			onRetry={() => window.location.reload()}
 		/>
 	</div>
