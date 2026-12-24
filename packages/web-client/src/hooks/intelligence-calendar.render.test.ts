@@ -254,6 +254,49 @@ describe("the invitation beside the open message", () => {
 		assert.doesNotMatch(harness?.text() ?? "", /Nothing else is booked/);
 	});
 
+	it("offers no other times until the calendars were checked, and checks again when asked", async () => {
+		const answering = server(() => "Accepted");
+		const reads: ((answer: unknown) => void)[] = [];
+		await mount((call) =>
+			call.path.endsWith("/calendar-free-busy")
+				? new Promise((resolve) => {
+						reads.push(resolve);
+					})
+				: answering(call),
+		);
+		const says = (text: string) =>
+			harness?.waitFor(
+				() => harness?.text().includes(text) === true,
+				`the card to say "${text}"`,
+			);
+		const offersNoTimes = () => {
+			const offer = harness?.byText("button", "Offer other times") as
+				| HTMLButtonElement
+				| undefined;
+			assert.equal(offer?.disabled, true);
+			press("Offer other times");
+			assert.doesNotMatch(harness?.text() ?? "", /Free, half an hour each/);
+		};
+
+		await says("Reading your calendars");
+		offersNoTimes();
+
+		await harness?.waitFor(() => reads.length === 1, "the first check");
+		reads[0](httpError(500));
+		await says("Couldn't check your calendars");
+		offersNoTimes();
+
+		press("Try again");
+		await harness?.waitFor(() => reads.length === 2, "the second check");
+		await says("Reading your calendars");
+		offersNoTimes();
+
+		reads[1]({ items: [] });
+		await says("Nothing else is booked over it");
+		press("Offer other times");
+		await says("Free, half an hour each");
+	});
+
 	it("doesn't take the event it just added for a clash", async () => {
 		const answering = server(() => "Accepted");
 		let accepted = false;

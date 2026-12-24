@@ -1,6 +1,7 @@
 import { Check, Clock, TriangleAlert } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import type { CalendarClashCheck } from "./calendar-types.js";
+import { Button } from "./ui/button.js";
 
 /**
  * What a span would cost, stated before the answer rather than after it. Every
@@ -12,6 +13,8 @@ import type { CalendarClashCheck } from "./calendar-types.js";
 
 export interface CalendarClashStripProps {
 	clashes: CalendarClashCheck;
+	/** Reads the calendars again after a check that failed. */
+	onCheckAgain?: () => void;
 	/**
 	 * Keeps one height whatever there is to say, for a strip with buttons under
 	 * it: a clash that comes in late must not move them away from a finger.
@@ -22,12 +25,13 @@ export interface CalendarClashStripProps {
 
 export function CalendarClashStrip({
 	clashes,
+	onCheckAgain,
 	steady = false,
 	className,
 }: CalendarClashStripProps) {
 	if (typeof clashes === "string" || clashes.length === 0)
 		return (
-			<p
+			<div
 				className={cn(
 					"flex items-center gap-2 rounded-md border border-border bg-muted p-2 text-xs text-muted-foreground",
 					steady && "min-h-18",
@@ -46,7 +50,18 @@ export function CalendarClashStrip({
 							className="size-3.5 shrink-0 text-warning"
 							aria-hidden
 						/>
-						Couldn't check your calendars.
+						<span className="min-w-0 flex-1">
+							Couldn't check your calendars.
+						</span>
+						{onCheckAgain && (
+							<Button
+								variant="outline"
+								onClick={onCheckAgain}
+								className="min-h-11 text-foreground"
+							>
+								Try again
+							</Button>
+						)}
 					</>
 				)}
 				{typeof clashes !== "string" && (
@@ -55,7 +70,7 @@ export function CalendarClashStrip({
 						Nothing else is booked over it.
 					</>
 				)}
-			</p>
+			</div>
 		);
 
 	return (
