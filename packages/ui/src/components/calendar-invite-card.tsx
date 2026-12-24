@@ -345,7 +345,7 @@ export function CalendarInviteCard({
 					</div>
 				))}
 
-			{addBlocked !== undefined && (stale || clashes !== "reading") && (
+			{addBlocked !== undefined && (stale || busy || clashes !== "reading") && (
 				<div className="rounded-md border border-warning/40 tint [--c:var(--fabric-warn)] p-2 text-xs text-foreground">
 					{addBlocked}
 				</div>

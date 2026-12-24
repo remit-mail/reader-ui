@@ -163,6 +163,15 @@ describe("CalendarInviteCard", () => {
 		assert.doesNotMatch(before("Stop offering"), /disabled=""/);
 	});
 
+	it("keeps saying there is no calendar while an answer is on its way", () => {
+		const html = render({
+			addBlocked: "You have no calendar yet.",
+			clashes: "reading",
+			busy: true,
+		});
+		assert.match(html, /You have no calendar yet\./);
+	});
+
 	it("points at no control that is not there for a superseded one", () => {
 		const html = render({
 			invite: { ...kickoffInvite, state: "superseded", sequence: 1 },
