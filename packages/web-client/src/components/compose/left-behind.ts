@@ -21,14 +21,10 @@ export const forwardedFiles = (
 		sizeBytes: part.sizeOctets,
 	}));
 
-/** Before this, an app can have saved a forward without the files of its original. */
-const FILES_COME_ALONG_SINCE = Date.UTC(2027, 0, 15);
-
 /** The line that starts every forward, here and on the server. */
 const FORWARD_LINE = /^-+ Forwarded message -+$/m;
 
-export const mayMissFiles = (createdAt: number, text: string): boolean =>
-	createdAt < FILES_COME_ALONG_SINCE && FORWARD_LINE.test(text);
+export const isForwardText = (text: string): boolean => FORWARD_LINE.test(text);
 
 /** At this size a picture is an icon, a spacer or a tracking pixel. */
 const ICON_PX = 32;

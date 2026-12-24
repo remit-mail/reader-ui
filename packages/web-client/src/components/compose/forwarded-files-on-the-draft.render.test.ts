@@ -761,6 +761,7 @@ describe("a connection that is lost halfway", () => {
 			assertSent("plan.pdf");
 			show({ isOpen: true, mode: "forward", id: undefined });
 			await until(() => subject()?.value === "Plans, corrected", "the text");
+			assert.deepEqual(rows(), [["plan.pdf", "waiting"]]);
 			press("Send");
 			await until(() => sent.length === 2, "the second mail");
 			assert.deepEqual(filesOf(sent[1]), ["plan.pdf"]);
@@ -793,6 +794,41 @@ describe("a connection that is lost halfway", () => {
 	});
 });
 
+describe("a finished forward that is opened from Drafts", () => {
+	const saysSo = () => /only go along if they are/.test(harness.text());
+
+	for (const [files, isSaid] of [
+		[[], true],
+		[["plan.pdf"], false],
+	] as const)
+		it(`${isSaid ? "says" : "doesn't say"} that files have to be attached here with ${files.length} files on it`, async () => {
+			await mount(PLAN);
+			drafts.set("draft-9", {
+				outboxMessageId: "draft-9",
+				accountId: "acc-1",
+				subject: "Fwd: Plans",
+				textBody: `See this.\n\n---------- Forwarded message ----------\nFrom: Dana`,
+				toAddresses: ["bob@example.com"],
+				attachments: files.map((filename) => ({
+					outboxAttachmentId: filename,
+					filename,
+					state: "Stored",
+				})),
+				status: "draft",
+			} as unknown as Draft);
+			show({ mode: "new", id: "draft-9" });
+			await until(() => subject().value === "Fwd: Plans", "the draft");
+			assert.equal(saysSo(), isSaid);
+			harness.type(subject(), "Plans, corrected");
+			await until(
+				() => drafts.get("draft-9")?.subject === "Plans, corrected",
+				"the save",
+			);
+			await harness.wait(50);
+			assert.equal(saysSo(), isSaid);
+		});
+});
+
 describe("another account in From", () => {
 	it("says that the draft is gone when another tab moved it", async () => {
 		await mount(PLAN, FILM);
@@ -810,18 +846,27 @@ describe("another account in From", () => {
 			"what happened to it",
 		);
 		assert.deepEqual(refused(), []);
+		assert.match(harness.text(), /discard this draft and press Forward/);
+		assert.match(harness.text(), /Save failed/);
 		assert.equal(sent.length, 0);
 	});
 
 	for (const moment of ["before", "after"])
 		it(`says that the draft is gone when a file was taken out ${moment} that`, async () => {
 			await mount(PLAN, FILM);
-			if (moment === "before") takeOut("film.mp4");
 			addressed();
 			await until(
 				() => drafts.get("draft-1")?.textBody?.includes(ORIGINAL) === true,
 				"the whole draft",
 			);
+			if (moment === "before") {
+				takeOut("film.mp4");
+				await until(
+					() => filesOf(drafts.get("draft-1"))?.length === 1,
+					"the removal",
+				);
+				await harness.wait(AUTOSAVE_MS);
+			}
 			drafts.clear();
 			if (moment === "after") takeOut("film.mp4");
 			else press("Send");
@@ -830,7 +875,12 @@ describe("another account in From", () => {
 				"what happened to it",
 			);
 			assert.deepEqual(refused(), []);
-			assert.doesNotMatch(harness.text(), /Press Send again/);
+			assert.deepEqual(rows(), [["plan.pdf", "attached"]]);
+			assert.match(harness.text(), /Save failed/);
+			assert.doesNotMatch(
+				harness.text(),
+				/Press Send again|could not be removed/,
+			);
 			assert.equal(sent.length, 0);
 		});
 

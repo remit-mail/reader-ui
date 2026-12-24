@@ -2,11 +2,7 @@ import "@remit/test-dom";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { RemitImapBodyPartResponse } from "@remit/api-http-client/types.gen.ts";
-import {
-	forwardedFiles,
-	mayMissFiles,
-	picturesLeftBehind,
-} from "./left-behind";
+import { forwardedFiles, picturesLeftBehind } from "./left-behind";
 
 const part = (over: object) =>
 	({
@@ -77,12 +73,4 @@ it("a picture without a name is listed under the name it gets", () => {
 		forwardedFiles([html, picture]).map(({ filename }) => filename),
 		["picture.png"],
 	);
-});
-
-it("a forward can miss files only when it was saved before they came along", () => {
-	const text =
-		"See this.\n\n---------- Forwarded message ----------\nFrom: Dana";
-	assert.ok(mayMissFiles(Date.UTC(2026, 11, 1), text));
-	assert.ok(!mayMissFiles(Date.UTC(2027, 5, 1), text));
-	assert.ok(!mayMissFiles(Date.UTC(2026, 11, 1), "See this."));
 });
