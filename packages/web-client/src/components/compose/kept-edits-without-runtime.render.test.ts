@@ -48,12 +48,12 @@ const draft = (outboxMessageId: string, subject: string) => ({
 	status: "draft",
 });
 
-const keep = (id: string, subject: string) =>
+const keep = (id: string, subject: string, edits: object = {}) =>
 	window.sessionStorage.setItem(
 		`remit:unsaved-draft:${id}`,
 		JSON.stringify({
 			partitionKey: "P",
-			edits: { toAddresses: ["friend@example.com"], subject },
+			edits: { toAddresses: ["friend@example.com"], subject, ...edits },
 		}),
 	);
 
@@ -196,4 +196,25 @@ it("does not fill a reply from the original while its kept edits are on their wa
 		harness?.query('[aria-label="Remove sender@example.com"]'),
 		null,
 	);
+});
+
+it("saves a forward that got its original in this tab as complete", async () => {
+	const textBody = "Have a look.\n\nThe original.";
+	keep("draft-a", "Fwd: Lunch", {
+		textBody,
+		htmlBody: "",
+		missingOriginalId: null,
+	});
+	mount(() => ({
+		...draft("draft-a", "Fwd: Lunch"),
+		missingOriginalId: "msg-1",
+	}));
+	await harness?.waitFor(
+		() => http?.calls.some((call) => call.method === "PATCH") ?? false,
+		"the kept text is saved",
+		5000,
+	);
+	const saved = http?.calls.find((call) => call.method === "PATCH")?.body;
+	assert.equal(saved?.textBody, textBody);
+	assert.equal(saved?.missingOriginalId, null);
 });

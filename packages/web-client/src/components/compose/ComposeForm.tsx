@@ -1,5 +1,6 @@
 import {
 	configOperationsGetConfigOptions,
+	messageOperationsDescribeMessageOptions,
 	outboxDetailOperationsDeleteOutboxMessageMutation,
 	outboxDetailOperationsGetOutboxMessageOptions,
 	outboxDetailOperationsSendOutboxMessageMutation,
@@ -61,6 +62,7 @@ import {
 import { useInlineImages } from "../../hooks/useInlineImages";
 import { useMessageBodyContent } from "../../hooks/useMessageBodyContent";
 import {
+	type DraftData,
 	dropUnsavedEdits,
 	hasUnsavedEdits,
 	type SavedDraft,
@@ -110,6 +112,8 @@ interface ComposeFormProps {
 	mode: ComposeMode;
 	account?: RemitImapAccountResponse;
 	sourceMessage?: RemitImapDescribeMessageResponse;
+	/** Which message that is, known before it has arrived. */
+	sourceMessageId?: string;
 	/**
 	 * The draft this composer writes to. Absent until there is one, and owned by
 	 * whoever mounted the form — the address for the compose route, the inline
@@ -251,8 +255,8 @@ const QUOTE_FAILED_MESSAGE =
 
 /**
  * The script that writes the quote did not load. The browser keeps that failure
- * until the page reloads, and a saved draft reopens without the quote, so only a
- * new reply on a new page has it.
+ * until the page reloads, and a saved reply reopens without the quote, so only a
+ * new one on a new page has it.
  */
 const quoteNeedsReloadMessage = (mode: ComposeQuoteMode): string =>
 	`${QUOTE_FAILED_MESSAGE} To include it, copy your text, reload the page and start a new ${mode}.`;
@@ -418,6 +422,7 @@ export const ComposeForm = ({
 	mode,
 	account,
 	sourceMessage,
+	sourceMessageId,
 	outboxMessageId,
 	seed,
 	insertion,
@@ -469,18 +474,18 @@ export const ComposeForm = ({
 	}, [dismissError]);
 	const [draftLoaded, setDraftLoaded] = useState(false);
 	/**
-	 * What the server's copy of this document would autosave as, so a draft that
-	 * is only being looked at writes nothing.
+	 * What a person could change in the server's copy of this document, so a draft
+	 * that is only being looked at writes nothing.
 	 *
 	 * Opening one runs the autosave effect on the render that fills the fields
 	 * from the read, and that write is no longer free: an edit returns a settled
 	 * failure to `draft` (#933), so opening a Failed message and pressing Escape
 	 * would take it out of the Outbox with the reader having changed nothing. The
-	 * first run after a load records what was loaded; only a payload that differs
+	 * first run after a load records what was loaded; only content that differs
 	 * from it is an edit.
 	 */
-	const loadedPayloadRef = useRef<string | undefined>(undefined);
-	const captureLoadedPayloadRef = useRef(false);
+	const loadedContentRef = useRef<string | undefined>(undefined);
+	const captureLoadedContentRef = useRef(false);
 	// A loaded rich draft comes back from the editor in the editor's own markup,
 	// with the draft's language. That first report is not an edit, so it becomes
 	// what an edit is measured against, unless something was already changed. A
@@ -491,12 +496,14 @@ export const ComposeForm = ({
 	/**
 	 * Whether the document on screen already carries the quoted original. True of
 	 * exactly one thing: a draft read back from the server, which was saved with
-	 * the quote in its body. Held as state because the quote is assembled during
-	 * render.
+	 * the quote in its body, unless it says that its original is missing. Held as
+	 * state because the quote is assembled during render.
 	 */
 	const [documentHoldsQuote, setDocumentHoldsQuote] = useState(
 		outboxMessageId !== undefined,
 	);
+	/** The original that the draft was missing when it was read. */
+	const [savedMissingId, setSavedMissingId] = useState<string | null>();
 	/**
 	 * The mode the fields on screen were last written for, so the original fills
 	 * them once per answer however often it loads. A draft that is resumed holds
@@ -674,6 +681,7 @@ export const ComposeForm = ({
 	useEffect(() => {
 		if (fieldsDraft === openDraft) return;
 		setDocumentHoldsQuote(outboxMessageId !== undefined);
+		setSavedMissingId(undefined);
 		seededModeRef.current =
 			outboxMessageId !== undefined ? modeRef.current : undefined;
 		recipientEdits.clear();
@@ -697,8 +705,8 @@ export const ComposeForm = ({
 		setBody({ ...opening, formatting: [] });
 		setDocumentGeneration((generation) => generation + 1);
 		setDraftLoaded(false);
-		loadedPayloadRef.current = undefined;
-		captureLoadedPayloadRef.current = false;
+		loadedContentRef.current = undefined;
+		captureLoadedContentRef.current = false;
 		awaitsEditorReportRef.current = false;
 		setRefusedAccountId(undefined);
 		attachmentsLoadedForRef.current = undefined;
@@ -721,10 +729,9 @@ export const ComposeForm = ({
 		// Kept edits were never acknowledged, so they win over the stored draft,
 		// and the next autosave writes them.
 		const draft = { toAddresses: [], ...draftData, ...keptEdits };
-		if (keptEdits) {
-			setDocumentHoldsQuote(true);
-			seededModeRef.current = modeRef.current;
-		}
+		if (keptEdits) seededModeRef.current = modeRef.current;
+		setDocumentHoldsQuote(!draft.missingOriginalId);
+		setSavedMissingId(draft.missingOriginalId);
 
 		setToAddresses(
 			draft.toAddresses.map((email) => ({ email, displayName: undefined })),
@@ -769,7 +776,7 @@ export const ComposeForm = ({
 		const accountId = keptEdits?.accountId ?? draftData?.accountId;
 		if (accountId) setSelectedAccountId(accountId);
 		setDraftLoaded(true);
-		captureLoadedPayloadRef.current = !keptEdits;
+		captureLoadedContentRef.current = !keptEdits;
 		awaitsEditorReportRef.current = modeOfDraft(draft.htmlBody) === "rich";
 	}, [
 		draftData,
@@ -843,19 +850,36 @@ export const ComposeForm = ({
 
 	// Quoted reply/forward content lives at the per-part `contentUrl` since
 	// #224 PR 3 — fetch it via the same hook MessageBody uses.
-	const isQuoting =
+	const isAnswering =
 		mode === "reply" || mode === "reply-all" || mode === "forward";
+	// Drafts opens a draft without its original, so a forward that still misses
+	// one asks for it here.
+	const askedOriginalId = (!isAnswering && savedMissingId) || undefined;
+	const {
+		data: askedOriginal,
+		isError: askedOriginalFailed,
+		refetch: refetchAskedOriginal,
+	} = useQuery({
+		...messageOperationsDescribeMessageOptions({
+			path: { messageId: askedOriginalId ?? "" },
+		}),
+		enabled: askedOriginalId !== undefined,
+	});
+	const isQuoting = isAnswering || askedOriginalId !== undefined;
+	const original = askedOriginalId ? askedOriginal : sourceMessage;
 	const {
 		data: sourceBody,
 		isLoading: sourceBodyIsLoading,
-		isError: sourceBodyFailed,
+		isError: bodyFailed,
+		isEmpty: sourceBodyIsEmpty,
 		hasNoRenderablePart: sourceHasNoQuotableBody,
 		refetch: refetchSourceBody,
 	} = useMessageBodyContent({
-		messageId: sourceMessage?.message.messageId,
-		bodyParts: sourceMessage?.bodyParts,
-		enabled: isQuoting && !!sourceMessage,
+		messageId: original?.message.messageId,
+		bodyParts: original?.bodyParts,
+		enabled: isQuoting && !!original,
 	});
+	const sourceBodyFailed = bodyFailed || (askedOriginalFailed && !original);
 
 	/**
 	 * The rules bring an HTML parser that only a quote needs, so they load beside
@@ -879,7 +903,9 @@ export const ComposeForm = ({
 	const quoteIsLoading = sourceBodyIsLoading || quoteRulesAreLoading;
 	const quoteNeedsReload = needsQuoteRules && quoteRulesFailed;
 
-	const quoteMode: ComposeQuoteMode = mode === "forward" ? "forward" : "reply";
+	// Of the drafts that open as a new message, only a forward asks for an original.
+	const quoteMode: ComposeQuoteMode =
+		mode === "reply" || mode === "reply-all" ? "reply" : "forward";
 
 	/**
 	 * The message being answered has not arrived yet, so the quote's own fetch
@@ -888,7 +914,7 @@ export const ComposeForm = ({
 	 * refused by nothing, because "no part picked" reads the same here as "this
 	 * message has no part to pick" (#1030).
 	 */
-	const quoteSourceIsLoading = isQuoting && !sourceMessage;
+	const quoteSourceIsLoading = isQuoting && !original && !sourceBodyFailed;
 
 	/**
 	 * The message being answered arrived carrying attachments and no text. A
@@ -913,17 +939,22 @@ export const ComposeForm = ({
 	 * would send the original twice.
 	 */
 	const quote = useMemo<QuotedOriginal | "too-large" | undefined>(() => {
-		if (!isQuoting || !sourceMessage || documentHoldsQuote) return undefined;
-		if (!sourceBody || !quoteRules) return undefined;
-		return quoteOriginal(quoteRules, quoteMode, sourceMessage.envelope, {
-			kind: sourceBody.kind,
-			content: sourceBody.body,
+		if (!isQuoting || !original || documentHoldsQuote || !quoteRules)
+			return undefined;
+		// A mail without a word in it is still passed on by who wrote it and when.
+		const content =
+			sourceBodyIsEmpty && quoteMode === "forward" ? "" : sourceBody?.body;
+		if (content === undefined) return undefined;
+		return quoteOriginal(quoteRules, quoteMode, original.envelope, {
+			kind: sourceBody?.kind ?? "text",
+			content,
 		});
 	}, [
 		isQuoting,
-		sourceMessage,
+		original,
 		documentHoldsQuote,
 		sourceBody,
+		sourceBodyIsEmpty,
 		quoteRules,
 		quoteMode,
 	]);
@@ -939,9 +970,28 @@ export const ComposeForm = ({
 			? composeQuoteMissingMessage(quoteMode, quoteMissing)
 			: undefined;
 
+	const forwardIsIncomplete =
+		isQuoting &&
+		quoteMode === "forward" &&
+		!documentHoldsQuote &&
+		!quotedOriginal;
+	/**
+	 * The save that puts the original in the draft says so with `null`, and so does
+	 * an answer that became a reply.
+	 */
+	const missingOriginalId = forwardIsIncomplete
+		? (askedOriginalId ?? sourceMessageId ?? original?.message.messageId)
+		: null;
+	/** Only the alert that the original won't be included lets a forward go without. */
+	const forwardIsWaiting =
+		forwardIsIncomplete &&
+		!quoteMissing &&
+		!sourceBodyFailed &&
+		!quoteNeedsReload;
+
 	const senderName =
-		sourceMessage?.envelope.from[0]?.displayName ??
-		sourceMessage?.envelope.from[0]?.normalizedEmail;
+		original?.envelope.from[0]?.displayName ??
+		original?.envelope.from[0]?.normalizedEmail;
 
 	// The draft id is a path segment, so Back after a send — or a restored tab —
 	// reopens the composer on a row the send already filed and deleted. There is
@@ -955,7 +1005,7 @@ export const ComposeForm = ({
 		if (draftPartitionKey === undefined && hasUnsavedEdits(outboxMessageId))
 			return;
 		const isUntouched =
-			captureLoadedPayloadRef.current || loadedPayloadRef.current !== undefined;
+			captureLoadedContentRef.current || loadedContentRef.current !== undefined;
 		const isEdited = draftLoaded && fieldsDraft === openDraft && !isUntouched;
 		if (isEdited || takeUnsavedEdits(draftPartitionKey, outboxMessageId)) {
 			markDraftGone(outboxMessageId);
@@ -1002,6 +1052,7 @@ export const ComposeForm = ({
 				subject,
 				textBody,
 				htmlBody,
+				missingOriginalId,
 				...(sourceMessage && (mode === "reply" || mode === "reply-all")
 					? replyThread(
 							sourceMessage.envelope.messageIdValue,
@@ -1023,6 +1074,7 @@ export const ComposeForm = ({
 			body,
 			composeLanguage,
 			quotedOriginal,
+			missingOriginalId,
 			subject,
 			sourceMessage,
 			mode,
@@ -1040,9 +1092,23 @@ export const ComposeForm = ({
 		setBody(value);
 	}, []);
 
+	/** What a person can change in a draft. Its original arriving is not an edit. */
+	const editableContent = useCallback(
+		(payload: DraftData) =>
+			JSON.stringify([
+				payload.accountId,
+				payload.toAddresses,
+				payload.ccAddresses,
+				payload.bccAddresses,
+				payload.subject,
+				outgoingBody(bodyMode, body, composeLanguage, undefined),
+			]),
+		[bodyMode, body, composeLanguage],
+	);
 	const draftIsUnchanged = useCallback(
-		(payload: unknown) => loadedPayloadRef.current === JSON.stringify(payload),
-		[],
+		(payload: DraftData) =>
+			loadedContentRef.current === editableContent(payload),
+		[editableContent],
 	);
 
 	const reportSaveFailure = useCallback(
@@ -1255,7 +1321,7 @@ export const ComposeForm = ({
 			if (selectedAccountMissingSmtp) {
 				return { status: "blocked", reason: SMTP_MISSING_MESSAGE };
 			}
-			if (quoteIsLoading || quoteSourceIsLoading) {
+			if (quoteIsLoading || quoteSourceIsLoading || forwardIsWaiting) {
 				return { status: "blocked", reason: QUOTE_LOADING_MESSAGE };
 			}
 			if (attachmentBlockingReason) {
@@ -1284,6 +1350,7 @@ export const ComposeForm = ({
 			selectedAccountMissingSmtp,
 			quoteIsLoading,
 			quoteSourceIsLoading,
+			forwardIsWaiting,
 			attachmentBlockingReason,
 			forwardRefusal,
 		],
@@ -1322,15 +1389,15 @@ export const ComposeForm = ({
 		if (!payload) return;
 		const isEditorReport =
 			editorReportRef.current === body &&
-			loadedPayloadRef.current !== undefined;
-		if (captureLoadedPayloadRef.current || isEditorReport) {
-			captureLoadedPayloadRef.current = false;
+			loadedContentRef.current !== undefined;
+		if (captureLoadedContentRef.current || isEditorReport) {
+			captureLoadedContentRef.current = false;
 			if (isEditorReport) editorReportRef.current = undefined;
-			loadedPayloadRef.current = JSON.stringify(payload);
+			loadedContentRef.current = editableContent(payload);
 			return;
 		}
 		if (draftIsUnchanged(payload)) return;
-		loadedPayloadRef.current = undefined;
+		loadedContentRef.current = undefined;
 		saveDraft(openDraft, payload);
 	}, [
 		isSending,
@@ -1341,6 +1408,7 @@ export const ComposeForm = ({
 		refusedAccountId,
 		draftPayload,
 		draftIsUnchanged,
+		editableContent,
 		toAddresses,
 		ccAddresses,
 		bccAddresses,
@@ -1457,6 +1525,9 @@ export const ComposeForm = ({
 				const sent = await sendMutation
 					.mutateAsync({
 						path: { outboxMessageId: messageId },
+						...(payload.missingOriginalId && {
+							query: { withoutOriginal: true },
+						}),
 					})
 					.catch((error: unknown) => {
 						if (isNotFound(error)) {
@@ -1654,7 +1725,8 @@ export const ComposeForm = ({
 										variant="secondary"
 										className="mt-2"
 										onClick={() => {
-											void refetchSourceBody();
+											if (original) void refetchSourceBody();
+											else void refetchAskedOriginal();
 										}}
 									>
 										Try again

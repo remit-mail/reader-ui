@@ -244,6 +244,7 @@ describe("a saved draft whose From is changed", () => {
 				accountId: second.accountId,
 				fromAddress: second.email,
 				subject: "Typed before Send",
+				missingOriginalId: null,
 			},
 		]);
 		assert.equal(openId, undefined);
