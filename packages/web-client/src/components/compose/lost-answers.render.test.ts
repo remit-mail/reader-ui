@@ -732,10 +732,11 @@ describe("a Send whose answer is lost", () => {
 		assert.ok(mail);
 		mail.status = "unfiled";
 		assert.equal(await closeRequestRef.current?.(), true);
-		show({ isOpen: false });
-		show({ isOpen: true, id: saved });
-		await harness.wait(AUTOSAVE_MS);
+		leave();
+		await compose();
 		assert.equal(subject().value, "Invoice, corrected");
+		await harness.wait(AUTOSAVE_MS);
+		assert.deepEqual(drafts(), ["Invoice, corrected"]);
 		assert.equal(mail.subject, "Invoice");
 		assert.equal(mail.status, "unfiled");
 	});

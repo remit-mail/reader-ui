@@ -335,7 +335,11 @@ beforeEach(() => {
 });
 afterEach(() => {
 	localStorage.clear();
+	// The end of a test doesn't leave the message, which would keep its text.
+	const { pathname } = window.location;
+	window.history.replaceState(null, "", "/mail/mbx-1/msg-1/forward");
 	harness.close();
+	window.history.replaceState(null, "", pathname);
 	http.restore();
 });
 
@@ -924,6 +928,36 @@ describe("another account in From", () => {
 			);
 			assert.equal(sent.length, 0);
 		});
+
+	it("comes back whole on the next Forward when its draft was gone", async () => {
+		await mount(PLAN, FILM);
+		addressed();
+		await until(
+			() => drafts.get("draft-1")?.textBody?.includes(ORIGINAL) === true,
+			"the whole draft",
+		);
+		drafts.clear();
+		const subject = () =>
+			harness.query<HTMLInputElement>("input[data-subject-field]");
+		harness.type(subject() as HTMLInputElement, "Look at this");
+		await until(
+			() => harness.query("[data-testid=compose-draft-gone]") !== null,
+			"what happened to it",
+		);
+		show({ isOpen: false });
+		assert.match(harness.text(), /press Forward on the same mail/);
+
+		show({ isOpen: true, id: undefined });
+		await until(() => subject()?.value === "Look at this", "its text");
+		await until(
+			() => drafts.size === 1 && rows().every(([, is]) => is === "attached"),
+			"the files",
+		);
+		press("Send");
+		await goesOut();
+		assertSent("plan.pdf", "film.mp4");
+		assert.equal(sent[0].subject, "Look at this");
+	});
 
 	it("waits for a file that is taken out while it is added", async () => {
 		await mount(PLAN);

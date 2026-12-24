@@ -218,7 +218,7 @@ const keptKey = (
 			const { seed }: Kept = JSON.parse(readKept(key) ?? "{}");
 			return place.seed === undefined || place.seed === seed;
 		})
-		.sort()
+		.sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
 		.at(-1);
 };
 
