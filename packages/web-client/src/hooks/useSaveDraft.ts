@@ -429,6 +429,9 @@ const IDLE: ComposeSaveState = { status: "idle" };
 const SAVING: ComposeSaveState = { status: "saving" };
 const SAVED: ComposeSaveState = { status: "saved" };
 const SAVE_FAILED: ComposeSaveState = { status: "error" };
+/** Newer text has its own alert, which says that this one isn't saved. */
+const stateAfter = (error: unknown): ComposeSaveState =>
+	isChangedElsewhere(error) ? IDLE : SAVE_FAILED;
 
 /** The draft to go on with: one that is still under way here, or a new object for it. */
 const openDraftFor = (
@@ -830,7 +833,7 @@ export const useSaveDraft = ({
 				const saving = enqueueSave(draft, data, acknowledge);
 				release();
 				saving.catch((error: unknown) => {
-					showSaveState(draft, SAVE_FAILED);
+					showSaveState(draft, stateAfter(error));
 					onSaveFailedRef.current(error, draft, data);
 				});
 			}, 2000);
@@ -853,7 +856,7 @@ export const useSaveDraft = ({
 			return enqueueSave(draft, data, stash(draft, data))
 				.then((saved): ImmediateSave => ({ outcome: "saved", ...saved }))
 				.catch((error: unknown): ImmediateSave => {
-					showSaveState(draft, SAVE_FAILED);
+					showSaveState(draft, stateAfter(error));
 					return { outcome: "failed", error };
 				});
 		},

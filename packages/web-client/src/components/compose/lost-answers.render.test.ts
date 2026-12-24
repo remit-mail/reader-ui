@@ -949,5 +949,73 @@ describe("a draft that was changed somewhere else", () => {
 			assert.equal(there(), "Invoice from the phone");
 			assert.equal(subject().value, "Invoice 3");
 			assert.match(harness.text(), CHANGED);
+
+			press("Keep mine");
+			await harness.wait(AUTOSAVE_MS);
+			assert.equal(there(), "Invoice 3");
+			press("Show other text");
+			assert.match(harness.text(), /Subject: Invoice from the phone/);
+			press("Delete this text");
+			assert.doesNotMatch(harness.text(), /other text/i);
 		});
+
+	it("sends nothing until somebody chose a text", async () => {
+		await mount(saved);
+		changeElsewhere();
+		harness.type(subject(), "Invoice 2");
+		press("Send");
+		await harness.waitFor(() => CHANGED.test(harness.text()), "the alert");
+		press("Send");
+		await harness.wait(100);
+		assert.match(harness.text(), /Can't send yet/);
+		assert.deepEqual(delivered, []);
+
+		press("Show other text");
+		press("Use this text");
+		assert.doesNotMatch(harness.text(), /Can't send yet/);
+		assert.equal(subject().value, "Invoice from the phone");
+		press("Send");
+		await harness.waitFor(() => closed === 1, "the composer to close");
+		assert.deepEqual(delivered, ["Invoice from the phone"]);
+
+		assert.match(harness.text(), /Your other text wasn't sent/);
+		await compose();
+		assert.equal(subject().value, "Invoice 2");
+	});
+
+	it("asks before it closes, and has both texts when it is opened again", async () => {
+		await mount(saved);
+		changeElsewhere();
+		harness.type(subject(), "Invoice 2");
+		assert.match(
+			JSON.stringify(await closeRequestRef.current?.()),
+			/changed somewhere else\. Keep editing to choose a text/,
+		);
+		await reopen();
+		assert.equal(subject().value, "Invoice from the phone");
+		press("Show other text");
+		assert.match(harness.text(), /Subject: Invoice 2/);
+	});
+
+	it("looks again before it saves text that came back while remit was away", async () => {
+		await mount(saved);
+		loseSaves({ arrives: false });
+		harness.type(subject(), "Invoice 2");
+		await harness.wait(AUTOSAVE_MS);
+		changeElsewhere();
+		show({ isOpen: false });
+		onCall = (call) => (isWrite(call) || isRead(call) ? lost() : undefined);
+		show({ isOpen: true, id: saved });
+		await harness.waitFor(
+			() => subject().value === "Invoice 2",
+			"the text",
+			4000,
+		);
+		onCall = () => undefined;
+		await harness.wait(2 * AUTOSAVE_MS);
+		harness.type(subject(), "Invoice 3");
+		await harness.wait(AUTOSAVE_MS);
+		assert.equal(there(), "Invoice from the phone");
+		assert.match(harness.text(), CHANGED);
+	});
 });

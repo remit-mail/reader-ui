@@ -28,10 +28,12 @@ import {
 	ComposeHeader,
 	ComposeLeftBehindAlert,
 	ComposeMayMissFilesAlert,
+	ComposeNotSavedRow,
 	ComposeOtherTextAlert,
 	ComposeQuoteMissingAlert,
 	type ComposeQuoteMode,
 	ComposeRefusedFiles,
+	type ComposeSaveState,
 	type ComposeSendState,
 	type ComposeShellLayout,
 	ComposeSmtpAlert,
@@ -49,7 +51,7 @@ import {
 import { TriangleAlert } from "@remit/ui/icons";
 import type { ComposeBodyMode, ComposeInsertion } from "@remit/ui/rich-text";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import {
 	lazy,
 	Suspense,
@@ -257,6 +259,11 @@ const QUOTE_LOADING_MESSAGE = "Loading the message you're quoting.";
 const DRAFT_GONE_MESSAGE =
 	"This draft is no longer here. It was moved to another account, sent or deleted somewhere else. What you typed is still below, but it is not saved. Look in Drafts and Sent first. To go on with this text, copy it into a new message.";
 
+const NOT_SAVED: ComposeSaveState = {
+	status: "unsaved",
+	reason: "Not saved",
+};
+
 const CHANGED_ELSEWHERE_MESSAGE =
 	"This draft was changed somewhere else. Look at the other text, then use it or keep yours.";
 
@@ -376,6 +383,8 @@ interface WiredComposeHeaderProps {
 	setSubject: (v: string) => void;
 	fieldHandles: AddressFieldHandles;
 	onToPendingChange: (pending: ParsedAddressInput) => void;
+	/** Takes the place of the summary while the header is folded. */
+	notice?: ReactNode;
 }
 
 const WiredComposeHeader = ({
@@ -396,6 +405,7 @@ const WiredComposeHeader = ({
 	setSubject,
 	fieldHandles,
 	onToPendingChange,
+	notice,
 }: WiredComposeHeaderProps) => {
 	const isDesktop = useIsDesktop();
 	const { isKeyboardOpen } = useVisualViewport();
@@ -406,6 +416,8 @@ const WiredComposeHeader = ({
 	const [expandedFor, setExpandedFor] = useState<number | undefined>(undefined);
 	const expanded = expandedFor === documentGeneration;
 	const [focusWithin, setFocusWithin] = useState(false);
+	const collapsed = !isDesktop && isKeyboardOpen && !expanded && !focusWithin;
+	if (collapsed && notice) return notice;
 
 	return (
 		<div
@@ -417,7 +429,7 @@ const WiredComposeHeader = ({
 			}}
 		>
 			<ComposeHeader
-				collapsed={!isDesktop && isKeyboardOpen && !expanded && !focusWithin}
+				collapsed={collapsed}
 				onExpand={() => setExpandedFor(documentGeneration)}
 				summary={composeHeaderSummary({
 					to: toAddresses,
@@ -2110,6 +2122,7 @@ export const ComposeForm = ({
 		[dismissRefusal],
 	);
 
+	const [otherIsOpen, setOtherIsOpen] = useState(false);
 	const other = newer
 		? { edits: editsIn(newer), isTypedHere: false }
 		: others.at(-1);
@@ -2246,6 +2259,11 @@ export const ComposeForm = ({
 					setSubject={editSubject}
 					fieldHandles={fieldHandles}
 					onToPendingChange={setPendingTo}
+					notice={
+						newer && !otherIsOpen ? (
+							<ComposeNotSavedRow onShow={() => setOtherIsOpen(true)} />
+						) : undefined
+					}
 				/>
 			}
 			quoted={
@@ -2280,32 +2298,39 @@ export const ComposeForm = ({
 			actionBar={
 				<>
 					{other ? (
-						<ComposeOtherTextAlert
-							reason={
-								newer
-									? "not-saved"
-									: other.isTypedHere
-										? "not-in-draft"
-										: "replaced"
-							}
-							fields={otherFields}
-							text={other.edits.textBody ?? ""}
-							onUse={putOtherInDraft}
-							onKeepMine={newer ? keepMine : undefined}
-							onDelete={
-								newer
-									? undefined
-									: () => setOtherTexts(openDraft, others.slice(0, -1))
-							}
-							showRef={otherTextRef}
-						/>
+						// It gives up its room before the text does.
+						<div className="min-h-0 shrink-[999] overflow-y-auto">
+							<ComposeOtherTextAlert
+								reason={
+									newer
+										? "not-saved"
+										: other.isTypedHere
+											? "not-in-draft"
+											: "replaced"
+								}
+								fields={otherFields}
+								text={other.edits.textBody ?? ""}
+								onUse={putOtherInDraft}
+								onKeepMine={newer ? keepMine : undefined}
+								onDelete={
+									newer
+										? undefined
+										: () => setOtherTexts(openDraft, others.slice(0, -1))
+								}
+								isOpen={otherIsOpen}
+								onOpenChange={setOtherIsOpen}
+								showRef={otherTextRef}
+							/>
+						</div>
 					) : null}
 					<ComposeActionBar
 						send={sendState}
 						onSend={attemptSend}
 						onBlocked={reportBlocked}
 						onDiscard={handleDiscard}
-						save={openDraft.isClosed ? undefined : saveState}
+						save={
+							openDraft.isClosed ? undefined : newer ? NOT_SAVED : saveState
+						}
 						onAttach={(files) => {
 							void attach(files);
 						}}

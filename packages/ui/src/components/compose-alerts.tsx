@@ -1,4 +1,4 @@
-import { type Ref, useEffect, useId, useRef, useState } from "react";
+import { type Ref, useEffect, useId, useRef } from "react";
 import { ArrowRight, TriangleAlert } from "../icons.js";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert.js";
 import { Button } from "./ui/button.js";
@@ -221,6 +221,8 @@ export const ComposeOtherTextAlert = ({
 	onUse,
 	onKeepMine,
 	onDelete,
+	isOpen,
+	onOpenChange,
 	showRef,
 }: {
 	reason: ComposeOtherTextReason;
@@ -233,10 +235,11 @@ export const ComposeOtherTextAlert = ({
 	onKeepMine?: () => void;
 	/** Only for a text that is nowhere else. */
 	onDelete?: () => void;
+	isOpen: boolean;
+	onOpenChange: (isOpen: boolean) => void;
 	/** The way on, so a blocked Send can put the cursor on it. */
 	showRef?: Ref<HTMLButtonElement>;
 }) => {
-	const [isOpen, setIsOpen] = useState(false);
 	const textId = useId();
 	const textRef = useRef<HTMLElement>(null);
 	// Somebody who reads it doesn't type, so a phone puts its keyboard away.
@@ -244,19 +247,17 @@ export const ComposeOtherTextAlert = ({
 		if (isOpen) textRef.current?.focus({ preventScroll: true });
 	}, [isOpen]);
 	const choose = (act: () => void) => () => {
-		setIsOpen(false);
+		onOpenChange(false);
 		act();
 	};
 	return (
 		<Alert
 			data-testid="compose-other-text"
-			className="mx-2 my-2 w-auto shrink-0 *:[svg]:text-warning"
+			className="mx-2 my-2 w-auto *:[svg]:text-warning"
 		>
 			<TriangleAlert aria-hidden="true" />
-			<AlertDescription className="text-foreground">
+			<div className="grid gap-2">
 				<p>{OTHER_TEXT_MESSAGES[reason]}</p>
-			</AlertDescription>
-			<div className="col-start-2 mt-1 grid gap-2" aria-live="off">
 				<div className="flex flex-wrap gap-2">
 					<Button
 						ref={showRef}
@@ -265,7 +266,7 @@ export const ComposeOtherTextAlert = ({
 						className={TOUCH}
 						aria-expanded={isOpen}
 						aria-controls={textId}
-						onClick={() => setIsOpen(!isOpen)}
+						onClick={() => onOpenChange(!isOpen)}
 					>
 						{isOpen ? "Hide other text" : "Show other text"}
 					</Button>
@@ -286,6 +287,7 @@ export const ComposeOtherTextAlert = ({
 							ref={textRef}
 							id={textId}
 							aria-label="Other text"
+							aria-live="off"
 							// biome-ignore lint/a11y/noNoninteractiveTabindex: it scrolls, so the keyboard has to reach it
 							tabIndex={0}
 							className="max-h-40 overflow-y-auto whitespace-pre-wrap wrap-anywhere rounded-md border border-border px-2 py-1.5 desktop:max-h-64"
@@ -298,7 +300,12 @@ export const ComposeOtherTextAlert = ({
 							{text}
 						</section>
 						<div className="flex flex-wrap gap-2">
-							<Button size="sm" className={TOUCH} onClick={choose(onUse)}>
+							<Button
+								size="sm"
+								variant="secondary"
+								className={TOUCH}
+								onClick={choose(onUse)}
+							>
 								Use this text
 							</Button>
 							{onDelete ? (
@@ -318,3 +325,31 @@ export const ComposeOtherTextAlert = ({
 		</Alert>
 	);
 };
+
+/**
+ * The same alert while somebody types on a phone, where the keyboard covers the
+ * other one. It takes the row of the folded header, so the text stays in place.
+ * The other one is what a screen reader announces.
+ */
+export const ComposeNotSavedRow = ({ onShow }: { onShow: () => void }) => (
+	<div
+		data-testid="compose-not-saved-row"
+		className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3 text-dense"
+	>
+		<TriangleAlert
+			className="size-4 shrink-0 text-warning"
+			aria-hidden="true"
+		/>
+		<span className="min-w-0 flex-1 leading-tight">
+			Not saved: changed somewhere else
+		</span>
+		<Button
+			size="sm"
+			variant="secondary"
+			className="min-h-11 shrink-0"
+			onClick={onShow}
+		>
+			Show other text
+		</Button>
+	</div>
+);

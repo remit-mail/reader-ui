@@ -70,6 +70,8 @@ export interface MailHandlerOptions {
 	holdLaterPages?: boolean;
 	draftSave?: "saves" | "refused";
 	draftDiscard?: "discards" | "refused";
+	/** What another device makes of a draft, right after it is opened here. */
+	changedElsewhere?: string;
 	send?: "sends" | "holds" | "unanswered";
 	/** Adding a file of the original to a forward. */
 	forwardFile?: "adds" | "holds" | "unanswered" | "draftIsGone";
@@ -291,6 +293,7 @@ export const mailHandlers = (
 			.map((account) => account.accountId),
 	);
 
+	let changedElsewhere = false;
 	const outbox = new Map(
 		world.outbox.map((message) => [message.outboxMessageId, message]),
 	);
@@ -674,6 +677,13 @@ export const mailHandlers = (
 					{ status: 404, message: "Outbox message not found" },
 					{ status: 404 },
 				);
+			if (options.changedElsewhere && !changedElsewhere) {
+				changedElsewhere = true;
+				outbox.set(message.outboxMessageId, {
+					...message,
+					textBody: options.changedElsewhere,
+				});
+			}
 			return HttpResponse.json<RemitImapOutboxMessageResponse>(message);
 		}),
 		http.patch(
