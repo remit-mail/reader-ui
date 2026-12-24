@@ -128,7 +128,7 @@ import {
 } from "./draft-failure-copy.js";
 import {
 	forwardedFiles,
-	mayMissFiles,
+	isForwardText,
 	picturesLeftBehind,
 } from "./left-behind.js";
 import { mailSyncOffReason } from "./mail-sync-off-refusal.js";
@@ -259,8 +259,11 @@ const NO_TO_ADDRESS_MESSAGE = "Add a To address before sending.";
  */
 const QUOTE_LOADING_MESSAGE = "Loading the message you're quoting.";
 
-const DRAFT_GONE_MESSAGE =
-	"This draft is no longer here. It was moved to another account, sent or deleted somewhere else. What you typed is still below, but it is not saved. Look in Drafts and Sent first. To go on with this text, copy it into a new message.";
+const DRAFT_GONE =
+	"This draft is no longer here. It was moved to another account, sent or deleted somewhere else. What you typed is still below, but it is not saved. Look in Drafts and Sent first.";
+const DRAFT_GONE_MESSAGE = `${DRAFT_GONE} To go on with this text, copy it into a new message.`;
+/** A new message has neither the files nor the quote. */
+const FORWARD_GONE_MESSAGE = `${DRAFT_GONE} To go on, copy this text, discard this draft and press Forward on the same mail again. Its files come along.`;
 
 const NOT_SAVED: ComposeSaveState = {
 	status: "unsaved",
@@ -592,6 +595,11 @@ export const ComposeForm = ({
 	/** The original that the draft was missing when it was read. */
 	const [savedMissingId, setSavedMissingId] = useState<string | null>();
 	/**
+	 * A finished forward from Drafts without any file. One that was saved before
+	 * files came along looks the same as one whose original had none.
+	 */
+	const [mayMissFiles, setMayMissFiles] = useState(false);
+	/**
 	 * The mode the fields on screen were last written for, so the original fills
 	 * them once per answer however often it loads. A draft that is resumed holds
 	 * what its reader saved and must not be overwritten when it mounts — but a
@@ -817,6 +825,7 @@ export const ComposeForm = ({
 		if (fieldsDraft === openDraft) return;
 		setDocumentHoldsQuote(outboxMessageId !== undefined);
 		setSavedMissingId(undefined);
+		setMayMissFiles(false);
 		seededModeRef.current =
 			outboxMessageId !== undefined ? modeRef.current : undefined;
 		recipientEdits.clear();
@@ -930,6 +939,11 @@ export const ComposeForm = ({
 		if (!shown) return;
 		if (unsaved) seededModeRef.current = modeRef.current;
 		openDraft.accountId ??= draftData?.accountId;
+		setMayMissFiles(
+			!draftData?.inReplyTo &&
+				!draftData?.attachments.length &&
+				isForwardText(shown.textBody ?? ""),
+		);
 		fillFields(shown, !unsaved);
 		setDraftLoaded(true);
 	}, [
@@ -1186,7 +1200,7 @@ export const ComposeForm = ({
 		// The last one is the first to come back, and the notice is about typed text.
 		const apart = [...others]
 			.sort((a, b) => Number(a.isTypedHere) - Number(b.isTypedHere))
-			.map(({ edits }) => keepAsNewMessage(edits))
+			.map(({ edits }) => keepAsNewMessage(openDraft, edits))
 			.at(-1);
 		if (!apart) return;
 		notify(apart, "save", {
@@ -1442,6 +1456,7 @@ export const ComposeForm = ({
 		!original &&
 		attachmentItems.length > 0;
 	const filesAreIn = !awaitsOriginal && hasAllFiles(filesToBring);
+	const takenOutCount = openDraft.takenOut.size;
 	/** Until it is complete, a forward stays on its account: a move gives it another id. */
 	const savesUnder =
 		filesAreIn || !openDraft.accountId
@@ -1456,15 +1471,6 @@ export const ComposeForm = ({
 	const autosavesUnder = keepsAccount
 		? (openDraft.accountId ?? selectedAccountId)
 		: savesUnder;
-	/**
-	 * Nothing in its text says which files its original had. Text that was kept
-	 * for a new message has no date, and its files are not on it either.
-	 */
-	const isWithoutItsFiles =
-		!isQuoting &&
-		documentHoldsQuote &&
-		!draftData?.inReplyTo &&
-		mayMissFiles(draftData?.createdAt ?? 0, body.text);
 
 	// The save before this one may have gone through, so nothing kept this text.
 	useEffect(() => {
@@ -1570,6 +1576,7 @@ export const ComposeForm = ({
 	// asked for.
 	const spellcheck = useMemo(() => composeSpellcheck(pushError), [pushError]);
 
+	const goneMessage = isForwarding ? FORWARD_GONE_MESSAGE : DRAFT_GONE_MESSAGE;
 	const filledDraftRef = useRef<OpenDraft>(undefined);
 	// The next new message starts empty while this one is saved or sent, and gets
 	// this text back only when that fails. Another layout opens a new composer at
@@ -1590,7 +1597,7 @@ export const ComposeForm = ({
 	const readinessFor = useCallback(
 		(toCount: number, unparsed: UnparsedField | undefined): SendReadiness => {
 			if (isSending) return { status: "sending" };
-			if (draftIsGone) return { status: "blocked", reason: DRAFT_GONE_MESSAGE };
+			if (draftIsGone) return { status: "blocked", reason: goneMessage };
 			if (newer)
 				return { status: "blocked", reason: CHANGED_ELSEWHERE_MESSAGE };
 			if (!selectedAccountId) {
@@ -1626,6 +1633,7 @@ export const ComposeForm = ({
 		[
 			isSending,
 			draftIsGone,
+			goneMessage,
 			newer,
 			selectedAccountId,
 			selectedAccountMailOffReason,
@@ -1668,6 +1676,7 @@ export const ComposeForm = ({
 			openDraft.keptUnder !== undefined ||
 			subjectEditedRef.current ||
 			body.text !== initialText ||
+			takenOutCount > 0 ||
 			toAddresses.length + ccAddresses.length + bccAddresses.length > 0;
 		if (
 			!openDraft.id &&
@@ -1720,6 +1729,7 @@ export const ComposeForm = ({
 		initialText,
 		draftIsUnchanged,
 		editableContent,
+		takenOutCount,
 		toAddresses,
 		ccAddresses,
 		bccAddresses,
@@ -1880,7 +1890,7 @@ export const ComposeForm = ({
 				const finish = (messageId: string) => {
 					const next =
 						openDraft.typedSince && !openDraft.shownIn
-							? keepAsNewMessage(JSON.parse(openDraft.typedSince))
+							? keepAsNewMessage(openDraft, JSON.parse(openDraft.typedSince))
 							: undefined;
 					if (next)
 						notify(next, "save", {
@@ -1890,7 +1900,7 @@ export const ComposeForm = ({
 						});
 					for (const { edits, isTypedHere } of openDraft.others) {
 						if (!isTypedHere) continue;
-						const apart = keepAsNewMessage(edits);
+						const apart = keepAsNewMessage(openDraft, edits);
 						notify(apart, "save", {
 							severity: "warning",
 							title: "Your other text wasn't sent",
@@ -2224,7 +2234,7 @@ export const ComposeForm = ({
 							<AlertDescription>
 								{openDraft.isClosed
 									? SENT_WITHOUT_LAST_CHANGES_MESSAGE
-									: DRAFT_GONE_MESSAGE}
+									: goneMessage}
 							</AlertDescription>
 						</Alert>
 					) : null}
@@ -2242,7 +2252,7 @@ export const ComposeForm = ({
 						/>
 					) : picturesLeftOut.length > 0 ? (
 						<ComposeLeftBehindAlert pictures={picturesLeftOut} />
-					) : isWithoutItsFiles ? (
+					) : mayMissFiles && !isQuoting ? (
 						<ComposeMayMissFilesAlert />
 					) : null}
 					{sourceBodyFailed || quoteNeedsReload ? (
@@ -2367,7 +2377,13 @@ export const ComposeForm = ({
 						onBlocked={reportBlocked}
 						onDiscard={other ? () => setAsks("draft") : handleDiscard}
 						save={
-							openDraft.isClosed ? undefined : newer ? NOT_SAVED : saveState
+							openDraft.isClosed
+								? undefined
+								: draftIsGone
+									? { status: "error" }
+									: newer
+										? NOT_SAVED
+										: saveState
 						}
 						onAttach={(files) => {
 							void attach(files);

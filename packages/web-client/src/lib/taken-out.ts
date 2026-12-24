@@ -19,6 +19,7 @@ export const writeTakenOut = (
 	outboxMessageId: string,
 	partPaths: ReadonlySet<string>,
 ): void => {
+	if (partPaths.size === 0) return;
 	try {
 		localStorage.setItem(
 			keyOf(outboxMessageId),
@@ -26,5 +27,14 @@ export const writeTakenOut = (
 		);
 	} catch {
 		// Without storage the file is in the list again, where it can be taken out.
+	}
+};
+
+export const dropTakenOut = (outboxMessageId: string | undefined): void => {
+	if (!outboxMessageId) return;
+	try {
+		localStorage.removeItem(keyOf(outboxMessageId));
+	} catch {
+		// Without storage there is nothing to drop.
 	}
 };

@@ -50,6 +50,7 @@ import { useMemo } from "react";
 import { useLayoutTier } from "../../hooks/useLayoutTier";
 import { groupDraftSections } from "../../lib/drafts";
 import { useMailContext } from "../../lib/mail-context";
+import { dropTakenOut } from "../../lib/taken-out";
 import { useComposeDraftId, useEditDraft, useOpenThread } from "../../routing";
 import { ListHeader } from "./ListHeader";
 
@@ -221,7 +222,8 @@ export function DraftsView({
 
 	const deleteMutation = useMutation({
 		...outboxDetailOperationsDeleteOutboxMessageMutation(),
-		onSuccess: () => {
+		onSuccess: (_answer, { path }) => {
+			dropTakenOut(path.outboxMessageId);
 			queryClient.invalidateQueries({
 				queryKey: outboxOperationsListOutboxMessagesQueryKey(),
 			});

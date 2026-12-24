@@ -34,6 +34,7 @@ import {
 import { remitHasMail } from "../lib/outbox-status";
 import { registerUpdateBlocker } from "../lib/pwa-update";
 import { sessionStore } from "../lib/session-storage";
+import { dropTakenOut, writeTakenOut } from "../lib/taken-out";
 
 export type ImmediateSave =
 	| ({ outcome: "saved" } & SavedDraft)
@@ -91,6 +92,8 @@ interface Kept {
 	mayBeSent?: boolean;
 	/** As the draft has it. A copy from an older app has none. */
 	known?: string[];
+	/** The files of the original that stay out of a forward without an id. */
+	takenOut?: string[];
 	edits: UnsavedEdits;
 }
 
@@ -187,6 +190,7 @@ const keepUnsavedEdits = (
 		seed: place.seed,
 		mayBeSent: draft.mayBeSent,
 		known: draft.known,
+		takenOut: [...draft.takenOut],
 		edits,
 	} satisfies Kept);
 	writeKept(keptUnder, value);
@@ -266,6 +270,7 @@ export const takeUnsavedEdits = (
 	const kept = key && readChecked<Kept>(partitionKey, key);
 	if (!kept) return undefined;
 	if (kept.mayBeSent) draft.mayBeSent = true;
+	for (const partPath of kept.takenOut ?? []) draft.takenOut.add(partPath);
 	draft.keptUnder = key;
 	draft.known = [...(kept.known ?? []), ...draft.known, textIdOf(kept.edits)];
 	return kept.edits;
@@ -615,9 +620,10 @@ export const useSaveDraft = ({
 
 	/** Text that is not in the mail that went out is a new message. */
 	const keepAsNewMessage = useCallback(
-		(data: UnsavedEdits): OpenDraft => {
+		(from: OpenDraft, data: UnsavedEdits): OpenDraft => {
 			const next = newOpenDraft(undefined);
 			next.isLeft = true;
+			next.takenOut = new Set(from.takenOut);
 			stash(next, data);
 			return next;
 		},
@@ -641,7 +647,9 @@ export const useSaveDraft = ({
 			// no harm.
 			const isNewest = draft.written === contentOf(draft, data);
 			const others = `${OTHER_TEXTS}${draft.id}`;
+			dropTakenOut(draft.id);
 			draft.id = outboxMessageId;
+			if (!draft.isClosed) writeTakenOut(outboxMessageId, draft.takenOut);
 			if (draft.others.length > 0) {
 				removeKept(others);
 				setOtherTexts(draft, draft.others);
@@ -903,6 +911,7 @@ export const useSaveDraft = ({
 			updateOpenDraft(draft, { isClosed: true, isGone: false });
 			dropUnsavedEdits(draft);
 			if (draft.others.length > 0) setOtherTexts(draft, []);
+			dropTakenOut(draft.id);
 		},
 		[cancelScheduledSave, setOtherTexts],
 	);
