@@ -1366,6 +1366,7 @@ export const ComposeForm = ({
 		!original &&
 		attachmentItems.length > 0;
 	const filesAreIn = !awaitsOriginal && hasAllFiles(filesToBring);
+	const takenOutCount = openDraft.takenOut.size;
 	/** Until it is complete, a forward stays on its account: a move gives it another id. */
 	const savesUnder =
 		filesAreIn || !openDraft.accountId
@@ -1580,6 +1581,7 @@ export const ComposeForm = ({
 			openDraft.keptUnder !== undefined ||
 			subjectEditedRef.current ||
 			body.text !== initialText ||
+			takenOutCount > 0 ||
 			toAddresses.length + ccAddresses.length + bccAddresses.length > 0;
 		if (
 			!openDraft.id &&
@@ -1642,6 +1644,7 @@ export const ComposeForm = ({
 		initialText,
 		draftIsUnchanged,
 		editableContent,
+		takenOutCount,
 		toAddresses,
 		ccAddresses,
 		bccAddresses,
@@ -1802,7 +1805,7 @@ export const ComposeForm = ({
 				const finish = (messageId: string) => {
 					const next =
 						openDraft.typedSince && !openDraft.shownIn
-							? keepAsNewMessage(JSON.parse(openDraft.typedSince))
+							? keepAsNewMessage(openDraft, JSON.parse(openDraft.typedSince))
 							: undefined;
 					if (next)
 						notify(next, "save", {

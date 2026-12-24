@@ -470,9 +470,6 @@ export class ComposeAttachmentController {
 					entry.state.status === "waiting" && !isTakenOut(owner, entry),
 			);
 			if (!next?.origin) return;
-			// Also what was taken out before there was a draft.
-			if (draft.takenOut.size > 0)
-				writeTakenOut(outboxMessageId, draft.takenOut);
 			const copy = this.copy(owner, next.key, next.origin, outboxMessageId);
 			owner.copying = {
 				key: next.key,
@@ -796,7 +793,10 @@ export class ComposeAttachmentController {
 			)
 			.then(
 				() => null,
-				(error: unknown) => error ?? new Error("the request failed"),
+				(error: unknown) => {
+					if (isNotFound(error)) updateOpenDraft(draft.draft, { isGone: true });
+					return error ?? new Error("the request failed");
+				},
 			);
 	};
 
@@ -926,7 +926,7 @@ export class ComposeAttachmentController {
 			for (const listener of this.removedListeners) listener(entry.contentId);
 			return;
 		}
-		if (serverId === null) return;
+		if (serverId === null || owner.draft.isGone) return;
 		this.set([
 			...this.entries,
 			{

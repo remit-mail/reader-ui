@@ -32,6 +32,7 @@ import {
 import { remitHasMail } from "../lib/outbox-status";
 import { registerUpdateBlocker } from "../lib/pwa-update";
 import { sessionStore } from "../lib/session-storage";
+import { dropTakenOut, writeTakenOut } from "../lib/taken-out";
 
 export type ImmediateSave =
 	| ({ outcome: "saved" } & SavedDraft)
@@ -87,6 +88,8 @@ interface Kept {
 	seed?: string;
 	/** As the draft has it, so the next save reads the mail first after a reload too. */
 	mayBeSent?: boolean;
+	/** The files of the original that stay out of a forward without an id. */
+	takenOut?: string[];
 	edits: UnsavedEdits;
 }
 
@@ -175,6 +178,7 @@ const keepUnsavedEdits = (
 		partitionKey: partitionKey ?? checkedHere.get(keptUnder) ?? null,
 		seed: place.seed,
 		mayBeSent: draft.mayBeSent,
+		takenOut: [...draft.takenOut],
 		edits,
 	} satisfies Kept);
 	writeKept(keptUnder, value);
@@ -242,6 +246,7 @@ export const takeUnsavedEdits = (
 	}
 	if (kept.partitionKey) checkedHere.set(key, kept.partitionKey);
 	if (kept.mayBeSent) draft.mayBeSent = true;
+	for (const partPath of kept.takenOut ?? []) draft.takenOut.add(partPath);
 	draft.keptUnder = key;
 	return kept.edits;
 };
@@ -519,9 +524,10 @@ export const useSaveDraft = ({
 
 	/** Text typed after Send is not in the mail that went out, so it is a new message. */
 	const keepAsNewMessage = useCallback(
-		(data: DraftData): OpenDraft => {
+		(sent: OpenDraft, data: DraftData): OpenDraft => {
 			const next = newOpenDraft(undefined);
 			next.isLeft = true;
+			next.takenOut = new Set(sent.takenOut);
 			stash(next, data);
 			return next;
 		},
@@ -544,7 +550,9 @@ export const useSaveDraft = ({
 			// first write is queued already, the same text goes out twice, which does
 			// no harm.
 			const isNewest = draft.written === contentOf(draft, data);
+			dropTakenOut(draft.id);
 			draft.id = outboxMessageId;
+			if (!draft.isClosed) writeTakenOut(outboxMessageId, draft.takenOut);
 			// Another composer can have looked for it under the old id.
 			updateOpenDraft(draft, { isGone: false });
 			// Text typed since is kept under the id from here on.
@@ -778,6 +786,7 @@ export const useSaveDraft = ({
 			closedHereRef.current.add(draft);
 			updateOpenDraft(draft, { isClosed: true, isGone: false });
 			dropUnsavedEdits(draft);
+			dropTakenOut(draft.id);
 		},
 		[cancelScheduledSave],
 	);
