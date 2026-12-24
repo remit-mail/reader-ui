@@ -1,11 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { NoticePlaces } from "./notice-place.js";
 import { PageBanner, type PageBannerEntry } from "./page-banner.js";
+import { SidePanel } from "./side-panel.js";
+import { Button } from "./ui/button.js";
+import { Input } from "./ui/input.js";
 
 /**
- * The page-wide banner (#55), over the top of the page, so the page keeps its
- * place. It names its own severity out loud rather than leaving colour to carry
+ * The page-wide banner (#55), over the top of the page on a desktop and at the
+ * foot of it on a phone, so the page keeps its place. It names its own severity out loud rather than leaving colour to carry
  * the meaning.
  *
  * Every error banner carries a prefilled report link, so reporting a failure
@@ -236,7 +240,52 @@ export const LongReason: Story = {
 			name: "Try again",
 		});
 		await expect(retry.getBoundingClientRect().bottom).toBeLessThan(
-			window.innerHeight / 2,
+			window.innerHeight,
 		);
+		await expect(
+			screen.getByLabelText("Notifications").getBoundingClientRect().height,
+		).toBeLessThan(window.innerHeight / 2);
 	},
 };
+
+const panel = (phone: "page" | "sheet"): Story => ({
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	args: banner({
+		severity: "error",
+		title: "Couldn't save calendar",
+		detail: "The calendar server did not answer.",
+	}),
+	render: (args) => (
+		<NoticePlaces>
+			<Page {...args} />
+			<SidePanel
+				open
+				onClose={() => undefined}
+				title="Edit calendar"
+				phone={phone}
+				footer={<Button>Save</Button>}
+			>
+				<Input aria-label="Name" placeholder="Name" />
+			</SidePanel>
+		</NoticePlaces>
+	),
+	play: async () => {
+		// By role, so it is inside what a screen reader reaches.
+		const notice = await screen.findByRole("region", { name: "Notifications" });
+		const save = screen.getByRole("button", { name: "Save" });
+		const close = screen.getByRole("button", { name: "Close" });
+		await waitFor(async () => {
+			const { top, bottom } = notice.getBoundingClientRect();
+			await expect(bottom).toBeLessThanOrEqual(
+				(phone === "page" ? save : close).getBoundingClientRect().top,
+			);
+			await expect(top).toBeGreaterThanOrEqual(0);
+		});
+	},
+});
+
+/** A panel that fills the phone holds the notice right above its buttons. */
+export const InAPanelOnThePhone = panel("page");
+
+/** Over the dimmed page, right above the sheet. */
+export const AboveASheetOnThePhone = panel("sheet");

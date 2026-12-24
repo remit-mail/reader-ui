@@ -3,10 +3,6 @@ import { type HttpHandler, HttpResponse, http } from "msw";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import {
-	calendarStoryData,
-	STORY_DATE,
-} from "@/mocks/story-frame/calendar-story-fixtures";
-import {
 	composeWorld,
 	INBOX,
 	messageUrl,
@@ -15,7 +11,7 @@ import {
 	type MailHandlerOptions,
 	mailHandlers,
 } from "@/mocks/story-frame/mail-handlers";
-import { mailWorld } from "@/mocks/story-frame/mail-world";
+import { fullNav } from "@/mocks/story-frame/mail-world";
 import { longPress } from "@/mocks/story-frame/touch";
 
 /**
@@ -33,6 +29,8 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
+
+const narrow = { viewport: { value: "mobileNarrow", isRotated: false } };
 
 const page = () => within(document.body);
 const press = async (name: string | RegExp) =>
@@ -54,13 +52,13 @@ const CONTROLS =
 const noticed = () =>
 	document.querySelector<HTMLElement>("[aria-label='Notifications']");
 
-/** What a person can press or type in, outside the notice. */
+/** What a person can press or type in on the top layer, outside the notice. */
 const controls = () =>
 	Array.from(document.querySelectorAll<HTMLElement>(CONTROLS)).filter(
 		(control) =>
 			!noticed()?.contains(control) &&
 			control.getClientRects().length > 0 &&
-			!control.closest("[inert]"),
+			!control.closest("[inert], [aria-hidden='true']"),
 	);
 
 const places = () =>
@@ -86,46 +84,180 @@ const inView = (control: HTMLElement) => {
 
 const visibleHeight = () => window.visualViewport?.height ?? window.innerHeight;
 
+/** Whether the notice is what a finger meets there. */
+const isNoticeAt = (x: number, y: number) =>
+	noticed()?.contains(document.elementFromPoint(x, y)) ?? false;
+
+const coveredByNotice = () =>
+	controls().filter((control) => {
+		const { left, top, right, bottom } = inView(control);
+		return (
+			bottom - top > 1 && isNoticeAt((left + right) / 2, (top + bottom) / 2)
+		);
+	});
+
 /** The notice is in view and lies over no control, and every control stayed put. */
 const coversAndMovesNothing = async (
-	title: string,
+	title: string | RegExp,
 	before: Map<HTMLElement, string>,
 ) => {
-	// By its role, so a screen reader hears it in what lies on top.
-	const text = await page().findByText(title);
 	await waitFor(async () => {
-		const notice = noticed()?.getBoundingClientRect();
-		if (!notice) throw new Error("no notice on the screen");
-		await expect(notice.top).toBeGreaterThanOrEqual(0);
+		// Found again each time: it moves along when what lies on top closes.
+		const text = page().getByText(title);
+		const { left, top } = text.getBoundingClientRect();
+		await expect(isNoticeAt(left + 4, top + 4)).toBe(true);
 		const card = text.closest("[data-slot='alert']")?.getBoundingClientRect();
 		await expect(card?.bottom).toBeLessThanOrEqual(visibleHeight());
-		await expect(
-			noticed()?.contains(
-				document.elementFromPoint(
-					text.getBoundingClientRect().left + 4,
-					text.getBoundingClientRect().top + 4,
-				),
-			),
-		).toBe(true);
-
-		const covered = controls().filter((control) => {
-			const { left, top, right, bottom } = inView(control);
-			return (
-				bottom - top > 1 &&
-				right - left > 1 &&
-				noticed()?.contains(
-					document.elementFromPoint((left + right) / 2, (top + bottom) / 2),
-				)
-			);
-		});
-		await expect(covered).toEqual([]);
+		await expect(coveredByNotice()).toEqual([]);
 		const after = places();
-		const moved = [...before].filter(
-			([control, place]) => after.has(control) && after.get(control) !== place,
-		);
-		await expect(moved).toEqual([]);
+		await expect(
+			[...before].filter(
+				([control, place]) =>
+					after.has(control) && after.get(control) !== place,
+			),
+		).toEqual([]);
+		// Roles leave out what a screen reader can't reach behind an open message.
+		await expect([
+			...page().queryAllByRole("alert"),
+			...page().queryAllByRole("status"),
+		]).toContain(text.closest("[role]"));
 	});
-	await expect(page().getAllByRole(/^(alert|status)$/)).toContain(
-		text.closest("[role]"),
+};
+
+const labelRefused = {
+	msw: {
+		handlers: [
+			http.post("/api/messages/labels", refused),
+			...mailHandlers({ ...composeWorld(), labels: fullNav().labels }),
+		],
+	},
+};
+
+const labelTicked = async () => {
+	await longPress(await page().findByRole("option", { name: /Lunch/ }));
+	const before = places();
+	await press("More actions");
+	await userEvent.click(
+		await page().findByRole("menuitem", { name: /Apply label/ }),
 	);
+	await userEvent.click(await page().findByRole("menuitem", { name: "To do" }));
+	await coversAndMovesNothing(/^Couldn't label/, before);
+};
+
+/** Labelling ticked mail fails. The bar that acts on it stays free. */
+export const SelectionBar: Story = {
+	parameters: labelRefused,
+	play: async () => {
+		await labelTicked();
+		await expect(
+			page().getByRole("button", { name: "Move selected messages to Trash" }),
+		).toBeVisible();
+	},
+};
+
+export const SelectionBarNarrow: Story = {
+	...SelectionBar,
+	globals: narrow,
+};
+
+/** The notice goes above the bar of the email. */
+export const OpenEmail: Story = {
+	args: { url: messageUrl("lunch") },
+	parameters: answering(
+		{},
+		http.patch("/api/messages/:messageId/flags", refused),
+	),
+	play: async () => {
+		await press("More");
+		const star = await page().findByRole("button", { name: /^Star/ });
+		const before = places();
+		await userEvent.click(star);
+		await coversAndMovesNothing("Couldn't star message", before);
+	},
+};
+
+const sendDraft = async () => {
+	await page().findByRole("button", { name: "Remove ada@acme.example" });
+	await page().findByTestId("compose-body");
+	const before = places();
+	await press("Send");
+	await coversAndMovesNothing("Couldn't send message", before);
+	await expect(page().getByRole("button", { name: "Close" })).toBeVisible();
+};
+
+/** Close and Send stay free, and a screen reader hears it inside the open message. */
+export const Composer: Story = {
+	args: { url: `/mail/${INBOX}/compose/out-misspelt` },
+	parameters: answering({ send: "unanswered" }),
+	play: sendDraft,
+};
+
+export const ComposerNarrow: Story = { ...Composer, globals: narrow };
+
+/** The Send row stands halfway up the page, so the notice goes to its foot. */
+export const ShortReply: Story = {
+	args: { url: `${messageUrl("lunch")}/reply` },
+	parameters: answering({ send: "unanswered" }),
+	play: async () => {
+		await page().findByRole("button", { name: "Remove ada@acme.example" });
+		await page().findByText("Ada Fennimore wrote:");
+		const before = places();
+		await press("Send");
+		await coversAndMovesNothing("Couldn't send message", before);
+	},
+};
+
+const caretBottom = () =>
+	window.getSelection()?.getRangeAt(0).getClientRects()[0]?.bottom ?? 0;
+
+/** The notice ends above the keyboard, and the line that is written stays in view. */
+export const WhileTyping: Story = {
+	args: { url: `/mail/${INBOX}/compose/out-long-reply` },
+	parameters: answering({ draftSave: "refused" }),
+	beforeEach: () => {
+		const viewport = window.visualViewport;
+		if (!viewport) return;
+		Object.defineProperty(viewport, "height", {
+			configurable: true,
+			get: () => window.innerHeight - 320,
+		});
+		return () => {
+			Reflect.deleteProperty(viewport, "height");
+			viewport.dispatchEvent(new Event("resize"));
+		};
+	},
+	play: async () => {
+		const point = await page().findByText(/^Point 4\./);
+		await userEvent.click(point);
+		const line = document.createRange();
+		line.selectNodeContents(point);
+		line.collapse(false);
+		window.getSelection()?.removeAllRanges();
+		window.getSelection()?.addRange(line);
+		await userEvent.keyboard(" Yes.");
+		const title = await page().findByText("Couldn't save draft");
+		await waitFor(async () => {
+			const notice = title
+				.closest("[data-slot='alert']")
+				?.getBoundingClientRect();
+			await expect(notice?.bottom).toBeLessThanOrEqual(visibleHeight());
+			await expect(caretBottom()).toBeGreaterThan(0);
+			await expect(caretBottom()).toBeLessThanOrEqual(notice?.top ?? 0);
+		});
+	},
+};
+
+export const WhileTypingNarrow: Story = { ...WhileTyping, globals: narrow };
+
+/** The notice is still there when a wizard opens. Exit and Delete stay free. */
+export const DeleteWizard: Story = {
+	parameters: labelRefused,
+	play: async () => {
+		await labelTicked();
+		await press("Move selected messages to Trash");
+		await page().findByRole("button", { name: "Exit" });
+		const title = await page().findByText(/^Couldn't label/);
+		await waitFor(() => expect(title).toBeVisible());
+		await expect(coveredByNotice()).toEqual([]);
+	},
 };
