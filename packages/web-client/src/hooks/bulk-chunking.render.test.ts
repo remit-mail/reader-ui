@@ -16,7 +16,6 @@ import { BULK_ACTION_CHUNK_SIZE } from "../lib/bulk-actions";
 import { UNIFIED_INBOX } from "../lib/collection-criteria";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { type HttpMock, httpError, mockFetch } from "../test-support/http";
-import { useApplyLabel } from "./useApplyLabel";
 import { useCollectionUnreadCount } from "./useCollectionThreads";
 import { useDeleteMessages } from "./useDeleteMessages";
 import { useToggleReadFor } from "./useMarkAsRead";
@@ -165,18 +164,6 @@ describe("the other verbs a selection reaches", () => {
 		assert.deepEqual(sentSizes(), [BULK_ACTION_CHUNK_SIZE, 1]);
 		for (const call of http.calls) {
 			assert.equal((call.body as { isRead?: boolean })?.isRead, true);
-		}
-	});
-
-	it("labels 101 messages in chunks, each carrying the label", async () => {
-		const hook = mountHook(() => useApplyLabel({ mailboxId: INBOX }));
-
-		void hook()(ids(BULK_ACTION_CHUNK_SIZE + 1), "lbl-1");
-		await settle();
-
-		assert.deepEqual(sentSizes(), [BULK_ACTION_CHUNK_SIZE, 1]);
-		for (const call of http.calls) {
-			assert.equal((call.body as { labelId?: string })?.labelId, "lbl-1");
 		}
 	});
 });

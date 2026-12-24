@@ -87,6 +87,19 @@ const applyLabel = async () => {
 	);
 };
 
+const pressDelete = async () => {
+	await userEvent.click(
+		page().getByRole("button", { name: "Move selected messages to Trash" }),
+	);
+	await userEvent.click(
+		await page().findByRole("button", { name: "Continue" }),
+	);
+	await userEvent.click(await page().findByRole("button", { name: "Delete" }));
+};
+
+const laterRow = () =>
+	page().findByRole("option", { name: /Invoice #1180/ }, routeLoad);
+
 /** The rows that load while the list scrolls are ticked as well. */
 export const Selected: Story = {
 	play: async () => {
@@ -94,13 +107,27 @@ export const Selected: Story = {
 		const list = page().getByRole("listbox");
 		list.scrollTop = list.scrollHeight;
 		fireEvent.scroll(list);
-		const later = await page().findByRole(
-			"option",
-			{ name: /Invoice #1180/ },
-			routeLoad,
-		);
-		await expect(later).toHaveAttribute("aria-selected", "true");
+		await expect(await laterRow()).toHaveAttribute("aria-selected", "true");
 		await expect(page().getByText(/All 230 matching/)).toBeVisible();
+	},
+};
+
+/** They stay ticked beside the wizard while the delete goes on. */
+export const Deleting: Story = {
+	parameters: answering(
+		http.post("/api/messages/delete", () => new Promise<never>(() => {})),
+	),
+	play: async (context) => {
+		await Selected.play?.(context);
+		await pressDelete();
+		await expect(
+			await page().findByRole("button", { name: "Stop the run" }),
+		).toBeVisible();
+		const later = page().getByRole("option", {
+			name: /Invoice #1180/,
+			hidden: true,
+		});
+		await expect(later).toHaveAttribute("aria-selected", "true");
 	},
 };
 
@@ -196,15 +223,7 @@ export const DeletingOnceTrashIsSet: Story = {
 	})(),
 	play: async () => {
 		await selectAll();
-		await userEvent.click(
-			page().getByRole("button", { name: "Move selected messages to Trash" }),
-		);
-		await userEvent.click(
-			await page().findByRole("button", { name: "Continue" }),
-		);
-		await userEvent.click(
-			await page().findByRole("button", { name: "Delete" }),
-		);
+		await pressDelete();
 		await userEvent.click(
 			await page().findByRole("treeitem", { name: /Set Archive/ }, routeLoad),
 		);

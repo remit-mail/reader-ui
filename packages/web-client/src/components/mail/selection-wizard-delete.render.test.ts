@@ -545,7 +545,7 @@ const pressInMenu = async (
 	}
 };
 
-it("labels every message of a whole search, and says so when an answer is lost", async () => {
+it("labels every message of a whole search, says so when an answer is lost, and then only the ticked rows", async () => {
 	let losesAnswer = true;
 	const { mounted, requests, matching } = await selectWholeSearch(() => {
 		if (losesAnswer && requests.to("/messages/labels").length === 3)
@@ -565,6 +565,13 @@ it("labels every message of a whole search, and says so when an answer is lost",
 	await pressInMenu(mounted, "Apply label", "Projects");
 	await mounted.waitFor(() => requests.to("/messages/labels").length === 15);
 	assert.deepEqual(sentTo(requests, "/messages/labels").slice(300), matching);
+	await mounted.waitFor(() => !mounted.text().includes("Labelling"));
+	press(mounted, { key: "j" });
+	press(mounted, { key: "x" });
+	await mounted.waitFor(() => mounted.text().includes("49 messages selected"));
+	await pressInMenu(mounted, "Apply label", "Projects");
+	await mounted.waitFor(() => requests.to("/messages/labels").length === 16);
+	assert.deepEqual(sentTo(requests, "/messages/labels").slice(1500), TICKED);
 	for (const { body } of requests.to("/messages/labels")) {
 		assert.equal(body?.labelId, "lbl-1");
 		assert.equal(body?.action, "Apply");

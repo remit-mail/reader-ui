@@ -295,7 +295,7 @@ export const runChunkedAction = async (
  *
  * A selection is not always assembled by a surface that owns a progress bar —
  * a reading pane or a menu hands a raw id list to `useDeleteMessages`,
- * `useMoveMessages`, `useToggleReadFor` and `useApplyLabel`, and select-all over
+ * `useMoveMessages` and `useToggleReadFor`, and select-all over
  * a 200-row search would send all 200 in one call, which the endpoint rejects
  * outright. Splitting the send inside those hooks puts the cap where the call is
  * made, so every caller is covered by construction rather than by remembering.

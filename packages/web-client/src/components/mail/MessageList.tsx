@@ -27,7 +27,6 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { useApplyLabel } from "../../hooks/useApplyLabel";
 import { useJunkMailbox } from "../../hooks/useArchiveMailbox";
 import type { OnDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useDeleteOutcome } from "../../hooks/useDeleteOutcome";
@@ -375,10 +374,10 @@ export const MessageList = ({
 
 	// The listed rows of a whole search, also the ones that load once it is selected.
 	const wholeSearchRows = useMemo(() => {
-		if (escalationPhase.kind !== "escalated" || endsSelection) return undefined;
+		if (escalationPhase.kind !== "escalated") return undefined;
 		const found = new Set(escalationPhase.messages.map(({ id }) => id));
 		return new Set(orderedIds.filter((id) => found.has(id)));
-	}, [escalationPhase, endsSelection, orderedIds]);
+	}, [escalationPhase, orderedIds]);
 
 	// `exitSelection` is the one way selection mode ends (#115): cancel, a completed
 	// delete or move, a plain click that collapses a range, switching mailboxes, the
@@ -397,7 +396,7 @@ export const MessageList = ({
 		selectAll,
 		toggleAll,
 		intersectWith,
-	} = useSelection(wholeSearchRows);
+	} = useSelection(endsSelection ? undefined : wholeSearchRows);
 
 	// The selection count is the only source of truth for whether the list is
 	// in multi-select mode (#115). A separate flag needs an effect to reconcile
@@ -412,6 +411,13 @@ export const MessageList = ({
 	useLayoutEffect(() => {
 		clearEscalation();
 	}, [ticks, endsSelection]);
+
+	// A run that ends the selection takes over the rows as they are ticked on screen,
+	// so they stay ticked until it ends, and Escape can still untick them.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only the start of a run hands them over
+	useLayoutEffect(() => {
+		if (endsSelection && wholeSearchRows) selectAll([...wholeSearchRows]);
+	}, [endsSelection]);
 
 	// Set when a keyboard command moves the roving cursor. Real DOM focus then
 	// follows the cursor onto the row once the virtualizer has rendered it, so
@@ -557,13 +563,8 @@ export const MessageList = ({
 					{ panel: true },
 				)
 		: undefined;
-	const applyLabel = useApplyLabel({ mailboxId });
 	const labelSelection = async (labelId: string) => {
-		if (!escalatedSelection) {
-			void applyLabel([...selectedIds], labelId);
-			return;
-		}
-		const { messages } = escalatedSelection;
+		const messages = escalatedSelection?.messages ?? [...selectedIds];
 		const started = await runAction({ kind: "label", labelId }, messages);
 		if (started.kind === "refused")
 			pushError(runRefusedBanner("label", messages.length, started));
