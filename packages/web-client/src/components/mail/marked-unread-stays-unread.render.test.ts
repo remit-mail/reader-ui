@@ -79,7 +79,8 @@ const openMail = async (
 		openThread,
 	};
 	const http = mockFetch(async ({ path, method, body }) => {
-		if (path === "/config") return makeConfig([makeAccount()]);
+		if (path === "/config")
+			return makeConfig([makeAccount({ accountId: "acc-1" })]);
 		if (path === "/settings") return makeUserSettings();
 		if (path === "/sidebar")
 			return makeSidebar([
@@ -88,9 +89,9 @@ const openMail = async (
 		if (path === "/messages/flags") {
 			if (server.refuse) return server.refuse();
 			const marked = new Set(body?.messageIds as string[]);
-			for (const message of messages)
+			for (const [index, message] of messages.entries())
 				if (marked.has(message.messageId))
-					message.isRead = body?.isRead === true;
+					messages[index] = { ...message, isRead: body?.isRead === true };
 			await server.openMark;
 			return { successCount: 1, failureCount: 0 };
 		}
