@@ -246,6 +246,11 @@ describe("the invitation beside the open message", () => {
 			() => harness?.text().includes("Couldn't check your calendars") === true,
 			"the failed check to be stated",
 		);
+		press("Add to calendar");
+		await harness?.waitFor(
+			() => harness?.text().includes("On your calendar") === true,
+			"the card to read back the accepted state",
+		);
 		assert.doesNotMatch(harness?.text() ?? "", /Nothing else is booked/);
 	});
 

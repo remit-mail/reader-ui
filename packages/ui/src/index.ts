@@ -83,7 +83,6 @@ export {
 export type {
 	CalendarAttendee,
 	CalendarClash,
-	CalendarClashCheck,
 	CalendarColorId,
 	CalendarDescriptor,
 	CalendarEventData,
