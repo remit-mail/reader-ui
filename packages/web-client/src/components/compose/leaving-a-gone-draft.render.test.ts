@@ -1,6 +1,6 @@
 /**
  * A draft can be sent or deleted somewhere else while somebody types in it here.
- * Its text can't be saved any more, and it is a new message from the moment
+ * Its text can't be saved there any more, and it is a new draft from the moment
  * somebody leaves it, whichever way they go.
  */
 
@@ -130,7 +130,7 @@ const typeInGoneDraft = async (
 for (const width of [1440, 390])
 	for (const wayOut of ["Close", "Back", "another folder"])
 		for (const known of [true, false])
-			test(`text typed in a draft that is gone comes back after ${wayOut} at ${width} pixels, left ${known ? "after" : "before"} the app knew`, async (t) => {
+			test(`text typed in a draft that is gone is a new draft after ${wayOut} at ${width} pixels, left ${known ? "after" : "before"} the app knew`, async (t) => {
 				const { dom, go, subject, shown, isKnown, typed, created } =
 					await typeInGoneDraft(t, { width, folder: "/mail/inbox/compose" });
 				if (known) await isKnown();
@@ -142,18 +142,18 @@ for (const width of [1440, 390])
 					);
 				else await go("/mail/flagged");
 				await dom.waitFor(() => subject() === null, "the message to go", 4000);
-				await dom.waitFor(
-					() => /To go on with your text, start a new message/.test(shown()),
-					"the way back",
-					4000,
-				);
+				await dom.waitFor(() => created.length > 0, "the new draft", 4000);
+				await dom.wait(200);
 				assert.doesNotMatch(shown(), /Discard draft/);
+				// Whoever saw the alert knows, so nothing is said twice.
+				const said = `"${typed}" was moved, sent or deleted somewhere else. Your text is in Drafts. Look in Sent before you send it.`;
+				assert.equal(shown().includes(said), !known);
+				assert.doesNotMatch(shown(), /Couldn't save draft/);
 
 				await go("/mail/inbox/compose");
-				await dom.waitFor(() => subject()?.value === typed, "the text", 10_000);
 				await dom.wait(AUTOSAVE_MS);
+				assert.equal(subject()?.value, "");
 				assert.deepEqual(created, [typed]);
-				assert.doesNotMatch(shown(), /To go on with your text/);
 			});
 
 test("a reply whose draft is gone goes on as a new draft of that reply", async (t) => {

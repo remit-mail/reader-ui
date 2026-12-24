@@ -1,0 +1,314 @@
+/**
+ * Text that only this tab has is where a person looks for it: in Drafts. It is
+ * saved there as soon as it can be, and until then it has a row of its own.
+ */
+
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, test } from "node:test";
+import { BroadcastChannel } from "node:worker_threads";
+import { indexedDB } from "fake-indexeddb";
+import { act, createElement } from "react";
+import type { DraftData } from "../../hooks/useSaveDraft";
+import { noopTelemetry } from "../../lib/telemetry";
+import {
+	createAppRouter,
+	createBrowserHistory,
+	createDomHarness,
+	RouterProvider,
+} from "../../test-support/browser-app";
+import {
+	makeAccount,
+	makeConfig,
+	makeMailbox,
+	makeSidebar,
+	makeUserSettings,
+} from "../../test-support/fixtures";
+import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
+
+const { textIdOf } = await import("../../lib/draft-text");
+const { installSession } = await import("../../lib/session");
+
+Object.assign(globalThis, { indexedDB });
+const originalChannel = globalThis.BroadcastChannel;
+globalThis.BroadcastChannel = class extends BroadcastChannel {
+	constructor(name: string) {
+		super(name);
+		this.unref();
+	}
+} as unknown as typeof globalThis.BroadcastChannel;
+installSession({
+	getToken: async () => null,
+	signOut: () => {},
+	signInUrl: "/login",
+	stop: () => {},
+	sessionUrl: "/api/session",
+});
+globalThis.BroadcastChannel = originalChannel;
+
+const AUTOSAVE_MS = 2200;
+const DRAFTS = "/mail/mbx-drafts";
+
+const text = (subject: string, to = ["friend@example.com"]): DraftData => ({
+	accountId: "acc-1",
+	toAddresses: to,
+	ccAddresses: [],
+	bccAddresses: [],
+	subject,
+	textBody: "Body",
+});
+const mail = (outboxMessageId: string, subject: string) => ({
+	...text(subject),
+	outboxMessageId,
+	fromAddress: "alice@example.com",
+	references: [],
+	attachments: [],
+	status: "draft",
+	createdAt: 0,
+	updatedAt: 0,
+});
+
+let dom: ReturnType<typeof createDomHarness>;
+let http: HttpMock;
+let history: ReturnType<typeof createBrowserHistory>;
+let go: (to: string) => Promise<void>;
+let stored: Map<string, ReturnType<typeof mail>>;
+let run = 0;
+let id: string;
+let isAway: boolean;
+let isRefused: boolean;
+
+beforeEach(() => {
+	run += 1;
+	id = `draft-${run}`;
+	stored = new Map([[id, mail(id, "Lunch")]]);
+	isAway = false;
+	isRefused = false;
+	sessionStorage.clear();
+});
+afterEach(() => {
+	dom.close();
+	history.destroy();
+	http.restore();
+});
+
+const open = async (at: string, width = 1440) => {
+	http = mockFetch(({ path, method, body }) => {
+		if (path === "/api/session")
+			return { partitionKey: "tenant", expiresAt: null };
+		if (path === "/config")
+			return makeConfig([
+				makeAccount({
+					accountId: "acc-1",
+					folderAppointments: [
+						{ role: "Drafts", source: "Appointed", mailboxId: "mbx-drafts" },
+					],
+				}),
+			]);
+		if (path === "/settings") return makeUserSettings();
+		if (path === "/sidebar")
+			return makeSidebar([
+				makeMailbox({
+					mailboxId: "mbx-drafts",
+					accountId: "acc-1",
+					fullPath: "Drafts",
+					specialUse: ["Drafts"],
+				}),
+			]);
+		if (path.endsWith("/outbox") && method === "POST") {
+			if (isAway) throw new TypeError("Failed to fetch");
+			if (isRefused) return httpError(400, "Refused.");
+			const created = {
+				...mail(`new-${run}-${stored.size}`, ""),
+				...body,
+			} as ReturnType<typeof mail>;
+			stored.set(created.outboxMessageId, created);
+			return created;
+		}
+		const [, wanted] = /\/outbox\/([^/]+)/.exec(path) ?? [];
+		if (path.endsWith("/outbox")) return { items: [...stored.values()] };
+		if (!wanted) return { items: [] };
+		const found = stored.get(wanted);
+		if (!found) return httpError(404, "Not found");
+		if (method === "DELETE") stored.delete(wanted);
+		if (method === "PATCH") Object.assign(found, body);
+		return found;
+	});
+	window.history.replaceState(null, "", at);
+	history = createBrowserHistory();
+	dom = createDomHarness({ viewportWidth: width });
+	const router = createAppRouter(dom.queryClient, noopTelemetry, history);
+	await router.load();
+	dom.renderApp(createElement(RouterProvider, { router }));
+	go = (to) => act(() => router.navigate({ to }));
+};
+const shown = () => document.body.textContent ?? "";
+const shows = (what: RegExp) =>
+	dom.waitFor(() => what.test(shown()), String(what), 5000);
+const subject = () =>
+	document.querySelector<HTMLInputElement>("input[data-subject-field]");
+const row = (name: string) => dom.byText("button", name);
+const subjects = () => [...stored.values()].map((draft) => draft.subject);
+const isKept = () =>
+	Object.keys(sessionStorage).filter((key) => /draft/.test(key));
+/** What an earlier page in this tab left behind. */
+const keep = (key: string, value: object) =>
+	sessionStorage.setItem(
+		`remit:${key}`,
+		JSON.stringify({ partitionKey: "tenant", ...value }),
+	);
+const keepUnsaved = (known = [textIdOf(text("Lunch"))]) =>
+	keep(`unsaved-draft:${id}`, { known, edits: text("Lunch, unsaved") });
+const keepApart = () =>
+	keep(`other-draft-texts:${id}`, {
+		others: [
+			{ edits: text("Put aside"), isTypedHere: true, draftSubject: "Lunch" },
+		],
+	});
+const deleteRow = (name: string) => {
+	const button = row(name).querySelector('[title="Delete draft"]');
+	assert.ok(button);
+	dom.click(button);
+};
+
+test("saves the texts of a draft that went while nobody had it open", async () => {
+	keepUnsaved();
+	keepApart();
+	stored.clear();
+	await open("/mail/inbox");
+	await dom.waitFor(() => stored.size === 2, "the new drafts", 5000);
+	await dom.wait(100);
+
+	assert.deepEqual(subjects().sort(), ["Lunch, unsaved", "Put aside"]);
+	assert.deepEqual(isKept(), []);
+	assert.doesNotMatch(shown(), /no longer here|Couldn't/);
+});
+
+test("leaves the texts of a draft that is still there with that draft", async () => {
+	keepUnsaved();
+	keepApart();
+	await open(DRAFTS);
+	await shows(/To: friend@example\.com/);
+	await dom.wait(200);
+
+	assert.deepEqual(subjects(), ["Lunch"]);
+	assert.equal(isKept().length, 2);
+	assert.doesNotMatch(shown(), /Not saved yet/);
+});
+
+test("makes no second draft of a text that is in Drafts already", async () => {
+	keepUnsaved();
+	stored = new Map([["moved", mail("moved", "Lunch, unsaved")]]);
+	await open(DRAFTS);
+	await dom.waitFor(() => isKept().length === 0, "the text to go", 5000);
+	await dom.wait(100);
+
+	assert.deepEqual(subjects(), ["Lunch, unsaved"]);
+});
+
+for (const width of [1440, 390])
+	test(`shows a text without a To address after a reload at ${width} pixels, and opens it`, async () => {
+		keep("unsaved-draft:compose#1767225600000-0", {
+			edits: text("Not addressed", []),
+		});
+		keep("unsaved-draft:compose#1767225600001-0", {
+			edits: text("The newest", []),
+		});
+		await open(DRAFTS, width);
+		await shows(/Not addressed.*Not saved yet\. Add a To address\./);
+		if (width === 1440) {
+			// A new message that is open already makes room for it.
+			await go(`${DRAFTS}/compose`);
+			await dom.waitFor(() => subject()?.value === "The newest", "it", 5000);
+		}
+
+		dom.click(row("Not addressed"));
+		await dom.waitFor(
+			() => subject()?.value === "Not addressed",
+			"the text",
+			5000,
+		);
+		await go(DRAFTS);
+		await shows(/The newest/);
+		assert.match(shown(), /Not addressed/);
+	});
+
+test("saves a text once remit answers again, and once only when it refuses", async () => {
+	keep("unsaved-draft:compose#1767225600000-0", { edits: text("Waits") });
+	isRefused = true;
+	await open(DRAFTS);
+	await shows(/Waits.*Not saved yet\. To: friend@example\.com/);
+	await dom.wait(200);
+	const posts = () => http.calls.filter(({ method }) => method === "POST");
+	assert.equal(posts().length, 1);
+
+	isRefused = false;
+	await act(() => dom.queryClient.invalidateQueries());
+	await dom.waitFor(() => subjects().includes("Waits"), "the draft", 4000);
+	await shows(/WaitsTo: friend@example\.com/);
+});
+
+test("deletes what opening the draft would have shown with it", async () => {
+	keepUnsaved();
+	await open(DRAFTS);
+	await shows(/To: friend@example\.com/);
+	deleteRow("Lunch");
+	await dom.waitFor(() => stored.size === 0, "the draft to go");
+	await shows(/No drafts/);
+	await dom.wait(200);
+
+	assert.deepEqual(subjects(), []);
+	assert.deepEqual(isKept(), []);
+});
+
+for (const [what, keepIt, name] of [
+	["was put aside", keepApart, "Put aside"],
+	[
+		"a change from somewhere else took the place of",
+		() => keepUnsaved([textIdOf(text("Before that change"))]),
+		"Lunch, unsaved",
+	],
+] as const)
+	test(`gives a text that ${what} a row of its own when its draft is deleted`, async () => {
+		keepIt();
+		await open(DRAFTS);
+		await shows(/To: friend@example\.com/);
+		deleteRow("Lunch");
+		await dom.waitFor(() => subjects().join() === name, "its draft", 4000);
+		await shows(new RegExp(name));
+		assert.deepEqual(isKept(), []);
+	});
+
+test("closes the draft that is open when its row is deleted, and saves nothing", async () => {
+	await open(`${DRAFTS}/compose/${id}`);
+	await dom.waitFor(() => subject()?.value === "Lunch", "it", 5000);
+	await dom.wait(50);
+	dom.type(subject() as HTMLInputElement, "Lunch, typed last");
+	deleteRow("Lunch");
+	await dom.waitFor(() => subject() === null, "the message to close", 4000);
+	await dom.wait(AUTOSAVE_MS);
+
+	assert.deepEqual(subjects(), []);
+	assert.doesNotMatch(shown(), /no longer here|Couldn't/);
+});
+
+test("says where a text is that can't be saved when its draft is gone", async () => {
+	await open(`/mail/inbox/compose/${id}`);
+	await dom.waitFor(() => subject()?.value === "Lunch", "it", 5000);
+	await dom.wait(50);
+	stored.clear();
+	dom.type(subject() as HTMLInputElement, "Lunch on Friday");
+	await shows(/This draft is no longer here/);
+	isAway = true;
+	await go(DRAFTS);
+	await shows(
+		/"Lunch on Friday" was moved, sent or deleted somewhere else\. Your text isn't saved yet\. Open it from Drafts in this tab\./,
+	);
+	assert.match(shown(), /Not saved yet\. To: friend@example\.com/);
+
+	isAway = false;
+	dom.click(row("Lunch on Friday"));
+	await dom.waitFor(() => subject()?.value === "Lunch on Friday", "it", 4000);
+	assert.doesNotMatch(shown(), /no longer here/);
+	await dom.wait(AUTOSAVE_MS);
+	assert.deepEqual(subjects(), ["Lunch on Friday"]);
+});

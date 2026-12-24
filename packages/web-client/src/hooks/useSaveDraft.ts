@@ -24,7 +24,11 @@ import {
 	useSyncExternalStore,
 } from "react";
 import { type OtherText, textIdOf } from "../lib/draft-text";
-import { getErrorStatus, isNotFound } from "../lib/error-classifier";
+import {
+	getErrorStatus,
+	isNotFound,
+	mayHaveHappened,
+} from "../lib/error-classifier";
 import {
 	draftUnderWay,
 	isBeingSaved,
@@ -976,6 +980,10 @@ export const useSaveDraft = ({
 				.catch((error: unknown) => {
 					// A refused first save can be a 404 too, and that has no draft yet.
 					if (draft.id && isDraftGone(error)) markDraftGone(draft);
+					// Remit refused it, so remit doesn't have this text.
+					const last = draft.known.lastIndexOf(text);
+					if (!mayHaveHappened(error))
+						draft.known = draft.known.filter((_, index) => index !== last);
 					if (draft.written === written) draft.written = undefined;
 					throw error;
 				})
