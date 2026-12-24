@@ -49,7 +49,7 @@ describe("what the composer says about a failure", () => {
 	it("points at Drafts before a first save is done again", () => {
 		assert.equal(
 			leftSendFailedDetail(lost, { ...left, hasId: false }, false),
-			`"Lunch" wasn't sent. Remit didn't answer. Look in Drafts first. If it isn't there, press Compose: your text is still there.`,
+			`"Lunch" wasn't sent. Remit didn't answer. Look in Drafts first. If it isn't there, start a new message: your text is still there.`,
 		);
 	});
 });

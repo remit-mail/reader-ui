@@ -18,7 +18,7 @@ export interface LeftMessage {
 }
 
 const OPENS_AGAIN: Record<ComposeMode, string> = {
-	new: "press Compose",
+	new: "start a new message",
 	reply: "press Reply on the same mail",
 	"reply-all": "press Reply all on the same mail",
 	forward: "press Forward on the same mail",
