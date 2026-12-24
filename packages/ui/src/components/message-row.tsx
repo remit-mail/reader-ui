@@ -110,7 +110,7 @@ export function CompactRowBody({ thread }: { thread: ThreadRowData }) {
 			</span>
 			<span
 				className={cn(
-					"w-36 shrink-0 truncate text-xs",
+					"w-36 truncate text-xs",
 					unread ? "font-semibold text-foreground" : "text-muted-foreground",
 				)}
 			>
@@ -137,7 +137,7 @@ export function CompactRowBody({ thread }: { thread: ThreadRowData }) {
 			{thread.settlement && (
 				<MessageSettlementBadge settlement={thread.settlement} />
 			)}
-			<span className="w-11 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+			<span className="min-w-11 shrink-0 whitespace-nowrap text-right text-xs text-muted-foreground tabular-nums">
 				{thread.timeLabel}
 			</span>
 		</>

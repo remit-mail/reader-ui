@@ -200,7 +200,12 @@ export function FiltersList({
 							variant="ghost"
 							size="icon-sm"
 							className="size-11 desktop:size-7"
-							onClick={() => onDelete(filter.filterId)}
+							onClick={(e) => {
+								// By the second click of a double press the next filter has moved
+								// up under the pointer. A key press counts 0.
+								if (e.detail > 1) return;
+								onDelete(filter.filterId);
+							}}
 							disabled={deletingFilterId === filter.filterId}
 							aria-label={`Delete filter ${filter.name}`}
 						>
