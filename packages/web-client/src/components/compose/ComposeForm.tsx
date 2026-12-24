@@ -1209,10 +1209,14 @@ export const ComposeForm = ({
 		openDraft,
 	});
 
-	/** A file that somebody attached again by hand does go along. */
+	/**
+	 * A file that somebody attached again by hand does go along. Browsers call
+	 * every pasted picture `image.png`, so that name doesn't say which one it is.
+	 */
 	const attachedNames = attachmentItems
 		.filter((item) => item.state.status === "attached")
-		.map((item) => item.filename);
+		.map((item) => item.filename)
+		.filter((name) => name !== "image.png");
 	const stillLeftOut = leftOut.filter((name) => {
 		const at = attachedNames.indexOf(name);
 		if (at !== -1) attachedNames.splice(at, 1);

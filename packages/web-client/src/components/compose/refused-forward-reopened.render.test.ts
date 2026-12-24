@@ -597,20 +597,26 @@ describe("a forward that leaves something of its original behind", () => {
 		});
 	}
 
-	it("no longer lists a file that somebody attached by hand", async () => {
-		const sourceMessage = mailWith(html, plan, boat);
+	it("no longer lists a file attached by hand, but a pasted picture proves nothing", async () => {
+		const screenshot = {
+			...plan,
+			partPath: "4",
+			dispositionFilename: "image.png",
+		};
+		const sourceMessage = mailWith(html, plan, boat, screenshot);
 		serve(sourceMessage, TEXT + PICTURE);
-		stored.attachments = [
-			{
-				outboxAttachmentId: "att-1",
-				filename: "plan.pdf",
-				contentType: "application/pdf",
-				sizeBytes: 4,
-				state: "Stored",
-			},
-		];
+		stored.attachments = ["plan.pdf", "image.png"].map((filename) => ({
+			outboxAttachmentId: filename,
+			filename,
+			contentType: "application/octet-stream",
+			sizeBytes: 4,
+			state: "Stored",
+		}));
 		await open({ mode: "forward", sourceMessage, outboxMessageId: DRAFT_ID });
-		assert.match(leftBehind(), /^Not included in this forwarda picture in/);
+		assert.match(
+			leftBehind(),
+			/^Not included in this forwardimage\.png and a picture in/,
+		);
 	});
 
 	it("refuses a mail that is only a picture, also from Drafts", async () => {
