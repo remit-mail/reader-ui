@@ -119,6 +119,7 @@ export interface IntelligenceCalendarActions {
 	onReopenInvite?: () => void;
 	onMuteInvite?: () => void;
 	onOfferOtherTimes: () => void;
+	onCheckCalendarsAgain?: () => void;
 	onRemoveInvite?: () => void;
 	onOpenNewerInvite?: () => void;
 	onToggleSlot: (slot: CalendarSlotPick) => void;
@@ -199,6 +200,7 @@ export function IntelligenceCalendar({
 						calendarName={invite.calendarName}
 						color={invite.color}
 						clashes={invite.clashes}
+						onCheckAgain={actions.onCheckCalendarsAgain}
 						rsvp={invite.rsvp}
 						busy={invite.busy}
 						failure={invite.failure}

@@ -52,7 +52,7 @@ export const ComposeSmtpAlert = ({
 export type ComposeQuoteMode = "reply" | "forward";
 
 /**
- * The source has no text or html part — it is attachments and nothing else.
+ * The source has no text — it is files or pictures and nothing else.
  *
  * A forward of one has nothing of the original to carry: the composer sends a
  * text body and an html body, and no attachments, so the message would arrive
@@ -61,7 +61,7 @@ export type ComposeQuoteMode = "reply" | "forward";
  * these words say the original is not quoted in it. See #1030.
  */
 export const NO_QUOTABLE_BODY_FORWARD_MESSAGE =
-	"This message is attachments only, and attachments aren't forwarded — a forward would arrive with nothing of the original in it.";
+	"This message has no text, and files and pictures aren't forwarded, so nothing of the original would arrive. To pass them on, attach them to a new message.";
 
 export const NO_QUOTABLE_BODY_REPLY_MESSAGE =
 	"This message is attachments only, so there's nothing to quote and your reply goes out without the original.";
@@ -90,21 +90,66 @@ export const composeQuoteMissingMessage = (
 	reason: ComposeQuoteMissingReason,
 ): string => QUOTE_MISSING_MESSAGES[reason][mode];
 
+const listed = (leftBehind: readonly string[]): string =>
+	new Intl.ListFormat("en-GB").format(leftBehind);
+
 /** Shown above the compose form when the source cannot be quoted. */
 export const ComposeQuoteMissingAlert = ({
 	mode,
 	reason,
+	leftBehind = [],
 }: {
 	mode: ComposeQuoteMode;
 	reason: ComposeQuoteMissingReason;
+	/** The files and pictures of the original, where a forward leaves them out. */
+	leftBehind?: readonly string[];
 }) => (
 	<Alert
 		data-testid="compose-quote-missing"
 		className="mx-2 my-2 w-auto *:[svg]:text-warning"
 	>
 		<TriangleAlert aria-hidden="true" />
-		<AlertDescription>
-			{composeQuoteMissingMessage(mode, reason)}
+		<AlertDescription className="wrap-anywhere">
+			<p>{composeQuoteMissingMessage(mode, reason)}</p>
+			{leftBehind.length > 0 ? (
+				<p>Not included: {listed(leftBehind)}.</p>
+			) : null}
 		</AlertDescription>
+	</Alert>
+);
+
+/**
+ * Shown on a forward that goes out without the files and pictures of its
+ * original. That mail is often still open beside it, with its files in view, so
+ * the title says that they are not in this one.
+ */
+export const ComposeLeftBehindAlert = ({
+	leftBehind,
+}: {
+	/** Absent for a saved forward, which doesn't say what its original held. */
+	leftBehind?: readonly string[];
+}) => (
+	<Alert
+		data-testid="compose-left-behind"
+		className="mx-2 my-2 w-auto *:[svg]:text-warning"
+	>
+		<TriangleAlert aria-hidden="true" />
+		{leftBehind ? (
+			<>
+				<AlertTitle>Not included in this forward</AlertTitle>
+				<AlertDescription className="wrap-anywhere">
+					<p className="text-foreground">{listed(leftBehind)}</p>
+					<p>
+						Only the text of the original message goes along. Attach what you
+						want to send with it.
+					</p>
+				</AlertDescription>
+			</>
+		) : (
+			<AlertDescription className="text-foreground">
+				Files and pictures of the original message only go along if you attach
+				them.
+			</AlertDescription>
+		)}
 	</Alert>
 );

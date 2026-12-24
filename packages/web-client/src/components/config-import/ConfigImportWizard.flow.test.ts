@@ -80,21 +80,38 @@ const importedAccount = (
 interface Backend {
 	onImport?: (call: HttpCall) => unknown;
 	accounts?: Array<Record<string, unknown>>;
+	/** What is there until the import is applied. */
+	accountsBefore?: Array<Record<string, unknown>>;
+	/** Stands in for the first read after the import. */
+	onReread?: () => Promise<Response>;
+	onSave?: (call: HttpCall) => unknown;
 }
 
 const done: string[] = [];
 
 const start = (backend: Backend = {}): DomHarness => {
 	done.length = 0;
+	let applied = false;
+	let { onReread } = backend;
 	http = mockFetch((call) => {
 		if (call.path === "/config/import") {
+			applied ||= call.body?.mode === "apply";
 			return backend.onImport?.(call) ?? report();
 		}
 		if (call.path === "/config") {
-			return { accounts: backend.accounts ?? [], mailboxes: [] };
+			if (applied && onReread) {
+				const answer = onReread();
+				onReread = undefined;
+				return answer;
+			}
+			const accounts = applied ? backend.accounts : backend.accountsBefore;
+			return { accounts: accounts ?? [], mailboxes: [] };
 		}
 		if (call.path === "/accounts/test-connection") {
 			return { imapSuccess: true, smtpSuccess: true };
+		}
+		if (call.path === `/accounts/${ACCOUNT_ID}`) {
+			return backend.onSave?.(call) ?? {};
 		}
 		return {};
 	});
@@ -370,39 +387,146 @@ describe("ConfigImportWizard — the credentials the file does not carry", () =>
 		assert.doesNotMatch(dom.text(), /credentials needed/);
 	});
 
-	it("asks for the password for sending too, and stores both, when that has its own login", async () => {
+	it("calls no account connected until they are read, and reads them again on request", async () => {
+		const read = Promise.withResolvers<Response>();
 		const dom = start({
 			onImport: applied(),
-			accounts: [
-				{
-					...importedAccount(),
-					smtpEnabled: true,
-					smtpHost: "smtp.example.test",
-					smtpUsername: "sender@example.test",
-				},
-			],
+			accounts: [importedAccount()],
+			onReread: () => read.promise,
 		});
+		await landAccounts(dom);
+		assert.match(dom.text(), /Loading the accounts…/);
+		assert.match(dom.text(), /Finish later/);
+		assert.doesNotMatch(dom.text(), /All accounts connected|can sync\./);
+
+		read.reject(new TypeError("Failed to fetch"));
+		await dom.waitFor(() => /Couldn't load accounts/.test(dom.text()));
+		assert.doesNotMatch(dom.text(), /All accounts connected|can sync\./);
+
+		dom.click(dom.byText("button", "Retry"));
+		await dom.waitFor(() => /credentials needed/.test(dom.text()));
+	});
+
+	const sender = {
+		...importedAccount(),
+		smtpEnabled: true,
+		smtpHost: "smtp.example.test",
+		smtpUsername: "sender@example.test",
+	};
+
+	const type = (dom: DomHarness, id: string, value: string) => {
+		const input = dom.query<HTMLInputElement>(id);
+		assert.ok(input, `expected ${id}`);
+		dom.type(input, value);
+	};
+
+	const openPassword = async (backend: Backend): Promise<DomHarness> => {
+		const dom = start({ onImport: applied(), ...backend });
 		await landAccounts(dom);
 		dom.click(dom.byText("button", "Enter password"));
 		await dom.flush();
-		const type = (id: string, value: string) => {
-			const input = dom.query<HTMLInputElement>(id);
-			assert.ok(input, `expected ${id}`);
-			dom.type(input, value);
-		};
-		type("#credentials-password", "mailbox-password");
-		dom.click(dom.byText("button", "Test and continue"));
-		assert.match(dom.text(), /Enter your username and both passwords/);
-		type("#credentials-smtp-password", "sending-password");
-		dom.click(dom.byText("button", "Test and continue"));
-		const stored = () => http?.to(`/accounts/${ACCOUNT_ID}`)[0]?.body;
-		await dom.waitFor(() => stored() !== undefined);
+		type(dom, "#credentials-password", "mailbox-password");
+		return dom;
+	};
 
-		const [tested] = http?.to("/accounts/test-connection") ?? [];
-		assert.equal(tested?.body?.smtpUsername, "sender@example.test");
-		assert.equal(tested?.body?.smtpPassword, "sending-password");
-		assert.equal(stored()?.password, "mailbox-password");
-		assert.equal(stored()?.smtpPassword, "sending-password");
+	const saves = () => http?.to(`/accounts/${ACCOUNT_ID}`) ?? [];
+	const tests = () => http?.to("/accounts/test-connection") ?? [];
+
+	for (const smtpEnabled of [true, false]) {
+		it(`asks for the password for sending too, and stores both, when that has its own login and is turned ${smtpEnabled ? "on" : "off"}`, async () => {
+			const dom = await openPassword({
+				accounts: [{ ...sender, smtpEnabled }],
+			});
+			assert.equal(/account sends mail as/.test(dom.text()), smtpEnabled);
+			assert.equal(/Sending is turned off/.test(dom.text()), !smtpEnabled);
+			dom.click(dom.byText("button", "Test and continue"));
+			assert.match(dom.text(), /Enter your username and both passwords/);
+			type(dom, "#credentials-smtp-password", "sending-password");
+			dom.click(dom.byText("button", "Test and continue"));
+			await dom.waitFor(() => saves().length > 0);
+
+			const [tested] = tests();
+			assert.equal(tested?.body?.smtpHost, smtpEnabled ? sender.smtpHost : "");
+			assert.equal(tested?.body?.smtpUsername, "sender@example.test");
+			assert.equal(tested?.body?.smtpPassword, "sending-password");
+			assert.deepEqual(saves()[0]?.body, {
+				password: "mailbox-password",
+				smtpPassword: "sending-password",
+				isActive: true,
+			});
+		});
+	}
+
+	it("keeps both passwords when they can't be saved", async () => {
+		const dom = await openPassword({
+			accounts: [sender],
+			onSave: () => Promise.reject(new TypeError("Failed to fetch")),
+		});
+		type(dom, "#credentials-smtp-password", "sending-password");
+		dom.click(dom.byText("button", "Test and continue"));
+		await dom.waitFor(() => /Failed to fetch/.test(dom.text()));
+		const typed = (id: string) => dom.query<HTMLInputElement>(id)?.value;
+		assert.equal(typed("#credentials-password"), "mailbox-password");
+		assert.equal(typed("#credentials-smtp-password"), "sending-password");
+	});
+
+	const movedFrom = (before: Record<string, unknown>): Backend => ({
+		accountsBefore: [{ ...sender, imapHost: "old.example.test", ...before }],
+		accounts: [sender],
+	});
+
+	it("asks for one password when only the server for reading mail changed", async () => {
+		const dom = await openPassword(movedFrom({}));
+		assert.equal(dom.query("#credentials-smtp-password"), null);
+		dom.click(dom.byText("button", "Test and continue"));
+		await dom.waitFor(() => /Its password stays the same/.test(dom.text()));
+		await dom.waitFor(() => saves().length > 0);
+
+		assert.equal(tests()[0]?.body?.smtpHost, "");
+		assert.deepEqual(saves()[0]?.body, {
+			password: "mailbox-password",
+			isActive: true,
+		});
+	});
+
+	for (const before of [
+		{ smtpHost: "old.example.test" },
+		{ smtpPort: 465 },
+		{ smtpTls: true },
+		{ smtpUsername: "" },
+	]) {
+		it(`asks for both when sending had ${JSON.stringify(before)}`, async () => {
+			const dom = await openPassword(movedFrom(before));
+			assert.ok(dom.query("#credentials-smtp-password"));
+		});
+	}
+
+	it("asks for the password for sending once the server says it has none", async () => {
+		const refusal = "Enter the password of sender. Nothing was saved.";
+		const dom = await openPassword({
+			...movedFrom({}),
+			onSave: (call) =>
+				call.body?.smtpPassword
+					? {}
+					: new Response(
+							JSON.stringify({
+								status: 400,
+								code: "account_password_required",
+								message: refusal,
+							}),
+							{ status: 400 },
+						),
+		});
+		dom.click(dom.byText("button", "Test and continue"));
+		await dom.waitFor(() => dom.query("#credentials-smtp-password") !== null);
+		assert.ok(dom.text().includes(refusal));
+
+		type(dom, "#credentials-smtp-password", "sending-password");
+		dom.click(dom.byText("button", "Test and continue"));
+		await dom.waitFor(() => saves().length > 1);
+		assert.equal(saves()[1]?.body?.password, "mailbox-password");
+		assert.equal(saves()[1]?.body?.smtpPassword, "sending-password");
+		await dom.waitFor(() => /ready/.test(dom.text()));
 	});
 });
 

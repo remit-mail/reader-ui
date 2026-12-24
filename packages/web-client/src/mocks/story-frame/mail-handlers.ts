@@ -119,6 +119,7 @@ const bodyPartsOf = (
 const describe = (
 	row: RemitImapThreadMessageResponse,
 	body: string | undefined,
+	files: RemitImapDescribeMessageResponse["bodyParts"] = [],
 ): RemitImapDescribeMessageResponse => ({
 	message: {
 		messageId: row.messageId,
@@ -153,7 +154,7 @@ const describe = (
 		senderTrust: row.senderTrust,
 	},
 	flags: row.isRead ? ["\\Seen"] : [],
-	bodyParts: bodyPartsOf(row, body),
+	bodyParts: [...bodyPartsOf(row, body), ...files],
 	references: [],
 });
 
@@ -496,7 +497,7 @@ export const mailHandlers = (
 					{ status: 404 },
 				);
 			return HttpResponse.json<RemitImapDescribeMessageResponse>(
-				describe(row, world.bodies[row.messageId]),
+				describe(row, world.bodies[row.messageId], world.files[row.messageId]),
 			);
 		}),
 		http.patch(
