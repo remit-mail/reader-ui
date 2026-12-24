@@ -2,8 +2,15 @@ import {
 	messageBulkOperationsUpdateFlagsMutation,
 	threadDetailOperationsListThreadMessagesQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type {
+	MessageBulkOperationsUpdateFlagsData,
+	RemitImapThreadMessageResponse,
+} from "@remit/api-http-client/types.gen.ts";
+import {
+	matchMutation,
+	useMutation,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
@@ -26,6 +33,16 @@ interface UseMarkAsReadOptions {
 	threadId: string;
 	mailboxId: string;
 }
+
+/**
+ * Marks mail read or unread because a person asked for it. An open conversation
+ * listens for this key, so mail marked unread there stays unread. Every control
+ * that marks mail unread sends it through this.
+ */
+export const markReadByHand = {
+	...messageBulkOperationsUpdateFlagsMutation(),
+	mutationKey: ["mark-read-by-hand"],
+};
 
 /**
  * Dwell before a message the user is viewing is marked read. A glance closed
@@ -119,6 +136,41 @@ export const useMarkAsRead = ({
 	const { pushError } = useErrorBanners();
 	const markedAsReadRef = useRef<Set<string>>(new Set());
 	const pendingRef = useRef<Set<string>>(new Set());
+	/** Mail the person marked unread, until they close it. */
+	const keptUnreadRef = useRef<Set<string>>(new Set());
+	/** The expanded mail, or undefined while the conversation loads. */
+	const openIdsRef = useRef<Set<string> | undefined>(undefined);
+
+	// Taken from the press and not from the messages: the list beside the
+	// conversation changes no message here until the next refetch.
+	useEffect(
+		() =>
+			queryClient.getMutationCache().subscribe((event) => {
+				if (event.type !== "updated" || event.action.type !== "pending") return;
+				const { mutationKey } = markReadByHand;
+				if (!matchMutation({ mutationKey }, event.mutation)) return;
+				const { body }: Pick<MessageBulkOperationsUpdateFlagsData, "body"> =
+					event.action.variables;
+				if (body.isRead !== false) return;
+				for (const id of body.messageIds) {
+					markedAsReadRef.current.delete(id);
+					if (openIdsRef.current?.has(id) ?? true)
+						keptUnreadRef.current.add(id);
+				}
+			}),
+		[queryClient],
+	);
+
+	useEffect(() => {
+		const openIds = new Set(
+			messages
+				.filter(({ threadMessageId }) => expandedIds.has(threadMessageId))
+				.map(({ messageId }) => messageId),
+		);
+		for (const id of openIdsRef.current ?? [])
+			if (!openIds.has(id)) keptUnreadRef.current.delete(id);
+		openIdsRef.current = messages.length > 0 ? openIds : undefined;
+	}, [messages, expandedIds]);
 
 	// Nobody asked for this write and nobody is waiting on it — it fires after a
 	// dwell on an open message. The rollback and the banner below are the whole
@@ -213,7 +265,10 @@ export const useMarkAsRead = ({
 	const markMessagesRead = useCallback(
 		(messageIds: string[]) => {
 			const idsToMark = messageIds.filter(
-				(id) => !markedAsReadRef.current.has(id) && !pendingRef.current.has(id),
+				(id) =>
+					!markedAsReadRef.current.has(id) &&
+					!pendingRef.current.has(id) &&
+					!keptUnreadRef.current.has(id),
 			);
 			if (idsToMark.length === 0) return;
 
@@ -257,6 +312,7 @@ export const useMarkAsRead = ({
 	useEffect(() => {
 		markedAsReadRef.current.clear();
 		pendingRef.current.clear();
+		keptUnreadRef.current.clear();
 	}, [threadId]);
 };
 
@@ -281,7 +337,7 @@ export const useToggleReadFor = (options: {
 	const { pushError } = useErrorBanners();
 
 	const { mutateAsync, isPending } = useMutation({
-		...messageBulkOperationsUpdateFlagsMutation(),
+		...markReadByHand,
 		onError: (error, variables) => {
 			const isRead = variables.body.isRead ?? true;
 			pushError({

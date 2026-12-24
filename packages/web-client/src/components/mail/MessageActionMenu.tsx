@@ -1,7 +1,4 @@
-import {
-	messageBulkOperationsUpdateFlagsMutation,
-	threadDetailOperationsListThreadMessagesQueryKey,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { threadDetailOperationsListThreadMessagesQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import {
 	DropdownMenuItem,
 	DropdownMenuSeparator,
@@ -22,7 +19,7 @@ import { useCallback } from "react";
 import { useCloseRemovedThread } from "../../hooks/useCloseRemovedThread";
 import { useDeleteMessages } from "../../hooks/useDeleteMessages";
 import { useMailboxAccount } from "../../hooks/useMailboxAccount";
-import { setReadOnItems } from "../../hooks/useMarkAsRead";
+import { markReadByHand, setReadOnItems } from "../../hooks/useMarkAsRead";
 import { useMoveMessages } from "../../hooks/useMoveMessages";
 import { useToggleTrusted } from "../../hooks/useToggleTrusted";
 import { invalidateSidebar } from "../../lib/sidebar";
@@ -93,7 +90,7 @@ export const MessageActionMenu = ({
 	const { pushError } = useErrorBanners();
 
 	const { mutate: updateFlags, isPending: isUpdatingFlags } = useMutation({
-		...messageBulkOperationsUpdateFlagsMutation(),
+		...markReadByHand,
 		onMutate: async (variables): Promise<ThreadMutationContext> => {
 			const isReadNext = variables.body.isRead ?? true;
 			const targetIds = new Set(variables.body.messageIds ?? []);
