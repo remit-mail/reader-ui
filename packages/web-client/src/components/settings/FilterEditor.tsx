@@ -24,10 +24,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useCreateMailbox } from "../../hooks/useCreateMailbox";
 import { useHoldUpdates } from "../../hooks/useHoldUpdates";
 import { useCreateLabel } from "../../hooks/useLabels";
-import { useOrganizeJob } from "../../hooks/useOrganizeJob";
+import {
+	type OrganizeJobFailure,
+	useOrganizeJob,
+} from "../../hooks/useOrganizeJob";
 import { useRulePreview } from "../../hooks/useRulePreview";
 import { useUpdateFilter } from "../../hooks/useUpdateFilter";
-import { mayHaveHappened } from "../../lib/error-classifier";
 import { formatNumber } from "../../lib/format";
 import {
 	buildUpdateFilterInput,
@@ -184,8 +186,11 @@ export function FilterEditor({
 			onClose();
 			return;
 		}
-		const nothingMatches = preview.status === "ready" && preview.count === 0;
-		setOfferReapply(rulesChanged && !nothingMatches);
+		// Without a count there is nothing to offer: the pass over existing mail
+		// can't read "has the words" either.
+		setOfferReapply(
+			rulesChanged && preview.status === "ready" && preview.count > 0,
+		);
 		update.updateFilter(body);
 	};
 
@@ -207,12 +212,11 @@ export function FilterEditor({
 			<ReapplyProgress
 				progress={progress}
 				isDone={organizeJob.isDone && !finished}
-				restartError={
-					failure?.kind === "restartFailed" ? failure.error : undefined
-				}
+				failure={failure}
 				onContinue={() =>
 					organizeJob.start(ruleToDraft(rule), organizeJob.resumeFrom)
 				}
+				onCheckAgain={organizeJob.refreshStatus}
 				onClose={onClose}
 			/>
 		);
@@ -220,11 +224,7 @@ export function FilterEditor({
 
 	if (failure?.kind === "startFailed") {
 		return (
-			<MoveNotStarted
-				error={failure.error}
-				onRetry={reapply}
-				onClose={onClose}
-			/>
+			<MoveNotStarted failure={failure} onRetry={reapply} onClose={onClose} />
 		);
 	}
 
@@ -244,7 +244,6 @@ export function FilterEditor({
 		return (
 			<ReapplyOffer
 				preview={previewCountSummary(preview)}
-				blocked={preview.status !== "ready" || preview.stale === true}
 				onReapply={reapply}
 				onClose={onClose}
 			/>
@@ -297,12 +296,10 @@ function SavingState() {
 
 function ReapplyOffer({
 	preview,
-	blocked,
 	onReapply,
 	onClose,
 }: {
 	preview: string;
-	blocked: boolean;
 	onReapply: () => void;
 	onClose: () => void;
 }) {
@@ -319,11 +316,7 @@ function ReapplyOffer({
 				</EmptyDescription>
 			</EmptyHeader>
 			<EmptyContent className="flex-row justify-center">
-				<Button
-					className="min-h-11 desktop:min-h-8"
-					onClick={onReapply}
-					disabled={blocked}
-				>
+				<Button className="min-h-11 desktop:min-h-8" onClick={onReapply}>
 					Move existing mail
 				</Button>
 				<Button
@@ -340,15 +333,14 @@ function ReapplyOffer({
 
 /** The rule is saved, and the pass over existing mail was refused or got no answer. */
 function MoveNotStarted({
-	error,
+	failure: { error, unconfirmed },
 	onRetry,
 	onClose,
 }: {
-	error: unknown;
+	failure: OrganizeJobFailure;
 	onRetry: () => void;
 	onClose: () => void;
 }) {
-	const unconfirmed = mayHaveHappened(error);
 	return (
 		<div className="p-6">
 			<SeverityAlert
@@ -375,17 +367,36 @@ function MoveNotStarted({
 function ReapplyProgress({
 	progress,
 	isDone,
-	restartError,
+	failure,
 	onContinue,
+	onCheckAgain,
 	onClose,
 }: {
 	progress: ReturnType<typeof useOrganizeJob>["progress"];
 	isDone: boolean;
-	/** Why the next pass could not be started. The counts are of the one before. */
-	restartError: unknown;
+	/**
+	 * Why the next pass could not be started, with the counts of the one before.
+	 * Or why the app can't read how far this one is.
+	 */
+	failure: OrganizeJobFailure | undefined;
 	onContinue: () => void;
+	onCheckAgain: () => void;
 	onClose: () => void;
 }) {
+	if (!isDone && failure)
+		return (
+			<div className="p-6">
+				<SeverityAlert
+					severity="warning"
+					title="Rule saved — its progress over your existing mail is unknown"
+					error="Remit couldn't read how far the move is. It goes on without this screen, and the rule works on new mail either way. This keeps checking."
+					onRetry={onCheckAgain}
+					retryLabel="Check again"
+				>
+					<LeaveButton label="Close" onClick={onClose} />
+				</SeverityAlert>
+			</div>
+		);
 	if (!isDone)
 		return (
 			<Empty className="flex-none">
@@ -400,16 +411,17 @@ function ReapplyProgress({
 	const failed = progress.state === "Failed";
 	const remaining = progress.remainingCount;
 	const outcome = [
-		`${progress.appliedCount} of ${progress.matchedCount} moved`,
-		progress.failedCount > 0 && ` · ${progress.failedCount} failed`,
+		`${formatNumber(progress.appliedCount)} of ${formatNumber(progress.matchedCount)} moved`,
+		progress.failedCount > 0 &&
+			` · ${formatNumber(progress.failedCount)} failed`,
 		".",
 		remaining > 0 && ` Up to ${formatNumber(remaining)} more may match.`,
 	]
 		.filter(Boolean)
 		.join("");
 	const ending = (): { title: string; reason?: string; isWarning?: true } => {
-		if (restartError !== undefined)
-			return mayHaveHappened(restartError)
+		if (failure?.kind === "restartFailed")
+			return failure.unconfirmed
 				? {
 						title: "Remit isn't sure about the rest",
 						reason: "The server didn't confirm the next pass.",
@@ -417,18 +429,23 @@ function ReapplyProgress({
 					}
 				: {
 						title: "Couldn't go on with the rest",
-						reason: formatErrorDetail(restartError),
+						reason: formatErrorDetail(failure.error),
 					};
 		if (failed)
 			return {
 				title: "Move failed",
 				reason: progress.errorMessage || "Something went wrong.",
 			};
-		if (progress.failedCount > 0) return { title: "Some mail stayed put" };
+		if (progress.failedCount > 0)
+			return {
+				title: "Some mail stayed put",
+				reason: progress.errorMessage,
+				isWarning: true,
+			};
 		return { title: "More mail may match", isWarning: true };
 	};
 	const { title, reason, isWarning } = ending();
-	const canGoOn = failed || remaining > 0;
+	const isRetry = failed || progress.failedCount > 0;
 	return (
 		<div className="p-6">
 			<SeverityAlert
@@ -438,27 +455,14 @@ function ReapplyProgress({
 					.filter(Boolean)
 					.join(" ")}
 			>
-				{canGoOn && (
-					<Button
-						size="sm"
-						className="min-h-11 desktop:min-h-7"
-						onClick={onContinue}
-					>
-						{failed ? "Try again" : "Continue"}
-					</Button>
-				)}
-				{canGoOn ? (
-					<LeaveButton label="Done" onClick={onClose} />
-				) : (
-					<Button
-						size="sm"
-						variant="secondary"
-						className="min-h-11 desktop:min-h-7"
-						onClick={onClose}
-					>
-						Done
-					</Button>
-				)}
+				<Button
+					size="sm"
+					className="min-h-11 desktop:min-h-7"
+					onClick={onContinue}
+				>
+					{isRetry ? "Try again" : "Continue"}
+				</Button>
+				<LeaveButton label="Done" onClick={onClose} />
 			</SeverityAlert>
 		</div>
 	);

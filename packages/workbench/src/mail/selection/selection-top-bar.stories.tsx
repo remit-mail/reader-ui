@@ -28,12 +28,11 @@ export default meta;
 type Story = StoryObj<typeof SelectionTopBar>;
 
 /**
- * Selection has been escalated to the search query: the count names the
- * query's total, not a materialized id count, and the notice offers a way
- * back to the bounded selection.
+ * The whole search is selected: the count is every message it found, and the
+ * notice offers a way back to the bounded selection.
  *
  * Every verb the bar carries stays available here (#114), and every one of
- * them opens the wizard, which names the predicate and states its count before
+ * them opens the wizard, which names the search and states its count before
  * anything runs (#508). From the bar's side nothing changes, which is the
  * point: an escalated selection is a selection.
  */
@@ -47,6 +46,25 @@ export const Escalated: Story = {
 			action: { label: "Clear selection", onClick: () => undefined },
 		},
 	},
+};
+
+/** The search is being read. The number moves, so a long read doesn't look stuck. */
+export const Counting: Story = {
+	args: {
+		count: 100,
+		isCounting: true,
+		statusLabel: "Counting matches… 1,500 so far",
+		notice: {
+			tone: "info",
+			text: "",
+			action: { label: "Stop", onClick: () => undefined },
+		},
+	},
+};
+
+export const CountingOnThePhone: Story = {
+	...Counting,
+	globals: { viewport: { value: "mobile", isRotated: false } },
 };
 
 /**

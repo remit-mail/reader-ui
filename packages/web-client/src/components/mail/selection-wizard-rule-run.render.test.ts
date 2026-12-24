@@ -356,5 +356,5 @@ it("says nothing has changed when the server refused the rule", async () => {
 	await mounted.waitFor(() =>
 		mounted.text().includes("Couldn't save the rule"),
 	);
-	assert.match(mounted.text(), /Nothing has changed\./);
+	assert.match(mounted.text(), /Nothing has changed\. That folder is gone\./);
 });

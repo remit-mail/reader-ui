@@ -11,7 +11,7 @@ import { afterEach, describe, it } from "node:test";
 import { act, createElement } from "react";
 import type { OrganizeDraft } from "../lib/organize/organize-model";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
-import { type HttpMock, mockFetch } from "../test-support/http";
+import { type HttpMock, httpError, mockFetch } from "../test-support/http";
 import { useOrganizeJob } from "./useOrganizeJob";
 
 const dropped = (): never => {
@@ -124,6 +124,23 @@ describe("useOrganizeJob status reporting", () => {
 		await settle();
 		assert.equal(current().failure?.kind, "startFailed");
 		assert.equal(current().isRunning, false);
+	});
+
+	it("stays unsure about a lost create when the next one is refused", async () => {
+		let refuses = false;
+		http = mockFetch(() =>
+			refuses ? httpError(409, "Another move is still running.") : dropped(),
+		);
+		harness = createDomHarness();
+		harness.renderApp(createElement(Probe));
+		for (const refusal of [false, true]) {
+			refuses = refusal;
+			await act(async () => {
+				current().start(DRAFT);
+			});
+			await settle();
+			assert.equal(current().failure?.unconfirmed, true);
+		}
 	});
 
 	it("re-polls the job it already has instead of starting a second one", async () => {
