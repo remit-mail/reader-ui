@@ -110,7 +110,7 @@ import {
 	saveFailedDetail,
 	sendFailedDetail,
 } from "./draft-failure-copy.js";
-import { isForwardText, leftBehind } from "./left-behind.js";
+import { forwardedFiles, picturesLeftBehind } from "./left-behind.js";
 import { mailSyncOffReason } from "./mail-sync-off-refusal.js";
 import {
 	outgoingBody,
@@ -273,6 +273,9 @@ const fromRefusedMessage = ({ draft, refusal }: SavedDraft): string => {
  */
 const QUOTE_FAILED_MESSAGE =
 	"The message you're quoting couldn't be loaded, so it won't be included.";
+
+const FORWARD_FAILED_MESSAGE =
+	"The message you're forwarding couldn't be loaded. Its text won't be included, and no file that isn't in the list below.";
 
 /**
  * The script that writes the quote did not load. The browser keeps that failure
@@ -945,13 +948,28 @@ export const ComposeForm = ({
 	});
 	const sourceBodyFailed = bodyFailed || (askedOriginalFailed && !original);
 
+	// Of the drafts that open as a new message, only a forward asks for an original.
+	const quoteMode: ComposeQuoteMode =
+		mode === "reply" || mode === "reply-all" ? "reply" : "forward";
+
 	/**
 	 * The rules bring an HTML parser that only a quote needs, so they load beside
 	 * the original instead of with the composer. A script that fails to load can
 	 * come back as `undefined`, which React Query reports as an error.
 	 */
+	const isForwarding = isQuoting && quoteMode === "forward";
+	const filesToBring = useMemo(
+		() =>
+			isForwarding && !documentHoldsQuote && original
+				? forwardedFiles(original.bodyParts)
+				: [],
+		[isForwarding, documentHoldsQuote, original],
+	);
+	/** Its files say enough: who wrote it and when goes with them. */
+	const quotesOnlyFiles = sourceHasNoQuotableBody && filesToBring.length > 0;
+	const hasNothingToQuote = sourceHasNoQuotableBody && !quotesOnlyFiles;
 	const needsQuoteRules =
-		isQuoting && !documentHoldsQuote && !sourceHasNoQuotableBody;
+		isQuoting && !documentHoldsQuote && !hasNothingToQuote;
 	const {
 		data: quoteRules,
 		isLoading: quoteRulesAreLoading,
@@ -967,10 +985,6 @@ export const ComposeForm = ({
 	const quoteIsLoading = sourceBodyIsLoading || quoteRulesAreLoading;
 	const quoteNeedsReload = needsQuoteRules && quoteRulesFailed;
 
-	// Of the drafts that open as a new message, only a forward asks for an original.
-	const quoteMode: ComposeQuoteMode =
-		mode === "reply" || mode === "reply-all" ? "reply" : "forward";
-
 	/**
 	 * The message being answered has not arrived yet, so the quote's own fetch
 	 * cannot have started — it picks its part out of what has not landed. A send
@@ -981,17 +995,15 @@ export const ComposeForm = ({
 	const quoteSourceIsLoading = isQuoting && !original && !sourceBodyFailed;
 
 	/**
-	 * The message being answered arrived carrying attachments and no text. A
-	 * forward of it is refused: the composer sends a text body and an html body
-	 * and no attachments, so the forward would arrive holding nothing of the
-	 * original at all. A reply goes out — it carries the answer and the thread's
-	 * references either way — and says the original is not quoted in it.
+	 * The message being answered arrived with nothing to quote. A forward of it is
+	 * refused, because it would arrive holding nothing of the original at all. A
+	 * reply goes out — it carries the answer and the thread's references either
+	 * way — and says the original is not quoted in it.
 	 *
 	 * Not stated for a resumed draft, whose body already holds whatever quote it
 	 * was saved with; this composer is not the one that assembles it.
 	 */
-	const quoteHasNoBody =
-		isQuoting && !documentHoldsQuote && sourceHasNoQuotableBody;
+	const quoteHasNoBody = isQuoting && !documentHoldsQuote && hasNothingToQuote;
 
 	/**
 	 * The original as it will be sent, and as it is shown while the answer is
@@ -1007,7 +1019,9 @@ export const ComposeForm = ({
 			return undefined;
 		// A mail without a word in it is still passed on by who wrote it and when.
 		const content =
-			sourceBodyIsEmpty && quoteMode === "forward" ? "" : sourceBody?.body;
+			(sourceBodyIsEmpty && quoteMode === "forward") || quotesOnlyFiles
+				? ""
+				: sourceBody?.body;
 		if (content === undefined) return undefined;
 		return quoteOriginal(quoteRules, quoteMode, original.envelope, {
 			kind: sourceBody?.kind ?? "text",
@@ -1019,22 +1033,23 @@ export const ComposeForm = ({
 		documentHoldsQuote,
 		sourceBody,
 		sourceBodyIsEmpty,
+		quotesOnlyFiles,
 		quoteRules,
 		quoteMode,
 	]);
-	const isForwarding = isQuoting && quoteMode === "forward";
-	const leftOut = useMemo(
+	const picturesLeftOut = useMemo(
 		() =>
-			isForwarding && original && !quoteIsLoading && quote !== "too-large"
-				? leftBehind(original.bodyParts, sourceBody)
+			isForwarding && !documentHoldsQuote && original && !quoteIsLoading
+				? picturesLeftBehind(original.bodyParts, sourceBody)
 				: [],
-		[isForwarding, original, quoteIsLoading, quote, sourceBody],
+		[isForwarding, documentHoldsQuote, original, quoteIsLoading, sourceBody],
 	);
 	// The rules end a forward at the blank line under its header when the original
 	// has no text. One that leaves nothing out was empty to begin with.
 	const nothingWouldArrive =
 		quote !== "too-large" &&
-		leftOut.length > 0 &&
+		filesToBring.length === 0 &&
+		picturesLeftOut.length > 0 &&
 		quote?.text.endsWith("\n\n") === true;
 	const quotedOriginal =
 		quote === "too-large" || nothingWouldArrive ? undefined : quote;
@@ -1044,29 +1059,16 @@ export const ComposeForm = ({
 			: quoteHasNoBody || nothingWouldArrive
 				? "attachments-only"
 				: undefined;
-	/** A saved forward holds the text of its original, and not which mail that was. */
-	const isSavedForward =
-		!isQuoting &&
-		documentHoldsQuote &&
-		!draftData?.inReplyTo &&
-		isForwardText(body.text);
 	const forwardRefusal =
 		quoteMissing && quoteMode === "forward"
 			? composeQuoteMissingMessage(quoteMode, quoteMissing)
 			: undefined;
 
-	const forwardIsIncomplete =
-		isForwarding && !documentHoldsQuote && !quotedOriginal;
-	/**
-	 * The save that puts the original in the draft says so with `null`, and so does
-	 * an answer that became a reply.
-	 */
-	const missingOriginalId = forwardIsIncomplete
-		? (askedOriginalId ?? sourceMessageId ?? original?.message.messageId)
-		: null;
 	/** Only the alert that the original won't be included lets a forward go without. */
 	const forwardIsWaiting =
-		forwardIsIncomplete &&
+		isForwarding &&
+		!documentHoldsQuote &&
+		!quotedOriginal &&
 		!quoteMissing &&
 		!sourceBodyFailed &&
 		!quoteNeedsReload;
@@ -1106,7 +1108,14 @@ export const ComposeForm = ({
 		openDraft,
 	]);
 
-	/** With an empty account when none is chosen yet: such a message is only kept. */
+	/**
+	 * With an empty account when none is chosen yet: such a message is only kept.
+	 *
+	 * A forward gets its quote last, once its files are in. Until then the draft
+	 * says that its original is missing, so nobody can send it from anywhere, and
+	 * whoever opens it completes it. The save that puts the original in says so
+	 * with `null`, and so does an answer that became a reply.
+	 */
 	const typedContent = useCallback(
 		(
 			accountId = selectedAccountId ?? "",
@@ -1115,14 +1124,16 @@ export const ComposeForm = ({
 				cc: ccAddresses,
 				bcc: bccAddresses,
 			},
+			filesAreIn = filesToBring.length === 0,
 		): DraftData | undefined => {
 			if (fieldsDraft !== openDraft || (outboxMessageId && !draftLoaded))
 				return;
+			const quoted = filesAreIn ? quotedOriginal : undefined;
 			const { htmlBody, textBody } = outgoingBody(
 				bodyMode,
 				body,
 				composeLanguage,
-				quotedOriginal,
+				quoted,
 			);
 			return {
 				accountId,
@@ -1132,7 +1143,12 @@ export const ComposeForm = ({
 				subject,
 				textBody,
 				htmlBody,
-				missingOriginalId,
+				missingOriginalId:
+					isForwarding && !documentHoldsQuote && !quoted
+						? (askedOriginalId ??
+							sourceMessageId ??
+							original?.message.messageId)
+						: null,
 				...(sourceMessage && (mode === "reply" || mode === "reply-all")
 					? replyThread(
 							sourceMessage.envelope.messageIdValue,
@@ -1154,25 +1170,24 @@ export const ComposeForm = ({
 			body,
 			composeLanguage,
 			quotedOriginal,
-			missingOriginalId,
+			filesToBring,
+			isForwarding,
+			documentHoldsQuote,
+			askedOriginalId,
+			sourceMessageId,
+			original,
 			subject,
 			sourceMessage,
 			mode,
 		],
 	);
 	const draftPayload = useCallback(
-		(...[accountId, recipients]: Parameters<typeof typedContent>) => {
-			const content = typedContent(accountId, recipients);
+		(...asked: Parameters<typeof typedContent>) => {
+			const content = typedContent(...asked);
 			return content?.accountId ? content : undefined;
 		},
 		[typedContent],
 	);
-	// The save before this one may have gone through, so nothing kept this text.
-	useEffect(() => {
-		const payload = draftIsGone ? draftPayload() : undefined;
-		if (payload) keepEdits(openDraft, payload);
-	}, [draftIsGone, draftPayload, keepEdits, openDraft]);
-
 	const handleBodyChange = useCallback((value: RichTextValue) => {
 		if (awaitsEditorReportRef.current) editorReportRef.current = value;
 		awaitsEditorReportRef.current = false;
@@ -1276,24 +1291,29 @@ export const ComposeForm = ({
 		onRemoved: onAttachmentRemoved,
 		isBusy: attachmentsAreBusy,
 		blockingReason: attachmentBlockingReason,
+		bring: bringFiles,
+		hasAll: hasAllFiles,
+		addAll: addAllFiles,
+		refused: refusedFiles,
+		leaveOutRefused: leaveOutRefusedFiles,
 	} = useComposeAttachments({
 		ensureDraft: ensureDraftForAttachment,
 		openDraft,
 	});
+	const filesAreIn = hasAllFiles(filesToBring);
+	/** Until it is complete, a forward stays on its account: a move gives it another id. */
+	const savesUnder =
+		filesAreIn || !openDraft.accountId
+			? selectedAccountId
+			: openDraft.accountId;
 
-	/**
-	 * A file that somebody attached again by hand does go along. Browsers call
-	 * every pasted picture `image.png`, so that name doesn't say which one it is.
-	 */
-	const attachedNames = attachmentItems
-		.filter((item) => item.state.status === "attached")
-		.map((item) => item.filename)
-		.filter((name) => name !== "image.png");
-	const stillLeftOut = leftOut.filter((name) => {
-		const at = attachedNames.indexOf(name);
-		if (at !== -1) attachedNames.splice(at, 1);
-		return at === -1;
-	});
+	// The save before this one may have gone through, so nothing kept this text.
+	useEffect(() => {
+		const payload = draftIsGone
+			? draftPayload(undefined, undefined, filesAreIn)
+			: undefined;
+		if (payload) keepEdits(openDraft, payload);
+	}, [draftIsGone, draftPayload, filesAreIn, keepEdits, openDraft]);
 
 	const queryClient = useQueryClient();
 	const inlineImages = useInlineImages({
@@ -1330,6 +1350,22 @@ export const ComposeForm = ({
 		attachmentsLoadedForRef.current = draftData.outboxMessageId;
 		loadAttachments(draftData.attachments);
 	}, [draftData, outboxMessageId, loadAttachments]);
+
+	// What a saved draft has already comes first, and its first save gives a new
+	// one the place to put them.
+	const originalId = original?.message.messageId;
+	useEffect(() => {
+		if (fieldsDraft !== openDraft || (outboxMessageId && !draftLoaded)) return;
+		bringFiles(originalId, filesToBring);
+	}, [
+		fieldsDraft,
+		openDraft,
+		outboxMessageId,
+		draftLoaded,
+		bringFiles,
+		originalId,
+		filesToBring,
+	]);
 
 	const sendMutation = useMutation({
 		...outboxDetailOperationsSendOutboxMessageMutation(),
@@ -1476,7 +1512,7 @@ export const ComposeForm = ({
 			(toAddresses.length === 0 || !selectedAccountId) &&
 			isTyped
 		) {
-			const typed = typedContent();
+			const typed = typedContent(undefined, undefined, filesAreIn);
 			if (typed) keepEdits(openDraft, typed);
 		}
 		// A file that is on its way goes to the draft by its id, so From changes
@@ -1484,9 +1520,9 @@ export const ComposeForm = ({
 		const keepsAccount =
 			attachmentsAreBusy || selectedAccountId === refusedAccountId;
 		const payload = draftPayload(
-			keepsAccount
-				? (openDraft.accountId ?? selectedAccountId)
-				: selectedAccountId,
+			keepsAccount ? (openDraft.accountId ?? selectedAccountId) : savesUnder,
+			undefined,
+			filesAreIn,
 		);
 		if (!payload) return;
 		const isEditorReport =
@@ -1501,14 +1537,22 @@ export const ComposeForm = ({
 		if (draftIsUnchanged(payload)) return;
 		loadedContentRef.current = undefined;
 		if (!isSending) saveDraft(openDraft, payload);
-		// Typed after Send: it is here again when that fails.
-		else if (
-			!isWhatWasSent(openDraft, payload) ||
-			hasUnsavedEdits(openDraft, placeRef.current)
-		)
-			keepEdits(openDraft, payload);
+		// Typed after Send: it is here again when that fails. A Send that still adds
+		// the files is of the whole message.
+		else {
+			const whole = filesAreIn
+				? payload
+				: draftPayload(selectedAccountId, undefined, true);
+			if (
+				(whole && !isWhatWasSent(openDraft, whole)) ||
+				hasUnsavedEdits(openDraft, placeRef.current)
+			)
+				keepEdits(openDraft, payload);
+		}
 	}, [
 		isSending,
+		filesAreIn,
+		savesUnder,
 		openDraft,
 		fieldsDraft,
 		savedDraftIsOpen,
@@ -1554,7 +1598,7 @@ export const ComposeForm = ({
 				return true;
 			if (!selectedAccountId || (!outboxMessageId && to.length === 0))
 				return false;
-			const payload = draftPayload(selectedAccountId, { to, cc, bcc });
+			const payload = draftPayload(savesUnder, { to, cc, bcc }, filesAreIn);
 			if (!payload) return false;
 			if (draftIsUnchanged(payload) || isSaved(openDraft, payload)) return true;
 			if (draftIsGone) return false;
@@ -1571,6 +1615,8 @@ export const ComposeForm = ({
 		};
 	}, [
 		closeRequestRef,
+		filesAreIn,
+		savesUnder,
 		draftIsGone,
 		savedDraftIsOpen,
 		draftPayload,
@@ -1603,7 +1649,7 @@ export const ComposeForm = ({
 	// What was typed here since stays on screen, because nothing else has it.
 	useEffect(() => {
 		if (!wasSentElsewhere || draftIsGone) return;
-		const typed = draftPayload();
+		const typed = draftPayload(undefined, undefined, true);
 		const isUntouched =
 			captureLoadedContentRef.current || loadedContentRef.current !== undefined;
 		if (!typed || isUntouched || isWhatWasSent(openDraft, typed)) onClose();
@@ -1622,8 +1668,11 @@ export const ComposeForm = ({
 			// The editor's own Cmd+Enter comes here without the action bar, which
 			// refuses a second press.
 			if (openDraft.isBeingSent) return;
-			const payload = draftPayload(accountId, recipients);
+			const payload = draftPayload(accountId, recipients, true);
 			if (!payload) return;
+			const halfway = filesAreIn
+				? undefined
+				: draftPayload(accountId, recipients, false);
 
 			const sentBefore = openDraft.sent;
 			openDraft.sent = JSON.stringify(payload);
@@ -1656,7 +1705,30 @@ export const ComposeForm = ({
 					startSendPolling(messageId);
 					if (isOpen(openDraft)) onClose();
 				};
-				const flushed = await saveImmediately(openDraft, payload);
+				// The files need a draft to go to, and the quote goes in after them.
+				const made =
+					halfway && !(await settledDraftId(openDraft))
+						? await saveImmediately(openDraft, halfway)
+						: undefined;
+				const missing =
+					halfway && made?.outcome !== "failed"
+						? await addAllFiles(openDraft)
+						: undefined;
+				if (missing) {
+					openDraft.sent = sentBefore;
+					pushError({
+						title: "Couldn't send message",
+						detail: openDraft.shownIn
+							? `${missing.reason} ${missing.asksAgain ? "Press Send again." : "Nothing was sent."}`
+							: `${quotedSubject(payload.subject)} wasn't sent. ${missing.reason} Open it again from Drafts.`,
+						reportDetail: "A file of the original isn't on the draft.",
+					});
+					return;
+				}
+				const flushed =
+					made?.outcome === "failed"
+						? made
+						: await saveImmediately(openDraft, payload);
 
 				if (flushed.outcome === "failed") {
 					const { error } = flushed;
@@ -1730,6 +1802,8 @@ export const ComposeForm = ({
 		},
 		[
 			draftPayload,
+			filesAreIn,
+			addAllFiles,
 			mode,
 			markDraftGone,
 			saveImmediately,
@@ -1889,11 +1963,13 @@ export const ComposeForm = ({
 						<ComposeQuoteMissingAlert
 							mode={quoteMode}
 							reason={quoteMissing}
-							leftBehind={leftOut}
+							leftBehind={isForwarding ? picturesLeftOut : undefined}
 						/>
-					) : stillLeftOut.length > 0 || isSavedForward ? (
+					) : picturesLeftOut.length > 0 || refusedFiles.length > 0 ? (
 						<ComposeLeftBehindAlert
-							leftBehind={isSavedForward ? undefined : stillLeftOut}
+							pictures={picturesLeftOut}
+							files={refusedFiles}
+							onLeaveOut={leaveOutRefusedFiles}
 						/>
 					) : null}
 					{sourceBodyFailed || quoteNeedsReload ? (
@@ -1906,7 +1982,9 @@ export const ComposeForm = ({
 								<div>
 									{quoteNeedsReload
 										? quoteNeedsReloadMessage(quoteMode)
-										: QUOTE_FAILED_MESSAGE}
+										: isForwarding
+											? FORWARD_FAILED_MESSAGE
+											: QUOTE_FAILED_MESSAGE}
 								</div>
 								{quoteNeedsReload ? null : (
 									<Button

@@ -9,6 +9,9 @@ import { Button } from "./ui/button.js";
  * file over the cap stays over the cap, a dropped connection may not.
  */
 export type ComposeAttachmentState =
+	/** A file of the forwarded message, which goes along and isn't on the draft yet. */
+	| { status: "waiting" }
+	| { status: "adding" }
 	| { status: "uploading" }
 	| { status: "attached" }
 	| { status: "failed"; reason: string; retryable: boolean };
@@ -27,8 +30,14 @@ export interface ComposeAttachmentsProps {
 	className?: string;
 }
 
+const PROGRESS: Partial<Record<ComposeAttachmentState["status"], string>> = {
+	waiting: " · Goes along",
+	adding: " · Adding…",
+	uploading: " · Uploading…",
+};
+
 const StateIcon = ({ state }: { state: ComposeAttachmentState }) => {
-	if (state.status === "uploading") {
+	if (state.status === "uploading" || state.status === "adding") {
 		return (
 			<LoaderCircle
 				className="size-4 shrink-0 animate-spin text-faint"
@@ -87,7 +96,7 @@ export function ComposeAttachments({
 							</bdi>
 							<span className="block text-xs text-faint">
 								{formatByteSize(item.sizeBytes)}
-								{item.state.status === "uploading" ? " · Uploading…" : ""}
+								{PROGRESS[item.state.status]}
 							</span>
 						</span>
 						{item.state.status === "failed" && item.state.retryable && (

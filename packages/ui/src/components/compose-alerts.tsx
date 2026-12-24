@@ -52,16 +52,13 @@ export const ComposeSmtpAlert = ({
 export type ComposeQuoteMode = "reply" | "forward";
 
 /**
- * The source has no text — it is files or pictures and nothing else.
- *
- * A forward of one has nothing of the original to carry: the composer sends a
- * text body and an html body, and no attachments, so the message would arrive
- * holding only what the sender typed. Send refuses with these words. A reply
- * still carries the answer and the thread it belongs to, so it goes out and
- * these words say the original is not quoted in it. See #1030.
+ * The source has no text. A forward still takes its files along, so it is
+ * refused only when there are none either: it would arrive holding only what the
+ * sender typed. A reply still carries the answer and the thread it belongs to,
+ * so it goes out and these words say the original is not quoted in it. See #1030.
  */
 export const NO_QUOTABLE_BODY_FORWARD_MESSAGE =
-	"This message has no text, and files and pictures aren't forwarded, so nothing of the original would arrive. To pass them on, attach them to a new message.";
+	"This message has no text and no files that can come along, so nothing of it would arrive. To pass something on, attach it to a new message.";
 
 export const NO_QUOTABLE_BODY_REPLY_MESSAGE =
 	"This message is attachments only, so there's nothing to quote and your reply goes out without the original.";
@@ -90,8 +87,17 @@ export const composeQuoteMissingMessage = (
 	reason: ComposeQuoteMissingReason,
 ): string => QUOTE_MISSING_MESSAGES[reason][mode];
 
-const listed = (leftBehind: readonly string[]): string =>
-	new Intl.ListFormat("en-GB").format(leftBehind);
+/** More would push the address off a phone. */
+const MAX_LISTED = 3;
+
+const listed = (leftBehind: readonly string[]): string => {
+	const more = leftBehind.length - MAX_LISTED;
+	return new Intl.ListFormat("en-GB").format(
+		more > 0
+			? [...leftBehind.slice(0, MAX_LISTED), `${more} more`]
+			: leftBehind,
+	);
+};
 
 /** Shown above the compose form when the source cannot be quoted. */
 export const ComposeQuoteMissingAlert = ({
@@ -101,7 +107,7 @@ export const ComposeQuoteMissingAlert = ({
 }: {
 	mode: ComposeQuoteMode;
 	reason: ComposeQuoteMissingReason;
-	/** The files and pictures of the original, where a forward leaves them out. */
+	/** The pictures of the original that can't come along. */
 	leftBehind?: readonly string[];
 }) => (
 	<Alert
@@ -119,37 +125,51 @@ export const ComposeQuoteMissingAlert = ({
 );
 
 /**
- * Shown on a forward that goes out without the files and pictures of its
- * original. That mail is often still open beside it, with its files in view, so
- * the title says that they are not in this one.
+ * Shown on a forward that can't take everything of its original along. Send waits
+ * until the person has taken the refused files out, one by one or here.
  */
 export const ComposeLeftBehindAlert = ({
-	leftBehind,
+	pictures,
+	files,
+	onLeaveOut,
 }: {
-	/** Absent for a saved forward, which doesn't say what its original held. */
-	leftBehind?: readonly string[];
-}) => (
-	<Alert
-		data-testid="compose-left-behind"
-		className="mx-2 my-2 w-auto *:[svg]:text-warning"
-	>
-		<TriangleAlert aria-hidden="true" />
-		{leftBehind ? (
-			<>
-				<AlertTitle>Not included in this forward</AlertTitle>
-				<AlertDescription className="wrap-anywhere">
-					<p className="text-foreground">{listed(leftBehind)}</p>
-					<p>
-						Only the text of the original message goes along. Attach what you
-						want to send with it.
-					</p>
-				</AlertDescription>
-			</>
-		) : (
-			<AlertDescription className="text-foreground">
-				Files and pictures of the original message only go along if you attach
-				them.
+	/** Pictures that are no file of their own, in words. */
+	pictures: readonly string[];
+	/** Files that the server refused, and why. */
+	files: readonly { filename: string; reason: string }[];
+	/** Takes the refused files out of the message. */
+	onLeaveOut: () => void;
+}) => {
+	const reasons = new Set(files.map(({ reason }) => reason));
+	return (
+		<Alert
+			data-testid="compose-left-behind"
+			className="mx-2 my-2 w-auto *:[svg]:text-warning"
+		>
+			<TriangleAlert aria-hidden="true" />
+			<AlertTitle>Not included in this forward</AlertTitle>
+			<AlertDescription className="wrap-anywhere">
+				<p className="text-foreground">
+					{listed([...files.map(({ filename }) => filename), ...pictures])}
+				</p>
+				{files.length > 0 ? (
+					<>
+						<p>
+							{reasons.size === 1
+								? files[0]?.reason
+								: "The list of files says why."}
+						</p>
+						<Button
+							size="sm"
+							variant="secondary"
+							className="mt-2 min-h-11 desktop:min-h-7"
+							onClick={onLeaveOut}
+						>
+							Go on without {files.length === 1 ? "it" : "them"}
+						</Button>
+					</>
+				) : null}
 			</AlertDescription>
-		)}
-	</Alert>
-);
+		</Alert>
+	);
+};

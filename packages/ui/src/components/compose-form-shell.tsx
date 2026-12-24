@@ -36,6 +36,9 @@ const carriesFiles = (event: DragEvent): boolean =>
  * quote and the action bar leave — a body slot shorter than the region would
  * otherwise leave dead, unclickable canvas under it.
  *
+ * There the files take at most a third of the height and scroll, so a message
+ * with many of them keeps its address and its text on the screen.
+ *
  * In `flow` nothing here scrolls. A composer that is a block of the page it was
  * opened on must not bring a second scroller into that pane: two tracks in one
  * column, with the caret in the inner one, is the reader guessing which of them
@@ -107,7 +110,13 @@ export function ComposeFormShell({
 				{children}
 				{quoted && <div className="shrink-0 px-3 pb-2">{quoted}</div>}
 			</div>
-			{attachments && <div className="shrink-0">{attachments}</div>}
+			{attachments && (
+				<div
+					className={fills ? "max-h-1/3 shrink-0 overflow-y-auto" : "shrink-0"}
+				>
+					{attachments}
+				</div>
+			)}
 			{fills ? (
 				actionBar
 			) : (
