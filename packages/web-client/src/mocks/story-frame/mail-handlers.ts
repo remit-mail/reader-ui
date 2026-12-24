@@ -69,6 +69,8 @@ export interface MailHandlerOptions {
 	pageSize?: number;
 	holdLaterPages?: boolean;
 	draftSave?: "saves" | "refused";
+	/** Another device deletes a draft right after it was opened. */
+	deletedElsewhere?: boolean;
 	draftDiscard?: "discards" | "refused";
 	/** What another device makes of a draft, right after it is opened here. */
 	changedElsewhere?: string;
@@ -684,6 +686,8 @@ export const mailHandlers = (
 					textBody: options.changedElsewhere,
 				});
 			}
+			// The composer has read it by then.
+			if (options.deletedElsewhere) outbox.delete(message.outboxMessageId);
 			return HttpResponse.json<RemitImapOutboxMessageResponse>(message);
 		}),
 		http.patch(

@@ -456,21 +456,48 @@ export const PhoneDraftChangedWhileTyping: Story = {
 	},
 };
 
-const notSaved = (id: string) => ({
+const offsiteDraft = (id: string, options: MailHandlerOptions) => ({
 	args: { url: `/mail/${INBOX}/compose/out-${id}` },
 	parameters: {
 		msw: {
-			handlers: mailHandlers(
-				{ ...world, outbox: [offsite(id)] },
-				{ draftSave: "refused" },
-			),
+			handlers: mailHandlers({ ...world, outbox: [offsite(id)] }, options),
 		},
 	},
 });
 
+/** What was typed is a new message once somebody leaves it, and a notice says so. */
+export const DraftGoneAndLeft: Story = {
+	...offsiteDraft("gone", { deletedElsewhere: true }),
+	play: async () => {
+		const editor = await page().findByTestId("compose-body-plain");
+		await waitFor(() => expect(editor).toHaveValue(PLAIN_DRAFT));
+		await userEvent.type(editor, "See you there.");
+		await page().findByTestId("compose-draft-gone", {}, { timeout: 5000 });
+		await userEvent.click(page().getByRole("button", { name: "Close" }));
+		await page().findByText(/To go on with your text, start a new message/);
+		await waitFor(() =>
+			expect(page().queryByTestId("compose-body-plain")).toBeNull(),
+		);
+		await userEvent.click(
+			page().getByRole("button", { name: /^(Compose|New message)$/ }),
+		);
+		await waitFor(() =>
+			expect(page().getByTestId("compose-body-plain")).toHaveValue(
+				`${PLAIN_DRAFT}See you there.`,
+			),
+		);
+	},
+};
+
+export const PhoneDraftGoneAndLeft: Story = {
+	...DraftGoneAndLeft,
+	...offsiteDraft("gone-phone", { deletedElsewhere: true }),
+	globals: phone,
+};
+
 /** What was typed is nowhere else, so Discard asks. */
 export const DiscardNotSaved: Story = {
-	...notSaved("discard-not-saved"),
+	...offsiteDraft("discard-not-saved", { draftSave: "refused" }),
 	play: async () => {
 		const editor = await page().findByTestId("compose-body-plain");
 		await waitFor(() => expect(editor).toHaveValue(PLAIN_DRAFT));
@@ -490,7 +517,7 @@ export const DiscardNotSaved: Story = {
 
 export const PhoneDiscardNotSaved: Story = {
 	...DiscardNotSaved,
-	...notSaved("discard-not-saved-phone"),
+	...offsiteDraft("discard-not-saved-phone", { draftSave: "refused" }),
 	globals: phone,
 };
 
