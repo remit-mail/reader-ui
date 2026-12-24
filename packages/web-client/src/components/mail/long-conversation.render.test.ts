@@ -1,0 +1,345 @@
+/**
+ * A conversation longer than one page of the server (#305): its newest mail comes
+ * first, the rest follows, and an action on the conversation takes all of it. The
+ * server here pages as the real one does.
+ */
+
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
+import { createElement } from "react";
+import { noopTelemetry } from "../../lib/telemetry";
+import { OPEN_THREAD } from "../../lib/thread-list-cache";
+import {
+	createAppRouter,
+	createDomHarness,
+	createMemoryHistory,
+	RouterProvider,
+} from "../../test-support/browser-app";
+import type { DomHarness, DomOptions } from "../../test-support/dom";
+import {
+	makeAccount,
+	makeConfig,
+	makeMailbox,
+	makeSidebar,
+	makeThreadMessage,
+	makeUserSettings,
+} from "../../test-support/fixtures";
+import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
+import {
+	describedMessage,
+	settle,
+	THREAD_ID,
+} from "../../test-support/intelligence-surface";
+
+const PAGE = 100;
+const DESKTOP: DomOptions = { viewportWidth: 1400 };
+const PHONE: DomOptions = {
+	viewportWidth: 390,
+	pointer: "coarse",
+	orientation: "portrait",
+};
+
+const account = makeAccount({
+	accountId: "acc-1",
+	lastSyncAt: Date.now(),
+	folderAppointments: [
+		{ role: "Inbox", mailboxId: "inbox", source: "Appointed" },
+		{ role: "Trash", mailboxId: "trash", source: "Appointed" },
+	],
+});
+const folders = ["inbox", "trash", "invoices", "projects"].map((mailboxId) =>
+	makeMailbox({
+		mailboxId,
+		fullPath: mailboxId === "inbox" ? "INBOX" : mailboxId,
+	}),
+);
+
+let harness: DomHarness | undefined;
+let http: HttpMock | undefined;
+/** The folder each mail is in on the server, oldest mail first. */
+let folderOf: Map<string, string>;
+/** What the server does with a request for a later page. */
+let laterPage: () => unknown;
+
+afterEach(() => {
+	harness?.close();
+	harness = undefined;
+	http?.restore();
+	http = undefined;
+});
+
+const mail = (n: number) => `mail-${n}`;
+
+const rows = () =>
+	[...folderOf].map(([messageId, mailboxId], index) =>
+		makeThreadMessage({
+			messageId,
+			threadMessageId: `row-${messageId}`,
+			mailboxId,
+			accountId: "acc-1",
+			threadId: THREAD_ID,
+			fromName: `Sender ${index + 1}`,
+			sentDate: 1_767_225_600_000 + index * 60_000,
+			isRead: true,
+		}),
+	);
+
+interface Conversation {
+	length: number;
+	opened: string;
+	sendsToken?: boolean;
+}
+
+const openConversation = async (
+	options: DomOptions,
+	{ length, opened, sendsToken = true }: Conversation,
+) => {
+	folderOf = new Map(
+		Array.from({ length }, (_, index) => [mail(index + 1), "inbox"]),
+	);
+	laterPage = () => undefined;
+	http = mockFetch(async ({ path, body, url }) => {
+		if (path === "/config") return makeConfig([account]);
+		if (path === "/settings") return makeUserSettings();
+		if (path === "/sidebar") return makeSidebar(folders);
+		const { messageIds = [], ...move } = (body ?? {}) as {
+			messageIds?: string[];
+			destinationMailboxId?: string;
+			expectedMailboxId?: string;
+		};
+		assert.ok(messageIds.length <= PAGE, "the server takes 100 at a time");
+		if (path === "/messages/move" || path === "/messages/delete") {
+			const taken = messageIds.filter(
+				(id) =>
+					(move.expectedMailboxId ?? folderOf.get(id)) === folderOf.get(id),
+			);
+			for (const id of taken)
+				folderOf.set(id, move.destinationMailboxId ?? "trash");
+			return {
+				successCount: taken.length,
+				failureCount: messageIds.length - taken.length,
+			};
+		}
+		if (path.endsWith(`/threads/${THREAD_ID}/messages`)) {
+			const asked = new URL(url).searchParams;
+			const all = rows();
+			if (asked.get("order") === "desc") all.reverse();
+			const from = Number(asked.get("continuationToken") ?? 0);
+			const answer = from > 0 ? await laterPage() : undefined;
+			const to = from + PAGE;
+			return (
+				answer ?? {
+					items: all.slice(from, to),
+					continuationToken:
+						sendsToken && to <= all.length ? String(to) : undefined,
+				}
+			);
+		}
+		if (path.includes("/messages/")) return describedMessage;
+		return { items: [] };
+	});
+	const mounted = createDomHarness(options);
+	harness = mounted;
+	const router = createAppRouter(
+		mounted.queryClient,
+		noopTelemetry,
+		createMemoryHistory({
+			initialEntries: [`/mail/inbox/${THREAD_ID}/${opened}`],
+		}),
+	);
+	await router.load();
+	mounted.renderApp(createElement(RouterProvider, { router }));
+	await mounted.waitFor(() => senders(mounted).length > 0, "a mail", 10_000);
+	return mounted;
+};
+
+/** Who sent the mails on screen, from the top down. */
+const senders = (mounted: DomHarness): string[] =>
+	mounted
+		.queryAll('[data-testid="conversation-messages"] > div')
+		.map((row) => row.textContent?.match(/Sender \d+/)?.[0] ?? "");
+
+const shows = (mounted: DomHarness, count: number) =>
+	mounted.waitFor(
+		() => senders(mounted).length === count,
+		`${count} mails`,
+		10_000,
+	);
+
+const fromNewest = (newest: number, oldest: number) =>
+	Array.from(
+		{ length: newest - oldest + 1 },
+		(_, index) => `Sender ${newest - index}`,
+	);
+
+const inFolder = (folder: string) =>
+	[...folderOf.values()].filter((mailboxId) => mailboxId === folder).length;
+
+const moveConversation = async (mounted: DomHarness, folder: string) => {
+	mounted.click(mounted.byLabel("Move to mailbox"));
+	await settle(mounted);
+	mounted.click(mounted.byText('[role="treeitem"], [role="option"]', folder));
+	mounted.click(mounted.byText("button", `Move to ${folder}`));
+	await settle(mounted);
+};
+
+/** Holds later pages back until the returned function lets them through. */
+const holdLaterPages = () => {
+	const held = Promise.withResolvers<void>();
+	laterPage = () => held.promise;
+	return held.resolve;
+};
+
+describe("a conversation of 130 mails", () => {
+	for (const [width, options] of [
+		["a phone", PHONE],
+		["a desktop", DESKTOP],
+	] as const)
+		it(`shows the newest at once on ${width}, and the others after it`, async () => {
+			const opening = openConversation(options, {
+				length: 130,
+				opened: mail(130),
+			});
+			const release = holdLaterPages();
+			const mounted = await opening;
+
+			assert.deepEqual(senders(mounted), fromNewest(130, 31));
+
+			release();
+			await shows(mounted, 130);
+			assert.deepEqual(senders(mounted), fromNewest(130, 1));
+			assert.equal(mounted.query("[data-testid=load-more]"), null);
+		});
+
+	it("opens the old mail that its address says, and the phone's bar acts on it", async () => {
+		const mounted = await openConversation(PHONE, {
+			length: 130,
+			opened: mail(7),
+		});
+		await shows(mounted, 130);
+		await settle(mounted);
+
+		assert.ok(mounted.byLabel("More for the email from Sender 7"));
+		mounted.click(mounted.byText("button", "Trash"));
+		await settle(mounted);
+
+		assert.equal(folderOf.get(mail(7)), "trash");
+		assert.equal(inFolder("trash"), 1);
+	});
+
+	it("is moved whole, also when the move is asked for before all of it is there", async () => {
+		const opening = openConversation(DESKTOP, {
+			length: 130,
+			opened: mail(130),
+		});
+		const release = holdLaterPages();
+		const mounted = await opening;
+		assert.match(mounted.text(), /100\+ messages/);
+
+		await moveConversation(mounted, "projects");
+		assert.equal(inFolder("projects"), 0);
+		release();
+
+		await mounted.waitFor(
+			() => inFolder("projects") === 130,
+			"all 130 moved",
+			5_000,
+		);
+		await settle(mounted);
+		assert.doesNotMatch(mounted.text(), /Couldn't/);
+	});
+
+	it("is deleted whole, once, however often Delete is pressed", async () => {
+		const opening = openConversation(DESKTOP, {
+			length: 130,
+			opened: mail(130),
+		});
+		const release = holdLaterPages();
+		const mounted = await opening;
+
+		mounted.click(mounted.byLabel("Move to Trash"));
+		mounted.click(mounted.byLabel("Move to Trash"));
+		release();
+
+		await mounted.waitFor(
+			() => inFolder("trash") === 130,
+			"all 130 deleted",
+			5_000,
+		);
+		await settle(mounted);
+		assert.deepEqual(
+			http
+				?.to("/messages/delete")
+				.map(({ body }) => (body?.messageIds as string[]).length),
+			[100, 30],
+		);
+	});
+
+	it("leaves an old mail in the folder it was put in after it was opened", async () => {
+		const mounted = await openConversation(DESKTOP, {
+			length: 130,
+			opened: mail(130),
+		});
+		await shows(mounted, 130);
+		folderOf.set(mail(3), "invoices");
+		mounted.queryClient.invalidateQueries({ queryKey: OPEN_THREAD });
+		await settle(mounted);
+
+		await moveConversation(mounted, "projects");
+		await mounted.waitFor(() => inFolder("projects") === 129, "the rest", 5_000);
+
+		assert.equal(folderOf.get(mail(3)), "invoices");
+		await settle(mounted);
+		assert.match(mounted.text(), /Couldn't move 1 of 130 messages/);
+	});
+
+	it("keeps what is there when the rest fails, and takes nothing until it is all there", async () => {
+		const opening = openConversation(DESKTOP, {
+			length: 130,
+			opened: mail(130),
+		});
+		laterPage = () => httpError(503);
+		const mounted = await opening;
+		await settle(mounted);
+		assert.equal(senders(mounted).length, 100);
+		assert.match(mounted.text(), /Couldn't load more mail/);
+
+		await moveConversation(mounted, "projects");
+		assert.equal(inFolder("projects"), 0);
+		assert.match(mounted.text(), /Couldn't move this conversation/);
+
+		laterPage = () => undefined;
+		mounted.click(
+			mounted.byText("button", "Couldn't load more mail. Try again"),
+		);
+		await shows(mounted, 130);
+	});
+});
+
+describe("a conversation the server gives in one answer", () => {
+	it("shows whole when it is exactly one page", async () => {
+		const mounted = await openConversation(DESKTOP, {
+			length: 100,
+			opened: mail(100),
+		});
+		await settle(mounted);
+
+		assert.deepEqual(senders(mounted), fromNewest(100, 1));
+		assert.match(mounted.text(), /100 messages/);
+	});
+
+	it("works with a server that sends no token", async () => {
+		const mounted = await openConversation(DESKTOP, {
+			length: 3,
+			opened: mail(3),
+			sendsToken: false,
+		});
+		await settle(mounted);
+		assert.deepEqual(senders(mounted), fromNewest(3, 1));
+		assert.match(mounted.text(), /3 messages/);
+
+		await moveConversation(mounted, "projects");
+		assert.equal(inFolder("projects"), 3);
+		assert.equal(http?.to(`/threads/${THREAD_ID}/messages`).length, 2);
+	});
+});
