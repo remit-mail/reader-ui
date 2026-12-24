@@ -56,6 +56,7 @@ import {
 	useCalendars,
 	useMessageCalendarSuggestions,
 } from "./calendar";
+import { useCalendarRefresh } from "./calendar/useCalendarRefresh";
 
 /** What the reader is in the middle of, for one message and no other. */
 interface Working {
@@ -143,6 +144,7 @@ export function useIntelligenceCalendar(
 
 	const anchor = invitation ?? readings[0];
 	const date = anchor ? suggestionDate(anchor) : "";
+	useCalendarRefresh({ staysCurrent: false, enabled: date !== "" });
 	const dayWindow = calendarWindowOfDays(date === "" ? "1970-01-01" : date, 1);
 	const dayEvents = useCalendarEventWindow({
 		...dayWindow,
@@ -212,7 +214,10 @@ export function useIntelligenceCalendar(
 			: undefined;
 
 	const slots: CalendarSlotPick[] =
-		date === "" ? [] : slotOffersOn(date, freeBusy.spans);
+		date === "" ? [] : slotOffersOn(date, freeBusy.spans, working.picked);
+	const picked = working.picked.filter((start) =>
+		slots.some(({ startTime }) => startTime === start),
+	);
 
 	const day: CalendarDayEntry[] = dayEvents.instances
 		.filter(isDrawnInstance)
@@ -260,8 +265,7 @@ export function useIntelligenceCalendar(
 			suggestion.method !== "Cancel"
 		);
 	};
-	const pickedText =
-		date === "" ? "" : slotsAsText(date, slots, working.picked);
+	const pickedText = date === "" ? "" : slotsAsText(date, slots, picked);
 	const overtaken =
 		invitation !== undefined &&
 		invitation.answerOvertakenBy !== CalendarAnswerOvertaken.None;
@@ -374,7 +378,7 @@ export function useIntelligenceCalendar(
 								dayLabel: formatDayLabel(date),
 								proposals: [],
 								slots,
-								picked: working.picked,
+								picked,
 							}
 						: undefined,
 				suggestions: deck,

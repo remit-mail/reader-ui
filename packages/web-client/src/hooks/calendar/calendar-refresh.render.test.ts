@@ -27,13 +27,18 @@ let answerEvents: () => Promise<void> | void;
 let answerRefresh: () => { requestedAt: number };
 
 function Screen() {
-	useCalendarRefresh();
+	useCalendarRefresh({ staysCurrent: true });
 	data = useCalendarData({
 		view: "week",
 		date: "2026-06-10",
 		calendarIds: [],
 		staysCurrent: true,
 	});
+	return null;
+}
+
+function BesideMail({ enabled = true }: { enabled?: boolean }) {
+	useCalendarRefresh({ staysCurrent: false, enabled });
 	return null;
 }
 
@@ -59,8 +64,8 @@ const settled = async (what: string, asked: number) => {
 	await harness.wait(10);
 };
 
-const open = async () => {
-	harness.renderApp(createElement(Screen));
+const open = async (surface = createElement(Screen)) => {
+	harness.renderApp(surface);
 	await harness.waitFor(() => listings() > 0, "the listing to be asked for");
 };
 
@@ -278,4 +283,41 @@ describe("a calendar that needs no reading", () => {
 			await pass(CALENDAR_REFRESH_INTERVAL);
 			assert.equal(asks(), 0);
 		});
+});
+
+describe("events beside a mail", () => {
+	it("asks once for as long as they are looked at", async () => {
+		club = { ...club, subscriptionCheckedAt: 100 };
+		await open(createElement(BesideMail));
+		await settled("the events to open", 1);
+		await pass(CALENDAR_REFRESH_INTERVAL);
+		await settled("a minute", 1);
+
+		await open(createElement(BesideMail, { key: "next mail" }));
+		await settled("the next mail", 1);
+	});
+
+	it("asks again while the last request brought no answer", async () => {
+		await open(createElement(BesideMail));
+		await settled("the events to open", 1);
+		await pass(CALENDAR_REFRESH_INTERVAL);
+		await settled("a read that was not done", 2);
+
+		answerRefresh = () => {
+			throw new Error("offline");
+		};
+		await pass(CALENDAR_REFRESH_INTERVAL);
+		await settled("a request that fails", 3);
+		club = { ...club, subscriptionCheckedAt: 100 };
+		answerRefresh = () => ({ requestedAt: 100 });
+		await pass(CALENDAR_REFRESH_INTERVAL);
+		await settled("the request after it", 4);
+		await pass(CALENDAR_REFRESH_INTERVAL);
+		await settled("nothing left to ask", 4);
+	});
+
+	it("asks for nothing when there are none", async () => {
+		await open(createElement(BesideMail, { enabled: false }));
+		await settled("the mail to open", 0);
+	});
 });

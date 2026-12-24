@@ -117,7 +117,7 @@ export interface CalendarScreenProps {
  * with the grid taking the whole width the panes leave.
  */
 export function CalendarScreen({ isPhone, detail }: CalendarScreenProps) {
-	useCalendarRefresh();
+	useCalendarRefresh({ staysCurrent: true });
 	const { view, date, calendarIds } = useCalendarAddress();
 	const {
 		events: storedEvents,
