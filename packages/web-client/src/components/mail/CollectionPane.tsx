@@ -220,10 +220,6 @@ function CollectionPaneProvider({
 		mailboxId: selectedThread?.mailboxId ?? "",
 		onAfterOptimisticRemove: handleDeselectIfRemoved,
 	});
-	const { toggleReadFor } = useToggleReadFor({
-		mailboxId: selectedThread?.mailboxId ?? "",
-		messages: threads,
-	});
 
 	const focusedThreadId = triage.focusedMessageId;
 	const focusedThread = useMemo(
@@ -231,6 +227,11 @@ function CollectionPaneProvider({
 		[threads, focusedThreadId],
 	);
 	const triageTarget = focusedThread ?? selectedThread;
+	const { toggleReadFor } = useToggleReadFor({
+		mailboxId: selectedThread?.mailboxId ?? "",
+		threadId: triageTarget?.threadId,
+		messages: threads,
+	});
 	const triageActions = useThreadActions({
 		thread: triageTarget,
 		isOpen: triageTarget?.messageId === selectedMessageId,
