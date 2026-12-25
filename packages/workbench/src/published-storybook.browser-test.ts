@@ -989,6 +989,53 @@ describe("the Storybook build published under a path prefix", () => {
 		await close();
 	});
 
+	const underSuggestions = {
+		"Make this a filter": {
+			query: "invoice fr",
+			role: "dialog",
+			name: "Organize",
+		},
+		"Q3 planning": {
+			query: "is:unread",
+			role: "heading",
+			name: "Q3 planning",
+		},
+	} as const;
+	// On a phone the suggestions cover the words of "Make this a filter".
+	for (const [words, width, touch] of [
+		["Make this a filter", 800, false],
+		["Make this a filter", 1024, true],
+		["Q3 planning", 800, false],
+		["Q3 planning", 390, true],
+	] as const)
+		it(`takes one ${touch ? "tap" : "click"} on "${words}" at ${width}px while the search suggestions are open`, async () => {
+			const { query, role, name } = underSuggestions[words];
+			const { page, close } = await openList("folder", words, {
+				viewport: { width, height: 1366 },
+				hasTouch: touch,
+				isMobile: touch,
+			});
+			await page.getByRole("button", { name: "Search", exact: true }).click();
+			await page.getByLabel("Search mail").pressSequentially(query);
+			const suggestions = page.getByRole("listbox", {
+				name: "Search suggestions",
+			});
+			await suggestions.waitFor();
+			await page.getByText("Searching…").waitFor({ state: "hidden" });
+
+			const at = await centreOf(page.getByText(words, { exact: true }));
+			if (touch) await page.touchscreen.tap(at.x, at.y);
+			else {
+				// The list closes while the button is down, and nothing may move.
+				await page.mouse.move(at.x, at.y);
+				await page.mouse.down();
+				await suggestions.waitFor({ state: "hidden" });
+				await page.mouse.up();
+			}
+			await page.getByRole(role, { name }).waitFor({ timeout: 5000 });
+			await close();
+		});
+
 	it("moves no row when a thumb scrolls in an arc", async () => {
 		const { page, row, swipeInVain, asked, close } = await openList(
 			"unified-inbox",
