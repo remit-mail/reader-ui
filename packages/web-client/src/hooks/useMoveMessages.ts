@@ -2,7 +2,6 @@ import {
 	configOperationsGetConfigQueryKey,
 	threadDetailOperationsListThreadMessagesQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
-import { messageBulkOperationsMoveMessages } from "@remit/api-http-client/sdk.gen.ts";
 import type {
 	RemitImapConfigDescriptionResponse,
 	RemitImapThreadMessageResponse,
@@ -23,11 +22,13 @@ import { type BulkActionTarget, runChunkedMutation } from "../lib/bulk-actions";
 import { mayHaveHappened } from "../lib/error-classifier";
 import { labelForMailboxId } from "../lib/folder-roles";
 import { formatNumber } from "../lib/format";
+import { sendMove } from "../lib/move-call";
 import { invalidateSidebar, sidebarOptions } from "../lib/sidebar";
 import {
 	cancelThreadListQueries,
 	EVERY_THREAD_LISTING,
 	invalidateThreadListQueries,
+	OPEN_THREAD,
 	patchThreadListQueries,
 	restoreThreadListQueries,
 	snapshotThreadListQueries,
@@ -37,13 +38,18 @@ import {
 } from "../lib/thread-list-cache";
 import { useFolderLabelTranslator } from "./useFolderLabelTranslator";
 
-/** A message and the folder it is in. */
+/**
+ * A message and the folder to move it out of. The server leaves it alone when it is
+ * in another one. Where the screen doesn't say that a message went elsewhere, this
+ * is the folder it was opened in (`asOpened`).
+ */
 export type MessagePlacement = Pick<BulkActionTarget, "id" | "mailboxId">;
 
+/** Messages of one folder. */
 interface Move {
-	messages: readonly MessagePlacement[];
+	messageIds: string[];
+	sourceMailboxId: string;
 	destinationMailboxId: string;
-	expectedMailboxId?: string;
 }
 
 interface UseMoveMessagesOptions {
@@ -81,39 +87,28 @@ export const useMoveMessages = ({
 	const translator = useFolderLabelTranslator();
 
 	const { mutateAsync, isPending, isError } = useMutation({
-		mutationFn: async ({
-			messages,
-			destinationMailboxId,
-			expectedMailboxId,
-		}: Move) =>
-			(
-				await messageBulkOperationsMoveMessages({
-					body: {
-						messageIds: messages.map((message) => message.id),
-						destinationMailboxId,
-						expectedMailboxId,
-					},
-					throwOnError: true,
-				})
-			).data,
+		mutationFn: ({ messageIds, sourceMailboxId, destinationMailboxId }: Move) =>
+			sendMove({
+				messageIds,
+				destinationMailboxId,
+				expectedMailboxId: sourceMailboxId,
+			}),
 		onMutate: async (variables): Promise<ThreadMutationContext> => {
-			const messageIds = new Set(
-				variables.messages.map((message) => message.id),
-			);
+			const messageIds = new Set(variables.messageIds);
 
 			const threadMessagesPrefix = threadId
 				? threadDetailOperationsListThreadMessagesQueryKey({
 						path: { threadId },
 					})
 				: [];
-			// The lists of every mailbox the messages leave, which is not the hook's
+			// The lists of the mailbox the messages leave, which is not the hook's
 			// own in a list that spans accounts, and of the destination, plus the unified
 			// cross-account listing that backs the unified inbox — moving from it has
 			// to remove the row there too, not only from the per-mailbox
 			// lists (#140, part of #149).
 			const listPrefixes = threadListCacheKeys([
 				mailboxId,
-				...variables.messages.map((message) => message.mailboxId),
+				variables.sourceMailboxId,
 				variables.destinationMailboxId,
 			]);
 
@@ -180,32 +175,22 @@ export const useMoveMessages = ({
 		},
 		onSettled: (data, _err, _vars, context) => {
 			if (!context) return;
-			// A refused message sits in a folder nobody here knows.
-			if (data && data.failureCount > 0) {
-				invalidateThreadListQueries(queryClient, EVERY_THREAD_LISTING);
-				return;
-			}
-			if (threadId) {
-				queryClient.invalidateQueries({
-					queryKey: context.threadMessagesPrefix,
-				});
-			}
-			invalidateThreadListQueries(queryClient, context.listPrefixes);
+			invalidateThreadListQueries(
+				queryClient,
+				// A refused message sits in a folder nobody here knows.
+				data && data.failureCount > 0
+					? EVERY_THREAD_LISTING
+					: [...context.listPrefixes, OPEN_THREAD],
+			);
 		},
 	});
 
 	const moveMessages = useCallback(
-		async function moveMessages(
+		async (
 			messages: readonly MessagePlacement[],
 			destinationMailboxId: string,
-			/** Set when the server has to leave mail alone that is in another folder. */
-			expectedMailboxId?: string,
-		): Promise<void> {
+		): Promise<void> => {
 			if (messages.length === 0) return;
-			const among = (ids: string[]) => {
-				const held = new Set(ids);
-				return messages.filter((message) => held.has(message.id));
-			};
 			/** Names all the run didn't reach, not only the call that failed. */
 			const reportFailure = (error: unknown, left: MessagePlacement[]) => {
 				const count = left.length;
@@ -241,43 +226,54 @@ export const useMoveMessages = ({
 						.join(" "),
 					reportDetail: failure.detail,
 					target: [destinationMailboxId, ...left.map(({ id }) => id)].join(","),
-					onRetry: () => void moveAgain(left),
+					// The failed call may have moved the mail after all, and since then it
+					// can have gone elsewhere, so this names the same folder again.
+					onRetry: () => void send(left),
 				});
 			};
-			/**
-			 * The failed call may have moved the mail after all, and since then it can
-			 * have gone elsewhere. So it only moves what is still in the folder it came
-			 * from.
-			 */
-			const moveAgain = async (left: MessagePlacement[]) => {
-				const sourceOf = (message: MessagePlacement) =>
-					expectedMailboxId ?? message.mailboxId;
-				for (const source of new Set(left.map(sourceOf)))
-					await moveMessages(
-						left.filter((message) => sourceOf(message) === source),
-						destinationMailboxId,
-						source,
+			const send = async (
+				placed: readonly MessagePlacement[],
+			): Promise<void> => {
+				let refused = 0;
+				// A call names one folder, and a run stops at its first failed call, so
+				// each folder has its own run. The folder on screen goes first: its row
+				// leaves at once.
+				for (const sourceMailboxId of new Set([
+					mailboxId,
+					...placed.map((message) => message.mailboxId),
+				])) {
+					const outcome = await runChunkedMutation(
+						placed
+							.filter((message) => message.mailboxId === sourceMailboxId)
+							.map((message) => message.id),
+						(messageIds) =>
+							mutateAsync({
+								messageIds,
+								sourceMailboxId,
+								destinationMailboxId,
+							}),
 					);
+					refused += outcome.refused;
+					if (outcome.error !== undefined)
+						reportFailure(
+							outcome.error,
+							outcome.failedIds.map((id) => ({
+								id,
+								mailboxId: sourceMailboxId,
+							})),
+						);
+				}
+				if (refused > 0)
+					pushError({
+						...refusedMoveBanner(refused, placed.length),
+						target: placed.map(({ id }) => id).join(","),
+					});
+				void invalidateSidebar(queryClient);
 			};
 
-			const { error, failedIds, refused } = await runChunkedMutation(
-				messages.map((message) => message.id),
-				(ids) =>
-					mutateAsync({
-						messages: among(ids),
-						destinationMailboxId,
-						expectedMailboxId,
-					}),
-			);
-			if (error !== undefined) reportFailure(error, among(failedIds));
-			if (refused > 0)
-				pushError({
-					...refusedMoveBanner(refused, messages.length),
-					target: messages.map(({ id }) => id).join(","),
-				});
-			void invalidateSidebar(queryClient);
+			await send(messages);
 		},
-		[mutateAsync, pushError, queryClient, translator],
+		[mutateAsync, pushError, queryClient, translator, mailboxId],
 	);
 
 	return { moveMessages, isPending, isError };
