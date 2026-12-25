@@ -54,6 +54,7 @@ import {
 	useDraftsMailbox,
 	useJunkMailbox,
 } from "../../hooks/useArchiveMailbox";
+import { useCloseRemovedThread } from "../../hooks/useCloseRemovedThread";
 import {
 	useCurrentMailboxName,
 	useCurrentMailboxUnseenCount,
@@ -93,7 +94,7 @@ import { junkDestination } from "../../lib/junk-destination";
 import { listNarrowing } from "../../lib/list-narrowing";
 import { useMailContext } from "../../lib/mail-context";
 import { useMailFreshness } from "../../lib/mail-freshness";
-import { asOpened } from "../../lib/opened-folders";
+import { asOpenedNow } from "../../lib/opened-folders";
 import { isRescueCandidate } from "../../lib/rescue-candidates";
 import { recordRescueSentToJunk } from "../../lib/rescue-telemetry";
 import { shouldRequestResultCount } from "../../lib/result-count";
@@ -491,14 +492,7 @@ function MailboxPaneProvider({
 	// triage layer), then the open thread — which is a navigation up to the list,
 	// so nothing is left mounted below it.
 
-	const handleDeselectIfRemoved = useCallback(
-		(removedIds: string[]) => {
-			if (!selectedMessageId) return;
-			if (!removedIds.includes(selectedMessageId)) return;
-			closeThread();
-		},
-		[selectedMessageId, closeThread],
-	);
+	const handleDeselectIfRemoved = useCloseRemovedThread(selectedMessageId);
 
 	const { deleteMessages: handleDeleteMessages, isPending: isDeleting } =
 		useDeleteMessages({
@@ -649,6 +643,7 @@ function MailboxPaneProvider({
 		if (listCommandsRef.current?.requestVerb("junk")) return;
 		if (!junkDestinationId) return;
 		if (!focusedThread) return;
+		const asOpened = asOpenedNow();
 		void onConversation(
 			focusedThread,
 			"Couldn't move this conversation to Spam",

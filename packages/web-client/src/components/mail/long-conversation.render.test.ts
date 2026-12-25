@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { noopTelemetry } from "../../lib/telemetry";
 import { OPEN_THREAD } from "../../lib/thread-list-cache";
 import {
@@ -69,6 +69,9 @@ let http: HttpMock | undefined;
 let folderOf: Map<string, string>;
 /** What the server does with a request for a later page. */
 let laterPage: () => unknown;
+/** What it does with a request for the first one. */
+let firstPage: () => unknown;
+let router: ReturnType<typeof createAppRouter>;
 
 afterEach(() => {
 	harness?.close();
@@ -96,20 +99,20 @@ const rows = () =>
 interface Conversation {
 	length: number;
 	opened: string;
-	sendsToken?: boolean;
 	/** The folder all of its mail is in, which is also the list it is opened from. */
 	folder?: string;
 }
 
-const openConversation = async (
+const startOpening = async (
 	options: DomOptions,
-	{ length, opened, sendsToken = true, folder = "inbox" }: Conversation,
+	{ length, opened, folder = "inbox" }: Conversation,
 ) => {
 	folderOf = new Map(
 		Array.from({ length }, (_, index) => [mail(index + 1), folder]),
 	);
 	const listed = rows().filter(({ messageId }) => messageId === opened);
 	laterPage = () => undefined;
+	firstPage = () => undefined;
 	http = mockFetch(async ({ path, body, url }) => {
 		if (path === "/config") return makeConfig([account]);
 		if (path === "/settings") return makeUserSettings();
@@ -137,13 +140,12 @@ const openConversation = async (
 			const all = rows();
 			if (asked.get("order") === "desc") all.reverse();
 			const from = Number(asked.get("continuationToken") ?? 0);
-			const answer = from > 0 ? await laterPage() : undefined;
+			const answer = await (from > 0 ? laterPage() : firstPage());
 			const to = from + PAGE;
 			return (
 				answer ?? {
 					items: all.slice(from, to),
-					continuationToken:
-						sendsToken && to <= all.length ? String(to) : undefined,
+					continuationToken: to <= all.length ? String(to) : undefined,
 				}
 			);
 		}
@@ -154,7 +156,7 @@ const openConversation = async (
 	});
 	const mounted = createDomHarness(options);
 	harness = mounted;
-	const router = createAppRouter(
+	router = createAppRouter(
 		mounted.queryClient,
 		noopTelemetry,
 		createMemoryHistory({
@@ -163,6 +165,14 @@ const openConversation = async (
 	);
 	await router.load();
 	mounted.renderApp(createElement(RouterProvider, { router }));
+	return mounted;
+};
+
+const openConversation = async (
+	options: DomOptions,
+	conversation: Conversation,
+) => {
+	const mounted = await startOpening(options, conversation);
 	await mounted.waitFor(() => senders(mounted).length > 0, "a mail", 10_000);
 	return mounted;
 };
@@ -296,6 +306,90 @@ describe("a conversation of 130 mails", () => {
 		assert.deepEqual(batches("/messages/delete"), [100, 30]);
 	});
 
+	it("is deleted once by a click and a key together", async () => {
+		const opening = openConversation(DESKTOP, {
+			length: 130,
+			opened: mail(130),
+			folder: "projects",
+		});
+		const release = holdLaterPages();
+		const mounted = await opening;
+
+		mounted.click(mounted.byLabel("Move to Trash"));
+		press(mounted, "#");
+		release();
+
+		await mounted.waitFor(() => inFolder("trash") === 130, "130", 5_000);
+		await settle(mounted);
+		assert.deepEqual(batches("/messages/delete"), [100, 30]);
+	});
+
+	it("is deleted whole when Delete comes before its first page", async () => {
+		const opening = startOpening(DESKTOP, {
+			length: 130,
+			opened: mail(130),
+			folder: "projects",
+		});
+		const held = Promise.withResolvers<void>();
+		firstPage = () => held.promise;
+		const mounted = await opening;
+		await mounted.waitFor(
+			() => mounted.queryAll('[aria-label="Move to Trash"]').length > 0,
+			"the toolbar",
+			10_000,
+		);
+		await settle(mounted);
+		assert.equal(senders(mounted).length, 0);
+
+		mounted.click(mounted.byLabel("Move to Trash"));
+		await settle(mounted);
+		assert.equal(inFolder("trash"), 0);
+		held.resolve();
+
+		await mounted.waitFor(() => inFolder("trash") === 130, "130", 5_000);
+	});
+
+	it("leaves mail that was filed elsewhere, also when the person has left while it loaded", async () => {
+		const opening = openConversation(DESKTOP, {
+			length: 130,
+			opened: mail(130),
+			folder: "projects",
+		});
+		const release = holdLaterPages();
+		const mounted = await opening;
+		folderOf.set(mail(120), "invoices");
+		mounted.queryClient.invalidateQueries({ queryKey: OPEN_THREAD });
+		await settle(mounted);
+
+		await moveConversation(mounted, "archive");
+		press(mounted, "Escape");
+		await settle(mounted);
+		assert.equal(router.state.location.pathname, "/mail/projects");
+		release();
+
+		await mounted.waitFor(() => inFolder("archive") >= 129, "129", 5_000);
+		await settle(mounted);
+		assert.equal(folderOf.get(mail(120)), "invoices");
+	});
+
+	it("leaves a person where they went while it loaded", async () => {
+		const opening = openConversation(DESKTOP, {
+			length: 130,
+			opened: mail(130),
+		});
+		const release = holdLaterPages();
+		const mounted = await opening;
+
+		mounted.click(mounted.byLabel("Move to Trash"));
+		await act(() => router.navigate({ to: "/settings/appearance" }));
+		await settle(mounted);
+		release();
+
+		await mounted.waitFor(() => inFolder("trash") === 130, "130", 5_000);
+		await settle(mounted);
+		assert.equal(router.state.location.pathname, "/settings/appearance");
+	});
+
 	it("leaves an old mail in the folder it was put in after it was opened", async () => {
 		const mounted = await openConversation(DESKTOP, {
 			length: 130,
@@ -346,16 +440,21 @@ describe("a conversation of 130 mails", () => {
 		assert.deepEqual(batches("/messages/flags"), [100, 30]);
 	});
 
-	it("is taken out of Spam whole", async () => {
-		const mounted = await openConversation(DESKTOP, {
+	it("is taken out of Spam whole, once, however often Not spam is pressed", async () => {
+		const opening = openConversation(DESKTOP, {
 			length: 130,
 			opened: mail(130),
 			folder: "junk",
 		});
+		const release = holdLaterPages();
+		const mounted = await opening;
 		press(mounted, "i");
 		await settle(mounted);
 
 		mounted.click(mounted.byText("button", "Not spam"));
+		mounted.click(mounted.byText("button", "Not spam"));
+		release();
+		await settle(mounted);
 		await settle(mounted);
 
 		assert.deepEqual(batches("/messages/not-spam"), [100, 30]);
@@ -396,11 +495,10 @@ describe("a conversation the server gives in one answer", () => {
 		assert.match(mounted.text(), /100 messages/);
 	});
 
-	it("works with a server that sends no token", async () => {
+	it("asks once for a short conversation, and moves it whole", async () => {
 		const mounted = await openConversation(DESKTOP, {
 			length: 3,
 			opened: mail(3),
-			sendsToken: false,
 		});
 		await settle(mounted);
 		assert.deepEqual(senders(mounted), fromNewest(3, 1));

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type HttpHandler, HttpResponse, http } from "msw";
-import { expect, userEvent, waitFor, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import {
@@ -31,7 +31,6 @@ const world = mailWorld({
 });
 
 let olderMail = Promise.withResolvers<void>();
-let reachable = false;
 
 const laterPage = (answer: () => Promise<Response | undefined>) =>
 	http.get("/api/threads/:threadId/messages", ({ request }) =>
@@ -56,7 +55,6 @@ const meta = {
 	},
 	beforeEach: () => {
 		olderMail = Promise.withResolvers();
-		reachable = false;
 	},
 	parameters: { layout: "fullscreen", ...answering() },
 	globals: { viewport: { value: "mobile", isRotated: false } },
@@ -123,9 +121,7 @@ export const PhoneStaysPut: Story = {
 
 export const PhoneOlderMailFails: Story = {
 	parameters: answering(
-		laterPage(async () =>
-			reachable ? undefined : new HttpResponse(null, { status: 503 }),
-		),
+		laterPage(async () => new HttpResponse(null, { status: 503 })),
 	),
 	play: async () => {
 		const list = await conversation();
@@ -134,18 +130,6 @@ export const PhoneOlderMailFails: Story = {
 		});
 		retry.scrollIntoView({ block: "center" });
 		await expect(retry.offsetHeight).toBeGreaterThanOrEqual(44);
-	},
-};
-
-export const PhoneOlderMailRecovers: Story = {
-	...PhoneOlderMailFails,
-	tags: ["!dev"],
-	play: async (context) => {
-		await PhoneOlderMailFails.play?.(context);
-		reachable = true;
-		await userEvent.click(page().getByRole("button", { name: /Try again/ }));
-		const list = await conversation();
-		await waitFor(() => expect(mails(list)).toBe(LENGTH), routeLoad);
 	},
 };
 

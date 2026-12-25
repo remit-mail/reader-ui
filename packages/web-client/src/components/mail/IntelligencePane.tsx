@@ -21,15 +21,15 @@ import {
 	type ThreadCategory,
 } from "@remit/ui";
 import { Sparkles } from "@remit/ui/icons";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { useJunkMailbox } from "../../hooks/useArchiveMailbox";
 import { useFilterList } from "../../hooks/useFilters";
 import { useIntelligenceCalendar } from "../../hooks/useIntelligenceCalendar";
 import { useIntelligenceData } from "../../hooks/useIntelligenceData";
+import { useOnConversation } from "../../hooks/useOnConversation";
 import { useReportSpam } from "../../hooks/useReportSpam";
 import { useUpdateAddressFlags } from "../../hooks/useUpdateAddressFlags";
-import { loadConversation } from "../../lib/conversation";
 import { isRescueCandidate } from "../../lib/rescue-candidates";
 import { recordRescueSentToJunk } from "../../lib/rescue-telemetry";
 import { remitSpamLabel, unknownReasonReportHref } from "../../lib/spam";
@@ -37,7 +37,6 @@ import { useTelemetry } from "../../lib/telemetry-context";
 import type { OpenThreadTarget } from "../../routing";
 import { SpamVerdictLink } from "../../routing/spam-link";
 import type { ReplyWithText } from "../compose/reply-with-times";
-import { useErrorBanners } from "../ui/error-banner-context";
 
 export interface IntelligencePaneProps {
 	/**
@@ -280,7 +279,6 @@ function WiredPanel({
 }: WiredPanelProps) {
 	const { data: threadData, address, addressId } = useIntelligenceData(thread);
 	const { junkMailboxId } = useJunkMailbox(accountId);
-	const queryClient = useQueryClient();
 	const calendar = useIntelligenceCalendar(
 		thread,
 		onReplyWithText,
@@ -294,7 +292,7 @@ function WiredPanel({
 		senderEmail,
 	});
 
-	const { pushError } = useErrorBanners();
+	const onConversation = useOnConversation();
 	const { reportSpam, notSpam, moveOutOfSpam, isReporting, isRestoring } =
 		useReportSpam({
 			mailboxId: thread.mailboxId,
@@ -311,40 +309,30 @@ function WiredPanel({
 		[threadData, spamAction],
 	);
 
-	const handleNotSpam = useCallback(
-		function moveOut(): void {
-			if (spamAction === "undoSpamReport") {
-				notSpam([thread.messageId]);
-				return;
-			}
-			void loadConversation(queryClient, thread.threadId).then(
-				(messages) => {
-					const ids = new Set([thread.messageId]);
-					for (const message of messages) {
-						if (message.mailboxId === junkMailboxId) ids.add(message.messageId);
-					}
-					moveOutOfSpam([...ids]);
-				},
-				(error) =>
-					pushError({
-						title: "Couldn't move this conversation out of Spam",
-						detail: "Its mail didn't load, so nothing has changed.",
-						error,
-						onRetry: moveOut,
-					}),
-			);
-		},
-		[
-			notSpam,
-			moveOutOfSpam,
-			queryClient,
-			pushError,
-			spamAction,
-			thread.messageId,
-			thread.threadId,
-			junkMailboxId,
-		],
-	);
+	const handleNotSpam = useCallback(() => {
+		if (spamAction === "undoSpamReport") {
+			notSpam([thread.messageId]);
+			return;
+		}
+		void onConversation(
+			thread,
+			"Couldn't move this conversation out of Spam",
+			(messages) => {
+				const ids = new Set([thread.messageId]);
+				for (const message of messages) {
+					if (message.mailboxId === junkMailboxId) ids.add(message.messageId);
+				}
+				moveOutOfSpam([...ids]);
+			},
+		);
+	}, [
+		notSpam,
+		moveOutOfSpam,
+		onConversation,
+		spamAction,
+		thread,
+		junkMailboxId,
+	]);
 
 	const handleReportSpam = useCallback(() => {
 		recordRescueSentToJunk(telemetry, {

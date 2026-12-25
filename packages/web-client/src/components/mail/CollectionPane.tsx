@@ -34,6 +34,7 @@ import {
 	useContext,
 	useMemo,
 } from "react";
+import { useCloseRemovedThread } from "../../hooks/useCloseRemovedThread";
 import {
 	type CollectionListData,
 	useCollectionList,
@@ -192,14 +193,7 @@ function CollectionPaneProvider({
 		[openThread, searchInput],
 	);
 
-	const handleDeselectIfRemoved = useCallback(
-		(removedIds: string[]) => {
-			if (!selectedMessageId) return;
-			if (!removedIds.includes(selectedMessageId)) return;
-			closeThread();
-		},
-		[selectedMessageId, closeThread],
-	);
+	const handleDeselectIfRemoved = useCloseRemovedThread(selectedMessageId);
 
 	const actions = useThreadActions({
 		thread: selectedThread,

@@ -11,11 +11,7 @@ import {
 	type QueryFilters,
 } from "@tanstack/react-query";
 import { inboxUnreadQueryKey } from "./sidebar.js";
-import {
-	type InfiniteThreadData,
-	patchThreadListCache,
-	type ThreadListCache,
-} from "./thread-cache.js";
+import { patchThreadListCache, type ThreadListCache } from "./thread-cache.js";
 
 export interface SnapshotEntry<T> {
 	queryKey: readonly unknown[];
@@ -32,16 +28,15 @@ export type ThreadListSnapshotEntry = SnapshotEntry<ThreadListCache>;
  * (#868).
  */
 export interface ThreadMutationContext {
-	threadMessagesPrefix: readonly unknown[];
 	listPrefixes: ReadonlyArray<readonly unknown[]>;
-	previousThreadMessages: SnapshotEntry<InfiniteThreadData>[];
 	previousThreadsList: ThreadListSnapshotEntry[];
 }
 
 /**
  * Every cached thread listing the given mailboxes feed, as query-key prefixes:
  * each mailbox's list and search caches, plus the unified cross-account listing
- * that backs the unified inbox and the Flagged view.
+ * that backs the unified inbox and the Flagged view. With a `threadId` that
+ * conversation too, which is cached in the same pages.
  *
  * A thread-list mutation (mark read, star, delete, move) has to reach all of
  * them. When a hook hand-copies a subset, a view reading from a listing it
@@ -54,6 +49,7 @@ export interface ThreadMutationContext {
  */
 export const threadListCacheKeys = (
 	mailboxIds: Iterable<string>,
+	threadId?: string,
 ): ReadonlyArray<readonly unknown[]> => {
 	const keys: Array<readonly unknown[]> = [];
 	for (const mailboxId of new Set(mailboxIds)) {
@@ -61,6 +57,10 @@ export const threadListCacheKeys = (
 		keys.push(threadOperationsSearchThreadsQueryKey({ path: { mailboxId } }));
 	}
 	keys.push(unifiedThreadOperationsListAllThreadsQueryKey());
+	if (threadId)
+		keys.push(
+			threadDetailOperationsListThreadMessagesQueryKey({ path: { threadId } }),
+		);
 	return keys;
 };
 

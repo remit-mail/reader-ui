@@ -35,10 +35,8 @@ export const loadConversation = async (
 	queryClient: QueryClient,
 	threadId: string,
 ): Promise<RemitImapThreadMessageResponse[]> => {
-	const options = conversationOptions(threadId);
-	await queryClient.ensureInfiniteQueryData(options);
 	const observer = new InfiniteQueryObserver(queryClient, {
-		...options,
+		...conversationOptions(threadId),
 		enabled: false,
 	});
 	// A query that nobody watches is given up when its screen closes.
@@ -46,11 +44,14 @@ export const loadConversation = async (
 	try {
 		let result = observer.getCurrentResult();
 		// Another change to the conversation can cancel a page, so it is asked again.
-		while (result.hasNextPage) {
-			result = await observer.fetchNextPage({ cancelRefetch: false });
+		while (!result.data || result.hasNextPage) {
+			await (result.data
+				? observer.fetchNextPage({ cancelRefetch: false })
+				: observer.refetch({ cancelRefetch: false }));
+			result = observer.getCurrentResult();
 			if (result.isError) throw result.error;
 		}
-		return result.data?.pages.flatMap((page) => page.items) ?? [];
+		return result.data.pages.flatMap((page) => page.items);
 	} finally {
 		release();
 	}

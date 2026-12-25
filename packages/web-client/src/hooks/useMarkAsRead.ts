@@ -9,7 +9,6 @@ import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { runChunkedMutation } from "../lib/bulk-actions";
 import { invalidateSidebar } from "../lib/sidebar";
-import type { InfiniteThreadData } from "../lib/thread-cache";
 import {
 	cancelThreadListQueries,
 	invalidateThreadListQueries,
@@ -103,7 +102,7 @@ export const selectMessagesToMarkRead = (
 		.filter(
 			(m) =>
 				!m.isRead &&
-				expandedIds.has(m.messageId) &&
+				expandedIds.has(m.threadMessageId) &&
 				!alreadyMarked.has(m.messageId) &&
 				!pending.has(m.messageId),
 		)
@@ -129,34 +128,16 @@ export const useMarkAsRead = ({
 			const messageIds = new Set(variables.body.messageIds ?? []);
 			const isRead = variables.body.isRead ?? true;
 
-			const threadMessagesPrefix =
-				threadDetailOperationsListThreadMessagesQueryKey({
-					path: { threadId },
-				});
 			const listPrefixes = threadListCacheKeys(
 				resolveMailboxesForMessages(messageIds, messages, mailboxId),
+				threadId,
 			);
 
-			await Promise.all([
-				queryClient.cancelQueries({ queryKey: threadMessagesPrefix }),
-				cancelThreadListQueries(queryClient, listPrefixes),
-			]);
-
-			const previousThreadMessages = queryClient
-				.getQueriesData<InfiniteThreadData>({ queryKey: threadMessagesPrefix })
-				.filter(
-					(entry): entry is [readonly unknown[], InfiniteThreadData] =>
-						entry[1] !== undefined,
-				)
-				.map(([queryKey, data]) => ({ queryKey, data }));
+			await cancelThreadListQueries(queryClient, listPrefixes);
 
 			const previousThreadsList = snapshotThreadListQueries(
 				queryClient,
 				listPrefixes,
-			);
-
-			patchThreadListQueries(queryClient, [threadMessagesPrefix], (items) =>
-				setReadOnItems(items, messageIds, isRead),
 			);
 
 			patchThreadListQueries(queryClient, listPrefixes, (items) =>
@@ -164,9 +145,7 @@ export const useMarkAsRead = ({
 			);
 
 			return {
-				threadMessagesPrefix,
 				listPrefixes,
-				previousThreadMessages,
 				previousThreadsList,
 			};
 		},
@@ -183,9 +162,6 @@ export const useMarkAsRead = ({
 				pendingRef.current.delete(id);
 			}
 			if (context) {
-				for (const entry of context.previousThreadMessages) {
-					queryClient.setQueryData(entry.queryKey, entry.data);
-				}
 				restoreThreadListQueries(queryClient, context.previousThreadsList);
 			}
 			const isRead = variables.body.isRead ?? true;
@@ -197,7 +173,6 @@ export const useMarkAsRead = ({
 		},
 		onSettled: (_data, _err, _vars, context) => {
 			if (!context) return;
-			queryClient.invalidateQueries({ queryKey: context.threadMessagesPrefix });
 			invalidateThreadListQueries(queryClient, context.listPrefixes);
 			void invalidateSidebar(queryClient);
 		},

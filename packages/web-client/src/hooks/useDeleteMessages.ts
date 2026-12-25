@@ -1,4 +1,3 @@
-import { threadDetailOperationsListThreadMessagesQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
@@ -29,7 +28,6 @@ import {
 	markErased,
 } from "../lib/format";
 import { invalidateSidebar } from "../lib/sidebar";
-import type { InfiniteThreadData } from "../lib/thread-cache";
 import {
 	cancelThreadListQueries,
 	EVERY_THREAD_LISTING,
@@ -97,46 +95,21 @@ export const useDeleteMessages = ({
 		onMutate: async (variables): Promise<ThreadMutationContext> => {
 			const messageIds = new Set(variables.map((target) => target.id));
 
-			const threadMessagesPrefix = threadId
-				? threadDetailOperationsListThreadMessagesQueryKey({
-						path: { threadId },
-					})
-				: [];
 			// Every mailbox the deleted messages live in, plus the unified
 			// cross-account listing that backs the unified inbox — deleting from it
 			// has to remove the row there too, not only from the per-mailbox lists
 			// (#140, part of #149).
 			const listPrefixes = threadListCacheKeys(
 				variables.map((target) => target.mailboxId),
+				threadId,
 			);
 
-			await Promise.all([
-				queryClient.cancelQueries({ queryKey: threadMessagesPrefix }),
-				cancelThreadListQueries(queryClient, listPrefixes),
-			]);
-
-			const previousThreadMessages = threadId
-				? queryClient
-						.getQueriesData<InfiniteThreadData>({
-							queryKey: threadMessagesPrefix,
-						})
-						.filter(
-							(entry): entry is [readonly unknown[], InfiniteThreadData] =>
-								entry[1] !== undefined,
-						)
-						.map(([queryKey, data]) => ({ queryKey, data }))
-				: [];
+			await cancelThreadListQueries(queryClient, listPrefixes);
 
 			const previousThreadsList = snapshotThreadListQueries(
 				queryClient,
 				listPrefixes,
 			);
-
-			if (threadId) {
-				patchThreadListQueries(queryClient, [threadMessagesPrefix], (items) =>
-					removeMessagesFromItems(items, messageIds),
-				);
-			}
 
 			patchThreadListQueries(queryClient, listPrefixes, (items) =>
 				removeMessagesFromItems(items, messageIds),
@@ -145,17 +118,12 @@ export const useDeleteMessages = ({
 			onAfterOptimisticRemove?.(Array.from(messageIds));
 
 			return {
-				threadMessagesPrefix,
 				listPrefixes,
-				previousThreadMessages,
 				previousThreadsList,
 			};
 		},
 		onError: (_err, _vars, context) => {
 			if (!context) return;
-			for (const entry of context.previousThreadMessages) {
-				queryClient.setQueryData(entry.queryKey, entry.data);
-			}
 			restoreThreadListQueries(queryClient, context.previousThreadsList);
 		},
 		onSettled: (data, _err, _vars, context) => {
