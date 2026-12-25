@@ -78,7 +78,7 @@ const openMail = async (
 		/** Keeps every conversation's answer open until it ends. */
 		openThread,
 	};
-	const http = mockFetch(async ({ path, method, body }) => {
+	const http = mockFetch(async ({ url, path, method, body }) => {
 		if (path === "/config")
 			return makeConfig([makeAccount({ accountId: "acc-1" })]);
 		if (path === "/settings") return makeUserSettings();
@@ -98,7 +98,9 @@ const openMail = async (
 		const [, resource, id, rest] = path.split("/");
 		if (resource === "threads" && rest === "messages") {
 			await server.openThread;
-			return { items: messages.filter(({ threadId }) => threadId === id) };
+			const items = messages.filter(({ threadId }) => threadId === id);
+			if (new URL(url).searchParams.get("order") === "desc") items.reverse();
+			return { items };
 		}
 		if (path.endsWith("/threads"))
 			return { items: messages, count: messages.length };
@@ -326,7 +328,7 @@ test("a closed mail marked unread with its conversation is read once it is opene
 		{ id: "m2", isRead: true },
 	]);
 	await mail.byKey();
-	assert.deepEqual(mail.marks(), [[false, ["m1", "m2"]]]);
+	assert.deepEqual(mail.marks(), [[false, ["m2", "m1"]]]);
 
 	await mail.toggle("m1");
 	await mail.keepOpen();
