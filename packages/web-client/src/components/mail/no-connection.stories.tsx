@@ -54,11 +54,13 @@ export const EarlierEmail: Story = {
 	beforeEach: () => onlineManager.setOnline(true),
 	play: async () => {
 		const newest = /Shall I book it for the 14th/;
-		await page().findByText(newest, {}, routeLoad);
+		// Its line in the closed card reads the same, and is there before the text.
+		const itsText = { selector: ".message-body *" };
+		await page().findByText(newest, itsText, routeLoad);
 		onlineManager.setOnline(false);
 		await userEvent.click(page().getByText(/^The boathouse/));
 		await meta.play();
-		await expect(page().getByText(newest)).toBeVisible();
+		await expect(page().getByText(newest, itsText)).toBeVisible();
 	},
 };
 
