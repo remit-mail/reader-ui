@@ -584,6 +584,7 @@ function MailboxPaneProvider({
 
 	const { toggleReadFor: triageToggleReadFor } = useToggleReadFor({
 		mailboxId,
+		threadId: focusedThread?.threadId,
 	});
 
 	const { junkMailboxId } = useJunkMailbox(mailboxAccountId);
