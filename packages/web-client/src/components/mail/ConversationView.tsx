@@ -27,6 +27,10 @@ import { useNoConnection } from "../../hooks/useNoConnection";
 import { useToggleStar } from "../../hooks/useToggleStar";
 import { whyItFailed } from "../../lib/error-classifier";
 import {
+	keepOpenedFolders,
+	startOpenedFolders,
+} from "../../lib/opened-folders";
+import {
 	type ReplyMode,
 	useOpenReply,
 	useOpenThreadPath,
@@ -110,6 +114,7 @@ export const ConversationView = ({
 		isError,
 		error,
 		refetch,
+		isFetching,
 	} = useQuery({
 		// The API reads a conversation oldest first (#81) and no `order` is asked
 		// for: which turn came first is the thread's own fact, and which end of it
@@ -136,6 +141,17 @@ export const ConversationView = ({
 	// that led to it.
 	const orderedMessages = useMemo(() => [...messages].reverse(), [messages]);
 	const messageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+	// A move names the folder a message was in when the person opened it. The row they
+	// opened says so first: the conversation can already know better.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a row that changes later isn't what they opened.
+	useEffect(() => {
+		startOpenedFolders(spamRow);
+		return () => startOpenedFolders();
+	}, [threadId]);
+	useEffect(() => {
+		if (!isFetching) keepOpenedFolders(messages);
+	}, [messages, isFetching]);
 
 	// Track which messages are expanded
 	// By default, the latest message is expanded

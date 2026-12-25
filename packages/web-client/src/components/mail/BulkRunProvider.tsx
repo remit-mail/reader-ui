@@ -1,5 +1,4 @@
 import {
-	messageBulkOperationsMoveMessages,
 	messageBulkOperationsUpdateFlags,
 	messageBulkOperationsUpdateMessageLabels,
 } from "@remit/api-http-client/sdk.gen.ts";
@@ -33,11 +32,13 @@ import {
 	runChunkedAction,
 } from "../../lib/bulk-actions";
 import { sendDelete } from "../../lib/delete-call";
+import { sendMove } from "../../lib/move-call";
 import { holdUpdates } from "../../lib/pwa-update";
 import { invalidateSidebar } from "../../lib/sidebar";
 import {
 	EVERY_THREAD_LISTING,
 	invalidateThreadListQueries,
+	OPEN_THREAD,
 	threadListCacheKeys,
 } from "../../lib/thread-list-cache";
 import { useErrorBanners } from "../ui/error-banner-context";
@@ -62,18 +63,14 @@ const applyBulkAction = (
 	return async (ids, signal) => {
 		const row = rows.get(ids[0]);
 		if (action.kind === "move")
-			return (
-				await messageBulkOperationsMoveMessages({
-					body: {
-						messageIds: ids,
-						destinationMailboxId: action.destinationMailboxId,
-						expectedMailboxId:
-							row?.permanent === undefined ? undefined : row.mailboxId,
-					},
-					signal,
-					throwOnError: true,
-				})
-			).data;
+			return sendMove(
+				{
+					messageIds: ids,
+					destinationMailboxId: action.destinationMailboxId,
+					expectedMailboxId: row?.mailboxId,
+				},
+				signal,
+			);
 		if (action.kind === "markRead")
 			return (
 				await messageBulkOperationsUpdateFlags({
@@ -220,12 +217,15 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 				queryClient,
 				refused > 0
 					? EVERY_THREAD_LISTING
-					: threadListCacheKeys([
-							...mailboxesTouchedBy(request.action, request.mailboxId),
-							...request.targets.flatMap((target) =>
-								typeof target === "string" ? [] : [target.mailboxId],
-							),
-						]),
+					: [
+							...threadListCacheKeys([
+								...mailboxesTouchedBy(request.action, request.mailboxId),
+								...request.targets.flatMap((target) =>
+									typeof target === "string" ? [] : [target.mailboxId],
+								),
+							]),
+							OPEN_THREAD,
+						],
 			);
 			void invalidateSidebar(queryClient);
 		},
@@ -278,6 +278,8 @@ export const BulkRunProvider = ({ children }: { children: ReactNode }) => {
 					applyBulkAction(queryClient, action, targets),
 					onProgress,
 					controller.signal,
+					// A move call names one folder.
+					action.kind === "move",
 				),
 			);
 

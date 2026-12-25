@@ -10,6 +10,7 @@ import { useErrorBanners } from "../components/ui/error-banner-context";
 import { formatErrorDetail } from "../components/ui/error-banners";
 import { ApiError } from "../lib/api";
 import { runChunkedMutation } from "../lib/bulk-actions";
+import { forgetOpenedFolders } from "../lib/opened-folders";
 import { invalidateSidebar } from "../lib/sidebar";
 import {
 	invalidateThreadListQueries,
@@ -133,6 +134,7 @@ export function useReportSpam({
 		_data: unknown,
 		variables: { body: { messageIds: string[] } },
 	) => {
+		forgetOpenedFolders(variables.body.messageIds);
 		onAfterOptimisticRemove?.(variables.body.messageIds);
 	};
 

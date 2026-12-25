@@ -1,7 +1,4 @@
-import {
-	messageBulkOperationsDeleteMessages,
-	messageBulkOperationsMoveMessages,
-} from "@remit/api-http-client/sdk.gen.ts";
+import { messageBulkOperationsDeleteMessages } from "@remit/api-http-client/sdk.gen.ts";
 import type { QueryClient } from "@tanstack/react-query";
 import { readTrashByAccount } from "../hooks/useArchiveMailbox";
 import {
@@ -9,6 +6,8 @@ import {
 	type BulkActionTarget,
 	deleteBody,
 } from "./bulk-actions";
+import { sendMove } from "./move-call";
+import { forgetOpenedFolders } from "./opened-folders";
 
 /**
  * One delete call. A delete that is sent again is a move to Trash where that is
@@ -32,22 +31,19 @@ export const sendDelete = async (
 	// Where the chosen Trash is gone, the server refuses the delete below, and the
 	// app asks for a new one.
 	if (row && trash?.mailboxId && trash.source !== "Stale")
-		return (
-			await messageBulkOperationsMoveMessages({
-				body: {
-					messageIds,
-					destinationMailboxId: trash.mailboxId,
-					expectedMailboxId: row.mailboxId,
-				},
-				signal,
-				throwOnError: true,
-			})
-		).data;
-	return (
-		await messageBulkOperationsDeleteMessages({
-			body: deleteBody(messageIds, row),
+		return sendMove(
+			{
+				messageIds,
+				destinationMailboxId: trash.mailboxId,
+				expectedMailboxId: row.mailboxId,
+			},
 			signal,
-			throwOnError: true,
-		})
-	).data;
+		);
+	const { data } = await messageBulkOperationsDeleteMessages({
+		body: deleteBody(messageIds, row),
+		signal,
+		throwOnError: true,
+	});
+	forgetOpenedFolders(messageIds);
+	return data;
 };

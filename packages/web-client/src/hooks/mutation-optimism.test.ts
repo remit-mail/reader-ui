@@ -13,12 +13,14 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
 	configOperationsGetConfigQueryKey,
+	threadDetailOperationsListThreadMessagesQueryKey,
 	threadOperationsListThreadsQueryKey,
 	unifiedThreadOperationsListAllThreadsQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import type { ThreadRowData } from "@remit/ui";
 import { createElement } from "react";
+import { useBulkRun } from "../components/mail/BulkRunProvider";
 import { MailContext, type MailContextValue } from "../lib/mail-context";
 import { sidebarOptions } from "../lib/sidebar";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
@@ -319,6 +321,101 @@ describe("moving between folders", () => {
 		await dom().flush();
 
 		assert.deepEqual(ids(dom(), sentKey), []);
+	});
+
+	it("names the folder of every message, one call per folder", async () => {
+		const hook = mountHook(() => useMoveMessages({ mailboxId: INBOX }));
+
+		hook.current().moveMessages(
+			[
+				{ id: "msg-2", mailboxId: SENT },
+				{ id: "msg-1", mailboxId: INBOX },
+			],
+			ARCHIVE,
+		);
+		await dom().flush();
+
+		assert.deepEqual(
+			http.to("/messages/move").map((call) => call.body),
+			[
+				{
+					messageIds: ["msg-1"],
+					destinationMailboxId: ARCHIVE,
+					expectedMailboxId: INBOX,
+				},
+				{
+					messageIds: ["msg-2"],
+					destinationMailboxId: ARCHIVE,
+					expectedMailboxId: SENT,
+				},
+			],
+		);
+	});
+
+	it("goes on with the other folders when the call for one fails", async () => {
+		http.restore();
+		http = mockFetch(({ body }) =>
+			body?.expectedMailboxId === INBOX
+				? httpError(409)
+				: { successCount: 1, failureCount: 0 },
+		);
+		const hook = mountHook(() => useMoveMessages({ mailboxId: INBOX }));
+
+		hook.current().moveMessages(
+			[
+				{ id: "msg-1", mailboxId: INBOX },
+				{ id: "msg-2", mailboxId: SENT },
+			],
+			ARCHIVE,
+		);
+		await dom().waitFor(() => ids(dom(), sentKey).length === 0);
+
+		assert.deepEqual(ids(dom(), inboxKey), ["msg-1"]);
+		assert.match(dom().text(), /Couldn't move this message/);
+	});
+
+	it("names the folder of every ticked message, one call per folder", async () => {
+		http.restore();
+		http = mockFetch(({ path, body }) =>
+			path === "/messages/move"
+				? body?.expectedMailboxId === INBOX
+					? { successCount: 0, failureCount: 1 }
+					: { successCount: 1, failureCount: 0 }
+				: { items: [] },
+		);
+		const hook = mountHook(() => useBulkRun());
+
+		void hook.current().start({
+			action: { kind: "move", destinationMailboxId: ARCHIVE },
+			mailboxId: INBOX,
+			targets: [
+				{ id: "msg-1", mailboxId: INBOX, accountId: "acc-1" },
+				{ id: "msg-2", mailboxId: SENT, accountId: "acc-1" },
+			],
+		});
+		await dom().waitFor(() => /Couldn't move/.test(dom().text()), "the banner");
+
+		assert.deepEqual(
+			http.to("/messages/move").map((call) => call.body?.expectedMailboxId),
+			[INBOX, SENT],
+		);
+		assert.match(dom().text(), /Couldn't move 1 of 2 messages/);
+	});
+
+	it("has its conversation read again after a move from a list", async () => {
+		const hook = mountHook(() => useMoveMessages({ mailboxId: INBOX }));
+		const conversation = threadDetailOperationsListThreadMessagesQueryKey({
+			path: { threadId: "thread-1" },
+		});
+		dom().queryClient.setQueryData(conversation, { items: [inboxRow] });
+
+		hook.current().moveMessages([{ id: "msg-1", mailboxId: INBOX }], ARCHIVE);
+		await dom().flush();
+
+		assert.equal(
+			dom().queryClient.getQueryState(conversation)?.isInvalidated,
+			true,
+		);
 	});
 
 	it("says how many messages the server left where they were", async () => {

@@ -11,6 +11,7 @@
  */
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { useCallback } from "react";
+import { asOpened } from "../lib/opened-folders";
 import { useDeleteMessages } from "./useDeleteMessages";
 import { useMailboxAccount } from "./useMailboxAccount";
 import { useMoveMessages } from "./useMoveMessages";
@@ -118,13 +119,7 @@ export const useThreadActions = ({
 	const moveThread = useCallback(
 		(destinationMailboxId: string) => {
 			if (!thread) return;
-			moveMessages(
-				threadMessages(thread).map((message) => ({
-					id: message.messageId,
-					mailboxId: message.mailboxId,
-				})),
-				destinationMailboxId,
-			);
+			moveMessages(threadMessages(thread).map(asOpened), destinationMailboxId);
 		},
 		[thread, threadMessages, moveMessages],
 	);

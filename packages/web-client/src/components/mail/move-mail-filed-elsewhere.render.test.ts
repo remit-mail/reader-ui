@@ -1,0 +1,398 @@
+/**
+ * Archive and Move leave mail alone that was put in another folder after it was
+ * opened, also once the open conversation has been read again and knows where the
+ * mail went (#219). The server here moves mail as the real one does: a move that
+ * names a folder leaves mail that is in another one.
+ */
+
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
+import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
+import { createElement } from "react";
+import { noopTelemetry } from "../../lib/telemetry";
+import { OPEN_THREAD } from "../../lib/thread-list-cache";
+import {
+	createAppRouter,
+	createDomHarness,
+	createMemoryHistory,
+	RouterProvider,
+} from "../../test-support/browser-app";
+import type { DomHarness, DomOptions } from "../../test-support/dom";
+import {
+	makeAccount,
+	makeConfig,
+	makeMailbox,
+	makeSidebar,
+	makeThreadMessage,
+	makeUserSettings,
+} from "../../test-support/fixtures";
+import { type HttpMock, httpError, mockFetch } from "../../test-support/http";
+import {
+	describedMessage,
+	MESSAGE_ID,
+	settle,
+	THREAD_ID,
+} from "../../test-support/intelligence-surface";
+
+const REPLY_ID = "msg-reply";
+const INBOX = "mbx-inbox";
+const DESKTOP: DomOptions = { viewportWidth: 1400 };
+const PHONE: DomOptions = {
+	viewportWidth: 420,
+	pointer: "coarse",
+	orientation: "portrait",
+};
+
+const account = makeAccount({
+	accountId: "acc-1",
+	lastSyncAt: Date.now(),
+	folderAppointments: [
+		{ role: "Inbox", mailboxId: INBOX, source: "Appointed" },
+		{ role: "Archive", mailboxId: "archive", source: "Appointed" },
+		{ role: "Junk", mailboxId: "junk", source: "Appointed" },
+		{ role: "Trash", mailboxId: "trash", source: "Appointed" },
+	],
+});
+const folders = [
+	INBOX,
+	"sent",
+	"archive",
+	"junk",
+	"trash",
+	"invoices",
+	"projects",
+].map((mailboxId) =>
+	makeMailbox({
+		mailboxId,
+		fullPath: mailboxId === INBOX ? "INBOX" : mailboxId,
+	}),
+);
+
+let harness: DomHarness | undefined;
+let http: HttpMock | undefined;
+/** The folder each mail is in on the server. */
+let folderOf: Map<string, string>;
+/** What the server says of a mail beside its folder. */
+let facts: Record<string, Partial<RemitImapThreadMessageResponse>> = {};
+/** Answers a move in the place of the server. */
+let onMove: (() => Promise<Response>) | undefined;
+
+afterEach(() => {
+	facts = {};
+	onMove = undefined;
+	harness?.close();
+	harness = undefined;
+	http?.restore();
+	http = undefined;
+});
+
+const rowsWhere = (isListed: (mailboxId: string) => boolean) => ({
+	items: [...folderOf]
+		.filter(([, mailboxId]) => isListed(mailboxId))
+		.map(([messageId, mailboxId], index) =>
+			makeThreadMessage({
+				messageId,
+				mailboxId,
+				threadId: THREAD_ID,
+				sentDate: 1_767_225_600_000 + index,
+				isRead: true,
+				...facts[messageId],
+			}),
+		),
+});
+
+/**
+ * Opens the mail in the inbox, in a conversation with `others` in Sent. On a phone
+ * it opens from the unified inbox, on a desktop from its folder.
+ */
+const openMail = async (options: DomOptions, others: string[] = []) => {
+	folderOf = new Map([
+		[MESSAGE_ID, INBOX],
+		...others.map((id) => [id, "sent"] as const),
+	]);
+	http = mockFetch(({ path, body }) => {
+		if (path === "/config") return makeConfig([account]);
+		if (path === "/settings") return makeUserSettings();
+		if (path === "/sidebar") return makeSidebar(folders);
+		if (path === "/messages/report-spam") {
+			folderOf.set(MESSAGE_ID, "junk");
+			return { successCount: 1, failureCount: 0 };
+		}
+		if (path === "/messages/delete") {
+			const { messageIds } = body as { messageIds: string[] };
+			for (const id of messageIds) folderOf.set(id, "trash");
+			return { successCount: messageIds.length, failureCount: 0 };
+		}
+		if (path === "/messages/move") {
+			if (onMove) return onMove();
+			const { messageIds, destinationMailboxId, expectedMailboxId } = body as {
+				messageIds: string[];
+				destinationMailboxId: string;
+				expectedMailboxId?: string;
+			};
+			const moved = messageIds.filter((id) =>
+				[expectedMailboxId ?? folderOf.get(id), destinationMailboxId].includes(
+					folderOf.get(id),
+				),
+			);
+			for (const id of moved) folderOf.set(id, destinationMailboxId);
+			return {
+				successCount: moved.length,
+				failureCount: messageIds.length - moved.length,
+			};
+		}
+		if (path.endsWith(`/threads/${THREAD_ID}/messages`))
+			return rowsWhere(() => true);
+		if (path.includes("/messages/")) return describedMessage;
+		const listed = path.match(/\/mailboxes\/([^/]+)\/threads/)?.[1];
+		if (listed) return rowsWhere((mailboxId) => mailboxId === listed);
+		return { items: [] };
+	});
+	const mounted = createDomHarness(options);
+	harness = mounted;
+	const router = createAppRouter(
+		mounted.queryClient,
+		noopTelemetry,
+		createMemoryHistory({
+			initialEntries: [
+				`/mail/${options === PHONE ? "inbox" : INBOX}/${THREAD_ID}/${MESSAGE_ID}`,
+			],
+		}),
+	);
+	await router.load();
+	mounted.renderApp(createElement(RouterProvider, { router }));
+	await mounted.waitFor(
+		() => mounted.text().includes("This message has no body content."),
+		"the open mail",
+		10_000,
+	);
+	await settle(mounted);
+	return { mounted, router };
+};
+
+/** What the app does by itself once a folder has new mail. */
+const readConversationAgain = async (mounted: DomHarness) => {
+	mounted.queryClient.invalidateQueries({ queryKey: OPEN_THREAD });
+	await settle(mounted);
+};
+
+/** Presses the first Move with this label: the newest mail is on top. */
+const moveTo = async (mounted: DomHarness, trigger: string, folder: string) => {
+	mounted.click(mounted.byLabel(trigger));
+	await settle(mounted);
+	mounted.click(mounted.byText('[role="treeitem"], [role="option"]', folder));
+	mounted.click(mounted.byText("button", `Move to ${folder}`));
+	await settle(mounted);
+};
+
+const archive = async (mounted: DomHarness) => {
+	mounted.click(mounted.byText("button", "Archive"));
+	await settle(mounted);
+};
+
+const inFolders = () => Object.fromEntries(folderOf);
+
+describe("mail that was put in another folder after it was opened", () => {
+	for (const isReadAgain of [false, true]) {
+		const when = isReadAgain
+			? ", once the conversation was read again"
+			: ", while the app doesn't know yet";
+		const fileElsewhere = async (mounted: DomHarness) => {
+			folderOf.set(MESSAGE_ID, "invoices");
+			if (isReadAgain) await readConversationAgain(mounted);
+		};
+
+		it(`stays there when it is archived on a phone${when}`, async () => {
+			const { mounted, router } = await openMail(PHONE);
+			await fileElsewhere(mounted);
+
+			await archive(mounted);
+
+			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "invoices" });
+			assert.match(mounted.text(), /Couldn't move this message/);
+			assert.equal(router.state.location.pathname, "/mail/inbox");
+		});
+
+		it(`stays there when its conversation is moved, and the rest moves${when}`, async () => {
+			const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+			await fileElsewhere(mounted);
+
+			await moveTo(mounted, "Move to mailbox", "projects");
+
+			assert.deepEqual(inFolders(), {
+				[REPLY_ID]: "projects",
+				[MESSAGE_ID]: "invoices",
+			});
+			assert.match(mounted.text(), /Couldn't move 1 of 2 messages/);
+		});
+
+		it(`stays there when it is moved from its own menu${when}`, async () => {
+			const { mounted } = await openMail(DESKTOP);
+			await fileElsewhere(mounted);
+
+			await moveTo(mounted, "Move this message", "projects");
+
+			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "invoices" });
+			assert.match(mounted.text(), /Couldn't move this message/);
+		});
+
+		it(`stays there when it is marked as junk from the keyboard${when}`, async () => {
+			const { mounted } = await openMail(DESKTOP);
+			await fileElsewhere(mounted);
+
+			mounted.dispatch(
+				mounted.window,
+				new mounted.window.KeyboardEvent("keydown", {
+					key: "!",
+					bubbles: true,
+				}),
+			);
+			await settle(mounted);
+
+			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "invoices" });
+			assert.match(mounted.text(), /Couldn't move this message/);
+		});
+	}
+});
+
+describe("mail that was put in another folder after it was opened, moved again", () => {
+	it("stays there when its move is chosen again after one that failed", async () => {
+		const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+		folderOf.set(REPLY_ID, "invoices");
+		await readConversationAgain(mounted);
+
+		const answer = Promise.withResolvers<Response>();
+		onMove = () => answer.promise;
+		await moveTo(mounted, "Move this message", "projects");
+		// The move takes it off the screen until the answer is there.
+		assert.equal(
+			mounted.queryAll('[aria-label="Move this message"]').length,
+			1,
+		);
+		answer.resolve(httpError(409));
+		await settle(mounted);
+		assert.match(mounted.text(), /Couldn't move this message/);
+		onMove = undefined;
+		await moveTo(mounted, "Move this message", "projects");
+
+		assert.equal(folderOf.get(REPLY_ID), "invoices");
+	});
+});
+
+describe("mail the screen says was moved", () => {
+	it("goes back on the first Undo of what Remit moved", async () => {
+		facts[MESSAGE_ID] = {
+			autoMoved: { fromMailboxId: INBOX, destinationMailboxId: "invoices" },
+		};
+		const { mounted } = await openMail(DESKTOP);
+		folderOf.set(MESSAGE_ID, "invoices");
+		await readConversationAgain(mounted);
+		assert.match(mounted.text(), /Moved from .* by Remit/);
+
+		mounted.click(mounted.byText("button", "Undo"));
+		await settle(mounted);
+
+		assert.deepEqual(inFolders(), { [MESSAGE_ID]: INBOX });
+		assert.doesNotMatch(mounted.text(), /Couldn't/);
+	});
+
+	for (const trigger of ["Move again", "Move this message"])
+		it(`moves on the first try once Remit gave its move up: ${trigger}`, async () => {
+			const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+			await moveTo(mounted, "Move this message", "invoices");
+			assert.equal(folderOf.get(REPLY_ID), "invoices");
+			folderOf.set(REPLY_ID, "sent");
+			facts[REPLY_ID] = { syncStatus: "abandoned", abandonedMutation: "move" };
+			await readConversationAgain(mounted);
+
+			await moveTo(mounted, trigger, "projects");
+
+			assert.equal(folderOf.get(REPLY_ID), "projects");
+			assert.doesNotMatch(mounted.text(), /Couldn't/);
+		});
+
+	it("moves on the first try once Remit gave its delete up", async () => {
+		const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+		mounted.click(mounted.byLabel("More actions"));
+		await settle(mounted);
+		mounted.click(mounted.byText('[role="menuitem"]', "Delete"));
+		await settle(mounted);
+		assert.equal(folderOf.get(REPLY_ID), "trash");
+		folderOf.set(REPLY_ID, "sent");
+		facts[REPLY_ID] = { syncStatus: "abandoned", abandonedMutation: "delete" };
+		await readConversationAgain(mounted);
+
+		await moveTo(mounted, "Move this message", "projects");
+
+		assert.equal(folderOf.get(REPLY_ID), "projects");
+		assert.doesNotMatch(mounted.text(), /Couldn't/);
+	});
+});
+
+describe("mail that is where it was opened", () => {
+	it("moves out of Spam after it was reported", async () => {
+		facts[MESSAGE_ID] = {
+			labels: [{ labelId: "label-1", name: "Spam", color: "Default" }],
+			spamVerdict: {
+				state: "Checked",
+				score: 6,
+				action: "Warn",
+				kind: "Spam",
+				reasons: [],
+				modelOutcome: "Answered",
+				decidedBy: "Inline",
+			},
+		};
+		const { mounted } = await openMail(DESKTOP);
+		mounted.click(mounted.byText("button", "Report spam"));
+		await settle(mounted);
+		assert.deepEqual(inFolders(), { [MESSAGE_ID]: "junk" });
+
+		await moveTo(mounted, "Move this message", "projects");
+
+		assert.deepEqual(inFolders(), { [MESSAGE_ID]: "projects" });
+		assert.doesNotMatch(mounted.text(), /Couldn't/);
+	});
+
+	it("is archived on a phone without a word", async () => {
+		const { mounted } = await openMail(PHONE);
+
+		await archive(mounted);
+
+		assert.deepEqual(inFolders(), { [MESSAGE_ID]: "archive" });
+		assert.doesNotMatch(mounted.text(), /Couldn't/);
+	});
+
+	it("moves with its conversation, from every folder that holds a part", async () => {
+		const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+
+		await moveTo(mounted, "Move to mailbox", "projects");
+
+		assert.deepEqual(inFolders(), {
+			[REPLY_ID]: "projects",
+			[MESSAGE_ID]: "projects",
+		});
+		assert.doesNotMatch(mounted.text(), /Couldn't/);
+	});
+
+	it("moves again after the app itself moved it", async () => {
+		const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+		const moveReply = async (folder: string) => {
+			await mounted.waitFor(
+				() => mounted.queryAll('[aria-label="Move this message"]').length === 2,
+				"both mails",
+			);
+			await moveTo(mounted, "Move this message", folder);
+			assert.equal(folderOf.get(REPLY_ID), folder);
+		};
+
+		await moveReply("invoices");
+		await moveReply("projects");
+
+		assert.deepEqual(inFolders(), {
+			[REPLY_ID]: "projects",
+			[MESSAGE_ID]: INBOX,
+		});
+		assert.doesNotMatch(mounted.text(), /Couldn't/);
+	});
+});
