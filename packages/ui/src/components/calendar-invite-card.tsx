@@ -212,7 +212,7 @@ export function CalendarInviteCard({
 							so.
 						</p>
 						{onRemove && (
-							<div className={cn("mt-2 flex gap-2", touch && "flex-wrap")}>
+							<div className="mt-2 flex flex-wrap gap-2">
 								<Button
 									size={touch ? "default" : "sm"}
 									onClick={onRemove}
@@ -270,7 +270,7 @@ export function CalendarInviteCard({
 			{!stale &&
 				(asking ? (
 					<div className="flex flex-col gap-2 border-t border-border pt-3">
-						<div className={cn("flex gap-2", touch && "flex-wrap")}>
+						<div className="flex flex-wrap gap-2">
 							<Button
 								size={touch ? "default" : "sm"}
 								onClick={onAdd}
