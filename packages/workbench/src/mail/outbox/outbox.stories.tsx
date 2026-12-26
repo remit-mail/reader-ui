@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { HttpResponse, http } from "msw";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "@/mocks/story-frame/AppStory";
 import { mailHandlers } from "@/mocks/story-frame/mail-handlers";
@@ -104,5 +105,29 @@ export const Empty: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await expect(await canvas.findByText("No outbox messages")).toBeVisible();
+	},
+};
+
+/** Nobody knows what the outbox holds, so it doesn't say that it is empty. */
+export const PhoneFailed: Story = {
+	name: "Phone, failed",
+	globals: { viewport: { value: "mobile", isRotated: false } },
+	parameters: {
+		msw: {
+			handlers: [
+				http.get("/api/outbox", () =>
+					HttpResponse.json({ message: "Down" }, { status: 500 }),
+				),
+				...mailHandlers(mailWorld()),
+			],
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText("Couldn't load messages"),
+		).toBeVisible();
+		await expect(canvas.getByRole("button", { name: "Retry" })).toBeVisible();
+		await expect(canvas.queryByText("No outbox messages")).toBeNull();
 	},
 };

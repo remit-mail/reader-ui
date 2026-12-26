@@ -1,7 +1,4 @@
-import {
-	outboxOperationsListOutboxMessagesOptions,
-	threadOperationsListThreadsQueryKey,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { threadOperationsListThreadsQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapAccountResponse,
 	RemitImapMailboxResponse,
@@ -15,10 +12,11 @@ import type {
 	NavMailboxRole,
 } from "@remit/ui";
 import { isPlainClick, NavSidebar, PhoneDrawer } from "@remit/ui";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { type MouseEvent, type ReactNode, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useCollectionUnreadCount } from "../../hooks/useCollectionThreads";
+import { useOutboxList } from "../../hooks/useOutboxList";
 import { useFoldersByAccount } from "../../hooks/useSidebar";
 import { UNIFIED_INBOX } from "../../lib/collection-criteria";
 import { folderFailure, folderUnavailable } from "../../lib/folder-failure";
@@ -154,16 +152,11 @@ function useMailNav(
 	const navLabels = useMemo(() => toNavLabels(labels), [labels]);
 	const inboxUnseen = useCollectionUnreadCount(UNIFIED_INBOX);
 
-	const { data: outboxResponse } = useQuery(
-		outboxOperationsListOutboxMessagesOptions(),
-	);
+	const { mails } = useOutboxList();
 
 	const outboxPendingCount = useMemo(
-		() =>
-			(outboxResponse?.items ?? []).filter((item) =>
-				isOutboxListRow(item.status),
-			).length,
-		[outboxResponse?.items],
+		() => mails.filter((item) => isOutboxListRow(item.status)).length,
+		[mails],
 	);
 
 	const navAccounts: NavAccount[] = useMemo(() => {
@@ -314,8 +307,14 @@ interface MailSidebarAdapterProps {
 }
 
 /** The folders under Mail in the desktop sidebar. */
-export function MailSidebarAdapter({ accounts }: MailSidebarAdapterProps) {
-	return <NavSidebar {...useMailNav(accounts)} />;
+export function MailSidebarAdapter({
+	accounts,
+	offline,
+}: MailSidebarAdapterProps & {
+	/** No connection, so nobody knows which accounts there are. */
+	offline: boolean;
+}) {
+	return <NavSidebar {...useMailNav(accounts)} offline={offline} />;
 }
 
 /** The folders in the drawer a phone's bar pulls up. */

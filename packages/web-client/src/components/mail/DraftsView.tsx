@@ -23,7 +23,6 @@
  * client-side dedup; if appending Remit drafts into IMAP \Drafts ships in the
  * future the dedup key would be the RFC822 Message-ID header (issue #505).
  */
-import { outboxOperationsListOutboxMessagesOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import {
 	Button,
@@ -47,13 +46,12 @@ import {
 	useLongPress,
 } from "@remit/ui";
 import { FileText, Inbox, Trash } from "@remit/ui/icons";
-import { useQuery } from "@tanstack/react-query";
 import { useMemo, useSyncExternalStore } from "react";
 
 import { useDeleteDraft } from "../../hooks/useDeleteDraft";
 import { useDropNotices } from "../../hooks/useDropNotices";
 import { useLayoutTier } from "../../hooks/useLayoutTier";
-import { useNoConnection } from "../../hooks/useNoConnection";
+import { useOutboxList } from "../../hooks/useOutboxList";
 import {
 	dropWaitingText,
 	openWaitingTextNext,
@@ -63,7 +61,6 @@ import {
 import { useSearchTokenContext } from "../../hooks/useSearchTokenContext";
 import type { ShownSearch } from "../../hooks/useShownSearch";
 import { groupDraftSections, waitingProblem } from "../../lib/drafts";
-import { whyItFailed } from "../../lib/error-classifier";
 import { useListHeaderChrome } from "../../lib/list-header-chrome";
 import { useMailContext } from "../../lib/mail-context";
 import { watchOpenDrafts } from "../../lib/open-draft";
@@ -256,11 +253,7 @@ export function DraftsView({
 	const isPhone = tier === "phone";
 	const isDesktop = tier === "desktop";
 
-	// Fetch the full outbox list — both sources are already fetched by the
-	// client; this is a pure client-side composition (issue #505).
-	const outbox = useQuery(outboxOperationsListOutboxMessagesOptions());
-	const { data: outboxResponse } = outbox;
-	const isOutboxOffline = useNoConnection(outbox);
+	const outbox = useOutboxList();
 
 	const waitingHere = useSyncExternalStore(watchOpenDrafts, () =>
 		JSON.stringify(waitingTexts()),
@@ -281,13 +274,13 @@ export function DraftsView({
 
 	const sections = useMemo<ThreadSection[]>(() => {
 		return groupDraftSections({
-			outboxMessages: outboxResponse?.items ?? [],
+			outboxMessages: outbox.mails,
 			waitingTexts: waiting,
 			accountId,
 			imapThreads,
 			search,
 		});
-	}, [outboxResponse?.items, waiting, accountId, imapThreads, search]);
+	}, [outbox.mails, waiting, accountId, imapThreads, search]);
 
 	const deleteDraft = useDeleteDraft();
 	const dropNotices = useDropNotices();
@@ -326,20 +319,17 @@ export function DraftsView({
 	const stale = shownSearch.answer === "kept";
 	const { searchField } = useListHeaderChrome();
 
-	// Nothing is "not found" before both sources have answered the text in the field.
+	// Drafts isn't empty before both sources have answered, and answered the text
+	// in the field.
 	const isWaiting =
 		isLoading ||
-		(hasQuery && outbox.isLoading) ||
+		outbox.isLoading ||
 		(stale && !failure && imapThreads.length === 0);
-	const outboxFailure: SearchFailure | undefined = isOutboxOffline
-		? "offline"
-		: outbox.isLoadingError
-			? {
-					message: whyItFailed(outbox.error),
-					onRetry: () => void outbox.refetch(),
-				}
-			: undefined;
-	const searchFailure = hasQuery ? (failure ?? outboxFailure) : undefined;
+	const shownFailure = failure ?? outbox.failure;
+	const retry = () => {
+		for (const failed of [failure, outbox.failure])
+			if (failed && failed !== "offline") failed.onRetry();
+	};
 
 	return (
 		<section className="flex h-full w-full flex-col">
@@ -364,7 +354,7 @@ export function DraftsView({
 						"pb-[var(--app-tab-bar,0px)] scroll-pb-[var(--app-tab-bar,0px)]",
 				)}
 			>
-				{isEmpty && !isWaiting && !searchFailure && (
+				{isEmpty && !isWaiting && !shownFailure && (
 					<Empty className="h-full">
 						<EmptyHeader>
 							<EmptyMedia variant="icon">
@@ -433,9 +423,9 @@ export function DraftsView({
 					</KeptResults>
 				))}
 				{isWaiting && <MessageListLoading />}
-				{searchFailure === "offline" && <MessageListOffline />}
-				{searchFailure && searchFailure !== "offline" && (
-					<MessageListError {...searchFailure} />
+				{shownFailure === "offline" && <MessageListOffline />}
+				{shownFailure && shownFailure !== "offline" && (
+					<MessageListError message={shownFailure.message} onRetry={retry} />
 				)}
 			</div>
 		</section>

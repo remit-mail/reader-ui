@@ -179,3 +179,13 @@ export const LoadError: Story = {
 		selectedNavId: "inbox",
 	},
 };
+
+/** Opened without a connection, so nobody knows which accounts there are. */
+export const Offline: Story = {
+	args: { selectedNavId: "inbox", accounts: [], offline: true },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(canvas.getByText("No connection")).toBeVisible();
+		await expect(canvas.queryByText("No mail accounts configured")).toBeNull();
+	},
+};

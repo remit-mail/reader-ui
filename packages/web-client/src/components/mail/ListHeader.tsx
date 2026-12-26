@@ -9,7 +9,7 @@ export function ListHeader({
 	title: string;
 	/** Takes the title's place while search is open. */
 	searchField?: ReactNode;
-	children: ReactNode;
+	children?: ReactNode;
 }) {
 	return (
 		<header className="flex h-10 shrink-0 items-center gap-2 px-4">
