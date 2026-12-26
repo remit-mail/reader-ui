@@ -434,8 +434,12 @@ test("keeps the row of a text while it is saved, and lets nobody open or delete 
 	assert.equal(subject(), null);
 	assert.match(shown(), /Waits.*Saving…/);
 
+	// The row doesn't wait for the list to be read again.
+	onList = () => new Promise(() => undefined);
+	const rowsSeen = watchRows("Waits");
 	answer();
 	await shows(/Waits.*To: friend@example\.com/);
+	assert.deepEqual(rowsSeen(), [1]);
 	assert.deepEqual(subjects(), ["Lunch", "Waits"]);
 	assert.equal(posts().length, 1);
 });
@@ -594,14 +598,14 @@ test("shows a new draft and says that the others couldn't be read", async () => 
 		throw new TypeError("Failed to fetch");
 	};
 	await saves.letGo();
-	await shows(/Picnic.*\(No recipients\).*Try again/);
+	await shows(/Picnic.*\(No recipients\).*Couldn't load messages/);
 
 	onList = async () => undefined;
 	stored.set("older", mail("older", "Older"));
-	dom.click(row("Try again"));
+	dom.click(row("Retry"));
 	await shows(/Older/);
 	assert.equal(rowsOf("Picnic"), 1);
-	assert.doesNotMatch(shown(), /Try again/);
+	assert.doesNotMatch(shown(), /load messages/);
 });
 
 for (const [what, button] of [
