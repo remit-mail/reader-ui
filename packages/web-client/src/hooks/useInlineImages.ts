@@ -74,12 +74,14 @@ export const useInlineImages = (
 					})
 					.catch((error: unknown) => {
 						const reason = extractAttachmentFailureReason(error);
+						const reportDetail = extractAttachmentFailureDetail(error);
 						latest.current.pushError({
 							...attachmentFailureContent(
 								reason,
 								content.filename,
-								extractAttachmentFailureDetail(error),
+								reportDetail,
 							),
+							reportDetail,
 							error: reason === "generic" ? error : undefined,
 						});
 						return null;
