@@ -16,12 +16,14 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { useInboxMailbox, useJunkMailbox } from "../../hooks/useArchiveMailbox";
 import { useKeyboardNavigation } from "../../hooks/useKeyboardNavigation";
 import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { useMarkAsRead } from "../../hooks/useMarkAsRead";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
 import { useThreadConversation } from "../../hooks/useThreadRow";
 import { useToggleStar } from "../../hooks/useToggleStar";
+import { isAutoMoveInEffect } from "../../lib/auto-moved";
 import { whyItFailed } from "../../lib/error-classifier";
 import {
 	keepOpenedFolders,
@@ -137,13 +139,26 @@ export const ConversationView = ({
 		startOpenedFolders(spamRow);
 		return () => startOpenedFolders();
 	}, [threadId]);
-	useEffect(() => {
-		if (!isFetching) keepOpenedFolders(messages);
-	}, [messages, isFetching]);
 
 	// Track which messages are expanded
 	// By default, the latest message is expanded
 	const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+	const { inboxMailboxId } = useInboxMailbox(mailboxAccountId);
+	const { junkMailboxId } = useJunkMailbox(mailboxAccountId);
+	useEffect(() => {
+		if (isFetching) return;
+		// Only an open card has the badge, and a spam report takes its place.
+		keepOpenedFolders(
+			messages,
+			({ messageId, mailboxId, autoMoved, spamReport }) =>
+				expandedIds.has(messageId) &&
+				!spamReport &&
+				isAutoMoveInEffect(autoMoved, mailboxId, {
+					inboxMailboxId,
+					junkMailboxId,
+				}),
+		);
+	}, [messages, isFetching, expandedIds, inboxMailboxId, junkMailboxId]);
 	const [currentThreadId, setCurrentThreadId] = useState<string | null>(null);
 	// The newest email as the conversation opened, for an address that names none.
 	const [newestId, setNewestId] = useState<string>();

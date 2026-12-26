@@ -47,7 +47,15 @@ export const useEmailActions = (
 	return {
 		accountId,
 		inTrash: role === "trash",
-		trash: () => void deleteMessages([{ id: messageId, mailboxId, accountId }]),
+		trash: () =>
+			void deleteMessages([
+				{
+					id: messageId,
+					mailboxId,
+					accountId,
+					seenIn: asOpened(email).mailboxId,
+				},
+			]),
 		archiveOff:
 			role === "archive"
 				? ("Archived" as const)

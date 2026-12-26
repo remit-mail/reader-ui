@@ -369,7 +369,7 @@ describe("trying again after a failure", () => {
 	it("knows mail a delete already put in Trash, and still names mail that is elsewhere", async () => {
 		for (const [inTrash, left] of [
 			[true, /^(?!.*Couldn't)/s],
-			[false, /Couldn't delete this message yet/],
+			[false, /Couldn't delete this message/],
 		] as const) {
 			await mount((path) => {
 				if (path.endsWith("/messages/move"))

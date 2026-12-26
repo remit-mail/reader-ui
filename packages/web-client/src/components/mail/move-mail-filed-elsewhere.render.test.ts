@@ -1,8 +1,8 @@
 /**
- * Archive and Move leave mail alone that was put in another folder after it was
- * opened, also once the open conversation has been read again and knows where the
- * mail went (#219). The server here moves mail as the real one does: a move that
- * names a folder leaves mail that is in another one.
+ * Archive, Move and Delete leave mail alone that was put in another folder after it
+ * was opened, also once the open conversation has been read again and knows where
+ * the mail went (#219, #337). The server here takes mail as the real one does: a
+ * request that names a folder leaves mail that is in another one.
  */
 
 import assert from "node:assert/strict";
@@ -119,9 +119,21 @@ const openMail = async (options: DomOptions, others: string[] = []) => {
 			return { successCount: 1, failureCount: 0 };
 		}
 		if (path === "/messages/delete") {
-			const { messageIds } = body as { messageIds: string[] };
-			for (const id of messageIds) folderOf.set(id, "trash");
-			return { successCount: messageIds.length, failureCount: 0 };
+			const { messageIds, expectedMailboxId } = body as {
+				messageIds: string[];
+				expectedMailboxId?: string;
+			};
+			const taken = messageIds.filter(
+				(id) =>
+					folderOf.get(id) !== "trash" &&
+					[undefined, folderOf.get(id)].includes(expectedMailboxId),
+			);
+			for (const id of taken) folderOf.set(id, "trash");
+			return {
+				successCount: taken.length,
+				failureCount: messageIds.length - taken.length,
+				messages: taken.map((messageId) => ({ messageId })),
+			};
 		}
 		if (path === "/messages/move") {
 			if (onMove) return onMove();
@@ -190,6 +202,32 @@ const archive = async (mounted: DomHarness) => {
 	await settle(mounted);
 };
 
+const pressKey = async (mounted: DomHarness, key: string) => {
+	mounted.dispatch(
+		mounted.window,
+		new mounted.window.KeyboardEvent("keydown", { key, bubbles: true }),
+	);
+	await settle(mounted);
+};
+
+/** Deletes the whole conversation. */
+const deleteAll = async (mounted: DomHarness) => {
+	mounted.click(mounted.byLabel("Move to Trash"));
+	await settle(mounted);
+};
+
+/** Deletes one mail from its own menu: the newest is on top. */
+const deleteFromMenu = async (mounted: DomHarness) => {
+	mounted.click(mounted.byLabel("More actions"));
+	await settle(mounted);
+	mounted.click(mounted.byText('[role="menuitem"]', "Delete"));
+	await settle(mounted);
+};
+
+/** What the app says of a move that was refused for the same reason. */
+const LEFT_ALONE =
+	/Couldn't delete this message.*Something else moved or changed it, so Remit left it where it is now\./s;
+
 const inFolders = () => Object.fromEntries(folderOf);
 
 describe("mail that was put in another folder after it was opened", () => {
@@ -240,19 +278,73 @@ describe("mail that was put in another folder after it was opened", () => {
 			const { mounted } = await openMail(DESKTOP);
 			await fileElsewhere(mounted);
 
-			mounted.dispatch(
-				mounted.window,
-				new mounted.window.KeyboardEvent("keydown", {
-					key: "!",
-					bubbles: true,
-				}),
-			);
-			await settle(mounted);
+			await pressKey(mounted, "!");
 
 			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "invoices" });
 			assert.match(mounted.text(), /Couldn't move this message/);
 		});
+
+		it(`stays there when it is deleted on a phone${when}`, async () => {
+			const { mounted, router } = await openMail(PHONE);
+			await fileElsewhere(mounted);
+
+			mounted.click(mounted.byText("button", "Trash"));
+			await settle(mounted);
+
+			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "invoices" });
+			assert.match(mounted.text(), LEFT_ALONE);
+			assert.equal(router.state.location.pathname, "/mail/inbox");
+		});
+
+		it(`stays there when its conversation is deleted, and the rest goes${when}`, async () => {
+			const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+			await fileElsewhere(mounted);
+
+			await deleteAll(mounted);
+
+			assert.deepEqual(inFolders(), {
+				[REPLY_ID]: "trash",
+				[MESSAGE_ID]: "invoices",
+			});
+			assert.match(mounted.text(), /Couldn't delete 1 of 2 messages/);
+		});
+
+		it(`stays there when it is deleted from its own menu${when}`, async () => {
+			const { mounted } = await openMail(DESKTOP);
+			await fileElsewhere(mounted);
+
+			await deleteFromMenu(mounted);
+
+			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "invoices" });
+			assert.match(mounted.text(), LEFT_ALONE);
+		});
+
+		it(`stays there when it is deleted from the keyboard${when}`, async () => {
+			const { mounted } = await openMail(DESKTOP);
+			await fileElsewhere(mounted);
+
+			await pressKey(mounted, "#");
+
+			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "invoices" });
+			assert.match(mounted.text(), LEFT_ALONE);
+		});
 	}
+});
+
+describe("mail that was put in Trash after it was opened", () => {
+	it("stays there without a word when its conversation is deleted", async () => {
+		const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+		folderOf.set(REPLY_ID, "trash");
+		await readConversationAgain(mounted);
+
+		await deleteAll(mounted);
+
+		assert.deepEqual(inFolders(), {
+			[REPLY_ID]: "trash",
+			[MESSAGE_ID]: "trash",
+		});
+		assert.doesNotMatch(mounted.text(), /Couldn't/);
+	});
 });
 
 describe("mail that was put in another folder after it was opened, moved again", () => {
@@ -296,6 +388,69 @@ describe("mail the screen says was moved", () => {
 		assert.doesNotMatch(mounted.text(), /Couldn't/);
 	});
 
+	for (const { by, folder, autoMoved } of [
+		{
+			by: "a filter",
+			folder: "invoices",
+			autoMoved: { fromMailboxId: INBOX, destinationMailboxId: "invoices" },
+		},
+		{
+			by: "Remit",
+			folder: "junk",
+			autoMoved: { action: "MoveToJunk", fromPlacement: "inbox" },
+		},
+	] as const) {
+		const file = async (mounted: DomHarness) => {
+			folderOf.set(MESSAGE_ID, folder);
+			facts[MESSAGE_ID] = { autoMoved };
+			await readConversationAgain(mounted);
+			assert.match(mounted.text(), /Moved from .* by Remit/);
+		};
+
+		it(`is deleted on the first press once ${by} filed it`, async () => {
+			const { mounted } = await openMail(PHONE);
+			await file(mounted);
+
+			mounted.click(mounted.byText("button", "Trash"));
+			await settle(mounted);
+
+			assert.deepEqual(inFolders(), { [MESSAGE_ID]: "trash" });
+			assert.doesNotMatch(mounted.text(), /Couldn't/);
+		});
+
+		it(`moves with its conversation on the first try once ${by} filed it`, async () => {
+			const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
+			await file(mounted);
+
+			await moveTo(mounted, "Move to mailbox", "projects");
+
+			assert.deepEqual(inFolders(), {
+				[REPLY_ID]: "projects",
+				[MESSAGE_ID]: "projects",
+			});
+			assert.doesNotMatch(mounted.text(), /Couldn't/);
+		});
+	}
+
+	it("stays where a filter filed it while its card is closed, which doesn't say so", async () => {
+		const { mounted } = await openMail(DESKTOP, ["msg-closed", REPLY_ID]);
+		folderOf.set("msg-closed", "invoices");
+		facts["msg-closed"] = {
+			autoMoved: { fromMailboxId: "sent", destinationMailboxId: "invoices" },
+		};
+		await readConversationAgain(mounted);
+		assert.doesNotMatch(mounted.text(), /Moved from/);
+
+		await deleteAll(mounted);
+
+		assert.deepEqual(inFolders(), {
+			[MESSAGE_ID]: "trash",
+			"msg-closed": "invoices",
+			[REPLY_ID]: "trash",
+		});
+		assert.match(mounted.text(), /Couldn't delete 1 of 3 messages/);
+	});
+
 	for (const trigger of ["Move again", "Move this message"])
 		it(`moves on the first try once Remit gave its move up: ${trigger}`, async () => {
 			const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
@@ -313,10 +468,7 @@ describe("mail the screen says was moved", () => {
 
 	it("moves on the first try once Remit gave its delete up", async () => {
 		const { mounted } = await openMail(DESKTOP, [REPLY_ID]);
-		mounted.click(mounted.byLabel("More actions"));
-		await settle(mounted);
-		mounted.click(mounted.byText('[role="menuitem"]', "Delete"));
-		await settle(mounted);
+		await deleteFromMenu(mounted);
 		assert.equal(folderOf.get(REPLY_ID), "trash");
 		folderOf.set(REPLY_ID, "sent");
 		facts[REPLY_ID] = { syncStatus: "abandoned", abandonedMutation: "delete" };
@@ -372,6 +524,19 @@ describe("mail that is where it was opened", () => {
 			[REPLY_ID]: "projects",
 			[MESSAGE_ID]: "projects",
 		});
+		assert.doesNotMatch(mounted.text(), /Couldn't/);
+	});
+
+	it("is deleted with its conversation, from every folder that holds a part", async () => {
+		const { mounted, router } = await openMail(DESKTOP, [REPLY_ID]);
+
+		await deleteAll(mounted);
+
+		assert.deepEqual(inFolders(), {
+			[REPLY_ID]: "trash",
+			[MESSAGE_ID]: "trash",
+		});
+		assert.equal(router.state.location.pathname, `/mail/${INBOX}`);
 		assert.doesNotMatch(mounted.text(), /Couldn't/);
 	});
 
