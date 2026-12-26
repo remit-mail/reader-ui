@@ -646,11 +646,8 @@ const openDraftFor = (
 	outboxMessageId: string | undefined,
 	place: NewMessagePlace,
 ): OpenDraft => {
-	// One that no composer shows was left for another list's composer, and its text
-	// can be in Drafts by now.
 	const [openHere] = openedDrafts(
 		(draft) =>
-			draft.shownIn > 0 &&
 			!draft.isLeft &&
 			!draft.isClosed &&
 			draft.id === outboxMessageId &&

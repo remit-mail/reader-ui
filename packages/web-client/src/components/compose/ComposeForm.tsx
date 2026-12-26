@@ -1697,9 +1697,11 @@ export const ComposeForm = ({
 	// the same address, and that one goes on with this message.
 	useEffect(
 		() => () => {
-			const isStillHere = location.pathname.includes(
-				`/${placeRef.current.name}`,
-			);
+			const here = `/${placeRef.current.name}`;
+			// Without an id it isn't the draft that the address goes on with.
+			const isStillHere = openDraft.id
+				? location.pathname.includes(here)
+				: location.pathname.endsWith(here);
 			if (!isStillHere) openDraft.isLeft = true;
 			if (openDraft.isLeft) whenLeftRef.current();
 		},
