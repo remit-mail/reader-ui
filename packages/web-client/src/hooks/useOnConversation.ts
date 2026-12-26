@@ -3,7 +3,6 @@ import { useMutationState, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { conversationOptions, loadConversation } from "../lib/conversation";
-import { sidebarOptions } from "../lib/sidebar";
 import { waitOnce } from "../lib/wait-once";
 
 /** The actions that take a conversation out of its folder. Only one can wait. */
@@ -55,17 +54,10 @@ export const useOnConversation = () => {
 				return;
 			}
 			const wanted = action === "read" ? "read" : "filed";
-			const load = async () => {
-				const messages = await loadConversation(queryClient, threadId);
-				// A delete needs the folders too. It says so itself when they don't come.
-				if (action === "delete")
-					await queryClient.ensureQueryData(sidebarOptions()).catch(() => {});
-				return messages;
-			};
 			await waitOnce(
 				queryClient,
 				[WAITING, wanted, threadId],
-				load,
+				() => loadConversation(queryClient, threadId),
 				action,
 			).then(
 				(wait) => {
@@ -95,7 +87,8 @@ export const useOnConversation = () => {
 								),
 							],
 							// Something did change, and "Try again" would take that mail along.
-							forRest: () => undefined,
+							// Marking a mail as read twice does no harm.
+							forRest: action === "read" ? undefined : () => undefined,
 						},
 					});
 				},

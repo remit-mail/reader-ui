@@ -365,25 +365,26 @@ describe("a press on Trash as soon as the button is there", () => {
 		assert.equal(router.state.location.pathname, "/settings/appearance");
 	});
 
-	it("says so when the folders don't come, and Try again deletes the mail", async () => {
-		let fails = true;
-		const mounted = await start(PHONE, addressOf("short"), ({ path }) =>
-			fails && SIDEBAR.test(path) ? httpError(503) : undefined,
-		);
+	for (const [width, options, title, taken] of [
+		["a desktop", DESKTOP, "Couldn't delete 3 messages", 3],
+		["a phone", PHONE, "Couldn't delete this message", 1],
+	] as const)
+		it(`says so on ${width} when the folders don't come, and Try again deletes the mail`, async () => {
+			let fails = true;
+			const mounted = await start(options, addressOf("short"), ({ path }) =>
+				fails && SIDEBAR.test(path) ? httpError(503) : undefined,
+			);
 
-		await trashAtOnce(mounted);
-		await mounted.waitFor(
-			() => notice(mounted).includes("Couldn't delete this message"),
-			"the error",
-		);
-		assert.equal(inFolder("trash"), 0);
+			await trashAtOnce(mounted);
+			await mounted.waitFor(() => notice(mounted).includes(title), "the error");
+			assert.equal(inFolder("trash"), 0);
 
-		fails = false;
-		mounted.click(mounted.byText(`${NOTICE} button`, "Try again"));
-		await mounted.waitFor(() => inFolder("trash") === 1, "Trash");
-		await settle(mounted);
-		assert.equal(notice(mounted), "");
-	});
+			fails = false;
+			mounted.click(mounted.byText(`${NOTICE} button`, "Try again"));
+			await mounted.waitFor(() => inFolder("trash") === taken, "Trash");
+			await settle(mounted);
+			assert.equal(notice(mounted), "");
+		});
 });
 
 describe("an error about a conversation", () => {
