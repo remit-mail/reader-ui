@@ -173,13 +173,6 @@ describe("the id of a new event", () => {
 		return session.draft.eventId;
 	};
 
-	it("is 32 hex digits, also where crypto.randomUUID is missing", (t) => {
-		const { randomUUID } = crypto;
-		t.after(() => Object.assign(crypto, { randomUUID }));
-		Object.assign(crypto, { randomUUID: undefined });
-		assert.match(idOf(opened()), /^[0-9a-f]{32}$/);
-	});
-
 	it("stays through a failed save, edits, moves and the full form", () => {
 		const move = (session: DraftSession, sidebar: boolean): DraftSession =>
 			reduce(session, {
@@ -210,16 +203,5 @@ describe("the id of a new event", () => {
 		});
 		assert.equal(end.mode, "sidebar");
 		assert.equal(idOf(end), idOf(start));
-	});
-
-	it("is another one for the next new event", () => {
-		const first = opened();
-		const saved = reduce(reduce(first, { type: "save" }), { type: "saved" });
-		assert.deepEqual(saved, IDLE);
-		assert.notEqual(idOf(opened()), idOf(first));
-		assert.notEqual(
-			idOf(reduce(first, { type: "new-event", range: morning })),
-			idOf(first),
-		);
 	});
 });

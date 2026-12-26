@@ -9,6 +9,7 @@
  * runs the save and the navigations itself.
  */
 import type { CalendarSlotPick, GuestEntry } from "@remit/ui";
+import { v4 as uuidv4 } from "uuid";
 
 export interface SessionDraft {
 	/** The new event's own id: every save of this draft sends the same one. */
@@ -75,14 +76,8 @@ const quick = (draft: SessionDraft): DraftSession => ({
 	problem: "",
 });
 
-/** 32 hex digits. `crypto.randomUUID` is missing on a server over plain http. */
-const newEventId = (): string =>
-	Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-		byte.toString(16).padStart(2, "0"),
-	).join("");
-
 const blank = (range: CalendarSlotPick): SessionDraft => ({
-	eventId: newEventId(),
+	eventId: uuidv4().replaceAll("-", ""),
 	range,
 	title: "",
 	location: "",
