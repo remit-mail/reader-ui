@@ -99,9 +99,8 @@ const oldCategoryRow = makeThreadMessage({
 });
 let namesBuild = false;
 // A request that reaches the old worker as it stops restarts it. Chrome then
-// waits five minutes before it lets the new worker take over. A page can also
-// ask for the new worker 45 seconds late, and both can happen in one run.
-const takeover = { timeout: 420_000 };
+// waits five minutes before it lets the new worker take over.
+const takeover = { timeout: 330_000 };
 /** A release that changes scripts, and one that changes none. */
 const next = join(dirname(dist), "dist-next");
 const unchanged = join(dirname(dist), "dist-unchanged");
@@ -806,6 +805,11 @@ try {
 	const reading = await quiet.newPage();
 	await reading.goto(origin);
 	await reading.waitForFunction(() => !!navigator.serviceWorker.controller);
+	// Chrome runs no worker update until a visible page has come to rest, or for
+	// three minutes after it starts. The releases below must not wait for that.
+	await reading.evaluate(async () => {
+		await (await navigator.serviceWorker.ready).update();
+	});
 	const typing = await quiet.newPage();
 	await typing.goto(`${origin}/settings/labels`);
 	const typed = typing.getByRole("textbox", { name: "Label name" });
@@ -851,11 +855,6 @@ try {
 		"1",
 		"first control of the matching build needs no reload",
 	);
-	// Chrome runs no worker update until a visible page has come to rest, or for
-	// three minutes after it starts. The release below must not wait for that.
-	await first.evaluate(async () => {
-		await (await navigator.serviceWorker.ready).update();
-	});
 	const second = await context.newPage();
 	await second.goto(origin);
 	await second.waitForFunction(() => "pwaTest" in window);
