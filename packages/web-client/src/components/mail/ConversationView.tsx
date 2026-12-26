@@ -5,6 +5,7 @@ import {
 	EmptyHeader,
 	EmptyTitle,
 	FailureAlert,
+	MessageListOffline,
 	MobileReadingPane,
 	type NeighbourMail,
 	Skeleton,
@@ -22,7 +23,9 @@ import { useKeyboardNavigation } from "../../hooks/useKeyboardNavigation";
 import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { useMarkAsRead } from "../../hooks/useMarkAsRead";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
+import { useNoConnection } from "../../hooks/useNoConnection";
 import { useToggleStar } from "../../hooks/useToggleStar";
+import { whyItFailed } from "../../lib/error-classifier";
 import {
 	keepOpenedFolders,
 	startOpenedFolders,
@@ -106,6 +109,8 @@ export const ConversationView = ({
 	const {
 		data: messagesResponse,
 		isLoading,
+		isPlaceholderData,
+		isPaused,
 		isError,
 		error,
 		refetch,
@@ -117,6 +122,12 @@ export const ConversationView = ({
 		...threadDetailOperationsListThreadMessagesOptions({
 			path: { threadId },
 		}),
+	});
+	const isOffline = useNoConnection({
+		data: messagesResponse,
+		isPlaceholderData,
+		isPaused,
+		error,
 	});
 
 	const messages = useMemo(
@@ -460,6 +471,11 @@ export const ConversationView = ({
 		return isDesktop ? loading : onPhone(loading);
 	}
 
+	if (isOffline) {
+		const offline = <MessageListOffline />;
+		return isDesktop ? offline : onPhone(offline);
+	}
+
 	// A reply addressed over a conversation that never arrived says why the
 	// composer is not there, rather than repeating the read failure unchanged —
 	// otherwise pressing Reply on a failed thread changes the address and nothing
@@ -474,7 +490,7 @@ export const ConversationView = ({
 							? "Couldn't load this conversation, so there is nothing to answer"
 							: "Couldn't load this conversation"
 					}
-					error={error}
+					error={whyItFailed(error)}
 					onRetry={() => refetch()}
 				/>
 			</div>

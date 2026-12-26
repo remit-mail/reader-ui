@@ -828,7 +828,7 @@ export async function testOfflineReading(
 		assert.doesNotMatch(await page.locator("body").innerText(), shellStatus);
 		// The no-store part was never saved, so neither it nor its file opens offline.
 		await page.goto(`${origin}/downloads/unsaved-mail`);
-		await page.getByTestId("message-body-error-banner").waitFor();
+		await page.getByText("No connection", { exact: true }).waitFor();
 		await page
 			.getByRole("button", { name: "Download unsaved.pdf", exact: true })
 			.click();

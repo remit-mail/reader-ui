@@ -18,7 +18,6 @@ import {
 	Badge,
 	Button,
 	flaggedFilterConfig,
-	formatErrorMessage,
 	inboxFilterConfig,
 	ListSyncing,
 	MessageListEmpty,
@@ -53,6 +52,7 @@ import {
 	buildGitHubIssueUrl,
 } from "../../lib/bug-report";
 import type { ThreadCollection } from "../../lib/collection-criteria";
+import { whyItFailed } from "../../lib/error-classifier";
 import { useListHeaderChrome } from "../../lib/list-header-chrome";
 import { useMailContext } from "../../lib/mail-context";
 import { useMailFreshness } from "../../lib/mail-freshness";
@@ -177,6 +177,7 @@ export function CollectionList({
 		toggleFilter,
 		clearFilters,
 		isLoading,
+		isOffline,
 		isError,
 		error,
 		refetch,
@@ -279,7 +280,7 @@ export function CollectionList({
 	// "No messages" is a claim about the reader's mail, so an empty unified inbox
 	// waits until the server says no first sync is running (#452). The accounts'
 	// own phase is a snapshot, but it is enough to ask before the list answers.
-	const isEmpty = !isLoading && !isError && rows.length === 0;
+	const isEmpty = !isLoading && !isOffline && !isError && rows.length === 0;
 	const isBareEmpty = isUnifiedInbox && isEmpty && !listFilter && !searchText;
 	const sync = useInitialSyncProgress(
 		feedingIds,
@@ -290,16 +291,18 @@ export function CollectionList({
 	// A token the request cannot carry, or spam held back, can leave a page empty
 	// while a later one matches, so an empty page keeps its way to the next.
 
-	const listState = isError
-		? "error"
-		: isLoading || (isBareEmpty && !sync.resolved)
-			? "loading"
-			: isEmpty && !isFirstSync && !spamOffer && !hasNextPage
-				? "empty"
-				: "ready";
+	const listState = isOffline
+		? "offline"
+		: isError
+			? "error"
+			: isLoading || (isBareEmpty && !sync.resolved)
+				? "loading"
+				: isEmpty && !isFirstSync && !spamOffer && !hasNextPage
+					? "empty"
+					: "ready";
 
 	const failure = isError
-		? { message: formatErrorMessage(error), onRetry: refetch }
+		? { message: whyItFailed(error), onRetry: refetch }
 		: undefined;
 
 	const handleReportError = useCallback(() => {
@@ -391,7 +394,7 @@ export function CollectionList({
 			shownSearch={shownSearch}
 			searchResults={searchResults}
 			searchLoading={isLoading}
-			searchFailure={failure}
+			searchFailure={isOffline ? "offline" : failure}
 			onSelectSearchResult={openResult}
 			// A committed search renders in this view's own rows (`rows` already
 			// narrows to the query above), so the multi-select toolbar stays

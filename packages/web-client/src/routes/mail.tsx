@@ -27,6 +27,7 @@ import { isSinglePaneTier, useLayoutTier } from "../hooks/useLayoutTier";
 import { useMailboxNameIndex } from "../hooks/useMailboxNameIndex";
 import { useResultFolderIndex } from "../hooks/useResultFolderIndex";
 import { configOptions } from "../lib/config-options";
+import { whyItFailed } from "../lib/error-classifier";
 import { MailContext } from "../lib/mail-context";
 import { MailFreshnessProvider } from "../lib/mail-freshness";
 import { MAIL_INBOX_ROUTE_ID, mailListRoute } from "../lib/mail-route";
@@ -90,6 +91,11 @@ function MailLayout() {
 		refetch: refetchConfig,
 	} = useQuery(configOptions());
 	const isConfigError = configError !== null && !config;
+
+	// Opened without a connection, the page shows kept mail or a new message before
+	// there is an account. Loading the account then takes neither away.
+	const [isPageShown, setIsPageShown] = useState(false);
+	if (!isPageShown && !isLoading && !configError) setIsPageShown(true);
 
 	// A failed refresh keeps the mail on screen.
 	const refreshError = config && configError;
@@ -232,7 +238,7 @@ function MailLayout() {
 
 	const shellChrome = {
 		isSinglePane,
-		isLoading: isLoading || hasNoAccounts,
+		isLoading: (isLoading && !isPageShown) || hasNoAccounts,
 	};
 
 	// The drawer shows it too, because it covers the page that does.
@@ -240,7 +246,7 @@ function MailLayout() {
 		<FailureAlert
 			className="mb-2 max-w-3xl"
 			title="Couldn't load your account"
-			error={configError}
+			error={whyItFailed(configError)}
 			onRetry={() => {
 				refetchConfig();
 			}}

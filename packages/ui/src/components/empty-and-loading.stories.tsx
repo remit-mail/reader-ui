@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { MessageListLoading } from "./message-list-state.js";
+import {
+	MessageListLoading,
+	MessageListOffline,
+} from "./message-list-state.js";
 import { NoThreadSelected } from "./no-thread-selected.js";
 
 /** What a pane shows before it has anything: loading, and nothing chosen. */
@@ -26,3 +29,5 @@ export const ListLoadingDark: Story = {
 	...ListLoading,
 	parameters: { theme: "dark" },
 };
+
+export const ListOffline: Story = { render: () => <MessageListOffline /> };

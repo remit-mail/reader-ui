@@ -5,8 +5,10 @@ import {
 	messageOperationsDescribeMessageQueryKey,
 } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapMessageBody } from "@remit/api-http-client/types.gen.ts";
-import { useQuery } from "@tanstack/react-query";
-import { createElement } from "react";
+import { onlineManager, useQuery } from "@tanstack/react-query";
+import { indexedDB } from "fake-indexeddb";
+import { act, createElement } from "react";
+import { installOfflineRuntime } from "../lib/offline-runtime";
 import { createDomHarness } from "../test-support/dom";
 import { mockFetch } from "../test-support/http";
 import { useMessageBodyContent } from "./useMessageBodyContent";
@@ -66,6 +68,45 @@ it("renews an expired body link through describe and reads the same part from th
 		harness.close();
 		http.restore();
 	}
+});
+
+it("asks again for a text that isn't kept once the connection is back, with offline mail on", async (t) => {
+	Object.assign(globalThis, { indexedDB });
+	installOfflineRuntime({ sessionUrl: "/api/session" });
+	const harness = createDomHarness();
+	const http = mockFetch(() =>
+		onlineManager.isOnline()
+			? new Response("the text")
+			: Promise.reject(new TypeError("Failed to fetch")),
+	);
+	t.after(() => {
+		onlineManager.setOnline(true);
+		harness.close();
+		http.restore();
+		installOfflineRuntime();
+	});
+	const bodyParts = [
+		{
+			partPath: "1",
+			mediaType: "TEXT",
+			mediaSubtype: "PLAIN",
+			contentUrl: "/content/1",
+			isMultipart: false,
+		},
+	];
+	function Body() {
+		const { data, isOffline } = useMessageBodyContent({
+			messageId: "message-1",
+			bodyParts,
+		});
+		return createElement("p", null, isOffline ? "offline" : data?.body);
+	}
+	onlineManager.setOnline(false);
+	harness.renderApp(createElement(Body));
+	await harness.waitFor(() => harness.text() === "offline");
+
+	act(() => onlineManager.setOnline(true));
+	await harness.waitFor(() => harness.text() === "the text");
 });
 
 describe("the text that comes with the description", () => {

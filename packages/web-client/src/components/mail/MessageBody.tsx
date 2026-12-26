@@ -4,6 +4,7 @@ import {
 	cn,
 	type EmailRenderCategory,
 	MessageBodyView,
+	MessageListOffline,
 	Skeleton,
 } from "@remit/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -151,6 +152,7 @@ export const MessageBody = ({
 		picked,
 		data: fetched,
 		isLoading: isBodyLoading,
+		isOffline,
 		isError: isBodyError,
 		error: bodyError,
 		refetch: refetchBody,
@@ -221,6 +223,13 @@ export const MessageBody = ({
 			return (
 				<div className={cn("message-body", className)}>
 					<LoadingSkeleton />
+				</div>
+			);
+		}
+		if (isOffline && !fetched) {
+			return (
+				<div className={cn("message-body", className)}>
+					<MessageListOffline />
 				</div>
 			);
 		}
