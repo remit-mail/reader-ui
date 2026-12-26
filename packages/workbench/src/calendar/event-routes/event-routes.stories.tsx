@@ -453,6 +453,36 @@ export const Task: Story = {
 	},
 };
 
+/** The heading of an open card has the focus, and closing gives it to the block. */
+export const FocusInCard: Story = {
+	name: "Focus in the card",
+	tags: ["!dev"],
+	args: { url: STORY_WEEK },
+	parameters: { msw: { handlers: taskHandlers } },
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const block = (name: RegExp) => canvas.findByRole("button", { name });
+		const expectHeadingFocused = (name: string) =>
+			waitFor(() =>
+				expect(screen.getByRole("heading", { level: 2, name })).toHaveFocus(),
+			);
+
+		await userEvent.click(await block(/^Standup,/));
+		await expectHeadingFocused("Standup");
+		await userEvent.click(await block(/^Roadmap review,/));
+		await expectHeadingFocused("Roadmap review");
+		await userEvent.click(screen.getByRole("button", { name: "Close" }));
+		const event = await block(/^Roadmap review,/);
+		await waitFor(() => expect(event).toHaveFocus());
+
+		await userEvent.click(await block(/^Task: Send staffing numbers/));
+		await expectHeadingFocused("Send staffing numbers");
+		await userEvent.keyboard("{Escape}");
+		const task = await block(/^Task: Send staffing numbers/);
+		await waitFor(() => expect(task).toHaveFocus());
+	},
+};
+
 /** The week is drawn before its tasks answer, and the popup before both. */
 export const LinkedTask: Story = {
 	...Task,
