@@ -22,15 +22,18 @@ export const startOpenedFolders = (row?: Placed): void => {
 /**
  * Adds what is new on screen. What leaves it stays known: a move that fails takes
  * its message off the screen for a moment. A message whose move or delete was
- * given up says so on screen, so it counts from the folder it is back in.
+ * given up says so on screen, so it counts from the folder it is back in. So does
+ * one whose card says that Remit moved it (`saysMoved`), from the folder it went to.
  */
 export const keepOpenedFolders = (
 	messages: readonly RemitImapThreadMessageResponse[],
+	saysMoved: (message: RemitImapThreadMessageResponse) => boolean,
 ): void => {
 	for (const message of messages)
 		if (
 			!opened.has(message.messageId) ||
-			abandonedMutationOf(message) !== MessageMutation.none
+			abandonedMutationOf(message) !== MessageMutation.none ||
+			saysMoved(message)
 		)
 			opened.set(message.messageId, message.mailboxId);
 };

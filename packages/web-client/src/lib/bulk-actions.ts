@@ -141,10 +141,8 @@ export const asRetry = (target: BulkActionTarget): BulkActionTarget => ({
  * cover whatever was ticked, and this is where that becomes one call per
  * account.
  *
- * Once a permanent delete is confirmed, `permanent` and the folder are
- * properties of the batch too, so a row to erase and a row to move to Trash
- * never share one. `perFolder` splits by folder without that, for a move and a
- * delete: each of their calls names one folder.
+ * A move or delete call names one folder and either erases or moves, so
+ * `perFolder` splits by those too.
  *
  * Plain ids are already scoped to one account.
  *
@@ -160,9 +158,9 @@ export const chunkTargets = (
 		const batch =
 			typeof target === "string"
 				? undefined
-				: target.permanent === undefined && !perFolder
-					? target.accountId
-					: `${target.accountId}|${target.permanent}|${target.mailboxId}`;
+				: perFolder
+					? `${target.accountId}|${target.permanent}|${target.mailboxId}`
+					: target.accountId;
 		const id = typeof target === "string" ? target : target.id;
 		const held = batches.get(batch);
 		if (held) {
@@ -305,7 +303,7 @@ export const runChunkedAction = async (
  * nothing itself. It hands back what it didn't reach, for a hook whose error
  * names all of it.
  *
- * Targets retain their account for the shared runner's account splitting.
+ * Targets, which only a delete sends, are split by account and folder.
  * Plain ids are for selections already scoped to one account.
  *
  * These callers have no Stop control to wire a signal to — a mutation over a
@@ -315,9 +313,8 @@ export const runChunkedAction = async (
 export const runChunkedMutation = async (
 	ids: readonly (string | BulkActionTarget)[],
 	send: (chunk: string[]) => Promise<BatchResult>,
-	perFolder = false,
 ): Promise<BulkActionOutcome> =>
-	runChunkedAction(ids, send, () => {}, NEVER_ABORTED, perFolder);
+	runChunkedAction(ids, send, () => {}, NEVER_ABORTED, true);
 
 export interface BulkRunOutcome {
 	done: number;

@@ -227,7 +227,6 @@ export const useDeleteMessages = ({
 				const outcome = await runChunkedMutation(
 					targets.filter((target) => folderOf(target) === folder),
 					(ids) => mutateAsync(rowsOf(ids)),
-					true,
 				);
 				refused += outcome.refused;
 				const { takenIds, failedIds } = outcome;
