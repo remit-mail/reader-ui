@@ -69,6 +69,8 @@ export const useOnConversation = () => {
 						pushError({
 							title: failedTitle,
 							detail: `Not all mail of "${thread.subject || "(No subject)"}" loaded, so nothing has changed.`,
+							reportDetail:
+								"Not all of its mail loaded, so nothing has changed.",
 							error,
 							target: threadId,
 							onRetry: () => void run(thread, action, failedTitle, act),

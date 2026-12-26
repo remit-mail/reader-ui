@@ -522,6 +522,11 @@ describe("a conversation of 130 mails", () => {
 		assert.equal(inFolder("projects"), 0);
 		assert.match(mounted.text(), /Couldn't move this conversation/);
 		assert.match(mounted.text(), /Not all mail of ".+" loaded/);
+		const report = mounted.byText("a", "Report an issue") as HTMLAnchorElement;
+		assert.doesNotMatch(
+			new URL(report.href).searchParams.get("body") ?? "",
+			/Not all mail of/,
+		);
 
 		laterPage = () => undefined;
 		mounted.click(
