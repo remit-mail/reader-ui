@@ -161,6 +161,7 @@ const answer = async ({
 	if (!id) return { items: [] };
 	const found = stored.get(id);
 	if (!found) return httpError(404, "Not found");
+	if (method === "DELETE") stored.delete(id);
 	if (method === "PATCH")
 		Object.assign(found, JSON.parse(JSON.stringify(body)), { status: "draft" });
 	return found;
@@ -549,6 +550,59 @@ describe("an older draft with the same text, when the first save never arrived",
 			assert.deepEqual(subjects(), ["Lunch", "Lunch on Friday"]);
 			assert.equal(patches().length, 0);
 		});
+});
+
+test("discards its own draft, and not an older one with the same text", async () => {
+	let lose = () => {};
+	answered = new Promise((_, reject) => {
+		lose = () => reject(new TypeError("Failed to fetch"));
+	});
+	await write("Lunch");
+	await dom.waitFor(() => posts().length === 1, "the save", 4000);
+	const [lost] = stored.values();
+	assert.ok(lost);
+	// It never arrived.
+	stored.clear();
+	keys.clear();
+	stored.set("older", {
+		...lost,
+		outboxMessageId: "older",
+		subject: "Lunch on Friday",
+	});
+	typeSubject("Lunch on Friday");
+	await dom.waitFor(
+		() => openedDrafts(({ unanswered }) => unanswered === 2).length === 1,
+		"the second save",
+		4000,
+	);
+	dom.click(dom.byLabel("Discard"));
+	await dom.waitFor(() => !subject(), "the composer to close", 4000);
+	answered = Promise.resolve();
+	lose();
+	await dom.waitFor(
+		() => http.calls.some(({ method }) => method === "DELETE"),
+		"the delete",
+		4000,
+	);
+	await dom.wait(100);
+	assert.deepEqual([...stored.keys()], ["older"]);
+});
+
+test("starts a new message of its own after a jump between the composers of two lists", async () => {
+	losesAnswers = true;
+	await write("Lunch");
+	await shows(/Couldn't save draft/);
+	losesAnswers = false;
+	stored.set("other", mail("other", "Another draft"));
+	await go("/mail/inbox/compose/other");
+	await opens("Another draft");
+	await dom.waitFor(() => isKept().length === 0, "the first message", 5000);
+	await go("/mail/flagged/compose");
+	await opens("");
+	typeSubject("Dinner");
+	await dom.waitFor(() => subjects().includes("Dinner"), "the draft", 4000);
+	await dom.wait(100);
+	assert.deepEqual(subjects(), ["Lunch", "Another draft", "Dinner"]);
 });
 
 test("sends its own draft after the message is left, and not an older one with the same text", async () => {
