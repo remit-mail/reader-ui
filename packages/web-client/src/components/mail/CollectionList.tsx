@@ -16,7 +16,6 @@
  */
 import {
 	Badge,
-	Button,
 	flaggedFilterConfig,
 	inboxFilterConfig,
 	ListSyncing,
@@ -63,6 +62,7 @@ import {
 	useScopeSearchToMailbox,
 	useSelectionWizard,
 } from "../../routing";
+import { LoadMore } from "./LoadMore";
 import { MailViewChrome } from "./MailViewChrome";
 import type { MessageListCommands } from "./MessageList";
 import { MessageRow } from "./MessageRow";
@@ -313,18 +313,11 @@ export function CollectionList({
 	const loadMore = useMemo(
 		() =>
 			hasNextPage ? (
-				<Button
-					variant="ghost"
-					className="h-11 w-full text-muted-foreground"
-					onClick={() => fetchNextPage()}
-					disabled={isFetchingNextPage}
-				>
-					{isFetchingNextPage
-						? "Loading…"
-						: isFetchNextPageError
-							? "Couldn't load more mail. Try again"
-							: "Load more"}
-				</Button>
+				<LoadMore
+					isLoading={isFetchingNextPage}
+					hasFailed={isFetchNextPageError}
+					onLoadMore={fetchNextPage}
+				/>
 			) : undefined,
 		[hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError],
 	);

@@ -62,6 +62,8 @@ import { instancesWithin } from "./calendar-window";
 import type { MailWorld } from "./mail-world";
 
 const API = "/api";
+/** The server gives a conversation this many mails at a time. */
+const CONVERSATION_PAGE = 100;
 const MAX_MESSAGE_BYTES = 25 * 1024 * 1024;
 
 export interface MailHandlerOptions {
@@ -589,11 +591,19 @@ export const mailHandlers = (
 						"",
 				),
 		),
-		http.get(`${API}/threads/:threadId/messages`, ({ params }) =>
-			HttpResponse.json<ThreadDetailOperationsListThreadMessagesResponse>({
-				items: world.threads.filter((row) => row.threadId === params.threadId),
-			}),
-		),
+		http.get(`${API}/threads/:threadId/messages`, ({ request, params }) => {
+			const asked = new URL(request.url).searchParams;
+			if (options.holdLaterPages && asked.has("continuationToken"))
+				return pending();
+			const { items = [], continuationToken } = listing(
+				world.threads.filter((row) => row.threadId === params.threadId),
+				asked,
+				{ pageSize: CONVERSATION_PAGE },
+			);
+			return HttpResponse.json<ThreadDetailOperationsListThreadMessagesResponse>(
+				{ items, continuationToken },
+			);
+		}),
 		http.get(`${API}/threads`, ({ request }) => {
 			const params = new URL(request.url).searchParams;
 			const searching = params.has("query");

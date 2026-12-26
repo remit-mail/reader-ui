@@ -1,7 +1,4 @@
-import {
-	threadDetailOperationsListThreadMessagesOptions,
-	userSettingsOperationsGetUserSettingsOptions,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { userSettingsOperationsGetUserSettingsOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapMessageSpamVerdict,
 	RemitImapThreadMessageResponse,
@@ -24,12 +21,16 @@ import {
 	type ThreadCategory,
 } from "@remit/ui";
 import { Sparkles } from "@remit/ui/icons";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { useJunkMailbox } from "../../hooks/useArchiveMailbox";
 import { useFilterList } from "../../hooks/useFilters";
 import { useIntelligenceCalendar } from "../../hooks/useIntelligenceCalendar";
 import { useIntelligenceData } from "../../hooks/useIntelligenceData";
+import {
+	useOnConversation,
+	useWaitingFiling,
+} from "../../hooks/useOnConversation";
 import { useReportSpam } from "../../hooks/useReportSpam";
 import { useUpdateAddressFlags } from "../../hooks/useUpdateAddressFlags";
 import { isRescueCandidate } from "../../lib/rescue-candidates";
@@ -281,7 +282,6 @@ function WiredPanel({
 }: WiredPanelProps) {
 	const { data: threadData, address, addressId } = useIntelligenceData(thread);
 	const { junkMailboxId } = useJunkMailbox(accountId);
-	const queryClient = useQueryClient();
 	const calendar = useIntelligenceCalendar(
 		thread,
 		onReplyWithText,
@@ -295,6 +295,8 @@ function WiredPanel({
 		senderEmail,
 	});
 
+	const onConversation = useOnConversation();
+	const waiting = useWaitingFiling(thread.threadId);
 	const { reportSpam, notSpam, moveOutOfSpam, isReporting, isRestoring } =
 		useReportSpam({
 			mailboxId: thread.mailboxId,
@@ -316,26 +318,24 @@ function WiredPanel({
 			notSpam([thread.messageId]);
 			return;
 		}
-		void queryClient
-			.ensureQueryData(
-				threadDetailOperationsListThreadMessagesOptions({
-					path: { threadId: thread.threadId },
-				}),
-			)
-			.then(({ items }) => {
+		void onConversation(
+			thread,
+			"notSpam",
+			"Couldn't move this conversation out of Spam",
+			(messages) => {
 				const ids = new Set([thread.messageId]);
-				for (const message of items) {
+				for (const message of messages) {
 					if (message.mailboxId === junkMailboxId) ids.add(message.messageId);
 				}
 				moveOutOfSpam([...ids]);
-			});
+			},
+		);
 	}, [
 		notSpam,
 		moveOutOfSpam,
-		queryClient,
+		onConversation,
 		spamAction,
-		thread.messageId,
-		thread.threadId,
+		thread,
 		junkMailboxId,
 	]);
 
@@ -397,7 +397,7 @@ function WiredPanel({
 				onTabChange={calendar.onTabChange}
 				actions={actions}
 				reportSpamPending={isReporting}
-				notSpamPending={isRestoring}
+				notSpamPending={isRestoring || waiting !== undefined}
 				spamCheck={
 					<SpamCheckSection
 						thread={thread}
