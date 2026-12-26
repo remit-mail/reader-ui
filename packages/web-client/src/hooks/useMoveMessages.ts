@@ -1,7 +1,4 @@
-import {
-	configOperationsGetConfigQueryKey,
-	threadDetailOperationsListThreadMessagesQueryKey,
-} from "@remit/api-http-client/@tanstack/react-query.gen.ts";
+import { configOperationsGetConfigQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type {
 	RemitImapConfigDescriptionResponse,
 	RemitImapThreadMessageResponse,
@@ -32,7 +29,6 @@ import {
 	patchThreadListQueries,
 	restoreThreadListQueries,
 	snapshotThreadListQueries,
-	type ThreadMessagesData,
 	type ThreadMutationContext,
 	threadListCacheKeys,
 } from "../lib/thread-list-cache";
@@ -96,62 +92,22 @@ export const useMoveMessages = ({
 		onMutate: async (variables): Promise<ThreadMutationContext> => {
 			const messageIds = new Set(variables.messageIds);
 
-			const threadMessagesPrefix = threadId
-				? threadDetailOperationsListThreadMessagesQueryKey({
-						path: { threadId },
-					})
-				: [];
 			// The lists of the mailbox the messages leave, which is not the hook's
 			// own in a list that spans accounts, and of the destination, plus the unified
 			// cross-account listing that backs the unified inbox — moving from it has
 			// to remove the row there too, not only from the per-mailbox
 			// lists (#140, part of #149).
-			const listPrefixes = threadListCacheKeys([
-				mailboxId,
-				variables.sourceMailboxId,
-				variables.destinationMailboxId,
-			]);
+			const listPrefixes = threadListCacheKeys(
+				[mailboxId, variables.sourceMailboxId, variables.destinationMailboxId],
+				threadId,
+			);
 
-			// Only cancel the thread-messages query when we actually have a
-			// threadId — passing an empty queryKey here would match every
-			// query in the cache and cancel unrelated work (Copilot review,
-			// PR #287). The list prefixes are always scoped so they're safe.
-			await Promise.all([
-				...(threadId
-					? [queryClient.cancelQueries({ queryKey: threadMessagesPrefix })]
-					: []),
-				cancelThreadListQueries(queryClient, listPrefixes),
-			]);
-
-			const previousThreadMessages = threadId
-				? queryClient
-						.getQueriesData<ThreadMessagesData>({
-							queryKey: threadMessagesPrefix,
-						})
-						.filter(
-							(entry): entry is [readonly unknown[], ThreadMessagesData] =>
-								entry[1] !== undefined,
-						)
-						.map(([queryKey, data]) => ({ queryKey, data }))
-				: [];
+			await cancelThreadListQueries(queryClient, listPrefixes);
 
 			const previousThreadsList = snapshotThreadListQueries(
 				queryClient,
 				listPrefixes,
 			);
-
-			if (threadId) {
-				queryClient.setQueriesData<ThreadMessagesData>(
-					{ queryKey: threadMessagesPrefix },
-					(old) => {
-						if (!old) return old;
-						return {
-							...old,
-							items: removeMovedMessagesFromItems(old.items, messageIds),
-						};
-					},
-				);
-			}
 
 			patchThreadListQueries(queryClient, listPrefixes, (items) =>
 				removeMovedMessagesFromItems(items, messageIds),
@@ -160,17 +116,12 @@ export const useMoveMessages = ({
 			onAfterOptimisticRemove?.(Array.from(messageIds));
 
 			return {
-				threadMessagesPrefix,
 				listPrefixes,
-				previousThreadMessages,
 				previousThreadsList,
 			};
 		},
 		onError: (_err, _vars, context) => {
 			if (!context) return;
-			for (const entry of context.previousThreadMessages) {
-				queryClient.setQueryData(entry.queryKey, entry.data);
-			}
 			restoreThreadListQueries(queryClient, context.previousThreadsList);
 		},
 		onSettled: (data, _err, _vars, context) => {
