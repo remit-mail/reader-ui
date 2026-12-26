@@ -52,3 +52,14 @@ export const resolve = async (specifier, context, nextResolve) => {
 
 	return nextResolve(specifier, context);
 };
+
+// Vite puts its build flags into the shell, and Node has none.
+export const load = async (url, context, nextLoad) => {
+	const loaded = await nextLoad(url, context);
+	if (!inWebClient(url, "src/shell/index.tsx")) return loaded;
+	const source = String(loaded.source).replaceAll(
+		"import.meta.env.PROD",
+		"false",
+	);
+	return { ...loaded, source };
+};
