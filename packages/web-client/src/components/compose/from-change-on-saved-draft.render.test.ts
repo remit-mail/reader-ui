@@ -373,12 +373,12 @@ describe("a saved draft whose From is changed", () => {
 	const ways = {
 		"another draft is opened": () => openDraft("draft-other"),
 		"it is closed": () => openDraft(undefined),
-		"it is closed on a phone": () =>
-			void closeRequestRef.current?.().then((answer) => {
-				assert.equal(answer, true);
-				openDraft(undefined);
-			}),
 	};
+	const closeOnPhone = () =>
+		void closeRequestRef.current?.().then((answer) => {
+			assert.equal(answer, true);
+			openDraft(undefined);
+		});
 	const changes = {
 		"a file is removed": () =>
 			harness.click(harness.byLabel("Remove numbers.csv")),
@@ -407,7 +407,12 @@ describe("a saved draft whose From is changed", () => {
 				assert.deepEqual(stored.attachments, left);
 			});
 		}
+	}
 
+	for (const [way, leave] of Object.entries({
+		...ways,
+		"it is closed on a phone": closeOnPhone,
+	})) {
 		it(`keeps the choice when a file is removed before its save and ${way}`, async () => {
 			await open();
 			let release = () => {};
