@@ -4,7 +4,9 @@ import type {
 	RemitImapOutboxMessageResponse,
 	RemitImapThreadMessageResponse,
 } from "@remit/api-http-client/types.gen.ts";
+import type { WaitingText } from "../hooks/useSaveDraft";
 import { groupDraftSections } from "./drafts.js";
+import { parseSearchTokens } from "./search-tokens.js";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -240,4 +242,69 @@ describe("groupDraftSections", () => {
 		});
 		assert.strictEqual(section?.threads[0]?.subject, "(No subject)");
 	});
+});
+
+describe("a search in Drafts", () => {
+	const garden = outboxMessage({
+		outboxMessageId: "garden",
+		accountId: "acc-1",
+		subject: "Garden day",
+		toAddresses: ["alice@example.com"],
+		ccAddresses: ["bob@example.com"],
+		textBody: "Who brings the spades to the Café?",
+		updatedAt: Date.parse("2026-03-10"),
+	});
+	const untitled = outboxMessage({
+		outboxMessageId: "untitled",
+		accountId: "acc-1",
+		subject: "",
+		updatedAt: Date.parse("2026-03-01"),
+	});
+	const unsaved: WaitingText = {
+		key: "unsaved",
+		place: "compose",
+		keptAt: Date.parse("2026-03-12"),
+		accountId: "acc-1",
+		toAddresses: [],
+		ccAddresses: ["carol@example.com"],
+		bccAddresses: [],
+		subject: "Harbour party",
+		textBody: "Bring a ladder.",
+		mayBeSent: false,
+		isOpen: false,
+		isSaving: false,
+	};
+	const found = (query: string) =>
+		groupDraftSections({
+			outboxMessages: [garden, untitled],
+			waitingTexts: [unsaved],
+			accountId: "acc-1",
+			imapThreads: [],
+			search: parseSearchTokens(query),
+		}).flatMap(({ threads }) => threads.map(({ id }) => id));
+
+	const cases: [query: string, ids: string[]][] = [
+		["", ["unsaved", "garden", "untitled"]],
+		["garden", ["garden"]],
+		["alice", ["garden", "untitled"]],
+		["bob", ["garden"]],
+		["day spades", ["garden"]],
+		["cafe", ["garden"]],
+		["harbour", ["unsaved"]],
+		["ladder carol", ["unsaved"]],
+		// What a row says about a draft is not in the draft.
+		["no subject", []],
+		["not saved", []],
+		["zq", []],
+		["subject:garden", ["garden"]],
+		["subject:no", []],
+		["from:me@example.com", ["garden", "untitled"]],
+		["garden from:bob", []],
+		["is:unread", []],
+		["after:2026-03-05", ["unsaved", "garden"]],
+	];
+	for (const [query, ids] of cases)
+		test(`"${query}" shows ${ids.join(", ") || "nothing"}`, () => {
+			assert.deepStrictEqual(found(query), ids);
+		});
 });
