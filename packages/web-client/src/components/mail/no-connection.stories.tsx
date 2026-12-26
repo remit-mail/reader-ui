@@ -30,7 +30,11 @@ const meta = {
 		await expect(
 			await page().findByText("No connection", {}, routeLoad),
 		).toBeVisible();
-		await expect(page().queryByText(/^No (messages|matches)/)).toBeNull();
+		await expect(
+			page().queryByText(
+				/^No (messages|matches|drafts|outbox|mail accounts|filters|labels)/,
+			),
+		).toBeNull();
 	},
 } satisfies Meta<typeof AppStory>;
 export default meta;
@@ -44,6 +48,30 @@ export const Folder: Story = {
 };
 
 export const Starred: Story = { args: { url: "/mail/flagged" } };
+
+export const Outbox: Story = { args: { url: "/mail/outbox" } };
+
+/** The drafts written in remit were read before the connection went. */
+export const Drafts: Story = {
+	args: { url: "/mail/inbox#nav" },
+	beforeEach: () => onlineManager.setOnline(true),
+	play: async () => {
+		const folders = within(
+			await page().findByRole("dialog", { name: "Folders" }, routeLoad),
+		);
+		const [drafts] = await folders.findAllByRole("link", { name: /^Drafts/ });
+		onlineManager.setOnline(false);
+		await userEvent.click(drafts);
+		await meta.play();
+		await expect(await page().findByText("Not yet sent (Remit)")).toBeVisible();
+	},
+};
+
+export const Filters: Story = { args: { url: "/settings/filters" } };
+
+export const FolderRoles: Story = { args: { url: "/settings/folders" } };
+
+export const Labels: Story = { args: { url: "/settings/labels" } };
 
 export const Search: Story = { args: { url: "/mail/inbox?q=planning" } };
 
@@ -64,9 +92,17 @@ export const EarlierEmail: Story = {
 	},
 };
 
+/** The sidebar doesn't know which accounts there are either. */
 export const Desktop: Story = {
 	...Inbox,
 	globals: { viewport: { value: "desktop", isRotated: false } },
+	play: async () => {
+		const sidebar = within(
+			await page().findByRole("navigation", { name: "Mailboxes" }, routeLoad),
+		);
+		await expect(await sidebar.findByText("No connection")).toBeVisible();
+		await expect(sidebar.queryByText("No mail accounts configured")).toBeNull();
+	},
 };
 
 export const ComesBack: Story = {
