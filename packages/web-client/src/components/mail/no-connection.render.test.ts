@@ -14,6 +14,9 @@ import {
 	RouterProvider,
 } from "@tanstack/react-router";
 import { act, createElement } from "react";
+import { buildFilterListKey } from "../../hooks/useFilters";
+import { configOptions } from "../../lib/config-options";
+import { sidebarOptions } from "../../lib/sidebar";
 import { noopTelemetry } from "../../lib/telemetry";
 import { createAppRouter } from "../../router";
 import { createShellQueryClient } from "../../shell/query-client";
@@ -38,6 +41,7 @@ const PHONE = 390;
 const DESKTOP = 1440;
 const FOLDER = "mbx-1";
 const EMPTY_FOLDER = "mbx-2";
+const DRAFTS = "mbx-3";
 const SUBJECT = "Garden plans";
 
 const lists = {
@@ -110,7 +114,8 @@ const open = (
 const reads = (mounted: DomHarness, text: string) =>
 	mounted.waitFor(() => mounted.text().includes(text), `"${text}"`, 5_000);
 
-const CLAIMS_EMPTY = /No (messages|matches|results)/;
+const CLAIMS_EMPTY =
+	/No (messages|matches|results|drafts|outbox|matching|mail accounts|filters|labels|folders)/;
 
 describe("without a connection", () => {
 	for (const keepsMail of [false, true])
@@ -320,5 +325,242 @@ describe("a connection that is lost while the browser thinks there is one", () =
 			assert.doesNotMatch(mounted.text(), CLAIMS_EMPTY);
 			assert.doesNotMatch(mounted.text(), /Failed to fetch/);
 			assert.ok(mounted.byText("button", "Retry"));
+		});
+});
+
+describe("Drafts and the Outbox", () => {
+	const mail = (outboxMessageId: string, status: "draft" | "queued") => ({
+		outboxMessageId,
+		accountId: "acc-1",
+		toAddresses: ["bob@example.com"],
+		ccAddresses: [],
+		bccAddresses: [],
+		subject: `${SUBJECT}, ${outboxMessageId}`,
+		status,
+		updatedAt: 0,
+	});
+	const outbox = [mail("draft-1", "draft"), mail("queued-1", "queued")];
+	const answer = (call: HttpCall): unknown => {
+		if (call.path.endsWith("/outbox")) return { items: outbox };
+		if (call.path.endsWith("/config"))
+			return {
+				accounts: [
+					makeAccount({
+						accountId: "acc-1",
+						folderAppointments: [
+							{ role: "Drafts", source: "Appointed", mailboxId: DRAFTS },
+						],
+					}),
+				],
+			};
+		if (call.path.endsWith("/sidebar"))
+			return makeSidebar([
+				makeMailbox({ mailboxId: FOLDER, fullPath: "Projects" }),
+				makeMailbox({ mailboxId: DRAFTS, fullPath: "Drafts" }),
+			]);
+		if (call.path.includes(DRAFTS)) return { items: [] };
+		return respond(call);
+	};
+	const failing = (path: string) => {
+		const state = { isDown: true };
+		return {
+			state,
+			answer: (call: HttpCall) =>
+				state.isDown && call.path.endsWith(path)
+					? httpError(500)
+					: answer(call),
+		};
+	};
+	const go = (to: string) => act(() => router.navigate({ to }));
+
+	for (const [list, url, row] of [
+		["Drafts", `/mail/${DRAFTS}`, "draft-1"],
+		["the Outbox", "/mail/outbox", "queued-1"],
+		["a search in the Outbox", "/mail/outbox?q=garden", "queued-1"],
+	])
+		it(`${list} says that there is no connection, and loads by itself`, async () => {
+			const mounted = open("/mail/inbox", answer);
+			await reads(mounted, SUBJECT);
+
+			act(() => onlineManager.setOnline(false));
+			await go(url);
+			await reads(mounted, "No connection");
+			assert.match(mounted.text(), /Drafts|Outbox/);
+			assert.doesNotMatch(mounted.text(), CLAIMS_EMPTY);
+
+			act(() => onlineManager.setOnline(true));
+			await reads(mounted, row);
+			assert.doesNotMatch(mounted.text(), /No connection/);
+		});
+
+	for (const [list, url, path] of [
+		["Drafts", `/mail/${DRAFTS}`, `/mailboxes/${DRAFTS}/threads`],
+		["Drafts", `/mail/${DRAFTS}`, "/outbox"],
+		["the Outbox", "/mail/outbox", "/outbox"],
+	])
+		it(`${list} says that ${path} failed, and Retry asks again`, async () => {
+			const { state, answer } = failing(path);
+			const mounted = open(url, answer);
+
+			await reads(mounted, "Couldn't load messages");
+			assert.match(mounted.text(), /Drafts|Outbox/);
+			assert.doesNotMatch(mounted.text(), CLAIMS_EMPTY);
+
+			state.isDown = false;
+			mounted.click(mounted.byText("button", "Retry"));
+			await mounted.waitFor(
+				() => !mounted.text().includes("Couldn't load messages"),
+				"no failure",
+			);
+			await reads(mounted, SUBJECT);
+		});
+
+	it("one press of Retry asks for both kinds of drafts again", async () => {
+		let isDown = true;
+		const mounted = open(`/mail/${DRAFTS}`, (call) =>
+			isDown && /outbox$|threads$/.test(call.path)
+				? httpError(500)
+				: answer(call),
+		);
+		await reads(mounted, "Couldn't load messages");
+		await mounted.flush();
+
+		isDown = false;
+		mounted.click(mounted.byText("button", "Retry"));
+		await reads(mounted, "draft-1");
+		assert.doesNotMatch(mounted.text(), /Couldn't load messages/);
+	});
+
+	it("Drafts is empty once both answers say so", async () => {
+		const mounted = open(`/mail/${DRAFTS}`, (call) =>
+			call.path.endsWith("/outbox") ? { items: [] } : answer(call),
+		);
+		await reads(mounted, "No drafts");
+	});
+
+	it("Drafts holds a draft from the outbox's second page", async () => {
+		const mounted = open(`/mail/${DRAFTS}`, (call) => {
+			if (!call.path.endsWith("/outbox")) return answer(call);
+			return call.url.includes("continuationToken=next")
+				? { items: [mail("draft-2", "draft")] }
+				: { items: outbox, continuationToken: "next" };
+		});
+		await reads(mounted, "draft-1");
+		await reads(mounted, "draft-2");
+	});
+});
+
+describe("the accounts without a connection", () => {
+	it("the desktop's sidebar does not say that there are none", async () => {
+		onlineManager.setOnline(false);
+		const mounted = open("/mail/inbox", whileOnline, {
+			viewportWidth: DESKTOP,
+		});
+		await reads(mounted, "Starred");
+		assert.match(
+			mounted.byLabel("Mailboxes").textContent ?? "",
+			/No connection/,
+		);
+		assert.doesNotMatch(mounted.text(), CLAIMS_EMPTY);
+
+		act(() => onlineManager.setOnline(true));
+		await reads(mounted, "alice@example.com");
+		assert.doesNotMatch(mounted.text(), /No connection/);
+	});
+
+	const twoAccounts = (call: HttpCall): unknown =>
+		call.path.endsWith("/config")
+			? {
+					accounts: [
+						makeAccount({ accountId: "acc-1" }),
+						makeAccount({ accountId: "acc-2", email: "work@example.com" }),
+					],
+				}
+			: call.path.endsWith("/filters") || call.path.endsWith("/labels")
+				? { items: [] }
+				: respond(call);
+	const saysItOnce = (mounted: DomHarness) => {
+		assert.equal(mounted.text().match(/No connection/g)?.length, 1);
+		assert.match(mounted.text(), /These settings load when you're online\./);
+		assert.doesNotMatch(mounted.text(), /Mail loads/);
+		assert.doesNotMatch(mounted.text(), CLAIMS_EMPTY);
+		assert.equal(mounted.queryAll("[data-slot=skeleton]").length, 0);
+	};
+
+	for (const page of ["filters", "folders", "labels"])
+		for (const keepsMail of [false, true]) {
+			const offlineMail = `offline mail ${keepsMail ? "on" : "off"}`;
+			const answer = (call: HttpCall) =>
+				onlineManager.isOnline() ? twoAccounts(call) : lost();
+
+			it(`Settings, ${page} says so and loads by itself, ${offlineMail}`, async () => {
+				onlineManager.setOnline(false);
+				const mounted = open(`/settings/${page}`, answer, { keepsMail });
+				await reads(mounted, "No connection");
+				saysItOnce(mounted);
+
+				act(() => onlineManager.setOnline(true));
+				await reads(mounted, "alice@example.com");
+				await reads(mounted, "work@example.com");
+				assert.doesNotMatch(mounted.text(), /No connection/);
+			});
+
+			it(`Settings, ${page} says so once when only the accounts are known, ${offlineMail}`, async () => {
+				const mounted = open("/settings/appearance", answer, { keepsMail });
+				await mounted.queryClient.fetchQuery(configOptions());
+				mounted.queryClient.removeQueries({
+					queryKey: sidebarOptions().queryKey,
+				});
+
+				act(() => onlineManager.setOnline(false));
+				await act(() => router.navigate({ to: `/settings/${page}` as string }));
+				await reads(mounted, "No connection");
+				saysItOnce(mounted);
+			});
+		}
+
+	it("Settings, filters keeps the account whose filters are known", async () => {
+		const mounted = open("/settings/appearance", twoAccounts);
+		await mounted.queryClient.fetchQuery(configOptions());
+		mounted.queryClient.setQueryData(buildFilterListKey("acc-1"), {
+			items: [],
+		});
+
+		act(() => onlineManager.setOnline(false));
+		await act(() => router.navigate({ to: "/settings/filters" as string }));
+		await reads(mounted, "No connection");
+		assert.equal(mounted.text().match(/No connection/g)?.length, 1);
+		assert.match(mounted.text(), /alice@example\.com/);
+	});
+
+	for (const keepsMail of [false, true])
+		it(`Settings, accounts says so and loads by itself, offline mail ${keepsMail ? "on" : "off"}`, async () => {
+			onlineManager.setOnline(false);
+			const mounted = open("/settings/accounts", whileOnline, { keepsMail });
+			await reads(mounted, "No connection");
+			saysItOnce(mounted);
+
+			act(() => onlineManager.setOnline(true));
+			await reads(mounted, "alice@example.com");
+			assert.doesNotMatch(mounted.text(), /No connection/);
+		});
+
+	for (const group of ["vip", "blocked"])
+		it(`Settings, senders counts no ${group} senders before it has read them`, async () => {
+			onlineManager.setOnline(false);
+			const mounted = open(`/settings/senders?group=${group}`, (call) =>
+				call.path.endsWith("/addresses/search")
+					? { items: [] }
+					: call.path.endsWith("/vip-suggestions")
+						? { suggestions: [] }
+						: respond(call),
+			);
+			await reads(mounted, "No connection");
+			saysItOnce(mounted);
+			assert.doesNotMatch(mounted.text(), /flagged senders|\b0\b/);
+
+			act(() => onlineManager.setOnline(true));
+			await reads(mounted, "0 of 0 flagged senders");
+			assert.doesNotMatch(mounted.text(), /No connection/);
 		});
 });

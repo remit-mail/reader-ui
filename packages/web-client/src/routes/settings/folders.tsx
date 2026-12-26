@@ -1,5 +1,4 @@
 import {
-	configOperationsGetConfigOptions,
 	configOperationsGetConfigQueryKey,
 	folderRoleOperationsAppointFolderRoleMutation,
 	mailboxDetailOperationsRenameMailboxMutation,
@@ -19,10 +18,11 @@ import {
 	RoleAppointmentList,
 	Skeleton,
 } from "@remit/ui";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { DeleteFolderDialog } from "../../components/settings/DeleteFolderDialog";
+import { MailAccountSections } from "../../components/settings/MailAccountSections";
 import { SettingsPage } from "../../components/settings/SettingsPage";
 import { formatErrorDetail } from "../../components/ui/error-banners";
 import { isMailboxNotSettledRefusal } from "../../components/ui/folder-role-refusal";
@@ -30,6 +30,7 @@ import { useCreateMailbox } from "../../hooks/useCreateMailbox";
 import { useFolderLabelTranslator } from "../../hooks/useFolderLabelTranslator";
 import { useAccountFolders } from "../../hooks/useSidebar";
 import { guardFolderDeletion } from "../../lib/delete-folder";
+import { whyItFailed } from "../../lib/error-classifier";
 import { folderFailure } from "../../lib/folder-failure";
 import {
 	buildMailboxRoleMap,
@@ -37,8 +38,7 @@ import {
 	NAV_ROLE_TO_CANONICAL,
 	toRoleAppointments,
 } from "../../lib/folder-roles";
-import { invalidateSidebar } from "../../lib/sidebar";
-import { mailAccountsOf } from "../../lib/sign-in";
+import { invalidateSidebar, sidebarOptions } from "../../lib/sidebar";
 
 export const Route = createFileRoute("/settings/folders")({
 	component: FoldersSettings,
@@ -53,6 +53,7 @@ function AccountFolders({ account }: { account: RemitImapAccountResponse }) {
 	const {
 		folders: mailboxes,
 		isPending,
+		isOffline,
 		isError,
 		error,
 		refetch,
@@ -120,6 +121,8 @@ function AccountFolders({ account }: { account: RemitImapAccountResponse }) {
 		});
 	};
 
+	if (isOffline) return null;
+
 	if (isPending) {
 		return (
 			<Skeleton
@@ -134,7 +137,7 @@ function AccountFolders({ account }: { account: RemitImapAccountResponse }) {
 		return (
 			<FailureAlert
 				title={`Couldn't load folders for ${account.email}`}
-				error={error}
+				error={whyItFailed(error)}
 				onRetry={() => {
 					refetch();
 				}}
@@ -262,14 +265,6 @@ function AccountFolders({ account }: { account: RemitImapAccountResponse }) {
 }
 
 function FoldersSettings() {
-	const {
-		data: config,
-		isPending,
-		isError,
-		error,
-		refetch,
-	} = useQuery(configOperationsGetConfigOptions());
-
 	return (
 		<SettingsPage
 			activeId="folders"
@@ -277,31 +272,11 @@ function FoldersSettings() {
 			description="Appoint which real folder fills each canonical role, per account."
 			help={<FolderRolesHelp />}
 		>
-			{isPending ? (
-				<Skeleton
-					className="h-24"
-					aria-busy="true"
-					aria-label="Loading accounts"
-				/>
-			) : isError ? (
-				<FailureAlert
-					title="Couldn't load accounts"
-					error={error}
-					onRetry={() => {
-						refetch();
-					}}
-				/>
-			) : mailAccountsOf(config).length === 0 ? (
-				<p className="py-12 text-dense text-muted-foreground">
-					No mail accounts configured.
-				</p>
-			) : (
-				<div className="space-y-8">
-					{mailAccountsOf(config).map((account) => (
-						<AccountFolders key={account.accountId} account={account} />
-					))}
-				</div>
-			)}
+			<MailAccountSections lists={() => [sidebarOptions()]}>
+				{(account) => (
+					<AccountFolders key={account.accountId} account={account} />
+				)}
+			</MailAccountSections>
 		</SettingsPage>
 	);
 }

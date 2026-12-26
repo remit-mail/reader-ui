@@ -1,15 +1,15 @@
-import { configOperationsGetConfigOptions } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapAccountResponse } from "@remit/api-http-client/types.gen.ts";
 import { FailureAlert, type LabelOption, Skeleton } from "@remit/ui";
-import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import { z } from "zod";
 import { FilterActionError } from "../../components/settings/FilterActionError";
 import { FilterEditorSurface } from "../../components/settings/FilterEditorSurface";
 import { FiltersList } from "../../components/settings/FiltersList";
+import { MailAccountSections } from "../../components/settings/MailAccountSections";
 import { SettingsPage } from "../../components/settings/SettingsPage";
 import {
+	filterListOptions,
 	useDeleteFilter,
 	useFilterList,
 	useToggleFilter,
@@ -17,6 +17,7 @@ import {
 import { useFolderLabelTranslator } from "../../hooks/useFolderLabelTranslator";
 import { useOrganizeJob } from "../../hooks/useOrganizeJob";
 import { useAccountFolders } from "../../hooks/useSidebar";
+import { whyItFailed } from "../../lib/error-classifier";
 import {
 	filterRunReportHref,
 	filterToggleReportHref,
@@ -24,7 +25,6 @@ import {
 import { buildMailboxRoleMap, labelForMailbox } from "../../lib/folder-roles";
 import { buildMoveOptions, folderDelimiter } from "../../lib/move-options";
 import { filterRunStatus } from "../../lib/organize/filter-run";
-import { mailAccountsOf } from "../../lib/sign-in";
 
 const filtersSearchSchema = z.object({
 	/** A filter to open on arrival, as the Spam check links to it. */
@@ -62,7 +62,7 @@ export function AccountFilters({
 	openFilterId?: string;
 }) {
 	const accountId = account.accountId;
-	const { filters, isPending, isError, error, refetch } =
+	const { filters, isPending, isOffline, isError, error, refetch } =
 		useFilterList(accountId);
 	const { deleteFilter, deletingFilterId } = useDeleteFilter(accountId);
 	const toggle = useToggleFilter(accountId);
@@ -140,6 +140,8 @@ export function AccountFilters({
 		(filter) => filter.filterId === runFilterId,
 	)?.name;
 
+	if (isOffline) return null;
+
 	return (
 		<section className="space-y-2">
 			<h2 className="text-dense font-semibold text-foreground">
@@ -164,7 +166,7 @@ export function AccountFilters({
 			) : isError ? (
 				<FailureAlert
 					title={`Couldn't load filters for ${account.email}`}
-					error={error}
+					error={whyItFailed(error)}
 					onRetry={() => {
 						refetch();
 					}}
@@ -217,14 +219,6 @@ export function AccountFilters({
 function FiltersSettings() {
 	const openFilterId = Route.useSearch({ select: (search) => search.filterId });
 
-	const {
-		data: config,
-		isPending,
-		isError,
-		error,
-		refetch,
-	} = useQuery(configOperationsGetConfigOptions());
-
 	return (
 		<SettingsPage
 			activeId="filters"
@@ -232,35 +226,19 @@ function FiltersSettings() {
 			description="Standing and temporary rules created by Organize, per account."
 			help={filtersHelp}
 		>
-			{isPending ? (
-				<Skeleton
-					className="h-24"
-					aria-busy="true"
-					aria-label="Loading accounts"
-				/>
-			) : isError ? (
-				<FailureAlert
-					title="Couldn't load accounts"
-					error={error}
-					onRetry={() => {
-						refetch();
-					}}
-				/>
-			) : mailAccountsOf(config).length === 0 ? (
-				<p className="py-12 text-dense text-muted-foreground">
-					No mail accounts configured.
-				</p>
-			) : (
-				<div className="space-y-8">
-					{mailAccountsOf(config).map((account) => (
-						<AccountFilters
-							key={account.accountId}
-							account={account}
-							openFilterId={openFilterId}
-						/>
-					))}
-				</div>
-			)}
+			<MailAccountSections
+				lists={(accounts) =>
+					accounts.map(({ accountId }) => filterListOptions(accountId))
+				}
+			>
+				{(account) => (
+					<AccountFilters
+						key={account.accountId}
+						account={account}
+						openFilterId={openFilterId}
+					/>
+				)}
+			</MailAccountSections>
 		</SettingsPage>
 	);
 }

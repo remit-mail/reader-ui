@@ -31,3 +31,10 @@ export const ListLoadingDark: Story = {
 };
 
 export const ListOffline: Story = { render: () => <MessageListOffline /> };
+
+/** Where no mail loads, the sentence says what does. */
+export const SettingsOffline: Story = {
+	render: () => (
+		<MessageListOffline description="These settings load when you're online." />
+	),
+};

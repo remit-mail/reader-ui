@@ -311,6 +311,32 @@ export const PhoneServerDraftsOnTheirWay: Story = {
 	},
 };
 
+/** Neither kind of drafts came, so nobody knows whether there are any. */
+export const PhoneFailed: Story = {
+	name: "Phone, failed",
+	globals: phone,
+	parameters: {
+		msw: {
+			handlers: [
+				...["/api/outbox", "/api/mailboxes/:mailboxId/threads"].map((path) =>
+					http.get(path, () =>
+						HttpResponse.json({ message: "Down" }, { status: 500 }),
+					),
+				),
+				...mailHandlers(world),
+			],
+		},
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(
+			await canvas.findByText("Couldn't load messages"),
+		).toBeVisible();
+		await expect(canvas.getByRole("button", { name: "Retry" })).toBeVisible();
+		await expect(canvas.queryByText("No drafts")).toBeNull();
+	},
+};
+
 /** A finger held on a draft does nothing. A tap still opens it. */
 export const PhoneHeld: Story = {
 	name: "Phone held",
