@@ -67,7 +67,28 @@ export const Drafts: Story = {
 	},
 };
 
-export const Filters: Story = { args: { url: "/settings/filters" } };
+const settings = {
+	play: async () => {
+		await meta.play();
+		await expect(
+			page().getByText("These settings load when you're online."),
+		).toBeVisible();
+	},
+} satisfies Story;
+
+export const Filters: Story = {
+	...settings,
+	args: { url: "/settings/filters" },
+};
+
+const goToOffline = async (name: string) => {
+	onlineManager.setOnline(false);
+	await userEvent.click(
+		page().getByRole("button", { name: "Open settings menu" }),
+	);
+	await userEvent.click(await page().findByRole("button", { name }));
+	await settings.play();
+};
 
 /** The accounts were read before the connection went, their filters weren't. */
 export const FiltersOfKnownAccounts: Story = {
@@ -75,23 +96,43 @@ export const FiltersOfKnownAccounts: Story = {
 	beforeEach: () => onlineManager.setOnline(true),
 	play: async () => {
 		await page().findAllByLabelText("Label name", {}, routeLoad);
-		onlineManager.setOnline(false);
-		await userEvent.click(
-			page().getByRole("button", { name: "Open settings menu" }),
-		);
-		await userEvent.click(
-			await page().findByRole("button", { name: "Filters" }),
-		);
-		await expect(
-			(await page().findAllByText("No connection", {}, routeLoad))[0],
-		).toBeVisible();
-		await expect(page().queryByText(/^No filters/)).toBeNull();
+		await goToOffline("Filters");
 	},
 };
 
-export const FolderRoles: Story = { args: { url: "/settings/folders" } };
+export const FolderRoles: Story = {
+	...settings,
+	args: { url: "/settings/folders" },
+};
 
-export const Labels: Story = { args: { url: "/settings/labels" } };
+export const Labels: Story = {
+	...settings,
+	args: { url: "/settings/labels" },
+};
+
+/** Each account keeps its form for a new label. */
+export const LabelsOfKnownAccounts: Story = {
+	args: { url: "/settings/filters" },
+	beforeEach: () => onlineManager.setOnline(true),
+	play: async () => {
+		await page().findByText("alice@example.com", {}, routeLoad);
+		await goToOffline("Labels");
+		await expect(page().getAllByLabelText("Label name")).toHaveLength(2);
+	},
+};
+
+export const Accounts: Story = {
+	...settings,
+	args: { url: "/settings/accounts" },
+};
+
+export const Senders: Story = {
+	args: { url: "/settings/senders" },
+	play: async () => {
+		await settings.play();
+		await expect(page().queryByText(/flagged senders/)).toBeNull();
+	},
+};
 
 export const Search: Story = { args: { url: "/mail/inbox?q=planning" } };
 
