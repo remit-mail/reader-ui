@@ -650,6 +650,9 @@ export const ComposeForm = ({
 	// loading a different document bumps that — remounting mid-compose would take
 	// the caret, the focus and the undo history with it.
 	const [documentGeneration, setDocumentGeneration] = useState(0);
+	// Ahead of the render: the editor of the document before can still report, and
+	// that is not the text of this one.
+	const latestGenerationRef = useRef(0);
 	const [initialHtml, setInitialHtml] = useState(
 		() => freshDocument(signature.plainText, seed).html,
 	);
@@ -846,7 +849,8 @@ export const ComposeForm = ({
 		setBodyMode("rich");
 		setDraftLanguage(undefined);
 		setBody({ ...opening, formatting: [] });
-		setDocumentGeneration((generation) => generation + 1);
+		latestGenerationRef.current += 1;
+		setDocumentGeneration(latestGenerationRef.current);
 		setDraftLoaded(false);
 		loadedContentRef.current = undefined;
 		captureLoadedContentRef.current = false;
@@ -890,7 +894,8 @@ export const ComposeForm = ({
 		setInitialHtml(stored.html);
 		setInitialText(loadedText);
 		setBody({ html: stored.html, text: loadedText, formatting: [] });
-		setDocumentGeneration((generation) => generation + 1);
+		latestGenerationRef.current += 1;
+		setDocumentGeneration(latestGenerationRef.current);
 		if (edits.accountId) setSelectedAccountId(edits.accountId);
 		loadedContentRef.current = undefined;
 		captureLoadedContentRef.current = isSaved;
@@ -1336,6 +1341,7 @@ export const ComposeForm = ({
 	const openedGenerationRef = useRef<number>(undefined);
 	const handleBodyChange = useCallback(
 		(value: RichTextValue) => {
+			if (documentGeneration !== latestGenerationRef.current) return;
 			const isOpening =
 				bodyMode === "rich" &&
 				openedGenerationRef.current !== documentGeneration;
