@@ -145,6 +145,7 @@ const forward = async (
 	bodyParts: object[],
 	content: string,
 ): Promise<{ http: HttpMock; screen: DomHarness }> => {
+	const attachments: object[] = [];
 	const mock = mockDraftFetch((call) => {
 		if (call.path.endsWith("/config")) return { accounts: [account] };
 		if (call.path.startsWith("/content/")) {
@@ -160,7 +161,7 @@ const forward = async (
 				(candidate) =>
 					(candidate as { partPath: string }).partPath === partPath,
 			) as { dispositionFilename: string; contentUrl: string };
-			return {
+			const copy = {
 				outboxAttachmentId: `copy-${partPath}`,
 				outboxMessageId: DRAFT_ID,
 				filename: taken.dispositionFilename,
@@ -170,8 +171,10 @@ const forward = async (
 				contentId: `copy-${partPath}@remit`,
 				contentUrl: taken.contentUrl,
 			};
+			attachments.push(copy);
+			return copy;
 		}
-		return outboxEntry;
+		return { ...outboxEntry, attachments };
 	});
 	const screen = createDomHarness();
 	http = mock;
