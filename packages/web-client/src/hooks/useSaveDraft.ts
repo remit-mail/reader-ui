@@ -92,6 +92,15 @@ export interface SaveFailure {
 	at: number;
 }
 
+/** Whether the address is this place, or this draft there. A slash can follow it. */
+export const isAddressAt = (
+	{ name }: NewMessagePlace,
+	outboxMessageId?: string,
+): boolean =>
+	location.pathname
+		.replace(/\/+$/, "")
+		.endsWith(`/${name}${outboxMessageId ? `/${outboxMessageId}` : ""}`);
+
 interface Kept {
 	/** `null` when nobody could check the session: a sign-out leaves this page. */
 	partitionKey: string | null;
@@ -689,15 +698,12 @@ export const readMail = (
 /**
  * The same draft without this key: a From change gave it another id, or the text was
  * kept before drafts had a key. It can be another draft with the same words, so only
- * for a text that nobody has open, is sending or discarded: typing on would write over
- * that draft, a Send would send it, and Discard would delete it.
+ * for a text that nobody has open: typing on would write over that draft, a Send would
+ * send it, and Discard would delete it.
  */
 const findSameDraft = async (
-	{ known, isLeft, isBeingSent, isClosed }: OpenDraft,
 	data: DraftData,
 ): Promise<RemitImapOutboxMessageResponse | undefined> => {
-	// The last one is what is being saved now.
-	if (!isLeft || isBeingSent || isClosed || known.length < 2) return undefined;
 	const { data: list } = await outboxOperationsListOutboxMessages({
 		throwOnError: true,
 	});
@@ -818,8 +824,9 @@ export const useSaveDraft = ({
 			updateOpenDraft(draft, { isGone: true, newer: undefined });
 			// Its row leads nowhere now.
 			if (draft.id) dropDraftFromOutboxList(queryClient, draft.id);
+			else readListAgain();
 		},
-		[queryClient],
+		[queryClient, readListAgain],
 	);
 	const newer = useSyncExternalStore(watchOpenDrafts, () => openDraft.newer);
 	const others = useSyncExternalStore(watchOpenDrafts, () => openDraft.others);
@@ -1042,27 +1049,35 @@ export const useSaveDraft = ({
 		],
 	);
 
+	const createDraft = useCallback(
+		(
+			{ draftKey }: OpenDraft,
+			data: DraftData,
+		): Promise<RemitImapOutboxMessageResponse> =>
+			createMutation.mutateAsync({
+				body: {
+					...data,
+					missingOriginalId: data.missingOriginalId ?? undefined,
+					draftKey,
+					sendImmediately: false,
+				},
+			}),
+		[createMutation.mutateAsync],
+	);
+
 	const executeSave = useCallback(
 		async (
 			target: OpenDraft,
 			data: DraftData,
 			turn: number,
 			acknowledge: (mail: RemitImapOutboxMessageResponse) => void,
+			create: typeof createDraft,
 		): Promise<SavedDraft> => {
 			showSaveState(target, SAVING);
 			if (target.id)
 				return updateDraft(target, target.id, data, turn, acknowledge);
 			const isFirstTry = target.known.length < 2;
-			const draft =
-				(await findSameDraft(target, data)) ??
-				(await createMutation.mutateAsync({
-					body: {
-						...data,
-						missingOriginalId: data.missingOriginalId ?? undefined,
-						draftKey: target.draftKey,
-						sendImmediately: false,
-					},
-				}));
+			const draft = await create(target, data);
 			if (draft.status !== "draft") showAsThatMail(target, data, draft);
 			// An earlier try can have saved an older text, or on another account.
 			const isSaved =
@@ -1088,18 +1103,16 @@ export const useSaveDraft = ({
 				acknowledge,
 			);
 		},
-		[
-			createMutation.mutateAsync,
-			showAsThatMail,
-			updateDraft,
-			adoptId,
-			showInList,
-			showSaveState,
-		],
+		[showAsThatMail, updateDraft, adoptId, showInList, showSaveState],
 	);
 
 	const enqueueSave = useCallback(
-		(draft: OpenDraft, data: DraftData, acknowledge: () => void) => {
+		(
+			draft: OpenDraft,
+			data: DraftData,
+			acknowledge: () => void,
+			create = createDraft,
+		) => {
 			const release = registerUpdateBlocker(() => true);
 			const { written, turn } = draft;
 			const text = textIdOf(data);
@@ -1116,7 +1129,7 @@ export const useSaveDraft = ({
 				.then(() =>
 					data.accountId === draft.accountId ? undefined : draft.files,
 				)
-				.then(() => executeSave(draft, data, turn, answered))
+				.then(() => executeSave(draft, data, turn, answered, create))
 				.then(async (saved) => {
 					if (draft.turn === turn) return saved;
 					// It was on its way already, so it can have landed on the newer text.
@@ -1147,7 +1160,7 @@ export const useSaveDraft = ({
 			draft.writes = settled(write);
 			return write;
 		},
-		[executeSave, readBeforeWrite, markDraftGone],
+		[createDraft, executeSave, readBeforeWrite, markDraftGone],
 	);
 
 	const saveDraft = useCallback(
@@ -1199,7 +1212,14 @@ export const useSaveDraft = ({
 			// Remit can have it already, from a save without an answer or another tab.
 			draft.known.push(textIdOf(data));
 			draft.writes = lastRescue;
-			const save = () => enqueueSave(draft, data, stash(draft, data));
+			const save = () =>
+				enqueueSave(
+					draft,
+					data,
+					stash(draft, data),
+					async () =>
+						(await findSameDraft(data)) ?? (await createDraft(draft, data)),
+				);
 			const write = save().catch((error: unknown) => {
 				if (isThatMail(error)) return;
 				if (draft.id || !draft.isGone) throw error;
@@ -1219,7 +1239,7 @@ export const useSaveDraft = ({
 				() => false,
 			);
 		},
-		[enqueueSave, stash, startNewDraft],
+		[createDraft, enqueueSave, stash, startNewDraft],
 	);
 
 	/** The same for a text that its draft can't hold. */

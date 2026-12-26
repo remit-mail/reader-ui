@@ -96,7 +96,7 @@ afterEach(async () => {
 	http.restore();
 });
 
-const open = async (width: number) => {
+const open = async (width: number, at = "/mail/inbox/compose") => {
 	http = mockFetch(async ({ path, method, body, url }) => {
 		if (url.startsWith("https://upload.test")) {
 			await onUpload();
@@ -171,7 +171,7 @@ const open = async (width: number) => {
 		}
 		return structuredClone(draft);
 	});
-	window.history.replaceState(null, "", "/mail/inbox/compose");
+	window.history.replaceState(null, "", at);
 	history = createBrowserHistory();
 	dom = createDomHarness({ viewportWidth: width });
 	const router = createAppRouter(dom.queryClient, noopTelemetry, history);
@@ -299,16 +299,17 @@ for (const [from, to] of [
 		assert.deepEqual(drafts(), [LUNCH]);
 	});
 
-	test(`keeps a mail that isn't saved yet ${turn}, as one draft`, async () => {
-		await open(from);
-		await write();
-		await address();
-		await cross(to);
-		await holdsTheMail();
-		await dom.wait(AUTOSAVE_MS);
-		await holdsTheMail();
-		assert.deepEqual(drafts(), [LUNCH]);
-	});
+	for (const at of ["/mail/inbox/compose", "/mail/inbox/compose/"])
+		test(`keeps a mail at ${at} that isn't saved yet ${turn}, as one draft`, async () => {
+			await open(from, at);
+			await write();
+			await address();
+			await cross(to);
+			await holdsTheMail();
+			await dom.wait(AUTOSAVE_MS);
+			await holdsTheMail();
+			assert.deepEqual(drafts(), [LUNCH]);
+		});
 
 	test(`keeps a mail that is being saved ${turn}, as one draft`, async () => {
 		let answer = () => {};
