@@ -217,6 +217,7 @@ interface Shown {
 	id: string | undefined;
 }
 
+let shownId: string | undefined;
 const Composer = () => {
 	const [shown, setShown] = useState<Shown>({
 		isOpen: true,
@@ -224,6 +225,7 @@ const Composer = () => {
 		id: undefined,
 	});
 	show = (what) => act(() => setShown((before) => ({ ...before, ...what })));
+	shownId = shown.id;
 	if (!shown.isOpen) return null;
 	const close = () => setShown((before) => ({ ...before, isOpen: false }));
 	return createElement(ComposeForm, {
@@ -339,7 +341,12 @@ afterEach(() => {
 	localStorage.clear();
 	// The end of a test doesn't leave the message, which would keep its text.
 	const { pathname } = window.location;
-	window.history.replaceState(null, "", "/mail/mbx-1/msg-1/forward");
+	const forward = "/mail/mbx-1/msg-1/forward";
+	window.history.replaceState(
+		null,
+		"",
+		shownId ? `${forward}/${shownId}` : forward,
+	);
 	harness.close();
 	window.history.replaceState(null, "", pathname);
 	http.restore();

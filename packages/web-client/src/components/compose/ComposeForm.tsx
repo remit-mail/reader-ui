@@ -740,6 +740,8 @@ export const ComposeForm = ({
 	// what is on screen.
 	const placeRef = useRef(place);
 	placeRef.current = place;
+	const outboxMessageIdRef = useRef(outboxMessageId);
+	outboxMessageIdRef.current = outboxMessageId;
 
 	const handleSaveFailed = (
 		error: unknown,
@@ -1699,8 +1701,8 @@ export const ComposeForm = ({
 	useEffect(
 		() => () => {
 			// Its first save can have given it an id that isn't in the address yet.
-			const isStillHere = [undefined, openDraft.id].some((id) =>
-				isAddressAt(placeRef.current, id),
+			const isStillHere = [outboxMessageIdRef.current, openDraft.id].some(
+				(id) => isAddressAt(placeRef.current, id),
 			);
 			if (!isStillHere) openDraft.isLeft = true;
 			if (openDraft.isLeft) whenLeftRef.current();
