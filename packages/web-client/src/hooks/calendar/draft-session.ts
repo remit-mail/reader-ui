@@ -11,6 +11,8 @@
 import type { CalendarSlotPick, GuestEntry } from "@remit/ui";
 
 export interface SessionDraft {
+	/** The new event's own id: every save of this draft sends the same one. */
+	eventId: string;
 	range: CalendarSlotPick;
 	title: string;
 	location: string;
@@ -55,7 +57,7 @@ export type SessionAction =
 	| { type: "cancel" }
 	| { type: "typed" }
 	| { type: "escape"; layers: SessionLayers }
-	| { type: "change"; draft: SessionDraft }
+	| { type: "change"; draft: Omit<SessionDraft, "eventId"> }
 	| { type: "save" }
 	| { type: "saved" }
 	| { type: "save-failed"; problem: string }
@@ -73,7 +75,14 @@ const quick = (draft: SessionDraft): DraftSession => ({
 	problem: "",
 });
 
+/** 32 hex digits. `crypto.randomUUID` is missing on a server over plain http. */
+const newEventId = (): string =>
+	Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+		byte.toString(16).padStart(2, "0"),
+	).join("");
+
 const blank = (range: CalendarSlotPick): SessionDraft => ({
+	eventId: newEventId(),
 	range,
 	title: "",
 	location: "",
@@ -155,7 +164,10 @@ export function draftSessionReducer(
 			return escapeTarget(session, action.layers) === "popup" ? IDLE : session;
 		case "change":
 			if (session.mode === "idle") return session;
-			return { ...session, draft: action.draft };
+			return {
+				...session,
+				draft: { ...action.draft, eventId: session.draft.eventId },
+			};
 		case "save":
 			if (session.mode !== "quick") return session;
 			return { ...session, status: "saving", problem: "" };

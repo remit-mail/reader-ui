@@ -49,6 +49,9 @@ import { useCalendarSession } from "./CalendarSession";
 /** What stays free between a new event's block and the sheet, in pixels. */
 const BLOCK_GAP = 16;
 
+export const NEW_EVENT_CONFLICT =
+	"This calendar changed while you were writing. Press Save again.";
+
 /** The session's draft as the editor and the write read it. */
 export function eventDraftOf(draft: SessionDraft): EventDraft {
 	return {
@@ -271,21 +274,23 @@ export function CalendarQuickCreate({
 		}
 		setProblem("");
 		dispatch({ type: "save" });
-		void createEvent(built.input).then((outcome) => {
-			if (outcome.kind === "created") {
-				dispatch({ type: "saved" });
-				calendarSession.trackSends(outcome.sends);
-				onSaved(outcome.calendarObjectId);
-				return;
-			}
-			dispatch({
-				type: "save-failed",
-				problem:
-					outcome.kind === "conflict"
-						? "This calendar changed while you were writing. Close the form and try again."
-						: `Couldn't save this event: ${outcome.message}`,
-			});
-		});
+		void createEvent({ ...built.input, eventId: draft.eventId }).then(
+			(outcome) => {
+				if (outcome.kind === "created") {
+					dispatch({ type: "saved" });
+					calendarSession.trackSends(outcome.sends);
+					onSaved(outcome.calendarObjectId);
+					return;
+				}
+				dispatch({
+					type: "save-failed",
+					problem:
+						outcome.kind === "conflict"
+							? NEW_EVENT_CONFLICT
+							: `Couldn't save this event: ${outcome.message}`,
+				});
+			},
+		);
 	};
 
 	const card = (dragHandle?: {

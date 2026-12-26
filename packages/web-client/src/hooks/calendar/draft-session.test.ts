@@ -166,3 +166,60 @@ describe("Esc", () => {
 		assert.equal(escapeTarget(IDLE, none), null);
 	});
 });
+
+describe("the id of a new event", () => {
+	const idOf = (session: DraftSession): string => {
+		if (session.mode === "idle") throw new Error("not open");
+		return session.draft.eventId;
+	};
+
+	it("is 32 hex digits, also where crypto.randomUUID is missing", (t) => {
+		const { randomUUID } = crypto;
+		t.after(() => Object.assign(crypto, { randomUUID }));
+		Object.assign(crypto, { randomUUID: undefined });
+		assert.match(idOf(opened()), /^[0-9a-f]{32}$/);
+	});
+
+	it("stays through a failed save, edits, moves and the full form", () => {
+		const move = (session: DraftSession, sidebar: boolean): DraftSession =>
+			reduce(session, {
+				type: "gesture",
+				gesture: { type: "range", range: afternoon },
+				layers: { ...none, sidebar },
+			});
+		const edit = (session: DraftSession): DraftSession =>
+			reduce(session, {
+				type: "change",
+				draft: {
+					range: morning,
+					title: "Planning",
+					location: "",
+					calendarId: "",
+					guests: [],
+				},
+			});
+		const start = opened();
+		const failed = reduce(reduce(start, { type: "save" }), {
+			type: "save-failed",
+			problem: "x",
+		});
+		const expanded = reduce(move(edit(failed), false), { type: "expand" });
+		const end = reduce(move(edit(expanded), true), {
+			type: "sidebar-range",
+			range: morning,
+		});
+		assert.equal(end.mode, "sidebar");
+		assert.equal(idOf(end), idOf(start));
+	});
+
+	it("is another one for the next new event", () => {
+		const first = opened();
+		const saved = reduce(reduce(first, { type: "save" }), { type: "saved" });
+		assert.deepEqual(saved, IDLE);
+		assert.notEqual(idOf(opened()), idOf(first));
+		assert.notEqual(
+			idOf(reduce(first, { type: "new-event", range: morning })),
+			idOf(first),
+		);
+	});
+});

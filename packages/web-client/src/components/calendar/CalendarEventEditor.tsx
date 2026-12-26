@@ -40,7 +40,7 @@ import {
 	useCalendarNavigation,
 	useNewEventBounds,
 } from "../../routing";
-import { eventDraftOf } from "./CalendarQuickCreate";
+import { eventDraftOf, NEW_EVENT_CONFLICT } from "./CalendarQuickCreate";
 import { useCalendarSession } from "./CalendarSession";
 import { DiscardDraftPrompt } from "./DiscardDraftPrompt";
 
@@ -249,6 +249,7 @@ export function CalendarNewEventSidebar() {
 		setFailure(undefined);
 		void createEvent({
 			...built.input,
+			eventId: draft.eventId,
 			transparency: transparencyOf(extras.busy),
 		}).then((outcome) => {
 			if (outcome.kind === "created") {
@@ -260,7 +261,7 @@ export function CalendarNewEventSidebar() {
 			}
 			const text =
 				outcome.kind === "conflict"
-					? CONFLICT
+					? NEW_EVENT_CONFLICT
 					: `Couldn't save this event: ${outcome.message}`;
 			setFailure({
 				text,
