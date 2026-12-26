@@ -10,6 +10,7 @@ import {
 } from "../lib/error-classifier";
 import { openedDrafts, updateOpenDraft } from "../lib/open-draft";
 import { useDropNotices } from "./useDropNotices";
+import { dropDraftFromOutboxList } from "./useOutboxList";
 import { freeKeptTexts, hasTextOf, readMail } from "./useSaveDraft";
 
 /** Gone already is what was asked for. Any other failure says nothing about it. */
@@ -40,6 +41,7 @@ export const useDeleteDraft = () => {
 			return mail;
 		},
 		onSuccess: (mail, outboxMessageId) => {
+			dropDraftFromOutboxList(queryClient, outboxMessageId);
 			dropNotices(
 				{ id: outboxMessageId, keptUnder: undefined },
 				"save",

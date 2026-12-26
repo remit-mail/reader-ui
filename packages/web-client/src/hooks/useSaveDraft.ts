@@ -47,6 +47,7 @@ import { remitHasMail } from "../lib/outbox-status";
 import { registerUpdateBlocker } from "../lib/pwa-update";
 import { sessionStore } from "../lib/session-storage";
 import { dropTakenOut, readTakenOut, writeTakenOut } from "../lib/taken-out";
+import { dropDraftFromOutboxList, putInOutboxList } from "./useOutboxList";
 
 export type ImmediateSave =
 	| ({ outcome: "saved" } & SavedDraft)
@@ -795,14 +796,28 @@ export const useSaveDraft = ({
 			}),
 		[queryClient],
 	);
+	/** From here on the server's draft has the row, and not the text kept here. */
+	const showInList = useCallback(
+		(
+			draft: OpenDraft,
+			mail: RemitImapOutboxMessageResponse,
+			idBefore?: string,
+		) => {
+			// Sent or discarded during the save, so its row doesn't come back.
+			if (draft.isClosed) readListAgain();
+			else putInOutboxList(queryClient, mail, idBefore);
+		},
+		[queryClient, readListAgain],
+	);
 
 	const markDraftGone = useCallback(
 		(draft: OpenDraft) => {
 			updateOpenDraft(draft, { isGone: true, newer: undefined });
 			// Its row leads nowhere now.
+			if (draft.id) dropDraftFromOutboxList(queryClient, draft.id);
 			readListAgain();
 		},
-		[readListAgain],
+		[queryClient, readListAgain],
 	);
 	const newer = useSyncExternalStore(watchOpenDrafts, () => openDraft.newer);
 	const others = useSyncExternalStore(watchOpenDrafts, () => openDraft.others);
@@ -947,7 +962,7 @@ export const useSaveDraft = ({
 			updateOpenDraft(draft, { isClosed: true });
 			adoptId(draft, mail.outboxMessageId, data);
 			dropUnsavedEdits(draft);
-			readListAgain();
+			putInOutboxList(queryClient, mail);
 			// It takes away the notice that this text wasn't saved.
 			onDraftSavedRef.current(
 				{ draft: mail, chosenAccountId: mail.accountId },
@@ -955,7 +970,7 @@ export const useSaveDraft = ({
 			);
 			throw new IsThatMailError(mail.status);
 		},
-		[adoptId, contentOf, readListAgain],
+		[adoptId, contentOf, queryClient],
 	);
 
 	const updateDraft = useCallback(
@@ -1006,7 +1021,8 @@ export const useSaveDraft = ({
 			if (target.mayBeSent) target.sent = JSON.stringify(data);
 			showSaveState(target, SAVED);
 			// Also when the composer is on another draft by now.
-			if (draft.outboxMessageId !== targetId) readListAgain();
+			if (draft.outboxMessageId !== targetId)
+				showInList(target, draft, targetId);
 			const saved = { draft, chosenAccountId: data.accountId, refusal };
 			target.accountId = draft.accountId;
 			target.status = draft.status;
@@ -1017,7 +1033,7 @@ export const useSaveDraft = ({
 		[
 			updateMutation.mutateAsync,
 			adoptId,
-			readListAgain,
+			showInList,
 			readBeforeWrite,
 			showSaveState,
 			queryClient,
@@ -1055,7 +1071,7 @@ export const useSaveDraft = ({
 			target.accountId = draft.accountId;
 			target.status = draft.status;
 			adoptId(target, draft.outboxMessageId, data);
-			readListAgain();
+			showInList(target, draft);
 			if (isSaved) {
 				const saved = { draft, chosenAccountId: data.accountId };
 				onDraftSavedRef.current(saved, target);
@@ -1075,7 +1091,7 @@ export const useSaveDraft = ({
 			showAsThatMail,
 			updateDraft,
 			adoptId,
-			readListAgain,
+			showInList,
 			showSaveState,
 		],
 	);

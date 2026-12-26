@@ -87,6 +87,8 @@ let canBeRead: boolean;
 let canBeDeleted: boolean;
 /** Before a new draft is made. */
 let onCreate: () => Promise<void>;
+/** Before the list goes out, which holds what was there when it was asked for. */
+let onList: () => Promise<void>;
 
 beforeEach(() => {
 	run += 1;
@@ -97,6 +99,7 @@ beforeEach(() => {
 	canBeRead = true;
 	canBeDeleted = true;
 	onCreate = async () => undefined;
+	onList = async () => undefined;
 	sessionStorage.clear();
 });
 afterEach(() => {
@@ -142,7 +145,11 @@ const open = async (at: string, width = 1440) => {
 			return created;
 		}
 		const [, wanted] = /\/outbox\/([^/]+)/.exec(path) ?? [];
-		if (path.endsWith("/outbox")) return { items: [...stored.values()] };
+		if (path.endsWith("/outbox")) {
+			const items = [...stored.values()];
+			await onList();
+			return { items };
+		}
 		if (!wanted) return { items: [] };
 		const found = stored.get(wanted);
 		if (method === "GET" && !canBeRead) throw new TypeError("Failed to fetch");
@@ -151,6 +158,7 @@ const open = async (at: string, width = 1440) => {
 			return httpError(409, "This message is already sending.");
 		if (method === "DELETE") stored.delete(wanted);
 		if (method === "PATCH") Object.assign(found, body);
+		if (path.endsWith("/send")) found.status = "queued";
 		return found;
 	});
 	window.history.replaceState(null, "", at);
@@ -194,6 +202,49 @@ const keepApart = () =>
 			{ edits: text("Put aside"), isTypedHere: true, draftSubject: "Lunch" },
 		],
 	});
+/** Holds each answer until the test lets the oldest one go. */
+const heldBack = () => {
+	const waiting: (() => void)[] = [];
+	return {
+		hold: () => new Promise<void>((resolve) => waiting.push(resolve)),
+		count: () => waiting.length,
+		letGo: () => act(async () => waiting.shift()?.()),
+	};
+};
+const rowsOf = (name: string) =>
+	[...document.querySelectorAll("button")].filter((button) =>
+		button.textContent?.includes(name),
+	).length;
+/** Every number of rows with this name that was on the screen from now on. */
+const watchRows = (name: string) => {
+	const seen = new Set([rowsOf(name)]);
+	const observer = new MutationObserver(() => seen.add(rowsOf(name)));
+	observer.observe(document.body, { childList: true, subtree: true });
+	return () => {
+		observer.disconnect();
+		return [...seen];
+	};
+};
+/** A new message is left on its way to Drafts, before any list was read. */
+const leaveNewMessage = async (
+	lists: ReturnType<typeof heldBack>,
+	width: number,
+) => {
+	stored.clear();
+	onList = lists.hold;
+	const saves = heldBack();
+	onCreate = saves.hold;
+	await open(`${DRAFTS}/compose`, width);
+	await dom.waitFor(() => subject() !== null, "the message", 5000);
+	await dom.wait(50);
+	dom.type(subject() as HTMLInputElement, "Picnic");
+	await dom.wait(50);
+	await go(DRAFTS);
+	await shows(/Picnic.*Saving…/);
+	await dom.waitFor(() => saves.count() === 1, "the save");
+	await dom.waitFor(() => lists.count() > 0, "the first read");
+	return saves;
+};
 const deleteRow = (name: string) => {
 	const button = row(name).querySelector('[title="Delete draft"]');
 	assert.ok(button);
@@ -514,3 +565,84 @@ test("says where a text is that can't be saved when its draft is gone", async ()
 	await dom.wait(AUTOSAVE_MS);
 	assert.deepEqual(subjects(), ["Lunch on Friday"]);
 });
+
+for (const width of [1440, 390])
+	test(`keeps the row of a new draft when the list was asked for before its save at ${width} pixels`, async () => {
+		const lists = heldBack();
+		const saves = await leaveNewMessage(lists, width);
+		const before = lists.count();
+		const rowsSeen = watchRows("Picnic");
+
+		await saves.letGo();
+		await shows(/Picnic.*\(No recipients\)/);
+		await dom.waitFor(() => lists.count() > before, "a new read");
+		for (let asked = 0; asked < before; asked += 1) await lists.letGo();
+		await dom.wait(100);
+		assert.match(shown(), /Picnic.*\(No recipients\)/);
+
+		onList = async () => undefined;
+		while (lists.count() > 0) await lists.letGo();
+		await dom.wait(100);
+		assert.deepEqual(rowsSeen(), [1]);
+		assert.deepEqual(subjects(), ["Picnic"]);
+	});
+
+test("shows a new draft and says that the others couldn't be read", async () => {
+	const lists = heldBack();
+	const saves = await leaveNewMessage(lists, 390);
+	onList = async () => {
+		throw new TypeError("Failed to fetch");
+	};
+	await saves.letGo();
+	await shows(/Picnic.*\(No recipients\).*Try again/);
+
+	onList = async () => undefined;
+	stored.set("older", mail("older", "Older"));
+	dom.click(row("Try again"));
+	await shows(/Older/);
+	assert.equal(rowsOf("Picnic"), 1);
+	assert.doesNotMatch(shown(), /Try again/);
+});
+
+for (const [what, button] of [
+	["sent", "Send"],
+	["discarded", "Discard"],
+] as const)
+	test(`shows no draft that was ${what} before the list was read`, async () => {
+		const lists = heldBack();
+		onList = lists.hold;
+		stored.clear();
+		await open("/mail/inbox/compose", 390);
+		await dom.waitFor(() => subject() !== null, "the message", 5000);
+		await dom.wait(50);
+		dom.type(subject() as HTMLInputElement, "Picnic");
+		await dom.waitFor(() => stored.size === 1, "the draft", 4000);
+		await dom.wait(50);
+		if (button === "Send") {
+			const to = document.querySelector<HTMLInputElement>(
+				'input[placeholder="Recipients"]',
+			);
+			assert.ok(to);
+			dom.type(to, "friend@example.com");
+		}
+		dom.click(
+			[...document.querySelectorAll("button")].find((found) =>
+				[found.textContent?.trim(), found.getAttribute("aria-label")].includes(
+					button,
+				),
+			) as Element,
+		);
+		await dom.waitFor(() => subject() === null, "the message to close", 5000);
+		await dom.waitFor(
+			() => [...stored.values()].every(({ status }) => status !== "draft"),
+			"it to go",
+		);
+		await dom.wait(50);
+		await go(DRAFTS);
+		await dom.wait(100);
+		assert.equal(rowsOf("Picnic"), 0);
+
+		onList = async () => undefined;
+		while (lists.count() > 0) await lists.letGo();
+		await shows(/No drafts/);
+	});
