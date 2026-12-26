@@ -1,4 +1,4 @@
-import { type Ref, useState } from "react";
+import type { Ref } from "react";
 import { CalendarDays, Square, SquareCheckBig, Trash, X } from "../icons.js";
 import { cn } from "../lib/cn.js";
 import {
@@ -27,12 +27,18 @@ export interface CalendarTaskPopupCardProps {
 	dueText: string;
 	listName: string;
 	completed: boolean;
+	/** What the edit form holds, or null while the task is only shown. */
+	editing: CalendarTaskFields | null;
+	onEdit: () => void;
+	onChange: (fields: CalendarTaskFields) => void;
+	onCancel: () => void;
 	onToggle: () => void;
-	onSave: (fields: CalendarTaskFields) => void;
+	onSave: () => void;
 	onDelete: () => void;
 	onClose: () => void;
 	busy?: boolean;
 	failure?: CalendarFailure;
+	failureRef?: Ref<HTMLDivElement>;
 }
 
 /** A task's popup: title, due date, list and description, with Mark done, Edit and Delete. */
@@ -43,14 +49,18 @@ export function CalendarTaskPopupCard({
 	dueText,
 	listName,
 	completed,
+	editing,
+	onEdit,
+	onChange,
+	onCancel,
 	onToggle,
 	onSave,
 	onDelete,
 	onClose,
 	busy = false,
 	failure,
+	failureRef,
 }: CalendarTaskPopupCardProps) {
-	const [editing, setEditing] = useState<CalendarTaskFields | null>(null);
 	return (
 		<div className="flex flex-col gap-3 p-3">
 			<div className="flex justify-end gap-1">
@@ -58,7 +68,7 @@ export function CalendarTaskPopupCard({
 					<Button
 						variant="ghost"
 						size="lg"
-						onClick={() => setEditing(fields)}
+						onClick={onEdit}
 						className="text-primary"
 					>
 						Edit
@@ -113,8 +123,7 @@ export function CalendarTaskPopupCard({
 					className="flex flex-col gap-2 px-2"
 					onSubmit={(event) => {
 						event.preventDefault();
-						onSave(editing);
-						setEditing(null);
+						onSave();
 					}}
 				>
 					<h2 id={headingId} className="sr-only">
@@ -124,7 +133,7 @@ export function CalendarTaskPopupCard({
 						aria-label="Title"
 						value={editing.title}
 						onChange={(event) =>
-							setEditing({ ...editing, title: event.target.value })
+							onChange({ ...editing, title: event.target.value })
 						}
 					/>
 					<div className="flex gap-2">
@@ -134,7 +143,7 @@ export function CalendarTaskPopupCard({
 							value={editing.dueDate}
 							onChange={(event) =>
 								event.target.value !== "" &&
-								setEditing({ ...editing, dueDate: event.target.value })
+								onChange({ ...editing, dueDate: event.target.value })
 							}
 						/>
 						<Input
@@ -142,7 +151,7 @@ export function CalendarTaskPopupCard({
 							aria-label="Due time"
 							value={editing.dueTime}
 							onChange={(event) =>
-								setEditing({ ...editing, dueTime: event.target.value })
+								onChange({ ...editing, dueTime: event.target.value })
 							}
 						/>
 					</div>
@@ -151,14 +160,15 @@ export function CalendarTaskPopupCard({
 						rows={3}
 						value={editing.description}
 						onChange={(event) =>
-							setEditing({ ...editing, description: event.target.value })
+							onChange({ ...editing, description: event.target.value })
 						}
 					/>
 					<div className="flex justify-end gap-2">
 						<Button
 							variant="outline"
 							size="lg"
-							onClick={() => setEditing(null)}
+							onClick={onCancel}
+							disabled={busy}
 						>
 							Cancel
 						</Button>
@@ -168,7 +178,9 @@ export function CalendarTaskPopupCard({
 					</div>
 				</form>
 			)}
-			{failure && <CalendarFailureBlock failure={failure} />}
+			{failure && (
+				<CalendarFailureBlock failure={failure} focusRef={failureRef} />
+			)}
 			{editing === null && (
 				<div className="flex justify-end px-2">
 					<Button
