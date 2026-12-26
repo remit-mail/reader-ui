@@ -14,7 +14,9 @@ import {
 	RouterProvider,
 } from "@tanstack/react-router";
 import { act, createElement } from "react";
+import { buildFilterListKey } from "../../hooks/useFilters";
 import { configOptions } from "../../lib/config-options";
+import { sidebarOptions } from "../../lib/sidebar";
 import { noopTelemetry } from "../../lib/telemetry";
 import { createAppRouter } from "../../router";
 import { createShellQueryClient } from "../../shell/query-client";
@@ -466,26 +468,99 @@ describe("the accounts without a connection", () => {
 		assert.doesNotMatch(mounted.text(), /No connection/);
 	});
 
-	for (const page of ["filters", "folders", "labels"]) {
-		it(`Settings, ${page} says so and loads by itself`, async () => {
+	const twoAccounts = (call: HttpCall): unknown =>
+		call.path.endsWith("/config")
+			? {
+					accounts: [
+						makeAccount({ accountId: "acc-1" }),
+						makeAccount({ accountId: "acc-2", email: "work@example.com" }),
+					],
+				}
+			: call.path.endsWith("/filters") || call.path.endsWith("/labels")
+				? { items: [] }
+				: respond(call);
+	const saysItOnce = (mounted: DomHarness) => {
+		assert.equal(mounted.text().match(/No connection/g)?.length, 1);
+		assert.match(mounted.text(), /These settings load when you're online\./);
+		assert.doesNotMatch(mounted.text(), /Mail loads/);
+		assert.doesNotMatch(mounted.text(), CLAIMS_EMPTY);
+		assert.equal(mounted.queryAll("[data-slot=skeleton]").length, 0);
+	};
+
+	for (const page of ["filters", "folders", "labels"])
+		for (const keepsMail of [false, true]) {
+			const offlineMail = `offline mail ${keepsMail ? "on" : "off"}`;
+			const answer = (call: HttpCall) =>
+				onlineManager.isOnline() ? twoAccounts(call) : lost();
+
+			it(`Settings, ${page} says so and loads by itself, ${offlineMail}`, async () => {
+				onlineManager.setOnline(false);
+				const mounted = open(`/settings/${page}`, answer, { keepsMail });
+				await reads(mounted, "No connection");
+				saysItOnce(mounted);
+
+				act(() => onlineManager.setOnline(true));
+				await reads(mounted, "alice@example.com");
+				await reads(mounted, "work@example.com");
+				assert.doesNotMatch(mounted.text(), /No connection/);
+			});
+
+			it(`Settings, ${page} says so once when only the accounts are known, ${offlineMail}`, async () => {
+				const mounted = open("/settings/appearance", answer, { keepsMail });
+				await mounted.queryClient.fetchQuery(configOptions());
+				mounted.queryClient.removeQueries({
+					queryKey: sidebarOptions().queryKey,
+				});
+
+				act(() => onlineManager.setOnline(false));
+				await act(() => router.navigate({ to: `/settings/${page}` as string }));
+				await reads(mounted, "No connection");
+				saysItOnce(mounted);
+			});
+		}
+
+	it("Settings, filters keeps the account whose filters are known", async () => {
+		const mounted = open("/settings/appearance", twoAccounts);
+		await mounted.queryClient.fetchQuery(configOptions());
+		mounted.queryClient.setQueryData(buildFilterListKey("acc-1"), {
+			items: [],
+		});
+
+		act(() => onlineManager.setOnline(false));
+		await act(() => router.navigate({ to: "/settings/filters" as string }));
+		await reads(mounted, "No connection");
+		assert.equal(mounted.text().match(/No connection/g)?.length, 1);
+		assert.match(mounted.text(), /alice@example\.com/);
+	});
+
+	for (const keepsMail of [false, true])
+		it(`Settings, accounts says so and loads by itself, offline mail ${keepsMail ? "on" : "off"}`, async () => {
 			onlineManager.setOnline(false);
-			const mounted = open(`/settings/${page}`, whileOnline);
+			const mounted = open("/settings/accounts", whileOnline, { keepsMail });
 			await reads(mounted, "No connection");
-			assert.doesNotMatch(mounted.text(), CLAIMS_EMPTY);
+			saysItOnce(mounted);
 
 			act(() => onlineManager.setOnline(true));
 			await reads(mounted, "alice@example.com");
 			assert.doesNotMatch(mounted.text(), /No connection/);
 		});
 
-		it(`Settings, ${page} says so when only the account is known`, async () => {
-			const mounted = open("/settings/appearance", respond);
-			await mounted.queryClient.fetchQuery(configOptions());
-
-			act(() => onlineManager.setOnline(false));
-			await act(() => router.navigate({ to: `/settings/${page}` as string }));
+	for (const group of ["vip", "blocked"])
+		it(`Settings, senders counts no ${group} senders before it has read them`, async () => {
+			onlineManager.setOnline(false);
+			const mounted = open(`/settings/senders?group=${group}`, (call) =>
+				call.path.endsWith("/addresses/search")
+					? { items: [] }
+					: call.path.endsWith("/vip-suggestions")
+						? { suggestions: [] }
+						: respond(call),
+			);
 			await reads(mounted, "No connection");
-			assert.doesNotMatch(mounted.text(), CLAIMS_EMPTY);
+			saysItOnce(mounted);
+			assert.doesNotMatch(mounted.text(), /flagged senders|\b0\b/);
+
+			act(() => onlineManager.setOnline(true));
+			await reads(mounted, "0 of 0 flagged senders");
+			assert.doesNotMatch(mounted.text(), /No connection/);
 		});
-	}
 });
