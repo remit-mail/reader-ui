@@ -950,6 +950,7 @@ export const ComposeForm = ({
 				isForwardText(shown.textBody ?? ""),
 		);
 		fillFields(shown, !unsaved);
+		openDraft.isFilled = true;
 		setDraftLoaded(true);
 	}, [
 		draftData,
@@ -1447,6 +1448,8 @@ export const ComposeForm = ({
 		[reportLeftGone, notify],
 	);
 
+	const draftPayloadRef = useRef(draftPayload);
+	draftPayloadRef.current = draftPayload;
 	const ensureDraftForAttachment =
 		useCallback(async (): Promise<DraftForAttachment> => {
 			const savedId = await settledDraftId(openDraft);
@@ -1460,7 +1463,8 @@ export const ComposeForm = ({
 					reason: "Choose an account to send from before attaching a file.",
 				};
 			}
-			const payload = draftPayload();
+			// Somebody can have typed on during the wait.
+			const payload = draftPayloadRef.current();
 			if (!payload)
 				return { outcome: "refused", reason: "The draft is still loading." };
 			const saved = await saveImmediately(openDraft, payload);
@@ -1481,7 +1485,6 @@ export const ComposeForm = ({
 			openDraft,
 			isOpen,
 			selectedAccountId,
-			draftPayload,
 			saveImmediately,
 			reportLeftSaveFailure,
 		]);
@@ -1714,6 +1717,7 @@ export const ComposeForm = ({
 			const isStillHere = [outboxMessageIdRef.current, openDraft.id].some(
 				(id) => isAddressAt(placeRef.current, id),
 			);
+			openDraft.isFilled = false;
 			if (!isStillHere) openDraft.isLeft = true;
 			if (openDraft.isLeft) whenLeftRef.current();
 		},
@@ -1815,6 +1819,7 @@ export const ComposeForm = ({
 		}
 		const payload = draftPayload(autosavesUnder, undefined, filesAreIn);
 		if (!payload) return;
+		openDraft.isFilled = true;
 		const isEditorReport =
 			editorReportRef.current === body &&
 			loadedContentRef.current !== undefined;
@@ -2032,8 +2037,8 @@ export const ComposeForm = ({
 						reportLeftGone(openDraft, payload.subject, "Couldn't send message");
 				};
 				const finish = (messageId: string) => {
-					const { typedSince, shownIn, others } = openDraft;
-					const typed = typedSince && !shownIn ? [JSON.parse(typedSince)] : [];
+					const { typedSince, isFilled, others } = openDraft;
+					const typed = typedSince && !isFilled ? [JSON.parse(typedSince)] : [];
 					const apart = others.flatMap(({ edits, isTypedHere }) =>
 						isTypedHere ? [edits] : [],
 					);
@@ -2053,7 +2058,7 @@ export const ComposeForm = ({
 					dropDraftFromOutboxList(queryClient, messageId);
 					startSendPolling(messageId);
 					if (!isOpen(openDraft)) return;
-					if (typedTextRef.current() === sentText) onClose();
+					if (!isFilled || typedTextRef.current() === sentText) onClose();
 					else markDraftGone(openDraft);
 				};
 				// The files need a draft to go to, and the quote goes in after them.

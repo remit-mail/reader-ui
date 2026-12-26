@@ -447,6 +447,40 @@ describe("closing a message", () => {
 		await compose();
 		assert.equal(subject().value, "");
 	});
+
+	it("keeps newer text when a file was chosen during a first save that fails", async () => {
+		await mount();
+		const lose = hold(isWrite, lost);
+		writeNew("Lunch");
+		await harness.waitFor(() => http.calls.some(isWrite), "the save", 4000);
+		const input = harness.query('input[type="file"]');
+		assert.ok(input);
+		Object.defineProperty(input, "files", {
+			configurable: true,
+			value: [new File(["menu"], "menu.txt", { type: "text/plain" })],
+		});
+		harness.dispatch(input, new window.Event("change", { bubbles: true }));
+		await harness.wait(50);
+		harness.type(subject(), "Lunch on Friday");
+		lose();
+		await harness.waitFor(
+			() => http.calls.filter(isWrite).length === 2,
+			"the save for the file",
+		);
+		await harness.wait(100);
+		assert.equal(subject().value, "Lunch on Friday");
+		leave();
+		assert.deepEqual(
+			waitingTexts().map((text) => text.subject),
+			["Lunch on Friday"],
+		);
+
+		onCall = () => undefined;
+		await compose();
+		assert.equal(subject().value, "Lunch on Friday");
+		await harness.wait(AUTOSAVE_MS);
+		assert.deepEqual(drafts(), ["Lunch on Friday"]);
+	});
 });
 
 describe("Discard", () => {
@@ -674,6 +708,82 @@ describe("a Send whose answer is lost", () => {
 			assert.deepEqual(delivered, ["Invoice"]);
 			assert.equal(stored.get(saved)?.subject, "Invoice");
 		});
+
+	for (const [how, isBackAtOnce] of [
+		["the layout changes", true],
+		["another draft was open", false],
+	] as const)
+		it(`makes a new message of what was typed after Send when ${how} and the text hasn't loaded yet`, async () => {
+			const other = message(`other-${run}`, "Dinner");
+			const openAt = (id: string) =>
+				window.history.replaceState(null, "", `/mail/inbox/compose/${id}`);
+			openAt(saved);
+			await mount(saved);
+			let answer = () => {};
+			const answered = new Promise<undefined>((resolve) => {
+				answer = () => resolve(undefined);
+			});
+			let isReadHeld = false;
+			onCall = (call) => {
+				if (isSend(call)) return answered;
+				if (isRead(call) && isReadHeld) return new Promise(() => {});
+			};
+			press("Send");
+			await harness.waitFor(() => http.calls.some(isSend), "the send");
+			harness.type(subject(), "Invoice, corrected");
+			if (isBackAtOnce) show({ isOpen: false });
+			else {
+				stored.set(other.outboxMessageId, other);
+				openAt(other.outboxMessageId);
+				show({ isOpen: true, id: other.outboxMessageId });
+				await harness.waitFor(() => subject().value === "Dinner", "the other");
+			}
+			isReadHeld = true;
+			openAt(saved);
+			show({ isOpen: true, id: saved });
+			await harness.wait(100);
+			assert.equal(subject().value, "");
+			answer();
+			await harness.waitFor(
+				() =>
+					/"Invoice" went out without them\. Your text is in Drafts\./.test(
+						harness.text(),
+					),
+				"what happened to it",
+			);
+
+			assert.equal(isOpen(), false);
+			assert.deepEqual(delivered, ["Invoice"]);
+			assert.equal(stored.get(saved)?.subject, "Invoice");
+			stored.delete(other.outboxMessageId);
+			assert.deepEqual(drafts(), ["Invoice, corrected"]);
+		});
+
+	it("makes one new message of what was typed after Send when the layout changed", async () => {
+		window.history.replaceState(null, "", `/mail/inbox/compose/${saved}`);
+		await mount(saved);
+		const answer = hold(isSend);
+		press("Send");
+		await harness.waitFor(() => http.calls.some(isSend), "the send");
+		harness.type(subject(), "Invoice, corrected");
+		show({ isOpen: false });
+		show({ isOpen: true, id: saved });
+		await harness.waitFor(
+			() => subject().value === "Invoice, corrected",
+			"what was typed after Send",
+		);
+		answer();
+		await harness.waitFor(
+			() => /sent without your last changes/.test(harness.text()),
+			"what happened to it",
+		);
+		assert.deepEqual(drafts(), []);
+		leave();
+		await harness.waitFor(() => drafts().length > 0, "the new draft");
+		await harness.wait(AUTOSAVE_MS);
+		assert.deepEqual(drafts(), ["Invoice, corrected"]);
+		assert.deepEqual(delivered, ["Invoice"]);
+	});
 
 	it("reads the mail before the next Send, so it goes out once", async () => {
 		await mount(saved);
