@@ -83,6 +83,9 @@ export const sentWithoutDetail = (
 ): string =>
 	`${quotedSubject(subject)} went out without ${what}. ${whereIs("Your text", isSaved)}`;
 
+const wasGone = (subject: string): string =>
+	`${quotedSubject(subject)} was moved, sent or deleted somewhere else.`;
+
 /** Where the text is comes first: the draft it was in is no news in Drafts. */
 export const goneTitle = (
 	text: "Your text" | "The other text",
@@ -91,17 +94,23 @@ export const goneTitle = (
 
 /** For somebody who didn't see the alert that says so. */
 export const goneDetail = (subject: string, isSaved: boolean): string =>
-	`${quotedSubject(subject)} was moved, sent or deleted somewhere else.${isSaved ? "" : ` ${FROM_DRAFTS}`}`;
+	`${wasGone(subject)}${isSaved ? "" : ` ${FROM_DRAFTS}`}`;
 
 /** The alert said the rest. */
 export const openFromDrafts = (subject: string): string =>
 	`Open ${quotedSubject(subject)} from Drafts in this tab.`;
 
+const LOOK_IN_SENT = "Look in Sent before you send it.";
+
 /** Nobody knew that when it was left, and the mail can have gone out. */
 export const leftDraftGoneDetail = (
 	subject: string,
 	isSaved: boolean,
-): string => `${goneDetail(subject, isSaved)} Look in Sent before you send it.`;
+): string => `${goneDetail(subject, isSaved)} ${LOOK_IN_SENT}`;
+
+/** The same after a Send. The title is about that, so this says where the text is. */
+export const leftSendGoneDetail = (subject: string, isSaved: boolean): string =>
+	`${wasGone(subject)} ${whereIs("Your text", isSaved)} ${LOOK_IN_SENT}`;
 
 const DRAFT_GONE =
 	"This draft was moved, sent or deleted somewhere else. What you typed goes to Drafts when you leave. Look in Sent before you send it.";

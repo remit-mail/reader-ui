@@ -13,10 +13,10 @@
  */
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { threadDetailOperationsListThreadMessagesQueryKey } from "@remit/api-http-client/@tanstack/react-query.gen.ts";
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import { createElement } from "react";
 import { MessageToolbar } from "../components/mail/MessageToolbar";
+import { conversationOptions } from "../lib/conversation";
 import { createDomHarness, type DomHarness } from "../test-support/dom";
 import { makeConfig, makeThreadMessage } from "../test-support/fixtures";
 import { type HttpMock, mockFetch } from "../test-support/http";
@@ -39,9 +39,7 @@ interface ServerState {
 	starred: boolean;
 }
 
-const conversationKey = threadDetailOperationsListThreadMessagesQueryKey({
-	path: { threadId: THREAD_ID },
-});
+const conversationKey = conversationOptions(THREAD_ID).queryKey;
 
 const conversationRow = (starred: boolean) =>
 	makeThreadMessage({
@@ -100,7 +98,8 @@ const mountToolbar = async (options: {
 	// The conversation as the server has it, in the cache before the first
 	// render — the pane answers from this, not from the list row.
 	harness.queryClient.setQueryData(conversationKey, {
-		items: [conversationRow(server.starred)],
+		pages: [{ items: [conversationRow(server.starred)] }],
+		pageParams: [undefined],
 	});
 	harness.renderApp(createElement(Harness));
 	await harness.flush();

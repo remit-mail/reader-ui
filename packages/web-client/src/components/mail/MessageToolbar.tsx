@@ -62,6 +62,8 @@ export interface MessageToolbarProps {
 	 * and the two owe the reader different sentences (#818).
 	 */
 	moveContextLoading?: boolean;
+	/** What was pressed for this conversation and waits for all of it to load. */
+	waiting?: "delete" | "move" | "notSpam";
 }
 
 const OPEN_FIRST = "Open a message first";
@@ -120,6 +122,7 @@ export const MessageToolbar = ({
 	isStarred,
 	moveContext,
 	moveContextLoading,
+	waiting,
 }: MessageToolbarProps) => {
 	const [press, setPress] = useState<Press | null>(null);
 	const actingOn = messageId ?? null;
@@ -179,6 +182,7 @@ export const MessageToolbar = ({
 			isStarred={isStarred}
 			onUnavailable={record}
 			unavailableHint={hint}
+			waiting={waiting}
 			replyTitle={`Reply ${tooltipForAction("reply")}`}
 			replyAllTitle={`Reply all ${tooltipForAction("replyAll")}`}
 			forwardTitle={`Forward ${tooltipForAction("forward")}`}
@@ -198,6 +202,8 @@ export const MessageToolbar = ({
 						onMove={moveContext.onMove}
 						label="Move to mailbox"
 						defaultOpen={carriedMove}
+						disabled={waiting !== undefined}
+						pending={waiting === "move"}
 					/>
 				) : undefined
 			}

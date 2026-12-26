@@ -34,6 +34,7 @@ import {
 	useContext,
 	useMemo,
 } from "react";
+import { useCloseRemovedThread } from "../../hooks/useCloseRemovedThread";
 import {
 	type CollectionListData,
 	useCollectionList,
@@ -44,6 +45,7 @@ import {
 } from "../../hooks/useDeleteMessages";
 import { useToggleReadFor } from "../../hooks/useMarkAsRead";
 import { useMoveMessages } from "../../hooks/useMoveMessages";
+import { useWaitingFiling } from "../../hooks/useOnConversation";
 import { useSwipeNeighbours } from "../../hooks/useSwipeNeighbours";
 import {
 	type ThreadActions,
@@ -151,7 +153,8 @@ function CollectionPaneProvider({
 	const openThread = useOpenThread();
 	const closeThread = useCloseThread();
 	const goToSection = useGoToSection();
-	const { searchInput } = useMailContext();
+	const { searchInput, onToggleIntelligence, onOpenIntelligence } =
+		useMailContext();
 	const threadId = thread?.threadId;
 	const pointedAtMessageId = thread?.messageId;
 
@@ -192,14 +195,7 @@ function CollectionPaneProvider({
 		[openThread, searchInput],
 	);
 
-	const handleDeselectIfRemoved = useCallback(
-		(removedIds: string[]) => {
-			if (!selectedMessageId) return;
-			if (!removedIds.includes(selectedMessageId)) return;
-			closeThread();
-		},
-		[selectedMessageId, closeThread],
-	);
+	const handleDeselectIfRemoved = useCloseRemovedThread(selectedMessageId);
 
 	const actions = useThreadActions({
 		thread: selectedThread,
@@ -286,6 +282,9 @@ function CollectionPaneProvider({
 				if (!triageTarget) return;
 				toggleReadFor([triageTarget.messageId], !triageTarget.isRead);
 			},
+			// Blocking a sender lives in the intelligence panel.
+			blockSender: selectedThread ? onOpenIntelligence : undefined,
+			toggleIntelligence: selectedThread ? onToggleIntelligence : undefined,
 			goInbox: () => goToSection("inbox"),
 			goFlagged: () => goToSection("flagged"),
 			goSettings: () => goToSection("settings"),
@@ -356,6 +355,7 @@ function CollectionListSlot({
 function CollectionReading() {
 	const { conversation, actions, onReply } = useCollectionPane();
 	const hasThread = Boolean(conversation);
+	const waiting = useWaitingFiling(conversation?.threadId);
 	const { intelligenceOpen, onToggleIntelligence, onOpenIntelligence } =
 		useMailContext();
 
@@ -381,6 +381,7 @@ function CollectionReading() {
 							}
 						: undefined
 				}
+				waiting={waiting}
 			/>
 			<div className="min-h-0 flex-1 overflow-hidden">
 				{conversation ? (

@@ -19,6 +19,7 @@ import {
 } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { buildMutationErrorBanner } from "../components/ui/error-banners";
+import { POLL_MS } from "../hooks/useInitialSyncProgress";
 import { useStaleAccountSync } from "../hooks/useStaleAccountSync";
 import { configOptions } from "./config-options";
 import {
@@ -44,6 +45,31 @@ import {
  */
 export const FRESHNESS_POLL_MS = 60_000;
 const REFRESH_POLL_MS = 2000;
+
+/**
+ * Whether the server still has to read a new account's inbox, which it does once
+ * it has all the folders. Nothing of the account can be on screen before that.
+ */
+const awaitsFirstMail = ({
+	syncPhase,
+	mailboxes,
+}: RemitImapAccountSyncStatusResponse): boolean =>
+	syncPhase !== "syncing_others" &&
+	syncPhase !== "complete" &&
+	syncPhase !== "error" &&
+	!mailboxes?.some(
+		({ fullPath, lastSyncedAt }) =>
+			fullPath.toUpperCase() === "INBOX" && lastSyncedAt !== undefined,
+	);
+
+const statusPollMs = ({
+	state: { data },
+}: {
+	state: { data?: RemitImapAccountSyncStatusResponse };
+}): number => {
+	if (isHotSyncWindowActive()) return REFRESH_POLL_MS;
+	return data && awaitsFirstMail(data) ? POLL_MS : FRESHNESS_POLL_MS;
+};
 
 /**
  * Roles whose own new messages are the user's doing, not an arrival: sending
@@ -187,7 +213,7 @@ export const hasGrown = (
 
 /** What the status answers reported and the lists have not been asked for yet. */
 const nothingHeld = () => ({
-	arrivedIn: [] as string[],
+	changedIn: [] as string[],
 	thread: false,
 	sidebar: false,
 });
@@ -244,6 +270,14 @@ interface MailFreshnessProviderProps {
  * After a Refresh press nothing waits, and leaving the mail view asks for what is
  * still held.
  *
+ * A read or star change that the mail server refused after our server took it moves
+ * the account's `lastChangeUndoneAt`. Only then are its lists, the open thread and
+ * the sidebar asked for again. A server that never sends the time changes nothing.
+ *
+ * A new account's status is asked for every few seconds until its inbox was read,
+ * because its first answers, such as one the account wizard left in the cache, can
+ * come before its folders and its mail.
+ *
  * The settings are asked for again when an account's list of folders changed. They
  * name its Trash and Archive among the folders known when they were read, which
  * for a new account is before all of them are found.
@@ -282,13 +316,14 @@ export function MailFreshnessProvider({
 	// re-invalidate on every tick for as long as the dot stays lit.
 	const previousMarksRef = useRef(new Map<string, MailboxHighWaterMarks>());
 	const comparedRef = useRef(new Map<string, ComparedAnswer>());
+	/** When the server last put a change of each account back, as last reported. */
+	const undoneAtRef = useRef(new Map<string, number>());
 	const [newMail, setNewMail] = useState<ReadonlySet<string>>(new Set());
 
 	const { readings, reads } = useQueries({
 		queries: accounts.map(({ accountId }) => ({
 			...syncOperationsGetSyncStatusOptions({ path: { accountId } }),
-			refetchInterval: () =>
-				isHotSyncWindowActive() ? REFRESH_POLL_MS : FRESHNESS_POLL_MS,
+			refetchInterval: statusPollMs,
 			staleTime: FRESHNESS_POLL_MS,
 		})),
 		combine: (results) => ({
@@ -303,10 +338,10 @@ export function MailFreshnessProvider({
 	const waitRef = useRef({ before: reads, over: false });
 	const heldRef = useRef(nothingHeld());
 	const refreshHeld = useCallback(() => {
-		const { arrivedIn, thread, sidebar } = heldRef.current;
+		const { changedIn, thread, sidebar } = heldRef.current;
 		heldRef.current = nothingHeld();
-		if (arrivedIn.length > 0)
-			invalidateThreadListQueries(queryClient, threadListCacheKeys(arrivedIn));
+		if (changedIn.length > 0)
+			invalidateThreadListQueries(queryClient, threadListCacheKeys(changedIn));
 		if (thread) void queryClient.invalidateQueries({ queryKey: OPEN_THREAD });
 		if (sidebar) void invalidateSidebar(queryClient);
 	}, [queryClient]);
@@ -356,9 +391,22 @@ export function MailFreshnessProvider({
 			// A reply in the thread on screen can land in any folder, Sent included.
 			if (grown.length > 0) held.thread = true;
 			if (arrivals.length > 0) {
-				held.arrivedIn.push(...arrivals);
+				held.changedIn.push(...arrivals);
 				// The rows can hold new mail that the count, read a moment earlier, missed.
 				held.sidebar = true;
+			}
+
+			const { lastChangeUndoneAt } = data;
+			if (lastChangeUndoneAt !== undefined) {
+				const changeUndone =
+					previous && lastChangeUndoneAt !== undoneAtRef.current.get(accountId);
+				undoneAtRef.current.set(accountId, lastChangeUndoneAt);
+				// It does not say which mail, so it can be in any folder of the account.
+				if (changeUndone) {
+					held.changedIn.push(...everyFolder.keys());
+					held.thread = true;
+					held.sidebar = true;
+				}
 			}
 
 			// Without rows the load on its way brings what this answer says.
