@@ -434,13 +434,14 @@ test("a star that was put back goes away by itself, and is read again once", asy
 	const unstarred = { ...server.message, isRead: true };
 	server.message = unstarred;
 	await advance(MARK_READ_DELAY_MS);
-	const rowStars = () => dom.queryAll("svg.fill-warning").length;
+	/** In the row and in the open mail. */
+	const stars = () => dom.queryAll("svg.fill-warning").length;
 	const star = async () => {
 		server.message = { ...unstarred, hasStars: true, star: "yellow" };
 		dom.click(dom.byLabel("Add star"));
 		await settle();
 		dom.byLabel("Remove star");
-		assert.equal(rowStars(), 1);
+		assert.equal(stars(), 2);
 	};
 	/** What a round asked for besides the status answers. */
 	const askedBy = async () => {
@@ -467,7 +468,7 @@ test("a star that was put back goes away by itself, and is read again once", asy
 	server.changeUndoneAt = 1;
 	assert.deepEqual(await askedBy(), EVERYTHING, "the first change put back");
 	dom.byLabel("Add star");
-	assert.equal(rowStars(), 0);
+	assert.equal(stars(), 0);
 	assert.deepEqual(await askedBy(), [], "the same time again");
 
 	await star();
@@ -475,7 +476,7 @@ test("a star that was put back goes away by itself, and is read again once", asy
 	server.changeUndoneAt = 2;
 	assert.deepEqual(await askedBy(), EVERYTHING, "a later one");
 	dom.byLabel("Add star");
-	assert.equal(rowStars(), 0);
+	assert.equal(stars(), 0);
 });
 
 test("a change put back before the page was opened reads nothing again", async (t) => {
