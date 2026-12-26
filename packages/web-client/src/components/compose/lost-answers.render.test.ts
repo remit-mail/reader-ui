@@ -1330,10 +1330,7 @@ describe("a draft that was changed somewhere else", () => {
 				1,
 			);
 		const isSaidInTheAlert = () => {
-			assert.equal(
-				harness.text().split("This draft was moved").length - 1,
-				1,
-			);
+			assert.equal(harness.text().split("This draft was moved").length - 1, 1);
 			assert.match(
 				harness.text(),
 				/Look in Sent before you send it\. The other text is in Drafts\./,
