@@ -549,7 +549,7 @@ export const ConversationView = ({
 			))}
 			{hasNextPage && (
 				<LoadMore
-					isLoading={isFetchingNextPage}
+					isLoading={isFetchingNextPage || !isFetchNextPageError}
 					hasFailed={isFetchNextPageError}
 					onLoadMore={fetchNextPage}
 				/>

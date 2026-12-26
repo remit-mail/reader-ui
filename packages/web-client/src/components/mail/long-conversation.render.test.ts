@@ -285,6 +285,33 @@ describe("a conversation of 130 mails", () => {
 		assert.doesNotMatch(mounted.text(), /Couldn't/);
 	});
 
+	it("shows which action waits, and takes no second one until it is done", async () => {
+		const opening = openConversation(DESKTOP, {
+			length: 130,
+			opened: mail(130),
+			folder: "projects",
+		});
+		const release = holdLaterPages();
+		const mounted = await opening;
+		const isOff = (label: string) =>
+			(mounted.byLabel(label) as HTMLButtonElement).disabled;
+		assert.equal(isOff("Move to mailbox"), false);
+
+		await moveConversation(mounted, "invoices");
+		assert.ok(
+			mounted.byLabel("Move to mailbox").querySelector("[data-slot=spinner]"),
+		);
+		assert.equal(isOff("Move to mailbox"), true);
+		assert.equal(isOff("Move to Trash"), true);
+		press(mounted, "#");
+		release();
+
+		await mounted.waitFor(() => inFolder("invoices") === 130, "130", 5_000);
+		await settle(mounted);
+		assert.equal(batches("/messages/delete")?.length, 0);
+		assert.doesNotMatch(mounted.text(), /Couldn't/);
+	});
+
 	it("is deleted whole, once, however often Delete is pressed", async () => {
 		const opening = openConversation(DESKTOP, {
 			length: 130,
@@ -494,6 +521,7 @@ describe("a conversation of 130 mails", () => {
 		await moveConversation(mounted, "projects");
 		assert.equal(inFolder("projects"), 0);
 		assert.match(mounted.text(), /Couldn't move this conversation/);
+		assert.match(mounted.text(), /Not all mail of ".+" loaded/);
 
 		laterPage = () => undefined;
 		mounted.click(

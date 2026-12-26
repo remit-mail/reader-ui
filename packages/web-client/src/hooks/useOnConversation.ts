@@ -1,14 +1,28 @@
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import { useQueryClient } from "@tanstack/react-query";
+import {
+	MutationObserver,
+	useMutationState,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { conversationOptions, loadConversation } from "../lib/conversation";
 
-/**
- * The actions that wait for their conversation. A second press for the same one,
- * on whichever button or key, would act on mail that the first is about to take.
- */
-const waiting = new Set<string>();
+/** The actions that take a conversation out of its folder. Only one can wait. */
+type Filing = "delete" | "move" | "notSpam";
+
+const waitingKey = (threadId: string | undefined, action: "file" | "read") => [
+	"on-conversation",
+	threadId,
+	action,
+];
+
+/** What takes this conversation out of its folder once all of it is here. */
+export const useWaitingFiling = (threadId: string | undefined) =>
+	useMutationState({
+		filters: { mutationKey: waitingKey(threadId, "file"), status: "pending" },
+		select: ({ state }) => state.variables as Filing,
+	}).at(0);
 
 /**
  * Runs an action on every message of a conversation, not only on the row that
@@ -25,6 +39,7 @@ export const useOnConversation = () => {
 	return useCallback(
 		async function run(
 			thread: RemitImapThreadMessageResponse,
+			action: Filing | "read",
 			failedTitle: string,
 			act: (messages: RemitImapThreadMessageResponse[]) => void,
 		): Promise<void> {
@@ -33,20 +48,30 @@ export const useOnConversation = () => {
 				act([thread]);
 				return;
 			}
-			const action = `${failedTitle}:${threadId}`;
-			if (waiting.has(action)) return;
-			waiting.add(action);
-			await loadConversation(queryClient, threadId)
-				.finally(() => waiting.delete(action))
+			// A second press, on whichever button or key, would act on mail that the
+			// first is about to take.
+			const mutationKey = waitingKey(
+				threadId,
+				action === "read" ? "read" : "file",
+			);
+			if (queryClient.isMutating({ mutationKey }) > 0) return;
+			await new MutationObserver(queryClient, {
+				mutationKey,
+				mutationFn: (_action: typeof action) =>
+					loadConversation(queryClient, threadId),
+				networkMode: "always",
+				gcTime: 0,
+			})
+				.mutate(action)
 				.then(
 					(messages) => act(messages.length > 0 ? messages : [thread]),
 					(error) =>
 						pushError({
 							title: failedTitle,
-							detail: "Not all of its mail loaded, so nothing has changed.",
+							detail: `Not all mail of "${thread.subject || "(No subject)"}" loaded, so nothing has changed.`,
 							error,
 							target: threadId,
-							onRetry: () => void run(thread, failedTitle, act),
+							onRetry: () => void run(thread, action, failedTitle, act),
 						}),
 				);
 		},

@@ -45,6 +45,7 @@ import {
 } from "../../hooks/useDeleteMessages";
 import { useToggleReadFor } from "../../hooks/useMarkAsRead";
 import { useMoveMessages } from "../../hooks/useMoveMessages";
+import { useWaitingFiling } from "../../hooks/useOnConversation";
 import { useSwipeNeighbours } from "../../hooks/useSwipeNeighbours";
 import {
 	type ThreadActions,
@@ -350,6 +351,7 @@ function CollectionListSlot({
 function CollectionReading() {
 	const { conversation, actions, onReply } = useCollectionPane();
 	const hasThread = Boolean(conversation);
+	const waiting = useWaitingFiling(conversation?.threadId);
 	const { intelligenceOpen, onToggleIntelligence, onOpenIntelligence } =
 		useMailContext();
 
@@ -375,6 +377,7 @@ function CollectionReading() {
 							}
 						: undefined
 				}
+				waiting={waiting}
 			/>
 			<div className="min-h-0 flex-1 overflow-hidden">
 				{conversation ? (

@@ -103,6 +103,7 @@ export const useThreadActions = ({
 			throw new Error("Missing original message placement");
 		void onConversation(
 			thread,
+			"delete",
 			"Couldn't delete this conversation",
 			(messages) =>
 				deleteMessages(
@@ -127,6 +128,7 @@ export const useThreadActions = ({
 			const asOpened = asOpenedNow();
 			void onConversation(
 				thread,
+				"move",
 				"Couldn't move this conversation",
 				(messages) =>
 					moveMessages(messages.map(asOpened), destinationMailboxId),

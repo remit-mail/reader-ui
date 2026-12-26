@@ -27,7 +27,10 @@ import { useJunkMailbox } from "../../hooks/useArchiveMailbox";
 import { useFilterList } from "../../hooks/useFilters";
 import { useIntelligenceCalendar } from "../../hooks/useIntelligenceCalendar";
 import { useIntelligenceData } from "../../hooks/useIntelligenceData";
-import { useOnConversation } from "../../hooks/useOnConversation";
+import {
+	useOnConversation,
+	useWaitingFiling,
+} from "../../hooks/useOnConversation";
 import { useReportSpam } from "../../hooks/useReportSpam";
 import { useUpdateAddressFlags } from "../../hooks/useUpdateAddressFlags";
 import { isRescueCandidate } from "../../lib/rescue-candidates";
@@ -293,6 +296,7 @@ function WiredPanel({
 	});
 
 	const onConversation = useOnConversation();
+	const waiting = useWaitingFiling(thread.threadId);
 	const { reportSpam, notSpam, moveOutOfSpam, isReporting, isRestoring } =
 		useReportSpam({
 			mailboxId: thread.mailboxId,
@@ -316,6 +320,7 @@ function WiredPanel({
 		}
 		void onConversation(
 			thread,
+			"notSpam",
 			"Couldn't move this conversation out of Spam",
 			(messages) => {
 				const ids = new Set([thread.messageId]);
@@ -392,7 +397,7 @@ function WiredPanel({
 				onTabChange={calendar.onTabChange}
 				actions={actions}
 				reportSpamPending={isReporting}
-				notSpamPending={isRestoring}
+				notSpamPending={isRestoring || waiting !== undefined}
 				spamCheck={
 					<SpamCheckSection
 						thread={thread}

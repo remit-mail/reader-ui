@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type HttpHandler, HttpResponse, http } from "msw";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { AppStory } from "../../mocks/story-frame/AppStory";
 import { mailHandlers } from "../../mocks/story-frame/mail-handlers";
 import {
@@ -139,5 +139,20 @@ export const Desktop: Story = {
 		await expect(
 			await page().findByText(`${LENGTH} messages`, {}, routeLoad),
 		).toBeVisible();
+	},
+};
+
+/** Delete waits for the older mail: its own button turns, and Move is off. */
+export const DesktopActionWaits: Story = {
+	...PhoneWaitsForOlderMail,
+	globals: { viewport: { value: "desktop", isRotated: false } },
+	play: async () => {
+		await conversation();
+		const trash = page().getByRole("button", { name: "Move to Trash" });
+		await userEvent.click(trash);
+		await expect(await within(trash).findByRole("status")).toBeVisible();
+		await expect(
+			page().getByRole("button", { name: "Move to mailbox" }),
+		).toBeDisabled();
 	},
 };

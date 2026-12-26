@@ -68,7 +68,10 @@ import { useLayoutTier } from "../../hooks/useLayoutTier";
 import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { useToggleReadFor } from "../../hooks/useMarkAsRead";
 import { useMoveMessages } from "../../hooks/useMoveMessages";
-import { useOnConversation } from "../../hooks/useOnConversation";
+import {
+	useOnConversation,
+	useWaitingFiling,
+} from "../../hooks/useOnConversation";
 import { useRefreshControl } from "../../hooks/useRefreshControl";
 import { useRescueCandidates } from "../../hooks/useRescueCandidates";
 import { useResultCount } from "../../hooks/useResultCount";
@@ -623,6 +626,7 @@ function MailboxPaneProvider({
 		if (!owner) throw new Error("Missing original message account");
 		void onConversation(
 			focusedThread,
+			"delete",
 			"Couldn't delete this conversation",
 			(messages) =>
 				triageDelete(
@@ -648,6 +652,7 @@ function MailboxPaneProvider({
 		const asOpened = asOpenedNow();
 		void onConversation(
 			focusedThread,
+			"move",
 			"Couldn't move this conversation to Spam",
 			(messages) => {
 				recordRescueSentToJunk(telemetry, {
@@ -692,6 +697,7 @@ function MailboxPaneProvider({
 		const nextRead = !focusedThread.isRead;
 		void onConversation(
 			focusedThread,
+			"read",
 			`Couldn't mark this conversation as ${nextRead ? "read" : "unread"}`,
 			(messages) =>
 				triageToggleReadFor(
@@ -1077,6 +1083,7 @@ function MailboxReading() {
 		onToolbarMove,
 	} = useMailboxPane();
 	const hasThread = Boolean(conversation);
+	const waiting = useWaitingFiling(conversation?.threadId);
 	const { intelligenceOpen, onToggleIntelligence, onOpenIntelligence } =
 		useMailContext();
 
@@ -1118,6 +1125,7 @@ function MailboxReading() {
 						: undefined
 				}
 				moveContextLoading={mailboxAccountLoading}
+				waiting={waiting}
 			/>
 			<div className="min-h-0 flex-1 overflow-hidden">{detailPane}</div>
 		</section>
