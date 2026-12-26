@@ -381,6 +381,8 @@ describe("Drafts and the Outbox", () => {
 		it(`${list} says that there is no connection, and loads by itself`, async () => {
 			const mounted = open("/mail/inbox", answer);
 			await reads(mounted, SUBJECT);
+			// It is asked for after the rows, and says which folder is Drafts.
+			await mounted.queryClient.fetchQuery(sidebarOptions());
 
 			act(() => onlineManager.setOnline(false));
 			await go(url);
@@ -403,7 +405,10 @@ describe("Drafts and the Outbox", () => {
 			const mounted = open(url, answer);
 
 			await reads(mounted, "Couldn't load messages");
-			assert.match(mounted.text(), /Drafts|Outbox/);
+			await mounted.waitFor(
+				() => /Drafts|Outbox/.test(mounted.text()),
+				"the list's name",
+			);
 			assert.doesNotMatch(mounted.text(), CLAIMS_EMPTY);
 
 			state.isDown = false;
@@ -422,13 +427,20 @@ describe("Drafts and the Outbox", () => {
 				? httpError(500)
 				: answer(call),
 		);
-		await reads(mounted, "Couldn't load messages");
-		await mounted.flush();
+		await reads(mounted, "Drafts");
+		await mounted.waitFor(
+			() => mounted.queryAll("[aria-label='Loading messages']").length === 0,
+			"both answers",
+		);
+		assert.match(mounted.text(), /Couldn't load messages/);
 
 		isDown = false;
 		mounted.click(mounted.byText("button", "Retry"));
 		await reads(mounted, "draft-1");
-		assert.doesNotMatch(mounted.text(), /Couldn't load messages/);
+		await mounted.waitFor(
+			() => !mounted.text().includes("Couldn't load messages"),
+			"no failure",
+		);
 	});
 
 	it("Drafts is empty once both answers say so", async () => {

@@ -59,6 +59,12 @@ export const Drafts: Story = {
 		const folders = within(
 			await page().findByRole("dialog", { name: "Folders" }, routeLoad),
 		);
+		// Its count says that the outbox was read.
+		await folders.findByRole(
+			"link",
+			{ name: /^Outbox, \d+ unread/ },
+			routeLoad,
+		);
 		const [drafts] = await folders.findAllByRole("link", { name: /^Drafts/ });
 		onlineManager.setOnline(false);
 		await userEvent.click(drafts);
