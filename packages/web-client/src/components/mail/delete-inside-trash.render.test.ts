@@ -349,7 +349,6 @@ describe("deleting through the selection wizard", () => {
 		const selection = [ticked("m1", INBOX), ticked("m2", ARCHIVE)];
 		const mounted = await mountWizard(() => ({ selection }));
 
-		await press(mounted, "Continue");
 		await press(mounted, "Delete");
 
 		assert.deepEqual(await deletes(mounted, 2), [
