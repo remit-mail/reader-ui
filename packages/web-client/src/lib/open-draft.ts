@@ -1,5 +1,6 @@
 import type { RemitImapOutboxMessageResponse } from "@remit/api-http-client/types.gen.ts";
 import type { DraftData } from "../hooks/useSaveDraft";
+import type { ComposeAttachmentController } from "./compose-attachment-controller";
 import type { OtherText } from "./draft-text";
 import { readTakenOut } from "./taken-out";
 
@@ -42,6 +43,8 @@ export interface OpenDraft {
 	files: Promise<unknown>;
 	/** Where this tab keeps its text until the server has it. */
 	keptUnder: string | undefined;
+	/** From then on, any other text that waits is another message's. */
+	hasLookedForText: boolean;
 	/** What the last Send carries. */
 	sent: string | undefined;
 	/** What was typed after it, as a new message has it. */
@@ -57,6 +60,11 @@ export interface OpenDraft {
 	takenOut: Set<string>;
 	/** How many composers have it on screen. */
 	shownIn: number;
+	/**
+	 * Where its composer has it open, and the files there. On the other side of
+	 * 1024 pixels another composer opens at the same address and goes on with them.
+	 */
+	openAt: { place: string; files: ComposeAttachmentController } | undefined;
 	/** Its composer was closed, or has another draft open now. */
 	isLeft: boolean;
 	/** Sent or discarded, so nothing is saved to it any more. */
@@ -94,6 +102,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		unanswered: 0,
 		files: Promise.resolve(),
 		keptUnder: undefined,
+		hasLookedForText: false,
 		sent: undefined,
 		typedSince: undefined,
 		typedWhole: undefined,
@@ -102,6 +111,7 @@ export const newOpenDraft = (id: string | undefined): OpenDraft => {
 		isBeingSent: false,
 		takenOut: new Set(readTakenOut(id)),
 		shownIn: 0,
+		openAt: undefined,
 		isLeft: false,
 		isClosed: false,
 		isGone: false,
