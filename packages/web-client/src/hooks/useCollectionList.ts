@@ -56,6 +56,7 @@ export interface CollectionListData {
 	clearFilters: () => void;
 	pageCount: number;
 	isLoading: boolean;
+	isOffline: boolean;
 	isError: boolean;
 	error: unknown;
 	refetch: () => void;

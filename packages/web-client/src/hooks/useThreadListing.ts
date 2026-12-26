@@ -6,6 +6,7 @@ import {
 	useInfiniteQuery,
 } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { useNoConnection } from "./useNoConnection";
 
 export interface ThreadPage {
 	items?: RemitImapThreadMessageResponse[];
@@ -29,6 +30,8 @@ export interface ThreadListing {
 	isLoading: boolean;
 	/** The rows are another listing's, until this one answers. */
 	isPlaceholderData: boolean;
+	/** No connection, so nothing is known about the list. */
+	isOffline: boolean;
 	isError: boolean;
 	error: unknown;
 	refetch: () => void;
@@ -46,6 +49,7 @@ export function useThreadListing<Page extends ThreadPage, Key extends QueryKey>(
 		data,
 		isLoading,
 		isPlaceholderData,
+		isPaused,
 		isError,
 		error,
 		refetch,
@@ -54,18 +58,27 @@ export function useThreadListing<Page extends ThreadPage, Key extends QueryKey>(
 		isFetchingNextPage,
 		isFetchNextPageError,
 	} = useInfiniteQuery(options);
+	const isOffline = useNoConnection({
+		data,
+		isPlaceholderData,
+		isPaused,
+		error,
+	});
 
+	// The rows of the list before this one are not this one's.
+	const pages = isOffline ? undefined : data?.pages;
 	const threads = useMemo(
-		() => (data?.pages ?? []).flatMap((page) => page.items ?? []),
-		[data],
+		() => (pages ?? []).flatMap((page) => page.items ?? []),
+		[pages],
 	);
 
 	return {
 		threads,
-		pageCount: data?.pages.length ?? 0,
+		pageCount: pages?.length ?? 0,
 		isLoading,
 		isPlaceholderData,
-		isError: isError && !isFetchNextPageError,
+		isOffline,
+		isError: isError && !isFetchNextPageError && !isOffline,
 		error,
 		refetch,
 		fetchNextPage,

@@ -33,6 +33,7 @@ import {
 	cancelThreadListQueries,
 	EVERY_THREAD_LISTING,
 	invalidateThreadListQueries,
+	OPEN_THREAD,
 	patchThreadListQueries,
 	restoreThreadListQueries,
 	snapshotThreadListQueries,
@@ -166,16 +167,12 @@ export const useDeleteMessages = ({
 		},
 		onSettled: (data, _err, _vars, context) => {
 			if (!context) return;
-			if (data && data.failureCount > 0) {
-				invalidateThreadListQueries(queryClient, EVERY_THREAD_LISTING);
-				return;
-			}
-			if (threadId) {
-				queryClient.invalidateQueries({
-					queryKey: context.threadMessagesPrefix,
-				});
-			}
-			invalidateThreadListQueries(queryClient, context.listPrefixes);
+			invalidateThreadListQueries(
+				queryClient,
+				data && data.failureCount > 0
+					? EVERY_THREAD_LISTING
+					: [...context.listPrefixes, OPEN_THREAD],
+			);
 		},
 	});
 

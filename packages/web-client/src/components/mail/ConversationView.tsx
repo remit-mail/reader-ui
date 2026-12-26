@@ -5,6 +5,7 @@ import {
 	EmptyHeader,
 	EmptyTitle,
 	FailureAlert,
+	MessageListOffline,
 	MobileReadingPane,
 	type NeighbourMail,
 	Skeleton,
@@ -22,7 +23,13 @@ import { useKeyboardNavigation } from "../../hooks/useKeyboardNavigation";
 import { useMailboxAccount } from "../../hooks/useMailboxAccount";
 import { useMarkAsRead } from "../../hooks/useMarkAsRead";
 import { useIsDesktop } from "../../hooks/useMediaQuery";
+import { useNoConnection } from "../../hooks/useNoConnection";
 import { useToggleStar } from "../../hooks/useToggleStar";
+import { whyItFailed } from "../../lib/error-classifier";
+import {
+	keepOpenedFolders,
+	startOpenedFolders,
+} from "../../lib/opened-folders";
 import {
 	type ReplyMode,
 	useOpenReply,
@@ -102,9 +109,12 @@ export const ConversationView = ({
 	const {
 		data: messagesResponse,
 		isLoading,
+		isPlaceholderData,
+		isPaused,
 		isError,
 		error,
 		refetch,
+		isFetching,
 	} = useQuery({
 		// The API reads a conversation oldest first (#81) and no `order` is asked
 		// for: which turn came first is the thread's own fact, and which end of it
@@ -112,6 +122,12 @@ export const ConversationView = ({
 		...threadDetailOperationsListThreadMessagesOptions({
 			path: { threadId },
 		}),
+	});
+	const isOffline = useNoConnection({
+		data: messagesResponse,
+		isPlaceholderData,
+		isPaused,
+		error,
 	});
 
 	const messages = useMemo(
@@ -125,6 +141,17 @@ export const ConversationView = ({
 	// that led to it.
 	const orderedMessages = useMemo(() => [...messages].reverse(), [messages]);
 	const messageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+	// A move names the folder a message was in when the person opened it. The row they
+	// opened says so first: the conversation can already know better.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a row that changes later isn't what they opened.
+	useEffect(() => {
+		startOpenedFolders(spamRow);
+		return () => startOpenedFolders();
+	}, [threadId]);
+	useEffect(() => {
+		if (!isFetching) keepOpenedFolders(messages);
+	}, [messages, isFetching]);
 
 	// Track which messages are expanded
 	// By default, the latest message is expanded
@@ -444,6 +471,11 @@ export const ConversationView = ({
 		return isDesktop ? loading : onPhone(loading);
 	}
 
+	if (isOffline) {
+		const offline = <MessageListOffline />;
+		return isDesktop ? offline : onPhone(offline);
+	}
+
 	// A reply addressed over a conversation that never arrived says why the
 	// composer is not there, rather than repeating the read failure unchanged —
 	// otherwise pressing Reply on a failed thread changes the address and nothing
@@ -458,7 +490,7 @@ export const ConversationView = ({
 							? "Couldn't load this conversation, so there is nothing to answer"
 							: "Couldn't load this conversation"
 					}
-					error={error}
+					error={whyItFailed(error)}
 					onRetry={() => refetch()}
 				/>
 			</div>

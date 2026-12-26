@@ -29,7 +29,7 @@ import {
 	getAppPasswordUrl,
 	type SecurityMode,
 } from "../../lib/autodiscovery.js";
-import { whyItFailed } from "../settings/account-form-helpers.js";
+import { whyItFailed } from "../../lib/error-classifier";
 import { type Flow, FlowStep, useStepKeys } from "./FlowStep.js";
 
 export interface ServerConfig {

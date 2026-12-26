@@ -5,7 +5,11 @@ import { BlockedReason } from "./blocked-reason.js";
 import type { FolderRole } from "./folder-role.js";
 import { KeptResults, SearchingStatus } from "./kept-results.js";
 import type { ResultCount } from "./list-result-header.js";
-import { MessageListError, MessageListLoading } from "./message-list-state.js";
+import {
+	MessageListError,
+	MessageListLoading,
+	MessageListOffline,
+} from "./message-list-state.js";
 import { type SearchResult, SearchResultRow } from "./search-result-row.js";
 import { SearchTokenChips } from "./search-token-chip.js";
 import { SpamResultsOffer } from "./spam-results-offer.js";
@@ -82,11 +86,10 @@ export function partitionSpamResults(results: SearchResult[]): {
 	return { kept, spam };
 }
 
-/** The search failed: what went wrong, and the way to try again. */
-export interface SearchFailure {
-	message: string;
-	onRetry: () => void;
-}
+/** The search failed: what went wrong and the way to try again, or no connection. */
+export type SearchFailure =
+	| "offline"
+	| { message: string; onRetry: () => void };
 
 export interface SearchResultsProps {
 	/** The current query — narrows what's shown and bolds literal matches. */
@@ -363,7 +366,11 @@ export function SearchResults({
 					<MessageListLoading />
 				) : (
 					<KeptResults stale={stale}>
-						<MessageListError {...failure} />
+						{failure === "offline" ? (
+							<MessageListOffline />
+						) : (
+							<MessageListError {...failure} />
+						)}
 					</KeptResults>
 				)}
 			</div>

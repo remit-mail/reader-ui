@@ -1,0 +1,47 @@
+import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
+import { abandonedMutationOf } from "@remit/data-ports/message-settlement";
+import { MessageMutation } from "@remit/domain-enums";
+
+/**
+ * The folder each message of the open conversation was in when it came on screen.
+ *
+ * The app reads an open conversation again by itself, and another device or a
+ * filter may have moved a message by then. Where the screen doesn't say so, a move
+ * names the folder the person opened the message in.
+ */
+const opened = new Map<string, string>();
+
+type Placed = Pick<RemitImapThreadMessageResponse, "messageId" | "mailboxId">;
+
+/** Starts over with the row a conversation was opened from, or with nothing. */
+export const startOpenedFolders = (row?: Placed): void => {
+	opened.clear();
+	if (row) opened.set(row.messageId, row.mailboxId);
+};
+
+/**
+ * Adds what is new on screen. What leaves it stays known: a move that fails takes
+ * its message off the screen for a moment. A message whose move or delete was
+ * given up says so on screen, so it counts from the folder it is back in.
+ */
+export const keepOpenedFolders = (
+	messages: readonly RemitImapThreadMessageResponse[],
+): void => {
+	for (const message of messages)
+		if (
+			!opened.has(message.messageId) ||
+			abandonedMutationOf(message) !== MessageMutation.none
+		)
+			opened.set(message.messageId, message.mailboxId);
+};
+
+/** For messages the app itself moved: they count from where they are next read. */
+export const forgetOpenedFolders = (messageIds: readonly string[]): void => {
+	for (const messageId of messageIds) opened.delete(messageId);
+};
+
+/** A message to move, in the folder the person opened it in. */
+export const asOpened = ({ messageId, mailboxId }: Placed) => ({
+	id: messageId,
+	mailboxId: opened.get(messageId) ?? mailboxId,
+});

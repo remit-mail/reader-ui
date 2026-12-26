@@ -13,6 +13,7 @@ import {
 	sectionResults,
 	writeFailure,
 } from "../../lib/config-import";
+import { whyItFailed } from "../../lib/error-classifier";
 import { NetworkError } from "../../lib/network-error";
 import { onboardingHandlers } from "../../mocks/story-frame/onboarding-handlers";
 import {
@@ -21,7 +22,6 @@ import {
 } from "../onboarding/credential-steps";
 import type { Flow } from "../onboarding/FlowStep";
 import { StepWelcome } from "../onboarding/OnboardingWizard";
-import { whyItFailed } from "../settings/account-form-helpers";
 import { ConfigExportCard } from "../settings/ConfigExportCard";
 import {
 	accountsAllConnected,

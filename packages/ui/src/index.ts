@@ -233,6 +233,7 @@ export {
 	type MessageListFilter,
 	MessageListLoading,
 	MessageListLoadingMore,
+	MessageListOffline,
 } from "./components/message-list-state.js";
 export { MessageReportPanel } from "./components/message-report-panel.js";
 export {

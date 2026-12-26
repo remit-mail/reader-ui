@@ -1,4 +1,4 @@
-import { Inbox, LoaderCircle } from "../icons.js";
+import { CloudOff, Inbox, LoaderCircle } from "../icons.js";
 import { FailureAlert } from "./failure-alert.js";
 import { Button } from "./ui/button.js";
 import {
@@ -12,7 +12,7 @@ import {
 import { Skeleton } from "./ui/skeleton.js";
 
 /** Non-ready states the flat mailbox list can be in. "ready" renders rows. */
-export type ListState = "ready" | "loading" | "empty" | "error";
+export type ListState = "ready" | "loading" | "empty" | "offline" | "error";
 
 /** Eight rows in the shape of a message row: sender, subject, snippet. */
 export function MessageListLoading() {
@@ -153,6 +153,21 @@ function filteredHeadline(
 	if (query) return `No results for “${query}” in ${narrowing}`;
 	if (scopeLabel) return `No ${narrowing} in ${scopeLabel}`;
 	return `No ${narrowing}`;
+}
+
+/** There is no connection, so nobody knows what the list holds. It loads by itself. */
+export function MessageListOffline() {
+	return (
+		<Empty role="status" className="h-full">
+			<EmptyHeader>
+				<EmptyMedia variant="icon">
+					<CloudOff />
+				</EmptyMedia>
+				<EmptyTitle>No connection</EmptyTitle>
+				<EmptyDescription>Mail loads when you're online.</EmptyDescription>
+			</EmptyHeader>
+		</Empty>
+	);
 }
 
 /**

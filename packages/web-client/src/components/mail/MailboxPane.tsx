@@ -28,7 +28,6 @@ import type {
 	ThreadOperationsSearchThreadsData,
 } from "@remit/api-http-client/types.gen.ts";
 import {
-	formatErrorMessage,
 	inboxFilterConfig,
 	type MessageListFilter,
 	NoThreadSelected,
@@ -82,6 +81,7 @@ import { useTriageContext, useTriageLayer } from "../../hooks/useTriageLayer";
 import { useUpdateAddressFlags } from "../../hooks/useUpdateAddressFlags";
 import type { ConversationTarget } from "../../lib/conversation-target";
 import { dedupeThreadMessages } from "../../lib/dedupe-thread-messages";
+import { whyItFailed } from "../../lib/error-classifier";
 import {
 	filterReach,
 	hasInboxFilter,
@@ -93,6 +93,7 @@ import { junkDestination } from "../../lib/junk-destination";
 import { listNarrowing } from "../../lib/list-narrowing";
 import { useMailContext } from "../../lib/mail-context";
 import { useMailFreshness } from "../../lib/mail-freshness";
+import { asOpened } from "../../lib/opened-folders";
 import { isRescueCandidate } from "../../lib/rescue-candidates";
 import { recordRescueSentToJunk } from "../../lib/rescue-telemetry";
 import { shouldRequestResultCount } from "../../lib/result-count";
@@ -144,6 +145,7 @@ interface MailboxPaneContextValue {
 	/** The whole folder is listed, and there is nothing in it. */
 	isFolderEmpty: boolean;
 	isLoading: boolean;
+	isOffline: boolean;
 	isError: boolean;
 	error: unknown;
 	mailboxAccountId: string | undefined;
@@ -583,6 +585,7 @@ function MailboxPaneProvider({
 
 	const { toggleReadFor: triageToggleReadFor } = useToggleReadFor({
 		mailboxId,
+		threadId: focusedThread?.threadId,
 	});
 
 	const { junkMailboxId } = useJunkMailbox(mailboxAccountId);
@@ -662,13 +665,7 @@ function MailboxPaneProvider({
 			senderTrust: focusedThread.senderTrust ?? "unknown",
 			wasRescuable: isRescueCandidate(focusedThread),
 		});
-		triageMove(
-			messages.map((message) => ({
-				id: message.messageId,
-				mailboxId: message.mailboxId,
-			})),
-			junkDestinationId,
-		);
+		triageMove(messages.map(asOpened), junkDestinationId);
 	}, [
 		listCommandsRef,
 		junkDestinationId,
@@ -784,6 +781,7 @@ function MailboxPaneProvider({
 			listing.threads.length === 0 &&
 			!listing.hasNextPage,
 		isLoading: listing.isLoading,
+		isOffline: listing.isOffline,
 		isError: listing.isError,
 		error: listing.error,
 		mailboxAccountId,
@@ -857,6 +855,7 @@ function MailboxList({
 		threads,
 		isFolderEmpty,
 		isLoading,
+		isOffline,
 		isError,
 		error,
 		onDeleteMessages,
@@ -895,7 +894,7 @@ function MailboxList({
 	const listTitle = mailboxName ?? "Inbox";
 	const preset = useMemo(() => inboxFilterConfig(), []);
 	const searchFailure = isError
-		? { message: formatErrorMessage(error), onRetry }
+		? { message: whyItFailed(error), onRetry }
 		: undefined;
 
 	// The account owning this folder — undefined for the instant before
@@ -986,6 +985,7 @@ function MailboxList({
 			returnTo={returnTo}
 			isLoading={isLoading}
 			stale={stale}
+			isOffline={isOffline}
 			isError={isError}
 			error={error}
 			onRetry={onRetry}
@@ -1030,7 +1030,7 @@ function MailboxList({
 			shownSearch={shownSearch}
 			searchResults={searchResults}
 			searchLoading={isLoading}
-			searchFailure={searchFailure}
+			searchFailure={isOffline ? "offline" : searchFailure}
 			onSelectSearchResult={handleSelectSearchResult}
 			// A committed mailbox search renders in the body's own `MessageList`
 			// (its threads filter to the results), so the multi-select toolbar and
