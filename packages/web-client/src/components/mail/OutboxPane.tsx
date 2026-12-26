@@ -443,8 +443,18 @@ function OutboxList() {
 		);
 	}
 
-	if (failure === "offline") return <MessageListOffline />;
-	if (failure) return <MessageListError {...failure} />;
+	if (failure) {
+		return (
+			<div className="flex h-full flex-col">
+				<ListHeader title="Outbox" />
+				{failure === "offline" ? (
+					<MessageListOffline />
+				) : (
+					<MessageListError {...failure} />
+				)}
+			</div>
+		);
+	}
 
 	if (messages.length === 0) {
 		return (

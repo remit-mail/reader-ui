@@ -383,6 +383,7 @@ describe("Drafts and the Outbox", () => {
 			act(() => onlineManager.setOnline(false));
 			await go(url);
 			await reads(mounted, "No connection");
+			assert.match(mounted.text(), /Drafts|Outbox/);
 			assert.doesNotMatch(mounted.text(), CLAIMS_EMPTY);
 
 			act(() => onlineManager.setOnline(true));
@@ -400,6 +401,7 @@ describe("Drafts and the Outbox", () => {
 			const mounted = open(url, answer);
 
 			await reads(mounted, "Couldn't load messages");
+			assert.match(mounted.text(), /Drafts|Outbox/);
 			assert.doesNotMatch(mounted.text(), CLAIMS_EMPTY);
 
 			state.isDown = false;

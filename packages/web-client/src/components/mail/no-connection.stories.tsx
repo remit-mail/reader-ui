@@ -69,6 +69,26 @@ export const Drafts: Story = {
 
 export const Filters: Story = { args: { url: "/settings/filters" } };
 
+/** The accounts were read before the connection went, their filters weren't. */
+export const FiltersOfKnownAccounts: Story = {
+	args: { url: "/settings/labels" },
+	beforeEach: () => onlineManager.setOnline(true),
+	play: async () => {
+		await page().findAllByLabelText("Label name", {}, routeLoad);
+		onlineManager.setOnline(false);
+		await userEvent.click(
+			page().getByRole("button", { name: "Open settings menu" }),
+		);
+		await userEvent.click(
+			await page().findByRole("button", { name: "Filters" }),
+		);
+		await expect(
+			(await page().findAllByText("No connection", {}, routeLoad))[0],
+		).toBeVisible();
+		await expect(page().queryByText(/^No filters/)).toBeNull();
+	},
+};
+
 export const FolderRoles: Story = { args: { url: "/settings/folders" } };
 
 export const Labels: Story = { args: { url: "/settings/labels" } };
