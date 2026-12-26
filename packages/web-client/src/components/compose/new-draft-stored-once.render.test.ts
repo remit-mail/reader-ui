@@ -551,6 +551,32 @@ describe("an older draft with the same text, when the first save never arrived",
 		});
 });
 
+test("sends its own draft after the message is left, and not an older one with the same text", async () => {
+	savedBefore(text("Lunch"), undefined);
+	keys.clear();
+	stored.set("older", mail("older", "Lunch"));
+	losesAnswers = true;
+	let release = () => {};
+	answered = new Promise((resolve) => {
+		release = resolve;
+	});
+	await open(COMPOSE);
+	await opens("Lunch");
+	await dom.waitFor(() => posts().length === 1, "the save", 4000);
+	dom.click(dom.byText("button", "Send"));
+	await go("/mail/inbox");
+	losesAnswers = false;
+	release();
+	await dom.waitFor(() => http.to("/send").length > 0, "the Send", 5000);
+
+	const own = keys.get(String(posts()[0]?.body?.draftKey));
+	assert.deepEqual(
+		http.to("/send").map(({ path }) => path.split("/").at(-2)),
+		[own],
+	);
+	assert.equal(usedKeys().size, 1);
+});
+
 test("keeps a forward apart from another mail's forward with the same words", async () => {
 	savedBefore(text("Fwd: Invoice", { missingOriginalId: "mail-2" }), undefined);
 	keys.clear();

@@ -685,16 +685,17 @@ export const readMail = (
 	}).then(({ data }) => data);
 
 /**
- * The same draft without this key: the draft it was in can have moved, and an older
- * remit ignores the key. Only when nobody has the text open, because whoever types
- * on would write over a draft that can be another one.
+ * The same draft without this key: a From change gave it another id, or the text was
+ * kept before drafts had a key. It can be another draft with the same words, so only
+ * for a text that nobody has open or is sending: typing on would write over that
+ * draft, and a Send would send it.
  */
 const findSameDraft = async (
-	{ known, isLeft }: OpenDraft,
+	{ known, isLeft, isBeingSent }: OpenDraft,
 	data: DraftData,
 ): Promise<RemitImapOutboxMessageResponse | undefined> => {
 	// The last one is what is being saved now.
-	if (!isLeft || known.length < 2) return undefined;
+	if (!isLeft || isBeingSent || known.length < 2) return undefined;
 	const { data: list } = await outboxOperationsListOutboxMessages({
 		throwOnError: true,
 	});
