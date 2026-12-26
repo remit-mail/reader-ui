@@ -1049,6 +1049,9 @@ export const useSaveDraft = ({
 			};
 			draft.unanswered += 1;
 			const write = draft.writes
+				.then(() =>
+					data.accountId === draft.accountId ? undefined : draft.files,
+				)
 				.then(() => executeSave(draft, data, turn, answered))
 				.then(async (saved) => {
 					if (draft.turn === turn) return saved;
