@@ -1,0 +1,5 @@
+import{j as r}from"./iframe-CupnK-LR.js";import{O as s,o}from"./outbox-status-badge-Bb0eBbuo.js";import"./preload-helper-PPVm8Dsz.js";import"./circle-alert-CZCU8PJ6.js";import"./createLucideIcon-DFQQEYhr.js";import"./circle-check-big-0Yv3kve5.js";import"./clock-dlK01FE0.js";import"./loader-circle-CY2Txv76.js";import"./triangle-alert-DZtnsUo5.js";import"./cn-9uPUWyqs.js";import"./badge-BS4pm0_1.js";import"./index-BFE4cMjq.js";import"./useRenderElement-B_Ug7toX.js";const O={title:"Design System/Mail/OutboxStatusBadge",component:s},a=Object.keys(o),t={render:()=>r.jsx("div",{className:"flex flex-wrap items-center gap-3 p-4",children:a.map(e=>r.jsx(s,{status:e},e))})};t.parameters={...t.parameters,docs:{...t.parameters?.docs,source:{originalSource:`{
+  render: () => <div className="flex flex-wrap items-center gap-3 p-4">
+            {STATUSES.map(status => <OutboxStatusBadge key={status} status={status} />)}
+        </div>
+}`,...t.parameters?.docs?.source}}};const b=["Every"];export{t as Every,b as __namedExportsOrder,O as default};

@@ -1,0 +1,1 @@
+import{j as s}from"./iframe-CupnK-LR.js";import{c as e}from"./cn-9uPUWyqs.js";import{L as i}from"./loader-circle-CY2Txv76.js";function n({className:a,...r}){return s.jsx(i,{"data-slot":"spinner",role:"status","aria-label":"Loading",className:e("size-4 animate-spin",a),...r})}n.__docgenInfo={description:"",methods:[],displayName:"Spinner"};export{n as S};

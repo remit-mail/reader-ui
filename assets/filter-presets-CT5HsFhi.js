@@ -1,0 +1,1 @@
+import{c as t}from"./category-presentation-BH8V4nx6.js";const e={id:"unread",label:"Unread"},r={id:"flagged",label:"Starred"},a={id:"attachment",label:"Has attachment"};function n(){return{categories:[...t],filters:[e,r,a]}}function o(){return{categories:[...t],filters:[e,a]}}export{o as f,n as i};

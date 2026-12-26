@@ -1,0 +1,7 @@
+import{j as a}from"./iframe-CupnK-LR.js";import{C as r}from"./circle-alert-CZCU8PJ6.js";import{C as o}from"./circle-check-big-0Yv3kve5.js";import{C as s}from"./clock-dlK01FE0.js";import{L as u}from"./loader-circle-CY2Txv76.js";import{T as n}from"./triangle-alert-DZtnsUo5.js";import{c}from"./cn-9uPUWyqs.js";import{B as d}from"./badge-BS4pm0_1.js";const m={queued:{icon:s,label:"Queued",variant:"warning-light"},sending:{icon:u,label:"Sending…",variant:"info-light",spin:!0},sent:{icon:o,label:"Sent",variant:"success-light"},unfiled:{icon:n,label:"Sent, not filed",variant:"warning-light"},unconfirmed:{icon:n,label:"May have been sent",variant:"warning-light"},failed:{icon:r,label:"Failed",variant:"destructive-light"},blocked:{icon:n,label:"Blocked",variant:"warning-light"}};function f({status:i,className:t}){const e=m[i],l=e.icon;return a.jsxs(d,{variant:e.variant,className:t,children:[a.jsx(l,{className:c(e.spin&&"animate-spin")}),e.label]})}f.__docgenInfo={description:"Status-tinted icon + label for an outbox message row.",methods:[],displayName:"OutboxStatusBadge",props:{status:{required:!0,tsType:{name:"union",raw:`| "queued"
+| "sending"
+| "sent"
+| "unfiled"
+| "unconfirmed"
+| "failed"
+| "blocked"`,elements:[{name:"literal",value:'"queued"'},{name:"literal",value:'"sending"'},{name:"literal",value:'"sent"'},{name:"literal",value:'"unfiled"'},{name:"literal",value:'"unconfirmed"'},{name:"literal",value:'"failed"'},{name:"literal",value:'"blocked"'}]},description:""},className:{required:!1,tsType:{name:"string"},description:""}}};export{f as O,m as o};

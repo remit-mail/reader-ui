@@ -1,0 +1,53 @@
+{
+  "accessibility": {
+    "skipToContent": "Skip to main content"
+  },
+  "install": {
+    "title": "Install app",
+    "share": "Tap Share in Safari.",
+    "file": "Open the File menu in Safari.",
+    "homeScreen": "Choose Add to Home Screen.",
+    "dock": "Choose Add to Dock.",
+    "close": "Got it",
+    "dismiss": "Dismiss install option",
+    "hidden": "The install option is hidden on this device.",
+    "restore": "Show install option again"
+  },
+  "offlineStorage": {
+    "usage": "Storage used by this app: {{usage}} MiB",
+    "remove": "Remove downloads",
+    "startupFailed": "Downloaded mail could not be opened. Remove downloads on this device to reopen the app.",
+    "removeAndReload": "Remove downloads and reload",
+    "failed": "Downloads could not be updated",
+    "removeFailed": "Downloads could not be removed. Try again."
+  },
+  "addCalendar": {
+    "title": "Add calendar",
+    "busy": "Adding…"
+  },
+  "subscribeCalendar": {
+    "title": "Subscribe to a calendar",
+    "intro": "Paste the secret address of a Google calendar, or the iCal address of any other one. It shows here read-only.",
+    "refreshes": "Changes show when you open your calendar, and while it stays open.",
+    "readOnly": "Its events cannot be edited here.",
+    "stepsTitle": "Find the address in Google",
+    "stepOpen": "On a computer, open <a>Google Calendar</a>.",
+    "stepSettings": "At the top right, click the gear, then “Settings”.",
+    "stepCalendar": "On the left, under “Settings for my calendars”, click your calendar.",
+    "stepIntegrate": "Click “Integrate calendar”.",
+    "stepCopy": "Copy the link under “Secret address in iCal format”.",
+    "onPhone": "You can also open Remit on that computer and paste it there. The calendar then shows on this device too.",
+    "notThere": "No secret address there? A work or school may have turned off sharing. Ask its administrator.",
+    "address": "Calendar address",
+    "addressHint": "This address is the password to the calendar, so don't share it. Remit never shows it in full again.",
+    "name": "Calendar name",
+    "nameExample": "Team rota",
+    "submit": "Subscribe",
+    "busy": "Subscribing…",
+    "failed": "The calendar was not added.",
+    "failedAddress": "That isn't the web address of a calendar. Copy the whole address again. It starts with https:// and Google's ends in .ics.",
+    "failedRead": "Remit couldn't read a calendar at this address. Copy it again and check that it is the secret one: Google's public address only works for a calendar that everyone can see. If it still fails, try again later.",
+    "failedTooLarge": "This calendar is too large for Remit: a calendar can be at most {{limit}} MB. Add a smaller one: in Google you can make a new calendar, copy only the events you need to it, and add that one.",
+    "failedOther": "Remit couldn't do this right now. Check your connection and try again."
+  }
+}

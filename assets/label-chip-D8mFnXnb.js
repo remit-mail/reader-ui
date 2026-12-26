@@ -1,0 +1,4 @@
+import{j as s}from"./iframe-CupnK-LR.js";import{c as r}from"./cn-9uPUWyqs.js";import{i as n,l as a}from"./label-color-BDJ-ZUeE.js";import{B as i}from"./badge-BS4pm0_1.js";function l({label:e,className:o}){const t=n(e.color)?a[e.color]:a.Default;return s.jsxs(i,{variant:"secondary",className:o,children:[s.jsx("span",{className:r("size-1.5 shrink-0 rounded-full",t)}),s.jsx("span",{className:"truncate",children:e.name})]})}l.__docgenInfo={description:`A label applied to a message (issue #26) — a colored dot plus its name, the
+same shape a category badge takes. \`color\` renders from
+the literal palette (never a semantic tone): a label's color is a user
+choice, not a status the design system assigns meaning to.`,methods:[],displayName:"LabelChip",props:{label:{required:!0,tsType:{name:"LabelChipData"},description:""},className:{required:!1,tsType:{name:"string"},description:""}}};export{l as L};

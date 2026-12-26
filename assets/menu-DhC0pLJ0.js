@@ -1,0 +1,1 @@
+import{c as e}from"./createLucideIcon-DFQQEYhr.js";const n={name:"chevron-left",size:24,node:[["path",{d:"m15 18-6-6 6-6",key:"1wnfg3"}]]};n.node;const t=e(n);const a={name:"menu",size:24,node:[["path",{d:"M4 5h16",key:"1tepv9"}],["path",{d:"M4 12h16",key:"1lakjw"}],["path",{d:"M4 19h16",key:"1djgab"}]]};a.node;const c=e(a);export{t as C,c as M};

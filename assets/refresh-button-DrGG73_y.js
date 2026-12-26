@@ -1,0 +1,14 @@
+import{j as s}from"./iframe-CupnK-LR.js";import{C as u}from"./circle-alert-CZCU8PJ6.js";import{C as f}from"./circle-check-big-0Yv3kve5.js";import{R as m}from"./refresh-cw-DU7Yt_QE.js";import{c as p}from"./cn-9uPUWyqs.js";import{B as g}from"./button-DpGhY1ZP.js";function y({state:r,onRefresh:l,label:e,errorMessage:a,hasUpdate:n,className:c}){const i=r==="refreshing",t=r==="error",o=r==="success",d=t?s.jsx(u,{className:"size-4 text-destructive"}):o?s.jsx(f,{className:"size-4 text-success"}):s.jsx(m,{className:p("size-4",i&&"animate-spin")}),h=t?`${e} — failed: ${a??"try again"}`:i?`${e} — refreshing`:o?`${e} — up to date`:n?`${e} — new mail`:e;return s.jsxs("div",{className:"relative inline-flex",children:[s.jsx(g,{variant:"ghost",size:"icon-sm",onClick:l,disabled:i,"aria-label":h,"aria-busy":i||void 0,title:t?a:e,className:c,children:d}),r==="idle"&&n&&s.jsx("span",{"aria-hidden":"true",className:"absolute right-1 top-1 size-1.5 rounded-full bg-link"})]})}y.__docgenInfo={description:`The one refresh control, shared by the inbox header, the unified inbox header
+and the shell's global refresh — three call sites, one affordance. States:
+
+- idle: a plain refresh glyph, optionally carrying the "new mail" dot.
+- refreshing: the same glyph spinning, disabled — never a second click
+  stacked on the one in flight.
+- success: a brief checkmark, the caller's cue that nothing was left
+  unresolved (reverts to idle on its own after a beat).
+- error: an alert glyph naming what failed, in the tooltip and the
+  accessible name; clicking it retries the same action. A refresh that
+  never answers must land here, not spin forever.`,methods:[],displayName:"RefreshButton",props:{state:{required:!0,tsType:{name:"union",raw:'"idle" | "refreshing" | "success" | "error"',elements:[{name:"literal",value:'"idle"'},{name:"literal",value:'"refreshing"'},{name:"literal",value:'"success"'},{name:"literal",value:'"error"'}]},description:""},onRefresh:{required:!0,tsType:{name:"signature",type:"function",raw:"() => void",signature:{arguments:[],return:{name:"void"}}},description:""},label:{required:!0,tsType:{name:"string"},description:'What this refreshes, e.g. "Refresh inbox", "Refresh unified inbox". Also the\nretry action\'s name while `state` is "error".'},errorMessage:{required:!1,tsType:{name:"string"},description:'What failed and the likely fix, shown as the tooltip and appended to the\naccessible name. Required once `state` is "error" — a failure with\nnothing said is a dead button.'},hasUpdate:{required:!1,tsType:{name:"boolean"},description:`Mail arrived since this was last acted on — the once-a-minute background
+poll's own signal, surfaced as a quiet dot rather than reloading anything.
+Only shown at rest; a refresh already in flight or just finished has
+nothing left to point at.`},className:{required:!1,tsType:{name:"string"},description:""}}};export{y as R};

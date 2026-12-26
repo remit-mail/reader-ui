@@ -1,0 +1,1 @@
+const o=s=>()=>{const t=Date,a=t.parse(s)-t.now();class e extends t{constructor(...n){super(...n.length===0?[e.now()]:n)}static now(){return t.now()+a}static[Symbol.hasInstance](n){return n instanceof t}}return globalThis.Date=e,()=>{globalThis.Date=t}};export{o as c};

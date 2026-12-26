@@ -1,0 +1,1 @@
+import{h as n}from"./index-DuLGg0el.js";import{h as o,m as h}from"./mail-world-vIoa8J8Z.js";const p=e=>{const d=e.threads.map(o),t=new Map(d.map(s=>[s.addressId,s]));let r=()=>{},a=Promise.resolve();return{handlers:[n.get("/api/addresses/search",()=>a),...h({...e,addresses:[...t.values()]})],hold:()=>{a=new Promise(s=>{r=s})},answer:()=>r()}};export{p as h};

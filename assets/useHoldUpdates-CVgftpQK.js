@@ -1,0 +1,1 @@
+import{r as a}from"./iframe-CupnK-LR.js";import"./app-info-DRgg97cV.js";const r=new Set;let o=!1;const s=e=>(r.add(e),()=>{r.delete(e)}),l=()=>o;let t=0;s(()=>t>0);const n=async e=>{t++;try{return await e()}finally{t--}},c=(e=!0)=>{a.useEffect(()=>e?s(()=>!0):void 0,[e])};export{n as h,l as i,s as r,c as u};

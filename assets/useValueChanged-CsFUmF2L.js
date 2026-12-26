@@ -1,0 +1,1 @@
+import{r as o}from"./iframe-CupnK-LR.js";import{u as s,d as c}from"./useButton-DZEnqrMk.js";function f(e,a){const r=o.useRef(e),t=s(a);c(()=>{r.current!==e&&t(r.current),r.current=e},[e,t])}export{f as u};

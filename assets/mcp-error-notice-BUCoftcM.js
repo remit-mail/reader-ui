@@ -1,0 +1,1 @@
+import{j as e}from"./iframe-CupnK-LR.js";import{F as o}from"./failure-alert-Dteuzayf.js";function t({error:r}){return e.jsx(o,{title:r.message,error:r.fix,reportHref:r.reportUrl})}t.__docgenInfo={description:"",methods:[],displayName:"McpErrorNotice",props:{error:{required:!0,tsType:{name:"McpPageError"},description:""}}};export{t as M};
