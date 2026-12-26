@@ -15,7 +15,7 @@ const goneFromServer = http.get("/api/messages/msg-q3-planning", () =>
 	HttpResponse.json(
 		{
 			code: "message_gone_from_server",
-			message: "This message is no longer on the mail server.",
+			message: "This message is no longer in its folder on the mail server.",
 			details: { messageId: "msg-q3-planning" },
 		},
 		{ status: 404 },
@@ -41,10 +41,13 @@ export const MovedOrDeletedElsewhere: Story = {
 		await page.findAllByText("Q3 planning", {}, routeLoad);
 		await expect(
 			await page.findByText(
-				"This message is no longer on the mail server.",
+				"This message is no longer in its folder on the mail server.",
 				{},
 				routeLoad,
 			),
+		).toBeVisible();
+		await expect(
+			page.getByText("Another mail app may have moved or deleted it."),
 		).toBeVisible();
 	},
 };
