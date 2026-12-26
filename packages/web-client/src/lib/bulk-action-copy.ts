@@ -180,12 +180,8 @@ export const refusedDeleteBanner = (
 		};
 	}
 	return {
-		severity: "warning",
-		title: `Couldn't delete ${what} yet`,
-		detail:
-			refused > 1
-				? "Something else moved them while the delete was being prepared. They are back where they now sit — try again."
-				: "Something else moved it while the delete was being prepared. It is back where it now sits — try again.",
+		...refusedMoveBanner(refused, asked),
+		title: `Couldn't delete ${what}`,
 	};
 };
 

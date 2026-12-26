@@ -131,23 +131,6 @@ export const asRetry = (target: BulkActionTarget): BulkActionTarget => ({
 });
 
 /**
- * The body of one delete call. Every row in a batch shares its folder and
- * `permanent` (`chunkTargets`), so any one of them speaks for the batch.
- */
-export const deleteBody = (
-	messageIds: string[],
-	row?: Pick<BulkActionTarget, "permanent"> &
-		Partial<Pick<BulkActionTarget, "mailboxId">>,
-) =>
-	row?.permanent === undefined
-		? { messageIds }
-		: {
-				messageIds,
-				permanent: row.permanent,
-				expectedMailboxId: row.mailboxId,
-			};
-
-/**
  * Split `targets` into chunks of at most `size` that each carry exactly one
  * account (#872).
  *
@@ -158,9 +141,8 @@ export const deleteBody = (
  * cover whatever was ticked, and this is where that becomes one call per
  * account.
  *
- * Once a permanent delete is confirmed, `permanent` and the folder are
- * properties of the batch too, so a row to erase and a row to move to Trash
- * never share one. `perFolder` splits by folder without that, for a move.
+ * A move or delete call names one folder and either erases or moves, so
+ * `perFolder` splits by those too.
  *
  * Plain ids are already scoped to one account.
  *
@@ -176,9 +158,9 @@ export const chunkTargets = (
 		const batch =
 			typeof target === "string"
 				? undefined
-				: target.permanent === undefined && !perFolder
-					? target.accountId
-					: `${target.accountId}|${target.permanent}|${target.mailboxId}`;
+				: perFolder
+					? `${target.accountId}|${target.permanent}|${target.mailboxId}`
+					: target.accountId;
 		const id = typeof target === "string" ? target : target.id;
 		const held = batches.get(batch);
 		if (held) {
@@ -193,7 +175,15 @@ export const chunkTargets = (
 export interface BatchResult {
 	successCount: number;
 	failureCount: number;
+	/** What a move or a delete took. Not every call says so. */
+	messages?: readonly { messageId: string }[];
 }
+
+/** The ids a batch was applied to, as far as the answer says which. */
+const takenOf = (ids: string[], answer: BatchResult | undefined): string[] =>
+	answer?.failureCount
+		? (answer.messages ?? []).map(({ messageId }) => messageId)
+		: ids;
 
 /** Applies the action to one batch of ids (≤100) with a single bulk call. */
 export type ApplyBatch = (
@@ -222,6 +212,8 @@ export interface BulkActionOutcome {
 	 * folded in here (see the module header).
 	 */
 	failedIds: string[];
+	/** Ids the server is known to have applied it to. */
+	takenIds: string[];
 	/**
 	 * Rows the server reached and refused: their placement changed under the
 	 * run, so the action never claimed them (imap-mutations R3). Summed across
@@ -263,21 +255,24 @@ export const runChunkedAction = async (
 	let done = 0;
 	let refused = 0;
 	const failedIds: string[] = [];
+	const takenIds: string[] = [];
 
 	for (let i = 0; i < chunks.length; i++) {
 		if (signal.aborted) {
 			failedIds.push(...chunks.slice(i).flat());
-			return { done, failedIds, refused, cancelled: true };
+			return { done, failedIds, takenIds, refused, cancelled: true };
 		}
 		const chunk = chunks[i];
 		const attempted = await attempt(applyBatch(chunk, signal));
 		if (!attempted.ok) {
 			failedIds.push(...chunks.slice(i).flat());
-			if (signal.aborted) return { done, failedIds, refused, cancelled: true };
+			if (signal.aborted)
+				return { done, failedIds, takenIds, refused, cancelled: true };
 			onProgress({ done, total });
 			return {
 				done,
 				failedIds,
+				takenIds,
 				refused,
 				cancelled: false,
 				error: attempted.error,
@@ -285,11 +280,12 @@ export const runChunkedAction = async (
 			};
 		}
 		refused += attempted.value?.failureCount ?? 0;
+		takenIds.push(...takenOf(chunk, attempted.value));
 		done += chunk.length;
 		onProgress({ done, total });
 	}
 
-	return { done, failedIds, refused, cancelled: false };
+	return { done, failedIds, takenIds, refused, cancelled: false };
 };
 
 /**
@@ -307,7 +303,7 @@ export const runChunkedAction = async (
  * nothing itself. It hands back what it didn't reach, for a hook whose error
  * names all of it.
  *
- * Targets retain their account for the shared runner's account splitting.
+ * Targets, which only a delete sends, are split by account and folder.
  * Plain ids are for selections already scoped to one account.
  *
  * These callers have no Stop control to wire a signal to — a mutation over a
@@ -318,7 +314,7 @@ export const runChunkedMutation = async (
 	ids: readonly (string | BulkActionTarget)[],
 	send: (chunk: string[]) => Promise<BatchResult>,
 ): Promise<BulkActionOutcome> =>
-	runChunkedAction(ids, send, () => {}, NEVER_ABORTED);
+	runChunkedAction(ids, send, () => {}, NEVER_ABORTED, true);
 
 export interface BulkRunOutcome {
 	done: number;
