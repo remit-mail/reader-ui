@@ -149,12 +149,14 @@ export const restoreThreadListQueries = (
 	}
 };
 
+/** Asks once for each listing, also for one that several prefixes cover. */
 export const invalidateThreadListQueries = (
 	queryClient: QueryClient,
 	prefixes: ReadonlyArray<readonly unknown[]>,
-): Promise<unknown> =>
-	Promise.all(
-		prefixes.map((queryKey) =>
-			queryClient.invalidateQueries(listingsUnder(queryKey)),
-		),
-	);
+): Promise<unknown> => {
+	const listings = prefixes.map(listingsUnder);
+	return queryClient.invalidateQueries({
+		predicate: (query) =>
+			listings.some((listing) => matchQuery(listing, query)),
+	});
+};

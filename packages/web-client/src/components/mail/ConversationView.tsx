@@ -222,17 +222,9 @@ export const ConversationView = ({
 		}
 	}, [messages, focusedIndex, toggleExpanded]);
 
-	const openMessages = useMemo(
-		() => messages.filter(({ messageId }) => expandedIds.has(messageId)),
-		[messages, expandedIds],
-	);
-	const openRowIds = useMemo(
-		() => new Set(openMessages.map(({ threadMessageId }) => threadMessageId)),
-		[openMessages],
-	);
 	useMarkAsRead({
 		messages,
-		expandedIds: openRowIds,
+		expandedIds,
 		threadId,
 		mailboxId,
 	});
@@ -404,6 +396,9 @@ export const ConversationView = ({
 	if (drawer.open && !(isDrawersThread && (drawerEmail || isComing)))
 		setDrawer({ ...drawer, open: false });
 	// One open email that the bar also acts on needs no line saying so.
+	const openMessages = messages.filter(({ messageId }) =>
+		expandedIds.has(messageId),
+	);
 	const saysWhich =
 		barEmail !== undefined &&
 		threadId === currentThreadId &&

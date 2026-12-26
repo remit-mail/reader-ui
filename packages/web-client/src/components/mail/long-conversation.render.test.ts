@@ -324,6 +324,26 @@ describe("a conversation of 130 mails", () => {
 		assert.deepEqual(batches("/messages/delete"), [100, 30]);
 	});
 
+	it("is marked unread and then deleted when both are asked for while it loads", async () => {
+		const opening = openConversation(DESKTOP, {
+			length: 130,
+			opened: mail(130),
+			folder: "projects",
+		});
+		const release = holdLaterPages();
+		const mounted = await opening;
+
+		press(mounted, "u");
+		press(mounted, "#");
+		release();
+
+		await mounted.waitFor(() => inFolder("trash") === 130, "130", 5_000);
+		await settle(mounted);
+		assert.deepEqual(batches("/messages/flags"), [100, 30]);
+		assert.deepEqual(batches("/messages/delete"), [100, 30]);
+		assert.doesNotMatch(mounted.text(), /Couldn't/);
+	});
+
 	it("is deleted whole when Delete comes before its first page", async () => {
 		const opening = startOpening(DESKTOP, {
 			length: 130,

@@ -5,10 +5,10 @@ import { useErrorBanners } from "../components/ui/error-banner-context";
 import { conversationOptions, loadConversation } from "../lib/conversation";
 
 /**
- * The conversations an action is waiting for. A second press, on whichever button
- * or key, would act on mail that the first is about to take.
+ * The actions that wait for their conversation. A second press for the same one,
+ * on whichever button or key, would act on mail that the first is about to take.
  */
-const loading = new Set<string>();
+const waiting = new Set<string>();
 
 /**
  * Runs an action on every message of a conversation, not only on the row that
@@ -33,10 +33,11 @@ export const useOnConversation = () => {
 				act([thread]);
 				return;
 			}
-			if (loading.has(threadId)) return;
-			loading.add(threadId);
+			const action = `${failedTitle}:${threadId}`;
+			if (waiting.has(action)) return;
+			waiting.add(action);
 			await loadConversation(queryClient, threadId)
-				.finally(() => loading.delete(threadId))
+				.finally(() => waiting.delete(action))
 				.then(
 					(messages) => act(messages.length > 0 ? messages : [thread]),
 					(error) =>

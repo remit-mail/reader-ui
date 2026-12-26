@@ -105,7 +105,7 @@ export const selectMessagesToMarkRead = (
 		.filter(
 			(m) =>
 				!m.isRead &&
-				expandedIds.has(m.threadMessageId) &&
+				expandedIds.has(m.messageId) &&
 				!alreadyMarked.has(m.messageId) &&
 				!pending.has(m.messageId),
 		)
@@ -146,14 +146,10 @@ export const useMarkAsRead = ({
 	);
 
 	useEffect(() => {
-		const openIds = new Set(
-			messages
-				.filter(({ threadMessageId }) => expandedIds.has(threadMessageId))
-				.map(({ messageId }) => messageId),
-		);
+		const openIds = messages.length > 0 ? expandedIds : undefined;
 		for (const id of openIdsRef.current ?? [])
-			if (!openIds.has(id)) keptUnreadRef.current.delete(id);
-		openIdsRef.current = messages.length > 0 ? openIds : undefined;
+			if (!openIds?.has(id)) keptUnreadRef.current.delete(id);
+		openIdsRef.current = openIds;
 	}, [messages, expandedIds]);
 
 	// Nobody asked for this write and nobody is waiting on it — it fires after a
