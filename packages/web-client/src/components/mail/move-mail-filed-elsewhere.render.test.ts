@@ -142,7 +142,7 @@ const openMail = async (options: DomOptions, others: string[] = []) => {
 			};
 		}
 		if (path.endsWith(`/threads/${THREAD_ID}/messages`))
-			return rowsWhere(() => true);
+			return { items: rowsWhere(() => true).items.reverse() };
 		if (path.includes("/messages/")) return describedMessage;
 		const listed = path.match(/\/mailboxes\/([^/]+)\/threads/)?.[1];
 		if (listed) return rowsWhere((mailboxId) => mailboxId === listed);
