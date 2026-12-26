@@ -678,9 +678,11 @@ const settled = (promise: Promise<unknown>): Promise<void> =>
 /** Past the copy in the browser, which the composer shows. */
 export const readMail = (
 	outboxMessageId: string,
+	signal?: AbortSignal,
 ): Promise<RemitImapOutboxMessageResponse> =>
 	outboxDetailOperationsGetOutboxMessage({
 		path: { outboxMessageId },
+		signal,
 		throwOnError: true,
 	}).then(({ data }) => data);
 
