@@ -15,9 +15,16 @@ import { holdsTypedText, trackTypedText } from "./typed-text";
 const TEN_MINUTES = 10 * 60_000;
 const LEFT_UNSAVED = "remit:left-unsaved";
 /** The browser keeps a page for the Back button for about ten minutes, and drops
- * it as soon as any tab finds a new worker. */
+ * it as soon as any tab finds a new worker. Each page that leaves has a note of
+ * its own, because another page may still be away when this one comes back. */
 const leftUnsaved = (): boolean =>
-	Date.now() - Number(localStorage.getItem(LEFT_UNSAVED)) < TEN_MINUTES;
+	Object.keys(localStorage).some((key) => {
+		if (!key.startsWith(LEFT_UNSAVED)) return false;
+		if (Date.now() - Number(localStorage.getItem(key)) < TEN_MINUTES)
+			return true;
+		localStorage.removeItem(key);
+		return false;
+	});
 
 const blockers = new Set<() => boolean>();
 let prepared = false;
@@ -235,17 +242,13 @@ export const installPwaUpdateCoordinator = (
 			signal?.addEventListener("abort", abort, { once: true });
 			if (signal?.aborted) abort();
 			else resume();
-			// The tabs share one note. A page that comes back takes back only its own,
-			// and restores the one it replaced: that page may still be away.
-			let own = "";
-			let replaced = "";
+			let note = "";
 			window.addEventListener(
 				"pagehide",
 				(event) => {
 					if (event.persisted && !canUpdate()) {
-						replaced = localStorage.getItem(LEFT_UNSAVED) ?? "";
-						own = String(Date.now());
-						localStorage.setItem(LEFT_UNSAVED, own);
+						note = `${LEFT_UNSAVED}:${Math.random()}`;
+						localStorage.setItem(note, String(Date.now()));
 					}
 					pause();
 				},
@@ -255,8 +258,7 @@ export const installPwaUpdateCoordinator = (
 				"pageshow",
 				(event) => {
 					if (!event.persisted) return;
-					if (localStorage.getItem(LEFT_UNSAVED) === own)
-						localStorage.setItem(LEFT_UNSAVED, replaced);
+					localStorage.removeItem(note);
 					resume();
 				},
 				{ signal },

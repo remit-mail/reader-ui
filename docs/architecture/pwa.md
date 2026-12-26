@@ -108,11 +108,11 @@ put back, a tab that followed both moves stays on the older build until the user
 reloads it. A new build has a new build time, so it is not affected.
 
 Chromium drops a page kept for the Back button as soon as any tab finds a new
-worker. So a tab that leaves with unsaved work notes the time in local storage.
-For ten minutes, about as long as the browser keeps the page, no open tab asks
-for a new worker or a takeover. A page that comes back takes back only its own
-note, because another page may still be away. A page load in another tab can
-still find the release in that time, and the page is then lost.
+worker. So a page that leaves with unsaved work puts a note of its own, with the
+time, in local storage. For ten minutes, about as long as the browser keeps the
+page, no open tab asks for a new worker or a takeover. A page that comes back
+removes only its own note, because another page may still be away. A page load in
+another tab can still find the release in that time, and the page is then lost.
 
 A client from before the typed-text guard asks the worker an older question,
 which this worker leaves unanswered. That client would reload on an answer, also

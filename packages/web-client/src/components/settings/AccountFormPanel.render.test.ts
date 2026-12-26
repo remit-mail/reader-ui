@@ -79,8 +79,15 @@ it("holds back an app update while it is open", async () => {
 	const dom = mount({ account });
 	await dom.flush();
 	assert.equal(canUpdate(), false);
-	dom.close();
-	harness = undefined;
+	// Settings keeps the panel mounted when it closes.
+	dom.renderApp(
+		createElement(AccountFormPanel, {
+			isOpen: false,
+			onClose: () => undefined,
+			account,
+		}),
+	);
+	await dom.flush();
 	assert.equal(canUpdate(), true);
 });
 
