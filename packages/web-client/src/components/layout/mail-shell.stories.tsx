@@ -240,10 +240,7 @@ export const PhoneFolders: Story = {
 	args: { url: "/mail/inbox#nav" },
 	globals: phone,
 	parameters: { msw: { handlers: mailHandlers(fullWorld) } },
-	beforeEach: () => {
-		localStorage.setItem("remit:last-account", WORK);
-		return () => localStorage.removeItem("remit:last-account");
-	},
+	beforeEach: () => localStorage.setItem("remit:last-account", WORK),
 	play: async () => {
 		const drawer = within(await folders());
 		await expect(
@@ -265,7 +262,6 @@ export const PhoneOpensAFolder: Story = {
 	args: { url: inbox },
 	globals: phone,
 	parameters: { msw: { handlers: mailHandlers(fullWorld) } },
-	beforeEach: () => () => localStorage.removeItem("remit:last-account"),
 	play: async () => {
 		await page().findByText("Q3 planning");
 		const mail = page().getByRole("button", { name: "Mail" });
