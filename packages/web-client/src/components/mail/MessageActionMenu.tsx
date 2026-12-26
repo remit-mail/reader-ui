@@ -88,7 +88,7 @@ export const MessageActionMenu = ({
 	onCheckAgain,
 }: MessageActionMenuProps) => {
 	const queryClient = useQueryClient();
-	const { pushError } = useErrorBanners();
+	const { pushError, solved } = useErrorBanners();
 
 	const { mutate: updateFlags, isPending: isUpdatingFlags } = useMutation({
 		...messageBulkOperationsUpdateFlagsMutation(),
@@ -114,6 +114,7 @@ export const MessageActionMenu = ({
 				previousThreadsList,
 			};
 		},
+		onSuccess: (_data, variables) => solved("read", variables.body.messageIds),
 		onError: (err, variables, context) => {
 			if (context) {
 				restoreThreadListQueries(queryClient, context.previousThreadsList);
@@ -123,6 +124,7 @@ export const MessageActionMenu = ({
 				title: isReadNext ? "Couldn't mark as read" : "Couldn't mark as unread",
 				detail: formatErrorDetail(err),
 				error: err,
+				unsolved: { wanted: "read", ids: variables.body.messageIds },
 			});
 		},
 		onSettled: (_data, _err, _vars, context) => {
@@ -166,9 +168,9 @@ export const MessageActionMenu = ({
 	};
 
 	const handleDelete = () => {
-		const owner = accountId ?? mailboxAccountId;
-		if (!owner) throw new Error("Missing original message account");
-		deleteMessages([{ id: messageId, mailboxId, accountId: owner }]);
+		void deleteMessages([
+			{ id: messageId, mailboxId, accountId: accountId ?? mailboxAccountId },
+		]);
 	};
 
 	const handleToggleTrusted = () => {

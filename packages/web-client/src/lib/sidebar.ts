@@ -89,6 +89,26 @@ export const sidebarOptions = () =>
 		staleTime: Infinity,
 	});
 
+/** No account lists the folder. Waiting will not change that. */
+export const MAILBOX_ACCOUNT_MISSING =
+	"Couldn't find this mailbox's account — reload to try again";
+
+/** The account a folder belongs to, once the folders are here. */
+export const accountOfMailbox = async (
+	queryClient: QueryClient,
+	mailboxId: string,
+): Promise<string> => {
+	const isIt = (row: RemitImapSidebarFolderRow) => row.mailboxId === mailboxId;
+	const known = await queryClient.ensureQueryData(sidebarOptions());
+	const folder =
+		known.folders.find(isIt) ??
+		(
+			await queryClient.fetchQuery({ ...sidebarOptions(), staleTime: 0 })
+		).folders.find(isIt);
+	if (!folder) throw new Error(MAILBOX_ACCOUNT_MISSING);
+	return folder.accountId;
+};
+
 /**
  * Matches the unified inbox's unread count under every filter, or only under
  * those that carry `criteria`.

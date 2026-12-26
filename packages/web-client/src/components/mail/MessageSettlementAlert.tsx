@@ -72,8 +72,7 @@ export function MessageSettlementAlert({
 	});
 
 	const onDeleteAgain = useCallback(() => {
-		if (!scopedAccountId) throw new Error("Missing original message account");
-		deleteMessages([
+		void deleteMessages([
 			{
 				id: threadMessage.messageId,
 				mailboxId: threadMessage.mailboxId,

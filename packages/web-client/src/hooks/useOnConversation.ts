@@ -1,28 +1,32 @@
 import type { RemitImapThreadMessageResponse } from "@remit/api-http-client/types.gen.ts";
-import {
-	MutationObserver,
-	useMutationState,
-	useQueryClient,
-} from "@tanstack/react-query";
+import { useMutationState, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useErrorBanners } from "../components/ui/error-banner-context";
 import { conversationOptions, loadConversation } from "../lib/conversation";
+import { sidebarOptions } from "../lib/sidebar";
+import { waitOnce } from "../lib/wait-once";
 
 /** The actions that take a conversation out of its folder. Only one can wait. */
 type Filing = "delete" | "move" | "notSpam";
 
-const waitingKey = (threadId: string | undefined, action: "file" | "read") => [
-	"on-conversation",
-	threadId,
-	action,
-];
+const WAITING = "on-conversation";
 
 /** What takes this conversation out of its folder once all of it is here. */
 export const useWaitingFiling = (threadId: string | undefined) =>
+	// It reads every wait, because `useMutationState` doesn't look again when only
+	// its filter changes.
 	useMutationState({
-		filters: { mutationKey: waitingKey(threadId, "file"), status: "pending" },
-		select: ({ state }) => state.variables as Filing,
-	}).at(0);
+		filters: { mutationKey: [WAITING, "filed"], status: "pending" },
+		select: ({ options, state }) => ({
+			waiting: options.mutationKey?.[2],
+			action: state.variables as Filing,
+		}),
+	}).find(({ waiting }) => waiting === threadId)?.action;
+
+/** The row that stands for a conversation, or its address while no row is here. */
+type Conversation =
+	| RemitImapThreadMessageResponse
+	| { threadId: string; messageId?: undefined };
 
 /**
  * Runs an action on every message of a conversation, not only on the row that
@@ -34,49 +38,69 @@ export const useWaitingFiling = (threadId: string | undefined) =>
  */
 export const useOnConversation = () => {
 	const queryClient = useQueryClient();
-	const { pushError } = useErrorBanners();
+	const { pushError, solved } = useErrorBanners();
 
 	return useCallback(
 		async function run(
-			thread: RemitImapThreadMessageResponse,
+			thread: Conversation,
 			action: Filing | "read",
 			failedTitle: string,
 			act: (messages: RemitImapThreadMessageResponse[]) => void,
 		): Promise<void> {
 			const { threadId } = thread;
-			if (!queryClient.getQueryState(conversationOptions(threadId).queryKey)) {
-				act([thread]);
+			const row = thread.messageId === undefined ? undefined : thread;
+			const { queryKey } = conversationOptions(threadId);
+			if (row && !queryClient.getQueryState(queryKey)) {
+				act([row]);
 				return;
 			}
-			// A second press, on whichever button or key, would act on mail that the
-			// first is about to take.
-			const mutationKey = waitingKey(
-				threadId,
-				action === "read" ? "read" : "file",
+			const wanted = action === "read" ? "read" : "filed";
+			const load = async () => {
+				const messages = await loadConversation(queryClient, threadId);
+				// A delete needs the folders too. It says so itself when they don't come.
+				if (action === "delete")
+					await queryClient.ensureQueryData(sidebarOptions()).catch(() => {});
+				return messages;
+			};
+			await waitOnce(
+				queryClient,
+				[WAITING, wanted, threadId],
+				load,
+				action,
+			).then(
+				(wait) => {
+					if (!wait) return;
+					solved(wanted, [threadId]);
+					act(wait.loaded.length > 0 || !row ? wait.loaded : [row]);
+				},
+				(error) => {
+					const here = queryClient.getQueryData(queryKey)?.pages ?? [];
+					const nothingChanged =
+						"Not all of its mail loaded, so nothing has changed.";
+					pushError({
+						title: failedTitle,
+						detail: row
+							? `Not all mail of "${row.subject || "(No subject)"}" loaded, so nothing has changed.`
+							: nothingChanged,
+						reportDetail: nothingChanged,
+						error,
+						target: threadId,
+						onRetry: () => void run(thread, action, failedTitle, act),
+						unsolved: {
+							wanted,
+							ids: [
+								threadId,
+								...here.flatMap(({ items }) =>
+									items.map(({ messageId }) => messageId),
+								),
+							],
+							// Something did change, and "Try again" would take that mail along.
+							forRest: () => undefined,
+						},
+					});
+				},
 			);
-			if (queryClient.isMutating({ mutationKey }) > 0) return;
-			await new MutationObserver(queryClient, {
-				mutationKey,
-				mutationFn: (_action: typeof action) =>
-					loadConversation(queryClient, threadId),
-				networkMode: "always",
-				gcTime: 0,
-			})
-				.mutate(action)
-				.then(
-					(messages) => act(messages.length > 0 ? messages : [thread]),
-					(error) =>
-						pushError({
-							title: failedTitle,
-							detail: `Not all mail of "${thread.subject || "(No subject)"}" loaded, so nothing has changed.`,
-							reportDetail:
-								"Not all of its mail loaded, so nothing has changed.",
-							error,
-							target: threadId,
-							onRetry: () => void run(thread, action, failedTitle, act),
-						}),
-				);
 		},
-		[queryClient, pushError],
+		[queryClient, pushError, solved],
 	);
 };

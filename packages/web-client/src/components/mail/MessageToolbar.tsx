@@ -5,6 +5,7 @@ import {
 	tooltipForAction,
 } from "@remit/ui";
 import { useState } from "react";
+import { MAILBOX_ACCOUNT_MISSING } from "../../lib/sidebar";
 import { MoveToTrigger } from "./MoveToTrigger";
 
 /**
@@ -83,11 +84,6 @@ const NOT_LOADED_YET = "This conversation hasn't loaded yet";
  */
 const MAILBOXES_LOADING = "The mailbox list hasn't loaded yet";
 
-/** The same read, settled and holding no account for this mailbox: it errored,
- *  or no account lists the folder. Waiting will not fix either one. */
-const MAILBOXES_MISSING =
-	"Couldn't find this mailbox's account — reload to try again";
-
 /** The accessible name of each verb's button, for the sentence that invites a
  *  press to be repeated once what it waited for arrives. */
 const LABELS: Record<MailAction, string> = {
@@ -135,7 +131,7 @@ export const MessageToolbar = ({
 		if (!hasThread) return OPEN_FIRST;
 		if (action === "move") {
 			if (moveContext) return null;
-			return moveContextLoading ? MAILBOXES_LOADING : MAILBOXES_MISSING;
+			return moveContextLoading ? MAILBOXES_LOADING : MAILBOX_ACCOUNT_MISSING;
 		}
 		const handler = {
 			reply: onReply,

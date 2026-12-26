@@ -7,19 +7,20 @@ import {
 	buildEntry,
 	dismissBanner,
 	type PushErrorInput,
+	solveBanners,
+	type Wanted,
 } from "./error-banners.js";
 
 let pushed = 0;
+
+const entryOf = (input: PushErrorInput, id: string): BannerEntry =>
+	buildEntry(input, id, bannerReportHref(input));
 
 export const ErrorBannerProvider = ({ children }: { children: ReactNode }) => {
 	const [errors, setErrors] = useState<BannerEntry[]>([]);
 
 	const pushError = useCallback((input: PushErrorInput): string => {
-		const entry = buildEntry(
-			input,
-			`banner-${pushed++}`,
-			bannerReportHref(input),
-		);
+		const entry = entryOf(input, `banner-${pushed++}`);
 		setErrors((current) => appendBanner(current, entry));
 		return entry.id;
 	}, []);
@@ -28,13 +29,20 @@ export const ErrorBannerProvider = ({ children }: { children: ReactNode }) => {
 		setErrors((current) => dismissBanner(current, id));
 	}, []);
 
+	const solved = useCallback(
+		(wanted: Wanted, ids: readonly (string | undefined)[]) => {
+			setErrors((current) => solveBanners(current, wanted, ids, entryOf));
+		},
+		[],
+	);
+
 	const clearAll = useCallback(() => {
 		setErrors([]);
 	}, []);
 
 	const value = useMemo(
-		() => ({ errors, pushError, dismissError, clearAll }),
-		[errors, pushError, dismissError, clearAll],
+		() => ({ errors, pushError, dismissError, solved, clearAll }),
+		[errors, pushError, dismissError, solved, clearAll],
 	);
 
 	return (

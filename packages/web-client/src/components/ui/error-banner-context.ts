@@ -4,12 +4,14 @@ import {
 	buildBugReportContext,
 	buildGitHubIssueUrl,
 } from "../../lib/bug-report";
-import type { PushErrorInput } from "./error-banners.js";
+import type { PushErrorInput, Wanted } from "./error-banners.js";
 
 export interface ErrorBannerContextValue {
 	errors: PageBannerEntry[];
 	pushError: (input: PushErrorInput) => string;
 	dismissError: (id: string) => void;
+	/** Takes down what failed before for `ids`, now that it is done. */
+	solved: (wanted: Wanted, ids: readonly (string | undefined)[]) => void;
 	clearAll: () => void;
 }
 
