@@ -22,7 +22,7 @@ import {
 import type { OpenDraft } from "../lib/open-draft";
 import { holdUpdates } from "../lib/pwa-update";
 import { sessionFetch } from "../lib/session";
-import { forgetDraftCopy } from "./useSaveDraft";
+import { forgetDraftCopy, readMail } from "./useSaveDraft";
 
 export type { DraftForAttachment };
 
@@ -126,10 +126,12 @@ export const useComposeAttachments = ({
 			completeMutation
 				.mutateAsync({ path: { outboxMessageId, outboxAttachmentId } })
 				.then((attachment) => ({ contentUrl: attachment.contentUrl })),
-		keep: (outboxMessageId, attachmentIds) =>
+		read: readMail,
+		keep: (outboxMessageId, attachmentIds, updatedAt) =>
 			updateMutation
 				.mutateAsync({
 					path: { outboxMessageId },
+					headers: { "If-Match": String(updatedAt) },
 					body: { attachmentIds },
 				})
 				.then(() => undefined),

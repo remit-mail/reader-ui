@@ -82,6 +82,7 @@ const stored = () => ({
 		contentUrl: `https://content.test/${file.outboxAttachmentId}?read=${reads}`,
 	})),
 	status,
+	updatedAt: 7,
 });
 
 const Composer = () => {
@@ -289,6 +290,66 @@ it("does not show a file that was removed before the draft was closed", async ()
 	await reopen();
 
 	assert.deepEqual(rows(), []);
+});
+
+it("shows the file that another device added, and leaves it when one is removed here", async () => {
+	files = [
+		{ outboxAttachmentId: "file-1", filename: "minutes.pdf", state: "Stored" },
+	];
+	status = "draft";
+	await open();
+	setOpen(false);
+	files = [
+		...files,
+		{ outboxAttachmentId: "file-2", filename: "plan.pdf", state: "Stored" },
+	];
+	setOpen(true);
+	await harness.wait(100);
+	assert.deepEqual(rows(), [
+		["minutes.pdf", "attached"],
+		["plan.pdf", "attached"],
+	]);
+
+	files = [
+		...files,
+		{ outboxAttachmentId: "file-3", filename: "budget.pdf", state: "Stored" },
+	];
+	harness.click(harness.byLabel("Remove minutes.pdf"));
+	await harness.waitFor(
+		() => http.calls.some((call) => call.method === "PATCH"),
+		"the removal",
+	);
+
+	assert.deepEqual(
+		files.map(({ filename }) => filename),
+		["plan.pdf", "budget.pdf"],
+	);
+	assert.equal(
+		http.calls.find((call) => call.method === "PATCH")?.headers["if-match"],
+		"7",
+	);
+});
+
+it("goes on with a file that was uploading when the draft was closed", async () => {
+	files = [];
+	status = "draft";
+	await open();
+	const complete = held();
+	hold = { complete: complete.until };
+	attach();
+	await harness.waitFor(
+		() => http.calls.some((call) => call.path.endsWith("/complete")),
+		"the file is almost stored",
+	);
+
+	await reopen();
+	assert.deepEqual(rows(), [["minutes.pdf", "uploading"]]);
+
+	complete.release();
+	await harness.waitFor(
+		() => rows()[0]?.[1] === "attached",
+		"the file is stored",
+	);
 });
 
 it("watches a failed message that is sent again until it settles", async () => {

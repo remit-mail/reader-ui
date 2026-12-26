@@ -1570,10 +1570,12 @@ export const ComposeForm = ({
 
 	useEffect(() => {
 		if (!draftData || draftData.outboxMessageId !== outboxMessageId) return;
+		// Until the server answers, this is the browser's old copy.
+		if (draftIsBeingRead) return;
 		if (attachmentsLoadedForRef.current === draftData.outboxMessageId) return;
 		attachmentsLoadedForRef.current = draftData.outboxMessageId;
 		loadAttachments(draftData.attachments);
-	}, [draftData, outboxMessageId, loadAttachments]);
+	}, [draftData, draftIsBeingRead, outboxMessageId, loadAttachments]);
 
 	// What a saved draft has already comes first, and its first save gives a new
 	// one the place to put them.

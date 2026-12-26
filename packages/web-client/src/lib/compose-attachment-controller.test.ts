@@ -28,6 +28,17 @@ const deferred = <T>(): Deferred<T> => {
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
+const stored = (id: string) => ({
+	outboxAttachmentId: id,
+	outboxMessageId: DRAFT,
+	filename: `${id}.pdf`,
+	contentType: "application/pdf",
+	sizeBytes: 5,
+	contentId: `${id}@test`,
+	contentUrl: "",
+	state: "Stored" as const,
+});
+
 /**
  * A server that answers each request only when the test says so, and remembers
  * what the draft holds the way `retainOnly` does: a keep list drops every
@@ -39,6 +50,8 @@ const createServer = () => {
 	const put: string[] = [];
 	const completed: string[] = [];
 	const keeps: string[][] = [];
+	let updatedAt = 1;
+	let onRead = () => {};
 	let keepFailure: Error | null = null;
 	let keepGate: Promise<void> | null = null;
 
@@ -68,7 +81,13 @@ const createServer = () => {
 			completed.push(outboxAttachmentId);
 			return { contentUrl: `https://content.test/${outboxAttachmentId}` };
 		},
-		keep: async (_draft, attachmentIds) => {
+		read: async () => {
+			const answer = { attachments: [...onDraft].map(stored), updatedAt };
+			onRead();
+			return answer;
+		},
+		keep: async (_draft, attachmentIds, readAt) => {
+			if (readAt !== updatedAt) throw wrapHttpFailure({}, 412);
 			keeps.push(attachmentIds);
 			if (keepGate) await keepGate;
 			if (keepFailure) throw keepFailure;
@@ -106,6 +125,14 @@ const createServer = () => {
 		answerMint,
 		refuseMint,
 		onDraft,
+		/** Another device adds a file: now, or right after each of the next reads. */
+		addElsewhere: (id: string) => {
+			onDraft.add(id);
+			updatedAt += 1;
+		},
+		afterRead: (happens: () => void) => {
+			onRead = happens;
+		},
 		put,
 		completed,
 		keeps,
@@ -632,6 +659,86 @@ describe("ComposeAttachmentController", () => {
 		assert.equal(controller.blockingReason(), undefined);
 	});
 
+	it("leaves a file alone that another device added since the draft was read", async () => {
+		const { server, controller } = setup();
+		server.onDraft.add("here").add("dropped");
+		controller.load(["here", "dropped"].map(stored));
+		server.addElsewhere("elsewhere");
+
+		await controller.remove("dropped");
+
+		assert.deepEqual([...server.onDraft], ["here", "elsewhere"]);
+	});
+
+	it("leaves a file alone that another device adds while one is removed", async () => {
+		const { server, controller } = setup();
+		server.onDraft.add("dropped");
+		controller.load([stored("dropped")]);
+		const added = ["first", "second"];
+		server.afterRead(() => {
+			const next = added.shift();
+			if (next) server.addElsewhere(next);
+		});
+
+		await controller.remove("dropped");
+
+		assert.deepEqual([...server.onDraft], ["first", "second"]);
+		assert.deepEqual(controller.getSnapshot(), []);
+	});
+
+	it("puts a file back when the server says that an unchanged draft changed", async () => {
+		const { server, controller } = setup();
+		server.onDraft.add("contract");
+		controller.load([stored("contract")]);
+		server.failKeeps(wrapHttpFailure({}, 412));
+
+		await controller.remove("contract");
+
+		assert.equal(server.keeps.length, 2);
+		assert.equal(rowFor(controller, "contract.pdf")?.state.status, "failed");
+	});
+
+	it("leaves a file alone that another device added when an upload is tried again", async () => {
+		const { server, controller } = setup();
+		const { put } = server.transport;
+		server.transport.put = () => Promise.reject(new Error("it dropped"));
+		const attaching = controller.attach([file("report.pdf")]);
+		await settle();
+		server.answerMint("report.pdf", "att-1");
+		await attaching;
+		server.addElsewhere("elsewhere");
+
+		server.transport.put = put;
+		const again = controller.retry(controller.getSnapshot()[0].key);
+		await settle();
+		server.answerMint("report.pdf", "att-2");
+		await again;
+
+		assert.deepEqual([...server.onDraft], ["elsewhere", "att-2"]);
+	});
+
+	it("shows what the server has, with the file that is still uploading here", async () => {
+		const { server, controller } = setup();
+		const attached = controller.attach([file("removed-elsewhere.pdf")]);
+		await settle();
+		server.answerMint("removed-elsewhere.pdf", "att-gone");
+		await attached;
+		void controller.attach([file("slow.pdf")]);
+		await settle();
+
+		controller.load([stored("elsewhere")]);
+
+		assert.deepEqual(
+			controller
+				.getSnapshot()
+				.map(({ filename, state }) => [filename, state.status]),
+			[
+				["elsewhere.pdf", "attached"],
+				["slow.pdf", "uploading"],
+			],
+		);
+	});
+
 	it("keeps a file attached after the draft was opened again while a removal waits", async () => {
 		const server = createServer();
 		const first = newOpenDraft(DRAFT);
@@ -645,18 +752,10 @@ describe("ComposeAttachmentController", () => {
 			openDraft: () => open,
 			isDraftGone: () => assert.fail("nothing is copied here"),
 		});
-		const onServer = ["kept", "dropped"].map((id) => ({
-			outboxAttachmentId: id,
-			outboxMessageId: DRAFT,
-			filename: `${id}.pdf`,
-			contentType: "application/pdf",
-			sizeBytes: 5,
-			contentId: `${id}@test`,
-			contentUrl: "",
-			state: "Stored" as const,
-		}));
+		const onServer = ["kept", "dropped"].map(stored);
+		server.onDraft.add("kept").add("dropped");
 		controller.load(onServer);
-		const givenUp = controller.attach([file("slow.pdf")]);
+		const leftUploading = controller.attach([file("slow.pdf")]);
 		await settle();
 		const removing = controller.remove("dropped");
 
@@ -670,12 +769,12 @@ describe("ComposeAttachmentController", () => {
 		await settle();
 		server.answerMint("late.pdf", "att-late");
 		server.answerMint("slow.pdf", "att-slow");
-		await Promise.all([givenUp, removing, attaching]);
+		await Promise.all([leftUploading, removing, attaching]);
 
-		assert.deepEqual(server.keeps, [["kept", "att-late"]]);
+		assert.deepEqual(server.keeps, [["kept", "att-late", "att-slow"]]);
 		assert.deepEqual(
 			controller.getSnapshot().map(({ filename }) => filename),
-			["kept.pdf", "late.pdf"],
+			["kept.pdf", "slow.pdf", "late.pdf"],
 		);
 		assert.equal(controller.blockingReason(), undefined);
 	});
