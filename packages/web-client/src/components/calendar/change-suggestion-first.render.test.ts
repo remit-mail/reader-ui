@@ -285,6 +285,7 @@ describe("changing a suggestion before adding it", () => {
 			const before = acceptedEdits().length;
 			harness?.type(harness.byLabel("Title"), title);
 			harness?.click(harness.byText("button", name));
+			assert.doesNotMatch(harness?.text() ?? "", /Try again/);
 			await harness?.waitFor(
 				() => acceptedEdits().length > before,
 				"the answer to be sent",

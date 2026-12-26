@@ -11,7 +11,7 @@ import {
 	EventEditorPane,
 	FailureAlert,
 } from "@remit/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
 	acceptEditedInputFromDrafts,
 	anchorZoneFor,
@@ -129,6 +129,10 @@ function SuggestionEditor({ suggestion, onClose }: SuggestionEditorProps) {
 	const [failure, setFailure] = useState<
 		Omit<CalendarFailure, "onRetry"> | undefined
 	>();
+	const failureRef = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (failure) failureRef.current?.focus();
+	}, [failure]);
 	const clashes = useDraftClashes(draft);
 
 	const initialCalendarId = calendars.some(
@@ -157,6 +161,7 @@ function SuggestionEditor({ suggestion, onClose }: SuggestionEditorProps) {
 			return;
 		}
 		setProblem("");
+		setFailure(undefined);
 		void answers
 			.acceptEdited(suggestion.suggestionId, built.input)
 			.then((answer) => {
@@ -199,6 +204,7 @@ function SuggestionEditor({ suggestion, onClose }: SuggestionEditorProps) {
 			saving={answers.isAnswering}
 			saveLabel="Add"
 			failure={failure && { ...failure, onRetry: save }}
+			failureRef={failureRef}
 			problem={
 				problem !== ""
 					? problem
